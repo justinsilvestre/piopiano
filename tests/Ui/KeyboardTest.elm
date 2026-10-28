@@ -9,7 +9,7 @@ import Ui.Keyboard as Keyboard
 -}
 widthOf : Int -> Float
 widthOf whiteKeys =
-    toFloat whiteKeys * 16 + 2
+    toFloat whiteKeys * 12 + 2
 
 
 suite : Test
@@ -33,7 +33,7 @@ suite =
             [ test "is the width of the keys added below the targets' own range for a low held key" <|
                 \_ ->
                     Keyboard.diagramGrowthLeft { targets = [ 52 ], held = [ 45 ] }
-                        |> Expect.within (Expect.Absolute 0.01) (4 * 16)
+                        |> Expect.within (Expect.Absolute 0.01) (4 * 12)
             , test "is zero when no held key lies below that range" <|
                 \_ ->
                     Keyboard.diagramGrowthLeft { targets = [ 52 ], held = [ 50, 62 ] }

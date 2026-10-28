@@ -48,7 +48,7 @@ type alias Diagram =
 
 {-| A small picture of the keys around the target keys. Targets are marked; held keys are marked as
 correct when they are targets and as wrong otherwise, so the user can compare what they play with
-what they should play. Marked keys are labelled with their note names. It cannot be played.
+what they should play. It cannot be played.
 -}
 diagram : Diagram -> Html msg
 diagram config =
@@ -64,13 +64,6 @@ diagramKey config midi =
 
         isHeld =
             List.member midi config.held
-
-        label =
-            if isTarget || isHeld then
-                [ Html.span [ Attr.class "diagram-key-label" ] [ Html.text (pitchName midi) ] ]
-
-            else
-                []
     in
     Html.span
         [ Attr.classList
@@ -81,7 +74,7 @@ diagramKey config midi =
             , ( "key-wrong", isHeld && not isTarget )
             ]
         ]
-        label
+        []
 
 
 {-| The width of a diagram in pixels, including its border.
@@ -109,7 +102,7 @@ diagramGrowthLeft config =
 
 diagramKeyWidth : Float
 diagramKeyWidth =
-    16
+    12
 
 
 {-| The keys a diagram spans: the targets and any held key within an octave of them, widened to whole
@@ -174,14 +167,9 @@ isBlack midi =
 
 noteName : Int -> String
 noteName midi =
-    pitchName midi ++ String.fromInt (midi // 12 - 1)
-
-
-{-| The name of a key without its octave, such as "C♯".
--}
-pitchName : Int -> String
-pitchName midi =
-    [ "C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B" ]
-        |> List.drop (modBy 12 midi)
-        |> List.head
-        |> Maybe.withDefault "?"
+    let
+        names =
+            [ "C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B" ]
+    in
+    (List.drop (modBy 12 midi) names |> List.head |> Maybe.withDefault "?")
+        ++ String.fromInt (midi // 12 - 1)
