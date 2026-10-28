@@ -590,8 +590,12 @@ score-sheet {
   pointer-events: none;
 }
 
-.hint-beside {
-  transform: translate(-100%, -50%);
+.hint-beside-above {
+  transform: translate(-100%, -100%);
+}
+
+.hint-beside-below {
+  transform: translateX(-100%);
 }
 
 .hint-above {
@@ -600,6 +604,15 @@ score-sheet {
 
 .hint-below {
   transform: translateX(-50%);
+}
+
+.hint-notes {
+  margin: 2px 0 0;
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--color-text);
 }
 
 .keyboard-diagram {

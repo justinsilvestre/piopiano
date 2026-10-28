@@ -296,8 +296,9 @@ cursorBoxDecoder =
 
 {-| A small piece of keyboard beside the cursor for each hand the user keeps missing, showing the
 keys of the current step and the keys being held right now. It sits to the left of the cursor, over
-music already played, at the height of that hand's staff; at the start of a line, where there is no
-room, it sits above the music for the right hand and below it for the left.
+music already played: the right hand's in the upper half of the line, the left hand's in the lower
+half. At the start of a line, where there is no room, it sits above the music for the right hand and
+below it for the left.
 -}
 hintKeyboards : Session -> Model -> Html Msg
 hintKeyboards session model =
@@ -323,27 +324,36 @@ hintKeyboard session box hint =
             :: Attr.attribute "aria-label" (handName hint.hand ++ " hand: " ++ String.join ", " (List.map noteName hint.midis))
             :: hintPlacement fitsBeside hint.hand box
         )
-        [ Keyboard.diagram content ]
+        [ Keyboard.diagram content
+        , Html.p [ Attr.class "hint-notes", Attr.attribute "aria-hidden" "true" ] [ Html.text (String.join " " (List.map noteName hint.midis)) ]
+        ]
 
 
 hintPlacement : Bool -> Hand -> Piece.CursorBox -> List (Html.Attribute msg)
 hintPlacement fitsBeside hand box =
     let
-        height =
-            box.bottom - box.top
+        middle =
+            (box.top + box.bottom) / 2
     in
     case ( fitsBeside, hand ) of
         ( True, RightHand ) ->
-            [ Attr.class "hint hint-beside", Attr.style "left" (px (box.left - hintMargin)), Attr.style "top" (px (box.top + height * 0.3)) ]
+            [ Attr.class "hint hint-beside-above", Attr.style "left" (px (box.left - hintMargin)), Attr.style "top" (px (middle - hintGap)) ]
 
         ( True, LeftHand ) ->
-            [ Attr.class "hint hint-beside", Attr.style "left" (px (box.left - hintMargin)), Attr.style "top" (px (box.top + height * 0.72)) ]
+            [ Attr.class "hint hint-beside-below", Attr.style "left" (px (box.left - hintMargin)), Attr.style "top" (px (middle + hintGap)) ]
 
         ( False, RightHand ) ->
             [ Attr.class "hint hint-above", Attr.style "left" (px box.left), Attr.style "top" (px (max 0 box.top)) ]
 
         ( False, LeftHand ) ->
             [ Attr.class "hint hint-below", Attr.style "left" (px box.left), Attr.style "top" (px box.bottom) ]
+
+
+{-| Half the space between the right-hand and left-hand hints when both sit beside the cursor.
+-}
+hintGap : Float
+hintGap =
+    3
 
 
 {-| The space between the hint and the cursor, including the hint's own padding and border.

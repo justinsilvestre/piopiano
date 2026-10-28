@@ -90,7 +90,8 @@ diagramKeyWidth =
 
 
 {-| The keys a diagram spans: a few keys either side of the targets, widened to take in any held key
-within an octave of them.
+within an octave of them, and then to whole groups of black keys (C to E, F to B), since the groups
+are what tells one key from another.
 -}
 diagramKeys : Diagram -> List Int
 diagramKeys config =
@@ -110,25 +111,29 @@ diagramKeys config =
         highest =
             List.maximum (highestTarget + 4 :: List.map (\midi -> midi + 1) nearbyHeld) |> Maybe.withDefault highestTarget
     in
-    List.range (whiteKeyAtOrBelow lowest) (whiteKeyAtOrAbove highest)
+    List.range (groupStartAtOrBelow lowest) (groupEndAtOrAbove highest)
 
 
-whiteKeyAtOrBelow : Int -> Int
-whiteKeyAtOrBelow midi =
-    if isBlack midi then
-        midi - 1
-
-    else
+{-| The nearest C or F at or below a key.
+-}
+groupStartAtOrBelow : Int -> Int
+groupStartAtOrBelow midi =
+    if List.member (modBy 12 midi) [ 0, 5 ] then
         midi
 
+    else
+        groupStartAtOrBelow (midi - 1)
 
-whiteKeyAtOrAbove : Int -> Int
-whiteKeyAtOrAbove midi =
-    if isBlack midi then
-        midi + 1
+
+{-| The nearest E or B at or above a key.
+-}
+groupEndAtOrAbove : Int -> Int
+groupEndAtOrAbove midi =
+    if List.member (modBy 12 midi) [ 4, 11 ] then
+        midi
 
     else
-        midi
+        groupEndAtOrAbove (midi + 1)
 
 
 keyLabel : Int -> String
