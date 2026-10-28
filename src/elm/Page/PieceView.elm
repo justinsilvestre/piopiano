@@ -325,9 +325,7 @@ hintKeyboard session box hint =
             :: Attr.style "left" (px (hintLeft box baseWidth - Keyboard.diagramGrowthLeft content))
             :: hintPlacement (box.left - baseWidth - hintMargin >= 0) hint.hand box
         )
-        [ Keyboard.diagram content
-        , Html.p [ Attr.class "hint-notes", Attr.attribute "aria-hidden" "true" ] [ Html.text (String.join " " (List.map noteName hint.midis)) ]
-        ]
+        [ Keyboard.diagram content ]
 
 
 {-| Where the left edge of a hint goes when no keys are held: ending just before the cursor when it fits

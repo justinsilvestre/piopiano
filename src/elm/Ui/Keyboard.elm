@@ -48,7 +48,7 @@ type alias Diagram =
 
 {-| A small picture of the keys around the target keys. Targets are marked; held keys are marked as
 correct when they are targets and as wrong otherwise, so the user can compare what they play with
-what they should play. It cannot be played.
+what they should play. Marked keys are labelled with their note names. It cannot be played.
 -}
 diagram : Diagram -> Html msg
 diagram config =
@@ -64,6 +64,13 @@ diagramKey config midi =
 
         isHeld =
             List.member midi config.held
+
+        label =
+            if isTarget || isHeld then
+                [ Html.span [ Attr.class "diagram-key-label" ] [ Html.text (pitchName midi) ] ]
+
+            else
+                []
     in
     Html.span
         [ Attr.classList
@@ -74,7 +81,7 @@ diagramKey config midi =
             , ( "key-wrong", isHeld && not isTarget )
             ]
         ]
-        []
+        label
 
 
 {-| The width of a diagram in pixels, including its border.
@@ -102,12 +109,11 @@ diagramGrowthLeft config =
 
 diagramKeyWidth : Float
 diagramKeyWidth =
-    12
+    16
 
 
-{-| The keys a diagram spans: a few keys either side of the targets, widened to take in any held key
-within an octave of them, and then to whole groups of black keys (C to E, F to B), since the groups
-are what tells one key from another.
+{-| The keys a diagram spans: the targets and any held key within an octave of them, widened to whole
+groups of black keys (C to E, F to B), since the groups are what tells one key from another.
 -}
 diagramKeys : Diagram -> List Int
 diagramKeys config =
@@ -122,10 +128,10 @@ diagramKeys config =
             List.filter (\midi -> midi >= lowestTarget - 12 && midi <= highestTarget + 12) config.held
 
         lowest =
-            List.minimum (lowestTarget - 4 :: List.map (\midi -> midi - 1) nearbyHeld) |> Maybe.withDefault lowestTarget
+            List.minimum (lowestTarget :: nearbyHeld) |> Maybe.withDefault lowestTarget
 
         highest =
-            List.maximum (highestTarget + 4 :: List.map (\midi -> midi + 1) nearbyHeld) |> Maybe.withDefault highestTarget
+            List.maximum (highestTarget :: nearbyHeld) |> Maybe.withDefault highestTarget
     in
     List.range (groupStartAtOrBelow lowest) (groupEndAtOrAbove highest)
 
@@ -168,9 +174,14 @@ isBlack midi =
 
 noteName : Int -> String
 noteName midi =
-    let
-        names =
-            [ "C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B" ]
-    in
-    (List.drop (modBy 12 midi) names |> List.head |> Maybe.withDefault "?")
-        ++ String.fromInt (midi // 12 - 1)
+    pitchName midi ++ String.fromInt (midi // 12 - 1)
+
+
+{-| The name of a key without its octave, such as "C♯".
+-}
+pitchName : Int -> String
+pitchName midi =
+    [ "C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B" ]
+        |> List.drop (modBy 12 midi)
+        |> List.head
+        |> Maybe.withDefault "?"
