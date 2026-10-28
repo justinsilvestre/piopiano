@@ -1,7 +1,7 @@
 module Practice.EngineTest exposing (suite)
 
 import Expect
-import Fixtures exposing (chord, note, rest, step, tied)
+import Fixtures exposing (chord, lasting, note, rest, step, tied)
 import Practice.Engine as Engine exposing (Event(..), Timing(..))
 import Score.Hand exposing (Hand(..), Hands(..))
 import Score.Step exposing (Step)
@@ -21,6 +21,26 @@ twoSteps =
 handChord : List Step
 handChord =
     [ step 0 0 (chord RightHand [ 60, 64 ]) ]
+
+
+{-| A right-hand half note held over a second left-hand quarter note.
+-}
+heldOver : List Step
+heldOver =
+    [ step 0 0 [ lasting 0.5 RightHand 60, note LeftHand 48 ]
+    , step 1 0.25 [ note LeftHand 50 ]
+    ]
+
+
+{-| The engine waiting at the second step of `heldOver`, the right hand's note still sounding.
+-}
+atHeldOverSecondStep : Engine.Engine
+atHeldOverSecondStep =
+    Engine.start Both heldOver
+        |> Engine.noteOn Untimed 60
+        |> Tuple.first
+        |> Engine.noteOn Untimed 48
+        |> Tuple.first
 
 
 suite : Test
@@ -308,6 +328,38 @@ suite =
                         |> Tuple.first
                         |> Engine.hints []
                         |> Expect.equal []
+            ]
+        , describe "when a note from an earlier step is still sounding"
+            [ test "ignores that key being struck again" <|
+                \_ ->
+                    atHeldOverSecondStep
+                        |> Engine.noteOn Untimed 60
+                        |> Tuple.second
+                        |> Expect.equal Ignored
+            , test "does not count striking it again against the accuracy" <|
+                \_ ->
+                    atHeldOverSecondStep
+                        |> Engine.noteOn Untimed 60
+                        |> Tuple.first
+                        |> Engine.accuracy
+                        |> Expect.within (Expect.Absolute 0.001) 1
+            , test "leaves that key off the hints" <|
+                \_ ->
+                    atHeldOverSecondStep
+                        |> Engine.noteOn Untimed 49
+                        |> Tuple.first
+                        |> Engine.noteOn Untimed 47
+                        |> Tuple.first
+                        |> Engine.hints [ 60, 47 ]
+                        |> Expect.equal [ { hand = LeftHand, midis = [ 50 ], held = [ 47 ] } ]
+            , test "still requires it when the step strikes it anew" <|
+                \_ ->
+                    Engine.start Both [ step 0 0 [ lasting 0.5 RightHand 60 ], step 1 0.25 [ note RightHand 60 ] ]
+                        |> Engine.noteOn Untimed 60
+                        |> Tuple.first
+                        |> Engine.noteOn Untimed 60
+                        |> Tuple.second
+                        |> Expect.equal (Finished { accuracy = 1, wrongCount = 0, stepsCompleted = 2, hands = Both })
             ]
         , describe "when practicing one hand"
             [ test "requires only that hand's keys" <|

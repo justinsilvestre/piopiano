@@ -641,6 +641,9 @@ applyEvent session midi event model startedAt =
         ( Engine.WrongNote wrong, _ ) ->
             ( { model | wrongMidi = Just wrong }, ownSound, [] )
 
+        ( Engine.Ignored, Practicing _ ) ->
+            ( model, ownSound, [] )
+
         ( Engine.Finished summary, Practicing _ ) ->
             let
                 durationMs =

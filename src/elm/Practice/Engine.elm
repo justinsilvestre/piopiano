@@ -117,6 +117,9 @@ noteOn timing midi (Engine state) =
     else if Set.member midi state.required then
         acceptNote timing midi (expireBefore timing state)
 
+    else if isSoundingFromEarlierStep midi state then
+        ( Engine state, Ignored )
+
     else
         ( Engine (countWrongNote midi state), WrongNote midi )
 
@@ -181,7 +184,7 @@ countWrongNote midi state =
     { state
         | wrongCount = state.wrongCount + 1
         , wrongNear =
-            case nearestHand midi state of
+            case handOf midi state of
                 Just RightHand ->
                     { wrongNear | right = wrongNear.right + 1 }
 
@@ -193,17 +196,40 @@ countWrongNote midi state =
     }
 
 
-{-| The hand a key is taken to belong to at the current step: the one whose required keys lie
-nearest in pitch to it. A key the step requires belongs to the hand that requires it, since it lies
-at no distance from that hand's keys. Wrong notes are counted and held keys are shown by this rule,
-so the two never disagree.
+{-| The hand a key is taken to belong to at the current step. A key the step requires belongs to
+the hand that requires it; a key still sounding from an earlier step belongs to no hand, since it
+is neither expected nor wrong; any other key belongs to the hand whose required keys lie nearest
+in pitch. Wrong notes are counted and held keys are shown by this one rule, so the two never disagree.
 -}
-nearestHand : Int -> State -> Maybe Hand
-nearestHand midi state =
-    currentRequiredNotes state
-        |> List.sortBy (\note -> abs (note.midi - midi))
-        |> List.head
-        |> Maybe.map .hand
+handOf : Int -> State -> Maybe Hand
+handOf midi state =
+    if not (Set.member midi state.required) && isSoundingFromEarlierStep midi state then
+        Nothing
+
+    else
+        currentRequiredNotes state
+            |> List.sortBy (\note -> abs (note.midi - midi))
+            |> List.head
+            |> Maybe.map .hand
+
+
+{-| Whether a key belongs to a note of the chosen hands that began at an earlier step and lasts
+into the current one, such as a half note held while the other hand goes on.
+-}
+isSoundingFromEarlierStep : Int -> State -> Bool
+isSoundingFromEarlierStep midi state =
+    case Array.get state.position state.steps of
+        Nothing ->
+            False
+
+        Just current ->
+            let
+                lastsIntoCurrent step note =
+                    note.midi == midi && step.timestamp + note.durationWholeNotes > current.timestamp + 1.0e-6
+            in
+            Array.slice 0 state.position state.steps
+                |> Array.toList
+                |> List.any (\step -> List.any (lastsIntoCurrent step) (Step.notesFor state.hands step))
 
 
 advance : State -> ( Engine, Event )
@@ -304,7 +330,7 @@ playedMidis (Engine state) =
 
 
 {-| The keys to show the user for each hand that keeps missing the current step, given the keys
-held down right now. Each held key appears on the hint of the hand it is nearest to, so a chord
+held down right now. Each held key appears only on the hint of the hand it belongs to, so a chord
 held correctly by one hand is not shown as wrong for the other.
 A hand's hint goes away once that hand has played its keys together, even if the step is still
 waiting for the other hand.
@@ -320,7 +346,7 @@ hintFor : Hand -> List Int -> State -> Hint
 hintFor hand heldMidis state =
     { hand = hand
     , midis = List.sort (requiredFor hand state)
-    , held = List.filter (\midi -> nearestHand midi state == Just hand) heldMidis
+    , held = List.filter (\midi -> handOf midi state == Just hand) heldMidis
     }
 
 

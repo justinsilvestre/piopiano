@@ -1,4 +1,4 @@
-module Fixtures exposing (chord, note, rest, step, tied)
+module Fixtures exposing (chord, lasting, note, rest, step, tied)
 
 {-| Small builders for steps and notes used across tests.
 -}
@@ -20,6 +20,13 @@ rest index timestamp =
 note : Hand -> Int -> Note
 note hand midi =
     { midi = midi, hand = hand, durationWholeNotes = 0.25, tiedFromPrevious = False }
+
+
+{-| A note lasting the given fraction of a whole note.
+-}
+lasting : Float -> Hand -> Int -> Note
+lasting wholeNotes hand midi =
+    { midi = midi, hand = hand, durationWholeNotes = wholeNotes, tiedFromPrevious = False }
 
 
 tied : Hand -> Int -> Note

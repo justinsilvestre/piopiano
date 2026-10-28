@@ -7,16 +7,25 @@ const fixture = path.join(
   "fixtures",
   "little-study.musicxml",
 );
+const chordStudy = path.join(
+  import.meta.dirname,
+  "fixtures",
+  "chord-study.musicxml",
+);
 
 /** The keys of "Little Study" in step order, for both hands. */
 const bothHands = [[60, 48], [62], [64], [65], [67, 43], [64, 48], [60, 48]];
 
 async function addLittleStudy(page: Page) {
+  await addPiece(page, fixture, "Little Study");
+}
+
+async function addPiece(page: Page, file: string, title: string) {
   await page.goto("/");
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Add your first piece" }).click();
-  await (await chooser).setFiles(fixture);
-  await expect(page.getByText("Little Study")).toBeVisible();
+  await (await chooser).setFiles(file);
+  await expect(page.getByText(title)).toBeVisible();
 }
 
 async function play(page: Page, midi: number) {
@@ -78,6 +87,22 @@ test("a chord held correctly by one hand is not shown as wrong on the other hand
 
   const leftHint = page.getByRole("note", { name: "Left hand: C3" });
   await expect(leftHint.locator(".key-wrong")).toHaveCount(1);
+});
+
+test("striking a held chord again while the other hand goes on is not a wrong note", async ({
+  page,
+}) => {
+  await addPiece(page, chordStudy, "Chord Study");
+  await page.getByRole("link", { name: /Chord Study/ }).click();
+  await page.getByRole("button", { name: "Practice", exact: true }).click();
+  await expect(page.getByText("Play: C3 C4 E4 G4")).toBeVisible();
+
+  for (const midi of [60, 64, 67, 48]) await play(page, midi);
+  await expect(page.getByText("Play: D3")).toBeVisible();
+  await play(page, 60);
+  await play(page, 61);
+
+  await expect(page.locator(".practice-stats")).toContainText("80%");
 });
 
 test("a wrong file is rejected with a message", async ({ page }) => {
