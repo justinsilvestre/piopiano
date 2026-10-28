@@ -5,6 +5,7 @@
   --color-muted: #6b665e;
   --color-border: #ddd8cf;
   --color-primary: #2f6fcf;
+  --color-primary-strong: #1546a3;
   --color-primary-text: #ffffff;
   --color-accent: #c2571a;
   --color-danger: #b42318;
@@ -25,6 +26,7 @@
     --color-muted: #a09b92;
     --color-border: #33363d;
     --color-primary: #6a9ff0;
+    --color-primary-strong: #1f5fd6;
     --color-primary-text: #0f1115;
     --color-accent: #e8884a;
     --color-danger: #f0665a;
@@ -41,6 +43,7 @@
   --color-muted: #a09b92;
   --color-border: #33363d;
   --color-primary: #6a9ff0;
+  --color-primary-strong: #1f5fd6;
   --color-primary-text: #0f1115;
   --color-accent: #e8884a;
   --color-danger: #f0665a;
@@ -56,6 +59,7 @@
   --color-muted: #6b665e;
   --color-border: #ddd8cf;
   --color-primary: #2f6fcf;
+  --color-primary-strong: #1546a3;
   --color-primary-text: #ffffff;
   --color-accent: #c2571a;
   --color-danger: #b42318;
@@ -628,7 +632,7 @@ score-sheet {
 }
 
 .diagram-key.key-correct {
-  background: var(--color-correct);
+  background: var(--color-primary-strong);
 }
 
 .diagram-key.key-wrong {
@@ -646,7 +650,7 @@ score-sheet {
 }
 
 .diagram-key.key-black.key-correct::before {
-  background: var(--color-correct);
+  background: var(--color-primary-strong);
 }
 
 .diagram-key.key-black.key-wrong::before {
