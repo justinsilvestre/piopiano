@@ -1,4 +1,4 @@
-module Ui.Keyboard exposing (Config, Diagram, diagram, diagramWidth, view)
+module Ui.Keyboard exposing (Config, Diagram, diagram, diagramGrowthLeft, diagramWidth, view)
 
 {-| An on-screen piano keyboard, for playing without a MIDI instrument.
 Keys report note-on when pressed and note-off when released.
@@ -82,6 +82,22 @@ diagramKey config midi =
 diagramWidth : Diagram -> Float
 diagramWidth config =
     toFloat (List.length (List.filter (not << isBlack) (diagramKeys config))) * diagramKeyWidth + 2
+
+
+{-| How far, in pixels, a diagram reaches to the left of where it would start without any held keys.
+Placing a diagram this much further left keeps its target keys in the same place as held keys come and go.
+-}
+diagramGrowthLeft : Diagram -> Float
+diagramGrowthLeft config =
+    let
+        baseStart =
+            diagramKeys { config | held = [] } |> List.head |> Maybe.withDefault 0
+    in
+    diagramKeys config
+        |> List.filter (\midi -> midi < baseStart && not (isBlack midi))
+        |> List.length
+        |> toFloat
+        |> (*) diagramKeyWidth
 
 
 diagramKeyWidth : Float

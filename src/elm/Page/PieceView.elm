@@ -316,17 +316,31 @@ hintKeyboard session box hint =
         content =
             { targets = hint.midis, held = session.heldKeys }
 
-        fitsBeside =
-            box.left - Keyboard.diagramWidth content - hintMargin >= 0
+        baseWidth =
+            Keyboard.diagramWidth { content | held = [] } + hintChrome
     in
     Html.div
         (Attr.attribute "role" "note"
             :: Attr.attribute "aria-label" (handName hint.hand ++ " hand: " ++ String.join ", " (List.map noteName hint.midis))
-            :: hintPlacement fitsBeside hint.hand box
+            :: Attr.style "left" (px (hintLeft box baseWidth - Keyboard.diagramGrowthLeft content))
+            :: hintPlacement (box.left - baseWidth - hintMargin >= 0) hint.hand box
         )
         [ Keyboard.diagram content
         , Html.p [ Attr.class "hint-notes", Attr.attribute "aria-hidden" "true" ] [ Html.text (String.join " " (List.map noteName hint.midis)) ]
         ]
+
+
+{-| Where the left edge of a hint goes when no keys are held: ending just before the cursor when it fits
+there, centred on the cursor otherwise. Held keys outside the hint's own range widen it outward from
+this position, so its target keys never move.
+-}
+hintLeft : Piece.CursorBox -> Float -> Float
+hintLeft box baseWidth =
+    if box.left - baseWidth - hintMargin >= 0 then
+        box.left - hintMargin - baseWidth
+
+    else
+        box.left - baseWidth / 2
 
 
 hintPlacement : Bool -> Hand -> Piece.CursorBox -> List (Html.Attribute msg)
@@ -337,16 +351,16 @@ hintPlacement fitsBeside hand box =
     in
     case ( fitsBeside, hand ) of
         ( True, RightHand ) ->
-            [ Attr.class "hint hint-beside-above", Attr.style "left" (px (box.left - hintMargin)), Attr.style "top" (px (middle - hintGap)) ]
+            [ Attr.class "hint hint-up", Attr.style "top" (px (middle - hintGap)) ]
 
         ( True, LeftHand ) ->
-            [ Attr.class "hint hint-beside-below", Attr.style "left" (px (box.left - hintMargin)), Attr.style "top" (px (middle + hintGap)) ]
+            [ Attr.class "hint", Attr.style "top" (px (middle + hintGap)) ]
 
         ( False, RightHand ) ->
-            [ Attr.class "hint hint-above", Attr.style "left" (px box.left), Attr.style "top" (px (max 0 box.top)) ]
+            [ Attr.class "hint hint-up", Attr.style "top" (px (max 0 box.top)) ]
 
         ( False, LeftHand ) ->
-            [ Attr.class "hint hint-below", Attr.style "left" (px box.left), Attr.style "top" (px box.bottom) ]
+            [ Attr.class "hint", Attr.style "top" (px box.bottom) ]
 
 
 {-| Half the space between the right-hand and left-hand hints when both sit beside the cursor.
@@ -356,11 +370,18 @@ hintGap =
     3
 
 
-{-| The space between the hint and the cursor, including the hint's own padding and border.
+{-| The space between a hint and the cursor.
 -}
 hintMargin : Float
 hintMargin =
-    16
+    6
+
+
+{-| The width a hint adds around its keyboard: padding and border on both sides.
+-}
+hintChrome : Float
+hintChrome =
+    10
 
 
 handName : Hand -> String

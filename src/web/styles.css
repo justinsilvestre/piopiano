@@ -590,20 +590,9 @@ score-sheet {
   pointer-events: none;
 }
 
-.hint-beside-above {
-  transform: translate(-100%, -100%);
-}
-
-.hint-beside-below {
-  transform: translateX(-100%);
-}
-
-.hint-above {
-  transform: translate(-50%, -100%);
-}
-
-.hint-below {
-  transform: translateX(-50%);
+/* A hint that grows upward from its top coordinate, so that its bottom edge stays put. */
+.hint-up {
+  transform: translateY(-100%);
 }
 
 .hint-notes {
