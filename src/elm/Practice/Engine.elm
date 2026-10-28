@@ -224,8 +224,11 @@ isSoundingFromEarlierStep midi state =
 
         Just current ->
             let
+                {- An earlier step in performance order can lie later in the score after a repeat,
+                   so the note must also begin before the current step in score time.
+                -}
                 lastsIntoCurrent step note =
-                    note.midi == midi && step.timestamp + note.durationWholeNotes > current.timestamp + 1.0e-6
+                    note.midi == midi && step.timestamp < current.timestamp && step.timestamp + note.durationWholeNotes > current.timestamp + 1.0e-6
             in
             Array.slice 0 state.position state.steps
                 |> Array.toList

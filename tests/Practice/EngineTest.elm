@@ -330,7 +330,18 @@ suite =
                         |> Expect.equal []
             ]
         , describe "when a note from an earlier step is still sounding"
-            [ test "ignores that key being struck again" <|
+            [ test "does not count a note from later in the score, reached again after a repeat" <|
+                \_ ->
+                    Engine.start Both
+                        [ step 0 0 [ note RightHand 60 ]
+                        , step 1 0.25 [ lasting 1 RightHand 64 ]
+                        , step 2 0 [ note LeftHand 48 ]
+                        ]
+                        |> Engine.jumpTo 2
+                        |> Engine.noteOn Untimed 64
+                        |> Tuple.second
+                        |> Expect.equal (WrongNote 64)
+            , test "ignores that key being struck again" <|
                 \_ ->
                     atHeldOverSecondStep
                         |> Engine.noteOn Untimed 60
