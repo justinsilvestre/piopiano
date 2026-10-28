@@ -5,6 +5,10 @@ import { createMidiBridge, createWebMidiBackend } from "./bridges/midi";
 import { createStorageBridge } from "./bridges/storage";
 import type { Bridge, ElmApp, Incoming } from "./protocol";
 import "./score-sheet";
+import { createScreenKeeper } from "./wake-lock";
+
+/** How long the screen stays awake after the last note played on a MIDI instrument. */
+const AWAKE_AFTER_PLAYING_MS = 2 * 60 * 1000;
 
 const midiBackend = createWebMidiBackend();
 
@@ -19,9 +23,16 @@ const app: ElmApp = Elm.Main.init({
 
 const emit = (message: Incoming) => app.ports.receive.send(message);
 
+/** Browsers do not count MIDI input as interaction, so playing would otherwise let the screen sleep. */
+const screenKeeper = createScreenKeeper(AWAKE_AFTER_PLAYING_MS);
+const emitMidi = (message: Incoming) => {
+  if (message.tag === "midi/noteOn") screenKeeper.touch();
+  emit(message);
+};
+
 const bridges: Bridge[] = [
   createStorageBridge(emit),
-  createMidiBridge(midiBackend, emit),
+  createMidiBridge(midiBackend, emitMidi),
   createAudioBridge(midiBackend, emit),
   createFilesBridge(emit),
 ];
