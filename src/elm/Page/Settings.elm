@@ -1,0 +1,189 @@
+module Page.Settings exposing (Effect(..), Model, Msg, init, update, view)
+
+{-| The settings screen: instrument and sound preferences, appearance, and data export, import, and deletion.
+-}
+
+import Bridge.Outgoing as Outgoing
+import Html exposing (Html)
+import Html.Attributes as Attr
+import Html.Events as Events
+import Midi
+import Session exposing (Session)
+import Settings exposing (Appearance(..), Settings, SoundOutput(..))
+
+
+type alias Model =
+    { confirmingClear : Bool }
+
+
+type Msg
+    = SettingsChanged Settings
+    | ExportPressed
+    | ImportPressed
+    | ClearPressed
+    | ClearConfirmed
+    | ClearCancelled
+
+
+type Effect
+    = SaveSettings Settings
+    | ExportData
+    | ClearData
+
+
+init : Model
+init =
+    { confirmingClear = False }
+
+
+update : Msg -> Model -> ( Model, Cmd Msg, List Effect )
+update msg model =
+    case msg of
+        SettingsChanged settings ->
+            ( model, Cmd.none, [ SaveSettings settings ] )
+
+        ExportPressed ->
+            ( model, Cmd.none, [ ExportData ] )
+
+        ImportPressed ->
+            ( model, Outgoing.pickBundle, [] )
+
+        ClearPressed ->
+            ( { model | confirmingClear = True }, Cmd.none, [] )
+
+        ClearConfirmed ->
+            ( { model | confirmingClear = False }, Cmd.none, [ ClearData ] )
+
+        ClearCancelled ->
+            ( { model | confirmingClear = False }, Cmd.none, [] )
+
+
+view : Session -> Model -> Html Msg
+view session model =
+    let
+        settings =
+            session.data.settings
+    in
+    Html.main_ [ Attr.class "page page-settings" ]
+        [ Html.header [ Attr.class "page-header" ]
+            [ Html.a [ Attr.class "button button-quiet", Attr.href "/" ] [ Html.text "← Library" ]
+            , Html.h1 [] [ Html.text "Settings" ]
+            ]
+        , Html.section [ Attr.class "settings-group" ]
+            [ Html.h2 [] [ Html.text "Instrument" ]
+            , midiStatus session.midi
+            , Html.label []
+                [ Html.text "MIDI input"
+                , Html.select [ Events.onInput (\value -> SettingsChanged { settings | midiInputId = emptyToNothing value }) ]
+                    (Html.option [ Attr.value "", Attr.selected (settings.midiInputId == Nothing) ] [ Html.text "First available" ]
+                        :: List.map (deviceOption settings.midiInputId) session.midi.inputs
+                    )
+                ]
+            , Html.label []
+                [ Html.text "Sound output"
+                , Html.select [ Events.onInput (\value -> SettingsChanged { settings | soundOutput = soundOutputFromValue value }) ]
+                    (Html.option [ Attr.value "synth", Attr.selected (settings.soundOutput == BuiltInSynth) ] [ Html.text "Built-in sound" ]
+                        :: List.map (outputOption settings.soundOutput) session.midi.outputs
+                    )
+                ]
+            , Html.label [ Attr.class "checkbox" ]
+                [ Html.input [ Attr.type_ "checkbox", Attr.checked settings.hearOwnNotes, Events.onCheck (\checked -> SettingsChanged { settings | hearOwnNotes = checked }) ] []
+                , Html.text "Sound the notes I play while practicing"
+                ]
+            ]
+        , Html.section [ Attr.class "settings-group" ]
+            [ Html.h2 [] [ Html.text "Appearance" ]
+            , Html.div [ Attr.class "segmented", Attr.attribute "role" "group", Attr.attribute "aria-label" "Appearance" ]
+                (List.map (appearanceButton settings) [ ( System, "System" ), ( Light, "Light" ), ( Dark, "Dark" ) ])
+            ]
+        , Html.section [ Attr.class "settings-group" ]
+            [ Html.h2 [] [ Html.text "Your data" ]
+            , Html.p [] [ Html.text "Everything is stored on this device. Export a bundle to back it up or move it to another device." ]
+            , Html.div [ Attr.class "button-row" ]
+                [ Html.button [ Attr.class "button button-primary", Events.onClick ExportPressed ] [ Html.text "Export bundle" ]
+                , Html.button [ Attr.class "button", Events.onClick ImportPressed ] [ Html.text "Import bundle" ]
+                ]
+            , clearControls model
+            ]
+        ]
+
+
+midiStatus : Midi.State -> Html msg
+midiStatus midi =
+    Html.p [ Attr.class "midi-status" ]
+        [ Html.text
+            (if not midi.supported then
+                "This browser does not offer MIDI access. On iOS, the app build with its own MIDI bridge is needed; on desktop, use Chrome, Edge, or Firefox."
+
+             else
+                case ( midi.error, midi.inputs ) of
+                    ( Just error, _ ) ->
+                        "MIDI is unavailable: " ++ error
+
+                    ( Nothing, [] ) ->
+                        "No MIDI instrument is connected. Plug one in and it will appear here."
+
+                    ( Nothing, inputs ) ->
+                        String.fromInt (List.length inputs) ++ " MIDI input(s) connected."
+            )
+        ]
+
+
+deviceOption : Maybe String -> Midi.Device -> Html msg
+deviceOption selected device =
+    Html.option [ Attr.value device.id, Attr.selected (selected == Just device.id) ] [ Html.text device.name ]
+
+
+outputOption : SoundOutput -> Midi.Device -> Html msg
+outputOption selected device =
+    Html.option [ Attr.value ("midi:" ++ device.id), Attr.selected (selected == MidiOutput device.id) ] [ Html.text device.name ]
+
+
+appearanceButton : Settings -> ( Appearance, String ) -> Html Msg
+appearanceButton settings ( appearance, label ) =
+    Html.button
+        [ Attr.classList [ ( "button", True ), ( "button-selected", settings.appearance == appearance ) ]
+        , Attr.attribute "aria-pressed" (boolString (settings.appearance == appearance))
+        , Events.onClick (SettingsChanged { settings | appearance = appearance })
+        ]
+        [ Html.text label ]
+
+
+clearControls : Model -> Html Msg
+clearControls model =
+    if model.confirmingClear then
+        Html.div [ Attr.class "button-row" ]
+            [ Html.span [] [ Html.text "This removes every piece and all progress from this device." ]
+            , Html.button [ Attr.class "button button-danger", Events.onClick ClearConfirmed ] [ Html.text "Delete everything" ]
+            , Html.button [ Attr.class "button", Events.onClick ClearCancelled ] [ Html.text "Cancel" ]
+            ]
+
+    else
+        Html.button [ Attr.class "button button-quiet", Events.onClick ClearPressed ] [ Html.text "Delete all data…" ]
+
+
+soundOutputFromValue : String -> SoundOutput
+soundOutputFromValue value =
+    if String.startsWith "midi:" value then
+        MidiOutput (String.dropLeft 5 value)
+
+    else
+        BuiltInSynth
+
+
+emptyToNothing : String -> Maybe String
+emptyToNothing value =
+    if value == "" then
+        Nothing
+
+    else
+        Just value
+
+
+boolString : Bool -> String
+boolString value =
+    if value then
+        "true"
+
+    else
+        "false"

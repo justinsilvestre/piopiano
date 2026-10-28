@@ -1,0 +1,9 @@
+pre-commit:
+  parallel: true
+  commands:
+    biome:
+      glob: "*.{ts,js,json}"
+      run: npx biome check --write {staged_files} && git add {staged_files}
+    elm-format:
+      glob: "*.elm"
+      run: npx elm-format --yes {staged_files} && git add {staged_files}

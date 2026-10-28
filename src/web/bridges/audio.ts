@@ -1,0 +1,290 @@
+import type {
+  Bridge,
+  Emit,
+  Outgoing,
+  OutputName,
+  ScheduledNote,
+  ScheduledStep,
+} from "../protocol";
+import type { MidiBackend } from "./midi";
+
+/** How far ahead of the audio clock notes are handed to the audio system, in seconds. */
+const LOOKAHEAD_SECONDS = 0.15;
+/** Delay before the first scheduled note, so the start is never already in the past. */
+const START_DELAY_SECONDS = 0.05;
+const DEFAULT_VELOCITY = 80;
+
+/** Something that can sound a note: the built-in synthesizer or a MIDI output. */
+type Output = {
+  noteOn(midi: number, velocity: number, at: number): void;
+  noteOff(midi: number, at: number): void;
+  allOff(): void;
+};
+
+/** Plays sounds and runs timed playback on the audio clock, reporting the cursor position to Elm. */
+export function createAudioBridge(
+  midi: MidiBackend | null,
+  emit: Emit,
+): Bridge {
+  let context: AudioContext | null = null;
+  const getContext = () => {
+    context ??= new AudioContext();
+    if (context.state === "suspended") void context.resume();
+    return context;
+  };
+  const synth = createSynth(getContext);
+  const outputFor = (name: OutputName): Output =>
+    name.startsWith("midi:") && midi
+      ? createMidiOutput(midi, name.slice(5), getContext)
+      : synth;
+
+  let playback: Playback | null = null;
+  const stopPlayback = () => {
+    playback?.stop();
+    playback = null;
+  };
+
+  return {
+    handle(message: Outgoing) {
+      switch (message.tag) {
+        case "sound/play":
+          playNow(getContext(), outputFor(message.output), message.notes);
+          return true;
+        case "sound/sequence":
+          playSequence(getContext(), outputFor(message.output), message.steps);
+          return true;
+        case "sound/stopAll":
+          stopPlayback();
+          synth.allOff();
+          return true;
+        case "playback/start":
+          stopPlayback();
+          playback = startPlayback(
+            getContext(),
+            outputFor(message.output),
+            message.steps,
+            message.loop,
+            emit,
+          );
+          return true;
+        case "playback/stop":
+          stopPlayback();
+          return true;
+        default:
+          return false;
+      }
+    },
+  };
+}
+
+function playNow(
+  context: AudioContext,
+  output: Output,
+  notes: ScheduledNote[],
+) {
+  const at = context.currentTime + 0.01;
+  for (const note of notes) {
+    output.noteOn(note.midi, DEFAULT_VELOCITY, at);
+    output.noteOff(note.midi, at + note.duration);
+  }
+}
+
+function playSequence(
+  context: AudioContext,
+  output: Output,
+  steps: ScheduledStep[],
+) {
+  const start = context.currentTime + 0.01;
+  for (const step of steps) {
+    for (const note of step.notes) {
+      output.noteOn(note.midi, DEFAULT_VELOCITY, start + step.at);
+      output.noteOff(note.midi, start + step.at + note.duration);
+    }
+  }
+}
+
+type Playback = { stop(): void };
+
+/** Computes when the run ends: after the last step's longest note, or half a second after a final rest. */
+function endTime(steps: ScheduledStep[]): number {
+  const last = steps[steps.length - 1];
+  if (!last) return 0;
+  return last.at + Math.max(0.5, ...last.notes.map((note) => note.duration));
+}
+
+function startPlayback(
+  context: AudioContext,
+  output: Output,
+  steps: ScheduledStep[],
+  loop: boolean,
+  emit: Emit,
+): Playback {
+  let origin = context.currentTime + START_DELAY_SECONDS;
+  let nextToSchedule = 0;
+  let nextToReport = 0;
+  const length = endTime(steps);
+  let timer = 0;
+  let frame = 0;
+  let stopped = false;
+
+  const schedule = () => {
+    const horizon = context.currentTime + LOOKAHEAD_SECONDS;
+    while (nextToSchedule < steps.length) {
+      const step = steps[nextToSchedule];
+      if (!step || origin + step.at > horizon) break;
+      for (const note of step.notes) {
+        output.noteOn(note.midi, DEFAULT_VELOCITY, origin + step.at);
+        output.noteOff(note.midi, origin + step.at + note.duration);
+      }
+      nextToSchedule += 1;
+    }
+    if (nextToSchedule >= steps.length && loop && origin + length <= horizon) {
+      origin += length;
+      nextToSchedule = 0;
+    }
+  };
+
+  const report = () => {
+    if (stopped) return;
+    const now = context.currentTime;
+    while (nextToReport < steps.length) {
+      const step = steps[nextToReport];
+      if (!step || origin + step.at > now) break;
+      emit({ tag: "playback/position", index: step.index });
+      nextToReport += 1;
+    }
+    if (nextToReport >= steps.length && now >= origin + length) {
+      if (loop) {
+        nextToReport = 0;
+      } else {
+        stop();
+        emit({ tag: "playback/ended" });
+        return;
+      }
+    }
+    frame = requestAnimationFrame(report);
+  };
+
+  const stop = () => {
+    stopped = true;
+    clearInterval(timer);
+    cancelAnimationFrame(frame);
+    output.allOff();
+  };
+
+  schedule();
+  timer = window.setInterval(schedule, 25);
+  frame = requestAnimationFrame(report);
+  return { stop };
+}
+
+/** A small subtractive synthesizer with a piano-like envelope. */
+function createSynth(getContext: () => AudioContext): Output {
+  type Voice = {
+    gain: GainNode;
+    oscillators: OscillatorNode[];
+    stopAt: number;
+  };
+  const voices = new Map<number, Voice[]>();
+  let master: DynamicsCompressorNode | null = null;
+
+  const getMaster = () => {
+    const context = getContext();
+    if (!master) {
+      master = context.createDynamicsCompressor();
+      master.threshold.value = -12;
+      master.connect(context.destination);
+    }
+    return master;
+  };
+
+  const release = (voice: Voice, at: number) => {
+    const end = Math.max(at, voice.gain.context.currentTime);
+    voice.gain.gain.cancelScheduledValues(end);
+    voice.gain.gain.setTargetAtTime(0, end, 0.04);
+    for (const oscillator of voice.oscillators) oscillator.stop(end + 0.3);
+  };
+
+  return {
+    noteOn(midi, velocity, at) {
+      const context = getContext();
+      const frequency = 440 * 2 ** ((midi - 69) / 12);
+      const level = (velocity / 127) * 0.25;
+      const gain = context.createGain();
+      gain.gain.setValueAtTime(0, at);
+      gain.gain.linearRampToValueAtTime(level, at + 0.005);
+      gain.gain.setTargetAtTime(level * 0.35, at + 0.005, 0.6);
+      const filter = context.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(Math.min(8000, frequency * 6), at);
+      filter.frequency.setTargetAtTime(
+        Math.min(4000, frequency * 2.5),
+        at,
+        0.4,
+      );
+      const fundamental = context.createOscillator();
+      fundamental.type = "triangle";
+      fundamental.frequency.value = frequency;
+      const octave = context.createOscillator();
+      octave.type = "sine";
+      octave.frequency.value = frequency * 2;
+      const overtone = context.createGain();
+      overtone.gain.value = 0.2;
+      fundamental.connect(filter);
+      octave.connect(overtone).connect(filter);
+      filter.connect(gain).connect(getMaster());
+      const oscillators = [fundamental, octave];
+      for (const oscillator of oscillators) oscillator.start(at);
+      const voice = { gain, oscillators, stopAt: Number.POSITIVE_INFINITY };
+      voices.set(midi, [...(voices.get(midi) ?? []), voice]);
+    },
+    noteOff(midi, at) {
+      const active = voices.get(midi) ?? [];
+      const voice = active.find(
+        (candidate) => candidate.stopAt === Number.POSITIVE_INFINITY,
+      );
+      if (!voice) return;
+      voice.stopAt = at;
+      release(voice, at);
+      window.setTimeout(
+        () =>
+          voices.set(
+            midi,
+            (voices.get(midi) ?? []).filter((candidate) => candidate !== voice),
+          ),
+        Math.max(0, (at - getContext().currentTime) * 1000 + 400),
+      );
+    },
+    allOff() {
+      const now = getContext().currentTime;
+      for (const active of voices.values())
+        for (const voice of active) release(voice, now);
+      voices.clear();
+    },
+  };
+}
+
+/** Sends notes to a MIDI output, converting audio-clock seconds to the MIDI timestamp clock. */
+function createMidiOutput(
+  midi: MidiBackend,
+  outputId: string,
+  getContext: () => AudioContext,
+): Output {
+  const sounding = new Set<number>();
+  const toMs = (at: number) =>
+    performance.now() + (at - getContext().currentTime) * 1000;
+  return {
+    noteOn(note, velocity, at) {
+      sounding.add(note);
+      midi.send(outputId, [0x90, note, velocity], toMs(at));
+    },
+    noteOff(note, at) {
+      midi.send(outputId, [0x80, note, 0], toMs(at));
+    },
+    allOff() {
+      for (const note of sounding) midi.send(outputId, [0x80, note, 0]);
+      sounding.clear();
+      midi.send(outputId, [0xb0, 123, 0]);
+    },
+  };
+}

@@ -1,0 +1,154 @@
+import type { Bridge, Device, Emit, MidiState, Outgoing } from "../protocol";
+
+/**
+ * What the app needs from a MIDI system. The browser implementation below uses the Web MIDI API;
+ * native mobile builds provide another implementation with the same shape.
+ */
+export type MidiBackend = {
+  start(
+    onChange: () => void,
+    onMessage: (bytes: Uint8Array) => void,
+  ): Promise<void>;
+  inputs(): Device[];
+  outputs(): Device[];
+  selectInput(id: string | null): void;
+  /** Sends raw MIDI bytes to an output, at a time given in milliseconds on the `performance.now()` clock. */
+  send(outputId: string, bytes: number[], atMs?: number): void;
+};
+
+export type NoteEvent =
+  | { kind: "noteOn"; midi: number; velocity: number }
+  | { kind: "noteOff"; midi: number };
+
+/** Interprets a raw MIDI message as a key press or release, or nothing for other messages. */
+export function parseNoteEvent(bytes: ArrayLike<number>): NoteEvent | null {
+  const status = bytes[0];
+  const midi = bytes[1];
+  const velocity = bytes[2];
+  if (status === undefined || midi === undefined) return null;
+  const kind = status & 0xf0;
+  if (kind === 0x90 && (velocity ?? 0) > 0)
+    return { kind: "noteOn", midi, velocity: velocity ?? 0 };
+  if (kind === 0x80 || kind === 0x90) return { kind: "noteOff", midi };
+  return null;
+}
+
+export function createMidiBridge(
+  backend: MidiBackend | null,
+  emit: Emit,
+): Bridge {
+  let preferredInput: string | null = null;
+  let error: string | null = null;
+
+  const report = () =>
+    emit({
+      tag: "midi/state",
+      ...describeState(backend, preferredInput, error),
+    });
+
+  const onMessage = (bytes: Uint8Array) => {
+    const event = parseNoteEvent(bytes);
+    if (event?.kind === "noteOn")
+      emit({ tag: "midi/noteOn", midi: event.midi, velocity: event.velocity });
+    if (event?.kind === "noteOff")
+      emit({ tag: "midi/noteOff", midi: event.midi });
+  };
+
+  backend
+    ?.start(report, onMessage)
+    .catch((reason) => {
+      error = reason instanceof Error ? reason.message : String(reason);
+    })
+    .finally(report);
+
+  return {
+    handle(message: Outgoing) {
+      if (message.tag !== "midi/selectInput") return false;
+      preferredInput = message.id;
+      backend?.selectInput(resolveInput(backend, preferredInput));
+      report();
+      return true;
+    },
+  };
+}
+
+function describeState(
+  backend: MidiBackend | null,
+  preferred: string | null,
+  error: string | null,
+): MidiState {
+  if (!backend)
+    return {
+      supported: false,
+      inputs: [],
+      outputs: [],
+      activeInputId: null,
+      error: null,
+    };
+  return {
+    supported: true,
+    inputs: backend.inputs(),
+    outputs: backend.outputs(),
+    activeInputId: resolveInput(backend, preferred),
+    error,
+  };
+}
+
+/** The preferred input when it is connected, otherwise the first one available. */
+function resolveInput(
+  backend: MidiBackend,
+  preferred: string | null,
+): string | null {
+  const inputs = backend.inputs();
+  return (
+    inputs.find((input) => input.id === preferred)?.id ?? inputs[0]?.id ?? null
+  );
+}
+
+export function createWebMidiBackend(): MidiBackend | null {
+  if (!("requestMIDIAccess" in navigator)) return null;
+  let access: MIDIAccess | null = null;
+  let activeInputId: string | null = null;
+  let onMessage: (bytes: Uint8Array) => void = () => {};
+  let onChange: () => void = () => {};
+
+  const attachInputs = () => {
+    if (!access) return;
+    const inputs = [...access.inputs.values()];
+    activeInputId =
+      inputs.find((input) => input.id === activeInputId)?.id ??
+      inputs[0]?.id ??
+      null;
+    for (const input of inputs) {
+      input.onmidimessage = (event) => {
+        if (input.id === activeInputId && event.data) onMessage(event.data);
+      };
+    }
+  };
+
+  return {
+    async start(change, message) {
+      onChange = change;
+      onMessage = message;
+      access = await navigator.requestMIDIAccess({ sysex: false });
+      attachInputs();
+      access.onstatechange = () => {
+        attachInputs();
+        onChange();
+      };
+    },
+    inputs: () => (access ? [...access.inputs.values()].map(toDevice) : []),
+    outputs: () => (access ? [...access.outputs.values()].map(toDevice) : []),
+    selectInput(id) {
+      activeInputId = id;
+      attachInputs();
+    },
+    send(outputId, bytes, atMs) {
+      access?.outputs.get(outputId)?.send(bytes, atMs);
+    },
+  };
+}
+
+function toDevice(port: MIDIPort): Device {
+  return { id: port.id, name: port.name ?? port.manufacturer ?? "MIDI device" };
+}

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+elm-stuff/
+.DS_Store
+*.local
+docs/*.tmp.md
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+ios/
+android/

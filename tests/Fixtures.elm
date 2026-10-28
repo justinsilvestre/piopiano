@@ -1,0 +1,32 @@
+module Fixtures exposing (chord, note, rest, step, tied)
+
+{-| Small builders for steps and notes used across tests.
+-}
+
+import Score.Hand exposing (Hand)
+import Score.Step exposing (Note, Step)
+
+
+step : Int -> Float -> List Note -> Step
+step index timestamp notes =
+    { index = index, measureNumber = 1 + index // 4, timestamp = timestamp, bpm = 120, notes = notes }
+
+
+rest : Int -> Float -> Step
+rest index timestamp =
+    step index timestamp []
+
+
+note : Hand -> Int -> Note
+note hand midi =
+    { midi = midi, hand = hand, durationWholeNotes = 0.25, tiedFromPrevious = False }
+
+
+tied : Hand -> Int -> Note
+tied hand midi =
+    { midi = midi, hand = hand, durationWholeNotes = 0.25, tiedFromPrevious = True }
+
+
+chord : Hand -> List Int -> List Note
+chord hand =
+    List.map (note hand)

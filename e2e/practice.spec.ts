@@ -1,0 +1,87 @@
+import fs from "node:fs";
+import path from "node:path";
+import { expect, type Page, test } from "@playwright/test";
+
+const fixture = path.join(
+  import.meta.dirname,
+  "fixtures",
+  "little-study.musicxml",
+);
+
+/** The keys of "Little Study" in step order, for both hands. */
+const bothHands = [[60, 48], [62], [64], [65], [67, 43], [64, 48], [60, 48]];
+
+async function addLittleStudy(page: Page) {
+  await page.goto("/");
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Add your first piece" }).click();
+  await (await chooser).setFiles(fixture);
+  await expect(page.getByText("Little Study")).toBeVisible();
+}
+
+async function play(page: Page, midi: number) {
+  await page.evaluate((note) => window.piopiano.noteOn(note), midi);
+  await page.evaluate((note) => window.piopiano.noteOff(note), midi);
+}
+
+test("adding a piece shows it in the library with its metadata", async ({
+  page,
+}) => {
+  await addLittleStudy(page);
+  await expect(page.getByText("Test Composer")).toBeVisible();
+  await expect(page.getByText("Not practiced")).toBeVisible();
+});
+
+test("the library survives a reload", async ({ page }) => {
+  await addLittleStudy(page);
+  await page.reload();
+  await expect(page.getByText("Little Study")).toBeVisible();
+});
+
+test("practicing a piece with simulated MIDI records an attempt", async ({
+  page,
+}) => {
+  await addLittleStudy(page);
+  await page.getByRole("link", { name: /Little Study/ }).click();
+  await expect(page.getByText("Measures 1–3")).toBeVisible();
+  await page.getByRole("button", { name: "Practice", exact: true }).click();
+  await expect(page.getByText("Play: C3 C4")).toBeVisible();
+
+  await play(page, 61);
+  await expect(page.getByText("wrong: C♯4")).toBeVisible();
+
+  for (const chord of bothHands)
+    for (const midi of chord) await play(page, midi);
+
+  await expect(
+    page.getByRole("dialog", { name: "Practice summary" }),
+  ).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("92%")).toBeVisible();
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByText("Competent").first()).toBeVisible();
+  await page.getByRole("button", { name: "History" }).first().click();
+  await expect(page.getByRole("cell", { name: "Both hands" })).toBeVisible();
+});
+
+test("a wrong file is rejected with a message", async ({ page }) => {
+  await page.goto("/");
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Add your first piece" }).click();
+  await (await chooser).setFiles({
+    name: "notes.xml",
+    mimeType: "text/xml",
+    buffer: Buffer.from("<html/>"),
+  });
+  await expect(page.getByText("Could not add notes.xml")).toBeVisible();
+});
+
+test("exporting produces a bundle with the library", async ({ page }) => {
+  await addLittleStudy(page);
+  await page.getByRole("link", { name: "Settings" }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export bundle" }).click();
+  const file = await (await download).path();
+  const bundle = JSON.parse(fs.readFileSync(file ?? "", "utf8"));
+  expect(bundle.pieces).toHaveLength(1);
+  expect(bundle.pieces[0].title).toBe("Little Study");
+});

@@ -1,0 +1,11 @@
+{
+  "editor.formatOnSave": true,
+  "editor.defaultFormatter": "biomejs.biome",
+  "[elm]": {
+    "editor.defaultFormatter": "Elm.elm-ls-vscode"
+  },
+  "elmLS.elmPath": "node_modules/.bin/elm",
+  "elmLS.elmFormatPath": "node_modules/.bin/elm-format",
+  "elmLS.elmTestPath": "node_modules/.bin/elm-test",
+  "elmLS.elmReviewPath": "node_modules/.bin/elm-review"
+}
