@@ -1,0 +1,29 @@
+# Practicing
+
+Practicing is working through a section step by step, with the app waiting for the right notes.
+
+A user,
+
+- when they start practicing,
+  - [x] sees the cursor at the first step of the current section, waiting for them to play it.
+- when they play all the notes of the current step correctly,
+  - [x] sees the cursor move to the next step.
+- when they play part of a chord,
+  - [x] sees the played notes marked and the cursor still waiting for the rest.
+- when they play a wrong note,
+  - [x] sees it flagged on the score and hear it (so they can tell what they did), and the cursor does not move.
+- when a note at the current step is tied over from an earlier step,
+  - [x] does not have to play it again.
+- when the current step is a rest in the practiced hands,
+  - [x] sees the cursor skip over it.
+- when they practice one hand only,
+  - [x] hears the app play the other hand as they advance, so that the whole piece is heard.
+- when they choose to hear the notes they play,
+  - [x] hears each correct note through the chosen sound output as they play it. This matters when their instrument's own sound is off.
+- when they reach the end of the section,
+  - [x] sees a summary: accuracy, number of wrong notes, time taken, and the hands used.
+  - [x] sees the attempt appear in the piece's progress.
+- when they stop early,
+  - [x] returns to the normal score view, and no attempt is recorded.
+- when they tap a measure while practicing,
+  - [x] continues practicing from the first step of that measure, with the attempt's accuracy counting only the steps actually played.

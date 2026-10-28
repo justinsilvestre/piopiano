@@ -1,0 +1,49 @@
+# piopiano
+
+Learn piano pieces from your own MusicXML scores with a MIDI keyboard: see the notation, listen at any tempo, practice step by step with the score waiting for the right notes, divide pieces into your own sections, and track your progress. All data stays on the device and can be exported as one file.
+
+The product is described in [`docs/`](docs/): [foundation](docs/foundation.md), [feature descriptions](docs/features/), [soundness criteria](docs/soundness.md), and [architecture](docs/architecture.md).
+
+## Repository layout
+
+- `src/elm/` — the Elm application: domain logic, pages, and the port protocol.
+- `src/web/` — TypeScript entry point, the bridges (MIDI, audio, storage, files), and the `<score-sheet>` custom element around OpenSheetMusicDisplay.
+- `tests/` — Elm unit tests (elm-test).
+- `e2e/` — Playwright end-to-end tests and score fixtures.
+- `docs/` — product documentation.
+
+## Setup
+
+Requires [Mise](https://mise.jdx.dev/), which installs the pinned Node version.
+
+```bash
+mise install && npm install
+```
+
+## Development
+
+```bash
+npm run dev
+```
+
+Serves on all interfaces, so another device on the LAN can open the app at `http://<your-ip>:5173`. MIDI access in the browser needs a secure context: `localhost` works directly; for another device use HTTPS or a browser flag that treats the LAN origin as secure.
+
+## Checks
+
+```bash
+npm run lint        # Biome, elm-review, elm-format
+npm run typecheck   # TypeScript
+npm test            # elm-test and Vitest
+npm run test:e2e    # Playwright (builds and serves the app first)
+npm run format      # fix formatting
+```
+
+Lefthook runs the formatters on staged files before each commit. GitHub Actions runs every check on push.
+
+## Build
+
+```bash
+npm run build
+```
+
+The output in `dist/` is a static site. Mobile builds (Capacitor) are planned; see the architecture document.

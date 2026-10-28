@@ -1,0 +1,41 @@
+# piopiano
+
+piopiano is an app for learning piano pieces from sheet music. You bring your own scores as MusicXML files and plug in a MIDI keyboard; the app shows the notation, plays it back, and listens as you play, waiting for the right notes and keeping track of how well you know each part of each piece.
+
+## Purpose and value
+
+Sheet music on paper (or as a PDF) tells you what to play but cannot tell you whether you played it. Many learners have a digital piano with a MIDI port and a growing folder of MusicXML files from notation software, scanning tools, or purchases, but no convenient way to work through those files with feedback.
+
+piopiano fills that gap:
+
+- **Your own library.** Any MusicXML file can be added to the library, named, organized, and opened again later. The library is not a catalog of licensed content; it is the music you already have.
+- **Hear it, then play it.** Each piece can be listened to with a moving cursor, at any tempo, with either hand or both. Then the same score becomes an interactive exercise that waits for you to play each note before moving on.
+- **Break pieces down your way.** You decide how a piece is divided into sections for practice, from a single bar to a whole movement, and name those sections as you like.
+- **See your progress.** Every practice attempt is recorded. For each piece and each section you can see how accurately you play it, with which hands, and at what tempo, so you know what to work on next.
+- **Keep your data.** Everything lives on your device and can be exported as a single file and imported on another device. There is no account and no server.
+
+## Who it is for
+
+Pianists at any level who have a MIDI-capable keyboard and want structured, self-directed practice of pieces of their own choosing: adult learners working on repertoire, students supplementing lessons, and teachers preparing material for students.
+
+## How it works
+
+Everything starts with the **library**: the collection of **pieces** the user has added, stored on the device. A piece is created from one MusicXML file and keeps that file, a title, optionally a composer, and everything the user later attaches to it.
+
+Opening a piece shows its **score**, the notation rendered on screen, with a cursor marking the current **step**. A step is the smallest unit of progress through a piece: a moment at which one or more notes begin, whether a single note, a chord, or notes in both hands at once. The whole piece, from first step to last, is what the app plays and what the user practices. The right **hand** plays the upper staff and the left hand the lower one, and both listening and practicing can be limited to one hand.
+
+From the score the user chooses a **mode**. In *Listen* mode the app plays the piece and moves the cursor at a chosen tempo. In *Practice* mode the app waits at each step until the user plays the right notes, then moves on; tempo does not matter, correctness does. A *Play* mode, in which the app keeps a steady tempo and scores how well the user keeps up, is planned.
+
+Most pieces are too long to practice in one go, so the user divides them into **sections**: named ranges of measures, from a single bar to a whole movement. Listening and practicing then cover just the selected section. Every piece also has an implicit section covering all of it.
+
+Each run through a section in Practice or Play mode is an **attempt**, recorded with the hands used, the tempo, the accuracy achieved, and when it happened. Together, the attempts for a section or a piece make up its **progress**: best accuracy, recent accuracy, how recently it was practiced, and how much time has gone into it.
+
+The user plays on an **instrument**, the MIDI keyboard connected to the device. The instrument can also serve as the sound source for playback, so that the piano itself plays the piece.
+
+Finally, the library and all progress can be exported as a single **data bundle**, for backup or for moving to another device, and imported again there.
+
+## Platforms
+
+- **Web first.** The app is a single-page web app that can be served on a local network and opened in a desktop browser with MIDI support.
+- **Mobile later.** The same app will be packaged for iOS and Android. iOS browsers do not offer MIDI access, so the mobile builds use a native MIDI bridge instead of the browser's.
+- **Offline and local.** The app does not need a network connection once loaded. All data stays on the device until the user exports it.
