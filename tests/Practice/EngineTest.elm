@@ -186,7 +186,7 @@ suite =
                     Engine.start Both twoSteps
                         |> Engine.noteOn Untimed 61
                         |> Tuple.first
-                        |> Engine.hints
+                        |> Engine.hints []
                         |> Expect.equal []
             , test "offers a hint for the hand whose keys the wrong notes were nearest" <|
                 \_ ->
@@ -195,8 +195,41 @@ suite =
                         |> Tuple.first
                         |> Engine.noteOn Untimed 46
                         |> Tuple.first
-                        |> Engine.hints
-                        |> Expect.equal [ { hand = LeftHand, midis = [ 48 ] } ]
+                        |> Engine.hints []
+                        |> Expect.equal [ { hand = LeftHand, midis = [ 48 ], held = [] } ]
+            , test "shows the keys held near that hand on its hint" <|
+                \_ ->
+                    Engine.start Both twoSteps
+                        |> Engine.noteOn Untimed 47
+                        |> Tuple.first
+                        |> Engine.noteOn Untimed 46
+                        |> Tuple.first
+                        |> Engine.hints [ 46 ]
+                        |> List.map .held
+                        |> Expect.equal [ [ 46 ] ]
+            , test "leaves the keys held for the other hand off a hand's hint" <|
+                \_ ->
+                    Engine.start Both twoSteps
+                        |> Engine.noteOn Untimed 47
+                        |> Tuple.first
+                        |> Engine.noteOn Untimed 46
+                        |> Tuple.first
+                        |> Engine.hints [ 60, 46 ]
+                        |> Expect.equal [ { hand = LeftHand, midis = [ 48 ], held = [ 46 ] } ]
+            , test "shows a held key only on the hint of the hand it lies nearest to" <|
+                \_ ->
+                    Engine.start Both [ step 0 0 (chord LeftHand [ 55, 60, 62 ] ++ chord RightHand [ 65, 74 ]) ]
+                        |> Engine.noteOn Untimed 66
+                        |> Tuple.first
+                        |> Engine.noteOn Untimed 64
+                        |> Tuple.first
+                        |> Engine.noteOn Untimed 59
+                        |> Tuple.first
+                        |> Engine.noteOn Untimed 58
+                        |> Tuple.first
+                        |> Engine.hints [ 59 ]
+                        |> List.map (\hint -> ( hint.hand, hint.held ))
+                        |> Expect.equal [ ( RightHand, [] ), ( LeftHand, [ 59 ] ) ]
             , test "offers a hint for each hand that struggles" <|
                 \_ ->
                     Engine.start Both twoSteps
@@ -208,7 +241,7 @@ suite =
                         |> Tuple.first
                         |> Engine.noteOn Untimed 63
                         |> Tuple.first
-                        |> Engine.hints
+                        |> Engine.hints []
                         |> List.map .hand
                         |> Expect.equal [ RightHand, LeftHand ]
             , test "does not combine wrong notes near different hands" <|
@@ -218,7 +251,7 @@ suite =
                         |> Tuple.first
                         |> Engine.noteOn Untimed 61
                         |> Tuple.first
-                        |> Engine.hints
+                        |> Engine.hints []
                         |> Expect.equal []
             , test "keeps a hand's hint hidden after that hand's keys have timed out" <|
                 \_ ->
@@ -230,7 +263,7 @@ suite =
                         |> Engine.noteOn (at 0) 48
                         |> Tuple.first
                         |> Engine.expire (Time.millisToPosix 500)
-                        |> Engine.hints
+                        |> Engine.hints []
                         |> Expect.equal []
             , test "drops the hints once the wrong notes are forgotten" <|
                 \_ ->
@@ -240,7 +273,7 @@ suite =
                         |> Engine.noteOn Untimed 63
                         |> Tuple.first
                         |> Engine.forgetWrongNotes
-                        |> Engine.hints
+                        |> Engine.hints []
                         |> Expect.equal []
             , test "needs as many wrong notes as before to offer a hint again after forgetting" <|
                 \_ ->
@@ -252,7 +285,7 @@ suite =
                         |> Engine.forgetWrongNotes
                         |> Engine.noteOn Untimed 61
                         |> Tuple.first
-                        |> Engine.hints
+                        |> Engine.hints []
                         |> Expect.equal []
             , test "keeps counting forgotten wrong notes against the accuracy" <|
                 \_ ->
@@ -273,7 +306,7 @@ suite =
                         |> Tuple.first
                         |> Engine.noteOn Untimed 48
                         |> Tuple.first
-                        |> Engine.hints
+                        |> Engine.hints []
                         |> Expect.equal []
             ]
         , describe "when practicing one hand"

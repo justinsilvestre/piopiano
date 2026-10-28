@@ -69,11 +69,13 @@ type alias Summary =
     }
 
 
-{-| The keys of the current step for the hand the user keeps missing.
+{-| The keys of the current step for the hand the user keeps missing, and the keys held down
+right now that are taken to be played by that hand.
 -}
 type alias Hint =
     { hand : Hand
     , midis : List Int
+    , held : List Int
     }
 
 
@@ -191,7 +193,10 @@ countWrongNote midi state =
     }
 
 
-{-| The hand whose required keys at the current step lie nearest in pitch to a key.
+{-| The hand a key is taken to belong to at the current step: the one whose required keys lie
+nearest in pitch to it. A key the step requires belongs to the hand that requires it, since it lies
+at no distance from that hand's keys. Wrong notes are counted and held keys are shown by this rule,
+so the two never disagree.
 -}
 nearestHand : Int -> State -> Maybe Hand
 nearestHand midi state =
@@ -298,15 +303,25 @@ playedMidis (Engine state) =
     Dict.keys state.played
 
 
-{-| The keys to show the user for each hand that keeps missing the current step.
+{-| The keys to show the user for each hand that keeps missing the current step, given the keys
+held down right now. Each held key appears on the hint of the hand it is nearest to, so a chord
+held correctly by one hand is not shown as wrong for the other.
 A hand's hint goes away once that hand has played its keys together, even if the step is still
 waiting for the other hand.
 -}
-hints : Engine -> List Hint
-hints (Engine state) =
+hints : List Int -> Engine -> List Hint
+hints heldMidis (Engine state) =
     [ ( RightHand, state.wrongNear.right ), ( LeftHand, state.wrongNear.left ) ]
         |> List.filter (\( hand, wrongCount ) -> wrongCount >= wrongNotesBeforeHint && not (List.member hand state.handsDone))
-        |> List.map (\( hand, _ ) -> { hand = hand, midis = List.sort (requiredFor hand state) })
+        |> List.map (\( hand, _ ) -> hintFor hand heldMidis state)
+
+
+hintFor : Hand -> List Int -> State -> Hint
+hintFor hand heldMidis state =
+    { hand = hand
+    , midis = List.sort (requiredFor hand state)
+    , held = List.filter (\midi -> nearestHand midi state == Just hand) heldMidis
+    }
 
 
 accuracy : Engine -> Float

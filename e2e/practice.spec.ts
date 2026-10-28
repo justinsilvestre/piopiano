@@ -64,6 +64,22 @@ test("practicing a piece with simulated MIDI records an attempt", async ({
   await expect(page.getByRole("cell", { name: "Both hands" })).toBeVisible();
 });
 
+test("a chord held correctly by one hand is not shown as wrong on the other hand's hint", async ({
+  page,
+}) => {
+  await addLittleStudy(page);
+  await page.getByRole("link", { name: /Little Study/ }).click();
+  await page.getByRole("button", { name: "Practice", exact: true }).click();
+  await expect(page.getByText("Play: C3 C4")).toBeVisible();
+
+  await page.evaluate((note) => window.piopiano.noteOn(note), 60);
+  await play(page, 47);
+  await page.evaluate((note) => window.piopiano.noteOn(note), 46);
+
+  const leftHint = page.getByRole("note", { name: "Left hand: C3" });
+  await expect(leftHint.locator(".key-wrong")).toHaveCount(1);
+});
+
 test("a wrong file is rejected with a message", async ({ page }) => {
   await page.goto("/");
   const chooser = page.waitForEvent("filechooser");

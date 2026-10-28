@@ -304,17 +304,17 @@ hintKeyboards : Session -> Model -> Html Msg
 hintKeyboards session model =
     case ( model.activity, model.cursorBox ) of
         ( Practicing practice, Just box ) ->
-            Html.div [] (List.map (hintKeyboard session box) (Engine.hints practice.engine))
+            Html.div [] (List.map (hintKeyboard box) (Engine.hints session.heldKeys practice.engine))
 
         _ ->
             Html.text ""
 
 
-hintKeyboard : Session -> Piece.CursorBox -> Engine.Hint -> Html Msg
-hintKeyboard session box hint =
+hintKeyboard : Piece.CursorBox -> Engine.Hint -> Html Msg
+hintKeyboard box hint =
     let
         content =
-            { targets = hint.midis, held = session.heldKeys }
+            { targets = hint.midis, held = hint.held }
 
         baseWidth =
             Keyboard.diagramWidth { content | held = [] } + hintChrome
