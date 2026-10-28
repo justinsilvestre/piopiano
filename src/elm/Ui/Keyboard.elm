@@ -1,4 +1,4 @@
-module Ui.Keyboard exposing (Config, Diagram, diagram, diagramGrowthLeft, diagramWidth, view)
+module Ui.Keyboard exposing (Config, Diagram, diagram, diagramGrowthLeft, diagramWidth, isHeldAbove, view)
 
 {-| An on-screen piano keyboard, for playing without a MIDI instrument.
 Keys report note-on when pressed and note-off when released.
@@ -39,10 +39,13 @@ key config midi =
 
 
 {-| What a keyboard diagram shows: the keys to press, and the keys being held down right now.
+A diagram that may not grow upward, for example because the music to its right must stay visible,
+does not add keys above its range for held keys; it marks its upper edge instead.
 -}
 type alias Diagram =
     { targets : List Int
     , held : List Int
+    , growsUpward : Bool
     }
 
 
@@ -52,8 +55,22 @@ what they should play. It cannot be played.
 -}
 diagram : Diagram -> Html msg
 diagram config =
-    Html.div [ Attr.class "keyboard-diagram", Attr.attribute "aria-hidden" "true" ]
+    Html.div
+        [ Attr.classList [ ( "keyboard-diagram", True ), ( "diagram-held-above", isHeldAbove config ) ]
+        , Attr.attribute "aria-hidden" "true"
+        ]
         (diagramKeys config |> List.map (diagramKey config))
+
+
+{-| Whether a key is held above the keys a diagram shows, within an octave of its targets.
+-}
+isHeldAbove : Diagram -> Bool
+isHeldAbove config =
+    let
+        highestShown =
+            diagramKeys config |> List.maximum |> Maybe.withDefault 0
+    in
+    List.any (\midi -> midi > highestShown) (nearbyHeld config)
 
 
 diagramKey : Diagram -> Int -> Html msg
@@ -117,16 +134,31 @@ diagramKeys config =
         highestTarget =
             List.maximum config.targets |> Maybe.withDefault 60
 
-        nearbyHeld =
-            List.filter (\midi -> midi >= lowestTarget - 12 && midi <= highestTarget + 12) config.held
-
         lowest =
-            List.minimum (lowestTarget :: nearbyHeld) |> Maybe.withDefault lowestTarget
+            List.minimum (lowestTarget :: nearbyHeld config) |> Maybe.withDefault lowestTarget
 
         highest =
-            List.maximum (highestTarget :: nearbyHeld) |> Maybe.withDefault highestTarget
+            if config.growsUpward then
+                List.maximum (highestTarget :: nearbyHeld config) |> Maybe.withDefault highestTarget
+
+            else
+                highestTarget
     in
     List.range (groupStartAtOrBelow lowest) (groupEndAtOrAbove highest)
+
+
+{-| The held keys within an octave of a diagram's targets, which the diagram takes into account.
+-}
+nearbyHeld : Diagram -> List Int
+nearbyHeld config =
+    let
+        lowestTarget =
+            List.minimum config.targets |> Maybe.withDefault 60
+
+        highestTarget =
+            List.maximum config.targets |> Maybe.withDefault 60
+    in
+    List.filter (\midi -> midi >= lowestTarget - 12 && midi <= highestTarget + 12) config.held
 
 
 {-| The nearest C or F at or below a key.

@@ -599,8 +599,21 @@ score-sheet {
   transform: translateY(-100%);
 }
 .keyboard-diagram {
+  position: relative;
   display: flex;
   height: 38px;
+}
+
+/* A bar along the upper edge, for a held key higher than the diagram shows. */
+.keyboard-diagram.diagram-held-above::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: -4px;
+  bottom: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--color-wrong);
 }
 
 .diagram-key {

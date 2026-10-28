@@ -51,6 +51,7 @@ test("the instrument badge switches inputs and remembers the choice", async ({
   await page.goto("/");
   await page.locator(".instrument-status").click();
   await page.getByRole("button", { name: "Pad Controller" }).click();
+  await expect(page.locator(".instrument-status")).toHaveText("Pad Controller");
   await page.reload();
   await expect(page.locator(".instrument-status")).toHaveText("Pad Controller");
 });

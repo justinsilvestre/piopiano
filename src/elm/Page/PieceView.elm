@@ -313,24 +313,28 @@ hintKeyboards session model =
 hintKeyboard : Piece.CursorBox -> Engine.Hint -> Html Msg
 hintKeyboard box hint =
     let
-        content =
-            { targets = hint.midis, held = hint.held }
-
         baseWidth =
-            Keyboard.diagramWidth { content | held = [] } + hintChrome
+            Keyboard.diagramWidth { targets = hint.midis, held = [], growsUpward = False } + hintChrome
+
+        fitsBeside =
+            box.left - baseWidth - hintMargin >= 0
+
+        content =
+            { targets = hint.midis, held = hint.held, growsUpward = not fitsBeside }
     in
     Html.div
         (Attr.attribute "role" "note"
             :: Attr.attribute "aria-label" (handName hint.hand ++ " hand: " ++ String.join ", " (List.map noteName hint.midis))
             :: Attr.style "left" (px (hintLeft box baseWidth - Keyboard.diagramGrowthLeft content))
-            :: hintPlacement (box.left - baseWidth - hintMargin >= 0) hint.hand box
+            :: hintPlacement fitsBeside hint.hand box
         )
         [ Keyboard.diagram content ]
 
 
 {-| Where the left edge of a hint goes when no keys are held: ending just before the cursor when it fits
 there, centred on the cursor otherwise. Held keys outside the hint's own range widen it outward from
-this position, so its target keys never move.
+this position, so its target keys never move. Beside the cursor it widens only to the left, away from
+the music it would otherwise cover.
 -}
 hintLeft : Piece.CursorBox -> Float -> Float
 hintLeft box baseWidth =
