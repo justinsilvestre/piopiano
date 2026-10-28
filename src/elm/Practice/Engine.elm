@@ -1,8 +1,7 @@
 module Practice.Engine exposing (Engine, Event(..), Hint, Summary, Timing(..), accuracy, chordWindowMillis, currentStep, expire, hints, isFinished, jumpTo, noteOn, pendingMidis, playedMidis, start)
 
 {-| The state machine behind Practice mode. It waits at a step until every required key of the
-chosen hands has been pressed, then moves to the next step that requires a key.
-The keys of one hand must be pressed together; the two hands need not be.
+chosen hands has been pressed together, then moves to the next step that requires a key.
 It knows nothing about MIDI devices, sound, or the screen; it reports what happened as an `Event`.
 -}
 
@@ -14,7 +13,7 @@ import Set exposing (Set)
 import Time
 
 
-{-| How close together, in milliseconds, the keys of one hand at a step must be struck to count as played together.
+{-| How close together, in milliseconds, the keys of a step must be struck to count as played together.
 -}
 chordWindowMillis : Int
 chordWindowMillis =
@@ -38,6 +37,7 @@ type alias State =
     , position : Int
     , required : Set Int
     , played : Dict Int Timing
+    , handsDone : List Hand
     , wrongNear : { right : Int, left : Int }
     , correctCount : Int
     , wrongCount : Int
@@ -90,6 +90,7 @@ start hands steps =
             , position = 0
             , required = Set.empty
             , played = Dict.empty
+            , handsDone = []
             , wrongNear = noWrongNotes
             , correctCount = 0
             , wrongCount = 0
@@ -119,7 +120,6 @@ noteOn timing midi (Engine state) =
 
 
 {-| Forgets keys struck too long ago to form a chord with keys struck now.
-Keys of a hand that has already played all of its keys at this step are kept.
 -}
 expire : Time.Posix -> Engine -> Engine
 expire now (Engine state) =
@@ -133,14 +133,7 @@ expireBefore timing state =
             state
 
         Timed now ->
-            let
-                complete =
-                    List.filter (isHandComplete state) [ RightHand, LeftHand ]
-
-                isKept midi struck =
-                    isWithinWindow now struck || List.any (\hand -> List.member midi (requiredFor hand state)) complete
-            in
-            { state | played = Dict.filter isKept state.played }
+            { state | played = Dict.filter (\_ struck -> isWithinWindow now struck) state.played }
 
 
 isWithinWindow : Time.Posix -> Timing -> Bool
@@ -156,8 +149,11 @@ isWithinWindow now struck =
 acceptNote : Timing -> Int -> State -> ( Engine, Event )
 acceptNote timing midi state =
     let
-        accepted =
+        played =
             { state | played = Dict.insert midi timing state.played }
+
+        accepted =
+            { played | handsDone = List.filter (\hand -> List.member hand played.handsDone || isHandComplete played hand) [ RightHand, LeftHand ] }
     in
     if Dict.size accepted.played == Set.size accepted.required then
         advance { accepted | correctCount = accepted.correctCount + Set.size accepted.required }
@@ -219,6 +215,7 @@ at position state =
         | position = position
         , required = Array.get position state.steps |> Maybe.map (Step.requiredMidis state.hands >> Set.fromList) |> Maybe.withDefault Set.empty
         , played = Dict.empty
+        , handsDone = []
         , wrongNear = noWrongNotes
     }
 
@@ -293,12 +290,14 @@ playedMidis (Engine state) =
     Dict.keys state.played
 
 
-{-| The keys to show the user for each hand that keeps missing the current step and has not yet played it.
+{-| The keys to show the user for each hand that keeps missing the current step.
+A hand's hint goes away once that hand has played its keys together, even if the step is still
+waiting for the other hand.
 -}
 hints : Engine -> List Hint
 hints (Engine state) =
     [ ( RightHand, state.wrongNear.right ), ( LeftHand, state.wrongNear.left ) ]
-        |> List.filter (\( hand, wrongCount ) -> wrongCount >= wrongNotesBeforeHint && not (isHandComplete state hand))
+        |> List.filter (\( hand, wrongCount ) -> wrongCount >= wrongNotesBeforeHint && not (List.member hand state.handsDone))
         |> List.map (\( hand, _ ) -> { hand = hand, midis = List.sort (requiredFor hand state) })
 
 

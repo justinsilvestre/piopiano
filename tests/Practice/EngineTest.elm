@@ -159,14 +159,14 @@ suite =
                         |> Engine.expire (Time.millisToPosix 500)
                         |> Engine.playedMidis
                         |> Expect.equal [ 60 ]
-            , test "lets the hands play their parts of a step at different times" <|
+            , test "requires the notes of both hands at a step to be played together" <|
                 \_ ->
                     Engine.start Both twoSteps
                         |> Engine.noteOn (at 0) 60
                         |> Tuple.first
                         |> Engine.noteOn (at 500) 48
                         |> Tuple.second
-                        |> Expect.equal (Advanced { from = 0, to = 1, passed = List.take 1 twoSteps })
+                        |> Expect.equal ChordInProgress
             , test "counts a replayed chord key as correct only once" <|
                 \_ ->
                     Engine.start RightOnly handChord
@@ -218,6 +218,18 @@ suite =
                         |> Tuple.first
                         |> Engine.noteOn Untimed 61
                         |> Tuple.first
+                        |> Engine.hints
+                        |> Expect.equal []
+            , test "keeps a hand's hint hidden after that hand's keys have timed out" <|
+                \_ ->
+                    Engine.start Both twoSteps
+                        |> Engine.noteOn Untimed 47
+                        |> Tuple.first
+                        |> Engine.noteOn Untimed 46
+                        |> Tuple.first
+                        |> Engine.noteOn (at 0) 48
+                        |> Tuple.first
+                        |> Engine.expire (Time.millisToPosix 500)
                         |> Engine.hints
                         |> Expect.equal []
             , test "drops a hand's hint once that hand has played its keys" <|
