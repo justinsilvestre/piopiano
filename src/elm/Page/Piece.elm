@@ -82,7 +82,15 @@ type Activity
 type alias Practice =
     { engine : Engine
     , startedAt : Time.Posix
+    , keyPresses : Int
     }
+
+
+{-| How long, in milliseconds, without any key pressed before practice hints are put away.
+-}
+hintIdleMillis : Float
+hintIdleMillis =
+    5000
 
 
 type alias SectionForm =
@@ -129,6 +137,7 @@ type Msg
     | ScreenKeyReleased Int
     | CursorPlaced CursorBox
     | ChordWindowElapsed Time.Posix
+    | IdleTimeElapsed Int
     | BadgeMsg InstrumentBadge.Msg
 
 
@@ -367,6 +376,18 @@ update session msg model =
         CursorPlaced box ->
             ( { model | cursorBox = Just box }, Cmd.none, [] )
 
+        IdleTimeElapsed keyPresses ->
+            case model.activity of
+                Practicing practice ->
+                    if practice.keyPresses == keyPresses then
+                        ( { model | activity = Practicing { practice | engine = Engine.forgetWrongNotes practice.engine } }, Cmd.none, [] )
+
+                    else
+                        ( model, Cmd.none, [] )
+
+                _ ->
+                    ( model, Cmd.none, [] )
+
         ChordWindowElapsed now ->
             case model.activity of
                 Practicing practice ->
@@ -554,7 +575,7 @@ startPracticing session model =
         ( model, Cmd.none, [] )
 
     else
-        ( { model | activity = Practicing { engine = engine, startedAt = session.now }, cursor = cursorFor engine model.cursor, correctMidis = [], wrongMidi = Nothing }, Outgoing.stopPlayback, [] )
+        ( { model | activity = Practicing { engine = engine, startedAt = session.now, keyPresses = 0 }, cursor = cursorFor engine model.cursor, correctMidis = [], wrongMidi = Nothing }, Outgoing.stopPlayback, [] )
 
 
 {-| Handles a key pressed on the instrument or the on-screen keyboard.
@@ -567,10 +588,16 @@ onNoteOn session timing midi model =
                 ( engine, event ) =
                     Engine.noteOn timing midi practice.engine
 
+                keyPresses =
+                    practice.keyPresses + 1
+
                 ( applied, cmd, effects ) =
-                    applyEvent session midi event { model | activity = Practicing { practice | engine = engine } } practice.startedAt
+                    applyEvent session midi event { model | activity = Practicing { practice | engine = engine, keyPresses = keyPresses } } practice.startedAt
             in
-            ( applied, Cmd.batch [ cmd, expireChordLater timing event ], effects )
+            ( applied
+            , Cmd.batch [ cmd, expireChordLater timing event, Process.sleep hintIdleMillis |> Task.perform (\_ -> IdleTimeElapsed keyPresses) ]
+            , effects
+            )
 
         _ ->
             ( model, Cmd.none, [] )

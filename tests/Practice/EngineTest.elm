@@ -232,6 +232,38 @@ suite =
                         |> Engine.expire (Time.millisToPosix 500)
                         |> Engine.hints
                         |> Expect.equal []
+            , test "drops the hints once the wrong notes are forgotten" <|
+                \_ ->
+                    Engine.start Both twoSteps
+                        |> Engine.noteOn Untimed 61
+                        |> Tuple.first
+                        |> Engine.noteOn Untimed 63
+                        |> Tuple.first
+                        |> Engine.forgetWrongNotes
+                        |> Engine.hints
+                        |> Expect.equal []
+            , test "needs as many wrong notes as before to offer a hint again after forgetting" <|
+                \_ ->
+                    Engine.start Both twoSteps
+                        |> Engine.noteOn Untimed 61
+                        |> Tuple.first
+                        |> Engine.noteOn Untimed 63
+                        |> Tuple.first
+                        |> Engine.forgetWrongNotes
+                        |> Engine.noteOn Untimed 61
+                        |> Tuple.first
+                        |> Engine.hints
+                        |> Expect.equal []
+            , test "keeps counting forgotten wrong notes against the accuracy" <|
+                \_ ->
+                    Engine.start RightOnly twoSteps
+                        |> Engine.noteOn Untimed 61
+                        |> Tuple.first
+                        |> Engine.forgetWrongNotes
+                        |> Engine.noteOn Untimed 60
+                        |> Tuple.first
+                        |> Engine.accuracy
+                        |> Expect.within (Expect.Absolute 0.001) 0.5
             , test "drops a hand's hint once that hand has played its keys" <|
                 \_ ->
                     Engine.start Both twoSteps

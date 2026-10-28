@@ -1,4 +1,4 @@
-module Practice.Engine exposing (Engine, Event(..), Hint, Summary, Timing(..), accuracy, chordWindowMillis, currentStep, expire, hints, isFinished, jumpTo, noteOn, pendingMidis, playedMidis, start)
+module Practice.Engine exposing (Engine, Event(..), Hint, Summary, Timing(..), accuracy, chordWindowMillis, currentStep, expire, forgetWrongNotes, hints, isFinished, jumpTo, noteOn, pendingMidis, playedMidis, start)
 
 {-| The state machine behind Practice mode. It waits at a step until every required key of the
 chosen hands has been pressed together, then moves to the next step that requires a key.
@@ -117,6 +117,14 @@ noteOn timing midi (Engine state) =
 
     else
         ( Engine (countWrongNote midi state), WrongNote midi )
+
+
+{-| Stops counting the wrong notes played at the current step towards a hint, so that hints go away
+and come back only after as many wrong notes as before. They still count against the accuracy.
+-}
+forgetWrongNotes : Engine -> Engine
+forgetWrongNotes (Engine state) =
+    Engine { state | wrongNear = noWrongNotes }
 
 
 {-| Forgets keys struck too long ago to form a chord with keys struck now.
