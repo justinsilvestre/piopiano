@@ -58,6 +58,7 @@ test("practicing a piece with simulated MIDI records an attempt", async ({
   ).toBeVisible();
   await expect(page.getByRole("dialog").getByText("92%")).toBeVisible();
   await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: /Section/ }).click();
   await expect(page.getByText("Competent").first()).toBeVisible();
   await page.getByRole("button", { name: "History" }).first().click();
   await expect(page.getByRole("cell", { name: "Both hands" })).toBeVisible();

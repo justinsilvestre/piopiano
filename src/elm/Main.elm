@@ -7,6 +7,7 @@ between the bridges and the pages.
 import Bridge.Incoming as Incoming
 import Bridge.Outgoing as Outgoing
 import Browser
+import Browser.Events
 import Browser.Navigation as Nav
 import Bundle
 import Html exposing (Html)
@@ -23,6 +24,7 @@ import Page.Piece
 import Page.PieceView
 import Page.Settings
 import Ports
+import Practice.Engine exposing (Timing(..))
 import Progress.Attempt as Attempt
 import Random
 import Route exposing (Route(..))
@@ -31,6 +33,7 @@ import Settings exposing (Appearance(..))
 import Task
 import Time
 import Ui.Format as Format
+import Ui.InstrumentBadge as InstrumentBadge
 import Url exposing (Url)
 
 
@@ -60,6 +63,7 @@ type alias Model =
     , seed : Random.Seed
     , loaded : Bool
     , notice : Maybe String
+    , midiReported : Bool
     , library : Page.Library.Model
     , settings : Page.Settings.Model
     , piece : Maybe Page.Piece.Model
@@ -73,6 +77,7 @@ type Msg
     | Tick Time.Posix
     | ZoneReceived Time.Zone
     | NoticeDismissed
+    | BadgeDismissed
     | LibraryMsg Page.Library.Msg
     | SettingsMsg Page.Settings.Msg
     | PieceMsg Page.Piece.Msg
@@ -88,10 +93,12 @@ init flags url key =
             , now = Time.millisToPosix flags.now
             , zone = Time.utc
             , heldKeys = []
+            , instrumentBadge = InstrumentBadge.closed
             }
       , seed = Random.initialSeed flags.seed
       , loaded = False
       , notice = Nothing
+      , midiReported = False
       , library = Page.Library.init
       , settings = Page.Settings.init
       , piece = Nothing
@@ -115,11 +122,63 @@ emptyData =
 
 
 subscriptions : Model -> Sub Msg
-subscriptions _ =
+subscriptions model =
     Sub.batch
         [ Ports.receive (Decode.decodeValue Incoming.decoder >> BridgeEvent)
         , Time.every 1000 Tick
+        , if model.session.instrumentBadge.open then
+            Sub.batch
+                [ Browser.Events.onMouseDown (outsideOf InstrumentBadge.elementId BadgeDismissed)
+                , Browser.Events.onKeyDown (keyIs "Escape" BadgeDismissed)
+                ]
+
+          else
+            Sub.none
         ]
+
+
+{-| Succeeds with a message when an event's target lies outside the element with the given id.
+-}
+outsideOf : String -> Msg -> Decode.Decoder Msg
+outsideOf id msg =
+    Decode.field "target" (isInside id)
+        |> Decode.andThen
+            (\inside ->
+                if inside then
+                    Decode.fail "inside"
+
+                else
+                    Decode.succeed msg
+            )
+
+
+isInside : String -> Decode.Decoder Bool
+isInside id =
+    Decode.oneOf
+        [ Decode.field "id" Decode.string
+            |> Decode.andThen
+                (\elementId ->
+                    if elementId == id then
+                        Decode.succeed True
+
+                    else
+                        Decode.field "parentNode" (Decode.lazy (\_ -> isInside id))
+                )
+        , Decode.succeed False
+        ]
+
+
+keyIs : String -> Msg -> Decode.Decoder Msg
+keyIs expected msg =
+    Decode.field "key" Decode.string
+        |> Decode.andThen
+            (\key ->
+                if key == expected then
+                    Decode.succeed msg
+
+                else
+                    Decode.fail key
+            )
 
 
 
@@ -152,6 +211,9 @@ update msg model =
 
         NoticeDismissed ->
             ( { model | notice = Nothing }, Cmd.none )
+
+        BadgeDismissed ->
+            ( updateSession (\session -> { session | instrumentBadge = InstrumentBadge.closed }) model, Cmd.none )
 
         LibraryMsg libraryMsg ->
             let
@@ -235,6 +297,9 @@ applyLibraryEffect effect ( model, cmd ) =
         Page.Library.DeletePiece id ->
             deletePiece id ( model, cmd )
 
+        Page.Library.BadgeChanged badgeMsg ->
+            badgeChanged badgeMsg model |> Tuple.mapSecond (\changed -> Cmd.batch [ cmd, changed ])
+
 
 deletePiece : String -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
 deletePiece id ( model, cmd ) =
@@ -265,9 +330,10 @@ applySettingsEffect : Page.Settings.Effect -> ( Model, Cmd Msg ) -> ( Model, Cmd
 applySettingsEffect effect ( model, cmd ) =
     case effect of
         Page.Settings.SaveSettings settings ->
-            ( updateData (\data -> { data | settings = settings }) model
-            , Cmd.batch [ cmd, Outgoing.putRecord Outgoing.SettingsStore (Settings.encode settings), Outgoing.selectMidiInput settings.midiInputId ]
-            )
+            saveSettings settings model |> Tuple.mapSecond (\saved -> Cmd.batch [ cmd, saved ])
+
+        Page.Settings.ChooseInput device ->
+            chooseInput device model |> Tuple.mapSecond (\chosen -> Cmd.batch [ cmd, chosen ])
 
         Page.Settings.ExportData ->
             ( model
@@ -297,16 +363,13 @@ applyPieceEffect effect ( model, cmd ) =
 
         Page.Piece.CreateSection build ->
             let
-                ( id, seeded ) =
-                    freshId model
-
-                section =
-                    build id
+                ( created, createdCmd ) =
+                    createSection build ( model, cmd )
             in
-            ( updateData (\data -> { data | sections = section :: data.sections }) seeded
-                |> mapPiece (\pieceModel -> { pieceModel | selectedSectionId = Just id })
-            , Cmd.batch [ cmd, Outgoing.putRecord Outgoing.Sections (Section.encode section) ]
-            )
+            ( mapPiece (\pieceModel -> { pieceModel | selectedSectionId = List.head created.session.data.sections |> Maybe.map .id }) created, createdCmd )
+
+        Page.Piece.CreateSections builds ->
+            List.foldl createSection ( model, cmd ) builds
 
         Page.Piece.UpdateSection section ->
             ( updateData (\data -> { data | sections = List.map (replaceIf section) data.sections }) model, Cmd.batch [ cmd, Outgoing.putRecord Outgoing.Sections (Section.encode section) ] )
@@ -323,12 +386,29 @@ applyPieceEffect effect ( model, cmd ) =
         Page.Piece.KeyPressed midi ->
             let
                 ( pressed, pressedCmd ) =
-                    keyPressed midi model
+                    keyPressed Untimed midi model
             in
             ( pressed, Cmd.batch [ cmd, pressedCmd ] )
 
         Page.Piece.KeyReleased midi ->
             ( keyReleased midi model, cmd )
+
+        Page.Piece.BadgeChanged badgeMsg ->
+            badgeChanged badgeMsg model |> Tuple.mapSecond (\changed -> Cmd.batch [ cmd, changed ])
+
+
+{-| Stores a new section without changing which section is selected.
+-}
+createSection : (String -> Section.Section) -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
+createSection build ( model, cmd ) =
+    let
+        ( id, seeded ) =
+            freshId model
+
+        section =
+            build id
+    in
+    ( updateData (\data -> { data | sections = section :: data.sections }) seeded, Cmd.batch [ cmd, Outgoing.putRecord Outgoing.Sections (Section.encode section) ] )
 
 
 
@@ -346,16 +426,16 @@ handleEvent event model =
                 ( entered, cmd ) =
                     enterRoute model.route (updateData (\_ -> data) { model | loaded = True })
             in
-            ( entered, Cmd.batch [ cmd, Outgoing.selectMidiInput data.settings.midiInputId ] )
+            ( entered, Cmd.batch [ cmd, syncInput entered ] )
 
         Incoming.StorageFailed message ->
             ( { model | notice = Just ("Storage problem: " ++ message) }, Cmd.none )
 
         Incoming.MidiChanged midi ->
-            ( updateSession (\session -> { session | midi = midi }) model, Cmd.none )
+            midiChanged midi model
 
-        Incoming.MidiNoteOn midi ->
-            keyPressed midi model
+        Incoming.MidiNoteOn midi at ->
+            keyPressed (Timed at) midi model
 
         Incoming.MidiNoteOff midi ->
             ( keyReleased midi model, Cmd.none )
@@ -376,10 +456,93 @@ handleEvent event model =
             importBundle text model
 
 
-keyPressed : Int -> Model -> ( Model, Cmd Msg )
-keyPressed midi model =
+
+-- INSTRUMENT
+
+
+badgeChanged : InstrumentBadge.Msg -> Model -> ( Model, Cmd Msg )
+badgeChanged msg model =
+    let
+        withBadge state =
+            updateSession (\session -> { session | instrumentBadge = state }) model
+    in
+    case msg of
+        InstrumentBadge.Toggled ->
+            let
+                badge =
+                    model.session.instrumentBadge
+            in
+            if badge.open then
+                ( withBadge InstrumentBadge.closed, Cmd.none )
+
+            else
+                ( withBadge { badge | open = True }, Cmd.none )
+
+        InstrumentBadge.Chosen device ->
+            chooseInput device (withBadge InstrumentBadge.closed)
+
+
+{-| Makes an input the user's first preference and starts listening to it.
+-}
+chooseInput : Midi.Device -> Model -> ( Model, Cmd Msg )
+chooseInput device model =
+    saveSettings (Settings.preferInput device.name model.session.data.settings) model
+
+
+saveSettings : Settings.Settings -> Model -> ( Model, Cmd Msg )
+saveSettings settings model =
+    let
+        saved =
+            updateData (\data -> { data | settings = settings }) model
+    in
+    ( saved, Cmd.batch [ Outgoing.putRecord Outgoing.SettingsStore (Settings.encode settings), syncInput saved ] )
+
+
+{-| Tells the MIDI bridge to listen to the preferred input, if it is not already.
+-}
+syncInput : Model -> Cmd Msg
+syncInput model =
+    let
+        preferred =
+            Midi.preferredInput model.session.data.settings.preferredInputs model.session.midi |> Maybe.map .id
+    in
+    if preferred /= model.session.midi.activeInputId then
+        Outgoing.selectMidiInput preferred
+
+    else
+        Cmd.none
+
+
+{-| Records the new state of the MIDI devices, switches to a preferred input that has just been
+connected, and has the instrument badge point out any input the user has never chosen.
+-}
+midiChanged : Midi.State -> Model -> ( Model, Cmd Msg )
+midiChanged midi model =
+    let
+        unfamiliar =
+            if model.midiReported then
+                Midi.newInputs model.session.midi midi
+                    |> List.filter (\device -> not (List.member device.name model.session.data.settings.preferredInputs))
+
+            else
+                []
+
+        badge =
+            model.session.instrumentBadge
+
+        stillConnected device =
+            List.member device midi.inputs
+
+        updated =
+            updateSession (\session -> { session | midi = midi, instrumentBadge = { badge | unseen = List.filter stillConnected (badge.unseen ++ unfamiliar) } }) { model | midiReported = True }
+    in
+    ( updated, syncInput updated )
+
+
+keyPressed : Timing -> Int -> Model -> ( Model, Cmd Msg )
+keyPressed timing midi model =
     updateSession (\session -> { session | heldKeys = midi :: List.filter ((/=) midi) session.heldKeys }) model
-        |> withPiece (Page.Piece.onNoteOn model.session midi)
+        |> withPiece (Page.Piece.onNoteOn model.session timing midi)
 
 
 keyReleased : Int -> Model -> Model
@@ -422,8 +585,9 @@ importBundle text model =
                     Bundle.merge bundle.data model.session.data
             in
             ( updateData (\_ -> merged) { model | notice = Just ("Imported " ++ String.fromInt (List.length bundle.data.pieces) ++ " piece(s) and " ++ String.fromInt (List.length bundle.data.attempts) ++ " attempt(s).") }
-            , Cmd.batch [ Outgoing.replaceAll merged, Outgoing.selectMidiInput merged.settings.midiInputId ]
+            , Outgoing.replaceAll merged
             )
+                |> (\( imported, cmd ) -> ( imported, Cmd.batch [ cmd, syncInput imported ] ))
 
         Err error ->
             ( { model | notice = Just ("That file is not a piopiano bundle: " ++ Decode.errorToString error) }, Cmd.none )

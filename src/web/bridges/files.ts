@@ -1,7 +1,19 @@
 import { strFromU8, unzipSync } from "fflate";
 import type { Bridge, Emit, Outgoing, PickedScore } from "../protocol";
 
-const SCORE_EXTENSIONS = ".musicxml,.xml,.mxl";
+/**
+ * The file types offered when adding pieces. The registered MusicXML media types are listed alongside the extensions
+ * because some pickers, such as those in iOS web views, filter by type rather than by extension.
+ */
+const SCORE_TYPES = [
+  ".musicxml",
+  ".xml",
+  ".mxl",
+  "application/vnd.recordare.musicxml+xml",
+  "application/vnd.recordare.musicxml",
+  "application/xml",
+  "text/xml",
+].join(",");
 
 /** Opens file pickers, reads MusicXML (including compressed .mxl), and offers downloads. */
 export function createFilesBridge(emit: Emit): Bridge {
@@ -9,7 +21,7 @@ export function createFilesBridge(emit: Emit): Bridge {
     async handle(message: Outgoing) {
       switch (message.tag) {
         case "files/pickScores":
-          for (const file of await pickFiles(SCORE_EXTENSIONS, true))
+          for (const file of await pickFiles(SCORE_TYPES, true))
             await importScore(file, emit);
           return true;
         case "files/pickBundle": {

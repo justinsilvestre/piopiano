@@ -1,4 +1,4 @@
-module Ui.Keyboard exposing (Config, view)
+module Ui.Keyboard exposing (Config, Diagram, diagram, diagramWidth, view)
 
 {-| An on-screen piano keyboard, for playing without a MIDI instrument.
 Keys report note-on when pressed and note-off when released.
@@ -21,7 +21,7 @@ type alias Config msg =
 
 view : Config msg -> Html msg
 view config =
-    Html.div [ Attr.class "keyboard", Attr.attribute "role" "group", Attr.attribute "aria-label" "On-screen piano keyboard" ]
+    Html.div [ Attr.class "keyboard", Attr.attribute "data-sticky-footer" "", Attr.attribute "role" "group", Attr.attribute "aria-label" "On-screen piano keyboard" ]
         (List.range config.lowest config.highest |> List.map (key config))
 
 
@@ -36,6 +36,99 @@ key config midi =
         , Events.on "pointerleave" (Decode.succeed (config.onNoteOff midi))
         ]
         [ Html.span [ Attr.class "key-label" ] [ Html.text (keyLabel midi) ] ]
+
+
+{-| What a keyboard diagram shows: the keys to press, and the keys being held down right now.
+-}
+type alias Diagram =
+    { targets : List Int
+    , held : List Int
+    }
+
+
+{-| A small picture of the keys around the target keys. Targets are marked; held keys are marked as
+correct when they are targets and as wrong otherwise, so the user can compare what they play with
+what they should play. It cannot be played.
+-}
+diagram : Diagram -> Html msg
+diagram config =
+    Html.div [ Attr.class "keyboard-diagram", Attr.attribute "aria-hidden" "true" ]
+        (diagramKeys config |> List.map (diagramKey config))
+
+
+diagramKey : Diagram -> Int -> Html msg
+diagramKey config midi =
+    let
+        isTarget =
+            List.member midi config.targets
+
+        isHeld =
+            List.member midi config.held
+    in
+    Html.span
+        [ Attr.classList
+            [ ( "diagram-key", True )
+            , ( "key-black", isBlack midi )
+            , ( "key-target", isTarget && not isHeld )
+            , ( "key-correct", isTarget && isHeld )
+            , ( "key-wrong", isHeld && not isTarget )
+            ]
+        ]
+        []
+
+
+{-| The width of a diagram in pixels, including its border.
+-}
+diagramWidth : Diagram -> Float
+diagramWidth config =
+    toFloat (List.length (List.filter (not << isBlack) (diagramKeys config))) * diagramKeyWidth + 2
+
+
+diagramKeyWidth : Float
+diagramKeyWidth =
+    12
+
+
+{-| The keys a diagram spans: a few keys either side of the targets, widened to take in any held key
+within an octave of them.
+-}
+diagramKeys : Diagram -> List Int
+diagramKeys config =
+    let
+        lowestTarget =
+            List.minimum config.targets |> Maybe.withDefault 60
+
+        highestTarget =
+            List.maximum config.targets |> Maybe.withDefault 60
+
+        nearbyHeld =
+            List.filter (\midi -> midi >= lowestTarget - 12 && midi <= highestTarget + 12) config.held
+
+        lowest =
+            List.minimum (lowestTarget - 4 :: List.map (\midi -> midi - 1) nearbyHeld) |> Maybe.withDefault lowestTarget
+
+        highest =
+            List.maximum (highestTarget + 4 :: List.map (\midi -> midi + 1) nearbyHeld) |> Maybe.withDefault highestTarget
+    in
+    List.range (whiteKeyAtOrBelow lowest) (whiteKeyAtOrAbove highest)
+
+
+whiteKeyAtOrBelow : Int -> Int
+whiteKeyAtOrBelow midi =
+    if isBlack midi then
+        midi - 1
+
+    else
+        midi
+
+
+whiteKeyAtOrAbove : Int -> Int
+whiteKeyAtOrAbove midi =
+    if isBlack midi then
+        midi + 1
+
+    else
+        midi
 
 
 keyLabel : Int -> String

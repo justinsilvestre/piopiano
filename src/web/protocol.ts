@@ -10,6 +10,8 @@ export type ScheduledStep = {
   at: number;
   notes: ScheduledNote[];
 };
+/** A metronome click, at a time in seconds from the start of playback. */
+export type Click = { at: number; accented: boolean };
 
 /** Either the built-in synthesizer or a MIDI output, written as "synth" or "midi:<id>". */
 export type OutputName = string;
@@ -35,6 +37,7 @@ export type Outgoing =
       output: OutputName;
       loop: boolean;
       steps: ScheduledStep[];
+      clicks: Click[];
     }
   | { tag: "playback/stop" }
   | { tag: "files/pickScores" }
@@ -68,7 +71,7 @@ export type Incoming =
     }
   | { tag: "storage/error"; message: string }
   | ({ tag: "midi/state" } & MidiState)
-  | { tag: "midi/noteOn"; midi: number; velocity: number }
+  | { tag: "midi/noteOn"; midi: number; velocity: number; at: number }
   | { tag: "midi/noteOff"; midi: number }
   | { tag: "playback/position"; index: number }
   | { tag: "playback/ended" }

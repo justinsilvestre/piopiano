@@ -13,33 +13,38 @@ import Page.Piece as Piece exposing (Activity(..), Model, Msg(..), RangePick(..)
 import Practice.Engine as Engine
 import Progress.Attempt as Attempt exposing (Attempt)
 import Progress.Mastery as Mastery
-import Score.Hand as Hand exposing (Hands(..))
+import Score.Hand as Hand exposing (Hand(..), Hands(..))
 import Score.Step as Step
 import Session exposing (Session)
 import Time
 import Ui.Format as Format
+import Ui.InstrumentBadge as InstrumentBadge
 import Ui.Keyboard as Keyboard
 
 
 view : Session -> Model -> Html Msg
 view session model =
     Html.main_ [ Attr.class "page page-piece" ]
-        [ header model
-        , Html.div [ Attr.class "controls" ] [ toolbar session model, statusStrip session model ]
-        , Html.div [ Attr.class "score-area" ] [ scoreSheet session model, summaryOverlay model ]
-        , sectionsPanel session model
+        [ header session model
+        , Html.div [ Attr.class "controls", Attr.attribute "data-sticky-header" "" ]
+            [ toolbar session model
+            , sectionsPanel session model
+            , statusStrip session model
+            ]
+        , Html.div [ Attr.class "score-area" ] [ scoreSheet session model, hintKeyboards session model, summaryOverlay model ]
         , keyboardPanel session model
         ]
 
 
-header : Model -> Html Msg
-header model =
+header : Session -> Model -> Html Msg
+header session model =
     Html.header [ Attr.class "page-header" ]
         [ Html.a [ Attr.class "button button-quiet", Attr.href "/" ] [ Html.text "← Library" ]
         , Html.div [ Attr.class "piece-heading" ]
             [ Html.h1 [] [ Html.text model.piece.title ]
             , Html.p [ Attr.class "piece-composer" ] [ Html.text model.piece.composer ]
             ]
+        , InstrumentBadge.view BadgeMsg session.midi session.instrumentBadge
         ]
 
 
@@ -51,13 +56,65 @@ toolbar : Session -> Model -> Html Msg
 toolbar session model =
     Html.div [ Attr.class "toolbar", Attr.attribute "role" "toolbar" ]
         [ transportButtons model
+        , sectionsButton session model
         , handsControl model
         , tempoControl model
         , zoomControl model
-        , Html.button [ Attr.classList [ ( "button", True ), ( "button-selected", model.loop ) ], Attr.attribute "aria-pressed" (boolString model.loop), Events.onClick LoopToggled ] [ Html.text "Loop" ]
-        , Html.button [ Attr.classList [ ( "button", True ), ( "button-selected", model.keyboardShown ) ], Attr.attribute "aria-pressed" (boolString model.keyboardShown), Events.onClick KeyboardToggled ] [ Html.text "Keys" ]
-        , instrumentBadge session
+        , iconToggle "Loop" "icon-loop" model.loop LoopToggled
+        , iconToggle "Metronome" "icon-metronome" model.metronome MetronomeToggled
+        , toggleButton "Keys" model.keyboardShown KeyboardToggled
         ]
+
+
+iconToggle : String -> String -> Bool -> Msg -> Html Msg
+iconToggle label iconClass on msg =
+    Html.button
+        [ Attr.classList [ ( "button", True ), ( "button-icon", True ), ( "button-selected", on ) ]
+        , Attr.attribute "aria-pressed" (boolString on)
+        , Attr.attribute "aria-label" label
+        , Attr.title label
+        , Events.onClick msg
+        ]
+        [ Html.span [ Attr.class ("icon " ++ iconClass), Attr.attribute "aria-hidden" "true" ] [] ]
+
+
+toggleButton : String -> Bool -> Msg -> Html Msg
+toggleButton label on msg =
+    Html.button [ Attr.classList [ ( "button", True ), ( "button-selected", on ) ], Attr.attribute "aria-pressed" (boolString on), Events.onClick msg ] [ Html.text label ]
+
+
+{-| Names the range being listened to or practiced, and opens the list of sections.
+-}
+sectionsButton : Session -> Model -> Html Msg
+sectionsButton session model =
+    Html.button
+        [ Attr.classList [ ( "button", True ), ( "sections-button", True ), ( "button-selected", model.sectionsOpen ) ]
+        , Attr.attribute "aria-expanded" (boolString model.sectionsOpen)
+        , Attr.attribute "aria-controls" "sections-panel"
+        , Attr.disabled (not (isLoaded model.score))
+        , Events.onClick SectionsToggled
+        ]
+        [ Html.span [ Attr.class "sections-button-label" ] [ Html.text "Section" ]
+        , Html.span [ Attr.class "sections-button-name" ] [ Html.text (currentSectionName session model) ]
+        , Html.span [ Attr.attribute "aria-hidden" "true" ] [ Html.text "▾" ]
+        ]
+
+
+currentSectionName : Session -> Model -> String
+currentSectionName session model =
+    case ( model.temporaryRange, model.selectedSectionId ) of
+        ( Just ( start, end ), _ ) ->
+            Section.rangeName start end
+
+        ( Nothing, Just id ) ->
+            Session.sectionsForPiece model.piece.id session
+                |> List.filter (\section -> section.id == id)
+                |> List.head
+                |> Maybe.map .name
+                |> Maybe.withDefault "Whole piece"
+
+        ( Nothing, Nothing ) ->
+            "Whole piece"
 
 
 transportButtons : Model -> Html Msg
@@ -117,23 +174,6 @@ zoomControl model =
         ]
 
 
-instrumentBadge : Session -> Html msg
-instrumentBadge session =
-    let
-        ( text, connected ) =
-            case ( session.midi.supported, session.midi.inputs ) of
-                ( False, _ ) ->
-                    ( "No MIDI in this browser", False )
-
-                ( True, [] ) ->
-                    ( "No instrument", False )
-
-                ( True, inputs ) ->
-                    ( List.filter (\device -> Just device.id == session.midi.activeInputId) inputs |> List.head |> Maybe.map .name |> Maybe.withDefault "Instrument connected", True )
-    in
-    Html.span [ Attr.classList [ ( "instrument-badge", True ), ( "instrument-connected", connected ) ], Attr.title text ] [ Html.text text ]
-
-
 
 -- STATUS
 
@@ -153,6 +193,12 @@ statusStrip session model =
 
             ( _, PickingEnd start, _ ) ->
                 [ Html.text ("Range starts at measure " ++ String.fromInt start ++ ". Tap the last measure."), cancelPick ]
+
+            ( _, Dividing ( start, end ) divisions, _ ) ->
+                [ Html.text ("Tap the measures where new sections begin · " ++ String.fromInt (List.length (Section.divide start end divisions)) ++ " part(s)")
+                , Html.button [ Attr.class "button button-primary", Events.onClick DivisionFinished, Attr.disabled (List.isEmpty divisions) ] [ Html.text "Create sections" ]
+                , cancelPick
+                ]
 
             ( _, _, Practicing practice ) ->
                 practiceStatus session model practice
@@ -215,15 +261,111 @@ scoreSheet session model =
                 [ Attr.property "xml" (Encode.string model.piece.musicXml)
                 , Attr.attribute "cursor-index" (String.fromInt model.cursor)
                 , Attr.attribute "zoom" (String.fromInt model.zoomPercent)
-                , Attr.attribute "range-start" (Piece.activeRange session model |> Maybe.map (Tuple.first >> String.fromInt) |> Maybe.withDefault "")
-                , Attr.attribute "range-end" (Piece.activeRange session model |> Maybe.map (Tuple.second >> String.fromInt) |> Maybe.withDefault "")
+                , Attr.attribute "range-start" (Piece.shownRange session model |> Maybe.map (Tuple.first >> String.fromInt) |> Maybe.withDefault "")
+                , Attr.attribute "range-end" (Piece.shownRange session model |> Maybe.map (Tuple.second >> String.fromInt) |> Maybe.withDefault "")
+                , Attr.attribute "divisions" (divisionsAttribute model.rangePick)
                 , Attr.attribute "cursor-state" (cursorState model)
                 , Attr.property "marks" (encodeMarks model)
                 , Events.on "score-loaded" (Decode.map ScoreLoaded scoreInfoDecoder)
                 , Events.on "score-error" (Decode.map ScoreFailed (Decode.at [ "detail", "message" ] Decode.string))
                 , Events.on "measure-selected" (Decode.map MeasureTapped (Decode.at [ "detail", "measureNumber" ] Decode.int))
+                , Events.on "cursor-placed" (Decode.map CursorPlaced cursorBoxDecoder)
                 ]
                 []
+
+
+divisionsAttribute : RangePick -> String
+divisionsAttribute rangePick =
+    case rangePick of
+        Dividing _ divisions ->
+            List.map String.fromInt divisions |> String.join ","
+
+        _ ->
+            ""
+
+
+cursorBoxDecoder : Decode.Decoder Piece.CursorBox
+cursorBoxDecoder =
+    Decode.field "detail"
+        (Decode.map3 Piece.CursorBox
+            (Decode.field "left" Decode.float)
+            (Decode.field "top" Decode.float)
+            (Decode.field "bottom" Decode.float)
+        )
+
+
+{-| A small piece of keyboard beside the cursor for each hand the user keeps missing, showing the
+keys of the current step and the keys being held right now. It sits to the left of the cursor, over
+music already played, at the height of that hand's staff; at the start of a line, where there is no
+room, it sits above the music for the right hand and below it for the left.
+-}
+hintKeyboards : Session -> Model -> Html Msg
+hintKeyboards session model =
+    case ( model.activity, model.cursorBox ) of
+        ( Practicing practice, Just box ) ->
+            Html.div [] (List.map (hintKeyboard session box) (Engine.hints practice.engine))
+
+        _ ->
+            Html.text ""
+
+
+hintKeyboard : Session -> Piece.CursorBox -> Engine.Hint -> Html Msg
+hintKeyboard session box hint =
+    let
+        content =
+            { targets = hint.midis, held = session.heldKeys }
+
+        fitsBeside =
+            box.left - Keyboard.diagramWidth content - hintMargin >= 0
+    in
+    Html.div
+        (Attr.attribute "role" "note"
+            :: Attr.attribute "aria-label" (handName hint.hand ++ " hand: " ++ String.join ", " (List.map noteName hint.midis))
+            :: hintPlacement fitsBeside hint.hand box
+        )
+        [ Keyboard.diagram content ]
+
+
+hintPlacement : Bool -> Hand -> Piece.CursorBox -> List (Html.Attribute msg)
+hintPlacement fitsBeside hand box =
+    let
+        height =
+            box.bottom - box.top
+    in
+    case ( fitsBeside, hand ) of
+        ( True, RightHand ) ->
+            [ Attr.class "hint hint-beside", Attr.style "left" (px (box.left - hintMargin)), Attr.style "top" (px (box.top + height * 0.3)) ]
+
+        ( True, LeftHand ) ->
+            [ Attr.class "hint hint-beside", Attr.style "left" (px (box.left - hintMargin)), Attr.style "top" (px (box.top + height * 0.72)) ]
+
+        ( False, RightHand ) ->
+            [ Attr.class "hint hint-above", Attr.style "left" (px box.left), Attr.style "top" (px (max 0 box.top)) ]
+
+        ( False, LeftHand ) ->
+            [ Attr.class "hint hint-below", Attr.style "left" (px box.left), Attr.style "top" (px box.bottom) ]
+
+
+{-| The space between the hint and the cursor, including the hint's own padding and border.
+-}
+hintMargin : Float
+hintMargin =
+    16
+
+
+handName : Hand -> String
+handName hand =
+    case hand of
+        RightHand ->
+            "Right"
+
+        LeftHand ->
+            "Left"
+
+
+px : Float -> String
+px value =
+    String.fromFloat value ++ "px"
 
 
 cursorState : Model -> String
@@ -301,8 +443,8 @@ summaryOverlay model =
 
 sectionsPanel : Session -> Model -> Html Msg
 sectionsPanel session model =
-    case model.score of
-        Loaded info ->
+    case ( model.score, model.sectionsOpen ) of
+        ( Loaded info, True ) ->
             let
                 sections =
                     Section.wholePiece model.piece.id info.lastMeasure :: Session.sectionsForPiece model.piece.id session
@@ -310,12 +452,13 @@ sectionsPanel session model =
                 whole =
                     Section.wholePiece model.piece.id info.lastMeasure
             in
-            Html.section [ Attr.class "sections" ]
+            Html.section [ Attr.class "sections", Attr.id "sections-panel", Attr.attribute "aria-label" "Sections" ]
                 [ Html.div [ Attr.class "sections-header" ]
                     [ Html.h2 [] [ Html.text "Sections" ]
                     , Html.div [ Attr.class "button-row" ]
                         [ Html.button [ Attr.class "button", Events.onClick RangePickStarted, Attr.disabled (model.rangePick /= NotPicking) ] [ Html.text "Select measures" ]
                         , Html.button [ Attr.class "button", Events.onClick NewSectionPressed ] [ Html.text "New section" ]
+                        , Html.button [ Attr.class "button button-quiet", Events.onClick SectionsToggled, Attr.attribute "aria-label" "Close sections" ] [ Html.text "✕" ]
                         ]
                     ]
                 , temporaryRangeRow model
@@ -370,6 +513,7 @@ sectionRow session model ( section, isWhole ) =
         , progressCells session attempts
         , Html.span [ Attr.class "section-actions" ]
             (Html.button [ Attr.class "button button-quiet", Events.onClick (HistoryToggled section.id) ] [ Html.text "History" ]
+                :: Html.button [ Attr.class "button button-quiet", Events.onClick (DividePressed section), Attr.disabled (section.startMeasure == section.endMeasure) ] [ Html.text "Divide" ]
                 :: (if isWhole then
                         []
 
@@ -435,7 +579,7 @@ historyRow session attempt =
 sectionForm : Piece.SectionForm -> Html Msg
 sectionForm form =
     Html.form [ Attr.class "section-form", Events.onSubmit SectionFormSubmitted ]
-        [ Html.label [] [ Html.text "Name", Html.input [ Attr.value form.name, Attr.placeholder "e.g. Second phrase", Events.onInput (\name -> SectionFormChanged { form | name = name }) ] [] ]
+        [ Html.label [] [ Html.text "Name", Html.input [ Attr.value form.name, Attr.placeholder "Optional, e.g. Second phrase", Events.onInput (\name -> SectionFormChanged { form | name = name }) ] [] ]
         , Html.label [] [ Html.text "From measure", Html.input [ Attr.type_ "number", Attr.value form.start, Events.onInput (\start -> SectionFormChanged { form | start = start }) ] [] ]
         , Html.label [] [ Html.text "To measure", Html.input [ Attr.type_ "number", Attr.value form.end, Events.onInput (\end -> SectionFormChanged { form | end = end }) ] [] ]
         , Html.button [ Attr.class "button button-primary", Attr.type_ "submit" ] [ Html.text "Save" ]

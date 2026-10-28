@@ -8,6 +8,7 @@ import Library.Section as Section exposing (Section)
 import Midi
 import Progress.Attempt exposing (Attempt)
 import Time
+import Ui.InstrumentBadge as InstrumentBadge
 
 
 type alias Session =
@@ -16,6 +17,7 @@ type alias Session =
     , now : Time.Posix
     , zone : Time.Zone
     , heldKeys : List Int
+    , instrumentBadge : InstrumentBadge.State
     }
 
 

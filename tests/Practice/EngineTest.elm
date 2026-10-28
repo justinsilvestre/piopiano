@@ -2,10 +2,11 @@ module Practice.EngineTest exposing (suite)
 
 import Expect
 import Fixtures exposing (chord, note, rest, step, tied)
-import Practice.Engine as Engine exposing (Event(..))
+import Practice.Engine as Engine exposing (Event(..), Timing(..))
 import Score.Hand exposing (Hand(..), Hands(..))
 import Score.Step exposing (Step)
 import Test exposing (Test, describe, test)
+import Time
 
 
 twoSteps : List Step
@@ -13,6 +14,13 @@ twoSteps =
     [ step 0 0 [ note RightHand 60, note LeftHand 48 ]
     , step 1 0.25 [ note RightHand 62 ]
     ]
+
+
+{-| One step with a right-hand chord.
+-}
+handChord : List Step
+handChord =
+    [ step 0 0 (chord RightHand [ 60, 64 ]) ]
 
 
 suite : Test
@@ -45,35 +53,35 @@ suite =
             [ test "advances to the next step" <|
                 \_ ->
                     Engine.start RightOnly twoSteps
-                        |> Engine.noteOn 60
+                        |> Engine.noteOn Untimed 60
                         |> Tuple.second
                         |> Expect.equal (Advanced { from = 0, to = 1, passed = List.take 1 twoSteps })
             , test "finishes after the last step" <|
                 \_ ->
                     Engine.start RightOnly twoSteps
-                        |> Engine.noteOn 60
+                        |> Engine.noteOn Untimed 60
                         |> Tuple.first
-                        |> Engine.noteOn 62
+                        |> Engine.noteOn Untimed 62
                         |> Tuple.second
                         |> Expect.equal (Finished { accuracy = 1, wrongCount = 0, stepsCompleted = 2, hands = RightOnly })
             , test "reports a chord in progress until every key is down" <|
                 \_ ->
                     Engine.start Both twoSteps
-                        |> Engine.noteOn 60
+                        |> Engine.noteOn Untimed 60
                         |> Tuple.second
                         |> Expect.equal ChordInProgress
             , test "completes a chord regardless of key order" <|
                 \_ ->
                     Engine.start Both twoSteps
-                        |> Engine.noteOn 48
+                        |> Engine.noteOn Untimed 48
                         |> Tuple.first
-                        |> Engine.noteOn 60
+                        |> Engine.noteOn Untimed 60
                         |> Tuple.second
                         |> Expect.equal (Advanced { from = 0, to = 1, passed = List.take 1 twoSteps })
             , test "passes over intervening rests in one advance" <|
                 \_ ->
                     Engine.start Both [ step 0 0 (chord RightHand [ 60 ]), rest 1 0.25, rest 2 0.5, step 3 0.75 (chord RightHand [ 62 ]) ]
-                        |> Engine.noteOn 60
+                        |> Engine.noteOn Untimed 60
                         |> Tuple.second
                         |> Expect.equal (Advanced { from = 0, to = 3, passed = [ step 0 0 (chord RightHand [ 60 ]), rest 1 0.25, rest 2 0.5 ] })
             ]
@@ -81,33 +89,148 @@ suite =
             [ test "reports the wrong note" <|
                 \_ ->
                     Engine.start Both twoSteps
-                        |> Engine.noteOn 61
+                        |> Engine.noteOn Untimed 61
                         |> Tuple.second
                         |> Expect.equal (WrongNote 61)
             , test "does not advance" <|
                 \_ ->
                     Engine.start Both twoSteps
-                        |> Engine.noteOn 61
+                        |> Engine.noteOn Untimed 61
                         |> Tuple.first
                         |> Engine.pendingMidis
                         |> Expect.equal [ 48, 60 ]
             , test "lowers the accuracy" <|
                 \_ ->
                     Engine.start RightOnly twoSteps
-                        |> Engine.noteOn 61
+                        |> Engine.noteOn Untimed 61
                         |> Tuple.first
-                        |> Engine.noteOn 60
+                        |> Engine.noteOn Untimed 60
                         |> Tuple.first
                         |> Engine.accuracy
                         |> Expect.within (Expect.Absolute 0.001) 0.5
             , test "ignores a repeated correct key within a chord" <|
                 \_ ->
                     Engine.start Both twoSteps
-                        |> Engine.noteOn 60
+                        |> Engine.noteOn Untimed 60
                         |> Tuple.first
-                        |> Engine.noteOn 60
+                        |> Engine.noteOn Untimed 60
                         |> Tuple.second
                         |> Expect.equal ChordInProgress
+            ]
+        , describe "when chord keys are timed"
+            [ test "completes a chord whose keys arrive close together" <|
+                \_ ->
+                    Engine.start RightOnly handChord
+                        |> Engine.noteOn (at 0) 60
+                        |> Tuple.first
+                        |> Engine.noteOn (at 150) 64
+                        |> Tuple.second
+                        |> Expect.equal (Finished { accuracy = 1, wrongCount = 0, stepsCompleted = 1, hands = RightOnly })
+            , test "does not complete a chord whose keys arrive far apart" <|
+                \_ ->
+                    Engine.start RightOnly handChord
+                        |> Engine.noteOn (at 0) 60
+                        |> Tuple.first
+                        |> Engine.noteOn (at 500) 64
+                        |> Tuple.second
+                        |> Expect.equal ChordInProgress
+            , test "waits again for a key played too long before the rest" <|
+                \_ ->
+                    Engine.start RightOnly handChord
+                        |> Engine.noteOn (at 0) 60
+                        |> Tuple.first
+                        |> Engine.noteOn (at 500) 64
+                        |> Tuple.first
+                        |> Engine.pendingMidis
+                        |> Expect.equal [ 60 ]
+            , test "forgets keys once the window has passed" <|
+                \_ ->
+                    Engine.start RightOnly handChord
+                        |> Engine.noteOn (at 0) 60
+                        |> Tuple.first
+                        |> Engine.expire (Time.millisToPosix 500)
+                        |> Engine.playedMidis
+                        |> Expect.equal []
+            , test "keeps untimed keys however long ago they were played" <|
+                \_ ->
+                    Engine.start RightOnly handChord
+                        |> Engine.noteOn Untimed 60
+                        |> Tuple.first
+                        |> Engine.expire (Time.millisToPosix 500)
+                        |> Engine.playedMidis
+                        |> Expect.equal [ 60 ]
+            , test "lets the hands play their parts of a step at different times" <|
+                \_ ->
+                    Engine.start Both twoSteps
+                        |> Engine.noteOn (at 0) 60
+                        |> Tuple.first
+                        |> Engine.noteOn (at 500) 48
+                        |> Tuple.second
+                        |> Expect.equal (Advanced { from = 0, to = 1, passed = List.take 1 twoSteps })
+            , test "counts a replayed chord key as correct only once" <|
+                \_ ->
+                    Engine.start RightOnly handChord
+                        |> Engine.noteOn Untimed 61
+                        |> Tuple.first
+                        |> Engine.noteOn (at 0) 60
+                        |> Tuple.first
+                        |> Engine.noteOn (at 500) 64
+                        |> Tuple.first
+                        |> Engine.noteOn (at 550) 60
+                        |> Tuple.second
+                        |> Expect.equal (Finished { accuracy = 2 / 3, wrongCount = 1, stepsCompleted = 1, hands = RightOnly })
+            ]
+        , describe "when the user struggles with a step"
+            [ test "offers no hint after a single wrong note" <|
+                \_ ->
+                    Engine.start Both twoSteps
+                        |> Engine.noteOn Untimed 61
+                        |> Tuple.first
+                        |> Engine.hints
+                        |> Expect.equal []
+            , test "offers a hint for the hand whose keys the wrong notes were nearest" <|
+                \_ ->
+                    Engine.start Both twoSteps
+                        |> Engine.noteOn Untimed 47
+                        |> Tuple.first
+                        |> Engine.noteOn Untimed 46
+                        |> Tuple.first
+                        |> Engine.hints
+                        |> Expect.equal [ { hand = LeftHand, midis = [ 48 ] } ]
+            , test "offers a hint for each hand that struggles" <|
+                \_ ->
+                    Engine.start Both twoSteps
+                        |> Engine.noteOn Untimed 47
+                        |> Tuple.first
+                        |> Engine.noteOn Untimed 46
+                        |> Tuple.first
+                        |> Engine.noteOn Untimed 61
+                        |> Tuple.first
+                        |> Engine.noteOn Untimed 63
+                        |> Tuple.first
+                        |> Engine.hints
+                        |> List.map .hand
+                        |> Expect.equal [ RightHand, LeftHand ]
+            , test "does not combine wrong notes near different hands" <|
+                \_ ->
+                    Engine.start Both twoSteps
+                        |> Engine.noteOn Untimed 47
+                        |> Tuple.first
+                        |> Engine.noteOn Untimed 61
+                        |> Tuple.first
+                        |> Engine.hints
+                        |> Expect.equal []
+            , test "drops a hand's hint once that hand has played its keys" <|
+                \_ ->
+                    Engine.start Both twoSteps
+                        |> Engine.noteOn Untimed 47
+                        |> Tuple.first
+                        |> Engine.noteOn Untimed 46
+                        |> Tuple.first
+                        |> Engine.noteOn Untimed 48
+                        |> Tuple.first
+                        |> Engine.hints
+                        |> Expect.equal []
             ]
         , describe "when practicing one hand"
             [ test "requires only that hand's keys" <|
@@ -118,7 +241,7 @@ suite =
             , test "finishes when that hand has no more notes" <|
                 \_ ->
                     Engine.start LeftOnly twoSteps
-                        |> Engine.noteOn 48
+                        |> Engine.noteOn Untimed 48
                         |> Tuple.second
                         |> Expect.equal (Finished { accuracy = 1, wrongCount = 0, stepsCompleted = 1, hands = LeftOnly })
             ]
@@ -133,8 +256,13 @@ suite =
                 \_ ->
                     Engine.start Both twoSteps
                         |> Engine.jumpTo 5
-                        |> Engine.noteOn 60
+                        |> Engine.noteOn Untimed 60
                         |> Tuple.second
                         |> Expect.equal Ignored
             ]
         ]
+
+
+at : Int -> Timing
+at millis =
+    Timed (Time.millisToPosix millis)

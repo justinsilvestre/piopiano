@@ -1,14 +1,31 @@
-module Practice.Engine exposing (Engine, Event(..), Summary, accuracy, currentStep, isFinished, jumpTo, noteOn, pendingMidis, playedMidis, start)
+module Practice.Engine exposing (Engine, Event(..), Hint, Summary, Timing(..), accuracy, chordWindowMillis, currentStep, expire, hints, isFinished, jumpTo, noteOn, pendingMidis, playedMidis, start)
 
 {-| The state machine behind Practice mode. It waits at a step until every required key of the
 chosen hands has been pressed, then moves to the next step that requires a key.
+The keys of one hand must be pressed together; the two hands need not be.
 It knows nothing about MIDI devices, sound, or the screen; it reports what happened as an `Event`.
 -}
 
 import Array exposing (Array)
-import Score.Hand exposing (Hands)
+import Dict exposing (Dict)
+import Score.Hand exposing (Hand(..), Hands)
 import Score.Step as Step exposing (Step)
 import Set exposing (Set)
+import Time
+
+
+{-| How close together, in milliseconds, the keys of one hand at a step must be struck to count as played together.
+-}
+chordWindowMillis : Int
+chordWindowMillis =
+    200
+
+
+{-| How many wrong notes near one hand's keys at a step make the engine offer a hint for that hand.
+-}
+wrongNotesBeforeHint : Int
+wrongNotesBeforeHint =
+    2
 
 
 type Engine
@@ -19,12 +36,21 @@ type alias State =
     { steps : Array Step
     , hands : Hands
     , position : Int
-    , pending : Set Int
-    , played : Set Int
+    , required : Set Int
+    , played : Dict Int Timing
+    , wrongNear : { right : Int, left : Int }
     , correctCount : Int
     , wrongCount : Int
     , completed : Int
     }
+
+
+{-| When a key was struck. Keys without a time, such as taps on the on-screen keyboard,
+stay counted until the step is complete, so that a chord can be tapped one key at a time.
+-}
+type Timing
+    = Timed Time.Posix
+    | Untimed
 
 
 type Event
@@ -43,13 +69,33 @@ type alias Summary =
     }
 
 
+{-| The keys of the current step for the hand the user keeps missing.
+-}
+type alias Hint =
+    { hand : Hand
+    , midis : List Int
+    }
+
+
 start : Hands -> List Step -> Engine
 start hands steps =
     let
         array =
             Array.fromList steps
     in
-    Engine (at (firstRequiringFrom hands 0 array) { steps = array, hands = hands, position = 0, pending = Set.empty, played = Set.empty, correctCount = 0, wrongCount = 0, completed = 0 })
+    Engine
+        (at (firstRequiringFrom hands 0 array)
+            { steps = array
+            , hands = hands
+            , position = 0
+            , required = Set.empty
+            , played = Dict.empty
+            , wrongNear = noWrongNotes
+            , correctCount = 0
+            , wrongCount = 0
+            , completed = 0
+            }
+        )
 
 
 {-| Moves to the first step at or after the given position that requires a key.
@@ -60,32 +106,95 @@ jumpTo position (Engine state) =
     Engine (at (firstRequiringFrom state.hands position state.steps) state)
 
 
-noteOn : Int -> Engine -> ( Engine, Event )
-noteOn midi (Engine state) =
+noteOn : Timing -> Int -> Engine -> ( Engine, Event )
+noteOn timing midi (Engine state) =
     if isFinished (Engine state) then
         ( Engine state, Ignored )
 
-    else if Set.member midi state.pending then
-        acceptNote midi state
-
-    else if Set.member midi state.played then
-        ( Engine state, ChordInProgress )
+    else if Set.member midi state.required then
+        acceptNote timing midi (expireBefore timing state)
 
     else
-        ( Engine { state | wrongCount = state.wrongCount + 1 }, WrongNote midi )
+        ( Engine (countWrongNote midi state), WrongNote midi )
 
 
-acceptNote : Int -> State -> ( Engine, Event )
-acceptNote midi state =
+{-| Forgets keys struck too long ago to form a chord with keys struck now.
+Keys of a hand that has already played all of its keys at this step are kept.
+-}
+expire : Time.Posix -> Engine -> Engine
+expire now (Engine state) =
+    Engine (expireBefore (Timed now) state)
+
+
+expireBefore : Timing -> State -> State
+expireBefore timing state =
+    case timing of
+        Untimed ->
+            state
+
+        Timed now ->
+            let
+                complete =
+                    List.filter (isHandComplete state) [ RightHand, LeftHand ]
+
+                isKept midi struck =
+                    isWithinWindow now struck || List.any (\hand -> List.member midi (requiredFor hand state)) complete
+            in
+            { state | played = Dict.filter isKept state.played }
+
+
+isWithinWindow : Time.Posix -> Timing -> Bool
+isWithinWindow now struck =
+    case struck of
+        Untimed ->
+            True
+
+        Timed time ->
+            Time.posixToMillis now - Time.posixToMillis time <= chordWindowMillis
+
+
+acceptNote : Timing -> Int -> State -> ( Engine, Event )
+acceptNote timing midi state =
     let
         accepted =
-            { state | pending = Set.remove midi state.pending, played = Set.insert midi state.played, correctCount = state.correctCount + 1 }
+            { state | played = Dict.insert midi timing state.played }
     in
-    if Set.isEmpty accepted.pending then
-        advance accepted
+    if Dict.size accepted.played == Set.size accepted.required then
+        advance { accepted | correctCount = accepted.correctCount + Set.size accepted.required }
 
     else
         ( Engine accepted, ChordInProgress )
+
+
+countWrongNote : Int -> State -> State
+countWrongNote midi state =
+    let
+        wrongNear =
+            state.wrongNear
+    in
+    { state
+        | wrongCount = state.wrongCount + 1
+        , wrongNear =
+            case nearestHand midi state of
+                Just RightHand ->
+                    { wrongNear | right = wrongNear.right + 1 }
+
+                Just LeftHand ->
+                    { wrongNear | left = wrongNear.left + 1 }
+
+                Nothing ->
+                    wrongNear
+    }
+
+
+{-| The hand whose required keys at the current step lie nearest in pitch to a key.
+-}
+nearestHand : Int -> State -> Maybe Hand
+nearestHand midi state =
+    currentRequiredNotes state
+        |> List.sortBy (\note -> abs (note.midi - midi))
+        |> List.head
+        |> Maybe.map .hand
 
 
 advance : State -> ( Engine, Event )
@@ -108,9 +217,15 @@ at : Int -> State -> State
 at position state =
     { state
         | position = position
-        , pending = Array.get position state.steps |> Maybe.map (Step.requiredMidis state.hands >> Set.fromList) |> Maybe.withDefault Set.empty
-        , played = Set.empty
+        , required = Array.get position state.steps |> Maybe.map (Step.requiredMidis state.hands >> Set.fromList) |> Maybe.withDefault Set.empty
+        , played = Dict.empty
+        , wrongNear = noWrongNotes
     }
+
+
+noWrongNotes : { right : Int, left : Int }
+noWrongNotes =
+    { right = 0, left = 0 }
 
 
 firstRequiringFrom : Hands -> Int -> Array Step -> Int
@@ -125,6 +240,23 @@ firstRequiringFrom hands position steps =
 
             else
                 position
+
+
+requiredFor : Hand -> State -> List Int
+requiredFor hand state =
+    currentRequiredNotes state |> List.filter (\note -> note.hand == hand) |> List.map .midi
+
+
+isHandComplete : State -> Hand -> Bool
+isHandComplete state hand =
+    List.all (\midi -> Dict.member midi state.played) (requiredFor hand state)
+
+
+currentRequiredNotes : State -> List Step.Note
+currentRequiredNotes state =
+    Array.get state.position state.steps
+        |> Maybe.map (Step.notesFor state.hands >> List.filter (not << .tiedFromPrevious))
+        |> Maybe.withDefault []
 
 
 summary : State -> Summary
@@ -153,12 +285,21 @@ currentStep (Engine state) =
 
 pendingMidis : Engine -> List Int
 pendingMidis (Engine state) =
-    Set.toList state.pending
+    Set.diff state.required (Set.fromList (Dict.keys state.played)) |> Set.toList
 
 
 playedMidis : Engine -> List Int
 playedMidis (Engine state) =
-    Set.toList state.played
+    Dict.keys state.played
+
+
+{-| The keys to show the user for each hand that keeps missing the current step and has not yet played it.
+-}
+hints : Engine -> List Hint
+hints (Engine state) =
+    [ ( RightHand, state.wrongNear.right ), ( LeftHand, state.wrongNear.left ) ]
+        |> List.filter (\( hand, wrongCount ) -> wrongCount >= wrongNotesBeforeHint && not (isHandComplete state hand))
+        |> List.map (\( hand, _ ) -> { hand = hand, midis = List.sort (requiredFor hand state) })
 
 
 accuracy : Engine -> Float

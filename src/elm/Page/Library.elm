@@ -11,6 +11,7 @@ import Library.Piece as Piece exposing (Piece)
 import Progress.Mastery as Mastery
 import Session exposing (Session)
 import Ui.Format as Format
+import Ui.InstrumentBadge as InstrumentBadge
 
 
 type alias Model =
@@ -37,11 +38,13 @@ type Msg
     | DeletePressed String
     | DeleteConfirmed String
     | DeleteCancelled
+    | BadgeMsg InstrumentBadge.Msg
 
 
 type Effect
     = RenamePiece { id : String, title : String, composer : String }
     | DeletePiece String
+    | BadgeChanged InstrumentBadge.Msg
 
 
 init : Model
@@ -79,6 +82,9 @@ update msg model =
         DeleteCancelled ->
             ( { model | confirmingDelete = Nothing }, Cmd.none, [] )
 
+        BadgeMsg badgeMsg ->
+            ( model, Cmd.none, [ BadgeChanged badgeMsg ] )
+
 
 view : Session -> Model -> Html Msg
 view session model =
@@ -86,7 +92,8 @@ view session model =
         [ Html.header [ Attr.class "page-header" ]
             [ Html.h1 [] [ Html.text "Library" ]
             , Html.div [ Attr.class "header-actions" ]
-                [ Html.button [ Attr.class "button button-primary", Events.onClick ImportPressed ] [ Html.text "Add pieces" ]
+                [ InstrumentBadge.view BadgeMsg session.midi session.instrumentBadge
+                , Html.button [ Attr.class "button button-primary", Events.onClick ImportPressed ] [ Html.text "Add pieces" ]
                 , Html.a [ Attr.class "button", Attr.href "/settings" ] [ Html.text "Settings" ]
                 ]
             ]

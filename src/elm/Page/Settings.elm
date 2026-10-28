@@ -18,6 +18,7 @@ type alias Model =
 
 type Msg
     = SettingsChanged Settings
+    | InputChosen Midi.Device
     | ExportPressed
     | ImportPressed
     | ClearPressed
@@ -27,6 +28,7 @@ type Msg
 
 type Effect
     = SaveSettings Settings
+    | ChooseInput Midi.Device
     | ExportData
     | ClearData
 
@@ -41,6 +43,9 @@ update msg model =
     case msg of
         SettingsChanged settings ->
             ( model, Cmd.none, [ SaveSettings settings ] )
+
+        InputChosen device ->
+            ( model, Cmd.none, [ ChooseInput device ] )
 
         ExportPressed ->
             ( model, Cmd.none, [ ExportData ] )
@@ -74,11 +79,10 @@ view session model =
             , midiStatus session.midi
             , Html.label []
                 [ Html.text "MIDI input"
-                , Html.select [ Events.onInput (\value -> SettingsChanged { settings | midiInputId = emptyToNothing value }) ]
-                    (Html.option [ Attr.value "", Attr.selected (settings.midiInputId == Nothing) ] [ Html.text "First available" ]
-                        :: List.map (deviceOption settings.midiInputId) session.midi.inputs
-                    )
+                , Html.select [ Events.onInput (inputChosen session.midi settings), Attr.disabled (List.isEmpty session.midi.inputs) ]
+                    (List.map (deviceOption session.midi.activeInputId) session.midi.inputs)
                 ]
+            , rememberedInputs settings
             , Html.label []
                 [ Html.text "Sound output"
                 , Html.select [ Events.onInput (\value -> SettingsChanged { settings | soundOutput = soundOutputFromValue value }) ]
@@ -134,6 +138,42 @@ deviceOption selected device =
     Html.option [ Attr.value device.id, Attr.selected (selected == Just device.id) ] [ Html.text device.name ]
 
 
+{-| The inputs the user has chosen, most recent first, each of which can be forgotten.
+-}
+rememberedInputs : Settings -> Html Msg
+rememberedInputs settings =
+    if List.isEmpty settings.preferredInputs then
+        Html.text ""
+
+    else
+        Html.div [ Attr.class "remembered-inputs" ]
+            [ Html.p [] [ Html.text "Inputs you have chosen, most recent first. The app listens to the first one that is connected." ]
+            , Html.ol []
+                (List.map
+                    (\name ->
+                        Html.li []
+                            [ Html.span [] [ Html.text name ]
+                            , Html.button
+                                [ Attr.class "button button-quiet"
+                                , Attr.attribute "aria-label" ("Forget " ++ name)
+                                , Events.onClick (SettingsChanged { settings | preferredInputs = List.filter ((/=) name) settings.preferredInputs })
+                                ]
+                                [ Html.text "Forget" ]
+                            ]
+                    )
+                    settings.preferredInputs
+                )
+            ]
+
+
+inputChosen : Midi.State -> Settings -> String -> Msg
+inputChosen midi settings id =
+    List.filter (\device -> device.id == id) midi.inputs
+        |> List.head
+        |> Maybe.map InputChosen
+        |> Maybe.withDefault (SettingsChanged settings)
+
+
 outputOption : SoundOutput -> Midi.Device -> Html msg
 outputOption selected device =
     Html.option [ Attr.value ("midi:" ++ device.id), Attr.selected (selected == MidiOutput device.id) ] [ Html.text device.name ]
@@ -169,15 +209,6 @@ soundOutputFromValue value =
 
     else
         BuiltInSynth
-
-
-emptyToNothing : String -> Maybe String
-emptyToNothing value =
-    if value == "" then
-        Nothing
-
-    else
-        Just value
 
 
 boolString : Bool -> String

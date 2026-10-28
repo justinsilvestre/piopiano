@@ -18,7 +18,29 @@ quarterNotes =
 suite : Test
 suite =
     describe "Score.Schedule"
-        [ test "places steps at the written tempo" <|
+        [ describe "metronome clicks"
+            [ test "fall on every beat" <|
+                \_ ->
+                    Schedule.clicks { hands = Both, tempoPercent = 100 } quarterNotes
+                        |> List.map .atSeconds
+                        |> Expect.equal [ 0, 0.5, 1 ]
+            , test "accent the first beat of the measure" <|
+                \_ ->
+                    Schedule.clicks { hands = Both, tempoPercent = 100 } quarterNotes
+                        |> List.map .accented
+                        |> Expect.equal [ True, False, False ]
+            , test "fall on beats where no step begins" <|
+                \_ ->
+                    Schedule.clicks { hands = Both, tempoPercent = 100 } [ step 0 0 [ note RightHand 60 ], rest 1 0.5 ]
+                        |> List.map .atSeconds
+                        |> Expect.equal [ 0, 0.5, 1 ]
+            , test "count beats from the start of the measure rather than of the run" <|
+                \_ ->
+                    Schedule.clicks { hands = Both, tempoPercent = 100 } [ step 2 0.5 [ note RightHand 60 ] ]
+                        |> List.map .accented
+                        |> Expect.equal [ False ]
+            ]
+        , test "places steps at the written tempo" <|
             \_ ->
                 Schedule.build { hands = Both, tempoPercent = 100 } quarterNotes
                     |> List.map .atSeconds
@@ -51,7 +73,7 @@ suite =
                     |> Expect.equal [ 0, 1, 2 ]
         , test "falls back to a default tempo when the score has none" <|
             \_ ->
-                Schedule.build { hands = Both, tempoPercent = 100 } [ { index = 0, measureNumber = 1, timestamp = 0, bpm = 0, notes = [ note RightHand 60 ] }, step 1 0.25 [] ]
+                Schedule.build { hands = Both, tempoPercent = 100 } [ { index = 0, measureNumber = 1, timestamp = 0, measureStart = 0, beatLength = 0.25, bpm = 0, notes = [ note RightHand 60 ] }, step 1 0.25 [] ]
                     |> List.map .atSeconds
                     |> Expect.equal [ 0, 0.5 ]
         ]

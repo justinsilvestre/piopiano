@@ -30,15 +30,23 @@ type Step = {
   index: number;
   measureNumber: number;
   timestamp: number;
+  measureStart: number;
+  beatLength: number;
   bpm: number;
   notes: StepNote[];
 };
+/** The vertical extent of one line of music, in pixels from the top of the element. */
+type SystemBox = { top: number; bottom: number };
 type Marks = { correct: number[]; wrong: number | null };
 
 /**
  * `<score-sheet>` renders a MusicXML string with OpenSheetMusicDisplay and exposes the step model.
- * Properties: `xml`, `marks`. Attributes: `cursor-index`, `zoom`, `range-start`, `range-end`, `cursor-state`.
- * Events: `score-loaded`, `score-error`, `measure-selected`.
+ * Properties: `xml`, `marks`. Attributes: `cursor-index`, `zoom`, `range-start`, `range-end`, `cursor-state`,
+ * and `divisions` (comma-separated measure numbers to mark as the start of a new section).
+ * Events: `score-loaded`, `score-error`, `measure-selected`, and `cursor-placed` with the cursor's position in pixels.
+ *
+ * While playing or practicing, the page is scrolled so that the line after the cursor's is in view.
+ * Elements marked `data-sticky-header` or `data-sticky-footer` are treated as covering the top or bottom of the window.
  */
 export class ScoreSheet extends HTMLElement {
   static observedAttributes = [
@@ -47,6 +55,7 @@ export class ScoreSheet extends HTMLElement {
     "range-start",
     "range-end",
     "cursor-state",
+    "divisions",
   ];
 
   private xmlValue = "";
@@ -56,7 +65,8 @@ export class ScoreSheet extends HTMLElement {
   private overlay!: HTMLDivElement;
   private cursorIndex = 0;
   private resizeTimer = 0;
-  private painted = new Map<SVGElement, string | null>();
+  private painted = new Map<Element, string | null>();
+  private systemBoxes: SystemBox[] = [];
 
   set xml(value: string) {
     if (value === this.xmlValue) return;
@@ -86,8 +96,12 @@ export class ScoreSheet extends HTMLElement {
     if (name === "cursor-index")
       this.moveCursor(this.integerAttribute("cursor-index", 0));
     if (name === "zoom") this.scheduleRerender();
-    if (name === "range-start" || name === "range-end") this.paintRange();
-    if (name === "cursor-state") this.paintCursorState();
+    if (name === "range-start" || name === "range-end" || name === "divisions")
+      this.paintRange();
+    if (name === "cursor-state") {
+      this.paintCursorState();
+      if (this.osmd.cursor) this.scrollAhead(this.osmd.cursor);
+    }
   }
 
   private integerAttribute(name: string, fallback: number): number {
@@ -180,46 +194,89 @@ export class ScoreSheet extends HTMLElement {
     }
     cursor.update();
     this.paintMarks();
-    this.scrollCursorIntoView(cursor);
+    this.reportCursor(cursor);
+    this.scrollAhead(cursor);
   }
 
-  /** Keeps the cursor on screen while the piece is playing or being practiced. */
-  private scrollCursorIntoView(cursor: Cursor) {
+  private reportCursor(cursor: Cursor) {
+    const rect = cursor.cursorElement?.getBoundingClientRect();
+    if (!rect || rect.height === 0) return;
+    const origin = this.getBoundingClientRect();
+    this.dispatchEvent(
+      new CustomEvent("cursor-placed", {
+        detail: {
+          left: rect.left - origin.left,
+          top: rect.top - origin.top,
+          bottom: rect.bottom - origin.top,
+        },
+      }),
+    );
+  }
+
+  /**
+   * While playing or practicing, scrolls the cursor's line to the top of the visible area
+   * whenever the line after it is not fully in view.
+   */
+  private scrollAhead(cursor: Cursor) {
     if ((this.getAttribute("cursor-state") ?? "idle") === "idle") return;
     const rect = cursor.cursorElement?.getBoundingClientRect();
     if (!rect || rect.height === 0) return;
-    const margin = 80;
-    if (rect.top < margin || rect.bottom > window.innerHeight - margin) {
-      cursor.cursorElement.scrollIntoView({
-        block: "center",
-        behavior: "smooth",
-      });
-    }
+    const origin = this.getBoundingClientRect().top;
+    const middle = (rect.top + rect.bottom) / 2 - origin;
+    const line = this.systemBoxes.findIndex(
+      (box) => middle >= box.top && middle <= box.bottom,
+    );
+    const current = this.systemBoxes[line] ?? {
+      top: rect.top - origin,
+      bottom: rect.bottom - origin,
+    };
+    const following = this.systemBoxes[line + 1] ?? current;
+    const { top, bottom } = visibleArea();
+    const fitsAlready =
+      origin + current.top >= top && origin + following.bottom <= bottom;
+    if (fitsAlready) return;
+    const distance = origin + current.top - SCROLL_GAP_PIXELS - top;
+    if (Math.abs(distance) > 4)
+      window.scrollBy({ top: distance, behavior: "smooth" });
   }
 
-  /** Lays transparent, clickable boxes over every measure, used for tapping and for dimming measures outside the range. */
+  /**
+   * Lays transparent, clickable boxes over every measure, used for tapping and for dimming measures outside the range.
+   * Every box in a line of music spans the same height, from above the top staff to below the bottom one.
+   */
   private buildOverlay() {
     const osmd = this.osmd;
     if (!osmd) return;
     const scale = PIXELS_PER_UNIT * osmd.Zoom;
+    const staffHeight = osmd.EngravingRules.StaffHeight || 4;
+    const measureRows = osmd.GraphicSheet.MeasureList.map((measures) =>
+      measures.filter((measure): measure is GraphicalMeasure =>
+        Boolean(measure),
+      ),
+    );
+    const systemExtents = extentsBySystem(measureRows.flat(), staffHeight);
+    this.systemBoxes = [...systemExtents.values()]
+      .map((extent) => ({
+        top: extent.top * scale,
+        bottom: extent.bottom * scale,
+      }))
+      .sort((a, b) => a.top - b.top);
     this.overlay.replaceChildren();
-    for (const measures of osmd.GraphicSheet.MeasureList) {
-      const box = unionBox(
-        measures.filter((measure): measure is GraphicalMeasure =>
-          Boolean(measure),
-        ),
-      );
-      const source = measures.find(Boolean)?.parentSourceMeasure;
-      if (!box || !source) continue;
+    for (const measures of measureRows) {
+      const first = measures[0];
+      const extent = first && systemExtents.get(first.ParentMusicSystem);
+      const box = extent && horizontalExtent(measures);
+      const source = first?.parentSourceMeasure;
+      if (!box || !extent || !source) continue;
       const element = document.createElement("button");
       element.type = "button";
       element.className = "score-sheet-measure";
       element.dataset.measure = String(source.MeasureNumber);
       element.setAttribute("aria-label", `Measure ${source.MeasureNumber}`);
-      element.style.left = `${box.x * scale}px`;
-      element.style.top = `${box.y * scale}px`;
-      element.style.width = `${box.width * scale}px`;
-      element.style.height = `${box.height * scale}px`;
+      element.style.left = `${box.left * scale}px`;
+      element.style.top = `${extent.top * scale}px`;
+      element.style.width = `${(box.right - box.left) * scale}px`;
+      element.style.height = `${(extent.bottom - extent.top) * scale}px`;
       element.addEventListener("click", () =>
         this.dispatchEvent(
           new CustomEvent("measure-selected", {
@@ -238,11 +295,15 @@ export class ScoreSheet extends HTMLElement {
       Number.NEGATIVE_INFINITY,
     );
     const end = this.integerAttribute("range-end", Number.POSITIVE_INFINITY);
+    const divisions = new Set(
+      (this.getAttribute("divisions") ?? "").split(",").map(Number),
+    );
     for (const element of this.overlay.querySelectorAll<HTMLElement>(
       ".score-sheet-measure",
     )) {
       const number = Number(element.dataset.measure);
       element.classList.toggle("outside-range", number < start || number > end);
+      element.classList.toggle("division-start", divisions.has(number));
     }
   }
 
@@ -255,7 +316,10 @@ export class ScoreSheet extends HTMLElement {
     cursor.update();
   }
 
-  /** Colors the notes under the cursor that have been played correctly, and flashes the rest on a wrong note. */
+  /**
+   * Colors the note heads under the cursor whose keys have been played correctly,
+   * and flashes the rest on a wrong note. Each head of a chord is colored on its own.
+   */
   private paintMarks() {
     const cursor = this.osmd?.cursor;
     if (!cursor) return;
@@ -267,61 +331,117 @@ export class ScoreSheet extends HTMLElement {
     } catch {
       return;
     }
-    for (const note of notes) {
-      const midi = midiOf(note.sourceNote);
-      if (midi === null) continue;
-      const element = svgElementOf(note);
-      if (!element) continue;
+    for (const [midi, head] of noteheadsByMidi(notes)) {
       if (this.marksValue.correct.includes(midi))
-        this.paint(element, "var(--color-correct)");
+        this.paint(head, "var(--color-correct)");
       else if (this.marksValue.wrong !== null)
-        this.paint(element, "var(--color-wrong)");
+        this.paint(head, "var(--color-wrong)");
     }
   }
 
-  private paint(element: SVGElement, fill: string) {
+  private paint(element: Element, fill: string) {
     this.painted.set(element, element.getAttribute("style"));
-    element.style.setProperty("--note-fill", fill);
+    (element as SVGElement).style.setProperty("--note-fill", fill);
     element.classList.add("note-marked");
   }
 }
 
-function restoreFill(element: SVGElement, style: string | null) {
+/** How much space to leave above the cursor's line when scrolling it to the top, in pixels. */
+const SCROLL_GAP_PIXELS = 8;
+/** How far above the top staff and below the bottom staff the measure boxes reach, in OSMD units. */
+const STAFF_PADDING_UNITS = 2;
+
+/** The part of the window not covered by sticky headers or footers, in viewport pixels. */
+function visibleArea(): { top: number; bottom: number } {
+  const header = document.querySelector("[data-sticky-header]");
+  const footer = document.querySelector("[data-sticky-footer]");
+  return {
+    top: header?.getBoundingClientRect().bottom ?? 0,
+    bottom: footer?.getBoundingClientRect().top ?? window.innerHeight,
+  };
+}
+
+function restoreFill(element: Element, style: string | null) {
   element.classList.remove("note-marked");
   if (style === null) element.removeAttribute("style");
   else element.setAttribute("style", style);
 }
 
-function svgElementOf(note: GraphicalNote): SVGElement | null {
-  const candidate = note as GraphicalNote & {
-    getSVGGElement?: () => SVGGElement;
-  };
+type HeadedNote = GraphicalNote & {
+  getVFNoteSVG?: () => Element | undefined;
+  getNoteheadSVGs?: () => Element[];
+};
+
+/**
+ * Pairs each sounding note with its note head. The renderer draws a chord as one group of heads,
+ * so heads are matched to notes by height: the lowest head belongs to the lowest pitch.
+ */
+function noteheadsByMidi(notes: GraphicalNote[]): [number, Element][] {
+  const byChord = new Map<Element, { midi: number; note: HeadedNote }[]>();
+  for (const note of notes as HeadedNote[]) {
+    const midi = midiOf(note.sourceNote);
+    const chord = safely(() => note.getVFNoteSVG?.());
+    if (midi === null || !chord) continue;
+    byChord.set(chord, [...(byChord.get(chord) ?? []), { midi, note }]);
+  }
+  const pairs: [number, Element][] = [];
+  for (const members of byChord.values()) {
+    const heads = [
+      ...(safely(() => members[0]?.note.getNoteheadSVGs?.()) ?? []),
+    ].sort((a, b) => centerY(b) - centerY(a));
+    const ascending = [...members].sort((a, b) => a.midi - b.midi);
+    ascending.forEach((member, position) => {
+      const head = heads[position];
+      if (head) pairs.push([member.midi, head]);
+    });
+  }
+  return pairs;
+}
+
+function centerY(element: Element): number {
+  const rect = element.getBoundingClientRect();
+  return rect.top + rect.height / 2;
+}
+
+function safely<T>(get: () => T): T | undefined {
   try {
-    return candidate.getSVGGElement?.() ?? null;
+    return get();
   } catch {
-    return null;
+    return undefined;
   }
 }
 
-function unionBox(measures: GraphicalMeasure[]) {
-  let box: { x: number; y: number; width: number; height: number } | null =
-    null;
+/** The top of the highest staff and the bottom of the lowest staff in each line of music, in OSMD units. */
+function extentsBySystem(
+  measures: GraphicalMeasure[],
+  staffHeight: number,
+): Map<unknown, { top: number; bottom: number }> {
+  const extents = new Map<unknown, { top: number; bottom: number }>();
   for (const measure of measures) {
-    const shape = measure.PositionAndShape;
-    const x = shape.AbsolutePosition.x;
-    const y = shape.AbsolutePosition.y + shape.BorderTop;
-    const right = x + shape.Size.width;
-    const bottom = shape.AbsolutePosition.y + shape.BorderBottom;
-    box = box
-      ? {
-          x: Math.min(box.x, x),
-          y: Math.min(box.y, y),
-          width: Math.max(box.x + box.width, right) - Math.min(box.x, x),
-          height: Math.max(box.y + box.height, bottom) - Math.min(box.y, y),
-        }
-      : { x, y, width: right - x, height: bottom - y };
+    const staffTop = measure.PositionAndShape.AbsolutePosition.y;
+    const known = extents.get(measure.ParentMusicSystem);
+    extents.set(measure.ParentMusicSystem, {
+      top: Math.min(known?.top ?? staffTop, staffTop - STAFF_PADDING_UNITS),
+      bottom: Math.max(
+        known?.bottom ?? staffTop,
+        staffTop + staffHeight + STAFF_PADDING_UNITS,
+      ),
+    });
   }
-  return box;
+  return extents;
+}
+
+function horizontalExtent(measures: GraphicalMeasure[]) {
+  if (measures.length === 0) return null;
+  const lefts = measures.map(
+    (measure) => measure.PositionAndShape.AbsolutePosition.x,
+  );
+  const rights = measures.map(
+    (measure) =>
+      measure.PositionAndShape.AbsolutePosition.x +
+      measure.PositionAndShape.Size.width,
+  );
+  return { left: Math.min(...lefts), right: Math.max(...rights) };
 }
 
 function midiOf(note: Note): number | null {
@@ -348,10 +468,13 @@ export function extractSteps(osmd: OpenSheetMusicDisplay): Step[] {
       iterator.CurrentBpm > 0
         ? iterator.CurrentBpm
         : sheet.DefaultStartTempoInBpm || DEFAULT_BPM;
+    const measure = iterator.CurrentMeasure;
     steps.push({
       index,
-      measureNumber: iterator.CurrentMeasure.MeasureNumber,
+      measureNumber: measure.MeasureNumber,
       timestamp: iterator.currentTimeStamp.RealValue,
+      measureStart: measure.AbsoluteTimestamp.RealValue,
+      beatLength: 1 / (measure.ActiveTimeSignature?.Denominator || 4),
       bpm,
       notes: iterator.CurrentVoiceEntries.flatMap((entry) =>
         notesOf(entry, staffIds, rightStaffId),

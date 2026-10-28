@@ -9,7 +9,7 @@ import Library.Piece as Piece
 import Library.Section as Section
 import Ports
 import Progress.Attempt as Attempt
-import Score.Schedule as Schedule exposing (ScheduledNote, ScheduledStep)
+import Score.Schedule as Schedule exposing (Click, ScheduledNote, ScheduledStep)
 import Settings exposing (SoundOutput(..))
 
 
@@ -76,9 +76,11 @@ playSequence output steps =
     message "sound/sequence" [ ( "output", encodeOutput output ), ( "steps", Schedule.encode steps ) ]
 
 
-startPlayback : SoundOutput -> Bool -> List ScheduledStep -> Cmd msg
-startPlayback output loop steps =
-    message "playback/start" [ ( "output", encodeOutput output ), ( "loop", Encode.bool loop ), ( "steps", Schedule.encode steps ) ]
+{-| Plays a run of steps with the cursor following, along with any metronome clicks.
+-}
+startPlayback : SoundOutput -> Bool -> List ScheduledStep -> List Click -> Cmd msg
+startPlayback output loop steps clicks =
+    message "playback/start" [ ( "output", encodeOutput output ), ( "loop", Encode.bool loop ), ( "steps", Schedule.encode steps ), ( "clicks", Schedule.encodeClicks clicks ) ]
 
 
 stopPlayback : Cmd msg

@@ -1,4 +1,4 @@
-module Library.Section exposing (Section, decoder, encode, forPiece, wholePiece)
+module Library.Section exposing (Section, decoder, divide, encode, forPiece, rangeName, wholePiece)
 
 {-| A named range of measures within a piece, chosen by the user for practice.
 The whole piece is represented as a section too, with the piece's own id, so that
@@ -29,6 +29,46 @@ forPiece : String -> List Section -> List Section
 forPiece pieceId sections =
     List.filter (\section -> section.pieceId == pieceId) sections
         |> List.sortBy (\section -> ( section.startMeasure, section.endMeasure ))
+
+
+{-| The name given to a section the user did not name, such as "Measures 5–12".
+-}
+rangeName : Int -> Int -> String
+rangeName start end =
+    if start == end then
+        "Measure " ++ String.fromInt start
+
+    else
+        "Measures " ++ String.fromInt start ++ "–" ++ String.fromInt end
+
+
+{-| Splits an inclusive range of measures into consecutive ranges, each new one beginning at
+one of the given measures. Measures outside the range, or at its very start, are ignored.
+-}
+divide : Int -> Int -> List Int -> List ( Int, Int )
+divide start end divisions =
+    let
+        starts =
+            start :: List.filter (\measure -> measure > start && measure <= end) divisions |> List.sort |> uniqueSorted
+
+        ends =
+            List.map (\next -> next - 1) (List.drop 1 starts) ++ [ end ]
+    in
+    List.map2 Tuple.pair starts ends
+
+
+uniqueSorted : List Int -> List Int
+uniqueSorted values =
+    List.foldr
+        (\value kept ->
+            if List.head kept == Just value then
+                kept
+
+            else
+                value :: kept
+        )
+        []
+        values
 
 
 encode : Section -> Encode.Value

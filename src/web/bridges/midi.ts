@@ -49,7 +49,12 @@ export function createMidiBridge(
   const onMessage = (bytes: Uint8Array) => {
     const event = parseNoteEvent(bytes);
     if (event?.kind === "noteOn")
-      emit({ tag: "midi/noteOn", midi: event.midi, velocity: event.velocity });
+      emit({
+        tag: "midi/noteOn",
+        midi: event.midi,
+        velocity: event.velocity,
+        at: Date.now(),
+      });
     if (event?.kind === "noteOff")
       emit({ tag: "midi/noteOff", midi: event.midi });
   };

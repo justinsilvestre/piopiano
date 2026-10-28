@@ -9,13 +9,14 @@ import Library.Section as Section exposing (Section)
 import Midi
 import Progress.Attempt as Attempt exposing (Attempt)
 import Settings exposing (Settings)
+import Time
 
 
 type Event
     = StorageLoaded { pieces : List Piece, sections : List Section, attempts : List Attempt, settings : Maybe Settings }
     | StorageFailed String
     | MidiChanged Midi.State
-    | MidiNoteOn Int
+    | MidiNoteOn Int Time.Posix
     | MidiNoteOff Int
     | PlaybackPosition Int
     | PlaybackEnded
@@ -55,7 +56,9 @@ byTag tag =
             Decode.map MidiChanged Midi.decoder
 
         "midi/noteOn" ->
-            Decode.map MidiNoteOn (Decode.field "midi" Decode.int)
+            Decode.map2 MidiNoteOn
+                (Decode.field "midi" Decode.int)
+                (Decode.field "at" (Decode.map Time.millisToPosix Decode.int))
 
         "midi/noteOff" ->
             Decode.map MidiNoteOff (Decode.field "midi" Decode.int)

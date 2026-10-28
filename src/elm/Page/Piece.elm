@@ -1,4 +1,4 @@
-module Page.Piece exposing (Activity(..), Effect(..), Model, Msg(..), Practice, RangePick(..), ScoreInfo, ScoreState(..), SectionForm, activeRange, activeSectionId, init, onNoteOn, onPlaybackEnded, onPlaybackPosition, update)
+module Page.Piece exposing (Activity(..), CursorBox, Effect(..), Model, Msg(..), Practice, RangePick(..), ScoreInfo, ScoreState(..), SectionForm, activeRange, activeSectionId, init, onNoteOn, onPlaybackEnded, onPlaybackPosition, shownRange, update)
 
 {-| The state and behaviour of the score view: listening, practicing, sections, and the cursor.
 The rendering lives in `Page.PieceView`.
@@ -6,15 +6,18 @@ The rendering lives in `Page.PieceView`.
 
 import Bridge.Outgoing as Outgoing
 import Library.Piece exposing (Piece)
-import Library.Section exposing (Section)
+import Library.Section as Section exposing (Section)
 import List.Extra
-import Practice.Engine as Engine exposing (Engine)
+import Practice.Engine as Engine exposing (Engine, Timing(..))
+import Process
 import Progress.Attempt exposing (Attempt, Mode(..))
 import Score.Hand as Hand exposing (Hands(..))
 import Score.Schedule as Schedule exposing (ScheduledNote)
 import Score.Step as Step exposing (Step)
 import Session exposing (Session)
+import Task
 import Time
+import Ui.InstrumentBadge as InstrumentBadge
 
 
 type alias Model =
@@ -25,15 +28,27 @@ type alias Model =
     , hands : Hands
     , tempoPercent : Int
     , loop : Bool
+    , metronome : Bool
     , selectedSectionId : Maybe String
     , temporaryRange : Maybe ( Int, Int )
     , rangePick : RangePick
     , activity : Activity
     , sectionForm : Maybe SectionForm
+    , sectionsOpen : Bool
     , historySectionId : Maybe String
     , keyboardShown : Bool
     , correctMidis : List Int
     , wrongMidi : Maybe Int
+    , cursorBox : Maybe CursorBox
+    }
+
+
+{-| Where the cursor is drawn, in pixels from the top left of the score.
+-}
+type alias CursorBox =
+    { left : Float
+    , top : Float
+    , bottom : Float
     }
 
 
@@ -54,6 +69,7 @@ type RangePick
     = NotPicking
     | PickingStart
     | PickingEnd Int
+    | Dividing ( Int, Int ) (List Int)
 
 
 type Activity
@@ -86,6 +102,10 @@ type Msg
     | HandsChosen Hands
     | TempoChanged Int
     | LoopToggled
+    | MetronomeToggled
+    | SectionsToggled
+    | DividePressed Section
+    | DivisionFinished
     | SectionSelected (Maybe String)
     | RangePickStarted
     | RangePickCancelled
@@ -107,15 +127,20 @@ type Msg
     | KeyboardToggled
     | ScreenKeyPressed Int
     | ScreenKeyReleased Int
+    | CursorPlaced CursorBox
+    | ChordWindowElapsed Time.Posix
+    | BadgeMsg InstrumentBadge.Msg
 
 
 type Effect
     = RecordAttempt (String -> Attempt)
     | CreateSection (String -> Section)
+    | CreateSections (List (String -> Section))
     | UpdateSection Section
     | DeleteSection String
     | KeyPressed Int
     | KeyReleased Int
+    | BadgeChanged InstrumentBadge.Msg
 
 
 init : Piece -> Model
@@ -127,15 +152,18 @@ init piece =
     , hands = Both
     , tempoPercent = 100
     , loop = False
+    , metronome = False
     , selectedSectionId = Nothing
     , temporaryRange = Nothing
     , rangePick = NotPicking
     , activity = Idle
     , sectionForm = Nothing
+    , sectionsOpen = False
     , historySectionId = Nothing
     , keyboardShown = False
     , correctMidis = []
     , wrongMidi = Nothing
+    , cursorBox = Nothing
     }
 
 
@@ -161,6 +189,18 @@ activeRange session model =
 
         _ ->
             Nothing
+
+
+{-| The measures to highlight on the score: the section being divided, or else the active range.
+-}
+shownRange : Session -> Model -> Maybe ( Int, Int )
+shownRange session model =
+    case model.rangePick of
+        Dividing range _ ->
+            Just range
+
+        _ ->
+            activeRange session model
 
 
 {-| The id progress is recorded against: a saved section's id, or the piece's own id for the whole piece.
@@ -228,11 +268,23 @@ update session msg model =
         LoopToggled ->
             restartIfListening session { model | loop = not model.loop }
 
+        MetronomeToggled ->
+            restartIfListening session { model | metronome = not model.metronome }
+
+        SectionsToggled ->
+            ( { model | sectionsOpen = not model.sectionsOpen }, Cmd.none, [] )
+
+        DividePressed section ->
+            ( { model | rangePick = Dividing ( section.startMeasure, section.endMeasure ) [], sectionsOpen = False }, Cmd.none, [] )
+
+        DivisionFinished ->
+            finishDivision session model
+
         SectionSelected sectionId ->
-            selectRange session { model | selectedSectionId = sectionId, temporaryRange = Nothing, rangePick = NotPicking }
+            selectRange session { model | selectedSectionId = sectionId, temporaryRange = Nothing, rangePick = NotPicking, sectionsOpen = False }
 
         RangePickStarted ->
-            ( { model | rangePick = PickingStart }, Cmd.none, [] )
+            ( { model | rangePick = PickingStart, sectionsOpen = False }, Cmd.none, [] )
 
         RangePickCancelled ->
             ( { model | rangePick = NotPicking }, Cmd.none, [] )
@@ -309,6 +361,24 @@ update session msg model =
         ScreenKeyReleased midi ->
             ( model, Cmd.none, [ KeyReleased midi ] )
 
+        BadgeMsg badgeMsg ->
+            ( model, Cmd.none, [ BadgeChanged badgeMsg ] )
+
+        CursorPlaced box ->
+            ( { model | cursorBox = Just box }, Cmd.none, [] )
+
+        ChordWindowElapsed now ->
+            case model.activity of
+                Practicing practice ->
+                    let
+                        engine =
+                            Engine.expire now practice.engine
+                    in
+                    ( { model | activity = Practicing { practice | engine = engine }, correctMidis = Engine.playedMidis engine }, Cmd.none, [] )
+
+                _ ->
+                    ( model, Cmd.none, [] )
+
 
 selectRange : Session -> Model -> ( Model, Cmd Msg, List Effect )
 selectRange session model =
@@ -327,6 +397,13 @@ measureTapped session measure model =
 
         PickingEnd start ->
             selectRange session { model | rangePick = NotPicking, temporaryRange = Just ( min start measure, max start measure ), selectedSectionId = Nothing }
+
+        Dividing ( start, end ) divisions ->
+            if measure > start && measure <= end then
+                ( { model | rangePick = Dividing ( start, end ) (toggle measure divisions) }, Cmd.none, [] )
+
+            else
+                ( model, Cmd.none, [] )
 
         NotPicking ->
             case firstStepOfMeasure measure (activeSteps session model) of
@@ -357,6 +434,41 @@ moveTo session step model =
             ( { model | cursor = step.index }, Cmd.none, [] )
 
 
+toggle : Int -> List Int -> List Int
+toggle value values =
+    if List.member value values then
+        List.filter ((/=) value) values
+
+    else
+        value :: values
+
+
+finishDivision : Session -> Model -> ( Model, Cmd Msg, List Effect )
+finishDivision session model =
+    case model.rangePick of
+        Dividing ( start, end ) divisions ->
+            let
+                parts =
+                    Section.divide start end divisions
+            in
+            ( { model | rangePick = NotPicking, sectionsOpen = True }
+            , Cmd.none
+            , if List.length parts > 1 then
+                [ CreateSections (List.map (\( first, last ) -> newSection session model (Section.rangeName first last) first last) parts) ]
+
+              else
+                []
+            )
+
+        _ ->
+            ( model, Cmd.none, [] )
+
+
+newSection : Session -> Model -> String -> Int -> Int -> String -> Section
+newSection session model name start end id =
+    { id = id, pieceId = model.piece.id, name = name, startMeasure = start, endMeasure = end, createdAt = session.now }
+
+
 
 -- LISTENING
 
@@ -374,14 +486,28 @@ startListening session fromIndex model =
             else
                 fromIndex
 
+        options =
+            { hands = model.hands, tempoPercent = model.tempoPercent }
+
+        remaining =
+            List.filter (\step -> step.index >= start) steps
+
         schedule =
-            Schedule.build { hands = model.hands, tempoPercent = model.tempoPercent } (List.filter (\step -> step.index >= start) steps)
+            Schedule.build options remaining
     in
     if List.isEmpty schedule then
         ( model, Cmd.none, [] )
 
     else
-        ( { model | activity = Listening, cursor = start }, Outgoing.startPlayback session.data.settings.soundOutput model.loop schedule, [] )
+        let
+            clicks =
+                if model.metronome then
+                    Schedule.clicks options remaining
+
+                else
+                    []
+        in
+        ( { model | activity = Listening, cursor = start }, Outgoing.startPlayback session.data.settings.soundOutput model.loop schedule clicks, [] )
 
 
 restartIfListening : Session -> Model -> ( Model, Cmd Msg, List Effect )
@@ -433,18 +559,36 @@ startPracticing session model =
 
 {-| Handles a key pressed on the instrument or the on-screen keyboard.
 -}
-onNoteOn : Session -> Int -> Model -> ( Model, Cmd Msg, List Effect )
-onNoteOn session midi model =
+onNoteOn : Session -> Timing -> Int -> Model -> ( Model, Cmd Msg, List Effect )
+onNoteOn session timing midi model =
     case model.activity of
         Practicing practice ->
             let
                 ( engine, event ) =
-                    Engine.noteOn midi practice.engine
+                    Engine.noteOn timing midi practice.engine
+
+                ( applied, cmd, effects ) =
+                    applyEvent session midi event { model | activity = Practicing { practice | engine = engine } } practice.startedAt
             in
-            applyEvent session midi event { model | activity = Practicing { practice | engine = engine } } practice.startedAt
+            ( applied, Cmd.batch [ cmd, expireChordLater timing event ], effects )
 
         _ ->
             ( model, Cmd.none, [] )
+
+
+{-| Checks again once the chord window has passed, so that keys played too early lose their mark
+even if no other key is played.
+-}
+expireChordLater : Timing -> Engine.Event -> Cmd Msg
+expireChordLater timing event =
+    case ( timing, event ) of
+        ( Timed _, Engine.ChordInProgress ) ->
+            Process.sleep (toFloat (Engine.chordWindowMillis + 20))
+                |> Task.andThen (\_ -> Time.now)
+                |> Task.perform ChordWindowElapsed
+
+        _ ->
+            Cmd.none
 
 
 applyEvent : Session -> Int -> Engine.Event -> Model -> Time.Posix -> ( Model, Cmd Msg, List Effect )
@@ -574,7 +718,7 @@ saveSection session name start end existingId model =
             ( closed, Cmd.none, [ UpdateSection { id = id, pieceId = model.piece.id, name = name, startMeasure = start, endMeasure = end, createdAt = session.now } ] )
 
         Nothing ->
-            ( closed, Cmd.none, [ CreateSection (\id -> { id = id, pieceId = model.piece.id, name = name, startMeasure = start, endMeasure = end, createdAt = session.now }) ] )
+            ( closed, Cmd.none, [ CreateSection (newSection session model name start end) ] )
 
 
 validateForm : ScoreInfo -> SectionForm -> Result String ( String, Int, Int )
@@ -588,7 +732,7 @@ validateForm info form =
                 Err ("Measures run from " ++ String.fromInt info.firstMeasure ++ " to " ++ String.fromInt info.lastMeasure ++ ".")
 
             else if String.isEmpty (String.trim form.name) then
-                Err "Give the section a name."
+                Ok ( Section.rangeName start end, start, end )
 
             else
                 Ok ( String.trim form.name, start, end )

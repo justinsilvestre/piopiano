@@ -1,4 +1,4 @@
-module Score.Schedule exposing (Options, ScheduledNote, ScheduledStep, build, encode)
+module Score.Schedule exposing (Click, Options, ScheduledNote, ScheduledStep, build, clicks, encode, encodeClicks)
 
 {-| Turns a run of steps into sounds at points in time, for the playback bridge.
 Times are in seconds from the start of the run.
@@ -28,6 +28,14 @@ type alias ScheduledNote =
     }
 
 
+{-| A metronome click.
+-}
+type alias Click =
+    { atSeconds : Float
+    , accented : Bool
+    }
+
+
 build : Options -> List Step -> List ScheduledStep
 build options steps =
     let
@@ -35,6 +43,41 @@ build options steps =
             gapsBetween steps
     in
     List.map2 (scheduleStep options) steps (startTimes options steps gaps)
+
+
+{-| One click on each beat that falls within the run, with the first beat of each measure accented.
+-}
+clicks : Options -> List Step -> List Click
+clicks options steps =
+    let
+        gaps =
+            gapsBetween steps
+    in
+    List.map3 (clicksWithin options) steps gaps (startTimes options steps gaps)
+        |> List.concat
+
+
+{-| The clicks on the beats from the start of a step up to, but not including, the next step.
+-}
+clicksWithin : Options -> Step -> Float -> Float -> List Click
+clicksWithin options step gap atSeconds =
+    let
+        offset =
+            step.timestamp - step.measureStart
+
+        beatAt position =
+            ceiling (position / step.beatLength - 1.0e-6)
+
+        clickOn beat =
+            { atSeconds = atSeconds + secondsFor options step (toFloat beat * step.beatLength - offset)
+            , accented = beat == 0
+            }
+    in
+    if step.beatLength <= 0 then
+        []
+
+    else
+        List.range (beatAt offset) (beatAt (offset + gap) - 1) |> List.map clickOn
 
 
 {-| The time at which each step begins, derived from the gaps that precede it.
@@ -119,3 +162,14 @@ encodeNote note =
         [ ( "midi", Encode.int note.midi )
         , ( "duration", Encode.float note.durationSeconds )
         ]
+
+
+encodeClicks : List Click -> Encode.Value
+encodeClicks =
+    Encode.list
+        (\click ->
+            Encode.object
+                [ ( "at", Encode.float click.atSeconds )
+                , ( "accented", Encode.bool click.accented )
+                ]
+        )

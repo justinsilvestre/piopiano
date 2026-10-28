@@ -1,5 +1,6 @@
 import type {
   Bridge,
+  Click,
   Emit,
   Outgoing,
   OutputName,
@@ -33,6 +34,7 @@ export function createAudioBridge(
     return context;
   };
   const synth = createSynth(getContext);
+  const metronome = createMetronome(getContext);
   const outputFor = (name: OutputName): Output =>
     name.startsWith("midi:") && midi
       ? createMidiOutput(midi, name.slice(5), getContext)
@@ -61,8 +63,9 @@ export function createAudioBridge(
           stopPlayback();
           playback = startPlayback(
             getContext(),
-            outputFor(message.output),
+            { notes: outputFor(message.output), clicks: metronome },
             message.steps,
+            message.clicks,
             message.loop,
             emit,
           );
@@ -114,13 +117,16 @@ function endTime(steps: ScheduledStep[]): number {
 
 function startPlayback(
   context: AudioContext,
-  output: Output,
+  sounds: { notes: Output; clicks: Metronome },
   steps: ScheduledStep[],
+  clicks: Click[],
   loop: boolean,
   emit: Emit,
 ): Playback {
   let origin = context.currentTime + START_DELAY_SECONDS;
   let nextToSchedule = 0;
+  let nextClick = 0;
+  const output = sounds.notes;
   let nextToReport = 0;
   const length = endTime(steps);
   let timer = 0;
@@ -138,9 +144,17 @@ function startPlayback(
       }
       nextToSchedule += 1;
     }
+    while (nextClick < clicks.length) {
+      const click = clicks[nextClick];
+      if (!click || origin + click.at > horizon) break;
+      if (click.at < length)
+        sounds.clicks.click(origin + click.at, click.accented);
+      nextClick += 1;
+    }
     if (nextToSchedule >= steps.length && loop && origin + length <= horizon) {
       origin += length;
       nextToSchedule = 0;
+      nextClick = 0;
     }
   };
 
@@ -176,6 +190,26 @@ function startPlayback(
   timer = window.setInterval(schedule, 25);
   frame = requestAnimationFrame(report);
   return { stop };
+}
+
+/** Short clicks for the metronome, always on the built-in sound so they never mix with the piece on a MIDI instrument. */
+type Metronome = { click(at: number, accented: boolean): void };
+
+function createMetronome(getContext: () => AudioContext): Metronome {
+  return {
+    click(at: number, accented: boolean) {
+      const context = getContext();
+      const oscillator = context.createOscillator();
+      oscillator.type = "square";
+      oscillator.frequency.value = accented ? 1760 : 1320;
+      const gain = context.createGain();
+      gain.gain.setValueAtTime(accented ? 0.25 : 0.15, at);
+      gain.gain.exponentialRampToValueAtTime(0.001, at + 0.04);
+      oscillator.connect(gain).connect(context.destination);
+      oscillator.start(at);
+      oscillator.stop(at + 0.05);
+    },
+  };
 }
 
 /** A small subtractive synthesizer with a piano-like envelope. */

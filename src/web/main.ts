@@ -43,6 +43,7 @@ declare global {
   }
 }
 window.piopiano = {
-  noteOn: (midi, velocity = 80) => emit({ tag: "midi/noteOn", midi, velocity }),
+  noteOn: (midi, velocity = 80) =>
+    emit({ tag: "midi/noteOn", midi, velocity, at: Date.now() }),
   noteOff: (midi) => emit({ tag: "midi/noteOff", midi }),
 };

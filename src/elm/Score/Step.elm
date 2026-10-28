@@ -8,10 +8,16 @@ import Json.Decode as Decode exposing (Decoder)
 import Score.Hand as Hand exposing (Hand, Hands)
 
 
+{-| A moment in the score. Positions and lengths are in whole notes: `timestamp` is where the step
+begins, `measureStart` where its measure begins, and `beatLength` the length of one beat in that
+measure's time signature.
+-}
 type alias Step =
     { index : Int
     , measureNumber : Int
     , timestamp : Float
+    , measureStart : Float
+    , beatLength : Float
     , bpm : Float
     , notes : List Note
     }
@@ -56,10 +62,12 @@ listDecoder =
 
 decoder : Decoder Step
 decoder =
-    Decode.map5 Step
+    Decode.map7 Step
         (Decode.field "index" Decode.int)
         (Decode.field "measureNumber" Decode.int)
         (Decode.field "timestamp" Decode.float)
+        (Decode.field "measureStart" Decode.float)
+        (Decode.field "beatLength" Decode.float)
         (Decode.field "bpm" Decode.float)
         (Decode.field "notes" (Decode.list noteDecoder))
 
