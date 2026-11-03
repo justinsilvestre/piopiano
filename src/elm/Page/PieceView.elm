@@ -8,18 +8,20 @@ import Html.Attributes as Attr
 import Html.Events as Events
 import Json.Decode as Decode
 import Json.Encode as Encode
-import Library.Section as Section exposing (Section)
+import Library.Section as Section
 import Page.Piece as Piece exposing (Activity(..), Model, Msg(..), RangePick(..), ScoreState(..))
+import Page.PieceHints as PieceHints
+import Page.PieceSections as PieceSections
 import Practice.Engine as Engine
-import Progress.Attempt as Attempt exposing (Attempt)
-import Progress.Mastery as Mastery
-import Score.Hand as Hand exposing (Hand(..), Hands(..))
+import Score.Hand as Hand exposing (Hands(..))
 import Score.Step as Step
 import Session exposing (Session)
 import Time
+import Ui.Aria as Aria
 import Ui.Format as Format
 import Ui.InstrumentBadge as InstrumentBadge
 import Ui.Keyboard as Keyboard
+import Ui.Note as Note
 
 
 view : Session -> InstrumentBadge.State -> Model -> Html Msg
@@ -28,10 +30,10 @@ view session badge model =
         [ header session badge model
         , Html.div [ Attr.class "controls", Attr.attribute "data-sticky-header" "" ]
             [ toolbar session model
-            , sectionsPanel session model
+            , PieceSections.view session model
             , statusStrip session model
             ]
-        , Html.div [ Attr.class "score-area" ] [ scoreSheet session model, hintKeyboards session model, summaryOverlay model ]
+        , Html.div [ Attr.class "score-area" ] [ scoreSheet session model, PieceHints.view session model, summaryOverlay model ]
         , keyboardPanel session model
         ]
 
@@ -70,7 +72,7 @@ iconToggle : String -> String -> Bool -> Msg -> Html Msg
 iconToggle label iconClass on msg =
     Html.button
         [ Attr.classList [ ( "button", True ), ( "button-icon", True ), ( "button-selected", on ) ]
-        , Attr.attribute "aria-pressed" (boolString on)
+        , Aria.pressed on
         , Attr.attribute "aria-label" label
         , Attr.title label
         , Events.onClick msg
@@ -80,7 +82,7 @@ iconToggle label iconClass on msg =
 
 toggleButton : String -> Bool -> Msg -> Html Msg
 toggleButton label on msg =
-    Html.button [ Attr.classList [ ( "button", True ), ( "button-selected", on ) ], Attr.attribute "aria-pressed" (boolString on), Events.onClick msg ] [ Html.text label ]
+    Html.button [ Attr.classList [ ( "button", True ), ( "button-selected", on ) ], Aria.pressed on, Events.onClick msg ] [ Html.text label ]
 
 
 {-| Names the range being listened to or practiced, and opens the list of sections.
@@ -89,7 +91,7 @@ sectionsButton : Session -> Model -> Html Msg
 sectionsButton session model =
     Html.button
         [ Attr.classList [ ( "button", True ), ( "sections-button", True ), ( "button-selected", model.sectionsOpen ) ]
-        , Attr.attribute "aria-expanded" (boolString model.sectionsOpen)
+        , Aria.expanded model.sectionsOpen
         , Attr.attribute "aria-controls" "sections-panel"
         , Attr.disabled (not (isLoaded model.score))
         , Events.onClick SectionsToggled
@@ -152,7 +154,7 @@ handsButton : Hands -> ( Hands, String ) -> Html Msg
 handsButton current ( hands, label ) =
     Html.button
         [ Attr.classList [ ( "button", True ), ( "button-selected", current == hands ) ]
-        , Attr.attribute "aria-pressed" (boolString (current == hands))
+        , Aria.pressed (current == hands)
         , Events.onClick (HandsChosen hands)
         ]
         [ Html.text label ]
@@ -220,10 +222,10 @@ practiceStatus : Session -> Model -> Piece.Practice -> List (Html Msg)
 practiceStatus session model practice =
     let
         pending =
-            Engine.pendingMidis practice.engine |> List.map noteName |> String.join " "
+            Engine.pendingMidis practice.engine |> List.map Note.name |> String.join " "
 
         wrong =
-            model.wrongMidi |> Maybe.map (\midi -> " · ✗ wrong: " ++ noteName midi) |> Maybe.withDefault ""
+            model.wrongMidi |> Maybe.map (\midi -> " · ✗ wrong: " ++ Note.name midi) |> Maybe.withDefault ""
     in
     [ Html.span [ Attr.class "practice-pending" ] [ Html.text ("Play: " ++ pending) ]
     , Html.span [ Attr.class "practice-wrong" ] [ Html.text wrong ]
@@ -236,7 +238,7 @@ rangeLabel : Session -> Model -> String
 rangeLabel session model =
     case Piece.activeRange session model of
         Just ( first, last ) ->
-            "Measures " ++ String.fromInt first ++ "–" ++ String.fromInt last
+            Section.rangeName first last
 
         Nothing ->
             ""
@@ -292,113 +294,6 @@ cursorBoxDecoder =
             (Decode.field "top" Decode.float)
             (Decode.field "bottom" Decode.float)
         )
-
-
-{-| A small piece of keyboard beside the cursor for each hand the user keeps missing, showing the
-keys of the current step and the keys being held right now. It sits to the left of the cursor, over
-music already played: the right hand's in the upper half of the line, the left hand's in the lower
-half. At the start of a line, where there is no room, it sits above the music for the right hand and
-below it for the left.
--}
-hintKeyboards : Session -> Model -> Html Msg
-hintKeyboards session model =
-    case ( model.activity, model.cursorBox ) of
-        ( Practicing practice, Just box ) ->
-            Html.div [] (List.map (hintKeyboard box) (Engine.hints session.heldKeys practice.engine))
-
-        _ ->
-            Html.text ""
-
-
-hintKeyboard : Piece.CursorBox -> Engine.Hint -> Html Msg
-hintKeyboard box hint =
-    let
-        baseWidth =
-            Keyboard.diagramWidth { targets = hint.midis, held = [], growsUpward = False } + hintChrome
-
-        fitsBeside =
-            box.left - baseWidth - hintMargin >= 0
-
-        content =
-            { targets = hint.midis, held = hint.held, growsUpward = not fitsBeside }
-    in
-    Html.div
-        (Attr.attribute "role" "note"
-            :: Attr.attribute "aria-label" (handName hint.hand ++ " hand: " ++ String.join ", " (List.map noteName hint.midis))
-            :: Attr.style "left" (px (hintLeft box baseWidth - Keyboard.diagramGrowthLeft content))
-            :: hintPlacement fitsBeside hint.hand box
-        )
-        [ Keyboard.diagram content ]
-
-
-{-| Where the left edge of a hint goes when no keys are held: ending just before the cursor when it fits
-there, centred on the cursor otherwise. Held keys outside the hint's own range widen it outward from
-this position, so its target keys never move. Beside the cursor it widens only to the left, away from
-the music it would otherwise cover.
--}
-hintLeft : Piece.CursorBox -> Float -> Float
-hintLeft box baseWidth =
-    if box.left - baseWidth - hintMargin >= 0 then
-        box.left - hintMargin - baseWidth
-
-    else
-        box.left - baseWidth / 2
-
-
-hintPlacement : Bool -> Hand -> Piece.CursorBox -> List (Html.Attribute msg)
-hintPlacement fitsBeside hand box =
-    let
-        middle =
-            (box.top + box.bottom) / 2
-    in
-    case ( fitsBeside, hand ) of
-        ( True, RightHand ) ->
-            [ Attr.class "hint hint-up", Attr.style "top" (px (middle - hintGap)) ]
-
-        ( True, LeftHand ) ->
-            [ Attr.class "hint", Attr.style "top" (px (middle + hintGap)) ]
-
-        ( False, RightHand ) ->
-            [ Attr.class "hint hint-up", Attr.style "top" (px (max 0 box.top)) ]
-
-        ( False, LeftHand ) ->
-            [ Attr.class "hint", Attr.style "top" (px box.bottom) ]
-
-
-{-| Half the space between the right-hand and left-hand hints when both sit beside the cursor.
--}
-hintGap : Float
-hintGap =
-    3
-
-
-{-| The space between a hint and the cursor.
--}
-hintMargin : Float
-hintMargin =
-    6
-
-
-{-| The width a hint adds around its keyboard: padding and border on both sides.
--}
-hintChrome : Float
-hintChrome =
-    10
-
-
-handName : Hand -> String
-handName hand =
-    case hand of
-        RightHand ->
-            "Right"
-
-        LeftHand ->
-            "Left"
-
-
-px : Float -> String
-px value =
-    String.fromFloat value ++ "px"
 
 
 cursorState : Model -> String
@@ -471,157 +366,6 @@ summaryOverlay model =
 
 
 
--- SECTIONS
-
-
-sectionsPanel : Session -> Model -> Html Msg
-sectionsPanel session model =
-    case ( model.score, model.sectionsOpen ) of
-        ( Loaded info, True ) ->
-            let
-                sections =
-                    Section.wholePiece model.piece.id info.lastMeasure :: Session.sectionsForPiece model.piece.id session
-
-                whole =
-                    Section.wholePiece model.piece.id info.lastMeasure
-            in
-            Html.section [ Attr.class "sections", Attr.id "sections-panel", Attr.attribute "aria-label" "Sections" ]
-                [ Html.div [ Attr.class "sections-header" ]
-                    [ Html.h2 [] [ Html.text "Sections" ]
-                    , Html.div [ Attr.class "button-row" ]
-                        [ Html.button [ Attr.class "button", Events.onClick RangePickStarted, Attr.disabled (model.rangePick /= NotPicking) ] [ Html.text "Select measures" ]
-                        , Html.button [ Attr.class "button", Events.onClick NewSectionPressed ] [ Html.text "New section" ]
-                        , Html.button [ Attr.class "button button-quiet", Events.onClick SectionsToggled, Attr.attribute "aria-label" "Close sections" ] [ Html.text "✕" ]
-                        ]
-                    ]
-                , temporaryRangeRow model
-                , Maybe.map sectionForm model.sectionForm |> Maybe.withDefault (Html.text "")
-                , Html.ul [ Attr.class "section-list" ] (List.map (sectionRow session model) (List.map (\section -> ( section, section.id == whole.id )) sections))
-                ]
-
-        _ ->
-            Html.text ""
-
-
-temporaryRangeRow : Model -> Html Msg
-temporaryRangeRow model =
-    case model.temporaryRange of
-        Just ( start, end ) ->
-            Html.div [ Attr.class "temporary-range" ]
-                [ Html.span [] [ Html.text ("Selected measures " ++ String.fromInt start ++ "–" ++ String.fromInt end) ]
-                , Html.button [ Attr.class "button button-primary", Events.onClick SaveTemporaryPressed ] [ Html.text "Save as section" ]
-                , Html.button [ Attr.class "button button-quiet", Events.onClick TemporaryRangeCleared ] [ Html.text "Clear" ]
-                ]
-
-        Nothing ->
-            Html.text ""
-
-
-sectionRow : Session -> Model -> ( Section, Bool ) -> Html Msg
-sectionRow session model ( section, isWhole ) =
-    let
-        attempts =
-            Attempt.forSection section.id (Session.attemptsForPiece model.piece.id session)
-
-        selected =
-            model.temporaryRange == Nothing && (model.selectedSectionId == Just section.id || (isWhole && model.selectedSectionId == Nothing))
-    in
-    Html.li [ Attr.classList [ ( "section-row", True ), ( "section-selected", selected ) ] ]
-        [ Html.button
-            [ Attr.class "section-select"
-            , Attr.attribute "aria-pressed" (boolString selected)
-            , Events.onClick
-                (SectionSelected
-                    (if isWhole then
-                        Nothing
-
-                     else
-                        Just section.id
-                    )
-                )
-            ]
-            [ Html.span [ Attr.class "section-name" ] [ Html.text section.name ]
-            , Html.span [ Attr.class "section-range" ] [ Html.text ("mm. " ++ String.fromInt section.startMeasure ++ "–" ++ String.fromInt section.endMeasure) ]
-            ]
-        , progressCells session attempts
-        , Html.span [ Attr.class "section-actions" ]
-            (Html.button [ Attr.class "button button-quiet", Events.onClick (HistoryToggled section.id) ] [ Html.text "History" ]
-                :: Html.button [ Attr.class "button button-quiet", Events.onClick (DividePressed section), Attr.disabled (section.startMeasure == section.endMeasure) ] [ Html.text "Divide" ]
-                :: (if isWhole then
-                        []
-
-                    else
-                        [ Html.button [ Attr.class "button button-quiet", Events.onClick (EditSectionPressed section) ] [ Html.text "Edit" ]
-                        , Html.button [ Attr.class "button button-quiet", Events.onClick (DeleteSectionPressed section.id) ] [ Html.text "Delete" ]
-                        ]
-                   )
-            )
-        , if model.historySectionId == Just section.id then
-            historyTable session attempts
-
-          else
-            Html.text ""
-        ]
-
-
-progressCells : Session -> List Attempt -> Html msg
-progressCells session attempts =
-    Html.span [ Attr.class "progress-cells" ]
-        (Html.span [ Attr.class ("mastery mastery-" ++ masteryClass (Mastery.level attempts)) ] [ Html.text (Mastery.label (Mastery.level attempts)) ]
-            :: List.map (handsCell session attempts) [ LeftOnly, Both, RightOnly ]
-        )
-
-
-handsCell : Session -> List Attempt -> Hands -> Html msg
-handsCell session attempts hands =
-    Html.span [ Attr.class "progress-cell", Attr.title (Hand.handsLabel hands) ]
-        [ Html.text
-            (shortHands hands
-                ++ " "
-                ++ (case Mastery.forHands hands attempts of
-                        Just summary ->
-                            Format.percent summary.best ++ " · " ++ Format.date session.zone summary.lastAt
-
-                        Nothing ->
-                            "—"
-                   )
-            )
-        ]
-
-
-historyTable : Session -> List Attempt -> Html msg
-historyTable session attempts =
-    if List.isEmpty attempts then
-        Html.p [ Attr.class "history-empty" ] [ Html.text "Not practiced yet." ]
-
-    else
-        Html.table [ Attr.class "history" ]
-            [ Html.thead [] [ Html.tr [] (List.map (\label -> Html.th [] [ Html.text label ]) [ "Date", "Mode", "Hands", "Tempo", "Accuracy", "Time" ]) ]
-            , Html.tbody [] (List.map (historyRow session) attempts)
-            ]
-
-
-historyRow : Session -> Attempt -> Html msg
-historyRow session attempt =
-    Html.tr []
-        (List.map (\value -> Html.td [] [ Html.text value ])
-            [ Format.date session.zone attempt.startedAt, Attempt.modeLabel attempt.mode, Hand.handsLabel attempt.hands, String.fromInt attempt.tempoPercent ++ "%", Format.percent attempt.accuracy, Format.duration attempt.durationMs ]
-        )
-
-
-sectionForm : Piece.SectionForm -> Html Msg
-sectionForm form =
-    Html.form [ Attr.class "section-form", Events.onSubmit SectionFormSubmitted ]
-        [ Html.label [] [ Html.text "Name", Html.input [ Attr.value form.name, Attr.placeholder "Optional, e.g. Second phrase", Events.onInput (\name -> SectionFormChanged { form | name = name }) ] [] ]
-        , Html.label [] [ Html.text "From measure", Html.input [ Attr.type_ "number", Attr.value form.start, Events.onInput (\start -> SectionFormChanged { form | start = start }) ] [] ]
-        , Html.label [] [ Html.text "To measure", Html.input [ Attr.type_ "number", Attr.value form.end, Events.onInput (\end -> SectionFormChanged { form | end = end }) ] [] ]
-        , Html.button [ Attr.class "button button-primary", Attr.type_ "submit" ] [ Html.text "Save" ]
-        , Html.button [ Attr.class "button", Attr.type_ "button", Events.onClick SectionFormCancelled ] [ Html.text "Cancel" ]
-        , form.error |> Maybe.map (\error -> Html.p [ Attr.class "form-error", Attr.attribute "role" "alert" ] [ Html.text error ]) |> Maybe.withDefault (Html.text "")
-        ]
-
-
-
 -- KEYBOARD
 
 
@@ -651,50 +395,3 @@ isLoaded score =
 onIntInput : (Int -> Msg) -> Html.Attribute Msg
 onIntInput toMsg =
     Events.onInput (String.toInt >> Maybe.map toMsg >> Maybe.withDefault (ZoomChanged 100))
-
-
-shortHands : Hands -> String
-shortHands hands =
-    case hands of
-        LeftOnly ->
-            "LH"
-
-        Both ->
-            "Both"
-
-        RightOnly ->
-            "RH"
-
-
-noteName : Int -> String
-noteName midi =
-    let
-        names =
-            [ "C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B" ]
-    in
-    (List.drop (modBy 12 midi) names |> List.head |> Maybe.withDefault "?") ++ String.fromInt (midi // 12 - 1)
-
-
-masteryClass : Mastery.Level -> String
-masteryClass level =
-    case level of
-        Mastery.NotPracticed ->
-            "none"
-
-        Mastery.Learning ->
-            "learning"
-
-        Mastery.Competent ->
-            "competent"
-
-        Mastery.Mastered ->
-            "mastered"
-
-
-boolString : Bool -> String
-boolString value =
-    if value then
-        "true"
-
-    else
-        "false"

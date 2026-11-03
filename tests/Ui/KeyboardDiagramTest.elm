@@ -1,8 +1,8 @@
-module Ui.KeyboardTest exposing (suite)
+module Ui.KeyboardDiagramTest exposing (suite)
 
 import Expect
 import Test exposing (Test, describe, test)
-import Ui.Keyboard as Keyboard
+import Ui.KeyboardDiagram as KeyboardDiagram
 
 
 {-| The width of a diagram with a given number of white keys, including its border.
@@ -14,43 +14,43 @@ widthOf whiteKeys =
 
 suite : Test
 suite =
-    describe "Ui.Keyboard"
-        [ describe "diagramWidth"
+    describe "Ui.KeyboardDiagram"
+        [ describe "width"
             [ test "spans only the group of black keys around a single E, from C to E" <|
                 \_ ->
-                    Keyboard.diagramWidth { targets = [ 52 ], held = [], growsUpward = True }
+                    KeyboardDiagram.width { targets = [ 52 ], held = [], growsUpward = True }
                         |> Expect.within (Expect.Absolute 0.01) (widthOf 3)
             , test "spans only the group of black keys around a single A, from F to B" <|
                 \_ ->
-                    Keyboard.diagramWidth { targets = [ 57 ], held = [], growsUpward = True }
+                    KeyboardDiagram.width { targets = [ 57 ], held = [], growsUpward = True }
                         |> Expect.within (Expect.Absolute 0.01) (widthOf 4)
             , test "spans every group a chord reaches into" <|
                 \_ ->
-                    Keyboard.diagramWidth { targets = [ 64, 67, 71 ], held = [], growsUpward = True }
+                    KeyboardDiagram.width { targets = [ 64, 67, 71 ], held = [], growsUpward = True }
                         |> Expect.within (Expect.Absolute 0.01) (widthOf 7)
             ]
         , describe "when a diagram may not grow upward"
             [ test "keeps its width when a key above its range is held" <|
                 \_ ->
-                    Keyboard.diagramWidth { targets = [ 52 ], held = [ 57 ], growsUpward = False }
+                    KeyboardDiagram.width { targets = [ 52 ], held = [ 57 ], growsUpward = False }
                         |> Expect.within (Expect.Absolute 0.01) (widthOf 3)
             , test "reports a held key above its range" <|
                 \_ ->
-                    Keyboard.isHeldAbove { targets = [ 52 ], held = [ 57 ], growsUpward = False }
+                    KeyboardDiagram.isHeldAbove { targets = [ 52 ], held = [ 57 ], growsUpward = False }
                         |> Expect.equal True
             , test "does not report a held key it already shows" <|
                 \_ ->
-                    Keyboard.isHeldAbove { targets = [ 52 ], held = [ 50 ], growsUpward = False }
+                    KeyboardDiagram.isHeldAbove { targets = [ 52 ], held = [ 50 ], growsUpward = False }
                         |> Expect.equal False
             ]
-        , describe "diagramGrowthLeft"
+        , describe "growthLeft"
             [ test "is the width of the keys added below the targets' own range for a low held key" <|
                 \_ ->
-                    Keyboard.diagramGrowthLeft { targets = [ 52 ], held = [ 45 ], growsUpward = True }
+                    KeyboardDiagram.growthLeft { targets = [ 52 ], held = [ 45 ], growsUpward = True }
                         |> Expect.within (Expect.Absolute 0.01) (4 * 12)
             , test "is zero when no held key lies below that range" <|
                 \_ ->
-                    Keyboard.diagramGrowthLeft { targets = [ 52 ], held = [ 50, 62 ], growsUpward = True }
+                    KeyboardDiagram.growthLeft { targets = [ 52 ], held = [ 50, 62 ], growsUpward = True }
                         |> Expect.within (Expect.Absolute 0.01) 0
             ]
         ]
