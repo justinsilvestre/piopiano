@@ -7,6 +7,7 @@ progress can be recorded against it without a stored record.
 
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
+import List.Extra
 import Time
 
 
@@ -49,26 +50,12 @@ divide : Int -> Int -> List Int -> List ( Int, Int )
 divide start end divisions =
     let
         starts =
-            start :: List.filter (\measure -> measure > start && measure <= end) divisions |> List.sort |> uniqueSorted
+            start :: List.filter (\measure -> measure > start && measure <= end) divisions |> List.sort |> List.Extra.unique
 
         ends =
             List.map (\next -> next - 1) (List.drop 1 starts) ++ [ end ]
     in
     List.map2 Tuple.pair starts ends
-
-
-uniqueSorted : List Int -> List Int
-uniqueSorted values =
-    List.foldr
-        (\value kept ->
-            if List.head kept == Just value then
-                kept
-
-            else
-                value :: kept
-        )
-        []
-        values
 
 
 encode : Section -> Encode.Value

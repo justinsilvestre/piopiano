@@ -7,9 +7,11 @@ import Bridge.Outgoing as Outgoing
 import Html exposing (Html)
 import Html.Attributes as Attr
 import Html.Events as Events
+import Json.Decode as Decode
 import Midi
 import Session exposing (Session)
 import Settings exposing (Appearance(..), Settings, SoundOutput(..))
+import Ui.Aria as Aria
 
 
 type alias Model =
@@ -79,7 +81,7 @@ view session model =
             , midiStatus session.midi
             , Html.label []
                 [ Html.text "MIDI input"
-                , Html.select [ Events.onInput (inputChosen session.midi settings), Attr.disabled (List.isEmpty session.midi.inputs) ]
+                , Html.select [ Events.on "input" (inputChosen session.midi), Attr.disabled (List.isEmpty session.midi.inputs) ]
                     (List.map (deviceOption session.midi.activeInputId) session.midi.inputs)
                 ]
             , rememberedInputs settings
@@ -166,12 +168,20 @@ rememberedInputs settings =
             ]
 
 
-inputChosen : Midi.State -> Settings -> String -> Msg
-inputChosen midi settings id =
-    List.filter (\device -> device.id == id) midi.inputs
-        |> List.head
-        |> Maybe.map InputChosen
-        |> Maybe.withDefault (SettingsChanged settings)
+{-| Chooses the input picked from the list, and ignores an input that is no longer connected.
+-}
+inputChosen : Midi.State -> Decode.Decoder Msg
+inputChosen midi =
+    Events.targetValue
+        |> Decode.andThen
+            (\id ->
+                case List.filter (\device -> device.id == id) midi.inputs of
+                    device :: _ ->
+                        Decode.succeed (InputChosen device)
+
+                    [] ->
+                        Decode.fail ("unknown input " ++ id)
+            )
 
 
 outputOption : SoundOutput -> Midi.Device -> Html msg
@@ -183,7 +193,7 @@ appearanceButton : Settings -> ( Appearance, String ) -> Html Msg
 appearanceButton settings ( appearance, label ) =
     Html.button
         [ Attr.classList [ ( "button", True ), ( "button-selected", settings.appearance == appearance ) ]
-        , Attr.attribute "aria-pressed" (boolString (settings.appearance == appearance))
+        , Aria.pressed (settings.appearance == appearance)
         , Events.onClick (SettingsChanged { settings | appearance = appearance })
         ]
         [ Html.text label ]
@@ -209,12 +219,3 @@ soundOutputFromValue value =
 
     else
         BuiltInSynth
-
-
-boolString : Bool -> String
-boolString value =
-    if value then
-        "true"
-
-    else
-        "false"

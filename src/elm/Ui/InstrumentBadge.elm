@@ -9,6 +9,7 @@ import Html exposing (Html)
 import Html.Attributes as Attr
 import Html.Events as Events
 import Midi
+import Ui.Aria as Aria
 
 
 type alias State =
@@ -43,7 +44,7 @@ view toMsg midi state =
                 , ( "instrument-connected", Midi.activeInput midi /= Nothing )
                 , ( "instrument-has-new", not (List.isEmpty state.unseen) )
                 ]
-            , Attr.attribute "aria-expanded" (boolString state.open)
+            , Aria.expanded state.open
             , Attr.attribute "aria-haspopup" "true"
             , Events.onClick (toMsg Toggled)
             ]
@@ -96,7 +97,7 @@ inputButton : (Msg -> msg) -> Maybe String -> List Midi.Device -> Midi.Device ->
 inputButton toMsg activeId unseen device =
     Html.button
         [ Attr.classList [ ( "button", True ), ( "button-selected", activeId == Just device.id ) ]
-        , Attr.attribute "aria-pressed" (boolString (activeId == Just device.id))
+        , Aria.pressed (activeId == Just device.id)
         , Events.onClick (toMsg (Chosen device))
         ]
         (Html.text device.name
@@ -107,12 +108,3 @@ inputButton toMsg activeId unseen device =
                     []
                )
         )
-
-
-boolString : Bool -> String
-boolString value =
-    if value then
-        "true"
-
-    else
-        "false"
