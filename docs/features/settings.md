@@ -6,6 +6,7 @@ A user,
 
 - when they open settings,
   - [x] can choose the default sound output (built-in or MIDI instrument), the MIDI input, and whether to hear their own notes while practicing.
+  - [ ] sees the MIDI inputs they have chosen before, most recent first, and can forget any of them. Inputs that were only connected, never chosen, are not remembered.
   - [x] can choose light, dark, or system appearance.
   - [x] can export, import, and delete their data.
 - when they change a setting,

@@ -6,6 +6,8 @@ A user,
 
 - when they export their data,
   - [x] receives one file containing every piece (including the original score files), all sections, all progress, and their settings.
+- when they choose to import,
+  - [ ] sees the file picker offer only bundle files.
 - when they import a bundle on a device that already has data,
   - [x] sees pieces from the bundle added to the library, with pieces already present (same identity) updated rather than duplicated, and attempts merged without duplicates.
 - when they import a file that is not a valid bundle,

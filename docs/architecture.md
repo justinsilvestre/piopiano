@@ -44,7 +44,7 @@ Pure logic is tested with elm-test. Views are tested end to end.
 
 Each bridge is one TypeScript module exposing `attach(app)` that subscribes to the relevant outgoing ports and sends to the relevant incoming ports. The port messages are tagged JSON values, decoded in Elm with explicit decoders, so a mistake in a bridge fails loudly in development.
 
-- **midi**: lists inputs and outputs, reports connection changes, forwards note-on and note-off, sends notes to the chosen output. It implements a `MidiBackend` interface. The browser implementation uses the Web MIDI API; the mobile builds will provide a native implementation behind the same interface.
+- **midi**: lists inputs and outputs, reports connection changes, forwards note-on and note-off with the time they arrived, sends notes to the chosen output. Elm decides which input is active; the bridge only listens to the one it is told to. Each note-on also holds a screen wake lock for a couple of minutes, since browsers do not count MIDI input as user activity. It implements a `MidiBackend` interface. The browser implementation uses the Web MIDI API; the mobile builds will provide a native implementation behind the same interface.
 - **audio**: a built-in synthesizer on the Web Audio API, used for playback and for sounding the user's notes when wanted. Playback of a scheduled sequence runs on the audio clock with a look-ahead scheduler, and reports the current step index back to Elm.
 - **storage**: IndexedDB, through a small set of stores (pieces, sections, attempts, settings). Elm sends a full record on each change; the bridge writes it and acknowledges.
 - **files**: reading picked files (decompressing `.mxl`), downloading the export bundle, reading an import bundle.
@@ -57,7 +57,7 @@ Persistent records, all with string ids (UUIDs) so that merging bundles from dif
 - `Piece { id, title, composer, fileName, musicXml, addedAt, lastOpenedAt }`
 - `Section { id, pieceId, name, startMeasure, endMeasure, createdAt }`
 - `Attempt { id, pieceId, sectionId, mode, hands, tempoPercent, accuracy, wrongNotes, stepsPlayed, startedAt, durationMs }`
-- `Settings { soundOutput, midiInputId, hearOwnNotes, appearance }`
+- `Settings { soundOutput, preferredInputs, hearOwnNotes, appearance }`, where `preferredInputs` lists the names of MIDI inputs the user has chosen, most recent first. Names are used rather than ids because Web MIDI port ids are not guaranteed to stay the same between sessions or browsers.
 
 A bundle is `{ formatVersion, exportedAt, pieces, sections, attempts, settings }`. Import merges by id: a record with an id already present replaces it if newer; attempts are merged as a set by id.
 

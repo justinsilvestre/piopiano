@@ -17,6 +17,8 @@ A user,
   - [x] no longer sees it in the library, and its sections and progress are removed with it.
 - when they open the app with an empty library,
   - [x] sees an explanation of how to add their first piece.
+- when they choose to add pieces,
+  - [ ] sees the file picker offer only MusicXML files.
 - when they pick one or more MusicXML files (`.musicxml`, `.xml`, or compressed `.mxl`),
   - [x] sees each one appear in the library with the title and composer taken from the file.
   - [x] sees the file name used as the title when the file does not name the piece.

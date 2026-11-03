@@ -17,6 +17,8 @@ These are the qualities that make the features feel right, beyond doing what the
 - [ ] Grace notes do not form steps of their own; they are attached to the step they ornament.
 - [ ] Tied notes sound once for their combined duration and are required once in practice.
 - [x] Notes in the same hand that start at the same time are required together, in any order, in practice.
+- [x] The notes of a step, in both hands, count as played together when they all arrive within about 200 milliseconds: loose enough for a slightly spread chord, tight enough that hunting for the notes one by one does not count. **(technical)**
+- [x] A wrong note is attributed to the hand whose expected notes at that step are nearest in pitch, so that hints target the hand that is actually struggling. The same rule decides which hand's hint shows a held key, so a key the step expects appears on its own hand's hint and any other held key on exactly one hint. A key whose note from an earlier step is still sounding belongs to no hand: striking it again is neither wrong nor expected, and it appears on no hint.
 - [x] Enharmonic spellings (for example F♯ and G♭) are treated as the same key.
 - [ ] Octave-transposing instructions (8va, 8vb) are applied to the pitches expected.
 - [ ] In a score with several parts (for example piano and voice), the user can choose which part is the piano part to practice; by default it is the first part with two staves.
@@ -44,6 +46,8 @@ These are the qualities that make the features feel right, beyond doing what the
 - [x] All controls are reachable with a touch target of at least 44 pixels.
 - [x] The app respects the system light or dark appearance by default.
 - [x] Color is never the only indicator of correct or wrong notes; shape or text accompanies it.
+- [x] Only the notes actually played are marked as correct, never the other notes of the same chord.
+- [x] Measures outside the selected range are dimmed with rectangles of the same height across each line of music, aligned with the staves rather than with each measure's contents.
 - [ ] Text uses real labels and controls have accessible names, so the app can be operated with a screen reader.
 
 ## Engineering
