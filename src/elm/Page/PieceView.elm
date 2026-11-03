@@ -22,10 +22,10 @@ import Ui.InstrumentBadge as InstrumentBadge
 import Ui.Keyboard as Keyboard
 
 
-view : Session -> Model -> Html Msg
-view session model =
+view : Session -> InstrumentBadge.State -> Model -> Html Msg
+view session badge model =
     Html.main_ [ Attr.class "page page-piece" ]
-        [ header session model
+        [ header session badge model
         , Html.div [ Attr.class "controls", Attr.attribute "data-sticky-header" "" ]
             [ toolbar session model
             , sectionsPanel session model
@@ -36,15 +36,15 @@ view session model =
         ]
 
 
-header : Session -> Model -> Html Msg
-header session model =
+header : Session -> InstrumentBadge.State -> Model -> Html Msg
+header session badge model =
     Html.header [ Attr.class "page-header" ]
         [ Html.a [ Attr.class "button button-quiet", Attr.href "/" ] [ Html.text "← Library" ]
         , Html.div [ Attr.class "piece-heading" ]
             [ Html.h1 [] [ Html.text model.piece.title ]
             , Html.p [ Attr.class "piece-composer" ] [ Html.text model.piece.composer ]
             ]
-        , InstrumentBadge.view BadgeMsg session.midi session.instrumentBadge
+        , InstrumentBadge.view BadgeMsg session.midi badge
         ]
 
 

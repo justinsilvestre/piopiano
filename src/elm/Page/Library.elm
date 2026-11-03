@@ -86,13 +86,13 @@ update msg model =
             ( model, Cmd.none, [ BadgeChanged badgeMsg ] )
 
 
-view : Session -> Model -> Html Msg
-view session model =
+view : Session -> InstrumentBadge.State -> Model -> Html Msg
+view session badge model =
     Html.main_ [ Attr.class "page page-library" ]
         [ Html.header [ Attr.class "page-header" ]
             [ Html.h1 [] [ Html.text "Library" ]
             , Html.div [ Attr.class "header-actions" ]
-                [ InstrumentBadge.view BadgeMsg session.midi session.instrumentBadge
+                [ InstrumentBadge.view BadgeMsg session.midi badge
                 , Html.button [ Attr.class "button button-primary", Events.onClick ImportPressed ] [ Html.text "Add pieces" ]
                 , Html.a [ Attr.class "button", Attr.href "/settings" ] [ Html.text "Settings" ]
                 ]

@@ -64,6 +64,7 @@ type alias Model =
     , loaded : Bool
     , notice : Maybe String
     , midiReported : Bool
+    , instrumentBadge : InstrumentBadge.State
     , library : Page.Library.Model
     , settings : Page.Settings.Model
     , piece : Maybe Page.Piece.Model
@@ -93,12 +94,12 @@ init flags url key =
             , now = Time.millisToPosix flags.now
             , zone = Time.utc
             , heldKeys = []
-            , instrumentBadge = InstrumentBadge.closed
             }
       , seed = Random.initialSeed flags.seed
       , loaded = False
       , notice = Nothing
       , midiReported = False
+      , instrumentBadge = InstrumentBadge.closed
       , library = Page.Library.init
       , settings = Page.Settings.init
       , piece = Nothing
@@ -126,7 +127,7 @@ subscriptions model =
     Sub.batch
         [ Ports.receive (Decode.decodeValue Incoming.decoder >> BridgeEvent)
         , Time.every 1000 Tick
-        , if model.session.instrumentBadge.open then
+        , if model.instrumentBadge.open then
             Sub.batch
                 [ Browser.Events.onMouseDown (outsideOf InstrumentBadge.elementId BadgeDismissed)
                 , Browser.Events.onKeyDown (keyIs "Escape" BadgeDismissed)
@@ -213,7 +214,7 @@ update msg model =
             ( { model | notice = Nothing }, Cmd.none )
 
         BadgeDismissed ->
-            ( updateSession (\session -> { session | instrumentBadge = InstrumentBadge.closed }) model, Cmd.none )
+            ( { model | instrumentBadge = InstrumentBadge.closed }, Cmd.none )
 
         LibraryMsg libraryMsg ->
             let
@@ -363,13 +364,13 @@ applyPieceEffect effect ( model, cmd ) =
 
         Page.Piece.CreateSection build ->
             let
-                ( created, createdCmd ) =
+                ( id, ( created, createdCmd ) ) =
                     createSection build ( model, cmd )
             in
-            ( mapPiece (\pieceModel -> { pieceModel | selectedSectionId = List.head created.session.data.sections |> Maybe.map .id }) created, createdCmd )
+            ( mapPiece (\pieceModel -> { pieceModel | selectedSectionId = Just id }) created, createdCmd )
 
         Page.Piece.CreateSections builds ->
-            List.foldl createSection ( model, cmd ) builds
+            List.foldl (\build -> createSection build >> Tuple.second) ( model, cmd ) builds
 
         Page.Piece.UpdateSection section ->
             ( updateData (\data -> { data | sections = List.map (replaceIf section) data.sections }) model, Cmd.batch [ cmd, Outgoing.putRecord Outgoing.Sections (Section.encode section) ] )
@@ -397,9 +398,9 @@ applyPieceEffect effect ( model, cmd ) =
             badgeChanged badgeMsg model |> Tuple.mapSecond (\changed -> Cmd.batch [ cmd, changed ])
 
 
-{-| Stores a new section without changing which section is selected.
+{-| Stores a new section without changing which section is selected, and returns the section's id.
 -}
-createSection : (String -> Section.Section) -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
+createSection : (String -> Section.Section) -> ( Model, Cmd Msg ) -> ( String, ( Model, Cmd Msg ) )
 createSection build ( model, cmd ) =
     let
         ( id, seeded ) =
@@ -408,7 +409,9 @@ createSection build ( model, cmd ) =
         section =
             build id
     in
-    ( updateData (\data -> { data | sections = section :: data.sections }) seeded, Cmd.batch [ cmd, Outgoing.putRecord Outgoing.Sections (Section.encode section) ] )
+    ( id
+    , ( updateData (\data -> { data | sections = section :: data.sections }) seeded, Cmd.batch [ cmd, Outgoing.putRecord Outgoing.Sections (Section.encode section) ] )
+    )
 
 
 
@@ -462,24 +465,20 @@ handleEvent event model =
 
 badgeChanged : InstrumentBadge.Msg -> Model -> ( Model, Cmd Msg )
 badgeChanged msg model =
-    let
-        withBadge state =
-            updateSession (\session -> { session | instrumentBadge = state }) model
-    in
     case msg of
         InstrumentBadge.Toggled ->
             let
                 badge =
-                    model.session.instrumentBadge
+                    model.instrumentBadge
             in
             if badge.open then
-                ( withBadge InstrumentBadge.closed, Cmd.none )
+                ( { model | instrumentBadge = InstrumentBadge.closed }, Cmd.none )
 
             else
-                ( withBadge { badge | open = True }, Cmd.none )
+                ( { model | instrumentBadge = { badge | open = True } }, Cmd.none )
 
         InstrumentBadge.Chosen device ->
-            chooseInput device (withBadge InstrumentBadge.closed)
+            chooseInput device { model | instrumentBadge = InstrumentBadge.closed }
 
 
 {-| Makes an input the user's first preference and starts listening to it.
@@ -528,13 +527,14 @@ midiChanged midi model =
                 []
 
         badge =
-            model.session.instrumentBadge
+            model.instrumentBadge
 
         stillConnected device =
             List.member device midi.inputs
 
         updated =
-            updateSession (\session -> { session | midi = midi, instrumentBadge = { badge | unseen = List.filter stillConnected (badge.unseen ++ unfamiliar) } }) { model | midiReported = True }
+            updateSession (\session -> { session | midi = midi })
+                { model | midiReported = True, instrumentBadge = { badge | unseen = List.filter stillConnected (badge.unseen ++ unfamiliar) } }
     in
     ( updated, syncInput updated )
 
@@ -668,13 +668,13 @@ page : Model -> Html Msg
 page model =
     case ( model.route, model.piece ) of
         ( LibraryRoute, _ ) ->
-            Html.map LibraryMsg (Page.Library.view model.session model.library)
+            Html.map LibraryMsg (Page.Library.view model.session model.instrumentBadge model.library)
 
         ( SettingsRoute, _ ) ->
             Html.map SettingsMsg (Page.Settings.view model.session model.settings)
 
         ( PieceRoute _, Just pieceModel ) ->
-            Html.map PieceMsg (Page.PieceView.view model.session pieceModel)
+            Html.map PieceMsg (Page.PieceView.view model.session model.instrumentBadge pieceModel)
 
         _ ->
             Html.main_ [ Attr.class "page" ]
