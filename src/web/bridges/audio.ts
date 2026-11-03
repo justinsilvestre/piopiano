@@ -1,6 +1,5 @@
 import type {
   Bridge,
-  Click,
   Emit,
   Outgoing,
   OutputName,
@@ -64,9 +63,7 @@ export function createAudioBridge(
           playback = startPlayback(
             getContext(),
             { notes: outputFor(message.output), clicks: metronome },
-            message.steps,
-            message.clicks,
-            message.loop,
+            message,
             emit,
           );
           return true;
@@ -118,9 +115,7 @@ function endTime(steps: ScheduledStep[]): number {
 function startPlayback(
   context: AudioContext,
   sounds: { notes: Output; clicks: Metronome },
-  steps: ScheduledStep[],
-  clicks: Click[],
-  loop: boolean,
+  { steps, clicks, loop }: Extract<Outgoing, { tag: "playback/start" }>,
   emit: Emit,
 ): Playback {
   let origin = context.currentTime + START_DELAY_SECONDS;
