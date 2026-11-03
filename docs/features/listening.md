@@ -23,5 +23,7 @@ A user,
 - when playback reaches the end of the section without looping,
   - [x] sees the cursor return to the start of the section as playback stops.
 - when they turn on the metronome,
-  - [ ] hears a click on each beat during playback, with the first beat of each measure accented.
-  - [ ] hears the clicks follow the tempo setting and any tempo or time signature changes in the score.
+  - [ ] hears a click on each beat during playback.
+  - [ ] hears the first beat of each measure accented.
+  - [ ] hears the clicks follow the tempo setting.
+  - [ ] hears the clicks follow any tempo or time signature changes in the score.

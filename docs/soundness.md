@@ -48,6 +48,13 @@ These are the qualities that make the features feel right, beyond doing what the
 - [x] Color is never the only indicator of correct or wrong notes; shape or text accompanies it.
 - [x] Only the notes actually played are marked as correct, never the other notes of the same chord.
 - [x] Measures outside the selected range are dimmed with rectangles of the same height across each line of music, aligned with the staves rather than with each measure's contents.
+- [x] The view scrolls only when the line after the cursor's is not fully in view, and then brings the cursor's line to the top, so that it does not jump at every line when several fit on the screen.
+
+## Practice hints
+
+- [x] A hint spans whole groups of black keys (C to E, F to B), so that each key can be told apart at a glance.
+- [x] A hint sits to the left of the cursor, over music already played: the right hand's in the upper half of the line, the left hand's in the lower half. At the start of a line, where there is no room, it sits above the music for the right hand and below it for the left.
+- [x] A hint widens for held keys outside its range without moving: its own keys stay where they were, and beside the cursor it widens only away from the music.
 - [ ] Text uses real labels and controls have accessible names, so the app can be operated with a screen reader.
 
 ## Engineering

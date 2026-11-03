@@ -11,7 +11,7 @@ A user,
 - when the score is longer than the screen,
   - [x] can scroll through it.
   - [x] sees the view scroll automatically to keep the cursor visible during listening and practicing.
-  - [x] can always see the line of music after the cursor's, as long as the screen has room for both: the view scrolls only when the following line is not fully in view, bringing the cursor's line to the top.
+  - [x] can see the line of music after the cursor's, whenever the screen has room for both.
 - when they change the zoom level,
   - [x] sees the notation rendered larger or smaller, reflowed to the width of the screen.
 - when they tap a measure,

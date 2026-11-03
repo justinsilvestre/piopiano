@@ -8,18 +8,24 @@ A user,
   - [x] sees the keyboard listed as connected, without having to do anything beyond granting MIDI permission.
 - when they have more than one MIDI input,
   - [x] can choose which one the app listens to.
-- when they tap the instrument status on any screen,
-  - [x] sees the connected inputs and can switch to another one without opening settings.
-  - [x] can close the list again by tapping anywhere else.
-- when they have chosen inputs before,
-  - [x] sees the app listen to the most recently chosen one among those connected.
-  - [x] sees the app switch to a previously chosen input as soon as it is connected, if they chose it more recently than the current one.
-- when an input they have never chosen is connected,
-  - [x] sees the instrument status mark it as new, on whatever screen they are on, and can switch to it from there.
+- when they tap the instrument status at the top of any screen,
+  - [x] sees a list of the connected inputs.
+  - [x] can switch to another input from that list.
+- when the list of inputs is open and they tap anywhere else,
+  - [x] sees the list close.
+- when several inputs they have chosen before are connected,
+  - [x] sees the app listen to the one they chose most recently.
+- when they plug in an input they chose more recently than the current one,
+  - [x] sees the app switch to it.
+- when they plug in an input they have never chosen,
+  - [x] sees the instrument status mark it as new.
+  - [x] can switch to it from the instrument status.
 - when they play a key,
   - [x] sees the note registered immediately in whatever mode they are in.
 - when they keep playing the instrument without touching the screen,
-  - [ ] sees the screen stay on, as it would while they touch it, until a couple of minutes after their last note.
+  - [ ] sees the screen stay on.
+- when they have not played for a couple of minutes,
+  - [ ] sees the screen go to sleep as usual.
 - when they choose the keyboard as the sound output,
   - [x] hears playback through the keyboard's own sounds rather than the app's.
 - when they unplug the keyboard,

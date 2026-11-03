@@ -6,14 +6,21 @@ A user,
 
 - when they open a piece with no sections defined,
   - [x] sees one section covering the whole piece.
-- when they open the score view,
-  - [x] sees the selected section named in the toolbar, and can open the list of sections from there without scrolling away from the score.
+- when they are in the score view,
+  - [x] sees the selected section's name in the toolbar.
+  - [x] can open the list of sections from the toolbar, without scrolling away from the score.
 - when they create a section,
   - [x] chooses a start and end measure and a name, and sees the section listed for the piece.
-  - [x] can leave the name empty, and sees the section named after its measures (for example "Measures 5–12").
+- when they create a section without a name,
+  - [x] sees it named after its measures, for example "Measures 5–12".
 - when they choose to divide a section,
-  - [x] can tap measures on the score to mark where new sections begin, and tap a marked measure again to unmark it.
-  - [x] on finishing, sees one new section for each part, each named after its measures, with the divided section kept as it was.
+  - [x] can tap measures on the score to mark where new sections begin.
+- when they tap a marked measure again while dividing,
+  - [x] sees the mark removed.
+- when they finish dividing a section,
+  - [x] sees a new section for each part.
+  - [x] sees each new section named after its measures.
+  - [x] still has the section they divided.
 - when they select a section,
   - [x] sees its range highlighted on the score, and listening and practicing are limited to that range.
 - when they select two measures on the score,
