@@ -467,15 +467,7 @@ badgeChanged : InstrumentBadge.Msg -> Model -> ( Model, Cmd Msg )
 badgeChanged msg model =
     case msg of
         InstrumentBadge.Toggled ->
-            let
-                badge =
-                    model.instrumentBadge
-            in
-            if badge.open then
-                ( { model | instrumentBadge = InstrumentBadge.closed }, Cmd.none )
-
-            else
-                ( { model | instrumentBadge = { badge | open = True } }, Cmd.none )
+            ( { model | instrumentBadge = InstrumentBadge.toggle model.instrumentBadge }, Cmd.none )
 
         InstrumentBadge.Chosen device ->
             chooseInput device { model | instrumentBadge = InstrumentBadge.closed }
@@ -518,23 +510,15 @@ connected, and has the instrument badge point out any input the user has never c
 midiChanged : Midi.State -> Model -> ( Model, Cmd Msg )
 midiChanged midi model =
     let
-        unfamiliar =
+        badge =
             if model.midiReported then
-                Midi.newInputs model.session.midi midi
-                    |> List.filter (\device -> not (List.member device.name model.session.data.settings.preferredInputs))
+                InstrumentBadge.inputsChanged model.session.data.settings.preferredInputs model.session.midi midi model.instrumentBadge
 
             else
-                []
-
-        badge =
-            model.instrumentBadge
-
-        stillConnected device =
-            List.member device midi.inputs
+                model.instrumentBadge
 
         updated =
-            updateSession (\session -> { session | midi = midi })
-                { model | midiReported = True, instrumentBadge = { badge | unseen = List.filter stillConnected (badge.unseen ++ unfamiliar) } }
+            updateSession (\session -> { session | midi = midi }) { model | midiReported = True, instrumentBadge = badge }
     in
     ( updated, syncInput updated )
 

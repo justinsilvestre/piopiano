@@ -1,4 +1,4 @@
-module Ui.InstrumentBadge exposing (Msg(..), State, closed, elementId, view)
+module Ui.InstrumentBadge exposing (Msg(..), State, closed, elementId, inputsChanged, toggle, view)
 
 {-| The instrument status shown at the top of each screen. Tapping it lists the connected MIDI
 inputs, so the user can switch to another one without opening settings. It also points out
@@ -26,6 +26,30 @@ type Msg
 closed : State
 closed =
     { open = False, unseen = [] }
+
+
+{-| Opens the menu, or closes it. Closing it also stops pointing out new inputs, since the user has now seen them.
+-}
+toggle : State -> State
+toggle state =
+    if state.open then
+        closed
+
+    else
+        { state | open = True }
+
+
+{-| Points out inputs that have just been connected and that the user has never chosen, given the names
+of the inputs they have chosen, and stops pointing out inputs that are no longer connected.
+-}
+inputsChanged : List String -> Midi.State -> Midi.State -> State -> State
+inputsChanged chosenNames before after state =
+    let
+        unfamiliar =
+            Midi.newInputs before after
+                |> List.filter (\device -> not (List.member device.name chosenNames))
+    in
+    { state | unseen = List.filter (\device -> List.member device after.inputs) (state.unseen ++ unfamiliar) }
 
 
 {-| The id of the badge's outermost element, used to tell clicks inside it from clicks elsewhere.
