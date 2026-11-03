@@ -583,11 +583,11 @@ importBundle text model =
             let
                 merged =
                     Bundle.merge bundle.data model.session.data
+
+                imported =
+                    updateData (\_ -> merged) { model | notice = Just ("Imported " ++ String.fromInt (List.length bundle.data.pieces) ++ " piece(s) and " ++ String.fromInt (List.length bundle.data.attempts) ++ " attempt(s).") }
             in
-            ( updateData (\_ -> merged) { model | notice = Just ("Imported " ++ String.fromInt (List.length bundle.data.pieces) ++ " piece(s) and " ++ String.fromInt (List.length bundle.data.attempts) ++ " attempt(s).") }
-            , Outgoing.replaceAll merged
-            )
-                |> (\( imported, cmd ) -> ( imported, Cmd.batch [ cmd, syncInput imported ] ))
+            ( imported, Cmd.batch [ Outgoing.replaceAll merged, syncInput imported ] )
 
         Err error ->
             ( { model | notice = Just ("That file is not a piopiano bundle: " ++ Decode.errorToString error) }, Cmd.none )

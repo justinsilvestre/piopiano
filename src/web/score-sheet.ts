@@ -367,6 +367,10 @@ function restoreFill(element: Element, style: string | null) {
   else element.setAttribute("style", style);
 }
 
+/**
+ * A note as drawn by OSMD's VexFlow backend. These methods are not part of OSMD's documented API,
+ * so they may be missing or throw in other versions; every call to them goes through `safely`.
+ */
 type HeadedNote = GraphicalNote & {
   getVFNoteSVG?: () => Element | undefined;
   getNoteheadSVGs?: () => Element[];

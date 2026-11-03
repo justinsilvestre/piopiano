@@ -20,6 +20,13 @@ import Time
 import Ui.InstrumentBadge as InstrumentBadge
 
 
+{-| How long, in milliseconds, without any key pressed before practice hints are put away.
+-}
+hintIdleMillis : Float
+hintIdleMillis =
+    5000
+
+
 type alias Model =
     { piece : Piece
     , score : ScoreState
@@ -84,13 +91,6 @@ type alias Practice =
     , startedAt : Time.Posix
     , keyPresses : Int
     }
-
-
-{-| How long, in milliseconds, without any key pressed before practice hints are put away.
--}
-hintIdleMillis : Float
-hintIdleMillis =
-    5000
 
 
 type alias SectionForm =
@@ -475,7 +475,7 @@ finishDivision session model =
             ( { model | rangePick = NotPicking, sectionsOpen = True }
             , Cmd.none
             , if List.length parts > 1 then
-                [ CreateSections (List.map (\( first, last ) -> newSection session model (Section.rangeName first last) first last) parts) ]
+                [ CreateSections (List.map (\( first, last ) -> sectionBuilder session model (Section.rangeName first last) ( first, last )) parts) ]
 
               else
                 []
@@ -485,9 +485,11 @@ finishDivision session model =
             ( model, Cmd.none, [] )
 
 
-newSection : Session -> Model -> String -> Int -> Int -> String -> Section
-newSection session model name start end id =
-    { id = id, pieceId = model.piece.id, name = name, startMeasure = start, endMeasure = end, createdAt = session.now }
+{-| Builds a section of this piece over a range of measures, given the id it is to have.
+-}
+sectionBuilder : Session -> Model -> String -> ( Int, Int ) -> (String -> Section)
+sectionBuilder session model name ( start, end ) =
+    \id -> { id = id, pieceId = model.piece.id, name = name, startMeasure = start, endMeasure = end, createdAt = session.now }
 
 
 
@@ -731,24 +733,24 @@ submitSectionForm session model =
                     ( { model | sectionForm = Just { form | error = Just error } }, Cmd.none, [] )
 
                 Ok ( name, start, end ) ->
-                    saveSection session name start end form.id model
+                    saveSection form.id (sectionBuilder session model name ( start, end )) model
 
         _ ->
             ( model, Cmd.none, [] )
 
 
-saveSection : Session -> String -> Int -> Int -> Maybe String -> Model -> ( Model, Cmd Msg, List Effect )
-saveSection session name start end existingId model =
+saveSection : Maybe String -> (String -> Section) -> Model -> ( Model, Cmd Msg, List Effect )
+saveSection existingId build model =
     let
         closed =
             { model | sectionForm = Nothing, temporaryRange = Nothing }
     in
     case existingId of
         Just id ->
-            ( closed, Cmd.none, [ UpdateSection { id = id, pieceId = model.piece.id, name = name, startMeasure = start, endMeasure = end, createdAt = session.now } ] )
+            ( closed, Cmd.none, [ UpdateSection (build id) ] )
 
         Nothing ->
-            ( closed, Cmd.none, [ CreateSection (newSection session model name start end) ] )
+            ( closed, Cmd.none, [ CreateSection build ] )
 
 
 validateForm : ScoreInfo -> SectionForm -> Result String ( String, Int, Int )
