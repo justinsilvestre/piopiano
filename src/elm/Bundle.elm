@@ -39,7 +39,7 @@ The imported settings win.
 merge : Data -> Data -> Data
 merge incoming existing =
     { pieces = mergeById .lastOpenedAt incoming.pieces existing.pieces |> Piece.sortByRecency
-    , sections = mergeById .createdAt incoming.sections existing.sections
+    , sections = mergeById .updatedAt incoming.sections existing.sections
     , attempts = mergeById .startedAt incoming.attempts existing.attempts
     , settings = incoming.settings
     }

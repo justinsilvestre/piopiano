@@ -4,6 +4,7 @@ import Bundle
 import Expect
 import Json.Decode as Decode
 import Library.Piece exposing (Piece)
+import Library.Section exposing (Section)
 import Progress.Attempt exposing (Attempt, Mode(..))
 import Score.Hand exposing (Hands(..))
 import Settings
@@ -14,6 +15,11 @@ import Time
 piece : String -> Int -> Piece
 piece id openedAt =
     { id = id, title = "Title " ++ id, composer = "", fileName = id ++ ".musicxml", musicXml = "<score/>", addedAt = Time.millisToPosix 0, lastOpenedAt = Time.millisToPosix openedAt }
+
+
+section : String -> Int -> Section
+section name updatedAt =
+    { id = "s", pieceId = "p", name = name, startMeasure = 1, endMeasure = 4, createdAt = Time.millisToPosix 0, updatedAt = Time.millisToPosix updatedAt }
 
 
 attempt : String -> Attempt
@@ -64,6 +70,12 @@ suite =
                         |> .pieces
                         |> List.map .title
                         |> Expect.equal [ "Existing" ]
+            , test "keeps the more recently changed copy of a section present in both" <|
+                \_ ->
+                    Bundle.merge { empty | sections = [ section "Imported" 1 ] } { empty | sections = [ section "Edited here" 9 ] }
+                        |> .sections
+                        |> List.map .name
+                        |> Expect.equal [ "Edited here" ]
             , test "does not duplicate attempts" <|
                 \_ ->
                     Bundle.merge { empty | attempts = [ attempt "x", attempt "y" ] } { empty | attempts = [ attempt "x" ] }

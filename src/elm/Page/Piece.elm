@@ -93,8 +93,10 @@ type alias Practice =
     }
 
 
+{-| The form for naming a new section or changing an existing one, which it holds in `editing`.
+-}
 type alias SectionForm =
-    { id : Maybe String
+    { editing : Maybe Section
     , name : String
     , start : String
     , end : String
@@ -308,7 +310,7 @@ update session msg model =
             ( { model | sectionForm = activeRange session model |> Maybe.map (\( start, end ) -> emptyForm start end) }, Cmd.none, [] )
 
         EditSectionPressed section ->
-            ( { model | sectionForm = Just { id = Just section.id, name = section.name, start = String.fromInt section.startMeasure, end = String.fromInt section.endMeasure, error = Nothing } }, Cmd.none, [] )
+            ( { model | sectionForm = Just { editing = Just section, name = section.name, start = String.fromInt section.startMeasure, end = String.fromInt section.endMeasure, error = Nothing } }, Cmd.none, [] )
 
         SectionFormChanged form ->
             ( { model | sectionForm = Just form }, Cmd.none, [] )
@@ -489,7 +491,7 @@ finishDivision session model =
 -}
 sectionBuilder : Session -> Model -> String -> ( Int, Int ) -> (String -> Section)
 sectionBuilder session model name ( start, end ) =
-    \id -> { id = id, pieceId = model.piece.id, name = name, startMeasure = start, endMeasure = end, createdAt = session.now }
+    \id -> { id = id, pieceId = model.piece.id, name = name, startMeasure = start, endMeasure = end, createdAt = session.now, updatedAt = session.now }
 
 
 
@@ -721,7 +723,7 @@ cursorFor engine fallback =
 
 emptyForm : Int -> Int -> SectionForm
 emptyForm start end =
-    { id = Nothing, name = "", start = String.fromInt start, end = String.fromInt end, error = Nothing }
+    { editing = Nothing, name = "", start = String.fromInt start, end = String.fromInt end, error = Nothing }
 
 
 submitSectionForm : Session -> Model -> ( Model, Cmd Msg, List Effect )
@@ -733,24 +735,25 @@ submitSectionForm session model =
                     ( { model | sectionForm = Just { form | error = Just error } }, Cmd.none, [] )
 
                 Ok ( name, start, end ) ->
-                    saveSection form.id (sectionBuilder session model name ( start, end )) model
+                    ( { model | sectionForm = Nothing, temporaryRange = Nothing }
+                    , Cmd.none
+                    , [ saveSection session model form.editing ( name, start, end ) ]
+                    )
 
         _ ->
             ( model, Cmd.none, [] )
 
 
-saveSection : Maybe String -> (String -> Section) -> Model -> ( Model, Cmd Msg, List Effect )
-saveSection existingId build model =
-    let
-        closed =
-            { model | sectionForm = Nothing, temporaryRange = Nothing }
-    in
-    case existingId of
-        Just id ->
-            ( closed, Cmd.none, [ UpdateSection (build id) ] )
+{-| Stores a new section, or the edited section with its new name and range.
+-}
+saveSection : Session -> Model -> Maybe Section -> ( String, Int, Int ) -> Effect
+saveSection session model editing ( name, start, end ) =
+    case editing of
+        Just section ->
+            UpdateSection { section | name = name, startMeasure = start, endMeasure = end, updatedAt = session.now }
 
         Nothing ->
-            ( closed, Cmd.none, [ CreateSection build ] )
+            CreateSection (sectionBuilder session model name ( start, end ))
 
 
 validateForm : ScoreInfo -> SectionForm -> Result String ( String, Int, Int )

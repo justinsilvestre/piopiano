@@ -18,12 +18,13 @@ type alias Section =
     , startMeasure : Int
     , endMeasure : Int
     , createdAt : Time.Posix
+    , updatedAt : Time.Posix
     }
 
 
 wholePiece : String -> Int -> Section
 wholePiece pieceId measureCount =
-    { id = pieceId, pieceId = pieceId, name = "Whole piece", startMeasure = 1, endMeasure = max 1 measureCount, createdAt = Time.millisToPosix 0 }
+    { id = pieceId, pieceId = pieceId, name = "Whole piece", startMeasure = 1, endMeasure = max 1 measureCount, createdAt = Time.millisToPosix 0, updatedAt = Time.millisToPosix 0 }
 
 
 forPiece : String -> List Section -> List Section
@@ -67,15 +68,25 @@ encode section =
         , ( "startMeasure", Encode.int section.startMeasure )
         , ( "endMeasure", Encode.int section.endMeasure )
         , ( "createdAt", Encode.int (Time.posixToMillis section.createdAt) )
+        , ( "updatedAt", Encode.int (Time.posixToMillis section.updatedAt) )
         ]
 
 
+{-| Decodes a section. A section stored before sections recorded when they were last changed is
+taken to have been last changed when it was created.
+-}
 decoder : Decoder Section
 decoder =
-    Decode.map6 Section
+    Decode.map7 Section
         (Decode.field "id" Decode.string)
         (Decode.field "pieceId" Decode.string)
         (Decode.field "name" Decode.string)
         (Decode.field "startMeasure" Decode.int)
         (Decode.field "endMeasure" Decode.int)
-        (Decode.field "createdAt" (Decode.map Time.millisToPosix Decode.int))
+        (Decode.field "createdAt" posixDecoder)
+        (Decode.oneOf [ Decode.field "updatedAt" posixDecoder, Decode.field "createdAt" posixDecoder ])
+
+
+posixDecoder : Decoder Time.Posix
+posixDecoder =
+    Decode.map Time.millisToPosix Decode.int

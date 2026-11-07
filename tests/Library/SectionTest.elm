@@ -1,8 +1,10 @@
 module Library.SectionTest exposing (suite)
 
 import Expect
+import Json.Decode as Decode
 import Library.Section as Section
 import Test exposing (Test, describe, test)
+import Time
 
 
 suite : Test
@@ -39,5 +41,12 @@ suite =
                 \_ ->
                     Section.rangeName 7 7
                         |> Expect.equal "Measure 7"
+            ]
+        , describe "decoder"
+            [ test "treats a section stored without a change time as last changed when it was created" <|
+                \_ ->
+                    Decode.decodeString Section.decoder """{"id": "s", "pieceId": "p", "name": "A", "startMeasure": 1, "endMeasure": 4, "createdAt": 7}"""
+                        |> Result.map .updatedAt
+                        |> Expect.equal (Ok (Time.millisToPosix 7))
             ]
         ]
