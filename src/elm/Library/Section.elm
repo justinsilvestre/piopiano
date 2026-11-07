@@ -8,6 +8,7 @@ progress can be recorded against it without a stored record.
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
 import List.Extra
+import Score.Key as Key exposing (ChosenKey)
 import Time
 
 
@@ -17,6 +18,7 @@ type alias Section =
     , name : String
     , startMeasure : Int
     , endMeasure : Int
+    , chosenKey : Maybe ChosenKey
     , createdAt : Time.Posix
     , updatedAt : Time.Posix
     }
@@ -24,7 +26,7 @@ type alias Section =
 
 wholePiece : String -> Int -> Section
 wholePiece pieceId measureCount =
-    { id = pieceId, pieceId = pieceId, name = "Whole piece", startMeasure = 1, endMeasure = max 1 measureCount, createdAt = Time.millisToPosix 0, updatedAt = Time.millisToPosix 0 }
+    { id = pieceId, pieceId = pieceId, name = "Whole piece", startMeasure = 1, endMeasure = max 1 measureCount, chosenKey = Nothing, createdAt = Time.millisToPosix 0, updatedAt = Time.millisToPosix 0 }
 
 
 forPiece : String -> List Section -> List Section
@@ -59,30 +61,41 @@ divide start end divisions =
     List.map2 Tuple.pair starts ends
 
 
+{-| Encodes a section, leaving out the key the user chose when they have not chosen one.
+-}
 encode : Section -> Encode.Value
 encode section =
     Encode.object
-        [ ( "id", Encode.string section.id )
-        , ( "pieceId", Encode.string section.pieceId )
-        , ( "name", Encode.string section.name )
-        , ( "startMeasure", Encode.int section.startMeasure )
-        , ( "endMeasure", Encode.int section.endMeasure )
-        , ( "createdAt", Encode.int (Time.posixToMillis section.createdAt) )
-        , ( "updatedAt", Encode.int (Time.posixToMillis section.updatedAt) )
-        ]
+        ([ ( "id", Encode.string section.id )
+         , ( "pieceId", Encode.string section.pieceId )
+         , ( "name", Encode.string section.name )
+         , ( "startMeasure", Encode.int section.startMeasure )
+         , ( "endMeasure", Encode.int section.endMeasure )
+         , ( "createdAt", Encode.int (Time.posixToMillis section.createdAt) )
+         , ( "updatedAt", Encode.int (Time.posixToMillis section.updatedAt) )
+         ]
+            ++ chosenKeyField section.chosenKey
+        )
+
+
+chosenKeyField : Maybe ChosenKey -> List ( String, Encode.Value )
+chosenKeyField chosen =
+    chosen |> Maybe.map (\key -> [ ( "chosenKey", Key.encodeChosen key ) ]) |> Maybe.withDefault []
 
 
 {-| Decodes a section. A section stored before sections recorded when they were last changed is
 taken to have been last changed when it was created.
+A section stored before the user could choose its key, or without a choice, has no chosen key.
 -}
 decoder : Decoder Section
 decoder =
-    Decode.map7 Section
+    Decode.map8 Section
         (Decode.field "id" Decode.string)
         (Decode.field "pieceId" Decode.string)
         (Decode.field "name" Decode.string)
         (Decode.field "startMeasure" Decode.int)
         (Decode.field "endMeasure" Decode.int)
+        (Decode.maybe (Decode.field "chosenKey" Key.chosenDecoder))
         (Decode.field "createdAt" posixDecoder)
         (Decode.oneOf [ Decode.field "updatedAt" posixDecoder, Decode.field "createdAt" posixDecoder ])
 

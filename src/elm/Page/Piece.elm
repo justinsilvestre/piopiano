@@ -491,7 +491,7 @@ finishDivision session model =
 -}
 sectionBuilder : Session -> Model -> String -> ( Int, Int ) -> (String -> Section)
 sectionBuilder session model name ( start, end ) =
-    \id -> { id = id, pieceId = model.piece.id, name = name, startMeasure = start, endMeasure = end, createdAt = session.now, updatedAt = session.now }
+    \id -> { id = id, pieceId = model.piece.id, name = name, startMeasure = start, endMeasure = end, chosenKey = Nothing, createdAt = session.now, updatedAt = session.now }
 
 
 

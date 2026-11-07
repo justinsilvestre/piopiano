@@ -526,6 +526,7 @@ addPieces scores model =
                     , composer = score.composer
                     , fileName = score.name
                     , musicXml = score.musicXml
+                    , chosenKey = Nothing
                     , addedAt = current.session.now
                     , lastOpenedAt = current.session.now
                     }
