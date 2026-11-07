@@ -1,6 +1,13 @@
 module Score.KeyFinding exposing (ofPiece, ofSteps)
 
-{-| Works out the key of music by comparing how long its pitch classes sound with typical profiles of major and minor keys.
+{-| Works out the key of music from its notes, in the usual way for written music.
+It measures how long each pitch class sounds (a pitch class is a note name regardless of octave, such as every C),
+compares that with typical distributions for each of the 24 major and minor keys,
+and favors the two keys that match the key signature.
+When no key stands out clearly, the result is no key.
+
+The tuning constants are checked against a reference set of scores whose keys are known.
+
 -}
 
 import Dict
