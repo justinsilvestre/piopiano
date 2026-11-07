@@ -17,7 +17,7 @@ These are the qualities that make the features feel right, beyond doing what the
 - [ ] Grace notes do not form steps of their own; they are attached to the step they ornament.
 - [ ] Tied notes sound once for their combined duration and are required once in practice.
 - [x] Notes in the same hand that start at the same time are required together, in any order, in practice.
-- [x] The notes of a step, in both hands, count as played together when they all arrive within about 200 milliseconds: loose enough for a slightly spread chord, tight enough that hunting for the notes one by one does not count. **(technical)**
+- [x] The notes of a step, in both hands, count as played together when each one is still held down, or was let go no more than about 200 milliseconds before the last one was struck. This accepts a slightly spread chord and lets the user hold part of a chord while finding the rest, but striking the notes one by one and letting each go does not count. **(technical)**
 - [x] A wrong note is attributed to the hand whose expected notes at that step are nearest in pitch, so that hints target the hand that is actually struggling. The same rule decides which hand's hint shows a held key, so a key the step expects appears on its own hand's hint and any other held key on exactly one hint. A key whose note from an earlier step is still sounding belongs to no hand: striking it again is neither wrong nor expected, and it appears on no hint.
 - [x] Enharmonic spellings (for example F♯ and G♭) are treated as the same key.
 - [ ] Octave-transposing instructions (8va, 8vb) are applied to the pitches expected.
@@ -36,7 +36,7 @@ These are the qualities that make the features feel right, beyond doing what the
 
 - [x] Granting or denying MIDI permission is handled without a reload, and the instrument panel explains the current state.
 - [ ] Note-off, sustain pedal, and velocity-zero note-on messages are all understood as the key being released. **(technical)**
-- [x] Stuck notes (a note-on without a note-off) do not block practice from advancing, because practice reacts to note-on only.
+- [x] Stuck notes (a note-on without a note-off) do not block practice from advancing, and count only towards the step at which they were struck.
 - [x] Playback through MIDI output sends note-off for every note-on, including when playback is stopped early.
 - [x] The MIDI layer sits behind one interface so that the native mobile bridge can replace the browser's without touching the rest of the app. **(technical)**
 

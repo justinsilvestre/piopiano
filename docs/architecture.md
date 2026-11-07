@@ -5,7 +5,7 @@ This document records the technical shape of piopiano and the reasoning behind t
 ## Stack
 
 - **Elm** for the whole user interface and all domain logic: library, step model, practice engine, progress, sections, bundle format.
-- **TypeScript** only for the thin bridges Elm cannot reach itself: MIDI, audio, storage, file import/export, and the notation renderer. Each bridge is one module under `src/bridge/`, talks to Elm through ports, and has no domain logic of its own.
+- **TypeScript** only for the thin bridges Elm cannot reach itself: MIDI, audio, storage, file import/export, and the notation renderer. Each bridge is one module under `src/web/bridges/`, talks to Elm through ports, and has no domain logic of its own.
 - **OpenSheetMusicDisplay (OSMD)** renders MusicXML to SVG. It is wrapped in a custom element, `<score-sheet>`, so that Elm treats it like any other HTML node.
 - **Vite** builds and serves the app. **Biome** formats and lints TypeScript; **elm-format** and **elm-review** do the same for Elm.
 - **elm-test** for Elm unit tests, **Vitest** for TypeScript unit tests, **Playwright** for end-to-end tests.
@@ -42,7 +42,7 @@ Pure logic is tested with elm-test. Views are tested end to end.
 
 ## Bridges and ports
 
-Each bridge is one TypeScript module exposing `attach(app)` that subscribes to the relevant outgoing ports and sends to the relevant incoming ports. The port messages are tagged JSON values, decoded in Elm with explicit decoders, so a mistake in a bridge fails loudly in development.
+Elm sends every message through one outgoing port and receives every event through one incoming port. `src/web/main.ts` offers each outgoing message to the bridges in turn, and each bridge handles the messages meant for it and emits events of its own. The port messages are tagged JSON values, decoded in Elm with explicit decoders, so a mistake in a bridge fails loudly in development.
 
 - **midi**: lists inputs and outputs, reports connection changes, forwards note-on and note-off with the time they arrived, sends notes to the chosen output. Elm decides which input is active; the bridge only listens to the one it is told to. Each note-on also holds a screen wake lock for a couple of minutes, since browsers do not count MIDI input as user activity. It implements a `MidiBackend` interface. The browser implementation uses the Web MIDI API; the mobile builds will provide a native implementation behind the same interface.
 - **audio**: a built-in synthesizer on the Web Audio API, used for playback and for sounding the user's notes when wanted. Playback of a scheduled sequence runs on the audio clock with a look-ahead scheduler, and reports the current step index back to Elm.
