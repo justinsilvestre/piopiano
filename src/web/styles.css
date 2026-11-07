@@ -443,6 +443,11 @@ label.checkbox {
   margin-left: auto;
 }
 
+/* The badge takes focus only from clicks inside the open menu, never from the keyboard. */
+.instrument-badge:focus {
+  outline: none;
+}
+
 .instrument-status {
   background: none;
   font: inherit;

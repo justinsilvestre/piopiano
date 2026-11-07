@@ -10,6 +10,7 @@ import Html.Attributes as Attr
 import Html.Events as Events
 import Midi
 import Ui.Aria as Aria
+import Ui.Outside as Outside
 
 
 type alias State =
@@ -20,6 +21,7 @@ type alias State =
 
 type Msg
     = Toggled
+    | FocusLeft
     | Chosen Midi.Device
 
 
@@ -61,7 +63,7 @@ elementId =
 
 view : (Msg -> msg) -> Midi.State -> State -> Html msg
 view toMsg midi state =
-    Html.div [ Attr.class "instrument-badge", Attr.id elementId ]
+    Html.div (Attr.class "instrument-badge" :: Attr.id elementId :: focusAttributes toMsg state)
         [ Html.button
             [ Attr.classList
                 [ ( "instrument-status", True )
@@ -80,6 +82,18 @@ view toMsg midi state =
           else
             Html.text ""
         ]
+
+
+{-| While the menu is open, closes it once keyboard focus moves outside the badge. The badge itself
+can take focus, so that clicking text inside the menu does not count as focus leaving it.
+-}
+focusAttributes : (Msg -> msg) -> State -> List (Html.Attribute msg)
+focusAttributes toMsg state =
+    if state.open then
+        [ Attr.tabindex -1, Events.on "focusout" (Outside.whenOutside "relatedTarget" elementId (toMsg FocusLeft)) ]
+
+    else
+        []
 
 
 newMarker : List Midi.Device -> List (Html msg)

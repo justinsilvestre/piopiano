@@ -34,6 +34,7 @@ import Task
 import Time
 import Ui.Format as Format
 import Ui.InstrumentBadge as InstrumentBadge
+import Ui.Outside as Outside
 import Url exposing (Url)
 
 
@@ -129,43 +130,12 @@ subscriptions model =
         , Time.every 1000 Tick
         , if model.instrumentBadge.open then
             Sub.batch
-                [ Browser.Events.onMouseDown (outsideOf InstrumentBadge.elementId BadgeDismissed)
+                [ Browser.Events.onMouseDown (Outside.whenOutside "target" InstrumentBadge.elementId BadgeDismissed)
                 , Browser.Events.onKeyDown (keyIs "Escape" BadgeDismissed)
                 ]
 
           else
             Sub.none
-        ]
-
-
-{-| Succeeds with a message when an event's target lies outside the element with the given id.
--}
-outsideOf : String -> Msg -> Decode.Decoder Msg
-outsideOf id msg =
-    Decode.field "target" (isInside id)
-        |> Decode.andThen
-            (\inside ->
-                if inside then
-                    Decode.fail "inside"
-
-                else
-                    Decode.succeed msg
-            )
-
-
-isInside : String -> Decode.Decoder Bool
-isInside id =
-    Decode.oneOf
-        [ Decode.field "id" Decode.string
-            |> Decode.andThen
-                (\elementId ->
-                    if elementId == id then
-                        Decode.succeed True
-
-                    else
-                        Decode.field "parentNode" (Decode.lazy (\_ -> isInside id))
-                )
-        , Decode.succeed False
         ]
 
 
@@ -472,6 +442,9 @@ badgeChanged msg model =
     case msg of
         InstrumentBadge.Toggled ->
             ( { model | instrumentBadge = InstrumentBadge.toggle model.instrumentBadge }, Cmd.none )
+
+        InstrumentBadge.FocusLeft ->
+            ( { model | instrumentBadge = InstrumentBadge.closed }, Cmd.none )
 
         InstrumentBadge.Chosen device ->
             chooseInput device { model | instrumentBadge = InstrumentBadge.closed }
