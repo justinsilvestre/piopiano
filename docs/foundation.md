@@ -24,7 +24,7 @@ Everything starts with the **library**: the collection of **pieces** the user ha
 
 Opening a piece shows its **score**, the notation rendered on screen, with a cursor marking the current **step**. A step is the smallest unit of progress through a piece: a moment at which one or more notes begin, whether a single note, a chord, or notes in both hands at once. The whole piece, from first step to last, is what the app plays and what the user practices. The right **hand** plays the upper staff and the left hand the lower one, and both listening and practicing can be limited to one hand.
 
-From the score the user chooses a **mode**. In *Listen* mode the app plays the piece and moves the cursor at a chosen tempo. In *Practice* mode the app waits at each step until the user plays the right notes, then moves on; tempo does not matter, correctness does. A *Play* mode, in which the app keeps a steady tempo and scores how well the user keeps up, is planned.
+From the score the user chooses a **mode**. In _Listen_ mode the app plays the piece and moves the cursor at a chosen tempo. In _Practice_ mode the app waits at each step until the user plays the right notes, then moves on; tempo does not matter, correctness does. A _Play_ mode, in which the app keeps a steady tempo and scores how well the user keeps up, is planned.
 
 Most pieces are too long to practice in one go, so the user divides them into **sections**: named ranges of measures, from a single bar to a whole movement. Listening and practicing then cover just the selected section. Every piece also has an implicit section covering all of it.
 

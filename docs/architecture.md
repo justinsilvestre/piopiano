@@ -55,11 +55,11 @@ Each bridge is one TypeScript module exposing `attach(app)` that subscribes to t
 Persistent records, all with string ids (UUIDs) so that merging bundles from different devices never collides:
 
 - `Piece { id, title, composer, fileName, musicXml, addedAt, lastOpenedAt }`
-- `Section { id, pieceId, name, startMeasure, endMeasure, createdAt }`
+- `Section { id, pieceId, name, startMeasure, endMeasure, createdAt, updatedAt }`
 - `Attempt { id, pieceId, sectionId, mode, hands, tempoPercent, accuracy, wrongNotes, stepsPlayed, startedAt, durationMs }`
 - `Settings { soundOutput, preferredInputs, hearOwnNotes, appearance }`, where `preferredInputs` lists the names of MIDI inputs the user has chosen, most recent first. Names are used rather than ids because Web MIDI port ids are not guaranteed to stay the same between sessions or browsers.
 
-A bundle is `{ formatVersion, exportedAt, pieces, sections, attempts, settings }`. Import merges by id: a record with an id already present replaces it if newer; attempts are merged as a set by id.
+A bundle is `{ formatVersion, exportedAt, pieces, sections, attempts, settings }`. Import merges by id: a record with an id already present replaces it if newer, judged by `lastOpenedAt` for pieces and `updatedAt` for sections; attempts are merged as a set by id.
 
 Scores are stored as the original MusicXML text (decompressed from `.mxl` if needed). The step model is not stored; it is recomputed from the score when the piece is opened.
 

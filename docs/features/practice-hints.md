@@ -20,6 +20,8 @@ A user,
   - [x] sees the right edge of the hint marked as wrong.
 - when the hand a hint is for plays its part of the step, even if the other hand has yet to play,
   - [x] sees the hint disappear.
+- when that hand lets go of its keys and the other hand comes in too late, so that the first hand has to play its part again,
+  - [x] sees that hand's hint come back.
 - when they play nothing for a few seconds while a hint is showing,
   - [x] sees the hint disappear.
 - when they play wrong notes again after a hint went away that way,

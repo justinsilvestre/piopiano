@@ -13,9 +13,12 @@ A user,
 - when they play part of a chord,
   - [x] sees only the notes they played marked on the score.
   - [x] sees the cursor still waiting for the rest.
-- when they wait too long before playing the rest of a chord,
-  - [x] sees the notes they played earlier unmarked again.
-  - [x] has to play the whole chord again.
+- when they hold down part of a chord while they play the rest, however long that takes,
+  - [x] sees the notes they hold stay marked on the score.
+  - [x] sees the cursor move to the next step once the whole chord is down.
+- when they let go of part of a chord and wait too long before playing the rest,
+  - [x] sees the notes they let go of unmarked again.
+  - [x] has to play those notes again.
 - when they play a chord on the on-screen keyboard,
   - [x] can tap its notes one at a time.
 - when they play a wrong note,
