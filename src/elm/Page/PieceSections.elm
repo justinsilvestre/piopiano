@@ -8,12 +8,16 @@ import Html.Attributes as Attr
 import Html.Events as Events
 import Library.Section as Section exposing (Section)
 import Page.Piece as Piece exposing (Model, Msg(..), RangePick(..), ScoreState(..))
+import Page.PieceKeys as PieceKeys
 import Progress.Attempt as Attempt exposing (Attempt)
 import Progress.Mastery as Mastery
 import Score.Hand as Hand exposing (Hands(..))
+import Score.Key as Key
 import Session exposing (Session)
 import Ui.Aria as Aria
 import Ui.Format as Format
+import Ui.KeyLabel as KeyLabel
+import Ui.KeyPicker as KeyPicker
 import Ui.MasteryLabel as MasteryLabel
 
 
@@ -38,7 +42,7 @@ view session model =
                         ]
                     ]
                 , temporaryRangeRow model
-                , Maybe.map sectionForm model.sectionForm |> Maybe.withDefault (Html.text "")
+                , Maybe.map (sectionForm model) model.sectionForm |> Maybe.withDefault (Html.text "")
                 , Html.ul [ Attr.class "section-list" ] (List.map (sectionRow session model) (List.map (\section -> ( section, section.id == whole.id )) sections))
                 ]
 
@@ -52,6 +56,7 @@ temporaryRangeRow model =
         Just ( start, end ) ->
             Html.div [ Attr.class "temporary-range" ]
                 [ Html.span [] [ Html.text ("Selected measures " ++ String.fromInt start ++ "–" ++ String.fromInt end) ]
+                , KeyLabel.view Nothing (Piece.rangeKey model ( start, end ))
                 , Html.button [ Attr.class "button button-primary", Events.onClick SaveTemporaryPressed ] [ Html.text "Save as section" ]
                 , Html.button [ Attr.class "button button-quiet", Events.onClick TemporaryRangeCleared ] [ Html.text "Clear" ]
                 ]
@@ -83,7 +88,7 @@ sectionRow session model ( section, isWhole ) =
                     )
                 )
             ]
-            [ Html.span [ Attr.class "section-name" ] [ Html.text section.name ]
+            [ Html.span [ Attr.class "section-heading" ] [ Html.span [ Attr.class "section-name" ] [ Html.text section.name ], sectionKey model section ]
             , Html.span [ Attr.class "section-range" ] [ Html.text ("mm. " ++ String.fromInt section.startMeasure ++ "–" ++ String.fromInt section.endMeasure) ]
             ]
         , progressCells session attempts
@@ -101,6 +106,24 @@ sectionRow session model ( section, isWhole ) =
             )
         , if model.historySectionId == Just section.id then
             historyTable session attempts
+
+          else
+            Html.text ""
+        ]
+
+
+{-| The section's key, pointed out when it differs from the piece's.
+-}
+sectionKey : Model -> Section -> Html Msg
+sectionKey model section =
+    let
+        ( chosen, workedOut ) =
+            Piece.sectionKeySources model section
+    in
+    Html.span [ Attr.class "section-key" ]
+        [ KeyLabel.view chosen workedOut
+        , if PieceKeys.isKeyChange (Piece.pieceKey model) (Key.shown chosen workedOut) then
+            Html.span [ Attr.class "key-change" ] [ Html.text "Key change" ]
 
           else
             Html.text ""
@@ -152,16 +175,25 @@ historyRow session attempt =
         )
 
 
-sectionForm : Piece.SectionForm -> Html Msg
-sectionForm form =
+sectionForm : Model -> Piece.SectionForm -> Html Msg
+sectionForm model form =
     Html.form [ Attr.class "section-form", Events.onSubmit SectionFormSubmitted ]
         [ Html.label [] [ Html.text "Name", Html.input [ Attr.value form.name, Attr.placeholder "Optional, e.g. Second phrase", Events.onInput (\name -> SectionFormChanged { form | name = name }) ] [] ]
         , Html.label [] [ Html.text "From measure", Html.input [ Attr.type_ "number", Attr.value form.start, Events.onInput (\start -> SectionFormChanged { form | start = start }) ] [] ]
         , Html.label [] [ Html.text "To measure", Html.input [ Attr.type_ "number", Attr.value form.end, Events.onInput (\end -> SectionFormChanged { form | end = end }) ] [] ]
+        , KeyPicker.view "Key" (formRangeKey model form) form.chosenKey (\chosenKey -> SectionFormChanged { form | chosenKey = chosenKey })
         , Html.button [ Attr.class "button button-primary", Attr.type_ "submit" ] [ Html.text "Save" ]
         , Html.button [ Attr.class "button", Attr.type_ "button", Events.onClick SectionFormCancelled ] [ Html.text "Cancel" ]
         , form.error |> Maybe.map (\error -> Html.p [ Attr.class "form-error", Attr.attribute "role" "alert" ] [ Html.text error ]) |> Maybe.withDefault (Html.text "")
         ]
+
+
+{-| The key the app works out for the measures entered in the form, if they are numbers.
+-}
+formRangeKey : Model -> Piece.SectionForm -> Maybe Key.Key
+formRangeKey model form =
+    Maybe.map2 Tuple.pair (String.toInt (String.trim form.start)) (String.toInt (String.trim form.end))
+        |> Maybe.andThen (Piece.rangeKey model)
 
 
 shortHands : Hands -> String

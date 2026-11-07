@@ -11,15 +11,19 @@ import Json.Encode as Encode
 import Library.Section as Section
 import Page.Piece as Piece exposing (Activity(..), Model, Msg(..), RangePick(..), ScoreState(..))
 import Page.PieceHints as PieceHints
+import Page.PieceKeys as PieceKeys
 import Page.PieceSections as PieceSections
 import Practice.Engine as Engine
 import Score.Hand as Hand exposing (Hands(..))
+import Score.Key as Key
 import Score.Step as Step
 import Session exposing (Session)
 import Time
 import Ui.Aria as Aria
 import Ui.Format as Format
 import Ui.InstrumentBadge as InstrumentBadge
+import Ui.KeyLabel as KeyLabel
+import Ui.KeyPicker as KeyPicker
 import Ui.Keyboard as Keyboard
 import Ui.Note as Note
 
@@ -45,9 +49,36 @@ header session badge model =
         , Html.div [ Attr.class "piece-heading" ]
             [ Html.h1 [] [ Html.text model.piece.title ]
             , Html.p [ Attr.class "piece-composer" ] [ Html.text model.piece.composer ]
+            , pieceKeyLine model
             ]
         , InstrumentBadge.view BadgeMsg session.midi badge
         ]
+
+
+{-| The piece's key, and the means to choose another once the score has loaded.
+-}
+pieceKeyLine : Model -> Html Msg
+pieceKeyLine model =
+    Html.div [ Attr.class "piece-key" ]
+        (KeyLabel.view model.piece.chosenKey (PieceKeys.ofPiece model.keys)
+            :: (if isLoaded model.score then
+                    pieceKeyControls model
+
+                else
+                    []
+               )
+        )
+
+
+pieceKeyControls : Model -> List (Html Msg)
+pieceKeyControls model =
+    if model.pieceKeyPickerOpen then
+        [ KeyPicker.view "Key of the piece" (PieceKeys.ofPiece model.keys) model.piece.chosenKey PieceKeyChosen
+        , Html.button [ Attr.class "button button-quiet", Events.onClick PieceKeyPickerToggled ] [ Html.text "Done" ]
+        ]
+
+    else
+        [ Html.button [ Attr.class "button button-quiet", Events.onClick PieceKeyPickerToggled ] [ Html.text "Change key" ] ]
 
 
 
@@ -98,6 +129,7 @@ sectionsButton session model =
         ]
         [ Html.span [ Attr.class "sections-button-label" ] [ Html.text "Section" ]
         , Html.span [ Attr.class "sections-button-name" ] [ Html.text (currentSectionName session model) ]
+        , Piece.activeKey session model |> Maybe.map (\key -> Html.span [ Attr.class "sections-button-key" ] [ Html.text (Key.name key) ]) |> Maybe.withDefault (Html.text "")
         , Html.span [ Attr.attribute "aria-hidden" "true" ] [ Html.text "▾" ]
         ]
 

@@ -256,11 +256,7 @@ applyLibraryEffect effect ( model, cmd ) =
         Page.Library.RenamePiece { id, title, composer } ->
             case List.filter (\piece -> piece.id == id) model.session.data.pieces of
                 piece :: _ ->
-                    let
-                        renamed =
-                            { piece | title = String.trim title, composer = String.trim composer }
-                    in
-                    ( replacePiece renamed model, Cmd.batch [ cmd, Outgoing.putRecord Outgoing.Pieces (Piece.encode renamed) ] )
+                    savePiece { piece | title = String.trim title, composer = String.trim composer } ( model, cmd )
 
                 [] ->
                     ( model, cmd )
@@ -270,6 +266,11 @@ applyLibraryEffect effect ( model, cmd ) =
 
         Page.Library.BadgeChanged badgeMsg ->
             badgeChanged badgeMsg model |> Tuple.mapSecond (\changed -> Cmd.batch [ cmd, changed ])
+
+
+savePiece : Piece -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
+savePiece piece ( model, cmd ) =
+    ( replacePiece piece model, Cmd.batch [ cmd, Outgoing.putRecord Outgoing.Pieces (Piece.encode piece) ] )
 
 
 deletePiece : String -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
@@ -344,6 +345,9 @@ applyPieceEffect effect ( model, cmd ) =
 
         Page.Piece.UpdateSection section ->
             ( updateData (\data -> { data | sections = List.map (replaceIf section) data.sections }) model, Cmd.batch [ cmd, Outgoing.putRecord Outgoing.Sections (Section.encode section) ] )
+
+        Page.Piece.UpdatePiece piece ->
+            savePiece piece ( model, cmd )
 
         Page.Piece.DeleteSection sectionId ->
             let
