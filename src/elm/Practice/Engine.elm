@@ -1,7 +1,8 @@
-module Practice.Engine exposing (Engine, Event(..), Hint, Summary, Timing(..), accuracy, chordWindowMillis, currentStep, expire, forgetWrongNotes, hints, isFinished, jumpTo, noteOn, pendingMidis, playedMidis, start)
+module Practice.Engine exposing (Engine, Event(..), Hint, Summary, Timing(..), accuracy, chordWindowMillis, currentStep, expire, forgetWrongNotes, hints, isFinished, jumpTo, noteOff, noteOn, pendingMidis, playedMidis, start)
 
 {-| The state machine behind Practice mode. It waits at a step until every required key of the
-chosen hands has been pressed together, then moves to the next step that requires a key.
+chosen hands is down at once, or was let go only a moment before the last one was struck,
+then moves to the next step that requires a key.
 It knows nothing about MIDI devices, sound, or the screen; it reports what happened as an `Event`.
 -}
 
@@ -13,7 +14,8 @@ import Set exposing (Set)
 import Time
 
 
-{-| How close together, in milliseconds, the keys of a step must be struck to count as played together.
+{-| How long, in milliseconds, a key of a step still counts after it is let go, so that keys struck
+slightly apart still count as played together.
 -}
 chordWindowMillis : Int
 chordWindowMillis =
@@ -36,8 +38,7 @@ type alias State =
     , hands : Hands
     , position : Int
     , required : Set Int
-    , played : Dict Int Timing
-    , handsDone : List Hand
+    , played : Dict Int Press
     , wrongNear : { right : Int, left : Int }
     , correctCount : Int
     , wrongCount : Int
@@ -45,12 +46,20 @@ type alias State =
     }
 
 
-{-| When a key was struck. Keys without a time, such as taps on the on-screen keyboard,
+{-| When a key was struck or let go. Keys without a time, such as taps on the on-screen keyboard,
 stay counted until the step is complete, so that a chord can be tapped one key at a time.
 -}
 type Timing
     = Timed Time.Posix
     | Untimed
+
+
+{-| The state of a key of the current step that has been struck.
+-}
+type Press
+    = Held
+    | ReleasedAt Time.Posix
+    | Tapped
 
 
 type Event
@@ -92,7 +101,6 @@ start hands steps =
             , position = 0
             , required = Set.empty
             , played = Dict.empty
-            , handsDone = []
             , wrongNear = noWrongNotes
             , correctCount = 0
             , wrongCount = 0
@@ -124,6 +132,19 @@ noteOn timing midi (Engine state) =
         ( Engine (countWrongNote midi state), WrongNote midi )
 
 
+{-| Records that a key was let go. A key struck with a time keeps counting for `chordWindowMillis`
+after it is let go; a key struck without a time keeps counting until the step is complete.
+-}
+noteOff : Timing -> Int -> Engine -> Engine
+noteOff timing midi (Engine state) =
+    case ( timing, Dict.get midi state.played ) of
+        ( Timed time, Just Held ) ->
+            Engine { state | played = Dict.insert midi (ReleasedAt time) state.played }
+
+        _ ->
+            Engine state
+
+
 {-| Stops counting the wrong notes played at the current step towards a hint, so that hints go away
 and come back only after as many wrong notes as before. They still count against the accuracy.
 -}
@@ -132,7 +153,7 @@ forgetWrongNotes (Engine state) =
     Engine { state | wrongNear = noWrongNotes }
 
 
-{-| Forgets keys struck too long ago to form a chord with keys struck now.
+{-| Forgets keys let go too long ago to form a chord with keys struck now.
 -}
 expire : Time.Posix -> Engine -> Engine
 expire now (Engine state) =
@@ -149,24 +170,29 @@ expireBefore timing state =
             { state | played = Dict.filter (\_ struck -> isWithinWindow now struck) state.played }
 
 
-isWithinWindow : Time.Posix -> Timing -> Bool
-isWithinWindow now struck =
-    case struck of
-        Untimed ->
-            True
-
-        Timed time ->
+isWithinWindow : Time.Posix -> Press -> Bool
+isWithinWindow now press =
+    case press of
+        ReleasedAt time ->
             Time.posixToMillis now - Time.posixToMillis time <= chordWindowMillis
+
+        _ ->
+            True
 
 
 acceptNote : Timing -> Int -> State -> ( Engine, Event )
 acceptNote timing midi state =
     let
-        played =
-            { state | played = Dict.insert midi timing state.played }
+        press =
+            case timing of
+                Timed _ ->
+                    Held
+
+                Untimed ->
+                    Tapped
 
         accepted =
-            { played | handsDone = List.filter (\hand -> List.member hand played.handsDone || isHandComplete played hand) [ RightHand, LeftHand ] }
+            { state | played = Dict.insert midi press state.played }
     in
     if Dict.size accepted.played == Set.size accepted.required then
         advance { accepted | correctCount = accepted.correctCount + Set.size accepted.required }
@@ -257,7 +283,6 @@ at position state =
         | position = position
         , required = Array.get position state.steps |> Maybe.map (Step.requiredMidis state.hands >> Set.fromList) |> Maybe.withDefault Set.empty
         , played = Dict.empty
-        , handsDone = []
         , wrongNear = noWrongNotes
     }
 
@@ -335,13 +360,13 @@ playedMidis (Engine state) =
 {-| The keys to show the user for each hand that keeps missing the current step, given the keys
 held down right now. Each held key appears only on the hint of the hand it belongs to, so a chord
 held correctly by one hand is not shown as wrong for the other.
-A hand's hint goes away once that hand has played its keys together, even if the step is still
+A hand's hint is hidden while that hand's keys all count as played, even if the step is still
 waiting for the other hand.
 -}
 hints : List Int -> Engine -> List Hint
 hints heldMidis (Engine state) =
     [ ( RightHand, state.wrongNear.right ), ( LeftHand, state.wrongNear.left ) ]
-        |> List.filter (\( hand, wrongCount ) -> wrongCount >= wrongNotesBeforeHint && not (List.member hand state.handsDone))
+        |> List.filter (\( hand, wrongCount ) -> wrongCount >= wrongNotesBeforeHint && not (isHandComplete state hand))
         |> List.map (\( hand, _ ) -> hintFor hand heldMidis state)
 
 

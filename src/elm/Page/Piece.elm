@@ -1,4 +1,4 @@
-module Page.Piece exposing (Activity(..), CursorBox, Effect(..), Model, Msg(..), Practice, RangePick(..), ScoreInfo, ScoreState(..), SectionForm, activeRange, activeSectionId, init, onNoteOn, onPlaybackEnded, onPlaybackPosition, shownRange, update)
+module Page.Piece exposing (Activity(..), CursorBox, Effect(..), Model, Msg(..), Practice, RangePick(..), ScoreInfo, ScoreState(..), SectionForm, activeRange, activeSectionId, init, onNoteOff, onNoteOn, onPlaybackEnded, onPlaybackPosition, shownRange, update)
 
 {-| The state and behaviour of the score view: listening, practicing, sections, and the cursor.
 The rendering lives in `Page.PieceView`.
@@ -599,7 +599,7 @@ onNoteOn session timing midi model =
                     applyEvent session midi event { model | activity = Practicing { practice | engine = engine, keyPresses = keyPresses } } practice.startedAt
             in
             ( applied
-            , Cmd.batch [ cmd, expireChordLater timing event, Process.sleep hintIdleMillis |> Task.perform (\_ -> IdleTimeElapsed keyPresses) ]
+            , Cmd.batch [ cmd, Process.sleep hintIdleMillis |> Task.perform (\_ -> IdleTimeElapsed keyPresses) ]
             , effects
             )
 
@@ -607,18 +607,30 @@ onNoteOn session timing midi model =
             ( model, Cmd.none, [] )
 
 
-{-| Checks again once the chord window has passed, so that keys played too early lose their mark
-even if no other key is played.
+{-| Handles a key let go on the instrument or the on-screen keyboard.
 -}
-expireChordLater : Timing -> Engine.Event -> Cmd Msg
-expireChordLater timing event =
-    case ( timing, event ) of
-        ( Timed _, Engine.ChordInProgress ) ->
+onNoteOff : Timing -> Int -> Model -> ( Model, Cmd Msg, List Effect )
+onNoteOff timing midi model =
+    case model.activity of
+        Practicing practice ->
+            ( { model | activity = Practicing { practice | engine = Engine.noteOff timing midi practice.engine } }, expireChordLater timing, [] )
+
+        _ ->
+            ( model, Cmd.none, [] )
+
+
+{-| Checks again once the chord window has passed after a key is let go, so that the key loses its
+mark if the rest of the chord has not been played by then.
+-}
+expireChordLater : Timing -> Cmd Msg
+expireChordLater timing =
+    case timing of
+        Timed _ ->
             Process.sleep (toFloat (Engine.chordWindowMillis + 20))
                 |> Task.andThen (\_ -> Time.now)
                 |> Task.perform ChordWindowElapsed
 
-        _ ->
+        Untimed ->
             Cmd.none
 
 

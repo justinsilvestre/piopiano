@@ -72,7 +72,7 @@ export type Incoming =
   | { tag: "storage/error"; message: string }
   | ({ tag: "midi/state" } & MidiState)
   | { tag: "midi/noteOn"; midi: number; velocity: number; at: number }
-  | { tag: "midi/noteOff"; midi: number }
+  | { tag: "midi/noteOff"; midi: number; at: number }
   | { tag: "playback/position"; index: number }
   | { tag: "playback/ended" }
   | { tag: "files/scores"; files: PickedScore[] }

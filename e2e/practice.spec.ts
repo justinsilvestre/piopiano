@@ -89,6 +89,21 @@ test("a chord held correctly by one hand is not shown as wrong on the other hand
   await expect(leftHint.locator(".key-wrong")).toHaveCount(1);
 });
 
+test("a key held down while the rest of the chord comes late still counts", async ({
+  page,
+}) => {
+  await addLittleStudy(page);
+  await page.getByRole("link", { name: /Little Study/ }).click();
+  await page.getByRole("button", { name: "Practice", exact: true }).click();
+  await expect(page.getByText("Play: C3 C4")).toBeVisible();
+
+  await page.evaluate((note) => window.piopiano.noteOn(note), 48);
+  await page.waitForTimeout(500);
+  await play(page, 60);
+
+  await expect(page.getByText("Play: D4")).toBeVisible();
+});
+
 test("striking a held chord again while the other hand goes on is not a wrong note", async ({
   page,
 }) => {

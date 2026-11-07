@@ -146,31 +146,68 @@ suite =
                         |> Engine.noteOn (at 150) 64
                         |> Tuple.second
                         |> Expect.equal (Finished { accuracy = 1, wrongCount = 0, stepsCompleted = 1, hands = RightOnly })
-            , test "does not complete a chord whose keys arrive far apart" <|
+            , test "completes a chord whose first key is held however long before the rest" <|
                 \_ ->
                     Engine.start RightOnly handChord
                         |> Engine.noteOn (at 0) 60
                         |> Tuple.first
+                        |> Engine.noteOn (at 5000) 64
+                        |> Tuple.second
+                        |> Expect.equal (Finished { accuracy = 1, wrongCount = 0, stepsCompleted = 1, hands = RightOnly })
+            , test "completes a chord whose first key was let go just before the rest" <|
+                \_ ->
+                    Engine.start RightOnly handChord
+                        |> Engine.noteOn (at 0) 60
+                        |> Tuple.first
+                        |> Engine.noteOff (at 50) 60
+                        |> Engine.noteOn (at 200) 64
+                        |> Tuple.second
+                        |> Expect.equal (Finished { accuracy = 1, wrongCount = 0, stepsCompleted = 1, hands = RightOnly })
+            , test "does not complete a chord whose first key was let go long before the rest" <|
+                \_ ->
+                    Engine.start RightOnly handChord
+                        |> Engine.noteOn (at 0) 60
+                        |> Tuple.first
+                        |> Engine.noteOff (at 50) 60
                         |> Engine.noteOn (at 500) 64
                         |> Tuple.second
                         |> Expect.equal ChordInProgress
-            , test "waits again for a key played too long before the rest" <|
+            , test "waits again for a key let go too long before the rest" <|
                 \_ ->
                     Engine.start RightOnly handChord
                         |> Engine.noteOn (at 0) 60
                         |> Tuple.first
+                        |> Engine.noteOff (at 50) 60
                         |> Engine.noteOn (at 500) 64
                         |> Tuple.first
                         |> Engine.pendingMidis
                         |> Expect.equal [ 60 ]
-            , test "forgets keys once the window has passed" <|
+            , test "keeps a held key however long ago it was struck" <|
                 \_ ->
                     Engine.start RightOnly handChord
                         |> Engine.noteOn (at 0) 60
                         |> Tuple.first
+                        |> Engine.expire (Time.millisToPosix 5000)
+                        |> Engine.playedMidis
+                        |> Expect.equal [ 60 ]
+            , test "forgets a key once the window has passed after it was let go" <|
+                \_ ->
+                    Engine.start RightOnly handChord
+                        |> Engine.noteOn (at 0) 60
+                        |> Tuple.first
+                        |> Engine.noteOff (at 50) 60
                         |> Engine.expire (Time.millisToPosix 500)
                         |> Engine.playedMidis
                         |> Expect.equal []
+            , test "keeps a key let go within the window" <|
+                \_ ->
+                    Engine.start RightOnly handChord
+                        |> Engine.noteOn (at 0) 60
+                        |> Tuple.first
+                        |> Engine.noteOff (at 400) 60
+                        |> Engine.expire (Time.millisToPosix 500)
+                        |> Engine.playedMidis
+                        |> Expect.equal [ 60 ]
             , test "keeps untimed keys however long ago they were played" <|
                 \_ ->
                     Engine.start RightOnly handChord
@@ -179,11 +216,21 @@ suite =
                         |> Engine.expire (Time.millisToPosix 500)
                         |> Engine.playedMidis
                         |> Expect.equal [ 60 ]
+            , test "keeps untimed keys after they are let go" <|
+                \_ ->
+                    Engine.start RightOnly handChord
+                        |> Engine.noteOn Untimed 60
+                        |> Tuple.first
+                        |> Engine.noteOff (at 0) 60
+                        |> Engine.expire (Time.millisToPosix 500)
+                        |> Engine.playedMidis
+                        |> Expect.equal [ 60 ]
             , test "requires the notes of both hands at a step to be played together" <|
                 \_ ->
                     Engine.start Both twoSteps
                         |> Engine.noteOn (at 0) 60
                         |> Tuple.first
+                        |> Engine.noteOff (at 50) 60
                         |> Engine.noteOn (at 500) 48
                         |> Tuple.second
                         |> Expect.equal ChordInProgress
@@ -194,6 +241,7 @@ suite =
                         |> Tuple.first
                         |> Engine.noteOn (at 0) 60
                         |> Tuple.first
+                        |> Engine.noteOff (at 50) 60
                         |> Engine.noteOn (at 500) 64
                         |> Tuple.first
                         |> Engine.noteOn (at 550) 60
@@ -273,7 +321,7 @@ suite =
                         |> Tuple.first
                         |> Engine.hints []
                         |> Expect.equal []
-            , test "keeps a hand's hint hidden after that hand's keys have timed out" <|
+            , test "keeps a hand's hint hidden while that hand holds its keys" <|
                 \_ ->
                     Engine.start Both twoSteps
                         |> Engine.noteOn Untimed 47
@@ -282,9 +330,23 @@ suite =
                         |> Tuple.first
                         |> Engine.noteOn (at 0) 48
                         |> Tuple.first
-                        |> Engine.expire (Time.millisToPosix 500)
+                        |> Engine.expire (Time.millisToPosix 5000)
                         |> Engine.hints []
                         |> Expect.equal []
+            , test "shows a hand's hint again after that hand's keys were let go too long ago" <|
+                \_ ->
+                    Engine.start Both twoSteps
+                        |> Engine.noteOn Untimed 47
+                        |> Tuple.first
+                        |> Engine.noteOn Untimed 46
+                        |> Tuple.first
+                        |> Engine.noteOn (at 0) 48
+                        |> Tuple.first
+                        |> Engine.noteOff (at 50) 48
+                        |> Engine.expire (Time.millisToPosix 500)
+                        |> Engine.hints []
+                        |> List.map .hand
+                        |> Expect.equal [ LeftHand ]
             , test "drops the hints once the wrong notes are forgotten" <|
                 \_ ->
                     Engine.start Both twoSteps

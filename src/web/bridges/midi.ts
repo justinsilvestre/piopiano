@@ -56,7 +56,7 @@ export function createMidiBridge(
         at: Date.now(),
       });
     if (event?.kind === "noteOff")
-      emit({ tag: "midi/noteOff", midi: event.midi });
+      emit({ tag: "midi/noteOff", midi: event.midi, at: Date.now() });
   };
 
   backend

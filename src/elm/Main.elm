@@ -392,7 +392,11 @@ applyPieceEffect effect ( model, cmd ) =
             ( pressed, Cmd.batch [ cmd, pressedCmd ] )
 
         Page.Piece.KeyReleased midi ->
-            ( keyReleased midi model, cmd )
+            let
+                ( released, releasedCmd ) =
+                    keyReleased Untimed midi model
+            in
+            ( released, Cmd.batch [ cmd, releasedCmd ] )
 
         Page.Piece.BadgeChanged badgeMsg ->
             badgeChanged badgeMsg model |> Tuple.mapSecond (\changed -> Cmd.batch [ cmd, changed ])
@@ -440,8 +444,8 @@ handleEvent event model =
         Incoming.MidiNoteOn midi at ->
             keyPressed (Timed at) midi model
 
-        Incoming.MidiNoteOff midi ->
-            ( keyReleased midi model, Cmd.none )
+        Incoming.MidiNoteOff midi at ->
+            keyReleased (Timed at) midi model
 
         Incoming.PlaybackPosition index ->
             ( mapPiece (Page.Piece.onPlaybackPosition index) model, Cmd.none )
@@ -529,9 +533,10 @@ keyPressed timing midi model =
         |> withPiece (Page.Piece.onNoteOn model.session timing midi)
 
 
-keyReleased : Int -> Model -> Model
-keyReleased midi =
-    updateSession (\session -> { session | heldKeys = List.filter ((/=) midi) session.heldKeys })
+keyReleased : Timing -> Int -> Model -> ( Model, Cmd Msg )
+keyReleased timing midi model =
+    updateSession (\session -> { session | heldKeys = List.filter ((/=) midi) session.heldKeys }) model
+        |> withPiece (Page.Piece.onNoteOff timing midi)
 
 
 addPieces : List Incoming.PickedScore -> Model -> ( Model, Cmd Msg )
