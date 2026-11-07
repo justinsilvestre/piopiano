@@ -4,12 +4,13 @@ module Fixtures exposing (chord, lasting, note, rest, step, tied)
 -}
 
 import Score.Hand exposing (Hand)
+import Score.KeySignature as KeySignature
 import Score.Step exposing (Note, Step)
 
 
 step : Int -> Float -> List Note -> Step
 step index timestamp notes =
-    { index = index, measureNumber = 1 + index // 4, timestamp = timestamp, measureStart = toFloat (floor timestamp), beatLength = 0.25, bpm = 120, notes = notes }
+    { index = index, measureNumber = 1 + index // 4, timestamp = timestamp, measureStart = toFloat (floor timestamp), beatLength = 0.25, bpm = 120, keySignature = KeySignature.none, notes = notes }
 
 
 rest : Int -> Float -> Step

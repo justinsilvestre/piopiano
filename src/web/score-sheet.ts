@@ -2,6 +2,8 @@ import {
   type Cursor,
   type GraphicalMeasure,
   type GraphicalNote,
+  KeyEnum,
+  type KeyInstruction,
   MusicPartManagerIterator,
   type Note,
   OpenSheetMusicDisplay,
@@ -33,8 +35,11 @@ type Step = {
   measureStart: number;
   beatLength: number;
   bpm: number;
+  keySignature: KeySignature;
   notes: StepNote[];
 };
+/** The key signature in effect, as sharps (positive) or flats (negative), and the mode when the score states one. */
+type KeySignature = { fifths: number; mode: string | null };
 /** The vertical extent of one line of music, in pixels from the top of the element. */
 type SystemBox = { top: number; bottom: number };
 type Marks = { correct: number[]; wrong: number | null };
@@ -464,15 +469,20 @@ export function extractSteps(osmd: OpenSheetMusicDisplay): Step[] {
   const staffIds = new Set(
     instrument?.Staves.map((staff) => staff.idInMusicSheet) ?? [],
   );
+  const firstStaff = instrument?.Staves[0];
+  const firstStaffIndex = firstStaff ? sheet.Staves.indexOf(firstStaff) : -1;
   const iterator = new MusicPartManagerIterator(sheet);
   const steps: Step[] = [];
   let index = 0;
+  let keySignature: KeySignature = { fifths: 0, mode: null };
   while (!iterator.EndReached) {
     const bpm =
       iterator.CurrentBpm > 0
         ? iterator.CurrentBpm
         : sheet.DefaultStartTempoInBpm || DEFAULT_BPM;
     const measure = iterator.CurrentMeasure;
+    const keyInstruction = measure.getKeyInstruction(firstStaffIndex);
+    if (keyInstruction) keySignature = keySignatureOf(keyInstruction);
     steps.push({
       index,
       measureNumber: measure.MeasureNumber,
@@ -480,6 +490,7 @@ export function extractSteps(osmd: OpenSheetMusicDisplay): Step[] {
       measureStart: measure.AbsoluteTimestamp.RealValue,
       beatLength: 1 / (measure.ActiveTimeSignature?.Denominator || 4),
       bpm,
+      keySignature,
       notes: iterator.CurrentVoiceEntries.flatMap((entry) =>
         notesOf(entry, staffIds, rightStaffId),
       ),
@@ -488,6 +499,14 @@ export function extractSteps(osmd: OpenSheetMusicDisplay): Step[] {
     index += 1;
   }
   return steps;
+}
+
+export function keySignatureOf(instruction: KeyInstruction): KeySignature {
+  const mode = instruction.Mode;
+  return {
+    fifths: instruction.Key,
+    mode: mode === KeyEnum.none ? null : KeyEnum[mode],
+  };
 }
 
 function notesOf(

@@ -3,6 +3,7 @@ module Score.ScheduleTest exposing (suite)
 import Expect
 import Fixtures exposing (note, rest, step, tied)
 import Score.Hand exposing (Hand(..), Hands(..))
+import Score.KeySignature as KeySignature
 import Score.Schedule as Schedule
 import Score.Step exposing (Step)
 import Test exposing (Test, describe, test)
@@ -52,7 +53,7 @@ suite =
                         |> Expect.equal [ 0, 1, 2 ]
             , test "falls back to a default tempo when the score has none" <|
                 \_ ->
-                    Schedule.build { hands = Both, tempoPercent = 100 } [ { index = 0, measureNumber = 1, timestamp = 0, measureStart = 0, beatLength = 0.25, bpm = 0, notes = [ note RightHand 60 ] }, step 1 0.25 [] ]
+                    Schedule.build { hands = Both, tempoPercent = 100 } [ { index = 0, measureNumber = 1, timestamp = 0, measureStart = 0, beatLength = 0.25, bpm = 0, keySignature = KeySignature.none, notes = [ note RightHand 60 ] }, step 1 0.25 [] ]
                         |> List.map .atSeconds
                         |> Expect.equal [ 0, 0.5 ]
             ]

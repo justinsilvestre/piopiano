@@ -6,11 +6,12 @@ Step `n` corresponds to the renderer's cursor after `n` advances, so the two nev
 
 import Json.Decode as Decode exposing (Decoder)
 import Score.Hand as Hand exposing (Hand, Hands)
+import Score.KeySignature as KeySignature exposing (KeySignature)
 
 
 {-| A moment in the score. Positions and lengths are in whole notes: `timestamp` is where the step
 begins, `measureStart` where its measure begins, and `beatLength` the length of one beat in that
-measure's time signature.
+measure's time signature. `keySignature` is the key signature in effect at the step.
 -}
 type alias Step =
     { index : Int
@@ -19,6 +20,7 @@ type alias Step =
     , measureStart : Float
     , beatLength : Float
     , bpm : Float
+    , keySignature : KeySignature
     , notes : List Note
     }
 
@@ -62,13 +64,14 @@ listDecoder =
 
 decoder : Decoder Step
 decoder =
-    Decode.map7 Step
+    Decode.map8 Step
         (Decode.field "index" Decode.int)
         (Decode.field "measureNumber" Decode.int)
         (Decode.field "timestamp" Decode.float)
         (Decode.field "measureStart" Decode.float)
         (Decode.field "beatLength" Decode.float)
         (Decode.field "bpm" Decode.float)
+        (Decode.field "keySignature" KeySignature.decoder)
         (Decode.field "notes" (Decode.list noteDecoder))
 
 
