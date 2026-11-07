@@ -6,6 +6,7 @@ worked out once rather than every time the page is drawn.
 
 import Dict exposing (Dict)
 import Score.Key as Key exposing (Key)
+import Score.KeyFinding as KeyFinding
 import Score.Step as Step exposing (Step)
 
 
@@ -25,7 +26,7 @@ empty =
 -}
 workOut : List Step -> List ( Int, Int ) -> WorkedOutKeys
 workOut steps ranges =
-    remember steps ranges (WorkedOutKeys { piece = Key.ofPiece steps, ranges = Dict.empty })
+    remember steps ranges (WorkedOutKeys { piece = KeyFinding.ofPiece steps, ranges = Dict.empty })
 
 
 {-| Works out the keys of any of the given ranges that have not been worked out yet.
@@ -63,7 +64,7 @@ ofRange steps range (WorkedOutKeys keys) =
 
 keyOfRange : List Step -> ( Int, Int ) -> Maybe Key
 keyOfRange steps ( first, last ) =
-    Key.ofSteps (Step.inMeasures first last steps)
+    KeyFinding.ofSteps (Step.inMeasures first last steps)
 
 
 {-| Whether a section's key differs from the piece's. When either has no key, there is no change to point out.

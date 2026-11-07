@@ -4,7 +4,8 @@ import Expect
 import Fixtures exposing (note, step)
 import Page.PieceKeys as PieceKeys
 import Score.Hand exposing (Hand(..))
-import Score.Key as Key exposing (Key, Letter(..))
+import Score.Key exposing (Key, Letter(..))
+import Score.KeyFinding as KeyFinding
 import Score.KeySignature exposing (Mode(..))
 import Score.Step as Step exposing (Step)
 import Test exposing (Test, describe, test)
@@ -28,18 +29,18 @@ suite =
                 \_ ->
                     PieceKeys.workOut steps [ ( 2, 3 ) ]
                         |> PieceKeys.ofRange steps ( 2, 3 )
-                        |> Expect.equal (Key.ofSteps (Step.inMeasures 2 3 steps))
+                        |> Expect.equal (KeyFinding.ofSteps (Step.inMeasures 2 3 steps))
             , test "works out the key of a range it has not remembered" <|
                 \_ ->
                     PieceKeys.ofRange steps ( 1, 2 ) PieceKeys.empty
-                        |> Expect.equal (Key.ofSteps (Step.inMeasures 1 2 steps))
+                        |> Expect.equal (KeyFinding.ofSteps (Step.inMeasures 1 2 steps))
             ]
         , describe "ofPiece"
             [ test "gives the key worked out for the whole piece" <|
                 \_ ->
                     PieceKeys.workOut steps []
                         |> PieceKeys.ofPiece
-                        |> Expect.equal (Key.ofPiece steps)
+                        |> Expect.equal (KeyFinding.ofPiece steps)
             ]
         , describe "isKeyChange"
             [ test "is true for a section in another key" <|
