@@ -1,22 +1,56 @@
+import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 
-/** Replaces Web MIDI with a fake whose inputs the test can connect, so that device handling can be tested without hardware. */
+const fixture = path.join(
+  import.meta.dirname,
+  "fixtures",
+  "little-study.musicxml",
+);
+
+/**
+ * Replaces Web MIDI with a fake whose inputs the test can connect, so that device handling can be tested without hardware.
+ * Each input has a matching output, which records the messages sent to it.
+ */
 async function fakeMidi(page: Page, initialInputs: string[]) {
   await page.addInitScript((names: string[]) => {
     const inputs = new Map<string, { id: string; name: string }>();
+    const outputs = new Map<
+      string,
+      { id: string; name: string; send(bytes: number[]): void }
+    >();
+    const sent: { outputId: string; bytes: number[] }[] = [];
     const access = {
       inputs,
-      outputs: new Map(),
+      outputs,
       onstatechange: null as null | (() => void),
     };
     const connect = (name: string) => {
-      inputs.set(`id-${name}`, { id: `id-${name}`, name });
+      const id = `id-${name}`;
+      inputs.set(id, { id, name });
+      outputs.set(id, {
+        id,
+        name,
+        send: (bytes) => sent.push({ outputId: id, bytes: [...bytes] }),
+      });
       access.onstatechange?.();
     };
     for (const name of names) connect(name);
     Object.assign(navigator, { requestMIDIAccess: async () => access });
-    Object.assign(window, { fakeMidi: { connect } });
+    Object.assign(window, { fakeMidi: { connect, sent } });
   }, initialInputs);
+}
+
+/** The note-on messages the fake has sent to its outputs, as MIDI note numbers. */
+async function notesSent(page: Page) {
+  return page.evaluate(() =>
+    (
+      window as unknown as {
+        fakeMidi: { sent: { bytes: number[] }[] };
+      }
+    ).fakeMidi.sent
+      .filter(({ bytes }) => (bytes[0] ?? 0) >> 4 === 0x9)
+      .map(({ bytes }) => bytes[1]),
+  );
 }
 
 async function connect(page: Page, name: string) {
@@ -62,4 +96,56 @@ test("the instrument menu closes on a click elsewhere", async ({ page }) => {
   await page.locator(".instrument-status").click();
   await page.getByRole("heading", { name: "Library" }).click();
   await expect(page.locator(".instrument-menu")).toHaveCount(0);
+});
+
+test("the instrument menu stays open while keyboard focus moves within it", async ({
+  page,
+}) => {
+  await fakeMidi(page, ["Stage Piano"]);
+  await page.goto("/");
+  await page.locator(".instrument-status").focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".instrument-menu")).toHaveCount(1);
+});
+
+test("the instrument menu closes when keyboard focus leaves it", async ({
+  page,
+}) => {
+  await fakeMidi(page, ["Stage Piano"]);
+  await page.goto("/");
+  await page.locator(".instrument-status").focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("link", { name: "Instrument settings" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".instrument-menu")).toHaveCount(0);
+});
+
+test("the instrument menu stays open after a click on its text", async ({
+  page,
+}) => {
+  await fakeMidi(page, []);
+  await page.goto("/");
+  await page.locator(".instrument-status").click();
+  await page.getByText("No MIDI input is connected.").click();
+  await expect(page.locator(".instrument-menu")).toHaveCount(1);
+});
+
+test("the notes the user plays while practicing sound on the chosen MIDI output", async ({
+  page,
+}) => {
+  await fakeMidi(page, ["Stage Piano"]);
+  await page.goto("/");
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Add your first piece" }).click();
+  await (await chooser).setFiles(fixture);
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByLabel("Sound output").selectOption("Stage Piano");
+  await page.getByLabel("Sound the notes I play while practicing").check();
+  await page.getByRole("link", { name: "← Library" }).click();
+  await page.getByRole("link", { name: /Little Study/ }).click();
+  await page.getByRole("button", { name: "Practice", exact: true }).click();
+  await page.evaluate(() => window.piopiano.noteOn(60));
+
+  await expect.poll(() => notesSent(page)).toContain(60);
 });
