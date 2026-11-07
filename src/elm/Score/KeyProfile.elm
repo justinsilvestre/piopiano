@@ -1,4 +1,4 @@
-module Score.KeyProfile exposing (KeyProfile, aardenEssen, correlation, rotated)
+module Score.KeyProfile exposing (KeyProfile, bellmanBudge, correlation, rotated)
 
 {-| Reference distributions of the twelve pitch classes in major and minor keys,
 and how closely a measured distribution matches one.
@@ -15,14 +15,14 @@ type alias KeyProfile =
     }
 
 
-{-| The Aarden–Essen profiles, derived from folk melodies in the Essen collection.
-Values are from the `AardenEssen` class in music21's `music21/analysis/discrete.py`,
-which takes them from <https://extras.humdrum.org/man/keycor/>.
+{-| The Bellman–Budge profiles, measured from chords in classical music, which confuse neighbouring keys less
+than profiles derived from melodies do. Values are from the `BellmanBudge` class in music21's
+`music21/analysis/discrete.py`, which takes them from <https://extras.humdrum.org/man/keycor/>.
 -}
-aardenEssen : KeyProfile
-aardenEssen =
-    { major = [ 17.7661, 0.145624, 14.9265, 0.160186, 19.8049, 11.3587, 0.291248, 22.062, 0.145624, 8.15494, 0.232998, 4.95122 ]
-    , minor = [ 18.2648, 0.737619, 14.0499, 16.8599, 0.702494, 14.4362, 0.702494, 18.6161, 4.56621, 1.93186, 7.37619, 1.75623 ]
+bellmanBudge : KeyProfile
+bellmanBudge =
+    { major = [ 16.8, 0.86, 12.95, 1.41, 13.49, 11.93, 1.25, 20.28, 1.8, 8.04, 0.62, 10.57 ]
+    , minor = [ 18.16, 0.69, 12.99, 13.34, 1.07, 11.15, 1.38, 21.07, 7.49, 1.53, 0.92, 10.21 ]
     }
 
 

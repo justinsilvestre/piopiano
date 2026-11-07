@@ -45,10 +45,11 @@ ofPiece steps =
 
 
 {-| The reference distributions that measured pitch classes are compared with.
+Bellman–Budge is used rather than Aarden–Essen, whose minor profile often mistakes a major key for its relative minor.
 -}
 profile : KeyProfile
 profile =
-    KeyProfile.aardenEssen
+    KeyProfile.bellmanBudge
 
 
 {-| How much is added to the correlation of the two keys that match the key signature in effect.
