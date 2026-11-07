@@ -40,6 +40,8 @@ npm run format      # fix formatting
 
 Lefthook runs the formatters on staged files before each commit. GitHub Actions runs every check on push.
 
+The end-to-end tests also check the keys the app works out against reference scores whose keys are known, listed in `e2e/key-reference.json`. The scores themselves are not in the repository; put each one at `e2e/reference-scores/<folder>/score.mxl` to include it, and the tests for missing scores are skipped.
+
 ## Build
 
 ```bash

@@ -1,0 +1,28 @@
+# Keys
+
+The key of a piece or section is the scale and central note its music is built around, such as G major or E minor. The app works out each key from the notes and the key signature, and the user can correct it.
+
+A user,
+
+- when they open a piece,
+  - [x] sees the piece's key with the title and composer above the score.
+- when they are in the score view,
+  - [x] sees the selected section's key next to its name in the toolbar.
+- when they open the list of sections,
+  - [x] sees each section's key beside its name.
+  - [x] sees the section covering the whole piece show the piece's key.
+- when a section is in a different key from the piece,
+  - [x] sees that section's key set apart from the others in the list, so that changes of key are easy to spot.
+- when they select two measures on the score,
+  - [x] sees the key of the temporary section between them.
+- when the app cannot tell the key of a piece or section, for example because the music has no clear central note or the section is only a few beats long,
+  - [x] sees no key rather than a guess.
+- when they choose to change the key of a piece or section,
+  - [x] can pick any major or minor key, or no key at all, and sees their choice shown from then on.
+  - [x] sees that the key is their own choice rather than one the app worked out.
+- when they choose to reset a key they changed,
+  - [x] sees the key the app works out again.
+- when they change the range of a section whose key they have not changed,
+  - [x] sees the key worked out again for the new range.
+- when they change the range of a section whose key they changed,
+  - [x] still sees the key they chose.

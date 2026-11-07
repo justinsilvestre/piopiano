@@ -30,7 +30,7 @@ One `Browser.application` with URL routing (`/`, `/piece/:id`, `/settings`). The
 
 Modules are grouped by domain rather than by layer:
 
-- `Score.*`: the step model and operations on it (hand filtering, section slicing, playback scheduling).
+- `Score.*`: the step model and operations on it (hand filtering, section slicing, playback scheduling, key finding).
 - `Practice.*`: the pure state machine for Practice mode. It receives steps and played notes and produces the next state and any effects (advance, flag wrong note, finished). It has no knowledge of MIDI, audio, or the DOM.
 - `Progress.*`: attempts, their storage shape, and mastery calculations.
 - `Library.*`, `Section.*`, `Settings.*`: the persistent user data and its JSON codecs.
@@ -54,14 +54,14 @@ Elm sends every message through one outgoing port and receives every event throu
 
 Persistent records, all with string ids (UUIDs) so that merging bundles from different devices never collides:
 
-- `Piece { id, title, composer, fileName, musicXml, addedAt, lastOpenedAt }`
-- `Section { id, pieceId, name, startMeasure, endMeasure, createdAt, updatedAt }`
+- `Piece { id, title, composer, fileName, musicXml, chosenKey, addedAt, lastOpenedAt }`
+- `Section { id, pieceId, name, startMeasure, endMeasure, chosenKey, createdAt, updatedAt }`, where `chosenKey` in both is the key the user picked, or their choice of no key, and is absent when the app's own key is shown. Records from older bundles have no `chosenKey` and decode as absent.
 - `Attempt { id, pieceId, sectionId, mode, hands, tempoPercent, accuracy, wrongNotes, stepsPlayed, startedAt, durationMs }`
 - `Settings { soundOutput, preferredInputs, hearOwnNotes, appearance }`, where `preferredInputs` lists the names of MIDI inputs the user has chosen, most recent first. Names are used rather than ids because Web MIDI port ids are not guaranteed to stay the same between sessions or browsers.
 
 A bundle is `{ formatVersion, exportedAt, pieces, sections, attempts, settings }`. Import merges by id: a record with an id already present replaces it if newer, judged by `lastOpenedAt` for pieces and `updatedAt` for sections; attempts are merged as a set by id.
 
-Scores are stored as the original MusicXML text (decompressed from `.mxl` if needed). The step model is not stored; it is recomputed from the score when the piece is opened.
+Scores are stored as the original MusicXML text (decompressed from `.mxl` if needed). The step model is not stored; it is recomputed from the score when the piece is opened. Keys are not stored either: they are worked out from the step model, and only a key the user chose is kept.
 
 ## Mobile plan
 

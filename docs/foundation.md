@@ -28,6 +28,8 @@ From the score the user chooses a **mode**. In _Listen_ mode the app plays the p
 
 Most pieces are too long to practice in one go, so the user divides them into **sections**: named ranges of measures, from a single bar to a whole movement. Listening and practicing then cover just the selected section. Every piece also has an implicit section covering all of it.
 
+Each piece and each section has a **key**, such as G major or E minor: the scale and central note its music is built around. The app works out the key from the notes and the key signature, so the user can see at a glance where a piece changes key, and the user can correct a key the app got wrong. Showing the chords and their place in the key as the music goes along, a kind of harmonic analysis, is planned to build on this.
+
 Each run through a section in Practice or Play mode is an **attempt**, recorded with the hands used, the tempo, the accuracy achieved, and when it happened. Together, the attempts for a section or a piece make up its **progress**: best accuracy, recent accuracy, how recently it was practiced, and how much time has gone into it.
 
 The user plays on an **instrument**, the MIDI keyboard connected to the device. The instrument can also serve as the sound source for playback, so that the piano itself plays the piece.

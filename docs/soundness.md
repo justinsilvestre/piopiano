@@ -24,6 +24,17 @@ These are the qualities that make the features feel right, beyond doing what the
 - [ ] In a score with several parts (for example piano and voice), the user can choose which part is the piano part to practice; by default it is the first part with two staves.
 - [x] Hands are assigned by staff: the top staff of the piano part is the right hand and the lower staff the left hand, and a note moved to the other staff by cross-staff notation follows the staff it is written on.
 
+## Keys
+
+- [x] The key signature makes its two keys (a major key and its relative minor, such as G major and E minor for one sharp) the likeliest, but does not decide on its own. A piece written with a signature that does not match its key, such as a Baroque piece in G minor written with one flat, still gets its actual key.
+- [x] When the score states the mode of its opening key signature (major, minor, or a church mode such as Dorian), the piece's key is taken from the score as written.
+- [x] A key is spelled to match the key signature, so a piece with six sharps is in F♯ major, not G♭ major. Without a matching signature, the spelling with fewer sharps or flats is used.
+- [x] Notes count towards the key in proportion to how long they sound, so a long held note weighs more than a quick passing note. Tied notes count once, for their combined length. **(technical)**
+- [x] A passage in another key in the middle of a piece does not change the piece's key. The piece's key is the one it begins and ends in, when those agree.
+- [x] A section's key that differs from the piece's is set apart by text or shape as well as color.
+- [ ] Working out keys does not noticeably delay opening a piece, selecting measures, or saving a section.
+- [x] On a reference set of scores whose keys are known, the app finds the right key for at least 95% of pieces, and shows a wrong key, rather than no key, for at most 2% of them. **(technical)**
+
 ## Data safety
 
 - [ ] Every change to the library, sections, progress, or settings is written to storage before the UI confirms it, so closing the tab at any time loses nothing. **(technical)**
