@@ -12,6 +12,7 @@ import Progress.Mastery as Mastery
 import Session exposing (Session)
 import Ui.Format as Format
 import Ui.InstrumentBadge as InstrumentBadge
+import Ui.MasteryLabel as MasteryLabel
 
 
 type alias Model =
@@ -154,7 +155,7 @@ pieceSummary session model piece =
         , Html.span [ Attr.class "piece-composer" ] [ Html.text piece.composer ]
         ]
     , Html.span [ Attr.class "piece-progress" ]
-        [ Html.span [ Attr.class ("mastery mastery-" ++ masteryClass (Mastery.level attempts)) ] [ Html.text (Mastery.label (Mastery.level attempts)) ]
+        [ MasteryLabel.view attempts
         , Html.span [ Attr.class "piece-time" ] [ Html.text (Format.duration (Mastery.totalDurationMs attempts)) ]
         ]
     , pieceActions model piece
@@ -185,19 +186,3 @@ renameForm form =
         , Html.button [ Attr.class "button button-primary", Attr.type_ "submit" ] [ Html.text "Save" ]
         , Html.button [ Attr.class "button", Attr.type_ "button", Events.onClick RenameCancelled ] [ Html.text "Cancel" ]
         ]
-
-
-masteryClass : Mastery.Level -> String
-masteryClass level =
-    case level of
-        Mastery.NotPracticed ->
-            "none"
-
-        Mastery.Learning ->
-            "learning"
-
-        Mastery.Competent ->
-            "competent"
-
-        Mastery.Mastered ->
-            "mastered"

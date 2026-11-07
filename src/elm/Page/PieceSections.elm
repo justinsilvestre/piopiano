@@ -14,6 +14,7 @@ import Score.Hand as Hand exposing (Hands(..))
 import Session exposing (Session)
 import Ui.Aria as Aria
 import Ui.Format as Format
+import Ui.MasteryLabel as MasteryLabel
 
 
 view : Session -> Model -> Html Msg
@@ -109,7 +110,7 @@ sectionRow session model ( section, isWhole ) =
 progressCells : Session -> List Attempt -> Html msg
 progressCells session attempts =
     Html.span [ Attr.class "progress-cells" ]
-        (Html.span [ Attr.class ("mastery mastery-" ++ masteryClass (Mastery.level attempts)) ] [ Html.text (Mastery.label (Mastery.level attempts)) ]
+        (MasteryLabel.view attempts
             :: List.map (handsCell session attempts) [ LeftOnly, Both, RightOnly ]
         )
 
@@ -174,19 +175,3 @@ shortHands hands =
 
         RightOnly ->
             "RH"
-
-
-masteryClass : Mastery.Level -> String
-masteryClass level =
-    case level of
-        Mastery.NotPracticed ->
-            "none"
-
-        Mastery.Learning ->
-            "learning"
-
-        Mastery.Competent ->
-            "competent"
-
-        Mastery.Mastered ->
-            "mastered"
