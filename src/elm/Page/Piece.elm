@@ -1,4 +1,4 @@
-module Page.Piece exposing (Activity(..), CursorBox, Effect(..), Model, Msg(..), Practice, RangePick(..), ScoreInfo, ScoreState(..), SectionForm, activeRange, activeSectionId, init, onNoteOff, onNoteOn, onPlaybackEnded, onPlaybackPosition, shownRange, update)
+module Page.Piece exposing (Activity(..), CursorBox, Effect(..), Model, Msg(..), Practice, RangePick(..), ScoreInfo, ScoreState(..), SectionForm, activeKey, activeRange, activeSectionId, init, onNoteOff, onNoteOn, onPlaybackEnded, onPlaybackPosition, pieceKey, rangeKey, sectionKeySources, shownRange, update)
 
 {-| The state and behaviour of the score view: listening, practicing, sections, and the cursor.
 The rendering lives in `Page.PieceView`.
@@ -8,10 +8,12 @@ import Bridge.Outgoing as Outgoing
 import Library.Piece exposing (Piece)
 import Library.Section as Section exposing (Section)
 import List.Extra
+import Page.PieceKeys as PieceKeys exposing (WorkedOutKeys)
 import Practice.Engine as Engine exposing (Engine, Timing(..))
 import Process
 import Progress.Attempt exposing (Attempt, Mode(..))
 import Score.Hand as Hand exposing (Hands(..))
+import Score.Key as Key exposing (ChosenKey, Key)
 import Score.Schedule as Schedule exposing (ScheduledNote)
 import Score.Step as Step exposing (Step)
 import Session exposing (Session)
@@ -30,6 +32,8 @@ hintIdleMillis =
 type alias Model =
     { piece : Piece
     , score : ScoreState
+    , keys : WorkedOutKeys
+    , pieceKeyPickerOpen : Bool
     , cursor : Int
     , zoomPercent : Int
     , hands : Hands
@@ -100,6 +104,7 @@ type alias SectionForm =
     , name : String
     , start : String
     , end : String
+    , chosenKey : Maybe ChosenKey
     , error : Maybe String
     }
 
@@ -127,6 +132,8 @@ type Msg
     | SectionFormSubmitted
     | SectionFormCancelled
     | DeleteSectionPressed String
+    | PieceKeyPickerToggled
+    | PieceKeyChosen (Maybe ChosenKey)
     | HistoryToggled String
     | PlayPressed
     | PausePressed
@@ -148,6 +155,7 @@ type Effect
     | CreateSection (String -> Section)
     | CreateSections (List (String -> Section))
     | UpdateSection Section
+    | UpdatePiece Piece
     | DeleteSection String
     | KeyPressed Int
     | KeyReleased Int
@@ -158,6 +166,8 @@ init : Piece -> Model
 init piece =
     { piece = piece
     , score = Loading
+    , keys = PieceKeys.empty
+    , pieceKeyPickerOpen = False
     , cursor = 0
     , zoomPercent = 100
     , hands = Both
@@ -192,8 +202,7 @@ activeRange session model =
             Just range
 
         ( Loaded info, Nothing ) ->
-            model.selectedSectionId
-                |> Maybe.andThen (\id -> List.Extra.find (\section -> section.id == id) (Session.sectionsForPiece model.piece.id session))
+            selectedSection session model
                 |> Maybe.map (\section -> ( section.startMeasure, section.endMeasure ))
                 |> Maybe.withDefault ( info.firstMeasure, info.lastMeasure )
                 |> Just
@@ -248,6 +257,82 @@ firstStepOfMeasure measure =
 
 
 
+-- KEYS
+
+
+{-| The key shown for the piece: the user's choice, if any, or else the key the app worked out.
+-}
+pieceKey : Model -> Maybe Key
+pieceKey model =
+    Key.shown model.piece.chosenKey (PieceKeys.ofPiece model.keys)
+
+
+{-| The key the app works out for an inclusive range of measures.
+-}
+rangeKey : Model -> ( Int, Int ) -> Maybe Key
+rangeKey model range =
+    case model.score of
+        Loaded info ->
+            PieceKeys.ofRange info.steps range model.keys
+
+        _ ->
+            Nothing
+
+
+{-| What the user chose as a section's key, if anything, and the key the app worked out for it.
+The section covering the whole piece has the piece's key.
+-}
+sectionKeySources : Model -> Section -> ( Maybe ChosenKey, Maybe Key )
+sectionKeySources model section =
+    if section.id == model.piece.id then
+        ( model.piece.chosenKey, PieceKeys.ofPiece model.keys )
+
+    else
+        ( section.chosenKey, rangeKey model ( section.startMeasure, section.endMeasure ) )
+
+
+{-| The key shown for what listening and practicing cover: a temporary range, the selected section,
+or the whole piece.
+-}
+activeKey : Session -> Model -> Maybe Key
+activeKey session model =
+    case ( model.temporaryRange, selectedSection session model ) of
+        ( Just range, _ ) ->
+            rangeKey model range
+
+        ( Nothing, Just section ) ->
+            sectionKey model section
+
+        ( Nothing, Nothing ) ->
+            pieceKey model
+
+
+sectionKey : Model -> Section -> Maybe Key
+sectionKey model section =
+    let
+        ( chosen, workedOut ) =
+            sectionKeySources model section
+    in
+    Key.shown chosen workedOut
+
+
+selectedSection : Session -> Model -> Maybe Section
+selectedSection session model =
+    model.selectedSectionId
+        |> Maybe.andThen (\id -> List.Extra.find (\section -> section.id == id) (Session.sectionsForPiece model.piece.id session))
+
+
+rememberKeys : List ( Int, Int ) -> Model -> Model
+rememberKeys ranges model =
+    case model.score of
+        Loaded info ->
+            { model | keys = PieceKeys.remember info.steps ranges model.keys }
+
+        _ ->
+            model
+
+
+
 -- UPDATE
 
 
@@ -256,8 +341,11 @@ update session msg model =
     case msg of
         ScoreLoaded info ->
             let
+                ranges =
+                    List.map (\section -> ( section.startMeasure, section.endMeasure )) (Session.sectionsForPiece model.piece.id session)
+
                 loaded =
-                    { model | score = Loaded info }
+                    { model | score = Loaded info, keys = PieceKeys.workOut info.steps ranges }
             in
             ( { loaded | cursor = rangeStartIndex session loaded }, Cmd.none, [] )
 
@@ -310,7 +398,7 @@ update session msg model =
             ( { model | sectionForm = activeRange session model |> Maybe.map (\( start, end ) -> emptyForm start end) }, Cmd.none, [] )
 
         EditSectionPressed section ->
-            ( { model | sectionForm = Just { editing = Just section, name = section.name, start = String.fromInt section.startMeasure, end = String.fromInt section.endMeasure, error = Nothing } }, Cmd.none, [] )
+            ( { model | sectionForm = Just { editing = Just section, name = section.name, start = String.fromInt section.startMeasure, end = String.fromInt section.endMeasure, chosenKey = section.chosenKey, error = Nothing } }, Cmd.none, [] )
 
         SectionFormChanged form ->
             ( { model | sectionForm = Just form }, Cmd.none, [] )
@@ -331,6 +419,16 @@ update session msg model =
                         model
             in
             ( deselected, Cmd.none, [ DeleteSection sectionId ] )
+
+        PieceKeyPickerToggled ->
+            ( { model | pieceKeyPickerOpen = not model.pieceKeyPickerOpen }, Cmd.none, [] )
+
+        PieceKeyChosen chosenKey ->
+            let
+                piece =
+                    model.piece
+            in
+            ( { model | piece = { piece | chosenKey = chosenKey } }, Cmd.none, [ UpdatePiece { piece | chosenKey = chosenKey } ] )
 
         HistoryToggled sectionId ->
             ( { model
@@ -419,7 +517,7 @@ measureTapped session measure model =
             ( { model | rangePick = PickingEnd measure }, Cmd.none, [] )
 
         PickingEnd start ->
-            selectRange session { model | rangePick = NotPicking, temporaryRange = Just ( min start measure, max start measure ), selectedSectionId = Nothing }
+            selectRange session (rememberKeys [ ( min start measure, max start measure ) ] { model | rangePick = NotPicking, temporaryRange = Just ( min start measure, max start measure ), selectedSectionId = Nothing })
 
         Dividing ( start, end ) divisions ->
             if measure > start && measure <= end then
@@ -474,7 +572,7 @@ finishDivision session model =
                 parts =
                     Section.divide start end divisions
             in
-            ( { model | rangePick = NotPicking, sectionsOpen = True }
+            ( rememberKeys parts { model | rangePick = NotPicking, sectionsOpen = True }
             , Cmd.none
             , if List.length parts > 1 then
                 [ CreateSections (List.map (\( first, last ) -> sectionBuilder session model (Section.rangeName first last) ( first, last )) parts) ]
@@ -491,7 +589,7 @@ finishDivision session model =
 -}
 sectionBuilder : Session -> Model -> String -> ( Int, Int ) -> (String -> Section)
 sectionBuilder session model name ( start, end ) =
-    \id -> { id = id, pieceId = model.piece.id, name = name, startMeasure = start, endMeasure = end, createdAt = session.now, updatedAt = session.now }
+    \id -> { id = id, pieceId = model.piece.id, name = name, startMeasure = start, endMeasure = end, chosenKey = Nothing, createdAt = session.now, updatedAt = session.now }
 
 
 
@@ -735,7 +833,7 @@ cursorFor engine fallback =
 
 emptyForm : Int -> Int -> SectionForm
 emptyForm start end =
-    { editing = Nothing, name = "", start = String.fromInt start, end = String.fromInt end, error = Nothing }
+    { editing = Nothing, name = "", start = String.fromInt start, end = String.fromInt end, chosenKey = Nothing, error = Nothing }
 
 
 submitSectionForm : Session -> Model -> ( Model, Cmd Msg, List Effect )
@@ -747,9 +845,9 @@ submitSectionForm session model =
                     ( { model | sectionForm = Just { form | error = Just error } }, Cmd.none, [] )
 
                 Ok ( name, start, end ) ->
-                    ( { model | sectionForm = Nothing, temporaryRange = Nothing }
+                    ( rememberKeys [ ( start, end ) ] { model | sectionForm = Nothing, temporaryRange = Nothing }
                     , Cmd.none
-                    , [ saveSection session model form.editing ( name, start, end ) ]
+                    , [ saveSection session model form ( name, start, end ) ]
                     )
 
         _ ->
@@ -758,14 +856,14 @@ submitSectionForm session model =
 
 {-| Stores a new section, or the edited section with its new name and range.
 -}
-saveSection : Session -> Model -> Maybe Section -> ( String, Int, Int ) -> Effect
-saveSection session model editing ( name, start, end ) =
-    case editing of
+saveSection : Session -> Model -> SectionForm -> ( String, Int, Int ) -> Effect
+saveSection session model form ( name, start, end ) =
+    case form.editing of
         Just section ->
-            UpdateSection { section | name = name, startMeasure = start, endMeasure = end, updatedAt = session.now }
+            UpdateSection { section | name = name, startMeasure = start, endMeasure = end, chosenKey = form.chosenKey, updatedAt = session.now }
 
         Nothing ->
-            CreateSection (sectionBuilder session model name ( start, end ))
+            CreateSection (sectionBuilder session model name ( start, end ) >> (\section -> { section | chosenKey = form.chosenKey }))
 
 
 validateForm : ScoreInfo -> SectionForm -> Result String ( String, Int, Int )

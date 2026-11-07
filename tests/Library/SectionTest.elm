@@ -2,9 +2,21 @@ module Library.SectionTest exposing (suite)
 
 import Expect
 import Json.Decode as Decode
-import Library.Section as Section
+import Library.Section as Section exposing (Section)
+import Score.Key exposing (ChosenKey(..), Letter(..))
+import Score.KeySignature exposing (Mode(..))
 import Test exposing (Test, describe, test)
 import Time
+
+
+section : Section
+section =
+    { id = "s", pieceId = "p", name = "A", startMeasure = 1, endMeasure = 4, chosenKey = Nothing, createdAt = Time.millisToPosix 7, updatedAt = Time.millisToPosix 7 }
+
+
+storedBeforeKeys : String
+storedBeforeKeys =
+    """{"id": "s", "pieceId": "p", "name": "A", "startMeasure": 1, "endMeasure": 4, "createdAt": 7}"""
 
 
 suite : Test
@@ -45,8 +57,28 @@ suite =
         , describe "decoder"
             [ test "treats a section stored without a change time as last changed when it was created" <|
                 \_ ->
-                    Decode.decodeString Section.decoder """{"id": "s", "pieceId": "p", "name": "A", "startMeasure": 1, "endMeasure": 4, "createdAt": 7}"""
+                    Decode.decodeString Section.decoder storedBeforeKeys
                         |> Result.map .updatedAt
                         |> Expect.equal (Ok (Time.millisToPosix 7))
+            , test "reads a section stored before keys could be chosen as having no chosen key" <|
+                \_ ->
+                    Decode.decodeString Section.decoder storedBeforeKeys
+                        |> Expect.equal (Ok section)
+            , test "reads back a chosen key" <|
+                \_ ->
+                    let
+                        chosen =
+                            { section | chosenKey = Just (ChoseKey { tonic = { letter = B, alteration = -1 }, mode = Major }) }
+                    in
+                    Section.encode chosen
+                        |> Decode.decodeValue Section.decoder
+                        |> Expect.equal (Ok chosen)
+            ]
+        , describe "encode"
+            [ test "leaves out the chosen key when there is none" <|
+                \_ ->
+                    Section.encode section
+                        |> Decode.decodeValue (Decode.maybe (Decode.field "chosenKey" Decode.value))
+                        |> Expect.equal (Ok Nothing)
             ]
         ]

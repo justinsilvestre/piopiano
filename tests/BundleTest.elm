@@ -3,10 +3,12 @@ module BundleTest exposing (suite)
 import Bundle
 import Expect
 import Json.Decode as Decode
+import Json.Encode as Encode
 import Library.Piece exposing (Piece)
 import Library.Section exposing (Section)
 import Progress.Attempt exposing (Attempt, Mode(..))
 import Score.Hand exposing (Hands(..))
+import Score.Key exposing (ChosenKey(..))
 import Settings
 import Test exposing (Test, describe, test)
 import Time
@@ -14,12 +16,12 @@ import Time
 
 piece : String -> Int -> Piece
 piece id openedAt =
-    { id = id, title = "Title " ++ id, composer = "", fileName = id ++ ".musicxml", musicXml = "<score/>", addedAt = Time.millisToPosix 0, lastOpenedAt = Time.millisToPosix openedAt }
+    { id = id, title = "Title " ++ id, composer = "", fileName = id ++ ".musicxml", musicXml = "<score/>", chosenKey = Nothing, addedAt = Time.millisToPosix 0, lastOpenedAt = Time.millisToPosix openedAt }
 
 
 section : String -> Int -> Section
 section name updatedAt =
-    { id = "s", pieceId = "p", name = name, startMeasure = 1, endMeasure = 4, createdAt = Time.millisToPosix 0, updatedAt = Time.millisToPosix updatedAt }
+    { id = "s", pieceId = "p", name = name, startMeasure = 1, endMeasure = 4, chosenKey = Nothing, createdAt = Time.millisToPosix 0, updatedAt = Time.millisToPosix updatedAt }
 
 
 attempt : String -> Attempt
@@ -30,6 +32,16 @@ attempt id =
 empty : Bundle.Data
 empty =
     { pieces = [], sections = [], attempts = [], settings = Settings.default }
+
+
+olderBundle : String
+olderBundle =
+    """{"formatVersion": 1, "exportedAt": 99, "attempts": [],
+    "pieces": [{"id": "p", "title": "Study", "composer": "", "fileName": "study.musicxml", "musicXml": "<score/>", "addedAt": 1, "lastOpenedAt": 2}],
+    "sections": [{"id": "s", "pieceId": "p", "name": "A", "startMeasure": 1, "endMeasure": 4, "createdAt": 7, "updatedAt": 7}],
+    "settings": """
+        ++ Encode.encode 0 (Settings.encode Settings.default)
+        ++ "}"
 
 
 suite : Test
@@ -45,6 +57,26 @@ suite =
                     Bundle.encode bundle
                         |> Decode.decodeValue Bundle.decoder
                         |> Expect.equal (Ok bundle)
+            , test "keeps the keys the user chose" <|
+                \_ ->
+                    let
+                        bundle =
+                            { exportedAt = Time.millisToPosix 99, data = { empty | pieces = [ { chosenPiece | chosenKey = Just ChoseNoKey } ], sections = [ { chosenSection | chosenKey = Just ChoseNoKey } ] } }
+
+                        chosenPiece =
+                            piece "a" 1
+
+                        chosenSection =
+                            section "A" 1
+                    in
+                    Bundle.encode bundle
+                        |> Decode.decodeValue Bundle.decoder
+                        |> Expect.equal (Ok bundle)
+            , test "reads pieces and sections exported before keys could be chosen as having no chosen key" <|
+                \_ ->
+                    Decode.decodeString Bundle.decoder olderBundle
+                        |> Result.map (\decoded -> ( List.map .chosenKey decoded.data.pieces, List.map .chosenKey decoded.data.sections ))
+                        |> Expect.equal (Ok ( [ Nothing ], [ Nothing ] ))
             , test "rejects a bundle from a newer format" <|
                 \_ ->
                     Decode.decodeString Bundle.decoder "{\"formatVersion\": 99}"
@@ -60,13 +92,13 @@ suite =
                         |> Expect.equal [ "b", "a" ]
             , test "keeps the newer copy of a piece present in both" <|
                 \_ ->
-                    Bundle.merge { empty | pieces = [ { id = "a", title = "Newer", composer = "", fileName = "", musicXml = "", addedAt = Time.millisToPosix 0, lastOpenedAt = Time.millisToPosix 9 } ] } { empty | pieces = [ piece "a" 1 ] }
+                    Bundle.merge { empty | pieces = [ { id = "a", title = "Newer", composer = "", fileName = "", musicXml = "", chosenKey = Nothing, addedAt = Time.millisToPosix 0, lastOpenedAt = Time.millisToPosix 9 } ] } { empty | pieces = [ piece "a" 1 ] }
                         |> .pieces
                         |> List.map .title
                         |> Expect.equal [ "Newer" ]
             , test "keeps the existing copy when it is newer" <|
                 \_ ->
-                    Bundle.merge { empty | pieces = [ piece "a" 1 ] } { empty | pieces = [ { id = "a", title = "Existing", composer = "", fileName = "", musicXml = "", addedAt = Time.millisToPosix 0, lastOpenedAt = Time.millisToPosix 9 } ] }
+                    Bundle.merge { empty | pieces = [ piece "a" 1 ] } { empty | pieces = [ { id = "a", title = "Existing", composer = "", fileName = "", musicXml = "", chosenKey = Nothing, addedAt = Time.millisToPosix 0, lastOpenedAt = Time.millisToPosix 9 } ] }
                         |> .pieces
                         |> List.map .title
                         |> Expect.equal [ "Existing" ]
