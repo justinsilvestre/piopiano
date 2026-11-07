@@ -768,7 +768,7 @@ score-sheet {
   display: inline-flex;
   gap: 6px;
   align-items: baseline;
-  max-width: 200px;
+  max-width: 280px;
 }
 
 .sections-button-label {
