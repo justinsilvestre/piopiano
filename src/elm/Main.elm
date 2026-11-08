@@ -681,7 +681,8 @@ handleEvent event model =
             scoreExtracted extracted.pieceId extracted.measures extracted.steps model
 
         Incoming.ScoreExtractFailed pieceId ->
-            ( updateSession (\session -> { session | analyses = Dict.remove pieceId session.analyses }) model, Cmd.none )
+            -- A piece whose steps cannot be read counts as analysed, with no candidates, until the next launch.
+            ( updateSession (\session -> { session | analyses = Dict.insert pieceId { pieceId = pieceId, analyserVersion = Analysis.version, candidates = [] } session.analyses }) model, Cmd.none )
 
         Incoming.DeclarationsRead id declared ->
             declarationsRead id declared model

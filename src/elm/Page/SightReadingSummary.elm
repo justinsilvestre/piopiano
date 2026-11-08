@@ -2,7 +2,7 @@ module Page.SightReadingSummary exposing
     ( Day, calendar
     , Scores, meanScores
     , Entry, recentEntries
-    , sourceText, adaptationText, outcomesSentence
+    , sourceText, adaptationText, outcomesSentence, preparingSentence
     )
 
 {-| What the sight-reading home shows, worked out from the recorded exercises and attempts.
@@ -10,7 +10,7 @@ module Page.SightReadingSummary exposing
 @docs Day, calendar
 @docs Scores, meanScores
 @docs Entry, recentEntries
-@docs sourceText, adaptationText, outcomesSentence
+@docs sourceText, adaptationText, outcomesSentence, preparingSentence
 
 -}
 
@@ -224,3 +224,17 @@ outcomesSentence shares =
                 ++ " exercises with this pattern, you played "
                 ++ Format.percent (List.sum shares / toFloat (List.length shares))
                 ++ " of its notes right on average."
+
+
+{-| Tells the user that exercises are still being prepared, and how many pieces have yet to be looked through.
+-}
+preparingSentence : Int -> String
+preparingSentence waitingCount =
+    "Still preparing exercises: "
+        ++ (if waitingCount == 1 then
+                "1 piece"
+
+            else
+                String.fromInt waitingCount ++ " pieces"
+           )
+        ++ " left to look through."

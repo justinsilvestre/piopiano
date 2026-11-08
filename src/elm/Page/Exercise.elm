@@ -60,6 +60,7 @@ type Msg
     | NextPressed
     | AgainPressed
     | OpenPiecePressed String
+    | RetryPressed
     | DonePressed
 
 
@@ -262,6 +263,13 @@ update session msg model =
 
         OpenPiecePressed pieceId ->
             ( model, Outgoing.stopPlayback, [ OpenPiece pieceId ] )
+
+        RetryPressed ->
+            let
+                ( retried, cmd, _ ) =
+                    init session model.seed model.request
+            in
+            ( retried, cmd, [] )
 
         DonePressed ->
             ( model, Cmd.none, [ Finished ] )
