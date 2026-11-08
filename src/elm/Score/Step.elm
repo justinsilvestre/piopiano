@@ -9,12 +9,15 @@ import Score.Hand as Hand exposing (Hand, Hands)
 import Score.KeySignature as KeySignature exposing (KeySignature)
 
 
-{-| A moment in the score. Positions and lengths are in whole notes: `timestamp` is where the step
+{-| A moment in the score. `measureIndex` is the position of its measure in the score as written, from 0,
+and `measureNumber` the number printed for that measure.
+Positions and lengths are in whole notes: `timestamp` is where the step
 begins, `measureStart` where its measure begins, and `beatLength` the length of one beat in that
 measure's time signature. `keySignature` is the key signature in effect at the step.
 -}
 type alias Step =
     { index : Int
+    , measureIndex : Int
     , measureNumber : Int
     , timestamp : Float
     , measureStart : Float
@@ -66,13 +69,14 @@ decoder : Decoder Step
 decoder =
     Decode.map8 Step
         (Decode.field "index" Decode.int)
+        (Decode.field "measureIndex" Decode.int)
         (Decode.field "measureNumber" Decode.int)
         (Decode.field "timestamp" Decode.float)
         (Decode.field "measureStart" Decode.float)
         (Decode.field "beatLength" Decode.float)
         (Decode.field "bpm" Decode.float)
         (Decode.field "keySignature" KeySignature.decoder)
-        (Decode.field "notes" (Decode.list noteDecoder))
+        |> Decode.map2 (|>) (Decode.field "notes" (Decode.list noteDecoder))
 
 
 noteDecoder : Decoder Note

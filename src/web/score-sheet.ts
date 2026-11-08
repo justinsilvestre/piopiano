@@ -2,13 +2,16 @@ import {
   type Cursor,
   type GraphicalMeasure,
   type GraphicalNote,
-  KeyEnum,
-  type KeyInstruction,
   MusicPartManagerIterator,
   type Note,
   OpenSheetMusicDisplay,
   type VoiceEntry,
 } from "opensheetmusicdisplay";
+import {
+  extractMeasures,
+  type KeySignature,
+  keySignatureOf,
+} from "./score-measures";
 
 /** OSMD lays out in its own units; the SVG drawer uses ten pixels per unit before zoom. */
 const PIXELS_PER_UNIT = 10;
@@ -30,6 +33,7 @@ type StepNote = {
 };
 type Step = {
   index: number;
+  measureIndex: number;
   measureNumber: number;
   timestamp: number;
   measureStart: number;
@@ -38,8 +42,6 @@ type Step = {
   keySignature: KeySignature;
   notes: StepNote[];
 };
-/** The key signature in effect, as sharps (positive) or flats (negative), and the mode when the score states one. */
-type KeySignature = { fifths: number; mode: string | null };
 /** The vertical extent of one line of music, in pixels from the top of the element. */
 type SystemBox = { top: number; bottom: number };
 type Marks = { correct: number[]; wrong: number | null };
@@ -143,6 +145,7 @@ export class ScoreSheet extends HTMLElement {
         this.osmd = osmd;
         this.render();
         const steps = extractSteps(osmd);
+        const measures = extractMeasures(osmd.Sheet, firstStaffIndexOf(osmd));
         const numbers = osmd.Sheet.SourceMeasures.map(
           (measure) => measure.MeasureNumber,
         );
@@ -150,6 +153,7 @@ export class ScoreSheet extends HTMLElement {
           new CustomEvent("score-loaded", {
             detail: {
               steps,
+              measures,
               firstMeasure: Math.min(...numbers),
               lastMeasure: Math.max(...numbers),
             },
@@ -469,8 +473,10 @@ export function extractSteps(osmd: OpenSheetMusicDisplay): Step[] {
   const staffIds = new Set(
     instrument?.Staves.map((staff) => staff.idInMusicSheet) ?? [],
   );
-  const firstStaff = instrument?.Staves[0];
-  const firstStaffIndex = firstStaff ? sheet.Staves.indexOf(firstStaff) : -1;
+  const firstStaffIndex = firstStaffIndexOf(osmd);
+  const measureIndexes = new Map(
+    sheet.SourceMeasures.map((measure, position) => [measure, position]),
+  );
   const iterator = new MusicPartManagerIterator(sheet);
   const steps: Step[] = [];
   let index = 0;
@@ -485,6 +491,7 @@ export function extractSteps(osmd: OpenSheetMusicDisplay): Step[] {
     if (keyInstruction) keySignature = keySignatureOf(keyInstruction);
     steps.push({
       index,
+      measureIndex: measureIndexes.get(measure) ?? -1,
       measureNumber: measure.MeasureNumber,
       timestamp: iterator.currentTimeStamp.RealValue,
       measureStart: measure.AbsoluteTimestamp.RealValue,
@@ -501,12 +508,11 @@ export function extractSteps(osmd: OpenSheetMusicDisplay): Step[] {
   return steps;
 }
 
-export function keySignatureOf(instruction: KeyInstruction): KeySignature {
-  const mode = instruction.Mode;
-  return {
-    fifths: instruction.Key,
-    mode: mode === KeyEnum.none ? null : KeyEnum[mode],
-  };
+/** The position among all the sheet's staves of the first instrument's first staff, which is the right hand's. */
+function firstStaffIndexOf(osmd: OpenSheetMusicDisplay): number {
+  const sheet = osmd.Sheet;
+  const firstStaff = sheet.Instruments[0]?.Staves[0];
+  return firstStaff ? sheet.Staves.indexOf(firstStaff) : -1;
 }
 
 function notesOf(

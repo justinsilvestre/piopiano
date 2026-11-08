@@ -14,6 +14,7 @@ import Process
 import Progress.Attempt exposing (Attempt, Mode(..))
 import Score.Hand as Hand exposing (Hands(..))
 import Score.Key as Key exposing (ChosenKey, Key)
+import Score.Measure exposing (Measure)
 import Score.Schedule as Schedule exposing (ScheduledNote)
 import Score.Step as Step exposing (Step)
 import Session exposing (Session)
@@ -71,6 +72,7 @@ type ScoreState
 
 type alias ScoreInfo =
     { steps : List Step
+    , measures : List Measure
     , firstMeasure : Int
     , lastMeasure : Int
     }

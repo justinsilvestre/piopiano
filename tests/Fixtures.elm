@@ -10,7 +10,7 @@ import Score.Step exposing (Note, Step)
 
 step : Int -> Float -> List Note -> Step
 step index timestamp notes =
-    { index = index, measureNumber = 1 + index // 4, timestamp = timestamp, measureStart = toFloat (floor timestamp), beatLength = 0.25, bpm = 120, keySignature = KeySignature.none, notes = notes }
+    { index = index, measureIndex = index // 4, measureNumber = 1 + index // 4, timestamp = timestamp, measureStart = toFloat (floor timestamp), beatLength = 0.25, bpm = 120, keySignature = KeySignature.none, notes = notes }
 
 
 rest : Int -> Float -> Step

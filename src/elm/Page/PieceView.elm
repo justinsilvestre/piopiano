@@ -16,6 +16,7 @@ import Page.PieceSections as PieceSections
 import Practice.Engine as Engine
 import Score.Hand as Hand exposing (Hands(..))
 import Score.Key as Key
+import Score.Measure as Measure
 import Score.Step as Step
 import Session exposing (Session)
 import Time
@@ -355,8 +356,9 @@ encodeMarks model =
 scoreInfoDecoder : Decode.Decoder Piece.ScoreInfo
 scoreInfoDecoder =
     Decode.field "detail"
-        (Decode.map3 Piece.ScoreInfo
+        (Decode.map4 Piece.ScoreInfo
             (Decode.field "steps" Step.listDecoder)
+            (Decode.field "measures" Measure.listDecoder)
             (Decode.field "firstMeasure" Decode.int)
             (Decode.field "lastMeasure" Decode.int)
         )
