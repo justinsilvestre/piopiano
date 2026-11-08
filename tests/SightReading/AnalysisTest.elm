@@ -2,7 +2,11 @@ module SightReading.AnalysisTest exposing (suite)
 
 import Expect
 import Json.Decode as Decode
-import MeasureFixtures exposing (Bar, chords, measuresOf, stepsOf)
+import Json.Encode as Encode
+import MeasureFixtures exposing (Bar, chords, measuresOf, stepsOf, withFifths, withTime)
+import Score.Key as Key
+import Score.KeyFinding as KeyFinding
+import Score.KeySignature exposing (Mode(..))
 import Score.Step exposing (Step)
 import SightReading.Analysis as Analysis exposing (Analysis)
 import SightReading.Segment as Segment exposing (Segment)
@@ -13,6 +17,8 @@ suite : Test
 suite =
     describe "SightReading.Analysis"
         [ analyseTests
+        , measurementTests
+        , fitTests
         , currentTests
         , codecTests
         ]
@@ -46,6 +52,54 @@ analyseTests =
         ]
 
 
+measurementTests : Test
+measurementTests =
+    describe "analyse measures each candidate"
+        [ test "taking the time signature at its first step" <|
+            \_ ->
+                firstCandidate (List.repeat 4 (withTime 3 4 waltz))
+                    |> Maybe.map .timeSignature
+                    |> Expect.equal (Just { beats = 3, beatType = 4 })
+        , test "taking the key signature at its first step" <|
+            \_ ->
+                firstCandidate (List.map (withFifths 1) fourMeasures)
+                    |> Maybe.map .fifths
+                    |> Expect.equal (Just 1)
+        , test "working out the key from its notes" <|
+            \_ ->
+                firstCandidate fourMeasures
+                    |> Maybe.map .key
+                    |> Expect.equal (Just (KeyFinding.ofSteps (stepsOf fourMeasures)))
+        , test "counting the most notes one hand strikes together" <|
+            \_ ->
+                firstCandidate (List.repeat 4 thirds)
+                    |> Maybe.map .maxNotesPerHand
+                    |> Expect.equal (Just 2)
+        , test "taking the tempo at its first step" <|
+            \_ ->
+                firstCandidate fourMeasures
+                    |> Maybe.map .tempoBpm
+                    |> Expect.equal (Just 120)
+        ]
+
+
+fitTests : Test
+fitTests =
+    describe "fit"
+        [ test "counts the candidate's measures" <|
+            \_ ->
+                firstCandidate fourMeasures
+                    |> Maybe.map (Analysis.fit >> .measures)
+                    |> Expect.equal (Just 4)
+        , test "takes the mode from the key worked out" <|
+            \_ ->
+                firstCandidate fourMeasures
+                    |> Maybe.map (\candidate -> Analysis.fit { candidate | key = Just (Key.fromSignature Minor 0) })
+                    |> Maybe.map .mode
+                    |> Expect.equal (Just (Just Minor))
+        ]
+
+
 currentTests : Test
 currentTests =
     describe "isCurrent"
@@ -71,6 +125,17 @@ codecTests =
                 analysed (\_ -> [ "fixed" ]) fourMeasures
                     |> roundTrip Analysis.encode Analysis.decoder
                     |> Expect.equal (Ok (analysed (\_ -> [ "fixed" ]) fourMeasures))
+        , test "round-trips a candidate with a key" <|
+            \_ ->
+                analysed (\_ -> []) fourMeasures
+                    |> withKey
+                    |> roundTrip Analysis.encode Analysis.decoder
+                    |> Expect.equal (Ok (withKey (analysed (\_ -> []) fourMeasures)))
+        , test "decodes a first-version analysis as not current" <|
+            \_ ->
+                Decode.decodeValue Analysis.decoder firstVersionAnalysis
+                    |> Result.map Analysis.isCurrent
+                    |> Expect.equal (Ok False)
         , test "round-trips a segment whose hands do not play" <|
             \_ ->
                 { silentSegment | rightRange = Nothing, leftRange = Nothing }
@@ -82,6 +147,25 @@ codecTests =
                     |> roundTrip Segment.encode Segment.decoder
                     |> Expect.equal (Ok { silentSegment | rightRange = Just ( 60, 72 ), leftRange = Just ( 40, 55 ) })
         ]
+
+
+withKey : Analysis -> Analysis
+withKey analysis =
+    { analysis | candidates = List.map (\candidate -> { candidate | key = Just (Key.fromSignature Major -2) }) analysis.candidates }
+
+
+firstVersionAnalysis : Encode.Value
+firstVersionAnalysis =
+    Encode.object
+        [ ( "pieceId", Encode.string "piece-1" )
+        , ( "analyserVersion", Encode.int 1 )
+        , ( "candidates", Encode.list identity [ Encode.object [ ( "segment", Segment.encode silentSegment ), ( "patternIds", Encode.list Encode.string [] ) ] ] )
+        ]
+
+
+firstCandidate : List Bar -> Maybe Analysis.Candidate
+firstCandidate bars =
+    List.head (analysed (\_ -> []) bars).candidates
 
 
 roundTrip : (a -> Decode.Value) -> Decode.Decoder a -> a -> Result Decode.Error a
@@ -107,3 +191,13 @@ fourMeasures =
 running : Bar
 running =
     chords [ ( ( 0, 1 ), [ 64 ], [ 48 ] ), ( ( 1, 1 ), [ 65 ], [ 48 ] ), ( ( 2, 1 ), [ 67 ], [ 48 ] ), ( ( 3, 1 ), [ 65 ], [ 48 ] ) ]
+
+
+waltz : Bar
+waltz =
+    chords [ ( ( 0, 1 ), [ 64 ], [ 48 ] ), ( ( 1, 1 ), [ 65 ], [ 48 ] ), ( ( 2, 1 ), [ 67 ], [ 48 ] ) ]
+
+
+thirds : Bar
+thirds =
+    chords [ ( ( 0, 1 ), [ 64, 67 ], [ 48 ] ), ( ( 1, 1 ), [ 65 ], [ 48 ] ), ( ( 2, 1 ), [ 67 ], [ 48 ] ), ( ( 3, 1 ), [ 65 ], [ 48 ] ) ]
