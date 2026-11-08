@@ -1,4 +1,4 @@
-module Library.Detail exposing (Detail(..), Filled, Source(..), decoder, encode)
+module Library.Detail exposing (Detail(..), Filled, Source(..), decoder, describeFilled, describeSource, encode)
 
 {-| The details of a piece the assistant can fill in, and where it found each one.
 -}
@@ -46,6 +46,55 @@ label detail =
 
         Period ->
             "period"
+
+
+{-| Where a detail came from, as the user reads it: "from the file name".
+-}
+describeSource : Source -> String
+describeSource source =
+    case source of
+        FromFile ->
+            "from the file"
+
+        FromFileName ->
+            "from the file name"
+
+        FromKnownWork ->
+            "from its knowledge of the work"
+
+
+{-| Says which details the assistant filled in, grouped by where they came from:
+"composer, genre, and period from its knowledge of the work".
+-}
+describeFilled : List Filled -> String
+describeFilled filled =
+    [ FromFile, FromFileName, FromKnownWork ]
+        |> List.filterMap
+            (\source ->
+                case List.filter (\entry -> entry.source == source) filled of
+                    [] ->
+                        Nothing
+
+                    entries ->
+                        Just (listed (List.map (.detail >> label) entries) ++ " " ++ describeSource source)
+            )
+        |> String.join "; "
+
+
+listed : List String -> String
+listed items =
+    case List.reverse items of
+        [] ->
+            ""
+
+        [ only ] ->
+            only
+
+        [ last, first ] ->
+            first ++ " and " ++ last
+
+        last :: rest ->
+            String.join ", " (List.reverse rest) ++ ", and " ++ last
 
 
 encode : Filled -> Encode.Value

@@ -355,6 +355,64 @@ label.checkbox {
   font-size: 0.8rem;
 }
 
+.details-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  align-items: start;
+  width: 100%;
+}
+
+.details-form > .button-row {
+  grid-column: 1 / -1;
+}
+
+.details-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.filled-note,
+.assistant-note {
+  color: var(--color-accent);
+  font-size: 0.8rem;
+}
+
+.assistant-note {
+  width: 100%;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.suggestion {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+.assistant-controls {
+  width: 100%;
+  color: var(--color-muted);
+}
+
+.password-form {
+  align-items: flex-end;
+}
+
+.password-form label {
+  flex: 1 1 240px;
+}
+
+.assistant-check {
+  color: var(--color-muted);
+}
+
 .library-filters {
   display: flex;
   flex-wrap: wrap;
@@ -377,7 +435,6 @@ label.checkbox {
   flex-wrap: wrap;
 }
 
-.details-form,
 .section-form {
   display: flex;
   flex-wrap: wrap;

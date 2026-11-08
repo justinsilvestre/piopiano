@@ -1,21 +1,25 @@
-module Page.Settings exposing (Effect(..), Model, Msg, init, update, view)
+module Page.Settings exposing (Effect(..), Model, Msg, connectionChecked, init, update, view)
 
-{-| The settings screen: instrument and sound preferences, appearance, and data export, import, and deletion.
+{-| The settings screen: instrument and sound preferences, appearance, the assistant, and data export, import, and deletion.
 -}
 
+import Assistant.Status exposing (Connection)
 import Bridge.Outgoing as Outgoing
 import Html exposing (Html)
 import Html.Attributes as Attr
 import Html.Events as Events
 import Json.Decode as Decode
 import Midi
+import Page.SettingsAssistant as SettingsAssistant
 import Session exposing (Session)
 import Settings exposing (Appearance(..), Settings, SoundOutput(..))
 import Ui.Aria as Aria
 
 
 type alias Model =
-    { confirmingClear : Bool }
+    { confirmingClear : Bool
+    , assistant : SettingsAssistant.Model
+    }
 
 
 type Msg
@@ -26,6 +30,7 @@ type Msg
     | ClearPressed
     | ClearConfirmed
     | ClearCancelled
+    | AssistantMsg SettingsAssistant.Msg
 
 
 type Effect
@@ -33,15 +38,22 @@ type Effect
     | ChooseInput Midi.Device
     | ExportData
     | ClearData
+    | SaveAssistantPassword (Maybe String)
+    | CheckAssistantConnection
 
 
 init : Model
 init =
-    { confirmingClear = False }
+    { confirmingClear = False, assistant = SettingsAssistant.init }
 
 
-update : Msg -> Model -> ( Model, Cmd Msg, List Effect )
-update msg model =
+connectionChecked : Connection -> Model -> Model
+connectionChecked connection model =
+    { model | assistant = SettingsAssistant.connectionChecked connection model.assistant }
+
+
+update : Settings -> Msg -> Model -> ( Model, Cmd Msg, List Effect )
+update current msg model =
     case msg of
         SettingsChanged settings ->
             ( model, Cmd.none, [ SaveSettings settings ] )
@@ -63,6 +75,26 @@ update msg model =
 
         ClearCancelled ->
             ( { model | confirmingClear = False }, Cmd.none, [] )
+
+        AssistantMsg assistantMsg ->
+            let
+                ( assistant, effects ) =
+                    SettingsAssistant.update assistantMsg model.assistant
+            in
+            ( { model | assistant = assistant }, Cmd.none, List.map (assistantEffect current) effects )
+
+
+assistantEffect : Settings -> SettingsAssistant.Effect -> Effect
+assistantEffect settings effect =
+    case effect of
+        SettingsAssistant.SaveAssistant assistant ->
+            SaveSettings { settings | assistant = assistant }
+
+        SettingsAssistant.SavePassword password ->
+            SaveAssistantPassword password
+
+        SettingsAssistant.CheckConnection ->
+            CheckAssistantConnection
 
 
 view : Session -> Model -> Html Msg
@@ -102,6 +134,7 @@ view session model =
             , Html.div [ Attr.class "segmented", Attr.attribute "role" "group", Attr.attribute "aria-label" "Appearance" ]
                 (List.map (appearanceButton settings) [ ( System, "System" ), ( Light, "Light" ), ( Dark, "Dark" ) ])
             ]
+        , Html.map AssistantMsg (SettingsAssistant.view session.assistantPassword settings.assistant model.assistant)
         , Html.section [ Attr.class "settings-group" ]
             [ Html.h2 [] [ Html.text "Your data" ]
             , Html.p [] [ Html.text "Everything is stored on this device. Export a bundle to back it up or move it to another device." ]

@@ -113,6 +113,17 @@ suite =
                         |> .filledByAssistant
                         |> Expect.equal []
             ]
+        , describe "Library.Detail.describeFilled"
+            [ test "groups the details by where they came from" <|
+                \_ ->
+                    Detail.describeFilled
+                        [ { detail = Detail.Title, source = Detail.FromFileName }
+                        , { detail = Detail.Composer, source = Detail.FromKnownWork }
+                        , { detail = Detail.Genre, source = Detail.FromKnownWork }
+                        , { detail = Detail.Period, source = Detail.FromKnownWork }
+                        ]
+                        |> Expect.equal "title from the file name; composer, genre, and period from its knowledge of the work"
+            ]
         , describe "encode"
             [ test "leaves out the chosen key when there is none" <|
                 \_ ->

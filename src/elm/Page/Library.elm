@@ -1,17 +1,21 @@
-module Page.Library exposing (DetailsForm, Effect(..), Model, Msg, init, update, view)
+module Page.Library exposing (Effect(..), Model, Msg, init, update, view)
 
 {-| The library screen: the list of pieces, search and filters, import, editing details, and delete.
 -}
 
+import Assistant.Status exposing (Purpose(..), Status(..))
 import Bridge.Outgoing as Outgoing
 import Html exposing (Html)
 import Html.Attributes as Attr
 import Html.Events as Events
+import Library.Detail as Detail
 import Library.Genre as Genre exposing (Genre)
 import Library.Period as Period exposing (Period)
 import Library.Piece as Piece exposing (Piece)
+import Page.LibraryDetails as LibraryDetails
 import Progress.Mastery as Mastery
 import Session exposing (Session)
+import Settings.Assistant as Assistant
 import Ui.Choice as Choice
 import Ui.Format as Format
 import Ui.InstrumentBadge as InstrumentBadge
@@ -22,14 +26,8 @@ type alias Model =
     { search : String
     , genre : Maybe Genre
     , period : Maybe Period
-    , editing : Maybe DetailsForm
+    , editing : Maybe LibraryDetails.Model
     , confirmingDelete : Maybe String
-    }
-
-
-type alias DetailsForm =
-    { id : String
-    , details : Piece.Details
     }
 
 
@@ -39,9 +37,8 @@ type Msg
     | PeriodChosen (Maybe Period)
     | ImportPressed
     | EditPressed Piece
-    | DetailsChanged Piece.Details
-    | DetailsSubmitted
-    | EditCancelled
+    | DetailsMsg LibraryDetails.Msg
+    | RetryPressed String
     | DeletePressed String
     | DeleteConfirmed String
     | DeleteCancelled
@@ -52,6 +49,8 @@ type Effect
     = EditDetails String Piece.Details
     | DeletePiece String
     | BadgeChanged InstrumentBadge.Msg
+    | AskAssistant Purpose String
+    | DismissProposals String
 
 
 init : Model
@@ -75,16 +74,22 @@ update msg model =
             ( model, Outgoing.pickScores, [] )
 
         EditPressed piece ->
-            ( { model | editing = Just { id = piece.id, details = { title = piece.title, composer = piece.composer, arranger = piece.arranger, genre = piece.genre, period = piece.period } } }, Cmd.none, [] )
+            ( { model | editing = Just (LibraryDetails.init piece) }, Cmd.none, [] )
 
-        DetailsChanged details ->
-            ( { model | editing = Maybe.map (\form -> { form | details = details }) model.editing }, Cmd.none, [] )
+        DetailsMsg detailsMsg ->
+            case model.editing of
+                Just form ->
+                    let
+                        ( editing, effects ) =
+                            LibraryDetails.update detailsMsg form
+                    in
+                    ( { model | editing = editing }, Cmd.none, List.map detailsEffect effects )
 
-        DetailsSubmitted ->
-            ( { model | editing = Nothing }, Cmd.none, model.editing |> Maybe.map (\form -> [ EditDetails form.id form.details ]) |> Maybe.withDefault [] )
+                Nothing ->
+                    ( model, Cmd.none, [] )
 
-        EditCancelled ->
-            ( { model | editing = Nothing }, Cmd.none, [] )
+        RetryPressed id ->
+            ( model, Cmd.none, [ AskAssistant FillIn id ] )
 
         DeletePressed id ->
             ( { model | confirmingDelete = Just id }, Cmd.none, [] )
@@ -97,6 +102,19 @@ update msg model =
 
         BadgeMsg badgeMsg ->
             ( model, Cmd.none, [ BadgeChanged badgeMsg ] )
+
+
+detailsEffect : LibraryDetails.Effect -> Effect
+detailsEffect effect =
+    case effect of
+        LibraryDetails.Save id details ->
+            EditDetails id details
+
+        LibraryDetails.Close id ->
+            DismissProposals id
+
+        LibraryDetails.Ask id ->
+            AskAssistant Propose id
 
 
 view : Session -> InstrumentBadge.State -> Model -> Html Msg
@@ -147,7 +165,7 @@ pieceItem session model piece =
         (case model.editing of
             Just form ->
                 if form.id == piece.id then
-                    [ detailsForm form.details ]
+                    [ Html.map DetailsMsg (LibraryDetails.view session piece form) ]
 
                 else
                     pieceSummary session model piece
@@ -168,6 +186,7 @@ pieceSummary session model piece =
         , Html.span [ Attr.class "piece-composer" ] [ Html.text (people piece) ]
         , Html.span [ Attr.class "piece-category" ] [ Html.text (category piece) ]
         ]
+    , assistantNote session piece
     , Html.span [ Attr.class "piece-progress" ]
         [ MasteryLabel.view attempts
         , Html.span [ Attr.class "piece-time" ] [ Html.text (Format.duration (Mastery.totalDurationMs attempts)) ]
@@ -209,40 +228,41 @@ category piece =
 filters : Model -> Html Msg
 filters model =
     Html.div [ Attr.class "library-filters" ]
-        [ Choice.view "Genre" (genreOptions "All genres") model.genre GenreChosen
-        , Choice.view "Period" (periodOptions "All periods" Period.label) model.period PeriodChosen
+        [ Choice.view "Genre" (Genre.choices "All genres") model.genre GenreChosen
+        , Choice.view "Period" (Period.choices "All periods") model.period PeriodChosen
         ]
 
 
-detailsForm : Piece.Details -> Html Msg
-detailsForm details =
-    Html.form [ Attr.class "details-form", Events.onSubmit DetailsSubmitted ]
-        [ textField "Title" details.title (\title -> { details | title = title })
-        , textField "Composer" details.composer (\composer -> { details | composer = composer })
-        , textField "Arranger" details.arranger (\arranger -> { details | arranger = arranger })
-        , Choice.view "Genre" (genreOptions "None") details.genre (\genre -> DetailsChanged { details | genre = genre })
-        , if details.genre == Nothing || details.genre == Just Genre.Classical then
-            Choice.view "Period" (periodOptions "None" Period.describe) details.period (\period -> DetailsChanged { details | period = period })
+{-| What the assistant is doing about the piece, or which details it filled in that the user has not yet reviewed.
+-}
+assistantNote : Session -> Piece -> Html Msg
+assistantNote session piece =
+    case Session.assistantStatus piece.id session of
+        Just (Reading FillIn) ->
+            note [ Html.text "The assistant is filling in the details…" ]
 
-          else
-            Html.text ""
-        , Html.div [ Attr.class "button-row" ]
-            [ Html.button [ Attr.class "button button-primary", Attr.type_ "submit" ] [ Html.text "Save" ]
-            , Html.button [ Attr.class "button", Attr.type_ "button", Events.onClick EditCancelled ] [ Html.text "Cancel" ]
-            ]
-        ]
+        Just (Asking FillIn _) ->
+            note [ Html.text "The assistant is filling in the details…" ]
+
+        Just (Failed FillIn) ->
+            note
+                (Html.text "The assistant could not fill in the details. The details from the file are kept."
+                    :: (if Assistant.isReady session.data.settings.assistant then
+                            [ Html.button [ Attr.class "button button-quiet", Events.onClick (RetryPressed piece.id) ] [ Html.text "Try again" ] ]
+
+                        else
+                            []
+                       )
+                )
+
+        _ ->
+            if List.isEmpty piece.filledByAssistant then
+                Html.text ""
+
+            else
+                note [ Html.text ("Filled in by the assistant: " ++ Detail.describeFilled piece.filledByAssistant ++ ". Edit the details to review them.") ]
 
 
-textField : String -> String -> (String -> Piece.Details) -> Html Msg
-textField name value change =
-    Html.label [] [ Html.text name, Html.input [ Attr.value value, Events.onInput (change >> DetailsChanged) ] [] ]
-
-
-genreOptions : String -> List ( String, Maybe Genre )
-genreOptions noneLabel =
-    ( noneLabel, Nothing ) :: List.map (\genre -> ( Genre.label genre, Just genre )) Genre.all
-
-
-periodOptions : String -> (Period -> String) -> List ( String, Maybe Period )
-periodOptions noneLabel toLabel =
-    ( noneLabel, Nothing ) :: List.map (\period -> ( toLabel period, Just period )) Period.all
+note : List (Html Msg) -> Html Msg
+note =
+    Html.p [ Attr.class "assistant-note", Attr.attribute "role" "status" ]

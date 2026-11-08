@@ -5,6 +5,7 @@ module Settings exposing (Appearance(..), Settings, SoundOutput(..), decoder, de
 
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
+import Settings.Assistant as Assistant exposing (Assistant)
 
 
 type alias Settings =
@@ -12,6 +13,7 @@ type alias Settings =
     , preferredInputs : List String
     , hearOwnNotes : Bool
     , appearance : Appearance
+    , assistant : Assistant
     }
 
 
@@ -28,7 +30,7 @@ type Appearance
 
 default : Settings
 default =
-    { soundOutput = BuiltInSynth, preferredInputs = [], hearOwnNotes = False, appearance = System }
+    { soundOutput = BuiltInSynth, preferredInputs = [], hearOwnNotes = False, appearance = System, assistant = Assistant.default }
 
 
 {-| Puts an input first among the ones the user prefers.
@@ -52,16 +54,18 @@ encode settings =
         , ( "preferredInputs", Encode.list Encode.string settings.preferredInputs )
         , ( "hearOwnNotes", Encode.bool settings.hearOwnNotes )
         , ( "appearance", Encode.string (appearanceToString settings.appearance) )
+        , ( "assistant", Assistant.encode settings.assistant )
         ]
 
 
 decoder : Decoder Settings
 decoder =
-    Decode.map4 Settings
+    Decode.map5 Settings
         (Decode.field "soundOutput" (Decode.map soundOutputFromString Decode.string))
         (Decode.oneOf [ Decode.field "preferredInputs" (Decode.list Decode.string), Decode.succeed [] ])
         (Decode.field "hearOwnNotes" Decode.bool)
         (Decode.field "appearance" (Decode.map appearanceFromString Decode.string))
+        (Decode.oneOf [ Decode.field "assistant" Assistant.decoder, Decode.succeed Assistant.default ])
 
 
 soundOutputFromString : String -> SoundOutput

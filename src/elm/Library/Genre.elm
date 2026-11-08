@@ -1,4 +1,4 @@
-module Library.Genre exposing (Genre(..), all, decoder, encode, label)
+module Library.Genre exposing (Genre(..), all, choices, decoder, encode, fromLabel, label)
 
 {-| The kind of music a piece is, chosen from a fixed list.
 -}
@@ -41,6 +41,13 @@ label genre =
 
         Exercise ->
             "Exercise"
+
+
+{-| The genres to choose from, after an entry for none with the given label.
+-}
+choices : String -> List ( String, Maybe Genre )
+choices noneLabel =
+    ( noneLabel, Nothing ) :: List.map (\genre -> ( label genre, Just genre )) all
 
 
 {-| Reads a genre from its label, as the user and the assistant see it.

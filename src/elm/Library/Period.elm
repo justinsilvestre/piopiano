@@ -1,4 +1,4 @@
-module Library.Period exposing (Period(..), all, decoder, describe, encode, label)
+module Library.Period exposing (Period(..), all, choices, decoder, encode, fromLabel, label)
 
 {-| The period of a classical piece, chosen from a fixed list.
 -}
@@ -51,6 +51,13 @@ describe period =
 
         Modern ->
             "Modern"
+
+
+{-| The periods to choose from, each with the years it lasted until, after an entry for none with the given label.
+-}
+choices : String -> List ( String, Maybe Period )
+choices noneLabel =
+    ( noneLabel, Nothing ) :: List.map (\period -> ( describe period, Just period )) all
 
 
 {-| Reads a period from its label, as the user and the assistant see it.

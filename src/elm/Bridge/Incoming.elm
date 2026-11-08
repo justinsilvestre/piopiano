@@ -3,6 +3,7 @@ module Bridge.Incoming exposing (Event(..), PickedScore, decoder)
 {-| Events received from the bridges.
 -}
 
+import Assistant.Status as Status exposing (Connection)
 import Json.Decode as Decode exposing (Decoder)
 import Library.Declared as Declared exposing (Declared)
 import Library.Piece as Piece exposing (Piece)
@@ -14,7 +15,7 @@ import Time
 
 
 type Event
-    = StorageLoaded { pieces : List Piece, sections : List Section, attempts : List Attempt, settings : Maybe Settings }
+    = StorageLoaded { pieces : List Piece, sections : List Section, attempts : List Attempt, settings : Maybe Settings, assistantPassword : Maybe String }
     | StorageFailed String
     | MidiChanged Midi.State
     | MidiNoteOn Int Time.Posix
@@ -24,6 +25,10 @@ type Event
     | ScoresPicked (List PickedScore)
     | FileRejected { name : String, reason : String }
     | BundlePicked String
+    | DeclarationsRead String Declared
+    | ConnectionChecked Connection
+    | AssistantReplied String String
+    | AssistantFailed String
 
 
 type alias PickedScore =
@@ -43,11 +48,12 @@ byTag : String -> Decoder Event
 byTag tag =
     case tag of
         "storage/loaded" ->
-            Decode.map4 (\pieces sections attempts settings -> StorageLoaded { pieces = pieces, sections = sections, attempts = attempts, settings = settings })
+            Decode.map5 (\pieces sections attempts settings password -> StorageLoaded { pieces = pieces, sections = sections, attempts = attempts, settings = settings, assistantPassword = password })
                 (Decode.field "pieces" (Decode.list Piece.decoder))
                 (Decode.field "sections" (Decode.list Section.decoder))
                 (Decode.field "attempts" (Decode.list Attempt.decoder))
                 (Decode.field "settings" (Decode.nullable Settings.decoder))
+                (Decode.field "assistantPassword" (Decode.nullable Decode.string))
 
         "storage/error" ->
             Decode.map StorageFailed (Decode.field "message" Decode.string)
@@ -81,6 +87,22 @@ byTag tag =
 
         "files/bundle" ->
             Decode.map BundlePicked (Decode.field "text" Decode.string)
+
+        "files/declarations" ->
+            Decode.map2 DeclarationsRead
+                (Decode.field "pieceId" Decode.string)
+                (Decode.field "declarations" Declared.decoder)
+
+        "assistant/connection" ->
+            Decode.map ConnectionChecked Status.connectionDecoder
+
+        "assistant/reply" ->
+            Decode.map2 AssistantReplied
+                (Decode.field "requestId" Decode.string)
+                (Decode.field "content" Decode.string)
+
+        "assistant/failed" ->
+            Decode.map AssistantFailed (Decode.field "requestId" Decode.string)
 
         _ ->
             Decode.fail ("Unknown event: " ++ tag)

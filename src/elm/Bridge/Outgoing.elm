@@ -1,8 +1,9 @@
-module Bridge.Outgoing exposing (Store(..), clearStorage, deleteRecords, downloadFile, loadStorage, pickBundle, pickScores, playNotes, playSequence, putRecord, replaceAll, selectMidiInput, startPlayback, stopPlayback, stopSounds)
+module Bridge.Outgoing exposing (Store(..), askAssistant, clearStorage, deleteRecords, downloadFile, listAssistantModels, loadStorage, pickBundle, pickScores, playNotes, playSequence, putAssistantPassword, putRecord, readDeclarations, replaceAll, selectMidiInput, startPlayback, stopPlayback, stopSounds)
 
 {-| Commands sent to the bridges. Each function builds one tagged message and sends it.
 -}
 
+import Assistant.Prompt as Prompt exposing (Prompt)
 import Bundle
 import Json.Encode as Encode
 import Library.Piece as Piece
@@ -11,6 +12,7 @@ import Ports
 import Progress.Attempt as Attempt
 import Score.Schedule as Schedule exposing (Click, ScheduledNote, ScheduledStep)
 import Settings exposing (SoundOutput(..))
+import Settings.Assistant exposing (Assistant)
 
 
 type Store
@@ -50,6 +52,13 @@ replaceAll data =
         , ( "attempts", Encode.list Attempt.encode data.attempts )
         , ( "settings", Settings.encode data.settings )
         ]
+
+
+{-| Stores the assistant's password in a record of its own, or removes it.
+-}
+putAssistantPassword : Maybe String -> Cmd msg
+putAssistantPassword password =
+    message "storage/putAssistantPassword" [ ( "password", Maybe.withDefault Encode.null (Maybe.map Encode.string password) ) ]
 
 
 selectMidiInput : Maybe String -> Cmd msg
@@ -101,6 +110,48 @@ pickBundle =
 downloadFile : String -> String -> Cmd msg
 downloadFile name text =
     message "files/download" [ ( "name", Encode.string name ), ( "text", Encode.string text ) ]
+
+
+{-| Asks the files bridge for the text a stored score declares about itself.
+-}
+readDeclarations : Piece.Piece -> Cmd msg
+readDeclarations piece =
+    message "files/readDeclarations" [ ( "pieceId", Encode.string piece.id ), ( "musicXml", Encode.string piece.musicXml ) ]
+
+
+{-| Checks the connection to the assistant's server by listing its models.
+-}
+listAssistantModels : Assistant -> String -> Cmd msg
+listAssistantModels assistant password =
+    message "assistant/listModels" [ ( "server", encodeServer assistant password ) ]
+
+
+{-| Sends a prompt to the assistant. The reply comes back with the same request id.
+-}
+askAssistant : Assistant -> String -> String -> Prompt -> Cmd msg
+askAssistant assistant password requestId prompt =
+    message "assistant/chat"
+        [ ( "requestId", Encode.string requestId )
+        , ( "server", encodeServer assistant password )
+        , ( "model", Encode.string assistant.model )
+        , ( "messages", Encode.list encodeChatMessage [ ( "system", prompt.system ), ( "user", prompt.user ) ] )
+        , ( "format", Prompt.schema )
+        , ( "options", Encode.object [ ( "temperature", Encode.float 0.1 ) ] )
+        ]
+
+
+encodeServer : Assistant -> String -> Encode.Value
+encodeServer assistant password =
+    Encode.object
+        [ ( "url", Encode.string (String.trim assistant.serverUrl) )
+        , ( "username", Encode.string assistant.username )
+        , ( "password", Encode.string password )
+        ]
+
+
+encodeChatMessage : ( String, String ) -> Encode.Value
+encodeChatMessage ( role, content ) =
+    Encode.object [ ( "role", Encode.string role ), ( "content", Encode.string content ) ]
 
 
 message : String -> List ( String, Encode.Value ) -> Cmd msg
