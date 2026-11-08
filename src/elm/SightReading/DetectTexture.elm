@@ -1,4 +1,4 @@
-module SightReading.DetectTexture exposing (chords, clefChanges, handsInTurn, handsTogether, pickup)
+module SightReading.DetectTexture exposing (chords, clefChanges, fourPartChords, handsInTurn, handsTogether, pickup, spreadChords)
 
 {-| Detectors for how the hands share the music, for chords, and for the layout of measures and staves.
 Each returns the notes a pattern covers in an excerpt, or an empty list when the pattern is absent.
@@ -54,6 +54,30 @@ chords isCounted =
                 |> List.filter (\( _, notes ) -> isCounted (List.length notes))
                 |> List.concatMap (\( step, notes ) -> List.map (\note -> { stepIndex = step.index, midi = note.midi }) notes)
         )
+
+
+{-| The notes of every step at which each hand strikes two notes.
+-}
+fourPartChords : List Step -> List NoteRef
+fourPartChords =
+    Detect.struckWhere isInFourPartStep
+
+
+isInFourPartStep : Struck -> Bool
+isInFourPartStep { step } =
+    countIn RightHand step == 2 && countIn LeftHand step == 2
+
+
+countIn : Hand -> Step -> Int
+countIn hand step =
+    List.length (List.filter (\note -> note.hand == hand && not note.tiedFromPrevious) step.notes)
+
+
+{-| The struck notes of chords marked to be spread.
+-}
+spreadChords : List Step -> List NoteRef
+spreadChords =
+    Detect.struckWhere (\each -> each.note.isSpread)
 
 
 {-| The struck notes on a staff at the first step after its clef changes.

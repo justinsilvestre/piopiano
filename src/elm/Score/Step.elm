@@ -45,6 +45,9 @@ type alias Clefs =
 {-| A note as played and as written. `durationWholeNotes` is how long it sounds, including any notes tied to it.
 `spelling` is the written pitch, `voice` the MusicXML voice number, and `value` and `dots` the printed note type.
 `tuplet` is the number of notes in the tuplet the note belongs to, such as 3 for a triplet.
+`octaveShift` is the number of octaves an octave sign moves the printed note away from the sounding pitch `midi`:
+1 under an 8va sign, -1 under an 8vb sign, and 0 when no sign applies.
+`isSpread` is true when the note belongs to a chord marked to be played quickly from the bottom up.
 -}
 type alias Note =
     { midi : Int
@@ -58,6 +61,8 @@ type alias Note =
     , tuplet : Maybe Int
     , articulations : List Articulation
     , ornament : Maybe Ornament
+    , octaveShift : Int
+    , isSpread : Bool
     }
 
 
@@ -139,6 +144,8 @@ noteDecoder =
         |> andMap (optionalField "tuplet" Decode.int)
         |> andMap (Decode.field "articulations" (knownOnly Notation.articulationDecoder))
         |> andMap (optionalField "ornament" Notation.ornamentDecoder)
+        |> andMap (withDefault 0 (Decode.field "octaveShift" Decode.int))
+        |> andMap (withDefault False (Decode.field "isSpread" Decode.bool))
 
 
 restDecoder : Decoder Rest
@@ -154,6 +161,11 @@ restDecoder =
 andMap : Decoder a -> Decoder (a -> b) -> Decoder b
 andMap =
     Decode.map2 (|>)
+
+
+withDefault : a -> Decoder a -> Decoder a
+withDefault fallback valueDecoder =
+    Decode.oneOf [ valueDecoder, Decode.succeed fallback ]
 
 
 {-| Decodes a field that may be missing, null, or a value this app does not know, as `Nothing` in each case.

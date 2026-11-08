@@ -17,7 +17,10 @@ import {
   clefOf,
   type NoteValue,
   noteValueOf,
+  type OctaveSign,
   type Ornament,
+  octaveShiftAt,
+  octaveSignsOf,
   ornamentOf,
   type Spelling,
   spellingOf,
@@ -42,6 +45,8 @@ type StepNote = {
   tuplet: number | null;
   articulations: Articulation[];
   ornament: Ornament | null;
+  octaveShift: number;
+  isSpread: boolean;
 };
 type StepRest = {
   hand: Hand;
@@ -83,6 +88,7 @@ export function extractSteps(osmd: OpenSheetMusicDisplay): Step[] {
   const measureIndexes = new Map(
     sheet.SourceMeasures.map((measure, position) => [measure, position]),
   );
+  const octaveSigns = octaveSignsOf(sheet);
   const iterator = new MusicPartManagerIterator(sheet);
   const steps: Step[] = [];
   let keySignature: KeySignature = { fifths: 0, mode: null };
@@ -96,13 +102,16 @@ export function extractSteps(osmd: OpenSheetMusicDisplay): Step[] {
     if (measure !== previousMeasure)
       clefs = clefsAfter(clefs, measure.FirstInstructionsStaffEntries, staves);
     clefs = clefsAfter(clefs, staffEntriesOf(entries), staves);
-    const notes = entries.flatMap((entry) => notesOf(entry, staves));
+    const timestamp = iterator.currentTimeStamp.RealValue;
+    const notes = entries.flatMap((entry) =>
+      notesOf(entry, staves, octaveSigns, timestamp),
+    );
     const signature = measure.ActiveTimeSignature;
     steps.push({
       index: steps.length,
       measureIndex: measureIndexes.get(measure) ?? -1,
       measureNumber: measure.MeasureNumber,
-      timestamp: iterator.currentTimeStamp.RealValue,
+      timestamp,
       measureStart: measure.AbsoluteTimestamp.RealValue,
       beatLength: 1 / (signature?.Denominator || 4),
       bpm:
@@ -182,9 +191,16 @@ function handOf(entry: VoiceEntry, staves: PianoStaves): Hand | null {
   return staffId === staves.rightId ? "right" : "left";
 }
 
-function notesOf(entry: VoiceEntry, staves: PianoStaves): StepNote[] {
+function notesOf(
+  entry: VoiceEntry,
+  staves: PianoStaves,
+  octaveSigns: OctaveSign[],
+  timestamp: number,
+): StepNote[] {
   const hand = handOf(entry, staves);
   if (!hand) return [];
+  const staffIndex = hand === "right" ? staves.upperIndex : staves.lowerIndex;
+  const octaveShift = octaveShiftAt(octaveSigns, staffIndex, timestamp);
   const notes: StepNote[] = [];
   for (const note of entry.Notes) {
     const midi = midiOf(note);
@@ -204,6 +220,8 @@ function notesOf(entry: VoiceEntry, staves: PianoStaves): StepNote[] {
       tuplet: note.NoteTuplet?.TupletLabelNumber ?? null,
       articulations: articulationsOf(entry),
       ornament: ornamentOf(entry),
+      octaveShift,
+      isSpread: entry.Arpeggio !== undefined,
     });
   }
   return notes;
