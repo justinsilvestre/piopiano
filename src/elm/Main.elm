@@ -41,6 +41,7 @@ import Session exposing (Session)
 import Settings exposing (Appearance(..))
 import Settings.Assistant as Assistant
 import SightReading.Analysis as Analysis
+import SightReading.Pattern as Pattern
 import Task
 import Time
 import Ui.Format as Format
@@ -660,9 +661,8 @@ scoreExtracted : String -> List Measure.Measure -> List Step.Step -> Model -> ( 
 scoreExtracted pieceId measures steps model =
     if List.any (\piece -> piece.id == pieceId) model.session.data.pieces then
         let
-            -- The pattern module replaces this placeholder detector.
             analysis =
-                Analysis.analyse (\_ -> []) pieceId measures steps
+                Analysis.analyse Pattern.present pieceId measures steps
         in
         ( updateSession (\session -> { session | analyses = Dict.insert pieceId analysis session.analyses }) model
         , Outgoing.putRecord Outgoing.Analyses (Analysis.encode analysis)
