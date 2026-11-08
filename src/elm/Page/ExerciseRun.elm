@@ -7,10 +7,10 @@ the excerpt is built and shown, looked over, played once at a steady tempo, and 
 import Page.PiecePlay as PiecePlay
 import Play.Engine as Engine
 import Practice.Engine exposing (Timing)
-import Score.Hand exposing (Hand(..), Hands(..))
+import Score.Hand exposing (Hands(..))
 import Score.Step exposing (Step)
 import Session exposing (Session)
-import SightReading.Exercise exposing (Adaptation(..), Exercise)
+import SightReading.Exercise exposing (Exercise)
 import SightReading.ExerciseAttempt exposing (ExerciseAttempt, Kind(..), PatternResult)
 import SightReading.Level as Level
 import SightReading.Outcome as Outcome
@@ -174,13 +174,14 @@ lookLevel session =
 -- PLAYING
 
 
-{-| Starts playing the excerpt at the exercise's tempo, with the hands it is adapted for, after a count-in.
+{-| Starts playing the excerpt at the exercise's tempo, after a count-in.
+The user plays every note of the excerpt with no accompaniment, since a one-hand excerpt already holds only the hand to read.
 -}
 begin : Session -> Run -> ( Run, Cmd msg )
 begin session run =
     let
         setup =
-            { hands = handsFor run.exercise.adaptations
+            { hands = Both
             , tempoPercent = tempoPercentFor run
             , metronome = False
             , output = session.data.settings.soundOutput
@@ -193,18 +194,6 @@ begin session run =
 
         Nothing ->
             ( run, Cmd.none )
-
-
-handsFor : List Adaptation -> Hands
-handsFor adaptations =
-    if List.member (OneHand RightHand) adaptations then
-        RightOnly
-
-    else if List.member (OneHand LeftHand) adaptations then
-        LeftOnly
-
-    else
-        Both
 
 
 {-| The exercise's tempo as a share of the tempo the excerpt is written in.
@@ -226,7 +215,14 @@ withOrigin originMs =
 
 reach : Int -> Run -> Run
 reach index =
-    mapPlay (\play _ -> Playing (PiecePlay.reach index play) index)
+    mapPlay
+        (\play cursor ->
+            let
+                reached =
+                    PiecePlay.reach index play
+            in
+            Playing reached (PiecePlay.cursorIndex reached |> Maybe.withDefault cursor)
+        )
 
 
 strike : Timing -> Int -> Run -> Run
