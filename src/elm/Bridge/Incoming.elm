@@ -11,11 +11,14 @@ import Library.Section as Section exposing (Section)
 import Midi
 import Progress.Attempt as Attempt exposing (Attempt)
 import Settings exposing (Settings)
+import SightReading exposing (SightReading)
+import SightReading.Exercise as Exercise exposing (Exercise)
+import SightReading.ExerciseAttempt as ExerciseAttempt exposing (ExerciseAttempt)
 import Time
 
 
 type Event
-    = StorageLoaded { pieces : List Piece, sections : List Section, attempts : List Attempt, settings : Maybe Settings, assistantPassword : Maybe String }
+    = StorageLoaded { pieces : List Piece, sections : List Section, attempts : List Attempt, exercises : List Exercise, exerciseAttempts : List ExerciseAttempt, sightReading : Maybe SightReading, settings : Maybe Settings, assistantPassword : Maybe String }
     | StorageFailed String
     | MidiChanged Midi.State
     | MidiNoteOn Int Time.Posix
@@ -48,10 +51,13 @@ byTag : String -> Decoder Event
 byTag tag =
     case tag of
         "storage/loaded" ->
-            Decode.map5 (\pieces sections attempts settings password -> StorageLoaded { pieces = pieces, sections = sections, attempts = attempts, settings = settings, assistantPassword = password })
+            Decode.map8 (\pieces sections attempts exercises exerciseAttempts sightReading settings password -> StorageLoaded { pieces = pieces, sections = sections, attempts = attempts, exercises = exercises, exerciseAttempts = exerciseAttempts, sightReading = sightReading, settings = settings, assistantPassword = password })
                 (Decode.field "pieces" (Decode.list Piece.decoder))
                 (Decode.field "sections" (Decode.list Section.decoder))
                 (Decode.field "attempts" (Decode.list Attempt.decoder))
+                (Decode.field "exercises" (Decode.list Exercise.decoder))
+                (Decode.field "exerciseAttempts" (Decode.list ExerciseAttempt.decoder))
+                (Decode.field "sightReading" (Decode.nullable SightReading.decoder))
                 (Decode.field "settings" (Decode.nullable Settings.decoder))
                 (Decode.field "assistantPassword" (Decode.nullable Decode.string))
 

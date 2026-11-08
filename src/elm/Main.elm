@@ -130,7 +130,7 @@ initialMidi supported =
 
 emptyData : Bundle.Data
 emptyData =
-    { pieces = [], sections = [], attempts = [], settings = Settings.default }
+    { pieces = [], sections = [], attempts = [], exercises = [], exerciseAttempts = [], sightReading = Nothing, settings = Settings.default }
 
 
 subscriptions : Model -> Sub Msg
@@ -440,7 +440,7 @@ handleEvent event model =
         Incoming.StorageLoaded loaded ->
             let
                 data =
-                    { pieces = loaded.pieces, sections = loaded.sections, attempts = loaded.attempts, settings = Maybe.withDefault Settings.default loaded.settings }
+                    { pieces = loaded.pieces, sections = loaded.sections, attempts = loaded.attempts, exercises = loaded.exercises, exerciseAttempts = loaded.exerciseAttempts, sightReading = loaded.sightReading, settings = Maybe.withDefault Settings.default loaded.settings }
 
                 ( entered, cmd ) =
                     enterRoute model.route (updateData (\_ -> data) { model | loaded = True } |> updateSession (\session -> { session | assistantPassword = loaded.assistantPassword }))
