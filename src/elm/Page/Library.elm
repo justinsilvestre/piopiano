@@ -1,15 +1,18 @@
-module Page.Library exposing (Effect(..), Model, Msg, RenameForm, init, update, view)
+module Page.Library exposing (DetailsForm, Effect(..), Model, Msg, init, update, view)
 
-{-| The library screen: the list of pieces, search, import, rename, and delete.
+{-| The library screen: the list of pieces, search and filters, import, editing details, and delete.
 -}
 
 import Bridge.Outgoing as Outgoing
 import Html exposing (Html)
 import Html.Attributes as Attr
 import Html.Events as Events
+import Library.Genre as Genre exposing (Genre)
+import Library.Period as Period exposing (Period)
 import Library.Piece as Piece exposing (Piece)
 import Progress.Mastery as Mastery
 import Session exposing (Session)
+import Ui.Choice as Choice
 import Ui.Format as Format
 import Ui.InstrumentBadge as InstrumentBadge
 import Ui.MasteryLabel as MasteryLabel
@@ -17,25 +20,28 @@ import Ui.MasteryLabel as MasteryLabel
 
 type alias Model =
     { search : String
-    , renaming : Maybe RenameForm
+    , genre : Maybe Genre
+    , period : Maybe Period
+    , editing : Maybe DetailsForm
     , confirmingDelete : Maybe String
     }
 
 
-type alias RenameForm =
+type alias DetailsForm =
     { id : String
-    , title : String
-    , composer : String
+    , details : Piece.Details
     }
 
 
 type Msg
     = SearchChanged String
+    | GenreChosen (Maybe Genre)
+    | PeriodChosen (Maybe Period)
     | ImportPressed
-    | RenamePressed Piece
-    | RenameChanged RenameForm
-    | RenameSubmitted
-    | RenameCancelled
+    | EditPressed Piece
+    | DetailsChanged Piece.Details
+    | DetailsSubmitted
+    | EditCancelled
     | DeletePressed String
     | DeleteConfirmed String
     | DeleteCancelled
@@ -43,14 +49,14 @@ type Msg
 
 
 type Effect
-    = RenamePiece { id : String, title : String, composer : String }
+    = EditDetails String Piece.Details
     | DeletePiece String
     | BadgeChanged InstrumentBadge.Msg
 
 
 init : Model
 init =
-    { search = "", renaming = Nothing, confirmingDelete = Nothing }
+    { search = "", genre = Nothing, period = Nothing, editing = Nothing, confirmingDelete = Nothing }
 
 
 update : Msg -> Model -> ( Model, Cmd Msg, List Effect )
@@ -59,20 +65,26 @@ update msg model =
         SearchChanged search ->
             ( { model | search = search }, Cmd.none, [] )
 
+        GenreChosen genre ->
+            ( { model | genre = genre }, Cmd.none, [] )
+
+        PeriodChosen period ->
+            ( { model | period = period }, Cmd.none, [] )
+
         ImportPressed ->
             ( model, Outgoing.pickScores, [] )
 
-        RenamePressed piece ->
-            ( { model | renaming = Just { id = piece.id, title = piece.title, composer = piece.composer } }, Cmd.none, [] )
+        EditPressed piece ->
+            ( { model | editing = Just { id = piece.id, details = { title = piece.title, composer = piece.composer, arranger = piece.arranger, genre = piece.genre, period = piece.period } } }, Cmd.none, [] )
 
-        RenameChanged form ->
-            ( { model | renaming = Just form }, Cmd.none, [] )
+        DetailsChanged details ->
+            ( { model | editing = Maybe.map (\form -> { form | details = details }) model.editing }, Cmd.none, [] )
 
-        RenameSubmitted ->
-            ( { model | renaming = Nothing }, Cmd.none, model.renaming |> Maybe.map (\form -> [ RenamePiece form ]) |> Maybe.withDefault [] )
+        DetailsSubmitted ->
+            ( { model | editing = Nothing }, Cmd.none, model.editing |> Maybe.map (\form -> [ EditDetails form.id form.details ]) |> Maybe.withDefault [] )
 
-        RenameCancelled ->
-            ( { model | renaming = Nothing }, Cmd.none, [] )
+        EditCancelled ->
+            ( { model | editing = Nothing }, Cmd.none, [] )
 
         DeletePressed id ->
             ( { model | confirmingDelete = Just id }, Cmd.none, [] )
@@ -101,22 +113,23 @@ view session badge model =
         , Html.input
             [ Attr.class "search", Attr.type_ "search", Attr.placeholder "Search by title or composer", Attr.value model.search, Events.onInput SearchChanged, Attr.attribute "aria-label" "Search pieces" ]
             []
+        , filters model
         , pieceList session model
         ]
 
 
 pieceList : Session -> Model -> Html Msg
 pieceList session model =
-    case List.filter (Piece.matches model.search) (Piece.sortByRecency session.data.pieces) of
+    case List.filter (\piece -> Piece.matches model.search piece && Piece.inCategory model.genre model.period piece) (Piece.sortByRecency session.data.pieces) of
         [] ->
-            emptyState session model
+            emptyState session
 
         pieces ->
             Html.ul [ Attr.class "piece-list" ] (List.map (pieceItem session model) pieces)
 
 
-emptyState : Session -> Model -> Html Msg
-emptyState session model =
+emptyState : Session -> Html Msg
+emptyState session =
     if List.isEmpty session.data.pieces then
         Html.div [ Attr.class "empty-state" ]
             [ Html.h2 [] [ Html.text "No pieces yet" ]
@@ -125,16 +138,16 @@ emptyState session model =
             ]
 
     else
-        Html.p [ Attr.class "empty-state" ] [ Html.text ("Nothing matches “" ++ model.search ++ "”.") ]
+        Html.p [ Attr.class "empty-state" ] [ Html.text "No pieces match the search and filters." ]
 
 
 pieceItem : Session -> Model -> Piece -> Html Msg
 pieceItem session model piece =
     Html.li [ Attr.class "piece-item" ]
-        (case model.renaming of
+        (case model.editing of
             Just form ->
                 if form.id == piece.id then
-                    [ renameForm form ]
+                    [ detailsForm form.details ]
 
                 else
                     pieceSummary session model piece
@@ -152,7 +165,8 @@ pieceSummary session model piece =
     in
     [ Html.a [ Attr.class "piece-link", Attr.href ("/piece/" ++ piece.id) ]
         [ Html.span [ Attr.class "piece-title" ] [ Html.text piece.title ]
-        , Html.span [ Attr.class "piece-composer" ] [ Html.text piece.composer ]
+        , Html.span [ Attr.class "piece-composer" ] [ Html.text (people piece) ]
+        , Html.span [ Attr.class "piece-category" ] [ Html.text (category piece) ]
         ]
     , Html.span [ Attr.class "piece-progress" ]
         [ MasteryLabel.view attempts
@@ -173,16 +187,62 @@ pieceActions model piece =
 
     else
         Html.span [ Attr.class "piece-actions" ]
-            [ Html.button [ Attr.class "button button-quiet", Events.onClick (RenamePressed piece) ] [ Html.text "Rename" ]
+            [ Html.button [ Attr.class "button button-quiet", Events.onClick (EditPressed piece) ] [ Html.text "Edit details" ]
             , Html.button [ Attr.class "button button-quiet", Events.onClick (DeletePressed piece.id) ] [ Html.text "Delete" ]
             ]
 
 
-renameForm : RenameForm -> Html Msg
-renameForm form =
-    Html.form [ Attr.class "rename-form", Events.onSubmit RenameSubmitted ]
-        [ Html.label [] [ Html.text "Title", Html.input [ Attr.value form.title, Events.onInput (\title -> RenameChanged { form | title = title }) ] [] ]
-        , Html.label [] [ Html.text "Composer", Html.input [ Attr.value form.composer, Events.onInput (\composer -> RenameChanged { form | composer = composer }) ] [] ]
-        , Html.button [ Attr.class "button button-primary", Attr.type_ "submit" ] [ Html.text "Save" ]
-        , Html.button [ Attr.class "button", Attr.type_ "button", Events.onClick RenameCancelled ] [ Html.text "Cancel" ]
+people : Piece -> String
+people piece =
+    if String.isEmpty piece.arranger then
+        piece.composer
+
+    else
+        String.join ", " (List.filter (not << String.isEmpty) [ piece.composer, "arr. " ++ piece.arranger ])
+
+
+category : Piece -> String
+category piece =
+    String.join " · " (List.filterMap identity [ Maybe.map Genre.label piece.genre, Maybe.map Period.label piece.period ])
+
+
+filters : Model -> Html Msg
+filters model =
+    Html.div [ Attr.class "library-filters" ]
+        [ Choice.view "Genre" (genreOptions "All genres") model.genre GenreChosen
+        , Choice.view "Period" (periodOptions "All periods" Period.label) model.period PeriodChosen
         ]
+
+
+detailsForm : Piece.Details -> Html Msg
+detailsForm details =
+    Html.form [ Attr.class "details-form", Events.onSubmit DetailsSubmitted ]
+        [ textField "Title" details.title (\title -> { details | title = title })
+        , textField "Composer" details.composer (\composer -> { details | composer = composer })
+        , textField "Arranger" details.arranger (\arranger -> { details | arranger = arranger })
+        , Choice.view "Genre" (genreOptions "None") details.genre (\genre -> DetailsChanged { details | genre = genre })
+        , if details.genre == Nothing || details.genre == Just Genre.Classical then
+            Choice.view "Period" (periodOptions "None" Period.describe) details.period (\period -> DetailsChanged { details | period = period })
+
+          else
+            Html.text ""
+        , Html.div [ Attr.class "button-row" ]
+            [ Html.button [ Attr.class "button button-primary", Attr.type_ "submit" ] [ Html.text "Save" ]
+            , Html.button [ Attr.class "button", Attr.type_ "button", Events.onClick EditCancelled ] [ Html.text "Cancel" ]
+            ]
+        ]
+
+
+textField : String -> String -> (String -> Piece.Details) -> Html Msg
+textField name value change =
+    Html.label [] [ Html.text name, Html.input [ Attr.value value, Events.onInput (change >> DetailsChanged) ] [] ]
+
+
+genreOptions : String -> List ( String, Maybe Genre )
+genreOptions noneLabel =
+    ( noneLabel, Nothing ) :: List.map (\genre -> ( Genre.label genre, Just genre )) Genre.all
+
+
+periodOptions : String -> (Period -> String) -> List ( String, Maybe Period )
+periodOptions noneLabel toLabel =
+    ( noneLabel, Nothing ) :: List.map (\period -> ( toLabel period, Just period )) Period.all

@@ -350,6 +350,18 @@ label.checkbox {
   font-size: 0.9rem;
 }
 
+.piece-category {
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+
+.library-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+
 .piece-progress {
   display: flex;
   gap: 12px;
@@ -365,7 +377,7 @@ label.checkbox {
   flex-wrap: wrap;
 }
 
-.rename-form,
+.details-form,
 .section-form {
   display: flex;
   flex-wrap: wrap;

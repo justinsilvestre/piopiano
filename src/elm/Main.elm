@@ -254,10 +254,10 @@ withPiece step model =
 applyLibraryEffect : Page.Library.Effect -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
 applyLibraryEffect effect ( model, cmd ) =
     case effect of
-        Page.Library.RenamePiece { id, title, composer } ->
+        Page.Library.EditDetails id details ->
             case List.filter (\piece -> piece.id == id) model.session.data.pieces of
                 piece :: _ ->
-                    savePiece { piece | title = String.trim title, composer = String.trim composer } ( model, cmd )
+                    savePiece (Piece.setDetails details piece) ( model, cmd )
 
                 [] ->
                     ( model, cmd )
@@ -532,9 +532,13 @@ addPieces scores model =
                     { id = id
                     , title = nonEmpty fromFile.title score.name
                     , composer = fromFile.composer
+                    , arranger = fromFile.arranger
+                    , genre = Nothing
+                    , period = Nothing
                     , fileName = score.name
                     , musicXml = score.musicXml
                     , chosenKey = Nothing
+                    , filledByAssistant = []
                     , addedAt = current.session.now
                     , lastOpenedAt = current.session.now
                     }
