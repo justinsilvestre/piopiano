@@ -1,13 +1,17 @@
-module SightReading.Analysis exposing (Analysis, Candidate, analyse, decoder, encode, isCurrent, version)
+module SightReading.Analysis exposing (Analysis, Candidate, analyse, decoder, encode, fit, isCurrent, version)
 
-{-| What is known about a piece for sight-reading: its candidate excerpts and the patterns each contains.
+{-| What is known about a piece for sight-reading: its candidate excerpts, the patterns each contains, and the measurements a level is checked against.
 It is computed in the background and kept as a cache, so it can always be recomputed.
 -}
 
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
-import Score.Measure exposing (Measure)
+import Score.Hand exposing (Hand(..))
+import Score.Key as Key exposing (ChosenKey(..), Key)
+import Score.KeyFinding as KeyFinding
+import Score.Measure as Measure exposing (Measure, TimeSignature)
 import Score.Step exposing (Step)
+import SightReading.Level as Level
 import SightReading.Segment as Segment exposing (Segment)
 
 
@@ -18,17 +22,26 @@ type alias Analysis =
     }
 
 
+{-| A candidate excerpt. `timeSignature`, `fifths` (the key signature as sharps or flats), and `tempoBpm` are those at its first step.
+`key` is the key worked out from its notes, if one stands out,
+and `maxNotesPerHand` the most notes one hand strikes together.
+-}
 type alias Candidate =
     { segment : Segment
     , patternIds : List String
+    , timeSignature : TimeSignature
+    , fifths : Int
+    , key : Maybe Key
+    , maxNotesPerHand : Int
+    , tempoBpm : Int
     }
 
 
-{-| Increase this whenever segmentation or pattern detection changes, so that stored analyses are redone.
+{-| Increase this whenever segmentation, pattern detection, or the candidate's measurements change, so that stored analyses are redone.
 -}
 version : Int
 version =
-    1
+    2
 
 
 {-| Every excerpt length, in measures, that any level allows.
@@ -51,8 +64,50 @@ analyse detectPatterns pieceId measures steps =
     , analyserVersion = version
     , candidates =
         Segment.candidates lengths measures steps
-            |> List.map (\segment -> { segment = segment, patternIds = detectPatterns (Segment.stepsIn segment steps) })
+            |> List.map (\segment -> describe detectPatterns segment (Segment.stepsIn segment steps))
     }
+
+
+{-| The measurements of a candidate that a level's bounds are checked against. A pickup measure does not count towards the length.
+-}
+fit : Candidate -> Level.Fit
+fit candidate =
+    { measures = candidate.segment.lastMeasure - candidate.segment.firstMeasure + 1 - pickupMeasures candidate.segment
+    , timeSignature = candidate.timeSignature
+    , fifths = candidate.fifths
+    , mode = Maybe.map .mode candidate.key
+    , maxNotesPerHand = candidate.maxNotesPerHand
+    }
+
+
+pickupMeasures : Segment -> Int
+pickupMeasures segment =
+    if segment.hasPickup then
+        1
+
+    else
+        0
+
+
+describe : (List Step -> List String) -> Segment -> List Step -> Candidate
+describe detectPatterns segment steps =
+    let
+        first =
+            List.head steps
+    in
+    { segment = segment
+    , patternIds = detectPatterns steps
+    , timeSignature = first |> Maybe.map .timeSignature |> Maybe.withDefault { beats = 4, beatType = 4 }
+    , fifths = first |> Maybe.map (.keySignature >> .fifths) |> Maybe.withDefault 0
+    , key = KeyFinding.ofSteps steps
+    , maxNotesPerHand = steps |> List.concatMap struckPerHand |> List.maximum |> Maybe.withDefault 0
+    , tempoBpm = first |> Maybe.map (.bpm >> round) |> Maybe.withDefault 0
+    }
+
+
+struckPerHand : Step -> List Int
+struckPerHand step =
+    List.map (\hand -> List.length (List.filter (\note -> note.hand == hand && not note.tiedFromPrevious) step.notes)) [ RightHand, LeftHand ]
 
 
 encode : Analysis -> Encode.Value
@@ -69,6 +124,11 @@ encodeCandidate candidate =
     Encode.object
         [ ( "segment", Segment.encode candidate.segment )
         , ( "patternIds", Encode.list Encode.string candidate.patternIds )
+        , ( "timeSignature", Encode.object [ ( "beats", Encode.int candidate.timeSignature.beats ), ( "beatType", Encode.int candidate.timeSignature.beatType ) ] )
+        , ( "fifths", Encode.int candidate.fifths )
+        , ( "key", candidate.key |> Maybe.map (ChoseKey >> Key.encodeChosen) |> Maybe.withDefault Encode.null )
+        , ( "maxNotesPerHand", Encode.int candidate.maxNotesPerHand )
+        , ( "tempoBpm", Encode.int candidate.tempoBpm )
         ]
 
 
@@ -80,8 +140,42 @@ decoder =
         (Decode.field "candidates" (Decode.list candidateDecoder))
 
 
+{-| Candidates stored by the first version lack the measurements. They decode with defaults, and their analysis is redone because its version is not current.
+-}
 candidateDecoder : Decoder Candidate
 candidateDecoder =
-    Decode.map2 Candidate
+    Decode.map7 Candidate
         (Decode.field "segment" Segment.decoder)
         (Decode.field "patternIds" (Decode.list Decode.string))
+        (orDefault "timeSignature" Measure.timeSignatureDecoder { beats = 4, beatType = 4 })
+        (orDefault "fifths" Decode.int 0)
+        (orDefault "key" keyDecoder Nothing)
+        (orDefault "maxNotesPerHand" Decode.int 0)
+        (orDefault "tempoBpm" Decode.int 0)
+
+
+orDefault : String -> Decoder a -> a -> Decoder a
+orDefault name valueDecoder fallback =
+    Decode.maybe (Decode.field name Decode.value)
+        |> Decode.andThen
+            (\present ->
+                if present == Nothing then
+                    Decode.succeed fallback
+
+                else
+                    Decode.field name valueDecoder
+            )
+
+
+keyDecoder : Decoder (Maybe Key)
+keyDecoder =
+    Decode.nullable Key.chosenDecoder
+        |> Decode.map
+            (\chosen ->
+                case chosen of
+                    Just (ChoseKey key) ->
+                        Just key
+
+                    _ ->
+                        Nothing
+            )
