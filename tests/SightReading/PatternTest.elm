@@ -1,0 +1,89 @@
+module SightReading.PatternTest exposing (suite)
+
+import Expect
+import Fixtures exposing (inTime, step, valued)
+import List.Extra
+import Score.Hand exposing (Hand(..))
+import Score.Notation exposing (NoteValue(..))
+import Score.Step exposing (Step)
+import SightReading.Pattern as Pattern exposing (Kind(..))
+import Test exposing (Test, describe, test)
+
+
+suite : Test
+suite =
+    describe "SightReading.Pattern"
+        [ describe "catalog"
+            [ test "gives every pattern its own id" <|
+                \_ ->
+                    List.map .id Pattern.catalog
+                        |> List.Extra.allDifferent
+                        |> Expect.equal True
+            , test "holds every agreed id at its level" <|
+                \_ ->
+                    expectedLevels
+                        |> List.filter (\( id, level ) -> Maybe.map .level (Pattern.byId id) /= Just level)
+                        |> Expect.equal []
+            , test "holds nothing beyond the agreed ids" <|
+                \_ ->
+                    List.length Pattern.catalog
+                        |> Expect.equal (List.length expectedLevels)
+            ]
+        , describe "forLevel"
+            [ test "lists the patterns a level introduces in catalog order" <|
+                \_ ->
+                    List.map .id (Pattern.forLevel 2)
+                        |> Expect.equal [ "key-two-sharps", "key-two-flats", "whole-notes", "dotted-quarter-eighth", "ties", "hands-together" ]
+            ]
+        , describe "byId"
+            [ test "finds a pattern with its kind" <|
+                \_ ->
+                    Pattern.byId "two-note-chords"
+                        |> Maybe.map .kind
+                        |> Expect.equal (Just Chords)
+            , test "finds nothing for an unknown id" <|
+                \_ ->
+                    Pattern.byId "kazoo-solo"
+                        |> Expect.equal Nothing
+            ]
+        , describe "covers"
+            [ test "covers nothing for a pattern that is not detected yet" <|
+                \_ ->
+                    Pattern.covers "syncopation" dottedTune
+                        |> Expect.equal []
+            ]
+        , describe "present"
+            [ test "names the patterns of a dotted-quarter tune in G major in 3/4" <|
+                \_ ->
+                    Pattern.present dottedTune
+                        |> Expect.equal [ "key-one-sharp", "time-3-4", "quarter-notes", "eighth-notes", "five-finger-position", "dotted-quarter-eighth" ]
+            ]
+        ]
+
+
+{-| G, A, and B in the right hand: a dotted quarter, an eighth, and a quarter, filling one measure of 3/4 in G major.
+-}
+dottedTune : List Step
+dottedTune =
+    [ step 0 0 [ valued Quarter 1 RightHand 67 ]
+    , step 1 0.375 [ valued Eighth 0 RightHand 69 ]
+    , step 2 0.5 [ valued Quarter 0 RightHand 71 ]
+    ]
+        |> List.map (inTime 3 4 >> inG)
+
+
+inG : Step -> Step
+inG given =
+    { given | keySignature = { fifths = 1, mode = Nothing } }
+
+
+expectedLevels : List ( String, Int )
+expectedLevels =
+    List.map (\id -> ( id, 1 )) [ "key-no-sharps-or-flats", "key-one-sharp", "key-one-flat", "time-4-4", "time-3-4", "time-2-4", "half-notes", "quarter-notes", "dotted-half-notes", "eighth-notes", "whole-measure-rests", "half-rests", "quarter-rests", "accidentals", "staccato", "accents", "hands-in-turn", "five-finger-position" ]
+        ++ List.map (\id -> ( id, 2 )) [ "key-two-sharps", "key-two-flats", "whole-notes", "dotted-quarter-eighth", "ties", "hands-together" ]
+        ++ List.map (\id -> ( id, 3 )) [ "key-three-sharps", "key-three-flats", "time-3-8", "dotted-eighth-sixteenth", "sixteenth-notes", "eighth-rests", "two-note-chords", "outside-five-finger-position", "leaps-beyond-a-fifth", "leger-lines" ]
+        ++ List.map (\id -> ( id, 4 )) [ "pickup", "chromatic-notes", "fermata", "tenuto", "time-6-8" ]
+        ++ List.map (\id -> ( id, 5 )) [ "four-part-chords", "syncopation", "key-four-sharps", "key-four-flats" ]
+        ++ List.map (\id -> ( id, 6 )) [ "triplets", "clef-changes", "time-9-8", "time-5-8", "time-5-4" ]
+        ++ List.map (\id -> ( id, 7 )) [ "tempo-changes", "octave-sign", "time-7-8", "time-7-4" ]
+        ++ List.map (\id -> ( id, 8 )) [ "three-part-chords", "spread-chords", "ornaments", "key-five-sharps", "key-five-flats", "time-12-8" ]

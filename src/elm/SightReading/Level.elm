@@ -1,0 +1,279 @@
+module SightReading.Level exposing (Bounds, Fit, bounds, count, description, fits, patternIds, tempoFor)
+
+{-| The eight sight-reading levels, which follow the ABRSM piano sight-reading parameters for grades 1 to 8.
+A level is the patterns introduced up to it and the bounds an excerpt must keep to.
+-}
+
+import Score.KeySignature exposing (Mode(..))
+import Score.Measure exposing (TimeSignature)
+import SightReading.Pattern as Pattern
+
+
+{-| What an excerpt at a level may be. `lengths` are the measure counts it may have,
+`keys` the key signatures as sharps (positive) or flats (negative) together with the mode,
+and `maxNotesPerHand` the most notes one hand strikes together.
+`tempoBand` is the range of tempos, in quarter notes per minute, that a written tempo is brought into.
+`lookTimeSeconds` is the time to look the excerpt over before playing,
+and `timingToleranceBeats` how far from its beat a note may be played and still count as in time.
+-}
+type alias Bounds =
+    { lengths : List Int
+    , timeSignatures : List TimeSignature
+    , keys : List ( Int, Mode )
+    , maxNotesPerHand : Int
+    , tempoBand : ( Int, Int )
+    , lookTimeSeconds : Int
+    , timingToleranceBeats : Float
+    }
+
+
+{-| The measurements of an excerpt that a level's bounds are checked against. A `mode` of `Nothing` counts as major.
+-}
+type alias Fit =
+    { measures : Int
+    , timeSignature : TimeSignature
+    , fifths : Int
+    , mode : Maybe Mode
+    , maxNotesPerHand : Int
+    }
+
+
+count : Int
+count =
+    8
+
+
+{-| The bounds of a level; a number outside 1 to 8 is taken as the nearest level.
+-}
+bounds : Int -> Bounds
+bounds level =
+    let
+        clamped =
+            clamp 1 count level
+    in
+    { lengths = lengthsAt clamped
+    , timeSignatures = upTo clamped timeSignaturesAdded
+    , keys = upTo clamped keysAdded
+    , maxNotesPerHand = notesPerHandAt clamped
+    , tempoBand = tempoBandAt clamped
+    , lookTimeSeconds = 30
+    , timingToleranceBeats = toleranceAt clamped
+    }
+
+
+{-| Whether an excerpt with the given pattern ids and measurements fits a level.
+Every pattern must be introduced at the level or below; an unknown id never fits.
+At Levels 1 and 2 an excerpt in 2/4 has six measures and any other has four.
+-}
+fits : Int -> List String -> Fit -> Bool
+fits level ids fit =
+    let
+        given =
+            bounds level
+    in
+    List.all (isIntroducedBy level) ids
+        && List.member fit.measures (lengthsFor level fit.timeSignature given)
+        && List.member fit.timeSignature given.timeSignatures
+        && List.member ( fit.fifths, Maybe.withDefault Major fit.mode ) given.keys
+        && fit.maxNotesPerHand
+        <= given.maxNotesPerHand
+
+
+{-| The tempo for an exercise at a level, from the tempo written in its source: never above the level's band and never faster than written.
+-}
+tempoFor : Int -> Int -> Int
+tempoFor level written =
+    min written (Tuple.second (bounds level).tempoBand)
+
+
+{-| The ids of the patterns introduced at a level, in catalog order.
+-}
+patternIds : Int -> List String
+patternIds level =
+    List.map .id (Pattern.forLevel level)
+
+
+description : Int -> String
+description level =
+    case clamp 1 count level of
+        1 ->
+            "Four short measures, one hand at a time, in C, G, or F major or A or D minor."
+
+        2 ->
+            "Hands together, with whole notes, dotted quarter notes, and ties."
+
+        3 ->
+            "Up to eight measures, with two-note chords, sixteenth notes, and moving hand positions."
+
+        4 ->
+            "About eight measures, with pickups, chromatic notes, and 6/8 time."
+
+        5 ->
+            "Eight to twelve measures, with syncopation and four-part chords in keys up to four sharps or flats."
+
+        6 ->
+            "Twelve to sixteen measures, with triplets, clef changes, and five-beat measures."
+
+        7 ->
+            "Sixteen to twenty measures, with tempo changes, octave signs, and seven-beat measures."
+
+        _ ->
+            "Up to a page, with three-note chords, ornaments, and keys up to five sharps or flats."
+
+
+isIntroducedBy : Int -> String -> Bool
+isIntroducedBy level id =
+    Pattern.byId id
+        |> Maybe.map (\pattern -> pattern.level <= level)
+        |> Maybe.withDefault False
+
+
+lengthsFor : Int -> TimeSignature -> Bounds -> List Int
+lengthsFor level timeSignature given =
+    if level > 2 then
+        given.lengths
+
+    else if timeSignature == { beats = 2, beatType = 4 } then
+        [ 6 ]
+
+    else
+        [ 4 ]
+
+
+{-| Gathers what the first levels add, up to and including the given level.
+-}
+upTo : Int -> List (List a) -> List a
+upTo level added =
+    List.concat (List.take level added)
+
+
+lengthsAt : Int -> List Int
+lengthsAt level =
+    case level of
+        1 ->
+            [ 4, 6 ]
+
+        2 ->
+            [ 4, 6 ]
+
+        3 ->
+            List.range 4 8
+
+        4 ->
+            List.range 7 9
+
+        5 ->
+            List.range 8 12
+
+        6 ->
+            List.range 12 16
+
+        7 ->
+            List.range 16 20
+
+        _ ->
+            List.range 20 32
+
+
+timeSignaturesAdded : List (List TimeSignature)
+timeSignaturesAdded =
+    [ [ time 2 4, time 3 4, time 4 4 ]
+    , []
+    , [ time 3 8 ]
+    , [ time 6 8 ]
+    , []
+    , [ time 9 8, time 5 8, time 5 4 ]
+    , [ time 7 8, time 7 4 ]
+    , [ time 12 8 ]
+    ]
+
+
+time : Int -> Int -> TimeSignature
+time beats beatType =
+    { beats = beats, beatType = beatType }
+
+
+{-| Each level's new keys: C, G, F, A minor, D minor; then D, E minor, G minor; then A, B flat, E flat, B minor;
+then E, A flat, F sharp minor, C minor; then C sharp minor, F minor; then B, D flat.
+-}
+keysAdded : List (List ( Int, Mode ))
+keysAdded =
+    [ [ ( 0, Major ), ( 1, Major ), ( -1, Major ), ( 0, Minor ), ( -1, Minor ) ]
+    , [ ( 2, Major ), ( 1, Minor ), ( -2, Minor ) ]
+    , [ ( 3, Major ), ( -2, Major ), ( -3, Major ), ( 2, Minor ) ]
+    , []
+    , [ ( 4, Major ), ( -4, Major ), ( 3, Minor ), ( -3, Minor ) ]
+    , [ ( 4, Minor ), ( -4, Minor ) ]
+    , []
+    , [ ( 5, Major ), ( -5, Major ) ]
+    ]
+
+
+notesPerHandAt : Int -> Int
+notesPerHandAt level =
+    if level < 3 then
+        1
+
+    else if level < 8 then
+        2
+
+    else
+        3
+
+
+{-| Level 8 plays at the written tempo, so its band has no practical upper limit.
+-}
+tempoBandAt : Int -> ( Int, Int )
+tempoBandAt level =
+    case level of
+        1 ->
+            ( 60, 72 )
+
+        2 ->
+            ( 63, 80 )
+
+        3 ->
+            ( 66, 88 )
+
+        4 ->
+            ( 72, 96 )
+
+        5 ->
+            ( 76, 108 )
+
+        6 ->
+            ( 80, 120 )
+
+        7 ->
+            ( 84, 132 )
+
+        _ ->
+            ( 88, 1000 )
+
+
+toleranceAt : Int -> Float
+toleranceAt level =
+    case level of
+        1 ->
+            0.5
+
+        2 ->
+            0.4
+
+        3 ->
+            0.33
+
+        4 ->
+            0.28
+
+        5 ->
+            0.22
+
+        6 ->
+            0.18
+
+        7 ->
+            0.15
+
+        _ ->
+            0.125
