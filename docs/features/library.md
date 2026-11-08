@@ -1,6 +1,6 @@
 # Library
 
-The library is the list of pieces the user has added. It is the first screen of the app.
+The library is the list of pieces the user has added, together with the built-in pieces that come with the app. It is the first screen of the app.
 
 A user,
 
@@ -30,3 +30,10 @@ A user,
   - [x] sees an error naming the file, and the library is unchanged.
 - when they close and reopen the app,
   - [x] still sees every piece they added.
+- when they look for the built-in pieces,
+  - [ ] finds them listed after their own pieces, set apart as built in, and can search them like their own.
+- when they open a built-in piece,
+  - [ ] can listen to it, practise it, divide it into sections, and see its progress, like any piece of their own.
+  - [ ] sees where the edition comes from and under what license.
+- when they look at a built-in piece's options,
+  - [ ] finds no way to rename it, delete it, or replace its file.

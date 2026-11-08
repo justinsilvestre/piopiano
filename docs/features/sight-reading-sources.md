@@ -1,0 +1,24 @@
+# Sight-reading sources
+
+Every exercise is cut from a real piece: the user's own pieces first, then the built-in pieces that come with the app. A segment may be adapted in a few fixed ways to fit the level, and the exercise always says so.
+
+A user,
+
+- when they have pieces of their own that fit their level,
+  - [ ] finds at least two of the five exercises in a daily set cut from their own pieces.
+- when they add a piece to the library,
+  - [ ] finds segments of it turning up in exercises from then on, without the piece taking longer to open.
+- when they have no pieces of their own,
+  - [ ] still gets a full daily set, cut from the built-in pieces.
+- when they limit the sources to their own pieces,
+  - [ ] sees only exercises cut from their own pieces, and a note when too few of them fit the level to fill a set.
+- when they view an exercise's source,
+  - [ ] sees the composer, the title, and the measures it was cut from.
+  - [ ] sees each adaptation applied: transposed (with the original key), one hand only, an octave shift, thinned chords, or ornaments removed.
+  - [ ] sees nothing about adaptations when the excerpt is intact.
+- when an exercise is for one hand only,
+  - [ ] hears the app play the other hand along, as in practicing one hand, unless they have turned that off in the options.
+- when a passage has come up in an exercise,
+  - [ ] does not see the same passage again for four weeks, and does not see a transposition of it the next day.
+- when they read exercises day after day,
+  - [ ] sees the sources alternate between pieces and composers rather than several excerpts from one piece in a row.

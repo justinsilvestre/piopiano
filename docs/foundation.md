@@ -8,10 +8,11 @@ Sheet music on paper (or as a PDF) tells you what to play but cannot tell you wh
 
 piopiano fills that gap:
 
-- **Your own library.** Any MusicXML file can be added to the library, named, organized, and opened again later. The library is not a catalog of licensed content; it is the music you already have.
+- **Your own library.** Any MusicXML file can be added to the library, named, organized, and opened again later. The library is not a catalog of licensed content; it is the music you already have, alongside a set of built-in public-domain pieces that come with the app.
 - **Hear it, then play it.** Each piece can be listened to with a moving cursor, at any tempo, with either hand or both. Then the same score becomes an interactive exercise that waits for you to play each note before moving on.
 - **Break pieces down your way.** You decide how a piece is divided into sections for practice, from a single bar to a whole movement, and name those sections as you like.
 - **See your progress.** Every practice attempt is recorded. For each piece and each section you can see how accurately you play it, with which hands, and at what tempo, so you know what to work on next.
+- **Learn to read.** A short daily set of sight-reading exercises, each cut from a real piece, your own pieces first, graded in eight levels that follow the ABRSM sight-reading grades.
 - **Keep your data.** Everything lives on your device and can be exported as a single file and imported on another device. There is no account and no server of ours.
 - **Optional help from your own assistant.** If you run a language model server of your own, the app can use it to fill in a piece's details, such as its composer and genre. Nothing is sent anywhere unless you set this up, and the app works fully without it.
 
@@ -25,13 +26,15 @@ Everything starts with the **library**: the collection of **pieces** the user ha
 
 Opening a piece shows its **score**, the notation rendered on screen, with a cursor marking the current **step**. A step is the smallest unit of progress through a piece: a moment at which one or more notes begin, whether a single note, a chord, or notes in both hands at once. The whole piece, from first step to last, is what the app plays and what the user practices. The right **hand** plays the upper staff and the left hand the lower one, and both listening and practicing can be limited to one hand.
 
-From the score the user chooses a **mode**. In _Listen_ mode the app plays the piece and moves the cursor at a chosen tempo. In _Practice_ mode the app waits at each step until the user plays the right notes, then moves on; tempo does not matter, correctness does. A _Play_ mode, in which the app keeps a steady tempo and scores how well the user keeps up, is planned.
+From the score the user chooses a **mode**. In _Listen_ mode the app plays the piece and moves the cursor at a chosen tempo. In _Practice_ mode the app waits at each step until the user plays the right notes, then moves on; tempo does not matter, correctness does. A _Play_ mode, in which the app keeps a steady tempo and scores how well the user keeps up, is planned; it is also what sight-reading exercises run in.
 
 Most pieces are too long to practice in one go, so the user divides them into **sections**: named ranges of measures, from a single bar to a whole movement. Listening and practicing then cover just the selected section. Every piece also has an implicit section covering all of it. The user can also ask for **suggested sections**: a division the app proposes from what it finds in the score, such as double bars, key changes, and passages that return. Each part is named after its material and key, using letters (A, B, and A′ for a changed return of A), with a short reason for where it begins, and the user can keep, change, or dismiss each one.
 
 Each piece and each section has a **key**, such as G major or E minor: the scale and central note its music is built around. The app works out the key from the notes and the key signature, so the user can see at a glance where a piece changes key, and the user can correct a key the app got wrong. Showing the chords and their place in the key as the music goes along, a kind of harmonic analysis, is planned to build on this.
 
 Each run through a section in Practice or Play mode is an **attempt**, recorded with the hands used, the tempo, the accuracy achieved, and when it happened. Together, the attempts for a section or a piece make up its **progress**: best accuracy, recent accuracy, how recently it was practiced, and how much time has gone into it.
+
+Besides learning pieces, the user can train **sight-reading**: playing notation they have not seen before at a steady tempo, without stopping to correct mistakes. Each day the app proposes a **daily set** of a few **exercises**. An exercise is an excerpt of a few measures, shown as a complete little piece of its own, with a tempo, to be read once through. It is cut from a segment of a real piece, one of the user's own or one of the **built-in pieces**, sometimes with an **adaptation** such as transposition or leaving out one hand, and it always names its source. Exercises are chosen by the **patterns** they contain: named features of notation, such as a dotted rhythm or a two-note chord, each with a short explanation and each introduced at one of eight **levels** that follow the ABRSM sight-reading grades. The app keeps track of how well the user reads each pattern, its **standing**: coming up, being worked on, or read well. It introduces new patterns gradually and offers a **level check** when every pattern of the current level is read well.
 
 The user plays on an **instrument**, the MIDI keyboard connected to the device. The instrument can also serve as the sound source for playback, so that the piano itself plays the piece.
 
