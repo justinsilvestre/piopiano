@@ -7,6 +7,7 @@ import {
   OpenSheetMusicDisplay,
   type VoiceEntry,
 } from "opensheetmusicdisplay";
+import { pianoStaffIds } from "./piano-staves";
 import {
   extractMeasures,
   type KeySignature,
@@ -488,15 +489,18 @@ function midiOf(note: Note): number | null {
 
 /**
  * Walks the sheet in performance order and records, for each cursor position, the notes that begin there.
- * Only the first instrument's notes are kept; its first staff is the right hand and the others the left.
+ * Only the piano's notes are kept (see `pianoStaffIds`); its first staff is the right hand and the others the left.
  */
 export function extractSteps(osmd: OpenSheetMusicDisplay): Step[] {
   const sheet = osmd.Sheet;
-  const instrument = sheet.Instruments[0];
-  const rightStaffId = instrument?.Staves[0]?.idInMusicSheet;
-  const staffIds = new Set(
-    instrument?.Staves.map((staff) => staff.idInMusicSheet) ?? [],
+  const pianoStaves = pianoStaffIds(
+    sheet.Instruments.map((instrument) => ({
+      name: instrument.Name,
+      staffIds: instrument.Staves.map((staff) => staff.idInMusicSheet),
+    })),
   );
+  const rightStaffId = pianoStaves[0];
+  const staffIds = new Set(pianoStaves);
   const firstStaffIndex = firstStaffIndexOf(osmd);
   const measureIndexes = new Map(
     sheet.SourceMeasures.map((measure, position) => [measure, position]),
