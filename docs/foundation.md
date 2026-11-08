@@ -12,7 +12,8 @@ piopiano fills that gap:
 - **Hear it, then play it.** Each piece can be listened to with a moving cursor, at any tempo, with either hand or both. Then the same score becomes an interactive exercise that waits for you to play each note before moving on.
 - **Break pieces down your way.** You decide how a piece is divided into sections for practice, from a single bar to a whole movement, and name those sections as you like.
 - **See your progress.** Every practice attempt is recorded. For each piece and each section you can see how accurately you play it, with which hands, and at what tempo, so you know what to work on next.
-- **Keep your data.** Everything lives on your device and can be exported as a single file and imported on another device. There is no account and no server.
+- **Keep your data.** Everything lives on your device and can be exported as a single file and imported on another device. There is no account and no server of ours.
+- **Optional help from your own assistant.** If you run a language model server of your own, the app can use it to fill in a piece's details, such as its composer and genre. Nothing is sent anywhere unless you set this up, and the app works fully without it.
 
 ## Who it is for
 
@@ -20,13 +21,13 @@ Pianists at any level who have a MIDI-capable keyboard and want structured, self
 
 ## How it works
 
-Everything starts with the **library**: the collection of **pieces** the user has added, stored on the device. A piece is created from one MusicXML file and keeps that file, a title, optionally a composer, and everything the user later attaches to it.
+Everything starts with the **library**: the collection of **pieces** the user has added, stored on the device. A piece is created from one MusicXML file and keeps that file and its **details**: a title, optionally a composer and an arranger, and a **genre** such as Classical, Jazz, or Film and game, with a **period** such as Baroque or Romantic for classical works. The user can narrow the library down by genre or period. It also keeps everything the user later attaches to it.
 
 Opening a piece shows its **score**, the notation rendered on screen, with a cursor marking the current **step**. A step is the smallest unit of progress through a piece: a moment at which one or more notes begin, whether a single note, a chord, or notes in both hands at once. The whole piece, from first step to last, is what the app plays and what the user practices. The right **hand** plays the upper staff and the left hand the lower one, and both listening and practicing can be limited to one hand.
 
 From the score the user chooses a **mode**. In _Listen_ mode the app plays the piece and moves the cursor at a chosen tempo. In _Practice_ mode the app waits at each step until the user plays the right notes, then moves on; tempo does not matter, correctness does. A _Play_ mode, in which the app keeps a steady tempo and scores how well the user keeps up, is planned.
 
-Most pieces are too long to practice in one go, so the user divides them into **sections**: named ranges of measures, from a single bar to a whole movement. Listening and practicing then cover just the selected section. Every piece also has an implicit section covering all of it.
+Most pieces are too long to practice in one go, so the user divides them into **sections**: named ranges of measures, from a single bar to a whole movement. Listening and practicing then cover just the selected section. Every piece also has an implicit section covering all of it. The user can also ask for **suggested sections**: a division the app proposes from what it finds in the score, such as double bars, key changes, and passages that return. Each part is named after its material and key, using letters (A, B, and A′ for a changed return of A), with a short reason for where it begins, and the user can keep, change, or dismiss each one.
 
 Each piece and each section has a **key**, such as G major or E minor: the scale and central note its music is built around. The app works out the key from the notes and the key signature, so the user can see at a glance where a piece changes key, and the user can correct a key the app got wrong. Showing the chords and their place in the key as the music goes along, a kind of harmonic analysis, is planned to build on this.
 
@@ -34,10 +35,12 @@ Each run through a section in Practice or Play mode is an **attempt**, recorded 
 
 The user plays on an **instrument**, the MIDI keyboard connected to the device. The instrument can also serve as the sound source for playback, so that the piano itself plays the piece.
 
+The **assistant** is a language model server the user runs or has access to, such as Ollama, which the app can call for help that needs general knowledge rather than exact rules. Its job is to fill in a piece's details from what the score file says about itself, for example recognizing that "Prelude Op.28 No. 20" by "Chopin" is a Romantic piano work by Frédéric Chopin. It never sees the notes and never decides anything about the music or the user's playing. It is off until the user enters the server's address in settings.
+
 Finally, the library and all progress can be exported as a single **data bundle**, for backup or for moving to another device, and imported again there.
 
 ## Platforms
 
 - **Web first.** The app is a single-page web app that can be served on a local network and opened in a desktop browser with MIDI support.
 - **Mobile later.** The same app will be packaged for iOS and Android. iOS browsers do not offer MIDI access, so the mobile builds use a native MIDI bridge instead of the browser's.
-- **Offline and local.** The app does not need a network connection once loaded. All data stays on the device until the user exports it.
+- **Offline and local.** The app does not need a network connection once loaded. All data stays on the device until the user exports it. The one exception is the assistant: when the user sets it up, the text a score file declares about itself, such as its title and credits, is sent to the server they chose, and only then.

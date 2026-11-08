@@ -30,7 +30,7 @@ One `Browser.application` with URL routing (`/`, `/piece/:id`, `/settings`). The
 
 Modules are grouped by domain rather than by layer:
 
-- `Score.*`: the step model and operations on it (hand filtering, section slicing, playback scheduling, key finding).
+- `Score.*`: the step model and operations on it (hand filtering, section slicing, playback scheduling, key finding, section suggestions).
 - `Practice.*`: the pure state machine for Practice mode. It receives steps and played notes and produces the next state and any effects (advance, flag wrong note, finished). It has no knowledge of MIDI, audio, or the DOM.
 - `Progress.*`: attempts, their storage shape, and mastery calculations.
 - `Library.*`, `Section.*`, `Settings.*`: the persistent user data and its JSON codecs.
@@ -49,15 +49,27 @@ Elm sends every message through one outgoing port and receives every event throu
 - **storage**: IndexedDB, through a small set of stores (pieces, sections, attempts, settings). Elm sends a full record on each change; the bridge writes it and acknowledges.
 - **files**: reading picked files (decompressing `.mxl`), downloading the export bundle, reading an import bundle.
 - **score-sheet**: the custom element wrapping OSMD. Elm sets the MusicXML string and cursor index as properties and attributes; the element emits `score-loaded` with the step model, `score-error`, and `measure-selected`.
+- **assistant**: sends a request to the user's language model server and reports the reply or a failure. It lists the server's models and checks the connection. It knows nothing about music: Elm gives it the prompt and the shape the reply must have.
+
+## Assistant
+
+The assistant is an Ollama server, or any server with Ollama's HTTP API, at an address the user enters. The app calls `/api/tags` to list models and `/api/chat` to fill in a piece's details. Requests pass a JSON schema as `format`, so the reply is JSON of a known shape rather than free text, and use `stream: true`, since proxies in front of such servers may cut off a long reply that is sent in one piece. Streams sometimes break off, so the bridge tries up to three times before reporting a failure.
+
+### Reaching the server from a browser
+
+A browser page may call another origin only if that server answers the CORS preflight request. Ollama does this for the origins listed in its `OLLAMA_ORIGINS` setting. A server behind a reverse proxy that requires a password must let the preflight `OPTIONS` request through without one, since browsers send it without credentials. In development, Vite's proxy can forward requests instead, which avoids CORS altogether. The mobile builds can use Capacitor's native HTTP, which is not subject to CORS.
+
+Browsers refuse to send requests to addresses with a username and password written into them, so the bridge takes these separately and sends them in an `Authorization` header.
 
 ## Data model
 
 Persistent records, all with string ids (UUIDs) so that merging bundles from different devices never collides:
 
-- `Piece { id, title, composer, fileName, musicXml, chosenKey, addedAt, lastOpenedAt }`
+- `Piece { id, title, composer, arranger, genre, period, fileName, musicXml, chosenKey, filledByAssistant, addedAt, lastOpenedAt }`, where `genre` and `period` are each one of a fixed set or absent, and `filledByAssistant` lists the details the assistant filled in that the user has not yet reviewed, each with where it came from. Records from older bundles have none of these and decode with no arranger, genre, or period and an empty list.
 - `Section { id, pieceId, name, startMeasure, endMeasure, chosenKey, createdAt, updatedAt }`, where `chosenKey` in both is the key the user picked, or their choice of no key, and is absent when the app's own key is shown. Records from older bundles have no `chosenKey` and decode as absent.
 - `Attempt { id, pieceId, sectionId, mode, hands, tempoPercent, accuracy, wrongNotes, stepsPlayed, startedAt, durationMs }`
-- `Settings { soundOutput, preferredInputs, hearOwnNotes, appearance }`, where `preferredInputs` lists the names of MIDI inputs the user has chosen, most recent first. Names are used rather than ids because Web MIDI port ids are not guaranteed to stay the same between sessions or browsers.
+- `Settings { soundOutput, preferredInputs, hearOwnNotes, appearance, assistant }`, where `preferredInputs` lists the names of MIDI inputs the user has chosen, most recent first. Names are used rather than ids because Web MIDI port ids are not guaranteed to stay the same between sessions or browsers. `assistant` is `{ enabled, serverUrl, username, model, fillNewPieces }` and is absent in settings from older bundles.
+- The assistant's password is kept in its own storage record, outside `Settings`, so that it never enters a bundle.
 
 A bundle is `{ formatVersion, exportedAt, pieces, sections, attempts, settings }`. Import merges by id: a record with an id already present replaces it if newer, judged by `lastOpenedAt` for pieces and `updatedAt` for sections; attempts are merged as a set by id.
 

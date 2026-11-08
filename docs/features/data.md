@@ -6,6 +6,7 @@ A user,
 
 - when they export their data,
   - [x] receives one file containing every piece (including the original score files), all sections, all progress, and their settings.
+  - [ ] does not find the assistant's password in the file.
 - when they choose to import,
   - [ ] sees the file picker offer only bundle files.
 - when they import a bundle on a device that already has data,

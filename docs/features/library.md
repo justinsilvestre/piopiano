@@ -6,13 +6,17 @@ A user,
 
 - when they open the app with pieces in the library,
   - [x] sees a list of all their pieces, each with title, composer, and a summary of progress.
+  - [ ] sees each piece's genre and period with it.
   - [x] sees the pieces ordered by most recently opened.
 - when they type in the search field,
   - [x] sees only pieces whose title or composer contains the search text.
+- when they choose a genre or a period,
+  - [ ] sees only the pieces with that genre or period.
 - when they tap a piece,
   - [x] opens that piece in the score view.
-- when they choose to rename a piece,
+- when they choose to edit a piece's details,
   - [x] can change its title and composer, and the changes persist.
+  - [ ] can also change its arranger, genre, and period.
 - when they choose to delete a piece and confirm,
   - [x] no longer sees it in the library, and its sections and progress are removed with it.
 - when they open the app with an empty library,
