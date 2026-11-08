@@ -10,18 +10,24 @@ import Library.Piece as Piece exposing (Piece)
 import Library.Section as Section exposing (Section)
 import Progress.Attempt as Attempt exposing (Attempt)
 import Settings exposing (Settings)
+import SightReading exposing (SightReading)
+import SightReading.Exercise as Exercise exposing (Exercise)
+import SightReading.ExerciseAttempt as ExerciseAttempt exposing (ExerciseAttempt)
 import Time
 
 
 formatVersion : Int
 formatVersion =
-    1
+    2
 
 
 type alias Data =
     { pieces : List Piece
     , sections : List Section
     , attempts : List Attempt
+    , exercises : List Exercise
+    , exerciseAttempts : List ExerciseAttempt
+    , sightReading : Maybe SightReading
     , settings : Settings
     }
 
@@ -33,16 +39,36 @@ type alias Bundle =
 
 
 {-| Combines imported data into existing data. Pieces and sections with the same id are
-replaced when the imported copy is newer; attempts are a set, so duplicates are dropped.
-The imported settings win.
+replaced when the imported copy is newer; attempts, exercises, and exercise attempts are sets by id, keeping the newer copy.
+The sight-reading record with the later level date wins, and the imported settings win.
 -}
 merge : Data -> Data -> Data
 merge incoming existing =
     { pieces = mergeById .lastOpenedAt incoming.pieces existing.pieces |> Piece.sortByRecency
     , sections = mergeById .updatedAt incoming.sections existing.sections
     , attempts = mergeById .startedAt incoming.attempts existing.attempts
+    , exercises = mergeById .createdAt incoming.exercises existing.exercises
+    , exerciseAttempts = mergeById .startedAt incoming.exerciseAttempts existing.exerciseAttempts
+    , sightReading = mergeSightReading incoming.sightReading existing.sightReading
     , settings = incoming.settings
     }
+
+
+mergeSightReading : Maybe SightReading -> Maybe SightReading -> Maybe SightReading
+mergeSightReading incoming existing =
+    case ( incoming, existing ) of
+        ( Just imported, Just current ) ->
+            if Time.posixToMillis imported.levelSetAt > Time.posixToMillis current.levelSetAt then
+                incoming
+
+            else
+                existing
+
+        ( Just _, Nothing ) ->
+            incoming
+
+        _ ->
+            existing
 
 
 type alias Identified a =
@@ -74,6 +100,9 @@ encode bundle =
         , ( "pieces", Encode.list Piece.encode bundle.data.pieces )
         , ( "sections", Encode.list Section.encode bundle.data.sections )
         , ( "attempts", Encode.list Attempt.encode bundle.data.attempts )
+        , ( "exercises", Encode.list Exercise.encode bundle.data.exercises )
+        , ( "exerciseAttempts", Encode.list ExerciseAttempt.encode bundle.data.exerciseAttempts )
+        , ( "sightReading", bundle.data.sightReading |> Maybe.map SightReading.encode |> Maybe.withDefault Encode.null )
         , ( "settings", Settings.encode bundle.data.settings )
         ]
 
@@ -89,14 +118,26 @@ decoder =
                 else
                     Decode.map2 Bundle
                         (Decode.field "exportedAt" (Decode.map Time.millisToPosix Decode.int))
-                        dataDecoder
+                        (dataDecoder version)
             )
 
 
-dataDecoder : Decoder Data
-dataDecoder =
-    Decode.map4 Data
+dataDecoder : Int -> Decoder Data
+dataDecoder version =
+    Decode.map7 Data
         (Decode.field "pieces" (Decode.list Piece.decoder))
         (Decode.field "sections" (Decode.list Section.decoder))
         (Decode.field "attempts" (Decode.list Attempt.decoder))
+        (sinceVersion2 version "exercises" (Decode.list Exercise.decoder) [])
+        (sinceVersion2 version "exerciseAttempts" (Decode.list ExerciseAttempt.decoder) [])
+        (sinceVersion2 version "sightReading" (Decode.nullable SightReading.decoder) Nothing)
         (Decode.field "settings" Settings.decoder)
+
+
+sinceVersion2 : Int -> String -> Decoder a -> a -> Decoder a
+sinceVersion2 version name valueDecoder fallback =
+    if version < 2 then
+        Decode.succeed fallback
+
+    else
+        Decode.field name valueDecoder

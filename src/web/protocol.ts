@@ -2,7 +2,14 @@
 
 export type Flags = { seed: number; now: number; midiSupported: boolean };
 
-export type StoreName = "pieces" | "sections" | "attempts" | "settings";
+export type StoreName =
+  | "pieces"
+  | "sections"
+  | "attempts"
+  | "exercises"
+  | "exerciseAttempts"
+  | "sightReading"
+  | "settings";
 
 export type ScheduledNote = { midi: number; duration: number };
 export type ScheduledStep = {
@@ -44,6 +51,9 @@ export type Outgoing =
       pieces: Record<string, unknown>[];
       sections: Record<string, unknown>[];
       attempts: Record<string, unknown>[];
+      exercises: Record<string, unknown>[];
+      exerciseAttempts: Record<string, unknown>[];
+      sightReading: Record<string, unknown> | null;
       settings: Record<string, unknown>;
     }
   | { tag: "midi/selectInput"; id: string | null }
@@ -108,6 +118,9 @@ export type Incoming =
       pieces: unknown[];
       sections: unknown[];
       attempts: unknown[];
+      exercises: unknown[];
+      exerciseAttempts: unknown[];
+      sightReading: unknown | null;
       settings: unknown | null;
       assistantPassword: string | null;
     }

@@ -13,12 +13,18 @@ import Progress.Attempt as Attempt
 import Score.Schedule as Schedule exposing (Click, ScheduledNote, ScheduledStep)
 import Settings exposing (SoundOutput(..))
 import Settings.Assistant exposing (Assistant)
+import SightReading
+import SightReading.Exercise as Exercise
+import SightReading.ExerciseAttempt as ExerciseAttempt
 
 
 type Store
     = Pieces
     | Sections
     | Attempts
+    | Exercises
+    | ExerciseAttempts
+    | SightReadingStore
     | SettingsStore
 
 
@@ -50,6 +56,9 @@ replaceAll data =
         [ ( "pieces", Encode.list Piece.encode data.pieces )
         , ( "sections", Encode.list Section.encode data.sections )
         , ( "attempts", Encode.list Attempt.encode data.attempts )
+        , ( "exercises", Encode.list Exercise.encode data.exercises )
+        , ( "exerciseAttempts", Encode.list ExerciseAttempt.encode data.exerciseAttempts )
+        , ( "sightReading", data.sightReading |> Maybe.map SightReading.encode |> Maybe.withDefault Encode.null )
         , ( "settings", Settings.encode data.settings )
         ]
 
@@ -171,6 +180,15 @@ encodeStore store =
 
             Attempts ->
                 "attempts"
+
+            Exercises ->
+                "exercises"
+
+            ExerciseAttempts ->
+                "exerciseAttempts"
+
+            SightReadingStore ->
+                "sightReading"
 
             SettingsStore ->
                 "settings"
