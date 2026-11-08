@@ -57,7 +57,7 @@ byTag : String -> Decoder Event
 byTag tag =
     case tag of
         "storage/loaded" ->
-            Decode.map8 (\pieces sections attempts ( exercises, exerciseAttempts, analyses ) sightReading settings password -> StorageLoaded { pieces = pieces, sections = sections, attempts = attempts, exercises = exercises, exerciseAttempts = exerciseAttempts, analyses = analyses, sightReading = sightReading, settings = settings, assistantPassword = password })
+            Decode.map7 (\pieces sections attempts ( exercises, exerciseAttempts, analyses ) sightReading settings password -> StorageLoaded { pieces = pieces, sections = sections, attempts = attempts, exercises = exercises, exerciseAttempts = exerciseAttempts, analyses = analyses, sightReading = sightReading, settings = settings, assistantPassword = password })
                 (Decode.field "pieces" (Decode.list Piece.decoder))
                 (Decode.field "sections" (Decode.list Section.decoder))
                 (Decode.field "attempts" (Decode.list Attempt.decoder))
