@@ -24,7 +24,7 @@ A user,
   - [ ] sees which patterns fell short of the pass mark, and those go back to being worked on.
 - when they change their level by hand,
   - [ ] keeps the app's picture of how well they read every pattern, since it is worked out from their past exercises.
-- when they choose to take the placement instead of picking a level,
+- when they choose to tak~e~ the placement instead of picking a level,
   - [ ] reads one exercise per level, from Level 1 upwards, until one goes poorly, and starts at the last level that went well.
 - when they read every pattern of Level 8 well,
   - [ ] keeps getting daily sets at Level 8.
