@@ -1,4 +1,4 @@
-module Page.Piece exposing (Activity(..), CursorBox, Effect(..), Model, Msg(..), Practice, RangePick(..), ScoreInfo, ScoreState(..), SectionForm, activeKey, activeRange, activeSectionId, init, onNoteOff, onNoteOn, onPlaybackEnded, onPlaybackPosition, pieceKey, rangeKey, sectionKeySources, shownRange, update)
+module Page.Piece exposing (Activity(..), CursorBox, Effect(..), Model, Msg(..), Practice, RangePick(..), ScoreInfo, ScoreState(..), SectionForm, SuggestionList(..), activeKey, activeRange, activeSectionId, init, onNoteOff, onNoteOn, onPlaybackEnded, onPlaybackPosition, pieceKey, rangeKey, sectionKeySources, shownRange, update)
 
 {-| The state and behaviour of the score view: listening, practicing, sections, and the cursor.
 The rendering lives in `Page.PieceView`.
@@ -9,6 +9,7 @@ import Library.Piece exposing (Piece)
 import Library.Section as Section exposing (Section)
 import List.Extra
 import Page.PieceKeys as PieceKeys exposing (WorkedOutKeys)
+import Page.SectionSuggestions as SectionSuggestions exposing (Suggested)
 import Practice.Engine as Engine exposing (Engine, Timing(..))
 import Process
 import Progress.Attempt exposing (Attempt, Mode(..))
@@ -47,6 +48,7 @@ type alias Model =
     , activity : Activity
     , sectionForm : Maybe SectionForm
     , sectionsOpen : Bool
+    , suggestions : SuggestionList
     , historySectionId : Maybe String
     , keyboardShown : Bool
     , correctMidis : List Int
@@ -78,6 +80,14 @@ type alias ScoreInfo =
     }
 
 
+{-| The suggested sections, which are kept only while the piece is open: not asked for yet, none found, or those still listed.
+-}
+type SuggestionList
+    = NotSuggested
+    | NoneFound
+    | Listed (List Suggested)
+
+
 type RangePick
     = NotPicking
     | PickingStart
@@ -100,9 +110,11 @@ type alias Practice =
 
 
 {-| The form for naming a new section or changing an existing one, which it holds in `editing`.
+A section made from a suggestion holds the suggestion's position in `suggestion`, so that the suggestion is removed once the section is saved.
 -}
 type alias SectionForm =
     { editing : Maybe Section
+    , suggestion : Maybe Int
     , name : String
     , start : String
     , end : String
@@ -134,6 +146,12 @@ type Msg
     | SectionFormSubmitted
     | SectionFormCancelled
     | DeleteSectionPressed String
+    | SuggestPressed
+    | SuggestionSelected Suggested
+    | SuggestionKept Suggested
+    | SuggestionEditPressed Suggested
+    | SuggestionDismissed Suggested
+    | AllSuggestionsKept
     | PieceKeyPickerToggled
     | PieceKeyChosen (Maybe ChosenKey)
     | HistoryToggled String
@@ -182,6 +200,7 @@ init piece =
     , activity = Idle
     , sectionForm = Nothing
     , sectionsOpen = False
+    , suggestions = NotSuggested
     , historySectionId = Nothing
     , keyboardShown = False
     , correctMidis = []
@@ -400,7 +419,7 @@ update session msg model =
             ( { model | sectionForm = activeRange session model |> Maybe.map (\( start, end ) -> emptyForm start end) }, Cmd.none, [] )
 
         EditSectionPressed section ->
-            ( { model | sectionForm = Just { editing = Just section, name = section.name, start = String.fromInt section.startMeasure, end = String.fromInt section.endMeasure, chosenKey = section.chosenKey, error = Nothing } }, Cmd.none, [] )
+            ( { model | sectionForm = Just { editing = Just section, suggestion = Nothing, name = section.name, start = String.fromInt section.startMeasure, end = String.fromInt section.endMeasure, chosenKey = section.chosenKey, error = Nothing } }, Cmd.none, [] )
 
         SectionFormChanged form ->
             ( { model | sectionForm = Just form }, Cmd.none, [] )
@@ -421,6 +440,31 @@ update session msg model =
                         model
             in
             ( deselected, Cmd.none, [ DeleteSection sectionId ] )
+
+        SuggestPressed ->
+            ( suggest model, Cmd.none, [] )
+
+        SuggestionSelected suggested ->
+            let
+                range =
+                    ( suggested.startMeasure, suggested.endMeasure )
+            in
+            selectRange session (rememberKeys [ range ] { model | temporaryRange = Just range, selectedSectionId = Nothing, rangePick = NotPicking, sectionsOpen = False })
+
+        SuggestionKept suggested ->
+            ( rememberKeys [ ( suggested.startMeasure, suggested.endMeasure ) ] (withoutSuggestion suggested.position model)
+            , Cmd.none
+            , [ CreateSection (sectionBuilder session model suggested.name ( suggested.startMeasure, suggested.endMeasure )) ]
+            )
+
+        SuggestionEditPressed suggested ->
+            ( { model | sectionForm = Just { editing = Nothing, suggestion = Just suggested.position, name = suggested.name, start = String.fromInt suggested.startMeasure, end = String.fromInt suggested.endMeasure, chosenKey = Nothing, error = Nothing } }, Cmd.none, [] )
+
+        SuggestionDismissed suggested ->
+            ( withoutSuggestion suggested.position model, Cmd.none, [] )
+
+        AllSuggestionsKept ->
+            keepAllSuggestions session model
 
         PieceKeyPickerToggled ->
             ( { model | pieceKeyPickerOpen = not model.pieceKeyPickerOpen }, Cmd.none, [] )
@@ -592,6 +636,53 @@ finishDivision session model =
 sectionBuilder : Session -> Model -> String -> ( Int, Int ) -> (String -> Section)
 sectionBuilder session model name ( start, end ) =
     \id -> { id = id, pieceId = model.piece.id, name = name, startMeasure = start, endMeasure = end, chosenKey = Nothing, createdAt = session.now, updatedAt = session.now }
+
+
+
+-- SUGGESTIONS
+
+
+suggest : Model -> Model
+suggest model =
+    case model.score of
+        Loaded info ->
+            case SectionSuggestions.workOut info.measures info.steps of
+                [] ->
+                    { model | suggestions = NoneFound }
+
+                found ->
+                    rememberKeys (List.map (\suggested -> ( suggested.startMeasure, suggested.endMeasure )) found) { model | suggestions = Listed found }
+
+        _ ->
+            model
+
+
+withoutSuggestion : Int -> Model -> Model
+withoutSuggestion position model =
+    case model.suggestions of
+        Listed listed ->
+            case List.filter (\suggested -> suggested.position /= position) listed of
+                [] ->
+                    { model | suggestions = NotSuggested }
+
+                remaining ->
+                    { model | suggestions = Listed remaining }
+
+        _ ->
+            model
+
+
+keepAllSuggestions : Session -> Model -> ( Model, Cmd Msg, List Effect )
+keepAllSuggestions session model =
+    case model.suggestions of
+        Listed listed ->
+            ( { model | suggestions = NotSuggested }
+            , Cmd.none
+            , [ CreateSections (List.map (\suggested -> sectionBuilder session model suggested.name ( suggested.startMeasure, suggested.endMeasure )) listed) ]
+            )
+
+        _ ->
+            ( model, Cmd.none, [] )
 
 
 
@@ -835,7 +926,7 @@ cursorFor engine fallback =
 
 emptyForm : Int -> Int -> SectionForm
 emptyForm start end =
-    { editing = Nothing, name = "", start = String.fromInt start, end = String.fromInt end, chosenKey = Nothing, error = Nothing }
+    { editing = Nothing, suggestion = Nothing, name = "", start = String.fromInt start, end = String.fromInt end, chosenKey = Nothing, error = Nothing }
 
 
 submitSectionForm : Session -> Model -> ( Model, Cmd Msg, List Effect )
@@ -847,7 +938,7 @@ submitSectionForm session model =
                     ( { model | sectionForm = Just { form | error = Just error } }, Cmd.none, [] )
 
                 Ok ( name, start, end ) ->
-                    ( rememberKeys [ ( start, end ) ] { model | sectionForm = Nothing, temporaryRange = Nothing }
+                    ( rememberKeys [ ( start, end ) ] ((form.suggestion |> Maybe.map withoutSuggestion |> Maybe.withDefault identity) { model | sectionForm = Nothing, temporaryRange = Nothing })
                     , Cmd.none
                     , [ saveSection session model form ( name, start, end ) ]
                     )

@@ -7,8 +7,9 @@ import Html exposing (Html)
 import Html.Attributes as Attr
 import Html.Events as Events
 import Library.Section as Section exposing (Section)
-import Page.Piece as Piece exposing (Model, Msg(..), RangePick(..), ScoreState(..))
+import Page.Piece as Piece exposing (Model, Msg(..), RangePick(..), ScoreState(..), SuggestionList(..))
 import Page.PieceKeys as PieceKeys
+import Page.SectionSuggestions as SectionSuggestions exposing (Suggested)
 import Progress.Attempt as Attempt exposing (Attempt)
 import Progress.Mastery as Mastery
 import Score.Hand as Hand exposing (Hands(..))
@@ -36,13 +37,15 @@ view session model =
                 [ Html.div [ Attr.class "sections-header" ]
                     [ Html.h2 [] [ Html.text "Sections" ]
                     , Html.div [ Attr.class "button-row" ]
-                        [ Html.button [ Attr.class "button", Events.onClick RangePickStarted, Attr.disabled (model.rangePick /= NotPicking) ] [ Html.text "Select measures" ]
+                        [ Html.button [ Attr.class "button", Events.onClick SuggestPressed ] [ Html.text "Suggest sections" ]
+                        , Html.button [ Attr.class "button", Events.onClick RangePickStarted, Attr.disabled (model.rangePick /= NotPicking) ] [ Html.text "Select measures" ]
                         , Html.button [ Attr.class "button", Events.onClick NewSectionPressed ] [ Html.text "New section" ]
                         , Html.button [ Attr.class "button button-quiet", Events.onClick SectionsToggled, Attr.attribute "aria-label" "Close sections" ] [ Html.text "✕" ]
                         ]
                     ]
                 , temporaryRangeRow model
                 , Maybe.map (sectionForm model) model.sectionForm |> Maybe.withDefault (Html.text "")
+                , suggestionList session model
                 , Html.ul [ Attr.class "section-list" ] (List.map (sectionRow session model) (List.map (\section -> ( section, section.id == whole.id )) sections))
                 ]
 
@@ -63,6 +66,51 @@ temporaryRangeRow model =
 
         Nothing ->
             Html.text ""
+
+
+suggestionList : Session -> Model -> Html Msg
+suggestionList session model =
+    case model.suggestions of
+        NotSuggested ->
+            Html.text ""
+
+        NoneFound ->
+            Html.p [ Attr.class "suggestions-empty", Attr.attribute "role" "status" ]
+                [ Html.text "The app found nothing in the score to divide it by, such as double bars, key changes, or passages that return. Your sections are unchanged." ]
+
+        Listed listed ->
+            Html.section [ Attr.class "suggestions", Attr.attribute "aria-label" "Suggested sections" ]
+                [ Html.div [ Attr.class "sections-header" ]
+                    [ Html.h3 [] [ Html.text "Suggested sections" ]
+                    , Html.button [ Attr.class "button", Events.onClick AllSuggestionsKept ] [ Html.text "Keep all" ]
+                    ]
+                , Html.ul [ Attr.class "section-list" ] (List.map (suggestionRow (Session.sectionsForPiece model.piece.id session) model) listed)
+                ]
+
+
+suggestionRow : List Section -> Model -> Suggested -> Html Msg
+suggestionRow sections model suggested =
+    let
+        selected =
+            model.temporaryRange == Just ( suggested.startMeasure, suggested.endMeasure )
+    in
+    Html.li [ Attr.classList [ ( "section-row", True ), ( "suggestion-row", True ), ( "section-selected", selected ) ], Attr.attribute "data-start-position" (String.fromInt suggested.position) ]
+        [ Html.button [ Attr.class "section-select", Aria.pressed selected, Events.onClick (SuggestionSelected suggested) ]
+            [ Html.span [ Attr.class "section-heading" ]
+                [ Html.span [ Attr.class "section-name" ] [ Html.text suggested.name ]
+                , Html.span [ Attr.class "section-range" ] [ Html.text ("mm. " ++ String.fromInt suggested.startMeasure ++ "–" ++ String.fromInt suggested.endMeasure) ]
+                ]
+            , Html.span [ Attr.class "suggestion-reason" ] [ Html.text (String.join " · " suggested.reasons) ]
+            , SectionSuggestions.match sections suggested
+                |> Maybe.map (\text -> Html.span [ Attr.class "suggestion-match" ] [ Html.text text ])
+                |> Maybe.withDefault (Html.text "")
+            ]
+        , Html.span [ Attr.class "section-actions" ]
+            [ Html.button [ Attr.class "button button-quiet", Events.onClick (SuggestionKept suggested) ] [ Html.text "Keep" ]
+            , Html.button [ Attr.class "button button-quiet", Events.onClick (SuggestionEditPressed suggested) ] [ Html.text "Edit" ]
+            , Html.button [ Attr.class "button button-quiet", Events.onClick (SuggestionDismissed suggested) ] [ Html.text "Dismiss" ]
+            ]
+        ]
 
 
 sectionRow : Session -> Model -> ( Section, Bool ) -> Html Msg

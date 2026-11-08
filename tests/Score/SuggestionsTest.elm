@@ -1,0 +1,89 @@
+module Score.SuggestionsTest exposing (suite)
+
+import Expect
+import MeasureFixtures exposing (Bar, bar, measuresOf, stepsOf, transposed, withBarline, withFifths)
+import Score.Measure exposing (Barline(..))
+import Score.Suggestions as Suggestions exposing (Reason(..), Suggestion)
+import Test exposing (Test, describe, test)
+
+
+suite : Test
+suite =
+    describe "Score.Suggestions.suggest"
+        [ describe "for a theme, a contrasting part after a double bar, and the theme in another key and then as written"
+            [ test "covers the whole piece in consecutive sections" <|
+                \_ ->
+                    suggest rondo
+                        |> List.map (\suggestion -> ( suggestion.first, suggestion.last ))
+                        |> Expect.equal [ ( 0, 3 ), ( 4, 7 ), ( 8, 11 ), ( 12, 15 ) ]
+            , test "names the sections after their material" <|
+                \_ ->
+                    suggest rondo
+                        |> List.map Suggestions.formLabel
+                        |> Expect.equal [ "A", "B", "A′", "A" ]
+            , test "gives the double bar as the reason for the second section" <|
+                \_ ->
+                    suggest rondo
+                        |> List.drop 1
+                        |> List.head
+                        |> Maybe.map (.reasons >> List.member AfterDoubleBar)
+                        |> Expect.equal (Just True)
+            , test "gives the transposed return as the reason for the third section" <|
+                \_ ->
+                    suggest rondo
+                        |> List.drop 2
+                        |> List.head
+                        |> Maybe.map .reasons
+                        |> Expect.equal (Just [ Returns { first = 0, last = 3, shift = 7 } ])
+            ]
+        , test "starts a section where the key signature changes" <|
+            \_ ->
+                suggest (List.take 4 (scale 8) ++ List.map (withFifths 1) (List.drop 4 (scale 8)))
+                    |> List.map .reasons
+                    |> Expect.equal [ [], [ KeySignatureChanges ] ]
+        , test "leaves out a place that would make a section of one measure" <|
+            \_ ->
+                suggest (withBarline Double (bar [ ( 0, [ 60 ] ) ]) :: scale 5)
+                    |> Expect.equal []
+        , test "suggests nothing when the score shows nothing to divide it by" <|
+            \_ ->
+                suggest (scale 8)
+                    |> Expect.equal []
+        ]
+
+
+suggest : List Bar -> List Suggestion
+suggest bars =
+    Suggestions.suggest (measuresOf bars) (stepsOf bars)
+
+
+rondo : List Bar
+rondo =
+    List.concat
+        [ List.take 3 theme
+        , List.map (withBarline Double) (List.drop 3 theme)
+        , contrast
+        , List.map (transposed 7) theme
+        , theme
+        ]
+
+
+theme : List Bar
+theme =
+    [ bar [ ( 0, [ 60 ] ), ( 1, [ 64 ] ), ( 2, [ 67 ] ), ( 3, [ 64 ] ) ]
+    , bar [ ( 0, [ 65 ] ), ( 1, [ 69 ] ), ( 2, [ 67 ] ), ( 3, [ 65 ] ) ]
+    , bar [ ( 0, [ 64 ] ), ( 1, [ 67 ] ), ( 2, [ 59 ] ), ( 3, [ 62 ] ) ]
+    , bar [ ( 0, [ 60, 48 ] ) ]
+    ]
+
+
+contrast : List Bar
+contrast =
+    List.map (\pitch -> bar [ ( 0, [ pitch ] ), ( 2, [ pitch + 2 ] ) ]) [ 57, 59, 62, 55 ]
+
+
+{-| Measures that each rise one step further, so that no measure repeats another.
+-}
+scale : Int -> List Bar
+scale count =
+    List.map (\position -> bar [ ( 0, [ 60 + position ] ), ( 1, [ 72 + 2 * position ] ) ]) (List.range 0 (count - 1))

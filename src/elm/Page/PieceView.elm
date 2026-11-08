@@ -9,7 +9,7 @@ import Html.Events as Events
 import Json.Decode as Decode
 import Json.Encode as Encode
 import Library.Section as Section
-import Page.Piece as Piece exposing (Activity(..), Model, Msg(..), RangePick(..), ScoreState(..))
+import Page.Piece as Piece exposing (Activity(..), Model, Msg(..), RangePick(..), ScoreState(..), SuggestionList(..))
 import Page.PieceHints as PieceHints
 import Page.PieceKeys as PieceKeys
 import Page.PieceSections as PieceSections
@@ -299,6 +299,7 @@ scoreSheet session model =
                 , Attr.attribute "range-start" (Piece.shownRange session model |> Maybe.map (Tuple.first >> String.fromInt) |> Maybe.withDefault "")
                 , Attr.attribute "range-end" (Piece.shownRange session model |> Maybe.map (Tuple.second >> String.fromInt) |> Maybe.withDefault "")
                 , Attr.attribute "divisions" (divisionsAttribute model.rangePick)
+                , Attr.attribute "suggestion-starts" (suggestionStartsAttribute model.suggestions)
                 , Attr.attribute "cursor-state" (cursorState model)
                 , Attr.property "marks" (encodeMarks model)
                 , Events.on "score-loaded" (Decode.map ScoreLoaded scoreInfoDecoder)
@@ -314,6 +315,18 @@ divisionsAttribute rangePick =
     case rangePick of
         Dividing _ divisions ->
             List.map String.fromInt divisions |> String.join ","
+
+        _ ->
+            ""
+
+
+{-| Where each suggested section begins, as its first measure's number and its letter, such as "9=B,17=A′".
+-}
+suggestionStartsAttribute : SuggestionList -> String
+suggestionStartsAttribute suggestions =
+    case suggestions of
+        Listed listed ->
+            List.map (\suggested -> String.fromInt suggested.startMeasure ++ "=" ++ suggested.label) listed |> String.join ","
 
         _ ->
             ""

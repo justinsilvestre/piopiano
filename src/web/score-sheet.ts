@@ -49,7 +49,8 @@ type Marks = { correct: number[]; wrong: number | null };
 /**
  * `<score-sheet>` renders a MusicXML string with OpenSheetMusicDisplay and exposes the step model.
  * Properties: `xml`, `marks`. Attributes: `cursor-index`, `zoom`, `range-start`, `range-end`, `cursor-state`,
- * and `divisions` (comma-separated measure numbers to mark as the start of a new section).
+ * `divisions` (comma-separated measure numbers to mark as the start of a new section),
+ * and `suggestion-starts` (comma-separated `number=label` pairs marking where suggested sections begin, such as `9=B`).
  * Events: `score-loaded`, `score-error`, `measure-selected`, and `cursor-placed` with the cursor's position in pixels.
  *
  * While playing or practicing, the page is scrolled so that the line after the cursor's is in view.
@@ -63,6 +64,7 @@ export class ScoreSheet extends HTMLElement {
     "range-end",
     "cursor-state",
     "divisions",
+    "suggestion-starts",
   ];
 
   private xmlValue = "";
@@ -103,7 +105,12 @@ export class ScoreSheet extends HTMLElement {
     if (name === "cursor-index")
       this.moveCursor(this.integerAttribute("cursor-index", 0));
     if (name === "zoom") this.scheduleRerender();
-    if (name === "range-start" || name === "range-end" || name === "divisions")
+    if (
+      name === "range-start" ||
+      name === "range-end" ||
+      name === "divisions" ||
+      name === "suggestion-starts"
+    )
       this.paintRange();
     if (name === "cursor-state") {
       this.paintCursorState();
@@ -307,12 +314,19 @@ export class ScoreSheet extends HTMLElement {
     const divisions = new Set(
       (this.getAttribute("divisions") ?? "").split(",").map(Number),
     );
+    const suggestionLabels = parseSuggestionStarts(
+      this.getAttribute("suggestion-starts") ?? "",
+    );
     for (const element of this.overlay.querySelectorAll<HTMLElement>(
       ".score-sheet-measure",
     )) {
       const number = Number(element.dataset.measure);
       element.classList.toggle("outside-range", number < start || number > end);
       element.classList.toggle("division-start", divisions.has(number));
+      const label = suggestionLabels.get(number);
+      element.classList.toggle("suggestion-start", label !== undefined);
+      if (label === undefined) delete element.dataset.suggestion;
+      else element.dataset.suggestion = label;
     }
   }
 
@@ -353,6 +367,16 @@ export class ScoreSheet extends HTMLElement {
     (element as SVGElement).style.setProperty("--note-fill", fill);
     element.classList.add("note-marked");
   }
+}
+
+/** Reads `number=label` pairs into the label for each measure number. */
+export function parseSuggestionStarts(text: string): Map<number, string> {
+  const labels = new Map<number, string>();
+  for (const pair of text.split(",")) {
+    const [number, label] = pair.split("=");
+    if (number && label) labels.set(Number(number), label);
+  }
+  return labels;
 }
 
 /** How much space to leave above the cursor's line when scrolling it to the top, in pixels. */

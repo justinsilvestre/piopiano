@@ -618,6 +618,23 @@ score-sheet {
   font-size: 0.8rem;
 }
 
+.score-sheet-measure.suggestion-start {
+  box-shadow: inset 3px 0 0 var(--color-primary);
+}
+
+.score-sheet-measure.suggestion-start::after {
+  content: attr(data-suggestion);
+  position: absolute;
+  left: 6px;
+  bottom: 2px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--color-primary);
+  color: var(--color-primary-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
 .hint {
   position: absolute;
   z-index: 2;
@@ -896,6 +913,35 @@ score-sheet {
   border-radius: var(--radius);
   background: var(--color-surface);
   border: 1px dashed var(--color-primary);
+}
+
+.suggestions {
+  margin: 8px 0 12px;
+  padding: 4px 0 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.suggestions h3 {
+  margin: 4px 0;
+  font-size: 1rem;
+}
+
+.suggestion-row {
+  border-style: dashed;
+}
+
+.suggestion-reason,
+.suggestion-match {
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+
+.suggestion-match {
+  font-style: italic;
+}
+
+.suggestions-empty {
+  color: var(--color-muted);
 }
 
 .history {
