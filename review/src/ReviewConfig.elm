@@ -40,7 +40,7 @@ config =
     , NoSimpleLetBody.rule
     , NoPrematureLetComputation.rule
     , NoUnused.CustomTypeConstructors.rule []
-        |> Rule.ignoreErrorsForFiles [ "src/elm/Bridge/Outgoing.elm" ]
+        |> Rule.ignoreErrorsForFiles [ "src/elm/Bridge/Outgoing.elm", "src/elm/SightReading/Request.elm" ]
     , NoUnused.CustomTypeConstructorArgs.rule
     , NoUnused.Dependencies.rule
     , NoUnused.Exports.rule
