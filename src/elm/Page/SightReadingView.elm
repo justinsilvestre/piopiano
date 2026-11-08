@@ -6,12 +6,10 @@ module Page.SightReadingView exposing (view)
 import Html exposing (Html)
 import Html.Attributes as Attr
 import Html.Events as Events
-import Library.Piece exposing (Piece)
 import Page.SightReading exposing (Model, Msg(..))
 import Page.SightReadingSummary as Summary
 import Session exposing (Session)
 import SightReading exposing (SightReading, Sources(..), TempoPreference(..))
-import SightReading.Exercise exposing (Exercise)
 import SightReading.ExerciseAttempt as ExerciseAttempt exposing (ExerciseAttempt)
 import SightReading.Level as Level
 import SightReading.Pattern as Pattern exposing (Kind(..), Pattern)
@@ -342,7 +340,7 @@ historyEntry : Session -> Summary.Entry -> Html Msg
 historyEntry session { exercise, attempt } =
     Html.li []
         [ Html.button [ Attr.class "exercise-entry", Events.onClick (BeginPressed (ViewAttempt attempt.id)) ]
-            [ Html.span [ Attr.class "piece-title" ] [ Html.text (sourceText session.data.pieces exercise) ]
+            [ Html.span [ Attr.class "piece-title" ] [ Html.text (Summary.sourceText session.data.pieces exercise) ]
             , Html.span [ Attr.class "piece-composer" ]
                 [ Html.text (String.join " · " (Format.date session.zone attempt.startedAt :: kindNote attempt.kind ++ [ scoresText attempt ])) ]
             , if List.isEmpty exercise.adaptations then
@@ -352,20 +350,6 @@ historyEntry session { exercise, attempt } =
                 Html.span [ Attr.class "piece-category" ] [ Html.text (String.join ", " (List.map Summary.adaptationText exercise.adaptations)) ]
             ]
         ]
-
-
-sourceText : List Piece -> Exercise -> String
-sourceText pieces exercise =
-    let
-        measures =
-            "measures " ++ String.fromInt (exercise.firstMeasure + 1) ++ "–" ++ String.fromInt (exercise.lastMeasure + 1)
-    in
-    case List.filter (\piece -> piece.id == exercise.pieceId) pieces of
-        piece :: _ ->
-            String.join ", " (List.filter (not << String.isEmpty) [ piece.composer, piece.title, measures ])
-
-        [] ->
-            "Deleted piece, " ++ measures
 
 
 kindNote : ExerciseAttempt.Kind -> List String

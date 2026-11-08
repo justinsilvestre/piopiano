@@ -38,6 +38,8 @@ type Event
     | ConnectionChecked Connection
     | AssistantReplied String String
     | AssistantFailed String
+    | ExcerptBuilt String String
+    | ExcerptFailed String
 
 
 type alias PickedScore =
@@ -130,6 +132,14 @@ byTag tag =
 
         "assistant/failed" ->
             Decode.map AssistantFailed (Decode.field "requestId" Decode.string)
+
+        "excerpt/built" ->
+            Decode.map2 ExcerptBuilt
+                (Decode.field "requestId" Decode.string)
+                (Decode.field "musicXml" Decode.string)
+
+        "excerpt/failed" ->
+            Decode.map ExcerptFailed (Decode.field "requestId" Decode.string)
 
         _ ->
             Decode.fail ("Unknown event: " ++ tag)

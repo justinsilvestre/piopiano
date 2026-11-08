@@ -2,6 +2,7 @@
 
 export type Flags = { seed: number; now: number; midiSupported: boolean };
 
+import type { Adaptation } from "./excerpt";
 import type { WrittenMeasure } from "./score-measures";
 import type { Step } from "./score-steps";
 
@@ -78,7 +79,16 @@ export type Outgoing =
   | { tag: "files/readDeclarations"; pieceId: string; musicXml: string }
   | { tag: "score/extract"; pieceId: string; musicXml: string }
   | { tag: "assistant/listModels"; server: AssistantServer }
-  | ChatRequest;
+  | ChatRequest
+  /** Builds a sight-reading excerpt. Measures are written positions in the part, from 0, inclusive. */
+  | {
+      tag: "excerpt/build";
+      requestId: string;
+      musicXml: string;
+      firstMeasure: number;
+      lastMeasure: number;
+      adaptations: Adaptation[];
+    };
 
 export type Device = { id: string; name: string };
 
@@ -153,7 +163,9 @@ export type Incoming =
   | { tag: "assistant/connection"; status: "unreachable"; reason: string }
   | { tag: "assistant/connection"; status: "refused" }
   | { tag: "assistant/reply"; requestId: string; content: string }
-  | { tag: "assistant/failed"; requestId: string; reason: string };
+  | { tag: "assistant/failed"; requestId: string; reason: string }
+  | { tag: "excerpt/built"; requestId: string; musicXml: string }
+  | { tag: "excerpt/failed"; requestId: string; reason: string };
 
 export type ElmApp = {
   ports: {

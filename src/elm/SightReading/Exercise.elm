@@ -1,4 +1,4 @@
-module SightReading.Exercise exposing (Adaptation(..), Exercise, decoder, encode)
+module SightReading.Exercise exposing (Adaptation(..), Exercise, decoder, encode, encodeAdaptation)
 
 {-| One sight-reading excerpt. It keeps its own MusicXML so that its history survives a deleted source piece.
 Measures are written positions in the source piece, counted from 0.
@@ -85,6 +85,8 @@ listOrEmpty name itemDecoder =
             )
 
 
+{-| An adaptation in the shape the excerpt builder takes.
+-}
 encodeAdaptation : Adaptation -> Encode.Value
 encodeAdaptation adaptation =
     case adaptation of

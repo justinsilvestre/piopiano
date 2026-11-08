@@ -1,4 +1,4 @@
-module Bridge.Outgoing exposing (Store(..), askAssistant, clearStorage, deleteRecords, downloadFile, extractScore, listAssistantModels, loadStorage, pickBundle, pickScores, playNotes, playSequence, putAssistantPassword, putRecord, readDeclarations, replaceAll, selectMidiInput, startPlayback, stopPlayback, stopSounds)
+module Bridge.Outgoing exposing (Store(..), askAssistant, buildExcerpt, clearStorage, deleteRecords, downloadFile, extractScore, listAssistantModels, loadStorage, pickBundle, pickScores, playNotes, playSequence, putAssistantPassword, putRecord, readDeclarations, replaceAll, selectMidiInput, startPlayback, stopPlayback, stopSounds)
 
 {-| Commands sent to the bridges. Each function builds one tagged message and sends it.
 -}
@@ -14,7 +14,7 @@ import Score.Schedule as Schedule exposing (Click, ScheduledNote, ScheduledStep)
 import Settings exposing (SoundOutput(..))
 import Settings.Assistant exposing (Assistant)
 import SightReading
-import SightReading.Exercise as Exercise
+import SightReading.Exercise as Exercise exposing (Adaptation)
 import SightReading.ExerciseAttempt as ExerciseAttempt
 
 
@@ -134,6 +134,20 @@ readDeclarations piece =
 extractScore : Piece.Piece -> Cmd msg
 extractScore piece =
     message "score/extract" [ ( "pieceId", Encode.string piece.id ), ( "musicXml", Encode.string piece.musicXml ) ]
+
+
+{-| Asks for the MusicXML of an excerpt: the measures at the given written positions, counted from 0 and inclusive, with the adaptations applied.
+The answer comes back with the same request id.
+-}
+buildExcerpt : String -> String -> { firstMeasure : Int, lastMeasure : Int, adaptations : List Adaptation } -> Cmd msg
+buildExcerpt requestId musicXml excerpt =
+    message "excerpt/build"
+        [ ( "requestId", Encode.string requestId )
+        , ( "musicXml", Encode.string musicXml )
+        , ( "firstMeasure", Encode.int excerpt.firstMeasure )
+        , ( "lastMeasure", Encode.int excerpt.lastMeasure )
+        , ( "adaptations", Encode.list Exercise.encodeAdaptation excerpt.adaptations )
+        ]
 
 
 {-| Checks the connection to the assistant's server by listing its models.

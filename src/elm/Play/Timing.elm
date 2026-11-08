@@ -1,4 +1,4 @@
-module Play.Timing exposing (Plan, plan)
+module Play.Timing exposing (Plan, plan, planWithTolerance)
 
 {-| The timing of a run in Play mode: a count-in of one measure of clicks, then every step at a steady tempo.
 Times are in seconds from the playback origin, the moment the count-in starts.
@@ -30,7 +30,14 @@ type alias Plan =
 The count-in lasts one measure of the given time signature, at the first step's tempo.
 -}
 plan : TimeSignature -> Options -> List Step -> Plan
-plan timeSignature options steps =
+plan =
+    planWithTolerance 0.25
+
+
+{-| Plans a run as `plan` does, counting a correct note as in time within the given fraction of a beat.
+-}
+planWithTolerance : Float -> TimeSignature -> Options -> List Step -> Plan
+planWithTolerance toleranceBeats timeSignature options steps =
     let
         countIn =
             countInSeconds timeSignature options steps
@@ -43,7 +50,7 @@ plan timeSignature options steps =
     , pieceClicks = Schedule.clicks options steps |> List.map (\click -> { click | atSeconds = click.atSeconds + countIn })
     , dueTimes = List.map .atSeconds accompaniment
     , accompaniment = accompaniment
-    , config = config options steps
+    , config = config toleranceBeats options steps
     }
 
 
@@ -78,10 +85,10 @@ countInClicks timeSignature options steps =
 
 
 {-| Lets a key belong to a step when it is struck within half a beat of the step's due time,
-and counts it as in time within a quarter of a beat, at the first step's tempo.
+and counts it as in time within the given fraction of a beat, at the first step's tempo.
 -}
-config : Options -> List Step -> Engine.Config
-config options steps =
+config : Float -> Options -> List Step -> Engine.Config
+config toleranceBeats options steps =
     let
         beatSeconds =
             case steps of
@@ -91,7 +98,7 @@ config options steps =
                 [] ->
                     0
     in
-    { hands = options.hands, matchWindow = beatSeconds / 2, timingTolerance = beatSeconds / 4 }
+    { hands = options.hands, matchWindow = beatSeconds / 2, timingTolerance = beatSeconds * toleranceBeats }
 
 
 measureLength : TimeSignature -> Float

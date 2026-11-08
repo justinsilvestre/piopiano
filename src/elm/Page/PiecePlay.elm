@@ -1,4 +1,4 @@
-module Page.PiecePlay exposing (EarlierMarks, Run, Setup, countingIn, earlierMarks, finish, marks, reach, start, startedAt, strike, withOrigin)
+module Page.PiecePlay exposing (EarlierMarks, Run, Setup, countingIn, earlierMarks, finish, marks, reach, start, startWithTolerance, startedAt, strike, withOrigin)
 
 {-| A run in Play mode: the count-in, the cursor moving on at a steady tempo, and the scoring of what the user plays.
 Times from the bridges are converted here to seconds from the playback origin, the moment the count-in starts.
@@ -55,10 +55,17 @@ type alias EarlierMarks =
 The count-in lasts one measure of the first step's time signature.
 -}
 start : Setup -> List Step -> Maybe ( Run, Cmd msg )
-start setup steps =
+start =
+    startWithTolerance 0.25
+
+
+{-| Starts a run as `start` does, counting a correct note as in time within the given fraction of a beat.
+-}
+startWithTolerance : Float -> Setup -> List Step -> Maybe ( Run, Cmd msg )
+startWithTolerance toleranceBeats setup steps =
     let
         plan =
-            Timing.plan (timeSignatureAt steps) { hands = setup.hands, tempoPercent = setup.tempoPercent } steps
+            Timing.planWithTolerance toleranceBeats (timeSignatureAt steps) { hands = setup.hands, tempoPercent = setup.tempoPercent } steps
 
         engine =
             Engine.start plan.config (List.map2 Tuple.pair steps plan.dueTimes)
