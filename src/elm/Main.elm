@@ -26,6 +26,8 @@ import Library.FileDetails as FileDetails
 import Library.Piece as Piece exposing (Piece)
 import Library.Section as Section
 import Midi
+import Page.Exercise
+import Page.ExerciseView
 import Page.Library
 import Page.Piece
 import Page.PieceView
@@ -44,8 +46,10 @@ import Settings exposing (Appearance(..))
 import Settings.Assistant as Assistant
 import SightReading
 import SightReading.Analysis as Analysis
+import SightReading.Exercise as Exercise
+import SightReading.ExerciseAttempt as ExerciseAttempt
 import SightReading.Pattern as Pattern
-import SightReading.Request exposing (Request(..))
+import SightReading.Request exposing (Request)
 import Task
 import Time
 import Ui.Format as Format
@@ -87,6 +91,7 @@ type alias Model =
     , piece : Maybe Page.Piece.Model
     , sightReading : Page.SightReading.Model
     , exerciseRequest : Maybe Request
+    , exercise : Maybe Page.Exercise.Model
     }
 
 
@@ -102,6 +107,7 @@ type Msg
     | SettingsMsg Page.Settings.Msg
     | PieceMsg Page.Piece.Msg
     | SightReadingMsg Page.SightReading.Msg
+    | ExerciseMsg Page.Exercise.Msg
 
 
 init : Flags -> Url -> Nav.Key -> ( Model, Cmd Msg )
@@ -128,6 +134,7 @@ init flags url key =
       , piece = Nothing
       , sightReading = Page.SightReading.init
       , exerciseRequest = Nothing
+      , exercise = Nothing
       }
     , Cmd.batch [ Outgoing.loadStorage, Task.perform ZoneReceived Time.here ]
     )
@@ -190,7 +197,7 @@ update msg model =
             ( model, Nav.load href )
 
         UrlChanged url ->
-            enterRoute (Route.fromUrl url) { model | piece = Nothing }
+            enterRoute (Route.fromUrl url) { model | piece = Nothing, exercise = Nothing }
 
         BridgeEvent (Ok event) ->
             handleEvent event model
@@ -199,7 +206,8 @@ update msg model =
             ( { model | notice = Just ("Unexpected message from the bridge: " ++ Decode.errorToString error) }, Cmd.none )
 
         Tick now ->
-            ( updateSession (\session -> { session | now = now }) model, Cmd.none )
+            updateSession (\session -> { session | now = now }) model
+                |> withExerciseCmd Page.Exercise.onTick
 
         ZoneReceived zone ->
             ( updateSession (\session -> { session | zone = zone }) model, Cmd.none )
@@ -234,6 +242,9 @@ update msg model =
             in
             List.foldl applySightReadingEffect ( { model | sightReading = sightReading }, Cmd.map SightReadingMsg cmd ) effects
 
+        ExerciseMsg exerciseMsg ->
+            withExercise (Page.Exercise.update model.session exerciseMsg) model
+
 
 enterRoute : Route -> Model -> ( Model, Cmd Msg )
 enterRoute route model =
@@ -247,11 +258,12 @@ enterRoute route model =
                     ( { model | route = NotFoundRoute }, Cmd.none )
 
         ( ExerciseRoute, True ) ->
-            if model.exerciseRequest == Nothing then
-                ( { model | route = SightReadingRoute }, Nav.replaceUrl model.key "/sight-reading" )
+            case model.exerciseRequest of
+                Just request ->
+                    openExercise request { model | route = route }
 
-            else
-                ( { model | route = route }, Outgoing.stopPlayback )
+                Nothing ->
+                    ( { model | route = SightReadingRoute }, Nav.replaceUrl model.key "/sight-reading" )
 
         _ ->
             ( { model | route = route }, Outgoing.stopPlayback )
@@ -266,6 +278,43 @@ openPiece piece model =
     ( { model | piece = Just (Page.Piece.init touched) } |> replacePiece touched
     , Outgoing.putRecord Outgoing.Pieces (Piece.encode touched)
     )
+
+
+{-| Starts the exercise screen for a request, with a seed of its own for choosing exercises and their ids.
+-}
+openExercise : Request -> Model -> ( Model, Cmd Msg )
+openExercise request model =
+    let
+        ( exercise, cmd, seed ) =
+            Page.Exercise.init model.session model.seed request
+    in
+    ( { model | exercise = Just exercise, seed = seed }, Cmd.batch [ Outgoing.stopPlayback, Cmd.map ExerciseMsg cmd ] )
+
+
+{-| Runs an exercise page update and applies the effects it asks for.
+-}
+withExercise : (Page.Exercise.Model -> ( Page.Exercise.Model, Cmd Page.Exercise.Msg, List Page.Exercise.Effect )) -> Model -> ( Model, Cmd Msg )
+withExercise step model =
+    case model.exercise of
+        Nothing ->
+            ( model, Cmd.none )
+
+        Just exerciseModel ->
+            let
+                ( updated, cmd, effects ) =
+                    step exerciseModel
+            in
+            List.foldl applyExerciseEffect ( { model | exercise = Just updated }, Cmd.map ExerciseMsg cmd ) effects
+
+
+withExerciseCmd : (Session -> Page.Exercise.Model -> ( Page.Exercise.Model, Cmd Page.Exercise.Msg )) -> Model -> ( Model, Cmd Msg )
+withExerciseCmd step model =
+    withExercise (step model.session >> (\( updated, cmd ) -> ( updated, cmd, [] ))) model
+
+
+mapExercise : (Page.Exercise.Model -> Page.Exercise.Model) -> Model -> Model
+mapExercise change model =
+    { model | exercise = Maybe.map change model.exercise }
 
 
 {-| Runs a page update and applies the effects it asks for.
@@ -457,6 +506,36 @@ applyPieceEffect effect ( model, cmd ) =
             badgeChanged badgeMsg model |> Tuple.mapSecond (\changed -> Cmd.batch [ cmd, changed ])
 
 
+applyExerciseEffect : Page.Exercise.Effect -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
+applyExerciseEffect effect ( model, cmd ) =
+    case effect of
+        Page.Exercise.RecordExercise exercise ->
+            ( updateData (\data -> { data | exercises = exercise :: data.exercises }) model
+            , Cmd.batch [ cmd, Outgoing.putRecord Outgoing.Exercises (Exercise.encode exercise) ]
+            )
+
+        Page.Exercise.RecordExerciseAttempt build ->
+            let
+                ( id, seeded ) =
+                    freshId model
+
+                attempt =
+                    build id
+            in
+            ( updateData (\data -> { data | exerciseAttempts = attempt :: data.exerciseAttempts }) seeded
+            , Cmd.batch [ cmd, Outgoing.putRecord Outgoing.ExerciseAttempts (ExerciseAttempt.encode attempt) ]
+            )
+
+        Page.Exercise.SaveSightReading sightReading ->
+            applySightReadingEffect (Page.SightReading.SaveSightReading sightReading) ( model, cmd )
+
+        Page.Exercise.OpenPiece pieceId ->
+            ( { model | exerciseRequest = Nothing }, Cmd.batch [ cmd, Nav.pushUrl model.key ("/piece/" ++ pieceId) ] )
+
+        Page.Exercise.Finished ->
+            ( { model | exerciseRequest = Nothing }, Cmd.batch [ cmd, Nav.pushUrl model.key "/sight-reading" ] )
+
+
 {-| Stores a new section without changing which section is selected, and returns the section's id.
 -}
 createSection : (String -> Section.Section) -> ( Model, Cmd Msg ) -> ( String, ( Model, Cmd Msg ) )
@@ -506,13 +585,20 @@ handleEvent event model =
             keyReleased (Timed at) midi model
 
         Incoming.PlaybackStarted originMs ->
-            ( mapPiece (Page.Piece.onPlaybackStarted originMs) model, Cmd.none )
+            ( mapPiece (Page.Piece.onPlaybackStarted originMs) model |> mapExercise (Page.Exercise.onPlaybackStarted originMs), Cmd.none )
 
         Incoming.PlaybackPosition index ->
-            ( mapPiece (Page.Piece.onPlaybackPosition index) model, Cmd.none )
+            ( mapPiece (Page.Piece.onPlaybackPosition index) model |> mapExercise (Page.Exercise.onPlaybackPosition index), Cmd.none )
 
         Incoming.PlaybackEnded ->
             withPiece (Page.Piece.onPlaybackEnded model.session) model
+                |> andThen (\ended -> withExercise (Page.Exercise.onPlaybackEnded ended.session) ended)
+
+        Incoming.ExcerptBuilt requestId musicXml ->
+            ( mapExercise (Page.Exercise.onExcerptBuilt requestId musicXml) model, Cmd.none )
+
+        Incoming.ExcerptFailed requestId ->
+            withExerciseCmd (\session -> Page.Exercise.onExcerptFailed session requestId) model
 
         Incoming.ScoresPicked scores ->
             addPieces scores model
@@ -613,6 +699,7 @@ keyPressed : Timing -> Int -> Model -> ( Model, Cmd Msg )
 keyPressed timing midi model =
     updateSession (\session -> { session | heldKeys = midi :: List.filter ((/=) midi) session.heldKeys }) model
         |> withPiece (Page.Piece.onNoteOn model.session timing midi)
+        |> andThen (withExerciseCmd (\session -> Page.Exercise.onNoteOn session timing midi))
 
 
 keyReleased : Timing -> Int -> Model -> ( Model, Cmd Msg )
@@ -809,6 +896,13 @@ findPiece id model =
     List.filter (\piece -> piece.id == id) model.session.data.pieces |> List.head
 
 
+{-| Applies a second update after a first, keeping the commands of both.
+-}
+andThen : (Model -> ( Model, Cmd Msg )) -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
+andThen next ( model, cmd ) =
+    next model |> Tuple.mapSecond (\nextCmd -> Cmd.batch [ cmd, nextCmd ])
+
+
 freshId : Model -> ( String, Model )
 freshId model =
     let
@@ -892,46 +986,18 @@ page model =
             Html.map SightReadingMsg (Page.SightReadingView.view model.session model.instrumentBadge model.sightReading)
 
         ( ExerciseRoute, _ ) ->
-            exercisePlaceholder model.exerciseRequest
+            case model.exercise of
+                Just exercise ->
+                    Html.map ExerciseMsg (Page.ExerciseView.view model.session exercise)
+
+                Nothing ->
+                    Html.text ""
 
         _ ->
             Html.main_ [ Attr.class "page" ]
                 [ Html.h1 [] [ Html.text "Not found" ]
                 , Html.a [ Attr.class "button", Attr.href "/" ] [ Html.text "Back to the library" ]
                 ]
-
-
-{-| Stands in for the exercise screen until it is built.
--}
-exercisePlaceholder : Maybe Request -> Html Msg
-exercisePlaceholder request =
-    Html.main_ [ Attr.class "page" ]
-        [ Html.h1 [] [ Html.text "Exercise" ]
-        , Html.p [] [ Html.text (Maybe.map describeRequest request |> Maybe.withDefault "") ]
-        , Html.a [ Attr.class "button", Attr.href "/sight-reading" ] [ Html.text "Back to sight-reading" ]
-        ]
-
-
-describeRequest : Request -> String
-describeRequest request =
-    case request of
-        DailySet ->
-            "Today's set"
-
-        ExtraExercise ->
-            "An extra exercise"
-
-        PatternPractice patternId ->
-            "Practice of the pattern " ++ patternId
-
-        LevelCheck ->
-            "The level check"
-
-        RepeatExercise exerciseId ->
-            "Exercise " ++ exerciseId ++ " again"
-
-        ViewAttempt attemptId ->
-            "The result of attempt " ++ attemptId
 
 
 noticeBanner : Maybe String -> Html Msg

@@ -2,7 +2,7 @@ module Page.SightReadingSummary exposing
     ( Day, calendar
     , Scores, meanScores
     , Entry, recentEntries
-    , adaptationText, outcomesSentence
+    , sourceText, adaptationText, outcomesSentence
     )
 
 {-| What the sight-reading home shows, worked out from the recorded exercises and attempts.
@@ -10,10 +10,11 @@ module Page.SightReadingSummary exposing
 @docs Day, calendar
 @docs Scores, meanScores
 @docs Entry, recentEntries
-@docs adaptationText, outcomesSentence
+@docs sourceText, adaptationText, outcomesSentence
 
 -}
 
+import Library.Piece exposing (Piece)
 import Score.Hand exposing (Hand(..))
 import Score.Key as Key
 import Score.KeySignature exposing (Mode(..))
@@ -124,6 +125,22 @@ recentEntries exercises attempts =
 findExercise : String -> List Exercise -> Maybe Exercise
 findExercise id exercises =
     List.filter (\exercise -> exercise.id == id) exercises |> List.head
+
+
+{-| Where an exercise comes from, such as "Clementi, Sonatina, measures 5–8". Measures are counted from 1.
+-}
+sourceText : List Piece -> Exercise -> String
+sourceText pieces exercise =
+    let
+        measures =
+            "measures " ++ String.fromInt (exercise.firstMeasure + 1) ++ "–" ++ String.fromInt (exercise.lastMeasure + 1)
+    in
+    case List.filter (\piece -> piece.id == exercise.pieceId) pieces of
+        piece :: _ ->
+            String.join ", " (List.filter (not << String.isEmpty) [ piece.composer, piece.title, measures ])
+
+        [] ->
+            "Deleted piece, " ++ measures
 
 
 {-| An adaptation in words, such as "transposed from G major" or "right hand only".

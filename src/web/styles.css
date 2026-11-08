@@ -1341,3 +1341,108 @@ score-sheet {
   flex-direction: column;
   gap: 4px;
 }
+
+/* Sight-reading exercise */
+
+.exercise-header,
+.exercise-countdown {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--touch);
+  white-space: nowrap;
+}
+
+.exercise-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--color-bg);
+}
+
+.exercise-header-text {
+  flex: 1;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.exercise-countdown {
+  margin-bottom: 8px;
+}
+
+.exercise-countdown-text {
+  font-variant-numeric: tabular-nums;
+}
+
+.exercise-countdown-bar {
+  flex: 1;
+  min-width: 48px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--color-border);
+  overflow: hidden;
+}
+
+.exercise-countdown-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--color-primary);
+  transition: width 1s linear;
+}
+
+.exercise-countdown-toggle {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-muted);
+}
+
+.exercise-notice,
+.exercise-status,
+.exercise-source {
+  margin: 0 0 8px;
+  color: var(--color-muted);
+}
+
+.exercise-introduction {
+  margin-bottom: 12px;
+}
+
+.score-sheet-measure.highlighted {
+  background: color-mix(in srgb, var(--color-primary-soft) 35%, transparent);
+}
+
+.exercise-result {
+  margin-top: 12px;
+}
+
+.exercise-scores {
+  display: flex;
+  gap: 24px;
+  margin: 0 0 8px;
+}
+
+.exercise-scores dt {
+  color: var(--color-muted);
+}
+
+.exercise-scores dd {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+
+.exercise-patterns {
+  margin: 0 0 8px;
+  padding-left: 20px;
+}
+
+.exercise-verdict {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: flex-start;
+}
