@@ -1,15 +1,22 @@
-module Page.Library exposing (Effect(..), Model, Msg, RenameForm, init, update, view)
+module Page.Library exposing (Effect(..), Model, Msg, init, update, view)
 
-{-| The library screen: the list of pieces, search, import, rename, and delete.
+{-| The library screen: the list of pieces, search and filters, import, editing details, and delete.
 -}
 
+import Assistant.Status exposing (Purpose(..), Status(..))
 import Bridge.Outgoing as Outgoing
 import Html exposing (Html)
 import Html.Attributes as Attr
 import Html.Events as Events
+import Library.Detail as Detail
+import Library.Genre as Genre exposing (Genre)
+import Library.Period as Period exposing (Period)
 import Library.Piece as Piece exposing (Piece)
+import Page.LibraryDetails as LibraryDetails
 import Progress.Mastery as Mastery
 import Session exposing (Session)
+import Settings.Assistant as Assistant
+import Ui.Choice as Choice
 import Ui.Format as Format
 import Ui.InstrumentBadge as InstrumentBadge
 import Ui.MasteryLabel as MasteryLabel
@@ -17,25 +24,21 @@ import Ui.MasteryLabel as MasteryLabel
 
 type alias Model =
     { search : String
-    , renaming : Maybe RenameForm
+    , genre : Maybe Genre
+    , period : Maybe Period
+    , editing : Maybe LibraryDetails.Model
     , confirmingDelete : Maybe String
-    }
-
-
-type alias RenameForm =
-    { id : String
-    , title : String
-    , composer : String
     }
 
 
 type Msg
     = SearchChanged String
+    | GenreChosen (Maybe Genre)
+    | PeriodChosen (Maybe Period)
     | ImportPressed
-    | RenamePressed Piece
-    | RenameChanged RenameForm
-    | RenameSubmitted
-    | RenameCancelled
+    | EditPressed Piece
+    | DetailsMsg LibraryDetails.Msg
+    | RetryPressed String
     | DeletePressed String
     | DeleteConfirmed String
     | DeleteCancelled
@@ -43,14 +46,16 @@ type Msg
 
 
 type Effect
-    = RenamePiece { id : String, title : String, composer : String }
+    = EditDetails String Piece.Details
     | DeletePiece String
     | BadgeChanged InstrumentBadge.Msg
+    | AskAssistant Purpose String
+    | DismissProposals String
 
 
 init : Model
 init =
-    { search = "", renaming = Nothing, confirmingDelete = Nothing }
+    { search = "", genre = Nothing, period = Nothing, editing = Nothing, confirmingDelete = Nothing }
 
 
 update : Msg -> Model -> ( Model, Cmd Msg, List Effect )
@@ -59,20 +64,32 @@ update msg model =
         SearchChanged search ->
             ( { model | search = search }, Cmd.none, [] )
 
+        GenreChosen genre ->
+            ( { model | genre = genre }, Cmd.none, [] )
+
+        PeriodChosen period ->
+            ( { model | period = period }, Cmd.none, [] )
+
         ImportPressed ->
             ( model, Outgoing.pickScores, [] )
 
-        RenamePressed piece ->
-            ( { model | renaming = Just { id = piece.id, title = piece.title, composer = piece.composer } }, Cmd.none, [] )
+        EditPressed piece ->
+            ( { model | editing = Just (LibraryDetails.init piece) }, Cmd.none, [] )
 
-        RenameChanged form ->
-            ( { model | renaming = Just form }, Cmd.none, [] )
+        DetailsMsg detailsMsg ->
+            case model.editing of
+                Just form ->
+                    let
+                        ( editing, effects ) =
+                            LibraryDetails.update detailsMsg form
+                    in
+                    ( { model | editing = editing }, Cmd.none, List.map detailsEffect effects )
 
-        RenameSubmitted ->
-            ( { model | renaming = Nothing }, Cmd.none, model.renaming |> Maybe.map (\form -> [ RenamePiece form ]) |> Maybe.withDefault [] )
+                Nothing ->
+                    ( model, Cmd.none, [] )
 
-        RenameCancelled ->
-            ( { model | renaming = Nothing }, Cmd.none, [] )
+        RetryPressed id ->
+            ( model, Cmd.none, [ AskAssistant FillIn id ] )
 
         DeletePressed id ->
             ( { model | confirmingDelete = Just id }, Cmd.none, [] )
@@ -85,6 +102,19 @@ update msg model =
 
         BadgeMsg badgeMsg ->
             ( model, Cmd.none, [ BadgeChanged badgeMsg ] )
+
+
+detailsEffect : LibraryDetails.Effect -> Effect
+detailsEffect effect =
+    case effect of
+        LibraryDetails.Save id details ->
+            EditDetails id details
+
+        LibraryDetails.Close id ->
+            DismissProposals id
+
+        LibraryDetails.Ask id ->
+            AskAssistant Propose id
 
 
 view : Session -> InstrumentBadge.State -> Model -> Html Msg
@@ -101,22 +131,23 @@ view session badge model =
         , Html.input
             [ Attr.class "search", Attr.type_ "search", Attr.placeholder "Search by title or composer", Attr.value model.search, Events.onInput SearchChanged, Attr.attribute "aria-label" "Search pieces" ]
             []
+        , filters model
         , pieceList session model
         ]
 
 
 pieceList : Session -> Model -> Html Msg
 pieceList session model =
-    case List.filter (Piece.matches model.search) (Piece.sortByRecency session.data.pieces) of
+    case List.filter (\piece -> Piece.matches model.search piece && Piece.inCategory model.genre model.period piece) (Piece.sortByRecency session.data.pieces) of
         [] ->
-            emptyState session model
+            emptyState session
 
         pieces ->
             Html.ul [ Attr.class "piece-list" ] (List.map (pieceItem session model) pieces)
 
 
-emptyState : Session -> Model -> Html Msg
-emptyState session model =
+emptyState : Session -> Html Msg
+emptyState session =
     if List.isEmpty session.data.pieces then
         Html.div [ Attr.class "empty-state" ]
             [ Html.h2 [] [ Html.text "No pieces yet" ]
@@ -125,16 +156,16 @@ emptyState session model =
             ]
 
     else
-        Html.p [ Attr.class "empty-state" ] [ Html.text ("Nothing matches “" ++ model.search ++ "”.") ]
+        Html.p [ Attr.class "empty-state" ] [ Html.text "No pieces match the search and filters." ]
 
 
 pieceItem : Session -> Model -> Piece -> Html Msg
 pieceItem session model piece =
     Html.li [ Attr.class "piece-item" ]
-        (case model.renaming of
+        (case model.editing of
             Just form ->
                 if form.id == piece.id then
-                    [ renameForm form ]
+                    [ Html.map DetailsMsg (LibraryDetails.view session piece form) ]
 
                 else
                     pieceSummary session model piece
@@ -152,8 +183,10 @@ pieceSummary session model piece =
     in
     [ Html.a [ Attr.class "piece-link", Attr.href ("/piece/" ++ piece.id) ]
         [ Html.span [ Attr.class "piece-title" ] [ Html.text piece.title ]
-        , Html.span [ Attr.class "piece-composer" ] [ Html.text piece.composer ]
+        , Html.span [ Attr.class "piece-composer" ] [ Html.text (people piece) ]
+        , Html.span [ Attr.class "piece-category" ] [ Html.text (category piece) ]
         ]
+    , assistantNote session piece
     , Html.span [ Attr.class "piece-progress" ]
         [ MasteryLabel.view attempts
         , Html.span [ Attr.class "piece-time" ] [ Html.text (Format.duration (Mastery.totalDurationMs attempts)) ]
@@ -173,16 +206,63 @@ pieceActions model piece =
 
     else
         Html.span [ Attr.class "piece-actions" ]
-            [ Html.button [ Attr.class "button button-quiet", Events.onClick (RenamePressed piece) ] [ Html.text "Rename" ]
+            [ Html.button [ Attr.class "button button-quiet", Events.onClick (EditPressed piece) ] [ Html.text "Edit details" ]
             , Html.button [ Attr.class "button button-quiet", Events.onClick (DeletePressed piece.id) ] [ Html.text "Delete" ]
             ]
 
 
-renameForm : RenameForm -> Html Msg
-renameForm form =
-    Html.form [ Attr.class "rename-form", Events.onSubmit RenameSubmitted ]
-        [ Html.label [] [ Html.text "Title", Html.input [ Attr.value form.title, Events.onInput (\title -> RenameChanged { form | title = title }) ] [] ]
-        , Html.label [] [ Html.text "Composer", Html.input [ Attr.value form.composer, Events.onInput (\composer -> RenameChanged { form | composer = composer }) ] [] ]
-        , Html.button [ Attr.class "button button-primary", Attr.type_ "submit" ] [ Html.text "Save" ]
-        , Html.button [ Attr.class "button", Attr.type_ "button", Events.onClick RenameCancelled ] [ Html.text "Cancel" ]
+people : Piece -> String
+people piece =
+    if String.isEmpty piece.arranger then
+        piece.composer
+
+    else
+        String.join ", " (List.filter (not << String.isEmpty) [ piece.composer, "arr. " ++ piece.arranger ])
+
+
+category : Piece -> String
+category piece =
+    String.join " · " (List.filterMap identity [ Maybe.map Genre.label piece.genre, Maybe.map Period.label piece.period ])
+
+
+filters : Model -> Html Msg
+filters model =
+    Html.div [ Attr.class "library-filters" ]
+        [ Choice.view "Genre" (Genre.choices "All genres") model.genre GenreChosen
+        , Choice.view "Period" (Period.choices "All periods") model.period PeriodChosen
         ]
+
+
+{-| What the assistant is doing about the piece, or which details it filled in that the user has not yet reviewed.
+-}
+assistantNote : Session -> Piece -> Html Msg
+assistantNote session piece =
+    case Session.assistantStatus piece.id session of
+        Just (Reading FillIn) ->
+            note [ Html.text "The assistant is filling in the details…" ]
+
+        Just (Asking FillIn _) ->
+            note [ Html.text "The assistant is filling in the details…" ]
+
+        Just (Failed FillIn) ->
+            note
+                (Html.text "The assistant could not fill in the details. The details from the file are kept."
+                    :: (if Assistant.isReady session.data.settings.assistant then
+                            [ Html.button [ Attr.class "button button-quiet", Events.onClick (RetryPressed piece.id) ] [ Html.text "Try again" ] ]
+
+                        else
+                            []
+                       )
+                )
+
+        _ ->
+            if List.isEmpty piece.filledByAssistant then
+                Html.text ""
+
+            else
+                note [ Html.text ("Filled in by the assistant: " ++ Detail.describeFilled piece.filledByAssistant ++ ". Edit the details to review them.") ]
+
+
+note : List (Html Msg) -> Html Msg
+note =
+    Html.p [ Attr.class "assistant-note", Attr.attribute "role" "status" ]

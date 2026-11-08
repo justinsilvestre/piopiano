@@ -4,18 +4,25 @@ module Main exposing (main)
 between the bridges and the pages.
 -}
 
+import Assistant.Fill as Fill
+import Assistant.Prompt as Prompt
+import Assistant.Reply as Reply
+import Assistant.Status exposing (Purpose(..), Status(..))
 import Bridge.Incoming as Incoming
 import Bridge.Outgoing as Outgoing
 import Browser
 import Browser.Events
 import Browser.Navigation as Nav
 import Bundle
+import Dict
 import Html exposing (Html)
 import Html.Attributes as Attr
 import Html.Events as Events
 import Id
 import Json.Decode as Decode
 import Json.Encode as Encode
+import Library.Declared exposing (Declared)
+import Library.FileDetails as FileDetails
 import Library.Piece as Piece exposing (Piece)
 import Library.Section as Section
 import Midi
@@ -30,6 +37,7 @@ import Random
 import Route exposing (Route(..))
 import Session exposing (Session)
 import Settings exposing (Appearance(..))
+import Settings.Assistant as Assistant
 import Task
 import Time
 import Ui.Format as Format
@@ -95,6 +103,8 @@ init flags url key =
             , now = Time.millisToPosix flags.now
             , zone = Time.utc
             , heldKeys = []
+            , assistantPassword = Nothing
+            , assistant = Dict.empty
             }
       , seed = Random.initialSeed flags.seed
       , loaded = False
@@ -196,7 +206,7 @@ update msg model =
         SettingsMsg settingsMsg ->
             let
                 ( settings, cmd, effects ) =
-                    Page.Settings.update settingsMsg model.settings
+                    Page.Settings.update model.session.data.settings settingsMsg model.settings
             in
             List.foldl applySettingsEffect ( { model | settings = settings }, Cmd.map SettingsMsg cmd ) effects
 
@@ -253,12 +263,23 @@ withPiece step model =
 applyLibraryEffect : Page.Library.Effect -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
 applyLibraryEffect effect ( model, cmd ) =
     case effect of
-        Page.Library.RenamePiece { id, title, composer } ->
-            case List.filter (\piece -> piece.id == id) model.session.data.pieces of
-                piece :: _ ->
-                    savePiece { piece | title = String.trim title, composer = String.trim composer } ( model, cmd )
+        Page.Library.EditDetails id details ->
+            case findPiece id model of
+                Just piece ->
+                    savePiece (Piece.setDetails details piece) ( setAssistantStatus id Nothing model, cmd )
 
-                [] ->
+                Nothing ->
+                    ( model, cmd )
+
+        Page.Library.AskAssistant purpose id ->
+            askAbout purpose id model |> Tuple.mapSecond (\asked -> Cmd.batch [ cmd, asked ])
+
+        Page.Library.DismissProposals id ->
+            case Session.assistantStatus id model.session of
+                Just (Proposed _) ->
+                    ( setAssistantStatus id Nothing model, cmd )
+
+                _ ->
                     ( model, cmd )
 
         Page.Library.DeletePiece id ->
@@ -293,7 +314,7 @@ deletePiece id ( model, cmd ) =
                 , attempts = List.filter (\attempt -> attempt.pieceId /= id) data.attempts
             }
         )
-        model
+        (setAssistantStatus id Nothing model)
     , Cmd.batch [ cmd, Outgoing.deleteRecords Outgoing.Pieces [ id ], Outgoing.deleteRecords Outgoing.Sections sectionIds, Outgoing.deleteRecords Outgoing.Attempts attemptIds ]
     )
 
@@ -317,7 +338,24 @@ applySettingsEffect effect ( model, cmd ) =
             )
 
         Page.Settings.ClearData ->
-            ( updateData (\_ -> emptyData) { model | piece = Nothing, notice = Just "All data deleted." }, Cmd.batch [ cmd, Outgoing.clearStorage ] )
+            ( updateData (\_ -> emptyData) { model | piece = Nothing, notice = Just "All data deleted." }
+                |> updateSession (\session -> { session | assistantPassword = Nothing, assistant = Dict.empty })
+            , Cmd.batch [ cmd, Outgoing.clearStorage ]
+            )
+
+        Page.Settings.SaveAssistantPassword password ->
+            ( updateSession (\session -> { session | assistantPassword = password }) model, Cmd.batch [ cmd, Outgoing.putAssistantPassword password ] )
+
+        Page.Settings.CheckAssistantConnection ->
+            let
+                assistant =
+                    model.session.data.settings.assistant
+            in
+            if assistant.enabled then
+                ( model, Cmd.batch [ cmd, Outgoing.listAssistantModels assistant (Maybe.withDefault "" model.session.assistantPassword) ] )
+
+            else
+                ( model, cmd )
 
 
 applyPieceEffect : Page.Piece.Effect -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
@@ -405,7 +443,7 @@ handleEvent event model =
                     { pieces = loaded.pieces, sections = loaded.sections, attempts = loaded.attempts, settings = Maybe.withDefault Settings.default loaded.settings }
 
                 ( entered, cmd ) =
-                    enterRoute model.route (updateData (\_ -> data) { model | loaded = True })
+                    enterRoute model.route (updateData (\_ -> data) { model | loaded = True } |> updateSession (\session -> { session | assistantPassword = loaded.assistantPassword }))
             in
             ( entered, Cmd.batch [ cmd, syncInput entered ] )
 
@@ -435,6 +473,18 @@ handleEvent event model =
 
         Incoming.BundlePicked text ->
             importBundle text model
+
+        Incoming.DeclarationsRead id declared ->
+            declarationsRead id declared model
+
+        Incoming.ConnectionChecked connection ->
+            ( { model | settings = Page.Settings.connectionChecked connection model.settings }, Cmd.none )
+
+        Incoming.AssistantReplied id content ->
+            assistantReplied id content model
+
+        Incoming.AssistantFailed id ->
+            assistantFailed id model
 
 
 
@@ -524,18 +574,32 @@ addPieces scores model =
                 ( id, seeded ) =
                     freshId current
 
+                fromFile =
+                    FileDetails.fromDeclared score.declared
+
                 piece =
                     { id = id
-                    , title = nonEmpty score.title score.name
-                    , composer = score.composer
+                    , title = nonEmpty fromFile.title score.name
+                    , composer = fromFile.composer
+                    , arranger = fromFile.arranger
+                    , genre = Nothing
+                    , period = Nothing
                     , fileName = score.name
                     , musicXml = score.musicXml
                     , chosenKey = Nothing
+                    , filledByAssistant = []
                     , addedAt = current.session.now
                     , lastOpenedAt = current.session.now
                     }
+
+                ( asked, askCmd ) =
+                    if current.session.data.settings.assistant.fillNewPieces then
+                        askAssistant FillIn piece score.declared seeded
+
+                    else
+                        ( seeded, Cmd.none )
             in
-            ( updateData (\data -> { data | pieces = piece :: data.pieces }) seeded, Outgoing.putRecord Outgoing.Pieces (Piece.encode piece) :: cmds )
+            ( updateData (\data -> { data | pieces = piece :: data.pieces }) asked, Outgoing.putRecord Outgoing.Pieces (Piece.encode piece) :: askCmd :: cmds )
 
         ( added, puts ) =
             List.foldl add ( model, [] ) scores
@@ -561,7 +625,99 @@ importBundle text model =
 
 
 
+-- ASSISTANT
+
+
+{-| Asks the assistant about a piece in the library, starting with the text its file declares.
+Nothing is sent while the assistant is off.
+-}
+askAbout : Purpose -> String -> Model -> ( Model, Cmd Msg )
+askAbout purpose id model =
+    case findPiece id model of
+        Just piece ->
+            if Assistant.isReady model.session.data.settings.assistant then
+                ( setAssistantStatus id (Just (Reading purpose)) model, Outgoing.readDeclarations piece )
+
+            else
+                ( model, Cmd.none )
+
+        Nothing ->
+            ( model, Cmd.none )
+
+
+declarationsRead : String -> Declared -> Model -> ( Model, Cmd Msg )
+declarationsRead id declared model =
+    case ( Session.assistantStatus id model.session, findPiece id model ) of
+        ( Just (Reading purpose), Just piece ) ->
+            askAssistant purpose piece declared model
+
+        _ ->
+            ( model, Cmd.none )
+
+
+{-| Sends the assistant the piece's file name and the text its file declares. Nothing is sent while the assistant is off.
+-}
+askAssistant : Purpose -> Piece -> Declared -> Model -> ( Model, Cmd Msg )
+askAssistant purpose piece declared model =
+    let
+        assistant =
+            model.session.data.settings.assistant
+    in
+    if Assistant.isReady assistant then
+        ( setAssistantStatus piece.id (Just (Asking purpose declared)) model
+        , Outgoing.askAssistant assistant (Maybe.withDefault "" model.session.assistantPassword) piece.id (Prompt.forPiece piece.fileName declared)
+        )
+
+    else
+        ( setAssistantStatus piece.id Nothing model, Cmd.none )
+
+
+{-| Fills in a new piece's details from the reply, or keeps the proposals for the user to choose from.
+-}
+assistantReplied : String -> String -> Model -> ( Model, Cmd Msg )
+assistantReplied id content model =
+    case ( Session.assistantStatus id model.session, findPiece id model ) of
+        ( Just (Asking purpose declared), Just piece ) ->
+            let
+                fromFile =
+                    FileDetails.fromDeclared declared
+            in
+            case ( Reply.read { title = piece.title, fileTitle = fromFile.title, rights = declared.rights } content, purpose ) of
+                ( Ok proposals, FillIn ) ->
+                    savePiece (Fill.fill fromFile proposals piece) ( setAssistantStatus id Nothing model, Cmd.none )
+
+                ( Ok proposals, Propose ) ->
+                    ( setAssistantStatus id (Just (Proposed proposals)) model, Cmd.none )
+
+                ( Err _, _ ) ->
+                    ( setAssistantStatus id (Just (Failed purpose)) model, Cmd.none )
+
+        _ ->
+            ( model, Cmd.none )
+
+
+assistantFailed : String -> Model -> ( Model, Cmd Msg )
+assistantFailed id model =
+    case Session.assistantStatus id model.session of
+        Just (Asking purpose _) ->
+            ( setAssistantStatus id (Just (Failed purpose)) model, Cmd.none )
+
+        _ ->
+            ( model, Cmd.none )
+
+
+setAssistantStatus : String -> Maybe Status -> Model -> Model
+setAssistantStatus id status =
+    updateSession (\session -> { session | assistant = Dict.update id (always status) session.assistant })
+
+
+
 -- MODEL HELPERS
+
+
+findPiece : String -> Model -> Maybe Piece
+findPiece id model =
+    List.filter (\piece -> piece.id == id) model.session.data.pieces |> List.head
 
 
 freshId : Model -> ( String, Model )

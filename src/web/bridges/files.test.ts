@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import { isMusicXml, parseScoreMetadata, unpackMxl } from "./files";
+import { isMusicXml, unpackMxl } from "./files";
 
 const score = `<?xml version="1.0"?>
 <score-partwise version="4.0">
@@ -9,30 +9,6 @@ const score = `<?xml version="1.0"?>
   <identification><creator type="composer">A. Composer</creator></identification>
   <part-list/>
 </score-partwise>`;
-
-describe("parseScoreMetadata", () => {
-  it("reads the work title and composer", () => {
-    expect(parseScoreMetadata(score)).toEqual({
-      title: "Little Study",
-      composer: "A. Composer",
-    });
-  });
-
-  it("falls back to the movement title", () => {
-    expect(
-      parseScoreMetadata(
-        "<score-partwise><movement-title>Allegro</movement-title></score-partwise>",
-      ).title,
-    ).toBe("Allegro");
-  });
-
-  it("leaves fields empty when the score names nothing", () => {
-    expect(parseScoreMetadata("<score-partwise/>")).toEqual({
-      title: "",
-      composer: "",
-    });
-  });
-});
 
 describe("isMusicXml", () => {
   it("accepts a partwise score", () => {

@@ -16,7 +16,7 @@ import Time
 
 piece : String -> Int -> Piece
 piece id openedAt =
-    { id = id, title = "Title " ++ id, composer = "", fileName = id ++ ".musicxml", musicXml = "<score/>", chosenKey = Nothing, addedAt = Time.millisToPosix 0, lastOpenedAt = Time.millisToPosix openedAt }
+    { id = id, title = "Title " ++ id, composer = "", arranger = "", genre = Nothing, period = Nothing, fileName = id ++ ".musicxml", musicXml = "<score/>", chosenKey = Nothing, filledByAssistant = [], addedAt = Time.millisToPosix 0, lastOpenedAt = Time.millisToPosix openedAt }
 
 
 section : String -> Int -> Section
@@ -92,13 +92,13 @@ suite =
                         |> Expect.equal [ "b", "a" ]
             , test "keeps the newer copy of a piece present in both" <|
                 \_ ->
-                    Bundle.merge { empty | pieces = [ { id = "a", title = "Newer", composer = "", fileName = "", musicXml = "", chosenKey = Nothing, addedAt = Time.millisToPosix 0, lastOpenedAt = Time.millisToPosix 9 } ] } { empty | pieces = [ piece "a" 1 ] }
+                    Bundle.merge { empty | pieces = [ { id = "a", title = "Newer", composer = "", arranger = "", genre = Nothing, period = Nothing, fileName = "", musicXml = "", chosenKey = Nothing, filledByAssistant = [], addedAt = Time.millisToPosix 0, lastOpenedAt = Time.millisToPosix 9 } ] } { empty | pieces = [ piece "a" 1 ] }
                         |> .pieces
                         |> List.map .title
                         |> Expect.equal [ "Newer" ]
             , test "keeps the existing copy when it is newer" <|
                 \_ ->
-                    Bundle.merge { empty | pieces = [ piece "a" 1 ] } { empty | pieces = [ { id = "a", title = "Existing", composer = "", fileName = "", musicXml = "", chosenKey = Nothing, addedAt = Time.millisToPosix 0, lastOpenedAt = Time.millisToPosix 9 } ] }
+                    Bundle.merge { empty | pieces = [ piece "a" 1 ] } { empty | pieces = [ { id = "a", title = "Existing", composer = "", arranger = "", genre = Nothing, period = Nothing, fileName = "", musicXml = "", chosenKey = Nothing, filledByAssistant = [], addedAt = Time.millisToPosix 0, lastOpenedAt = Time.millisToPosix 9 } ] }
                         |> .pieces
                         |> List.map .title
                         |> Expect.equal [ "Existing" ]

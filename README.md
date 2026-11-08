@@ -7,7 +7,7 @@ The product is described in [`docs/`](docs/): [foundation](docs/foundation.md), 
 ## Repository layout
 
 - `src/elm/` — the Elm application: domain logic, pages, and the port protocol.
-- `src/web/` — TypeScript entry point, the bridges (MIDI, audio, storage, files), and the `<score-sheet>` custom element around OpenSheetMusicDisplay.
+- `src/web/` — TypeScript entry point, the bridges (MIDI, audio, storage, files, assistant), and the `<score-sheet>` custom element around OpenSheetMusicDisplay.
 - `tests/` — Elm unit tests (elm-test).
 - `e2e/` — Playwright end-to-end tests and score fixtures.
 - `docs/` — product documentation.
@@ -27,6 +27,14 @@ npm run dev
 ```
 
 Serves on all interfaces, so another device on the LAN can open the app at `http://<your-ip>:5173`. MIDI access in the browser needs a secure context: `localhost` works directly; for another device use HTTPS or a browser flag that treats the LAN origin as secure.
+
+To try the assistant against a server that does not answer the browser's CORS requests, let the development server forward to it. Put the server's address in a `.env.local` file, which is not committed:
+
+```bash
+OLLAMA_PROXY_TARGET=https://ollama.example.org
+```
+
+Then enter `/ollama` as the server address in the app's settings, along with the username and password if the server asks for them.
 
 ## Checks
 
