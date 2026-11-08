@@ -3,7 +3,6 @@ module SightReading.Detect exposing (NoteRef, Struck, byHand, inHandSteps, refsO
 {-| Building blocks shared by the pattern detectors: the notes struck in an excerpt and the references to them.
 -}
 
-import List.Extra
 import Score.Hand exposing (Hand(..))
 import Score.Step exposing (Note, Step)
 
@@ -81,4 +80,25 @@ byHand detect steps =
 -}
 unique : List NoteRef -> List NoteRef
 unique =
-    List.Extra.unique >> List.sortBy (\ref -> ( ref.stepIndex, ref.midi ))
+    List.sortBy (\ref -> ( ref.stepIndex, ref.midi )) >> dropRepeats
+
+
+{-| Removes each reference equal to the one before it.
+-}
+dropRepeats : List NoteRef -> List NoteRef
+dropRepeats refs =
+    List.foldr
+        (\item kept ->
+            case kept of
+                next :: _ ->
+                    if item.stepIndex == next.stepIndex && item.midi == next.midi then
+                        kept
+
+                    else
+                        item :: kept
+
+                [] ->
+                    [ item ]
+        )
+        []
+        refs
