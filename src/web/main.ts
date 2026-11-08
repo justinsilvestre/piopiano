@@ -1,4 +1,5 @@
 import { Elm } from "../elm/Main.elm";
+import { createAnalysisBridge } from "./bridges/analysis";
 import { createAssistantBridge } from "./bridges/assistant";
 import { createAudioBridge } from "./bridges/audio";
 import { createFilesBridge } from "./bridges/files";
@@ -37,6 +38,7 @@ const bridges: Bridge[] = [
   createAudioBridge(midiBackend, emit),
   createFilesBridge(emit),
   createAssistantBridge(emit),
+  createAnalysisBridge(emit),
 ];
 
 app.ports.send.subscribe(async (message) => {

@@ -35,9 +35,12 @@ import Practice.Engine exposing (Timing(..))
 import Progress.Attempt as Attempt
 import Random
 import Route exposing (Route(..))
+import Score.Measure as Measure
+import Score.Step as Step
 import Session exposing (Session)
 import Settings exposing (Appearance(..))
 import Settings.Assistant as Assistant
+import SightReading.Analysis as Analysis
 import Task
 import Time
 import Ui.Format as Format
@@ -105,6 +108,7 @@ init flags url key =
             , heldKeys = []
             , assistantPassword = Nothing
             , assistant = Dict.empty
+            , analyses = Dict.empty
             }
       , seed = Random.initialSeed flags.seed
       , loaded = False
@@ -314,8 +318,8 @@ deletePiece id ( model, cmd ) =
                 , attempts = List.filter (\attempt -> attempt.pieceId /= id) data.attempts
             }
         )
-        (setAssistantStatus id Nothing model)
-    , Cmd.batch [ cmd, Outgoing.deleteRecords Outgoing.Pieces [ id ], Outgoing.deleteRecords Outgoing.Sections sectionIds, Outgoing.deleteRecords Outgoing.Attempts attemptIds ]
+        (setAssistantStatus id Nothing model |> updateSession (\session -> { session | analyses = Dict.remove id session.analyses }))
+    , Cmd.batch [ cmd, Outgoing.deleteRecords Outgoing.Pieces [ id ], Outgoing.deleteRecords Outgoing.Sections sectionIds, Outgoing.deleteRecords Outgoing.Attempts attemptIds, Outgoing.deleteRecords Outgoing.Analyses [ id ] ]
     )
 
 
@@ -339,7 +343,7 @@ applySettingsEffect effect ( model, cmd ) =
 
         Page.Settings.ClearData ->
             ( updateData (\_ -> emptyData) { model | piece = Nothing, notice = Just "All data deleted." }
-                |> updateSession (\session -> { session | assistantPassword = Nothing, assistant = Dict.empty })
+                |> updateSession (\session -> { session | assistantPassword = Nothing, assistant = Dict.empty, analyses = Dict.empty })
             , Cmd.batch [ cmd, Outgoing.clearStorage ]
             )
 
@@ -442,10 +446,13 @@ handleEvent event model =
                 data =
                     { pieces = loaded.pieces, sections = loaded.sections, attempts = loaded.attempts, exercises = loaded.exercises, exerciseAttempts = loaded.exerciseAttempts, sightReading = loaded.sightReading, settings = Maybe.withDefault Settings.default loaded.settings }
 
+                analyses =
+                    Dict.fromList (List.map (\analysis -> ( analysis.pieceId, analysis )) loaded.analyses)
+
                 ( entered, cmd ) =
-                    enterRoute model.route (updateData (\_ -> data) { model | loaded = True } |> updateSession (\session -> { session | assistantPassword = loaded.assistantPassword }))
+                    enterRoute model.route (updateData (\_ -> data) { model | loaded = True } |> updateSession (\session -> { session | assistantPassword = loaded.assistantPassword, analyses = analyses }))
             in
-            ( entered, Cmd.batch [ cmd, syncInput entered ] )
+            ( entered, Cmd.batch [ cmd, syncInput entered, extractUnanalysed entered ] )
 
         Incoming.StorageFailed message ->
             ( { model | notice = Just ("Storage problem: " ++ message) }, Cmd.none )
@@ -473,6 +480,12 @@ handleEvent event model =
 
         Incoming.BundlePicked text ->
             importBundle text model
+
+        Incoming.ScoreExtracted extracted ->
+            scoreExtracted extracted.pieceId extracted.measures extracted.steps model
+
+        Incoming.ScoreExtractFailed pieceId ->
+            ( updateSession (\session -> { session | analyses = Dict.remove pieceId session.analyses }) model, Cmd.none )
 
         Incoming.DeclarationsRead id declared ->
             declarationsRead id declared model
@@ -604,7 +617,7 @@ addPieces scores model =
         ( added, puts ) =
             List.foldl add ( model, [] ) scores
     in
-    ( { added | notice = Just ("Added " ++ String.fromInt (List.length scores) ++ " piece(s).") }, Cmd.batch puts )
+    ( { added | notice = Just ("Added " ++ String.fromInt (List.length scores) ++ " piece(s).") }, Cmd.batch (extractUnanalysed added :: puts) )
 
 
 importBundle : String -> Model -> ( Model, Cmd Msg )
@@ -617,11 +630,46 @@ importBundle text model =
 
                 imported =
                     updateData (\_ -> merged) { model | notice = Just ("Imported " ++ String.fromInt (List.length bundle.data.pieces) ++ " piece(s) and " ++ String.fromInt (List.length bundle.data.attempts) ++ " attempt(s).") }
+                        |> updateSession (\session -> { session | analyses = Dict.empty })
             in
-            ( imported, Cmd.batch [ Outgoing.replaceAll merged, syncInput imported ] )
+            ( imported, Cmd.batch [ Outgoing.replaceAll merged, syncInput imported, extractUnanalysed imported ] )
 
         Err error ->
             ( { model | notice = Just ("That file is not a piopiano bundle: " ++ Decode.errorToString error) }, Cmd.none )
+
+
+
+-- ANALYSIS
+
+
+{-| Asks for the steps of every piece that has no current analysis, one request each.
+-}
+extractUnanalysed : Model -> Cmd Msg
+extractUnanalysed model =
+    let
+        isAnalysed piece =
+            Dict.get piece.id model.session.analyses |> Maybe.map Analysis.isCurrent |> Maybe.withDefault False
+    in
+    model.session.data.pieces
+        |> List.filter (not << isAnalysed)
+        |> List.map Outgoing.extractScore
+        |> Cmd.batch
+
+
+scoreExtracted : String -> List Measure.Measure -> List Step.Step -> Model -> ( Model, Cmd Msg )
+scoreExtracted pieceId measures steps model =
+    if List.any (\piece -> piece.id == pieceId) model.session.data.pieces then
+        let
+            -- The pattern module replaces this placeholder detector.
+            analysis =
+                Analysis.analyse (\_ -> []) pieceId measures steps
+        in
+        ( updateSession (\session -> { session | analyses = Dict.insert pieceId analysis session.analyses }) model
+        , Outgoing.putRecord Outgoing.Analyses (Analysis.encode analysis)
+        )
+
+    else
+        ( model, Cmd.none )
 
 
 

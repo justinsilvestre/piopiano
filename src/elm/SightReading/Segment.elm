@@ -1,10 +1,12 @@
-module SightReading.Segment exposing (Segment, candidates)
+module SightReading.Segment exposing (Segment, candidates, decoder, encode, stepsIn)
 
 {-| Cuts a piece into candidate excerpts for sight-reading: runs of whole measures that begin where a phrase can begin and end where a phrase can end.
 -}
 
 import Array exposing (Array)
 import Dict exposing (Dict)
+import Json.Decode as Decode exposing (Decoder)
+import Json.Encode as Encode
 import List.Extra
 import Score.Hand exposing (Hand(..))
 import Score.Key as Key
@@ -30,6 +32,58 @@ type alias Segment =
     , notesPerMeasure : Float
     , closure : Float
     }
+
+
+encode : Segment -> Encode.Value
+encode segment =
+    Encode.object
+        [ ( "firstMeasure", Encode.int segment.firstMeasure )
+        , ( "lastMeasure", Encode.int segment.lastMeasure )
+        , ( "hasPickup", Encode.bool segment.hasPickup )
+        , ( "rightRange", encodeRange segment.rightRange )
+        , ( "leftRange", encodeRange segment.leftRange )
+        , ( "longestLeap", Encode.int segment.longestLeap )
+        , ( "notesPerMeasure", Encode.float segment.notesPerMeasure )
+        , ( "closure", Encode.float segment.closure )
+        ]
+
+
+encodeRange : Maybe ( Int, Int ) -> Encode.Value
+encodeRange range =
+    case range of
+        Just ( low, high ) ->
+            Encode.list Encode.int [ low, high ]
+
+        Nothing ->
+            Encode.null
+
+
+decoder : Decoder Segment
+decoder =
+    Decode.map8 Segment
+        (Decode.field "firstMeasure" Decode.int)
+        (Decode.field "lastMeasure" Decode.int)
+        (Decode.field "hasPickup" Decode.bool)
+        (Decode.field "rightRange" rangeDecoder)
+        (Decode.field "leftRange" rangeDecoder)
+        (Decode.field "longestLeap" Decode.int)
+        (Decode.field "notesPerMeasure" Decode.float)
+        (Decode.field "closure" Decode.float)
+
+
+rangeDecoder : Decoder (Maybe ( Int, Int ))
+rangeDecoder =
+    Decode.nullable (Decode.map2 Tuple.pair (Decode.index 0 Decode.int) (Decode.index 1 Decode.int))
+
+
+{-| The steps of the segment's measures, taking each written measure once even when a repeat plays it again.
+-}
+stepsIn : Segment -> List Step -> List Step
+stepsIn segment steps =
+    firstPerformances steps
+        |> Dict.filter (\index _ -> index >= segment.firstMeasure && index <= segment.lastMeasure)
+        |> Dict.values
+        |> List.concat
 
 
 {-| A written measure with the steps of its first performance.

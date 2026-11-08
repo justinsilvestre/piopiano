@@ -4,7 +4,7 @@ import type { Bridge, Emit, Outgoing, StoreName } from "../protocol";
 const DATABASE_NAME = "piopiano";
 const SETTINGS_KEY = "settings";
 const SIGHT_READING_KEY = "sightReading";
-const DATABASE_VERSION = 2;
+const DATABASE_VERSION = 3;
 /** The assistant's password is a record of its own, so that it never travels with the settings into a bundle. */
 const ASSISTANT_PASSWORD_KEY = "assistantPassword";
 const RECORD_STORES = [
@@ -14,6 +14,8 @@ const RECORD_STORES = [
   "exercises",
   "exerciseAttempts",
 ] as const satisfies readonly StoreName[];
+/** Results of analysing pieces. They can be recomputed, so they stay out of bundles. */
+const ANALYSES_STORE = "analyses";
 
 /** Persists the user's data in IndexedDB. Every write is acknowledged implicitly by not failing. */
 export function createStorageBridge(emit: Emit): Bridge {
@@ -37,6 +39,8 @@ function openDatabase() {
       for (const store of RECORD_STORES)
         if (!db.objectStoreNames.contains(store))
           db.createObjectStore(store, { keyPath: "id" });
+      if (!db.objectStoreNames.contains(ANALYSES_STORE))
+        db.createObjectStore(ANALYSES_STORE, { keyPath: "pieceId" });
       if (!db.objectStoreNames.contains("settings"))
         db.createObjectStore("settings");
     },
@@ -53,6 +57,7 @@ async function dispatch(db: IDBPDatabase, message: Outgoing, emit: Emit) {
         attempts: await db.getAll("attempts"),
         exercises: await db.getAll("exercises"),
         exerciseAttempts: await db.getAll("exerciseAttempts"),
+        analyses: await db.getAll(ANALYSES_STORE),
         sightReading: (await db.get("settings", SIGHT_READING_KEY)) ?? null,
         settings: (await db.get("settings", SETTINGS_KEY)) ?? null,
         assistantPassword:
@@ -91,7 +96,10 @@ async function deleteMany(db: IDBPDatabase, store: StoreName, ids: string[]) {
 }
 
 async function clearAll(db: IDBPDatabase) {
-  const tx = db.transaction([...RECORD_STORES, "settings"], "readwrite");
+  const tx = db.transaction(
+    [...RECORD_STORES, ANALYSES_STORE, "settings"],
+    "readwrite",
+  );
   await Promise.all(
     [...tx.objectStoreNames].map((name) => tx.objectStore(name).clear()),
   );
@@ -103,8 +111,11 @@ async function replaceAll(
   db: IDBPDatabase,
   data: Extract<Outgoing, { tag: "storage/replaceAll" }>,
 ) {
-  const tx = db.transaction([...RECORD_STORES, "settings"], "readwrite");
-  const writes: Promise<unknown>[] = [];
+  const tx = db.transaction(
+    [...RECORD_STORES, ANALYSES_STORE, "settings"],
+    "readwrite",
+  );
+  const writes: Promise<unknown>[] = [tx.objectStore(ANALYSES_STORE).clear()];
   for (const store of RECORD_STORES) {
     const objectStore = tx.objectStore(store);
     writes.push(objectStore.clear());

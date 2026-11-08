@@ -51,7 +51,7 @@ type StepRest = {
   wholeMeasure: boolean;
 };
 type Clefs = { upper: Clef; lower: Clef };
-type Step = {
+export type Step = {
   index: number;
   measureIndex: number;
   measureNumber: number;

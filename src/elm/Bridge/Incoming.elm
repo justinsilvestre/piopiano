@@ -10,15 +10,18 @@ import Library.Piece as Piece exposing (Piece)
 import Library.Section as Section exposing (Section)
 import Midi
 import Progress.Attempt as Attempt exposing (Attempt)
+import Score.Measure as Measure exposing (Measure)
+import Score.Step as Step exposing (Step)
 import Settings exposing (Settings)
 import SightReading exposing (SightReading)
+import SightReading.Analysis as Analysis exposing (Analysis)
 import SightReading.Exercise as Exercise exposing (Exercise)
 import SightReading.ExerciseAttempt as ExerciseAttempt exposing (ExerciseAttempt)
 import Time
 
 
 type Event
-    = StorageLoaded { pieces : List Piece, sections : List Section, attempts : List Attempt, exercises : List Exercise, exerciseAttempts : List ExerciseAttempt, sightReading : Maybe SightReading, settings : Maybe Settings, assistantPassword : Maybe String }
+    = StorageLoaded { pieces : List Piece, sections : List Section, attempts : List Attempt, exercises : List Exercise, exerciseAttempts : List ExerciseAttempt, analyses : List Analysis, sightReading : Maybe SightReading, settings : Maybe Settings, assistantPassword : Maybe String }
     | StorageFailed String
     | MidiChanged Midi.State
     | MidiNoteOn Int Time.Posix
@@ -29,6 +32,8 @@ type Event
     | FileRejected { name : String, reason : String }
     | BundlePicked String
     | DeclarationsRead String Declared
+    | ScoreExtracted { pieceId : String, steps : List Step, measures : List Measure }
+    | ScoreExtractFailed String
     | ConnectionChecked Connection
     | AssistantReplied String String
     | AssistantFailed String
@@ -51,12 +56,15 @@ byTag : String -> Decoder Event
 byTag tag =
     case tag of
         "storage/loaded" ->
-            Decode.map8 (\pieces sections attempts exercises exerciseAttempts sightReading settings password -> StorageLoaded { pieces = pieces, sections = sections, attempts = attempts, exercises = exercises, exerciseAttempts = exerciseAttempts, sightReading = sightReading, settings = settings, assistantPassword = password })
+            Decode.map8 (\pieces sections attempts ( exercises, exerciseAttempts, analyses ) sightReading settings password -> StorageLoaded { pieces = pieces, sections = sections, attempts = attempts, exercises = exercises, exerciseAttempts = exerciseAttempts, analyses = analyses, sightReading = sightReading, settings = settings, assistantPassword = password })
                 (Decode.field "pieces" (Decode.list Piece.decoder))
                 (Decode.field "sections" (Decode.list Section.decoder))
                 (Decode.field "attempts" (Decode.list Attempt.decoder))
-                (Decode.field "exercises" (Decode.list Exercise.decoder))
-                (Decode.field "exerciseAttempts" (Decode.list ExerciseAttempt.decoder))
+                (Decode.map3 (\exercises exerciseAttempts analyses -> ( exercises, exerciseAttempts, analyses ))
+                    (Decode.field "exercises" (Decode.list Exercise.decoder))
+                    (Decode.field "exerciseAttempts" (Decode.list ExerciseAttempt.decoder))
+                    (Decode.field "analyses" (Decode.list Analysis.decoder))
+                )
                 (Decode.field "sightReading" (Decode.nullable SightReading.decoder))
                 (Decode.field "settings" (Decode.nullable Settings.decoder))
                 (Decode.field "assistantPassword" (Decode.nullable Decode.string))
@@ -98,6 +106,15 @@ byTag tag =
             Decode.map2 DeclarationsRead
                 (Decode.field "pieceId" Decode.string)
                 (Decode.field "declarations" Declared.decoder)
+
+        "score/extracted" ->
+            Decode.map3 (\id steps measures -> ScoreExtracted { pieceId = id, steps = steps, measures = measures })
+                (Decode.field "pieceId" Decode.string)
+                (Decode.field "steps" Step.listDecoder)
+                (Decode.field "measures" Measure.listDecoder)
+
+        "score/extractFailed" ->
+            Decode.map ScoreExtractFailed (Decode.field "pieceId" Decode.string)
 
         "assistant/connection" ->
             Decode.map ConnectionChecked Status.connectionDecoder
