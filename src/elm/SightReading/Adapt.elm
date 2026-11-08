@@ -196,10 +196,10 @@ needsLegerLines : Hand -> ( Int, Int ) -> Bool
 needsLegerLines hand ( low, high ) =
     case hand of
         RightHand ->
-            high > 81 || low < 60
+            high >= 81 || low <= 60
 
         LeftHand ->
-            low < 40 || high > 60
+            low <= 40 || high >= 60
 
 
 {-| Whether a pattern of the whole excerpt still applies to one hand's part.

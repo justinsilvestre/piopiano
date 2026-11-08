@@ -269,22 +269,32 @@ adaptationTests =
                     |> Expect.equal (Just [ Transposed { semitones = -2, targetFifths = -1 } ])
         , test "keeps one hand at Level 1 when the hands play together" <|
             \_ ->
-                extra (contextOf [ withHands ( 60, 64 ) ( 48, 52 ) (with [ "hands-together" ] "a") ])
+                extra (contextOf [ withHands ( 62, 66 ) ( 48, 52 ) (with [ "hands-together" ] "a") ])
                     |> Maybe.map .adaptations
                     |> Expect.equal (Just [ OneHand RightHand ])
         , test "prefers the hand that stays in a five-finger position" <|
             \_ ->
-                extra (contextOf [ withHands ( 60, 72 ) ( 48, 55 ) (with [ "hands-together" ] "a") ])
+                extra (contextOf [ withHands ( 62, 74 ) ( 48, 55 ) (with [ "hands-together" ] "a") ])
                     |> Maybe.map .adaptations
                     |> Expect.equal (Just [ OneHand LeftHand ])
+        , test "counts middle C in the right hand as needing leger lines" <|
+            \_ ->
+                extra (contextOf [ withHands ( 60, 64 ) ( 48, 52 ) (with [ "hands-together" ] "a") ])
+                    |> Maybe.map .adaptations
+                    |> Expect.equal (Just [ OneHand LeftHand ])
+        , test "counts middle C in the left hand as needing leger lines" <|
+            \_ ->
+                extra (contextOf [ withHands ( 62, 74 ) ( 55, 60 ) (with [ "hands-together" ] "a") ])
+                    |> Maybe.map .adaptations
+                    |> Expect.equal Nothing
         , test "keeps the melody hand at Level 1 when the other hand plays chords" <|
             \_ ->
-                extra (contextOf [ withLeftChords (withHands ( 60, 64 ) ( 48, 52 ) (plain "a")) ])
+                extra (contextOf [ withLeftChords (withHands ( 62, 66 ) ( 48, 52 ) (plain "a")) ])
                     |> Maybe.map .adaptations
                     |> Expect.equal (Just [ OneHand RightHand ])
         , test "transposes and keeps one hand when both are needed" <|
             \_ ->
-                extra (contextOf [ withHands ( 60, 64 ) ( 48, 52 ) (source "a" "x" 2 [ "key-two-sharps", "hands-together" ] ( 0, 3 )) ])
+                extra (contextOf [ withHands ( 62, 66 ) ( 48, 52 ) (source "a" "x" 2 [ "key-two-sharps", "hands-together" ] ( 0, 3 )) ])
                     |> Maybe.map .adaptations
                     |> Expect.equal (Just [ Transposed { semitones = -2, targetFifths = 0 }, OneHand RightHand ])
         , test "skips a source that nothing makes fit" <|
