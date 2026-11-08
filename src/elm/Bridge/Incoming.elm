@@ -5,6 +5,7 @@ module Bridge.Incoming exposing (Event(..), PickedScore, decoder)
 
 import Assistant.Status as Status exposing (Connection)
 import Json.Decode as Decode exposing (Decoder)
+import Library.BuiltIn as BuiltIn
 import Library.Declared as Declared exposing (Declared)
 import Library.Piece as Piece exposing (Piece)
 import Library.Section as Section exposing (Section)
@@ -21,8 +22,12 @@ import Time
 
 
 type Event
-    = StorageLoaded { pieces : List Piece, sections : List Section, attempts : List Attempt, exercises : List Exercise, exerciseAttempts : List ExerciseAttempt, analyses : List Analysis, sightReading : Maybe SightReading, settings : Maybe Settings, assistantPassword : Maybe String }
+    = StorageLoaded { pieces : List Piece, builtInChoices : List BuiltIn.Choice, sections : List Section, attempts : List Attempt, exercises : List Exercise, exerciseAttempts : List ExerciseAttempt, analyses : List Analysis, sightReading : Maybe SightReading, settings : Maybe Settings, assistantPassword : Maybe String }
     | StorageFailed String
+    | BuiltInsListed (List BuiltIn.Entry)
+    | BuiltInsListFailed String
+    | BuiltInLoaded String String
+    | BuiltInLoadFailed String String
     | MidiChanged Midi.State
     | MidiNoteOn Int Time.Posix
     | MidiNoteOff Int Time.Posix
@@ -59,8 +64,11 @@ byTag : String -> Decoder Event
 byTag tag =
     case tag of
         "storage/loaded" ->
-            Decode.map7 (\pieces sections attempts ( exercises, exerciseAttempts, analyses ) sightReading settings password -> StorageLoaded { pieces = pieces, sections = sections, attempts = attempts, exercises = exercises, exerciseAttempts = exerciseAttempts, analyses = analyses, sightReading = sightReading, settings = settings, assistantPassword = password })
-                (Decode.field "pieces" (Decode.list Piece.decoder))
+            Decode.map7 (\( pieces, builtInChoices ) sections attempts ( exercises, exerciseAttempts, analyses ) sightReading settings password -> StorageLoaded { pieces = pieces, builtInChoices = builtInChoices, sections = sections, attempts = attempts, exercises = exercises, exerciseAttempts = exerciseAttempts, analyses = analyses, sightReading = sightReading, settings = settings, assistantPassword = password })
+                (Decode.map2 Tuple.pair
+                    (Decode.field "pieces" (Decode.list Piece.decoder))
+                    (Decode.field "builtInChoices" (Decode.list BuiltIn.choiceDecoder))
+                )
                 (Decode.field "sections" (Decode.list Section.decoder))
                 (Decode.field "attempts" (Decode.list Attempt.decoder))
                 (Decode.map3 (\exercises exerciseAttempts analyses -> ( exercises, exerciseAttempts, analyses ))
@@ -74,6 +82,22 @@ byTag tag =
 
         "storage/error" ->
             Decode.map StorageFailed (Decode.field "message" Decode.string)
+
+        "builtIn/listed" ->
+            Decode.map BuiltInsListed (Decode.field "entries" BuiltIn.manifestDecoder)
+
+        "builtIn/listFailed" ->
+            Decode.map BuiltInsListFailed (Decode.field "reason" Decode.string)
+
+        "builtIn/loaded" ->
+            Decode.map2 BuiltInLoaded
+                (Decode.field "pieceId" Decode.string)
+                (Decode.field "musicXml" Decode.string)
+
+        "builtIn/loadFailed" ->
+            Decode.map2 BuiltInLoadFailed
+                (Decode.field "pieceId" Decode.string)
+                (Decode.field "reason" Decode.string)
 
         "midi/state" ->
             Decode.map MidiChanged Midi.decoder

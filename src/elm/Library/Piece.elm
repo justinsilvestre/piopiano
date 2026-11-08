@@ -1,4 +1,4 @@
-module Library.Piece exposing (Details, Piece, decoder, encode, inCategory, matches, setDetails, sortByRecency)
+module Library.Piece exposing (Details, Edition, Piece, decoder, encode, inCategory, isBuiltIn, matches, setDetails, sortByRecency)
 
 {-| One entry in the library: a MusicXML score and the user's metadata for it.
 -}
@@ -13,6 +13,7 @@ import Time
 
 
 {-| `filledByAssistant` lists the details the assistant filled in that the user has not yet reviewed.
+`edition` is present only for a built-in piece, which ships with the app rather than being added by the user.
 -}
 type alias Piece =
     { id : String
@@ -27,7 +28,22 @@ type alias Piece =
     , filledByAssistant : List Filled
     , addedAt : Time.Posix
     , lastOpenedAt : Time.Posix
+    , edition : Maybe Edition
     }
+
+
+{-| Where a built-in piece's edition comes from: its file shipped with the app, its license, and the address of its source.
+-}
+type alias Edition =
+    { file : String
+    , license : String
+    , source : String
+    }
+
+
+isBuiltIn : Piece -> Bool
+isBuiltIn piece =
+    piece.edition /= Nothing
 
 
 {-| The details the user can edit.
@@ -83,7 +99,7 @@ sortByRecency =
     List.sortBy (.lastOpenedAt >> Time.posixToMillis >> negate)
 
 
-{-| Encodes a piece, leaving out the details it does not have.
+{-| Encodes a piece added by the user, leaving out the details it does not have.
 -}
 encode : Piece -> Encode.Value
 encode piece =
@@ -127,6 +143,7 @@ decoder =
         |> andMap (withDefault [] (Decode.field "filledByAssistant" (Decode.list Detail.decoder)))
         |> andMap (Decode.field "addedAt" posixDecoder)
         |> andMap (Decode.field "lastOpenedAt" posixDecoder)
+        |> andMap (Decode.succeed Nothing)
 
 
 andMap : Decoder a -> Decoder (a -> b) -> Decoder b

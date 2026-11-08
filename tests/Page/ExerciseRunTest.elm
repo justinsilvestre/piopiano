@@ -35,7 +35,7 @@ now =
 
 session : Session
 session =
-    { data = { pieces = [], sections = [], attempts = [], exercises = [], exerciseAttempts = [], sightReading = Nothing, settings = Settings.default }
+    { data = { pieces = [], builtInChoices = [], sections = [], attempts = [], exercises = [], exerciseAttempts = [], sightReading = Nothing, settings = Settings.default }
     , midi = Midi.unavailable
     , now = now
     , zone = Time.utc
@@ -43,6 +43,7 @@ session =
     , assistantPassword = Nothing
     , assistant = Dict.empty
     , analyses = Dict.empty
+    , builtIns = []
     }
 
 

@@ -1,6 +1,7 @@
 module Page.Library exposing (Effect(..), Model, Msg, init, update, view)
 
-{-| The library screen: the list of pieces, search and filters, import, editing details, and delete.
+{-| The library screen: the user's own pieces followed by the built-in ones, search and filters, import, editing details, and delete.
+Built-in pieces cannot be edited or deleted.
 -}
 
 import Assistant.Status exposing (Purpose(..), Status(..))
@@ -17,6 +18,7 @@ import Progress.Mastery as Mastery
 import Session exposing (Session)
 import Settings.Assistant as Assistant
 import SightReading.Standing as Standing
+import Time
 import Ui.Choice as Choice
 import Ui.Format as Format
 import Ui.InstrumentBadge as InstrumentBadge
@@ -165,25 +167,60 @@ sightReadingCard session =
 
 pieceList : Session -> Model -> Html Msg
 pieceList session model =
-    case List.filter (\piece -> Piece.matches model.search piece && Piece.inCategory model.genre model.period piece) (Piece.sortByRecency session.data.pieces) of
-        [] ->
-            emptyState session
+    let
+        shown =
+            List.filter (\piece -> Piece.matches model.search piece && Piece.inCategory model.genre model.period piece)
 
-        pieces ->
-            Html.ul [ Attr.class "piece-list" ] (List.map (pieceItem session model) pieces)
+        builtIns =
+            shown (sortBuiltIns (List.filter Piece.isBuiltIn (Session.pieces session)))
+    in
+    Html.div [ Attr.class "library-pieces" ]
+        [ ownList session model (shown (Piece.sortByRecency session.data.pieces)) (List.isEmpty builtIns)
+        , builtInList session model builtIns
+        ]
 
 
-emptyState : Session -> Html Msg
-emptyState session =
+{-| The user's own pieces that are shown, an invitation to add the first one, or a note that nothing at all matches.
+-}
+ownList : Session -> Model -> List Piece -> Bool -> Html Msg
+ownList session model own noBuiltInShown =
     if List.isEmpty session.data.pieces then
-        Html.div [ Attr.class "empty-state" ]
-            [ Html.h2 [] [ Html.text "No pieces yet" ]
-            , Html.p [] [ Html.text "Add MusicXML files (.musicxml, .xml, or .mxl) from notation software, scanning apps, or sheet music shops. They stay on this device." ]
-            , Html.button [ Attr.class "button button-primary", Events.onClick ImportPressed ] [ Html.text "Add your first piece" ]
-            ]
+        firstPieceInvitation
+
+    else if List.isEmpty own && noBuiltInShown then
+        Html.p [ Attr.class "empty-state" ] [ Html.text "No pieces match the search and filters." ]
 
     else
-        Html.p [ Attr.class "empty-state" ] [ Html.text "No pieces match the search and filters." ]
+        Html.ul [ Attr.class "piece-list" ] (List.map (pieceItem session model) own)
+
+
+{-| Orders built-in pieces by when they were last opened, and those never opened by title.
+-}
+sortBuiltIns : List Piece -> List Piece
+sortBuiltIns =
+    List.sortBy (\piece -> ( negate (Time.posixToMillis piece.lastOpenedAt), piece.title ))
+
+
+firstPieceInvitation : Html Msg
+firstPieceInvitation =
+    Html.div [ Attr.class "empty-state" ]
+        [ Html.h2 [] [ Html.text "No pieces of your own yet" ]
+        , Html.p [] [ Html.text "Add MusicXML files (.musicxml, .xml, or .mxl) from notation software, scanning apps, or sheet music shops. They stay on this device." ]
+        , Html.button [ Attr.class "button button-primary", Events.onClick ImportPressed ] [ Html.text "Add your first piece" ]
+        ]
+
+
+builtInList : Session -> Model -> List Piece -> Html Msg
+builtInList session model pieces =
+    if List.isEmpty pieces then
+        Html.text ""
+
+    else
+        Html.section [ Attr.class "built-in-pieces", Attr.attribute "aria-labelledby" "built-in-heading" ]
+            [ Html.h2 [ Attr.id "built-in-heading" ] [ Html.text "Built-in pieces" ]
+            , Html.p [ Attr.class "built-in-note" ] [ Html.text "Public-domain pieces that come with the app." ]
+            , Html.ul [ Attr.class "piece-list" ] (List.map (pieceItem session model) pieces)
+            ]
 
 
 pieceItem : Session -> Model -> Piece -> Html Msg
@@ -224,7 +261,10 @@ pieceSummary session model piece =
 
 pieceActions : Model -> Piece -> Html Msg
 pieceActions model piece =
-    if model.confirmingDelete == Just piece.id then
+    if Piece.isBuiltIn piece then
+        Html.span [ Attr.class "piece-actions" ] [ Html.span [ Attr.class "built-in-tag" ] [ Html.text "Built in" ] ]
+
+    else if model.confirmingDelete == Just piece.id then
         Html.span [ Attr.class "piece-actions" ]
             [ Html.span [] [ Html.text "Delete this piece and its progress?" ]
             , Html.button [ Attr.class "button button-danger", Events.onClick (DeleteConfirmed piece.id) ] [ Html.text "Delete" ]

@@ -6,6 +6,7 @@ module Bundle exposing (Bundle, Data, decoder, encode, merge)
 import Dict
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
+import Library.BuiltIn as BuiltIn
 import Library.Piece as Piece exposing (Piece)
 import Library.Section as Section exposing (Section)
 import Progress.Attempt as Attempt exposing (Attempt)
@@ -18,11 +19,14 @@ import Time
 
 formatVersion : Int
 formatVersion =
-    2
+    3
 
 
+{-| `pieces` holds only the pieces the user added; `builtInChoices` holds what the user chose for built-in pieces.
+-}
 type alias Data =
     { pieces : List Piece
+    , builtInChoices : List BuiltIn.Choice
     , sections : List Section
     , attempts : List Attempt
     , exercises : List Exercise
@@ -39,12 +43,13 @@ type alias Bundle =
 
 
 {-| Combines imported data into existing data. Pieces and sections with the same id are
-replaced when the imported copy is newer; attempts, exercises, and exercise attempts are sets by id, keeping the newer copy.
+replaced when the imported copy is newer, and so are the choices for built-in pieces; attempts, exercises, and exercise attempts are sets by id, keeping the newer copy.
 The sight-reading record with the later level date wins, and the imported settings win.
 -}
 merge : Data -> Data -> Data
 merge incoming existing =
     { pieces = mergeById .lastOpenedAt incoming.pieces existing.pieces |> Piece.sortByRecency
+    , builtInChoices = mergeById .lastOpenedAt incoming.builtInChoices existing.builtInChoices
     , sections = mergeById .updatedAt incoming.sections existing.sections
     , attempts = mergeById .startedAt incoming.attempts existing.attempts
     , exercises = mergeById .createdAt incoming.exercises existing.exercises
@@ -98,6 +103,7 @@ encode bundle =
         [ ( "formatVersion", Encode.int formatVersion )
         , ( "exportedAt", Encode.int (Time.posixToMillis bundle.exportedAt) )
         , ( "pieces", Encode.list Piece.encode bundle.data.pieces )
+        , ( "builtInChoices", Encode.list BuiltIn.encodeChoice bundle.data.builtInChoices )
         , ( "sections", Encode.list Section.encode bundle.data.sections )
         , ( "attempts", Encode.list Attempt.encode bundle.data.attempts )
         , ( "exercises", Encode.list Exercise.encode bundle.data.exercises )
@@ -124,19 +130,22 @@ decoder =
 
 dataDecoder : Int -> Decoder Data
 dataDecoder version =
-    Decode.map7 Data
+    Decode.map8 Data
         (Decode.field "pieces" (Decode.list Piece.decoder))
+        (since 3 version "builtInChoices" (Decode.list BuiltIn.choiceDecoder) [])
         (Decode.field "sections" (Decode.list Section.decoder))
         (Decode.field "attempts" (Decode.list Attempt.decoder))
-        (sinceVersion2 version "exercises" (Decode.list Exercise.decoder) [])
-        (sinceVersion2 version "exerciseAttempts" (Decode.list ExerciseAttempt.decoder) [])
-        (sinceVersion2 version "sightReading" (Decode.nullable SightReading.decoder) Nothing)
+        (since 2 version "exercises" (Decode.list Exercise.decoder) [])
+        (since 2 version "exerciseAttempts" (Decode.list ExerciseAttempt.decoder) [])
+        (since 2 version "sightReading" (Decode.nullable SightReading.decoder) Nothing)
         (Decode.field "settings" Settings.decoder)
 
 
-sinceVersion2 : Int -> String -> Decoder a -> a -> Decoder a
-sinceVersion2 version name valueDecoder fallback =
-    if version < 2 then
+{-| Decodes a field that bundles have had since the given format version, using the fallback for older bundles.
+-}
+since : Int -> Int -> String -> Decoder a -> a -> Decoder a
+since firstVersion version name valueDecoder fallback =
+    if version < firstVersion then
         Decode.succeed fallback
 
     else

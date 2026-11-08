@@ -14,7 +14,7 @@ import Time
 
 piece : Piece
 piece =
-    { id = "p", title = "Study", composer = "", arranger = "", genre = Nothing, period = Nothing, fileName = "study.musicxml", musicXml = "<score/>", chosenKey = Nothing, filledByAssistant = [], addedAt = Time.millisToPosix 1, lastOpenedAt = Time.millisToPosix 2 }
+    { id = "p", title = "Study", composer = "", arranger = "", genre = Nothing, period = Nothing, fileName = "study.musicxml", musicXml = "<score/>", chosenKey = Nothing, filledByAssistant = [], addedAt = Time.millisToPosix 1, lastOpenedAt = Time.millisToPosix 2, edition = Nothing }
 
 
 details : Piece.Details

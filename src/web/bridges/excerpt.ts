@@ -1,5 +1,6 @@
 import { buildExcerpt } from "../excerpt";
 import type { Bridge, Emit, Outgoing } from "../protocol";
+import { readScore } from "./built-in";
 
 type Request = Extract<Outgoing, { tag: "excerpt/build" }>;
 
@@ -8,15 +9,15 @@ export function createExcerptBridge(emit: Emit): Bridge {
   return {
     handle(message: Outgoing) {
       if (message.tag !== "excerpt/build") return false;
-      answer(message, emit);
+      void answer(message, emit);
       return true;
     },
   };
 }
 
-function answer(request: Request, emit: Emit) {
+async function answer(request: Request, emit: Emit) {
   try {
-    const musicXml = buildExcerpt(request.musicXml, request);
+    const musicXml = buildExcerpt(await readScore(request.score), request);
     emit({ tag: "excerpt/built", requestId: request.requestId, musicXml });
   } catch (error) {
     emit({
