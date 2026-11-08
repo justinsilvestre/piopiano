@@ -11,7 +11,7 @@ import Play.Engine as Engine exposing (Engine)
 import Play.Timing as Timing
 import Practice.Engine exposing (Timing(..))
 import Score.Hand exposing (Hands)
-import Score.Measure exposing (Measure, TimeSignature)
+import Score.Measure exposing (TimeSignature)
 import Score.Step exposing (Step)
 import Settings exposing (SoundOutput)
 import Time
@@ -54,11 +54,11 @@ type alias EarlierMarks =
 {-| Starts a run of the given steps and the playback that drives it, or gives `Nothing` when there is nothing to play.
 The count-in lasts one measure of the first step's time signature.
 -}
-start : Setup -> List Measure -> List Step -> Maybe ( Run, Cmd msg )
-start setup measures steps =
+start : Setup -> List Step -> Maybe ( Run, Cmd msg )
+start setup steps =
     let
         plan =
-            Timing.plan (timeSignatureAt measures steps) { hands = setup.hands, tempoPercent = setup.tempoPercent } steps
+            Timing.plan (timeSignatureAt steps) { hands = setup.hands, tempoPercent = setup.tempoPercent } steps
 
         engine =
             Engine.start plan.config (List.map2 Tuple.pair steps plan.dueTimes)
@@ -81,10 +81,9 @@ start setup measures steps =
             )
 
 
-timeSignatureAt : List Measure -> List Step -> TimeSignature
-timeSignatureAt measures steps =
+timeSignatureAt : List Step -> TimeSignature
+timeSignatureAt steps =
     List.head steps
-        |> Maybe.andThen (\first -> List.Extra.find (\measure -> measure.index == first.measureIndex) measures)
         |> Maybe.map .timeSignature
         |> Maybe.withDefault { beats = 4, beatType = 4 }
 

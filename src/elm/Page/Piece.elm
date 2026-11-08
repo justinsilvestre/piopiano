@@ -968,16 +968,8 @@ startPlaying session model =
     let
         setup =
             { hands = model.hands, tempoPercent = model.tempoPercent, metronome = model.metronome, output = session.data.settings.soundOutput, now = session.now }
-
-        measures =
-            case model.score of
-                Loaded info ->
-                    info.measures
-
-                _ ->
-                    []
     in
-    case PiecePlay.start setup measures (activeSteps session model) of
+    case PiecePlay.start setup (activeSteps session model) of
         Just ( run, cmd ) ->
             ( { model | activity = Playing run, cursor = rangeStartIndex session model, correctMidis = [], wrongMidi = Nothing }, cmd, [] )
 
