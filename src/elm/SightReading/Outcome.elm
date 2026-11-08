@@ -1,4 +1,4 @@
-module SightReading.Outcome exposing (afterLevelCheck, attemptKind, patternResults)
+module SightReading.Outcome exposing (afterLevelCheck, afterPlacement, attemptKind, patternResults)
 
 {-| What a finished sight-reading exercise amounts to: how each pattern in it was read,
 the kind of attempt to record, and what a completed level check decides.
@@ -57,6 +57,9 @@ attemptKind request role =
         ( Request.LevelCheck, _ ) ->
             Attempt.LevelCheck
 
+        ( Request.Placement, _ ) ->
+            Attempt.Placement
+
         ( _, Select.Check ) ->
             Attempt.LevelCheck
 
@@ -93,3 +96,10 @@ afterLevelCheck now sightReading attempts =
         else
             Nothing
     }
+
+
+{-| The options with the level the placement ended at, as of the given time.
+-}
+afterPlacement : Time.Posix -> Int -> SightReading -> SightReading
+afterPlacement now level sightReading =
+    { sightReading | level = level, levelSetAt = now }
