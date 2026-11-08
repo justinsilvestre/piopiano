@@ -103,39 +103,11 @@ semitonesBetween from to =
 
 swapKeyPattern : Int -> Int -> String -> String
 swapKeyPattern from to id =
-    if Just id == keyPatternId from then
-        Maybe.withDefault id (keyPatternId to)
+    if Just id == Pattern.keySignaturePatternId from then
+        Maybe.withDefault id (Pattern.keySignaturePatternId to)
 
     else
         id
-
-
-keyPatternId : Int -> Maybe String
-keyPatternId fifths =
-    let
-        counts =
-            [ "one", "two", "three", "four", "five" ]
-
-        named sign plural =
-            counts |> List.drop (abs fifths - 1) |> List.head |> Maybe.map (\count -> "key-" ++ count ++ "-" ++ sign ++ plural)
-    in
-    if fifths == 0 then
-        Just "key-no-sharps-or-flats"
-
-    else if fifths > 0 then
-        named "sharp" (pluralEnding fifths)
-
-    else
-        named "flat" (pluralEnding fifths)
-
-
-pluralEnding : Int -> String
-pluralEnding fifths =
-    if abs fifths == 1 then
-        ""
-
-    else
-        "s"
 
 
 {-| At Level 1 an excerpt for both hands may be read with one hand, preferring the hand that stays in a five-finger position.

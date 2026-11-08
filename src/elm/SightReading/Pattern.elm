@@ -1,9 +1,10 @@
-module SightReading.Pattern exposing (Kind(..), NoteRef, Pattern, byId, catalog, covers, forLevel, present)
+module SightReading.Pattern exposing (Kind(..), NoteRef, Pattern, byId, catalog, covers, forLevel, keySignaturePatternId, present)
 
 {-| The patterns of notation that sight-reading exercises are chosen by, such as a dotted quarter note or a key with two sharps,
 and the notes each one covers in an excerpt.
 -}
 
+import List.Extra
 import Score.Notation exposing (Articulation(..), NoteValue(..))
 import Score.Step exposing (Step)
 import SightReading.Detect as Detect
@@ -48,42 +49,26 @@ covers id =
     detectorFor id >> Detect.unique
 
 
+{-| The id of the pattern for a key signature with the given number of sharps (positive) or flats (negative), if the catalog has one.
+-}
+keySignaturePatternId : Int -> Maybe String
+keySignaturePatternId fifths =
+    List.Extra.find (\( count, _ ) -> count == fifths) keySignaturePatternIds |> Maybe.map Tuple.second
+
+
 detectorFor : String -> List Step -> List NoteRef
 detectorFor id =
+    case List.Extra.find (\( _, keyId ) -> keyId == id) keySignaturePatternIds of
+        Just ( fifths, _ ) ->
+            DetectRhythm.fifths fifths
+
+        Nothing ->
+            otherDetectorFor id
+
+
+otherDetectorFor : String -> List Step -> List NoteRef
+otherDetectorFor id =
     case id of
-        "key-no-sharps-or-flats" ->
-            DetectRhythm.fifths 0
-
-        "key-one-sharp" ->
-            DetectRhythm.fifths 1
-
-        "key-one-flat" ->
-            DetectRhythm.fifths -1
-
-        "key-two-sharps" ->
-            DetectRhythm.fifths 2
-
-        "key-two-flats" ->
-            DetectRhythm.fifths -2
-
-        "key-three-sharps" ->
-            DetectRhythm.fifths 3
-
-        "key-three-flats" ->
-            DetectRhythm.fifths -3
-
-        "key-four-sharps" ->
-            DetectRhythm.fifths 4
-
-        "key-four-flats" ->
-            DetectRhythm.fifths -4
-
-        "key-five-sharps" ->
-            DetectRhythm.fifths 5
-
-        "key-five-flats" ->
-            DetectRhythm.fifths -5
-
         "time-4-4" ->
             DetectRhythm.time 4 4
 
@@ -249,6 +234,24 @@ forLevel level =
 catalog : List Pattern
 catalog =
     levelOne ++ levelTwo ++ levelThree ++ levelFour ++ levelFive ++ levelSix ++ levelSeven ++ levelEight
+
+
+{-| The key-signature patterns of the catalog, by the number of sharps (positive) or flats (negative) in the signature.
+-}
+keySignaturePatternIds : List ( Int, String )
+keySignaturePatternIds =
+    [ ( 0, "key-no-sharps-or-flats" )
+    , ( 1, "key-one-sharp" )
+    , ( -1, "key-one-flat" )
+    , ( 2, "key-two-sharps" )
+    , ( -2, "key-two-flats" )
+    , ( 3, "key-three-sharps" )
+    , ( -3, "key-three-flats" )
+    , ( 4, "key-four-sharps" )
+    , ( -4, "key-four-flats" )
+    , ( 5, "key-five-sharps" )
+    , ( -5, "key-five-flats" )
+    ]
 
 
 levelOne : List Pattern
