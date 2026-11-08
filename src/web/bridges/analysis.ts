@@ -10,15 +10,18 @@ type Request = Extract<Outgoing, { tag: "score/extract" }>;
 /**
  * Extracts the step model and written measures of pieces without showing them.
  * Requests are processed one at a time, so that adding many pieces does not parse them all at once.
- * Pieces the user added go before built-in pieces still waiting, so that a new piece is not held up by them.
+ * Pieces the user added go before built-in pieces still waiting, so that a new piece is not held up by them,
+ * and each built-in piece waits until the page is idle, so that the user's own input is handled in between.
  */
 export function createAnalysisBridge(emit: Emit): Bridge {
   const waiting: Request[] = [];
   let working = false;
   const work = async () => {
     working = true;
-    for (let next = takeNext(waiting); next; next = takeNext(waiting))
+    for (let next = takeNext(waiting); next; next = takeNext(waiting)) {
+      if (next.score.kind === "builtIn") await whenIdle();
       await answer(next, emit);
+    }
     working = false;
   };
   return {
@@ -35,6 +38,17 @@ export function createAnalysisBridge(emit: Emit): Bridge {
 export function takeNext(waiting: Request[]): Request | undefined {
   const own = waiting.findIndex((request) => request.score.kind === "text");
   return waiting.splice(own === -1 ? 0 : own, 1)[0];
+}
+
+/** The longest a built-in piece waits for the page to become idle, in milliseconds. */
+const IDLE_WAIT_MS = 2000;
+
+function whenIdle(): Promise<void> {
+  return new Promise((resolve) =>
+    "requestIdleCallback" in window
+      ? requestIdleCallback(() => resolve(), { timeout: IDLE_WAIT_MS })
+      : setTimeout(resolve, 0),
+  );
 }
 
 /** Loads a MusicXML document in a hidden container and lists its steps and measures. */
