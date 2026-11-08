@@ -7,24 +7,24 @@ Each suggestion is named after its material and its key. The first passage is "A
 A user,
 
 - when they open the list of sections,
-  - [ ] can ask for suggested sections for the piece.
+  - [x] can ask for suggested sections for the piece.
 - when they ask for suggestions,
-  - [ ] sees each suggested section with its measures, a name such as "A′ in D major", and a short reason, such as "Measures 1–8 return here, in D major" or "Begins after the double bar".
-  - [ ] sees suggestions also begin where the music comes to a clear close in its key, called a cadence, with a reason such as "Begins after a cadence in G minor".
-  - [ ] sees where each suggested section begins marked on the score.
-  - [ ] sees which suggestions start or end where one of their own sections does, so that they can tell what is new.
+  - [x] sees each suggested section with its measures, a name such as "A′ in D major", and a short reason, such as "Measures 1–8 return here, in D major" or "Begins after the double bar".
+  - [x] sees suggestions also begin where the music comes to a clear close in its key, called a cadence, with a reason such as "Begins after a cadence in G minor".
+  - [x] sees where each suggested section begins marked on the score.
+  - [x] sees which suggestions start or end where one of their own sections does, so that they can tell what is new.
 - when they select a suggestion,
-  - [ ] sees its range highlighted on the score, and can listen to it or practice it as a temporary section.
+  - [x] sees its range highlighted on the score, and can listen to it or practice it as a temporary section.
 - when they keep a suggestion,
-  - [ ] sees it become an ordinary section, listed with their other sections.
-  - [ ] can rename it or change its range like any other section.
+  - [x] sees it become an ordinary section, listed with their other sections.
+  - [x] can rename it or change its range like any other section.
 - when they keep all the suggestions at once,
-  - [ ] sees a section for each one, and their own sections are kept.
+  - [x] sees a section for each one, and their own sections are kept.
 - when they change a suggestion's name or range before keeping it,
-  - [ ] sees the section kept with their changes.
+  - [x] sees the section kept with their changes.
 - when they dismiss a suggestion,
-  - [ ] no longer sees it listed or marked on the score.
+  - [x] no longer sees it listed or marked on the score.
 - when they close the piece without keeping some suggestions,
-  - [ ] does not find those suggestions when they reopen it.
+  - [x] does not find those suggestions when they reopen it.
 - when the app finds nothing in the score to divide it by,
-  - [ ] sees a message saying so, and their sections are unchanged.
+  - [x] sees a message saying so, and their sections are unchanged.

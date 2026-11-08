@@ -30,7 +30,8 @@ One `Browser.application` with URL routing (`/`, `/piece/:id`, `/settings`). The
 
 Modules are grouped by domain rather than by layer:
 
-- `Score.*`: the step model and operations on it (hand filtering, section slicing, playback scheduling, key finding, section suggestions).
+- `Score.*`: the step model and operations on it (hand filtering, section slicing, playback scheduling, key finding, section suggestions). How keys, returning passages, and cadences are found is described in the doc comments of `Score.KeyFinding`, `Score.Returns`, and `Score.Cadences`.
+- `Assistant.*`: the prompt sent to the assistant, checks on its reply, and how its details are merged into a piece's.
 - `Practice.*`: the pure state machine for Practice mode. It receives steps and played notes and produces the next state and any effects (advance, flag wrong note, finished). It has no knowledge of MIDI, audio, or the DOM.
 - `Progress.*`: attempts, their storage shape, and mastery calculations.
 - `Library.*`, `Section.*`, `Settings.*`: the persistent user data and its JSON codecs.

@@ -23,6 +23,7 @@ These are the qualities that make the features feel right, beyond doing what the
 - [ ] Octave-transposing instructions (8va, 8vb) are applied to the pitches expected.
 - [ ] In a score with several parts (for example piano and voice), the user can choose which part is the piano part to practice; by default it is the first part with two staves.
 - [x] Hands are assigned by staff: the top staff of the piano part is the right hand and the lower staff the left hand, and a note moved to the other staff by cross-staff notation follows the staff it is written on.
+- [x] A piano written as two parts of one staff each, both with the same name, is read as one piano part: the upper part is the right hand and the lower part the left.
 
 ## Keys
 
@@ -70,25 +71,26 @@ These are the qualities that make the features feel right, beyond doing what the
 
 ## Section suggestions
 
-- [ ] Suggested sections cover the whole piece, in order, without overlapping, and none is shorter than two measures. **(technical)**
-- [ ] Every suggested section begins at a place the score gives a reason for, such as a double bar, a key change, a cadence, or the return of earlier material, never at an arbitrary count of measures.
-- [ ] A passage that returns in another key, or with small changes, is still recognized as a return.
-- [ ] A passage counts as a return only when at least four measures of it come back, so a repeated bar or two of accompaniment does not start a new section.
-- [ ] Only cadences that clearly close in their key count: the tonic chord arriving over the tonic in the bass after the dominant chord, together with signs of closing such as a held melody note or a rest. Half cadences, which end on the dominant, are not used, since the app cannot yet tell them apart reliably.
-- [ ] Measures are counted by their position in the score, so that split measures and pickups do not shift suggestions, while the user sees the printed measure numbers. **(technical)**
-- [ ] On a reference set of scores with expert phrase annotations, at least half of the suggested section starts fall exactly on a phrase start, and about two thirds within one measure of one. **(technical)**
-- [ ] Suggestions for a piece of up to about 200 measures appear within a second. **(technical)**
+- [x] Suggested sections cover the whole piece, in order, without overlapping, and none is shorter than two measures. **(technical)**
+- [x] Every suggested section begins at a place the score gives a reason for, such as a double bar, a key change, a cadence, or the return of earlier material, never at an arbitrary count of measures.
+- [x] A passage that returns in another key, or with small changes, is still recognized as a return.
+- [x] A passage counts as a return only when at least four measures of it come back, so a repeated bar or two of accompaniment does not start a new section.
+- [x] Only cadences that clearly close in their key count: the tonic chord arriving over the tonic in the bass after the dominant chord, together with signs of closing such as a held melody note or a rest. Half cadences, which end on the dominant, are not used, since the app cannot yet tell them apart reliably.
+- [x] Music played a second time because of repeat signs is not taken for a return of itself: suggestions are worked out from the measures as printed, each counted once.
+- [x] Measures are counted by their position in the score, so that split measures and pickups do not shift suggestions, while the user sees the printed measure numbers. **(technical)**
+- [x] On a reference set of scores with expert phrase annotations, at least half of the suggested section starts fall exactly on a phrase start, and about two thirds within one measure of one. **(technical)**
+- [x] Suggestions for a piece of up to about 200 measures appear within a second. **(technical)**
 
 ## Assistant
 
-- [ ] Nothing is sent to the assistant except to fill in the details of a piece being added, or one the user asks about, and then only the text the file declares about itself and its file name. The notes, progress, and other pieces are never sent.
-- [ ] The app does not contact the assistant's server while the assistant is off, not even to check the connection.
-- [ ] The assistant's password is stored only on the device, is never shown in full once entered, and is left out of exported bundles.
-- [ ] Adding pieces never waits for the assistant: each piece is usable at once, and the assistant's details arrive later or not at all.
-- [ ] A detail the assistant filled in can always be told apart from one the user typed or the file gave, until the user has reviewed it.
-- [ ] The assistant's reply is checked before use: details are plain text of reasonable length, and a genre or period outside the app's lists is dropped. **(technical)**
-- [ ] The assistant never fills in a composer from a generic title alone, such as "Prelude" or "Impromptu in A-flat", and never takes the holder of the copyright for the composer.
-- [ ] A title or composer the file gives is replaced only by a fuller form of the same, such as "Frédéric Chopin" for "Chopin", and a catalogue number in the file's title, such as "Op. 15 No. 7", is kept.
+- [x] Nothing is sent to the assistant except to fill in the details of a piece being added, or one the user asks about, and then only the text the file declares about itself and its file name. The notes, progress, and other pieces are never sent.
+- [x] The app does not contact the assistant's server while the assistant is off, not even to check the connection.
+- [x] The assistant's password is stored only on the device, is never shown in full once entered, and is left out of exported bundles.
+- [x] Adding pieces never waits for the assistant: each piece is usable at once, and the assistant's details arrive later or not at all.
+- [x] A detail the assistant filled in can always be told apart from one the user typed or the file gave, until the user has reviewed it.
+- [x] The assistant's reply is checked before use: details are plain text of reasonable length, and a genre or period outside the app's lists is dropped. **(technical)**
+- [x] The assistant never fills in a composer from a generic title alone, such as "Prelude" or "Impromptu in A-flat", and never takes the holder of the copyright for the composer.
+- [x] A title or composer the file gives is replaced only by a fuller form of the same, such as "Frédéric Chopin" for "Chopin", and a catalogue number in the file's title, such as "Op. 15 No. 7", is kept.
 
 ## Engineering
 
