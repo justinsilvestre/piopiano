@@ -741,12 +741,12 @@ addPieces scores model =
                     else
                         ( seeded, Cmd.none )
             in
-            ( updateData (\data -> { data | pieces = piece :: data.pieces }) asked, Outgoing.putRecord Outgoing.Pieces (Piece.encode piece) :: askCmd :: cmds )
+            ( updateData (\data -> { data | pieces = piece :: data.pieces }) asked, Outgoing.putRecord Outgoing.Pieces (Piece.encode piece) :: Outgoing.extractScore piece :: askCmd :: cmds )
 
-        ( added, puts ) =
+        ( added, addCmds ) =
             List.foldl add ( model, [] ) scores
     in
-    ( { added | notice = Just ("Added " ++ String.fromInt (List.length scores) ++ " piece(s).") }, Cmd.batch (extractUnanalysed added :: puts) )
+    ( { added | notice = Just ("Added " ++ String.fromInt (List.length scores) ++ " piece(s).") }, Cmd.batch addCmds )
 
 
 importBundle : String -> Model -> ( Model, Cmd Msg )
