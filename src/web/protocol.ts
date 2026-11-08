@@ -2,12 +2,16 @@
 
 export type Flags = { seed: number; now: number; midiSupported: boolean };
 
+import type { WrittenMeasure } from "./score-measures";
+import type { Step } from "./score-steps";
+
 export type StoreName =
   | "pieces"
   | "sections"
   | "attempts"
   | "exercises"
   | "exerciseAttempts"
+  | "analyses"
   | "sightReading"
   | "settings";
 
@@ -72,6 +76,7 @@ export type Outgoing =
   | { tag: "files/pickBundle" }
   | { tag: "files/download"; name: string; text: string }
   | { tag: "files/readDeclarations"; pieceId: string; musicXml: string }
+  | { tag: "score/extract"; pieceId: string; musicXml: string }
   | { tag: "assistant/listModels"; server: AssistantServer }
   | ChatRequest;
 
@@ -120,6 +125,7 @@ export type Incoming =
       attempts: unknown[];
       exercises: unknown[];
       exerciseAttempts: unknown[];
+      analyses: unknown[];
       sightReading: unknown | null;
       settings: unknown | null;
       assistantPassword: string | null;
@@ -134,6 +140,13 @@ export type Incoming =
   | { tag: "files/rejected"; name: string; reason: string }
   | { tag: "files/bundle"; text: string }
   | { tag: "files/declarations"; pieceId: string; declarations: Declarations }
+  | {
+      tag: "score/extracted";
+      pieceId: string;
+      steps: Step[];
+      measures: WrittenMeasure[];
+    }
+  | { tag: "score/extractFailed"; pieceId: string; reason: string }
   | { tag: "assistant/connection"; status: "reachable"; models: string[] }
   | { tag: "assistant/connection"; status: "unreachable"; reason: string }
   | { tag: "assistant/connection"; status: "refused" }
