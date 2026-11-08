@@ -89,6 +89,9 @@ reasonText number key reason =
                             ", in another key"
                    )
 
+        AfterCadence closing ->
+            "Begins after a cadence in " ++ Key.name closing
+
         FollowsReturn { first, last } ->
             "Follows the return of " ++ String.toLower (measuresText number first last)
 

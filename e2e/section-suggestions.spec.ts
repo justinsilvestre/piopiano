@@ -45,6 +45,13 @@ test.describe("Section suggestions", () => {
     ).toHaveText("Measures 1–4 return here, in G major");
   });
 
+  test("begin after a cadence", async ({ page }) => {
+    await openRondoSuggestions(page);
+    await expect(
+      suggestion(page, "B in A minor").locator(".suggestion-reason"),
+    ).toContainText("Begins after a cadence in C major");
+  });
+
   test("are marked on the score where they begin", async ({ page }) => {
     await openRondoSuggestions(page);
     await expect(

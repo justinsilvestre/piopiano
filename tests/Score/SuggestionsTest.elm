@@ -1,7 +1,9 @@
 module Score.SuggestionsTest exposing (suite)
 
 import Expect
-import MeasureFixtures exposing (Bar, bar, measuresOf, stepsOf, transposed, withBarline, withFifths)
+import MeasureFixtures exposing (Bar, bar, chords, measuresOf, stepsOf, transposed, withBarline, withFifths)
+import Score.Key exposing (Letter(..))
+import Score.KeySignature exposing (Mode(..))
 import Score.Measure exposing (Barline(..))
 import Score.Suggestions as Suggestions exposing (Reason(..), Suggestion)
 import Test exposing (Test, describe, test)
@@ -41,6 +43,11 @@ suite =
                 suggest (List.take 4 (scale 8) ++ List.map (withFifths 1) (List.drop 4 (scale 8)))
                     |> List.map .reasons
                     |> Expect.equal [ [], [ KeySignatureChanges ] ]
+        , test "starts a section after a strong cadence" <|
+            \_ ->
+                suggest (closingPhrase ++ scale 4)
+                    |> List.map .reasons
+                    |> Expect.equal [ [], [ AfterCadence { tonic = { letter = C, alteration = 0 }, mode = Major } ] ]
         , test "leaves out a place that would make a section of one measure" <|
             \_ ->
                 suggest (withBarline Double (bar [ ( 0, [ 60 ] ) ]) :: scale 5)
@@ -74,6 +81,17 @@ theme =
     , bar [ ( 0, [ 65 ] ), ( 1, [ 69 ] ), ( 2, [ 67 ] ), ( 3, [ 65 ] ) ]
     , bar [ ( 0, [ 64 ] ), ( 1, [ 67 ] ), ( 2, [ 59 ] ), ( 3, [ 62 ] ) ]
     , bar [ ( 0, [ 60, 48 ] ) ]
+    ]
+
+
+{-| Four bars in C major closing with the dominant chord and then the tonic chord.
+-}
+closingPhrase : List Bar
+closingPhrase =
+    [ chords [ ( ( 0, 4 ), [ 64, 67, 72 ], [ 48 ] ) ]
+    , chords [ ( ( 0, 4 ), [ 65, 69, 72 ], [ 53 ] ) ]
+    , chords [ ( ( 0, 2 ), [ 65, 71, 74 ], [ 43 ] ), ( ( 2, 2 ), [ 62, 67, 71 ], [ 43 ] ) ]
+    , chords [ ( ( 0, 4 ), [ 64, 67, 72 ], [ 48 ] ) ]
     ]
 
 

@@ -3,7 +3,7 @@ module Score.Suggestions exposing (Reason(..), Suggestion, formLabel, suggest)
 {-| Proposes a division of a piece into sections, from what the score shows.
 
 A section may begin after a double bar or an end-repeat sign, at a start-repeat sign,
-at a change of key or time signature,
+at a change of key or time signature, after a strong cadence (see `Score.Cadences`),
 where a passage returns from earlier in the piece (see `Score.Returns`), and right after such a return ends.
 Places that would leave a section of a single measure are dropped.
 The places that remain divide the whole piece into consecutive sections.
@@ -18,6 +18,8 @@ Measures are identified by their position in the score, from 0.
 
 import Dict exposing (Dict)
 import List.Extra
+import Score.Cadences as Cadences
+import Score.Key exposing (Key)
 import Score.Measure exposing (Barline(..), Measure)
 import Score.Outline as Outline exposing (Outline)
 import Score.Returns as Returns exposing (Return)
@@ -43,6 +45,7 @@ type Reason
     | TimeSignatureChanges
     | Returns { first : Int, last : Int, shift : Int }
     | FollowsReturn { first : Int, last : Int }
+    | AfterCadence Key
 
 
 {-| The suggested sections of a piece, in order, or none when the score shows nothing to divide it by.
@@ -57,7 +60,7 @@ suggest measures steps =
             Returns.find outline
 
         starts =
-            kept (Outline.lastIndex outline) (candidates measures returns)
+            kept (Outline.lastIndex outline) (candidates measures returns outline)
     in
     if List.isEmpty starts then
         []
@@ -67,12 +70,13 @@ suggest measures steps =
             |> named returns
 
 
-candidates : List Measure -> List Return -> Dict Int (List Reason)
-candidates measures returns =
+candidates : List Measure -> List Return -> Outline -> Dict Int (List Reason)
+candidates measures returns outline =
     List.concat
         [ List.concatMap marked measures
         , signatureChanges measures
         , List.concatMap returnReasons returns
+        , List.map (\cadence -> ( cadence.measure + 1, AfterCadence cadence.key )) (Cadences.find outline)
         ]
         |> List.sortBy (\( start, reason ) -> ( start, rank reason ))
         |> List.foldl (\( start, reason ) -> Dict.update start (Maybe.withDefault [] >> (\reasons -> reasons ++ [ reason ]) >> Just)) Dict.empty
