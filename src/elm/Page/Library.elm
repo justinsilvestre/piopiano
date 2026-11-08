@@ -16,6 +16,7 @@ import Page.LibraryDetails as LibraryDetails
 import Progress.Mastery as Mastery
 import Session exposing (Session)
 import Settings.Assistant as Assistant
+import SightReading.Standing as Standing
 import Ui.Choice as Choice
 import Ui.Format as Format
 import Ui.InstrumentBadge as InstrumentBadge
@@ -128,12 +129,38 @@ view session badge model =
                 , Html.a [ Attr.class "button", Attr.href "/settings" ] [ Html.text "Settings" ]
                 ]
             ]
+        , sightReadingCard session
         , Html.input
             [ Attr.class "search", Attr.type_ "search", Attr.placeholder "Search by title or composer", Attr.value model.search, Events.onInput SearchChanged, Attr.attribute "aria-label" "Search pieces" ]
             []
         , filters model
         , pieceList session model
         ]
+
+
+{-| Leads to the sight-reading home, with the level, today's progress, and the streak once training has started.
+-}
+sightReadingCard : Session -> Html Msg
+sightReadingCard session =
+    Html.a [ Attr.class "sight-reading-card", Attr.href "/sight-reading" ]
+        (case session.data.sightReading of
+            Nothing ->
+                [ Html.span [ Attr.class "piece-title" ] [ Html.text "Start sight-reading training" ] ]
+
+            Just sightReading ->
+                [ Html.span [ Attr.class "piece-title" ] [ Html.text ("Sight-reading · Level " ++ String.fromInt sightReading.level) ]
+                , Html.span [ Attr.class "piece-composer" ]
+                    [ Html.text
+                        (String.fromInt (List.length (Standing.doneToday session.zone session.now session.data.exerciseAttempts))
+                            ++ " of "
+                            ++ String.fromInt sightReading.dailyGoal
+                            ++ " today · "
+                            ++ String.fromInt (Standing.streak session.zone session.now sightReading.dailyGoal session.data.exerciseAttempts)
+                            ++ "-day streak"
+                        )
+                    ]
+                ]
+        )
 
 
 pieceList : Session -> Model -> Html Msg

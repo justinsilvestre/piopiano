@@ -30,6 +30,8 @@ import Page.Library
 import Page.Piece
 import Page.PieceView
 import Page.Settings
+import Page.SightReading
+import Page.SightReadingView
 import Ports
 import Practice.Engine exposing (Timing(..))
 import Progress.Attempt as Attempt
@@ -40,8 +42,10 @@ import Score.Step as Step
 import Session exposing (Session)
 import Settings exposing (Appearance(..))
 import Settings.Assistant as Assistant
+import SightReading
 import SightReading.Analysis as Analysis
 import SightReading.Pattern as Pattern
+import SightReading.Request exposing (Request(..))
 import Task
 import Time
 import Ui.Format as Format
@@ -81,6 +85,8 @@ type alias Model =
     , library : Page.Library.Model
     , settings : Page.Settings.Model
     , piece : Maybe Page.Piece.Model
+    , sightReading : Page.SightReading.Model
+    , exerciseRequest : Maybe Request
     }
 
 
@@ -95,6 +101,7 @@ type Msg
     | LibraryMsg Page.Library.Msg
     | SettingsMsg Page.Settings.Msg
     | PieceMsg Page.Piece.Msg
+    | SightReadingMsg Page.SightReading.Msg
 
 
 init : Flags -> Url -> Nav.Key -> ( Model, Cmd Msg )
@@ -119,6 +126,8 @@ init flags url key =
       , library = Page.Library.init
       , settings = Page.Settings.init
       , piece = Nothing
+      , sightReading = Page.SightReading.init
+      , exerciseRequest = Nothing
       }
     , Cmd.batch [ Outgoing.loadStorage, Task.perform ZoneReceived Time.here ]
     )
@@ -218,6 +227,13 @@ update msg model =
         PieceMsg pieceMsg ->
             withPiece (Page.Piece.update model.session pieceMsg) model
 
+        SightReadingMsg sightReadingMsg ->
+            let
+                ( sightReading, cmd, effects ) =
+                    Page.SightReading.update model.session sightReadingMsg model.sightReading
+            in
+            List.foldl applySightReadingEffect ( { model | sightReading = sightReading }, Cmd.map SightReadingMsg cmd ) effects
+
 
 enterRoute : Route -> Model -> ( Model, Cmd Msg )
 enterRoute route model =
@@ -229,6 +245,13 @@ enterRoute route model =
 
                 [] ->
                     ( { model | route = NotFoundRoute }, Cmd.none )
+
+        ( ExerciseRoute, True ) ->
+            if model.exerciseRequest == Nothing then
+                ( { model | route = SightReadingRoute }, Nav.replaceUrl model.key "/sight-reading" )
+
+            else
+                ( { model | route = route }, Outgoing.stopPlayback )
 
         _ ->
             ( { model | route = route }, Outgoing.stopPlayback )
@@ -361,6 +384,21 @@ applySettingsEffect effect ( model, cmd ) =
 
             else
                 ( model, cmd )
+
+
+applySightReadingEffect : Page.SightReading.Effect -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
+applySightReadingEffect effect ( model, cmd ) =
+    case effect of
+        Page.SightReading.BeginExercises request ->
+            ( { model | exerciseRequest = Just request }, Cmd.batch [ cmd, Nav.pushUrl model.key "/sight-reading/exercise" ] )
+
+        Page.SightReading.SaveSightReading sightReading ->
+            ( updateData (\data -> { data | sightReading = Just sightReading }) model
+            , Cmd.batch [ cmd, Outgoing.putRecord Outgoing.SightReadingStore (SightReading.encode sightReading) ]
+            )
+
+        Page.SightReading.BadgeChanged badgeMsg ->
+            badgeChanged badgeMsg model |> Tuple.mapSecond (\changed -> Cmd.batch [ cmd, changed ])
 
 
 applyPieceEffect : Page.Piece.Effect -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
@@ -850,11 +888,50 @@ page model =
         ( PieceRoute _, Just pieceModel ) ->
             Html.map PieceMsg (Page.PieceView.view model.session model.instrumentBadge pieceModel)
 
+        ( SightReadingRoute, _ ) ->
+            Html.map SightReadingMsg (Page.SightReadingView.view model.session model.instrumentBadge model.sightReading)
+
+        ( ExerciseRoute, _ ) ->
+            exercisePlaceholder model.exerciseRequest
+
         _ ->
             Html.main_ [ Attr.class "page" ]
                 [ Html.h1 [] [ Html.text "Not found" ]
                 , Html.a [ Attr.class "button", Attr.href "/" ] [ Html.text "Back to the library" ]
                 ]
+
+
+{-| Stands in for the exercise screen until it is built.
+-}
+exercisePlaceholder : Maybe Request -> Html Msg
+exercisePlaceholder request =
+    Html.main_ [ Attr.class "page" ]
+        [ Html.h1 [] [ Html.text "Exercise" ]
+        , Html.p [] [ Html.text (Maybe.map describeRequest request |> Maybe.withDefault "") ]
+        , Html.a [ Attr.class "button", Attr.href "/sight-reading" ] [ Html.text "Back to sight-reading" ]
+        ]
+
+
+describeRequest : Request -> String
+describeRequest request =
+    case request of
+        DailySet ->
+            "Today's set"
+
+        ExtraExercise ->
+            "An extra exercise"
+
+        PatternPractice patternId ->
+            "Practice of the pattern " ++ patternId
+
+        LevelCheck ->
+            "The level check"
+
+        RepeatExercise exerciseId ->
+            "Exercise " ++ exerciseId ++ " again"
+
+        ViewAttempt attemptId ->
+            "The result of attempt " ++ attemptId
 
 
 noticeBanner : Maybe String -> Html Msg
@@ -878,6 +955,12 @@ pageTitle model =
 
         ( SettingsRoute, _ ) ->
             "Settings · piopiano"
+
+        ( SightReadingRoute, _ ) ->
+            "Sight-reading · piopiano"
+
+        ( ExerciseRoute, _ ) ->
+            "Exercise · piopiano"
 
         _ ->
             "piopiano"
