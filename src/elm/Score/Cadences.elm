@@ -24,7 +24,6 @@ import Array exposing (Array)
 import List.Extra
 import Score.Hand exposing (Hand(..))
 import Score.Key as Key exposing (Key)
-import Score.KeyFinding as KeyFinding
 import Score.Measure as Measure
 import Score.Outline as Outline exposing (Outline, Sounding)
 
@@ -214,7 +213,7 @@ shareOf degrees values =
 localKeys : Outline -> Int -> List Key
 localKeys outline position =
     keyWindows
-        |> List.filterMap (\window -> KeyFinding.ofSteps (Outline.stepsIn (position - window + 1) position outline))
+        |> List.filterMap (\window -> Outline.keyOf (position - window + 1) position outline)
         |> List.Extra.uniqueBy (\key -> Key.pitchClassOf key.tonic)
 
 

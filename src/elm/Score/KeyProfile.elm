@@ -1,4 +1,4 @@
-module Score.KeyProfile exposing (KeyProfile, bellmanBudge, correlation, rotated)
+module Score.KeyProfile exposing (KeyProfile, Prepared, bellmanBudge, correlationOf, prepare, rotated)
 
 {-| Reference distributions of the twelve pitch classes in major and minor keys,
 and how closely a measured distribution matches one.
@@ -37,25 +37,36 @@ rotated tonic profile =
     List.drop split profile ++ List.take split profile
 
 
-{-| The Pearson correlation of two lists of the same length, from -1 to 1, or 0 when either list is constant.
+{-| A list of numbers made ready for working out many correlations with other lists.
 -}
-correlation : List Float -> List Float -> Float
-correlation first second =
+type alias Prepared =
+    { deviations : List Float
+    , sumOfSquares : Float
+    }
+
+
+prepare : List Float -> Prepared
+prepare values =
     let
-        firstDeviations =
-            deviations first
+        found =
+            deviations values
+    in
+    { deviations = found, sumOfSquares = sumOfSquares found }
 
-        secondDeviations =
-            deviations second
 
+{-| The Pearson correlation of two prepared lists of the same length, from -1 to 1, or 0 when either list is constant.
+-}
+correlationOf : Prepared -> Prepared -> Float
+correlationOf first second =
+    let
         spread =
-            sqrt (sumOfSquares firstDeviations * sumOfSquares secondDeviations)
+            sqrt (first.sumOfSquares * second.sumOfSquares)
     in
     if spread == 0 then
         0
 
     else
-        List.sum (List.map2 (*) firstDeviations secondDeviations) / spread
+        List.sum (List.map2 (*) first.deviations second.deviations) / spread
 
 
 deviations : List Float -> List Float

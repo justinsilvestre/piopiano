@@ -141,7 +141,16 @@ isSimilar shift a b =
         larger =
             toFloat (max a.count b.count)
     in
-    a.count > 0 && b.count > 0 && toFloat (min a.count b.count) >= similarity * larger && toFloat (shared (List.map ((+) shift) a.notes) b.notes 0) >= similarity * larger
+    a.count > 0 && b.count > 0 && toFloat (min a.count b.count) >= similarity * larger && toFloat (shared (transposed shift a.notes) b.notes 0) >= similarity * larger
+
+
+transposed : Int -> List Int -> List Int
+transposed shift notes =
+    if shift == 0 then
+        notes
+
+    else
+        List.map ((+) shift) notes
 
 
 {-| How many notes two sorted lists have in common, counting repeated notes as often as both lists have them.

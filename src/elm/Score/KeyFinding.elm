@@ -1,4 +1,4 @@
-module Score.KeyFinding exposing (ofPiece, ofSteps)
+module Score.KeyFinding exposing (Tally, combine, ofPiece, ofSteps, ofTally, tally)
 
 {-| Works out the key of music from its notes, in the usual way for written music.
 It measures how long each pitch class sounds (a pitch class is a note name regardless of octave, such as every C),
@@ -10,7 +10,8 @@ The tuning constants are checked against a reference set of scores whose keys ar
 
 -}
 
-import Dict
+import Array
+import Dict exposing (Dict)
 import List.Extra
 import Score.Key as Key exposing (Key)
 import Score.KeyProfile as KeyProfile exposing (KeyProfile)
@@ -21,20 +22,67 @@ import Score.Step exposing (Note, Step)
 {-| The key of a range of steps, such as a section, or nothing when no key stands out clearly.
 -}
 ofSteps : List Step -> Maybe Key
-ofSteps steps =
+ofSteps =
+    tally >> ofTally
+
+
+{-| What finding a key needs to know about some music: how long each pitch class and each key signature sounds,
+and where the music begins and ends. Tallies of neighbouring stretches of music can be combined,
+which is faster than going through their notes again.
+-}
+type Tally
+    = Tally
+        { durations : List Float
+        , signatures : Dict Int Float
+        , start : Float
+        , end : Float
+        }
+
+
+tally : List Step -> Tally
+tally steps =
     let
         struck =
             List.concatMap struckNotes steps
     in
-    if soundingLength struck < minimumWholeNotes then
+    Tally
+        { durations = pitchClassDurations struck
+        , signatures = signatureDurations struck
+        , start = List.minimum (List.map (\( step, _ ) -> step.timestamp) struck) |> Maybe.withDefault (1 / 0)
+        , end = List.maximum (List.map (\( step, note ) -> step.timestamp + note.durationWholeNotes) struck) |> Maybe.withDefault -(1 / 0)
+        }
+
+
+{-| The tally of the music that the given tallies cover together.
+-}
+combine : List Tally -> Tally
+combine tallies =
+    List.foldl
+        (\(Tally next) (Tally total) ->
+            Tally
+                { durations = List.map2 (+) next.durations total.durations
+                , signatures = Dict.foldl (\fifths duration -> Dict.update fifths (Maybe.withDefault 0 >> (+) duration >> Just)) total.signatures next.signatures
+                , start = min next.start total.start
+                , end = max next.end total.end
+                }
+        )
+        (tally [])
+        tallies
+
+
+{-| The key of the music a tally covers, or nothing when no key stands out clearly.
+-}
+ofTally : Tally -> Maybe Key
+ofTally (Tally counted) =
+    if counted.end - counted.start < minimumWholeNotes then
         Nothing
 
     else
         let
             fifths =
-                predominantFifths struck
+                predominantFifths counted.signatures
         in
-        bestCandidate (candidates fifths (pitchClassDurations struck))
+        bestCandidate (candidates fifths counted.durations)
             |> Maybe.map (spell fifths)
 
 
@@ -105,36 +153,38 @@ struckNotes step =
         |> List.map (Tuple.pair step)
 
 
-soundingLength : List ( Step, Note ) -> Float
-soundingLength struck =
-    Maybe.map2 (-)
-        (List.maximum (List.map (\( step, note ) -> step.timestamp + note.durationWholeNotes) struck))
-        (List.minimum (List.map (\( step, _ ) -> step.timestamp) struck))
-        |> Maybe.withDefault 0
-
-
 {-| How long each pitch class sounds in total, in whole notes, starting from C.
 -}
 pitchClassDurations : List ( Step, Note ) -> List Float
 pitchClassDurations struck =
-    List.range 0 11
-        |> List.map
-            (\pitchClass ->
-                struck
-                    |> List.filter (\( _, note ) -> modBy 12 note.midi == pitchClass)
-                    |> List.map (\( _, note ) -> note.durationWholeNotes)
-                    |> List.sum
+    struck
+        |> List.foldl
+            (\( _, note ) totals ->
+                let
+                    pitchClass =
+                        modBy 12 note.midi
+                in
+                Array.set pitchClass (note.durationWholeNotes + (Array.get pitchClass totals |> Maybe.withDefault 0)) totals
             )
+            (Array.repeat 12 0)
+        |> Array.toList
+
+
+{-| How long notes sound under each key signature, keyed by its number of sharps or flats.
+-}
+signatureDurations : List ( Step, Note ) -> Dict Int Float
+signatureDurations struck =
+    List.foldl
+        (\( step, note ) -> Dict.update step.keySignature.fifths (Maybe.withDefault 0 >> (+) note.durationWholeNotes >> Just))
+        Dict.empty
+        struck
 
 
 {-| The number of sharps or flats in the key signature under which the notes sound longest.
 -}
-predominantFifths : List ( Step, Note ) -> Int
-predominantFifths struck =
-    struck
-        |> List.foldl
-            (\( step, note ) -> Dict.update step.keySignature.fifths (Maybe.withDefault 0 >> (+) note.durationWholeNotes >> Just))
-            Dict.empty
+predominantFifths : Dict Int Float -> Int
+predominantFifths signatures =
+    signatures
         |> Dict.toList
         |> List.Extra.maximumBy Tuple.second
         |> Maybe.map Tuple.first
@@ -143,20 +193,29 @@ predominantFifths struck =
 
 candidates : Int -> List Float -> List Candidate
 candidates fifths durations =
-    List.range 0 11
-        |> List.concatMap (\pitchClass -> [ candidate fifths durations Major pitchClass, candidate fifths durations Minor pitchClass ])
-
-
-candidate : Int -> List Float -> Mode -> Int -> Candidate
-candidate fifths durations mode pitchClass =
     let
-        reference =
-            if mode == Major then
-                profile.major
+        measured =
+            KeyProfile.prepare durations
+    in
+    List.map (candidate fifths measured) references
 
-            else
-                profile.minor
 
+{-| The profile of each of the 24 major and minor keys, listed from C and prepared for comparison.
+-}
+references : List ( Int, Mode, KeyProfile.Prepared )
+references =
+    List.range 0 11
+        |> List.concatMap
+            (\pitchClass ->
+                [ ( pitchClass, Major, KeyProfile.prepare (KeyProfile.rotated pitchClass profile.major) )
+                , ( pitchClass, Minor, KeyProfile.prepare (KeyProfile.rotated pitchClass profile.minor) )
+                ]
+            )
+
+
+candidate : Int -> KeyProfile.Prepared -> ( Int, Mode, KeyProfile.Prepared ) -> Candidate
+candidate fifths measured ( pitchClass, mode, reference ) =
+    let
         bonus =
             if Key.pitchClassOf (Key.fromSignature mode fifths).tonic == pitchClass then
                 signatureBonus
@@ -166,7 +225,7 @@ candidate fifths durations mode pitchClass =
     in
     { pitchClass = pitchClass
     , mode = mode
-    , score = KeyProfile.correlation durations (KeyProfile.rotated pitchClass reference) + bonus
+    , score = KeyProfile.correlationOf measured reference + bonus
     }
 
 

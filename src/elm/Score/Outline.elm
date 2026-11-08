@@ -1,4 +1,4 @@
-module Score.Outline exposing (MeasureFacts, Outline, Sounding, build, facts, lastIndex, pitchOf, stepsIn)
+module Score.Outline exposing (MeasureFacts, Outline, Sounding, build, facts, keyOf, lastIndex, pitchOf)
 
 {-| The facts about each written measure that section suggestions are worked out from.
 Repeats are expanded in the step model, so a repeated measure appears there more than once;
@@ -9,6 +9,8 @@ placed on one timeline in written order.
 import Array exposing (Array)
 import Dict exposing (Dict)
 import Score.Hand exposing (Hand)
+import Score.Key exposing (Key)
+import Score.KeyFinding as KeyFinding exposing (Tally)
 import Score.Measure exposing (Measure)
 import Score.Step exposing (Step)
 
@@ -18,13 +20,14 @@ type alias Outline =
 
 
 {-| A written measure with the steps of its first time through, retimed to written order,
-the notes that sound during it, and a fingerprint of the notes struck in it.
+the notes that sound during it, a fingerprint of the notes struck in it, and what finding its key needs.
 -}
 type alias MeasureFacts =
     { measure : Measure
     , steps : List Step
     , sounding : List Sounding
     , fingerprint : List Int
+    , tally : Tally
     }
 
 
@@ -45,23 +48,33 @@ build measures steps =
     let
         byMeasure =
             firstPasses measures steps
-
-        allSounding =
-            Dict.values byMeasure |> List.concat |> List.concatMap soundingOf
     in
     measures
-        |> List.map
-            (\measure ->
+        |> List.foldl
+            (\measure ( heldOver, built ) ->
                 let
                     own =
                         Dict.get measure.index byMeasure |> Maybe.withDefault []
+
+                    struck =
+                        List.concatMap soundingOf own
+
+                    end =
+                        measure.start + measure.length
                 in
-                { measure = measure
-                , steps = own
-                , sounding = List.filterMap (within measure) allSounding
-                , fingerprint = fingerprintOf measure own
-                }
+                ( List.filter (\note -> note.end > end + epsilon) (heldOver ++ struck)
+                , { measure = measure
+                  , steps = own
+                  , sounding = List.map (\note -> { note | struck = False }) heldOver ++ struck
+                  , fingerprint = fingerprintOf measure own
+                  , tally = KeyFinding.tally own
+                  }
+                    :: built
+                )
             )
+            ( [], [] )
+        |> Tuple.second
+        |> List.reverse
         |> Array.fromList
 
 
@@ -75,11 +88,15 @@ lastIndex outline =
     Array.length outline - 1
 
 
-{-| The retimed steps of an inclusive range of measure positions.
+{-| The key of an inclusive range of measure positions, if one stands out clearly.
 -}
-stepsIn : Int -> Int -> Outline -> List Step
-stepsIn first last outline =
-    Array.slice (max 0 first) (last + 1) outline |> Array.toList |> List.concatMap .steps
+keyOf : Int -> Int -> Outline -> Maybe Key
+keyOf first last outline =
+    Array.slice (max 0 first) (last + 1) outline
+        |> Array.toList
+        |> List.map .tally
+        |> KeyFinding.combine
+        |> KeyFinding.ofTally
 
 
 {-| The steps of each measure's first time through, keyed by measure position, with their timestamps moved to written order.
@@ -118,22 +135,6 @@ soundingOf step =
     step.notes
         |> List.filter (not << .tiedFromPrevious)
         |> List.map (\note -> { start = step.timestamp, end = step.timestamp + note.durationWholeNotes, midi = note.midi, hand = note.hand, struck = True })
-
-
-within : Measure -> Sounding -> Maybe Sounding
-within measure note =
-    let
-        end =
-            measure.start + measure.length
-    in
-    if note.start >= measure.start - epsilon && note.start < end - epsilon then
-        Just note
-
-    else if note.start < measure.start && note.end > measure.start + epsilon then
-        Just { note | struck = False }
-
-    else
-        Nothing
 
 
 {-| The notes struck in a measure as a sorted list of numbers, each standing for one note's onset within the measure and its pitch.
