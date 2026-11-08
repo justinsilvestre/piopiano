@@ -24,7 +24,7 @@ type alias Analysis =
 
 {-| A candidate excerpt. `timeSignature`, `fifths` (the key signature as sharps or flats), and `tempoBpm` are those at its first step.
 `key` is the key worked out from its notes, if one stands out,
-and `maxNotesPerHand` the most notes one hand strikes together.
+and `maxNotesRight` and `maxNotesLeft` the most notes each hand strikes together.
 -}
 type alias Candidate =
     { segment : Segment
@@ -32,7 +32,8 @@ type alias Candidate =
     , timeSignature : TimeSignature
     , fifths : Int
     , key : Maybe Key
-    , maxNotesPerHand : Int
+    , maxNotesRight : Int
+    , maxNotesLeft : Int
     , tempoBpm : Int
     }
 
@@ -41,7 +42,7 @@ type alias Candidate =
 -}
 version : Int
 version =
-    2
+    3
 
 
 {-| Every excerpt length, in measures, that any level allows.
@@ -76,7 +77,7 @@ fit candidate =
     , timeSignature = candidate.timeSignature
     , fifths = candidate.fifths
     , mode = Maybe.map .mode candidate.key
-    , maxNotesPerHand = candidate.maxNotesPerHand
+    , maxNotesPerHand = max candidate.maxNotesRight candidate.maxNotesLeft
     }
 
 
@@ -100,14 +101,18 @@ describe detectPatterns segment steps =
     , timeSignature = first |> Maybe.map .timeSignature |> Maybe.withDefault { beats = 4, beatType = 4 }
     , fifths = first |> Maybe.map (.keySignature >> .fifths) |> Maybe.withDefault 0
     , key = KeyFinding.ofSteps steps
-    , maxNotesPerHand = steps |> List.concatMap struckPerHand |> List.maximum |> Maybe.withDefault 0
+    , maxNotesRight = mostStruckTogether RightHand steps
+    , maxNotesLeft = mostStruckTogether LeftHand steps
     , tempoBpm = first |> Maybe.map (.bpm >> round) |> Maybe.withDefault 0
     }
 
 
-struckPerHand : Step -> List Int
-struckPerHand step =
-    List.map (\hand -> List.length (List.filter (\note -> note.hand == hand && not note.tiedFromPrevious) step.notes)) [ RightHand, LeftHand ]
+mostStruckTogether : Hand -> List Step -> Int
+mostStruckTogether hand steps =
+    steps
+        |> List.map (\step -> List.length (List.filter (\note -> note.hand == hand && not note.tiedFromPrevious) step.notes))
+        |> List.maximum
+        |> Maybe.withDefault 0
 
 
 encode : Analysis -> Encode.Value
@@ -127,7 +132,8 @@ encodeCandidate candidate =
         , ( "timeSignature", Encode.object [ ( "beats", Encode.int candidate.timeSignature.beats ), ( "beatType", Encode.int candidate.timeSignature.beatType ) ] )
         , ( "fifths", Encode.int candidate.fifths )
         , ( "key", candidate.key |> Maybe.map (ChoseKey >> Key.encodeChosen) |> Maybe.withDefault Encode.null )
-        , ( "maxNotesPerHand", Encode.int candidate.maxNotesPerHand )
+        , ( "maxNotesRight", Encode.int candidate.maxNotesRight )
+        , ( "maxNotesLeft", Encode.int candidate.maxNotesLeft )
         , ( "tempoBpm", Encode.int candidate.tempoBpm )
         ]
 
@@ -140,17 +146,18 @@ decoder =
         (Decode.field "candidates" (Decode.list candidateDecoder))
 
 
-{-| Candidates stored by the first version lack the measurements. They decode with defaults, and their analysis is redone because its version is not current.
+{-| Candidates stored by earlier versions lack some measurements. They decode with defaults, and their analysis is redone because its version is not current.
 -}
 candidateDecoder : Decoder Candidate
 candidateDecoder =
-    Decode.map7 Candidate
+    Decode.map8 Candidate
         (Decode.field "segment" Segment.decoder)
         (Decode.field "patternIds" (Decode.list Decode.string))
         (orDefault "timeSignature" Measure.timeSignatureDecoder { beats = 4, beatType = 4 })
         (orDefault "fifths" Decode.int 0)
         (orDefault "key" keyDecoder Nothing)
-        (orDefault "maxNotesPerHand" Decode.int 0)
+        (orDefault "maxNotesRight" Decode.int 0)
+        (orDefault "maxNotesLeft" Decode.int 0)
         (orDefault "tempoBpm" Decode.int 0)
 
 

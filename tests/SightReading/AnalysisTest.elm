@@ -70,11 +70,16 @@ measurementTests =
                 firstCandidate fourMeasures
                     |> Maybe.map .key
                     |> Expect.equal (Just (KeyFinding.ofSteps (stepsOf fourMeasures)))
-        , test "counting the most notes one hand strikes together" <|
+        , test "counting the most notes the right hand strikes together" <|
             \_ ->
                 firstCandidate (List.repeat 4 thirds)
-                    |> Maybe.map .maxNotesPerHand
+                    |> Maybe.map .maxNotesRight
                     |> Expect.equal (Just 2)
+        , test "counting the most notes the left hand strikes together" <|
+            \_ ->
+                firstCandidate (List.repeat 4 thirds)
+                    |> Maybe.map .maxNotesLeft
+                    |> Expect.equal (Just 1)
         , test "taking the tempo at its first step" <|
             \_ ->
                 firstCandidate fourMeasures
@@ -97,6 +102,11 @@ fitTests =
                     |> Maybe.map (\candidate -> Analysis.fit { candidate | key = Just (Key.fromSignature Minor 0) })
                     |> Maybe.map .mode
                     |> Expect.equal (Just (Just Minor))
+        , test "takes the most notes struck together by either hand" <|
+            \_ ->
+                firstCandidate (List.repeat 4 thirds)
+                    |> Maybe.map (Analysis.fit >> .maxNotesPerHand)
+                    |> Expect.equal (Just 2)
         ]
 
 
@@ -136,6 +146,11 @@ codecTests =
                 Decode.decodeValue Analysis.decoder firstVersionAnalysis
                     |> Result.map Analysis.isCurrent
                     |> Expect.equal (Ok False)
+        , test "decodes a second-version analysis as not current" <|
+            \_ ->
+                Decode.decodeValue Analysis.decoder secondVersionAnalysis
+                    |> Result.map Analysis.isCurrent
+                    |> Expect.equal (Ok False)
         , test "round-trips a segment whose hands do not play" <|
             \_ ->
                 { silentSegment | rightRange = Nothing, leftRange = Nothing }
@@ -160,6 +175,29 @@ firstVersionAnalysis =
         [ ( "pieceId", Encode.string "piece-1" )
         , ( "analyserVersion", Encode.int 1 )
         , ( "candidates", Encode.list identity [ Encode.object [ ( "segment", Segment.encode silentSegment ), ( "patternIds", Encode.list Encode.string [] ) ] ] )
+        ]
+
+
+{-| An analysis stored by the second version, which counted chord sizes for both hands together.
+-}
+secondVersionAnalysis : Encode.Value
+secondVersionAnalysis =
+    Encode.object
+        [ ( "pieceId", Encode.string "piece-1" )
+        , ( "analyserVersion", Encode.int 2 )
+        , ( "candidates"
+          , Encode.list identity
+                [ Encode.object
+                    [ ( "segment", Segment.encode silentSegment )
+                    , ( "patternIds", Encode.list Encode.string [] )
+                    , ( "timeSignature", Encode.object [ ( "beats", Encode.int 4 ), ( "beatType", Encode.int 4 ) ] )
+                    , ( "fifths", Encode.int 0 )
+                    , ( "key", Encode.null )
+                    , ( "maxNotesPerHand", Encode.int 2 )
+                    , ( "tempoBpm", Encode.int 100 )
+                    ]
+                ]
+          )
         ]
 
 

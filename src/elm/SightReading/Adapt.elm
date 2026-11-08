@@ -158,9 +158,19 @@ keepHand hand range adapted =
         candidate =
             adapted.candidate
     in
-    { candidate = { candidate | patternIds = List.filter isKeptForOneHand candidate.patternIds ++ handPatterns hand range }
+    { candidate = keepNotesOf hand { candidate | patternIds = List.filter isKeptForOneHand candidate.patternIds ++ handPatterns hand range }
     , adaptations = adapted.adaptations ++ [ OneHand hand ]
     }
+
+
+keepNotesOf : Hand -> Candidate -> Candidate
+keepNotesOf hand candidate =
+    case hand of
+        RightHand ->
+            { candidate | maxNotesLeft = 0 }
+
+        LeftHand ->
+            { candidate | maxNotesRight = 0 }
 
 
 {-| The range patterns that one hand's notes, between the given lowest and highest MIDI numbers, are expected to show.

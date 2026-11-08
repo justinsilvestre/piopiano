@@ -58,7 +58,8 @@ source pieceId composer fifths patternIds ( first, last ) =
         , timeSignature = { beats = 4, beatType = 4 }
         , fifths = fifths
         , key = Just (Key.fromSignature Major fifths)
-        , maxNotesPerHand = 1
+        , maxNotesRight = 1
+        , maxNotesLeft = 0
         , tempoBpm = 100
         }
     }
@@ -86,6 +87,17 @@ inMinor given =
             given.candidate
     in
     { given | candidate = { candidate | key = Just (Key.fromSignature Minor candidate.fifths) } }
+
+
+{-| Gives the left hand chords of three notes.
+-}
+withLeftChords : Source -> Source
+withLeftChords given =
+    let
+        candidate =
+            given.candidate
+    in
+    { given | candidate = { candidate | maxNotesLeft = 3 } }
 
 
 withHands : ( Int, Int ) -> ( Int, Int ) -> Source -> Source
@@ -265,6 +277,11 @@ adaptationTests =
                 extra (contextOf [ withHands ( 60, 72 ) ( 48, 55 ) (with [ "hands-together" ] "a") ])
                     |> Maybe.map .adaptations
                     |> Expect.equal (Just [ OneHand LeftHand ])
+        , test "keeps the melody hand at Level 1 when the other hand plays chords" <|
+            \_ ->
+                extra (contextOf [ withLeftChords (withHands ( 60, 64 ) ( 48, 52 ) (plain "a")) ])
+                    |> Maybe.map .adaptations
+                    |> Expect.equal (Just [ OneHand RightHand ])
         , test "transposes and keeps one hand when both are needed" <|
             \_ ->
                 extra (contextOf [ withHands ( 60, 64 ) ( 48, 52 ) (source "a" "x" 2 [ "key-two-sharps", "hands-together" ] ( 0, 3 )) ])
