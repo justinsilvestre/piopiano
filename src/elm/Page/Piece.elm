@@ -1,6 +1,6 @@
-module Page.Piece exposing (Activity(..), CursorBox, Effect(..), Model, Msg(..), Practice, RangePick(..), ScoreInfo, ScoreState(..), SectionForm, SuggestionList(..), activeKey, activeRange, activeSectionId, init, onNoteOff, onNoteOn, onPlaybackEnded, onPlaybackPosition, pieceKey, rangeKey, sectionKeySources, shownRange, update)
+module Page.Piece exposing (Activity(..), CursorBox, Effect(..), Model, Msg(..), Practice, RangePick(..), ScoreInfo, ScoreState(..), SectionForm, SuggestionList(..), activeKey, activeRange, activeSectionId, init, onNoteOff, onNoteOn, onPlaybackEnded, onPlaybackPosition, onPlaybackStarted, pieceKey, rangeKey, sectionKeySources, shownRange, update)
 
-{-| The state and behaviour of the score view: listening, practicing, sections, and the cursor.
+{-| The state and behaviour of the score view: listening, practicing, playing, sections, and the cursor.
 The rendering lives in `Page.PieceView`.
 -}
 
@@ -9,7 +9,9 @@ import Library.Piece exposing (Piece)
 import Library.Section as Section exposing (Section)
 import List.Extra
 import Page.PieceKeys as PieceKeys exposing (WorkedOutKeys)
+import Page.PiecePlay as PiecePlay
 import Page.SectionSuggestions as SectionSuggestions exposing (Suggested)
+import Play.Engine as PlayEngine
 import Practice.Engine as Engine exposing (Engine, Timing(..))
 import Process
 import Progress.Attempt exposing (Attempt, Mode(..))
@@ -100,6 +102,8 @@ type Activity
     | Listening
     | Practicing Practice
     | Summary Engine.Summary Int
+    | Playing PiecePlay.Run
+    | PlaySummary PlayEngine.Summary Int
 
 
 type alias Practice =
@@ -160,6 +164,7 @@ type Msg
     | StopPressed
     | PracticePressed
     | PracticeStopped
+    | PlayModePressed
     | SummaryDismissed
     | KeyboardToggled
     | ScreenKeyPressed Int
@@ -501,6 +506,9 @@ update session msg model =
         PracticePressed ->
             startPracticing session model
 
+        PlayModePressed ->
+            startPlaying session model
+
         PracticeStopped ->
             ( { model | activity = Idle, correctMidis = [], wrongMidi = Nothing, cursor = rangeStartIndex session model }, Outgoing.stopSounds, [] )
 
@@ -596,6 +604,9 @@ moveTo session step model =
                     Engine.jumpTo position practice.engine
             in
             ( { model | activity = Practicing { practice | engine = engine }, cursor = cursorFor engine model.cursor, correctMidis = [], wrongMidi = Nothing }, Cmd.none, [] )
+
+        Playing _ ->
+            ( model, Cmd.none, [] )
 
         _ ->
             ( { model | cursor = step.index }, Cmd.none, [] )
@@ -736,24 +747,40 @@ restartIfListening session model =
             ( model, Cmd.none, [] )
 
 
+onPlaybackStarted : Float -> Model -> Model
+onPlaybackStarted originMs model =
+    case model.activity of
+        Playing run ->
+            { model | activity = Playing (PiecePlay.withOrigin originMs run) }
+
+        _ ->
+            model
+
+
 onPlaybackPosition : Int -> Model -> Model
 onPlaybackPosition index model =
     case model.activity of
         Listening ->
             { model | cursor = index }
 
+        Playing run ->
+            { model | activity = Playing (PiecePlay.reach index run), cursor = index }
+
         _ ->
             model
 
 
-onPlaybackEnded : Session -> Model -> Model
+onPlaybackEnded : Session -> Model -> ( Model, Cmd Msg, List Effect )
 onPlaybackEnded session model =
     case model.activity of
         Listening ->
-            { model | activity = Idle, cursor = rangeStartIndex session model }
+            ( { model | activity = Idle, cursor = rangeStartIndex session model }, Cmd.none, [] )
+
+        Playing run ->
+            finishPlaying session run model
 
         _ ->
-            model
+            ( model, Cmd.none, [] )
 
 
 
@@ -794,6 +821,9 @@ onNoteOn session timing midi model =
             , effects
             )
 
+        Playing run ->
+            ( { model | activity = Playing (PiecePlay.strike timing midi run) }, ownSoundFor session midi, [] )
+
         _ ->
             ( model, Cmd.none, [] )
 
@@ -829,11 +859,7 @@ applyEvent : Session -> Int -> Engine.Event -> Model -> Time.Posix -> ( Model, C
 applyEvent session midi event model startedAt =
     let
         ownSound =
-            if session.data.settings.hearOwnNotes then
-                Outgoing.playNotes session.data.settings.soundOutput [ ScheduledNote midi 0.6 ]
-
-            else
-                Cmd.none
+            ownSoundFor session midi
     in
     case ( event, model.activity ) of
         ( Engine.Advanced { to, passed }, Practicing practice ) ->
@@ -868,6 +894,17 @@ applyEvent session midi event model startedAt =
             ( model, Cmd.none, [] )
 
 
+{-| Sounds a key the user struck, when they have chosen to hear their own notes.
+-}
+ownSoundFor : Session -> Int -> Cmd Msg
+ownSoundFor session midi =
+    if session.data.settings.hearOwnNotes then
+        Outgoing.playNotes session.data.settings.soundOutput [ ScheduledNote midi 0.6 ]
+
+    else
+        Cmd.none
+
+
 {-| Sounds the notes of the hand the user is not practicing, for the steps just passed,
 at the piece's tempo scaled by the tempo setting.
 -}
@@ -892,28 +929,90 @@ accompaniment session model passed =
 
 recordAttempt : Model -> Engine.Summary -> Int -> Time.Posix -> List Effect
 recordAttempt model summary durationMs startedAt =
+    attemptEffect model
+        (\sectionId id ->
+            { id = id
+            , pieceId = model.piece.id
+            , sectionId = sectionId
+            , mode = PracticeMode
+            , hands = summary.hands
+            , tempoPercent = model.tempoPercent
+            , accuracy = summary.accuracy
+            , timing = Nothing
+            , wrongNotes = summary.wrongCount
+            , stepsPlayed = summary.stepsCompleted
+            , startedAt = startedAt
+            , durationMs = durationMs
+            }
+        )
+
+
+{-| Records an attempt against the active section, if there is one, given a builder taking the section's id and the attempt's id.
+-}
+attemptEffect : Model -> (String -> String -> Attempt) -> List Effect
+attemptEffect model build =
     case activeSectionId model of
         Nothing ->
             []
 
         Just sectionId ->
-            [ RecordAttempt
-                (\id ->
-                    { id = id
-                    , pieceId = model.piece.id
-                    , sectionId = sectionId
-                    , mode = PracticeMode
-                    , hands = summary.hands
-                    , tempoPercent = model.tempoPercent
-                    , accuracy = summary.accuracy
-                    , timing = Nothing
-                    , wrongNotes = summary.wrongCount
-                    , stepsPlayed = summary.stepsCompleted
-                    , startedAt = startedAt
-                    , durationMs = durationMs
-                    }
-                )
-            ]
+            [ RecordAttempt (build sectionId) ]
+
+
+
+-- PLAYING
+
+
+startPlaying : Session -> Model -> ( Model, Cmd Msg, List Effect )
+startPlaying session model =
+    let
+        setup =
+            { hands = model.hands, tempoPercent = model.tempoPercent, metronome = model.metronome, output = session.data.settings.soundOutput, now = session.now }
+
+        measures =
+            case model.score of
+                Loaded info ->
+                    info.measures
+
+                _ ->
+                    []
+    in
+    case PiecePlay.start setup measures (activeSteps session model) of
+        Just ( run, cmd ) ->
+            ( { model | activity = Playing run, cursor = rangeStartIndex session model, correctMidis = [], wrongMidi = Nothing }, cmd, [] )
+
+        Nothing ->
+            ( model, Cmd.none, [] )
+
+
+finishPlaying : Session -> PiecePlay.Run -> Model -> ( Model, Cmd Msg, List Effect )
+finishPlaying session run model =
+    let
+        summary =
+            PiecePlay.finish run
+
+        durationMs =
+            Time.posixToMillis session.now - Time.posixToMillis (PiecePlay.startedAt run)
+    in
+    ( { model | activity = PlaySummary summary durationMs }
+    , Cmd.none
+    , attemptEffect model
+        (\sectionId id ->
+            { id = id
+            , pieceId = model.piece.id
+            , sectionId = sectionId
+            , mode = PlayMode
+            , hands = summary.hands
+            , tempoPercent = model.tempoPercent
+            , accuracy = summary.notes
+            , timing = Just summary.timing
+            , wrongNotes = summary.wrongCount
+            , stepsPlayed = summary.stepsPlayed
+            , startedAt = PiecePlay.startedAt run
+            , durationMs = durationMs
+            }
+        )
+    )
 
 
 cursorFor : Engine -> Int -> Int

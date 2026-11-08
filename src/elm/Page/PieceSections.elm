@@ -219,8 +219,20 @@ historyRow : Session -> Attempt -> Html msg
 historyRow session attempt =
     Html.tr []
         (List.map (\value -> Html.td [] [ Html.text value ])
-            [ Format.date session.zone attempt.startedAt, Attempt.modeLabel attempt.mode, Hand.handsLabel attempt.hands, String.fromInt attempt.tempoPercent ++ "%", Format.percent attempt.accuracy, Format.duration attempt.durationMs ]
+            [ Format.date session.zone attempt.startedAt, Attempt.modeLabel attempt.mode, Hand.handsLabel attempt.hands, String.fromInt attempt.tempoPercent ++ "%", accuracyLabel attempt, Format.duration attempt.durationMs ]
         )
+
+
+{-| The accuracy of an attempt, followed in Play mode by the share of notes played in time.
+-}
+accuracyLabel : Attempt -> String
+accuracyLabel attempt =
+    case attempt.timing of
+        Just timing ->
+            Format.percent attempt.accuracy ++ " · " ++ Format.percent timing ++ " in time"
+
+        Nothing ->
+            Format.percent attempt.accuracy
 
 
 sectionForm : Model -> Piece.SectionForm -> Html Msg

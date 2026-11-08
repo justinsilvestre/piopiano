@@ -23,6 +23,7 @@ type Event
     | MidiChanged Midi.State
     | MidiNoteOn Int Time.Posix
     | MidiNoteOff Int Time.Posix
+    | PlaybackStarted Float
     | PlaybackPosition Int
     | PlaybackEnded
     | ScoresPicked (List PickedScore)
@@ -76,6 +77,9 @@ byTag tag =
             Decode.map2 MidiNoteOff
                 (Decode.field "midi" Decode.int)
                 (Decode.field "at" (Decode.map Time.millisToPosix Decode.int))
+
+        "playback/started" ->
+            Decode.map PlaybackStarted (Decode.field "originMs" Decode.float)
 
         "playback/position" ->
             Decode.map PlaybackPosition (Decode.field "index" Decode.int)
