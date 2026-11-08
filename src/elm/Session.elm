@@ -1,4 +1,4 @@
-module Session exposing (Session, assistantStatus, attemptsForPiece, findPiece, pieces, sectionsForPiece)
+module Session exposing (Session, assistantStatus, attemptsForPiece, findPiece, pieces, piecesWaitingForAnalysis, sectionsForPiece)
 
 {-| Everything the pages share: the user's data, the state of the instrument, the clock, and the
 progress of requests to the assistant. The assistant's password is kept here, outside the data, so
@@ -9,11 +9,13 @@ import Assistant.Status exposing (Status)
 import Bundle
 import Dict exposing (Dict)
 import Library.BuiltIn as BuiltIn
-import Library.Piece exposing (Piece)
+import Library.Piece as Piece exposing (Piece)
 import Library.Section as Section exposing (Section)
 import Midi
 import Progress.Attempt exposing (Attempt)
+import SightReading
 import SightReading.Analysis exposing (Analysis)
+import SightReading.Preparation as Preparation
 import Time
 
 
@@ -35,6 +37,19 @@ type alias Session =
 pieces : Session -> List Piece
 pieces session =
     session.data.pieces ++ List.map (BuiltIn.toPiece session.data.builtInChoices) session.builtIns
+
+
+{-| How many pieces have yet to be analysed for sight-reading, given the sources the user has chosen.
+-}
+piecesWaitingForAnalysis : Session -> Int
+piecesWaitingForAnalysis session =
+    let
+        sources =
+            session.data.sightReading |> Maybe.withDefault SightReading.default |> .sources
+    in
+    pieces session
+        |> List.map (\piece -> { id = piece.id, isBuiltIn = Piece.isBuiltIn piece })
+        |> Preparation.waitingCount sources session.analyses
 
 
 findPiece : String -> Session -> Maybe Piece

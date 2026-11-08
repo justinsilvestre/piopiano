@@ -51,10 +51,23 @@ view session model =
 
             ( Nothing, Nothing, Nothing ) ->
                 [ noticeLine model.notice
-                , Html.p [ Attr.class "empty-state" ] [ Html.text "No exercise fits your level and pieces right now. Add more pieces, or choose another level." ]
+                , emptyMessage session
                 , Html.button [ Attr.class "button", Events.onClick DonePressed ] [ Html.text "Back to sight-reading" ]
                 ]
         )
+
+
+emptyMessage : Session -> Html Msg
+emptyMessage session =
+    case Session.piecesWaitingForAnalysis session of
+        0 ->
+            Html.p [ Attr.class "empty-state" ] [ Html.text "No exercise fits your level and pieces right now. Add more pieces, or choose another level." ]
+
+        waiting ->
+            Html.div [ Attr.class "empty-state", Attr.attribute "role" "status" ]
+                [ Html.p [] [ Html.text (Summary.preparingSentence waiting ++ " Try again in a moment.") ]
+                , Html.button [ Attr.class "button button-primary", Events.onClick RetryPressed ] [ Html.text "Try again" ]
+                ]
 
 
 noticeLine : Maybe String -> Html Msg

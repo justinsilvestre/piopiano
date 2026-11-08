@@ -104,8 +104,20 @@ today session sightReading =
                     , beginButton "button button-primary" DailySet (startLabel doneCount)
                     ]
                )
-            ++ [ Html.p [] [ Html.text ("Streak: " ++ days (Standing.streak session.zone session.now sightReading.dailyGoal session.data.exerciseAttempts)) ] ]
+            ++ [ preparingNote session
+               , Html.p [] [ Html.text ("Streak: " ++ days (Standing.streak session.zone session.now sightReading.dailyGoal session.data.exerciseAttempts)) ]
+               ]
         )
+
+
+preparingNote : Session -> Html Msg
+preparingNote session =
+    case Session.piecesWaitingForAnalysis session of
+        0 ->
+            Html.text ""
+
+        waiting ->
+            Html.p [ Attr.class "preparing-note", Attr.attribute "role" "status" ] [ Html.text (Summary.preparingSentence waiting ++ " More exercises will become available as this finishes.") ]
 
 
 startLabel : Int -> String
