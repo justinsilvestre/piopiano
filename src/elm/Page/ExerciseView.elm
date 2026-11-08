@@ -35,18 +35,21 @@ zoomPercent =
 view : Session -> Model -> Html Msg
 view session model =
     Html.main_ [ Attr.class "page page-exercise" ]
-        (case ( model.run, model.verdict ) of
-            ( _, Just verdict ) ->
+        (case ( model.run, model.verdict, model.placedAt ) of
+            ( _, _, Just level ) ->
+                [ placedView level ]
+
+            ( _, Just verdict, Nothing ) ->
                 [ verdictView session verdict ]
 
-            ( Just run, Nothing ) ->
+            ( Just run, Nothing, Nothing ) ->
                 header model run
                     :: noticeLine model.notice
                     :: phaseControls session model run
                     :: notation run
                     :: results session run
 
-            ( Nothing, Nothing ) ->
+            ( Nothing, Nothing, Nothing ) ->
                 [ noticeLine model.notice
                 , Html.p [ Attr.class "empty-state" ] [ Html.text "No exercise fits your level and pieces right now. Add more pieces, or choose another level." ]
                 , Html.button [ Attr.class "button", Events.onClick DonePressed ] [ Html.text "Back to sight-reading" ]
@@ -119,7 +122,11 @@ roleText run =
             "Stretch" ++ pattern
 
         Just Check ->
-            "Level check"
+            if run.kind == Attempt.Placement then
+                "Placement"
+
+            else
+                "Level check"
 
         Nothing ->
             "Again"
@@ -384,7 +391,7 @@ resultButtons : Run -> Html Msg
 resultButtons run =
     Html.div [ Attr.class "button-row" ]
         (Html.button [ Attr.class "button button-primary", Events.onClick NextPressed ] [ Html.text "Next" ]
-            :: (if run.kind == Attempt.LevelCheck then
+            :: (if run.kind == Attempt.LevelCheck || run.kind == Attempt.Placement then
                     []
 
                 else
@@ -443,5 +450,15 @@ verdictView session verdict =
                 [ Html.h2 [] [ Html.text "Patterns to work on" ]
                 , Html.ul [] (List.map (\patternId -> Html.li [] [ Html.text (Pattern.byId patternId |> Maybe.map .name |> Maybe.withDefault patternId) ]) verdict.fellShort)
                 ]
+        , Html.button [ Attr.class "button button-primary", Events.onClick DonePressed ] [ Html.text "Done" ]
+        ]
+
+
+placedView : Int -> Html Msg
+placedView level =
+    Html.section [ Attr.class "exercise-verdict" ]
+        [ Html.h1 [] [ Html.text ("You start at Level " ++ String.fromInt level) ]
+        , Html.p [] [ Html.text (Level.description level) ]
+        , Html.p [] [ Html.text "You can change your level at any time from the options." ]
         , Html.button [ Attr.class "button button-primary", Events.onClick DonePressed ] [ Html.text "Done" ]
         ]

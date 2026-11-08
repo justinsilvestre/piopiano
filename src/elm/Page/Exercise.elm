@@ -22,6 +22,7 @@ import SightReading exposing (SightReading)
 import SightReading.Exercise exposing (Exercise)
 import SightReading.ExerciseAttempt exposing (ExerciseAttempt)
 import SightReading.Outcome as Outcome
+import SightReading.Placement as Placement exposing (Next(..))
 import SightReading.Request exposing (Request(..))
 import SightReading.Select as Select exposing (Slot)
 
@@ -36,6 +37,9 @@ type alias Model =
     , checkAttempts : List ExerciseAttempt
     , verdict : Maybe Verdict
     , countdownOff : Bool
+    , seed : Random.Seed
+    , placementLevel : Int
+    , placedAt : Maybe Int
     }
 
 
@@ -75,8 +79,11 @@ init session seed request =
         ( ids, idSeed ) =
             Random.step (Random.list (List.length slots) Id.generator) chosenSeed
 
+        ( pageSeedStart, mainSeed ) =
+            Random.step (Random.int 0 1000000000) idSeed
+
         empty =
-            { request = request, run = Nothing, upcoming = List.map2 Tuple.pair ids slots, position = 0, total = List.length slots, notice = Nothing, checkAttempts = [], verdict = Nothing, countdownOff = False }
+            { request = request, run = Nothing, upcoming = List.map2 Tuple.pair ids slots, position = 0, total = List.length slots, notice = Nothing, checkAttempts = [], verdict = Nothing, countdownOff = False, seed = Random.initialSeed pageSeedStart, placementLevel = Placement.firstLevel, placedAt = Nothing }
 
         ( model, cmd ) =
             case storedRunFor session request of
@@ -86,7 +93,7 @@ init session seed request =
                 Nothing ->
                     startNext session empty
     in
-    ( model, cmd, idSeed )
+    ( model, cmd, mainSeed )
 
 
 slotsFor : Session -> Request -> Random.Seed -> ( List Slot, Random.Seed )
@@ -109,8 +116,25 @@ slotsFor session request seed =
         LevelCheck ->
             Select.levelCheck context seed
 
+        Placement ->
+            placementSlot session Placement.firstLevel seed |> Tuple.mapFirst maybeToList
+
         _ ->
             ( [], seed )
+
+
+{-| An exercise at the full bounds of the level, never seen before, whatever level the user is at.
+-}
+placementSlot : Session -> Int -> Random.Seed -> ( Maybe Slot, Random.Seed )
+placementSlot session level seed =
+    let
+        context =
+            contextOf session
+
+        atLevel =
+            { context | sightReading = (\current -> { current | level = level }) context.sightReading }
+    in
+    Select.levelCheck atLevel seed |> Tuple.mapFirst List.head
 
 
 storedRunFor : Session -> Request -> Maybe Run
@@ -224,7 +248,10 @@ update session msg model =
 
 moveOn : Session -> Model -> ( Model, Cmd Msg, List Effect )
 moveOn session model =
-    if model.request == LevelCheck && List.isEmpty model.upcoming && model.verdict == Nothing then
+    if model.request == Placement then
+        movePlacement session model
+
+    else if model.request == LevelCheck && List.isEmpty model.upcoming && model.verdict == Nothing then
         let
             outcome =
                 Outcome.afterLevelCheck session.now (sightReadingOf session) model.checkAttempts
@@ -239,6 +266,43 @@ moveOn session model =
 
     else
         noEffects (startNext session { model | notice = Nothing })
+
+
+{-| Decides from the exercise just read whether to read the next level or to place the user.
+-}
+movePlacement : Session -> Model -> ( Model, Cmd Msg, List Effect )
+movePlacement session model =
+    case Maybe.map (.notes >> Placement.afterExercise model.placementLevel) (List.head (List.reverse model.checkAttempts)) of
+        Just (ReadLevel level) ->
+            readPlacementLevel session level model
+
+        Just (PlacedAt level) ->
+            placeAt session level model
+
+        Nothing ->
+            ( model, Cmd.none, [ Finished ] )
+
+
+readPlacementLevel : Session -> Int -> Model -> ( Model, Cmd Msg, List Effect )
+readPlacementLevel session level model =
+    case placementSlot session level model.seed of
+        ( Just slot, chosenSeed ) ->
+            let
+                ( id, idSeed ) =
+                    Random.step Id.generator chosenSeed
+            in
+            noEffects (startNext session { model | upcoming = [ ( id, slot ) ], seed = idSeed, placementLevel = level, notice = Nothing })
+
+        ( Nothing, _ ) ->
+            placeAt session (Placement.whenNoneFits level) model
+
+
+placeAt : Session -> Int -> Model -> ( Model, Cmd Msg, List Effect )
+placeAt session level model =
+    ( { model | run = Nothing, placedAt = Just level }
+    , Cmd.none
+    , [ SaveSightReading (Outcome.afterPlacement session.now level (sightReadingOf session)) ]
+    )
 
 
 begin : Session -> Model -> ( Model, Cmd Msg )

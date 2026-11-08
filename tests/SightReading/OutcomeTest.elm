@@ -69,6 +69,14 @@ suite =
                 \_ -> Outcome.attemptKind (Request.PatternPractice "ties") Select.Mixed |> Expect.equal Attempt.Extra
             , test "records a level check exercise as a level check" <|
                 \_ -> Outcome.attemptKind Request.LevelCheck Select.Check |> Expect.equal Attempt.LevelCheck
+            , test "records a placement exercise as a placement" <|
+                \_ -> Outcome.attemptKind Request.Placement Select.Check |> Expect.equal Attempt.Placement
+            ]
+        , describe "afterPlacement"
+            [ test "sets the level" <|
+                \_ -> Outcome.afterPlacement (Time.millisToPosix 5) 4 SightReading.default |> .level |> Expect.equal 4
+            , test "records when the level was set" <|
+                \_ -> Outcome.afterPlacement (Time.millisToPosix 5) 4 SightReading.default |> .levelSetAt |> Expect.equal (Time.millisToPosix 5)
             ]
         , describe "afterLevelCheck"
             [ describe "when the check passes"

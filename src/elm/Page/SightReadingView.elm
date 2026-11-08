@@ -56,6 +56,15 @@ firstVisit =
         , Html.p [] [ Html.text "Sight-reading is playing music you have never seen before, at a steady pace, without stopping. Each day you read a few short excerpts from real pieces once through, and the app keeps track of which patterns of notation you read well." ]
         , Html.p [] [ Html.text "Choose a level to start at. You can change it at any time." ]
         , Html.ol [ Attr.class "level-list" ] (List.map levelChoice (List.range 1 Level.count))
+        , placementOffer
+        ]
+
+
+placementOffer : Html Msg
+placementOffer =
+    Html.div [ Attr.class "placement-offer" ]
+        [ Html.p [] [ Html.text "Not sure? Read one exercise per level, starting at Level 1, until one goes poorly. You start at the last level that went well." ]
+        , beginButton "button" Placement "Take the placement"
         ]
 
 
@@ -364,6 +373,9 @@ kindNote kind =
         ExerciseAttempt.LevelCheck ->
             [ "level check" ]
 
+        ExerciseAttempt.Placement ->
+            [ "placement" ]
+
         _ ->
             []
 
@@ -382,6 +394,7 @@ options model sightReading =
                 , segmented "Tempo" [ ( "Relaxed", { sightReading | tempoPreference = Relaxed } ), ( "As written", { sightReading | tempoPreference = AsWritten } ) ] sightReading
                 , segmented "Sources" [ ( "Own pieces only", { sightReading | sources = OwnPieces } ), ( "Own and built-in pieces", { sightReading | sources = OwnAndBuiltIn } ) ] sightReading
                 , levelSelect sightReading.level
+                , placementOffer
                 ]
 
           else

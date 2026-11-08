@@ -11,5 +11,6 @@ type Request
     | ExtraExercise
     | PatternPractice String
     | LevelCheck
+    | Placement
     | RepeatExercise String
     | ViewAttempt String
