@@ -3,6 +3,7 @@ module MeasureFixtures exposing (Bar, Struck, bar, chords, measuresOf, stepsOf, 
 {-| Builds pieces in 4/4 for tests from written measures, each a list of notes struck on quarter-note beats.
 -}
 
+import Fixtures
 import List.Extra
 import Score.Hand exposing (Hand(..))
 import Score.KeySignature as KeySignature
@@ -115,16 +116,16 @@ stepsInMeasure measure notes =
 
 stepAt : Measure -> Int -> List Struck -> Step
 stepAt measure beat struck =
-    { index = 0
-    , measureIndex = measure.index
-    , measureNumber = measure.number
-    , timestamp = measure.start + toFloat beat / 4
-    , measureStart = measure.start
-    , beatLength = 0.25
-    , bpm = 120
-    , keySignature = measure.keySignature
-    , notes =
-        List.concatMap
-            (\each -> List.map (\midi -> { midi = midi, hand = each.hand, durationWholeNotes = toFloat each.beats / 4, tiedFromPrevious = False }) each.midis)
-            struck
+    let
+        plain =
+            Fixtures.step 0
+                (measure.start + toFloat beat / 4)
+                (List.concatMap (\each -> List.map (Fixtures.lasting (toFloat each.beats / 4) each.hand) each.midis) struck)
+    in
+    { plain
+        | measureIndex = measure.index
+        , measureNumber = measure.number
+        , measureStart = measure.start
+        , keySignature = measure.keySignature
+        , timeSignature = measure.timeSignature
     }

@@ -1,4 +1,4 @@
-module Score.Measure exposing (Barline(..), Measure, TimeSignature, beatLength, isPickup, listDecoder, nominalLength)
+module Score.Measure exposing (Barline(..), Measure, TimeSignature, beatLength, isPickup, listDecoder, nominalLength, timeSignatureDecoder)
 
 {-| The measures of a score as written, before repeats are expanded into performance order.
 -}
