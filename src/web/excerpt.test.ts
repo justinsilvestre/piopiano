@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { OpenSheetMusicDisplay } from "opensheetmusicdisplay";
 import { describe, expect, it } from "vitest";
-import { type Adaptation, buildExcerpt } from "./excerpt";
+import { type Adaptation, buildExcerpt, withDeclaration } from "./excerpt";
 
 function fixture(name: string): string {
   return readFileSync(
@@ -371,5 +371,18 @@ describe("buildExcerpt", () => {
       await osmd.load(xml);
       expect(osmd.Sheet.Instruments[0]?.Staves.length).toBe(1);
     });
+  });
+});
+
+describe("withDeclaration", () => {
+  it("adds the XML declaration when the serializer left it out", () => {
+    expect(withDeclaration("<score-partwise/>")).toMatch(
+      /^<\?xml [^?]*\?>\n<score/,
+    );
+  });
+
+  it("keeps a single declaration when the serializer kept it", () => {
+    const serialized = '<?xml version="1.0"?><score-partwise/>';
+    expect(withDeclaration(serialized)).toBe(serialized);
   });
 });

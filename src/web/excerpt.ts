@@ -22,7 +22,7 @@ export type ExcerptRequest = {
   adaptations: Adaptation[];
 };
 
-/** Starts the document, since the serializer leaves it out and OpenSheetMusicDisplay takes a string without it for a URL. */
+/** Starts the document, since OpenSheetMusicDisplay takes a string without it for a URL. */
 const XML_DECLARATION = '<?xml version="1.0" encoding="UTF-8"?>\n';
 
 const SCORE_HEADER_SELECTORS = [
@@ -50,7 +50,14 @@ export function buildExcerpt(
   removeAll(doc.documentElement, SCORE_HEADER_SELECTORS);
   const measures = cutMeasures(part, excerpt);
   adaptMeasures(measures, excerpt.adaptations);
-  return XML_DECLARATION + new XMLSerializer().serializeToString(doc);
+  return withDeclaration(new XMLSerializer().serializeToString(doc));
+}
+
+/** Starts a serialized document with the XML declaration, which some serializers keep and others leave out. */
+export function withDeclaration(serialized: string): string {
+  return serialized.startsWith("<?xml")
+    ? serialized
+    : XML_DECLARATION + serialized;
 }
 
 function cutMeasures(
