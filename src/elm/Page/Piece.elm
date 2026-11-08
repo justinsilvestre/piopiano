@@ -906,6 +906,7 @@ recordAttempt model summary durationMs startedAt =
                     , hands = summary.hands
                     , tempoPercent = model.tempoPercent
                     , accuracy = summary.accuracy
+                    , timing = Nothing
                     , wrongNotes = summary.wrongCount
                     , stepsPlayed = summary.stepsCompleted
                     , startedAt = startedAt
