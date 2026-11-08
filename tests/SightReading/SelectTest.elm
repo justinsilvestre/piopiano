@@ -277,14 +277,19 @@ adaptationTests =
                 extra (contextOf [ withHands ( 62, 74 ) ( 48, 55 ) (with [ "hands-together" ] "a") ])
                     |> Maybe.map .adaptations
                     |> Expect.equal (Just [ OneHand LeftHand ])
-        , test "counts middle C in the right hand as needing leger lines" <|
+        , test "keeps a right hand that starts on middle C" <|
             \_ ->
                 extra (contextOf [ withHands ( 60, 64 ) ( 48, 52 ) (with [ "hands-together" ] "a") ])
                     |> Maybe.map .adaptations
-                    |> Expect.equal (Just [ OneHand LeftHand ])
-        , test "counts middle C in the left hand as needing leger lines" <|
+                    |> Expect.equal (Just [ OneHand RightHand ])
+        , test "counts the A above the treble staff in the right hand as needing leger lines" <|
             \_ ->
-                extra (contextOf [ withHands ( 62, 74 ) ( 55, 60 ) (with [ "hands-together" ] "a") ])
+                extra (contextOf [ withHands ( 76, 81 ) ( 48, 52 ) (with [ "hands-together" ] "a") ])
+                    |> Maybe.map .adaptations
+                    |> Expect.equal (Just [ OneHand LeftHand ])
+        , test "counts the E below the bass staff in the left hand as needing leger lines" <|
+            \_ ->
+                extra (contextOf [ withHands ( 62, 74 ) ( 40, 45 ) (with [ "hands-together" ] "a") ])
                     |> Maybe.map .adaptations
                     |> Expect.equal Nothing
         , test "keeps the melody hand at Level 1 when the other hand plays chords" <|
