@@ -17,6 +17,7 @@ suite : Test
 suite =
     describe "SightReading.Analysis"
         [ analyseTests
+        , turnTests
         , measurementTests
         , fitTests
         , currentTests
@@ -50,6 +51,44 @@ analyseTests =
                     |> .analyserVersion
                     |> Expect.equal Analysis.version
         ]
+
+
+turnTests : Test
+turnTests =
+    describe "begin and continue, for a long piece"
+        [ test "take more than one turn" <|
+            \_ ->
+                inTurns longPiece
+                    |> Tuple.first
+                    |> Expect.greaterThan 1
+        , test "end with the same analysis as analyse" <|
+            \_ ->
+                inTurns longPiece
+                    |> Tuple.second
+                    |> Expect.equal (analysed (\steps -> [ String.fromInt (List.length steps) ]) longPiece)
+        ]
+
+
+{-| Analyses a piece a turn at a time, counting the turns.
+-}
+inTurns : List Bar -> ( Int, Analysis )
+inTurns bars =
+    continueCounting 1 (Analysis.begin "piece-1" (measuresOf bars) (stepsOf bars))
+
+
+continueCounting : Int -> Analysis.Analysing -> ( Int, Analysis )
+continueCounting turns analysing =
+    case Analysis.continue (\steps -> [ String.fromInt (List.length steps) ]) analysing of
+        Analysis.Unfinished next ->
+            continueCounting (turns + 1) next
+
+        Analysis.Finished analysis ->
+            ( turns, analysis )
+
+
+longPiece : List Bar
+longPiece =
+    List.repeat 128 running
 
 
 measurementTests : Test

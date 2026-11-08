@@ -1,4 +1,4 @@
-module SightReading.Analysis exposing (Analysis, Candidate, analyse, decoder, encode, fit, isCurrent, version)
+module SightReading.Analysis exposing (Analysing, Analysis, Candidate, Progress(..), analyse, begin, continue, decoder, encode, fit, isCurrent, pieceIdOf, version)
 
 {-| What is known about a piece for sight-reading: its candidate excerpts, the patterns each contains, and the measurements a level is checked against.
 It is computed in the background and kept as a cache, so it can always be recomputed.
@@ -61,12 +61,96 @@ isCurrent analysis =
 -}
 analyse : (List Step -> List String) -> String -> List Measure -> List Step -> Analysis
 analyse detectPatterns pieceId measures steps =
-    { pieceId = pieceId
-    , analyserVersion = version
-    , candidates =
-        Segment.candidates lengths measures steps
-            |> List.map (\segment -> describe detectPatterns segment (Segment.stepsIn segment steps))
-    }
+    finish detectPatterns (begin pieceId measures steps)
+
+
+finish : (List Step -> List String) -> Analysing -> Analysis
+finish detectPatterns analysing =
+    case continue detectPatterns analysing of
+        Unfinished rest ->
+            finish detectPatterns rest
+
+        Finished analysis ->
+            analysis
+
+
+{-| The analysis of a piece under way, which can be carried out a little at a time so that a long piece does not hold up everything else.
+-}
+type Analysing
+    = Analysing
+        { pieceId : String
+        , cutting : Segment.Cutting
+        , starts : List Int
+        , described : List Candidate
+        }
+
+
+type Progress
+    = Unfinished Analysing
+    | Finished Analysis
+
+
+begin : String -> List Measure -> List Step -> Analysing
+begin pieceId measures steps =
+    let
+        cutting =
+            Segment.prepare lengths measures steps
+    in
+    Analysing { pieceId = pieceId, cutting = cutting, starts = Segment.starts cutting, described = [] }
+
+
+pieceIdOf : Analysing -> String
+pieceIdOf (Analysing analysing) =
+    analysing.pieceId
+
+
+{-| Takes the analysis a step further, describing the candidates that begin at a few more measures.
+-}
+continue : (List Step -> List String) -> Analysing -> Progress
+continue detectPatterns analysing =
+    continueFor workPerTurn detectPatterns analysing
+
+
+{-| How much work `continue` does before it stops, counted as notes looked at, plus a fixed amount for each candidate.
+At this amount, a turn takes a few tens of milliseconds for the longest built-in pieces.
+-}
+workPerTurn : Int
+workPerTurn =
+    2000
+
+
+workPerCandidate : Int
+workPerCandidate =
+    40
+
+
+continueFor : Int -> (List Step -> List String) -> Analysing -> Progress
+continueFor work detectPatterns (Analysing analysing) =
+    case analysing.starts of
+        [] ->
+            Finished { pieceId = analysing.pieceId, analyserVersion = version, candidates = List.reverse analysing.described }
+
+        start :: later ->
+            if work <= 0 then
+                Unfinished (Analysing analysing)
+
+            else
+                let
+                    stepsBySegment =
+                        Segment.candidatesAt analysing.cutting start
+                            |> List.map (\segment -> ( segment, Segment.stepsOf analysing.cutting segment ))
+
+                    described =
+                        List.map (\( segment, steps ) -> describe detectPatterns segment steps) stepsBySegment
+                in
+                continueFor (work - List.sum (List.map workOf stepsBySegment))
+                    detectPatterns
+                    (Analysing { analysing | starts = later, described = List.reverse described ++ analysing.described })
+
+
+workOf : ( Segment, List Step ) -> Int
+workOf ( _, steps ) =
+    List.sum (List.map (.notes >> List.length) steps) + workPerCandidate
 
 
 {-| The measurements of a candidate that a level's bounds are checked against. A pickup measure does not count towards the length.

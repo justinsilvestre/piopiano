@@ -37,6 +37,7 @@ import Page.SightReading
 import Page.SightReadingView
 import Ports
 import Practice.Engine exposing (Timing(..))
+import Process
 import Progress.Attempt as Attempt
 import Random
 import Route exposing (Route(..))
@@ -94,6 +95,7 @@ type alias Model =
     , sightReading : Page.SightReading.Model
     , exerciseRequest : Maybe Request
     , exercise : Maybe Page.Exercise.Model
+    , analysing : List Analysis.Analysing
     }
 
 
@@ -110,6 +112,7 @@ type Msg
     | PieceMsg Page.Piece.Msg
     | SightReadingMsg Page.SightReading.Msg
     | ExerciseMsg Page.Exercise.Msg
+    | AnalysisContinued
 
 
 init : Flags -> Url -> Nav.Key -> ( Model, Cmd Msg )
@@ -139,6 +142,7 @@ init flags url key =
       , sightReading = Page.SightReading.init
       , exerciseRequest = Nothing
       , exercise = Nothing
+      , analysing = []
       }
     , Cmd.batch [ Outgoing.loadStorage, Outgoing.listBuiltIns, Task.perform ZoneReceived Time.here ]
     )
@@ -248,6 +252,9 @@ update msg model =
 
         ExerciseMsg exerciseMsg ->
             withExercise (Page.Exercise.update model.session exerciseMsg) model
+
+        AnalysisContinued ->
+            continueAnalysis model
 
 
 enterRoute : Route -> Model -> ( Model, Cmd Msg )
@@ -854,14 +861,60 @@ extractUnanalysed model =
         |> Cmd.batch
 
 
+{-| Queues the analysis of a piece whose steps have arrived, in place of any earlier analysis of it still under way.
+Analyses are carried out a turn at a time, each turn in its own update, so that the page keeps responding while a long piece is analysed.
+-}
 scoreExtracted : String -> List Measure.Measure -> List Step.Step -> Model -> ( Model, Cmd Msg )
 scoreExtracted pieceId measures steps model =
     if Session.findPiece pieceId model.session /= Nothing then
-        let
-            analysis =
-                Analysis.analyse Pattern.present pieceId measures steps
-        in
-        ( updateSession (\session -> { session | analyses = Dict.insert pieceId analysis session.analyses }) model
+        ( { model | analysing = List.filter (\analysing -> Analysis.pieceIdOf analysing /= pieceId) model.analysing ++ [ Analysis.begin pieceId measures steps ] }
+        , if List.isEmpty model.analysing then
+            nextAnalysisTurn
+
+          else
+            Cmd.none
+        )
+
+    else
+        ( model, Cmd.none )
+
+
+{-| Waits for the browser to handle other events, then continues the analysis at the front of the queue.
+-}
+nextAnalysisTurn : Cmd Msg
+nextAnalysisTurn =
+    Process.sleep 0 |> Task.perform (\_ -> AnalysisContinued)
+
+
+continueAnalysis : Model -> ( Model, Cmd Msg )
+continueAnalysis model =
+    case model.analysing of
+        [] ->
+            ( model, Cmd.none )
+
+        first :: rest ->
+            case Analysis.continue Pattern.present first of
+                Analysis.Unfinished next ->
+                    ( { model | analysing = next :: rest }, nextAnalysisTurn )
+
+                Analysis.Finished analysis ->
+                    let
+                        ( stored, cmd ) =
+                            storeAnalysis analysis { model | analysing = rest }
+                    in
+                    ( stored
+                    , if List.isEmpty rest then
+                        cmd
+
+                      else
+                        Cmd.batch [ cmd, nextAnalysisTurn ]
+                    )
+
+
+storeAnalysis : Analysis.Analysis -> Model -> ( Model, Cmd Msg )
+storeAnalysis analysis model =
+    if Session.findPiece analysis.pieceId model.session /= Nothing then
+        ( updateSession (\session -> { session | analyses = Dict.insert analysis.pieceId analysis session.analyses }) model
         , Outgoing.putRecord Outgoing.Analyses (Analysis.encode analysis)
         )
 

@@ -1,4 +1,4 @@
-module SightReading.Segment exposing (Segment, candidates, decoder, encode, stepsIn)
+module SightReading.Segment exposing (Cutting, Segment, candidates, candidatesAt, decoder, encode, prepare, starts, stepsOf)
 
 {-| Cuts a piece into candidate excerpts for sight-reading: runs of whole measures that begin where a phrase can begin and end where a phrase can end.
 -}
@@ -78,9 +78,9 @@ rangeDecoder =
 
 {-| The steps of the segment's measures, taking each written measure once even when a repeat plays it again.
 -}
-stepsIn : Segment -> List Step -> List Step
-stepsIn segment steps =
-    firstPerformances steps
+stepsOf : Cutting -> Segment -> List Step
+stepsOf (Cutting cutting) segment =
+    cutting.byMeasure
         |> Dict.filter (\index _ -> index >= segment.firstMeasure && index <= segment.lastMeasure)
         |> Dict.values
         |> List.concat
@@ -122,20 +122,52 @@ tonicBonus =
 candidates : List Int -> List Measure -> List Step -> List Segment
 candidates lengths measures steps =
     let
-        piece =
-            pieceOf measures steps
+        cutting =
+            prepare lengths measures steps
     in
-    List.range piece.firstFull (Array.length piece.measures - 1)
-        |> List.filter (isStart piece)
-        |> List.concatMap (\start -> List.filterMap (segmentAt piece start) (List.sort (List.Extra.unique lengths)))
+    List.concatMap (candidatesAt cutting) (starts cutting)
 
 
-pieceOf : List Measure -> List Step -> Piece
-pieceOf measures steps =
+{-| A piece made ready to be cut into candidate excerpts of the given lengths, so that the candidates can be listed a few at a time.
+-}
+type Cutting
+    = Cutting
+        { piece : Piece
+        , lengths : List Int
+        , byMeasure : Dict Int (List Step)
+        }
+
+
+prepare : List Int -> List Measure -> List Step -> Cutting
+prepare lengths measures steps =
     let
         byMeasure =
             firstPerformances steps
     in
+    Cutting
+        { piece = pieceOf measures byMeasure
+        , lengths = List.sort (List.Extra.unique lengths)
+        , byMeasure = byMeasure
+        }
+
+
+{-| The positions of the measures at which candidates may begin, in order.
+-}
+starts : Cutting -> List Int
+starts (Cutting { piece }) =
+    List.range piece.firstFull (Array.length piece.measures - 1)
+        |> List.filter (isStart piece)
+
+
+{-| The candidates that begin at the measure in the given position, by length.
+-}
+candidatesAt : Cutting -> Int -> List Segment
+candidatesAt (Cutting cutting) start =
+    List.filterMap (segmentAt cutting.piece start) cutting.lengths
+
+
+pieceOf : List Measure -> Dict Int (List Step) -> Piece
+pieceOf measures byMeasure =
     { measures = Array.fromList (List.map (\measure -> { measure = measure, steps = Dict.get measure.index byMeasure |> Maybe.withDefault [] }) measures)
     , firstFull = List.Extra.findIndex (not << Measure.isPickup) measures |> Maybe.withDefault 0
     }
