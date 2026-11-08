@@ -94,15 +94,15 @@ These are the qualities that make the features feel right, beyond doing what the
 
 ## Sight-reading levels
 
-- [ ] Each level's bounds follow the ABRSM piano sight-reading parameters for the matching grade, as in the table below. The table is taken from the ABRSM Piano Practical Grades Qualification Specification 2025 & 2026 (pages 15 and 16), which the 2027 & 2028 specification repeats unchanged. ABRSM's Initial Grade is folded into Level 1. Each row lists only what is new at that level; everything from earlier rows still applies.
-- [ ] Beyond ABRSM's parameters, the app orders some finer patterns of its own by judgment: leaps beyond a fifth and position changes at Level 3, where ABRSM leaves five-finger positions; leger lines at Level 3; broken chords and Alberti figures at Levels 4 and 5; double notes (thirds, sixths) at Level 6; inner voices at Level 7; polyphonic textures and a change of key within an excerpt at Level 8. These are marked as the app's own in the pattern catalog.
-- [ ] An exercise fits a level only when every pattern in it is introduced at that level or below and it stays within the level's bounds for keys, time signature, length, range, and tempo. **(technical)**
-- [ ] ABRSM gives no tempo parameters, so an exercise's tempo is the source's marked tempo scaled down into a tempo band chosen per level, never faster than written.
-- [ ] The time to look an exercise over is half a minute, as in the ABRSM test, during which the user may try out any of it.
+- [x] Each level's bounds follow the ABRSM piano sight-reading parameters for the matching grade, as in the table below. The table is taken from the ABRSM Piano Practical Grades Qualification Specification 2025 & 2026 (pages 15 and 16), which the 2027 & 2028 specification repeats unchanged. ABRSM's Initial Grade is folded into Level 1. Each row lists only what is new at that level; everything from earlier rows still applies.
+- [x] Beyond ABRSM's parameters, the app orders some finer patterns of its own by judgment: leaps beyond a fifth and position changes at Level 3, where ABRSM leaves five-finger positions; leger lines at Level 3; broken chords and Alberti figures at Levels 4 and 5; double notes (thirds, sixths) at Level 6; inner voices at Level 7; polyphonic textures and a change of key within an excerpt at Level 8. These are marked as the app's own in the pattern catalog.
+- [x] An exercise fits a level only when every pattern in it is introduced at that level or below and it stays within the level's bounds for keys, time signature, length, range, and tempo. **(technical)**
+- [x] ABRSM gives no tempo parameters, so an exercise's tempo is the source's marked tempo scaled down into a tempo band chosen per level, never faster than written.
+- [x] The time to look an exercise over is half a minute, as in the ABRSM test, during which the user may try out any of it.
 - [ ] The thresholds start as: a pattern is read well at 90% of its notes right in three of the last five exercises containing it; a level check passes at 85% notes and 85% timing on average; placement stops at the first level below 70%. They are to be tuned on real attempts.
-- [ ] How well a pattern is read is worked out from recorded attempts, not stored, and ignores repeats and stretch exercises. **(technical)**
-- [ ] A pattern chip shows how well it is read by icon or text as well as colour.
-- [ ] Note values and other notation terms are the American ones (quarter note, eighth note, measure, pickup), in the app and in these documents; ABRSM's British terms are translated.
+- [x] How well a pattern is read is worked out from recorded attempts, not stored, and ignores repeats and stretch exercises. **(technical)**
+- [x] A pattern chip shows how well it is read by icon or text as well as colour.
+- [x] Note values and other notation terms are the American ones (quarter note, eighth note, measure, pickup), in the app and in these documents; ABRSM's British terms are translated.
 
 | Level | Length                             | Time               | Keys (major; minor) | Hands and chords                                              | Also introduced                                                                                                                                                                                                       |
 | ----- | ---------------------------------- | ------------------ | ------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -117,15 +117,15 @@ These are the qualities that make the features feel right, beyond doing what the
 
 ## Sight-reading exercises
 
-- [ ] An excerpt is rendered as a piece of its own: the clef, key signature, time signature, and tempo in effect at its first measure are written at its start, a pickup before its first full measure is kept, and the source's measure numbers and title are not shown. **(technical)**
+- [x] An excerpt is rendered as a piece of its own: the clef, key signature, time signature, and tempo in effect at its first measure are written at its start, a pickup before its first full measure is kept, and the source's measure numbers and title are not shown. **(technical)**
 - [ ] The only adaptations are transposition, one hand only, an octave shift of one hand, thinning chords to their outer notes, and removing ornaments and grace notes, tried in that order of preference. Rhythms are never changed and notes are never recomposed. A segment that no adaptation makes fit is not used.
 - [ ] A transposition moves the music by at most six semitones, spells the notes for the target key, and keeps every hand within the level's range.
-- [ ] Every pattern detector names the steps it covers, so that an exercise's result can be attributed to patterns note by note. **(technical)**
-- [ ] The pattern detectors, the segmentation, and the excerpt builder are tested against fixture scores with known patterns, segments, and excerpts. **(technical)**
-- [ ] Analysing a piece into candidate segments runs in the background, never delays opening the piece, and is cached by piece id and analyser version so that it is redone only when the analysis changes. **(technical)**
-- [ ] The timing tolerance is wide at Level 1 and narrows with each level, so that early learners are judged on keeping going, not on precision.
-- [ ] A daily set never repeats a segment used in the last four weeks, never follows a segment with its transposition the next day, and alternates composers and pieces where the sources allow.
-- [ ] An exercise's MusicXML is stored with it, so that its history can be shown after the source piece is deleted. **(technical)**
+- [x] Every pattern detector names the steps it covers, so that an exercise's result can be attributed to patterns note by note. **(technical)**
+- [x] The pattern detectors, the segmentation, and the excerpt builder are tested against fixture scores with known patterns, segments, and excerpts. **(technical)**
+- [x] Analysing a piece into candidate segments runs in the background, never delays opening the piece, and is cached by piece id and analyser version so that it is redone only when the analysis changes. **(technical)**
+- [x] The timing tolerance is wide at Level 1 and narrows with each level, so that early learners are judged on keeping going, not on precision.
+- [x] A daily set never repeats a segment used in the last four weeks, never follows a segment with its transposition the next day, and alternates composers and pieces where the sources allow.
+- [x] An exercise's MusicXML is stored with it, so that its history can be shown after the source piece is deleted. **(technical)**
 - [ ] A built-in piece's file never changes once shipped; a corrected edition is a new piece with a new id, so that sections and exercise history keep pointing at the right measures. **(technical)**
 - [ ] The exercise header and countdown fit beside four measures of notation on a phone in landscape.
 

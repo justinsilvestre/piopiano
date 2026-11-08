@@ -5,16 +5,16 @@ Playing is performing a section along with the app at a steady tempo and being s
 A user,
 
 - when they start playing,
-  - [ ] hears a count-in of one measure of metronome clicks and then sees the cursor advance at the chosen tempo regardless of what they play.
+  - [x] hears a count-in of one measure of metronome clicks and then sees the cursor advance at the chosen tempo regardless of what they play.
 - when they play a note at the right time,
-  - [ ] sees it marked as correct.
+  - [x] sees it marked as correct.
 - when they play a note late, early, or wrong,
-  - [ ] sees it marked as missed or wrong.
+  - [x] sees it marked as missed or wrong.
 - when the cursor passes a step at which they played nothing,
-  - [ ] sees that step's notes marked as missed.
+  - [x] sees that step's notes marked as missed.
 - when they turn on the metronome,
-  - [ ] hears it click on each beat while they play, following the tempo and any changes of time signature.
+  - [x] hears it click on each beat while they play, following the tempo and any changes of time signature.
 - when they reach the end of the section,
-  - [ ] sees a summary of accuracy and timing, and the attempt is recorded with the tempo used.
+  - [x] sees a summary of accuracy and timing, and the attempt is recorded with the tempo used.
 - when they stop early,
-  - [ ] returns to the normal score view, and no attempt is recorded.
+  - [x] returns to the normal score view, and no attempt is recorded.

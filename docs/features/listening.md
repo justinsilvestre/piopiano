@@ -4,10 +4,10 @@ Listening is playing a piece or section back with the cursor following along.
 
 A user,
 
-- when they press play,
+- when they press listen,
   - [x] hears the piece from the cursor position, with the cursor advancing step by step.
 - when they press pause,
-  - [x] hears the sound stop and sees the cursor stay where it is, so that play resumes from there.
+  - [x] hears the sound stop and sees the cursor stay where it is, so that listening resumes from there.
 - when they press stop,
   - [x] hears the sound stop and sees the cursor return to the start of the current section.
 - when they change the tempo,
