@@ -103,39 +103,11 @@ semitonesBetween from to =
 
 swapKeyPattern : Int -> Int -> String -> String
 swapKeyPattern from to id =
-    if Just id == keyPatternId from then
-        Maybe.withDefault id (keyPatternId to)
+    if Just id == Pattern.keySignaturePatternId from then
+        Maybe.withDefault id (Pattern.keySignaturePatternId to)
 
     else
         id
-
-
-keyPatternId : Int -> Maybe String
-keyPatternId fifths =
-    let
-        counts =
-            [ "one", "two", "three", "four", "five" ]
-
-        named sign plural =
-            counts |> List.drop (abs fifths - 1) |> List.head |> Maybe.map (\count -> "key-" ++ count ++ "-" ++ sign ++ plural)
-    in
-    if fifths == 0 then
-        Just "key-no-sharps-or-flats"
-
-    else if fifths > 0 then
-        named "sharp" (pluralEnding fifths)
-
-    else
-        named "flat" (pluralEnding fifths)
-
-
-pluralEnding : Int -> String
-pluralEnding fifths =
-    if abs fifths == 1 then
-        ""
-
-    else
-        "s"
 
 
 {-| At Level 1 an excerpt for both hands may be read with one hand, preferring the hand that stays in a five-finger position.
@@ -158,9 +130,19 @@ keepHand hand range adapted =
         candidate =
             adapted.candidate
     in
-    { candidate = { candidate | patternIds = List.filter isKeptForOneHand candidate.patternIds ++ handPatterns hand range }
+    { candidate = keepNotesOf hand { candidate | patternIds = List.filter isKeptForOneHand candidate.patternIds ++ handPatterns hand range }
     , adaptations = adapted.adaptations ++ [ OneHand hand ]
     }
+
+
+keepNotesOf : Hand -> Candidate -> Candidate
+keepNotesOf hand candidate =
+    case hand of
+        RightHand ->
+            { candidate | maxNotesLeft = 0 }
+
+        LeftHand ->
+            { candidate | maxNotesRight = 0 }
 
 
 {-| The range patterns that one hand's notes, between the given lowest and highest MIDI numbers, are expected to show.
@@ -186,10 +168,10 @@ needsLegerLines : Hand -> ( Int, Int ) -> Bool
 needsLegerLines hand ( low, high ) =
     case hand of
         RightHand ->
-            high > 81 || low < 60
+            high >= 81 || low < 60
 
         LeftHand ->
-            low < 40 || high > 60
+            low <= 40 || high > 60
 
 
 {-| Whether a pattern of the whole excerpt still applies to one hand's part.

@@ -764,7 +764,11 @@ onPlaybackPosition index model =
             { model | cursor = index }
 
         Playing run ->
-            { model | activity = Playing (PiecePlay.reach index run), cursor = index }
+            let
+                reached =
+                    PiecePlay.reach index run
+            in
+            { model | activity = Playing reached, cursor = PiecePlay.cursorIndex reached |> Maybe.withDefault model.cursor }
 
         _ ->
             model

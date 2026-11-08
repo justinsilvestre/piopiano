@@ -1,4 +1,4 @@
-module Page.PiecePlay exposing (EarlierMarks, Run, Setup, countingIn, earlierMarks, finish, marks, reach, start, startWithTolerance, startedAt, strike, withOrigin)
+module Page.PiecePlay exposing (EarlierMarks, Run, Setup, countingIn, cursorIndex, earlierMarks, finish, marks, reach, start, startWithTolerance, startedAt, strike, withOrigin)
 
 {-| A run in Play mode: the count-in, the cursor moving on at a steady tempo, and the scoring of what the user plays.
 Times from the bridges are converted here to seconds from the playback origin, the moment the count-in starts.
@@ -100,7 +100,7 @@ withOrigin originMs (Run state) =
     Run { state | originMs = Just originMs }
 
 
-{-| Records that the cursor has reached the step with the given index.
+{-| Records that the cursor has reached the step with the given index. An index that belongs to no step of the run changes nothing.
 -}
 reach : Int -> Run -> Run
 reach stepIndex (Run state) =
@@ -143,6 +143,13 @@ finish (Run state) =
 startedAt : Run -> Time.Posix
 startedAt (Run state) =
     state.startedAt
+
+
+{-| The index of the step the cursor last reached, or `Nothing` during the count-in.
+-}
+cursorIndex : Run -> Maybe Int
+cursorIndex (Run state) =
+    state.position |> Maybe.andThen (\position -> Array.get position state.steps) |> Maybe.map .index
 
 
 countingIn : Run -> Bool

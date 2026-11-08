@@ -13,7 +13,8 @@ import Score.Step exposing (Step)
 
 {-| Everything needed to start a run.
 `dueTimes` holds the time each step is due, in the order of the steps.
-`accompaniment` is the schedule to send for playback: every step, carrying only the notes of the hands the user is not playing.
+`accompaniment` is the schedule to send for playback: every step, carrying only the notes of the hands the user is not playing,
+then a silent step with an index no step has, when the last step's match window closes.
 `pieceClicks` are the metronome clicks during the piece, for when the metronome is on.
 -}
 type alias Plan =
@@ -42,16 +43,32 @@ planWithTolerance toleranceBeats timeSignature options steps =
         countIn =
             countInSeconds timeSignature options steps
 
-        accompaniment =
+        scheduled =
             accompanimentFor options steps |> List.map (\step -> { step | atSeconds = step.atSeconds + countIn })
+
+        engineConfig =
+            config toleranceBeats options steps
     in
     { countInSeconds = countIn
     , countInClicks = countInClicks timeSignature options steps
     , pieceClicks = Schedule.clicks options steps |> List.map (\click -> { click | atSeconds = click.atSeconds + countIn })
-    , dueTimes = List.map .atSeconds accompaniment
-    , accompaniment = accompaniment
-    , config = config toleranceBeats options steps
+    , dueTimes = List.map .atSeconds scheduled
+    , accompaniment = scheduled ++ closingStep engineConfig.matchWindow scheduled
+    , config = engineConfig
     }
+
+
+{-| A silent step once the last step's match window has closed, so that playback lasts until then.
+Its index belongs to no step of the run.
+-}
+closingStep : Float -> List ScheduledStep -> List ScheduledStep
+closingStep matchWindow scheduled =
+    case List.reverse scheduled of
+        last :: _ ->
+            [ { index = last.index + 1, atSeconds = last.atSeconds + matchWindow, notes = [] } ]
+
+        [] ->
+            []
 
 
 countInSeconds : TimeSignature -> Options -> List Step -> Float

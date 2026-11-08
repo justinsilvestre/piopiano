@@ -60,11 +60,29 @@ suite =
                         |> Expect.equal [ 2, 2.5, 3 ]
             ]
         , describe "accompaniment"
-            [ test "carries every step" <|
+            [ test "carries every step, then a closing step with an index of its own" <|
                 \_ ->
                     (Timing.plan fourFour { hands = RightOnly, tempoPercent = 100 } quarterNotes).accompaniment
                         |> List.map .index
-                        |> Expect.equal [ 0, 1, 2 ]
+                        |> Expect.equal [ 0, 1, 2, 3 ]
+            , test "lasts until the last step's match window has closed" <|
+                \_ ->
+                    let
+                        planned =
+                            Timing.plan fourFour { hands = Both, tempoPercent = 100 } quarterNotes
+
+                        lastScheduled =
+                            planned.accompaniment |> List.map .atSeconds |> List.maximum |> Maybe.withDefault 0
+
+                        lastDue =
+                            planned.dueTimes |> List.maximum |> Maybe.withDefault 0
+                    in
+                    (lastScheduled - lastDue)
+                        |> Expect.atLeast (planned.config.matchWindow - 1.0e-9)
+            , test "has no closing step when there are no steps" <|
+                \_ ->
+                    (Timing.plan fourFour { hands = Both, tempoPercent = 100 } []).accompaniment
+                        |> Expect.equal []
             , test "carries only the notes of the hand the user is not playing" <|
                 \_ ->
                     (Timing.plan fourFour { hands = RightOnly, tempoPercent = 100 } quarterNotes).accompaniment

@@ -65,7 +65,9 @@ resolvingRefs ( step, notes ) ( _, nextNotes ) =
         |> List.map (\note -> { stepIndex = step.index, midi = note.midi })
 
 
-{-| The struck notes written on leger lines: outside the range from middle C to A above the treble staff, or from E below the bass staff to middle C.
+{-| The struck notes written on leger lines: from the A above the treble staff upwards or below middle C in the treble staff,
+and from the E below the bass staff downwards or above middle C in the bass staff.
+Middle C itself does not count, since five-finger positions at the first levels start or end on it.
 -}
 legerLines : List Step -> List NoteRef
 legerLines =
@@ -76,10 +78,10 @@ isOnLegerLines : Struck -> Bool
 isOnLegerLines { step, note } =
     case note.hand of
         RightHand ->
-            step.clefs.upper == Treble && (note.midi > 81 || note.midi < 60)
+            step.clefs.upper == Treble && (note.midi >= 81 || note.midi < 60)
 
         LeftHand ->
-            step.clefs.lower == Bass && (note.midi < 40 || note.midi > 60)
+            step.clefs.lower == Bass && (note.midi <= 40 || note.midi > 60)
 
 
 {-| The notes more than a fifth from the hand's previous notes.

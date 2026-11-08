@@ -29,6 +29,26 @@ suite =
                     List.length Pattern.catalog
                         |> Expect.equal (List.length expectedLevels)
             ]
+        , describe "keySignaturePatternId"
+            [ test "names the pattern for no sharps or flats" <|
+                \_ -> Pattern.keySignaturePatternId 0 |> Expect.equal (Just "key-no-sharps-or-flats")
+            , test "names the pattern for one sharp" <|
+                \_ -> Pattern.keySignaturePatternId 1 |> Expect.equal (Just "key-one-sharp")
+            , test "names the pattern for one flat" <|
+                \_ -> Pattern.keySignaturePatternId -1 |> Expect.equal (Just "key-one-flat")
+            , test "names the pattern for two sharps" <|
+                \_ -> Pattern.keySignaturePatternId 2 |> Expect.equal (Just "key-two-sharps")
+            , test "names the pattern for five sharps" <|
+                \_ -> Pattern.keySignaturePatternId 5 |> Expect.equal (Just "key-five-sharps")
+            , test "names no pattern for a key signature the catalog lacks" <|
+                \_ -> Pattern.keySignaturePatternId 6 |> Expect.equal Nothing
+            , test "names only patterns of the catalog" <|
+                \_ ->
+                    List.range -5 5
+                        |> List.filterMap Pattern.keySignaturePatternId
+                        |> List.filter (\id -> Pattern.byId id == Nothing)
+                        |> Expect.equal []
+            ]
         , describe "forLevel"
             [ test "lists the patterns a level introduces in catalog order" <|
                 \_ ->

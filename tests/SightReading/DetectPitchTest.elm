@@ -83,9 +83,17 @@ legerLineTests =
             \_ ->
                 Pattern.covers "leger-lines" [ step 0 0 [ note RightHand 84, note RightHand 72, note LeftHand 38, note LeftHand 48 ], step 1 0.25 [ note RightHand 59, note LeftHand 62 ] ]
                     |> Expect.equal [ ref 0 38, ref 0 84, ref 1 59, ref 1 62 ]
+        , test "covers the A on the first leger line above the treble staff" <|
+            \_ ->
+                Pattern.covers "leger-lines" [ step 0 0 [ note RightHand 81 ] ]
+                    |> Expect.equal [ ref 0 81 ]
+        , test "covers the E on the first leger line below the bass staff" <|
+            \_ ->
+                Pattern.covers "leger-lines" [ step 0 0 [ note LeftHand 40 ] ]
+                    |> Expect.equal [ ref 0 40 ]
         , test "covers nothing from middle C to the A above the treble staff, or from the E below the bass staff to middle C" <|
             \_ ->
-                Pattern.covers "leger-lines" [ step 0 0 [ note RightHand 60, note RightHand 81, note LeftHand 40, note LeftHand 60 ] ]
+                Pattern.covers "leger-lines" [ step 0 0 [ note RightHand 60, note RightHand 79, note LeftHand 41, note LeftHand 60 ] ]
                     |> Expect.equal []
         ]
 
