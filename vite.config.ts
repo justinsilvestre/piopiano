@@ -6,7 +6,7 @@ export default defineConfig({
   server: { port: 5173 },
   build: { target: "es2022" },
   test: {
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "e2e/**/*.test.ts"],
     environment: "node",
   },
 });

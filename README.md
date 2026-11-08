@@ -42,6 +42,14 @@ Lefthook runs the formatters on staged files before each commit. GitHub Actions 
 
 The end-to-end tests also check the keys the app works out against reference scores whose keys are known, listed in `e2e/key-reference.json`. The scores themselves are not in the repository; put each one at `e2e/reference-scores/<folder>/score.mxl` to include it, and the tests for missing scores are skipped.
 
+Likewise, they check suggested sections against expert phrase annotations in the [DCML corpora](https://github.com/DCMLab/dcml_corpora) of piano music by Schumann, Grieg, Chopin, and Tchaikovsky, whose licence keeps them out of the repository. To include them, clone the corpora and build the reference set with MuseScore 4 installed (set `MSCORE` if its command is not in the usual macOS location):
+
+```bash
+node e2e/build-phrase-reference.ts path/to/schumann_kinderszenen path/to/grieg_lyric_pieces path/to/chopin_mazurkas path/to/tchaikovsky_seasons
+```
+
+This writes each score and its phrase starts to `e2e/reference-scores/phrases/`. The test reports how many suggested section starts fall on a phrase start and writes each piece's results to `test-results/phrase-reference.json`.
+
 ## Build
 
 ```bash
