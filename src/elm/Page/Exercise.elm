@@ -12,13 +12,14 @@ so that an exercise stopped early leaves nothing behind.
 import Bridge.Outgoing as Outgoing
 import Dict
 import Id
+import Library.Piece as Piece
 import Page.ExerciseRun as ExerciseRun exposing (Phase(..), Run)
 import Practice.Engine exposing (Timing)
 import Random
 import Score.Schedule exposing (ScheduledNote)
 import Score.Step exposing (Step)
 import Session exposing (Session)
-import SightReading exposing (SightReading)
+import SightReading exposing (SightReading, Sources(..))
 import SightReading.Exercise exposing (Exercise)
 import SightReading.ExerciseAttempt exposing (ExerciseAttempt)
 import SightReading.Outcome as Outcome
@@ -83,7 +84,7 @@ init session seed request =
             Random.step (Random.int 0 1000000000) idSeed
 
         empty =
-            { request = request, run = Nothing, upcoming = List.map2 Tuple.pair ids slots, position = 0, total = List.length slots, notice = Nothing, checkAttempts = [], verdict = Nothing, countdownOff = False, seed = Random.initialSeed pageSeedStart, placementLevel = Placement.firstLevel, placedAt = Nothing }
+            { request = request, run = Nothing, upcoming = List.map2 Tuple.pair ids slots, position = 0, total = List.length slots, notice = shortSetNotice session request (List.length slots), checkAttempts = [], verdict = Nothing, countdownOff = False, seed = Random.initialSeed pageSeedStart, placementLevel = Placement.firstLevel, placedAt = Nothing }
 
         ( model, cmd ) =
             case storedRunFor session request of
@@ -137,6 +138,26 @@ placementSlot session level seed =
     Select.levelCheck atLevel seed |> Tuple.mapFirst List.head
 
 
+{-| A note for a daily set that the user's own pieces alone could not fill, when the built-in pieces are left out.
+-}
+shortSetNotice : Session -> Request -> Int -> Maybe String
+shortSetNotice session request chosen =
+    let
+        context =
+            contextOf session
+    in
+    case ( request, context.sightReading.sources ) of
+        ( DailySet, OwnPieces ) ->
+            if chosen < Select.remainingToday context then
+                Just "Too few passages from your own pieces fit your level to fill today's set. Include the built-in pieces in the options for a full set."
+
+            else
+                Nothing
+
+        _ ->
+            Nothing
+
+
 storedRunFor : Session -> Request -> Maybe Run
 storedRunFor session request =
     case request of
@@ -155,13 +176,13 @@ storedRunFor session request =
 contextOf : Session -> Select.Context
 contextOf session =
     let
-        composers =
-            Dict.fromList (List.map (\piece -> ( piece.id, piece.composer )) session.data.pieces)
+        piecesById =
+            Dict.fromList (List.map (\piece -> ( piece.id, piece )) (Session.pieces session))
 
         sourcesOf analysis =
-            case Dict.get analysis.pieceId composers of
-                Just composer ->
-                    List.map (\candidate -> { pieceId = analysis.pieceId, composer = composer, isBuiltIn = False, candidate = candidate }) analysis.candidates
+            case Dict.get analysis.pieceId piecesById of
+                Just piece ->
+                    List.map (\candidate -> { pieceId = analysis.pieceId, composer = piece.composer, isBuiltIn = Piece.isBuiltIn piece, candidate = candidate }) analysis.candidates
 
                 Nothing ->
                     []
@@ -185,13 +206,13 @@ startNext session model =
                 next =
                     { model | upcoming = rest, position = model.position + 1 }
             in
-            case List.filter (\piece -> piece.id == slot.source.pieceId) session.data.pieces of
-                piece :: _ ->
+            case Session.findPiece slot.source.pieceId session of
+                Just piece ->
                     ( { next | run = Just (ExerciseRun.fresh session.now (Outcome.attemptKind model.request slot.role) id slot) }
-                    , Outgoing.buildExcerpt id piece.musicXml { firstMeasure = slot.source.candidate.segment.firstMeasure, lastMeasure = slot.source.candidate.segment.lastMeasure, adaptations = slot.adaptations }
+                    , Outgoing.buildExcerpt id piece { firstMeasure = slot.source.candidate.segment.firstMeasure, lastMeasure = slot.source.candidate.segment.lastMeasure, adaptations = slot.adaptations }
                     )
 
-                [] ->
+                Nothing ->
                     skip session next
 
         [] ->

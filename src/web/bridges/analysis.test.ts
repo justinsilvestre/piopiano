@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { createAnalysisBridge, extractFromXml } from "./analysis";
+import { createAnalysisBridge, extractFromXml, takeNext } from "./analysis";
 
 const littleStudy = readFileSync("e2e/fixtures/little-study.musicxml", "utf8");
 
@@ -30,7 +30,7 @@ describe("createAnalysisBridge", () => {
     bridge.handle({
       tag: "score/extract",
       pieceId: "p1",
-      musicXml: littleStudy,
+      score: { kind: "text", musicXml: littleStudy },
     });
     await waitUntil(() => messages.length > 0);
     expect(messages[0]).toMatchObject({
@@ -42,7 +42,11 @@ describe("createAnalysisBridge", () => {
   it("emits a failure for a broken score", async () => {
     const messages: unknown[] = [];
     const bridge = createAnalysisBridge((message) => messages.push(message));
-    bridge.handle({ tag: "score/extract", pieceId: "p2", musicXml: "<nope/>" });
+    bridge.handle({
+      tag: "score/extract",
+      pieceId: "p2",
+      score: { kind: "text", musicXml: "<nope/>" },
+    });
     await waitUntil(() => messages.length > 0);
     expect(messages[0]).toMatchObject({
       tag: "score/extractFailed",
@@ -53,6 +57,35 @@ describe("createAnalysisBridge", () => {
   it("does not handle other messages", () => {
     const bridge = createAnalysisBridge(() => {});
     expect(bridge.handle({ tag: "playback/stop" })).toBe(false);
+  });
+});
+
+describe("takeNext", () => {
+  const builtIn = (pieceId: string) =>
+    ({
+      tag: "score/extract",
+      pieceId,
+      score: { kind: "builtIn", file: `${pieceId}.mxl` },
+    }) as const;
+  const own = (pieceId: string) =>
+    ({
+      tag: "score/extract",
+      pieceId,
+      score: { kind: "text", musicXml: "<score-partwise/>" },
+    }) as const;
+
+  it("takes a piece the user added before built-in pieces waiting ahead of it", () => {
+    expect(takeNext([builtIn("a"), builtIn("b"), own("c")])?.pieceId).toBe("c");
+  });
+
+  it("takes the first built-in piece when no piece of the user's waits", () => {
+    expect(takeNext([builtIn("a"), builtIn("b")])?.pieceId).toBe("a");
+  });
+
+  it("removes the request it takes", () => {
+    const waiting = [builtIn("a"), own("c")];
+    takeNext(waiting);
+    expect(waiting.map((request) => request.pieceId)).toEqual(["a"]);
   });
 });
 

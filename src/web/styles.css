@@ -356,6 +356,30 @@ label.checkbox {
   font-size: 0.8rem;
 }
 
+.built-in-pieces {
+  margin-top: 24px;
+}
+
+.built-in-pieces h2 {
+  margin-bottom: 4px;
+  font-size: 1.1rem;
+}
+
+.built-in-note,
+.built-in-tag,
+.piece-edition {
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+
+.built-in-note {
+  margin: 0 0 12px;
+}
+
+.piece-edition {
+  margin: 2px 0;
+}
+
 .details-form {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));

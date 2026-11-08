@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./without-built-ins";
 
 test("a starting level and a daily set size chosen on the sight-reading home are kept after a reload", async ({
   page,

@@ -349,7 +349,7 @@ historyEntry : Session -> Summary.Entry -> Html Msg
 historyEntry session { exercise, attempt } =
     Html.li []
         [ Html.button [ Attr.class "exercise-entry", Events.onClick (BeginPressed (ViewAttempt attempt.id)) ]
-            [ Html.span [ Attr.class "piece-title" ] [ Html.text (Summary.sourceText session.data.pieces exercise) ]
+            [ Html.span [ Attr.class "piece-title" ] [ Html.text (Summary.sourceText (Session.pieces session) exercise) ]
             , Html.span [ Attr.class "piece-composer" ]
                 [ Html.text (String.join " · " (Format.date session.zone attempt.startedAt :: kindNote attempt.kind ++ [ scoresText attempt ])) ]
             , if List.isEmpty exercise.adaptations then

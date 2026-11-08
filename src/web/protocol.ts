@@ -8,6 +8,7 @@ import type { Step } from "./score-steps";
 
 export type StoreName =
   | "pieces"
+  | "builtInChoices"
   | "sections"
   | "attempts"
   | "exercises"
@@ -24,6 +25,14 @@ export type ScheduledStep = {
 };
 /** A metronome click, at a time in seconds from the start of playback. */
 export type Click = { at: number; accented: boolean };
+
+/**
+ * A piece's score: the MusicXML of a piece the user added, or the file name of a built-in piece,
+ * which is fetched only when it is needed.
+ */
+export type ScoreSource =
+  | { kind: "text"; musicXml: string }
+  | { kind: "builtIn"; file: string };
 
 /** Either the built-in synthesizer or a MIDI output, written as "synth" or "midi:<id>". */
 export type OutputName = string;
@@ -54,6 +63,7 @@ export type Outgoing =
   | {
       tag: "storage/replaceAll";
       pieces: Record<string, unknown>[];
+      builtInChoices: Record<string, unknown>[];
       sections: Record<string, unknown>[];
       attempts: Record<string, unknown>[];
       exercises: Record<string, unknown>[];
@@ -77,14 +87,16 @@ export type Outgoing =
   | { tag: "files/pickBundle" }
   | { tag: "files/download"; name: string; text: string }
   | { tag: "files/readDeclarations"; pieceId: string; musicXml: string }
-  | { tag: "score/extract"; pieceId: string; musicXml: string }
+  | { tag: "score/extract"; pieceId: string; score: ScoreSource }
+  | { tag: "builtIn/list" }
+  | { tag: "builtIn/load"; pieceId: string; file: string }
   | { tag: "assistant/listModels"; server: AssistantServer }
   | ChatRequest
   /** Builds a sight-reading excerpt. Measures are written positions in the part, from 0, inclusive. */
   | {
       tag: "excerpt/build";
       requestId: string;
-      musicXml: string;
+      score: ScoreSource;
       firstMeasure: number;
       lastMeasure: number;
       adaptations: Adaptation[];
@@ -131,6 +143,7 @@ export type Incoming =
   | {
       tag: "storage/loaded";
       pieces: unknown[];
+      builtInChoices: unknown[];
       sections: unknown[];
       attempts: unknown[];
       exercises: unknown[];
@@ -141,6 +154,11 @@ export type Incoming =
       assistantPassword: string | null;
     }
   | { tag: "storage/error"; message: string }
+  /** The entries of the built-in manifest, decoded in Elm. */
+  | { tag: "builtIn/listed"; entries: unknown[] }
+  | { tag: "builtIn/listFailed"; reason: string }
+  | { tag: "builtIn/loaded"; pieceId: string; musicXml: string }
+  | { tag: "builtIn/loadFailed"; pieceId: string; reason: string }
   | ({ tag: "midi/state" } & MidiState)
   | { tag: "midi/noteOn"; midi: number; velocity: number; at: number }
   | { tag: "midi/noteOff"; midi: number; at: number }

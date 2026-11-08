@@ -1,5 +1,5 @@
 import path from "node:path";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "./without-built-ins";
 
 const fixtures = ["little-rondo", "little-study", "first-reading"].map((name) =>
   path.join(import.meta.dirname, "fixtures", `${name}.musicxml`),
@@ -14,18 +14,23 @@ async function addFixtures(page: Page) {
   await expect.poll(() => storedAnalysisCount(page)).toBe(fixtures.length);
 }
 
-/** Pieces are analysed in the background; exercises can be chosen only from analysed pieces. */
+/**
+ * Pieces are analysed in the background; exercises can be chosen only from analysed pieces.
+ * Built-in pieces are analysed too, so only the analyses of the user's own pieces are counted.
+ */
 function storedAnalysisCount(page: Page): Promise<number> {
   return page.evaluate(
     () =>
       new Promise<number>((resolve) => {
         const opened = indexedDB.open("piopiano");
         opened.onsuccess = () => {
-          const counted = opened.result
-            .transaction("analyses")
-            .objectStore("analyses")
-            .count();
-          counted.onsuccess = () => resolve(counted.result);
+          const tx = opened.result.transaction(["pieces", "analyses"]);
+          const ids = tx.objectStore("pieces").getAllKeys();
+          const analysed = tx.objectStore("analyses").getAllKeys();
+          tx.oncomplete = () =>
+            resolve(
+              analysed.result.filter((id) => ids.result.includes(id)).length,
+            );
         };
       }),
   );

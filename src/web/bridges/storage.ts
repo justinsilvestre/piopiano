@@ -4,11 +4,12 @@ import type { Bridge, Emit, Outgoing, StoreName } from "../protocol";
 const DATABASE_NAME = "piopiano";
 const SETTINGS_KEY = "settings";
 const SIGHT_READING_KEY = "sightReading";
-const DATABASE_VERSION = 3;
+const DATABASE_VERSION = 4;
 /** The assistant's password is a record of its own, so that it never travels with the settings into a bundle. */
 const ASSISTANT_PASSWORD_KEY = "assistantPassword";
 const RECORD_STORES = [
   "pieces",
+  "builtInChoices",
   "sections",
   "attempts",
   "exercises",
@@ -53,6 +54,7 @@ async function dispatch(db: IDBPDatabase, message: Outgoing, emit: Emit) {
       return emit({
         tag: "storage/loaded",
         pieces: await db.getAll("pieces"),
+        builtInChoices: await db.getAll("builtInChoices"),
         sections: await db.getAll("sections"),
         attempts: await db.getAll("attempts"),
         exercises: await db.getAll("exercises"),

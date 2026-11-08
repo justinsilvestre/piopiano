@@ -1,13 +1,15 @@
-module Session exposing (Session, assistantStatus, attemptsForPiece, sectionsForPiece)
+module Session exposing (Session, assistantStatus, attemptsForPiece, findPiece, pieces, sectionsForPiece)
 
 {-| Everything the pages share: the user's data, the state of the instrument, the clock, and the
 progress of requests to the assistant. The assistant's password is kept here, outside the data, so
-that it never enters a bundle.
+that it never enters a bundle. So are the entries of the built-in pieces, which ship with the app.
 -}
 
 import Assistant.Status exposing (Status)
 import Bundle
 import Dict exposing (Dict)
+import Library.BuiltIn as BuiltIn
+import Library.Piece exposing (Piece)
 import Library.Section as Section exposing (Section)
 import Midi
 import Progress.Attempt exposing (Attempt)
@@ -24,7 +26,20 @@ type alias Session =
     , assistantPassword : Maybe String
     , assistant : Dict String Status
     , analyses : Dict String Analysis
+    , builtIns : List BuiltIn.Entry
     }
+
+
+{-| The user's own pieces followed by the built-in pieces.
+-}
+pieces : Session -> List Piece
+pieces session =
+    session.data.pieces ++ List.map (BuiltIn.toPiece session.data.builtInChoices) session.builtIns
+
+
+findPiece : String -> Session -> Maybe Piece
+findPiece id session =
+    List.filter (\piece -> piece.id == id) (pieces session) |> List.head
 
 
 sectionsForPiece : String -> Session -> List Section

@@ -8,6 +8,7 @@ import Html.Attributes as Attr
 import Html.Events as Events
 import Json.Decode as Decode
 import Json.Encode as Encode
+import Library.Piece exposing (Edition)
 import Library.Section as Section
 import Page.Piece as Piece exposing (Activity(..), Model, Msg(..), RangePick(..), ScoreState(..), SuggestionList(..))
 import Page.PieceHints as PieceHints
@@ -52,10 +53,26 @@ header session badge model =
         , Html.div [ Attr.class "piece-heading" ]
             [ Html.h1 [] [ Html.text model.piece.title ]
             , Html.p [ Attr.class "piece-composer" ] [ Html.text model.piece.composer ]
+            , editionLine model.piece.edition
             , pieceKeyLine model
             ]
         , InstrumentBadge.view BadgeMsg session.midi badge
         ]
+
+
+{-| Where a built-in piece's edition comes from, and under what license.
+-}
+editionLine : Maybe Edition -> Html Msg
+editionLine edition =
+    case edition of
+        Just { license, source } ->
+            Html.p [ Attr.class "piece-edition" ]
+                [ Html.a [ Attr.href source, Attr.target "_blank", Attr.rel "noopener" ] [ Html.text "Source of this edition" ]
+                , Html.text (" · " ++ license)
+                ]
+
+        Nothing ->
+            Html.text ""
 
 
 {-| The piece's key, and the means to choose another once the score has loaded.

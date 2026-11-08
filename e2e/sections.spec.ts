@@ -1,5 +1,5 @@
 import path from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./without-built-ins";
 
 const fixture = path.join(
   import.meta.dirname,

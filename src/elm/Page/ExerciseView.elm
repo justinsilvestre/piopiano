@@ -377,7 +377,7 @@ sourceLine : Session -> Run -> String
 sourceLine session run =
     let
         source =
-            Summary.sourceText session.data.pieces run.exercise
+            Summary.sourceText (Session.pieces session) run.exercise
     in
     case run.exercise.adaptations of
         [] ->
