@@ -33,6 +33,13 @@ export function createFilesBridge(emit: Emit): Bridge {
         case "files/download":
           download(message.name, message.text);
           return true;
+        case "files/readDeclarations":
+          emit({
+            tag: "files/declarations",
+            pieceId: message.pieceId,
+            declarations: readDeclarations(message.musicXml),
+          });
+          return true;
         default:
           return false;
       }

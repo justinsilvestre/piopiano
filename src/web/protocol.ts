@@ -16,11 +16,29 @@ export type Click = { at: number; accented: boolean };
 /** Either the built-in synthesizer or a MIDI output, written as "synth" or "midi:<id>". */
 export type OutputName = string;
 
+/** The user's language model server, with the credentials it asks for, if any. */
+export type AssistantServer = {
+  url: string;
+  username: string;
+  password: string;
+};
+
+export type ChatRequest = {
+  tag: "assistant/chat";
+  requestId: string;
+  server: AssistantServer;
+  model: string;
+  messages: { role: "system" | "user"; content: string }[];
+  format: unknown;
+  options: Record<string, unknown>;
+};
+
 export type Outgoing =
   | { tag: "storage/load" }
   | { tag: "storage/put"; store: StoreName; record: Record<string, unknown> }
   | { tag: "storage/delete"; store: StoreName; ids: string[] }
   | { tag: "storage/clear" }
+  | { tag: "storage/putAssistantPassword"; password: string | null }
   | {
       tag: "storage/replaceAll";
       pieces: Record<string, unknown>[];
@@ -42,7 +60,10 @@ export type Outgoing =
   | { tag: "playback/stop" }
   | { tag: "files/pickScores" }
   | { tag: "files/pickBundle" }
-  | { tag: "files/download"; name: string; text: string };
+  | { tag: "files/download"; name: string; text: string }
+  | { tag: "files/readDeclarations"; pieceId: string; musicXml: string }
+  | { tag: "assistant/listModels"; server: AssistantServer }
+  | ChatRequest;
 
 export type Device = { id: string; name: string };
 
@@ -88,6 +109,7 @@ export type Incoming =
       sections: unknown[];
       attempts: unknown[];
       settings: unknown | null;
+      assistantPassword: string | null;
     }
   | { tag: "storage/error"; message: string }
   | ({ tag: "midi/state" } & MidiState)
@@ -97,7 +119,13 @@ export type Incoming =
   | { tag: "playback/ended" }
   | { tag: "files/scores"; files: PickedScore[] }
   | { tag: "files/rejected"; name: string; reason: string }
-  | { tag: "files/bundle"; text: string };
+  | { tag: "files/bundle"; text: string }
+  | { tag: "files/declarations"; pieceId: string; declarations: Declarations }
+  | { tag: "assistant/connection"; status: "reachable"; models: string[] }
+  | { tag: "assistant/connection"; status: "unreachable"; reason: string }
+  | { tag: "assistant/connection"; status: "refused" }
+  | { tag: "assistant/reply"; requestId: string; content: string }
+  | { tag: "assistant/failed"; requestId: string; reason: string };
 
 export type ElmApp = {
   ports: {

@@ -3,6 +3,8 @@ import type { Bridge, Emit, Outgoing, StoreName } from "../protocol";
 
 const DATABASE_NAME = "piopiano";
 const SETTINGS_KEY = "settings";
+/** The assistant's password is a record of its own, so that it never travels with the settings into a bundle. */
+const ASSISTANT_PASSWORD_KEY = "assistantPassword";
 const RECORD_STORES = [
   "pieces",
   "sections",
@@ -44,7 +46,13 @@ async function dispatch(db: IDBPDatabase, message: Outgoing, emit: Emit) {
         sections: await db.getAll("sections"),
         attempts: await db.getAll("attempts"),
         settings: (await db.get("settings", SETTINGS_KEY)) ?? null,
+        assistantPassword:
+          (await db.get("settings", ASSISTANT_PASSWORD_KEY)) ?? null,
       });
+    case "storage/putAssistantPassword":
+      return message.password === null
+        ? db.delete("settings", ASSISTANT_PASSWORD_KEY)
+        : db.put("settings", message.password, ASSISTANT_PASSWORD_KEY);
     case "storage/put":
       return message.store === "settings"
         ? db.put("settings", message.record, SETTINGS_KEY)
