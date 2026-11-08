@@ -11,6 +11,7 @@ import Dict exposing (Dict)
 import Library.Section as Section exposing (Section)
 import Midi
 import Progress.Attempt exposing (Attempt)
+import SightReading.Analysis exposing (Analysis)
 import Time
 
 
@@ -22,6 +23,7 @@ type alias Session =
     , heldKeys : List Int
     , assistantPassword : Maybe String
     , assistant : Dict String Status
+    , analyses : Dict String Analysis
     }
 
 

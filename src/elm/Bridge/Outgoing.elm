@@ -1,4 +1,4 @@
-module Bridge.Outgoing exposing (Store(..), askAssistant, clearStorage, deleteRecords, downloadFile, listAssistantModels, loadStorage, pickBundle, pickScores, playNotes, playSequence, putAssistantPassword, putRecord, readDeclarations, replaceAll, selectMidiInput, startPlayback, stopPlayback, stopSounds)
+module Bridge.Outgoing exposing (Store(..), askAssistant, clearStorage, deleteRecords, downloadFile, extractScore, listAssistantModels, loadStorage, pickBundle, pickScores, playNotes, playSequence, putAssistantPassword, putRecord, readDeclarations, replaceAll, selectMidiInput, startPlayback, stopPlayback, stopSounds)
 
 {-| Commands sent to the bridges. Each function builds one tagged message and sends it.
 -}
@@ -24,6 +24,7 @@ type Store
     | Attempts
     | Exercises
     | ExerciseAttempts
+    | Analyses
     | SightReadingStore
     | SettingsStore
 
@@ -128,6 +129,13 @@ readDeclarations piece =
     message "files/readDeclarations" [ ( "pieceId", Encode.string piece.id ), ( "musicXml", Encode.string piece.musicXml ) ]
 
 
+{-| Asks for the steps and measures of a stored score to be worked out without showing it.
+-}
+extractScore : Piece.Piece -> Cmd msg
+extractScore piece =
+    message "score/extract" [ ( "pieceId", Encode.string piece.id ), ( "musicXml", Encode.string piece.musicXml ) ]
+
+
 {-| Checks the connection to the assistant's server by listing its models.
 -}
 listAssistantModels : Assistant -> String -> Cmd msg
@@ -186,6 +194,9 @@ encodeStore store =
 
             ExerciseAttempts ->
                 "exerciseAttempts"
+
+            Analyses ->
+                "analyses"
 
             SightReadingStore ->
                 "sightReading"
