@@ -128,6 +128,8 @@ export type Incoming =
   | ({ tag: "midi/state" } & MidiState)
   | { tag: "midi/noteOn"; midi: number; velocity: number; at: number }
   | { tag: "midi/noteOff"; midi: number; at: number }
+  /** Playback has begun; `originMs` is the wall-clock time, as from `Date.now()`, at which its timeline starts. */
+  | { tag: "playback/started"; originMs: number }
   | { tag: "playback/position"; index: number }
   | { tag: "playback/ended" }
   | { tag: "files/scores"; files: PickedScore[] }
