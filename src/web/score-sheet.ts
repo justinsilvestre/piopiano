@@ -45,7 +45,10 @@ type Step = {
 };
 /** The vertical extent of one line of music, in pixels from the top of the element. */
 type SystemBox = { top: number; bottom: number };
-type Marks = { correct: number[]; wrong: number | null };
+/** The keys to mark on one step's note heads. Any wrong key marks every head not played correctly. */
+type StepMarks = { correct: number[]; wrong: number[]; missed: number[] };
+/** Marks for the step under the cursor, and for earlier steps identified by their cursor index. */
+type Marks = StepMarks & { earlier?: (StepMarks & { index: number })[] };
 
 /**
  * `<score-sheet>` renders a MusicXML string with OpenSheetMusicDisplay and exposes the step model.
@@ -69,13 +72,15 @@ export class ScoreSheet extends HTMLElement {
   ];
 
   private xmlValue = "";
-  private marksValue: Marks = { correct: [], wrong: null };
+  private marksValue: Marks = { correct: [], wrong: [], missed: [] };
   private osmd: OpenSheetMusicDisplay | null = null;
   private container!: HTMLDivElement;
   private overlay!: HTMLDivElement;
   private cursorIndex = 0;
   private resizeTimer = 0;
   private painted = new Map<Element, string | null>();
+  /** The note heads at each cursor index the cursor has visited since the last render, by key. */
+  private headsByIndex = new Map<number, [number, Element][]>();
   private systemBoxes: SystemBox[] = [];
 
   set xml(value: string) {
@@ -184,6 +189,7 @@ export class ScoreSheet extends HTMLElement {
     if (!osmd) return;
     osmd.Zoom = this.integerAttribute("zoom", 100) / 100;
     osmd.render();
+    this.headsByIndex.clear();
     this.cursorIndex = 0;
     osmd.cursor.show();
     osmd.cursor.reset();
@@ -205,9 +211,11 @@ export class ScoreSheet extends HTMLElement {
       cursor.reset();
       this.cursorIndex = 0;
     }
+    this.rememberHeads(cursor);
     while (this.cursorIndex < index && !cursor.iterator.EndReached) {
       cursor.next();
       this.cursorIndex += 1;
+      this.rememberHeads(cursor);
     }
     cursor.update();
     this.paintMarks();
@@ -340,31 +348,46 @@ export class ScoreSheet extends HTMLElement {
     cursor.update();
   }
 
+  private rememberHeads(cursor: Cursor) {
+    if (this.headsByIndex.has(this.cursorIndex)) return;
+    try {
+      this.headsByIndex.set(
+        this.cursorIndex,
+        noteheadsByMidi(cursor.GNotesUnderCursor()),
+      );
+    } catch {
+      // A position without notes the renderer can report has nothing to mark.
+    }
+  }
+
   /**
-   * Colors the note heads under the cursor whose keys have been played correctly,
-   * and flashes the rest on a wrong note. Each head of a chord is colored on its own.
+   * Colors the note heads of the marked steps: those whose keys were played correctly, those that were missed,
+   * and on a wrong note the rest. Each head of a chord is colored on its own.
    */
   private paintMarks() {
-    const cursor = this.osmd?.cursor;
-    if (!cursor) return;
     for (const [element, fill] of this.painted) restoreFill(element, fill);
     this.painted.clear();
-    let notes: GraphicalNote[] = [];
-    try {
-      notes = cursor.GNotesUnderCursor();
-    } catch {
-      return;
-    }
-    for (const [midi, head] of noteheadsByMidi(notes)) {
-      if (this.marksValue.correct.includes(midi))
+    for (const earlier of this.marksValue.earlier ?? [])
+      this.paintStep(this.headsByIndex.get(earlier.index) ?? [], earlier);
+    this.paintStep(
+      this.headsByIndex.get(this.cursorIndex) ?? [],
+      this.marksValue,
+    );
+  }
+
+  private paintStep(heads: [number, Element][], marks: StepMarks) {
+    for (const [midi, head] of heads) {
+      if (marks.correct.includes(midi))
         this.paint(head, "var(--color-correct)");
-      else if (this.marksValue.wrong !== null)
-        this.paint(head, "var(--color-wrong)");
+      else if (marks.missed.includes(midi))
+        this.paint(head, "var(--color-missed)");
+      else if (marks.wrong.length > 0) this.paint(head, "var(--color-wrong)");
     }
   }
 
   private paint(element: Element, fill: string) {
-    this.painted.set(element, element.getAttribute("style"));
+    if (!this.painted.has(element))
+      this.painted.set(element, element.getAttribute("style"));
     (element as SVGElement).style.setProperty("--note-fill", fill);
     element.classList.add("note-marked");
   }
