@@ -11,6 +11,7 @@ import SightReading.Detect as Detect
 import SightReading.DetectPitch as DetectPitch
 import SightReading.DetectRhythm as DetectRhythm
 import SightReading.DetectTexture as DetectTexture
+import SightReading.DetectTiming as DetectTiming
 
 
 {-| A pattern of the catalog. `id` is stable and never renamed once shipped.
@@ -195,16 +196,23 @@ otherDetectorFor id =
         "leger-lines" ->
             DetectPitch.legerLines
 
+        "four-part-chords" ->
+            DetectTexture.fourPartChords
+
+        "spread-chords" ->
+            DetectTexture.spreadChords
+
+        "syncopation" ->
+            DetectTiming.syncopation
+
+        "tempo-changes" ->
+            DetectTiming.tempoChanges
+
+        "octave-sign" ->
+            DetectPitch.octaveSign
+
         _ ->
-            notYetDetected
-
-
-{-| Detects nothing. Stands in for the patterns the step model cannot show yet:
-four-part chords, syncopation, tempo changes, octave signs, and spread chords.
--}
-notYetDetected : List Step -> List NoteRef
-notYetDetected _ =
-    []
+            \_ -> []
 
 
 {-| The ids of the patterns that cover at least one note of an excerpt, in catalog order.

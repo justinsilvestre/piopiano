@@ -12,7 +12,7 @@ fullNote : String
 fullNote =
     """{ "midi": 61, "hand": "right", "duration": 0.375, "tiedFromPrevious": false,
          "spelling": { "letter": "D", "alter": -1 }, "voice": 5, "value": "quarter", "dots": 1,
-         "tuplet": 3, "articulations": ["staccato", "fermata"], "ornament": "trill" }"""
+         "tuplet": 3, "articulations": ["staccato", "fermata"], "ornament": "trill", "octaveShift": -1, "isSpread": true }"""
 
 
 plainNote : String
@@ -95,11 +95,17 @@ suite =
                 \_ -> Expect.equal (Just (Just 3)) (Maybe.map .tuplet firstNote)
             , test "reads the articulations" <|
                 \_ -> Expect.equal (Just [ Staccato, Fermata ]) (Maybe.map .articulations firstNote)
+            , test "reads the octave shift" <|
+                \_ -> Expect.equal (Just -1) (Maybe.map .octaveShift firstNote)
+            , test "reads the spread marking" <|
+                \_ -> Expect.equal (Just True) (Maybe.map .isSpread firstNote)
             , test "reads the ornament" <|
                 \_ -> Expect.equal (Just (Just Trill)) (Maybe.map .ornament firstNote)
             ]
         , describe "for a note with missing or unknown markings"
-            [ test "reads an absent tuplet as none" <|
+            [ test "reads an absent octave shift as none" <|
+                \_ -> Expect.equal (Just 0) (Maybe.map .octaveShift secondNote)
+            , test "reads an absent tuplet as none" <|
                 \_ -> Expect.equal (Just Nothing) (Maybe.map .tuplet secondNote)
             , test "reads an unknown value as another value" <|
                 \_ -> Expect.equal (Just OtherValue) (Maybe.map .value secondNote)

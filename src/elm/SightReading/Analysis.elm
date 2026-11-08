@@ -42,7 +42,7 @@ type alias Candidate =
 -}
 version : Int
 version =
-    3
+    4
 
 
 {-| Every excerpt length, in measures, that any level allows.

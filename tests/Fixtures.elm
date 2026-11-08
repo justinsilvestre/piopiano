@@ -1,4 +1,4 @@
-module Fixtures exposing (articulated, chord, handRest, inTime, lasting, note, rest, resting, step, tied, valued)
+module Fixtures exposing (articulated, chord, handRest, inTime, lasting, note, rest, resting, shifted, spread, step, tied, valued, withTempo)
 
 {-| Small builders for steps and notes used across tests.
 Unless a builder says otherwise, steps are in 4/4 under treble and bass clefs,
@@ -80,6 +80,8 @@ lasting wholeNotes hand midi =
     , tuplet = Nothing
     , articulations = []
     , ornament = Nothing
+    , octaveShift = 0
+    , isSpread = False
     }
 
 
@@ -110,6 +112,31 @@ tied hand midi =
             note hand midi
     in
     { plain | tiedFromPrevious = True }
+
+
+{-| A note under an octave sign that moves it the given number of octaves.
+-}
+shifted : Int -> Hand -> Int -> Note
+shifted octaves hand midi =
+    let
+        plain =
+            note hand midi
+    in
+    { plain | octaveShift = octaves }
+
+
+{-| A chord marked to be played quickly from the bottom up.
+-}
+spread : Hand -> List Int -> List Note
+spread hand =
+    List.map (\midi -> note hand midi |> (\plain -> { plain | isSpread = True }))
+
+
+{-| Gives a step the tempo in effect, in quarter notes per minute.
+-}
+withTempo : Float -> Step -> Step
+withTempo bpm given =
+    { given | bpm = bpm }
 
 
 chord : Hand -> List Int -> List Note

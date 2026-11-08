@@ -1,4 +1,4 @@
-module SightReading.DetectPitch exposing (accidentals, chromaticNotes, fiveFingerPosition, leaps, legerLines, outsideFiveFingerPosition)
+module SightReading.DetectPitch exposing (accidentals, chromaticNotes, fiveFingerPosition, leaps, legerLines, octaveSign, outsideFiveFingerPosition)
 
 {-| Detectors for written accidentals and for the range a hand covers.
 Each returns the notes a pattern covers in an excerpt, or an empty list when the pattern is absent.
@@ -15,6 +15,13 @@ import SightReading.Detect as Detect exposing (NoteRef, Struck)
 fifth : Int
 fifth =
     7
+
+
+{-| The struck notes under an 8va or 8vb sign.
+-}
+octaveSign : List Step -> List NoteRef
+octaveSign =
+    Detect.struckWhere (\each -> each.note.octaveShift /= 0)
 
 
 {-| The struck notes whose written sharp or flat differs from what the key signature gives their letter.
