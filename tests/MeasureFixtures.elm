@@ -1,6 +1,6 @@
-module MeasureFixtures exposing (Bar, Struck, bar, chords, measuresOf, stepsOf, transposed, withBarline, withFifths)
+module MeasureFixtures exposing (Bar, Struck, asPickup, bar, chords, measuresOf, stepsOf, transposed, withBarline, withFifths, withRepeatEnd, withRepeatStart, withTime)
 
-{-| Builds pieces in 4/4 for tests from written measures, each a list of notes struck on quarter-note beats.
+{-| Builds pieces for tests, in 4/4 unless a measure says otherwise, from written measures, each a list of notes struck on quarter-note beats.
 -}
 
 import Fixtures
@@ -81,24 +81,70 @@ withFifths fifths given =
     { given | measure = { measure | keySignature = { fifths = fifths, mode = Nothing } } }
 
 
+{-| Gives a measure another time signature and the full length it implies.
+-}
+withTime : Int -> Int -> Bar -> Bar
+withTime beats beatType given =
+    let
+        measure =
+            given.measure
+    in
+    { given | measure = { measure | timeSignature = { beats = beats, beatType = beatType }, length = toFloat beats / toFloat beatType } }
+
+
+{-| Shortens a measure to the given number of quarter-note beats, as a pickup is.
+-}
+asPickup : Int -> Bar -> Bar
+asPickup beats given =
+    let
+        measure =
+            given.measure
+    in
+    { given | measure = { measure | length = toFloat beats / 4 } }
+
+
+withRepeatStart : Bar -> Bar
+withRepeatStart given =
+    let
+        measure =
+            given.measure
+    in
+    { given | measure = { measure | startsRepeat = True } }
+
+
+withRepeatEnd : Bar -> Bar
+withRepeatEnd given =
+    let
+        measure =
+            given.measure
+    in
+    { given | measure = { measure | endsRepeat = True } }
+
+
 transposed : Int -> Bar -> Bar
 transposed shift given =
     { given | notes = List.map (\struck -> { struck | midis = List.map ((+) shift) struck.midis }) given.notes }
 
 
+{-| The measures numbered in order, each starting where the one before it ends.
+-}
 measuresOf : List Bar -> List Measure
 measuresOf bars =
-    List.indexedMap (\index given -> placed index given.measure) bars
+    let
+        starts =
+            List.Extra.scanl (\given start -> start + given.measure.length) 0 bars
+    in
+    List.map3 (\index start given -> placed index start given.measure) (List.range 0 (List.length bars - 1)) starts bars
 
 
-placed : Int -> Measure -> Measure
-placed index measure =
-    { measure | index = index, number = index + 1, start = toFloat index }
+placed : Int -> Float -> Measure -> Measure
+placed index start measure =
+    { measure | index = index, number = index + 1, start = start }
 
 
 stepsOf : List Bar -> List Step
 stepsOf bars =
-    List.indexedMap (\index given -> stepsInMeasure (placed index given.measure) given.notes) bars
+    List.map2 (\measure given -> stepsInMeasure measure given.notes) (measuresOf bars) bars
         |> List.concat
         |> List.indexedMap (\position step -> { step | index = position })
 
