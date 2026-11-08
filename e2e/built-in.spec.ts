@@ -8,6 +8,28 @@ const fixture = path.join(
 );
 const minuet = "Minuet in G major, BWV Anh. 114";
 
+/**
+ * The short built-in pieces these tests ship, unless the first launch is being measured.
+ * Analysing all of them in the background would hold up the page and the tests running alongside.
+ */
+const SHIPPED_IN_TESTS = [
+  "bach-minuet-in-g-bwv-anh-114",
+  "chopin-prelude-op28-7",
+  "chopin-prelude-op28-20",
+];
+
+test.beforeEach(async ({ page }) => {
+  if (process.env.MEASURE_BUILT_INS) return;
+  await page.route("**/built-in/manifest.json", async (route) => {
+    const response = await route.fetch();
+    const entries: { id: string }[] = await response.json();
+    await route.fulfill({
+      response,
+      json: entries.filter((entry) => SHIPPED_IN_TESTS.includes(entry.id)),
+    });
+  });
+});
+
 async function addFixture(page: Page) {
   await page.goto("/");
   const chooser = page.waitForEvent("filechooser");
@@ -61,6 +83,25 @@ test("a built-in piece opens, renders, and names its edition's source and licens
     page.getByRole("link", { name: "Source of this edition" }),
   ).toHaveAttribute("href", /musetrainer/);
   await expect(page.locator(".piece-edition")).toContainText("Public domain");
+});
+
+test("a daily set limited to the user's own pieces says when too few of them fit", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .getByRole("link", { name: "Start sight-reading training" })
+    .click();
+  await page.getByRole("button", { name: /^Level 1\b/ }).click();
+  await page.getByRole("button", { name: "Options" }).click();
+  await page
+    .getByRole("group", { name: "Sources" })
+    .getByRole("button", { name: "Own pieces only" })
+    .click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(
+    page.getByText(/Too few passages from your own pieces/),
+  ).toBeVisible();
 });
 
 /**

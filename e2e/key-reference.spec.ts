@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { expect, type Page, test } from "@playwright/test";
 import references from "./key-reference.json" with { type: "json" };
+import { expect, type Page, test } from "./without-built-ins";
 
 /**
  * Checks the key the app works out for each score in a local reference set against its known key.

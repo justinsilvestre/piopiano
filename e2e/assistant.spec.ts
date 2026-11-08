@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "./without-built-ins";
 
 /** A fake assistant server is reached through the development proxy's path, which these tests intercept. */
 const SERVER_PATH = "/ollama";
