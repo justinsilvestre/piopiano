@@ -467,11 +467,14 @@ handleEvent event model =
         Incoming.MidiNoteOff midi at ->
             keyReleased (Timed at) midi model
 
+        Incoming.PlaybackStarted originMs ->
+            ( mapPiece (Page.Piece.onPlaybackStarted originMs) model, Cmd.none )
+
         Incoming.PlaybackPosition index ->
             ( mapPiece (Page.Piece.onPlaybackPosition index) model, Cmd.none )
 
         Incoming.PlaybackEnded ->
-            ( mapPiece (Page.Piece.onPlaybackEnded model.session) model, Cmd.none )
+            withPiece (Page.Piece.onPlaybackEnded model.session) model
 
         Incoming.ScoresPicked scores ->
             addPieces scores model
