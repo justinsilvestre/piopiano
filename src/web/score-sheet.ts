@@ -2,23 +2,13 @@ import {
   type Cursor,
   type GraphicalMeasure,
   type GraphicalNote,
-  MusicPartManagerIterator,
-  type Note,
   OpenSheetMusicDisplay,
-  type VoiceEntry,
 } from "opensheetmusicdisplay";
-import { pianoStaffIds } from "./piano-staves";
-import {
-  extractMeasures,
-  type KeySignature,
-  keySignatureOf,
-} from "./score-measures";
+import { extractMeasures } from "./score-measures";
+import { extractSteps, firstStaffIndexOf, midiOf } from "./score-steps";
 
 /** OSMD lays out in its own units; the SVG drawer uses ten pixels per unit before zoom. */
 const PIXELS_PER_UNIT = 10;
-/** OSMD counts octaves from a different origin than MIDI does. */
-const MIDI_OFFSET = 12;
-const DEFAULT_BPM = 120;
 const CURSOR_COLORS: Record<string, string> = {
   idle: "#2f6fcf",
   waiting: "#2f6fcf",
@@ -26,23 +16,6 @@ const CURSOR_COLORS: Record<string, string> = {
   wrong: "#d13c3c",
 };
 
-type StepNote = {
-  midi: number;
-  hand: "right" | "left";
-  duration: number;
-  tiedFromPrevious: boolean;
-};
-type Step = {
-  index: number;
-  measureIndex: number;
-  measureNumber: number;
-  timestamp: number;
-  measureStart: number;
-  beatLength: number;
-  bpm: number;
-  keySignature: KeySignature;
-  notes: StepNote[];
-};
 /** The vertical extent of one line of music, in pixels from the top of the element. */
 type SystemBox = { top: number; bottom: number };
 type Marks = { correct: number[]; wrong: number | null };
@@ -153,7 +126,10 @@ export class ScoreSheet extends HTMLElement {
         this.osmd = osmd;
         this.render();
         const steps = extractSteps(osmd);
-        const measures = extractMeasures(osmd.Sheet, firstStaffIndexOf(osmd));
+        const measures = extractMeasures(
+          osmd.Sheet,
+          firstStaffIndexOf(osmd.Sheet),
+        );
         const numbers = osmd.Sheet.SourceMeasures.map(
           (measure) => measure.MeasureNumber,
         );
@@ -480,92 +456,6 @@ function horizontalExtent(measures: GraphicalMeasure[]) {
       measure.PositionAndShape.Size.width,
   );
   return { left: Math.min(...lefts), right: Math.max(...rights) };
-}
-
-function midiOf(note: Note): number | null {
-  if (note.isRest() || !note.Pitch) return null;
-  return note.halfTone + MIDI_OFFSET;
-}
-
-/**
- * Walks the sheet in performance order and records, for each cursor position, the notes that begin there.
- * Only the piano's notes are kept (see `pianoStaffIds`); its first staff is the right hand and the others the left.
- */
-export function extractSteps(osmd: OpenSheetMusicDisplay): Step[] {
-  const sheet = osmd.Sheet;
-  const pianoStaves = pianoStaffIds(
-    sheet.Instruments.map((instrument) => ({
-      name: instrument.Name,
-      staffIds: instrument.Staves.map((staff) => staff.idInMusicSheet),
-    })),
-  );
-  const rightStaffId = pianoStaves[0];
-  const staffIds = new Set(pianoStaves);
-  const firstStaffIndex = firstStaffIndexOf(osmd);
-  const measureIndexes = new Map(
-    sheet.SourceMeasures.map((measure, position) => [measure, position]),
-  );
-  const iterator = new MusicPartManagerIterator(sheet);
-  const steps: Step[] = [];
-  let index = 0;
-  let keySignature: KeySignature = { fifths: 0, mode: null };
-  while (!iterator.EndReached) {
-    const bpm =
-      iterator.CurrentBpm > 0
-        ? iterator.CurrentBpm
-        : sheet.DefaultStartTempoInBpm || DEFAULT_BPM;
-    const measure = iterator.CurrentMeasure;
-    const keyInstruction = measure.getKeyInstruction(firstStaffIndex);
-    if (keyInstruction) keySignature = keySignatureOf(keyInstruction);
-    steps.push({
-      index,
-      measureIndex: measureIndexes.get(measure) ?? -1,
-      measureNumber: measure.MeasureNumber,
-      timestamp: iterator.currentTimeStamp.RealValue,
-      measureStart: measure.AbsoluteTimestamp.RealValue,
-      beatLength: 1 / (measure.ActiveTimeSignature?.Denominator || 4),
-      bpm,
-      keySignature,
-      notes: iterator.CurrentVoiceEntries.flatMap((entry) =>
-        notesOf(entry, staffIds, rightStaffId),
-      ),
-    });
-    iterator.moveToNext();
-    index += 1;
-  }
-  return steps;
-}
-
-/** The position among all the sheet's staves of the first instrument's first staff, which is the right hand's. */
-function firstStaffIndexOf(osmd: OpenSheetMusicDisplay): number {
-  const sheet = osmd.Sheet;
-  const firstStaff = sheet.Instruments[0]?.Staves[0];
-  return firstStaff ? sheet.Staves.indexOf(firstStaff) : -1;
-}
-
-function notesOf(
-  entry: VoiceEntry,
-  staffIds: Set<number>,
-  rightStaffId: number | undefined,
-): StepNote[] {
-  if (entry.IsGrace) return [];
-  const staffId = entry.ParentSourceStaffEntry?.ParentStaff?.idInMusicSheet;
-  if (staffId === undefined || !staffIds.has(staffId)) return [];
-  const notes: StepNote[] = [];
-  for (const note of entry.Notes) {
-    const midi = midiOf(note);
-    if (midi === null) continue;
-    const tie = note.NoteTie;
-    const isTieStart = Boolean(tie && tie.StartNote === note);
-    notes.push({
-      midi,
-      hand: staffId === rightStaffId ? "right" : "left",
-      duration:
-        isTieStart && tie ? tie.Duration.RealValue : note.Length.RealValue,
-      tiedFromPrevious: Boolean(tie) && !isTieStart,
-    });
-  }
-  return notes;
 }
 
 customElements.define("score-sheet", ScoreSheet);
