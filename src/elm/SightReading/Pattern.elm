@@ -46,8 +46,21 @@ type alias NoteRef =
 {-| The notes a pattern covers in an excerpt, in step order; empty when the pattern is absent or its id is unknown.
 -}
 covers : String -> List Step -> List NoteRef
-covers id =
-    detectorFor id >> Detect.unique
+covers id steps =
+    case detectorFor id of
+        EachStruck isCovered ->
+            Detect.unique (Detect.struckWhere isCovered steps)
+
+        Notes detect ->
+            Detect.unique (detect steps)
+
+
+{-| How a pattern is found: by a test on each struck note, or by looking at the excerpt as a whole.
+Testing each note lets `present` list the struck notes once for all such patterns.
+-}
+type Detector
+    = EachStruck (Detect.Struck -> Bool)
+    | Notes (List Step -> List NoteRef)
 
 
 {-| The id of the pattern for a key signature with the given number of sharps (positive) or flats (negative), if the catalog has one.
@@ -57,171 +70,185 @@ keySignaturePatternId fifths =
     List.Extra.find (\( count, _ ) -> count == fifths) keySignaturePatternIds |> Maybe.map Tuple.second
 
 
-detectorFor : String -> List Step -> List NoteRef
+detectorFor : String -> Detector
 detectorFor id =
     case List.Extra.find (\( _, keyId ) -> keyId == id) keySignaturePatternIds of
         Just ( fifths, _ ) ->
-            DetectRhythm.fifths fifths
+            EachStruck (DetectRhythm.isInKeySignature fifths)
 
         Nothing ->
             otherDetectorFor id
 
 
-otherDetectorFor : String -> List Step -> List NoteRef
+otherDetectorFor : String -> Detector
 otherDetectorFor id =
     case id of
         "time-4-4" ->
-            DetectRhythm.time 4 4
+            EachStruck (DetectRhythm.isInTime 4 4)
 
         "time-3-4" ->
-            DetectRhythm.time 3 4
+            EachStruck (DetectRhythm.isInTime 3 4)
 
         "time-2-4" ->
-            DetectRhythm.time 2 4
+            EachStruck (DetectRhythm.isInTime 2 4)
 
         "time-3-8" ->
-            DetectRhythm.time 3 8
+            EachStruck (DetectRhythm.isInTime 3 8)
 
         "time-6-8" ->
-            DetectRhythm.time 6 8
+            EachStruck (DetectRhythm.isInTime 6 8)
 
         "time-9-8" ->
-            DetectRhythm.time 9 8
+            EachStruck (DetectRhythm.isInTime 9 8)
 
         "time-5-8" ->
-            DetectRhythm.time 5 8
+            EachStruck (DetectRhythm.isInTime 5 8)
 
         "time-5-4" ->
-            DetectRhythm.time 5 4
+            EachStruck (DetectRhythm.isInTime 5 4)
 
         "time-7-8" ->
-            DetectRhythm.time 7 8
+            EachStruck (DetectRhythm.isInTime 7 8)
 
         "time-7-4" ->
-            DetectRhythm.time 7 4
+            EachStruck (DetectRhythm.isInTime 7 4)
 
         "time-12-8" ->
-            DetectRhythm.time 12 8
+            EachStruck (DetectRhythm.isInTime 12 8)
 
         "whole-notes" ->
-            DetectRhythm.noteValue Whole 0
+            EachStruck (DetectRhythm.hasValue Whole 0)
 
         "half-notes" ->
-            DetectRhythm.noteValue Half 0
+            EachStruck (DetectRhythm.hasValue Half 0)
 
         "dotted-half-notes" ->
-            DetectRhythm.noteValue Half 1
+            EachStruck (DetectRhythm.hasValue Half 1)
 
         "quarter-notes" ->
-            DetectRhythm.noteValue Quarter 0
+            EachStruck (DetectRhythm.hasValue Quarter 0)
 
         "eighth-notes" ->
-            DetectRhythm.noteValue Eighth 0
+            EachStruck (DetectRhythm.hasValue Eighth 0)
 
         "sixteenth-notes" ->
-            DetectRhythm.noteValue Sixteenth 0
+            EachStruck (DetectRhythm.hasValue Sixteenth 0)
 
         "dotted-quarter-eighth" ->
-            DetectRhythm.dottedPair Quarter Eighth
+            Notes (DetectRhythm.dottedPair Quarter Eighth)
 
         "dotted-eighth-sixteenth" ->
-            DetectRhythm.dottedPair Eighth Sixteenth
+            Notes (DetectRhythm.dottedPair Eighth Sixteenth)
 
         "ties" ->
-            DetectRhythm.tied
+            Notes DetectRhythm.tied
 
         "triplets" ->
-            DetectRhythm.triplets
+            EachStruck DetectRhythm.isInTriplet
 
         "whole-measure-rests" ->
-            DetectRhythm.rests .wholeMeasure
+            Notes (DetectRhythm.rests .wholeMeasure)
 
         "half-rests" ->
-            DetectRhythm.rests (\rest -> rest.value == Half && not rest.wholeMeasure)
+            Notes (DetectRhythm.rests (\rest -> rest.value == Half && not rest.wholeMeasure))
 
         "quarter-rests" ->
-            DetectRhythm.rests (\rest -> rest.value == Quarter && not rest.wholeMeasure)
+            Notes (DetectRhythm.rests (\rest -> rest.value == Quarter && not rest.wholeMeasure))
 
         "eighth-rests" ->
-            DetectRhythm.rests (\rest -> rest.value == Eighth && not rest.wholeMeasure)
+            Notes (DetectRhythm.rests (\rest -> rest.value == Eighth && not rest.wholeMeasure))
 
         "staccato" ->
-            DetectRhythm.articulation Staccato
+            EachStruck (DetectRhythm.hasArticulation Staccato)
 
         "accents" ->
-            DetectRhythm.articulation Accent
+            EachStruck (DetectRhythm.hasArticulation Accent)
 
         "fermata" ->
-            DetectRhythm.articulation Fermata
+            EachStruck (DetectRhythm.hasArticulation Fermata)
 
         "tenuto" ->
-            DetectRhythm.articulation Tenuto
+            EachStruck (DetectRhythm.hasArticulation Tenuto)
 
         "ornaments" ->
-            DetectRhythm.withOrnaments
+            EachStruck DetectRhythm.hasOrnament
 
         "pickup" ->
-            DetectTexture.pickup
+            Notes DetectTexture.pickup
 
         "hands-in-turn" ->
-            DetectTexture.handsInTurn
+            Notes DetectTexture.handsInTurn
 
         "hands-together" ->
-            DetectTexture.handsTogether
+            Notes DetectTexture.handsTogether
 
         "two-note-chords" ->
-            DetectTexture.chords (\count -> count == 2)
+            Notes (DetectTexture.chords (\count -> count == 2))
 
         "three-part-chords" ->
-            DetectTexture.chords (\count -> count >= 3)
+            Notes (DetectTexture.chords (\count -> count >= 3))
 
         "clef-changes" ->
-            DetectTexture.clefChanges
+            Notes DetectTexture.clefChanges
 
         "accidentals" ->
-            DetectPitch.accidentals
+            EachStruck DetectPitch.hasAccidental
 
         "chromatic-notes" ->
-            DetectPitch.chromaticNotes
+            Notes DetectPitch.chromaticNotes
 
         "five-finger-position" ->
-            DetectPitch.fiveFingerPosition
+            Notes DetectPitch.fiveFingerPosition
 
         "outside-five-finger-position" ->
-            DetectPitch.outsideFiveFingerPosition
+            Notes DetectPitch.outsideFiveFingerPosition
 
         "leaps-beyond-a-fifth" ->
-            DetectPitch.leaps
+            Notes DetectPitch.leaps
 
         "leger-lines" ->
-            DetectPitch.legerLines
+            EachStruck DetectPitch.isOnLegerLines
 
         "four-part-chords" ->
-            DetectTexture.fourPartChords
+            EachStruck DetectTexture.isInFourPartStep
 
         "spread-chords" ->
-            DetectTexture.spreadChords
+            EachStruck DetectTexture.isSpread
 
         "syncopation" ->
-            DetectTiming.syncopation
+            EachStruck DetectTiming.isSyncopated
 
         "tempo-changes" ->
-            DetectTiming.tempoChanges
+            Notes DetectTiming.tempoChanges
 
         "octave-sign" ->
-            DetectPitch.octaveSign
+            EachStruck DetectPitch.isUnderOctaveSign
 
         _ ->
-            \_ -> []
+            Notes (\_ -> [])
 
 
 {-| The ids of the patterns that cover at least one note of an excerpt, in catalog order.
 -}
 present : List Step -> List String
 present steps =
+    let
+        struck =
+            Detect.struck steps
+    in
     catalog
-        |> List.filter (\pattern -> not (List.isEmpty (covers pattern.id steps)))
+        |> List.filter (\pattern -> isPresent struck steps (detectorFor pattern.id))
         |> List.map .id
+
+
+isPresent : List Detect.Struck -> List Step -> Detector -> Bool
+isPresent struck steps detector =
+    case detector of
+        EachStruck isCovered ->
+            List.any isCovered struck
+
+        Notes detect ->
+            not (List.isEmpty (detect steps))
 
 
 byId : String -> Maybe Pattern

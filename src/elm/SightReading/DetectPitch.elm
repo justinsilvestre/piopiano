@@ -1,7 +1,8 @@
-module SightReading.DetectPitch exposing (accidentals, chromaticNotes, fiveFingerPosition, leaps, legerLines, octaveSign, outsideFiveFingerPosition)
+module SightReading.DetectPitch exposing (chromaticNotes, fiveFingerPosition, hasAccidental, isOnLegerLines, isUnderOctaveSign, leaps, outsideFiveFingerPosition)
 
 {-| Detectors for written accidentals and for the range a hand covers.
-Each returns the notes a pattern covers in an excerpt, or an empty list when the pattern is absent.
+Each either returns the notes a pattern covers in an excerpt, or an empty list when the pattern is absent,
+or tells whether the pattern covers a struck note.
 -}
 
 import Score.Hand exposing (Hand(..))
@@ -17,20 +18,15 @@ fifth =
     7
 
 
-{-| The struck notes under an 8va or 8vb sign.
+{-| Whether a struck note is under an 8va or 8vb sign.
 -}
-octaveSign : List Step -> List NoteRef
-octaveSign =
-    Detect.struckWhere (\each -> each.note.octaveShift /= 0)
+isUnderOctaveSign : Struck -> Bool
+isUnderOctaveSign each =
+    each.note.octaveShift /= 0
 
 
-{-| The struck notes whose written sharp or flat differs from what the key signature gives their letter.
+{-| Whether a struck note's written sharp or flat differs from what the key signature gives its letter.
 -}
-accidentals : List Step -> List NoteRef
-accidentals =
-    Detect.struckWhere hasAccidental
-
-
 hasAccidental : Struck -> Bool
 hasAccidental each =
     each.note.spelling.alter /= keyAlter each.step.keySignature.fifths each.note.spelling.letter
@@ -72,15 +68,10 @@ resolvingRefs ( step, notes ) ( _, nextNotes ) =
         |> List.map (\note -> { stepIndex = step.index, midi = note.midi })
 
 
-{-| The struck notes written on leger lines: from the A above the treble staff upwards or below middle C in the treble staff,
+{-| Whether a struck note is written on leger lines: from the A above the treble staff upwards or below middle C in the treble staff,
 and from the E below the bass staff downwards or above middle C in the bass staff.
 Middle C itself does not count, since five-finger positions at the first levels start or end on it.
 -}
-legerLines : List Step -> List NoteRef
-legerLines =
-    Detect.struckWhere isOnLegerLines
-
-
 isOnLegerLines : Struck -> Bool
 isOnLegerLines { step, note } =
     case note.hand of

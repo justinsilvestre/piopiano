@@ -1,21 +1,17 @@
-module SightReading.DetectTiming exposing (syncopation, tempoChanges)
+module SightReading.DetectTiming exposing (isSyncopated, tempoChanges)
 
 {-| Detectors for patterns that depend on where notes fall in the beat and on the speed of the beat.
-Each returns the notes a pattern covers in an excerpt, or an empty list when the pattern is absent.
+Each either returns the notes a pattern covers in an excerpt, or an empty list when the pattern is absent,
+or tells whether the pattern covers a struck note.
 -}
 
 import Score.Step exposing (Step)
 import SightReading.Detect as Detect exposing (NoteRef, Struck)
 
 
-{-| The struck notes that begin off the beat and are held past the next beat.
+{-| Whether a struck note begins off the beat and is held past the next beat.
 Notes in tuplets are left out, since their off-beat positions are the tuplet's own.
 -}
-syncopation : List Step -> List NoteRef
-syncopation =
-    Detect.struckWhere isSyncopated
-
-
 isSyncopated : Struck -> Bool
 isSyncopated { step, note } =
     let

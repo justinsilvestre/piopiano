@@ -1,35 +1,36 @@
-module SightReading.DetectRhythm exposing (articulation, dottedPair, fifths, noteValue, rests, tied, time, triplets, withOrnaments)
+module SightReading.DetectRhythm exposing (dottedPair, hasArticulation, hasOrnament, hasValue, isInKeySignature, isInTime, isInTriplet, rests, tied)
 
 {-| Detectors for patterns of key and time signature, note values, rests, and markings on notes.
-Each returns the notes a pattern covers in an excerpt, or an empty list when the pattern is absent.
+Each either returns the notes a pattern covers in an excerpt, or an empty list when the pattern is absent,
+or tells whether the pattern covers a struck note.
 -}
 
 import Dict exposing (Dict)
 import Score.Hand exposing (Hand)
 import Score.Notation exposing (Articulation, NoteValue)
 import Score.Step exposing (Note, Rest, Step)
-import SightReading.Detect as Detect exposing (NoteRef)
+import SightReading.Detect as Detect exposing (NoteRef, Struck)
 
 
-{-| Every struck note while the key signature has the given number of sharps (positive) or flats (negative).
+{-| Whether a note is struck while the key signature has the given number of sharps (positive) or flats (negative).
 -}
-fifths : Int -> List Step -> List NoteRef
-fifths count =
-    Detect.struckWhere (\each -> each.step.keySignature.fifths == count)
+isInKeySignature : Int -> Struck -> Bool
+isInKeySignature count each =
+    each.step.keySignature.fifths == count
 
 
-{-| Every struck note while the given time signature is in effect, given as beats and the value of one beat.
+{-| Whether a note is struck while the given time signature is in effect, given as beats and the value of one beat.
 -}
-time : Int -> Int -> List Step -> List NoteRef
-time beats beatType =
-    Detect.struckWhere (\each -> each.step.timeSignature == { beats = beats, beatType = beatType })
+isInTime : Int -> Int -> Struck -> Bool
+isInTime beats beatType each =
+    each.step.timeSignature.beats == beats && each.step.timeSignature.beatType == beatType
 
 
-{-| The struck notes written with the given value and number of dots.
+{-| Whether a struck note is written with the given value and number of dots.
 -}
-noteValue : NoteValue -> Int -> List Step -> List NoteRef
-noteValue value dots =
-    Detect.struckWhere (\each -> isWritten value dots each.note)
+hasValue : NoteValue -> Int -> Struck -> Bool
+hasValue value dots each =
+    isWritten value dots each.note
 
 
 {-| A dotted note of the first value followed, in the same hand, by an undotted note of the second, as in a dotted quarter and an eighth.
@@ -120,23 +121,21 @@ firstStruckAfter index hand steps =
         |> Maybe.withDefault []
 
 
-{-| The struck notes carrying the given articulation.
+hasArticulation : Articulation -> Struck -> Bool
+hasArticulation marking each =
+    List.member marking each.note.articulations
+
+
+isInTriplet : Struck -> Bool
+isInTriplet each =
+    each.note.tuplet == Just 3
+
+
+{-| Whether a struck note has an ornament, or is preceded by grace notes.
 -}
-articulation : Articulation -> List Step -> List NoteRef
-articulation marking =
-    Detect.struckWhere (\each -> List.member marking each.note.articulations)
-
-
-triplets : List Step -> List NoteRef
-triplets =
-    Detect.struckWhere (\each -> each.note.tuplet == Just 3)
-
-
-{-| The struck notes with an ornament, or preceded by grace notes.
--}
-withOrnaments : List Step -> List NoteRef
-withOrnaments =
-    Detect.struckWhere (\each -> each.note.ornament /= Nothing)
+hasOrnament : Struck -> Bool
+hasOrnament each =
+    each.note.ornament /= Nothing
 
 
 isWritten : NoteValue -> Int -> Note -> Bool
