@@ -3,6 +3,7 @@ module Play.Engine exposing (Config, Engine, Event(..), Marks, Miss, NoteResult,
 {-| The scoring behind Play mode, where the cursor moves on at a steady tempo whatever the user plays.
 Each step is due at a time in seconds from the playback origin, the moment the count-in starts.
 A key struck close enough to a step's due time belongs to that step.
+When several steps are that close, the key belongs to the nearest one that still awaits that pitch, or else to the nearest one, where it is wrong.
 A required note of a step that was not struck by the time the step's window closes is missed.
 Steps are identified by their position in the list given to `start`.
 It knows nothing about MIDI devices, sound, or the screen.
@@ -124,7 +125,7 @@ noteOn seconds midi (Engine state) =
         ( Engine state, Ignored )
 
     else
-        case nearestOpenSlot seconds state of
+        case slotForStrike ( seconds, midi ) state of
             Just ( position, slot ) ->
                 strikeAt position slot ( seconds, midi ) state
 
@@ -234,15 +235,32 @@ openingTime state =
         |> Maybe.withDefault (1 / 0)
 
 
-{-| The step with required notes whose open window holds the given time and whose due time is nearest to it.
+{-| The step a key struck at the given time belongs to, among the steps with required notes whose open window holds that time.
+A step that requires the key and has not yet had it played is preferred, so that a correct note played early for a step is not taken as wrong at the step before.
+Otherwise the step whose due time is nearest is chosen.
 -}
-nearestOpenSlot : Float -> State -> Maybe ( Int, Slot )
-nearestOpenSlot seconds state =
-    Array.toIndexedList state.slots
-        |> List.drop state.closedCount
-        |> List.filter (\( _, slot ) -> hasRequiredNotes slot && abs (seconds - slot.due) <= state.config.matchWindow)
-        |> List.sortBy (\( _, slot ) -> abs (seconds - slot.due))
-        |> List.head
+slotForStrike : ( Float, Int ) -> State -> Maybe ( Int, Slot )
+slotForStrike ( seconds, midi ) state =
+    let
+        openSlots =
+            Array.toIndexedList state.slots
+                |> List.drop state.closedCount
+                |> List.filter (\( _, slot ) -> hasRequiredNotes slot && abs (seconds - slot.due) <= state.config.matchWindow)
+
+        awaitsKey ( _, slot ) =
+            List.any (\note -> note.midi == midi) slot.required && not (Dict.member midi slot.played)
+    in
+    case nearestTo seconds (List.filter awaitsKey openSlots) of
+        Just found ->
+            Just found
+
+        Nothing ->
+            nearestTo seconds openSlots
+
+
+nearestTo : Float -> List ( Int, Slot ) -> Maybe ( Int, Slot )
+nearestTo seconds =
+    List.sortBy (\( _, slot ) -> abs (seconds - slot.due)) >> List.head
 
 
 strikeAt : Int -> Slot -> ( Float, Int ) -> State -> ( Engine, Event )

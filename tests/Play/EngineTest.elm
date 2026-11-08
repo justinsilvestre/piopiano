@@ -75,6 +75,12 @@ suite =
                         |> eventOf 1.18 60
                         |> stepOf
                         |> Expect.equal (Just 1)
+            , test "nearer the preceding step, credits it to the step that requires it" <|
+                \_ ->
+                    startBoth [ ( step 0 0 [ note RightHand 60 ], 1.0 ), ( step 1 0.25 [ note RightHand 62 ], 1.3 ) ]
+                        |> eventOf 1.12 62
+                        |> stepOf
+                        |> Expect.equal (Just 1)
             , test "twice in one window, ignores the second strike" <|
                 \_ ->
                     startBoth twoSteps
