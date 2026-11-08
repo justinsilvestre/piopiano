@@ -1,0 +1,122 @@
+import { writeAttributesInEffect } from "./excerpt-attributes";
+import { keepOneHand, shiftOctaves } from "./excerpt-hands";
+import { removeOrnaments } from "./excerpt-ornaments";
+import { markPickup } from "./excerpt-pickup";
+import { writeTempoInEffect } from "./excerpt-tempo";
+import { thinChords } from "./excerpt-thin-chords";
+import { cutTiesAtEdges } from "./excerpt-ties";
+import { transposeMeasures } from "./excerpt-transpose";
+
+/** A change made to an excerpt so that it suits a learner's level. Measures and notes are never recomposed. */
+export type Adaptation =
+  | { kind: "transpose"; semitones: number; targetFifths: number }
+  | { kind: "oneHand"; hand: "right" | "left" }
+  | { kind: "octaveShift"; hand: "right" | "left"; octaves: number }
+  | { kind: "thinChords" }
+  | { kind: "removeOrnaments" };
+
+/** Measures by written position in the part (0-based, inclusive), and the adaptations to apply to them. */
+export type ExcerptRequest = {
+  firstMeasure: number;
+  lastMeasure: number;
+  adaptations: Adaptation[];
+};
+
+/** Starts the document, since the serializer leaves it out and OpenSheetMusicDisplay takes a string without it for a URL. */
+const XML_DECLARATION = '<?xml version="1.0" encoding="UTF-8"?>\n';
+
+const SCORE_HEADER_SELECTORS = [
+  ":scope > work",
+  ":scope > movement-number",
+  ":scope > movement-title",
+  ":scope > identification > creator",
+  ":scope > identification > rights",
+  ":scope > credit",
+  ":scope > defaults > page-layout",
+  ":scope > defaults > system-layout",
+];
+
+/**
+ * Builds a `score-partwise` document holding only the piano part and only the requested measures, written as a piece of its own:
+ * renumbered from 1 (or from 0 after a pickup), with the clefs, key, time, and tempo in effect stated at its start, and with no title or credits.
+ * Throws a `RangeError` when the measures are not in the score.
+ */
+export function buildExcerpt(
+  musicXml: string,
+  excerpt: ExcerptRequest,
+): string {
+  const doc = new DOMParser().parseFromString(musicXml, "application/xml");
+  const part = keepPianoPartOnly(doc.documentElement);
+  removeAll(doc.documentElement, SCORE_HEADER_SELECTORS);
+  const measures = cutMeasures(part, excerpt);
+  adaptMeasures(measures, excerpt.adaptations);
+  return XML_DECLARATION + new XMLSerializer().serializeToString(doc);
+}
+
+function cutMeasures(
+  part: Element,
+  { firstMeasure, lastMeasure }: ExcerptRequest,
+) {
+  const all = [...part.querySelectorAll(":scope > measure")];
+  const first = all[firstMeasure];
+  const last = all[lastMeasure];
+  if (!first || !last || lastMeasure < firstMeasure)
+    throw new RangeError(
+      `No measures ${firstMeasure}..${lastMeasure} in a part of ${all.length}`,
+    );
+  const earlier = all.slice(0, firstMeasure);
+  const kept = all.slice(firstMeasure, lastMeasure + 1);
+  const state = writeAttributesInEffect(earlier, first);
+  writeTempoInEffect(earlier, first);
+  for (const measure of all) if (!kept.includes(measure)) measure.remove();
+  for (const measure of kept) removeAll(measure, [":scope > print"]);
+  cutTiesAtEdges(first, last);
+  numberMeasures(kept, markPickup(first, state));
+  return kept;
+}
+
+function numberMeasures(measures: Element[], hasPickup: boolean) {
+  measures.forEach((measure, position) => {
+    measure.setAttribute("number", String(hasPickup ? position : position + 1));
+  });
+}
+
+/** Applies the adaptations in a fixed order, so that those that look at staff numbers run before one hand is removed. */
+function adaptMeasures(measures: Element[], adaptations: Adaptation[]) {
+  for (const adaptation of adaptations)
+    if (adaptation.kind === "removeOrnaments") removeOrnaments(measures);
+  for (const adaptation of adaptations)
+    if (adaptation.kind === "thinChords") thinChords(measures);
+  for (const adaptation of adaptations) {
+    if (adaptation.kind === "octaveShift")
+      shiftOctaves(measures, adaptation.hand, adaptation.octaves);
+    if (adaptation.kind === "transpose")
+      transposeMeasures(
+        measures,
+        adaptation.semitones,
+        adaptation.targetFifths,
+      );
+  }
+  for (const adaptation of adaptations)
+    if (adaptation.kind === "oneHand") keepOneHand(measures, adaptation.hand);
+}
+
+/**
+ * Removes every part but the first, which the app treats as the piano, and returns it.
+ * A piano written as two single-staff parts is not merged; only its upper part is kept.
+ */
+function keepPianoPartOnly(root: Element): Element {
+  const part = root.querySelector(":scope > part");
+  if (!part) throw new RangeError("The score has no parts");
+  const id = part.getAttribute("id");
+  for (const other of root.querySelectorAll(":scope > part"))
+    if (other !== part) other.remove();
+  for (const entry of root.querySelectorAll(":scope > part-list > *"))
+    if (entry.getAttribute("id") !== id) entry.remove();
+  return part;
+}
+
+function removeAll(root: Element, selectors: string[]) {
+  for (const element of root.querySelectorAll(selectors.join(", ")))
+    element.remove();
+}
