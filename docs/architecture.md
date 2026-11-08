@@ -13,7 +13,7 @@ This document records the technical shape of piopiano and the reasoning behind t
 
 ## Where the step model comes from
 
-The step model (the sequence of steps, each with its notes, hand, duration, and tempo) is derived from OSMD's parsed score rather than from a second MusicXML parser written in Elm.
+The step model is the sequence of steps in performance order. Each step carries its notes, and for each note the hand, the voice, the notated value and its duration, whether it is tied from an earlier step, and any grace-note, ornament, or articulation marks; each step also carries the tempo, time signature, key signature, and clefs in effect, and the rests that precede it. It is derived from OSMD's parsed score rather than from a second MusicXML parser written in Elm.
 
 Reasons:
 
@@ -26,14 +26,15 @@ The timeline is extracted when a piece is opened, not when it is added, so addin
 
 ## Elm application shape
 
-One `Browser.application` with URL routing (`/`, `/piece/:id`, `/settings`). The model holds the library, settings, instrument state, and the state of the currently open piece, if any.
+One `Browser.application` with URL routing (`/`, `/piece/:id`, `/settings`, `/sight-reading`, `/sight-reading/exercise`). The model holds the library, settings, instrument state, and the state of the currently open piece, if any.
 
 Modules are grouped by domain rather than by layer:
 
 - `Score.*`: the step model and operations on it (hand filtering, section slicing, playback scheduling, key finding).
 - `Practice.*`: the pure state machine for Practice mode. It receives steps and played notes and produces the next state and any effects (advance, flag wrong note, finished). It has no knowledge of MIDI, audio, or the DOM.
 - `Progress.*`: attempts, their storage shape, and mastery calculations.
-- `Library.*`, `Section.*`, `Settings.*`: the persistent user data and its JSON codecs.
+- `SightReading.*`: the pattern catalog and detectors, segmentation of a piece into candidate excerpts, selection of a daily set, standing, and level checks. Pure, like `Practice.*`; see the sight-reading section below.
+- `Library.*`, `Section.*`, `Settings.*`: the persistent user data and its JSON codecs. `Library.BuiltIn` lists the built-in pieces, which are shipped with the app rather than stored.
 - `Bundle.*`: the export/import format, built from the codecs above.
 - `Page.*`: views and update logic for each route.
 - `Ports.elm`: every port, in one place, each documented.
@@ -58,10 +59,25 @@ Persistent records, all with string ids (UUIDs) so that merging bundles from dif
 - `Section { id, pieceId, name, startMeasure, endMeasure, chosenKey, createdAt, updatedAt }`, where `chosenKey` in both is the key the user picked, or their choice of no key, and is absent when the app's own key is shown. Records from older bundles have no `chosenKey` and decode as absent.
 - `Attempt { id, pieceId, sectionId, mode, hands, tempoPercent, accuracy, wrongNotes, stepsPlayed, startedAt, durationMs }`
 - `Settings { soundOutput, preferredInputs, hearOwnNotes, appearance }`, where `preferredInputs` lists the names of MIDI inputs the user has chosen, most recent first. Names are used rather than ids because Web MIDI port ids are not guaranteed to stay the same between sessions or browsers.
+- `Exercise { id, pieceId, startMeasure, endMeasure, adaptations, level, patternIds, tempoBpm, musicXml, createdAt }`: one sight-reading excerpt. The excerpt's MusicXML is kept so that its history survives a deleted source piece.
+- `ExerciseAttempt { id, exerciseId, kind, notes, timing, flow, patternResults, tempoBpm, startedAt, durationMs }`, where `kind` is daily, extra, stretch, repeat, placement, or level check, and `patternResults` gives each pattern's correct and total note counts. Standing, streaks, and today's set are derived from these, as mastery is from attempts.
+- `SightReading { level, levelSetAt, dailyGoal, tempoPreference, sources, playOtherHand }`: the user's current level and options. The level is stored rather than derived because it is the user's decision as much as the app's.
 
-A bundle is `{ formatVersion, exportedAt, pieces, sections, attempts, settings }`. Import merges by id: a record with an id already present replaces it if newer, judged by `lastOpenedAt` for pieces and `updatedAt` for sections; attempts are merged as a set by id.
+Built-in pieces are not records in storage. They ship with the app as compressed MusicXML files and a manifest (id, title, composer, license, source URL); the library merges them with the stored pieces, and sections, attempts, chosen keys, and exercises refer to them by their stable ids. A built-in piece's file never changes once shipped.
+
+A bundle is `{ formatVersion, exportedAt, pieces, sections, attempts, exercises, exerciseAttempts, sightReading, settings }`. Import merges by id: a record with an id already present replaces it if newer, judged by `lastOpenedAt` for pieces and `updatedAt` for sections; attempts and exercise attempts are merged as sets by id. Built-in pieces are not exported, since every install has them.
 
 Scores are stored as the original MusicXML text (decompressed from `.mxl` if needed). The step model is not stored; it is recomputed from the score when the piece is opened. Keys are not stored either: they are worked out from the step model, and only a key the user chose is kept.
+
+## Sight-reading
+
+Sight-reading exercises are excerpts of real pieces, rendered by the same `<score-sheet>` element as any score and run by the Play engine with the metronome. Exercises are built and selected in three stages:
+
+- **Analysis**, in pure Elm under `SightReading.*`. The pattern catalog (`SightReading.Pattern`) is data: each pattern has an id, a level, a name, an explanation, and a detector over the step model that names the steps it covers, so that an exercise's result can be attributed to patterns note by note. Segmentation (`SightReading.Segment`) cuts a piece's step model into candidate segments at phrase boundaries, within the level length bounds, and records each candidate's pattern set and continuous measures (range per hand, longest leap, note density). A piece is analysed in the background after it is added or opened, and the analysis is stored by piece id and analyser version, so that it is redone only when the analyser changes. Analysis is tested with elm-test over fixture scores with known patterns and segments.
+- **The excerpt builder**, in TypeScript under `src/web/bridges/`. It is a pure function from a piece's MusicXML, a measure range, and a list of adaptations to the excerpt's MusicXML: it writes the attributes in effect at the first measure (clef, key, time, divisions, tempo) at the start, keeps a pickup, transposes with the spelling of the target key, drops a staff, shifts a staff by an octave, thins chords to their outer notes, and removes ornaments and grace notes. It is placed with the bridges because it transforms the renderer's input; Elm requests an excerpt through a port and receives the XML. It is tested with Vitest on the fixture scores.
+- **Selection and progression**, in pure Elm under `SightReading.*`. Selection (`SightReading.Select`) chooses a daily set by filtering the stored candidates of the user's own and the built-in pieces by level fit and target pattern, then applying the variety rules (no repeat within four weeks, no transposition of yesterday's segment, alternating composers, at least two from the user's own pieces when enough fit). Standing (`SightReading.Standing`) derives how well each pattern is read from the recorded exercise attempts, decides when a new pattern is introduced, and judges level checks. Both are tested with elm-test.
+
+`Page.SightReading` holds the home screen and `Page.Exercise` the exercise screen; both return effects for `Main` to persist, like every other page.
 
 ## Mobile plan
 
