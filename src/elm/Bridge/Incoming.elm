@@ -4,6 +4,7 @@ module Bridge.Incoming exposing (Event(..), PickedScore, decoder)
 -}
 
 import Json.Decode as Decode exposing (Decoder)
+import Library.Declared as Declared exposing (Declared)
 import Library.Piece as Piece exposing (Piece)
 import Library.Section as Section exposing (Section)
 import Midi
@@ -28,8 +29,7 @@ type Event
 type alias PickedScore =
     { name : String
     , musicXml : String
-    , title : String
-    , composer : String
+    , declared : Declared
     }
 
 
@@ -88,8 +88,7 @@ byTag tag =
 
 pickedScoreDecoder : Decoder PickedScore
 pickedScoreDecoder =
-    Decode.map4 PickedScore
+    Decode.map3 PickedScore
         (Decode.field "name" Decode.string)
         (Decode.field "musicXml" Decode.string)
-        (Decode.field "title" Decode.string)
-        (Decode.field "composer" Decode.string)
+        (Decode.field "declarations" Declared.decoder)

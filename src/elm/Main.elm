@@ -16,6 +16,7 @@ import Html.Events as Events
 import Id
 import Json.Decode as Decode
 import Json.Encode as Encode
+import Library.FileDetails as FileDetails
 import Library.Piece as Piece exposing (Piece)
 import Library.Section as Section
 import Midi
@@ -524,10 +525,13 @@ addPieces scores model =
                 ( id, seeded ) =
                     freshId current
 
+                fromFile =
+                    FileDetails.fromDeclared score.declared
+
                 piece =
                     { id = id
-                    , title = nonEmpty score.title score.name
-                    , composer = score.composer
+                    , title = nonEmpty fromFile.title score.name
+                    , composer = fromFile.composer
                     , fileName = score.name
                     , musicXml = score.musicXml
                     , chosenKey = Nothing

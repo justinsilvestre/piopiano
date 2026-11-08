@@ -1,5 +1,6 @@
 import { strFromU8, unzipSync } from "fflate";
-import type { Bridge, Emit, Outgoing, PickedScore } from "../protocol";
+import type { Bridge, Emit, Outgoing } from "../protocol";
+import { readDeclarations } from "./files-declarations";
 
 /**
  * The file types offered when adding pieces. The registered MusicXML media types are listed alongside the extensions
@@ -42,10 +43,11 @@ export function createFilesBridge(emit: Emit): Bridge {
 async function importScore(file: File, emit: Emit) {
   try {
     const musicXml = await readMusicXml(file);
-    const metadata = parseScoreMetadata(musicXml);
     emit({
       tag: "files/scores",
-      files: [{ name: file.name, musicXml, ...metadata }],
+      files: [
+        { name: file.name, musicXml, declarations: readDeclarations(musicXml) },
+      ],
     });
   } catch (error) {
     emit({
@@ -94,18 +96,6 @@ export function isMusicXml(text: string): boolean {
   return (
     root.nodeName === "score-partwise" || root.nodeName === "score-timewise"
   );
-}
-
-/** Reads the title and composer a MusicXML file declares, each empty when absent. */
-export function parseScoreMetadata(
-  musicXml: string,
-): Pick<PickedScore, "title" | "composer"> {
-  const doc = new DOMParser().parseFromString(musicXml, "application/xml");
-  const text = (selector: string) =>
-    doc.querySelector(selector)?.textContent?.trim() ?? "";
-  const title = text("work > work-title") || text("movement-title");
-  const composer = text('identification > creator[type="composer"]');
-  return { title, composer };
 }
 
 function pickFiles(accept: string, multiple: boolean): Promise<File[]> {

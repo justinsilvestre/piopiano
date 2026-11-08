@@ -54,11 +54,31 @@ export type MidiState = {
   error: string | null;
 };
 
+/** A block of text printed on a page of the score, with its role when the file states one. */
+export type DeclaredCredit = {
+  types: string[];
+  lines: string[];
+  fontSize: number | null;
+  justify: string | null;
+  defaultY: number | null;
+  page: number;
+};
+
+/** The text a score file declares about itself, each field empty when absent. */
+export type Declarations = {
+  workTitle: string;
+  workNumber: string;
+  movementTitle: string;
+  movementNumber: string;
+  creators: { type: string; text: string }[];
+  rights: string[];
+  credits: DeclaredCredit[];
+};
+
 export type PickedScore = {
   name: string;
   musicXml: string;
-  title: string;
-  composer: string;
+  declarations: Declarations;
 };
 
 export type Incoming =
