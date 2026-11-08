@@ -86,6 +86,10 @@ suite =
                 \_ ->
                     (Timing.plan fourFour { hands = Both, tempoPercent = 100 } quarterNotes).config.timingTolerance
                         |> Expect.within (Expect.Absolute 1.0e-9) 0.125
+            , test "allow a chosen fraction of a beat to be in time" <|
+                \_ ->
+                    (Timing.planWithTolerance 0.5 fourFour { hands = Both, tempoPercent = 100 } quarterNotes).config.timingTolerance
+                        |> Expect.within (Expect.Absolute 1.0e-9) 0.25
             , test "score the hands the user plays" <|
                 \_ ->
                     (Timing.plan fourFour { hands = LeftOnly, tempoPercent = 100 } quarterNotes).config.hands
