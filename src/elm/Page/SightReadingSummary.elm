@@ -2,6 +2,7 @@ module Page.SightReadingSummary exposing
     ( Day, calendar
     , Scores, meanScores
     , Entry, recentEntries
+    , Chip(..), chipOf
     , sourceText, adaptationText, outcomesSentence, preparingSentence
     )
 
@@ -10,6 +11,7 @@ module Page.SightReadingSummary exposing
 @docs Day, calendar
 @docs Scores, meanScores
 @docs Entry, recentEntries
+@docs Chip, chipOf
 @docs sourceText, adaptationText, outcomesSentence, preparingSentence
 
 -}
@@ -20,7 +22,7 @@ import Score.Key as Key
 import Score.KeySignature exposing (Mode(..))
 import SightReading.Exercise exposing (Adaptation(..), Exercise)
 import SightReading.ExerciseAttempt exposing (ExerciseAttempt)
-import SightReading.Standing as Standing
+import SightReading.Standing as Standing exposing (Standing(..))
 import Time
 import Ui.Format as Format
 
@@ -216,6 +218,25 @@ octaveShiftText octaves =
 
     else
         direction ++ " " ++ String.fromInt (abs octaves) ++ " octaves"
+
+
+{-| What the chip of one of the level's patterns shows.
+-}
+type Chip
+    = ShowsStanding Standing
+    | NotAvailableYet
+
+
+{-| A pattern still coming up is not available yet when too few excerpts of the available pieces contain it for it to be introduced.
+`isInReach` says whether enough excerpts contain it.
+-}
+chipOf : Bool -> Standing -> Chip
+chipOf isInReach standing =
+    if standing == ComingUp && not isInReach then
+        NotAvailableYet
+
+    else
+        ShowsStanding standing
 
 
 {-| One sentence on how the user read a pattern, given the shares of its notes played right in their recent exercises with it.

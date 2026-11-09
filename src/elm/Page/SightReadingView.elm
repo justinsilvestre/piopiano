@@ -41,9 +41,13 @@ view session badge model =
                         [ firstVisit ]
 
                     Just sightReading ->
+                        let
+                            inReach =
+                                Select.patternsInReach (selectionContext session)
+                        in
                         [ today session sightReading
-                        , level session model sightReading
-                        , levelCheck session
+                        , level session model inReach sightReading
+                        , levelCheck session inReach
                         , history session sightReading
                         , options model sightReading
                         ]
@@ -158,18 +162,36 @@ beginButton classes request label =
 -- LEVEL
 
 
-level : Session -> Model -> SightReading -> Html Msg
-level session model sightReading =
+level : Session -> Model -> List String -> SightReading -> Html Msg
+level session model inReach sightReading =
     let
         patterns =
             Pattern.practicedAt sightReading.level
+
+        chips =
+            chipsOf session inReach patterns
     in
     Html.section [ Attr.class "settings-group" ]
         (Html.h2 [] [ Html.text ("Level " ++ String.fromInt sightReading.level ++ " of " ++ String.fromInt Level.count) ]
             :: Html.p [] [ Html.text (Level.description sightReading.level) ]
-            :: List.concatMap (patternGroup session model patterns) [ Keys, TimeAndRhythm, Hands, Chords, Range ]
+            :: List.concatMap (patternGroup session model chips) [ Keys, TimeAndRhythm, Hands, Chords, Range ]
             ++ omissions sightReading.level
         )
+
+
+{-| Pairs each pattern with what its chip shows.
+While exercises are still being prepared, no pattern is shown as not available yet, because the excerpts that contain it may not be known.
+-}
+chipsOf : Session -> List String -> List Pattern -> List ( Pattern, Summary.Chip )
+chipsOf session inReach patterns =
+    let
+        isPreparing =
+            Session.isPreparingExercises session || Session.piecesWaitingForAnalysis session > 0
+
+        chipOf pattern =
+            Summary.chipOf (isPreparing || List.member pattern.id inReach) (Standing.standing pattern.id session.data.exercises session.data.exerciseAttempts)
+    in
+    List.map (\pattern -> ( pattern, chipOf pattern )) patterns
 
 
 {-| The level's patterns that ABRSM's parameters include but exercises leave out, with the reason for each.
@@ -187,44 +209,40 @@ omissions atLevel =
             ]
 
 
-patternGroup : Session -> Model -> List Pattern -> Pattern.Kind -> List (Html Msg)
-patternGroup session model patterns kind =
-    case List.filter (\pattern -> pattern.kind == kind) patterns of
+patternGroup : Session -> Model -> List ( Pattern, Summary.Chip ) -> Pattern.Kind -> List (Html Msg)
+patternGroup session model chips kind =
+    case List.filter (\( pattern, _ ) -> pattern.kind == kind) chips of
         [] ->
             []
 
         ofKind ->
             [ Html.h3 [] [ Html.text (kindLabel kind) ]
-            , Html.div [ Attr.class "pattern-grid" ] (List.map (patternChip session model) ofKind)
+            , Html.div [ Attr.class "pattern-grid" ] (List.map (patternChip model) ofKind)
             , ofKind
-                |> List.filter (\pattern -> model.openPatternId == Just pattern.id)
+                |> List.filter (\( pattern, _ ) -> model.openPatternId == Just pattern.id)
                 |> List.head
                 |> Maybe.map (patternCard session)
                 |> Maybe.withDefault (Html.text "")
             ]
 
 
-patternChip : Session -> Model -> Pattern -> Html Msg
-patternChip session model pattern =
-    let
-        current =
-            Standing.standing pattern.id session.data.exercises session.data.exerciseAttempts
-    in
+patternChip : Model -> ( Pattern, Summary.Chip ) -> Html Msg
+patternChip model ( pattern, chip ) =
     Html.button
-        [ Attr.class ("pattern-chip " ++ standingClass current)
+        [ Attr.class ("pattern-chip " ++ chipClass chip)
         , Aria.expanded (model.openPatternId == Just pattern.id)
         , Events.onClick (PatternToggled pattern.id)
         ]
         [ Html.span [ Attr.class "pattern-chip-name" ] [ Html.text pattern.name ]
         , Html.span [ Attr.class "pattern-chip-standing" ]
-            [ Html.span [ Attr.attribute "aria-hidden" "true" ] [ Html.text (standingIcon current ++ " ") ]
-            , Html.text (standingLabel current)
+            [ Html.span [ Attr.attribute "aria-hidden" "true" ] [ Html.text (chipIcon chip ++ " ") ]
+            , Html.text (chipLabel chip)
             ]
         ]
 
 
-patternCard : Session -> Pattern -> Html Msg
-patternCard session pattern =
+patternCard : Session -> ( Pattern, Summary.Chip ) -> Html Msg
+patternCard session ( pattern, chip ) =
     let
         outcomes =
             Standing.recentOutcomes pattern.id recentOutcomeCount session.data.exercises session.data.exerciseAttempts
@@ -232,6 +250,11 @@ patternCard session pattern =
     Html.div [ Attr.class "pattern-card" ]
         [ Html.h4 [] [ Html.text pattern.name ]
         , Html.p [] [ Html.text pattern.explanation ]
+        , if chip == Summary.NotAvailableYet then
+            Html.p [] [ Html.text "Too few excerpts of the pieces available for sight-reading contain this pattern for it to be introduced yet." ]
+
+          else
+            Html.text ""
         , Html.div [ Attr.class "outcome-dots", Attr.attribute "role" "group", Attr.attribute "aria-label" "Recent exercises, most recent first" ]
             (List.map (outcomeDot session.zone) outcomes)
         , Html.p [] [ Html.text (Summary.outcomesSentence (List.map .share outcomes)) ]
@@ -280,52 +303,61 @@ kindLabel kind =
             "Range"
 
 
-standingClass : Standing -> String
-standingClass current =
-    case current of
-        ComingUp ->
+chipClass : Summary.Chip -> String
+chipClass chip =
+    case chip of
+        Summary.ShowsStanding ComingUp ->
             "standing-coming-up"
 
-        BeingWorkedOn ->
+        Summary.ShowsStanding BeingWorkedOn ->
             "standing-worked-on"
 
-        ReadWell ->
+        Summary.ShowsStanding ReadWell ->
             "standing-read-well"
 
+        Summary.NotAvailableYet ->
+            "standing-not-available"
 
-standingIcon : Standing -> String
-standingIcon current =
-    case current of
-        ComingUp ->
+
+chipIcon : Summary.Chip -> String
+chipIcon chip =
+    case chip of
+        Summary.ShowsStanding ComingUp ->
             "○"
 
-        BeingWorkedOn ->
+        Summary.ShowsStanding BeingWorkedOn ->
             "◐"
 
-        ReadWell ->
+        Summary.ShowsStanding ReadWell ->
             "●"
 
+        Summary.NotAvailableYet ->
+            "–"
 
-standingLabel : Standing -> String
-standingLabel current =
-    case current of
-        ComingUp ->
+
+chipLabel : Summary.Chip -> String
+chipLabel chip =
+    case chip of
+        Summary.ShowsStanding ComingUp ->
             "coming up"
 
-        BeingWorkedOn ->
+        Summary.ShowsStanding BeingWorkedOn ->
             "working on"
 
-        ReadWell ->
+        Summary.ShowsStanding ReadWell ->
             "read well"
+
+        Summary.NotAvailableYet ->
+            "not available yet"
 
 
 
 -- LEVEL CHECK
 
 
-levelCheck : Session -> Html Msg
-levelCheck session =
-    if Standing.isLevelCheckUnlocked (Select.patternsInReach (selectionContext session)) session.data.exercises session.data.exerciseAttempts then
+levelCheck : Session -> List String -> Html Msg
+levelCheck session inReach =
+    if Standing.isLevelCheckUnlocked inReach session.data.exercises session.data.exerciseAttempts then
         Html.section [ Attr.class "settings-group" ]
             [ Html.h2 [] [ Html.text "Level check" ]
             , Html.p [] [ Html.text "You read three new exercises at the full length and difficulty of your level, one after another; with 85% of the notes right and 85% in time on average, you move up a level." ]
