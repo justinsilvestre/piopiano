@@ -134,6 +134,8 @@ init flags url key =
             , builtIns = []
             , collections = []
             , builtInAnalyses = Dict.empty
+            , builtInLevels = Dict.empty
+            , deviceLevels = Dict.empty
             }
       , seed = Random.initialSeed flags.seed
       , loaded = False
@@ -479,7 +481,7 @@ deletePiece id ( model, cmd ) =
                 , attempts = List.filter (\attempt -> attempt.pieceId /= id) data.attempts
             }
         )
-        (setAssistantStatus id Nothing model |> updateSession (\session -> { session | deviceAnalyses = Dict.remove id session.deviceAnalyses }))
+        (setAssistantStatus id Nothing model |> updateSession (Session.removeDeviceAnalysis id))
     , Cmd.batch [ cmd, Outgoing.deleteRecords Outgoing.Pieces [ id ], Outgoing.deleteRecords Outgoing.Sections sectionIds, Outgoing.deleteRecords Outgoing.Attempts attemptIds, Outgoing.deleteRecords Outgoing.Analyses [ id ] ]
     )
 
@@ -504,7 +506,7 @@ applySettingsEffect effect ( model, cmd ) =
 
         Page.Settings.ClearData ->
             ( updateData (\_ -> emptyData) { model | piece = Nothing, notice = Just "All data deleted." }
-                |> updateSession (\session -> { session | assistantPassword = Nothing, assistant = Dict.empty, deviceAnalyses = Dict.empty })
+                |> updateSession (\session -> Session.setDeviceAnalyses Dict.empty { session | assistantPassword = Nothing, assistant = Dict.empty })
             , Cmd.batch [ cmd, Outgoing.clearStorage ]
             )
 
@@ -652,13 +654,13 @@ handleEvent event model =
                 data =
                     { pieces = loaded.pieces, builtInChoices = loaded.builtInChoices, sections = loaded.sections, attempts = loaded.attempts, exercises = loaded.exercises, exerciseAttempts = loaded.exerciseAttempts, sightReading = loaded.sightReading, settings = Maybe.withDefault Settings.default loaded.settings }
             in
-            startWhenReady (updateData (\_ -> data) { model | loaded = True } |> updateSession (\session -> { session | assistantPassword = loaded.assistantPassword, deviceAnalyses = byPieceId loaded.analyses }))
+            startWhenReady (updateData (\_ -> data) { model | loaded = True } |> updateSession (\session -> Session.setDeviceAnalyses (byPieceId loaded.analyses) { session | assistantPassword = loaded.assistantPassword }))
 
         Incoming.StorageFailed message ->
             ( { model | notice = Just ("Storage problem: " ++ message) }, Cmd.none )
 
         Incoming.BuiltInsListed entries collections analyses ->
-            startWhenReady (updateSession (\session -> { session | builtIns = entries, collections = collections, builtInAnalyses = byPieceId analyses }) { model | builtInsListed = True })
+            startWhenReady (updateSession (\session -> Session.setBuiltInAnalyses (byPieceId analyses) { session | builtIns = entries, collections = collections }) { model | builtInsListed = True })
 
         Incoming.BuiltInsListFailed reason ->
             startWhenReady { model | builtInsListed = True, notice = Just ("The built-in pieces could not be listed: " ++ reason) }
@@ -712,7 +714,7 @@ handleEvent event model =
 
         Incoming.ScoreExtractFailed pieceId ->
             -- A piece whose steps cannot be read counts as analysed, with no candidates, until the next launch.
-            ( updateSession (\session -> { session | deviceAnalyses = Dict.insert pieceId { pieceId = pieceId, analyserVersion = Analysis.version, candidates = [] } session.deviceAnalyses }) model, Cmd.none )
+            ( updateSession (Session.putDeviceAnalysis { pieceId = pieceId, analyserVersion = Analysis.version, candidates = [] }) model, Cmd.none )
 
         Incoming.DeclarationsRead id declared ->
             declarationsRead id declared model
@@ -859,7 +861,7 @@ importBundle text model =
 
                 imported =
                     updateData (\_ -> merged) { model | notice = Just ("Imported " ++ Format.quantity (List.length bundle.data.pieces) "piece" "pieces" ++ " and " ++ Format.quantity (List.length bundle.data.attempts) "attempt" "attempts" ++ ".") }
-                        |> updateSession (\session -> { session | deviceAnalyses = Dict.empty })
+                        |> updateSession (Session.setDeviceAnalyses Dict.empty)
             in
             ( imported, Cmd.batch [ Outgoing.replaceAll merged, syncInput imported, extractUnanalysed imported ] )
 
@@ -946,7 +948,7 @@ continueAnalysis model =
 storeAnalysis : Analysis.Analysis -> Model -> ( Model, Cmd Msg )
 storeAnalysis analysis model =
     if Session.findPiece analysis.pieceId model.session /= Nothing then
-        ( updateSession (\session -> { session | deviceAnalyses = Dict.insert analysis.pieceId analysis session.deviceAnalyses }) model
+        ( updateSession (Session.putDeviceAnalysis analysis) model
         , Outgoing.putRecord Outgoing.Analyses (Analysis.encode analysis)
         )
 

@@ -46,6 +46,8 @@ session =
     , builtIns = []
     , collections = []
     , builtInAnalyses = Dict.empty
+    , builtInLevels = Dict.empty
+    , deviceLevels = Dict.empty
     }
 
 
