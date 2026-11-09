@@ -5,7 +5,7 @@ import Expect
 import Library.Finder as Finder exposing (Criteria, Order(..))
 import Library.Genre as Genre
 import Library.Piece exposing (Piece)
-import SightReading.PieceLevel exposing (PieceLevel(..))
+import SightReading.PieceGrade exposing (PieceGrade)
 import Test exposing (Test, describe, test)
 import Time
 
@@ -44,9 +44,14 @@ pieces =
     [ minuet, arabesque, gymnopedie, etude ]
 
 
-levels : Dict String PieceLevel
-levels =
-    Dict.fromList [ ( "minuet", AtLevel 2 ), ( "arabesque", AtLevel 4 ), ( "gymnopédie", AtLevel 2 ) ]
+grades : Dict String PieceGrade
+grades =
+    Dict.fromList [ ( "minuet", gradeOnly 2 ), ( "arabesque", gradeOnly 4 ), ( "gymnopédie", { grade = 2, harderPassage = Just { grade = 5, firstMeasure = 8, lastMeasure = 11, patternIds = [] } } ) ]
+
+
+gradeOnly : Int -> PieceGrade
+gradeOnly grade =
+    { grade = grade, harderPassage = Nothing }
 
 
 inSetOrder : Criteria
@@ -56,7 +61,7 @@ inSetOrder =
 
 titles : Criteria -> List String
 titles criteria =
-    Finder.find levels criteria pieces |> List.map .title
+    Finder.find grades criteria pieces |> List.map .title
 
 
 suite : Test
@@ -75,21 +80,29 @@ suite =
                 \_ ->
                     titles { inSetOrder | composer = Just "Carl Czerny" }
                         |> Expect.equal [ "Etude" ]
-            , test "finds the pieces at the chosen level" <|
+            , test "finds the pieces of the chosen grade" <|
                 \_ ->
-                    titles { inSetOrder | level = Just (AtLevel 2) }
+                    titles { inSetOrder | grade = Just 2 }
                         |> Expect.equal [ "Minuet", "Gymnopédie" ]
             , test "finds the pieces that match the search, every filter, and the order together" <|
                 \_ ->
-                    titles { inSetOrder | search = "e", level = Just (AtLevel 2), order = ByTitle }
+                    titles { inSetOrder | search = "e", grade = Just 2, order = ByTitle }
                         |> Expect.equal [ "Gymnopédie", "Minuet" ]
             , test "finds the pieces of the chosen genre" <|
                 \_ ->
                     titles { inSetOrder | genre = Just Genre.Classical }
                         |> Expect.equal [ "Arabesque" ]
+            , test "leaves out the pieces with harder passages when asked" <|
+                \_ ->
+                    titles { inSetOrder | grade = Just 2, leaveOutHarderPassages = True }
+                        |> Expect.equal [ "Minuet" ]
             ]
         , describe "arrange"
-            [ test "orders pieces by title" <|
+            [ test "orders pieces by grade, easiest first, with unknown grades last" <|
+                \_ ->
+                    titles { inSetOrder | order = ByGrade }
+                        |> Expect.equal [ "Minuet", "Gymnopédie", "Arabesque", "Etude" ]
+            , test "orders pieces by title" <|
                 \_ ->
                     titles { inSetOrder | order = ByTitle }
                         |> Expect.equal [ "Arabesque", "Etude", "Gymnopédie", "Minuet" ]
@@ -102,18 +115,18 @@ suite =
                     titles { inSetOrder | order = RecentFirst }
                         |> Expect.equal [ "Arabesque", "Gymnopédie", "Etude", "Minuet" ]
             ]
-        , describe "hiddenForUnknownLevel"
-            [ test "counts the pieces left out only because their level is not known" <|
+        , describe "hiddenForUnknownGrade"
+            [ test "counts the pieces left out only because their grade is not known" <|
                 \_ ->
-                    Finder.hiddenForUnknownLevel levels { inSetOrder | level = Just (AtLevel 2) } pieces
+                    Finder.hiddenForUnknownGrade grades { inSetOrder | grade = Just 2 } pieces
                         |> Expect.equal 1
-            , test "counts none when no level is chosen" <|
+            , test "counts none when no grade is chosen" <|
                 \_ ->
-                    Finder.hiddenForUnknownLevel levels inSetOrder pieces
+                    Finder.hiddenForUnknownGrade grades inSetOrder pieces
                         |> Expect.equal 0
-            , test "does not count a piece of unknown level that the other filters leave out" <|
+            , test "does not count a piece of unknown grade that the other filters leave out" <|
                 \_ ->
-                    Finder.hiddenForUnknownLevel levels { inSetOrder | level = Just (AtLevel 2), composer = Just "Erik Satie" } pieces
+                    Finder.hiddenForUnknownGrade grades { inSetOrder | grade = Just 2, composer = Just "Erik Satie" } pieces
                         |> Expect.equal 0
             ]
         , describe "clear"

@@ -45,8 +45,8 @@ session =
     , builtIns = []
     , collections = []
     , shippedAnalysed = Set.empty
-    , builtInLevels = Dict.empty
-    , deviceLevels = Dict.empty
+    , builtInGrades = Dict.empty
+    , deviceGrades = Dict.empty
     , builtInIndex = Session.NotRead
     }
 

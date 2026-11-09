@@ -14,7 +14,7 @@ pieceFitting : String -> List Int -> PieceIndex
 pieceFitting pieceId levels =
     { pieceId = pieceId
     , analyserVersion = 0
-    , level = Nothing
+    , grade = Nothing
     , excerpts =
         [ { firstMeasure = 0
           , lastMeasure = 3

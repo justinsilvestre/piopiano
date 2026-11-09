@@ -1,4 +1,4 @@
-module SightReading.Level exposing (Bounds, Fit, bounds, count, description, fits, fitsAsWritten, fitsShape, patternIds, tempoFor)
+module SightReading.Level exposing (Bounds, Fit, bounds, count, description, fits, fitsShape, patternIds, tempoFor)
 
 {-| The eight sight-reading levels, which follow the ABRSM piano sight-reading parameters for grades 1 to 8.
 A level is the patterns introduced up to it and the bounds an excerpt must keep to.
