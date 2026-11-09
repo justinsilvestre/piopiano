@@ -6,6 +6,7 @@ module SightReading.Standing exposing
 
 {-| How well the user reads each pattern, and the daily progress, worked out from recorded attempts.
 Only sight-read attempts count: repeats and stretch exercises are ignored.
+Placement attempts count towards how well each pattern is read, but not towards the daily goal or the streak.
 Patterns are named by their ids; the caller knows the catalog.
 
 @docs Standing
@@ -135,13 +136,13 @@ countedAttempts exercises attempts =
         |> List.sortBy (\( _, attempt ) -> negate (Time.posixToMillis attempt.startedAt))
 
 
-{-| Counts the consecutive local days, ending today or yesterday, on each of which the daily goal of counted attempts was reached.
+{-| Counts the consecutive local days, ending today or yesterday, on each of which the daily goal of attempts was reached.
 -}
 streak : Time.Zone -> Time.Posix -> Int -> List ExerciseAttempt -> Int
 streak zone now dailyGoal attempts =
     let
         dayKeys =
-            attempts |> List.filter isCounted |> List.map (.startedAt >> dayKey zone)
+            attempts |> List.filter countsForDailyGoal |> List.map (.startedAt >> dayKey zone)
 
         isGoalReached time =
             List.length (List.filter ((==) (dayKey zone time)) dayKeys) >= max 1 dailyGoal
@@ -153,11 +154,11 @@ streak zone now dailyGoal attempts =
         countDaysBack zone isGoalReached (previousDay zone now)
 
 
-{-| The counted attempts started on the local day of the given time.
+{-| The attempts started on the local day of the given time that count towards the daily goal.
 -}
 doneToday : Time.Zone -> Time.Posix -> List ExerciseAttempt -> List ExerciseAttempt
 doneToday zone now attempts =
-    List.filter (\attempt -> isCounted attempt && dayKey zone attempt.startedAt == dayKey zone now) attempts
+    List.filter (\attempt -> countsForDailyGoal attempt && dayKey zone attempt.startedAt == dayKey zone now) attempts
 
 
 {-| The last `n` counted attempts containing the pattern, most recent first, each with the share of the pattern's notes played correctly.
@@ -214,6 +215,11 @@ summedShare patternId attempts =
 isCounted : ExerciseAttempt -> Bool
 isCounted attempt =
     List.member attempt.kind [ Daily, Extra, Placement, LevelCheck ]
+
+
+countsForDailyGoal : ExerciseAttempt -> Bool
+countsForDailyGoal attempt =
+    List.member attempt.kind [ Daily, Extra, LevelCheck ]
 
 
 findExercise : String -> List Exercise -> Maybe Exercise
