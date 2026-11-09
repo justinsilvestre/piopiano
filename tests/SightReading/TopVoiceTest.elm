@@ -37,6 +37,12 @@ suite =
             \_ ->
                 Expect.equal [ [ 72 ], [] ]
                     (midisOf (TopVoice.steps [ step 0 0 [ note RightHand 72, lasting 0.5 RightHand 60 ], step 1 0.25 [ tied RightHand 60 ] ]))
+        , test "keeps the continuation of a tie whose note comes before the steps" <|
+            \_ -> Expect.equal [ [ 72 ] ] (midisOf (TopVoice.steps [ step 0 0 [ tied RightHand 72, note RightHand 60 ] ]))
+        , test "keeps the continuation of a kept note that ends where it begins" <|
+            \_ ->
+                Expect.equal [ [ 72 ], [ 72 ] ]
+                    (midisOf (TopVoice.steps [ step 0 0 [ note RightHand 72, note RightHand 60 ], step 1 0.25 [ tied RightHand 72, note RightHand 64 ] ]))
         , test "leaves out a right-hand rest while a kept note sounds" <|
             \_ ->
                 TopVoice.steps [ step 0 0 [ lasting 0.5 RightHand 72 ], resting 1 0.25 [ handRest RightHand Quarter ] ]

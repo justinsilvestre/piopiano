@@ -1,5 +1,6 @@
 import { filledLength, timeAdvance } from "./excerpt-pickup";
 import { midiOf, readPitch, staffOf } from "./excerpt-pitch";
+import { takeChordMarks } from "./excerpt-top-voice-chord-marks";
 import { rebuildLine } from "./excerpt-top-voice-line";
 import {
   beamGroups,
@@ -43,15 +44,31 @@ export function keepTopVoice(measures: Element[]) {
       for (const note of chosenAt(starting, sounding, time)) {
         kept.add(note);
         sounding.push(soundingOf(note, time, divisions));
+        takeChordMarks(note, starting);
       }
     }
     const length = filledLength(measure);
-    if (kept.size < notes.length) rebuildLine(measure, notes, kept, length);
+    if (needsRebuilding(notes, kept)) rebuildLine(measure, notes, kept, length);
     line.push(...inOrder(notes.filter((each) => kept.has(each.element))));
     measureStart += length / divisions;
   }
   repairBeams(line, groups);
   removeUnmatchedSlurs(line);
+}
+
+/** Whether the staff loses a note or is written in more than one voice. */
+function needsRebuilding(notes: Placed[], kept: Set<Element>): boolean {
+  const voices = new Set(
+    notes.map(
+      (each) => each.element.querySelector(":scope > voice")?.textContent,
+    ),
+  );
+  return (
+    voices.size > 1 ||
+    notes.some(
+      (each) => readPitch(each.element) !== null && !kept.has(each.element),
+    )
+  );
 }
 
 /** The pitched notes, grace notes, and rests of the upper staff, each with where it starts. */

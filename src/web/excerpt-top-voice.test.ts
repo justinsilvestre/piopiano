@@ -197,4 +197,22 @@ describe("keepTopVoice", () => {
     );
     expect(element.querySelector("beam")).toBeNull();
   });
+
+  it("keeps a staccato written on a chord note that is left out", () => {
+    const element = adapted(
+      note({
+        step: "C",
+        extra:
+          "<notations><articulations><staccato/></articulations></notations>",
+      }) + note({ step: "E", isChordTone: true }),
+    );
+    expect(element.querySelectorAll("staccato").length).toBe(1);
+  });
+
+  it("writes a new rest where no voice has one that fits", () => {
+    const element = adapted(
+      `${note({ step: "E", octave: 5 })}<forward><duration>2</duration></forward>${backup(4)}${note({ step: "C", voice: 2, duration: 4, type: "half" })}`,
+    );
+    expect(upperLine(element)).toEqual(["E", "rest"]);
+  });
 });
