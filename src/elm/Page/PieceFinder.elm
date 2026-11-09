@@ -1,4 +1,4 @@
-module Page.PieceFinder exposing (Msg, Options, update, view)
+module Page.PieceFinder exposing (Msg, Options, moreButton, update, view)
 
 {-| The search field, filters, and order shared by the library and the collection pages.
 -}
@@ -23,6 +23,7 @@ type Msg
     | LevelChosen (Maybe PieceLevel)
     | OrderChosen Order
     | ClearPressed
+    | MorePressed
 
 
 {-| What the controls offer: the orders to choose from, every composer with their number of pieces, and how many of the user's own pieces a chosen level hides because their level is not known.
@@ -34,8 +35,20 @@ type alias Options =
     }
 
 
+{-| Applies a change. A change to the search, filters, or order shows the first matching pieces again.
+-}
 update : Msg -> Criteria -> Criteria
 update msg criteria =
+    case msg of
+        MorePressed ->
+            Finder.showMore criteria
+
+        _ ->
+            change msg { criteria | shownCount = Finder.pageSize }
+
+
+change : Msg -> Criteria -> Criteria
+change msg criteria =
     case msg of
         SearchChanged search ->
             { criteria | search = search }
@@ -57,6 +70,9 @@ update msg criteria =
 
         ClearPressed ->
             Finder.clear criteria
+
+        MorePressed ->
+            criteria
 
 
 view : Options -> Criteria -> Html Msg
@@ -101,6 +117,18 @@ orderLabel order =
 
         ByComposer ->
             "Composer"
+
+
+{-| Offers to show more of the matching pieces, given how many match, when not all of them are shown.
+-}
+moreButton : Int -> Criteria -> Html Msg
+moreButton matching criteria =
+    if matching > criteria.shownCount then
+        Html.button [ Attr.class "button show-more", Events.onClick MorePressed ]
+            [ Html.text ("Show more (" ++ String.fromInt (matching - criteria.shownCount) ++ " not shown)") ]
+
+    else
+        Html.text ""
 
 
 clearButton : Criteria -> Html Msg

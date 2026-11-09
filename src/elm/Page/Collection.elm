@@ -88,15 +88,18 @@ collectionPage session model collection =
                 ]
             ]
         , Html.map FinderMsg (PieceFinder.view options model.finder)
-        , pieceList found (Finder.find found.levels model.finder pieces)
+        , pieceList found model.finder (Finder.find found.levels model.finder pieces)
         ]
 
 
-pieceList : PieceRow.Lookups -> List Piece -> Html Msg
-pieceList found pieces =
+pieceList : PieceRow.Lookups -> Criteria -> List Piece -> Html Msg
+pieceList found criteria pieces =
     if List.isEmpty pieces then
         Html.p [ Attr.class "empty-state" ] [ Html.text "No pieces match the search and filters." ]
 
     else
-        Html.ul [ Attr.class "piece-list", Attr.attribute "aria-label" "Pieces in this collection" ]
-            (List.map (\piece -> Html.li [ Attr.class "piece-item" ] [ PieceRow.link found piece, PieceRow.progress found piece ]) pieces)
+        Html.div []
+            [ Html.ul [ Attr.class "piece-list", Attr.attribute "aria-label" "Pieces in this collection" ]
+                (List.map (\piece -> Html.li [ Attr.class "piece-item" ] [ PieceRow.link found piece, PieceRow.progress found piece ]) (List.take criteria.shownCount pieces))
+            , Html.map FinderMsg (PieceFinder.moreButton (List.length pieces) criteria)
+            ]

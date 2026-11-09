@@ -1541,3 +1541,7 @@ score-sheet {
   gap: 12px;
   align-items: flex-start;
 }
+
+.show-more {
+  margin: 4px 0 12px;
+}

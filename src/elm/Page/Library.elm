@@ -186,7 +186,11 @@ matchingList session found model builtIns =
         Html.p [ Attr.class "empty-state" ] [ Html.text "No pieces match the search and filters." ]
 
     else
-        Html.ul [ Attr.class "piece-list", Attr.attribute "aria-label" "Matching pieces" ] (List.map (pieceItem session found model) matching)
+        Html.div []
+            [ Html.ul [ Attr.class "piece-list", Attr.attribute "aria-label" "Matching pieces" ]
+                (List.map (pieceItem session found model) (List.take model.finder.shownCount matching))
+            , Html.map FinderMsg (PieceFinder.moreButton (List.length matching) model.finder)
+            ]
 
 
 {-| The user's own pieces and the built-in pieces they have opened, after an invitation to add a first piece when they have none of their own.

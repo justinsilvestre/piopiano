@@ -1,4 +1,4 @@
-module Library.Finder exposing (Criteria, Order(..), arrange, clear, find, hiddenForUnknownLevel, initial, isChanged, isNarrowed, setOrder)
+module Library.Finder exposing (Criteria, Order(..), arrange, clear, find, hiddenForUnknownLevel, initial, isChanged, isNarrowed, pageSize, setOrder, showMore)
 
 {-| Finding pieces in a list: a search, filters by genre, period, composer, and level, and a choice of order.
 -}
@@ -23,6 +23,7 @@ type Order
 
 {-| What the user has chosen. `defaultOrder` is the order the list is first shown in, to which clearing returns.
 A composer is named as written in the pieces' details.
+`shownCount` is how many of the matching pieces are shown, so that a search matching a thousand pieces does not show them all at once.
 -}
 type alias Criteria =
     { search : String
@@ -32,19 +33,32 @@ type alias Criteria =
     , level : Maybe PieceLevel
     , order : Order
     , defaultOrder : Order
+    , shownCount : Int
     }
+
+
+{-| How many more matching pieces are shown at a time.
+-}
+pageSize : Int
+pageSize =
+    100
 
 
 {-| No search or filters, in the given order.
 -}
 initial : Order -> Criteria
 initial order =
-    { search = "", genre = Nothing, period = Nothing, composer = Nothing, level = Nothing, order = order, defaultOrder = order }
+    { search = "", genre = Nothing, period = Nothing, composer = Nothing, level = Nothing, order = order, defaultOrder = order, shownCount = pageSize }
 
 
 clear : Criteria -> Criteria
 clear criteria =
     initial criteria.defaultOrder
+
+
+showMore : Criteria -> Criteria
+showMore criteria =
+    { criteria | shownCount = criteria.shownCount + pageSize }
 
 
 setOrder : Order -> Criteria -> Criteria
