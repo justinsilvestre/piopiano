@@ -161,6 +161,23 @@ describe("buildExcerpt", () => {
     });
   });
 
+  describe("hides the part's", () => {
+    it.each(["part-name", "part-abbreviation"])("%s", (name) => {
+      const xml = buildExcerpt(
+        twoParts.replace(
+          "<part-name>Piano</part-name>",
+          "<part-name>Piano</part-name><part-abbreviation>Pno.</part-abbreviation>",
+        ),
+        { firstMeasure: 0, lastMeasure: 0, adaptations: [] },
+      );
+      const root = new DOMParser().parseFromString(
+        xml,
+        "application/xml",
+      ).documentElement;
+      expect(root.querySelector(name)?.getAttribute("print-object")).toBe("no");
+    });
+  });
+
   describe("when the excerpt starts with a pickup", () => {
     it("marks the pickup as incomplete", () => {
       const root = excerptOf("pickup-in-g", 0, 1);
@@ -339,7 +356,71 @@ describe("buildExcerpt", () => {
     });
   });
 
+  describe("when the piano is written as two single-staff parts", () => {
+    it("keeps both hands' notes", () => {
+      const root = excerptOf("split-piano", 0, 0);
+      expect(spellings(root, 0)).toEqual([
+        "B4",
+        "D5",
+        "C5",
+        "G2",
+        "B2",
+        "D3",
+        "D3",
+      ]);
+    });
+
+    it("writes both clefs into an excerpt that starts later", () => {
+      const root = excerptOf("split-piano", 1, 1);
+      expect(texts(root, "measure:first-of-type clef sign")).toEqual([
+        "G",
+        "F",
+      ]);
+    });
+
+    it("keeps only the left hand's notes with the left hand only", () => {
+      const root = excerptOf("split-piano", 0, 0, [
+        { kind: "oneHand", hand: "left" },
+      ]);
+      expect(spellings(root, 0)).toEqual(["G2", "B2", "D3", "D3"]);
+    });
+
+    it("moves only the left hand's notes with an octave shift", () => {
+      const root = excerptOf("split-piano", 1, 1, [
+        { kind: "octaveShift", hand: "left", octaves: 1 },
+      ]);
+      expect(spellings(root, 0)).toEqual(["G4", "G3"]);
+    });
+
+    it("thins the left hand's chord to its outer notes", () => {
+      const root = excerptOf("split-piano", 0, 0, [{ kind: "thinChords" }]);
+      expect(spellings(root, 0)).toEqual(["B4", "D5", "C5", "G2", "D3", "D3"]);
+    });
+
+    it("transposes both hands", () => {
+      const root = excerptOf("split-piano", 1, 1, [
+        { kind: "transpose", semitones: 2, targetFifths: 3 },
+      ]);
+      expect(spellings(root, 0)).toEqual(["A4", "A2"]);
+    });
+  });
+
   describe("when the result is loaded into OpenSheetMusicDisplay", () => {
+    it("reads a split piano as one instrument with two staves", async () => {
+      const xml = buildExcerpt(fixture("split-piano"), {
+        firstMeasure: 0,
+        lastMeasure: 1,
+        adaptations: [],
+      });
+      const osmd = new OpenSheetMusicDisplay(document.createElement("div"), {
+        autoResize: false,
+      });
+      await osmd.load(xml);
+      expect(osmd.Sheet.Instruments.map((each) => each.Staves.length)).toEqual([
+        2,
+      ]);
+    });
+
     it("parses an excerpt with every adaptation applied", async () => {
       const xml = buildExcerpt(fixture("pickup-in-g"), {
         firstMeasure: 0,
@@ -357,6 +438,19 @@ describe("buildExcerpt", () => {
       });
       await osmd.load(xml);
       expect(osmd.Sheet.SourceMeasures.length).toBe(4);
+    });
+
+    it("does not print the part name", async () => {
+      const xml = buildExcerpt(fixture("little-study"), {
+        firstMeasure: 0,
+        lastMeasure: 0,
+        adaptations: [],
+      });
+      const osmd = new OpenSheetMusicDisplay(document.createElement("div"), {
+        autoResize: false,
+      });
+      await osmd.load(xml);
+      expect(osmd.Sheet.Instruments[0]?.NameLabel.print).toBe(false);
     });
 
     it("reads a one-hand excerpt as a single staff", async () => {

@@ -2,6 +2,7 @@ import { writeAttributesInEffect } from "./excerpt-attributes";
 import { keepOneHand, shiftOctaves } from "./excerpt-hands";
 import { removeOrnaments } from "./excerpt-ornaments";
 import { markPickup } from "./excerpt-pickup";
+import { mergeSplitPiano } from "./excerpt-split-piano";
 import { writeTempoInEffect } from "./excerpt-tempo";
 import { thinChords } from "./excerpt-thin-chords";
 import { cutTiesAtEdges } from "./excerpt-ties";
@@ -38,7 +39,8 @@ const SCORE_HEADER_SELECTORS = [
 
 /**
  * Builds a `score-partwise` document holding only the piano part and only the requested measures, written as a piece of its own:
- * renumbered from 1 (or from 0 after a pickup), with the clefs, key, time, and tempo in effect stated at its start, and with no title or credits.
+ * renumbered from 1 (or from 0 after a pickup), with the clefs, key, time, and tempo in effect stated at its start,
+ * and with no title, credits, or printed part name.
  * Throws a `RangeError` when the measures are not in the score.
  */
 export function buildExcerpt(
@@ -48,6 +50,7 @@ export function buildExcerpt(
   const doc = new DOMParser().parseFromString(musicXml, "application/xml");
   const part = keepPianoPartOnly(doc.documentElement);
   removeAll(doc.documentElement, SCORE_HEADER_SELECTORS);
+  hidePartNames(doc.documentElement);
   const measures = cutMeasures(part, excerpt);
   adaptMeasures(measures, excerpt.adaptations);
   return withDeclaration(new XMLSerializer().serializeToString(doc));
@@ -110,9 +113,10 @@ function adaptMeasures(measures: Element[], adaptations: Adaptation[]) {
 
 /**
  * Removes every part but the first, which the app treats as the piano, and returns it.
- * A piano written as two single-staff parts is not merged; only its upper part is kept.
+ * A piano written as two single-staff parts is first merged into one part with two staves.
  */
 function keepPianoPartOnly(root: Element): Element {
+  mergeSplitPiano(root);
   const part = root.querySelector(":scope > part");
   if (!part) throw new RangeError("The score has no parts");
   const id = part.getAttribute("id");
@@ -121,6 +125,14 @@ function keepPianoPartOnly(root: Element): Element {
   for (const entry of root.querySelectorAll(":scope > part-list > *"))
     if (entry.getAttribute("id") !== id) entry.remove();
   return part;
+}
+
+/** Keeps the part's name in the document but marks it not to be printed beside the first system. */
+function hidePartNames(root: Element) {
+  const names = root.querySelectorAll(
+    ":scope > part-list > score-part > :is(part-name, part-abbreviation)",
+  );
+  for (const name of names) name.setAttribute("print-object", "no");
 }
 
 function removeAll(root: Element, selectors: string[]) {
