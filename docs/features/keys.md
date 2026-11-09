@@ -13,12 +13,14 @@ A user,
   - [x] sees the section covering the whole piece show the piece's key.
 - when a section is in a different key from the piece,
   - [x] sees that section's key set apart from the others in the list, so that changes of key are easy to spot.
+  - [ ] sees its key set apart in the toolbar too, whether it is a saved section or a temporary one.
 - when they select two measures on the score,
   - [x] sees the key of the temporary section between them.
 - when the app cannot tell the key of a piece or section, for example because the music has no clear central note or the section is only a few beats long,
   - [x] sees no key rather than a guess.
 - when they choose to change the key of a piece or section,
-  - [x] can pick any major or minor key, or no key at all, and sees their choice shown from then on.
+  - [x] can pick any major or minor key, or no key at all.
+  - [ ] sees their choice shown from then on, including a choice of no key.
   - [x] sees that the key is their own choice rather than one the app worked out.
 - when they choose to reset a key they changed,
   - [x] sees the key the app works out again.

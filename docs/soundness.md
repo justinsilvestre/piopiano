@@ -6,7 +6,7 @@ These are the qualities that make the features feel right, beyond doing what the
 
 - [x] A played MIDI note is reflected on screen within one animation frame of arriving.
 - [x] Playback timing is driven by the audio clock, not by UI timers, so notes do not drift or stutter when the UI is busy. **(technical)**
-- [ ] Changing tempo during playback does not cause a skipped or doubled note.
+- [ ] Changing tempo or hands during playback does not cause a skipped or doubled note.
 - [ ] Rendering a typical piece (up to about 200 measures) completes within two seconds on a mid-range laptop; longer pieces show a loading indicator rather than a frozen screen.
 - [ ] Scrolling and zooming the score stay smooth while a piece is playing.
 
@@ -40,7 +40,7 @@ These are the qualities that make the features feel right, beyond doing what the
 
 - [ ] Every change to the library, sections, progress, or settings is written to storage before the UI confirms it, so closing the tab at any time loses nothing. **(technical)**
 - [x] An import never partially applies: either the whole bundle is merged or nothing changes.
-- [ ] The original MusicXML file is stored byte for byte so that exporting returns exactly what was imported.
+- [x] A piece's MusicXML is kept in full, so that an export holds exactly the music that was imported, though a compressed `.mxl` file comes back uncompressed.
 - [x] Bundle files carry a format version so that older bundles can be read by newer app versions. **(technical)**
 - [x] Storage quota exhaustion is reported clearly, and the failed write does not corrupt existing data.
 
@@ -55,10 +55,13 @@ These are the qualities that make the features feel right, beyond doing what the
 ## Presentation
 
 - [ ] The score is readable on a phone in landscape and a tablet in either orientation.
+- [ ] On a phone, the toolbar leaves most of the screen's height to the score.
 - [x] All controls are reachable with a touch target of at least 44 pixels.
+- [ ] On a touch screen, a chord can be played on the on-screen keyboard with several fingers at once.
 - [x] The app respects the system light or dark appearance by default.
 - [x] Color is never the only indicator of correct or wrong notes; shape or text accompanies it.
 - [x] Only the notes actually played are marked as correct, never the other notes of the same chord.
+- [ ] A score shows a dash rather than a percentage until there is something to score: accuracy before the first note is played, and timing when no note was right. Averages over several attempts leave such attempts out.
 - [x] Measures outside the selected range are dimmed with rectangles of the same height across each line of music, aligned with the staves rather than with each measure's contents.
 - [x] The view scrolls only when the line after the cursor's is not fully in view, and then brings the cursor's line to the top, so that it does not jump at every line when several fit on the screen.
 
@@ -101,7 +104,9 @@ These are the qualities that make the features feel right, beyond doing what the
 - [x] The time to look an exercise over is half a minute, as in the ABRSM test, during which the user may try out any of it.
 - [ ] The thresholds start as: a pattern is read well at 90% of its notes right in three of the last five exercises containing it; a level check passes at 85% notes and 85% timing on average; placement stops at the first level below 70%. They are to be tuned on real attempts.
 - [x] How well a pattern is read is worked out from recorded attempts, not stored, and ignores repeats and stretch exercises. **(technical)**
+- [ ] Placement exercises count towards how well each pattern is read, but not towards today's set, the streak, or the calendar of completed days.
 - [x] A pattern chip shows how well it is read by icon or text as well as colour.
+- [ ] Every notation feature in the table below has a pattern in the catalog, including dynamics, hairpins, slurs, and pedal marks.
 - [x] Note values and other notation terms are the American ones (quarter note, eighth note, measure, pickup), in the app and in these documents; ABRSM's British terms are translated.
 
 | Level | Length                             | Time               | Keys (major; minor) | Hands and chords                                              | Also introduced                                                                                                                                                                                                       |
@@ -117,12 +122,15 @@ These are the qualities that make the features feel right, beyond doing what the
 
 ## Sight-reading exercises
 
-- [x] An excerpt is rendered as a piece of its own: the clef, key signature, time signature, and tempo in effect at its first measure are written at its start, a pickup before its first full measure is kept, and the source's measure numbers and title are not shown. **(technical)**
+- [ ] An excerpt is rendered as a piece of its own: the clef, key signature, time signature, and tempo in effect at its first measure are written at its start, a pickup before its first full measure is kept, and the source's measure numbers, title, and part name are not shown. **(technical)**
+- [ ] An excerpt cut from a piano written as two single-staff parts keeps both hands.
 - [ ] The only adaptations are transposition, one hand only, an octave shift of one hand, thinning chords to their outer notes, and removing ornaments and grace notes, tried in that order of preference. Rhythms are never changed and notes are never recomposed. A segment that no adaptation makes fit is not used.
 - [ ] A transposition moves the music by at most six semitones, spells the notes for the target key, and keeps every hand within the level's range.
+- [ ] A transposed exercise names the source's key with its mode, so that an excerpt in a minor key is not described by its relative major.
 - [x] Every pattern detector names the steps it covers, so that an exercise's result can be attributed to patterns note by note. **(technical)**
 - [x] The pattern detectors, the segmentation, and the excerpt builder are tested against fixture scores with known patterns, segments, and excerpts. **(technical)**
 - [x] Analysing a piece into candidate segments runs in the background, never delays opening the piece, and is cached by piece id and analyser version so that it is redone only when the analysis changes. **(technical)**
+- [ ] While pieces are analysed in the background, no single frame takes longer than about 100 milliseconds, including while a score is read for analysis. **(technical)**
 - [x] The timing tolerance is wide at Level 1 and narrows with each level, so that early learners are judged on keeping going, not on precision.
 - [x] A daily set never repeats a segment used in the last four weeks, never follows a segment with its transposition the next day, and alternates composers and pieces where the sources allow.
 - [x] An exercise's MusicXML is stored with it, so that its history can be shown after the source piece is deleted. **(technical)**
