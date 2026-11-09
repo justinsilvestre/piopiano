@@ -1,4 +1,4 @@
-module SightReading.Select exposing (Context, Role(..), Slot, Source, dailySet, extraExercise, forPattern, levelCheck, remainingToday, rolePatternId)
+module SightReading.Select exposing (Context, Role(..), Slot, Source, dailySet, extraExercise, forPattern, levelCheck, patternsInReach, remainingToday, rolePatternId)
 
 {-| Chooses sight-reading exercises from the exercise index of every available piece:
 today's set, one more exercise, an exercise for one pattern, and the level check.
@@ -37,6 +37,14 @@ unmetDays =
 levelCheckLength : Int
 levelCheckLength =
     3
+
+
+{-| The fewest segments of the available pieces that must contain a pattern for it to be introduced.
+With fewer, the user could not meet it in enough exercises to read it well.
+-}
+fewestSegmentsInReach : Int
+fewestSegmentsInReach =
+    5
 
 
 {-| What selection needs to know about a piece that exercises can be drawn from.
@@ -132,6 +140,19 @@ levelCheck : Context -> Random.Seed -> ( List Slot, Random.Seed )
 levelCheck context =
     choose (checkRules context)
         (List.repeat levelCheckLength { tries = [ { level = context.sightReading.level, accepts = \_ _ -> True, roleFor = always Check } ], fallsBackToMixed = False })
+
+
+{-| The patterns the user's level introduces that enough segments of the available pieces contain, in catalog order.
+Only these are introduced in stretch exercises and must be read well to unlock the level check.
+-}
+patternsInReach : Context -> List String
+patternsInReach context =
+    let
+        options =
+            optionsByLevel context (always False) context.sightReading.level
+    in
+    Level.patternIds context.sightReading.level
+        |> List.filter (\id -> List.length (List.filter (\option -> PatternSet.member id option.entry.patterns) options) >= fewestSegmentsInReach)
 
 
 {-| How many counted exercises are left to reach today's goal.
@@ -483,6 +504,9 @@ pictureOf context =
         levelIds =
             Level.patternIds level
 
+        inReach =
+            patternsInReach context
+
         standings =
             List.range 1 level
                 |> List.concatMap Level.patternIds
@@ -496,8 +520,8 @@ pictureOf context =
             isSecureAt level (Just pattern.level) (standingOf pattern.id)
     in
     { workedOn = List.filter (\id -> standingOf id == Just BeingWorkedOn) levelIds
-    , next = Standing.nextToIntroduce levelIds context.exercises context.attempts
-    , isAnyComingUp = List.any (\id -> standingOf id == Just ComingUp) levelIds
+    , next = Standing.nextToIntroduce inReach context.exercises context.attempts
+    , isAnyComingUp = List.any (\id -> standingOf id == Just ComingUp) inReach
     , secure = Pattern.catalog |> List.filter isSecure |> List.map .id |> PatternSet.fromIds
     , met = Pattern.catalog |> List.filter (\pattern -> isSecure pattern || standingOf pattern.id == Just BeingWorkedOn) |> List.map .id |> PatternSet.fromIds
     }

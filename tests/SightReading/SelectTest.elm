@@ -28,6 +28,7 @@ suite =
         , varietyTests
         , levelCheckTests
         , singleTests
+        , reachTests
         , test "rolePatternId names the pattern a stretch is chosen for" <|
             \_ ->
                 Select.rolePatternId (Stretch "ties")
@@ -401,7 +402,8 @@ roleTests =
             basics
 
         roleSources =
-            [ plain "warm", with [ "half-notes" ] "b", with [ "half-notes" ] "c", with [ "half-notes" ] "d", source "stretch" "s" 1 [ "key-one-sharp", "time-4-4", "quarter-notes" ] ( 0, 3 ) ]
+            [ plain "warm", with [ "half-notes" ] "b", with [ "half-notes" ] "c", with [ "half-notes" ] "d" ]
+                ++ List.map (\first -> source "stretch" "s" 1 [ "key-one-sharp", "time-4-4", "quarter-notes" ] ( first, first + 3 )) [ 0, 4, 8, 12, 16 ]
     in
     describe "dailySet"
         [ test "gives five slots a warm-up, two focuses, a mixed slot, and a stretch" <|
@@ -591,3 +593,31 @@ singleTests =
                     |> Maybe.map .role
                     |> Expect.equal (Just Mixed)
         ]
+
+
+reachTests : Test
+reachTests =
+    describe "patternsInReach"
+        [ test "includes a pattern of the level that five segments contain" <|
+            \_ ->
+                Select.patternsInReach (contextOf (piecesWith 5 "staccato"))
+                    |> List.member "staccato"
+                    |> Expect.equal True
+        , test "leaves out a pattern of the level that fewer than five segments contain" <|
+            \_ ->
+                Select.patternsInReach (contextOf (piecesWith 4 "staccato"))
+                    |> List.member "staccato"
+                    |> Expect.equal False
+        , test "leaves out a pattern no segment contains" <|
+            \_ ->
+                Select.patternsInReach (contextOf (piecesWith 5 "staccato"))
+                    |> List.member "half-rests"
+                    |> Expect.equal False
+        ]
+
+
+{-| As many pieces as given, each with one segment containing the basics and the pattern.
+-}
+piecesWith : Int -> String -> List Fixture
+piecesWith count patternId =
+    List.map (\n -> with [ patternId ] ("piece-" ++ String.fromInt n)) (List.range 1 count)

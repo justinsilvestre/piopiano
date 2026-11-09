@@ -6,6 +6,7 @@ module Page.SightReadingView exposing (view)
 import Html exposing (Html)
 import Html.Attributes as Attr
 import Html.Events as Events
+import Page.SelectionContext exposing (selectionContext)
 import Page.SightReading exposing (Model, Msg(..))
 import Page.SightReadingSummary as Summary
 import Session exposing (Session)
@@ -14,6 +15,7 @@ import SightReading.ExerciseAttempt as ExerciseAttempt exposing (ExerciseAttempt
 import SightReading.Level as Level
 import SightReading.Pattern as Pattern exposing (Kind(..), Pattern)
 import SightReading.Request exposing (Request(..))
+import SightReading.Select as Select
 import SightReading.Standing as Standing exposing (Standing(..))
 import Time
 import Ui.Aria as Aria
@@ -41,7 +43,7 @@ view session badge model =
                     Just sightReading ->
                         [ today session sightReading
                         , level session model sightReading
-                        , levelCheck session sightReading
+                        , levelCheck session
                         , history session sightReading
                         , options model sightReading
                         ]
@@ -305,9 +307,9 @@ standingLabel current =
 -- LEVEL CHECK
 
 
-levelCheck : Session -> SightReading -> Html Msg
-levelCheck session sightReading =
-    if Standing.isLevelCheckUnlocked (Level.patternIds sightReading.level) session.data.exercises session.data.exerciseAttempts then
+levelCheck : Session -> Html Msg
+levelCheck session =
+    if Standing.isLevelCheckUnlocked (Select.patternsInReach (selectionContext session)) session.data.exercises session.data.exerciseAttempts then
         Html.section [ Attr.class "settings-group" ]
             [ Html.h2 [] [ Html.text "Level check" ]
             , Html.p [] [ Html.text "You read three new exercises at the full length and difficulty of your level, one after another; with 85% of the notes right and 85% in time on average, you move up a level." ]

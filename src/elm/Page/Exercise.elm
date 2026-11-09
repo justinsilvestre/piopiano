@@ -10,10 +10,9 @@ so that an exercise stopped early leaves nothing behind.
 -}
 
 import Bridge.Outgoing as Outgoing
-import Dict
 import Id
-import Library.Piece as Piece
 import Page.ExerciseRun as ExerciseRun exposing (Phase(..), Run)
+import Page.SelectionContext exposing (selectionContext)
 import Practice.Engine exposing (Timing)
 import Random
 import Score.Schedule exposing (ScheduledNote)
@@ -102,7 +101,7 @@ slotsFor : Session -> Request -> Random.Seed -> ( List Slot, Random.Seed )
 slotsFor session request seed =
     let
         context =
-            contextOf session
+            selectionContext session
     in
     case request of
         DailySet ->
@@ -131,7 +130,7 @@ placementSlot : Session -> Int -> Random.Seed -> ( Maybe Slot, Random.Seed )
 placementSlot session level seed =
     let
         context =
-            contextOf session
+            selectionContext session
 
         atLevel =
             { context | sightReading = (\current -> { current | level = level }) context.sightReading }
@@ -145,7 +144,7 @@ shortSetNotice : Session -> Request -> Int -> Maybe String
 shortSetNotice session request chosen =
     let
         context =
-            contextOf session
+            selectionContext session
     in
     case ( request, context.sightReading.sources ) of
         ( DailySet, OwnPieces ) ->
@@ -172,21 +171,6 @@ storedRunFor session request =
 
         _ ->
             Nothing
-
-
-contextOf : Session -> Select.Context
-contextOf session =
-    { sightReading = sightReadingOf session
-    , index = Session.exerciseIndex session
-    , pieces =
-        Session.pieces session
-            |> List.map (\piece -> ( piece.id, { pieceId = piece.id, composer = piece.composer, isBuiltIn = Piece.isBuiltIn piece } ))
-            |> Dict.fromList
-    , exercises = session.data.exercises
-    , attempts = session.data.exerciseAttempts
-    , now = session.now
-    , zone = session.zone
-    }
 
 
 {-| Moves on to the next chosen exercise and asks for its excerpt, skipping any whose piece is gone.
