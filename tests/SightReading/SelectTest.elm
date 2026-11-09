@@ -25,6 +25,7 @@ suite =
         , tempoTests
         , exclusionTests
         , roleTests
+        , stretchTests
         , varietyTests
         , levelCheckTests
         , singleTests
@@ -458,7 +459,7 @@ roleTests =
                     |> Expect.equal False
         , test "fills a part it cannot fill with a mixed slot" <|
             \_ ->
-                contextOf (List.map plain [ "a", "b", "c", "d", "e" ])
+                contextOf (List.map (with [ "eighth-notes", "staccato" ]) [ "a", "b", "c", "d", "e" ])
                     |> daily
                     |> List.map .role
                     |> Expect.equal (List.repeat 5 Mixed)
@@ -486,6 +487,52 @@ roleTests =
                     |> List.length
                     |> Expect.equal 4
         ]
+
+
+stretchTests : Test
+stretchTests =
+    let
+        stretchRole context =
+            daily context |> List.reverse |> List.head |> Maybe.map .role
+    in
+    describe "the stretch of dailySet"
+        [ test "introduces the pattern with the most excerpts that would be stretches" <|
+            \_ ->
+                contextOf (piecesInKeyOneSharp 5 ++ piecesWith 6 "staccato")
+                    |> withStandings basics []
+                    |> stretchRole
+                    |> Expect.equal (Just (Stretch "staccato"))
+        , test "introduces patterns in catalog order when they have as many stretches" <|
+            \_ ->
+                contextOf (piecesInKeyOneSharp 5 ++ piecesWith 5 "staccato")
+                    |> withStandings basics []
+                    |> stretchRole
+                    |> Expect.equal (Just (Stretch "key-one-sharp"))
+        , test "counts only excerpts whose other patterns are read well" <|
+            \_ ->
+                contextOf (piecesInKeyOneSharp 5 ++ List.map (with [ "staccato", "eighth-notes" ] << String.fromInt) (List.range 1 6))
+                    |> withStandings basics []
+                    |> stretchRole
+                    |> Expect.equal (Just (Stretch "key-one-sharp"))
+        , test "may hold Level 1's basics while they are being worked on" <|
+            \_ ->
+                contextOf (piecesInKeyOneSharp 5)
+                    |> withStandings [] [ "quarter-notes" ]
+                    |> stretchRole
+                    |> Expect.equal (Just (Stretch "key-one-sharp"))
+        , test "takes Level 1's basics as met from the start" <|
+            \_ ->
+                contextOf (List.map plain [ "a", "b", "c", "d" ] ++ piecesInKeyOneSharp 5)
+                    |> stretchRole
+                    |> Expect.equal (Just (Stretch "key-one-sharp"))
+        ]
+
+
+{-| As many pieces as given, each with one segment containing the basics in G major.
+-}
+piecesInKeyOneSharp : Int -> List Fixture
+piecesInKeyOneSharp count =
+    List.map (\n -> source ("sharp-" ++ String.fromInt n) "s" 1 [ "key-one-sharp", "time-4-4", "quarter-notes" ] ( 0, 3 )) (List.range 1 count)
 
 
 varietyTests : Test
