@@ -51,11 +51,13 @@ npm run format      # fix formatting
 
 Lefthook runs the formatters on staged files before each commit. GitHub Actions runs every check on push.
 
-The built-in pieces in `public/built-in/` ship already analysed for sight-reading: `exercise-index.json` holds the excerpts that exercises are chosen from, and `piece-grades.json` each piece's grade. `scripts/built-in-score-hashes.json` records which version of each score was analysed. After adding or changing a built-in piece, or changing the analyser version, rebuild these files and commit them. Only new and changed pieces are analysed:
+The built-in pieces in `public/built-in/` ship already analysed for sight-reading: `exercise-index.json` holds the excerpts that exercises are chosen from, and `piece-grades.json` each piece's grade. `scripts/built-in-score-hashes.json` records which version of each score was analysed. After adding or changing a built-in piece, or changing either version in the Elm code (`Analysis.version` for how pieces are segmented and their candidate excerpts described, `PieceIndex.indexingVersion` for what is worked out from the candidates, such as the levels' fits and the grades), rebuild these files and commit them. Only new and changed pieces are analysed:
 
 ```bash
 npm run analyse:built-ins
 ```
+
+The script keeps each piece's candidates in `.cache/built-in-analyses/`, which git ignores. A score is read and segmented again only when it, the code that reads scores, or `Analysis.version` changes; a change to `PieceIndex.indexingVersion` alone re-indexes the whole library from the kept candidates in seconds. Without the cache, a rebuild reads every score and takes about half an hour.
 
 `npm run check:built-ins`, which CI runs, fails if any shipped analysis is missing or out of date.
 
@@ -70,6 +72,7 @@ npm run bench:references
 This reads each score with the app's own code in Node, reports the shares of keys found and of suggested sections that start on an expert's phrase start, and fails if either falls short of the soundness criteria. Each piece's results are written to `test-results/reference-benchmarks.json`. The first run reads every score, which takes a few minutes; later runs reuse what was read, unless a score or the code that reads scores has changed.
 
 - **Keys.** The scores with known keys are listed in `benchmarks/key-reference.json`. Put each one at `benchmarks/reference-scores/<folder>/score.mxl`.
+- **Grades.** `benchmarks/grade-reference.json` lists built-in pieces with a published grade and its source: an ABRSM syllabus grade from 1990 on where there is one, otherwise Henle's level h converted as round(1.4 h − 0.4), otherwise Piano Street's level. Pieces whose sources disagree by more than two grades are left out, with the reason. A Vitest test checks the shipped grades against this list, so it needs no reference scores.
 - **Phrases.** The phrase reference set is built from expert phrase annotations in the [DCML corpora](https://github.com/DCMLab/dcml_corpora) of piano music by Schumann, Grieg, Chopin, and Tchaikovsky. Clone the corpora and build the set with MuseScore 4 installed (set `MSCORE` if its command is not in the usual macOS location):
 
   ```bash

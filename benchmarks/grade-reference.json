@@ -1,0 +1,477 @@
+[
+  {
+    "pieceId": "bach-minuet-in-g-bwv-anh-114",
+    "grade": 1,
+    "source": "Henle",
+    "published": 1,
+    "url": "https://www.henle.de/Notebook-for-Anna-Magdalena-Bach/HN-349"
+  },
+  {
+    "pieceId": "bach-minuet-in-g-minor-anh-115",
+    "grade": 2,
+    "source": "ABRSM",
+    "published": 2,
+    "url": "https://www.pianoandtheory.co.nz/s/G2-Baroque-sl2t.pdf",
+    "note": "ABRSM Grade 2, 2011-2012 and 2027-2028 syllabi"
+  },
+  {
+    "pieceId": "bach-minuet-in-d-minor-anh-132",
+    "grade": 2,
+    "source": "ABRSM",
+    "published": 2,
+    "url": "https://www.pianoandtheory.co.nz/s/G2-Baroque-sl2t.pdf",
+    "note": "ABRSM Grade 2, 1975, 1986 and 1995 syllabi"
+  },
+  {
+    "pieceId": "bach-march-in-d-anh-122",
+    "grade": 3,
+    "source": "ABRSM",
+    "published": 3,
+    "url": "https://www.pianoandtheory.co.nz/s/G3-Classical-zt6n.pdf",
+    "note": "ABRSM Grade 3, 2005-2006 syllabus"
+  },
+  {
+    "pieceId": "bach-prelude-in-c-bwv-846",
+    "grade": 1,
+    "source": "Henle",
+    "published": 1,
+    "url": "https://www.henle.de/The-Well-Tempered-Clavier-Part-I-BWV-846-869/HN-14",
+    "note": "Prelude alone",
+    "leftOut": "Henle (1) and the only ABRSM listing (Grade 5, 1971) disagree by four grades."
+  },
+  {
+    "pieceId": "bach-prelude-in-c-minor-bwv-847",
+    "grade": 8,
+    "source": "Henle",
+    "published": 6,
+    "url": "https://www.henle.de/The-Well-Tempered-Clavier-Part-I-BWV-846-869/HN-14",
+    "note": "Prelude alone"
+  },
+  {
+    "pieceId": "bach-little-prelude-bwv-924",
+    "grade": 2,
+    "source": "Henle",
+    "published": 2,
+    "url": "https://www.henle.de/Little-Preludes-and-Fughettas/HN-106"
+  },
+  {
+    "pieceId": "bach-little-prelude-bwv-935",
+    "grade": 5,
+    "source": "ABRSM",
+    "published": 5,
+    "url": "https://www.pianoandtheory.co.nz/s/G5-Baroque-2wff.pdf",
+    "note": "ABRSM Grade 5, 2001-2002 syllabus"
+  },
+  {
+    "pieceId": "bach-little-prelude-bwv-939",
+    "grade": 3,
+    "source": "ABRSM",
+    "published": 3,
+    "url": "https://www.pianoandtheory.co.nz/s/G3-Baroque-4y6e.pdf",
+    "note": "ABRSM Grade 3, 1998 and 2011-2012 syllabi"
+  },
+  {
+    "pieceId": "bach-invention-4-bwv-775",
+    "grade": 5,
+    "source": "ABRSM",
+    "published": 5,
+    "url": "https://www.pianoandtheory.co.nz/s/G5-Baroque-2wff.pdf",
+    "note": "ABRSM Grade 5, 1978, 1987 and 1995 syllabi"
+  },
+  {
+    "pieceId": "beethoven-fur-elise",
+    "grade": 4,
+    "source": "Henle",
+    "published": 3,
+    "url": "https://www.henle.de/Bagatelle-in-a-minor-WoO-59-Fuer-Elise/HN-1347"
+  },
+  {
+    "pieceId": "beethoven-moonlight-sonata-1",
+    "grade": 5,
+    "source": "Henle",
+    "published": 4,
+    "url": "https://www.henle.de/At-the-Piano-9-well-known-original-pieces/HN-1820",
+    "note": "1st movement (Adagio sostenuto) alone"
+  },
+  {
+    "pieceId": "beethoven-moonlight-sonata-3",
+    "grade": "beyond",
+    "source": "Henle",
+    "published": 7,
+    "url": "https://www.henle.de/Piano-Sonata-no.-14-c-sharp-minor-op.-27-no.-2-Moonlight/HN-1062",
+    "note": "Level is for the whole work, not this movement"
+  },
+  {
+    "pieceId": "beethoven-pathetique-sonata-2",
+    "grade": null,
+    "source": "Piano Street",
+    "published": 8,
+    "url": "https://www.pianostreet.com/beethoven-sheet-music/sonatas/sonata-8-pathetique-op-13.htm",
+    "note": "Level is for the whole work, not this movement",
+    "leftOut": "Only whole-sonata grades were found."
+  },
+  {
+    "pieceId": "beethoven-sonatina-in-g-anh5",
+    "grade": 2,
+    "source": "ABRSM",
+    "published": 2,
+    "url": "https://www.pianoandtheory.co.nz/s/G2-Classical-chzs.pdf",
+    "note": "ABRSM Grade 2 for the 1st movement (1979, 1993, 2025-2026) and for the Romanze (1988, 1998, 1999-2000)"
+  },
+  {
+    "pieceId": "beethoven-sonatina-in-f-anh5",
+    "grade": 4,
+    "source": "ABRSM",
+    "published": 4,
+    "url": "https://www.pianoandtheory.co.nz/abrsm/2022/8/18/allegro-assai-first-movement-sonatina-in-f-anh-5-no-2-beethoven-grade-4-abrsm2021-2024",
+    "note": "1st movement, ABRSM Grade 4 2021-2024"
+  },
+  {
+    "pieceId": "mozart-sonata-k545-1",
+    "grade": 6,
+    "source": "ABRSM",
+    "published": 6,
+    "url": "https://pianosyllabus.com/x-detail.php?ref=218580471",
+    "note": "Pianosyllabus.com ABRSM entry for mvt 1"
+  },
+  {
+    "pieceId": "mozart-rondo-alla-turca",
+    "grade": 7,
+    "source": "Piano Street",
+    "published": 7,
+    "url": "https://www.pianostreet.com/mozart-sheet-music/alla-turca-k-331-a-minor.htm"
+  },
+  {
+    "pieceId": "mozart-twinkle-variations-k265",
+    "grade": 7,
+    "source": "Henle",
+    "published": 5,
+    "url": "https://www.henle.de/12-Variations-on-Ah-vous-dirai-je-Maman-K.-265/HN-165"
+  },
+  {
+    "pieceId": "mozart-minuet-in-f-k2",
+    "grade": 1,
+    "source": "ABRSM",
+    "published": 1,
+    "url": "https://www.pianoandtheory.co.nz/s/G1-Classical-ynez.pdf",
+    "note": "ABRSM Grade 1, 1940, 1977, 1986, 1997 and 2003-2004 syllabi"
+  },
+  {
+    "pieceId": "mozart-minuet-in-g-k1e",
+    "grade": 1,
+    "source": "ABRSM",
+    "published": 1,
+    "url": "https://www.pianoandtheory.co.nz/s/G1-Classical-ynez.pdf",
+    "note": "ABRSM Grade 1, 2013-2014 syllabus"
+  },
+  {
+    "pieceId": "mozart-minuet-in-c-k1f",
+    "grade": 2,
+    "source": "Henle",
+    "published": 2,
+    "url": "https://www.henle.de/Piano-Pieces-from-the-Nannerl-Music-Book/HN-1236"
+  },
+  {
+    "pieceId": "mozart-minuet-in-f-k5",
+    "grade": 3,
+    "source": "ABRSM",
+    "published": 3,
+    "url": "https://www.pianoandtheory.co.nz/s/G3-Classical-zt6n.pdf",
+    "note": "ABRSM Grade 3, 2019-2020 and 2027-2028 syllabi"
+  },
+  {
+    "pieceId": "mozart-allegro-in-b-flat-k3",
+    "grade": 3,
+    "source": "ABRSM",
+    "published": 3,
+    "url": "https://www.pianoandtheory.co.nz/abrsm/2022/11/15/allegro-in-b-flat-k-v-3-mozart-grade-3-abrsm-2023-2024",
+    "note": "ABRSM Grade 3, 2023-2024"
+  },
+  {
+    "pieceId": "chopin-prelude-op28-4",
+    "grade": 5,
+    "source": "Henle",
+    "published": 4,
+    "url": "https://www.henle.de/Preludes/HN-882"
+  },
+  {
+    "pieceId": "chopin-prelude-op28-7",
+    "grade": 5,
+    "source": "Henle",
+    "published": 4,
+    "url": "https://www.henle.de/Preludes/HN-882"
+  },
+  {
+    "pieceId": "chopin-prelude-op28-20",
+    "grade": 5,
+    "source": "Henle",
+    "published": 4,
+    "url": "https://www.henle.de/Preludes/HN-882"
+  },
+  {
+    "pieceId": "chopin-nocturne-op9-1",
+    "grade": 8,
+    "source": "Henle",
+    "published": 6,
+    "url": "https://www.henle.de/Nocturnes/HN-185"
+  },
+  {
+    "pieceId": "chopin-nocturne-op9-2",
+    "grade": 8,
+    "source": "Henle",
+    "published": 6,
+    "url": "https://www.henle.de/Nocturnes/HN-185"
+  },
+  {
+    "pieceId": "chopin-nocturne-c-sharp-minor",
+    "grade": 7,
+    "source": "Henle",
+    "published": 5,
+    "url": "https://www.henle.de/Nocturne-c-sharp-minor-Lento-con-gran-espressione/HN-781"
+  },
+  {
+    "pieceId": "chopin-waltz-op64-2",
+    "grade": 8,
+    "source": "Henle",
+    "published": 6,
+    "url": "https://www.henle.de/Waltzes/HN-131"
+  },
+  {
+    "pieceId": "chopin-waltz-a-minor",
+    "grade": 6,
+    "source": "ABRSM",
+    "published": 6,
+    "url": "https://pianosyllabus.com/x-detail.php?ref=2095",
+    "note": "Pianosyllabus.com ABRSM entry"
+  },
+  {
+    "pieceId": "satie-gymnopedie-1",
+    "grade": 2,
+    "source": "Henle",
+    "published": 2,
+    "url": "https://www.henle.de/Gymnopedies/HN-1072",
+    "leftOut": "Its sources disagree by 3 grades."
+  },
+  {
+    "pieceId": "satie-gnossienne-1",
+    "grade": 2,
+    "source": "Henle",
+    "published": 2,
+    "url": "https://www.henle.de/Gnossiennes/HN-1073",
+    "leftOut": "Its sources disagree by 3 grades."
+  },
+  {
+    "pieceId": "debussy-clair-de-lune",
+    "grade": 7,
+    "source": "Henle",
+    "published": 5,
+    "url": "https://www.henle.de/Clair-de-lune/HN-391"
+  },
+  {
+    "pieceId": "debussy-arabesque-1",
+    "grade": 5,
+    "source": "Henle",
+    "published": 4,
+    "url": "https://www.henle.de/At-the-Piano-9-well-known-original-pieces/HN-1815"
+  },
+  {
+    "pieceId": "joplin-the-entertainer",
+    "grade": 5,
+    "source": "Henle",
+    "published": 4,
+    "url": "https://www.henle.de/The-Entertainer/HN-1727"
+  },
+  {
+    "pieceId": "joplin-maple-leaf-rag",
+    "grade": 5,
+    "source": "Henle",
+    "published": 4,
+    "url": "https://www.henle.de/Maple-Leaf-Rag/HN-1728",
+    "leftOut": "Henle is the only source, and this edition's written tempo (quarter note = 120) is well above the march tempo Joplin asks for, which the grade cannot tell from the notation."
+  },
+  {
+    "pieceId": "liszt-liebestraum-3",
+    "grade": "beyond",
+    "source": "Henle",
+    "published": 7,
+    "url": "https://www.henle.de/Liebestraeume-3-Notturnos/HN-634"
+  },
+  {
+    "pieceId": "schumann-op68-01-melody",
+    "grade": 1,
+    "source": "ABRSM",
+    "published": 1,
+    "url": "https://www.pianoandtheory.co.nz/abrsm/2021/5/29/melodie-no-1-album-for-the-young-op-68-schumann-grade-1-2021-2022",
+    "note": "ABRSM Grade 1, 2021-2022"
+  },
+  {
+    "pieceId": "schumann-op68-03-humming-song",
+    "grade": 2,
+    "source": "ABRSM",
+    "published": 2,
+    "url": "https://www.pianoandtheory.co.nz/s/G2-Romantic-2map.pdf",
+    "note": "ABRSM Grade 2, 1979, 1990 and 2009-2010 syllabi"
+  },
+  {
+    "pieceId": "schumann-op68-05-little-piece",
+    "grade": 2,
+    "source": "ABRSM",
+    "published": 2,
+    "url": "https://www.pianoandtheory.co.nz/s/G2-Romantic-2map.pdf",
+    "note": "ABRSM Grade 2, 1989 and 2001-2002 syllabi"
+  },
+  {
+    "pieceId": "schumann-op68-06-poor-orphan",
+    "grade": 4,
+    "source": "Henle",
+    "published": 3,
+    "url": "https://www.henle.de/Album-for-the-Young-op.-68/HN-45"
+  },
+  {
+    "pieceId": "schumann-op68-07-hunting-song",
+    "grade": 4,
+    "source": "ABRSM",
+    "published": 4,
+    "url": "https://www.pianoandtheory.co.nz/s/G4Romantic.pdf",
+    "note": "ABRSM Grade 4, 2015-2016 syllabus"
+  },
+  {
+    "pieceId": "schumann-op68-08-wild-rider",
+    "grade": 3,
+    "source": "ABRSM",
+    "published": 3,
+    "url": "https://www.pianoandtheory.co.nz/abrsm/2022/7/31/wild-horseman-op-68-no-8-album-for-the-young-schumann-grade-3-abrsm-2023-2024",
+    "note": "ABRSM Grade 3, 2023-2024"
+  },
+  {
+    "pieceId": "schumann-op68-10-happy-farmer",
+    "grade": 4,
+    "source": "ABRSM",
+    "published": 4,
+    "url": "https://www.pianoandtheory.co.nz/s/G4Romantic.pdf",
+    "note": "ABRSM Grade 4, 2017-2018 syllabus"
+  },
+  {
+    "pieceId": "schumann-op68-11-sicilienne",
+    "grade": 4,
+    "source": "ABRSM",
+    "published": 4,
+    "url": "https://www.pianoandtheory.co.nz/s/G4Romantic.pdf",
+    "note": "ABRSM Grade 4, 1978, 1988 and 1998 syllabi"
+  },
+  {
+    "pieceId": "schumann-op68-16-first-loss",
+    "grade": 4,
+    "source": "ABRSM",
+    "published": 4,
+    "url": "https://www.pianoandtheory.co.nz/abrsm/2021/11/30/first-loss-schumann-grade-3-abrsm-2021-2022",
+    "note": "ABRSM Grade 4, 2009-2010 and 2021-2022 (Grade 3 in 1944)"
+  },
+  {
+    "pieceId": "schumann-op68-17-little-morning-wanderer",
+    "grade": 5,
+    "source": "Henle",
+    "published": 4,
+    "url": "https://www.henle.de/Album-for-the-Young-op.-68/HN-45"
+  },
+  {
+    "pieceId": "schumann-op68-18-reapers-song",
+    "grade": 4,
+    "source": "ABRSM",
+    "published": 4,
+    "url": "https://www.pianoandtheory.co.nz/s/G4Romantic.pdf",
+    "note": "ABRSM Grade 4, 1999-2000 syllabus"
+  },
+  {
+    "pieceId": "schumann-op68-19-little-romance",
+    "grade": 5,
+    "source": "Henle",
+    "published": 4,
+    "url": "https://www.henle.de/Album-for-the-Young-op.-68/HN-45"
+  },
+  {
+    "pieceId": "burgmuller-op100-02-arabesque",
+    "grade": 2,
+    "source": "ABRSM",
+    "published": 2,
+    "url": "https://www.pianoandtheory.co.nz/abrsm/2022/2/2/arabesque-no-2-op-100-burgmuller-grade-2-abrsm-2019-2020",
+    "note": "ABRSM Grade 2, 2019-2020"
+  },
+  {
+    "pieceId": "burgmuller-op100-03-pastorale",
+    "grade": 1,
+    "source": "Henle",
+    "published": 1,
+    "url": "https://www.henle.de/25-Etudes-op.-100/HN-1726"
+  },
+  {
+    "pieceId": "burgmuller-op100-07-clear-stream",
+    "grade": 2,
+    "source": "Henle",
+    "published": 2,
+    "url": "https://www.henle.de/25-Etudes-op.-100/HN-1726"
+  },
+  {
+    "pieceId": "kuhlau-sonatina-op20-1-allegro",
+    "grade": null,
+    "source": "Piano Street",
+    "published": 5,
+    "url": "https://www.pianostreet.com/kuhlau-sheet-music/sonatinas/sonatina-op-20-1-c-major.htm",
+    "note": "Whole sonatina",
+    "leftOut": "Only a whole-sonatina grade was found."
+  },
+  {
+    "pieceId": "diabelli-sonatina-op168-1-allegro",
+    "grade": 4,
+    "source": "ABRSM",
+    "published": 4,
+    "url": "https://www.pianoandtheory.co.nz/s/G4-Classical-gp4r.pdf",
+    "note": "ABRSM Grade 4, 1st mvt (Moderato cantabile) 2013-2014 syllabus"
+  },
+  {
+    "pieceId": "spindler-song-without-words",
+    "grade": 1,
+    "source": "ABRSM",
+    "published": 1,
+    "url": "https://www.pianoandtheory.co.nz/s/G1-Romantic-f9ll.pdf",
+    "note": "ABRSM Grade 1, 2001-2002 and 2025- syllabi"
+  },
+  {
+    "pieceId": "attwood-sonatina-in-g",
+    "grade": 2,
+    "source": "ABRSM",
+    "published": 2,
+    "url": "https://www.pianoandtheory.co.nz/s/G2-Classical-chzs.pdf",
+    "note": "1st movement of Sonatina No. 1 in G, ABRSM Grade 2, 1982, 1998 and 2021-2022 syllabi"
+  },
+  {
+    "pieceId": "tchaikovsky-op39-08-waltz",
+    "grade": 5,
+    "source": "Piano Street",
+    "published": 5,
+    "url": "https://www.pianostreet.com/tchaikovsky-sheet-music/album-for-the-young/waltz-op-39-9-e-flat-major.htm",
+    "note": "Piano Street numbers the E-flat Waltz as Op. 39 No. 9 (original numbering)"
+  },
+  {
+    "pieceId": "tchaikovsky-op39-05-wooden-soldiers",
+    "grade": 4,
+    "source": "Piano Street",
+    "published": 4,
+    "url": "https://www.pianostreet.com/tchaikovsky-sheet-music/album-for-the-young/marches-wooden-soldier-op-39-5.htm"
+  },
+  {
+    "pieceId": "grieg-op12-01-arietta",
+    "grade": 4,
+    "source": "ABRSM",
+    "published": 4,
+    "url": "https://www.pianoandtheory.co.nz/abrsm/2024/12/6/arietta-op-12-no-1-grieg-abrsm-grade-4-1966-2001-2002-amp-2019-2020",
+    "note": "ABRSM Grade 4, 1966, 2001-2002 and 2019-2020"
+  },
+  {
+    "pieceId": "grieg-op12-05-folk-melody",
+    "grade": 4,
+    "source": "Henle",
+    "published": 3,
+    "url": "https://www.henle.de/Lyric-Pieces-Volume-I-op.-12/HN-619"
+  }
+]
