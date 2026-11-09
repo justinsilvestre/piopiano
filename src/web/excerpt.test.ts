@@ -215,6 +215,36 @@ describe("buildExcerpt", () => {
     });
   });
 
+  describe("when the kept hand's pickup holds only rests", () => {
+    const leftHand: Adaptation[] = [{ kind: "oneHand", hand: "left" }];
+
+    it("numbers the measures from 1 without the pickup", () => {
+      const root = excerptOf("pickup-in-g", 0, 2, leftHand);
+      expect(
+        [...root.querySelectorAll("part > measure")].map((measure) =>
+          measure.getAttribute("number"),
+        ),
+      ).toEqual(["1", "2"]);
+    });
+
+    it("writes the exercise's tempo in the first measure left", () => {
+      const root = excerptOf("pickup-in-g", 0, 2, leftHand);
+      expect(
+        root
+          .querySelector("measure:first-of-type sound")
+          ?.getAttribute("tempo"),
+      ).toBe("72");
+    });
+
+    it("writes the key in the first measure left", () => {
+      const root = excerptOf("pickup-in-g", 0, 2, leftHand);
+      expect(
+        root.querySelector("measure:first-of-type > attributes > key > fifths")
+          ?.textContent,
+      ).toBe("1");
+    });
+  });
+
   describe("when the excerpt starts with a full measure", () => {
     it("does not mark it as incomplete", () => {
       const root = excerptOf("pickup-in-g", 1, 2);
@@ -447,8 +477,8 @@ describe("buildExcerpt", () => {
         lastMeasure: 3,
         adaptations: [
           { kind: "transpose", semitones: 2, targetFifths: 3 },
-          { kind: "oneHand", hand: "left" },
-          { kind: "octaveShift", hand: "left", octaves: 1 },
+          { kind: "oneHand", hand: "right" },
+          { kind: "octaveShift", hand: "right", octaves: -1 },
           { kind: "thinChords" },
           { kind: "removeOrnaments" },
         ],
