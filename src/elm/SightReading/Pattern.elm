@@ -6,6 +6,8 @@ and the notes each one covers in an excerpt.
 
 import Dict exposing (Dict)
 import List.Extra
+import Score.Key exposing (Key)
+import Score.KeyFinding as KeyFinding
 import Score.Notation exposing (Articulation(..), NoteValue(..))
 import Score.Step exposing (Step)
 import SightReading.Detect as Detect
@@ -52,6 +54,9 @@ covers id steps =
         EachStruck isCovered ->
             Detect.unique (Detect.struckWhere isCovered steps)
 
+        EachStruckInKey isCovered ->
+            Detect.unique (Detect.struckWhere (isCovered (KeyFinding.ofSteps steps)) steps)
+
         Notes detect ->
             Detect.unique (detect steps)
 
@@ -61,6 +66,7 @@ Testing each note lets `present` list the struck notes once for all such pattern
 -}
 type Detector
     = EachStruck (Detect.Struck -> Bool)
+    | EachStruckInKey (Maybe Key -> Detect.Struck -> Bool)
     | Notes (List Step -> List NoteRef)
 
 
@@ -193,10 +199,10 @@ otherDetectorFor id =
             Notes DetectTexture.clefChanges
 
         "accidentals" ->
-            EachStruck DetectPitch.hasAccidental
+            EachStruckInKey DetectPitch.isRaisedInMinor
 
         "chromatic-notes" ->
-            Notes DetectPitch.chromaticNotes
+            EachStruckInKey DetectPitch.isChromatic
 
         "five-finger-position" ->
             Notes DetectPitch.fiveFingerPosition
@@ -236,17 +242,23 @@ present steps =
     let
         struck =
             Detect.struck steps
+
+        key =
+            KeyFinding.ofSteps steps
     in
     catalog
-        |> List.filter (\pattern -> isPresent struck steps (detectorFor pattern.id))
+        |> List.filter (\pattern -> isPresent { struck = struck, key = key } steps (detectorFor pattern.id))
         |> List.map .id
 
 
-isPresent : List Detect.Struck -> List Step -> Detector -> Bool
-isPresent struck steps detector =
+isPresent : { struck : List Detect.Struck, key : Maybe Key } -> List Step -> Detector -> Bool
+isPresent { struck, key } steps detector =
     case detector of
         EachStruck isCovered ->
             List.any isCovered struck
+
+        EachStruckInKey isCovered ->
+            List.any (isCovered key) struck
 
         Notes detect ->
             not (List.isEmpty (detect steps))
@@ -309,7 +321,7 @@ levelOne =
     , { id = "whole-measure-rests", level = 1, kind = TimeAndRhythm, name = "Whole-measure rests", explanation = "A rest hanging below a staff line keeps that hand silent for the whole measure, whatever the time signature.", ownJudgment = False }
     , { id = "half-rests", level = 1, kind = TimeAndRhythm, name = "Half rests", explanation = "A half rest sits on a staff line and keeps that hand silent for two quarter-note beats.", ownJudgment = False }
     , { id = "quarter-rests", level = 1, kind = TimeAndRhythm, name = "Quarter rests", explanation = "A quarter rest keeps that hand silent for one quarter-note beat. Keep counting through it.", ownJudgment = False }
-    , { id = "accidentals", level = 1, kind = Keys, name = "Accidentals", explanation = "A sharp, flat, or natural written before a note changes it from what the key signature says. It lasts until the end of the measure.", ownJudgment = False }
+    , { id = "accidentals", level = 1, kind = Keys, name = "Accidentals", explanation = "In a minor key, a sharp or natural written before a note often raises the seventh note of the scale, and sometimes the sixth, as G sharp does in A minor. It lasts until the end of the measure.", ownJudgment = False }
     , { id = "staccato", level = 1, kind = TimeAndRhythm, name = "Staccato", explanation = "A dot above or below a note means staccato: play it short and detached from the next note.", ownJudgment = False }
     , { id = "accents", level = 1, kind = TimeAndRhythm, name = "Accents", explanation = "An accent, a sideways V by the note, means play that note louder than the notes around it.", ownJudgment = False }
     , { id = "hands-in-turn", level = 1, kind = Hands, name = "Hands in turn", explanation = "Only one hand plays at a time, and the music passes from one hand to the other.", ownJudgment = False }
@@ -346,7 +358,7 @@ levelThree =
 levelFour : List Pattern
 levelFour =
     [ { id = "pickup", level = 4, kind = TimeAndRhythm, name = "Pickup", explanation = "The music starts before the first full measure, on a weak beat. Count the missing beats before you begin.", ownJudgment = False }
-    , { id = "chromatic-notes", level = 4, kind = Keys, name = "Chromatic notes", explanation = "A note outside the key moves by a half step to its neighbor, usually the next note.", ownJudgment = False }
+    , { id = "chromatic-notes", level = 4, kind = Keys, name = "Chromatic notes", explanation = "A sharp, flat, or natural written before a note brings in a note from outside the key. It often moves by a half step to its neighbor. It lasts until the end of the measure.", ownJudgment = False }
     , { id = "fermata", level = 4, kind = TimeAndRhythm, name = "Fermata", explanation = "A curve with a dot over a note means hold it longer than its value, then go on.", ownJudgment = False }
     , { id = "tenuto", level = 4, kind = TimeAndRhythm, name = "Tenuto", explanation = "A short line above or below a note means hold it for its full value, with slight weight.", ownJudgment = False }
     , { id = "time-6-8", level = 4, kind = TimeAndRhythm, name = "6/8 time", explanation = "Each measure has six eighth notes in two groups of three, felt as two beats.", ownJudgment = False }

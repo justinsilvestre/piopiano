@@ -1,4 +1,4 @@
-module SightReading.DetectPitch exposing (chromaticNotes, fiveFingerPosition, hasAccidental, isOnLegerLines, isUnderOctaveSign, leaps, outsideFiveFingerPosition)
+module SightReading.DetectPitch exposing (fiveFingerPosition, isChromatic, isOnLegerLines, isRaisedInMinor, isUnderOctaveSign, leaps, outsideFiveFingerPosition)
 
 {-| Detectors for written accidentals and for the range a hand covers.
 Each either returns the notes a pattern covers in an excerpt, or an empty list when the pattern is absent,
@@ -6,6 +6,8 @@ or tells whether the pattern covers a struck note.
 -}
 
 import Score.Hand exposing (Hand(..))
+import Score.Key exposing (Key, Letter(..))
+import Score.KeySignature exposing (Mode(..))
 import Score.Notation exposing (Clef(..))
 import Score.Step exposing (Note, Step)
 import SightReading.Detect as Detect exposing (NoteRef, Struck)
@@ -46,26 +48,58 @@ keyAlter count letter =
         0
 
 
-{-| The notes with an accidental that move a semitone to the hand's next note.
+{-| Whether a struck note's accidental raises the sixth or seventh note of a minor key, as music in minor keys usually does,
+for example G sharp in A minor. The key is the one worked out from the notes, if one stands out.
 -}
-chromaticNotes : List Step -> List NoteRef
-chromaticNotes =
-    Detect.byHand
-        (\hand steps ->
-            let
-                struckSteps =
-                    Detect.inHandSteps hand steps
-            in
-            List.map2 resolvingRefs struckSteps (List.drop 1 struckSteps)
-                |> List.concat
-        )
+isRaisedInMinor : Maybe Key -> Struck -> Bool
+isRaisedInMinor key each =
+    case key of
+        Just { tonic, mode } ->
+            (mode == Minor)
+                && List.member each.note.spelling.letter (raisedLetters tonic.letter)
+                && (each.note.spelling.alter == keyAlter each.step.keySignature.fifths each.note.spelling.letter + 1)
+
+        Nothing ->
+            False
 
 
-resolvingRefs : ( Step, List Note ) -> ( Step, List Note ) -> List NoteRef
-resolvingRefs ( step, notes ) ( _, nextNotes ) =
-    notes
-        |> List.filter (\note -> hasAccidental { step = step, note = note } && List.any (\next -> abs (next.midi - note.midi) == 1) nextNotes)
-        |> List.map (\note -> { stepIndex = step.index, midi = note.midi })
+{-| Whether a struck note's accidental brings in a note from outside the key, rather than raising the sixth or seventh of a minor key.
+-}
+isChromatic : Maybe Key -> Struck -> Bool
+isChromatic key each =
+    hasAccidental each && not (isRaisedInMinor key each)
+
+
+{-| The letters of the sixth and seventh notes of the scale on a tonic.
+-}
+raisedLetters : Letter -> List String
+raisedLetters tonic =
+    [ 5, 6 ] |> List.map (\degree -> String.slice (modBy 7 (letterIndex tonic + degree)) (modBy 7 (letterIndex tonic + degree) + 1) "CDEFGAB")
+
+
+letterIndex : Letter -> Int
+letterIndex letter =
+    case letter of
+        C ->
+            0
+
+        D ->
+            1
+
+        E ->
+            2
+
+        F ->
+            3
+
+        G ->
+            4
+
+        A ->
+            5
+
+        B ->
+            6
 
 
 {-| Whether a struck note is written on leger lines: from the A above the treble staff upwards or below middle C in the treble staff,
