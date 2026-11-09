@@ -6,7 +6,9 @@
     "composer": "Christian Petzold (attr. J. S. Bach)",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Bach_Minuet_in_G_Major_BWV_Anh._114.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Bach_Minuet_in_G_Major_BWV_Anh._114.mxl",
+    "genre": "Classical",
+    "period": "Baroque"
   },
   {
     "id": "bach-prelude-in-c-bwv-846",
@@ -15,7 +17,9 @@
     "composer": "Johann Sebastian Bach",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Prelude_I_in_C_major_BWV_846_-_Well_Tempered_Clavier_First_Book.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Prelude_I_in_C_major_BWV_846_-_Well_Tempered_Clavier_First_Book.mxl",
+    "genre": "Classical",
+    "period": "Baroque"
   },
   {
     "id": "bach-prelude-in-c-minor-bwv-847",
@@ -24,7 +28,9 @@
     "composer": "Johann Sebastian Bach",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Prelude_No._2_BWV_847_in_C_Minor.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Prelude_No._2_BWV_847_in_C_Minor.mxl",
+    "genre": "Classical",
+    "period": "Baroque"
   },
   {
     "id": "bach-air-on-the-g-string",
@@ -33,7 +39,9 @@
     "composer": "Johann Sebastian Bach",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/J._S._Bach_-_Air_on_the_G_String_Piano_arrangement.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/J._S._Bach_-_Air_on_the_G_String_Piano_arrangement.mxl",
+    "genre": "Classical",
+    "period": "Baroque"
   },
   {
     "id": "beethoven-fur-elise",
@@ -42,7 +50,9 @@
     "composer": "Ludwig van Beethoven",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Fur_Elise.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Fur_Elise.mxl",
+    "genre": "Classical",
+    "period": "Classical"
   },
   {
     "id": "beethoven-fur-elise-easy",
@@ -51,7 +61,9 @@
     "composer": "Ludwig van Beethoven",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Fur_Elise_Easy_Piano.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Fur_Elise_Easy_Piano.mxl",
+    "genre": "Classical",
+    "period": "Classical"
   },
   {
     "id": "beethoven-ode-to-joy-easy",
@@ -60,7 +72,9 @@
     "composer": "Ludwig van Beethoven",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Ode_to_Joy_Easy_variation.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Ode_to_Joy_Easy_variation.mxl",
+    "genre": "Classical",
+    "period": "Classical"
   },
   {
     "id": "beethoven-moonlight-sonata-1",
@@ -69,7 +83,9 @@
     "composer": "Ludwig van Beethoven",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Sonate_No._14_Moonlight_1st_Movement.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Sonate_No._14_Moonlight_1st_Movement.mxl",
+    "genre": "Classical",
+    "period": "Classical"
   },
   {
     "id": "beethoven-moonlight-sonata-3",
@@ -78,7 +94,9 @@
     "composer": "Ludwig van Beethoven",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Sonate_No._14_Moonlight_3rd_Movement.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Sonate_No._14_Moonlight_3rd_Movement.mxl",
+    "genre": "Classical",
+    "period": "Classical"
   },
   {
     "id": "beethoven-pathetique-sonata-2",
@@ -87,7 +105,9 @@
     "composer": "Ludwig van Beethoven",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Sonate_No._8_Pathetique_2nd_Movement.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Sonate_No._8_Pathetique_2nd_Movement.mxl",
+    "genre": "Classical",
+    "period": "Classical"
   },
   {
     "id": "beethoven-symphony-5-1-piano",
@@ -96,7 +116,9 @@
     "composer": "Ludwig van Beethoven",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Beethoven_Symphony_No._5_1st_movement_Piano_solo.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Beethoven_Symphony_No._5_1st_movement_Piano_solo.mxl",
+    "genre": "Classical",
+    "period": "Classical"
   },
   {
     "id": "mozart-sonata-k545-1",
@@ -105,7 +127,9 @@
     "composer": "Wolfgang Amadeus Mozart",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Sonata_No._16_1st_Movement_K._545.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Sonata_No._16_1st_Movement_K._545.mxl",
+    "genre": "Classical",
+    "period": "Classical"
   },
   {
     "id": "mozart-rondo-alla-turca",
@@ -114,7 +138,9 @@
     "composer": "Wolfgang Amadeus Mozart",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Piano_Sonata_No._11_K._331_3rd_Movement_Rondo_alla_Turca.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Piano_Sonata_No._11_K._331_3rd_Movement_Rondo_alla_Turca.mxl",
+    "genre": "Classical",
+    "period": "Classical"
   },
   {
     "id": "mozart-twinkle-variations-k265",
@@ -123,7 +149,9 @@
     "composer": "Wolfgang Amadeus Mozart",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/12_Variations_of_Twinkle_Twinkle_Little_Star.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/12_Variations_of_Twinkle_Twinkle_Little_Star.mxl",
+    "genre": "Classical",
+    "period": "Classical"
   },
   {
     "id": "mozart-lacrimosa-piano",
@@ -132,7 +160,9 @@
     "composer": "Wolfgang Amadeus Mozart",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Lacrimosa_-_Requiem.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Lacrimosa_-_Requiem.mxl",
+    "genre": "Classical",
+    "period": "Classical"
   },
   {
     "id": "chopin-prelude-op28-4",
@@ -141,7 +171,9 @@
     "composer": "Frédéric Chopin",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Prlude_No._4_in_E_Minor_Op._28_-_Frdric_Chopin.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Prlude_No._4_in_E_Minor_Op._28_-_Frdric_Chopin.mxl",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "chopin-nocturne-op9-1",
@@ -150,7 +182,9 @@
     "composer": "Frédéric Chopin",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Chopin_-_Nocturne_Op._9_No._1.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Chopin_-_Nocturne_Op._9_No._1.mxl",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "chopin-nocturne-op9-2",
@@ -159,7 +193,9 @@
     "composer": "Frédéric Chopin",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Chopin_-_Nocturne_Op_9_No_2_E_Flat_Major.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Chopin_-_Nocturne_Op_9_No_2_E_Flat_Major.mxl",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "chopin-nocturne-op9-2-easy",
@@ -168,7 +204,9 @@
     "composer": "Frédéric Chopin",
     "arranger": "Murilo Pedroza",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Nocturne_in_E-flat_Major_Op._9_No._2_Easy.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Nocturne_in_E-flat_Major_Op._9_No._2_Easy.mxl",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "chopin-nocturne-c-sharp-minor",
@@ -177,7 +215,9 @@
     "composer": "Frédéric Chopin",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Nocturne_in_C_sharp_Minor.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Nocturne_in_C_sharp_Minor.mxl",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "chopin-waltz-op64-2",
@@ -186,7 +226,9 @@
     "composer": "Frédéric Chopin",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Waltz_Opus_64_No._2_in_C_Minor.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Waltz_Opus_64_No._2_in_C_Minor.mxl",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "chopin-waltz-a-minor",
@@ -195,7 +237,9 @@
     "composer": "Frédéric Chopin",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Waltz_in_A_MinorChopin.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Waltz_in_A_MinorChopin.mxl",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "satie-gymnopedie-1",
@@ -204,7 +248,8 @@
     "composer": "Erik Satie",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Gymnopdie_No._1__Satie.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Gymnopdie_No._1__Satie.mxl",
+    "genre": "Classical"
   },
   {
     "id": "debussy-clair-de-lune",
@@ -213,7 +258,8 @@
     "composer": "Claude Debussy",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Clair_de_lune_-_Claude_Debussy.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Clair_de_lune_-_Claude_Debussy.mxl",
+    "genre": "Classical"
   },
   {
     "id": "debussy-arabesque-1",
@@ -222,7 +268,8 @@
     "composer": "Claude Debussy",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Arabesque_L._66_No._1_in_E_Major.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Arabesque_L._66_No._1_in_E_Major.mxl",
+    "genre": "Classical"
   },
   {
     "id": "tchaikovsky-swan-lake-theme",
@@ -231,7 +278,9 @@
     "composer": "Pyotr Ilyich Tchaikovsky",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Swan_Lake.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Swan_Lake.mxl",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "tchaikovsky-waltz-of-the-flowers",
@@ -240,7 +289,9 @@
     "composer": "Pyotr Ilyich Tchaikovsky",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Waltz_of_the_Flowers.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Waltz_of_the_Flowers.mxl",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "tchaikovsky-sugar-plum-fairy",
@@ -249,7 +300,9 @@
     "composer": "Pyotr Ilyich Tchaikovsky",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Dance_of_the_sugar_plum_fairy.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Dance_of_the_sugar_plum_fairy.mxl",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "joplin-the-entertainer",
@@ -258,7 +311,8 @@
     "composer": "Scott Joplin",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/The_Entertainer_-_Scott_Joplin_-_1902.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/The_Entertainer_-_Scott_Joplin_-_1902.mxl",
+    "genre": "Jazz"
   },
   {
     "id": "joplin-maple-leaf-rag",
@@ -267,7 +321,8 @@
     "composer": "Scott Joplin",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Maple_Leaf_Rag_Scott_Joplin.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Maple_Leaf_Rag_Scott_Joplin.mxl",
+    "genre": "Jazz"
   },
   {
     "id": "liszt-liebestraum-3",
@@ -276,7 +331,9 @@
     "composer": "Franz Liszt",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Liebestraum_No._3_in_A_Major.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Liebestraum_No._3_in_A_Major.mxl",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "brahms-hungarian-dance-5",
@@ -285,7 +342,9 @@
     "composer": "Johannes Brahms",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Hungarian_Dance_No_5_in_G_Minor.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Hungarian_Dance_No_5_in_G_Minor.mxl",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "schubert-ave-maria-piano",
@@ -294,7 +353,9 @@
     "composer": "Franz Schubert",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Ave_Maria_D839_-_Schubert_-_Solo_Piano_Arrg..mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Ave_Maria_D839_-_Schubert_-_Solo_Piano_Arrg..mxl",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "pachelbel-canon-in-d",
@@ -303,7 +364,9 @@
     "composer": "Johann Pachelbel",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Canon_in_D.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Canon_in_D.mxl",
+    "genre": "Classical",
+    "period": "Baroque"
   },
   {
     "id": "pachelbel-canon-in-d-easy",
@@ -312,7 +375,9 @@
     "composer": "Johann Pachelbel",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Canon_in_D_easy.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Canon_in_D_easy.mxl",
+    "genre": "Classical",
+    "period": "Baroque"
   },
   {
     "id": "handel-halvorsen-passacaglia",
@@ -321,7 +386,8 @@
     "composer": "George Frideric Handel",
     "arranger": "Johan Halvorsen",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Passacaglia.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Passacaglia.mxl",
+    "genre": "Classical"
   },
   {
     "id": "rimsky-korsakov-flight-of-the-bumblebee",
@@ -330,7 +396,9 @@
     "composer": "Nikolai Rimsky-Korsakov",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Flight_of_the_Bumblebee.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Flight_of_the_Bumblebee.mxl",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "leontovych-carol-of-the-bells",
@@ -339,7 +407,9 @@
     "composer": "Mykola Leontovych",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Carol_of_the_Bells.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Carol_of_the_Bells.mxl",
+    "genre": "Classical",
+    "period": "Modern"
   },
   {
     "id": "leontovych-carol-of-the-bells-easy",
@@ -348,7 +418,9 @@
     "composer": "Mykola Leontovych",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Carol_of_the_Bells_easy_piano.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Carol_of_the_Bells_easy_piano.mxl",
+    "genre": "Classical",
+    "period": "Modern"
   },
   {
     "id": "traditional-greensleeves-easy",
@@ -357,7 +429,8 @@
     "composer": "Traditional",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Greensleeves_for_Piano_easy_and_beautiful.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Greensleeves_for_Piano_easy_and_beautiful.mxl",
+    "genre": "Folk"
   },
   {
     "id": "traditional-happy-birthday",
@@ -366,7 +439,8 @@
     "composer": "Traditional",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Happy_Birthday_To_You_C_Major.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Happy_Birthday_To_You_C_Major.mxl",
+    "genre": "Folk"
   },
   {
     "id": "traditional-bella-ciao",
@@ -375,7 +449,8 @@
     "composer": "Traditional",
     "arranger": "",
     "license": "Public domain, as stated for the whole collection by its source repository",
-    "source": "https://github.com/musetrainer/library/blob/master/scores/Bella_Ciao.mxl"
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Bella_Ciao.mxl",
+    "genre": "Folk"
   },
   {
     "id": "schumann-op68-01-melody",
@@ -384,7 +459,9 @@
     "composer": "Robert Schumann",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/5837129"
+    "source": "https://musescore.com/score/5837129",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "schumann-op68-03-humming-song",
@@ -393,7 +470,9 @@
     "composer": "Robert Schumann",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/5931641"
+    "source": "https://musescore.com/score/5931641",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "schumann-op68-05-little-piece",
@@ -402,7 +481,9 @@
     "composer": "Robert Schumann",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/5872697"
+    "source": "https://musescore.com/score/5872697",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "schumann-op68-06-poor-orphan",
@@ -411,7 +492,9 @@
     "composer": "Robert Schumann",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/5891528"
+    "source": "https://musescore.com/score/5891528",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "schumann-op68-07-hunting-song",
@@ -420,7 +503,9 @@
     "composer": "Robert Schumann",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/5911122"
+    "source": "https://musescore.com/score/5911122",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "schumann-op68-08-wild-rider",
@@ -429,7 +514,9 @@
     "composer": "Robert Schumann",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/6200587"
+    "source": "https://musescore.com/score/6200587",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "schumann-op68-10-happy-farmer",
@@ -438,7 +525,9 @@
     "composer": "Robert Schumann",
     "arranger": "",
     "license": "Public domain, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/948631"
+    "source": "https://musescore.com/score/948631",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "schumann-op68-11-sicilienne",
@@ -447,7 +536,9 @@
     "composer": "Robert Schumann",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/5930799"
+    "source": "https://musescore.com/score/5930799",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "schumann-op68-16-first-loss",
@@ -456,7 +547,9 @@
     "composer": "Robert Schumann",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/5945395"
+    "source": "https://musescore.com/score/5945395",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "schumann-op68-17-little-morning-wanderer",
@@ -465,7 +558,9 @@
     "composer": "Robert Schumann",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/5953762"
+    "source": "https://musescore.com/score/5953762",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "schumann-op68-18-reapers-song",
@@ -474,7 +569,9 @@
     "composer": "Robert Schumann",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/5962047"
+    "source": "https://musescore.com/score/5962047",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "schumann-op68-19-little-romance",
@@ -483,7 +580,9 @@
     "composer": "Robert Schumann",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/5971576"
+    "source": "https://musescore.com/score/5971576",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "czerny-op821-01",
@@ -492,7 +591,8 @@
     "composer": "Carl Czerny",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/6354951"
+    "source": "https://musescore.com/score/6354951",
+    "genre": "Exercise"
   },
   {
     "id": "czerny-op821-02",
@@ -501,7 +601,8 @@
     "composer": "Carl Czerny",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/6354991"
+    "source": "https://musescore.com/score/6354991",
+    "genre": "Exercise"
   },
   {
     "id": "czerny-op821-04",
@@ -510,7 +611,8 @@
     "composer": "Carl Czerny",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/6356615"
+    "source": "https://musescore.com/score/6356615",
+    "genre": "Exercise"
   },
   {
     "id": "czerny-op821-05",
@@ -519,7 +621,8 @@
     "composer": "Carl Czerny",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/6364664"
+    "source": "https://musescore.com/score/6364664",
+    "genre": "Exercise"
   },
   {
     "id": "czerny-op821-07",
@@ -528,7 +631,8 @@
     "composer": "Carl Czerny",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/6371362"
+    "source": "https://musescore.com/score/6371362",
+    "genre": "Exercise"
   },
   {
     "id": "czerny-op821-08",
@@ -537,7 +641,8 @@
     "composer": "Carl Czerny",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/6379830"
+    "source": "https://musescore.com/score/6379830",
+    "genre": "Exercise"
   },
   {
     "id": "czerny-op821-09",
@@ -546,7 +651,8 @@
     "composer": "Carl Czerny",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/6390256"
+    "source": "https://musescore.com/score/6390256",
+    "genre": "Exercise"
   },
   {
     "id": "czerny-op139-01",
@@ -555,7 +661,8 @@
     "composer": "Carl Czerny",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/5655842"
+    "source": "https://musescore.com/score/5655842",
+    "genre": "Exercise"
   },
   {
     "id": "czerny-op139-02",
@@ -564,7 +671,8 @@
     "composer": "Carl Czerny",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/5655877"
+    "source": "https://musescore.com/score/5655877",
+    "genre": "Exercise"
   },
   {
     "id": "czerny-op599-63",
@@ -573,7 +681,8 @@
     "composer": "Carl Czerny",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/6080531"
+    "source": "https://musescore.com/score/6080531",
+    "genre": "Exercise"
   },
   {
     "id": "burgmuller-op100-02-arabesque",
@@ -582,7 +691,9 @@
     "composer": "Friedrich Burgmüller",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/5849868"
+    "source": "https://musescore.com/score/5849868",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "burgmuller-op100-03-pastorale",
@@ -591,7 +702,9 @@
     "composer": "Friedrich Burgmüller",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/6403205"
+    "source": "https://musescore.com/score/6403205",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "burgmuller-op100-07-clear-stream",
@@ -600,7 +713,9 @@
     "composer": "Friedrich Burgmüller",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/6344453"
+    "source": "https://musescore.com/score/6344453",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "kuhlau-sonatina-op20-1-allegro",
@@ -609,7 +724,9 @@
     "composer": "Friedrich Kuhlau",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/6091038"
+    "source": "https://musescore.com/score/6091038",
+    "genre": "Classical",
+    "period": "Classical"
   },
   {
     "id": "diabelli-sonatina-op168-1-allegro",
@@ -618,7 +735,9 @@
     "composer": "Anton Diabelli",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/6334153"
+    "source": "https://musescore.com/score/6334153",
+    "genre": "Classical",
+    "period": "Classical"
   },
   {
     "id": "duvernoy-op176-01",
@@ -627,7 +746,8 @@
     "composer": "Jean-Baptiste Duvernoy",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/144446"
+    "source": "https://musescore.com/score/144446",
+    "genre": "Exercise"
   },
   {
     "id": "duvernoy-op176-02",
@@ -636,7 +756,8 @@
     "composer": "Jean-Baptiste Duvernoy",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/149033"
+    "source": "https://musescore.com/score/149033",
+    "genre": "Exercise"
   },
   {
     "id": "duvernoy-op176-03",
@@ -645,7 +766,8 @@
     "composer": "Jean-Baptiste Duvernoy",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/154426"
+    "source": "https://musescore.com/score/154426",
+    "genre": "Exercise"
   },
   {
     "id": "duvernoy-op176-06",
@@ -654,7 +776,8 @@
     "composer": "Jean-Baptiste Duvernoy",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/1691766"
+    "source": "https://musescore.com/score/1691766",
+    "genre": "Exercise"
   },
   {
     "id": "lemoine-op37-04",
@@ -663,7 +786,8 @@
     "composer": "Henry Lemoine",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/6187835"
+    "source": "https://musescore.com/score/6187835",
+    "genre": "Exercise"
   },
   {
     "id": "streabbog-la-violette",
@@ -672,7 +796,9 @@
     "composer": "Louis Streabbog",
     "arranger": "",
     "license": "Public domain, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/1121166"
+    "source": "https://musescore.com/score/1121166",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "spindler-song-without-words",
@@ -681,7 +807,9 @@
     "composer": "Fritz Spindler",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/3969921"
+    "source": "https://musescore.com/score/3969921",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "latour-sonatina-in-c",
@@ -690,7 +818,9 @@
     "composer": "Theodore Latour",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/26973"
+    "source": "https://musescore.com/score/26973",
+    "genre": "Classical",
+    "period": "Classical"
   },
   {
     "id": "attwood-sonatina-in-g",
@@ -699,7 +829,9 @@
     "composer": "Thomas Attwood",
     "arranger": "",
     "license": "Public domain, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/259561"
+    "source": "https://musescore.com/score/259561",
+    "genre": "Classical",
+    "period": "Classical"
   },
   {
     "id": "beethoven-sonatina-in-g-anh5",
@@ -708,7 +840,9 @@
     "composer": "Ludwig van Beethoven",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/5907036"
+    "source": "https://musescore.com/score/5907036",
+    "genre": "Classical",
+    "period": "Classical"
   },
   {
     "id": "beethoven-sonatina-in-f-anh5",
@@ -717,7 +851,9 @@
     "composer": "Ludwig van Beethoven",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/1635126"
+    "source": "https://musescore.com/score/1635126",
+    "genre": "Classical",
+    "period": "Classical"
   },
   {
     "id": "bach-minuet-in-d-minor-anh-132",
@@ -726,7 +862,9 @@
     "composer": "Johann Sebastian Bach (attr.)",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/4355521"
+    "source": "https://musescore.com/score/4355521",
+    "genre": "Classical",
+    "period": "Baroque"
   },
   {
     "id": "bach-march-in-d-anh-122",
@@ -735,7 +873,9 @@
     "composer": "Carl Philipp Emanuel Bach",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/5841493"
+    "source": "https://musescore.com/score/5841493",
+    "genre": "Classical",
+    "period": "Baroque"
   },
   {
     "id": "bach-minuet-in-g-minor-anh-115",
@@ -744,7 +884,9 @@
     "composer": "Christian Petzold (attr. J. S. Bach)",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/5836081"
+    "source": "https://musescore.com/score/5836081",
+    "genre": "Classical",
+    "period": "Baroque"
   },
   {
     "id": "bach-little-prelude-bwv-939",
@@ -753,7 +895,9 @@
     "composer": "Johann Sebastian Bach",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/131298"
+    "source": "https://musescore.com/score/131298",
+    "genre": "Classical",
+    "period": "Baroque"
   },
   {
     "id": "bach-little-prelude-bwv-924",
@@ -762,7 +906,9 @@
     "composer": "Johann Sebastian Bach",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/6218623"
+    "source": "https://musescore.com/score/6218623",
+    "genre": "Classical",
+    "period": "Baroque"
   },
   {
     "id": "bach-little-prelude-bwv-935",
@@ -771,7 +917,9 @@
     "composer": "Johann Sebastian Bach",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/6356464"
+    "source": "https://musescore.com/score/6356464",
+    "genre": "Classical",
+    "period": "Baroque"
   },
   {
     "id": "bach-invention-4-bwv-775",
@@ -780,7 +928,9 @@
     "composer": "Johann Sebastian Bach",
     "arranger": "",
     "license": "Public domain, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/158775"
+    "source": "https://musescore.com/score/158775",
+    "genre": "Classical",
+    "period": "Baroque"
   },
   {
     "id": "mozart-minuet-in-f-k2",
@@ -789,7 +939,9 @@
     "composer": "Wolfgang Amadeus Mozart",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/58882"
+    "source": "https://musescore.com/score/58882",
+    "genre": "Classical",
+    "period": "Classical"
   },
   {
     "id": "mozart-minuet-in-g-k1e",
@@ -798,7 +950,9 @@
     "composer": "Wolfgang Amadeus Mozart",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/5847376"
+    "source": "https://musescore.com/score/5847376",
+    "genre": "Classical",
+    "period": "Classical"
   },
   {
     "id": "mozart-minuet-in-c-k1f",
@@ -807,7 +961,9 @@
     "composer": "Wolfgang Amadeus Mozart",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/5930179"
+    "source": "https://musescore.com/score/5930179",
+    "genre": "Classical",
+    "period": "Classical"
   },
   {
     "id": "mozart-minuet-in-f-k5",
@@ -816,7 +972,9 @@
     "composer": "Wolfgang Amadeus Mozart",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/5931431"
+    "source": "https://musescore.com/score/5931431",
+    "genre": "Classical",
+    "period": "Classical"
   },
   {
     "id": "mozart-allegro-in-b-flat-k3",
@@ -825,7 +983,9 @@
     "composer": "Wolfgang Amadeus Mozart",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/5930203"
+    "source": "https://musescore.com/score/5930203",
+    "genre": "Classical",
+    "period": "Classical"
   },
   {
     "id": "haydn-minuet-in-a-hob-ix-8-6",
@@ -834,7 +994,9 @@
     "composer": "Joseph Haydn",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/5491192"
+    "source": "https://musescore.com/score/5491192",
+    "genre": "Classical",
+    "period": "Classical"
   },
   {
     "id": "tchaikovsky-op39-08-waltz",
@@ -843,7 +1005,9 @@
     "composer": "Pyotr Ilyich Tchaikovsky",
     "arranger": "",
     "license": "Public domain, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/912266"
+    "source": "https://musescore.com/score/912266",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "tchaikovsky-op39-05-wooden-soldiers",
@@ -852,7 +1016,9 @@
     "composer": "Pyotr Ilyich Tchaikovsky",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/444356"
+    "source": "https://musescore.com/score/444356",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "grieg-op12-01-arietta",
@@ -861,7 +1027,9 @@
     "composer": "Edvard Grieg",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/5595942"
+    "source": "https://musescore.com/score/5595942",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "grieg-op12-05-folk-melody",
@@ -870,7 +1038,9 @@
     "composer": "Edvard Grieg",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/5852102"
+    "source": "https://musescore.com/score/5852102",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "chopin-prelude-op28-7",
@@ -879,7 +1049,9 @@
     "composer": "Frédéric Chopin",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/6264321"
+    "source": "https://musescore.com/score/6264321",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "chopin-prelude-op28-20",
@@ -888,7 +1060,9 @@
     "composer": "Frédéric Chopin",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/1098156"
+    "source": "https://musescore.com/score/1098156",
+    "genre": "Classical",
+    "period": "Romantic"
   },
   {
     "id": "satie-gnossienne-1",
@@ -897,6 +1071,7 @@
     "composer": "Erik Satie",
     "arranger": "",
     "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
-    "source": "https://musescore.com/score/5179301"
+    "source": "https://musescore.com/score/5179301",
+    "genre": "Classical"
   }
 ]
