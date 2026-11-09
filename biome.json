@@ -8,7 +8,9 @@
       "!**/dist",
       "!**/node_modules",
       "!**/elm.json",
-      "!public/built-in/analyses.json"
+      "!public/built-in/exercise-index.json",
+      "!public/built-in/piece-grades.json",
+      "!scripts/built-in-score-hashes.json"
     ]
   },
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2 },
