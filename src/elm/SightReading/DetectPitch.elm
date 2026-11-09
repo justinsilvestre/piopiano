@@ -126,12 +126,12 @@ A note on a staff in a clef other than treble or bass also counts as none.
 -}
 legerLineCount : Struck -> Int
 legerLineCount { step, note } =
-    let
-        position =
-            staffPosition note
-    in
     case outerLines (clefOf note.hand step) of
         Just ( bottom, top ) ->
+            let
+                position =
+                    staffPosition note
+            in
             if position == middleC then
                 0
 
