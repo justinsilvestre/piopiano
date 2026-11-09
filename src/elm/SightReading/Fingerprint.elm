@@ -1,9 +1,10 @@
-module SightReading.Fingerprint exposing (ofSteps)
+module SightReading.Fingerprint exposing (ofMeasures, ofSteps)
 
 {-| Identifies the music of an excerpt whatever key it is in, so that a passage a piece plays more than once,
 as a repeated verse or a theme brought back in another key, can be offered as one excerpt.
 -}
 
+import List.Extra
 import Score.Hand exposing (Hand(..))
 import Score.Step exposing (Note, Step)
 
@@ -19,6 +20,21 @@ ofSteps steps =
 
         _ ->
             0
+
+
+{-| A number for each measure of the steps, made in the same way from the notes struck in it, where they fall from the start of the measure,
+and how far they lie from the first note of all the steps. Steps with the same music, moved to any key, give the same numbers,
+and steps that differ in one measure give numbers that differ only for that measure.
+-}
+ofMeasures : List Step -> List Int
+ofMeasures steps =
+    case firstMidi steps of
+        Just reference ->
+            List.Extra.groupWhile (\a b -> a.measureStart == b.measureStart) steps
+                |> List.map (\( first, rest ) -> List.foldl (\step hash -> List.foldl (mixNote first.measureStart reference step) hash step.notes) 17 (first :: rest))
+
+        Nothing ->
+            []
 
 
 firstMidi : List Step -> Maybe Int

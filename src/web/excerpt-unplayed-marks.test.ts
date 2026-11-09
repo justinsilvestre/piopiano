@@ -92,6 +92,34 @@ describe("removeUnreadMarks", () => {
     expect(cleaned(body).querySelector("note")).not.toBeNull();
   });
 
+  describe("for technical marks on a note", () => {
+    const withString = (rest: string) =>
+      `<note><duration>1</duration><notations><technical><string>3</string>${rest}</technical></notations></note>`;
+
+    it("removes a string number", () => {
+      expect(cleaned(withString("")).querySelector("string")).toBeNull();
+    });
+
+    it("removes a bowing mark", () => {
+      expect(
+        cleaned(withString("<up-bow/>")).querySelector("up-bow"),
+      ).toBeNull();
+    });
+
+    it("keeps fingering", () => {
+      const body = withString("<fingering>2</fingering>");
+      expect(cleaned(body).querySelector("fingering")).not.toBeNull();
+    });
+
+    it("removes a technical group left empty", () => {
+      expect(cleaned(withString("")).querySelector("technical")).toBeNull();
+    });
+
+    it("removes notations left empty", () => {
+      expect(cleaned(withString("")).querySelector("notations")).toBeNull();
+    });
+  });
+
   describe("for an ending", () => {
     const barline =
       '<barline location="right"><ending number="1" type="stop"/><bar-style>light-heavy</bar-style><repeat direction="backward"/></barline>';

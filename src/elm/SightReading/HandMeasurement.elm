@@ -11,8 +11,11 @@ import Score.Key exposing (Key)
 import Score.Notation exposing (Clef(..))
 import Score.Step exposing (Note, Step)
 import SightReading.DetectPitch as DetectPitch
+import SightReading.Fingerprint as Fingerprint
 import SightReading.HandTexture as HandTexture
 import SightReading.Level exposing (HandFit)
+import SightReading.Melody as Melody
+import SightReading.PhraseEdges as PhraseEdges
 import SightReading.Phrasing as Phrasing exposing (Tonality)
 import SightReading.Segment as Segment exposing (Segment)
 
@@ -48,6 +51,13 @@ measureWithin tonality segment hand steps =
     , silentDownbeats = Phrasing.silentDownbeats segment.hasPickup hand steps
     , endsOnChromatic = Phrasing.endsOnChromatic tonality hand steps
     , endsOnLeadingNote = Phrasing.endsOnLeadingNote tonality hand steps
+    , stepwiseShare = Melody.stepwiseShare hand steps
+    , commonestFigure = Melody.commonestFigure hand steps
+    , leadingRest = PhraseEdges.leadingRest segment.hasPickup hand steps
+    , startsOnTail = PhraseEdges.startsOnTail segment.hasPickup hand steps
+    , endsOnPickup = PhraseEdges.endsOnPickup hand steps
+    , endsMidRun = PhraseEdges.endsMidRun hand steps
+    , measurePrints = Fingerprint.ofMeasures own
     }
 
 
@@ -113,6 +123,13 @@ encode hand =
         , ( "silentDownbeats", Encode.int hand.silentDownbeats )
         , ( "endsOnChromatic", Encode.bool hand.endsOnChromatic )
         , ( "endsOnLeadingNote", Encode.bool hand.endsOnLeadingNote )
+        , ( "stepwiseShare", Encode.float hand.stepwiseShare )
+        , ( "commonestFigure", Encode.int hand.commonestFigure )
+        , ( "leadingRest", Encode.float hand.leadingRest )
+        , ( "startsOnTail", Encode.bool hand.startsOnTail )
+        , ( "endsOnPickup", Encode.bool hand.endsOnPickup )
+        , ( "endsMidRun", Encode.bool hand.endsMidRun )
+        , ( "measurePrints", Encode.list Encode.int hand.measurePrints )
         ]
 
 
@@ -134,6 +151,13 @@ decoder =
         |> andMap (Decode.field "silentDownbeats" Decode.int)
         |> andMap (Decode.field "endsOnChromatic" Decode.bool)
         |> andMap (Decode.field "endsOnLeadingNote" Decode.bool)
+        |> andMap (Decode.field "stepwiseShare" Decode.float)
+        |> andMap (Decode.field "commonestFigure" Decode.int)
+        |> andMap (Decode.field "leadingRest" Decode.float)
+        |> andMap (Decode.field "startsOnTail" Decode.bool)
+        |> andMap (Decode.field "endsOnPickup" Decode.bool)
+        |> andMap (Decode.field "endsMidRun" Decode.bool)
+        |> andMap (Decode.field "measurePrints" (Decode.list Decode.int))
 
 
 andMap : Decoder a -> Decoder (a -> b) -> Decoder b

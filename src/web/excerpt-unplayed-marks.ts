@@ -11,11 +11,13 @@ const SUDDEN_ACCENTS = [
 ];
 
 /**
- * Removes pedal marks, sudden accents such as sf and sfz, chord symbols, and first and second endings.
- * Ordinary dynamics, hairpins, tempo, words, and the barlines that carry endings stay.
+ * Removes pedal marks, sudden accents such as sf and sfz, chord symbols, first and second endings,
+ * and technical marks other than fingering, such as string numbers and bowings, which are written for other instruments.
+ * Ordinary dynamics, hairpins, tempo, words, fingering, and the barlines that carry endings stay.
  */
 export function removeUnreadMarks(measures: Element[]) {
   for (const measure of measures) {
+    removeNonPianoTechnique(measure);
     for (const element of measure.querySelectorAll(
       ":scope > harmony, :scope > barline > ending, :scope > direction > direction-type > pedal",
     ))
@@ -24,6 +26,18 @@ export function removeUnreadMarks(measures: Element[]) {
       removeSuddenAccents(direction);
       removeIfNothingLeft(direction);
     }
+  }
+}
+
+function removeNonPianoTechnique(measure: Element) {
+  for (const technical of measure.querySelectorAll(
+    ":scope > note > notations > technical",
+  )) {
+    for (const mark of [...technical.children])
+      if (mark.tagName !== "fingering") mark.remove();
+    const notations = technical.parentElement as Element;
+    if (technical.children.length === 0) technical.remove();
+    if (notations.children.length === 0) notations.remove();
   }
 }
 

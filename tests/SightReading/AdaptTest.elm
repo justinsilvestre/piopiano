@@ -65,12 +65,14 @@ suite =
         , describe "toLevel, at Level 1"
             [ test "refuses music whose grade as a piece is above the level" <|
                 \_ -> Expect.equal Nothing (Adapt.toLevel 1 (withSegmentLeap 24 (candidateIn 0 (Just Major))))
-            , test "keeps the left hand alone when it plays more different pitches" <|
-                \_ -> Expect.equal (Just [ OneHand LeftHand ]) (Adapt.toLevel 1 (withHands 5 6) |> Maybe.map .adaptations)
+            , test "keeps the left hand alone when it alone carries the melody" <|
+                \_ -> Expect.equal (Just [ OneHand LeftHand ]) (Adapt.toLevel 1 (withHands 0.1 0.8) |> Maybe.map .adaptations)
+            , test "keeps the right hand alone when both hands move by step" <|
+                \_ -> Expect.equal (Just [ OneHand RightHand ]) (Adapt.toLevel 1 (withHands 0.8 0.8) |> Maybe.map .adaptations)
             , test "transposes into a farther key when the nearest would move the right hand onto leger lines" <|
                 \_ -> Expect.equal (Just [ 0 ]) (Adapt.toLevel 1 (withRightRange ( 76, 79 ) (candidateIn -3 (Just Major))) |> Maybe.map targetFifths)
-            , test "keeps the right hand alone when the hands play as many different pitches" <|
-                \_ -> Expect.equal (Just [ OneHand RightHand ]) (Adapt.toLevel 1 (withHands 5 5) |> Maybe.map .adaptations)
+            , test "keeps the right hand alone when neither hand moves by step" <|
+                \_ -> Expect.equal (Just [ OneHand RightHand ]) (Adapt.toLevel 1 (withHands 0.1 0.1) |> Maybe.map .adaptations)
             ]
         , describe "toLevel, for music that fits only once its notes or rhythm change"
             [ test "doubles the note values of sixteenth notes in 2/4" <|
@@ -174,10 +176,10 @@ withSegmentLeap semitones candidate =
     { candidate | segment = { segment | longestLeap = semitones } }
 
 
-{-| A candidate in C major for both hands together, in which each hand plays the given number of different pitches.
+{-| A candidate in C major for both hands together, in which each hand moves by step in the given share of its moves.
 -}
-withHands : Int -> Int -> Candidate
-withHands rightPitches leftPitches =
+withHands : Float -> Float -> Candidate
+withHands rightShare leftShare =
     let
         candidate =
             candidateIn 0 (Just Major)
@@ -193,6 +195,6 @@ withHands rightPitches leftPitches =
         , patternIds = candidate.patternIds ++ [ "hands-together" ]
         , maxNotesLeft = 1
         , handPatternIds = Just { right = each, left = each }
-        , rightHand = Maybe.map (\hand -> { hand | distinctPitches = rightPitches }) candidate.rightHand
-        , leftHand = Maybe.map (\hand -> { hand | distinctPitches = leftPitches }) candidate.rightHand
+        , rightHand = Maybe.map (\hand -> { hand | stepwiseShare = rightShare }) candidate.rightHand
+        , leftHand = Maybe.map (\hand -> { hand | stepwiseShare = leftShare }) candidate.rightHand
     }

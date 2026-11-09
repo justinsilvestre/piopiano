@@ -123,7 +123,7 @@ withLeftChords given =
     { given | candidate = { candidate | maxNotesLeft = 3 } }
 
 
-{-| Has both hands play within the given ranges, each hand's part alone having the source's patterns in a five-finger position.
+{-| Has both hands play within the given ranges, the right hand a tune and the left an accompanying figure, each hand's part alone having the source's patterns in a five-finger position.
 -}
 withHands : ( Int, Int ) -> ( Int, Int ) -> Fixture -> Fixture
 withHands right left given =
@@ -137,16 +137,18 @@ withHands right left given =
         eachHand =
             List.filter ((/=) "hands-together") candidate.patternIds ++ [ "five-finger-position" ]
     in
-    { given | candidate = { candidate | segment = { segment | rightRange = Just right, leftRange = Just left }, handPatternIds = Just { right = eachHand, left = eachHand }, leftHand = candidate.rightHand } }
+    { given | candidate = { candidate | segment = { segment | rightRange = Just right, leftRange = Just left }, handPatternIds = Just { right = eachHand, left = eachHand }, leftHand = Maybe.map (\hand -> { hand | stepwiseShare = 0 }) candidate.rightHand } }
 
 
-withRightHandPatterns : List String -> Fixture -> Fixture
-withRightHandPatterns right given =
+{-| Has the left hand carry the melody and the right hand accompany it.
+-}
+withLeftMelody : Fixture -> Fixture
+withLeftMelody given =
     let
         candidate =
             given.candidate
     in
-    { given | candidate = { candidate | handPatternIds = Maybe.map (\ids -> { ids | right = right }) candidate.handPatternIds } }
+    { given | candidate = { candidate | rightHand = candidate.leftHand, leftHand = candidate.rightHand } }
 
 
 now : Time.Posix
@@ -323,9 +325,9 @@ adaptationTests =
                 extra (contextOf [ withHands ( 62, 66 ) ( 48, 52 ) (with [ "hands-together" ] "a") ])
                     |> Maybe.map .adaptations
                     |> Expect.equal (Just [ OneHand RightHand ])
-        , test "keeps the left hand when the right hand's part does not fit" <|
+        , test "keeps the left hand when it carries the melody" <|
             \_ ->
-                extra (contextOf [ withRightHandPatterns (basics ++ [ "outside-five-finger-position" ]) (withHands ( 62, 74 ) ( 48, 55 ) (with [ "hands-together" ] "a")) ])
+                extra (contextOf [ withLeftMelody (withHands ( 62, 74 ) ( 48, 55 ) (with [ "hands-together" ] "a")) ])
                     |> Maybe.map .adaptations
                     |> Expect.equal (Just [ OneHand LeftHand ])
         , test "keeps the melody hand at Level 1 when the other hand plays chords" <|

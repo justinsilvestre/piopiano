@@ -5,8 +5,10 @@ A level is the patterns introduced up to it and the bounds an excerpt must keep 
 -}
 
 import Array exposing (Array)
+import Score.Hand exposing (Hand(..))
 import Score.KeySignature exposing (Mode(..))
 import Score.Measure exposing (TimeSignature)
+import SightReading.Melody as Melody
 import SightReading.Pattern as Pattern
 
 
@@ -20,6 +22,8 @@ and `maxNotesPerHand` the most notes one hand holds down at once.
 `needsUsualClefs` asks that the right hand read treble clef and the left hand bass clef throughout.
 `needsPlainHands` asks that neither hand holds a note while it moves on, that the hands do not take turns off the beat,
 that some hand plays on nearly every downbeat, and that it ends neither on a note from outside the key nor, in its lowest part and where nothing marks the end of a phrase, on the leading note.
+It also asks that the hand carrying the melody starts and ends where a phrase does: after little rest, not on the end of the phrase before, and neither on notes leading into the next phrase nor in the middle of a run.
+`needsVariedMelody` asks that the hand carrying the melody does not play one figure in most measures.
 `tempoBand` is the range of tempos, in quarter notes per minute, that a written tempo is brought into.
 `lookTimeSeconds` is the time to look the excerpt over before playing,
 and `timingToleranceBeats` how far from its beat a note may be played and still count as in time.
@@ -38,6 +42,7 @@ type alias Bounds =
     , shortestValue : Float
     , needsUsualClefs : Bool
     , needsPlainHands : Bool
+    , needsVariedMelody : Bool
     , tempoBand : ( Int, Int )
     , lookTimeSeconds : Int
     , timingToleranceBeats : Float
@@ -74,6 +79,10 @@ and `shortestValue` its shortest written note value in whole notes.
 and `movesWhileHolding` the times it strikes while still holding a note struck earlier, as when one hand plays two voices.
 `restShare` is the share of the excerpt's length in which it sounds nothing, and `silentDownbeats` the full measures on whose downbeat it sounds nothing.
 `endsOnChromatic` tells that its last notes include one from outside the key, and `endsOnLeadingNote` that the lowest of them is the key's leading note.
+`stepwiseShare` is the share of its moves to a new pitch that go by step, and `commonestFigure` the most measures that play the same figure, moved to any pitch.
+`leadingRest` is how long, as a share of a measure, it sounds nothing at the start; `startsOnTail` tells that it opens with the last note of the phrase before,
+`endsOnPickup` that it ends with notes leading into the next phrase, and `endsMidRun` that it stops in the middle of a run.
+`measurePrints` identify the music of each of its measures whatever its key.
 -}
 type alias HandFit =
     { span : Int
@@ -91,6 +100,13 @@ type alias HandFit =
     , silentDownbeats : Int
     , endsOnChromatic : Bool
     , endsOnLeadingNote : Bool
+    , stepwiseShare : Float
+    , commonestFigure : Int
+    , leadingRest : Float
+    , startsOnTail : Bool
+    , endsOnPickup : Bool
+    , endsMidRun : Bool
+    , measurePrints : List Int
     }
 
 
@@ -128,6 +144,7 @@ boundsAt clamped =
     , shortestValue = shortestValueAt clamped
     , needsUsualClefs = clamped <= 3
     , needsPlainHands = clamped <= 3
+    , needsVariedMelody = clamped <= 2
     , tempoBand = tempoBandAt clamped
     , lookTimeSeconds = 30
     , timingToleranceBeats = toleranceAt clamped
@@ -175,6 +192,7 @@ fitsAsWritten level ids fit =
         && List.all (keepsWithin given tempo fit.timeSignature) fit.hands
         && (strikesPerSecond tempo fit.busiestHalfNote <= given.maxPeakBothHandsPerSecond)
         && (isPlain fit || not given.needsPlainHands)
+        && (isVaried fit || not given.needsVariedMelody)
         && List.any (carriesTune fit.measures) fit.hands
 
 
@@ -228,6 +246,44 @@ isPlain { measures, hands, closure } =
         && (List.length hands < 2 || List.all (\hand -> hand.offBeatAlone <= mostOffBeatAlone) hands)
         && List.any (\hand -> hand.silentDownbeats <= max 1 (measures // 4)) hands
         && (closure >= leastPhraseClosure || not (List.any .endsOnLeadingNote (List.drop (List.length hands - 1) hands)))
+        && List.all keepsToPhrase (melodyOf hands)
+
+
+{-| Whether the hand starts and ends where a phrase does.
+-}
+keepsToPhrase : HandFit -> Bool
+keepsToPhrase hand =
+    (hand.leadingRest <= mostLeadingRest + 1.0e-6) && not hand.startsOnTail && not hand.endsOnPickup && not hand.endsMidRun
+
+
+{-| The most rest, as a share of a measure, before the melody starts.
+-}
+mostLeadingRest : Float
+mostLeadingRest =
+    0.5
+
+
+{-| Whether the hand carrying the melody plays some figure in no more than half of the measures.
+-}
+isVaried : Fit -> Bool
+isVaried fit =
+    List.all (\hand -> hand.commonestFigure * 2 <= fit.measures) (melodyOf fit.hands)
+
+
+{-| The hand that carries the melody, given the hands that play, the right hand first.
+-}
+melodyOf : List HandFit -> List HandFit
+melodyOf hands =
+    case hands of
+        [ right, left ] ->
+            if Melody.melodyHand right left == LeftHand then
+                [ left ]
+
+            else
+                [ right ]
+
+        _ ->
+            hands
 
 
 {-| Beyond this share of a hand's strikes falling off the beat while the other hand is silent, the hands take turns rather than play together.
