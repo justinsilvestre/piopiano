@@ -125,7 +125,7 @@ finishedSummary run =
 isLooking : Phase -> Bool
 isLooking phase =
     case phase of
-        Looking _ ->
+        Looking _ _ ->
             True
 
         _ ->
@@ -151,8 +151,25 @@ suite =
                     \_ -> finishedSummary playedLeftHandOnly |> Maybe.map .correctMidis |> Expect.equal (Just [ 48, 50, 52 ])
                 ]
             ]
+        , describe "strike"
+            [ test "remembers the note struck while looking the excerpt over" <|
+                \_ -> shown WarmUp [] |> at 0 60 |> ExerciseRun.heardWhileLooking |> Expect.equal (Just 60)
+            , test "remembers only the last note struck while looking the excerpt over" <|
+                \_ -> shown WarmUp [] |> at 0 60 |> at 1 62 |> ExerciseRun.heardWhileLooking |> Expect.equal (Just 62)
+            , test "leaves the look phase's countdown alone" <|
+                \_ -> (shown WarmUp [] |> at 0 60).phase |> isLooking |> Expect.equal True
+            , test "remembers nothing once playing" <|
+                \_ -> ExerciseRun.begin session (shown WarmUp []) |> Tuple.first |> at 0 60 |> ExerciseRun.heardWhileLooking |> Expect.equal Nothing
+            ]
         , describe "again"
-            [ test "keeps the steps of the shown excerpt" <|
+            [ test "forgets the note heard while looking the excerpt over" <|
+                \_ ->
+                    let
+                        run =
+                            shown WarmUp [] |> at 0 60
+                    in
+                    ExerciseRun.again now run.exercise run |> ExerciseRun.heardWhileLooking |> Expect.equal Nothing
+            , test "keeps the steps of the shown excerpt" <|
                 \_ ->
                     let
                         run =

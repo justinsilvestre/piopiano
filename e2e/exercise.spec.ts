@@ -63,6 +63,22 @@ test("a daily set read without striking a key records an exercise with no notes 
   await expect(page.getByText(/^[1-5] of 5 today$/)).toBeVisible();
 });
 
+test("the look phase confirms that the keyboard is heard", async ({ page }) => {
+  await addFixtures(page);
+  await page
+    .getByRole("link", { name: "Start sight-reading training" })
+    .click();
+  await page.getByRole("button", { name: /^Level 1\b/ }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+
+  const inputCheck = page.locator(
+    ".exercise-input-check > :not([aria-hidden])",
+  );
+  await expect(inputCheck).toHaveText("Play any key to check your keyboard");
+  await page.evaluate(() => window.piopiano.noteOn(60));
+  await expect(inputCheck).toHaveText("✓ Heard C4");
+});
+
 /** Reads any remaining exercises of the set by skipping to their ends, until the sight-reading home is back. */
 async function finishTheSet(page: Page) {
   for (let remaining = 4; remaining > 0; remaining--) {

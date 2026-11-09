@@ -1,4 +1,4 @@
-module Page.ExerciseView exposing (view)
+module Page.ExerciseView exposing (inputCheckText, view)
 
 {-| The exercise screen: a one-line header, the phase's controls, the excerpt's notation, and the result.
 -}
@@ -23,6 +23,7 @@ import SightReading.Pattern as Pattern
 import SightReading.Select exposing (Role(..))
 import Time
 import Ui.Format as Format
+import Ui.Note as Note
 
 
 {-| Notation is drawn larger than in the score view, since an excerpt is short.
@@ -183,8 +184,8 @@ phaseControls session model run =
                 Nothing ->
                     Html.button [ Attr.class "button button-primary", Events.onClick IntroductionDone ] [ Html.text "Go on" ]
 
-        Looking startedAt ->
-            countdown session model startedAt
+        Looking startedAt heard ->
+            countdown session model startedAt heard
 
         Playing play _ ->
             Html.p [ Attr.class "exercise-status", Attr.attribute "aria-live" "polite" ]
@@ -201,8 +202,8 @@ phaseControls session model run =
             Html.text ""
 
 
-countdown : Session -> Model -> Time.Posix -> Html Msg
-countdown session model startedAt =
+countdown : Session -> Model -> Time.Posix -> Maybe Int -> Html Msg
+countdown session model startedAt heard =
     let
         total =
             (Level.bounds (Maybe.withDefault 1 (Maybe.map .level session.data.sightReading))).lookTimeSeconds
@@ -234,7 +235,36 @@ countdown session model startedAt =
 
           else
             Html.text ""
+        , inputCheck heard
         ]
+
+
+{-| Lets the user confirm that their instrument is heard before playing.
+The invitation, the longest text, always takes up its space unseen, so that the shown text can change without moving anything.
+-}
+inputCheck : Maybe Int -> Html Msg
+inputCheck heard =
+    Html.span [ Attr.class "exercise-input-check", Attr.attribute "role" "status" ]
+        [ Html.span [ Attr.class "exercise-input-check-space", Attr.attribute "aria-hidden" "true" ] [ Html.text invitation ]
+        , Html.span
+            [ Attr.classList [ ( "exercise-input-check-heard", heard /= Nothing ) ] ]
+            [ Html.text (inputCheckText heard) ]
+        ]
+
+
+inputCheckText : Maybe Int -> String
+inputCheckText heard =
+    case heard of
+        Just midi ->
+            "✓ Heard " ++ Note.name midi
+
+        Nothing ->
+            invitation
+
+
+invitation : String
+invitation =
+    "Play any key to check your keyboard"
 
 
 
@@ -287,7 +317,7 @@ cursorState phase =
 highlighted : Run -> String
 highlighted run =
     case ( run.phase, run.role ) of
-        ( Looking _, Just (Stretch patternId) ) ->
+        ( Looking _ _, Just (Stretch patternId) ) ->
             Pattern.covers patternId run.steps
                 |> List.filterMap (\ref -> List.filter (\step -> step.index == ref.stepIndex) run.steps |> List.head |> Maybe.map .measureNumber)
                 |> List.map String.fromInt
