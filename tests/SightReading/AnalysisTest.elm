@@ -126,6 +126,13 @@ measurementTests =
                 firstCandidate (List.repeat 4 thirds)
                     |> Maybe.map .maxNotesLeft
                     |> Expect.equal (Just 1)
+        , test "counting notes tied in at its first step as struck, since the excerpt starts with them" <|
+            \_ ->
+                Analysis.analyse (\_ -> []) "piece-1" (measuresOf (List.repeat 4 thirds)) (tiedIntoEveryMeasure (stepsOf (List.repeat 4 thirds)))
+                    |> .candidates
+                    |> List.head
+                    |> Maybe.map .maxNotesRight
+                    |> Expect.equal (Just 2)
         , test "taking the tempo at its first step" <|
             \_ ->
                 firstCandidate fourMeasures
@@ -265,6 +272,21 @@ silentSegment =
 analysed : (List Step -> List String) -> List Bar -> Analysis
 analysed detector bars =
     Analysis.analyse detector "piece-1" (measuresOf bars) (stepsOf bars)
+
+
+{-| Marks the notes of each measure's first step as tied from the measure before.
+-}
+tiedIntoEveryMeasure : List Step -> List Step
+tiedIntoEveryMeasure steps =
+    List.map
+        (\step ->
+            if step.timestamp == step.measureStart then
+                { step | notes = List.map (\note -> { note | tiedFromPrevious = True }) step.notes }
+
+            else
+                step
+        )
+        steps
 
 
 {-| A detector that names the hands whose notes it is given.

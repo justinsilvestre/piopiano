@@ -77,6 +77,7 @@ rangeDecoder =
 
 
 {-| The steps of the segment's measures, taking each written measure once even when a repeat plays it again.
+Notes tied in at the first step count as struck there, since an excerpt of the segment starts with them.
 -}
 stepsOf : Cutting -> Segment -> List Step
 stepsOf (Cutting cutting) segment =
@@ -84,6 +85,17 @@ stepsOf (Cutting cutting) segment =
         |> Dict.filter (\index _ -> index >= segment.firstMeasure && index <= segment.lastMeasure)
         |> Dict.values
         |> List.concat
+        |> untieFirst
+
+
+untieFirst : List Step -> List Step
+untieFirst steps =
+    case steps of
+        first :: rest ->
+            { first | notes = List.map (\note -> { note | tiedFromPrevious = False }) first.notes } :: rest
+
+        [] ->
+            []
 
 
 {-| A written measure with the steps of its first performance.
