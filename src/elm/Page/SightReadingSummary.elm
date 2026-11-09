@@ -177,6 +177,12 @@ adaptationText adaptation =
         OrnamentsRemoved ->
             "ornaments removed"
 
+        Augmented ->
+            "note values doubled"
+
+        TopVoiceOnly ->
+            "right hand's top line only"
+
 
 {-| Moving music up by a semitone adds seven sharps to its key signature, counted around the circle of twelve keys.
 -}

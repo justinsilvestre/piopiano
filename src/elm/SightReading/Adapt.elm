@@ -2,12 +2,16 @@ module SightReading.Adapt exposing (Fitted, inNewKeys, toLevel)
 
 {-| Fits a candidate excerpt to a level, adapting it when the intact excerpt does not fit.
 Adaptations are tried in order of preference: none, then a transposition, then one hand only, then both.
+At the first levels, music that still does not fit is then tried again in the same order with only the right hand's top line,
+then with its note values doubled, and then with both changes.
 -}
 
 import List.Extra
 import Score.Hand exposing (Hand(..))
 import Score.KeySignature exposing (Mode(..))
-import SightReading.Analysis as Analysis exposing (Candidate, HandPatternIds)
+import Score.Measure exposing (TimeSignature)
+import SightReading.Analysis as Analysis exposing (Candidate, HandPatternIds, Variant)
+import SightReading.Augmentation as Augmentation
 import SightReading.DetectPitch as DetectPitch
 import SightReading.Exercise exposing (Adaptation(..))
 import SightReading.Level as Level exposing (HandFit)
@@ -28,20 +32,73 @@ type alias Fitted =
 -}
 toLevel : Int -> Candidate -> Maybe Fitted
 toLevel level candidate =
-    if Level.fitsShape level (Analysis.fit candidate) then
-        adaptTo level candidate
+    let
+        readings =
+            readingsAt level candidate
+    in
+    if List.any (\each -> Level.fitsShape level (Analysis.fit each.candidate)) readings then
+        firstFitting level (List.map (\each -> each :: transpositions level each) readings)
 
     else
         Nothing
 
 
-adaptTo : Int -> Candidate -> Maybe Fitted
-adaptTo level candidate =
+{-| The highest level at which the top voice and augmentation are offered.
+-}
+variantLevel : Int
+variantLevel =
+    3
+
+
+{-| The ways of reading the candidate's music at a level before any transposition or choice of hand, the plainest first:
+as written, and at the first levels with only the right hand's top line, with its note values doubled, and with both.
+-}
+readingsAt : Int -> Candidate -> List Adapted
+readingsAt level candidate =
     let
         intact =
             { candidate = candidate, adaptations = [] }
     in
-    firstFitting level (intact :: transpositions level intact)
+    if level > variantLevel then
+        [ intact ]
+
+    else
+        let
+            variants =
+                candidate.variants
+
+            augmentedTime =
+                Augmentation.timeSignature candidate.timeSignature
+        in
+        intact
+            :: List.filterMap identity
+                [ Maybe.map (withVariant candidate candidate.timeSignature [ TopVoiceOnly ]) variants.topVoice
+                , Maybe.map2 (\time -> withVariant candidate time [ Augmented ]) augmentedTime variants.augmented
+                , Maybe.map2 (\time -> withVariant candidate time [ Augmented, TopVoiceOnly ]) augmentedTime variants.augmentedTopVoice
+                ]
+
+
+{-| The candidate with the measurements of a variant of its music, in the given meter.
+-}
+withVariant : Candidate -> TimeSignature -> List Adaptation -> Variant -> Adapted
+withVariant candidate time adaptations variant =
+    let
+        segment =
+            candidate.segment
+    in
+    { candidate =
+        { candidate
+            | segment = { segment | rightRange = variant.rightRange, notesPerMeasure = variant.notesPerMeasure, longestLeap = variant.longestLeap }
+            , patternIds = variant.patternIds
+            , timeSignature = time
+            , maxNotesRight = variant.maxNotesRight
+            , handPatternIds = variant.handPatternIds
+            , rightHand = variant.rightHand
+            , leftHand = variant.leftHand
+            , busiestHalfNote = variant.busiestHalfNote
+        }
+    , adaptations = adaptations
+    }
 
 
 {-| Further ways of fitting the candidate to the level, each transposed into a key signature that the level adds and allows for the candidate's mode.
@@ -59,21 +116,23 @@ inNewKeys level candidate =
 
     else
         let
-            intact =
-                { candidate = candidate, adaptations = [] }
+            readings =
+                readingsAt level candidate
         in
         Level.newKeys level
             |> List.filter (\( fifths, keyMode ) -> isOfMode keyMode candidate && List.member fifths (allowedFifths level candidate) && Just fifths /= firstFifths)
             |> List.map Tuple.first
             |> List.Extra.unique
-            |> List.filterMap (\fifths -> firstFitting level [ transposeTo intact fifths ])
+            |> List.filterMap (\fifths -> firstFitting level (List.map (\each -> [ transposeTo each fifths ]) readings))
 
 
-{-| The first of the ways of reading the given versions, each as written or then with one hand, that fits the level.
+{-| The first of the ways of reading the given groups of versions that fits the level.
+Each group is tried in turn, its versions as written and then each with one hand.
 -}
-firstFitting : Int -> List Adapted -> Maybe Fitted
-firstFitting level versions =
-    (versions ++ List.concatMap (oneHand level) versions)
+firstFitting : Int -> List (List Adapted) -> Maybe Fitted
+firstFitting level groups =
+    groups
+        |> List.concatMap (\versions -> versions ++ List.concatMap (oneHand level) versions)
         |> List.Extra.find (\each -> Level.fits level each.candidate.patternIds (Analysis.fit each.candidate) && isWithinGrade level each.candidate)
         |> Maybe.map (\each -> { adaptations = each.adaptations, patternIds = each.candidate.patternIds })
 

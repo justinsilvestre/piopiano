@@ -2,7 +2,7 @@ module SightReading.PieceGradeTableTest exposing (suite)
 
 import Expect
 import Fixtures
-import SightReading.Analysis exposing (Candidate)
+import SightReading.Analysis exposing (Candidate, noVariants)
 import SightReading.Pattern as Pattern
 import SightReading.PieceGradeTable as Table
 import Test exposing (Test, describe, test)
@@ -25,6 +25,7 @@ plain patternIds =
     , leftHand = Nothing
     , busiestHalfNote = 2
     , fingerprint = 0
+    , variants = noVariants
     }
 
 

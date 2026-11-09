@@ -3,7 +3,7 @@ module SightReading.PieceGradeTest exposing (suite)
 import Expect
 import Fixtures
 import Json.Decode as Decode
-import SightReading.Analysis exposing (Analysis, Candidate)
+import SightReading.Analysis exposing (Analysis, Candidate, noVariants)
 import SightReading.PieceGrade as PieceGrade exposing (PieceGrade)
 import SightReading.PieceGradeTable exposing (Reason(..))
 import Test exposing (Test, describe, test)
@@ -26,6 +26,7 @@ candidate firstMeasure lastMeasure patternIds =
     , leftHand = Nothing
     , busiestHalfNote = 2
     , fingerprint = 0
+    , variants = noVariants
     }
 
 

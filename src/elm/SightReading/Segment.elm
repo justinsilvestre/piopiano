@@ -1,4 +1,4 @@
-module SightReading.Segment exposing (Cutting, Segment, candidates, candidatesAt, decoder, encode, longestLeapOf, prepare, starts, stepsOf)
+module SightReading.Segment exposing (Cutting, Segment, candidates, candidatesAt, decoder, encode, encodeRange, longestLeapOf, prepare, rangeDecoder, rangeOf, starts, stepsOf)
 
 {-| Cuts a piece into candidate excerpts for sight-reading: runs of whole measures that begin where a phrase can begin and end where a phrase can end.
 -}
@@ -334,6 +334,8 @@ describe covered hasPickup closure crosses =
     }
 
 
+{-| The lowest and highest MIDI numbers a hand plays in some steps, or nothing when it plays none.
+-}
 rangeOf : Hand -> List Step -> Maybe ( Int, Int )
 rangeOf hand steps =
     let

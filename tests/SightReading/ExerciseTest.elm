@@ -15,7 +15,7 @@ exercise =
     , pieceId = "p"
     , firstMeasure = 2
     , lastMeasure = 5
-    , adaptations = [ Transposed { semitones = -2, targetFifths = -1 }, OneHand RightHand, OctaveShift LeftHand 1, ThinnedChords, OrnamentsRemoved ]
+    , adaptations = [ Transposed { semitones = -2, targetFifths = -1 }, OneHand RightHand, OctaveShift LeftHand 1, ThinnedChords, OrnamentsRemoved, Augmented, TopVoiceOnly ]
     , level = 3
     , patternIds = [ "scale-run" ]
     , tempoBpm = 72
@@ -39,7 +39,7 @@ suite =
                 \_ ->
                     Exercise.encode exercise
                         |> Decode.decodeValue (Decode.field "adaptations" (Decode.list (Decode.field "kind" Decode.string)))
-                        |> Expect.equal (Ok [ "transpose", "oneHand", "octaveShift", "thinChords", "removeOrnaments" ])
+                        |> Expect.equal (Ok [ "transpose", "oneHand", "octaveShift", "thinChords", "removeOrnaments", "augment", "topVoice" ])
             , test "writes the hand of a one hand adaptation as right or left" <|
                 \_ ->
                     Exercise.encode exercise
