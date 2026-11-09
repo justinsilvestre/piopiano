@@ -1,7 +1,7 @@
 module Score.SuggestionsTest exposing (suite)
 
 import Expect
-import MeasureFixtures exposing (Bar, bar, chords, measuresOf, stepsOf, transposed, withBarline, withFifths)
+import MeasureFixtures exposing (Bar, bar, chords, measuresOf, stepsOf, transposed, withBarline, withEnding, withFifths, withRepeatEnd, withRepeatStart)
 import Score.Key exposing (Letter(..))
 import Score.KeySignature exposing (Mode(..))
 import Score.Measure exposing (Barline(..))
@@ -48,6 +48,29 @@ suite =
                 suggest (closingPhrase ++ scale 4)
                     |> List.map .reasons
                     |> Expect.equal [ [], [ AfterCadence { tonic = { letter = C, alteration = 0 }, mode = Major } ] ]
+        , describe "for a repeated passage closed by a first ending and a second ending, followed by a start-repeat sign"
+            [ test "begins no section on either ending" <|
+                \_ ->
+                    suggest repeatWithEndings
+                        |> List.filter (\suggestion -> suggestion.first == 4 || suggestion.first == 5)
+                        |> Expect.equal []
+            , test "begins a section at the start-repeat sign" <|
+                \_ ->
+                    suggest repeatWithEndings
+                        |> List.map .first
+                        |> Expect.equal [ 0, 6 ]
+            , test "gives the endings and the start-repeat sign as the reasons for that section" <|
+                \_ ->
+                    suggest repeatWithEndings
+                        |> List.drop 1
+                        |> List.map .reasons
+                        |> Expect.equal [ [ AfterEndings, AtRepeatSign ] ]
+            ]
+        , test "moves a section that would begin on an ending after a cadence to the measure after the ending" <|
+            \_ ->
+                suggest (closingPhrase ++ List.map (withEnding 1) (List.take 1 (scale 4)) ++ List.drop 1 (scale 4))
+                    |> List.map .first
+                    |> Expect.equal [ 0, 5 ]
         , test "leaves out a place that would make a section of one measure" <|
             \_ ->
                 suggest (withBarline Double (bar [ ( 0, [ 60 ] ) ]) :: scale 5)
@@ -82,6 +105,19 @@ theme =
     , bar [ ( 0, [ 64 ] ), ( 1, [ 67 ] ), ( 2, [ 59 ] ), ( 3, [ 62 ] ) ]
     , bar [ ( 0, [ 60, 48 ] ) ]
     ]
+
+
+{-| Four measures, a first ending closed by an end-repeat sign, a second ending, and four measures from a start-repeat sign.
+-}
+repeatWithEndings : List Bar
+repeatWithEndings =
+    List.concat
+        [ List.take 4 (scale 10)
+        , List.map (withEnding 1 >> withRepeatEnd) (List.take 1 (List.drop 4 (scale 10)))
+        , List.map (withEnding 2) (List.take 1 (List.drop 5 (scale 10)))
+        , List.map withRepeatStart (List.take 1 (List.drop 6 (scale 10)))
+        , List.drop 7 (scale 10)
+        ]
 
 
 {-| Four bars in C major closing with the dominant chord and then the tonic chord.

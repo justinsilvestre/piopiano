@@ -142,3 +142,28 @@ test("exporting produces a bundle with the library", async ({ page }) => {
   expect(bundle.pieces).toHaveLength(1);
   expect(bundle.pieces[0].title).toBe("Little Study");
 });
+
+test("practicing a section inside a repeat needs a single pass", async ({
+  page,
+}) => {
+  const repeatStudy = path.join(
+    import.meta.dirname,
+    "fixtures",
+    "repeat-study.musicxml",
+  );
+  await addPiece(page, repeatStudy, "Repeat Study");
+  await page.getByRole("link", { name: /Repeat Study/ }).click();
+  await page.getByRole("button", { name: /Section/ }).click();
+  await page.getByRole("button", { name: "Select measures" }).click();
+  await page.getByRole("button", { name: "Measure 3", exact: true }).click();
+  await page.getByRole("button", { name: "Measure 4", exact: true }).click();
+  await page.getByRole("button", { name: "Practice", exact: true }).click();
+  await expect(page.getByText("Play: E4")).toBeVisible();
+
+  await play(page, 64);
+  await play(page, 65);
+
+  await expect(
+    page.getByRole("dialog", { name: "Practice summary" }),
+  ).toBeVisible();
+});

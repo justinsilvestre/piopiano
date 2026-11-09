@@ -29,11 +29,11 @@ suite =
                 \_ ->
                     PieceKeys.workOut steps [ ( 2, 3 ) ]
                         |> PieceKeys.ofRange steps ( 2, 3 )
-                        |> Expect.equal (KeyFinding.ofSteps (Step.inMeasures 2 3 steps))
+                        |> Expect.equal (KeyFinding.ofSteps (Step.inSectionOnce 2 3 steps))
             , test "works out the key of a range it has not remembered" <|
                 \_ ->
                     PieceKeys.ofRange steps ( 1, 2 ) PieceKeys.empty
-                        |> Expect.equal (KeyFinding.ofSteps (Step.inMeasures 1 2 steps))
+                        |> Expect.equal (KeyFinding.ofSteps (Step.inSectionOnce 1 2 steps))
             ]
         , describe "ofPiece"
             [ test "gives the key worked out for the whole piece" <|

@@ -5,6 +5,8 @@ module Score.Suggestions exposing (Reason(..), Suggestion, formLabel, suggest)
 A section may begin after a double bar or an end-repeat sign, at a start-repeat sign,
 at a change of key or time signature, after a strong cadence (see `Score.Cadences`),
 where a passage returns from earlier in the piece (see `Score.Returns`), and right after such a return ends.
+A place that falls inside a first, second, or later ending moves to the measure after the endings,
+since the endings belong to the repeated passage they close.
 Places that would leave a section of a single measure are dropped.
 The places that remain divide the whole piece into consecutive sections.
 
@@ -24,6 +26,7 @@ import Score.Measure exposing (Barline(..), Measure)
 import Score.Outline as Outline exposing (Outline)
 import Score.Returns as Returns exposing (Return)
 import Score.Step exposing (Step)
+import Set exposing (Set)
 
 
 type alias Suggestion =
@@ -40,6 +43,7 @@ type alias Suggestion =
 type Reason
     = AfterDoubleBar
     | AfterRepeatSign
+    | AfterEndings
     | AtRepeatSign
     | KeySignatureChanges
     | TimeSignatureChanges
@@ -78,8 +82,46 @@ candidates measures returns outline =
         , List.concatMap returnReasons returns
         , List.map (\cadence -> ( cadence.measure + 1, AfterCadence cadence.key )) (Cadences.find outline)
         ]
+        |> List.map (movedPastEndings (endingMeasures measures))
         |> List.sortBy (\( start, reason ) -> ( start, rank reason ))
         |> List.foldl (\( start, reason ) -> Dict.update start (Maybe.withDefault [] >> (\reasons -> reasons ++ [ reason ]) >> Just)) Dict.empty
+
+
+{-| The positions of the measures that lie inside a first, second, or later ending.
+-}
+endingMeasures : List Measure -> Set Int
+endingMeasures measures =
+    measures
+        |> List.filter (\measure -> measure.ending /= Nothing)
+        |> List.map .index
+        |> Set.fromList
+
+
+{-| Moves a start that falls inside an ending past the endings. A start that was placed right after an end-repeat sign
+then begins after the endings instead, and its reason says so.
+-}
+movedPastEndings : Set Int -> ( Int, Reason ) -> ( Int, Reason )
+movedPastEndings inEndings ( start, reason ) =
+    let
+        moved =
+            pastEndings inEndings start
+    in
+    if moved /= start && reason == AfterRepeatSign then
+        ( moved, AfterEndings )
+
+    else
+        ( moved, reason )
+
+
+{-| The first measure at or after a start that lies outside the endings that follow one another there.
+-}
+pastEndings : Set Int -> Int -> Int
+pastEndings inEndings start =
+    if Set.member start inEndings then
+        pastEndings inEndings (start + 1)
+
+    else
+        start
 
 
 {-| Orders the reasons for one place, the return of earlier music first, since it also names the section.
