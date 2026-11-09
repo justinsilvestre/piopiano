@@ -17,7 +17,7 @@ import Test exposing (Test, describe, test)
 -}
 candidate : Int -> Int -> List String -> Candidate
 candidate fifths notesPerHand patternIds =
-    { segment = { firstMeasure = 4, lastMeasure = 7, hasPickup = False, rightRange = Just ( 66, 73 ), leftRange = Nothing, longestLeap = 2, notesPerMeasure = 4, closure = 1 }
+    { segment = { firstMeasure = 4, lastMeasure = 7, hasPickup = False, rightRange = Just ( 66, 73 ), leftRange = Nothing, longestLeap = 2, notesPerMeasure = 4, closure = 1, crossesSection = False }
     , patternIds = patternIds
     , timeSignature = { beats = 4, beatType = 4 }
     , fifths = fifths
@@ -55,6 +55,15 @@ withWholePatterns patternIds given =
     { given | patternIds = patternIds }
 
 
+crossing : Candidate -> Candidate
+crossing given =
+    let
+        segment =
+            given.segment
+    in
+    { given | segment = { segment | crossesSection = True } }
+
+
 analysisOf : List Candidate -> Analysis
 analysisOf candidates =
     { pieceId = "piece", analyserVersion = Analysis.version, candidates = candidates }
@@ -90,6 +99,17 @@ suite =
                     PieceIndex.ofAnalysis (analysisOf [ candidate 0 9 basics ])
                         |> .excerpts
                         |> Expect.equal []
+            , test "leaves out a candidate that carries on into another section" <|
+                \_ ->
+                    PieceIndex.ofAnalysis (analysisOf [ crossing (candidate 0 1 basics) ])
+                        |> .excerpts
+                        |> Expect.equal []
+            , test "still grades the piece by a candidate that carries on into another section" <|
+                \_ ->
+                    PieceIndex.ofAnalysis (analysisOf [ crossing (candidate 2 1 [ "key-two-sharps", "time-4-4", "quarter-notes" ]) ])
+                        |> .grade
+                        |> Maybe.map .grade
+                        |> Expect.equal (Just 2)
             , test "keeps a candidate's measures" <|
                 \_ ->
                     List.head indexed.excerpts
