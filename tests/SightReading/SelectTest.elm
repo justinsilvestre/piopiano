@@ -1,15 +1,19 @@
 module SightReading.SelectTest exposing (suite)
 
+import Dict
 import Expect
 import Random
 import Score.Hand exposing (Hand(..))
 import Score.Key as Key
 import Score.KeySignature exposing (Mode(..))
 import SightReading
+import SightReading.Analysis as Analysis exposing (Candidate)
 import SightReading.Exercise exposing (Adaptation(..), Exercise)
 import SightReading.ExerciseAttempt as ExerciseAttempt exposing (ExerciseAttempt)
+import SightReading.ExerciseIndex as ExerciseIndex
 import SightReading.Level as Level
-import SightReading.Select as Select exposing (Context, Role(..), Slot, Source)
+import SightReading.PieceIndex as PieceIndex
+import SightReading.Select as Select exposing (Context, Role(..), Slot)
 import Test exposing (Test, describe, test)
 import Time
 
@@ -40,6 +44,16 @@ suite =
 -- FIXTURES
 
 
+{-| A candidate excerpt of a piece, with what selection needs to know about the piece.
+-}
+type alias Fixture =
+    { pieceId : String
+    , composer : String
+    , isBuiltIn : Bool
+    , candidate : Candidate
+    }
+
+
 basics : List String
 basics =
     [ "key-no-sharps-or-flats", "time-4-4", "quarter-notes" ]
@@ -47,7 +61,7 @@ basics =
 
 {-| An own source in the right hand within a fifth, four measures of 4/4 at 100 quarter notes per minute, in the major key of the given signature.
 -}
-source : String -> String -> Int -> List String -> ( Int, Int ) -> Source
+source : String -> String -> Int -> List String -> ( Int, Int ) -> Fixture
 source pieceId composer fifths patternIds ( first, last ) =
     { pieceId = pieceId
     , composer = composer
@@ -65,22 +79,22 @@ source pieceId composer fifths patternIds ( first, last ) =
     }
 
 
-plain : String -> Source
+plain : String -> Fixture
 plain pieceId =
     source pieceId ("composer of " ++ pieceId) 0 basics ( 0, 3 )
 
 
-with : List String -> String -> Source
+with : List String -> String -> Fixture
 with added pieceId =
     source pieceId ("composer of " ++ pieceId) 0 (basics ++ added) ( 0, 3 )
 
 
-builtIn : Source -> Source
+builtIn : Fixture -> Fixture
 builtIn given =
     { given | isBuiltIn = True }
 
 
-inMinor : Source -> Source
+inMinor : Fixture -> Fixture
 inMinor given =
     let
         candidate =
@@ -91,7 +105,7 @@ inMinor given =
 
 {-| Gives the left hand chords of three notes.
 -}
-withLeftChords : Source -> Source
+withLeftChords : Fixture -> Fixture
 withLeftChords given =
     let
         candidate =
@@ -100,7 +114,7 @@ withLeftChords given =
     { given | candidate = { candidate | maxNotesLeft = 3 } }
 
 
-withHands : ( Int, Int ) -> ( Int, Int ) -> Source -> Source
+withHands : ( Int, Int ) -> ( Int, Int ) -> Fixture -> Fixture
 withHands right left given =
     let
         candidate =
@@ -130,7 +144,8 @@ daysAgo days =
 emptyContext : Context
 emptyContext =
     { sightReading = SightReading.default
-    , sources = []
+    , index = ExerciseIndex.empty
+    , pieces = Dict.empty
     , exercises = [ history ]
     , attempts = []
     , now = now
@@ -138,9 +153,22 @@ emptyContext =
     }
 
 
-contextOf : List Source -> Context
-contextOf sources =
-    { emptyContext | sources = sources }
+{-| A context whose index holds the fixtures, fitted to each level as the analysis does.
+-}
+contextOf : List Fixture -> Context
+contextOf fixtures =
+    { emptyContext
+        | index =
+            fixtures
+                |> List.map (\fixture -> PieceIndex.ofAnalysis { pieceId = fixture.pieceId, analyserVersion = Analysis.version, candidates = [ fixture.candidate ] })
+                |> ExerciseIndex.fromPieces
+        , pieces = Dict.fromList (List.map (\fixture -> ( fixture.pieceId, { pieceId = fixture.pieceId, composer = fixture.composer, isBuiltIn = fixture.isBuiltIn } )) fixtures)
+    }
+
+
+withExercises : List Exercise -> Context -> Context
+withExercises exercises context =
+    { context | exercises = exercises }
 
 
 withGoal : Int -> Context -> Context
@@ -168,7 +196,7 @@ history =
     exerciseOf "old" (plain "elsewhere") [] 90
 
 
-exerciseOf : String -> Source -> List Adaptation -> Int -> Exercise
+exerciseOf : String -> Fixture -> List Adaptation -> Int -> Exercise
 exerciseOf id given adaptations days =
     { id = id
     , pieceId = given.pieceId
@@ -337,11 +365,11 @@ exclusionTests =
     describe "excluding sources"
         [ test "leaves out a segment used in the last four weeks" <|
             \_ ->
-                extra { emptyContext | sources = [ plain "a" ], exercises = [ exerciseOf "e" (plain "a") [] 27 ] }
+                extra (contextOf [ plain "a" ] |> withExercises [ exerciseOf "e" (plain "a") [] 27 ])
                     |> Expect.equal Nothing
         , test "allows a segment used more than four weeks ago" <|
             \_ ->
-                extra { emptyContext | sources = [ plain "a" ], exercises = [ exerciseOf "e" (plain "a") [] 29 ] }
+                extra (contextOf [ plain "a" ] |> withExercises [ exerciseOf "e" (plain "a") [] 29 ])
                     |> Maybe.map (.source >> .pieceId)
                     |> Expect.equal (Just "a")
         , test "leaves out a transposition of a segment used yesterday" <|
@@ -350,7 +378,7 @@ exclusionTests =
                     transposable =
                         source "a" "x" 2 [ "key-two-sharps", "time-4-4" ] ( 0, 3 )
                 in
-                extra { emptyContext | sources = [ transposable ], exercises = [ exerciseOf "e" transposable [ Transposed { semitones = 5, targetFifths = 1 } ] 1 ] }
+                extra (contextOf [ transposable ] |> withExercises [ exerciseOf "e" transposable [ Transposed { semitones = 5, targetFifths = 1 } ] 1 ])
                     |> Expect.equal Nothing
         , test "leaves out built-in sources when the user limits sources to their own pieces" <|
             \_ ->
@@ -515,14 +543,16 @@ levelCheckTests =
                     |> Expect.equal [ 2, 2, 2 ]
         , test "leaves out every segment the user has seen" <|
             \_ ->
-                { emptyContext | sources = List.map plain [ "a", "b", "c", "d" ], exercises = [ exerciseOf "e" (plain "a") [] 200 ] }
+                contextOf (List.map plain [ "a", "b", "c", "d" ])
+                    |> withExercises [ exerciseOf "e" (plain "a") [] 200 ]
                     |> check
                     |> pieceIds
                     |> List.member "a"
                     |> Expect.equal False
         , test "prefers segments with a pattern not met in the last week" <|
             \_ ->
-                { emptyContext | sources = List.map plain [ "a", "b", "c" ] ++ List.map (with [ "eighth-notes" ]) [ "d", "e", "f" ], attempts = [ attemptOn "old" 3 (List.map (\id -> ( id, 1 )) basics) ] }
+                contextOf (List.map plain [ "a", "b", "c" ] ++ List.map (with [ "eighth-notes" ]) [ "d", "e", "f" ])
+                    |> (\context -> { context | attempts = [ attemptOn "old" 3 (List.map (\id -> ( id, 1 )) basics) ] })
                     |> check
                     |> List.all (\slot -> List.member "eighth-notes" slot.patternIds)
                     |> Expect.equal True
@@ -548,10 +578,9 @@ singleTests =
         , test "forPattern prefers a piece not used today" <|
             \_ ->
                 Select.forPattern "eighth-notes"
-                    { emptyContext
-                        | sources = [ source "p" "x" 0 (basics ++ [ "eighth-notes" ]) ( 0, 3 ), with [ "eighth-notes" ] "q" ]
-                        , exercises = [ exerciseOf "e" (source "p" "x" 0 basics ( 4, 7 )) [] 0 ]
-                    }
+                    (contextOf [ source "p" "x" 0 (basics ++ [ "eighth-notes" ]) ( 0, 3 ), with [ "eighth-notes" ] "q" ]
+                        |> withExercises [ exerciseOf "e" (source "p" "x" 0 basics ( 4, 7 )) [] 0 ]
+                    )
                     seed
                     |> Tuple.first
                     |> Maybe.map (.source >> .pieceId)

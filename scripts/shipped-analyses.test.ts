@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  formatShippedAnalyses,
+  formatShippedFiles,
   leftoverPieceIds,
   outdatedPieceIds,
   type ShippedAnalysis,
+  type ShippedFiles,
+  shippedAnalyses,
 } from "./shipped-analyses";
 
 function shipped(
@@ -11,7 +13,16 @@ function shipped(
   scoreHash: string,
   analyserVersion = 4,
 ): ShippedAnalysis {
-  return { pieceId, analyserVersion, scoreHash, candidates: [] };
+  return { pieceId, analyserVersion, scoreHash, level: 1, excerpts: [] };
+}
+
+function filesOf(analyses: ShippedAnalysis[], analyserVersion = 4) {
+  const formatted = formatShippedFiles(analyses, analyserVersion);
+  return {
+    index: JSON.parse(formatted.index),
+    levels: JSON.parse(formatted.levels),
+    hashes: JSON.parse(formatted.hashes),
+  } satisfies ShippedFiles;
 }
 
 describe("outdatedPieceIds", () => {
@@ -63,12 +74,36 @@ describe("leftoverPieceIds", () => {
   });
 });
 
-describe("formatShippedAnalyses", () => {
-  it("puts each analysis on its own line", () => {
+describe("formatShippedFiles", () => {
+  it("puts each piece of the index on its own line", () => {
     expect(
-      formatShippedAnalyses([shipped("one", "a"), shipped("two", "b")]).split(
-        "\n",
-      ),
-    ).toHaveLength(5);
+      formatShippedFiles([shipped("one", "a"), shipped("two", "b")], 4)
+        .index.trim()
+        .split("\n"),
+    ).toHaveLength(4);
+  });
+
+  it("writes files that shippedAnalyses reads back unchanged", () => {
+    const analyses = [shipped("one", "a"), shipped("two", "b")];
+    expect(shippedAnalyses(filesOf(analyses))).toEqual(analyses);
+  });
+});
+
+describe("shippedAnalyses", () => {
+  it("leaves out a piece missing from one of the files", () => {
+    const files = filesOf([shipped("one", "a")]);
+    expect(
+      shippedAnalyses({ ...files, levels: { analyserVersion: 4, levels: {} } }),
+    ).toEqual([]);
+  });
+
+  it("counts pieces as made by no analyser when the files' versions differ", () => {
+    const files = filesOf([shipped("one", "a")]);
+    expect(
+      shippedAnalyses({
+        ...files,
+        hashes: { ...files.hashes, analyserVersion: 3 },
+      })[0]?.analyserVersion,
+    ).toBe(-1);
   });
 });

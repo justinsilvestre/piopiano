@@ -114,7 +114,11 @@ preparingNote : Session -> Html Msg
 preparingNote session =
     case Session.piecesWaitingForAnalysis session of
         0 ->
-            Html.text ""
+            if Session.isPreparingExercises session then
+                Html.p [ Attr.class "preparing-note", Attr.attribute "role" "status" ] [ Html.text "Preparing exercises…" ]
+
+            else
+                Html.text ""
 
         waiting ->
             Html.p [ Attr.class "preparing-note", Attr.attribute "role" "status" ] [ Html.text (Summary.preparingSentence waiting ++ " More exercises will become available as this finishes.") ]

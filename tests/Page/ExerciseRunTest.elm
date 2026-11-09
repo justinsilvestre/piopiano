@@ -7,10 +7,9 @@ import Midi
 import Page.ExerciseRun as ExerciseRun exposing (Phase(..), Run)
 import Practice.Engine exposing (Timing(..))
 import Score.Hand exposing (Hand(..))
-import Score.Key as Key
-import Score.KeySignature exposing (Mode(..))
 import Score.Step exposing (Step)
 import Session exposing (Session)
+import Set
 import Settings
 import SightReading.Exercise exposing (Adaptation(..))
 import SightReading.ExerciseAttempt as ExerciseAttempt
@@ -45,9 +44,10 @@ session =
     , deviceAnalyses = Dict.empty
     , builtIns = []
     , collections = []
-    , builtInAnalyses = Dict.empty
+    , shippedAnalysed = Set.empty
     , builtInLevels = Dict.empty
     , deviceLevels = Dict.empty
+    , builtInIndex = Session.NotRead
     }
 
 
@@ -58,17 +58,9 @@ slot role adaptations =
         { pieceId = "piece"
         , composer = "composer"
         , isBuiltIn = False
-        , candidate =
-            { segment = { firstMeasure = 0, lastMeasure = 3, hasPickup = False, rightRange = Just ( 62, 66 ), leftRange = Just ( 48, 52 ), longestLeap = 2, notesPerMeasure = 4, closure = 1 }
-            , patternIds = []
-            , timeSignature = { beats = 4, beatType = 4 }
-            , fifths = 0
-            , key = Just (Key.fromSignature Major 0)
-            , maxNotesRight = 1
-            , maxNotesLeft = 1
-            , tempoBpm = 120
-            }
         }
+    , firstMeasure = 0
+    , lastMeasure = 3
     , adaptations = adaptations
     , level = 1
     , tempoBpm = 120

@@ -45,14 +45,17 @@ import Route exposing (Route(..))
 import Score.Measure as Measure
 import Score.Step as Step
 import Session exposing (Session)
+import Set
 import Settings exposing (Appearance(..))
 import Settings.Assistant as Assistant
 import SightReading
 import SightReading.Analysis as Analysis
 import SightReading.Exercise as Exercise
 import SightReading.ExerciseAttempt as ExerciseAttempt
+import SightReading.Indexing as Indexing
 import SightReading.Pattern as Pattern
-import SightReading.Request exposing (Request)
+import SightReading.PieceIndex as PieceIndex exposing (PieceIndex)
+import SightReading.Request as Request exposing (Request)
 import Task
 import Time
 import Ui.Format as Format
@@ -97,7 +100,7 @@ type alias Model =
     , sightReading : Page.SightReading.Model
     , exerciseRequest : Maybe Request
     , exercise : Maybe Page.Exercise.Model
-    , analysing : List Analysis.Analysing
+    , analysing : List Indexing.Indexing
     }
 
 
@@ -133,7 +136,8 @@ init flags url key =
             , deviceAnalyses = Dict.empty
             , builtIns = []
             , collections = []
-            , builtInAnalyses = Dict.empty
+            , shippedAnalysed = Set.empty
+            , builtInIndex = Session.NotRead
             , builtInLevels = Dict.empty
             , deviceLevels = Dict.empty
             }
@@ -302,10 +306,19 @@ enterRoute route model =
         ( ExerciseRoute, True ) ->
             case model.exerciseRequest of
                 Just request ->
-                    openExercise request { model | route = route }
+                    if Session.isPreparingExercises model.session && Request.choosesExercises request then
+                        readBuiltInIndex { model | route = route, exercise = Nothing }
+                            |> Tuple.mapSecond (\cmd -> Cmd.batch [ Outgoing.stopPlayback, cmd ])
+
+                    else
+                        openExercise request { model | route = route }
 
                 Nothing ->
                     ( { model | route = SightReadingRoute }, Nav.replaceUrl model.key "/sight-reading" )
+
+        ( SightReadingRoute, True ) ->
+            readBuiltInIndex { model | route = route }
+                |> Tuple.mapSecond (\cmd -> Cmd.batch [ Outgoing.stopPlayback, cmd ])
 
         _ ->
             ( { model | route = route }, Outgoing.stopPlayback )
@@ -659,8 +672,18 @@ handleEvent event model =
         Incoming.StorageFailed message ->
             ( { model | notice = Just ("Storage problem: " ++ message) }, Cmd.none )
 
-        Incoming.BuiltInsListed entries collections analyses ->
-            startWhenReady (updateSession (\session -> Session.setBuiltInAnalyses (byPieceId analyses) { session | builtIns = entries, collections = collections }) { model | builtInsListed = True })
+        Incoming.BuiltInsListed entries collections shipped ->
+            startWhenReady (updateSession (builtInsListed entries shipped >> (\session -> { session | collections = collections })) { model | builtInsListed = True })
+
+        Incoming.BuiltInIndexRead shipped ->
+            if shipped.analyserVersion == Analysis.version then
+                builtInIndexSettled (Session.Read shipped.index) model
+
+            else
+                builtInIndexSettled Session.Unreadable model
+
+        Incoming.BuiltInIndexFailed ->
+            builtInIndexSettled Session.Unreadable model
 
         Incoming.BuiltInsListFailed reason ->
             startWhenReady { model | builtInsListed = True, notice = Just ("The built-in pieces could not be listed: " ++ reason) }
@@ -714,7 +737,7 @@ handleEvent event model =
 
         Incoming.ScoreExtractFailed pieceId ->
             -- A piece whose steps cannot be read counts as analysed, with no candidates, until the next launch.
-            ( updateSession (Session.putDeviceAnalysis { pieceId = pieceId, analyserVersion = Analysis.version, candidates = [] }) model, Cmd.none )
+            ( updateSession (Session.putDeviceAnalysis (PieceIndex.withoutExcerpts pieceId Analysis.version)) model, Cmd.none )
 
         Incoming.DeclarationsRead id declared ->
             declarationsRead id declared model
@@ -873,24 +896,72 @@ importBundle text model =
 -- ANALYSIS
 
 
-byPieceId : List Analysis.Analysis -> Dict.Dict String Analysis.Analysis
+byPieceId : List PieceIndex -> Dict.Dict String PieceIndex
 byPieceId analyses =
     Dict.fromList (List.map (\analysis -> ( analysis.pieceId, analysis )) analyses)
+
+
+{-| Takes the manifest of the built-in pieces and their shipped levels.
+Levels that are missing or were worked out by another version of the analyser are not used,
+and neither is the exercise index shipped with them, so that the built-in pieces are analysed on the device.
+-}
+builtInsListed : List BuiltIn.Entry -> Maybe Incoming.ShippedLevels -> Session -> Session
+builtInsListed entries shipped session =
+    case shipped of
+        Just { analyserVersion, levels } ->
+            if analyserVersion == Analysis.version then
+                Session.setShippedLevels levels { session | builtIns = entries }
+
+            else
+                { session | builtIns = entries, builtInIndex = Session.Unreadable }
+
+        Nothing ->
+            { session | builtIns = entries, builtInIndex = Session.Unreadable }
+
+
+{-| Asks for the built-in pieces' exercise index, unless it has been asked for already.
+-}
+readBuiltInIndex : Model -> ( Model, Cmd Msg )
+readBuiltInIndex model =
+    case model.session.builtInIndex of
+        Session.NotRead ->
+            ( updateSession (\session -> { session | builtInIndex = Session.Reading }) model, Outgoing.readBuiltInIndex )
+
+        _ ->
+            ( model, Cmd.none )
+
+
+{-| Keeps the built-in pieces' exercise index, or analyses the built-in pieces on the device when it could not be read,
+and opens the exercise screen if it was waiting for the index.
+-}
+builtInIndexSettled : Session.BuiltInIndex -> Model -> ( Model, Cmd Msg )
+builtInIndexSettled builtInIndex model =
+    let
+        settled =
+            updateSession (\session -> { session | builtInIndex = builtInIndex }) model
+
+        ( opened, openCmd ) =
+            case ( settled.route, settled.exercise, settled.exerciseRequest ) of
+                ( ExerciseRoute, Nothing, Just request ) ->
+                    openExercise request settled
+
+                _ ->
+                    ( settled, Cmd.none )
+    in
+    case builtInIndex of
+        Session.Unreadable ->
+            ( opened, Cmd.batch [ openCmd, extractUnanalysed opened ] )
+
+        _ ->
+            ( opened, openCmd )
 
 
 {-| Asks for the steps of every piece, own or built-in, that has no current analysis, one request each.
 -}
 extractUnanalysed : Model -> Cmd Msg
 extractUnanalysed model =
-    let
-        analyses =
-            Session.analyses model.session
-
-        isAnalysed piece =
-            Dict.get piece.id analyses |> Maybe.map Analysis.isCurrent |> Maybe.withDefault False
-    in
     Session.pieces model.session
-        |> List.filter (not << isAnalysed)
+        |> List.filter (\piece -> not (Session.isAnalysed model.session piece.id))
         |> List.map Outgoing.extractScore
         |> Cmd.batch
 
@@ -901,7 +972,7 @@ Analyses are carried out a turn at a time, each turn in its own update, so that 
 scoreExtracted : String -> List Measure.Measure -> List Step.Step -> Model -> ( Model, Cmd Msg )
 scoreExtracted pieceId measures steps model =
     if Session.findPiece pieceId model.session /= Nothing then
-        ( { model | analysing = List.filter (\analysing -> Analysis.pieceIdOf analysing /= pieceId) model.analysing ++ [ Analysis.begin pieceId measures steps ] }
+        ( { model | analysing = List.filter (\analysing -> Indexing.pieceIdOf analysing /= pieceId) model.analysing ++ [ Indexing.begin pieceId measures steps ] }
         , if List.isEmpty model.analysing then
             nextAnalysisTurn
 
@@ -927,14 +998,14 @@ continueAnalysis model =
             ( model, Cmd.none )
 
         first :: rest ->
-            case Analysis.continue Pattern.present first of
-                Analysis.Unfinished next ->
+            case Indexing.continue Pattern.present first of
+                Indexing.Unfinished next ->
                     ( { model | analysing = next :: rest }, nextAnalysisTurn )
 
-                Analysis.Finished analysis ->
+                Indexing.Finished pieceIndex ->
                     let
                         ( stored, cmd ) =
-                            storeAnalysis analysis { model | analysing = rest }
+                            storeAnalysis pieceIndex { model | analysing = rest }
                     in
                     ( stored
                     , if List.isEmpty rest then
@@ -945,11 +1016,13 @@ continueAnalysis model =
                     )
 
 
-storeAnalysis : Analysis.Analysis -> Model -> ( Model, Cmd Msg )
-storeAnalysis analysis model =
-    if Session.findPiece analysis.pieceId model.session /= Nothing then
-        ( updateSession (Session.putDeviceAnalysis analysis) model
-        , Outgoing.putRecord Outgoing.Analyses (Analysis.encode analysis)
+{-| Stores what exercise selection needs from a finished analysis, worked out once rather than each time exercises are chosen.
+-}
+storeAnalysis : PieceIndex -> Model -> ( Model, Cmd Msg )
+storeAnalysis pieceIndex model =
+    if Session.findPiece pieceIndex.pieceId model.session /= Nothing then
+        ( updateSession (Session.putDeviceAnalysis pieceIndex) model
+        , Outgoing.putRecord Outgoing.Analyses (PieceIndex.encode pieceIndex)
         )
 
     else
@@ -1153,7 +1226,11 @@ page model =
                     Html.map ExerciseMsg (Page.ExerciseView.view model.session exercise)
 
                 Nothing ->
-                    Html.text ""
+                    if Session.isPreparingExercises model.session then
+                        Html.p [ Attr.class "loading", Attr.attribute "role" "status" ] [ Html.text "Preparing exercises…" ]
+
+                    else
+                        Html.text ""
 
         _ ->
             Html.main_ [ Attr.class "page" ]

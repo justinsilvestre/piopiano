@@ -1,9 +1,10 @@
-module Bridge.Incoming exposing (Event(..), PickedScore, decoder)
+module Bridge.Incoming exposing (Event(..), PickedScore, ShippedLevels, decoder)
 
 {-| Events received from the bridges.
 -}
 
 import Assistant.Status as Status exposing (Connection)
+import Dict exposing (Dict)
 import Json.Decode as Decode exposing (Decoder)
 import Library.BuiltIn as BuiltIn
 import Library.Collection as Collection exposing (Collection)
@@ -16,16 +17,20 @@ import Score.Measure as Measure exposing (Measure)
 import Score.Step as Step exposing (Step)
 import Settings exposing (Settings)
 import SightReading exposing (SightReading)
-import SightReading.Analysis as Analysis exposing (Analysis)
 import SightReading.Exercise as Exercise exposing (Exercise)
 import SightReading.ExerciseAttempt as ExerciseAttempt exposing (ExerciseAttempt)
+import SightReading.ExerciseIndex as ExerciseIndex
+import SightReading.PieceIndex as PieceIndex exposing (PieceIndex)
+import SightReading.PieceLevel as PieceLevel exposing (PieceLevel)
 import Time
 
 
 type Event
-    = StorageLoaded { pieces : List Piece, builtInChoices : List BuiltIn.Choice, sections : List Section, attempts : List Attempt, exercises : List Exercise, exerciseAttempts : List ExerciseAttempt, analyses : List Analysis, sightReading : Maybe SightReading, settings : Maybe Settings, assistantPassword : Maybe String }
+    = StorageLoaded { pieces : List Piece, builtInChoices : List BuiltIn.Choice, sections : List Section, attempts : List Attempt, exercises : List Exercise, exerciseAttempts : List ExerciseAttempt, analyses : List PieceIndex, sightReading : Maybe SightReading, settings : Maybe Settings, assistantPassword : Maybe String }
     | StorageFailed String
-    | BuiltInsListed (List BuiltIn.Entry) (List Collection) (List Analysis)
+    | BuiltInsListed (List BuiltIn.Entry) (List Collection) (Maybe ShippedLevels)
+    | BuiltInIndexRead ExerciseIndex.Shipped
+    | BuiltInIndexFailed
     | BuiltInsListFailed String
     | BuiltInLoaded String String
     | BuiltInLoadFailed String String
@@ -55,6 +60,22 @@ type alias PickedScore =
     }
 
 
+{-| The levels of the built-in pieces as shipped, by piece id, with the version of the analyser that worked them out.
+A piece listed with no level has no candidate excerpts.
+-}
+type alias ShippedLevels =
+    { analyserVersion : Int
+    , levels : Dict String (Maybe PieceLevel)
+    }
+
+
+shippedLevelsDecoder : Decoder ShippedLevels
+shippedLevelsDecoder =
+    Decode.map2 ShippedLevels
+        (Decode.field "analyserVersion" Decode.int)
+        (Decode.field "levels" (Decode.dict PieceLevel.decoder))
+
+
 decoder : Decoder Event
 decoder =
     Decode.field "tag" Decode.string
@@ -75,7 +96,7 @@ byTag tag =
                 (Decode.map3 (\exercises exerciseAttempts analyses -> ( exercises, exerciseAttempts, analyses ))
                     (Decode.field "exercises" (Decode.list Exercise.decoder))
                     (Decode.field "exerciseAttempts" (Decode.list ExerciseAttempt.decoder))
-                    (Decode.field "analyses" (Decode.list Analysis.decoder))
+                    (Decode.field "analyses" (Decode.list PieceIndex.decoder))
                 )
                 (Decode.field "sightReading" (Decode.nullable SightReading.decoder))
                 (Decode.field "settings" (Decode.nullable Settings.decoder))
@@ -85,11 +106,17 @@ byTag tag =
             Decode.map StorageFailed (Decode.field "message" Decode.string)
 
         "builtIn/listed" ->
-            -- Shipped analyses that cannot be read are left out, so that the built-in pieces are analysed on the device instead.
+            -- Shipped levels that cannot be read are left out, so that the built-in pieces are analysed on the device instead.
             Decode.map3 BuiltInsListed
                 (Decode.field "entries" BuiltIn.manifestDecoder)
                 (Decode.field "collections" (Decode.list Collection.decoder))
-                (Decode.oneOf [ Decode.field "analyses" (Decode.list Analysis.decoder), Decode.succeed [] ])
+                (Decode.oneOf [ Decode.field "levels" (Decode.map Just shippedLevelsDecoder), Decode.succeed Nothing ])
+
+        "builtIn/indexRead" ->
+            Decode.map BuiltInIndexRead (Decode.field "index" ExerciseIndex.shippedDecoder)
+
+        "builtIn/indexFailed" ->
+            Decode.succeed BuiltInIndexFailed
 
         "builtIn/listFailed" ->
             Decode.map BuiltInsListFailed (Decode.field "reason" Decode.string)

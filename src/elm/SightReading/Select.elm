@@ -1,20 +1,21 @@
 module SightReading.Select exposing (Context, Role(..), Slot, Source, dailySet, extraExercise, forPattern, levelCheck, remainingToday, rolePatternId)
 
-{-| Chooses sight-reading exercises from the analysed candidates of every available piece:
+{-| Chooses sight-reading exercises from the exercise index of every available piece:
 today's set, one more exercise, an exercise for one pattern, and the level check.
 Among equally good choices it picks at random, so the same seed gives the same choice.
 -}
 
-import Dict
+import Dict exposing (Dict)
 import List.Extra
 import Random
+import Set exposing (Set)
 import SightReading exposing (SightReading, Sources(..), TempoPreference(..))
-import SightReading.Adapt as Adapt exposing (Fitted)
-import SightReading.Analysis exposing (Candidate)
 import SightReading.Exercise exposing (Adaptation, Exercise)
 import SightReading.ExerciseAttempt exposing (ExerciseAttempt)
+import SightReading.ExerciseIndex as ExerciseIndex exposing (Entry, ExerciseIndex)
 import SightReading.Level as Level
 import SightReading.Pattern as Pattern
+import SightReading.PatternSet as PatternSet exposing (PatternSet)
 import SightReading.Standing as Standing exposing (Standing(..))
 import Time
 
@@ -38,19 +39,21 @@ levelCheckLength =
     3
 
 
-{-| A candidate excerpt of a piece, with what selection needs to know about the piece.
+{-| What selection needs to know about a piece that exercises can be drawn from.
 -}
 type alias Source =
     { pieceId : String
     , composer : String
     , isBuiltIn : Bool
-    , candidate : Candidate
     }
 
 
+{-| `pieces` are the pieces exercises can be drawn from, by id; entries of the index whose piece is not among them are left out.
+-}
 type alias Context =
     { sightReading : SightReading
-    , sources : List Source
+    , index : ExerciseIndex
+    , pieces : Dict String Source
     , exercises : List Exercise
     , attempts : List ExerciseAttempt
     , now : Time.Posix
@@ -83,11 +86,13 @@ rolePatternId role =
             Nothing
 
 
-{-| A chosen exercise, not yet built: the source, how it is adapted, the level it was fitted to, its tempo, and the patterns it is expected to contain.
+{-| A chosen exercise, not yet built: the source and its measures, how it is adapted, the level it was fitted to, its tempo, and the patterns it is expected to contain.
 -}
 type alias Slot =
     { role : Role
     , source : Source
+    , firstMeasure : Int
+    , lastMeasure : Int
     , adaptations : List Adaptation
     , level : Int
     , tempoBpm : Int
@@ -115,7 +120,7 @@ extraExercise context =
 forPattern : String -> Context -> Random.Seed -> ( Maybe Slot, Random.Seed )
 forPattern patternId context =
     chooseOne (singleRules context)
-        { tries = [ { level = context.sightReading.level, accepts = \_ option -> List.member patternId option.fitted.patternIds, roleFor = always Mixed } ]
+        { tries = [ { level = context.sightReading.level, accepts = \_ option -> PatternSet.member patternId option.entry.patterns, roleFor = always Mixed } ]
         , fallsBackToMixed = False
         }
 
@@ -142,7 +147,7 @@ remainingToday context =
 
 type alias Option =
     { source : Source
-    , fitted : Fitted
+    , entry : Entry
     }
 
 
@@ -207,15 +212,24 @@ fillWant rules want ( chosen, seed ) =
 bestFor : Rules -> List Slot -> Try -> Maybe ( Try, ( Option, List Option ) )
 bestFor rules chosen try =
     let
+        accepts =
+            try.accepts chosen
+
+        allows =
+            rules.allows chosen
+
+        rank =
+            rules.rank chosen
+
         ranked =
             rules.optionsAt try.level
-                |> List.filter (\option -> try.accepts chosen option && rules.allows chosen option)
-                |> List.map (\option -> ( rules.rank chosen option, option ))
+                |> List.filter (\option -> accepts option && allows option)
+                |> List.map (\option -> ( rank option, option ))
 
         lowest =
-            List.minimum (List.map Tuple.first ranked)
+            List.minimum (List.map Tuple.first ranked) |> Maybe.withDefault 0
     in
-    case List.filterMap (\( rank, option ) -> keepIf (Just rank == lowest) option) ranked of
+    case List.filterMap (\( each, option ) -> keepIf (each == lowest) option) ranked of
         first :: others ->
             Just ( try, ( first, others ) )
 
@@ -241,10 +255,12 @@ toSlot : Context -> Try -> Option -> Slot
 toSlot context try option =
     { role = try.roleFor option
     , source = option.source
-    , adaptations = option.fitted.adaptations
+    , firstMeasure = option.entry.firstMeasure
+    , lastMeasure = option.entry.lastMeasure
+    , adaptations = option.entry.adaptations
     , level = try.level
-    , tempoBpm = tempoFor context.sightReading try.level option.source.candidate.tempoBpm
-    , patternIds = option.fitted.patternIds
+    , tempoBpm = tempoFor context.sightReading try.level option.entry.tempoBpm
+    , patternIds = PatternSet.toIds option.entry.patterns
     }
 
 
@@ -274,19 +290,39 @@ dailyRules context =
         ownWanted =
             min 2 (List.length (List.filter (\option -> not option.source.isBuiltIn) (optionsAt context.sightReading.level)))
 
-        previous chosen =
-            Maybe.map .source (List.Extra.last chosen)
+        previousPiece chosen =
+            List.Extra.last chosen |> Maybe.map (.source >> .pieceId) |> Maybe.withDefault ""
+
+        previousComposer chosen =
+            List.Extra.last chosen |> Maybe.map (.source >> .composer)
 
         ownCount chosen =
             List.length (List.filter (\slot -> not slot.source.isBuiltIn) chosen)
     in
     { context = context
     , optionsAt = optionsAt
-    , allows = \chosen option -> isNewSegment chosen option && Maybe.map .pieceId (previous chosen) /= Just option.source.pieceId
+    , allows =
+        \chosen ->
+            let
+                previous =
+                    previousPiece chosen
+            in
+            \option -> isNewSegment chosen option && previous /= option.source.pieceId
     , rank =
-        \chosen option ->
-            (2 * boolToInt (option.source.isBuiltIn && ownCount chosen < ownWanted))
-                + boolToInt (Maybe.map .composer (previous chosen) == Just option.source.composer)
+        \chosen ->
+            let
+                prefersOwn =
+                    ownCount chosen < ownWanted
+
+                isPreviousComposer =
+                    case previousComposer chosen of
+                        Just composer ->
+                            \option -> option.source.composer == composer
+
+                        Nothing ->
+                            always False
+            in
+            \option -> (2 * boolToInt (option.source.isBuiltIn && prefersOwn)) + boolToInt (isPreviousComposer option)
     }
 
 
@@ -299,13 +335,14 @@ checkRules context =
             context.attempts
                 |> List.filter (\attempt -> isWithinDays unmetDays context attempt.startedAt)
                 |> List.concatMap (.patternResults >> List.map .patternId)
+                |> PatternSet.fromIds
     in
     { context = context
     , optionsAt = optionsByLevel context (always True)
     , allows = isNewSegment
     , rank =
         \chosen option ->
-            (2 * boolToInt (List.all (\id -> List.member id metLately) option.fitted.patternIds))
+            (2 * boolToInt (PatternSet.isSubsetOf option.entry.patterns metLately))
                 + boolToInt (List.any (\slot -> slot.source.pieceId == option.source.pieceId) chosen)
     }
 
@@ -327,42 +364,57 @@ singleRules context =
 
 isNewSegment : List Slot -> Option -> Bool
 isNewSegment chosen option =
-    List.all (\slot -> slot.source.pieceId /= option.source.pieceId || slot.source.candidate.segment /= option.source.candidate.segment) chosen
+    List.all (\slot -> slot.source.pieceId /= option.source.pieceId || slot.firstMeasure /= option.entry.firstMeasure || slot.lastMeasure /= option.entry.lastMeasure) chosen
 
 
-{-| The available sources fitted to the levels next to and at the user's, leaving out the segments of the past exercises that `isExcluding` selects.
+{-| The index entries of the available pieces at the levels next to and at the user's, leaving out the segments of the past exercises that `isExcluding` selects.
 Because a segment used in the last four weeks is left out whatever its adaptations, so is a transposition of a segment used yesterday.
 -}
 optionsByLevel : Context -> (Exercise -> Bool) -> Int -> List Option
 optionsByLevel context isExcluding =
     let
         excluded =
-            List.filter isExcluding context.exercises
+            segmentsByPiece (List.filter isExcluding context.exercises)
 
         available =
-            context.sources
-                |> List.filter (\source -> context.sightReading.sources == OwnAndBuiltIn || not source.isBuiltIn)
-                |> List.filter (\source -> not (List.any (isSegmentOf source) excluded))
+            Dict.filter (\_ source -> context.sightReading.sources == OwnAndBuiltIn || not source.isBuiltIn) context.pieces
+
+        optionOf entry =
+            if isExcluded excluded entry then
+                Nothing
+
+            else
+                Dict.get entry.pieceId available |> Maybe.map (\source -> { source = source, entry = entry })
 
         level =
             context.sightReading.level
 
         byLevel =
             List.range (level - 1) (level + 1)
-                |> List.map (\each -> ( each, List.filterMap (fitTo each) available ))
+                |> List.map (\each -> ( each, List.filterMap optionOf (ExerciseIndex.atLevel each context.index) ))
                 |> Dict.fromList
     in
     \wanted -> Dict.get wanted byLevel |> Maybe.withDefault []
 
 
-fitTo : Int -> Source -> Maybe Option
-fitTo level source =
-    Adapt.toLevel level source.candidate |> Maybe.map (Option source)
+{-| The first and last measures of the exercises, by piece id.
+-}
+segmentsByPiece : List Exercise -> Dict String (Set ( Int, Int ))
+segmentsByPiece exercises =
+    List.foldl
+        (\exercise -> Dict.update exercise.pieceId (Maybe.withDefault Set.empty >> Set.insert ( exercise.firstMeasure, exercise.lastMeasure ) >> Just))
+        Dict.empty
+        exercises
 
 
-isSegmentOf : Source -> Exercise -> Bool
-isSegmentOf source exercise =
-    exercise.pieceId == source.pieceId && exercise.firstMeasure == source.candidate.segment.firstMeasure && exercise.lastMeasure == source.candidate.segment.lastMeasure
+isExcluded : Dict String (Set ( Int, Int )) -> Entry -> Bool
+isExcluded excluded entry =
+    case Dict.get entry.pieceId excluded of
+        Just segments ->
+            Set.member ( entry.firstMeasure, entry.lastMeasure ) segments
+
+        Nothing ->
+            False
 
 
 isRecent : Context -> Exercise -> Bool
@@ -410,15 +462,15 @@ dailyWants context =
 
 
 {-| What the user's standings say for choosing today's set.
-`workedOn` are the level's patterns being worked on, and `isSecure` says whether a pattern counts as read well.
+`workedOn` are the level's patterns being worked on, `secure` the patterns that count as read well, and `met` those read well or being worked on.
 A pattern of a level below the user's counts as read well unless it is being worked on, so that a user who starts above Level 1 can still warm up.
 -}
 type alias Picture =
     { workedOn : List String
     , next : Maybe String
     , isAnyComingUp : Bool
-    , isSecure : String -> Bool
-    , isMet : String -> Bool
+    , secure : PatternSet
+    , met : PatternSet
     }
 
 
@@ -440,14 +492,14 @@ pictureOf context =
         standingOf id =
             Dict.get id standings
 
-        isSecure id =
-            isSecureAt level (Pattern.byId id |> Maybe.map .level) (standingOf id)
+        isSecure pattern =
+            isSecureAt level (Just pattern.level) (standingOf pattern.id)
     in
     { workedOn = List.filter (\id -> standingOf id == Just BeingWorkedOn) levelIds
     , next = Standing.nextToIntroduce levelIds context.exercises context.attempts
     , isAnyComingUp = List.any (\id -> standingOf id == Just ComingUp) levelIds
-    , isSecure = isSecure
-    , isMet = \id -> isSecure id || standingOf id == Just BeingWorkedOn
+    , secure = Pattern.catalog |> List.filter isSecure |> List.map .id |> PatternSet.fromIds
+    , met = Pattern.catalog |> List.filter (\pattern -> isSecure pattern || standingOf pattern.id == Just BeingWorkedOn) |> List.map .id |> PatternSet.fromIds
     }
 
 
@@ -470,7 +522,7 @@ warmUp context picture =
             context.sightReading.level
 
         allSecure _ option =
-            List.all picture.isSecure option.fitted.patternIds
+            PatternSet.isSubsetOf option.entry.patterns picture.secure
     in
     { tries =
         List.filter (\each -> each >= 1) [ level - 1, level ]
@@ -483,7 +535,7 @@ warmUp context picture =
 -}
 mixed : Context -> Picture -> Want
 mixed context picture =
-    { tries = [ { level = context.sightReading.level, accepts = \_ option -> List.all picture.isMet option.fitted.patternIds, roleFor = always Mixed } ]
+    { tries = [ { level = context.sightReading.level, accepts = \_ option -> PatternSet.isSubsetOf option.entry.patterns picture.met, roleFor = always Mixed } ]
     , fallsBackToMixed = True
     }
 
@@ -517,7 +569,7 @@ focusOn : Context -> String -> (List Slot -> Option -> Bool) -> Want
 focusOn context patternId accepts =
     { tries =
         [ { level = context.sightReading.level
-          , accepts = \chosen option -> List.member patternId option.fitted.patternIds && accepts chosen option
+          , accepts = \chosen option -> PatternSet.member patternId option.entry.patterns && accepts chosen option
           , roleFor = always (Focus patternId)
           }
         ]
@@ -536,9 +588,13 @@ stretch context picture =
     in
     case picture.next of
         Just next ->
+            let
+                nextOnly =
+                    PatternSet.fromIds [ next ]
+            in
             { tries =
                 [ { level = level
-                  , accepts = \_ option -> List.member next option.fitted.patternIds && List.all (\id -> id == next || picture.isSecure id) option.fitted.patternIds
+                  , accepts = \_ option -> PatternSet.member next option.entry.patterns && PatternSet.isSubsetOf option.entry.patterns (PatternSet.union nextOnly picture.secure)
                   , roleFor = always (Stretch next)
                   }
                 ]
@@ -556,8 +612,11 @@ stretch context picture =
 preview : Int -> Try
 preview level =
     let
+        introduced =
+            PatternSet.fromIds (Level.patternIds level)
+
         newPattern option =
-            List.Extra.find (\id -> List.member id (Level.patternIds level)) option.fitted.patternIds
+            List.head (PatternSet.toIds (PatternSet.intersect introduced option.entry.patterns))
     in
     { level = level
     , accepts = \_ option -> newPattern option /= Nothing

@@ -4,6 +4,7 @@ module SightReading.Adapt exposing (Fitted, toLevel)
 Adaptations are tried in order of preference: none, then a transposition, then one hand only, then both.
 -}
 
+import List.Extra
 import Score.Hand exposing (Hand(..))
 import Score.KeySignature exposing (Mode(..))
 import SightReading.Analysis as Analysis exposing (Candidate)
@@ -31,6 +32,15 @@ type alias Fitted =
 -}
 toLevel : Int -> Candidate -> Maybe Fitted
 toLevel level candidate =
+    if Level.fitsShape level (Analysis.fit candidate) then
+        adaptTo level candidate
+
+    else
+        Nothing
+
+
+adaptTo : Int -> Candidate -> Maybe Fitted
+adaptTo level candidate =
     let
         intact =
             { candidate = candidate, adaptations = [] }
@@ -42,8 +52,7 @@ toLevel level candidate =
             List.concatMap (oneHand level) (intact :: transposed)
     in
     (intact :: transposed ++ oneHanded)
-        |> List.filter (\each -> Level.fits level each.candidate.patternIds (Analysis.fit each.candidate))
-        |> List.head
+        |> List.Extra.find (\each -> Level.fits level each.candidate.patternIds (Analysis.fit each.candidate))
         |> Maybe.map (\each -> { adaptations = each.adaptations, patternIds = each.candidate.patternIds })
 
 

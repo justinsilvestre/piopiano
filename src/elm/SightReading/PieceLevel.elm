@@ -1,9 +1,11 @@
-module SightReading.PieceLevel exposing (PieceLevel(..), label, ofAnalysis)
+module SightReading.PieceLevel exposing (PieceLevel(..), decoder, encode, label, ofAnalysis)
 
 {-| How hard a whole piece is to read, in terms of the eight sight-reading levels.
 -}
 
 import Dict exposing (Dict)
+import Json.Decode as Decode exposing (Decoder)
+import Json.Encode as Encode
 import List.Extra
 import Score.KeySignature exposing (Mode(..))
 import SightReading.Analysis as Analysis exposing (Analysis, Candidate)
@@ -75,3 +77,40 @@ boundsByLevel =
 patternLevels : Dict String Int
 patternLevels =
     Dict.fromList (List.map (\pattern -> ( pattern.id, pattern.level )) Pattern.catalog)
+
+
+{-| Writes a piece's level as its number, as "beyond" when it is beyond the levels, or as null when it has none.
+-}
+encode : Maybe PieceLevel -> Encode.Value
+encode pieceLevel =
+    case pieceLevel of
+        Just (AtLevel level) ->
+            Encode.int level
+
+        Just BeyondLevels ->
+            Encode.string beyond
+
+        Nothing ->
+            Encode.null
+
+
+decoder : Decoder (Maybe PieceLevel)
+decoder =
+    Decode.oneOf
+        [ Decode.map (AtLevel >> Just) Decode.int
+        , Decode.string
+            |> Decode.andThen
+                (\text ->
+                    if text == beyond then
+                        Decode.succeed (Just BeyondLevels)
+
+                    else
+                        Decode.fail ("Unknown piece level: " ++ text)
+                )
+        , Decode.null Nothing
+        ]
+
+
+beyond : String
+beyond =
+    "beyond"

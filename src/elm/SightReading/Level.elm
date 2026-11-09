@@ -1,9 +1,10 @@
-module SightReading.Level exposing (Bounds, Fit, bounds, count, description, fits, fitsAsWritten, patternIds, tempoFor)
+module SightReading.Level exposing (Bounds, Fit, bounds, count, description, fits, fitsAsWritten, fitsShape, patternIds, tempoFor)
 
 {-| The eight sight-reading levels, which follow the ABRSM piano sight-reading parameters for grades 1 to 8.
 A level is the patterns introduced up to it and the bounds an excerpt must keep to.
 -}
 
+import Array exposing (Array)
 import Score.KeySignature exposing (Mode(..))
 import Score.Measure exposing (TimeSignature)
 import SightReading.Pattern as Pattern
@@ -47,10 +48,18 @@ count =
 -}
 bounds : Int -> Bounds
 bounds level =
-    let
-        clamped =
-            clamp 1 count level
-    in
+    Array.get (clamp 1 count level - 1) boundsByLevel |> Maybe.withDefault (boundsAt count)
+
+
+{-| The bounds of every level, worked out once, since fitting excerpts to levels asks for them many times.
+-}
+boundsByLevel : Array Bounds
+boundsByLevel =
+    Array.fromList (List.map boundsAt (List.range 1 count))
+
+
+boundsAt : Int -> Bounds
+boundsAt clamped =
     { lengths = lengthsAt clamped
     , timeSignatures = upTo clamped timeSignaturesAdded
     , keys = upTo clamped keysAdded
@@ -67,8 +76,18 @@ At Levels 1 and 2 an excerpt in 2/4 has six measures and any other has four.
 -}
 fits : Int -> List String -> Fit -> Bool
 fits level ids fit =
-    fitsAsWritten level ids fit
-        && List.member fit.measures (lengthsFor level fit.timeSignature (bounds level))
+    fitsShape level fit && fitsAsWritten level ids fit
+
+
+{-| Whether an excerpt's length and time signature, which no adaptation changes, are allowed at a level.
+-}
+fitsShape : Int -> Fit -> Bool
+fitsShape level fit =
+    let
+        given =
+            bounds level
+    in
+    List.member fit.measures (lengthsFor level fit.timeSignature given) && List.member fit.timeSignature given.timeSignatures
 
 
 {-| Whether music with the given pattern ids and measurements keeps to a level's bounds, whatever its length.
@@ -79,11 +98,10 @@ fitsAsWritten level ids fit =
         given =
             bounds level
     in
-    List.all (isIntroducedBy level) ids
+    (fit.maxNotesPerHand <= given.maxNotesPerHand)
         && List.member fit.timeSignature given.timeSignatures
         && List.member ( fit.fifths, Maybe.withDefault Major fit.mode ) given.keys
-        && fit.maxNotesPerHand
-        <= given.maxNotesPerHand
+        && List.all (isIntroducedBy level) ids
 
 
 {-| The tempo for an exercise at a level, from the tempo written in its source: never above the level's band and never faster than written.

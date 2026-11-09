@@ -1,0 +1,214 @@
+module SightReading.PieceIndex exposing (Excerpt, Fit, PieceIndex, decoder, encode, excerptDecoder, excerptOf, isCurrent, ofAnalysis, withExcerpts, withoutExcerpts)
+
+{-| What exercise selection needs from the analysis of one piece, worked out once when the analysis is made:
+the piece's level and, for each candidate excerpt, the levels it can be fitted to, how, and the patterns it then contains.
+This is what is stored on the device, and what the built-in pieces' exercise index is made of.
+-}
+
+import Bitwise
+import Json.Decode as Decode exposing (Decoder)
+import Json.Encode as Encode
+import SightReading.Adapt as Adapt
+import SightReading.AdaptationCode as AdaptationCode
+import SightReading.Analysis as Analysis exposing (Analysis, Candidate)
+import SightReading.Exercise exposing (Adaptation)
+import SightReading.Level as Level
+import SightReading.PatternSet as PatternSet exposing (PatternSet)
+import SightReading.PieceLevel as PieceLevel exposing (PieceLevel)
+
+
+type alias PieceIndex =
+    { pieceId : String
+    , analyserVersion : Int
+    , level : Maybe PieceLevel
+    , excerpts : List Excerpt
+    }
+
+
+{-| A candidate excerpt that fits at least one level. `tempoBpm` is the tempo written at its start.
+-}
+type alias Excerpt =
+    { firstMeasure : Int
+    , lastMeasure : Int
+    , tempoBpm : Int
+    , fits : List Fit
+    }
+
+
+{-| How an excerpt is fitted to a level, and the patterns it is expected to contain once adapted.
+-}
+type alias Fit =
+    { level : Int
+    , adaptations : List Adaptation
+    , patterns : PatternSet
+    }
+
+
+ofAnalysis : Analysis -> PieceIndex
+ofAnalysis analysis =
+    withExcerpts analysis (List.filterMap excerptOf analysis.candidates)
+
+
+{-| The index of an analysed piece, given the excerpts of its candidates, as `excerptOf` works them out.
+-}
+withExcerpts : Analysis -> List Excerpt -> PieceIndex
+withExcerpts analysis excerpts =
+    { pieceId = analysis.pieceId
+    , analyserVersion = analysis.analyserVersion
+    , level = PieceLevel.ofAnalysis analysis
+    , excerpts = excerpts
+    }
+
+
+{-| The levels a candidate can be fitted to, or nothing when it fits none.
+-}
+excerptOf : Candidate -> Maybe Excerpt
+excerptOf candidate =
+    case List.filterMap (\level -> Adapt.toLevel level candidate |> Maybe.map (fitOf level)) (List.range 1 Level.count) of
+        [] ->
+            Nothing
+
+        fits ->
+            Just { firstMeasure = candidate.segment.firstMeasure, lastMeasure = candidate.segment.lastMeasure, tempoBpm = candidate.tempoBpm, fits = fits }
+
+
+fitOf : Int -> Adapt.Fitted -> Fit
+fitOf level fitted =
+    { level = level, adaptations = fitted.adaptations, patterns = PatternSet.fromIds fitted.patternIds }
+
+
+isCurrent : PieceIndex -> Bool
+isCurrent pieceIndex =
+    pieceIndex.analyserVersion == Analysis.version
+
+
+{-| A piece with no excerpts and no level. With an outdated version, it stands for an analysis that is to be redone.
+-}
+withoutExcerpts : String -> Int -> PieceIndex
+withoutExcerpts pieceId analyserVersion =
+    { pieceId = pieceId, analyserVersion = analyserVersion, level = Nothing, excerpts = [] }
+
+
+
+-- ENCODING
+
+
+encode : PieceIndex -> Encode.Value
+encode pieceIndex =
+    Encode.object
+        [ ( "pieceId", Encode.string pieceIndex.pieceId )
+        , ( "analyserVersion", Encode.int pieceIndex.analyserVersion )
+        , ( "level", PieceLevel.encode pieceIndex.level )
+        , ( "excerpts", Encode.list encodeExcerpt pieceIndex.excerpts )
+        ]
+
+
+{-| Writes an excerpt as a flat list of numbers: its first and last measures, its tempo,
+and then four numbers for each group of levels that share the same adaptations and patterns:
+the levels as bits (bit 0 for Level 1), the adaptations' code, and the two numbers of the pattern set.
+-}
+encodeExcerpt : Excerpt -> Encode.Value
+encodeExcerpt excerpt =
+    (excerpt.firstMeasure :: excerpt.lastMeasure :: excerpt.tempoBpm :: List.concatMap groupNumbers (groupsOf excerpt.fits))
+        |> Encode.list Encode.int
+
+
+type alias Group =
+    { levels : Int
+    , code : Int
+    , patterns : ( Int, Int )
+    }
+
+
+groupsOf : List Fit -> List Group
+groupsOf fits =
+    List.foldl addToGroups [] fits |> List.reverse
+
+
+addToGroups : Fit -> List Group -> List Group
+addToGroups fit groups =
+    let
+        code =
+            AdaptationCode.fromAdaptations fit.adaptations
+
+        patterns =
+            PatternSet.toWords fit.patterns
+
+        levelBit =
+            Bitwise.shiftLeftBy (fit.level - 1) 1
+    in
+    if List.any (\group -> group.code == code && group.patterns == patterns) groups then
+        List.map
+            (\group ->
+                if group.code == code && group.patterns == patterns then
+                    { group | levels = Bitwise.or group.levels levelBit }
+
+                else
+                    group
+            )
+            groups
+
+    else
+        { levels = levelBit, code = code, patterns = patterns } :: groups
+
+
+groupNumbers : Group -> List Int
+groupNumbers group =
+    [ group.levels, group.code, Tuple.first group.patterns, Tuple.second group.patterns ]
+
+
+
+-- DECODING
+
+
+{-| Records stored by earlier versions of the analyser, which may have another shape, decode with no excerpts, so that their analysis is redone.
+-}
+decoder : Decoder PieceIndex
+decoder =
+    Decode.map2 Tuple.pair (Decode.field "pieceId" Decode.string) (Decode.field "analyserVersion" Decode.int)
+        |> Decode.andThen
+            (\( pieceId, analyserVersion ) ->
+                if analyserVersion == Analysis.version then
+                    Decode.map2 (PieceIndex pieceId analyserVersion)
+                        (Decode.field "level" PieceLevel.decoder)
+                        (Decode.field "excerpts" (Decode.list excerptDecoder))
+
+                else
+                    Decode.succeed (withoutExcerpts pieceId analyserVersion)
+            )
+
+
+excerptDecoder : Decoder Excerpt
+excerptDecoder =
+    Decode.list Decode.int
+        |> Decode.andThen
+            (\numbers ->
+                case numbers of
+                    firstMeasure :: lastMeasure :: tempoBpm :: groups ->
+                        Decode.succeed { firstMeasure = firstMeasure, lastMeasure = lastMeasure, tempoBpm = tempoBpm, fits = List.sortBy .level (fitsFrom groups) }
+
+                    _ ->
+                        Decode.fail "An excerpt needs its measures and tempo."
+            )
+
+
+fitsFrom : List Int -> List Fit
+fitsFrom numbers =
+    case numbers of
+        levels :: code :: low :: high :: rest ->
+            let
+                adaptations =
+                    AdaptationCode.toAdaptations code
+
+                patterns =
+                    PatternSet.fromWords low high
+            in
+            List.map (\level -> { level = level, adaptations = adaptations, patterns = patterns }) (levelsIn levels) ++ fitsFrom rest
+
+        _ ->
+            []
+
+
+levelsIn : Int -> List Int
+levelsIn bits =
+    List.range 1 Level.count |> List.filter (\level -> Bitwise.and bits (Bitwise.shiftLeftBy (level - 1) 1) /= 0)

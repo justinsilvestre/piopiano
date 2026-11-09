@@ -4,6 +4,7 @@ module SightReading.Pattern exposing (Kind(..), NoteRef, Pattern, byId, catalog,
 and the notes each one covers in an excerpt.
 -}
 
+import Dict exposing (Dict)
 import List.Extra
 import Score.Notation exposing (Articulation(..), NoteValue(..))
 import Score.Step exposing (Step)
@@ -253,8 +254,12 @@ isPresent struck steps detector =
 
 byId : String -> Maybe Pattern
 byId id =
-    List.filter (\pattern -> pattern.id == id) catalog
-        |> List.head
+    Dict.get id catalogById
+
+
+catalogById : Dict String Pattern
+catalogById =
+    Dict.fromList (List.map (\pattern -> ( pattern.id, pattern )) catalog)
 
 
 {-| The patterns a level introduces, in catalog order.

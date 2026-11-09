@@ -5,9 +5,12 @@ import Expect
 import Midi
 import Score.Key as Key
 import Score.KeySignature exposing (Mode(..))
-import Session exposing (Session)
+import Session exposing (BuiltInIndex(..), Session)
+import Set
 import Settings
-import SightReading.Analysis as Analysis exposing (Analysis, Candidate)
+import SightReading.Analysis as Analysis exposing (Candidate)
+import SightReading.ExerciseIndex as ExerciseIndex
+import SightReading.PieceIndex as PieceIndex exposing (PieceIndex)
 import SightReading.PieceLevel exposing (PieceLevel(..))
 import Test exposing (Test, describe, test)
 import Time
@@ -25,17 +28,18 @@ empty =
     , deviceAnalyses = Dict.empty
     , builtIns = []
     , collections = []
-    , builtInAnalyses = Dict.empty
+    , shippedAnalysed = Set.empty
+    , builtInIndex = NotRead
     , builtInLevels = Dict.empty
     , deviceLevels = Dict.empty
     }
 
 
-{-| A current analysis with one candidate of four measures of 4/4 in the major key of the given signature, single notes only.
+{-| The index of a current analysis with one candidate of four measures of 4/4 in the major key of the given signature, single notes only.
 -}
-analysisIn : Int -> String -> Analysis
+analysisIn : Int -> String -> PieceIndex
 analysisIn fifths pieceId =
-    { pieceId = pieceId, analyserVersion = Analysis.version, candidates = [ candidate fifths ] }
+    PieceIndex.ofAnalysis { pieceId = pieceId, analyserVersion = Analysis.version, candidates = [ candidate fifths ] }
 
 
 candidate : Int -> Candidate
@@ -56,9 +60,33 @@ levelOf pieceId session =
     Dict.get pieceId (Session.pieceLevels session)
 
 
+shippedMinuet : Session
+shippedMinuet =
+    Session.setShippedLevels (Dict.fromList [ ( "minuet", Just (AtLevel 3) ) ]) empty
+
+
 suite : Test
 suite =
-    describe "Session.pieceLevels"
+    describe "Session"
+        [ pieceLevelsSuite
+        , isAnalysedSuite
+        , test "exerciseIndex draws on the analyses worked out on this device" <|
+            \_ ->
+                Session.putDeviceAnalysis (analysisIn 0 "own") empty
+                    |> Session.exerciseIndex
+                    |> ExerciseIndex.atLevel 1
+                    |> List.map .pieceId
+                    |> Expect.equal [ "own" ]
+        , test "isPreparingExercises holds while the built-in pieces' index is being read" <|
+            \_ ->
+                Session.isPreparingExercises { empty | builtInIndex = Reading }
+                    |> Expect.equal True
+        ]
+
+
+pieceLevelsSuite : Test
+pieceLevelsSuite =
+    describe "pieceLevels"
         [ test "gives the level of a piece analysed on this device" <|
             \_ ->
                 Session.putDeviceAnalysis (analysisIn 0 "own") empty
@@ -70,25 +98,18 @@ suite =
                     |> Session.removeDeviceAnalysis "own"
                     |> levelOf "own"
                     |> Expect.equal Nothing
-        , test "gives the level of a built-in piece from its shipped analysis" <|
+        , test "gives the level shipped with a built-in piece" <|
             \_ ->
-                Session.setBuiltInAnalyses (Dict.fromList [ ( "minuet", analysisIn 3 "minuet" ) ]) empty
+                levelOf "minuet" shippedMinuet
+                    |> Expect.equal (Just (AtLevel 3))
+        , test "prefers a shipped level to the device's own" <|
+            \_ ->
+                Session.putDeviceAnalysis (analysisIn 0 "minuet") shippedMinuet
                     |> levelOf "minuet"
                     |> Expect.equal (Just (AtLevel 3))
-        , test "prefers a current shipped analysis to the device's own" <|
+        , test "uses the device's own level for a built-in piece shipped without one" <|
             \_ ->
-                Session.setBuiltInAnalyses (Dict.fromList [ ( "minuet", analysisIn 3 "minuet" ) ]) empty
-                    |> Session.putDeviceAnalysis (analysisIn 0 "minuet")
-                    |> levelOf "minuet"
-                    |> Expect.equal (Just (AtLevel 3))
-        , test "uses the device's own analysis when the shipped one is out of date" <|
-            \_ ->
-                let
-                    outdated =
-                        analysisIn 3 "minuet"
-                in
-                Session.setBuiltInAnalyses (Dict.fromList [ ( "minuet", { outdated | analyserVersion = Analysis.version - 1 } ) ]) empty
-                    |> Session.putDeviceAnalysis (analysisIn 0 "minuet")
+                Session.putDeviceAnalysis (analysisIn 0 "minuet") empty
                     |> levelOf "minuet"
                     |> Expect.equal (Just (AtLevel 1))
         , test "forgets the device's levels when its analyses are replaced" <|
@@ -97,4 +118,18 @@ suite =
                     |> Session.setDeviceAnalyses Dict.empty
                     |> levelOf "own"
                     |> Expect.equal Nothing
+        ]
+
+
+isAnalysedSuite : Test
+isAnalysedSuite =
+    describe "isAnalysed"
+        [ test "counts a built-in piece that ships analysed" <|
+            \_ ->
+                Session.isAnalysed shippedMinuet "minuet"
+                    |> Expect.equal True
+        , test "does not count a shipped analysis once the index cannot be read" <|
+            \_ ->
+                Session.isAnalysed { shippedMinuet | builtInIndex = Unreadable } "minuet"
+                    |> Expect.equal False
         ]
