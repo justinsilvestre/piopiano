@@ -25,6 +25,6 @@ A user,
 - when they change their level by hand,
   - [x] keeps the app's picture of how well they read every pattern, since it is worked out from their past exercises.
 - when they choose to tak~e~ the placement instead of picking a level,
-  - [ ] reads one exercise per level, from Level 1 upwards, until one goes poorly, and starts at the last level that went well.
+  - [x] reads one exercise per level, from Level 1 upwards, until one goes poorly, and starts at the last level that went well.
 - when they read every pattern of Level 8 well,
   - [x] keeps getting daily sets at Level 8.

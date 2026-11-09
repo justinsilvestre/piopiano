@@ -9,9 +9,9 @@ A user,
 - when they add a piece to the library,
   - [x] finds segments of it turning up in exercises from then on, without the piece taking longer to open.
 - when they have no pieces of their own,
-  - [ ] still gets a full daily set, cut from the built-in pieces.
+  - [x] still gets a full daily set, cut from the built-in pieces.
 - when they limit the sources to their own pieces,
-  - [ ] sees only exercises cut from their own pieces, and a note when too few of them fit the level to fill a set.
+  - [x] sees only exercises cut from their own pieces, and a note when too few of them fit the level to fill a set.
 - when they view an exercise's source,
   - [x] sees the composer, the title, and the measures it was cut from.
   - [x] sees each adaptation applied: transposed (with the original key), one hand only, an octave shift, thinned chords, or ornaments removed.

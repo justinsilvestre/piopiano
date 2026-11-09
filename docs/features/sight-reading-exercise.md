@@ -11,8 +11,11 @@ A user,
 - when the exercise introduces a pattern they have not met,
   - [x] sees the pattern's card before the countdown starts.
   - [x] sees the measures containing the pattern lightly highlighted while looking the music over.
+- when they look the music over before playing a key,
+  - [x] sees an invitation to play any key to check that their instrument is heard.
 - when they play notes during the countdown,
   - [x] hears them if they have chosen to hear their own notes, and sees nothing marked.
+  - [x] sees the name of the last note they played next to the countdown, confirming that their instrument is heard.
 - when they are at Level 1 or 2,
   - [x] can turn the countdown off and start when ready.
 - when they tap start or the countdown ends,
