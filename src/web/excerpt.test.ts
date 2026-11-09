@@ -161,6 +161,23 @@ describe("buildExcerpt", () => {
     });
   });
 
+  describe("hides the part's", () => {
+    it.each(["part-name", "part-abbreviation"])("%s", (name) => {
+      const xml = buildExcerpt(
+        twoParts.replace(
+          "<part-name>Piano</part-name>",
+          "<part-name>Piano</part-name><part-abbreviation>Pno.</part-abbreviation>",
+        ),
+        { firstMeasure: 0, lastMeasure: 0, adaptations: [] },
+      );
+      const root = new DOMParser().parseFromString(
+        xml,
+        "application/xml",
+      ).documentElement;
+      expect(root.querySelector(name)?.getAttribute("print-object")).toBe("no");
+    });
+  });
+
   describe("when the excerpt starts with a pickup", () => {
     it("marks the pickup as incomplete", () => {
       const root = excerptOf("pickup-in-g", 0, 1);
@@ -421,6 +438,19 @@ describe("buildExcerpt", () => {
       });
       await osmd.load(xml);
       expect(osmd.Sheet.SourceMeasures.length).toBe(4);
+    });
+
+    it("does not print the part name", async () => {
+      const xml = buildExcerpt(fixture("little-study"), {
+        firstMeasure: 0,
+        lastMeasure: 0,
+        adaptations: [],
+      });
+      const osmd = new OpenSheetMusicDisplay(document.createElement("div"), {
+        autoResize: false,
+      });
+      await osmd.load(xml);
+      expect(osmd.Sheet.Instruments[0]?.NameLabel.print).toBe(false);
     });
 
     it("reads a one-hand excerpt as a single staff", async () => {
