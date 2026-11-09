@@ -1,4 +1,4 @@
-module Page.PieceSections exposing (view)
+module Page.PieceSections exposing (keyLabel, view)
 
 {-| The panel listing a piece's sections, with each section's progress and history of attempts.
 -}
@@ -13,7 +13,7 @@ import Page.SectionSuggestions as SectionSuggestions exposing (Suggested)
 import Progress.Attempt as Attempt exposing (Attempt)
 import Progress.Mastery as Mastery
 import Score.Hand as Hand exposing (Hands(..))
-import Score.Key as Key
+import Score.Key as Key exposing (ChosenKey, Key)
 import Session exposing (Session)
 import Ui.Aria as Aria
 import Ui.Format as Format
@@ -59,7 +59,7 @@ temporaryRangeRow model =
         Just ( start, end ) ->
             Html.div [ Attr.class "temporary-range" ]
                 [ Html.span [] [ Html.text ("Selected measures " ++ String.fromInt start ++ "–" ++ String.fromInt end) ]
-                , KeyLabel.view Nothing (Piece.rangeKey model ( start, end ))
+                , keyLabel model ( Nothing, Piece.rangeKey model ( start, end ) )
                 , Html.button [ Attr.class "button button-primary", Events.onClick SaveTemporaryPressed ] [ Html.text "Save as section" ]
                 , Html.button [ Attr.class "button button-quiet", Events.onClick TemporaryRangeCleared ] [ Html.text "Clear" ]
                 ]
@@ -136,7 +136,7 @@ sectionRow session model ( section, isWhole ) =
                     )
                 )
             ]
-            [ Html.span [ Attr.class "section-heading" ] [ Html.span [ Attr.class "section-name" ] [ Html.text section.name ], sectionKey model section ]
+            [ Html.span [ Attr.class "section-heading" ] [ Html.span [ Attr.class "section-name" ] [ Html.text section.name ], keyLabel model (Piece.sectionKeySources model section) ]
             , Html.span [ Attr.class "section-range" ] [ Html.text ("mm. " ++ String.fromInt section.startMeasure ++ "–" ++ String.fromInt section.endMeasure) ]
             ]
         , progressCells session attempts
@@ -160,14 +160,11 @@ sectionRow session model ( section, isWhole ) =
         ]
 
 
-{-| The section's key, pointed out when it differs from the piece's.
+{-| The key of a section or a range of measures, given what the user chose, if anything, and the key the app
+worked out. A "Key change" tag points it out when it differs from the piece's key.
 -}
-sectionKey : Model -> Section -> Html Msg
-sectionKey model section =
-    let
-        ( chosen, workedOut ) =
-            Piece.sectionKeySources model section
-    in
+keyLabel : Model -> ( Maybe ChosenKey, Maybe Key ) -> Html msg
+keyLabel model ( chosen, workedOut ) =
     Html.span [ Attr.class "section-key" ]
         [ KeyLabel.view chosen workedOut
         , if PieceKeys.isKeyChange (Piece.pieceKey model) (Key.shown chosen workedOut) then

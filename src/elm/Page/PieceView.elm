@@ -18,7 +18,6 @@ import Page.PieceSections as PieceSections
 import Play.Engine as PlayEngine
 import Practice.Engine as Engine
 import Score.Hand as Hand exposing (Hands(..))
-import Score.Key as Key
 import Score.Measure as Measure
 import Score.Step as Step
 import Session exposing (Session)
@@ -159,7 +158,7 @@ sectionsButton session model =
         ]
         [ Html.span [ Attr.class "sections-button-label" ] [ Html.text "Section" ]
         , Html.span [ Attr.class "sections-button-name" ] [ Html.text (currentSectionName session model) ]
-        , Piece.activeKey session model |> Maybe.map (\key -> Html.span [ Attr.class "sections-button-key" ] [ Html.text (Key.name key) ]) |> Maybe.withDefault (Html.text "")
+        , Html.span [ Attr.class "sections-button-key" ] [ PieceSections.keyLabel model (Piece.activeKeySources session model) ]
         , Html.span [ Attr.attribute "aria-hidden" "true" ] [ Html.text "▾" ]
         ]
 
