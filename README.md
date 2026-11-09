@@ -10,6 +10,8 @@ The product is described in [`docs/`](docs/): [foundation](docs/foundation.md), 
 - `src/web/` — TypeScript entry point, the bridges (MIDI, audio, storage, files, assistant), and the `<score-sheet>` custom element around OpenSheetMusicDisplay.
 - `tests/` — Elm unit tests (elm-test).
 - `e2e/` — Playwright end-to-end tests and score fixtures.
+- `scripts/` — the build script for the built-in pieces' analyses.
+- `public/built-in/` — the built-in pieces, their manifest, and their analyses.
 - `docs/` — product documentation.
 
 ## Setup
@@ -47,6 +49,14 @@ npm run format      # fix formatting
 ```
 
 Lefthook runs the formatters on staged files before each commit. GitHub Actions runs every check on push.
+
+The built-in pieces in `public/built-in/` ship with their sight-reading analyses in `analyses.json`. After adding or changing a built-in piece, or changing the analyser version, rebuild the file and commit it. Only new and changed pieces are analysed:
+
+```bash
+npm run analyse:built-ins
+```
+
+`npm run check:built-ins`, which CI runs, fails if any shipped analysis is missing or out of date.
 
 The end-to-end tests also check the keys the app works out against reference scores whose keys are known, listed in `e2e/key-reference.json`. The scores themselves are not in the repository; put each one at `e2e/reference-scores/<folder>/score.mxl` to include it, and the tests for missing scores are skipped.
 

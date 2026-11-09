@@ -104,13 +104,34 @@ test("a daily set limited to the user's own pieces says when too few of them fit
   ).toBeVisible();
 });
 
+/** Ships every built-in piece. Without their shipped analyses, preparing them would take minutes. */
+test("sight-reading draws on the shipped analyses without preparing the built-in pieces", async ({
+  page,
+}) => {
+  await page.route("**/built-in/manifest.json", (route) => route.continue());
+  await page.goto("/");
+  await page
+    .getByRole("link", { name: "Start sight-reading training" })
+    .click();
+  await page.getByRole("button", { name: /^Level 1\b/ }).click();
+  await expect(
+    page.getByRole("button", { name: "Start", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".preparing-note")).toHaveCount(0);
+});
+
 /**
- * Measures how long the first launch takes to analyse every built-in piece, and lists the pieces that fail.
+ * Measures how long a launch takes to analyse every built-in piece when no analyses are shipped, and lists the pieces that fail.
  * It takes minutes, so it runs only when `MEASURE_BUILT_INS` is set.
  */
-test("every built-in piece is analysed on first launch", async ({ page }) => {
+test("every built-in piece is analysed on a launch without shipped analyses", async ({
+  page,
+}) => {
   test.skip(!process.env.MEASURE_BUILT_INS, "set MEASURE_BUILT_INS to run");
   test.setTimeout(30 * 60 * 1000);
+  await page.route("**/built-in/analyses.json", (route) =>
+    route.fulfill({ status: 404 }),
+  );
   const failures: string[] = [];
   page.on("console", (message) => {
     if (message.text().startsWith("Could not analyse"))

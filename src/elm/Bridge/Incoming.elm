@@ -24,7 +24,7 @@ import Time
 type Event
     = StorageLoaded { pieces : List Piece, builtInChoices : List BuiltIn.Choice, sections : List Section, attempts : List Attempt, exercises : List Exercise, exerciseAttempts : List ExerciseAttempt, analyses : List Analysis, sightReading : Maybe SightReading, settings : Maybe Settings, assistantPassword : Maybe String }
     | StorageFailed String
-    | BuiltInsListed (List BuiltIn.Entry)
+    | BuiltInsListed (List BuiltIn.Entry) (List Analysis)
     | BuiltInsListFailed String
     | BuiltInLoaded String String
     | BuiltInLoadFailed String String
@@ -84,7 +84,10 @@ byTag tag =
             Decode.map StorageFailed (Decode.field "message" Decode.string)
 
         "builtIn/listed" ->
-            Decode.map BuiltInsListed (Decode.field "entries" BuiltIn.manifestDecoder)
+            -- Shipped analyses that cannot be read are left out, so that the built-in pieces are analysed on the device instead.
+            Decode.map2 BuiltInsListed
+                (Decode.field "entries" BuiltIn.manifestDecoder)
+                (Decode.oneOf [ Decode.field "analyses" (Decode.list Analysis.decoder), Decode.succeed [] ])
 
         "builtIn/listFailed" ->
             Decode.map BuiltInsListFailed (Decode.field "reason" Decode.string)

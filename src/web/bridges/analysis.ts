@@ -1,10 +1,7 @@
-import { OpenSheetMusicDisplay } from "opensheetmusicdisplay";
-import type { Bridge, Emit, Incoming, Outgoing } from "../protocol";
-import { extractMeasures } from "../score-measures";
-import { extractSteps, firstStaffIndexOf } from "../score-steps";
+import type { Bridge, Emit, Outgoing } from "../protocol";
+import { extractFromXml } from "../score-extraction";
 import { readScore } from "./built-in";
 
-type Extraction = Extract<Incoming, { tag: "score/extracted" }>;
 type Request = Extract<Outgoing, { tag: "score/extract" }>;
 
 /**
@@ -49,22 +46,6 @@ function whenIdle(): Promise<void> {
       ? requestIdleCallback(() => resolve(), { timeout: IDLE_WAIT_MS })
       : setTimeout(resolve, 0),
   );
-}
-
-/** Loads a MusicXML document in a hidden container and lists its steps and measures. */
-export async function extractFromXml(
-  xml: string,
-): Promise<Pick<Extraction, "steps" | "measures">> {
-  const container = document.createElement("div");
-  const osmd = new OpenSheetMusicDisplay(container, {
-    autoResize: false,
-    backend: "svg",
-  });
-  await osmd.load(xml);
-  return {
-    steps: extractSteps(osmd),
-    measures: extractMeasures(osmd.Sheet, firstStaffIndexOf(osmd.Sheet)),
-  };
 }
 
 async function answer(request: Request, emit: Emit) {

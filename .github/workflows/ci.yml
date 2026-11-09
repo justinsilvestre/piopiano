@@ -13,6 +13,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      - run: npm run check:built-ins
       - run: npm test
       - run: npm run build
       - run: npx playwright install --with-deps chromium

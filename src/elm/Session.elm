@@ -1,8 +1,9 @@
-module Session exposing (Session, assistantStatus, attemptsForPiece, findPiece, pieces, piecesWaitingForAnalysis, sectionsForPiece)
+module Session exposing (Session, analyses, assistantStatus, attemptsForPiece, findPiece, pieces, piecesWaitingForAnalysis, sectionsForPiece)
 
 {-| Everything the pages share: the user's data, the state of the instrument, the clock, and the
 progress of requests to the assistant. The assistant's password is kept here, outside the data, so
-that it never enters a bundle. So are the entries of the built-in pieces, which ship with the app.
+that it never enters a bundle. So are the entries of the built-in pieces and their analyses, which ship with the app.
+`deviceAnalyses` are those worked out and stored on this device.
 -}
 
 import Assistant.Status exposing (Status)
@@ -27,9 +28,17 @@ type alias Session =
     , heldKeys : List Int
     , assistantPassword : Maybe String
     , assistant : Dict String Status
-    , analyses : Dict String Analysis
+    , deviceAnalyses : Dict String Analysis
     , builtIns : List BuiltIn.Entry
+    , builtInAnalyses : Dict String Analysis
     }
+
+
+{-| The analyses of every piece that has one, whether shipped with the app or worked out on this device.
+-}
+analyses : Session -> Dict String Analysis
+analyses session =
+    Preparation.combine session.builtInAnalyses session.deviceAnalyses
 
 
 {-| The user's own pieces followed by the built-in pieces.
@@ -49,7 +58,7 @@ piecesWaitingForAnalysis session =
     in
     pieces session
         |> List.map (\piece -> { id = piece.id, isBuiltIn = Piece.isBuiltIn piece })
-        |> Preparation.waitingCount sources session.analyses
+        |> Preparation.waitingCount sources (analyses session)
 
 
 findPiece : String -> Session -> Maybe Piece

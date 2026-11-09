@@ -42,8 +42,9 @@ session =
     , heldKeys = []
     , assistantPassword = Nothing
     , assistant = Dict.empty
-    , analyses = Dict.empty
+    , deviceAnalyses = Dict.empty
     , builtIns = []
+    , builtInAnalyses = Dict.empty
     }
 
 

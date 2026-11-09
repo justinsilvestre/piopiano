@@ -154,8 +154,8 @@ export type Incoming =
       assistantPassword: string | null;
     }
   | { tag: "storage/error"; message: string }
-  /** The entries of the built-in manifest, decoded in Elm. */
-  | { tag: "builtIn/listed"; entries: unknown[] }
+  /** The entries of the built-in manifest and the analyses shipped with them, decoded in Elm. */
+  | { tag: "builtIn/listed"; entries: unknown[]; analyses: unknown[] }
   | { tag: "builtIn/listFailed"; reason: string }
   | { tag: "builtIn/loaded"; pieceId: string; musicXml: string }
   | { tag: "builtIn/loadFailed"; pieceId: string; reason: string }
