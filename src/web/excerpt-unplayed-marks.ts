@@ -37,7 +37,8 @@ function removeSuddenAccents(direction: Element) {
   }
 }
 
-function removeIfNothingLeft(direction: Element) {
+/** Removes a direction left with nothing to show, unless its sound still states something such as a tempo. */
+export function removeIfNothingLeft(direction: Element) {
   for (const type of direction.querySelectorAll(":scope > direction-type"))
     if (type.children.length === 0) type.remove();
   if (direction.querySelector(":scope > direction-type")) return;
