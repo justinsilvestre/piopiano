@@ -8,12 +8,15 @@ A built-in piece's file is not held in memory: its piece has an empty `musicXml`
 
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
+import Library.Genre as Genre exposing (Genre)
+import Library.Period as Period exposing (Period)
 import Library.Piece exposing (Piece)
 import Score.Key as Key exposing (ChosenKey)
 import Time
 
 
 {-| One entry of the manifest. `file` is the name of the compressed MusicXML file shipped with the app.
+An entry may leave out its genre and period.
 -}
 type alias Entry =
     { id : String
@@ -23,6 +26,8 @@ type alias Entry =
     , arranger : String
     , license : String
     , source : String
+    , genre : Maybe Genre
+    , period : Maybe Period
     }
 
 
@@ -47,8 +52,8 @@ toPiece choices entry =
     , title = entry.title
     , composer = entry.composer
     , arranger = entry.arranger
-    , genre = Nothing
-    , period = Nothing
+    , genre = entry.genre
+    , period = entry.period
     , fileName = entry.file
     , musicXml = ""
     , chosenKey = Maybe.andThen .chosenKey choice
@@ -69,15 +74,22 @@ choiceOf piece =
 manifestDecoder : Decoder (List Entry)
 manifestDecoder =
     Decode.list
-        (Decode.map7 Entry
-            (Decode.field "id" Decode.string)
-            (Decode.field "file" Decode.string)
-            (Decode.field "title" Decode.string)
-            (Decode.field "composer" Decode.string)
-            (Decode.oneOf [ Decode.field "arranger" Decode.string, Decode.succeed "" ])
-            (Decode.field "license" Decode.string)
-            (Decode.field "source" Decode.string)
+        (Decode.succeed Entry
+            |> andMap (Decode.field "id" Decode.string)
+            |> andMap (Decode.field "file" Decode.string)
+            |> andMap (Decode.field "title" Decode.string)
+            |> andMap (Decode.field "composer" Decode.string)
+            |> andMap (Decode.oneOf [ Decode.field "arranger" Decode.string, Decode.succeed "" ])
+            |> andMap (Decode.field "license" Decode.string)
+            |> andMap (Decode.field "source" Decode.string)
+            |> andMap (Decode.maybe (Decode.field "genre" Genre.decoder))
+            |> andMap (Decode.maybe (Decode.field "period" Period.decoder))
         )
+
+
+andMap : Decoder a -> Decoder (a -> b) -> Decoder b
+andMap =
+    Decode.map2 (|>)
 
 
 encodeChoice : Choice -> Encode.Value
