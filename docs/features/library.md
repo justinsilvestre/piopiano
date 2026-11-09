@@ -31,9 +31,9 @@ A user,
 - when they close and reopen the app,
   - [x] still sees every piece they added.
 - when they look for the built-in pieces,
-  - [ ] finds them listed after their own pieces, set apart as built in, and can search them like their own.
+  - [x] finds them listed after their own pieces, set apart as built in, and can search them like their own.
 - when they open a built-in piece,
-  - [ ] can listen to it, practise it, divide it into sections, and see its progress, like any piece of their own.
-  - [ ] sees where the edition comes from and under what license.
+  - [x] can listen to it, practise it, divide it into sections, and see its progress, like any piece of their own.
+  - [x] sees where the edition comes from and under what license.
 - when they look at a built-in piece's options,
-  - [ ] finds no way to rename it, delete it, or replace its file.
+  - [x] finds no way to rename it, delete it, or replace its file.

@@ -3,13 +3,20 @@ import type { Bridge, Emit, Outgoing, StoreName } from "../protocol";
 
 const DATABASE_NAME = "piopiano";
 const SETTINGS_KEY = "settings";
+const SIGHT_READING_KEY = "sightReading";
+const DATABASE_VERSION = 4;
 /** The assistant's password is a record of its own, so that it never travels with the settings into a bundle. */
 const ASSISTANT_PASSWORD_KEY = "assistantPassword";
 const RECORD_STORES = [
   "pieces",
+  "builtInChoices",
   "sections",
   "attempts",
+  "exercises",
+  "exerciseAttempts",
 ] as const satisfies readonly StoreName[];
+/** Results of analysing pieces. They can be recomputed, so they stay out of bundles. */
+const ANALYSES_STORE = "analyses";
 
 /** Persists the user's data in IndexedDB. Every write is acknowledged implicitly by not failing. */
 export function createStorageBridge(emit: Emit): Bridge {
@@ -28,11 +35,15 @@ export function createStorageBridge(emit: Emit): Bridge {
 }
 
 function openDatabase() {
-  return openDB(DATABASE_NAME, 1, {
+  return openDB(DATABASE_NAME, DATABASE_VERSION, {
     upgrade(db) {
       for (const store of RECORD_STORES)
-        db.createObjectStore(store, { keyPath: "id" });
-      db.createObjectStore("settings");
+        if (!db.objectStoreNames.contains(store))
+          db.createObjectStore(store, { keyPath: "id" });
+      if (!db.objectStoreNames.contains(ANALYSES_STORE))
+        db.createObjectStore(ANALYSES_STORE, { keyPath: "pieceId" });
+      if (!db.objectStoreNames.contains("settings"))
+        db.createObjectStore("settings");
     },
   });
 }
@@ -43,8 +54,13 @@ async function dispatch(db: IDBPDatabase, message: Outgoing, emit: Emit) {
       return emit({
         tag: "storage/loaded",
         pieces: await db.getAll("pieces"),
+        builtInChoices: await db.getAll("builtInChoices"),
         sections: await db.getAll("sections"),
         attempts: await db.getAll("attempts"),
+        exercises: await db.getAll("exercises"),
+        exerciseAttempts: await db.getAll("exerciseAttempts"),
+        analyses: await db.getAll(ANALYSES_STORE),
+        sightReading: (await db.get("settings", SIGHT_READING_KEY)) ?? null,
         settings: (await db.get("settings", SETTINGS_KEY)) ?? null,
         assistantPassword:
           (await db.get("settings", ASSISTANT_PASSWORD_KEY)) ?? null,
@@ -54,9 +70,7 @@ async function dispatch(db: IDBPDatabase, message: Outgoing, emit: Emit) {
         ? db.delete("settings", ASSISTANT_PASSWORD_KEY)
         : db.put("settings", message.password, ASSISTANT_PASSWORD_KEY);
     case "storage/put":
-      return message.store === "settings"
-        ? db.put("settings", message.record, SETTINGS_KEY)
-        : db.put(message.store, message.record);
+      return putRecord(db, message.store, message.record);
     case "storage/delete":
       return deleteMany(db, message.store, message.ids);
     case "storage/clear":
@@ -66,13 +80,28 @@ async function dispatch(db: IDBPDatabase, message: Outgoing, emit: Emit) {
   }
 }
 
+function putRecord(
+  db: IDBPDatabase,
+  store: StoreName,
+  record: Record<string, unknown>,
+) {
+  if (store === "settings") return db.put("settings", record, SETTINGS_KEY);
+  if (store === "sightReading")
+    return db.put("settings", record, SIGHT_READING_KEY);
+  return db.put(store, record);
+}
+
 async function deleteMany(db: IDBPDatabase, store: StoreName, ids: string[]) {
+  if (store === "sightReading" || store === "settings") return;
   const tx = db.transaction(store, "readwrite");
   await Promise.all([...ids.map((id) => tx.store.delete(id)), tx.done]);
 }
 
 async function clearAll(db: IDBPDatabase) {
-  const tx = db.transaction([...RECORD_STORES, "settings"], "readwrite");
+  const tx = db.transaction(
+    [...RECORD_STORES, ANALYSES_STORE, "settings"],
+    "readwrite",
+  );
   await Promise.all(
     [...tx.objectStoreNames].map((name) => tx.objectStore(name).clear()),
   );
@@ -84,14 +113,23 @@ async function replaceAll(
   db: IDBPDatabase,
   data: Extract<Outgoing, { tag: "storage/replaceAll" }>,
 ) {
-  const tx = db.transaction([...RECORD_STORES, "settings"], "readwrite");
-  const writes: Promise<unknown>[] = [];
+  const tx = db.transaction(
+    [...RECORD_STORES, ANALYSES_STORE, "settings"],
+    "readwrite",
+  );
+  const writes: Promise<unknown>[] = [tx.objectStore(ANALYSES_STORE).clear()];
   for (const store of RECORD_STORES) {
     const objectStore = tx.objectStore(store);
     writes.push(objectStore.clear());
     for (const record of data[store]) writes.push(objectStore.put(record));
   }
-  writes.push(tx.objectStore("settings").put(data.settings, SETTINGS_KEY));
+  const settingsStore = tx.objectStore("settings");
+  writes.push(settingsStore.put(data.settings, SETTINGS_KEY));
+  writes.push(
+    data.sightReading === null
+      ? settingsStore.delete(SIGHT_READING_KEY)
+      : settingsStore.put(data.sightReading, SIGHT_READING_KEY),
+  );
   await Promise.all([...writes, tx.done]);
 }
 

@@ -1,0 +1,574 @@
+module SightReading.Select exposing (Context, Role(..), Slot, Source, dailySet, extraExercise, forPattern, levelCheck, remainingToday, rolePatternId)
+
+{-| Chooses sight-reading exercises from the analysed candidates of every available piece:
+today's set, one more exercise, an exercise for one pattern, and the level check.
+Among equally good choices it picks at random, so the same seed gives the same choice.
+-}
+
+import Dict
+import List.Extra
+import Random
+import SightReading exposing (SightReading, Sources(..), TempoPreference(..))
+import SightReading.Adapt as Adapt exposing (Fitted)
+import SightReading.Analysis exposing (Candidate)
+import SightReading.Exercise exposing (Adaptation, Exercise)
+import SightReading.ExerciseAttempt exposing (ExerciseAttempt)
+import SightReading.Level as Level
+import SightReading.Pattern as Pattern
+import SightReading.Standing as Standing exposing (Standing(..))
+import Time
+
+
+{-| How long a segment that came up in an exercise is kept out of new exercises.
+-}
+recentDays : Int
+recentDays =
+    28
+
+
+{-| How far back the level check looks for patterns the user has met lately.
+-}
+unmetDays : Int
+unmetDays =
+    7
+
+
+levelCheckLength : Int
+levelCheckLength =
+    3
+
+
+{-| A candidate excerpt of a piece, with what selection needs to know about the piece.
+-}
+type alias Source =
+    { pieceId : String
+    , composer : String
+    , isBuiltIn : Bool
+    , candidate : Candidate
+    }
+
+
+type alias Context =
+    { sightReading : SightReading
+    , sources : List Source
+    , exercises : List Exercise
+    , attempts : List ExerciseAttempt
+    , now : Time.Posix
+    , zone : Time.Zone
+    }
+
+
+{-| The part an exercise plays in a set. `Focus` and `Stretch` name the pattern they are chosen for.
+-}
+type Role
+    = WarmUp
+    | Focus String
+    | Mixed
+    | Stretch String
+    | Check
+
+
+{-| The pattern a focus or stretch slot is chosen for.
+-}
+rolePatternId : Role -> Maybe String
+rolePatternId role =
+    case role of
+        Focus patternId ->
+            Just patternId
+
+        Stretch patternId ->
+            Just patternId
+
+        _ ->
+            Nothing
+
+
+{-| A chosen exercise, not yet built: the source, how it is adapted, the level it was fitted to, its tempo, and the patterns it is expected to contain.
+-}
+type alias Slot =
+    { role : Role
+    , source : Source
+    , adaptations : List Adaptation
+    , level : Int
+    , tempoBpm : Int
+    , patternIds : List String
+    }
+
+
+{-| Today's set: a warm-up, focus exercises, mixed exercises, and a stretch, as many as the daily goal.
+A part that cannot be filled is replaced by a mixed exercise, or left out when nothing fits, so the set may be shorter.
+-}
+dailySet : Context -> Random.Seed -> ( List Slot, Random.Seed )
+dailySet context =
+    choose (dailyRules context) (dailyWants context)
+
+
+{-| One more mixed exercise, from a piece not used today where possible.
+-}
+extraExercise : Context -> Random.Seed -> ( Maybe Slot, Random.Seed )
+extraExercise context =
+    chooseOne (singleRules context) { tries = [], fallsBackToMixed = True }
+
+
+{-| One mixed exercise that contains the pattern, from a piece not used today where possible.
+-}
+forPattern : String -> Context -> Random.Seed -> ( Maybe Slot, Random.Seed )
+forPattern patternId context =
+    chooseOne (singleRules context)
+        { tries = [ { level = context.sightReading.level, accepts = \_ option -> List.member patternId option.fitted.patternIds, roleFor = always Mixed } ]
+        , fallsBackToMixed = False
+        }
+
+
+{-| Three exercises at the full bounds of the level, from segments the user has never seen,
+each containing a pattern not met in the last week and from different pieces where possible.
+-}
+levelCheck : Context -> Random.Seed -> ( List Slot, Random.Seed )
+levelCheck context =
+    choose (checkRules context)
+        (List.repeat levelCheckLength { tries = [ { level = context.sightReading.level, accepts = \_ _ -> True, roleFor = always Check } ], fallsBackToMixed = False })
+
+
+{-| How many counted exercises are left to reach today's goal.
+-}
+remainingToday : Context -> Int
+remainingToday context =
+    max 0 (context.sightReading.dailyGoal - List.length (Standing.doneToday context.zone context.now context.attempts))
+
+
+
+-- CHOOSING
+
+
+type alias Option =
+    { source : Source
+    , fitted : Fitted
+    }
+
+
+{-| One way of filling a slot: the level to fit sources to, which fitted options it takes given the slots chosen so far, and the role it gives.
+-}
+type alias Try =
+    { level : Int
+    , accepts : List Slot -> Option -> Bool
+    , roleFor : Option -> Role
+    }
+
+
+{-| The tries for one slot, in order of preference.
+-}
+type alias Want =
+    { tries : List Try
+    , fallsBackToMixed : Bool
+    }
+
+
+{-| `allows` is what every slot must keep to given those chosen before it, and `rank` orders the allowed options, lowest best.
+-}
+type alias Rules =
+    { context : Context
+    , optionsAt : Int -> List Option
+    , allows : List Slot -> Option -> Bool
+    , rank : List Slot -> Option -> Int
+    }
+
+
+choose : Rules -> List Want -> Random.Seed -> ( List Slot, Random.Seed )
+choose rules wants seed =
+    List.foldl (fillWant rules) ( [], seed ) wants
+
+
+chooseOne : Rules -> Want -> Random.Seed -> ( Maybe Slot, Random.Seed )
+chooseOne rules want seed =
+    fillWant rules want ( [], seed ) |> Tuple.mapFirst List.head
+
+
+fillWant : Rules -> Want -> ( List Slot, Random.Seed ) -> ( List Slot, Random.Seed )
+fillWant rules want ( chosen, seed ) =
+    let
+        tries =
+            if want.fallsBackToMixed then
+                want.tries ++ [ mixedTry rules.context ]
+
+            else
+                want.tries
+    in
+    case List.Extra.findMap (bestFor rules chosen) tries of
+        Just ( try, ( first, others ) ) ->
+            Random.step (Random.uniform first others) seed
+                |> Tuple.mapFirst (\option -> chosen ++ [ toSlot rules.context try option ])
+
+        Nothing ->
+            ( chosen, seed )
+
+
+{-| The best-ranked options a try allows, if it allows any.
+-}
+bestFor : Rules -> List Slot -> Try -> Maybe ( Try, ( Option, List Option ) )
+bestFor rules chosen try =
+    let
+        ranked =
+            rules.optionsAt try.level
+                |> List.filter (\option -> try.accepts chosen option && rules.allows chosen option)
+                |> List.map (\option -> ( rules.rank chosen option, option ))
+
+        lowest =
+            List.minimum (List.map Tuple.first ranked)
+    in
+    case List.filterMap (\( rank, option ) -> keepIf (Just rank == lowest) option) ranked of
+        first :: others ->
+            Just ( try, ( first, others ) )
+
+        [] ->
+            Nothing
+
+
+keepIf : Bool -> a -> Maybe a
+keepIf condition value =
+    if condition then
+        Just value
+
+    else
+        Nothing
+
+
+mixedTry : Context -> Try
+mixedTry context =
+    { level = context.sightReading.level, accepts = \_ _ -> True, roleFor = always Mixed }
+
+
+toSlot : Context -> Try -> Option -> Slot
+toSlot context try option =
+    { role = try.roleFor option
+    , source = option.source
+    , adaptations = option.fitted.adaptations
+    , level = try.level
+    , tempoBpm = tempoFor context.sightReading try.level option.source.candidate.tempoBpm
+    , patternIds = option.fitted.patternIds
+    }
+
+
+tempoFor : SightReading -> Int -> Int -> Int
+tempoFor sightReading level written =
+    case sightReading.tempoPreference of
+        AsWritten ->
+            written
+
+        Relaxed ->
+            Level.tempoFor level written
+
+
+
+-- RULES
+
+
+{-| A daily set keeps segments distinct and never takes two slots in a row from one piece.
+It prefers the user's own pieces until two slots come from them, and then a composer other than the previous slot's.
+-}
+dailyRules : Context -> Rules
+dailyRules context =
+    let
+        optionsAt =
+            optionsByLevel context (isRecent context)
+
+        ownWanted =
+            min 2 (List.length (List.filter (\option -> not option.source.isBuiltIn) (optionsAt context.sightReading.level)))
+
+        previous chosen =
+            Maybe.map .source (List.Extra.last chosen)
+
+        ownCount chosen =
+            List.length (List.filter (\slot -> not slot.source.isBuiltIn) chosen)
+    in
+    { context = context
+    , optionsAt = optionsAt
+    , allows = \chosen option -> isNewSegment chosen option && Maybe.map .pieceId (previous chosen) /= Just option.source.pieceId
+    , rank =
+        \chosen option ->
+            (2 * boolToInt (option.source.isBuiltIn && ownCount chosen < ownWanted))
+                + boolToInt (Maybe.map .composer (previous chosen) == Just option.source.composer)
+    }
+
+
+{-| A level check takes only segments never seen before, preferring ones with a pattern not met lately, and then pieces not yet in the check.
+-}
+checkRules : Context -> Rules
+checkRules context =
+    let
+        metLately =
+            context.attempts
+                |> List.filter (\attempt -> isWithinDays unmetDays context attempt.startedAt)
+                |> List.concatMap (.patternResults >> List.map .patternId)
+    in
+    { context = context
+    , optionsAt = optionsByLevel context (always True)
+    , allows = isNewSegment
+    , rank =
+        \chosen option ->
+            (2 * boolToInt (List.all (\id -> List.member id metLately) option.fitted.patternIds))
+                + boolToInt (List.any (\slot -> slot.source.pieceId == option.source.pieceId) chosen)
+    }
+
+
+{-| A single exercise prefers a piece not used today.
+-}
+singleRules : Context -> Rules
+singleRules context =
+    let
+        usedToday =
+            context.exercises |> List.filter (\exercise -> isSameDay context exercise.createdAt context.now) |> List.map .pieceId
+    in
+    { context = context
+    , optionsAt = optionsByLevel context (isRecent context)
+    , allows = \_ _ -> True
+    , rank = \_ option -> boolToInt (List.member option.source.pieceId usedToday)
+    }
+
+
+isNewSegment : List Slot -> Option -> Bool
+isNewSegment chosen option =
+    List.all (\slot -> slot.source.pieceId /= option.source.pieceId || slot.source.candidate.segment /= option.source.candidate.segment) chosen
+
+
+{-| The available sources fitted to the levels next to and at the user's, leaving out the segments of the past exercises that `isExcluding` selects.
+Because a segment used in the last four weeks is left out whatever its adaptations, so is a transposition of a segment used yesterday.
+-}
+optionsByLevel : Context -> (Exercise -> Bool) -> Int -> List Option
+optionsByLevel context isExcluding =
+    let
+        excluded =
+            List.filter isExcluding context.exercises
+
+        available =
+            context.sources
+                |> List.filter (\source -> context.sightReading.sources == OwnAndBuiltIn || not source.isBuiltIn)
+                |> List.filter (\source -> not (List.any (isSegmentOf source) excluded))
+
+        level =
+            context.sightReading.level
+
+        byLevel =
+            List.range (level - 1) (level + 1)
+                |> List.map (\each -> ( each, List.filterMap (fitTo each) available ))
+                |> Dict.fromList
+    in
+    \wanted -> Dict.get wanted byLevel |> Maybe.withDefault []
+
+
+fitTo : Int -> Source -> Maybe Option
+fitTo level source =
+    Adapt.toLevel level source.candidate |> Maybe.map (Option source)
+
+
+isSegmentOf : Source -> Exercise -> Bool
+isSegmentOf source exercise =
+    exercise.pieceId == source.pieceId && exercise.firstMeasure == source.candidate.segment.firstMeasure && exercise.lastMeasure == source.candidate.segment.lastMeasure
+
+
+isRecent : Context -> Exercise -> Bool
+isRecent context exercise =
+    isWithinDays recentDays context exercise.createdAt
+
+
+isWithinDays : Int -> Context -> Time.Posix -> Bool
+isWithinDays days context time =
+    Time.posixToMillis context.now - Time.posixToMillis time < days * 24 * 60 * 60 * 1000
+
+
+isSameDay : Context -> Time.Posix -> Time.Posix -> Bool
+isSameDay context first second =
+    dayOf context.zone first == dayOf context.zone second
+
+
+dayOf : Time.Zone -> Time.Posix -> ( Int, Time.Month, Int )
+dayOf zone time =
+    ( Time.toYear zone time, Time.toMonth zone time, Time.toDay zone time )
+
+
+
+-- TODAY'S SET
+
+
+{-| The slots of a daily set, in order: three give a warm-up, a focus, and a stretch; more add a second focus and then mixed slots.
+-}
+dailyWants : Context -> List Want
+dailyWants context =
+    let
+        picture =
+            pictureOf context
+
+        goal =
+            context.sightReading.dailyGoal
+    in
+    if goal <= 3 then
+        List.take goal [ warmUp context picture, firstFocus context picture, stretch context picture ]
+
+    else
+        [ warmUp context picture, firstFocus context picture, secondFocus context picture ]
+            ++ List.repeat (goal - 4) (mixed context picture)
+            ++ [ stretch context picture ]
+
+
+{-| What the user's standings say for choosing today's set.
+`workedOn` are the level's patterns being worked on, and `isSecure` says whether a pattern counts as read well.
+A pattern of a level below the user's counts as read well unless it is being worked on, so that a user who starts above Level 1 can still warm up.
+-}
+type alias Picture =
+    { workedOn : List String
+    , next : Maybe String
+    , isAnyComingUp : Bool
+    , isSecure : String -> Bool
+    , isMet : String -> Bool
+    }
+
+
+pictureOf : Context -> Picture
+pictureOf context =
+    let
+        level =
+            context.sightReading.level
+
+        levelIds =
+            Level.patternIds level
+
+        standings =
+            List.range 1 level
+                |> List.concatMap Level.patternIds
+                |> (\ids -> Standing.standings ids context.exercises context.attempts)
+                |> Dict.fromList
+
+        standingOf id =
+            Dict.get id standings
+
+        isSecure id =
+            isSecureAt level (Pattern.byId id |> Maybe.map .level) (standingOf id)
+    in
+    { workedOn = List.filter (\id -> standingOf id == Just BeingWorkedOn) levelIds
+    , next = Standing.nextToIntroduce levelIds context.exercises context.attempts
+    , isAnyComingUp = List.any (\id -> standingOf id == Just ComingUp) levelIds
+    , isSecure = isSecure
+    , isMet = \id -> isSecure id || standingOf id == Just BeingWorkedOn
+    }
+
+
+isSecureAt : Int -> Maybe Int -> Maybe Standing -> Bool
+isSecureAt level patternLevel patternStanding =
+    case patternLevel of
+        Just introducedAt ->
+            (introducedAt < level && patternStanding /= Just BeingWorkedOn) || (introducedAt == level && patternStanding == Just ReadWell)
+
+        Nothing ->
+            False
+
+
+{-| A warm-up holds only patterns read well, at the bounds of the level below where there is one.
+-}
+warmUp : Context -> Picture -> Want
+warmUp context picture =
+    let
+        level =
+            context.sightReading.level
+
+        allSecure _ option =
+            List.all picture.isSecure option.fitted.patternIds
+    in
+    { tries =
+        List.filter (\each -> each >= 1) [ level - 1, level ]
+            |> List.map (\each -> { level = each, accepts = allSecure, roleFor = always WarmUp })
+    , fallsBackToMixed = True
+    }
+
+
+{-| A mixed slot prefers patterns the user has already met, leaving patterns still to come for the stretch.
+-}
+mixed : Context -> Picture -> Want
+mixed context picture =
+    { tries = [ { level = context.sightReading.level, accepts = \_ option -> List.all picture.isMet option.fitted.patternIds, roleFor = always Mixed } ]
+    , fallsBackToMixed = True
+    }
+
+
+firstFocus : Context -> Picture -> Want
+firstFocus context picture =
+    case picture.workedOn of
+        first :: _ ->
+            focusOn context first (\_ _ -> True)
+
+        [] ->
+            { tries = [], fallsBackToMixed = True }
+
+
+{-| The second focus takes the other pattern being worked on, or the same one in another piece than the first focus.
+-}
+secondFocus : Context -> Picture -> Want
+secondFocus context picture =
+    case picture.workedOn of
+        _ :: second :: _ ->
+            focusOn context second (\_ _ -> True)
+
+        [ only ] ->
+            focusOn context only (\chosen option -> List.all (\slot -> slot.role /= Focus only || slot.source.pieceId /= option.source.pieceId) chosen)
+
+        [] ->
+            { tries = [], fallsBackToMixed = True }
+
+
+focusOn : Context -> String -> (List Slot -> Option -> Bool) -> Want
+focusOn context patternId accepts =
+    { tries =
+        [ { level = context.sightReading.level
+          , accepts = \chosen option -> List.member patternId option.fitted.patternIds && accepts chosen option
+          , roleFor = always (Focus patternId)
+          }
+        ]
+    , fallsBackToMixed = True
+    }
+
+
+{-| A stretch introduces the next pattern among patterns read well.
+When the level has no pattern left to introduce, it previews the next level, or is left out at the top level.
+-}
+stretch : Context -> Picture -> Want
+stretch context picture =
+    let
+        level =
+            context.sightReading.level
+    in
+    case picture.next of
+        Just next ->
+            { tries =
+                [ { level = level
+                  , accepts = \_ option -> List.member next option.fitted.patternIds && List.all (\id -> id == next || picture.isSecure id) option.fitted.patternIds
+                  , roleFor = always (Stretch next)
+                  }
+                ]
+            , fallsBackToMixed = True
+            }
+
+        Nothing ->
+            if picture.isAnyComingUp then
+                { tries = [], fallsBackToMixed = True }
+
+            else
+                { tries = List.filter (\_ -> level < Level.count) [ preview (level + 1) ], fallsBackToMixed = False }
+
+
+preview : Int -> Try
+preview level =
+    let
+        newPattern option =
+            List.Extra.find (\id -> List.member id (Level.patternIds level)) option.fitted.patternIds
+    in
+    { level = level
+    , accepts = \_ option -> newPattern option /= Nothing
+    , roleFor = \option -> Stretch (Maybe.withDefault "" (newPattern option))
+    }
+
+
+boolToInt : Bool -> Int
+boolToInt flag =
+    if flag then
+        1
+
+    else
+        0

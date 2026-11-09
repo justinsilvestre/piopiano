@@ -2,23 +2,13 @@ import {
   type Cursor,
   type GraphicalMeasure,
   type GraphicalNote,
-  MusicPartManagerIterator,
-  type Note,
   OpenSheetMusicDisplay,
-  type VoiceEntry,
 } from "opensheetmusicdisplay";
-import { pianoStaffIds } from "./piano-staves";
-import {
-  extractMeasures,
-  type KeySignature,
-  keySignatureOf,
-} from "./score-measures";
+import { extractMeasures } from "./score-measures";
+import { extractSteps, firstStaffIndexOf, midiOf } from "./score-steps";
 
 /** OSMD lays out in its own units; the SVG drawer uses ten pixels per unit before zoom. */
 const PIXELS_PER_UNIT = 10;
-/** OSMD counts octaves from a different origin than MIDI does. */
-const MIDI_OFFSET = 12;
-const DEFAULT_BPM = 120;
 const CURSOR_COLORS: Record<string, string> = {
   idle: "#2f6fcf",
   waiting: "#2f6fcf",
@@ -26,32 +16,19 @@ const CURSOR_COLORS: Record<string, string> = {
   wrong: "#d13c3c",
 };
 
-type StepNote = {
-  midi: number;
-  hand: "right" | "left";
-  duration: number;
-  tiedFromPrevious: boolean;
-};
-type Step = {
-  index: number;
-  measureIndex: number;
-  measureNumber: number;
-  timestamp: number;
-  measureStart: number;
-  beatLength: number;
-  bpm: number;
-  keySignature: KeySignature;
-  notes: StepNote[];
-};
 /** The vertical extent of one line of music, in pixels from the top of the element. */
 type SystemBox = { top: number; bottom: number };
-type Marks = { correct: number[]; wrong: number | null };
+/** The keys to mark on one step's note heads. Any wrong key marks every head not played correctly. */
+type StepMarks = { correct: number[]; wrong: number[]; missed: number[] };
+/** Marks for the step under the cursor, and for earlier steps identified by their cursor index. */
+type Marks = StepMarks & { earlier?: (StepMarks & { index: number })[] };
 
 /**
  * `<score-sheet>` renders a MusicXML string with OpenSheetMusicDisplay and exposes the step model.
  * Properties: `xml`, `marks`. Attributes: `cursor-index`, `zoom`, `range-start`, `range-end`, `cursor-state`,
  * `divisions` (comma-separated measure numbers to mark as the start of a new section),
- * and `suggestion-starts` (comma-separated `number=label` pairs marking where suggested sections begin, such as `9=B`).
+ * `suggestion-starts` (comma-separated `number=label` pairs marking where suggested sections begin, such as `9=B`),
+ * and `highlight-measures` (comma-separated measure numbers to highlight lightly).
  * Events: `score-loaded`, `score-error`, `measure-selected`, and `cursor-placed` with the cursor's position in pixels.
  *
  * While playing or practicing, the page is scrolled so that the line after the cursor's is in view.
@@ -66,16 +43,19 @@ export class ScoreSheet extends HTMLElement {
     "cursor-state",
     "divisions",
     "suggestion-starts",
+    "highlight-measures",
   ];
 
   private xmlValue = "";
-  private marksValue: Marks = { correct: [], wrong: null };
+  private marksValue: Marks = { correct: [], wrong: [], missed: [] };
   private osmd: OpenSheetMusicDisplay | null = null;
   private container!: HTMLDivElement;
   private overlay!: HTMLDivElement;
   private cursorIndex = 0;
   private resizeTimer = 0;
   private painted = new Map<Element, string | null>();
+  /** The note heads at each cursor index the cursor has visited since the last render, by key. */
+  private headsByIndex = new Map<number, [number, Element][]>();
   private systemBoxes: SystemBox[] = [];
 
   set xml(value: string) {
@@ -110,7 +90,8 @@ export class ScoreSheet extends HTMLElement {
       name === "range-start" ||
       name === "range-end" ||
       name === "divisions" ||
-      name === "suggestion-starts"
+      name === "suggestion-starts" ||
+      name === "highlight-measures"
     )
       this.paintRange();
     if (name === "cursor-state") {
@@ -153,7 +134,10 @@ export class ScoreSheet extends HTMLElement {
         this.osmd = osmd;
         this.render();
         const steps = extractSteps(osmd);
-        const measures = extractMeasures(osmd.Sheet, firstStaffIndexOf(osmd));
+        const measures = extractMeasures(
+          osmd.Sheet,
+          firstStaffIndexOf(osmd.Sheet),
+        );
         const numbers = osmd.Sheet.SourceMeasures.map(
           (measure) => measure.MeasureNumber,
         );
@@ -184,6 +168,7 @@ export class ScoreSheet extends HTMLElement {
     if (!osmd) return;
     osmd.Zoom = this.integerAttribute("zoom", 100) / 100;
     osmd.render();
+    this.headsByIndex.clear();
     this.cursorIndex = 0;
     osmd.cursor.show();
     osmd.cursor.reset();
@@ -205,9 +190,11 @@ export class ScoreSheet extends HTMLElement {
       cursor.reset();
       this.cursorIndex = 0;
     }
+    this.rememberHeads(cursor);
     while (this.cursorIndex < index && !cursor.iterator.EndReached) {
       cursor.next();
       this.cursorIndex += 1;
+      this.rememberHeads(cursor);
     }
     cursor.update();
     this.paintMarks();
@@ -315,6 +302,12 @@ export class ScoreSheet extends HTMLElement {
     const divisions = new Set(
       (this.getAttribute("divisions") ?? "").split(",").map(Number),
     );
+    const highlighted = new Set(
+      (this.getAttribute("highlight-measures") ?? "")
+        .split(",")
+        .filter(Boolean)
+        .map(Number),
+    );
     const suggestionLabels = parseSuggestionStarts(
       this.getAttribute("suggestion-starts") ?? "",
     );
@@ -324,6 +317,7 @@ export class ScoreSheet extends HTMLElement {
       const number = Number(element.dataset.measure);
       element.classList.toggle("outside-range", number < start || number > end);
       element.classList.toggle("division-start", divisions.has(number));
+      element.classList.toggle("highlighted", highlighted.has(number));
       const label = suggestionLabels.get(number);
       element.classList.toggle("suggestion-start", label !== undefined);
       if (label === undefined) delete element.dataset.suggestion;
@@ -340,31 +334,46 @@ export class ScoreSheet extends HTMLElement {
     cursor.update();
   }
 
+  private rememberHeads(cursor: Cursor) {
+    if (this.headsByIndex.has(this.cursorIndex)) return;
+    try {
+      this.headsByIndex.set(
+        this.cursorIndex,
+        noteheadsByMidi(cursor.GNotesUnderCursor()),
+      );
+    } catch {
+      // A position without notes the renderer can report has nothing to mark.
+    }
+  }
+
   /**
-   * Colors the note heads under the cursor whose keys have been played correctly,
-   * and flashes the rest on a wrong note. Each head of a chord is colored on its own.
+   * Colors the note heads of the marked steps: those whose keys were played correctly, those that were missed,
+   * and on a wrong note the rest. Each head of a chord is colored on its own.
    */
   private paintMarks() {
-    const cursor = this.osmd?.cursor;
-    if (!cursor) return;
     for (const [element, fill] of this.painted) restoreFill(element, fill);
     this.painted.clear();
-    let notes: GraphicalNote[] = [];
-    try {
-      notes = cursor.GNotesUnderCursor();
-    } catch {
-      return;
-    }
-    for (const [midi, head] of noteheadsByMidi(notes)) {
-      if (this.marksValue.correct.includes(midi))
+    for (const earlier of this.marksValue.earlier ?? [])
+      this.paintStep(this.headsByIndex.get(earlier.index) ?? [], earlier);
+    this.paintStep(
+      this.headsByIndex.get(this.cursorIndex) ?? [],
+      this.marksValue,
+    );
+  }
+
+  private paintStep(heads: [number, Element][], marks: StepMarks) {
+    for (const [midi, head] of heads) {
+      if (marks.correct.includes(midi))
         this.paint(head, "var(--color-correct)");
-      else if (this.marksValue.wrong !== null)
-        this.paint(head, "var(--color-wrong)");
+      else if (marks.missed.includes(midi))
+        this.paint(head, "var(--color-missed)");
+      else if (marks.wrong.length > 0) this.paint(head, "var(--color-wrong)");
     }
   }
 
   private paint(element: Element, fill: string) {
-    this.painted.set(element, element.getAttribute("style"));
+    if (!this.painted.has(element))
+      this.painted.set(element, element.getAttribute("style"));
     (element as SVGElement).style.setProperty("--note-fill", fill);
     element.classList.add("note-marked");
   }
@@ -480,92 +489,6 @@ function horizontalExtent(measures: GraphicalMeasure[]) {
       measure.PositionAndShape.Size.width,
   );
   return { left: Math.min(...lefts), right: Math.max(...rights) };
-}
-
-function midiOf(note: Note): number | null {
-  if (note.isRest() || !note.Pitch) return null;
-  return note.halfTone + MIDI_OFFSET;
-}
-
-/**
- * Walks the sheet in performance order and records, for each cursor position, the notes that begin there.
- * Only the piano's notes are kept (see `pianoStaffIds`); its first staff is the right hand and the others the left.
- */
-export function extractSteps(osmd: OpenSheetMusicDisplay): Step[] {
-  const sheet = osmd.Sheet;
-  const pianoStaves = pianoStaffIds(
-    sheet.Instruments.map((instrument) => ({
-      name: instrument.Name,
-      staffIds: instrument.Staves.map((staff) => staff.idInMusicSheet),
-    })),
-  );
-  const rightStaffId = pianoStaves[0];
-  const staffIds = new Set(pianoStaves);
-  const firstStaffIndex = firstStaffIndexOf(osmd);
-  const measureIndexes = new Map(
-    sheet.SourceMeasures.map((measure, position) => [measure, position]),
-  );
-  const iterator = new MusicPartManagerIterator(sheet);
-  const steps: Step[] = [];
-  let index = 0;
-  let keySignature: KeySignature = { fifths: 0, mode: null };
-  while (!iterator.EndReached) {
-    const bpm =
-      iterator.CurrentBpm > 0
-        ? iterator.CurrentBpm
-        : sheet.DefaultStartTempoInBpm || DEFAULT_BPM;
-    const measure = iterator.CurrentMeasure;
-    const keyInstruction = measure.getKeyInstruction(firstStaffIndex);
-    if (keyInstruction) keySignature = keySignatureOf(keyInstruction);
-    steps.push({
-      index,
-      measureIndex: measureIndexes.get(measure) ?? -1,
-      measureNumber: measure.MeasureNumber,
-      timestamp: iterator.currentTimeStamp.RealValue,
-      measureStart: measure.AbsoluteTimestamp.RealValue,
-      beatLength: 1 / (measure.ActiveTimeSignature?.Denominator || 4),
-      bpm,
-      keySignature,
-      notes: iterator.CurrentVoiceEntries.flatMap((entry) =>
-        notesOf(entry, staffIds, rightStaffId),
-      ),
-    });
-    iterator.moveToNext();
-    index += 1;
-  }
-  return steps;
-}
-
-/** The position among all the sheet's staves of the first instrument's first staff, which is the right hand's. */
-function firstStaffIndexOf(osmd: OpenSheetMusicDisplay): number {
-  const sheet = osmd.Sheet;
-  const firstStaff = sheet.Instruments[0]?.Staves[0];
-  return firstStaff ? sheet.Staves.indexOf(firstStaff) : -1;
-}
-
-function notesOf(
-  entry: VoiceEntry,
-  staffIds: Set<number>,
-  rightStaffId: number | undefined,
-): StepNote[] {
-  if (entry.IsGrace) return [];
-  const staffId = entry.ParentSourceStaffEntry?.ParentStaff?.idInMusicSheet;
-  if (staffId === undefined || !staffIds.has(staffId)) return [];
-  const notes: StepNote[] = [];
-  for (const note of entry.Notes) {
-    const midi = midiOf(note);
-    if (midi === null) continue;
-    const tie = note.NoteTie;
-    const isTieStart = Boolean(tie && tie.StartNote === note);
-    notes.push({
-      midi,
-      hand: staffId === rightStaffId ? "right" : "left",
-      duration:
-        isTieStart && tie ? tie.Duration.RealValue : note.Length.RealValue,
-      tiedFromPrevious: Boolean(tie) && !isTieStart,
-    });
-  }
-  return notes;
 }
 
 customElements.define("score-sheet", ScoreSheet);

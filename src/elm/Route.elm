@@ -11,6 +11,8 @@ type Route
     = LibraryRoute
     | PieceRoute String
     | SettingsRoute
+    | SightReadingRoute
+    | ExerciseRoute
     | NotFoundRoute
 
 
@@ -25,4 +27,6 @@ parser =
         [ Parser.map LibraryRoute Parser.top
         , Parser.map PieceRoute (Parser.s "piece" </> Parser.string)
         , Parser.map SettingsRoute (Parser.s "settings")
+        , Parser.map SightReadingRoute (Parser.s "sight-reading")
+        , Parser.map ExerciseRoute (Parser.s "sight-reading" </> Parser.s "exercise")
         ]

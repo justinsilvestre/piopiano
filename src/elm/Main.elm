@@ -21,23 +21,37 @@ import Html.Events as Events
 import Id
 import Json.Decode as Decode
 import Json.Encode as Encode
+import Library.BuiltIn as BuiltIn
 import Library.Declared exposing (Declared)
 import Library.FileDetails as FileDetails
 import Library.Piece as Piece exposing (Piece)
 import Library.Section as Section
 import Midi
+import Page.Exercise
+import Page.ExerciseView
 import Page.Library
 import Page.Piece
 import Page.PieceView
 import Page.Settings
+import Page.SightReading
+import Page.SightReadingView
 import Ports
 import Practice.Engine exposing (Timing(..))
+import Process
 import Progress.Attempt as Attempt
 import Random
 import Route exposing (Route(..))
+import Score.Measure as Measure
+import Score.Step as Step
 import Session exposing (Session)
 import Settings exposing (Appearance(..))
 import Settings.Assistant as Assistant
+import SightReading
+import SightReading.Analysis as Analysis
+import SightReading.Exercise as Exercise
+import SightReading.ExerciseAttempt as ExerciseAttempt
+import SightReading.Pattern as Pattern
+import SightReading.Request exposing (Request)
 import Task
 import Time
 import Ui.Format as Format
@@ -71,12 +85,17 @@ type alias Model =
     , session : Session
     , seed : Random.Seed
     , loaded : Bool
+    , builtInsListed : Bool
     , notice : Maybe String
     , midiReported : Bool
     , instrumentBadge : InstrumentBadge.State
     , library : Page.Library.Model
     , settings : Page.Settings.Model
     , piece : Maybe Page.Piece.Model
+    , sightReading : Page.SightReading.Model
+    , exerciseRequest : Maybe Request
+    , exercise : Maybe Page.Exercise.Model
+    , analysing : List Analysis.Analysing
     }
 
 
@@ -91,6 +110,9 @@ type Msg
     | LibraryMsg Page.Library.Msg
     | SettingsMsg Page.Settings.Msg
     | PieceMsg Page.Piece.Msg
+    | SightReadingMsg Page.SightReading.Msg
+    | ExerciseMsg Page.Exercise.Msg
+    | AnalysisContinued
 
 
 init : Flags -> Url -> Nav.Key -> ( Model, Cmd Msg )
@@ -105,17 +127,24 @@ init flags url key =
             , heldKeys = []
             , assistantPassword = Nothing
             , assistant = Dict.empty
+            , analyses = Dict.empty
+            , builtIns = []
             }
       , seed = Random.initialSeed flags.seed
       , loaded = False
+      , builtInsListed = False
       , notice = Nothing
       , midiReported = False
       , instrumentBadge = InstrumentBadge.closed
       , library = Page.Library.init
       , settings = Page.Settings.init
       , piece = Nothing
+      , sightReading = Page.SightReading.init
+      , exerciseRequest = Nothing
+      , exercise = Nothing
+      , analysing = []
       }
-    , Cmd.batch [ Outgoing.loadStorage, Task.perform ZoneReceived Time.here ]
+    , Cmd.batch [ Outgoing.loadStorage, Outgoing.listBuiltIns, Task.perform ZoneReceived Time.here ]
     )
 
 
@@ -130,7 +159,7 @@ initialMidi supported =
 
 emptyData : Bundle.Data
 emptyData =
-    { pieces = [], sections = [], attempts = [], settings = Settings.default }
+    { pieces = [], builtInChoices = [], sections = [], attempts = [], exercises = [], exerciseAttempts = [], sightReading = Nothing, settings = Settings.default }
 
 
 subscriptions : Model -> Sub Msg
@@ -176,7 +205,7 @@ update msg model =
             ( model, Nav.load href )
 
         UrlChanged url ->
-            enterRoute (Route.fromUrl url) { model | piece = Nothing }
+            enterRoute (Route.fromUrl url) { model | piece = Nothing, exercise = Nothing }
 
         BridgeEvent (Ok event) ->
             handleEvent event model
@@ -185,7 +214,8 @@ update msg model =
             ( { model | notice = Just ("Unexpected message from the bridge: " ++ Decode.errorToString error) }, Cmd.none )
 
         Tick now ->
-            ( updateSession (\session -> { session | now = now }) model, Cmd.none )
+            updateSession (\session -> { session | now = now }) model
+                |> withExerciseCmd Page.Exercise.onTick
 
         ZoneReceived zone ->
             ( updateSession (\session -> { session | zone = zone }) model, Cmd.none )
@@ -213,31 +243,126 @@ update msg model =
         PieceMsg pieceMsg ->
             withPiece (Page.Piece.update model.session pieceMsg) model
 
+        SightReadingMsg sightReadingMsg ->
+            let
+                ( sightReading, cmd, effects ) =
+                    Page.SightReading.update model.session sightReadingMsg model.sightReading
+            in
+            List.foldl applySightReadingEffect ( { model | sightReading = sightReading }, Cmd.map SightReadingMsg cmd ) effects
+
+        ExerciseMsg exerciseMsg ->
+            withExercise (Page.Exercise.update model.session exerciseMsg) model
+
+        AnalysisContinued ->
+            continueAnalysis model
+
 
 enterRoute : Route -> Model -> ( Model, Cmd Msg )
 enterRoute route model =
-    case ( route, model.loaded ) of
+    case ( route, isReady model ) of
         ( PieceRoute id, True ) ->
-            case List.filter (\piece -> piece.id == id) model.session.data.pieces of
-                piece :: _ ->
+            case Session.findPiece id model.session |> Maybe.map (\piece -> ( piece, piece.edition )) of
+                Just ( _, Just edition ) ->
+                    ( { model | route = route }, Cmd.batch [ Outgoing.stopPlayback, Outgoing.loadBuiltIn edition id ] )
+
+                Just ( piece, Nothing ) ->
                     openPiece piece { model | route = route }
 
-                [] ->
+                Nothing ->
                     ( { model | route = NotFoundRoute }, Cmd.none )
+
+        ( ExerciseRoute, True ) ->
+            case model.exerciseRequest of
+                Just request ->
+                    openExercise request { model | route = route }
+
+                Nothing ->
+                    ( { model | route = SightReadingRoute }, Nav.replaceUrl model.key "/sight-reading" )
 
         _ ->
             ( { model | route = route }, Outgoing.stopPlayback )
 
 
+{-| Whether both the stored data and the list of built-in pieces have arrived.
+-}
+isReady : Model -> Bool
+isReady model =
+    model.loaded && model.builtInsListed
+
+
+{-| Opens the route, has the instrument listen, and starts analysing pieces once the app is ready.
+-}
+startWhenReady : Model -> ( Model, Cmd Msg )
+startWhenReady model =
+    if isReady model then
+        let
+            ( entered, cmd ) =
+                enterRoute model.route model
+        in
+        ( entered, Cmd.batch [ cmd, syncInput entered, extractUnanalysed entered ] )
+
+    else
+        ( model, Cmd.none )
+
+
+{-| Shows a piece whose MusicXML is at hand, marking it as just opened.
+-}
 openPiece : Piece -> Model -> ( Model, Cmd Msg )
 openPiece piece model =
     let
         touched =
             { piece | lastOpenedAt = model.session.now }
     in
-    ( { model | piece = Just (Page.Piece.init touched) } |> replacePiece touched
-    , Outgoing.putRecord Outgoing.Pieces (Piece.encode touched)
-    )
+    storePiece touched { model | piece = Just (Page.Piece.init touched) }
+
+
+{-| Shows a built-in piece once its MusicXML has been loaded, if the user is still waiting for it.
+-}
+builtInLoaded : String -> String -> Model -> ( Model, Cmd Msg )
+builtInLoaded pieceId musicXml model =
+    case ( model.route == PieceRoute pieceId, model.piece, Session.findPiece pieceId model.session ) of
+        ( True, Nothing, Just piece ) ->
+            openPiece { piece | musicXml = musicXml } model
+
+        _ ->
+            ( model, Cmd.none )
+
+
+{-| Starts the exercise screen for a request, with a seed of its own for choosing exercises and their ids.
+-}
+openExercise : Request -> Model -> ( Model, Cmd Msg )
+openExercise request model =
+    let
+        ( exercise, cmd, seed ) =
+            Page.Exercise.init model.session model.seed request
+    in
+    ( { model | exercise = Just exercise, seed = seed }, Cmd.batch [ Outgoing.stopPlayback, Cmd.map ExerciseMsg cmd ] )
+
+
+{-| Runs an exercise page update and applies the effects it asks for.
+-}
+withExercise : (Page.Exercise.Model -> ( Page.Exercise.Model, Cmd Page.Exercise.Msg, List Page.Exercise.Effect )) -> Model -> ( Model, Cmd Msg )
+withExercise step model =
+    case model.exercise of
+        Nothing ->
+            ( model, Cmd.none )
+
+        Just exerciseModel ->
+            let
+                ( updated, cmd, effects ) =
+                    step exerciseModel
+            in
+            List.foldl applyExerciseEffect ( { model | exercise = Just updated }, Cmd.map ExerciseMsg cmd ) effects
+
+
+withExerciseCmd : (Session -> Page.Exercise.Model -> ( Page.Exercise.Model, Cmd Page.Exercise.Msg )) -> Model -> ( Model, Cmd Msg )
+withExerciseCmd step model =
+    withExercise (step model.session >> (\( updated, cmd ) -> ( updated, cmd, [] ))) model
+
+
+mapExercise : (Page.Exercise.Model -> Page.Exercise.Model) -> Model -> Model
+mapExercise change model =
+    { model | exercise = Maybe.map change model.exercise }
 
 
 {-| Runs a page update and applies the effects it asks for.
@@ -291,7 +416,21 @@ applyLibraryEffect effect ( model, cmd ) =
 
 savePiece : Piece -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
 savePiece piece ( model, cmd ) =
-    ( replacePiece piece model, Cmd.batch [ cmd, Outgoing.putRecord Outgoing.Pieces (Piece.encode piece) ] )
+    storePiece piece model |> Tuple.mapSecond (\stored -> Cmd.batch [ cmd, stored ])
+
+
+{-| Keeps a change to a piece. For a built-in piece, only the user's choices are kept.
+-}
+storePiece : Piece -> Model -> ( Model, Cmd Msg )
+storePiece piece model =
+    case BuiltIn.choiceOf piece of
+        Just choice ->
+            ( updateData (\data -> { data | builtInChoices = choice :: List.filter (\kept -> kept.id /= choice.id) data.builtInChoices }) model
+            , Outgoing.putRecord Outgoing.BuiltInChoices (BuiltIn.encodeChoice choice)
+            )
+
+        Nothing ->
+            ( replacePiece piece model, Outgoing.putRecord Outgoing.Pieces (Piece.encode piece) )
 
 
 deletePiece : String -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
@@ -314,8 +453,8 @@ deletePiece id ( model, cmd ) =
                 , attempts = List.filter (\attempt -> attempt.pieceId /= id) data.attempts
             }
         )
-        (setAssistantStatus id Nothing model)
-    , Cmd.batch [ cmd, Outgoing.deleteRecords Outgoing.Pieces [ id ], Outgoing.deleteRecords Outgoing.Sections sectionIds, Outgoing.deleteRecords Outgoing.Attempts attemptIds ]
+        (setAssistantStatus id Nothing model |> updateSession (\session -> { session | analyses = Dict.remove id session.analyses }))
+    , Cmd.batch [ cmd, Outgoing.deleteRecords Outgoing.Pieces [ id ], Outgoing.deleteRecords Outgoing.Sections sectionIds, Outgoing.deleteRecords Outgoing.Attempts attemptIds, Outgoing.deleteRecords Outgoing.Analyses [ id ] ]
     )
 
 
@@ -339,7 +478,7 @@ applySettingsEffect effect ( model, cmd ) =
 
         Page.Settings.ClearData ->
             ( updateData (\_ -> emptyData) { model | piece = Nothing, notice = Just "All data deleted." }
-                |> updateSession (\session -> { session | assistantPassword = Nothing, assistant = Dict.empty })
+                |> updateSession (\session -> { session | assistantPassword = Nothing, assistant = Dict.empty, analyses = Dict.empty })
             , Cmd.batch [ cmd, Outgoing.clearStorage ]
             )
 
@@ -356,6 +495,21 @@ applySettingsEffect effect ( model, cmd ) =
 
             else
                 ( model, cmd )
+
+
+applySightReadingEffect : Page.SightReading.Effect -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
+applySightReadingEffect effect ( model, cmd ) =
+    case effect of
+        Page.SightReading.BeginExercises request ->
+            ( { model | exerciseRequest = Just request }, Cmd.batch [ cmd, Nav.pushUrl model.key "/sight-reading/exercise" ] )
+
+        Page.SightReading.SaveSightReading sightReading ->
+            ( updateData (\data -> { data | sightReading = Just sightReading }) model
+            , Cmd.batch [ cmd, Outgoing.putRecord Outgoing.SightReadingStore (SightReading.encode sightReading) ]
+            )
+
+        Page.SightReading.BadgeChanged badgeMsg ->
+            badgeChanged badgeMsg model |> Tuple.mapSecond (\changed -> Cmd.batch [ cmd, changed ])
 
 
 applyPieceEffect : Page.Piece.Effect -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
@@ -414,6 +568,36 @@ applyPieceEffect effect ( model, cmd ) =
             badgeChanged badgeMsg model |> Tuple.mapSecond (\changed -> Cmd.batch [ cmd, changed ])
 
 
+applyExerciseEffect : Page.Exercise.Effect -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
+applyExerciseEffect effect ( model, cmd ) =
+    case effect of
+        Page.Exercise.RecordExercise exercise ->
+            ( updateData (\data -> { data | exercises = exercise :: data.exercises }) model
+            , Cmd.batch [ cmd, Outgoing.putRecord Outgoing.Exercises (Exercise.encode exercise) ]
+            )
+
+        Page.Exercise.RecordExerciseAttempt build ->
+            let
+                ( id, seeded ) =
+                    freshId model
+
+                attempt =
+                    build id
+            in
+            ( updateData (\data -> { data | exerciseAttempts = attempt :: data.exerciseAttempts }) seeded
+            , Cmd.batch [ cmd, Outgoing.putRecord Outgoing.ExerciseAttempts (ExerciseAttempt.encode attempt) ]
+            )
+
+        Page.Exercise.SaveSightReading sightReading ->
+            applySightReadingEffect (Page.SightReading.SaveSightReading sightReading) ( model, cmd )
+
+        Page.Exercise.OpenPiece pieceId ->
+            ( { model | exerciseRequest = Nothing }, Cmd.batch [ cmd, Nav.pushUrl model.key ("/piece/" ++ pieceId) ] )
+
+        Page.Exercise.Finished ->
+            ( { model | exerciseRequest = Nothing }, Cmd.batch [ cmd, Nav.pushUrl model.key "/sight-reading" ] )
+
+
 {-| Stores a new section without changing which section is selected, and returns the section's id.
 -}
 createSection : (String -> Section.Section) -> ( Model, Cmd Msg ) -> ( String, ( Model, Cmd Msg ) )
@@ -440,15 +624,31 @@ handleEvent event model =
         Incoming.StorageLoaded loaded ->
             let
                 data =
-                    { pieces = loaded.pieces, sections = loaded.sections, attempts = loaded.attempts, settings = Maybe.withDefault Settings.default loaded.settings }
+                    { pieces = loaded.pieces, builtInChoices = loaded.builtInChoices, sections = loaded.sections, attempts = loaded.attempts, exercises = loaded.exercises, exerciseAttempts = loaded.exerciseAttempts, sightReading = loaded.sightReading, settings = Maybe.withDefault Settings.default loaded.settings }
 
-                ( entered, cmd ) =
-                    enterRoute model.route (updateData (\_ -> data) { model | loaded = True } |> updateSession (\session -> { session | assistantPassword = loaded.assistantPassword }))
+                analyses =
+                    Dict.fromList (List.map (\analysis -> ( analysis.pieceId, analysis )) loaded.analyses)
             in
-            ( entered, Cmd.batch [ cmd, syncInput entered ] )
+            startWhenReady (updateData (\_ -> data) { model | loaded = True } |> updateSession (\session -> { session | assistantPassword = loaded.assistantPassword, analyses = analyses }))
 
         Incoming.StorageFailed message ->
             ( { model | notice = Just ("Storage problem: " ++ message) }, Cmd.none )
+
+        Incoming.BuiltInsListed entries ->
+            startWhenReady (updateSession (\session -> { session | builtIns = entries }) { model | builtInsListed = True })
+
+        Incoming.BuiltInsListFailed reason ->
+            startWhenReady { model | builtInsListed = True, notice = Just ("The built-in pieces could not be listed: " ++ reason) }
+
+        Incoming.BuiltInLoaded pieceId musicXml ->
+            builtInLoaded pieceId musicXml model
+
+        Incoming.BuiltInLoadFailed pieceId reason ->
+            if model.route == PieceRoute pieceId then
+                ( { model | route = NotFoundRoute, notice = Just ("This built-in piece could not be loaded: " ++ reason) }, Cmd.none )
+
+            else
+                ( model, Cmd.none )
 
         Incoming.MidiChanged midi ->
             midiChanged midi model
@@ -459,11 +659,21 @@ handleEvent event model =
         Incoming.MidiNoteOff midi at ->
             keyReleased (Timed at) midi model
 
+        Incoming.PlaybackStarted originMs ->
+            ( mapPiece (Page.Piece.onPlaybackStarted originMs) model |> mapExercise (Page.Exercise.onPlaybackStarted originMs), Cmd.none )
+
         Incoming.PlaybackPosition index ->
-            ( mapPiece (Page.Piece.onPlaybackPosition index) model, Cmd.none )
+            ( mapPiece (Page.Piece.onPlaybackPosition index) model |> mapExercise (Page.Exercise.onPlaybackPosition index), Cmd.none )
 
         Incoming.PlaybackEnded ->
-            ( mapPiece (Page.Piece.onPlaybackEnded model.session) model, Cmd.none )
+            withPiece (Page.Piece.onPlaybackEnded model.session) model
+                |> andThen (\ended -> withExercise (Page.Exercise.onPlaybackEnded ended.session) ended)
+
+        Incoming.ExcerptBuilt requestId musicXml ->
+            ( mapExercise (Page.Exercise.onExcerptBuilt requestId musicXml) model, Cmd.none )
+
+        Incoming.ExcerptFailed requestId ->
+            withExerciseCmd (\session -> Page.Exercise.onExcerptFailed session requestId) model
 
         Incoming.ScoresPicked scores ->
             addPieces scores model
@@ -473,6 +683,13 @@ handleEvent event model =
 
         Incoming.BundlePicked text ->
             importBundle text model
+
+        Incoming.ScoreExtracted extracted ->
+            scoreExtracted extracted.pieceId extracted.measures extracted.steps model
+
+        Incoming.ScoreExtractFailed pieceId ->
+            -- A piece whose steps cannot be read counts as analysed, with no candidates, until the next launch.
+            ( updateSession (\session -> { session | analyses = Dict.insert pieceId { pieceId = pieceId, analyserVersion = Analysis.version, candidates = [] } session.analyses }) model, Cmd.none )
 
         Incoming.DeclarationsRead id declared ->
             declarationsRead id declared model
@@ -558,6 +775,7 @@ keyPressed : Timing -> Int -> Model -> ( Model, Cmd Msg )
 keyPressed timing midi model =
     updateSession (\session -> { session | heldKeys = midi :: List.filter ((/=) midi) session.heldKeys }) model
         |> withPiece (Page.Piece.onNoteOn model.session timing midi)
+        |> andThen (withExerciseCmd (\session -> Page.Exercise.onNoteOn session timing midi))
 
 
 keyReleased : Timing -> Int -> Model -> ( Model, Cmd Msg )
@@ -590,6 +808,7 @@ addPieces scores model =
                     , filledByAssistant = []
                     , addedAt = current.session.now
                     , lastOpenedAt = current.session.now
+                    , edition = Nothing
                     }
 
                 ( asked, askCmd ) =
@@ -599,12 +818,12 @@ addPieces scores model =
                     else
                         ( seeded, Cmd.none )
             in
-            ( updateData (\data -> { data | pieces = piece :: data.pieces }) asked, Outgoing.putRecord Outgoing.Pieces (Piece.encode piece) :: askCmd :: cmds )
+            ( updateData (\data -> { data | pieces = piece :: data.pieces }) asked, Outgoing.putRecord Outgoing.Pieces (Piece.encode piece) :: Outgoing.extractScore piece :: askCmd :: cmds )
 
-        ( added, puts ) =
+        ( added, addCmds ) =
             List.foldl add ( model, [] ) scores
     in
-    ( { added | notice = Just ("Added " ++ String.fromInt (List.length scores) ++ " piece(s).") }, Cmd.batch puts )
+    ( { added | notice = Just ("Added " ++ String.fromInt (List.length scores) ++ " piece(s).") }, Cmd.batch addCmds )
 
 
 importBundle : String -> Model -> ( Model, Cmd Msg )
@@ -617,11 +836,91 @@ importBundle text model =
 
                 imported =
                     updateData (\_ -> merged) { model | notice = Just ("Imported " ++ String.fromInt (List.length bundle.data.pieces) ++ " piece(s) and " ++ String.fromInt (List.length bundle.data.attempts) ++ " attempt(s).") }
+                        |> updateSession (\session -> { session | analyses = Dict.empty })
             in
-            ( imported, Cmd.batch [ Outgoing.replaceAll merged, syncInput imported ] )
+            ( imported, Cmd.batch [ Outgoing.replaceAll merged, syncInput imported, extractUnanalysed imported ] )
 
         Err error ->
             ( { model | notice = Just ("That file is not a piopiano bundle: " ++ Decode.errorToString error) }, Cmd.none )
+
+
+
+-- ANALYSIS
+
+
+{-| Asks for the steps of every piece, own or built-in, that has no current analysis, one request each.
+-}
+extractUnanalysed : Model -> Cmd Msg
+extractUnanalysed model =
+    let
+        isAnalysed piece =
+            Dict.get piece.id model.session.analyses |> Maybe.map Analysis.isCurrent |> Maybe.withDefault False
+    in
+    Session.pieces model.session
+        |> List.filter (not << isAnalysed)
+        |> List.map Outgoing.extractScore
+        |> Cmd.batch
+
+
+{-| Queues the analysis of a piece whose steps have arrived, in place of any earlier analysis of it still under way.
+Analyses are carried out a turn at a time, each turn in its own update, so that the page keeps responding while a long piece is analysed.
+-}
+scoreExtracted : String -> List Measure.Measure -> List Step.Step -> Model -> ( Model, Cmd Msg )
+scoreExtracted pieceId measures steps model =
+    if Session.findPiece pieceId model.session /= Nothing then
+        ( { model | analysing = List.filter (\analysing -> Analysis.pieceIdOf analysing /= pieceId) model.analysing ++ [ Analysis.begin pieceId measures steps ] }
+        , if List.isEmpty model.analysing then
+            nextAnalysisTurn
+
+          else
+            Cmd.none
+        )
+
+    else
+        ( model, Cmd.none )
+
+
+{-| Waits for the browser to handle other events, then continues the analysis at the front of the queue.
+-}
+nextAnalysisTurn : Cmd Msg
+nextAnalysisTurn =
+    Process.sleep 0 |> Task.perform (\_ -> AnalysisContinued)
+
+
+continueAnalysis : Model -> ( Model, Cmd Msg )
+continueAnalysis model =
+    case model.analysing of
+        [] ->
+            ( model, Cmd.none )
+
+        first :: rest ->
+            case Analysis.continue Pattern.present first of
+                Analysis.Unfinished next ->
+                    ( { model | analysing = next :: rest }, nextAnalysisTurn )
+
+                Analysis.Finished analysis ->
+                    let
+                        ( stored, cmd ) =
+                            storeAnalysis analysis { model | analysing = rest }
+                    in
+                    ( stored
+                    , if List.isEmpty rest then
+                        cmd
+
+                      else
+                        Cmd.batch [ cmd, nextAnalysisTurn ]
+                    )
+
+
+storeAnalysis : Analysis.Analysis -> Model -> ( Model, Cmd Msg )
+storeAnalysis analysis model =
+    if Session.findPiece analysis.pieceId model.session /= Nothing then
+        ( updateSession (\session -> { session | analyses = Dict.insert analysis.pieceId analysis session.analyses }) model
+        , Outgoing.putRecord Outgoing.Analyses (Analysis.encode analysis)
+        )
+
+    else
+        ( model, Cmd.none )
 
 
 
@@ -720,6 +1019,13 @@ findPiece id model =
     List.filter (\piece -> piece.id == id) model.session.data.pieces |> List.head
 
 
+{-| Applies a second update after a first, keeping the commands of both.
+-}
+andThen : (Model -> ( Model, Cmd Msg )) -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
+andThen next ( model, cmd ) =
+    next model |> Tuple.mapSecond (\nextCmd -> Cmd.batch [ cmd, nextCmd ])
+
+
 freshId : Model -> ( String, Model )
 freshId model =
     let
@@ -777,7 +1083,7 @@ view model =
     , body =
         [ Html.div [ Attr.class ("app " ++ appearanceClass model.session.data.settings.appearance) ]
             [ noticeBanner model.notice
-            , if model.loaded then
+            , if isReady model then
                 page model
 
               else
@@ -798,6 +1104,20 @@ page model =
 
         ( PieceRoute _, Just pieceModel ) ->
             Html.map PieceMsg (Page.PieceView.view model.session model.instrumentBadge pieceModel)
+
+        ( PieceRoute _, Nothing ) ->
+            Html.p [ Attr.class "loading" ] [ Html.text "Loading the score…" ]
+
+        ( SightReadingRoute, _ ) ->
+            Html.map SightReadingMsg (Page.SightReadingView.view model.session model.instrumentBadge model.sightReading)
+
+        ( ExerciseRoute, _ ) ->
+            case model.exercise of
+                Just exercise ->
+                    Html.map ExerciseMsg (Page.ExerciseView.view model.session exercise)
+
+                Nothing ->
+                    Html.text ""
 
         _ ->
             Html.main_ [ Attr.class "page" ]
@@ -827,6 +1147,12 @@ pageTitle model =
 
         ( SettingsRoute, _ ) ->
             "Settings · piopiano"
+
+        ( SightReadingRoute, _ ) ->
+            "Sight-reading · piopiano"
+
+        ( ExerciseRoute, _ ) ->
+            "Exercise · piopiano"
 
         _ ->
             "piopiano"

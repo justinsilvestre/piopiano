@@ -4,19 +4,23 @@ import Bundle
 import Expect
 import Json.Decode as Decode
 import Json.Encode as Encode
+import Library.BuiltIn as BuiltIn
 import Library.Piece exposing (Piece)
 import Library.Section exposing (Section)
 import Progress.Attempt exposing (Attempt, Mode(..))
 import Score.Hand exposing (Hands(..))
 import Score.Key exposing (ChosenKey(..))
 import Settings
+import SightReading
+import SightReading.Exercise exposing (Exercise)
+import SightReading.ExerciseAttempt exposing (ExerciseAttempt, Kind(..))
 import Test exposing (Test, describe, test)
 import Time
 
 
 piece : String -> Int -> Piece
 piece id openedAt =
-    { id = id, title = "Title " ++ id, composer = "", arranger = "", genre = Nothing, period = Nothing, fileName = id ++ ".musicxml", musicXml = "<score/>", chosenKey = Nothing, filledByAssistant = [], addedAt = Time.millisToPosix 0, lastOpenedAt = Time.millisToPosix openedAt }
+    { id = id, title = "Title " ++ id, composer = "", arranger = "", genre = Nothing, period = Nothing, fileName = id ++ ".musicxml", musicXml = "<score/>", chosenKey = Nothing, filledByAssistant = [], addedAt = Time.millisToPosix 0, lastOpenedAt = Time.millisToPosix openedAt, edition = Nothing }
 
 
 section : String -> Int -> Section
@@ -26,12 +30,36 @@ section name updatedAt =
 
 attempt : String -> Attempt
 attempt id =
-    { id = id, pieceId = "p", sectionId = "p", mode = PracticeMode, hands = Both, tempoPercent = 100, accuracy = 0.9, wrongNotes = 1, stepsPlayed = 9, startedAt = Time.millisToPosix 5, durationMs = 1000 }
+    { id = id, pieceId = "p", sectionId = "p", mode = PracticeMode, hands = Both, tempoPercent = 100, accuracy = 0.9, timing = Nothing, wrongNotes = 1, stepsPlayed = 9, startedAt = Time.millisToPosix 5, durationMs = 1000 }
+
+
+exercise : String -> Int -> Exercise
+exercise id createdAt =
+    { id = id, pieceId = "p", firstMeasure = 0, lastMeasure = 3, adaptations = [], level = 1, patternIds = [], tempoBpm = 60, musicXml = "<score-partwise/>", createdAt = Time.millisToPosix createdAt }
+
+
+exerciseAttempt : String -> ExerciseAttempt
+exerciseAttempt id =
+    { id = id, exerciseId = "e", kind = Daily, notes = 1, timing = 1, flow = 1, patternResults = [], tempoBpm = 60, startedAt = Time.millisToPosix 5, durationMs = 1000 }
+
+
+sightReadingSetAt : Int -> SightReading.SightReading
+sightReadingSetAt millis =
+    let
+        base =
+            SightReading.default
+    in
+    { base | levelSetAt = Time.millisToPosix millis }
 
 
 empty : Bundle.Data
 empty =
-    { pieces = [], sections = [], attempts = [], settings = Settings.default }
+    { pieces = [], builtInChoices = [], sections = [], attempts = [], exercises = [], exerciseAttempts = [], sightReading = Nothing, settings = Settings.default }
+
+
+builtInChoice : String -> Int -> BuiltIn.Choice
+builtInChoice id openedAt =
+    { id = id, chosenKey = Just ChoseNoKey, lastOpenedAt = Time.millisToPosix openedAt }
 
 
 olderBundle : String
@@ -77,6 +105,34 @@ suite =
                     Decode.decodeString Bundle.decoder olderBundle
                         |> Result.map (\decoded -> ( List.map .chosenKey decoded.data.pieces, List.map .chosenKey decoded.data.sections ))
                         |> Expect.equal (Ok ( [ Nothing ], [ Nothing ] ))
+            , test "carries exercises, exercise attempts, and the sight-reading record" <|
+                \_ ->
+                    let
+                        bundle =
+                            { exportedAt = Time.millisToPosix 99, data = { empty | exercises = [ exercise "e" 1 ], exerciseAttempts = [ exerciseAttempt "x" ], sightReading = Just (sightReadingSetAt 4) } }
+                    in
+                    Bundle.encode bundle
+                        |> Decode.decodeValue Bundle.decoder
+                        |> Expect.equal (Ok bundle)
+            , test "reads a version 1 bundle as having no exercises" <|
+                \_ ->
+                    Decode.decodeString Bundle.decoder olderBundle
+                        |> Result.map (\decoded -> ( decoded.data.exercises, decoded.data.exerciseAttempts, decoded.data.sightReading ))
+                        |> Expect.equal (Ok ( [], [], Nothing ))
+            , test "carries the choices made for built-in pieces" <|
+                \_ ->
+                    let
+                        bundle =
+                            { exportedAt = Time.millisToPosix 99, data = { empty | builtInChoices = [ builtInChoice "bach-minuet" 3 ] } }
+                    in
+                    Bundle.encode bundle
+                        |> Decode.decodeValue Bundle.decoder
+                        |> Expect.equal (Ok bundle)
+            , test "reads a version 1 bundle as having no choices for built-in pieces" <|
+                \_ ->
+                    Decode.decodeString Bundle.decoder olderBundle
+                        |> Result.map (.data >> .builtInChoices)
+                        |> Expect.equal (Ok [])
             , test "rejects a bundle from a newer format" <|
                 \_ ->
                     Decode.decodeString Bundle.decoder "{\"formatVersion\": 99}"
@@ -84,7 +140,13 @@ suite =
                         |> Expect.equal Nothing
             ]
         , describe "when merged"
-            [ test "adds pieces that were not present" <|
+            [ test "keeps the newer choice for a built-in piece present in both" <|
+                \_ ->
+                    Bundle.merge { empty | builtInChoices = [ builtInChoice "b" 1 ] } { empty | builtInChoices = [ builtInChoice "b" 5 ] }
+                        |> .builtInChoices
+                        |> List.map (.lastOpenedAt >> Time.posixToMillis)
+                        |> Expect.equal [ 5 ]
+            , test "adds pieces that were not present" <|
                 \_ ->
                     Bundle.merge { empty | pieces = [ piece "b" 2 ] } { empty | pieces = [ piece "a" 1 ] }
                         |> .pieces
@@ -92,13 +154,13 @@ suite =
                         |> Expect.equal [ "b", "a" ]
             , test "keeps the newer copy of a piece present in both" <|
                 \_ ->
-                    Bundle.merge { empty | pieces = [ { id = "a", title = "Newer", composer = "", arranger = "", genre = Nothing, period = Nothing, fileName = "", musicXml = "", chosenKey = Nothing, filledByAssistant = [], addedAt = Time.millisToPosix 0, lastOpenedAt = Time.millisToPosix 9 } ] } { empty | pieces = [ piece "a" 1 ] }
+                    Bundle.merge { empty | pieces = [ { id = "a", title = "Newer", composer = "", arranger = "", genre = Nothing, period = Nothing, fileName = "", musicXml = "", chosenKey = Nothing, filledByAssistant = [], addedAt = Time.millisToPosix 0, lastOpenedAt = Time.millisToPosix 9, edition = Nothing } ] } { empty | pieces = [ piece "a" 1 ] }
                         |> .pieces
                         |> List.map .title
                         |> Expect.equal [ "Newer" ]
             , test "keeps the existing copy when it is newer" <|
                 \_ ->
-                    Bundle.merge { empty | pieces = [ piece "a" 1 ] } { empty | pieces = [ { id = "a", title = "Existing", composer = "", arranger = "", genre = Nothing, period = Nothing, fileName = "", musicXml = "", chosenKey = Nothing, filledByAssistant = [], addedAt = Time.millisToPosix 0, lastOpenedAt = Time.millisToPosix 9 } ] }
+                    Bundle.merge { empty | pieces = [ piece "a" 1 ] } { empty | pieces = [ { id = "a", title = "Existing", composer = "", arranger = "", genre = Nothing, period = Nothing, fileName = "", musicXml = "", chosenKey = Nothing, filledByAssistant = [], addedAt = Time.millisToPosix 0, lastOpenedAt = Time.millisToPosix 9, edition = Nothing } ] }
                         |> .pieces
                         |> List.map .title
                         |> Expect.equal [ "Existing" ]
@@ -114,5 +176,32 @@ suite =
                         |> .attempts
                         |> List.length
                         |> Expect.equal 2
+            , test "does not duplicate exercise attempts" <|
+                \_ ->
+                    Bundle.merge { empty | exerciseAttempts = [ exerciseAttempt "x", exerciseAttempt "y" ] } { empty | exerciseAttempts = [ exerciseAttempt "x" ] }
+                        |> .exerciseAttempts
+                        |> List.length
+                        |> Expect.equal 2
+            , test "keeps the newer copy of an exercise present in both" <|
+                \_ ->
+                    Bundle.merge { empty | exercises = [ { id = "e", pieceId = "new", firstMeasure = 0, lastMeasure = 1, adaptations = [], level = 1, patternIds = [], tempoBpm = 60, musicXml = "", createdAt = Time.millisToPosix 9 } ] } { empty | exercises = [ exercise "e" 1 ] }
+                        |> .exercises
+                        |> List.map .pieceId
+                        |> Expect.equal [ "new" ]
+            , test "keeps the sight-reading record with the later level date" <|
+                \_ ->
+                    Bundle.merge { empty | sightReading = Just (sightReadingSetAt 9) } { empty | sightReading = Just (sightReadingSetAt 3) }
+                        |> .sightReading
+                        |> Expect.equal (Just (sightReadingSetAt 9))
+            , test "keeps the existing sight-reading record when it is later" <|
+                \_ ->
+                    Bundle.merge { empty | sightReading = Just (sightReadingSetAt 3) } { empty | sightReading = Just (sightReadingSetAt 9) }
+                        |> .sightReading
+                        |> Expect.equal (Just (sightReadingSetAt 9))
+            , test "takes the only sight-reading record present" <|
+                \_ ->
+                    Bundle.merge { empty | sightReading = Nothing } { empty | sightReading = Just (sightReadingSetAt 3) }
+                        |> .sightReading
+                        |> Expect.equal (Just (sightReadingSetAt 3))
             ]
         ]

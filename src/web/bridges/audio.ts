@@ -105,6 +105,15 @@ function playSequence(
 
 type Playback = { stop(): void };
 
+/** Converts a time on the audio clock to the wall clock in milliseconds, given the current reading of each. */
+export function wallClockMs(
+  audioSeconds: number,
+  currentAudioSeconds: number,
+  nowMs: number,
+): number {
+  return nowMs + (audioSeconds - currentAudioSeconds) * 1000;
+}
+
 /** Computes when the run ends: after the last step's longest note, or half a second after a final rest. */
 function endTime(steps: ScheduledStep[]): number {
   const last = steps[steps.length - 1];
@@ -119,6 +128,10 @@ function startPlayback(
   emit: Emit,
 ): Playback {
   let origin = context.currentTime + START_DELAY_SECONDS;
+  emit({
+    tag: "playback/started",
+    originMs: wallClockMs(origin, context.currentTime, Date.now()),
+  });
   let nextToSchedule = 0;
   let nextClick = 0;
   const output = sounds.notes;

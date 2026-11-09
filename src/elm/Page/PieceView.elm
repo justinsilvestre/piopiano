@@ -8,11 +8,14 @@ import Html.Attributes as Attr
 import Html.Events as Events
 import Json.Decode as Decode
 import Json.Encode as Encode
+import Library.Piece exposing (Edition)
 import Library.Section as Section
 import Page.Piece as Piece exposing (Activity(..), Model, Msg(..), RangePick(..), ScoreState(..), SuggestionList(..))
 import Page.PieceHints as PieceHints
 import Page.PieceKeys as PieceKeys
+import Page.PiecePlay as PiecePlay
 import Page.PieceSections as PieceSections
+import Play.Engine as PlayEngine
 import Practice.Engine as Engine
 import Score.Hand as Hand exposing (Hands(..))
 import Score.Key as Key
@@ -50,10 +53,26 @@ header session badge model =
         , Html.div [ Attr.class "piece-heading" ]
             [ Html.h1 [] [ Html.text model.piece.title ]
             , Html.p [ Attr.class "piece-composer" ] [ Html.text model.piece.composer ]
+            , editionLine model.piece.edition
             , pieceKeyLine model
             ]
         , InstrumentBadge.view BadgeMsg session.midi badge
         ]
+
+
+{-| Where a built-in piece's edition comes from, and under what license.
+-}
+editionLine : Maybe Edition -> Html Msg
+editionLine edition =
+    case edition of
+        Just { license, source } ->
+            Html.p [ Attr.class "piece-edition" ]
+                [ Html.a [ Attr.href source, Attr.target "_blank", Attr.rel "noopener" ] [ Html.text "Source of this edition" ]
+                , Html.text (" · " ++ license)
+                ]
+
+        Nothing ->
+            Html.text ""
 
 
 {-| The piece's key, and the means to choose another once the score has loaded.
@@ -88,6 +107,16 @@ pieceKeyControls model =
 
 toolbar : Session -> Model -> Html Msg
 toolbar session model =
+    case model.activity of
+        Playing _ ->
+            Html.div [ Attr.class "toolbar", Attr.attribute "role" "toolbar" ] [ transportButtons model ]
+
+        _ ->
+            fullToolbar session model
+
+
+fullToolbar : Session -> Model -> Html Msg
+fullToolbar session model =
     Html.div [ Attr.class "toolbar", Attr.attribute "role" "toolbar" ]
         [ transportButtons model
         , sectionsButton session model
@@ -164,6 +193,9 @@ transportButtons model =
             Practicing _ ->
                 [ Html.button [ Attr.class "button button-danger", Events.onClick PracticeStopped ] [ Html.text "Stop practicing" ] ]
 
+            Playing _ ->
+                [ Html.button [ Attr.class "button button-danger", Events.onClick StopPressed ] [ Html.text "Stop playing" ] ]
+
             _ ->
                 idleTransportButtons (isLoaded model.score)
         )
@@ -171,9 +203,10 @@ transportButtons model =
 
 idleTransportButtons : Bool -> List (Html Msg)
 idleTransportButtons ready =
-    [ Html.button [ Attr.class "button button-primary", Attr.disabled (not ready), Events.onClick PlayPressed ] [ Html.text "Play" ]
+    [ Html.button [ Attr.class "button button-primary", Attr.disabled (not ready), Events.onClick PlayPressed ] [ Html.text "Listen" ]
     , Html.button [ Attr.class "button", Attr.disabled (not ready), Events.onClick StopPressed ] [ Html.text "Stop" ]
     , Html.button [ Attr.class "button button-accent", Attr.disabled (not ready), Events.onClick PracticePressed ] [ Html.text "Practice" ]
+    , Html.button [ Attr.class "button button-accent", Attr.disabled (not ready), Events.onClick PlayModePressed ] [ Html.text "Play" ]
     ]
 
 
@@ -240,6 +273,13 @@ statusStrip session model =
 
             ( _, _, Listening ) ->
                 [ Html.text ("Listening · " ++ Hand.handsLabel model.hands ++ " · " ++ rangeLabel session model) ]
+
+            ( _, _, Playing run ) ->
+                if PiecePlay.countingIn run then
+                    [ Html.span [ Attr.class "play-count-in" ] [ Html.text "Count-in…" ] ]
+
+                else
+                    [ Html.text ("Playing · " ++ Hand.handsLabel model.hands ++ " · " ++ String.fromInt model.tempoPercent ++ "% · " ++ rangeLabel session model) ]
 
             _ ->
                 [ Html.text (rangeLabel session model ++ " · tap a measure to move the cursor") ]
@@ -354,16 +394,42 @@ cursorState model =
         ( Listening, _ ) ->
             "playing"
 
+        ( Playing _, _ ) ->
+            "playing"
+
         _ ->
             "idle"
 
 
+{-| The marks on the note heads: those under the cursor, and in Play mode those of the steps the cursor has passed.
+-}
 encodeMarks : Model -> Encode.Value
 encodeMarks model =
-    Encode.object
-        [ ( "correct", Encode.list Encode.int model.correctMidis )
-        , ( "wrong", Maybe.map Encode.int model.wrongMidi |> Maybe.withDefault Encode.null )
-        ]
+    case model.activity of
+        Playing run ->
+            Encode.object
+                (stepMarksFields (PiecePlay.marks run)
+                    ++ [ ( "earlier", Encode.list encodeEarlierMarks (PiecePlay.earlierMarks run) ) ]
+                )
+
+        _ ->
+            Encode.object
+                (stepMarksFields { correct = model.correctMidis, wrong = model.wrongMidi |> Maybe.map List.singleton |> Maybe.withDefault [], missed = [] }
+                    ++ [ ( "earlier", Encode.list identity [] ) ]
+                )
+
+
+stepMarksFields : PlayEngine.Marks -> List ( String, Encode.Value )
+stepMarksFields marks =
+    [ ( "correct", Encode.list Encode.int marks.correct )
+    , ( "wrong", Encode.list Encode.int marks.wrong )
+    , ( "missed", Encode.list Encode.int marks.missed )
+    ]
+
+
+encodeEarlierMarks : PiecePlay.EarlierMarks -> Encode.Value
+encodeEarlierMarks earlier =
+    Encode.object (( "index", Encode.int earlier.index ) :: stepMarksFields earlier.marks)
 
 
 scoreInfoDecoder : Decode.Decoder Piece.ScoreInfo
@@ -393,23 +459,59 @@ summaryOverlay model =
                     , Html.dt [] [ Html.text "Hands" ]
                     , Html.dd [] [ Html.text (Hand.handsLabel summary.hands) ]
                     ]
-                , Html.p [ Attr.class "summary-note" ]
-                    [ Html.text
-                        (if Piece.activeSectionId model == Nothing then
-                            "Save this range as a section to track progress on it."
-
-                         else
-                            "Recorded in this section's progress."
-                        )
-                    ]
+                , summaryNote model
                 , Html.div [ Attr.class "button-row" ]
                     [ Html.button [ Attr.class "button button-accent", Events.onClick PracticePressed ] [ Html.text "Practice again" ]
                     , Html.button [ Attr.class "button", Events.onClick SummaryDismissed ] [ Html.text "Done" ]
                     ]
                 ]
 
+        PlaySummary summary durationMs ->
+            playSummary model summary durationMs
+
         _ ->
             Html.text ""
+
+
+playSummary : Model -> PlayEngine.Summary -> Int -> Html Msg
+playSummary model summary durationMs =
+    Html.div [ Attr.class "summary", Attr.attribute "role" "dialog", Attr.attribute "aria-label" "Play summary" ]
+        [ Html.h2 [] [ Html.text "Section played" ]
+        , Html.dl []
+            [ Html.dt [] [ Html.text "Notes" ]
+            , Html.dd [ Attr.class "summary-accuracy summary-notes" ] [ Html.text (Format.percent summary.notes) ]
+            , Html.dt [] [ Html.text "Timing" ]
+            , Html.dd [ Attr.class "summary-timing" ] [ Html.text (Format.percent summary.timing) ]
+            , Html.dt [] [ Html.text "Flow" ]
+            , Html.dd [ Attr.class "summary-flow" ] [ Html.text (Format.percent summary.flow) ]
+            , Html.dt [] [ Html.text "Wrong notes" ]
+            , Html.dd [] [ Html.text (String.fromInt summary.wrongCount) ]
+            , Html.dt [] [ Html.text "Time" ]
+            , Html.dd [] [ Html.text (Format.duration durationMs) ]
+            , Html.dt [] [ Html.text "Hands" ]
+            , Html.dd [] [ Html.text (Hand.handsLabel summary.hands) ]
+            , Html.dt [] [ Html.text "Tempo" ]
+            , Html.dd [] [ Html.text (String.fromInt model.tempoPercent ++ "%") ]
+            ]
+        , summaryNote model
+        , Html.div [ Attr.class "button-row" ]
+            [ Html.button [ Attr.class "button button-accent", Events.onClick PlayModePressed ] [ Html.text "Play again" ]
+            , Html.button [ Attr.class "button", Events.onClick SummaryDismissed ] [ Html.text "Done" ]
+            ]
+        ]
+
+
+summaryNote : Model -> Html Msg
+summaryNote model =
+    Html.p [ Attr.class "summary-note" ]
+        [ Html.text
+            (if Piece.activeSectionId model == Nothing then
+                "Save this range as a section to track progress on it."
+
+             else
+                "Recorded in this section's progress."
+            )
+        ]
 
 
 

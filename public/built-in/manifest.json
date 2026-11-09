@@ -1,0 +1,902 @@
+[
+  {
+    "id": "bach-minuet-in-g-bwv-anh-114",
+    "file": "bach-minuet-in-g-bwv-anh-114.mxl",
+    "title": "Minuet in G major, BWV Anh. 114",
+    "composer": "Christian Petzold (attr. J. S. Bach)",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Bach_Minuet_in_G_Major_BWV_Anh._114.mxl"
+  },
+  {
+    "id": "bach-prelude-in-c-bwv-846",
+    "file": "bach-prelude-in-c-bwv-846.mxl",
+    "title": "Prelude in C major, BWV 846",
+    "composer": "Johann Sebastian Bach",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Prelude_I_in_C_major_BWV_846_-_Well_Tempered_Clavier_First_Book.mxl"
+  },
+  {
+    "id": "bach-prelude-in-c-minor-bwv-847",
+    "file": "bach-prelude-in-c-minor-bwv-847.mxl",
+    "title": "Prelude in C minor, BWV 847",
+    "composer": "Johann Sebastian Bach",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Prelude_No._2_BWV_847_in_C_Minor.mxl"
+  },
+  {
+    "id": "bach-air-on-the-g-string",
+    "file": "bach-air-on-the-g-string.mxl",
+    "title": "Air on the G String (piano arrangement)",
+    "composer": "Johann Sebastian Bach",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/J._S._Bach_-_Air_on_the_G_String_Piano_arrangement.mxl"
+  },
+  {
+    "id": "beethoven-fur-elise",
+    "file": "beethoven-fur-elise.mxl",
+    "title": "Für Elise, WoO 59",
+    "composer": "Ludwig van Beethoven",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Fur_Elise.mxl"
+  },
+  {
+    "id": "beethoven-fur-elise-easy",
+    "file": "beethoven-fur-elise-easy.mxl",
+    "title": "Für Elise (easy arrangement)",
+    "composer": "Ludwig van Beethoven",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Fur_Elise_Easy_Piano.mxl"
+  },
+  {
+    "id": "beethoven-ode-to-joy-easy",
+    "file": "beethoven-ode-to-joy-easy.mxl",
+    "title": "Ode to Joy (easy arrangement)",
+    "composer": "Ludwig van Beethoven",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Ode_to_Joy_Easy_variation.mxl"
+  },
+  {
+    "id": "beethoven-moonlight-sonata-1",
+    "file": "beethoven-moonlight-sonata-1.mxl",
+    "title": "Piano Sonata No. 14 \"Moonlight\", first movement",
+    "composer": "Ludwig van Beethoven",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Sonate_No._14_Moonlight_1st_Movement.mxl"
+  },
+  {
+    "id": "beethoven-moonlight-sonata-3",
+    "file": "beethoven-moonlight-sonata-3.mxl",
+    "title": "Piano Sonata No. 14 \"Moonlight\", third movement",
+    "composer": "Ludwig van Beethoven",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Sonate_No._14_Moonlight_3rd_Movement.mxl"
+  },
+  {
+    "id": "beethoven-pathetique-sonata-2",
+    "file": "beethoven-pathetique-sonata-2.mxl",
+    "title": "Piano Sonata No. 8 \"Pathétique\", second movement",
+    "composer": "Ludwig van Beethoven",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Sonate_No._8_Pathetique_2nd_Movement.mxl"
+  },
+  {
+    "id": "beethoven-symphony-5-1-piano",
+    "file": "beethoven-symphony-5-1-piano.mxl",
+    "title": "Symphony No. 5, first movement (piano solo)",
+    "composer": "Ludwig van Beethoven",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Beethoven_Symphony_No._5_1st_movement_Piano_solo.mxl"
+  },
+  {
+    "id": "mozart-sonata-k545-1",
+    "file": "mozart-sonata-k545-1.mxl",
+    "title": "Piano Sonata No. 16 in C major, K. 545, first movement",
+    "composer": "Wolfgang Amadeus Mozart",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Sonata_No._16_1st_Movement_K._545.mxl"
+  },
+  {
+    "id": "mozart-rondo-alla-turca",
+    "file": "mozart-rondo-alla-turca.mxl",
+    "title": "Rondo alla Turca, from Piano Sonata No. 11, K. 331",
+    "composer": "Wolfgang Amadeus Mozart",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Piano_Sonata_No._11_K._331_3rd_Movement_Rondo_alla_Turca.mxl"
+  },
+  {
+    "id": "mozart-twinkle-variations-k265",
+    "file": "mozart-twinkle-variations-k265.mxl",
+    "title": "12 Variations on \"Ah vous dirai-je, Maman\", K. 265",
+    "composer": "Wolfgang Amadeus Mozart",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/12_Variations_of_Twinkle_Twinkle_Little_Star.mxl"
+  },
+  {
+    "id": "mozart-lacrimosa-piano",
+    "file": "mozart-lacrimosa-piano.mxl",
+    "title": "Lacrimosa, from the Requiem (piano arrangement)",
+    "composer": "Wolfgang Amadeus Mozart",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Lacrimosa_-_Requiem.mxl"
+  },
+  {
+    "id": "chopin-prelude-op28-4",
+    "file": "chopin-prelude-op28-4.mxl",
+    "title": "Prelude in E minor, Op. 28 No. 4",
+    "composer": "Frédéric Chopin",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Prlude_No._4_in_E_Minor_Op._28_-_Frdric_Chopin.mxl"
+  },
+  {
+    "id": "chopin-nocturne-op9-1",
+    "file": "chopin-nocturne-op9-1.mxl",
+    "title": "Nocturne in B-flat minor, Op. 9 No. 1",
+    "composer": "Frédéric Chopin",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Chopin_-_Nocturne_Op._9_No._1.mxl"
+  },
+  {
+    "id": "chopin-nocturne-op9-2",
+    "file": "chopin-nocturne-op9-2.mxl",
+    "title": "Nocturne in E-flat major, Op. 9 No. 2",
+    "composer": "Frédéric Chopin",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Chopin_-_Nocturne_Op_9_No_2_E_Flat_Major.mxl"
+  },
+  {
+    "id": "chopin-nocturne-op9-2-easy",
+    "file": "chopin-nocturne-op9-2-easy.mxl",
+    "title": "Nocturne in E-flat major, Op. 9 No. 2 (easy arrangement)",
+    "composer": "Frédéric Chopin",
+    "arranger": "Murilo Pedroza",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Nocturne_in_E-flat_Major_Op._9_No._2_Easy.mxl"
+  },
+  {
+    "id": "chopin-nocturne-c-sharp-minor",
+    "file": "chopin-nocturne-c-sharp-minor.mxl",
+    "title": "Nocturne in C-sharp minor, Op. posth.",
+    "composer": "Frédéric Chopin",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Nocturne_in_C_sharp_Minor.mxl"
+  },
+  {
+    "id": "chopin-waltz-op64-2",
+    "file": "chopin-waltz-op64-2.mxl",
+    "title": "Waltz in C-sharp minor, Op. 64 No. 2",
+    "composer": "Frédéric Chopin",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Waltz_Opus_64_No._2_in_C_Minor.mxl"
+  },
+  {
+    "id": "chopin-waltz-a-minor",
+    "file": "chopin-waltz-a-minor.mxl",
+    "title": "Waltz in A minor, B. 150",
+    "composer": "Frédéric Chopin",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Waltz_in_A_MinorChopin.mxl"
+  },
+  {
+    "id": "satie-gymnopedie-1",
+    "file": "satie-gymnopedie-1.mxl",
+    "title": "Gymnopédie No. 1",
+    "composer": "Erik Satie",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Gymnopdie_No._1__Satie.mxl"
+  },
+  {
+    "id": "debussy-clair-de-lune",
+    "file": "debussy-clair-de-lune.mxl",
+    "title": "Clair de lune, from Suite bergamasque",
+    "composer": "Claude Debussy",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Clair_de_lune_-_Claude_Debussy.mxl"
+  },
+  {
+    "id": "debussy-arabesque-1",
+    "file": "debussy-arabesque-1.mxl",
+    "title": "Arabesque No. 1 in E major",
+    "composer": "Claude Debussy",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Arabesque_L._66_No._1_in_E_Major.mxl"
+  },
+  {
+    "id": "tchaikovsky-swan-lake-theme",
+    "file": "tchaikovsky-swan-lake-theme.mxl",
+    "title": "Swan Lake, theme (piano arrangement)",
+    "composer": "Pyotr Ilyich Tchaikovsky",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Swan_Lake.mxl"
+  },
+  {
+    "id": "tchaikovsky-waltz-of-the-flowers",
+    "file": "tchaikovsky-waltz-of-the-flowers.mxl",
+    "title": "Waltz of the Flowers, from The Nutcracker (piano arrangement)",
+    "composer": "Pyotr Ilyich Tchaikovsky",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Waltz_of_the_Flowers.mxl"
+  },
+  {
+    "id": "tchaikovsky-sugar-plum-fairy",
+    "file": "tchaikovsky-sugar-plum-fairy.mxl",
+    "title": "Dance of the Sugar Plum Fairy, from The Nutcracker (piano arrangement)",
+    "composer": "Pyotr Ilyich Tchaikovsky",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Dance_of_the_sugar_plum_fairy.mxl"
+  },
+  {
+    "id": "joplin-the-entertainer",
+    "file": "joplin-the-entertainer.mxl",
+    "title": "The Entertainer",
+    "composer": "Scott Joplin",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/The_Entertainer_-_Scott_Joplin_-_1902.mxl"
+  },
+  {
+    "id": "joplin-maple-leaf-rag",
+    "file": "joplin-maple-leaf-rag.mxl",
+    "title": "Maple Leaf Rag",
+    "composer": "Scott Joplin",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Maple_Leaf_Rag_Scott_Joplin.mxl"
+  },
+  {
+    "id": "liszt-liebestraum-3",
+    "file": "liszt-liebestraum-3.mxl",
+    "title": "Liebestraum No. 3 in A-flat major",
+    "composer": "Franz Liszt",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Liebestraum_No._3_in_A_Major.mxl"
+  },
+  {
+    "id": "brahms-hungarian-dance-5",
+    "file": "brahms-hungarian-dance-5.mxl",
+    "title": "Hungarian Dance No. 5 in G minor (piano arrangement)",
+    "composer": "Johannes Brahms",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Hungarian_Dance_No_5_in_G_Minor.mxl"
+  },
+  {
+    "id": "schubert-ave-maria-piano",
+    "file": "schubert-ave-maria-piano.mxl",
+    "title": "Ave Maria, D. 839 (piano arrangement)",
+    "composer": "Franz Schubert",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Ave_Maria_D839_-_Schubert_-_Solo_Piano_Arrg..mxl"
+  },
+  {
+    "id": "pachelbel-canon-in-d",
+    "file": "pachelbel-canon-in-d.mxl",
+    "title": "Canon in D (piano arrangement)",
+    "composer": "Johann Pachelbel",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Canon_in_D.mxl"
+  },
+  {
+    "id": "pachelbel-canon-in-d-easy",
+    "file": "pachelbel-canon-in-d-easy.mxl",
+    "title": "Canon in D (easy arrangement)",
+    "composer": "Johann Pachelbel",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Canon_in_D_easy.mxl"
+  },
+  {
+    "id": "handel-halvorsen-passacaglia",
+    "file": "handel-halvorsen-passacaglia.mxl",
+    "title": "Passacaglia in G minor (piano arrangement)",
+    "composer": "George Frideric Handel",
+    "arranger": "Johan Halvorsen",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Passacaglia.mxl"
+  },
+  {
+    "id": "rimsky-korsakov-flight-of-the-bumblebee",
+    "file": "rimsky-korsakov-flight-of-the-bumblebee.mxl",
+    "title": "Flight of the Bumblebee (piano arrangement)",
+    "composer": "Nikolai Rimsky-Korsakov",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Flight_of_the_Bumblebee.mxl"
+  },
+  {
+    "id": "leontovych-carol-of-the-bells",
+    "file": "leontovych-carol-of-the-bells.mxl",
+    "title": "Carol of the Bells (piano arrangement)",
+    "composer": "Mykola Leontovych",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Carol_of_the_Bells.mxl"
+  },
+  {
+    "id": "leontovych-carol-of-the-bells-easy",
+    "file": "leontovych-carol-of-the-bells-easy.mxl",
+    "title": "Carol of the Bells (easy arrangement)",
+    "composer": "Mykola Leontovych",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Carol_of_the_Bells_easy_piano.mxl"
+  },
+  {
+    "id": "traditional-greensleeves-easy",
+    "file": "traditional-greensleeves-easy.mxl",
+    "title": "Greensleeves (easy arrangement)",
+    "composer": "Traditional",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Greensleeves_for_Piano_easy_and_beautiful.mxl"
+  },
+  {
+    "id": "traditional-happy-birthday",
+    "file": "traditional-happy-birthday.mxl",
+    "title": "Happy Birthday to You",
+    "composer": "Traditional",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Happy_Birthday_To_You_C_Major.mxl"
+  },
+  {
+    "id": "traditional-bella-ciao",
+    "file": "traditional-bella-ciao.mxl",
+    "title": "Bella ciao",
+    "composer": "Traditional",
+    "arranger": "",
+    "license": "Public domain, as stated for the whole collection by its source repository",
+    "source": "https://github.com/musetrainer/library/blob/master/scores/Bella_Ciao.mxl"
+  },
+  {
+    "id": "schumann-op68-01-melody",
+    "file": "schumann-op68-01-melody.mxl",
+    "title": "Melody, Op. 68 No. 1",
+    "composer": "Robert Schumann",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/5837129"
+  },
+  {
+    "id": "schumann-op68-03-humming-song",
+    "file": "schumann-op68-03-humming-song.mxl",
+    "title": "Humming Song, Op. 68 No. 3",
+    "composer": "Robert Schumann",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/5931641"
+  },
+  {
+    "id": "schumann-op68-05-little-piece",
+    "file": "schumann-op68-05-little-piece.mxl",
+    "title": "Little Piece, Op. 68 No. 5",
+    "composer": "Robert Schumann",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/5872697"
+  },
+  {
+    "id": "schumann-op68-06-poor-orphan",
+    "file": "schumann-op68-06-poor-orphan.mxl",
+    "title": "The Poor Orphan, Op. 68 No. 6",
+    "composer": "Robert Schumann",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/5891528"
+  },
+  {
+    "id": "schumann-op68-07-hunting-song",
+    "file": "schumann-op68-07-hunting-song.mxl",
+    "title": "Hunting Song, Op. 68 No. 7",
+    "composer": "Robert Schumann",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/5911122"
+  },
+  {
+    "id": "schumann-op68-08-wild-rider",
+    "file": "schumann-op68-08-wild-rider.mxl",
+    "title": "The Wild Rider, Op. 68 No. 8",
+    "composer": "Robert Schumann",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/6200587"
+  },
+  {
+    "id": "schumann-op68-10-happy-farmer",
+    "file": "schumann-op68-10-happy-farmer.mxl",
+    "title": "The Happy Farmer, Op. 68 No. 10",
+    "composer": "Robert Schumann",
+    "arranger": "",
+    "license": "Public domain, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/948631"
+  },
+  {
+    "id": "schumann-op68-11-sicilienne",
+    "file": "schumann-op68-11-sicilienne.mxl",
+    "title": "Sicilienne, Op. 68 No. 11",
+    "composer": "Robert Schumann",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/5930799"
+  },
+  {
+    "id": "schumann-op68-16-first-loss",
+    "file": "schumann-op68-16-first-loss.mxl",
+    "title": "First Loss, Op. 68 No. 16",
+    "composer": "Robert Schumann",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/5945395"
+  },
+  {
+    "id": "schumann-op68-17-little-morning-wanderer",
+    "file": "schumann-op68-17-little-morning-wanderer.mxl",
+    "title": "Little Morning Wanderer, Op. 68 No. 17",
+    "composer": "Robert Schumann",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/5953762"
+  },
+  {
+    "id": "schumann-op68-18-reapers-song",
+    "file": "schumann-op68-18-reapers-song.mxl",
+    "title": "Reaper's Song, Op. 68 No. 18",
+    "composer": "Robert Schumann",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/5962047"
+  },
+  {
+    "id": "schumann-op68-19-little-romance",
+    "file": "schumann-op68-19-little-romance.mxl",
+    "title": "Little Romance, Op. 68 No. 19",
+    "composer": "Robert Schumann",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/5971576"
+  },
+  {
+    "id": "czerny-op821-01",
+    "file": "czerny-op821-01.mxl",
+    "title": "160 Eight-Measure Exercises, Op. 821 No. 1",
+    "composer": "Carl Czerny",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/6354951"
+  },
+  {
+    "id": "czerny-op821-02",
+    "file": "czerny-op821-02.mxl",
+    "title": "160 Eight-Measure Exercises, Op. 821 No. 2",
+    "composer": "Carl Czerny",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/6354991"
+  },
+  {
+    "id": "czerny-op821-04",
+    "file": "czerny-op821-04.mxl",
+    "title": "160 Eight-Measure Exercises, Op. 821 No. 4",
+    "composer": "Carl Czerny",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/6356615"
+  },
+  {
+    "id": "czerny-op821-05",
+    "file": "czerny-op821-05.mxl",
+    "title": "160 Eight-Measure Exercises, Op. 821 No. 5",
+    "composer": "Carl Czerny",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/6364664"
+  },
+  {
+    "id": "czerny-op821-07",
+    "file": "czerny-op821-07.mxl",
+    "title": "160 Eight-Measure Exercises, Op. 821 No. 7",
+    "composer": "Carl Czerny",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/6371362"
+  },
+  {
+    "id": "czerny-op821-08",
+    "file": "czerny-op821-08.mxl",
+    "title": "160 Eight-Measure Exercises, Op. 821 No. 8",
+    "composer": "Carl Czerny",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/6379830"
+  },
+  {
+    "id": "czerny-op821-09",
+    "file": "czerny-op821-09.mxl",
+    "title": "160 Eight-Measure Exercises, Op. 821 No. 9",
+    "composer": "Carl Czerny",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/6390256"
+  },
+  {
+    "id": "czerny-op139-01",
+    "file": "czerny-op139-01.mxl",
+    "title": "100 Progressive Studies, Op. 139 No. 1",
+    "composer": "Carl Czerny",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/5655842"
+  },
+  {
+    "id": "czerny-op139-02",
+    "file": "czerny-op139-02.mxl",
+    "title": "100 Progressive Studies, Op. 139 No. 2",
+    "composer": "Carl Czerny",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/5655877"
+  },
+  {
+    "id": "czerny-op599-63",
+    "file": "czerny-op599-63.mxl",
+    "title": "Practical Method for Beginners, Op. 599 No. 63",
+    "composer": "Carl Czerny",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/6080531"
+  },
+  {
+    "id": "burgmuller-op100-02-arabesque",
+    "file": "burgmuller-op100-02-arabesque.mxl",
+    "title": "Arabesque, Op. 100 No. 2",
+    "composer": "Friedrich Burgmüller",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/5849868"
+  },
+  {
+    "id": "burgmuller-op100-03-pastorale",
+    "file": "burgmuller-op100-03-pastorale.mxl",
+    "title": "Pastorale, Op. 100 No. 3",
+    "composer": "Friedrich Burgmüller",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/6403205"
+  },
+  {
+    "id": "burgmuller-op100-07-clear-stream",
+    "file": "burgmuller-op100-07-clear-stream.mxl",
+    "title": "The Clear Stream, Op. 100 No. 7",
+    "composer": "Friedrich Burgmüller",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/6344453"
+  },
+  {
+    "id": "kuhlau-sonatina-op20-1-allegro",
+    "file": "kuhlau-sonatina-op20-1-allegro.mxl",
+    "title": "Sonatina in C major, Op. 20 No. 1, first movement",
+    "composer": "Friedrich Kuhlau",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/6091038"
+  },
+  {
+    "id": "diabelli-sonatina-op168-1-allegro",
+    "file": "diabelli-sonatina-op168-1-allegro.mxl",
+    "title": "Sonatina in F major, Op. 168 No. 1, first movement",
+    "composer": "Anton Diabelli",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/6334153"
+  },
+  {
+    "id": "duvernoy-op176-01",
+    "file": "duvernoy-op176-01.mxl",
+    "title": "Elementary Studies, Op. 176 No. 1",
+    "composer": "Jean-Baptiste Duvernoy",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/144446"
+  },
+  {
+    "id": "duvernoy-op176-02",
+    "file": "duvernoy-op176-02.mxl",
+    "title": "Elementary Studies, Op. 176 No. 2",
+    "composer": "Jean-Baptiste Duvernoy",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/149033"
+  },
+  {
+    "id": "duvernoy-op176-03",
+    "file": "duvernoy-op176-03.mxl",
+    "title": "Elementary Studies, Op. 176 No. 3",
+    "composer": "Jean-Baptiste Duvernoy",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/154426"
+  },
+  {
+    "id": "duvernoy-op176-06",
+    "file": "duvernoy-op176-06.mxl",
+    "title": "Elementary Studies, Op. 176 No. 6",
+    "composer": "Jean-Baptiste Duvernoy",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/1691766"
+  },
+  {
+    "id": "lemoine-op37-04",
+    "file": "lemoine-op37-04.mxl",
+    "title": "Études enfantines, Op. 37 No. 4",
+    "composer": "Henry Lemoine",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/6187835"
+  },
+  {
+    "id": "streabbog-la-violette",
+    "file": "streabbog-la-violette.mxl",
+    "title": "La Violette, Op. 99 No. 1",
+    "composer": "Louis Streabbog",
+    "arranger": "",
+    "license": "Public domain, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/1121166"
+  },
+  {
+    "id": "spindler-song-without-words",
+    "file": "spindler-song-without-words.mxl",
+    "title": "Song Without Words",
+    "composer": "Fritz Spindler",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/3969921"
+  },
+  {
+    "id": "latour-sonatina-in-c",
+    "file": "latour-sonatina-in-c.mxl",
+    "title": "Sonatina in C major",
+    "composer": "Theodore Latour",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/26973"
+  },
+  {
+    "id": "attwood-sonatina-in-g",
+    "file": "attwood-sonatina-in-g.mxl",
+    "title": "Sonatina in G major",
+    "composer": "Thomas Attwood",
+    "arranger": "",
+    "license": "Public domain, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/259561"
+  },
+  {
+    "id": "beethoven-sonatina-in-g-anh5",
+    "file": "beethoven-sonatina-in-g-anh5.mxl",
+    "title": "Sonatina in G major, Anh. 5 No. 1",
+    "composer": "Ludwig van Beethoven",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/5907036"
+  },
+  {
+    "id": "beethoven-sonatina-in-f-anh5",
+    "file": "beethoven-sonatina-in-f-anh5.mxl",
+    "title": "Sonatina in F major, Anh. 5 No. 2",
+    "composer": "Ludwig van Beethoven",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/1635126"
+  },
+  {
+    "id": "bach-minuet-in-d-minor-anh-132",
+    "file": "bach-minuet-in-d-minor-anh-132.mxl",
+    "title": "Minuet in D minor, BWV Anh. 132",
+    "composer": "Johann Sebastian Bach (attr.)",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/4355521"
+  },
+  {
+    "id": "bach-march-in-d-anh-122",
+    "file": "bach-march-in-d-anh-122.mxl",
+    "title": "March in D major, BWV Anh. 122",
+    "composer": "Carl Philipp Emanuel Bach",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/5841493"
+  },
+  {
+    "id": "bach-minuet-in-g-minor-anh-115",
+    "file": "bach-minuet-in-g-minor-anh-115.mxl",
+    "title": "Minuet in G minor, BWV Anh. 115",
+    "composer": "Christian Petzold (attr. J. S. Bach)",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/5836081"
+  },
+  {
+    "id": "bach-little-prelude-bwv-939",
+    "file": "bach-little-prelude-bwv-939.mxl",
+    "title": "Little Prelude in C major, BWV 939",
+    "composer": "Johann Sebastian Bach",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/131298"
+  },
+  {
+    "id": "bach-little-prelude-bwv-924",
+    "file": "bach-little-prelude-bwv-924.mxl",
+    "title": "Little Prelude in C major, BWV 924",
+    "composer": "Johann Sebastian Bach",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/6218623"
+  },
+  {
+    "id": "bach-little-prelude-bwv-935",
+    "file": "bach-little-prelude-bwv-935.mxl",
+    "title": "Little Prelude in D minor, BWV 935",
+    "composer": "Johann Sebastian Bach",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/6356464"
+  },
+  {
+    "id": "bach-invention-4-bwv-775",
+    "file": "bach-invention-4-bwv-775.mxl",
+    "title": "Invention No. 4 in D minor, BWV 775",
+    "composer": "Johann Sebastian Bach",
+    "arranger": "",
+    "license": "Public domain, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/158775"
+  },
+  {
+    "id": "mozart-minuet-in-f-k2",
+    "file": "mozart-minuet-in-f-k2.mxl",
+    "title": "Minuet in F major, K. 2",
+    "composer": "Wolfgang Amadeus Mozart",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/58882"
+  },
+  {
+    "id": "mozart-minuet-in-g-k1e",
+    "file": "mozart-minuet-in-g-k1e.mxl",
+    "title": "Minuet in G major, K. 1e",
+    "composer": "Wolfgang Amadeus Mozart",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/5847376"
+  },
+  {
+    "id": "mozart-minuet-in-c-k1f",
+    "file": "mozart-minuet-in-c-k1f.mxl",
+    "title": "Minuet in C major, K. 1f",
+    "composer": "Wolfgang Amadeus Mozart",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/5930179"
+  },
+  {
+    "id": "mozart-minuet-in-f-k5",
+    "file": "mozart-minuet-in-f-k5.mxl",
+    "title": "Minuet in F major, K. 5",
+    "composer": "Wolfgang Amadeus Mozart",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/5931431"
+  },
+  {
+    "id": "mozart-allegro-in-b-flat-k3",
+    "file": "mozart-allegro-in-b-flat-k3.mxl",
+    "title": "Allegro in B-flat major, K. 3",
+    "composer": "Wolfgang Amadeus Mozart",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/5930203"
+  },
+  {
+    "id": "haydn-minuet-in-a-hob-ix-8-6",
+    "file": "haydn-minuet-in-a-hob-ix-8-6.mxl",
+    "title": "Minuet in A major, Hob. IX:8 No. 6",
+    "composer": "Joseph Haydn",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/5491192"
+  },
+  {
+    "id": "tchaikovsky-op39-08-waltz",
+    "file": "tchaikovsky-op39-08-waltz.mxl",
+    "title": "Waltz, from Children's Album, Op. 39 No. 8",
+    "composer": "Pyotr Ilyich Tchaikovsky",
+    "arranger": "",
+    "license": "Public domain, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/912266"
+  },
+  {
+    "id": "tchaikovsky-op39-05-wooden-soldiers",
+    "file": "tchaikovsky-op39-05-wooden-soldiers.mxl",
+    "title": "March of the Wooden Soldiers, from Children's Album, Op. 39 No. 5",
+    "composer": "Pyotr Ilyich Tchaikovsky",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/444356"
+  },
+  {
+    "id": "grieg-op12-01-arietta",
+    "file": "grieg-op12-01-arietta.mxl",
+    "title": "Arietta, Op. 12 No. 1",
+    "composer": "Edvard Grieg",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/5595942"
+  },
+  {
+    "id": "grieg-op12-05-folk-melody",
+    "file": "grieg-op12-05-folk-melody.mxl",
+    "title": "Folk Melody, Op. 12 No. 5",
+    "composer": "Edvard Grieg",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/5852102"
+  },
+  {
+    "id": "chopin-prelude-op28-7",
+    "file": "chopin-prelude-op28-7.mxl",
+    "title": "Prelude in A major, Op. 28 No. 7",
+    "composer": "Frédéric Chopin",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/6264321"
+  },
+  {
+    "id": "chopin-prelude-op28-20",
+    "file": "chopin-prelude-op28-20.mxl",
+    "title": "Prelude in C minor, Op. 28 No. 20",
+    "composer": "Frédéric Chopin",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/1098156"
+  },
+  {
+    "id": "satie-gnossienne-1",
+    "file": "satie-gnossienne-1.mxl",
+    "title": "Gnossienne No. 1",
+    "composer": "Erik Satie",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/5179301"
+  }
+]

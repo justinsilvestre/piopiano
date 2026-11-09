@@ -1,0 +1,280 @@
+module SightReading.AnalysisTest exposing (suite)
+
+import Expect
+import Json.Decode as Decode
+import Json.Encode as Encode
+import MeasureFixtures exposing (Bar, chords, measuresOf, stepsOf, withFifths, withTime)
+import Score.Key as Key
+import Score.KeyFinding as KeyFinding
+import Score.KeySignature exposing (Mode(..))
+import Score.Step exposing (Step)
+import SightReading.Analysis as Analysis exposing (Analysis)
+import SightReading.Segment as Segment exposing (Segment)
+import Test exposing (Test, describe, test)
+
+
+suite : Test
+suite =
+    describe "SightReading.Analysis"
+        [ analyseTests
+        , turnTests
+        , measurementTests
+        , fitTests
+        , currentTests
+        , codecTests
+        ]
+
+
+analyseTests : Test
+analyseTests =
+    describe "analyse"
+        [ test "attaches the ids the detector returns to every candidate" <|
+            \_ ->
+                analysed (\_ -> [ "fixed" ]) fourMeasures
+                    |> .candidates
+                    |> List.map .patternIds
+                    |> Expect.equal [ [ "fixed" ] ]
+        , test "gives the detector the steps of the candidate's measures" <|
+            \_ ->
+                analysed (\steps -> [ String.fromInt (List.length steps) ]) fourMeasures
+                    |> .candidates
+                    |> List.map .patternIds
+                    |> Expect.equal [ [ "16" ] ]
+        , test "records the piece id" <|
+            \_ ->
+                analysed (\_ -> []) fourMeasures
+                    |> .pieceId
+                    |> Expect.equal "piece-1"
+        , test "records the current analyser version" <|
+            \_ ->
+                analysed (\_ -> []) fourMeasures
+                    |> .analyserVersion
+                    |> Expect.equal Analysis.version
+        ]
+
+
+turnTests : Test
+turnTests =
+    describe "begin and continue, for a long piece"
+        [ test "take more than one turn" <|
+            \_ ->
+                inTurns longPiece
+                    |> Tuple.first
+                    |> Expect.greaterThan 1
+        , test "end with the same analysis as analyse" <|
+            \_ ->
+                inTurns longPiece
+                    |> Tuple.second
+                    |> Expect.equal (analysed (\steps -> [ String.fromInt (List.length steps) ]) longPiece)
+        ]
+
+
+{-| Analyses a piece a turn at a time, counting the turns.
+-}
+inTurns : List Bar -> ( Int, Analysis )
+inTurns bars =
+    continueCounting 1 (Analysis.begin "piece-1" (measuresOf bars) (stepsOf bars))
+
+
+continueCounting : Int -> Analysis.Analysing -> ( Int, Analysis )
+continueCounting turns analysing =
+    case Analysis.continue (\steps -> [ String.fromInt (List.length steps) ]) analysing of
+        Analysis.Unfinished next ->
+            continueCounting (turns + 1) next
+
+        Analysis.Finished analysis ->
+            ( turns, analysis )
+
+
+longPiece : List Bar
+longPiece =
+    List.repeat 128 running
+
+
+measurementTests : Test
+measurementTests =
+    describe "analyse measures each candidate"
+        [ test "taking the time signature at its first step" <|
+            \_ ->
+                firstCandidate (List.repeat 4 (withTime 3 4 waltz))
+                    |> Maybe.map .timeSignature
+                    |> Expect.equal (Just { beats = 3, beatType = 4 })
+        , test "taking the key signature at its first step" <|
+            \_ ->
+                firstCandidate (List.map (withFifths 1) fourMeasures)
+                    |> Maybe.map .fifths
+                    |> Expect.equal (Just 1)
+        , test "working out the key from its notes" <|
+            \_ ->
+                firstCandidate fourMeasures
+                    |> Maybe.map .key
+                    |> Expect.equal (Just (KeyFinding.ofSteps (stepsOf fourMeasures)))
+        , test "counting the most notes the right hand strikes together" <|
+            \_ ->
+                firstCandidate (List.repeat 4 thirds)
+                    |> Maybe.map .maxNotesRight
+                    |> Expect.equal (Just 2)
+        , test "counting the most notes the left hand strikes together" <|
+            \_ ->
+                firstCandidate (List.repeat 4 thirds)
+                    |> Maybe.map .maxNotesLeft
+                    |> Expect.equal (Just 1)
+        , test "taking the tempo at its first step" <|
+            \_ ->
+                firstCandidate fourMeasures
+                    |> Maybe.map .tempoBpm
+                    |> Expect.equal (Just 120)
+        ]
+
+
+fitTests : Test
+fitTests =
+    describe "fit"
+        [ test "counts the candidate's measures" <|
+            \_ ->
+                firstCandidate fourMeasures
+                    |> Maybe.map (Analysis.fit >> .measures)
+                    |> Expect.equal (Just 4)
+        , test "takes the mode from the key worked out" <|
+            \_ ->
+                firstCandidate fourMeasures
+                    |> Maybe.map (\candidate -> Analysis.fit { candidate | key = Just (Key.fromSignature Minor 0) })
+                    |> Maybe.map .mode
+                    |> Expect.equal (Just (Just Minor))
+        , test "takes the most notes struck together by either hand" <|
+            \_ ->
+                firstCandidate (List.repeat 4 thirds)
+                    |> Maybe.map (Analysis.fit >> .maxNotesPerHand)
+                    |> Expect.equal (Just 2)
+        ]
+
+
+currentTests : Test
+currentTests =
+    describe "isCurrent"
+        [ test "is true for an analysis made by the current version" <|
+            \_ ->
+                analysed (\_ -> []) fourMeasures
+                    |> Analysis.isCurrent
+                    |> Expect.equal True
+        , test "is false for an analysis made by another version" <|
+            \_ ->
+                analysed (\_ -> []) fourMeasures
+                    |> (\analysis -> { analysis | analyserVersion = Analysis.version - 1 })
+                    |> Analysis.isCurrent
+                    |> Expect.equal False
+        ]
+
+
+codecTests : Test
+codecTests =
+    describe "codec"
+        [ test "round-trips an analysis" <|
+            \_ ->
+                analysed (\_ -> [ "fixed" ]) fourMeasures
+                    |> roundTrip Analysis.encode Analysis.decoder
+                    |> Expect.equal (Ok (analysed (\_ -> [ "fixed" ]) fourMeasures))
+        , test "round-trips a candidate with a key" <|
+            \_ ->
+                analysed (\_ -> []) fourMeasures
+                    |> withKey
+                    |> roundTrip Analysis.encode Analysis.decoder
+                    |> Expect.equal (Ok (withKey (analysed (\_ -> []) fourMeasures)))
+        , test "decodes a first-version analysis as not current" <|
+            \_ ->
+                Decode.decodeValue Analysis.decoder firstVersionAnalysis
+                    |> Result.map Analysis.isCurrent
+                    |> Expect.equal (Ok False)
+        , test "decodes a second-version analysis as not current" <|
+            \_ ->
+                Decode.decodeValue Analysis.decoder secondVersionAnalysis
+                    |> Result.map Analysis.isCurrent
+                    |> Expect.equal (Ok False)
+        , test "round-trips a segment whose hands do not play" <|
+            \_ ->
+                { silentSegment | rightRange = Nothing, leftRange = Nothing }
+                    |> roundTrip Segment.encode Segment.decoder
+                    |> Expect.equal (Ok { silentSegment | rightRange = Nothing, leftRange = Nothing })
+        , test "round-trips a segment with ranges" <|
+            \_ ->
+                { silentSegment | rightRange = Just ( 60, 72 ), leftRange = Just ( 40, 55 ) }
+                    |> roundTrip Segment.encode Segment.decoder
+                    |> Expect.equal (Ok { silentSegment | rightRange = Just ( 60, 72 ), leftRange = Just ( 40, 55 ) })
+        ]
+
+
+withKey : Analysis -> Analysis
+withKey analysis =
+    { analysis | candidates = List.map (\candidate -> { candidate | key = Just (Key.fromSignature Major -2) }) analysis.candidates }
+
+
+firstVersionAnalysis : Encode.Value
+firstVersionAnalysis =
+    Encode.object
+        [ ( "pieceId", Encode.string "piece-1" )
+        , ( "analyserVersion", Encode.int 1 )
+        , ( "candidates", Encode.list identity [ Encode.object [ ( "segment", Segment.encode silentSegment ), ( "patternIds", Encode.list Encode.string [] ) ] ] )
+        ]
+
+
+{-| An analysis stored by the second version, which counted chord sizes for both hands together.
+-}
+secondVersionAnalysis : Encode.Value
+secondVersionAnalysis =
+    Encode.object
+        [ ( "pieceId", Encode.string "piece-1" )
+        , ( "analyserVersion", Encode.int 2 )
+        , ( "candidates"
+          , Encode.list identity
+                [ Encode.object
+                    [ ( "segment", Segment.encode silentSegment )
+                    , ( "patternIds", Encode.list Encode.string [] )
+                    , ( "timeSignature", Encode.object [ ( "beats", Encode.int 4 ), ( "beatType", Encode.int 4 ) ] )
+                    , ( "fifths", Encode.int 0 )
+                    , ( "key", Encode.null )
+                    , ( "maxNotesPerHand", Encode.int 2 )
+                    , ( "tempoBpm", Encode.int 100 )
+                    ]
+                ]
+          )
+        ]
+
+
+firstCandidate : List Bar -> Maybe Analysis.Candidate
+firstCandidate bars =
+    List.head (analysed (\_ -> []) bars).candidates
+
+
+roundTrip : (a -> Decode.Value) -> Decode.Decoder a -> a -> Result Decode.Error a
+roundTrip encode decoder value =
+    Decode.decodeValue decoder (encode value)
+
+
+silentSegment : Segment
+silentSegment =
+    { firstMeasure = 0, lastMeasure = 3, hasPickup = False, rightRange = Nothing, leftRange = Nothing, longestLeap = 0, notesPerMeasure = 0, closure = 0.5 }
+
+
+analysed : (List Step -> List String) -> List Bar -> Analysis
+analysed detector bars =
+    Analysis.analyse detector "piece-1" (measuresOf bars) (stepsOf bars)
+
+
+fourMeasures : List Bar
+fourMeasures =
+    List.repeat 4 running
+
+
+running : Bar
+running =
+    chords [ ( ( 0, 1 ), [ 64 ], [ 48 ] ), ( ( 1, 1 ), [ 65 ], [ 48 ] ), ( ( 2, 1 ), [ 67 ], [ 48 ] ), ( ( 3, 1 ), [ 65 ], [ 48 ] ) ]
+
+
+waltz : Bar
+waltz =
+    chords [ ( ( 0, 1 ), [ 64 ], [ 48 ] ), ( ( 1, 1 ), [ 65 ], [ 48 ] ), ( ( 2, 1 ), [ 67 ], [ 48 ] ) ]
+
+
+thirds : Bar
+thirds =
+    chords [ ( ( 0, 1 ), [ 64, 67 ], [ 48 ] ), ( ( 1, 1 ), [ 65 ], [ 48 ] ), ( ( 2, 1 ), [ 67 ], [ 48 ] ), ( ( 3, 1 ), [ 65 ], [ 48 ] ) ]

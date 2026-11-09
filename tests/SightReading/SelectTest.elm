@@ -1,0 +1,564 @@
+module SightReading.SelectTest exposing (suite)
+
+import Expect
+import Random
+import Score.Hand exposing (Hand(..))
+import Score.Key as Key
+import Score.KeySignature exposing (Mode(..))
+import SightReading
+import SightReading.Exercise exposing (Adaptation(..), Exercise)
+import SightReading.ExerciseAttempt as ExerciseAttempt exposing (ExerciseAttempt)
+import SightReading.Level as Level
+import SightReading.Select as Select exposing (Context, Role(..), Slot, Source)
+import Test exposing (Test, describe, test)
+import Time
+
+
+suite : Test
+suite =
+    describe "SightReading.Select"
+        [ adaptationTests
+        , tempoTests
+        , exclusionTests
+        , roleTests
+        , varietyTests
+        , levelCheckTests
+        , singleTests
+        , test "rolePatternId names the pattern a stretch is chosen for" <|
+            \_ ->
+                Select.rolePatternId (Stretch "ties")
+                    |> Expect.equal (Just "ties")
+        , test "remainingToday counts down the daily goal by today's counted attempts" <|
+            \_ ->
+                { emptyContext | attempts = [ attemptOn "old" 0 [], attemptOn "old" 0 [], asRepeat (attemptOn "old" 0 []), attemptOn "old" 1 [] ] }
+                    |> Select.remainingToday
+                    |> Expect.equal 3
+        ]
+
+
+
+-- FIXTURES
+
+
+basics : List String
+basics =
+    [ "key-no-sharps-or-flats", "time-4-4", "quarter-notes" ]
+
+
+{-| An own source in the right hand within a fifth, four measures of 4/4 at 100 quarter notes per minute, in the major key of the given signature.
+-}
+source : String -> String -> Int -> List String -> ( Int, Int ) -> Source
+source pieceId composer fifths patternIds ( first, last ) =
+    { pieceId = pieceId
+    , composer = composer
+    , isBuiltIn = False
+    , candidate =
+        { segment = { firstMeasure = first, lastMeasure = last, hasPickup = False, rightRange = Just ( 60, 67 ), leftRange = Nothing, longestLeap = 2, notesPerMeasure = 4, closure = 1 }
+        , patternIds = patternIds
+        , timeSignature = { beats = 4, beatType = 4 }
+        , fifths = fifths
+        , key = Just (Key.fromSignature Major fifths)
+        , maxNotesRight = 1
+        , maxNotesLeft = 0
+        , tempoBpm = 100
+        }
+    }
+
+
+plain : String -> Source
+plain pieceId =
+    source pieceId ("composer of " ++ pieceId) 0 basics ( 0, 3 )
+
+
+with : List String -> String -> Source
+with added pieceId =
+    source pieceId ("composer of " ++ pieceId) 0 (basics ++ added) ( 0, 3 )
+
+
+builtIn : Source -> Source
+builtIn given =
+    { given | isBuiltIn = True }
+
+
+inMinor : Source -> Source
+inMinor given =
+    let
+        candidate =
+            given.candidate
+    in
+    { given | candidate = { candidate | key = Just (Key.fromSignature Minor candidate.fifths) } }
+
+
+{-| Gives the left hand chords of three notes.
+-}
+withLeftChords : Source -> Source
+withLeftChords given =
+    let
+        candidate =
+            given.candidate
+    in
+    { given | candidate = { candidate | maxNotesLeft = 3 } }
+
+
+withHands : ( Int, Int ) -> ( Int, Int ) -> Source -> Source
+withHands right left given =
+    let
+        candidate =
+            given.candidate
+
+        segment =
+            candidate.segment
+    in
+    { given | candidate = { candidate | segment = { segment | rightRange = Just right, leftRange = Just left } } }
+
+
+now : Time.Posix
+now =
+    Time.millisToPosix (100 * dayMillis + dayMillis // 2)
+
+
+dayMillis : Int
+dayMillis =
+    24 * 60 * 60 * 1000
+
+
+daysAgo : Int -> Time.Posix
+daysAgo days =
+    Time.millisToPosix (Time.posixToMillis now - days * dayMillis)
+
+
+emptyContext : Context
+emptyContext =
+    { sightReading = SightReading.default
+    , sources = []
+    , exercises = [ history ]
+    , attempts = []
+    , now = now
+    , zone = Time.utc
+    }
+
+
+contextOf : List Source -> Context
+contextOf sources =
+    { emptyContext | sources = sources }
+
+
+withGoal : Int -> Context -> Context
+withGoal goal context =
+    let
+        sightReading =
+            context.sightReading
+    in
+    { context | sightReading = { sightReading | dailyGoal = goal } }
+
+
+atLevel : Int -> Context -> Context
+atLevel level context =
+    let
+        sightReading =
+            context.sightReading
+    in
+    { context | sightReading = { sightReading | level = level } }
+
+
+{-| An old exercise from a piece that is not a source, which the attempts that set up standings refer to.
+-}
+history : Exercise
+history =
+    exerciseOf "old" (plain "elsewhere") [] 90
+
+
+exerciseOf : String -> Source -> List Adaptation -> Int -> Exercise
+exerciseOf id given adaptations days =
+    { id = id
+    , pieceId = given.pieceId
+    , firstMeasure = given.candidate.segment.firstMeasure
+    , lastMeasure = given.candidate.segment.lastMeasure
+    , adaptations = adaptations
+    , level = 1
+    , patternIds = given.candidate.patternIds
+    , tempoBpm = 72
+    , musicXml = ""
+    , createdAt = daysAgo days
+    }
+
+
+attemptOn : String -> Int -> List ( String, Float ) -> ExerciseAttempt
+attemptOn exerciseId days shares =
+    { id = exerciseId ++ String.fromInt days
+    , exerciseId = exerciseId
+    , kind = ExerciseAttempt.Daily
+    , notes = 1
+    , timing = 1
+    , flow = 1
+    , patternResults = List.map (\( patternId, share ) -> { patternId = patternId, correct = round (share * 10), total = 10 }) shares
+    , tempoBpm = 72
+    , startedAt = daysAgo days
+    , durationMs = 1000
+    }
+
+
+asRepeat : ExerciseAttempt -> ExerciseAttempt
+asRepeat attempt =
+    { attempt | kind = ExerciseAttempt.Repeat }
+
+
+{-| Attempts, long ago, that leave the first patterns read well and the second being worked on.
+-}
+standingsOf : List String -> List String -> List ExerciseAttempt
+standingsOf readWell workedOn =
+    List.map (\days -> attemptOn "old" (60 + days) (List.map (\id -> ( id, 1 )) readWell ++ List.map (\id -> ( id, 0.5 )) workedOn)) [ 1, 2, 3 ]
+
+
+withStandings : List String -> List String -> Context -> Context
+withStandings readWell workedOn context =
+    { context | attempts = standingsOf readWell workedOn }
+
+
+seed : Random.Seed
+seed =
+    Random.initialSeed 42
+
+
+daily : Context -> List Slot
+daily context =
+    Tuple.first (Select.dailySet context seed)
+
+
+extra : Context -> Maybe Slot
+extra context =
+    Tuple.first (Select.extraExercise context seed)
+
+
+pieceIds : List Slot -> List String
+pieceIds =
+    List.map (.source >> .pieceId)
+
+
+hasConsecutive : List a -> Bool
+hasConsecutive values =
+    List.map2 (==) values (List.drop 1 values) |> List.any identity
+
+
+
+-- TESTS
+
+
+adaptationTests : Test
+adaptationTests =
+    describe "fitting a source to the level"
+        [ test "keeps a source that fits intact" <|
+            \_ ->
+                extra (contextOf [ plain "a" ])
+                    |> Maybe.map .adaptations
+                    |> Expect.equal (Just [])
+        , test "transposes a source in a key the level lacks by the smallest move" <|
+            \_ ->
+                extra (contextOf [ source "a" "x" 4 [ "key-four-sharps", "time-4-4" ] ( 0, 3 ) ])
+                    |> Maybe.map .adaptations
+                    |> Expect.equal (Just [ Transposed { semitones = 1, targetFifths = -1 } ])
+        , test "swaps the key-signature pattern for the target key's" <|
+            \_ ->
+                extra (contextOf [ source "a" "x" 2 [ "key-two-sharps", "time-4-4" ] ( 0, 3 ) ])
+                    |> Maybe.map .patternIds
+                    |> Expect.equal (Just [ "key-no-sharps-or-flats", "time-4-4" ])
+        , test "transposes a minor source into a minor key" <|
+            \_ ->
+                extra (contextOf [ inMinor (source "a" "x" 1 [ "key-one-sharp", "time-4-4" ] ( 0, 3 )) ])
+                    |> Maybe.map .adaptations
+                    |> Expect.equal (Just [ Transposed { semitones = -2, targetFifths = -1 } ])
+        , test "keeps one hand at Level 1 when the hands play together" <|
+            \_ ->
+                extra (contextOf [ withHands ( 62, 66 ) ( 48, 52 ) (with [ "hands-together" ] "a") ])
+                    |> Maybe.map .adaptations
+                    |> Expect.equal (Just [ OneHand RightHand ])
+        , test "prefers the hand that stays in a five-finger position" <|
+            \_ ->
+                extra (contextOf [ withHands ( 62, 74 ) ( 48, 55 ) (with [ "hands-together" ] "a") ])
+                    |> Maybe.map .adaptations
+                    |> Expect.equal (Just [ OneHand LeftHand ])
+        , test "keeps a right hand that starts on middle C" <|
+            \_ ->
+                extra (contextOf [ withHands ( 60, 64 ) ( 48, 52 ) (with [ "hands-together" ] "a") ])
+                    |> Maybe.map .adaptations
+                    |> Expect.equal (Just [ OneHand RightHand ])
+        , test "counts the A above the treble staff in the right hand as needing leger lines" <|
+            \_ ->
+                extra (contextOf [ withHands ( 76, 81 ) ( 48, 52 ) (with [ "hands-together" ] "a") ])
+                    |> Maybe.map .adaptations
+                    |> Expect.equal (Just [ OneHand LeftHand ])
+        , test "counts the E below the bass staff in the left hand as needing leger lines" <|
+            \_ ->
+                extra (contextOf [ withHands ( 62, 74 ) ( 40, 45 ) (with [ "hands-together" ] "a") ])
+                    |> Maybe.map .adaptations
+                    |> Expect.equal Nothing
+        , test "keeps the melody hand at Level 1 when the other hand plays chords" <|
+            \_ ->
+                extra (contextOf [ withLeftChords (withHands ( 62, 66 ) ( 48, 52 ) (plain "a")) ])
+                    |> Maybe.map .adaptations
+                    |> Expect.equal (Just [ OneHand RightHand ])
+        , test "transposes and keeps one hand when both are needed" <|
+            \_ ->
+                extra (contextOf [ withHands ( 62, 66 ) ( 48, 52 ) (source "a" "x" 2 [ "key-two-sharps", "hands-together" ] ( 0, 3 )) ])
+                    |> Maybe.map .adaptations
+                    |> Expect.equal (Just [ Transposed { semitones = -2, targetFifths = 0 }, OneHand RightHand ])
+        , test "skips a source that nothing makes fit" <|
+            \_ ->
+                extra (contextOf [ with [ "sixteenth-notes" ] "a" ])
+                    |> Expect.equal Nothing
+        ]
+
+
+tempoTests : Test
+tempoTests =
+    describe "the tempo of a slot"
+        [ test "is brought into the level's band" <|
+            \_ ->
+                extra (contextOf [ plain "a" ])
+                    |> Maybe.map .tempoBpm
+                    |> Expect.equal (Just (Level.tempoFor 1 100))
+        , test "is the written tempo when the user prefers it" <|
+            \_ ->
+                let
+                    context =
+                        contextOf [ plain "a" ]
+
+                    sightReading =
+                        context.sightReading
+                in
+                extra { context | sightReading = { sightReading | tempoPreference = SightReading.AsWritten } }
+                    |> Maybe.map .tempoBpm
+                    |> Expect.equal (Just 100)
+        ]
+
+
+exclusionTests : Test
+exclusionTests =
+    describe "excluding sources"
+        [ test "leaves out a segment used in the last four weeks" <|
+            \_ ->
+                extra { emptyContext | sources = [ plain "a" ], exercises = [ exerciseOf "e" (plain "a") [] 27 ] }
+                    |> Expect.equal Nothing
+        , test "allows a segment used more than four weeks ago" <|
+            \_ ->
+                extra { emptyContext | sources = [ plain "a" ], exercises = [ exerciseOf "e" (plain "a") [] 29 ] }
+                    |> Maybe.map (.source >> .pieceId)
+                    |> Expect.equal (Just "a")
+        , test "leaves out a transposition of a segment used yesterday" <|
+            \_ ->
+                let
+                    transposable =
+                        source "a" "x" 2 [ "key-two-sharps", "time-4-4" ] ( 0, 3 )
+                in
+                extra { emptyContext | sources = [ transposable ], exercises = [ exerciseOf "e" transposable [ Transposed { semitones = 5, targetFifths = 1 } ] 1 ] }
+                    |> Expect.equal Nothing
+        , test "leaves out built-in sources when the user limits sources to their own pieces" <|
+            \_ ->
+                let
+                    context =
+                        contextOf [ builtIn (plain "a") ]
+
+                    sightReading =
+                        context.sightReading
+                in
+                extra { context | sightReading = { sightReading | sources = SightReading.OwnPieces } }
+                    |> Expect.equal Nothing
+        ]
+
+
+roleTests : Test
+roleTests =
+    let
+        readWell =
+            basics
+
+        roleSources =
+            [ plain "warm", with [ "half-notes" ] "b", with [ "half-notes" ] "c", with [ "half-notes" ] "d", source "stretch" "s" 1 [ "key-one-sharp", "time-4-4", "quarter-notes" ] ( 0, 3 ) ]
+    in
+    describe "dailySet"
+        [ test "gives five slots a warm-up, two focuses, a mixed slot, and a stretch" <|
+            \_ ->
+                contextOf roleSources
+                    |> withStandings readWell [ "half-notes" ]
+                    |> daily
+                    |> List.map .role
+                    |> Expect.equal [ WarmUp, Focus "half-notes", Focus "half-notes", Mixed, Stretch "key-one-sharp" ]
+        , test "gives three slots a warm-up, a focus, and a stretch" <|
+            \_ ->
+                contextOf roleSources
+                    |> withStandings readWell [ "half-notes" ]
+                    |> withGoal 3
+                    |> daily
+                    |> List.map .role
+                    |> Expect.equal [ WarmUp, Focus "half-notes", Stretch "key-one-sharp" ]
+        , test "gives eight slots four mixed slots" <|
+            \_ ->
+                contextOf (roleSources ++ List.map (with [ "half-notes" ]) [ "e", "f", "g" ])
+                    |> withStandings readWell [ "half-notes" ]
+                    |> withGoal 8
+                    |> daily
+                    |> List.map .role
+                    |> Expect.equal [ WarmUp, Focus "half-notes", Focus "half-notes", Mixed, Mixed, Mixed, Mixed, Stretch "key-one-sharp" ]
+        , test "warms up at the bounds of the level below" <|
+            \_ ->
+                contextOf [ with [ "whole-notes" ] "level-two", plain "level-one" ]
+                    |> withStandings (basics ++ [ "whole-notes" ]) []
+                    |> atLevel 2
+                    |> withGoal 3
+                    |> daily
+                    |> List.head
+                    |> Maybe.map .level
+                    |> Expect.equal (Just 1)
+        , test "focuses on each of two patterns being worked on" <|
+            \_ ->
+                contextOf [ plain "warm", with [ "half-notes" ] "b", with [ "eighth-notes" ] "c", plain "d", plain "e" ]
+                    |> withStandings readWell [ "half-notes", "eighth-notes" ]
+                    |> daily
+                    |> List.take 3
+                    |> List.map .role
+                    |> Expect.equal [ WarmUp, Focus "half-notes", Focus "eighth-notes" ]
+        , test "takes the second focus on the same pattern from another piece" <|
+            \_ ->
+                contextOf [ plain "warm", source "p" "x" 0 (basics ++ [ "half-notes" ]) ( 0, 3 ), source "p" "x" 0 (basics ++ [ "half-notes" ]) ( 8, 11 ), with [ "half-notes" ] "q" ]
+                    |> withStandings readWell [ "half-notes" ]
+                    |> daily
+                    |> List.filter (\slot -> slot.role == Focus "half-notes")
+                    |> pieceIds
+                    |> hasConsecutive
+                    |> Expect.equal False
+        , test "fills a part it cannot fill with a mixed slot" <|
+            \_ ->
+                contextOf (List.map plain [ "a", "b", "c", "d", "e" ])
+                    |> daily
+                    |> List.map .role
+                    |> Expect.equal (List.repeat 5 Mixed)
+        , test "is shorter rather than repeating a segment" <|
+            \_ ->
+                contextOf [ plain "a", plain "b" ]
+                    |> daily
+                    |> List.length
+                    |> Expect.equal 2
+        , test "previews the next level when nothing is left to introduce" <|
+            \_ ->
+                contextOf (List.map plain [ "a", "b", "c", "d" ] ++ [ with [ "whole-notes" ] "next" ])
+                    |> withStandings (Level.patternIds 1) []
+                    |> daily
+                    |> List.map .role
+                    |> List.reverse
+                    |> List.head
+                    |> Expect.equal (Just (Stretch "whole-notes"))
+        , test "leaves out the stretch when nothing is left to introduce and nothing fits the next level" <|
+            \_ ->
+                contextOf (List.map plain [ "a", "b", "c", "d", "e", "f" ])
+                    |> withStandings (Level.patternIds 1) []
+                    |> daily
+                    |> List.length
+                    |> Expect.equal 4
+        ]
+
+
+varietyTests : Test
+varietyTests =
+    describe "dailySet varies its sources"
+        [ test "never takes two slots in a row from one piece" <|
+            \_ ->
+                contextOf [ source "p" "x" 0 basics ( 0, 3 ), source "p" "x" 0 basics ( 4, 7 ), source "p" "x" 0 basics ( 8, 11 ), plain "q", plain "r" ]
+                    |> daily
+                    |> pieceIds
+                    |> hasConsecutive
+                    |> Expect.equal False
+        , test "prefers a composer other than the previous slot's" <|
+            \_ ->
+                contextOf [ source "a" "Bach" 0 basics ( 0, 3 ), source "b" "Bach" 0 basics ( 0, 3 ), source "c" "Mozart" 0 basics ( 0, 3 ), source "d" "Mozart" 0 basics ( 0, 3 ) ]
+                    |> withGoal 4
+                    |> daily
+                    |> List.map (.source >> .composer)
+                    |> hasConsecutive
+                    |> Expect.equal False
+        , test "takes at least two slots from the user's own pieces" <|
+            \_ ->
+                contextOf (List.map plain [ "a", "b", "c", "d", "e" ] ++ List.map (plain >> builtIn) [ "f", "g", "h", "i", "j" ])
+                    |> daily
+                    |> List.filter (not << .isBuiltIn << .source)
+                    |> List.length
+                    |> Expect.atLeast 2
+        , test "gives the same set for the same seed" <|
+            \_ ->
+                let
+                    context =
+                        contextOf (List.map plain [ "a", "b", "c", "d", "e", "f", "g", "h" ])
+                in
+                Select.dailySet context (Random.initialSeed 7)
+                    |> Expect.equal (Select.dailySet context (Random.initialSeed 7))
+        ]
+
+
+levelCheckTests : Test
+levelCheckTests =
+    let
+        check context =
+            Tuple.first (Select.levelCheck context seed)
+    in
+    describe "levelCheck"
+        [ test "gives three check slots" <|
+            \_ ->
+                contextOf (List.map plain [ "a", "b", "c", "d" ])
+                    |> check
+                    |> List.map .role
+                    |> Expect.equal [ Check, Check, Check ]
+        , test "fits the slots to the level's own bounds" <|
+            \_ ->
+                contextOf (List.map (with [ "whole-notes" ]) [ "a", "b", "c" ])
+                    |> atLevel 2
+                    |> check
+                    |> List.map .level
+                    |> Expect.equal [ 2, 2, 2 ]
+        , test "leaves out every segment the user has seen" <|
+            \_ ->
+                { emptyContext | sources = List.map plain [ "a", "b", "c", "d" ], exercises = [ exerciseOf "e" (plain "a") [] 200 ] }
+                    |> check
+                    |> pieceIds
+                    |> List.member "a"
+                    |> Expect.equal False
+        , test "prefers segments with a pattern not met in the last week" <|
+            \_ ->
+                { emptyContext | sources = List.map plain [ "a", "b", "c" ] ++ List.map (with [ "eighth-notes" ]) [ "d", "e", "f" ], attempts = [ attemptOn "old" 3 (List.map (\id -> ( id, 1 )) basics) ] }
+                    |> check
+                    |> List.all (\slot -> List.member "eighth-notes" slot.patternIds)
+                    |> Expect.equal True
+        , test "takes the slots from different pieces" <|
+            \_ ->
+                contextOf [ source "p" "x" 0 basics ( 0, 3 ), source "p" "x" 0 basics ( 4, 7 ), source "p" "x" 0 basics ( 8, 11 ), plain "q", plain "r" ]
+                    |> check
+                    |> pieceIds
+                    |> List.sort
+                    |> Expect.equal [ "p", "q", "r" ]
+        ]
+
+
+singleTests : Test
+singleTests =
+    describe "single exercises"
+        [ test "forPattern takes a source containing the pattern" <|
+            \_ ->
+                Select.forPattern "eighth-notes" (contextOf [ plain "a", with [ "eighth-notes" ] "b", plain "c" ]) seed
+                    |> Tuple.first
+                    |> Maybe.map (.source >> .pieceId)
+                    |> Expect.equal (Just "b")
+        , test "forPattern prefers a piece not used today" <|
+            \_ ->
+                Select.forPattern "eighth-notes"
+                    { emptyContext
+                        | sources = [ source "p" "x" 0 (basics ++ [ "eighth-notes" ]) ( 0, 3 ), with [ "eighth-notes" ] "q" ]
+                        , exercises = [ exerciseOf "e" (source "p" "x" 0 basics ( 4, 7 )) [] 0 ]
+                    }
+                    seed
+                    |> Tuple.first
+                    |> Maybe.map (.source >> .pieceId)
+                    |> Expect.equal (Just "q")
+        , test "extraExercise gives a mixed slot" <|
+            \_ ->
+                extra (contextOf [ plain "a" ])
+                    |> Maybe.map .role
+                    |> Expect.equal (Just Mixed)
+        ]

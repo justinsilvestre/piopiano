@@ -2,7 +2,20 @@
 
 export type Flags = { seed: number; now: number; midiSupported: boolean };
 
-export type StoreName = "pieces" | "sections" | "attempts" | "settings";
+import type { Adaptation } from "./excerpt";
+import type { WrittenMeasure } from "./score-measures";
+import type { Step } from "./score-steps";
+
+export type StoreName =
+  | "pieces"
+  | "builtInChoices"
+  | "sections"
+  | "attempts"
+  | "exercises"
+  | "exerciseAttempts"
+  | "analyses"
+  | "sightReading"
+  | "settings";
 
 export type ScheduledNote = { midi: number; duration: number };
 export type ScheduledStep = {
@@ -12,6 +25,14 @@ export type ScheduledStep = {
 };
 /** A metronome click, at a time in seconds from the start of playback. */
 export type Click = { at: number; accented: boolean };
+
+/**
+ * A piece's score: the MusicXML of a piece the user added, or the file name of a built-in piece,
+ * which is fetched only when it is needed.
+ */
+export type ScoreSource =
+  | { kind: "text"; musicXml: string }
+  | { kind: "builtIn"; file: string };
 
 /** Either the built-in synthesizer or a MIDI output, written as "synth" or "midi:<id>". */
 export type OutputName = string;
@@ -42,8 +63,12 @@ export type Outgoing =
   | {
       tag: "storage/replaceAll";
       pieces: Record<string, unknown>[];
+      builtInChoices: Record<string, unknown>[];
       sections: Record<string, unknown>[];
       attempts: Record<string, unknown>[];
+      exercises: Record<string, unknown>[];
+      exerciseAttempts: Record<string, unknown>[];
+      sightReading: Record<string, unknown> | null;
       settings: Record<string, unknown>;
     }
   | { tag: "midi/selectInput"; id: string | null }
@@ -62,8 +87,20 @@ export type Outgoing =
   | { tag: "files/pickBundle" }
   | { tag: "files/download"; name: string; text: string }
   | { tag: "files/readDeclarations"; pieceId: string; musicXml: string }
+  | { tag: "score/extract"; pieceId: string; score: ScoreSource }
+  | { tag: "builtIn/list" }
+  | { tag: "builtIn/load"; pieceId: string; file: string }
   | { tag: "assistant/listModels"; server: AssistantServer }
-  | ChatRequest;
+  | ChatRequest
+  /** Builds a sight-reading excerpt. Measures are written positions in the part, from 0, inclusive. */
+  | {
+      tag: "excerpt/build";
+      requestId: string;
+      score: ScoreSource;
+      firstMeasure: number;
+      lastMeasure: number;
+      adaptations: Adaptation[];
+    };
 
 export type Device = { id: string; name: string };
 
@@ -106,26 +143,47 @@ export type Incoming =
   | {
       tag: "storage/loaded";
       pieces: unknown[];
+      builtInChoices: unknown[];
       sections: unknown[];
       attempts: unknown[];
+      exercises: unknown[];
+      exerciseAttempts: unknown[];
+      analyses: unknown[];
+      sightReading: unknown | null;
       settings: unknown | null;
       assistantPassword: string | null;
     }
   | { tag: "storage/error"; message: string }
+  /** The entries of the built-in manifest, decoded in Elm. */
+  | { tag: "builtIn/listed"; entries: unknown[] }
+  | { tag: "builtIn/listFailed"; reason: string }
+  | { tag: "builtIn/loaded"; pieceId: string; musicXml: string }
+  | { tag: "builtIn/loadFailed"; pieceId: string; reason: string }
   | ({ tag: "midi/state" } & MidiState)
   | { tag: "midi/noteOn"; midi: number; velocity: number; at: number }
   | { tag: "midi/noteOff"; midi: number; at: number }
+  /** Playback has begun; `originMs` is the wall-clock time, as from `Date.now()`, at which its timeline starts. */
+  | { tag: "playback/started"; originMs: number }
   | { tag: "playback/position"; index: number }
   | { tag: "playback/ended" }
   | { tag: "files/scores"; files: PickedScore[] }
   | { tag: "files/rejected"; name: string; reason: string }
   | { tag: "files/bundle"; text: string }
   | { tag: "files/declarations"; pieceId: string; declarations: Declarations }
+  | {
+      tag: "score/extracted";
+      pieceId: string;
+      steps: Step[];
+      measures: WrittenMeasure[];
+    }
+  | { tag: "score/extractFailed"; pieceId: string; reason: string }
   | { tag: "assistant/connection"; status: "reachable"; models: string[] }
   | { tag: "assistant/connection"; status: "unreachable"; reason: string }
   | { tag: "assistant/connection"; status: "refused" }
   | { tag: "assistant/reply"; requestId: string; content: string }
-  | { tag: "assistant/failed"; requestId: string; reason: string };
+  | { tag: "assistant/failed"; requestId: string; reason: string }
+  | { tag: "excerpt/built"; requestId: string; musicXml: string }
+  | { tag: "excerpt/failed"; requestId: string; reason: string };
 
 export type ElmApp = {
   ports: {

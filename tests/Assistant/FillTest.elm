@@ -19,7 +19,7 @@ fromFile =
 
 piece : Piece
 piece =
-    { id = "p", title = fromFile.title, composer = fromFile.composer, arranger = "", genre = Nothing, period = Nothing, fileName = "prelude.mxl", musicXml = "", chosenKey = Nothing, filledByAssistant = [], addedAt = Time.millisToPosix 0, lastOpenedAt = Time.millisToPosix 0 }
+    { id = "p", title = fromFile.title, composer = fromFile.composer, arranger = "", genre = Nothing, period = Nothing, fileName = "prelude.mxl", musicXml = "", chosenKey = Nothing, filledByAssistant = [], addedAt = Time.millisToPosix 0, lastOpenedAt = Time.millisToPosix 0, edition = Nothing }
 
 
 none : Proposals
