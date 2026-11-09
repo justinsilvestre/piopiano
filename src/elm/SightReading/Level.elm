@@ -1,4 +1,4 @@
-module SightReading.Level exposing (Bounds, Fit, bounds, count, description, fits, fitsShape, patternIds, tempoFor)
+module SightReading.Level exposing (Bounds, Fit, bounds, count, description, fits, fitsShape, newKeys, patternIds, tempoFor)
 
 {-| The eight sight-reading levels, which follow the ABRSM piano sight-reading parameters for grades 1 to 8.
 A level is the patterns introduced up to it and the bounds an excerpt must keep to.
@@ -216,6 +216,13 @@ timeSignaturesAdded =
 time : Int -> Int -> TimeSignature
 time beats beatType =
     { beats = beats, beatType = beatType }
+
+
+{-| The keys a level adds to those of the levels below, as key signatures with their mode.
+-}
+newKeys : Int -> List ( Int, Mode )
+newKeys level =
+    List.drop (clamp 1 count level - 1) keysAdded |> List.head |> Maybe.withDefault []
 
 
 {-| Each level's new keys: C, G, F, A minor, D minor; then D, E minor, G minor; then A, B flat, E flat, B minor;

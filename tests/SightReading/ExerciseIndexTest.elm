@@ -44,6 +44,12 @@ suite =
                     ExerciseIndex.fromPieces [ pieceFitting "a" [ 1, 2 ], pieceFitting "b" [ 3 ] ]
                         |> pieceIdsAt 2
                         |> Expect.equal [ "a" ]
+            , test "lists every way an excerpt fits a level, marking those after the first as alternatives" <|
+                \_ ->
+                    ExerciseIndex.fromPieces [ pieceFitting "a" [ 1, 1 ] ]
+                        |> ExerciseIndex.atLevel 1
+                        |> List.map .isAlternative
+                        |> Expect.equal [ False, True ]
             , test "leaves an excerpt out of a level it does not fit" <|
                 \_ ->
                     ExerciseIndex.fromPieces [ pieceFitting "a" [ 1, 2 ] ]

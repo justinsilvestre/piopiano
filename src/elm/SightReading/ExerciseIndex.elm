@@ -7,7 +7,6 @@ so that the entries of a level with a given pattern are found by a test of one b
 
 import Dict exposing (Dict)
 import Json.Decode as Decode exposing (Decoder)
-import List.Extra
 import SightReading.Exercise exposing (Adaptation)
 import SightReading.Level as Level
 import SightReading.PatternSet exposing (PatternSet)
@@ -21,6 +20,7 @@ type ExerciseIndex
 
 
 {-| An excerpt fitted to one level: its piece, its measures, the tempo written at its start, the adaptations that fit it, and the patterns it then contains.
+`isAlternative` marks a further way of fitting the excerpt, such as a transposition into a key the level adds, after the preferred one.
 -}
 type alias Entry =
     { pieceId : String
@@ -29,6 +29,7 @@ type alias Entry =
     , tempoBpm : Int
     , adaptations : List Adaptation
     , patterns : PatternSet
+    , isAlternative : Bool
     }
 
 
@@ -47,17 +48,18 @@ fromPieces pieces =
 
 entriesAt : Int -> PieceIndex -> List Entry
 entriesAt level pieceIndex =
-    List.filterMap
+    List.concatMap
         (\excerpt ->
-            List.Extra.find (\fit -> fit.level == level) excerpt.fits
-                |> Maybe.map
-                    (\fit ->
+            List.filter (\fit -> fit.level == level) excerpt.fits
+                |> List.indexedMap
+                    (\position fit ->
                         { pieceId = pieceIndex.pieceId
                         , firstMeasure = excerpt.firstMeasure
                         , lastMeasure = excerpt.lastMeasure
                         , tempoBpm = excerpt.tempoBpm
                         , adaptations = fit.adaptations
                         , patterns = fit.patterns
+                        , isAlternative = position > 0
                         }
                     )
         )

@@ -480,7 +480,8 @@ roleTests =
         , test "leaves out the stretch when nothing is left to introduce and nothing fits the next level" <|
             \_ ->
                 contextOf (List.map plain [ "a", "b", "c", "d", "e", "f" ])
-                    |> withStandings (Level.patternIds 1) []
+                    |> withStandings (List.concatMap Level.patternIds [ 1, 2, 3 ]) []
+                    |> atLevel 3
                     |> daily
                     |> List.length
                     |> Expect.equal 4

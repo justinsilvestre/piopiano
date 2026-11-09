@@ -80,12 +80,24 @@ withExcerpts analysis excerpts =
 -}
 excerptOf : Candidate -> Maybe Excerpt
 excerptOf candidate =
-    case List.filterMap (\level -> Adapt.toLevel level candidate |> Maybe.map (fitOf level)) (List.range 1 Level.count) of
+    case List.concatMap (fitsAt candidate) (List.range 1 Level.count) of
         [] ->
             Nothing
 
         fits ->
             Just { firstMeasure = candidate.segment.firstMeasure, lastMeasure = candidate.segment.lastMeasure, tempoBpm = candidate.tempoBpm, fits = fits }
+
+
+{-| The ways of fitting a candidate to a level, the preferred one first.
+-}
+fitsAt : Candidate -> Int -> List Fit
+fitsAt candidate level =
+    case Adapt.toLevel level candidate of
+        Just first ->
+            List.map (fitOf level) (first :: Adapt.inNewKeys level candidate)
+
+        Nothing ->
+            []
 
 
 fitOf : Int -> Adapt.Fitted -> Fit

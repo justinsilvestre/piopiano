@@ -152,7 +152,17 @@ patternsInReach context =
             optionsByLevel context (always False) context.sightReading.level
     in
     Level.patternIds context.sightReading.level
-        |> List.filter (\id -> List.length (List.filter (\option -> PatternSet.member id option.entry.patterns) options) >= fewestSegmentsInReach)
+        |> List.filter (\id -> segmentCount (List.filter (\option -> PatternSet.member id option.entry.patterns) options) >= fewestSegmentsInReach)
+
+
+{-| How many distinct segments the options come from, counting the ways of fitting one segment once.
+-}
+segmentCount : List Option -> Int
+segmentCount options =
+    options
+        |> List.map (\option -> ( option.entry.pieceId, option.entry.firstMeasure, option.entry.lastMeasure ))
+        |> List.Extra.unique
+        |> List.length
 
 
 {-| How many counted exercises are left to reach today's goal.
@@ -239,8 +249,8 @@ bestFor rules chosen try =
         allows =
             rules.allows chosen
 
-        rank =
-            rules.rank chosen
+        rank option =
+            rules.rank chosen option + alternativeRank option
 
         ranked =
             rules.optionsAt try.level
@@ -256,6 +266,18 @@ bestFor rules chosen try =
 
         [] ->
             Nothing
+
+
+{-| Ranks a further way of fitting an excerpt, such as one transposed into another key, below every preferred way,
+so that it is chosen only when no excerpt as it is preferred would do.
+-}
+alternativeRank : Option -> Int
+alternativeRank option =
+    if option.entry.isAlternative then
+        100
+
+    else
+        0
 
 
 keepIf : Bool -> a -> Maybe a
