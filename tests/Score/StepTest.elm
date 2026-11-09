@@ -1,6 +1,7 @@
 module Score.StepTest exposing (suite)
 
 import Expect
+import Fixtures
 import Json.Decode as Decode
 import Score.Hand exposing (Hand(..))
 import Score.Notation exposing (Articulation(..), Clef(..), NoteValue(..), Ornament(..))
@@ -60,7 +61,65 @@ secondNote =
 
 suite : Test
 suite =
-    describe "Score.Step.listDecoder"
+    describe "Score.Step"
+        [ inSectionOnceTests, listDecoderTests ]
+
+
+{-| Steps for the given measure numbers, one per measure, indexed in performance order.
+-}
+performance : List Int -> List Step
+performance measureNumbers =
+    List.indexedMap (\index number -> Fixtures.step index (toFloat number) [] |> withMeasureNumber number) measureNumbers
+
+
+withMeasureNumber : Int -> Step -> Step
+withMeasureNumber number step =
+    { step | measureNumber = number, measureIndex = number }
+
+
+{-| The performance of a piece with a repeat of measures 0 to 7, first ending 8 and second ending 9,
+followed by a repeat of measures 10 to 22, first ending 23 and second ending 24.
+-}
+repeatedPiece : List Step
+repeatedPiece =
+    performance
+        (List.range 0 8 ++ List.range 0 7 ++ [ 9 ] ++ List.range 10 23 ++ List.range 10 22 ++ [ 24 ])
+
+
+sectionMeasures : Int -> Int -> List Step -> List Int
+sectionMeasures first last =
+    Step.inSectionOnce first last >> List.map .measureNumber
+
+
+inSectionOnceTests : Test
+inSectionOnceTests =
+    describe "inSectionOnce"
+        [ test "plays a section inside a repeated passage once" <|
+            \_ -> Expect.equal (List.range 10 15) (sectionMeasures 10 15 repeatedPiece)
+        , test "follows a repeat with both endings when the section holds the whole passage" <|
+            \_ -> Expect.equal (List.range 0 8 ++ List.range 0 7 ++ [ 9 ]) (sectionMeasures 0 9 repeatedPiece)
+        , test "plays a section ending on a first ending once" <|
+            \_ -> Expect.equal (List.range 0 8) (sectionMeasures 0 8 repeatedPiece)
+        , test "skips the first ending when the section runs past it" <|
+            \_ -> Expect.equal [ 5, 6, 7, 9, 10, 11, 12 ] (sectionMeasures 5 12 repeatedPiece)
+        , test "plays a section ending on a first ending with that ending" <|
+            \_ -> Expect.equal [ 5, 6, 7, 8 ] (sectionMeasures 5 8 repeatedPiece)
+        , test "plays a whole piece with a da capo through the repeat of its opening" <|
+            \_ -> Expect.equal (List.range 0 4 ++ List.range 0 2) (sectionMeasures 0 4 (performance (List.range 0 4 ++ List.range 0 2)))
+        , test "plays a repeated passage at the end of the piece in full" <|
+            \_ -> Expect.equal (List.range 90 105 ++ List.range 98 105) (sectionMeasures 90 105 (performance (List.range 90 105 ++ List.range 98 105)))
+        , test "plays the first repeat in full but the second without its second ending" <|
+            \_ -> Expect.equal (List.range 0 8 ++ List.range 0 7 ++ List.range 9 23) (sectionMeasures 0 23 repeatedPiece)
+        , test "plays a section of a piece without repeats as written" <|
+            \_ -> Expect.equal [ 2, 3, 4 ] (sectionMeasures 2 4 (performance (List.range 0 9)))
+        , test "gives no steps for a section whose measures have none" <|
+            \_ -> Expect.equal [] (sectionMeasures 30 35 repeatedPiece)
+        ]
+
+
+listDecoderTests : Test
+listDecoderTests =
+    describe "listDecoder"
         [ describe "for a step"
             [ test "reads the time signature" <|
                 \_ -> Expect.equal (Just { beats = 3, beatType = 4 }) (Maybe.map .timeSignature decodedStep)

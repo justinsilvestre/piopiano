@@ -266,7 +266,7 @@ activeSteps : Session -> Model -> List Step
 activeSteps session model =
     case ( model.score, activeRange session model ) of
         ( Loaded info, Just ( first, last ) ) ->
-            Step.inMeasures first last info.steps
+            Step.inSectionOnce first last info.steps
 
         _ ->
             []
