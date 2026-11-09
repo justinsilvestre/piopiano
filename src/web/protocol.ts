@@ -93,7 +93,7 @@ export type Outgoing =
   | { tag: "builtIn/load"; pieceId: string; file: string }
   | { tag: "assistant/listModels"; server: AssistantServer }
   | ChatRequest
-  /** Builds a sight-reading excerpt. Measures are written positions in the part, from 0, inclusive. */
+  /** Builds a sight-reading excerpt. Measures are written positions in the part, from 0, inclusive; the tempo is in quarter notes per minute. */
   | {
       tag: "excerpt/build";
       requestId: string;
@@ -101,6 +101,7 @@ export type Outgoing =
       firstMeasure: number;
       lastMeasure: number;
       adaptations: Adaptation[];
+      tempoBpm: number;
     };
 
 export type Device = { id: string; name: string };
