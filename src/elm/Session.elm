@@ -1,4 +1,4 @@
-module Session exposing (Session, analyses, assistantStatus, attemptsForPiece, findPiece, pieces, piecesWaitingForAnalysis, sectionsForPiece)
+module Session exposing (Session, analyses, assistantStatus, attemptsForPiece, findPiece, pieceLevels, pieces, piecesWaitingForAnalysis, sectionsForPiece)
 
 {-| Everything the pages share: the user's data, the state of the instrument, the clock, and the
 progress of requests to the assistant. The assistant's password is kept here, outside the data, so
@@ -16,6 +16,7 @@ import Midi
 import Progress.Attempt exposing (Attempt)
 import SightReading
 import SightReading.Analysis exposing (Analysis)
+import SightReading.PieceLevel as PieceLevel exposing (PieceLevel)
 import SightReading.Preparation as Preparation
 import Time
 
@@ -39,6 +40,16 @@ type alias Session =
 analyses : Session -> Dict String Analysis
 analyses session =
     Preparation.combine session.builtInAnalyses session.deviceAnalyses
+
+
+{-| The level of every piece whose level is known, by piece id.
+-}
+pieceLevels : Session -> Dict String PieceLevel
+pieceLevels session =
+    Dict.foldl
+        (\id analysis levels -> PieceLevel.ofAnalysis analysis |> Maybe.map (\level -> Dict.insert id level levels) |> Maybe.withDefault levels)
+        Dict.empty
+        (analyses session)
 
 
 {-| The user's own pieces followed by the built-in pieces.
