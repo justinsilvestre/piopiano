@@ -10,7 +10,8 @@ The product is described in [`docs/`](docs/): [foundation](docs/foundation.md), 
 - `src/web/` — TypeScript entry point, the bridges (MIDI, audio, storage, files, assistant), and the `<score-sheet>` custom element around OpenSheetMusicDisplay.
 - `tests/` — Elm unit tests (elm-test).
 - `e2e/` — Playwright end-to-end tests and score fixtures.
-- `scripts/` — the build script for the built-in pieces' analyses.
+- `scripts/` — the build script for the built-in pieces' analyses, and the code that runs parts of the app in Node.
+- `benchmarks/` — measurements of key finding and section suggestions against local reference scores.
 - `public/built-in/` — the built-in pieces, their manifest, and their analyses.
 - `docs/` — product documentation.
 
@@ -58,15 +59,24 @@ npm run analyse:built-ins
 
 `npm run check:built-ins`, which CI runs, fails if any shipped analysis is missing or out of date.
 
-The end-to-end tests also check the keys the app works out against reference scores whose keys are known, listed in `e2e/key-reference.json`. The scores themselves are not in the repository; put each one at `e2e/reference-scores/<folder>/score.mxl` to include it, and the tests for missing scores are skipped.
+## Benchmarks
 
-Likewise, they check suggested sections against expert phrase annotations in the [DCML corpora](https://github.com/DCMLab/dcml_corpora) of piano music by Schumann, Grieg, Chopin, and Tchaikovsky, whose licence keeps them out of the repository. To include them, clone the corpora and build the reference set with MuseScore 4 installed (set `MSCORE` if its command is not in the usual macOS location):
+Key finding and section suggestions are measured against reference scores whose answers are known. The scores are not in the repository, because of their licences; put them in `benchmarks/reference-scores/`, which is ignored by git. Run the measurements with:
 
 ```bash
-node e2e/build-phrase-reference.ts path/to/schumann_kinderszenen path/to/grieg_lyric_pieces path/to/chopin_mazurkas path/to/tchaikovsky_seasons
+npm run bench:references
 ```
 
-This writes each score and its phrase starts to `e2e/reference-scores/phrases/`. The test reports how many suggested section starts fall on a phrase start and writes each piece's results to `test-results/phrase-reference.json`.
+This reads each score with the app's own code in Node, reports the shares of keys found and of suggested sections that start on an expert's phrase start, and fails if either falls short of the soundness criteria. Each piece's results are written to `test-results/reference-benchmarks.json`. The first run reads every score, which takes a few minutes; later runs reuse what was read, unless a score or the code that reads scores has changed.
+
+- **Keys.** The scores with known keys are listed in `benchmarks/key-reference.json`. Put each one at `benchmarks/reference-scores/<folder>/score.mxl`.
+- **Phrases.** The phrase reference set is built from expert phrase annotations in the [DCML corpora](https://github.com/DCMLab/dcml_corpora) of piano music by Schumann, Grieg, Chopin, and Tchaikovsky. Clone the corpora and build the set with MuseScore 4 installed (set `MSCORE` if its command is not in the usual macOS location):
+
+  ```bash
+  node benchmarks/build-phrase-reference.ts path/to/schumann_kinderszenen path/to/grieg_lyric_pieces path/to/chopin_mazurkas path/to/tchaikovsky_seasons
+  ```
+
+  This writes each score and its phrase starts to `benchmarks/reference-scores/phrases/`. When the set is present, the end-to-end tests also check that suggestions for its longest pieces appear within a second in the app.
 
 ## Build
 

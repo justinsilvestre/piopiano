@@ -10,5 +10,5 @@ blob-report/
 playwright/.cache/
 ios/
 android/
-e2e/reference-scores/
+benchmarks/reference-scores/
 .claude/worktrees/

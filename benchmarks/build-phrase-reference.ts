@@ -1,12 +1,12 @@
 /**
  * Builds the local reference set for testing section suggestions against expert phrase annotations.
  *
- * Usage: node e2e/build-phrase-reference.ts <corpus folder>...
+ * Usage: node benchmarks/build-phrase-reference.ts <corpus folder>...
  *
  * Each corpus folder is a clone of a DCML corpus, such as https://github.com/DCMLab/schumann_kinderszenen,
  * with `MS3`, `measures`, and `harmonies` folders. Each annotated piece is converted to MusicXML with MuseScore
  * (set `MSCORE` to its command if it is not in the usual macOS location) and written with its phrase starts to
- * `e2e/reference-scores/phrases/<corpus>--<piece>/`. The corpora's licence does not allow them in the repository.
+ * `benchmarks/reference-scores/phrases/<corpus>--<piece>/`. The corpora's licence does not allow them in the repository.
  */
 import { execFile } from "node:child_process";
 import fs from "node:fs";

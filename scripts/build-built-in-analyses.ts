@@ -10,14 +10,16 @@
  * The analysis itself is the app's: the score is read by the same extraction code under jsdom, and the steps are
  * analysed by a headless Elm program built from the app's own modules.
  */
-import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import { promisify } from "node:util";
-import { JSDOM } from "jsdom";
-import { build } from "vite";
+import {
+  type Ask,
+  type ElmWorkers,
+  loadExtraction,
+  startElmWorkers,
+  withScratch,
+} from "./headless-app.ts";
 import {
   formatShippedAnalyses,
   leftoverPieceIds,
@@ -28,12 +30,27 @@ import {
 const root = path.resolve(import.meta.dirname, "..");
 const builtInFolder = path.join(root, "public", "built-in");
 const outputFile = path.join(builtInFolder, "analyses.json");
-const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "piopiano-analyses-"));
 
 type Entry = { id: string; file: string };
-type Analyse = (request: object) => Promise<ShippedAnalysis>;
 
-async function main(isCheck: boolean) {
+async function main(isCheck: boolean, scratch: string) {
+  const workers: ElmWorkers<ShippedAnalysis> = await startElmWorkers(
+    "AnalysisWorker",
+    scratch,
+    1,
+  );
+  try {
+    await checkOrUpdate(isCheck, scratch, workers.ask);
+  } finally {
+    await workers.stop();
+  }
+}
+
+async function checkOrUpdate(
+  isCheck: boolean,
+  scratch: string,
+  analyse: Ask<ShippedAnalysis>,
+) {
   const entries: Entry[] = readJson(path.join(builtInFolder, "manifest.json"));
   const shipped: ShippedAnalysis[] = fs.existsSync(outputFile)
     ? readJson(outputFile)
@@ -42,7 +59,6 @@ async function main(isCheck: boolean) {
     pieceId: entry.id,
     scoreHash: hashOf(entry.file),
   }));
-  const analyse = await startWorker();
   const { analyserVersion } = await analyse({
     pieceId: "",
     steps: [],
@@ -53,7 +69,7 @@ async function main(isCheck: boolean) {
   if (isCheck) return report(outdated, leftover);
   if (outdated.length === 0 && leftover.length === 0)
     return console.log("The built-in pieces' analyses are up to date.");
-  const extract = await loadExtraction();
+  const extract = await loadExtraction(scratch);
   const analyses: ShippedAnalysis[] = [];
   for (const [index, entry] of entries.entries()) {
     const scoreHash = expected[index]?.scoreHash ?? "";
@@ -63,7 +79,11 @@ async function main(isCheck: boolean) {
       continue;
     }
     const started = performance.now();
-    analyses.push({ ...(await analyse(await extract(entry))), scoreHash });
+    const extracted = await extract(path.join(builtInFolder, entry.file));
+    analyses.push({
+      ...(await analyse({ pieceId: entry.id, ...extracted })),
+      scoreHash,
+    });
     console.log(`${entry.id}: ${Math.round(performance.now() - started)} ms`);
   }
   fs.writeFileSync(outputFile, formatShippedAnalyses(analyses));
@@ -91,103 +111,4 @@ function hashOf(file: string): string {
     .digest("hex");
 }
 
-/** Compiles the headless Elm analyser and returns a function that sends it one piece at a time. */
-async function startWorker(): Promise<Analyse> {
-  const compiled = path.join(scratch, "worker.js");
-  await promisify(execFile)(
-    path.join(root, "node_modules", ".bin", "elm"),
-    ["make", "src/elm/AnalysisWorker.elm", "--optimize", "--output", compiled],
-    { cwd: root },
-  );
-  const scope: { Elm?: ElmScope } = {};
-  new Function(fs.readFileSync(compiled, "utf8")).call(scope);
-  const worker = scope.Elm?.AnalysisWorker.init();
-  if (!worker) throw new Error("The Elm analyser did not start.");
-  return (request) =>
-    new Promise((resolve, reject) => {
-      const answer = (reply: WorkerReply) => {
-        worker.ports.analysed.unsubscribe(answer);
-        if ("analysis" in reply) resolve(reply.analysis);
-        else reject(new Error(reply.error));
-      };
-      worker.ports.analysed.subscribe(answer);
-      worker.ports.analyse.send(request);
-    });
-}
-
-type WorkerReply = { analysis: ShippedAnalysis } | { error: string };
-
-type ElmScope = {
-  AnalysisWorker: {
-    init(): {
-      ports: {
-        analyse: { send(value: object): void };
-        analysed: {
-          subscribe(callback: (reply: WorkerReply) => void): void;
-          unsubscribe(callback: (reply: WorkerReply) => void): void;
-        };
-      };
-    };
-  };
-};
-
-/**
- * Loads the app's score extraction under jsdom and returns a function that reads a built-in piece's steps and measures.
- * The extraction modules are first bundled by Vite, as for the app itself, so that their imports resolve as they do there.
- */
-async function loadExtraction() {
-  await build({
-    configFile: false,
-    root,
-    logLevel: "warn",
-    build: {
-      outDir: scratch,
-      emptyOutDir: false,
-      lib: {
-        entry: {
-          extraction: "src/web/score-extraction.ts",
-          files: "src/web/bridges/files.ts",
-        },
-        formats: ["es"],
-      },
-    },
-  });
-  installDom();
-  const { extractFromXml }: typeof import("../src/web/score-extraction.ts") =
-    await import(path.join(scratch, "extraction.js"));
-  const { unpackMxl }: typeof import("../src/web/bridges/files.ts") =
-    await import(path.join(scratch, "files.js"));
-  return async (entry: Entry) => {
-    const bytes = fs.readFileSync(path.join(builtInFolder, entry.file));
-    const xml = entry.file.toLowerCase().endsWith(".mxl")
-      ? unpackMxl(new Uint8Array(bytes))
-      : bytes.toString("utf8");
-    return { pieceId: entry.id, ...(await extractFromXml(xml)) };
-  };
-}
-
-/**
- * Gives Node the browser globals that the score extraction uses, taken from a jsdom window.
- * jsdom has no canvas, so text is measured by a stand-in. Text widths affect only the layout, never the steps or measures.
- */
-function installDom() {
-  const { window } = new JSDOM("<!doctype html><html><body></body></html>");
-  const textMeasurer = {
-    font: "",
-    measureText: (text: string) => ({ width: text.length }),
-  };
-  window.HTMLCanvasElement.prototype.getContext = (() => textMeasurer) as never;
-  for (const name of Object.getOwnPropertyNames(window)) {
-    if (name in globalThis) continue;
-    Object.defineProperty(globalThis, name, {
-      configurable: true,
-      get: () => window[name as keyof typeof window],
-    });
-  }
-}
-
-try {
-  await main(process.argv.includes("--check"));
-} finally {
-  fs.rmSync(scratch, { recursive: true, force: true });
-}
+await withScratch((scratch) => main(process.argv.includes("--check"), scratch));
