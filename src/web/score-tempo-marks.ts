@@ -6,7 +6,7 @@ type TempoExpression = SourceMeasure["TempoExpressions"][number];
  * Words that change the tempo without naming a speed, such as rit., rall., accel., and a tempo.
  * The sheet recognizes most of these as tempo directions, but keeps some, such as "rall.", only as plain text.
  */
-const TEMPO_WORDS =
+export const TEMPO_WORDS =
   /\b(rit|rall|accel|allarg|stringendo|a tempo|tempo (i|1|primo)\b)/i;
 
 /**

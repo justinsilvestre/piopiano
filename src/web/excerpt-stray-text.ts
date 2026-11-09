@@ -1,4 +1,5 @@
 import { removeIfNothingLeft } from "./excerpt-unplayed-marks";
+import { TEMPO_WORDS } from "./score-tempo-marks";
 
 /** Words that change loudness gradually, which a player reads like a hairpin. */
 const DYNAMIC_WORDS = /^\s*(cresc|decresc|dim)/i;
@@ -15,7 +16,7 @@ const NAVIGATION_SOUNDS = [
 
 /**
  * Removes text written in the score and the marks that send a player elsewhere in it:
- * words other than cresc. and dim., rehearsal marks, lyrics, segno and coda signs, and D.C., D.S., and Fine.
+ * words other than cresc., dim., and those that change the tempo, such as rit. and a tempo; rehearsal marks, lyrics, segno and coda signs, and D.C., D.S., and Fine.
  * An excerpt is played once from start to end at the exercise's tempo, so this text no longer applies to it.
  */
 export function removeStrayText(measures: Element[]) {
@@ -27,7 +28,7 @@ export function removeStrayText(measures: Element[]) {
     for (const words of measure.querySelectorAll(
       ":scope > direction > direction-type > words",
     ))
-      if (!DYNAMIC_WORDS.test(words.textContent ?? "")) words.remove();
+      if (!isKept(words.textContent ?? "")) words.remove();
     for (const sound of measure.querySelectorAll(
       ":scope > sound, :scope > direction > sound",
     ))
@@ -35,6 +36,11 @@ export function removeStrayText(measures: Element[]) {
     for (const direction of measure.querySelectorAll(":scope > direction"))
       removeIfNothingLeft(direction);
   }
+}
+
+/** Tells whether words are read as part of the music: a gradual change of loudness or of tempo. */
+function isKept(text: string): boolean {
+  return DYNAMIC_WORDS.test(text) || TEMPO_WORDS.test(text);
 }
 
 function removeNavigation(sound: Element) {

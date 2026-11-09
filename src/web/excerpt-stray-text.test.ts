@@ -34,6 +34,18 @@ describe("removeStrayText", () => {
     ).not.toBeNull();
   });
 
+  it("keeps rit., which marks a tempo change", () => {
+    expect(
+      cleaned(wordsDirection("rit.")).querySelector("words"),
+    ).not.toBeNull();
+  });
+
+  it("keeps a tempo, which marks a tempo change", () => {
+    expect(
+      cleaned(wordsDirection("a tempo")).querySelector("words"),
+    ).not.toBeNull();
+  });
+
   it("keeps a dynamic written beside the words", () => {
     const body =
       "<direction><direction-type><words>dolce</words></direction-type><direction-type><dynamics><p/></dynamics></direction-type></direction>";
