@@ -78,6 +78,7 @@ source pieceId composer fifths patternIds ( first, last ) =
         , tempoBpm = 100
         , handPatternIds = Nothing
         , maxLegerLines = 0
+        , isTrebleOverBass = True
         }
     }
 

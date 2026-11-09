@@ -10,6 +10,7 @@ import Score.Hand exposing (Hand(..))
 import Score.Key as Key exposing (ChosenKey(..), Key)
 import Score.KeyFinding as KeyFinding
 import Score.Measure as Measure exposing (Measure, TimeSignature)
+import Score.Notation exposing (Clef(..))
 import Score.Step exposing (Step)
 import SightReading.DetectPitch as DetectPitch
 import SightReading.Level as Level
@@ -27,6 +28,7 @@ type alias Analysis =
 `key` is the key worked out from its notes, if one stands out,
 and `maxNotesRight` and `maxNotesLeft` the most notes each hand strikes together.
 `maxLegerLines` is the most leger lines any of its notes is written on, counted against the clef of the note's staff, with middle C counting as none.
+`isTrebleOverBass` tells whether the upper staff is in treble clef and the lower in bass clef throughout.
 `handPatternIds` are the ids of the patterns in each hand's part alone, worked out only for candidates
 that both hands play and that are short enough to be read with one hand at Levels 1 and 2.
 -}
@@ -41,6 +43,7 @@ type alias Candidate =
     , tempoBpm : Int
     , handPatternIds : Maybe HandPatternIds
     , maxLegerLines : Int
+    , isTrebleOverBass : Bool
     }
 
 
@@ -204,6 +207,7 @@ describe detectPatterns segment steps =
             , tempoBpm = first |> Maybe.map (.bpm >> round) |> Maybe.withDefault 0
             , handPatternIds = Nothing
             , maxLegerLines = DetectPitch.mostLegerLines steps
+            , isTrebleOverBass = List.all (\step -> step.clefs == { upper = Treble, lower = Bass }) steps
             }
     in
     if segment.rightRange /= Nothing && segment.leftRange /= Nothing && Level.fitsShape 2 (fit candidate) then
@@ -250,6 +254,7 @@ encodeCandidate candidate =
         , ( "tempoBpm", Encode.int candidate.tempoBpm )
         , ( "handPatternIds", candidate.handPatternIds |> Maybe.map encodeHandPatternIds |> Maybe.withDefault Encode.null )
         , ( "maxLegerLines", Encode.int candidate.maxLegerLines )
+        , ( "isTrebleOverBass", Encode.bool candidate.isTrebleOverBass )
         ]
 
 
@@ -270,7 +275,7 @@ decoder =
 -}
 candidateDecoder : Decoder Candidate
 candidateDecoder =
-    Decode.map3 (\partial handPatternIds maxLegerLines -> partial handPatternIds maxLegerLines)
+    Decode.map4 (\partial handPatternIds maxLegerLines isTrebleOverBass -> partial handPatternIds maxLegerLines isTrebleOverBass)
         (Decode.map8 Candidate
             (Decode.field "segment" Segment.decoder)
             (Decode.field "patternIds" (Decode.list Decode.string))
@@ -283,6 +288,7 @@ candidateDecoder =
         )
         (orDefault "handPatternIds" (Decode.nullable handPatternIdsDecoder) Nothing)
         (orDefault "maxLegerLines" Decode.int 0)
+        (orDefault "isTrebleOverBass" Decode.bool True)
 
 
 handPatternIdsDecoder : Decoder HandPatternIds

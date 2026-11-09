@@ -8,6 +8,7 @@ import Score.Hand exposing (Hand(..))
 import Score.Key as Key
 import Score.KeyFinding as KeyFinding
 import Score.KeySignature exposing (Mode(..))
+import Score.Notation exposing (Clef(..))
 import Score.Step exposing (Step)
 import SightReading.Analysis as Analysis exposing (Analysis)
 import SightReading.Segment as Segment exposing (Segment)
@@ -138,6 +139,18 @@ measurementTests =
                 firstCandidate (List.repeat 4 high)
                     |> Maybe.map .maxLegerLines
                     |> Expect.equal (Just 2)
+        , test "noting treble over bass when every step is written so" <|
+            \_ ->
+                firstCandidate fourMeasures
+                    |> Maybe.map .isTrebleOverBass
+                    |> Expect.equal (Just True)
+        , test "noting no treble over bass when a step has the lower staff in treble clef" <|
+            \_ ->
+                Analysis.analyse (\_ -> []) "piece-1" (measuresOf fourMeasures) (List.indexedMap lowerTrebleAtSecond (stepsOf fourMeasures))
+                    |> .candidates
+                    |> List.head
+                    |> Maybe.map .isTrebleOverBass
+                    |> Expect.equal (Just False)
         , test "taking the tempo at its first step" <|
             \_ ->
                 firstCandidate fourMeasures
@@ -292,6 +305,17 @@ tiedIntoEveryMeasure steps =
                 step
         )
         steps
+
+
+{-| Puts the lower staff in treble clef at the second step.
+-}
+lowerTrebleAtSecond : Int -> Step -> Step
+lowerTrebleAtSecond position step =
+    if position == 1 then
+        { step | clefs = { upper = Treble, lower = Treble } }
+
+    else
+        step
 
 
 {-| A detector that names the hands whose notes it is given.
