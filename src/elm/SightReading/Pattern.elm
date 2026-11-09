@@ -280,6 +280,7 @@ Excerpts may still contain them, but they are never introduced, focused on, or n
 omissions : List ( String, String )
 omissions =
     [ ( "accents", "how loudly a note is played is not judged" )
+    , ( "hands-in-turn", "reading with one hand at a time already practices playing the hands separately" )
     , ( "time-5-8", fewPieces )
     , ( "time-5-4", fewPieces )
     , ( "time-7-8", fewPieces )
