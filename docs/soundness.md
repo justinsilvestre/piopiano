@@ -36,6 +36,15 @@ These are the qualities that make the features feel right, beyond doing what the
 - [ ] Working out keys does not noticeably delay opening a piece, selecting measures, or saving a section.
 - [x] On a reference set of scores whose keys are known, the app finds the right key for at least 95% of pieces, and shows a wrong key, rather than no key, for at most 2% of them. **(technical)**
 
+## Library
+
+- [ ] With every built-in piece in the library, the library is shown within one second of opening the app on a mid-range laptop.
+- [ ] Search results and filters update as the user types, without a noticeable delay.
+- [ ] The built-in pieces' sight-reading analyses are not all read before the library is shown, and the analyses kept in memory stay small enough that a phone can hold them. **(technical)**
+- [ ] A composer spelled the same way in different pieces is one composer, and composers are sorted by family name, so that "Johann Sebastian Bach" is listed under B.
+- [ ] A piece's level is an estimate. A piece whose notation fits a level's patterns but whose texture or tempo is clearly harder is shown at a higher level rather than a misleadingly low one.
+- [ ] Every built-in piece belongs to exactly one collection, and every piece a collection lists exists; a test checks both. **(technical)**
+
 ## Data safety
 
 - [ ] Every change to the library, sections, progress, or settings is written to storage before the UI confirms it, so closing the tab at any time loses nothing. **(technical)**

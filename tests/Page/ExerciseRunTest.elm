@@ -9,6 +9,7 @@ import Practice.Engine exposing (Timing(..))
 import Score.Hand exposing (Hand(..))
 import Score.Step exposing (Step)
 import Session exposing (Session)
+import Set
 import Settings
 import SightReading.Exercise exposing (Adaptation(..))
 import SightReading.ExerciseAttempt as ExerciseAttempt
@@ -42,7 +43,10 @@ session =
     , assistant = Dict.empty
     , deviceAnalyses = Dict.empty
     , builtIns = []
-    , shippedLevels = Dict.empty
+    , collections = []
+    , shippedAnalysed = Set.empty
+    , builtInLevels = Dict.empty
+    , deviceLevels = Dict.empty
     , builtInIndex = Session.NotRead
     }
 

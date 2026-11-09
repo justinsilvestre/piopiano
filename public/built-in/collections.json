@@ -1,0 +1,208 @@
+[
+  {
+    "id": "folk-songs",
+    "title": "Folk songs",
+    "description": "Well-known tunes with simple accompaniments, for the very first weeks at the keyboard.",
+    "pieces": [
+      "traditional-happy-birthday",
+      "traditional-greensleeves-easy",
+      "traditional-bella-ciao"
+    ]
+  },
+  {
+    "id": "first-studies",
+    "title": "First studies",
+    "description": "Short exercises by Czerny, Duvernoy, and Lemoine that train the hands one skill at a time, for beginners.",
+    "pieces": [
+      "czerny-op599-63",
+      "czerny-op821-01",
+      "czerny-op821-02",
+      "czerny-op821-04",
+      "czerny-op821-05",
+      "czerny-op821-07",
+      "czerny-op821-08",
+      "czerny-op821-09",
+      "duvernoy-op176-01",
+      "duvernoy-op176-02",
+      "duvernoy-op176-03",
+      "duvernoy-op176-06",
+      "lemoine-op37-04",
+      "czerny-op139-01",
+      "czerny-op139-02"
+    ]
+  },
+  {
+    "id": "easy-arrangements",
+    "title": "Easy arrangements",
+    "description": "Simplified versions of famous melodies, for beginners who want to play music they know.",
+    "pieces": [
+      "beethoven-ode-to-joy-easy",
+      "beethoven-fur-elise-easy",
+      "pachelbel-canon-in-d-easy",
+      "leontovych-carol-of-the-bells-easy",
+      "chopin-nocturne-op9-2-easy"
+    ]
+  },
+  {
+    "id": "bach-first-pieces",
+    "title": "Bach and his circle: first pieces",
+    "description": "Minuets, a march, and little preludes from the Bach family's teaching books, for early players learning to keep two hands independent.",
+    "pieces": [
+      "bach-minuet-in-g-bwv-anh-114",
+      "bach-minuet-in-g-minor-anh-115",
+      "bach-minuet-in-d-minor-anh-132",
+      "bach-march-in-d-anh-122",
+      "bach-little-prelude-bwv-939",
+      "bach-little-prelude-bwv-924",
+      "bach-little-prelude-bwv-935"
+    ]
+  },
+  {
+    "id": "early-minuets",
+    "title": "Mozart and Haydn: early minuets",
+    "description": "Short dances Mozart wrote as a child, with a minuet by Haydn, for early players.",
+    "pieces": [
+      "mozart-minuet-in-g-k1e",
+      "mozart-minuet-in-c-k1f",
+      "mozart-minuet-in-f-k2",
+      "mozart-minuet-in-f-k5",
+      "mozart-allegro-in-b-flat-k3",
+      "haydn-minuet-in-a-hob-ix-8-6"
+    ]
+  },
+  {
+    "id": "schumann-album-for-the-young",
+    "title": "Schumann: Album for the Young, Op. 68",
+    "description": "Character pieces Schumann wrote for his daughters, from simple melodies to small concert pieces, for early to intermediate players.",
+    "pieces": [
+      "schumann-op68-01-melody",
+      "schumann-op68-03-humming-song",
+      "schumann-op68-05-little-piece",
+      "schumann-op68-06-poor-orphan",
+      "schumann-op68-07-hunting-song",
+      "schumann-op68-08-wild-rider",
+      "schumann-op68-10-happy-farmer",
+      "schumann-op68-11-sicilienne",
+      "schumann-op68-16-first-loss",
+      "schumann-op68-17-little-morning-wanderer",
+      "schumann-op68-18-reapers-song",
+      "schumann-op68-19-little-romance"
+    ]
+  },
+  {
+    "id": "sonatinas",
+    "title": "Sonatinas",
+    "description": "Sonatina movements in the Classical style, for players moving from short pieces to longer forms.",
+    "pieces": [
+      "latour-sonatina-in-c",
+      "attwood-sonatina-in-g",
+      "beethoven-sonatina-in-g-anh5",
+      "beethoven-sonatina-in-f-anh5",
+      "diabelli-sonatina-op168-1-allegro",
+      "kuhlau-sonatina-op20-1-allegro"
+    ]
+  },
+  {
+    "id": "romantic-pieces-for-young-pianists",
+    "title": "Romantic pieces for young pianists",
+    "description": "Melodious studies and salon pieces by Streabbog, Burgmüller, and Spindler, for intermediate players.",
+    "pieces": [
+      "streabbog-la-violette",
+      "burgmuller-op100-02-arabesque",
+      "burgmuller-op100-03-pastorale",
+      "burgmuller-op100-07-clear-stream",
+      "spindler-song-without-words"
+    ]
+  },
+  {
+    "id": "tchaikovsky-childrens-album",
+    "title": "Tchaikovsky: Children's Album, Op. 39",
+    "description": "Pieces from Tchaikovsky's album for young players, for intermediate players.",
+    "pieces": [
+      "tchaikovsky-op39-05-wooden-soldiers",
+      "tchaikovsky-op39-08-waltz"
+    ]
+  },
+  {
+    "id": "grieg-lyric-pieces",
+    "title": "Grieg: Lyric Pieces, Op. 12",
+    "description": "Pieces from Grieg's first book of Lyric Pieces, for intermediate players.",
+    "pieces": ["grieg-op12-01-arietta", "grieg-op12-05-folk-melody"]
+  },
+  {
+    "id": "bach-preludes-and-inventions",
+    "title": "Bach: preludes and inventions",
+    "description": "An invention and two preludes from the Well-Tempered Clavier, for intermediate players ready for counterpoint and steady figuration.",
+    "pieces": [
+      "bach-invention-4-bwv-775",
+      "bach-prelude-in-c-bwv-846",
+      "bach-prelude-in-c-minor-bwv-847"
+    ]
+  },
+  {
+    "id": "satie-and-debussy",
+    "title": "Satie and Debussy",
+    "description": "Slow, atmospheric pieces from the turn of the twentieth century, for intermediate to advanced players.",
+    "pieces": [
+      "satie-gymnopedie-1",
+      "satie-gnossienne-1",
+      "debussy-arabesque-1",
+      "debussy-clair-de-lune"
+    ]
+  },
+  {
+    "id": "ragtime",
+    "title": "Ragtime",
+    "description": "Scott Joplin's best-known rags, for advanced players with a steady left hand.",
+    "pieces": ["joplin-the-entertainer", "joplin-maple-leaf-rag"]
+  },
+  {
+    "id": "classical-favourites",
+    "title": "Mozart and Beethoven: favourite pieces",
+    "description": "Famous sonata movements, variations, and short pieces from the Classical period, for intermediate to advanced players.",
+    "pieces": [
+      "beethoven-fur-elise",
+      "mozart-sonata-k545-1",
+      "mozart-twinkle-variations-k265",
+      "beethoven-pathetique-sonata-2",
+      "beethoven-moonlight-sonata-1",
+      "mozart-rondo-alla-turca",
+      "beethoven-moonlight-sonata-3"
+    ]
+  },
+  {
+    "id": "famous-melodies-arranged",
+    "title": "Famous melodies arranged for piano",
+    "description": "Piano arrangements of orchestral, choral, and ballet music, for intermediate to advanced players.",
+    "pieces": [
+      "bach-air-on-the-g-string",
+      "schubert-ave-maria-piano",
+      "tchaikovsky-swan-lake-theme",
+      "pachelbel-canon-in-d",
+      "mozart-lacrimosa-piano",
+      "tchaikovsky-sugar-plum-fairy",
+      "brahms-hungarian-dance-5",
+      "tchaikovsky-waltz-of-the-flowers",
+      "leontovych-carol-of-the-bells",
+      "handel-halvorsen-passacaglia",
+      "beethoven-symphony-5-1-piano",
+      "rimsky-korsakov-flight-of-the-bumblebee"
+    ]
+  },
+  {
+    "id": "romantic-concert-pieces",
+    "title": "Romantic concert pieces",
+    "description": "Preludes, waltzes, and nocturnes by Chopin, with Liszt's Liebestraum, for advanced players.",
+    "pieces": [
+      "chopin-prelude-op28-7",
+      "chopin-prelude-op28-20",
+      "chopin-prelude-op28-4",
+      "chopin-waltz-a-minor",
+      "chopin-nocturne-c-sharp-minor",
+      "chopin-waltz-op64-2",
+      "chopin-nocturne-op9-2",
+      "chopin-nocturne-op9-1",
+      "liszt-liebestraum-3"
+    ]
+  }
+]

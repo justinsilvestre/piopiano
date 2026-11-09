@@ -37,18 +37,90 @@ async function addFixture(page: Page) {
   await (await chooser).setFiles(fixture);
 }
 
-test("built-in pieces are listed after the user's own pieces", async ({
+test("the collections are listed after the user's own pieces", async ({
   page,
 }) => {
   await addFixture(page);
-  await expect(page.locator(".piece-link .piece-title").first()).toHaveText(
-    "Little Study",
-  );
+  await expect(
+    page.getByRole("list", { name: "Your pieces" }).getByRole("link"),
+  ).toHaveText([/Little Study/]);
   await expect(
     page
-      .getByRole("region", { name: "Built-in pieces" })
-      .getByRole("link", { name: new RegExp(minuet) }),
+      .getByRole("region", { name: "Collections" })
+      .getByRole("link", { name: /Bach and his circle: first pieces/ }),
+  ).toContainText("1 piece · 0 practiced");
+});
+
+test("a collection opens from the library and lists its pieces in the order of the set", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: /Romantic concert pieces/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "Romantic concert pieces" }),
   ).toBeVisible();
+  await expect(
+    page
+      .getByRole("list", { name: "Pieces in this collection" })
+      .locator(".piece-title"),
+  ).toHaveText([
+    "Prelude in A major, Op. 28 No. 7",
+    "Prelude in C minor, Op. 28 No. 20",
+  ]);
+});
+
+test("a piece opened from a collection joins the user's pieces in the library, with its collection's name", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .getByRole("link", { name: /Bach and his circle: first pieces/ })
+    .click();
+  await page.getByRole("link", { name: new RegExp(minuet) }).click();
+  await expect(page.getByRole("heading", { name: minuet })).toBeVisible();
+  await page.getByRole("link", { name: "← Library" }).click();
+  await expect(
+    page.getByRole("list", { name: "Your pieces" }).getByRole("listitem"),
+  ).toContainText([/Built in · Bach and his circle: first pieces/]);
+});
+
+test("a built-in piece links to its collection", async ({ page }) => {
+  await page.goto("/");
+  await page
+    .getByRole("searchbox", { name: "Search pieces" })
+    .fill("BWV Anh. 114");
+  await page.getByRole("link", { name: new RegExp(minuet) }).click();
+  await page
+    .getByRole("link", { name: "Bach and his circle: first pieces" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Bach and his circle: first pieces" }),
+  ).toBeVisible();
+});
+
+test("choosing a composer shows only that composer's pieces", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .locator(".library-filters")
+    .getByRole("combobox", { name: /^Composer/ })
+    .selectOption({ label: "Chopin, Frédéric (2)" });
+  await expect(
+    page.getByRole("list", { name: "Matching pieces" }).locator(".piece-title"),
+  ).toHaveText([
+    "Prelude in A major, Op. 28 No. 7",
+    "Prelude in C minor, Op. 28 No. 20",
+  ]);
+});
+
+test("clearing the search and filters shows the collections again", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("searchbox", { name: "Search pieces" }).fill("Prelude");
+  await page.getByRole("button", { name: "Clear" }).click();
+  await expect(page.getByRole("region", { name: "Collections" })).toBeVisible();
 });
 
 test("a search finds built-in pieces like the user's own", async ({ page }) => {
@@ -68,25 +140,27 @@ test("choosing a genre and period filters built-in pieces like the user's own", 
   await filters
     .getByLabel("Period")
     .selectOption({ label: "Baroque (until about 1750)" });
-  const builtIns = page.getByRole("region", { name: "Built-in pieces" });
-  await expect(builtIns.getByRole("link")).toHaveText([new RegExp(minuet)]);
+  await expect(
+    page.getByRole("list", { name: "Matching pieces" }).getByRole("link"),
+  ).toHaveText([new RegExp(minuet)]);
 });
 
 test("a built-in piece offers no way to edit or delete it", async ({
   page,
 }) => {
   await page.goto("/");
-  const builtIns = page.getByRole("region", { name: "Built-in pieces" });
-  await expect(builtIns.getByRole("link").first()).toBeVisible();
+  await page.getByRole("searchbox", { name: "Search pieces" }).fill("Prelude");
+  const matching = page.getByRole("list", { name: "Matching pieces" });
+  await expect(matching.getByRole("link").first()).toBeVisible();
   await expect(
-    builtIns.getByRole("button", { name: /Edit details|Delete/ }),
+    matching.getByRole("button", { name: /Edit details|Delete/ }),
   ).toHaveCount(0);
 });
 
 test("a built-in piece opens, renders, and names its edition's source and license", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/collection/bach-first-pieces");
   await page.getByRole("link", { name: new RegExp(minuet) }).click();
   await expect(page.getByRole("heading", { name: minuet })).toBeVisible();
   await expect(page.locator("score-sheet svg").first()).toBeVisible({

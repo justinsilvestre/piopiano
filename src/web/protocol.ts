@@ -155,8 +155,13 @@ export type Incoming =
       assistantPassword: string | null;
     }
   | { tag: "storage/error"; message: string }
-  /** The entries of the built-in manifest and the pieces' shipped levels, or null when these cannot be read; decoded in Elm. */
-  | { tag: "builtIn/listed"; entries: unknown[]; levels: unknown | null }
+  /** The entries of the built-in manifest, their collections, and the pieces' shipped levels (null when these cannot be read), decoded in Elm. */
+  | {
+      tag: "builtIn/listed";
+      entries: unknown[];
+      collections: unknown[];
+      levels: unknown | null;
+    }
   /** The built-in pieces' exercise index, decoded in Elm. */
   | { tag: "builtIn/indexRead"; index: unknown }
   | { tag: "builtIn/indexFailed"; reason: string }

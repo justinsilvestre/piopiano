@@ -27,6 +27,7 @@ import Library.FileDetails as FileDetails
 import Library.Piece as Piece exposing (Piece)
 import Library.Section as Section
 import Midi
+import Page.Collection
 import Page.Exercise
 import Page.ExerciseView
 import Page.Library
@@ -44,6 +45,7 @@ import Route exposing (Route(..))
 import Score.Measure as Measure
 import Score.Step as Step
 import Session exposing (Session)
+import Set
 import Settings exposing (Appearance(..))
 import Settings.Assistant as Assistant
 import SightReading
@@ -92,6 +94,7 @@ type alias Model =
     , midiReported : Bool
     , instrumentBadge : InstrumentBadge.State
     , library : Page.Library.Model
+    , collection : Page.Collection.Model
     , settings : Page.Settings.Model
     , piece : Maybe Page.Piece.Model
     , sightReading : Page.SightReading.Model
@@ -110,6 +113,7 @@ type Msg
     | NoticeDismissed
     | BadgeDismissed
     | LibraryMsg Page.Library.Msg
+    | CollectionMsg Page.Collection.Msg
     | SettingsMsg Page.Settings.Msg
     | PieceMsg Page.Piece.Msg
     | SightReadingMsg Page.SightReading.Msg
@@ -131,8 +135,11 @@ init flags url key =
             , assistant = Dict.empty
             , deviceAnalyses = Dict.empty
             , builtIns = []
-            , shippedLevels = Dict.empty
+            , collections = []
+            , shippedAnalysed = Set.empty
             , builtInIndex = Session.NotRead
+            , builtInLevels = Dict.empty
+            , deviceLevels = Dict.empty
             }
       , seed = Random.initialSeed flags.seed
       , loaded = False
@@ -141,6 +148,7 @@ init flags url key =
       , midiReported = False
       , instrumentBadge = InstrumentBadge.closed
       , library = Page.Library.init
+      , collection = Page.Collection.init ""
       , settings = Page.Settings.init
       , piece = Nothing
       , sightReading = Page.SightReading.init
@@ -241,6 +249,9 @@ update msg model =
             in
             List.foldl applyLibraryEffect ( { model | library = library }, Cmd.map LibraryMsg cmd ) effects
 
+        CollectionMsg collectionMsg ->
+            ( { model | collection = Page.Collection.update collectionMsg model.collection }, Cmd.none )
+
         SettingsMsg settingsMsg ->
             let
                 ( settings, cmd, effects ) =
@@ -278,6 +289,19 @@ enterRoute route model =
 
                 Nothing ->
                     ( { model | route = NotFoundRoute }, Cmd.none )
+
+        ( CollectionRoute id, _ ) ->
+            ( { model
+                | route = route
+                , collection =
+                    if model.collection.id == id then
+                        model.collection
+
+                    else
+                        Page.Collection.init id
+              }
+            , Outgoing.stopPlayback
+            )
 
         ( ExerciseRoute, True ) ->
             case model.exerciseRequest of
@@ -470,7 +494,7 @@ deletePiece id ( model, cmd ) =
                 , attempts = List.filter (\attempt -> attempt.pieceId /= id) data.attempts
             }
         )
-        (setAssistantStatus id Nothing model |> updateSession (\session -> { session | deviceAnalyses = Dict.remove id session.deviceAnalyses }))
+        (setAssistantStatus id Nothing model |> updateSession (Session.removeDeviceAnalysis id))
     , Cmd.batch [ cmd, Outgoing.deleteRecords Outgoing.Pieces [ id ], Outgoing.deleteRecords Outgoing.Sections sectionIds, Outgoing.deleteRecords Outgoing.Attempts attemptIds, Outgoing.deleteRecords Outgoing.Analyses [ id ] ]
     )
 
@@ -495,7 +519,7 @@ applySettingsEffect effect ( model, cmd ) =
 
         Page.Settings.ClearData ->
             ( updateData (\_ -> emptyData) { model | piece = Nothing, notice = Just "All data deleted." }
-                |> updateSession (\session -> { session | assistantPassword = Nothing, assistant = Dict.empty, deviceAnalyses = Dict.empty })
+                |> updateSession (\session -> Session.setDeviceAnalyses Dict.empty { session | assistantPassword = Nothing, assistant = Dict.empty })
             , Cmd.batch [ cmd, Outgoing.clearStorage ]
             )
 
@@ -643,13 +667,13 @@ handleEvent event model =
                 data =
                     { pieces = loaded.pieces, builtInChoices = loaded.builtInChoices, sections = loaded.sections, attempts = loaded.attempts, exercises = loaded.exercises, exerciseAttempts = loaded.exerciseAttempts, sightReading = loaded.sightReading, settings = Maybe.withDefault Settings.default loaded.settings }
             in
-            startWhenReady (updateData (\_ -> data) { model | loaded = True } |> updateSession (\session -> { session | assistantPassword = loaded.assistantPassword, deviceAnalyses = byPieceId loaded.analyses }))
+            startWhenReady (updateData (\_ -> data) { model | loaded = True } |> updateSession (\session -> Session.setDeviceAnalyses (byPieceId loaded.analyses) { session | assistantPassword = loaded.assistantPassword }))
 
         Incoming.StorageFailed message ->
             ( { model | notice = Just ("Storage problem: " ++ message) }, Cmd.none )
 
-        Incoming.BuiltInsListed entries shipped ->
-            startWhenReady (updateSession (builtInsListed entries shipped) { model | builtInsListed = True })
+        Incoming.BuiltInsListed entries collections shipped ->
+            startWhenReady (updateSession (builtInsListed entries shipped >> (\session -> { session | collections = collections })) { model | builtInsListed = True })
 
         Incoming.BuiltInIndexRead shipped ->
             if shipped.analyserVersion == Analysis.version then
@@ -713,7 +737,7 @@ handleEvent event model =
 
         Incoming.ScoreExtractFailed pieceId ->
             -- A piece whose steps cannot be read counts as analysed, with no candidates, until the next launch.
-            ( updateSession (\session -> { session | deviceAnalyses = Dict.insert pieceId (PieceIndex.withoutExcerpts pieceId Analysis.version) session.deviceAnalyses }) model, Cmd.none )
+            ( updateSession (Session.putDeviceAnalysis (PieceIndex.withoutExcerpts pieceId Analysis.version)) model, Cmd.none )
 
         Incoming.DeclarationsRead id declared ->
             declarationsRead id declared model
@@ -860,7 +884,7 @@ importBundle text model =
 
                 imported =
                     updateData (\_ -> merged) { model | notice = Just ("Imported " ++ Format.quantity (List.length bundle.data.pieces) "piece" "pieces" ++ " and " ++ Format.quantity (List.length bundle.data.attempts) "attempt" "attempts" ++ ".") }
-                        |> updateSession (\session -> { session | deviceAnalyses = Dict.empty })
+                        |> updateSession (Session.setDeviceAnalyses Dict.empty)
             in
             ( imported, Cmd.batch [ Outgoing.replaceAll merged, syncInput imported, extractUnanalysed imported ] )
 
@@ -886,7 +910,7 @@ builtInsListed entries shipped session =
     case shipped of
         Just { analyserVersion, levels } ->
             if analyserVersion == Analysis.version then
-                { session | builtIns = entries, shippedLevels = levels }
+                Session.setShippedLevels levels { session | builtIns = entries }
 
             else
                 { session | builtIns = entries, builtInIndex = Session.Unreadable }
@@ -997,7 +1021,7 @@ continueAnalysis model =
 storeAnalysis : PieceIndex -> Model -> ( Model, Cmd Msg )
 storeAnalysis pieceIndex model =
     if Session.findPiece pieceIndex.pieceId model.session /= Nothing then
-        ( updateSession (\session -> { session | deviceAnalyses = Dict.insert pieceIndex.pieceId pieceIndex session.deviceAnalyses }) model
+        ( updateSession (Session.putDeviceAnalysis pieceIndex) model
         , Outgoing.putRecord Outgoing.Analyses (PieceIndex.encode pieceIndex)
         )
 
@@ -1181,6 +1205,9 @@ page model =
         ( LibraryRoute, _ ) ->
             Html.map LibraryMsg (Page.Library.view model.session model.instrumentBadge model.library)
 
+        ( CollectionRoute _, _ ) ->
+            Html.map CollectionMsg (Page.Collection.view model.session model.collection)
+
         ( SettingsRoute, _ ) ->
             Html.map SettingsMsg (Page.Settings.view model.session model.settings)
 
@@ -1241,6 +1268,9 @@ pageTitle model =
     case ( model.route, model.piece ) of
         ( PieceRoute _, Just pieceModel ) ->
             pieceModel.piece.title ++ " · piopiano"
+
+        ( CollectionRoute _, _ ) ->
+            Page.Collection.title model.session model.collection |> Maybe.map (\title -> title ++ " · piopiano") |> Maybe.withDefault "piopiano"
 
         ( SettingsRoute, _ ) ->
             "Settings · piopiano"

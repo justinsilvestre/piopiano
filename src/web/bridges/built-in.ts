@@ -7,8 +7,8 @@ const BUILT_IN_PATH = `${import.meta.env.BASE_URL}built-in/`;
 type Fetch = (url: string) => Promise<Response>;
 
 /**
- * Lists the built-in pieces from their manifest, with the levels shipped for them, and reads the built-in pieces' exercise index
- * and a built-in piece's file when Elm asks for them.
+ * Lists the built-in pieces from their manifest, with their collections and the levels shipped for them,
+ * and reads the built-in pieces' exercise index and a built-in piece's file when Elm asks for them.
  * Files are fetched one at a time and never kept, so that the built-in pieces are not all held in memory.
  */
 export function createBuiltInBridge(
@@ -48,11 +48,17 @@ export async function readScore(
 
 async function list(emit: Emit, fetchFile: Fetch) {
   try {
-    const [manifest, levels] = await Promise.all([
+    const [manifest, collections, levels] = await Promise.all([
       fetchOk(`${BUILT_IN_PATH}manifest.json`, fetchFile),
+      fetchOk(`${BUILT_IN_PATH}collections.json`, fetchFile),
       readShippedLevels(fetchFile),
     ]);
-    emit({ tag: "builtIn/listed", entries: await manifest.json(), levels });
+    emit({
+      tag: "builtIn/listed",
+      entries: await manifest.json(),
+      collections: await collections.json(),
+      levels,
+    });
   } catch (error) {
     emit({ tag: "builtIn/listFailed", reason: describeError(error) });
   }

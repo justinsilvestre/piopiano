@@ -1,6 +1,7 @@
 module Page.Library exposing (Effect(..), Model, Msg, init, update, view)
 
-{-| The library screen: the user's own pieces followed by the built-in ones, search and filters, import, editing details, and delete.
+{-| The library screen: the user's own pieces and the built-in pieces they have opened, the built-in collections, search and filters, import, editing details, and delete.
+While a search or filter is set, it shows the matching pieces instead, the user's own first.
 Built-in pieces cannot be edited or deleted.
 -}
 
@@ -9,35 +10,30 @@ import Bridge.Outgoing as Outgoing
 import Html exposing (Html)
 import Html.Attributes as Attr
 import Html.Events as Events
+import Library.Composer as Composer
 import Library.Detail as Detail
-import Library.Genre as Genre exposing (Genre)
-import Library.Period as Period exposing (Period)
+import Library.Finder as Finder exposing (Criteria, Order(..))
 import Library.Piece as Piece exposing (Piece)
+import Page.CollectionList as CollectionList
 import Page.LibraryDetails as LibraryDetails
-import Progress.Mastery as Mastery
+import Page.PieceFinder as PieceFinder
+import Page.PieceRow as PieceRow
 import Session exposing (Session)
 import Settings.Assistant as Assistant
 import SightReading.Standing as Standing
 import Time
-import Ui.Choice as Choice
-import Ui.Format as Format
 import Ui.InstrumentBadge as InstrumentBadge
-import Ui.MasteryLabel as MasteryLabel
 
 
 type alias Model =
-    { search : String
-    , genre : Maybe Genre
-    , period : Maybe Period
+    { finder : Criteria
     , editing : Maybe LibraryDetails.Model
     , confirmingDelete : Maybe String
     }
 
 
 type Msg
-    = SearchChanged String
-    | GenreChosen (Maybe Genre)
-    | PeriodChosen (Maybe Period)
+    = FinderMsg PieceFinder.Msg
     | ImportPressed
     | EditPressed Piece
     | DetailsMsg LibraryDetails.Msg
@@ -58,20 +54,14 @@ type Effect
 
 init : Model
 init =
-    { search = "", genre = Nothing, period = Nothing, editing = Nothing, confirmingDelete = Nothing }
+    { finder = Finder.initial RecentFirst, editing = Nothing, confirmingDelete = Nothing }
 
 
 update : Msg -> Model -> ( Model, Cmd Msg, List Effect )
 update msg model =
     case msg of
-        SearchChanged search ->
-            ( { model | search = search }, Cmd.none, [] )
-
-        GenreChosen genre ->
-            ( { model | genre = genre }, Cmd.none, [] )
-
-        PeriodChosen period ->
-            ( { model | period = period }, Cmd.none, [] )
+        FinderMsg finderMsg ->
+            ( { model | finder = PieceFinder.update finderMsg model.finder }, Cmd.none, [] )
 
         ImportPressed ->
             ( model, Outgoing.pickScores, [] )
@@ -122,6 +112,13 @@ detailsEffect effect =
 
 view : Session -> InstrumentBadge.State -> Model -> Html Msg
 view session badge model =
+    let
+        found =
+            PieceRow.lookups session
+
+        builtIns =
+            Session.builtInPieces session
+    in
     Html.main_ [ Attr.class "page page-library" ]
         [ Html.header [ Attr.class "page-header" ]
             [ Html.h1 [] [ Html.text "Library" ]
@@ -132,11 +129,15 @@ view session badge model =
                 ]
             ]
         , sightReadingCard session
-        , Html.input
-            [ Attr.class "search", Attr.type_ "search", Attr.placeholder "Search by title or composer", Attr.value model.search, Events.onInput SearchChanged, Attr.attribute "aria-label" "Search pieces" ]
-            []
-        , filters model
-        , pieceList session model
+        , Html.map FinderMsg (PieceFinder.view (finderOptions session found model builtIns) model.finder)
+        , if Finder.isNarrowed model.finder then
+            matchingList session found model builtIns
+
+          else
+            Html.div [ Attr.class "library-pieces" ]
+                [ recentList session found model (List.filter (\piece -> Time.posixToMillis piece.lastOpenedAt > 0) builtIns)
+                , CollectionList.view found session.collections builtIns
+                ]
         ]
 
 
@@ -165,40 +166,47 @@ sightReadingCard session =
         )
 
 
-pieceList : Session -> Model -> Html Msg
-pieceList session model =
-    let
-        shown =
-            List.filter (\piece -> Piece.matches model.search piece && Piece.inCategory model.genre model.period piece)
-
-        builtIns =
-            shown (sortBuiltIns (List.filter Piece.isBuiltIn (Session.pieces session)))
-    in
-    Html.div [ Attr.class "library-pieces" ]
-        [ ownList session model (shown (Piece.sortByRecency session.data.pieces)) (List.isEmpty builtIns)
-        , builtInList session model builtIns
-        ]
+finderOptions : Session -> PieceRow.Lookups -> Model -> List Piece -> PieceFinder.Options
+finderOptions session found model builtIns =
+    { orders = [ RecentFirst, ByTitle, ByComposer ]
+    , composers = Composer.tally (List.map .composer session.data.pieces ++ List.map .composer builtIns)
+    , hiddenForUnknownLevel = Finder.hiddenForUnknownLevel found.levels model.finder session.data.pieces
+    }
 
 
-{-| The user's own pieces that are shown, an invitation to add the first one, or a note that nothing at all matches.
+{-| The pieces that match the search and filters, the user's own before the built-in ones.
 -}
-ownList : Session -> Model -> List Piece -> Bool -> Html Msg
-ownList session model own noBuiltInShown =
-    if List.isEmpty session.data.pieces then
-        firstPieceInvitation
-
-    else if List.isEmpty own && noBuiltInShown then
+matchingList : Session -> PieceRow.Lookups -> Model -> List Piece -> Html Msg
+matchingList session found model builtIns =
+    let
+        matching =
+            Finder.find found.levels model.finder session.data.pieces ++ Finder.find found.levels model.finder builtIns
+    in
+    if List.isEmpty matching then
         Html.p [ Attr.class "empty-state" ] [ Html.text "No pieces match the search and filters." ]
 
     else
-        Html.ul [ Attr.class "piece-list" ] (List.map (pieceItem session model) own)
+        Html.div []
+            [ Html.ul [ Attr.class "piece-list", Attr.attribute "aria-label" "Matching pieces" ]
+                (List.map (pieceItem session found model) (List.take model.finder.shownCount matching))
+            , Html.map FinderMsg (PieceFinder.moreButton (List.length matching) model.finder)
+            ]
 
 
-{-| Orders built-in pieces by when they were last opened, and those never opened by title.
+{-| The user's own pieces and the built-in pieces they have opened, after an invitation to add a first piece when they have none of their own.
 -}
-sortBuiltIns : List Piece -> List Piece
-sortBuiltIns =
-    List.sortBy (\piece -> ( negate (Time.posixToMillis piece.lastOpenedAt), piece.title ))
+recentList : Session -> PieceRow.Lookups -> Model -> List Piece -> Html Msg
+recentList session found model openedBuiltIns =
+    let
+        recent =
+            Html.ul [ Attr.class "piece-list", Attr.attribute "aria-label" "Your pieces" ]
+                (List.map (pieceItem session found model) (Finder.arrange model.finder.order (session.data.pieces ++ openedBuiltIns)))
+    in
+    if List.isEmpty session.data.pieces then
+        Html.div [] [ firstPieceInvitation, recent ]
+
+    else
+        recent
 
 
 firstPieceInvitation : Html Msg
@@ -210,21 +218,8 @@ firstPieceInvitation =
         ]
 
 
-builtInList : Session -> Model -> List Piece -> Html Msg
-builtInList session model pieces =
-    if List.isEmpty pieces then
-        Html.text ""
-
-    else
-        Html.section [ Attr.class "built-in-pieces", Attr.attribute "aria-labelledby" "built-in-heading" ]
-            [ Html.h2 [ Attr.id "built-in-heading" ] [ Html.text "Built-in pieces" ]
-            , Html.p [ Attr.class "built-in-note" ] [ Html.text "Public-domain pieces that come with the app." ]
-            , Html.ul [ Attr.class "piece-list" ] (List.map (pieceItem session model) pieces)
-            ]
-
-
-pieceItem : Session -> Model -> Piece -> Html Msg
-pieceItem session model piece =
+pieceItem : Session -> PieceRow.Lookups -> Model -> Piece -> Html Msg
+pieceItem session found model piece =
     Html.li [ Attr.class "piece-item" ]
         (case model.editing of
             Just form ->
@@ -232,37 +227,26 @@ pieceItem session model piece =
                     [ Html.map DetailsMsg (LibraryDetails.view session piece form) ]
 
                 else
-                    pieceSummary session model piece
+                    pieceSummary session found model piece
 
             Nothing ->
-                pieceSummary session model piece
+                pieceSummary session found model piece
         )
 
 
-pieceSummary : Session -> Model -> Piece -> List (Html Msg)
-pieceSummary session model piece =
-    let
-        attempts =
-            Session.attemptsForPiece piece.id session
-    in
-    [ Html.a [ Attr.class "piece-link", Attr.href ("/piece/" ++ piece.id) ]
-        [ Html.span [ Attr.class "piece-title" ] [ Html.text piece.title ]
-        , Html.span [ Attr.class "piece-composer" ] [ Html.text (people piece) ]
-        , Html.span [ Attr.class "piece-category" ] [ Html.text (category piece) ]
-        ]
+pieceSummary : Session -> PieceRow.Lookups -> Model -> Piece -> List (Html Msg)
+pieceSummary session found model piece =
+    [ PieceRow.link found piece
     , assistantNote session piece
-    , Html.span [ Attr.class "piece-progress" ]
-        [ MasteryLabel.view attempts
-        , Html.span [ Attr.class "piece-time" ] [ Html.text (Format.duration (Mastery.totalDurationMs attempts)) ]
-        ]
-    , pieceActions model piece
+    , PieceRow.progress found piece
+    , pieceActions found model piece
     ]
 
 
-pieceActions : Model -> Piece -> Html Msg
-pieceActions model piece =
+pieceActions : PieceRow.Lookups -> Model -> Piece -> Html Msg
+pieceActions found model piece =
     if Piece.isBuiltIn piece then
-        Html.span [ Attr.class "piece-actions" ] [ Html.span [ Attr.class "built-in-tag" ] [ Html.text "Built in" ] ]
+        Html.span [ Attr.class "piece-actions" ] [ PieceRow.tag found piece ]
 
     else if model.confirmingDelete == Just piece.id then
         Html.span [ Attr.class "piece-actions" ]
@@ -276,28 +260,6 @@ pieceActions model piece =
             [ Html.button [ Attr.class "button button-quiet", Events.onClick (EditPressed piece) ] [ Html.text "Edit details" ]
             , Html.button [ Attr.class "button button-quiet", Events.onClick (DeletePressed piece.id) ] [ Html.text "Delete" ]
             ]
-
-
-people : Piece -> String
-people piece =
-    if String.isEmpty piece.arranger then
-        piece.composer
-
-    else
-        String.join ", " (List.filter (not << String.isEmpty) [ piece.composer, "arr. " ++ piece.arranger ])
-
-
-category : Piece -> String
-category piece =
-    String.join " · " (List.filterMap identity [ Maybe.map Genre.label piece.genre, Maybe.map Period.label piece.period ])
-
-
-filters : Model -> Html Msg
-filters model =
-    Html.div [ Attr.class "library-filters" ]
-        [ Choice.view "Genre" (Genre.choices "All genres") model.genre GenreChosen
-        , Choice.view "Period" (Period.choices "All periods") model.period PeriodChosen
-        ]
 
 
 {-| What the assistant is doing about the piece, or which details it filled in that the user has not yet reviewed.

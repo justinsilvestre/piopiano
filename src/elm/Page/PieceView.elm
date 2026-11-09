@@ -53,6 +53,7 @@ header session badge model =
             [ Html.h1 [] [ Html.text model.piece.title ]
             , Html.p [ Attr.class "piece-composer" ] [ Html.text model.piece.composer ]
             , editionLine model.piece.edition
+            , collectionLine session model.piece.id
             , pieceKeyLine model
             ]
         , InstrumentBadge.view BadgeMsg session.midi badge
@@ -71,6 +72,21 @@ editionLine edition =
                 ]
 
         Nothing ->
+            Html.text ""
+
+
+{-| The collection a built-in piece belongs to, linking to it.
+-}
+collectionLine : Session -> String -> Html Msg
+collectionLine session pieceId =
+    case List.filter (\collection -> List.member pieceId collection.pieces) session.collections of
+        collection :: _ ->
+            Html.p [ Attr.class "piece-collection" ]
+                [ Html.text "From the collection "
+                , Html.a [ Attr.href ("/collection/" ++ collection.id) ] [ Html.text collection.title ]
+                ]
+
+        [] ->
             Html.text ""
 
 

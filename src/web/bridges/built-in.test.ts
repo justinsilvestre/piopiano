@@ -13,8 +13,12 @@ const levels = { analyserVersion: 5, levels: { study: 1 } };
 
 const index = { analyserVersion: 5, pieces: [["study", [[0, 3, 100]]]] };
 
-/** Answers like a server holding one compressed score, the shipped manifest, and the score's level and exercise index. */
+/** Answers like a server holding one compressed score, the shipped manifest and collections, and the score's level and exercise index. */
 function serve(url: string): Promise<Response> {
+  if (url.endsWith("/built-in/collections.json"))
+    return Promise.resolve(
+      Response.json([{ id: "studies", title: "Studies", pieces: ["study"] }]),
+    );
   if (url.endsWith("/built-in/piece-levels.json"))
     return Promise.resolve(Response.json(levels));
   if (url.endsWith("/built-in/exercise-index.json"))
@@ -69,6 +73,22 @@ describe("createBuiltInBridge", () => {
     expect(message?.tag === "builtIn/listed" && message.entries).toHaveLength(
       100,
     );
+  });
+
+  it("lists the collections with the entries", async () => {
+    const message = await answerTo({ tag: "builtIn/list" });
+    expect(message?.tag === "builtIn/listed" && message.collections).toEqual([
+      { id: "studies", title: "Studies", pieces: ["study"] },
+    ]);
+  });
+
+  it("fails to list when the collections cannot be read", async () => {
+    const message = await answerTo({ tag: "builtIn/list" }, (url) =>
+      url.endsWith("/built-in/collections.json")
+        ? Promise.resolve(new Response("", { status: 404 }))
+        : serve(url),
+    );
+    expect(message?.tag).toBe("builtIn/listFailed");
   });
 
   it("lists the shipped levels with the entries", async () => {

@@ -7,6 +7,7 @@ import Assistant.Status as Status exposing (Connection)
 import Dict exposing (Dict)
 import Json.Decode as Decode exposing (Decoder)
 import Library.BuiltIn as BuiltIn
+import Library.Collection as Collection exposing (Collection)
 import Library.Declared as Declared exposing (Declared)
 import Library.Piece as Piece exposing (Piece)
 import Library.Section as Section exposing (Section)
@@ -27,7 +28,7 @@ import Time
 type Event
     = StorageLoaded { pieces : List Piece, builtInChoices : List BuiltIn.Choice, sections : List Section, attempts : List Attempt, exercises : List Exercise, exerciseAttempts : List ExerciseAttempt, analyses : List PieceIndex, sightReading : Maybe SightReading, settings : Maybe Settings, assistantPassword : Maybe String }
     | StorageFailed String
-    | BuiltInsListed (List BuiltIn.Entry) (Maybe ShippedLevels)
+    | BuiltInsListed (List BuiltIn.Entry) (List Collection) (Maybe ShippedLevels)
     | BuiltInIndexRead ExerciseIndex.Shipped
     | BuiltInIndexFailed
     | BuiltInsListFailed String
@@ -106,8 +107,9 @@ byTag tag =
 
         "builtIn/listed" ->
             -- Shipped levels that cannot be read are left out, so that the built-in pieces are analysed on the device instead.
-            Decode.map2 BuiltInsListed
+            Decode.map3 BuiltInsListed
                 (Decode.field "entries" BuiltIn.manifestDecoder)
+                (Decode.field "collections" (Decode.list Collection.decoder))
                 (Decode.oneOf [ Decode.field "levels" (Decode.map Just shippedLevelsDecoder), Decode.succeed Nothing ])
 
         "builtIn/indexRead" ->
