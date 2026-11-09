@@ -42,7 +42,11 @@ These are the qualities that make the features feel right, beyond doing what the
 - [ ] Search results and filters update as the user types, without a noticeable delay.
 - [ ] The built-in pieces' sight-reading analyses are not all read before the library is shown, and the analyses kept in memory stay small enough that a phone can hold them. **(technical)**
 - [ ] A composer spelled the same way in different pieces is one composer, and composers are sorted by family name, so that "Johann Sebastian Bach" is listed under B.
-- [ ] A piece's level is an estimate. A piece whose notation fits a level's patterns but whose texture or tempo is clearly harder is shown at a higher level rather than a misleadingly low one.
+- [ ] A piece's grade follows the ABRSM repertoire grades, not the sight-reading levels. Each pattern counts for a grade of its own in pieces, and wherever that differs from the level at which sight-reading introduces it, the reason is recorded.
+- [ ] A piece's grade is the lowest grade that covers most of its measures, so a feature that appears only briefly never sets it by itself.
+- [ ] A passage is called much harder than the rest only when it is at least two grades above the piece's grade, since one grade of difference is within the estimate's error.
+- [ ] For a set of about thirty reference pieces with published grades, the grade is within one of the published grade for most of them and never more than two away; a test checks this. **(technical)**
+- [ ] A piece whose notation fits a grade but whose texture or tempo is clearly harder is shown at a higher grade rather than a misleadingly low one.
 - [ ] Every built-in piece belongs to exactly one collection, and every piece a collection lists exists; a test checks both. **(technical)**
 
 ## Data safety

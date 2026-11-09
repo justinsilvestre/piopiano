@@ -9,7 +9,7 @@ A user,
   - [ ] sees each collection's title, how many pieces it holds, and how many of those they have practiced.
 - when they open a collection,
   - [ ] sees its title, a short description of what it holds and who it suits, and its pieces in the order of the set.
-  - [ ] sees each piece's title, composer, level, and progress, as in the library.
+  - [ ] sees each piece's title, composer, grade, and progress, as in the library.
   - [ ] can search, filter, and reorder its pieces, as in the library.
   - [ ] can go back to the library.
 - when they search or filter in the library,

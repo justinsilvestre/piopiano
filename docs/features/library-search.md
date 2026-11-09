@@ -11,13 +11,15 @@ A user,
 - when they choose a composer,
   - [ ] sees only that composer's pieces.
   - [ ] finds the composers listed by family name, each with the number of their pieces.
-- when they choose a level,
-  - [ ] sees only the pieces at that level, from Level 1 to Level 8, or those beyond Level 8.
-  - [ ] sees a note of how many of their own pieces are not shown because the app has not yet worked out their level.
+- when they choose a grade,
+  - [ ] sees only the pieces of that grade, from Grade 1 to Grade 8, or those beyond Grade 8.
+  - [ ] can leave out pieces that have passages much harder than the rest.
+  - [ ] sees a note of how many of their own pieces are not shown because the app has not yet worked out their grade.
 - when they look at any piece in a list,
-  - [ ] sees its level, worked out from the notation it uses, in the same terms as the sight-reading levels.
+  - [ ] sees its grade, the grade of most of its measures.
+  - [ ] sees when it has passages much harder than the rest, and the highest grade they reach, as in "Grade 3 · up to Grade 5".
 - when they choose a sorting method,
-  - [ ] sees the pieces ordered by most recently opened, by title, or by composer.
+  - [ ] sees the pieces ordered by most recently opened, by title, by composer, or by grade, easiest first.
   - [ ] in a collection, can also return to the sorting method of the set, which is how a collection is first shown.
 - when they combine a search, filters, and a sorting method,
   - [ ] sees the pieces that match all of them, in the chosen sorting method.
