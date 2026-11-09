@@ -860,8 +860,11 @@ byPieceId analyses =
 extractUnanalysed : Model -> Cmd Msg
 extractUnanalysed model =
     let
+        analyses =
+            Session.analyses model.session
+
         isAnalysed piece =
-            Dict.get piece.id (Session.analyses model.session) |> Maybe.map Analysis.isCurrent |> Maybe.withDefault False
+            Dict.get piece.id analyses |> Maybe.map Analysis.isCurrent |> Maybe.withDefault False
     in
     Session.pieces model.session
         |> List.filter (not << isAnalysed)
