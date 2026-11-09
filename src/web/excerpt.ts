@@ -1,9 +1,11 @@
+import { removeRedundantAccidentals } from "./excerpt-accidentals";
 import {
   removeCutTimeSymbols,
   writeAttributesInEffect,
 } from "./excerpt-attributes";
 import { removeColors } from "./excerpt-colors";
 import { simplifyDynamics } from "./excerpt-dynamics";
+import { endWithFinalBarline } from "./excerpt-final-barline";
 import { keepOneHand, shiftOctaves } from "./excerpt-hands";
 import { removeOrnaments } from "./excerpt-ornaments";
 import { dropRestOnlyPickup, markPickup } from "./excerpt-pickup";
@@ -53,7 +55,9 @@ const SCORE_HEADER_SELECTORS = [
  * Builds a `score-partwise` document holding only the piano part and only the requested measures, written as a piece of its own:
  * renumbered from 1 (or from 0 after a pickup), with the clefs, key, and time in effect stated at its start,
  * the exercise's tempo as its only tempo, time signatures printed as numbers rather than as cut time, notes printed in black,
- * one dynamic for each moment, and no title, credits, printed part name, words, lyrics, repeats, or pickup holding only rests.
+ * one dynamic for each moment, no accidental that cancels nothing, and a final barline at its end;
+ * and with no title, credits, printed part name, words, lyrics, repeats, string or bowing marks,
+ * hairpins that cross a barline or lead out of the excerpt, or pickup holding only rests.
  * Throws a `RangeError` when the measures are not in the score.
  */
 export function buildExcerpt(
@@ -75,6 +79,8 @@ export function buildExcerpt(
   numberMeasures(measures);
   replaceTempos(measures, excerpt.tempoBpm);
   simplifyDynamics(measures);
+  removeRedundantAccidentals(measures);
+  endWithFinalBarline(measures);
   return withDeclaration(new XMLSerializer().serializeToString(doc));
 }
 
