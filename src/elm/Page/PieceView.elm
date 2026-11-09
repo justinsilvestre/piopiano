@@ -48,18 +48,43 @@ view session badge model =
 
 header : Session -> InstrumentBadge.State -> Model -> Html Msg
 header session badge model =
-    Html.header [ Attr.class "page-header" ]
-        [ Html.a [ Attr.class "button button-quiet", Attr.href "/" ] [ Html.text "← Library" ]
-        , Html.div [ Attr.class "piece-heading" ]
-            [ Html.h1 [] [ Html.text model.piece.title ]
-            , Html.p [ Attr.class "piece-composer" ] [ Html.text model.piece.composer ]
-            , editionLine model.piece.edition
-            , collectionLine session model.piece.id
-            , pieceKeyLine model
+    Html.header [ Attr.class "piece-header" ]
+        [ Html.div [ Attr.class "piece-header-bar" ]
+            [ Html.a [ Attr.class "button button-quiet piece-header-back", Attr.href "/" ] [ Html.text "← Library" ]
+            , InstrumentBadge.view BadgeMsg session.midi badge
+            ]
+        , Html.h1 [ Attr.class "piece-header-title" ] [ Html.text model.piece.title ]
+        , byline session model
+        , editionLine model.piece.edition
+        , Html.div [ Attr.class "piece-facts" ]
+            [ pieceKeyLine model
             , PieceGradeLine.view session (loadedMeasures model.score) model.piece.id
             ]
-        , InstrumentBadge.view BadgeMsg session.midi badge
         ]
+
+
+{-| The composer, and the collection a built-in piece belongs to, linking to it.
+-}
+byline : Session -> Model -> Html Msg
+byline session model =
+    Html.p [ Attr.class "piece-byline" ]
+        (Html.span [ Attr.class "piece-composer" ] [ Html.text model.piece.composer ]
+            :: collectionLink session model.piece.id
+        )
+
+
+collectionLink : Session -> String -> List (Html Msg)
+collectionLink session pieceId =
+    case List.filter (\collection -> List.member pieceId collection.pieces) session.collections of
+        collection :: _ ->
+            [ Html.span [ Attr.class "piece-collection" ]
+                [ Html.text "from "
+                , Html.a [ Attr.href ("/collection/" ++ collection.id) ] [ Html.text collection.title ]
+                ]
+            ]
+
+        [] ->
+            []
 
 
 {-| Where a built-in piece's edition comes from, and under what license.
@@ -77,26 +102,11 @@ editionLine edition =
             Html.text ""
 
 
-{-| The collection a built-in piece belongs to, linking to it.
--}
-collectionLine : Session -> String -> Html Msg
-collectionLine session pieceId =
-    case List.filter (\collection -> List.member pieceId collection.pieces) session.collections of
-        collection :: _ ->
-            Html.p [ Attr.class "piece-collection" ]
-                [ Html.text "From the collection "
-                , Html.a [ Attr.href ("/collection/" ++ collection.id) ] [ Html.text collection.title ]
-                ]
-
-        [] ->
-            Html.text ""
-
-
 {-| The piece's key, and the means to choose another once the score has loaded.
 -}
 pieceKeyLine : Model -> Html Msg
 pieceKeyLine model =
-    Html.div [ Attr.class "piece-key" ]
+    Html.div [ Attr.class "piece-fact piece-key" ]
         (KeyLabel.view model.piece.chosenKey (PieceKeys.ofPiece model.keys)
             :: (if isLoaded model.score then
                     pieceKeyControls model
@@ -111,11 +121,11 @@ pieceKeyControls : Model -> List (Html Msg)
 pieceKeyControls model =
     if model.pieceKeyPickerOpen then
         [ KeyPicker.view "Key of the piece" (PieceKeys.ofPiece model.keys) model.piece.chosenKey PieceKeyChosen
-        , Html.button [ Attr.class "button button-quiet", Events.onClick PieceKeyPickerToggled ] [ Html.text "Done" ]
+        , Html.button [ Attr.class "button button-quiet button-small", Events.onClick PieceKeyPickerToggled ] [ Html.text "Done" ]
         ]
 
     else
-        [ Html.button [ Attr.class "button button-quiet", Events.onClick PieceKeyPickerToggled ] [ Html.text "Change key" ] ]
+        [ Html.button [ Attr.class "button button-quiet button-small", Events.onClick PieceKeyPickerToggled ] [ Html.text "Change key" ] ]
 
 
 

@@ -122,9 +122,70 @@ body {
   gap: 8px;
 }
 
-.piece-heading p {
+/* Score page header */
+
+.piece-header {
+  margin-bottom: 16px;
+}
+
+.piece-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 4px;
+}
+
+/* Lines the arrow up with the title below while keeping the full touch target. */
+.piece-header-back {
+  margin-left: -14px;
+}
+
+.piece-header-title {
+  font-size: 1.6rem;
+  line-height: 1.2;
   margin: 0;
+}
+
+.piece-byline {
+  margin: 4px 0 0;
   color: var(--color-muted);
+}
+
+.piece-byline > * + *::before {
+  content: " · ";
+}
+
+.piece-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin-top: 12px;
+}
+
+.piece-fact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.piece-key .key-label,
+.piece-fact-value {
+  padding: 3px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.button-small {
+  min-height: 32px;
+  padding: 4px 8px;
+  font-size: 0.9rem;
 }
 
 .piece-key {
@@ -145,6 +206,10 @@ body {
 .key-chosen {
   color: var(--color-muted);
   font-size: 0.85em;
+}
+
+.piece-key .key-chosen {
+  font-weight: normal;
 }
 
 .key-change {
@@ -383,14 +448,60 @@ label.checkbox {
   margin: 0 0 12px;
 }
 
-.piece-edition,
-.piece-collection,
-.piece-grade p {
-  margin: 2px 0;
+.piece-byline .piece-composer,
+.piece-collection {
+  font-size: inherit;
+}
+
+.piece-edition {
+  margin: 2px 0 0;
+}
+
+.piece-grade-passage {
+  font-size: 0.9rem;
+}
+
+.piece-grade {
+  position: relative;
+}
+
+.piece-grade-about summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--color-border);
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.piece-grade-about summary::-webkit-details-marker {
+  display: none;
+}
+
+.piece-grade-about[open] summary {
+  color: var(--color-text);
+  border-color: var(--color-text);
 }
 
 .piece-grade-note {
-  max-width: 40em;
+  position: absolute;
+  left: 0;
+  top: calc(100% + 6px);
+  z-index: 6;
+  width: min(30rem, calc(100vw - 32px));
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  font-size: 0.85rem;
 }
 
 .finder-note {

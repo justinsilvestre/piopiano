@@ -182,7 +182,9 @@ test("a built-in piece's row and page show its grade", async ({ page }) => {
   const link = page.getByRole("link", { name: new RegExp(minuet) });
   await expect(link.locator(".piece-category")).toContainText(grade);
   await link.click();
-  await expect(page.locator(".piece-grade")).toContainText(`${grade}.`);
+  await expect(page.locator(".piece-grade .piece-fact-value")).toHaveText(
+    grade,
+  );
 });
 
 test("a search finds built-in pieces like the user's own", async ({ page }) => {

@@ -19,30 +19,40 @@ view : Session -> List Measure -> String -> Html msg
 view session measures pieceId =
     case Dict.get pieceId (Session.pieceGrades session) of
         Just pieceGrade ->
-            Html.div [ Attr.class "piece-grade" ]
-                [ Html.p [] [ Html.text (PieceGrade.label pieceGrade.grade ++ "." ++ passageText measures pieceGrade.harderPassage) ]
-                , Html.p [ Attr.class "piece-grade-note" ] [ Html.text note ]
+            Html.div [ Attr.class "piece-fact piece-grade" ]
+                [ Html.span [ Attr.class "piece-fact-value" ] [ Html.text (PieceGrade.label pieceGrade.grade) ]
+                , Html.details [ Attr.class "piece-grade-about" ]
+                    [ Html.summary [ Attr.attribute "aria-label" aboutLabel, Attr.title aboutLabel ]
+                        [ Html.span [ Attr.attribute "aria-hidden" "true" ] [ Html.text "?" ] ]
+                    , Html.p [ Attr.class "piece-grade-note" ] [ Html.text note ]
+                    ]
+                , passage measures pieceGrade.harderPassage
                 ]
 
         Nothing ->
             Html.text ""
 
 
-passageText : List Measure -> Maybe HarderPassage -> String
-passageText measures harderPassage =
+passage : List Measure -> Maybe HarderPassage -> Html msg
+passage measures harderPassage =
     case harderPassage of
-        Just passage ->
-            " Measures "
-                ++ String.fromInt (numberOf measures passage.firstMeasure)
-                ++ "–"
-                ++ String.fromInt (numberOf measures passage.lastMeasure)
-                ++ " reach "
-                ++ PieceGrade.label passage.grade
-                ++ reasons passage.reasons
-                ++ "."
+        Just harder ->
+            Html.span [ Attr.class "piece-grade-passage" ] [ Html.text (passageText measures harder) ]
 
         Nothing ->
-            ""
+            Html.text ""
+
+
+passageText : List Measure -> HarderPassage -> String
+passageText measures harder =
+    "Measures "
+        ++ String.fromInt (numberOf measures harder.firstMeasure)
+        ++ "–"
+        ++ String.fromInt (numberOf measures harder.lastMeasure)
+        ++ " reach "
+        ++ PieceGrade.label harder.grade
+        ++ reasons harder.reasons
+        ++ "."
 
 
 reasons : List Reason -> String
@@ -80,6 +90,11 @@ reasonText reason =
 numberOf : List Measure -> Int -> Int
 numberOf measures position =
     List.drop position measures |> List.head |> Maybe.map .number |> Maybe.withDefault (position + 1)
+
+
+aboutLabel : String
+aboutLabel =
+    "How the grade is worked out"
 
 
 note : String
