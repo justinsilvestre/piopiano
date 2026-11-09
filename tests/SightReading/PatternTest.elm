@@ -116,4 +116,4 @@ expectedLevels =
         ++ List.map (\id -> ( id, 5 )) [ "four-part-chords", "syncopation", "key-four-sharps", "key-four-flats" ]
         ++ List.map (\id -> ( id, 6 )) [ "triplets", "clef-changes", "time-9-8", "time-5-8", "time-5-4" ]
         ++ List.map (\id -> ( id, 7 )) [ "tempo-changes", "octave-sign", "time-7-8", "time-7-4" ]
-        ++ List.map (\id -> ( id, 8 )) [ "three-part-chords", "spread-chords", "ornaments", "key-five-sharps", "key-five-flats", "time-12-8" ]
+        ++ List.map (\id -> ( id, 8 )) [ "three-part-chords", "spread-chords", "ornaments", "key-five-sharps", "key-five-flats", "time-12-8", "thirty-second-notes" ]

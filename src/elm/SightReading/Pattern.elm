@@ -141,6 +141,9 @@ otherDetectorFor id =
         "sixteenth-notes" ->
             EachStruck (DetectRhythm.hasValue Sixteenth 0)
 
+        "thirty-second-notes" ->
+            EachStruck (\each -> DetectRhythm.hasValue ThirtySecond 0 each || DetectRhythm.hasValue ThirtySecond 1 each)
+
         "dotted-quarter-eighth" ->
             Notes (DetectRhythm.dottedPair Quarter Eighth)
 
@@ -435,4 +438,5 @@ levelEight =
     , { id = "key-five-sharps", level = 8, kind = Keys, name = "Five sharps", explanation = "Five sharps in the key signature make every F, C, G, D, and A sharp. The music is usually in B major or G-sharp minor.", ownJudgment = False }
     , { id = "key-five-flats", level = 8, kind = Keys, name = "Five flats", explanation = "Five flats in the key signature make every B, E, A, D, and G flat. The music is usually in D-flat major or B-flat minor.", ownJudgment = False }
     , { id = "time-12-8", level = 8, kind = TimeAndRhythm, name = "12/8 time", explanation = "Each measure has twelve eighth notes in four groups of three, felt as four beats.", ownJudgment = False }
+    , { id = "thirty-second-notes", level = 8, kind = TimeAndRhythm, name = "Thirty-second notes", explanation = "A thirty-second note, with three flags or beams, lasts half a sixteenth note. Eight of them fill one quarter-note beat.", ownJudgment = False }
     ]

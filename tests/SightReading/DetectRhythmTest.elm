@@ -76,6 +76,10 @@ valueTests =
                 )
                 [ ( "whole-notes", Whole, 0 ), ( "half-notes", Half, 0 ), ( "dotted-half-notes", Half, 1 ), ( "quarter-notes", Quarter, 0 ), ( "eighth-notes", Eighth, 0 ), ( "sixteenth-notes", Sixteenth, 0 ) ]
             )
+        , test "thirty-second-notes covers thirty-second notes, dotted or not" <|
+            \_ ->
+                Pattern.covers "thirty-second-notes" [ step 0 0 [ valued ThirtySecond 0 RightHand 60, valued ThirtySecond 1 RightHand 64, valued Sixteenth 0 RightHand 67 ] ]
+                    |> Expect.equal [ ref 0 60, ref 0 64 ]
         , test "cover no note with a tremolo" <|
             \_ ->
                 Pattern.covers "half-notes" [ step 0 0 [ withTremolo (valued Half 0 RightHand 60) ] ]
@@ -158,8 +162,16 @@ restTests =
                     |> Expect.equal []
         , test "half-rests cover nothing for a whole-measure rest" <|
             \_ ->
-                Pattern.covers "half-rests" [ resting 0 0 [ wholeMeasure (handRest LeftHand Half) ], step 1 1 [ note LeftHand 48 ] ]
+                Pattern.covers "half-rests" [ inTime 2 4 (resting 0 0 [ wholeMeasure (handRest LeftHand Half) ]), step 1 1 [ note LeftHand 48 ] ]
                     |> Expect.equal []
+        , test "whole-measure-rests cover nothing for a rest that fills a pickup measure" <|
+            \_ ->
+                Pattern.covers "whole-measure-rests" [ resting 0 0 [ wholeMeasure (handRest LeftHand Quarter) ], step 1 0.25 [ note LeftHand 48 ] ]
+                    |> Expect.equal []
+        , test "quarter-rests cover a quarter rest that fills a pickup measure" <|
+            \_ ->
+                Pattern.covers "quarter-rests" [ resting 0 0 [ wholeMeasure (handRest LeftHand Quarter) ], step 1 0.25 [ note LeftHand 48 ] ]
+                    |> Expect.equal [ ref 1 48 ]
         ]
 
 

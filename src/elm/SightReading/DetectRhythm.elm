@@ -102,13 +102,19 @@ tieStep hand step ( latest, starts ) =
 
 
 {-| For each rest that passes the test, the first notes the resting hand strikes after it.
+A rest that fills a pickup measure, which is shorter than its time signature, is not taken as a whole-measure rest, since it is written with its own value.
 -}
 rests : (Rest -> Bool) -> List Step -> List NoteRef
 rests isCounted steps =
     steps
-        |> List.concatMap (\step -> List.filter isCounted step.rests |> List.map (\rest -> ( step.index, rest.hand )))
+        |> List.concatMap (\step -> List.filter (asWritten step >> isCounted) step.rests |> List.map (\rest -> ( step.index, rest.hand )))
         |> List.concatMap (\( index, hand ) -> firstStruckAfter index hand steps)
         |> Detect.unique
+
+
+asWritten : Step -> Rest -> Rest
+asWritten step rest =
+    { rest | wholeMeasure = rest.wholeMeasure && rest.durationWholeNotes >= toFloat step.timeSignature.beats / toFloat step.timeSignature.beatType - 1.0e-6 }
 
 
 firstStruckAfter : Int -> Hand -> List Step -> List NoteRef

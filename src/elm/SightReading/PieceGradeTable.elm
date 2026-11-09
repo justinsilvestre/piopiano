@@ -248,6 +248,7 @@ entries =
            , { patternId = "key-five-sharps", grade = 6, reason = "Keys with five sharps or flats belong mainly to advanced pieces." }
            , { patternId = "key-five-flats", grade = 6, reason = "Keys with five sharps or flats belong mainly to advanced pieces." }
            , { patternId = "time-12-8", grade = 3, reason = "12/8 is compound time like 6/8, with twice the beats; it appears in Grade 3 pieces." }
+           , { patternId = "thirty-second-notes", grade = 3, reason = "Thirty-second notes appear in slow movements from about Grade 3; fast runs count through the number of notes a second." }
            ]
 
 
