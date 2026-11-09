@@ -29,6 +29,13 @@ export function writeAttributesInEffect(
   return state;
 }
 
+/** Removes the cut-time symbol from the measures' time signatures, so that they print as numbers. */
+export function removeCutTimeSymbols(measures: Element[]) {
+  for (const measure of measures)
+    for (const time of measure.querySelectorAll('time[symbol="cut"]'))
+      time.removeAttribute("symbol");
+}
+
 /** The length of a full measure, in divisions of a quarter note, under the time signature in effect. */
 export function measureLength(state: AttributesInEffect): number | null {
   const time = state.time;

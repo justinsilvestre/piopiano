@@ -152,6 +152,19 @@ describe("buildExcerpt", () => {
     });
   });
 
+  describe("when the source is in cut time", () => {
+    it("writes the time signature as numbers", () => {
+      const cutTime = twoParts.replace("<time>", '<time symbol="cut">');
+      const xml = buildExcerpt(cutTime, {
+        firstMeasure: 0,
+        lastMeasure: 0,
+        adaptations: [],
+        tempoBpm: 72,
+      });
+      expect(xml).not.toContain('symbol="cut"');
+    });
+  });
+
   describe("removes the source's", () => {
     it.each([
       "work",
