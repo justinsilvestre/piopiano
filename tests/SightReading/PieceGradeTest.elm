@@ -21,8 +21,8 @@ candidate firstMeasure lastMeasure patternIds =
     , maxNotesLeft = 0
     , tempoBpm = 100
     , handPatternIds = Nothing
-    , maxLegerLines = 0
-    , isTrebleOverBass = True
+    , rightHand = Just { span = 7, longestLeap = 2, notesPerMeasure = 4, legerLines = 0, isInUsualClef = True, distinctPitches = 5, repeatedMeasures = 0 }
+    , leftHand = Nothing
     }
 
 

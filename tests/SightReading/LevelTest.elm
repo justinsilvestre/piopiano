@@ -3,7 +3,7 @@ module SightReading.LevelTest exposing (suite)
 import Expect
 import List.Extra
 import Score.KeySignature exposing (Mode(..))
-import SightReading.Level as Level exposing (Fit)
+import SightReading.Level as Level exposing (Fit, HandFit)
 import Test exposing (Test, describe, test)
 
 
@@ -13,6 +13,7 @@ suite =
         [ keyTests
         , fitTests
         , tempoTests
+        , limitTests
         , test "description gives each level its own line" <|
             \_ ->
                 List.range 1 Level.count
@@ -131,7 +132,14 @@ fitTests =
 
 plain : Fit
 plain =
-    { measures = 4, timeSignature = { beats = 4, beatType = 4 }, fifths = 0, mode = Nothing, maxNotesPerHand = 1 }
+    { measures = 4, timeSignature = { beats = 4, beatType = 4 }, fifths = 0, mode = Nothing, maxNotesPerHand = 1, tempoBpm = 72, hands = [ tune ] }
+
+
+{-| A hand playing quarter notes within a fifth.
+-}
+tune : HandFit
+tune =
+    { span = 7, longestLeap = 4, notesPerMeasure = 4, legerLines = 0, isInUsualClef = True, distinctPitches = 5, repeatedMeasures = 0 }
 
 
 inThreeEight : Fit
@@ -154,4 +162,70 @@ tempoTests =
             \_ ->
                 Level.tempoFor 8 200
                     |> Expect.equal 200
+        ]
+
+
+limitTests : Test
+limitTests =
+    describe "fits, for the music in each hand,"
+        [ test "takes a key signature whose mode is not found when the level allows it in both modes" <|
+            \_ ->
+                Level.fits 2 [] { plain | fifths = 1 }
+                    |> Expect.equal True
+        , test "refuses a key signature whose mode is not found when the level allows it only in one mode" <|
+            \_ ->
+                Level.fits 2 [] { plain | fifths = 2 }
+                    |> Expect.equal False
+        , test "takes a key signature the level allows in the mode found" <|
+            \_ ->
+                Level.fits 2 [] { plain | fifths = 2, mode = Just Major }
+                    |> Expect.equal True
+        , test "refuses a hand that spans more than an octave at Level 3" <|
+            \_ ->
+                Level.fits 3 [] { plain | hands = [ { tune | span = 14 } ] }
+                    |> Expect.equal False
+        , test "takes a hand that spans more than an octave at Level 4" <|
+            \_ ->
+                Level.fits 4 [] { plain | measures = 8, hands = [ { tune | span = 14 } ] }
+                    |> Expect.equal True
+        , test "refuses a leap of more than an octave at Level 3" <|
+            \_ ->
+                Level.fits 3 [] { plain | hands = [ { tune | longestLeap = 14 } ] }
+                    |> Expect.equal False
+        , test "refuses three leger lines at Level 3" <|
+            \_ ->
+                Level.fits 3 [] { plain | hands = [ { tune | legerLines = 3 } ] }
+                    |> Expect.equal False
+        , test "refuses sixteen notes a measure at Level 3's fastest tempo" <|
+            \_ ->
+                Level.fits 3 [] { plain | tempoBpm = 120, hands = [ { tune | notesPerMeasure = 16 } ] }
+                    |> Expect.equal False
+        , test "takes sixteen notes a measure at a slow written tempo" <|
+            \_ ->
+                Level.fits 3 [] { plain | tempoBpm = 60, hands = [ { tune | notesPerMeasure = 16 } ] }
+                    |> Expect.equal True
+        , test "refuses a hand out of its usual clef at Level 3" <|
+            \_ ->
+                Level.fits 3 [] { plain | hands = [ { tune | isInUsualClef = False } ] }
+                    |> Expect.equal False
+        , test "takes a hand out of its usual clef at Level 4" <|
+            \_ ->
+                Level.fits 4 [] { plain | measures = 8, hands = [ { tune | isInUsualClef = False } ] }
+                    |> Expect.equal True
+        , test "refuses music in which no hand plays four different pitches" <|
+            \_ ->
+                Level.fits 1 [] { plain | hands = [ { tune | distinctPitches = 3 } ] }
+                    |> Expect.equal False
+        , test "refuses music in which every hand plays only a few long notes" <|
+            \_ ->
+                Level.fits 1 [] { plain | hands = [ { tune | notesPerMeasure = 1 } ] }
+                    |> Expect.equal False
+        , test "refuses music in which every hand repeats two measures" <|
+            \_ ->
+                Level.fits 1 [] { plain | hands = [ { tune | repeatedMeasures = 2 } ] }
+                    |> Expect.equal False
+        , test "takes an accompanying figure under a hand that carries a tune" <|
+            \_ ->
+                Level.fits 2 [] { plain | hands = [ tune, { tune | distinctPitches = 3, repeatedMeasures = 3 } ] }
+                    |> Expect.equal True
         ]

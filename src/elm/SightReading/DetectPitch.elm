@@ -1,4 +1,4 @@
-module SightReading.DetectPitch exposing (fiveFingerPosition, isChromatic, isOnLegerLines, isRaisedInMinor, isUnderOctaveSign, leaps, mostLegerLines, outsideFiveFingerPosition)
+module SightReading.DetectPitch exposing (fiveFingerPosition, isChromatic, isOnLegerLines, isRaisedInMinor, isUnderOctaveSign, leaps, legerLinesInUsualClef, mostLegerLines, outsideFiveFingerPosition)
 
 {-| Detectors for written accidentals and for the range a hand covers.
 Each either returns the notes a pattern covers in an excerpt, or an empty list when the pattern is absent,
@@ -126,12 +126,33 @@ A note on a staff in a clef other than treble or bass also counts as none.
 -}
 legerLineCount : Struck -> Int
 legerLineCount { step, note } =
-    case outerLines (clefOf note.hand step) of
+    linesOutside (clefOf note.hand step) (staffPosition note)
+
+
+{-| An estimate of how many leger lines a note needs in its hand's usual clef, treble for the right hand and bass for the left, given only its MIDI number.
+A black key is read as a sharp.
+-}
+legerLinesInUsualClef : Hand -> Int -> Int
+legerLinesInUsualClef hand midi =
+    let
+        clef =
+            case hand of
+                RightHand ->
+                    Treble
+
+                LeftHand ->
+                    Bass
+
+        letter =
+            List.drop (modBy 12 midi) [ 0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6 ] |> List.head |> Maybe.withDefault 0
+    in
+    linesOutside clef (7 * (midi // 12 - 1) + letter)
+
+
+linesOutside : Clef -> Int -> Int
+linesOutside clef position =
+    case outerLines clef of
         Just ( bottom, top ) ->
-            let
-                position =
-                    staffPosition note
-            in
             if position == middleC then
                 0
 
