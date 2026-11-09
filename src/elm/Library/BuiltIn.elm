@@ -1,4 +1,4 @@
-module Library.BuiltIn exposing (Choice, Entry, choiceDecoder, choiceOf, encodeChoice, manifestDecoder, toPiece)
+module Library.BuiltIn exposing (Choice, Entry, choiceDecoder, choiceOf, encodeChoice, manifestDecoder, toPiece, toPieces)
 
 {-| The built-in pieces that ship with the app, and what the user has chosen for each of them.
 
@@ -6,6 +6,7 @@ A built-in piece's file is not held in memory: its piece has an empty `musicXml`
 
 -}
 
+import Dict
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
 import Library.Genre as Genre exposing (Genre)
@@ -44,10 +45,22 @@ type alias Choice =
 -}
 toPiece : List Choice -> Entry -> Piece
 toPiece choices entry =
+    withChoice (List.filter (\candidate -> candidate.id == entry.id) choices |> List.head) entry
+
+
+{-| Every built-in piece as a library entry, with the user's choices applied.
+-}
+toPieces : List Choice -> List Entry -> List Piece
+toPieces choices entries =
     let
-        choice =
-            List.filter (\candidate -> candidate.id == entry.id) choices |> List.head
+        choicesById =
+            Dict.fromList (List.map (\choice -> ( choice.id, choice )) choices)
     in
+    List.map (\entry -> withChoice (Dict.get entry.id choicesById) entry) entries
+
+
+withChoice : Maybe Choice -> Entry -> Piece
+withChoice choice entry =
     { id = entry.id
     , title = entry.title
     , composer = entry.composer

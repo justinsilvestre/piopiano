@@ -9,6 +9,7 @@ import Url.Parser as Parser exposing ((</>), Parser)
 
 type Route
     = LibraryRoute
+    | CollectionRoute String
     | PieceRoute String
     | SettingsRoute
     | SightReadingRoute
@@ -25,6 +26,7 @@ parser : Parser (Route -> a) a
 parser =
     Parser.oneOf
         [ Parser.map LibraryRoute Parser.top
+        , Parser.map CollectionRoute (Parser.s "collection" </> Parser.string)
         , Parser.map PieceRoute (Parser.s "piece" </> Parser.string)
         , Parser.map SettingsRoute (Parser.s "settings")
         , Parser.map SightReadingRoute (Parser.s "sight-reading")

@@ -9,8 +9,12 @@ const score = `<?xml version="1.0"?><score-partwise version="4.0"><part-list/></
 
 const archive = zipSync({ "score.musicxml": strToU8(score) });
 
-/** Answers like a server holding one compressed score, the shipped manifest, and an analysis of the score. */
+/** Answers like a server holding one compressed score, the shipped manifest and collections, and an analysis of the score. */
 function serve(url: string): Promise<Response> {
+  if (url.endsWith("/built-in/collections.json"))
+    return Promise.resolve(
+      Response.json([{ id: "studies", title: "Studies", pieces: ["study"] }]),
+    );
   if (url.endsWith("/built-in/analyses.json"))
     return Promise.resolve(Response.json([{ pieceId: "study" }]));
   if (url.endsWith("/built-in/study.mxl"))
@@ -62,6 +66,22 @@ describe("createBuiltInBridge", () => {
     expect(message?.tag === "builtIn/listed" && message.entries).toHaveLength(
       100,
     );
+  });
+
+  it("lists the collections with the entries", async () => {
+    const message = await answerTo({ tag: "builtIn/list" });
+    expect(message?.tag === "builtIn/listed" && message.collections).toEqual([
+      { id: "studies", title: "Studies", pieces: ["study"] },
+    ]);
+  });
+
+  it("fails to list when the collections cannot be read", async () => {
+    const message = await answerTo({ tag: "builtIn/list" }, (url) =>
+      url.endsWith("/built-in/collections.json")
+        ? Promise.resolve(new Response("", { status: 404 }))
+        : serve(url),
+    );
+    expect(message?.tag).toBe("builtIn/listFailed");
   });
 
   it("lists the shipped analyses with the entries", async () => {

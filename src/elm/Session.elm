@@ -1,8 +1,8 @@
-module Session exposing (Session, analyses, assistantStatus, attemptsForPiece, findPiece, pieceLevels, pieces, piecesWaitingForAnalysis, sectionsForPiece)
+module Session exposing (Session, analyses, assistantStatus, attemptsForPiece, builtInPieces, findPiece, pieceLevels, pieces, piecesWaitingForAnalysis, sectionsForPiece)
 
 {-| Everything the pages share: the user's data, the state of the instrument, the clock, and the
 progress of requests to the assistant. The assistant's password is kept here, outside the data, so
-that it never enters a bundle. So are the entries of the built-in pieces and their analyses, which ship with the app.
+that it never enters a bundle. So are the entries of the built-in pieces, their collections, and their analyses, which ship with the app.
 `deviceAnalyses` are those worked out and stored on this device.
 -}
 
@@ -10,6 +10,7 @@ import Assistant.Status exposing (Status)
 import Bundle
 import Dict exposing (Dict)
 import Library.BuiltIn as BuiltIn
+import Library.Collection exposing (Collection)
 import Library.Piece as Piece exposing (Piece)
 import Library.Section as Section exposing (Section)
 import Midi
@@ -31,6 +32,7 @@ type alias Session =
     , assistant : Dict String Status
     , deviceAnalyses : Dict String Analysis
     , builtIns : List BuiltIn.Entry
+    , collections : List Collection
     , builtInAnalyses : Dict String Analysis
     }
 
@@ -56,7 +58,14 @@ pieceLevels session =
 -}
 pieces : Session -> List Piece
 pieces session =
-    session.data.pieces ++ List.map (BuiltIn.toPiece session.data.builtInChoices) session.builtIns
+    session.data.pieces ++ builtInPieces session
+
+
+{-| The built-in pieces, with the user's choices applied.
+-}
+builtInPieces : Session -> List Piece
+builtInPieces session =
+    BuiltIn.toPieces session.data.builtInChoices session.builtIns
 
 
 {-| How many pieces have yet to be analysed for sight-reading, given the sources the user has chosen.

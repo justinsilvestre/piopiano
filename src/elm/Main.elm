@@ -27,6 +27,7 @@ import Library.FileDetails as FileDetails
 import Library.Piece as Piece exposing (Piece)
 import Library.Section as Section
 import Midi
+import Page.Collection
 import Page.Exercise
 import Page.ExerciseView
 import Page.Library
@@ -90,6 +91,7 @@ type alias Model =
     , midiReported : Bool
     , instrumentBadge : InstrumentBadge.State
     , library : Page.Library.Model
+    , collection : Page.Collection.Model
     , settings : Page.Settings.Model
     , piece : Maybe Page.Piece.Model
     , sightReading : Page.SightReading.Model
@@ -108,6 +110,7 @@ type Msg
     | NoticeDismissed
     | BadgeDismissed
     | LibraryMsg Page.Library.Msg
+    | CollectionMsg Page.Collection.Msg
     | SettingsMsg Page.Settings.Msg
     | PieceMsg Page.Piece.Msg
     | SightReadingMsg Page.SightReading.Msg
@@ -129,6 +132,7 @@ init flags url key =
             , assistant = Dict.empty
             , deviceAnalyses = Dict.empty
             , builtIns = []
+            , collections = []
             , builtInAnalyses = Dict.empty
             }
       , seed = Random.initialSeed flags.seed
@@ -138,6 +142,7 @@ init flags url key =
       , midiReported = False
       , instrumentBadge = InstrumentBadge.closed
       , library = Page.Library.init
+      , collection = Page.Collection.init ""
       , settings = Page.Settings.init
       , piece = Nothing
       , sightReading = Page.SightReading.init
@@ -238,6 +243,9 @@ update msg model =
             in
             List.foldl applyLibraryEffect ( { model | library = library }, Cmd.map LibraryMsg cmd ) effects
 
+        CollectionMsg collectionMsg ->
+            ( { model | collection = Page.Collection.update collectionMsg model.collection }, Cmd.none )
+
         SettingsMsg settingsMsg ->
             let
                 ( settings, cmd, effects ) =
@@ -275,6 +283,19 @@ enterRoute route model =
 
                 Nothing ->
                     ( { model | route = NotFoundRoute }, Cmd.none )
+
+        ( CollectionRoute id, _ ) ->
+            ( { model
+                | route = route
+                , collection =
+                    if model.collection.id == id then
+                        model.collection
+
+                    else
+                        Page.Collection.init id
+              }
+            , Outgoing.stopPlayback
+            )
 
         ( ExerciseRoute, True ) ->
             case model.exerciseRequest of
@@ -636,8 +657,8 @@ handleEvent event model =
         Incoming.StorageFailed message ->
             ( { model | notice = Just ("Storage problem: " ++ message) }, Cmd.none )
 
-        Incoming.BuiltInsListed entries analyses ->
-            startWhenReady (updateSession (\session -> { session | builtIns = entries, builtInAnalyses = byPieceId analyses }) { model | builtInsListed = True })
+        Incoming.BuiltInsListed entries collections analyses ->
+            startWhenReady (updateSession (\session -> { session | builtIns = entries, collections = collections, builtInAnalyses = byPieceId analyses }) { model | builtInsListed = True })
 
         Incoming.BuiltInsListFailed reason ->
             startWhenReady { model | builtInsListed = True, notice = Just ("The built-in pieces could not be listed: " ++ reason) }
@@ -1109,6 +1130,9 @@ page model =
         ( LibraryRoute, _ ) ->
             Html.map LibraryMsg (Page.Library.view model.session model.instrumentBadge model.library)
 
+        ( CollectionRoute _, _ ) ->
+            Html.map CollectionMsg (Page.Collection.view model.session model.collection)
+
         ( SettingsRoute, _ ) ->
             Html.map SettingsMsg (Page.Settings.view model.session model.settings)
 
@@ -1165,6 +1189,9 @@ pageTitle model =
     case ( model.route, model.piece ) of
         ( PieceRoute _, Just pieceModel ) ->
             pieceModel.piece.title ++ " · piopiano"
+
+        ( CollectionRoute _, _ ) ->
+            Page.Collection.title model.session model.collection |> Maybe.map (\title -> title ++ " · piopiano") |> Maybe.withDefault "piopiano"
 
         ( SettingsRoute, _ ) ->
             "Settings · piopiano"

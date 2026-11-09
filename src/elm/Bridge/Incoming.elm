@@ -6,6 +6,7 @@ module Bridge.Incoming exposing (Event(..), PickedScore, decoder)
 import Assistant.Status as Status exposing (Connection)
 import Json.Decode as Decode exposing (Decoder)
 import Library.BuiltIn as BuiltIn
+import Library.Collection as Collection exposing (Collection)
 import Library.Declared as Declared exposing (Declared)
 import Library.Piece as Piece exposing (Piece)
 import Library.Section as Section exposing (Section)
@@ -24,7 +25,7 @@ import Time
 type Event
     = StorageLoaded { pieces : List Piece, builtInChoices : List BuiltIn.Choice, sections : List Section, attempts : List Attempt, exercises : List Exercise, exerciseAttempts : List ExerciseAttempt, analyses : List Analysis, sightReading : Maybe SightReading, settings : Maybe Settings, assistantPassword : Maybe String }
     | StorageFailed String
-    | BuiltInsListed (List BuiltIn.Entry) (List Analysis)
+    | BuiltInsListed (List BuiltIn.Entry) (List Collection) (List Analysis)
     | BuiltInsListFailed String
     | BuiltInLoaded String String
     | BuiltInLoadFailed String String
@@ -85,8 +86,9 @@ byTag tag =
 
         "builtIn/listed" ->
             -- Shipped analyses that cannot be read are left out, so that the built-in pieces are analysed on the device instead.
-            Decode.map2 BuiltInsListed
+            Decode.map3 BuiltInsListed
                 (Decode.field "entries" BuiltIn.manifestDecoder)
+                (Decode.field "collections" (Decode.list Collection.decoder))
                 (Decode.oneOf [ Decode.field "analyses" (Decode.list Analysis.decoder), Decode.succeed [] ])
 
         "builtIn/listFailed" ->
