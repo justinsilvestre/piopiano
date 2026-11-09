@@ -15,6 +15,7 @@ import Page.PieceGradeLine as PieceGradeLine
 import Page.PieceHints as PieceHints
 import Page.PieceKeys as PieceKeys
 import Page.PiecePlay as PiecePlay
+import Page.PieceSectionOffer as PieceSectionOffer
 import Page.PieceSections as PieceSections
 import Play.Engine as PlayEngine
 import Practice.Engine as Engine
@@ -276,41 +277,51 @@ zoomControl model =
 statusStrip : Session -> Model -> Html Msg
 statusStrip session model =
     Html.div [ Attr.class "status-strip", Attr.attribute "aria-live" "polite" ]
-        (case ( model.score, model.rangePick, model.activity ) of
-            ( Loading, _, _ ) ->
-                [ Html.text "Rendering score…" ]
+        (case model.sectionOffer of
+            Just measure ->
+                PieceSectionOffer.view session (currentSectionName session model) measure model
 
-            ( Failed _, _, _ ) ->
-                []
-
-            ( _, PickingStart, _ ) ->
-                [ Html.text "Tap the first measure of the range.", cancelPick ]
-
-            ( _, PickingEnd start, _ ) ->
-                [ Html.text ("Range starts at measure " ++ String.fromInt start ++ ". Tap the last measure."), cancelPick ]
-
-            ( _, Dividing ( start, end ) divisions, _ ) ->
-                [ Html.text ("Tap the measures where new sections begin · " ++ String.fromInt (List.length (Section.divide start end divisions)) ++ " part(s)")
-                , Html.button [ Attr.class "button button-primary", Events.onClick DivisionFinished, Attr.disabled (List.isEmpty divisions) ] [ Html.text "Create sections" ]
-                , cancelPick
-                ]
-
-            ( _, _, Practicing practice ) ->
-                practiceStatus session model practice
-
-            ( _, _, Listening ) ->
-                [ Html.text ("Listening · " ++ Hand.handsLabel model.hands ++ " · " ++ rangeLabel session model) ]
-
-            ( _, _, Playing run ) ->
-                if PiecePlay.countingIn run then
-                    [ Html.span [ Attr.class "play-count-in" ] [ Html.text "Count-in…" ] ]
-
-                else
-                    [ Html.text ("Playing · " ++ Hand.handsLabel model.hands ++ " · " ++ String.fromInt model.tempoPercent ++ "% · " ++ rangeLabel session model) ]
-
-            _ ->
-                [ Html.text (rangeLabel session model ++ " · tap a measure to move the cursor") ]
+            Nothing ->
+                statusContent session model
         )
+
+
+statusContent : Session -> Model -> List (Html Msg)
+statusContent session model =
+    case ( model.score, model.rangePick, model.activity ) of
+        ( Loading, _, _ ) ->
+            [ Html.text "Rendering score…" ]
+
+        ( Failed _, _, _ ) ->
+            []
+
+        ( _, PickingStart, _ ) ->
+            [ Html.text "Tap the first measure of the range.", cancelPick ]
+
+        ( _, PickingEnd start, _ ) ->
+            [ Html.text ("Range starts at measure " ++ String.fromInt start ++ ". Tap the last measure."), cancelPick ]
+
+        ( _, Dividing ( start, end ) divisions, _ ) ->
+            [ Html.text ("Tap the measures where new sections begin · " ++ String.fromInt (List.length (Section.divide start end divisions)) ++ " part(s)")
+            , Html.button [ Attr.class "button button-primary", Events.onClick DivisionFinished, Attr.disabled (List.isEmpty divisions) ] [ Html.text "Create sections" ]
+            , cancelPick
+            ]
+
+        ( _, _, Practicing practice ) ->
+            practiceStatus session model practice
+
+        ( _, _, Listening ) ->
+            [ Html.text ("Listening · " ++ Hand.handsLabel model.hands ++ " · " ++ rangeLabel session model) ]
+
+        ( _, _, Playing run ) ->
+            if PiecePlay.countingIn run then
+                [ Html.span [ Attr.class "play-count-in" ] [ Html.text "Count-in…" ] ]
+
+            else
+                [ Html.text ("Playing · " ++ Hand.handsLabel model.hands ++ " · " ++ String.fromInt model.tempoPercent ++ "% · " ++ rangeLabel session model) ]
+
+        _ ->
+            [ Html.text (rangeLabel session model ++ " · tap a measure to move the cursor") ]
 
 
 cancelPick : Html Msg

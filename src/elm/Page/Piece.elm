@@ -47,6 +47,7 @@ type alias Model =
     , selectedSectionId : Maybe String
     , temporaryRange : Maybe ( Int, Int )
     , rangePick : RangePick
+    , sectionOffer : Maybe Int
     , activity : Activity
     , sectionForm : Maybe SectionForm
     , sectionsOpen : Bool
@@ -140,6 +141,8 @@ type Msg
     | DividePressed Section
     | DivisionFinished
     | SectionSelected (Maybe String)
+    | OfferedSectionChosen (Maybe String)
+    | SectionOfferDismissed
     | RangePickStarted
     | RangePickCancelled
     | TemporaryRangeCleared
@@ -202,6 +205,7 @@ init piece =
     , selectedSectionId = Nothing
     , temporaryRange = Nothing
     , rangePick = NotPicking
+    , sectionOffer = Nothing
     , activity = Idle
     , sectionForm = Nothing
     , sectionsOpen = False
@@ -391,16 +395,22 @@ update session msg model =
             ( { model | sectionsOpen = not model.sectionsOpen }, Cmd.none, [] )
 
         DividePressed section ->
-            ( { model | rangePick = Dividing ( section.startMeasure, section.endMeasure ) [], sectionsOpen = False }, Cmd.none, [] )
+            ( { model | rangePick = Dividing ( section.startMeasure, section.endMeasure ) [], sectionsOpen = False, sectionOffer = Nothing }, Cmd.none, [] )
 
         DivisionFinished ->
             finishDivision session model
 
         SectionSelected sectionId ->
-            selectRange session { model | selectedSectionId = sectionId, temporaryRange = Nothing, rangePick = NotPicking, sectionsOpen = False }
+            selectRange session { model | selectedSectionId = sectionId, temporaryRange = Nothing, rangePick = NotPicking, sectionsOpen = False, sectionOffer = Nothing }
+
+        OfferedSectionChosen sectionId ->
+            chooseOfferedSection session sectionId model
+
+        SectionOfferDismissed ->
+            ( { model | sectionOffer = Nothing }, Cmd.none, [] )
 
         RangePickStarted ->
-            ( { model | rangePick = PickingStart, sectionsOpen = False }, Cmd.none, [] )
+            ( { model | rangePick = PickingStart, sectionsOpen = False, sectionOffer = Nothing }, Cmd.none, [] )
 
         RangePickCancelled ->
             ( { model | rangePick = NotPicking }, Cmd.none, [] )
@@ -572,12 +582,43 @@ measureTapped session measure model =
                 ( model, Cmd.none, [] )
 
         NotPicking ->
-            case firstStepOfMeasure measure (activeSteps session model) of
-                Nothing ->
-                    ( model, Cmd.none, [] )
+            if isOutsideActiveRange session measure model then
+                ( { model | sectionOffer = Just measure }, Cmd.none, [] )
 
-                Just step ->
-                    moveTo session step model
+            else
+                case firstStepOfMeasure measure (activeSteps session model) of
+                    Nothing ->
+                        ( { model | sectionOffer = Nothing }, Cmd.none, [] )
+
+                    Just step ->
+                        moveTo session step { model | sectionOffer = Nothing }
+
+
+isOutsideActiveRange : Session -> Int -> Model -> Bool
+isOutsideActiveRange session measure model =
+    case activeRange session model of
+        Just ( first, last ) ->
+            measure < first || measure > last
+
+        Nothing ->
+            False
+
+
+{-| Selects the section the user chose after tapping a measure outside the active range, and moves the cursor to that measure.
+-}
+chooseOfferedSection : Session -> Maybe String -> Model -> ( Model, Cmd Msg, List Effect )
+chooseOfferedSection session sectionId model =
+    let
+        ( selected, cmd, effects ) =
+            update session (SectionSelected sectionId) model
+
+        cursor =
+            model.sectionOffer
+                |> Maybe.andThen (\measure -> firstStepOfMeasure measure (activeSteps session selected))
+                |> Maybe.map .index
+                |> Maybe.withDefault selected.cursor
+    in
+    ( { selected | cursor = cursor }, cmd, effects )
 
 
 moveTo : Session -> Step -> Model -> ( Model, Cmd Msg, List Effect )

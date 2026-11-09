@@ -44,6 +44,25 @@ suite =
                     Section.divide 1 4 [ 4 ]
                         |> Expect.equal [ ( 1, 3 ), ( 4, 4 ) ]
             ]
+        , describe "containing"
+            [ test "lists the sections that include a measure, shortest first" <|
+                \_ ->
+                    Section.containing 6
+                        [ { section | id = "long", startMeasure = 1, endMeasure = 12 }
+                        , { section | id = "short", startMeasure = 5, endMeasure = 8 }
+                        , { section | id = "elsewhere", startMeasure = 9, endMeasure = 12 }
+                        ]
+                        |> List.map .id
+                        |> Expect.equal [ "short", "long" ]
+            , test "includes sections that start or end at the measure" <|
+                \_ ->
+                    Section.containing 4
+                        [ { section | id = "ending", startMeasure = 1, endMeasure = 4 }
+                        , { section | id = "starting", startMeasure = 4, endMeasure = 9 }
+                        ]
+                        |> List.map .id
+                        |> Expect.equal [ "ending", "starting" ]
+            ]
         , describe "rangeName"
             [ test "names a range by its first and last measure" <|
                 \_ ->

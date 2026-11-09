@@ -1,4 +1,4 @@
-module Library.Section exposing (Section, decoder, divide, encode, forPiece, rangeName, wholePiece)
+module Library.Section exposing (Section, containing, decoder, divide, encode, forPiece, rangeName, wholePiece)
 
 {-| A named range of measures within a piece, chosen by the user for practice.
 The whole piece is represented as a section too, with the piece's own id, so that
@@ -33,6 +33,14 @@ forPiece : String -> List Section -> List Section
 forPiece pieceId sections =
     List.filter (\section -> section.pieceId == pieceId) sections
         |> List.sortBy (\section -> ( section.startMeasure, section.endMeasure ))
+
+
+{-| The sections whose range includes the given measure, shortest first.
+-}
+containing : Int -> List Section -> List Section
+containing measure sections =
+    List.filter (\section -> section.startMeasure <= measure && measure <= section.endMeasure) sections
+        |> List.sortBy (\section -> section.endMeasure - section.startMeasure)
 
 
 {-| The name given to a section the user did not name, such as "Measures 5–12".
