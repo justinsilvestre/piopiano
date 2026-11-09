@@ -216,6 +216,31 @@ describe("keepTopVoice", () => {
     expect(upperLine(element)).toEqual(["E", "rest"]);
   });
 
+  it("rests on the lower staff when its only notes crossed to the upper staff and were left out", () => {
+    const element = adapted(
+      note({
+        step: "E",
+        octave: 5,
+        duration: 6,
+        type: "half",
+        extra: "<dot/>",
+      }) +
+        backup(6) +
+        note({
+          step: "C",
+          duration: 6,
+          type: "half",
+          voice: 5,
+          extra: "<dot/>",
+        }),
+    );
+    expect(
+      element
+        .querySelector("note > rest[measure=yes]")
+        ?.parentElement?.querySelector("staff")?.textContent,
+    ).toBe("2");
+  });
+
   it("beams the top notes of chords whose beams are written on their lowest notes", () => {
     const chordOfEighths = (value: string) =>
       note({

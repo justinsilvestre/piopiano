@@ -43,8 +43,52 @@ export function rebuildLine(
   const trailing = others.filter((each) => children.indexOf(each) >= firstNote);
   detachFromRemovedChords(children, removed);
   const line = lineOf(measure, upper, kept, length);
+  const lowerVoice = lowerStaffVoice(children, removed, kept);
   for (const child of children) child.element.remove();
   writeInTime(measure, [...leading, ...line, ...trailing]);
+  if (lowerVoice && !hasLowerStaffNote(measure))
+    restOnLowerStaff(measure, lowerVoice, length);
+}
+
+/**
+ * The voice of the lower staff that the measure had, when it may be left with nothing on that staff:
+ * a voice written on it, or one of its voices whose notes crossed to the upper staff and were removed.
+ */
+function lowerStaffVoice(
+  children: Placed[],
+  removed: Set<Element>,
+  kept: Set<Element>,
+): string | null {
+  for (const { element } of children) {
+    if (element.tagName !== "note") continue;
+    const voice = element.querySelector(":scope > voice")?.textContent ?? "";
+    const isLower =
+      element.querySelector(":scope > staff")?.textContent === "2";
+    const isCrossed =
+      removed.has(element) && !kept.has(element) && Number(voice) >= 5;
+    if (isLower || isCrossed) return voice;
+  }
+  return null;
+}
+
+function hasLowerStaffNote(measure: Element): boolean {
+  return [...measure.querySelectorAll(":scope > note > staff")].some(
+    (staff) => staff.textContent === "2",
+  );
+}
+
+/** Fills an empty lower staff with a rest for the whole measure, so that it does not stand blank. */
+function restOnLowerStaff(measure: Element, voice: string, length: number) {
+  const position = [...measure.children].reduce(
+    (sum, child) => sum + timeAdvance(child),
+    0,
+  );
+  if (position > 0) measure.append(moveElement(measure, -position));
+  const rest = restElement(measure, length, false);
+  rest.querySelector(":scope > rest")?.setAttribute("measure", "yes");
+  rest.querySelector(":scope > voice")?.replaceChildren(voice);
+  rest.innerHTML += "<staff>2</staff>";
+  measure.append(rest);
 }
 
 /** Makes a chord tone on another staff whose chord began with a removed note begin a chord of its own. */
