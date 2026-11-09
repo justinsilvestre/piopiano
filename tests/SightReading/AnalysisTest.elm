@@ -48,6 +48,24 @@ analyseTests =
                     |> .candidates
                     |> List.map .handPatternIds
                     |> Expect.equal [ Just { right = [ "right" ], left = [ "left" ] } ]
+        , test "measures a candidate in 2/4 again with its note values doubled" <|
+            \_ ->
+                analysed noteCounts (List.repeat 4 (withTime 2 4 (chords [ ( ( 0, 1 ), [ 64 ], [ 48 ] ), ( ( 1, 1 ), [ 65 ], [ 48 ] ) ])))
+                    |> .candidates
+                    |> List.map (.variants >> .augmented >> Maybe.map .patternIds)
+                    |> Expect.equal [ Just [ "16" ] ]
+        , test "measures no augmentation of a candidate in 4/4" <|
+            \_ ->
+                analysed noteCounts fourMeasures
+                    |> .candidates
+                    |> List.map (.variants >> .augmented)
+                    |> Expect.equal [ Nothing ]
+        , test "measures the right hand's top line of a candidate with chords in it" <|
+            \_ ->
+                analysed noteCounts (List.repeat 4 (chords [ ( ( 0, 4 ), [ 60, 64 ], [ 48 ] ) ]))
+                    |> .candidates
+                    |> List.map (.variants >> .topVoice >> Maybe.map .patternIds)
+                    |> Expect.equal [ Just [ "8" ] ]
         , test "records the piece id" <|
             \_ ->
                 analysed (\_ -> []) fourMeasures
@@ -324,6 +342,13 @@ lowerTrebleAtSecond position step =
 
     else
         step
+
+
+{-| The number of notes in the steps, as the only pattern id.
+-}
+noteCounts : List Step -> List String
+noteCounts steps =
+    [ String.fromInt (List.length (List.concatMap .notes steps)) ]
 
 
 {-| A detector that names the hands whose notes it is given.
