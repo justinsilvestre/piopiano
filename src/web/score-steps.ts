@@ -92,7 +92,8 @@ export function extractSteps(osmd: OpenSheetMusicDisplay): Step[] {
   const iterator = new MusicPartManagerIterator(sheet);
   const steps: Step[] = [];
   let keySignature: KeySignature = { fifths: 0, mode: null };
-  let clefs: Clefs = { upper: "treble", lower: "bass" };
+  // A staff whose clef the score never states is drawn in treble clef.
+  let clefs: Clefs = { upper: "treble", lower: "treble" };
   let previousMeasure: SourceMeasure | null = null;
   while (!iterator.EndReached) {
     const measure = iterator.CurrentMeasure;
@@ -100,7 +101,15 @@ export function extractSteps(osmd: OpenSheetMusicDisplay): Step[] {
     const keyInstruction = measure.getKeyInstruction(staves.upperIndex);
     if (keyInstruction) keySignature = keySignatureOf(keyInstruction);
     if (measure !== previousMeasure)
-      clefs = clefsAfter(clefs, measure.FirstInstructionsStaffEntries, staves);
+      clefs = barlineClefsAfter(
+        barlineClefsAfter(
+          clefs,
+          previousMeasure?.LastInstructionsStaffEntries ?? [],
+          staves,
+        ),
+        measure.FirstInstructionsStaffEntries,
+        staves,
+      );
     clefs = clefsAfter(clefs, staffEntriesOf(entries), staves);
     const timestamp = iterator.currentTimeStamp.RealValue;
     const notes = entries.flatMap((entry) =>
@@ -163,6 +172,27 @@ function pianoStavesOf(sheet: MusicSheet): PianoStaves {
 
 function staffEntriesOf(entries: VoiceEntry[]): SourceStaffEntry[] {
   return [...new Set(entries.map((entry) => entry.ParentSourceStaffEntry))];
+}
+
+/**
+ * Applies the clefs stated at a barline: at the start of a measure, or at the end of the measure before, where a change at the start of the next measure is kept.
+ * The staff entries holding them are listed by the position of their staff among all the sheet's staves, and do not name their staff themselves.
+ */
+function barlineClefsAfter(
+  clefs: Clefs,
+  instructions: (SourceStaffEntry | undefined)[],
+  staves: PianoStaves,
+): Clefs {
+  const clefAt = (index: number) =>
+    instructions[index]?.Instructions.find(
+      (instruction) => instruction instanceof ClefInstruction,
+    );
+  const upper = clefAt(staves.upperIndex);
+  const lower = clefAt(staves.lowerIndex);
+  return {
+    upper: upper ? clefOf(upper) : clefs.upper,
+    lower: lower ? clefOf(lower) : clefs.lower,
+  };
 }
 
 /** Applies the clef changes found in some staff entries to the clefs in effect on the piano's staves. */
