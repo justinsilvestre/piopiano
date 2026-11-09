@@ -7,23 +7,18 @@ const BEAT_UNIT_QUARTERS: Record<string, number> = {
 };
 
 /**
- * Writes the tempo in effect at the start of a measure as a direction at its start,
- * unless that measure already states a tempo before its first note or the `earlier` measures state none.
- * The direction goes after the measure's leading `<attributes>`.
+ * Removes every tempo the measures state, printed or for playback, and writes the given tempo at the start of the first one
+ * as a quarter-note metronome mark, after its leading `<attributes>`.
+ * Words such as "Allegro" are removed only when they share a direction with a tempo.
  */
-export function writeTempoInEffect(earlier: Element[], measure: Element) {
-  if (leadingElements(measure).some(isTempo)) return;
-  const tempo = earlier
-    .flatMap((each) => [...each.children])
-    .filter(isTempo)
-    .at(-1);
-  const quarters = tempo && quartersPerMinute(tempo);
-  if (!quarters) return;
-  const direction = tempoDirection(measure.ownerDocument, quarters);
-  const attributes = measure.querySelector(":scope > attributes");
-  measure.insertBefore(
-    direction,
-    attributes ? attributes.nextSibling : measure.firstChild,
+export function replaceTempos(measures: Element[], quarters: number) {
+  for (const measure of measures) removeTempos(measure);
+  const first = measures[0];
+  if (!first) return;
+  const attributes = first.querySelector(":scope > attributes");
+  first.insertBefore(
+    tempoDirection(first.ownerDocument, quarters),
+    attributes ? attributes.nextSibling : first.firstChild,
   );
 }
 
@@ -41,20 +36,33 @@ export function quartersPerMinute(element: Element): number | null {
   return quarters > 0 ? quarters : null;
 }
 
-function isTempo(element: Element): boolean {
-  return quartersPerMinute(element) !== null;
+function removeTempos(measure: Element) {
+  for (const direction of measure.querySelectorAll(":scope > direction"))
+    if (quartersPerMinute(direction) !== null) removeTempoFrom(direction);
+  for (const sound of measure.querySelectorAll(":scope > sound"))
+    removePlaybackTempo(sound);
+}
+
+function removeTempoFrom(direction: Element) {
+  const types = direction.querySelectorAll(":scope > direction-type");
+  for (const type of types)
+    if (type.querySelector(":scope > :is(metronome, words)")) type.remove();
+  const sound = soundOf(direction);
+  if (sound) removePlaybackTempo(sound);
+  if (!direction.querySelector(":scope > direction-type")) direction.remove();
+}
+
+/** Removes a sound's tempo, and the sound itself when it said nothing else. */
+function removePlaybackTempo(sound: Element) {
+  sound.removeAttribute("tempo");
+  if (sound.attributes.length === 0 && sound.children.length === 0)
+    sound.remove();
 }
 
 function soundOf(element: Element): Element | null {
   return element.tagName === "sound"
     ? element
     : element.querySelector(":scope > sound");
-}
-
-function leadingElements(measure: Element): Element[] {
-  const children = [...measure.children];
-  const firstNote = children.findIndex((child) => child.tagName === "note");
-  return firstNote === -1 ? children : children.slice(0, firstNote);
 }
 
 function tempoDirection(doc: Document, quarters: number): Element {

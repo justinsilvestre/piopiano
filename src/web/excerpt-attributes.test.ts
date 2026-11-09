@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { measureLength, writeAttributesInEffect } from "./excerpt-attributes";
+import {
+  measureLength,
+  removeCutTimeSymbols,
+  writeAttributesInEffect,
+} from "./excerpt-attributes";
 
 /** Parses measure bodies into measures of one part, and returns the last one with those before it. */
 function lastMeasureOf(...bodies: string[]): {
@@ -75,5 +79,25 @@ describe("measureLength", () => {
   it("gives no length without a time signature", () => {
     const { earlier, measure } = lastMeasureOf("<note/>");
     expect(measureLength(writeAttributesInEffect(earlier, measure))).toBeNull();
+  });
+});
+
+describe("removeCutTimeSymbols", () => {
+  it("drops the cut-time symbol", () => {
+    const { earlier, measure } = lastMeasureOf(
+      '<attributes><time symbol="cut"><beats>4</beats><beat-type>4</beat-type></time></attributes>',
+    );
+    removeCutTimeSymbols([...earlier, measure]);
+    expect(measure.querySelector("time")?.hasAttribute("symbol")).toBe(false);
+  });
+
+  it("keeps the common-time symbol", () => {
+    const { earlier, measure } = lastMeasureOf(
+      '<attributes><time symbol="common"><beats>4</beats><beat-type>4</beat-type></time></attributes>',
+    );
+    removeCutTimeSymbols([...earlier, measure]);
+    expect(measure.querySelector("time")?.getAttribute("symbol")).toBe(
+      "common",
+    );
   });
 });

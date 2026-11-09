@@ -1,9 +1,12 @@
-import { writeAttributesInEffect } from "./excerpt-attributes";
+import {
+  removeCutTimeSymbols,
+  writeAttributesInEffect,
+} from "./excerpt-attributes";
 import { keepOneHand, shiftOctaves } from "./excerpt-hands";
 import { removeOrnaments } from "./excerpt-ornaments";
 import { markPickup } from "./excerpt-pickup";
 import { mergeSplitPiano } from "./excerpt-split-piano";
-import { writeTempoInEffect } from "./excerpt-tempo";
+import { replaceTempos } from "./excerpt-tempo";
 import { thinChords } from "./excerpt-thin-chords";
 import { cutTiesAtEdges } from "./excerpt-ties";
 import { transposeMeasures } from "./excerpt-transpose";
@@ -16,11 +19,15 @@ export type Adaptation =
   | { kind: "thinChords" }
   | { kind: "removeOrnaments" };
 
-/** Measures by written position in the part (0-based, inclusive), and the adaptations to apply to them. */
+/**
+ * Measures by written position in the part (0-based, inclusive), the adaptations to apply to them,
+ * and the exercise's tempo in quarter notes per minute.
+ */
 export type ExcerptRequest = {
   firstMeasure: number;
   lastMeasure: number;
   adaptations: Adaptation[];
+  tempoBpm: number;
 };
 
 /** Starts the document, since OpenSheetMusicDisplay takes a string without it for a URL. */
@@ -39,8 +46,9 @@ const SCORE_HEADER_SELECTORS = [
 
 /**
  * Builds a `score-partwise` document holding only the piano part and only the requested measures, written as a piece of its own:
- * renumbered from 1 (or from 0 after a pickup), with the clefs, key, time, and tempo in effect stated at its start,
- * and with no title, credits, or printed part name.
+ * renumbered from 1 (or from 0 after a pickup), with the clefs, key, and time in effect stated at its start,
+ * the exercise's tempo as its only tempo, time signatures printed as numbers rather than as cut time,
+ * and no title, credits, or printed part name.
  * Throws a `RangeError` when the measures are not in the score.
  */
 export function buildExcerpt(
@@ -52,6 +60,8 @@ export function buildExcerpt(
   removeAll(doc.documentElement, SCORE_HEADER_SELECTORS);
   hidePartNames(doc.documentElement);
   const measures = cutMeasures(part, excerpt);
+  replaceTempos(measures, excerpt.tempoBpm);
+  removeCutTimeSymbols(measures);
   adaptMeasures(measures, excerpt.adaptations);
   return withDeclaration(new XMLSerializer().serializeToString(doc));
 }
@@ -77,7 +87,6 @@ function cutMeasures(
   const earlier = all.slice(0, firstMeasure);
   const kept = all.slice(firstMeasure, lastMeasure + 1);
   const state = writeAttributesInEffect(earlier, first);
-  writeTempoInEffect(earlier, first);
   for (const measure of all) if (!kept.includes(measure)) measure.remove();
   for (const measure of kept) removeAll(measure, [":scope > print"]);
   cutTiesAtEdges(first, last);

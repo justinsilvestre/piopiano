@@ -15,29 +15,80 @@ suite =
         , fiveFingerTests
         , leapTests
         , legerLineTests
-        , test "chromatic-notes covers an accidental that moves a half step to the next note" <|
-            \_ ->
-                Pattern.covers "chromatic-notes" (melody [ 62, 61, 60, 66, 64 ])
-                    |> Expect.equal [ ref 1 61 ]
+        , chromaticTests
         ]
 
 
 accidentalTests : Test
 accidentalTests =
     describe "accidentals"
-        [ test "covers notes whose sharp or flat is not in the key signature" <|
+        [ test "covers the raised seventh of a minor key" <|
+            \_ ->
+                Pattern.covers "accidentals" (melody aHarmonicMinor)
+                    |> Expect.equal [ ref 6 68 ]
+        , test "covers the raised sixth of a minor key" <|
+            \_ ->
+                Pattern.covers "accidentals" (melody aMelodicMinor)
+                    |> Expect.equal [ ref 5 66, ref 6 68 ]
+        , test "covers nothing for a sharp outside a major key" <|
+            \_ ->
+                Pattern.covers "accidentals" (melody cMajorWithFSharp)
+                    |> Expect.equal []
+        , test "covers nothing when no key stands out" <|
             \_ ->
                 Pattern.covers "accidentals" [ step 0 0 [ note RightHand 60, note RightHand 61 ] ]
-                    |> Expect.equal [ ref 0 61 ]
-        , test "covers a natural on a letter the key signature sharpens" <|
-            \_ ->
-                Pattern.covers "accidentals" [ inKey 2 (step 0 0 [ note RightHand 72, note RightHand 73 ]) ]
-                    |> Expect.equal [ ref 0 72 ]
+                    |> Expect.equal []
         , test "covers nothing when every note follows the key signature" <|
             \_ ->
                 Pattern.covers "accidentals" [ inKey 1 (step 0 0 [ note RightHand 66, note RightHand 67 ]) ]
                     |> Expect.equal []
         ]
+
+
+chromaticTests : Test
+chromaticTests =
+    describe "chromatic-notes"
+        [ test "covers a sharp outside a major key" <|
+            \_ ->
+                Pattern.covers "chromatic-notes" (melody cMajorWithFSharp)
+                    |> Expect.equal [ ref 3 66 ]
+        , test "covers nothing for the raised seventh of a minor key" <|
+            \_ ->
+                Pattern.covers "chromatic-notes" (melody aHarmonicMinor)
+                    |> Expect.equal []
+        , test "covers a natural on a letter the key signature sharpens" <|
+            \_ ->
+                Pattern.covers "chromatic-notes" (List.map (inKey 2) (melody dMajorWithCNatural))
+                    |> Expect.equal [ ref 6 72 ]
+        , test "covers every accidental when no key stands out" <|
+            \_ ->
+                Pattern.covers "chromatic-notes" (melody [ 62, 61, 60, 66, 64 ])
+                    |> Expect.equal [ ref 1 61, ref 3 66 ]
+        ]
+
+
+{-| A harmonic minor scale on A, up and down, with G sharp as its seventh note.
+-}
+aHarmonicMinor : List Int
+aHarmonicMinor =
+    [ 57, 59, 60, 62, 64, 65, 68, 69, 64, 60, 59, 57 ]
+
+
+{-| A melodic minor scale on A, rising with F sharp and G sharp, then falling to the tonic.
+-}
+aMelodicMinor : List Int
+aMelodicMinor =
+    [ 57, 59, 60, 62, 64, 66, 68, 69, 64, 60, 59, 57 ]
+
+
+cMajorWithFSharp : List Int
+cMajorWithFSharp =
+    [ 60, 62, 64, 66, 67, 65, 64, 62, 60, 64, 67, 72 ]
+
+
+dMajorWithCNatural : List Int
+dMajorWithCNatural =
+    [ 62, 64, 66, 67, 69, 71, 72, 71, 69, 66, 64, 62 ]
 
 
 fiveFingerTests : Test

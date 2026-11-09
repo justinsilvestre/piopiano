@@ -22,6 +22,7 @@ function excerptOf(
     firstMeasure,
     lastMeasure,
     adaptations,
+    tempoBpm: 72,
   });
   return new DOMParser().parseFromString(xml, "application/xml")
     .documentElement;
@@ -83,6 +84,7 @@ describe("buildExcerpt", () => {
         firstMeasure: 0,
         lastMeasure: 0,
         adaptations: [],
+        tempoBpm: 72,
       });
       expect(xml).not.toContain("Violin");
     });
@@ -93,6 +95,7 @@ describe("buildExcerpt", () => {
           firstMeasure: 2,
           lastMeasure: 3,
           adaptations: [],
+          tempoBpm: 72,
         }),
       ).toThrow(RangeError);
     });
@@ -113,36 +116,52 @@ describe("buildExcerpt", () => {
       expect(texts(root, "measure:first-of-type divisions")).toEqual(["2"]);
     });
 
-    it("writes the tempo in effect", () => {
-      const root = excerptOf("little-rondo", 4, 5);
-      expect(
-        root
-          .querySelector("measure:first-of-type > direction > sound")
-          ?.getAttribute("tempo"),
-      ).toBe("100");
-    });
-
     it("keeps later attribute changes inside the excerpt", () => {
       const root = excerptOf("pickup-in-g", 2, 3);
       expect(
         texts(root, "measure:nth-of-type(2) > attributes clef sign"),
       ).toEqual(["G"]);
     });
+  });
 
-    it("writes no tempo when the source states none", () => {
+  describe("when the exercise's tempo differs from the source's", () => {
+    it("writes the exercise's tempo at the start", () => {
+      const root = excerptOf("little-rondo", 4, 5);
+      expect(
+        root
+          .querySelector("measure:first-of-type > direction > sound")
+          ?.getAttribute("tempo"),
+      ).toBe("72");
+    });
+
+    it("states the tempo only once", () => {
+      const root = excerptOf("little-study", 0, 1);
+      expect(root.querySelectorAll("sound[tempo]").length).toBe(1);
+    });
+  });
+
+  describe("when the source states no tempo", () => {
+    it("writes the exercise's tempo", () => {
       const xml = buildExcerpt(twoParts, {
         firstMeasure: 0,
         lastMeasure: 0,
         adaptations: [],
+        tempoBpm: 72,
       });
-      expect(xml).not.toContain("tempo");
+      expect(xml).toContain('<sound tempo="72"/>');
     });
   });
 
-  describe("when the excerpt starts at the first measure", () => {
-    it("states the tempo only once", () => {
-      const root = excerptOf("little-study", 0, 1);
-      expect(root.querySelectorAll("sound[tempo]").length).toBe(1);
+  describe("when the source is in cut time", () => {
+    it("writes the time signature as numbers", () => {
+      const cutTime = twoParts.replace("<time>", '<time symbol="cut">');
+      const xml = buildExcerpt(cutTime, {
+        firstMeasure: 0,
+        lastMeasure: 0,
+        adaptations: [],
+        tempoBpm: 72,
+      });
+      expect(xml).not.toContain('symbol="cut"');
     });
   });
 
@@ -168,7 +187,7 @@ describe("buildExcerpt", () => {
           "<part-name>Piano</part-name>",
           "<part-name>Piano</part-name><part-abbreviation>Pno.</part-abbreviation>",
         ),
-        { firstMeasure: 0, lastMeasure: 0, adaptations: [] },
+        { firstMeasure: 0, lastMeasure: 0, adaptations: [], tempoBpm: 72 },
       );
       const root = new DOMParser().parseFromString(
         xml,
@@ -411,6 +430,7 @@ describe("buildExcerpt", () => {
         firstMeasure: 0,
         lastMeasure: 1,
         adaptations: [],
+        tempoBpm: 72,
       });
       const osmd = new OpenSheetMusicDisplay(document.createElement("div"), {
         autoResize: false,
@@ -432,6 +452,7 @@ describe("buildExcerpt", () => {
           { kind: "thinChords" },
           { kind: "removeOrnaments" },
         ],
+        tempoBpm: 72,
       });
       const osmd = new OpenSheetMusicDisplay(document.createElement("div"), {
         autoResize: false,
@@ -445,6 +466,7 @@ describe("buildExcerpt", () => {
         firstMeasure: 0,
         lastMeasure: 0,
         adaptations: [],
+        tempoBpm: 72,
       });
       const osmd = new OpenSheetMusicDisplay(document.createElement("div"), {
         autoResize: false,
@@ -453,11 +475,26 @@ describe("buildExcerpt", () => {
       expect(osmd.Sheet.Instruments[0]?.NameLabel.print).toBe(false);
     });
 
+    it("reads the exercise's tempo", async () => {
+      const xml = buildExcerpt(fixture("little-rondo"), {
+        firstMeasure: 4,
+        lastMeasure: 5,
+        adaptations: [],
+        tempoBpm: 72,
+      });
+      const osmd = new OpenSheetMusicDisplay(document.createElement("div"), {
+        autoResize: false,
+      });
+      await osmd.load(xml);
+      expect(osmd.Sheet.DefaultStartTempoInBpm).toBe(72);
+    });
+
     it("reads a one-hand excerpt as a single staff", async () => {
       const xml = buildExcerpt(fixture("little-study"), {
         firstMeasure: 0,
         lastMeasure: 2,
         adaptations: [{ kind: "oneHand", hand: "right" }],
+        tempoBpm: 72,
       });
       const osmd = new OpenSheetMusicDisplay(document.createElement("div"), {
         autoResize: false,

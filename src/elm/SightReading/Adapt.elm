@@ -7,7 +7,7 @@ Adaptations are tried in order of preference: none, then a transposition, then o
 import List.Extra
 import Score.Hand exposing (Hand(..))
 import Score.KeySignature exposing (Mode(..))
-import SightReading.Analysis as Analysis exposing (Candidate)
+import SightReading.Analysis as Analysis exposing (Candidate, HandPatternIds)
 import SightReading.Exercise exposing (Adaptation(..))
 import SightReading.Level as Level
 import SightReading.Pattern as Pattern
@@ -90,7 +90,12 @@ transposeTo adapted target =
         candidate =
             adapted.candidate
     in
-    { candidate = { candidate | fifths = target, patternIds = List.map (swapKeyPattern candidate.fifths target) candidate.patternIds }
+    { candidate =
+        { candidate
+            | fifths = target
+            , patternIds = withKeyPattern target candidate.patternIds
+            , handPatternIds = Maybe.map (\ids -> { right = withKeyPattern target ids.right, left = withKeyPattern target ids.left }) candidate.handPatternIds
+        }
     , adaptations = adapted.adaptations ++ [ Transposed { semitones = semitonesBetween candidate.fifths target, targetFifths = target } ]
     }
 
@@ -110,16 +115,20 @@ semitonesBetween from to =
         upward
 
 
-swapKeyPattern : Int -> Int -> String -> String
-swapKeyPattern from to id =
-    if Just id == Pattern.keySignaturePatternId from then
-        Maybe.withDefault id (Pattern.keySignaturePatternId to)
+{-| Replaces the key-signature pattern among the ids with the one for the given signature.
+-}
+withKeyPattern : Int -> List String -> List String
+withKeyPattern fifths ids =
+    List.filter (\id -> not (List.member id keySignaturePatterns)) ids ++ List.filterMap identity [ Pattern.keySignaturePatternId fifths ]
 
-    else
-        id
+
+keySignaturePatterns : List String
+keySignaturePatterns =
+    List.range -7 7 |> List.filterMap Pattern.keySignaturePatternId
 
 
 {-| At Level 1 an excerpt for both hands may be read with one hand, preferring the hand that stays in a five-finger position.
+The hand's part keeps only the patterns found in it alone.
 -}
 oneHand : Int -> Adapted -> List Adapted
 oneHand level adapted =
@@ -127,21 +136,35 @@ oneHand level adapted =
         ( 1, Just right, Just left ) ->
             [ ( RightHand, right ), ( LeftHand, left ) ]
                 |> List.sortBy (\( _, range ) -> boolToInt (span range > fifth))
-                |> List.map (\( hand, range ) -> keepHand hand range adapted)
+                |> List.filterMap (\( hand, _ ) -> keepHand hand adapted)
 
         _ ->
             []
 
 
-keepHand : Hand -> ( Int, Int ) -> Adapted -> Adapted
-keepHand hand range adapted =
+keepHand : Hand -> Adapted -> Maybe Adapted
+keepHand hand adapted =
     let
         candidate =
             adapted.candidate
     in
-    { candidate = keepNotesOf hand { candidate | patternIds = List.filter isKeptForOneHand candidate.patternIds ++ handPatterns hand range }
-    , adaptations = adapted.adaptations ++ [ OneHand hand ]
-    }
+    candidate.handPatternIds
+        |> Maybe.map
+            (\ids ->
+                { candidate = keepNotesOf hand { candidate | patternIds = idsOf hand ids }
+                , adaptations = adapted.adaptations ++ [ OneHand hand ]
+                }
+            )
+
+
+idsOf : Hand -> HandPatternIds -> List String
+idsOf hand ids =
+    case hand of
+        RightHand ->
+            ids.right
+
+        LeftHand ->
+            ids.left
 
 
 keepNotesOf : Hand -> Candidate -> Candidate
@@ -152,48 +175,6 @@ keepNotesOf hand candidate =
 
         LeftHand ->
             { candidate | maxNotesRight = 0 }
-
-
-{-| The range patterns that one hand's notes, between the given lowest and highest MIDI numbers, are expected to show.
-Leger lines are judged for the usual clefs: treble for the right hand and bass for the left.
--}
-handPatterns : Hand -> ( Int, Int ) -> List String
-handPatterns hand ( low, high ) =
-    (if span ( low, high ) > fifth then
-        "outside-five-finger-position"
-
-     else
-        "five-finger-position"
-    )
-        :: (if needsLegerLines hand ( low, high ) then
-                [ "leger-lines" ]
-
-            else
-                []
-           )
-
-
-needsLegerLines : Hand -> ( Int, Int ) -> Bool
-needsLegerLines hand ( low, high ) =
-    case hand of
-        RightHand ->
-            high >= 81 || low < 60
-
-        LeftHand ->
-            low <= 40 || high > 60
-
-
-{-| Whether a pattern of the whole excerpt still applies to one hand's part.
-Patterns of how the hands play together are dropped, and the range patterns are judged again for the hand kept.
--}
-isKeptForOneHand : String -> Bool
-isKeptForOneHand id =
-    case Pattern.byId id of
-        Just pattern ->
-            not (pattern.kind == Pattern.Hands || List.member id [ "five-finger-position", "outside-five-finger-position", "leger-lines" ])
-
-        Nothing ->
-            True
 
 
 span : ( Int, Int ) -> Int
