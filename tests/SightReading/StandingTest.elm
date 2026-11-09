@@ -79,6 +79,10 @@ suite =
                 \_ ->
                     Standing.standing "a" [ exercise ] (attempt Repeat 0 [ ( "a", 1 ) ] :: attempt Stretch 1 [ ( "a", 1 ) ] :: history [ 1 ])
                         |> Expect.equal ComingUp
+            , test "counts placement attempts" <|
+                \_ ->
+                    Standing.standing "a" [ exercise ] (attempt Placement 0 [ ( "a", 1 ) ] :: history [ 1 ])
+                        |> Expect.equal BeingWorkedOn
             , test "ignores attempts in which the pattern has no notes" <|
                 \_ ->
                     Standing.standing "a" [ exercise ] (scored 1 1 [ ( "a", 0, 0 ) ] :: history [ 1 ])
@@ -133,6 +137,8 @@ suite =
                 \_ -> Standing.streak Time.utc (atHour 60) 2 [ dailyAt 20, dailyAt 21, dailyAt 40, dailyAt 50, dailyAt 51 ] |> Expect.equal 1
             , test "ignores repeats" <|
                 \_ -> Standing.streak Time.utc (atHour 60) 1 [ attempt Repeat (hours 40) [] ] |> Expect.equal 0
+            , test "ignores placement attempts" <|
+                \_ -> Standing.streak Time.utc (atHour 60) 1 [ attempt Placement (hours 40) [] ] |> Expect.equal 0
             ]
         , describe "doneToday"
             [ test "uses the day boundary of the given zone" <|
@@ -145,6 +151,16 @@ suite =
                     Standing.doneToday (Time.customZone 120 []) (atHour 36) [ dailyAt 21 ]
                         |> List.length
                         |> Expect.equal 0
+            , test "leaves out placement attempts" <|
+                \_ ->
+                    Standing.doneToday Time.utc (atHour 36) [ attempt Placement (hours 30) [] ]
+                        |> List.length
+                        |> Expect.equal 0
+            , test "includes level-check attempts" <|
+                \_ ->
+                    Standing.doneToday Time.utc (atHour 36) [ attempt LevelCheck (hours 30) [] ]
+                        |> List.length
+                        |> Expect.equal 1
             ]
         , describe "recentOutcomes"
             [ test "gives the last attempts' shares, most recent first" <|
