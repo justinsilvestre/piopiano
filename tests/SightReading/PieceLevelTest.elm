@@ -1,9 +1,11 @@
 module SightReading.PieceLevelTest exposing (suite)
 
 import Expect
+import List.Extra
 import Score.Key as Key
 import Score.KeySignature exposing (Mode(..))
-import SightReading.Analysis exposing (Analysis, Candidate)
+import SightReading.Analysis as Analysis exposing (Analysis, Candidate)
+import SightReading.Level as Level
 import SightReading.PieceLevel as PieceLevel exposing (PieceLevel(..))
 import Test exposing (Test, describe, test)
 
@@ -31,6 +33,26 @@ suite =
             \_ ->
                 PieceLevel.ofAnalysis (analysisOf [ candidate 7 1 [ "quarter-notes" ] ])
                     |> Expect.equal (Just BeyondLevels)
+        , test "places a piece with an unknown pattern beyond the levels" <|
+            \_ ->
+                PieceLevel.ofAnalysis (analysisOf [ candidate 0 1 [ "no-such-pattern" ] ])
+                    |> Expect.equal (Just BeyondLevels)
+        , test "places a piece with two-note chords at the first level that allows them" <|
+            \_ ->
+                PieceLevel.ofAnalysis (analysisOf [ candidate 0 2 [ "quarter-notes" ] ])
+                    |> Expect.equal (Just (AtLevel 3))
+        , test "places a piece at the first level whose bounds fit every candidate as written" <|
+            \_ ->
+                let
+                    candidates =
+                        [ candidate 4 2 [ "quarter-notes" ], candidate -2 1 [ "half-notes" ] ]
+
+                    expected =
+                        List.Extra.find (\level -> List.all (\each -> Level.fitsAsWritten level each.patternIds (Analysis.fit each)) candidates) (List.range 1 Level.count)
+                            |> Maybe.map AtLevel
+                in
+                PieceLevel.ofAnalysis (analysisOf candidates)
+                    |> Expect.equal expected
         ]
 
 
