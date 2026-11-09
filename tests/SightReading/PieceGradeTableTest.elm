@@ -20,6 +20,7 @@ plain patternIds =
     , maxNotesLeft = 0
     , tempoBpm = 100
     , handPatternIds = Nothing
+    , maxLegerLines = 0
     }
 
 

@@ -133,6 +133,11 @@ measurementTests =
                     |> List.head
                     |> Maybe.map .maxNotesRight
                     |> Expect.equal (Just 2)
+        , test "counting the leger lines of the note furthest from its staff" <|
+            \_ ->
+                firstCandidate (List.repeat 4 high)
+                    |> Maybe.map .maxLegerLines
+                    |> Expect.equal (Just 2)
         , test "taking the tempo at its first step" <|
             \_ ->
                 firstCandidate fourMeasures
@@ -311,6 +316,13 @@ running =
 waltz : Bar
 waltz =
     chords [ ( ( 0, 1 ), [ 64 ], [ 48 ] ), ( ( 1, 1 ), [ 65 ], [ 48 ] ), ( ( 2, 1 ), [ 67 ], [ 48 ] ) ]
+
+
+{-| A measure that climbs to the C two leger lines above the treble staff.
+-}
+high : Bar
+high =
+    chords [ ( ( 0, 1 ), [ 79 ], [ 48 ] ), ( ( 1, 1 ), [ 81 ], [ 48 ] ), ( ( 2, 1 ), [ 84 ], [ 48 ] ), ( ( 3, 1 ), [ 81 ], [ 48 ] ) ]
 
 
 thirds : Bar

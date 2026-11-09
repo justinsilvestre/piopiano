@@ -26,6 +26,7 @@ candidate fifths notesPerHand patternIds =
     , maxNotesLeft = 0
     , tempoBpm = 90
     , handPatternIds = Nothing
+    , maxLegerLines = 0
     }
 
 

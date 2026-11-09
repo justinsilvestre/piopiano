@@ -11,6 +11,7 @@ import Score.Key as Key exposing (ChosenKey(..), Key)
 import Score.KeyFinding as KeyFinding
 import Score.Measure as Measure exposing (Measure, TimeSignature)
 import Score.Step exposing (Step)
+import SightReading.DetectPitch as DetectPitch
 import SightReading.Level as Level
 import SightReading.Segment as Segment exposing (Segment)
 
@@ -25,6 +26,7 @@ type alias Analysis =
 {-| A candidate excerpt. `timeSignature`, `fifths` (the key signature as sharps or flats), and `tempoBpm` are those at its first step.
 `key` is the key worked out from its notes, if one stands out,
 and `maxNotesRight` and `maxNotesLeft` the most notes each hand strikes together.
+`maxLegerLines` is the most leger lines any of its notes is written on, counted against the clef of the note's staff, with middle C counting as none.
 `handPatternIds` are the ids of the patterns in each hand's part alone, worked out only for candidates
 that both hands play and that are short enough to be read with one hand at Levels 1 and 2.
 -}
@@ -38,6 +40,7 @@ type alias Candidate =
     , maxNotesLeft : Int
     , tempoBpm : Int
     , handPatternIds : Maybe HandPatternIds
+    , maxLegerLines : Int
     }
 
 
@@ -200,6 +203,7 @@ describe detectPatterns segment steps =
             , maxNotesLeft = mostStruckTogether LeftHand steps
             , tempoBpm = first |> Maybe.map (.bpm >> round) |> Maybe.withDefault 0
             , handPatternIds = Nothing
+            , maxLegerLines = DetectPitch.mostLegerLines steps
             }
     in
     if segment.rightRange /= Nothing && segment.leftRange /= Nothing && Level.fitsShape 2 (fit candidate) then
@@ -245,6 +249,7 @@ encodeCandidate candidate =
         , ( "maxNotesLeft", Encode.int candidate.maxNotesLeft )
         , ( "tempoBpm", Encode.int candidate.tempoBpm )
         , ( "handPatternIds", candidate.handPatternIds |> Maybe.map encodeHandPatternIds |> Maybe.withDefault Encode.null )
+        , ( "maxLegerLines", Encode.int candidate.maxLegerLines )
         ]
 
 
@@ -265,7 +270,7 @@ decoder =
 -}
 candidateDecoder : Decoder Candidate
 candidateDecoder =
-    Decode.map2 (<|)
+    Decode.map3 (\partial handPatternIds maxLegerLines -> partial handPatternIds maxLegerLines)
         (Decode.map8 Candidate
             (Decode.field "segment" Segment.decoder)
             (Decode.field "patternIds" (Decode.list Decode.string))
@@ -277,6 +282,7 @@ candidateDecoder =
             (orDefault "tempoBpm" Decode.int 0)
         )
         (orDefault "handPatternIds" (Decode.nullable handPatternIdsDecoder) Nothing)
+        (orDefault "maxLegerLines" Decode.int 0)
 
 
 handPatternIdsDecoder : Decoder HandPatternIds

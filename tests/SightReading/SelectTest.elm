@@ -77,6 +77,7 @@ source pieceId composer fifths patternIds ( first, last ) =
         , maxNotesLeft = 0
         , tempoBpm = 100
         , handPatternIds = Nothing
+        , maxLegerLines = 0
         }
     }
 
