@@ -40,6 +40,10 @@ export function createMidiBridge(
   let preferredInput: string | null = null;
   let error: string | null = null;
 
+  const listenToResolvedInput = () => {
+    if (backend) backend.selectInput(resolveInput(backend, preferredInput));
+  };
+
   const report = () =>
     emit({
       tag: "midi/state",
@@ -59,19 +63,23 @@ export function createMidiBridge(
       emit({ tag: "midi/noteOff", midi: event.midi, at: Date.now() });
   };
 
+  const onDevicesChange = () => {
+    listenToResolvedInput();
+    report();
+  };
+
   backend
-    ?.start(report, onMessage)
+    ?.start(onDevicesChange, onMessage)
     .catch((reason) => {
       error = reason instanceof Error ? reason.message : String(reason);
     })
-    .finally(report);
+    .finally(onDevicesChange);
 
   return {
     handle(message: Outgoing) {
       if (message.tag !== "midi/selectInput") return false;
       preferredInput = message.id;
-      backend?.selectInput(resolveInput(backend, preferredInput));
-      report();
+      onDevicesChange();
       return true;
     },
   };
@@ -113,18 +121,14 @@ function resolveInput(
 export function createWebMidiBackend(): MidiBackend | null {
   if (!("requestMIDIAccess" in navigator)) return null;
   let access: MIDIAccess | null = null;
+  // Set only by `selectInput`; the bridge decides which input should be active.
   let activeInputId: string | null = null;
   let onMessage: (bytes: Uint8Array) => void = () => {};
   let onChange: () => void = () => {};
 
   const attachInputs = () => {
     if (!access) return;
-    const inputs = [...access.inputs.values()];
-    activeInputId =
-      inputs.find((input) => input.id === activeInputId)?.id ??
-      inputs[0]?.id ??
-      null;
-    for (const input of inputs) {
+    for (const input of access.inputs.values()) {
       input.onmidimessage = (event) => {
         if (input.id === activeInputId && event.data) onMessage(event.data);
       };
