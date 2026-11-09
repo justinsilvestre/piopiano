@@ -25,6 +25,7 @@ step index timestamp notes =
     , clefs = { upper = Treble, lower = Bass }
     , notes = notes
     , rests = []
+    , marksTempoChange = False
     }
 
 
@@ -82,6 +83,7 @@ lasting wholeNotes hand midi =
     , ornament = Nothing
     , octaveShift = 0
     , isSpread = False
+    , tremolo = Nothing
     }
 
 

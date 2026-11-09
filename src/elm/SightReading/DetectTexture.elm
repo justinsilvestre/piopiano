@@ -8,7 +8,7 @@ or tells whether the pattern covers a struck note.
 import List.Extra
 import Score.Hand exposing (Hand(..))
 import Score.Notation exposing (Clef)
-import Score.Step exposing (Step)
+import Score.Step exposing (Clefs, Step)
 import SightReading.Detect as Detect exposing (NoteRef, Struck)
 
 
@@ -76,23 +76,28 @@ isSpread each =
     each.note.isSpread
 
 
-{-| The struck notes on a staff at the first step after its clef changes.
+{-| For each clef change on a staff after the first step, the first notes the staff's hand strikes from the change on.
 -}
 clefChanges : List Step -> List NoteRef
 clefChanges steps =
-    List.map2 (changedRefs .upper RightHand) steps (List.drop 1 steps)
-        ++ List.map2 (changedRefs .lower LeftHand) steps (List.drop 1 steps)
-        |> List.concat
+    (changesOn .upper RightHand steps ++ changesOn .lower LeftHand steps)
         |> Detect.unique
 
 
-changedRefs : ({ upper : Clef, lower : Clef } -> Clef) -> Hand -> Step -> Step -> List NoteRef
-changedRefs staff hand previous step =
-    if staff previous.clefs /= staff step.clefs then
-        Detect.struckWhere (\each -> each.note.hand == hand) [ step ]
+changesOn : (Clefs -> Clef) -> Hand -> List Step -> List NoteRef
+changesOn staff hand steps =
+    List.map2 (\previous step -> staff previous.clefs /= staff step.clefs) steps (List.drop 1 steps)
+        |> List.indexedMap Tuple.pair
+        |> List.filter Tuple.second
+        |> List.concatMap (\( position, _ ) -> firstStruckBy hand (List.drop (position + 1) steps))
 
-    else
-        []
+
+firstStruckBy : Hand -> List Step -> List NoteRef
+firstStruckBy hand steps =
+    Detect.inHandSteps hand steps
+        |> List.head
+        |> Maybe.map (\( step, notes ) -> List.map (\note -> { stepIndex = step.index, midi = note.midi }) notes)
+        |> Maybe.withDefault []
 
 
 {-| The struck notes of the first measure, when it begins after its downbeat or is shorter than its time signature.

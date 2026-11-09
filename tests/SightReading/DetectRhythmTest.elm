@@ -4,7 +4,7 @@ import Expect
 import Fixtures exposing (articulated, handRest, inTime, note, resting, step, tied, valued)
 import Score.Hand exposing (Hand(..))
 import Score.Notation exposing (Articulation(..), NoteValue(..))
-import Score.Step exposing (Rest, Step)
+import Score.Step exposing (Note, Rest, Step, Tremolo(..))
 import SightReading.Pattern as Pattern exposing (NoteRef)
 import Test exposing (Test, describe, test)
 
@@ -19,6 +19,7 @@ suite =
         , tieTests
         , restTests
         , articulationTests
+        , ornamentTests
         ]
 
 
@@ -75,6 +76,10 @@ valueTests =
                 )
                 [ ( "whole-notes", Whole, 0 ), ( "half-notes", Half, 0 ), ( "dotted-half-notes", Half, 1 ), ( "quarter-notes", Quarter, 0 ), ( "eighth-notes", Eighth, 0 ), ( "sixteenth-notes", Sixteenth, 0 ) ]
             )
+        , test "cover no note with a tremolo" <|
+            \_ ->
+                Pattern.covers "half-notes" [ step 0 0 [ withTremolo (valued Half 0 RightHand 60) ] ]
+                    |> Expect.equal []
         , test "cover nothing without notes of their value" <|
             \_ ->
                 Pattern.covers "quarter-notes" [ step 0 0 [ valued Eighth 0 RightHand 60 ] ]
@@ -174,6 +179,21 @@ articulationTests =
                 Pattern.covers "accents" [ step 0 0 [ articulated [ Staccato ] RightHand 60 ] ]
                     |> Expect.equal []
         ]
+
+
+ornamentTests : Test
+ornamentTests =
+    describe "ornaments"
+        [ test "covers a note with a tremolo, since a tremolo is written as an ornament" <|
+            \_ ->
+                Pattern.covers "ornaments" [ step 0 0 [ withTremolo (valued Half 0 RightHand 60), valued Half 0 RightHand 64 ] ]
+                    |> Expect.equal [ ref 0 60 ]
+        ]
+
+
+withTremolo : Note -> Note
+withTremolo given =
+    { given | tremolo = Just Repeated }
 
 
 inKey : Int -> Step -> Step

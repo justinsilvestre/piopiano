@@ -3,6 +3,7 @@ module SightReading.DetectTimingTest exposing (suite)
 import Expect
 import Fixtures exposing (chord, lasting, note, shifted, spread, step, withTempo)
 import Score.Hand exposing (Hand(..))
+import Score.Step exposing (Step)
 import SightReading.Pattern as Pattern exposing (NoteRef)
 import Test exposing (Test, describe, test)
 
@@ -51,6 +52,18 @@ tempoTests =
             \_ ->
                 Pattern.covers "tempo-changes" [ step 0 0 [ note RightHand 60 ], withTempo 80 (step 1 0.25 []), withTempo 80 (step 2 0.5 [ note RightHand 64 ]) ]
                     |> Expect.equal [ ref 2 64 ]
+        , test "covers the notes struck where the tempo changes in an excerpt that begins later in the piece" <|
+            \_ ->
+                Pattern.covers "tempo-changes" [ step 40 10 [ note RightHand 60 ], withTempo 80 (step 41 10.25 [ note RightHand 62 ]) ]
+                    |> Expect.equal [ ref 41 62 ]
+        , test "covers the notes struck where words mark a tempo change" <|
+            \_ ->
+                Pattern.covers "tempo-changes" [ step 0 0 [ note RightHand 60 ], markingTempoChange (step 1 0.25 [ note RightHand 62 ]) ]
+                    |> Expect.equal [ ref 1 62 ]
+        , test "covers nothing for words that mark a tempo change at the first step" <|
+            \_ ->
+                Pattern.covers "tempo-changes" [ markingTempoChange (step 0 0 [ note RightHand 60 ]), step 1 0.25 [ note RightHand 62 ] ]
+                    |> Expect.equal []
         , test "covers nothing when the tempo stays the same" <|
             \_ ->
                 Pattern.covers "tempo-changes" [ step 0 0 [ note RightHand 60 ], step 1 0.25 [ note RightHand 62 ] ]
@@ -94,6 +107,11 @@ spreadTests =
                 Pattern.covers "spread-chords" [ step 0 0 (spread RightHand [ 60, 64, 67 ]), step 1 0.25 (chord RightHand [ 60, 64 ]) ]
                     |> Expect.equal [ ref 0 60, ref 0 64, ref 0 67 ]
         ]
+
+
+markingTempoChange : Step -> Step
+markingTempoChange given =
+    { given | marksTempoChange = True }
 
 
 ref : Int -> Int -> NoteRef

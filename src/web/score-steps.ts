@@ -1,20 +1,17 @@
 import {
-  ClefInstruction,
   MusicPartManagerIterator,
   type MusicSheet,
   type Note,
   type OpenSheetMusicDisplay,
   type SourceMeasure,
-  type SourceStaffEntry,
   type VoiceEntry,
 } from "opensheetmusicdisplay";
 import { pianoStaffIds } from "./piano-staves";
+import { type Clefs, clefsAt, clefTimeline } from "./score-clefs";
 import { type KeySignature, keySignatureOf } from "./score-measures";
 import {
   type Articulation,
   articulationsOf,
-  type Clef,
-  clefOf,
   type NoteValue,
   noteValueOf,
   type OctaveSign,
@@ -25,6 +22,7 @@ import {
   type Spelling,
   spellingOf,
 } from "./score-notation";
+import { tempoChangeMarks } from "./score-tempo-marks";
 
 /** OSMD counts octaves from a different origin than MIDI does. */
 const MIDI_OFFSET = 12;
@@ -33,6 +31,8 @@ const DEFAULT_BPM = 120;
 const LENGTH_TOLERANCE = 1e-6;
 
 type Hand = "right" | "left";
+/** A tremolo on one note, which repeats it, or between two notes, which alternate. */
+type Tremolo = "repeated" | "alternating";
 type StepNote = {
   midi: number;
   hand: Hand;
@@ -47,6 +47,7 @@ type StepNote = {
   ornament: Ornament | null;
   octaveShift: number;
   isSpread: boolean;
+  tremolo: Tremolo | null;
 };
 type StepRest = {
   hand: Hand;
@@ -55,7 +56,6 @@ type StepRest = {
   dots: number;
   wholeMeasure: boolean;
 };
-type Clefs = { upper: Clef; lower: Clef };
 export type Step = {
   index: number;
   measureIndex: number;
@@ -64,6 +64,7 @@ export type Step = {
   measureStart: number;
   beatLength: number;
   bpm: number;
+  marksTempoChange: boolean;
   keySignature: KeySignature;
   timeSignature: { beats: number; beatType: number };
   clefs: Clefs;
@@ -89,20 +90,24 @@ export function extractSteps(osmd: OpenSheetMusicDisplay): Step[] {
     sheet.SourceMeasures.map((measure, position) => [measure, position]),
   );
   const octaveSigns = octaveSignsOf(sheet);
+  const clefs = clefTimeline(sheet, (index) => roleOf(index, sheet, staves));
+  const tempoMarks = tempoChangeMarks(sheet);
   const iterator = new MusicPartManagerIterator(sheet);
   const steps: Step[] = [];
   let keySignature: KeySignature = { fifths: 0, mode: null };
-  let clefs: Clefs = { upper: "treble", lower: "bass" };
   let previousMeasure: SourceMeasure | null = null;
+  let previousTimestamp = 0;
   while (!iterator.EndReached) {
     const measure = iterator.CurrentMeasure;
     const entries = iterator.CurrentVoiceEntries;
     const keyInstruction = measure.getKeyInstruction(staves.upperIndex);
     if (keyInstruction) keySignature = keySignatureOf(keyInstruction);
-    if (measure !== previousMeasure)
-      clefs = clefsAfter(clefs, measure.FirstInstructionsStaffEntries, staves);
-    clefs = clefsAfter(clefs, staffEntriesOf(entries), staves);
     const timestamp = iterator.currentTimeStamp.RealValue;
+    const measureStart = measure.AbsoluteTimestamp.RealValue;
+    const markedAfter =
+      measure === previousMeasure
+        ? previousTimestamp + LENGTH_TOLERANCE
+        : measureStart - LENGTH_TOLERANCE;
     const notes = entries.flatMap((entry) =>
       notesOf(entry, staves, octaveSigns, timestamp),
     );
@@ -112,22 +117,26 @@ export function extractSteps(osmd: OpenSheetMusicDisplay): Step[] {
       measureIndex: measureIndexes.get(measure) ?? -1,
       measureNumber: measure.MeasureNumber,
       timestamp,
-      measureStart: measure.AbsoluteTimestamp.RealValue,
+      measureStart,
       beatLength: 1 / (signature?.Denominator || 4),
       bpm:
         iterator.CurrentBpm > 0
           ? iterator.CurrentBpm
           : sheet.DefaultStartTempoInBpm || DEFAULT_BPM,
+      marksTempoChange: tempoMarks.some(
+        (mark) => mark > markedAfter && mark <= timestamp + LENGTH_TOLERANCE,
+      ),
       keySignature,
       timeSignature: {
         beats: signature?.Numerator || 4,
         beatType: signature?.Denominator || 4,
       },
-      clefs,
+      clefs: clefsAt(clefs, timestamp),
       notes,
       rests: restsOf(entries, staves, notes),
     });
     previousMeasure = measure;
+    previousTimestamp = timestamp;
     iterator.moveToNext();
   }
   return steps;
@@ -161,27 +170,15 @@ function pianoStavesOf(sheet: MusicSheet): PianoStaves {
   };
 }
 
-function staffEntriesOf(entries: VoiceEntry[]): SourceStaffEntry[] {
-  return [...new Set(entries.map((entry) => entry.ParentSourceStaffEntry))];
-}
-
-/** Applies the clef changes found in some staff entries to the clefs in effect on the piano's staves. */
-function clefsAfter(
-  clefs: Clefs,
-  staffEntries: (SourceStaffEntry | undefined)[],
+/** Which of the piano's staves a staff of the sheet is, given its position among all the sheet's staves. */
+function roleOf(
+  staffIndex: number,
+  sheet: MusicSheet,
   staves: PianoStaves,
-): Clefs {
-  let { upper, lower } = clefs;
-  staffEntries.forEach((staffEntry) => {
-    const clef = staffEntry?.Instructions.find(
-      (instruction) => instruction instanceof ClefInstruction,
-    );
-    if (!clef || !staffEntry) return;
-    const index = staffEntry.ParentStaff?.idInMusicSheet;
-    if (index === staves.rightId) upper = clefOf(clef);
-    else if (index !== undefined && staves.ids.has(index)) lower = clefOf(clef);
-  });
-  return { upper, lower };
+): keyof Clefs | null {
+  const id = sheet.Staves[staffIndex]?.idInMusicSheet;
+  if (id === undefined || !staves.ids.has(id)) return null;
+  return id === staves.rightId ? "upper" : "lower";
 }
 
 function handOf(entry: VoiceEntry, staves: PianoStaves): Hand | null {
@@ -222,9 +219,19 @@ function notesOf(
       ornament: ornamentOf(entry),
       octaveShift,
       isSpread: entry.Arpeggio !== undefined,
+      tremolo: tremoloOf(note),
     });
   }
   return notes;
+}
+
+function tremoloOf(note: Note): Tremolo | null {
+  const info = note.TremoloInfo;
+  if (info?.tremoloBetweenNotesStart || info?.tremoloBetweenNotesStop)
+    return "alternating";
+  return info && (info.tremoloStrokes > 0 || info.tremoloUnmeasured)
+    ? "repeated"
+    : null;
 }
 
 /**

@@ -48,7 +48,7 @@ adaptTo level candidate =
     firstFitting level (intact :: transpositions level intact)
 
 
-{-| Further ways of fitting the candidate to the level, each transposed into a key that the level adds, of the candidate's mode.
+{-| Further ways of fitting the candidate to the level, each transposed into a key signature that the level adds and allows for the candidate's mode.
 They give the level's new keys enough music, which few pieces are written in.
 A key that the first way of fitting already uses is left out.
 -}
@@ -67,8 +67,10 @@ inNewKeys level candidate =
                 { candidate = candidate, adaptations = [] }
         in
         Level.newKeys level
-            |> List.filter (\( fifths, keyMode ) -> keyMode == modeOf candidate && Just fifths /= firstFifths)
-            |> List.filterMap (\( fifths, _ ) -> firstFitting level [ transposeTo intact fifths ])
+            |> List.filter (\( fifths, keyMode ) -> isOfMode keyMode candidate && List.member fifths (allowedFifths level candidate) && Just fifths /= firstFifths)
+            |> List.map Tuple.first
+            |> List.Extra.unique
+            |> List.filterMap (\fifths -> firstFitting level [ transposeTo intact fifths ])
 
 
 {-| The first of the ways of reading the given versions, each as written or then with one hand, that fits the level.
@@ -95,9 +97,34 @@ fifthsAfter candidate fitted =
         fitted.adaptations
 
 
-modeOf : Candidate -> Mode
-modeOf candidate =
-    candidate.key |> Maybe.map .mode |> Maybe.withDefault Major
+{-| The key signatures a level allows for the candidate: those of its mode,
+or, when no key stands out in its notes, those allowed in both modes, since either reading may be the right one.
+-}
+allowedFifths : Int -> Candidate -> List Int
+allowedFifths level candidate =
+    let
+        keys =
+            (Level.bounds level).keys
+
+        isAllowed fifths mode =
+            List.member ( fifths, mode ) keys
+
+        suits fifths =
+            case candidate.key of
+                Just key ->
+                    isAllowed fifths key.mode
+
+                Nothing ->
+                    isAllowed fifths Major && isAllowed fifths Minor
+    in
+    keys |> List.map Tuple.first |> List.Extra.unique |> List.filter suits
+
+
+{-| Whether the candidate may be read in the given mode: its own, or either when no key stands out in its notes.
+-}
+isOfMode : Mode -> Candidate -> Bool
+isOfMode mode candidate =
+    candidate.key |> Maybe.map (\key -> key.mode == mode) |> Maybe.withDefault True
 
 
 type alias Adapted =
@@ -106,24 +133,19 @@ type alias Adapted =
     }
 
 
-{-| Transpositions into the level's keys of the same mode, smallest move first, when the candidate's own key is not allowed.
+{-| Transpositions into the key signatures the level allows for the candidate, smallest move first, when its own is not allowed.
 -}
 transpositions : Int -> Adapted -> List Adapted
 transpositions level adapted =
     let
-        mode =
-            modeOf adapted.candidate
-
         allowed =
-            (Level.bounds level).keys
+            allowedFifths level adapted.candidate
     in
-    if List.member ( adapted.candidate.fifths, mode ) allowed then
+    if List.member adapted.candidate.fifths allowed then
         []
 
     else
         allowed
-            |> List.filter (\( _, keyMode ) -> keyMode == mode)
-            |> List.map Tuple.first
             |> List.sortBy (\target -> abs (semitonesBetween adapted.candidate.fifths target))
             |> List.map (transposeTo adapted)
 

@@ -24,7 +24,7 @@ type alias Analysis =
 
 {-| A candidate excerpt. `timeSignature`, `fifths` (the key signature as sharps or flats), and `tempoBpm` are those at its first step.
 `key` is the key worked out from its notes, if one stands out,
-and `maxNotesRight` and `maxNotesLeft` the most notes each hand strikes together.
+and `maxNotesRight` and `maxNotesLeft` the most notes each hand holds down at once, counting notes still sounding from earlier steps.
 `handPatternIds` are the ids of the patterns in each hand's part alone, worked out only for candidates
 that both hands play and that are short enough to be read with one hand at Levels 1 and 2.
 -}
@@ -196,8 +196,8 @@ describe detectPatterns segment steps =
             , timeSignature = first |> Maybe.map .timeSignature |> Maybe.withDefault { beats = 4, beatType = 4 }
             , fifths = first |> Maybe.map (.keySignature >> .fifths) |> Maybe.withDefault 0
             , key = KeyFinding.ofSteps steps
-            , maxNotesRight = mostStruckTogether RightHand steps
-            , maxNotesLeft = mostStruckTogether LeftHand steps
+            , maxNotesRight = mostHeldTogether RightHand steps
+            , maxNotesLeft = mostHeldTogether LeftHand steps
             , tempoBpm = first |> Maybe.map (.bpm >> round) |> Maybe.withDefault 0
             , handPatternIds = Nothing
             }
@@ -216,12 +216,32 @@ inHand hand =
     List.map (\step -> { step | notes = List.filter (\note -> note.hand == hand) step.notes, rests = List.filter (\rest -> rest.hand == hand) step.rests })
 
 
-mostStruckTogether : Hand -> List Step -> Int
-mostStruckTogether hand steps =
-    steps
-        |> List.map (\step -> List.length (List.filter (\note -> note.hand == hand && not note.tiedFromPrevious) step.notes))
-        |> List.maximum
-        |> Maybe.withDefault 0
+{-| The most notes a hand holds down at once: those it strikes at a step together with those it struck earlier that still sound.
+-}
+mostHeldTogether : Hand -> List Step -> Int
+mostHeldTogether hand steps =
+    List.foldl (holdAt hand) ( [], 0 ) steps |> Tuple.second
+
+
+{-| Adds the notes a hand strikes at a step to those it still holds, each kept as where it starts and ends, and counts them.
+A held note that starts after the step is let go, since a repeat takes the performance back to an earlier point.
+-}
+holdAt : Hand -> Step -> ( List ( Float, Float ), Int ) -> ( List ( Float, Float ), Int )
+holdAt hand step ( held, most ) =
+    let
+        struck =
+            List.filter (\note -> note.hand == hand && not note.tiedFromPrevious) step.notes
+                |> List.map (\note -> ( step.timestamp, step.timestamp + note.durationWholeNotes ))
+
+        holding =
+            struck ++ List.filter (\( start, end ) -> start <= step.timestamp && end > step.timestamp + tolerance) held
+    in
+    ( holding, max most (List.length holding) )
+
+
+tolerance : Float
+tolerance =
+    1.0e-6
 
 
 encode : Analysis -> Encode.Value

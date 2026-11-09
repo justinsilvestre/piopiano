@@ -1,4 +1,4 @@
-module Score.Step exposing (Clefs, Note, Rest, Step, inSectionOnce, listDecoder, notesFor, requiredMidis)
+module Score.Step exposing (Clefs, Note, Rest, Step, Tremolo(..), inSectionOnce, listDecoder, notesFor, requiredMidis)
 
 {-| The step model of a score: the sequence of moments at which notes begin, in performance order.
 Step `n` corresponds to the renderer's cursor after `n` advances, so the two never disagree.
@@ -19,6 +19,8 @@ Positions and lengths are in whole notes: `timestamp` is where the step
 begins, `measureStart` where its measure begins, and `beatLength` the length of one beat in that
 measure's time signature. `keySignature`, `timeSignature`, and `clefs` are those in effect at the step.
 `notes` are the notes that begin or are held over here, and `rests` the rests that begin here, at most one per hand.
+`marksTempoChange` is true when words that change the tempo without naming a speed, such as rit. or a tempo, are written at the step.
+A change to a named speed shows in `bpm` instead.
 -}
 type alias Step =
     { index : Int
@@ -33,6 +35,7 @@ type alias Step =
     , clefs : Clefs
     , notes : List Note
     , rests : List Rest
+    , marksTempoChange : Bool
     }
 
 
@@ -50,6 +53,7 @@ type alias Clefs =
 `octaveShift` is the number of octaves an octave sign moves the printed note away from the sounding pitch `midi`:
 1 under an 8va sign, -1 under an 8vb sign, and 0 when no sign applies.
 `isSpread` is true when the note belongs to a chord marked to be played quickly from the bottom up.
+`tremolo` is the tremolo written on the note, if any.
 -}
 type alias Note =
     { midi : Int
@@ -65,7 +69,15 @@ type alias Note =
     , ornament : Maybe Ornament
     , octaveShift : Int
     , isSpread : Bool
+    , tremolo : Maybe Tremolo
     }
+
+
+{-| A tremolo: on one note, which is repeated quickly, or between two notes, which alternate quickly.
+-}
+type Tremolo
+    = Repeated
+    | Alternating
 
 
 {-| A printed rest in one hand. `wholeMeasure` is true when it fills its whole measure.
@@ -169,6 +181,7 @@ decoder =
         |> andMap (Decode.field "clefs" clefsDecoder)
         |> andMap (Decode.field "notes" (Decode.list noteDecoder))
         |> andMap (Decode.field "rests" (Decode.list restDecoder))
+        |> andMap (withDefault False (Decode.field "marksTempoChange" Decode.bool))
 
 
 clefsDecoder : Decoder Clefs
@@ -194,6 +207,24 @@ noteDecoder =
         |> andMap (optionalField "ornament" Notation.ornamentDecoder)
         |> andMap (withDefault 0 (Decode.field "octaveShift" Decode.int))
         |> andMap (withDefault False (Decode.field "isSpread" Decode.bool))
+        |> andMap (optionalField "tremolo" tremoloDecoder)
+
+
+tremoloDecoder : Decoder Tremolo
+tremoloDecoder =
+    Decode.string
+        |> Decode.andThen
+            (\text ->
+                case text of
+                    "repeated" ->
+                        Decode.succeed Repeated
+
+                    "alternating" ->
+                        Decode.succeed Alternating
+
+                    _ ->
+                        Decode.fail ("Unknown tremolo: " ++ text)
+            )
 
 
 restDecoder : Decoder Rest

@@ -131,16 +131,18 @@ isInTriplet each =
     each.note.tuplet == Just 3
 
 
-{-| Whether a struck note has an ornament, or is preceded by grace notes.
+{-| Whether a struck note has an ornament or a tremolo, which MusicXML writes as an ornament, or is preceded by grace notes.
 -}
 hasOrnament : Struck -> Bool
 hasOrnament each =
-    each.note.ornament /= Nothing
+    each.note.ornament /= Nothing || each.note.tremolo /= Nothing
 
 
+{-| Whether a note is struck with the given value and dots. A note with a tremolo is played as many quicker notes, so it has no single value.
+-}
 isWritten : NoteValue -> Int -> Note -> Bool
 isWritten value dots note =
-    note.value == value && note.dots == dots && not note.tiedFromPrevious
+    note.value == value && note.dots == dots && not note.tiedFromPrevious && note.tremolo == Nothing
 
 
 refsAt : Step -> List Note -> List NoteRef

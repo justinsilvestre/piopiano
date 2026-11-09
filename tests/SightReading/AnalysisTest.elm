@@ -126,6 +126,11 @@ measurementTests =
                 firstCandidate (List.repeat 4 thirds)
                     |> Maybe.map .maxNotesLeft
                     |> Expect.equal (Just 1)
+        , test "counting a note the right hand still holds together with the notes struck under it" <|
+            \_ ->
+                firstCandidate (List.repeat 4 heldUnderMoving)
+                    |> Maybe.map .maxNotesRight
+                    |> Expect.equal (Just 2)
         , test "counting notes tied in at its first step as struck, since the excerpt starts with them" <|
             \_ ->
                 Analysis.analyse (\_ -> []) "piece-1" (measuresOf (List.repeat 4 thirds)) (tiedIntoEveryMeasure (stepsOf (List.repeat 4 thirds)))
@@ -311,6 +316,13 @@ running =
 waltz : Bar
 waltz =
     chords [ ( ( 0, 1 ), [ 64 ], [ 48 ] ), ( ( 1, 1 ), [ 65 ], [ 48 ] ), ( ( 2, 1 ), [ 67 ], [ 48 ] ) ]
+
+
+{-| A whole-note C in the right hand, with a second voice moving in quarter notes from the second beat.
+-}
+heldUnderMoving : Bar
+heldUnderMoving =
+    chords [ ( ( 0, 4 ), [ 72 ], [ 48 ] ), ( ( 1, 1 ), [ 64 ], [] ), ( ( 2, 1 ), [ 65 ], [] ), ( ( 3, 1 ), [ 67 ], [] ) ]
 
 
 thirds : Bar
