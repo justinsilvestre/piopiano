@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 
@@ -7,6 +8,12 @@ const fixture = path.join(
   "little-study.musicxml",
 );
 const minuet = "Minuet in G major, BWV Anh. 114";
+const builtInCount = JSON.parse(
+  fs.readFileSync(
+    path.join(import.meta.dirname, "..", "public", "built-in", "manifest.json"),
+    "utf8",
+  ),
+).length;
 
 /**
  * The short built-in pieces these tests ship, unless the first launch is being measured.
@@ -157,7 +164,7 @@ test("every built-in piece is analysed on a launch without shipped analyses", as
       timeout: 30 * 60 * 1000,
       intervals: [2000],
     })
-    .toBe(100);
+    .toBe(builtInCount);
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
   console.log(
     `Analysed ${await analysisCount(page)} built-in pieces in ${seconds} s; failures: ${failures.join("; ") || "none"}`,
