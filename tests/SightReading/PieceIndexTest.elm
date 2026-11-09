@@ -3,6 +3,7 @@ module SightReading.PieceIndexTest exposing (suite)
 import Expect
 import Json.Decode as Decode
 import Json.Encode as Encode
+import Score.Hand exposing (Hand(..))
 import Score.Key as Key
 import Score.KeySignature exposing (Mode(..))
 import SightReading.Analysis as Analysis exposing (Analysis, Candidate)
@@ -24,12 +25,27 @@ candidate fifths notesPerHand patternIds =
     , maxNotesRight = notesPerHand
     , maxNotesLeft = 0
     , tempoBpm = 90
+    , handPatternIds = Nothing
     }
 
 
 basics : List String
 basics =
     [ "key-no-sharps-or-flats", "time-4-4", "quarter-notes" ]
+
+
+{-| A candidate that both hands play together, each within a fifth, with the given patterns in each hand's part alone.
+-}
+bothHands : List String -> List String -> Candidate
+bothHands right left =
+    let
+        rightOnly =
+            candidate 0 1 (basics ++ [ "hands-together", "staccato" ])
+
+        segment =
+            rightOnly.segment
+    in
+    { rightOnly | segment = { segment | leftRange = Just ( 48, 55 ) }, maxNotesLeft = 1, handPatternIds = Just { right = right, left = left } }
 
 
 analysisOf : List Candidate -> Analysis
@@ -78,6 +94,23 @@ suite =
                         |> firstFitAt 1
                         |> Maybe.map (.patterns >> PatternSet.toIds)
                         |> Expect.equal (Just [ "key-no-sharps-or-flats", "time-4-4" ])
+            , test "records only the kept hand's patterns of a candidate fitted to Level 1 with one hand" <|
+                \_ ->
+                    PieceIndex.ofAnalysis (analysisOf [ bothHands (basics ++ [ "five-finger-position" ]) (basics ++ [ "staccato", "five-finger-position" ]) ])
+                        |> firstFitAt 1
+                        |> Maybe.map (.patterns >> PatternSet.toIds)
+                        |> Expect.equal (Just [ "key-no-sharps-or-flats", "time-4-4", "quarter-notes", "five-finger-position" ])
+            , test "keeps the hand whose own patterns fit Level 1" <|
+                \_ ->
+                    PieceIndex.ofAnalysis (analysisOf [ bothHands (basics ++ [ "leaps-beyond-a-fifth" ]) (basics ++ [ "five-finger-position" ]) ])
+                        |> firstFitAt 1
+                        |> Maybe.map .adaptations
+                        |> Expect.equal (Just [ OneHand LeftHand ])
+            , test "does not fit a candidate to Level 1 with one hand when its hands' patterns are not known" <|
+                \_ ->
+                    PieceIndex.ofAnalysis (analysisOf [ bothHands [] [] |> (\each -> { each | handPatternIds = Nothing }) ])
+                        |> firstFitAt 1
+                        |> Expect.equal Nothing
             , test "records the transposition that fits a candidate to Level 1" <|
                 \_ ->
                     PieceIndex.ofAnalysis (analysisOf [ candidate 2 1 [ "key-two-sharps", "time-4-4" ] ])

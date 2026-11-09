@@ -4,6 +4,7 @@ import Expect
 import Json.Decode as Decode
 import Json.Encode as Encode
 import MeasureFixtures exposing (Bar, chords, measuresOf, stepsOf, withFifths, withTime)
+import Score.Hand exposing (Hand(..))
 import Score.Key as Key
 import Score.KeyFinding as KeyFinding
 import Score.KeySignature exposing (Mode(..))
@@ -40,6 +41,12 @@ analyseTests =
                     |> .candidates
                     |> List.map .patternIds
                     |> Expect.equal [ [ "16" ] ]
+        , test "gives the detector each hand's part alone for a short candidate both hands play" <|
+            \_ ->
+                analysed handsPlaying fourMeasures
+                    |> .candidates
+                    |> List.map .handPatternIds
+                    |> Expect.equal [ Just { right = [ "right" ], left = [ "left" ] } ]
         , test "records the piece id" <|
             \_ ->
                 analysed (\_ -> []) fourMeasures
@@ -258,6 +265,15 @@ silentSegment =
 analysed : (List Step -> List String) -> List Bar -> Analysis
 analysed detector bars =
     Analysis.analyse detector "piece-1" (measuresOf bars) (stepsOf bars)
+
+
+{-| A detector that names the hands whose notes it is given.
+-}
+handsPlaying : List Step -> List String
+handsPlaying steps =
+    [ ( RightHand, "right" ), ( LeftHand, "left" ) ]
+        |> List.filter (\( hand, _ ) -> List.any (\step -> List.any (\note -> note.hand == hand) step.notes) steps)
+        |> List.map Tuple.second
 
 
 fourMeasures : List Bar

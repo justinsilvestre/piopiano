@@ -1,4 +1,4 @@
-module SightReading.Analysis exposing (Analysing, Analysis, Candidate, Progress(..), analyse, begin, continue, decoder, encode, fit, isCurrent, pieceIdOf, version)
+module SightReading.Analysis exposing (Analysing, Analysis, Candidate, HandPatternIds, Progress(..), analyse, begin, continue, decoder, encode, fit, isCurrent, pieceIdOf, version)
 
 {-| What is known about a piece for sight-reading: its candidate excerpts, the patterns each contains, and the measurements a level is checked against.
 It is computed in the background and kept as a cache, so it can always be recomputed.
@@ -25,6 +25,8 @@ type alias Analysis =
 {-| A candidate excerpt. `timeSignature`, `fifths` (the key signature as sharps or flats), and `tempoBpm` are those at its first step.
 `key` is the key worked out from its notes, if one stands out,
 and `maxNotesRight` and `maxNotesLeft` the most notes each hand strikes together.
+`handPatternIds` are the ids of the patterns in each hand's part alone, worked out only for candidates
+that both hands play and that are short enough to be read with one hand at Level 1.
 -}
 type alias Candidate =
     { segment : Segment
@@ -35,6 +37,13 @@ type alias Candidate =
     , maxNotesRight : Int
     , maxNotesLeft : Int
     , tempoBpm : Int
+    , handPatternIds : Maybe HandPatternIds
+    }
+
+
+type alias HandPatternIds =
+    { right : List String
+    , left : List String
     }
 
 
@@ -180,16 +189,31 @@ describe detectPatterns segment steps =
     let
         first =
             List.head steps
+
+        candidate =
+            { segment = segment
+            , patternIds = detectPatterns steps
+            , timeSignature = first |> Maybe.map .timeSignature |> Maybe.withDefault { beats = 4, beatType = 4 }
+            , fifths = first |> Maybe.map (.keySignature >> .fifths) |> Maybe.withDefault 0
+            , key = KeyFinding.ofSteps steps
+            , maxNotesRight = mostStruckTogether RightHand steps
+            , maxNotesLeft = mostStruckTogether LeftHand steps
+            , tempoBpm = first |> Maybe.map (.bpm >> round) |> Maybe.withDefault 0
+            , handPatternIds = Nothing
+            }
     in
-    { segment = segment
-    , patternIds = detectPatterns steps
-    , timeSignature = first |> Maybe.map .timeSignature |> Maybe.withDefault { beats = 4, beatType = 4 }
-    , fifths = first |> Maybe.map (.keySignature >> .fifths) |> Maybe.withDefault 0
-    , key = KeyFinding.ofSteps steps
-    , maxNotesRight = mostStruckTogether RightHand steps
-    , maxNotesLeft = mostStruckTogether LeftHand steps
-    , tempoBpm = first |> Maybe.map (.bpm >> round) |> Maybe.withDefault 0
-    }
+    if segment.rightRange /= Nothing && segment.leftRange /= Nothing && Level.fitsShape 1 (fit candidate) then
+        { candidate | handPatternIds = Just { right = detectPatterns (inHand RightHand steps), left = detectPatterns (inHand LeftHand steps) } }
+
+    else
+        candidate
+
+
+{-| The steps with only one hand's notes and rests.
+-}
+inHand : Hand -> List Step -> List Step
+inHand hand =
+    List.map (\step -> { step | notes = List.filter (\note -> note.hand == hand) step.notes, rests = List.filter (\rest -> rest.hand == hand) step.rests })
 
 
 mostStruckTogether : Hand -> List Step -> Int
@@ -220,7 +244,13 @@ encodeCandidate candidate =
         , ( "maxNotesRight", Encode.int candidate.maxNotesRight )
         , ( "maxNotesLeft", Encode.int candidate.maxNotesLeft )
         , ( "tempoBpm", Encode.int candidate.tempoBpm )
+        , ( "handPatternIds", candidate.handPatternIds |> Maybe.map encodeHandPatternIds |> Maybe.withDefault Encode.null )
         ]
+
+
+encodeHandPatternIds : HandPatternIds -> Encode.Value
+encodeHandPatternIds ids =
+    Encode.object [ ( "right", Encode.list Encode.string ids.right ), ( "left", Encode.list Encode.string ids.left ) ]
 
 
 decoder : Decoder Analysis
@@ -235,15 +265,25 @@ decoder =
 -}
 candidateDecoder : Decoder Candidate
 candidateDecoder =
-    Decode.map8 Candidate
-        (Decode.field "segment" Segment.decoder)
-        (Decode.field "patternIds" (Decode.list Decode.string))
-        (orDefault "timeSignature" Measure.timeSignatureDecoder { beats = 4, beatType = 4 })
-        (orDefault "fifths" Decode.int 0)
-        (orDefault "key" keyDecoder Nothing)
-        (orDefault "maxNotesRight" Decode.int 0)
-        (orDefault "maxNotesLeft" Decode.int 0)
-        (orDefault "tempoBpm" Decode.int 0)
+    Decode.map2 (<|)
+        (Decode.map8 Candidate
+            (Decode.field "segment" Segment.decoder)
+            (Decode.field "patternIds" (Decode.list Decode.string))
+            (orDefault "timeSignature" Measure.timeSignatureDecoder { beats = 4, beatType = 4 })
+            (orDefault "fifths" Decode.int 0)
+            (orDefault "key" keyDecoder Nothing)
+            (orDefault "maxNotesRight" Decode.int 0)
+            (orDefault "maxNotesLeft" Decode.int 0)
+            (orDefault "tempoBpm" Decode.int 0)
+        )
+        (orDefault "handPatternIds" (Decode.nullable handPatternIdsDecoder) Nothing)
+
+
+handPatternIdsDecoder : Decoder HandPatternIds
+handPatternIdsDecoder =
+    Decode.map2 HandPatternIds
+        (Decode.field "right" (Decode.list Decode.string))
+        (Decode.field "left" (Decode.list Decode.string))
 
 
 orDefault : String -> Decoder a -> a -> Decoder a
