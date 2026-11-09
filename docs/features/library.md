@@ -25,7 +25,7 @@ A user,
   - [ ] sees the file picker offer only MusicXML files.
 - when they pick one or more MusicXML files (`.musicxml`, `.xml`, or compressed `.mxl`),
   - [x] sees each one appear in the library with the title and composer taken from the file.
-  - [ ] sees a note of how many pieces were added, which goes away when they leave the library.
+  - [x] sees a note of how many pieces were added, which goes away when they leave the library.
   - [x] sees the file name used as the title when the file does not name the piece.
 - when they pick a file that is not valid MusicXML,
   - [x] sees an error naming the file, and the library is unchanged.
@@ -33,7 +33,7 @@ A user,
   - [x] still sees every piece they added.
 - when they look for the built-in pieces,
   - [x] finds them listed after their own pieces, set apart as built in, and can search them like their own.
-  - [ ] sees each built-in piece's genre and period, and can filter them by genre and period like their own.
+  - [x] sees each built-in piece's genre and period, and can filter them by genre and period like their own.
 - when they open a built-in piece,
   - [x] can listen to it, practise it, divide it into sections, and see its progress, like any piece of their own.
   - [x] sees where the edition comes from and under what license.

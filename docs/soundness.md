@@ -61,7 +61,7 @@ These are the qualities that make the features feel right, beyond doing what the
 - [x] The app respects the system light or dark appearance by default.
 - [x] Color is never the only indicator of correct or wrong notes; shape or text accompanies it.
 - [x] Only the notes actually played are marked as correct, never the other notes of the same chord.
-- [ ] A score shows a dash rather than a percentage until there is something to score: accuracy before the first note is played, and timing when no note was right. Averages over several attempts leave such attempts out.
+- [x] A score shows a dash rather than a percentage until there is something to score: accuracy before the first note is played, and timing when no note was right. Averages over several attempts leave such attempts out.
 - [x] Measures outside the selected range are dimmed with rectangles of the same height across each line of music, aligned with the staves rather than with each measure's contents.
 - [x] The view scrolls only when the line after the cursor's is not fully in view, and then brings the cursor's line to the top, so that it does not jump at every line when several fit on the screen.
 
@@ -104,7 +104,7 @@ These are the qualities that make the features feel right, beyond doing what the
 - [x] The time to look an exercise over is half a minute, as in the ABRSM test, during which the user may try out any of it.
 - [ ] The thresholds start as: a pattern is read well at 90% of its notes right in three of the last five exercises containing it; a level check passes at 85% notes and 85% timing on average; placement stops at the first level below 70%. They are to be tuned on real attempts.
 - [x] How well a pattern is read is worked out from recorded attempts, not stored, and ignores repeats and stretch exercises. **(technical)**
-- [ ] Placement exercises count towards how well each pattern is read, but not towards today's set, the streak, or the calendar of completed days.
+- [x] Placement exercises count towards how well each pattern is read, but not towards today's set, the streak, or the calendar of completed days.
 - [x] A pattern chip shows how well it is read by icon or text as well as colour.
 - [ ] Every notation feature in the table below has a pattern in the catalog, including dynamics, hairpins, slurs, and pedal marks.
 - [x] Note values and other notation terms are the American ones (quarter note, eighth note, measure, pickup), in the app and in these documents; ABRSM's British terms are translated.
@@ -122,8 +122,8 @@ These are the qualities that make the features feel right, beyond doing what the
 
 ## Sight-reading exercises
 
-- [ ] An excerpt is rendered as a piece of its own: the clef, key signature, time signature, and tempo in effect at its first measure are written at its start, a pickup before its first full measure is kept, and the source's measure numbers, title, and part name are not shown. **(technical)**
-- [ ] An excerpt cut from a piano written as two single-staff parts keeps both hands.
+- [x] An excerpt is rendered as a piece of its own: the clef, key signature, time signature, and tempo in effect at its first measure are written at its start, a pickup before its first full measure is kept, and the source's measure numbers, title, and part name are not shown. **(technical)**
+- [x] An excerpt cut from a piano written as two single-staff parts keeps both hands.
 - [ ] The only adaptations are transposition, one hand only, an octave shift of one hand, thinning chords to their outer notes, and removing ornaments and grace notes, tried in that order of preference. Rhythms are never changed and notes are never recomposed. A segment that no adaptation makes fit is not used.
 - [ ] A transposition moves the music by at most six semitones, spells the notes for the target key, and keeps every hand within the level's range.
 - [ ] A transposed exercise names the source's key with its mode, so that an excerpt in a minor key is not described by its relative major.
