@@ -59,6 +59,19 @@ test("a search finds built-in pieces like the user's own", async ({ page }) => {
   await expect(page.locator(".piece-link")).toHaveCount(1);
 });
 
+test("choosing a genre and period filters built-in pieces like the user's own", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const filters = page.locator(".library-filters");
+  await filters.getByLabel("Genre").selectOption({ label: "Classical" });
+  await filters
+    .getByLabel("Period")
+    .selectOption({ label: "Baroque (until about 1750)" });
+  const builtIns = page.getByRole("region", { name: "Built-in pieces" });
+  await expect(builtIns.getByRole("link")).toHaveText([new RegExp(minuet)]);
+});
+
 test("a built-in piece offers no way to edit or delete it", async ({
   page,
 }) => {
