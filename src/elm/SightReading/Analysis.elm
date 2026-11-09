@@ -52,7 +52,7 @@ What is worked out from the candidates has a version of its own, in `SightReadin
 -}
 version : Int
 version =
-    6
+    7
 
 
 {-| Every excerpt length, in measures, that any level allows.
