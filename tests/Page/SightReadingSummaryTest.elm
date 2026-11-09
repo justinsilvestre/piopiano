@@ -34,13 +34,18 @@ attempt kind daysAgo notes =
     , exerciseId = "e"
     , kind = kind
     , notes = notes
-    , timing = 0.5
+    , timing = Just 0.5
     , flow = 1
     , patternResults = []
     , tempoBpm = 80
     , startedAt = Time.millisToPosix (Time.posixToMillis now - daysAgo * dayMillis)
     , durationMs = 1000
     }
+
+
+untimed : ExerciseAttempt -> ExerciseAttempt
+untimed base =
+    { base | timing = Nothing }
 
 
 completedDays : List Summary.Day -> List Int
@@ -84,7 +89,17 @@ suite =
             [ test "averages each score over the attempts" <|
                 \_ ->
                     Summary.meanScores [ attempt Daily 0 1, attempt Daily 0 0.5 ]
-                        |> Expect.equal (Just { notes = 0.75, timing = 0.5, flow = 1 })
+                        |> Expect.equal (Just { notes = 0.75, timing = Just 0.5, flow = 1 })
+            , test "leaves attempts without a timing score out of the mean timing" <|
+                \_ ->
+                    Summary.meanScores [ attempt Daily 0 1, untimed (attempt Daily 0 0) ]
+                        |> Maybe.andThen .timing
+                        |> Expect.equal (Just 0.5)
+            , test "gives no mean timing when no attempt has a timing score" <|
+                \_ ->
+                    Summary.meanScores [ untimed (attempt Daily 0 0) ]
+                        |> Maybe.andThen .timing
+                        |> Expect.equal Nothing
             , test "gives nothing for no attempts" <|
                 \_ ->
                     Summary.meanScores [] |> Expect.equal Nothing

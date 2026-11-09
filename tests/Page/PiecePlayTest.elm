@@ -63,6 +63,13 @@ scoreAfter score events =
     runAfter events |> Maybe.map (PiecePlay.finish >> score) |> Maybe.withDefault -1
 
 
+{-| The timing score, or -1 when there is none.
+-}
+timingScore : Engine.Summary -> Float
+timingScore summary =
+    Maybe.withDefault -1 summary.timing
+
+
 suite : Test
 suite =
     describe "Page.PiecePlay"
@@ -71,7 +78,7 @@ suite =
                 [ test "reports every note correct" <|
                     \_ -> scoreAfter .notes (playedWithDelay 0) |> Expect.within (Expect.Absolute 1.0e-9) 1
                 , test "reports every note in time" <|
-                    \_ -> scoreAfter .timing (playedWithDelay 0) |> Expect.within (Expect.Absolute 1.0e-9) 1
+                    \_ -> scoreAfter timingScore (playedWithDelay 0) |> Expect.within (Expect.Absolute 1.0e-9) 1
                 , test "reports an unbroken flow" <|
                     \_ -> scoreAfter .flow (playedWithDelay 0) |> Expect.within (Expect.Absolute 1.0e-9) 1
                 ]
@@ -79,7 +86,7 @@ suite =
                 [ test "still reports every note correct" <|
                     \_ -> scoreAfter .notes (playedWithDelay 0.2) |> Expect.within (Expect.Absolute 1.0e-9) 1
                 , test "reports no note in time" <|
-                    \_ -> scoreAfter .timing (playedWithDelay 0.2) |> Expect.within (Expect.Absolute 1.0e-9) 0
+                    \_ -> scoreAfter timingScore (playedWithDelay 0.2) |> Expect.within (Expect.Absolute 1.0e-9) 0
                 ]
             , test "reports a broken flow when a step gets no key at all" <|
                 \_ ->
@@ -87,7 +94,7 @@ suite =
                         |> Expect.within (Expect.Absolute 1.0e-9) (2 / 3)
             , test "counts a key struck without a time at the current step's due time" <|
                 \_ ->
-                    scoreAfter .timing
+                    scoreAfter timingScore
                         (PiecePlay.reach 0
                             >> PiecePlay.strike Untimed 60
                             >> PiecePlay.strike Untimed 48

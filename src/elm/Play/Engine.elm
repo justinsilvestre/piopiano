@@ -80,12 +80,12 @@ type alias Marks =
 {-| The result of a performance.
 `notes` is the share of required notes played with the right pitch, `timing` the share of those that were in time,
 and `flow` the share of steps with required notes at which any key at all was struck.
-Each share is 1 when there is nothing to count.
+`notes` and `flow` are 1 when there is nothing to count, and `timing` is `Nothing` when no note was played with the right pitch.
 `stepsPlayed` is the number of steps with required notes at which any key was struck.
 -}
 type alias Summary =
     { notes : Float
-    , timing : Float
+    , timing : Maybe Float
     , flow : Float
     , wrongCount : Int
     , stepsPlayed : Int
@@ -172,7 +172,12 @@ finish (Engine state) =
             List.length (List.filter isStruck requiring)
     in
     { notes = share correctCount (List.length perNote)
-    , timing = share (List.length (List.filter .inTime perNote)) correctCount
+    , timing =
+        if correctCount == 0 then
+            Nothing
+
+        else
+            Just (share (List.length (List.filter .inTime perNote)) correctCount)
     , flow = share stepsPlayed (List.length requiring)
     , wrongCount = state.wrongCount
     , stepsPlayed = stepsPlayed

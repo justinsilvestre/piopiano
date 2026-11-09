@@ -193,7 +193,12 @@ suite =
                 \_ ->
                     summaryAfter [ ( 1.0, 60 ), ( 1.65, 62 ) ] twoSteps
                         |> .timing
-                        |> Expect.within (Expect.Absolute 1.0e-9) 0.5
+                        |> Expect.equal (Just 0.5)
+            , test "has no timing score when no note was correct" <|
+                \_ ->
+                    summaryAfter [ ( 1.0, 61 ) ] twoSteps
+                        |> .timing
+                        |> Expect.equal Nothing
             , test "counts a step at which a wrong key was struck as kept in flow" <|
                 \_ ->
                     summaryAfter [ ( 1.0, 61 ), ( 1.5, 62 ) ] twoSteps
@@ -213,12 +218,12 @@ suite =
                 \_ ->
                     summaryAfter [ ( 1.0, 60 ) ] [ ( step 0 0 [ note RightHand 60 ], 1.0 ), ( rest 1 0.25, 1.5 ) ]
                         |> (\summary -> ( summary.notes, summary.timing, summary.flow ))
-                        |> Expect.equal ( 1, 1, 1 )
-            , test "scores 1 on every share when there is nothing to count" <|
+                        |> Expect.equal ( 1, Just 1, 1 )
+            , test "scores 1 on the notes and flow shares when there is nothing to count" <|
                 \_ ->
                     summaryAfter [] [ ( rest 0 0, 1.0 ) ]
-                        |> (\summary -> ( summary.notes, summary.timing, summary.flow ))
-                        |> Expect.equal ( 1, 1, 1 )
+                        |> (\summary -> ( summary.notes, summary.flow ))
+                        |> Expect.equal ( 1, 1 )
             , test "lists every required note in step order with its outcome" <|
                 \_ ->
                     summaryAfter [ ( 1.0, 64 ), ( 1.65, 62 ) ] [ ( step 0 0 (chord RightHand [ 60, 64 ]), 1.0 ), ( step 1 0.25 [ note RightHand 62 ], 1.5 ) ]

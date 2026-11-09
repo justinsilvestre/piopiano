@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import { isMusicXml, unpackMxl } from "./files";
+import type { Incoming } from "../protocol";
+import { importScores, isMusicXml, unpackMxl } from "./files";
 
 const score = `<?xml version="1.0"?>
 <score-partwise version="4.0">
@@ -43,5 +44,45 @@ describe("unpackMxl", () => {
 
   it("rejects an archive without a score", () => {
     expect(() => unpackMxl(zipSync({ "readme.txt": strToU8("hi") }))).toThrow();
+  });
+});
+
+describe("importScores", () => {
+  async function messagesFor(files: File[]): Promise<Incoming[]> {
+    const messages: Incoming[] = [];
+    await importScores(files, (message) => messages.push(message));
+    return messages;
+  }
+
+  const scoreFile = (name: string) => new File([score], name);
+  const textFile = (name: string) => new File(["hello"], name);
+
+  it("emits every readable score in one message", async () => {
+    const messages = await messagesFor([
+      scoreFile("a.xml"),
+      scoreFile("b.xml"),
+    ]);
+    expect(messages).toEqual([
+      expect.objectContaining({
+        tag: "files/scores",
+        files: [
+          expect.objectContaining({ name: "a.xml" }),
+          expect.objectContaining({ name: "b.xml" }),
+        ],
+      }),
+    ]);
+  });
+
+  it("reports unreadable files after the readable scores", async () => {
+    const messages = await messagesFor([textFile("a.txt"), scoreFile("b.xml")]);
+    expect(messages.map((message) => message.tag)).toEqual([
+      "files/scores",
+      "files/rejected",
+    ]);
+  });
+
+  it("emits no scores message when no file can be read", async () => {
+    const messages = await messagesFor([textFile("a.txt")]);
+    expect(messages.map((message) => message.tag)).toEqual(["files/rejected"]);
   });
 });

@@ -378,6 +378,12 @@ hintFor hand heldMidis state =
     }
 
 
-accuracy : Engine -> Float
+{-| The share of keys struck so far that were right, or `Nothing` before the first key.
+-}
+accuracy : Engine -> Maybe Float
 accuracy (Engine state) =
-    accuracyOf state
+    if state.correctCount + state.wrongCount == 0 then
+        Nothing
+
+    else
+        Just (accuracyOf state)

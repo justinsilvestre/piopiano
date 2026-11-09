@@ -138,9 +138,9 @@ days count =
         String.fromInt count ++ " days"
 
 
-scoresText : { a | notes : Float, timing : Float, flow : Float } -> String
+scoresText : { a | notes : Float, timing : Maybe Float, flow : Float } -> String
 scoresText scores =
-    "Notes " ++ Format.percent scores.notes ++ " · Timing " ++ Format.percent scores.timing ++ " · Flow " ++ Format.percent scores.flow
+    "Notes " ++ Format.percent scores.notes ++ " · Timing " ++ Format.percentOrDash scores.timing ++ " · Flow " ++ Format.percent scores.flow
 
 
 beginButton : String -> Request -> String -> Html Msg

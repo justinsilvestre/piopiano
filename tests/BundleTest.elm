@@ -40,7 +40,7 @@ exercise id createdAt =
 
 exerciseAttempt : String -> ExerciseAttempt
 exerciseAttempt id =
-    { id = id, exerciseId = "e", kind = Daily, notes = 1, timing = 1, flow = 1, patternResults = [], tempoBpm = 60, startedAt = Time.millisToPosix 5, durationMs = 1000 }
+    { id = id, exerciseId = "e", kind = Daily, notes = 1, timing = Just 1, flow = 1, patternResults = [], tempoBpm = 60, startedAt = Time.millisToPosix 5, durationMs = 1000 }
 
 
 sightReadingSetAt : Int -> SightReading.SightReading

@@ -2,6 +2,7 @@ module Progress.Attempt exposing (Attempt, Mode(..), decoder, encode, forSection
 
 {-| One recorded run through a section in Practice or Play mode.
 `accuracy` is the share of notes played correctly. `timing`, recorded only in Play mode, is the share of those that were in time.
+It is `Nothing` in Play mode when no note was played correctly.
 -}
 
 import Json.Decode as Decode exposing (Decoder)
@@ -66,6 +67,8 @@ encode attempt =
         )
 
 
+{-| Older records scored timing as 1 when no note was played correctly; these decode without timing.
+-}
 decoder : Decoder Attempt
 decoder =
     Decode.succeed Attempt
@@ -81,6 +84,16 @@ decoder =
         |> field "stepsPlayed" Decode.int
         |> field "startedAt" (Decode.map Time.millisToPosix Decode.int)
         |> field "durationMs" Decode.int
+        |> Decode.map withoutUnfoundedTiming
+
+
+withoutUnfoundedTiming : Attempt -> Attempt
+withoutUnfoundedTiming attempt =
+    if attempt.accuracy == 0 then
+        { attempt | timing = Nothing }
+
+    else
+        attempt
 
 
 field : String -> Decoder a -> Decoder (a -> b) -> Decoder b

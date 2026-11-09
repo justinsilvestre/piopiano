@@ -85,12 +85,13 @@ minuteMillis =
 
 type alias Scores =
     { notes : Float
-    , timing : Float
+    , timing : Maybe Float
     , flow : Float
     }
 
 
 {-| The mean notes, timing, and flow scores of some attempts, or `Nothing` when there are none.
+The mean timing leaves out attempts without a timing score, and is `Nothing` when no attempt has one.
 -}
 meanScores : List ExerciseAttempt -> Maybe Scores
 meanScores attempts =
@@ -98,12 +99,22 @@ meanScores attempts =
         Nothing
 
     else
-        Just { notes = mean .notes attempts, timing = mean .timing attempts, flow = mean .flow attempts }
+        Just { notes = mean .notes attempts, timing = meanTiming attempts, flow = mean .flow attempts }
 
 
 mean : (ExerciseAttempt -> Float) -> List ExerciseAttempt -> Float
 mean score attempts =
     List.sum (List.map score attempts) / toFloat (List.length attempts)
+
+
+meanTiming : List ExerciseAttempt -> Maybe Float
+meanTiming attempts =
+    case List.filterMap .timing attempts of
+        [] ->
+            Nothing
+
+        timings ->
+            Just (List.sum timings / toFloat (List.length timings))
 
 
 type alias Entry =

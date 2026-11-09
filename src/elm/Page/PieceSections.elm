@@ -10,7 +10,7 @@ import Library.Section as Section exposing (Section)
 import Page.Piece as Piece exposing (Model, Msg(..), RangePick(..), ScoreState(..), SuggestionList(..))
 import Page.PieceKeys as PieceKeys
 import Page.SectionSuggestions as SectionSuggestions exposing (Suggested)
-import Progress.Attempt as Attempt exposing (Attempt)
+import Progress.Attempt as Attempt exposing (Attempt, Mode(..))
 import Progress.Mastery as Mastery
 import Score.Hand as Hand exposing (Hands(..))
 import Score.Key as Key exposing (ChosenKey, Key)
@@ -224,11 +224,11 @@ historyRow session attempt =
 -}
 accuracyLabel : Attempt -> String
 accuracyLabel attempt =
-    case attempt.timing of
-        Just timing ->
-            Format.percent attempt.accuracy ++ " · " ++ Format.percent timing ++ " in time"
+    case attempt.mode of
+        PlayMode ->
+            Format.percent attempt.accuracy ++ " · " ++ Format.percentOrDash attempt.timing ++ " in time"
 
-        Nothing ->
+        PracticeMode ->
             Format.percent attempt.accuracy
 
 

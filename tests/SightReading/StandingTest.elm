@@ -21,7 +21,7 @@ attempt kind minute shares =
     , exerciseId = "e"
     , kind = kind
     , notes = 1
-    , timing = 1
+    , timing = Just 1
     , flow = 1
     , patternResults = List.map (\( patternId, share ) -> { patternId = patternId, correct = round (share * 10), total = 10 }) shares
     , tempoBpm = 80
@@ -43,7 +43,18 @@ scored notes timing results =
         base =
             attempt LevelCheck 0 []
     in
-    { base | notes = notes, timing = timing, patternResults = List.map (\( patternId, correct, total ) -> { patternId = patternId, correct = correct, total = total }) results }
+    { base | notes = notes, timing = Just timing, patternResults = List.map (\( patternId, correct, total ) -> { patternId = patternId, correct = correct, total = total }) results }
+
+
+{-| A level check attempt with the given notes score and no timing score.
+-}
+untimed : Float -> ExerciseAttempt
+untimed notes =
+    let
+        base =
+            attempt LevelCheck 0 []
+    in
+    { base | notes = notes, timing = Nothing }
 
 
 hours : Float -> Int
@@ -115,6 +126,10 @@ suite =
         , describe "levelCheckVerdict"
             [ test "passes at 85 percent notes and timing on average" <|
                 \_ -> (Standing.levelCheckVerdict [ scored 0.8 0.9 [], scored 0.9 0.8 [] ]).passed |> Expect.equal True
+            , test "leaves attempts without a timing score out of the mean timing" <|
+                \_ -> (Standing.levelCheckVerdict [ scored 0.9 0.9 [], untimed 0.85 ]).passed |> Expect.equal True
+            , test "fails when no attempt has a timing score" <|
+                \_ -> (Standing.levelCheckVerdict [ untimed 1 ]).passed |> Expect.equal False
             , test "fails when the mean timing is below 85 percent" <|
                 \_ -> (Standing.levelCheckVerdict [ scored 1 0.8 [], scored 1 0.85 [] ]).passed |> Expect.equal False
             , test "lists the patterns whose summed share fell short, sorted" <|

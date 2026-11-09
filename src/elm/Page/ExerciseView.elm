@@ -386,24 +386,24 @@ results session run =
             []
 
 
-resultView : Session -> Run -> { a | notes : Float, timing : Float, flow : Float } -> List PatternResult -> Html Msg
+resultView : Session -> Run -> { a | notes : Float, timing : Maybe Float, flow : Float } -> List PatternResult -> Html Msg
 resultView session run scores patternResults =
     Html.section [ Attr.class "exercise-result", Attr.attribute "aria-label" "Result" ]
         [ Html.dl [ Attr.class "exercise-scores" ]
-            [ score "Notes" "exercise-score-notes" scores.notes
+            [ score "Notes" "exercise-score-notes" (Just scores.notes)
             , score "Timing" "exercise-score-timing" scores.timing
-            , score "Flow" "exercise-score-flow" scores.flow
+            , score "Flow" "exercise-score-flow" (Just scores.flow)
             ]
         , Html.ul [ Attr.class "exercise-patterns" ] (List.map patternOutcome patternResults)
         , Html.p [ Attr.class "exercise-source" ] [ Html.text (sourceLine session run) ]
         ]
 
 
-score : String -> String -> Float -> Html Msg
+score : String -> String -> Maybe Float -> Html Msg
 score label class share =
     Html.div [ Attr.class "exercise-score" ]
         [ Html.dt [] [ Html.text label ]
-        , Html.dd [ Attr.class class ] [ Html.text (Format.percent share) ]
+        , Html.dd [ Attr.class class ] [ Html.text (Format.percentOrDash share) ]
         ]
 
 
