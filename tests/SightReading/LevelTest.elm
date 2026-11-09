@@ -24,6 +24,11 @@ suite =
             \_ ->
                 Level.patternIds 2
                     |> Expect.equal [ "key-two-sharps", "key-two-flats", "whole-notes", "dotted-quarter-eighth", "ties", "hands-together" ]
+        , test "patternIds leaves out the patterns left out of practice" <|
+            \_ ->
+                Level.patternIds 1
+                    |> List.member "accents"
+                    |> Expect.equal False
         ]
 
 

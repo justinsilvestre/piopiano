@@ -1,4 +1,4 @@
-module SightReading.Pattern exposing (Kind(..), NoteRef, Pattern, byId, catalog, covers, forLevel, keySignaturePatternId, present)
+module SightReading.Pattern exposing (Kind(..), NoteRef, Pattern, byId, catalog, covers, forLevel, keySignaturePatternId, omittedAt, practicedAt, present)
 
 {-| The patterns of notation that sight-reading exercises are chosen by, such as a dotted quarter note or a key with two sharps,
 and the notes each one covers in an excerpt.
@@ -272,6 +272,39 @@ byId id =
 catalogById : Dict String Pattern
 catalogById =
     Dict.fromList (List.map (\pattern -> ( pattern.id, pattern )) catalog)
+
+
+{-| Patterns of ABRSM's parameters that the app leaves out of practice, by id, each with the reason shown to learners.
+Excerpts may still contain them, but they are never introduced, focused on, or needed for a level check.
+-}
+omissions : List ( String, String )
+omissions =
+    [ ( "accents", "how loudly a note is played is not judged" )
+    , ( "time-5-8", fewPieces )
+    , ( "time-5-4", fewPieces )
+    , ( "time-7-8", fewPieces )
+    , ( "time-7-4", fewPieces )
+    ]
+
+
+fewPieces : String
+fewPieces =
+    "few pieces are written in it"
+
+
+{-| The patterns a level introduces that are practiced, in catalog order.
+-}
+practicedAt : Int -> List Pattern
+practicedAt level =
+    List.filter (\pattern -> not (List.any (\( id, _ ) -> id == pattern.id) omissions)) (forLevel level)
+
+
+{-| The patterns a level introduces that are left out of practice, in catalog order, each with the reason.
+-}
+omittedAt : Int -> List ( Pattern, String )
+omittedAt level =
+    forLevel level
+        |> List.filterMap (\pattern -> List.Extra.find (\( id, _ ) -> id == pattern.id) omissions |> Maybe.map (\( _, reason ) -> ( pattern, reason )))
 
 
 {-| The patterns a level introduces, in catalog order.

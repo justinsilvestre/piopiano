@@ -112,11 +112,11 @@ tempoFor level written =
     min written (Tuple.second (bounds level).tempoBand)
 
 
-{-| The ids of the patterns introduced at a level, in catalog order.
+{-| The ids of the patterns introduced at a level and practiced, in catalog order.
 -}
 patternIds : Int -> List String
 patternIds level =
-    List.map .id (Pattern.forLevel level)
+    List.map .id (Pattern.practicedAt level)
 
 
 description : Int -> String
