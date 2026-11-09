@@ -84,4 +84,4 @@ numberOf measures position =
 
 note : String
 note =
-    "The grade is worked out from the notation: its patterns, keys, time signatures, and chords, and how many notes it has at the written tempo. It does not take into account fingering, stretch, voicing, pedalling, or how fast the piece is really played."
+    "The grade is worked out from the notation: its patterns, keys, time signatures, chords, and leaps, and how many notes it has at the written tempo. It does not take into account fingering, stretch, voicing, pedalling, or how fast the piece is really played."
