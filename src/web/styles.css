@@ -1423,6 +1423,11 @@ score-sheet {
   color: var(--color-correct);
 }
 
+.standing-not-available {
+  border-style: dashed;
+  color: var(--color-muted);
+}
+
 .pattern-card {
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
