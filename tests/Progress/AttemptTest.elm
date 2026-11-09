@@ -26,6 +26,17 @@ attempt mode timing =
     }
 
 
+{-| An attempt in which no note was played correctly.
+-}
+unplayed : Mode -> Maybe Float -> Attempt
+unplayed mode timing =
+    let
+        base =
+            attempt mode timing
+    in
+    { base | accuracy = 0 }
+
+
 roundTrip : Attempt -> Result Decode.Error Attempt
 roundTrip =
     Attempt.encode >> Decode.decodeValue Attempt.decoder
@@ -67,6 +78,13 @@ suite =
                         , ( "startedAt", Encode.int 0 )
                         , ( "durationMs", Encode.int 10 )
                         ]
+                        |> Decode.decodeValue (Decode.map .timing Attempt.decoder)
+                        |> Expect.equal (Ok Nothing)
+            ]
+        , describe "when decoding a play record that scored timing although no note was correct"
+            [ test "has no timing" <|
+                \_ ->
+                    Attempt.encode (unplayed PlayMode (Just 1))
                         |> Decode.decodeValue (Decode.map .timing Attempt.decoder)
                         |> Expect.equal (Ok Nothing)
             ]

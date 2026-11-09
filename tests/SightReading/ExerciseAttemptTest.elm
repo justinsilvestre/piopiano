@@ -14,13 +14,24 @@ attempt kind =
     , exerciseId = "e"
     , kind = kind
     , notes = 0.9
-    , timing = 0.75
+    , timing = Just 0.75
     , flow = 1
     , patternResults = [ { patternId = "scale-run", correct = 7, total = 8 } ]
     , tempoBpm = 72
     , startedAt = Time.millisToPosix 99
     , durationMs = 12000
     }
+
+
+{-| An attempt in which no note was played correctly.
+-}
+unplayed : Maybe Float -> ExerciseAttempt
+unplayed timing =
+    let
+        base =
+            attempt Daily
+    in
+    { base | notes = 0, timing = timing }
 
 
 allKinds : List Kind
@@ -53,6 +64,22 @@ suite =
                                  { a | patternResults = [] }
                                 )
                             )
+            ]
+        , describe "when encoded and decoded without timing"
+            [ test "has no timing" <|
+                \_ ->
+                    unplayed Nothing
+                        |> ExerciseAttempt.encode
+                        |> Decode.decodeValue (Decode.map .timing ExerciseAttempt.decoder)
+                        |> Expect.equal (Ok Nothing)
+            ]
+        , describe "when decoding a record that scored timing although no note was correct"
+            [ test "has no timing" <|
+                \_ ->
+                    unplayed (Just 1)
+                        |> ExerciseAttempt.encode
+                        |> Decode.decodeValue (Decode.map .timing ExerciseAttempt.decoder)
+                        |> Expect.equal (Ok Nothing)
             ]
         , describe "when decoding an unknown kind"
             [ test "fails" <|

@@ -38,7 +38,7 @@ perNote =
 
 checkAttempt : Float -> ExerciseAttempt
 checkAttempt score =
-    { id = "a", exerciseId = "e", kind = Attempt.LevelCheck, notes = score, timing = score, flow = 1, patternResults = [], tempoBpm = 60, startedAt = Time.millisToPosix 0, durationMs = 1000 }
+    { id = "a", exerciseId = "e", kind = Attempt.LevelCheck, notes = score, timing = Just score, flow = 1, patternResults = [], tempoBpm = 60, startedAt = Time.millisToPosix 0, durationMs = 1000 }
 
 
 suite : Test

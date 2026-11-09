@@ -2,6 +2,7 @@ module SightReading.ExerciseAttempt exposing (ExerciseAttempt, Kind(..), Pattern
 
 {-| One recorded performance of a sight-reading exercise.
 Standing, streaks, and today's set are derived from these records.
+`timing` is `Nothing` when no note was played correctly, since there is then nothing to time.
 -}
 
 import Json.Decode as Decode exposing (Decoder)
@@ -14,7 +15,7 @@ type alias ExerciseAttempt =
     , exerciseId : String
     , kind : Kind
     , notes : Float
-    , timing : Float
+    , timing : Maybe Float
     , flow : Float
     , patternResults : List PatternResult
     , tempoBpm : Int
@@ -44,20 +45,22 @@ type alias PatternResult =
 encode : ExerciseAttempt -> Encode.Value
 encode attempt =
     Encode.object
-        [ ( "id", Encode.string attempt.id )
-        , ( "exerciseId", Encode.string attempt.exerciseId )
-        , ( "kind", Encode.string (kindToString attempt.kind) )
-        , ( "notes", Encode.float attempt.notes )
-        , ( "timing", Encode.float attempt.timing )
-        , ( "flow", Encode.float attempt.flow )
-        , ( "patternResults", Encode.list encodePatternResult attempt.patternResults )
-        , ( "tempoBpm", Encode.int attempt.tempoBpm )
-        , ( "startedAt", Encode.int (Time.posixToMillis attempt.startedAt) )
-        , ( "durationMs", Encode.int attempt.durationMs )
-        ]
+        ([ ( "id", Encode.string attempt.id )
+         , ( "exerciseId", Encode.string attempt.exerciseId )
+         , ( "kind", Encode.string (kindToString attempt.kind) )
+         , ( "notes", Encode.float attempt.notes )
+         , ( "flow", Encode.float attempt.flow )
+         , ( "patternResults", Encode.list encodePatternResult attempt.patternResults )
+         , ( "tempoBpm", Encode.int attempt.tempoBpm )
+         , ( "startedAt", Encode.int (Time.posixToMillis attempt.startedAt) )
+         , ( "durationMs", Encode.int attempt.durationMs )
+         ]
+            ++ (attempt.timing |> Maybe.map (\timing -> [ ( "timing", Encode.float timing ) ]) |> Maybe.withDefault [])
+        )
 
 
 {-| Records without pattern results decode with an empty list.
+Older records scored timing as 1 when no note was played correctly; these decode without timing.
 -}
 decoder : Decoder ExerciseAttempt
 decoder =
@@ -66,12 +69,22 @@ decoder =
         |> field "exerciseId" Decode.string
         |> field "kind" kindDecoder
         |> field "notes" Decode.float
-        |> field "timing" Decode.float
+        |> Decode.map2 (|>) (Decode.maybe (Decode.field "timing" Decode.float))
         |> field "flow" Decode.float
         |> Decode.map2 (|>) patternResultsDecoder
         |> field "tempoBpm" Decode.int
         |> field "startedAt" (Decode.map Time.millisToPosix Decode.int)
         |> field "durationMs" Decode.int
+        |> Decode.map withoutUnfoundedTiming
+
+
+withoutUnfoundedTiming : ExerciseAttempt -> ExerciseAttempt
+withoutUnfoundedTiming attempt =
+    if attempt.notes == 0 then
+        { attempt | timing = Nothing }
+
+    else
+        attempt
 
 
 patternResultsDecoder : Decoder (List PatternResult)

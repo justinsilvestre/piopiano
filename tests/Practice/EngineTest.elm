@@ -68,6 +68,11 @@ suite =
                     Engine.start Both [ rest 0 0 ]
                         |> Engine.isFinished
                         |> Expect.equal True
+            , test "has no accuracy yet" <|
+                \_ ->
+                    Engine.start Both twoSteps
+                        |> Engine.accuracy
+                        |> Expect.equal Nothing
             ]
         , describe "when the right key is played"
             [ test "advances to the next step" <|
@@ -127,7 +132,7 @@ suite =
                         |> Engine.noteOn Untimed 60
                         |> Tuple.first
                         |> Engine.accuracy
-                        |> Expect.within (Expect.Absolute 0.001) 0.5
+                        |> Expect.equal (Just 0.5)
             , test "ignores a repeated correct key within a chord" <|
                 \_ ->
                     Engine.start Both twoSteps
@@ -378,7 +383,7 @@ suite =
                         |> Engine.noteOn Untimed 60
                         |> Tuple.first
                         |> Engine.accuracy
-                        |> Expect.within (Expect.Absolute 0.001) 0.5
+                        |> Expect.equal (Just 0.5)
             , test "drops a hand's hint once that hand has played its keys" <|
                 \_ ->
                     Engine.start Both twoSteps
@@ -415,7 +420,7 @@ suite =
                         |> Engine.noteOn Untimed 60
                         |> Tuple.first
                         |> Engine.accuracy
-                        |> Expect.within (Expect.Absolute 0.001) 1
+                        |> Expect.equal (Just 1)
             , test "leaves that key off the hints" <|
                 \_ ->
                     atHeldOverSecondStep

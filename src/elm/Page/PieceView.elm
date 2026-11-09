@@ -303,7 +303,7 @@ practiceStatus session model practice =
     [ Html.span [ Attr.class "practice-pending" ] [ Html.text ("Play: " ++ pending) ]
     , Html.span [ Attr.class "practice-wrong" ] [ Html.text wrong ]
     , Html.span [ Attr.class "practice-stats" ]
-        [ Html.text (Format.percent (Engine.accuracy practice.engine) ++ " · " ++ Format.duration (Time.posixToMillis session.now - Time.posixToMillis practice.startedAt) ++ " · " ++ rangeLabel session model) ]
+        [ Html.text (Format.percentOrDash (Engine.accuracy practice.engine) ++ " · " ++ Format.duration (Time.posixToMillis session.now - Time.posixToMillis practice.startedAt) ++ " · " ++ rangeLabel session model) ]
     ]
 
 
@@ -481,7 +481,7 @@ playSummary model summary durationMs =
             [ Html.dt [] [ Html.text "Notes" ]
             , Html.dd [ Attr.class "summary-accuracy summary-notes" ] [ Html.text (Format.percent summary.notes) ]
             , Html.dt [] [ Html.text "Timing" ]
-            , Html.dd [ Attr.class "summary-timing" ] [ Html.text (Format.percent summary.timing) ]
+            , Html.dd [ Attr.class "summary-timing" ] [ Html.text (Format.percentOrDash summary.timing) ]
             , Html.dt [] [ Html.text "Flow" ]
             , Html.dd [ Attr.class "summary-flow" ] [ Html.text (Format.percent summary.flow) ]
             , Html.dt [] [ Html.text "Wrong notes" ]

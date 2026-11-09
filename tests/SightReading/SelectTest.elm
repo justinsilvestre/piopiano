@@ -189,7 +189,7 @@ attemptOn exerciseId days shares =
     , exerciseId = exerciseId
     , kind = ExerciseAttempt.Daily
     , notes = 1
-    , timing = 1
+    , timing = Just 1
     , flow = 1
     , patternResults = List.map (\( patternId, share ) -> { patternId = patternId, correct = round (share * 10), total = 10 }) shares
     , tempoBpm = 72

@@ -1,4 +1,4 @@
-module Ui.Format exposing (date, duration, percent)
+module Ui.Format exposing (date, duration, percent, percentOrDash)
 
 {-| Short human-readable forms of numbers and times.
 -}
@@ -9,6 +9,13 @@ import Time
 percent : Float -> String
 percent value =
     String.fromInt (round (value * 100)) ++ "%"
+
+
+{-| A share as a percentage, or an en dash when there is nothing to score yet.
+-}
+percentOrDash : Maybe Float -> String
+percentOrDash value =
+    Maybe.map percent value |> Maybe.withDefault "–"
 
 
 {-| A duration in milliseconds as minutes and seconds, for example "3m 05s".

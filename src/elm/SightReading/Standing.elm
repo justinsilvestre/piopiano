@@ -106,6 +106,7 @@ isLevelCheckUnlocked levelPatternIds exercises attempts =
 
 
 {-| Judges the attempts of one level check. It passes at 85% notes and 85% timing on average.
+Attempts without a timing score are left out of the mean timing; with no timing score at all, the check fails.
 `fellShort` lists, sorted, the patterns whose notes were less than 85% right across the attempts.
 -}
 levelCheckVerdict : List ExerciseAttempt -> { passed : Bool, fellShort : List String }
@@ -113,7 +114,7 @@ levelCheckVerdict attempts =
     { passed =
         not (List.isEmpty attempts)
             && (mean (List.map .notes attempts) >= levelCheckPassMark)
-            && (mean (List.map .timing attempts) >= levelCheckPassMark)
+            && (mean (List.filterMap .timing attempts) >= levelCheckPassMark)
     , fellShort =
         attempts
             |> List.concatMap .patternResults
