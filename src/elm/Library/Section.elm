@@ -24,9 +24,11 @@ type alias Section =
     }
 
 
-wholePiece : String -> Int -> Section
-wholePiece pieceId measureCount =
-    { id = pieceId, pieceId = pieceId, name = "Whole piece", startMeasure = 1, endMeasure = max 1 measureCount, chosenKey = Nothing, createdAt = Time.millisToPosix 0, updatedAt = Time.millisToPosix 0 }
+{-| The section covering every measure from the score's first to its last, which may begin with a pickup numbered 0.
+-}
+wholePiece : String -> Int -> Int -> Section
+wholePiece pieceId firstMeasure lastMeasure =
+    { id = pieceId, pieceId = pieceId, name = "Whole piece", startMeasure = firstMeasure, endMeasure = max firstMeasure lastMeasure, chosenKey = Nothing, createdAt = Time.millisToPosix 0, updatedAt = Time.millisToPosix 0 }
 
 
 forPiece : String -> List Section -> List Section

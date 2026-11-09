@@ -22,7 +22,14 @@ storedBeforeKeys =
 suite : Test
 suite =
     describe "Library.Section"
-        [ describe "divide"
+        [ describe "wholePiece"
+            [ test "starts at the score's first measure, such as a pickup numbered 0" <|
+                \_ ->
+                    Section.wholePiece "p" 0 105
+                        |> .startMeasure
+                        |> Expect.equal 0
+            ]
+        , describe "divide"
             [ test "starts a new range at each division" <|
                 \_ ->
                     Section.divide 1 12 [ 5, 9 ]
