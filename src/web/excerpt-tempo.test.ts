@@ -84,6 +84,41 @@ describe("replaceTempos", () => {
     expect(texts(measures, "words")).toEqual([]);
   });
 
+  describe("in 6/8", () => {
+    const sixEight =
+      "<attributes><divisions>1</divisions><time><beats>6</beats><beat-type>8</beat-type></time></attributes><note/>";
+
+    it("counts dotted quarter notes", () => {
+      const [first] = measuresAt72(sixEight);
+      expect(first?.querySelector("metronome > beat-unit-dot")).not.toBeNull();
+    });
+
+    it("writes the number of dotted quarter notes per minute", () => {
+      const [first] = measuresAt72(sixEight);
+      expect(texts([first as Element], "per-minute")).toEqual(["48"]);
+    });
+
+    it("keeps the playback tempo in quarter notes", () => {
+      const [first] = measuresAt72(sixEight);
+      expect(first?.querySelector("sound")?.getAttribute("tempo")).toBe("72");
+    });
+  });
+
+  describe("in 3/8", () => {
+    const threeEight =
+      "<attributes><divisions>1</divisions><time><beats>3</beats><beat-type>8</beat-type></time></attributes><note/>";
+
+    it("counts eighth notes", () => {
+      const [first] = measuresAt72(threeEight);
+      expect(texts([first as Element], "beat-unit")).toEqual(["eighth"]);
+    });
+
+    it("writes the number of eighth notes per minute", () => {
+      const [first] = measuresAt72(threeEight);
+      expect(texts([first as Element], "per-minute")).toEqual(["144"]);
+    });
+  });
+
   it("removes a sound that only sets the tempo", () => {
     const measures = measuresAt72(opening, '<sound tempo="40"/><note/>');
     expect(measures[1]?.querySelector("sound")).toBeNull();

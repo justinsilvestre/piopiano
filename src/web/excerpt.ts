@@ -3,10 +3,13 @@ import {
   writeAttributesInEffect,
 } from "./excerpt-attributes";
 import { removeColors } from "./excerpt-colors";
+import { simplifyDynamics } from "./excerpt-dynamics";
 import { keepOneHand, shiftOctaves } from "./excerpt-hands";
 import { removeOrnaments } from "./excerpt-ornaments";
-import { markPickup } from "./excerpt-pickup";
+import { dropRestOnlyPickup, markPickup } from "./excerpt-pickup";
+import { removeRepeats } from "./excerpt-repeats";
 import { mergeSplitPiano } from "./excerpt-split-piano";
+import { removeStrayText } from "./excerpt-stray-text";
 import { replaceTempos } from "./excerpt-tempo";
 import { thinChords } from "./excerpt-thin-chords";
 import { cutTiesAtEdges } from "./excerpt-ties";
@@ -50,7 +53,7 @@ const SCORE_HEADER_SELECTORS = [
  * Builds a `score-partwise` document holding only the piano part and only the requested measures, written as a piece of its own:
  * renumbered from 1 (or from 0 after a pickup), with the clefs, key, and time in effect stated at its start,
  * the exercise's tempo as its only tempo, time signatures printed as numbers rather than as cut time, notes printed in black,
- * and no title, credits, or printed part name.
+ * one dynamic for each moment, and no title, credits, printed part name, words, lyrics, repeats, or pickup holding only rests.
  * Throws a `RangeError` when the measures are not in the score.
  */
 export function buildExcerpt(
@@ -61,12 +64,17 @@ export function buildExcerpt(
   const part = keepPianoPartOnly(doc.documentElement);
   removeAll(doc.documentElement, SCORE_HEADER_SELECTORS);
   hidePartNames(doc.documentElement);
-  const measures = cutMeasures(part, excerpt);
+  const cut = cutMeasures(part, excerpt);
+  removeCutTimeSymbols(cut);
+  removeColors(cut);
+  removeUnreadMarks(cut);
+  removeStrayText(cut);
+  removeRepeats(cut);
+  adaptMeasures(cut, excerpt.adaptations);
+  const measures = dropRestOnlyPickup(cut);
+  numberMeasures(measures);
   replaceTempos(measures, excerpt.tempoBpm);
-  removeCutTimeSymbols(measures);
-  removeColors(measures);
-  removeUnreadMarks(measures);
-  adaptMeasures(measures, excerpt.adaptations);
+  simplifyDynamics(measures);
   return withDeclaration(new XMLSerializer().serializeToString(doc));
 }
 
@@ -94,11 +102,12 @@ function cutMeasures(
   for (const measure of all) if (!kept.includes(measure)) measure.remove();
   for (const measure of kept) removeAll(measure, [":scope > print"]);
   cutTiesAtEdges(first, last);
-  numberMeasures(kept, markPickup(first, state));
+  markPickup(first, state);
   return kept;
 }
 
-function numberMeasures(measures: Element[], hasPickup: boolean) {
+function numberMeasures(measures: Element[]) {
+  const hasPickup = measures[0]?.getAttribute("implicit") === "yes";
   measures.forEach((measure, position) => {
     measure.setAttribute("number", String(hasPickup ? position : position + 1));
   });

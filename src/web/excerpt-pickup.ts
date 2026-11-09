@@ -1,4 +1,8 @@
-import { type AttributesInEffect, measureLength } from "./excerpt-attributes";
+import {
+  type AttributesInEffect,
+  measureLength,
+  writeAttributesInEffect,
+} from "./excerpt-attributes";
 
 /**
  * Marks a measure as a pickup (an incomplete measure before the first full one) when its notes fill less than its time signature,
@@ -13,6 +17,29 @@ export function markPickup(
   if (isPickup) measure.setAttribute("implicit", "yes");
   else measure.removeAttribute("implicit");
   return isPickup;
+}
+
+/**
+ * Removes the first measure when it is a marked pickup holding only rests, as a pickup can once one hand is kept,
+ * and returns the measures that remain. Its attributes and directions move to the start of the next measure.
+ */
+export function dropRestOnlyPickup(measures: Element[]): Element[] {
+  const [pickup, next, ...rest] = measures;
+  if (!pickup || !next || !isRestOnlyPickup(pickup)) return measures;
+  const state = writeAttributesInEffect([pickup], next);
+  const directions = pickup.querySelectorAll(":scope > direction");
+  next.querySelector(":scope > attributes")?.after(...directions);
+  pickup.remove();
+  markPickup(next, state);
+  return [next, ...rest];
+}
+
+function isRestOnlyPickup(measure: Element): boolean {
+  const notes = [...measure.querySelectorAll(":scope > note")];
+  return (
+    measure.getAttribute("implicit") === "yes" &&
+    notes.every((note) => note.querySelector(":scope > rest"))
+  );
 }
 
 /** The furthest point the measure's notes reach, in divisions of a quarter note. */
