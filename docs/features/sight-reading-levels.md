@@ -14,7 +14,7 @@ A user,
   - [x] finds the next pattern of the level introduced in the next set's stretch exercise, with its card shown first.
 - when they read a stretch exercise poorly,
   - [x] sees that the result is marked as a stretch and does not count against how well they read any pattern.
-- when every pattern of their level is read well,
+- when every pattern of their level that enough excerpts contain is read well,
   - [x] sees the level check unlocked.
 - when they take a level check,
   - [x] reads three exercises at the full specification of the level, none of which they have seen before, one after another.

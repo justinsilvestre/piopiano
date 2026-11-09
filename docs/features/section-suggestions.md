@@ -11,6 +11,7 @@ A user,
 - when they ask for suggestions,
   - [x] sees each suggested section with its measures, a name such as "A′ in D major", and a short reason, such as "Measures 1–8 return here, in D major" or "Begins after the double bar".
   - [x] sees suggestions also begin where the music comes to a clear close in its key, called a cadence, with a reason such as "Begins after a cadence in G minor".
+  - [x] sees no suggestion begin inside a first or second ending, so that a repeated passage and its endings stay together in one section.
   - [x] sees where each suggested section begins marked on the score.
   - [x] sees which suggestions start or end where one of their own sections does, so that they can tell what is new.
 - when they select a suggestion,

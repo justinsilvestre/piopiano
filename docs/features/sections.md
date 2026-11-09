@@ -23,6 +23,14 @@ A user,
   - [x] still has the section they divided.
 - when they select a section,
   - [x] sees its range highlighted on the score, and listening and practicing are limited to that range.
+- when they tap a measure outside the selected section,
+  - [x] are offered the sections that include that measure, shortest first, along with the whole piece.
+  - [x] see the chosen section selected and the cursor moved to the tapped measure.
+  - [x] can dismiss the offer and keep the current section.
+- when they select a section inside a repeated passage,
+  - [x] plays it once, without the jump back that the repeat sign would cause, and finishes a practice attempt after a single pass.
+- when they select a section that contains a whole repeated passage with its endings,
+  - [x] plays it as a performer would, repeating the passage and then taking the second ending.
 - when they select two measures on the score,
   - [x] sees the range between them become a temporary section, which they can practice at once or save with a name.
 - when they rename or change the range of a section,

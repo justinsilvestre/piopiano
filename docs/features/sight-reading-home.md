@@ -17,6 +17,7 @@ A user,
 - when they view their level,
   - [x] sees "Level _n_ of 8" with the level's one-line description.
   - [x] sees the level's patterns as chips grouped by kind (keys, time and rhythm, hands, chords, range), each showing whether it is coming up, being worked on, or read well.
+  - [x] sees the patterns of the matching ABRSM grade that are not practiced, each with the reason it is left out.
 - when they tap a pattern chip,
   - [ ] sees the pattern's card: its name, a short explanation, a few measures of an example, and a one-sentence summary of how their last five exercises with it went, with a dot for each.
   - [x] can tap a dot to see that exercise's result screen again.

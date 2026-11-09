@@ -8,7 +8,7 @@ A user,
   - [x] sees a list of all their pieces, each with title, composer, and a summary of progress.
   - [x] sees each piece's genre and period with it.
   - [x] sees the pieces ordered by most recently opened.
-  - [ ] sees the built-in pieces they have opened in the same list, marked as built in, with the name of their collection.
+  - [x] sees the built-in pieces they have opened in the same list, marked as built in, with the name of their collection.
 - when they tap a piece,
   - [x] opens that piece in the score view.
 - when they choose to edit a piece's details,

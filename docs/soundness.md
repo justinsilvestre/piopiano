@@ -14,6 +14,7 @@ These are the qualities that make the features feel right, beyond doing what the
 
 - [x] Every note in the rendered score belongs to exactly one step, and the cursor position shown always matches the step the practice and playback logic consider current. **(technical)**
 - [ ] Repeats, voltas, and jumps in the score are followed in listening and practicing in the order a performer would play them.
+- [x] A section is played once, as one continuous stretch of the performance. When repeats bring a section's measures round more than once, the stretch kept is the one that reaches the section's last measure, covering the most measures. It runs to the end of the piece when the performance never leaves the section, and otherwise ends after the last time the section's last measure is played. So a section inside a repeated passage is played once, a section holding a whole repeated passage follows its repeat, and a section that crosses the end of a repeat without its start skips the first ending.
 - [ ] Grace notes do not form steps of their own; they are attached to the step they ornament.
 - [ ] Tied notes sound once for their combined duration and are required once in practice.
 - [x] Notes in the same hand that start at the same time are required together, in any order, in practice.
@@ -38,16 +39,16 @@ These are the qualities that make the features feel right, beyond doing what the
 
 ## Library
 
-- [ ] With every built-in piece in the library, the library is shown within one second of opening the app on a mid-range laptop.
-- [ ] Search results and filters update as the user types, without a noticeable delay.
-- [ ] The built-in pieces' sight-reading analyses are not all read before the library is shown, and the analyses kept in memory stay small enough that a phone can hold them. **(technical)**
-- [ ] A composer spelled the same way in different pieces is one composer, and composers are sorted by family name, so that "Johann Sebastian Bach" is listed under B.
-- [ ] A piece's grade follows the ABRSM repertoire grades, not the sight-reading levels. Each pattern counts for a grade of its own in pieces, and wherever that differs from the level at which sight-reading introduces it, the reason is recorded.
-- [ ] A piece's grade is the lowest grade that covers most of its measures, so a feature that appears only briefly never sets it by itself.
-- [ ] A passage is called much harder than the rest only when it is at least two grades above the piece's grade, since one grade of difference is within the estimate's error.
-- [ ] For a set of about thirty reference pieces with published grades, the grade is within one of the published grade for most of them and never more than two away; a test checks this. **(technical)**
-- [ ] A piece whose notation fits a grade but whose texture or tempo is clearly harder is shown at a higher grade rather than a misleadingly low one.
-- [ ] Every built-in piece belongs to exactly one collection, and every piece a collection lists exists; a test checks both. **(technical)**
+- [x] With every built-in piece in the library, the library is shown within one second of opening the app on a mid-range laptop.
+- [x] Search results and filters update as the user types, without a noticeable delay.
+- [x] The built-in pieces' sight-reading analyses are not all read before the library is shown, and the analyses kept in memory stay small enough that a phone can hold them. **(technical)**
+- [x] A composer spelled the same way in different pieces is one composer, and composers are sorted by family name, so that "Johann Sebastian Bach" is listed under B.
+- [x] A piece's grade follows the ABRSM repertoire grades, not the sight-reading levels. Each pattern counts for a grade of its own in pieces, and wherever that differs from the level at which sight-reading introduces it, the reason is recorded.
+- [x] A piece's grade is the lowest grade that covers most of its measures, so a feature that appears only briefly never sets it by itself.
+- [x] A passage is called much harder than the rest only when it is at least two grades above the piece's grade, since one grade of difference is within the estimate's error.
+- [x] For a set of about thirty reference pieces with published grades, the grade is within one of the published grade for most of them and never more than two away; a test checks this. **(technical)**
+- [x] A piece whose notation fits a grade but whose texture or tempo is clearly harder is shown at a higher grade rather than a misleadingly low one.
+- [x] Every built-in piece belongs to exactly one collection, and every piece a collection lists exists; a test checks both. **(technical)**
 
 ## Data safety
 
@@ -93,6 +94,7 @@ These are the qualities that make the features feel right, beyond doing what the
 - [x] A passage counts as a return only when at least four measures of it come back, so a repeated bar or two of accompaniment does not start a new section.
 - [x] Only cadences that clearly close in their key count: the tonic chord arriving over the tonic in the bass after the dominant chord, together with signs of closing such as a held melody note or a rest. Half cadences, which end on the dominant, are not used, since the app cannot yet tell them apart reliably.
 - [x] Music played a second time because of repeat signs is not taken for a return of itself: suggestions are worked out from the measures as printed, each counted once.
+- [x] No suggested section begins inside a first, second, or later ending: a place that falls inside one moves to the measure after the endings, since the endings belong to the repeated passage they close.
 - [x] Measures are counted by their position in the score, so that split measures and pickups do not shift suggestions, while the user sees the printed measure numbers. **(technical)**
 - [x] On a reference set of scores with expert phrase annotations, at least half of the suggested section starts fall exactly on a phrase start, and about two thirds within one measure of one. **(technical)**
 - [x] Suggestions for a piece of up to about 200 measures appear within a second. **(technical)**
@@ -112,7 +114,9 @@ These are the qualities that make the features feel right, beyond doing what the
 
 - [x] Each level's bounds follow the ABRSM piano sight-reading parameters for the matching grade, as in the table below. The table is taken from the ABRSM Piano Practical Grades Qualification Specification 2025 & 2026 (pages 15 and 16), which the 2027 & 2028 specification repeats unchanged. ABRSM's Initial Grade is folded into Level 1. Each row lists only what is new at that level; everything from earlier rows still applies.
 - [x] Beyond ABRSM's parameters, the app orders some finer patterns of its own by judgment: leaps beyond a fifth and position changes at Level 3, where ABRSM leaves five-finger positions; leger lines at Level 3; broken chords and Alberti figures at Levels 4 and 5; double notes (thirds, sixths) at Level 6; inner voices at Level 7; polyphonic textures and a change of key within an excerpt at Level 8. These are marked as the app's own in the pattern catalog.
+- [x] A pattern that fewer than five segments of the available pieces contain is not introduced and is not needed to unlock the level check, since the user could never read it well.
 - [x] An exercise fits a level only when every pattern in it is introduced at that level or below and it stays within the level's bounds for keys, time signature, length, range, and tempo. **(technical)**
+- [x] An accidental counts as one of Level 1's occasional accidentals only when it raises the sixth or seventh note of a minor key, as G sharp does in A minor. Any other accidental is a chromatic note, introduced at Level 4.
 - [x] ABRSM gives no tempo parameters, so an exercise's tempo is the source's marked tempo scaled down into a tempo band chosen per level, never faster than written.
 - [x] The time to look an exercise over is half a minute, as in the ABRSM test, during which the user may try out any of it.
 - [ ] The thresholds start as: a pattern is read well at 90% of its notes right in three of the last five exercises containing it; a level check passes at 85% notes and 85% timing on average; placement stops at the first level below 70%. They are to be tuned on real attempts.
@@ -120,6 +124,8 @@ These are the qualities that make the features feel right, beyond doing what the
 - [x] Placement exercises count towards how well each pattern is read, but not towards today's set, the streak, or the calendar of completed days.
 - [x] A pattern chip shows how well it is read by icon or text as well as colour.
 - [ ] Every notation feature in the table below has a pattern in the catalog, including dynamics, hairpins, slurs, and pedal marks.
+- [x] Excerpts in 2/4 at Levels 1 and 2 have four or eight measures rather than ABRSM's six, since music is seldom phrased in sixes and too few excerpts would fit.
+- [x] Some patterns are left out of practice: accents, since how loudly a note is played is not judged; hands in turn, since reading with one hand at a time already practices ABRSM's hands played separately; and 5/8, 5/4, 7/8, and 7/4 time, since few pieces are written in them. Excerpts may still contain them, but they are never introduced, focused on, or needed for a level check, and the sight-reading home lists them for the level with the reason.
 - [x] Note values and other notation terms are the American ones (quarter note, eighth note, measure, pickup), in the app and in these documents; ABRSM's British terms are translated.
 
 | Level | Length                             | Time               | Keys (major; minor) | Hands and chords                                              | Also introduced                                                                                                                                                                                                       |
@@ -136,8 +142,12 @@ These are the qualities that make the features feel right, beyond doing what the
 ## Sight-reading exercises
 
 - [x] An excerpt is rendered as a piece of its own: the clef, key signature, time signature, and tempo in effect at its first measure are written at its start, a pickup before its first full measure is kept, and the source's measure numbers, title, and part name are not shown. **(technical)**
+- [x] An excerpt shows the tempo the exercise is played at, written once at its start, and none of the source's tempo markings. A cut-time symbol is written as numbers, since the exercise is counted in its beats. Colors from the source are dropped, and a white rest, which is how some score editors hide a rest, stays hidden.
+- [x] An excerpt read with one hand is described by the patterns of that hand's part alone, and notes tied into its first measure count as struck there, as the excerpt shows them. **(technical)**
 - [x] An excerpt cut from a piano written as two single-staff parts keeps both hands.
 - [ ] The only adaptations are transposition, one hand only, an octave shift of one hand, thinning chords to their outer notes, and removing ornaments and grace notes, tried in that order of preference. Rhythms are never changed and notes are never recomposed. A segment that no adaptation makes fit is not used.
+- [x] One hand only is used at Levels 1 and 2. Besides its preferred way of fitting a level, an excerpt is also offered transposed into each key that level adds, of its own mode, so that the new keys have enough music; these versions are chosen only when no excerpt as first fitted would do.
+- [x] An excerpt keeps one key signature throughout, so that a transposition never produces an impossible key signature.
 - [ ] A transposition moves the music by at most six semitones, spells the notes for the target key, and keeps every hand within the level's range.
 - [ ] A transposed exercise names the source's key with its mode, so that an excerpt in a minor key is not described by its relative major.
 - [x] Every pattern detector names the steps it covers, so that an exercise's result can be attributed to patterns note by note. **(technical)**

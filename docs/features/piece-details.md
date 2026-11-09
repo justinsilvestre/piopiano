@@ -42,8 +42,8 @@ A piece's grade is worked out from the notation, not entered. It follows the ABR
 A user,
 
 - when they open a piece whose grade is known,
-  - [ ] sees its grade, the grade of most of its measures.
+  - [x] sees its grade, the grade of most of its measures.
 - when the piece has passages much harder than the rest,
-  - [ ] sees which measures they are, the grade they reach, and the patterns that make them harder, as in "Measures 17–24 reach Grade 5: sixteenth notes, leaps".
+  - [x] sees which measures they are, the grade they reach, and what makes them harder, whether patterns or measurements such as fast notes or wide leaps, as in "Measures 17–24 reach Grade 5: sixteenth notes, wide leaps".
 - when they want to know how far to trust the grade,
-  - [ ] sees what it takes into account (the patterns, keys, time signatures, and chords in the notation) and what it does not (fingering, stretch, voicing, pedalling, and how fast the piece is really played).
+  - [x] sees what it takes into account (the patterns, keys, time signatures, chords, and leaps in the notation, and how many notes it has at the written tempo) and what it does not (fingering, stretch, voicing, pedalling, and how fast the piece is really played).
