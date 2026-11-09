@@ -205,7 +205,11 @@ update msg model =
             ( model, Nav.load href )
 
         UrlChanged url ->
-            enterRoute (Route.fromUrl url) { model | piece = Nothing, exercise = Nothing }
+            let
+                route =
+                    Route.fromUrl url
+            in
+            enterRoute route { model | piece = Nothing, exercise = Nothing, notice = noticeAfterRouteChange model.route route model.notice }
 
         BridgeEvent (Ok event) ->
             handleEvent event model
@@ -823,7 +827,7 @@ addPieces scores model =
         ( added, addCmds ) =
             List.foldl add ( model, [] ) scores
     in
-    ( { added | notice = Just ("Added " ++ String.fromInt (List.length scores) ++ " piece(s).") }, Cmd.batch addCmds )
+    ( { added | notice = Just ("Added " ++ Format.quantity (List.length scores) "piece" "pieces" ++ ".") }, Cmd.batch addCmds )
 
 
 importBundle : String -> Model -> ( Model, Cmd Msg )
@@ -835,7 +839,7 @@ importBundle text model =
                     Bundle.merge bundle.data model.session.data
 
                 imported =
-                    updateData (\_ -> merged) { model | notice = Just ("Imported " ++ String.fromInt (List.length bundle.data.pieces) ++ " piece(s) and " ++ String.fromInt (List.length bundle.data.attempts) ++ " attempt(s).") }
+                    updateData (\_ -> merged) { model | notice = Just ("Imported " ++ Format.quantity (List.length bundle.data.pieces) "piece" "pieces" ++ " and " ++ Format.quantity (List.length bundle.data.attempts) "attempt" "attempts" ++ ".") }
                         |> updateSession (\session -> { session | analyses = Dict.empty })
             in
             ( imported, Cmd.batch [ Outgoing.replaceAll merged, syncInput imported, extractUnanalysed imported ] )
@@ -1124,6 +1128,17 @@ page model =
                 [ Html.h1 [] [ Html.text "Not found" ]
                 , Html.a [ Attr.class "button", Attr.href "/" ] [ Html.text "Back to the library" ]
                 ]
+
+
+{-| Notices raised on the library, such as the result of adding pieces, belong to it and are cleared on leaving it.
+-}
+noticeAfterRouteChange : Route -> Route -> Maybe String -> Maybe String
+noticeAfterRouteChange from to notice =
+    if from == LibraryRoute && to /= LibraryRoute then
+        Nothing
+
+    else
+        notice
 
 
 noticeBanner : Maybe String -> Html Msg
