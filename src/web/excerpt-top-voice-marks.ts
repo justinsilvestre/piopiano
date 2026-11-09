@@ -5,42 +5,56 @@ const BEAM_COUNTS: Record<string, number> = {
   "64th": 4,
 };
 
+/** The beamed group of each note, and the number of places in time each group spans. */
+export type BeamGroups = {
+  groups: Map<Element, string>;
+  sizes: Map<string, number>;
+};
+
 /**
  * Names the beamed group each note belongs to, by its voice and its place among that voice's groups in the measure.
- * Notes outside a beamed group are left out.
+ * A chord tone belongs to the group of its chord. Notes outside a beamed group are left out.
  */
 export function beamGroups(
   notes: Element[],
   measure: number,
-): Map<Element, string> {
-  const groups = new Map<Element, string>();
+  found: BeamGroups,
+) {
   const counts = new Map<string, number>();
+  let chordGroup: string | undefined;
   for (const note of notes) {
+    if (note.querySelector(":scope > chord")) {
+      if (chordGroup !== undefined) found.groups.set(note, chordGroup);
+      continue;
+    }
     const beam = note.querySelector(
       ":scope > beam:not([number]), :scope > beam[number='1']",
     );
+    chordGroup = undefined;
     if (!beam) continue;
     const voice = note.querySelector(":scope > voice")?.textContent ?? "1";
     const count =
       (counts.get(voice) ?? 0) + (beam.textContent === "begin" ? 1 : 0);
     counts.set(voice, count);
-    groups.set(note, `${measure}/${voice}/${count}`);
+    chordGroup = `${measure}/${voice}/${count}`;
+    found.groups.set(note, chordGroup);
+    found.sizes.set(chordGroup, (found.sizes.get(chordGroup) ?? 0) + 1);
   }
-  return groups;
 }
 
 /**
- * Beams again the notes of a line whose beamed groups lost notes: the notes that remain of a group, side by side in the line, are beamed together,
- * and a note left alone loses its beams.
+ * Beams again the notes of a line whose beamed groups lost notes or whose beams were written on another note of a chord:
+ * the notes that remain of a group, side by side in the line, are beamed together, and a note left alone loses its beams.
  */
-export function repairBeams(line: Element[], groups: Map<Element, string>) {
-  const sizes = new Map<string, number>();
-  for (const group of groups.values())
-    sizes.set(group, (sizes.get(group) ?? 0) + 1);
+export function repairBeams(line: Element[], { groups, sizes }: BeamGroups) {
   for (const run of runsOf(line, groups)) {
     const group = groups.get(run[0] as Element) ?? "";
-    if (run.length !== sizes.get(group)) beam(run);
+    if (run.length !== sizes.get(group) || !run.every(hasBeams)) beam(run);
   }
+}
+
+function hasBeams(note: Element): boolean {
+  return note.querySelector(":scope > beam") !== null;
 }
 
 function runsOf(line: Element[], groups: Map<Element, string>): Element[][] {

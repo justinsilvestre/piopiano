@@ -215,4 +215,18 @@ describe("keepTopVoice", () => {
     );
     expect(upperLine(element)).toEqual(["E", "rest"]);
   });
+
+  it("beams the top notes of chords whose beams are written on their lowest notes", () => {
+    const chordOfEighths = (value: string) =>
+      note({
+        step: "C",
+        duration: 1,
+        type: "eighth",
+        extra: `<beam number="1">${value}</beam>`,
+      }) + note({ step: "E", duration: 1, type: "eighth", isChordTone: true });
+    const element = adapted(chordOfEighths("begin") + chordOfEighths("end"));
+    expect(
+      [...element.querySelectorAll("beam")].map((beam) => beam.textContent),
+    ).toEqual(["begin", "end"]);
+  });
 });

@@ -39,8 +39,16 @@ function augmentNote(note: Element) {
   for (const normal of note.querySelectorAll("time-modification > normal-type"))
     normal.textContent = doubled(normal.textContent);
   const beams = BEAM_COUNTS[type?.textContent ?? ""] ?? 0;
-  for (const beam of note.querySelectorAll(":scope > beam"))
+  const written = note.querySelectorAll(":scope > beam");
+  for (const beam of written)
     if (Number(beam.getAttribute("number") ?? 1) > beams) beam.remove();
+  if (written.length > 0 && beams === 0) freeStem(note);
+}
+
+/** Lets the renderer choose the stem's direction, which was chosen for a beam the note no longer has. */
+function freeStem(note: Element) {
+  const stem = note.querySelector(":scope > stem");
+  if (stem && stem.textContent !== "none") stem.remove();
 }
 
 function doubled(type: string | null): string {

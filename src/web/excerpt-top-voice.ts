@@ -3,6 +3,7 @@ import { midiOf, readPitch, staffOf } from "./excerpt-pitch";
 import { takeChordMarks } from "./excerpt-top-voice-chord-marks";
 import { rebuildLine } from "./excerpt-top-voice-line";
 import {
+  type BeamGroups,
   beamGroups,
   removeUnmatchedSlurs,
   repairBeams,
@@ -28,15 +29,15 @@ export function keepTopVoice(measures: Element[]) {
   let measureStart = 0;
   let sounding: Sounding[] = [];
   const line: Element[] = [];
-  const groups = new Map<Element, string>();
+  const groups: BeamGroups = { groups: new Map(), sizes: new Map() };
   for (const [index, measure] of measures.entries()) {
     divisions = divisionsIn(measure) ?? divisions;
     const notes = upperNotes(measure);
-    for (const [note, group] of beamGroups(
+    beamGroups(
       notes.map((each) => each.element),
       index,
-    ))
-      groups.set(note, group);
+      groups,
+    );
     const kept = new Set<Element>();
     for (const [start, starting] of byStart(notes)) {
       const time = measureStart + start / divisions;

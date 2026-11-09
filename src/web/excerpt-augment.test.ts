@@ -48,6 +48,14 @@ describe("augmentMeasures", () => {
     ).toEqual([1, 1, 0]);
   });
 
+  it("lets the renderer choose the stem of a note that loses its beam", () => {
+    const element = measure(
+      `<note><pitch><step>D</step><octave>5</octave></pitch><duration>2</duration><type>eighth</type><stem>up</stem><beam number="1">end</beam></note>`,
+    );
+    augmentMeasures([element]);
+    expect(element.querySelector("stem")).toBeNull();
+  });
+
   it("doubles a move back in time", () => {
     const element = measure(`${EIGHTH}<backup><duration>2</duration></backup>`);
     augmentMeasures([element]);
