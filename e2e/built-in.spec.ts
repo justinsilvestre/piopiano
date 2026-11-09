@@ -227,7 +227,7 @@ test("the exercise index is not read before sight-reading needs it", async ({
   page.on("request", (request) => requested.push(request.url()));
   await page.goto("/");
   await expect(
-    page.getByRole("link", { name: new RegExp(minuet) }),
+    page.getByRole("link", { name: /Bach and his circle: first pieces/ }),
   ).toBeVisible();
   expect(
     requested.filter((url) => url.endsWith("/exercise-index.json")),
