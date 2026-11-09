@@ -1,4 +1,4 @@
-module SightReading.Level exposing (Bounds, Fit, bounds, count, description, fits, patternIds, tempoFor)
+module SightReading.Level exposing (Bounds, Fit, bounds, count, description, fits, fitsAsWritten, patternIds, tempoFor)
 
 {-| The eight sight-reading levels, which follow the ABRSM piano sight-reading parameters for grades 1 to 8.
 A level is the patterns introduced up to it and the bounds an excerpt must keep to.
@@ -67,12 +67,19 @@ At Levels 1 and 2 an excerpt in 2/4 has six measures and any other has four.
 -}
 fits : Int -> List String -> Fit -> Bool
 fits level ids fit =
+    fitsAsWritten level ids fit
+        && List.member fit.measures (lengthsFor level fit.timeSignature (bounds level))
+
+
+{-| Whether music with the given pattern ids and measurements keeps to a level's bounds, whatever its length.
+-}
+fitsAsWritten : Int -> List String -> Fit -> Bool
+fitsAsWritten level ids fit =
     let
         given =
             bounds level
     in
     List.all (isIntroducedBy level) ids
-        && List.member fit.measures (lengthsFor level fit.timeSignature given)
         && List.member fit.timeSignature given.timeSignatures
         && List.member ( fit.fifths, Maybe.withDefault Major fit.mode ) given.keys
         && fit.maxNotesPerHand
