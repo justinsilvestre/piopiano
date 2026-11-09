@@ -1,4 +1,4 @@
-module SightReading.DetectPitch exposing (fiveFingerPosition, isChromatic, isOnLegerLines, isRaisedInMinor, isUnderOctaveSign, leaps, outsideFiveFingerPosition)
+module SightReading.DetectPitch exposing (fiveFingerPosition, isChromatic, isOnLegerLines, isRaisedInMinor, isUnderOctaveSign, leaps, mostLegerLines, outsideFiveFingerPosition)
 
 {-| Detectors for written accidentals and for the range a hand covers.
 Each either returns the notes a pattern covers in an excerpt, or an empty list when the pattern is absent,
@@ -102,18 +102,92 @@ letterIndex letter =
             6
 
 
-{-| Whether a struck note is written on leger lines: from the A above the treble staff upwards or below middle C in the treble staff,
-and from the E below the bass staff downwards or above middle C in the bass staff.
-Middle C itself does not count, since five-finger positions at the first levels start or end on it.
+{-| Whether a struck note is written on leger lines, as `legerLineCount` counts them.
 -}
 isOnLegerLines : Struck -> Bool
-isOnLegerLines { step, note } =
-    case note.hand of
+isOnLegerLines each =
+    legerLineCount each > 0
+
+
+{-| The most leger lines that any note struck in an excerpt is written on, as `legerLineCount` counts them.
+-}
+mostLegerLines : List Step -> Int
+mostLegerLines steps =
+    Detect.struck steps
+        |> List.map legerLineCount
+        |> List.maximum
+        |> Maybe.withDefault 0
+
+
+{-| How many leger lines a struck note is written on, above or below its hand's staff under the clef in effect there.
+A note under an octave sign is judged where it is printed.
+Middle C counts as none, since five-finger positions at the first levels start or end on it.
+A note on a staff in a clef other than treble or bass also counts as none.
+-}
+legerLineCount : Struck -> Int
+legerLineCount { step, note } =
+    let
+        position =
+            staffPosition note
+    in
+    case outerLines (clefOf note.hand step) of
+        Just ( bottom, top ) ->
+            if position == middleC then
+                0
+
+            else
+                max 0 ((position - top) // 2) + max 0 ((bottom - position) // 2)
+
+        Nothing ->
+            0
+
+
+clefOf : Hand -> Step -> Clef
+clefOf hand step =
+    case hand of
         RightHand ->
-            step.clefs.upper == Treble && (note.midi >= 81 || note.midi < 60)
+            step.clefs.upper
 
         LeftHand ->
-            step.clefs.lower == Bass && (note.midi <= 40 || note.midi > 60)
+            step.clefs.lower
+
+
+{-| The positions of a clef's bottom and top staff lines, counted as `staffPosition` counts them.
+-}
+outerLines : Clef -> Maybe ( Int, Int )
+outerLines clef =
+    case clef of
+        Treble ->
+            -- E4 and F5
+            Just ( 30, 38 )
+
+        Bass ->
+            -- G2 and A3
+            Just ( 18, 26 )
+
+        OtherClef ->
+            Nothing
+
+
+middleC : Int
+middleC =
+    28
+
+
+{-| The printed position of a note, counted in lines and spaces upwards from the C four octaves below middle C.
+-}
+staffPosition : Note -> Int
+staffPosition note =
+    let
+        natural =
+            note.midi - 12 * note.octaveShift - note.spelling.alter
+    in
+    7 * (natural // 12 - 1) + spelledLetterIndex note.spelling.letter
+
+
+spelledLetterIndex : String -> Int
+spelledLetterIndex letter =
+    String.indexes letter "CDEFGAB" |> List.head |> Maybe.withDefault 0
 
 
 {-| The notes more than a fifth from the hand's previous notes.

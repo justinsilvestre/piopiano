@@ -3,7 +3,9 @@ module SightReading.DetectPitchTest exposing (suite)
 import Expect
 import Fixtures exposing (note, step)
 import Score.Hand exposing (Hand(..))
-import Score.Step exposing (Step)
+import Score.Notation exposing (Clef(..))
+import Score.Step exposing (Note, Step)
+import SightReading.DetectPitch as DetectPitch
 import SightReading.Pattern as Pattern exposing (NoteRef)
 import Test exposing (Test, describe, test)
 
@@ -16,6 +18,7 @@ suite =
         , leapTests
         , legerLineTests
         , chromaticTests
+        , mostLegerLineTests
         ]
 
 
@@ -146,7 +149,68 @@ legerLineTests =
             \_ ->
                 Pattern.covers "leger-lines" [ step 0 0 [ note RightHand 60, note RightHand 79, note LeftHand 41, note LeftHand 60 ] ]
                     |> Expect.equal []
+        , test "covers a note below the treble staff on a lower staff in treble clef" <|
+            \_ ->
+                Pattern.covers "leger-lines" [ underClefs Treble Treble (step 0 0 [ note LeftHand 55 ]) ]
+                    |> Expect.equal [ ref 0 55 ]
+        , test "covers a note above the bass staff on an upper staff in bass clef" <|
+            \_ ->
+                Pattern.covers "leger-lines" [ underClefs Bass Bass (step 0 0 [ note RightHand 64 ]) ]
+                    |> Expect.equal [ ref 0 64 ]
+        , test "covers nothing for middle C on a lower staff in treble clef" <|
+            \_ ->
+                Pattern.covers "leger-lines" [ underClefs Treble Treble (step 0 0 [ note LeftHand 60 ]) ]
+                    |> Expect.equal []
+        , test "covers nothing on a staff in a clef other than treble or bass" <|
+            \_ ->
+                Pattern.covers "leger-lines" [ underClefs OtherClef Bass (step 0 0 [ note RightHand 40 ]) ]
+                    |> Expect.equal []
+        , test "covers nothing for a note an octave sign brings onto the staff" <|
+            \_ ->
+                Pattern.covers "leger-lines" [ step 0 0 [ shifted 1 (note RightHand 86) ] ]
+                    |> Expect.equal []
         ]
+
+
+mostLegerLineTests : Test
+mostLegerLineTests =
+    describe "mostLegerLines"
+        [ test "counts the leger lines of the note furthest from its staff" <|
+            \_ ->
+                DetectPitch.mostLegerLines [ step 0 0 [ note RightHand 81, note LeftHand 36 ], step 1 0.25 [ note RightHand 84 ] ]
+                    |> Expect.equal 2
+        , test "counts the line through B below middle C in treble clef" <|
+            \_ ->
+                DetectPitch.mostLegerLines [ step 0 0 [ note RightHand 59 ] ]
+                    |> Expect.equal 1
+        , test "counts no lines for the B on the space just above the bass staff" <|
+            \_ ->
+                DetectPitch.mostLegerLines [ step 0 0 [ note LeftHand 59 ] ]
+                    |> Expect.equal 0
+        , test "counts the lines of a note by its written letter, as for C flat above the treble staff" <|
+            \_ ->
+                DetectPitch.mostLegerLines [ step 0 0 [ spelled "C" -1 (note RightHand 83) ] ]
+                    |> Expect.equal 2
+        , test "counts no lines for an excerpt without notes" <|
+            \_ ->
+                DetectPitch.mostLegerLines []
+                    |> Expect.equal 0
+        ]
+
+
+underClefs : Clef -> Clef -> Step -> Step
+underClefs upper lower given =
+    { given | clefs = { upper = upper, lower = lower } }
+
+
+shifted : Int -> Note -> Note
+shifted octaves given =
+    { given | octaveShift = octaves }
+
+
+spelled : String -> Int -> Note -> Note
+spelled letter alter given =
+    { given | spelling = { letter = letter, alter = alter } }
 
 
 {-| Quarter notes in the right hand, four to a measure.
