@@ -7,6 +7,7 @@ import { writeTempoInEffect } from "./excerpt-tempo";
 import { thinChords } from "./excerpt-thin-chords";
 import { cutTiesAtEdges } from "./excerpt-ties";
 import { transposeMeasures } from "./excerpt-transpose";
+import { removeUnreadMarks } from "./excerpt-unplayed-marks";
 
 /** A change made to an excerpt so that it suits a learner's level. Measures and notes are never recomposed. */
 export type Adaptation =
@@ -52,6 +53,7 @@ export function buildExcerpt(
   removeAll(doc.documentElement, SCORE_HEADER_SELECTORS);
   hidePartNames(doc.documentElement);
   const measures = cutMeasures(part, excerpt);
+  removeUnreadMarks(measures);
   adaptMeasures(measures, excerpt.adaptations);
   return withDeclaration(new XMLSerializer().serializeToString(doc));
 }
