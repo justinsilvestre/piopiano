@@ -14,8 +14,12 @@ import SightReading.Pattern as Pattern
 `keys` the key signatures as sharps (positive) or flats (negative) together with the mode,
 and `maxNotesPerHand` the most notes one hand holds down at once.
 `maxSpan` is the widest range one hand may cover in semitones, `maxLeap` the largest move between its consecutive notes,
-`maxLegerLines` the most leger lines a note may be written on, and `maxNotesPerSecond` the most notes one hand may strike each second at the exercise's tempo.
+`maxLegerLines` the most leger lines a note may be written on, and `maxNotesPerSecond` the most notes one hand may strike each second at the exercise's tempo, on average.
+`maxPeakPerSecond` is the most times one hand may strike each second in the excerpt's busiest stretch of a half note's length, and `maxPeakBothHandsPerSecond` the same for both hands' strikes added together.
+`shortestValue` is the shortest written note value allowed, in whole notes.
 `needsUsualClefs` asks that the right hand read treble clef and the left hand bass clef throughout.
+`needsPlainHands` asks that neither hand holds a note while it moves on, that the hands do not take turns off the beat,
+that some hand plays on nearly every downbeat, and that it ends neither on a note from outside the key nor, in its lowest part and where nothing marks the end of a phrase, on the leading note.
 `tempoBand` is the range of tempos, in quarter notes per minute, that a written tempo is brought into.
 `lookTimeSeconds` is the time to look the excerpt over before playing,
 and `timingToleranceBeats` how far from its beat a note may be played and still count as in time.
@@ -29,7 +33,11 @@ type alias Bounds =
     , maxLeap : Int
     , maxLegerLines : Int
     , maxNotesPerSecond : Float
+    , maxPeakPerSecond : Float
+    , maxPeakBothHandsPerSecond : Float
+    , shortestValue : Float
     , needsUsualClefs : Bool
+    , needsPlainHands : Bool
     , tempoBand : ( Int, Int )
     , lookTimeSeconds : Int
     , timingToleranceBeats : Float
@@ -38,7 +46,9 @@ type alias Bounds =
 
 {-| The measurements of an excerpt that a level's bounds are checked against.
 A `mode` of `Nothing` means that no key stands out in the notes, so the key signature must be allowed in both modes.
-`tempoBpm` is the tempo written at its start, and `hands` the parts of the hands that play.
+`tempoBpm` is the tempo written at its start, and `hands` the parts of the hands that play, the right hand first.
+`busiestHalfNote` is the most times both hands together strike within any half note's length, each hand's strike counting once,
+and `closure`, from 0 to 1, how clearly the excerpt's end closes a phrase.
 -}
 type alias Fit =
     { measures : Int
@@ -48,6 +58,8 @@ type alias Fit =
     , maxNotesPerHand : Int
     , tempoBpm : Int
     , hands : List HandFit
+    , busiestHalfNote : Int
+    , closure : Float
     }
 
 
@@ -56,6 +68,12 @@ type alias Fit =
 and `legerLines` the most leger lines any of its notes is written on.
 `isInUsualClef` tells whether its staff stays in treble clef for the right hand, or in bass clef for the left.
 `distinctPitches` counts the different pitches it plays, and `repeatedMeasures` the measures it plays exactly as an earlier measure of the excerpt.
+`busiestHalfNote` is the most times it strikes within any half note's length, a chord counting once,
+and `shortestValue` its shortest written note value in whole notes.
+`offBeatAlone` is the share of its strikes that fall off the beat while the other hand sounds nothing,
+and `movesWhileHolding` the times it strikes while still holding a note struck earlier, as when one hand plays two voices.
+`restShare` is the share of the excerpt's length in which it sounds nothing, and `silentDownbeats` the full measures on whose downbeat it sounds nothing.
+`endsOnChromatic` tells that its last notes include one from outside the key, and `endsOnLeadingNote` that the lowest of them is the key's leading note.
 -}
 type alias HandFit =
     { span : Int
@@ -65,6 +83,14 @@ type alias HandFit =
     , isInUsualClef : Bool
     , distinctPitches : Int
     , repeatedMeasures : Int
+    , busiestHalfNote : Int
+    , shortestValue : Float
+    , offBeatAlone : Float
+    , movesWhileHolding : Int
+    , restShare : Float
+    , silentDownbeats : Int
+    , endsOnChromatic : Bool
+    , endsOnLeadingNote : Bool
     }
 
 
@@ -97,7 +123,11 @@ boundsAt clamped =
     , maxLeap = limitAt clamped leapLimits
     , maxLegerLines = limitAt clamped legerLineLimits
     , maxNotesPerSecond = limitAt clamped speedLimits
+    , maxPeakPerSecond = limitAt clamped peakLimits
+    , maxPeakBothHandsPerSecond = limitAt clamped peakBothHandsLimits
+    , shortestValue = shortestValueAt clamped
     , needsUsualClefs = clamped <= 3
+    , needsPlainHands = clamped <= 3
     , tempoBand = tempoBandAt clamped
     , lookTimeSeconds = 30
     , timingToleranceBeats = toleranceAt clamped
@@ -107,6 +137,7 @@ boundsAt clamped =
 {-| Whether an excerpt with the given pattern ids and measurements fits a level.
 Every pattern must be introduced at the level or below; an unknown id never fits.
 Every hand that plays must keep within the level's limits, and one of them must carry a tune.
+Up to Level 3 the excerpt must also be plain in the ways `Bounds.needsPlainHands` describes.
 At Levels 1 and 2 an excerpt in 2/4 has four or eight measures and any other has four.
 ABRSM asks for six measures of 2/4, but music is seldom phrased in sixes, so too few excerpts would fit.
 -}
@@ -133,12 +164,17 @@ fitsAsWritten level ids fit =
     let
         given =
             bounds level
+
+        tempo =
+            tempoFor level fit.tempoBpm
     in
     (fit.maxNotesPerHand <= given.maxNotesPerHand)
         && List.member fit.timeSignature given.timeSignatures
         && List.all (\mode -> List.member ( fit.fifths, mode ) given.keys) (modesOf fit)
         && List.all (isIntroducedBy level) ids
-        && List.all (keepsWithin given (tempoFor level fit.tempoBpm) fit.timeSignature) fit.hands
+        && List.all (keepsWithin given tempo fit.timeSignature) fit.hands
+        && (strikesPerSecond tempo fit.busiestHalfNote <= given.maxPeakBothHandsPerSecond)
+        && (isPlain fit || not given.needsPlainHands)
         && List.any (carriesTune fit.measures) fit.hands
 
 
@@ -157,28 +193,65 @@ keepsWithin given tempo timeSignature hand =
     (hand.span <= given.maxSpan)
         && (hand.longestLeap <= given.maxLeap)
         && (hand.legerLines <= given.maxLegerLines)
-        && (notesPerSecond tempo timeSignature hand <= given.maxNotesPerSecond)
+        && (perSecond tempo timeSignature hand.notesPerMeasure <= given.maxNotesPerSecond)
+        && (strikesPerSecond tempo hand.busiestHalfNote <= given.maxPeakPerSecond)
+        && (hand.shortestValue >= given.shortestValue - 1.0e-6)
         && (hand.isInUsualClef || not given.needsUsualClefs)
 
 
-{-| A tempo below 40 quarter notes a minute is taken as 40, since some files give none.
+{-| Turns a number of notes per measure into notes per second at a tempo in quarter notes a minute.
+A tempo below 40 quarter notes a minute is taken as 40, since some files give none.
 -}
-notesPerSecond : Int -> TimeSignature -> HandFit -> Float
-notesPerSecond tempo timeSignature hand =
+perSecond : Int -> TimeSignature -> Float -> Float
+perSecond tempo timeSignature perMeasure =
     let
         quarters =
             toFloat (timeSignature.beats * 4) / toFloat timeSignature.beatType
     in
-    hand.notesPerMeasure * toFloat (max 40 tempo) / (quarters * 60)
+    perMeasure * toFloat (max 40 tempo) / (quarters * 60)
+
+
+{-| Turns the strikes within a half note's length into strikes per second at a tempo in quarter notes a minute, which is never taken as below 40.
+-}
+strikesPerSecond : Int -> Int -> Float
+strikesPerSecond tempo strikes =
+    toFloat strikes * toFloat (max 40 tempo) / 120
+
+
+{-| Whether the hands, given right hand first, are plain enough for the first levels:
+no hand plays two voices, the hands do not take turns off the beat, some hand sounds on the downbeat of all but one measure in four,
+no hand ends on a note from outside the key, and the lowest hand does not end on the leading note unless the excerpt's end closes a phrase.
+-}
+isPlain : Fit -> Bool
+isPlain { measures, hands, closure } =
+    List.all (\hand -> hand.movesWhileHolding == 0 && not hand.endsOnChromatic) hands
+        && (List.length hands < 2 || List.all (\hand -> hand.offBeatAlone <= mostOffBeatAlone) hands)
+        && List.any (\hand -> hand.silentDownbeats <= max 1 (measures // 4)) hands
+        && (closure >= leastPhraseClosure || not (List.any .endsOnLeadingNote (List.drop (List.length hands - 1) hands)))
+
+
+{-| Beyond this share of a hand's strikes falling off the beat while the other hand is silent, the hands take turns rather than play together.
+-}
+mostOffBeatAlone : Float
+mostOffBeatAlone =
+    0.5
+
+
+{-| An excerpt with at least this closure ends where a phrase can end: on a long note or a rest, at a double bar, or where the signature changes.
+-}
+leastPhraseClosure : Float
+leastPhraseClosure =
+    0.3
 
 
 {-| Whether a hand's part, over the given number of measures, has enough notes and different pitches, and few enough repeated measures,
-to be read as a tune rather than as an accompanying figure, a drone, or a few held notes.
+to be read as a tune rather than as an accompanying figure, a drone, or a few held notes, and sounds for most of the excerpt.
 One measure in four may repeat an earlier one.
 -}
 carriesTune : Int -> HandFit -> Bool
 carriesTune measures hand =
     (hand.distinctPitches >= fewestPitchesInTune)
+        && (hand.restShare <= mostRestInTune)
         && (hand.notesPerMeasure >= fewestNotesPerMeasureInTune)
         && (hand.repeatedMeasures <= max 1 (measures // 4))
 
@@ -186,6 +259,11 @@ carriesTune measures hand =
 fewestPitchesInTune : Int
 fewestPitchesInTune =
     4
+
+
+mostRestInTune : Float
+mostRestInTune =
+    0.25
 
 
 fewestNotesPerMeasureInTune : Float
@@ -361,6 +439,35 @@ legerLineLimits =
 speedLimits : List Float
 speedLimits =
     [ 3, 3.5, 4.5, 5.5, 6.5, 7.5, 9, 11 ]
+
+
+{-| The most times one hand strikes each second in the busiest stretch of a half note's length.
+-}
+peakLimits : List Float
+peakLimits =
+    [ 4, 4.5, 5, 7, 8.5, 10, 12, 14 ]
+
+
+{-| The most strikes of both hands together each second in the busiest stretch of a half note's length.
+-}
+peakBothHandsLimits : List Float
+peakBothHandsLimits =
+    [ 4.5, 5, 5.5, 10, 13, 16, 20, 24 ]
+
+
+{-| The shortest note value allowed, in whole notes, which is the shortest that the level's patterns introduce:
+eighth notes at the first two levels, sixteenth notes from Level 3, and thirty-second notes at Level 8.
+-}
+shortestValueAt : Int -> Float
+shortestValueAt level =
+    if level < 3 then
+        0.125
+
+    else if level < 8 then
+        0.0625
+
+    else
+        0.03125
 
 
 notesPerHandAt : Int -> Int

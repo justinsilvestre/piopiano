@@ -1,4 +1,4 @@
-module SightReading.PieceIndex exposing (Excerpt, Fit, PieceIndex, decoder, encode, excerptDecoder, excerptOf, isCurrent, ofAnalysis, version, withExcerpts, withoutExcerpts)
+module SightReading.PieceIndex exposing (Excerpt, Fit, PieceIndex, candidatesToFit, decoder, encode, excerptDecoder, excerptOf, isCurrent, ofAnalysis, version, withExcerpts, withoutExcerpts)
 
 {-| What exercise selection needs from the analysis of one piece, worked out once when the analysis is made:
 the piece's grade and, for each candidate excerpt, the levels it can be fitted to, how, and the patterns it then contains.
@@ -8,6 +8,7 @@ This is what is stored on the device, and what the built-in pieces' exercise ind
 import Bitwise
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
+import Set
 import SightReading.Adapt as Adapt
 import SightReading.AdaptationCode as AdaptationCode
 import SightReading.Analysis as Analysis exposing (Analysis, Candidate)
@@ -62,7 +63,27 @@ indexingVersion =
 
 ofAnalysis : Analysis -> PieceIndex
 ofAnalysis analysis =
-    withExcerpts analysis (List.filterMap excerptOf analysis.candidates)
+    withExcerpts analysis (List.filterMap excerptOf (candidatesToFit analysis))
+
+
+{-| The candidates that may become excerpts: those that keep within one section, and of those with the same music,
+as when a piece repeats a passage or brings it back in another key, only the first.
+The piece's grade still takes every candidate into account.
+-}
+candidatesToFit : Analysis -> List Candidate
+candidatesToFit analysis =
+    List.foldl
+        (\candidate ( seen, kept ) ->
+            if Set.member candidate.fingerprint seen then
+                ( seen, kept )
+
+            else
+                ( Set.insert candidate.fingerprint seen, candidate :: kept )
+        )
+        ( Set.empty, [] )
+        (List.filter (\candidate -> not candidate.segment.crossesSection) analysis.candidates)
+        |> Tuple.second
+        |> List.reverse
 
 
 {-| The index of an analysed piece, given the excerpts of its candidates, as `excerptOf` works them out.

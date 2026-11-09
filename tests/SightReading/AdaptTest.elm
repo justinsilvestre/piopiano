@@ -1,6 +1,7 @@
 module SightReading.AdaptTest exposing (suite)
 
 import Expect
+import Fixtures
 import Score.Hand exposing (Hand(..))
 import Score.Key as Key
 import Score.KeySignature exposing (Mode(..))
@@ -24,8 +25,10 @@ candidateIn fifths mode =
     , maxNotesLeft = 0
     , tempoBpm = 100
     , handPatternIds = Nothing
-    , rightHand = Just { span = 7, longestLeap = 2, notesPerMeasure = 4, legerLines = 0, isInUsualClef = True, distinctPitches = 5, repeatedMeasures = 0 }
+    , rightHand = Just Fixtures.handFit
     , leftHand = Nothing
+    , busiestHalfNote = 2
+    , fingerprint = 0
     }
 
 

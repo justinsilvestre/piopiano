@@ -7,35 +7,47 @@ import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
 import List.Extra
 import Score.Hand exposing (Hand(..))
+import Score.Key exposing (Key)
 import Score.Notation exposing (Clef(..))
 import Score.Step exposing (Note, Step)
 import SightReading.DetectPitch as DetectPitch
+import SightReading.HandTexture as HandTexture
 import SightReading.Level exposing (HandFit)
+import SightReading.Phrasing as Phrasing exposing (Tonality)
 import SightReading.Segment as Segment exposing (Segment)
 
 
 {-| The measurements of a hand's part in the steps of a segment, or nothing when the hand does not play.
 The notes per measure are the segment's share for the hand, by the notes it strikes.
+The key, worked out from the notes if one stands out, tells which notes are outside it.
 -}
-measure : Segment -> Hand -> List Step -> Maybe HandFit
-measure segment hand steps =
+measure : Segment -> Maybe Key -> Hand -> List Step -> Maybe HandFit
+measure segment key hand steps =
     rangeOf hand segment
-        |> Maybe.map (\( low, high ) -> measureWithin (high - low) segment hand steps)
+        |> Maybe.map (\_ -> measureWithin (Phrasing.tonalityOf key (List.head steps |> Maybe.map (.keySignature >> .fifths) |> Maybe.withDefault 0)) segment hand steps)
 
 
-measureWithin : Int -> Segment -> Hand -> List Step -> HandFit
-measureWithin span segment hand steps =
+measureWithin : Tonality -> Segment -> Hand -> List Step -> HandFit
+measureWithin tonality segment hand steps =
     let
         own =
             List.map (\step -> { step | notes = List.filter (.hand >> (==) hand) step.notes }) steps
     in
-    { span = span
+    { span = rangeOf hand segment |> Maybe.map (\( low, high ) -> high - low) |> Maybe.withDefault 0
     , longestLeap = Segment.longestLeapOf hand steps
     , notesPerMeasure = segment.notesPerMeasure * toFloat (List.length (List.concatMap struck own)) / toFloat (max 1 (List.length (List.concatMap struck steps)))
     , legerLines = DetectPitch.mostLegerLines own
     , isInUsualClef = List.all (isInUsualClef hand) steps
     , distinctPitches = List.concatMap struck own |> List.map .midi |> List.Extra.unique |> List.length
     , repeatedMeasures = repeatedMeasures own
+    , busiestHalfNote = HandTexture.busiestHalfNote [ hand ] steps
+    , shortestValue = HandTexture.shortestValue hand steps
+    , offBeatAlone = HandTexture.offBeatAlone hand steps
+    , movesWhileHolding = HandTexture.movesWhileHolding hand steps
+    , restShare = Phrasing.restShare hand steps
+    , silentDownbeats = Phrasing.silentDownbeats segment.hasPickup hand steps
+    , endsOnChromatic = Phrasing.endsOnChromatic tonality hand steps
+    , endsOnLeadingNote = Phrasing.endsOnLeadingNote tonality hand steps
     }
 
 
@@ -93,12 +105,20 @@ encode hand =
         , ( "isInUsualClef", Encode.bool hand.isInUsualClef )
         , ( "distinctPitches", Encode.int hand.distinctPitches )
         , ( "repeatedMeasures", Encode.int hand.repeatedMeasures )
+        , ( "busiestHalfNote", Encode.int hand.busiestHalfNote )
+        , ( "shortestValue", Encode.float hand.shortestValue )
+        , ( "offBeatAlone", Encode.float hand.offBeatAlone )
+        , ( "movesWhileHolding", Encode.int hand.movesWhileHolding )
+        , ( "restShare", Encode.float hand.restShare )
+        , ( "silentDownbeats", Encode.int hand.silentDownbeats )
+        , ( "endsOnChromatic", Encode.bool hand.endsOnChromatic )
+        , ( "endsOnLeadingNote", Encode.bool hand.endsOnLeadingNote )
         ]
 
 
 decoder : Decoder HandFit
 decoder =
-    Decode.map7 HandFit
+    Decode.map8 HandFit
         (Decode.field "span" Decode.int)
         (Decode.field "longestLeap" Decode.int)
         (Decode.field "notesPerMeasure" Decode.float)
@@ -106,3 +126,16 @@ decoder =
         (Decode.field "isInUsualClef" Decode.bool)
         (Decode.field "distinctPitches" Decode.int)
         (Decode.field "repeatedMeasures" Decode.int)
+        (Decode.field "busiestHalfNote" Decode.int)
+        |> andMap (Decode.field "shortestValue" Decode.float)
+        |> andMap (Decode.field "offBeatAlone" Decode.float)
+        |> andMap (Decode.field "movesWhileHolding" Decode.int)
+        |> andMap (Decode.field "restShare" Decode.float)
+        |> andMap (Decode.field "silentDownbeats" Decode.int)
+        |> andMap (Decode.field "endsOnChromatic" Decode.bool)
+        |> andMap (Decode.field "endsOnLeadingNote" Decode.bool)
+
+
+andMap : Decoder a -> Decoder (a -> b) -> Decoder b
+andMap =
+    Decode.map2 (|>)

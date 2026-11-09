@@ -1,6 +1,7 @@
 module SightReading.PieceIndexTest exposing (suite)
 
 import Expect
+import Fixtures
 import Json.Decode as Decode
 import Json.Encode as Encode
 import Score.Hand exposing (Hand(..))
@@ -14,6 +15,7 @@ import Test exposing (Test, describe, test)
 
 
 {-| Four measures of 4/4 in the major key of the given signature, in the right hand within a fifth.
+Candidates in different keys have different music.
 -}
 candidate : Int -> Int -> List String -> Candidate
 candidate fifths notesPerHand patternIds =
@@ -26,8 +28,10 @@ candidate fifths notesPerHand patternIds =
     , maxNotesLeft = 0
     , tempoBpm = 90
     , handPatternIds = Nothing
-    , rightHand = Just { span = 7, longestLeap = 2, notesPerMeasure = 4, legerLines = 0, isInUsualClef = True, distinctPitches = 5, repeatedMeasures = 0 }
+    , rightHand = Just Fixtures.handFit
     , leftHand = Nothing
+    , busiestHalfNote = 2
+    , fingerprint = fifths
     }
 
 
@@ -62,6 +66,15 @@ crossing given =
             given.segment
     in
     { given | segment = { segment | crossesSection = True } }
+
+
+laterBy : Int -> Candidate -> Candidate
+laterBy measures given =
+    let
+        segment =
+            given.segment
+    in
+    { given | segment = { segment | firstMeasure = segment.firstMeasure + measures, lastMeasure = segment.lastMeasure + measures } }
 
 
 analysisOf : List Candidate -> Analysis
@@ -110,6 +123,18 @@ suite =
                         |> .grade
                         |> Maybe.map .grade
                         |> Expect.equal (Just 2)
+            , test "keeps only the first of candidates with the same music" <|
+                \_ ->
+                    PieceIndex.ofAnalysis (analysisOf [ candidate 0 1 basics, laterBy 8 (candidate 0 1 basics) ])
+                        |> .excerpts
+                        |> List.map .firstMeasure
+                        |> Expect.equal [ 4 ]
+            , test "keeps a candidate whose music an earlier candidate that carries on into another section has" <|
+                \_ ->
+                    PieceIndex.ofAnalysis (analysisOf [ crossing (candidate 0 1 basics), laterBy 8 (candidate 0 1 basics) ])
+                        |> .excerpts
+                        |> List.map .firstMeasure
+                        |> Expect.equal [ 12 ]
             , test "keeps a candidate's measures" <|
                 \_ ->
                     List.head indexed.excerpts
