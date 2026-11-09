@@ -10,6 +10,7 @@ import Score.KeySignature as KeySignature exposing (KeySignature)
 {-| A measure as written. `index` is its position in the score, from 0, and `number` the number printed for it;
 split measures and pickups can share or skip printed numbers, so positions are what identify a measure.
 `start` and `length` are in whole notes, and `length` is the actual length, so a pickup is shorter than its time signature.
+`ending` is the number of the first, second, or later ending the measure lies in, if any.
 -}
 type alias Measure =
     { index : Int
@@ -21,6 +22,7 @@ type alias Measure =
     , barline : Barline
     , startsRepeat : Bool
     , endsRepeat : Bool
+    , ending : Maybe Int
     }
 
 
@@ -84,6 +86,14 @@ decoder =
         (Decode.field "barline" barlineDecoder)
         (Decode.field "startsRepeat" Decode.bool)
         |> Decode.map2 (|>) (Decode.field "endsRepeat" Decode.bool)
+        |> Decode.map2 (|>) endingDecoder
+
+
+{-| Reads the number of the ending a measure lies in, which is missing or null outside any ending.
+-}
+endingDecoder : Decoder (Maybe Int)
+endingDecoder =
+    Decode.oneOf [ Decode.field "ending" (Decode.nullable Decode.int), Decode.succeed Nothing ]
 
 
 timeSignatureDecoder : Decoder TimeSignature

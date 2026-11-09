@@ -1,4 +1,4 @@
-module MeasureFixtures exposing (Bar, Struck, asPickup, bar, chords, measuresOf, stepsOf, transposed, withBarline, withFifths, withRepeatEnd, withRepeatStart, withTime)
+module MeasureFixtures exposing (Bar, Struck, asPickup, bar, chords, measuresOf, stepsOf, transposed, withBarline, withEnding, withFifths, withRepeatEnd, withRepeatStart, withTime)
 
 {-| Builds pieces for tests, in 4/4 unless a measure says otherwise, from written measures, each a list of notes struck on quarter-note beats.
 -}
@@ -58,6 +58,7 @@ measureOf notes =
         , barline = Single
         , startsRepeat = False
         , endsRepeat = False
+        , ending = Nothing
         }
     , notes = notes
     }
@@ -119,6 +120,17 @@ withRepeatEnd given =
             given.measure
     in
     { given | measure = { measure | endsRepeat = True } }
+
+
+{-| Places a measure inside the ending with the given number.
+-}
+withEnding : Int -> Bar -> Bar
+withEnding number given =
+    let
+        measure =
+            given.measure
+    in
+    { given | measure = { measure | ending = Just number } }
 
 
 transposed : Int -> Bar -> Bar
