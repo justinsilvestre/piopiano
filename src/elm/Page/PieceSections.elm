@@ -28,10 +28,10 @@ view session model =
         ( Loaded info, True ) ->
             let
                 sections =
-                    Section.wholePiece model.piece.id info.lastMeasure :: Session.sectionsForPiece model.piece.id session
+                    Section.wholePiece model.piece.id info.firstMeasure info.lastMeasure :: Session.sectionsForPiece model.piece.id session
 
                 whole =
-                    Section.wholePiece model.piece.id info.lastMeasure
+                    Section.wholePiece model.piece.id info.firstMeasure info.lastMeasure
             in
             Html.section [ Attr.class "sections", Attr.id "sections-panel", Attr.attribute "aria-label" "Sections" ]
                 [ Html.div [ Attr.class "sections-header" ]
