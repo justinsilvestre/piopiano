@@ -46,7 +46,7 @@ pieces =
 
 grades : Dict String PieceGrade
 grades =
-    Dict.fromList [ ( "minuet", gradeOnly 2 ), ( "arabesque", gradeOnly 4 ), ( "gymnopédie", { grade = 2, harderPassage = Just { grade = 5, firstMeasure = 8, lastMeasure = 11, patternIds = [] } } ) ]
+    Dict.fromList [ ( "minuet", gradeOnly 2 ), ( "arabesque", gradeOnly 4 ), ( "gymnopédie", { grade = 2, harderPassage = Just { grade = 5, firstMeasure = 8, lastMeasure = 11, reasons = [] } } ) ]
 
 
 gradeOnly : Int -> PieceGrade

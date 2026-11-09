@@ -9,7 +9,7 @@ import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
 import SightReading.Analysis exposing (Analysis, Candidate)
 import SightReading.Pattern as Pattern
-import SightReading.PieceGradeTable as Table
+import SightReading.PieceGradeTable as Table exposing (Reason(..))
 
 
 {-| `grade` is the grade of most of the piece's measures, from 1 to 8, or `beyond` when it is beyond Grade 8.
@@ -21,13 +21,13 @@ type alias PieceGrade =
 
 
 {-| A run of measures, counted from 0, that reaches a grade at least two above the piece's grade,
-with the patterns in it that count for a grade above the piece's.
+with what in it counts for a grade above the piece's: its patterns first, in catalog order, then its measurements.
 -}
 type alias HarderPassage =
     { grade : Int
     , firstMeasure : Int
     , lastMeasure : Int
-    , patternIds : List String
+    , reasons : List Reason
     }
 
 
@@ -74,7 +74,7 @@ ofAnalysis analysis =
 type alias MeasureGrade =
     { measure : Int
     , grade : Int
-    , patternIds : List String
+    , demands : List ( Reason, Int )
     }
 
 
@@ -98,7 +98,7 @@ claimMeasures : ( ( Int, Int ), Candidate ) -> Dict Int MeasureGrade -> Dict Int
 claimMeasures ( ( _, grade ), candidate ) claimed =
     List.range candidate.segment.firstMeasure candidate.segment.lastMeasure
         |> List.filter (\measure -> not (Dict.member measure claimed))
-        |> List.foldl (\measure -> Dict.insert measure { measure = measure, grade = grade, patternIds = candidate.patternIds }) claimed
+        |> List.foldl (\measure -> Dict.insert measure { measure = measure, grade = grade, demands = Table.demands candidate }) claimed
 
 
 {-| The hardest run of consecutive measures at least two grades above the piece's grade: the one reaching the highest grade, and of those the longest.
@@ -136,20 +136,30 @@ passageOf : Int -> List MeasureGrade -> HarderPassage
 passageOf typical run =
     let
         raising =
-            List.concatMap .patternIds run |> List.filter (\id -> Table.ofPattern id > typical)
+            List.concatMap .demands run
+                |> List.filter (\( _, grade ) -> grade > typical)
+                |> List.map Tuple.first
     in
     { grade = List.maximum (List.map .grade run) |> Maybe.withDefault typical
     , firstMeasure = List.head run |> Maybe.map .measure |> Maybe.withDefault 0
     , lastMeasure = List.reverse run |> List.head |> Maybe.map .measure |> Maybe.withDefault 0
-    , patternIds = List.filter (\pattern -> List.member pattern.id raising) Pattern.catalog |> List.map .id
+    , reasons =
+        List.filter (\pattern -> List.member (PatternReason pattern.id) raising) Pattern.catalog
+            |> List.map (.id >> PatternReason)
+            |> (\patterns -> patterns ++ List.filter (\reason -> List.member reason raising) measurementReasons)
     }
+
+
+measurementReasons : List Reason
+measurementReasons =
+    [ FastNotes, WideLeaps, LargeChords, ManySharpsOrFlats, UnusualTimeSignature ]
 
 
 
 -- ENCODING
 
 
-{-| Writes a grade as its number, or, with a harder passage, as a list of the grade, the passage's grade, its first and last measures, and its pattern ids.
+{-| Writes a grade as its number, or, with a harder passage, as a list of the grade, the passage's grade, its first and last measures, and its reasons.
 No grade is written as null.
 -}
 encode : Maybe PieceGrade -> Encode.Value
@@ -160,7 +170,7 @@ encode pieceGrade =
                 Just passage ->
                     Encode.list identity
                         (List.map Encode.int [ grade, passage.grade, passage.firstMeasure, passage.lastMeasure ]
-                            ++ List.map Encode.string passage.patternIds
+                            ++ List.map (Table.reasonId >> Encode.string) passage.reasons
                         )
 
                 Nothing ->
@@ -179,6 +189,6 @@ decoder =
             (Decode.index 1 Decode.int)
             (Decode.index 2 Decode.int)
             (Decode.index 3 Decode.int)
-            (Decode.list (Decode.maybe Decode.string) |> Decode.map (List.filterMap identity))
+            (Decode.list (Decode.maybe Decode.string) |> Decode.map (List.filterMap (Maybe.map Table.reasonFromId)))
         , Decode.null Nothing
         ]

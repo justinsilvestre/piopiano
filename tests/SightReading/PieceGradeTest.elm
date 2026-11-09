@@ -4,6 +4,7 @@ import Expect
 import Json.Decode as Decode
 import SightReading.Analysis exposing (Analysis, Candidate)
 import SightReading.PieceGrade as PieceGrade exposing (PieceGrade)
+import SightReading.PieceGradeTable exposing (Reason(..))
 import Test exposing (Test, describe, test)
 
 
@@ -105,8 +106,40 @@ suite =
             , test "gives the patterns that raise the passage above the piece's grade" <|
                 \_ ->
                     passageOf (tenMeasures [ 6, 7 ] "octave-sign")
-                        |> Maybe.map .patternIds
-                        |> Expect.equal (Just [ "octave-sign" ])
+                        |> Maybe.map .reasons
+                        |> Expect.equal (Just [ PatternReason "octave-sign" ])
+            , test "names fast notes when speed raises the passage" <|
+                \_ ->
+                    List.range 0 9
+                        |> List.map (\measure -> candidate measure measure [ "quarter-notes" ])
+                        |> List.map
+                            (\each ->
+                                if each.segment.firstMeasure >= 8 then
+                                    { each | segment = { firstMeasure = each.segment.firstMeasure, lastMeasure = each.segment.lastMeasure, hasPickup = False, rightRange = Just ( 60, 67 ), leftRange = Nothing, longestLeap = 2, notesPerMeasure = 32, closure = 1 } }
+
+                                else
+                                    each
+                            )
+                        |> analysisOf
+                        |> passageOf
+                        |> Maybe.map .reasons
+                        |> Expect.equal (Just [ FastNotes ])
+            , test "names wide leaps when leaps raise the passage" <|
+                \_ ->
+                    List.range 0 9
+                        |> List.map (\measure -> candidate measure measure [ "quarter-notes" ])
+                        |> List.map
+                            (\each ->
+                                if each.segment.firstMeasure >= 8 then
+                                    { each | segment = { firstMeasure = each.segment.firstMeasure, lastMeasure = each.segment.lastMeasure, hasPickup = False, rightRange = Just ( 36, 67 ), leftRange = Nothing, longestLeap = 24, notesPerMeasure = 4, closure = 1 } }
+
+                                else
+                                    each
+                            )
+                        |> analysisOf
+                        |> passageOf
+                        |> Maybe.map .reasons
+                        |> Expect.equal (Just [ WideLeaps ])
             , test "keeps measures apart as separate passages" <|
                 \_ ->
                     passageOf (tenMeasures [ 2, 6 ] "octave-sign")
@@ -138,7 +171,7 @@ suite =
                 \_ ->
                     let
                         pieceGrade =
-                            { grade = 3, harderPassage = Just { grade = 5, firstMeasure = 16, lastMeasure = 23, patternIds = [ "sixteenth-notes", "triplets" ] } }
+                            { grade = 3, harderPassage = Just { grade = 5, firstMeasure = 16, lastMeasure = 23, reasons = [ PatternReason "sixteenth-notes", PatternReason "triplets", FastNotes ] } }
                     in
                     roundTrip pieceGrade
                         |> Expect.equal (Ok (Just pieceGrade))

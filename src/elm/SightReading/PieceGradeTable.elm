@@ -1,4 +1,4 @@
-module SightReading.PieceGradeTable exposing (Entry, beyond, entries, ofCandidate, ofPattern)
+module SightReading.PieceGradeTable exposing (Entry, Reason(..), beyond, demands, entries, ofCandidate, ofPattern, reasonFromId, reasonId)
 
 {-| The grade each pattern and measurement counts for in pieces, following what ABRSM and Henle repertoire at each grade typically contains.
 
@@ -20,6 +20,17 @@ beyond =
     9
 
 
+{-| What can make a passage count for a higher grade: one of its patterns, or one of its measurements.
+-}
+type Reason
+    = PatternReason String
+    | FastNotes
+    | WideLeaps
+    | LargeChords
+    | ManySharpsOrFlats
+    | UnusualTimeSignature
+
+
 {-| A candidate's grade: the highest grade its patterns and measurements count for,
 and one more when at least three of them reach that grade, since a passage that combines several demands of its grade is harder than one that has only one.
 -}
@@ -27,7 +38,7 @@ ofCandidate : Candidate -> Int
 ofCandidate candidate =
     let
         grades =
-            demands candidate
+            List.map Tuple.second (demands candidate)
 
         highest =
             List.maximum grades |> Maybe.withDefault 1
@@ -39,13 +50,64 @@ ofCandidate candidate =
         highest
 
 
-demands : Candidate -> List Int
+{-| Everything about a candidate that counts for a grade, each with the grade it counts for.
+-}
+demands : Candidate -> List ( Reason, Int )
 demands candidate =
-    ofChordSize (max candidate.maxNotesRight candidate.maxNotesLeft)
-        :: ofSpeed candidate
-        :: ofLeap candidate.segment.longestLeap
-        :: List.filterMap identity [ ofUnlistedKey candidate.fifths, ofUnlistedTime candidate.timeSignature ]
-        ++ List.map ofPattern candidate.patternIds
+    ( LargeChords, ofChordSize (max candidate.maxNotesRight candidate.maxNotesLeft) )
+        :: ( FastNotes, ofSpeed candidate )
+        :: ( WideLeaps, ofLeap candidate.segment.longestLeap )
+        :: List.filterMap identity
+            [ Maybe.map (Tuple.pair ManySharpsOrFlats) (ofUnlistedKey candidate.fifths)
+            , Maybe.map (Tuple.pair UnusualTimeSignature) (ofUnlistedTime candidate.timeSignature)
+            ]
+        ++ List.map (\id -> ( PatternReason id, ofPattern id )) candidate.patternIds
+
+
+{-| A reason as stored: a pattern's id, or the name of a measurement.
+-}
+reasonId : Reason -> String
+reasonId reason =
+    case reason of
+        PatternReason id ->
+            id
+
+        FastNotes ->
+            "fast-notes"
+
+        WideLeaps ->
+            "wide-leaps"
+
+        LargeChords ->
+            "large-chords"
+
+        ManySharpsOrFlats ->
+            "many-sharps-or-flats"
+
+        UnusualTimeSignature ->
+            "unusual-time-signature"
+
+
+reasonFromId : String -> Reason
+reasonFromId id =
+    case id of
+        "fast-notes" ->
+            FastNotes
+
+        "wide-leaps" ->
+            WideLeaps
+
+        "large-chords" ->
+            LargeChords
+
+        "many-sharps-or-flats" ->
+            ManySharpsOrFlats
+
+        "unusual-time-signature" ->
+            UnusualTimeSignature
+
+        _ ->
+            PatternReason id
 
 
 {-| The grade a pattern counts for in pieces; an unknown pattern counts as beyond the grades.

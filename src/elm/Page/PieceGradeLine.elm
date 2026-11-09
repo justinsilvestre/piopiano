@@ -10,6 +10,7 @@ import Score.Measure exposing (Measure)
 import Session exposing (Session)
 import SightReading.Pattern as Pattern
 import SightReading.PieceGrade as PieceGrade exposing (HarderPassage)
+import SightReading.PieceGradeTable exposing (Reason(..))
 
 
 {-| Shows the grade of the piece with the given id, if it is known. Measures are named by their printed numbers once the score's measures are known.
@@ -37,21 +38,43 @@ passageText measures harderPassage =
                 ++ String.fromInt (numberOf measures passage.lastMeasure)
                 ++ " reach "
                 ++ PieceGrade.label passage.grade
-                ++ reasons passage.patternIds
+                ++ reasons passage.reasons
                 ++ "."
 
         Nothing ->
             ""
 
 
-reasons : List String -> String
-reasons patternIds =
-    case List.filterMap Pattern.byId patternIds of
+reasons : List Reason -> String
+reasons given =
+    case List.filterMap reasonText given of
         [] ->
             ""
 
-        patterns ->
-            ": " ++ String.join ", " (List.map (.name >> String.toLower) patterns)
+        texts ->
+            ": " ++ String.join ", " texts
+
+
+reasonText : Reason -> Maybe String
+reasonText reason =
+    case reason of
+        PatternReason id ->
+            Pattern.byId id |> Maybe.map (.name >> String.toLower)
+
+        FastNotes ->
+            Just "fast notes"
+
+        WideLeaps ->
+            Just "wide leaps"
+
+        LargeChords ->
+            Just "large chords"
+
+        ManySharpsOrFlats ->
+            Just "many sharps or flats"
+
+        UnusualTimeSignature ->
+            Just "an unusual time signature"
 
 
 numberOf : List Measure -> Int -> Int
