@@ -2,6 +2,7 @@ import {
   removeCutTimeSymbols,
   writeAttributesInEffect,
 } from "./excerpt-attributes";
+import { removeColors } from "./excerpt-colors";
 import { keepOneHand, shiftOctaves } from "./excerpt-hands";
 import { removeOrnaments } from "./excerpt-ornaments";
 import { markPickup } from "./excerpt-pickup";
@@ -47,7 +48,7 @@ const SCORE_HEADER_SELECTORS = [
 /**
  * Builds a `score-partwise` document holding only the piano part and only the requested measures, written as a piece of its own:
  * renumbered from 1 (or from 0 after a pickup), with the clefs, key, and time in effect stated at its start,
- * the exercise's tempo as its only tempo, time signatures printed as numbers rather than as cut time,
+ * the exercise's tempo as its only tempo, time signatures printed as numbers rather than as cut time, notes printed in black,
  * and no title, credits, or printed part name.
  * Throws a `RangeError` when the measures are not in the score.
  */
@@ -62,6 +63,7 @@ export function buildExcerpt(
   const measures = cutMeasures(part, excerpt);
   replaceTempos(measures, excerpt.tempoBpm);
   removeCutTimeSymbols(measures);
+  removeColors(measures);
   adaptMeasures(measures, excerpt.adaptations);
   return withDeclaration(new XMLSerializer().serializeToString(doc));
 }
