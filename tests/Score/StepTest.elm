@@ -13,7 +13,8 @@ fullNote : String
 fullNote =
     """{ "midi": 61, "hand": "right", "duration": 0.375, "tiedFromPrevious": false,
          "spelling": { "letter": "D", "alter": -1 }, "voice": 5, "value": "quarter", "dots": 1,
-         "tuplet": 3, "articulations": ["staccato", "fermata"], "ornament": "trill", "octaveShift": -1, "isSpread": true }"""
+         "tuplet": 3, "articulations": ["staccato", "fermata"], "ornament": "trill", "octaveShift": -1, "isSpread": true,
+         "tremolo": "alternating" }"""
 
 
 plainNote : String
@@ -31,7 +32,7 @@ wholeMeasureRest =
 stepJson : String -> String -> String -> String
 stepJson clefs notes rests =
     """[{ "index": 0, "measureIndex": 0, "measureNumber": 1, "timestamp": 0, "measureStart": 0,
-          "beatLength": 0.25, "bpm": 120, "keySignature": { "fifths": 0, "mode": null },
+          "beatLength": 0.25, "bpm": 120, "marksTempoChange": true, "keySignature": { "fifths": 0, "mode": null },
           "timeSignature": { "beats": 3, "beatType": 4 }, "clefs": """
         ++ clefs
         ++ """, "notes": ["""
@@ -131,6 +132,8 @@ listDecoderTests =
                         |> Decode.decodeString Step.listDecoder
                         |> Result.map (List.map (.clefs >> .upper))
                         |> Expect.equal (Ok [ OtherClef ])
+            , test "reads a marked tempo change" <|
+                \_ -> Expect.equal (Just True) (Maybe.map .marksTempoChange decodedStep)
             , test "reads the rests" <|
                 \_ ->
                     Expect.equal
@@ -158,6 +161,8 @@ listDecoderTests =
                 \_ -> Expect.equal (Just -1) (Maybe.map .octaveShift firstNote)
             , test "reads the spread marking" <|
                 \_ -> Expect.equal (Just True) (Maybe.map .isSpread firstNote)
+            , test "reads the tremolo" <|
+                \_ -> Expect.equal (Just (Just Step.Alternating)) (Maybe.map .tremolo firstNote)
             , test "reads the ornament" <|
                 \_ -> Expect.equal (Just (Just Trill)) (Maybe.map .ornament firstNote)
             ]
@@ -170,6 +175,8 @@ listDecoderTests =
                 \_ -> Expect.equal (Just OtherValue) (Maybe.map .value secondNote)
             , test "drops unknown articulations" <|
                 \_ -> Expect.equal (Just []) (Maybe.map .articulations secondNote)
+            , test "reads an absent tremolo as none" <|
+                \_ -> Expect.equal (Just Nothing) (Maybe.map .tremolo secondNote)
             , test "reads an unknown ornament as none" <|
                 \_ -> Expect.equal (Just Nothing) (Maybe.map .ornament secondNote)
             , test "reads a null ornament as none" <|
