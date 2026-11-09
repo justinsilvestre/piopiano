@@ -212,15 +212,24 @@ fillWant rules want ( chosen, seed ) =
 bestFor : Rules -> List Slot -> Try -> Maybe ( Try, ( Option, List Option ) )
 bestFor rules chosen try =
     let
+        accepts =
+            try.accepts chosen
+
+        allows =
+            rules.allows chosen
+
+        rank =
+            rules.rank chosen
+
         ranked =
             rules.optionsAt try.level
-                |> List.filter (\option -> try.accepts chosen option && rules.allows chosen option)
-                |> List.map (\option -> ( rules.rank chosen option, option ))
+                |> List.filter (\option -> accepts option && allows option)
+                |> List.map (\option -> ( rank option, option ))
 
         lowest =
-            List.minimum (List.map Tuple.first ranked)
+            List.minimum (List.map Tuple.first ranked) |> Maybe.withDefault 0
     in
-    case List.filterMap (\( rank, option ) -> keepIf (Just rank == lowest) option) ranked of
+    case List.filterMap (\( each, option ) -> keepIf (each == lowest) option) ranked of
         first :: others ->
             Just ( try, ( first, others ) )
 
@@ -281,19 +290,39 @@ dailyRules context =
         ownWanted =
             min 2 (List.length (List.filter (\option -> not option.source.isBuiltIn) (optionsAt context.sightReading.level)))
 
-        previous chosen =
-            Maybe.map .source (List.Extra.last chosen)
+        previousPiece chosen =
+            List.Extra.last chosen |> Maybe.map (.source >> .pieceId) |> Maybe.withDefault ""
+
+        previousComposer chosen =
+            List.Extra.last chosen |> Maybe.map (.source >> .composer)
 
         ownCount chosen =
             List.length (List.filter (\slot -> not slot.source.isBuiltIn) chosen)
     in
     { context = context
     , optionsAt = optionsAt
-    , allows = \chosen option -> isNewSegment chosen option && Maybe.map .pieceId (previous chosen) /= Just option.source.pieceId
+    , allows =
+        \chosen ->
+            let
+                previous =
+                    previousPiece chosen
+            in
+            \option -> isNewSegment chosen option && previous /= option.source.pieceId
     , rank =
-        \chosen option ->
-            (2 * boolToInt (option.source.isBuiltIn && ownCount chosen < ownWanted))
-                + boolToInt (Maybe.map .composer (previous chosen) == Just option.source.composer)
+        \chosen ->
+            let
+                prefersOwn =
+                    ownCount chosen < ownWanted
+
+                isPreviousComposer =
+                    case previousComposer chosen of
+                        Just composer ->
+                            \option -> option.source.composer == composer
+
+                        Nothing ->
+                            always False
+            in
+            \option -> (2 * boolToInt (option.source.isBuiltIn && prefersOwn)) + boolToInt (isPreviousComposer option)
     }
 
 
