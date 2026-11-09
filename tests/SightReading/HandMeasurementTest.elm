@@ -71,4 +71,4 @@ measured hand bars =
     in
     Segment.candidates [ 4 ] measures steps
         |> List.head
-        |> Maybe.andThen (\segment -> HandMeasurement.measure segment hand steps)
+        |> Maybe.andThen (\segment -> HandMeasurement.measure segment Nothing hand steps)

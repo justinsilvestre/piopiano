@@ -11,7 +11,9 @@ import Score.Key as Key exposing (ChosenKey(..), Key)
 import Score.KeyFinding as KeyFinding
 import Score.Measure as Measure exposing (Measure, TimeSignature)
 import Score.Step exposing (Step)
+import SightReading.Fingerprint as Fingerprint
 import SightReading.HandMeasurement as HandMeasurement
+import SightReading.HandTexture as HandTexture
 import SightReading.Level as Level exposing (HandFit)
 import SightReading.Segment as Segment exposing (Segment)
 
@@ -29,6 +31,8 @@ and `maxNotesRight` and `maxNotesLeft` the most notes each hand holds down at on
 `rightHand` and `leftHand` measure each hand's part, and are nothing for a hand that does not play.
 `handPatternIds` are the ids of the patterns in each hand's part alone, worked out only for candidates
 that both hands play and that are short enough to be read with one hand at Levels 1 and 2.
+`busiestHalfNote` is the most times both hands strike within any half note's length, each hand's strike counting once,
+and `fingerprint` identifies its music whatever its key, so that a passage the piece repeats is offered once.
 -}
 type alias Candidate =
     { segment : Segment
@@ -42,6 +46,8 @@ type alias Candidate =
     , handPatternIds : Maybe HandPatternIds
     , rightHand : Maybe HandFit
     , leftHand : Maybe HandFit
+    , busiestHalfNote : Int
+    , fingerprint : Int
     }
 
 
@@ -178,6 +184,8 @@ fit candidate =
     , maxNotesPerHand = max candidate.maxNotesRight candidate.maxNotesLeft
     , tempoBpm = candidate.tempoBpm
     , hands = List.filterMap identity [ candidate.rightHand, candidate.leftHand ]
+    , busiestHalfNote = candidate.busiestHalfNote
+    , closure = candidate.segment.closure
     }
 
 
@@ -196,18 +204,23 @@ describe detectPatterns segment steps =
         first =
             List.head steps
 
+        key =
+            KeyFinding.ofSteps steps
+
         candidate =
             { segment = segment
             , patternIds = detectPatterns steps
             , timeSignature = first |> Maybe.map .timeSignature |> Maybe.withDefault { beats = 4, beatType = 4 }
             , fifths = first |> Maybe.map (.keySignature >> .fifths) |> Maybe.withDefault 0
-            , key = KeyFinding.ofSteps steps
+            , key = key
             , maxNotesRight = mostHeldTogether RightHand steps
             , maxNotesLeft = mostHeldTogether LeftHand steps
             , tempoBpm = first |> Maybe.map (.bpm >> round) |> Maybe.withDefault 0
             , handPatternIds = Nothing
-            , rightHand = HandMeasurement.measure segment RightHand steps
-            , leftHand = HandMeasurement.measure segment LeftHand steps
+            , rightHand = HandMeasurement.measure segment key RightHand steps
+            , leftHand = HandMeasurement.measure segment key LeftHand steps
+            , busiestHalfNote = HandTexture.busiestHalfNote [ RightHand, LeftHand ] steps
+            , fingerprint = Fingerprint.ofSteps steps
             }
     in
     if segment.rightRange /= Nothing && segment.leftRange /= Nothing && Level.fitsShape 2 (fit candidate) then
@@ -275,6 +288,8 @@ encodeCandidate candidate =
         , ( "handPatternIds", candidate.handPatternIds |> Maybe.map encodeHandPatternIds |> Maybe.withDefault Encode.null )
         , ( "rightHand", encodeHand candidate.rightHand )
         , ( "leftHand", encodeHand candidate.leftHand )
+        , ( "busiestHalfNote", Encode.int candidate.busiestHalfNote )
+        , ( "fingerprint", Encode.int candidate.fingerprint )
         ]
 
 
@@ -300,7 +315,7 @@ decoder =
 -}
 candidateDecoder : Decoder Candidate
 candidateDecoder =
-    Decode.map4 (\partial handPatternIds rightHand leftHand -> partial handPatternIds rightHand leftHand)
+    Decode.map6 (\partial handPatternIds rightHand leftHand peak fingerprint -> partial handPatternIds rightHand leftHand peak fingerprint)
         (Decode.map8 Candidate
             (Decode.field "segment" Segment.decoder)
             (Decode.field "patternIds" (Decode.list Decode.string))
@@ -314,6 +329,8 @@ candidateDecoder =
         (orDefault "handPatternIds" (Decode.nullable handPatternIdsDecoder) Nothing)
         (orDefault "rightHand" (Decode.nullable HandMeasurement.decoder) Nothing)
         (orDefault "leftHand" (Decode.nullable HandMeasurement.decoder) Nothing)
+        (orDefault "busiestHalfNote" Decode.int 0)
+        (orDefault "fingerprint" Decode.int 0)
 
 
 handPatternIdsDecoder : Decoder HandPatternIds

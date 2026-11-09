@@ -285,7 +285,8 @@ idsOf hand ids =
             ids.left
 
 
-{-| The candidate with only one hand's measurements. The segment's leap and notes per measure become the hand's, since a piece grade is worked out from them.
+{-| The candidate with only one hand's measurements. The segment's leap and notes per measure become the hand's, since a piece grade is worked out from them,
+and so does the busiest stretch.
 -}
 keepNotesOf : Hand -> Candidate -> Candidate
 keepNotesOf hand candidate =
@@ -299,5 +300,5 @@ keepNotesOf hand candidate =
                     ( { candidate | maxNotesRight = 0, rightHand = Nothing }, candidate.leftHand )
     in
     measured
-        |> Maybe.map (\each -> { kept | segment = withHandPace each candidate.segment })
+        |> Maybe.map (\each -> { kept | segment = withHandPace each candidate.segment, busiestHalfNote = each.busiestHalfNote })
         |> Maybe.withDefault kept

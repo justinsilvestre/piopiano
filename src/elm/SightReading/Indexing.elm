@@ -53,7 +53,7 @@ continue detectPatterns indexing =
                     Unfinished (Analysing next)
 
                 Analysis.Finished analysis ->
-                    Unfinished (Fitting { analysis = analysis, remaining = analysis.candidates, fitted = [] })
+                    Unfinished (Fitting { analysis = analysis, remaining = PieceIndex.candidatesToFit analysis, fitted = [] })
 
         Fitting fitting ->
             case fitting.remaining of

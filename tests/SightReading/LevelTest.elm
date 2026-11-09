@@ -1,6 +1,7 @@
 module SightReading.LevelTest exposing (suite)
 
 import Expect
+import Fixtures
 import List.Extra
 import Score.KeySignature exposing (Mode(..))
 import SightReading.Level as Level exposing (Fit, HandFit)
@@ -14,6 +15,8 @@ suite =
         , fitTests
         , tempoTests
         , limitTests
+        , densityTests
+        , plainHandsTests
         , test "description gives each level its own line" <|
             \_ ->
                 List.range 1 Level.count
@@ -132,14 +135,14 @@ fitTests =
 
 plain : Fit
 plain =
-    { measures = 4, timeSignature = { beats = 4, beatType = 4 }, fifths = 0, mode = Nothing, maxNotesPerHand = 1, tempoBpm = 72, hands = [ tune ] }
+    { measures = 4, timeSignature = { beats = 4, beatType = 4 }, fifths = 0, mode = Nothing, maxNotesPerHand = 1, tempoBpm = 72, hands = [ tune ], busiestHalfNote = 4, closure = 0.1 }
 
 
 {-| A hand playing quarter notes within a fifth.
 -}
 tune : HandFit
 tune =
-    { span = 7, longestLeap = 4, notesPerMeasure = 4, legerLines = 0, isInUsualClef = True, distinctPitches = 5, repeatedMeasures = 0 }
+    Fixtures.handFit
 
 
 inThreeEight : Fit
@@ -228,4 +231,92 @@ limitTests =
             \_ ->
                 Level.fits 2 [] { plain | hands = [ tune, { tune | distinctPitches = 3, repeatedMeasures = 3 } ] }
                     |> Expect.equal True
+        ]
+
+
+densityTests : Test
+densityTests =
+    describe "fits, for the busiest stretch and the quickest notes,"
+        [ test "refuses a hand that strikes eight times within a half note at Level 3's fastest tempo" <|
+            \_ ->
+                Level.fits 3 [] { plain | tempoBpm = 88, hands = [ { tune | busiestHalfNote = 8 } ] }
+                    |> Expect.equal False
+        , test "takes a hand that strikes eight times within a half note at a slow written tempo" <|
+            \_ ->
+                Level.fits 3 [] { plain | tempoBpm = 60, hands = [ { tune | busiestHalfNote = 8 } ] }
+                    |> Expect.equal True
+        , test "refuses both hands striking twelve times within a half note at Level 3" <|
+            \_ ->
+                Level.fits 3 [] { plain | tempoBpm = 72, busiestHalfNote = 12, hands = [ tune, tune ] }
+                    |> Expect.equal False
+        , test "refuses sixteenth notes at Level 2" <|
+            \_ ->
+                Level.fits 2 [] { plain | hands = [ { tune | shortestValue = 0.0625 } ] }
+                    |> Expect.equal False
+        , test "takes sixteenth notes at Level 3" <|
+            \_ ->
+                Level.fits 3 [] { plain | hands = [ { tune | shortestValue = 0.0625 } ] }
+                    |> Expect.equal True
+        , test "refuses thirty-second notes at Level 7" <|
+            \_ ->
+                Level.fits 7 [] { plain | measures = 16, hands = [ { tune | shortestValue = 0.03125 } ] }
+                    |> Expect.equal False
+        , test "takes thirty-second notes at Level 8" <|
+            \_ ->
+                Level.fits 8 [] { plain | measures = 20, hands = [ { tune | shortestValue = 0.03125 } ] }
+                    |> Expect.equal True
+        ]
+
+
+plainHandsTests : Test
+plainHandsTests =
+    describe "fits, for plain hands,"
+        [ test "refuses hands that take turns off the beat at Level 3" <|
+            \_ ->
+                Level.fits 3 [] { plain | hands = [ { tune | offBeatAlone = 0.8 }, tune ] }
+                    |> Expect.equal False
+        , test "takes one hand whose notes fall off the beat at Level 3" <|
+            \_ ->
+                Level.fits 3 [] { plain | hands = [ { tune | offBeatAlone = 0.8 } ] }
+                    |> Expect.equal True
+        , test "refuses a hand that holds a note while it moves on at Level 3" <|
+            \_ ->
+                Level.fits 3 [] { plain | hands = [ { tune | movesWhileHolding = 1 } ] }
+                    |> Expect.equal False
+        , test "takes a hand that holds a note while it moves on at Level 4" <|
+            \_ ->
+                Level.fits 4 [] { plain | measures = 8, hands = [ { tune | movesWhileHolding = 1 } ] }
+                    |> Expect.equal True
+        , test "refuses music that rests on two of four downbeats in every hand at Level 1" <|
+            \_ ->
+                Level.fits 1 [] { plain | hands = [ { tune | silentDownbeats = 2 } ] }
+                    |> Expect.equal False
+        , test "takes music that rests on one of four downbeats at Level 1" <|
+            \_ ->
+                Level.fits 1 [] { plain | hands = [ { tune | silentDownbeats = 1 } ] }
+                    |> Expect.equal True
+        , test "takes music in which another hand plays on the downbeats at Level 2" <|
+            \_ ->
+                Level.fits 2 [] { plain | hands = [ { tune | silentDownbeats = 4 }, tune ] }
+                    |> Expect.equal True
+        , test "refuses music that ends on a note from outside the key at Level 1" <|
+            \_ ->
+                Level.fits 1 [] { plain | hands = [ { tune | endsOnChromatic = True } ] }
+                    |> Expect.equal False
+        , test "refuses a lowest hand that ends on the leading note at Level 2" <|
+            \_ ->
+                Level.fits 2 [] { plain | hands = [ tune, { tune | endsOnLeadingNote = True } ] }
+                    |> Expect.equal False
+        , test "takes a lowest hand that ends on the leading note where a phrase ends at Level 2" <|
+            \_ ->
+                Level.fits 2 [] { plain | closure = 0.4, hands = [ tune, { tune | endsOnLeadingNote = True } ] }
+                    |> Expect.equal True
+        , test "takes a tune over a lower hand that ends on the leading note at Level 2" <|
+            \_ ->
+                Level.fits 2 [] { plain | hands = [ { tune | endsOnLeadingNote = True }, tune ] }
+                    |> Expect.equal True
+        , test "refuses a tune that rests for a third of the excerpt" <|
+            \_ ->
+                Level.fits 1 [] { plain | hands = [ { tune | restShare = 0.34 } ] }
+                    |> Expect.equal False
         ]

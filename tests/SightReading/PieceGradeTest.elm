@@ -1,6 +1,7 @@
 module SightReading.PieceGradeTest exposing (suite)
 
 import Expect
+import Fixtures
 import Json.Decode as Decode
 import SightReading.Analysis exposing (Analysis, Candidate)
 import SightReading.PieceGrade as PieceGrade exposing (PieceGrade)
@@ -21,8 +22,10 @@ candidate firstMeasure lastMeasure patternIds =
     , maxNotesLeft = 0
     , tempoBpm = 100
     , handPatternIds = Nothing
-    , rightHand = Just { span = 7, longestLeap = 2, notesPerMeasure = 4, legerLines = 0, isInUsualClef = True, distinctPitches = 5, repeatedMeasures = 0 }
+    , rightHand = Just Fixtures.handFit
     , leftHand = Nothing
+    , busiestHalfNote = 2
+    , fingerprint = 0
     }
 
 

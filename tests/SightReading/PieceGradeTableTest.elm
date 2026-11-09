@@ -1,6 +1,7 @@
 module SightReading.PieceGradeTableTest exposing (suite)
 
 import Expect
+import Fixtures
 import SightReading.Analysis exposing (Candidate)
 import SightReading.Pattern as Pattern
 import SightReading.PieceGradeTable as Table
@@ -20,8 +21,10 @@ plain patternIds =
     , maxNotesLeft = 0
     , tempoBpm = 100
     , handPatternIds = Nothing
-    , rightHand = Just { span = 7, longestLeap = 2, notesPerMeasure = 4, legerLines = 0, isInUsualClef = True, distinctPitches = 5, repeatedMeasures = 0 }
+    , rightHand = Just Fixtures.handFit
     , leftHand = Nothing
+    , busiestHalfNote = 2
+    , fingerprint = 0
     }
 
 

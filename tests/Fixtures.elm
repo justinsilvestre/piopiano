@@ -1,4 +1,4 @@
-module Fixtures exposing (articulated, chord, handRest, inTime, lasting, note, rest, resting, shifted, spread, step, tied, valued, withTempo)
+module Fixtures exposing (articulated, chord, handFit, handRest, inTime, lasting, note, rest, resting, shifted, spread, step, tied, valued, withTempo)
 
 {-| Small builders for steps and notes used across tests.
 Unless a builder says otherwise, steps are in 4/4 under treble and bass clefs,
@@ -9,6 +9,29 @@ import Score.Hand exposing (Hand)
 import Score.KeySignature as KeySignature
 import Score.Notation exposing (Articulation, Clef(..), NoteValue(..), Spelling)
 import Score.Step exposing (Note, Rest, Step)
+import SightReading.Level exposing (HandFit)
+
+
+{-| The measurements of a hand that plays a plain tune of quarter notes within a fifth, sounding on every downbeat and ending on a note of the key.
+-}
+handFit : HandFit
+handFit =
+    { span = 7
+    , longestLeap = 2
+    , notesPerMeasure = 4
+    , legerLines = 0
+    , isInUsualClef = True
+    , distinctPitches = 5
+    , repeatedMeasures = 0
+    , busiestHalfNote = 2
+    , shortestValue = 0.25
+    , offBeatAlone = 0
+    , movesWhileHolding = 0
+    , restShare = 0
+    , silentDownbeats = 0
+    , endsOnChromatic = False
+    , endsOnLeadingNote = False
+    }
 
 
 step : Int -> Float -> List Note -> Step
