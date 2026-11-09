@@ -1,4 +1,4 @@
-module Page.Piece exposing (Activity(..), CursorBox, Effect(..), Model, Msg(..), Practice, RangePick(..), ScoreInfo, ScoreState(..), SectionForm, SuggestionList(..), activeKey, activeRange, activeSectionId, init, onNoteOff, onNoteOn, onPlaybackEnded, onPlaybackPosition, onPlaybackStarted, pieceKey, rangeKey, sectionKeySources, shownRange, update)
+module Page.Piece exposing (Activity(..), CursorBox, Effect(..), Model, Msg(..), Practice, RangePick(..), ScoreInfo, ScoreState(..), SectionForm, SuggestionList(..), activeKeySources, activeRange, activeSectionId, init, onNoteOff, onNoteOn, onPlaybackEnded, onPlaybackPosition, onPlaybackStarted, pieceKey, rangeKey, sectionKeySources, shownRange, update)
 
 {-| The state and behaviour of the score view: listening, practicing, playing, sections, and the cursor.
 The rendering lives in `Page.PieceView`.
@@ -317,29 +317,20 @@ sectionKeySources model section =
         ( section.chosenKey, rangeKey model ( section.startMeasure, section.endMeasure ) )
 
 
-{-| The key shown for what listening and practicing cover: a temporary range, the selected section,
-or the whole piece.
+{-| What the user chose as the key of what listening and practicing cover, if anything, and the key the app
+worked out for it. What they cover is a temporary range, the selected section, or the whole piece.
 -}
-activeKey : Session -> Model -> Maybe Key
-activeKey session model =
+activeKeySources : Session -> Model -> ( Maybe ChosenKey, Maybe Key )
+activeKeySources session model =
     case ( model.temporaryRange, selectedSection session model ) of
         ( Just range, _ ) ->
-            rangeKey model range
+            ( Nothing, rangeKey model range )
 
         ( Nothing, Just section ) ->
-            sectionKey model section
+            sectionKeySources model section
 
         ( Nothing, Nothing ) ->
-            pieceKey model
-
-
-sectionKey : Model -> Section -> Maybe Key
-sectionKey model section =
-    let
-        ( chosen, workedOut ) =
-            sectionKeySources model section
-    in
-    Key.shown chosen workedOut
+            ( model.piece.chosenKey, PieceKeys.ofPiece model.keys )
 
 
 selectedSection : Session -> Model -> Maybe Section
