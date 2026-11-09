@@ -4,6 +4,8 @@ import Expect
 import Fixtures exposing (chord, note, step)
 import MeasureFixtures exposing (asPickup, bar, chords, stepsOf)
 import Score.Hand exposing (Hand(..))
+import Score.Notation exposing (Clef(..))
+import Score.Step exposing (Step)
 import SightReading.Pattern as Pattern exposing (NoteRef)
 import Test exposing (Test, describe, test)
 
@@ -14,6 +16,7 @@ suite =
         [ handsTests
         , chordTests
         , pickupTests
+        , clefTests
         ]
 
 
@@ -69,6 +72,33 @@ pickupTests =
                 Pattern.covers "pickup" (stepsOf [ bar [ ( 0, [ 67 ] ) ], bar [ ( 0, [ 72 ] ) ] ])
                     |> Expect.equal []
         ]
+
+
+clefTests : Test
+clefTests =
+    describe "clef-changes"
+        [ test "covers the notes struck on a staff where its clef changes" <|
+            \_ ->
+                Pattern.covers "clef-changes" [ step 0 0 [ note LeftHand 48 ], inTrebleBelow (step 1 0.25 [ note LeftHand 60 ]) ]
+                    |> Expect.equal [ ref 1 60 ]
+        , test "covers the next notes struck on the staff when its hand rests where the clef changes" <|
+            \_ ->
+                Pattern.covers "clef-changes"
+                    [ step 0 0 [ note LeftHand 48 ]
+                    , inTrebleBelow (step 1 0.25 [ note RightHand 72 ])
+                    , inTrebleBelow (step 2 0.5 [ note LeftHand 60 ])
+                    ]
+                    |> Expect.equal [ ref 2 60 ]
+        , test "covers nothing when the clefs stay the same" <|
+            \_ ->
+                Pattern.covers "clef-changes" [ step 0 0 [ note LeftHand 48 ], step 1 0.25 [ note LeftHand 50 ] ]
+                    |> Expect.equal []
+        ]
+
+
+inTrebleBelow : Step -> Step
+inTrebleBelow given =
+    { given | clefs = { upper = Treble, lower = Treble } }
 
 
 ref : Int -> Int -> NoteRef

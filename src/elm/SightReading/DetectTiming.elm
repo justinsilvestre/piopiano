@@ -33,20 +33,20 @@ isBetweenBeats beat =
     offset > tolerance && offset < 1 - tolerance
 
 
-{-| The notes struck at each step where the tempo differs from the step before,
+{-| The notes struck at each step after the first where the tempo differs from the step before or words such as rit. mark a change,
 or at the next step that strikes any if that step strikes none.
 -}
 tempoChanges : List Step -> List NoteRef
 tempoChanges steps =
     List.map2 Tuple.pair steps (List.drop 1 steps)
-        |> List.filter (\( previous, step ) -> abs (step.bpm - previous.bpm) > bpmTolerance)
+        |> List.filter (\( previous, step ) -> step.marksTempoChange || abs (step.bpm - previous.bpm) > bpmTolerance)
         |> List.concatMap (\( _, step ) -> firstStruckFrom step.index steps)
 
 
 firstStruckFrom : Int -> List Step -> List NoteRef
 firstStruckFrom index steps =
     steps
-        |> List.drop index
+        |> List.filter (\step -> step.index >= index)
         |> List.map (\step -> Detect.struckWhere (always True) [ step ])
         |> List.filter (not << List.isEmpty)
         |> List.head
