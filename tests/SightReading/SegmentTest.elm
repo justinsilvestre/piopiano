@@ -47,8 +47,9 @@ startTests =
                     |> Expect.equal [ ( 0, 3 ), ( 2, 5 ) ]
         , test "at a change of key signature" <|
             \_ ->
-                spans [ 4 ] (List.repeat 2 running ++ List.repeat 4 (withFifths 1 running))
-                    |> Expect.equal [ ( 0, 3 ), ( 2, 5 ) ]
+                spans [ 2 ] (List.repeat 2 running ++ List.repeat 4 (withFifths 1 running))
+                    |> List.member ( 0, 1 )
+                    |> Expect.equal True
         , test "on a four-measure grid when nothing else offers" <|
             \_ ->
                 spans [ 4 ] (List.repeat 9 running)
@@ -109,6 +110,10 @@ restrictionTests =
         [ test "that crosses a change of time signature" <|
             \_ ->
                 spans [ 4 ] (List.repeat 2 running ++ List.repeat 4 threeFour)
+                    |> Expect.equal [ ( 2, 5 ) ]
+        , test "that crosses a change of key signature" <|
+            \_ ->
+                spans [ 4 ] (List.repeat 2 running ++ List.repeat 4 (withFifths 1 running))
                     |> Expect.equal [ ( 2, 5 ) ]
         , test "with a measure in which neither hand plays" <|
             \_ ->

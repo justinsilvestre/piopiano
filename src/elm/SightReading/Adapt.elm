@@ -1,4 +1,4 @@
-module SightReading.Adapt exposing (Fitted, toLevel)
+module SightReading.Adapt exposing (Fitted, inNewKeys, toLevel)
 
 {-| Fits a candidate excerpt to a level, adapting it when the intact excerpt does not fit.
 Adaptations are tried in order of preference: none, then a transposition, then one hand only, then both.
@@ -44,16 +44,60 @@ adaptTo level candidate =
     let
         intact =
             { candidate = candidate, adaptations = [] }
-
-        transposed =
-            transpositions level intact
-
-        oneHanded =
-            List.concatMap (oneHand level) (intact :: transposed)
     in
-    (intact :: transposed ++ oneHanded)
+    firstFitting level (intact :: transpositions level intact)
+
+
+{-| Further ways of fitting the candidate to the level, each transposed into a key that the level adds, of the candidate's mode.
+They give the level's new keys enough music, which few pieces are written in.
+A key that the first way of fitting already uses is left out.
+-}
+inNewKeys : Int -> Candidate -> List Fitted
+inNewKeys level candidate =
+    let
+        firstFifths =
+            toLevel level candidate |> Maybe.map (fifthsAfter candidate)
+    in
+    if firstFifths == Nothing then
+        []
+
+    else
+        let
+            intact =
+                { candidate = candidate, adaptations = [] }
+        in
+        Level.newKeys level
+            |> List.filter (\( fifths, keyMode ) -> keyMode == modeOf candidate && Just fifths /= firstFifths)
+            |> List.filterMap (\( fifths, _ ) -> firstFitting level [ transposeTo intact fifths ])
+
+
+{-| The first of the ways of reading the given versions, each as written or then with one hand, that fits the level.
+-}
+firstFitting : Int -> List Adapted -> Maybe Fitted
+firstFitting level versions =
+    (versions ++ List.concatMap (oneHand level) versions)
         |> List.Extra.find (\each -> Level.fits level each.candidate.patternIds (Analysis.fit each.candidate))
         |> Maybe.map (\each -> { adaptations = each.adaptations, patternIds = each.candidate.patternIds })
+
+
+fifthsAfter : Candidate -> Fitted -> Int
+fifthsAfter candidate fitted =
+    List.foldl
+        (\adaptation fifths ->
+            case adaptation of
+                Transposed { targetFifths } ->
+                    targetFifths
+
+                _ ->
+                    fifths
+        )
+        candidate.fifths
+        fitted.adaptations
+
+
+modeOf : Candidate -> Mode
+modeOf candidate =
+    candidate.key |> Maybe.map .mode |> Maybe.withDefault Major
 
 
 type alias Adapted =
@@ -68,7 +112,7 @@ transpositions : Int -> Adapted -> List Adapted
 transpositions level adapted =
     let
         mode =
-            adapted.candidate.key |> Maybe.map .mode |> Maybe.withDefault Major
+            modeOf adapted.candidate
 
         allowed =
             (Level.bounds level).keys
@@ -127,13 +171,20 @@ keySignaturePatterns =
     List.range -7 7 |> List.filterMap Pattern.keySignaturePatternId
 
 
-{-| At Level 1 an excerpt for both hands may be read with one hand, preferring the hand that stays in a five-finger position.
+{-| The highest level at which an excerpt may be read with one hand.
+-}
+oneHandLevels : Int
+oneHandLevels =
+    2
+
+
+{-| At Levels 1 and 2 an excerpt for both hands may be read with one hand, preferring the hand that stays in a five-finger position.
 The hand's part keeps only the patterns found in it alone.
 -}
 oneHand : Int -> Adapted -> List Adapted
 oneHand level adapted =
-    case ( level, adapted.candidate.segment.rightRange, adapted.candidate.segment.leftRange ) of
-        ( 1, Just right, Just left ) ->
+    case ( level <= oneHandLevels, adapted.candidate.segment.rightRange, adapted.candidate.segment.leftRange ) of
+        ( True, Just right, Just left ) ->
             [ ( RightHand, right ), ( LeftHand, left ) ]
                 |> List.sortBy (\( _, range ) -> boolToInt (span range > fifth))
                 |> List.filterMap (\( hand, _ ) -> keepHand hand adapted)

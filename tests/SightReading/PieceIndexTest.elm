@@ -48,6 +48,11 @@ bothHands right left =
     { rightOnly | segment = { segment | leftRange = Just ( 48, 55 ) }, maxNotesLeft = 1, handPatternIds = Just { right = right, left = left } }
 
 
+withWholePatterns : List String -> Candidate -> Candidate
+withWholePatterns patternIds given =
+    { given | patternIds = patternIds }
+
+
 analysisOf : List Candidate -> Analysis
 analysisOf candidates =
     { pieceId = "piece", analyserVersion = Analysis.version, candidates = candidates }
@@ -56,6 +61,11 @@ analysisOf candidates =
 indexed : PieceIndex
 indexed =
     PieceIndex.ofAnalysis (analysisOf [ candidate 0 1 basics, candidate 2 1 [ "key-two-sharps", "time-4-4", "quarter-notes" ] ])
+
+
+fitsAt : Int -> PieceIndex -> List PieceIndex.Fit
+fitsAt level pieceIndex =
+    pieceIndex.excerpts |> List.concatMap .fits |> List.filter (\fit -> fit.level == level)
 
 
 firstFitAt : Int -> PieceIndex -> Maybe PieceIndex.Fit
@@ -106,11 +116,37 @@ suite =
                         |> firstFitAt 1
                         |> Maybe.map .adaptations
                         |> Expect.equal (Just [ OneHand LeftHand ])
+            , test "keeps one hand at Level 2 when the other hand's part does not fit" <|
+                \_ ->
+                    PieceIndex.ofAnalysis (analysisOf [ withWholePatterns (basics ++ [ "hands-together", "leaps-beyond-a-fifth" ]) (bothHands (basics ++ [ "five-finger-position" ]) (basics ++ [ "leaps-beyond-a-fifth" ])) ])
+                        |> firstFitAt 2
+                        |> Maybe.map .adaptations
+                        |> Expect.equal (Just [ OneHand RightHand ])
             , test "does not fit a candidate to Level 1 with one hand when its hands' patterns are not known" <|
                 \_ ->
                     PieceIndex.ofAnalysis (analysisOf [ bothHands [] [] |> (\each -> { each | handPatternIds = Nothing }) ])
                         |> firstFitAt 1
                         |> Expect.equal Nothing
+            , test "also fits a candidate to a level transposed into a key the level adds" <|
+                \_ ->
+                    PieceIndex.ofAnalysis (analysisOf [ candidate 0 1 basics ])
+                        |> fitsAt 2
+                        |> List.map .adaptations
+                        |> List.member [ Transposed { semitones = 2, targetFifths = 2 } ]
+                        |> Expect.equal True
+            , test "keeps the candidate's first way of fitting a level first" <|
+                \_ ->
+                    PieceIndex.ofAnalysis (analysisOf [ candidate 0 1 basics ])
+                        |> fitsAt 2
+                        |> List.head
+                        |> Maybe.map .adaptations
+                        |> Expect.equal (Just [])
+            , test "does not transpose a major candidate into a minor key the level adds" <|
+                \_ ->
+                    PieceIndex.ofAnalysis (analysisOf [ candidate 0 1 basics ])
+                        |> fitsAt 2
+                        |> List.length
+                        |> Expect.equal 2
             , test "records the transposition that fits a candidate to Level 1" <|
                 \_ ->
                     PieceIndex.ofAnalysis (analysisOf [ candidate 2 1 [ "key-two-sharps", "time-4-4" ] ])

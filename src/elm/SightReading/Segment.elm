@@ -230,10 +230,14 @@ segmentAt piece start length =
             |> Maybe.map (\strength -> describe covered hasPickup (closureOf strength covered))
 
 
+{-| Whether every measure has notes and the time and key signatures stay the same throughout.
+A change of key would make a transposed excerpt's later key signatures wrong.
+-}
 isPlayable : List Written -> Bool
 isPlayable covered =
     List.all hasNotes covered
         && (List.map (.measure >> .timeSignature) covered |> List.Extra.unique |> List.length |> (==) 1)
+        && (List.map (.measure >> .keySignature >> .fifths) covered |> List.Extra.unique |> List.length |> (==) 1)
 
 
 {-| How strongly the measure at a position closes a phrase, from the strongest reason that applies, or nothing when none does.

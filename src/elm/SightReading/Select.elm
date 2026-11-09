@@ -1,4 +1,4 @@
-module SightReading.Select exposing (Context, Role(..), Slot, Source, dailySet, extraExercise, forPattern, levelCheck, remainingToday, rolePatternId)
+module SightReading.Select exposing (Context, Role(..), Slot, Source, dailySet, extraExercise, forPattern, levelCheck, patternsInReach, remainingToday, rolePatternId)
 
 {-| Chooses sight-reading exercises from the exercise index of every available piece:
 today's set, one more exercise, an exercise for one pattern, and the level check.
@@ -37,6 +37,14 @@ unmetDays =
 levelCheckLength : Int
 levelCheckLength =
     3
+
+
+{-| The fewest segments of the available pieces that must contain a pattern for it to be introduced.
+With fewer, the user could not meet it in enough exercises to read it well.
+-}
+fewestSegmentsInReach : Int
+fewestSegmentsInReach =
+    5
 
 
 {-| What selection needs to know about a piece that exercises can be drawn from.
@@ -134,6 +142,29 @@ levelCheck context =
         (List.repeat levelCheckLength { tries = [ { level = context.sightReading.level, accepts = \_ _ -> True, roleFor = always Check } ], fallsBackToMixed = False })
 
 
+{-| The patterns the user's level introduces that enough segments of the available pieces contain, in catalog order.
+Only these are introduced in stretch exercises and must be read well to unlock the level check.
+-}
+patternsInReach : Context -> List String
+patternsInReach context =
+    let
+        options =
+            optionsByLevel context (always False) context.sightReading.level
+    in
+    Level.patternIds context.sightReading.level
+        |> List.filter (\id -> segmentCount (List.filter (\option -> PatternSet.member id option.entry.patterns) options) >= fewestSegmentsInReach)
+
+
+{-| How many distinct segments the options come from, counting the ways of fitting one segment once.
+-}
+segmentCount : List Option -> Int
+segmentCount options =
+    options
+        |> List.map (\option -> ( option.entry.pieceId, option.entry.firstMeasure, option.entry.lastMeasure ))
+        |> List.Extra.unique
+        |> List.length
+
+
 {-| How many counted exercises are left to reach today's goal.
 -}
 remainingToday : Context -> Int
@@ -218,8 +249,8 @@ bestFor rules chosen try =
         allows =
             rules.allows chosen
 
-        rank =
-            rules.rank chosen
+        rank option =
+            rules.rank chosen option + alternativeRank option
 
         ranked =
             rules.optionsAt try.level
@@ -235,6 +266,18 @@ bestFor rules chosen try =
 
         [] ->
             Nothing
+
+
+{-| Ranks a further way of fitting an excerpt, such as one transposed into another key, below every preferred way,
+so that it is chosen only when no excerpt as it is preferred would do.
+-}
+alternativeRank : Option -> Int
+alternativeRank option =
+    if option.entry.isAlternative then
+        100
+
+    else
+        0
 
 
 keepIf : Bool -> a -> Maybe a
@@ -483,6 +526,9 @@ pictureOf context =
         levelIds =
             Level.patternIds level
 
+        inReach =
+            patternsInReach context
+
         standings =
             List.range 1 level
                 |> List.concatMap Level.patternIds
@@ -496,8 +542,8 @@ pictureOf context =
             isSecureAt level (Just pattern.level) (standingOf pattern.id)
     in
     { workedOn = List.filter (\id -> standingOf id == Just BeingWorkedOn) levelIds
-    , next = Standing.nextToIntroduce levelIds context.exercises context.attempts
-    , isAnyComingUp = List.any (\id -> standingOf id == Just ComingUp) levelIds
+    , next = Standing.nextToIntroduce inReach context.exercises context.attempts
+    , isAnyComingUp = List.any (\id -> standingOf id == Just ComingUp) inReach
     , secure = Pattern.catalog |> List.filter isSecure |> List.map .id |> PatternSet.fromIds
     , met = Pattern.catalog |> List.filter (\pattern -> isSecure pattern || standingOf pattern.id == Just BeingWorkedOn) |> List.map .id |> PatternSet.fromIds
     }

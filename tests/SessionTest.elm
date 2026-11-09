@@ -75,6 +75,7 @@ suite =
                 Session.putDeviceAnalysis (analysisIn 0 "own") empty
                     |> Session.exerciseIndex
                     |> ExerciseIndex.atLevel 1
+                    |> List.filter (not << .isAlternative)
                     |> List.map .pieceId
                     |> Expect.equal [ "own" ]
         , test "isPreparingExercises holds while the built-in pieces' index is being read" <|
