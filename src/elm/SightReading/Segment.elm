@@ -21,6 +21,8 @@ import Score.Step exposing (Note, Step)
 `longestLeap` the largest move in semitones between consecutive notes in one hand,
 and `notesPerMeasure` the number of notes struck per full measure.
 `closure` runs from 0 to 1 and is higher the more self-contained the run sounds.
+`crossesSection` tells that the run carries on past a double bar or repeat sign into another section,
+which makes it no excerpt for an exercise, though it still helps to grade the piece.
 -}
 type alias Segment =
     { firstMeasure : Int
@@ -31,6 +33,7 @@ type alias Segment =
     , longestLeap : Int
     , notesPerMeasure : Float
     , closure : Float
+    , crossesSection : Bool
     }
 
 
@@ -45,6 +48,7 @@ encode segment =
         , ( "longestLeap", Encode.int segment.longestLeap )
         , ( "notesPerMeasure", Encode.float segment.notesPerMeasure )
         , ( "closure", Encode.float segment.closure )
+        , ( "crossesSection", Encode.bool segment.crossesSection )
         ]
 
 
@@ -60,15 +64,18 @@ encodeRange range =
 
 decoder : Decoder Segment
 decoder =
-    Decode.map8 Segment
-        (Decode.field "firstMeasure" Decode.int)
-        (Decode.field "lastMeasure" Decode.int)
-        (Decode.field "hasPickup" Decode.bool)
-        (Decode.field "rightRange" rangeDecoder)
-        (Decode.field "leftRange" rangeDecoder)
-        (Decode.field "longestLeap" Decode.int)
-        (Decode.field "notesPerMeasure" Decode.float)
-        (Decode.field "closure" Decode.float)
+    Decode.map2 (\partial crosses -> partial crosses)
+        (Decode.map8 Segment
+            (Decode.field "firstMeasure" Decode.int)
+            (Decode.field "lastMeasure" Decode.int)
+            (Decode.field "hasPickup" Decode.bool)
+            (Decode.field "rightRange" rangeDecoder)
+            (Decode.field "leftRange" rangeDecoder)
+            (Decode.field "longestLeap" Decode.int)
+            (Decode.field "notesPerMeasure" Decode.float)
+            (Decode.field "closure" Decode.float)
+        )
+        (Decode.maybe (Decode.field "crossesSection" Decode.bool) |> Decode.map (Maybe.withDefault False))
 
 
 rangeDecoder : Decoder (Maybe ( Int, Int ))
@@ -222,12 +229,12 @@ segmentAt piece start length =
         covered =
             Array.slice first (last + 1) piece.measures |> Array.toList
     in
-    if length < 1 || last >= Array.length piece.measures || not (isPlayable covered) || crossesSection piece start last then
+    if length < 1 || last >= Array.length piece.measures || not (isPlayable covered) then
         Nothing
 
     else
         endStrength piece last
-            |> Maybe.map (\strength -> describe covered hasPickup (closureOf strength covered))
+            |> Maybe.map (\strength -> describe covered hasPickup (closureOf strength covered) (crossesSection piece start last))
 
 
 {-| Whether every measure has notes and the time and key signatures stay the same throughout.
@@ -306,8 +313,8 @@ endsOnTonic steps =
         |> Maybe.withDefault False
 
 
-describe : List Written -> Bool -> Float -> Segment
-describe covered hasPickup closure =
+describe : List Written -> Bool -> Float -> Bool -> Segment
+describe covered hasPickup closure crosses =
     let
         steps =
             List.concatMap .steps covered
@@ -323,6 +330,7 @@ describe covered hasPickup closure =
     , longestLeap = max (longestLeapOf RightHand steps) (longestLeapOf LeftHand steps)
     , notesPerMeasure = toFloat (List.length (List.concatMap struckNotes steps)) / fullMeasures covered
     , closure = closure
+    , crossesSection = crosses
     }
 
 

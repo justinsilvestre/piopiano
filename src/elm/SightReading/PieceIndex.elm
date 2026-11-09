@@ -76,16 +76,20 @@ withExcerpts analysis excerpts =
     }
 
 
-{-| The levels a candidate can be fitted to, or nothing when it fits none.
+{-| The levels a candidate can be fitted to, or nothing when it fits none or carries on into another section.
 -}
 excerptOf : Candidate -> Maybe Excerpt
 excerptOf candidate =
-    case List.concatMap (fitsAt candidate) (List.range 1 Level.count) of
-        [] ->
-            Nothing
+    if candidate.segment.crossesSection then
+        Nothing
 
-        fits ->
-            Just { firstMeasure = candidate.segment.firstMeasure, lastMeasure = candidate.segment.lastMeasure, tempoBpm = candidate.tempoBpm, fits = fits }
+    else
+        case List.concatMap (fitsAt candidate) (List.range 1 Level.count) of
+            [] ->
+                Nothing
+
+            fits ->
+                Just { firstMeasure = candidate.segment.firstMeasure, lastMeasure = candidate.segment.lastMeasure, tempoBpm = candidate.tempoBpm, fits = fits }
 
 
 {-| The ways of fitting a candidate to a level, the preferred one first.

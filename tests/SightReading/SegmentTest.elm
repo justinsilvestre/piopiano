@@ -15,10 +15,11 @@ suite =
         , closureTests
         , restrictionTests
         , measurementTests
+        , sectionTests
         , test "cuts a twelve-measure piece into the expected four- and eight-measure candidates" <|
             \_ ->
                 spans [ 4, 8 ] twelveMeasures
-                    |> Expect.equal [ ( 0, 3 ), ( 6, 9 ), ( 8, 11 ) ]
+                    |> Expect.equal [ ( 0, 3 ), ( 0, 7 ), ( 4, 7 ), ( 4, 11 ), ( 6, 9 ), ( 8, 11 ) ]
         ]
 
 
@@ -32,15 +33,15 @@ startTests =
         , test "after a double bar" <|
             \_ ->
                 spans [ 4 ] (replaceAt 1 (withBarline Double running) (List.repeat 6 running))
-                    |> Expect.equal [ ( 2, 5 ) ]
+                    |> Expect.equal [ ( 0, 3 ), ( 2, 5 ) ]
         , test "after the end of a repeat" <|
             \_ ->
                 spans [ 4 ] (replaceAt 1 (withRepeatEnd running) (List.repeat 6 running))
-                    |> Expect.equal [ ( 2, 5 ) ]
+                    |> Expect.equal [ ( 0, 3 ), ( 2, 5 ) ]
         , test "at the start of a repeat" <|
             \_ ->
                 spans [ 4 ] (replaceAt 2 (withRepeatStart running) (List.repeat 6 running))
-                    |> Expect.equal [ ( 2, 5 ) ]
+                    |> Expect.equal [ ( 0, 3 ), ( 2, 5 ) ]
         , test "after long notes in both hands" <|
             \_ ->
                 spans [ 4 ] (replaceAt 1 held (List.repeat 6 running))
@@ -115,18 +116,6 @@ restrictionTests =
             \_ ->
                 spans [ 4 ] (List.repeat 2 running ++ List.repeat 4 (withFifths 1 running))
                     |> Expect.equal [ ( 2, 5 ) ]
-        , test "that carries on past a double bar into the next section" <|
-            \_ ->
-                spans [ 4 ] (replaceAt 3 (withBarline Double running) (List.repeat 8 running))
-                    |> Expect.equal [ ( 0, 3 ), ( 4, 7 ) ]
-        , test "that carries on past a repeat sign into the next section" <|
-            \_ ->
-                spans [ 8 ] (replaceAt 4 (withRepeatStart running) (List.repeat 8 running))
-                    |> Expect.equal []
-        , test "but keeps one whose pickup comes before a repeat sign" <|
-            \_ ->
-                spans [ 4 ] (pickup :: withRepeatStart running :: List.repeat 3 running)
-                    |> Expect.equal [ ( 0, 4 ) ]
         , test "with a measure in which neither hand plays" <|
             \_ ->
                 spans [ 4 ] (replaceAt 1 (bar []) (List.repeat 4 running))
@@ -245,3 +234,29 @@ replaceAt position replacement =
             else
                 given
         )
+
+
+sectionTests : Test
+sectionTests =
+    describe "marks as crossing a section a candidate"
+        [ test "that carries on past a double bar" <|
+            \_ ->
+                candidatesOf [ 8 ] (replaceAt 3 (withBarline Double running) (List.repeat 8 running))
+                    |> List.map .crossesSection
+                    |> Expect.equal [ True ]
+        , test "that carries on past a repeat sign" <|
+            \_ ->
+                candidatesOf [ 8 ] (replaceAt 4 (withRepeatStart running) (List.repeat 8 running))
+                    |> List.map .crossesSection
+                    |> Expect.equal [ True ]
+        , test "but not one that ends at a double bar" <|
+            \_ ->
+                candidatesOf [ 4 ] (replaceAt 3 (withBarline Double running) (List.repeat 8 running))
+                    |> List.map .crossesSection
+                    |> Expect.equal [ False, False ]
+        , test "nor one whose pickup comes before a repeat sign" <|
+            \_ ->
+                candidatesOf [ 4 ] (pickup :: withRepeatStart running :: List.repeat 3 running)
+                    |> List.map .crossesSection
+                    |> Expect.equal [ False ]
+        ]

@@ -11,7 +11,7 @@ import Test exposing (Test, describe, test)
 -}
 plain : List String -> Candidate
 plain patternIds =
-    { segment = { firstMeasure = 0, lastMeasure = 3, hasPickup = False, rightRange = Just ( 60, 67 ), leftRange = Nothing, longestLeap = 2, notesPerMeasure = 4, closure = 1 }
+    { segment = { firstMeasure = 0, lastMeasure = 3, hasPickup = False, rightRange = Just ( 60, 67 ), leftRange = Nothing, longestLeap = 2, notesPerMeasure = 4, closure = 1, crossesSection = False }
     , patternIds = patternIds
     , timeSignature = { beats = 4, beatType = 4 }
     , fifths = 0
