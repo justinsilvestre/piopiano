@@ -16,6 +16,7 @@ async function requestExcerpt(firstMeasure: number, lastMeasure: number) {
     firstMeasure,
     lastMeasure,
     adaptations: [],
+    tempoBpm: 72,
   });
   await new Promise((resolve) => setTimeout(resolve, 0));
   return messages;

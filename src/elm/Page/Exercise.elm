@@ -210,7 +210,7 @@ startNext session model =
             case Session.findPiece slot.source.pieceId session of
                 Just piece ->
                     ( { next | run = Just (ExerciseRun.fresh session.now (Outcome.attemptKind model.request slot.role) id slot) }
-                    , Outgoing.buildExcerpt id piece { firstMeasure = slot.source.candidate.segment.firstMeasure, lastMeasure = slot.source.candidate.segment.lastMeasure, adaptations = slot.adaptations }
+                    , Outgoing.buildExcerpt id piece { firstMeasure = slot.source.candidate.segment.firstMeasure, lastMeasure = slot.source.candidate.segment.lastMeasure, adaptations = slot.adaptations, tempoBpm = slot.tempoBpm }
                     )
 
                 Nothing ->

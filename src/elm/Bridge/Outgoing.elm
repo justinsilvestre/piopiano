@@ -139,10 +139,11 @@ extractScore piece =
     message "score/extract" [ ( "pieceId", Encode.string piece.id ), ( "score", encodeScore piece ) ]
 
 
-{-| Asks for the MusicXML of an excerpt of a piece: the measures at the given written positions, counted from 0 and inclusive, with the adaptations applied.
+{-| Asks for the MusicXML of an excerpt of a piece: the measures at the given written positions, counted from 0 and inclusive, with the adaptations applied
+and the given tempo, in quarter notes per minute, written as its only tempo.
 The answer comes back with the same request id.
 -}
-buildExcerpt : String -> Piece.Piece -> { firstMeasure : Int, lastMeasure : Int, adaptations : List Adaptation } -> Cmd msg
+buildExcerpt : String -> Piece.Piece -> { firstMeasure : Int, lastMeasure : Int, adaptations : List Adaptation, tempoBpm : Int } -> Cmd msg
 buildExcerpt requestId piece excerpt =
     message "excerpt/build"
         [ ( "requestId", Encode.string requestId )
@@ -150,6 +151,7 @@ buildExcerpt requestId piece excerpt =
         , ( "firstMeasure", Encode.int excerpt.firstMeasure )
         , ( "lastMeasure", Encode.int excerpt.lastMeasure )
         , ( "adaptations", Encode.list Exercise.encodeAdaptation excerpt.adaptations )
+        , ( "tempoBpm", Encode.int excerpt.tempoBpm )
         ]
 
 
