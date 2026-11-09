@@ -50,6 +50,12 @@ describe("writeAttributesInEffect", () => {
     ).toBe("F");
   });
 
+  it("writes common time when the source never states a time signature", () => {
+    const { earlier, measure } = lastMeasureOf(keyOfF, "<note/>");
+    writeAttributesInEffect(earlier, measure);
+    expect(measure.querySelector("time")?.textContent).toBe("44");
+  });
+
   it("merges the measure's own leading attributes into one element", () => {
     const { earlier, measure } = lastMeasureOf(opening, keyOfF);
     writeAttributesInEffect(earlier, measure);
@@ -77,8 +83,14 @@ describe("measureLength", () => {
   });
 
   it("gives no length without a time signature", () => {
-    const { earlier, measure } = lastMeasureOf("<note/>");
-    expect(measureLength(writeAttributesInEffect(earlier, measure))).toBeNull();
+    const state = {
+      divisions: 1,
+      key: null,
+      time: null,
+      staves: null,
+      clefs: new Map(),
+    };
+    expect(measureLength(state)).toBeNull();
   });
 });
 

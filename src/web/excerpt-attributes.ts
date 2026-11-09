@@ -13,16 +13,21 @@ const TIMED_ELEMENTS = new Set(["note", "backup", "forward"]);
 /**
  * Writes into a measure a single `<attributes>` element stating everything in effect at its start,
  * including what was set in the `earlier` measures, and returns what it wrote.
+ * When no time signature was ever stated, it writes 4/4, which is what the app assumes when reading such a score.
  */
 export function writeAttributesInEffect(
   earlier: Element[],
   measure: Element,
 ): AttributesInEffect {
   const leading = leadingAttributes(measure);
-  const state = [...earlier.flatMap(allAttributes), ...leading].reduce(
+  const stated = [...earlier.flatMap(allAttributes), ...leading].reduce(
     applyAttributes,
     emptyState(),
   );
+  const state = {
+    ...stated,
+    time: stated.time ?? commonTime(measure.ownerDocument),
+  };
   const written = attributesElement(measure.ownerDocument, state, leading);
   for (const attributes of leading) attributes.remove();
   measure.insertBefore(written, measure.firstChild);
@@ -112,6 +117,15 @@ function attributesElement(
   for (const extra of leading.flatMap((element) => [...element.children]))
     if (!CARRIED_CHILDREN.includes(extra.tagName)) append(extra);
   return attributes;
+}
+
+function commonTime(doc: Document): Element {
+  const time = doc.createElement("time");
+  time.append(
+    textElement(doc, "beats", "4"),
+    textElement(doc, "beat-type", "4"),
+  );
+  return time;
 }
 
 function textElement(doc: Document, name: string, text: string): Element {
