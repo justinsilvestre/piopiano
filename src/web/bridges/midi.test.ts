@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseNoteEvent } from "./midi";
+import type { Device, Incoming, Outgoing } from "../protocol";
+import { createMidiBridge, type MidiBackend, parseNoteEvent } from "./midi";
 
 describe("parseNoteEvent", () => {
   it("reads a note-on with velocity", () => {
@@ -38,5 +39,85 @@ describe("parseNoteEvent", () => {
 
   it("ignores truncated messages", () => {
     expect(parseNoteEvent([0x90])).toBeNull();
+  });
+});
+
+const other = { id: "other", name: "Other" } satisfies Device;
+const piano = { id: "piano", name: "Piano" } satisfies Device;
+
+async function setUpBridge(connected: Device[]) {
+  const emitted: Incoming[] = [];
+  const listening: (string | null)[] = [];
+  let devices = connected;
+  let notifyChange = () => {};
+  let deliverMessage = (_bytes: Uint8Array) => {};
+  const backend = {
+    async start(onChange, onMessage) {
+      notifyChange = onChange;
+      deliverMessage = onMessage;
+    },
+    inputs: () => devices,
+    outputs: () => [],
+    selectInput: (id) => {
+      listening.push(id);
+    },
+    send: () => {},
+  } satisfies MidiBackend;
+  const bridge = createMidiBridge(backend, (message) => emitted.push(message));
+  await Promise.resolve();
+  await Promise.resolve();
+  return {
+    emitted,
+    listening,
+    choose: (id: string) =>
+      bridge.handle({ tag: "midi/selectInput", id } satisfies Outgoing),
+    changeDevices(next: Device[]) {
+      devices = next;
+      notifyChange();
+    },
+    deliverMessage,
+    lastListening: () => listening[listening.length - 1],
+    lastReportedActive() {
+      const states = emitted.filter((message) => message.tag === "midi/state");
+      return states[states.length - 1]?.activeInputId;
+    },
+  };
+}
+
+describe("createMidiBridge", () => {
+  describe("when the preferred input disconnects and reconnects while another stays connected", () => {
+    async function setUpReconnect() {
+      const setup = await setUpBridge([other, piano]);
+      setup.choose("piano");
+      setup.changeDevices([other]);
+      setup.changeDevices([other, piano]);
+      return setup;
+    }
+
+    it("tells the backend to listen to the preferred input again", async () => {
+      const { lastListening } = await setUpReconnect();
+      expect(lastListening()).toBe("piano");
+    });
+
+    it("reports the preferred input as active", async () => {
+      const { lastReportedActive } = await setUpReconnect();
+      expect(lastReportedActive()).toBe("piano");
+    });
+  });
+
+  describe("when devices change", () => {
+    it("reports the input the backend was last told to listen to", async () => {
+      const setup = await setUpBridge([other, piano]);
+      setup.choose("piano");
+      setup.changeDevices([other]);
+      expect(setup.lastReportedActive()).toBe(setup.lastListening());
+    });
+  });
+
+  describe("when it starts", () => {
+    it("tells the backend to listen to the first input", async () => {
+      const { lastListening } = await setUpBridge([other, piano]);
+      expect(lastListening()).toBe("other");
+    });
   });
 });
