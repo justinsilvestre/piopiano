@@ -59,6 +59,12 @@ suite =
                     suggest repeatWithEndings
                         |> List.map .first
                         |> Expect.equal [ 0, 6 ]
+            , test "gives the endings and the start-repeat sign as the reasons for that section" <|
+                \_ ->
+                    suggest repeatWithEndings
+                        |> List.drop 1
+                        |> List.map .reasons
+                        |> Expect.equal [ [ AfterEndings, AtRepeatSign ] ]
             ]
         , test "moves a section that would begin on an ending after a cadence to the measure after the ending" <|
             \_ ->

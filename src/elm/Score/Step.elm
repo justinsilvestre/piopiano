@@ -135,9 +135,7 @@ endAtFurthest furthest lastIndexOfPiece run =
         run
 
     else
-        List.Extra.takeWhileRight (\step -> step.measureNumber /= furthest) run
-            |> List.length
-            |> (\afterFurthest -> List.take (List.length run - afterFurthest) run)
+        List.Extra.dropWhileRight (\step -> step.measureNumber /= furthest) run
 
 
 runRank : Int -> List Step -> ( Int, Int )

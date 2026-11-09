@@ -66,6 +66,9 @@ reasonText number key reason =
         AfterRepeatSign ->
             "Begins after a repeat sign"
 
+        AfterEndings ->
+            "Begins after the repeat's endings"
+
         AtRepeatSign ->
             "Begins at a repeat sign"
 
