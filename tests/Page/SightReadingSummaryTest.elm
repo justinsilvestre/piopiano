@@ -5,6 +5,7 @@ import Page.SightReadingSummary as Summary
 import Score.Hand exposing (Hand(..))
 import SightReading.Exercise exposing (Adaptation(..), Exercise)
 import SightReading.ExerciseAttempt exposing (ExerciseAttempt, Kind(..))
+import SightReading.Standing exposing (Standing(..))
 import Test exposing (Test, describe, test)
 import Time
 
@@ -147,5 +148,16 @@ suite =
                 \_ ->
                     Summary.outcomesSentence [ 1, 0.8 ]
                         |> Expect.equal "In your last 2 exercises with this pattern, you played 90% of its notes right on average."
+            ]
+        , describe "chipOf"
+            [ test "shows a pattern still coming up that too few excerpts contain as not available yet" <|
+                \_ ->
+                    Summary.chipOf False ComingUp |> Expect.equal Summary.NotAvailableYet
+            , test "shows a pattern still coming up that enough excerpts contain as coming up" <|
+                \_ ->
+                    Summary.chipOf True ComingUp |> Expect.equal (Summary.ShowsStanding ComingUp)
+            , test "shows the standing of a pattern already met, however few excerpts contain it" <|
+                \_ ->
+                    Summary.chipOf False BeingWorkedOn |> Expect.equal (Summary.ShowsStanding BeingWorkedOn)
             ]
         ]

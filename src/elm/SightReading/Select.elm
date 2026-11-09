@@ -47,6 +47,15 @@ fewestSegmentsInReach =
     5
 
 
+{-| The patterns of Level 1 that nearly every excerpt at that level contains.
+When choosing exercises they count as read well from the start, as patterns of a lower level do, and are never introduced in a stretch.
+A stretch may contain them even while they are being worked on, so that a new user still meets the other patterns one at a time.
+-}
+startingPatterns : PatternSet
+startingPatterns =
+    PatternSet.fromIds [ "key-no-sharps-or-flats", "time-4-4", "half-notes", "quarter-notes", "five-finger-position" ]
+
+
 {-| What selection needs to know about a piece that exercises can be drawn from.
 -}
 type alias Source =
@@ -113,7 +122,11 @@ A part that cannot be filled is replaced by a mixed exercise, or left out when n
 -}
 dailySet : Context -> Random.Seed -> ( List Slot, Random.Seed )
 dailySet context =
-    choose (dailyRules context) (dailyWants context)
+    let
+        rules =
+            dailyRules context
+    in
+    choose rules (dailyWants context (pictureOf context (rules.optionsAt context.sightReading.level)))
 
 
 {-| One more mixed exercise, from a piece not used today where possible.
@@ -156,13 +169,19 @@ patternsInReach context =
 
 
 {-| How many distinct segments the options come from, counting the ways of fitting one segment once.
+The index lists the ways of fitting one segment next to each other, so a segment is counted where it differs from the option before it.
+This is much faster than collecting the distinct segments.
 -}
 segmentCount : List Option -> Int
 segmentCount options =
-    options
-        |> List.map (\option -> ( option.entry.pieceId, option.entry.firstMeasure, option.entry.lastMeasure ))
-        |> List.Extra.unique
-        |> List.length
+    List.map2 (\previous option -> boolToInt (not (isSameSegment previous option))) options (List.drop 1 options)
+        |> List.sum
+        |> (+) (min 1 (List.length options))
+
+
+isSameSegment : Option -> Option -> Bool
+isSameSegment first second =
+    first.entry.pieceId == second.entry.pieceId && first.entry.firstMeasure == second.entry.firstMeasure && first.entry.lastMeasure == second.entry.lastMeasure
 
 
 {-| How many counted exercises are left to reach today's goal.
@@ -486,12 +505,9 @@ dayOf zone time =
 
 {-| The slots of a daily set, in order: three give a warm-up, a focus, and a stretch; more add a second focus and then mixed slots.
 -}
-dailyWants : Context -> List Want
-dailyWants context =
+dailyWants : Context -> Picture -> List Want
+dailyWants context picture =
     let
-        picture =
-            pictureOf context
-
         goal =
             context.sightReading.dailyGoal
     in
@@ -505,7 +521,8 @@ dailyWants context =
 
 
 {-| What the user's standings say for choosing today's set.
-`workedOn` are the level's patterns being worked on, `secure` the patterns that count as read well, and `met` those read well or being worked on.
+`workedOn` are the level's patterns being worked on, `next` the pattern to introduce, `secure` the patterns that count as read well, `met` those read well or being worked on,
+and `familiar` the patterns a stretch may contain besides the one it introduces.
 A pattern of a level below the user's counts as read well unless it is being worked on, so that a user who starts above Level 1 can still warm up.
 -}
 type alias Picture =
@@ -513,12 +530,16 @@ type alias Picture =
     , next : Maybe String
     , isAnyComingUp : Bool
     , secure : PatternSet
+    , familiar : PatternSet
     , met : PatternSet
     }
 
 
-pictureOf : Context -> Picture
-pictureOf context =
+{-| Works out the picture from the options a stretch could take today.
+Of the patterns still to introduce, the next is the one the most segments among the options would introduce on its own, the first in catalog order on a tie.
+-}
+pictureOf : Context -> List Option -> Picture
+pictureOf context options =
     let
         level =
             context.sightReading.level
@@ -526,8 +547,8 @@ pictureOf context =
         levelIds =
             Level.patternIds level
 
-        inReach =
-            patternsInReach context
+        toIntroduce =
+            List.filter (\id -> not (PatternSet.member id startingPatterns)) (patternsInReach context)
 
         standings =
             List.range 1 level
@@ -539,12 +560,39 @@ pictureOf context =
             Dict.get id standings
 
         isSecure pattern =
-            isSecureAt level (Just pattern.level) (standingOf pattern.id)
+            isSecureAt level (Just (introducedAt pattern)) (standingOf pattern.id)
+
+        introducedAt pattern =
+            if PatternSet.member pattern.id startingPatterns then
+                0
+
+            else
+                pattern.level
+
+        secure =
+            Pattern.catalog |> List.filter isSecure |> List.map .id |> PatternSet.fromIds
+
+        familiar =
+            PatternSet.union secure startingPatterns
+
+        stretchCount id =
+            if standingOf id == Just ComingUp then
+                segmentCount (List.filter (isStretchFor familiar id) options)
+
+            else
+                0
+
+        byStretchCount =
+            toIntroduce
+                |> List.indexedMap (\position id -> ( ( negate (stretchCount id), position ), id ))
+                |> List.sortBy Tuple.first
+                |> List.map Tuple.second
     in
     { workedOn = List.filter (\id -> standingOf id == Just BeingWorkedOn) levelIds
-    , next = Standing.nextToIntroduce inReach context.exercises context.attempts
-    , isAnyComingUp = List.any (\id -> standingOf id == Just ComingUp) inReach
-    , secure = Pattern.catalog |> List.filter isSecure |> List.map .id |> PatternSet.fromIds
+    , next = Standing.nextToIntroduce byStretchCount context.exercises context.attempts
+    , isAnyComingUp = List.any (\id -> standingOf id == Just ComingUp) toIntroduce
+    , secure = secure
+    , familiar = familiar
     , met = Pattern.catalog |> List.filter (\pattern -> isSecure pattern || standingOf pattern.id == Just BeingWorkedOn) |> List.map .id |> PatternSet.fromIds
     }
 
@@ -635,12 +683,12 @@ stretch context picture =
     case picture.next of
         Just next ->
             let
-                nextOnly =
-                    PatternSet.fromIds [ next ]
+                isStretch =
+                    isStretchFor picture.familiar next
             in
             { tries =
                 [ { level = level
-                  , accepts = \_ option -> PatternSet.member next option.entry.patterns && PatternSet.isSubsetOf option.entry.patterns (PatternSet.union nextOnly picture.secure)
+                  , accepts = \_ option -> isStretch option
                   , roleFor = always (Stretch next)
                   }
                 ]
@@ -653,6 +701,17 @@ stretch context picture =
 
             else
                 { tries = List.filter (\_ -> level < Level.count) [ preview (level + 1) ], fallsBackToMixed = False }
+
+
+{-| Whether the option contains the pattern and otherwise only familiar patterns.
+-}
+isStretchFor : PatternSet -> String -> Option -> Bool
+isStretchFor familiar patternId =
+    let
+        allowed =
+            PatternSet.union (PatternSet.fromIds [ patternId ]) familiar
+    in
+    \option -> PatternSet.member patternId option.entry.patterns && PatternSet.isSubsetOf option.entry.patterns allowed
 
 
 preview : Int -> Try
