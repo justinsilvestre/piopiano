@@ -239,7 +239,7 @@ update session msg model =
             noEffects (skip session model)
 
         IntroductionDone ->
-            ( mapRun (\run -> { run | phase = Looking session.now }) model, Cmd.none, [] )
+            ( mapRun (\run -> { run | phase = Looking session.now Nothing }) model, Cmd.none, [] )
 
         StartPressed ->
             noEffects (begin session model)
@@ -339,7 +339,7 @@ begin session model =
     case model.run of
         Just run ->
             case run.phase of
-                Looking _ ->
+                Looking _ _ ->
                     ExerciseRun.begin session run |> Tuple.mapFirst (\started -> { model | run = Just started })
 
                 _ ->
@@ -386,7 +386,7 @@ isAwaiting requestId model =
 onTick : Session -> Model -> ( Model, Cmd Msg )
 onTick session model =
     case Maybe.map .phase model.run of
-        Just (Looking startedAt) ->
+        Just (Looking startedAt _) ->
             if ExerciseRun.isLookOver session startedAt && not (model.countdownOff && isCountdownOptional session) then
                 begin session model
 
@@ -438,7 +438,7 @@ onPlaybackEnded session model =
             ( model, Cmd.none, [] )
 
 
-{-| Marks a key while playing, and sounds it when the user has chosen to hear their own notes.
+{-| Marks a key while playing, remembers it while the user looks the excerpt over, and sounds it when the user has chosen to hear their own notes.
 -}
 onNoteOn : Session -> Timing -> Int -> Model -> ( Model, Cmd Msg )
 onNoteOn session timing midi model =

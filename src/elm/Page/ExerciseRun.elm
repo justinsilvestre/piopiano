@@ -1,4 +1,4 @@
-module Page.ExerciseRun exposing (Done, Phase(..), Run, again, begin, built, finish, focusPatternId, fresh, isLookOver, loaded, lookSecondsLeft, past, reach, stored, strike, withOrigin)
+module Page.ExerciseRun exposing (Done, Phase(..), Run, again, begin, built, finish, focusPatternId, fresh, heardWhileLooking, isLookOver, loaded, lookSecondsLeft, past, reach, stored, strike, withOrigin)
 
 {-| One exercise on the exercise screen, from building its excerpt to its result:
 the excerpt is built and shown, looked over, played once at a steady tempo, and scored.
@@ -34,13 +34,13 @@ type alias Run =
 
 
 {-| `Building` waits for the excerpt and `Rendering` for the notation. `Introducing` shows a new pattern's card.
-`Looking` counts down from the time it began. `Reviewing` shows the result of an earlier attempt.
+`Looking` counts down from the time it began, and holds the last note the user struck meanwhile, if any. `Reviewing` shows the result of an earlier attempt.
 -}
 type Phase
     = Building
     | Rendering
     | Introducing String
-    | Looking Time.Posix
+    | Looking Time.Posix (Maybe Int)
     | Playing PiecePlay.Run Int
     | Finished Done
     | Reviewing ExerciseAttempt
@@ -101,7 +101,7 @@ again now exercise run =
         stored exercise
 
     else
-        { exercise = exercise, role = Nothing, kind = Repeat, isRecorded = True, steps = run.steps, phase = Looking now }
+        { exercise = exercise, role = Nothing, kind = Repeat, isRecorded = True, steps = run.steps, phase = Looking now Nothing }
 
 
 built : String -> Run -> Run
@@ -130,7 +130,7 @@ loaded session steps run =
             { withSteps | phase = Introducing patternId }
 
         ( Rendering, Nothing ) ->
-            { withSteps | phase = Looking session.now }
+            { withSteps | phase = Looking session.now Nothing }
 
         _ ->
             withSteps
@@ -225,9 +225,28 @@ reach index =
         )
 
 
+{-| Marks a key struck while playing, or remembers it while the user looks the excerpt over.
+-}
 strike : Timing -> Int -> Run -> Run
-strike timing midi =
-    mapPlay (\play cursor -> Playing (PiecePlay.strike timing midi play) cursor)
+strike timing midi run =
+    case run.phase of
+        Looking startedAt _ ->
+            { run | phase = Looking startedAt (Just midi) }
+
+        _ ->
+            mapPlay (\play cursor -> Playing (PiecePlay.strike timing midi play) cursor) run
+
+
+{-| The last note struck while the user looks the excerpt over, which shows that their instrument is heard.
+-}
+heardWhileLooking : Run -> Maybe Int
+heardWhileLooking run =
+    case run.phase of
+        Looking _ heard ->
+            heard
+
+        _ ->
+            Nothing
 
 
 mapPlay : (PiecePlay.Run -> Int -> Phase) -> Run -> Run

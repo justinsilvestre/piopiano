@@ -9,6 +9,7 @@
   --color-primary-text: #ffffff;
   --color-accent: #c2571a;
   --color-danger: #b42318;
+  --color-success: #23704a;
   --color-correct: #2e8b57;
   --color-wrong: #d13c3c;
   --color-missed: #b07a00;
@@ -31,6 +32,7 @@
     --color-primary-text: #0f1115;
     --color-accent: #e8884a;
     --color-danger: #f0665a;
+    --color-success: #6cc792;
     --color-score-bg: #f3f1ec;
     --color-dim: rgba(21, 22, 26, 0.55);
     color-scheme: dark;
@@ -48,6 +50,7 @@
   --color-primary-text: #0f1115;
   --color-accent: #e8884a;
   --color-danger: #f0665a;
+  --color-success: #6cc792;
   --color-score-bg: #f3f1ec;
   --color-dim: rgba(21, 22, 26, 0.55);
   color-scheme: dark;
@@ -64,6 +67,7 @@
   --color-primary-text: #ffffff;
   --color-accent: #c2571a;
   --color-danger: #b42318;
+  --color-success: #23704a;
   --color-score-bg: #ffffff;
   --color-dim: rgba(247, 245, 240, 0.6);
   color-scheme: light;
@@ -1371,6 +1375,7 @@ score-sheet {
 .exercise-header,
 .exercise-countdown {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   min-height: var(--touch);
@@ -1414,6 +1419,25 @@ score-sheet {
   height: 100%;
   background: var(--color-primary);
   transition: width 1s linear;
+}
+
+.exercise-input-check {
+  display: inline-grid;
+  margin-left: auto;
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
+.exercise-input-check > span {
+  grid-area: 1 / 1;
+}
+
+.exercise-input-check-space {
+  visibility: hidden;
+}
+
+.exercise-input-check-heard {
+  color: var(--color-success);
 }
 
 .exercise-countdown-toggle {
