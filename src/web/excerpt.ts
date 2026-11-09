@@ -2,6 +2,7 @@ import {
   removeCutTimeSymbols,
   writeAttributesInEffect,
 } from "./excerpt-attributes";
+import { augmentMeasures } from "./excerpt-augment";
 import { removeColors } from "./excerpt-colors";
 import { simplifyDynamics } from "./excerpt-dynamics";
 import { keepOneHand, shiftOctaves } from "./excerpt-hands";
@@ -13,16 +14,23 @@ import { removeStrayText } from "./excerpt-stray-text";
 import { replaceTempos } from "./excerpt-tempo";
 import { thinChords } from "./excerpt-thin-chords";
 import { cutTiesAtEdges } from "./excerpt-ties";
+import { keepTopVoice } from "./excerpt-top-voice";
 import { transposeMeasures } from "./excerpt-transpose";
 import { removeUnreadMarks } from "./excerpt-unplayed-marks";
 
-/** A change made to an excerpt so that it suits a learner's level. Measures and notes are never recomposed. */
+/**
+ * A change made to an excerpt so that it suits a learner's level. Notes are never added or moved:
+ * the most a change does is leave notes out, as `topVoice` does with all but the right hand's highest note at each moment,
+ * or double every note value, as `augment` does, rewriting the meter so that the barlines stay in place.
+ */
 export type Adaptation =
   | { kind: "transpose"; semitones: number; targetFifths: number }
   | { kind: "oneHand"; hand: "right" | "left" }
   | { kind: "octaveShift"; hand: "right" | "left"; octaves: number }
   | { kind: "thinChords" }
-  | { kind: "removeOrnaments" };
+  | { kind: "removeOrnaments" }
+  | { kind: "augment" }
+  | { kind: "topVoice" };
 
 /**
  * Measures by written position in the part (0-based, inclusive), the adaptations to apply to them,
@@ -119,6 +127,10 @@ function adaptMeasures(measures: Element[], adaptations: Adaptation[]) {
     if (adaptation.kind === "removeOrnaments") removeOrnaments(measures);
   for (const adaptation of adaptations)
     if (adaptation.kind === "thinChords") thinChords(measures);
+  for (const adaptation of adaptations)
+    if (adaptation.kind === "topVoice") keepTopVoice(measures);
+  for (const adaptation of adaptations)
+    if (adaptation.kind === "augment") augmentMeasures(measures);
   for (const adaptation of adaptations) {
     if (adaptation.kind === "octaveShift")
       shiftOctaves(measures, adaptation.hand, adaptation.octaves);
