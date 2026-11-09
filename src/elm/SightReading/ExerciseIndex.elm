@@ -105,6 +105,6 @@ shippedDecoder =
 
 shippedPieceDecoder : Int -> Decoder PieceIndex
 shippedPieceDecoder analyserVersion =
-    Decode.map2 (\pieceId excerpts -> { pieceId = pieceId, analyserVersion = analyserVersion, level = Nothing, excerpts = excerpts })
+    Decode.map2 (\pieceId excerpts -> { pieceId = pieceId, analyserVersion = analyserVersion, grade = Nothing, excerpts = excerpts })
         (Decode.index 0 Decode.string)
         (Decode.index 1 (Decode.list PieceIndex.excerptDecoder))

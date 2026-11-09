@@ -14,12 +14,12 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { openExtractionCache } from "../scripts/extraction-cache.ts";
 import {
   type ElmWorkers,
   startElmWorkers,
   withScratch,
 } from "../scripts/headless-app.ts";
-import { openExtractionCache } from "./extraction-cache.ts";
 import keyReferences from "./key-reference.json" with { type: "json" };
 import { keyShares, precision, recall } from "./reference-scoring.ts";
 

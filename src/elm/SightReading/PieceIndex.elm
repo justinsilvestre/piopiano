@@ -1,7 +1,7 @@
-module SightReading.PieceIndex exposing (Excerpt, Fit, PieceIndex, decoder, encode, excerptDecoder, excerptOf, isCurrent, ofAnalysis, withExcerpts, withoutExcerpts)
+module SightReading.PieceIndex exposing (Excerpt, Fit, PieceIndex, decoder, encode, excerptDecoder, excerptOf, isCurrent, ofAnalysis, version, withExcerpts, withoutExcerpts)
 
 {-| What exercise selection needs from the analysis of one piece, worked out once when the analysis is made:
-the piece's level and, for each candidate excerpt, the levels it can be fitted to, how, and the patterns it then contains.
+the piece's grade and, for each candidate excerpt, the levels it can be fitted to, how, and the patterns it then contains.
 This is what is stored on the device, and what the built-in pieces' exercise index is made of.
 -}
 
@@ -14,13 +14,13 @@ import SightReading.Analysis as Analysis exposing (Analysis, Candidate)
 import SightReading.Exercise exposing (Adaptation)
 import SightReading.Level as Level
 import SightReading.PatternSet as PatternSet exposing (PatternSet)
-import SightReading.PieceLevel as PieceLevel exposing (PieceLevel)
+import SightReading.PieceGrade as PieceGrade exposing (PieceGrade)
 
 
 type alias PieceIndex =
     { pieceId : String
     , analyserVersion : Int
-    , level : Maybe PieceLevel
+    , grade : Maybe PieceGrade
     , excerpts : List Excerpt
     }
 
@@ -44,6 +44,22 @@ type alias Fit =
     }
 
 
+{-| The version of a piece's index, which changes whenever its candidates or what is worked out from them change, so that stored indexes are redone.
+It joins the analyser's version, which covers the candidates, with `indexingVersion`.
+-}
+version : Int
+version =
+    Analysis.version * 100 + indexingVersion
+
+
+{-| Increase this whenever the levels' bounds, adaptation, the grade table, the order of the pattern catalog,
+or the stored form of a piece's index change. Changing it alone lets the built-in pieces be indexed again from candidates kept from an earlier analysis.
+-}
+indexingVersion : Int
+indexingVersion =
+    2
+
+
 ofAnalysis : Analysis -> PieceIndex
 ofAnalysis analysis =
     withExcerpts analysis (List.filterMap excerptOf analysis.candidates)
@@ -54,8 +70,8 @@ ofAnalysis analysis =
 withExcerpts : Analysis -> List Excerpt -> PieceIndex
 withExcerpts analysis excerpts =
     { pieceId = analysis.pieceId
-    , analyserVersion = analysis.analyserVersion
-    , level = PieceLevel.ofAnalysis analysis
+    , analyserVersion = version
+    , grade = PieceGrade.ofAnalysis analysis
     , excerpts = excerpts
     }
 
@@ -79,14 +95,14 @@ fitOf level fitted =
 
 isCurrent : PieceIndex -> Bool
 isCurrent pieceIndex =
-    pieceIndex.analyserVersion == Analysis.version
+    pieceIndex.analyserVersion == version
 
 
-{-| A piece with no excerpts and no level. With an outdated version, it stands for an analysis that is to be redone.
+{-| A piece with no excerpts and no grade. With an outdated version, it stands for an analysis that is to be redone.
 -}
 withoutExcerpts : String -> Int -> PieceIndex
 withoutExcerpts pieceId analyserVersion =
-    { pieceId = pieceId, analyserVersion = analyserVersion, level = Nothing, excerpts = [] }
+    { pieceId = pieceId, analyserVersion = analyserVersion, grade = Nothing, excerpts = [] }
 
 
 
@@ -98,7 +114,7 @@ encode pieceIndex =
     Encode.object
         [ ( "pieceId", Encode.string pieceIndex.pieceId )
         , ( "analyserVersion", Encode.int pieceIndex.analyserVersion )
-        , ( "level", PieceLevel.encode pieceIndex.level )
+        , ( "grade", PieceGrade.encode pieceIndex.grade )
         , ( "excerpts", Encode.list encodeExcerpt pieceIndex.excerpts )
         ]
 
@@ -168,9 +184,9 @@ decoder =
     Decode.map2 Tuple.pair (Decode.field "pieceId" Decode.string) (Decode.field "analyserVersion" Decode.int)
         |> Decode.andThen
             (\( pieceId, analyserVersion ) ->
-                if analyserVersion == Analysis.version then
+                if analyserVersion == version then
                     Decode.map2 (PieceIndex pieceId analyserVersion)
-                        (Decode.field "level" PieceLevel.decoder)
+                        (Decode.field "grade" PieceGrade.decoder)
                         (Decode.field "excerpts" (Decode.list excerptDecoder))
 
                 else

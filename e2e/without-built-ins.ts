@@ -14,7 +14,7 @@ export const test = base.extend({
     await page.route("**/built-in/collections.json", (route) =>
       route.fulfill({ json: [] }),
     );
-    await page.route("**/built-in/piece-levels.json", (route) =>
+    await page.route("**/built-in/piece-grades.json", (route) =>
       route.fulfill({ status: 404 }),
     );
     await use(page);

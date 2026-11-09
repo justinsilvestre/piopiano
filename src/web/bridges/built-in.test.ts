@@ -9,18 +9,18 @@ const score = `<?xml version="1.0"?><score-partwise version="4.0"><part-list/></
 
 const archive = zipSync({ "score.musicxml": strToU8(score) });
 
-const levels = { analyserVersion: 5, levels: { study: 1 } };
+const grades = { analyserVersion: 5, grades: { study: 1 } };
 
 const index = { analyserVersion: 5, pieces: [["study", [[0, 3, 100]]]] };
 
-/** Answers like a server holding one compressed score, the shipped manifest and collections, and the score's level and exercise index. */
+/** Answers like a server holding one compressed score, the shipped manifest and collections, and the score's grade and exercise index. */
 function serve(url: string): Promise<Response> {
   if (url.endsWith("/built-in/collections.json"))
     return Promise.resolve(
       Response.json([{ id: "studies", title: "Studies", pieces: ["study"] }]),
     );
-  if (url.endsWith("/built-in/piece-levels.json"))
-    return Promise.resolve(Response.json(levels));
+  if (url.endsWith("/built-in/piece-grades.json"))
+    return Promise.resolve(Response.json(grades));
   if (url.endsWith("/built-in/exercise-index.json"))
     return Promise.resolve(Response.json(index));
   if (url.endsWith("/built-in/study.mxl"))
@@ -32,9 +32,9 @@ function serve(url: string): Promise<Response> {
   return Promise.resolve(new Response("", { status: 404 }));
 }
 
-/** Answers like `serve`, except that no levels or index are shipped. */
+/** Answers like `serve`, except that no grades or index are shipped. */
 function serveWithoutAnalyses(url: string): Promise<Response> {
-  return url.endsWith("/built-in/piece-levels.json") ||
+  return url.endsWith("/built-in/piece-grades.json") ||
     url.endsWith("/built-in/exercise-index.json")
     ? Promise.resolve(new Response("", { status: 404 }))
     : serve(url);
@@ -91,17 +91,17 @@ describe("createBuiltInBridge", () => {
     expect(message?.tag).toBe("builtIn/listFailed");
   });
 
-  it("lists the shipped levels with the entries", async () => {
+  it("lists the shipped grades with the entries", async () => {
     const message = await answerTo({ tag: "builtIn/list" });
-    expect(message?.tag === "builtIn/listed" && message.levels).toEqual(levels);
+    expect(message?.tag === "builtIn/listed" && message.grades).toEqual(grades);
   });
 
-  it("lists no levels when none can be read", async () => {
+  it("lists no grades when none can be read", async () => {
     const message = await answerTo(
       { tag: "builtIn/list" },
       serveWithoutAnalyses,
     );
-    expect(message?.tag === "builtIn/listed" && message.levels).toBeNull();
+    expect(message?.tag === "builtIn/listed" && message.grades).toBeNull();
   });
 
   it("answers a request for the index with the shipped index", async () => {

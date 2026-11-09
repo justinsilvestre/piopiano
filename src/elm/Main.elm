@@ -49,7 +49,6 @@ import Set
 import Settings exposing (Appearance(..))
 import Settings.Assistant as Assistant
 import SightReading
-import SightReading.Analysis as Analysis
 import SightReading.Exercise as Exercise
 import SightReading.ExerciseAttempt as ExerciseAttempt
 import SightReading.Indexing as Indexing
@@ -138,8 +137,8 @@ init flags url key =
             , collections = []
             , shippedAnalysed = Set.empty
             , builtInIndex = Session.NotRead
-            , builtInLevels = Dict.empty
-            , deviceLevels = Dict.empty
+            , builtInGrades = Dict.empty
+            , deviceGrades = Dict.empty
             }
       , seed = Random.initialSeed flags.seed
       , loaded = False
@@ -676,7 +675,7 @@ handleEvent event model =
             startWhenReady (updateSession (builtInsListed entries shipped >> (\session -> { session | collections = collections })) { model | builtInsListed = True })
 
         Incoming.BuiltInIndexRead shipped ->
-            if shipped.analyserVersion == Analysis.version then
+            if shipped.analyserVersion == PieceIndex.version then
                 builtInIndexSettled (Session.Read shipped.index) model
 
             else
@@ -737,7 +736,7 @@ handleEvent event model =
 
         Incoming.ScoreExtractFailed pieceId ->
             -- A piece whose steps cannot be read counts as analysed, with no candidates, until the next launch.
-            ( updateSession (Session.putDeviceAnalysis (PieceIndex.withoutExcerpts pieceId Analysis.version)) model, Cmd.none )
+            ( updateSession (Session.putDeviceAnalysis (PieceIndex.withoutExcerpts pieceId PieceIndex.version)) model, Cmd.none )
 
         Incoming.DeclarationsRead id declared ->
             declarationsRead id declared model
@@ -901,16 +900,16 @@ byPieceId analyses =
     Dict.fromList (List.map (\analysis -> ( analysis.pieceId, analysis )) analyses)
 
 
-{-| Takes the manifest of the built-in pieces and their shipped levels.
-Levels that are missing or were worked out by another version of the analyser are not used,
+{-| Takes the manifest of the built-in pieces and their shipped grades.
+Grades that are missing or were worked out by another version of the analyser are not used,
 and neither is the exercise index shipped with them, so that the built-in pieces are analysed on the device.
 -}
-builtInsListed : List BuiltIn.Entry -> Maybe Incoming.ShippedLevels -> Session -> Session
+builtInsListed : List BuiltIn.Entry -> Maybe Incoming.ShippedGrades -> Session -> Session
 builtInsListed entries shipped session =
     case shipped of
-        Just { analyserVersion, levels } ->
-            if analyserVersion == Analysis.version then
-                Session.setShippedLevels levels { session | builtIns = entries }
+        Just { analyserVersion, grades } ->
+            if analyserVersion == PieceIndex.version then
+                Session.setShippedGrades grades { session | builtIns = entries }
 
             else
                 { session | builtIns = entries, builtInIndex = Session.Unreadable }

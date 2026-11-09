@@ -37,6 +37,36 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+const builtInFolder = path.join(
+  import.meta.dirname,
+  "..",
+  "public",
+  "built-in",
+);
+const shippedGrades: Record<string, number | [number, ...unknown[]]> =
+  JSON.parse(
+    fs.readFileSync(path.join(builtInFolder, "piece-grades.json"), "utf8"),
+  ).grades;
+const titles: Record<string, string> = Object.fromEntries(
+  JSON.parse(
+    fs.readFileSync(path.join(builtInFolder, "manifest.json"), "utf8"),
+  ).map((entry: { id: string; title: string }) => [entry.id, entry.title]),
+);
+
+/** The label of a built-in piece's shipped grade, as the library shows it. */
+function shippedGradeLabel(pieceId: string): string {
+  const entry = shippedGrades[pieceId];
+  const grade = Array.isArray(entry) ? entry[0] : entry;
+  return grade !== undefined && grade > 8 ? "Beyond Grade 8" : `Grade ${grade}`;
+}
+
+/** The titles of the pieces shipped in these tests whose grade has the given label, by title, as pieces never opened are listed. */
+function titlesOfGrade(label: string): string[] {
+  return SHIPPED_IN_TESTS.filter((id) => shippedGradeLabel(id) === label)
+    .map((id) => titles[id] ?? id)
+    .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+}
+
 async function addFixture(page: Page) {
   await page.goto("/");
   const chooser = page.waitForEvent("filechooser");
@@ -54,7 +84,7 @@ test("the collections are listed after the user's own pieces", async ({
   await expect(
     page
       .getByRole("region", { name: "Collections" })
-      .getByRole("link", { name: /Bach and his circle: first pieces/ }),
+      .getByRole("link", { name: /Bach: Notebook for Anna Magdalena Bach/ }),
   ).toContainText("1 piece · 0 practiced");
 });
 
@@ -62,9 +92,9 @@ test("a collection opens from the library and lists its pieces in the order of t
   page,
 }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: /Romantic concert pieces/ }).click();
+  await page.getByRole("link", { name: /Chopin: Preludes/ }).click();
   await expect(
-    page.getByRole("heading", { name: "Romantic concert pieces" }),
+    page.getByRole("heading", { name: "Chopin: Preludes" }),
   ).toBeVisible();
   await expect(
     page
@@ -81,14 +111,14 @@ test("a piece opened from a collection joins the user's pieces in the library, w
 }) => {
   await page.goto("/");
   await page
-    .getByRole("link", { name: /Bach and his circle: first pieces/ })
+    .getByRole("link", { name: /Bach: Notebook for Anna Magdalena Bach/ })
     .click();
   await page.getByRole("link", { name: new RegExp(minuet) }).click();
   await expect(page.getByRole("heading", { name: minuet })).toBeVisible();
   await page.getByRole("link", { name: "← Library" }).click();
   await expect(
     page.getByRole("list", { name: "Your pieces" }).getByRole("listitem"),
-  ).toContainText([/Built in · Bach and his circle: first pieces/]);
+  ).toContainText([/Built in · Bach: Notebook for Anna Magdalena Bach/]);
 });
 
 test("a built-in piece links to its collection", async ({ page }) => {
@@ -98,10 +128,12 @@ test("a built-in piece links to its collection", async ({ page }) => {
     .fill("BWV Anh. 114");
   await page.getByRole("link", { name: new RegExp(minuet) }).click();
   await page
-    .getByRole("link", { name: "Bach and his circle: first pieces" })
+    .getByRole("link", { name: "Bach: Notebook for Anna Magdalena Bach" })
     .click();
   await expect(
-    page.getByRole("heading", { name: "Bach and his circle: first pieces" }),
+    page.getByRole("heading", {
+      name: "Bach: Notebook for Anna Magdalena Bach",
+    }),
   ).toBeVisible();
 });
 
@@ -128,6 +160,29 @@ test("clearing the search and filters shows the collections again", async ({
   await page.getByRole("searchbox", { name: "Search pieces" }).fill("Prelude");
   await page.getByRole("button", { name: "Clear" }).click();
   await expect(page.getByRole("region", { name: "Collections" })).toBeVisible();
+});
+
+test("choosing a grade shows only the pieces of that grade", async ({
+  page,
+}) => {
+  const grade = shippedGradeLabel("bach-minuet-in-g-bwv-anh-114");
+  await page.goto("/");
+  await page
+    .locator(".library-filters")
+    .getByRole("combobox", { name: "Grade" })
+    .selectOption({ label: grade });
+  await expect(
+    page.getByRole("list", { name: "Matching pieces" }).locator(".piece-title"),
+  ).toHaveText(titlesOfGrade(grade));
+});
+
+test("a built-in piece's row and page show its grade", async ({ page }) => {
+  const grade = shippedGradeLabel("bach-minuet-in-g-bwv-anh-114");
+  await page.goto("/collection/bach-anna-magdalena");
+  const link = page.getByRole("link", { name: new RegExp(minuet) });
+  await expect(link.locator(".piece-category")).toContainText(grade);
+  await link.click();
+  await expect(page.locator(".piece-grade")).toContainText(`${grade}.`);
 });
 
 test("a search finds built-in pieces like the user's own", async ({ page }) => {
@@ -167,7 +222,7 @@ test("a built-in piece offers no way to edit or delete it", async ({
 test("a built-in piece opens, renders, and names its edition's source and license", async ({
   page,
 }) => {
-  await page.goto("/collection/bach-first-pieces");
+  await page.goto("/collection/bach-anna-magdalena");
   await page.getByRole("link", { name: new RegExp(minuet) }).click();
   await expect(page.getByRole("heading", { name: minuet })).toBeVisible();
   await expect(page.locator("score-sheet svg").first()).toBeVisible({
@@ -234,7 +289,7 @@ test("the exercise index is not read before sight-reading needs it", async ({
   page.on("request", (request) => requested.push(request.url()));
   await page.goto("/");
   await expect(
-    page.getByRole("link", { name: /Bach and his circle: first pieces/ }),
+    page.getByRole("link", { name: /Bach: Notebook for Anna Magdalena Bach/ }),
   ).toBeVisible();
   expect(
     requested.filter((url) => url.endsWith("/exercise-index.json")),
@@ -250,7 +305,7 @@ test("every built-in piece is analysed on a launch without shipped analyses", as
 }) => {
   test.skip(!process.env.MEASURE_BUILT_INS, "set MEASURE_BUILT_INS to run");
   test.setTimeout(30 * 60 * 1000);
-  await page.route("**/built-in/piece-levels.json", (route) =>
+  await page.route("**/built-in/piece-grades.json", (route) =>
     route.fulfill({ status: 404 }),
   );
   const failures: string[] = [];

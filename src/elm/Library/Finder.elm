@@ -1,6 +1,6 @@
-module Library.Finder exposing (Criteria, Order(..), arrange, clear, find, hiddenForUnknownLevel, initial, isChanged, isNarrowed, pageSize, setOrder, showMore)
+module Library.Finder exposing (Criteria, Order(..), arrange, clear, find, hiddenForUnknownGrade, initial, isChanged, isNarrowed, pageSize, setOrder, showMore)
 
-{-| Finding pieces in a list: a search, filters by genre, period, composer, and level, and a choice of order.
+{-| Finding pieces in a list: a search, filters by genre, period, composer, and grade, and a choice of order.
 -}
 
 import Dict exposing (Dict)
@@ -8,7 +8,7 @@ import Library.Composer as Composer
 import Library.Genre exposing (Genre)
 import Library.Period exposing (Period)
 import Library.Piece as Piece exposing (Piece)
-import SightReading.PieceLevel exposing (PieceLevel)
+import SightReading.PieceGrade exposing (PieceGrade)
 import Time
 
 
@@ -19,6 +19,7 @@ type Order
     | RecentFirst
     | ByTitle
     | ByComposer
+    | ByGrade
 
 
 {-| What the user has chosen. `defaultOrder` is the order the list is first shown in, to which clearing returns.
@@ -30,7 +31,8 @@ type alias Criteria =
     , genre : Maybe Genre
     , period : Maybe Period
     , composer : Maybe String
-    , level : Maybe PieceLevel
+    , grade : Maybe Int
+    , leaveOutHarderPassages : Bool
     , order : Order
     , defaultOrder : Order
     , shownCount : Int
@@ -48,7 +50,7 @@ pageSize =
 -}
 initial : Order -> Criteria
 initial order =
-    { search = "", genre = Nothing, period = Nothing, composer = Nothing, level = Nothing, order = order, defaultOrder = order, shownCount = pageSize }
+    { search = "", genre = Nothing, period = Nothing, composer = Nothing, grade = Nothing, leaveOutHarderPassages = False, order = order, defaultOrder = order, shownCount = pageSize }
 
 
 clear : Criteria -> Criteria
@@ -70,7 +72,7 @@ setOrder order criteria =
 -}
 isNarrowed : Criteria -> Bool
 isNarrowed criteria =
-    String.trim criteria.search /= "" || criteria.genre /= Nothing || criteria.period /= Nothing || criteria.composer /= Nothing || criteria.level /= Nothing
+    String.trim criteria.search /= "" || criteria.genre /= Nothing || criteria.period /= Nothing || criteria.composer /= Nothing || criteria.grade /= Nothing || criteria.leaveOutHarderPassages
 
 
 {-| Whether anything differs from how the list is first shown, so that there is something to clear.
@@ -80,37 +82,44 @@ isChanged criteria =
     isNarrowed criteria || criteria.order /= criteria.defaultOrder
 
 
-{-| The pieces that match every criterion, in the chosen order. A piece whose level is not known matches no level.
+{-| The pieces that match every criterion, in the chosen order. A piece whose grade is not known matches no grade,
+and is not left out for harder passages.
 -}
-find : Dict String PieceLevel -> Criteria -> List Piece -> List Piece
-find levels criteria pieces =
-    arrange criteria.order (List.filter (matches levels criteria) pieces)
+find : Dict String PieceGrade -> Criteria -> List Piece -> List Piece
+find grades criteria pieces =
+    arrange grades criteria.order (List.filter (matches grades criteria) pieces)
 
 
-{-| How many of the pieces match everything but the chosen level, and are left out only because their level is not known.
+{-| How many of the pieces match everything but the chosen grade, and are left out only because their grade is not known.
 -}
-hiddenForUnknownLevel : Dict String PieceLevel -> Criteria -> List Piece -> Int
-hiddenForUnknownLevel levels criteria pieces =
-    if criteria.level == Nothing then
+hiddenForUnknownGrade : Dict String PieceGrade -> Criteria -> List Piece -> Int
+hiddenForUnknownGrade grades criteria pieces =
+    if criteria.grade == Nothing then
         0
 
     else
-        List.filter (\piece -> not (Dict.member piece.id levels) && matches levels { criteria | level = Nothing } piece) pieces
+        List.filter (\piece -> not (Dict.member piece.id grades) && matches grades { criteria | grade = Nothing } piece) pieces
             |> List.length
 
 
-matches : Dict String PieceLevel -> Criteria -> Piece -> Bool
-matches levels criteria piece =
+matches : Dict String PieceGrade -> Criteria -> Piece -> Bool
+matches grades criteria piece =
+    let
+        pieceGrade =
+            Dict.get piece.id grades
+    in
     Piece.matches criteria.search piece
         && Piece.inCategory criteria.genre criteria.period piece
         && (criteria.composer == Nothing || criteria.composer == Just piece.composer)
-        && (criteria.level == Nothing || criteria.level == Dict.get piece.id levels)
+        && (criteria.grade == Nothing || criteria.grade == Maybe.map .grade pieceGrade)
+        && not (criteria.leaveOutHarderPassages && Maybe.andThen .harderPassage pieceGrade /= Nothing)
 
 
 {-| Orders pieces. Pieces never opened come after the others when ordered by recency, by title among themselves.
+By grade, a piece with a harder passage comes after the others of its grade, and pieces whose grade is not known come last.
 -}
-arrange : Order -> List Piece -> List Piece
-arrange order pieces =
+arrange : Dict String PieceGrade -> Order -> List Piece -> List Piece
+arrange grades order pieces =
     case order of
         SetOrder ->
             pieces
@@ -123,6 +132,21 @@ arrange order pieces =
 
         ByComposer ->
             sortByKey (\piece -> ( Composer.sortKey piece.composer, String.toLower piece.title )) pieces
+
+        ByGrade ->
+            sortByKey (\piece -> ( gradeKey (Dict.get piece.id grades), String.toLower piece.title )) pieces
+
+
+{-| Sorts known grades first, easiest first, and a harder passage after none.
+-}
+gradeKey : Maybe PieceGrade -> ( Int, Int )
+gradeKey pieceGrade =
+    case pieceGrade of
+        Just { grade, harderPassage } ->
+            ( grade, Maybe.map .grade harderPassage |> Maybe.withDefault 0 )
+
+        Nothing ->
+            ( 1000, 0 )
 
 
 {-| Sorts by a key worked out once for each piece rather than at each comparison.

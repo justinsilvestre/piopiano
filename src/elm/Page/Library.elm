@@ -168,9 +168,9 @@ sightReadingCard session =
 
 finderOptions : Session -> PieceRow.Lookups -> Model -> List Piece -> PieceFinder.Options
 finderOptions session found model builtIns =
-    { orders = [ RecentFirst, ByTitle, ByComposer ]
+    { orders = [ RecentFirst, ByTitle, ByComposer, ByGrade ]
     , composers = Composer.tally (List.map .composer session.data.pieces ++ List.map .composer builtIns)
-    , hiddenForUnknownLevel = Finder.hiddenForUnknownLevel found.levels model.finder session.data.pieces
+    , hiddenForUnknownGrade = Finder.hiddenForUnknownGrade found.grades model.finder session.data.pieces
     }
 
 
@@ -180,7 +180,7 @@ matchingList : Session -> PieceRow.Lookups -> Model -> List Piece -> Html Msg
 matchingList session found model builtIns =
     let
         matching =
-            Finder.find found.levels model.finder session.data.pieces ++ Finder.find found.levels model.finder builtIns
+            Finder.find found.grades model.finder session.data.pieces ++ Finder.find found.grades model.finder builtIns
     in
     if List.isEmpty matching then
         Html.p [ Attr.class "empty-state" ] [ Html.text "No pieces match the search and filters." ]
@@ -200,7 +200,7 @@ recentList session found model openedBuiltIns =
     let
         recent =
             Html.ul [ Attr.class "piece-list", Attr.attribute "aria-label" "Your pieces" ]
-                (List.map (pieceItem session found model) (Finder.arrange model.finder.order (session.data.pieces ++ openedBuiltIns)))
+                (List.map (pieceItem session found model) (Finder.arrange found.grades model.finder.order (session.data.pieces ++ openedBuiltIns)))
     in
     if List.isEmpty session.data.pieces then
         Html.div [] [ firstPieceInvitation, recent ]

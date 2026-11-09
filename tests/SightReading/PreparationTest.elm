@@ -3,7 +3,6 @@ module SightReading.PreparationTest exposing (suite)
 import Dict
 import Expect
 import SightReading exposing (Sources(..))
-import SightReading.Analysis as Analysis
 import SightReading.PieceIndex as PieceIndex exposing (PieceIndex)
 import SightReading.Preparation as Preparation
 import Test exposing (Test, describe, test)
@@ -46,11 +45,11 @@ isAnalysedSuite =
                     |> Expect.equal True
         , test "counts a piece with a current analysis on the device" <|
             \_ ->
-                Preparation.isAnalysed nothingShipped (Dict.singleton "own" (analysedBy Analysis.version "own")) "own"
+                Preparation.isAnalysed nothingShipped (Dict.singleton "own" (analysedBy PieceIndex.version "own")) "own"
                     |> Expect.equal True
         , test "does not count a piece whose analysis on the device is out of date" <|
             \_ ->
-                Preparation.isAnalysed nothingShipped (Dict.singleton "own" (analysedBy (Analysis.version - 1) "own")) "own"
+                Preparation.isAnalysed nothingShipped (Dict.singleton "own" (analysedBy (PieceIndex.version - 1) "own")) "own"
                     |> Expect.equal False
         ]
 

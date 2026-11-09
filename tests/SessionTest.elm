@@ -11,7 +11,6 @@ import Settings
 import SightReading.Analysis as Analysis exposing (Candidate)
 import SightReading.ExerciseIndex as ExerciseIndex
 import SightReading.PieceIndex as PieceIndex exposing (PieceIndex)
-import SightReading.PieceLevel exposing (PieceLevel(..))
 import Test exposing (Test, describe, test)
 import Time
 
@@ -30,8 +29,8 @@ empty =
     , collections = []
     , shippedAnalysed = Set.empty
     , builtInIndex = NotRead
-    , builtInLevels = Dict.empty
-    , deviceLevels = Dict.empty
+    , builtInGrades = Dict.empty
+    , deviceGrades = Dict.empty
     }
 
 
@@ -55,20 +54,20 @@ candidate fifths =
     }
 
 
-levelOf : String -> Session -> Maybe PieceLevel
-levelOf pieceId session =
-    Dict.get pieceId (Session.pieceLevels session)
+gradeOf : String -> Session -> Maybe Int
+gradeOf pieceId session =
+    Dict.get pieceId (Session.pieceGrades session) |> Maybe.map .grade
 
 
 shippedMinuet : Session
 shippedMinuet =
-    Session.setShippedLevels (Dict.fromList [ ( "minuet", Just (AtLevel 3) ) ]) empty
+    Session.setShippedGrades (Dict.fromList [ ( "minuet", Just { grade = 3, harderPassage = Nothing } ) ]) empty
 
 
 suite : Test
 suite =
     describe "Session"
-        [ pieceLevelsSuite
+        [ pieceGradesSuite
         , isAnalysedSuite
         , test "exerciseIndex draws on the analyses worked out on this device" <|
             \_ ->
@@ -84,39 +83,39 @@ suite =
         ]
 
 
-pieceLevelsSuite : Test
-pieceLevelsSuite =
-    describe "pieceLevels"
-        [ test "gives the level of a piece analysed on this device" <|
+pieceGradesSuite : Test
+pieceGradesSuite =
+    describe "pieceGrades"
+        [ test "gives the grade of a piece analysed on this device" <|
             \_ ->
                 Session.putDeviceAnalysis (analysisIn 0 "own") empty
-                    |> levelOf "own"
-                    |> Expect.equal (Just (AtLevel 1))
-        , test "gives no level once a piece's analysis is removed" <|
+                    |> gradeOf "own"
+                    |> Expect.equal (Just 1)
+        , test "gives no grade once a piece's analysis is removed" <|
             \_ ->
                 Session.putDeviceAnalysis (analysisIn 0 "own") empty
                     |> Session.removeDeviceAnalysis "own"
-                    |> levelOf "own"
+                    |> gradeOf "own"
                     |> Expect.equal Nothing
-        , test "gives the level shipped with a built-in piece" <|
+        , test "gives the grade shipped with a built-in piece" <|
             \_ ->
-                levelOf "minuet" shippedMinuet
-                    |> Expect.equal (Just (AtLevel 3))
-        , test "prefers a shipped level to the device's own" <|
+                gradeOf "minuet" shippedMinuet
+                    |> Expect.equal (Just 3)
+        , test "prefers a shipped grade to the device's own" <|
             \_ ->
                 Session.putDeviceAnalysis (analysisIn 0 "minuet") shippedMinuet
-                    |> levelOf "minuet"
-                    |> Expect.equal (Just (AtLevel 3))
-        , test "uses the device's own level for a built-in piece shipped without one" <|
+                    |> gradeOf "minuet"
+                    |> Expect.equal (Just 3)
+        , test "uses the device's own grade for a built-in piece shipped without one" <|
             \_ ->
                 Session.putDeviceAnalysis (analysisIn 0 "minuet") empty
-                    |> levelOf "minuet"
-                    |> Expect.equal (Just (AtLevel 1))
-        , test "forgets the device's levels when its analyses are replaced" <|
+                    |> gradeOf "minuet"
+                    |> Expect.equal (Just 1)
+        , test "forgets the device's grades when its analyses are replaced" <|
             \_ ->
                 Session.putDeviceAnalysis (analysisIn 0 "own") empty
                     |> Session.setDeviceAnalyses Dict.empty
-                    |> levelOf "own"
+                    |> gradeOf "own"
                     |> Expect.equal Nothing
         ]
 

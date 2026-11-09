@@ -373,6 +373,7 @@ label.checkbox {
 .built-in-tag,
 .piece-edition,
 .piece-collection,
+.piece-grade-note,
 .finder-note {
   color: var(--color-muted);
   font-size: 0.8rem;
@@ -383,8 +384,13 @@ label.checkbox {
 }
 
 .piece-edition,
-.piece-collection {
+.piece-collection,
+.piece-grade p {
   margin: 2px 0;
+}
+
+.piece-grade-note {
+  max-width: 40em;
 }
 
 .finder-note {

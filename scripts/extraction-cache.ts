@@ -1,5 +1,5 @@
 /**
- * Keeps the steps and measures extracted from each reference score, so that a score is read again only when it,
+ * Keeps the steps and measures extracted from each score, so that a score is read again only when it,
  * or the code that reads it, changes.
  */
 import { createHash } from "node:crypto";
@@ -9,7 +9,7 @@ import {
   type Extracted,
   extractionCodeHash,
   loadExtraction,
-} from "../scripts/headless-app.ts";
+} from "./headless-app.ts";
 
 /**
  * Opens the cache in `folder`, and returns a function that gives a score's extracted steps and measures as JSON text.
@@ -42,7 +42,8 @@ export function openExtractionCache(folder: string, scratch: string) {
   };
 }
 
-function isStamped(stampFile: string, stamp: string) {
+/** Whether a cached file was written for the given stamp. */
+export function isStamped(stampFile: string, stamp: string) {
   return (
     fs.existsSync(stampFile) && fs.readFileSync(stampFile, "utf8") === stamp
   );

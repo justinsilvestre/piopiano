@@ -12,3 +12,4 @@ ios/
 android/
 benchmarks/reference-scores/
 .claude/worktrees/
+.cache/

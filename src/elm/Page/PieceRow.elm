@@ -1,6 +1,6 @@
 module Page.PieceRow exposing (Lookups, link, lookups, progress, tag)
 
-{-| The parts of a piece's row in the library and in a collection: its title, details, level, collection, and progress.
+{-| The parts of a piece's row in the library and in a collection: its title, details, grade, collection, and progress.
 
 The row parts look up what they show in `Lookups`, which a page builds once for each view, so that a long list costs no more than one pass over the pieces.
 
@@ -16,16 +16,16 @@ import Library.Piece exposing (Piece)
 import Progress.Attempt exposing (Attempt)
 import Progress.Mastery as Mastery
 import Session exposing (Session)
-import SightReading.PieceLevel as PieceLevel exposing (PieceLevel)
+import SightReading.PieceGrade as PieceGrade exposing (PieceGrade)
 import Time
 import Ui.Format as Format
 import Ui.MasteryLabel as MasteryLabel
 
 
-{-| Every piece's level, built-in piece's collection, and attempts (most recent first), by piece id.
+{-| Every piece's grade, built-in piece's collection, and attempts (most recent first), by piece id.
 -}
 type alias Lookups =
-    { levels : Dict String PieceLevel
+    { grades : Dict String PieceGrade
     , collections : Dict String Collection
     , attempts : Dict String (List Attempt)
     }
@@ -33,7 +33,7 @@ type alias Lookups =
 
 lookups : Session -> Lookups
 lookups session =
-    { levels = Session.pieceLevels session
+    { grades = Session.pieceGrades session
     , collections = Collection.membership session.collections
     , attempts = attemptsByPiece session.data.attempts
     }
@@ -45,7 +45,7 @@ attemptsByPiece attempts =
         |> List.foldl (\attempt byPiece -> Dict.update attempt.pieceId (Maybe.withDefault [] >> (::) attempt >> Just) byPiece) Dict.empty
 
 
-{-| The link that opens the piece, with its title, composer, genre, period, and level.
+{-| The link that opens the piece, with its title, composer, genre, period, and grade.
 -}
 link : Lookups -> Piece -> Html msg
 link found piece =
@@ -101,6 +101,18 @@ category found piece =
         (List.filterMap identity
             [ Maybe.map Genre.label piece.genre
             , Maybe.map Period.label piece.period
-            , Maybe.map PieceLevel.label (Dict.get piece.id found.levels)
+            , Maybe.map gradeText (Dict.get piece.id found.grades)
             ]
         )
+
+
+{-| The grade, and the highest grade a harder passage reaches, as in "Grade 3 · up to Grade 5".
+-}
+gradeText : PieceGrade -> String
+gradeText pieceGrade =
+    case pieceGrade.harderPassage of
+        Just passage ->
+            PieceGrade.label pieceGrade.grade ++ " · up to " ++ PieceGrade.label passage.grade
+
+        Nothing ->
+            PieceGrade.label pieceGrade.grade

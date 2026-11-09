@@ -9,7 +9,6 @@ import SightReading.Analysis as Analysis exposing (Analysis, Candidate)
 import SightReading.Exercise exposing (Adaptation(..))
 import SightReading.PatternSet as PatternSet
 import SightReading.PieceIndex as PieceIndex exposing (PieceIndex)
-import SightReading.PieceLevel exposing (PieceLevel(..))
 import Test exposing (Test, describe, test)
 
 
@@ -52,10 +51,12 @@ suite : Test
 suite =
     describe "SightReading.PieceIndex"
         [ describe "ofAnalysis"
-            [ test "keeps the piece's level" <|
+            [ test "keeps the piece's grade" <|
                 \_ ->
-                    indexed.level
-                        |> Expect.equal (Just (AtLevel 2))
+                    PieceIndex.ofAnalysis (analysisOf [ candidate 2 1 [ "key-two-sharps", "time-4-4", "quarter-notes" ] ])
+                        |> .grade
+                        |> Maybe.map .grade
+                        |> Expect.equal (Just 2)
             , test "leaves out a candidate that fits no level" <|
                 \_ ->
                     PieceIndex.ofAnalysis (analysisOf [ candidate 0 9 basics ])
@@ -90,9 +91,9 @@ suite =
                     PieceIndex.encode indexed
                         |> Decode.decodeValue PieceIndex.decoder
                         |> Expect.equal (Ok indexed)
-            , test "give no excerpts to an index stored by an earlier analyser" <|
+            , test "give no excerpts to an index stored by an earlier version" <|
                 \_ ->
-                    Encode.object [ ( "pieceId", Encode.string "piece" ), ( "analyserVersion", Encode.int (Analysis.version - 1) ), ( "candidates", Encode.list identity [] ) ]
+                    Encode.object [ ( "pieceId", Encode.string "piece" ), ( "analyserVersion", Encode.int (PieceIndex.version - 1) ), ( "candidates", Encode.list identity [] ) ]
                         |> Decode.decodeValue PieceIndex.decoder
                         |> Result.map .excerpts
                         |> Expect.equal (Ok [])
