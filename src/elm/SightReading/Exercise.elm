@@ -25,6 +25,8 @@ type alias Exercise =
 
 
 {-| A change made to the source music when the excerpt was built.
+`Augmented` doubles every note value and rewrites the meter so that the barlines fall in the same places, as 2/4 becomes 4/4.
+`TopVoiceOnly` keeps only the highest note at each moment of the right hand.
 -}
 type Adaptation
     = Transposed { semitones : Int, targetFifths : Int }
@@ -32,6 +34,8 @@ type Adaptation
     | OctaveShift Hand Int
     | ThinnedChords
     | OrnamentsRemoved
+    | Augmented
+    | TopVoiceOnly
 
 
 encode : Exercise -> Encode.Value
@@ -105,6 +109,12 @@ encodeAdaptation adaptation =
         OrnamentsRemoved ->
             Encode.object [ ( "kind", Encode.string "removeOrnaments" ) ]
 
+        Augmented ->
+            Encode.object [ ( "kind", Encode.string "augment" ) ]
+
+        TopVoiceOnly ->
+            Encode.object [ ( "kind", Encode.string "topVoice" ) ]
+
 
 adaptationDecoder : Decoder Adaptation
 adaptationDecoder =
@@ -128,6 +138,12 @@ adaptationDecoder =
 
                     "removeOrnaments" ->
                         Decode.succeed OrnamentsRemoved
+
+                    "augment" ->
+                        Decode.succeed Augmented
+
+                    "topVoice" ->
+                        Decode.succeed TopVoiceOnly
 
                     _ ->
                         Decode.fail ("Unknown adaptation: " ++ kind)

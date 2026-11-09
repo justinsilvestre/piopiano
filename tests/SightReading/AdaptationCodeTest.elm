@@ -31,4 +31,12 @@ suite =
             \_ ->
                 roundTrip [ Transposed { semitones = 6, targetFifths = -7 }, OneHand RightHand ]
                     |> Expect.equal [ Transposed { semitones = 6, targetFifths = -7 }, OneHand RightHand ]
+        , test "keeps an augmentation and the top voice before a transposition and one hand" <|
+            \_ ->
+                roundTrip [ Augmented, TopVoiceOnly, Transposed { semitones = 2, targetFifths = 2 }, OneHand RightHand ]
+                    |> Expect.equal [ Augmented, TopVoiceOnly, Transposed { semitones = 2, targetFifths = 2 }, OneHand RightHand ]
+        , test "keeps the top voice alone" <|
+            \_ ->
+                roundTrip [ TopVoiceOnly ]
+                    |> Expect.equal [ TopVoiceOnly ]
         ]

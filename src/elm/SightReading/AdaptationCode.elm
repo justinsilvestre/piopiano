@@ -1,7 +1,8 @@
 module SightReading.AdaptationCode exposing (fromAdaptations, toAdaptations)
 
 {-| A number that stands for the adaptations fitting a candidate to a level, so that the exercise index can store them compactly.
-It covers what adaptation to a level produces: an optional transposition followed by an optional choice of one hand.
+It covers what adaptation to a level produces: an optional augmentation, an optional reduction of the right hand to its top voice,
+an optional transposition, and an optional choice of one hand, in that order.
 -}
 
 import Score.Hand exposing (Hand(..))
@@ -20,8 +21,9 @@ fifthsRange =
     ( -7, 7 )
 
 
-{-| The code of the adaptations, in which the choice of hand is the remainder after division by three.
-Adaptations other than a transposition and one hand are not coded and are left out.
+{-| The code of the adaptations, in which the choice of hand is the remainder after division by three,
+and an augmentation and the top voice add multiples of `flagUnit`, which every transposition stays below.
+Other adaptations are not coded and are left out.
 -}
 fromAdaptations : List Adaptation -> Int
 fromAdaptations adaptations =
@@ -40,13 +42,42 @@ addCode adaptation code =
         OneHand LeftHand ->
             code + 2
 
+        Augmented ->
+            code + flagUnit
+
+        TopVoiceOnly ->
+            code + 2 * flagUnit
+
         _ ->
             code
 
 
 toAdaptations : Int -> List Adaptation
 toAdaptations code =
-    transpositionOf (code // 3) ++ handOf (modBy 3 code)
+    let
+        flags =
+            code // flagUnit
+
+        rest =
+            modBy flagUnit code
+    in
+    flagged 1 Augmented flags ++ flagged 2 TopVoiceOnly flags ++ transpositionOf (rest // 3) ++ handOf (modBy 3 rest)
+
+
+{-| The smallest code above every code of a transposition and one hand.
+-}
+flagUnit : Int
+flagUnit =
+    3 * (1 + width semitoneRange * width fifthsRange)
+
+
+flagged : Int -> Adaptation -> Int -> List Adaptation
+flagged bit adaptation flags =
+    if modBy 2 (flags // bit) == 1 then
+        [ adaptation ]
+
+    else
+        []
 
 
 transpositionOf : Int -> List Adaptation

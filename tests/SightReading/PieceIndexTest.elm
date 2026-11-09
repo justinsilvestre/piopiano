@@ -33,6 +33,7 @@ candidate fifths notesPerHand patternIds =
     , leftHand = Nothing
     , busiestHalfNote = 2
     , fingerprint = fifths
+    , variants = Analysis.noVariants
     }
 
 

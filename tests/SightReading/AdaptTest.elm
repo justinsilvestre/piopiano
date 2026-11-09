@@ -1,12 +1,12 @@
 module SightReading.AdaptTest exposing (suite)
 
 import Expect
-import Fixtures
+import Fixtures exposing (handFit)
 import Score.Hand exposing (Hand(..))
 import Score.Key as Key
 import Score.KeySignature exposing (Mode(..))
 import SightReading.Adapt as Adapt exposing (Fitted)
-import SightReading.Analysis exposing (Candidate)
+import SightReading.Analysis exposing (Candidate, noVariants)
 import SightReading.Exercise exposing (Adaptation(..))
 import SightReading.Pattern as Pattern
 import Test exposing (Test, describe, test)
@@ -29,6 +29,7 @@ candidateIn fifths mode =
     , leftHand = Nothing
     , busiestHalfNote = 2
     , fingerprint = 0
+    , variants = noVariants
     }
 
 
@@ -73,7 +74,88 @@ suite =
             , test "keeps the right hand alone when neither hand moves by step" <|
                 \_ -> Expect.equal (Just [ OneHand RightHand ]) (Adapt.toLevel 1 (withHands 0.1 0.1) |> Maybe.map .adaptations)
             ]
+        , describe "toLevel, for music that fits only once its notes or rhythm change"
+            [ test "doubles the note values of sixteenth notes in 2/4" <|
+                \_ -> Expect.equal (Just [ Augmented ]) (Adapt.toLevel 1 inTwoFourWithSixteenths |> Maybe.map .adaptations)
+            , test "expects the patterns of the augmented music" <|
+                \_ -> Expect.equal (Just augmentedIds) (Adapt.toLevel 1 inTwoFourWithSixteenths |> Maybe.map .patternIds)
+            , test "leaves music that fits as written unchanged" <|
+                \_ -> Expect.equal (Just []) (Adapt.toLevel 3 inTwoFourWithSixteenths |> Maybe.map .adaptations)
+            , test "keeps the right hand's top line of chords" <|
+                \_ -> Expect.equal (Just [ TopVoiceOnly ]) (Adapt.toLevel 1 withRightChords |> Maybe.map .adaptations)
+            , test "does not take the top line above Level 3" <|
+                \_ -> Expect.equal Nothing (Adapt.toLevel 4 { withRightChords | patternIds = [ "time-4-4", "quarter-notes", "three-part-chords" ] })
+            ]
         ]
+
+
+augmentedIds : List String
+augmentedIds =
+    [ "key-no-sharps-or-flats", "time-4-4", "eighth-notes" ]
+
+
+{-| Four measures of 2/4 in sixteenth notes for the right hand, in C major, with its augmented variant in eighth notes.
+-}
+inTwoFourWithSixteenths : Candidate
+inTwoFourWithSixteenths =
+    let
+        candidate =
+            candidateIn 0 (Just Major)
+
+        hand =
+            { handFit | shortestValue = 0.0625, notesPerMeasure = 8, busiestHalfNote = 8 }
+    in
+    { candidate
+        | patternIds = [ "key-no-sharps-or-flats", "time-2-4", "sixteenth-notes" ]
+        , timeSignature = { beats = 2, beatType = 4 }
+        , tempoBpm = 60
+        , rightHand = Just hand
+        , busiestHalfNote = 8
+        , variants =
+            { noVariants
+                | augmented =
+                    Just
+                        { patternIds = augmentedIds
+                        , handPatternIds = Nothing
+                        , maxNotesRight = 1
+                        , rightHand = Just { hand | shortestValue = 0.125, busiestHalfNote = 4 }
+                        , leftHand = Nothing
+                        , rightRange = candidate.segment.rightRange
+                        , busiestHalfNote = 4
+                        , notesPerMeasure = 4
+                        , longestLeap = 2
+                        }
+            }
+    }
+
+
+{-| Four measures of 4/4 in which the right hand plays two-note chords, with its top line in quarter notes.
+-}
+withRightChords : Candidate
+withRightChords =
+    let
+        candidate =
+            candidateIn 0 (Just Major)
+    in
+    { candidate
+        | patternIds = candidate.patternIds ++ [ "two-note-chords" ]
+        , maxNotesRight = 2
+        , variants =
+            { noVariants
+                | topVoice =
+                    Just
+                        { patternIds = candidate.patternIds
+                        , handPatternIds = Nothing
+                        , maxNotesRight = 1
+                        , rightHand = candidate.rightHand
+                        , leftHand = Nothing
+                        , rightRange = candidate.segment.rightRange
+                        , busiestHalfNote = 2
+                        , notesPerMeasure = 4
+                        , longestLeap = 2
+                        }
+            }
+    }
 
 
 withRightRange : ( Int, Int ) -> Candidate -> Candidate

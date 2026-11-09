@@ -57,6 +57,7 @@ candidate fifths =
     , leftHand = Nothing
     , busiestHalfNote = 2
     , fingerprint = 0
+    , variants = Analysis.noVariants
     }
 
 
