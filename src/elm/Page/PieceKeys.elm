@@ -64,7 +64,7 @@ ofRange steps range (WorkedOutKeys keys) =
 
 keyOfRange : List Step -> ( Int, Int ) -> Maybe Key
 keyOfRange steps ( first, last ) =
-    KeyFinding.ofSteps (Step.inMeasures first last steps)
+    KeyFinding.ofSteps (Step.inSectionOnce first last steps)
 
 
 {-| Whether a section's key differs from the piece's. When either has no key, there is no change to point out.

@@ -1,14 +1,16 @@
-module Score.Step exposing (Clefs, Note, Rest, Step, inMeasures, listDecoder, notesFor, requiredMidis)
+module Score.Step exposing (Clefs, Note, Rest, Step, inSectionOnce, listDecoder, notesFor, requiredMidis)
 
 {-| The step model of a score: the sequence of moments at which notes begin, in performance order.
 Step `n` corresponds to the renderer's cursor after `n` advances, so the two never disagree.
 -}
 
 import Json.Decode as Decode exposing (Decoder)
+import List.Extra
 import Score.Hand as Hand exposing (Hand, Hands)
 import Score.KeySignature as KeySignature exposing (KeySignature)
 import Score.Measure as Measure exposing (TimeSignature)
 import Score.Notation as Notation exposing (Articulation, Clef, NoteValue, Ornament, Spelling)
+import Set
 
 
 {-| A moment in the score. `measureIndex` is the position of its measure in the score as written, from 0,
@@ -94,11 +96,57 @@ requiredMidis hands step =
         |> List.map .midi
 
 
-{-| The steps that fall within an inclusive range of measure numbers.
+{-| The steps of a section, given as an inclusive range of measure numbers, played once as one continuous stretch.
+
+Repeats make a measure's steps occur more than once in the list.
+The steps in the range are split into runs of consecutive indices, since a break in the indices means the performance left the range and came back.
+One run is kept: the one that reaches the furthest measure number in the range, then the one covering the most distinct measures, then the earliest.
+A run ends when the performance first finishes the furthest measure, even if the performance then repeats back into the range.
+So a section inside a repeated passage is played once, a section containing a whole repeated passage follows the repeat,
+and a section that starts before the endings of a repeat skips the first ending.
+
 -}
-inMeasures : Int -> Int -> List Step -> List Step
-inMeasures first last =
-    List.filter (\step -> step.measureNumber >= first && step.measureNumber <= last)
+inSectionOnce : Int -> Int -> List Step -> List Step
+inSectionOnce first last steps =
+    let
+        inRange =
+            List.filter (\step -> step.measureNumber >= first && step.measureNumber <= last) steps
+
+        furthest =
+            List.map .measureNumber inRange |> List.maximum |> Maybe.withDefault 0
+    in
+    runsOfConsecutiveIndices inRange
+        |> List.map (endAtFurthest furthest)
+        |> List.sortBy (runRank furthest)
+        |> List.head
+        |> Maybe.withDefault []
+
+
+runsOfConsecutiveIndices : List Step -> List (List Step)
+runsOfConsecutiveIndices =
+    List.Extra.groupWhile (\before after -> after.index == before.index + 1)
+        >> List.map (\( firstStep, others ) -> firstStep :: others)
+
+
+endAtFurthest : Int -> List Step -> List Step
+endAtFurthest furthest run =
+    case List.Extra.splitWhen (\step -> step.measureNumber == furthest) run of
+        Just ( before, reached ) ->
+            before ++ List.Extra.takeWhile (\step -> step.measureNumber == furthest) reached
+
+        Nothing ->
+            run
+
+
+runRank : Int -> List Step -> ( Int, Int )
+runRank furthest run =
+    ( if List.any (\step -> step.measureNumber == furthest) run then
+        0
+
+      else
+        1
+    , -(List.map .measureNumber run |> Set.fromList |> Set.size)
+    )
 
 
 listDecoder : Decoder (List Step)
