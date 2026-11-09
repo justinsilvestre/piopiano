@@ -80,7 +80,11 @@ melodyPrints candidate adaptations =
 
 melodyHandOf : Candidate -> List Adaptation -> Maybe HandFit
 melodyHandOf candidate adaptations =
-    case ( List.filterMap keptHand adaptations, candidate.rightHand, candidate.leftHand ) of
+    let
+        ( rightHand, leftHand ) =
+            handsAfter candidate adaptations
+    in
+    case ( List.filterMap keptHand adaptations, rightHand, leftHand ) of
         ( RightHand :: _, right, _ ) ->
             right
 
@@ -99,6 +103,33 @@ melodyHandOf candidate adaptations =
 
         ( [], right, Nothing ) ->
             right
+
+
+{-| The hands' measurements once the adaptations that change the notes or rhythm are made.
+-}
+handsAfter : Candidate -> List Adaptation -> ( Maybe HandFit, Maybe HandFit )
+handsAfter candidate adaptations =
+    let
+        variants =
+            candidate.variants
+
+        variant =
+            case ( List.member Augmented adaptations, List.member TopVoiceOnly adaptations ) of
+                ( True, True ) ->
+                    variants.augmentedTopVoice
+
+                ( True, False ) ->
+                    variants.augmented
+
+                ( False, True ) ->
+                    variants.topVoice
+
+                ( False, False ) ->
+                    Nothing
+    in
+    variant
+        |> Maybe.map (\each -> ( each.rightHand, each.leftHand ))
+        |> Maybe.withDefault ( candidate.rightHand, candidate.leftHand )
 
 
 keptHand : Adaptation -> Maybe Hand
