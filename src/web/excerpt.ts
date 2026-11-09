@@ -2,6 +2,7 @@ import { writeAttributesInEffect } from "./excerpt-attributes";
 import { keepOneHand, shiftOctaves } from "./excerpt-hands";
 import { removeOrnaments } from "./excerpt-ornaments";
 import { markPickup } from "./excerpt-pickup";
+import { mergeSplitPiano } from "./excerpt-split-piano";
 import { writeTempoInEffect } from "./excerpt-tempo";
 import { thinChords } from "./excerpt-thin-chords";
 import { cutTiesAtEdges } from "./excerpt-ties";
@@ -110,9 +111,10 @@ function adaptMeasures(measures: Element[], adaptations: Adaptation[]) {
 
 /**
  * Removes every part but the first, which the app treats as the piano, and returns it.
- * A piano written as two single-staff parts is not merged; only its upper part is kept.
+ * A piano written as two single-staff parts is first merged into one part with two staves.
  */
 function keepPianoPartOnly(root: Element): Element {
+  mergeSplitPiano(root);
   const part = root.querySelector(":scope > part");
   if (!part) throw new RangeError("The score has no parts");
   const id = part.getAttribute("id");

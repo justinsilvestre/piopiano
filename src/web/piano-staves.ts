@@ -9,11 +9,19 @@ export type InstrumentStaves = { name: string; staffIds: number[] };
 export function pianoStaffIds(instruments: InstrumentStaves[]): number[] {
   const [first, second] = instruments;
   if (!first) return [];
-  const isSplitPiano =
-    first.staffIds.length === 1 &&
-    second?.staffIds.length === 1 &&
-    second.name === first.name;
-  return isSplitPiano
+  return second && isSplitPiano(first, second)
     ? [...first.staffIds, ...second.staffIds]
     : first.staffIds;
+}
+
+/** Tells whether two instruments are the hands of one piano written as two single-staff parts with the same name. */
+export function isSplitPiano(
+  first: InstrumentStaves,
+  second: InstrumentStaves,
+): boolean {
+  return (
+    first.staffIds.length === 1 &&
+    second.staffIds.length === 1 &&
+    second.name === first.name
+  );
 }
