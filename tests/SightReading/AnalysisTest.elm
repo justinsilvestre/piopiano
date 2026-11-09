@@ -139,22 +139,25 @@ measurementTests =
                     |> List.head
                     |> Maybe.map .maxNotesRight
                     |> Expect.equal (Just 2)
-        , test "counting the leger lines of the note furthest from its staff" <|
+        , test "counting the leger lines of the right hand's note furthest from its staff" <|
             \_ ->
                 firstCandidate (List.repeat 4 high)
-                    |> Maybe.map .maxLegerLines
+                    |> Maybe.andThen .rightHand
+                    |> Maybe.map .legerLines
                     |> Expect.equal (Just 2)
-        , test "noting treble over bass when every step is written so" <|
+        , test "noting the left hand in its usual clef when every step has the lower staff in bass clef" <|
             \_ ->
                 firstCandidate fourMeasures
-                    |> Maybe.map .isTrebleOverBass
+                    |> Maybe.andThen .leftHand
+                    |> Maybe.map .isInUsualClef
                     |> Expect.equal (Just True)
-        , test "noting no treble over bass when a step has the lower staff in treble clef" <|
+        , test "noting the left hand out of its usual clef when a step has the lower staff in treble clef" <|
             \_ ->
                 Analysis.analyse (\_ -> []) "piece-1" (measuresOf fourMeasures) (List.indexedMap lowerTrebleAtSecond (stepsOf fourMeasures))
                     |> .candidates
                     |> List.head
-                    |> Maybe.map .isTrebleOverBass
+                    |> Maybe.andThen .leftHand
+                    |> Maybe.map .isInUsualClef
                     |> Expect.equal (Just False)
         , test "taking the tempo at its first step" <|
             \_ ->

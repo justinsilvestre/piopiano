@@ -69,7 +69,7 @@ source pieceId composer fifths patternIds ( first, last ) =
     , composer = composer
     , isBuiltIn = False
     , candidate =
-        { segment = { firstMeasure = first, lastMeasure = last, hasPickup = False, rightRange = Just ( 60, 67 ), leftRange = Nothing, longestLeap = 2, notesPerMeasure = 4, closure = 1 }
+        { segment = { firstMeasure = first, lastMeasure = last, hasPickup = False, rightRange = Just ( 66, 73 ), leftRange = Nothing, longestLeap = 2, notesPerMeasure = 4, closure = 1 }
         , patternIds = patternIds
         , timeSignature = { beats = 4, beatType = 4 }
         , fifths = fifths
@@ -78,8 +78,8 @@ source pieceId composer fifths patternIds ( first, last ) =
         , maxNotesLeft = 0
         , tempoBpm = 100
         , handPatternIds = Nothing
-        , maxLegerLines = 0
-        , isTrebleOverBass = True
+        , rightHand = Just { span = 7, longestLeap = 2, notesPerMeasure = 4, legerLines = 0, isInUsualClef = True, distinctPitches = 5, repeatedMeasures = 0 }
+        , leftHand = Nothing
         }
     }
 
@@ -133,7 +133,7 @@ withHands right left given =
         eachHand =
             List.filter ((/=) "hands-together") candidate.patternIds ++ [ "five-finger-position" ]
     in
-    { given | candidate = { candidate | segment = { segment | rightRange = Just right, leftRange = Just left }, handPatternIds = Just { right = eachHand, left = eachHand } } }
+    { given | candidate = { candidate | segment = { segment | rightRange = Just right, leftRange = Just left }, handPatternIds = Just { right = eachHand, left = eachHand }, leftHand = candidate.rightHand } }
 
 
 withRightHandPatterns : List String -> Fixture -> Fixture
@@ -319,7 +319,7 @@ adaptationTests =
                 extra (contextOf [ withHands ( 62, 66 ) ( 48, 52 ) (with [ "hands-together" ] "a") ])
                     |> Maybe.map .adaptations
                     |> Expect.equal (Just [ OneHand RightHand ])
-        , test "prefers the hand that stays in a five-finger position" <|
+        , test "keeps the left hand when the right hand's part does not fit" <|
             \_ ->
                 extra (contextOf [ withRightHandPatterns (basics ++ [ "outside-five-finger-position" ]) (withHands ( 62, 74 ) ( 48, 55 ) (with [ "hands-together" ] "a")) ])
                     |> Maybe.map .adaptations

@@ -1,6 +1,7 @@
 module SightReading.AdaptTest exposing (suite)
 
 import Expect
+import Score.Hand exposing (Hand(..))
 import Score.Key as Key
 import Score.KeySignature exposing (Mode(..))
 import SightReading.Adapt as Adapt exposing (Fitted)
@@ -14,7 +15,7 @@ import Test exposing (Test, describe, test)
 -}
 candidateIn : Int -> Maybe Mode -> Candidate
 candidateIn fifths mode =
-    { segment = { firstMeasure = 0, lastMeasure = 3, hasPickup = False, rightRange = Just ( 60, 67 ), leftRange = Nothing, longestLeap = 2, notesPerMeasure = 4, closure = 1 }
+    { segment = { firstMeasure = 0, lastMeasure = 3, hasPickup = False, rightRange = Just ( 66, 73 ), leftRange = Nothing, longestLeap = 2, notesPerMeasure = 4, closure = 1 }
     , patternIds = List.filterMap identity [ Pattern.keySignaturePatternId fifths ] ++ [ "time-4-4", "quarter-notes" ]
     , timeSignature = { beats = 4, beatType = 4 }
     , fifths = fifths
@@ -23,8 +24,8 @@ candidateIn fifths mode =
     , maxNotesLeft = 0
     , tempoBpm = 100
     , handPatternIds = Nothing
-    , maxLegerLines = 0
-    , isTrebleOverBass = True
+    , rightHand = Just { span = 7, longestLeap = 2, notesPerMeasure = 4, legerLines = 0, isInUsualClef = True, distinctPitches = 5, repeatedMeasures = 0 }
+    , leftHand = Nothing
     }
 
 
@@ -57,4 +58,56 @@ suite =
             , test "transposes an excerpt whose key is not found only into a signature the level allows in both modes" <|
                 \_ -> Expect.equal [ [ 1 ] ] (Adapt.inNewKeys 2 (candidateIn 0 Nothing) |> List.map targetFifths)
             ]
+        , describe "toLevel, at Level 1"
+            [ test "refuses music whose grade as a piece is above the level" <|
+                \_ -> Expect.equal Nothing (Adapt.toLevel 1 (withSegmentLeap 24 (candidateIn 0 (Just Major))))
+            , test "keeps the left hand alone when it plays more different pitches" <|
+                \_ -> Expect.equal (Just [ OneHand LeftHand ]) (Adapt.toLevel 1 (withHands 5 6) |> Maybe.map .adaptations)
+            , test "transposes into a farther key when the nearest would move the right hand onto leger lines" <|
+                \_ -> Expect.equal (Just [ 0 ]) (Adapt.toLevel 1 (withRightRange ( 76, 79 ) (candidateIn -3 (Just Major))) |> Maybe.map targetFifths)
+            , test "keeps the right hand alone when the hands play as many different pitches" <|
+                \_ -> Expect.equal (Just [ OneHand RightHand ]) (Adapt.toLevel 1 (withHands 5 5) |> Maybe.map .adaptations)
+            ]
         ]
+
+
+withRightRange : ( Int, Int ) -> Candidate -> Candidate
+withRightRange range candidate =
+    let
+        segment =
+            candidate.segment
+    in
+    { candidate | segment = { segment | rightRange = Just range } }
+
+
+withSegmentLeap : Int -> Candidate -> Candidate
+withSegmentLeap semitones candidate =
+    let
+        segment =
+            candidate.segment
+    in
+    { candidate | segment = { segment | longestLeap = semitones } }
+
+
+{-| A candidate in C major for both hands together, in which each hand plays the given number of different pitches.
+-}
+withHands : Int -> Int -> Candidate
+withHands rightPitches leftPitches =
+    let
+        candidate =
+            candidateIn 0 (Just Major)
+
+        segment =
+            candidate.segment
+
+        each =
+            candidate.patternIds ++ [ "five-finger-position" ]
+    in
+    { candidate
+        | segment = { segment | leftRange = Just ( 48, 55 ) }
+        , patternIds = candidate.patternIds ++ [ "hands-together" ]
+        , maxNotesLeft = 1
+        , handPatternIds = Just { right = each, left = each }
+        , rightHand = Maybe.map (\hand -> { hand | distinctPitches = rightPitches }) candidate.rightHand
+        , leftHand = Maybe.map (\hand -> { hand | distinctPitches = leftPitches }) candidate.rightHand
+    }

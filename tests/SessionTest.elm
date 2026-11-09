@@ -43,7 +43,7 @@ analysisIn fifths pieceId =
 
 candidate : Int -> Candidate
 candidate fifths =
-    { segment = { firstMeasure = 0, lastMeasure = 3, hasPickup = False, rightRange = Just ( 60, 67 ), leftRange = Nothing, longestLeap = 2, notesPerMeasure = 4, closure = 1 }
+    { segment = { firstMeasure = 0, lastMeasure = 3, hasPickup = False, rightRange = Just ( 66, 73 ), leftRange = Nothing, longestLeap = 2, notesPerMeasure = 4, closure = 1 }
     , patternIds = [ "quarter-notes" ]
     , timeSignature = { beats = 4, beatType = 4 }
     , fifths = fifths
@@ -52,8 +52,8 @@ candidate fifths =
     , maxNotesLeft = 0
     , tempoBpm = 100
     , handPatternIds = Nothing
-    , maxLegerLines = 0
-    , isTrebleOverBass = True
+    , rightHand = Just { span = 7, longestLeap = 2, notesPerMeasure = 4, legerLines = 0, isInUsualClef = True, distinctPitches = 5, repeatedMeasures = 0 }
+    , leftHand = Nothing
     }
 
 

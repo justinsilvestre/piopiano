@@ -19,6 +19,7 @@ suite =
         , legerLineTests
         , chromaticTests
         , mostLegerLineTests
+        , usualClefTests
         ]
 
 
@@ -228,3 +229,21 @@ inKey fifths given =
 ref : Int -> Int -> NoteRef
 ref stepIndex midi =
     { stepIndex = stepIndex, midi = midi }
+
+
+usualClefTests : Test
+usualClefTests =
+    describe "legerLinesInUsualClef"
+        [ test "counts the lines above the treble staff for the right hand" <|
+            \_ ->
+                DetectPitch.legerLinesInUsualClef RightHand 84
+                    |> Expect.equal 2
+        , test "counts the lines below the bass staff for the left hand" <|
+            \_ ->
+                DetectPitch.legerLinesInUsualClef LeftHand 36
+                    |> Expect.equal 2
+        , test "counts middle C as none" <|
+            \_ ->
+                DetectPitch.legerLinesInUsualClef RightHand 60
+                    |> Expect.equal 0
+        ]

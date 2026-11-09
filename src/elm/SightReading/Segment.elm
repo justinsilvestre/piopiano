@@ -1,4 +1,4 @@
-module SightReading.Segment exposing (Cutting, Segment, candidates, candidatesAt, decoder, encode, prepare, starts, stepsOf)
+module SightReading.Segment exposing (Cutting, Segment, candidates, candidatesAt, decoder, encode, longestLeapOf, prepare, starts, stepsOf)
 
 {-| Cuts a piece into candidate excerpts for sight-reading: runs of whole measures that begin where a phrase can begin and end where a phrase can end.
 -}
@@ -222,7 +222,7 @@ segmentAt piece start length =
         covered =
             Array.slice first (last + 1) piece.measures |> Array.toList
     in
-    if length < 1 || last >= Array.length piece.measures || not (isPlayable covered) then
+    if length < 1 || last >= Array.length piece.measures || not (isPlayable covered) || crossesSection piece start last then
         Nothing
 
     else
@@ -238,6 +238,19 @@ isPlayable covered =
     List.all hasNotes covered
         && (List.map (.measure >> .timeSignature) covered |> List.Extra.unique |> List.length |> (==) 1)
         && (List.map (.measure >> .keySignature >> .fifths) covered |> List.Extra.unique |> List.length |> (==) 1)
+
+
+{-| Whether a double bar or repeat sign falls between two of the measures from the given start to the last, so that the run would carry on into another section.
+A pickup measure before the start is left out, since a repeat sign often follows it.
+-}
+crossesSection : Piece -> Int -> Int -> Bool
+crossesSection piece start last =
+    List.range start (last - 1)
+        |> List.any
+            (\position ->
+                Maybe.map2 isSectionBoundary (Array.get position piece.measures) (Array.get (position + 1) piece.measures)
+                    |> Maybe.withDefault False
+            )
 
 
 {-| How strongly the measure at a position closes a phrase, from the strongest reason that applies, or nothing when none does.

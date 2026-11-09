@@ -17,7 +17,7 @@ import Test exposing (Test, describe, test)
 -}
 candidate : Int -> Int -> List String -> Candidate
 candidate fifths notesPerHand patternIds =
-    { segment = { firstMeasure = 4, lastMeasure = 7, hasPickup = False, rightRange = Just ( 60, 67 ), leftRange = Nothing, longestLeap = 2, notesPerMeasure = 4, closure = 1 }
+    { segment = { firstMeasure = 4, lastMeasure = 7, hasPickup = False, rightRange = Just ( 66, 73 ), leftRange = Nothing, longestLeap = 2, notesPerMeasure = 4, closure = 1 }
     , patternIds = patternIds
     , timeSignature = { beats = 4, beatType = 4 }
     , fifths = fifths
@@ -26,8 +26,8 @@ candidate fifths notesPerHand patternIds =
     , maxNotesLeft = 0
     , tempoBpm = 90
     , handPatternIds = Nothing
-    , maxLegerLines = 0
-    , isTrebleOverBass = True
+    , rightHand = Just { span = 7, longestLeap = 2, notesPerMeasure = 4, legerLines = 0, isInUsualClef = True, distinctPitches = 5, repeatedMeasures = 0 }
+    , leftHand = Nothing
     }
 
 
@@ -47,7 +47,7 @@ bothHands right left =
         segment =
             rightOnly.segment
     in
-    { rightOnly | segment = { segment | leftRange = Just ( 48, 55 ) }, maxNotesLeft = 1, handPatternIds = Just { right = right, left = left } }
+    { rightOnly | segment = { segment | leftRange = Just ( 48, 55 ) }, maxNotesLeft = 1, handPatternIds = Just { right = right, left = left }, leftHand = rightOnly.rightHand }
 
 
 withWholePatterns : List String -> Candidate -> Candidate

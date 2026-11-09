@@ -8,16 +8,12 @@ import List.Extra
 import Score.Hand exposing (Hand(..))
 import Score.KeySignature exposing (Mode(..))
 import SightReading.Analysis as Analysis exposing (Candidate, HandPatternIds)
+import SightReading.DetectPitch as DetectPitch
 import SightReading.Exercise exposing (Adaptation(..))
-import SightReading.Level as Level
+import SightReading.Level as Level exposing (HandFit)
 import SightReading.Pattern as Pattern
-
-
-{-| The widest span, in semitones, of a five-finger position.
--}
-fifth : Int
-fifth =
-    7
+import SightReading.PieceGradeTable as PieceGradeTable
+import SightReading.Segment exposing (Segment)
 
 
 {-| The adaptations that make a candidate fit, and the ids of the patterns it is expected to contain once adapted.
@@ -78,8 +74,16 @@ inNewKeys level candidate =
 firstFitting : Int -> List Adapted -> Maybe Fitted
 firstFitting level versions =
     (versions ++ List.concatMap (oneHand level) versions)
-        |> List.Extra.find (\each -> Level.fits level each.candidate.patternIds (Analysis.fit each.candidate))
+        |> List.Extra.find (\each -> Level.fits level each.candidate.patternIds (Analysis.fit each.candidate) && isWithinGrade level each.candidate)
         |> Maybe.map (\each -> { adaptations = each.adaptations, patternIds = each.candidate.patternIds })
+
+
+{-| Whether the music, judged as a piece, is no harder than the level.
+A piece is easier to learn than to read at sight, so music whose grade as a piece is above the level is far beyond it for sight-reading.
+-}
+isWithinGrade : Int -> Candidate -> Bool
+isWithinGrade level candidate =
+    PieceGradeTable.ofCandidate candidate <= level
 
 
 fifthsAfter : Candidate -> Fitted -> Int
@@ -150,20 +154,52 @@ transpositions level adapted =
             |> List.map (transposeTo adapted)
 
 
+{-| The candidate moved into another key signature. Its pitch ranges move with it, and so do the leger lines of a hand in its usual clef, which are estimated again from the moved range.
+-}
 transposeTo : Adapted -> Int -> Adapted
 transposeTo adapted target =
     let
         candidate =
             adapted.candidate
+
+        semitones =
+            semitonesBetween candidate.fifths target
+
+        segment =
+            candidate.segment
+
+        rightRange =
+            Maybe.map (shiftRange semitones) segment.rightRange
+
+        leftRange =
+            Maybe.map (shiftRange semitones) segment.leftRange
     in
     { candidate =
         { candidate
             | fifths = target
             , patternIds = withKeyPattern target candidate.patternIds
             , handPatternIds = Maybe.map (\ids -> { right = withKeyPattern target ids.right, left = withKeyPattern target ids.left }) candidate.handPatternIds
+            , segment = { segment | rightRange = rightRange, leftRange = leftRange }
+            , rightHand = Maybe.map (withLegerLinesIn RightHand rightRange) candidate.rightHand
+            , leftHand = Maybe.map (withLegerLinesIn LeftHand leftRange) candidate.leftHand
         }
-    , adaptations = adapted.adaptations ++ [ Transposed { semitones = semitonesBetween candidate.fifths target, targetFifths = target } ]
+    , adaptations = adapted.adaptations ++ [ Transposed { semitones = semitones, targetFifths = target } ]
     }
+
+
+shiftRange : Int -> ( Int, Int ) -> ( Int, Int )
+shiftRange semitones ( low, high ) =
+    ( low + semitones, high + semitones )
+
+
+withLegerLinesIn : Hand -> Maybe ( Int, Int ) -> HandFit -> HandFit
+withLegerLinesIn hand range measured =
+    case ( measured.isInUsualClef, range ) of
+        ( True, Just ( low, high ) ) ->
+            { measured | legerLines = max (DetectPitch.legerLinesInUsualClef hand low) (DetectPitch.legerLinesInUsualClef hand high) }
+
+        _ ->
+            measured
 
 
 {-| Moving the key signature by one fifth moves the music by seven semitones; the move is folded into the nearest octave.
@@ -200,16 +236,20 @@ oneHandLevels =
     2
 
 
-{-| At Levels 1 and 2 an excerpt for both hands may be read with one hand, preferring the hand that stays in a five-finger position.
-The hand's part keeps only the patterns found in it alone.
+{-| At Levels 1 and 2 an excerpt for both hands may be read with one hand, preferring the hand that carries the tune, taken as the one that plays more different pitches, and otherwise the right hand.
+The hand's part keeps only the patterns and measurements found in it alone.
 -}
 oneHand : Int -> Adapted -> List Adapted
 oneHand level adapted =
-    case ( level <= oneHandLevels, adapted.candidate.segment.rightRange, adapted.candidate.segment.leftRange ) of
+    case ( level <= oneHandLevels, adapted.candidate.rightHand, adapted.candidate.leftHand ) of
         ( True, Just right, Just left ) ->
-            [ ( RightHand, right ), ( LeftHand, left ) ]
-                |> List.sortBy (\( _, range ) -> boolToInt (span range > fifth))
-                |> List.filterMap (\( hand, _ ) -> keepHand hand adapted)
+            (if left.distinctPitches > right.distinctPitches then
+                [ LeftHand, RightHand ]
+
+             else
+                [ RightHand, LeftHand ]
+            )
+                |> List.filterMap (\hand -> keepHand hand adapted)
 
         _ ->
             []
@@ -230,6 +270,11 @@ keepHand hand adapted =
             )
 
 
+withHandPace : HandFit -> Segment -> Segment
+withHandPace hand segment =
+    { segment | longestLeap = hand.longestLeap, notesPerMeasure = hand.notesPerMeasure }
+
+
 idsOf : Hand -> HandPatternIds -> List String
 idsOf hand ids =
     case hand of
@@ -240,25 +285,19 @@ idsOf hand ids =
             ids.left
 
 
+{-| The candidate with only one hand's measurements. The segment's leap and notes per measure become the hand's, since a piece grade is worked out from them.
+-}
 keepNotesOf : Hand -> Candidate -> Candidate
 keepNotesOf hand candidate =
-    case hand of
-        RightHand ->
-            { candidate | maxNotesLeft = 0 }
+    let
+        ( kept, measured ) =
+            case hand of
+                RightHand ->
+                    ( { candidate | maxNotesLeft = 0, leftHand = Nothing }, candidate.rightHand )
 
-        LeftHand ->
-            { candidate | maxNotesRight = 0 }
-
-
-span : ( Int, Int ) -> Int
-span ( low, high ) =
-    high - low
-
-
-boolToInt : Bool -> Int
-boolToInt flag =
-    if flag then
-        1
-
-    else
-        0
+                LeftHand ->
+                    ( { candidate | maxNotesRight = 0, rightHand = Nothing }, candidate.leftHand )
+    in
+    measured
+        |> Maybe.map (\each -> { kept | segment = withHandPace each candidate.segment })
+        |> Maybe.withDefault kept

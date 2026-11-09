@@ -1,4 +1,4 @@
-module SightReading.Level exposing (Bounds, Fit, bounds, count, description, fits, fitsShape, newKeys, patternIds, tempoFor)
+module SightReading.Level exposing (Bounds, Fit, HandFit, bounds, count, description, fits, fitsShape, newKeys, patternIds, tempoFor)
 
 {-| The eight sight-reading levels, which follow the ABRSM piano sight-reading parameters for grades 1 to 8.
 A level is the patterns introduced up to it and the bounds an excerpt must keep to.
@@ -12,7 +12,10 @@ import SightReading.Pattern as Pattern
 
 {-| What an excerpt at a level may be. `lengths` are the measure counts it may have,
 `keys` the key signatures as sharps (positive) or flats (negative) together with the mode,
-and `maxNotesPerHand` the most notes one hand strikes together.
+and `maxNotesPerHand` the most notes one hand holds down at once.
+`maxSpan` is the widest range one hand may cover in semitones, `maxLeap` the largest move between its consecutive notes,
+`maxLegerLines` the most leger lines a note may be written on, and `maxNotesPerSecond` the most notes one hand may strike each second at the exercise's tempo.
+`needsUsualClefs` asks that the right hand read treble clef and the left hand bass clef throughout.
 `tempoBand` is the range of tempos, in quarter notes per minute, that a written tempo is brought into.
 `lookTimeSeconds` is the time to look the excerpt over before playing,
 and `timingToleranceBeats` how far from its beat a note may be played and still count as in time.
@@ -22,13 +25,20 @@ type alias Bounds =
     , timeSignatures : List TimeSignature
     , keys : List ( Int, Mode )
     , maxNotesPerHand : Int
+    , maxSpan : Int
+    , maxLeap : Int
+    , maxLegerLines : Int
+    , maxNotesPerSecond : Float
+    , needsUsualClefs : Bool
     , tempoBand : ( Int, Int )
     , lookTimeSeconds : Int
     , timingToleranceBeats : Float
     }
 
 
-{-| The measurements of an excerpt that a level's bounds are checked against. A `mode` of `Nothing` counts as major.
+{-| The measurements of an excerpt that a level's bounds are checked against.
+A `mode` of `Nothing` means that no key stands out in the notes, so the key signature must be allowed in both modes.
+`tempoBpm` is the tempo written at its start, and `hands` the parts of the hands that play.
 -}
 type alias Fit =
     { measures : Int
@@ -36,6 +46,25 @@ type alias Fit =
     , fifths : Int
     , mode : Maybe Mode
     , maxNotesPerHand : Int
+    , tempoBpm : Int
+    , hands : List HandFit
+    }
+
+
+{-| The measurements of one hand's part. `span` is the range between its lowest and highest notes in semitones,
+`longestLeap` the largest move between its consecutive notes or chords, `notesPerMeasure` the notes it strikes per full measure,
+and `legerLines` the most leger lines any of its notes is written on.
+`isInUsualClef` tells whether its staff stays in treble clef for the right hand, or in bass clef for the left.
+`distinctPitches` counts the different pitches it plays, and `repeatedMeasures` the measures it plays exactly as an earlier measure of the excerpt.
+-}
+type alias HandFit =
+    { span : Int
+    , longestLeap : Int
+    , notesPerMeasure : Float
+    , legerLines : Int
+    , isInUsualClef : Bool
+    , distinctPitches : Int
+    , repeatedMeasures : Int
     }
 
 
@@ -64,6 +93,11 @@ boundsAt clamped =
     , timeSignatures = upTo clamped timeSignaturesAdded
     , keys = upTo clamped keysAdded
     , maxNotesPerHand = notesPerHandAt clamped
+    , maxSpan = limitAt clamped spanLimits
+    , maxLeap = limitAt clamped leapLimits
+    , maxLegerLines = limitAt clamped legerLineLimits
+    , maxNotesPerSecond = limitAt clamped speedLimits
+    , needsUsualClefs = clamped <= 3
     , tempoBand = tempoBandAt clamped
     , lookTimeSeconds = 30
     , timingToleranceBeats = toleranceAt clamped
@@ -72,6 +106,7 @@ boundsAt clamped =
 
 {-| Whether an excerpt with the given pattern ids and measurements fits a level.
 Every pattern must be introduced at the level or below; an unknown id never fits.
+Every hand that plays must keep within the level's limits, and one of them must carry a tune.
 At Levels 1 and 2 an excerpt in 2/4 has four or eight measures and any other has four.
 ABRSM asks for six measures of 2/4, but music is seldom phrased in sixes, so too few excerpts would fit.
 -}
@@ -101,8 +136,61 @@ fitsAsWritten level ids fit =
     in
     (fit.maxNotesPerHand <= given.maxNotesPerHand)
         && List.member fit.timeSignature given.timeSignatures
-        && List.member ( fit.fifths, Maybe.withDefault Major fit.mode ) given.keys
+        && List.all (\mode -> List.member ( fit.fifths, mode ) given.keys) (modesOf fit)
         && List.all (isIntroducedBy level) ids
+        && List.all (keepsWithin given (tempoFor level fit.tempoBpm) fit.timeSignature) fit.hands
+        && List.any (carriesTune fit.measures) fit.hands
+
+
+modesOf : Fit -> List Mode
+modesOf fit =
+    case fit.mode of
+        Just mode ->
+            [ mode ]
+
+        Nothing ->
+            [ Major, Minor ]
+
+
+keepsWithin : Bounds -> Int -> TimeSignature -> HandFit -> Bool
+keepsWithin given tempo timeSignature hand =
+    (hand.span <= given.maxSpan)
+        && (hand.longestLeap <= given.maxLeap)
+        && (hand.legerLines <= given.maxLegerLines)
+        && (notesPerSecond tempo timeSignature hand <= given.maxNotesPerSecond)
+        && (hand.isInUsualClef || not given.needsUsualClefs)
+
+
+{-| A tempo below 40 quarter notes a minute is taken as 40, since some files give none.
+-}
+notesPerSecond : Int -> TimeSignature -> HandFit -> Float
+notesPerSecond tempo timeSignature hand =
+    let
+        quarters =
+            toFloat (timeSignature.beats * 4) / toFloat timeSignature.beatType
+    in
+    hand.notesPerMeasure * toFloat (max 40 tempo) / (quarters * 60)
+
+
+{-| Whether a hand's part, over the given number of measures, has enough notes and different pitches, and few enough repeated measures,
+to be read as a tune rather than as an accompanying figure, a drone, or a few held notes.
+One measure in four may repeat an earlier one.
+-}
+carriesTune : Int -> HandFit -> Bool
+carriesTune measures hand =
+    (hand.distinctPitches >= fewestPitchesInTune)
+        && (hand.notesPerMeasure >= fewestNotesPerMeasureInTune)
+        && (hand.repeatedMeasures <= max 1 (measures // 4))
+
+
+fewestPitchesInTune : Int
+fewestPitchesInTune =
+    4
+
+
+fewestNotesPerMeasureInTune : Float
+fewestNotesPerMeasureInTune =
+    1.5
 
 
 {-| The tempo for an exercise at a level, from the tempo written in its source: never above the level's band and never faster than written.
@@ -240,6 +328,39 @@ keysAdded =
     , []
     , [ ( 5, Major ), ( -5, Major ) ]
     ]
+
+
+{-| A level's limit, from the limits of Levels 1 to 8 in order.
+-}
+limitAt : Int -> List number -> number
+limitAt level limits =
+    List.drop (level - 1) limits |> List.head |> Maybe.withDefault 0
+
+
+{-| The widest range of one hand, in semitones. The first two levels keep to a five-finger position.
+-}
+spanLimits : List Int
+spanLimits =
+    [ 7, 7, 12, 17, 18, 22, 26, 31 ]
+
+
+{-| The largest leap in one hand, in semitones.
+-}
+leapLimits : List Int
+leapLimits =
+    [ 7, 7, 12, 14, 15, 17, 19, 24 ]
+
+
+legerLineLimits : List Int
+legerLineLimits =
+    [ 0, 0, 2, 2, 3, 3, 4, 5 ]
+
+
+{-| The most notes one hand strikes each second.
+-}
+speedLimits : List Float
+speedLimits =
+    [ 3, 3.5, 4.5, 5.5, 6.5, 7.5, 9, 11 ]
 
 
 notesPerHandAt : Int -> Int
