@@ -1,5 +1,6 @@
 import type { KeyInstruction, MusicSheet } from "opensheetmusicdisplay";
 import { KeyEnum } from "opensheetmusicdisplay";
+import { endingsOf } from "./score-endings";
 
 /** The key signature in effect, as sharps (positive) or flats (negative), and the mode when the score states one. */
 export type KeySignature = { fifths: number; mode: string | null };
@@ -11,6 +12,7 @@ export type Barline = "single" | "double" | "final";
  * A measure as written in the score, before repeats are expanded.
  * `index` is its position in the score, from 0, and `number` the number printed for it.
  * `start` and `length` are in whole notes; `length` is the measure's actual length, so a pickup is shorter than its time signature.
+ * `ending` is the number of the first, second, or later ending the measure lies in, or null outside any ending.
  */
 export type WrittenMeasure = {
   index: number;
@@ -22,6 +24,7 @@ export type WrittenMeasure = {
   barline: Barline;
   startsRepeat: boolean;
   endsRepeat: boolean;
+  ending: number | null;
 };
 
 /** Lists the measures of the sheet in written order, with the key signature of its first staff. */
@@ -30,6 +33,7 @@ export function extractMeasures(
   staffIndex: number,
 ): WrittenMeasure[] {
   const sources = sheet.SourceMeasures;
+  const endings = endingsOf(sources);
   let keySignature: KeySignature = { fifths: 0, mode: null };
   return sources.map((measure, index) => {
     const instruction = measure.getKeyInstruction(staffIndex);
@@ -52,6 +56,7 @@ export function extractMeasures(
       barline: barlineOf(measure.endingBarStyleXml),
       startsRepeat: measure.beginsWithLineRepetition(),
       endsRepeat: measure.endsWithLineRepetition(),
+      ending: endings[index] ?? null,
     };
   });
 }
