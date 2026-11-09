@@ -1,4 +1,4 @@
-module SightReading.Preparation exposing (waitingCount)
+module SightReading.Preparation exposing (combine, waitingCount)
 
 {-| How far the background analysis of pieces has come, as far as exercises are concerned.
 -}
@@ -6,6 +6,14 @@ module SightReading.Preparation exposing (waitingCount)
 import Dict exposing (Dict)
 import SightReading exposing (Sources(..))
 import SightReading.Analysis as Analysis exposing (Analysis)
+
+
+{-| The analyses to draw exercises from, given those shipped with the built-in pieces and those worked out on this device.
+A current shipped analysis is used over the device's own, and the device's own is used where none is current.
+-}
+combine : Dict String Analysis -> Dict String Analysis -> Dict String Analysis
+combine shipped onDevice =
+    Dict.union (Dict.filter (\_ analysis -> Analysis.isCurrent analysis) shipped) onDevice
 
 
 {-| The number of pieces that exercises could be drawn from but have no current analysis yet.

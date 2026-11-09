@@ -7,7 +7,8 @@
       "!**/elm-stuff",
       "!**/dist",
       "!**/node_modules",
-      "!**/elm.json"
+      "!**/elm.json",
+      "!public/built-in/analyses.json"
     ]
   },
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2 },

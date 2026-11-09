@@ -129,7 +129,8 @@ These are the qualities that make the features feel right, beyond doing what the
 - [ ] A transposed exercise names the source's key with its mode, so that an excerpt in a minor key is not described by its relative major.
 - [x] Every pattern detector names the steps it covers, so that an exercise's result can be attributed to patterns note by note. **(technical)**
 - [x] The pattern detectors, the segmentation, and the excerpt builder are tested against fixture scores with known patterns, segments, and excerpts. **(technical)**
-- [x] Analysing a piece into candidate segments runs in the background, never delays opening the piece, and is cached by piece id and analyser version so that it is redone only when the analysis changes. **(technical)**
+- [x] The analysis of a user-added piece into candidate segments runs in the background, never delays opening the piece, and is cached by piece id and analyser version so that it is redone only when the analysis changes. **(technical)**
+- [x] Each built-in piece ships with its sight-reading analysis, so the app never has to analyse a built-in piece on the user's device. These analyses are produced by the app's own analysis code, and CI fails if any of them is missing or out of date. **(technical)**
 - [ ] While pieces are analysed in the background, no single frame takes longer than about 100 milliseconds, including while a score is read for analysis. **(technical)**
 - [x] The timing tolerance is wide at Level 1 and narrows with each level, so that early learners are judged on keeping going, not on precision.
 - [x] A daily set never repeats a segment used in the last four weeks, never follows a segment with its transposition the next day, and alternates composers and pieces where the sources allow.

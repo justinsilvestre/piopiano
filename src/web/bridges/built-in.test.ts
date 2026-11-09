@@ -9,8 +9,10 @@ const score = `<?xml version="1.0"?><score-partwise version="4.0"><part-list/></
 
 const archive = zipSync({ "score.musicxml": strToU8(score) });
 
-/** Answers like a server holding one compressed score and the shipped manifest. */
+/** Answers like a server holding one compressed score, the shipped manifest, and an analysis of the score. */
 function serve(url: string): Promise<Response> {
+  if (url.endsWith("/built-in/analyses.json"))
+    return Promise.resolve(Response.json([{ pieceId: "study" }]));
   if (url.endsWith("/built-in/study.mxl"))
     return Promise.resolve(new Response(archive));
   if (url.endsWith("/built-in/manifest.json"))
@@ -20,9 +22,16 @@ function serve(url: string): Promise<Response> {
   return Promise.resolve(new Response("", { status: 404 }));
 }
 
-async function answerTo(message: Outgoing) {
+/** Answers like `serve`, except that no analyses are shipped. */
+function serveWithoutAnalyses(url: string): Promise<Response> {
+  return url.endsWith("/built-in/analyses.json")
+    ? Promise.resolve(new Response("", { status: 404 }))
+    : serve(url);
+}
+
+async function answerTo(message: Outgoing, fetchFile = serve) {
   const messages: Incoming[] = [];
-  const bridge = createBuiltInBridge((sent) => messages.push(sent), serve);
+  const bridge = createBuiltInBridge((sent) => messages.push(sent), fetchFile);
   await bridge.handle(message);
   return messages[0];
 }
@@ -53,6 +62,21 @@ describe("createBuiltInBridge", () => {
     expect(message?.tag === "builtIn/listed" && message.entries).toHaveLength(
       100,
     );
+  });
+
+  it("lists the shipped analyses with the entries", async () => {
+    const message = await answerTo({ tag: "builtIn/list" });
+    expect(message?.tag === "builtIn/listed" && message.analyses).toEqual([
+      { pieceId: "study" },
+    ]);
+  });
+
+  it("lists no analyses when none can be read", async () => {
+    const message = await answerTo(
+      { tag: "builtIn/list" },
+      serveWithoutAnalyses,
+    );
+    expect(message?.tag === "builtIn/listed" && message.analyses).toEqual([]);
   });
 
   it("answers a load with the piece's MusicXML", async () => {

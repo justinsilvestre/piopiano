@@ -25,7 +25,41 @@ builtIn =
 
 suite : Test
 suite =
-    describe "SightReading.Preparation.waitingCount"
+    describe "SightReading.Preparation"
+        [ waitingCountSuite
+        , combineSuite
+        ]
+
+
+combineSuite : Test
+combineSuite =
+    describe "combine"
+        [ test "uses a shipped analysis for a piece not analysed on the device" <|
+            \_ ->
+                Preparation.combine (Dict.singleton "built" (analysisWith Analysis.version "built")) Dict.empty
+                    |> Dict.get "built"
+                    |> Expect.equal (Just (analysisWith Analysis.version "built"))
+        , test "uses a current shipped analysis over an outdated one from the device" <|
+            \_ ->
+                Preparation.combine (Dict.singleton "built" (analysisWith Analysis.version "built")) (Dict.singleton "built" (analysisWith (Analysis.version - 1) "built"))
+                    |> Dict.get "built"
+                    |> Expect.equal (Just (analysisWith Analysis.version "built"))
+        , test "keeps the device's analysis when the shipped one is out of date" <|
+            \_ ->
+                Preparation.combine (Dict.singleton "built" (analysisWith (Analysis.version - 1) "built")) (Dict.singleton "built" (analysisWith Analysis.version "built"))
+                    |> Dict.get "built"
+                    |> Expect.equal (Just (analysisWith Analysis.version "built"))
+        , test "keeps the device's analyses of other pieces" <|
+            \_ ->
+                Preparation.combine Dict.empty (Dict.singleton "own" (analysisWith Analysis.version "own"))
+                    |> Dict.get "own"
+                    |> Expect.equal (Just (analysisWith Analysis.version "own"))
+        ]
+
+
+waitingCountSuite : Test
+waitingCountSuite =
+    describe "waitingCount"
         [ test "counts a piece with no analysis" <|
             \_ ->
                 Preparation.waitingCount OwnAndBuiltIn Dict.empty [ own, builtIn ]

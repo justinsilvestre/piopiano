@@ -18,6 +18,8 @@
     "lint": "biome check . && elm-review && elm-format --validate src tests",
     "format": "biome check --write . && elm-format --yes src tests",
     "typecheck": "tsc --noEmit",
+    "analyse:built-ins": "node scripts/build-built-in-analyses.ts",
+    "check:built-ins": "node scripts/build-built-in-analyses.ts --check",
     "prepare": "lefthook install"
   },
   "dependencies": {
@@ -28,6 +30,7 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.3",
     "@playwright/test": "^1.64.1",
+    "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.5",
     "elm": "^0.19.3-0",
     "elm-format": "^0.8.8",

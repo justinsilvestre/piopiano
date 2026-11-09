@@ -189,7 +189,7 @@ contextOf session =
                     []
     in
     { sightReading = sightReadingOf session
-    , sources = List.concatMap sourcesOf (Dict.values session.analyses)
+    , sources = List.concatMap sourcesOf (Dict.values (Session.analyses session))
     , exercises = session.data.exercises
     , attempts = session.data.exerciseAttempts
     , now = session.now
