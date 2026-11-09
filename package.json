@@ -20,6 +20,7 @@
     "typecheck": "tsc --noEmit",
     "analyse:built-ins": "node scripts/build-built-in-analyses.ts",
     "check:built-ins": "node scripts/build-built-in-analyses.ts --check",
+    "bench:references": "node benchmarks/run-references.ts",
     "prepare": "lefthook install"
   },
   "dependencies": {
