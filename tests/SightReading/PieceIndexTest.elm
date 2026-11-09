@@ -48,6 +48,11 @@ bothHands right left =
     { rightOnly | segment = { segment | leftRange = Just ( 48, 55 ) }, maxNotesLeft = 1, handPatternIds = Just { right = right, left = left } }
 
 
+withWholePatterns : List String -> Candidate -> Candidate
+withWholePatterns patternIds given =
+    { given | patternIds = patternIds }
+
+
 analysisOf : List Candidate -> Analysis
 analysisOf candidates =
     { pieceId = "piece", analyserVersion = Analysis.version, candidates = candidates }
@@ -106,6 +111,12 @@ suite =
                         |> firstFitAt 1
                         |> Maybe.map .adaptations
                         |> Expect.equal (Just [ OneHand LeftHand ])
+            , test "keeps one hand at Level 2 when the other hand's part does not fit" <|
+                \_ ->
+                    PieceIndex.ofAnalysis (analysisOf [ withWholePatterns (basics ++ [ "hands-together", "leaps-beyond-a-fifth" ]) (bothHands (basics ++ [ "five-finger-position" ]) (basics ++ [ "leaps-beyond-a-fifth" ])) ])
+                        |> firstFitAt 2
+                        |> Maybe.map .adaptations
+                        |> Expect.equal (Just [ OneHand RightHand ])
             , test "does not fit a candidate to Level 1 with one hand when its hands' patterns are not known" <|
                 \_ ->
                     PieceIndex.ofAnalysis (analysisOf [ bothHands [] [] |> (\each -> { each | handPatternIds = Nothing }) ])

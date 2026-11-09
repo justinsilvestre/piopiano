@@ -26,7 +26,7 @@ type alias Analysis =
 `key` is the key worked out from its notes, if one stands out,
 and `maxNotesRight` and `maxNotesLeft` the most notes each hand strikes together.
 `handPatternIds` are the ids of the patterns in each hand's part alone, worked out only for candidates
-that both hands play and that are short enough to be read with one hand at Level 1.
+that both hands play and that are short enough to be read with one hand at Levels 1 and 2.
 -}
 type alias Candidate =
     { segment : Segment
@@ -202,7 +202,7 @@ describe detectPatterns segment steps =
             , handPatternIds = Nothing
             }
     in
-    if segment.rightRange /= Nothing && segment.leftRange /= Nothing && Level.fitsShape 1 (fit candidate) then
+    if segment.rightRange /= Nothing && segment.leftRange /= Nothing && Level.fitsShape 2 (fit candidate) then
         { candidate | handPatternIds = Just { right = detectPatterns (inHand RightHand steps), left = detectPatterns (inHand LeftHand steps) } }
 
     else

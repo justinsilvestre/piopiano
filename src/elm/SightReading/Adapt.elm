@@ -127,13 +127,20 @@ keySignaturePatterns =
     List.range -7 7 |> List.filterMap Pattern.keySignaturePatternId
 
 
-{-| At Level 1 an excerpt for both hands may be read with one hand, preferring the hand that stays in a five-finger position.
+{-| The highest level at which an excerpt may be read with one hand.
+-}
+oneHandLevels : Int
+oneHandLevels =
+    2
+
+
+{-| At Levels 1 and 2 an excerpt for both hands may be read with one hand, preferring the hand that stays in a five-finger position.
 The hand's part keeps only the patterns found in it alone.
 -}
 oneHand : Int -> Adapted -> List Adapted
 oneHand level adapted =
-    case ( level, adapted.candidate.segment.rightRange, adapted.candidate.segment.leftRange ) of
-        ( 1, Just right, Just left ) ->
+    case ( level <= oneHandLevels, adapted.candidate.segment.rightRange, adapted.candidate.segment.leftRange ) of
+        ( True, Just right, Just left ) ->
             [ ( RightHand, right ), ( LeftHand, left ) ]
                 |> List.sortBy (\( _, range ) -> boolToInt (span range > fifth))
                 |> List.filterMap (\( hand, _ ) -> keepHand hand adapted)
