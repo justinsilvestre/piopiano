@@ -8,7 +8,7 @@ Sheet music on paper (or as a PDF) tells you what to play but cannot tell you wh
 
 piopiano fills that gap:
 
-- **Your own library.** Any MusicXML file can be added to the library, named, organized, and opened again later. The library is not a catalog of licensed content; it is the music you already have, alongside a set of built-in public-domain pieces that come with the app.
+- **Your own library.** Any MusicXML file can be added to the library, named, organized, and opened again later. The library is not a catalog of licensed content; it is the music you already have, alongside about a thousand built-in public-domain pieces that come with the app, grouped into collections.
 - **Hear it, then play it.** Each piece can be listened to with a moving cursor, at any tempo, with either hand or both. Then the same score becomes an interactive exercise that waits for you to play each note before moving on.
 - **Break pieces down your way.** You decide how a piece is divided into sections for practice, from a single bar to a whole movement, and name those sections as you like.
 - **See your progress.** Every practice attempt is recorded. For each piece and each section you can see how accurately you play it, with which hands, and at what tempo, so you know what to work on next.
@@ -22,7 +22,9 @@ Pianists at any level who have a MIDI-capable keyboard and want structured, self
 
 ## How it works
 
-Everything starts with the **library**: the collection of **pieces** the user has added, stored on the device. A piece is created from one MusicXML file and keeps that file and its **details**: a title, optionally a composer and an arranger, and a **genre** such as Classical, Jazz, or Film and game, with a **period** such as Baroque or Romantic for classical works. The user can narrow the library down by genre or period. It also keeps everything the user later attaches to it.
+Everything starts with the **library**: the collection of **pieces** the user has added, stored on the device. A piece is created from one MusicXML file and keeps that file and its **details**: a title, optionally a composer and an arranger, and a **genre** such as Classical, Jazz, or Film and game, with a **period** such as Baroque or Romantic for classical works. It also keeps everything the user later attaches to it.
+
+The **built-in pieces** come with the app and cannot be edited or deleted, but can otherwise be used like the user's own. They are grouped into **collections**: published sets such as Schumann's _Album for the Young_, or single pieces gathered by composer or kind, such as folk songs. The collections are ordered from first pieces for beginners to advanced repertoire. To find a piece among so many, the user can search the library and narrow it down by genre, period, composer, or level, where a piece's level is worked out from its notation in the same terms as the sight-reading levels described below.
 
 Opening a piece shows its **score**, the notation rendered on screen, with a cursor marking the current **step**. A step is the smallest unit of progress through a piece: a moment at which one or more notes begin, whether a single note, a chord, or notes in both hands at once. The whole piece, from first step to last, is what the app plays and what the user practices. The right **hand** plays the upper staff and the left hand the lower one, and both listening and practicing can be limited to one hand.
 

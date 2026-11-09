@@ -1,6 +1,6 @@
 # Library
 
-The library is the list of pieces the user has added, together with the built-in pieces that come with the app. It is the first screen of the app.
+The library is the first screen of the app. It lists the pieces the user has added, followed by the built-in collections that come with the app (described in [collections](collections.md)). Search, filters, and ordering are described in [finding pieces](library-search.md).
 
 A user,
 
@@ -8,10 +8,7 @@ A user,
   - [x] sees a list of all their pieces, each with title, composer, and a summary of progress.
   - [x] sees each piece's genre and period with it.
   - [x] sees the pieces ordered by most recently opened.
-- when they type in the search field,
-  - [x] sees only pieces whose title or composer contains the search text.
-- when they choose a genre or a period,
-  - [x] sees only the pieces with that genre or period.
+  - [ ] sees the built-in pieces they have opened in the same list, marked as built in, with the name of their collection.
 - when they tap a piece,
   - [x] opens that piece in the score view.
 - when they choose to edit a piece's details,
@@ -31,9 +28,6 @@ A user,
   - [x] sees an error naming the file, and the library is unchanged.
 - when they close and reopen the app,
   - [x] still sees every piece they added.
-- when they look for the built-in pieces,
-  - [x] finds them listed after their own pieces, set apart as built in, and can search them like their own.
-  - [x] sees each built-in piece's genre and period, and can filter them by genre and period like their own.
 - when they open a built-in piece,
   - [x] can listen to it, practise it, divide it into sections, and see its progress, like any piece of their own.
   - [x] sees where the edition comes from and under what license.
