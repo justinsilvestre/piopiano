@@ -71,7 +71,7 @@ describe("createBuiltInBridge", () => {
   it("lists every entry of the shipped manifest", async () => {
     const message = await answerTo({ tag: "builtIn/list" });
     expect(message?.tag === "builtIn/listed" && message.entries).toHaveLength(
-      100,
+      JSON.parse(readFileSync("public/built-in/manifest.json", "utf8")).length,
     );
   });
 
