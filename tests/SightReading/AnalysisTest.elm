@@ -8,6 +8,7 @@ import Score.Hand exposing (Hand(..))
 import Score.Key as Key
 import Score.KeyFinding as KeyFinding
 import Score.KeySignature exposing (Mode(..))
+import Score.Notation exposing (Clef(..))
 import Score.Step exposing (Step)
 import SightReading.Analysis as Analysis exposing (Analysis)
 import SightReading.Segment as Segment exposing (Segment)
@@ -138,6 +139,23 @@ measurementTests =
                     |> List.head
                     |> Maybe.map .maxNotesRight
                     |> Expect.equal (Just 2)
+        , test "counting the leger lines of the note furthest from its staff" <|
+            \_ ->
+                firstCandidate (List.repeat 4 high)
+                    |> Maybe.map .maxLegerLines
+                    |> Expect.equal (Just 2)
+        , test "noting treble over bass when every step is written so" <|
+            \_ ->
+                firstCandidate fourMeasures
+                    |> Maybe.map .isTrebleOverBass
+                    |> Expect.equal (Just True)
+        , test "noting no treble over bass when a step has the lower staff in treble clef" <|
+            \_ ->
+                Analysis.analyse (\_ -> []) "piece-1" (measuresOf fourMeasures) (List.indexedMap lowerTrebleAtSecond (stepsOf fourMeasures))
+                    |> .candidates
+                    |> List.head
+                    |> Maybe.map .isTrebleOverBass
+                    |> Expect.equal (Just False)
         , test "taking the tempo at its first step" <|
             \_ ->
                 firstCandidate fourMeasures
@@ -294,6 +312,17 @@ tiedIntoEveryMeasure steps =
         steps
 
 
+{-| Puts the lower staff in treble clef at the second step.
+-}
+lowerTrebleAtSecond : Int -> Step -> Step
+lowerTrebleAtSecond position step =
+    if position == 1 then
+        { step | clefs = { upper = Treble, lower = Treble } }
+
+    else
+        step
+
+
 {-| A detector that names the hands whose notes it is given.
 -}
 handsPlaying : List Step -> List String
@@ -323,6 +352,13 @@ waltz =
 heldUnderMoving : Bar
 heldUnderMoving =
     chords [ ( ( 0, 4 ), [ 72 ], [ 48 ] ), ( ( 1, 1 ), [ 64 ], [] ), ( ( 2, 1 ), [ 65 ], [] ), ( ( 3, 1 ), [ 67 ], [] ) ]
+
+
+{-| A measure that climbs to the C two leger lines above the treble staff.
+-}
+high : Bar
+high =
+    chords [ ( ( 0, 1 ), [ 79 ], [ 48 ] ), ( ( 1, 1 ), [ 81 ], [ 48 ] ), ( ( 2, 1 ), [ 84 ], [ 48 ] ), ( ( 3, 1 ), [ 81 ], [ 48 ] ) ]
 
 
 thirds : Bar

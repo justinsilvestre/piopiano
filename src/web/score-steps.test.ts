@@ -188,6 +188,34 @@ describe("extractSteps", () => {
       const steps = await stepsOf(PIECE);
       expect(steps[9]?.clefs.lower).toBe("treble");
     });
+
+    it("reads an upper staff that starts in bass clef", async () => {
+      const lowUpper = PIECE.replace(
+        '<clef number="1"><sign>G</sign><line>2</line></clef>',
+        '<clef number="1"><sign>F</sign><line>4</line></clef>',
+      );
+      const steps = await stepsOf(lowUpper);
+      expect(steps[0]?.clefs.upper).toBe("bass");
+    });
+
+    it("follows a clef change at the start of a measure", async () => {
+      const changed = PIECE.replace(
+        '<measure number="2">',
+        '<measure number="2"><attributes><clef number="1"><sign>F</sign><line>4</line></clef></attributes>',
+      );
+      const steps = await stepsOf(changed);
+      const second = steps.find((step) => step.measureIndex === 1);
+      expect(second?.clefs.upper).toBe("bass");
+    });
+
+    it("takes a staff with no clef stated to be in treble clef, as it is drawn", async () => {
+      const unstated = PIECE.replace(
+        '<clef number="2"><sign>F</sign><line>4</line></clef>',
+        "",
+      );
+      const steps = await stepsOf(unstated);
+      expect(steps[0]?.clefs.lower).toBe("treble");
+    });
   });
 
   describe("for rests", () => {
