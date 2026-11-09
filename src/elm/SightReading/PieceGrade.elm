@@ -62,8 +62,9 @@ ofAnalysis analysis =
         grades =
             List.sort (List.map .grade measures)
 
+        -- Four fifths of the measures, rounded up, in whole numbers so that no rounding error adds a measure.
         covered =
-            ceiling (0.8 * toFloat (List.length grades))
+            (4 * List.length grades + 4) // 5
     in
     List.drop (covered - 1) grades
         |> List.head

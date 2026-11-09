@@ -127,16 +127,18 @@ async function inTurns<T, R>(
   return results;
 }
 
-/** Reads the shipped analyses, or none when any of the shipped files is missing. */
+/** Reads the shipped analyses, or none when any of the shipped files is missing or has another shape. */
 function readShipped(): ShippedAnalysis[] {
-  if (!Object.values(outputFiles).every((file) => fs.existsSync(file)))
+  try {
+    const files: ShippedFiles = {
+      index: readJson(outputFiles.index),
+      grades: readJson(outputFiles.grades),
+      hashes: readJson(outputFiles.hashes),
+    };
+    return shippedAnalyses(files);
+  } catch {
     return [];
-  const files: ShippedFiles = {
-    index: readJson(outputFiles.index),
-    grades: readJson(outputFiles.grades),
-    hashes: readJson(outputFiles.hashes),
-  };
-  return shippedAnalyses(files);
+  }
 }
 
 function report(outdated: string[], leftover: string[]) {
