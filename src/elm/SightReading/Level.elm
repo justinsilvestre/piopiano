@@ -72,7 +72,8 @@ boundsAt clamped =
 
 {-| Whether an excerpt with the given pattern ids and measurements fits a level.
 Every pattern must be introduced at the level or below; an unknown id never fits.
-At Levels 1 and 2 an excerpt in 2/4 has six measures and any other has four.
+At Levels 1 and 2 an excerpt in 2/4 has four or eight measures and any other has four.
+ABRSM asks for six measures of 2/4, but music is seldom phrased in sixes, so too few excerpts would fit.
 -}
 fits : Int -> List String -> Fit -> Bool
 fits level ids fit =
@@ -111,11 +112,11 @@ tempoFor level written =
     min written (Tuple.second (bounds level).tempoBand)
 
 
-{-| The ids of the patterns introduced at a level, in catalog order.
+{-| The ids of the patterns introduced at a level and practiced, in catalog order.
 -}
 patternIds : Int -> List String
 patternIds level =
-    List.map .id (Pattern.forLevel level)
+    List.map .id (Pattern.practicedAt level)
 
 
 description : Int -> String
@@ -159,7 +160,7 @@ lengthsFor level timeSignature given =
         given.lengths
 
     else if timeSignature == { beats = 2, beatType = 4 } then
-        [ 6 ]
+        [ 4, 8 ]
 
     else
         [ 4 ]
@@ -176,10 +177,10 @@ lengthsAt : Int -> List Int
 lengthsAt level =
     case level of
         1 ->
-            [ 4, 6 ]
+            [ 4, 8 ]
 
         2 ->
-            [ 4, 6 ]
+            [ 4, 8 ]
 
         3 ->
             List.range 4 8

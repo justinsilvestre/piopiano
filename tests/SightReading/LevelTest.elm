@@ -24,6 +24,11 @@ suite =
             \_ ->
                 Level.patternIds 2
                     |> Expect.equal [ "key-two-sharps", "key-two-flats", "whole-notes", "dotted-quarter-eighth", "ties", "hands-together" ]
+        , test "patternIds leaves out the patterns left out of practice" <|
+            \_ ->
+                Level.patternIds 1
+                    |> List.member "accents"
+                    |> Expect.equal False
         ]
 
 
@@ -97,9 +102,21 @@ fitTests =
             \_ ->
                 Level.fits 8 [ "kazoo-solo" ] plain
                     |> Expect.equal False
-        , test "refuses four measures of 2/4 at Level 1" <|
+        , test "accepts four measures of 2/4 at Level 1" <|
             \_ ->
                 Level.fits 1 [] { plain | timeSignature = { beats = 2, beatType = 4 } }
+                    |> Expect.equal True
+        , test "accepts eight measures of 2/4 at Level 1" <|
+            \_ ->
+                Level.fits 1 [] { plain | timeSignature = { beats = 2, beatType = 4 }, measures = 8 }
+                    |> Expect.equal True
+        , test "refuses six measures of 2/4 at Level 1" <|
+            \_ ->
+                Level.fits 1 [] { plain | timeSignature = { beats = 2, beatType = 4 }, measures = 6 }
+                    |> Expect.equal False
+        , test "refuses eight measures of 3/4 at Level 1" <|
+            \_ ->
+                Level.fits 1 [] { plain | timeSignature = { beats = 3, beatType = 4 }, measures = 8 }
                     |> Expect.equal False
         , test "refuses two notes in one hand at Level 2" <|
             \_ ->

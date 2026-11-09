@@ -55,6 +55,16 @@ suite =
                     List.map .id (Pattern.forLevel 2)
                         |> Expect.equal [ "key-two-sharps", "key-two-flats", "whole-notes", "dotted-quarter-eighth", "ties", "hands-together" ]
             ]
+        , describe "omittedAt"
+            [ test "lists the patterns a level leaves out of practice" <|
+                \_ ->
+                    List.map (Tuple.first >> .id) (Pattern.omittedAt 6)
+                        |> Expect.equal [ "time-5-8", "time-5-4" ]
+            , test "lists accents among Level 1's patterns left out of practice" <|
+                \_ ->
+                    List.map (Tuple.first >> .id) (Pattern.omittedAt 1)
+                        |> Expect.equal [ "accents" ]
+            ]
         , describe "byId"
             [ test "finds a pattern with its kind" <|
                 \_ ->

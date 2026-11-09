@@ -162,13 +162,29 @@ level : Session -> Model -> SightReading -> Html Msg
 level session model sightReading =
     let
         patterns =
-            Pattern.forLevel sightReading.level
+            Pattern.practicedAt sightReading.level
     in
     Html.section [ Attr.class "settings-group" ]
         (Html.h2 [] [ Html.text ("Level " ++ String.fromInt sightReading.level ++ " of " ++ String.fromInt Level.count) ]
             :: Html.p [] [ Html.text (Level.description sightReading.level) ]
             :: List.concatMap (patternGroup session model patterns) [ Keys, TimeAndRhythm, Hands, Chords, Range ]
+            ++ omissions sightReading.level
         )
+
+
+{-| The level's patterns that ABRSM's parameters include but exercises leave out, with the reason for each.
+-}
+omissions : Int -> List (Html msg)
+omissions atLevel =
+    case Pattern.omittedAt atLevel of
+        [] ->
+            []
+
+        omitted ->
+            [ Html.h3 [] [ Html.text "Not practiced" ]
+            , Html.p [] [ Html.text ("These are part of ABRSM's Grade " ++ String.fromInt atLevel ++ " sight-reading, but exercises here leave them out.") ]
+            , Html.ul [] (List.map (\( pattern, reason ) -> Html.li [] [ Html.text (pattern.name ++ ": " ++ reason ++ ".") ]) omitted)
+            ]
 
 
 patternGroup : Session -> Model -> List Pattern -> Pattern.Kind -> List (Html Msg)
