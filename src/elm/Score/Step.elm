@@ -101,7 +101,8 @@ requiredMidis hands step =
 Repeats make a measure's steps occur more than once in the list.
 The steps in the range are split into runs of consecutive indices, since a break in the indices means the performance left the range and came back.
 One run is kept: the one that reaches the furthest measure number in the range, then the one covering the most distinct measures, then the earliest.
-A run ends when the performance first finishes the furthest measure, even if the performance then repeats back into the range.
+A kept run that ends with the end of the piece is played to its end.
+Otherwise the performance leaves the section, and the run ends after the last time it plays the furthest measure.
 So a section inside a repeated passage is played once, a section containing a whole repeated passage follows the repeat,
 and a section that starts before the endings of a repeat skips the first ending.
 
@@ -116,10 +117,10 @@ inSectionOnce first last steps =
             List.map .measureNumber inRange |> List.maximum |> Maybe.withDefault 0
     in
     runsOfConsecutiveIndices inRange
-        |> List.map (endAtFurthest furthest)
         |> List.sortBy (runRank furthest)
         |> List.head
         |> Maybe.withDefault []
+        |> endAtFurthest furthest (List.map .index steps |> List.maximum)
 
 
 runsOfConsecutiveIndices : List Step -> List (List Step)
@@ -128,14 +129,15 @@ runsOfConsecutiveIndices =
         >> List.map (\( firstStep, others ) -> firstStep :: others)
 
 
-endAtFurthest : Int -> List Step -> List Step
-endAtFurthest furthest run =
-    case List.Extra.splitWhen (\step -> step.measureNumber == furthest) run of
-        Just ( before, reached ) ->
-            before ++ List.Extra.takeWhile (\step -> step.measureNumber == furthest) reached
+endAtFurthest : Int -> Maybe Int -> List Step -> List Step
+endAtFurthest furthest lastIndexOfPiece run =
+    if Maybe.map .index (List.Extra.last run) == lastIndexOfPiece then
+        run
 
-        Nothing ->
-            run
+    else
+        List.Extra.takeWhileRight (\step -> step.measureNumber /= furthest) run
+            |> List.length
+            |> (\afterFurthest -> List.take (List.length run - afterFurthest) run)
 
 
 runRank : Int -> List Step -> ( Int, Int )

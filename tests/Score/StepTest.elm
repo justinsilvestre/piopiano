@@ -104,6 +104,12 @@ inSectionOnceTests =
             \_ -> Expect.equal [ 5, 6, 7, 9, 10, 11, 12 ] (sectionMeasures 5 12 repeatedPiece)
         , test "plays a section ending on a first ending with that ending" <|
             \_ -> Expect.equal [ 5, 6, 7, 8 ] (sectionMeasures 5 8 repeatedPiece)
+        , test "plays a whole piece with a da capo through the repeat of its opening" <|
+            \_ -> Expect.equal (List.range 0 4 ++ List.range 0 2) (sectionMeasures 0 4 (performance (List.range 0 4 ++ List.range 0 2)))
+        , test "plays a repeated passage at the end of the piece in full" <|
+            \_ -> Expect.equal (List.range 90 105 ++ List.range 98 105) (sectionMeasures 90 105 (performance (List.range 90 105 ++ List.range 98 105)))
+        , test "plays the first repeat in full but the second without its second ending" <|
+            \_ -> Expect.equal (List.range 0 8 ++ List.range 0 7 ++ List.range 9 23) (sectionMeasures 0 23 repeatedPiece)
         , test "plays a section of a piece without repeats as written" <|
             \_ -> Expect.equal [ 2, 3, 4 ] (sectionMeasures 2 4 (performance (List.range 0 9)))
         , test "gives no steps for a section whose measures have none" <|
