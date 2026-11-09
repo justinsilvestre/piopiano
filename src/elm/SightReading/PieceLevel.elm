@@ -3,9 +3,12 @@ module SightReading.PieceLevel exposing (PieceLevel(..), label, ofAnalysis)
 {-| How hard a whole piece is to read, in terms of the eight sight-reading levels.
 -}
 
+import Dict exposing (Dict)
 import List.Extra
+import Score.KeySignature exposing (Mode(..))
 import SightReading.Analysis as Analysis exposing (Analysis, Candidate)
-import SightReading.Level as Level
+import SightReading.Level as Level exposing (Bounds)
+import SightReading.Pattern as Pattern
 
 
 type PieceLevel
@@ -22,8 +25,7 @@ ofAnalysis analysis =
         Nothing
 
     else
-        List.range 1 Level.count
-            |> List.Extra.find (\level -> List.all (isCoveredAt level) analysis.candidates)
+        List.foldl (\candidate highest -> Maybe.map2 max highest (lowestLevel candidate)) (Just 1) analysis.candidates
             |> Maybe.map AtLevel
             |> Maybe.withDefault BeyondLevels
             |> Just
@@ -39,6 +41,37 @@ label pieceLevel =
             "Beyond Level " ++ String.fromInt Level.count
 
 
-isCoveredAt : Int -> Candidate -> Bool
-isCoveredAt level candidate =
-    Level.fitsAsWritten level candidate.patternIds (Analysis.fit candidate)
+{-| The lowest level that covers a candidate as written, or nothing when no level does.
+
+Every level allows what the levels below it allow, so this is the highest of the lowest levels that allow each of the candidate's patterns and measurements.
+It is worked out from tables built once, since a library may hold thousands of candidates.
+
+-}
+lowestLevel : Candidate -> Maybe Int
+lowestLevel candidate =
+    let
+        fit =
+            Analysis.fit candidate
+    in
+    List.foldl (Maybe.map2 max)
+        (Just 1)
+        (firstAllowing (\bounds -> List.member fit.timeSignature bounds.timeSignatures)
+            :: firstAllowing (\bounds -> List.member ( fit.fifths, Maybe.withDefault Major fit.mode ) bounds.keys)
+            :: firstAllowing (\bounds -> fit.maxNotesPerHand <= bounds.maxNotesPerHand)
+            :: List.map (\id -> Dict.get id patternLevels) candidate.patternIds
+        )
+
+
+firstAllowing : (Bounds -> Bool) -> Maybe Int
+firstAllowing allows =
+    List.Extra.find (Tuple.second >> allows) boundsByLevel |> Maybe.map Tuple.first
+
+
+boundsByLevel : List ( Int, Bounds )
+boundsByLevel =
+    List.map (\level -> ( level, Level.bounds level )) (List.range 1 Level.count)
+
+
+patternLevels : Dict String Int
+patternLevels =
+    Dict.fromList (List.map (\pattern -> ( pattern.id, pattern.level )) Pattern.catalog)

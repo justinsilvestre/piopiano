@@ -44,7 +44,10 @@ session =
     , assistant = Dict.empty
     , deviceAnalyses = Dict.empty
     , builtIns = []
+    , collections = []
     , builtInAnalyses = Dict.empty
+    , builtInLevels = Dict.empty
+    , deviceLevels = Dict.empty
     }
 
 
