@@ -1,15 +1,15 @@
-module Session exposing (BuiltInIndex(..), Session, assistantStatus, attemptsForPiece, builtInPieces, exerciseIndex, findPiece, isAnalysed, isPreparingExercises, pieceLevels, pieces, piecesWaitingForAnalysis, putDeviceAnalysis, removeDeviceAnalysis, sectionsForPiece, setDeviceAnalyses, setShippedLevels)
+module Session exposing (BuiltInIndex(..), Session, assistantStatus, attemptsForPiece, builtInPieces, exerciseIndex, findPiece, isAnalysed, isPreparingExercises, pieceGrades, pieces, piecesWaitingForAnalysis, putDeviceAnalysis, removeDeviceAnalysis, sectionsForPiece, setDeviceAnalyses, setShippedGrades)
 
 {-| Everything the pages share: the user's data, the state of the instrument, the clock, and the
 progress of requests to the assistant. The assistant's password is kept here, outside the data, so
-that it never enters a bundle. So are the entries of the built-in pieces, their collections, their levels,
+that it never enters a bundle. So are the entries of the built-in pieces, their collections, their grades,
 and, once sight-reading has asked for it, their exercise index, all of which ship with the app.
 `deviceAnalyses` are the analyses worked out and stored on this device.
 `shippedAnalysed` lists the built-in pieces that ship analysed by the current analyser.
 
-The levels of the pieces are kept rather than worked out when a page asks for them, since a library may hold thousands of analysed pieces.
-Analyses and shipped levels are therefore changed only through `setShippedLevels`, `setDeviceAnalyses`, `putDeviceAnalysis`, and `removeDeviceAnalysis`,
-which keep the levels in step.
+The grades of the pieces are kept rather than worked out when a page asks for them, since a library may hold thousands of analysed pieces.
+Analyses and shipped grades are therefore changed only through `setShippedGrades`, `setDeviceAnalyses`, `putDeviceAnalysis`, and `removeDeviceAnalysis`,
+which keep the grades in step.
 
 -}
 
@@ -25,8 +25,8 @@ import Progress.Attempt exposing (Attempt)
 import Set exposing (Set)
 import SightReading exposing (Sources(..))
 import SightReading.ExerciseIndex as ExerciseIndex exposing (ExerciseIndex)
+import SightReading.PieceGrade exposing (PieceGrade)
 import SightReading.PieceIndex as PieceIndex exposing (PieceIndex)
-import SightReading.PieceLevel exposing (PieceLevel)
 import SightReading.Preparation as Preparation
 import Time
 
@@ -44,8 +44,8 @@ type alias Session =
     , collections : List Collection
     , shippedAnalysed : Set String
     , builtInIndex : BuiltInIndex
-    , builtInLevels : Dict String PieceLevel
-    , deviceLevels : Dict String PieceLevel
+    , builtInGrades : Dict String PieceGrade
+    , deviceGrades : Dict String PieceGrade
     }
 
 
@@ -59,63 +59,63 @@ type BuiltInIndex
     | Unreadable
 
 
-{-| The level of every piece whose level is known, by piece id.
+{-| The grade of every piece whose grade is known, by piece id.
 -}
-pieceLevels : Session -> Dict String PieceLevel
-pieceLevels session =
-    -- Adds the few device levels to the many built-in ones, rather than the other way round, since this runs on every view of the library.
+pieceGrades : Session -> Dict String PieceGrade
+pieceGrades session =
+    -- Adds the few device grades to the many built-in ones, rather than the other way round, since this runs on every view of the library.
     Dict.foldl
-        (\id level levels ->
-            if Dict.member id session.builtInLevels then
-                levels
+        (\id grade grades ->
+            if Dict.member id session.builtInGrades then
+                grades
 
             else
-                Dict.insert id level levels
+                Dict.insert id grade grades
         )
-        session.builtInLevels
-        session.deviceLevels
+        session.builtInGrades
+        session.deviceGrades
 
 
-{-| Takes the levels shipped with the built-in pieces, by piece id; a piece listed with no level has no candidate excerpts.
+{-| Takes the grades shipped with the built-in pieces, by piece id; a piece listed with no grade has no candidate excerpts.
 -}
-setShippedLevels : Dict String (Maybe PieceLevel) -> Session -> Session
-setShippedLevels shipped session =
+setShippedGrades : Dict String (Maybe PieceGrade) -> Session -> Session
+setShippedGrades shipped session =
     { session
         | shippedAnalysed = Set.fromList (Dict.keys shipped)
-        , builtInLevels = Dict.foldl (\id level levels -> Maybe.map (\known -> Dict.insert id known levels) level |> Maybe.withDefault levels) Dict.empty shipped
+        , builtInGrades = Dict.foldl (\id grade grades -> Maybe.map (\known -> Dict.insert id known grades) grade |> Maybe.withDefault grades) Dict.empty shipped
     }
 
 
-{-| Replaces the analyses worked out on this device, and keeps their levels.
+{-| Replaces the analyses worked out on this device, and keeps their grades.
 -}
 setDeviceAnalyses : Dict String PieceIndex -> Session -> Session
 setDeviceAnalyses onDevice session =
-    { session | deviceAnalyses = onDevice, deviceLevels = Dict.foldl insertLevel Dict.empty onDevice }
+    { session | deviceAnalyses = onDevice, deviceGrades = Dict.foldl insertGrade Dict.empty onDevice }
 
 
-{-| Keeps an analysis worked out on this device, and its level.
+{-| Keeps an analysis worked out on this device, and its grade.
 -}
 putDeviceAnalysis : PieceIndex -> Session -> Session
 putDeviceAnalysis pieceIndex session =
     { session
         | deviceAnalyses = Dict.insert pieceIndex.pieceId pieceIndex session.deviceAnalyses
-        , deviceLevels = insertLevel pieceIndex.pieceId pieceIndex (Dict.remove pieceIndex.pieceId session.deviceLevels)
+        , deviceGrades = insertGrade pieceIndex.pieceId pieceIndex (Dict.remove pieceIndex.pieceId session.deviceGrades)
     }
 
 
 removeDeviceAnalysis : String -> Session -> Session
 removeDeviceAnalysis pieceId session =
-    { session | deviceAnalyses = Dict.remove pieceId session.deviceAnalyses, deviceLevels = Dict.remove pieceId session.deviceLevels }
+    { session | deviceAnalyses = Dict.remove pieceId session.deviceAnalyses, deviceGrades = Dict.remove pieceId session.deviceGrades }
 
 
-insertLevel : String -> PieceIndex -> Dict String PieceLevel -> Dict String PieceLevel
-insertLevel id pieceIndex levels =
-    case ( pieceIndex.level, PieceIndex.isCurrent pieceIndex ) of
-        ( Just level, True ) ->
-            Dict.insert id level levels
+insertGrade : String -> PieceIndex -> Dict String PieceGrade -> Dict String PieceGrade
+insertGrade id pieceIndex grades =
+    case ( pieceIndex.grade, PieceIndex.isCurrent pieceIndex ) of
+        ( Just grade, True ) ->
+            Dict.insert id grade grades
 
         _ ->
-            levels
+            grades
 
 
 {-| Whether a piece's shipped analysis is in use, rather than one worked out on the device.

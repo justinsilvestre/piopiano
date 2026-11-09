@@ -1,8 +1,8 @@
-/** A built-in piece's analysis as the Elm analysis worker answers it: its level and its excerpts as the exercise index stores them. */
+/** A built-in piece's analysis as the Elm analysis worker answers it: its grade and its excerpts as the exercise index stores them. */
 export type PieceIndex = {
   pieceId: string;
   analyserVersion: number;
-  level: unknown;
+  grade: unknown;
   excerpts: unknown[];
 };
 
@@ -15,10 +15,10 @@ export type ExerciseIndexFile = {
   pieces: [string, unknown[]][];
 };
 
-/** The built-in pieces' levels, as the app reads them at startup. */
-export type PieceLevelsFile = {
+/** The built-in pieces' grades, as the app reads them at startup. */
+export type PieceGradesFile = {
   analyserVersion: number;
-  levels: Record<string, unknown>;
+  grades: Record<string, unknown>;
 };
 
 /** The hashes of the score files the shipped analyses were made from, which only this script reads. */
@@ -29,7 +29,7 @@ export type ScoreHashesFile = {
 
 export type ShippedFiles = {
   index: ExerciseIndexFile;
-  levels: PieceLevelsFile;
+  grades: PieceGradesFile;
   hashes: ScoreHashesFile;
 };
 
@@ -41,7 +41,7 @@ export type Expected = { pieceId: string; scoreHash: string };
  * and a piece whose files were written by different versions of the analyser counts as made by none.
  */
 export function shippedAnalyses(files: ShippedFiles): ShippedAnalysis[] {
-  const versions = [files.index, files.levels, files.hashes].map(
+  const versions = [files.index, files.grades, files.hashes].map(
     (file) => file.analyserVersion,
   );
   const analyserVersion = versions.every((version) => version === versions[0])
@@ -50,12 +50,12 @@ export function shippedAnalyses(files: ShippedFiles): ShippedAnalysis[] {
   return files.index.pieces
     .filter(
       ([pieceId]) =>
-        pieceId in files.levels.levels && pieceId in files.hashes.scoreHashes,
+        pieceId in files.grades.grades && pieceId in files.hashes.scoreHashes,
     )
     .map(([pieceId, excerpts]) => ({
       pieceId,
       analyserVersion,
-      level: files.levels.levels[pieceId],
+      grade: files.grades.grades[pieceId],
       excerpts,
       scoreHash: files.hashes.scoreHashes[pieceId] ?? "",
     }));
@@ -100,7 +100,7 @@ export function leftoverPieceIds(
 export function formatShippedFiles(
   analyses: ShippedAnalysis[],
   analyserVersion: number,
-): { index: string; levels: string; hashes: string } {
+): { index: string; grades: string; hashes: string } {
   return {
     index: formatObject(
       analyserVersion,
@@ -111,10 +111,10 @@ export function formatShippedFiles(
       "[",
       "]",
     ),
-    levels: formatObject(
+    grades: formatObject(
       analyserVersion,
-      "levels",
-      analyses.map((analysis) => entry(analysis.pieceId, analysis.level)),
+      "grades",
+      analyses.map((analysis) => entry(analysis.pieceId, analysis.grade)),
       "{",
       "}",
     ),

@@ -11,6 +11,7 @@ import Json.Encode as Encode
 import Library.Piece exposing (Edition)
 import Library.Section as Section
 import Page.Piece as Piece exposing (Activity(..), Model, Msg(..), RangePick(..), ScoreState(..), SuggestionList(..))
+import Page.PieceGradeLine as PieceGradeLine
 import Page.PieceHints as PieceHints
 import Page.PieceKeys as PieceKeys
 import Page.PiecePlay as PiecePlay
@@ -55,6 +56,7 @@ header session badge model =
             , editionLine model.piece.edition
             , collectionLine session model.piece.id
             , pieceKeyLine model
+            , PieceGradeLine.view session (loadedMeasures model.score) model.piece.id
             ]
         , InstrumentBadge.view BadgeMsg session.midi badge
         ]
@@ -554,6 +556,16 @@ isLoaded score =
 
         _ ->
             False
+
+
+loadedMeasures : ScoreState -> List Measure.Measure
+loadedMeasures score =
+    case score of
+        Loaded info ->
+            info.measures
+
+        _ ->
+            []
 
 
 onIntInput : (Int -> Msg) -> Html.Attribute Msg

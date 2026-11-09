@@ -243,7 +243,7 @@ test("every built-in piece is analysed on a launch without shipped analyses", as
 }) => {
   test.skip(!process.env.MEASURE_BUILT_INS, "set MEASURE_BUILT_INS to run");
   test.setTimeout(30 * 60 * 1000);
-  await page.route("**/built-in/piece-levels.json", (route) =>
+  await page.route("**/built-in/piece-grades.json", (route) =>
     route.fulfill({ status: 404 }),
   );
   const failures: string[] = [];

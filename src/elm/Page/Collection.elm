@@ -74,9 +74,9 @@ collectionPage session model collection =
             Collection.presentPieces (Dict.fromList (List.map (\piece -> ( piece.id, piece )) (Session.builtInPieces session))) collection
 
         options =
-            { orders = [ SetOrder, RecentFirst, ByTitle, ByComposer ]
+            { orders = [ SetOrder, RecentFirst, ByTitle, ByComposer, ByGrade ]
             , composers = Composer.tally (List.map .composer pieces)
-            , hiddenForUnknownLevel = 0
+            , hiddenForUnknownGrade = 0
             }
     in
     Html.main_ [ Attr.class "page page-collection" ]
@@ -88,7 +88,7 @@ collectionPage session model collection =
                 ]
             ]
         , Html.map FinderMsg (PieceFinder.view options model.finder)
-        , pieceList found model.finder (Finder.find found.levels model.finder pieces)
+        , pieceList found model.finder (Finder.find found.grades model.finder pieces)
         ]
 
 

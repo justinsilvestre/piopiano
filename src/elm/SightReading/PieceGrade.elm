@@ -1,0 +1,183 @@
+module SightReading.PieceGrade exposing (HarderPassage, PieceGrade, beyond, decoder, encode, label, ofAnalysis)
+
+{-| How hard a whole piece is to learn, as a grade from 1 to 8 like the ABRSM repertoire grades,
+together with the passage much harder than the rest, if it has one.
+-}
+
+import Dict exposing (Dict)
+import Json.Decode as Decode exposing (Decoder)
+import Json.Encode as Encode
+import SightReading.Analysis exposing (Analysis, Candidate)
+import SightReading.Pattern as Pattern
+import SightReading.PieceGradeTable as Table
+
+
+{-| `grade` is the grade of most of the piece's measures, from 1 to 8, or `beyond` when it is beyond Grade 8.
+-}
+type alias PieceGrade =
+    { grade : Int
+    , harderPassage : Maybe HarderPassage
+    }
+
+
+{-| A run of measures, counted from 0, that reaches a grade at least two above the piece's grade,
+with the patterns in it that count for a grade above the piece's.
+-}
+type alias HarderPassage =
+    { grade : Int
+    , firstMeasure : Int
+    , lastMeasure : Int
+    , patternIds : List String
+    }
+
+
+{-| The grade that stands for "beyond Grade 8".
+-}
+beyond : Int
+beyond =
+    Table.beyond
+
+
+label : Int -> String
+label grade =
+    if grade >= beyond then
+        "Beyond Grade 8"
+
+    else
+        "Grade " ++ String.fromInt grade
+
+
+{-| The piece's grade, or nothing when the analysis found no candidates.
+
+The grade is the lowest that covers at least 80% of the measures the candidates cover, so that a feature that appears only briefly does not set it.
+A passage counts as much harder when it reaches two grades above that, since one grade of difference is within the estimate's error.
+
+-}
+ofAnalysis : Analysis -> Maybe PieceGrade
+ofAnalysis analysis =
+    let
+        measures =
+            measureGrades analysis.candidates
+
+        grades =
+            List.sort (List.map .grade measures)
+
+        covered =
+            ceiling (0.8 * toFloat (List.length grades))
+    in
+    List.drop (covered - 1) grades
+        |> List.head
+        |> Maybe.map (\grade -> { grade = grade, harderPassage = hardestPassage grade measures })
+
+
+type alias MeasureGrade =
+    { measure : Int
+    , grade : Int
+    , patternIds : List String
+    }
+
+
+{-| Gives each measure the grade of the shortest candidates that contain it, and among those the lowest.
+
+Candidates overlap and come in several lengths. A long candidate's grade is that of its hardest part,
+so it says little about any one of its measures; the shortest candidate containing a measure is the closest look at it.
+Among candidates of the same length, the one with the lowest grade is the one that best leaves out the harder measures around it.
+
+-}
+measureGrades : List Candidate -> List MeasureGrade
+measureGrades candidates =
+    candidates
+        |> List.map (\candidate -> ( ( candidate.segment.lastMeasure - candidate.segment.firstMeasure, Table.ofCandidate candidate ), candidate ))
+        |> List.sortBy Tuple.first
+        |> List.foldl claimMeasures Dict.empty
+        |> Dict.values
+
+
+claimMeasures : ( ( Int, Int ), Candidate ) -> Dict Int MeasureGrade -> Dict Int MeasureGrade
+claimMeasures ( ( _, grade ), candidate ) claimed =
+    List.range candidate.segment.firstMeasure candidate.segment.lastMeasure
+        |> List.filter (\measure -> not (Dict.member measure claimed))
+        |> List.foldl (\measure -> Dict.insert measure { measure = measure, grade = grade, patternIds = candidate.patternIds }) claimed
+
+
+{-| The hardest run of consecutive measures at least two grades above the piece's grade: the one reaching the highest grade, and of those the longest.
+-}
+hardestPassage : Int -> List MeasureGrade -> Maybe HarderPassage
+hardestPassage typical measures =
+    measures
+        |> List.filter (\measure -> measure.grade >= typical + 2)
+        |> runs
+        |> List.map (passageOf typical)
+        |> List.sortBy (\passage -> ( negate passage.grade, passage.firstMeasure - passage.lastMeasure, passage.firstMeasure ))
+        |> List.head
+
+
+runs : List MeasureGrade -> List (List MeasureGrade)
+runs measures =
+    List.foldr
+        (\measure found ->
+            case found of
+                (next :: run) :: rest ->
+                    if next.measure == measure.measure + 1 then
+                        (measure :: next :: run) :: rest
+
+                    else
+                        [ measure ] :: found
+
+                _ ->
+                    [ measure ] :: found
+        )
+        []
+        measures
+
+
+passageOf : Int -> List MeasureGrade -> HarderPassage
+passageOf typical run =
+    let
+        raising =
+            List.concatMap .patternIds run |> List.filter (\id -> Table.ofPattern id > typical)
+    in
+    { grade = List.maximum (List.map .grade run) |> Maybe.withDefault typical
+    , firstMeasure = List.head run |> Maybe.map .measure |> Maybe.withDefault 0
+    , lastMeasure = List.reverse run |> List.head |> Maybe.map .measure |> Maybe.withDefault 0
+    , patternIds = List.filter (\pattern -> List.member pattern.id raising) Pattern.catalog |> List.map .id
+    }
+
+
+
+-- ENCODING
+
+
+{-| Writes a grade as its number, or, with a harder passage, as a list of the grade, the passage's grade, its first and last measures, and its pattern ids.
+No grade is written as null.
+-}
+encode : Maybe PieceGrade -> Encode.Value
+encode pieceGrade =
+    case pieceGrade of
+        Just { grade, harderPassage } ->
+            case harderPassage of
+                Just passage ->
+                    Encode.list identity
+                        (List.map Encode.int [ grade, passage.grade, passage.firstMeasure, passage.lastMeasure ]
+                            ++ List.map Encode.string passage.patternIds
+                        )
+
+                Nothing ->
+                    Encode.int grade
+
+        Nothing ->
+            Encode.null
+
+
+decoder : Decoder (Maybe PieceGrade)
+decoder =
+    Decode.oneOf
+        [ Decode.map (\grade -> Just { grade = grade, harderPassage = Nothing }) Decode.int
+        , Decode.map5 (\grade passageGrade first last ids -> Just { grade = grade, harderPassage = Just (HarderPassage passageGrade first last ids) })
+            (Decode.index 0 Decode.int)
+            (Decode.index 1 Decode.int)
+            (Decode.index 2 Decode.int)
+            (Decode.index 3 Decode.int)
+            (Decode.list (Decode.maybe Decode.string) |> Decode.map (List.filterMap identity))
+        , Decode.null Nothing
+        ]

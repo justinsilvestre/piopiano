@@ -10,8 +10,7 @@ import Library.Composer as Composer
 import Library.Finder as Finder exposing (Criteria, Order(..))
 import Library.Genre as Genre exposing (Genre)
 import Library.Period as Period exposing (Period)
-import SightReading.Level as Level
-import SightReading.PieceLevel as PieceLevel exposing (PieceLevel(..))
+import SightReading.PieceGrade as PieceGrade
 import Ui.Choice as Choice
 
 
@@ -20,18 +19,19 @@ type Msg
     | GenreChosen (Maybe Genre)
     | PeriodChosen (Maybe Period)
     | ComposerChosen (Maybe String)
-    | LevelChosen (Maybe PieceLevel)
+    | GradeChosen (Maybe Int)
+    | HarderPassagesLeftOut Bool
     | OrderChosen Order
     | ClearPressed
     | MorePressed
 
 
-{-| What the controls offer: the orders to choose from, every composer with their number of pieces, and how many of the user's own pieces a chosen level hides because their level is not known.
+{-| What the controls offer: the orders to choose from, every composer with their number of pieces, and how many of the user's own pieces a chosen grade hides because their grade is not known.
 -}
 type alias Options =
     { orders : List Order
     , composers : List ( String, Int )
-    , hiddenForUnknownLevel : Int
+    , hiddenForUnknownGrade : Int
     }
 
 
@@ -62,8 +62,11 @@ change msg criteria =
         ComposerChosen composer ->
             { criteria | composer = composer }
 
-        LevelChosen level ->
-            { criteria | level = level }
+        GradeChosen grade ->
+            { criteria | grade = grade }
+
+        HarderPassagesLeftOut leftOut ->
+            { criteria | leaveOutHarderPassages = leftOut }
 
         OrderChosen order ->
             Finder.setOrder order criteria
@@ -85,11 +88,12 @@ view options criteria =
             [ Choice.view "Genre" (Genre.choices "All genres") criteria.genre GenreChosen
             , Choice.view "Period" (Period.choices "All periods") criteria.period PeriodChosen
             , Choice.view "Composer" (composerChoices options.composers) criteria.composer ComposerChosen
-            , Choice.view "Level" levelChoices criteria.level LevelChosen
-            , Choice.view "Order" (List.map (\order -> ( orderLabel order, Just order )) options.orders) (Just criteria.order) (Maybe.withDefault criteria.defaultOrder >> OrderChosen)
+            , Choice.view "Grade" gradeChoices criteria.grade GradeChosen
+            , harderPassagesCheckbox criteria
+            , Choice.view "Sort by" (List.map (\order -> ( orderLabel order, Just order )) options.orders) (Just criteria.order) (Maybe.withDefault criteria.defaultOrder >> OrderChosen)
             , clearButton criteria
             ]
-        , unknownLevelNote options.hiddenForUnknownLevel
+        , unknownGradeNote options.hiddenForUnknownGrade
         ]
 
 
@@ -98,9 +102,17 @@ composerChoices composers =
     ( "All composers", Nothing ) :: List.map (\( composer, count ) -> ( Composer.listed composer ++ " (" ++ String.fromInt count ++ ")", Just composer )) composers
 
 
-levelChoices : List ( String, Maybe PieceLevel )
-levelChoices =
-    ( "All levels", Nothing ) :: List.map (\level -> ( PieceLevel.label level, Just level )) (List.map AtLevel (List.range 1 Level.count) ++ [ BeyondLevels ])
+gradeChoices : List ( String, Maybe Int )
+gradeChoices =
+    ( "All grades", Nothing ) :: List.map (\grade -> ( PieceGrade.label grade, Just grade )) (List.range 1 PieceGrade.beyond)
+
+
+harderPassagesCheckbox : Criteria -> Html Msg
+harderPassagesCheckbox criteria =
+    Html.label [ Attr.class "checkbox" ]
+        [ Html.input [ Attr.type_ "checkbox", Attr.checked criteria.leaveOutHarderPassages, Events.onCheck HarderPassagesLeftOut ] []
+        , Html.text "Leave out pieces with harder passages"
+        ]
 
 
 orderLabel : Order -> String
@@ -117,6 +129,9 @@ orderLabel order =
 
         ByComposer ->
             "Composer"
+
+        ByGrade ->
+            "Grade, easiest first"
 
 
 {-| Offers to show more of the matching pieces, given how many match, when not all of them are shown.
@@ -140,8 +155,8 @@ clearButton criteria =
         Html.text ""
 
 
-unknownLevelNote : Int -> Html Msg
-unknownLevelNote hidden =
+unknownGradeNote : Int -> Html Msg
+unknownGradeNote hidden =
     if hidden == 0 then
         Html.text ""
 
@@ -149,9 +164,9 @@ unknownLevelNote hidden =
         Html.p [ Attr.class "finder-note", Attr.attribute "role" "status" ]
             [ Html.text
                 (if hidden == 1 then
-                    "1 of your own pieces is not shown because its level has not been worked out yet."
+                    "1 of your own pieces is not shown because its grade has not been worked out yet."
 
                  else
-                    String.fromInt hidden ++ " of your own pieces are not shown because their level has not been worked out yet."
+                    String.fromInt hidden ++ " of your own pieces are not shown because their grade has not been worked out yet."
                 )
             ]

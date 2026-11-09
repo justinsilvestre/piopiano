@@ -13,14 +13,14 @@ function shipped(
   scoreHash: string,
   analyserVersion = 4,
 ): ShippedAnalysis {
-  return { pieceId, analyserVersion, scoreHash, level: 1, excerpts: [] };
+  return { pieceId, analyserVersion, scoreHash, grade: 1, excerpts: [] };
 }
 
 function filesOf(analyses: ShippedAnalysis[], analyserVersion = 4) {
   const formatted = formatShippedFiles(analyses, analyserVersion);
   return {
     index: JSON.parse(formatted.index),
-    levels: JSON.parse(formatted.levels),
+    grades: JSON.parse(formatted.grades),
     hashes: JSON.parse(formatted.hashes),
   } satisfies ShippedFiles;
 }
@@ -93,7 +93,7 @@ describe("shippedAnalyses", () => {
   it("leaves out a piece missing from one of the files", () => {
     const files = filesOf([shipped("one", "a")]);
     expect(
-      shippedAnalyses({ ...files, levels: { analyserVersion: 4, levels: {} } }),
+      shippedAnalyses({ ...files, grades: { analyserVersion: 4, grades: {} } }),
     ).toEqual([]);
   });
 

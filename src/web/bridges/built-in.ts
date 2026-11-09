@@ -7,7 +7,7 @@ const BUILT_IN_PATH = `${import.meta.env.BASE_URL}built-in/`;
 type Fetch = (url: string) => Promise<Response>;
 
 /**
- * Lists the built-in pieces from their manifest, with their collections and the levels shipped for them,
+ * Lists the built-in pieces from their manifest, with their collections and the grades shipped for them,
  * and reads the built-in pieces' exercise index and a built-in piece's file when Elm asks for them.
  * Files are fetched one at a time and never kept, so that the built-in pieces are not all held in memory.
  */
@@ -48,32 +48,32 @@ export async function readScore(
 
 async function list(emit: Emit, fetchFile: Fetch) {
   try {
-    const [manifest, collections, levels] = await Promise.all([
+    const [manifest, collections, grades] = await Promise.all([
       fetchOk(`${BUILT_IN_PATH}manifest.json`, fetchFile),
       fetchOk(`${BUILT_IN_PATH}collections.json`, fetchFile),
-      readShippedLevels(fetchFile),
+      readShippedGrades(fetchFile),
     ]);
     emit({
       tag: "builtIn/listed",
       entries: await manifest.json(),
       collections: await collections.json(),
-      levels,
+      grades,
     });
   } catch (error) {
     emit({ tag: "builtIn/listFailed", reason: describeError(error) });
   }
 }
 
-/** Reads the shipped levels, or null if they cannot be read, so that the pieces are analysed on the device instead. */
-async function readShippedLevels(fetchFile: Fetch): Promise<unknown> {
+/** Reads the shipped grades, or null if they cannot be read, so that the pieces are analysed on the device instead. */
+async function readShippedGrades(fetchFile: Fetch): Promise<unknown> {
   try {
     const response = await fetchOk(
-      `${BUILT_IN_PATH}piece-levels.json`,
+      `${BUILT_IN_PATH}piece-grades.json`,
       fetchFile,
     );
     return await response.json();
   } catch (error) {
-    console.warn("The built-in pieces' levels could not be read:", error);
+    console.warn("The built-in pieces' grades could not be read:", error);
     return null;
   }
 }

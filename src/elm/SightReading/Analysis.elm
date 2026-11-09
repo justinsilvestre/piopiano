@@ -38,8 +38,8 @@ type alias Candidate =
     }
 
 
-{-| Increase this whenever segmentation, pattern detection, the candidate's measurements, the levels' bounds, adaptation,
-the order of the pattern catalog, or the stored form of a piece's index change, so that stored analyses are redone.
+{-| Increase this whenever segmentation, pattern detection, the candidate's measurements, or their stored form change, so that analyses are redone.
+What is worked out from the candidates has a version of its own, in `SightReading.PieceIndex`.
 -}
 version : Int
 version =

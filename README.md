@@ -12,7 +12,7 @@ The product is described in [`docs/`](docs/): [foundation](docs/foundation.md), 
 - `e2e/` — Playwright end-to-end tests and score fixtures.
 - `scripts/` — the build script for the built-in pieces' analyses, and the code that runs parts of the app in Node.
 - `benchmarks/` — measurements of key finding and section suggestions against local reference scores.
-- `public/built-in/` — the built-in pieces, their manifest, their levels, and their exercise index.
+- `public/built-in/` — the built-in pieces, their manifest, their grades, and their exercise index.
 - `docs/` — product documentation.
 
 ## Setup
@@ -51,7 +51,7 @@ npm run format      # fix formatting
 
 Lefthook runs the formatters on staged files before each commit. GitHub Actions runs every check on push.
 
-The built-in pieces in `public/built-in/` ship already analysed for sight-reading: `exercise-index.json` holds the excerpts that exercises are chosen from, and `piece-levels.json` each piece's level. `scripts/built-in-score-hashes.json` records which version of each score was analysed. After adding or changing a built-in piece, or changing the analyser version, rebuild these files and commit them. Only new and changed pieces are analysed:
+The built-in pieces in `public/built-in/` ship already analysed for sight-reading: `exercise-index.json` holds the excerpts that exercises are chosen from, and `piece-grades.json` each piece's grade. `scripts/built-in-score-hashes.json` records which version of each score was analysed. After adding or changing a built-in piece, or changing the analyser version, rebuild these files and commit them. Only new and changed pieces are analysed:
 
 ```bash
 npm run analyse:built-ins
