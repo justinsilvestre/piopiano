@@ -31,6 +31,13 @@ handFit =
     , silentDownbeats = 0
     , endsOnChromatic = False
     , endsOnLeadingNote = False
+    , stepwiseShare = 1
+    , commonestFigure = 1
+    , leadingRest = 0
+    , startsOnTail = False
+    , endsOnPickup = False
+    , endsMidRun = False
+    , measurePrints = []
     }
 
 

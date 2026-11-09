@@ -9,6 +9,7 @@ import Score.Key as Key
 import Score.KeySignature exposing (Mode(..))
 import SightReading.Analysis as Analysis exposing (Analysis, Candidate)
 import SightReading.Exercise exposing (Adaptation(..))
+import SightReading.Level exposing (HandFit)
 import SightReading.PatternSet as PatternSet
 import SightReading.PieceIndex as PieceIndex exposing (PieceIndex)
 import Test exposing (Test, describe, test)
@@ -28,11 +29,16 @@ candidate fifths notesPerHand patternIds =
     , maxNotesLeft = 0
     , tempoBpm = 90
     , handPatternIds = Nothing
-    , rightHand = Just Fixtures.handFit
+    , rightHand = Just { handFit | measurePrints = [ fifths, 1, 2, 3 ] }
     , leftHand = Nothing
     , busiestHalfNote = 2
     , fingerprint = fifths
     }
+
+
+handFit : HandFit
+handFit =
+    Fixtures.handFit
 
 
 basics : List String
@@ -40,7 +46,7 @@ basics =
     [ "key-no-sharps-or-flats", "time-4-4", "quarter-notes" ]
 
 
-{-| A candidate that both hands play together, each within a fifth, with the given patterns in each hand's part alone.
+{-| A candidate that both hands play together, each within a fifth, the right hand a tune and the left an accompanying figure, with the given patterns in each hand's part alone.
 -}
 bothHands : List String -> List String -> Candidate
 bothHands right left =
@@ -51,7 +57,37 @@ bothHands right left =
         segment =
             rightOnly.segment
     in
-    { rightOnly | segment = { segment | leftRange = Just ( 48, 55 ) }, maxNotesLeft = 1, handPatternIds = Just { right = right, left = left }, leftHand = rightOnly.rightHand }
+    { rightOnly | segment = { segment | leftRange = Just ( 48, 55 ) }, maxNotesLeft = 1, handPatternIds = Just { right = right, left = left }, leftHand = Just { handFit | stepwiseShare = 0, measurePrints = [ 100, 101, 102, 103 ] } }
+
+
+{-| The candidate with the right hand's music changed in one more measure from the end, as when the piece plays the same tune again with another cadence.
+-}
+withOtherCadence : Candidate -> Candidate
+withOtherCadence given =
+    let
+        changed prints =
+            List.reverse (changeFirstSame (List.reverse prints))
+
+        changeFirstSame prints =
+            case prints of
+                first :: rest ->
+                    if first < 1000 then
+                        (first + 1000) :: rest
+
+                    else
+                        first :: changeFirstSame rest
+
+                [] ->
+                    []
+    in
+    { given | fingerprint = given.fingerprint + 1, rightHand = Maybe.map (\hand -> { hand | measurePrints = changed hand.measurePrints }) given.rightHand }
+
+
+{-| The candidate with the left hand's music changed, as when the piece plays the same tune again over another accompaniment.
+-}
+withOtherAccompaniment : Candidate -> Candidate
+withOtherAccompaniment given =
+    { given | fingerprint = given.fingerprint + 1, leftHand = Maybe.map (\hand -> { hand | measurePrints = List.map ((+) 10) hand.measurePrints }) given.leftHand }
 
 
 withWholePatterns : List String -> Candidate -> Candidate
@@ -129,6 +165,27 @@ suite =
                         |> .excerpts
                         |> List.map .firstMeasure
                         |> Expect.equal [ 4 ]
+            , test "offers a tune the piece plays again over another accompaniment once at a level" <|
+                \_ ->
+                    PieceIndex.ofAnalysis (analysisOf [ bothHands basics basics, laterBy 8 (withOtherAccompaniment (bothHands basics basics)) ])
+                        |> .excerpts
+                        |> List.filter (.fits >> List.any (.level >> (==) 1))
+                        |> List.map .firstMeasure
+                        |> Expect.equal [ 4 ]
+            , test "offers a tune the piece plays again with another cadence once at a level" <|
+                \_ ->
+                    PieceIndex.ofAnalysis (analysisOf [ bothHands basics basics, laterBy 8 (withOtherCadence (bothHands basics basics)) ])
+                        |> .excerpts
+                        |> List.filter (.fits >> List.any (.level >> (==) 1))
+                        |> List.map .firstMeasure
+                        |> Expect.equal [ 4 ]
+            , test "offers two tunes that differ in two measures" <|
+                \_ ->
+                    PieceIndex.ofAnalysis (analysisOf [ bothHands basics basics, laterBy 8 (withOtherCadence (withOtherCadence (bothHands basics basics))) ])
+                        |> .excerpts
+                        |> List.filter (.fits >> List.any (.level >> (==) 1))
+                        |> List.map .firstMeasure
+                        |> Expect.equal [ 4, 12 ]
             , test "keeps a candidate whose music an earlier candidate that carries on into another section has" <|
                 \_ ->
                     PieceIndex.ofAnalysis (analysisOf [ crossing (candidate 0 1 basics), laterBy 8 (candidate 0 1 basics) ])
@@ -157,12 +214,11 @@ suite =
                         |> firstFitAt 1
                         |> Maybe.map (.patterns >> PatternSet.toIds)
                         |> Expect.equal (Just [ "key-no-sharps-or-flats", "time-4-4", "quarter-notes", "five-finger-position" ])
-            , test "keeps the hand whose own patterns fit Level 1" <|
+            , test "does not keep an accompanying hand alone when the melody's part does not fit Level 1" <|
                 \_ ->
                     PieceIndex.ofAnalysis (analysisOf [ bothHands (basics ++ [ "leaps-beyond-a-fifth" ]) (basics ++ [ "five-finger-position" ]) ])
                         |> firstFitAt 1
-                        |> Maybe.map .adaptations
-                        |> Expect.equal (Just [ OneHand LeftHand ])
+                        |> Expect.equal Nothing
             , test "keeps one hand at Level 2 when the other hand's part does not fit" <|
                 \_ ->
                     PieceIndex.ofAnalysis (analysisOf [ withWholePatterns (basics ++ [ "hands-together", "leaps-beyond-a-fifth" ]) (bothHands (basics ++ [ "five-finger-position" ]) (basics ++ [ "leaps-beyond-a-fifth" ])) ])

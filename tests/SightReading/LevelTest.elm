@@ -17,6 +17,7 @@ suite =
         , limitTests
         , densityTests
         , plainHandsTests
+        , phraseTests
         , test "description gives each level its own line" <|
             \_ ->
                 List.range 1 Level.count
@@ -320,3 +321,48 @@ plainHandsTests =
                 Level.fits 1 [] { plain | hands = [ { tune | restShare = 0.34 } ] }
                     |> Expect.equal False
         ]
+
+
+phraseTests : Test
+phraseTests =
+    describe "fits, for where the melody starts and ends,"
+        [ test "refuses a melody that starts after more than half a measure of rest at Level 3" <|
+            \_ ->
+                Level.fits 3 [] { plain | hands = [ { tune | leadingRest = 0.75 } ] }
+                    |> Expect.equal False
+        , test "refuses a melody that starts on the end of the phrase before at Level 3" <|
+            \_ ->
+                Level.fits 3 [] { plain | hands = [ { tune | startsOnTail = True } ] }
+                    |> Expect.equal False
+        , test "refuses a melody that ends on notes leading into the next phrase at Level 1" <|
+            \_ ->
+                Level.fits 1 [] { plain | hands = [ { tune | endsOnPickup = True } ] }
+                    |> Expect.equal False
+        , test "refuses a melody that ends in the middle of a run at Level 2" <|
+            \_ ->
+                Level.fits 2 [] { plain | hands = [ { tune | endsMidRun = True }, accompaniment ] }
+                    |> Expect.equal False
+        , test "takes an accompaniment that ends in the middle of a run at Level 2" <|
+            \_ ->
+                Level.fits 2 [] { plain | hands = [ tune, { accompaniment | endsMidRun = True } ] }
+                    |> Expect.equal True
+        , test "takes a melody that ends in the middle of a run at Level 4" <|
+            \_ ->
+                Level.fits 4 [] { plain | measures = 8, hands = [ { tune | endsMidRun = True } ] }
+                    |> Expect.equal True
+        , test "refuses a melody that plays one figure in three of four measures at Level 2" <|
+            \_ ->
+                Level.fits 2 [] { plain | hands = [ { tune | commonestFigure = 3 } ] }
+                    |> Expect.equal False
+        , test "takes a melody that plays one figure in three of four measures at Level 3" <|
+            \_ ->
+                Level.fits 3 [] { plain | hands = [ { tune | commonestFigure = 3 } ] }
+                    |> Expect.equal True
+        ]
+
+
+{-| A hand that mostly leaps, as a bass line or a broken chord does.
+-}
+accompaniment : HandFit
+accompaniment =
+    { tune | stepwiseShare = 0.2 }

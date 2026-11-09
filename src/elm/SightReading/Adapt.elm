@@ -11,6 +11,7 @@ import SightReading.Analysis as Analysis exposing (Candidate, HandPatternIds)
 import SightReading.DetectPitch as DetectPitch
 import SightReading.Exercise exposing (Adaptation(..))
 import SightReading.Level as Level exposing (HandFit)
+import SightReading.Melody as Melody
 import SightReading.Pattern as Pattern
 import SightReading.PieceGradeTable as PieceGradeTable
 import SightReading.Segment exposing (Segment)
@@ -236,20 +237,15 @@ oneHandLevels =
     2
 
 
-{-| At Levels 1 and 2 an excerpt for both hands may be read with one hand, preferring the hand that carries the tune, taken as the one that plays more different pitches, and otherwise the right hand.
+{-| At Levels 1 and 2 an excerpt for both hands may be read with the hand that carries its melody alone, or with a left hand that plays a tune of its own,
+so that a bass line or an accompanying figure is never read as a tune.
 The hand's part keeps only the patterns and measurements found in it alone.
 -}
 oneHand : Int -> Adapted -> List Adapted
 oneHand level adapted =
     case ( level <= oneHandLevels, adapted.candidate.rightHand, adapted.candidate.leftHand ) of
         ( True, Just right, Just left ) ->
-            (if left.distinctPitches > right.distinctPitches then
-                [ LeftHand, RightHand ]
-
-             else
-                [ RightHand, LeftHand ]
-            )
-                |> List.filterMap (\hand -> keepHand hand adapted)
+            List.filterMap (\hand -> keepHand hand adapted) (Melody.handsToReadAlone right left)
 
         _ ->
             []
