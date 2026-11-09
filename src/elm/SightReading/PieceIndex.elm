@@ -16,6 +16,7 @@ import SightReading.Exercise exposing (Adaptation)
 import SightReading.Level as Level
 import SightReading.PatternSet as PatternSet exposing (PatternSet)
 import SightReading.PieceGrade as PieceGrade exposing (PieceGrade)
+import SightReading.RepeatedMelody as RepeatedMelody
 
 
 type alias PieceIndex =
@@ -87,13 +88,14 @@ candidatesToFit analysis =
 
 
 {-| The index of an analysed piece, given the excerpts of its candidates, as `excerptOf` works them out.
+At each level, music whose melody an earlier excerpt already offers, in all measures but at most one, is left out, so that a tune the piece plays again over another accompaniment or with another cadence is offered once.
 -}
 withExcerpts : Analysis -> List Excerpt -> PieceIndex
 withExcerpts analysis excerpts =
     { pieceId = analysis.pieceId
     , analyserVersion = version
     , grade = PieceGrade.ofAnalysis analysis
-    , excerpts = excerpts
+    , excerpts = RepeatedMelody.onceEachMelody analysis.candidates excerpts
     }
 
 
