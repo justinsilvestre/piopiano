@@ -1,0 +1,114 @@
+module SightReading.PieceIndexTest exposing (suite)
+
+import Expect
+import Json.Decode as Decode
+import Json.Encode as Encode
+import Score.Key as Key
+import Score.KeySignature exposing (Mode(..))
+import SightReading.Analysis as Analysis exposing (Analysis, Candidate)
+import SightReading.Exercise exposing (Adaptation(..))
+import SightReading.PatternSet as PatternSet
+import SightReading.PieceIndex as PieceIndex exposing (PieceIndex)
+import SightReading.PieceLevel exposing (PieceLevel(..))
+import Test exposing (Test, describe, test)
+
+
+{-| Four measures of 4/4 in the major key of the given signature, in the right hand within a fifth.
+-}
+candidate : Int -> Int -> List String -> Candidate
+candidate fifths notesPerHand patternIds =
+    { segment = { firstMeasure = 4, lastMeasure = 7, hasPickup = False, rightRange = Just ( 60, 67 ), leftRange = Nothing, longestLeap = 2, notesPerMeasure = 4, closure = 1 }
+    , patternIds = patternIds
+    , timeSignature = { beats = 4, beatType = 4 }
+    , fifths = fifths
+    , key = Just (Key.fromSignature Major fifths)
+    , maxNotesRight = notesPerHand
+    , maxNotesLeft = 0
+    , tempoBpm = 90
+    }
+
+
+basics : List String
+basics =
+    [ "key-no-sharps-or-flats", "time-4-4", "quarter-notes" ]
+
+
+analysisOf : List Candidate -> Analysis
+analysisOf candidates =
+    { pieceId = "piece", analyserVersion = Analysis.version, candidates = candidates }
+
+
+indexed : PieceIndex
+indexed =
+    PieceIndex.ofAnalysis (analysisOf [ candidate 0 1 basics, candidate 2 1 [ "key-two-sharps", "time-4-4", "quarter-notes" ] ])
+
+
+firstFitAt : Int -> PieceIndex -> Maybe PieceIndex.Fit
+firstFitAt level pieceIndex =
+    pieceIndex.excerpts |> List.concatMap .fits |> List.filter (\fit -> fit.level == level) |> List.head
+
+
+suite : Test
+suite =
+    describe "SightReading.PieceIndex"
+        [ describe "ofAnalysis"
+            [ test "keeps the piece's level" <|
+                \_ ->
+                    indexed.level
+                        |> Expect.equal (Just (AtLevel 2))
+            , test "leaves out a candidate that fits no level" <|
+                \_ ->
+                    PieceIndex.ofAnalysis (analysisOf [ candidate 0 9 basics ])
+                        |> .excerpts
+                        |> Expect.equal []
+            , test "keeps a candidate's measures" <|
+                \_ ->
+                    List.head indexed.excerpts
+                        |> Maybe.map (\excerpt -> ( excerpt.firstMeasure, excerpt.lastMeasure ))
+                        |> Expect.equal (Just ( 4, 7 ))
+            , test "fits a candidate to Level 1 intact" <|
+                \_ ->
+                    firstFitAt 1 indexed
+                        |> Maybe.map .adaptations
+                        |> Expect.equal (Just [])
+            , test "records the patterns of a candidate transposed to fit Level 1" <|
+                \_ ->
+                    PieceIndex.ofAnalysis (analysisOf [ candidate 2 1 [ "key-two-sharps", "time-4-4" ] ])
+                        |> firstFitAt 1
+                        |> Maybe.map (.patterns >> PatternSet.toIds)
+                        |> Expect.equal (Just [ "key-no-sharps-or-flats", "time-4-4" ])
+            , test "records the transposition that fits a candidate to Level 1" <|
+                \_ ->
+                    PieceIndex.ofAnalysis (analysisOf [ candidate 2 1 [ "key-two-sharps", "time-4-4" ] ])
+                        |> firstFitAt 1
+                        |> Maybe.map .adaptations
+                        |> Expect.equal (Just [ Transposed { semitones = -2, targetFifths = 0 } ])
+            ]
+        , describe "encode and decoder"
+            [ test "give back the same index" <|
+                \_ ->
+                    PieceIndex.encode indexed
+                        |> Decode.decodeValue PieceIndex.decoder
+                        |> Expect.equal (Ok indexed)
+            , test "give no excerpts to an index stored by an earlier analyser" <|
+                \_ ->
+                    Encode.object [ ( "pieceId", Encode.string "piece" ), ( "analyserVersion", Encode.int (Analysis.version - 1) ), ( "candidates", Encode.list identity [] ) ]
+                        |> Decode.decodeValue PieceIndex.decoder
+                        |> Result.map .excerpts
+                        |> Expect.equal (Ok [])
+            ]
+        , describe "excerptDecoder"
+            [ test "gives each level of a group of levels its own fit" <|
+                \_ ->
+                    Encode.list Encode.int [ 0, 3, 100, 5, 0, 1, 0 ]
+                        |> Decode.decodeValue PieceIndex.excerptDecoder
+                        |> Result.map (.fits >> List.map .level)
+                        |> Expect.equal (Ok [ 1, 3 ])
+            , test "fails for an excerpt without its measures and tempo" <|
+                \_ ->
+                    Encode.list Encode.int [ 0, 3 ]
+                        |> Decode.decodeValue PieceIndex.excerptDecoder
+                        |> Result.toMaybe
+                        |> Expect.equal Nothing
+            ]
+        ]

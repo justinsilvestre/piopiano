@@ -1,4 +1,4 @@
-module Bridge.Outgoing exposing (Store(..), askAssistant, buildExcerpt, clearStorage, deleteRecords, downloadFile, extractScore, listAssistantModels, listBuiltIns, loadBuiltIn, loadStorage, pickBundle, pickScores, playNotes, playSequence, putAssistantPassword, putRecord, readDeclarations, replaceAll, selectMidiInput, startPlayback, stopPlayback, stopSounds)
+module Bridge.Outgoing exposing (Store(..), askAssistant, buildExcerpt, clearStorage, deleteRecords, downloadFile, extractScore, listAssistantModels, listBuiltIns, loadBuiltIn, loadStorage, pickBundle, pickScores, playNotes, playSequence, putAssistantPassword, putRecord, readBuiltInIndex, readDeclarations, replaceAll, selectMidiInput, startPlayback, stopPlayback, stopSounds)
 
 {-| Commands sent to the bridges. Each function builds one tagged message and sends it.
 -}
@@ -158,6 +158,13 @@ buildExcerpt requestId piece excerpt =
 listBuiltIns : Cmd msg
 listBuiltIns =
     message "builtIn/list" []
+
+
+{-| Asks for the exercise index of the built-in pieces.
+-}
+readBuiltInIndex : Cmd msg
+readBuiltInIndex =
+    message "builtIn/readIndex" []
 
 
 {-| Asks for the MusicXML of a built-in piece, so that it can be shown.

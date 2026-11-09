@@ -176,20 +176,12 @@ storedRunFor session request =
 
 contextOf : Session -> Select.Context
 contextOf session =
-    let
-        piecesById =
-            Dict.fromList (List.map (\piece -> ( piece.id, piece )) (Session.pieces session))
-
-        sourcesOf analysis =
-            case Dict.get analysis.pieceId piecesById of
-                Just piece ->
-                    List.map (\candidate -> { pieceId = analysis.pieceId, composer = piece.composer, isBuiltIn = Piece.isBuiltIn piece, candidate = candidate }) analysis.candidates
-
-                Nothing ->
-                    []
-    in
     { sightReading = sightReadingOf session
-    , sources = List.concatMap sourcesOf (Dict.values (Session.analyses session))
+    , index = Session.exerciseIndex session
+    , pieces =
+        Session.pieces session
+            |> List.map (\piece -> ( piece.id, { pieceId = piece.id, composer = piece.composer, isBuiltIn = Piece.isBuiltIn piece } ))
+            |> Dict.fromList
     , exercises = session.data.exercises
     , attempts = session.data.exerciseAttempts
     , now = session.now
@@ -210,7 +202,7 @@ startNext session model =
             case Session.findPiece slot.source.pieceId session of
                 Just piece ->
                     ( { next | run = Just (ExerciseRun.fresh session.now (Outcome.attemptKind model.request slot.role) id slot) }
-                    , Outgoing.buildExcerpt id piece { firstMeasure = slot.source.candidate.segment.firstMeasure, lastMeasure = slot.source.candidate.segment.lastMeasure, adaptations = slot.adaptations }
+                    , Outgoing.buildExcerpt id piece { firstMeasure = slot.firstMeasure, lastMeasure = slot.lastMeasure, adaptations = slot.adaptations }
                     )
 
                 Nothing ->

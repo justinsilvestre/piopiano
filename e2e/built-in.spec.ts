@@ -133,6 +133,33 @@ test("sight-reading draws on the shipped analyses without preparing the built-in
   await expect(page.locator(".preparing-note")).toHaveCount(0);
 });
 
+test("a daily set is chosen from the shipped exercise index", async ({
+  page,
+}) => {
+  await page.route("**/built-in/manifest.json", (route) => route.continue());
+  await page.goto("/");
+  await page
+    .getByRole("link", { name: "Start sight-reading training" })
+    .click();
+  await page.getByRole("button", { name: /^Level 1\b/ }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(page.getByText(/^1 of \d+ · /)).toBeVisible();
+});
+
+test("the exercise index is not read before sight-reading needs it", async ({
+  page,
+}) => {
+  const requested: string[] = [];
+  page.on("request", (request) => requested.push(request.url()));
+  await page.goto("/");
+  await expect(
+    page.getByRole("link", { name: new RegExp(minuet) }),
+  ).toBeVisible();
+  expect(
+    requested.filter((url) => url.endsWith("/exercise-index.json")),
+  ).toEqual([]);
+});
+
 /**
  * Measures how long a launch takes to analyse every built-in piece when no analyses are shipped, and lists the pieces that fail.
  * It takes minutes, so it runs only when `MEASURE_BUILT_INS` is set.
@@ -142,7 +169,7 @@ test("every built-in piece is analysed on a launch without shipped analyses", as
 }) => {
   test.skip(!process.env.MEASURE_BUILT_INS, "set MEASURE_BUILT_INS to run");
   test.setTimeout(30 * 60 * 1000);
-  await page.route("**/built-in/analyses.json", (route) =>
+  await page.route("**/built-in/piece-levels.json", (route) =>
     route.fulfill({ status: 404 }),
   );
   const failures: string[] = [];

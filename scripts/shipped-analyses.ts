@@ -1,13 +1,65 @@
-/** A built-in piece's analysis as shipped with the app, with a hash of the score file it was made from. */
-export type ShippedAnalysis = {
+/** A built-in piece's analysis as the Elm analysis worker answers it: its level and its excerpts as the exercise index stores them. */
+export type PieceIndex = {
   pieceId: string;
   analyserVersion: number;
-  scoreHash: string;
-  candidates: unknown[];
+  level: unknown;
+  excerpts: unknown[];
+};
+
+/** A built-in piece's analysis as shipped, with a hash of the score file it was made from. */
+export type ShippedAnalysis = PieceIndex & { scoreHash: string };
+
+/** The built-in pieces' exercise index, as the app reads it when sight-reading first needs it. */
+export type ExerciseIndexFile = {
+  analyserVersion: number;
+  pieces: [string, unknown[]][];
+};
+
+/** The built-in pieces' levels, as the app reads them at startup. */
+export type PieceLevelsFile = {
+  analyserVersion: number;
+  levels: Record<string, unknown>;
+};
+
+/** The hashes of the score files the shipped analyses were made from, which only this script reads. */
+export type ScoreHashesFile = {
+  analyserVersion: number;
+  scoreHashes: Record<string, string>;
+};
+
+export type ShippedFiles = {
+  index: ExerciseIndexFile;
+  levels: PieceLevelsFile;
+  hashes: ScoreHashesFile;
 };
 
 /** What the analysis of one built-in piece must match to count as up to date. */
 export type Expected = { pieceId: string; scoreHash: string };
+
+/**
+ * Gathers each piece's shipped analysis from the three shipped files. A piece missing from any of them is left out,
+ * and a piece whose files were written by different versions of the analyser counts as made by none.
+ */
+export function shippedAnalyses(files: ShippedFiles): ShippedAnalysis[] {
+  const versions = [files.index, files.levels, files.hashes].map(
+    (file) => file.analyserVersion,
+  );
+  const analyserVersion = versions.every((version) => version === versions[0])
+    ? (versions[0] ?? -1)
+    : -1;
+  return files.index.pieces
+    .filter(
+      ([pieceId]) =>
+        pieceId in files.levels.levels && pieceId in files.hashes.scoreHashes,
+    )
+    .map(([pieceId, excerpts]) => ({
+      pieceId,
+      analyserVersion,
+      level: files.levels.levels[pieceId],
+      excerpts,
+      scoreHash: files.hashes.scoreHashes[pieceId] ?? "",
+    }));
+}
 
 /**
  * Lists the ids of the built-in pieces whose shipped analysis is missing, was made from another version of
@@ -18,8 +70,15 @@ export function outdatedPieceIds(
   shipped: ShippedAnalysis[],
   analyserVersion: number,
 ): string[] {
+  const byId = new Map(shipped.map((analysis) => [analysis.pieceId, analysis]));
   return expected
-    .filter((piece) => !isUpToDate(piece, shipped, analyserVersion))
+    .filter((piece) => {
+      const analysis = byId.get(piece.pieceId);
+      return (
+        analysis?.scoreHash !== piece.scoreHash ||
+        analysis.analyserVersion !== analyserVersion
+      );
+    })
     .map((piece) => piece.pieceId);
 }
 
@@ -34,20 +93,51 @@ export function leftoverPieceIds(
     .filter((id) => !ids.has(id));
 }
 
-function isUpToDate(
-  piece: Expected,
-  shipped: ShippedAnalysis[],
+/**
+ * Writes the analyses as the three shipped files, with one piece per line, so that a change to one piece shows as one
+ * changed line in each.
+ */
+export function formatShippedFiles(
+  analyses: ShippedAnalysis[],
   analyserVersion: number,
-): boolean {
-  const analysis = shipped.find((each) => each.pieceId === piece.pieceId);
-  return (
-    analysis?.scoreHash === piece.scoreHash &&
-    analysis.analyserVersion === analyserVersion
-  );
+): { index: string; levels: string; hashes: string } {
+  return {
+    index: formatObject(
+      analyserVersion,
+      "pieces",
+      analyses.map((analysis) =>
+        JSON.stringify([analysis.pieceId, analysis.excerpts]),
+      ),
+      "[",
+      "]",
+    ),
+    levels: formatObject(
+      analyserVersion,
+      "levels",
+      analyses.map((analysis) => entry(analysis.pieceId, analysis.level)),
+      "{",
+      "}",
+    ),
+    hashes: formatObject(
+      analyserVersion,
+      "scoreHashes",
+      analyses.map((analysis) => entry(analysis.pieceId, analysis.scoreHash)),
+      "{",
+      "}",
+    ),
+  };
 }
 
-/** Writes the analyses as a JSON array with one piece per line, so that a change to one piece shows as one changed line. */
-export function formatShippedAnalyses(analyses: ShippedAnalysis[]): string {
-  const lines = analyses.map((analysis) => JSON.stringify(analysis));
-  return `[\n${lines.join(",\n")}\n]\n`;
+function entry(key: string, value: unknown): string {
+  return `${JSON.stringify(key)}:${JSON.stringify(value ?? null)}`;
+}
+
+function formatObject(
+  analyserVersion: number,
+  field: string,
+  lines: string[],
+  open: string,
+  close: string,
+): string {
+  return `{"analyserVersion":${analyserVersion},"${field}":${open}\n${lines.join(",\n")}\n${close}}\n`;
 }

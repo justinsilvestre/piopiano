@@ -38,11 +38,12 @@ type alias Candidate =
     }
 
 
-{-| Increase this whenever segmentation, pattern detection, or the candidate's measurements change, so that stored analyses are redone.
+{-| Increase this whenever segmentation, pattern detection, the candidate's measurements, the levels' bounds, adaptation,
+the order of the pattern catalog, or the stored form of a piece's index change, so that stored analyses are redone.
 -}
 version : Int
 version =
-    4
+    5
 
 
 {-| Every excerpt length, in measures, that any level allows.

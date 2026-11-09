@@ -11,8 +11,8 @@ export const test = base.extend({
     await page.route("**/built-in/manifest.json", (route) =>
       route.fulfill({ json: [] }),
     );
-    await page.route("**/built-in/analyses.json", (route) =>
-      route.fulfill({ json: [] }),
+    await page.route("**/built-in/piece-levels.json", (route) =>
+      route.fulfill({ status: 404 }),
     );
     await use(page);
   },

@@ -89,6 +89,7 @@ export type Outgoing =
   | { tag: "files/readDeclarations"; pieceId: string; musicXml: string }
   | { tag: "score/extract"; pieceId: string; score: ScoreSource }
   | { tag: "builtIn/list" }
+  | { tag: "builtIn/readIndex" }
   | { tag: "builtIn/load"; pieceId: string; file: string }
   | { tag: "assistant/listModels"; server: AssistantServer }
   | ChatRequest
@@ -154,8 +155,11 @@ export type Incoming =
       assistantPassword: string | null;
     }
   | { tag: "storage/error"; message: string }
-  /** The entries of the built-in manifest and the analyses shipped with them, decoded in Elm. */
-  | { tag: "builtIn/listed"; entries: unknown[]; analyses: unknown[] }
+  /** The entries of the built-in manifest and the pieces' shipped levels, or null when these cannot be read; decoded in Elm. */
+  | { tag: "builtIn/listed"; entries: unknown[]; levels: unknown | null }
+  /** The built-in pieces' exercise index, decoded in Elm. */
+  | { tag: "builtIn/indexRead"; index: unknown }
+  | { tag: "builtIn/indexFailed"; reason: string }
   | { tag: "builtIn/listFailed"; reason: string }
   | { tag: "builtIn/loaded"; pieceId: string; musicXml: string }
   | { tag: "builtIn/loadFailed"; pieceId: string; reason: string }
