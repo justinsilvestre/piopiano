@@ -32,7 +32,7 @@ wholeMeasureRest =
 stepJson : String -> String -> String -> String
 stepJson clefs notes rests =
     """[{ "index": 0, "measureIndex": 0, "measureNumber": 1, "timestamp": 0, "measureStart": 0,
-          "beatLength": 0.25, "bpm": 120, "marksTempoChange": true, "keySignature": { "fifths": 0, "mode": null },
+          "beatLength": 0.25, "bpm": 120, "marksTempoChange": true, "marksDynamic": true, "keySignature": { "fifths": 0, "mode": null },
           "timeSignature": { "beats": 3, "beatType": 4 }, "clefs": """
         ++ clefs
         ++ """, "notes": ["""
@@ -134,6 +134,8 @@ listDecoderTests =
                         |> Expect.equal (Ok [ OtherClef ])
             , test "reads a marked tempo change" <|
                 \_ -> Expect.equal (Just True) (Maybe.map .marksTempoChange decodedStep)
+            , test "reads a marked dynamic" <|
+                \_ -> Expect.equal (Just True) (Maybe.map .marksDynamic decodedStep)
             , test "reads the rests" <|
                 \_ ->
                     Expect.equal

@@ -21,6 +21,7 @@ measure's time signature. `keySignature`, `timeSignature`, and `clefs` are those
 `notes` are the notes that begin or are held over here, and `rests` the rests that begin here, at most one per hand.
 `marksTempoChange` is true when words that change the tempo without naming a speed, such as rit. or a tempo, are written at the step.
 A change to a named speed shows in `bpm` instead.
+`marksDynamic` is true when a dynamic that sets a new loudness, such as p or mf, or a crescendo begins at the step.
 -}
 type alias Step =
     { index : Int
@@ -36,6 +37,7 @@ type alias Step =
     , notes : List Note
     , rests : List Rest
     , marksTempoChange : Bool
+    , marksDynamic : Bool
     }
 
 
@@ -182,6 +184,7 @@ decoder =
         |> andMap (Decode.field "notes" (Decode.list noteDecoder))
         |> andMap (Decode.field "rests" (Decode.list restDecoder))
         |> andMap (withDefault False (Decode.field "marksTempoChange" Decode.bool))
+        |> andMap (withDefault False (Decode.field "marksDynamic" Decode.bool))
 
 
 clefsDecoder : Decoder Clefs

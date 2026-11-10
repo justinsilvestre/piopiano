@@ -10,6 +10,7 @@ import { extractSteps } from "./score-steps";
  * over a whole-note C4. Measure 3 begins with the lower staff back in the bass clef and has a half-note F5 with a
  * three-stroke tremolo, then A5 and C6 written as half notes that alternate in a tremolo, over a whole-note C3.
  * Measure 4 has a whole-note G4 over a whole-note G3, with the lower staff changed to the treble clef at its second beat.
+ * For dynamics, the C5 has "cresc." written under it, the D5 is marked sf, a diminuendo begins at the F5, a crescendo at the A5, and the G4 is marked mf.
  */
 const PIECE = `<?xml version="1.0" encoding="UTF-8"?>
 <score-partwise version="3.1">
@@ -21,12 +22,14 @@ const PIECE = `<?xml version="1.0" encoding="UTF-8"?>
         <clef number="1"><sign>G</sign><line>2</line></clef>
         <clef number="2"><sign>F</sign><line>4</line></clef></attributes>
       <direction placement="above"><direction-type><words>Allegro</words></direction-type><staff>1</staff><sound tempo="120"/></direction>
+      <direction placement="below"><direction-type><words>cresc.</words></direction-type><staff>1</staff></direction>
       ${note("C", 5, 4, "whole")}
       <backup><duration>4</duration></backup>
       ${note("C", 3, 4, "whole", { staff: 2 })}
     </measure>
     <measure number="2">
       <attributes><clef number="2"><sign>G</sign><line>2</line></clef></attributes>
+      <direction placement="below"><direction-type><dynamics><sf/></dynamics></direction-type><staff>1</staff></direction>
       ${note("D", 5, 2, "half")}
       <direction placement="above"><direction-type><words>rit.</words></direction-type><staff>1</staff></direction>
       ${note("E", 5, 2, "half")}
@@ -36,12 +39,17 @@ const PIECE = `<?xml version="1.0" encoding="UTF-8"?>
     <measure number="3">
       <attributes><clef number="2"><sign>F</sign><line>4</line></clef></attributes>
       <direction placement="above"><direction-type><words>a tempo</words></direction-type><staff>1</staff></direction>
+      <direction placement="below"><direction-type><wedge type="diminuendo"/></direction-type><staff>1</staff></direction>
       ${note("F", 5, 2, "half", { notations: '<ornaments><tremolo type="single">3</tremolo></ornaments>' })}
+      <direction placement="below"><direction-type><wedge type="stop"/></direction-type><staff>1</staff></direction>
+      <direction placement="below"><direction-type><wedge type="crescendo"/></direction-type><staff>1</staff></direction>
       ${alternating("A", "start")}${alternating("C", "stop")}
       <backup><duration>4</duration></backup>
       ${note("C", 3, 4, "whole", { staff: 2 })}
     </measure>
     <measure number="4">
+      <direction placement="below"><direction-type><wedge type="stop"/></direction-type><staff>1</staff></direction>
+      <direction placement="below"><direction-type><dynamics><mf/></dynamics></direction-type><staff>1</staff></direction>
       ${note("G", 4, 4, "whole")}
       <backup><duration>4</duration></backup>
       ${note("G", 3, 1, "quarter", { staff: 2 })}
@@ -119,6 +127,28 @@ describe("extractSteps", () => {
 
     it("leaves other steps unmarked", async () => {
       expect((await stepWith(74))?.marksTempoChange).toBe(false);
+    });
+  });
+
+  describe("for dynamics", () => {
+    it("marks a step where a dynamic sets a new loudness", async () => {
+      expect((await stepWith(67))?.marksDynamic).toBe(true);
+    });
+
+    it("marks a step where a crescendo begins", async () => {
+      expect((await stepWith(81))?.marksDynamic).toBe(true);
+    });
+
+    it("marks a step where the word cresc. is written", async () => {
+      expect((await stepWith(72))?.marksDynamic).toBe(true);
+    });
+
+    it("leaves a step where a diminuendo begins unmarked", async () => {
+      expect((await stepWith(77))?.marksDynamic).toBe(false);
+    });
+
+    it("leaves a step with an accent such as sf unmarked", async () => {
+      expect((await stepWith(74))?.marksDynamic).toBe(false);
     });
   });
 
