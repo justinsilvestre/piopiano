@@ -33,9 +33,9 @@ suite =
             \_ ->
                 Expect.equal [ [ TopVoiceOnly, OrnamentsRemoved, ThinnedChords ] ]
                     (adaptationsOf [ step 0 0 (trilled RightHand 67 :: chord LeftHand [ 48, 52, 55 ]) ])
-        , test "then also moves a hand off leger lines" <|
+        , test "moves a hand off leger lines both alone and after the removals" <|
             \_ ->
-                Expect.equal [ [ TopVoiceOnly, ThinnedChords ], [ TopVoiceOnly, ThinnedChords, OctaveShift RightHand -1 ] ]
+                Expect.equal [ [ TopVoiceOnly, ThinnedChords ], [ TopVoiceOnly, OctaveShift RightHand -1 ], [ TopVoiceOnly, ThinnedChords, OctaveShift RightHand -1 ] ]
                     (adaptationsOf [ step 0 0 (note RightHand 88 :: chord LeftHand [ 48, 52, 55 ]) ])
         , test "moves a hand off leger lines on its own when nothing else is needed" <|
             \_ ->

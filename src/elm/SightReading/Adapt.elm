@@ -4,7 +4,7 @@ module SightReading.Adapt exposing (Fitted, inNewKeys, toLevel)
 Adaptations are tried in order of preference: none, then a transposition, then one hand only, then both.
 At the first levels, music that still does not fit is then tried again in the same order with each variant of its music, the lightest change first:
 as written, with only the right hand's top line, with its note values doubled, and with both changes,
-each first alone, then with its ornaments and the inner notes of chords of three or more taken away, and then also with one hand moved by an octave.
+each first alone, then with its ornaments and the inner notes of chords of three or more taken away, then with one hand moved by an octave, and then with both.
 -}
 
 import List.Extra
