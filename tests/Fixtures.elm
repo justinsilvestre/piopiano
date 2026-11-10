@@ -56,6 +56,7 @@ step index timestamp notes =
     , notes = notes
     , rests = []
     , marksTempoChange = False
+    , marksDynamic = False
     }
 
 

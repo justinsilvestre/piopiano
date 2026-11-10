@@ -16,7 +16,7 @@ import Test exposing (Test, describe, test)
 -}
 candidateIn : Int -> Maybe Mode -> Candidate
 candidateIn fifths mode =
-    { segment = { firstMeasure = 0, lastMeasure = 3, hasPickup = False, rightRange = Just ( 66, 73 ), leftRange = Nothing, longestLeap = 2, notesPerMeasure = 4, closure = 1, crossesSection = False }
+    { segment = { firstMeasure = 0, lastMeasure = 3, hasPickup = False, rightRange = Just ( 66, 73 ), leftRange = Nothing, longestLeap = 2, notesPerMeasure = 4, closure = 1, crossesSection = False, tiedIn = [], leadsOn = [] }
     , patternIds = List.filterMap identity [ Pattern.keySignaturePatternId fifths ] ++ [ "time-4-4", "quarter-notes" ]
     , timeSignature = { beats = 4, beatType = 4 }
     , fifths = fifths

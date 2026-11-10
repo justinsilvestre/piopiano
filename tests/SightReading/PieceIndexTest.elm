@@ -20,7 +20,7 @@ Candidates in different keys have different music.
 -}
 candidate : Int -> Int -> List String -> Candidate
 candidate fifths notesPerHand patternIds =
-    { segment = { firstMeasure = 4, lastMeasure = 7, hasPickup = False, rightRange = Just ( 66, 73 ), leftRange = Nothing, longestLeap = 2, notesPerMeasure = 4, closure = 1, crossesSection = False }
+    { segment = { firstMeasure = 4, lastMeasure = 7, hasPickup = False, rightRange = Just ( 66, 73 ), leftRange = Nothing, longestLeap = 2, notesPerMeasure = 4, closure = 1, crossesSection = False, tiedIn = [], leadsOn = [] }
     , patternIds = patternIds
     , timeSignature = { beats = 4, beatType = 4 }
     , fifths = fifths

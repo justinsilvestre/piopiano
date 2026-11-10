@@ -70,7 +70,7 @@ source pieceId composer fifths patternIds ( first, last ) =
     , composer = composer
     , isBuiltIn = False
     , candidate =
-        { segment = { firstMeasure = first, lastMeasure = last, hasPickup = False, rightRange = Just ( 66, 73 ), leftRange = Nothing, longestLeap = 2, notesPerMeasure = 4, closure = 1, crossesSection = False }
+        { segment = { firstMeasure = first, lastMeasure = last, hasPickup = False, rightRange = Just ( 66, 73 ), leftRange = Nothing, longestLeap = 2, notesPerMeasure = 4, closure = 1, crossesSection = False, tiedIn = [], leadsOn = [] }
         , patternIds = patternIds
         , timeSignature = { beats = 4, beatType = 4 }
         , fifths = fifths

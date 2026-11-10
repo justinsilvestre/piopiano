@@ -22,6 +22,7 @@ import SightReading.Segment as Segment exposing (Segment)
 
 {-| The measurements of a hand's part in the steps of a segment, or nothing when the hand does not play.
 The notes per measure are the segment's share for the hand, by the notes it strikes.
+How the part meets the music around it in the score is taken from the segment, since the steps hold only the segment's own measures.
 The key, worked out from the notes if one stands out, tells which notes are outside it.
 -}
 measure : Segment -> Maybe Key -> Hand -> List Step -> Maybe HandFit
@@ -54,8 +55,8 @@ measureWithin tonality segment hand steps =
     , stepwiseShare = Melody.stepwiseShare hand steps
     , commonestFigure = Melody.commonestFigure hand steps
     , leadingRest = PhraseEdges.leadingRest segment.hasPickup hand steps
-    , startsOnTail = PhraseEdges.startsOnTail segment.hasPickup hand steps
-    , endsOnPickup = PhraseEdges.endsOnPickup hand steps
+    , startsOnTail = PhraseEdges.startsOnTail segment.hasPickup hand steps || List.member hand segment.tiedIn
+    , endsOnPickup = PhraseEdges.endsOnPickup hand steps || List.member hand segment.leadsOn
     , endsMidRun = PhraseEdges.endsMidRun hand steps
     , measurePrints = Fingerprint.ofMeasures own
     }

@@ -9,6 +9,7 @@ import {
 import { countedBeatLength } from "./countedBeatLength";
 import { pianoStaffIds } from "./piano-staves";
 import { type Clefs, clefsAt, clefTimeline } from "./score-clefs";
+import { dynamicMarks } from "./score-dynamic-marks";
 import { type KeySignature, keySignatureOf } from "./score-measures";
 import {
   type Articulation,
@@ -66,6 +67,7 @@ export type Step = {
   beatLength: number;
   bpm: number;
   marksTempoChange: boolean;
+  marksDynamic: boolean;
   keySignature: KeySignature;
   timeSignature: { beats: number; beatType: number };
   clefs: Clefs;
@@ -93,6 +95,7 @@ export function extractSteps(osmd: OpenSheetMusicDisplay): Step[] {
   const octaveSigns = octaveSignsOf(sheet);
   const clefs = clefTimeline(sheet, (index) => roleOf(index, sheet, staves));
   const tempoMarks = tempoChangeMarks(sheet);
+  const dynamics = dynamicMarks(sheet);
   const iterator = new MusicPartManagerIterator(sheet);
   const steps: Step[] = [];
   let keySignature: KeySignature = { fifths: 0, mode: null };
@@ -127,9 +130,8 @@ export function extractSteps(osmd: OpenSheetMusicDisplay): Step[] {
         iterator.CurrentBpm > 0
           ? iterator.CurrentBpm
           : sheet.DefaultStartTempoInBpm || DEFAULT_BPM,
-      marksTempoChange: tempoMarks.some(
-        (mark) => mark > markedAfter && mark <= timestamp + LENGTH_TOLERANCE,
-      ),
+      marksTempoChange: isMarkedAt(tempoMarks, markedAfter, timestamp),
+      marksDynamic: isMarkedAt(dynamics, markedAfter, timestamp),
       keySignature,
       timeSignature: {
         beats: signature?.Numerator || 4,
@@ -144,6 +146,17 @@ export function extractSteps(osmd: OpenSheetMusicDisplay): Step[] {
     iterator.moveToNext();
   }
   return steps;
+}
+
+/** Whether any of the marks falls after the given position and no later than the step's timestamp. */
+function isMarkedAt(
+  marks: number[],
+  after: number,
+  timestamp: number,
+): boolean {
+  return marks.some(
+    (mark) => mark > after && mark <= timestamp + LENGTH_TOLERANCE,
+  );
 }
 
 /** The position among all the sheet's staves of the first instrument's first staff, which is the right hand's. */

@@ -13,7 +13,7 @@ import Test exposing (Test, describe, test)
 -}
 candidate : Int -> Int -> List String -> Candidate
 candidate firstMeasure lastMeasure patternIds =
-    { segment = { firstMeasure = firstMeasure, lastMeasure = lastMeasure, hasPickup = False, rightRange = Just ( 60, 67 ), leftRange = Nothing, longestLeap = 2, notesPerMeasure = 4, closure = 1, crossesSection = False }
+    { segment = { firstMeasure = firstMeasure, lastMeasure = lastMeasure, hasPickup = False, rightRange = Just ( 60, 67 ), leftRange = Nothing, longestLeap = 2, notesPerMeasure = 4, closure = 1, crossesSection = False, tiedIn = [], leadsOn = [] }
     , patternIds = patternIds
     , timeSignature = { beats = 4, beatType = 4 }
     , fifths = 0
@@ -122,7 +122,7 @@ suite =
                         |> List.map
                             (\each ->
                                 if each.segment.firstMeasure >= 8 then
-                                    { each | segment = { firstMeasure = each.segment.firstMeasure, lastMeasure = each.segment.lastMeasure, hasPickup = False, rightRange = Just ( 60, 67 ), leftRange = Nothing, longestLeap = 2, notesPerMeasure = 32, closure = 1, crossesSection = False } }
+                                    { each | segment = { firstMeasure = each.segment.firstMeasure, lastMeasure = each.segment.lastMeasure, hasPickup = False, rightRange = Just ( 60, 67 ), leftRange = Nothing, longestLeap = 2, notesPerMeasure = 32, closure = 1, crossesSection = False, tiedIn = [], leadsOn = [] } }
 
                                 else
                                     each
@@ -138,7 +138,7 @@ suite =
                         |> List.map
                             (\each ->
                                 if each.segment.firstMeasure >= 8 then
-                                    { each | segment = { firstMeasure = each.segment.firstMeasure, lastMeasure = each.segment.lastMeasure, hasPickup = False, rightRange = Just ( 36, 67 ), leftRange = Nothing, longestLeap = 24, notesPerMeasure = 4, closure = 1, crossesSection = False } }
+                                    { each | segment = { firstMeasure = each.segment.firstMeasure, lastMeasure = each.segment.lastMeasure, hasPickup = False, rightRange = Just ( 36, 67 ), leftRange = Nothing, longestLeap = 24, notesPerMeasure = 4, closure = 1, crossesSection = False, tiedIn = [], leadsOn = [] } }
 
                                 else
                                     each
