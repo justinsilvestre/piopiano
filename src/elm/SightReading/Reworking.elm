@@ -16,23 +16,31 @@ type alias Reworking =
     }
 
 
-{-| Lighter changes added to a reworking where its music needs them, lightest first:
-its ornaments and the inner notes of its chords of three or more taken away, where it has any;
-one hand moved by an octave, where that brings the hand off leger lines;
-and, where the music needs both, the removals and the octave shift together.
-The octave shift alone serves music read with one hand, whose other hand had the ornaments or chords.
+{-| Lighter changes added to a reworking where its music needs them, fewest first:
+its ornaments or the inner notes of its chords of three or more taken away, where it has any, each alone and then both;
+then one hand moved by an octave, where that brings the hand off leger lines, alone and then with each of those removals.
+A change is offered alone so that music needing only it is not changed further:
+music read with one hand, for instance, may need no removal for the other hand's ornaments or chords.
 -}
 lightened : Reworking -> List Reworking
 lightened reworking =
     let
         removed =
-            List.foldl removeIfNeeded reworking removals
+            List.map (List.foldl remove reworking) (removalSets reworking.steps)
     in
-    if removed.adaptations == reworking.adaptations then
-        List.filterMap identity [ shifted reworking ]
+    removed ++ List.filterMap shifted (reworking :: removed)
 
-    else
-        removed :: List.filterMap identity [ shifted reworking, shifted removed ]
+
+{-| The sets of removals the music has something for, each alone and then together.
+-}
+removalSets : List Step -> List (List Removal)
+removalSets steps =
+    case List.filter (\( _, isNeeded, _ ) -> isNeeded steps) removals of
+        [ first, second ] ->
+            [ [ first ], [ second ], [ first, second ] ]
+
+        needed ->
+            List.map List.singleton needed
 
 
 {-| The reworking with one hand moved by an octave, where that brings the hand off leger lines.
@@ -43,17 +51,17 @@ shifted reworking =
         |> Maybe.map (\( hand, octaves ) -> { adaptations = reworking.adaptations ++ [ OctaveShift hand octaves ], steps = OctaveShift.steps hand octaves reworking.steps })
 
 
-removals : List ( Adaptation, List Step -> Bool, List Step -> List Step )
+type alias Removal =
+    ( Adaptation, List Step -> Bool, List Step -> List Step )
+
+
+removals : List Removal
 removals =
     [ ( OrnamentsRemoved, OrnamentRemoval.canRemove, OrnamentRemoval.steps )
     , ( ThinnedChords, ChordThinning.hasThickChords, ChordThinning.steps )
     ]
 
 
-removeIfNeeded : ( Adaptation, List Step -> Bool, List Step -> List Step ) -> Reworking -> Reworking
-removeIfNeeded ( adaptation, isNeeded, remove ) reworking =
-    if isNeeded reworking.steps then
-        { adaptations = reworking.adaptations ++ [ adaptation ], steps = remove reworking.steps }
-
-    else
-        reworking
+remove : Removal -> Reworking -> Reworking
+remove ( adaptation, _, removeFrom ) reworking =
+    { adaptations = reworking.adaptations ++ [ adaptation ], steps = removeFrom reworking.steps }
