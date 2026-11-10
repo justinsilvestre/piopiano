@@ -11,6 +11,7 @@ import Score.KeyFinding as KeyFinding
 import Score.Notation exposing (Articulation(..), NoteValue(..))
 import Score.Step exposing (Step)
 import SightReading.Detect as Detect
+import SightReading.DetectDoubleNotes as DetectDoubleNotes
 import SightReading.DetectPitch as DetectPitch
 import SightReading.DetectRhythm as DetectRhythm
 import SightReading.DetectTexture as DetectTexture
@@ -193,7 +194,10 @@ otherDetectorFor id =
             Notes DetectTexture.handsTogether
 
         "two-note-chords" ->
-            Notes (DetectTexture.chords (\count -> count == 2))
+            Notes DetectDoubleNotes.twoNoteChords
+
+        "double-notes" ->
+            Notes DetectDoubleNotes.doubleNotes
 
         "three-part-chords" ->
             Notes (DetectTexture.chords (\count -> count >= 3))
@@ -415,6 +419,7 @@ levelSix : List Pattern
 levelSix =
     [ { id = "triplets", level = 6, kind = TimeAndRhythm, name = "Triplets", explanation = "Three notes marked with a 3 are played in the time of two of the same value.", ownJudgment = False }
     , { id = "clef-changes", level = 6, kind = Range, name = "Clef changes", explanation = "A new clef in the middle of a staff changes which notes its lines and spaces stand for.", ownJudgment = False }
+    , { id = "double-notes", level = 6, kind = Chords, name = "Double notes", explanation = "One hand plays thirds or sixths, two notes at a time, in a quick run. Move the whole hand along and keep the notes together.", ownJudgment = True }
     , { id = "time-9-8", level = 6, kind = TimeAndRhythm, name = "9/8 time", explanation = "Each measure has nine eighth notes in three groups of three, felt as three beats.", ownJudgment = False }
     , { id = "time-5-8", level = 6, kind = TimeAndRhythm, name = "5/8 time", explanation = "Each measure has five eighth notes, grouped as two and three or as three and two.", ownJudgment = False }
     , { id = "time-5-4", level = 6, kind = TimeAndRhythm, name = "5/4 time", explanation = "Each measure has five quarter-note beats, often felt as three and two.", ownJudgment = False }

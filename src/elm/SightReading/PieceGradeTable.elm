@@ -235,6 +235,7 @@ entries =
            , { patternId = "key-four-flats", grade = 5, reason = "" }
            , { patternId = "triplets", grade = 3, reason = "Triplets appear in Grade 3 pieces." }
            , { patternId = "clef-changes", grade = 2, reason = "A hand moving into the other clef is common in Grade 2 pieces." }
+           , { patternId = "double-notes", grade = 5, reason = "Running thirds and sixths in one hand appear from about Grade 5." }
            , { patternId = "time-9-8", grade = 3, reason = "9/8 is compound time like 6/8, with one more beat; it appears in Grade 3 pieces." }
            , { patternId = "time-5-8", grade = 5, reason = irregularTime }
            , { patternId = "time-5-4", grade = 4, reason = irregularTime }
