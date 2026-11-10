@@ -88,17 +88,25 @@ suite =
                         |> Expect.equal False
             ]
         , describe "leadsOn"
-            [ test "tells that a note after the downbeat runs straight into the hand's next measure" <|
+            [ test "tells that a line after the downbeat runs on by step into the hand's next measure" <|
                 \_ ->
                     PhraseEdges.leadsOn cMajor RightHand (endingOn 67) [ at 1 [ note RightHand 69 ] ]
                         |> Expect.equal True
+            , test "takes a note the line leaves by a leap as an ending" <|
+                \_ ->
+                    PhraseEdges.leadsOn cMajor RightHand (endingOn 67) [ at 1 [ note RightHand 72 ] ]
+                        |> Expect.equal False
+            , test "takes a note the line turns back from as an ending" <|
+                \_ ->
+                    PhraseEdges.leadsOn cMajor RightHand (endingOn 67) [ at 1 [ note RightHand 65 ] ]
+                        |> Expect.equal False
             , test "takes such a note as an ending when the hand rests after it" <|
                 \_ ->
                     PhraseEdges.leadsOn cMajor RightHand (endingOn 67) [ at 1 [ note LeftHand 48 ] ]
                         |> Expect.equal False
             , test "takes the tonic as an ending" <|
                 \_ ->
-                    PhraseEdges.leadsOn cMajor RightHand (endingOn 72) [ at 1 [ note RightHand 69 ] ]
+                    PhraseEdges.leadsOn cMajor RightHand [ at 0 [ lasting 0.5 RightHand 69 ], at 0.5 [ note RightHand 71 ], at 0.75 [ note RightHand 72 ] ] [ at 1 [ note RightHand 74 ] ]
                         |> Expect.equal False
             , test "takes a note struck on the downbeat as an ending" <|
                 \_ ->
@@ -108,11 +116,27 @@ suite =
                 \_ ->
                     PhraseEdges.leadsOn cMajor RightHand [ at 0 [ lasting 1 RightHand 64 ], markingDynamic (at 1 [ lasting 1 RightHand 60 ]) ] []
                         |> Expect.equal True
+            , test "takes a dynamic in a last measure that ends with a rest as no sign" <|
+                \_ ->
+                    PhraseEdges.leadsOn cMajor RightHand [ at 0 [ lasting 1 RightHand 64 ], markingDynamic (at 1 [ lasting 0.5 RightHand 60 ]) ] []
+                        |> Expect.equal False
             , test "takes a dynamic in an earlier measure as no sign" <|
                 \_ ->
                     PhraseEdges.leadsOn cMajor RightHand [ markingDynamic (at 0 [ lasting 1 RightHand 64 ]), at 1 [ lasting 1 RightHand 60 ] ] []
                         |> Expect.equal False
-            , test "tells that the last note is tied past the end" <|
+            , test "tells that the line holds one note through the measure before last and then sets off again" <|
+                \_ ->
+                    PhraseEdges.leadsOn cMajor RightHand [ at 0 [ lasting 1 RightHand 71 ], at 1 [ note RightHand 72 ], at 1.25 [ note RightHand 72 ], at 1.5 [ lasting 0.5 RightHand 72 ] ] []
+                        |> Expect.equal True
+            , test "takes a note held through the last measure after another as an ending" <|
+                \_ ->
+                    PhraseEdges.leadsOn cMajor RightHand [ at 0 [ lasting 1 RightHand 71 ], at 1 [ lasting 1 RightHand 72 ] ] []
+                        |> Expect.equal False
+            , test "takes a last note struck on the downbeat and tied past the end as an ending" <|
+                \_ ->
+                    PhraseEdges.leadsOn cMajor RightHand [ at 0 [ lasting 1 RightHand 64 ], at 1 [ lasting 2 RightHand 67 ] ] []
+                        |> Expect.equal False
+            , test "tells that a last note struck after the downbeat is tied past the end" <|
                 \_ ->
                     PhraseEdges.leadsOn cMajor RightHand [ at 0 [ lasting 0.5 RightHand 60 ], at 0.5 [ lasting 1 RightHand 67 ] ] []
                         |> Expect.equal True
@@ -125,7 +149,7 @@ cMajor =
     Just (Key.fromSignature Major 0)
 
 
-{-| A measure of 4/4 whose last two quarter notes end on the given note.
+{-| A measure of 4/4 whose last two quarter notes rise from F to the given note.
 -}
 endingOn : Int -> List Step
 endingOn midi =

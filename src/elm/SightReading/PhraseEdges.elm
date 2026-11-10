@@ -103,21 +103,55 @@ opensTiedIn hand steps =
 
 
 {-| Whether the hand's part leads on into the music that follows it in the score, so that the excerpt stops where a phrase does not:
-a dynamic that sets a new loudness, or a crescendo, begins in its last measure, which marks the start of a phrase;
-its last note is tied past the end;
-or its last note, no longer than a beat, is struck after the last downbeat, lasts to the end, and is followed at once by the hand's next note,
+its last note is struck off a downbeat and tied past the end;
+it sounds up to the end, and a dynamic that sets a new loudness, or a crescendo, begins in its last measure, which marks the start of a phrase;
+it holds one note through the whole measure before last, which ends a phrase, and then plays several notes, none held through the last measure;
+or its last note, no longer than a beat, is struck after the last downbeat and lasts to the end,
+and the line moves on from it by step, in the direction it came, to the hand's next note on the following downbeat,
 unless that note is the tonic of the given key, on which a phrase can end.
 -}
 leadsOn : Maybe Key -> Hand -> List Step -> List Step -> Bool
 leadsOn key hand steps following =
-    case ( lastMeasure steps, List.Extra.last (strikesOf hand steps) ) of
-        ( Just measure, Just last ) ->
-            marksDynamicIn measure steps
-                || (last.end > measure.start + measure.length + tolerance)
-                || (runsOn measure last && strikesAtStart hand following && not (isTonic key hand last))
+    case ( lastMeasure steps, List.reverse (strikesOf hand steps) ) of
+        ( Just measure, last :: earlier ) ->
+            ((last.end > measure.start + measure.length + tolerance) && abs (last.start - last.measureStart) > tolerance)
+                || (marksDynamicIn measure steps && last.end >= measure.start + measure.length - tolerance)
+                || setsOffAfterHeldNote (strikesOf hand steps)
+                || (runsOn measure last
+                        && not (isTonic key hand last)
+                        && runsByStep hand (List.head earlier) last (firstStrikeOn hand following)
+                   )
 
         _ ->
             False
+
+
+{-| Whether the measure before last holds a single strike through its whole length, and the last measure holds several, none of them through its whole length.
+-}
+setsOffAfterHeldNote : List Strike -> Bool
+setsOffAfterHeldNote strikes =
+    let
+        measures =
+            List.Extra.groupWhile (\a b -> abs (a.measureStart - b.measureStart) < tolerance) strikes
+                |> List.map (\( first, rest ) -> first :: rest)
+                |> List.reverse
+    in
+    case measures of
+        lastStrikes :: [ held ] :: _ ->
+            fillsMeasure held && List.length lastStrikes > 1 && not (List.any fillsMeasure lastStrikes)
+
+        _ ->
+            False
+
+
+fillsMeasure : Strike -> Bool
+fillsMeasure strike =
+    abs (strike.start - strike.measureStart) < tolerance && strike.length >= measureLengthOf strike.timeSignature - tolerance
+
+
+measureLengthOf : TimeSignature -> Float
+measureLengthOf timeSignature =
+    toFloat timeSignature.beats / toFloat timeSignature.beatType
 
 
 marksDynamicIn : Span -> List Step -> Bool
@@ -134,30 +168,56 @@ runsOn measure strike =
         && (strike.length <= beatOf strike.timeSignature + tolerance)
 
 
-strikesAtStart : Hand -> List Step -> Bool
-strikesAtStart hand following =
-    case following of
+{-| The hand's first strike in the steps, if it falls on their first downbeat.
+-}
+firstStrikeOn : Hand -> List Step -> Maybe Strike
+firstStrikeOn hand following =
+    case strikesOf hand following of
         first :: _ ->
-            abs (first.timestamp - first.measureStart) < tolerance && List.any (\note -> note.hand == hand && not note.tiedFromPrevious) first.notes
+            if abs (first.start - first.measureStart) < tolerance then
+                Just first
+
+            else
+                Nothing
 
         [] ->
+            Nothing
+
+
+{-| Whether the melody moves by step from the last strike to the next, in the same direction as it moved from the one before.
+-}
+runsByStep : Hand -> Maybe Strike -> Strike -> Maybe Strike -> Bool
+runsByStep hand before last next =
+    case ( Maybe.andThen (melodyNoteOf hand) before, melodyNoteOf hand last, Maybe.andThen (melodyNoteOf hand) next ) of
+        ( Just from, Just at, Just to ) ->
+            let
+                arriving =
+                    at - from
+
+                leaving =
+                    to - at
+            in
+            (abs leaving >= 1) && (abs leaving <= 2) && (arriving * leaving > 0)
+
+        _ ->
             False
 
 
-{-| Whether the strike's melody note, the highest for the right hand and the lowest for the left, is the key's tonic.
+{-| The note of a strike that carries the melody: the highest for the right hand and the lowest for the left.
 -}
+melodyNoteOf : Hand -> Strike -> Maybe Int
+melodyNoteOf hand strike =
+    case hand of
+        RightHand ->
+            List.maximum strike.midis
+
+        LeftHand ->
+            List.minimum strike.midis
+
+
 isTonic : Maybe Key -> Hand -> Strike -> Bool
 isTonic key hand strike =
-    let
-        melodyNote =
-            case hand of
-                RightHand ->
-                    List.maximum strike.midis
-
-                LeftHand ->
-                    List.minimum strike.midis
-    in
-    Maybe.map2 (\given midi -> modBy 12 midi == Key.pitchClassOf given.tonic) key melodyNote
+    Maybe.map2 (\given midi -> modBy 12 midi == Key.pitchClassOf given.tonic) key (melodyNoteOf hand strike)
         |> Maybe.withDefault False
 
 
