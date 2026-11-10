@@ -1,14 +1,16 @@
 /**
  * Analyses the built-in pieces for sight-reading, so that the app ships their analyses and no device has to work them out.
  *
- * Usage: node scripts/build-built-in-analyses.ts [--check]
+ * Usage: node scripts/build-built-in-analyses.ts [--check] [--only=<piece id>,<piece id>...]
  *
  * Writes three files: `public/built-in/exercise-index.json`, the excerpts that exercises are chosen from, which the
  * app reads when sight-reading first needs it; `public/built-in/piece-grades.json`, each piece's grade, which the app
  * reads at startup; and `scripts/built-in-score-hashes.json`, the hash of the score file each piece was analysed from.
  * A piece keeps its earlier analysis when neither its score file nor the version of its index has changed, so only new
  * and changed pieces are analysed. With `--check`, nothing is written, and the script fails if any piece's analysis
- * is missing or out of date.
+ * is missing or out of date. With `--only`, only the named pieces are analysed again and every other piece keeps its
+ * earlier analysis, even when it is out of date. This is for trying an analysis change on a few pieces quickly; the files
+ * it writes must not be committed.
  *
  * Each piece's candidate excerpts are kept in `.cache/built-in-analyses/`, which git ignores. A piece is read and
  * segmented again only when its score, the code that reads scores, or the analyser's version has changed; otherwise its
@@ -34,6 +36,10 @@ import {
 } from "./shipped-analyses.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
+const onlyPieceIds = process.argv
+  .find((argument) => argument.startsWith("--only="))
+  ?.slice("--only=".length)
+  .split(",");
 const builtInFolder = path.join(root, "public", "built-in");
 const cacheFolder = path.join(root, ".cache", "built-in-analyses");
 const outputFiles = {
@@ -68,7 +74,11 @@ async function checkOrUpdate(
     scoreHash: hashOf(entry.file),
   }));
   const versions = (await ask({ tag: "versions" })) as Versions;
-  const outdated = new Set(outdatedPieceIds(expected, shipped, versions.index));
+  const outdated = new Set(
+    outdatedPieceIds(expected, shipped, versions.index).filter(
+      (pieceId) => !onlyPieceIds || onlyPieceIds.includes(pieceId),
+    ),
+  );
   const leftover = leftoverPieceIds(expected, shipped);
   if (isCheck) return report([...outdated], leftover);
   if (outdated.size === 0 && leftover.length === 0)

@@ -57,7 +57,7 @@ The built-in pieces in `public/built-in/` ship already analysed for sight-readin
 npm run analyse:built-ins
 ```
 
-The script keeps each piece's candidates in `.cache/built-in-analyses/`, which git ignores. A score is read and segmented again only when it, the code that reads scores, or `Analysis.version` changes; a change to `PieceIndex.indexingVersion` alone re-indexes the whole library from the kept candidates in seconds. Without the cache, a rebuild reads every score and takes about half an hour.
+The script keeps each piece's candidates in `.cache/built-in-analyses/`, which git ignores. A score is read and segmented again only when it, the code that reads scores, or `Analysis.version` changes; a change to `PieceIndex.indexingVersion` alone re-indexes the whole library from the kept candidates in seconds. Without the cache, a rebuild reads every score and takes about half an hour. To try an analysis change on a few pieces, `npm run analyse:built-ins -- --only=<piece id>,<piece id>` analyses only those again and leaves the others as they were; don't commit what it writes.
 
 `npm run check:built-ins`, which CI runs, fails if any shipped analysis is missing or out of date.
 
