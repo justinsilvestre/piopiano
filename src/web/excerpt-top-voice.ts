@@ -2,6 +2,7 @@ import { filledLength } from "./excerpt-pickup";
 import { midiOf, readPitch, staffOf } from "./excerpt-pitch";
 import { beamByBeat, beatOf, placedNotes } from "./excerpt-top-voice-beats";
 import { takeChordMarks } from "./excerpt-top-voice-chord-marks";
+import { removeDroppedVoiceDirections } from "./excerpt-top-voice-directions";
 import { rebuildLine } from "./excerpt-top-voice-line";
 import {
   type BeamGroups,
@@ -53,6 +54,7 @@ export function keepTopVoice(measures: Element[]) {
         if (!isContinuation(note)) takeChordMarks(note, starting);
       }
     }
+    removeDroppedVoiceDirections(measure, kept);
     const length = filledLength(measure);
     const keptNotes = sortedByStart(
       notes.filter((each) => kept.has(each.element)),
