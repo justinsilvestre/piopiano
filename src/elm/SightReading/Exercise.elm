@@ -42,6 +42,9 @@ measuresDropped exercise =
 
 
 {-| A change made to the source music when the excerpt was built.
+`OctaveShift` moves one hand's notes by the given number of octaves, up when positive.
+`ThinnedChords` reduces each chord of three or more notes in one hand to its lowest and highest notes,
+and `OrnamentsRemoved` takes away ornaments and grace notes, keeping the main notes.
 `Augmented` doubles every note value and rewrites the meter so that the barlines fall in the same places, as 2/4 becomes 4/4.
 `TopVoiceOnly` keeps only the highest note at each moment of the right hand.
 -}

@@ -11,6 +11,7 @@ import Score.KeySignature exposing (Mode(..))
 import Score.Notation exposing (Clef(..))
 import Score.Step exposing (Step)
 import SightReading.Analysis as Analysis exposing (Analysis)
+import SightReading.Exercise exposing (Adaptation(..))
 import SightReading.Segment as Segment exposing (Segment)
 import Test exposing (Test, describe, test)
 
@@ -52,20 +53,38 @@ analyseTests =
             \_ ->
                 analysed noteCounts (List.repeat 4 (withTime 2 4 (chords [ ( ( 0, 1 ), [ 64 ], [ 48 ] ), ( ( 1, 1 ), [ 65 ], [ 48 ] ) ])))
                     |> .candidates
-                    |> List.map (.variants >> .augmented >> Maybe.map .patternIds)
+                    |> List.map (Analysis.variantFor [ Augmented ] >> Maybe.map .patternIds)
                     |> Expect.equal [ Just [ "16" ] ]
         , test "measures no augmentation of a candidate in 4/4" <|
             \_ ->
                 analysed noteCounts fourMeasures
                     |> .candidates
-                    |> List.map (.variants >> .augmented)
+                    |> List.map (Analysis.variantFor [ Augmented ])
                     |> Expect.equal [ Nothing ]
         , test "measures the right hand's top line of a candidate with chords in it" <|
             \_ ->
                 analysed noteCounts (List.repeat 4 (chords [ ( ( 0, 4 ), [ 60, 64 ], [ 48 ] ) ]))
                     |> .candidates
-                    |> List.map (.variants >> .topVoice >> Maybe.map .patternIds)
+                    |> List.map (Analysis.variantFor [ TopVoiceOnly ] >> Maybe.map .patternIds)
                     |> Expect.equal [ Just [ "8" ] ]
+        , test "measures a candidate with chords of three notes again with its chords thinned" <|
+            \_ ->
+                analysed noteCounts leftHandTriads
+                    |> .candidates
+                    |> List.map (Analysis.variantFor [ ThinnedChords ] >> Maybe.map .maxNotesLeft)
+                    |> Expect.equal [ Just 2 ]
+        , test "measures a candidate high above the treble staff again with its right hand an octave lower" <|
+            \_ ->
+                analysed noteCounts (List.repeat 4 (chords [ ( ( 0, 4 ), [ 88 ], [ 48 ] ) ]))
+                    |> .candidates
+                    |> List.map (Analysis.variantFor [ OctaveShift RightHand -1 ] >> Maybe.andThen .rightRange)
+                    |> Expect.equal [ Just ( 76, 76 ) ]
+        , test "measures the top line of a candidate with its left hand's chords thinned" <|
+            \_ ->
+                analysed noteCounts leftHandTriads
+                    |> .candidates
+                    |> List.map (Analysis.variantFor [ TopVoiceOnly, ThinnedChords ] >> Maybe.map .patternIds)
+                    |> Expect.equal [ Just [ "12" ] ]
         , test "records the piece id" <|
             \_ ->
                 analysed (\_ -> []) fourMeasures
@@ -238,6 +257,11 @@ codecTests =
                     |> withKey
                     |> roundTrip Analysis.encode Analysis.decoder
                     |> Expect.equal (Ok (withKey (analysed (\_ -> []) fourMeasures)))
+        , test "round-trips an analysis with variants" <|
+            \_ ->
+                analysed (\_ -> [ "fixed" ]) leftHandTriads
+                    |> roundTrip Analysis.encode Analysis.decoder
+                    |> Expect.equal (Ok (analysed (\_ -> [ "fixed" ]) leftHandTriads))
         , test "decodes a first-version analysis as not current" <|
             \_ ->
                 Decode.decodeValue Analysis.decoder firstVersionAnalysis
@@ -342,6 +366,13 @@ lowerTrebleAtSecond position step =
 
     else
         step
+
+
+{-| Four measures of whole-note chords: two notes in the right hand over three in the left.
+-}
+leftHandTriads : List Bar
+leftHandTriads =
+    List.repeat 4 (chords [ ( ( 0, 4 ), [ 64, 72 ], [ 48, 52, 55 ] ) ])
 
 
 {-| The number of notes in the steps, as the only pattern id.
