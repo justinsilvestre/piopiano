@@ -176,7 +176,7 @@ describe("keepTopVoice", () => {
     });
   });
 
-  it("removes the beam of a note whose group lost its other notes", () => {
+  it("beams a note whose group lost its other notes with the next kept note of its beat", () => {
     const element = adapted(
       note({
         step: "G",
@@ -195,7 +195,9 @@ describe("keepTopVoice", () => {
         note({ step: "E", octave: 4, duration: 1, type: "eighth", voice: 2 }) +
         note({ step: "F", octave: 5, duration: 1, type: "eighth", voice: 2 }),
     );
-    expect(element.querySelector("beam")).toBeNull();
+    expect(
+      [...element.querySelectorAll("beam")].map((beam) => beam.textContent),
+    ).toEqual(["begin", "end"]);
   });
 
   it("keeps a staccato written on a chord note that is left out", () => {
@@ -253,5 +255,52 @@ describe("keepTopVoice", () => {
     expect(
       [...element.querySelectorAll("beam")].map((beam) => beam.textContent),
     ).toEqual(["begin", "end"]);
+  });
+
+  it("shows a rest that the staff hid behind another voice's rest", () => {
+    const hiddenRest =
+      '<note print-object="no"><rest/><duration>2</duration><voice>1</voice><type>quarter</type><staff>1</staff></note>';
+    const element = adapted(
+      note({ step: "E", octave: 5 }) +
+        hiddenRest +
+        backup(4) +
+        note({ step: "C", voice: 2 }) +
+        rest(2, "quarter", 2),
+    );
+    expect(element.querySelector("note[print-object=no]")).toBeNull();
+  });
+
+  it("beams the kept eighth notes by the beat", () => {
+    const eighth = (step: string, beam: string) =>
+      note({ step, octave: 5, duration: 1, type: "eighth", extra: beam }) +
+      note({
+        step: "C",
+        duration: 1,
+        type: "eighth",
+        isChordTone: true,
+      });
+    const element = adapted(
+      eighth("D", "") +
+        eighth("E", '<beam number="1">begin</beam>') +
+        eighth("E", '<beam number="1">continue</beam>') +
+        eighth("D", '<beam number="1">end</beam>'),
+    );
+    expect(
+      [...element.querySelectorAll("beam")].map((beam) => beam.textContent),
+    ).toEqual(["begin", "end", "begin", "end"]);
+  });
+
+  it("gives a tied note none of the marks of the notes struck with it", () => {
+    const element = adapted(
+      note({ step: "G", octave: 5, extra: '<tie type="start"/>' }) +
+        note({ step: "G", octave: 5, extra: '<tie type="stop"/>' }) +
+        note({
+          step: "E",
+          isChordTone: true,
+          extra:
+            "<notations><articulations><staccato/></articulations></notations>",
+        }),
+    );
+    expect(element.querySelector("staccato")).toBeNull();
   });
 });

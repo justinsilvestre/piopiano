@@ -1,4 +1,4 @@
-module SightReading.Exercise exposing (Adaptation(..), Exercise, decoder, encode, encodeAdaptation)
+module SightReading.Exercise exposing (Adaptation(..), Exercise, decoder, encode, encodeAdaptation, measuresDropped)
 
 {-| One sight-reading excerpt. It keeps its own MusicXML so that its history survives a deleted source piece.
 Measures are written positions in the source piece, counted from 0.
@@ -22,6 +22,23 @@ type alias Exercise =
     , musicXml : String
     , createdAt : Time.Posix
     }
+
+
+{-| How many of the written measures the excerpt leaves out at its start, found by counting the measures of its MusicXML.
+The excerpt builder leaves out a first measure that is a pickup holding only rests, so this is 0 or 1.
+An exercise without MusicXML leaves out none.
+-}
+measuresDropped : Exercise -> Int
+measuresDropped exercise =
+    let
+        shown =
+            List.length (String.indexes "<measure " exercise.musicXml)
+    in
+    if shown == 0 then
+        0
+
+    else
+        clamp 0 1 (exercise.lastMeasure - exercise.firstMeasure + 1 - shown)
 
 
 {-| A change made to the source music when the excerpt was built.

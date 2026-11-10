@@ -219,8 +219,10 @@ function typeElement(measure: Element, type: string): Element {
   return element;
 }
 
+/** Writes a kept note or rest in the first voice, with no forced stem, and shows a rest that was hidden behind another voice. */
 function asSingleVoice(note: Element) {
   note.querySelector(":scope > chord")?.remove();
+  if (note.querySelector(":scope > rest")) note.removeAttribute("print-object");
   const voice = note.querySelector(":scope > voice");
   if (voice) voice.textContent = "1";
   const stem = note.querySelector(":scope > stem");
