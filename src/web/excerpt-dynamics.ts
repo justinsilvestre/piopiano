@@ -1,4 +1,5 @@
 import { directionPositions, removeOddHairpins } from "./excerpt-hairpins";
+import { timeAdvance } from "./excerpt-pickup";
 import { staffOf } from "./excerpt-pitch";
 import { removeIfNothingLeft } from "./excerpt-unplayed-marks";
 
@@ -6,11 +7,52 @@ type PlacedDynamics = { dynamics: Element; staff: number; position: number };
 
 /**
  * Leaves one dynamic for each moment and drops hairpins that read oddly in a short excerpt:
- * where both staves state a dynamic at the same moment, only the upper staff's stays.
+ * where a staff states several dynamics before its next note or rest begins, only the first stays,
+ * and where both staves state a dynamic at the same moment, only the upper staff's stays.
  */
 export function simplifyDynamics(measures: Element[]) {
-  for (const measure of measures) keepUpperDynamics(measure);
+  for (const measure of measures) {
+    keepFirstForEachNote(measure);
+    keepUpperDynamics(measure);
+  }
   removeOddHairpins(measures);
+}
+
+function keepFirstForEachNote(measure: Element) {
+  const starts = noteStarts(measure);
+  const seen = new Set<string>();
+  for (const placed of placedDynamics(measure)) {
+    const earlier = (starts.get(placed.staff) ?? []).filter(
+      (start) => start <= placed.position,
+    );
+    const key = `${placed.staff}/${Math.max(-1, ...earlier)}`;
+    if (seen.has(key)) remove(placed.dynamics);
+    seen.add(key);
+  }
+}
+
+/** Where each staff's notes and rests begin in the measure, in divisions from its start. */
+function noteStarts(measure: Element): Map<number, number[]> {
+  const starts = new Map<number, number[]>();
+  let position = 0;
+  for (const child of measure.children) {
+    const isStart =
+      child.tagName === "note" &&
+      !child.querySelector(":scope > :is(chord, grace)");
+    if (isStart)
+      starts.set(staffOf(child), [
+        ...(starts.get(staffOf(child)) ?? []),
+        position,
+      ]);
+    position += timeAdvance(child);
+  }
+  return starts;
+}
+
+function remove(dynamics: Element) {
+  const direction = dynamics.closest("direction") as Element;
+  dynamics.remove();
+  removeIfNothingLeft(direction);
 }
 
 function keepUpperDynamics(measure: Element) {
@@ -19,11 +61,7 @@ function keepUpperDynamics(measure: Element) {
     const hasUpper = placed.some(
       (other) => other.position === lower.position && other.staff < lower.staff,
     );
-    if (hasUpper) {
-      const direction = lower.dynamics.closest("direction") as Element;
-      lower.dynamics.remove();
-      removeIfNothingLeft(direction);
-    }
+    if (hasUpper) remove(lower.dynamics);
   }
 }
 
