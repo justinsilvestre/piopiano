@@ -7,14 +7,34 @@ import { createExcerptBridge } from "./bridges/excerpt";
 import { createFilesBridge } from "./bridges/files";
 import { createMidiBridge, createWebMidiBackend } from "./bridges/midi";
 import { createStorageBridge } from "./bridges/storage";
-import type { Bridge, ElmApp, Incoming } from "./protocol";
+import { createDiagnosticsLog, summarize } from "./diagnostics-log";
+import type { Bridge, ElmApp, Incoming, Outgoing } from "./protocol";
 import "./score-sheet";
 import { createScreenKeeper } from "./wake-lock";
 
 /** How long the screen stays awake after the last note played on a MIDI instrument. */
 const AWAKE_AFTER_PLAYING_MS = 2 * 60 * 1000;
 
-const midiBackend = createWebMidiBackend();
+/** How many recent events are kept for a feedback report. */
+const DIAGNOSTICS_CAPACITY = 1000;
+/** How much of each message between Elm and the bridges is kept, since some carry whole scores. */
+const DIAGNOSTICS_DETAIL_LENGTH = 300;
+/** Messages too frequent to be worth keeping, since they would push everything else out of the log. */
+const UNLOGGED_TAGS = new Set(["playback/position"]);
+
+const diagnostics = createDiagnosticsLog(DIAGNOSTICS_CAPACITY);
+const recordMessage = (kind: string, message: Incoming | Outgoing) => {
+  if (UNLOGGED_TAGS.has(message.tag)) return;
+  diagnostics.record(kind, summarize(message, DIAGNOSTICS_DETAIL_LENGTH));
+};
+window.addEventListener("error", (event) =>
+  diagnostics.record("error", String(event.error ?? event.message)),
+);
+window.addEventListener("unhandledrejection", (event) =>
+  diagnostics.record("error", String(event.reason)),
+);
+
+const midiBackend = createWebMidiBackend(diagnostics.record);
 
 const app: ElmApp = Elm.Main.init({
   node: document.getElementById("app"),
@@ -25,7 +45,10 @@ const app: ElmApp = Elm.Main.init({
   },
 });
 
-const emit = (message: Incoming) => app.ports.receive.send(message);
+const emit = (message: Incoming) => {
+  recordMessage("to elm", message);
+  app.ports.receive.send(message);
+};
 
 /** Browsers do not count MIDI input as interaction, so playing would otherwise let the screen sleep. */
 const screenKeeper = createScreenKeeper(AWAKE_AFTER_PLAYING_MS);
@@ -46,6 +69,7 @@ const bridges: Bridge[] = [
 ];
 
 app.ports.send.subscribe(async (message) => {
+  recordMessage("from elm", message);
   for (const bridge of bridges) {
     if (await bridge.handle(message)) return;
   }
@@ -66,3 +90,8 @@ window.piopiano = {
     emit({ tag: "midi/noteOn", midi, velocity, at: Date.now() }),
   noteOff: (midi) => emit({ tag: "midi/noteOff", midi, at: Date.now() }),
 };
+
+if (import.meta.env.DEV)
+  void import("./dev-feedback").then(({ installFeedbackButton }) =>
+    installFeedbackButton(diagnostics),
+  );

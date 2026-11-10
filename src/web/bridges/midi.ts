@@ -118,7 +118,13 @@ function resolveInput(
   );
 }
 
-export function createWebMidiBackend(): MidiBackend | null {
+/**
+ * Uses the browser's Web MIDI API. When given `record`, it reports every raw message and device
+ * change the browser delivers, including messages from inputs the app is not listening to.
+ */
+export function createWebMidiBackend(
+  record: (kind: string, detail: string) => void = () => {},
+): MidiBackend | null {
   if (!("requestMIDIAccess" in navigator)) return null;
   let access: MIDIAccess | null = null;
   // Set only by `selectInput`; the bridge decides which input should be active.
@@ -130,7 +136,12 @@ export function createWebMidiBackend(): MidiBackend | null {
     if (!access) return;
     for (const input of access.inputs.values()) {
       input.onmidimessage = (event) => {
-        if (input.id === activeInputId && event.data) onMessage(event.data);
+        const listening = input.id === activeInputId;
+        record(
+          "midi in",
+          `${describePort(input)} [${[...(event.data ?? [])]}]${listening ? "" : " ignored"}`,
+        );
+        if (listening && event.data) onMessage(event.data);
       };
     }
   };
@@ -141,7 +152,8 @@ export function createWebMidiBackend(): MidiBackend | null {
       onMessage = message;
       access = await navigator.requestMIDIAccess({ sysex: false });
       attachInputs();
-      access.onstatechange = () => {
+      access.onstatechange = (event) => {
+        if (event.port) record("midi port", describePort(event.port));
         attachInputs();
         onChange();
       };
@@ -149,6 +161,7 @@ export function createWebMidiBackend(): MidiBackend | null {
     inputs: () => (access ? [...access.inputs.values()].map(toDevice) : []),
     outputs: () => (access ? [...access.outputs.values()].map(toDevice) : []),
     selectInput(id) {
+      record("midi listen", String(id));
       activeInputId = id;
       attachInputs();
     },
@@ -156,6 +169,10 @@ export function createWebMidiBackend(): MidiBackend | null {
       access?.outputs.get(outputId)?.send(bytes, atMs);
     },
   };
+}
+
+function describePort(port: MIDIPort): string {
+  return `${port.name} (${port.id}) ${port.state} ${port.connection}`;
 }
 
 function toDevice(port: MIDIPort): Device {
