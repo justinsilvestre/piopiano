@@ -1,6 +1,6 @@
-import { filledLength, timeAdvance } from "./excerpt-pickup";
+import { filledLength } from "./excerpt-pickup";
 import { midiOf, readPitch, staffOf } from "./excerpt-pitch";
-import { beamByBeat, beatOf } from "./excerpt-top-voice-beats";
+import { beamByBeat, beatOf, placedNotes } from "./excerpt-top-voice-beats";
 import { takeChordMarks } from "./excerpt-top-voice-chord-marks";
 import { rebuildLine } from "./excerpt-top-voice-line";
 import {
@@ -86,20 +86,9 @@ function needsRebuilding(notes: Placed[], kept: Set<Element>): boolean {
 
 /** The pitched notes, grace notes, and rests of the upper staff, each with where it starts. */
 export function upperNotes(measure: Element): Placed[] {
-  const placed: Placed[] = [];
-  let position = 0;
-  let lastStart = 0;
-  for (const child of measure.children) {
-    const isChordTone = child.querySelector(":scope > chord") !== null;
-    const start = isChordTone ? lastStart : position;
-    if (child.tagName === "note") {
-      if (!isChordTone) lastStart = position;
-      if (staffOf(child) === UPPER_STAFF)
-        placed.push({ element: child, start });
-    }
-    position += timeAdvance(child);
-  }
-  return placed;
+  return placedNotes(measure).filter(
+    ({ element }) => staffOf(element) === UPPER_STAFF,
+  );
 }
 
 function sortedByStart(notes: Placed[]): Placed[] {
@@ -171,7 +160,7 @@ function midiOfNote(note: Element): number {
   return pitch ? midiOf(pitch) : 0;
 }
 
-function divisionsIn(measure: Element): number | null {
+export function divisionsIn(measure: Element): number | null {
   const divisions = Number(
     measure.querySelector(":scope > attributes > divisions")?.textContent,
   );

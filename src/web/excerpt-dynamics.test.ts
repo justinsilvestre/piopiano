@@ -78,4 +78,19 @@ describe("simplifyDynamics", () => {
       expect(marks(measures, "dynamics > *")).toEqual(["p", "f"]);
     });
   });
+
+  describe("when a dynamic comes after its staff's last note", () => {
+    it("removes it", () => {
+      const rest = `<note><rest/><duration>4</duration><staff>1</staff></note>`;
+      const measures = simplified(note(1), note(1) + dynamic("p", 1) + rest);
+      expect(marks(measures, "dynamics > *")).toEqual([]);
+    });
+  });
+
+  describe("when a dynamic comes before a note in a later measure", () => {
+    it("keeps it", () => {
+      const measures = simplified(note(1) + dynamic("p", 1), note(1));
+      expect(marks(measures, "dynamics > *")).toEqual(["p"]);
+    });
+  });
 });

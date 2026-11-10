@@ -1,3 +1,7 @@
+import {
+  comesAfterLastNote,
+  directionPositions,
+} from "./excerpt-direction-places";
 import { timeAdvance } from "./excerpt-pickup";
 import { staffOf } from "./excerpt-pitch";
 import { removeIfNothingLeft } from "./excerpt-unplayed-marks";
@@ -5,35 +9,21 @@ import { removeIfNothingLeft } from "./excerpt-unplayed-marks";
 /**
  * Removes the hairpins (crescendo and diminuendo wedges) that read oddly in a short excerpt:
  * one that starts in a measure where a staff plays no note, one that continues past a barline or is never ended,
- * and one still open when the excerpt's last note begins, since it leads into music the excerpt leaves out.
+ * one that starts after its staff's last note, and one still open when the excerpt's last note begins, since these lead into music the excerpt leaves out.
  */
 export function removeOddHairpins(measures: Element[]) {
   const last = measures.at(-1);
+  const isTrailing = comesAfterLastNote(measures);
   for (const measure of measures)
     for (const start of hairpinStarts(measure)) {
       const end = hairpinEnd(start);
       const isOdd =
         hasSilentStaff(measure) ||
+        isTrailing(start.closest("direction") as Element) ||
         end?.closest("measure") !== measure ||
         (measure === last && endsAfterLastOnset(measure, end));
       if (isOdd) for (const wedge of [start, end]) if (wedge) remove(wedge);
     }
-}
-
-/** The moment each direction of a measure applies at, in divisions from the measure's start. */
-export function directionPositions(measure: Element): Map<Element, number> {
-  const positions = new Map<Element, number>();
-  let position = 0;
-  for (const child of measure.children) {
-    if (child.tagName === "direction") {
-      const offset = Number(
-        child.querySelector(":scope > offset")?.textContent ?? 0,
-      );
-      positions.set(child, position + offset);
-    }
-    position += timeAdvance(child);
-  }
-  return positions;
 }
 
 function hairpinStarts(measure: Element): Element[] {

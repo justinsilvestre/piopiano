@@ -89,4 +89,56 @@ describe("augmentMeasures", () => {
     augmentMeasures([element]);
     expect(textsOf(element, "normal-type")).toEqual(["quarter"]);
   });
+
+  describe("when it re-beams by the beat of the new meter", () => {
+    const sixteenth = (beam = "") =>
+      `<note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>16th</type>${beam}</note>`;
+    const beamsOf = (element: Element) =>
+      [...element.querySelectorAll("note")].map((note) =>
+        [...note.querySelectorAll("beam[number='1']")]
+          .map((beam) => beam.textContent)
+          .join(""),
+      );
+
+    it("beams each beat's eighth notes together", () => {
+      const element = measure(
+        time(2, 4) +
+          sixteenth(
+            '<beam number="1">begin</beam><beam number="2">begin</beam>',
+          ) +
+          sixteenth(
+            '<beam number="1">continue</beam><beam number="2">continue</beam>',
+          ) +
+          sixteenth(
+            '<beam number="1">continue</beam><beam number="2">continue</beam>',
+          ) +
+          sixteenth('<beam number="1">end</beam><beam number="2">end</beam>'),
+      );
+      augmentMeasures([element]);
+      expect(beamsOf(element)).toEqual(["begin", "end", "begin", "end"]);
+    });
+
+    it("beams eighth notes that were written with flags", () => {
+      const element = measure(time(2, 4) + sixteenth() + sixteenth());
+      augmentMeasures([element]);
+      expect(beamsOf(element)).toEqual(["begin", "end"]);
+    });
+
+    it("removes the beam of an eighth note left alone in its beat", () => {
+      const element = measure(
+        `${time(2, 4)}<note><pitch><step>C</step><octave>5</octave></pitch><duration>3</duration><voice>1</voice><type>eighth</type><dot/><beam number="1">begin</beam></note>${sixteenth('<beam number="1">end</beam><beam number="2">backward hook</beam>')}`,
+      );
+      augmentMeasures([element]);
+      expect(beamsOf(element)).toEqual(["", ""]);
+    });
+
+    it("gives a chord tone the beams of its chord", () => {
+      const chordTone = sixteenth().replace("<pitch>", "<chord/><pitch>");
+      const element = measure(
+        time(2, 4) + sixteenth() + chordTone + sixteenth() + chordTone,
+      );
+      augmentMeasures([element]);
+      expect(beamsOf(element)).toEqual(["begin", "begin", "end", "end"]);
+    });
+  });
 });
