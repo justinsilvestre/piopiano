@@ -48,6 +48,28 @@ describe("simplifyDynamics", () => {
     });
   });
 
+  describe("when a staff states two dynamics before its next note", () => {
+    it("keeps the first", () => {
+      const measures = simplified(
+        dynamic("p", 2) +
+          note(2) +
+          "<backup><duration>2</duration></backup>" +
+          dynamic("pp", 2) +
+          "<forward><duration>2</duration></forward>",
+      );
+      expect(marks(measures, "dynamics > *")).toEqual(["p"]);
+    });
+  });
+
+  describe("when a staff states a dynamic at each of two notes", () => {
+    it("keeps both", () => {
+      const measures = simplified(
+        dynamic("p", 2) + note(2) + dynamic("f", 2) + note(2),
+      );
+      expect(marks(measures, "dynamics > *")).toEqual(["p", "f"]);
+    });
+  });
+
   describe("when the lower staff's dynamic comes at another moment", () => {
     it("keeps it", () => {
       const measures = simplified(

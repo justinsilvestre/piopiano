@@ -1,5 +1,6 @@
 import { filledLength, timeAdvance } from "./excerpt-pickup";
 import { midiOf, readPitch, staffOf } from "./excerpt-pitch";
+import { beamByBeat, beatOf } from "./excerpt-top-voice-beats";
 import { takeChordMarks } from "./excerpt-top-voice-chord-marks";
 import { rebuildLine } from "./excerpt-top-voice-line";
 import {
@@ -22,16 +23,20 @@ type Sounding = { midi: number; end: number; tiesOn: boolean };
  * Keeps only the highest note at each moment on the upper staff, which the right hand plays, written as one voice.
  * At each point where notes begin, the highest is kept unless a note kept earlier still sounds at or above it,
  * and a tied note is kept when the note it continues was. Gaps are filled with the staff's own rests where they fit, and with new rests otherwise.
- * Grace notes on the staff are left out, and beams and slurs broken by the change are mended or removed.
+ * Grace notes on the staff are left out, beams and slurs broken by the change are mended or removed,
+ * and the eighth notes and shorter values of a measure that lost notes are beamed again by the beat.
  */
 export function keepTopVoice(measures: Element[]) {
   let divisions = 1;
+  let beat = 1;
   let measureStart = 0;
   let sounding: Sounding[] = [];
   const line: Element[] = [];
+  const rebuilt: [Placed[], number][] = [];
   const groups: BeamGroups = { groups: new Map(), sizes: new Map() };
   for (const [index, measure] of measures.entries()) {
     divisions = divisionsIn(measure) ?? divisions;
+    beat = beatOf(measure) ?? beat;
     const notes = upperNotes(measure);
     beamGroups(
       notes.map((each) => each.element),
@@ -45,15 +50,22 @@ export function keepTopVoice(measures: Element[]) {
       for (const note of chosenAt(starting, sounding, time)) {
         kept.add(note);
         sounding.push(soundingOf(note, time, divisions));
-        takeChordMarks(note, starting);
+        if (!isContinuation(note)) takeChordMarks(note, starting);
       }
     }
     const length = filledLength(measure);
-    if (needsRebuilding(notes, kept)) rebuildLine(measure, notes, kept, length);
-    line.push(...inOrder(notes.filter((each) => kept.has(each.element))));
+    const keptNotes = sortedByStart(
+      notes.filter((each) => kept.has(each.element)),
+    );
+    if (needsRebuilding(notes, kept)) {
+      rebuildLine(measure, notes, kept, length);
+      rebuilt.push([keptNotes, beat * divisions]);
+    }
+    line.push(...keptNotes.map((each) => each.element));
     measureStart += length / divisions;
   }
   repairBeams(line, groups);
+  for (const [notes, beatLength] of rebuilt) beamByBeat(notes, beatLength);
   removeUnmatchedSlurs(line);
 }
 
@@ -90,10 +102,8 @@ export function upperNotes(measure: Element): Placed[] {
   return placed;
 }
 
-function inOrder(notes: Placed[]): Element[] {
-  return [...notes]
-    .sort((a, b) => a.start - b.start)
-    .map((each) => each.element);
+function sortedByStart(notes: Placed[]): Placed[] {
+  return [...notes].sort((a, b) => a.start - b.start);
 }
 
 function byStart(notes: Placed[]): [number, Element[]][] {

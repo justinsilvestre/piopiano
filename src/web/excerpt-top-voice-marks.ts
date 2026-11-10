@@ -49,7 +49,8 @@ export function beamGroups(
 export function repairBeams(line: Element[], { groups, sizes }: BeamGroups) {
   for (const run of runsOf(line, groups)) {
     const group = groups.get(run[0] as Element) ?? "";
-    if (run.length !== sizes.get(group) || !run.every(hasBeams)) beam(run);
+    if (run.length !== sizes.get(group) || !run.every(hasBeams))
+      beamTogether(run);
   }
 }
 
@@ -70,7 +71,8 @@ function runsOf(line: Element[], groups: Map<Element, string>): Element[][] {
   return runs;
 }
 
-function beam(run: Element[]) {
+/** Beams notes that stand side by side in a line together, or removes the beams of a note on its own. */
+export function beamTogether(run: Element[]) {
   run.forEach((note, place) => {
     for (const old of note.querySelectorAll(":scope > beam")) old.remove();
     const levels = run.length > 1 ? beamCount(note) : 0;
@@ -100,7 +102,8 @@ function beamValue(
   return isLast ? "backward hook" : "forward hook";
 }
 
-function beamCount(note: Element | undefined): number {
+/** The number of beams a note's written value takes, which is 0 for a quarter note or longer. */
+export function beamCount(note: Element | undefined): number {
   return (
     BEAM_COUNTS[
       note?.querySelector(":scope > type")?.textContent?.trim() ?? ""

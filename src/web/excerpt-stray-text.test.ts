@@ -92,4 +92,26 @@ describe("removeStrayText", () => {
       "<note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><lyric><text>la</text></lyric></note>";
     expect(cleaned(body).querySelector("lyric")).toBeNull();
   });
+
+  describe("for words written as a dynamic", () => {
+    const dynamics = (inner: string) =>
+      `<direction><direction-type><dynamics>${inner}</dynamics></direction-type><staff>1</staff></direction>`;
+
+    it("removes them beside a dynamic mark", () => {
+      const body = dynamics(
+        "<p/><other-dynamics>dolce grazioso</other-dynamics>",
+      );
+      expect(cleaned(body).querySelector("other-dynamics")).toBeNull();
+    });
+
+    it("removes a direction holding only them", () => {
+      const body = dynamics("<other-dynamics>dolce</other-dynamics>");
+      expect(cleaned(body).querySelector("direction")).toBeNull();
+    });
+
+    it("keeps a dynamic mark written in letters", () => {
+      const body = dynamics("<other-dynamics>pf</other-dynamics>");
+      expect(cleaned(body).querySelector("other-dynamics")).not.toBeNull();
+    });
+  });
 });
