@@ -123,7 +123,7 @@ What is worked out from the candidates has a version of its own, in `SightReadin
 -}
 version : Int
 version =
-    14
+    15
 
 
 {-| Every excerpt length, in measures, that any level allows.
