@@ -39,4 +39,12 @@ suite =
             \_ ->
                 roundTrip [ TopVoiceOnly ]
                     |> Expect.equal [ TopVoiceOnly ]
+        , test "keeps ornament removal, chord thinning, and an octave shift after the top voice" <|
+            \_ ->
+                roundTrip [ TopVoiceOnly, OrnamentsRemoved, ThinnedChords, OctaveShift LeftHand 1, OneHand LeftHand ]
+                    |> Expect.equal [ TopVoiceOnly, OrnamentsRemoved, ThinnedChords, OctaveShift LeftHand 1, OneHand LeftHand ]
+        , test "keeps an octave shift of the right hand down" <|
+            \_ ->
+                roundTrip [ OctaveShift RightHand -1 ]
+                    |> Expect.equal [ OctaveShift RightHand -1 ]
         ]

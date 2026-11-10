@@ -2,14 +2,14 @@ module SightReading.Adapt exposing (Fitted, inNewKeys, toLevel)
 
 {-| Fits a candidate excerpt to a level, adapting it when the intact excerpt does not fit.
 Adaptations are tried in order of preference: none, then a transposition, then one hand only, then both.
-At the first levels, music that still does not fit is then tried again in the same order with only the right hand's top line,
-then with its note values doubled, and then with both changes.
+At the first levels, music that still does not fit is then tried again in the same order with each variant of its music, the lightest change first:
+as written, with only the right hand's top line, with its note values doubled, and with both changes,
+each first alone, then with its ornaments and the inner notes of chords of three or more taken away, and then also with one hand moved by an octave.
 -}
 
 import List.Extra
 import Score.Hand exposing (Hand(..))
 import Score.KeySignature exposing (Mode(..))
-import Score.Measure exposing (TimeSignature)
 import SightReading.Analysis as Analysis exposing (Candidate, HandPatternIds, Variant)
 import SightReading.Augmentation as Augmentation
 import SightReading.DetectPitch as DetectPitch
@@ -52,7 +52,7 @@ variantLevel =
 
 
 {-| The ways of reading the candidate's music at a level before any transposition or choice of hand, the plainest first:
-as written, and at the first levels with only the right hand's top line, with its note values doubled, and with both.
+as written, and at the first levels as each of its variants.
 -}
 readingsAt : Int -> Candidate -> List Adapted
 readingsAt level candidate =
@@ -64,42 +64,43 @@ readingsAt level candidate =
         [ intact ]
 
     else
-        let
-            variants =
-                candidate.variants
-
-            augmentedTime =
-                Augmentation.timeSignature candidate.timeSignature
-        in
-        intact
-            :: List.filterMap identity
-                [ Maybe.map (withVariant candidate candidate.timeSignature [ TopVoiceOnly ]) variants.topVoice
-                , Maybe.map2 (\time -> withVariant candidate time [ Augmented ]) augmentedTime variants.augmented
-                , Maybe.map2 (\time -> withVariant candidate time [ Augmented, TopVoiceOnly ]) augmentedTime variants.augmentedTopVoice
-                ]
+        intact :: List.filterMap (withVariant candidate) candidate.variants
 
 
-{-| The candidate with the measurements of a variant of its music, in the given meter.
+{-| The candidate with the measurements of a variant of its music, in the meter that the variant leaves it in, if any.
 -}
-withVariant : Candidate -> TimeSignature -> List Adaptation -> Variant -> Adapted
-withVariant candidate time adaptations variant =
+withVariant : Candidate -> Variant -> Maybe Adapted
+withVariant candidate variant =
     let
-        segment =
-            candidate.segment
+        meter =
+            if List.member Augmented variant.adaptations then
+                Augmentation.timeSignature candidate.timeSignature
+
+            else
+                Just candidate.timeSignature
     in
-    { candidate =
-        { candidate
-            | segment = { segment | rightRange = variant.rightRange, notesPerMeasure = variant.notesPerMeasure, longestLeap = variant.longestLeap }
-            , patternIds = variant.patternIds
-            , timeSignature = time
-            , maxNotesRight = variant.maxNotesRight
-            , handPatternIds = variant.handPatternIds
-            , rightHand = variant.rightHand
-            , leftHand = variant.leftHand
-            , busiestHalfNote = variant.busiestHalfNote
-        }
-    , adaptations = adaptations
-    }
+    meter
+        |> Maybe.map
+            (\timeSignature ->
+                let
+                    segment =
+                        candidate.segment
+                in
+                { candidate =
+                    { candidate
+                        | segment = { segment | rightRange = variant.rightRange, leftRange = variant.leftRange, notesPerMeasure = variant.notesPerMeasure, longestLeap = variant.longestLeap }
+                        , patternIds = variant.patternIds
+                        , timeSignature = timeSignature
+                        , maxNotesRight = variant.maxNotesRight
+                        , maxNotesLeft = variant.maxNotesLeft
+                        , handPatternIds = variant.handPatternIds
+                        , rightHand = variant.rightHand
+                        , leftHand = variant.leftHand
+                        , busiestHalfNote = variant.busiestHalfNote
+                    }
+                , adaptations = variant.adaptations
+                }
+            )
 
 
 {-| Further ways of fitting the candidate to the level, each transposed into a key signature that the level adds and allows for the candidate's mode.

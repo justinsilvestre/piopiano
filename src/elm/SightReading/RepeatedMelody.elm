@@ -6,7 +6,7 @@ whether it comes back over another accompaniment or with another cadence.
 
 import Dict
 import Score.Hand exposing (Hand(..))
-import SightReading.Analysis exposing (Candidate)
+import SightReading.Analysis as Analysis exposing (Candidate)
 import SightReading.Exercise exposing (Adaptation(..))
 import SightReading.Level exposing (HandFit)
 import SightReading.Melody as Melody
@@ -109,25 +109,7 @@ melodyHandOf candidate adaptations =
 -}
 handsAfter : Candidate -> List Adaptation -> ( Maybe HandFit, Maybe HandFit )
 handsAfter candidate adaptations =
-    let
-        variants =
-            candidate.variants
-
-        variant =
-            case ( List.member Augmented adaptations, List.member TopVoiceOnly adaptations ) of
-                ( True, True ) ->
-                    variants.augmentedTopVoice
-
-                ( True, False ) ->
-                    variants.augmented
-
-                ( False, True ) ->
-                    variants.topVoice
-
-                ( False, False ) ->
-                    Nothing
-    in
-    variant
+    Analysis.variantFor adaptations candidate
         |> Maybe.map (\each -> ( each.rightHand, each.leftHand ))
         |> Maybe.withDefault ( candidate.rightHand, candidate.leftHand )
 

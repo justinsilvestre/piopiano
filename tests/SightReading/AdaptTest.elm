@@ -6,7 +6,7 @@ import Score.Hand exposing (Hand(..))
 import Score.Key as Key
 import Score.KeySignature exposing (Mode(..))
 import SightReading.Adapt as Adapt exposing (Fitted)
-import SightReading.Analysis exposing (Candidate, noVariants)
+import SightReading.Analysis exposing (Candidate, Variant, noVariants)
 import SightReading.Exercise exposing (Adaptation(..))
 import SightReading.Pattern as Pattern
 import Test exposing (Test, describe, test)
@@ -83,6 +83,18 @@ suite =
                 \_ -> Expect.equal (Just []) (Adapt.toLevel 3 inTwoFourWithSixteenths |> Maybe.map .adaptations)
             , test "keeps the right hand's top line of chords" <|
                 \_ -> Expect.equal (Just [ TopVoiceOnly ]) (Adapt.toLevel 1 withRightChords |> Maybe.map .adaptations)
+            , test "takes away ornaments" <|
+                \_ -> Expect.equal (Just [ OrnamentsRemoved ]) (Adapt.toLevel 1 (fittingOnlyWith "ornaments" [ [ OrnamentsRemoved ] ]) |> Maybe.map .adaptations)
+            , test "prefers the lightest variant that fits" <|
+                \_ ->
+                    Adapt.toLevel 1 (fittingOnlyWith "three-part-chords" [ [ ThinnedChords ], [ ThinnedChords, OctaveShift RightHand -1 ] ])
+                        |> Maybe.map .adaptations
+                        |> Expect.equal (Just [ ThinnedChords ])
+            , test "moves a hand by an octave together with a transposition" <|
+                \_ ->
+                    Adapt.toLevel 1 (withFifths -3 (fittingOnlyWith "leger-lines" [ [ OctaveShift RightHand -1 ] ]))
+                        |> Maybe.map .adaptations
+                        |> Expect.equal (Just [ OctaveShift RightHand -1, Transposed { semitones = 2, targetFifths = -1 } ])
             , test "does not take the top line above Level 3" <|
                 \_ -> Expect.equal Nothing (Adapt.toLevel 4 { withRightChords | patternIds = [ "time-4-4", "quarter-notes", "three-part-chords" ] })
             ]
@@ -112,20 +124,20 @@ inTwoFourWithSixteenths =
         , rightHand = Just hand
         , busiestHalfNote = 8
         , variants =
-            { noVariants
-                | augmented =
-                    Just
-                        { patternIds = augmentedIds
-                        , handPatternIds = Nothing
-                        , maxNotesRight = 1
-                        , rightHand = Just { hand | shortestValue = 0.125, busiestHalfNote = 4 }
-                        , leftHand = Nothing
-                        , rightRange = candidate.segment.rightRange
-                        , busiestHalfNote = 4
-                        , notesPerMeasure = 4
-                        , longestLeap = 2
-                        }
-            }
+            [ { adaptations = [ Augmented ]
+              , patternIds = augmentedIds
+              , handPatternIds = Nothing
+              , maxNotesRight = 1
+              , maxNotesLeft = 0
+              , rightHand = Just { hand | shortestValue = 0.125, busiestHalfNote = 4 }
+              , leftHand = Nothing
+              , rightRange = candidate.segment.rightRange
+              , leftRange = Nothing
+              , busiestHalfNote = 4
+              , notesPerMeasure = 4
+              , longestLeap = 2
+              }
+            ]
     }
 
 
@@ -140,22 +152,49 @@ withRightChords =
     { candidate
         | patternIds = candidate.patternIds ++ [ "two-note-chords" ]
         , maxNotesRight = 2
-        , variants =
-            { noVariants
-                | topVoice =
-                    Just
-                        { patternIds = candidate.patternIds
-                        , handPatternIds = Nothing
-                        , maxNotesRight = 1
-                        , rightHand = candidate.rightHand
-                        , leftHand = Nothing
-                        , rightRange = candidate.segment.rightRange
-                        , busiestHalfNote = 2
-                        , notesPerMeasure = 4
-                        , longestLeap = 2
-                        }
-            }
+        , variants = [ plainVariant [ TopVoiceOnly ] candidate ]
     }
+
+
+{-| A variant made by the given adaptations that leaves the candidate's music plain enough for Level 1.
+-}
+plainVariant : List Adaptation -> Candidate -> Variant
+plainVariant adaptations candidate =
+    { adaptations = adaptations
+    , patternIds = [ "key-no-sharps-or-flats", "time-4-4", "quarter-notes" ]
+    , handPatternIds = Nothing
+    , maxNotesRight = 1
+    , maxNotesLeft = 0
+    , rightHand = candidate.rightHand
+    , leftHand = Nothing
+    , rightRange = candidate.segment.rightRange
+    , leftRange = Nothing
+    , busiestHalfNote = 2
+    , notesPerMeasure = 4
+    , longestLeap = 2
+    }
+
+
+{-| Four measures of 4/4 in quarter notes for the right hand that fit Level 1 only once the given adaptations are made,
+since as written the music has the given pattern of Level 8.
+-}
+fittingOnlyWith : String -> List (List Adaptation) -> Candidate
+fittingOnlyWith patternId adaptations =
+    let
+        candidate =
+            candidateIn 0 (Just Major)
+    in
+    { candidate
+        | patternIds = candidate.patternIds ++ [ patternId ]
+        , variants = List.map (\each -> plainVariant each candidate) adaptations
+    }
+
+
+{-| The candidate written in another key signature of the same mode, with the key-signature pattern unchanged.
+-}
+withFifths : Int -> Candidate -> Candidate
+withFifths fifths candidate =
+    { candidate | fifths = fifths, key = Maybe.map (\each -> Key.fromSignature each.mode fifths) candidate.key }
 
 
 withRightRange : ( Int, Int ) -> Candidate -> Candidate

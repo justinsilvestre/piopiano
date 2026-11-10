@@ -1,4 +1,4 @@
-module SightReading.Analysis exposing (Analysing, Analysis, Candidate, HandPatternIds, Progress(..), Variant, Variants, analyse, begin, continue, decoder, encode, fit, isCurrent, noVariants, pieceIdOf, version)
+module SightReading.Analysis exposing (Analysing, Analysis, Candidate, HandPatternIds, Progress(..), Variant, analyse, begin, continue, decoder, encode, fit, isCurrent, noVariants, pieceIdOf, variantFor, version)
 
 {-| What is known about a piece for sight-reading: its candidate excerpts, the patterns each contains, and the measurements a level is checked against.
 It is computed in the background and kept as a cache, so it can always be recomputed.
@@ -6,16 +6,20 @@ It is computed in the background and kept as a cache, so it can always be recomp
 
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
+import List.Extra
 import Score.Hand exposing (Hand(..))
 import Score.Key as Key exposing (ChosenKey(..), Key)
 import Score.KeyFinding as KeyFinding
 import Score.Measure as Measure exposing (Measure, TimeSignature)
 import Score.Step exposing (Step)
+import SightReading.AdaptationCode as AdaptationCode
 import SightReading.Augmentation as Augmentation
+import SightReading.Exercise exposing (Adaptation(..))
 import SightReading.Fingerprint as Fingerprint
 import SightReading.HandMeasurement as HandMeasurement
 import SightReading.HandTexture as HandTexture
 import SightReading.Level as Level exposing (HandFit)
+import SightReading.Reworking as Reworking exposing (Reworking)
 import SightReading.Segment as Segment exposing (Segment)
 import SightReading.TopVoice as TopVoice
 
@@ -35,7 +39,7 @@ and `maxNotesRight` and `maxNotesLeft` the most notes each hand holds down at on
 that both hands play and that are short enough to be read with one hand at Levels 1 and 2.
 `busiestHalfNote` is the most times both hands strike within any half note's length, each hand's strike counting once,
 and `fingerprint` identifies its music whatever its key, so that a passage the piece repeats is offered once.
-`variants` measure the music again as the adaptations that change its notes or rhythm would leave it.
+`variants` measure the music again as the adaptations that change its notes or rhythm would leave it, in the order they are preferred.
 -}
 type alias Candidate =
     { segment : Segment
@@ -51,41 +55,61 @@ type alias Candidate =
     , leftHand : Maybe HandFit
     , busiestHalfNote : Int
     , fingerprint : Int
-    , variants : Variants
+    , variants : List Variant
     }
 
 
-{-| The candidate's music measured as it would be with its note values doubled (`augmented`),
-with only the right hand's top line (`topVoice`), or with both changes.
-Each is worked out only for candidates that it could bring down to one of the first levels: music is augmented only in a meter that augmentation rewrites,
-and has its top voice taken only when the right hand plays more than one note at once.
--}
-type alias Variants =
-    { augmented : Maybe Variant
-    , topVoice : Maybe Variant
-    , augmentedTopVoice : Maybe Variant
-    }
-
-
-{-| The measurements of a candidate that a variant of its music replaces. They mean what the candidate's fields of the same names mean,
-and `rightRange`, `notesPerMeasure`, and `longestLeap` what its segment's do.
+{-| The candidate's music measured again as some adaptations that change its notes or rhythm would leave it.
+`adaptations` are those adaptations, and the other fields mean what the candidate's fields of the same names mean,
+or, for `rightRange`, `leftRange`, `notesPerMeasure`, and `longestLeap`, what its segment's do.
+Variants are worked out only for candidates that they could bring down to one of the first levels.
 -}
 type alias Variant =
-    { patternIds : List String
+    { adaptations : List Adaptation
+    , patternIds : List String
     , handPatternIds : Maybe HandPatternIds
     , maxNotesRight : Int
+    , maxNotesLeft : Int
     , rightHand : Maybe HandFit
     , leftHand : Maybe HandFit
     , rightRange : Maybe ( Int, Int )
+    , leftRange : Maybe ( Int, Int )
     , busiestHalfNote : Int
     , notesPerMeasure : Float
     , longestLeap : Int
     }
 
 
-noVariants : Variants
+noVariants : List Variant
 noVariants =
-    { augmented = Nothing, topVoice = Nothing, augmentedTopVoice = Nothing }
+    []
+
+
+{-| The variant that measures the music as the given adaptations leave it, or nothing when they change neither its notes nor its rhythm.
+-}
+variantFor : List Adaptation -> Candidate -> Maybe Variant
+variantFor adaptations candidate =
+    let
+        reworkings =
+            List.filter isReworking adaptations
+
+        isSameSet variant =
+            List.length variant.adaptations == List.length reworkings && List.all (\each -> List.member each reworkings) variant.adaptations
+    in
+    List.Extra.find isSameSet candidate.variants
+
+
+isReworking : Adaptation -> Bool
+isReworking adaptation =
+    case adaptation of
+        Transposed _ ->
+            False
+
+        OneHand _ ->
+            False
+
+        _ ->
+            True
 
 
 type alias HandPatternIds =
@@ -292,7 +316,11 @@ variantLevel =
     3
 
 
-variantsOf : (List Step -> List String) -> Candidate -> List Step -> Variants
+{-| The variants of a candidate's music, the plainest first. Augmentation is tried only in a meter that it rewrites,
+and the top voice only when the right hand plays more than one note at once.
+Each of these, and the music as written, is then tried with lighter changes added where it needs them.
+-}
+variantsOf : (List Step -> List String) -> Candidate -> List Step -> List Variant
 variantsOf detectPatterns candidate steps =
     let
         written =
@@ -307,34 +335,48 @@ variantsOf detectPatterns candidate steps =
         augmentedFitsUpTo level =
             augmentedShape |> Maybe.map (fitsShapeUpTo level) |> Maybe.withDefault False
 
-        augment =
-            if augmentedFitsUpTo variantLevel then
-                Augmentation.steps
-
-            else
-                always Nothing
-
         topVoice =
-            if candidate.maxNotesRight > 1 && (fitsShapeUpTo variantLevel written || augmentedFitsUpTo variantLevel) then
-                Just (TopVoice.steps steps)
+            if candidate.maxNotesRight > 1 then
+                Just { adaptations = [ TopVoiceOnly ], steps = TopVoice.steps steps }
 
             else
                 Nothing
 
-        measureAugmented =
-            variantOf detectPatterns candidate (augmentedFitsUpTo oneHandLevel) steps
+        augment reworking =
+            Augmentation.steps reworking.steps |> Maybe.map (\augmented -> { adaptations = Augmented :: reworking.adaptations, steps = augmented })
+
+        writtenReworkings =
+            if fitsShapeUpTo variantLevel written then
+                [ Just { adaptations = [], steps = steps }, topVoice ]
+
+            else
+                []
+
+        augmentedReworkings =
+            if augmentedFitsUpTo variantLevel then
+                [ augment { adaptations = [], steps = steps }, Maybe.andThen augment topVoice ]
+
+            else
+                []
+
+        measureAll isShortEnough reworkings =
+            List.filterMap identity reworkings
+                |> List.concatMap (\each -> each :: Reworking.lightened each)
+                |> List.filter (\each -> not (List.isEmpty each.adaptations))
+                |> List.map (variantOf detectPatterns candidate isShortEnough steps)
     in
-    { augmented = augment steps |> Maybe.map measureAugmented
-    , topVoice = topVoice |> Maybe.map (variantOf detectPatterns candidate (fitsShapeUpTo oneHandLevel written) steps)
-    , augmentedTopVoice = topVoice |> Maybe.andThen augment |> Maybe.map measureAugmented
-    }
+    measureAll (fitsShapeUpTo oneHandLevel written) writtenReworkings
+        ++ measureAll (augmentedFitsUpTo oneHandLevel) augmentedReworkings
 
 
 {-| Measures a candidate's music again from the steps of a variant of it, which cover the same measures.
 -}
-variantOf : (List Step -> List String) -> Candidate -> Bool -> List Step -> List Step -> Variant
-variantOf detectPatterns candidate isShortEnough original changed =
+variantOf : (List Step -> List String) -> Candidate -> Bool -> List Step -> Reworking -> Variant
+variantOf detectPatterns candidate isShortEnough original reworking =
     let
+        changed =
+            reworking.steps
+
         segment =
             candidate.segment
 
@@ -344,16 +386,20 @@ variantOf detectPatterns candidate isShortEnough original changed =
         measured =
             { segment
                 | rightRange = Segment.rangeOf RightHand changed
+                , leftRange = Segment.rangeOf LeftHand changed
                 , notesPerMeasure = segment.notesPerMeasure * toFloat (struckCount changed) / toFloat (max 1 (struckCount original))
                 , longestLeap = max (Segment.longestLeapOf RightHand changed) (Segment.longestLeapOf LeftHand changed)
             }
     in
-    { patternIds = detectPatterns changed
+    { adaptations = reworking.adaptations
+    , patternIds = detectPatterns changed
     , handPatternIds = handPatternIdsOf detectPatterns measured isShortEnough changed
     , maxNotesRight = mostHeldTogether RightHand changed
+    , maxNotesLeft = mostHeldTogether LeftHand changed
     , rightHand = HandMeasurement.measure measured candidate.key RightHand changed
     , leftHand = HandMeasurement.measure measured candidate.key LeftHand changed
     , rightRange = measured.rightRange
+    , leftRange = measured.leftRange
     , busiestHalfNote = HandTexture.busiestHalfNote [ RightHand, LeftHand ] changed
     , notesPerMeasure = measured.notesPerMeasure
     , longestLeap = measured.longestLeap
@@ -420,37 +466,26 @@ encodeCandidate candidate =
         , ( "leftHand", encodeHand candidate.leftHand )
         , ( "busiestHalfNote", Encode.int candidate.busiestHalfNote )
         , ( "fingerprint", Encode.int candidate.fingerprint )
-        , ( "variants", encodeVariants candidate.variants )
+        , ( "variants", Encode.list encodeVariant candidate.variants )
         ]
 
 
-encodeVariants : Variants -> Encode.Value
-encodeVariants variants =
+encodeVariant : Variant -> Encode.Value
+encodeVariant variant =
     Encode.object
-        [ ( "augmented", encodeVariant variants.augmented )
-        , ( "topVoice", encodeVariant variants.topVoice )
-        , ( "augmentedTopVoice", encodeVariant variants.augmentedTopVoice )
+        [ ( "adaptations", Encode.int (AdaptationCode.fromAdaptations variant.adaptations) )
+        , ( "patternIds", Encode.list Encode.string variant.patternIds )
+        , ( "handPatternIds", variant.handPatternIds |> Maybe.map encodeHandPatternIds |> Maybe.withDefault Encode.null )
+        , ( "maxNotesRight", Encode.int variant.maxNotesRight )
+        , ( "maxNotesLeft", Encode.int variant.maxNotesLeft )
+        , ( "rightHand", encodeHand variant.rightHand )
+        , ( "leftHand", encodeHand variant.leftHand )
+        , ( "rightRange", Segment.encodeRange variant.rightRange )
+        , ( "leftRange", Segment.encodeRange variant.leftRange )
+        , ( "busiestHalfNote", Encode.int variant.busiestHalfNote )
+        , ( "notesPerMeasure", Encode.float variant.notesPerMeasure )
+        , ( "longestLeap", Encode.int variant.longestLeap )
         ]
-
-
-encodeVariant : Maybe Variant -> Encode.Value
-encodeVariant maybeVariant =
-    case maybeVariant of
-        Just variant ->
-            Encode.object
-                [ ( "patternIds", Encode.list Encode.string variant.patternIds )
-                , ( "handPatternIds", variant.handPatternIds |> Maybe.map encodeHandPatternIds |> Maybe.withDefault Encode.null )
-                , ( "maxNotesRight", Encode.int variant.maxNotesRight )
-                , ( "rightHand", encodeHand variant.rightHand )
-                , ( "leftHand", encodeHand variant.leftHand )
-                , ( "rightRange", Segment.encodeRange variant.rightRange )
-                , ( "busiestHalfNote", Encode.int variant.busiestHalfNote )
-                , ( "notesPerMeasure", Encode.float variant.notesPerMeasure )
-                , ( "longestLeap", Encode.int variant.longestLeap )
-                ]
-
-        Nothing ->
-            Encode.null
 
 
 encodeHand : Maybe HandFit -> Encode.Value
@@ -491,29 +526,29 @@ candidateDecoder =
         (orDefault "leftHand" (Decode.nullable HandMeasurement.decoder) Nothing)
         (orDefault "busiestHalfNote" Decode.int 0)
         (orDefault "fingerprint" Decode.int 0)
-        (orDefault "variants" variantsDecoder noVariants)
-
-
-variantsDecoder : Decoder Variants
-variantsDecoder =
-    Decode.map3 Variants
-        (Decode.field "augmented" (Decode.nullable variantDecoder))
-        (Decode.field "topVoice" (Decode.nullable variantDecoder))
-        (Decode.field "augmentedTopVoice" (Decode.nullable variantDecoder))
+        (orDefault "variants" (Decode.oneOf [ Decode.list variantDecoder, Decode.succeed noVariants ]) noVariants)
 
 
 variantDecoder : Decoder Variant
 variantDecoder =
     Decode.map8 Variant
+        (Decode.field "adaptations" (Decode.map AdaptationCode.toAdaptations Decode.int))
         (Decode.field "patternIds" (Decode.list Decode.string))
         (Decode.field "handPatternIds" (Decode.nullable handPatternIdsDecoder))
         (Decode.field "maxNotesRight" Decode.int)
+        (Decode.field "maxNotesLeft" Decode.int)
         (Decode.field "rightHand" (Decode.nullable HandMeasurement.decoder))
         (Decode.field "leftHand" (Decode.nullable HandMeasurement.decoder))
         (Decode.field "rightRange" Segment.rangeDecoder)
-        (Decode.field "busiestHalfNote" Decode.int)
-        (Decode.field "notesPerMeasure" Decode.float)
-        |> Decode.map2 (|>) (Decode.field "longestLeap" Decode.int)
+        |> andMap (Decode.field "leftRange" Segment.rangeDecoder)
+        |> andMap (Decode.field "busiestHalfNote" Decode.int)
+        |> andMap (Decode.field "notesPerMeasure" Decode.float)
+        |> andMap (Decode.field "longestLeap" Decode.int)
+
+
+andMap : Decoder a -> Decoder (a -> b) -> Decoder b
+andMap =
+    Decode.map2 (|>)
 
 
 handPatternIdsDecoder : Decoder HandPatternIds

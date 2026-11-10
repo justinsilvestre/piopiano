@@ -2,6 +2,7 @@ module SightReading.AdaptationCode exposing (fromAdaptations, toAdaptations)
 
 {-| A number that stands for the adaptations fitting a candidate to a level, so that the exercise index can store them compactly.
 It covers what adaptation to a level produces: an optional augmentation, an optional reduction of the right hand to its top voice,
+optional removal of ornaments, optional thinning of chords, an optional octave shift of one hand,
 an optional transposition, and an optional choice of one hand, in that order.
 -}
 
@@ -22,8 +23,8 @@ fifthsRange =
 
 
 {-| The code of the adaptations, in which the choice of hand is the remainder after division by three,
-and an augmentation and the top voice add multiples of `flagUnit`, which every transposition stays below.
-Other adaptations are not coded and are left out.
+and the adaptations in `flags` add multiples of `flagUnit`, which every transposition stays below.
+An octave shift by more than one octave is not coded and is left out.
 -}
 fromAdaptations : List Adaptation -> Int
 fromAdaptations adaptations =
@@ -42,26 +43,38 @@ addCode adaptation code =
         OneHand LeftHand ->
             code + 2
 
-        Augmented ->
-            code + flagUnit
-
-        TopVoiceOnly ->
-            code + 2 * flagUnit
-
         _ ->
-            code
+            flags
+                |> List.indexedMap (\bit flag -> ( 2 ^ bit, flag ))
+                |> List.filter (\( _, flag ) -> flag == adaptation)
+                |> List.foldl (\( value, _ ) total -> total + value * flagUnit) code
 
 
 toAdaptations : Int -> List Adaptation
 toAdaptations code =
     let
-        flags =
+        codedFlags =
             code // flagUnit
 
         rest =
             modBy flagUnit code
     in
-    flagged 1 Augmented flags ++ flagged 2 TopVoiceOnly flags ++ transpositionOf (rest // 3) ++ handOf (modBy 3 rest)
+    List.concat (List.indexedMap (\bit flag -> flagged (2 ^ bit) flag codedFlags) flags) ++ transpositionOf (rest // 3) ++ handOf (modBy 3 rest)
+
+
+{-| The adaptations coded as flags, each by a power of two times `flagUnit`, in the order they are decoded.
+-}
+flags : List Adaptation
+flags =
+    [ Augmented
+    , TopVoiceOnly
+    , OrnamentsRemoved
+    , ThinnedChords
+    , OctaveShift RightHand -1
+    , OctaveShift RightHand 1
+    , OctaveShift LeftHand -1
+    , OctaveShift LeftHand 1
+    ]
 
 
 {-| The smallest code above every code of a transposition and one hand.
@@ -72,8 +85,8 @@ flagUnit =
 
 
 flagged : Int -> Adaptation -> Int -> List Adaptation
-flagged bit adaptation flags =
-    if modBy 2 (flags // bit) == 1 then
+flagged bit adaptation codedFlags =
+    if modBy 2 (codedFlags // bit) == 1 then
         [ adaptation ]
 
     else
