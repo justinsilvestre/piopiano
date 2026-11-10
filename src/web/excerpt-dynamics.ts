@@ -1,4 +1,8 @@
-import { directionPositions, removeOddHairpins } from "./excerpt-hairpins";
+import {
+  comesAfterLastNote,
+  directionPositions,
+} from "./excerpt-direction-places";
+import { removeOddHairpins } from "./excerpt-hairpins";
 import { timeAdvance } from "./excerpt-pickup";
 import { staffOf } from "./excerpt-pitch";
 import { removeIfNothingLeft } from "./excerpt-unplayed-marks";
@@ -7,15 +11,25 @@ type PlacedDynamics = { dynamics: Element; staff: number; position: number };
 
 /**
  * Leaves one dynamic for each moment and drops hairpins that read oddly in a short excerpt:
- * where a staff states several dynamics before its next note or rest begins, only the first stays,
+ * a dynamic after its staff's last note is removed, since it belongs to music the excerpt leaves out;
+ * where a staff states several dynamics before its next note or rest begins, only the first stays;
  * and where both staves state a dynamic at the same moment, only the upper staff's stays.
  */
 export function simplifyDynamics(measures: Element[]) {
+  removeTrailingDynamics(measures);
   for (const measure of measures) {
     keepFirstForEachNote(measure);
     keepUpperDynamics(measure);
   }
   removeOddHairpins(measures);
+}
+
+function removeTrailingDynamics(measures: Element[]) {
+  const isTrailing = comesAfterLastNote(measures);
+  for (const measure of measures)
+    for (const placed of placedDynamics(measure))
+      if (isTrailing(placed.dynamics.closest("direction") as Element))
+        remove(placed.dynamics);
 }
 
 function keepFirstForEachNote(measure: Element) {

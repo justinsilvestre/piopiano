@@ -81,4 +81,12 @@ describe("removeOddHairpins", () => {
     );
     expect(wedges).toEqual(["diminuendo", "stop"]);
   });
+
+  it("removes a hairpin that starts after its staff's last note", () => {
+    const wedges = wedgesLeft(
+      note() + wedge("crescendo") + rest() + wedge("stop"),
+      rest() + rest(),
+    );
+    expect(wedges).toEqual([]);
+  });
 });
