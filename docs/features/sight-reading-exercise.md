@@ -6,6 +6,11 @@ A user,
 
 - when an exercise opens,
   - [x] sees the excerpt as notation with its own clef, key signature, and time signature at the start, and nothing of the music around it.
+  - [x] sees no pedal marks, sudden accents such as _sf_ or _sfz_, chord symbols, or first and second endings, though the dynamics from the source stay.
+  - [x] sees no string numbers, bowings, or other marks written for instruments other than the piano, though fingering from the source stays.
+  - [x] sees no words other than _cresc._, _decresc._, _dim._, and those that change the tempo, such as _rit._ and _a tempo_; no lyrics or rehearsal marks, no signs sending the player elsewhere (D.C., D.S., _Fine_, segno, coda), and no repeat signs, since the excerpt is played once from start to end.
+  - [x] sees the tempo marked in the beat the meter counts: a dotted quarter in 6/8, 9/8, and 12/8, an eighth in 3/8, and a quarter otherwise.
+  - [x] sees a final barline at the end of the excerpt, wherever it stops in the source.
   - [x] sees a header with the exercise's place in the set, the pattern it focuses on, its key, its time signature, and its tempo.
   - [x] sees a countdown of 30 seconds for looking the music over.
 - when the exercise introduces a pattern they have not met,
@@ -19,14 +24,14 @@ A user,
 - when they are at Level 1 or 2,
   - [x] can turn the countdown off and start when ready.
 - when they tap start or the countdown ends,
-  - [x] hears a one-measure count-in and then sees the cursor advance at the tempo whatever they play, with notes marked correct, wrong, or missed as in Play mode.
+  - [x] hears a one-measure count-in, clicking the beat the tempo mark shows (a dotted quarter in 6/8), and then sees the cursor advance at the tempo whatever they play, with notes marked correct, wrong, or missed as in Play mode.
 - when they stop early,
   - [x] returns to the sight-reading home, and nothing is recorded.
 - when they reach the end,
   - [x] sees three scores: notes (right pitch at the right step), timing (played close enough to the beat), and flow (steps neither skipped nor stopped at).
   - [x] sees the marked notation kept on screen to look over.
   - [x] sees the outcome for each pattern in the exercise, for example "Dotted quarter notes: 3 of 4".
-  - [x] sees the source: composer, title, measures, and any adaptations, such as the key it was transposed from.
+  - [x] sees the source: composer, title, the measures the excerpt shows, and any adaptations, such as the key it was transposed from, "note values doubled", or "right hand's top line only".
   - [x] can open the source piece in the score view.
 - when they choose Next,
   - [x] goes on to the next exercise of the set, or back to the sight-reading home when the set is done.

@@ -19,6 +19,7 @@ A user,
 - when an exercise is for one hand only,
   - [ ] hears the app play the other hand along, as in practicing one hand, unless they have turned that off in the options.
 - when a passage has come up in an exercise,
-  - [x] does not see the same passage again for four weeks, and does not see a transposition of it the next day.
+  - [x] does not see any of its measures again for four weeks, and does not see a transposition of it the next day.
+  - [x] never gets two exercises in one daily set that share a measure of a piece.
 - when they read exercises day after day,
   - [x] sees the sources alternate between pieces and composers rather than several excerpts from one piece in a row.
