@@ -27,6 +27,11 @@ exercise id =
     { id = id, pieceId = "p", firstMeasure = 0, lastMeasure = 3, adaptations = [], level = 1, patternIds = [], tempoBpm = 80, musicXml = "", createdAt = Time.millisToPosix 0 }
 
 
+withMeasures : Int -> Exercise
+withMeasures count =
+    { id = "e", pieceId = "p", firstMeasure = 0, lastMeasure = 3, adaptations = [], level = 1, patternIds = [], tempoBpm = 80, musicXml = "<score-partwise><part id=\"P1\">" ++ String.repeat count "<measure number=\"1\"/>" ++ "</part></score-partwise>", createdAt = Time.millisToPosix 0 }
+
+
 {-| A daily attempt at exercise "e", started the given number of days before `now`, with the given notes score.
 -}
 attempt : Kind -> Int -> Float -> ExerciseAttempt
@@ -59,7 +64,21 @@ completedDays days =
 suite : Test
 suite =
     describe "Page.SightReadingSummary"
-        [ describe "calendar"
+        [ describe "sourceText"
+            [ test "names the written measures of an excerpt that keeps all of them" <|
+                \_ ->
+                    Summary.sourceText [] (withMeasures 4)
+                        |> Expect.equal "Deleted piece, measures 1–4"
+            , test "starts after a dropped pickup of rests" <|
+                \_ ->
+                    Summary.sourceText [] (withMeasures 3)
+                        |> Expect.equal "Deleted piece, measures 2–4"
+            , test "names the written measures when the excerpt has no music" <|
+                \_ ->
+                    Summary.sourceText [] (exercise "e")
+                        |> Expect.equal "Deleted piece, measures 1–4"
+            ]
+        , describe "calendar"
             [ test "has 28 days" <|
                 \_ ->
                     Summary.calendar Time.utc now 1 [] |> List.length |> Expect.equal 28
