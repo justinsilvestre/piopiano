@@ -3,7 +3,8 @@ import { staffOf } from "./excerpt-pitch";
 /**
  * Tidies the voices of each staff once the excerpt's notes are settled.
  * On a staff where some voice plays, the rests of a voice that plays no note there are removed, keeping later elements in place.
- * On a staff left with a single voice, stem directions are removed, so that the renderer chooses them for the notes as they now stand.
+ * On a staff left with a single voice, stem directions and the places written for rests are removed, so that the renderer chooses them for the notes as they now stand,
+ * and hidden rests are shown outside a pickup, since no other voice fills their time.
  */
 export function tidyVoices(measures: Element[]) {
   for (const measure of measures) {
@@ -12,7 +13,7 @@ export function tidyVoices(measures: Element[]) {
       const onStaff = notes.filter((note) => staffOf(note) === staff);
       removeSilentVoices(onStaff);
       if (voicesOf(onStaff.filter((note) => note.isConnected)).size === 1)
-        removeStems(onStaff);
+        freeSingleVoice(onStaff, measure.getAttribute("implicit") === "yes");
     }
   }
 }
@@ -32,10 +33,15 @@ function replaceWithForward(rest: Element) {
   rest.replaceWith(forward);
 }
 
-function removeStems(onStaff: Element[]) {
+function freeSingleVoice(onStaff: Element[], isPickup: boolean) {
   for (const note of onStaff) {
     const stem = note.querySelector(":scope > stem");
     if (stem && stem.textContent !== "none") stem.remove();
+    for (const place of note.querySelectorAll(
+      ":scope > rest > :is(display-step, display-octave)",
+    ))
+      place.remove();
+    if (isRest(note) && !isPickup) note.removeAttribute("print-object");
   }
 }
 

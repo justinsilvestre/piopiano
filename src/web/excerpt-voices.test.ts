@@ -62,4 +62,48 @@ describe("tidyVoices", () => {
   it("keeps a note written without a stem", () => {
     expect(tidied(note(1, 1, "none")).querySelector("stem")).not.toBeNull();
   });
+
+  describe("for a rest placed on the staff", () => {
+    const placedRest = `<note><rest><display-step>E</display-step><display-octave>4</display-octave></rest><duration>2</duration><voice>1</voice><type>quarter</type><staff>1</staff></note>`;
+
+    it("lets the renderer place it on a staff written in one voice", () => {
+      expect(
+        tidied(note(1, 1) + placedRest).querySelector("display-step"),
+      ).toBeNull();
+    });
+
+    it("keeps its place on a staff written in two voices", () => {
+      const element = tidied(
+        `${note(1, 1)}${backup(6)}${note(2, 1).replace("<duration>6", "<duration>4")}${placedRest.replace("<voice>1", "<voice>2")}`,
+      );
+      expect(element.querySelector("display-step")).not.toBeNull();
+    });
+  });
+
+  describe("for a hidden rest", () => {
+    const hiddenRest = (voice: number) =>
+      rest(voice, 1).replace("<note>", '<note print-object="no">');
+
+    it("shows it on a staff written in one voice", () => {
+      expect(
+        tidied(note(1, 1) + hiddenRest(1)).querySelector("[print-object]"),
+      ).toBeNull();
+    });
+
+    it("keeps it hidden on a staff written in two voices", () => {
+      const element = tidied(
+        `${note(1, 1)}${hiddenRest(1)}${backup(8)}${note(2, 1)}${rest(2, 1)}`,
+      );
+      expect(element.querySelector("[print-object]")).not.toBeNull();
+    });
+
+    it("keeps it hidden in a pickup measure", () => {
+      const measure = new DOMParser().parseFromString(
+        `<measure implicit="yes">${hiddenRest(1)}${note(1, 1)}</measure>`,
+        "application/xml",
+      ).documentElement;
+      tidyVoices([measure]);
+      expect(measure.querySelector("[print-object]")).not.toBeNull();
+    });
+  });
 });
