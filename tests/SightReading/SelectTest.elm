@@ -93,6 +93,11 @@ plain pieceId =
     source pieceId ("composer of " ++ pieceId) 0 basics ( 0, 3 )
 
 
+overlapping : String -> ( Int, Int ) -> Fixture
+overlapping pieceId measures =
+    source pieceId ("composer of " ++ pieceId) 0 basics measures
+
+
 with : List String -> String -> Fixture
 with added pieceId =
     source pieceId ("composer of " ++ pieceId) 0 (basics ++ added) ( 0, 3 )
@@ -390,6 +395,20 @@ exclusionTests =
                 in
                 extra (contextOf [ transposable ] |> withExercises [ exerciseOf "e" transposable [ Transposed { semitones = 5, targetFifths = 1 } ] 1 ])
                     |> Expect.equal Nothing
+        , test "leaves out an excerpt overlapping a segment used in the last four weeks" <|
+            \_ ->
+                extra (contextOf [ overlapping "a" ( 8, 11 ) ] |> withExercises [ exerciseOf "e" (overlapping "a" ( 4, 11 )) [] 3 ])
+                    |> Expect.equal Nothing
+        , test "allows an excerpt next to a segment used in the last four weeks" <|
+            \_ ->
+                extra (contextOf [ overlapping "a" ( 12, 15 ) ] |> withExercises [ exerciseOf "e" (overlapping "a" ( 4, 11 )) [] 3 ])
+                    |> Maybe.map (.source >> .pieceId)
+                    |> Expect.equal (Just "a")
+        , test "allows an overlapping excerpt of another piece" <|
+            \_ ->
+                extra (contextOf [ overlapping "b" ( 8, 11 ) ] |> withExercises [ exerciseOf "e" (overlapping "a" ( 4, 11 )) [] 3 ])
+                    |> Maybe.map (.source >> .pieceId)
+                    |> Expect.equal (Just "b")
         , test "leaves out built-in sources when the user limits sources to their own pieces" <|
             \_ ->
                 let
@@ -477,6 +496,14 @@ roleTests =
                     |> daily
                     |> List.length
                     |> Expect.equal 2
+        , test "takes only one of two overlapping excerpts of a piece" <|
+            \_ ->
+                contextOf [ overlapping "a" ( 4, 11 ), plain "b", overlapping "a" ( 8, 11 ) ]
+                    |> daily
+                    |> pieceIds
+                    |> List.filter ((==) "a")
+                    |> List.length
+                    |> Expect.atMost 1
         , test "previews the next level when nothing is left to introduce" <|
             \_ ->
                 contextOf (List.map plain [ "a", "b", "c", "d" ] ++ [ with [ "whole-notes" ] "next" ])

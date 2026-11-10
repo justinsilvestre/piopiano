@@ -20,7 +20,7 @@ import Library.Piece exposing (Piece)
 import Score.Hand exposing (Hand(..))
 import Score.Key as Key
 import Score.KeySignature exposing (Mode(..))
-import SightReading.Exercise exposing (Adaptation(..), Exercise)
+import SightReading.Exercise as Exercise exposing (Adaptation(..), Exercise)
 import SightReading.ExerciseAttempt exposing (ExerciseAttempt)
 import SightReading.Standing as Standing exposing (Standing(..))
 import Time
@@ -141,12 +141,13 @@ findExercise id exercises =
 
 
 {-| Where an exercise comes from, such as "Clementi, Sonatina, measures 5–8". Measures are counted from 1.
+The measures named are those the learner sees, so a written pickup that holds only rests and was left out of the excerpt is not counted.
 -}
 sourceText : List Piece -> Exercise -> String
 sourceText pieces exercise =
     let
         measures =
-            "measures " ++ String.fromInt (exercise.firstMeasure + 1) ++ "–" ++ String.fromInt (exercise.lastMeasure + 1)
+            "measures " ++ String.fromInt (exercise.firstMeasure + 1 + Exercise.measuresDropped exercise) ++ "–" ++ String.fromInt (exercise.lastMeasure + 1)
     in
     case List.filter (\piece -> piece.id == exercise.pieceId) pieces of
         piece :: _ ->

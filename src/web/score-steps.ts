@@ -6,6 +6,7 @@ import {
   type SourceMeasure,
   type VoiceEntry,
 } from "opensheetmusicdisplay";
+import { countedBeatLength } from "./countedBeatLength";
 import { pianoStaffIds } from "./piano-staves";
 import { type Clefs, clefsAt, clefTimeline } from "./score-clefs";
 import { type KeySignature, keySignatureOf } from "./score-measures";
@@ -118,7 +119,10 @@ export function extractSteps(osmd: OpenSheetMusicDisplay): Step[] {
       measureNumber: measure.MeasureNumber,
       timestamp,
       measureStart,
-      beatLength: 1 / (signature?.Denominator || 4),
+      beatLength: countedBeatLength(
+        signature?.Numerator || 4,
+        signature?.Denominator || 4,
+      ),
       bpm:
         iterator.CurrentBpm > 0
           ? iterator.CurrentBpm

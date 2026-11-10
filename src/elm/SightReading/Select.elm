@@ -8,7 +8,6 @@ Among equally good choices it picks at random, so the same seed gives the same c
 import Dict exposing (Dict)
 import List.Extra
 import Random
-import Set exposing (Set)
 import SightReading exposing (SightReading, Sources(..), TempoPreference(..))
 import SightReading.Exercise exposing (Adaptation, Exercise)
 import SightReading.ExerciseAttempt exposing (ExerciseAttempt)
@@ -426,11 +425,19 @@ singleRules context =
 
 isNewSegment : List Slot -> Option -> Bool
 isNewSegment chosen option =
-    List.all (\slot -> slot.source.pieceId /= option.source.pieceId || slot.firstMeasure /= option.entry.firstMeasure || slot.lastMeasure /= option.entry.lastMeasure) chosen
+    List.all (\slot -> slot.source.pieceId /= option.source.pieceId || not (overlaps ( slot.firstMeasure, slot.lastMeasure ) ( option.entry.firstMeasure, option.entry.lastMeasure ))) chosen
+
+
+{-| Whether two ranges of measures, ends included, share a measure.
+-}
+overlaps : ( Int, Int ) -> ( Int, Int ) -> Bool
+overlaps ( firstA, lastA ) ( firstB, lastB ) =
+    firstA <= lastB && firstB <= lastA
 
 
 {-| The index entries of the available pieces at the levels next to and at the user's, leaving out the segments of the past exercises that `isExcluding` selects.
 Because a segment used in the last four weeks is left out whatever its adaptations, so is a transposition of a segment used yesterday.
+A segment of the same piece that shares a measure with a past exercise is left out as well.
 -}
 optionsByLevel : Context -> (Exercise -> Bool) -> Int -> List Option
 optionsByLevel context isExcluding =
@@ -461,19 +468,19 @@ optionsByLevel context isExcluding =
 
 {-| The first and last measures of the exercises, by piece id.
 -}
-segmentsByPiece : List Exercise -> Dict String (Set ( Int, Int ))
+segmentsByPiece : List Exercise -> Dict String (List ( Int, Int ))
 segmentsByPiece exercises =
     List.foldl
-        (\exercise -> Dict.update exercise.pieceId (Maybe.withDefault Set.empty >> Set.insert ( exercise.firstMeasure, exercise.lastMeasure ) >> Just))
+        (\exercise -> Dict.update exercise.pieceId (Maybe.withDefault [] >> (::) ( exercise.firstMeasure, exercise.lastMeasure ) >> Just))
         Dict.empty
         exercises
 
 
-isExcluded : Dict String (Set ( Int, Int )) -> Entry -> Bool
+isExcluded : Dict String (List ( Int, Int )) -> Entry -> Bool
 isExcluded excluded entry =
     case Dict.get entry.pieceId excluded of
         Just segments ->
-            Set.member ( entry.firstMeasure, entry.lastMeasure ) segments
+            List.any (overlaps ( entry.firstMeasure, entry.lastMeasure )) segments
 
         Nothing ->
             False
