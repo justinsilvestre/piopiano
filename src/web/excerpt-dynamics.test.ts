@@ -87,6 +87,37 @@ describe("simplifyDynamics", () => {
     });
   });
 
+  describe("when a staff states the dynamic already in effect", () => {
+    it("removes the repetition", () => {
+      const measures = simplified(
+        dynamic("f", 1) + note(1),
+        dynamic("f", 1) + note(1),
+      );
+      expect(marks(measures, "dynamics > *")).toEqual(["f"]);
+    });
+  });
+
+  describe("when a hairpin comes between two equal dynamics", () => {
+    it("keeps both", () => {
+      const wedge = `<direction><direction-type><wedge type="diminuendo"/></direction-type><staff>1</staff></direction>`;
+      const measures = simplified(
+        dynamic("f", 1) + wedge + note(1),
+        dynamic("f", 1) + note(1),
+      );
+      expect(marks(measures, "dynamics > *")).toEqual(["f", "f"]);
+    });
+  });
+
+  describe("when the other staff states the same dynamic later", () => {
+    it("keeps it", () => {
+      const measures = simplified(
+        dynamic("f", 1) + note(1),
+        dynamic("f", 2) + note(2),
+      );
+      expect(marks(measures, "dynamics > *")).toEqual(["f", "f"]);
+    });
+  });
+
   describe("when a dynamic comes before a note in a later measure", () => {
     it("keeps it", () => {
       const measures = simplified(note(1) + dynamic("p", 1), note(1));

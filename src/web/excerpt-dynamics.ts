@@ -13,7 +13,8 @@ type PlacedDynamics = { dynamics: Element; staff: number; position: number };
  * Leaves one dynamic for each moment and drops hairpins that read oddly in a short excerpt:
  * a dynamic after its staff's last note is removed, since it belongs to music the excerpt leaves out;
  * where a staff states several dynamics before its next note or rest begins, only the first stays;
- * and where both staves state a dynamic at the same moment, only the upper staff's stays.
+ * where both staves state a dynamic at the same moment, only the upper staff's stays;
+ * and a dynamic that repeats the one already in effect on its staff, with no hairpin or written change such as _cresc._ since, is removed.
  */
 export function simplifyDynamics(measures: Element[]) {
   removeTrailingDynamics(measures);
@@ -21,6 +22,7 @@ export function simplifyDynamics(measures: Element[]) {
     keepFirstForEachNote(measure);
     keepUpperDynamics(measure);
   }
+  removeRepeatedDynamics(measures);
   removeOddHairpins(measures);
 }
 
@@ -30,6 +32,24 @@ function removeTrailingDynamics(measures: Element[]) {
     for (const placed of placedDynamics(measure))
       if (isTrailing(placed.dynamics.closest("direction") as Element))
         remove(placed.dynamics);
+}
+
+function removeRepeatedDynamics(measures: Element[]) {
+  const inEffect = new Map<number, string>();
+  for (const direction of measures.flatMap((measure) => [
+    ...measure.querySelectorAll(":scope > direction"),
+  ])) {
+    const staff = staffOf(direction);
+    if (direction.querySelector(":scope > direction-type > :is(wedge, words)"))
+      inEffect.delete(staff);
+    for (const dynamics of direction.querySelectorAll(
+      ":scope > direction-type > dynamics",
+    )) {
+      const mark = dynamics.innerHTML;
+      if (inEffect.get(staff) === mark) remove(dynamics);
+      else inEffect.set(staff, mark);
+    }
+  }
 }
 
 function keepFirstForEachNote(measure: Element) {
