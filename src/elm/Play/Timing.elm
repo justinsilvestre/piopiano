@@ -1,4 +1,4 @@
-module Play.Timing exposing (Plan, plan, planWithTolerance)
+module Play.Timing exposing (Beat, Plan, beat, plan, planWithTolerance)
 
 {-| The timing of a run in Play mode: a count-in of one measure of clicks, then every step at a steady tempo.
 Times are in seconds from the playback origin, the moment the count-in starts.
@@ -81,21 +81,40 @@ countInSeconds timeSignature options steps =
             0
 
 
-{-| One click on each beat of the count-in measure, the first accented. Compound meters such as 6/8 count dotted beats.
+{-| A beat at the chosen tempo: how many seconds it lasts, and how many of them make a measure.
+-}
+type alias Beat =
+    { seconds : Float
+    , perMeasure : Int
+    }
+
+
+{-| The beat at the first step, in its own time signature. Compound meters such as 6/8 count dotted beats.
+-}
+beat : Options -> List Step -> Maybe Beat
+beat options steps =
+    List.head steps |> Maybe.map (\first -> beatIn first.timeSignature options first)
+
+
+beatIn : TimeSignature -> Options -> Step -> Beat
+beatIn timeSignature options step =
+    { seconds = Schedule.secondsFor options step step.beatLength
+    , perMeasure = max 1 (round (measureLength timeSignature / step.beatLength))
+    }
+
+
+{-| One click on each beat of the count-in measure, the first accented.
 -}
 countInClicks : TimeSignature -> Options -> List Step -> List Click
 countInClicks timeSignature options steps =
     case steps of
         first :: _ ->
             let
-                beats =
-                    max 1 (round (measureLength timeSignature / first.beatLength))
-
-                beatSeconds =
-                    Schedule.secondsFor options first first.beatLength
+                { seconds, perMeasure } =
+                    beatIn timeSignature options first
             in
-            List.range 0 (beats - 1)
-                |> List.map (\beat -> { atSeconds = toFloat beat * beatSeconds, accented = beat == 0 })
+            List.range 0 (perMeasure - 1)
+                |> List.map (\index -> { atSeconds = toFloat index * seconds, accented = index == 0 })
 
         [] ->
             []

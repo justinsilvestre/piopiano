@@ -83,6 +83,8 @@ export type Outgoing =
       clicks: Click[];
     }
   | { tag: "playback/stop" }
+  /** Clicks every beat until playback stops, accenting the first beat of each measure. */
+  | { tag: "metronome/start"; beatSeconds: number; beatsPerMeasure: number }
   | { tag: "files/pickScores" }
   | { tag: "files/pickBundle" }
   | { tag: "files/download"; name: string; text: string }

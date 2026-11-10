@@ -1,4 +1,4 @@
-module Bridge.Outgoing exposing (Store(..), askAssistant, buildExcerpt, clearStorage, deleteRecords, downloadFile, extractScore, listAssistantModels, listBuiltIns, loadBuiltIn, loadStorage, pickBundle, pickScores, playNotes, playSequence, putAssistantPassword, putRecord, readBuiltInIndex, readDeclarations, replaceAll, selectMidiInput, startPlayback, stopPlayback, stopSounds)
+module Bridge.Outgoing exposing (Store(..), askAssistant, buildExcerpt, clearStorage, deleteRecords, downloadFile, extractScore, listAssistantModels, listBuiltIns, loadBuiltIn, loadStorage, pickBundle, pickScores, playNotes, playSequence, putAssistantPassword, putRecord, readBuiltInIndex, readDeclarations, replaceAll, selectMidiInput, startMetronome, startPlayback, stopPlayback, stopSounds)
 
 {-| Commands sent to the bridges. Each function builds one tagged message and sends it.
 -}
@@ -9,6 +9,7 @@ import Json.Encode as Encode
 import Library.BuiltIn as BuiltIn
 import Library.Piece as Piece
 import Library.Section as Section
+import Play.Timing exposing (Beat)
 import Ports
 import Progress.Attempt as Attempt
 import Score.Schedule as Schedule exposing (Click, ScheduledNote, ScheduledStep)
@@ -103,6 +104,13 @@ playSequence output steps =
 startPlayback : SoundOutput -> Bool -> List ScheduledStep -> List Click -> Cmd msg
 startPlayback output loop steps clicks =
     message "playback/start" [ ( "output", encodeOutput output ), ( "loop", Encode.bool loop ), ( "steps", Schedule.encode steps ), ( "clicks", Schedule.encodeClicks clicks ) ]
+
+
+{-| Clicks every beat until playback stops, accenting the first beat of each measure.
+-}
+startMetronome : Beat -> Cmd msg
+startMetronome beat =
+    message "metronome/start" [ ( "beatSeconds", Encode.float beat.seconds ), ( "beatsPerMeasure", Encode.int beat.perMeasure ) ]
 
 
 stopPlayback : Cmd msg

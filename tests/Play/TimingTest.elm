@@ -22,7 +22,45 @@ fourFour =
 
 suite : Test
 suite =
-    describe "Play.Timing.plan"
+    describe "Play.Timing"
+        [ planSuite
+        , beatSuite
+        ]
+
+
+beatSuite : Test
+beatSuite =
+    describe "beat"
+        [ test "lasts as long as the first step's beat at its tempo" <|
+            \_ ->
+                Timing.beat { hands = Both, tempoPercent = 100 } quarterNotes
+                    |> Maybe.map .seconds
+                    |> Expect.equal (Just 0.5)
+        , test "stretches at a slower tempo" <|
+            \_ ->
+                Timing.beat { hands = Both, tempoPercent = 50 } quarterNotes
+                    |> Maybe.map .seconds
+                    |> Expect.equal (Just 1)
+        , test "counts the beats in a measure of the first step's time signature" <|
+            \_ ->
+                Timing.beat { hands = Both, tempoPercent = 100 } quarterNotes
+                    |> Maybe.map .perMeasure
+                    |> Expect.equal (Just 4)
+        , test "counts dotted beats in compound meters" <|
+            \_ ->
+                Timing.beat { hands = Both, tempoPercent = 100 } (List.map (\s -> { s | beatLength = 0.375, timeSignature = { beats = 6, beatType = 8 } }) quarterNotes)
+                    |> Maybe.map .perMeasure
+                    |> Expect.equal (Just 2)
+        , test "is missing for no steps" <|
+            \_ ->
+                Timing.beat { hands = Both, tempoPercent = 100 } []
+                    |> Expect.equal Nothing
+        ]
+
+
+planSuite : Test
+planSuite =
+    describe "plan"
         [ describe "count-in"
             [ test "lasts one measure at the first step's tempo" <|
                 \_ ->

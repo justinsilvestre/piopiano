@@ -6,6 +6,8 @@ import type {
   ScheduledNote,
   ScheduledStep,
 } from "../protocol";
+import { unlockAudioOnGesture } from "./audio-unlock";
+import { metronomeClicks, type SteadyBeat } from "./metronome-clicks";
 import type { MidiBackend } from "./midi";
 
 /** How far ahead of the audio clock notes are handed to the audio system, in seconds. */
@@ -32,6 +34,7 @@ export function createAudioBridge(
     if (context.state === "suspended") void context.resume();
     return context;
   };
+  unlockAudioOnGesture(getContext);
   const synth = createSynth(getContext);
   const metronome = createMetronome(getContext);
   const outputFor = (name: OutputName): Output =>
@@ -66,6 +69,14 @@ export function createAudioBridge(
             message,
             emit,
           );
+          return true;
+        case "metronome/start":
+          stopPlayback();
+          playback = startMetronome(getContext(), metronome, {
+            origin: getContext().currentTime + START_DELAY_SECONDS,
+            beatSeconds: message.beatSeconds,
+            beatsPerMeasure: message.beatsPerMeasure,
+          });
           return true;
         case "playback/stop":
           stopPlayback();
@@ -198,6 +209,27 @@ function startPlayback(
   timer = window.setInterval(schedule, 25);
   frame = requestAnimationFrame(report);
   return { stop };
+}
+
+/** Clicks a steady beat until stopped. */
+function startMetronome(
+  context: AudioContext,
+  metronome: Metronome,
+  beat: SteadyBeat,
+): Playback {
+  let next = 0;
+  const schedule = () => {
+    const due = metronomeClicks(
+      beat,
+      next,
+      context.currentTime + LOOKAHEAD_SECONDS,
+    );
+    for (const click of due.clicks) metronome.click(click.at, click.accented);
+    next = due.next;
+  };
+  schedule();
+  const timer = window.setInterval(schedule, 25);
+  return { stop: () => clearInterval(timer) };
 }
 
 /** Short clicks for the metronome, always on the built-in sound so they never mix with the piece on a MIDI instrument. */

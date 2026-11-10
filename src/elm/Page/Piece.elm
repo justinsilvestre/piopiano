@@ -12,6 +12,7 @@ import Page.PieceKeys as PieceKeys exposing (WorkedOutKeys)
 import Page.PiecePlay as PiecePlay
 import Page.SectionSuggestions as SectionSuggestions exposing (Suggested)
 import Play.Engine as PlayEngine
+import Play.Timing as Timing
 import Practice.Engine as Engine exposing (Engine, Timing(..))
 import Process
 import Progress.Attempt exposing (Attempt, Mode(..))
@@ -383,13 +384,13 @@ update session msg model =
             restartIfListening session { model | hands = hands }
 
         TempoChanged tempo ->
-            restartIfListening session { model | tempoPercent = clamp 20 150 tempo }
+            restartSounds session { model | tempoPercent = clamp 20 150 tempo }
 
         LoopToggled ->
             restartIfListening session { model | loop = not model.loop }
 
         MetronomeToggled ->
-            restartIfListening session { model | metronome = not model.metronome }
+            restartSounds session { model | metronome = not model.metronome }
 
         SectionsToggled ->
             ( { model | sectionsOpen = not model.sectionsOpen }, Cmd.none, [] )
@@ -769,6 +770,18 @@ startListening session fromIndex model =
         ( { model | activity = Listening, cursor = start }, Outgoing.startPlayback session.data.settings.soundOutput model.loop schedule clicks, [] )
 
 
+{-| Has the metronome while practicing, or the playback while listening, follow a change of tempo or metronome.
+-}
+restartSounds : Session -> Model -> ( Model, Cmd Msg, List Effect )
+restartSounds session model =
+    case model.activity of
+        Practicing _ ->
+            ( model, practiceClicks session model, [] )
+
+        _ ->
+            restartIfListening session model
+
+
 restartIfListening : Session -> Model -> ( Model, Cmd Msg, List Effect )
 restartIfListening session model =
     case model.activity of
@@ -833,7 +846,20 @@ startPracticing session model =
         ( model, Cmd.none, [] )
 
     else
-        ( { model | activity = Practicing { engine = engine, startedAt = session.now, keyPresses = 0 }, cursor = cursorFor engine model.cursor, correctMidis = [], wrongMidi = Nothing }, Outgoing.stopPlayback, [] )
+        ( { model | activity = Practicing { engine = engine, startedAt = session.now, keyPresses = 0 }, cursor = cursorFor engine model.cursor, correctMidis = [], wrongMidi = Nothing }, practiceClicks session model, [] )
+
+
+{-| Starts the metronome at the practiced range's tempo when it is on, and otherwise stops any playback.
+-}
+practiceClicks : Session -> Model -> Cmd Msg
+practiceClicks session model =
+    if model.metronome then
+        Timing.beat { hands = model.hands, tempoPercent = model.tempoPercent } (activeSteps session model)
+            |> Maybe.map Outgoing.startMetronome
+            |> Maybe.withDefault Outgoing.stopPlayback
+
+    else
+        Outgoing.stopPlayback
 
 
 {-| Handles a key pressed on the instrument or the on-screen keyboard.
@@ -922,7 +948,7 @@ applyEvent session midi event model startedAt =
                     activeSteps session model |> List.reverse |> List.take 1
             in
             ( { model | activity = Summary summary durationMs, correctMidis = [], wrongMidi = Nothing }
-            , Cmd.batch [ ownSound, accompaniment session model lastPassed ]
+            , Cmd.batch [ ownSound, accompaniment session model lastPassed, Outgoing.stopPlayback ]
             , recordAttempt model summary durationMs startedAt
             )
 
