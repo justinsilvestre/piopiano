@@ -31,6 +31,8 @@ npm run dev
 
 Serves on all interfaces, so another device on the LAN can open the app at `http://<your-ip>:5173`. MIDI access in the browser needs a secure context: `localhost` works directly; for another device use HTTPS or a browser flag that treats the LAN origin as secure.
 
+In development, a **Feedback** button in the bottom-left corner sends a note together with a log of recent MIDI and bridge activity to the dev server, which saves it as `docs/feedback-<time>.tmp.md`. This is meant for testing on a device without developer tools, such as a tablet.
+
 To try the assistant against a server that does not answer the browser's CORS requests, let the development server forward to it. Put the server's address in a `.env.local` file, which is not committed:
 
 ```bash
