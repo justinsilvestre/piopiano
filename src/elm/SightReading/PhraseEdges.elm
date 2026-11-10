@@ -1,4 +1,4 @@
-module SightReading.PhraseEdges exposing (endsMidRun, endsOnPickup, leadingRest, startsOnTail)
+module SightReading.PhraseEdges exposing (endsMidRun, endsOnPickup, leadingRest, leadsOn, opensTiedIn, startsOnTail)
 
 {-| Tells whether a hand's part of an excerpt starts and ends where a phrase does:
 not after a long rest, not on the last note of the phrase before, not on the notes leading into the next phrase, and not in the middle of a run.
@@ -6,7 +6,8 @@ The steps are in time order, and a hand's notes count from where they are struck
 -}
 
 import List.Extra
-import Score.Hand exposing (Hand)
+import Score.Hand exposing (Hand(..))
+import Score.Key as Key exposing (Key)
 import Score.Measure exposing (TimeSignature)
 import Score.Step exposing (Step)
 
@@ -58,7 +59,7 @@ endsOnPickup hand steps =
     in
     case ( lastMeasure steps, lastRun strikes, List.reverse strikes ) of
         ( Just measure, Just run, last :: earlier ) ->
-            leadsOn measure last
+            isLeadIn measure last
                 && ((run.start - measure.start >= measure.length / 2 - tolerance) || List.any (\before -> before.length > last.length + tolerance) (List.take 1 earlier))
 
         _ ->
@@ -67,8 +68,8 @@ endsOnPickup hand steps =
 
 {-| Whether a strike falls in the second half of the measure, lasts up to its end, and is no longer than a beat.
 -}
-leadsOn : Span -> Strike -> Bool
-leadsOn measure strike =
+isLeadIn : Span -> Strike -> Bool
+isLeadIn measure strike =
     (strike.start - measure.start >= measure.length / 2 - tolerance)
         && (strike.end >= measure.start + measure.length - tolerance)
         && (strike.length <= beatOf strike.timeSignature + tolerance)
@@ -89,6 +90,77 @@ endsMidRun hand steps =
             False
 
 
+{-| Whether the hand's first note, in steps as the score has them, is held over from before the first step, so that the excerpt opens on the tail of the phrase before.
+-}
+opensTiedIn : Hand -> List Step -> Bool
+opensTiedIn hand steps =
+    case steps of
+        first :: _ ->
+            List.any (\note -> note.hand == hand && note.tiedFromPrevious) first.notes
+
+        [] ->
+            False
+
+
+{-| Whether the hand's part leads on into the music that follows it in the score, so that the excerpt stops where a phrase does not:
+a dynamic that sets a new loudness, or a crescendo, begins in its last measure, which marks the start of a phrase;
+its last note is tied past the end;
+or its last note, no longer than a beat, is struck after the last downbeat, lasts to the end, and is followed at once by the hand's next note,
+unless that note is the tonic of the given key, on which a phrase can end.
+-}
+leadsOn : Maybe Key -> Hand -> List Step -> List Step -> Bool
+leadsOn key hand steps following =
+    case ( lastMeasure steps, List.Extra.last (strikesOf hand steps) ) of
+        ( Just measure, Just last ) ->
+            marksDynamicIn measure steps
+                || (last.end > measure.start + measure.length + tolerance)
+                || (runsOn measure last && strikesAtStart hand following && not (isTonic key hand last))
+
+        _ ->
+            False
+
+
+marksDynamicIn : Span -> List Step -> Bool
+marksDynamicIn measure steps =
+    List.any (\step -> step.marksDynamic && step.measureStart >= measure.start - tolerance) steps
+
+
+{-| Whether a strike falls after the downbeat, lasts up to the end of the measure, and is no longer than a beat.
+-}
+runsOn : Span -> Strike -> Bool
+runsOn measure strike =
+    (strike.start > measure.start + tolerance)
+        && (strike.end >= measure.start + measure.length - tolerance)
+        && (strike.length <= beatOf strike.timeSignature + tolerance)
+
+
+strikesAtStart : Hand -> List Step -> Bool
+strikesAtStart hand following =
+    case following of
+        first :: _ ->
+            abs (first.timestamp - first.measureStart) < tolerance && List.any (\note -> note.hand == hand && not note.tiedFromPrevious) first.notes
+
+        [] ->
+            False
+
+
+{-| Whether the strike's melody note, the highest for the right hand and the lowest for the left, is the key's tonic.
+-}
+isTonic : Maybe Key -> Hand -> Strike -> Bool
+isTonic key hand strike =
+    let
+        melodyNote =
+            case hand of
+                RightHand ->
+                    List.maximum strike.midis
+
+                LeftHand ->
+                    List.minimum strike.midis
+    in
+    Maybe.map2 (\given midi -> modBy 12 midi == Key.pitchClassOf given.tonic) key melodyNote
+        |> Maybe.withDefault False
+
+
 {-| A note or chord the hand strikes, with where it starts and ends in whole notes, its length, and the measure it falls in.
 A chord lasts as long as its longest note.
 -}
@@ -98,6 +170,7 @@ type alias Strike =
     , length : Float
     , measureStart : Float
     , timeSignature : TimeSignature
+    , midis : List Int
     }
 
 
@@ -105,10 +178,13 @@ strikesOf : Hand -> List Step -> List Strike
 strikesOf hand steps =
     List.filterMap
         (\step ->
-            List.filter (\note -> note.hand == hand && not note.tiedFromPrevious) step.notes
-                |> List.map .durationWholeNotes
+            let
+                struck =
+                    List.filter (\note -> note.hand == hand && not note.tiedFromPrevious) step.notes
+            in
+            List.map .durationWholeNotes struck
                 |> List.maximum
-                |> Maybe.map (\length -> { start = step.timestamp, end = step.timestamp + length, length = length, measureStart = step.measureStart, timeSignature = step.timeSignature })
+                |> Maybe.map (\length -> { start = step.timestamp, end = step.timestamp + length, length = length, measureStart = step.measureStart, timeSignature = step.timeSignature, midis = List.map .midi struck })
         )
         steps
 

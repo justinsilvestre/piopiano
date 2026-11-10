@@ -8,11 +8,12 @@ import Dict exposing (Dict)
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
 import List.Extra
-import Score.Hand exposing (Hand(..))
+import Score.Hand as Hand exposing (Hand(..))
 import Score.Key as Key
 import Score.KeyFinding as KeyFinding
 import Score.Measure as Measure exposing (Barline(..), Measure)
 import Score.Step exposing (Note, Step)
+import SightReading.PhraseEdges as PhraseEdges
 
 
 {-| A run of written measures, identified by their position in the score from 0, inclusive.
@@ -23,6 +24,8 @@ and `notesPerMeasure` the number of notes struck per full measure.
 `closure` runs from 0 to 1 and is higher the more self-contained the run sounds.
 `crossesSection` tells that the run carries on past a double bar or repeat sign into another section,
 which makes it no excerpt for an exercise, though it still helps to grade the piece.
+`tiedIn` lists the hands whose first note is held over from the measure before, and `leadsOn` the hands whose part leads on into the music after the run,
+so that an excerpt of the run would start or stop where a phrase does not.
 -}
 type alias Segment =
     { firstMeasure : Int
@@ -34,6 +37,8 @@ type alias Segment =
     , notesPerMeasure : Float
     , closure : Float
     , crossesSection : Bool
+    , tiedIn : List Hand
+    , leadsOn : List Hand
     }
 
 
@@ -49,7 +54,19 @@ encode segment =
         , ( "notesPerMeasure", Encode.float segment.notesPerMeasure )
         , ( "closure", Encode.float segment.closure )
         , ( "crossesSection", Encode.bool segment.crossesSection )
+        , ( "tiedIn", Encode.list encodeHand segment.tiedIn )
+        , ( "leadsOn", Encode.list encodeHand segment.leadsOn )
         ]
+
+
+encodeHand : Hand -> Encode.Value
+encodeHand hand =
+    case hand of
+        RightHand ->
+            Encode.string "right"
+
+        LeftHand ->
+            Encode.string "left"
 
 
 encodeRange : Maybe ( Int, Int ) -> Encode.Value
@@ -64,7 +81,7 @@ encodeRange range =
 
 decoder : Decoder Segment
 decoder =
-    Decode.map2 (\partial crosses -> partial crosses)
+    Decode.map4 (\partial crosses tiedIn leadsOn -> partial crosses tiedIn leadsOn)
         (Decode.map8 Segment
             (Decode.field "firstMeasure" Decode.int)
             (Decode.field "lastMeasure" Decode.int)
@@ -76,6 +93,13 @@ decoder =
             (Decode.field "closure" Decode.float)
         )
         (Decode.maybe (Decode.field "crossesSection" Decode.bool) |> Decode.map (Maybe.withDefault False))
+        (handsDecoder "tiedIn")
+        (handsDecoder "leadsOn")
+
+
+handsDecoder : String -> Decoder (List Hand)
+handsDecoder field =
+    Decode.maybe (Decode.field field (Decode.list Hand.decoder)) |> Decode.map (Maybe.withDefault [])
 
 
 rangeDecoder : Decoder (Maybe ( Int, Int ))
@@ -234,7 +258,7 @@ segmentAt piece start length =
 
     else
         endStrength piece last
-            |> Maybe.map (\strength -> describe covered hasPickup (closureOf strength covered) (crossesSection piece start last))
+            |> Maybe.map (\strength -> describe covered hasPickup (closureOf strength covered) (crossesSection piece start last) |> withEdges piece last covered)
 
 
 {-| Whether every measure has notes and the time and key signatures stay the same throughout.
@@ -258,6 +282,26 @@ crossesSection piece start last =
                 Maybe.map2 isSectionBoundary (Array.get position piece.measures) (Array.get (position + 1) piece.measures)
                     |> Maybe.withDefault False
             )
+
+
+{-| Marks the hands whose part opens on a note held over from before, and those whose part leads on into the measure after the last.
+-}
+withEdges : Piece -> Int -> List Written -> Segment -> Segment
+withEdges piece last covered segment =
+    let
+        steps =
+            List.concatMap .steps covered
+
+        following =
+            Array.get (last + 1) piece.measures |> Maybe.map .steps |> Maybe.withDefault []
+
+        key =
+            KeyFinding.ofSteps steps
+    in
+    { segment
+        | tiedIn = List.filter (\hand -> PhraseEdges.opensTiedIn hand steps) [ RightHand, LeftHand ]
+        , leadsOn = List.filter (\hand -> PhraseEdges.leadsOn key hand steps following) [ RightHand, LeftHand ]
+    }
 
 
 {-| How strongly the measure at a position closes a phrase, from the strongest reason that applies, or nothing when none does.
@@ -331,6 +375,8 @@ describe covered hasPickup closure crosses =
     , notesPerMeasure = toFloat (List.length (List.concatMap struckNotes steps)) / fullMeasures covered
     , closure = closure
     , crossesSection = crosses
+    , tiedIn = []
+    , leadsOn = []
     }
 
 

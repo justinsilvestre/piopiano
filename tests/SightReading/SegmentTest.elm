@@ -2,6 +2,7 @@ module SightReading.SegmentTest exposing (suite)
 
 import Expect
 import MeasureFixtures exposing (Bar, asPickup, bar, chords, measuresOf, stepsOf, withBarline, withFifths, withRepeatEnd, withRepeatStart, withTime)
+import Score.Hand exposing (Hand(..))
 import Score.Measure exposing (Barline(..))
 import SightReading.Segment as Segment exposing (Segment)
 import Test exposing (Test, describe, test)
@@ -16,6 +17,7 @@ suite =
         , restrictionTests
         , measurementTests
         , sectionTests
+        , edgeTests
         , test "cuts a twelve-measure piece into the expected four- and eight-measure candidates" <|
             \_ ->
                 spans [ 4, 8 ] twelveMeasures
@@ -259,4 +261,28 @@ sectionTests =
                 candidatesOf [ 4 ] (pickup :: withRepeatStart running :: List.repeat 3 running)
                     |> List.map .crossesSection
                     |> Expect.equal [ False ]
+        ]
+
+
+edgeTests : Test
+edgeTests =
+    describe "marks the hands of a candidate"
+        [ test "whose last note runs on into the next measure" <|
+            \_ ->
+                candidatesOf [ 4 ] (List.repeat 8 (bar [ ( 0, [ 60 ] ), ( 1, [ 62 ] ), ( 2, [ 64 ] ), ( 3, [ 62 ] ) ]))
+                    |> List.head
+                    |> Maybe.map .leadsOn
+                    |> Expect.equal (Just [ RightHand ])
+        , test "but none at the end of the piece" <|
+            \_ ->
+                candidatesOf [ 4 ] (List.repeat 4 running)
+                    |> List.head
+                    |> Maybe.map .leadsOn
+                    |> Expect.equal (Just [])
+        , test "and none whose first note is struck" <|
+            \_ ->
+                candidatesOf [ 4 ] (List.repeat 8 running)
+                    |> List.head
+                    |> Maybe.map .tiedIn
+                    |> Expect.equal (Just [])
         ]

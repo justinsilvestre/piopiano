@@ -6,7 +6,7 @@ import MeasureFixtures exposing (Bar, chords, measuresOf, stepsOf)
 import Score.Hand exposing (Hand(..))
 import SightReading.HandMeasurement as HandMeasurement
 import SightReading.Level exposing (HandFit)
-import SightReading.Segment as Segment
+import SightReading.Segment as Segment exposing (Segment)
 import Test exposing (Test, describe, test)
 
 
@@ -47,6 +47,21 @@ suite =
             \_ ->
                 measured LeftHand (List.repeat 4 (chords [ ( ( 0, 4 ), [ 60 ], [] ) ]))
                     |> Expect.equal Nothing
+        , test "takes a part the segment marks as leading on as ending on a pickup" <|
+            \_ ->
+                measuredIn (\segment -> { segment | leadsOn = [ RightHand ] }) RightHand
+                    |> Maybe.map .endsOnPickup
+                    |> Expect.equal (Just True)
+        , test "takes a part the segment marks as tied in as starting on a tail" <|
+            \_ ->
+                measuredIn (\segment -> { segment | tiedIn = [ RightHand ] }) RightHand
+                    |> Maybe.map .startsOnTail
+                    |> Expect.equal (Just True)
+        , test "leaves a hand the segment does not mark as ending where it does" <|
+            \_ ->
+                measuredIn (\segment -> { segment | leadsOn = [ RightHand ] }) LeftHand
+                    |> Maybe.map .endsOnPickup
+                    |> Expect.equal (Just False)
         , test "decodes what it encodes" <|
             \_ ->
                 measured RightHand (List.repeat 4 tune)
@@ -72,3 +87,19 @@ measured hand bars =
     Segment.candidates [ 4 ] measures steps
         |> List.head
         |> Maybe.andThen (\segment -> HandMeasurement.measure segment Nothing hand steps)
+
+
+{-| Measures a hand of four measures of the tune after changing the segment found for them.
+-}
+measuredIn : (Segment -> Segment) -> Hand -> Maybe HandFit
+measuredIn change hand =
+    let
+        bars =
+            List.repeat 4 tune
+
+        steps =
+            stepsOf bars
+    in
+    Segment.candidates [ 4 ] (measuresOf bars) steps
+        |> List.head
+        |> Maybe.andThen (\segment -> HandMeasurement.measure (change segment) Nothing hand steps)
