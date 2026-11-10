@@ -10,7 +10,7 @@ import { extractSteps } from "./score-steps";
  * over a whole-note C4. Measure 3 begins with the lower staff back in the bass clef and has a half-note F5 with a
  * three-stroke tremolo, then A5 and C6 written as half notes that alternate in a tremolo, over a whole-note C3.
  * Measure 4 has a whole-note G4 over a whole-note G3, with the lower staff changed to the treble clef at its second beat.
- * For dynamics, the C5 has "cresc." written under it, the D5 is marked sf, a diminuendo begins at the F5, a crescendo at the A5, and the G4 is marked mf.
+ * For dynamics, the C5 has "cresc." written under it, the D5 is marked sf and the E5 mf, a diminuendo begins at the F5, a crescendo at the A5, and the G4 is marked mf again.
  */
 const PIECE = `<?xml version="1.0" encoding="UTF-8"?>
 <score-partwise version="3.1">
@@ -32,6 +32,7 @@ const PIECE = `<?xml version="1.0" encoding="UTF-8"?>
       <direction placement="below"><direction-type><dynamics><sf/></dynamics></direction-type><staff>1</staff></direction>
       ${note("D", 5, 2, "half")}
       <direction placement="above"><direction-type><words>rit.</words></direction-type><staff>1</staff></direction>
+      <direction placement="below"><direction-type><dynamics><mf/></dynamics></direction-type><staff>1</staff></direction>
       ${note("E", 5, 2, "half")}
       <backup><duration>4</duration></backup>
       ${note("C", 4, 4, "whole", { staff: 2 })}
@@ -132,7 +133,7 @@ describe("extractSteps", () => {
 
   describe("for dynamics", () => {
     it("marks a step where a dynamic sets a new loudness", async () => {
-      expect((await stepWith(67))?.marksDynamic).toBe(true);
+      expect((await stepWith(76))?.marksDynamic).toBe(true);
     });
 
     it("marks a step where a crescendo begins", async () => {
@@ -145,6 +146,10 @@ describe("extractSteps", () => {
 
     it("leaves a step where a diminuendo begins unmarked", async () => {
       expect((await stepWith(77))?.marksDynamic).toBe(false);
+    });
+
+    it("leaves a step where the same loudness is marked again unmarked", async () => {
+      expect((await stepWith(67))?.marksDynamic).toBe(false);
     });
 
     it("leaves a step with an accent such as sf unmarked", async () => {
