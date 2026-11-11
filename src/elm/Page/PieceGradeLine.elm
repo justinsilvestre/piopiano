@@ -6,6 +6,7 @@ module Page.PieceGradeLine exposing (view)
 import Dict
 import Html exposing (Html)
 import Html.Attributes as Attr
+import Score.Key as Key
 import Score.Measure exposing (Measure)
 import Session exposing (Session)
 import SightReading.Pattern as Pattern
@@ -80,8 +81,8 @@ reasonText reason =
         LargeChords ->
             Just "large chords"
 
-        ManySharpsOrFlats ->
-            Just "many sharps or flats"
+        InKey ( fifths, mode ) ->
+            Just ("the key of " ++ Key.name (Key.fromSignature mode fifths))
 
         UnusualTimeSignature ->
             Just "an unusual time signature"

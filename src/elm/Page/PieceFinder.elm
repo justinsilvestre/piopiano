@@ -104,7 +104,7 @@ composerChoices composers =
 
 gradeChoices : List ( String, Maybe Int )
 gradeChoices =
-    ( "All grades", Nothing ) :: List.map (\grade -> ( PieceGrade.label grade, Just grade )) (List.range 1 PieceGrade.beyond)
+    ( "All grades", Nothing ) :: List.map (\grade -> ( PieceGrade.label grade, Just grade )) (List.range 0 PieceGrade.beyond)
 
 
 harderPassagesCheckbox : Criteria -> Html Msg

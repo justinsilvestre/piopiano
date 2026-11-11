@@ -1,18 +1,19 @@
 module SightReading.PieceGrade exposing (HarderPassage, PieceGrade, beyond, decoder, encode, label, ofAnalysis)
 
-{-| How hard a whole piece is to learn, as a grade from 1 to 8 like the ABRSM repertoire grades,
+{-| How hard a whole piece is to learn, as a grade from Initial to Grade 8 like the ABRSM repertoire grades,
 together with the passage much harder than the rest, if it has one.
 -}
 
 import Dict exposing (Dict)
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
+import List.Extra
 import SightReading.Analysis exposing (Analysis, Candidate)
 import SightReading.Pattern as Pattern
 import SightReading.PieceGradeTable as Table exposing (Reason(..))
 
 
-{-| `grade` is the grade of most of the piece's measures, from 1 to 8, or `beyond` when it is beyond Grade 8.
+{-| `grade` is the grade of most of the piece's measures: 0 for Initial, 1 to 8 for Grades 1 to 8, or `beyond` when it is beyond Grade 8.
 -}
 type alias PieceGrade =
     { grade : Int
@@ -38,10 +39,15 @@ beyond =
     Table.beyond
 
 
+{-| A grade's name, such as "Initial", "Grade 3", or "Beyond Grade 8".
+-}
 label : Int -> String
 label grade =
     if grade >= beyond then
         "Beyond Grade 8"
+
+    else if grade <= 0 then
+        "Initial"
 
     else
         "Grade " ++ String.fromInt grade
@@ -157,13 +163,37 @@ passageOf typical run =
     , reasons =
         List.filter (\pattern -> List.member (PatternReason pattern.id) raising) Pattern.catalog
             |> List.map (.id >> PatternReason)
-            |> (\patterns -> patterns ++ List.filter (\reason -> List.member reason raising) measurementReasons)
+            |> (\patterns -> patterns ++ (List.filter (not << isPatternReason) raising |> List.Extra.uniqueBy Table.reasonId |> List.sortBy measurementRank))
     }
 
 
-measurementReasons : List Reason
-measurementReasons =
-    [ FastNotes, WideLeaps, LargeChords, ManySharpsOrFlats, UnusualTimeSignature ]
+isPatternReason : Reason -> Bool
+isPatternReason reason =
+    case reason of
+        PatternReason _ ->
+            True
+
+        _ ->
+            False
+
+
+measurementRank : Reason -> Int
+measurementRank reason =
+    case reason of
+        FastNotes ->
+            0
+
+        WideLeaps ->
+            1
+
+        LargeChords ->
+            2
+
+        InKey _ ->
+            3
+
+        _ ->
+            4
 
 
 
