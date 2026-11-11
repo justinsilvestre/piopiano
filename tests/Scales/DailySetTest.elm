@@ -6,6 +6,7 @@ import Scales.Attempt as Attempt exposing (Attempt)
 import Scales.AttemptFixtures exposing (attempt, scaleC, scaleD, scaleE, scaleF)
 import Scales.DailySet as DailySet
 import Scales.Item exposing (Item)
+import Scales.Requirements as Requirements
 import Test exposing (Test, describe, test)
 import Time
 
@@ -65,6 +66,12 @@ suite =
                 \_ -> setOf 1 [ scaleC, scaleD ] [] |> Expect.equal [ scaleC ]
             , test "holds each item once" <|
                 \_ -> setOf 3 [ scaleC, scaleD ] [] |> Expect.equal [ scaleC, scaleD ]
+            , test "starts at Level 8 with its first three items" <|
+                \_ -> setOf 3 levelEight [] |> Expect.equal (List.take 3 levelEight)
+            , test "introduces the next item of Level 8 once one of the first is played well" <|
+                \_ ->
+                    setOf 3 levelEight (List.concatMap (\item -> playedWell item 9) (List.take 1 levelEight) ++ List.map (\item -> played item 9 0.5) (List.take 1 (List.drop 1 levelEight)))
+                        |> Expect.equal (List.take 3 (List.drop 1 levelEight))
             , test "is not changed by attempts made today" <|
                 \_ ->
                     setOf 3 [ scaleC, scaleD, scaleE, scaleF ] [ played scaleC 5 0.5, played scaleF 10 0.5, played scaleC 10 0.95 ]
@@ -81,6 +88,11 @@ suite =
                 \_ -> remainingWith [ played scaleC 9 0.5 ] |> Expect.equal (DailySet.forToday Time.utc now scales [ played scaleC 9 0.5 ])
             ]
         ]
+
+
+levelEight : List Item
+levelEight =
+    Requirements.forLevel 8
 
 
 scales : Scales
