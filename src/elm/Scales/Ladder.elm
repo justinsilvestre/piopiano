@@ -148,7 +148,7 @@ diminishedNote start rung =
                 Pitch.midi first + 3 * rung
 
             stacked =
-                Pitch.spelled (Pitch.staffPosition first + 2 * rung) midiNumber
+                Pitch.spelled (Pitch.staffPosition first + 7 * Pitch.floorDiv rung 4 + 2 * modBy 4 rung) midiNumber
         in
         if isPlain stacked.spelling then
             stacked

@@ -7,6 +7,8 @@ import Scales.AttemptFixtures exposing (arpeggio, chromatic, scaleC, scaleD)
 import Scales.Check as Check
 import Scales.Item as Item exposing (Item)
 import Scales.Kind as Kind
+import Scales.Level as Level
+import Scales.Requirements as Requirements
 import Test exposing (Test, describe, fuzz, test)
 
 
@@ -61,4 +63,16 @@ suite =
             \_ -> pickedFrom 1 [] |> Expect.equal []
         , test "gives the same picks for the same seed" <|
             \_ -> pickedFrom 7 items |> Expect.equal (pickedFrom 7 items)
+        , describe "with the items of every level"
+            [ fuzz Fuzz.int "picks items that cover every kind of the level" <|
+                \seedValue ->
+                    Level.all
+                        |> List.filter (\level -> distinctCount (kindIds (pickedFrom seedValue (Requirements.forLevel level))) /= distinctCount (kindIds (Requirements.forLevel level)))
+                        |> Expect.equal []
+            , fuzz Fuzz.int "picks at most one item for each kind of the level" <|
+                \seedValue ->
+                    Level.all
+                        |> List.filter (\level -> List.length (pickedFrom seedValue (Requirements.forLevel level)) > distinctCount (kindIds (Requirements.forLevel level)))
+                        |> Expect.equal []
+            ]
         ]

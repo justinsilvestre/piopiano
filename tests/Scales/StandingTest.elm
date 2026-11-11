@@ -1,9 +1,12 @@
 module Scales.StandingTest exposing (suite)
 
 import Expect
+import Random
 import Scales.Attempt as Attempt exposing (Attempt)
 import Scales.AttemptFixtures exposing (attempt, scaleC, scaleD, scaleE)
-import Scales.Item as Item
+import Scales.Check as Check
+import Scales.Item as Item exposing (Item)
+import Scales.Requirements as Requirements
 import Scales.Standing as Standing exposing (Standing(..))
 import Test exposing (Test, describe, test)
 
@@ -112,8 +115,38 @@ suite =
                         |> Expect.equal [ Item.id scaleD ]
             , test "lists no item when all reach the pass mark" <|
                 \_ -> Standing.checkVerdict [ attempt Attempt.LevelCheck scaleC 1 0.85 ] |> .fellShort |> Expect.equal []
+            , describe "for the check chosen from Level 8"
+                [ test "passes when every pick is played well" <|
+                    \_ -> Standing.checkVerdict (checkAttempts (always 0.95)) |> .passed |> Expect.equal True
+                , test "lists the one pick played poorly" <|
+                    \_ ->
+                        Standing.checkVerdict
+                            (checkAttempts
+                                (\index ->
+                                    if index == 2 then
+                                        0.5
+
+                                    else
+                                        0.95
+                                )
+                            )
+                            |> .fellShort
+                            |> Expect.equal (List.map Item.id (List.take 1 (List.drop 2 levelEightPicks)))
+                ]
             ]
         ]
+
+
+levelEightPicks : List Item
+levelEightPicks =
+    Check.choose (Random.initialSeed 42) (Requirements.forLevel 8) |> Tuple.first
+
+
+{-| A level check attempt of each Level 8 pick, with the notes score given for its position.
+-}
+checkAttempts : (Int -> Float) -> List Attempt
+checkAttempts notesAt =
+    List.indexedMap (\index pick -> attempt Attempt.LevelCheck pick (index * 1000) (notesAt index)) levelEightPicks
 
 
 withTiming : Maybe Float -> Attempt -> Attempt

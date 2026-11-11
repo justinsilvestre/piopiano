@@ -38,6 +38,8 @@ import Page.PieceView
 import Page.Scales
 import Page.ScalesExercise
 import Page.ScalesExerciseView
+import Page.ScalesSamples
+import Page.ScalesSamplesView
 import Page.ScalesView
 import Page.Settings
 import Page.SightReading
@@ -113,6 +115,7 @@ type alias Model =
     , exercise : Maybe Page.Exercise.Model
     , exerciseSamples : Page.ExerciseSamples.Model
     , scales : Page.Scales.Model
+    , scalesSamples : Page.ScalesSamples.Model
     , scalesExercise : Maybe Page.ScalesExercise.Model
     , analysing : List Indexing.Indexing
     }
@@ -134,6 +137,7 @@ type Msg
     | ExerciseMsg Page.Exercise.Msg
     | ExerciseSamplesMsg Page.ExerciseSamples.Msg
     | ScalesMsg Page.Scales.Msg
+    | ScalesSamplesMsg Page.ScalesSamples.Msg
     | ScalesExerciseMsg Page.ScalesExercise.Msg
     | AnalysisContinued
 
@@ -174,6 +178,7 @@ init flags url key =
       , exercise = Nothing
       , exerciseSamples = Page.ExerciseSamples.init
       , scales = Page.Scales.init
+      , scalesSamples = Page.ScalesSamples.init
       , scalesExercise = Nothing
       , analysing = []
       }
@@ -304,6 +309,9 @@ update msg model =
                     Page.Scales.update model.session scalesMsg model.scales
             in
             List.foldl applyScalesEffect ( { model | scales = scales }, Cmd.map ScalesMsg cmd ) effects
+
+        ScalesSamplesMsg samplesMsg ->
+            ( { model | scalesSamples = Page.ScalesSamples.update samplesMsg model.scalesSamples }, Cmd.none )
 
         ScalesExerciseMsg exerciseMsg ->
             withScalesExercise (Page.ScalesExercise.update model.session exerciseMsg) model
@@ -1395,7 +1403,7 @@ page model =
             Html.map ExerciseSamplesMsg (Page.ExerciseSamplesView.view model.session model.exerciseSamples)
 
         ( ScalesRoute, _ ) ->
-            Html.map ScalesMsg (Page.ScalesView.view model.session model.instrumentBadge model.scales)
+            Html.map ScalesMsg (Page.ScalesView.view model.session model.instrumentBadge)
 
         ( ScalesExerciseRoute _, _ ) ->
             model.scalesExercise |> Maybe.map (Page.ScalesExerciseView.view model.session >> Html.map ScalesExerciseMsg) |> Maybe.withDefault (Html.text "")
@@ -1404,7 +1412,7 @@ page model =
             Html.map PieceMsg (Page.PieceView.view model.session model.instrumentBadge pieceModel)
 
         ( ScalesSamplesRoute, _ ) ->
-            Html.main_ [ Attr.class "page" ] [ Html.p [] [ Html.text "Every scale and arpeggio of every level will be shown here." ] ]
+            Html.map ScalesSamplesMsg (Page.ScalesSamplesView.view model.scalesSamples)
 
         _ ->
             Html.main_ [ Attr.class "page" ]
