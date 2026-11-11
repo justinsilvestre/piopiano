@@ -403,6 +403,58 @@ initialTests =
                 in
                 Level.bounds 0
                     |> Expect.equal { levelOne | keys = (Level.bounds 0).keys, timeSignatures = (Level.bounds 0).timeSignatures, needsKeyNotePosition = True }
+        , test "bounds keep Level 1's span" <|
+            \_ -> (Level.bounds 0).maxSpan |> Expect.equal 7
+        , test "bounds keep Level 1's leap" <|
+            \_ -> (Level.bounds 0).maxLeap |> Expect.equal 7
+        , test "bounds allow no leger lines" <|
+            \_ -> (Level.bounds 0).maxLegerLines |> Expect.equal 0
+        , test "bounds keep Level 1's speed" <|
+            \_ -> (Level.bounds 0).maxNotesPerSecond |> Expect.within (Expect.Absolute 1.0e-9) 3
+        , test "bounds keep Level 1's busiest stretch" <|
+            \_ -> (Level.bounds 0).maxPeakPerSecond |> Expect.within (Expect.Absolute 1.0e-9) 4
+        , test "bounds keep Level 1's busiest stretch for both hands" <|
+            \_ -> (Level.bounds 0).maxPeakBothHandsPerSecond |> Expect.within (Expect.Absolute 1.0e-9) 4.5
+        , test "bounds keep Level 1's tempo band" <|
+            \_ -> (Level.bounds 0).tempoBand |> Expect.equal ( 60, 72 )
+        , test "bounds keep Level 1's timing tolerance" <|
+            \_ -> (Level.bounds 0).timingToleranceBeats |> Expect.within (Expect.Absolute 1.0e-9) 0.5
+        , test "bounds keep Level 1's look time" <|
+            \_ -> (Level.bounds 0).lookTimeSeconds |> Expect.equal 30
+        , test "bounds keep eighth notes as the shortest value" <|
+            \_ -> (Level.bounds 0).shortestValue |> Expect.within (Expect.Absolute 1.0e-9) 0.125
+        , test "bounds allow one note at a time in each hand" <|
+            \_ -> (Level.bounds 0).maxNotesPerHand |> Expect.equal 1
+        , test "bounds ask for usual clefs, plain hands, and a varied melody" <|
+            \_ -> [ (Level.bounds 0).needsUsualClefs, (Level.bounds 0).needsPlainHands, (Level.bounds 0).needsVariedMelody ] |> Expect.equal [ True, True, True ]
+        , test "bounds allow only 2/4 and 4/4" <|
+            \_ -> (Level.bounds 0).timeSignatures |> Expect.equal [ { beats = 2, beatType = 4 }, { beats = 4, beatType = 4 } ]
+        , test "bounds take four or eight measures" <|
+            \_ -> (Level.bounds 0).lengths |> Expect.equal [ 4, 8 ]
+        , test "newKeys gives C major and D minor" <|
+            \_ -> Level.newKeys 0 |> Expect.equal [ ( 0, Major ), ( -1, Minor ) ]
+        , test "newKeys at Level 1 gives G and F major and A minor" <|
+            \_ -> Level.newKeys 1 |> Expect.equal [ ( 1, Major ), ( -1, Major ), ( 0, Minor ) ]
+        , test "fits refuses a hand that reaches the sixth above the key note" <|
+            \_ ->
+                Level.fits 0 [] { inC | ranges = [ ( 60, 69 ) ] }
+                    |> Expect.equal False
+        , test "fits refuses music when one of two hands leaves the position" <|
+            \_ ->
+                Level.fits 0 [] { inC | hands = [ tune, tune ], ranges = [ ( 60, 67 ), ( 52, 59 ) ] }
+                    |> Expect.equal False
+        , test "fits takes two hands each in the position, an octave or more apart" <|
+            \_ ->
+                Level.fits 0 [] { inC | hands = [ tune, tune ], ranges = [ ( 60, 67 ), ( 48, 55 ) ] }
+                    |> Expect.equal True
+        , test "fits refuses D minor music in C major's position" <|
+            \_ ->
+                Level.fits 0 [] { inC | fifths = -1, mode = Just Minor, ranges = [ ( 60, 67 ) ] }
+                    |> Expect.equal False
+        , test "fits refuses A minor" <|
+            \_ ->
+                Level.fits 0 [] { inC | mode = Just Minor, ranges = [ ( 57, 64 ) ] }
+                    |> Expect.equal False
         , test "bounds do not ask for the key-note position at Level 1" <|
             \_ ->
                 (Level.bounds 1).needsKeyNotePosition
