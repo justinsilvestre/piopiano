@@ -144,7 +144,7 @@ A piece is easier to learn than to read at sight, so music whose grade as a piec
 -}
 isWithinGrade : Int -> Candidate -> Bool
 isWithinGrade level candidate =
-    PieceGradeTable.ofCandidate candidate <= max 1 level
+    PieceGradeTable.ofCandidate candidate <= level
 
 
 fifthsAfter : Candidate -> Fitted -> Int

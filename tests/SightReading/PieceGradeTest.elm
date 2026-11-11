@@ -3,6 +3,7 @@ module SightReading.PieceGradeTest exposing (suite)
 import Expect
 import Fixtures
 import Json.Decode as Decode
+import Score.KeySignature exposing (Mode(..))
 import SightReading.Analysis exposing (Analysis, Candidate, noVariants)
 import SightReading.PieceGrade as PieceGrade exposing (PieceGrade)
 import SightReading.PieceGradeTable exposing (Reason(..))
@@ -94,14 +95,18 @@ suite =
                 \_ ->
                     gradeOf (analysisOf [])
                         |> Expect.equal Nothing
-            , test "gives Grade 1 to a piece with only Grade 1 patterns" <|
+            , test "gives Initial to a piece with only patterns of the Initial level" <|
                 \_ ->
                     gradeOf (tenMeasures [] "quarter-notes")
+                        |> Expect.equal (Just 0)
+            , test "gives Grade 1 to a piece with a Grade 1 pattern in every measure" <|
+                \_ ->
+                    gradeOf (tenMeasures (List.range 0 9) "outside-five-finger-position")
                         |> Expect.equal (Just 1)
             , test "is not raised by harder measures making up a fifth of the piece" <|
                 \_ ->
                     gradeOf (tenMeasures [ 3, 8 ] "triplets")
-                        |> Expect.equal (Just 1)
+                        |> Expect.equal (Just 0)
             , test "is raised by harder measures making up more than a fifth of the piece" <|
                 \_ ->
                     gradeOf (tenMeasures [ 2, 3, 8 ] "triplets")
@@ -109,24 +114,24 @@ suite =
             , test "takes each measure's grade from the shortest candidates that contain it" <|
                 \_ ->
                     gradeOf (analysisOf [ candidate 0 7 [ "triplets" ], candidate 0 3 [ "quarter-notes" ], candidate 4 7 [ "quarter-notes" ] ])
-                        |> Expect.equal (Just 1)
+                        |> Expect.equal (Just 0)
             , test "takes the lowest grade among the shortest candidates that contain a measure" <|
                 \_ ->
                     gradeOf (analysisOf [ candidate 0 3 [ "triplets" ], candidate 0 3 [ "quarter-notes" ] ])
-                        |> Expect.equal (Just 1)
+                        |> Expect.equal (Just 0)
             , test "measures leaps as written, holding a note tied in at a candidate's start" <|
                 \_ ->
                     gradeOf (tiedInEveryMeasure 34 4)
-                        |> Expect.equal (Just 1)
+                        |> Expect.equal (Just 0)
             , test "measures speed as written, holding a note tied in at a candidate's start" <|
                 \_ ->
                     gradeOf (tiedInEveryMeasure 2 64)
-                        |> Expect.equal (Just 1)
+                        |> Expect.equal (Just 0)
             ]
         , describe "ofAnalysis, for a harder passage,"
             [ test "finds no passage only one grade above the piece's grade" <|
                 \_ ->
-                    passageOf (tenMeasures [ 6, 7 ] "sixteenth-notes")
+                    passageOf (tenMeasures [ 6, 7 ] "outside-five-finger-position")
                         |> Expect.equal Nothing
             , test "gives the first and last measures of a passage two grades above" <|
                 \_ ->
@@ -175,6 +180,22 @@ suite =
                         |> passageOf
                         |> Maybe.map .reasons
                         |> Expect.equal (Just [ WideLeaps ])
+            , test "names the key after the patterns when the key raises the passage" <|
+                \_ ->
+                    List.range 0 9
+                        |> List.map (\measure -> candidate measure measure [ "quarter-notes" ])
+                        |> List.map
+                            (\each ->
+                                if each.segment.firstMeasure >= 8 then
+                                    { each | fifths = -3, patternIds = [ "quarter-notes", "sixteenth-notes" ] }
+
+                                else
+                                    each
+                            )
+                        |> analysisOf
+                        |> passageOf
+                        |> Maybe.map .reasons
+                        |> Expect.equal (Just [ PatternReason "sixteenth-notes", InKey ( -3, Major ) ])
             , test "keeps measures apart as separate passages" <|
                 \_ ->
                     passageOf (tenMeasures [ 2, 6 ] "octave-sign")
@@ -192,6 +213,10 @@ suite =
                 \_ ->
                     PieceGrade.label 3
                         |> Expect.equal "Grade 3"
+            , test "names the grade below the first" <|
+                \_ ->
+                    PieceGrade.label 0
+                        |> Expect.equal "Initial"
             , test "names the grade beyond the eighth" <|
                 \_ ->
                     PieceGrade.label PieceGrade.beyond
@@ -202,6 +227,18 @@ suite =
                 \_ ->
                     roundTrip { grade = 3, harderPassage = Nothing }
                         |> Expect.equal (Ok (Just { grade = 3, harderPassage = Nothing }))
+            , test "give back the Initial grade" <|
+                \_ ->
+                    roundTrip { grade = 0, harderPassage = Nothing }
+                        |> Expect.equal (Ok (Just { grade = 0, harderPassage = Nothing }))
+            , test "give back a passage raised by its key" <|
+                \_ ->
+                    let
+                        pieceGrade =
+                            { grade = 0, harderPassage = Just { grade = 3, firstMeasure = 8, lastMeasure = 9, reasons = [ InKey ( -3, Minor ), InKey ( 4, Major ) ] } }
+                    in
+                    roundTrip pieceGrade
+                        |> Expect.equal (Ok (Just pieceGrade))
             , test "give back a grade with a harder passage" <|
                 \_ ->
                     let

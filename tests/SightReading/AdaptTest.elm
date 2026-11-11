@@ -76,6 +76,15 @@ suite =
                 \_ -> Expect.equal (Just []) (Adapt.toLevel 0 (withRightRange ( 60, 67 ) (candidateIn 0 (Just Major))) |> Maybe.map .adaptations)
             , test "transposes a G major excerpt from its key note into C major" <|
                 \_ -> Expect.equal (Just [ 0 ]) (Adapt.toLevel 0 (withRightRange ( 67, 74 ) (candidateIn 1 (Just Major))) |> Maybe.map targetFifths)
+            , test "keeps a D minor excerpt with staccato and whole-measure rests as written" <|
+                \_ ->
+                    let
+                        inDMinor =
+                            withRightRange ( 62, 69 ) (candidateIn -1 (Just Minor))
+                    in
+                    Adapt.toLevel 0 { inDMinor | patternIds = inDMinor.patternIds ++ [ "staccato", "whole-measure-rests" ], tempoBpm = 72 }
+                        |> Maybe.map .adaptations
+                        |> Expect.equal (Just [])
             , test "refuses an excerpt that leaves the key-note position" <|
                 \_ -> Expect.equal Nothing (Adapt.toLevel 0 (withRightRange ( 62, 69 ) (candidateIn 0 (Just Major))))
             , test "refuses an excerpt whose key is not found" <|

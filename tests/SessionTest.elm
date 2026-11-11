@@ -98,7 +98,7 @@ pieceGradesSuite =
             \_ ->
                 Session.putDeviceAnalysis (analysisIn 0 "own") empty
                     |> gradeOf "own"
-                    |> Expect.equal (Just 1)
+                    |> Expect.equal (Just 0)
         , test "gives no grade once a piece's analysis is removed" <|
             \_ ->
                 Session.putDeviceAnalysis (analysisIn 0 "own") empty
@@ -118,7 +118,7 @@ pieceGradesSuite =
             \_ ->
                 Session.putDeviceAnalysis (analysisIn 0 "minuet") empty
                     |> gradeOf "minuet"
-                    |> Expect.equal (Just 1)
+                    |> Expect.equal (Just 0)
         , test "forgets the device's grades when its analyses are replaced" <|
             \_ ->
                 Session.putDeviceAnalysis (analysisIn 0 "own") empty
