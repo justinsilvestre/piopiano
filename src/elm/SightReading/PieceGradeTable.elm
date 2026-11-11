@@ -58,10 +58,10 @@ demands candidate =
         :: ( FastNotes, ofSpeed candidate )
         :: ( WideLeaps, ofLeap candidate.segment.longestLeap )
         :: List.filterMap identity
-            [ Maybe.map (Tuple.pair ManySharpsOrFlats) (ofUnlistedKey candidate.fifths)
+            [ Just ( ManySharpsOrFlats, ofKeySignature candidate.fifths )
             , Maybe.map (Tuple.pair UnusualTimeSignature) (ofUnlistedTime candidate.timeSignature)
             ]
-        ++ List.map (\id -> ( PatternReason id, ofPattern id )) candidate.patternIds
+        ++ List.map (\id -> ( PatternReason id, ofPattern id )) (List.filter (\id -> Pattern.keyOfPattern id == Nothing) candidate.patternIds)
 
 
 {-| A reason as stored: a pattern's id, or the name of a measurement.
@@ -122,16 +122,12 @@ gradesById =
     Dict.fromList (List.map (\entry -> ( entry.patternId, entry.grade )) entries)
 
 
-{-| A key signature with more sharps or flats than the catalog's key patterns cover: six counts for Grade 7, and seven for Grade 8.
+{-| A key signature, by its number of sharps or flats: up to one counts for Grade 1, two for Grade 2, three for Grade 3,
+four for Grade 5, and five for Grade 6, since keys with many sharps or flats belong mainly to advanced pieces; six counts for Grade 7, and seven for Grade 8.
 -}
-ofUnlistedKey : Int -> Maybe Int
-ofUnlistedKey fifths =
-    case Pattern.keySignaturePatternId fifths of
-        Just _ ->
-            Nothing
-
-        Nothing ->
-            Just (min beyond (abs fifths + 1))
+ofKeySignature : Int -> Int
+ofKeySignature fifths =
+    gradeWithin [ 1, 2, 3, 3, 4, 5, 6 ] (abs fifths)
 
 
 {-| A time signature the catalog has no pattern for. Two, three, four, or six beats, as in 2/2, 3/2, or 6/4, are as common as 4/4 in early pieces; other numbers of beats count like five beats.
@@ -208,14 +204,10 @@ type alias Entry =
 entries : List Entry
 entries =
     asAtLevel
-        ++ [ { patternId = "key-two-sharps", grade = 2, reason = "" }
-           , { patternId = "key-two-flats", grade = 2, reason = "" }
-           , { patternId = "whole-notes", grade = 1, reason = playedInFirstPieces }
+        ++ [ { patternId = "whole-notes", grade = 1, reason = playedInFirstPieces }
            , { patternId = "dotted-quarter-eighth", grade = 1, reason = playedInFirstPieces }
            , { patternId = "ties", grade = 1, reason = playedInFirstPieces }
            , { patternId = "hands-together", grade = 1, reason = "Pieces at Grade 1 are already written for both hands together." }
-           , { patternId = "key-three-sharps", grade = 3, reason = "" }
-           , { patternId = "key-three-flats", grade = 3, reason = "" }
            , { patternId = "time-3-8", grade = 1, reason = compoundTime }
            , { patternId = "dotted-eighth-sixteenth", grade = 2, reason = shortGroups }
            , { patternId = "sixteenth-notes", grade = 2, reason = shortGroups }
@@ -231,8 +223,6 @@ entries =
            , { patternId = "time-6-8", grade = 1, reason = compoundTime }
            , { patternId = "four-part-chords", grade = 2, reason = "Four notes shared between the hands appear in Grade 2 pieces." }
            , { patternId = "syncopation", grade = 2, reason = "Simple syncopations appear in Grade 2 pieces." }
-           , { patternId = "key-four-sharps", grade = 5, reason = "" }
-           , { patternId = "key-four-flats", grade = 5, reason = "" }
            , { patternId = "triplets", grade = 3, reason = "Triplets appear in Grade 3 pieces." }
            , { patternId = "clef-changes", grade = 2, reason = "A hand moving into the other clef is common in Grade 2 pieces." }
            , { patternId = "double-notes", grade = 5, reason = "Running thirds and sixths in one hand appear from about Grade 5." }
@@ -246,18 +236,18 @@ entries =
            , { patternId = "three-part-chords", grade = 2, reason = "Three-note chords, as in the left hand of The Happy Farmer, are common in Grade 2 and 3 pieces; sight-reading leaves them to the last level only because they are slow to read." }
            , { patternId = "spread-chords", grade = 3, reason = "Spread chords appear in Grade 3 pieces." }
            , { patternId = "ornaments", grade = 2, reason = "Simple trills, mordents, and grace notes are common in Baroque and Classical pieces from Grade 2." }
-           , { patternId = "key-five-sharps", grade = 6, reason = "Keys with five sharps or flats belong mainly to advanced pieces." }
-           , { patternId = "key-five-flats", grade = 6, reason = "Keys with five sharps or flats belong mainly to advanced pieces." }
            , { patternId = "time-12-8", grade = 3, reason = "12/8 is compound time like 6/8, with twice the beats; it appears in Grade 3 pieces." }
            , { patternId = "thirty-second-notes", grade = 3, reason = "Thirty-second notes appear in slow movements from about Grade 3; fast runs count through the number of notes a second." }
            ]
 
 
 {-| The patterns of the Initial level and Level 1, which count for Grade 1 in pieces as in sight-reading.
+Key patterns have no entry, since a key counts for a grade through its key signature.
 -}
 asAtLevel : List Entry
 asAtLevel =
-    List.map (\pattern -> { patternId = pattern.id, grade = 1, reason = "" }) (Pattern.forLevel 0 ++ Pattern.forLevel 1)
+    List.filter (\pattern -> Pattern.keyOfPattern pattern.id == Nothing) (Pattern.forLevel 0 ++ Pattern.forLevel 1)
+        |> List.map (\pattern -> { patternId = pattern.id, grade = 1, reason = "" })
 
 
 playedInFirstPieces : String

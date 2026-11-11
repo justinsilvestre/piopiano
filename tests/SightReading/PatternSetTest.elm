@@ -25,9 +25,9 @@ suite =
                     |> Expect.atMost PatternSet.capacity
         , test "gives back its ids in catalog order" <|
             \_ ->
-                PatternSet.fromIds [ "time-4-4", "key-no-sharps-or-flats" ]
+                PatternSet.fromIds [ "time-4-4", "key-c-major" ]
                     |> PatternSet.toIds
-                    |> Expect.equal [ "key-no-sharps-or-flats", "time-4-4" ]
+                    |> Expect.equal [ "key-c-major", "time-4-4" ]
         , test "leaves out ids that are not in the catalog" <|
             \_ ->
                 PatternSet.fromIds [ "no-such-pattern" ]

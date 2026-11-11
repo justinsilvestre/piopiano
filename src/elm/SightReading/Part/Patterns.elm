@@ -9,6 +9,7 @@ import Bitwise
 import List.Extra
 import Score.Hand exposing (Hand(..))
 import Score.Key exposing (Key)
+import Score.KeySignature exposing (Mode)
 import Score.Step exposing (Step)
 import SightReading.Detect as Detect exposing (Struck)
 import SightReading.DetectPitch as DetectPitch
@@ -322,6 +323,12 @@ present key hands run =
 
         combined =
             { key = key
+            , excerptKey =
+                if List.any (.latestStruck >> (/=) Nothing) sides then
+                    Pattern.keyOfExcerpt (List.filterMap identity [ Maybe.andThen .first run.first ]) key
+
+                else
+                    Nothing
             , run = run
             , isBothHands = List.length hands == 2
             , sides = sides
@@ -361,11 +368,13 @@ sideRunIn hand run =
             run.left
 
 
-{-| The run and, for the hands looked at: whether both are, what is found for each, its strikes one after another, its share of the first measure,
+{-| The key found from the notes of the hands looked at, and the excerpt's key, as `SightReading.Pattern.keyOfExcerpt` gives it, when those hands strike any notes;
+the run and, for the hands looked at: whether both are, what is found for each, its strikes one after another, its share of the first measure,
 and the bits of all their struck notes.
 -}
 type alias Combined =
     { key : Maybe Key
+    , excerptKey : Maybe ( Int, Mode )
     , run : Run
     , isBothHands : Bool
     , sides : List SideRun
@@ -421,6 +430,9 @@ find combined counts id detector =
 
         EachStruckInKey isCovered ->
             ( List.any (.accidentals >> List.any (List.any (isCovered combined.key))) combined.sides, counts )
+
+        InKey key ->
+            ( combined.excerptKey == Just key, counts )
 
         AfterRests _ ->
             ( List.any (HandPatterns.hasRestBefore counts.rests) combined.hands, { counts | rests = counts.rests + 1 } )

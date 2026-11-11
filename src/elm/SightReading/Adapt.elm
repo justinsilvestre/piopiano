@@ -226,6 +226,9 @@ transposeTo adapted target =
         semitones =
             semitonesBetween candidate.fifths target
 
+        mode =
+            Maybe.map .mode candidate.key
+
         segment =
             candidate.segment
 
@@ -238,8 +241,8 @@ transposeTo adapted target =
     { candidate =
         { candidate
             | fifths = target
-            , patternIds = withKeyPattern target candidate.patternIds
-            , handPatternIds = Maybe.map (\ids -> { right = withKeyPattern target ids.right, left = withKeyPattern target ids.left }) candidate.handPatternIds
+            , patternIds = withKeyPattern target mode candidate.patternIds
+            , handPatternIds = Maybe.map (\ids -> { right = withKeyPattern target mode ids.right, left = withKeyPattern target mode ids.left }) candidate.handPatternIds
             , segment = { segment | rightRange = rightRange, leftRange = leftRange }
             , rightHand = Maybe.map (withLegerLinesIn RightHand rightRange) candidate.rightHand
             , leftHand = Maybe.map (withLegerLinesIn LeftHand leftRange) candidate.leftHand
@@ -278,16 +281,17 @@ semitonesBetween from to =
         upward
 
 
-{-| Replaces the key-signature pattern among the ids with the one for the given signature.
+{-| Replaces the key pattern among the ids with that of the key with the given signature, in the mode of the key pattern it replaces.
+Ids without a key pattern, such as those of a hand whose own key is not in the catalog, take the given mode, if any.
 -}
-withKeyPattern : Int -> List String -> List String
-withKeyPattern fifths ids =
-    List.filter (\id -> not (List.member id keySignaturePatterns)) ids ++ List.filterMap identity [ Pattern.keySignaturePatternId fifths ]
-
-
-keySignaturePatterns : List String
-keySignaturePatterns =
-    List.range -7 7 |> List.filterMap Pattern.keySignaturePatternId
+withKeyPattern : Int -> Maybe Mode -> List String -> List String
+withKeyPattern fifths mode ids =
+    let
+        keyMode =
+            (List.filterMap Pattern.keyOfPattern ids |> List.map Tuple.second) ++ List.filterMap identity [ mode ] |> List.head
+    in
+    List.filter (\id -> Pattern.keyOfPattern id == Nothing) ids
+        ++ List.filterMap (\each -> Pattern.keyPatternId ( fifths, each )) (List.filterMap identity [ keyMode ])
 
 
 {-| The highest level at which an excerpt may be read with one hand.
