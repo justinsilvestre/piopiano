@@ -123,7 +123,7 @@ loaded session steps run =
             run.exercise
 
         withSteps =
-            { run | steps = steps, exercise = { exercise | patternIds = Pattern.present steps } }
+            { run | steps = steps, exercise = { exercise | patternIds = Pattern.keepingExpectedKey exercise.patternIds (Pattern.present steps) } }
     in
     case ( run.phase, introducedPatternId session run ) of
         ( Rendering, Just patternId ) ->

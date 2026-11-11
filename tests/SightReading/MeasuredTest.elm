@@ -64,7 +64,7 @@ handPatternIdsOf run =
             List.concat run
     in
     if DirectMeasurement.rangeOf RightHand steps /= Nothing && DirectMeasurement.rangeOf LeftHand steps /= Nothing then
-        Just { right = Pattern.present (inHand RightHand steps), left = Pattern.present (inHand LeftHand steps) }
+        Just { right = Pattern.presentWithin (KeyFinding.ofSteps steps) (inHand RightHand steps), left = Pattern.presentWithin (KeyFinding.ofSteps steps) (inHand LeftHand steps) }
 
     else
         Nothing

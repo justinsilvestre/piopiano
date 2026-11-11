@@ -1,7 +1,7 @@
 module Score.Key exposing
     ( Key, Letter(..), Spelling, ChosenKey(..)
     , shown, isSameKey
-    , name, choices, fromSignature, pitchClassOf
+    , name, choices, fromSignature, signatureOf, pitchClassOf
     , encodeChosen, chosenDecoder
     )
 
@@ -21,7 +21,7 @@ Finding the key of some music is done in `Score.KeyFinding`.
 
 # Presenting and building keys
 
-@docs name, choices, fromSignature, pitchClassOf
+@docs name, choices, fromSignature, signatureOf, pitchClassOf
 
 
 # Storage
@@ -198,6 +198,15 @@ such as D Dorian for no sharps or flats.
 fromSignature : Mode -> Int -> Key
 fromSignature mode fifths =
     { tonic = spellingOnLineOfFifths (fifths + tonicFifthsAboveMajor mode), mode = mode }
+
+
+{-| The key signature's sharps (positive) or flats (negative) of a key, if its tonic is spelled in one of the signatures `fromSignature` gives.
+-}
+signatureOf : Key -> Maybe Int
+signatureOf key =
+    List.range -7 7
+        |> List.filter (\fifths -> (fromSignature key.mode fifths).tonic == key.tonic)
+        |> List.head
 
 
 {-| How many perfect fifths a mode's tonic lies above the tonic of the major key with the same signature.

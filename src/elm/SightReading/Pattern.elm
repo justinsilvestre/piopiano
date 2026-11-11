@@ -1,4 +1,4 @@
-module SightReading.Pattern exposing (Detector(..), Kind(..), NoteRef, Pattern, byId, catalog, covers, detectorFor, forLevel, keyOfExcerpt, keyOfPattern, keyPatternId, omittedAt, practicedAt, present)
+module SightReading.Pattern exposing (Detector(..), Kind(..), NoteRef, Pattern, byId, catalog, covers, detectorFor, forLevel, keepingExpectedKey, keyOfHand, keyOfPattern, keyPatternId, omittedAt, practicedAt, present, presentWithin)
 
 {-| The patterns of notation that sight-reading exercises are chosen by, such as a dotted quarter note or the key of G minor,
 and the notes each one covers in an excerpt.
@@ -109,6 +109,24 @@ keyOfPattern id =
 keyOfExcerpt : List Step -> Maybe Key -> Maybe ( Int, Mode )
 keyOfExcerpt steps found =
     Maybe.map2 (\first key -> ( first.keySignature.fifths, key.mode )) (List.head steps) found
+
+
+{-| The key of one hand's part of an excerpt, given the key found from the whole excerpt and the key found from that hand's notes.
+The hand's mode counts only when its key has the opening key signature; otherwise the mode says nothing about that signature,
+and the key is the excerpt's own. A hand with no key found has no key.
+-}
+keyOfHand : List Step -> Maybe Key -> Maybe Key -> Maybe ( Int, Mode )
+keyOfHand steps excerptKey handKey =
+    case ( List.head steps, Maybe.andThen Key.signatureOf handKey ) of
+        ( Just first, Just own ) ->
+            if own == first.keySignature.fifths then
+                keyOfExcerpt steps handKey
+
+            else
+                keyOfExcerpt steps excerptKey
+
+        _ ->
+            Nothing
 
 
 detectorFor : String -> Detector
@@ -276,6 +294,35 @@ otherDetectorFor id =
 -}
 present : List Step -> List String
 present steps =
+    presentWithin (KeyFinding.ofSteps steps) steps
+
+
+{-| The ids found in the steps of a shown excerpt, with the key pattern that was expected of the excerpt in place of the one found.
+A one-hand excerpt's steps alone cannot tell the key of the whole excerpt it was cut from.
+-}
+keepingExpectedKey : List String -> List String -> List String
+keepingExpectedKey expected found =
+    case List.filter isKeyPattern expected of
+        expectedKey :: _ ->
+            if List.any isKeyPattern found then
+                List.filter (\pattern -> List.member pattern.id (expectedKey :: List.filter (isKeyPattern >> not) found)) catalog |> List.map .id
+
+            else
+                found
+
+        [] ->
+            found
+
+
+isKeyPattern : String -> Bool
+isKeyPattern id =
+    keyOfPattern id /= Nothing
+
+
+{-| The ids of the patterns that cover at least one note of the steps of one hand's part of an excerpt, given the key found from the whole excerpt, in catalog order.
+-}
+presentWithin : Maybe Key -> List Step -> List String
+presentWithin excerptKey steps =
     let
         struck =
             Detect.struck steps
@@ -284,12 +331,12 @@ present steps =
             KeyFinding.ofSteps steps
     in
     catalog
-        |> List.filter (\pattern -> isPresent { struck = struck, key = key } steps (detectorFor pattern.id))
+        |> List.filter (\pattern -> isPresent { struck = struck, key = key, excerptKey = excerptKey } steps (detectorFor pattern.id))
         |> List.map .id
 
 
-isPresent : { struck : List Detect.Struck, key : Maybe Key } -> List Step -> Detector -> Bool
-isPresent { struck, key } steps detector =
+isPresent : { struck : List Detect.Struck, key : Maybe Key, excerptKey : Maybe Key } -> List Step -> Detector -> Bool
+isPresent { struck, key, excerptKey } steps detector =
     case detector of
         EachStruck isCovered ->
             List.any isCovered struck
@@ -298,7 +345,7 @@ isPresent { struck, key } steps detector =
             List.any (isCovered key) struck
 
         InKey inKey ->
-            not (List.isEmpty struck) && keyOfExcerpt steps key == Just inKey
+            not (List.isEmpty struck) && keyOfHand steps excerptKey key == Just inKey
 
         AfterRests isCounted ->
             not (List.isEmpty (DetectRhythm.rests isCounted steps))

@@ -168,7 +168,7 @@ lastStep =
 -}
 patternIds : Maybe Key -> Measured -> List String
 patternIds found measured =
-    Patterns.present found [ RightHand, LeftHand ] measured.patterns
+    Patterns.present found found [ RightHand, LeftHand ] measured.patterns
 
 
 {-| The ids of the patterns in each hand's part alone, each found with the key of that hand's notes, when both hands play.
@@ -178,8 +178,8 @@ handPatternIds measured =
     case ( measured.rightRange, measured.leftRange ) of
         ( Just _, Just _ ) ->
             Just
-                { right = Patterns.present (KeyFinding.ofTally measured.rightTally) [ RightHand ] measured.patterns
-                , left = Patterns.present (KeyFinding.ofTally measured.leftTally) [ LeftHand ] measured.patterns
+                { right = Patterns.present (key measured) (KeyFinding.ofTally measured.rightTally) [ RightHand ] measured.patterns
+                , left = Patterns.present (key measured) (KeyFinding.ofTally measured.leftTally) [ LeftHand ] measured.patterns
                 }
 
         _ ->
