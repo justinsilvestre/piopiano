@@ -11,10 +11,10 @@ import Dict exposing (Dict)
 import SightReading.Pattern as Pattern
 
 
-{-| Two numbers of 30 bits each, which stay within the range of JavaScript's bitwise operations and are never negative.
+{-| Three numbers of 30 bits each, lowest positions first, which stay within the range of JavaScript's bitwise operations and are never negative.
 -}
 type PatternSet
-    = PatternSet Int Int
+    = PatternSet Int Int Int
 
 
 bitsPerWord : Int
@@ -26,7 +26,7 @@ bitsPerWord =
 -}
 capacity : Int
 capacity =
-    2 * bitsPerWord
+    3 * bitsPerWord
 
 
 positions : Dict String Int
@@ -41,7 +41,7 @@ ids =
 
 empty : PatternSet
 empty =
-    PatternSet 0 0
+    PatternSet 0 0 0
 
 
 fromIds : List String -> PatternSet
@@ -51,11 +51,19 @@ fromIds patternIds =
 
 single : Int -> PatternSet
 single position =
-    if position < bitsPerWord then
-        PatternSet (Bitwise.shiftLeftBy position 1) 0
+    let
+        bit =
+            Bitwise.shiftLeftBy (modBy bitsPerWord position) 1
+    in
+    case position // bitsPerWord of
+        0 ->
+            PatternSet bit 0 0
 
-    else
-        PatternSet 0 (Bitwise.shiftLeftBy (position - bitsPerWord) 1)
+        1 ->
+            PatternSet 0 bit 0
+
+        _ ->
+            PatternSet 0 0 bit
 
 
 {-| The ids in the set, in catalog order.
@@ -73,36 +81,58 @@ member id set =
 
 
 union : PatternSet -> PatternSet -> PatternSet
-union (PatternSet low high) (PatternSet otherLow otherHigh) =
-    PatternSet (Bitwise.or low otherLow) (Bitwise.or high otherHigh)
+union (PatternSet low middle high) (PatternSet otherLow otherMiddle otherHigh) =
+    PatternSet (Bitwise.or low otherLow) (Bitwise.or middle otherMiddle) (Bitwise.or high otherHigh)
 
 
 intersect : PatternSet -> PatternSet -> PatternSet
-intersect (PatternSet low high) (PatternSet otherLow otherHigh) =
-    PatternSet (Bitwise.and low otherLow) (Bitwise.and high otherHigh)
+intersect (PatternSet low middle high) (PatternSet otherLow otherMiddle otherHigh) =
+    PatternSet (Bitwise.and low otherLow) (Bitwise.and middle otherMiddle) (Bitwise.and high otherHigh)
 
 
 isEmpty : PatternSet -> Bool
-isEmpty (PatternSet low high) =
-    low == 0 && high == 0
+isEmpty (PatternSet low middle high) =
+    low == 0 && middle == 0 && high == 0
 
 
 {-| Whether every id of the first set is in the second.
 -}
 isSubsetOf : PatternSet -> PatternSet -> Bool
-isSubsetOf (PatternSet low high) (PatternSet otherLow otherHigh) =
-    Bitwise.and low otherLow == low && Bitwise.and high otherHigh == high
+isSubsetOf (PatternSet low middle high) (PatternSet otherLow otherMiddle otherHigh) =
+    Bitwise.and low otherLow == low && Bitwise.and middle otherMiddle == middle && Bitwise.and high otherHigh == high
 
 
-{-| The set as two numbers, for storage.
+{-| The set as numbers of 30 bits each, lowest positions first, for storage.
+Trailing numbers that hold no ids are left out, so that the stored form only grows when the catalog does.
 -}
-toWords : PatternSet -> ( Int, Int )
-toWords (PatternSet low high) =
-    ( low, high )
+toWords : PatternSet -> List Int
+toWords (PatternSet low middle high) =
+    [ high, middle, low ] |> dropZeros |> List.reverse
 
 
-{-| The set from the two numbers `toWords` gives.
+dropZeros : List Int -> List Int
+dropZeros words =
+    case words of
+        0 :: rest ->
+            dropZeros rest
+
+        _ ->
+            words
+
+
+{-| The set from the numbers `toWords` gives. Missing numbers hold no ids.
 -}
-fromWords : Int -> Int -> PatternSet
-fromWords =
-    PatternSet
+fromWords : List Int -> PatternSet
+fromWords words =
+    case words of
+        [] ->
+            empty
+
+        [ low ] ->
+            PatternSet low 0 0
+
+        [ low, middle ] ->
+            PatternSet low middle 0
+
+        low :: middle :: high :: _ ->
+            PatternSet low middle high
