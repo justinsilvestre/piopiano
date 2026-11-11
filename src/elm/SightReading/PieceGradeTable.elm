@@ -31,6 +31,7 @@ type Reason
     | LargeChords
     | InKey ( Int, Mode )
     | UnusualTimeSignature
+    | IrregularTuplets
 
 
 {-| A candidate's grade: the highest grade its patterns and measurements count for,
@@ -60,6 +61,7 @@ demands candidate =
     ( LargeChords, ofChordSize (max candidate.maxNotesRight candidate.maxNotesLeft) )
         :: ( FastNotes, ofSpeed candidate )
         :: ( WideLeaps, ofLeap candidate.segment.longestLeap )
+        :: ( IrregularTuplets, ofIrregularTuplet candidate.longestIrregularTuplet )
         :: Tuple.mapFirst InKey (ofKey candidate.fifths (Maybe.map .mode candidate.key))
         :: List.filterMap identity [ Maybe.map (Tuple.pair UnusualTimeSignature) (ofUnlistedTime candidate.timeSignature) ]
         ++ List.map (\id -> ( PatternReason id, ofPattern id )) (List.filter (\id -> Pattern.keyOfPattern id == Nothing) candidate.patternIds)
@@ -88,6 +90,9 @@ reasonId reason =
         UnusualTimeSignature ->
             "unusual-time-signature"
 
+        IrregularTuplets ->
+            "irregular-tuplets"
+
 
 modeId : Mode -> String
 modeId mode =
@@ -114,6 +119,9 @@ reasonFromId id =
 
         ( "unusual-time-signature", _ ) ->
             UnusualTimeSignature
+
+        ( "irregular-tuplets", _ ) ->
+            IrregularTuplets
 
         ( _, [ "key", fifths, "minor" ] ) ->
             keyReason id fifths Minor
@@ -252,6 +260,19 @@ leaps up to an octave are common from Grade 1; wider ones, such as the bass-to-c
 ofLeap : Int -> Int
 ofLeap semitones =
     gradeWithin [ 7, 12, 16, 19, 22, 26, 30 ] semitones
+
+
+{-| The most notes in one tuplet whose notes do not divide evenly among the beats it spans, such as eleven eighth notes over three quarter-note beats.
+Groups of ten or more, which are played freely against the beat, appear in Romantic pieces such as Chopin's nocturnes, which are graded from about Grade 7.
+Shorter ones, such as seven notes over three beats, count only through the number of notes a second.
+-}
+ofIrregularTuplet : Int -> Int
+ofIrregularTuplet notes =
+    if notes >= 10 then
+        7
+
+    else
+        0
 
 
 {-| The first grade whose limit the value keeps within, given the limits of Initial, Grade 1, and so on; above the last limit, the next grade.

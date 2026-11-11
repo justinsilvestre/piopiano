@@ -27,6 +27,7 @@ plain patternIds =
     , leftHand = Nothing
     , busiestHalfNote = 2
     , fingerprint = 0
+    , longestIrregularTuplet = 0
     , variants = noVariants
     }
 
@@ -96,6 +97,12 @@ suite =
                 \_ ->
                     Table.sourceOf (Table.PatternReason "quarter-notes")
                         |> Expect.equal Table.SightReadingParameters
+            ]
+        , describe "reasonFromId"
+            [ test "reads the id of irregular tuplets back" <|
+                \_ ->
+                    Table.reasonFromId (Table.reasonId Table.IrregularTuplets)
+                        |> Expect.equal Table.IrregularTuplets
             ]
         , describe "ofKey"
             [ test "counts C major for Initial" <|
@@ -204,6 +211,14 @@ suite =
                     in
                     Table.ofCandidate { quarterNotes | segment = { segment | longestLeap = 24 } }
                         |> Expect.equal 5
+            , test "counts an irregular tuplet of ten notes for Grade 7" <|
+                \_ ->
+                    Table.ofCandidate { quarterNotes | longestIrregularTuplet = 10 }
+                        |> Expect.equal 7
+            , test "counts an irregular tuplet of nine notes for no grade of its own" <|
+                \_ ->
+                    Table.ofCandidate { quarterNotes | longestIrregularTuplet = 9 }
+                        |> Expect.equal 0
             , test "counts an unknown pattern as beyond the grades" <|
                 \_ ->
                     Table.ofCandidate (plain [ "no-such-pattern" ])

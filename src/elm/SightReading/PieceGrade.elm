@@ -189,11 +189,14 @@ measurementRank reason =
         LargeChords ->
             2
 
-        InKey _ ->
+        IrregularTuplets ->
             3
 
-        _ ->
+        InKey _ ->
             4
+
+        _ ->
+            5
 
 
 

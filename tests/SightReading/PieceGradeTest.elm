@@ -27,6 +27,7 @@ candidate firstMeasure lastMeasure patternIds =
     , leftHand = Nothing
     , busiestHalfNote = 2
     , fingerprint = 0
+    , longestIrregularTuplet = 0
     , variants = noVariants
     }
 
@@ -180,6 +181,22 @@ suite =
                         |> passageOf
                         |> Maybe.map .reasons
                         |> Expect.equal (Just [ WideLeaps ])
+            , test "names irregular tuplets when they raise the passage" <|
+                \_ ->
+                    List.range 0 9
+                        |> List.map (\measure -> candidate measure measure [ "quarter-notes" ])
+                        |> List.map
+                            (\each ->
+                                if each.segment.firstMeasure >= 8 then
+                                    { each | longestIrregularTuplet = 11 }
+
+                                else
+                                    each
+                            )
+                        |> analysisOf
+                        |> passageOf
+                        |> Maybe.map .reasons
+                        |> Expect.equal (Just [ IrregularTuplets ])
             , test "names the key after the patterns when the key raises the passage" <|
                 \_ ->
                     List.range 0 9

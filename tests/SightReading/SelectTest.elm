@@ -83,6 +83,7 @@ source pieceId composer fifths patternIds ( first, last ) =
         , leftHand = Nothing
         , busiestHalfNote = 2
         , fingerprint = 0
+        , longestIrregularTuplet = 0
         , variants = Analysis.noVariants
         }
     }

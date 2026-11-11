@@ -29,6 +29,7 @@ candidateIn fifths mode =
     , leftHand = Nothing
     , busiestHalfNote = 2
     , fingerprint = 0
+    , longestIrregularTuplet = 0
     , variants = noVariants
     }
 
