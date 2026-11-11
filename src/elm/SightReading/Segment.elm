@@ -112,9 +112,8 @@ Notes tied in at the first step count as struck there, since an excerpt of the s
 -}
 stepsOf : Cutting -> Segment -> List Step
 stepsOf (Cutting cutting) segment =
-    cutting.byMeasure
-        |> Dict.filter (\index _ -> index >= segment.firstMeasure && index <= segment.lastMeasure)
-        |> Dict.values
+    Array.slice (max 0 (segment.firstMeasure - cutting.byIndex.first)) (max 0 (segment.lastMeasure + 1 - cutting.byIndex.first)) cutting.byIndex.steps
+        |> Array.toList
         |> List.concat
         |> untieFirst
 
@@ -177,8 +176,16 @@ type Cutting
     = Cutting
         { piece : Piece
         , lengths : List Int
-        , byMeasure : Dict Int (List Step)
+        , byIndex : ByIndex
         }
+
+
+{-| The steps of each written measure by its index, from the lowest index that has steps to the highest.
+-}
+type alias ByIndex =
+    { first : Int
+    , steps : Array (List Step)
+    }
 
 
 prepare : List Int -> List Measure -> List Step -> Cutting
@@ -190,8 +197,25 @@ prepare lengths measures steps =
     Cutting
         { piece = pieceOf measures byMeasure
         , lengths = List.sort (List.Extra.unique lengths)
-        , byMeasure = byMeasure
+        , byIndex = byIndexOf byMeasure
         }
+
+
+byIndexOf : Dict Int (List Step) -> ByIndex
+byIndexOf byMeasure =
+    let
+        indexes =
+            Dict.keys byMeasure
+
+        first =
+            List.minimum indexes |> Maybe.withDefault 0
+    in
+    { first = first
+    , steps =
+        List.range first (List.maximum indexes |> Maybe.withDefault -1)
+            |> List.map (\index -> Dict.get index byMeasure |> Maybe.withDefault [])
+            |> Array.fromList
+    }
 
 
 {-| The positions of the measures at which candidates may begin, in order.
