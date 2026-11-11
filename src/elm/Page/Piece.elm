@@ -1,4 +1,4 @@
-module Page.Piece exposing (Activity(..), CursorBox, Effect(..), Model, Msg(..), Origin, Practice, RangePick(..), ScoreInfo, ScoreState(..), SectionForm, SuggestionList(..), activeKeySources, activeRange, activeSectionId, init, initGenerated, onNoteOff, onNoteOn, onPlaybackEnded, onPlaybackPosition, onPlaybackStarted, pieceKey, rangeKey, sectionKeySources, shownRange, update)
+module Page.Piece exposing (Activity(..), CursorBox, Effect(..), Model, Msg(..), Origin(..), Practice, RangePick(..), ScoreInfo, ScoreState(..), SectionForm, SuggestionList(..), activeKeySources, activeRange, activeSectionId, init, initGenerated, onNoteOff, onNoteOn, onPlaybackEnded, onPlaybackPosition, onPlaybackStarted, pieceKey, rangeKey, sectionKeySources, shownRange, update)
 
 {-| The state and behaviour of the score view: listening, practicing, playing, sections, and the cursor.
 The rendering lives in `Page.PieceView`.
@@ -380,6 +380,54 @@ rememberKeys ranges model =
 
 update : Session -> Msg -> Model -> ( Model, Cmd Msg, List Effect )
 update session msg model =
+    respond session msg model |> keepEffectsFor model.origin
+
+
+{-| Drops the effects that would store something when the piece is generated, since nothing done with a generated piece is stored.
+-}
+keepEffectsFor : Origin -> ( Model, Cmd Msg, List Effect ) -> ( Model, Cmd Msg, List Effect )
+keepEffectsFor origin ( model, cmd, effects ) =
+    case origin of
+        FromLibrary ->
+            ( model, cmd, effects )
+
+        Generated ->
+            ( model, cmd, List.filter (not << isStoring) effects )
+
+
+isStoring : Effect -> Bool
+isStoring effect =
+    case effect of
+        RecordAttempt _ ->
+            True
+
+        CreateSection _ ->
+            True
+
+        CreateSections _ ->
+            True
+
+        UpdateSection _ ->
+            True
+
+        UpdatePiece _ ->
+            True
+
+        DeleteSection _ ->
+            True
+
+        KeyPressed _ ->
+            False
+
+        KeyReleased _ ->
+            False
+
+        BadgeChanged _ ->
+            False
+
+
+respond : Session -> Msg -> Model -> ( Model, Cmd Msg, List Effect )
+respond session msg model =
     case msg of
         ScoreLoaded info ->
             let
@@ -631,7 +679,7 @@ chooseOfferedSection : Session -> Maybe String -> Model -> ( Model, Cmd Msg, Lis
 chooseOfferedSection session sectionId model =
     let
         ( selected, cmd, effects ) =
-            update session (SectionSelected sectionId) model
+            respond session (SectionSelected sectionId) model
 
         cursor =
             model.sectionOffer
@@ -841,6 +889,11 @@ onPlaybackPosition index model =
 
 onPlaybackEnded : Session -> Model -> ( Model, Cmd Msg, List Effect )
 onPlaybackEnded session model =
+    playbackEnded session model |> keepEffectsFor model.origin
+
+
+playbackEnded : Session -> Model -> ( Model, Cmd Msg, List Effect )
+playbackEnded session model =
     case model.activity of
         Listening ->
             ( { model | activity = Idle, cursor = rangeStartIndex session model }, Cmd.none, [] )
@@ -886,6 +939,11 @@ practiceClicks session model =
 -}
 onNoteOn : Session -> Timing -> Int -> Model -> ( Model, Cmd Msg, List Effect )
 onNoteOn session timing midi model =
+    noteOn session timing midi model |> keepEffectsFor model.origin
+
+
+noteOn : Session -> Timing -> Int -> Model -> ( Model, Cmd Msg, List Effect )
+noteOn session timing midi model =
     case model.activity of
         Practicing practice ->
             let
