@@ -1,4 +1,4 @@
-module SightReading.Segment exposing (Segment, candidates, decoder, encode, encodeRange, measure, rangeDecoder)
+module SightReading.Segment exposing (AsWritten, Segment, candidates, decoder, encode, encodeRange, measure, measureAsWritten, rangeDecoder)
 
 {-| A candidate excerpt for sight-reading, as `SightReading.Cutting` finds it, with the measurements that segmentation records for it.
 -}
@@ -21,6 +21,8 @@ import SightReading.PhraseEdges as PhraseEdges
 `rightRange` and `leftRange` are the lowest and highest MIDI numbers each hand plays,
 `longestLeap` the largest move in semitones between consecutive notes in one hand,
 and `notesPerMeasure` the number of notes struck per full measure.
+These count notes tied in at the first step as struck, since an excerpt of the run starts with them.
+`asWritten` gives the longest leap and the notes per measure of the music as the piece has it, with those notes held, for grading the piece.
 `closure` runs from 0 to 1 and is higher the more self-contained the run sounds.
 `crossesSection` tells that the run carries on past a double bar or repeat sign into another section,
 which makes it no excerpt for an exercise, though it still helps to grade the piece.
@@ -35,6 +37,7 @@ type alias Segment =
     , leftRange : Maybe ( Int, Int )
     , longestLeap : Int
     , notesPerMeasure : Float
+    , asWritten : AsWritten
     , closure : Float
     , crossesSection : Bool
     , tiedIn : List Hand
@@ -42,21 +45,42 @@ type alias Segment =
     }
 
 
+{-| The measurements of a segment's music as the piece has it, with the notes tied in at its first step held.
+-}
+type alias AsWritten =
+    { longestLeap : Int
+    , notesPerMeasure : Float
+    }
+
+
+{-| Writes a segment, leaving out its measurements as written when they are the same as its others.
+-}
 encode : Segment -> Encode.Value
 encode segment =
     Encode.object
-        [ ( "firstMeasure", Encode.int segment.firstMeasure )
-        , ( "lastMeasure", Encode.int segment.lastMeasure )
-        , ( "hasPickup", Encode.bool segment.hasPickup )
-        , ( "rightRange", encodeRange segment.rightRange )
-        , ( "leftRange", encodeRange segment.leftRange )
-        , ( "longestLeap", Encode.int segment.longestLeap )
-        , ( "notesPerMeasure", Encode.float segment.notesPerMeasure )
-        , ( "closure", Encode.float segment.closure )
-        , ( "crossesSection", Encode.bool segment.crossesSection )
-        , ( "tiedIn", Encode.list encodeHand segment.tiedIn )
-        , ( "leadsOn", Encode.list encodeHand segment.leadsOn )
-        ]
+        ([ ( "firstMeasure", Encode.int segment.firstMeasure )
+         , ( "lastMeasure", Encode.int segment.lastMeasure )
+         , ( "hasPickup", Encode.bool segment.hasPickup )
+         , ( "rightRange", encodeRange segment.rightRange )
+         , ( "leftRange", encodeRange segment.leftRange )
+         , ( "longestLeap", Encode.int segment.longestLeap )
+         , ( "notesPerMeasure", Encode.float segment.notesPerMeasure )
+         , ( "closure", Encode.float segment.closure )
+         , ( "crossesSection", Encode.bool segment.crossesSection )
+         , ( "tiedIn", Encode.list encodeHand segment.tiedIn )
+         , ( "leadsOn", Encode.list encodeHand segment.leadsOn )
+         ]
+            ++ encodeAsWritten segment
+        )
+
+
+encodeAsWritten : Segment -> List ( String, Encode.Value )
+encodeAsWritten segment =
+    if segment.asWritten == { longestLeap = segment.longestLeap, notesPerMeasure = segment.notesPerMeasure } then
+        []
+
+    else
+        [ ( "asWritten", Encode.object [ ( "longestLeap", Encode.int segment.asWritten.longestLeap ), ( "notesPerMeasure", Encode.float segment.asWritten.notesPerMeasure ) ] ) ]
 
 
 encodeHand : Hand -> Encode.Value
@@ -79,22 +103,35 @@ encodeRange range =
             Encode.null
 
 
+{-| Decodes a segment; one written without measurements as written takes its other measurements for them.
+-}
 decoder : Decoder Segment
 decoder =
-    Decode.map4 (\partial crosses tiedIn leadsOn -> partial crosses tiedIn leadsOn)
-        (Decode.map8 Segment
-            (Decode.field "firstMeasure" Decode.int)
-            (Decode.field "lastMeasure" Decode.int)
-            (Decode.field "hasPickup" Decode.bool)
-            (Decode.field "rightRange" rangeDecoder)
-            (Decode.field "leftRange" rangeDecoder)
-            (Decode.field "longestLeap" Decode.int)
-            (Decode.field "notesPerMeasure" Decode.float)
-            (Decode.field "closure" Decode.float)
-        )
-        (Decode.maybe (Decode.field "crossesSection" Decode.bool) |> Decode.map (Maybe.withDefault False))
-        (handsDecoder "tiedIn")
-        (handsDecoder "leadsOn")
+    Decode.map2 (\segment asWritten -> { segment | asWritten = Maybe.withDefault { longestLeap = segment.longestLeap, notesPerMeasure = segment.notesPerMeasure } asWritten })
+        measurementsDecoder
+        (Decode.maybe (Decode.field "asWritten" (Decode.map2 AsWritten (Decode.field "longestLeap" Decode.int) (Decode.field "notesPerMeasure" Decode.float))))
+
+
+measurementsDecoder : Decoder Segment
+measurementsDecoder =
+    Decode.succeed Segment
+        |> andMap (Decode.field "firstMeasure" Decode.int)
+        |> andMap (Decode.field "lastMeasure" Decode.int)
+        |> andMap (Decode.field "hasPickup" Decode.bool)
+        |> andMap (Decode.field "rightRange" rangeDecoder)
+        |> andMap (Decode.field "leftRange" rangeDecoder)
+        |> andMap (Decode.field "longestLeap" Decode.int)
+        |> andMap (Decode.field "notesPerMeasure" Decode.float)
+        |> andMap (Decode.succeed { longestLeap = 0, notesPerMeasure = 0 })
+        |> andMap (Decode.field "closure" Decode.float)
+        |> andMap (Decode.maybe (Decode.field "crossesSection" Decode.bool) |> Decode.map (Maybe.withDefault False))
+        |> andMap (handsDecoder "tiedIn")
+        |> andMap (handsDecoder "leadsOn")
+
+
+andMap : Decoder a -> Decoder (a -> b) -> Decoder b
+andMap =
+    Decode.map2 (|>)
 
 
 handsDecoder : String -> Decoder (List Hand)
@@ -127,14 +164,20 @@ candidates lengths measures steps =
                     ( measured, next ) =
                         MeasureParts.measured [] frame.first frame.last measureParts
                 in
-                ( List.filterMap identity [ Maybe.map (\music -> measure frame next (Measured.key music) music) measured ] ++ found, next )
+                case measured of
+                    Just music ->
+                        measureAsWritten frame next (measure frame next (Measured.key music) music)
+                            |> Tuple.mapFirst (\segment -> segment :: found)
+
+                    Nothing ->
+                        ( found, next )
             )
             ( [], MeasureParts.init (Cutting.measureSteps cutting) )
         |> Tuple.first
         |> List.reverse
 
 
-{-| The segment of a frame, measured from its music as written, with the key worked out from it. The steps of the measures before and after it in the score
+{-| The segment of a frame, measured from its music as an excerpt of it plays it, with the key worked out from it, and the same measurements taken as written. The steps of the measures before and after it in the score
 tell which hands are tied in from before it and which lead on past it.
 -}
 measure : Frame -> MeasureParts -> Maybe Key -> Measured -> Segment
@@ -156,10 +199,30 @@ measure frame measureParts key measured =
     , leftRange = measured.leftRange
     , longestLeap = Measured.longestLeap measured
     , notesPerMeasure = toFloat measured.struck / frame.fullMeasures
+    , asWritten = asWrittenOf frame measured
     , closure = closureOf key measured frame.strength
     , crossesSection = frame.crossesSection
     , tiedIn = tiedIn
     , leadsOn = List.filter (\hand -> leadsOnFrom key measured (List.member hand tiedIn) hand following) [ RightHand, LeftHand ]
+    }
+
+
+{-| Measures the segment's music again as the piece has it, when notes are tied in at its first step, for its measurements as written.
+-}
+measureAsWritten : Frame -> MeasureParts -> Segment -> ( Segment, MeasureParts )
+measureAsWritten frame measureParts segment =
+    case MeasureParts.measuredAsWritten frame.first frame.last measureParts of
+        ( Just written, next ) ->
+            ( { segment | asWritten = asWrittenOf frame written }, next )
+
+        ( Nothing, next ) ->
+            ( segment, next )
+
+
+asWrittenOf : Frame -> Measured -> AsWritten
+asWrittenOf frame measured =
+    { longestLeap = Measured.longestLeap measured
+    , notesPerMeasure = toFloat measured.struck / frame.fullMeasures
     }
 
 
