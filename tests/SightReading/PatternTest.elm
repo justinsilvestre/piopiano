@@ -51,7 +51,7 @@ suite =
                 \_ -> Pattern.keyPatternId ( 5, Minor ) |> Expect.equal Nothing
             , test "names a pattern for every key a level allows" <|
                 \_ ->
-                    List.range 1 Level.count
+                    Level.all
                         |> List.concatMap Level.newKeys
                         |> List.filter (\key -> Pattern.keyPatternId key == Nothing)
                         |> Expect.equal []
@@ -62,16 +62,10 @@ suite =
                     Pattern.byId "key-b-flat-major"
                         |> Maybe.map .name
                         |> Expect.equal (Just "B♭ major")
-            , test "are each among the keys their level adds" <|
+            , test "are each introduced at the first level whose bounds allow their key" <|
                 \_ ->
                     keyPatterns
-                        |> List.filter (\( pattern, key ) -> not (List.member key (Level.newKeys pattern.level)))
-                        |> List.map (Tuple.first >> .id)
-                        |> Expect.equal []
-            , test "are each allowed by the bounds of their level" <|
-                \_ ->
-                    keyPatterns
-                        |> List.filter (\( pattern, key ) -> not (List.member key (Level.bounds pattern.level).keys))
+                        |> List.filter (\( pattern, key ) -> List.Extra.find (\level -> List.member key (Level.bounds level).keys) Level.all /= Just pattern.level)
                         |> List.map (Tuple.first >> .id)
                         |> Expect.equal []
             ]
