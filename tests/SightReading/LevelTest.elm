@@ -479,6 +479,14 @@ initialTests =
             \_ ->
                 Level.fits 0 [] { inC | ranges = [ ( 59, 64 ) ] }
                     |> Expect.equal False
+        , test "fits takes a tune of three different pitches" <|
+            \_ ->
+                Level.fits 0 [] { inC | hands = [ { tune | distinctPitches = 3 } ] }
+                    |> Expect.equal True
+        , test "fits refuses a tune of two different pitches" <|
+            \_ ->
+                Level.fits 0 [] { inC | hands = [ { tune | distinctPitches = 2 } ] }
+                    |> Expect.equal False
         , test "fits takes D minor from D up to A" <|
             \_ ->
                 Level.fits 0 [] { inC | fifths = -1, mode = Just Minor, ranges = [ ( 50, 57 ) ] }
