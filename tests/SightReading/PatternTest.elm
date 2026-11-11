@@ -5,6 +5,7 @@ import Fixtures exposing (inTime, step, valued)
 import List.Extra
 import PartFixtures
 import Score.Hand exposing (Hand(..))
+import Score.Key as Key exposing (Key)
 import Score.KeySignature exposing (Mode(..))
 import Score.Notation exposing (NoteValue(..))
 import Score.Step exposing (Step)
@@ -134,6 +135,16 @@ suite =
                     Pattern.present dottedTune
                         |> Expect.equal [ "quarter-notes", "eighth-notes", "time-3-4", "dotted-quarter-eighth" ]
             ]
+        , describe "presentWithin"
+            [ describe "for one hand whose key has the signature of the excerpt"
+                [ test "gives the key pattern of the hand's own mode" <|
+                    \_ -> keyPatternsIn (Key.fromSignature Major -2) (rightHandOf PartFixtures.inGMinor) |> Expect.equal [ "key-g-minor" ]
+                ]
+            , describe "for one hand whose key has another signature than the excerpt's"
+                [ test "gives the key pattern of the excerpt's key" <|
+                    \_ -> keyPatternsIn (Key.fromSignature Major 0) (withSignature 0 (rightHandOf PartFixtures.inGMinor)) |> Expect.equal [ "key-c-major" ]
+                ]
+            ]
         ]
 
 
@@ -197,3 +208,18 @@ expectedNames =
     , ( "octave-sign", "Octave signs" )
     , ( "double-notes", "Runs of thirds or sixths" )
     ]
+
+
+keyPatternsIn : Key -> List Step -> List String
+keyPatternsIn excerptKey steps =
+    Pattern.presentWithin (Just excerptKey) steps |> List.filter (String.startsWith "key-")
+
+
+rightHandOf : List Step -> List Step
+rightHandOf =
+    List.map (\step -> { step | notes = List.filter (\note -> note.hand == RightHand) step.notes })
+
+
+withSignature : Int -> List Step -> List Step
+withSignature fifths =
+    List.map (\step -> { step | keySignature = { fifths = fifths, mode = Nothing } })

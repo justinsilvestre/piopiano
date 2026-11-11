@@ -313,10 +313,10 @@ orElseMaybe fallback value =
 
 
 {-| The ids of the patterns present in the given hands' parts of a run of measures, in catalog order.
-The key is the one worked out from the notes of those hands.
+The key is the one worked out from the notes of those hands, and the excerpt's key the one worked out from the notes of both.
 -}
-present : Maybe Key -> List Hand -> Run -> List String
-present key hands run =
+present : Maybe Key -> Maybe Key -> List Hand -> Run -> List String
+present excerptKey key hands run =
     let
         sides =
             List.map (\hand -> sideRunIn hand run) hands
@@ -325,7 +325,7 @@ present key hands run =
             { key = key
             , excerptKey =
                 if List.any (.latestStruck >> (/=) Nothing) sides then
-                    Pattern.keyOfExcerpt (List.filterMap identity [ Maybe.andThen .first run.first ]) key
+                    Pattern.keyOfHand (List.filterMap identity [ Maybe.andThen .first run.first ]) excerptKey key
 
                 else
                     Nothing

@@ -43,7 +43,7 @@ analyseTests =
                 analysed fourMeasures
                     |> .candidates
                     |> List.map .handPatternIds
-                    |> Expect.equal [ Just { right = Pattern.present (inHand RightHand (stepsOf fourMeasures)), left = Pattern.present (inHand LeftHand (stepsOf fourMeasures)) } ]
+                    |> Expect.equal [ Just { right = Pattern.presentWithin (KeyFinding.ofSteps (stepsOf fourMeasures)) (inHand RightHand (stepsOf fourMeasures)), left = Pattern.presentWithin (KeyFinding.ofSteps (stepsOf fourMeasures)) (inHand LeftHand (stepsOf fourMeasures)) } ]
         , test "measures a candidate in 2/4 again with its note values doubled" <|
             \_ ->
                 analysed (List.repeat 4 (withTime 2 4 (chords [ ( ( 0, 1 ), [ 64 ], [ 48 ] ), ( ( 1, 1 ), [ 65 ], [ 48 ] ) ])))
