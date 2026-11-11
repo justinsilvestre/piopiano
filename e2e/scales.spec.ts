@@ -119,6 +119,23 @@ function storedCounts(page: Page, stores: string[]) {
   );
 }
 
+/** The stored scales level, or null before one is chosen. */
+function storedScalesLevel(page: Page) {
+  return page.evaluate(
+    () =>
+      new Promise<number | null>((resolve) => {
+        const opened = indexedDB.open("piopiano");
+        opened.onsuccess = () => {
+          const request = opened.result
+            .transaction("settings")
+            .objectStore("settings")
+            .get("scales");
+          request.onsuccess = () => resolve(request.result?.level ?? null);
+        };
+      }),
+  );
+}
+
 /** The seconds between the first two clicks once they are scheduled. */
 async function firstBeatSeconds(page: Page) {
   const recorded = () =>
@@ -223,6 +240,10 @@ test.describe("the scales home", () => {
   test("keeps the chosen level after a reload", async ({ page }) => {
     await page.goto("/scales");
     await page.getByRole("button", { name: /^Initial\b/ }).click();
+    await expect(
+      page.getByRole("heading", { name: "Initial level" }),
+    ).toBeVisible();
+    await expect.poll(() => storedScalesLevel(page)).toBe(0);
     await page.reload();
     await expect(
       page.getByRole("heading", { name: "Initial level" }),

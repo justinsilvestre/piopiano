@@ -1,7 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
 
-/** Pages that exist only in development builds, such as the galleries under /dev, are tested against the dev server. */
-const devServerUrl = "http://localhost:5174";
+/**
+ * Pages that exist only in development builds, such as the galleries under /dev, are tested against a dev server of their own.
+ * It is never reused, so that a dev server already running from another checkout is not tested by mistake.
+ */
+const devServerPort = 5199;
+const devServerUrl = `http://localhost:${devServerPort}`;
 
 export default defineConfig({
   testDir: "e2e",
@@ -30,9 +34,9 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
     },
     {
-      command: "npm run dev -- --port 5174 --strictPort",
+      command: `npm run dev -- --port ${devServerPort} --strictPort`,
       url: devServerUrl,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
     },
   ],
 });
