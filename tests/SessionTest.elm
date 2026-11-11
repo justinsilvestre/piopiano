@@ -18,7 +18,7 @@ import Time
 
 empty : Session
 empty =
-    { data = { pieces = [], builtInChoices = [], sections = [], attempts = [], exercises = [], exerciseAttempts = [], sightReading = Nothing, settings = Settings.default }
+    { data = { pieces = [], builtInChoices = [], sections = [], attempts = [], exercises = [], exerciseAttempts = [], scaleAttempts = [], sightReading = Nothing, scales = Nothing, settings = Settings.default }
     , midi = Midi.unavailable
     , now = Time.millisToPosix 0
     , zone = Time.utc

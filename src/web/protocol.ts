@@ -18,8 +18,10 @@ export type StoreName =
   | "attempts"
   | "exercises"
   | "exerciseAttempts"
+  | "scaleAttempts"
   | "analyses"
   | "sightReading"
+  | "scales"
   | "settings";
 
 export type ScheduledNote = { midi: number; duration: number };
@@ -73,7 +75,9 @@ export type Outgoing =
       attempts: Record<string, unknown>[];
       exercises: Record<string, unknown>[];
       exerciseAttempts: Record<string, unknown>[];
+      scaleAttempts: Record<string, unknown>[];
       sightReading: Record<string, unknown> | null;
+      scales: Record<string, unknown> | null;
       settings: Record<string, unknown>;
     }
   | { tag: "midi/selectInput"; id: string | null }
@@ -157,8 +161,10 @@ export type Incoming =
       attempts: unknown[];
       exercises: unknown[];
       exerciseAttempts: unknown[];
+      scaleAttempts: unknown[];
       analyses: unknown[];
       sightReading: unknown | null;
+      scales: unknown | null;
       settings: unknown | null;
       assistantPassword: string | null;
     }

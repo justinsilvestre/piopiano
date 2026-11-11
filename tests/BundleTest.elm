@@ -8,6 +8,8 @@ import Library.BuiltIn as BuiltIn
 import Library.Piece exposing (Piece)
 import Library.Section exposing (Section)
 import Progress.Attempt exposing (Attempt, Mode(..))
+import Scales exposing (Scales)
+import Scales.Attempt as ScaleAttempt
 import Score.Hand exposing (Hands(..))
 import Score.Key exposing (ChosenKey(..))
 import Settings
@@ -43,6 +45,26 @@ exerciseAttempt id =
     { id = id, exerciseId = "e", kind = Daily, notes = 1, timing = Just 1, flow = 1, patternResults = [], tempoBpm = 60, startedAt = Time.millisToPosix 5, durationMs = 1000 }
 
 
+scaleAttempt : String -> ScaleAttempt.Attempt
+scaleAttempt id =
+    { id = id, itemId = "scale.c-major.right.1-octave", kind = ScaleAttempt.Daily, level = 0, notes = 1, timing = Just 1, flow = 1, tempoBpm = 54, startedAt = Time.millisToPosix 5, durationMs = 1000 }
+
+
+scalesSetAt : Int -> Scales
+scalesSetAt millis =
+    { level = 2, levelSetAt = Time.millisToPosix millis, dailyGoal = 3 }
+
+
+{-| A bundle in format 3, the last one before scales and arpeggios.
+-}
+formatThreeBundle : String
+formatThreeBundle =
+    """{"formatVersion": 3, "exportedAt": 99, "attempts": [], "pieces": [], "sections": [], "builtInChoices": [],
+    "exercises": [], "exerciseAttempts": [], "sightReading": null, "settings": """
+        ++ Encode.encode 0 (Settings.encode Settings.default)
+        ++ "}"
+
+
 sightReadingSetAt : Int -> SightReading.SightReading
 sightReadingSetAt millis =
     let
@@ -54,7 +76,7 @@ sightReadingSetAt millis =
 
 empty : Bundle.Data
 empty =
-    { pieces = [], builtInChoices = [], sections = [], attempts = [], exercises = [], exerciseAttempts = [], sightReading = Nothing, settings = Settings.default }
+    { pieces = [], builtInChoices = [], sections = [], attempts = [], exercises = [], exerciseAttempts = [], scaleAttempts = [], sightReading = Nothing, scales = Nothing, settings = Settings.default }
 
 
 builtInChoice : String -> Int -> BuiltIn.Choice
@@ -119,6 +141,20 @@ suite =
                     Decode.decodeString Bundle.decoder olderBundle
                         |> Result.map (\decoded -> ( decoded.data.exercises, decoded.data.exerciseAttempts, decoded.data.sightReading ))
                         |> Expect.equal (Ok ( [], [], Nothing ))
+            , test "carries scale attempts and the scales record" <|
+                \_ ->
+                    let
+                        bundle =
+                            { exportedAt = Time.millisToPosix 99, data = { empty | scaleAttempts = [ scaleAttempt "x" ], scales = Just (scalesSetAt 4) } }
+                    in
+                    Bundle.encode bundle
+                        |> Decode.decodeValue Bundle.decoder
+                        |> Expect.equal (Ok bundle)
+            , test "reads a version 3 bundle as having no scale data" <|
+                \_ ->
+                    Decode.decodeString Bundle.decoder formatThreeBundle
+                        |> Result.map (\decoded -> ( decoded.data.scaleAttempts, decoded.data.scales ))
+                        |> Expect.equal (Ok ( [], Nothing ))
             , test "carries the choices made for built-in pieces" <|
                 \_ ->
                     let
@@ -182,6 +218,27 @@ suite =
                         |> .exerciseAttempts
                         |> List.length
                         |> Expect.equal 2
+            , test "does not duplicate scale attempts" <|
+                \_ ->
+                    Bundle.merge { empty | scaleAttempts = [ scaleAttempt "x", scaleAttempt "y" ] } { empty | scaleAttempts = [ scaleAttempt "x" ] }
+                        |> .scaleAttempts
+                        |> List.map .id
+                        |> Expect.equal [ "x", "y" ]
+            , test "keeps the scales record with the later level date" <|
+                \_ ->
+                    Bundle.merge { empty | scales = Just (scalesSetAt 9) } { empty | scales = Just (scalesSetAt 3) }
+                        |> .scales
+                        |> Expect.equal (Just (scalesSetAt 9))
+            , test "keeps the existing scales record when it is later" <|
+                \_ ->
+                    Bundle.merge { empty | scales = Just (scalesSetAt 3) } { empty | scales = Just (scalesSetAt 9) }
+                        |> .scales
+                        |> Expect.equal (Just (scalesSetAt 9))
+            , test "takes the only scales record present" <|
+                \_ ->
+                    Bundle.merge { empty | scales = Just (scalesSetAt 3) } { empty | scales = Nothing }
+                        |> .scales
+                        |> Expect.equal (Just (scalesSetAt 3))
             , test "keeps the newer copy of an exercise present in both" <|
                 \_ ->
                     Bundle.merge { empty | exercises = [ { id = "e", pieceId = "new", firstMeasure = 0, lastMeasure = 1, adaptations = [], level = 1, patternIds = [], tempoBpm = 60, musicXml = "", createdAt = Time.millisToPosix 9 } ] } { empty | exercises = [ exercise "e" 1 ] }
