@@ -9,13 +9,13 @@ A user,
 - when they tap the card,
   - [x] opens the sight-reading home.
 - when they open the sight-reading home for the first time,
-  - [x] sees a short explanation of sight-reading training and chooses a starting level from a list of the eight levels, each with a one-line description.
+  - [ ] sees a short explanation of sight-reading training and chooses a starting level from a list of the nine levels, Initial and then 1 to 8, each with a one-line description.
 - when today's set is not yet done,
   - [x] sees how many of today's exercises are done and a button to start or continue.
 - when today's set is done,
   - [x] sees the day's scores for notes, timing, and flow, and a button for an extra exercise.
 - when they view their level,
-  - [x] sees "Level _n_ of 8" with the level's one-line description.
+  - [ ] sees "Initial level" or "Level _n_ of 8" with the level's one-line description.
   - [x] sees the level's patterns as chips grouped by kind (keys, time and rhythm, hands, chords, range), each showing whether it is coming up, being worked on, or read well.
   - [x] sees a pattern that too few excerpts of the available pieces contain marked "not available yet" instead of coming up, with a dashed, muted chip, and its card saying why.
   - [x] sees the patterns of the matching ABRSM grade that are not practiced, each with the reason it is left out.

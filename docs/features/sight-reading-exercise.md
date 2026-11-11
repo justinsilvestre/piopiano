@@ -21,7 +21,7 @@ A user,
 - when they play notes during the countdown,
   - [x] hears them if they have chosen to hear their own notes, and sees nothing marked.
   - [x] sees the name of the last note they played next to the countdown, confirming that their instrument is heard.
-- when they are at Level 1 or 2,
+- when they are at Level 2 or below,
   - [x] can turn the countdown off and start when ready.
 - when they tap start or the countdown ends,
   - [x] hears a one-measure count-in, clicking the beat the tempo mark shows (a dotted quarter in 6/8), and then sees the cursor advance at the tempo whatever they play, with notes marked correct, wrong, or missed as in Play mode.
