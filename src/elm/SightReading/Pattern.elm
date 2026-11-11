@@ -187,9 +187,6 @@ otherDetectorFor id =
         "pickup" ->
             Notes DetectTexture.pickup
 
-        "hands-in-turn" ->
-            Notes DetectTexture.handsInTurn
-
         "hands-together" ->
             Notes DetectTexture.handsTogether
 
@@ -210,9 +207,6 @@ otherDetectorFor id =
 
         "chromatic-notes" ->
             EachStruckInKey DetectPitch.isChromatic
-
-        "five-finger-position" ->
-            Notes DetectPitch.fiveFingerPosition
 
         "outside-five-finger-position" ->
             Notes DetectPitch.outsideFiveFingerPosition
@@ -286,13 +280,26 @@ Excerpts may still contain them, but they are never introduced, focused on, or n
 -}
 omissions : List ( String, String )
 omissions =
-    [ ( "accents", "how loudly a note is played is not judged" )
-    , ( "hands-in-turn", "reading with one hand at a time already practices playing the hands separately" )
+    [ ( "staccato", notHeldJudged )
+    , ( "accents", "how loudly a note is played is not judged" )
+    , ( "fermata", steadyTempo )
+    , ( "tenuto", notHeldJudged )
+    , ( "tempo-changes", steadyTempo )
     , ( "time-5-8", fewPieces )
     , ( "time-5-4", fewPieces )
     , ( "time-7-8", fewPieces )
     , ( "time-7-4", fewPieces )
     ]
+
+
+notHeldJudged : String
+notHeldJudged =
+    "how long a note is held is not judged"
+
+
+steadyTempo : String
+steadyTempo =
+    "exercises are played at a steady tempo"
 
 
 fewPieces : String
@@ -365,7 +372,6 @@ levelOne =
     , { id = "accidentals", level = 1, kind = Keys, name = "Accidentals", explanation = "In a minor key, a sharp or natural written before a note often raises the seventh note of the scale, and sometimes the sixth, as G sharp does in A minor. It lasts until the end of the measure.", ownJudgment = False }
     , { id = "staccato", level = 1, kind = TimeAndRhythm, name = "Staccato", explanation = "A dot above or below a note means staccato: play it short and detached from the next note.", ownJudgment = False }
     , { id = "accents", level = 1, kind = TimeAndRhythm, name = "Accents", explanation = "An accent, a sideways V by the note, means play that note louder than the notes around it.", ownJudgment = False }
-    , { id = "five-finger-position", level = 1, kind = Range, name = "Five-finger position", explanation = "Each hand stays within five neighboring white keys, so each finger can rest over one key.", ownJudgment = False }
     ]
 
 

@@ -140,7 +140,7 @@ withHands right left given =
             candidate.segment
 
         eachHand =
-            List.filter ((/=) "hands-together") candidate.patternIds ++ [ "five-finger-position" ]
+            List.filter ((/=) "hands-together") candidate.patternIds
     in
     { given | candidate = { candidate | segment = { segment | rightRange = Just right, leftRange = Just left }, handPatternIds = Just { right = eachHand, left = eachHand }, leftHand = Maybe.map (\hand -> { hand | stepwiseShare = 0 }) candidate.rightHand } }
 
@@ -486,7 +486,7 @@ roleTests =
                     |> Expect.equal False
         , test "fills a part it cannot fill with a mixed slot" <|
             \_ ->
-                contextOf (List.map (with [ "eighth-notes", "staccato" ]) [ "a", "b", "c", "d", "e" ])
+                contextOf (List.map (with [ "eighth-notes", "quarter-rests" ]) [ "a", "b", "c", "d", "e" ])
                     |> daily
                     |> List.map .role
                     |> Expect.equal (List.repeat 5 Mixed)
@@ -533,19 +533,19 @@ stretchTests =
     describe "the stretch of dailySet"
         [ test "introduces the pattern with the most excerpts that would be stretches" <|
             \_ ->
-                contextOf (piecesInKeyOneSharp 5 ++ piecesWith 6 "staccato")
+                contextOf (piecesInKeyOneSharp 5 ++ piecesWith 6 "quarter-rests")
                     |> withStandings basics []
                     |> stretchRole
-                    |> Expect.equal (Just (Stretch "staccato"))
+                    |> Expect.equal (Just (Stretch "quarter-rests"))
         , test "introduces patterns in catalog order when they have as many stretches" <|
             \_ ->
-                contextOf (piecesInKeyOneSharp 5 ++ piecesWith 5 "staccato")
+                contextOf (piecesInKeyOneSharp 5 ++ piecesWith 5 "quarter-rests")
                     |> withStandings basics []
                     |> stretchRole
                     |> Expect.equal (Just (Stretch "key-one-sharp"))
         , test "counts only excerpts whose other patterns are read well" <|
             \_ ->
-                contextOf (piecesInKeyOneSharp 5 ++ List.map (with [ "staccato", "eighth-notes" ] << String.fromInt) (List.range 1 6))
+                contextOf (piecesInKeyOneSharp 5 ++ List.map (with [ "quarter-rests", "eighth-notes" ] << String.fromInt) (List.range 1 6))
                     |> withStandings basics []
                     |> stretchRole
                     |> Expect.equal (Just (Stretch "key-one-sharp"))
@@ -683,17 +683,17 @@ reachTests =
     describe "patternsInReach"
         [ test "includes a pattern of the level that five segments contain" <|
             \_ ->
-                Select.patternsInReach (contextOf (piecesWith 5 "staccato"))
-                    |> List.member "staccato"
+                Select.patternsInReach (contextOf (piecesWith 5 "quarter-rests"))
+                    |> List.member "quarter-rests"
                     |> Expect.equal True
         , test "leaves out a pattern of the level that fewer than five segments contain" <|
             \_ ->
-                Select.patternsInReach (contextOf (piecesWith 4 "staccato"))
-                    |> List.member "staccato"
+                Select.patternsInReach (contextOf (piecesWith 4 "quarter-rests"))
+                    |> List.member "quarter-rests"
                     |> Expect.equal False
         , test "leaves out a pattern no segment contains" <|
             \_ ->
-                Select.patternsInReach (contextOf (piecesWith 5 "staccato"))
+                Select.patternsInReach (contextOf (piecesWith 5 "quarter-rests"))
                     |> List.member "half-rests"
                     |> Expect.equal False
         ]

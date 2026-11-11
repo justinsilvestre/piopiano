@@ -23,19 +23,7 @@ suite =
 handsTests : Test
 handsTests =
     describe "hands patterns"
-        [ test "hands-in-turn covers every note when the hands take turns by measure" <|
-            \_ ->
-                Pattern.covers "hands-in-turn" (stepsOf [ bar [ ( 0, [ 60 ] ), ( 1, [ 62 ] ) ], chords [ ( ( 0, 4 ), [], [ 48 ] ) ] ])
-                    |> Expect.equal [ ref 0 60, ref 1 62, ref 2 48 ]
-        , test "hands-in-turn covers nothing when one hand plays throughout" <|
-            \_ ->
-                Pattern.covers "hands-in-turn" (stepsOf [ bar [ ( 0, [ 60 ] ) ], bar [ ( 0, [ 62 ] ) ] ])
-                    |> Expect.equal []
-        , test "hands-in-turn covers nothing when both hands play in one measure" <|
-            \_ ->
-                Pattern.covers "hands-in-turn" (stepsOf [ bar [ ( 0, [ 60 ] ) ], chords [ ( ( 0, 4 ), [ 64 ], [ 48 ] ) ] ])
-                    |> Expect.equal []
-        , test "hands-together covers the notes of the measures where both hands play" <|
+        [ test "hands-together covers the notes of the measures where both hands play" <|
             \_ ->
                 Pattern.covers "hands-together" (stepsOf [ bar [ ( 0, [ 60 ] ) ], chords [ ( ( 0, 2 ), [ 64 ], [] ), ( ( 2, 2 ), [], [ 48 ] ) ] ])
                     |> Expect.equal [ ref 1 64, ref 2 48 ]

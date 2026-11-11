@@ -1,4 +1,4 @@
-module SightReading.DetectTexture exposing (chords, clefChanges, handsInTurn, handsTogether, isInFourPartStep, isSpread, pickup)
+module SightReading.DetectTexture exposing (chords, clefChanges, handsTogether, isInFourPartStep, isSpread, pickup)
 
 {-| Detectors for how the hands share the music, for chords, and for the layout of measures and staves.
 Each either returns the notes a pattern covers in an excerpt, or an empty list when the pattern is absent,
@@ -10,21 +10,6 @@ import Score.Hand exposing (Hand(..))
 import Score.Notation exposing (Clef)
 import Score.Step exposing (Clefs, Step)
 import SightReading.Detect as Detect exposing (NoteRef, Struck)
-
-
-{-| Every struck note, when each measure has notes in one hand only and the hand changes at least once.
--}
-handsInTurn : List Step -> List NoteRef
-handsInTurn steps =
-    let
-        handsPerMeasure =
-            List.map (List.map (.note >> .hand) >> List.Extra.unique) (measures steps)
-    in
-    if List.all (\hands -> List.length hands <= 1) handsPerMeasure && List.length (List.Extra.unique (List.concat handsPerMeasure)) == 2 then
-        Detect.refsOf (Detect.struck steps)
-
-    else
-        []
 
 
 {-| The struck notes of the measures in which both hands strike notes.

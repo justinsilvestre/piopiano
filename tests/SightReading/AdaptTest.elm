@@ -227,7 +227,7 @@ withHands rightShare leftShare =
             candidate.segment
 
         each =
-            candidate.patternIds ++ [ "five-finger-position" ]
+            candidate.patternIds
     in
     { candidate
         | segment = { segment | leftRange = Just ( 48, 55 ) }

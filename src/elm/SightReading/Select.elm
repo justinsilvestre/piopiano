@@ -52,7 +52,7 @@ A stretch may contain them even while they are being worked on, so that a new us
 -}
 startingPatterns : PatternSet
 startingPatterns =
-    PatternSet.fromIds [ "key-no-sharps-or-flats", "time-4-4", "half-notes", "quarter-notes", "five-finger-position" ]
+    PatternSet.fromIds [ "key-no-sharps-or-flats", "time-4-4", "half-notes", "quarter-notes" ]
 
 
 {-| What selection needs to know about a piece that exercises can be drawn from.

@@ -211,18 +211,18 @@ suite =
                         |> Expect.equal (Just [ "key-no-sharps-or-flats", "time-4-4" ])
             , test "records only the kept hand's patterns of a candidate fitted to Level 1 with one hand" <|
                 \_ ->
-                    PieceIndex.ofAnalysis (analysisOf [ bothHands (basics ++ [ "five-finger-position" ]) (basics ++ [ "staccato", "five-finger-position" ]) ])
+                    PieceIndex.ofAnalysis (analysisOf [ bothHands basics (basics ++ [ "staccato" ]) ])
                         |> firstFitAt 1
                         |> Maybe.map (.patterns >> PatternSet.toIds)
-                        |> Expect.equal (Just [ "key-no-sharps-or-flats", "time-4-4", "quarter-notes", "five-finger-position" ])
+                        |> Expect.equal (Just [ "key-no-sharps-or-flats", "time-4-4", "quarter-notes" ])
             , test "does not keep an accompanying hand alone when the melody's part does not fit Level 1" <|
                 \_ ->
-                    PieceIndex.ofAnalysis (analysisOf [ bothHands (basics ++ [ "leaps-beyond-a-fifth" ]) (basics ++ [ "five-finger-position" ]) ])
+                    PieceIndex.ofAnalysis (analysisOf [ bothHands (basics ++ [ "leaps-beyond-a-fifth" ]) basics ])
                         |> firstFitAt 1
                         |> Expect.equal Nothing
             , test "keeps one hand at Level 2 when the other hand's part does not fit" <|
                 \_ ->
-                    PieceIndex.ofAnalysis (analysisOf [ withWholePatterns (basics ++ [ "hands-together", "leaps-beyond-a-fifth" ]) (bothHands (basics ++ [ "five-finger-position" ]) (basics ++ [ "leaps-beyond-a-fifth" ])) ])
+                    PieceIndex.ofAnalysis (analysisOf [ withWholePatterns (basics ++ [ "hands-together", "leaps-beyond-a-fifth" ]) (bothHands basics (basics ++ [ "leaps-beyond-a-fifth" ])) ])
                         |> firstFitAt 2
                         |> Maybe.map .adaptations
                         |> Expect.equal (Just [ OneHand RightHand ])

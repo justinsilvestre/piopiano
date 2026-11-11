@@ -14,7 +14,7 @@ A user,
   - [x] finds the next pattern of the level introduced in the next set's stretch exercise, with its card shown first.
   - [x] gets as the next pattern the one that the most excerpts would introduce on its own, or the first in the level's list when several tie.
 - when they are at Level 1,
-  - [x] finds C major, 4/4 time, half notes, quarter notes, and the five-finger position treated as already met when exercises are chosen, since nearly every Level 1 excerpt contains them, so that the other patterns can be introduced one at a time.
+  - [x] finds C major, 4/4 time, half notes, and quarter notes treated as already met when exercises are chosen, since nearly every Level 1 excerpt contains them, so that the other patterns can be introduced one at a time.
 - when they are at Levels 1 to 3,
   - [x] may get an excerpt in 2/4 or 3/8 with every note value doubled, written in 4/4 or 3/4 with its barlines where they were, and played at the exercise's usual tempo in quarter notes, so that it sounds at half its written speed or slower.
   - [x] may get an excerpt with only the right hand's top line, the highest note at each moment, without the chord notes and second voices beneath it.

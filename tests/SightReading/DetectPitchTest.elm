@@ -98,15 +98,7 @@ dMajorWithCNatural =
 fiveFingerTests : Test
 fiveFingerTests =
     describe "hand positions"
-        [ test "five-finger-position covers every note when each hand spans at most a fifth" <|
-            \_ ->
-                Pattern.covers "five-finger-position" [ step 0 0 [ note RightHand 60, note LeftHand 48 ], step 1 0.25 [ note RightHand 67, note LeftHand 52 ] ]
-                    |> Expect.equal [ ref 0 48, ref 0 60, ref 1 52, ref 1 67 ]
-        , test "five-finger-position covers nothing when a hand spans more than a fifth" <|
-            \_ ->
-                Pattern.covers "five-finger-position" (melody [ 60, 69 ])
-                    |> Expect.equal []
-        , test "outside-five-finger-position covers the notes beyond the fifth above the first measure's lowest note" <|
+        [ test "outside-five-finger-position covers the notes beyond the fifth above the first measure's lowest note" <|
             \_ ->
                 Pattern.covers "outside-five-finger-position" (melody [ 62, 60, 64, 65, 69, 67 ])
                     |> Expect.equal [ ref 4 69 ]

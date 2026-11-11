@@ -1,4 +1,4 @@
-module SightReading.DetectPitch exposing (fiveFingerPosition, isChromatic, isOnLegerLines, isRaisedInMinor, isUnderOctaveSign, leaps, legerLinesInUsualClef, mostLegerLines, outsideFiveFingerPosition)
+module SightReading.DetectPitch exposing (isChromatic, isOnLegerLines, isRaisedInMinor, isUnderOctaveSign, leaps, legerLinesInUsualClef, mostLegerLines, outsideFiveFingerPosition)
 
 {-| Detectors for written accidentals and for the range a hand covers.
 Each either returns the notes a pattern covers in an excerpt, or an empty list when the pattern is absent,
@@ -234,17 +234,6 @@ leapRefs ( _, previous ) ( step, notes ) =
         |> List.map (\note -> { stepIndex = step.index, midi = note.midi })
 
 
-{-| Every struck note, when each hand's notes span at most a fifth.
--}
-fiveFingerPosition : List Step -> List NoteRef
-fiveFingerPosition steps =
-    if List.all (\hand -> span (handMidis hand steps) <= fifth) [ RightHand, LeftHand ] then
-        Detect.refsOf (Detect.struck steps)
-
-    else
-        []
-
-
 {-| For each hand whose notes span more than a fifth, the notes outside the fifth above its lowest note in its first measure.
 -}
 outsideFiveFingerPosition : List Step -> List NoteRef
@@ -280,13 +269,6 @@ positionBottom struck =
 isOutside : Int -> Struck -> Bool
 isOutside bottom each =
     each.note.midi < bottom || each.note.midi > bottom + fifth
-
-
-handMidis : Hand -> List Step -> List Int
-handMidis hand steps =
-    Detect.struck steps
-        |> List.filter (\each -> each.note.hand == hand)
-        |> List.map (.note >> .midi)
 
 
 span : List Int -> Int

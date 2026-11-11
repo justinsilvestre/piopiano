@@ -60,10 +60,18 @@ suite =
                 \_ ->
                     List.map (Tuple.first >> .id) (Pattern.omittedAt 6)
                         |> Expect.equal [ "time-5-8", "time-5-4" ]
-            , test "lists accents as Level 1's patterns left out of practice" <|
+            , test "lists staccato and accents as Level 1's patterns left out of practice" <|
                 \_ ->
                     List.map (Tuple.first >> .id) (Pattern.omittedAt 1)
-                        |> Expect.equal [ "accents" ]
+                        |> Expect.equal [ "staccato", "accents" ]
+            , test "lists fermata and tenuto as Level 4's patterns left out of practice" <|
+                \_ ->
+                    List.map (Tuple.first >> .id) (Pattern.omittedAt 4)
+                        |> Expect.equal [ "fermata", "tenuto" ]
+            , test "lists tempo changes among Level 7's patterns left out of practice" <|
+                \_ ->
+                    List.map (Tuple.first >> .id) (Pattern.omittedAt 7)
+                        |> Expect.equal [ "tempo-changes", "time-7-8", "time-7-4" ]
             ]
         , describe "byId"
             [ test "finds a pattern with its kind" <|
@@ -86,7 +94,7 @@ suite =
             [ test "names the patterns of a dotted-quarter tune in G major in 3/4" <|
                 \_ ->
                     Pattern.present dottedTune
-                        |> Expect.equal [ "key-one-sharp", "time-3-4", "quarter-notes", "eighth-notes", "five-finger-position", "dotted-quarter-eighth" ]
+                        |> Expect.equal [ "key-one-sharp", "time-3-4", "quarter-notes", "eighth-notes", "dotted-quarter-eighth" ]
             ]
         ]
 
@@ -109,7 +117,7 @@ inG given =
 
 expectedLevels : List ( String, Int )
 expectedLevels =
-    List.map (\id -> ( id, 1 )) [ "key-no-sharps-or-flats", "key-one-sharp", "key-one-flat", "time-4-4", "time-3-4", "time-2-4", "half-notes", "quarter-notes", "dotted-half-notes", "eighth-notes", "whole-measure-rests", "half-rests", "quarter-rests", "accidentals", "staccato", "accents", "hands-in-turn", "five-finger-position" ]
+    List.map (\id -> ( id, 1 )) [ "key-no-sharps-or-flats", "key-one-sharp", "key-one-flat", "time-4-4", "time-3-4", "time-2-4", "half-notes", "quarter-notes", "dotted-half-notes", "eighth-notes", "whole-measure-rests", "half-rests", "quarter-rests", "accidentals", "staccato", "accents" ]
         ++ List.map (\id -> ( id, 2 )) [ "key-two-sharps", "key-two-flats", "whole-notes", "dotted-quarter-eighth", "ties", "hands-together" ]
         ++ List.map (\id -> ( id, 3 )) [ "key-three-sharps", "key-three-flats", "time-3-8", "dotted-eighth-sixteenth", "sixteenth-notes", "eighth-rests", "two-note-chords", "outside-five-finger-position", "leaps-beyond-a-fifth", "leger-lines" ]
         ++ List.map (\id -> ( id, 4 )) [ "pickup", "chromatic-notes", "fermata", "tenuto", "time-6-8" ]
