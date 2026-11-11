@@ -9,6 +9,7 @@ each first alone, then with its ornaments or the inner notes of chords of three 
 
 import List.Extra
 import Score.Hand exposing (Hand(..))
+import Score.Key as Key
 import Score.KeySignature exposing (Mode(..))
 import SightReading.Analysis as Analysis exposing (Candidate, HandPatternIds, Variant)
 import SightReading.Augmentation as Augmentation
@@ -38,7 +39,7 @@ toLevel level candidate =
             readingsAt level candidate
     in
     if List.any (\each -> Level.fitsShape level (Analysis.fit each.candidate)) readings then
-        firstFitting level (List.map (\each -> each :: transpositions level each) readings)
+        firstFitting level List.singleton (transpositions level) readings
 
     else
         Nothing
@@ -117,26 +118,50 @@ inNewKeys level candidate =
         []
 
     else
-        let
-            readings =
-                readingsAt level candidate
-        in
         Level.newKeys level
-            |> List.filter (\( fifths, keyMode ) -> isOfMode keyMode candidate && List.member fifths (allowedFifths level candidate) && Just fifths /= firstFifths)
             |> List.map Tuple.first
             |> List.Extra.unique
-            |> List.filterMap (\fifths -> firstFitting level (List.map (\each -> [ transposeTo each fifths ]) readings))
+            |> List.filter (\fifths -> Just fifths /= firstFifths)
+            |> List.filterMap (\fifths -> firstFitting level (always []) (movedToNewKey level fifths) (readingsAt level candidate))
 
 
-{-| The first of the ways of reading the given groups of versions that fits the level.
-Each group is tried in turn, its versions as written and then each with one hand.
+{-| The reading transposed into the key signature, if the level adds a key with it in the reading's mode.
 -}
-firstFitting : Int -> List (List Adapted) -> Maybe Fitted
-firstFitting level groups =
-    groups
-        |> List.concatMap (\versions -> versions ++ List.concatMap (oneHand level) versions)
-        |> List.Extra.find (\each -> Level.fits level each.candidate.patternIds (Analysis.fit each.candidate) && isWithinGrade level each.candidate)
+movedToNewKey : Int -> Int -> Adapted -> List Adapted
+movedToNewKey level fifths adapted =
+    let
+        mode =
+            readingMode adapted
+
+        isNewKey ( newFifths, keyMode ) =
+            newFifths == fifths && isOfMode keyMode mode
+    in
+    if List.any isNewKey (Level.newKeys level) && List.member fifths (allowedFifths level mode) then
+        [ transposeTo adapted fifths ]
+
+    else
+        []
+
+
+{-| The first of the ways of reading the given readings that fits the level.
+Each reading is tried as written and moved, then with each hand alone, as written and moved.
+A hand alone is moved by its own mode, which may differ from that of the whole music.
+-}
+firstFitting : Int -> (Adapted -> List Adapted) -> (Adapted -> List Adapted) -> List Adapted -> Maybe Fitted
+firstFitting level asWritten moved readings =
+    readings
+        |> List.concatMap (\reading -> asWritten reading ++ moved reading ++ handVersions level asWritten moved reading)
+        |> List.Extra.find (\each -> Level.fits level each.candidate.patternIds (Analysis.fit (asRead each)) && isWithinGrade level (asRead each))
         |> Maybe.map (\each -> { adaptations = each.adaptations, patternIds = each.candidate.patternIds })
+
+
+handVersions : Int -> (Adapted -> List Adapted) -> (Adapted -> List Adapted) -> Adapted -> List Adapted
+handVersions level asWritten moved reading =
+    let
+        hands =
+            oneHand level reading
+    in
+    List.concatMap asWritten hands ++ List.concatMap moved hands
 
 
 {-| Whether the music, judged as a piece, is no harder than the level.
@@ -162,22 +187,22 @@ fifthsAfter candidate fitted =
         fitted.adaptations
 
 
-{-| The key signatures a level allows for the candidate: those of its mode,
-or, when no key stands out in its notes, those allowed in both modes, since either reading may be the right one.
+{-| The key signatures a level allows for music in the given mode:
+those of the mode, or, when no key stands out in the notes, those allowed in both modes, since either reading may be the right one.
 -}
-allowedFifths : Int -> Candidate -> List Int
-allowedFifths level candidate =
+allowedFifths : Int -> Maybe Mode -> List Int
+allowedFifths level mode =
     let
         keys =
             (Level.bounds level).keys
 
-        isAllowed fifths mode =
-            List.member ( fifths, mode ) keys
+        isAllowed fifths each =
+            List.member ( fifths, each ) keys
 
         suits fifths =
-            case candidate.key of
-                Just key ->
-                    isAllowed fifths key.mode
+            case mode of
+                Just only ->
+                    isAllowed fifths only
 
                 Nothing ->
                     isAllowed fifths Major && isAllowed fifths Minor
@@ -185,11 +210,11 @@ allowedFifths level candidate =
     keys |> List.map Tuple.first |> List.Extra.unique |> List.filter suits
 
 
-{-| Whether the candidate may be read in the given mode: its own, or either when no key stands out in its notes.
+{-| Whether music in the given mode, or in either when no key stands out in its notes, may be read in the mode.
 -}
-isOfMode : Mode -> Candidate -> Bool
-isOfMode mode candidate =
-    candidate.key |> Maybe.map (\key -> key.mode == mode) |> Maybe.withDefault True
+isOfMode : Mode -> Maybe Mode -> Bool
+isOfMode mode found =
+    found |> Maybe.map (\own -> own == mode) |> Maybe.withDefault True
 
 
 type alias Adapted =
@@ -198,13 +223,48 @@ type alias Adapted =
     }
 
 
-{-| Transpositions into the key signatures the level allows for the candidate, smallest move first, when its own is not allowed.
+{-| The candidate as it is judged against a level and moved to other keys: with one hand only, in the mode of the hand's own key,
+which can differ from the whole excerpt's. A hand without a key of its own is judged in the whole excerpt's mode.
+-}
+asRead : Adapted -> Candidate
+asRead adapted =
+    let
+        candidate =
+            adapted.candidate
+
+        handMode =
+            candidate.patternIds |> List.filterMap Pattern.keyOfPattern |> List.head |> Maybe.map Tuple.second
+    in
+    case ( List.any isOneHand adapted.adaptations, handMode ) of
+        ( True, Just mode ) ->
+            { candidate | key = Just (Key.fromSignature mode candidate.fifths) }
+
+        _ ->
+            candidate
+
+
+readingMode : Adapted -> Maybe Mode
+readingMode adapted =
+    Maybe.map .mode (asRead adapted).key
+
+
+isOneHand : Adaptation -> Bool
+isOneHand adaptation =
+    case adaptation of
+        OneHand _ ->
+            True
+
+        _ ->
+            False
+
+
+{-| Transpositions into the key signatures the level allows for the reading, smallest move first, when its own is not allowed.
 -}
 transpositions : Int -> Adapted -> List Adapted
 transpositions level adapted =
     let
         allowed =
-            allowedFifths level adapted.candidate
+            allowedFifths level (readingMode adapted)
     in
     if List.member adapted.candidate.fifths allowed then
         []
@@ -227,7 +287,7 @@ transposeTo adapted target =
             semitonesBetween candidate.fifths target
 
         mode =
-            Maybe.map .mode candidate.key
+            readingMode adapted
 
         segment =
             candidate.segment
@@ -247,8 +307,19 @@ transposeTo adapted target =
             , rightHand = Maybe.map (withLegerLinesIn RightHand rightRange) candidate.rightHand
             , leftHand = Maybe.map (withLegerLinesIn LeftHand leftRange) candidate.leftHand
         }
-    , adaptations = adapted.adaptations ++ [ Transposed { semitones = semitones, targetFifths = target } ]
+    , adaptations = withTransposition (Transposed { semitones = semitones, targetFifths = target }) adapted.adaptations
     }
+
+
+{-| The adaptations with a transposition added after those of the music but before the choice of hand, whichever came first.
+-}
+withTransposition : Adaptation -> List Adaptation -> List Adaptation
+withTransposition transposition adaptations =
+    let
+        ( ofMusic, fromHand ) =
+            List.Extra.break isOneHand adaptations
+    in
+    ofMusic ++ transposition :: fromHand
 
 
 shiftRange : Int -> ( Int, Int ) -> ( Int, Int )

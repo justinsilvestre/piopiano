@@ -126,6 +126,22 @@ suite =
             , test "does not take the top line above Level 3" <|
                 \_ -> Expect.equal Nothing (Adapt.toLevel 4 { withRightChords | patternIds = [ "time-4-4", "quarter-notes", "three-part-chords" ] })
             ]
+        , describe "toLevel, for both hands whose right hand alone is in another mode"
+            [ describe "when the excerpt is major and its right hand is in the relative minor"
+                [ test "keeps the right hand alone, moved by the hand's mode" <|
+                    \_ -> Expect.equal (Just [ Transposed { semitones = 3, targetFifths = -1 }, OneHand RightHand ]) (Adapt.toLevel 0 (withHandKey 2 Major ( 2, Minor ) ( 59, 66 )) |> Maybe.map .adaptations)
+                , test "expects the hand's key in the target signature" <|
+                    \_ -> Expect.equal (Just [ "key-d-minor" ]) (Adapt.toLevel 0 (withHandKey 2 Major ( 2, Minor ) ( 59, 66 )) |> Maybe.map keyPatternIds)
+                ]
+            , describe "when the excerpt is minor and its right hand is in the relative major"
+                [ test "keeps the right hand alone, moved by the hand's mode" <|
+                    \_ -> Expect.equal (Just [ Transposed { semitones = -2, targetFifths = 0 }, OneHand RightHand ]) (Adapt.toLevel 0 (withHandKey 2 Minor ( 2, Major ) ( 62, 69 )) |> Maybe.map .adaptations)
+                , test "expects the hand's key in the target signature" <|
+                    \_ -> Expect.equal (Just [ "key-c-major" ]) (Adapt.toLevel 0 (withHandKey 2 Minor ( 2, Major ) ( 62, 69 )) |> Maybe.map keyPatternIds)
+                ]
+            , test "moves both hands into a major key, by the excerpt's mode" <|
+                \_ -> Expect.equal (Just [ 1 ]) (Adapt.toLevel 3 (withoutHandsTogether (withHandKey -4 Major ( -4, Minor ) ( 66, 73 ))) |> Maybe.map targetFifths)
+            ]
         ]
 
 
@@ -265,3 +281,34 @@ withHands rightShare leftShare =
         , rightHand = Maybe.map (\hand -> { hand | stepwiseShare = rightShare }) candidate.rightHand
         , leftHand = Maybe.map (\hand -> { hand | stepwiseShare = leftShare }) candidate.rightHand
     }
+
+
+{-| A candidate for both hands in the given key signature and mode whose right hand alone, with the given range, is in the given key.
+-}
+withHandKey : Int -> Mode -> ( Int, Mode ) -> ( Int, Int ) -> Candidate
+withHandKey fifths mode handKey range =
+    let
+        candidate =
+            withRightRange range (withHands 0.1 0.1)
+
+        segment =
+            candidate.segment
+
+        keyIds =
+            List.filterMap Pattern.keyPatternId [ handKey ]
+
+        handIds =
+            keyIds ++ [ "time-4-4", "quarter-notes" ]
+    in
+    { candidate
+        | segment = { segment | leftRange = Nothing }
+        , fifths = fifths
+        , key = Just (Key.fromSignature mode fifths)
+        , patternIds = List.filterMap Pattern.keyPatternId [ ( fifths, mode ) ] ++ [ "time-4-4", "quarter-notes", "hands-together" ]
+        , handPatternIds = Just { right = handIds, left = handIds }
+    }
+
+
+withoutHandsTogether : Candidate -> Candidate
+withoutHandsTogether candidate =
+    { candidate | patternIds = List.filter (\id -> id /= "hands-together") candidate.patternIds }
