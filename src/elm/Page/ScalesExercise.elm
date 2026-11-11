@@ -1,4 +1,4 @@
-module Page.ScalesExercise exposing (Effect(..), Model, Msg(..), init, onNoteOn, onPlaybackEnded, onPlaybackPosition, onPlaybackStarted, onTick, update)
+module Page.ScalesExercise exposing (Effect(..), Model, Msg(..), Verdict, forItems, init, onNoteOn, onPlaybackEnded, onPlaybackPosition, onPlaybackStarted, onTick, raisedAfterCheck, update)
 
 {-| The scales exercise screen: plays the items of a request from memory one at a time, records each attempt, and judges a level check.
 The steps of one item are in `Page.ScalesExerciseRun`, and the view is in `Page.ScalesExerciseView`.
@@ -8,24 +8,58 @@ The steps of one item are in `Page.ScalesExerciseRun`, and the view is in `Page.
 
 -}
 
+import Bridge.Outgoing as Outgoing
 import Page.ScalesExerciseRun as ScalesExerciseRun exposing (Run)
 import Practice.Engine exposing (Timing)
 import Random
 import Scales exposing (Scales)
 import Scales.Attempt exposing (Attempt)
-import Scales.Request exposing (Request)
+import Scales.Check as Check
+import Scales.DailySet as DailySet
+import Scales.Item exposing (Item)
+import Scales.Level as Level
+import Scales.Request exposing (Request(..))
 import Scales.Requirements as Requirements
+import Scales.Standing as Standing
+import Score.Schedule exposing (ScheduledNote)
+import Score.Step exposing (Step)
 import Session exposing (Session)
+import Time
 
 
+{-| `position` is the number of the item being played within the request, out of `total`; a daily set counts the items already played today.
+`checkAttempts` are the attempts of a level check so far, and `verdict` its result once every item is played.
+-}
 type alias Model =
     { request : Request
     , run : Maybe Run
+    , upcoming : List Item
+    , level : Int
+    , position : Int
+    , total : Int
+    , notice : Maybe String
+    , checkAttempts : List Attempt
+    , verdict : Maybe Verdict
+    }
+
+
+{-| A level check's result: whether it passed, and the ids of the items that fell short.
+-}
+type alias Verdict =
+    { passed : Bool
+    , fellShort : List String
     }
 
 
 type Msg
-    = DonePressed
+    = ScoreLoaded (List Step)
+    | ScoreFailed
+    | StartPressed
+    | StopPressed
+    | AgainPressed
+    | OpenItemPressed String
+    | NextPressed
+    | DonePressed
 
 
 type Effect
@@ -36,20 +70,148 @@ type Effect
 
 
 init : Session -> Random.Seed -> Request -> ( Model, Cmd Msg, Random.Seed )
-init _ seed request =
-    ( { request = request
-      , run = Requirements.forLevel 0 |> List.head |> Maybe.map (\item -> { item = item, phase = ScalesExerciseRun.Ready })
-      }
-    , Cmd.none
-    , seed
-    )
+init session seed request =
+    case session.data.scales of
+        Just scales ->
+            let
+                ( items, leftSeed ) =
+                    itemsFor session scales seed request
+            in
+            ( forItems request scales.level items |> countingDoneToday session scales, Cmd.none, leftSeed )
+
+        Nothing ->
+            ( forItems request 0 [], Cmd.none, seed )
+
+
+itemsFor : Session -> Scales -> Random.Seed -> Request -> ( List Item, Random.Seed )
+itemsFor session scales seed request =
+    case request of
+        DailySet ->
+            ( DailySet.remaining session.zone session.now scales session.data.scaleAttempts, seed )
+
+        LevelCheck ->
+            Check.choose seed (Requirements.forLevel scales.level)
+
+        PlayItem itemId ->
+            ( Requirements.find itemId |> Maybe.map List.singleton |> Maybe.withDefault [], seed )
+
+
+{-| Plays the given items one after another at the given scales level.
+-}
+forItems : Request -> Int -> List Item -> Model
+forItems request level items =
+    let
+        empty =
+            { request = request, run = Nothing, upcoming = items, level = level, position = 0, total = List.length items, notice = Nothing, checkAttempts = [], verdict = Nothing }
+    in
+    startNext empty
+
+
+{-| Counts the items of today's set already played, so that the position reads as part of the whole set.
+-}
+countingDoneToday : Session -> Scales -> Model -> Model
+countingDoneToday session scales model =
+    if model.request == DailySet then
+        let
+            done =
+                List.length (DailySet.forToday session.zone session.now scales session.data.scaleAttempts) - model.total
+        in
+        { model | position = model.position + done, total = model.total + done }
+
+    else
+        model
+
+
+startNext : Model -> Model
+startNext model =
+    case model.upcoming of
+        item :: rest ->
+            { model
+                | run = Just (ScalesExerciseRun.fresh model.level (ScalesExerciseRun.attemptKind model.request) item)
+                , upcoming = rest
+                , position = model.position + 1
+            }
+
+        [] ->
+            { model | run = Nothing }
+
+
+
+-- UPDATE
 
 
 update : Session -> Msg -> Model -> ( Model, Cmd Msg, List Effect )
-update _ msg model =
+update session msg model =
     case msg of
+        ScoreLoaded steps ->
+            ( mapRun (ScalesExerciseRun.loaded steps) model, Cmd.none, [] )
+
+        ScoreFailed ->
+            moveOn session { model | notice = Just ("Exercise " ++ String.fromInt model.position ++ " could not be prepared and was skipped.") }
+
+        StartPressed ->
+            case model.run of
+                Just run ->
+                    ScalesExerciseRun.begin session run |> (\( started, cmd ) -> ( { model | run = Just started }, cmd, [] ))
+
+                Nothing ->
+                    ( model, Cmd.none, [] )
+
+        StopPressed ->
+            ( mapRun ScalesExerciseRun.stop model, Outgoing.stopPlayback, [] )
+
+        AgainPressed ->
+            if model.request == LevelCheck then
+                ( model, Cmd.none, [] )
+
+            else
+                ( mapRun ScalesExerciseRun.again model, Cmd.none, [] )
+
+        OpenItemPressed itemId ->
+            ( model, Outgoing.stopPlayback, [ OpenItem itemId ] )
+
+        NextPressed ->
+            moveOn session { model | notice = Nothing }
+
         DonePressed ->
+            ( model, Outgoing.stopPlayback, [ Finished ] )
+
+
+{-| Goes on to the next item, or else judges a level check, or else leaves the screen.
+-}
+moveOn : Session -> Model -> ( Model, Cmd Msg, List Effect )
+moveOn session model =
+    case ( model.upcoming, model.request, session.data.scales ) of
+        ( _ :: _, _, _ ) ->
+            ( startNext model, Cmd.none, [] )
+
+        ( [], LevelCheck, Just scales ) ->
+            let
+                verdict =
+                    Standing.checkVerdict model.checkAttempts
+            in
+            ( { model | run = Nothing, verdict = Just verdict }
+            , Cmd.none
+            , raisedAfterCheck session.now scales verdict |> Maybe.map (SaveScales >> List.singleton) |> Maybe.withDefault []
+            )
+
+        _ ->
             ( model, Cmd.none, [ Finished ] )
+
+
+{-| The scales record after a level check: one level higher, at most the highest, when it passed, and unchanged otherwise.
+-}
+raisedAfterCheck : Time.Posix -> Scales -> Verdict -> Maybe Scales
+raisedAfterCheck now scales verdict =
+    if verdict.passed && scales.level < Level.highest then
+        Just { scales | level = scales.level + 1, levelSetAt = now }
+
+    else
+        Nothing
+
+
+
+-- EVENTS
 
 
 onTick : Session -> Model -> ( Model, Cmd Msg )
@@ -58,22 +220,43 @@ onTick _ model =
 
 
 onPlaybackStarted : Float -> Model -> Model
-onPlaybackStarted _ model =
-    model
+onPlaybackStarted originMs =
+    mapRun (ScalesExerciseRun.withOrigin originMs)
 
 
 onPlaybackPosition : Int -> Model -> Model
-onPlaybackPosition _ model =
-    model
+onPlaybackPosition index =
+    mapRun (ScalesExerciseRun.reach index)
 
 
 {-| Scores the item once its playback ends, and records the attempt.
 -}
 onPlaybackEnded : Session -> Model -> ( Model, Cmd Msg, List Effect )
-onPlaybackEnded _ model =
-    ( model, Cmd.none, [] )
+onPlaybackEnded session model =
+    case Maybe.andThen (ScalesExerciseRun.finish session.now) model.run of
+        Just ( finished, buildAttempt ) ->
+            ( { model | run = Just finished, checkAttempts = model.checkAttempts ++ [ buildAttempt "" ] }
+            , Cmd.none
+            , [ RecordScaleAttempt buildAttempt ]
+            )
+
+        Nothing ->
+            ( model, Cmd.none, [] )
 
 
+{-| Marks a key while playing, and sounds it when the user has chosen to hear their own notes.
+-}
 onNoteOn : Session -> Timing -> Int -> Model -> ( Model, Cmd Msg )
-onNoteOn _ _ _ model =
-    ( model, Cmd.none )
+onNoteOn session timing midi model =
+    ( mapRun (ScalesExerciseRun.strike timing midi) model
+    , if session.data.settings.hearOwnNotes then
+        Outgoing.playNotes session.data.settings.soundOutput [ ScheduledNote midi 0.6 ]
+
+      else
+        Cmd.none
+    )
+
+
+mapRun : (Run -> Run) -> Model -> Model
+mapRun change model =
+    { model | run = Maybe.map change model.run }
