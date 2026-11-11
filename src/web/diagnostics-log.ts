@@ -22,6 +22,10 @@ export function createDiagnosticsLog(
 
 /** Writes a value as JSON, cut to at most `maxLength` characters so that large payloads stay readable. */
 export function summarize(value: unknown, maxLength: number): string {
-  const json = JSON.stringify(value) ?? String(value);
-  return json.length > maxLength ? `${json.slice(0, maxLength - 1)}…` : json;
+  return clip(JSON.stringify(value) ?? String(value), maxLength);
+}
+
+/** Cuts text to at most `maxLength` characters, marking the cut. */
+export function clip(text: string, maxLength: number): string {
+  return text.length > maxLength ? `${text.slice(0, maxLength - 1)}…` : text;
 }

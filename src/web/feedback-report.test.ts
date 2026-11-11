@@ -19,6 +19,9 @@ function report(overrides: Partial<FeedbackReport> = {}): FeedbackReport {
         detail: "[144,60,80]",
       },
     ],
+    snapshots: [
+      { title: "MIDI inputs", lines: ["Piano (piano) connected open"] },
+    ],
     ...overrides,
   };
 }
@@ -31,6 +34,12 @@ describe("formatFeedbackReport", () => {
   it("shows each event's time as seconds before the report was sent", () => {
     expect(formatFeedbackReport(report())).toContain(
       "-1.500s  midi in  [144,60,80]",
+    );
+  });
+
+  it("includes each snapshot of the state when the report was sent", () => {
+    expect(formatFeedbackReport(report())).toContain(
+      "## MIDI inputs\n\n```\nPiano (piano) connected open\n```",
     );
   });
 });
