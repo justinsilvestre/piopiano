@@ -57,6 +57,21 @@ test("a daily set read without striking a key records an exercise with no notes 
   await expect(result.locator(".exercise-source")).toHaveText(
     /measures \d+–\d+/,
   );
+  // Rests are drawn as note heads too, but only the notes carry marks.
+  const notes = await page.evaluate(() => {
+    const sheet = document.querySelector("score-sheet") as unknown as {
+      xmlValue: string;
+    };
+    const score = new DOMParser().parseFromString(
+      sheet.xmlValue,
+      "application/xml",
+    );
+    return score.querySelectorAll("note:not(:has(rest))").length;
+  });
+  expect(notes).toBeGreaterThan(0);
+  await expect(
+    page.locator(".exercise-score .vf-notehead.note-marked"),
+  ).toHaveCount(notes);
 
   await page.getByRole("button", { name: "Next" }).click();
   await finishTheSet(page);

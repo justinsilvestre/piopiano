@@ -123,6 +123,18 @@ suite =
                         |> Maybe.map (PiecePlay.earlierMarks >> List.map .index)
                         |> Expect.equal (Just [ 0, 1 ])
             ]
+        , describe "closed"
+            [ test "marks as missed the notes of the last step reached, which nothing was struck for" <|
+                \_ ->
+                    runAfter (PiecePlay.reach 0 >> PiecePlay.reach 1 >> PiecePlay.reach 2)
+                        |> Maybe.map (PiecePlay.closed >> PiecePlay.marks >> .missed)
+                        |> Expect.equal (Just [ 64 ])
+            , test "leaves the last step's marks open before it is closed" <|
+                \_ ->
+                    runAfter (PiecePlay.reach 0 >> PiecePlay.reach 1 >> PiecePlay.reach 2)
+                        |> Maybe.map (PiecePlay.marks >> .missed)
+                        |> Expect.equal (Just [])
+            ]
         , describe "cursorIndex"
             [ test "is nothing during the count-in" <|
                 \_ ->
