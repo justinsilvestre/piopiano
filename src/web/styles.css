@@ -1667,3 +1667,18 @@ score-sheet {
 .show-more {
   margin: 4px 0 12px;
 }
+
+.exercise-samples-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+.exercise-samples figure {
+  margin: 0;
+}
+
+.exercise-samples figcaption {
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}

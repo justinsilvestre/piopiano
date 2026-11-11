@@ -33,6 +33,8 @@ Serves on all interfaces, so another device on the LAN can open the app at `http
 
 In development, a **Feedback** button in the bottom-left corner sends a note together with a log of recent MIDI and bridge activity to the dev server, which saves it as `docs/feedback-<time>.tmp.md`. This is meant for testing on a device without developer tools, such as a tablet.
 
+Also in development only, `/dev/exercises` shows three example exercises for each pattern of a level, picked from the exercise index, with each one's source, measures, tempo, adaptations, and patterns. The picks stay the same until **Shuffle** is pressed, so reloading the page after `npm run analyse:built-ins` shows comparable examples from the rebuilt index. In a production build the address shows "Not found".
+
 To try the assistant against a server that does not answer the browser's CORS requests, let the development server forward to it. Put the server's address in a `.env.local` file, which is not committed:
 
 ```bash
