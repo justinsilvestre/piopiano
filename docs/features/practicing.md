@@ -39,5 +39,8 @@ A user,
   - [x] sees the attempt appear in the piece's progress.
 - when they stop early,
   - [x] returns to the normal score view, and no attempt is recorded.
+- when they turn on the metronome, before or while practicing,
+  - [x] hears it click on each beat at the tempo where the section starts, with the first beat of each measure accented, until they stop practicing or reach the end of the section.
+  - [x] hears the clicks follow the tempo setting.
 - when they tap a measure while practicing,
   - [x] continues practicing from the first step of that measure, with the attempt's accuracy counting only the steps actually played.
