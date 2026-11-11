@@ -442,7 +442,7 @@ find combined counts id detector =
 -}
 wholeExcerptIds : List String
 wholeExcerptIds =
-    [ "hands-in-turn", "five-finger-position", "ties", "hands-together", "two-note-chords", "outside-five-finger-position", "leaps-beyond-a-fifth", "pickup", "clef-changes", "double-notes", "tempo-changes", "three-part-chords" ]
+    [ "five-finger-position", "ties", "hands-together", "two-note-chords", "outside-five-finger-position", "leaps-beyond-a-fifth", "pickup", "clef-changes", "double-notes", "tempo-changes", "three-part-chords" ]
 
 
 hasNotes : String -> Combined -> Bool
