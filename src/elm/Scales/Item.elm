@@ -5,10 +5,10 @@ module Scales.Item exposing
 
 {-| One scale or arpeggio that a scales level asks for: its shape, the note it starts from, the hands that play it, and how far it goes.
 
-`start` is the key note, or the starting note of a chromatic, whole-tone, or diminished-seventh item.
+`start` is the key note, or the note that a chromatic, whole-tone, or diminished-seventh item is named from.
 For a dominant seventh it is the key, and the notes are built from its dominant.
-In a hands-together item it is the left hand's note, and `Together` holds the right hand's.
-In similar motion the right hand starts on the lowest note above the left hand's start with the given spelling, so the same spelling means an octave apart.
+A hands-together item also gives the note each hand starts on, since the hands may start on different notes of the key, as in a scale a sixth apart.
+In similar motion the right hand starts on the lowest note above the left hand's start with its spelling, so the same spelling means an octave apart.
 In contrary motion the right hand starts at or above the left hand's start, so the same spelling means a unison.
 
 @docs Item, Shape, Tonality, MinorForm, Inversion, Hands, Motion, Range
@@ -59,11 +59,11 @@ type Inversion
     | SecondInversion
 
 
-{-| One hand alone, or both hands together, with the spelling of the right hand's starting note.
+{-| One hand alone, or both hands together, with the spelling of each hand's starting note.
 -}
 type Hands
     = OneHand Hand
-    | Together Motion Spelling
+    | Together Motion { left : Spelling, right : Spelling }
 
 
 type Motion
