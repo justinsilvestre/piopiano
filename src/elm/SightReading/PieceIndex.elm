@@ -59,7 +59,7 @@ or the stored form of a piece's index change. Changing it alone lets the built-i
 -}
 indexingVersion : Int
 indexingVersion =
-    10
+    11
 
 
 ofAnalysis : Analysis -> PieceIndex
