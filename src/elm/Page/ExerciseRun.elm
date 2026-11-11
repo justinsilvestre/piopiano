@@ -270,7 +270,7 @@ finish now run =
                     PiecePlay.finish play
 
                 done =
-                    { play = play, summary = summary, patternResults = Outcome.patternResults run.steps run.exercise.patternIds summary.perNote }
+                    { play = PiecePlay.closed play, summary = summary, patternResults = Outcome.patternResults run.steps run.exercise.patternIds summary.perNote }
             in
             Just ( { run | phase = Finished done }, attemptFor now run done )
 
