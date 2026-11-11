@@ -1,4 +1,4 @@
-module SightReading.Phrasing exposing (Tonality, endsOnChromatic, endsOnLeadingNote, restShare, silentDownbeats, tonalityOf)
+module SightReading.Phrasing exposing (Tonality, addSounding, endsOnChromatic, endsOnChromaticAt, endsOnLeadingNote, endsOnLeadingNoteAt, restShare, restShareWith, silentDownbeats, tonalityOf)
 
 {-| Measures how a hand's part of an excerpt starts, ends, and fills its length,
 so that a scrap that rests on its downbeats, a part made mostly of rests, or one that stops on a note leading elsewhere can be told apart from a phrase.
@@ -37,18 +37,26 @@ restShare : Hand -> List Step -> Float
 restShare hand steps =
     case ( List.head steps, List.Extra.last steps ) of
         ( Just first, Just last ) ->
-            let
-                length =
-                    last.measureStart + nominalLength last - first.measureStart
-            in
-            if length <= 0 then
-                0
-
-            else
-                clamp 0 1 (1 - soundingLength hand steps / length)
+            restShareWith first last (soundingLength hand steps)
 
         _ ->
             0
+
+
+{-| The share of the length from the start of the first step's measure to the end of the last step's measure in which the hand sounds nothing,
+given how long it sounds.
+-}
+restShareWith : Step -> Step -> Float -> Float
+restShareWith first last sounding =
+    let
+        length =
+            last.measureStart + nominalLength last - first.measureStart
+    in
+    if length <= 0 then
+        0
+
+    else
+        clamp 0 1 (1 - sounding / length)
 
 
 nominalLength : Step -> Float
@@ -60,18 +68,17 @@ nominalLength step =
 -}
 soundingLength : Hand -> List Step -> Float
 soundingLength hand steps =
-    List.foldl (\step sounding -> List.foldl (addSounding step) sounding (notesOf hand step)) ( 0, -1 ) steps
+    List.foldl (\step sounding -> List.foldl (\note -> addSounding ( step.timestamp, step.timestamp + note.durationWholeNotes )) sounding (notesOf hand step)) ( 0, -1 ) steps
         |> Tuple.first
 
 
-addSounding : Step -> Note -> ( Float, Float ) -> ( Float, Float )
-addSounding step note ( total, reached ) =
+{-| Adds a note, as the times it starts and ends, to how long the hand has sounded so far and how far its sound has reached.
+-}
+addSounding : ( Float, Float ) -> ( Float, Float ) -> ( Float, Float )
+addSounding ( noteStart, end ) ( total, reached ) =
     let
         start =
-            max step.timestamp reached
-
-        end =
-            step.timestamp + note.durationWholeNotes
+            max noteStart reached
     in
     if end > start then
         ( total + end - start, end )
@@ -139,14 +146,28 @@ In a minor key the raised sixth and seventh belong to the key; when the mode is 
 -}
 endsOnChromatic : Tonality -> Hand -> List Step -> Bool
 endsOnChromatic tonality hand steps =
-    List.any (\midi -> not (List.member (degreeOf tonality midi) (scaleOf tonality.mode))) (lastStruck hand steps)
+    endsOnChromaticAt tonality (lastStruck hand steps)
+
+
+{-| Whether the given last notes struck include one from outside the key.
+-}
+endsOnChromaticAt : Tonality -> List Int -> Bool
+endsOnChromaticAt tonality midis =
+    List.any (\midi -> not (List.member (degreeOf tonality midi) (scaleOf tonality.mode))) midis
 
 
 {-| Whether the lowest of the last notes the hand strikes is the key's leading note, the note a half step below the tonic, which asks to go on.
 -}
 endsOnLeadingNote : Tonality -> Hand -> List Step -> Bool
 endsOnLeadingNote tonality hand steps =
-    case List.minimum (lastStruck hand steps) of
+    endsOnLeadingNoteAt tonality (lastStruck hand steps)
+
+
+{-| Whether the lowest of the given last notes struck is the key's leading note.
+-}
+endsOnLeadingNoteAt : Tonality -> List Int -> Bool
+endsOnLeadingNoteAt tonality midis =
+    case List.minimum midis of
         Just lowest ->
             List.member (degreeOf tonality lowest) (leadingNotesOf tonality.mode)
 

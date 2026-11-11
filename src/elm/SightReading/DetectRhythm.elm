@@ -1,4 +1,4 @@
-module SightReading.DetectRhythm exposing (dottedPair, hasArticulation, hasOrnament, hasValue, isInKeySignature, isInTime, isInTriplet, rests, tied)
+module SightReading.DetectRhythm exposing (asWritten, dottedPair, hasArticulation, hasOrnament, hasValue, isInKeySignature, isInTime, isInTriplet, pairRefs, rests, tied)
 
 {-| Detectors for patterns of key and time signature, note values, rests, and markings on notes.
 Each either returns the notes a pattern covers in an excerpt, or an empty list when the pattern is absent,
@@ -50,6 +50,8 @@ dottedPair long short =
         )
 
 
+{-| The notes of a dotted note of the first value and an undotted note of the second struck right after it by the same hand, or none when the two strikes are not such a pair.
+-}
 pairRefs : NoteValue -> NoteValue -> ( Step, List Note ) -> ( Step, List Note ) -> List NoteRef
 pairRefs long short ( firstStep, firstNotes ) ( nextStep, nextNotes ) =
     let
@@ -168,6 +170,8 @@ firstStruckAfterEach indexes strikes found =
             found
 
 
+{-| A rest as written at a step: one that fills a measure shorter than its time signature, as a pickup is, is not taken as a whole-measure rest.
+-}
 asWritten : Step -> Rest -> Rest
 asWritten step rest =
     { rest | wholeMeasure = rest.wholeMeasure && rest.durationWholeNotes >= toFloat step.timeSignature.beats / toFloat step.timeSignature.beatType - 1.0e-6 }
