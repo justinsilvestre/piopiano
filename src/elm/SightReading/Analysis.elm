@@ -9,19 +9,17 @@ import Json.Encode as Encode
 import List.Extra
 import Score.Hand exposing (Hand(..))
 import Score.Key as Key exposing (ChosenKey(..), Key)
-import Score.KeyFinding as KeyFinding
 import Score.Measure as Measure exposing (Measure, TimeSignature)
 import Score.Step exposing (Step)
 import SightReading.AdaptationCode as AdaptationCode
-import SightReading.Augmentation as Augmentation
+import SightReading.Cutting as Cutting exposing (Cutting, Frame)
 import SightReading.Exercise exposing (Adaptation(..))
-import SightReading.Fingerprint as Fingerprint
 import SightReading.HandMeasurement as HandMeasurement
-import SightReading.HandTexture as HandTexture
 import SightReading.Level as Level exposing (HandFit)
-import SightReading.Reworking as Reworking exposing (Reworking)
+import SightReading.MeasureParts as MeasureParts exposing (MeasureParts)
+import SightReading.Measured as Measured exposing (Measured)
 import SightReading.Segment as Segment exposing (Segment)
-import SightReading.TopVoice as TopVoice
+import SightReading.Variants as Variants
 
 
 type alias Analysis =
@@ -60,24 +58,9 @@ type alias Candidate =
 
 
 {-| The candidate's music measured again as some adaptations that change its notes or rhythm would leave it.
-`adaptations` are those adaptations, and the other fields mean what the candidate's fields of the same names mean,
-or, for `rightRange`, `leftRange`, `notesPerMeasure`, and `longestLeap`, what its segment's do.
-Variants are worked out only for candidates that they could bring down to one of the first levels.
 -}
 type alias Variant =
-    { adaptations : List Adaptation
-    , patternIds : List String
-    , handPatternIds : Maybe HandPatternIds
-    , maxNotesRight : Int
-    , maxNotesLeft : Int
-    , rightHand : Maybe HandFit
-    , leftHand : Maybe HandFit
-    , rightRange : Maybe ( Int, Int )
-    , leftRange : Maybe ( Int, Int )
-    , busiestHalfNote : Int
-    , notesPerMeasure : Float
-    , longestLeap : Int
-    }
+    Variants.Variant
 
 
 noVariants : List Variant
@@ -113,9 +96,7 @@ isReworking adaptation =
 
 
 type alias HandPatternIds =
-    { right : List String
-    , left : List String
-    }
+    Measured.HandPatternIds
 
 
 {-| Increase this whenever segmentation, pattern detection, the candidate's measurements, or their stored form change, so that analyses are redone.
@@ -123,7 +104,7 @@ What is worked out from the candidates has a version of its own, in `SightReadin
 -}
 version : Int
 version =
-    15
+    16
 
 
 {-| Every excerpt length, in measures, that any level allows.
@@ -138,18 +119,18 @@ isCurrent analysis =
     analysis.analyserVersion == version
 
 
-{-| Analyses a piece, given a function that lists the ids of the patterns present in some steps.
+{-| Analyses a piece.
 -}
-analyse : (List Step -> List String) -> String -> List Measure -> List Step -> Analysis
-analyse detectPatterns pieceId measures steps =
-    finish detectPatterns (begin pieceId measures steps)
+analyse : String -> List Measure -> List Step -> Analysis
+analyse pieceId measures steps =
+    finish (begin pieceId measures steps)
 
 
-finish : (List Step -> List String) -> Analysing -> Analysis
-finish detectPatterns analysing =
-    case continue detectPatterns analysing of
+finish : Analysing -> Analysis
+finish analysing =
+    case continue analysing of
         Unfinished rest ->
-            finish detectPatterns rest
+            finish rest
 
         Finished analysis ->
             analysis
@@ -160,8 +141,9 @@ finish detectPatterns analysing =
 type Analysing
     = Analysing
         { pieceId : String
-        , cutting : Segment.Cutting
+        , cutting : Cutting
         , starts : List Int
+        , measureParts : MeasureParts
         , described : List Candidate
         }
 
@@ -175,9 +157,15 @@ begin : String -> List Measure -> List Step -> Analysing
 begin pieceId measures steps =
     let
         cutting =
-            Segment.prepare lengths measures steps
+            Cutting.prepare lengths measures steps
     in
-    Analysing { pieceId = pieceId, cutting = cutting, starts = Segment.starts cutting, described = [] }
+    Analysing
+        { pieceId = pieceId
+        , cutting = cutting
+        , starts = Cutting.starts cutting
+        , measureParts = MeasureParts.init (Cutting.measureSteps cutting)
+        , described = []
+        }
 
 
 pieceIdOf : Analysing -> String
@@ -187,12 +175,12 @@ pieceIdOf (Analysing analysing) =
 
 {-| Takes the analysis a step further, describing the candidates that begin at a few more measures.
 -}
-continue : (List Step -> List String) -> Analysing -> Progress
-continue detectPatterns analysing =
-    continueFor workPerTurn detectPatterns analysing
+continue : Analysing -> Progress
+continue analysing =
+    continueFor workPerTurn analysing
 
 
-{-| How much work `continue` does before it stops, counted as notes looked at, plus a fixed amount for each candidate.
+{-| How much work `continue` does before it stops, counted as notes measured, plus a fixed amount for each candidate and each of its variants.
 At this amount, a turn takes a few tens of milliseconds for the longest built-in pieces.
 -}
 workPerTurn : Int
@@ -202,11 +190,11 @@ workPerTurn =
 
 workPerCandidate : Int
 workPerCandidate =
-    40
+    10
 
 
-continueFor : Int -> (List Step -> List String) -> Analysing -> Progress
-continueFor work detectPatterns (Analysing analysing) =
+continueFor : Int -> Analysing -> Progress
+continueFor work (Analysing analysing) =
     case analysing.starts of
         [] ->
             Finished { pieceId = analysing.pieceId, analyserVersion = version, candidates = List.reverse analysing.described }
@@ -217,21 +205,30 @@ continueFor work detectPatterns (Analysing analysing) =
 
             else
                 let
-                    stepsBySegment =
-                        Segment.candidatesAt analysing.cutting start
-                            |> List.map (\segment -> ( segment, Segment.stepsOf analysing.cutting segment ))
+                    frames =
+                        Cutting.framesAt analysing.cutting start
 
-                    described =
-                        List.map (\( segment, steps ) -> describe detectPatterns segment steps) stepsBySegment
+                    ( described, measureParts ) =
+                        List.foldl describeInto ( analysing.described, MeasureParts.forgetBefore (List.foldl (.first >> min) start frames) analysing.measureParts ) frames
+
+                    done =
+                        MeasureParts.notesMeasured measureParts - MeasureParts.notesMeasured analysing.measureParts + workPerCandidate * List.sum (List.map (.variants >> List.length >> (+) 1) (List.take (List.length frames) described))
                 in
-                continueFor (work - List.sum (List.map workOf stepsBySegment))
-                    detectPatterns
-                    (Analysing { analysing | starts = later, described = List.reverse described ++ analysing.described })
+                continueFor (work - done) (Analysing { analysing | starts = later, described = described, measureParts = measureParts })
 
 
-workOf : ( Segment, List Step ) -> Int
-workOf ( _, steps ) =
-    List.sum (List.map (.notes >> List.length) steps) + workPerCandidate
+describeInto : Frame -> ( List Candidate, MeasureParts ) -> ( List Candidate, MeasureParts )
+describeInto frame ( described, measureParts ) =
+    case MeasureParts.measured [] frame.first frame.last measureParts of
+        ( Just measured, next ) ->
+            let
+                ( candidate, after ) =
+                    describe frame measured next
+            in
+            ( candidate :: described, after )
+
+        ( Nothing, next ) ->
+            ( described, next )
 
 
 {-| The measurements of a candidate that a level's bounds are checked against. A pickup measure does not count towards the length.
@@ -259,47 +256,51 @@ pickupMeasures segment =
         0
 
 
-describe : (List Step -> List String) -> Segment -> List Step -> Candidate
-describe detectPatterns segment steps =
+{-| Describes a candidate from its music as written, and then its variants.
+-}
+describe : Frame -> Measured -> MeasureParts -> ( Candidate, MeasureParts )
+describe frame measured measureParts =
     let
-        first =
-            List.head steps
-
         key =
-            KeyFinding.ofSteps steps
+            Measured.key measured
+
+        segment =
+            Segment.measure frame measureParts key measured
+
+        first =
+            List.head measured.opening
 
         candidate =
             { segment = segment
-            , patternIds = detectPatterns steps
+            , patternIds = Measured.patternIds key measured
             , timeSignature = first |> Maybe.map .timeSignature |> Maybe.withDefault { beats = 4, beatType = 4 }
             , fifths = first |> Maybe.map (.keySignature >> .fifths) |> Maybe.withDefault 0
             , key = key
-            , maxNotesRight = mostHeldTogether RightHand steps
-            , maxNotesLeft = mostHeldTogether LeftHand steps
+            , maxNotesRight = Measured.mostHeld RightHand measured
+            , maxNotesLeft = Measured.mostHeld LeftHand measured
             , tempoBpm = first |> Maybe.map (.bpm >> round) |> Maybe.withDefault 0
             , handPatternIds = Nothing
-            , rightHand = HandMeasurement.measure segment key RightHand steps
-            , leftHand = HandMeasurement.measure segment key LeftHand steps
-            , busiestHalfNote = HandTexture.busiestHalfNote [ RightHand, LeftHand ] steps
-            , fingerprint = Fingerprint.ofSteps steps
+            , rightHand = Measured.handFit segment key RightHand measured
+            , leftHand = Measured.handFit segment key LeftHand measured
+            , busiestHalfNote = Measured.busiestHalfNote measured
+            , fingerprint = Measured.fingerprint measured
             , variants = noVariants
             }
+
+        ( variants, next ) =
+            Variants.variantsOf { fit = fit candidate, segment = segment, key = key, maxNotesRight = candidate.maxNotesRight, measured = measured } measureParts
     in
-    { candidate
-        | handPatternIds = handPatternIdsOf detectPatterns segment (Level.fitsShape oneHandLevel (fit candidate)) steps
-        , variants = variantsOf detectPatterns candidate steps
-    }
+    ( { candidate
+        | handPatternIds =
+            if Level.fitsShape oneHandLevel (fit candidate) then
+                Measured.handPatternIds measured
 
-
-{-| The ids of the patterns in each hand's part alone, for music that both hands play and that is short enough to be read with one hand.
--}
-handPatternIdsOf : (List Step -> List String) -> Segment -> Bool -> List Step -> Maybe HandPatternIds
-handPatternIdsOf detectPatterns segment isShortEnough steps =
-    if segment.rightRange /= Nothing && segment.leftRange /= Nothing && isShortEnough then
-        Just { right = detectPatterns (inHand RightHand steps), left = detectPatterns (inHand LeftHand steps) }
-
-    else
-        Nothing
+            else
+                Nothing
+        , variants = variants
+      }
+    , next
+    )
 
 
 {-| The highest level at which an excerpt may be read with one hand.
@@ -307,138 +308,6 @@ handPatternIdsOf detectPatterns segment isShortEnough steps =
 oneHandLevel : Int
 oneHandLevel =
     2
-
-
-{-| The highest level that variants are worked out for.
--}
-variantLevel : Int
-variantLevel =
-    3
-
-
-{-| The variants of a candidate's music, the plainest first. Augmentation is tried only in a meter that it rewrites,
-and the top voice only when the right hand plays more than one note at once.
-Each of these, and the music as written, is then tried with lighter changes added where it needs them.
--}
-variantsOf : (List Step -> List String) -> Candidate -> List Step -> List Variant
-variantsOf detectPatterns candidate steps =
-    let
-        written =
-            fit candidate
-
-        augmentedShape =
-            Augmentation.timeSignature candidate.timeSignature |> Maybe.map (\time -> { written | timeSignature = time })
-
-        fitsShapeUpTo level shape =
-            List.any (\each -> Level.fitsShape each shape) (List.range 1 level)
-
-        augmentedFitsUpTo level =
-            augmentedShape |> Maybe.map (fitsShapeUpTo level) |> Maybe.withDefault False
-
-        topVoice =
-            if candidate.maxNotesRight > 1 then
-                Just { adaptations = [ TopVoiceOnly ], steps = TopVoice.steps steps }
-
-            else
-                Nothing
-
-        augment reworking =
-            Augmentation.steps reworking.steps |> Maybe.map (\augmented -> { adaptations = Augmented :: reworking.adaptations, steps = augmented })
-
-        writtenReworkings =
-            if fitsShapeUpTo variantLevel written then
-                [ Just { adaptations = [], steps = steps }, topVoice ]
-
-            else
-                []
-
-        augmentedReworkings =
-            if augmentedFitsUpTo variantLevel then
-                [ augment { adaptations = [], steps = steps }, Maybe.andThen augment topVoice ]
-
-            else
-                []
-
-        measureAll isShortEnough reworkings =
-            List.filterMap identity reworkings
-                |> List.concatMap (\each -> each :: Reworking.lightened each)
-                |> List.filter (\each -> not (List.isEmpty each.adaptations))
-                |> List.map (variantOf detectPatterns candidate isShortEnough steps)
-    in
-    measureAll (fitsShapeUpTo oneHandLevel written) writtenReworkings
-        ++ measureAll (augmentedFitsUpTo oneHandLevel) augmentedReworkings
-
-
-{-| Measures a candidate's music again from the steps of a variant of it, which cover the same measures.
--}
-variantOf : (List Step -> List String) -> Candidate -> Bool -> List Step -> Reworking -> Variant
-variantOf detectPatterns candidate isShortEnough original reworking =
-    let
-        changed =
-            reworking.steps
-
-        segment =
-            candidate.segment
-
-        struckCount =
-            List.concatMap (.notes >> List.filter (not << .tiedFromPrevious)) >> List.length
-
-        measured =
-            { segment
-                | rightRange = Segment.rangeOf RightHand changed
-                , leftRange = Segment.rangeOf LeftHand changed
-                , notesPerMeasure = segment.notesPerMeasure * toFloat (struckCount changed) / toFloat (max 1 (struckCount original))
-                , longestLeap = max (Segment.longestLeapOf RightHand changed) (Segment.longestLeapOf LeftHand changed)
-            }
-    in
-    { adaptations = reworking.adaptations
-    , patternIds = detectPatterns changed
-    , handPatternIds = handPatternIdsOf detectPatterns measured isShortEnough changed
-    , maxNotesRight = mostHeldTogether RightHand changed
-    , maxNotesLeft = mostHeldTogether LeftHand changed
-    , rightHand = HandMeasurement.measure measured candidate.key RightHand changed
-    , leftHand = HandMeasurement.measure measured candidate.key LeftHand changed
-    , rightRange = measured.rightRange
-    , leftRange = measured.leftRange
-    , busiestHalfNote = HandTexture.busiestHalfNote [ RightHand, LeftHand ] changed
-    , notesPerMeasure = measured.notesPerMeasure
-    , longestLeap = measured.longestLeap
-    }
-
-
-{-| The steps with only one hand's notes and rests.
--}
-inHand : Hand -> List Step -> List Step
-inHand hand =
-    List.map (\step -> { step | notes = List.filter (\note -> note.hand == hand) step.notes, rests = List.filter (\rest -> rest.hand == hand) step.rests })
-
-
-{-| The most notes a hand holds down at once: those it strikes at a step together with those it struck earlier that still sound.
--}
-mostHeldTogether : Hand -> List Step -> Int
-mostHeldTogether hand steps =
-    List.foldl (holdAt hand) ( [], 0 ) steps |> Tuple.second
-
-
-{-| Adds the notes a hand strikes at a step to those it still holds, each kept as where it starts and ends, and counts them.
-A held note that starts after the step is let go, since a repeat takes the performance back to an earlier point.
--}
-holdAt : Hand -> Step -> ( List ( Float, Float ), Int ) -> ( List ( Float, Float ), Int )
-holdAt hand step ( held, most ) =
-    let
-        struck =
-            List.filter (\note -> note.hand == hand && not note.tiedFromPrevious) step.notes
-                |> List.map (\note -> ( step.timestamp, step.timestamp + note.durationWholeNotes ))
-
-        holding =
-            struck ++ List.filter (\( start, end ) -> start <= step.timestamp && end > step.timestamp + tolerance) held
-    in
-    ( holding, max most (List.length holding) )
-
-
-tolerance : Float
-tolerance =
-    1.0e-6
 
 
 encode : Analysis -> Encode.Value
@@ -531,7 +400,7 @@ candidateDecoder =
 
 variantDecoder : Decoder Variant
 variantDecoder =
-    Decode.map8 Variant
+    Decode.map8 Variants.Variant
         (Decode.field "adaptations" (Decode.map AdaptationCode.toAdaptations Decode.int))
         (Decode.field "patternIds" (Decode.list Decode.string))
         (Decode.field "handPatternIds" (Decode.nullable handPatternIdsDecoder))
@@ -553,7 +422,7 @@ andMap =
 
 handPatternIdsDecoder : Decoder HandPatternIds
 handPatternIdsDecoder =
-    Decode.map2 HandPatternIds
+    Decode.map2 Measured.HandPatternIds
         (Decode.field "right" (Decode.list Decode.string))
         (Decode.field "left" (Decode.list Decode.string))
 

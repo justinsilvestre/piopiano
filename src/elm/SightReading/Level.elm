@@ -7,7 +7,7 @@ A level is the patterns introduced up to it and the bounds an excerpt must keep 
 import Array exposing (Array)
 import Score.Hand exposing (Hand(..))
 import Score.KeySignature exposing (Mode(..))
-import Score.Measure exposing (TimeSignature)
+import Score.Measure as Measure exposing (TimeSignature)
 import SightReading.Melody as Melody
 import SightReading.Pattern as Pattern
 
@@ -171,7 +171,7 @@ fitsShape level fit =
         given =
             bounds level
     in
-    List.member fit.measures (lengthsFor level fit.timeSignature given) && List.member fit.timeSignature given.timeSignatures
+    List.member fit.measures (lengthsFor level fit.timeSignature given) && List.any (Measure.isSameTimeSignature fit.timeSignature) given.timeSignatures
 
 
 {-| Whether music with the given pattern ids and measurements keeps to a level's bounds, whatever its length.
@@ -381,7 +381,7 @@ lengthsFor level timeSignature given =
     if level > 2 then
         given.lengths
 
-    else if timeSignature == { beats = 2, beatType = 4 } then
+    else if Measure.isSameTimeSignature timeSignature { beats = 2, beatType = 4 } then
         [ 4, 8 ]
 
     else

@@ -1,64 +1,94 @@
-module SightReading.Fingerprint exposing (ofMeasures, ofSteps)
+module SightReading.Fingerprint exposing (Print, add, measurePrint, ofMeasure, ofRun)
 
 {-| Identifies the music of an excerpt whatever key it is in, so that a passage a piece plays more than once,
 as a repeated verse or a theme brought back in another key, can be offered as one excerpt.
+Each measure is printed once, and the print of a run of measures is made from theirs.
 -}
 
-import List.Extra
 import Score.Hand exposing (Hand(..))
 import Score.Step exposing (Note, Step)
 
 
-{-| A number made from where each note falls from the start of the first measure, how long it lasts, which hand plays it,
-whether it is tied over, and how far it lies from the first note struck. Steps with the same music, moved to any key, give the same number.
+{-| The print of one measure's music. `hash` is made from where each note falls from the start of the measure, how long it lasts, which hand plays it,
+whether it is tied over, and its MIDI number. Every number a note adds is multiplied by a power of 31,
+so `pitchWeight`, what a note one semitone higher everywhere adds, lets the pitches be measured from any note afterwards.
+`firstMidi` is the measure's first note.
 -}
-ofSteps : List Step -> Int
-ofSteps steps =
-    case ( List.head steps, firstMidi steps ) of
-        ( Just first, Just reference ) ->
-            List.foldl (\step hash -> List.foldl (mixNote first.measureStart reference step) hash step.notes) 17 steps
+type alias Print =
+    { hash : Int
+    , pitchWeight : Int
+    , firstMidi : Maybe Int
+    }
 
-        _ ->
+
+ofMeasure : List Step -> Print
+ofMeasure steps =
+    let
+        start =
+            List.head steps |> Maybe.map .measureStart |> Maybe.withDefault 0
+
+        values =
+            List.concatMap (\step -> List.concatMap (noteValues start step) step.notes) steps
+    in
+    { hash = List.foldl mix seed values
+    , pitchWeight = List.foldl (\value weight -> mix (boolToInt value) weight) 0 (List.indexedMap (\index _ -> modBy 5 index == 2) values)
+    , firstMidi = List.concatMap .notes steps |> List.head |> Maybe.map .midi
+    }
+
+
+seed : Int
+seed =
+    17
+
+
+noteValues : Float -> Step -> Note -> List Int
+noteValues start step note =
+    [ ticks (step.timestamp - start)
+    , ticks note.durationWholeNotes
+    , note.midi
+    , handNumber note.hand
+    , boolToInt note.tiedFromPrevious
+    ]
+
+
+{-| A measure's print as a number, with pitches measured from the given one, so that the same music in another key gives the same number
+when it is measured from the corresponding note.
+-}
+measurePrint : Int -> Print -> Int
+measurePrint reference print =
+    modBy modulus (print.hash - modBy modulus (reference * print.pitchWeight))
+
+
+{-| A number for the music of a run of measures, given their prints in order, with pitches measured from its first note.
+Runs with the same music, moved to any key, give the same number, and a run with no notes gives 0.
+-}
+ofRun : List Print -> Int
+ofRun prints =
+    case List.filterMap .firstMidi prints |> List.head of
+        Just reference ->
+            List.foldl (measurePrint reference >> add) seed prints
+
+        Nothing ->
             0
 
 
-{-| A number for each measure of the steps, made in the same way from the notes struck in it, where they fall from the start of the measure,
-and how far they lie from the first note of all the steps. Steps with the same music, moved to any key, give the same numbers,
-and steps that differ in one measure give numbers that differ only for that measure.
+{-| Adds a measure's print, as `measurePrint` gives it, to the number for the measures before it, as `ofRun` does.
 -}
-ofMeasures : List Step -> List Int
-ofMeasures steps =
-    case firstMidi steps of
-        Just reference ->
-            List.Extra.groupWhile (\a b -> a.measureStart == b.measureStart) steps
-                |> List.map (\( first, rest ) -> List.foldl (\step hash -> List.foldl (mixNote first.measureStart reference step) hash step.notes) 17 (first :: rest))
-
-        Nothing ->
-            []
-
-
-firstMidi : List Step -> Maybe Int
-firstMidi steps =
-    List.concatMap .notes steps |> List.head |> Maybe.map .midi
-
-
-mixNote : Float -> Int -> Step -> Note -> Int -> Int
-mixNote start reference step note hash =
-    List.foldl mix
-        hash
-        [ ticks (step.timestamp - start)
-        , ticks note.durationWholeNotes
-        , note.midi - reference
-        , handNumber note.hand
-        , boolToInt note.tiedFromPrevious
-        ]
+add : Int -> Int -> Int
+add =
+    mix
 
 
 {-| Folds a number into the hash, keeping it well within the integers that JavaScript represents exactly.
 -}
 mix : Int -> Int -> Int
 mix value hash =
-    modBy 2147483647 (hash * 31 + value)
+    modBy modulus (hash * 31 + value)
+
+
+modulus : Int
+modulus =
+    2147483647
 
 
 {-| A length in whole notes as a whole number of 1/192 parts, which counts triplets exactly.

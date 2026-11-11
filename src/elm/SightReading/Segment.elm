@@ -1,18 +1,18 @@
-module SightReading.Segment exposing (Cutting, Segment, candidates, candidatesAt, decoder, encode, encodeRange, longestLeapOf, prepare, rangeDecoder, rangeOf, starts, stepsOf)
+module SightReading.Segment exposing (Segment, candidates, decoder, encode, encodeRange, measure, rangeDecoder)
 
-{-| Cuts a piece into candidate excerpts for sight-reading: runs of whole measures that begin where a phrase can begin and end where a phrase can end.
+{-| A candidate excerpt for sight-reading, as `SightReading.Cutting` finds it, with the measurements that segmentation records for it.
 -}
 
-import Array exposing (Array)
-import Dict exposing (Dict)
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
-import List.Extra
 import Score.Hand as Hand exposing (Hand(..))
-import Score.Key as Key
-import Score.KeyFinding as KeyFinding
-import Score.Measure as Measure exposing (Barline(..), Measure)
-import Score.Step exposing (Note, Step)
+import Score.Key as Key exposing (Key)
+import Score.Measure exposing (Measure)
+import Score.Step exposing (Step)
+import SightReading.Cutting as Cutting exposing (Frame)
+import SightReading.MeasureParts as MeasureParts exposing (MeasureParts)
+import SightReading.Measured as Measured exposing (Measured)
+import SightReading.Part.HandFit as HandFit
 import SightReading.PhraseEdges as PhraseEdges
 
 
@@ -107,54 +107,6 @@ rangeDecoder =
     Decode.nullable (Decode.map2 Tuple.pair (Decode.index 0 Decode.int) (Decode.index 1 Decode.int))
 
 
-{-| The steps of the segment's measures, taking each written measure once even when a repeat plays it again.
-Notes tied in at the first step count as struck there, since an excerpt of the segment starts with them.
--}
-stepsOf : Cutting -> Segment -> List Step
-stepsOf (Cutting cutting) segment =
-    cutting.byMeasure
-        |> Dict.filter (\index _ -> index >= segment.firstMeasure && index <= segment.lastMeasure)
-        |> Dict.values
-        |> List.concat
-        |> untieFirst
-
-
-untieFirst : List Step -> List Step
-untieFirst steps =
-    case steps of
-        first :: rest ->
-            { first | notes = List.map (\note -> { note | tiedFromPrevious = False }) first.notes } :: rest
-
-        [] ->
-            []
-
-
-{-| A written measure with the steps of its first performance.
--}
-type alias Written =
-    { measure : Measure
-    , steps : List Step
-    }
-
-
-type alias Piece =
-    { measures : Array Written
-    , firstFull : Int
-    }
-
-
-{-| A note at least this long, in whole notes, closes a phrase.
--}
-longNote : Float
-longNote =
-    0.5
-
-
-gridSize : Int
-gridSize =
-    4
-
-
 tonicBonus : Float
 tonicBonus =
     0.4
@@ -166,306 +118,97 @@ candidates : List Int -> List Measure -> List Step -> List Segment
 candidates lengths measures steps =
     let
         cutting =
-            prepare lengths measures steps
+            Cutting.prepare lengths measures steps
     in
-    List.concatMap (candidatesAt cutting) (starts cutting)
-
-
-{-| A piece made ready to be cut into candidate excerpts of the given lengths, so that the candidates can be listed a few at a time.
--}
-type Cutting
-    = Cutting
-        { piece : Piece
-        , lengths : List Int
-        , byMeasure : Dict Int (List Step)
-        }
-
-
-prepare : List Int -> List Measure -> List Step -> Cutting
-prepare lengths measures steps =
-    let
-        byMeasure =
-            firstPerformances steps
-    in
-    Cutting
-        { piece = pieceOf measures byMeasure
-        , lengths = List.sort (List.Extra.unique lengths)
-        , byMeasure = byMeasure
-        }
-
-
-{-| The positions of the measures at which candidates may begin, in order.
--}
-starts : Cutting -> List Int
-starts (Cutting { piece }) =
-    List.range piece.firstFull (Array.length piece.measures - 1)
-        |> List.filter (isStart piece)
-
-
-{-| The candidates that begin at the measure in the given position, by length.
--}
-candidatesAt : Cutting -> Int -> List Segment
-candidatesAt (Cutting cutting) start =
-    List.filterMap (segmentAt cutting.piece start) cutting.lengths
-
-
-pieceOf : List Measure -> Dict Int (List Step) -> Piece
-pieceOf measures byMeasure =
-    { measures = Array.fromList (List.map (\measure -> { measure = measure, steps = Dict.get measure.index byMeasure |> Maybe.withDefault [] }) measures)
-    , firstFull = List.Extra.findIndex (not << Measure.isPickup) measures |> Maybe.withDefault 0
-    }
-
-
-{-| The steps of each written measure, taken from the first time it is played, since repeats play some measures more than once.
--}
-firstPerformances : List Step -> Dict Int (List Step)
-firstPerformances steps =
-    List.Extra.groupWhile (\a b -> a.measureIndex == b.measureIndex) steps
-        |> List.foldl (\( first, rest ) -> Dict.update first.measureIndex (Maybe.withDefault (first :: rest) >> Just)) Dict.empty
-
-
-isStart : Piece -> Int -> Bool
-isStart piece position =
-    case ( Array.get (position - 1) piece.measures, Array.get position piece.measures ) of
-        ( Just previous, Just current ) ->
-            position == piece.firstFull || isSectionBoundary previous current || endsLong previous || changesSignature previous current || isOnGrid piece position
-
-        _ ->
-            True
-
-
-segmentAt : Piece -> Int -> Int -> Maybe Segment
-segmentAt piece start length =
-    let
-        last =
-            start + length - 1
-
-        hasPickup =
-            start == piece.firstFull && start > 0
-
-        first =
-            if hasPickup then
-                0
-
-            else
-                start
-
-        covered =
-            Array.slice first (last + 1) piece.measures |> Array.toList
-    in
-    if length < 1 || last >= Array.length piece.measures || not (isPlayable covered) then
-        Nothing
-
-    else
-        endStrength piece last
-            |> Maybe.map (\strength -> describe covered hasPickup (closureOf strength covered) (crossesSection piece start last) |> withEdges piece last covered)
-
-
-{-| Whether every measure has notes and the time and key signatures stay the same throughout.
-A change of key would make a transposed excerpt's later key signatures wrong.
--}
-isPlayable : List Written -> Bool
-isPlayable covered =
-    List.all hasNotes covered
-        && (List.map (.measure >> .timeSignature) covered |> List.Extra.unique |> List.length |> (==) 1)
-        && (List.map (.measure >> .keySignature >> .fifths) covered |> List.Extra.unique |> List.length |> (==) 1)
-
-
-{-| Whether a double bar or repeat sign falls between two of the measures from the given start to the last, so that the run would carry on into another section.
-A pickup measure before the start is left out, since a repeat sign often follows it.
--}
-crossesSection : Piece -> Int -> Int -> Bool
-crossesSection piece start last =
-    List.range start (last - 1)
-        |> List.any
-            (\position ->
-                Maybe.map2 isSectionBoundary (Array.get position piece.measures) (Array.get (position + 1) piece.measures)
-                    |> Maybe.withDefault False
+    List.concatMap (Cutting.framesAt cutting) (Cutting.starts cutting)
+        |> List.foldl
+            (\frame ( found, measureParts ) ->
+                let
+                    ( measured, next ) =
+                        MeasureParts.measured [] frame.first frame.last measureParts
+                in
+                ( List.filterMap identity [ Maybe.map (\music -> measure frame next (Measured.key music) music) measured ] ++ found, next )
             )
+            ( [], MeasureParts.init (Cutting.measureSteps cutting) )
+        |> Tuple.first
+        |> List.reverse
 
 
-{-| Marks the hands whose part opens on a note held over from before, and those whose part leads on into the measure after the last.
+{-| The segment of a frame, measured from its music as written, with the key worked out from it. The steps of the measures before and after it in the score
+tell which hands are tied in from before it and which lead on past it.
 -}
-withEdges : Piece -> Int -> List Written -> Segment -> Segment
-withEdges piece last covered segment =
+measure : Frame -> MeasureParts -> Maybe Key -> Measured -> Segment
+measure frame measureParts key measured =
     let
-        steps =
-            List.concatMap .steps covered
+        opening =
+            MeasureParts.stepsAt frame.first measureParts
 
         following =
-            Array.get (last + 1) piece.measures |> Maybe.map .steps |> Maybe.withDefault []
+            MeasureParts.stepsAt (frame.last + 1) measureParts
 
-        key =
-            KeyFinding.ofSteps steps
+        tiedIn =
+            List.filter (\hand -> PhraseEdges.opensTiedIn hand opening) [ RightHand, LeftHand ]
     in
-    { segment
-        | tiedIn = List.filter (\hand -> PhraseEdges.opensTiedIn hand steps) [ RightHand, LeftHand ]
-        , leadsOn = List.filter (\hand -> PhraseEdges.leadsOn key hand steps following) [ RightHand, LeftHand ]
+    { firstMeasure = frame.first
+    , lastMeasure = frame.last
+    , hasPickup = frame.hasPickup
+    , rightRange = measured.rightRange
+    , leftRange = measured.leftRange
+    , longestLeap = Measured.longestLeap measured
+    , notesPerMeasure = toFloat measured.struck / frame.fullMeasures
+    , closure = closureOf key measured frame.strength
+    , crossesSection = frame.crossesSection
+    , tiedIn = tiedIn
+    , leadsOn = List.filter (\hand -> leadsOnFrom key measured (List.member hand tiedIn) hand following) [ RightHand, LeftHand ]
     }
 
 
-{-| How strongly the measure at a position closes a phrase, from the strongest reason that applies, or nothing when none does.
--}
-endStrength : Piece -> Int -> Maybe Float
-endStrength piece position =
-    case ( Array.get position piece.measures, Array.get (position + 1) piece.measures ) of
-        ( Just _, Nothing ) ->
-            Just 0.6
-
-        ( Just current, Just next ) ->
-            [ ( current.measure.barline == Final, 0.6 )
-            , ( isSectionBoundary current next, 0.5 )
-            , ( endsLong current, 0.4 )
-            , ( changesSignature current next, 0.3 )
-            , ( isOnGrid piece (position + 1), 0.1 )
-            ]
-                |> List.filter Tuple.first
-                |> List.map Tuple.second
-                |> List.maximum
-
-        _ ->
-            Nothing
-
-
-closureOf : Float -> List Written -> Float
-closureOf strength covered =
-    if endsOnTonic (List.concatMap .steps covered) then
+closureOf : Maybe Key -> Measured -> Float -> Float
+closureOf key measured strength =
+    if endsOnTonic key measured then
         min 1 (strength + tonicBonus)
 
     else
         strength
 
 
-{-| Whether the lowest note of the last chord in the lower hand is the tonic of the key worked out for the steps.
+{-| Whether the lowest note of the last chord in the lower hand is the tonic of the key worked out for the music.
 The lower hand is the left hand, or the right hand when the left hand does not play.
 -}
-endsOnTonic : List Step -> Bool
-endsOnTonic steps =
+endsOnTonic : Maybe Key -> Measured -> Bool
+endsOnTonic key measured =
     let
         lowerHand =
-            if List.any (.hand >> (==) LeftHand) (List.concatMap .notes steps) then
-                LeftHand
+            case measured.leftRange of
+                Just _ ->
+                    LeftHand
 
-            else
-                RightHand
-
-        lastBass =
-            List.filterMap (notesOf lowerHand >> List.map .midi >> List.minimum) steps
-                |> List.Extra.last
+                Nothing ->
+                    RightHand
     in
-    Maybe.map2 (\key midi -> modBy 12 midi == Key.pitchClassOf key.tonic) (KeyFinding.ofSteps steps) lastBass
+    Maybe.map2 (\found midi -> modBy 12 midi == Key.pitchClassOf found.tonic) key (Measured.handRun lowerHand measured).lastBass
         |> Maybe.withDefault False
 
 
-describe : List Written -> Bool -> Float -> Bool -> Segment
-describe covered hasPickup closure crosses =
-    let
-        steps =
-            List.concatMap .steps covered
-
-        indexes =
-            List.map (.measure >> .index) covered
-    in
-    { firstMeasure = List.minimum indexes |> Maybe.withDefault 0
-    , lastMeasure = List.maximum indexes |> Maybe.withDefault 0
-    , hasPickup = hasPickup
-    , rightRange = rangeOf RightHand steps
-    , leftRange = rangeOf LeftHand steps
-    , longestLeap = max (longestLeapOf RightHand steps) (longestLeapOf LeftHand steps)
-    , notesPerMeasure = toFloat (List.length (List.concatMap struckNotes steps)) / fullMeasures covered
-    , closure = closure
-    , crossesSection = crosses
-    , tiedIn = []
-    , leadsOn = []
-    }
-
-
-{-| The lowest and highest MIDI numbers a hand plays in some steps, or nothing when it plays none.
+{-| Whether the hand's part leads on into the music that follows, given the steps of the measure after it, as `SightReading.PhraseEdges.leadsOn` tells.
 -}
-rangeOf : Hand -> List Step -> Maybe ( Int, Int )
-rangeOf hand steps =
+leadsOnFrom : Maybe Key -> Measured -> Bool -> Hand -> List Step -> Bool
+leadsOnFrom key measured isTiedIn hand following =
     let
-        midis =
-            List.concatMap (notesOf hand >> List.map .midi) steps
+        run =
+            Measured.handRun hand measured
     in
-    Maybe.map2 Tuple.pair (List.minimum midis) (List.maximum midis)
+    case ( HandFit.lastStrikes run, Measured.lastStep measured ) of
+        ( last :: earlier, Just lastStep ) ->
+            PhraseEdges.leadsOnWith key
+                hand
+                { measure = PhraseEdges.spanOf lastStep
+                , last = last
+                , before = List.head earlier
+                , setsOff = HandFit.setsOffAfterHeldNote isTiedIn run
+                , marksDynamic = measured.lastMarksDynamic
+                , next = PhraseEdges.firstStrikeOn hand following
+                }
 
-
-{-| The largest move between consecutive chords in a hand, measured on whichever of the top or bottom notes moves further.
--}
-longestLeapOf : Hand -> List Step -> Int
-longestLeapOf hand steps =
-    let
-        outerNotes =
-            List.filterMap (struckNotes >> List.filter (.hand >> (==) hand) >> List.map .midi >> outer) steps
-    in
-    List.map2 (\( lowA, highA ) ( lowB, highB ) -> max (abs (lowB - lowA)) (abs (highB - highA))) outerNotes (List.drop 1 outerNotes)
-        |> List.maximum
-        |> Maybe.withDefault 0
-
-
-outer : List Int -> Maybe ( Int, Int )
-outer midis =
-    Maybe.map2 Tuple.pair (List.minimum midis) (List.maximum midis)
-
-
-fullMeasures : List Written -> Float
-fullMeasures covered =
-    List.map (\written -> written.measure.length / Measure.nominalLength written.measure) covered
-        |> List.sum
-        |> max 1.0e-6
-
-
-isSectionBoundary : Written -> Written -> Bool
-isSectionBoundary previous next =
-    previous.measure.barline /= Single || previous.measure.endsRepeat || next.measure.startsRepeat
-
-
-changesSignature : Written -> Written -> Bool
-changesSignature previous next =
-    previous.measure.keySignature /= next.measure.keySignature || previous.measure.timeSignature /= next.measure.timeSignature
-
-
-isOnGrid : Piece -> Int -> Bool
-isOnGrid piece position =
-    modBy gridSize (position - piece.firstFull) == 0
-
-
-hasNotes : Written -> Bool
-hasNotes written =
-    List.any (.notes >> List.isEmpty >> not) written.steps
-
-
-{-| Whether both hands end the measure with a rest or with a note of at least a half note's length.
--}
-endsLong : Written -> Bool
-endsLong written =
-    handEndsLong RightHand written && handEndsLong LeftHand written
-
-
-handEndsLong : Hand -> Written -> Bool
-handEndsLong hand written =
-    let
-        endings =
-            List.concatMap (\step -> List.map (\note -> ( step.timestamp - step.measureStart + note.durationWholeNotes, note.durationWholeNotes )) (notesOf hand step)) written.steps
-    in
-    case List.maximum (List.map Tuple.first endings) of
-        Nothing ->
-            True
-
-        Just latest ->
-            let
-                measureEnd =
-                    written.measure.length - 1.0e-6
-            in
-            latest < measureEnd || List.any (\( ending, duration ) -> ending >= measureEnd && duration >= longNote - 1.0e-6) endings
-
-
-notesOf : Hand -> Step -> List Note
-notesOf hand step =
-    List.filter (.hand >> (==) hand) step.notes
-
-
-struckNotes : Step -> List Note
-struckNotes step =
-    List.filter (not << .tiedFromPrevious) step.notes
+        _ ->
+            False

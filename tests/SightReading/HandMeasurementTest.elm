@@ -2,17 +2,21 @@ module SightReading.HandMeasurementTest exposing (suite)
 
 import Expect
 import Json.Decode as Decode
+import List.Extra
 import MeasureFixtures exposing (Bar, chords, measuresOf, stepsOf)
 import Score.Hand exposing (Hand(..))
+import Score.Step exposing (Step)
 import SightReading.HandMeasurement as HandMeasurement
 import SightReading.Level exposing (HandFit)
+import SightReading.Measured as Measured
+import SightReading.Part as Part
 import SightReading.Segment as Segment exposing (Segment)
 import Test exposing (Test, describe, test)
 
 
 suite : Test
 suite =
-    describe "SightReading.HandMeasurement.measure"
+    describe "SightReading.HandMeasurement, with what SightReading.Measured works out"
         [ test "takes the range of the hand's notes as its span" <|
             \_ ->
                 measured RightHand (List.repeat 4 tune)
@@ -49,17 +53,17 @@ suite =
                     |> Expect.equal Nothing
         , test "takes a part the segment marks as leading on as ending on a pickup" <|
             \_ ->
-                measuredIn (\segment -> { segment | leadsOn = [ RightHand ] }) RightHand
+                measuredIn (\segment -> { segment | leadsOn = [ RightHand ] }) RightHand (List.repeat 4 tune)
                     |> Maybe.map .endsOnPickup
                     |> Expect.equal (Just True)
         , test "takes a part the segment marks as tied in as starting on a tail" <|
             \_ ->
-                measuredIn (\segment -> { segment | tiedIn = [ RightHand ] }) RightHand
+                measuredIn (\segment -> { segment | tiedIn = [ RightHand ] }) RightHand (List.repeat 4 tune)
                     |> Maybe.map .startsOnTail
                     |> Expect.equal (Just True)
         , test "leaves a hand the segment does not mark as ending where it does" <|
             \_ ->
-                measuredIn (\segment -> { segment | leadsOn = [ RightHand ] }) LeftHand
+                measuredIn (\segment -> { segment | leadsOn = [ RightHand ] }) LeftHand (List.repeat 4 tune)
                     |> Maybe.map .endsOnPickup
                     |> Expect.equal (Just False)
         , test "decodes what it encodes" <|
@@ -77,6 +81,13 @@ tune =
 
 measured : Hand -> List Bar -> Maybe HandFit
 measured hand bars =
+    measuredIn identity hand bars
+
+
+{-| Measures a hand of the first candidate of the bars after changing its segment.
+-}
+measuredIn : (Segment -> Segment) -> Hand -> List Bar -> Maybe HandFit
+measuredIn change hand bars =
     let
         measures =
             measuresOf bars
@@ -84,22 +95,11 @@ measured hand bars =
         steps =
             stepsOf bars
     in
-    Segment.candidates [ 4 ] measures steps
-        |> List.head
-        |> Maybe.andThen (\segment -> HandMeasurement.measure segment Nothing hand steps)
+    Maybe.andThen (\segment -> Measured.handFit (change segment) Nothing hand (Measured.ofParts (List.filterMap Part.ofSteps (measureSteps steps))))
+        (List.head (Segment.candidates [ 4 ] measures steps))
 
 
-{-| Measures a hand of four measures of the tune after changing the segment found for them.
--}
-measuredIn : (Segment -> Segment) -> Hand -> Maybe HandFit
-measuredIn change hand =
-    let
-        bars =
-            List.repeat 4 tune
-
-        steps =
-            stepsOf bars
-    in
-    Segment.candidates [ 4 ] (measuresOf bars) steps
-        |> List.head
-        |> Maybe.andThen (\segment -> HandMeasurement.measure (change segment) Nothing hand steps)
+measureSteps : List Step -> List (List Step)
+measureSteps steps =
+    List.Extra.groupWhile (\a b -> a.measureIndex == b.measureIndex) steps
+        |> List.map (\( first, rest ) -> first :: rest)

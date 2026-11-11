@@ -6,6 +6,7 @@ import Score.Hand exposing (Hand(..))
 import Score.Notation exposing (Ornament(..))
 import Score.Step exposing (Note)
 import SightReading.Exercise exposing (Adaptation(..))
+import SightReading.OctaveShift as OctaveShift
 import SightReading.Reworking as Reworking
 import Test exposing (Test, describe, test)
 
@@ -21,12 +22,13 @@ trilled hand midi =
 
 adaptationsOf : List Score.Step.Step -> List (List Adaptation)
 adaptationsOf steps =
-    Reworking.lightened { adaptations = [ TopVoiceOnly ], steps = steps } |> List.map .adaptations
+    Reworking.lightenings (Reworking.removalsOf steps) (OctaveShift.choose (OctaveShift.placementOf steps))
+        |> List.map (\added -> TopVoiceOnly :: added)
 
 
 suite : Test
 suite =
-    describe "SightReading.Reworking.lightened"
+    describe "SightReading.Reworking.lightenings"
         [ test "adds nothing to plain music" <|
             \_ -> Expect.equal [] (adaptationsOf [ step 0 0 [ note RightHand 67, note LeftHand 48 ] ])
         , test "takes away ornaments alone, thins chords alone, and then does both, after the reworking's own adaptations" <|

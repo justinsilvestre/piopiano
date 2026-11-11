@@ -6,14 +6,13 @@ import Score.Measure exposing (Measure)
 import Score.Step exposing (Step)
 import SightReading.Analysis as Analysis
 import SightReading.Indexing as Indexing exposing (Indexing)
-import SightReading.Pattern as Pattern
 import SightReading.PieceIndex as PieceIndex exposing (PieceIndex)
 import Test exposing (Test, describe, test)
 
 
 finish : Indexing -> PieceIndex
 finish indexing =
-    case Indexing.continue Pattern.present indexing of
+    case Indexing.continue indexing of
         Indexing.Unfinished next ->
             finish next
 
@@ -44,7 +43,7 @@ suite =
         [ test "gives the same index as working it out at once" <|
             \_ ->
                 finish (Indexing.begin "piece" measures steps)
-                    |> Expect.equal (PieceIndex.ofAnalysis (Analysis.analyse Pattern.present "piece" measures steps))
+                    |> Expect.equal (PieceIndex.ofAnalysis (Analysis.analyse "piece" measures steps))
         , test "names the piece it is indexing" <|
             \_ ->
                 Indexing.begin "piece" measures steps

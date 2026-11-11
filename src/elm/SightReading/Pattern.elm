@@ -1,4 +1,4 @@
-module SightReading.Pattern exposing (Kind(..), NoteRef, Pattern, byId, catalog, covers, forLevel, keySignaturePatternId, omittedAt, practicedAt, present)
+module SightReading.Pattern exposing (Detector(..), Kind(..), NoteRef, Pattern, byId, catalog, covers, detectorFor, forLevel, keySignaturePatternId, omittedAt, practicedAt, present)
 
 {-| The patterns of notation that sight-reading exercises are chosen by, such as a dotted quarter note or a key with two sharps,
 and the notes each one covers in an excerpt.
@@ -9,7 +9,7 @@ import List.Extra
 import Score.Key exposing (Key)
 import Score.KeyFinding as KeyFinding
 import Score.Notation exposing (Articulation(..), NoteValue(..))
-import Score.Step exposing (Step)
+import Score.Step exposing (Rest, Step)
 import SightReading.Detect as Detect
 import SightReading.DetectDoubleNotes as DetectDoubleNotes
 import SightReading.DetectPitch as DetectPitch
@@ -58,16 +58,24 @@ covers id steps =
         EachStruckInKey isCovered ->
             Detect.unique (Detect.struckWhere (isCovered (KeyFinding.ofSteps steps)) steps)
 
+        AfterRests isCounted ->
+            DetectRhythm.rests isCounted steps
+
+        DottedPair long short ->
+            DetectRhythm.dottedPair long short steps
+
         Notes detect ->
             Detect.unique (detect steps)
 
 
-{-| How a pattern is found: by a test on each struck note, or by looking at the excerpt as a whole.
+{-| How a pattern is found: by a test on each struck note, by the notes after some rests, by a dotted note and a shorter one after it, or by looking at the excerpt as a whole.
 Testing each note lets `present` list the struck notes once for all such patterns.
 -}
 type Detector
     = EachStruck (Detect.Struck -> Bool)
     | EachStruckInKey (Maybe Key -> Detect.Struck -> Bool)
+    | AfterRests (Rest -> Bool)
+    | DottedPair NoteValue NoteValue
     | Notes (List Step -> List NoteRef)
 
 
@@ -146,10 +154,10 @@ otherDetectorFor id =
             EachStruck (\each -> DetectRhythm.hasValue ThirtySecond 0 each || DetectRhythm.hasValue ThirtySecond 1 each)
 
         "dotted-quarter-eighth" ->
-            Notes (DetectRhythm.dottedPair Quarter Eighth)
+            DottedPair Quarter Eighth
 
         "dotted-eighth-sixteenth" ->
-            Notes (DetectRhythm.dottedPair Eighth Sixteenth)
+            DottedPair Eighth Sixteenth
 
         "ties" ->
             Notes DetectRhythm.tied
@@ -158,16 +166,16 @@ otherDetectorFor id =
             EachStruck DetectRhythm.isInTriplet
 
         "whole-measure-rests" ->
-            Notes (DetectRhythm.rests .wholeMeasure)
+            AfterRests .wholeMeasure
 
         "half-rests" ->
-            Notes (DetectRhythm.rests (\rest -> rest.value == Half && not rest.wholeMeasure))
+            AfterRests (\rest -> rest.value == Half && not rest.wholeMeasure)
 
         "quarter-rests" ->
-            Notes (DetectRhythm.rests (\rest -> rest.value == Quarter && not rest.wholeMeasure))
+            AfterRests (\rest -> rest.value == Quarter && not rest.wholeMeasure)
 
         "eighth-rests" ->
-            Notes (DetectRhythm.rests (\rest -> rest.value == Eighth && not rest.wholeMeasure))
+            AfterRests (\rest -> rest.value == Eighth && not rest.wholeMeasure)
 
         "staccato" ->
             EachStruck (DetectRhythm.hasArticulation Staccato)
@@ -260,6 +268,12 @@ isPresent { struck, key } steps detector =
 
         EachStruckInKey isCovered ->
             List.any (isCovered key) struck
+
+        AfterRests isCounted ->
+            not (List.isEmpty (DetectRhythm.rests isCounted steps))
+
+        DottedPair long short ->
+            not (List.isEmpty (DetectRhythm.dottedPair long short steps))
 
         Notes detect ->
             not (List.isEmpty (detect steps))

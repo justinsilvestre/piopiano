@@ -15,7 +15,6 @@ import Json.Encode as Encode
 import Score.Measure as Measure
 import Score.Step as Step
 import SightReading.Analysis as Analysis
-import SightReading.Pattern as Pattern
 import SightReading.PieceIndex as PieceIndex
 
 
@@ -54,7 +53,7 @@ requestDecoder =
                         Decode.succeed (Encode.object [ ( "analyser", Encode.int Analysis.version ), ( "index", Encode.int PieceIndex.version ) ])
 
                     "analyse" ->
-                        Decode.map3 (Analysis.analyse Pattern.present)
+                        Decode.map3 Analysis.analyse
                             (Decode.field "pieceId" Decode.string)
                             (Decode.field "measures" Measure.listDecoder)
                             (Decode.field "steps" Step.listDecoder)

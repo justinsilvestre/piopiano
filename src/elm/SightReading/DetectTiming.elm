@@ -1,4 +1,4 @@
-module SightReading.DetectTiming exposing (isSyncopated, tempoChanges)
+module SightReading.DetectTiming exposing (isSyncopated, isTempoChange, tempoChanges)
 
 {-| Detectors for patterns that depend on where notes fall in the beat and on the speed of the beat.
 Each either returns the notes a pattern covers in an excerpt, or an empty list when the pattern is absent,
@@ -39,8 +39,15 @@ or at the next step that strikes any if that step strikes none.
 tempoChanges : List Step -> List NoteRef
 tempoChanges steps =
     List.map2 Tuple.pair steps (List.drop 1 steps)
-        |> List.filter (\( previous, step ) -> step.marksTempoChange || abs (step.bpm - previous.bpm) > bpmTolerance)
+        |> List.filter (\( previous, step ) -> isTempoChange previous step)
         |> List.concatMap (\( _, step ) -> firstStruckFrom step.index steps)
+
+
+{-| Whether the tempo changes at a step from the step before, or words such as rit. mark a change there.
+-}
+isTempoChange : Step -> Step -> Bool
+isTempoChange previous step =
+    step.marksTempoChange || abs (step.bpm - previous.bpm) > bpmTolerance
 
 
 firstStruckFrom : Int -> List Step -> List NoteRef

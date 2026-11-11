@@ -1,4 +1,4 @@
-module SightReading.PhraseEdges exposing (endsMidRun, endsOnPickup, leadingRest, leadsOn, opensTiedIn, startsOnTail)
+module SightReading.PhraseEdges exposing (Ending, Span, Strike, endsMidRun, endsMidRunWith, endsOnPickup, endsOnPickupWith, fillsMeasure, firstStrikeOn, isInSecondHalf, leadingRest, leadingRestWith, leadsOn, leadsOnWith, opensTiedIn, spanOf, startsOnTail, startsOnTailWith, strikeAt)
 
 {-| Tells whether a hand's part of an excerpt starts and ends where a phrase does:
 not after a long rest, not on the last note of the phrase before, not on the notes leading into the next phrase, and not in the middle of a run.
@@ -16,7 +16,14 @@ import Score.Step exposing (Step)
 -}
 leadingRest : Bool -> Hand -> List Step -> Float
 leadingRest hasPickup hand steps =
-    case ( firstFullMeasure hasPickup steps, List.head (strikesOf hand steps) ) of
+    leadingRestWith (firstFullMeasure hasPickup steps) (List.head (firstStrikesOf 1 hand steps))
+
+
+{-| The leading rest, given the first full measure and the hand's first strike.
+-}
+leadingRestWith : Maybe Span -> Maybe Strike -> Float
+leadingRestWith firstFull firstStrike =
+    case ( firstFull, firstStrike ) of
         ( Just measure, Just first ) ->
             max 0 ((first.start - measure.start) / measure.length)
 
@@ -29,7 +36,14 @@ the silence lasts a beat or more, or the next note falls off the beat, or a shor
 -}
 startsOnTail : Bool -> Hand -> List Step -> Bool
 startsOnTail hasPickup hand steps =
-    case ( firstFullMeasure hasPickup steps, strikesOf hand steps ) of
+    startsOnTailWith hasPickup (firstFullMeasure hasPickup steps) (firstStrikesOf 2 hand steps)
+
+
+{-| Whether the hand opens on the tail of the phrase before, given the first full measure and the hand's first two strikes.
+-}
+startsOnTailWith : Bool -> Maybe Span -> List Strike -> Bool
+startsOnTailWith hasPickup firstFull firstStrikes =
+    case ( firstFull, firstStrikes ) of
         ( Just measure, first :: next :: _ ) ->
             let
                 beat =
@@ -59,18 +73,33 @@ endsOnPickup hand steps =
     in
     case ( lastMeasure steps, lastRun strikes, List.reverse strikes ) of
         ( Just measure, Just run, last :: earlier ) ->
-            isLeadIn measure last
-                && ((run.start - measure.start >= measure.length / 2 - tolerance) || List.any (\before -> before.length > last.length + tolerance) (List.take 1 earlier))
+            endsOnPickupWith measure (isInSecondHalf measure run.start) last (List.head earlier)
 
         _ ->
             False
+
+
+{-| Whether the hand ends on notes leading into the next phrase, given the last measure, whether the hand's last run of notes starts in its second half,
+and the hand's last strike and the one before it.
+-}
+endsOnPickupWith : Span -> Bool -> Strike -> Maybe Strike -> Bool
+endsOnPickupWith measure runsInSecondHalf last before =
+    isLeadIn measure last
+        && (runsInSecondHalf || (Maybe.map (\earlier -> earlier.length > last.length + tolerance) before |> Maybe.withDefault False))
+
+
+{-| Whether a time falls in the second half of a measure.
+-}
+isInSecondHalf : Span -> Float -> Bool
+isInSecondHalf measure time =
+    time - measure.start >= measure.length / 2 - tolerance
 
 
 {-| Whether a strike falls in the second half of the measure, lasts up to its end, and is no longer than a beat.
 -}
 isLeadIn : Span -> Strike -> Bool
 isLeadIn measure strike =
-    (strike.start - measure.start >= measure.length / 2 - tolerance)
+    isInSecondHalf measure strike.start
         && (strike.end >= measure.start + measure.length - tolerance)
         && (strike.length <= beatOf strike.timeSignature + tolerance)
 
@@ -79,15 +108,22 @@ isLeadIn measure strike =
 -}
 endsMidRun : Hand -> List Step -> Bool
 endsMidRun hand steps =
-    case ( lastMeasure steps, List.reverse (strikesOf hand steps) ) of
+    case ( lastMeasure steps, firstStrikesOf 2 hand (List.reverse steps) ) of
         ( Just measure, last :: before :: _ ) ->
-            (last.length < beatOf last.timeSignature - tolerance)
-                && (before.length < beatOf before.timeSignature - tolerance)
-                && (before.end >= last.start - tolerance)
-                && (last.end >= measure.start + measure.length - tolerance)
+            endsMidRunWith measure last before
 
         _ ->
             False
+
+
+{-| Whether the hand stops in the middle of a run, given the last measure, the hand's last strike, and the one before it.
+-}
+endsMidRunWith : Span -> Strike -> Strike -> Bool
+endsMidRunWith measure last before =
+    (last.length < beatOf last.timeSignature - tolerance)
+        && (before.length < beatOf before.timeSignature - tolerance)
+        && (before.end >= last.start - tolerance)
+        && (last.end >= measure.start + measure.length - tolerance)
 
 
 {-| Whether the hand's first note, in steps as the score has them, is held over from before the first step, so that the excerpt opens on the tail of the phrase before.
@@ -112,18 +148,50 @@ unless that note is the tonic of the given key, on which a phrase can end.
 -}
 leadsOn : Maybe Key -> Hand -> List Step -> List Step -> Bool
 leadsOn key hand steps following =
-    case ( lastMeasure steps, List.reverse (strikesOf hand steps) ) of
+    let
+        strikes =
+            strikesOf hand steps
+    in
+    case ( lastMeasure steps, List.reverse strikes ) of
         ( Just measure, last :: earlier ) ->
-            ((last.end > measure.start + measure.length + tolerance) && abs (last.start - last.measureStart) > tolerance)
-                || (marksDynamicIn measure steps && last.end >= measure.start + measure.length - tolerance)
-                || setsOffAfterHeldNote (strikesOf hand steps)
-                || (runsOn measure last
-                        && not (isTonic key hand last)
-                        && runsByStep hand (List.head earlier) last (firstStrikeOn hand following)
-                   )
+            leadsOnWith key
+                hand
+                { measure = measure
+                , last = last
+                , before = List.head earlier
+                , setsOff = setsOffAfterHeldNote strikes
+                , marksDynamic = marksDynamicIn measure steps
+                , next = firstStrikeOn hand following
+                }
 
         _ ->
             False
+
+
+{-| How a hand's part ends: the last measure, the hand's last strike and the one before it,
+whether it sets off after a held note, whether a dynamic is marked in the last measure, and the hand's first strike in the music after it, if on the downbeat.
+-}
+type alias Ending =
+    { measure : Span
+    , last : Strike
+    , before : Maybe Strike
+    , setsOff : Bool
+    , marksDynamic : Bool
+    , next : Maybe Strike
+    }
+
+
+{-| Whether the hand's part leads on into the music after it, given how it ends.
+-}
+leadsOnWith : Maybe Key -> Hand -> Ending -> Bool
+leadsOnWith key hand { measure, last, before, setsOff, marksDynamic, next } =
+    ((last.end > measure.start + measure.length + tolerance) && abs (last.start - last.measureStart) > tolerance)
+        || (marksDynamic && last.end >= measure.start + measure.length - tolerance)
+        || setsOff
+        || (runsOn measure last
+                && not (isTonic key hand last)
+                && runsByStep hand before last next
+           )
 
 
 {-| Whether the measure before last holds a single strike through its whole length, and the last measure holds several, none of them through its whole length.
@@ -144,6 +212,8 @@ setsOffAfterHeldNote strikes =
             False
 
 
+{-| Whether a strike starts on the downbeat and lasts the whole measure.
+-}
 fillsMeasure : Strike -> Bool
 fillsMeasure strike =
     abs (strike.start - strike.measureStart) < tolerance && strike.length >= measureLengthOf strike.timeSignature - tolerance
@@ -172,7 +242,7 @@ runsOn measure strike =
 -}
 firstStrikeOn : Hand -> List Step -> Maybe Strike
 firstStrikeOn hand following =
-    case strikesOf hand following of
+    case firstStrikesOf 1 hand following of
         first :: _ ->
             if abs (first.start - first.measureStart) < tolerance then
                 Just first
@@ -236,17 +306,39 @@ type alias Strike =
 
 strikesOf : Hand -> List Step -> List Strike
 strikesOf hand steps =
-    List.filterMap
-        (\step ->
-            let
-                struck =
-                    List.filter (\note -> note.hand == hand && not note.tiedFromPrevious) step.notes
-            in
-            List.map .durationWholeNotes struck
-                |> List.maximum
-                |> Maybe.map (\length -> { start = step.timestamp, end = step.timestamp + length, length = length, measureStart = step.measureStart, timeSignature = step.timeSignature, midis = List.map .midi struck })
-        )
-        steps
+    List.filterMap (strikeAt hand) steps
+
+
+{-| The hand's first strikes, up to the given number, found without going through the later steps.
+-}
+firstStrikesOf : Int -> Hand -> List Step -> List Strike
+firstStrikesOf count hand steps =
+    case steps of
+        step :: later ->
+            if count <= 0 then
+                []
+
+            else
+                case strikeAt hand step of
+                    Just strike ->
+                        strike :: firstStrikesOf (count - 1) hand later
+
+                    Nothing ->
+                        firstStrikesOf count hand later
+
+        [] ->
+            []
+
+
+strikeAt : Hand -> Step -> Maybe Strike
+strikeAt hand step =
+    let
+        struck =
+            List.filter (\note -> note.hand == hand && not note.tiedFromPrevious) step.notes
+    in
+    List.map .durationWholeNotes struck
+        |> List.maximum
+        |> Maybe.map (\length -> { start = step.timestamp, end = step.timestamp + length, length = length, measureStart = step.measureStart, timeSignature = step.timeSignature, midis = List.map .midi struck })
 
 
 {-| Strikes that sound one after another without a break: where the first starts, where the sound ends, and the last strike.

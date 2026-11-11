@@ -14,12 +14,10 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { buildExtractionBundle } from "../scripts/extraction-bundle.ts";
 import { openExtractionCache } from "../scripts/extraction-cache.ts";
-import {
-  type ElmWorkers,
-  startElmWorkers,
-  withScratch,
-} from "../scripts/headless-app.ts";
+import { startElmWorkers, withScratch } from "../scripts/headless-app.ts";
+import { hashFile } from "../scripts/stamped-files.ts";
 import keyReferences from "./key-reference.json" with { type: "json" };
 import { keyShares, precision, recall } from "./reference-scoring.ts";
 
@@ -43,17 +41,19 @@ type Findings = { key: string | null; sectionStarts: number[] };
 type Piece = { name: string; file: string };
 
 async function main(scratch: string) {
-  const extractedText = openExtractionCache(cacheFolder, scratch);
-  const workers: ElmWorkers<Findings> = await startElmWorkers(
-    "ReferenceWorker",
-    scratch,
+  const extractions = openExtractionCache(
+    cacheFolder,
+    await buildExtractionBundle(scratch),
   );
+  const workers = await startElmWorkers<Findings>("ReferenceWorker", scratch);
   const analyse = async (piece: Piece) =>
-    workers.ask(await extractedText(piece.name, piece.file));
+    workers.ask(
+      await extractions.extracted(piece.name, piece.file, hashFile(piece.file)),
+    );
   const [keys, phrases] = await Promise.all([
     measureKeys(analyse),
     measurePhrases(analyse),
-  ]).finally(workers.stop);
+  ]).finally(() => Promise.all([workers.stop(), extractions.stop()]));
   fs.mkdirSync(path.dirname(resultsFile), { recursive: true });
   fs.writeFileSync(resultsFile, JSON.stringify({ keys, phrases }, null, 1));
   const shortfalls = [...reportKeys(keys), ...reportPhrases(phrases)];

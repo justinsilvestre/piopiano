@@ -14,6 +14,7 @@ type Route
     | SettingsRoute
     | SightReadingRoute
     | ExerciseRoute
+    | ExerciseSamplesRoute
     | NotFoundRoute
 
 
@@ -31,4 +32,5 @@ parser =
         , Parser.map SettingsRoute (Parser.s "settings")
         , Parser.map SightReadingRoute (Parser.s "sight-reading")
         , Parser.map ExerciseRoute (Parser.s "sight-reading" </> Parser.s "exercise")
+        , Parser.map ExerciseSamplesRoute (Parser.s "dev" </> Parser.s "exercises")
         ]

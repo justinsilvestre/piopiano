@@ -1,4 +1,4 @@
-module SightReading.DetectPitch exposing (isChromatic, isOnLegerLines, isRaisedInMinor, isUnderOctaveSign, leaps, legerLinesInUsualClef, mostLegerLines, outsideFiveFingerPosition)
+module SightReading.DetectPitch exposing (hasAccidental, isChromatic, isOnLegerLines, isRaisedInMinor, isUnderOctaveSign, leapRefs, leaps, legerLinesInUsualClef, legerLinesMoved, mostLegerLines, outsideFiveFingerPosition)
 
 {-| Detectors for written accidentals and for the range a hand covers.
 Each either returns the notes a pattern covers in an excerpt, or an empty list when the pattern is absent,
@@ -129,6 +129,13 @@ legerLineCount { step, note } =
     linesOutside (clefOf note.hand step) (staffPosition note)
 
 
+{-| How many leger lines a struck note would be written on once moved by the given number of octaves, up when positive, counted as `legerLineCount` counts them.
+-}
+legerLinesMoved : Int -> Struck -> Int
+legerLinesMoved octaves { step, note } =
+    linesOutside (clefOf note.hand step) (staffPosition note + 7 * octaves)
+
+
 {-| An estimate of how many leger lines a note needs in its hand's usual clef, treble for the right hand and bass for the left, given only its MIDI number.
 A black key is read as a sharp.
 -}
@@ -227,6 +234,8 @@ leaps =
         )
 
 
+{-| The notes struck at a step more than a fifth from every note the same hand struck at the step before.
+-}
 leapRefs : ( Step, List Note ) -> ( Step, List Note ) -> List NoteRef
 leapRefs ( _, previous ) ( step, notes ) =
     notes

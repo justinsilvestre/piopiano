@@ -1,4 +1,4 @@
-module SightReading.DetectDoubleNotes exposing (doubleNotes, twoNoteChords)
+module SightReading.DetectDoubleNotes exposing (doubleNotes, isQuickDouble, isRightAfter, minimumRun, twoNoteChords)
 
 {-| Detectors for double notes: a hand moving through several two-note intervals of a third or a sixth in a row, at a quick pace.
 A two-note interval that is not part of such a run is a two-note chord.
@@ -6,6 +6,7 @@ A two-note interval that is not part of such a run is a two-note chord.
 
 import List.Extra
 import Score.Step exposing (Note, Step)
+import Set
 import SightReading.Detect as Detect exposing (NoteRef)
 import SightReading.DetectTexture as DetectTexture
 
@@ -18,9 +19,7 @@ doubleNotes =
         (\hand steps ->
             Detect.inHandSteps hand steps
                 |> List.filter (Tuple.second >> isQuickDouble)
-                |> List.Extra.groupWhile isRightAfter
-                |> List.map (\( first, rest ) -> first :: rest)
-                |> List.filter (\run -> List.length run >= minimumRun)
+                |> runsOf
                 |> List.concat
                 |> List.concatMap (\( step, notes ) -> List.map (\note -> { stepIndex = step.index, midi = note.midi }) notes)
         )
@@ -32,17 +31,30 @@ twoNoteChords : List Step -> List NoteRef
 twoNoteChords steps =
     let
         double =
-            doubleNotes steps
+            doubleNotes steps |> List.map (\each -> ( each.stepIndex, each.midi )) |> Set.fromList
     in
     DetectTexture.chords (\count -> count == 2) steps
-        |> List.filter (\each -> not (List.member each double))
+        |> List.filter (\each -> not (Set.member ( each.stepIndex, each.midi ) double))
 
 
+{-| The fewest strikes that make a run of double notes.
+-}
 minimumRun : Int
 minimumRun =
     3
 
 
+{-| The runs, of at least the shortest length that counts, among one hand's strikes of quick double notes, in order.
+-}
+runsOf : List ( Step, List Note ) -> List (List ( Step, List Note ))
+runsOf quickDoubles =
+    List.Extra.groupWhile isRightAfter quickDoubles
+        |> List.map (\( first, rest ) -> first :: rest)
+        |> List.filter (\run -> List.length run >= minimumRun)
+
+
+{-| Whether the notes one hand strikes together are a third or a sixth of an eighth note's length or shorter.
+-}
 isQuickDouble : List Note -> Bool
 isQuickDouble notes =
     case notes of
