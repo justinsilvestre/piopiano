@@ -1,19 +1,27 @@
 import type { DiagnosticsLog } from "./diagnostics-log";
 import { FEEDBACK_PATH, type FeedbackReport } from "./feedback-report";
 
+type TakeSnapshots = () => FeedbackReport["snapshots"];
+
 /**
  * Adds a small button to the corner of the page that sends a note, together with the recent
- * diagnostics, to the development server. Meant for testing on another device, such as a tablet
- * on the local network, where the browser's developer tools are out of reach.
+ * diagnostics and snapshots of the app's state, to the development server. Meant for testing on
+ * another device, such as a tablet on the local network, where the browser's developer tools are out of reach.
  */
-export function installFeedbackButton(log: DiagnosticsLog) {
-  const dialog = createDialog(log);
+export function installFeedbackButton(
+  log: DiagnosticsLog,
+  takeSnapshots: TakeSnapshots,
+) {
+  const dialog = createDialog(log, takeSnapshots);
   const button = element("button", "Feedback", BUTTON_STYLE);
   button.addEventListener("click", () => dialog.showModal());
   document.body.append(button, dialog);
 }
 
-function createDialog(log: DiagnosticsLog): HTMLDialogElement {
+function createDialog(
+  log: DiagnosticsLog,
+  takeSnapshots: TakeSnapshots,
+): HTMLDialogElement {
   const dialog = element("dialog", "", DIALOG_STYLE);
   const note = element("textarea", "", "width:100%;height:8em;font:inherit");
   note.placeholder = "What happened, and what did you expect?";
@@ -23,7 +31,9 @@ function createDialog(log: DiagnosticsLog): HTMLDialogElement {
   close.addEventListener("click", () => dialog.close());
   send.addEventListener("click", async () => {
     status.textContent = "Sending…";
-    status.textContent = await sendReport(reportFor(note.value, log));
+    status.textContent = await sendReport(
+      reportFor(note.value, log, takeSnapshots),
+    );
     if (status.textContent === SENT) note.value = "";
   });
   dialog.append(note, status, send, close);
@@ -45,13 +55,18 @@ async function sendReport(report: FeedbackReport): Promise<string> {
   }
 }
 
-function reportFor(note: string, log: DiagnosticsLog): FeedbackReport {
+function reportFor(
+  note: string,
+  log: DiagnosticsLog,
+  takeSnapshots: TakeSnapshots,
+): FeedbackReport {
   return {
     note,
     sentAt: Date.now(),
     url: location.href,
     userAgent: navigator.userAgent,
     entries: log.entries(),
+    snapshots: takeSnapshots(),
   };
 }
 

@@ -8,6 +8,7 @@ import { createFilesBridge } from "./bridges/files";
 import { createMidiBridge, createWebMidiBackend } from "./bridges/midi";
 import { createStorageBridge } from "./bridges/storage";
 import { createDiagnosticsLog, summarize } from "./diagnostics-log";
+import { createElmTrace, ELM_TRACE_HOOK } from "./elm-trace";
 import type { Bridge, ElmApp, Incoming, Outgoing } from "./protocol";
 import "./score-sheet";
 import { createScreenKeeper } from "./wake-lock";
@@ -33,6 +34,10 @@ window.addEventListener("error", (event) =>
 window.addEventListener("unhandledrejection", (event) =>
   diagnostics.record("error", String(event.reason)),
 );
+
+const elmTrace = createElmTrace(diagnostics.record, DIAGNOSTICS_DETAIL_LENGTH);
+if (import.meta.env.DEV)
+  Object.assign(globalThis, { [ELM_TRACE_HOOK]: elmTrace.observe });
 
 const midiBackend = createWebMidiBackend(diagnostics.record);
 
@@ -92,7 +97,19 @@ window.piopiano = {
   noteOff: (midi) => emit({ tag: "midi/noteOff", midi, at: Date.now() }),
 };
 
+function describeMidiInputsForReport(): string[] {
+  if (!midiBackend) return ["(Web MIDI unavailable)"];
+  const lines = midiBackend.describeInputs();
+  return lines.length > 0 ? lines : ["(no MIDI inputs)"];
+}
+
 if (import.meta.env.DEV)
   void import("./dev-feedback").then(({ installFeedbackButton }) =>
-    installFeedbackButton(diagnostics),
+    installFeedbackButton(diagnostics, () => [
+      {
+        title: "MIDI inputs",
+        lines: describeMidiInputsForReport(),
+      },
+      { title: "Elm model", lines: elmTrace.describeModel() },
+    ]),
   );

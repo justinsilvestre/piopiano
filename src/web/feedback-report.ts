@@ -10,6 +10,8 @@ export type FeedbackReport = {
   url: string;
   userAgent: string;
   entries: DiagnosticsEntry[];
+  /** Descriptions of parts of the app's state at the moment the report was sent. */
+  snapshots: { title: string; lines: string[] }[];
 };
 
 /** Writes a report as Markdown, timing each event in seconds before the report was sent. */
@@ -32,6 +34,14 @@ export function formatFeedbackReport(report: FeedbackReport): string {
     ...events,
     "```",
     "",
+    ...report.snapshots.flatMap(({ title, lines }) => [
+      `## ${title}`,
+      "",
+      "```",
+      ...lines,
+      "```",
+      "",
+    ]),
   ].join("\n");
 }
 
@@ -48,6 +58,7 @@ export function isFeedbackReport(value: unknown): value is FeedbackReport {
     typeof candidate.sentAt === "number" &&
     typeof candidate.url === "string" &&
     typeof candidate.userAgent === "string" &&
-    Array.isArray(candidate.entries)
+    Array.isArray(candidate.entries) &&
+    Array.isArray(candidate.snapshots)
   );
 }

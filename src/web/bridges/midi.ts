@@ -1,4 +1,8 @@
 import type { Bridge, Device, Emit, MidiState, Outgoing } from "../protocol";
+import {
+  describeMidiInputs,
+  type InputAttachment,
+} from "./midi-inputs-description";
 
 /**
  * What the app needs from a MIDI system. The browser implementation below uses the Web MIDI API;
@@ -124,18 +128,19 @@ function resolveInput(
  */
 export function createWebMidiBackend(
   record: (kind: string, detail: string) => void = () => {},
-): MidiBackend | null {
+): (MidiBackend & { describeInputs(): string[] }) | null {
   if (!("requestMIDIAccess" in navigator)) return null;
   let access: MIDIAccess | null = null;
   // Set only by `selectInput`; the bridge decides which input should be active.
   let activeInputId: string | null = null;
   let onMessage: (bytes: Uint8Array) => void = () => {};
   let onChange: () => void = () => {};
+  const attached = new Map<string, InputAttachment>();
 
   const attachInputs = () => {
     if (!access) return;
     for (const input of access.inputs.values()) {
-      input.onmidimessage = (event) => {
+      const handler = (event: MIDIMessageEvent) => {
         const listening = input.id === activeInputId;
         record(
           "midi in",
@@ -143,6 +148,8 @@ export function createWebMidiBackend(
         );
         if (listening && event.data) onMessage(event.data);
       };
+      input.onmidimessage = handler;
+      attached.set(input.id, { port: input, handler });
     }
   };
 
@@ -168,6 +175,12 @@ export function createWebMidiBackend(
     send(outputId, bytes, atMs) {
       access?.outputs.get(outputId)?.send(bytes, atMs);
     },
+    describeInputs: () =>
+      describeMidiInputs(
+        access ? [...access.inputs.values()] : [],
+        attached,
+        activeInputId,
+      ),
   };
 }
 
