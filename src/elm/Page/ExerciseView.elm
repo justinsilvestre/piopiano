@@ -292,11 +292,17 @@ notation run =
             ]
 
 
+{-| The step the cursor is at. Once the run is finished it stays on the last step reached,
+where the marks of that step belong.
+-}
 cursorOf : Phase -> Int
 cursorOf phase =
     case phase of
         Playing _ cursor ->
             cursor
+
+        Finished done ->
+            PiecePlay.cursorIndex done.play |> Maybe.withDefault 0
 
         _ ->
             0
