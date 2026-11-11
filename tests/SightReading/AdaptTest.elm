@@ -17,7 +17,7 @@ import Test exposing (Test, describe, test)
 candidateIn : Int -> Maybe Mode -> Candidate
 candidateIn fifths mode =
     { segment = { firstMeasure = 0, lastMeasure = 3, hasPickup = False, rightRange = Just ( 66, 73 ), leftRange = Nothing, longestLeap = 2, notesPerMeasure = 4, asWritten = { longestLeap = 2, notesPerMeasure = 4 }, closure = 1, crossesSection = False, tiedIn = [], leadsOn = [] }
-    , patternIds = List.filterMap identity [ Pattern.keySignaturePatternId fifths ] ++ [ "time-4-4", "quarter-notes" ]
+    , patternIds = List.filterMap (\each -> Pattern.keyPatternId ( fifths, each )) (List.filterMap identity [ mode ]) ++ [ "time-4-4", "quarter-notes" ]
     , timeSignature = { beats = 4, beatType = 4 }
     , fifths = fifths
     , key = Maybe.map (\each -> Key.fromSignature each fifths) mode
@@ -47,6 +47,11 @@ targetFifths fitted =
         fitted.adaptations
 
 
+keyPatternIds : Fitted -> List String
+keyPatternIds fitted =
+    List.filter (\id -> Pattern.keyOfPattern id /= Nothing) fitted.patternIds
+
+
 suite : Test
 suite =
     describe "SightReading.Adapt"
@@ -55,6 +60,10 @@ suite =
                 \_ -> Expect.equal (Just [ 2 ]) (Adapt.toLevel 2 (candidateIn -3 (Just Major)) |> Maybe.map targetFifths)
             , test "transposes an excerpt whose key is not found into the nearest signature the level allows in both modes" <|
                 \_ -> Expect.equal (Just [ -1 ]) (Adapt.toLevel 2 (candidateIn -3 Nothing) |> Maybe.map targetFifths)
+            , test "expects the key pattern of the key it transposes a minor excerpt into" <|
+                \_ -> Expect.equal (Just [ "key-d-minor" ]) (Adapt.toLevel 2 (candidateIn -3 (Just Minor)) |> Maybe.map keyPatternIds)
+            , test "expects no key pattern when the excerpt's key is not found" <|
+                \_ -> Expect.equal (Just []) (Adapt.toLevel 2 (candidateIn -3 Nothing) |> Maybe.map keyPatternIds)
             ]
         , describe "inNewKeys, at Level 2"
             [ test "transposes a major excerpt into the major key the level adds" <|
@@ -113,7 +122,7 @@ suite =
 
 augmentedIds : List String
 augmentedIds =
-    [ "key-no-sharps-or-flats", "time-4-4", "eighth-notes" ]
+    [ "key-c-major", "time-4-4", "eighth-notes" ]
 
 
 {-| Four measures of 2/4 in sixteenth notes for the right hand, in C major, with its augmented variant in eighth notes.
@@ -128,7 +137,7 @@ inTwoFourWithSixteenths =
             { handFit | shortestValue = 0.0625, notesPerMeasure = 8, busiestHalfNote = 8 }
     in
     { candidate
-        | patternIds = [ "key-no-sharps-or-flats", "time-2-4", "sixteenth-notes" ]
+        | patternIds = [ "key-c-major", "time-2-4", "sixteenth-notes" ]
         , timeSignature = { beats = 2, beatType = 4 }
         , tempoBpm = 60
         , rightHand = Just hand
@@ -171,7 +180,7 @@ withRightChords =
 plainVariant : List Adaptation -> Candidate -> Variant
 plainVariant adaptations candidate =
     { adaptations = adaptations
-    , patternIds = [ "key-no-sharps-or-flats", "time-4-4", "quarter-notes" ]
+    , patternIds = [ "key-c-major", "time-4-4", "quarter-notes" ]
     , handPatternIds = Nothing
     , maxNotesRight = 1
     , maxNotesLeft = 0
@@ -200,7 +209,7 @@ fittingOnlyWith patternId adaptations =
     }
 
 
-{-| The candidate written in another key signature of the same mode, with the key-signature pattern unchanged.
+{-| The candidate written in another key signature of the same mode, with the key pattern unchanged.
 -}
 withFifths : Int -> Candidate -> Candidate
 withFifths fifths candidate =

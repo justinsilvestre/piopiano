@@ -1,6 +1,6 @@
-module SightReading.DetectRhythm exposing (asWritten, dottedPair, hasArticulation, hasOrnament, hasValue, isInKeySignature, isInTime, isInTriplet, pairRefs, rests, tied)
+module SightReading.DetectRhythm exposing (asWritten, dottedPair, hasArticulation, hasOrnament, hasValue, isInTime, isInTriplet, pairRefs, rests, tied)
 
-{-| Detectors for patterns of key and time signature, note values, rests, and markings on notes.
+{-| Detectors for patterns of time signature, note values, rests, and markings on notes.
 Each either returns the notes a pattern covers in an excerpt, or an empty list when the pattern is absent,
 or tells whether the pattern covers a struck note.
 -}
@@ -11,13 +11,6 @@ import Score.Hand exposing (Hand(..))
 import Score.Notation exposing (Articulation, NoteValue)
 import Score.Step exposing (Note, Rest, Step)
 import SightReading.Detect as Detect exposing (NoteRef, Struck)
-
-
-{-| Whether a note is struck while the key signature has the given number of sharps (positive) or flats (negative).
--}
-isInKeySignature : Int -> Struck -> Bool
-isInKeySignature count each =
-    each.step.keySignature.fifths == count
 
 
 {-| Whether a note is struck while the given time signature is in effect, given as beats and the value of one beat.

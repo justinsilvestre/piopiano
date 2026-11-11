@@ -47,9 +47,9 @@ suite : Test
 suite =
     describe "SightReading.PieceGradeTable"
         [ describe "entries"
-            [ test "give a grade to every pattern of the catalog" <|
+            [ test "give a grade to every pattern of the catalog but the key patterns" <|
                 \_ ->
-                    List.filter (\pattern -> not (List.any (\entry -> entry.patternId == pattern.id) Table.entries)) Pattern.catalog
+                    List.filter (\pattern -> Pattern.keyOfPattern pattern.id == Nothing && not (List.any (\entry -> entry.patternId == pattern.id) Table.entries)) Pattern.catalog
                         |> List.map .id
                         |> Expect.equal []
             , test "give a reason wherever a pattern's grade differs from its sight-reading level" <|
@@ -72,6 +72,22 @@ suite =
                 \_ ->
                     Table.ofCandidate (plain [ "triplets", "spread-chords", "time-9-8" ])
                         |> Expect.equal 4
+            , test "counts a key with two flats for Grade 2" <|
+                \_ ->
+                    Table.ofCandidate { quarterNotes | fifths = -2 }
+                        |> Expect.equal 2
+            , test "counts a key with four sharps for Grade 5" <|
+                \_ ->
+                    Table.ofCandidate { quarterNotes | fifths = 4 }
+                        |> Expect.equal 5
+            , test "counts a key with five flats for Grade 6" <|
+                \_ ->
+                    Table.ofCandidate { quarterNotes | fifths = -5 }
+                        |> Expect.equal 6
+            , test "counts a key pattern for no grade of its own" <|
+                \_ ->
+                    Table.ofCandidate (plain [ "quarter-notes", "key-d-flat-major" ])
+                        |> Expect.equal 1
             , test "counts a key with six sharps for Grade 7" <|
                 \_ ->
                     Table.ofCandidate { quarterNotes | fifths = 6 }

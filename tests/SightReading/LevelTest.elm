@@ -41,7 +41,7 @@ suite =
         , test "patternIds lists the patterns a level introduces" <|
             \_ ->
                 Level.patternIds 2
-                    |> Expect.equal [ "key-two-sharps", "key-two-flats", "whole-notes", "dotted-quarter-eighth", "ties", "hands-together" ]
+                    |> Expect.equal [ "key-d-major", "key-e-minor", "key-g-minor", "whole-notes", "dotted-quarter-eighth", "ties", "hands-together" ]
         , test "patternIds leaves out the patterns left out of practice" <|
             \_ ->
                 Level.patternIds 1
@@ -102,7 +102,7 @@ fitTests =
     describe "fits"
         [ test "takes four measures of 4/4 in C at Level 1" <|
             \_ ->
-                Level.fits 1 [ "key-no-sharps-or-flats", "time-4-4", "quarter-notes" ] plain
+                Level.fits 1 [ "key-c-major", "time-4-4", "quarter-notes" ] plain
                     |> Expect.equal True
         , test "refuses a dotted quarter at Level 1" <|
             \_ ->
@@ -461,7 +461,7 @@ initialTests =
                     |> Expect.equal False
         , test "fits takes four measures of 4/4 in C major from the key note up to the fifth" <|
             \_ ->
-                Level.fits 0 [ "key-no-sharps-or-flats", "time-4-4", "quarter-notes" ] inC
+                Level.fits 0 [ "key-c-major", "time-4-4", "quarter-notes" ] inC
                     |> Expect.equal True
         , test "fits takes the position from the key note an octave higher" <|
             \_ ->
@@ -518,5 +518,5 @@ initialTests =
         , test "patternIds lists the patterns met first" <|
             \_ ->
                 Level.patternIds 0
-                    |> Expect.equal [ "key-no-sharps-or-flats", "key-one-flat", "time-4-4", "time-2-4", "half-notes", "quarter-notes", "eighth-notes", "whole-measure-rests" ]
+                    |> Expect.equal [ "key-c-major", "key-d-minor", "time-4-4", "time-2-4", "half-notes", "quarter-notes", "eighth-notes", "whole-measure-rests" ]
         ]

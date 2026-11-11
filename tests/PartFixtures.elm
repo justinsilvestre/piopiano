@@ -1,4 +1,4 @@
-module PartFixtures exposing (Run, heldNotes, pieces, runs, tiesAndLeaps)
+module PartFixtures exposing (Run, eighthRuns, heldNotes, inGMinor, pieces, runs, tiesAndLeaps)
 
 {-| Short pieces whose music crosses barlines in many ways, and the runs of their measures that a candidate excerpt could cover,
 for checking that measurements combined from measures equal those of the steps the measures hold.
@@ -26,6 +26,8 @@ pieces =
     , ( "clefs, tempos, and rests", clefsAndTempos )
     , ( "a pickup", withPickup )
     , ( "held notes", heldNotes )
+    , ( "eighth-note runs", eighthRuns )
+    , ( "G minor with two flats", inGMinor )
     ]
 
 
@@ -161,6 +163,35 @@ heldNotes =
         , [ at 0 [ tied LeftHand 43 ], at 0.125 [ eighth RightHand 72 ], at 0.25 [ note RightHand 71 ], at 0.5 (note RightHand 69 :: List.map (lasting 0.5 LeftHand) [ 41, 45, 48 ]), at 0.875 [ eighth RightHand 67 ] ]
         , [ at 0 [ lasting 1 RightHand 65, lasting 1 LeftHand 41 ] ]
         ]
+
+
+eighthRuns : List Step
+eighthRuns =
+    inMeasures
+        [ [ at 0 [ note RightHand 60, lasting 0.5 LeftHand 48 ], at 0.25 [ eighth RightHand 62 ], at 0.375 [ eighth RightHand 64 ], at 0.5 [ eighth RightHand 65, note LeftHand 50 ], at 0.625 [ eighth RightHand 67 ], at 0.75 [ eighth RightHand 69, eighth LeftHand 52 ], at 0.875 [ eighth RightHand 71, eighth LeftHand 53 ] ]
+        , [ at 0 [ eighth RightHand 72, eighth RightHand 76, eighth LeftHand 55 ], at 0.125 [ eighth LeftHand 57 ], at 0.25 [ note RightHand 72, note LeftHand 48 ], at 0.5 [ tiedOnEighth RightHand 71, note LeftHand 50 ], at 0.75 [ eighth RightHand 69 ], at 0.875 [ eighth RightHand 67 ] ]
+        , [ at 0 [ eighth RightHand 65 ], at 0.125 [ eighth RightHand 64 ], at 0.25 [ note RightHand 62, lasting 0.75 LeftHand 48 ], at 0.5 [ lasting 0.5 RightHand 60 ] ]
+        ]
+
+
+{-| Four measures of G minor, written with two flats, with the right hand's raised seventh and a left hand that moves between G and D.
+-}
+inGMinor : List Step
+inGMinor =
+    inMeasures
+        [ [ at 0 [ lasting 0.5 RightHand 67, lasting 1 LeftHand 43 ], at 0.5 [ note RightHand 70 ], at 0.75 [ note RightHand 74 ] ]
+        , [ at 0 [ note RightHand 72, lasting 0.5 LeftHand 50 ], at 0.25 [ note RightHand 70 ], at 0.5 [ lasting 0.5 RightHand 69, lasting 0.5 LeftHand 38 ] ]
+        , [ at 0 [ note RightHand 66, lasting 1 LeftHand 50 ], at 0.25 [ note RightHand 67 ], at 0.5 [ note RightHand 69 ], at 0.75 [ note RightHand 66 ] ]
+        , [ at 0 [ lasting 1 RightHand 67, lasting 1 LeftHand 43 ] ]
+        ]
+        |> List.map (\step -> { step | keySignature = { fifths = -2, mode = Nothing } })
+
+
+{-| An eighth note tied over into another eighth note.
+-}
+tiedOnEighth : Hand -> Int -> Note
+tiedOnEighth hand midi =
+    eighth hand midi |> (\plain -> { plain | durationWholeNotes = 0.25 })
 
 
 ornamented : Hand -> Int -> Note

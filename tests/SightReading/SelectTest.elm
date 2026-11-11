@@ -59,7 +59,7 @@ type alias Fixture =
 
 basics : List String
 basics =
-    [ "key-no-sharps-or-flats", "time-4-4", "quarter-notes" ]
+    [ "key-c-major", "time-4-4", "quarter-notes" ]
 
 
 {-| An own source in the right hand within a fifth, four measures of 4/4 at 100 quarter notes per minute, in the major key of the given signature.
@@ -316,17 +316,17 @@ adaptationTests =
                     |> Expect.equal (Just [])
         , test "transposes a source in a key the level lacks by the smallest move" <|
             \_ ->
-                extra (contextOf [ source "a" "x" 4 [ "key-four-sharps", "time-4-4" ] ( 0, 3 ) ])
+                extra (contextOf [ source "a" "x" 4 [ "key-e-major", "time-4-4" ] ( 0, 3 ) ])
                     |> Maybe.map .adaptations
                     |> Expect.equal (Just [ Transposed { semitones = 1, targetFifths = -1 } ])
-        , test "swaps the key-signature pattern for the target key's" <|
+        , test "swaps the key pattern for the target key's" <|
             \_ ->
-                extra (contextOf [ source "a" "x" 2 [ "key-two-sharps", "time-4-4" ] ( 0, 3 ) ])
+                extra (contextOf [ source "a" "x" 2 [ "key-d-major", "time-4-4" ] ( 0, 3 ) ])
                     |> Maybe.map .patternIds
-                    |> Expect.equal (Just [ "key-no-sharps-or-flats", "time-4-4" ])
+                    |> Expect.equal (Just [ "key-c-major", "time-4-4" ])
         , test "transposes a minor source into a minor key" <|
             \_ ->
-                extra (contextOf [ inMinor (source "a" "x" 1 [ "key-one-sharp", "time-4-4" ] ( 0, 3 )) ])
+                extra (contextOf [ inMinor (source "a" "x" 1 [ "key-e-minor", "time-4-4" ] ( 0, 3 )) ])
                     |> Maybe.map .adaptations
                     |> Expect.equal (Just [ Transposed { semitones = -2, targetFifths = -1 } ])
         , test "keeps one hand at Level 1 when the hands play together" <|
@@ -346,7 +346,7 @@ adaptationTests =
                     |> Expect.equal (Just [ OneHand RightHand ])
         , test "transposes and keeps one hand when both are needed" <|
             \_ ->
-                extra (contextOf [ withHands ( 62, 66 ) ( 48, 52 ) (source "a" "x" 2 [ "key-two-sharps", "hands-together" ] ( 0, 3 )) ])
+                extra (contextOf [ withHands ( 62, 66 ) ( 48, 52 ) (source "a" "x" 2 [ "key-d-major", "hands-together" ] ( 0, 3 )) ])
                     |> Maybe.map .adaptations
                     |> Expect.equal (Just [ Transposed { semitones = -2, targetFifths = 0 }, OneHand RightHand ])
         , test "skips a source that nothing makes fit" <|
@@ -395,7 +395,7 @@ exclusionTests =
             \_ ->
                 let
                     transposable =
-                        source "a" "x" 2 [ "key-two-sharps", "time-4-4" ] ( 0, 3 )
+                        source "a" "x" 2 [ "key-d-major", "time-4-4" ] ( 0, 3 )
                 in
                 extra (contextOf [ transposable ] |> withExercises [ exerciseOf "e" transposable [ Transposed { semitones = 5, targetFifths = 1 } ] 1 ])
                     |> Expect.equal Nothing
@@ -435,7 +435,7 @@ roleTests =
 
         roleSources =
             [ plain "warm", with [ "dotted-half-notes" ] "b", with [ "dotted-half-notes" ] "c", with [ "dotted-half-notes" ] "d" ]
-                ++ List.map (\first -> source "stretch" "s" 1 [ "key-one-sharp", "time-4-4", "quarter-notes" ] ( first, first + 3 )) [ 0, 4, 8, 12, 16 ]
+                ++ List.map (\first -> source "stretch" "s" 1 [ "key-g-major", "time-4-4", "quarter-notes" ] ( first, first + 3 )) [ 0, 4, 8, 12, 16 ]
     in
     describe "dailySet"
         [ test "gives five slots a warm-up, two focuses, a mixed slot, and a stretch" <|
@@ -444,7 +444,7 @@ roleTests =
                     |> withStandings readWell [ "dotted-half-notes" ]
                     |> daily
                     |> List.map .role
-                    |> Expect.equal [ WarmUp, Focus "dotted-half-notes", Focus "dotted-half-notes", Mixed, Stretch "key-one-sharp" ]
+                    |> Expect.equal [ WarmUp, Focus "dotted-half-notes", Focus "dotted-half-notes", Mixed, Stretch "key-g-major" ]
         , test "gives three slots a warm-up, a focus, and a stretch" <|
             \_ ->
                 contextOf roleSources
@@ -452,7 +452,7 @@ roleTests =
                     |> withGoal 3
                     |> daily
                     |> List.map .role
-                    |> Expect.equal [ WarmUp, Focus "dotted-half-notes", Stretch "key-one-sharp" ]
+                    |> Expect.equal [ WarmUp, Focus "dotted-half-notes", Stretch "key-g-major" ]
         , test "gives eight slots four mixed slots" <|
             \_ ->
                 contextOf (roleSources ++ List.map (with [ "dotted-half-notes" ]) [ "e", "f", "g" ])
@@ -460,7 +460,7 @@ roleTests =
                     |> withGoal 8
                     |> daily
                     |> List.map .role
-                    |> Expect.equal [ WarmUp, Focus "dotted-half-notes", Focus "dotted-half-notes", Mixed, Mixed, Mixed, Mixed, Stretch "key-one-sharp" ]
+                    |> Expect.equal [ WarmUp, Focus "dotted-half-notes", Focus "dotted-half-notes", Mixed, Mixed, Mixed, Mixed, Stretch "key-g-major" ]
         , test "warms up at the bounds of the level below" <|
             \_ ->
                 contextOf [ with [ "whole-notes" ] "level-two", plain "level-one" ]
@@ -546,13 +546,13 @@ stretchTests =
                 contextOf (piecesInKeyOneSharp 5 ++ piecesWith 5 "quarter-rests")
                     |> withStandings basics []
                     |> stretchRole
-                    |> Expect.equal (Just (Stretch "key-one-sharp"))
+                    |> Expect.equal (Just (Stretch "key-g-major"))
         , test "counts only excerpts whose other patterns are read well" <|
             \_ ->
                 contextOf (piecesInKeyOneSharp 5 ++ List.map (with [ "quarter-rests", "half-rests" ] << String.fromInt) (List.range 1 6))
                     |> withStandings basics []
                     |> stretchRole
-                    |> Expect.equal (Just (Stretch "key-one-sharp"))
+                    |> Expect.equal (Just (Stretch "key-g-major"))
         , test "may hold the Initial level's basics while they are being worked on" <|
             \_ ->
                 contextOf (piecesWithEighthPairs 5)
@@ -602,7 +602,7 @@ inKeyNotePosition given =
 -}
 piecesInKeyOneSharp : Int -> List Fixture
 piecesInKeyOneSharp count =
-    List.map (\n -> source ("sharp-" ++ String.fromInt n) "s" 1 [ "key-one-sharp", "time-4-4", "quarter-notes" ] ( 0, 3 )) (List.range 1 count)
+    List.map (\n -> source ("sharp-" ++ String.fromInt n) "s" 1 [ "key-g-major", "time-4-4", "quarter-notes" ] ( 0, 3 )) (List.range 1 count)
 
 
 varietyTests : Test
