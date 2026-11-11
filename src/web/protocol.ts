@@ -1,6 +1,11 @@
 /** The messages exchanged with Elm over its two ports, mirrored by `Bridge.Outgoing` and `Bridge.Incoming`. */
 
-export type Flags = { seed: number; now: number; midiSupported: boolean };
+export type Flags = {
+  seed: number;
+  now: number;
+  midiSupported: boolean;
+  isDev: boolean;
+};
 
 import type { Adaptation } from "./excerpt";
 import type { WrittenMeasure } from "./score-measures";

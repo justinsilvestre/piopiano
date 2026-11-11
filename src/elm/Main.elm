@@ -29,6 +29,8 @@ import Library.Section as Section
 import Midi
 import Page.Collection
 import Page.Exercise
+import Page.ExerciseSamples
+import Page.ExerciseSamplesView
 import Page.ExerciseView
 import Page.Library
 import Page.Piece
@@ -79,11 +81,13 @@ type alias Flags =
     { seed : Int
     , now : Int
     , midiSupported : Bool
+    , isDev : Bool
     }
 
 
 type alias Model =
     { key : Nav.Key
+    , isDev : Bool
     , route : Route
     , session : Session
     , seed : Random.Seed
@@ -99,6 +103,7 @@ type alias Model =
     , sightReading : Page.SightReading.Model
     , exerciseRequest : Maybe Request
     , exercise : Maybe Page.Exercise.Model
+    , exerciseSamples : Page.ExerciseSamples.Model
     , analysing : List Indexing.Indexing
     }
 
@@ -117,12 +122,14 @@ type Msg
     | PieceMsg Page.Piece.Msg
     | SightReadingMsg Page.SightReading.Msg
     | ExerciseMsg Page.Exercise.Msg
+    | ExerciseSamplesMsg Page.ExerciseSamples.Msg
     | AnalysisContinued
 
 
 init : Flags -> Url -> Nav.Key -> ( Model, Cmd Msg )
 init flags url key =
     ( { key = key
+      , isDev = flags.isDev
       , route = Route.fromUrl url
       , session =
             { data = emptyData
@@ -153,6 +160,7 @@ init flags url key =
       , sightReading = Page.SightReading.init
       , exerciseRequest = Nothing
       , exercise = Nothing
+      , exerciseSamples = Page.ExerciseSamples.init
       , analysing = []
       }
     , Cmd.batch [ Outgoing.loadStorage, Outgoing.listBuiltIns, Task.perform ZoneReceived Time.here ]
@@ -271,6 +279,10 @@ update msg model =
         ExerciseMsg exerciseMsg ->
             withExercise (Page.Exercise.update model.session exerciseMsg) model
 
+        ExerciseSamplesMsg samplesMsg ->
+            Page.ExerciseSamples.update model.session samplesMsg model.exerciseSamples
+                |> Tuple.mapFirst (\samples -> { model | exerciseSamples = samples })
+
         AnalysisContinued ->
             continueAnalysis model
 
@@ -319,8 +331,22 @@ enterRoute route model =
             readBuiltInIndex { model | route = route }
                 |> Tuple.mapSecond (\cmd -> Cmd.batch [ Outgoing.stopPlayback, cmd ])
 
+        ( ExerciseSamplesRoute, True ) ->
+            if model.isDev then
+                readBuiltInIndex { model | route = route }
+                    |> andThen requestSampleExcerpts
+
+            else
+                ( { model | route = NotFoundRoute }, Cmd.none )
+
         _ ->
             ( { model | route = route }, Outgoing.stopPlayback )
+
+
+requestSampleExcerpts : Model -> ( Model, Cmd Msg )
+requestSampleExcerpts model =
+    Page.ExerciseSamples.requestExcerpts model.session model.exerciseSamples
+        |> Tuple.mapFirst (\samples -> { model | exerciseSamples = samples })
 
 
 {-| Whether both the stored data and the list of built-in pieces have arrived.
@@ -717,10 +743,10 @@ handleEvent event model =
                 |> andThen (\ended -> withExercise (Page.Exercise.onPlaybackEnded ended.session) ended)
 
         Incoming.ExcerptBuilt requestId musicXml ->
-            ( mapExercise (Page.Exercise.onExcerptBuilt requestId musicXml) model, Cmd.none )
+            ( mapExercise (Page.Exercise.onExcerptBuilt requestId musicXml) { model | exerciseSamples = Page.ExerciseSamples.onExcerptBuilt requestId musicXml model.exerciseSamples }, Cmd.none )
 
         Incoming.ExcerptFailed requestId ->
-            withExerciseCmd (\session -> Page.Exercise.onExcerptFailed session requestId) model
+            withExerciseCmd (\session -> Page.Exercise.onExcerptFailed session requestId) { model | exerciseSamples = Page.ExerciseSamples.onExcerptFailed requestId model.exerciseSamples }
 
         Incoming.ScoresPicked scores ->
             addPieces scores model
@@ -943,6 +969,9 @@ builtInIndexSettled builtInIndex model =
             case ( settled.route, settled.exercise, settled.exerciseRequest ) of
                 ( ExerciseRoute, Nothing, Just request ) ->
                     openExercise request settled
+
+                ( ExerciseSamplesRoute, _, _ ) ->
+                    requestSampleExcerpts settled
 
                 _ ->
                     ( settled, Cmd.none )
@@ -1231,6 +1260,9 @@ page model =
                     else
                         Html.text ""
 
+        ( ExerciseSamplesRoute, _ ) ->
+            Html.map ExerciseSamplesMsg (Page.ExerciseSamplesView.view model.session model.exerciseSamples)
+
         _ ->
             Html.main_ [ Attr.class "page" ]
                 [ Html.h1 [] [ Html.text "Not found" ]
@@ -1279,6 +1311,9 @@ pageTitle model =
 
         ( ExerciseRoute, _ ) ->
             "Exercise · piopiano"
+
+        ( ExerciseSamplesRoute, _ ) ->
+            "Example exercises · piopiano"
 
         _ ->
             "piopiano"

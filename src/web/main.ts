@@ -42,6 +42,7 @@ const app: ElmApp = Elm.Main.init({
     seed: crypto.getRandomValues(new Uint32Array(1))[0] ?? Date.now(),
     now: Date.now(),
     midiSupported: midiBackend !== null,
+    isDev: import.meta.env.DEV,
   },
 });
 
