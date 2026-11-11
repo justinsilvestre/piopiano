@@ -9854,5 +9854,25 @@
     "license": "Public domain, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
     "source": "https://musescore.com/score/4966175",
     "genre": "Folk"
+  },
+  {
+    "id": "gurlitt-op227-02",
+    "file": "gurlitt-op227-02.mxl",
+    "title": "Dance (Kleiner Tanz), Op. 227 No. 2",
+    "composer": "Cornelius Gurlitt",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com",
+    "source": "https://musescore.com/user/58480/scores/26305063",
+    "genre": "Exercise"
+  },
+  {
+    "id": "beyer-op101-39",
+    "file": "beyer-op101-39.mxl",
+    "title": "Melody in G, Op. 101 No. 39",
+    "composer": "Ferdinand Beyer",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com",
+    "source": "https://musescore.com/user/58480/scores/23989420",
+    "genre": "Exercise"
   }
 ]
