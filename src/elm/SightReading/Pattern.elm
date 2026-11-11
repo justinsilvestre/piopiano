@@ -372,7 +372,8 @@ Excerpts may still contain them, but they are never introduced, focused on, or n
 -}
 omissions : List ( String, String )
 omissions =
-    [ ( "staccato", notHeldJudged )
+    [ ( "whole-measure-rests", "exercises at this level are for one hand alone, which seldom rests for a whole measure" )
+    , ( "staccato", notHeldJudged )
     , ( "accents", "how loudly a note is played is not judged" )
     , ( "fermata", steadyTempo )
     , ( "tenuto", notHeldJudged )

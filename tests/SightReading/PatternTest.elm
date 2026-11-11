@@ -81,10 +81,10 @@ suite =
                 \_ ->
                     List.map (Tuple.first >> .id) (Pattern.omittedAt 6)
                         |> Expect.equal [ "time-5-8", "time-5-4" ]
-            , test "lists staccato as the Initial level's pattern left out of practice" <|
+            , test "lists whole-measure rests and staccato as the Initial level's patterns left out of practice" <|
                 \_ ->
                     List.map (Tuple.first >> .id) (Pattern.omittedAt 0)
-                        |> Expect.equal [ "staccato" ]
+                        |> Expect.equal [ "whole-measure-rests", "staccato" ]
             , test "lists accents as Level 1's pattern left out of practice" <|
                 \_ ->
                     List.map (Tuple.first >> .id) (Pattern.omittedAt 1)

@@ -526,5 +526,5 @@ initialTests =
         , test "patternIds lists the patterns met first" <|
             \_ ->
                 Level.patternIds 0
-                    |> Expect.equal [ "key-c-major", "key-d-minor", "time-4-4", "time-2-4", "half-notes", "quarter-notes", "eighth-notes", "whole-measure-rests" ]
+                    |> Expect.equal [ "key-c-major", "key-d-minor", "time-4-4", "time-2-4", "half-notes", "quarter-notes", "eighth-notes" ]
         ]
