@@ -436,12 +436,18 @@ find combined counts id detector =
 -}
 wholeExcerptIds : List String
 wholeExcerptIds =
-    [ "ties", "hands-together", "two-note-chords", "outside-five-finger-position", "leaps-beyond-a-fifth", "pickup", "clef-changes", "double-notes", "tempo-changes", "three-part-chords" ]
+    [ "eighth-notes", "eighth-note-runs", "ties", "hands-together", "two-note-chords", "outside-five-finger-position", "leaps-beyond-a-fifth", "pickup", "clef-changes", "double-notes", "tempo-changes", "three-part-chords" ]
 
 
 hasNotes : String -> Combined -> Bool
 hasNotes id combined =
     case id of
+        "eighth-notes" ->
+            List.any HandPatterns.hasEighthsInPairs combined.hands
+
+        "eighth-note-runs" ->
+            List.any HandPatterns.hasEighthsInFours combined.hands
+
         "ties" ->
             List.any HandPatterns.hasTie combined.hands
 

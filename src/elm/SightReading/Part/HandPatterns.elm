@@ -1,4 +1,4 @@
-module SightReading.Part.HandPatterns exposing (ClefTally, HandPatterns, Run, Strike, add, hasClefChange, hasDottedPair, hasDoubleNotes, hasLeap, hasRestBefore, hasThickChord, hasTie, hasTwoNoteChord, ofSteps, start, struckRange)
+module SightReading.Part.HandPatterns exposing (ClefTally, HandPatterns, Run, Strike, add, hasClefChange, hasDottedPair, hasDoubleNotes, hasEighthsInFours, hasEighthsInPairs, hasLeap, hasRestBefore, hasThickChord, hasTie, hasTwoNoteChord, ofSteps, start, struckRange)
 
 {-| What finding the patterns needs from one hand's part of one measure, for the patterns that look at a hand's strikes one after another.
 -}
@@ -12,6 +12,7 @@ import SightReading.Detect as Detect
 import SightReading.DetectDoubleNotes as DetectDoubleNotes
 import SightReading.DetectPitch as DetectPitch
 import SightReading.DetectRhythm as DetectRhythm
+import SightReading.Part.EighthRuns as EighthRuns exposing (EighthRuns)
 import SightReading.Part.Pitches as Pitches exposing (Pitches)
 import SightReading.Pattern as Pattern exposing (Detector(..))
 
@@ -26,7 +27,7 @@ type alias Strike =
 `quickDoubles` are the strikes of two notes that a run of double notes can be made of, and `hasPlainTwoNotes` tells that the hand strikes two notes that are not.
 `tieNeeds` are the pitches of notes tied over from before the measure, or from before any note of the same pitch struck in it,
 `changesClefInside` tells that the hand's staff changes clef after the first step and the hand strikes at or after the change, and `changesClef` that it changes at all.
-`firstClef` and `lastClef` number the clefs at the first and last steps.
+`firstClef` and `lastClef` number the clefs at the first and last steps, and `eighths` holds the hand's eighth notes and their runs.
 -}
 type alias HandPatterns =
     { first : Maybe Strike
@@ -47,6 +48,7 @@ type alias HandPatterns =
     , strikes : Bool
     , firstClef : Int
     , lastClef : Int
+    , eighths : EighthRuns
     }
 
 
@@ -118,6 +120,7 @@ ofSteps hand steps =
     , strikes = lastStrikeAt /= Nothing
     , firstClef = List.head steps |> Maybe.map (clefOf hand >> clefNumber) |> Maybe.withDefault 0
     , lastClef = List.Extra.last steps |> Maybe.map (clefOf hand >> clefNumber) |> Maybe.withDefault 0
+    , eighths = EighthRuns.ofStrikes strikes
     }
 
 
@@ -207,7 +210,7 @@ strikesIn hand step =
 
 {-| What the patterns found so far in a run of one hand's measures need: the last strike, which may pair with the next measure's first,
 the pairs, leaps, and ties found, the pitches struck, the earliest step after each kind of rest, the latest step with a strike, the range struck,
-the two-note chords, runs of double notes, and thick chords found, the length and last strike of the run of quick double notes under way, and the clef changes.
+the two-note chords, runs of double notes, and thick chords found, the length and last strike of the run of quick double notes under way, the clef changes, and the eighth notes and their runs.
 -}
 type alias Run =
     { last : Maybe Strike
@@ -224,6 +227,7 @@ type alias Run =
     , lastQuick : Maybe Strike
     , thickChordFound : Bool
     , clefs : ClefTally
+    , eighths : EighthRuns.Run
     }
 
 
@@ -243,6 +247,7 @@ start =
     , lastQuick = Nothing
     , thickChordFound = False
     , clefs = { found = False, pending = False, clef = 0 }
+    , eighths = EighthRuns.start
     }
 
 
@@ -271,6 +276,7 @@ add part run =
     , lastQuick = quick.last
     , thickChordFound = run.thickChordFound || part.hasThickChord
     , clefs = clefStep part run.clefs
+    , eighths = EighthRuns.add part.eighths run.eighths
     }
 
 
@@ -378,6 +384,20 @@ hasDoubleNotes run =
 hasTwoNoteChord : Run -> Bool
 hasTwoNoteChord run =
     run.twoNoteChordFound || (run.lastQuick /= Nothing && isTooShort run.quickRun)
+
+
+{-| Whether the hand plays eighth notes outside runs of four or more.
+-}
+hasEighthsInPairs : Run -> Bool
+hasEighthsInPairs run =
+    EighthRuns.hasInPairs run.eighths
+
+
+{-| Whether the hand plays a run of four or more eighth notes.
+-}
+hasEighthsInFours : Run -> Bool
+hasEighthsInFours run =
+    EighthRuns.hasInFours run.eighths
 
 
 hasThickChord : Run -> Bool

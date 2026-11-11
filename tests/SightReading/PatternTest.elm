@@ -132,7 +132,7 @@ inG given =
 expectedLevels : List ( String, Int )
 expectedLevels =
     List.map (\id -> ( id, 0 )) [ "key-no-sharps-or-flats", "key-one-flat", "time-4-4", "time-2-4", "half-notes", "quarter-notes", "eighth-notes", "whole-measure-rests", "staccato" ]
-        ++ List.map (\id -> ( id, 1 )) [ "key-one-sharp", "time-3-4", "dotted-half-notes", "half-rests", "quarter-rests", "accidentals", "accents" ]
+        ++ List.map (\id -> ( id, 1 )) [ "key-one-sharp", "time-3-4", "dotted-half-notes", "eighth-note-runs", "half-rests", "quarter-rests", "accidentals", "accents" ]
         ++ List.map (\id -> ( id, 2 )) [ "key-two-sharps", "key-two-flats", "whole-notes", "dotted-quarter-eighth", "ties", "hands-together" ]
         ++ List.map (\id -> ( id, 3 )) [ "key-three-sharps", "key-three-flats", "time-3-8", "dotted-eighth-sixteenth", "sixteenth-notes", "eighth-rests", "two-note-chords", "outside-five-finger-position", "leaps-beyond-a-fifth", "leger-lines" ]
         ++ List.map (\id -> ( id, 4 )) [ "pickup", "chromatic-notes", "fermata", "tenuto", "time-6-8" ]

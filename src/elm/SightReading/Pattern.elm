@@ -12,6 +12,7 @@ import Score.Notation exposing (Articulation(..), NoteValue(..))
 import Score.Step exposing (Rest, Step)
 import SightReading.Detect as Detect
 import SightReading.DetectDoubleNotes as DetectDoubleNotes
+import SightReading.DetectEighthRuns as DetectEighthRuns
 import SightReading.DetectPitch as DetectPitch
 import SightReading.DetectRhythm as DetectRhythm
 import SightReading.DetectTexture as DetectTexture
@@ -145,7 +146,10 @@ otherDetectorFor id =
             EachStruck (DetectRhythm.hasValue Quarter 0)
 
         "eighth-notes" ->
-            EachStruck (DetectRhythm.hasValue Eighth 0)
+            Notes DetectEighthRuns.inPairs
+
+        "eighth-note-runs" ->
+            Notes DetectEighthRuns.inFours
 
         "sixteenth-notes" ->
             EachStruck (DetectRhythm.hasValue Sixteenth 0)
@@ -380,6 +384,7 @@ levelOne =
     , { id = "quarter-notes", level = 0, kind = TimeAndRhythm, name = "Quarter notes", explanation = "A quarter note is a filled note with a stem. In 2/4, 3/4, and 4/4 it lasts one beat.", ownJudgment = False }
     , { id = "dotted-half-notes", level = 1, kind = TimeAndRhythm, name = "Dotted half notes", explanation = "A dot adds half the note's value: a dotted half note lasts three quarter-note beats.", ownJudgment = False }
     , { id = "eighth-notes", level = 0, kind = TimeAndRhythm, name = "Eighth notes in pairs", explanation = "An eighth note lasts half a quarter note. Two eighth notes, often joined by a beam, fill one beat.", ownJudgment = False }
+    , { id = "eighth-note-runs", level = 1, kind = TimeAndRhythm, name = "Eighth notes in fours", explanation = "Four or more eighth notes in a row, often joined by one beam, move at an even two to each quarter-note beat. Keep counting the beats as they pass.", ownJudgment = False }
     , { id = "whole-measure-rests", level = 0, kind = TimeAndRhythm, name = "Whole-measure rests", explanation = "A rest hanging below a staff line keeps that hand silent for the whole measure, whatever the time signature.", ownJudgment = False }
     , { id = "half-rests", level = 1, kind = TimeAndRhythm, name = "Half rests", explanation = "A half rest sits on a staff line and keeps that hand silent for two quarter-note beats.", ownJudgment = False }
     , { id = "quarter-rests", level = 1, kind = TimeAndRhythm, name = "Quarter rests", explanation = "A quarter rest keeps that hand silent for one quarter-note beat. Keep counting through it.", ownJudgment = False }
