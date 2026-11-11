@@ -1,4 +1,4 @@
-module Score.KeyFinding exposing (Tally, combine, ofPiece, ofSteps, ofTally, tally)
+module Score.KeyFinding exposing (Tally, add, combine, ofPiece, ofSteps, ofTally, tally)
 
 {-| Works out the key of music from its notes, in the usual way for written music.
 It measures how long each pitch class sounds (a pitch class is a note name regardless of octave, such as every C),
@@ -57,17 +57,19 @@ tally steps =
 -}
 combine : List Tally -> Tally
 combine tallies =
-    List.foldl
-        (\(Tally next) (Tally total) ->
-            Tally
-                { durations = List.map2 (+) next.durations total.durations
-                , signatures = Dict.foldl (\fifths duration -> Dict.update fifths (Maybe.withDefault 0 >> (+) duration >> Just)) total.signatures next.signatures
-                , start = min next.start total.start
-                , end = max next.end total.end
-                }
-        )
-        (tally [])
-        tallies
+    List.foldl add (tally []) tallies
+
+
+{-| Adds a tally to the tally of the music before it.
+-}
+add : Tally -> Tally -> Tally
+add (Tally next) (Tally total) =
+    Tally
+        { durations = List.map2 (+) next.durations total.durations
+        , signatures = Dict.foldl (\fifths duration -> Dict.update fifths (Maybe.withDefault 0 >> (+) duration >> Just)) total.signatures next.signatures
+        , start = min next.start total.start
+        , end = max next.end total.end
+        }
 
 
 {-| The key of the music a tally covers, or nothing when no key stands out clearly.

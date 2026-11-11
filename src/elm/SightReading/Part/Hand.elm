@@ -8,12 +8,12 @@ import List.Extra
 import Score.Hand exposing (Hand(..))
 import Score.Notation exposing (Clef(..))
 import Score.Step exposing (Note, Step)
-import Set exposing (Set)
 import SightReading.DetectPitch as DetectPitch
 import SightReading.Fingerprint as Fingerprint exposing (Print)
 import SightReading.HandTexture as HandTexture
 import SightReading.Melody as Melody
 import SightReading.Part.Busiest as Busiest exposing (Busiest)
+import SightReading.Part.Pitches as Pitches exposing (Pitches)
 import SightReading.PhraseEdges as PhraseEdges exposing (Strike)
 
 
@@ -32,7 +32,7 @@ type alias HandPart =
     , struck : Int
     , legerLines : Int
     , isInUsualClef : Bool
-    , pitches : Set Int
+    , pitches : Pitches
     , content : Maybe Int
     , busiest : Busiest
     , shortestValue : Maybe Float
@@ -118,7 +118,7 @@ ofSteps hand steps =
     , struck = List.length struckNotes
     , legerLines = DetectPitch.mostLegerLines own
     , isInUsualClef = List.all (isInUsualClef hand) steps
-    , pitches = Set.fromList (List.map .midi struckNotes)
+    , pitches = Pitches.fromList (List.map .midi struckNotes)
     , content = List.concatMap (\step -> List.concatMap (\note -> [ ticks (step.timestamp - step.measureStart), note.midi, ticks note.durationWholeNotes ]) (struckIn step)) own |> hashOf
     , busiest = Busiest.ofTimes (List.filter (not << List.isEmpty << struckIn) own |> List.map .timestamp)
     , shortestValue = HandTexture.shortestOf struckNotes

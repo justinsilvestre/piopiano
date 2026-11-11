@@ -261,11 +261,11 @@ pickupMeasures segment =
 describe : Frame -> Measured -> MeasureParts -> ( Candidate, MeasureParts )
 describe frame measured measureParts =
     let
-        segment =
-            Segment.measure frame measureParts measured
-
         key =
             Measured.key measured
+
+        segment =
+            Segment.measure frame measureParts key measured
 
         first =
             List.head measured.opening

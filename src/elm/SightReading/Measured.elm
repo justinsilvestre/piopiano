@@ -78,8 +78,8 @@ add part measured =
     , left = HandFit.add part.left part.right measured.left
     , patterns = Patterns.add part.patterns measured.patterns
     , busiest = Busiest.add part.busiest measured.busiest
-    , rightTally = KeyFinding.combine [ measured.rightTally, part.rightTally ]
-    , leftTally = KeyFinding.combine [ measured.leftTally, part.leftTally ]
+    , rightTally = KeyFinding.add part.rightTally measured.rightTally
+    , leftTally = KeyFinding.add part.leftTally measured.leftTally
     , rightRange = combineRanges measured.rightRange part.right.range
     , leftRange = combineRanges measured.leftRange part.left.range
     , struck = measured.struck + part.struck
@@ -128,7 +128,7 @@ combineRanges a b =
 -}
 key : Measured -> Maybe Key
 key measured =
-    KeyFinding.ofTally (KeyFinding.combine [ measured.rightTally, measured.leftTally ])
+    KeyFinding.ofTally (KeyFinding.add measured.leftTally measured.rightTally)
 
 
 rangeOf : Hand -> Measured -> Maybe ( Int, Int )

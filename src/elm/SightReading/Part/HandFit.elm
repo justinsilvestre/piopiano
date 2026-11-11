@@ -10,6 +10,7 @@ import SightReading.Fingerprint as Fingerprint exposing (Print)
 import SightReading.Level exposing (HandFit)
 import SightReading.Part.Busiest as Busiest
 import SightReading.Part.Hand exposing (HandPart)
+import SightReading.Part.Pitches as Pitches exposing (Pitches)
 import SightReading.PhraseEdges as PhraseEdges exposing (Span, Strike)
 import SightReading.Phrasing as Phrasing exposing (Tonality)
 
@@ -39,7 +40,7 @@ type alias Run =
     , struck : Int
     , legerLines : Int
     , isInUsualClef : Bool
-    , pitches : Set Int
+    , pitches : Pitches
     , contents : Set Int
     , contentCount : Int
     , busiest : Busiest.Run
@@ -96,7 +97,7 @@ start =
     , struck = 0
     , legerLines = 0
     , isInUsualClef = True
-    , pitches = Set.empty
+    , pitches = Pitches.empty
     , contents = Set.empty
     , contentCount = 0
     , busiest = Busiest.start
@@ -151,7 +152,7 @@ add part other run =
     , struck = run.struck + part.struck
     , legerLines = max run.legerLines part.legerLines
     , isInUsualClef = run.isInUsualClef && part.isInUsualClef
-    , pitches = Set.union part.pitches run.pitches
+    , pitches = Pitches.union part.pitches run.pitches
     , contents = contents
     , contentCount = contentCount
     , busiest = Busiest.add part.busiest run.busiest
@@ -242,7 +243,7 @@ measure context run =
     , notesPerMeasure = context.notesPerMeasure * toFloat run.struck / toFloat (max 1 context.allStruck)
     , legerLines = run.legerLines
     , isInUsualClef = run.isInUsualClef
-    , distinctPitches = Set.size run.pitches
+    , distinctPitches = Pitches.size run.pitches
     , repeatedMeasures = run.contentCount - Set.size run.contents
     , busiestHalfNote = Busiest.most run.busiest
     , shortestValue = Maybe.withDefault 1 run.shortest

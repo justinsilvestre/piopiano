@@ -127,27 +127,24 @@ candidates lengths measures steps =
                     ( measured, next ) =
                         MeasureParts.measured [] frame.first frame.last measureParts
                 in
-                ( List.filterMap identity [ Maybe.map (measure frame next) measured ] ++ found, next )
+                ( List.filterMap identity [ Maybe.map (\music -> measure frame next (Measured.key music) music) measured ] ++ found, next )
             )
             ( [], MeasureParts.init (Cutting.measureSteps cutting) )
         |> Tuple.first
         |> List.reverse
 
 
-{-| The segment of a frame, measured from its music as written. The steps of the measures before and after it in the score
+{-| The segment of a frame, measured from its music as written, with the key worked out from it. The steps of the measures before and after it in the score
 tell which hands are tied in from before it and which lead on past it.
 -}
-measure : Frame -> MeasureParts -> Measured -> Segment
-measure frame measureParts measured =
+measure : Frame -> MeasureParts -> Maybe Key -> Measured -> Segment
+measure frame measureParts key measured =
     let
         opening =
             MeasureParts.stepsAt frame.first measureParts
 
         following =
             MeasureParts.stepsAt (frame.last + 1) measureParts
-
-        key =
-            Measured.key measured
 
         tiedIn =
             List.filter (\hand -> PhraseEdges.opensTiedIn hand opening) [ RightHand, LeftHand ]

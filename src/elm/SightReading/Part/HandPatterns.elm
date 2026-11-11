@@ -12,6 +12,7 @@ import SightReading.Detect as Detect
 import SightReading.DetectDoubleNotes as DetectDoubleNotes
 import SightReading.DetectPitch as DetectPitch
 import SightReading.DetectRhythm as DetectRhythm
+import SightReading.Part.Pitches as Pitches exposing (Pitches)
 import SightReading.Pattern as Pattern exposing (Detector(..))
 
 
@@ -34,7 +35,7 @@ type alias HandPatterns =
     , leapsInside : Bool
     , tiesInside : Bool
     , tieNeeds : List Int
-    , struckPitches : Set Int
+    , struckPitches : Pitches
     , restsBefore : List (Maybe Int)
     , latestStrike : Maybe Int
     , range : Maybe ( Int, Int )
@@ -105,7 +106,7 @@ ofSteps hand steps =
     , leapsInside = isAnyPair isLeap strikes
     , tiesInside = ties.inside
     , tieNeeds = ties.needs
-    , struckPitches = ties.struck
+    , struckPitches = Pitches.fromList (Set.toList ties.struck)
     , restsBefore = List.map (\isCounted -> earliestRest isCounted hand steps) afterRests
     , latestStrike = List.map (Tuple.first >> .index) strikes |> List.maximum
     , range = Maybe.map2 Tuple.pair (List.minimum midis) (List.maximum midis)
@@ -213,7 +214,7 @@ type alias Run =
     , pairsFound : List Bool
     , leapFound : Bool
     , tieFound : Bool
-    , struck : Set Int
+    , struck : Pitches
     , restsBefore : List (Maybe Int)
     , latestStrike : Maybe Int
     , range : Maybe ( Int, Int )
@@ -232,7 +233,7 @@ start =
     , pairsFound = List.map (\_ -> False) dottedPairs
     , leapFound = False
     , tieFound = False
-    , struck = Set.empty
+    , struck = Pitches.empty
     , restsBefore = List.map (\_ -> Nothing) afterRests
     , latestStrike = Nothing
     , range = Nothing
@@ -259,8 +260,8 @@ add part run =
     { last = orElse run.last part.last
     , pairsFound = List.map3 (\( long, short ) found inside -> found || inside || across (isPair long short)) dottedPairs run.pairsFound part.pairsInside
     , leapFound = run.leapFound || part.leapsInside || across isLeap
-    , tieFound = run.tieFound || part.tiesInside || List.any (\midi -> Set.member midi run.struck) part.tieNeeds
-    , struck = Set.union run.struck part.struckPitches
+    , tieFound = run.tieFound || part.tiesInside || List.any (\midi -> Pitches.member midi run.struck) part.tieNeeds
+    , struck = Pitches.union run.struck part.struckPitches
     , restsBefore = List.map2 earlier run.restsBefore part.restsBefore
     , latestStrike = orElse run.latestStrike part.latestStrike
     , range = combineRanges run.range part.range

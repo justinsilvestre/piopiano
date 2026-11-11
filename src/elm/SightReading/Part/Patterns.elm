@@ -52,10 +52,16 @@ ofSteps steps =
     let
         struck =
             Detect.struck steps
+
+        right =
+            sideOf RightHand struck steps
+
+        left =
+            sideOf LeftHand struck steps
     in
-    { bothBits = bitsOf struck
-    , right = sideOf RightHand struck steps
-    , left = sideOf LeftHand struck steps
+    { bothBits = bothBitsOf steps right.struckBits left.struckBits
+    , right = right
+    , left = left
     , first = List.head steps
     , last = List.Extra.last steps
     , lastTime = List.foldl (.timestamp >> max) 0 steps
@@ -69,7 +75,7 @@ sideOf hand allStruck steps =
         struck =
             List.filter (.note >> .hand >> (==) hand) allStruck
     in
-    { struckBits = bitsOf (Detect.struck (List.map (\step -> { step | notes = List.filter (.hand >> (==) hand) step.notes }) steps))
+    { struckBits = List.indexedMap (clearBit fourPartPosition) (bitsOf struck)
     , accidentals = List.filter DetectPitch.hasAccidental struck
     , hand = HandPatterns.ofSteps hand steps
     , soundsUntil = List.foldl (\step until -> max until (step.timestamp + longest hand step)) 0 steps
@@ -116,24 +122,66 @@ wordCount =
     List.length eachStruck // bitsPerWord + 1
 
 
+{-| The bits of the patterns that some of the struck notes pass the test of.
+-}
 bitsOf : List Struck -> List Int
 bitsOf struck =
-    List.indexedMap (\position isCovered -> ( position, List.any isCovered struck )) eachStruck
-        |> List.foldl
-            (\( position, isFound ) words ->
-                if isFound then
-                    List.indexedMap (setBit position) words
+    if List.isEmpty struck then
+        List.repeat wordCount 0
 
-                else
-                    words
-            )
-            (List.repeat wordCount 0)
+    else
+        List.indexedMap (\position isCovered -> ( position, List.any isCovered struck )) eachStruck
+            |> List.filter Tuple.second
+            |> List.foldl (\( position, _ ) words -> List.indexedMap (setBit position) words) (List.repeat wordCount 0)
+
+
+{-| The bits of both hands together: those of either hand, and the four-part chords, which only the two hands together make.
+-}
+bothBitsOf : List Step -> List Int -> List Int -> List Int
+bothBitsOf steps right left =
+    let
+        either =
+            List.map2 Bitwise.or right left
+    in
+    if List.any (\step -> List.any (\note -> DetectTexture.isInFourPartStep { step = step, note = note }) step.notes) steps then
+        List.indexedMap (setBit fourPartPosition) either
+
+    else
+        either
+
+
+{-| The place of the four-part chords among the patterns tested on each struck note.
+-}
+fourPartPosition : Int
+fourPartPosition =
+    List.filter (\pattern -> isEachStruck (Pattern.detectorFor pattern.id)) Pattern.catalog
+        |> List.Extra.findIndex (\pattern -> pattern.id == "four-part-chords")
+        |> Maybe.withDefault -1
+
+
+isEachStruck : Detector -> Bool
+isEachStruck detector =
+    case detector of
+        EachStruck _ ->
+            True
+
+        _ ->
+            False
 
 
 setBit : Int -> Int -> Int -> Int
 setBit position word value =
     if word == position // bitsPerWord then
         Bitwise.or value (Bitwise.shiftLeftBy (modBy bitsPerWord position) 1)
+
+    else
+        value
+
+
+clearBit : Int -> Int -> Int -> Int
+clearBit position word value =
+    if word == position // bitsPerWord then
+        Bitwise.and value (Bitwise.complement (Bitwise.shiftLeftBy (modBy bitsPerWord position) 1))
 
     else
         value
