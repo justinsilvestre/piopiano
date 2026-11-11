@@ -16,7 +16,7 @@ import Score.Step exposing (Step)
 -}
 leadingRest : Bool -> Hand -> List Step -> Float
 leadingRest hasPickup hand steps =
-    case ( firstFullMeasure hasPickup steps, List.head (strikesOf hand steps) ) of
+    case ( firstFullMeasure hasPickup steps, List.head (firstStrikesOf 1 hand steps) ) of
         ( Just measure, Just first ) ->
             max 0 ((first.start - measure.start) / measure.length)
 
@@ -29,7 +29,7 @@ the silence lasts a beat or more, or the next note falls off the beat, or a shor
 -}
 startsOnTail : Bool -> Hand -> List Step -> Bool
 startsOnTail hasPickup hand steps =
-    case ( firstFullMeasure hasPickup steps, strikesOf hand steps ) of
+    case ( firstFullMeasure hasPickup steps, firstStrikesOf 2 hand steps ) of
         ( Just measure, first :: next :: _ ) ->
             let
                 beat =
@@ -79,7 +79,7 @@ isLeadIn measure strike =
 -}
 endsMidRun : Hand -> List Step -> Bool
 endsMidRun hand steps =
-    case ( lastMeasure steps, List.reverse (strikesOf hand steps) ) of
+    case ( lastMeasure steps, firstStrikesOf 2 hand (List.reverse steps) ) of
         ( Just measure, last :: before :: _ ) ->
             (last.length < beatOf last.timeSignature - tolerance)
                 && (before.length < beatOf before.timeSignature - tolerance)
@@ -112,11 +112,15 @@ unless that note is the tonic of the given key, on which a phrase can end.
 -}
 leadsOn : Maybe Key -> Hand -> List Step -> List Step -> Bool
 leadsOn key hand steps following =
-    case ( lastMeasure steps, List.reverse (strikesOf hand steps) ) of
+    let
+        strikes =
+            strikesOf hand steps
+    in
+    case ( lastMeasure steps, List.reverse strikes ) of
         ( Just measure, last :: earlier ) ->
             ((last.end > measure.start + measure.length + tolerance) && abs (last.start - last.measureStart) > tolerance)
                 || (marksDynamicIn measure steps && last.end >= measure.start + measure.length - tolerance)
-                || setsOffAfterHeldNote (strikesOf hand steps)
+                || setsOffAfterHeldNote strikes
                 || (runsOn measure last
                         && not (isTonic key hand last)
                         && runsByStep hand (List.head earlier) last (firstStrikeOn hand following)
@@ -172,7 +176,7 @@ runsOn measure strike =
 -}
 firstStrikeOn : Hand -> List Step -> Maybe Strike
 firstStrikeOn hand following =
-    case strikesOf hand following of
+    case firstStrikesOf 1 hand following of
         first :: _ ->
             if abs (first.start - first.measureStart) < tolerance then
                 Just first
@@ -236,17 +240,39 @@ type alias Strike =
 
 strikesOf : Hand -> List Step -> List Strike
 strikesOf hand steps =
-    List.filterMap
-        (\step ->
-            let
-                struck =
-                    List.filter (\note -> note.hand == hand && not note.tiedFromPrevious) step.notes
-            in
-            List.map .durationWholeNotes struck
-                |> List.maximum
-                |> Maybe.map (\length -> { start = step.timestamp, end = step.timestamp + length, length = length, measureStart = step.measureStart, timeSignature = step.timeSignature, midis = List.map .midi struck })
-        )
-        steps
+    List.filterMap (strikeAt hand) steps
+
+
+{-| The hand's first strikes, up to the given number, found without going through the later steps.
+-}
+firstStrikesOf : Int -> Hand -> List Step -> List Strike
+firstStrikesOf count hand steps =
+    case steps of
+        step :: later ->
+            if count <= 0 then
+                []
+
+            else
+                case strikeAt hand step of
+                    Just strike ->
+                        strike :: firstStrikesOf (count - 1) hand later
+
+                    Nothing ->
+                        firstStrikesOf count hand later
+
+        [] ->
+            []
+
+
+strikeAt : Hand -> Step -> Maybe Strike
+strikeAt hand step =
+    let
+        struck =
+            List.filter (\note -> note.hand == hand && not note.tiedFromPrevious) step.notes
+    in
+    List.map .durationWholeNotes struck
+        |> List.maximum
+        |> Maybe.map (\length -> { start = step.timestamp, end = step.timestamp + length, length = length, measureStart = step.measureStart, timeSignature = step.timeSignature, midis = List.map .midi struck })
 
 
 {-| Strikes that sound one after another without a break: where the first starts, where the sound ends, and the last strike.

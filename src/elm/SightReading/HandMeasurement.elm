@@ -10,6 +10,7 @@ import Score.Hand exposing (Hand(..))
 import Score.Key exposing (Key)
 import Score.Notation exposing (Clef(..))
 import Score.Step exposing (Note, Step)
+import Set
 import SightReading.DetectPitch as DetectPitch
 import SightReading.Fingerprint as Fingerprint
 import SightReading.HandTexture as HandTexture
@@ -42,7 +43,7 @@ measureWithin tonality segment hand steps =
     , notesPerMeasure = segment.notesPerMeasure * toFloat (List.length (List.concatMap struck own)) / toFloat (max 1 (List.length (List.concatMap struck steps)))
     , legerLines = DetectPitch.mostLegerLines own
     , isInUsualClef = List.all (isInUsualClef hand) steps
-    , distinctPitches = List.concatMap struck own |> List.map .midi |> List.Extra.unique |> List.length
+    , distinctPitches = List.concatMap struck own |> List.map .midi |> Set.fromList |> Set.size
     , repeatedMeasures = repeatedMeasures own
     , busiestHalfNote = HandTexture.busiestHalfNote [ hand ] steps
     , shortestValue = HandTexture.shortestValue hand steps
@@ -93,7 +94,7 @@ repeatedMeasures steps =
                 |> List.map (\( first, rest ) -> List.concatMap contentOf (first :: rest))
                 |> List.filter (not << List.isEmpty)
     in
-    List.length contents - List.length (List.Extra.unique contents)
+    List.length contents - Set.size (Set.fromList contents)
 
 
 contentOf : Step -> List ( Float, Int, Float )

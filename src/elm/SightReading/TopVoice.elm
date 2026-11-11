@@ -63,8 +63,15 @@ keepTop step progress =
     in
     { done = { step | notes = kept ++ left, rests = rests } :: progress.done
     , kept = List.map (heldOf step) top ++ sounding
-    , dropped = List.map (heldOf step) (List.filter (\each -> not (List.member each kept)) right) ++ reaching progress.dropped
+    , dropped = List.map (heldOf step) (List.filter (\each -> not (List.any (isSameNote each) kept)) right) ++ reaching progress.dropped
     }
+
+
+{-| Whether two notes are equal. It gives what `==` gives, but compares the pitches first, which is faster when they differ.
+-}
+isSameNote : Note -> Note -> Bool
+isSameNote a b =
+    a.midi == b.midi && a == b
 
 
 heldOf : Step -> Note -> Held

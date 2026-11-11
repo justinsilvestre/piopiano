@@ -18,9 +18,53 @@ Of the moves that qualify, the one leaving the fewest leger lines is chosen, the
 -}
 choose : List Step -> Maybe ( Hand, Int )
 choose given =
-    [ ( RightHand, -1 ), ( RightHand, 1 ), ( LeftHand, -1 ), ( LeftHand, 1 ) ]
-        |> List.filter (\( hand, octaves ) -> canMove hand given && helps (legerLinesOf hand given) (legerLinesOf hand (steps hand octaves given)) && keepsApart (steps hand octaves given))
-        |> List.Extra.minimumBy (\( hand, octaves ) -> legerLinesOf hand (steps hand octaves given))
+    List.concatMap (movesFor given) [ RightHand, LeftHand ]
+        |> List.Extra.minimumBy Tuple.second
+        |> Maybe.map Tuple.first
+
+
+{-| The qualifying moves of a hand, down and then up, each with the leger lines it leaves.
+-}
+movesFor : List Step -> Hand -> List ( ( Hand, Int ), Int )
+movesFor given hand =
+    if canMove hand given then
+        let
+            before =
+                legerLinesOf hand given
+        in
+        if isBeyondSomeLevel before then
+            List.filterMap (\octaves -> legerLinesAfter given hand octaves before |> Maybe.map (Tuple.pair ( hand, octaves ))) [ -1, 1 ]
+
+        else
+            []
+
+    else
+        []
+
+
+{-| The leger lines the hand is left with once moved, when that brings it within some level's limit and it still keeps apart from the other hand.
+-}
+legerLinesAfter : List Step -> Hand -> Int -> Int -> Maybe Int
+legerLinesAfter given hand octaves before =
+    let
+        moved =
+            steps hand octaves given
+
+        after =
+            legerLinesOf hand moved
+    in
+    if helps before after && keepsApart moved then
+        Just after
+
+    else
+        Nothing
+
+
+{-| Whether a hand's leger lines are beyond the limit of one of the first levels, so that a move could help.
+-}
+isBeyondSomeLevel : Int -> Bool
+isBeyondSomeLevel before =
+    List.any (\level -> before > (Level.bounds level).maxLegerLines) firstLevels
 
 
 {-| The steps with one hand's notes moved by the given number of octaves.

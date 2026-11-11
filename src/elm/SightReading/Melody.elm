@@ -4,6 +4,7 @@ module SightReading.Melody exposing (Part, commonestFigure, handsToReadAlone, me
 so that a hand read alone is the tune and not a bass line or a broken chord.
 -}
 
+import Dict
 import List.Extra
 import Score.Hand exposing (Hand(..))
 import Score.Step exposing (Note, Step)
@@ -111,8 +112,8 @@ commonestFigure hand steps =
     List.Extra.groupWhile (\a b -> a.measureIndex == b.measureIndex) steps
         |> List.map (\( first, rest ) -> figureOf hand (first :: rest))
         |> List.filter (not << List.isEmpty)
-        |> List.Extra.gatherEquals
-        |> List.map (\( _, others ) -> 1 + List.length others)
+        |> List.foldl (\figure -> Dict.update figure (Maybe.withDefault 0 >> (+) 1 >> Just)) Dict.empty
+        |> Dict.values
         |> List.maximum
         |> Maybe.withDefault 0
 

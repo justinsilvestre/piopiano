@@ -172,6 +172,24 @@ restTests =
             \_ ->
                 Pattern.covers "quarter-rests" [ resting 0 0 [ wholeMeasure (handRest LeftHand Quarter) ], step 1 0.25 [ note LeftHand 48 ] ]
                     |> Expect.equal [ ref 1 48 ]
+        , test "cover the first notes, in the order of the steps, at a step after the rest by index" <|
+            \_ ->
+                Pattern.covers "quarter-rests"
+                    [ resting 5 0 [ handRest RightHand Quarter ]
+                    , step 2 0.25 [ note RightHand 60 ]
+                    , step 9 0.5 [ note RightHand 62 ]
+                    , step 7 0.75 [ note RightHand 64 ]
+                    ]
+                    |> Expect.equal [ ref 9 62 ]
+        , test "cover the notes after each of several rests" <|
+            \_ ->
+                Pattern.covers "quarter-rests"
+                    [ resting 0 0 [ handRest RightHand Quarter ]
+                    , step 1 0.25 [ note RightHand 60 ]
+                    , resting 2 0.5 [ handRest RightHand Quarter ]
+                    , step 3 0.75 [ note RightHand 62 ]
+                    ]
+                    |> Expect.equal [ ref 1 60, ref 3 62 ]
         ]
 
 

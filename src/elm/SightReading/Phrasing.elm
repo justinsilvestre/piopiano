@@ -108,7 +108,12 @@ tallyDownbeat hand step tally =
             notesOf hand step
 
         isNewMeasure =
-            tally.measureStart /= Just step.measureStart
+            case tally.measureStart of
+                Just start ->
+                    start /= step.measureStart
+
+                Nothing ->
+                    True
 
         measures =
             tally.measures + boolToInt isNewMeasure
@@ -184,10 +189,18 @@ leadingNotesOf mode =
 
 lastStruck : Hand -> List Step -> List Int
 lastStruck hand steps =
-    List.map (notesOf hand >> List.filter (not << .tiedFromPrevious) >> List.map .midi) steps
-        |> List.filter (not << List.isEmpty)
-        |> List.Extra.last
+    List.reverse steps
+        |> List.Extra.findMap (notesOf hand >> List.filter (not << .tiedFromPrevious) >> List.map .midi >> nonEmpty)
         |> Maybe.withDefault []
+
+
+nonEmpty : List a -> Maybe (List a)
+nonEmpty items =
+    if List.isEmpty items then
+        Nothing
+
+    else
+        Just items
 
 
 notesOf : Hand -> Step -> List Note

@@ -6,6 +6,7 @@ A two-note interval that is not part of such a run is a two-note chord.
 
 import List.Extra
 import Score.Step exposing (Note, Step)
+import Set
 import SightReading.Detect as Detect exposing (NoteRef)
 import SightReading.DetectTexture as DetectTexture
 
@@ -32,10 +33,10 @@ twoNoteChords : List Step -> List NoteRef
 twoNoteChords steps =
     let
         double =
-            doubleNotes steps
+            doubleNotes steps |> List.map (\each -> ( each.stepIndex, each.midi )) |> Set.fromList
     in
     DetectTexture.chords (\count -> count == 2) steps
-        |> List.filter (\each -> not (List.member each double))
+        |> List.filter (\each -> not (Set.member ( each.stepIndex, each.midi ) double))
 
 
 minimumRun : Int

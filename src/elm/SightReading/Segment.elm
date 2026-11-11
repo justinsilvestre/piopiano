@@ -9,7 +9,7 @@ import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
 import List.Extra
 import Score.Hand as Hand exposing (Hand(..))
-import Score.Key as Key
+import Score.Key as Key exposing (Key)
 import Score.KeyFinding as KeyFinding
 import Score.Measure as Measure exposing (Barline(..), Measure)
 import Score.Step exposing (Note, Step)
@@ -258,7 +258,17 @@ segmentAt piece start length =
 
     else
         endStrength piece last
-            |> Maybe.map (\strength -> describe covered hasPickup (closureOf strength covered) (crossesSection piece start last) |> withEdges piece last covered)
+            |> Maybe.map
+                (\strength ->
+                    let
+                        steps =
+                            List.concatMap .steps covered
+
+                        key =
+                            KeyFinding.ofSteps steps
+                    in
+                    describe covered hasPickup (closureOf key strength steps) (crossesSection piece start last) |> withEdges piece last key steps
+                )
 
 
 {-| Whether every measure has notes and the time and key signatures stay the same throughout.
@@ -267,8 +277,20 @@ A change of key would make a transposed excerpt's later key signatures wrong.
 isPlayable : List Written -> Bool
 isPlayable covered =
     List.all hasNotes covered
-        && (List.map (.measure >> .timeSignature) covered |> List.Extra.unique |> List.length |> (==) 1)
-        && (List.map (.measure >> .keySignature >> .fifths) covered |> List.Extra.unique |> List.length |> (==) 1)
+        && isAllSame Measure.isSameTimeSignature (List.map (.measure >> .timeSignature) covered)
+        && isAllSame (==) (List.map (.measure >> .keySignature >> .fifths) covered)
+
+
+{-| Whether a list has at least one item and every item is the same as the first, by the given test.
+-}
+isAllSame : (a -> a -> Bool) -> List a -> Bool
+isAllSame isSame items =
+    case items of
+        first :: rest ->
+            List.all (isSame first) rest
+
+        [] ->
+            False
 
 
 {-| Whether a double bar or repeat sign falls between two of the measures from the given start to the last, so that the run would carry on into another section.
@@ -286,17 +308,11 @@ crossesSection piece start last =
 
 {-| Marks the hands whose part opens on a note held over from before, and those whose part leads on into the measure after the last.
 -}
-withEdges : Piece -> Int -> List Written -> Segment -> Segment
-withEdges piece last covered segment =
+withEdges : Piece -> Int -> Maybe Key -> List Step -> Segment -> Segment
+withEdges piece last key steps segment =
     let
-        steps =
-            List.concatMap .steps covered
-
         following =
             Array.get (last + 1) piece.measures |> Maybe.map .steps |> Maybe.withDefault []
-
-        key =
-            KeyFinding.ofSteps steps
     in
     { segment
         | tiedIn = List.filter (\hand -> PhraseEdges.opensTiedIn hand steps) [ RightHand, LeftHand ]
@@ -327,9 +343,9 @@ endStrength piece position =
             Nothing
 
 
-closureOf : Float -> List Written -> Float
-closureOf strength covered =
-    if endsOnTonic (List.concatMap .steps covered) then
+closureOf : Maybe Key -> Float -> List Step -> Float
+closureOf key strength steps =
+    if endsOnTonic key steps then
         min 1 (strength + tonicBonus)
 
     else
@@ -339,8 +355,8 @@ closureOf strength covered =
 {-| Whether the lowest note of the last chord in the lower hand is the tonic of the key worked out for the steps.
 The lower hand is the left hand, or the right hand when the left hand does not play.
 -}
-endsOnTonic : List Step -> Bool
-endsOnTonic steps =
+endsOnTonic : Maybe Key -> List Step -> Bool
+endsOnTonic key steps =
     let
         lowerHand =
             if List.any (.hand >> (==) LeftHand) (List.concatMap .notes steps) then
@@ -353,7 +369,7 @@ endsOnTonic steps =
             List.filterMap (notesOf lowerHand >> List.map .midi >> List.minimum) steps
                 |> List.Extra.last
     in
-    Maybe.map2 (\key midi -> modBy 12 midi == Key.pitchClassOf key.tonic) (KeyFinding.ofSteps steps) lastBass
+    Maybe.map2 (\found midi -> modBy 12 midi == Key.pitchClassOf found.tonic) key lastBass
         |> Maybe.withDefault False
 
 
