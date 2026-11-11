@@ -12,6 +12,7 @@ import Score.Notation exposing (Clef(..))
 import Score.Step exposing (Step)
 import SightReading.Analysis as Analysis exposing (Analysis)
 import SightReading.Exercise exposing (Adaptation(..))
+import SightReading.Pattern as Pattern
 import SightReading.Segment as Segment exposing (Segment)
 import Test exposing (Test, describe, test)
 
@@ -31,68 +32,62 @@ suite =
 analyseTests : Test
 analyseTests =
     describe "analyse"
-        [ test "attaches the ids the detector returns to every candidate" <|
+        [ test "finds the patterns of the candidate's music" <|
             \_ ->
-                analysed (\_ -> [ "fixed" ]) fourMeasures
+                analysed fourMeasures
                     |> .candidates
                     |> List.map .patternIds
-                    |> Expect.equal [ [ "fixed" ] ]
-        , test "gives the detector the steps of the candidate's measures" <|
+                    |> Expect.equal [ Pattern.present (stepsOf fourMeasures) ]
+        , test "finds the patterns of each hand's part alone for a short candidate both hands play" <|
             \_ ->
-                analysed (\steps -> [ String.fromInt (List.length steps) ]) fourMeasures
-                    |> .candidates
-                    |> List.map .patternIds
-                    |> Expect.equal [ [ "16" ] ]
-        , test "gives the detector each hand's part alone for a short candidate both hands play" <|
-            \_ ->
-                analysed handsPlaying fourMeasures
+                analysed fourMeasures
                     |> .candidates
                     |> List.map .handPatternIds
-                    |> Expect.equal [ Just { right = [ "right" ], left = [ "left" ] } ]
+                    |> Expect.equal [ Just { right = Pattern.present (inHand RightHand (stepsOf fourMeasures)), left = Pattern.present (inHand LeftHand (stepsOf fourMeasures)) } ]
         , test "measures a candidate in 2/4 again with its note values doubled" <|
             \_ ->
-                analysed noteCounts (List.repeat 4 (withTime 2 4 (chords [ ( ( 0, 1 ), [ 64 ], [ 48 ] ), ( ( 1, 1 ), [ 65 ], [ 48 ] ) ])))
+                analysed (List.repeat 4 (withTime 2 4 (chords [ ( ( 0, 1 ), [ 64 ], [ 48 ] ), ( ( 1, 1 ), [ 65 ], [ 48 ] ) ])))
                     |> .candidates
-                    |> List.map (Analysis.variantFor [ Augmented ] >> Maybe.map .patternIds)
-                    |> Expect.equal [ Just [ "16" ] ]
+                    |> List.map (Analysis.variantFor [ Augmented ] >> Maybe.map (.patternIds >> List.member "half-notes"))
+                    |> Expect.equal [ Just True ]
         , test "measures no augmentation of a candidate in 4/4" <|
             \_ ->
-                analysed noteCounts fourMeasures
+                analysed fourMeasures
                     |> .candidates
                     |> List.map (Analysis.variantFor [ Augmented ])
                     |> Expect.equal [ Nothing ]
         , test "measures the right hand's top line of a candidate with chords in it" <|
             \_ ->
-                analysed noteCounts (List.repeat 4 (chords [ ( ( 0, 4 ), [ 60, 64 ], [ 48 ] ) ]))
+                analysed (List.repeat 4 (chords [ ( ( 0, 4 ), [ 60, 64 ], [ 48 ] ) ]))
                     |> .candidates
-                    |> List.map (Analysis.variantFor [ TopVoiceOnly ] >> Maybe.map .patternIds)
-                    |> Expect.equal [ Just [ "8" ] ]
+                    |> List.map (Analysis.variantFor [ TopVoiceOnly ] >> Maybe.map .maxNotesRight)
+                    |> Expect.equal [ Just 1 ]
         , test "measures a candidate with chords of three notes again with its chords thinned" <|
             \_ ->
-                analysed noteCounts leftHandTriads
+                analysed leftHandTriads
                     |> .candidates
                     |> List.map (Analysis.variantFor [ ThinnedChords ] >> Maybe.map .maxNotesLeft)
                     |> Expect.equal [ Just 2 ]
         , test "measures a candidate high above the treble staff again with its right hand an octave lower" <|
             \_ ->
-                analysed noteCounts (List.repeat 4 (chords [ ( ( 0, 4 ), [ 88 ], [ 48 ] ) ]))
+                analysed (List.repeat 4 (chords [ ( ( 0, 4 ), [ 88 ], [ 48 ] ) ]))
                     |> .candidates
                     |> List.map (Analysis.variantFor [ OctaveShift RightHand -1 ] >> Maybe.andThen .rightRange)
                     |> Expect.equal [ Just ( 76, 76 ) ]
         , test "measures the top line of a candidate with its left hand's chords thinned" <|
             \_ ->
-                analysed noteCounts leftHandTriads
+                analysed leftHandTriads
                     |> .candidates
-                    |> List.map (Analysis.variantFor [ TopVoiceOnly, ThinnedChords ] >> Maybe.map .patternIds)
-                    |> Expect.equal [ Just [ "12" ] ]
+                    |> List.map (Analysis.variantFor [ TopVoiceOnly, ThinnedChords ] >> Maybe.map (\variant -> ( variant.maxNotesRight, variant.maxNotesLeft )))
+                    |> Expect.equal [ Just ( 1, 2 ) ]
         , test "records the piece id" <|
             \_ ->
-                analysed (\_ -> []) fourMeasures
+                analysed fourMeasures
                     |> .pieceId
                     |> Expect.equal "piece-1"
         , test "records the current analyser version" <|
             \_ ->
-                analysed (\_ -> []) fourMeasures
+                analysed fourMeasures
                     |> .analyserVersion
                     |> Expect.equal Analysis.version
         ]
@@ -110,7 +105,7 @@ turnTests =
             \_ ->
                 inTurns longPiece
                     |> Tuple.second
-                    |> Expect.equal (analysed (\steps -> [ String.fromInt (List.length steps) ]) longPiece)
+                    |> Expect.equal (analysed longPiece)
         ]
 
 
@@ -123,7 +118,7 @@ inTurns bars =
 
 continueCounting : Int -> Analysis.Analysing -> ( Int, Analysis )
 continueCounting turns analysing =
-    case Analysis.continue (\steps -> [ String.fromInt (List.length steps) ]) analysing of
+    case Analysis.continue analysing of
         Analysis.Unfinished next ->
             continueCounting (turns + 1) next
 
@@ -171,7 +166,7 @@ measurementTests =
                     |> Expect.equal (Just 2)
         , test "counting notes tied in at its first step as struck, since the excerpt starts with them" <|
             \_ ->
-                Analysis.analyse (\_ -> []) "piece-1" (measuresOf (List.repeat 4 thirds)) (tiedIntoEveryMeasure (stepsOf (List.repeat 4 thirds)))
+                Analysis.analyse "piece-1" (measuresOf (List.repeat 4 thirds)) (tiedIntoEveryMeasure (stepsOf (List.repeat 4 thirds)))
                     |> .candidates
                     |> List.head
                     |> Maybe.map .maxNotesRight
@@ -190,7 +185,7 @@ measurementTests =
                     |> Expect.equal (Just True)
         , test "noting the left hand out of its usual clef when a step has the lower staff in treble clef" <|
             \_ ->
-                Analysis.analyse (\_ -> []) "piece-1" (measuresOf fourMeasures) (List.indexedMap lowerTrebleAtSecond (stepsOf fourMeasures))
+                Analysis.analyse "piece-1" (measuresOf fourMeasures) (List.indexedMap lowerTrebleAtSecond (stepsOf fourMeasures))
                     |> .candidates
                     |> List.head
                     |> Maybe.andThen .leftHand
@@ -231,12 +226,12 @@ currentTests =
     describe "isCurrent"
         [ test "is true for an analysis made by the current version" <|
             \_ ->
-                analysed (\_ -> []) fourMeasures
+                analysed fourMeasures
                     |> Analysis.isCurrent
                     |> Expect.equal True
         , test "is false for an analysis made by another version" <|
             \_ ->
-                analysed (\_ -> []) fourMeasures
+                analysed fourMeasures
                     |> (\analysis -> { analysis | analyserVersion = Analysis.version - 1 })
                     |> Analysis.isCurrent
                     |> Expect.equal False
@@ -248,20 +243,20 @@ codecTests =
     describe "codec"
         [ test "round-trips an analysis" <|
             \_ ->
-                analysed (\_ -> [ "fixed" ]) fourMeasures
+                analysed fourMeasures
                     |> roundTrip Analysis.encode Analysis.decoder
-                    |> Expect.equal (Ok (analysed (\_ -> [ "fixed" ]) fourMeasures))
+                    |> Expect.equal (Ok (analysed fourMeasures))
         , test "round-trips a candidate with a key" <|
             \_ ->
-                analysed (\_ -> []) fourMeasures
+                analysed fourMeasures
                     |> withKey
                     |> roundTrip Analysis.encode Analysis.decoder
-                    |> Expect.equal (Ok (withKey (analysed (\_ -> []) fourMeasures)))
+                    |> Expect.equal (Ok (withKey (analysed fourMeasures)))
         , test "round-trips an analysis with variants" <|
             \_ ->
-                analysed (\_ -> [ "fixed" ]) leftHandTriads
+                analysed leftHandTriads
                     |> roundTrip Analysis.encode Analysis.decoder
-                    |> Expect.equal (Ok (analysed (\_ -> [ "fixed" ]) leftHandTriads))
+                    |> Expect.equal (Ok (analysed leftHandTriads))
         , test "decodes a first-version analysis as not current" <|
             \_ ->
                 Decode.decodeValue Analysis.decoder firstVersionAnalysis
@@ -324,7 +319,7 @@ secondVersionAnalysis =
 
 firstCandidate : List Bar -> Maybe Analysis.Candidate
 firstCandidate bars =
-    List.head (analysed (\_ -> []) bars).candidates
+    List.head (analysed bars).candidates
 
 
 roundTrip : (a -> Decode.Value) -> Decode.Decoder a -> a -> Result Decode.Error a
@@ -337,9 +332,9 @@ silentSegment =
     { firstMeasure = 0, lastMeasure = 3, hasPickup = False, rightRange = Nothing, leftRange = Nothing, longestLeap = 0, notesPerMeasure = 0, closure = 0.5, crossesSection = False, tiedIn = [], leadsOn = [] }
 
 
-analysed : (List Step -> List String) -> List Bar -> Analysis
-analysed detector bars =
-    Analysis.analyse detector "piece-1" (measuresOf bars) (stepsOf bars)
+analysed : List Bar -> Analysis
+analysed bars =
+    Analysis.analyse "piece-1" (measuresOf bars) (stepsOf bars)
 
 
 {-| Marks the notes of each measure's first step as tied from the measure before.
@@ -375,20 +370,11 @@ leftHandTriads =
     List.repeat 4 (chords [ ( ( 0, 4 ), [ 64, 72 ], [ 48, 52, 55 ] ) ])
 
 
-{-| The number of notes in the steps, as the only pattern id.
+{-| The steps with only one hand's notes and rests.
 -}
-noteCounts : List Step -> List String
-noteCounts steps =
-    [ String.fromInt (List.length (List.concatMap .notes steps)) ]
-
-
-{-| A detector that names the hands whose notes it is given.
--}
-handsPlaying : List Step -> List String
-handsPlaying steps =
-    [ ( RightHand, "right" ), ( LeftHand, "left" ) ]
-        |> List.filter (\( hand, _ ) -> List.any (\step -> List.any (\note -> note.hand == hand) step.notes) steps)
-        |> List.map Tuple.second
+inHand : Hand -> List Step -> List Step
+inHand hand =
+    List.map (\step -> { step | notes = List.filter (\note -> note.hand == hand) step.notes, rests = List.filter (\rest -> rest.hand == hand) step.rests })
 
 
 fourMeasures : List Bar

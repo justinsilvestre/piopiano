@@ -1,4 +1,4 @@
-module SightReading.DetectTexture exposing (chords, clefChanges, handsInTurn, handsTogether, isInFourPartStep, isSpread, pickup)
+module SightReading.DetectTexture exposing (chords, clefChanges, handsInTurn, handsTogether, isInFourPartStep, isShort, isSpread, pickup)
 
 {-| Detectors for how the hands share the music, for chords, and for the layout of measures and staves.
 Each either returns the notes a pattern covers in an excerpt, or an empty list when the pattern is absent,
@@ -120,6 +120,8 @@ pickup steps =
             []
 
 
+{-| Whether a measure that begins at the given step and ends at the given time begins after its downbeat or is shorter than its time signature.
+-}
 isShort : Step -> Float -> Bool
 isShort first end =
     let

@@ -1,4 +1,4 @@
-module SightReading.HandTexture exposing (busiestHalfNote, movesWhileHolding, offBeatAlone, shortestValue)
+module SightReading.HandTexture exposing (busiestHalfNote, isOffBeat, movesWhileHolding, offBeatAlone, shortestOf, shortestValue)
 
 {-| Measures how busy and how independent the hands are in an excerpt:
 the busiest stretch, which an average over the excerpt hides, the quickest note value, and whether the hands take turns or one hand plays two voices.
@@ -52,11 +52,17 @@ A note with a tremolo is left out, since it is played as many quicker notes and 
 -}
 shortestValue : Hand -> List Step -> Float
 shortestValue hand steps =
-    List.concatMap (struckBy hand) steps
-        |> List.filter (\note -> note.tremolo == Nothing)
+    shortestOf (List.concatMap (struckBy hand) steps)
+        |> Maybe.withDefault 1
+
+
+{-| The shortest written value of some notes, as `shortestValue` finds it, or nothing when no note counts.
+-}
+shortestOf : List Note -> Maybe Float
+shortestOf notes =
+    List.filter (\note -> note.tremolo == Nothing) notes
         |> List.map valueOf
         |> List.minimum
-        |> Maybe.withDefault 1
 
 
 valueOf : Note -> Float
@@ -125,6 +131,8 @@ tallyAlone hand step tally =
     }
 
 
+{-| Whether a step falls between the beats of its measure.
+-}
 isOffBeat : Step -> Bool
 isOffBeat step =
     let

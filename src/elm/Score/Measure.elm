@@ -1,4 +1,4 @@
-module Score.Measure exposing (Barline(..), Measure, TimeSignature, beatLength, isPickup, listDecoder, nominalLength, timeSignatureDecoder)
+module Score.Measure exposing (Barline(..), Measure, TimeSignature, beatLength, isPickup, isSameTimeSignature, listDecoder, nominalLength, timeSignatureDecoder)
 
 {-| The measures of a score as written, before repeats are expanded into performance order.
 -}
@@ -30,6 +30,13 @@ type alias TimeSignature =
     { beats : Int
     , beatType : Int
     }
+
+
+{-| Whether two time signatures are the same. It gives what `==` gives, but faster, which matters when excerpts are measured many times.
+-}
+isSameTimeSignature : TimeSignature -> TimeSignature -> Bool
+isSameTimeSignature a b =
+    a.beats == b.beats && a.beatType == b.beatType
 
 
 {-| How the barline closing a measure is drawn: a single line, a double bar, or the bar that ends a piece.

@@ -4,7 +4,7 @@ module SightReading.Augmentation exposing (steps, timeSignature)
 Only meters whose doubled measure is a common meter of its own are augmented: 2/4 becomes 4/4, and 3/8 becomes 3/4.
 -}
 
-import Score.Measure exposing (TimeSignature)
+import Score.Measure as Measure exposing (TimeSignature)
 import Score.Notation exposing (NoteValue(..))
 import Score.Step exposing (Note, Rest, Step)
 
@@ -13,10 +13,10 @@ import Score.Step exposing (Note, Rest, Step)
 -}
 timeSignature : TimeSignature -> Maybe TimeSignature
 timeSignature given =
-    if given == { beats = 2, beatType = 4 } then
+    if Measure.isSameTimeSignature given { beats = 2, beatType = 4 } then
         Just { beats = 4, beatType = 4 }
 
-    else if given == { beats = 3, beatType = 8 } then
+    else if Measure.isSameTimeSignature given { beats = 3, beatType = 8 } then
         Just { beats = 3, beatType = 4 }
 
     else

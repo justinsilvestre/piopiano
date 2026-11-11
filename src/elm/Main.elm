@@ -52,7 +52,6 @@ import SightReading
 import SightReading.Exercise as Exercise
 import SightReading.ExerciseAttempt as ExerciseAttempt
 import SightReading.Indexing as Indexing
-import SightReading.Pattern as Pattern
 import SightReading.PieceIndex as PieceIndex exposing (PieceIndex)
 import SightReading.Request as Request exposing (Request)
 import Task
@@ -997,7 +996,7 @@ continueAnalysis model =
             ( model, Cmd.none )
 
         first :: rest ->
-            case Indexing.continue Pattern.present first of
+            case Indexing.continue first of
                 Indexing.Unfinished next ->
                     ( { model | analysing = next :: rest }, nextAnalysisTurn )
 

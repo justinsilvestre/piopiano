@@ -42,13 +42,13 @@ pieceIdOf indexing =
             fitting.analysis.pieceId
 
 
-{-| Takes the work a step further, given a function that lists the ids of the patterns present in some steps.
+{-| Takes the work a step further.
 -}
-continue : (List Step -> List String) -> Indexing -> Progress
-continue detectPatterns indexing =
+continue : Indexing -> Progress
+continue indexing =
     case indexing of
         Analysing analysing ->
-            case Analysis.continue detectPatterns analysing of
+            case Analysis.continue analysing of
                 Analysis.Unfinished next ->
                     Unfinished (Analysing next)
 

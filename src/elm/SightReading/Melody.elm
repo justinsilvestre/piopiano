@@ -1,9 +1,10 @@
-module SightReading.Melody exposing (Part, commonestFigure, handsToReadAlone, melodyHand, stepwiseShare)
+module SightReading.Melody exposing (Part, commonestFigure, figureOf, handsToReadAlone, melodyHand, outerMidi, stepwiseShare)
 
 {-| Tells a hand's part that carries a melody from one that accompanies it,
 so that a hand read alone is the tune and not a bass line or a broken chord.
 -}
 
+import Dict
 import List.Extra
 import Score.Hand exposing (Hand(..))
 import Score.Step exposing (Note, Step)
@@ -111,12 +112,14 @@ commonestFigure hand steps =
     List.Extra.groupWhile (\a b -> a.measureIndex == b.measureIndex) steps
         |> List.map (\( first, rest ) -> figureOf hand (first :: rest))
         |> List.filter (not << List.isEmpty)
-        |> List.Extra.gatherEquals
-        |> List.map (\( _, others ) -> 1 + List.length others)
+        |> List.foldl (\figure -> Dict.update figure (Maybe.withDefault 0 >> (+) 1 >> Just)) Dict.empty
+        |> Dict.values
         |> List.maximum
         |> Maybe.withDefault 0
 
 
+{-| The figure a hand plays in a measure: for each strike, where it falls in the measure, its shortest note, and the size and direction of the move to it.
+-}
 figureOf : Hand -> List Step -> List ( Int, Int, Int )
 figureOf hand steps =
     let
@@ -157,6 +160,8 @@ shortestOf hand step =
     List.map .durationWholeNotes (struck hand step) |> List.minimum |> Maybe.withDefault 0
 
 
+{-| The note of a step that carries a hand's line: its highest struck note for the right hand, and its lowest for the left.
+-}
 outerMidi : Hand -> Step -> Maybe Int
 outerMidi hand step =
     let

@@ -5,7 +5,6 @@ A chord is the notes one hand plays at once in one voice.
 -}
 
 import List.Extra
-import Score.Hand exposing (Hand(..))
 import Score.Step exposing (Note, Step)
 
 
@@ -25,24 +24,21 @@ steps =
 
 chordsOf : Step -> List (List Note)
 chordsOf step =
-    List.Extra.gatherEqualsBy (\note -> ( handOrder note, note.voice )) step.notes
+    List.Extra.gatherWith isInSameChord step.notes
         |> List.map (\( first, rest ) -> first :: rest)
 
 
-handOrder : Note -> Int
-handOrder note =
-    case note.hand of
-        RightHand ->
-            0
-
-        LeftHand ->
-            1
+isInSameChord : Note -> Note -> Bool
+isInSameChord a b =
+    a.hand == b.hand && a.voice == b.voice
 
 
+{-| Whether a note is the lowest or highest of its chord, the one among the step's chords that holds it.
+-}
 isOuterIn : List (List Note) -> Note -> Bool
 isOuterIn chords note =
     chords
-        |> List.Extra.find (List.member note)
+        |> List.Extra.find (List.take 1 >> List.any (isInSameChord note))
         |> Maybe.map (\chord -> List.member note.midi (outerMidis chord))
         |> Maybe.withDefault True
 
