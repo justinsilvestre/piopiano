@@ -365,7 +365,6 @@ levelOne =
     , { id = "accidentals", level = 1, kind = Keys, name = "Accidentals", explanation = "In a minor key, a sharp or natural written before a note often raises the seventh note of the scale, and sometimes the sixth, as G sharp does in A minor. It lasts until the end of the measure.", ownJudgment = False }
     , { id = "staccato", level = 1, kind = TimeAndRhythm, name = "Staccato", explanation = "A dot above or below a note means staccato: play it short and detached from the next note.", ownJudgment = False }
     , { id = "accents", level = 1, kind = TimeAndRhythm, name = "Accents", explanation = "An accent, a sideways V by the note, means play that note louder than the notes around it.", ownJudgment = False }
-    , { id = "hands-in-turn", level = 1, kind = Hands, name = "Hands in turn", explanation = "Only one hand plays at a time, and the music passes from one hand to the other.", ownJudgment = False }
     , { id = "five-finger-position", level = 1, kind = Range, name = "Five-finger position", explanation = "Each hand stays within five neighboring white keys, so each finger can rest over one key.", ownJudgment = False }
     ]
 
