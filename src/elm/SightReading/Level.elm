@@ -227,7 +227,7 @@ fitsAsWritten level ids fit =
         && (isPlain fit || not given.needsPlainHands)
         && (isVaried fit || not given.needsVariedMelody)
         && (isInKeyNotePosition fit || not given.needsKeyNotePosition)
-        && List.any (carriesTune fit.measures) fit.hands
+        && List.any (carriesTune level fit.measures) fit.hands
 
 
 modesOf : Fit -> List Mode
@@ -357,17 +357,23 @@ leastPhraseClosure =
 to be read as a tune rather than as an accompanying figure, a drone, or a few held notes, and sounds for most of the excerpt.
 One measure in four may repeat an earlier one.
 -}
-carriesTune : Int -> HandFit -> Bool
-carriesTune measures hand =
-    (hand.distinctPitches >= fewestPitchesInTune)
+carriesTune : Int -> Int -> HandFit -> Bool
+carriesTune level measures hand =
+    (hand.distinctPitches >= fewestPitchesInTune level)
         && (hand.restShare <= mostRestInTune)
         && (hand.notesPerMeasure >= fewestNotesPerMeasureInTune)
         && (hand.repeatedMeasures <= max 1 (measures // 4))
 
 
-fewestPitchesInTune : Int
-fewestPitchesInTune =
-    4
+{-| The fewest different pitches a tune plays at a level. At the Initial level, where a hand keeps to the first five notes of the key, three are enough.
+-}
+fewestPitchesInTune : Int -> Int
+fewestPitchesInTune level =
+    if level == first then
+        3
+
+    else
+        4
 
 
 mostRestInTune : Float
