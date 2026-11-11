@@ -173,7 +173,11 @@ daysAgo days =
 
 emptyContext : Context
 emptyContext =
-    { sightReading = SightReading.default
+    let
+        sightReading =
+            SightReading.default
+    in
+    { sightReading = { sightReading | level = 1 }
     , index = ExerciseIndex.empty
     , pieces = Dict.empty
     , exercises = [ history ]
@@ -430,33 +434,33 @@ roleTests =
             basics
 
         roleSources =
-            [ plain "warm", with [ "half-notes" ] "b", with [ "half-notes" ] "c", with [ "half-notes" ] "d" ]
+            [ plain "warm", with [ "dotted-half-notes" ] "b", with [ "dotted-half-notes" ] "c", with [ "dotted-half-notes" ] "d" ]
                 ++ List.map (\first -> source "stretch" "s" 1 [ "key-one-sharp", "time-4-4", "quarter-notes" ] ( first, first + 3 )) [ 0, 4, 8, 12, 16 ]
     in
     describe "dailySet"
         [ test "gives five slots a warm-up, two focuses, a mixed slot, and a stretch" <|
             \_ ->
                 contextOf roleSources
-                    |> withStandings readWell [ "half-notes" ]
+                    |> withStandings readWell [ "dotted-half-notes" ]
                     |> daily
                     |> List.map .role
-                    |> Expect.equal [ WarmUp, Focus "half-notes", Focus "half-notes", Mixed, Stretch "key-one-sharp" ]
+                    |> Expect.equal [ WarmUp, Focus "dotted-half-notes", Focus "dotted-half-notes", Mixed, Stretch "key-one-sharp" ]
         , test "gives three slots a warm-up, a focus, and a stretch" <|
             \_ ->
                 contextOf roleSources
-                    |> withStandings readWell [ "half-notes" ]
+                    |> withStandings readWell [ "dotted-half-notes" ]
                     |> withGoal 3
                     |> daily
                     |> List.map .role
-                    |> Expect.equal [ WarmUp, Focus "half-notes", Stretch "key-one-sharp" ]
+                    |> Expect.equal [ WarmUp, Focus "dotted-half-notes", Stretch "key-one-sharp" ]
         , test "gives eight slots four mixed slots" <|
             \_ ->
-                contextOf (roleSources ++ List.map (with [ "half-notes" ]) [ "e", "f", "g" ])
-                    |> withStandings readWell [ "half-notes" ]
+                contextOf (roleSources ++ List.map (with [ "dotted-half-notes" ]) [ "e", "f", "g" ])
+                    |> withStandings readWell [ "dotted-half-notes" ]
                     |> withGoal 8
                     |> daily
                     |> List.map .role
-                    |> Expect.equal [ WarmUp, Focus "half-notes", Focus "half-notes", Mixed, Mixed, Mixed, Mixed, Stretch "key-one-sharp" ]
+                    |> Expect.equal [ WarmUp, Focus "dotted-half-notes", Focus "dotted-half-notes", Mixed, Mixed, Mixed, Mixed, Stretch "key-one-sharp" ]
         , test "warms up at the bounds of the level below" <|
             \_ ->
                 contextOf [ with [ "whole-notes" ] "level-two", plain "level-one" ]
@@ -469,24 +473,24 @@ roleTests =
                     |> Expect.equal (Just 1)
         , test "focuses on each of two patterns being worked on" <|
             \_ ->
-                contextOf [ plain "warm", with [ "half-notes" ] "b", with [ "eighth-notes" ] "c", plain "d", plain "e" ]
-                    |> withStandings readWell [ "half-notes", "eighth-notes" ]
+                contextOf [ plain "warm", with [ "dotted-half-notes" ] "b", with [ "half-rests" ] "c", plain "d", plain "e" ]
+                    |> withStandings readWell [ "dotted-half-notes", "half-rests" ]
                     |> daily
                     |> List.take 3
                     |> List.map .role
-                    |> Expect.equal [ WarmUp, Focus "half-notes", Focus "eighth-notes" ]
+                    |> Expect.equal [ WarmUp, Focus "dotted-half-notes", Focus "half-rests" ]
         , test "takes the second focus on the same pattern from another piece" <|
             \_ ->
-                contextOf [ plain "warm", source "p" "x" 0 (basics ++ [ "half-notes" ]) ( 0, 3 ), source "p" "x" 0 (basics ++ [ "half-notes" ]) ( 8, 11 ), with [ "half-notes" ] "q" ]
-                    |> withStandings readWell [ "half-notes" ]
+                contextOf [ plain "warm", source "p" "x" 0 (basics ++ [ "dotted-half-notes" ]) ( 0, 3 ), source "p" "x" 0 (basics ++ [ "dotted-half-notes" ]) ( 8, 11 ), with [ "dotted-half-notes" ] "q" ]
+                    |> withStandings readWell [ "dotted-half-notes" ]
                     |> daily
-                    |> List.filter (\slot -> slot.role == Focus "half-notes")
+                    |> List.filter (\slot -> slot.role == Focus "dotted-half-notes")
                     |> pieceIds
                     |> hasConsecutive
                     |> Expect.equal False
         , test "fills a part it cannot fill with a mixed slot" <|
             \_ ->
-                contextOf (List.map (with [ "eighth-notes", "quarter-rests" ]) [ "a", "b", "c", "d", "e" ])
+                contextOf (List.map (with [ "half-rests", "quarter-rests" ]) [ "a", "b", "c", "d", "e" ])
                     |> daily
                     |> List.map .role
                     |> Expect.equal (List.repeat 5 Mixed)
@@ -545,22 +549,53 @@ stretchTests =
                     |> Expect.equal (Just (Stretch "key-one-sharp"))
         , test "counts only excerpts whose other patterns are read well" <|
             \_ ->
-                contextOf (piecesInKeyOneSharp 5 ++ List.map (with [ "quarter-rests", "eighth-notes" ] << String.fromInt) (List.range 1 6))
+                contextOf (piecesInKeyOneSharp 5 ++ List.map (with [ "quarter-rests", "half-rests" ] << String.fromInt) (List.range 1 6))
                     |> withStandings basics []
                     |> stretchRole
                     |> Expect.equal (Just (Stretch "key-one-sharp"))
-        , test "may hold Level 1's basics while they are being worked on" <|
+        , test "may hold the Initial level's basics while they are being worked on" <|
             \_ ->
-                contextOf (piecesInKeyOneSharp 5)
+                contextOf (piecesWithEighthPairs 5)
                     |> withStandings [] [ "quarter-notes" ]
+                    |> atLevel 0
                     |> stretchRole
-                    |> Expect.equal (Just (Stretch "key-one-sharp"))
-        , test "takes Level 1's basics as met from the start" <|
+                    |> Expect.equal (Just (Stretch "eighth-notes"))
+        , test "warms up on the Initial level's basics from the start" <|
             \_ ->
-                contextOf (List.map plain [ "a", "b", "c", "d" ] ++ piecesInKeyOneSharp 5)
+                contextOf (List.map (plain >> inKeyNotePosition) [ "a", "b", "c", "d" ] ++ piecesWithEighthPairs 5)
+                    |> atLevel 0
+                    |> daily
+                    |> List.head
+                    |> Maybe.map .role
+                    |> Expect.equal (Just WarmUp)
+        , test "takes the Initial level's basics as met from the start" <|
+            \_ ->
+                contextOf (List.map (plain >> inKeyNotePosition) [ "a", "b", "c", "d" ] ++ piecesWithEighthPairs 5)
+                    |> atLevel 0
                     |> stretchRole
-                    |> Expect.equal (Just (Stretch "key-one-sharp"))
+                    |> Expect.equal (Just (Stretch "eighth-notes"))
         ]
+
+
+{-| As many pieces as given, each with one segment containing the basics and eighth notes in pairs, in the five-finger position of C major.
+-}
+piecesWithEighthPairs : Int -> List Fixture
+piecesWithEighthPairs count =
+    List.map (\n -> inKeyNotePosition (with [ "eighth-notes" ] ("eighths-" ++ String.fromInt n))) (List.range 1 count)
+
+
+{-| Has the right hand play from middle C up to the G above, the five-finger position of C major.
+-}
+inKeyNotePosition : Fixture -> Fixture
+inKeyNotePosition given =
+    let
+        candidate =
+            given.candidate
+
+        segment =
+            candidate.segment
+    in
+    { given | candidate = { candidate | segment = { segment | rightRange = Just ( 60, 67 ) } } }
 
 
 {-| As many pieces as given, each with one segment containing the basics in G major.

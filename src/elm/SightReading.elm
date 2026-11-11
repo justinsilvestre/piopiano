@@ -5,6 +5,7 @@ module SightReading exposing (SightReading, Sources(..), TempoPreference(..), de
 
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
+import SightReading.Level as Level
 import Time
 
 
@@ -32,7 +33,7 @@ type Sources
 
 default : SightReading
 default =
-    { level = 1
+    { level = Level.first
     , levelSetAt = Time.millisToPosix 0
     , dailyGoal = 5
     , tempoPreference = Relaxed

@@ -94,7 +94,7 @@ variantsOf written measureParts =
 
 fitsShapeUpTo : Int -> Level.Fit -> Bool
 fitsShapeUpTo level shape =
-    List.any (\each -> Level.fitsShape each shape) (List.range 1 level)
+    List.any (\each -> Level.fitsShape each shape) (List.range Level.first level)
 
 
 ifTrue : Bool -> a -> Maybe a

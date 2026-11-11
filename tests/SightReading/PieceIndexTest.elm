@@ -274,10 +274,16 @@ suite =
         , describe "excerptDecoder"
             [ test "gives each level of a group of levels its own fit" <|
                 \_ ->
-                    Encode.list Encode.int [ 0, 3, 100, 5, 0, 1, 0 ]
+                    Encode.list Encode.int [ 0, 3, 100, 10, 0, 1, 0 ]
                         |> Decode.decodeValue PieceIndex.excerptDecoder
                         |> Result.map (.fits >> List.map .level)
                         |> Expect.equal (Ok [ 1, 3 ])
+            , test "reads the lowest bit as the Initial level" <|
+                \_ ->
+                    Encode.list Encode.int [ 0, 3, 100, 1, 0, 1, 0 ]
+                        |> Decode.decodeValue PieceIndex.excerptDecoder
+                        |> Result.map (.fits >> List.map .level)
+                        |> Expect.equal (Ok [ 0 ])
             , test "fails for an excerpt without its measures and tempo" <|
                 \_ ->
                     Encode.list Encode.int [ 0, 3 ]

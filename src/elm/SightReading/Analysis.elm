@@ -34,7 +34,7 @@ type alias Analysis =
 and `maxNotesRight` and `maxNotesLeft` the most notes each hand holds down at once, counting notes still sounding from earlier steps.
 `rightHand` and `leftHand` measure each hand's part, and are nothing for a hand that does not play.
 `handPatternIds` are the ids of the patterns in each hand's part alone, worked out only for candidates
-that both hands play and that are short enough to be read with one hand at Levels 1 and 2.
+that both hands play and that are short enough to be read with one hand at Level 2 and below.
 `busiestHalfNote` is the most times both hands strike within any half note's length, each hand's strike counting once,
 and `fingerprint` identifies its music whatever its key, so that a passage the piece repeats is offered once.
 `variants` measure the music again as the adaptations that change its notes or rhythm would leave it, in the order they are preferred.
@@ -242,6 +242,7 @@ fit candidate =
     , maxNotesPerHand = max candidate.maxNotesRight candidate.maxNotesLeft
     , tempoBpm = candidate.tempoBpm
     , hands = List.filterMap identity [ candidate.rightHand, candidate.leftHand ]
+    , ranges = List.filterMap identity [ Maybe.map2 (\_ range -> range) candidate.rightHand candidate.segment.rightRange, Maybe.map2 (\_ range -> range) candidate.leftHand candidate.segment.leftRange ]
     , busiestHalfNote = candidate.busiestHalfNote
     , closure = candidate.segment.closure
     }

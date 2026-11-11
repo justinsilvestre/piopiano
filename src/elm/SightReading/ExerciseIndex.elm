@@ -40,7 +40,7 @@ empty =
 
 fromPieces : List PieceIndex -> ExerciseIndex
 fromPieces pieces =
-    List.range 1 Level.count
+    Level.all
         |> List.map (\level -> ( level, List.concatMap (entriesAt level) pieces ))
         |> Dict.fromList
         |> ExerciseIndex

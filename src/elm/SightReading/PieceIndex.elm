@@ -107,7 +107,7 @@ excerptOf candidate =
         Nothing
 
     else
-        case List.concatMap (fitsAt candidate) (List.range 1 Level.count) of
+        case List.concatMap (fitsAt candidate) Level.all of
             [] ->
                 Nothing
 
@@ -160,7 +160,7 @@ encode pieceIndex =
 
 {-| Writes an excerpt as a flat list of numbers: its first and last measures, its tempo,
 and then four numbers for each group of levels that share the same adaptations and patterns:
-the levels as bits (bit 0 for Level 1), the adaptations' code, and the two numbers of the pattern set.
+the levels as bits (bit 0 for the Initial level, bit 1 for Level 1), the adaptations' code, and the two numbers of the pattern set.
 -}
 encodeExcerpt : Excerpt -> Encode.Value
 encodeExcerpt excerpt =
@@ -190,7 +190,7 @@ addToGroups fit groups =
             PatternSet.toWords fit.patterns
 
         levelBit =
-            Bitwise.shiftLeftBy (fit.level - 1) 1
+            Bitwise.shiftLeftBy fit.level 1
     in
     if List.any (\group -> group.code == code && group.patterns == patterns) groups then
         List.map
@@ -266,4 +266,4 @@ fitsFrom numbers =
 
 levelsIn : Int -> List Int
 levelsIn bits =
-    List.range 1 Level.count |> List.filter (\level -> Bitwise.and bits (Bitwise.shiftLeftBy (level - 1) 1) /= 0)
+    Level.all |> List.filter (\level -> Bitwise.and bits (Bitwise.shiftLeftBy level 1) /= 0)

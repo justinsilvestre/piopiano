@@ -32,7 +32,7 @@ pieceIdsAt level index =
 
 shipped : String
 shipped =
-    """{"analyserVersion":7,"pieces":[["minuet",[[0,3,100,6,0,1,0]]],["waltz",[[2,9,120,2,0,1,0]]]]}"""
+    """{"analyserVersion":7,"pieces":[["minuet",[[0,3,100,12,0,1,0]]],["waltz",[[2,9,120,4,0,1,0]]]]}"""
 
 
 suite : Test

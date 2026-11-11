@@ -22,10 +22,10 @@ suite =
                             |> Expect.equal (PlacedAt 2)
                 ]
             , describe "when the first level went poorly"
-                [ test "places the user at Level 1" <|
+                [ test "places the user at the Initial level" <|
                     \_ ->
-                        Placement.afterExercise 1 0.2
-                            |> Expect.equal (PlacedAt 1)
+                        Placement.afterExercise 0 0.2
+                            |> Expect.equal (PlacedAt 0)
                 ]
             , describe "when the top level went well"
                 [ test "places the user at Level 8" <|
@@ -42,10 +42,10 @@ suite =
                             |> Expect.equal 4
                 ]
             , describe "when no exercise fits the first level"
-                [ test "places the user at Level 1" <|
+                [ test "places the user at the Initial level" <|
                     \_ ->
-                        Placement.whenNoneFits 1
-                            |> Expect.equal 1
+                        Placement.whenNoneFits 0
+                            |> Expect.equal 0
                 ]
             ]
         ]

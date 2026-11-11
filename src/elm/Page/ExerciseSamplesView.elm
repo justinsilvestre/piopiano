@@ -31,7 +31,7 @@ view session model =
 controls : Model -> Html Msg
 controls model =
     Html.div [ Attr.class "button-row" ]
-        (List.map (levelButton model.level) (List.range 1 Level.count)
+        (List.map (levelButton model.level) Level.all
             ++ [ Html.button [ Attr.class "button", Events.onClick ShufflePressed ] [ Html.text "Shuffle" ] ]
         )
 
@@ -42,7 +42,7 @@ levelButton current level =
         [ Attr.classList [ ( "button", True ), ( "button-primary", level == current ) ]
         , Events.onClick (LevelChosen level)
         ]
-        [ Html.text ("Level " ++ String.fromInt level) ]
+        [ Html.text (Level.name level) ]
 
 
 indexNote : Session -> Html msg

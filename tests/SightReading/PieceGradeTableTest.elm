@@ -55,7 +55,7 @@ suite =
             , test "give a reason wherever a pattern's grade differs from its sight-reading level" <|
                 \_ ->
                     Table.entries
-                        |> List.filter (\entry -> String.isEmpty entry.reason && Maybe.map .level (Pattern.byId entry.patternId) /= Just entry.grade)
+                        |> List.filter (\entry -> String.isEmpty entry.reason && Maybe.map (.level >> max 1) (Pattern.byId entry.patternId) /= Just entry.grade)
                         |> List.map .patternId
                         |> Expect.equal []
             , test "count three-note chords for Grade 2" <|

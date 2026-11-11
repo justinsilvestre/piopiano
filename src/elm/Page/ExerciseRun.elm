@@ -167,7 +167,7 @@ isLookOver session startedAt =
 
 lookLevel : Session -> Int
 lookLevel session =
-    session.data.sightReading |> Maybe.map .level |> Maybe.withDefault 1
+    session.data.sightReading |> Maybe.map .level |> Maybe.withDefault Level.first
 
 
 

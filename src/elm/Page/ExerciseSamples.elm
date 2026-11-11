@@ -12,6 +12,7 @@ import Json.Encode as Encode
 import Session exposing (Session)
 import SightReading.Exercise as Exercise
 import SightReading.ExerciseIndex as ExerciseIndex exposing (Entry)
+import SightReading.Level as Level
 import SightReading.Pattern as Pattern exposing (Pattern)
 import SightReading.PatternSet as PatternSet
 
@@ -50,7 +51,7 @@ samplesPerPattern =
 
 init : Model
 init =
-    { level = 1, shuffle = 0, excerpts = Dict.empty }
+    { level = Level.first, shuffle = 0, excerpts = Dict.empty }
 
 
 update : Session -> Msg -> Model -> ( Model, Cmd msg )

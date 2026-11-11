@@ -24,6 +24,16 @@ suite =
                     expectedLevels
                         |> List.filter (\( id, level ) -> Maybe.map .level (Pattern.byId id) /= Just level)
                         |> Expect.equal []
+            , test "names patterns in ABRSM's wording" <|
+                \_ ->
+                    expectedNames
+                        |> List.filter (\( id, name ) -> Maybe.map .name (Pattern.byId id) /= Just name)
+                        |> Expect.equal []
+            , test "marks as the app's own judgment only the patterns it orders itself" <|
+                \_ ->
+                    List.filter .ownJudgment Pattern.catalog
+                        |> List.map .id
+                        |> Expect.equal [ "leaps-beyond-a-fifth", "leger-lines", "double-notes", "thirty-second-notes" ]
             , test "holds nothing beyond the agreed ids" <|
                 \_ ->
                     List.length Pattern.catalog
@@ -60,10 +70,14 @@ suite =
                 \_ ->
                     List.map (Tuple.first >> .id) (Pattern.omittedAt 6)
                         |> Expect.equal [ "time-5-8", "time-5-4" ]
-            , test "lists staccato and accents as Level 1's patterns left out of practice" <|
+            , test "lists staccato as the Initial level's pattern left out of practice" <|
+                \_ ->
+                    List.map (Tuple.first >> .id) (Pattern.omittedAt 0)
+                        |> Expect.equal [ "staccato" ]
+            , test "lists accents as Level 1's pattern left out of practice" <|
                 \_ ->
                     List.map (Tuple.first >> .id) (Pattern.omittedAt 1)
-                        |> Expect.equal [ "staccato", "accents" ]
+                        |> Expect.equal [ "accents" ]
             , test "lists fermata and tenuto as Level 4's patterns left out of practice" <|
                 \_ ->
                     List.map (Tuple.first >> .id) (Pattern.omittedAt 4)
@@ -117,11 +131,26 @@ inG given =
 
 expectedLevels : List ( String, Int )
 expectedLevels =
-    List.map (\id -> ( id, 1 )) [ "key-no-sharps-or-flats", "key-one-sharp", "key-one-flat", "time-4-4", "time-3-4", "time-2-4", "half-notes", "quarter-notes", "dotted-half-notes", "eighth-notes", "whole-measure-rests", "half-rests", "quarter-rests", "accidentals", "staccato", "accents" ]
+    List.map (\id -> ( id, 0 )) [ "key-no-sharps-or-flats", "key-one-flat", "time-4-4", "time-2-4", "half-notes", "quarter-notes", "eighth-notes", "whole-measure-rests", "staccato" ]
+        ++ List.map (\id -> ( id, 1 )) [ "key-one-sharp", "time-3-4", "dotted-half-notes", "half-rests", "quarter-rests", "accidentals", "accents" ]
         ++ List.map (\id -> ( id, 2 )) [ "key-two-sharps", "key-two-flats", "whole-notes", "dotted-quarter-eighth", "ties", "hands-together" ]
         ++ List.map (\id -> ( id, 3 )) [ "key-three-sharps", "key-three-flats", "time-3-8", "dotted-eighth-sixteenth", "sixteenth-notes", "eighth-rests", "two-note-chords", "outside-five-finger-position", "leaps-beyond-a-fifth", "leger-lines" ]
         ++ List.map (\id -> ( id, 4 )) [ "pickup", "chromatic-notes", "fermata", "tenuto", "time-6-8" ]
         ++ List.map (\id -> ( id, 5 )) [ "four-part-chords", "syncopation", "key-four-sharps", "key-four-flats" ]
-        ++ List.map (\id -> ( id, 6 )) [ "triplets", "clef-changes", "double-notes", "time-9-8", "time-5-8", "time-5-4" ]
-        ++ List.map (\id -> ( id, 7 )) [ "tempo-changes", "octave-sign", "time-7-8", "time-7-4" ]
+        ++ List.map (\id -> ( id, 6 )) [ "triplets", "clef-changes", "time-9-8", "time-5-8", "time-5-4" ]
+        ++ List.map (\id -> ( id, 7 )) [ "tempo-changes", "octave-sign", "time-7-8", "time-7-4", "double-notes" ]
         ++ List.map (\id -> ( id, 8 )) [ "three-part-chords", "spread-chords", "ornaments", "key-five-sharps", "key-five-flats", "time-12-8", "thirty-second-notes" ]
+
+
+expectedNames : List ( String, String )
+expectedNames =
+    [ ( "eighth-notes", "Eighth notes in pairs" )
+    , ( "accidentals", "Accidentals in minor keys" )
+    , ( "leaps-beyond-a-fifth", "Leaps beyond a fifth" )
+    , ( "dotted-quarter-eighth", "Dotted quarter and eighth" )
+    , ( "dotted-eighth-sixteenth", "Dotted eighth and sixteenth" )
+    , ( "outside-five-finger-position", "Leaving five-finger position" )
+    , ( "four-part-chords", "Four-note chords between the hands" )
+    , ( "octave-sign", "Octave signs" )
+    , ( "double-notes", "Runs of thirds or sixths" )
+    ]

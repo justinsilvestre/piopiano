@@ -144,7 +144,7 @@ A piece is easier to learn than to read at sight, so music whose grade as a piec
 -}
 isWithinGrade : Int -> Candidate -> Bool
 isWithinGrade level candidate =
-    PieceGradeTable.ofCandidate candidate <= level
+    PieceGradeTable.ofCandidate candidate <= max 1 level
 
 
 fifthsAfter : Candidate -> Fitted -> Int
@@ -297,7 +297,7 @@ oneHandLevels =
     2
 
 
-{-| At Levels 1 and 2 an excerpt for both hands may be read with the hand that carries its melody alone, or with a left hand that plays a tune of its own,
+{-| At Level 2 and below an excerpt for both hands may be read with the hand that carries its melody alone, or with a left hand that plays a tune of its own,
 so that a bass line or an accompanying figure is never read as a tune.
 The hand's part keeps only the patterns and measurements found in it alone.
 -}
