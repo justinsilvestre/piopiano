@@ -1,57 +1,41 @@
 /**
- * Keeps the analysis of each built-in piece, its candidate excerpts, so that a piece is read and segmented again only
- * when its score, the code that reads scores, or the analyser's version changes. What is worked out from the candidates,
+ * Keeps the analysis of each built-in piece, its candidate excerpts, so that a piece is segmented again only when
+ * what was extracted from its score or the analyser's version changes. What is worked out from the candidates,
  * such as the exercise index and the grade, is then quick to redo.
  */
-import fs from "node:fs";
-import path from "node:path";
-import { isStamped } from "./extraction-cache.ts";
-import {
-  type Ask,
-  type Extracted,
-  extractionCodeHash,
-  loadExtraction,
-} from "./headless-app.ts";
+import { hashText, readStamped, writeStamped } from "./stamped-files.ts";
+import type { Ask } from "./thread-pool.ts";
 
 /**
- * Opens the cache in `folder`, and returns a function that gives a piece's analysis as JSON text, given the piece's id,
- * its score file, and the score's hash. A piece missing from the cache is extracted and then analysed with `analyse`.
- * Scores are extracted one at a time, since the extraction shares one jsdom window, and the extraction code is loaded
- * only once a score needs it.
+ * Opens the cache in `folder`, and returns a function that gives a piece's analysis as JSON text, given the piece's id
+ * and its extracted steps and measures as JSON text. A piece missing from the cache is analysed with `analyse`.
+ * With `isFresh`, the piece is analysed again and the cache is neither read nor written, so that trying out an
+ * analyser change without a new version leaves the kept analyses as they were.
  */
 export function openCandidateCache(
   folder: string,
-  scratch: string,
   analyserVersion: number,
   analyse: Ask<unknown>,
 ) {
-  const codeHash = extractionCodeHash();
-  let extraction: Promise<(file: string) => Promise<Extracted>> | undefined;
-  let queue: Promise<unknown> = Promise.resolve();
-  const extract = (file: string): Promise<Extracted> => {
-    const extracted = queue.then(async () => {
-      extraction ??= loadExtraction(scratch);
-      return (await extraction)(file);
-    });
-    queue = extracted.catch(() => undefined);
-    return extracted;
-  };
   return async (
     pieceId: string,
-    file: string,
-    scoreHash: string,
+    extracted: string,
+    isFresh: boolean,
   ): Promise<string> => {
-    const stamp = `${scoreHash} ${codeHash} ${analyserVersion}`;
-    const textFile = path.join(folder, `${pieceId}.json`);
-    const stampFile = path.join(folder, `${pieceId}.stamp`);
-    if (isStamped(stampFile, stamp)) return fs.readFileSync(textFile, "utf8");
-    const extracted = await extract(file);
-    const text = JSON.stringify(
-      await analyse({ tag: "analyse", pieceId, ...extracted }),
-    );
-    fs.mkdirSync(folder, { recursive: true });
-    fs.writeFileSync(textFile, text);
-    fs.writeFileSync(stampFile, stamp);
+    const stamp = candidateStamp(extracted, analyserVersion);
+    const kept = isFresh ? undefined : readStamped(folder, pieceId, stamp);
+    if (kept !== undefined) return kept;
+    const request = `{"tag":"analyse","pieceId":${JSON.stringify(pieceId)},${extracted.slice(1)}`;
+    const text = JSON.stringify(await analyse(request));
+    if (!isFresh) writeStamped(folder, pieceId, stamp, text);
     return text;
   };
+}
+
+/** What a piece's analysis is made from: the steps and measures extracted from its score, and the analyser's version. */
+export function candidateStamp(
+  extracted: string,
+  analyserVersion: number,
+): string {
+  return `${hashText(extracted)} ${analyserVersion}`;
 }

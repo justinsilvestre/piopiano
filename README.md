@@ -59,7 +59,19 @@ The built-in pieces in `public/built-in/` ship already analysed for sight-readin
 npm run analyse:built-ins
 ```
 
-The script keeps each piece's candidates in `.cache/built-in-analyses/`, which git ignores. A score is read and segmented again only when it, the code that reads scores, or `Analysis.version` changes; a change to `PieceIndex.indexingVersion` alone re-indexes the whole library from the kept candidates in seconds. Without the cache, a rebuild reads every score and takes about half an hour. To try an analysis change on a few pieces, `npm run analyse:built-ins -- --only=<piece id>,<piece id>` analyses only those again and leaves the others as they were; don't commit what it writes.
+The script keeps two caches in `.cache/`, which git ignores, and prints its progress as it goes:
+
+- **`built-in-extractions/`** holds the steps and measures read from each score. A score is read again only when it changes or the bundled extraction code does: the script bundles `src/web/score-extraction.ts` and what it imports with Vite and hashes the bundle, so edits to other web code invalidate nothing. Scores are read on several threads at once, each with its own jsdom window.
+- **`built-in-analyses/`** holds each piece's candidates. A piece is segmented again only when what was read from its score or `Analysis.version` changes; a change to `PieceIndex.indexingVersion` alone re-indexes the whole library from the kept candidates in seconds.
+
+Without the caches, a rebuild reads and segments every score, which is much slower than a run that finds them warm. To try an analysis change quickly, analyse a few pieces afresh and leave the others as they were; don't commit what this writes:
+
+```bash
+npm run analyse:built-ins -- --sample=40                    # a fixed sample from every grade, mostly short pieces
+npm run analyse:built-ins -- --only=<piece id>,<piece id>   # the named pieces
+```
+
+These pieces' candidates are worked out again even when nothing is out of date, and they are not kept, so an experiment without a new `Analysis.version` leaves the cache as it was.
 
 `npm run check:built-ins`, which CI runs, fails if any shipped analysis is missing or out of date.
 
