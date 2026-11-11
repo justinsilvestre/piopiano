@@ -94,20 +94,24 @@ line item handStart direction lowest =
         |> List.map (List.map (Pitch.transpose octaves))
 
 
+{-| Where a hand's line starts. A hand given the item's own start note begins where the shape begins: on the key note,
+on the third or fifth of an inverted arpeggio, or on the dominant of a dominant seventh. A hand given another note begins on that note.
+-}
 startRung : Item -> Ladder -> Spelling -> Int
 startRung item ladder handStart =
-    case item.shape of
-        Arpeggio _ FirstInversion ->
-            1
+    if handStart == item.start then
+        case item.shape of
+            Arpeggio _ FirstInversion ->
+                1
 
-        Arpeggio _ SecondInversion ->
-            2
+            Arpeggio _ SecondInversion ->
+                2
 
-        Arpeggio _ RootPosition ->
-            0
+            _ ->
+                0
 
-        _ ->
-            Ladder.rungOf ladder handStart |> Maybe.withDefault 0
+    else
+        Ladder.rungOf ladder handStart |> Maybe.withDefault 0
 
 
 {-| How many rungs the line climbs: a number of octaves, or to the fifth note above the start.
@@ -149,12 +153,13 @@ endOn item notes =
             let
                 leadingNote =
                     List.drop (List.length notes - 2) notes |> List.concat |> List.head
-
-                keyNote =
-                    { spelling = item.start, octave = 4 }
             in
             case leadingNote of
                 Just pitch ->
+                    let
+                        keyNote =
+                            { spelling = item.start, octave = 4 }
+                    in
                     List.take (List.length notes - 1) notes ++ [ [ Pitch.transpose (Pitch.floorDiv (Pitch.midi pitch - Pitch.midi keyNote) 12 + 1) keyNote ] ]
 
                 Nothing ->

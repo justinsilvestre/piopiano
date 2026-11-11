@@ -138,21 +138,23 @@ diminishedNote start rung =
     let
         first =
             { spelling = start, octave = 4 }
-
-        midiNumber =
-            Pitch.midi first + 3 * rung
-
-        stacked =
-            Pitch.spelled (Pitch.staffPosition first + 2 * rung) midiNumber
     in
     if modBy 4 rung == 0 then
         Pitch.transpose (Pitch.floorDiv rung 4) first
 
-    else if isPlain stacked.spelling then
-        stacked
-
     else
-        Pitch.plainSpelling Up midiNumber
+        let
+            midiNumber =
+                Pitch.midi first + 3 * rung
+
+            stacked =
+                Pitch.spelled (Pitch.staffPosition first + 2 * rung) midiNumber
+        in
+        if isPlain stacked.spelling then
+            stacked
+
+        else
+            Pitch.plainSpelling Up midiNumber
 
 
 isPlain : Spelling -> Bool

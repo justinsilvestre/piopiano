@@ -201,6 +201,16 @@ suite =
                     item (Scale Major) (natural C) (Together Similar { left = natural C, right = natural C }) (Octaves 1)
                         |> (\scale -> ( List.take 2 (left scale), List.take 2 (right scale) ))
                         |> Expect.equal ( [ "C3", "D3" ], [ "C4", "D4" ] )
+            , test "starts both hands of a second-inversion arpeggio on the fifth, an octave apart" <|
+                \_ ->
+                    item (Arpeggio (Minor Natural) SecondInversion) (natural C) (Together Similar { left = natural C, right = natural C }) (Octaves 4)
+                        |> (\arpeggio -> ( List.take 2 (left arpeggio), List.take 2 (right arpeggio) ))
+                        |> Expect.equal ( [ "G1", "C2" ], [ "G2", "C3" ] )
+            , test "starts both hands of a dominant seventh in D on A and ends them on D" <|
+                \_ ->
+                    item DominantSeventh (natural D) (Together Similar { left = natural D, right = natural D }) (Octaves 4)
+                        |> (\seventh -> List.map (\notes -> ( List.head notes, List.head (List.reverse notes) )) [ left seventh, right seventh ])
+                        |> Expect.equal [ ( Just "A1", Just "D2" ), ( Just "A2", Just "D3" ) ]
             , test "plays the left hand of the chromatic contrary motion from F sharp down with flats" <|
                 \_ ->
                     left (item Chromatic (sharp F) (Together Contrary { left = sharp F, right = sharp A }) (Octaves 2))
