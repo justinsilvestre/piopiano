@@ -6,6 +6,7 @@ module Page.SightReadingView exposing (view)
 import Html exposing (Html)
 import Html.Attributes as Attr
 import Html.Events as Events
+import Page.ScalesPanel
 import Page.SelectionContext exposing (selectionContext)
 import Page.SightReading exposing (Model, Msg(..))
 import Page.SightReadingSummary as Summary
@@ -38,7 +39,7 @@ view session badge model =
             ]
             :: (case session.data.sightReading of
                     Nothing ->
-                        [ firstVisit ]
+                        [ firstVisit, Page.ScalesPanel.view session ]
 
                     Just sightReading ->
                         let
@@ -46,6 +47,7 @@ view session badge model =
                                 Select.patternsInReach (selectionContext session)
                         in
                         [ today session sightReading
+                        , Page.ScalesPanel.view session
                         , level session model inReach sightReading
                         , levelCheck session inReach
                         , history session sightReading
