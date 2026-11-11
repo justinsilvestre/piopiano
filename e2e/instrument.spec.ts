@@ -13,7 +13,8 @@ const fixture = path.join(
  */
 async function fakeMidi(page: Page, initialInputs: string[]) {
   await page.addInitScript((names: string[]) => {
-    const inputs = new Map<string, { id: string; name: string }>();
+    type Port = { id: string; name: string; state: string; connection: string };
+    const inputs = new Map<string, Port>();
     const outputs = new Map<
       string,
       { id: string; name: string; send(bytes: number[]): void }
@@ -22,17 +23,18 @@ async function fakeMidi(page: Page, initialInputs: string[]) {
     const access = {
       inputs,
       outputs,
-      onstatechange: null as null | (() => void),
+      onstatechange: null as null | ((event: { port: Port }) => void),
     };
     const connect = (name: string) => {
       const id = `id-${name}`;
-      inputs.set(id, { id, name });
+      const input = { id, name, state: "connected", connection: "closed" };
+      inputs.set(id, input);
       outputs.set(id, {
         id,
         name,
         send: (bytes) => sent.push({ outputId: id, bytes: [...bytes] }),
       });
-      access.onstatechange?.();
+      access.onstatechange?.({ port: input });
     };
     for (const name of names) connect(name);
     Object.assign(navigator, { requestMIDIAccess: async () => access });
