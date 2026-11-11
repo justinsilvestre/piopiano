@@ -200,16 +200,17 @@ rangeText range =
 
 
 {-| The click's speed, with a quarter-note beat up to Level 4 and a half-note beat from Level 5.
+The beat is named in words, since common fonts lack the half-note symbol.
 -}
 tempoText : Run -> String
 tempoText run =
     let
         beat =
             if run.level <= 4 then
-                "♩"
+                "Quarter note"
 
             else
-                "𝅗𝅥"
+                "Half note"
     in
     beat ++ " = " ++ String.fromInt (ScalesExerciseRun.tempoBpm run)
 
@@ -219,6 +220,7 @@ tempoText run =
 
 
 {-| The item's score, mounted from the start so that it reports its steps, but kept invisible until the run is finished, since the item is played from memory.
+While hidden it takes no height, so that the page cannot be scrolled to an empty area.
 It is keyed by the item's position, so that each item gets a fresh score.
 -}
 notation : Model -> Run -> Html Msg
@@ -241,6 +243,20 @@ notation model run =
              else
                 "hidden"
             )
+        , Attr.style "height"
+            (if isShown then
+                "auto"
+
+             else
+                "0"
+            )
+        , Attr.style "overflow"
+            (if isShown then
+                "visible"
+
+             else
+                "hidden"
+            )
         , Attr.attribute "aria-hidden"
             (if isShown then
                 "false"
@@ -253,7 +269,7 @@ notation model run =
           , Html.node "score-sheet"
                 [ Attr.property "xml" (Encode.string run.musicXml)
                 , Attr.attribute "zoom" (String.fromInt zoomPercent)
-                , Attr.attribute "cursor-index" "0"
+                , Attr.attribute "cursor-index" (String.fromInt (cursorOf run.phase))
                 , Attr.attribute "cursor-state" "idle"
                 , Attr.property "marks" (encodeMarks run.phase)
                 , Events.on "score-loaded" (Decode.map ScoreLoaded (Decode.at [ "detail", "steps" ] Step.listDecoder))
@@ -262,6 +278,23 @@ notation model run =
                 []
           )
         ]
+
+
+{-| The step the hidden cursor is at. It follows the playback, so that the score sheet learns where every step's note heads are,
+and stays on the last step reached once the run is finished, where the marks of that step belong.
+Its state stays idle, so that it never scrolls the page.
+-}
+cursorOf : Phase -> Int
+cursorOf phase =
+    case phase of
+        Playing play ->
+            PiecePlay.cursorIndex play |> Maybe.withDefault 0
+
+        Finished done ->
+            PiecePlay.cursorIndex done.play |> Maybe.withDefault 0
+
+        _ ->
+            0
 
 
 encodeMarks : Phase -> Encode.Value
