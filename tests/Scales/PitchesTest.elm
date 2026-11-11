@@ -146,6 +146,10 @@ suite =
                 \_ ->
                     right (rightHand DiminishedSeventh (natural B) (Octaves 1))
                         |> Expect.equal (upAndDown "B4 D5 F5 Ab5 B5")
+            , test "spells a diminished seventh from B the same way in every octave" <|
+                \_ ->
+                    right (rightHand DiminishedSeventh (natural B) (Octaves 2))
+                        |> Expect.equal (upAndDown "B3 D4 F4 Ab4 B4 D5 F5 Ab5 B5")
             , test "spells a diminished seventh from B flat without double flats" <|
                 \_ ->
                     right (rightHand DiminishedSeventh (flat B) (Octaves 1))
