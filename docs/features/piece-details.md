@@ -44,7 +44,7 @@ A user,
 - when they open a piece whose grade is known,
   - [x] sees its grade, the grade of most of its measures.
 - when they open a piece easier than Grade 1,
-  - [ ] sees it graded Initial.
+  - [x] sees it graded Initial.
 - when the piece has passages much harder than the rest,
   - [x] sees which measures they are, the grade they reach, and what makes them harder, whether patterns or measurements such as fast notes or wide leaps, as in "Measures 17–24 reach Grade 5: sixteenth notes, wide leaps".
 - when they want to know how far to trust the grade,

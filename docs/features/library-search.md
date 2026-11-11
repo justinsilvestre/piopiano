@@ -12,7 +12,7 @@ A user,
   - [x] sees only that composer's pieces.
   - [x] finds the composers listed by family name, each with the number of their pieces.
 - when they choose a grade,
-  - [ ] sees only the pieces of that grade, Initial or Grade 1 to Grade 8, or those beyond Grade 8.
+  - [x] sees only the pieces of that grade, Initial or Grade 1 to Grade 8, or those beyond Grade 8.
   - [x] can leave out pieces that have passages much harder than the rest.
   - [x] sees a note of how many of their own pieces are not shown because the app has not yet worked out their grade.
 - when they look at any piece in a list,
