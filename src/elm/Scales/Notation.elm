@@ -4,10 +4,12 @@ module Scales.Notation exposing (musicXml, piece)
 -}
 
 import Library.Piece exposing (Piece)
-import Scales.Item as Item exposing (Item)
+import Scales.Item as Item exposing (Item, Shape(..), Tonality(..))
 import Scales.MusicXml as MusicXml
 import Scales.Pitches as Pitches
 import Scales.Speed as Speed
+import Score.Key exposing (Key)
+import Score.KeySignature as KeySignature
 import Time
 
 
@@ -16,16 +18,63 @@ musicXml level item =
     let
         { right, left } =
             Pitches.steps item
+
+        ( beats, beatType ) =
+            if level >= 5 then
+                ( 2, 2 )
+
+            else
+                ( 4, 4 )
     in
     MusicXml.write
         { title = Item.name item
-        , key = Nothing
-        , beats = 4
-        , beatType = 4
-        , quarterNotesPerMinute = Speed.notesPerSecond level item * 30
+        , key = keyOf item
+        , beats = beats
+        , beatType = beatType
+        , beatsPerMinute = Speed.beatsPerMinute level item
         , right = right
         , left = left
         }
+
+
+{-| The key whose signature the score is written in. A dominant seventh is written in the major key it belongs to;
+chromatic, whole-tone, and diminished-seventh shapes have no key.
+-}
+keyOf : Item -> Maybe Key
+keyOf item =
+    let
+        inKey tonality =
+            case tonality of
+                Major ->
+                    Just { tonic = item.start, mode = KeySignature.Major }
+
+                Minor _ ->
+                    Just { tonic = item.start, mode = KeySignature.Minor }
+    in
+    case item.shape of
+        Scale tonality ->
+            inKey tonality
+
+        Arpeggio tonality _ ->
+            inKey tonality
+
+        ScaleInThirds ->
+            inKey Major
+
+        ScaleInSixths ->
+            inKey Major
+
+        DominantSeventh ->
+            inKey Major
+
+        Chromatic ->
+            Nothing
+
+        WholeTone ->
+            Nothing
+
+        DiminishedSeventh ->
+            Nothing
 
 
 {-| The score as a piece that can be opened with its score but is never stored. Its id is the item's id, and its title the item's name.
