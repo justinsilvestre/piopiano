@@ -9674,5 +9674,185 @@
     "license": "Public domain, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
     "source": "https://musescore.com/score/5771570",
     "genre": "Folk"
+  },
+  {
+    "id": "beyer-op101-08",
+    "file": "beyer-op101-08.mxl",
+    "title": "Elementary Method, Op. 101 No. 8",
+    "composer": "Ferdinand Beyer",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/5977805",
+    "genre": "Exercise"
+  },
+  {
+    "id": "anonymous-five-finger-exercise",
+    "file": "anonymous-five-finger-exercise.mxl",
+    "title": "Five-Finger Exercise",
+    "composer": "Anonymous",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/5084163",
+    "genre": "Exercise"
+  },
+  {
+    "id": "van-de-velde-methode-rose-je-commence",
+    "file": "van-de-velde-methode-rose-je-commence.mxl",
+    "title": "Méthode Rose: Je commence!",
+    "composer": "Ernest Van de Velde",
+    "arranger": "",
+    "license": "Public domain, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/371361",
+    "genre": "Exercise"
+  },
+  {
+    "id": "van-de-velde-methode-rose-de-la-luna",
+    "file": "van-de-velde-methode-rose-de-la-luna.mxl",
+    "title": "Méthode Rose: De la Luna",
+    "composer": "Ernest Van de Velde",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/147244",
+    "genre": "Exercise"
+  },
+  {
+    "id": "luther-vater-unser",
+    "file": "luther-vater-unser.mxl",
+    "title": "Vater unser im Himmelreich",
+    "composer": "Martin Luther",
+    "arranger": "",
+    "license": "Public domain, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/5809259",
+    "genre": "Folk"
+  },
+  {
+    "id": "traditional-haenschen-klein",
+    "file": "traditional-haenschen-klein.mxl",
+    "title": "Hänschen klein (Lightly Row)",
+    "composer": "Traditional",
+    "arranger": "OpenTiles contributors",
+    "license": "CC0 1.0, as stated for the whole catalogue by its source repository",
+    "source": "https://github.com/KunalGehlot/OpenTiles/tree/main/catalogue/pieces/haenschen-klein",
+    "genre": "Folk"
+  },
+  {
+    "id": "traditional-mary-had-a-little-lamb",
+    "file": "traditional-mary-had-a-little-lamb.mxl",
+    "title": "Mary Had a Little Lamb",
+    "composer": "Traditional",
+    "arranger": "OpenTiles contributors",
+    "license": "CC0 1.0, as stated for the whole catalogue by its source repository",
+    "source": "https://github.com/KunalGehlot/OpenTiles/tree/main/catalogue/pieces/mary-had-a-little-lamb",
+    "genre": "Folk"
+  },
+  {
+    "id": "traditional-mary-had-a-little-lamb-in-f",
+    "file": "traditional-mary-had-a-little-lamb-in-f.mxl",
+    "title": "Mary Had a Little Lamb (in F major)",
+    "composer": "Traditional",
+    "arranger": "",
+    "license": "Public domain, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/4550399",
+    "genre": "Folk"
+  },
+  {
+    "id": "playford-st-pauls-steeple",
+    "file": "playford-st-pauls-steeple.mxl",
+    "title": "St Paul's Steeple (Playford, 1651)",
+    "composer": "Traditional",
+    "arranger": "",
+    "license": "Public domain, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/4555938",
+    "genre": "Folk"
+  },
+  {
+    "id": "playford-dainty-davy",
+    "file": "playford-dainty-davy.mxl",
+    "title": "Dainty Davy (Playford, 1701)",
+    "composer": "Traditional",
+    "arranger": "",
+    "license": "Public domain, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/4949239",
+    "genre": "Folk"
+  },
+  {
+    "id": "traditional-a-la-claire-fontaine",
+    "file": "traditional-a-la-claire-fontaine.mxl",
+    "title": "À la claire fontaine",
+    "composer": "Traditional",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/5057874",
+    "genre": "Folk"
+  },
+  {
+    "id": "traditional-chodzila-mania",
+    "file": "traditional-chodzila-mania.mxl",
+    "title": "Chodziła Mania",
+    "composer": "Traditional",
+    "arranger": "",
+    "license": "Public domain, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/4697865",
+    "genre": "Folk"
+  },
+  {
+    "id": "traditional-i-shall-not-be-moved",
+    "file": "traditional-i-shall-not-be-moved.mxl",
+    "title": "I Shall Not Be Moved",
+    "composer": "Traditional",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/1306856",
+    "genre": "Folk"
+  },
+  {
+    "id": "traditional-ah-poor-bird",
+    "file": "traditional-ah-poor-bird.mxl",
+    "title": "Ah, Poor Bird",
+    "composer": "Traditional",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/5019537",
+    "genre": "Folk"
+  },
+  {
+    "id": "traditional-jai-du-bon-tabac",
+    "file": "traditional-jai-du-bon-tabac.mxl",
+    "title": "J'ai du bon tabac",
+    "composer": "Traditional",
+    "arranger": "",
+    "license": "Public domain, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/4959580",
+    "genre": "Folk"
+  },
+  {
+    "id": "traditional-still-still-still",
+    "file": "traditional-still-still-still.mxl",
+    "title": "Still, still, still",
+    "composer": "Traditional",
+    "arranger": "",
+    "license": "Public domain, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/5082438",
+    "genre": "Folk"
+  },
+  {
+    "id": "traditional-auf-der-mauer-auf-der-lauer",
+    "file": "traditional-auf-der-mauer-auf-der-lauer.mxl",
+    "title": "Auf der Mauer, auf der Lauer",
+    "composer": "Traditional",
+    "arranger": "",
+    "license": "CC0 1.0, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/5354717",
+    "genre": "Folk"
+  },
+  {
+    "id": "traditional-merrily-we-roll-along",
+    "file": "traditional-merrily-we-roll-along.mxl",
+    "title": "Merrily We Roll Along",
+    "composer": "Traditional",
+    "arranger": "",
+    "license": "Public domain, as marked by the uploader on MuseScore.com (via the PDMX dataset, CC BY 4.0)",
+    "source": "https://musescore.com/score/4966175",
+    "genre": "Folk"
   }
 ]
