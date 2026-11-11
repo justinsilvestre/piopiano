@@ -10,6 +10,8 @@ import Library.BuiltIn as BuiltIn
 import Library.Piece as Piece exposing (Piece)
 import Library.Section as Section exposing (Section)
 import Progress.Attempt as Attempt exposing (Attempt)
+import Scales exposing (Scales)
+import Scales.Attempt as ScaleAttempt
 import Settings exposing (Settings)
 import SightReading exposing (SightReading)
 import SightReading.Exercise as Exercise exposing (Exercise)
@@ -19,7 +21,7 @@ import Time
 
 formatVersion : Int
 formatVersion =
-    3
+    4
 
 
 {-| `pieces` holds only the pieces the user added; `builtInChoices` holds what the user chose for built-in pieces.
@@ -31,7 +33,9 @@ type alias Data =
     , attempts : List Attempt
     , exercises : List Exercise
     , exerciseAttempts : List ExerciseAttempt
+    , scaleAttempts : List ScaleAttempt.Attempt
     , sightReading : Maybe SightReading
+    , scales : Maybe Scales
     , settings : Settings
     }
 
@@ -43,8 +47,8 @@ type alias Bundle =
 
 
 {-| Combines imported data into existing data. Pieces and sections with the same id are
-replaced when the imported copy is newer, and so are the choices for built-in pieces; attempts, exercises, and exercise attempts are sets by id, keeping the newer copy.
-The sight-reading record with the later level date wins, and the imported settings win.
+replaced when the imported copy is newer, and so are the choices for built-in pieces; attempts, exercises, exercise attempts, and scale attempts are sets by id, keeping the newer copy.
+Of the sight-reading records, and of the scales records, the one with the later level date wins, and the imported settings win.
 -}
 merge : Data -> Data -> Data
 merge incoming existing =
@@ -54,13 +58,15 @@ merge incoming existing =
     , attempts = mergeById .startedAt incoming.attempts existing.attempts
     , exercises = mergeById .createdAt incoming.exercises existing.exercises
     , exerciseAttempts = mergeById .startedAt incoming.exerciseAttempts existing.exerciseAttempts
-    , sightReading = mergeSightReading incoming.sightReading existing.sightReading
+    , scaleAttempts = mergeById .startedAt incoming.scaleAttempts existing.scaleAttempts
+    , sightReading = laterLevel incoming.sightReading existing.sightReading
+    , scales = laterLevel incoming.scales existing.scales
     , settings = incoming.settings
     }
 
 
-mergeSightReading : Maybe SightReading -> Maybe SightReading -> Maybe SightReading
-mergeSightReading incoming existing =
+laterLevel : Maybe { a | levelSetAt : Time.Posix } -> Maybe { a | levelSetAt : Time.Posix } -> Maybe { a | levelSetAt : Time.Posix }
+laterLevel incoming existing =
     case ( incoming, existing ) of
         ( Just imported, Just current ) ->
             if Time.posixToMillis imported.levelSetAt > Time.posixToMillis current.levelSetAt then
@@ -108,7 +114,9 @@ encode bundle =
         , ( "attempts", Encode.list Attempt.encode bundle.data.attempts )
         , ( "exercises", Encode.list Exercise.encode bundle.data.exercises )
         , ( "exerciseAttempts", Encode.list ExerciseAttempt.encode bundle.data.exerciseAttempts )
+        , ( "scaleAttempts", Encode.list ScaleAttempt.encode bundle.data.scaleAttempts )
         , ( "sightReading", bundle.data.sightReading |> Maybe.map SightReading.encode |> Maybe.withDefault Encode.null )
+        , ( "scales", bundle.data.scales |> Maybe.map Scales.encode |> Maybe.withDefault Encode.null )
         , ( "settings", Settings.encode bundle.data.settings )
         ]
 
@@ -130,15 +138,22 @@ decoder =
 
 dataDecoder : Int -> Decoder Data
 dataDecoder version =
-    Decode.map8 Data
-        (Decode.field "pieces" (Decode.list Piece.decoder))
-        (since 3 version "builtInChoices" (Decode.list BuiltIn.choiceDecoder) [])
-        (Decode.field "sections" (Decode.list Section.decoder))
-        (Decode.field "attempts" (Decode.list Attempt.decoder))
-        (since 2 version "exercises" (Decode.list Exercise.decoder) [])
-        (since 2 version "exerciseAttempts" (Decode.list ExerciseAttempt.decoder) [])
-        (since 2 version "sightReading" (Decode.nullable SightReading.decoder) Nothing)
-        (Decode.field "settings" Settings.decoder)
+    Decode.succeed Data
+        |> with (Decode.field "pieces" (Decode.list Piece.decoder))
+        |> with (since 3 version "builtInChoices" (Decode.list BuiltIn.choiceDecoder) [])
+        |> with (Decode.field "sections" (Decode.list Section.decoder))
+        |> with (Decode.field "attempts" (Decode.list Attempt.decoder))
+        |> with (since 2 version "exercises" (Decode.list Exercise.decoder) [])
+        |> with (since 2 version "exerciseAttempts" (Decode.list ExerciseAttempt.decoder) [])
+        |> with (since 4 version "scaleAttempts" (Decode.list ScaleAttempt.decoder) [])
+        |> with (since 2 version "sightReading" (Decode.nullable SightReading.decoder) Nothing)
+        |> with (since 4 version "scales" (Decode.nullable Scales.decoder) Nothing)
+        |> with (Decode.field "settings" Settings.decoder)
+
+
+with : Decoder a -> Decoder (a -> b) -> Decoder b
+with =
+    Decode.map2 (|>)
 
 
 {-| Decodes a field that bundles have had since the given format version, using the fallback for older bundles.

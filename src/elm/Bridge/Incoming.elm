@@ -13,6 +13,8 @@ import Library.Piece as Piece exposing (Piece)
 import Library.Section as Section exposing (Section)
 import Midi
 import Progress.Attempt as Attempt exposing (Attempt)
+import Scales exposing (Scales)
+import Scales.Attempt as ScaleAttempt
 import Score.Measure as Measure exposing (Measure)
 import Score.Step as Step exposing (Step)
 import Settings exposing (Settings)
@@ -26,7 +28,7 @@ import Time
 
 
 type Event
-    = StorageLoaded { pieces : List Piece, builtInChoices : List BuiltIn.Choice, sections : List Section, attempts : List Attempt, exercises : List Exercise, exerciseAttempts : List ExerciseAttempt, analyses : List PieceIndex, sightReading : Maybe SightReading, settings : Maybe Settings, assistantPassword : Maybe String }
+    = StorageLoaded { pieces : List Piece, builtInChoices : List BuiltIn.Choice, sections : List Section, attempts : List Attempt, exercises : List Exercise, exerciseAttempts : List ExerciseAttempt, scaleAttempts : List ScaleAttempt.Attempt, analyses : List PieceIndex, sightReading : Maybe SightReading, scales : Maybe Scales, settings : Maybe Settings, assistantPassword : Maybe String }
     | StorageFailed String
     | BuiltInsListed (List BuiltIn.Entry) (List Collection) (Maybe ShippedGrades)
     | BuiltInIndexRead ExerciseIndex.Shipped
@@ -86,7 +88,7 @@ byTag : String -> Decoder Event
 byTag tag =
     case tag of
         "storage/loaded" ->
-            Decode.map7 (\( pieces, builtInChoices ) sections attempts ( exercises, exerciseAttempts, analyses ) sightReading settings password -> StorageLoaded { pieces = pieces, builtInChoices = builtInChoices, sections = sections, attempts = attempts, exercises = exercises, exerciseAttempts = exerciseAttempts, analyses = analyses, sightReading = sightReading, settings = settings, assistantPassword = password })
+            Decode.map8 (\( pieces, builtInChoices ) sections attempts ( exercises, exerciseAttempts, analyses ) ( scaleAttempts, scales ) sightReading settings password -> StorageLoaded { pieces = pieces, builtInChoices = builtInChoices, sections = sections, attempts = attempts, exercises = exercises, exerciseAttempts = exerciseAttempts, scaleAttempts = scaleAttempts, analyses = analyses, sightReading = sightReading, scales = scales, settings = settings, assistantPassword = password })
                 (Decode.map2 Tuple.pair
                     (Decode.field "pieces" (Decode.list Piece.decoder))
                     (Decode.field "builtInChoices" (Decode.list BuiltIn.choiceDecoder))
@@ -97,6 +99,10 @@ byTag tag =
                     (Decode.field "exercises" (Decode.list Exercise.decoder))
                     (Decode.field "exerciseAttempts" (Decode.list ExerciseAttempt.decoder))
                     (Decode.field "analyses" (Decode.list PieceIndex.decoder))
+                )
+                (Decode.map2 Tuple.pair
+                    (Decode.field "scaleAttempts" (Decode.list ScaleAttempt.decoder))
+                    (Decode.field "scales" (Decode.nullable Scales.decoder))
                 )
                 (Decode.field "sightReading" (Decode.nullable SightReading.decoder))
                 (Decode.field "settings" (Decode.nullable Settings.decoder))

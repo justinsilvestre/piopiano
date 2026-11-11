@@ -4,7 +4,9 @@ import type { Bridge, Emit, Outgoing, StoreName } from "../protocol";
 const DATABASE_NAME = "piopiano";
 const SETTINGS_KEY = "settings";
 const SIGHT_READING_KEY = "sightReading";
-const DATABASE_VERSION = 4;
+const SCALES_KEY = "scales";
+/** Each version's upgrade creates whatever stores are missing, so a new store needs only a new version number. */
+const DATABASE_VERSION = 5;
 /** The assistant's password is a record of its own, so that it never travels with the settings into a bundle. */
 const ASSISTANT_PASSWORD_KEY = "assistantPassword";
 const RECORD_STORES = [
@@ -14,6 +16,7 @@ const RECORD_STORES = [
   "attempts",
   "exercises",
   "exerciseAttempts",
+  "scaleAttempts",
 ] as const satisfies readonly StoreName[];
 /** Results of analysing pieces. They can be recomputed, so they stay out of bundles. */
 const ANALYSES_STORE = "analyses";
@@ -59,8 +62,10 @@ async function dispatch(db: IDBPDatabase, message: Outgoing, emit: Emit) {
         attempts: await db.getAll("attempts"),
         exercises: await db.getAll("exercises"),
         exerciseAttempts: await db.getAll("exerciseAttempts"),
+        scaleAttempts: await db.getAll("scaleAttempts"),
         analyses: await db.getAll(ANALYSES_STORE),
         sightReading: (await db.get("settings", SIGHT_READING_KEY)) ?? null,
+        scales: (await db.get("settings", SCALES_KEY)) ?? null,
         settings: (await db.get("settings", SETTINGS_KEY)) ?? null,
         assistantPassword:
           (await db.get("settings", ASSISTANT_PASSWORD_KEY)) ?? null,
@@ -88,11 +93,13 @@ function putRecord(
   if (store === "settings") return db.put("settings", record, SETTINGS_KEY);
   if (store === "sightReading")
     return db.put("settings", record, SIGHT_READING_KEY);
+  if (store === "scales") return db.put("settings", record, SCALES_KEY);
   return db.put(store, record);
 }
 
 async function deleteMany(db: IDBPDatabase, store: StoreName, ids: string[]) {
-  if (store === "sightReading" || store === "settings") return;
+  if (store === "sightReading" || store === "scales" || store === "settings")
+    return;
   const tx = db.transaction(store, "readwrite");
   await Promise.all([...ids.map((id) => tx.store.delete(id)), tx.done]);
 }
@@ -129,6 +136,11 @@ async function replaceAll(
     data.sightReading === null
       ? settingsStore.delete(SIGHT_READING_KEY)
       : settingsStore.put(data.sightReading, SIGHT_READING_KEY),
+  );
+  writes.push(
+    data.scales === null
+      ? settingsStore.delete(SCALES_KEY)
+      : settingsStore.put(data.scales, SCALES_KEY),
   );
   await Promise.all([...writes, tx.done]);
 }
