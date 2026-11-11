@@ -1395,7 +1395,7 @@ page model =
             Html.map ExerciseSamplesMsg (Page.ExerciseSamplesView.view model.session model.exerciseSamples)
 
         ( ScalesRoute, _ ) ->
-            Html.map ScalesMsg (Page.ScalesView.view model.session model.instrumentBadge model.scales)
+            Html.map ScalesMsg (Page.ScalesView.view model.session model.instrumentBadge)
 
         ( ScalesExerciseRoute _, _ ) ->
             model.scalesExercise |> Maybe.map (Page.ScalesExerciseView.view model.session >> Html.map ScalesExerciseMsg) |> Maybe.withDefault (Html.text "")

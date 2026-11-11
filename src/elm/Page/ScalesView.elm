@@ -6,7 +6,7 @@ module Page.ScalesView exposing (view)
 import Html exposing (Html)
 import Html.Attributes as Attr
 import Html.Events as Events
-import Page.Scales exposing (Model, Msg(..))
+import Page.Scales exposing (Msg(..))
 import Page.ScalesSummary as Summary
 import Route exposing (Route(..))
 import Scales exposing (Scales)
@@ -21,8 +21,8 @@ import Session exposing (Session)
 import Ui.InstrumentBadge as InstrumentBadge
 
 
-view : Session -> InstrumentBadge.State -> Model -> Html Msg
-view session badge _ =
+view : Session -> InstrumentBadge.State -> Html Msg
+view session badge =
     Html.main_ [ Attr.class "page page-scales" ]
         (Html.header [ Attr.class "page-header" ]
             [ Html.a [ Attr.class "button button-quiet", Attr.href (Route.toPath SightReadingRoute) ] [ Html.text "← Sight-reading" ]
