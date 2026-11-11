@@ -378,7 +378,7 @@ forLevel level =
 -}
 catalog : List Pattern
 catalog =
-    levelOne ++ levelTwo ++ levelThree ++ levelFour ++ levelFive ++ levelSix ++ levelSeven ++ levelEight
+    levelInitial ++ levelOne ++ levelTwo ++ levelThree ++ levelFour ++ levelFive ++ levelSix ++ levelSeven ++ levelEight
 
 
 {-| The key patterns of the catalog: each key that a level allows, with the level that first allows it and an explanation for learners.
@@ -417,22 +417,28 @@ keyPatternsAt levels =
         |> List.map (\each -> { id = each.id, level = each.level, kind = Keys, name = Key.name (Key.fromSignature (Tuple.second each.key) (Tuple.first each.key)), explanation = each.explanation, ownJudgment = False })
 
 
-levelOne : List Pattern
-levelOne =
-    keyPatternsAt [ 0, 1 ]
+levelInitial : List Pattern
+levelInitial =
+    keyPatternsAt [ 0 ]
         ++ [ { id = "time-4-4", level = 0, kind = TimeAndRhythm, name = "4/4 time", explanation = "Each measure has four quarter-note beats, and the first beat is the strongest.", ownJudgment = False }
-           , { id = "time-3-4", level = 1, kind = TimeAndRhythm, name = "3/4 time", explanation = "Each measure has three quarter-note beats, counted 1 2 3, as in a waltz.", ownJudgment = False }
            , { id = "time-2-4", level = 0, kind = TimeAndRhythm, name = "2/4 time", explanation = "Each measure has two quarter-note beats, as in a march.", ownJudgment = False }
            , { id = "half-notes", level = 0, kind = TimeAndRhythm, name = "Half notes", explanation = "A half note is a hollow note with a stem. It lasts two quarter-note beats.", ownJudgment = False }
            , { id = "quarter-notes", level = 0, kind = TimeAndRhythm, name = "Quarter notes", explanation = "A quarter note is a filled note with a stem. In 2/4, 3/4, and 4/4 it lasts one beat.", ownJudgment = False }
-           , { id = "dotted-half-notes", level = 1, kind = TimeAndRhythm, name = "Dotted half notes", explanation = "A dot adds half the note's value: a dotted half note lasts three quarter-note beats.", ownJudgment = False }
            , { id = "eighth-notes", level = 0, kind = TimeAndRhythm, name = "Eighth notes in pairs", explanation = "An eighth note lasts half a quarter note. Two eighth notes, often joined by a beam, fill one beat.", ownJudgment = False }
-           , { id = "eighth-note-runs", level = 1, kind = TimeAndRhythm, name = "Eighth notes in fours", explanation = "Four or more eighth notes in a row, often joined by one beam, move at an even two to each quarter-note beat. Keep counting the beats as they pass.", ownJudgment = False }
            , { id = "whole-measure-rests", level = 0, kind = TimeAndRhythm, name = "Whole-measure rests", explanation = "A rest hanging below a staff line keeps that hand silent for the whole measure, whatever the time signature.", ownJudgment = False }
+           , { id = "staccato", level = 0, kind = TimeAndRhythm, name = "Staccato", explanation = "A dot above or below a note means staccato: play it short and detached from the next note.", ownJudgment = False }
+           ]
+
+
+levelOne : List Pattern
+levelOne =
+    keyPatternsAt [ 1 ]
+        ++ [ { id = "time-3-4", level = 1, kind = TimeAndRhythm, name = "3/4 time", explanation = "Each measure has three quarter-note beats, counted 1 2 3, as in a waltz.", ownJudgment = False }
+           , { id = "dotted-half-notes", level = 1, kind = TimeAndRhythm, name = "Dotted half notes", explanation = "A dot adds half the note's value: a dotted half note lasts three quarter-note beats.", ownJudgment = False }
+           , { id = "eighth-note-runs", level = 1, kind = TimeAndRhythm, name = "Eighth notes in fours", explanation = "Four or more eighth notes in a row, often joined by one beam, move at an even two to each quarter-note beat. Keep counting the beats as they pass.", ownJudgment = False }
            , { id = "half-rests", level = 1, kind = TimeAndRhythm, name = "Half rests", explanation = "A half rest sits on a staff line and keeps that hand silent for two quarter-note beats.", ownJudgment = False }
            , { id = "quarter-rests", level = 1, kind = TimeAndRhythm, name = "Quarter rests", explanation = "A quarter rest keeps that hand silent for one quarter-note beat. Keep counting through it.", ownJudgment = False }
            , { id = "accidentals", level = 1, kind = Keys, name = "Accidentals in minor keys", explanation = "In a minor key, a sharp or natural written before a note often raises the seventh note of the scale, and sometimes the sixth, as G sharp does in A minor. It lasts until the end of the measure.", ownJudgment = False }
-           , { id = "staccato", level = 0, kind = TimeAndRhythm, name = "Staccato", explanation = "A dot above or below a note means staccato: play it short and detached from the next note.", ownJudgment = False }
            , { id = "accents", level = 1, kind = TimeAndRhythm, name = "Accents", explanation = "An accent, a sideways V by the note, means play that note louder than the notes around it.", ownJudgment = False }
            ]
 
@@ -484,7 +490,6 @@ levelSix =
     keyPatternsAt [ 6 ]
         ++ [ { id = "triplets", level = 6, kind = TimeAndRhythm, name = "Triplets", explanation = "Three notes marked with a 3 are played in the time of two of the same value.", ownJudgment = False }
            , { id = "clef-changes", level = 6, kind = Range, name = "Clef changes", explanation = "A new clef in the middle of a staff changes which notes its lines and spaces stand for.", ownJudgment = False }
-           , { id = "double-notes", level = 7, kind = Chords, name = "Runs of thirds or sixths", explanation = "One hand plays thirds or sixths, two notes at a time, in a quick run. Move the whole hand along and keep the notes together.", ownJudgment = True }
            , { id = "time-9-8", level = 6, kind = TimeAndRhythm, name = "9/8 time", explanation = "Each measure has nine eighth notes in three groups of three, felt as three beats.", ownJudgment = False }
            , { id = "time-5-8", level = 6, kind = TimeAndRhythm, name = "5/8 time", explanation = "Each measure has five eighth notes, grouped as two and three or as three and two.", ownJudgment = False }
            , { id = "time-5-4", level = 6, kind = TimeAndRhythm, name = "5/4 time", explanation = "Each measure has five quarter-note beats, often felt as three and two.", ownJudgment = False }
@@ -497,6 +502,7 @@ levelSeven =
     , { id = "octave-sign", level = 7, kind = Range, name = "Octave signs", explanation = "An 8va sign above notes means play them an octave higher than written; below, an octave lower.", ownJudgment = False }
     , { id = "time-7-8", level = 7, kind = TimeAndRhythm, name = "7/8 time", explanation = "Each measure has seven eighth notes, grouped in twos and threes.", ownJudgment = False }
     , { id = "time-7-4", level = 7, kind = TimeAndRhythm, name = "7/4 time", explanation = "Each measure has seven quarter-note beats, often felt as four and three.", ownJudgment = False }
+    , { id = "double-notes", level = 7, kind = Chords, name = "Runs of thirds or sixths", explanation = "One hand plays thirds or sixths, two notes at a time, in a quick run. Move the whole hand along and keep the notes together.", ownJudgment = True }
     ]
 
 

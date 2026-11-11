@@ -132,7 +132,7 @@ suite =
             [ test "names the patterns of a dotted-quarter tune in 3/4, too short for its key to be found" <|
                 \_ ->
                     Pattern.present dottedTune
-                        |> Expect.equal [ "time-3-4", "quarter-notes", "eighth-notes", "dotted-quarter-eighth" ]
+                        |> Expect.equal [ "quarter-notes", "eighth-notes", "time-3-4", "dotted-quarter-eighth" ]
             ]
         ]
 
