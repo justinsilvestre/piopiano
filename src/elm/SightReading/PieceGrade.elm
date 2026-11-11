@@ -80,6 +80,7 @@ type alias MeasureGrade =
 
 {-| Gives each measure the grade of the shortest candidates that contain it, and among those the lowest.
 
+Each candidate is graded by its measurements as written, since in the piece the notes tied in at its start are held, not struck as in an excerpt.
 Candidates overlap and come in several lengths. A long candidate's grade is that of its hardest part,
 so it says little about any one of its measures; the shortest candidate containing a measure is the closest look at it.
 Among candidates of the same length, the one with the lowest grade is the one that best leaves out the harder measures around it.
@@ -88,10 +89,20 @@ Among candidates of the same length, the one with the lowest grade is the one th
 measureGrades : List Candidate -> List MeasureGrade
 measureGrades candidates =
     candidates
+        |> List.map asWritten
         |> List.map (\candidate -> ( ( candidate.segment.lastMeasure - candidate.segment.firstMeasure, Table.ofCandidate candidate ), candidate ))
         |> List.sortBy Tuple.first
         |> List.foldl claimMeasures Dict.empty
         |> Dict.values
+
+
+asWritten : Candidate -> Candidate
+asWritten candidate =
+    let
+        segment =
+            candidate.segment
+    in
+    { candidate | segment = { segment | longestLeap = segment.asWritten.longestLeap, notesPerMeasure = segment.asWritten.notesPerMeasure } }
 
 
 claimMeasures : ( ( Int, Int ), Candidate ) -> Dict Int MeasureGrade -> Dict Int MeasureGrade

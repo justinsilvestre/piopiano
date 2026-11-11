@@ -329,7 +329,7 @@ roundTrip encode decoder value =
 
 silentSegment : Segment
 silentSegment =
-    { firstMeasure = 0, lastMeasure = 3, hasPickup = False, rightRange = Nothing, leftRange = Nothing, longestLeap = 0, notesPerMeasure = 0, closure = 0.5, crossesSection = False, tiedIn = [], leadsOn = [] }
+    { firstMeasure = 0, lastMeasure = 3, hasPickup = False, rightRange = Nothing, leftRange = Nothing, longestLeap = 0, notesPerMeasure = 0, asWritten = { longestLeap = 0, notesPerMeasure = 0 }, closure = 0.5, crossesSection = False, tiedIn = [], leadsOn = [] }
 
 
 analysed : List Bar -> Analysis

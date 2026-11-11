@@ -1,9 +1,11 @@
 module SightReading.SegmentTest exposing (suite)
 
 import Expect
+import Json.Decode as Decode
 import MeasureFixtures exposing (Bar, asPickup, bar, chords, measuresOf, stepsOf, withBarline, withFifths, withRepeatEnd, withRepeatStart, withTime)
 import Score.Hand exposing (Hand(..))
 import Score.Measure exposing (Barline(..))
+import Score.Step exposing (Step)
 import SightReading.Segment as Segment exposing (Segment)
 import Test exposing (Test, describe, test)
 
@@ -16,6 +18,7 @@ suite =
         , closureTests
         , restrictionTests
         , measurementTests
+        , tiedInTests
         , sectionTests
         , edgeTests
         , test "cuts a twelve-measure piece into the expected four- and eight-measure candidates" <|
@@ -155,6 +158,74 @@ measurementTests =
                     |> Maybe.map .notesPerMeasure
                     |> Expect.equal (Just 8)
         ]
+
+
+tiedInTests : Test
+tiedInTests =
+    describe "of a candidate that opens on a low note tied in from the measure before"
+        [ test "measures the longest leap with the tied note struck, as an excerpt plays it" <|
+            \_ ->
+                tiedInCandidate
+                    |> Maybe.map .longestLeap
+                    |> Expect.equal (Just 24)
+        , test "measures the longest leap as written with the tied note held" <|
+            \_ ->
+                tiedInCandidate
+                    |> Maybe.map (.asWritten >> .longestLeap)
+                    |> Expect.equal (Just 2)
+        , test "measures the notes per measure with the tied note struck" <|
+            \_ ->
+                tiedInCandidate
+                    |> Maybe.map .notesPerMeasure
+                    |> Expect.equal (Just 8)
+        , test "measures the notes per measure as written with the tied note held" <|
+            \_ ->
+                tiedInCandidate
+                    |> Maybe.map (.asWritten >> .notesPerMeasure)
+                    |> Expect.equal (Just 7.75)
+        , test "keeps the measurements as written when encoded and decoded" <|
+            \_ ->
+                tiedInCandidate
+                    |> Maybe.map (Segment.encode >> Decode.decodeValue Segment.decoder >> Result.map .asWritten)
+                    |> Expect.equal (Maybe.map (.asWritten >> Ok) tiedInCandidate)
+        , test "but measures a candidate that opens on struck notes the same either way" <|
+            \_ ->
+                firstOf leapingPiece
+                    |> Maybe.map (\segment -> segment.asWritten == { longestLeap = segment.longestLeap, notesPerMeasure = segment.notesPerMeasure })
+                    |> Expect.equal (Just True)
+        ]
+
+
+{-| The candidate from the fifth measure of a piece whose fourth measure holds a low C into the fifth, under a melody far above it.
+-}
+tiedInCandidate : Maybe Segment
+tiedInCandidate =
+    let
+        bars =
+            List.repeat 3 running ++ [ chords [ ( ( 0, 4 ), [ 72 ], [ 24 ] ) ] ] ++ [ openingOnLowC ] ++ List.repeat 3 running
+    in
+    Segment.candidates [ 4 ] (measuresOf bars) (tieLeftHandInto 4 (stepsOf bars))
+        |> List.filter (\segment -> segment.firstMeasure == 4)
+        |> List.head
+
+
+openingOnLowC : Bar
+openingOnLowC =
+    chords [ ( ( 0, 1 ), [ 64 ], [ 24 ] ), ( ( 1, 1 ), [ 65 ], [ 48 ] ), ( ( 2, 1 ), [ 67 ], [ 48 ] ), ( ( 3, 1 ), [ 65 ], [ 48 ] ) ]
+
+
+{-| Marks the left hand's notes at the first step of the measure at a position as tied from the measure before.
+-}
+tieLeftHandInto : Int -> List Step -> List Step
+tieLeftHandInto position =
+    List.map
+        (\step ->
+            if step.measureIndex == position && step.timestamp == step.measureStart then
+                { step | notes = List.map (\note -> { note | tiedFromPrevious = note.hand == LeftHand }) step.notes }
+
+            else
+                step
+        )
 
 
 running : Bar

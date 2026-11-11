@@ -13,7 +13,7 @@ import Test exposing (Test, describe, test)
 -}
 candidate : Int -> Int -> List String -> Candidate
 candidate firstMeasure lastMeasure patternIds =
-    { segment = { firstMeasure = firstMeasure, lastMeasure = lastMeasure, hasPickup = False, rightRange = Just ( 60, 67 ), leftRange = Nothing, longestLeap = 2, notesPerMeasure = 4, closure = 1, crossesSection = False, tiedIn = [], leadsOn = [] }
+    { segment = { firstMeasure = firstMeasure, lastMeasure = lastMeasure, hasPickup = False, rightRange = Just ( 60, 67 ), leftRange = Nothing, longestLeap = 2, notesPerMeasure = 4, asWritten = { longestLeap = 2, notesPerMeasure = 4 }, closure = 1, crossesSection = False, tiedIn = [], leadsOn = [] }
     , patternIds = patternIds
     , timeSignature = { beats = 4, beatType = 4 }
     , fifths = 0
@@ -42,6 +42,26 @@ tenMeasures harder patternId =
 
                 else
                     candidate measure measure [ "quarter-notes" ]
+            )
+        |> analysisOf
+
+
+{-| A piece of ten measures, each its own candidate, whose excerpts strike a note tied in at their start with the given leap and notes per measure,
+while the music as written holds it.
+-}
+tiedInEveryMeasure : Int -> Float -> Analysis
+tiedInEveryMeasure leap notes =
+    List.range 0 9
+        |> List.map
+            (\measure ->
+                let
+                    plain =
+                        candidate measure measure [ "quarter-notes" ]
+
+                    segment =
+                        plain.segment
+                in
+                { plain | segment = { segment | longestLeap = leap, notesPerMeasure = notes } }
             )
         |> analysisOf
 
@@ -94,6 +114,14 @@ suite =
                 \_ ->
                     gradeOf (analysisOf [ candidate 0 3 [ "triplets" ], candidate 0 3 [ "quarter-notes" ] ])
                         |> Expect.equal (Just 1)
+            , test "measures leaps as written, holding a note tied in at a candidate's start" <|
+                \_ ->
+                    gradeOf (tiedInEveryMeasure 34 4)
+                        |> Expect.equal (Just 1)
+            , test "measures speed as written, holding a note tied in at a candidate's start" <|
+                \_ ->
+                    gradeOf (tiedInEveryMeasure 2 64)
+                        |> Expect.equal (Just 1)
             ]
         , describe "ofAnalysis, for a harder passage,"
             [ test "finds no passage only one grade above the piece's grade" <|
@@ -122,7 +150,7 @@ suite =
                         |> List.map
                             (\each ->
                                 if each.segment.firstMeasure >= 8 then
-                                    { each | segment = { firstMeasure = each.segment.firstMeasure, lastMeasure = each.segment.lastMeasure, hasPickup = False, rightRange = Just ( 60, 67 ), leftRange = Nothing, longestLeap = 2, notesPerMeasure = 32, closure = 1, crossesSection = False, tiedIn = [], leadsOn = [] } }
+                                    { each | segment = { firstMeasure = each.segment.firstMeasure, lastMeasure = each.segment.lastMeasure, hasPickup = False, rightRange = Just ( 60, 67 ), leftRange = Nothing, longestLeap = 2, notesPerMeasure = 32, asWritten = { longestLeap = 2, notesPerMeasure = 32 }, closure = 1, crossesSection = False, tiedIn = [], leadsOn = [] } }
 
                                 else
                                     each
@@ -138,7 +166,7 @@ suite =
                         |> List.map
                             (\each ->
                                 if each.segment.firstMeasure >= 8 then
-                                    { each | segment = { firstMeasure = each.segment.firstMeasure, lastMeasure = each.segment.lastMeasure, hasPickup = False, rightRange = Just ( 36, 67 ), leftRange = Nothing, longestLeap = 24, notesPerMeasure = 4, closure = 1, crossesSection = False, tiedIn = [], leadsOn = [] } }
+                                    { each | segment = { firstMeasure = each.segment.firstMeasure, lastMeasure = each.segment.lastMeasure, hasPickup = False, rightRange = Just ( 36, 67 ), leftRange = Nothing, longestLeap = 24, notesPerMeasure = 4, asWritten = { longestLeap = 24, notesPerMeasure = 4 }, closure = 1, crossesSection = False, tiedIn = [], leadsOn = [] } }
 
                                 else
                                     each

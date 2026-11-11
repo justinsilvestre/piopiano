@@ -104,7 +104,7 @@ What is worked out from the candidates has a version of its own, in `SightReadin
 -}
 version : Int
 version =
-    17
+    18
 
 
 {-| Every excerpt length, in measures, that any level allows.
@@ -259,13 +259,13 @@ pickupMeasures segment =
 {-| Describes a candidate from its music as written, and then its variants.
 -}
 describe : Frame -> Measured -> MeasureParts -> ( Candidate, MeasureParts )
-describe frame measured measureParts =
+describe frame measured given =
     let
         key =
             Measured.key measured
 
-        segment =
-            Segment.measure frame measureParts key measured
+        ( segment, measureParts ) =
+            Segment.measureAsWritten frame given (Segment.measure frame given key measured)
 
         first =
             List.head measured.opening
