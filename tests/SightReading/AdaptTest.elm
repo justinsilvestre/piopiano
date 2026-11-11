@@ -62,6 +62,16 @@ suite =
             , test "transposes an excerpt whose key is not found only into a signature the level allows in both modes" <|
                 \_ -> Expect.equal [ [ 1 ] ] (Adapt.inNewKeys 2 (candidateIn 0 Nothing) |> List.map targetFifths)
             ]
+        , describe "toLevel, at the Initial level"
+            [ test "keeps a C major excerpt in its key-note position as written" <|
+                \_ -> Expect.equal (Just []) (Adapt.toLevel 0 (withRightRange ( 60, 67 ) (candidateIn 0 (Just Major))) |> Maybe.map .adaptations)
+            , test "transposes a G major excerpt from its key note into C major" <|
+                \_ -> Expect.equal (Just [ 0 ]) (Adapt.toLevel 0 (withRightRange ( 67, 74 ) (candidateIn 1 (Just Major))) |> Maybe.map targetFifths)
+            , test "refuses an excerpt that leaves the key-note position" <|
+                \_ -> Expect.equal Nothing (Adapt.toLevel 0 (withRightRange ( 62, 69 ) (candidateIn 0 (Just Major))))
+            , test "refuses an excerpt whose key is not found" <|
+                \_ -> Expect.equal Nothing (Adapt.toLevel 0 (withRightRange ( 60, 67 ) (candidateIn 0 Nothing)))
+            ]
         , describe "toLevel, at Level 1"
             [ test "refuses music whose grade as a piece is above the level" <|
                 \_ -> Expect.equal Nothing (Adapt.toLevel 1 (withSegmentLeap 24 (candidateIn 0 (Just Major))))

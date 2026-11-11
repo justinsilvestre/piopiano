@@ -213,12 +213,26 @@ fitTests =
                     |> Maybe.map (\candidate -> Analysis.fit { candidate | key = Just (Key.fromSignature Minor 0) })
                     |> Maybe.map .mode
                     |> Expect.equal (Just (Just Minor))
+        , test "takes the ranges only of the hands that play" <|
+            \_ ->
+                firstCandidate fourMeasures
+                    |> Maybe.map (\candidate -> Analysis.fit (withRanges ( 60, 67 ) ( 48, 55 ) { candidate | leftHand = Nothing }) |> .ranges)
+                    |> Expect.equal (Just [ ( 60, 67 ) ])
         , test "takes the most notes struck together by either hand" <|
             \_ ->
                 firstCandidate (List.repeat 4 thirds)
                     |> Maybe.map (Analysis.fit >> .maxNotesPerHand)
                     |> Expect.equal (Just 2)
         ]
+
+
+withRanges : ( Int, Int ) -> ( Int, Int ) -> Analysis.Candidate -> Analysis.Candidate
+withRanges right left candidate =
+    let
+        segment =
+            candidate.segment
+    in
+    { candidate | segment = { segment | rightRange = Just right, leftRange = Just left } }
 
 
 currentTests : Test

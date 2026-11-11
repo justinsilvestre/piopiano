@@ -253,11 +253,11 @@ entries =
            ]
 
 
-{-| The patterns of the first level, which count for Grade 1 in pieces as in sight-reading.
+{-| The patterns of the Initial level and Level 1, which count for Grade 1 in pieces as in sight-reading.
 -}
 asAtLevel : List Entry
 asAtLevel =
-    List.map (\pattern -> { patternId = pattern.id, grade = 1, reason = "" }) (Pattern.forLevel 1)
+    List.map (\pattern -> { patternId = pattern.id, grade = 1, reason = "" }) (Pattern.forLevel 0 ++ Pattern.forLevel 1)
 
 
 playedInFirstPieces : String

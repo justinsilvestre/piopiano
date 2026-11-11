@@ -264,6 +264,16 @@ suite =
                     PieceIndex.encode indexed
                         |> Decode.decodeValue PieceIndex.decoder
                         |> Expect.equal (Ok indexed)
+            , test "give back the Initial level and the last level among an excerpt's levels" <|
+                \_ ->
+                    let
+                        atLevels =
+                            { indexed | excerpts = [ { firstMeasure = 0, lastMeasure = 3, tempoBpm = 100, fits = List.map (\level -> { level = level, adaptations = [], patterns = PatternSet.fromIds basics }) [ 0, 1, 8 ] } ] }
+                    in
+                    PieceIndex.encode atLevels
+                        |> Decode.decodeValue PieceIndex.decoder
+                        |> Result.map (.excerpts >> List.concatMap .fits >> List.map .level)
+                        |> Expect.equal (Ok [ 0, 1, 8 ])
             , test "give no excerpts to an index stored by an earlier version" <|
                 \_ ->
                     Encode.object [ ( "pieceId", Encode.string "piece" ), ( "analyserVersion", Encode.int (PieceIndex.version - 1) ), ( "candidates", Encode.list identity [] ) ]
@@ -274,10 +284,16 @@ suite =
         , describe "excerptDecoder"
             [ test "gives each level of a group of levels its own fit" <|
                 \_ ->
-                    Encode.list Encode.int [ 0, 3, 100, 5, 0, 1, 0 ]
+                    Encode.list Encode.int [ 0, 3, 100, 10, 0, 1, 0 ]
                         |> Decode.decodeValue PieceIndex.excerptDecoder
                         |> Result.map (.fits >> List.map .level)
                         |> Expect.equal (Ok [ 1, 3 ])
+            , test "reads the lowest bit as the Initial level" <|
+                \_ ->
+                    Encode.list Encode.int [ 0, 3, 100, 1, 0, 1, 0 ]
+                        |> Decode.decodeValue PieceIndex.excerptDecoder
+                        |> Result.map (.fits >> List.map .level)
+                        |> Expect.equal (Ok [ 0 ])
             , test "fails for an excerpt without its measures and tempo" <|
                 \_ ->
                     Encode.list Encode.int [ 0, 3 ]

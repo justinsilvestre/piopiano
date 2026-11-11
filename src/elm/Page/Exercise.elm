@@ -21,6 +21,7 @@ import Session exposing (Session)
 import SightReading exposing (SightReading, Sources(..))
 import SightReading.Exercise exposing (Exercise)
 import SightReading.ExerciseAttempt exposing (ExerciseAttempt)
+import SightReading.Level as Level
 import SightReading.Outcome as Outcome
 import SightReading.Placement as Placement exposing (Next(..))
 import SightReading.Request exposing (Request(..))
@@ -84,7 +85,7 @@ init session seed request =
             Random.step (Random.int 0 1000000000) idSeed
 
         empty =
-            { request = request, run = Nothing, upcoming = List.map2 Tuple.pair ids slots, position = 0, total = List.length slots, notice = shortSetNotice session request (List.length slots), checkAttempts = [], verdict = Nothing, countdownOff = False, seed = Random.initialSeed pageSeedStart, placementLevel = Placement.firstLevel, placedAt = Nothing }
+            { request = request, run = Nothing, upcoming = List.map2 Tuple.pair ids slots, position = 0, total = List.length slots, notice = shortSetNotice session request (List.length slots), checkAttempts = [], verdict = Nothing, countdownOff = False, seed = Random.initialSeed pageSeedStart, placementLevel = Level.first, placedAt = Nothing }
 
         ( model, cmd ) =
             case storedRunFor session request of
@@ -118,7 +119,7 @@ slotsFor session request seed =
             Select.levelCheck context seed
 
         Placement ->
-            placementSlot session Placement.firstLevel seed |> Tuple.mapFirst maybeToList
+            placementSlot session Level.first seed |> Tuple.mapFirst maybeToList
 
         _ ->
             ( [], seed )
@@ -373,7 +374,7 @@ onTick session model =
             ( model, Cmd.none )
 
 
-{-| The look phase's countdown can be turned off at Levels 1 and 2.
+{-| The look phase's countdown can be turned off at Level 2 and below.
 -}
 isCountdownOptional : Session -> Bool
 isCountdownOptional session =

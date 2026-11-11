@@ -19,7 +19,7 @@ import SightReading.DetectTiming as DetectTiming
 
 
 {-| A pattern of the catalog. `id` is stable and never renamed once shipped.
-`level` is the level that introduces the pattern, from 1 to 8.
+`level` is the level that introduces the pattern, from 0 for the Initial level to 8.
 `name` and `explanation` are shown to learners.
 `ownJudgment` marks the patterns whose level the app chooses itself rather than taking it from ABRSM's sight-reading parameters.
 -}
@@ -370,21 +370,21 @@ keySignaturePatternIds =
 
 levelOne : List Pattern
 levelOne =
-    [ { id = "key-no-sharps-or-flats", level = 1, kind = Keys, name = "No sharps or flats", explanation = "With no sharps or flats in the key signature, the music is usually in C major or A minor.", ownJudgment = False }
+    [ { id = "key-no-sharps-or-flats", level = 0, kind = Keys, name = "No sharps or flats", explanation = "With no sharps or flats in the key signature, the music is usually in C major or A minor.", ownJudgment = False }
     , { id = "key-one-sharp", level = 1, kind = Keys, name = "One sharp", explanation = "One sharp in the key signature makes every F an F sharp. The music is usually in G major or E minor.", ownJudgment = False }
-    , { id = "key-one-flat", level = 1, kind = Keys, name = "One flat", explanation = "One flat in the key signature makes every B a B flat. The music is usually in F major or D minor.", ownJudgment = False }
-    , { id = "time-4-4", level = 1, kind = TimeAndRhythm, name = "4/4 time", explanation = "Each measure has four quarter-note beats, and the first beat is the strongest.", ownJudgment = False }
+    , { id = "key-one-flat", level = 0, kind = Keys, name = "One flat", explanation = "One flat in the key signature makes every B a B flat. The music is usually in F major or D minor.", ownJudgment = False }
+    , { id = "time-4-4", level = 0, kind = TimeAndRhythm, name = "4/4 time", explanation = "Each measure has four quarter-note beats, and the first beat is the strongest.", ownJudgment = False }
     , { id = "time-3-4", level = 1, kind = TimeAndRhythm, name = "3/4 time", explanation = "Each measure has three quarter-note beats, counted 1 2 3, as in a waltz.", ownJudgment = False }
-    , { id = "time-2-4", level = 1, kind = TimeAndRhythm, name = "2/4 time", explanation = "Each measure has two quarter-note beats, as in a march.", ownJudgment = False }
-    , { id = "half-notes", level = 1, kind = TimeAndRhythm, name = "Half notes", explanation = "A half note is a hollow note with a stem. It lasts two quarter-note beats.", ownJudgment = False }
-    , { id = "quarter-notes", level = 1, kind = TimeAndRhythm, name = "Quarter notes", explanation = "A quarter note is a filled note with a stem. In 2/4, 3/4, and 4/4 it lasts one beat.", ownJudgment = False }
+    , { id = "time-2-4", level = 0, kind = TimeAndRhythm, name = "2/4 time", explanation = "Each measure has two quarter-note beats, as in a march.", ownJudgment = False }
+    , { id = "half-notes", level = 0, kind = TimeAndRhythm, name = "Half notes", explanation = "A half note is a hollow note with a stem. It lasts two quarter-note beats.", ownJudgment = False }
+    , { id = "quarter-notes", level = 0, kind = TimeAndRhythm, name = "Quarter notes", explanation = "A quarter note is a filled note with a stem. In 2/4, 3/4, and 4/4 it lasts one beat.", ownJudgment = False }
     , { id = "dotted-half-notes", level = 1, kind = TimeAndRhythm, name = "Dotted half notes", explanation = "A dot adds half the note's value: a dotted half note lasts three quarter-note beats.", ownJudgment = False }
-    , { id = "eighth-notes", level = 1, kind = TimeAndRhythm, name = "Eighth notes", explanation = "An eighth note lasts half a quarter note. Two eighth notes, often joined by a beam, fill one beat.", ownJudgment = False }
-    , { id = "whole-measure-rests", level = 1, kind = TimeAndRhythm, name = "Whole-measure rests", explanation = "A rest hanging below a staff line keeps that hand silent for the whole measure, whatever the time signature.", ownJudgment = False }
+    , { id = "eighth-notes", level = 0, kind = TimeAndRhythm, name = "Eighth notes in pairs", explanation = "An eighth note lasts half a quarter note. Two eighth notes, often joined by a beam, fill one beat.", ownJudgment = False }
+    , { id = "whole-measure-rests", level = 0, kind = TimeAndRhythm, name = "Whole-measure rests", explanation = "A rest hanging below a staff line keeps that hand silent for the whole measure, whatever the time signature.", ownJudgment = False }
     , { id = "half-rests", level = 1, kind = TimeAndRhythm, name = "Half rests", explanation = "A half rest sits on a staff line and keeps that hand silent for two quarter-note beats.", ownJudgment = False }
     , { id = "quarter-rests", level = 1, kind = TimeAndRhythm, name = "Quarter rests", explanation = "A quarter rest keeps that hand silent for one quarter-note beat. Keep counting through it.", ownJudgment = False }
-    , { id = "accidentals", level = 1, kind = Keys, name = "Accidentals", explanation = "In a minor key, a sharp or natural written before a note often raises the seventh note of the scale, and sometimes the sixth, as G sharp does in A minor. It lasts until the end of the measure.", ownJudgment = False }
-    , { id = "staccato", level = 1, kind = TimeAndRhythm, name = "Staccato", explanation = "A dot above or below a note means staccato: play it short and detached from the next note.", ownJudgment = False }
+    , { id = "accidentals", level = 1, kind = Keys, name = "Accidentals in minor keys", explanation = "In a minor key, a sharp or natural written before a note often raises the seventh note of the scale, and sometimes the sixth, as G sharp does in A minor. It lasts until the end of the measure.", ownJudgment = False }
+    , { id = "staccato", level = 0, kind = TimeAndRhythm, name = "Staccato", explanation = "A dot above or below a note means staccato: play it short and detached from the next note.", ownJudgment = False }
     , { id = "accents", level = 1, kind = TimeAndRhythm, name = "Accents", explanation = "An accent, a sideways V by the note, means play that note louder than the notes around it.", ownJudgment = False }
     ]
 
@@ -394,7 +394,7 @@ levelTwo =
     [ { id = "key-two-sharps", level = 2, kind = Keys, name = "Two sharps", explanation = "Two sharps in the key signature make every F and C sharp. The music is usually in D major or B minor.", ownJudgment = False }
     , { id = "key-two-flats", level = 2, kind = Keys, name = "Two flats", explanation = "Two flats in the key signature make every B and E flat. The music is usually in B-flat major or G minor.", ownJudgment = False }
     , { id = "whole-notes", level = 2, kind = TimeAndRhythm, name = "Whole notes", explanation = "A whole note is a hollow note with no stem. It lasts four quarter-note beats.", ownJudgment = False }
-    , { id = "dotted-quarter-eighth", level = 2, kind = TimeAndRhythm, name = "Dotted quarter notes", explanation = "A dot adds half the note's value: a dotted quarter lasts a quarter and an eighth. The eighth note after it completes the second beat.", ownJudgment = False }
+    , { id = "dotted-quarter-eighth", level = 2, kind = TimeAndRhythm, name = "Dotted quarter and eighth", explanation = "A dot adds half the note's value: a dotted quarter lasts a quarter and an eighth. The eighth note after it completes the second beat.", ownJudgment = False }
     , { id = "ties", level = 2, kind = TimeAndRhythm, name = "Ties", explanation = "A curved line joining two notes of the same pitch is a tie. Play the first note and hold it through the second.", ownJudgment = False }
     , { id = "hands-together", level = 2, kind = Hands, name = "Hands together", explanation = "Both hands play in the same measure. Read the two staves together, beat by beat.", ownJudgment = False }
     ]
@@ -405,12 +405,12 @@ levelThree =
     [ { id = "key-three-sharps", level = 3, kind = Keys, name = "Three sharps", explanation = "Three sharps in the key signature make every F, C, and G sharp. The music is usually in A major or F-sharp minor.", ownJudgment = False }
     , { id = "key-three-flats", level = 3, kind = Keys, name = "Three flats", explanation = "Three flats in the key signature make every B, E, and A flat. The music is usually in E-flat major or C minor.", ownJudgment = False }
     , { id = "time-3-8", level = 3, kind = TimeAndRhythm, name = "3/8 time", explanation = "Each measure has three eighth notes, usually felt as one beat.", ownJudgment = False }
-    , { id = "dotted-eighth-sixteenth", level = 3, kind = TimeAndRhythm, name = "Dotted eighth notes", explanation = "A dotted eighth lasts an eighth and a sixteenth. With the sixteenth note after it, it fills one quarter-note beat unevenly.", ownJudgment = False }
+    , { id = "dotted-eighth-sixteenth", level = 3, kind = TimeAndRhythm, name = "Dotted eighth and sixteenth", explanation = "A dotted eighth lasts an eighth and a sixteenth. With the sixteenth note after it, it fills one quarter-note beat unevenly.", ownJudgment = False }
     , { id = "sixteenth-notes", level = 3, kind = TimeAndRhythm, name = "Sixteenth notes", explanation = "A sixteenth note lasts half an eighth note. Four sixteenth notes fill one quarter-note beat.", ownJudgment = False }
     , { id = "eighth-rests", level = 3, kind = TimeAndRhythm, name = "Eighth rests", explanation = "An eighth rest keeps that hand silent for half a quarter-note beat.", ownJudgment = False }
     , { id = "two-note-chords", level = 3, kind = Chords, name = "Two-note chords", explanation = "Two notes stacked on one stem are played together by one hand.", ownJudgment = False }
-    , { id = "outside-five-finger-position", level = 3, kind = Range, name = "Changing hand position", explanation = "A hand reaches beyond five neighboring keys, so it must stretch or move to a new position.", ownJudgment = True }
-    , { id = "leaps-beyond-a-fifth", level = 3, kind = Range, name = "Leaps", explanation = "A hand jumps more than a fifth from one note to the next. Look ahead to find the new note before you reach it.", ownJudgment = True }
+    , { id = "outside-five-finger-position", level = 3, kind = Range, name = "Leaving five-finger position", explanation = "A hand reaches beyond five neighboring keys, so it must stretch or move to a new position.", ownJudgment = False }
+    , { id = "leaps-beyond-a-fifth", level = 3, kind = Range, name = "Leaps beyond a fifth", explanation = "A hand jumps more than a fifth from one note to the next. Look ahead to find the new note before you reach it.", ownJudgment = True }
     , { id = "leger-lines", level = 3, kind = Range, name = "Leger lines", explanation = "Short lines above or below the staff extend it for notes too high or too low to fit on it. Count the lines from the staff.", ownJudgment = True }
     ]
 
@@ -427,7 +427,7 @@ levelFour =
 
 levelFive : List Pattern
 levelFive =
-    [ { id = "four-part-chords", level = 5, kind = Chords, name = "Four-part chords", explanation = "Four notes sound together, shared between the hands, with at most two in either hand.", ownJudgment = False }
+    [ { id = "four-part-chords", level = 5, kind = Chords, name = "Four-note chords between the hands", explanation = "Four notes sound together, shared between the hands, with at most two in either hand.", ownJudgment = False }
     , { id = "syncopation", level = 5, kind = TimeAndRhythm, name = "Syncopation", explanation = "A note starts off the beat and holds through the next beat, so the accent falls where you do not expect it.", ownJudgment = False }
     , { id = "key-four-sharps", level = 5, kind = Keys, name = "Four sharps", explanation = "Four sharps in the key signature make every F, C, G, and D sharp. The music is usually in E major or C-sharp minor.", ownJudgment = False }
     , { id = "key-four-flats", level = 5, kind = Keys, name = "Four flats", explanation = "Four flats in the key signature make every B, E, A, and D flat. The music is usually in A-flat major or F minor.", ownJudgment = False }
@@ -438,7 +438,7 @@ levelSix : List Pattern
 levelSix =
     [ { id = "triplets", level = 6, kind = TimeAndRhythm, name = "Triplets", explanation = "Three notes marked with a 3 are played in the time of two of the same value.", ownJudgment = False }
     , { id = "clef-changes", level = 6, kind = Range, name = "Clef changes", explanation = "A new clef in the middle of a staff changes which notes its lines and spaces stand for.", ownJudgment = False }
-    , { id = "double-notes", level = 6, kind = Chords, name = "Double notes", explanation = "One hand plays thirds or sixths, two notes at a time, in a quick run. Move the whole hand along and keep the notes together.", ownJudgment = True }
+    , { id = "double-notes", level = 7, kind = Chords, name = "Runs of thirds or sixths", explanation = "One hand plays thirds or sixths, two notes at a time, in a quick run. Move the whole hand along and keep the notes together.", ownJudgment = True }
     , { id = "time-9-8", level = 6, kind = TimeAndRhythm, name = "9/8 time", explanation = "Each measure has nine eighth notes in three groups of three, felt as three beats.", ownJudgment = False }
     , { id = "time-5-8", level = 6, kind = TimeAndRhythm, name = "5/8 time", explanation = "Each measure has five eighth notes, grouped as two and three or as three and two.", ownJudgment = False }
     , { id = "time-5-4", level = 6, kind = TimeAndRhythm, name = "5/4 time", explanation = "Each measure has five quarter-note beats, often felt as three and two.", ownJudgment = False }
@@ -448,7 +448,7 @@ levelSix =
 levelSeven : List Pattern
 levelSeven =
     [ { id = "tempo-changes", level = 7, kind = TimeAndRhythm, name = "Tempo changes", explanation = "A new tempo marking partway through changes the speed of the beat from there on.", ownJudgment = False }
-    , { id = "octave-sign", level = 7, kind = Range, name = "Octave sign", explanation = "An 8va sign above notes means play them an octave higher than written; below, an octave lower.", ownJudgment = False }
+    , { id = "octave-sign", level = 7, kind = Range, name = "Octave signs", explanation = "An 8va sign above notes means play them an octave higher than written; below, an octave lower.", ownJudgment = False }
     , { id = "time-7-8", level = 7, kind = TimeAndRhythm, name = "7/8 time", explanation = "Each measure has seven eighth notes, grouped in twos and threes.", ownJudgment = False }
     , { id = "time-7-4", level = 7, kind = TimeAndRhythm, name = "7/4 time", explanation = "Each measure has seven quarter-note beats, often felt as four and three.", ownJudgment = False }
     ]
