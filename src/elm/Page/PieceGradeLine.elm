@@ -87,6 +87,9 @@ reasonText reason =
         UnusualTimeSignature ->
             Just "an unusual time signature"
 
+        IrregularTuplets ->
+            Just "long runs against the beat"
+
 
 numberOf : List Measure -> Int -> Int
 numberOf measures position =
@@ -100,4 +103,4 @@ aboutLabel =
 
 note : String
 note =
-    "The grade is worked out from the notation: its patterns, keys, time signatures, chords, and leaps, and how many notes it has at the written tempo. It does not take into account fingering, stretch, voicing, pedalling, or how fast the piece is really played."
+    "The grade is worked out from the notation: its patterns, keys, time signatures, chords, leaps, and long runs against the beat, and how many notes it has at the written tempo. It does not take into account fingering, stretch, voicing, pedalling, or how fast the piece is really played."

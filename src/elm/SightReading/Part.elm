@@ -8,6 +8,7 @@ import Score.Hand exposing (Hand(..))
 import Score.KeyFinding as KeyFinding
 import Score.Step exposing (Step)
 import SightReading.Fingerprint as Fingerprint exposing (Print)
+import SightReading.IrregularTuplets as IrregularTuplets
 import SightReading.OctaveShift as OctaveShift exposing (Placement)
 import SightReading.Part.Busiest as Busiest exposing (Busiest)
 import SightReading.Part.Hand as Hand exposing (HandPart)
@@ -17,7 +18,7 @@ import SightReading.Reworking as Reworking exposing (Removals)
 
 {-| `first` and `last` are the measure's first and last steps, and `struck` counts the notes both hands strike.
 `rightTally` and `leftTally` are what finding the key needs from each hand's notes, and `busiest` counts the strikes of both hands together.
-`marksDynamic` tells that a dynamic is marked in the measure.
+`marksDynamic` tells that a dynamic is marked in the measure, and `longestIrregularTuplet` is the most notes in one of its irregular tuplets.
 -}
 type alias Part =
     { first : Step
@@ -33,6 +34,7 @@ type alias Part =
     , removals : Removals
     , placement : Placement
     , marksDynamic : Bool
+    , longestIrregularTuplet : Int
     }
 
 
@@ -58,6 +60,7 @@ partOf steps first last =
     , removals = Reworking.removalsOf steps
     , placement = OctaveShift.placementOf steps
     , marksDynamic = List.any .marksDynamic steps
+    , longestIrregularTuplet = IrregularTuplets.longest steps
     }
 
 

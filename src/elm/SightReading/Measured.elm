@@ -1,4 +1,4 @@
-module SightReading.Measured exposing (HandPatternIds, Measured, add, busiestHalfNote, fingerprint, handFit, handPatternIds, handRun, key, lastStep, longestLeap, mostHeld, ofParts, patternIds, start)
+module SightReading.Measured exposing (HandPatternIds, Measured, add, busiestHalfNote, fingerprint, handFit, handPatternIds, handRun, key, lastStep, longestIrregularTuplet, longestLeap, mostHeld, ofParts, patternIds, start)
 
 {-| The music of a run of measures, as written or as some adaptations leave it, measured by adding up the parts of its measures one by one.
 A run of measures can be measured at any length on the way, so the candidates that begin at one measure share the work of their common measures.
@@ -24,6 +24,7 @@ import SightReading.Reworking as Reworking exposing (Removals)
 what finding the key needs from each hand's notes, the lowest and highest MIDI numbers each hand plays, and how many notes both hands strike.
 `opening` holds the first steps of the first two measures, `last` the last step so far, and `lastMarksDynamic` tells that a dynamic is marked in the last measure.
 `print` is the fingerprint so far with the pitch it measures from, and `removals` and `placement` tell which lighter changes the music could take.
+`irregularTuplet` is the most notes in one irregular tuplet so far.
 -}
 type alias Measured =
     { right : HandFit.Run
@@ -41,6 +42,7 @@ type alias Measured =
     , print : { reference : Maybe Int, hash : Int }
     , removals : Removals
     , placement : Placement
+    , irregularTuplet : Int
     }
 
 
@@ -67,6 +69,7 @@ start =
     , print = { reference = Nothing, hash = 17 }
     , removals = Reworking.combineRemovals []
     , placement = OctaveShift.combine []
+    , irregularTuplet = 0
     }
 
 
@@ -89,6 +92,7 @@ add part measured =
     , print = addPrint part measured.print
     , removals = Reworking.combineRemovals [ measured.removals, part.removals ]
     , placement = OctaveShift.combine [ measured.placement, part.placement ]
+    , irregularTuplet = max measured.irregularTuplet part.longestIrregularTuplet
     }
 
 
@@ -194,6 +198,13 @@ mostHeld hand measured =
 busiestHalfNote : Measured -> Int
 busiestHalfNote measured =
     Busiest.most measured.busiest
+
+
+{-| The most notes in one tuplet whose notes do not divide evenly among the beats it spans, as `SightReading.IrregularTuplets.longest` finds it.
+-}
+longestIrregularTuplet : Measured -> Int
+longestIrregularTuplet =
+    .irregularTuplet
 
 
 {-| The largest move between consecutive chords in either hand.
