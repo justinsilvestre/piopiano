@@ -29,8 +29,8 @@ mostLegerLines =
 
 
 {-| One choice per measure, given the hand that plays the staff and the notes of each of its measures.
-A staff keeps its clef while the notes fit it without an octave sign. Otherwise an octave sign is used when a note would need more than three leger lines,
-and a change of clef only when an octave sign would not do.
+A staff keeps its clef while the notes fit it with at most three leger lines, and otherwise changes clef.
+An octave sign is used only where neither clef would do: an 8va above a treble staff, or an 8vb below a bass staff.
 -}
 forMeasures : Hand -> List (List Pitch) -> List Staffing
 forMeasures hand measures =
@@ -40,7 +40,7 @@ forMeasures hand measures =
                 current =
                     List.head chosen |> Maybe.map .clef |> Maybe.withDefault (usualClef hand)
             in
-            choose ({ clef = current, octaveShift = 0 } :: choices hand) notes :: chosen
+            choose (choices current) notes :: chosen
     in
     List.foldl next [] measures |> List.reverse
 
@@ -55,22 +55,29 @@ usualClef hand =
             Bass
 
 
-{-| The choices in order of preference: the hand's usual clef, then with an octave sign, then the other clef.
+{-| The choices in order of preference: the current clef, the other clef, then each clef with its octave sign.
 -}
-choices : Hand -> List Staffing
-choices hand =
+choices : Clef -> List Staffing
+choices current =
     let
-        usual =
-            usualClef hand
-
         other =
-            if usual == Treble then
+            if current == Treble then
                 Bass
 
             else
                 Treble
     in
-    List.concatMap (\clef -> List.map (Staffing clef) [ 0, 1, -1 ]) [ usual, other ]
+    List.map (\clef -> Staffing clef 0) [ current, other ] ++ List.map withOctaveSign [ current, other ]
+
+
+withOctaveSign : Clef -> Staffing
+withOctaveSign clef =
+    case clef of
+        Treble ->
+            Staffing Treble 1
+
+        Bass ->
+            Staffing Bass -1
 
 
 {-| The first choice under which every note fits, or else the one that needs the fewest leger lines.
