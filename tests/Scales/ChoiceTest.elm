@@ -72,8 +72,10 @@ suite =
                     \_ -> firstOffer [ on 9 Attempt.FromScore scaleC 0.3 ] |> Maybe.map .isNew |> Expect.equal (Just True)
                 ]
             , describe "when the item to introduce was played through from the score today"
-                [ test "still offers it to learn" <|
-                    \_ -> firstOffer [ on 10 Attempt.FromScore scaleC 0.3 ] |> Maybe.map .action |> Expect.equal (Just Learn)
+                [ test "offers it from memory" <|
+                    \_ -> firstOffer [ on 10 Attempt.FromScore scaleC 0.3 ] |> Maybe.map .action |> Expect.equal (Just FromMemory)
+                , test "still marks it as new" <|
+                    \_ -> firstOffer [ on 10 Attempt.FromScore scaleC 0.3 ] |> Maybe.map .isNew |> Expect.equal (Just True)
                 , test "marks it as practiced today" <|
                     \_ -> firstOffer [ on 10 Attempt.FromScore scaleC 0.3 ] |> Maybe.map .practicedToday |> Expect.equal (Just True)
                 ]
@@ -102,11 +104,11 @@ suite =
                 ]
             , test "offers at most three items" <|
                 \_ -> offers (List.concatMap (\item -> playedWell item 8) [ scaleC, scaleD, scaleE, scaleF ]) |> List.length |> Expect.equal 3
-            , test "is not changed by attempts made today, apart from what was practiced today" <|
+            , test "offers the same items in the same order whatever is played today" <|
                 \_ ->
                     offers [ workedOn scaleC 5, workedOn scaleD 10, on 10 Attempt.Practice scaleC 1 ]
-                        |> List.map (\offer -> ( offer.item, offer.action, offer.isNew ))
-                        |> Expect.equal (offers [ workedOn scaleC 5 ] |> List.map (\offer -> ( offer.item, offer.action, offer.isNew )))
+                        |> List.map (\offer -> ( offer.item, offer.isNew ))
+                        |> Expect.equal (offers [ workedOn scaleC 5 ] |> List.map (\offer -> ( offer.item, offer.isNew )))
             ]
         , describe "forHome"
             [ test "offers a new user the first item of the level" <|

@@ -1,7 +1,8 @@
 module Scales.Choice exposing (Action(..), Offer, forHome, forItems, runsFor)
 
 {-| The scales and arpeggios offered for practice on a day, each with what to do with it.
-The offers are worked out from the attempts made before today began, so they stay the same all day.
+Which items are offered, and in what order, is worked out from the attempts made before today began, so the list stays the same all day.
+What to do with each item also takes today's attempts into account.
 -}
 
 import Calendar exposing (dayKey)
@@ -56,7 +57,7 @@ forItems zone now items allAttempts =
 
         offerOf isNew item =
             { item = item
-            , action = actionFor (Item.id item) earlier
+            , action = actionFor (Item.id item) allAttempts
             , isNew = isNew
             , practicedToday = List.any (\attempt -> isToday attempt && attempt.itemId == Item.id item) allAttempts
             }
