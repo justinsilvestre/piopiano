@@ -6,6 +6,7 @@ module Page.ScalesView exposing (view)
 import Html exposing (Html)
 import Html.Attributes as Attr
 import Html.Events as Events
+import Page.ScaleOffers as ScaleOffers
 import Page.Scales exposing (Msg(..))
 import Page.ScalesSummary as Summary
 import Route exposing (Route(..))
@@ -34,7 +35,7 @@ view session badge =
                         [ firstVisit ]
 
                     Just scales ->
-                        [ today session scales
+                        [ practiceNow session scales
                         , level session scales
                         , levelCheck session scales
                         , unjudged scales.level
@@ -48,7 +49,7 @@ firstVisit : Html Msg
 firstVisit =
     Html.section [ Attr.class "settings-group" ]
         [ Html.h2 [] [ Html.text "Scales and arpeggios training" ]
-        , Html.p [] [ Html.text "Scales and arpeggios are played from memory, up and back down, in time with a click. Each day you play a few of them, and the app keeps track of which ones you play well." ]
+        , Html.p [] [ Html.text "Scales and arpeggios are played from memory, up and back down, in time with a click. The app offers you a few of them at a time to choose from. You learn each one from its score first, then play it from memory, and the app keeps track of which ones you play well." ]
         , Html.p [] [ Html.text "Choose a level to start at. You can change it at any time." ]
         , Html.ol [ Attr.class "level-list" ] (List.map levelChoice Level.all)
         ]
@@ -65,27 +66,14 @@ levelChoice n =
 
 
 
--- TODAY
+-- PRACTICE NOW
 
 
-today : Session -> Scales -> Html Msg
-today session scales =
-    let
-        progress =
-            Summary.progress session.zone session.now scales session.data.scaleAttempts
-    in
+practiceNow : Session -> Scales -> Html Msg
+practiceNow session scales =
     Html.section [ Attr.class "settings-group" ]
-        [ Html.h2 [] [ Html.text "Today" ]
-        , if progress.done >= progress.total then
-            Html.p [] [ Html.text "Done for today." ]
-
-          else
-            Html.p [ Attr.class "today-count" ] [ Html.text (String.fromInt progress.done ++ " of " ++ String.fromInt progress.total ++ " done") ]
-        , if progress.done >= progress.total then
-            Html.text ""
-
-          else
-            Html.a [ Attr.class "button button-primary", Attr.href (Route.toPath (ScalesExerciseRoute DailySet)) ] [ Html.text (Summary.startLabel progress) ]
+        [ Html.h2 [] [ Html.text "Practice now" ]
+        , ScaleOffers.view session scales.level
         ]
 
 

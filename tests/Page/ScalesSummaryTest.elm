@@ -37,23 +37,6 @@ suite =
                         |> List.map (Tuple.second >> List.length)
                         |> Expect.equal [ 2 ]
             ]
-        , describe "progressOf"
-            [ test "counts the exercises of the set that are not remaining as done" <|
-                \_ ->
-                    Summary.progressOf [ item C, item D, item E ] [ item E ]
-                        |> Expect.equal { done = 2, total = 3 }
-            , test "counts nothing as done when all remain" <|
-                \_ ->
-                    Summary.progressOf [ item C, item D ] [ item C, item D ]
-                        |> .done
-                        |> Expect.equal 0
-            ]
-        , describe "startLabel"
-            [ test "is Start when nothing is done" <|
-                \_ -> Summary.startLabel { done = 0, total = 3 } |> Expect.equal "Start"
-            , test "is Continue when some are done" <|
-                \_ -> Summary.startLabel { done = 1, total = 3 } |> Expect.equal "Continue"
-            ]
         , describe "levelHeading"
             [ test "names the first level Initial level" <|
                 \_ -> Summary.levelHeading 0 |> Expect.equal "Initial level"
