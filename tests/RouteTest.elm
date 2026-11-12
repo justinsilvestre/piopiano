@@ -122,8 +122,6 @@ suite =
         , describe "when reading a scales path"
             [ test "reads the scales home" <|
                 \_ -> routeOf "/scales" |> Expect.equal (Just ScalesRoute)
-            , test "reads today's scales set" <|
-                \_ -> routeOf "/scales/daily" |> Expect.equal (Just (ScalesExerciseRoute DailySet))
             , test "reads the scales level check" <|
                 \_ -> routeOf "/scales/check" |> Expect.equal (Just (ScalesExerciseRoute LevelCheck))
             , test "reads an item to play from memory" <|
@@ -138,8 +136,6 @@ suite =
         , describe "when building a path"
             [ test "leads back to the scales home" <|
                 \_ -> roundTrip ScalesRoute |> Expect.equal (Just ScalesRoute)
-            , test "leads back to today's scales set" <|
-                \_ -> roundTrip (ScalesExerciseRoute DailySet) |> Expect.equal (Just (ScalesExerciseRoute DailySet))
             , test "leads back to the scales level check" <|
                 \_ -> roundTrip (ScalesExerciseRoute LevelCheck) |> Expect.equal (Just (ScalesExerciseRoute LevelCheck))
             , test "leads back to an item to play, whatever characters its id holds" <|

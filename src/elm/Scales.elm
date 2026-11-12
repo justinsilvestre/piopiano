@@ -10,7 +10,7 @@ import Time
 
 
 {-| `levelSetAt` is when the level was last chosen or changed, which decides which record wins when bundles are merged.
-`dailyGoal` is how many exercises a daily scales set holds.
+`dailyGoal` is no longer used, and is kept only so that stored records stay valid.
 -}
 type alias Scales =
     { level : Int

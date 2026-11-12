@@ -52,9 +52,6 @@ type alias Done =
 attemptKind : Request -> Kind
 attemptKind request =
     case request of
-        Request.DailySet ->
-            Daily
-
         Request.LevelCheck ->
             LevelCheck
 

@@ -119,11 +119,9 @@ suite =
     describe "Page.ScalesExercise"
         [ describe "forItems"
             [ test "starts with the first item" <|
-                \_ -> ScalesExercise.forItems DailySet 2 [ cMajor, gMajor ] |> .run |> Maybe.map .item |> Expect.equal (Just cMajor)
+                \_ -> ScalesExercise.forItems (PlayItem "item") 2 [ cMajor, gMajor ] |> .run |> Maybe.map .item |> Expect.equal (Just cMajor)
             , test "has no run when there is nothing to play" <|
-                \_ -> ScalesExercise.forItems DailySet 2 [] |> .run |> Expect.equal Nothing
-            , test "plays the daily set's items as daily attempts" <|
-                \_ -> ScalesExercise.forItems DailySet 2 [ cMajor ] |> .run |> Maybe.map .kind |> Expect.equal (Just Attempt.Daily)
+                \_ -> ScalesExercise.forItems (PlayItem "item") 2 [] |> .run |> Expect.equal Nothing
             , test "plays a level check's items as level check attempts" <|
                 \_ -> ScalesExercise.forItems LevelCheck 2 [ cMajor ] |> .run |> Maybe.map .kind |> Expect.equal (Just Attempt.LevelCheck)
             , test "plays one item on its own as played again" <|
@@ -131,23 +129,23 @@ suite =
             ]
         , describe "onPlaybackEnded"
             [ test "records one attempt" <|
-                \_ -> ScalesExercise.forItems DailySet 2 [ cMajor ] |> playedWithEffects |> Tuple.second |> effectNames |> Expect.equal [ "RecordScaleAttempt" ]
+                \_ -> ScalesExercise.forItems (PlayItem "item") 2 [ cMajor ] |> playedWithEffects |> Tuple.second |> effectNames |> Expect.equal [ "RecordScaleAttempt" ]
             , test "shows the result" <|
-                \_ -> ScalesExercise.forItems DailySet 2 [ cMajor ] |> played |> isFinished |> Expect.equal True
+                \_ -> ScalesExercise.forItems (PlayItem "item") 2 [ cMajor ] |> played |> isFinished |> Expect.equal True
             ]
         , describe "update"
-            [ describe "when Next is pressed in a set"
+            [ describe "when Next is pressed with more items to play"
                 [ test "goes on to the next item" <|
-                    \_ -> ScalesExercise.forItems DailySet 2 [ cMajor, gMajor ] |> played |> next |> Tuple.first |> .run |> Maybe.map .item |> Expect.equal (Just gMajor)
+                    \_ -> ScalesExercise.forItems (PlayItem "item") 2 [ cMajor, gMajor ] |> played |> next |> Tuple.first |> .run |> Maybe.map .item |> Expect.equal (Just gMajor)
                 , test "counts the next item's position" <|
-                    \_ -> ScalesExercise.forItems DailySet 2 [ cMajor, gMajor ] |> played |> next |> Tuple.first |> .position |> Expect.equal 2
+                    \_ -> ScalesExercise.forItems (PlayItem "item") 2 [ cMajor, gMajor ] |> played |> next |> Tuple.first |> .position |> Expect.equal 2
                 , test "leaves the screen after the last item" <|
-                    \_ -> ScalesExercise.forItems DailySet 2 [ cMajor ] |> played |> next |> Tuple.second |> effectNames |> Expect.equal [ "Finished" ]
+                    \_ -> ScalesExercise.forItems (PlayItem "item") 2 [ cMajor ] |> played |> next |> Tuple.second |> effectNames |> Expect.equal [ "Finished" ]
                 ]
             , describe "when Again is pressed"
                 [ test "plays the item again as played again" <|
                     \_ ->
-                        ScalesExercise.forItems DailySet 2 [ cMajor ]
+                        ScalesExercise.forItems (PlayItem "item") 2 [ cMajor ]
                             |> played
                             |> ScalesExercise.update session AgainPressed
                             |> (\( model, _, _ ) -> model.run |> Maybe.map .kind)
@@ -168,7 +166,7 @@ suite =
                 ]
             , test "asks to open the item with its score" <|
                 \_ ->
-                    ScalesExercise.forItems DailySet 2 [ cMajor ]
+                    ScalesExercise.forItems (PlayItem "item") 2 [ cMajor ]
                         |> ScalesExercise.update session (OpenItemPressed "item")
                         |> (\( _, _, effects ) -> effectNames effects)
                         |> Expect.equal [ "OpenItem" ]

@@ -58,9 +58,6 @@ emptyMessage session request =
         ( Nothing, _ ) ->
             "Choose a scales level first."
 
-        ( Just _, DailySet ) ->
-            "Today's scales set is done."
-
         ( Just _, LevelCheck ) ->
             "This level has nothing to check."
 
@@ -136,9 +133,6 @@ runPrefix request =
 requestText : Request -> String
 requestText request =
     case request of
-        DailySet ->
-            "Today's scales"
-
         LevelCheck ->
             "Scales level check"
 
@@ -443,7 +437,7 @@ verdictView session verdict =
 
          else
             [ Html.h1 [] [ Html.text "Scales level check not passed yet" ]
-            , Html.p [] [ Html.text "Keep playing your daily scales, and take the check again once every scale and arpeggio of your level is played well again." ]
+            , Html.p [] [ Html.text "Practice these from Home or the scales page, and take the check again once every scale and arpeggio of your level is played well again." ]
             , if List.isEmpty verdict.fellShort then
                 Html.text ""
 

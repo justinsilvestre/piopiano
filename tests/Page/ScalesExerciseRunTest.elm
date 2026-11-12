@@ -10,7 +10,7 @@ import Test exposing (Test, describe, test)
 
 rendering : Run
 rendering =
-    ScalesExerciseRun.fresh 0 Daily cMajor
+    ScalesExerciseRun.fresh 0 Practice cMajor
 
 
 ready : Run
@@ -75,9 +75,7 @@ suite =
                 \_ -> (ScalesExerciseRun.again finished).steps |> Expect.equal steps
             ]
         , describe "attemptKind"
-            [ test "is daily in the daily set" <|
-                \_ -> ScalesExerciseRun.attemptKind Request.DailySet |> Expect.equal Daily
-            , test "is a level check in a level check" <|
+            [ test "is a level check in a level check" <|
                 \_ -> ScalesExerciseRun.attemptKind Request.LevelCheck |> Expect.equal LevelCheck
             , test "is again for one item played on its own" <|
                 \_ -> ScalesExerciseRun.attemptKind (Request.PlayItem "item") |> Expect.equal Again
@@ -86,7 +84,7 @@ suite =
             ]
         , describe "finish"
             [ test "records the run's kind" <|
-                \_ -> attemptKindOf playing |> Expect.equal (Just Daily)
+                \_ -> attemptKindOf playing |> Expect.equal (Just Practice)
             , test "records a replay after the score was shown as played again" <|
                 \_ ->
                     ScalesExerciseRun.again finished

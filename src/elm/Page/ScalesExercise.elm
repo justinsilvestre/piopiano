@@ -17,7 +17,6 @@ import Scales exposing (Scales)
 import Scales.Attempt exposing (Attempt)
 import Scales.Check as Check
 import Scales.Choice as Choice
-import Scales.DailySet as DailySet
 import Scales.Item exposing (Item)
 import Scales.Level as Level
 import Scales.Request exposing (Request(..))
@@ -29,7 +28,7 @@ import Session exposing (Session)
 import Time
 
 
-{-| `position` is the number of the item or run being played within the request, out of `total`; a daily set counts the items already played today.
+{-| `position` is the number of the item or run being played within the request, out of `total`.
 `checkAttempts` are the attempts of a level check so far, and `verdict` its result once every item is played.
 -}
 type alias Model =
@@ -80,7 +79,7 @@ init session seed request =
                 ( items, leftSeed ) =
                     itemsFor session scales seed request
             in
-            ( forItems request scales.level items |> countingDoneToday session scales, Cmd.none, leftSeed )
+            ( forItems request scales.level items, Cmd.none, leftSeed )
 
         Nothing ->
             ( forItems request 0 [], Cmd.none, seed )
@@ -89,9 +88,6 @@ init session seed request =
 itemsFor : Session -> Scales -> Random.Seed -> Request -> ( List Item, Random.Seed )
 itemsFor session scales seed request =
     case request of
-        DailySet ->
-            ( DailySet.remaining session.zone session.now scales session.data.scaleAttempts, seed )
-
         LevelCheck ->
             Check.choose seed (Requirements.forLevel scales.level)
 
@@ -115,21 +111,6 @@ forItems request level items =
             { request = request, run = Nothing, upcoming = items, level = level, position = 0, total = List.length items, notice = Nothing, checkAttempts = [], verdict = Nothing }
     in
     startNext empty
-
-
-{-| Counts the items of today's set already played, so that the position reads as part of the whole set.
--}
-countingDoneToday : Session -> Scales -> Model -> Model
-countingDoneToday session scales model =
-    if model.request == DailySet then
-        let
-            done =
-                List.length (DailySet.forToday session.zone session.now scales session.data.scaleAttempts) - model.total
-        in
-        { model | position = model.position + done, total = model.total + done }
-
-    else
-        model
 
 
 startNext : Model -> Model

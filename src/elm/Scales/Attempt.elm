@@ -1,7 +1,7 @@
 module Scales.Attempt exposing (Attempt, Kind(..), decoder, encode)
 
 {-| One run of a scale or arpeggio, played from memory or, for `FromScore`, from its score.
-Standing, today's set, and level-check verdicts are worked out from these records.
+Standing, the offers of the day, and level-check verdicts are worked out from these records.
 `timing` is `Nothing` when no note was played correctly, since there is then nothing to time.
 `level` is the scales level the attempt was played at, and `tempoBpm` the beats per minute of the click.
 -}
@@ -25,7 +25,7 @@ type alias Attempt =
     }
 
 
-{-| Why the item was played: as part of a daily set, again after its score was shown, in a level check, in a practice sitting of the one item, or through to the end from its score.
+{-| Why the item was played: as part of a daily set, which only older records hold, again after its score was shown, in a level check, in a practice sitting of the one item, or through to the end from its score.
 -}
 type Kind
     = Daily
