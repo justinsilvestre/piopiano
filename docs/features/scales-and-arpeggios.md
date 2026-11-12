@@ -35,7 +35,7 @@ A user,
   - [x] can play it again, or open it with its score to practice it.
 - when fewer than two of their level's scales and arpeggios are being worked on,
   - [x] finds the next one of the level in the next set.
-- when they have played a scale or arpeggio from memory five times and got its notes mostly right in at least three of them, including a recent one,
+- when they have got the notes of a scale or arpeggio mostly right in three of their last five attempts from memory, including a recent one,
   - [x] sees it marked as played well.
 - when they play it poorly after it was marked as played well,
   - [x] sees it go back to being worked on.
