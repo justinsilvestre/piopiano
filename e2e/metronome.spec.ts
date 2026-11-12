@@ -1,4 +1,5 @@
 import path from "node:path";
+import { startMode } from "./piece-page";
 import { expect, type Page, test } from "./without-built-ins";
 
 const fixture = path.join(
@@ -21,7 +22,7 @@ function countClicks() {
 const clicks = (page: Page) =>
   page.evaluate(() => (window as unknown as { clicks: number }).clicks);
 
-async function practiceWithMetronome(page: Page) {
+async function learnWithMetronome(page: Page) {
   await page.addInitScript(countClicks);
   await page.goto("/");
   const chooser = page.waitForEvent("filechooser");
@@ -29,20 +30,20 @@ async function practiceWithMetronome(page: Page) {
   await (await chooser).setFiles(fixture);
   await page.getByRole("link", { name: /Little Study/ }).click();
   await page.getByRole("button", { name: "Metronome" }).click();
-  await page.getByRole("button", { name: "Practice", exact: true }).click();
+  await startMode(page, "Learn");
 }
 
-test("practicing with the metronome on clicks while waiting for notes", async ({
+test("learning with the metronome on clicks while waiting for notes", async ({
   page,
 }) => {
-  await practiceWithMetronome(page);
+  await learnWithMetronome(page);
   await expect.poll(() => clicks(page)).toBeGreaterThan(2);
 });
 
-test("turning the metronome off while practicing stops the clicks", async ({
+test("turning the metronome off while learning stops the clicks", async ({
   page,
 }) => {
-  await practiceWithMetronome(page);
+  await learnWithMetronome(page);
   await expect.poll(() => clicks(page)).toBeGreaterThan(0);
   await page.getByRole("button", { name: "Metronome" }).click();
   const afterOff = (await clicks(page)) + 1;

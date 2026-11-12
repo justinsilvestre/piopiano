@@ -12,11 +12,11 @@ import Page.Piece as Piece exposing (Menu(..), Model, Msg(..), Origin(..), Score
 import Page.PieceGradeLine as PieceGradeLine
 import Page.PieceKeys as PieceKeys
 import Page.PieceSections as PieceSections
-import Score.Key as Key
 import Score.Measure exposing (Measure)
 import Session exposing (Session)
 import Ui.Aria as Aria
 import Ui.InstrumentBadge as InstrumentBadge
+import Ui.KeyLabel as KeyLabel
 import Ui.KeyPicker as KeyPicker
 import Ui.Pointer as Pointer
 
@@ -93,8 +93,8 @@ byline session model =
 
               else
                 Just (Html.span [ Attr.class "piece-byline-item piece-composer" ] [ Html.text model.piece.composer ])
-            , Key.shown model.piece.chosenKey (PieceKeys.ofPiece model.keys)
-                |> Maybe.map (\key -> factButton model "piece-byline-item piece-fact piece-key" (Key.name key ++ chosenMark model))
+            , KeyLabel.keyName model.piece.chosenKey (PieceKeys.ofPiece model.keys)
+                |> Maybe.map (\name -> Html.span [ Attr.class "piece-byline-item" ] [ factButton model "piece-fact piece-key" (name ++ chosenMark model) ])
             , PieceGradeLine.label session model.piece.id
                 |> Maybe.map (\grade -> Html.span [ Attr.class "piece-byline-item piece-fact piece-grade" ] [ factButton model "piece-fact-value" grade ])
             ]
@@ -135,7 +135,7 @@ factButton model className label =
 keyLine : Model -> Html Msg
 keyLine model =
     Html.div [ Attr.class "piece-key-line" ]
-        (Html.b [] [ Html.text (Key.shown model.piece.chosenKey (PieceKeys.ofPiece model.keys) |> Maybe.map Key.name |> Maybe.withDefault "No key") ]
+        (Html.b [] [ Html.text (KeyLabel.keyName model.piece.chosenKey (PieceKeys.ofPiece model.keys) |> Maybe.withDefault "No key") ]
             :: (if not (isLoaded model.score) then
                     []
 

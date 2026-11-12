@@ -1,4 +1,5 @@
 import path from "node:path";
+import { openSectionDetails } from "./piece-page";
 import { expect, test } from "./without-built-ins";
 
 const fixture = path.join(
@@ -15,7 +16,7 @@ test("dividing the whole piece creates a section for each part", async ({
   await page.getByRole("button", { name: "Add your first piece" }).click();
   await (await chooser).setFiles(fixture);
   await page.getByRole("link", { name: /Chord Study/ }).click();
-  await page.getByRole("button", { name: /Section/ }).click();
+  await openSectionDetails(page, "Whole piece");
   await page.getByRole("button", { name: "Divide" }).click();
   await page.getByRole("button", { name: "Measure 9", exact: true }).click();
   await page.getByRole("button", { name: "Measure 17", exact: true }).click();
@@ -33,14 +34,15 @@ test("tapping a measure outside the selected section offers to switch to a secti
   await page.getByRole("button", { name: "Add your first piece" }).click();
   await (await chooser).setFiles(fixture);
   await page.getByRole("link", { name: /Chord Study/ }).click();
-  await page.getByRole("button", { name: /Section/ }).click();
+  await openSectionDetails(page, "Whole piece");
   await page.getByRole("button", { name: "Divide" }).click();
   await page.getByRole("button", { name: "Measure 9", exact: true }).click();
   await page.getByRole("button", { name: "Create sections" }).click();
   await page.getByRole("button", { name: /^Measures 1–8/ }).click();
   await page.getByRole("button", { name: "Measure 12", exact: true }).click();
-  await page.getByRole("button", { name: /^Measures 9–24 ·/ }).click();
-  await expect(page.locator(".sections-button-name")).toHaveText(
-    "Measures 9–24",
-  );
+  await page
+    .getByRole("dialog", { name: "Switch section" })
+    .getByRole("button", { name: /^Measures 9–24/ })
+    .click();
+  await expect(page.locator(".section-bar-name")).toHaveText("Measures 9–24");
 });

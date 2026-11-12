@@ -1,3 +1,4 @@
+import { chooseMode, startMode } from "./piece-page";
 import { expect, type Page, test } from "./without-built-ins";
 
 /** The items of the Initial scales level, in the order the level lists them. */
@@ -275,23 +276,23 @@ test.describe("a scale opened with its score", () => {
     await expect(page.getByRole("group", { name: "Hands" })).toHaveCount(0);
   });
 
-  test("is practiced with the keyboard without storing anything", async ({
+  test("is learned with the keyboard without storing anything", async ({
     page,
   }) => {
     await startWith(page, 0);
     await page
       .getByRole("link", { name: /^C major scale, right hand, one octave/ })
       .click();
-    await page.getByRole("button", { name: "Practice", exact: true }).click();
+    await startMode(page, "Learn");
     await expect(page.getByText("Play: C4")).toBeVisible();
     await playScale(
       page,
       [60, 62, 64, 65, 67, 69, 71, 72, 71, 69, 67, 65, 64, 62, 60],
     );
     await expect(
-      page.getByRole("dialog", { name: "Practice summary" }),
-    ).toContainText("Practicing from the score is not recorded.");
-    await page.getByRole("button", { name: "Done" }).click();
+      page.getByRole("dialog", { name: "Learn summary" }),
+    ).toContainText("Runs on scales and arpeggios here are not recorded.");
+    await page.getByRole("button", { name: "Back to score" }).click();
     expect(
       await storedCounts(page, [
         "pieces",
@@ -302,16 +303,17 @@ test.describe("a scale opened with its score", () => {
     ).toEqual({ pieces: 0, attempts: 0, sections: 0, scaleAttempts: 0 });
   });
 
-  test("is played in Play mode without storing anything", async ({ page }) => {
+  test("is performed without storing anything", async ({ page }) => {
     await startWith(page, 0);
     await page
       .getByRole("link", { name: /^C major arpeggio, right hand/ })
       .click();
-    await startAndPlayInTime(page, "Play");
+    await chooseMode(page, "Perform");
+    await startAndPlayInTime(page, "Start");
     await expect(
-      page.getByRole("dialog", { name: "Play summary" }),
+      page.getByRole("dialog", { name: "Perform summary" }),
     ).toBeVisible({ timeout: 15000 });
-    await page.getByRole("button", { name: "Done" }).click();
+    await page.getByRole("button", { name: "Back to score" }).click();
     expect(
       await storedCounts(page, [
         "pieces",

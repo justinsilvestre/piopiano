@@ -131,7 +131,7 @@ target score =
 learnBreakdown : Engine.Summary -> Int -> String
 learnBreakdown summary durationMs =
     String.join " · "
-        [ "Notes " ++ Format.percent summary.accuracy
+        [ "Notes " ++ Score.percentLabel summary.accuracy
         , "Wrong notes " ++ String.fromInt summary.wrongCount
         , Format.duration durationMs
         , Hand.handsLabel summary.hands
@@ -141,8 +141,8 @@ learnBreakdown summary durationMs =
 performBreakdown : Model -> PlayEngine.Summary -> Int -> String
 performBreakdown model summary durationMs =
     String.join " · "
-        [ "Notes " ++ Format.percent summary.notes
-        , "In time " ++ Format.percentOrDash summary.timing
+        [ "Notes " ++ Score.percentLabel summary.notes
+        , "In time " ++ (summary.timing |> Maybe.map Score.percentLabel |> Maybe.withDefault "–")
         , "Wrong notes " ++ String.fromInt summary.wrongCount
         , Format.duration durationMs
         , Hand.handsLabel summary.hands

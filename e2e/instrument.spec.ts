@@ -1,4 +1,5 @@
 import path from "node:path";
+import { startMode } from "./piece-page";
 import { expect, type Page, test } from "./without-built-ins";
 
 const fixture = path.join(
@@ -133,7 +134,7 @@ test("the instrument menu stays open after a click on its text", async ({
   await expect(page.locator(".instrument-menu")).toHaveCount(1);
 });
 
-test("the notes the user plays while practicing sound on the chosen MIDI output", async ({
+test("the notes the user plays while learning sound on the chosen MIDI output", async ({
   page,
 }) => {
   await fakeMidi(page, ["Stage Piano"]);
@@ -146,7 +147,7 @@ test("the notes the user plays while practicing sound on the chosen MIDI output"
   await page.getByLabel("Sound the notes I play while practicing").check();
   await page.getByRole("link", { name: "← Library" }).click();
   await page.getByRole("link", { name: /Little Study/ }).click();
-  await page.getByRole("button", { name: "Practice", exact: true }).click();
+  await startMode(page, "Learn");
   await page.evaluate(() => window.piopiano.noteOn(60));
 
   await expect.poll(() => notesSent(page)).toContain(60);

@@ -115,7 +115,7 @@ test("a piece opened from a collection joins the user's pieces in the library, w
     .click();
   await page.getByRole("link", { name: new RegExp(minuet) }).click();
   await expect(page.getByRole("heading", { name: minuet })).toBeVisible();
-  await page.getByRole("link", { name: "← Library" }).click();
+  await page.getByRole("link", { name: "‹ Library" }).click();
   await expect(
     page.getByRole("list", { name: "Your pieces" }).getByRole("listitem"),
   ).toContainText([/Built in · Bach: Notebook for Anna Magdalena Bach/]);
@@ -230,6 +230,7 @@ test("a built-in piece opens, renders, and names its edition's source and licens
   await expect(page.locator("score-sheet svg").first()).toBeVisible({
     timeout: 20000,
   });
+  await page.getByRole("button", { name: "About this piece" }).click();
   await expect(
     page.getByRole("link", { name: "Source of this edition" }),
   ).toHaveAttribute("href", /musetrainer/);

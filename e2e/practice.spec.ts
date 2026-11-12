@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { openSectionDetails, openSectionMenu, startMode } from "./piece-page";
 import { expect, type Page, test } from "./without-built-ins";
 
 const fixture = path.join(
@@ -67,13 +68,13 @@ test("the library survives a reload", async ({ page }) => {
   await expect(page.getByText("Little Study")).toBeVisible();
 });
 
-test("practicing a piece with simulated MIDI records an attempt", async ({
+test("learning a piece with simulated MIDI records an attempt", async ({
   page,
 }) => {
   await addLittleStudy(page);
   await page.getByRole("link", { name: /Little Study/ }).click();
-  await expect(page.getByText("Measures 1–3")).toBeVisible();
-  await page.getByRole("button", { name: "Practice", exact: true }).click();
+  await expect(page.getByText("m. 1–3")).toBeVisible();
+  await startMode(page, "Learn");
   await expect(page.getByText("Play: C3 C4")).toBeVisible();
 
   await play(page, 61);
@@ -82,14 +83,17 @@ test("practicing a piece with simulated MIDI records an attempt", async ({
   for (const chord of bothHands)
     for (const midi of chord) await play(page, midi);
 
+  const summary = page.getByRole("dialog", { name: "Learn summary" });
   await expect(
-    page.getByRole("dialog", { name: "Practice summary" }),
+    summary.getByRole("img", { name: "Learn: 91%, Silver" }),
   ).toBeVisible();
-  await expect(page.getByRole("dialog").getByText("92%")).toBeVisible();
-  await page.getByRole("button", { name: "Done" }).click();
-  await page.getByRole("button", { name: /Section/ }).click();
-  await expect(page.getByText("Competent").first()).toBeVisible();
-  await page.getByRole("button", { name: "History" }).first().click();
+  await page.getByRole("button", { name: "Back to score" }).click();
+  await openSectionDetails(page, "Whole piece");
+  await expect(
+    page
+      .getByRole("region", { name: "Details of Whole piece" })
+      .getByRole("img", { name: "Learn: 91%, Silver" }),
+  ).toBeVisible();
   await expect(page.getByRole("cell", { name: "Both hands" })).toBeVisible();
 });
 
@@ -98,7 +102,7 @@ test("a chord held correctly by one hand is not shown as wrong on the other hand
 }) => {
   await addLittleStudy(page);
   await page.getByRole("link", { name: /Little Study/ }).click();
-  await page.getByRole("button", { name: "Practice", exact: true }).click();
+  await startMode(page, "Learn");
   await expect(page.getByText("Play: C3 C4")).toBeVisible();
 
   await page.evaluate((note) => window.piopiano.noteOn(note), 60);
@@ -114,7 +118,7 @@ test("a key held down while the rest of the chord comes late still counts", asyn
 }) => {
   await addLittleStudy(page);
   await page.getByRole("link", { name: /Little Study/ }).click();
-  await page.getByRole("button", { name: "Practice", exact: true }).click();
+  await startMode(page, "Learn");
   await expect(page.getByText("Play: C3 C4")).toBeVisible();
 
   await page.evaluate((note) => window.piopiano.noteOn(note), 48);
@@ -129,7 +133,7 @@ test("striking a held chord again while the other hand goes on is not a wrong no
 }) => {
   await addPiece(page, chordStudy, "Chord Study");
   await page.getByRole("link", { name: /Chord Study/ }).click();
-  await page.getByRole("button", { name: "Practice", exact: true }).click();
+  await startMode(page, "Learn");
   await expect(page.getByText("Play: C3 C4 E4 G4")).toBeVisible();
 
   for (const midi of [60, 64, 67, 48]) await play(page, midi);
@@ -163,7 +167,7 @@ test("exporting produces a bundle with the library", async ({ page }) => {
   expect(bundle.pieces[0].title).toBe("Little Study");
 });
 
-test("practicing a section inside a repeat needs a single pass", async ({
+test("learning a section inside a repeat needs a single pass", async ({
   page,
 }) => {
   const repeatStudy = path.join(
@@ -173,17 +177,17 @@ test("practicing a section inside a repeat needs a single pass", async ({
   );
   await addPiece(page, repeatStudy, "Repeat Study");
   await page.getByRole("link", { name: /Repeat Study/ }).click();
-  await page.getByRole("button", { name: /Section/ }).click();
+  await openSectionMenu(page);
   await page.getByRole("button", { name: "Select measures" }).click();
   await page.getByRole("button", { name: "Measure 3", exact: true }).click();
   await page.getByRole("button", { name: "Measure 4", exact: true }).click();
-  await page.getByRole("button", { name: "Practice", exact: true }).click();
+  await startMode(page, "Learn");
   await expect(page.getByText("Play: E4")).toBeVisible();
 
   await play(page, 64);
   await play(page, 65);
 
   await expect(
-    page.getByRole("dialog", { name: "Practice summary" }),
+    page.getByRole("dialog", { name: "Learn summary" }),
   ).toBeVisible();
 });

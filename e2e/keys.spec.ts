@@ -1,4 +1,5 @@
 import path from "node:path";
+import { openSectionMenu } from "./piece-page";
 import { expect, type Page, test } from "./without-built-ins";
 
 const fixture = path.join(
@@ -8,7 +9,7 @@ const fixture = path.join(
 );
 
 function openingRow(page: Page) {
-  return page.locator(".section-row").filter({ hasText: "Opening" });
+  return page.locator(".outline-row").filter({ hasText: "Opening" });
 }
 
 async function openChordStudy(page: Page) {
@@ -23,14 +24,14 @@ test("a key chosen for a section is shown and kept after reloading", async ({
   page,
 }) => {
   await openChordStudy(page);
-  await page.getByRole("button", { name: /Section/ }).click();
+  await openSectionMenu(page);
   await page.getByRole("button", { name: "New section" }).click();
   await page.getByLabel("Name").fill("Opening");
   await page.getByRole("combobox", { name: "Key" }).selectOption("D major");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(openingRow(page)).toContainText("D major (your choice)");
   await page.reload();
-  await page.getByRole("button", { name: /Section/ }).click();
+  await openSectionMenu(page);
   await expect(openingRow(page)).toContainText("D major (your choice)");
 });
 
@@ -38,6 +39,7 @@ test("a choice of no key for the piece is shown as the user's choice", async ({
   page,
 }) => {
   await openChordStudy(page);
+  await page.getByRole("button", { name: "About this piece" }).click();
   await page.getByRole("button", { name: "Change key" }).click();
   await page
     .getByRole("combobox", { name: "Key of the piece" })
@@ -47,15 +49,15 @@ test("a choice of no key for the piece is shown as the user's choice", async ({
   );
 });
 
-test("a section in another key is set apart in the toolbar", async ({
+test("a section in another key is set apart in the section bar", async ({
   page,
 }) => {
   await openChordStudy(page);
-  await page.getByRole("button", { name: /Section/ }).click();
+  await openSectionMenu(page);
   await page.getByRole("button", { name: "New section" }).click();
   await page.getByLabel("Name").fill("Opening");
   await page.getByRole("combobox", { name: "Key" }).selectOption("D major");
   await page.getByRole("button", { name: "Save" }).click();
-  await openingRow(page).locator(".section-select").click();
-  await expect(page.locator(".sections-button")).toContainText("Key change");
+  await openingRow(page).locator(".outline-select").click();
+  await expect(page.locator(".section-bar-button")).toContainText("Key change");
 });
