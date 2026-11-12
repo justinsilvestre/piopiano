@@ -221,6 +221,7 @@ subscriptions model =
         [ Ports.receive (Decode.decodeValue Incoming.decoder >> BridgeEvent)
         , Time.every 1000 Tick
         , model.piece |> Maybe.map (Page.Piece.subscriptions >> Sub.map PieceMsg) |> Maybe.withDefault Sub.none
+        , Page.Library.subscriptions model.library |> Sub.map LibraryMsg
         , if model.instrumentBadge.open then
             Sub.batch
                 [ Browser.Events.onMouseDown (Outside.whenOutside "target" InstrumentBadge.elementId BadgeDismissed)
@@ -306,7 +307,7 @@ updateWithoutExpiry msg model =
         LibraryMsg libraryMsg ->
             let
                 ( library, cmd, effects ) =
-                    Page.Library.update libraryMsg model.library
+                    Page.Library.update model.libraryQuery libraryMsg model.library
             in
             List.foldl applyLibraryEffect ( { model | library = library }, Cmd.map LibraryMsg cmd ) effects
 

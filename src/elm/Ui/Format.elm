@@ -1,8 +1,9 @@
-module Ui.Format exposing (date, duration, percent, percentOrDash, quantity)
+module Ui.Format exposing (date, duration, percent, percentOrDash, quantity, shortDay)
 
 {-| Short human-readable forms of numbers and times.
 -}
 
+import Calendar
 import Time
 
 
@@ -53,6 +54,75 @@ date zone time =
         ++ String.padLeft 2 '0' (String.fromInt (monthNumber (Time.toMonth zone time)))
         ++ "-"
         ++ String.padLeft 2 '0' (String.fromInt (Time.toDay zone time))
+
+
+{-| The day of a moment as seen from now: "Today", "Yesterday", or a date such as "Nov 3", with the year when it is another year.
+-}
+shortDay : Time.Zone -> Time.Posix -> Time.Posix -> String
+shortDay zone now time =
+    let
+        (( year, _, day ) as moment) =
+            Calendar.dayKey zone time
+
+        daysAgo =
+            Calendar.dayNumber (Calendar.dayKey zone now) - Calendar.dayNumber moment
+    in
+    if daysAgo == 0 then
+        "Today"
+
+    else if daysAgo == 1 then
+        "Yesterday"
+
+    else
+        monthAbbreviation (Time.toMonth zone time)
+            ++ " "
+            ++ String.fromInt day
+            ++ (if year == Time.toYear zone now then
+                    ""
+
+                else
+                    ", " ++ String.fromInt year
+               )
+
+
+monthAbbreviation : Time.Month -> String
+monthAbbreviation month =
+    case month of
+        Time.Jan ->
+            "Jan"
+
+        Time.Feb ->
+            "Feb"
+
+        Time.Mar ->
+            "Mar"
+
+        Time.Apr ->
+            "Apr"
+
+        Time.May ->
+            "May"
+
+        Time.Jun ->
+            "Jun"
+
+        Time.Jul ->
+            "Jul"
+
+        Time.Aug ->
+            "Aug"
+
+        Time.Sep ->
+            "Sep"
+
+        Time.Oct ->
+            "Oct"
+
+        Time.Nov ->
+            "Nov"
+
+        Time.Dec ->
+            "Dec"
 
 
 monthNumber : Time.Month -> Int

@@ -1,7 +1,9 @@
 module Ui.FormatTest exposing (suite)
 
+import Calendar
 import Expect
 import Test exposing (Test, describe, test)
+import Time
 import Ui.Format as Format
 
 
@@ -22,4 +24,21 @@ suite =
             , test "uses the plural for none" <|
                 \_ -> Format.quantity 0 "piece" "pieces" |> Expect.equal "0 pieces"
             ]
+        , describe "shortDay"
+            [ test "says Today for a moment earlier the same day" <|
+                \_ -> Format.shortDay Time.utc (at 2026 11 12 18) (at 2026 11 12 8) |> Expect.equal "Today"
+            , test "says Yesterday for a moment the day before" <|
+                \_ -> Format.shortDay Time.utc (at 2026 11 12 1) (at 2026 11 11 23) |> Expect.equal "Yesterday"
+            , test "gives the month and day for an earlier day this year" <|
+                \_ -> Format.shortDay Time.utc (at 2026 11 12 8) (at 2026 11 3 8) |> Expect.equal "Nov 3"
+            , test "adds the year for a day in another year" <|
+                \_ -> Format.shortDay Time.utc (at 2026 1 2 8) (at 2025 12 30 8) |> Expect.equal "Dec 30, 2025"
+            ]
         ]
+
+
+{-| A moment in UTC, from the year, month, day, and hour.
+-}
+at : Int -> Int -> Int -> Int -> Time.Posix
+at year month day hour =
+    Time.millisToPosix ((Calendar.dayNumber ( year, month, day ) * 24 + hour) * 3600000)
