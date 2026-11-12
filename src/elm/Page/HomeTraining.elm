@@ -1,11 +1,13 @@
 module Page.HomeTraining exposing (view)
 
-{-| Home's training card: today's sight-reading, and a way to the scales and arpeggios.
+{-| Home's training card: today's sight-reading, and the scales and arpeggios offered today.
 -}
 
 import Html exposing (Html)
 import Html.Attributes as Attr
+import Page.ScaleOffers as ScaleOffers
 import Route exposing (Route(..))
+import Scales.Level as ScalesLevel
 import Session exposing (Session)
 import SightReading.Level as Level
 import SightReading.Standing as Standing
@@ -16,7 +18,7 @@ view session =
     Html.section [ Attr.class "home-training", Attr.attribute "aria-label" "Training" ]
         [ sightReading session
         , Html.hr [ Attr.class "home-training-divider" ] []
-        , scales
+        , scales session
         ]
 
 
@@ -55,10 +57,21 @@ pips done goal =
         (List.map (\index -> Html.span [ Attr.classList [ ( "home-pip", True ), ( "home-pip-done", index < done ) ] ] []) (List.range 0 (goal - 1)))
 
 
-{-| The scales part of the card, which leads to the scales and arpeggios.
--}
-scales : Html msg
-scales =
-    Html.div [ Attr.class "home-training-part" ]
-        [ Html.a [ Attr.class "home-training-link", Attr.href (Route.toPath ScalesRoute) ] [ Html.text "Scales and arpeggios" ]
-        ]
+scales : Session -> Html msg
+scales session =
+    case session.data.scales of
+        Nothing ->
+            Html.div [ Attr.class "home-training-part" ]
+                [ Html.h2 [ Attr.class "home-training-title" ] [ Html.text "Scales and arpeggios" ]
+                , Html.a [ Attr.class "button button-primary", Attr.href (Route.toPath ScalesRoute) ] [ Html.text "Choose a scales level" ]
+                ]
+
+        Just chosen ->
+            Html.div [ Attr.class "home-training-part" ]
+                [ Html.div [ Attr.class "home-training-heading" ]
+                    [ Html.h2 [ Attr.class "home-training-title" ] [ Html.text "Scales and arpeggios" ]
+                    , Html.span [ Attr.class "home-training-level" ] [ Html.text (ScalesLevel.name chosen.level) ]
+                    ]
+                , ScaleOffers.view session chosen.level
+                , Html.a [ Attr.class "home-training-link", Attr.href (Route.toPath ScalesRoute) ] [ Html.text "All scales and arpeggios" ]
+                ]

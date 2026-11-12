@@ -2810,6 +2810,50 @@ div.menu-row:hover {
   font-weight: 500;
 }
 
+.scale-offers {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scale-offer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.scale-offer-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.scale-offer-done {
+  margin-right: 6px;
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.scale-offer-new {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.scale-offer-action {
+  flex: none;
+}
+
 .home-pips {
   display: flex;
   gap: 6px;
