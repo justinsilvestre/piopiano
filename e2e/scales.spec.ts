@@ -16,6 +16,13 @@ const initialItems = [
 
 const dayMs = 86400000;
 
+/** A practice sitting from memory of the first item of the Initial level. */
+const firstItemPractice = "/scales/practice/scale.c-major.right.1-octave";
+
+/** A practice sitting from memory of a Level 6 scale, played with half-note beats. */
+const levelSixPractice =
+  "/scales/practice/scale.d-harmonic-minor.together.d.4-octaves";
+
 type SeededAttempt = { itemId: string; notes: number; daysAgo: number };
 
 /** What the test harness records: the metronome's clicks and the steps of the last score the score reader read. */
@@ -214,6 +221,23 @@ async function playScale(page: Page, midis: number[]) {
   }
 }
 
+/** Plays the first item of the Initial level through from its score in Learn mode. */
+async function learnFromScore(page: Page) {
+  await startWith(page, 0);
+  await page
+    .getByRole("link", { name: /^C major scale, right hand, one octave/ })
+    .click();
+  await startMode(page, "Learn");
+  await expect(page.getByText("Play: C4")).toBeVisible();
+  await playScale(
+    page,
+    [60, 62, 64, 65, 67, 69, 71, 72, 71, 69, 67, 65, 64, 62, 60],
+  );
+  await expect(
+    page.getByRole("dialog", { name: "Learn summary" }),
+  ).toBeVisible();
+}
+
 test.describe("the scales home", () => {
   test("lists the chosen level's scales and arpeggios grouped by kind", async ({
     page,
@@ -257,16 +281,25 @@ test.describe("the scales home", () => {
     ).toBeVisible();
   });
 
-  test("is linked from the sight-reading home with today's progress", async ({
+  test("is linked from the sight-reading home with its level", async ({
     page,
   }) => {
     await startWith(page, 3);
     await page.goto("/sight-reading");
-    const panel = page.locator(".scales-panel");
     await expect(
-      panel.getByRole("link", { name: "Level 3 of 8" }),
+      page.locator(".scales-panel").getByRole("link", { name: "Level 3 of 8" }),
     ).toBeVisible();
-    await expect(panel.getByText("0 of 3 done")).toBeVisible();
+  });
+
+  test("offers the first scale of a new level to learn from its score", async ({
+    page,
+  }) => {
+    await startWith(page, 0);
+    await expect(
+      page
+        .getByRole("listitem")
+        .filter({ has: page.getByRole("link", { name: "Learn" }) }),
+    ).toContainText(/C major scale, right hand, one octave\s*new/);
   });
 });
 
@@ -282,34 +315,28 @@ test.describe("a scale opened with its score", () => {
     await expect(page.getByRole("group", { name: "Hands" })).toHaveCount(0);
   });
 
-  test("is learned with the keyboard without storing anything", async ({
+  test("records a Learn run through the whole score as a scale attempt", async ({
     page,
   }) => {
-    await startWith(page, 0);
-    await page
-      .getByRole("link", { name: /^C major scale, right hand, one octave/ })
-      .click();
-    await startMode(page, "Learn");
-    await expect(page.getByText("Play: C4")).toBeVisible();
-    await playScale(
-      page,
-      [60, 62, 64, 65, 67, 69, 71, 72, 71, 69, 67, 65, 64, 62, 60],
-    );
-    await expect(
-      page.getByRole("dialog", { name: "Learn summary" }),
-    ).toContainText("Runs on scales and arpeggios here are not recorded.");
-    await page.getByRole("button", { name: "Back to score" }).click();
-    expect(
-      await storedCounts(page, [
-        "pieces",
-        "attempts",
-        "sections",
-        "scaleAttempts",
-      ]),
-    ).toEqual({ pieces: 0, attempts: 0, sections: 0, scaleAttempts: 0 });
+    await learnFromScore(page);
+    await expect
+      .poll(() =>
+        storedCounts(page, ["pieces", "attempts", "sections", "scaleAttempts"]),
+      )
+      .toEqual({ pieces: 0, attempts: 0, sections: 0, scaleAttempts: 1 });
   });
 
-  test("is performed without storing anything", async ({ page }) => {
+  test("is offered from memory once it has been played through from the score", async ({
+    page,
+  }) => {
+    await learnFromScore(page);
+    await page.goto("/scales");
+    await expect(page.getByRole("link", { name: "From memory" })).toBeVisible();
+  });
+
+  test("records a Perform run through the whole score as a scale attempt", async ({
+    page,
+  }) => {
     await startWith(page, 0);
     await page
       .getByRole("link", { name: /^C major arpeggio, right hand/ })
@@ -319,24 +346,29 @@ test.describe("a scale opened with its score", () => {
     await expect(
       page.getByRole("dialog", { name: "Perform summary" }),
     ).toBeVisible({ timeout: 15000 });
-    await page.getByRole("button", { name: "Back to score" }).click();
-    expect(
-      await storedCounts(page, [
-        "pieces",
-        "attempts",
-        "sections",
-        "scaleAttempts",
-      ]),
-    ).toEqual({ pieces: 0, attempts: 0, sections: 0, scaleAttempts: 0 });
+    await expect
+      .poll(() =>
+        storedCounts(page, ["pieces", "attempts", "sections", "scaleAttempts"]),
+      )
+      .toEqual({ pieces: 0, attempts: 0, sections: 0, scaleAttempts: 1 });
+  });
+
+  test("offers to play it from memory", async ({ page }) => {
+    await startWith(page, 0);
+    await page
+      .getByRole("link", { name: /^C major scale, left hand, one octave/ })
+      .click();
+    await page.getByRole("link", { name: "Play from memory" }).click();
+    await expect(page.getByText(/^Run 1 of 3 · From memory/)).toBeVisible();
   });
 });
 
-test.describe("a daily scales exercise", () => {
+test.describe("a scale practiced from memory", () => {
   test("names the scale and its tempo in quarter notes up to Level 4", async ({
     page,
   }) => {
     await startWith(page, 0);
-    await page.goto("/scales/daily");
+    await page.goto(firstItemPractice);
     await expect(
       page.getByText("Right hand · One octave · Quarter note = 54"),
     ).toBeVisible();
@@ -346,14 +378,14 @@ test.describe("a daily scales exercise", () => {
     page,
   }) => {
     await startWith(page, 0);
-    await page.goto("/scales/daily");
+    await page.goto(firstItemPractice);
     await page.getByRole("button", { name: "Start", exact: true }).click();
     expect(await firstBeatSeconds(page)).toBeCloseTo(60 / 54, 2);
   });
 
   test("names its tempo in half notes from Level 5", async ({ page }) => {
     await startWith(page, 6);
-    await page.goto("/scales/daily");
+    await page.goto(levelSixPractice);
     await expect(
       page.getByText("Hands together · Four octaves · Half note = 72"),
     ).toBeVisible();
@@ -363,17 +395,17 @@ test.describe("a daily scales exercise", () => {
     page,
   }) => {
     await startWith(page, 6);
-    await page.goto("/scales/daily");
+    await page.goto(levelSixPractice);
     await page.getByRole("button", { name: "Start", exact: true }).click();
     expect(await firstBeatSeconds(page)).toBeCloseTo(60 / 72, 2);
   });
 
-  test("hides the notation, then shows it marked after a run played in time, and stores the attempt", async ({
+  test("hides the notation, then shows it marked after a run played in time, and marks the scale practiced today", async ({
     page,
   }) => {
     test.setTimeout(60000);
     await startWith(page, 0);
-    await page.goto("/scales/daily");
+    await page.goto(firstItemPractice);
     await expect(
       page.getByRole("heading", {
         name: "C major scale, right hand, one octave",
@@ -398,14 +430,22 @@ test.describe("a daily scales exercise", () => {
     expect(await page.locator("main").ariaSnapshot()).toContain("Piano");
 
     await page.goto("/scales");
-    await expect(page.getByText("1 of 3 done")).toBeVisible();
+    await expect(
+      page.getByRole("img", { name: "practiced today" }),
+    ).toBeVisible();
+  });
+
+  test("counts its runs", async ({ page }) => {
+    await startWith(page, 0);
+    await page.goto(firstItemPractice);
+    await expect(page.getByText(/^Run 1 of 3 · /)).toBeVisible();
   });
 
   test("keeps the hidden score out of the accessibility tree", async ({
     page,
   }) => {
     await startWith(page, 0);
-    await page.goto("/scales/daily");
+    await page.goto(firstItemPractice);
     await expect(page.getByRole("button", { name: "Start" })).toBeVisible();
     await expect
       .poll(() =>
@@ -421,7 +461,7 @@ test.describe("a daily scales exercise", () => {
     page,
   }) => {
     await startWith(page, 6);
-    await page.goto("/scales/daily");
+    await page.goto(levelSixPractice);
     await expect(page.getByRole("button", { name: "Start" })).toBeVisible();
     await expect
       .poll(() =>
@@ -448,7 +488,7 @@ test.describe("scales standing and the level check", () => {
     })),
   );
 
-  test("a scale played well in a daily exercise is marked played well, and a passed level check raises the level", async ({
+  test("a scale played well from memory is marked played well, and a passed level check raises the level", async ({
     page,
   }) => {
     test.setTimeout(120000);
@@ -457,7 +497,7 @@ test.describe("scales standing and the level check", () => {
       page.getByText("The level check unlocks when you play every scale"),
     ).toBeVisible();
 
-    await page.goto("/scales/daily");
+    await page.goto(firstItemPractice);
     await expect(
       page.getByRole("heading", {
         name: "C major scale, right hand, one octave",
@@ -490,6 +530,18 @@ test.describe("scales standing and the level check", () => {
     await page.getByRole("button", { name: "Done" }).click();
     await expect(
       page.getByRole("heading", { name: "Level 1 of 8" }),
+    ).toBeVisible();
+  });
+});
+
+test.describe("Home's training card", () => {
+  test("offers a scale of the chosen level to learn", async ({ page }) => {
+    await startWith(page, 0);
+    await page.goto("/");
+    await expect(
+      page
+        .getByRole("region", { name: "Training" })
+        .getByRole("link", { name: "Learn" }),
     ).toBeVisible();
   });
 });
