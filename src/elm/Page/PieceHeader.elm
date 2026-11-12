@@ -1,6 +1,7 @@
 module Page.PieceHeader exposing (view)
 
 {-| The top of the score view: the way back, the piece's title, collection, composer, key and grade, its scores, and the instrument's status.
+A scale's or arpeggio's score has a button to play it from memory in place of the scores.
 -}
 
 import Html exposing (Html)
@@ -11,6 +12,8 @@ import Page.Piece as Piece exposing (Menu(..), Model, Msg(..), Origin(..), Score
 import Page.PieceGradeLine as PieceGradeLine
 import Page.PieceKeys as PieceKeys
 import Page.PieceSections as PieceSections
+import Route exposing (Route(..))
+import Scales.Request exposing (Request(..))
 import Score.Measure exposing (Measure)
 import Session exposing (Session)
 import Ui.Aria as Aria
@@ -41,7 +44,7 @@ view session badge model =
                 PieceSections.earnedMedals session model model.piece.id
 
             Generated ->
-                Html.text ""
+                fromMemoryLink model.piece.id
         , InstrumentBadge.view BadgeMsg session.midi badge
         ]
 
@@ -54,6 +57,13 @@ backLink origin =
 
         Generated ->
             Html.a [ Attr.class "button button-quiet piece-header-back", Attr.href "/scales" ] [ Html.text "‹ Scales" ]
+
+
+{-| Starts a practice sitting of a scale or arpeggio from memory, given its id, which is also the id of its generated score.
+-}
+fromMemoryLink : String -> Html Msg
+fromMemoryLink itemId =
+    Html.a [ Attr.class "button piece-header-from-memory", Attr.href (Route.toPath (ScalesExerciseRoute (Practice itemId))) ] [ Html.text "Play from memory" ]
 
 
 {-| The composer, and the collection a built-in piece belongs to, linking to it.
