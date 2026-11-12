@@ -1,6 +1,6 @@
 # Practice hints
 
-A practice hint is a small picture of part of a piano keyboard that appears beside the cursor when the user keeps missing a step while practicing. It shows the keys one hand should play.
+A practice hint is a small picture of part of a piano keyboard that appears beside the cursor when the user keeps missing a step in Learn mode. It shows the keys one hand should play.
 
 A user,
 

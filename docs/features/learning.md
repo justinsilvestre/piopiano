@@ -1,11 +1,11 @@
-# Practicing
+# Learning
 
-Practicing is working through a section step by step, with the app waiting for the right notes.
+Learning is working through a section step by step in Learn mode, with the app waiting for the right notes. Tempo does not matter here; correct notes do.
 
 A user,
 
-- when they start practicing,
-  - [x] sees the cursor at the first step of the current section, waiting for them to play it.
+- when they start Learn mode,
+  - [x] sees the run begin at the step the cursor is on, so that they can start partway through the section by first tapping a measure.
 - when they play all the notes of the current step correctly,
   - [x] sees the cursor move to the next step.
 - when they play all the notes of a chord within a fraction of a second of each other, whether the chord is in one hand or spans both staves,
@@ -30,17 +30,20 @@ A user,
   - [x] sees the cursor keep waiting for the notes of the current step.
 - when the current step is a rest in the practiced hands,
   - [x] sees the cursor skip over it.
-- when they practice one hand only,
+- when they play in Learn mode with one hand only,
   - [x] hears the app play the other hand as they advance, so that the whole piece is heard.
 - when they choose to hear the notes they play,
   - [x] hears each correct note through the chosen sound output as they play it. This matters when their instrument's own sound is off.
 - when they reach the end of the section,
-  - [x] sees a summary: accuracy, number of wrong notes, time taken, and the hands used.
+  - [x] sees a summary leading with the run's Learn score and medal, followed by a small line with the number of wrong notes, the time taken, and the hands used (see [progress](progress.md)).
   - [x] sees the attempt appear in the piece's progress.
+- when they started partway through the section and reach its end,
+  - [x] sees the attempt's score count only the steps they played.
 - when they stop early,
   - [x] returns to the normal score view, and no attempt is recorded.
-- when they turn on the metronome, before or while practicing,
-  - [x] hears it click on each beat at the tempo where the section starts, with the first beat of each measure accented, until they stop practicing or reach the end of the section.
+  - [x] sees the cursor back where the run began.
+- when they turn on the metronome, before or during a run,
+  - [x] hears it click on each beat at the tempo where the section starts, with the first beat of each measure accented, until they stop or reach the end of the section.
   - [x] hears the clicks follow the tempo setting.
-- when they tap a measure while practicing,
-  - [x] continues practicing from the first step of that measure, with the attempt's accuracy counting only the steps actually played.
+- when they tap a measure during a run,
+  - [x] continues from the first step of that measure, with the attempt's accuracy counting only the steps actually played.

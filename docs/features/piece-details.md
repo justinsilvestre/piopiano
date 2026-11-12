@@ -48,4 +48,5 @@ A user,
 - when the piece has passages much harder than the rest,
   - [x] sees which measures they are, the grade they reach, and what makes them harder, whether patterns or measurements such as fast notes or wide leaps, as in "Measures 17–24 reach Grade 5: sixteenth notes, wide leaps".
 - when they want to know how far to trust the grade,
+  - [x] finds it explained together with the key, in the popover opened from either (see [keys](keys.md)).
   - [x] sees what it takes into account (the patterns, keys, time signatures, chords, and leaps in the notation, and how many notes it has at the written tempo) and what it does not (fingering, stretch, voicing, pedalling, and how fast the piece is really played).

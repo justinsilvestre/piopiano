@@ -1,0 +1,25 @@
+# Performing
+
+Performing is playing a section along with the app at a steady tempo in Perform mode and being scored on it. Sight-reading exercises and the daily scales set run in this mode too.
+
+A user,
+
+- when they start Perform mode,
+  - [x] hears a count-in of one measure of metronome clicks and then sees the cursor advance at the chosen tempo regardless of what they play.
+  - [x] sees the run begin at the step the cursor is on, so that they can start partway through the section by first tapping a measure.
+- when they play a note at the right time,
+  - [x] sees it marked as correct.
+- when they play a note late, early, or wrong,
+  - [x] sees it marked as missed or wrong.
+- when the cursor passes a step at which they played nothing,
+  - [x] sees that step's notes marked as missed.
+- when they turn on the metronome,
+  - [x] hears it click on each beat while they play, following the tempo and any changes of time signature.
+- when they reach the end of the section,
+  - [x] sees the attempt recorded with the tempo used.
+  - [x] sees a summary leading with the run's Perform score and medal, followed by a small line with the share of notes played, the share in time, the wrong notes, the time taken, the hands, and the tempo (see [progress](progress.md)).
+- when they started partway through the section and reach its end,
+  - [x] sees the attempt's score count only the steps the cursor passed.
+- when they stop early,
+  - [x] returns to the normal score view, and no attempt is recorded.
+  - [x] sees the cursor back where the run began.

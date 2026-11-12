@@ -73,7 +73,7 @@ These are the qualities that make the features feel right, beyond doing what the
 ## Presentation
 
 - [ ] The score is readable on a phone in landscape and a tablet in either orientation.
-- [ ] On a phone, the toolbar leaves most of the screen's height to the score.
+- [ ] On a phone, the header, section bar, and dock leave most of the screen's height to the score.
 - [x] All controls are reachable with a touch target of at least 44 pixels.
 - [ ] On a touch screen, a chord can be played on the on-screen keyboard with several fingers at once.
 - [x] The app respects the system light or dark appearance by default.
@@ -82,6 +82,28 @@ These are the qualities that make the features feel right, beyond doing what the
 - [x] A score shows a dash rather than a percentage until there is something to score: accuracy before the first note is played, and timing when no note was right. Averages over several attempts leave such attempts out.
 - [x] Measures outside the selected range are dimmed with rectangles of the same height across each line of music, aligned with the staves rather than with each measure's contents.
 - [x] The view scrolls only when the line after the cursor's is not fully in view, and then brings the cursor's line to the top, so that it does not jump at every line when several fit on the screen.
+
+## Piece page
+
+- [x] Controls appear only when they can do something: pause only while listening, stop only during a run, and nothing to stop while nothing runs.
+- [x] Play, pause, and stop are icons large enough to hit from the piano bench, each with an accessible name.
+- [x] The dock shows no measure numbers, since the cursor on the score shows where a run starts or is.
+- [x] Loop is a quiet control with no border or background, since it is used less often than the controls in the dock.
+- [x] The on-screen keyboard sits just above the dock, so the controls stay in view while it is shown.
+- [x] The section menu and the section offer have no close button and no dimmed backdrop; they close on a choice, Escape, or a tap outside.
+- [x] In the section menu, nesting indents only the name, with no guide lines or borders, so the key and medal columns stay lined up.
+- [x] The section offer never covers the measure that was tapped.
+- [x] The explanation of the key and grade reads like a person talking, in a sentence or two each.
+- [x] A scale or arpeggio shows no section menu, details, key, grade, or scores; a piece for one hand shows no hands control.
+- [x] The score looks the same as elsewhere in the app, in both light and dark themes.
+
+## Progress
+
+- [x] A medal is never told apart by color alone: each has its name or a distinct mark, and the Learn and Perform medals carry different icons.
+- [x] The score needed for the next medal is stated as a target, such as "Score 95% for Gold", never as a count that could be read as a number of runs.
+- [x] Perfect is earned only by a run with no wrong or missed notes, and in Perform every note in time at full tempo or faster; a score that rounds to 100% is not enough.
+- [x] Scores are rounded down for display, so a medal is never shown beside a score that seems to fall short of it, or missing beside one that seems to reach it.
+- [x] Attempts recorded before medals existed keep counting towards the scores, with no change to what is stored. **(technical)**
 
 ## Practice hints
 

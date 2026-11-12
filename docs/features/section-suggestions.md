@@ -15,7 +15,7 @@ A user,
   - [x] sees where each suggested section begins marked on the score.
   - [x] sees which suggestions start or end where one of their own sections does, so that they can tell what is new.
 - when they select a suggestion,
-  - [x] sees its range highlighted on the score, and can listen to it or practice it as a temporary section.
+  - [x] sees its range highlighted on the score, and can work on it in any mode as a temporary section.
 - when they keep a suggestion,
   - [x] sees it become an ordinary section, listed with their other sections.
   - [x] can rename it or change its range like any other section.

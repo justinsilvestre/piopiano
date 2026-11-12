@@ -1,6 +1,6 @@
 # Sight-reading exercise
 
-An exercise is a short excerpt of a real piece, shown as a complete little piece of its own, read once through at a steady tempo in Play mode. It has three phases: looking it over, playing it, and seeing the result.
+An exercise is a short excerpt of a real piece, shown as a complete little piece of its own, read once through at a steady tempo in Perform mode. It has three phases: looking it over, playing it, and seeing the result.
 
 A user,
 
@@ -24,7 +24,7 @@ A user,
 - when they are at Level 2 or below,
   - [x] can turn the countdown off and start when ready.
 - when they tap start or the countdown ends,
-  - [x] hears a one-measure count-in, clicking the beat the tempo mark shows (a dotted quarter in 6/8), and then sees the cursor advance at the tempo whatever they play, with notes marked correct, wrong, or missed as in Play mode.
+  - [x] hears a one-measure count-in, clicking the beat the tempo mark shows (a dotted quarter in 6/8), and then sees the cursor advance at the tempo whatever they play, with notes marked correct, wrong, or missed as in Perform mode.
 - when they stop early,
   - [x] returns to the sight-reading home, and nothing is recorded.
 - when they reach the end,
@@ -37,7 +37,7 @@ A user,
   - [x] goes on to the next exercise of the set, or back to the sight-reading home when the set is done.
 - when they choose Again,
   - [x] reads the same exercise again, and the result is recorded as a repeat that does not count towards how well they read its patterns.
-- when they choose Practice slowly,
-  - [ ] opens the excerpt in Practice mode, with the app waiting for the right notes.
+- when they choose Learn slowly,
+  - [ ] opens the excerpt in Learn mode, with the app waiting for the right notes.
 - when they are in a level check,
   - [x] sees only Next between its exercises, and then the verdict.

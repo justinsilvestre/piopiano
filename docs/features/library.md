@@ -5,7 +5,7 @@ The library is the first screen of the app. It lists the pieces the user has add
 A user,
 
 - when they open the app with pieces in the library,
-  - [x] sees a list of all their pieces, each with title, composer, and a summary of progress.
+  - [x] sees a list of all their pieces, each with title, composer, and a summary of progress (see [progress](progress.md)).
   - [x] sees each piece's genre and period with it.
   - [x] sees the pieces ordered by most recently opened.
   - [x] sees the built-in pieces they have opened in the same list, marked as built in, with the name of their collection.
@@ -29,7 +29,7 @@ A user,
 - when they close and reopen the app,
   - [x] still sees every piece they added.
 - when they open a built-in piece,
-  - [x] can listen to it, practise it, divide it into sections, and see its progress, like any piece of their own.
-  - [x] sees where the edition comes from and under what license.
+  - [x] can listen to it, learn it, perform it, divide it into sections, and see its progress, like any piece of their own.
+  - [x] finds where the edition comes from and under what license in the popover about the piece, opened from its key, grade, or info mark.
 - when they look at a built-in piece's options,
   - [x] finds no way to rename it, delete it, or replace its file.
