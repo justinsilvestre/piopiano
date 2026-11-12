@@ -1,4 +1,4 @@
-module Ui.Format exposing (calendarDay, date, duration, monthName, percent, percentOrDash, quantity, shortDay)
+module Ui.Format exposing (calendarDay, date, duration, monthName, percent, percentOrDash, practiceTime, quantity, shortDay)
 
 {-| Short human-readable forms of numbers and times.
 -}
@@ -45,6 +45,24 @@ duration ms =
             modBy 60 totalSeconds
     in
     String.fromInt (totalSeconds // 60) ++ "m " ++ String.padLeft 2 '0' (String.fromInt seconds) ++ "s"
+
+
+{-| Time spent practicing, in milliseconds, rounded down to the minute: "< 1 min", "50 min", or "1 h 40".
+-}
+practiceTime : Int -> String
+practiceTime ms =
+    let
+        minutes =
+            ms // 60000
+    in
+    if minutes < 1 then
+        "< 1 min"
+
+    else if minutes < 60 then
+        String.fromInt minutes ++ " min"
+
+    else
+        String.fromInt (minutes // 60) ++ " h " ++ String.padLeft 2 '0' (String.fromInt (modBy 60 minutes))
 
 
 date : Time.Zone -> Time.Posix -> String

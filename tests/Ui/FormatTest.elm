@@ -40,6 +40,16 @@ suite =
             , test "names a Sunday correctly" <|
                 \_ -> Format.calendarDay ( 2026, 11, 15 ) |> Expect.equal "Sun, Nov 15, 2026"
             ]
+        , describe "practiceTime"
+            [ test "says under a minute for a few seconds" <|
+                \_ -> Format.practiceTime 40000 |> Expect.equal "< 1 min"
+            , test "gives whole minutes under an hour" <|
+                \_ -> Format.practiceTime (50 * 60000 + 30000) |> Expect.equal "50 min"
+            , test "gives hours and padded minutes from an hour on" <|
+                \_ -> Format.practiceTime (100 * 60000) |> Expect.equal "1 h 40"
+            , test "pads minutes under ten" <|
+                \_ -> Format.practiceTime (125 * 60000) |> Expect.equal "2 h 05"
+            ]
         , describe "monthName"
             [ test "abbreviates December" <|
                 \_ -> Format.monthName 12 |> Expect.equal "Dec"

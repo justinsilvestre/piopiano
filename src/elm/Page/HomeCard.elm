@@ -46,7 +46,7 @@ view rows list piece =
                         Html.span [ Attr.class "home-card-unpracticed" ] [ Html.text "Not practiced" ]
                 ]
              , Html.span [ Attr.class "home-card-time" ]
-                [ Html.text (progress |> Maybe.map (.practiceMs >> Format.duration) |> Maybe.withDefault "") ]
+                [ Html.text (progress |> Maybe.map (.practiceMs >> Format.practiceTime) |> Maybe.withDefault "") ]
              , Html.span [ Attr.class "home-card-actions" ] (OwnPieceRow.actions rows.own piece)
              ]
                 ++ OwnPieceRow.notes rows.session piece

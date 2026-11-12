@@ -130,11 +130,26 @@ place membership withCollection piece =
         Just "Yours"
 
 
-{-| Where the piece comes from, if it is to be named, then its genre and period, as in "Album for the Young · Classical · Romantic".
+{-| Where the piece comes from, if it is to be named, then its genre and period, as in "Album for the Young · Classical · Romantic". A period named like the genre is given once.
 -}
 details : Maybe String -> Piece -> String
 details from piece =
-    [ from, Maybe.map Genre.label piece.genre, Maybe.map Period.label piece.period ]
+    let
+        genre =
+            Maybe.map Genre.label piece.genre
+
+        period =
+            Maybe.map Period.label piece.period
+                |> Maybe.andThen
+                    (\label ->
+                        if Just label == genre then
+                            Nothing
+
+                        else
+                            Just label
+                    )
+    in
+    [ from, genre, period ]
         |> List.filterMap identity
         |> String.join " · "
 
@@ -145,7 +160,7 @@ whenParts : Time.Zone -> Time.Posix -> Maybe PieceProgress -> Piece -> List Stri
 whenParts zone now progress piece =
     case progress of
         Just { practiceMs, lastPracticedAt } ->
-            [ Format.duration practiceMs, Format.shortDay zone now lastPracticedAt ]
+            [ Format.practiceTime practiceMs, Format.shortDay zone now lastPracticedAt ]
 
         Nothing ->
             if Time.posixToMillis piece.lastOpenedAt == 0 then

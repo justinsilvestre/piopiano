@@ -27,6 +27,10 @@ suite =
                 \_ ->
                     PieceRow.details (Just "Album for the Young") (piece "Melody" |> inGenre Classical |> inPeriod Romantic)
                         |> Expect.equal "Album for the Young · Classical · Romantic"
+            , test "names the period only once when it matches the genre" <|
+                \_ ->
+                    PieceRow.details Nothing (piece "Sonatina" |> inGenre Classical |> inPeriod ClassicalPeriod)
+                        |> Expect.equal "Classical"
             , test "leaves out what is not known" <|
                 \_ -> PieceRow.details Nothing (piece "Rag" |> inGenre Jazz) |> Expect.equal "Jazz"
             ]
@@ -34,7 +38,7 @@ suite =
             [ test "gives the practice time and the day of the last practice" <|
                 \_ ->
                     PieceRow.whenParts Time.utc (day 12) (Just (practiced (day 11))) (piece "Melody")
-                        |> Expect.equal [ "1m 30s", "Yesterday" ]
+                        |> Expect.equal [ "1 min", "Yesterday" ]
             , test "says when an unpracticed piece was opened" <|
                 \_ ->
                     PieceRow.whenParts Time.utc (day 12) Nothing (piece "Melody" |> openedAt (Time.posixToMillis (day 3)))
