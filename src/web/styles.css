@@ -636,28 +636,50 @@ label.checkbox {
   width: 100%;
 }
 
-.mastery {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 0.8rem;
-  border: 1px solid var(--color-border);
+.medal-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
-.mastery-learning {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
+.medal {
+  --medal-color: var(--color-border);
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--medal-color);
+  color: var(--medal-color);
+  font-size: 10px;
+  line-height: 1;
+  flex: none;
 }
 
-.mastery-competent {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
+.medal-none {
+  border-style: dashed;
 }
 
-.mastery-mastered {
-  background: var(--color-correct);
-  border-color: var(--color-correct);
-  color: #fff;
+.medal-bronze {
+  --medal-color: #b06a32;
+}
+
+.medal-silver {
+  --medal-color: #8c949c;
+}
+
+.medal-gold {
+  --medal-color: #c99a06;
+}
+
+.medal-perfect {
+  --medal-color: #c99a06;
+  border-width: 3px;
+  outline: 1.5px solid var(--medal-color);
+  outline-offset: 1px;
+  background: color-mix(in srgb, var(--medal-color) 18%, transparent);
 }
 
 /* Score view */

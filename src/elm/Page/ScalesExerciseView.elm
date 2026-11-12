@@ -362,7 +362,7 @@ resultButtons model run =
                     []
 
                 else
-                    [ Html.button [ Attr.class "button", Events.onClick AgainPressed ] [ Html.text "Play again" ]
+                    [ Html.button [ Attr.class "button", Events.onClick AgainPressed ] [ Html.text "Go again" ]
                     , Html.button [ Attr.class "button", Events.onClick (OpenItemPressed (Item.id run.item)) ] [ Html.text "Practice with the score" ]
                     ]
                )

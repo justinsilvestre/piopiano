@@ -1,6 +1,6 @@
 module Play.Engine exposing (Config, Engine, Event(..), Marks, Miss, NoteResult, Summary, currentStep, finish, isFinished, marks, noteOn, passed, start)
 
-{-| The scoring behind Play mode, where the cursor moves on at a steady tempo whatever the user plays.
+{-| The scoring behind Perform mode, where the cursor moves on at a steady tempo whatever the user plays.
 Each step is due at a time in seconds from the playback origin, the moment the count-in starts.
 A key struck close enough to a step's due time belongs to that step.
 When several steps are that close, the key belongs to the nearest one that still awaits that pitch, or else to the nearest one, where it is wrong.

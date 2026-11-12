@@ -11,7 +11,7 @@ import Page.Piece as Piece exposing (Model, Msg(..), RangePick(..), ScoreState(.
 import Page.PieceKeys as PieceKeys
 import Page.SectionSuggestions as SectionSuggestions exposing (Suggested)
 import Progress.Attempt as Attempt exposing (Attempt, Mode(..))
-import Progress.Mastery as Mastery
+import Progress.Score as Score
 import Score.Hand as Hand exposing (Hands(..))
 import Score.Key as Key exposing (ChosenKey, Key)
 import Session exposing (Session)
@@ -19,7 +19,7 @@ import Ui.Aria as Aria
 import Ui.Format as Format
 import Ui.KeyLabel as KeyLabel
 import Ui.KeyPicker as KeyPicker
-import Ui.MasteryLabel as MasteryLabel
+import Ui.Medal as Medal
 
 
 view : Session -> Model -> Html Msg
@@ -178,7 +178,8 @@ keyLabel model ( chosen, workedOut ) =
 progressCells : Session -> List Attempt -> Html msg
 progressCells session attempts =
     Html.span [ Attr.class "progress-cells" ]
-        (MasteryLabel.view attempts
+        (Medal.view LearnMode (Score.best LearnMode Both attempts)
+            :: Medal.view PerformMode (Score.best PerformMode Both attempts)
             :: List.map (handsCell session attempts) [ LeftOnly, Both, RightOnly ]
         )
 
@@ -189,13 +190,8 @@ handsCell session attempts hands =
         [ Html.text
             (shortHands hands
                 ++ " "
-                ++ (case Mastery.forHands hands attempts of
-                        Just summary ->
-                            Format.percent summary.best ++ " · " ++ Format.date session.zone summary.lastAt
-
-                        Nothing ->
-                            "—"
-                   )
+                ++ (Score.best LearnMode hands attempts |> Maybe.map (.percent >> Score.percentLabel) |> Maybe.withDefault "—")
+                ++ (List.filter (\attempt -> attempt.hands == hands) attempts |> List.head |> Maybe.map (\latest -> " · " ++ Format.date session.zone latest.startedAt) |> Maybe.withDefault "")
             )
         ]
 

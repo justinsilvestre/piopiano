@@ -13,13 +13,14 @@ import Library.Collection as Collection exposing (Collection)
 import Library.Genre as Genre
 import Library.Period as Period
 import Library.Piece exposing (Piece)
-import Progress.Attempt exposing (Attempt)
-import Progress.Mastery as Mastery
+import Progress.Attempt exposing (Attempt, Mode(..))
+import Progress.Score as Score
+import Score.Hand exposing (Hands(..))
 import Session exposing (Session)
 import SightReading.PieceGrade as PieceGrade exposing (PieceGrade)
 import Time
 import Ui.Format as Format
-import Ui.MasteryLabel as MasteryLabel
+import Ui.Medal as Medal
 
 
 {-| Every piece's grade, built-in piece's collection, and attempts (most recent first), by piece id.
@@ -56,17 +57,21 @@ link found piece =
         ]
 
 
-{-| How well the piece has been learned, and how long it has been practiced.
+{-| The piece's Learn and Perform medals, earned by runs over the whole piece, and how long it has been practiced.
 -}
 progress : Lookups -> Piece -> Html msg
 progress found piece =
     let
         attempts =
             Dict.get piece.id found.attempts |> Maybe.withDefault []
+
+        wholePieceAttempts =
+            List.filter (\attempt -> attempt.sectionId == piece.id) attempts
     in
     Html.span [ Attr.class "piece-progress" ]
-        [ MasteryLabel.view attempts
-        , Html.span [ Attr.class "piece-time" ] [ Html.text (Format.duration (Mastery.totalDurationMs attempts)) ]
+        [ Medal.view LearnMode (Score.best LearnMode Both wholePieceAttempts)
+        , Medal.view PerformMode (Score.best PerformMode Both wholePieceAttempts)
+        , Html.span [ Attr.class "piece-time" ] [ Html.text (Format.duration (Score.totalDurationMs attempts)) ]
         ]
 
 

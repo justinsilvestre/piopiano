@@ -1,6 +1,6 @@
 module Play.Timing exposing (Beat, Plan, beat, plan, planWithTolerance)
 
-{-| The timing of a run in Play mode: a count-in of one measure of clicks, then every step at a steady tempo.
+{-| The timing of a run in Perform mode: a count-in of one measure of clicks, then every step at a steady tempo.
 Times are in seconds from the playback origin, the moment the count-in starts.
 -}
 

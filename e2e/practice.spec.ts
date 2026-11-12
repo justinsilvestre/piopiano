@@ -55,7 +55,9 @@ test("adding a piece shows it in the library with its metadata", async ({
 }) => {
   await addLittleStudy(page);
   await expect(page.getByText("Test Composer")).toBeVisible();
-  await expect(page.getByText("Not practiced")).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Learn: not yet scored" }),
+  ).toBeVisible();
 });
 
 test("the library survives a reload", async ({ page }) => {
