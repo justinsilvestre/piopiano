@@ -37,6 +37,10 @@ suite =
                 \_ -> roundTrip (attempt Again (Just 0.8)) |> Expect.equal (Ok (attempt Again (Just 0.8)))
             , test "returns a level-check attempt unchanged" <|
                 \_ -> roundTrip (attempt LevelCheck (Just 0.8)) |> Expect.equal (Ok (attempt LevelCheck (Just 0.8)))
+            , test "returns an attempt from a practice sitting unchanged" <|
+                \_ -> roundTrip (attempt Practice (Just 0.8)) |> Expect.equal (Ok (attempt Practice (Just 0.8)))
+            , test "returns an attempt played from the score unchanged" <|
+                \_ -> roundTrip (attempt FromScore (Just 0.8)) |> Expect.equal (Ok (attempt FromScore (Just 0.8)))
             , test "returns an attempt without timing unchanged" <|
                 \_ -> roundTrip (attempt Daily Nothing) |> Expect.equal (Ok (attempt Daily Nothing))
             ]

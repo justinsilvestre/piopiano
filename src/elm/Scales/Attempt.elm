@@ -1,6 +1,6 @@
 module Scales.Attempt exposing (Attempt, Kind(..), decoder, encode)
 
-{-| One scale or arpeggio played from memory. Practicing from the score records nothing.
+{-| One run of a scale or arpeggio, played from memory or, for `FromScore`, from its score.
 Standing, today's set, and level-check verdicts are worked out from these records.
 `timing` is `Nothing` when no note was played correctly, since there is then nothing to time.
 `level` is the scales level the attempt was played at, and `tempoBpm` the beats per minute of the click.
@@ -25,12 +25,14 @@ type alias Attempt =
     }
 
 
-{-| Why the item was played: as part of a daily set, again after its score was shown, or in a level check.
+{-| Why the item was played: as part of a daily set, again after its score was shown, in a level check, in a practice sitting of the one item, or through to the end from its score.
 -}
 type Kind
     = Daily
     | Again
     | LevelCheck
+    | Practice
+    | FromScore
 
 
 encode : Attempt -> Encode.Value
@@ -82,6 +84,12 @@ kindToString kind =
         LevelCheck ->
             "levelCheck"
 
+        Practice ->
+            "practice"
+
+        FromScore ->
+            "fromScore"
+
 
 kindDecoder : Decoder Kind
 kindDecoder =
@@ -97,6 +105,12 @@ kindDecoder =
 
                     "levelCheck" ->
                         Decode.succeed LevelCheck
+
+                    "practice" ->
+                        Decode.succeed Practice
+
+                    "fromScore" ->
+                        Decode.succeed FromScore
 
                     _ ->
                         Decode.fail ("Unknown kind: " ++ value)
