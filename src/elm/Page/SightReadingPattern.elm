@@ -32,7 +32,7 @@ view session ( pattern, chip ) =
         [ Html.h4 [ Attr.class "pattern-detail-name" ] [ Html.text pattern.name ]
         , Html.p [] [ Html.text pattern.explanation ]
         , if chip == Summary.NotAvailableYet then
-            Html.p [ Attr.class "pattern-detail-note" ] [ Html.text "Too few excerpts of the pieces available for sight-reading contain this pattern for it to be introduced yet." ]
+            Html.p [ Attr.class "pattern-detail-note" ] [ Html.text "Not enough passages in the available pieces use this pattern yet, so it can't be introduced." ]
 
           else
             Html.text ""

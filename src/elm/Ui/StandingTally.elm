@@ -32,7 +32,7 @@ view : String -> Tally -> Html msg
 view wellLabel tally =
     let
         parts =
-            [ ( Well, tally.well, wellLabel ), ( WorkedOn, tally.workedOn, "working on" ), ( ComingUp, tally.comingUp, "coming up" ) ]
+            [ ( Well, tally.well, wellLabel ), ( WorkedOn, tally.workedOn, "being worked on" ), ( ComingUp, tally.comingUp, "coming up" ) ]
     in
     Html.div [ Attr.class "standing-tally" ]
         [ Html.div [ Attr.class "standing-tally-bar", Attr.attribute "aria-hidden" "true" ] (List.filterMap segment parts)

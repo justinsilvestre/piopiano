@@ -59,7 +59,7 @@ training session scales =
             [ practiceNow session scales
             , ScalesLevel.view session scales
             ]
-        , Html.aside [ Attr.class "training-side", Attr.attribute "aria-label" "Level check and level" ]
+        , Html.aside [ Attr.class "training-side", Attr.attribute "aria-label" "Level check and level setting" ]
             [ levelCheck session scales
             , unjudged scales.level
             , levelSelect scales.level
@@ -72,7 +72,7 @@ practiceNow session scales =
     Html.section [ Attr.class "training-card" ]
         [ Html.div [ Attr.class "training-card-head" ]
             [ Html.h2 [ Attr.class "training-card-title" ] [ Html.text "Practice now" ]
-            , Html.p [ Attr.class "training-card-lead" ] [ Html.text "Pick whichever you like. The same ones are offered all day." ]
+            , Html.p [ Attr.class "training-card-lead" ] [ Html.text "Here's what to practice today, in any order you like." ]
             ]
         , ScaleOffers.view session scales.level
         ]
@@ -133,5 +133,5 @@ levelSelect current =
                     Level.all
                 )
             ]
-        , Html.p [ Attr.class "training-card-lead" ] [ Html.text "When you change level, your progress on every scale and arpeggio is kept." ]
+        , Html.p [ Attr.class "training-card-lead" ] [ Html.text "You keep your progress on every scale and arpeggio when you change level." ]
         ]

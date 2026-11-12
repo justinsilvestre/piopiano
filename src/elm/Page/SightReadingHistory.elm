@@ -40,13 +40,13 @@ calendar session sightReading =
     Html.section [ Attr.class "training-card" ]
         [ Html.div [ Attr.class "training-card-head training-card-head-row" ]
             [ Html.h2 [ Attr.class "training-card-title" ] [ Html.text "Daily sets" ]
-            , Html.span [ Attr.class "training-card-aside" ] [ Html.text (Format.quantity completed "set" "sets" ++ " in " ++ String.fromInt (List.length weeks) ++ " weeks") ]
+            , Html.span [ Attr.class "training-card-aside" ] [ Html.text (Format.quantity completed "set" "sets" ++ " in the last " ++ String.fromInt (List.length weeks) ++ " weeks") ]
             ]
-        , Html.div [ Attr.class "set-calendar", Attr.attribute "role" "group", Attr.attribute "aria-label" "Daily sets of recent weeks" ]
+        , Html.div [ Attr.class "set-calendar", Attr.attribute "role" "group", Attr.attribute "aria-label" "Daily sets in recent weeks" ]
             (weekdays :: List.indexedMap (week today sightReading.dailyGoal) weeks)
         , Html.div [ Attr.class "set-calendar-legend" ]
-            [ legendItem "set-day-completed" "Set completed"
-            , legendItem "set-day-started" "Set started"
+            [ legendItem "set-day-completed" "Completed"
+            , legendItem "set-day-started" "Partly done"
             ]
         ]
 

@@ -97,7 +97,7 @@ levelCheck session inReach =
     if Standing.isLevelCheckUnlocked inReach session.data.exercises session.data.exerciseAttempts then
         Html.section [ Attr.class "training-card training-callout" ]
             [ Html.h2 [ Attr.class "training-card-title" ] [ Html.text "Level check" ]
-            , Html.p [] [ Html.text "You read three new exercises at the full length and difficulty of your level, one after another; with 85% of the notes right and 85% in time on average, you move up a level." ]
+            , Html.p [] [ Html.text "Read three new exercises in a row, at the full length and difficulty of your level. If you average 85% of the notes right and 85% in time, you move up a level." ]
             , Html.button [ Attr.type_ "button", Attr.class "button button-primary", Events.onClick (BeginPressed LevelCheck) ] [ Html.text "Take the level check" ]
             ]
 
