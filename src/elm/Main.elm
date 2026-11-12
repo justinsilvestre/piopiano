@@ -35,6 +35,7 @@ import Page.ExerciseView
 import Page.Library
 import Page.Piece
 import Page.PieceView
+import Page.Preparing
 import Page.Scales
 import Page.ScalesExercise
 import Page.ScalesExerciseView
@@ -1363,13 +1364,28 @@ view model =
         [ Html.div [ Attr.class ("app " ++ appearanceClass model.session.data.settings.appearance) ]
             [ noticeBanner model.notice
             , if isReady model then
-                page model
+                pageBehindPreparing model
 
               else
                 Html.p [ Attr.class "loading" ] [ Html.text "Loading your library…" ]
             ]
         ]
     }
+
+
+{-| The page, kept out of reach behind the progress dialog while the user's own pieces are prepared.
+-}
+pageBehindPreparing : Model -> Html Msg
+pageBehindPreparing model =
+    let
+        progress =
+            Page.Preparing.progress (List.head model.analysing |> Maybe.map Indexing.pieceIdOf) (Session.ownPiecesWaitingForAnalysis model.session)
+
+        -- The page keeps the same place in the document either way, so that closing the dialog does not rebuild it.
+        behind =
+            Html.div (Attr.class "app-page" :: (progress |> Maybe.map (\_ -> [ Attr.attribute "inert" "" ]) |> Maybe.withDefault [])) [ page model ]
+    in
+    Html.div [ Attr.class "app-page" ] (behind :: (progress |> Maybe.map (Page.Preparing.view >> List.singleton) |> Maybe.withDefault []))
 
 
 page : Model -> Html Msg

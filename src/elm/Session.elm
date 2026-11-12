@@ -1,4 +1,4 @@
-module Session exposing (BuiltInIndex(..), Session, assistantStatus, attemptsForPiece, builtInPieces, exerciseIndex, findPiece, isAnalysed, isPreparingExercises, pieceGrades, pieces, piecesWaitingForAnalysis, putDeviceAnalysis, removeDeviceAnalysis, sectionsForPiece, setDeviceAnalyses, setShippedGrades)
+module Session exposing (BuiltInIndex(..), Session, assistantStatus, attemptsForPiece, builtInPieces, exerciseIndex, findPiece, isAnalysed, isPreparingExercises, ownPiecesWaitingForAnalysis, pieceGrades, pieces, piecesWaitingForAnalysis, putDeviceAnalysis, removeDeviceAnalysis, sectionsForPiece, setDeviceAnalyses, setShippedGrades)
 
 {-| Everything the pages share: the user's data, the state of the instrument, the clock, and the
 progress of requests to the assistant. The assistant's password is kept here, outside the data, so
@@ -197,6 +197,13 @@ piecesWaitingForAnalysis session =
     pieces session
         |> List.map (\piece -> { id = piece.id, isBuiltIn = Piece.isBuiltIn piece })
         |> Preparation.waitingCount (sourcesOf session) (isAnalysed session)
+
+
+{-| The user's own pieces that have no current analysis, in library order.
+-}
+ownPiecesWaitingForAnalysis : Session -> List Piece
+ownPiecesWaitingForAnalysis session =
+    List.filter (\piece -> not (isAnalysed session piece.id)) session.data.pieces
 
 
 findPiece : String -> Session -> Maybe Piece

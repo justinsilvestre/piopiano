@@ -1,8 +1,10 @@
 module SessionTest exposing (suite)
 
+import Bundle exposing (Data)
 import Dict
 import Expect
 import Fixtures
+import Library.Piece exposing (Piece)
 import Midi
 import Score.Key as Key
 import Score.KeySignature exposing (Mode(..))
@@ -62,6 +64,16 @@ candidate fifths =
     }
 
 
+ownPiece : String -> Piece
+ownPiece id =
+    { id = id, title = id, composer = "", arranger = "", genre = Nothing, period = Nothing, fileName = id ++ ".musicxml", musicXml = "", chosenKey = Nothing, filledByAssistant = [], addedAt = Time.millisToPosix 0, lastOpenedAt = Time.millisToPosix 0, edition = Nothing }
+
+
+withPieces : List Piece -> Data -> Data
+withPieces pieces data =
+    { data | pieces = pieces }
+
+
 gradeOf : String -> Session -> Maybe Int
 gradeOf pieceId session =
     Dict.get pieceId (Session.pieceGrades session) |> Maybe.map .grade
@@ -85,6 +97,13 @@ suite =
                     |> List.filter (not << .isAlternative)
                     |> List.map .pieceId
                     |> Expect.equal [ "own" ]
+        , test "ownPiecesWaitingForAnalysis gives the user's pieces with no current analysis" <|
+            \_ ->
+                { empty | data = withPieces [ ownPiece "analysed", ownPiece "new" ] empty.data }
+                    |> Session.putDeviceAnalysis (analysisIn 0 "analysed")
+                    |> Session.ownPiecesWaitingForAnalysis
+                    |> List.map .id
+                    |> Expect.equal [ "new" ]
         , test "isPreparingExercises holds while the built-in pieces' index is being read" <|
             \_ ->
                 Session.isPreparingExercises { empty | builtInIndex = Reading }
