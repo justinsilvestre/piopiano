@@ -6,7 +6,7 @@ A user,
 
 - when they view a pattern,
   - [x] sees whether it is coming up (met fewer than twice), being worked on, or read well.
-- when they have read five exercises containing a pattern and got its notes mostly right in at least three of them, including a recent one,
+- when they have got a pattern's notes mostly right in three of the last five exercises containing it, including a recent one,
   - [x] sees the pattern marked as read well.
 - when they read a pattern's notes poorly after it was marked as read well,
   - [x] sees it go back to being worked on.
