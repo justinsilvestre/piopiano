@@ -6,7 +6,7 @@ import Fixtures exposing (note, step)
 import Library.Piece exposing (Piece)
 import Library.Section as Section exposing (Section)
 import Midi
-import Page.Piece as Piece exposing (Effect(..), Model, Msg(..))
+import Page.Piece as Piece exposing (Activity(..), Effect(..), Mode(..), Model, Msg(..))
 import Score.Hand exposing (Hand(..))
 import Session exposing (Session)
 import Set
@@ -85,7 +85,7 @@ effectsAfterPlaying : Model -> List Effect
 effectsAfterPlaying model =
     let
         ( playing, _, _ ) =
-            Piece.update session PlayModePressed model
+            Piece.update session StartPressed { model | mode = Perform }
 
         ( _, _, effects ) =
             Piece.onPlaybackEnded session playing
@@ -104,10 +104,10 @@ storingCases : List ( String, Model -> List Effect )
 storingCases =
     [ ( "RecordAttempt", effectsAfterPlaying )
     , ( "CreateSection", effectsAfter [ SectionFormChanged (sectionForm Nothing), SectionFormSubmitted ] )
-    , ( "CreateSections", effectsAfter [ DividePressed section, MeasureTapped 2, DivisionFinished ] )
+    , ( "CreateSections", effectsAfter [ DividePressed section, MeasureTapped 2 Nothing, DivisionFinished ] )
     , ( "UpdateSection", effectsAfter [ SectionFormChanged (sectionForm (Just section)), SectionFormSubmitted ] )
     , ( "UpdatePiece", effectsAfter [ PieceKeyChosen Nothing ] )
-    , ( "DeleteSection", effectsAfter [ DeleteSectionPressed "section" ] )
+    , ( "DeleteSection", effectsAfter [ DeleteSectionPressed "section", DeleteSectionConfirmed "section" ] )
     ]
 
 
@@ -141,11 +141,80 @@ effectName effect =
         BadgeChanged _ ->
             "BadgeChanged"
 
+        ModeRemembered _ ->
+            "ModeRemembered"
+
+
+{-| The model after each of the messages in turn.
+-}
+after : List Msg -> Model -> Model
+after messages model =
+    List.foldl (\msg current -> Piece.update session msg current |> (\( next, _, _ ) -> next)) model messages
+
+
+{-| A library piece in the given mode, with the cursor moved to the second measure, which starts at step 4.
+-}
+atSecondMeasure : Mode -> Model
+atSecondMeasure mode =
+    after [ ModeChosen mode, MeasureTapped 2 Nothing ] (loaded Piece.init)
+
+
+isIdle : Model -> Bool
+isIdle model =
+    model.activity == Idle
+
 
 suite : Test
 suite =
     describe "Page.Piece"
-        [ describe "for a generated piece"
+        [ describe "when a mode starts"
+            (List.map
+                (\mode ->
+                    test ("begins " ++ Piece.modeLabel mode ++ " at the cursor") <|
+                        \_ -> after [ StartPressed ] (atSecondMeasure mode) |> .cursor |> Expect.equal 4
+                )
+                [ Listen, Learn, Perform ]
+            )
+        , describe "when a run is stopped"
+            (List.map
+                (\mode ->
+                    test ("returns the cursor to where " ++ Piece.modeLabel mode ++ " began") <|
+                        \_ ->
+                            after [ StartPressed ] (atSecondMeasure mode)
+                                |> Piece.onPlaybackPosition 6
+                                |> after [ StopPressed ]
+                                |> .cursor
+                                |> Expect.equal 4
+                )
+                [ Listen, Learn, Perform ]
+            )
+        , describe "when listening is paused"
+            [ test "keeps the cursor where it stopped" <|
+                \_ ->
+                    after [ StartPressed ] (atSecondMeasure Listen)
+                        |> Piece.onPlaybackPosition 6
+                        |> after [ PausePressed ]
+                        |> .cursor
+                        |> Expect.equal 6
+            , test "returns to where listening began when stopped afterwards" <|
+                \_ ->
+                    after [ StartPressed ] (atSecondMeasure Listen)
+                        |> Piece.onPlaybackPosition 6
+                        |> after [ PausePressed, StartPressed, StopPressed ]
+                        |> .cursor
+                        |> Expect.equal 4
+            ]
+        , describe "when another mode is chosen during a run"
+            [ test "stops the run" <|
+                \_ -> after [ StartPressed, ModeChosen Listen ] (atSecondMeasure Learn) |> isIdle |> Expect.equal True
+            , test "records nothing" <|
+                \_ -> effectsAfter [ StartPressed, ModeChosen Listen ] (atSecondMeasure Perform) |> List.map effectName |> List.member "RecordAttempt" |> Expect.equal False
+            ]
+        , describe "when a section is deleted"
+            [ test "asks first, storing nothing" <|
+                \_ -> effectsAfter [ DeleteSectionPressed "section" ] (loaded Piece.init) |> List.map effectName |> Expect.equal []
+            ]
+        , describe "for a generated piece"
             (List.map
                 (\( name, effectsOf ) ->
                     test ("asks for no " ++ name) <|

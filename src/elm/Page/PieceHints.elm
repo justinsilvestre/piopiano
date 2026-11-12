@@ -22,7 +22,7 @@ below it for the left.
 view : Session -> Model -> Html msg
 view session model =
     case ( model.activity, model.cursorBox ) of
-        ( Practicing practice, Just box ) ->
+        ( Learning practice, Just box ) ->
             Html.div [] (List.map (hintKeyboard box) (Engine.hints session.heldKeys practice.engine))
 
         _ ->

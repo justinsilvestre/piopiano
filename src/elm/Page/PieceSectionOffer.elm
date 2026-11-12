@@ -1,43 +1,62 @@
 module Page.PieceSectionOffer exposing (view)
 
-{-| The offer to switch sections, shown after the user taps a measure outside the section they are working on.
+{-| The offer to switch sections, shown at the measure the user tapped outside the section they are working on.
+Pointing at an option, or tapping it once on a touch screen, draws its bounds on the score; choosing it selects it.
 -}
 
 import Html exposing (Html)
 import Html.Attributes as Attr
 import Html.Events as Events
-import Library.Section as Section exposing (Section)
-import Page.Piece exposing (Model, Msg(..))
+import Library.Section as Section
+import Page.Piece as Piece exposing (Model, Msg(..), ScoreState(..), SectionOffer)
 import Session exposing (Session)
+import Ui.Pointer as Pointer
 
 
-{-| How many of the user's own sections to offer, besides the whole piece.
--}
-offeredSectionLimit : Int
-offeredSectionLimit =
-    3
+view : Session -> String -> Model -> Html Msg
+view session currentName model =
+    case ( model.sectionOffer, model.score ) of
+        ( Just offer, Loaded info ) ->
+            Html.div
+                (Attr.class "popover section-offer"
+                    :: Attr.id "section-offer"
+                    :: Attr.attribute "role" "dialog"
+                    :: Attr.attribute "aria-label" "Switch section"
+                    :: placement offer
+                )
+                (Html.p [ Attr.class "section-offer-note" ] [ Html.text ("Measure " ++ String.fromInt offer.measure ++ " is outside " ++ currentName) ]
+                    :: List.map (option offer) (options session offer.measure model ++ [ ( Nothing, "Whole piece", ( info.firstMeasure, info.lastMeasure ) ) ])
+                )
+
+        _ ->
+            Html.text ""
 
 
-{-| Lists the sections that include the tapped measure, with the name of the current section for context.
--}
-view : Session -> String -> Int -> Model -> List (Html Msg)
-view session currentName measure model =
-    Html.span [] [ Html.text ("Measure " ++ String.fromInt measure ++ " is outside " ++ currentName ++ ". Switch to:") ]
-        :: List.map sectionButton (offeredSections session measure model)
-        ++ [ Html.button [ Attr.class "button", Events.onClick (OfferedSectionChosen Nothing) ] [ Html.text "Whole piece" ]
-           , Html.button [ Attr.class "button button-quiet", Events.onClick SectionOfferDismissed ] [ Html.text "Cancel" ]
-           ]
+placement : SectionOffer -> List (Html.Attribute msg)
+placement offer =
+    case offer.box of
+        Just box ->
+            [ Attr.style "left" (String.fromFloat box.left ++ "px")
+            , Attr.style "top" (String.fromFloat (box.top + box.height) ++ "px")
+            ]
+
+        Nothing ->
+            [ Attr.style "left" "0", Attr.style "top" "0" ]
 
 
-offeredSections : Session -> Int -> Model -> List Section
-offeredSections session measure model =
-    Session.sectionsForPiece model.piece.id session
-        |> Section.containing measure
-        |> List.filter (\section -> Just section.id /= model.selectedSectionId)
-        |> List.take offeredSectionLimit
+options : Session -> Int -> Model -> List ( Maybe String, String, ( Int, Int ) )
+options session measure model =
+    Piece.offeredSections session measure model
+        |> List.map (\section -> ( Just section.id, section.name, ( section.startMeasure, section.endMeasure ) ))
 
 
-sectionButton : Section -> Html Msg
-sectionButton section =
-    Html.button [ Attr.class "button", Events.onClick (OfferedSectionChosen (Just section.id)) ]
-        [ Html.text (section.name ++ " · mm. " ++ String.fromInt section.startMeasure ++ "–" ++ String.fromInt section.endMeasure) ]
+option : SectionOffer -> ( Maybe String, String, ( Int, Int ) ) -> Html Msg
+option offer ( sectionId, name, ( start, end ) ) =
+    Html.button
+        [ Attr.classList [ ( "menu-item", True ), ( "menu-item-current", offer.previewed == ( start, end ) ) ]
+        , Pointer.onMouseEnter (OfferOptionPreviewed ( start, end ))
+        , Events.onClick (OfferOptionTapped sectionId ( start, end ))
+        ]
+        [ Html.span [ Attr.class "menu-item-name" ] [ Html.text name ]
+        , Html.span [ Attr.class "menu-item-note" ] [ Html.text (Section.rangeName start end) ]
+        ]

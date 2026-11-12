@@ -28,8 +28,10 @@ type Marks = StepMarks & { earlier?: (StepMarks & { index: number })[] };
  * Properties: `xml`, `marks`. Attributes: `cursor-index`, `zoom`, `range-start`, `range-end`, `cursor-state`,
  * `divisions` (comma-separated measure numbers to mark as the start of a new section),
  * `suggestion-starts` (comma-separated `number=label` pairs marking where suggested sections begin, such as `9=B`),
- * and `highlight-measures` (comma-separated measure numbers to highlight lightly).
- * Events: `score-loaded`, `score-error`, `measure-selected`, and `cursor-placed` with the cursor's position in pixels.
+ * `highlight-measures` (comma-separated measure numbers to highlight lightly), `tapped-measure` (a measure to outline),
+ * and `preview-start` and `preview-end` (a range of measures whose bounds to draw).
+ * Events: `score-loaded`, `score-error`, `measure-selected` with the measure's number and box in pixels,
+ * and `cursor-placed` with the cursor's position in pixels.
  *
  * While playing or practicing, the page is scrolled so that the line after the cursor's is in view.
  * Elements marked `data-sticky-header` or `data-sticky-footer` are treated as covering the top or bottom of the window.
@@ -44,6 +46,9 @@ export class ScoreSheet extends HTMLElement {
     "divisions",
     "suggestion-starts",
     "highlight-measures",
+    "tapped-measure",
+    "preview-start",
+    "preview-end",
   ];
 
   private xmlValue = "";
@@ -91,7 +96,10 @@ export class ScoreSheet extends HTMLElement {
       name === "range-end" ||
       name === "divisions" ||
       name === "suggestion-starts" ||
-      name === "highlight-measures"
+      name === "highlight-measures" ||
+      name === "tapped-measure" ||
+      name === "preview-start" ||
+      name === "preview-end"
     )
       this.paintRange();
     if (name === "cursor-state") {
@@ -284,7 +292,15 @@ export class ScoreSheet extends HTMLElement {
       element.addEventListener("click", () =>
         this.dispatchEvent(
           new CustomEvent("measure-selected", {
-            detail: { measureNumber: source.MeasureNumber },
+            detail: {
+              measureNumber: source.MeasureNumber,
+              box: {
+                left: element.offsetLeft,
+                top: element.offsetTop,
+                width: element.offsetWidth,
+                height: element.offsetHeight,
+              },
+            },
           }),
         ),
       );
@@ -311,10 +327,20 @@ export class ScoreSheet extends HTMLElement {
     const suggestionLabels = parseSuggestionStarts(
       this.getAttribute("suggestion-starts") ?? "",
     );
+    const tapped = this.integerAttribute("tapped-measure", Number.NaN);
+    const previewStart = this.integerAttribute("preview-start", Number.NaN);
+    const previewEnd = this.integerAttribute("preview-end", Number.NaN);
     for (const element of this.overlay.querySelectorAll<HTMLElement>(
       ".score-sheet-measure",
     )) {
       const number = Number(element.dataset.measure);
+      element.classList.toggle("tapped", number === tapped);
+      element.classList.toggle(
+        "previewed",
+        number >= previewStart && number <= previewEnd,
+      );
+      element.classList.toggle("preview-start", number === previewStart);
+      element.classList.toggle("preview-end", number === previewEnd);
       element.classList.toggle("outside-range", number < start || number > end);
       element.classList.toggle("division-start", divisions.has(number));
       element.classList.toggle("highlighted", highlighted.has(number));

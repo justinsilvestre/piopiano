@@ -35,6 +35,16 @@ window.addEventListener("unhandledrejection", (event) =>
   diagnostics.record("error", String(event.reason)),
 );
 
+/** Keeps Space from scrolling the score view, where it starts and pauses the current mode instead. */
+document.addEventListener("keydown", (event) => {
+  if (
+    event.key === " " &&
+    event.target === document.body &&
+    document.querySelector(".page-piece")
+  )
+    event.preventDefault();
+});
+
 const elmTrace = createElmTrace(diagnostics.record, DIAGNOSTICS_DETAIL_LENGTH);
 if (import.meta.env.DEV)
   Object.assign(globalThis, { [ELM_TRACE_HOOK]: elmTrace.observe });

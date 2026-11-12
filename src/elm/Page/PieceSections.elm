@@ -1,14 +1,16 @@
-module Page.PieceSections exposing (keyLabel, view)
+module Page.PieceSections exposing (bar, medals)
 
-{-| The panel listing a piece's sections, with each section's progress and history of attempts.
+{-| The section bar, which names the selected section and opens the section menu: an outline of the piece's sections with their keys and scores.
 -}
 
 import Html exposing (Html)
 import Html.Attributes as Attr
 import Html.Events as Events
 import Library.Section as Section exposing (Section)
-import Page.Piece as Piece exposing (Model, Msg(..), RangePick(..), ScoreState(..), SuggestionList(..))
+import Library.SectionOutline as SectionOutline
+import Page.Piece as Piece exposing (Menu(..), Model, Msg(..), Origin(..), ScoreState(..), SuggestionList(..))
 import Page.PieceKeys as PieceKeys
+import Page.PieceSectionDetails as PieceSectionDetails
 import Page.SectionSuggestions as SectionSuggestions exposing (Suggested)
 import Progress.Attempt as Attempt exposing (Attempt, Mode(..))
 import Progress.Score as Score
@@ -16,56 +18,282 @@ import Score.Hand as Hand exposing (Hands(..))
 import Score.Key as Key exposing (ChosenKey, Key)
 import Session exposing (Session)
 import Ui.Aria as Aria
-import Ui.Format as Format
 import Ui.KeyLabel as KeyLabel
-import Ui.KeyPicker as KeyPicker
 import Ui.Medal as Medal
 
 
-view : Session -> Model -> Html Msg
-view session model =
-    case ( model.score, model.sectionsOpen ) of
-        ( Loaded info, True ) ->
-            let
-                sections =
-                    Section.wholePiece model.piece.id info.firstMeasure info.lastMeasure :: Session.sectionsForPiece model.piece.id session
+{-| The bar above the score: the selected section or temporary range, Loop, and what to tap next while measures are being picked.
+-}
+bar : Session -> Model -> Html Msg
+bar session model =
+    Html.div [ Attr.class "section-bar" ]
+        [ if model.origin == FromLibrary then
+            sectionControl session model
 
-                whole =
-                    Section.wholePiece model.piece.id info.firstMeasure info.lastMeasure
-            in
-            Html.section [ Attr.class "sections", Attr.id "sections-panel", Attr.attribute "aria-label" "Sections" ]
-                [ Html.div [ Attr.class "sections-header" ]
-                    [ Html.h2 [] [ Html.text "Sections" ]
-                    , Html.div [ Attr.class "button-row" ]
-                        [ Html.button [ Attr.class "button", Events.onClick SuggestPressed ] [ Html.text "Suggest sections" ]
-                        , Html.button [ Attr.class "button", Events.onClick RangePickStarted, Attr.disabled (model.rangePick /= NotPicking) ] [ Html.text "Select measures" ]
-                        , Html.button [ Attr.class "button", Events.onClick NewSectionPressed ] [ Html.text "New section" ]
-                        , Html.button [ Attr.class "button button-quiet", Events.onClick SectionsToggled, Attr.attribute "aria-label" "Close sections" ] [ Html.text "✕" ]
-                        ]
-                    ]
-                , temporaryRangeRow model
-                , Maybe.map (sectionForm model) model.sectionForm |> Maybe.withDefault (Html.text "")
-                , suggestionList session model
-                , Html.ul [ Attr.class "section-list" ] (List.map (sectionRow session model) (List.map (\section -> ( section, section.id == whole.id )) sections))
-                ]
-
-        _ ->
+          else
             Html.text ""
+        , loopToggle model
+        ]
 
 
-temporaryRangeRow : Model -> Html Msg
-temporaryRangeRow model =
+sectionControl : Session -> Model -> Html Msg
+sectionControl session model =
+    Html.div [ Attr.class "menu-anchor section-control", Attr.id (Piece.menuElementId SectionMenu) ]
+        (Html.button
+            [ Attr.class "section-bar-button"
+            , Aria.expanded (model.openMenu == SectionMenu)
+            , Attr.attribute "aria-controls" "section-menu-popover"
+            , Attr.attribute "aria-label" ("Section: " ++ currentName session model)
+            , Attr.disabled (not (isLoaded model.score))
+            , Events.onClick (MenuToggled SectionMenu)
+            ]
+            (Html.span [ Attr.class "section-bar-name" ] [ Html.text (currentName session model) ]
+                :: (case Piece.activeRange session model of
+                        Just ( start, end ) ->
+                            [ Html.span [ Attr.class "section-bar-range" ] [ Html.text (rangeLabel start end) ]
+                            , keyLabel model (Piece.activeKeySources session model)
+                            ]
+
+                        Nothing ->
+                            []
+                   )
+                ++ [ case ( model.temporaryRange, Piece.activeSectionId model ) of
+                        ( Nothing, Just sectionId ) ->
+                            medals session model sectionId
+
+                        _ ->
+                            Html.span [ Attr.class "tag" ] [ Html.text "Temporary" ]
+                   , Html.span [ Attr.attribute "aria-hidden" "true" ] [ Html.text "▾" ]
+                   ]
+            )
+            :: temporaryActions model
+            ++ [ if model.openMenu == SectionMenu then
+                    menu session model
+
+                 else
+                    Html.text ""
+               ]
+        )
+
+
+temporaryActions : Model -> List (Html Msg)
+temporaryActions model =
     case model.temporaryRange of
-        Just ( start, end ) ->
-            Html.div [ Attr.class "temporary-range" ]
-                [ Html.span [] [ Html.text ("Selected measures " ++ String.fromInt start ++ "–" ++ String.fromInt end) ]
-                , keyLabel model ( Nothing, Piece.rangeKey model ( start, end ) )
-                , Html.button [ Attr.class "button button-primary", Events.onClick SaveTemporaryPressed ] [ Html.text "Save as section" ]
-                , Html.button [ Attr.class "button button-quiet", Events.onClick TemporaryRangeCleared ] [ Html.text "Clear" ]
-                ]
+        Just _ ->
+            [ Html.button [ Attr.class "button button-small-quiet", Events.onClick SaveTemporaryPressed ] [ Html.text "Save" ]
+            , Html.button [ Attr.class "button button-small-quiet", Events.onClick TemporaryRangeCleared ] [ Html.text "Clear" ]
+            ]
 
         Nothing ->
+            []
+
+
+loopToggle : Model -> Html Msg
+loopToggle model =
+    Html.button
+        [ Attr.classList [ ( "loop-toggle", True ), ( "loop-on", model.loop ) ]
+        , Aria.pressed model.loop
+        , Attr.title "Repeat the section while listening"
+        , Events.onClick LoopToggled
+        ]
+        [ Html.span [ Attr.class "icon icon-loop", Attr.attribute "aria-hidden" "true" ] [], Html.text "Loop" ]
+
+
+currentName : Session -> Model -> String
+currentName session model =
+    case model.temporaryRange of
+        Just ( start, end ) ->
+            Section.rangeName start end
+
+        Nothing ->
+            Piece.selectedSection session model |> Maybe.map .name |> Maybe.withDefault "Whole piece"
+
+
+rangeLabel : Int -> Int -> String
+rangeLabel start end =
+    "m. " ++ String.fromInt start ++ "–" ++ String.fromInt end
+
+
+
+-- MENU
+
+
+menu : Session -> Model -> Html Msg
+menu session model =
+    Html.div [ Attr.class "popover section-menu", Attr.id "section-menu-popover", Attr.attribute "aria-label" "Sections", Attr.attribute "role" "dialog" ]
+        (case ( model.sectionForm, model.detailsSectionId |> Maybe.andThen (findSection session model) ) of
+            ( Just form, _ ) ->
+                [ PieceSectionDetails.form model form ]
+
+            ( Nothing, Just section ) ->
+                [ PieceSectionDetails.view session model section ]
+
+            ( Nothing, Nothing ) ->
+                [ suggestionList session model
+                , outlineList session model
+                , Html.div [ Attr.class "section-menu-actions" ]
+                    [ Html.button [ Attr.class "button", Events.onClick RangePickStarted ] [ Html.text "Select measures" ]
+                    , Html.button [ Attr.class "button", Events.onClick NewSectionPressed ] [ Html.text "New section" ]
+                    , Html.button [ Attr.class "button", Events.onClick SuggestPressed ] [ Html.text "Suggest sections" ]
+                    ]
+                ]
+        )
+
+
+findSection : Session -> Model -> String -> Maybe Section
+findSection session model sectionId =
+    Piece.outline session model
+        |> Maybe.map SectionOutline.rows
+        |> Maybe.withDefault []
+        |> List.map .section
+        |> List.filter (\section -> section.id == sectionId)
+        |> List.head
+
+
+outlineList : Session -> Model -> Html Msg
+outlineList session model =
+    let
+        rows =
+            Piece.outline session model |> Maybe.map SectionOutline.rows |> Maybe.withDefault []
+    in
+    Html.ul [ Attr.class "section-outline", Attr.attribute "aria-label" "Sections" ]
+        (List.indexedMap (\position row -> outlineRow session model (parentOf position rows) row) rows |> List.concat)
+
+
+{-| The section a row sits under: the nearest earlier row one level up.
+-}
+parentOf : Int -> List SectionOutline.Row -> Maybe Section
+parentOf position rows =
+    case List.drop position rows |> List.head of
+        Just row ->
+            List.take position rows
+                |> List.filter (\earlier -> earlier.depth == row.depth - 1)
+                |> List.reverse
+                |> List.head
+                |> Maybe.map .section
+
+        Nothing ->
+            Nothing
+
+
+outlineRow : Session -> Model -> Maybe Section -> SectionOutline.Row -> List (Html Msg)
+outlineRow session model parent row =
+    let
+        section =
+            row.section
+
+        isWhole =
+            section.id == model.piece.id
+
+        selected =
+            model.temporaryRange == Nothing && (model.selectedSectionId == Just section.id || (isWhole && model.selectedSectionId == Nothing))
+
+        attempts =
+            sectionAttempts session model section.id
+    in
+    Html.li [ Attr.classList [ ( "outline-row", True ), ( "outline-selected", selected ) ] ]
+        [ Html.button
+            [ Attr.class "outline-select"
+            , Attr.style "padding-left" (String.fromInt (12 + 16 * row.depth) ++ "px")
+            , Aria.pressed selected
+            , Events.onClick
+                (SectionSelected
+                    (if isWhole then
+                        Nothing
+
+                     else
+                        Just section.id
+                    )
+                )
+            ]
+            [ Html.span [ Attr.class "section-name" ] [ Html.text section.name ]
+            , Html.span [ Attr.class "section-range" ] [ Html.text (rangeLabel section.startMeasure section.endMeasure) ]
+            ]
+        , Html.span [ Attr.class "outline-key" ]
+            [ if isWhole || keyDiffers model parent section then
+                keyLabel model (Piece.sectionKeySources model section)
+
+              else
+                Html.text ""
+            ]
+        , Medal.view LearnMode (Score.best LearnMode Both attempts)
+        , Medal.view PerformMode (Score.best PerformMode Both attempts)
+        , Html.button [ Attr.class "outline-more", Attr.attribute "aria-label" ("Details of " ++ section.name), Events.onClick (SectionDetailsOpened section.id) ] [ Html.text "⋯" ]
+        ]
+        :: List.filterMap (handLine attempts) [ LeftOnly, RightOnly ]
+
+
+{-| A line for one hand under a section, when that hand alone has scored higher than both hands in either mode.
+-}
+handLine : List Attempt -> Hands -> Maybe (Html Msg)
+handLine attempts hands =
+    let
+        scoresOf mode =
+            ( Score.best mode hands attempts, Score.best mode Both attempts )
+
+        isHigher ( alone, together ) =
+            Maybe.map .percent alone |> Maybe.map (\percent -> percent > (Maybe.map .percent together |> Maybe.withDefault -1)) |> Maybe.withDefault False
+    in
+    if isHigher (scoresOf LearnMode) || isHigher (scoresOf PerformMode) then
+        Just
+            (Html.li [ Attr.class "outline-row outline-hand" ]
+                [ Html.span [ Attr.class "outline-hand-name" ] [ Html.text (Hand.handsLabel hands) ]
+                , Html.span [] []
+                , Medal.view LearnMode (Score.best LearnMode hands attempts)
+                , Medal.view PerformMode (Score.best PerformMode hands attempts)
+                , Html.span [] []
+                ]
+            )
+
+    else
+        Nothing
+
+
+keyDiffers : Model -> Maybe Section -> Section -> Bool
+keyDiffers model parent section =
+    let
+        keyOf given =
+            Piece.sectionKeySources model given |> (\( chosen, workedOut ) -> Key.shown chosen workedOut)
+    in
+    Maybe.map keyOf parent /= Just (keyOf section)
+
+
+sectionAttempts : Session -> Model -> String -> List Attempt
+sectionAttempts session model sectionId =
+    Attempt.forSection sectionId (Session.attemptsForPiece model.piece.id session)
+
+
+{-| The Learn and Perform medals of a section, or of the whole piece given the piece's id, with both hands.
+-}
+medals : Session -> Model -> String -> Html msg
+medals session model sectionId =
+    let
+        attempts =
+            sectionAttempts session model sectionId
+    in
+    Html.span [ Attr.class "medals" ]
+        [ Medal.view LearnMode (Score.best LearnMode Both attempts)
+        , Medal.view PerformMode (Score.best PerformMode Both attempts)
+        ]
+
+
+{-| The key of a section or a range of measures, given what the user chose, if anything, and the key the app
+worked out. A "Key change" tag points it out when it differs from the piece's key.
+-}
+keyLabel : Model -> ( Maybe ChosenKey, Maybe Key ) -> Html msg
+keyLabel model ( chosen, workedOut ) =
+    Html.span [ Attr.class "section-key" ]
+        [ KeyLabel.view chosen workedOut
+        , if PieceKeys.isKeyChange (Piece.pieceKey model) (Key.shown chosen workedOut) then
+            Html.span [ Attr.class "key-change" ] [ Html.text "Key change" ]
+
+          else
             Html.text ""
+        ]
+
+
+
+-- SUGGESTIONS
 
 
 suggestionList : Session -> Model -> Html Msg
@@ -98,7 +326,7 @@ suggestionRow sections model suggested =
         [ Html.button [ Attr.class "section-select", Aria.pressed selected, Events.onClick (SuggestionSelected suggested) ]
             [ Html.span [ Attr.class "section-heading" ]
                 [ Html.span [ Attr.class "section-name" ] [ Html.text suggested.name ]
-                , Html.span [ Attr.class "section-range" ] [ Html.text ("mm. " ++ String.fromInt suggested.startMeasure ++ "–" ++ String.fromInt suggested.endMeasure) ]
+                , Html.span [ Attr.class "section-range" ] [ Html.text (rangeLabel suggested.startMeasure suggested.endMeasure) ]
                 ]
             , Html.span [ Attr.class "suggestion-reason" ] [ Html.text (String.join " · " suggested.reasons) ]
             , SectionSuggestions.match sections suggested
@@ -113,150 +341,11 @@ suggestionRow sections model suggested =
         ]
 
 
-sectionRow : Session -> Model -> ( Section, Bool ) -> Html Msg
-sectionRow session model ( section, isWhole ) =
-    let
-        attempts =
-            Attempt.forSection section.id (Session.attemptsForPiece model.piece.id session)
+isLoaded : ScoreState -> Bool
+isLoaded score =
+    case score of
+        Loaded _ ->
+            True
 
-        selected =
-            model.temporaryRange == Nothing && (model.selectedSectionId == Just section.id || (isWhole && model.selectedSectionId == Nothing))
-    in
-    Html.li [ Attr.classList [ ( "section-row", True ), ( "section-selected", selected ) ] ]
-        [ Html.button
-            [ Attr.class "section-select"
-            , Aria.pressed selected
-            , Events.onClick
-                (SectionSelected
-                    (if isWhole then
-                        Nothing
-
-                     else
-                        Just section.id
-                    )
-                )
-            ]
-            [ Html.span [ Attr.class "section-heading" ] [ Html.span [ Attr.class "section-name" ] [ Html.text section.name ], keyLabel model (Piece.sectionKeySources model section) ]
-            , Html.span [ Attr.class "section-range" ] [ Html.text ("mm. " ++ String.fromInt section.startMeasure ++ "–" ++ String.fromInt section.endMeasure) ]
-            ]
-        , progressCells session attempts
-        , Html.span [ Attr.class "section-actions" ]
-            (Html.button [ Attr.class "button button-quiet", Events.onClick (HistoryToggled section.id) ] [ Html.text "History" ]
-                :: Html.button [ Attr.class "button button-quiet", Events.onClick (DividePressed section), Attr.disabled (section.startMeasure == section.endMeasure) ] [ Html.text "Divide" ]
-                :: (if isWhole then
-                        []
-
-                    else
-                        [ Html.button [ Attr.class "button button-quiet", Events.onClick (EditSectionPressed section) ] [ Html.text "Edit" ]
-                        , Html.button [ Attr.class "button button-quiet", Events.onClick (DeleteSectionPressed section.id) ] [ Html.text "Delete" ]
-                        ]
-                   )
-            )
-        , if model.historySectionId == Just section.id then
-            historyTable session attempts
-
-          else
-            Html.text ""
-        ]
-
-
-{-| The key of a section or a range of measures, given what the user chose, if anything, and the key the app
-worked out. A "Key change" tag points it out when it differs from the piece's key.
--}
-keyLabel : Model -> ( Maybe ChosenKey, Maybe Key ) -> Html msg
-keyLabel model ( chosen, workedOut ) =
-    Html.span [ Attr.class "section-key" ]
-        [ KeyLabel.view chosen workedOut
-        , if PieceKeys.isKeyChange (Piece.pieceKey model) (Key.shown chosen workedOut) then
-            Html.span [ Attr.class "key-change" ] [ Html.text "Key change" ]
-
-          else
-            Html.text ""
-        ]
-
-
-progressCells : Session -> List Attempt -> Html msg
-progressCells session attempts =
-    Html.span [ Attr.class "progress-cells" ]
-        (Medal.view LearnMode (Score.best LearnMode Both attempts)
-            :: Medal.view PerformMode (Score.best PerformMode Both attempts)
-            :: List.map (handsCell session attempts) [ LeftOnly, Both, RightOnly ]
-        )
-
-
-handsCell : Session -> List Attempt -> Hands -> Html msg
-handsCell session attempts hands =
-    Html.span [ Attr.class "progress-cell", Attr.title (Hand.handsLabel hands) ]
-        [ Html.text
-            (shortHands hands
-                ++ " "
-                ++ (Score.best LearnMode hands attempts |> Maybe.map (.percent >> Score.percentLabel) |> Maybe.withDefault "—")
-                ++ (List.filter (\attempt -> attempt.hands == hands) attempts |> List.head |> Maybe.map (\latest -> " · " ++ Format.date session.zone latest.startedAt) |> Maybe.withDefault "")
-            )
-        ]
-
-
-historyTable : Session -> List Attempt -> Html msg
-historyTable session attempts =
-    if List.isEmpty attempts then
-        Html.p [ Attr.class "history-empty" ] [ Html.text "Not practiced yet." ]
-
-    else
-        Html.table [ Attr.class "history" ]
-            [ Html.thead [] [ Html.tr [] (List.map (\label -> Html.th [] [ Html.text label ]) [ "Date", "Mode", "Hands", "Tempo", "Accuracy", "Time" ]) ]
-            , Html.tbody [] (List.map (historyRow session) attempts)
-            ]
-
-
-historyRow : Session -> Attempt -> Html msg
-historyRow session attempt =
-    Html.tr []
-        (List.map (\value -> Html.td [] [ Html.text value ])
-            [ Format.date session.zone attempt.startedAt, Attempt.modeLabel attempt.mode, Hand.handsLabel attempt.hands, String.fromInt attempt.tempoPercent ++ "%", accuracyLabel attempt, Format.duration attempt.durationMs ]
-        )
-
-
-{-| The accuracy of an attempt, followed in Play mode by the share of notes played in time.
--}
-accuracyLabel : Attempt -> String
-accuracyLabel attempt =
-    case attempt.mode of
-        PerformMode ->
-            Format.percent attempt.accuracy ++ " · " ++ Format.percentOrDash attempt.timing ++ " in time"
-
-        LearnMode ->
-            Format.percent attempt.accuracy
-
-
-sectionForm : Model -> Piece.SectionForm -> Html Msg
-sectionForm model form =
-    Html.form [ Attr.class "section-form", Events.onSubmit SectionFormSubmitted ]
-        [ Html.label [] [ Html.text "Name", Html.input [ Attr.value form.name, Attr.placeholder "Optional, e.g. Second phrase", Events.onInput (\name -> SectionFormChanged { form | name = name }) ] [] ]
-        , Html.label [] [ Html.text "From measure", Html.input [ Attr.type_ "number", Attr.value form.start, Events.onInput (\start -> SectionFormChanged { form | start = start }) ] [] ]
-        , Html.label [] [ Html.text "To measure", Html.input [ Attr.type_ "number", Attr.value form.end, Events.onInput (\end -> SectionFormChanged { form | end = end }) ] [] ]
-        , KeyPicker.view "Key" (formRangeKey model form) form.chosenKey (\chosenKey -> SectionFormChanged { form | chosenKey = chosenKey })
-        , Html.button [ Attr.class "button button-primary", Attr.type_ "submit" ] [ Html.text "Save" ]
-        , Html.button [ Attr.class "button", Attr.type_ "button", Events.onClick SectionFormCancelled ] [ Html.text "Cancel" ]
-        , form.error |> Maybe.map (\error -> Html.p [ Attr.class "form-error", Attr.attribute "role" "alert" ] [ Html.text error ]) |> Maybe.withDefault (Html.text "")
-        ]
-
-
-{-| The key the app works out for the measures entered in the form, if they are numbers.
--}
-formRangeKey : Model -> Piece.SectionForm -> Maybe Key.Key
-formRangeKey model form =
-    Maybe.map2 Tuple.pair (String.toInt (String.trim form.start)) (String.toInt (String.trim form.end))
-        |> Maybe.andThen (Piece.rangeKey model)
-
-
-shortHands : Hands -> String
-shortHands hands =
-    case hands of
-        LeftOnly ->
-            "LH"
-
-        Both ->
-            "Both"
-
-        RightOnly ->
-            "RH"
+        _ ->
+            False

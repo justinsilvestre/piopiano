@@ -1,12 +1,15 @@
-module Page.Piece exposing (Activity(..), CursorBox, Effect(..), Model, Msg(..), Origin(..), Practice, RangePick(..), ScoreInfo, ScoreState(..), SectionForm, SuggestionList(..), activeKeySources, activeRange, activeSectionId, init, initGenerated, onNoteOff, onNoteOn, onPlaybackEnded, onPlaybackPosition, onPlaybackStarted, pieceKey, rangeKey, sectionKeySources, shownRange, update)
+module Page.Piece exposing (Activity(..), CursorBox, Effect(..), LastRun, MeasureBox, Menu(..), Mode(..), Model, Msg(..), Origin(..), Practice, RangePick(..), ScoreInfo, ScoreState(..), SectionForm, SectionOffer, SuggestionList(..), activeKeySources, activeRange, activeSectionId, init, initGenerated, menuElementId, modeLabel, offeredSections, onNoteOff, onNoteOn, onPlaybackEnded, onPlaybackPosition, onPlaybackStarted, outline, pieceKey, rangeKey, sectionKeySources, selectedSection, shownRange, subscriptions, update, withMode)
 
-{-| The state and behaviour of the score view: listening, practicing, playing, sections, and the cursor.
+{-| The state and behaviour of the score view: the three modes (listening, learning, and performing), sections, and the cursor.
 The rendering lives in `Page.PieceView`.
 -}
 
 import Bridge.Outgoing as Outgoing
+import Browser.Events
+import Json.Decode as Decode
 import Library.Piece exposing (Piece)
 import Library.Section as Section exposing (Section)
+import Library.SectionOutline as SectionOutline exposing (Outline)
 import List.Extra
 import Page.PieceKeys as PieceKeys exposing (WorkedOutKeys)
 import Page.PiecePlay as PiecePlay
@@ -15,7 +18,8 @@ import Play.Engine as PlayEngine
 import Play.Timing as Timing
 import Practice.Engine as Engine exposing (Engine, Timing(..))
 import Process
-import Progress.Attempt exposing (Attempt, Mode(..))
+import Progress.Attempt as Attempt exposing (Attempt)
+import Progress.Score as Score exposing (Score)
 import Score.Hand as Hand exposing (Hands(..))
 import Score.Key as Key exposing (ChosenKey, Key)
 import Score.Measure exposing (Measure)
@@ -25,6 +29,7 @@ import Session exposing (Session)
 import Task
 import Time
 import Ui.InstrumentBadge as InstrumentBadge
+import Ui.Outside as Outside
 
 
 {-| How long, in milliseconds, without any key pressed before practice hints are put away.
@@ -39,8 +44,10 @@ type alias Model =
     , origin : Origin
     , score : ScoreState
     , keys : WorkedOutKeys
-    , pieceKeyPickerOpen : Bool
+    , openMenu : Menu
+    , mode : Mode
     , cursor : Int
+    , runStart : Int
     , zoomPercent : Int
     , hands : Hands
     , tempoPercent : Int
@@ -49,16 +56,98 @@ type alias Model =
     , selectedSectionId : Maybe String
     , temporaryRange : Maybe ( Int, Int )
     , rangePick : RangePick
-    , sectionOffer : Maybe Int
+    , sectionOffer : Maybe SectionOffer
     , activity : Activity
     , sectionForm : Maybe SectionForm
-    , sectionsOpen : Bool
     , suggestions : SuggestionList
-    , historySectionId : Maybe String
+    , detailsSectionId : Maybe String
+    , confirmingDelete : Maybe String
     , keyboardShown : Bool
     , correctMidis : List Int
     , wrongMidi : Maybe Int
     , cursorBox : Maybe CursorBox
+    , lastRun : Maybe LastRun
+    }
+
+
+{-| The latest Learn or Perform run, as it is recorded, and the best score with the same hands before it.
+A run over a temporary range has an empty section id.
+-}
+type alias LastRun =
+    { attempt : Attempt
+    , previousBest : Maybe Score
+    }
+
+
+{-| The three ways of working with the score. One of them is always current, even while nothing runs.
+-}
+type Mode
+    = Listen
+    | Learn
+    | Perform
+
+
+modeLabel : Mode -> String
+modeLabel mode =
+    case mode of
+        Listen ->
+            "Listen"
+
+        Learn ->
+            "Learn"
+
+        Perform ->
+            "Perform"
+
+
+{-| The menu or popover that is open, if any. Only one is open at a time.
+-}
+type Menu
+    = NoMenu
+    | ModeMenu
+    | MoreMenu
+    | SectionMenu
+    | FactsMenu
+
+
+{-| The id of the element holding a menu and the button that opens it, so that a tap outside it can close the menu.
+-}
+menuElementId : Menu -> String
+menuElementId menu =
+    case menu of
+        NoMenu ->
+            ""
+
+        ModeMenu ->
+            "mode-menu"
+
+        MoreMenu ->
+            "more-menu"
+
+        SectionMenu ->
+            "section-menu"
+
+        FactsMenu ->
+            "piece-facts"
+
+
+{-| The offer to switch sections after a tap on a measure outside the active range.
+`previewed` is the range of the option whose bounds are drawn on the score.
+-}
+type alias SectionOffer =
+    { measure : Int
+    , box : Maybe MeasureBox
+    , previewed : ( Int, Int )
+    }
+
+
+{-| Where a measure is drawn, in pixels from the top left of the score.
+-}
+type alias MeasureBox =
+    { left : Float
+    , top : Float
+    , width : Float
+    , height : Float
     }
 
 
@@ -110,10 +199,11 @@ type RangePick
 type Activity
     = Idle
     | Listening
-    | Practicing Practice
-    | Summary Engine.Summary Int
-    | Playing PiecePlay.Run
-    | PlaySummary PlayEngine.Summary Int
+    | ListenPaused
+    | Learning Practice
+    | LearnSummary Engine.Summary Int
+    | Performing PiecePlay.Run
+    | PerformSummary PlayEngine.Summary Int
 
 
 type alias Practice =
@@ -140,17 +230,20 @@ type alias SectionForm =
 type Msg
     = ScoreLoaded ScoreInfo
     | ScoreFailed String
-    | MeasureTapped Int
+    | MeasureTapped Int (Maybe MeasureBox)
     | ZoomChanged Int
     | HandsChosen Hands
     | TempoChanged Int
     | LoopToggled
     | MetronomeToggled
-    | SectionsToggled
+    | MenuToggled Menu
+    | MenuOpened Menu
+    | MenuClosed
     | DividePressed Section
     | DivisionFinished
     | SectionSelected (Maybe String)
-    | OfferedSectionChosen (Maybe String)
+    | OfferOptionPreviewed ( Int, Int )
+    | OfferOptionTapped (Maybe String) ( Int, Int )
     | SectionOfferDismissed
     | RangePickStarted
     | RangePickCancelled
@@ -162,22 +255,25 @@ type Msg
     | SectionFormSubmitted
     | SectionFormCancelled
     | DeleteSectionPressed String
+    | DeleteSectionConfirmed String
+    | DeleteSectionCancelled
     | SuggestPressed
     | SuggestionSelected Suggested
     | SuggestionKept Suggested
     | SuggestionEditPressed Suggested
     | SuggestionDismissed Suggested
     | AllSuggestionsKept
-    | PieceKeyPickerToggled
     | PieceKeyChosen (Maybe ChosenKey)
-    | HistoryToggled String
-    | PlayPressed
+    | SectionDetailsOpened String
+    | SectionDetailsClosed
+    | ModeChosen Mode
+    | StartPressed
     | PausePressed
     | StopPressed
-    | PracticePressed
-    | PracticeStopped
-    | PlayModePressed
+    | AgainPressed
+    | NextSectionPressed String
     | SummaryDismissed
+    | ShortcutPressed String
     | KeyboardToggled
     | ScreenKeyPressed Int
     | ScreenKeyReleased Int
@@ -197,6 +293,7 @@ type Effect
     | KeyPressed Int
     | KeyReleased Int
     | BadgeChanged InstrumentBadge.Msg
+    | ModeRemembered Mode
 
 
 init : Piece -> Model
@@ -205,8 +302,10 @@ init piece =
     , origin = FromLibrary
     , score = Loading
     , keys = PieceKeys.empty
-    , pieceKeyPickerOpen = False
+    , openMenu = NoMenu
+    , mode = Listen
     , cursor = 0
+    , runStart = 0
     , zoomPercent = 100
     , hands = Both
     , tempoPercent = 100
@@ -218,13 +317,14 @@ init piece =
     , sectionOffer = Nothing
     , activity = Idle
     , sectionForm = Nothing
-    , sectionsOpen = False
     , suggestions = NotSuggested
-    , historySectionId = Nothing
+    , detailsSectionId = Nothing
+    , confirmingDelete = Nothing
     , keyboardShown = False
     , correctMidis = []
     , wrongMidi = Nothing
     , cursorBox = Nothing
+    , lastRun = Nothing
     }
 
 
@@ -237,6 +337,43 @@ initGenerated piece =
             init piece
     in
     { model | origin = Generated }
+
+
+{-| Makes the given mode current, such as the one last used on another piece.
+-}
+withMode : Mode -> Model -> Model
+withMode mode model =
+    { model | mode = mode }
+
+
+subscriptions : Model -> Sub Msg
+subscriptions model =
+    Sub.batch
+        [ Browser.Events.onKeyDown shortcutDecoder
+        , if model.openMenu /= NoMenu then
+            Browser.Events.onMouseDown (Outside.whenOutside "target" (menuElementId model.openMenu) MenuClosed)
+
+          else if model.sectionOffer /= Nothing then
+            Browser.Events.onMouseDown (Outside.whenOutside "target" "section-offer" SectionOfferDismissed)
+
+          else
+            Sub.none
+        ]
+
+
+{-| The keys that act as shortcuts, unless the user is typing in a field, or pressing Space on a button or link, which it activates.
+-}
+shortcutDecoder : Decode.Decoder Msg
+shortcutDecoder =
+    Decode.map2 Tuple.pair (Decode.field "key" Decode.string) (Decode.at [ "target", "tagName" ] Decode.string |> Decode.maybe)
+        |> Decode.andThen
+            (\( key, tagName ) ->
+                if List.member key [ " ", "Escape", "1", "2", "3" ] && not (List.member tagName (ignoredTargets key)) then
+                    Decode.succeed (ShortcutPressed key)
+
+                else
+                    Decode.fail key
+            )
 
 
 
@@ -358,6 +495,28 @@ activeKeySources session model =
             ( model.piece.chosenKey, PieceKeys.ofPiece model.keys )
 
 
+{-| The piece's sections as an outline under the whole piece, once the score has loaded.
+-}
+outline : Session -> Model -> Maybe Outline
+outline session model =
+    case model.score of
+        Loaded info ->
+            Just (SectionOutline.build (Section.wholePiece model.piece.id info.firstMeasure info.lastMeasure) (Session.sectionsForPiece model.piece.id session))
+
+        _ ->
+            Nothing
+
+
+{-| The user's sections that include the tapped measure, shortest first, other than the selected one.
+-}
+offeredSections : Session -> Int -> Model -> List Section
+offeredSections session measure model =
+    Session.sectionsForPiece model.piece.id session
+        |> Section.containing measure
+        |> List.filter (\section -> Just section.id /= model.selectedSectionId)
+        |> List.take 3
+
+
 selectedSection : Session -> Model -> Maybe Section
 selectedSection session model =
     model.selectedSectionId
@@ -425,6 +584,9 @@ isStoring effect =
         BadgeChanged _ ->
             False
 
+        ModeRemembered _ ->
+            False
+
 
 respond : Session -> Msg -> Model -> ( Model, Cmd Msg, List Effect )
 respond session msg model =
@@ -437,13 +599,13 @@ respond session msg model =
                 loaded =
                     { model | score = Loaded info, keys = PieceKeys.workOut info.steps ranges }
             in
-            ( { loaded | cursor = rangeStartIndex session loaded }, Cmd.none, [] )
+            ( { loaded | cursor = rangeStartIndex session loaded, runStart = rangeStartIndex session loaded }, Cmd.none, [] )
 
         ScoreFailed reason ->
             ( { model | score = Failed reason }, Cmd.none, [] )
 
-        MeasureTapped measure ->
-            measureTapped session measure model
+        MeasureTapped measure box ->
+            measureTapped session measure box model
 
         ZoomChanged zoom ->
             ( { model | zoomPercent = clamp 40 200 zoom }, Cmd.none, [] )
@@ -460,26 +622,43 @@ respond session msg model =
         MetronomeToggled ->
             restartSounds session { model | metronome = not model.metronome }
 
-        SectionsToggled ->
-            ( { model | sectionsOpen = not model.sectionsOpen }, Cmd.none, [] )
+        MenuToggled menu ->
+            if model.openMenu == menu then
+                ( closeMenu model, Cmd.none, [] )
+
+            else
+                ( { model | openMenu = menu, detailsSectionId = Nothing, confirmingDelete = Nothing, sectionOffer = Nothing }, Cmd.none, [] )
+
+        MenuOpened menu ->
+            ( { model | openMenu = menu }, Cmd.none, [] )
+
+        MenuClosed ->
+            ( closeMenu model, Cmd.none, [] )
 
         DividePressed section ->
-            ( { model | rangePick = Dividing ( section.startMeasure, section.endMeasure ) [], sectionsOpen = False, sectionOffer = Nothing }, Cmd.none, [] )
+            ( closeMenu { model | rangePick = Dividing ( section.startMeasure, section.endMeasure ) [], sectionOffer = Nothing }, Cmd.none, [] )
 
         DivisionFinished ->
             finishDivision session model
 
         SectionSelected sectionId ->
-            selectRange session { model | selectedSectionId = sectionId, temporaryRange = Nothing, rangePick = NotPicking, sectionsOpen = False, sectionOffer = Nothing }
+            selectRange session (closeMenu { model | selectedSectionId = sectionId, temporaryRange = Nothing, rangePick = NotPicking, sectionOffer = Nothing })
 
-        OfferedSectionChosen sectionId ->
-            chooseOfferedSection session sectionId model
+        OfferOptionPreviewed range ->
+            ( { model | sectionOffer = model.sectionOffer |> Maybe.map (\offer -> { offer | previewed = range }) }, Cmd.none, [] )
+
+        OfferOptionTapped sectionId range ->
+            if Maybe.map .previewed model.sectionOffer == Just range then
+                chooseOfferedSection session sectionId model
+
+            else
+                respond session (OfferOptionPreviewed range) model
 
         SectionOfferDismissed ->
             ( { model | sectionOffer = Nothing }, Cmd.none, [] )
 
         RangePickStarted ->
-            ( { model | rangePick = PickingStart, sectionsOpen = False, sectionOffer = Nothing }, Cmd.none, [] )
+            ( closeMenu { model | rangePick = PickingStart, sectionOffer = Nothing }, Cmd.none, [] )
 
         RangePickCancelled ->
             ( { model | rangePick = NotPicking }, Cmd.none, [] )
@@ -488,13 +667,13 @@ respond session msg model =
             selectRange session { model | temporaryRange = Nothing }
 
         SaveTemporaryPressed ->
-            ( { model | sectionForm = model.temporaryRange |> Maybe.map (\( start, end ) -> emptyForm start end) }, Cmd.none, [] )
+            ( { model | openMenu = SectionMenu, detailsSectionId = Nothing, sectionForm = model.temporaryRange |> Maybe.map (\( start, end ) -> emptyForm start end) }, Cmd.none, [] )
 
         NewSectionPressed ->
-            ( { model | sectionForm = activeRange session model |> Maybe.map (\( start, end ) -> emptyForm start end) }, Cmd.none, [] )
+            ( { model | detailsSectionId = Nothing, sectionForm = activeRange session model |> Maybe.map (\( start, end ) -> emptyForm start end) }, Cmd.none, [] )
 
         EditSectionPressed section ->
-            ( { model | sectionForm = Just { editing = Just section, suggestion = Nothing, name = section.name, start = String.fromInt section.startMeasure, end = String.fromInt section.endMeasure, chosenKey = section.chosenKey, error = Nothing } }, Cmd.none, [] )
+            ( { model | detailsSectionId = Nothing, sectionForm = Just { editing = Just section, suggestion = Nothing, name = section.name, start = String.fromInt section.startMeasure, end = String.fromInt section.endMeasure, chosenKey = section.chosenKey, error = Nothing } }, Cmd.none, [] )
 
         SectionFormChanged form ->
             ( { model | sectionForm = Just form }, Cmd.none, [] )
@@ -506,6 +685,9 @@ respond session msg model =
             ( { model | sectionForm = Nothing }, Cmd.none, [] )
 
         DeleteSectionPressed sectionId ->
+            ( { model | confirmingDelete = Just sectionId }, Cmd.none, [] )
+
+        DeleteSectionConfirmed sectionId ->
             let
                 deselected =
                     if model.selectedSectionId == Just sectionId then
@@ -514,7 +696,10 @@ respond session msg model =
                     else
                         model
             in
-            ( deselected, Cmd.none, [ DeleteSection sectionId ] )
+            ( { deselected | confirmingDelete = Nothing, detailsSectionId = Nothing }, Cmd.none, [ DeleteSection sectionId ] )
+
+        DeleteSectionCancelled ->
+            ( { model | confirmingDelete = Nothing }, Cmd.none, [] )
 
         SuggestPressed ->
             ( suggest model, Cmd.none, [] )
@@ -524,7 +709,7 @@ respond session msg model =
                 range =
                     ( suggested.startMeasure, suggested.endMeasure )
             in
-            selectRange session (rememberKeys [ range ] { model | temporaryRange = Just range, selectedSectionId = Nothing, rangePick = NotPicking, sectionsOpen = False })
+            selectRange session (rememberKeys [ range ] (closeMenu { model | temporaryRange = Just range, selectedSectionId = Nothing, rangePick = NotPicking }))
 
         SuggestionKept suggested ->
             ( rememberKeys [ ( suggested.startMeasure, suggested.endMeasure ) ] (withoutSuggestion suggested.position model)
@@ -533,16 +718,13 @@ respond session msg model =
             )
 
         SuggestionEditPressed suggested ->
-            ( { model | sectionForm = Just { editing = Nothing, suggestion = Just suggested.position, name = suggested.name, start = String.fromInt suggested.startMeasure, end = String.fromInt suggested.endMeasure, chosenKey = Nothing, error = Nothing } }, Cmd.none, [] )
+            ( { model | detailsSectionId = Nothing, sectionForm = Just { editing = Nothing, suggestion = Just suggested.position, name = suggested.name, start = String.fromInt suggested.startMeasure, end = String.fromInt suggested.endMeasure, chosenKey = Nothing, error = Nothing } }, Cmd.none, [] )
 
         SuggestionDismissed suggested ->
             ( withoutSuggestion suggested.position model, Cmd.none, [] )
 
         AllSuggestionsKept ->
             keepAllSuggestions session model
-
-        PieceKeyPickerToggled ->
-            ( { model | pieceKeyPickerOpen = not model.pieceKeyPickerOpen }, Cmd.none, [] )
 
         PieceKeyChosen chosenKey ->
             let
@@ -551,39 +733,48 @@ respond session msg model =
             in
             ( { model | piece = { piece | chosenKey = chosenKey } }, Cmd.none, [ UpdatePiece { piece | chosenKey = chosenKey } ] )
 
-        HistoryToggled sectionId ->
-            ( { model
-                | historySectionId =
-                    if model.historySectionId == Just sectionId then
-                        Nothing
+        SectionDetailsOpened sectionId ->
+            ( { model | detailsSectionId = Just sectionId, confirmingDelete = Nothing, sectionForm = Nothing }, Cmd.none, [] )
 
-                    else
-                        Just sectionId
-              }
-            , Cmd.none
-            , []
-            )
+        SectionDetailsClosed ->
+            ( { model | detailsSectionId = Nothing, confirmingDelete = Nothing }, Cmd.none, [] )
 
-        PlayPressed ->
-            startListening session model.cursor model
+        ModeChosen mode ->
+            let
+                ( stopped, cmd, _ ) =
+                    stop model
+            in
+            ( closeMenu { stopped | mode = mode }, cmd, [ ModeRemembered mode ] )
+
+        StartPressed ->
+            startOrResume session model
 
         PausePressed ->
-            ( { model | activity = Idle }, Outgoing.stopPlayback, [] )
+            case model.activity of
+                Listening ->
+                    ( { model | activity = ListenPaused }, Outgoing.stopPlayback, [] )
+
+                _ ->
+                    ( model, Cmd.none, [] )
 
         StopPressed ->
-            ( { model | activity = Idle, cursor = rangeStartIndex session model }, Outgoing.stopPlayback, [] )
+            stop model
 
-        PracticePressed ->
-            startPracticing session model
+        AgainPressed ->
+            startMode session { model | activity = Idle, cursor = model.runStart }
 
-        PlayModePressed ->
-            startPlaying session model
-
-        PracticeStopped ->
-            ( { model | activity = Idle, correctMidis = [], wrongMidi = Nothing, cursor = rangeStartIndex session model }, Outgoing.stopSounds, [] )
+        NextSectionPressed sectionId ->
+            let
+                ( selected, _, _ ) =
+                    respond session (SectionSelected (Just sectionId)) model
+            in
+            startMode session selected
 
         SummaryDismissed ->
-            ( { model | activity = Idle, cursor = rangeStartIndex session model }, Cmd.none, [] )
+            ( { model | activity = Idle, cursor = model.runStart }, Cmd.none, [] )
+
+        ShortcutPressed key ->
+            shortcut session key model
 
         KeyboardToggled ->
             ( { model | keyboardShown = not model.keyboardShown }, Cmd.none, [] )
@@ -602,9 +793,9 @@ respond session msg model =
 
         IdleTimeElapsed keyPresses ->
             case model.activity of
-                Practicing practice ->
+                Learning practice ->
                     if practice.keyPresses == keyPresses then
-                        ( { model | activity = Practicing { practice | engine = Engine.forgetWrongNotes practice.engine } }, Cmd.none, [] )
+                        ( { model | activity = Learning { practice | engine = Engine.forgetWrongNotes practice.engine } }, Cmd.none, [] )
 
                     else
                         ( model, Cmd.none, [] )
@@ -614,15 +805,140 @@ respond session msg model =
 
         ChordWindowElapsed now ->
             case model.activity of
-                Practicing practice ->
+                Learning practice ->
                     let
                         engine =
                             Engine.expire now practice.engine
                     in
-                    ( { model | activity = Practicing { practice | engine = engine }, correctMidis = Engine.playedMidis engine }, Cmd.none, [] )
+                    ( { model | activity = Learning { practice | engine = engine }, correctMidis = Engine.playedMidis engine }, Cmd.none, [] )
 
                 _ ->
                     ( model, Cmd.none, [] )
+
+
+closeMenu : Model -> Model
+closeMenu model =
+    { model | openMenu = NoMenu, detailsSectionId = Nothing, confirmingDelete = Nothing }
+
+
+{-| Starts the current mode from the cursor, or resumes listening after a pause.
+Nothing happens while a mode runs or a summary is shown.
+-}
+startOrResume : Session -> Model -> ( Model, Cmd Msg, List Effect )
+startOrResume session model =
+    case model.activity of
+        Idle ->
+            startMode session model
+
+        ListenPaused ->
+            startListening session model.cursor model
+
+        _ ->
+            ( model, Cmd.none, [] )
+
+
+{-| Starts the current mode from the cursor, or from the start of the active range when the cursor lies outside it.
+-}
+startMode : Session -> Model -> ( Model, Cmd Msg, List Effect )
+startMode session model =
+    let
+        from =
+            if List.any (\step -> step.index == model.cursor) (activeSteps session model) then
+                model.cursor
+
+            else
+                rangeStartIndex session model
+
+        ready =
+            { model | cursor = from, runStart = from, sectionOffer = Nothing }
+    in
+    case model.mode of
+        Listen ->
+            startListening session from ready
+
+        Learn ->
+            startPracticing session ready
+
+        Perform ->
+            startPlaying session ready
+
+
+{-| Stops any run, returning the cursor to where it began. A Learn or Perform run stopped early is not recorded.
+-}
+stop : Model -> ( Model, Cmd Msg, List Effect )
+stop model =
+    let
+        stopped =
+            { model | activity = Idle, cursor = model.runStart, correctMidis = [], wrongMidi = Nothing }
+    in
+    case model.activity of
+        Listening ->
+            ( stopped, Outgoing.stopPlayback, [] )
+
+        ListenPaused ->
+            ( stopped, Cmd.none, [] )
+
+        Learning _ ->
+            ( stopped, Outgoing.stopSounds, [] )
+
+        Performing _ ->
+            ( stopped, Outgoing.stopPlayback, [] )
+
+        LearnSummary _ _ ->
+            ( stopped, Cmd.none, [] )
+
+        PerformSummary _ _ ->
+            ( stopped, Cmd.none, [] )
+
+        Idle ->
+            ( model, Cmd.none, [] )
+
+
+shortcut : Session -> String -> Model -> ( Model, Cmd Msg, List Effect )
+shortcut session key model =
+    case ( key, model.activity ) of
+        ( "Escape", _ ) ->
+            if model.openMenu /= NoMenu || model.sectionOffer /= Nothing then
+                ( closeMenu { model | sectionOffer = Nothing }, Cmd.none, [] )
+
+            else if model.rangePick /= NotPicking then
+                ( { model | rangePick = NotPicking }, Cmd.none, [] )
+
+            else
+                stop model
+
+        ( " ", Listening ) ->
+            respond session PausePressed model
+
+        ( " ", LearnSummary _ _ ) ->
+            respond session AgainPressed model
+
+        ( " ", PerformSummary _ _ ) ->
+            respond session AgainPressed model
+
+        ( " ", _ ) ->
+            startOrResume session model
+
+        ( "1", _ ) ->
+            respond session (ModeChosen Listen) model
+
+        ( "2", _ ) ->
+            respond session (ModeChosen Learn) model
+
+        ( "3", _ ) ->
+            respond session (ModeChosen Perform) model
+
+        _ ->
+            ( model, Cmd.none, [] )
+
+
+ignoredTargets : String -> List (Maybe String)
+ignoredTargets key =
+    if key == " " then
+        [ Just "INPUT", Just "TEXTAREA", Just "SELECT", Just "BUTTON", Just "A" ]
+
+    else
+        [ Just "INPUT", Just "TEXTAREA", Just "SELECT" ]
 
 
 selectRange : Session -> Model -> ( Model, Cmd Msg, List Effect )
@@ -631,11 +947,11 @@ selectRange session model =
         stopped =
             { model | activity = Idle, correctMidis = [], wrongMidi = Nothing }
     in
-    ( { stopped | cursor = rangeStartIndex session stopped }, Outgoing.stopPlayback, [] )
+    ( { stopped | cursor = rangeStartIndex session stopped, runStart = rangeStartIndex session stopped }, Outgoing.stopPlayback, [] )
 
 
-measureTapped : Session -> Int -> Model -> ( Model, Cmd Msg, List Effect )
-measureTapped session measure model =
+measureTapped : Session -> Int -> Maybe MeasureBox -> Model -> ( Model, Cmd Msg, List Effect )
+measureTapped session measure box model =
     case model.rangePick of
         PickingStart ->
             ( { model | rangePick = PickingEnd measure }, Cmd.none, [] )
@@ -652,7 +968,7 @@ measureTapped session measure model =
 
         NotPicking ->
             if isOutsideActiveRange session measure model then
-                ( { model | sectionOffer = Just measure }, Cmd.none, [] )
+                ( closeMenu { model | sectionOffer = Just { measure = measure, box = box, previewed = firstOfferedRange session measure model } }, Cmd.none, [] )
 
             else
                 case firstStepOfMeasure measure (activeSteps session model) of
@@ -660,7 +976,22 @@ measureTapped session measure model =
                         ( { model | sectionOffer = Nothing }, Cmd.none, [] )
 
                     Just step ->
-                        moveTo session step { model | sectionOffer = Nothing }
+                        moveTo session step (closeMenu { model | sectionOffer = Nothing })
+
+
+{-| The range of the shortest section offered for a tapped measure, or of the whole piece when no section of the user's includes it.
+-}
+firstOfferedRange : Session -> Int -> Model -> ( Int, Int )
+firstOfferedRange session measure model =
+    case ( offeredSections session measure model, model.score ) of
+        ( first :: _, _ ) ->
+            ( first.startMeasure, first.endMeasure )
+
+        ( [], Loaded info ) ->
+            ( info.firstMeasure, info.lastMeasure )
+
+        ( [], _ ) ->
+            ( measure, measure )
 
 
 isOutsideActiveRange : Session -> Int -> Model -> Bool
@@ -683,20 +1014,20 @@ chooseOfferedSection session sectionId model =
 
         cursor =
             model.sectionOffer
-                |> Maybe.andThen (\measure -> firstStepOfMeasure measure (activeSteps session selected))
+                |> Maybe.andThen (\offer -> firstStepOfMeasure offer.measure (activeSteps session selected))
                 |> Maybe.map .index
                 |> Maybe.withDefault selected.cursor
     in
-    ( { selected | cursor = cursor }, cmd, effects )
+    ( { selected | cursor = cursor, runStart = cursor }, cmd, effects )
 
 
 moveTo : Session -> Step -> Model -> ( Model, Cmd Msg, List Effect )
 moveTo session step model =
     case model.activity of
         Listening ->
-            startListening session step.index model
+            startListening session step.index { model | runStart = step.index }
 
-        Practicing practice ->
+        Learning practice ->
             let
                 position =
                     List.Extra.findIndex (\candidate -> candidate.index == step.index) (activeSteps session model) |> Maybe.withDefault 0
@@ -704,13 +1035,13 @@ moveTo session step model =
                 engine =
                     Engine.jumpTo position practice.engine
             in
-            ( { model | activity = Practicing { practice | engine = engine }, cursor = cursorFor engine model.cursor, correctMidis = [], wrongMidi = Nothing }, Cmd.none, [] )
+            ( { model | activity = Learning { practice | engine = engine }, cursor = cursorFor engine model.cursor, correctMidis = [], wrongMidi = Nothing }, Cmd.none, [] )
 
-        Playing _ ->
+        Performing _ ->
             ( model, Cmd.none, [] )
 
         _ ->
-            ( { model | cursor = step.index }, Cmd.none, [] )
+            ( { model | cursor = step.index, runStart = step.index }, Cmd.none, [] )
 
 
 toggle : Int -> List Int -> List Int
@@ -730,7 +1061,7 @@ finishDivision session model =
                 parts =
                     Section.divide start end divisions
             in
-            ( rememberKeys parts { model | rangePick = NotPicking, sectionsOpen = True }
+            ( rememberKeys parts { model | rangePick = NotPicking, openMenu = SectionMenu }
             , Cmd.none
             , if List.length parts > 1 then
                 [ CreateSections (List.map (\( first, last ) -> sectionBuilder session model (Section.rangeName first last) ( first, last )) parts) ]
@@ -843,7 +1174,7 @@ startListening session fromIndex model =
 restartSounds : Session -> Model -> ( Model, Cmd Msg, List Effect )
 restartSounds session model =
     case model.activity of
-        Practicing _ ->
+        Learning _ ->
             ( model, practiceClicks session model, [] )
 
         _ ->
@@ -863,8 +1194,8 @@ restartIfListening session model =
 onPlaybackStarted : Float -> Model -> Model
 onPlaybackStarted originMs model =
     case model.activity of
-        Playing run ->
-            { model | activity = Playing (PiecePlay.withOrigin originMs run) }
+        Performing run ->
+            { model | activity = Performing (PiecePlay.withOrigin originMs run) }
 
         _ ->
             model
@@ -876,12 +1207,12 @@ onPlaybackPosition index model =
         Listening ->
             { model | cursor = index }
 
-        Playing run ->
+        Performing run ->
             let
                 reached =
                     PiecePlay.reach index run
             in
-            { model | activity = Playing reached, cursor = PiecePlay.cursorIndex reached |> Maybe.withDefault model.cursor }
+            { model | activity = Performing reached, cursor = PiecePlay.cursorIndex reached |> Maybe.withDefault model.cursor }
 
         _ ->
             model
@@ -896,9 +1227,9 @@ playbackEnded : Session -> Model -> ( Model, Cmd Msg, List Effect )
 playbackEnded session model =
     case model.activity of
         Listening ->
-            ( { model | activity = Idle, cursor = rangeStartIndex session model }, Cmd.none, [] )
+            ( { model | activity = Idle, cursor = model.runStart }, Cmd.none, [] )
 
-        Playing run ->
+        Performing run ->
             finishPlaying session run model
 
         _ ->
@@ -912,14 +1243,18 @@ playbackEnded session model =
 startPracticing : Session -> Model -> ( Model, Cmd Msg, List Effect )
 startPracticing session model =
     let
+        steps =
+            activeSteps session model
+
         engine =
-            Engine.start model.hands (activeSteps session model)
+            Engine.start model.hands steps
+                |> Engine.jumpTo (List.Extra.findIndex (\step -> step.index == model.cursor) steps |> Maybe.withDefault 0)
     in
     if Engine.isFinished engine then
         ( model, Cmd.none, [] )
 
     else
-        ( { model | activity = Practicing { engine = engine, startedAt = session.now, keyPresses = 0 }, cursor = cursorFor engine model.cursor, correctMidis = [], wrongMidi = Nothing }, practiceClicks session model, [] )
+        ( { model | activity = Learning { engine = engine, startedAt = session.now, keyPresses = 0 }, cursor = cursorFor engine model.cursor, correctMidis = [], wrongMidi = Nothing }, practiceClicks session model, [] )
 
 
 {-| Starts the metronome at the practiced range's tempo when it is on, and otherwise stops any playback.
@@ -945,7 +1280,7 @@ onNoteOn session timing midi model =
 noteOn : Session -> Timing -> Int -> Model -> ( Model, Cmd Msg, List Effect )
 noteOn session timing midi model =
     case model.activity of
-        Practicing practice ->
+        Learning practice ->
             let
                 ( engine, event ) =
                     Engine.noteOn timing midi practice.engine
@@ -954,15 +1289,15 @@ noteOn session timing midi model =
                     practice.keyPresses + 1
 
                 ( applied, cmd, effects ) =
-                    applyEvent session midi event { model | activity = Practicing { practice | engine = engine, keyPresses = keyPresses } } practice.startedAt
+                    applyEvent session midi event { model | activity = Learning { practice | engine = engine, keyPresses = keyPresses } } practice.startedAt
             in
             ( applied
             , Cmd.batch [ cmd, Process.sleep hintIdleMillis |> Task.perform (\_ -> IdleTimeElapsed keyPresses) ]
             , effects
             )
 
-        Playing run ->
-            ( { model | activity = Playing (PiecePlay.strike timing midi run) }, ownSoundFor session midi, [] )
+        Performing run ->
+            ( { model | activity = Performing (PiecePlay.strike timing midi run) }, ownSoundFor session midi, [] )
 
         _ ->
             ( model, Cmd.none, [] )
@@ -973,8 +1308,8 @@ noteOn session timing midi model =
 onNoteOff : Timing -> Int -> Model -> ( Model, Cmd Msg, List Effect )
 onNoteOff timing midi model =
     case model.activity of
-        Practicing practice ->
-            ( { model | activity = Practicing { practice | engine = Engine.noteOff timing midi practice.engine } }, expireChordLater timing, [] )
+        Learning practice ->
+            ( { model | activity = Learning { practice | engine = Engine.noteOff timing midi practice.engine } }, expireChordLater timing, [] )
 
         _ ->
             ( model, Cmd.none, [] )
@@ -1002,22 +1337,22 @@ applyEvent session midi event model startedAt =
             ownSoundFor session midi
     in
     case ( event, model.activity ) of
-        ( Engine.Advanced { to, passed }, Practicing practice ) ->
+        ( Engine.Advanced { to, passed }, Learning practice ) ->
             ( { model | cursor = cursorFor practice.engine to, correctMidis = [], wrongMidi = Nothing }
             , Cmd.batch [ ownSound, accompaniment session model passed ]
             , []
             )
 
-        ( Engine.ChordInProgress, Practicing practice ) ->
+        ( Engine.ChordInProgress, Learning practice ) ->
             ( { model | correctMidis = Engine.playedMidis practice.engine, wrongMidi = Nothing }, ownSound, [] )
 
         ( Engine.WrongNote wrong, _ ) ->
             ( { model | wrongMidi = Just wrong }, ownSound, [] )
 
-        ( Engine.Ignored, Practicing _ ) ->
+        ( Engine.Ignored, Learning _ ) ->
             ( model, ownSound, [] )
 
-        ( Engine.Finished summary, Practicing _ ) ->
+        ( Engine.Finished summary, Learning _ ) ->
             let
                 durationMs =
                     Time.posixToMillis session.now - Time.posixToMillis startedAt
@@ -1025,9 +1360,9 @@ applyEvent session midi event model startedAt =
                 lastPassed =
                     activeSteps session model |> List.reverse |> List.take 1
             in
-            ( { model | activity = Summary summary durationMs, correctMidis = [], wrongMidi = Nothing }
+            ( { model | activity = LearnSummary summary durationMs, correctMidis = [], wrongMidi = Nothing, lastRun = Just (lastRunOf session model (learnAttempt model summary durationMs startedAt)) }
             , Cmd.batch [ ownSound, accompaniment session model lastPassed, Outgoing.stopPlayback ]
-            , recordAttempt model summary durationMs startedAt
+            , attemptEffect model (learnAttempt model summary durationMs startedAt)
             )
 
         _ ->
@@ -1067,24 +1402,36 @@ accompaniment session model passed =
                 Outgoing.playSequence session.data.settings.soundOutput schedule
 
 
-recordAttempt : Model -> Engine.Summary -> Int -> Time.Posix -> List Effect
-recordAttempt model summary durationMs startedAt =
-    attemptEffect model
-        (\sectionId id ->
-            { id = id
-            , pieceId = model.piece.id
-            , sectionId = sectionId
-            , mode = LearnMode
-            , hands = summary.hands
-            , tempoPercent = model.tempoPercent
-            , accuracy = summary.accuracy
-            , timing = Nothing
-            , wrongNotes = summary.wrongCount
-            , stepsPlayed = summary.stepsCompleted
-            , startedAt = startedAt
-            , durationMs = durationMs
-            }
-        )
+learnAttempt : Model -> Engine.Summary -> Int -> Time.Posix -> String -> String -> Attempt
+learnAttempt model summary durationMs startedAt =
+    \sectionId id ->
+        { id = id
+        , pieceId = model.piece.id
+        , sectionId = sectionId
+        , mode = Attempt.LearnMode
+        , hands = summary.hands
+        , tempoPercent = model.tempoPercent
+        , accuracy = summary.accuracy
+        , timing = Nothing
+        , wrongNotes = summary.wrongCount
+        , stepsPlayed = summary.stepsCompleted
+        , startedAt = startedAt
+        , durationMs = durationMs
+        }
+
+
+{-| The run just finished, with the best score the same hands had in that mode before it.
+-}
+lastRunOf : Session -> Model -> (String -> String -> Attempt) -> LastRun
+lastRunOf session model build =
+    let
+        attempt =
+            build (Maybe.withDefault "" (activeSectionId model)) ""
+
+        earlier =
+            Session.attemptsForPiece model.piece.id session |> Attempt.forSection attempt.sectionId
+    in
+    { attempt = attempt, previousBest = Score.best attempt.mode attempt.hands earlier }
 
 
 {-| Records an attempt against the active section, if there is one, given a builder taking the section's id and the attempt's id.
@@ -1109,9 +1456,9 @@ startPlaying session model =
         setup =
             { hands = model.hands, tempoPercent = model.tempoPercent, metronome = model.metronome, output = session.data.settings.soundOutput, now = session.now }
     in
-    case PiecePlay.start setup (activeSteps session model) of
+    case PiecePlay.start setup (List.filter (\step -> step.index >= model.cursor) (activeSteps session model)) of
         Just ( run, cmd ) ->
-            ( { model | activity = Playing run, cursor = rangeStartIndex session model, correctMidis = [], wrongMidi = Nothing }, cmd, [] )
+            ( { model | activity = Performing run, correctMidis = [], wrongMidi = Nothing }, cmd, [] )
 
         Nothing ->
             ( model, Cmd.none, [] )
@@ -1126,25 +1473,28 @@ finishPlaying session run model =
         durationMs =
             Time.posixToMillis session.now - Time.posixToMillis (PiecePlay.startedAt run)
     in
-    ( { model | activity = PlaySummary summary durationMs }
+    ( { model | activity = PerformSummary summary durationMs, lastRun = Just (lastRunOf session model (performAttempt model run summary durationMs)) }
     , Cmd.none
-    , attemptEffect model
-        (\sectionId id ->
-            { id = id
-            , pieceId = model.piece.id
-            , sectionId = sectionId
-            , mode = PerformMode
-            , hands = summary.hands
-            , tempoPercent = model.tempoPercent
-            , accuracy = summary.notes
-            , timing = summary.timing
-            , wrongNotes = summary.wrongCount
-            , stepsPlayed = summary.stepsPlayed
-            , startedAt = PiecePlay.startedAt run
-            , durationMs = durationMs
-            }
-        )
+    , attemptEffect model (performAttempt model run summary durationMs)
     )
+
+
+performAttempt : Model -> PiecePlay.Run -> PlayEngine.Summary -> Int -> String -> String -> Attempt
+performAttempt model run summary durationMs =
+    \sectionId id ->
+        { id = id
+        , pieceId = model.piece.id
+        , sectionId = sectionId
+        , mode = Attempt.PerformMode
+        , hands = summary.hands
+        , tempoPercent = model.tempoPercent
+        , accuracy = summary.notes
+        , timing = summary.timing
+        , wrongNotes = summary.wrongCount
+        , stepsPlayed = summary.stepsPlayed
+        , startedAt = PiecePlay.startedAt run
+        , durationMs = durationMs
+        }
 
 
 cursorFor : Engine -> Int -> Int

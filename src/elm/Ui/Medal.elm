@@ -1,4 +1,4 @@
-module Ui.Medal exposing (badge, view)
+module Ui.Medal exposing (view)
 
 {-| A Learn or Perform medal with its score, as in "Learn: 88%, Silver".
 Learn and Perform medals share a shape and differ only by the icon in their middle.

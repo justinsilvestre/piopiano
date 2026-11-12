@@ -110,6 +110,7 @@ type alias Model =
     , collection : Page.Collection.Model
     , settings : Page.Settings.Model
     , piece : Maybe Page.Piece.Model
+    , pieceMode : Page.Piece.Mode
     , sightReading : Page.SightReading.Model
     , exerciseRequest : Maybe Request
     , exercise : Maybe Page.Exercise.Model
@@ -173,6 +174,7 @@ init flags url key =
       , collection = Page.Collection.init ""
       , settings = Page.Settings.init
       , piece = Nothing
+      , pieceMode = Page.Piece.Listen
       , sightReading = Page.SightReading.init
       , exerciseRequest = Nothing
       , exercise = Nothing
@@ -205,6 +207,7 @@ subscriptions model =
     Sub.batch
         [ Ports.receive (Decode.decodeValue Incoming.decoder >> BridgeEvent)
         , Time.every 1000 Tick
+        , model.piece |> Maybe.map (Page.Piece.subscriptions >> Sub.map PieceMsg) |> Maybe.withDefault Sub.none
         , if model.instrumentBadge.open then
             Sub.batch
                 [ Browser.Events.onMouseDown (Outside.whenOutside "target" InstrumentBadge.elementId BadgeDismissed)
@@ -378,7 +381,7 @@ enterRoute route model =
         ( ScaleItemRoute itemId, True ) ->
             case Requirements.find itemId of
                 Just item ->
-                    ( { model | route = route, piece = Just (Page.Piece.initGenerated (Notation.piece (scalesLevel model) item)) }, Outgoing.stopPlayback )
+                    ( { model | route = route, piece = Just (Page.Piece.withMode model.pieceMode (Page.Piece.initGenerated (Notation.piece (scalesLevel model) item))) }, Outgoing.stopPlayback )
 
                 Nothing ->
                     ( { model | route = NotFoundRoute }, Cmd.none )
@@ -437,7 +440,7 @@ openPiece piece model =
         touched =
             { piece | lastOpenedAt = model.session.now }
     in
-    storePiece touched { model | piece = Just (Page.Piece.init touched) }
+    storePiece touched { model | piece = Just (Page.Piece.withMode model.pieceMode (Page.Piece.init touched)) }
 
 
 {-| Shows a built-in piece once its MusicXML has been loaded, if the user is still waiting for it.
@@ -727,6 +730,9 @@ applyPieceEffect effect ( model, cmd ) =
 
         Page.Piece.BadgeChanged badgeMsg ->
             badgeChanged badgeMsg model |> Tuple.mapSecond (\changed -> Cmd.batch [ cmd, changed ])
+
+        Page.Piece.ModeRemembered mode ->
+            ( { model | pieceMode = mode }, cmd )
 
 
 applyExerciseEffect : Page.Exercise.Effect -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )

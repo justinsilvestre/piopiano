@@ -1,0 +1,184 @@
+module Page.PieceHeader exposing (view)
+
+{-| The top of the score view: the way back, the piece's title, collection, composer, key and grade, its scores, and the instrument's status.
+-}
+
+import Html exposing (Html)
+import Html.Attributes as Attr
+import Html.Events as Events
+import Library.Piece exposing (Edition)
+import Page.Piece as Piece exposing (Menu(..), Model, Msg(..), Origin(..), ScoreState(..))
+import Page.PieceGradeLine as PieceGradeLine
+import Page.PieceKeys as PieceKeys
+import Page.PieceSections as PieceSections
+import Score.Key as Key
+import Score.Measure exposing (Measure)
+import Session exposing (Session)
+import Ui.Aria as Aria
+import Ui.InstrumentBadge as InstrumentBadge
+import Ui.KeyPicker as KeyPicker
+import Ui.Pointer as Pointer
+
+
+view : Session -> InstrumentBadge.State -> Model -> Html Msg
+view session badge model =
+    Html.header [ Attr.class "piece-header" ]
+        [ Html.div [ Attr.class "piece-header-bar" ]
+            [ backLink model.origin
+            , Html.div [ Attr.class "piece-header-status" ]
+                [ if model.origin == FromLibrary then
+                    PieceSections.medals session model model.piece.id
+
+                  else
+                    Html.text ""
+                , InstrumentBadge.view BadgeMsg session.midi badge
+                ]
+            ]
+        , Html.div [ Attr.class "piece-title-line" ]
+            (Html.h1 [ Attr.class "piece-header-title" ] [ Html.text model.piece.title ]
+                :: collectionLink session model.piece.id
+            )
+        , case model.origin of
+            FromLibrary ->
+                Html.div [] [ byline session model, editionLine model.piece.edition ]
+
+            Generated ->
+                Html.text ""
+        ]
+
+
+backLink : Origin -> Html Msg
+backLink origin =
+    case origin of
+        FromLibrary ->
+            Html.a [ Attr.class "button button-quiet piece-header-back", Attr.href "/" ] [ Html.text "‹ Library" ]
+
+        Generated ->
+            Html.a [ Attr.class "button button-quiet piece-header-back", Attr.href "/scales" ] [ Html.text "‹ Scales" ]
+
+
+{-| The collection a built-in piece belongs to, linking to it.
+-}
+collectionLink : Session -> String -> List (Html Msg)
+collectionLink session pieceId =
+    case List.filter (\collection -> List.member pieceId collection.pieces) session.collections of
+        collection :: _ ->
+            [ Html.span [ Attr.class "piece-collection" ]
+                [ Html.text "from "
+                , Html.a [ Attr.href ("/collection/" ++ collection.id) ] [ Html.text collection.title ]
+                ]
+            ]
+
+        [] ->
+            []
+
+
+{-| The composer, key and grade. Hovering over or tapping the key, the grade or the info mark opens one popover about both.
+-}
+byline : Session -> Model -> Html Msg
+byline session model =
+    Html.div
+        [ Attr.class "piece-byline"
+        , Attr.id (Piece.menuElementId FactsMenu)
+        , Pointer.onMouseEnter (MenuOpened FactsMenu)
+        ]
+        (List.filterMap identity
+            [ if String.isEmpty model.piece.composer then
+                Nothing
+
+              else
+                Just (Html.span [ Attr.class "piece-byline-item piece-composer" ] [ Html.text model.piece.composer ])
+            , Key.shown model.piece.chosenKey (PieceKeys.ofPiece model.keys)
+                |> Maybe.map (\key -> factButton model "piece-byline-item piece-fact piece-key" (Key.name key ++ chosenMark model))
+            , PieceGradeLine.label session model.piece.id
+                |> Maybe.map (\grade -> Html.span [ Attr.class "piece-byline-item piece-fact piece-grade" ] [ factButton model "piece-fact-value" grade ])
+            ]
+            ++ [ Html.button
+                    [ Attr.class "piece-facts-info"
+                    , Attr.attribute "aria-label" "How the key and grade are worked out"
+                    , Aria.expanded (model.openMenu == FactsMenu)
+                    , Events.onClick (MenuOpened FactsMenu)
+                    ]
+                    [ Html.text "i" ]
+               , factsPopover session model
+               ]
+        )
+
+
+chosenMark : Model -> String
+chosenMark model =
+    case model.piece.chosenKey of
+        Just _ ->
+            " (your choice)"
+
+        Nothing ->
+            ""
+
+
+factButton : Model -> String -> String -> Html Msg
+factButton model className label =
+    Html.button
+        [ Attr.class ("piece-fact-button " ++ className)
+        , Aria.expanded (model.openMenu == FactsMenu)
+        , Events.onClick (MenuOpened FactsMenu)
+        ]
+        [ Html.text label ]
+
+
+factsPopover : Session -> Model -> Html Msg
+factsPopover session model =
+    if model.openMenu == FactsMenu then
+        Html.div [ Attr.class "popover piece-facts-popover", Attr.attribute "role" "dialog", Attr.attribute "aria-label" "Key and grade" ]
+            [ if isLoaded model.score then
+                KeyPicker.view "Key of the piece" (PieceKeys.ofPiece model.keys) model.piece.chosenKey PieceKeyChosen
+
+              else
+                Html.text ""
+            , PieceGradeLine.sentence session (loadedMeasures model.score) model.piece.id
+                |> Maybe.map (\text -> Html.p [ Attr.class "piece-grade-sentence" ] [ Html.text text ])
+                |> Maybe.withDefault (Html.text "")
+            , Html.p [ Attr.class "piece-facts-note" ] [ Html.text explanation ]
+            ]
+
+    else
+        Html.text ""
+
+
+explanation : String
+explanation =
+    "piopiano works out the key and grade by reading the notes, so they're a good guess, not a final word. If the key looks wrong, you can change it. The grade looks at things like rhythms, chords and leaps, but it can't tell how a piece feels under your hands or how fast you'll really play it."
+
+
+{-| Where a built-in piece's edition comes from, and under what license.
+-}
+editionLine : Maybe Edition -> Html Msg
+editionLine edition =
+    case edition of
+        Just { license, source } ->
+            Html.p [ Attr.class "piece-edition" ]
+                [ Html.a [ Attr.href source, Attr.target "_blank", Attr.rel "noopener" ] [ Html.text "Source of this edition" ]
+                , Html.text (" · " ++ license)
+                ]
+
+        Nothing ->
+            Html.text ""
+
+
+isLoaded : ScoreState -> Bool
+isLoaded score =
+    case score of
+        Loaded _ ->
+            True
+
+        _ ->
+            False
+
+
+loadedMeasures : ScoreState -> List Measure
+loadedMeasures score =
+    case score of
+        Loaded info ->
+            info.measures
+
+        _ ->
+            []
