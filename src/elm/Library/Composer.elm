@@ -65,11 +65,25 @@ familyAndGiven composer =
 splitLast : List String -> ( String, String )
 splitLast words =
     case List.reverse words of
-        family :: given ->
-            ( family, String.join " " (List.reverse given) )
+        suffix :: family :: given ->
+            if List.member suffix generationalSuffixes && not (List.isEmpty given) then
+                ( family ++ " " ++ suffix, String.join " " (List.reverse given) )
+
+            else
+                ( suffix, String.join " " (List.reverse (family :: given)) )
+
+        [ family ] ->
+            ( family, "" )
 
         [] ->
             ( "", "" )
+
+
+{-| Endings that tell apart people of the same name, as in "Johann Strauss II".
+-}
+generationalSuffixes : List String
+generationalSuffixes =
+    [ "I", "II", "III", "IV", "Jr.", "Sr." ]
 
 
 isPersonName : String -> Bool

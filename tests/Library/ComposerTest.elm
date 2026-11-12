@@ -25,6 +25,10 @@ suite =
                 \_ ->
                     Composer.listed "Traditional English"
                         |> Expect.equal "Traditional English"
+            , test "keeps a generational suffix with the family name" <|
+                \_ ->
+                    Composer.listed "Johann Strauss II"
+                        |> Expect.equal "Strauss II, Johann"
             , test "keeps a name already written family name first" <|
                 \_ ->
                     Composer.listed "Bach, Johann Sebastian"
