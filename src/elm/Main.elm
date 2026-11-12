@@ -104,7 +104,7 @@ type alias Model =
     , seed : Random.Seed
     , loaded : Bool
     , builtInsListed : Bool
-    , notice : Maybe String
+    , notice : Maybe Notice
     , midiReported : Bool
     , instrumentBadge : InstrumentBadge.State
     , library : Page.Library.Model
@@ -130,6 +130,7 @@ type Msg
     | Tick Time.Posix
     | ZoneReceived Time.Zone
     | NoticeDismissed
+    | NoticeExpired String
     | BadgeDismissed
     | LibraryMsg Page.Library.Msg
     | CollectionMsg Page.Collection.Msg
@@ -239,6 +240,15 @@ keyIs expected msg =
 
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
+    let
+        ( updated, cmd ) =
+            updateWithoutExpiry msg model
+    in
+    ( updated, Cmd.batch [ cmd, expireNewInfo model.notice updated.notice ] )
+
+
+updateWithoutExpiry : Msg -> Model -> ( Model, Cmd Msg )
+updateWithoutExpiry msg model =
     case msg of
         LinkClicked (Browser.Internal url) ->
             ( model, Nav.pushUrl model.key (Url.toString url) )
@@ -257,7 +267,7 @@ update msg model =
             handleEvent event model
 
         BridgeEvent (Err error) ->
-            ( { model | notice = Just ("Unexpected message from the bridge: " ++ Decode.errorToString error) }, Cmd.none )
+            ( { model | notice = problem ("Unexpected message from the bridge: " ++ Decode.errorToString error) }, Cmd.none )
 
         Tick now ->
             updateSession (\session -> { session | now = now }) model
@@ -269,6 +279,9 @@ update msg model =
 
         NoticeDismissed ->
             ( { model | notice = Nothing }, Cmd.none )
+
+        NoticeExpired text ->
+            ( { model | notice = model.notice |> Maybe.andThen (keepUnlessText text) }, Cmd.none )
 
         BadgeDismissed ->
             ( { model | instrumentBadge = InstrumentBadge.closed }, Cmd.none )
@@ -642,7 +655,7 @@ applySettingsEffect effect ( model, cmd ) =
             )
 
         Page.Settings.ClearData ->
-            ( updateData (\_ -> emptyData) { model | piece = Nothing, notice = Just "All data deleted." }
+            ( updateData (\_ -> emptyData) { model | piece = Nothing, notice = info "All data deleted." }
                 |> updateSession (\session -> Session.setDeviceAnalyses Dict.empty { session | assistantPassword = Nothing, assistant = Dict.empty })
             , Cmd.batch [ cmd, Outgoing.clearStorage ]
             )
@@ -839,7 +852,7 @@ handleEvent event model =
             startWhenReady (updateData (\_ -> data) { model | loaded = True } |> updateSession (\session -> Session.setDeviceAnalyses (byPieceId loaded.analyses) { session | assistantPassword = loaded.assistantPassword }))
 
         Incoming.StorageFailed message ->
-            ( { model | notice = Just ("Storage problem: " ++ message) }, Cmd.none )
+            ( { model | notice = problem ("Storage problem: " ++ message) }, Cmd.none )
 
         Incoming.BuiltInsListed entries collections shipped ->
             startWhenReady (updateSession (builtInsListed entries shipped >> (\session -> { session | collections = collections })) { model | builtInsListed = True })
@@ -855,14 +868,14 @@ handleEvent event model =
             builtInIndexSettled Session.Unreadable model
 
         Incoming.BuiltInsListFailed reason ->
-            startWhenReady { model | builtInsListed = True, notice = Just ("The built-in pieces could not be listed: " ++ reason) }
+            startWhenReady { model | builtInsListed = True, notice = problem ("The built-in pieces could not be listed: " ++ reason) }
 
         Incoming.BuiltInLoaded pieceId musicXml ->
             builtInLoaded pieceId musicXml model
 
         Incoming.BuiltInLoadFailed pieceId reason ->
             if model.route == PieceRoute pieceId then
-                ( { model | route = NotFoundRoute, notice = Just ("This built-in piece could not be loaded: " ++ reason) }, Cmd.none )
+                ( { model | route = NotFoundRoute, notice = problem ("This built-in piece could not be loaded: " ++ reason) }, Cmd.none )
 
             else
                 ( model, Cmd.none )
@@ -897,7 +910,7 @@ handleEvent event model =
             addPieces scores model
 
         Incoming.FileRejected { name, reason } ->
-            ( { model | notice = Just ("Could not add " ++ name ++ ": " ++ reason) }, Cmd.none )
+            ( { model | notice = problem ("Could not add " ++ name ++ ": " ++ reason) }, Cmd.none )
 
         Incoming.BundlePicked text ->
             importBundle text model
@@ -1042,7 +1055,7 @@ addPieces scores model =
         ( added, addCmds ) =
             List.foldl add ( model, [] ) scores
     in
-    ( { added | notice = Just ("Added " ++ Format.quantity (List.length scores) "piece" "pieces" ++ ".") }, Cmd.batch addCmds )
+    ( { added | notice = info ("Added " ++ Format.quantity (List.length scores) "piece" "pieces" ++ ".") }, Cmd.batch addCmds )
 
 
 importBundle : String -> Model -> ( Model, Cmd Msg )
@@ -1054,13 +1067,13 @@ importBundle text model =
                     Bundle.merge bundle.data model.session.data
 
                 imported =
-                    updateData (\_ -> merged) { model | notice = Just ("Imported " ++ Format.quantity (List.length bundle.data.pieces) "piece" "pieces" ++ " and " ++ Format.quantity (List.length bundle.data.attempts) "attempt" "attempts" ++ ".") }
+                    updateData (\_ -> merged) { model | notice = info ("Imported " ++ Format.quantity (List.length bundle.data.pieces) "piece" "pieces" ++ " and " ++ Format.quantity (List.length bundle.data.attempts) "attempt" "attempts" ++ ".") }
                         |> updateSession (Session.setDeviceAnalyses Dict.empty)
             in
             ( imported, Cmd.batch [ Outgoing.replaceAll merged, syncInput imported, extractUnanalysed imported ] )
 
         Err error ->
-            ( { model | notice = Just ("That file is not a piopiano bundle: " ++ Decode.errorToString error) }, Cmd.none )
+            ( { model | notice = problem ("That file is not a piopiano bundle: " ++ Decode.errorToString error) }, Cmd.none )
 
 
 
@@ -1445,7 +1458,7 @@ page model =
 
 {-| Notices raised on the library, such as the result of adding pieces, belong to it and are cleared on leaving it.
 -}
-noticeAfterRouteChange : Route -> Route -> Maybe String -> Maybe String
+noticeAfterRouteChange : Route -> Route -> Maybe Notice -> Maybe Notice
 noticeAfterRouteChange from to notice =
     if from == LibraryRoute && to /= LibraryRoute then
         Nothing
@@ -1454,11 +1467,61 @@ noticeAfterRouteChange from to notice =
         notice
 
 
-noticeBanner : Maybe String -> Html Msg
+type alias Notice =
+    { text : String
+    , isProblem : Bool
+    }
+
+
+info : String -> Maybe Notice
+info text =
+    Just { text = text, isProblem = False }
+
+
+problem : String -> Maybe Notice
+problem text =
+    Just { text = text, isProblem = True }
+
+
+keepUnlessText : String -> Notice -> Maybe Notice
+keepUnlessText text notice =
+    if notice.text == text then
+        Nothing
+
+    else
+        Just notice
+
+
+{-| Confirmations disappear on their own; problems stay until dismissed so they cannot be missed.
+-}
+expireNewInfo : Maybe Notice -> Maybe Notice -> Cmd Msg
+expireNewInfo before after =
+    case after of
+        Just notice ->
+            if before /= after && not notice.isProblem then
+                Process.sleep 6000 |> Task.perform (\_ -> NoticeExpired notice.text)
+
+            else
+                Cmd.none
+
+        Nothing ->
+            Cmd.none
+
+
+noticeBanner : Maybe Notice -> Html Msg
 noticeBanner notice =
     case notice of
-        Just text ->
-            Html.div [ Attr.class "notice", Attr.attribute "role" "status" ]
+        Just { text, isProblem } ->
+            Html.div
+                [ Attr.classList [ ( "notice", True ), ( "notice-problem", isProblem ) ]
+                , Attr.attribute "role"
+                    (if isProblem then
+                        "alert"
+
+                     else
+                        "status"
+                    )
+                ]
                 [ Html.span [] [ Html.text text ]
                 , Html.button [ Attr.class "button button-quiet", Events.onClick NoticeDismissed, Attr.attribute "aria-label" "Dismiss" ] [ Html.text "✕" ]
                 ]

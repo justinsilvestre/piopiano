@@ -318,6 +318,11 @@ label.checkbox {
   color: var(--color-primary-text);
 }
 
+.notice-problem {
+  background: var(--color-danger);
+  color: #ffffff;
+}
+
 .notice > span:first-child {
   flex: 1 1 auto;
 }
