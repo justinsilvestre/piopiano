@@ -1,4 +1,4 @@
-module Page.PieceGradeLine exposing (label, sentence)
+module Page.PieceGradeLine exposing (harderPassage, label)
 
 {-| A piece's grade on its own page: the grade, and the passage much harder than the rest if there is one.
 -}
@@ -19,21 +19,14 @@ label session pieceId =
     Dict.get pieceId (Session.pieceGrades session) |> Maybe.map (.grade >> PieceGrade.label)
 
 
-{-| The grade of the piece with the given id as a sentence, naming the passage much harder than the rest if there is one.
+{-| The passage of the piece with the given id that is much harder than the rest, if there is one, as in "measures 17–24 are harder, about Grade 3, because of wide leaps."
 Measures are named by their printed numbers once the score's measures are known.
 -}
-sentence : Session -> List Measure -> String -> Maybe String
-sentence session measures pieceId =
+harderPassage : Session -> List Measure -> String -> Maybe String
+harderPassage session measures pieceId =
     Dict.get pieceId (Session.pieceGrades session)
-        |> Maybe.map
-            (\pieceGrade ->
-                case pieceGrade.harderPassage of
-                    Just harder ->
-                        PieceGrade.label pieceGrade.grade ++ ", but " ++ passageText measures harder
-
-                    Nothing ->
-                        PieceGrade.label pieceGrade.grade ++ "."
-            )
+        |> Maybe.andThen .harderPassage
+        |> Maybe.map (passageText measures)
 
 
 passageText : List Measure -> HarderPassage -> String

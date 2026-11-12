@@ -28,8 +28,7 @@ type Marks = StepMarks & { earlier?: (StepMarks & { index: number })[] };
  * Properties: `xml`, `marks`. Attributes: `cursor-index`, `zoom`, `range-start`, `range-end`, `cursor-state`,
  * `divisions` (comma-separated measure numbers to mark as the start of a new section),
  * `suggestion-starts` (comma-separated `number=label` pairs marking where suggested sections begin, such as `9=B`),
- * `highlight-measures` (comma-separated measure numbers to highlight lightly), `tapped-measure` (a measure to outline),
- * and `preview-start` and `preview-end` (a range of measures whose bounds to draw).
+ * `highlight-measures` (comma-separated measure numbers to highlight lightly), and `tapped-measure` (a measure to outline).
  * Events: `score-loaded`, `score-error`, `measure-selected` with the measure's number and box in pixels,
  * and `cursor-placed` with the cursor's position in pixels.
  *
@@ -47,8 +46,6 @@ export class ScoreSheet extends HTMLElement {
     "suggestion-starts",
     "highlight-measures",
     "tapped-measure",
-    "preview-start",
-    "preview-end",
   ];
 
   private xmlValue = "";
@@ -97,9 +94,7 @@ export class ScoreSheet extends HTMLElement {
       name === "divisions" ||
       name === "suggestion-starts" ||
       name === "highlight-measures" ||
-      name === "tapped-measure" ||
-      name === "preview-start" ||
-      name === "preview-end"
+      name === "tapped-measure"
     )
       this.paintRange();
     if (name === "cursor-state") {
@@ -328,19 +323,11 @@ export class ScoreSheet extends HTMLElement {
       this.getAttribute("suggestion-starts") ?? "",
     );
     const tapped = this.integerAttribute("tapped-measure", Number.NaN);
-    const previewStart = this.integerAttribute("preview-start", Number.NaN);
-    const previewEnd = this.integerAttribute("preview-end", Number.NaN);
     for (const element of this.overlay.querySelectorAll<HTMLElement>(
       ".score-sheet-measure",
     )) {
       const number = Number(element.dataset.measure);
       element.classList.toggle("tapped", number === tapped);
-      element.classList.toggle(
-        "previewed",
-        number >= previewStart && number <= previewEnd,
-      );
-      element.classList.toggle("preview-start", number === previewStart);
-      element.classList.toggle("preview-end", number === previewEnd);
       element.classList.toggle("outside-range", number < start || number > end);
       element.classList.toggle("division-start", divisions.has(number));
       element.classList.toggle("highlighted", highlighted.has(number));

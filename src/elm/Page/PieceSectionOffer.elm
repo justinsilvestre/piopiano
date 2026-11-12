@@ -1,7 +1,7 @@
 module Page.PieceSectionOffer exposing (view)
 
 {-| The offer to switch sections, shown at the measure the user tapped outside the section they are working on.
-Pointing at an option, or tapping it once on a touch screen, draws its bounds on the score; choosing it selects it.
+Pointing at an option, or tapping it once on a touch screen, highlights its measures on the score; choosing it selects it.
 -}
 
 import Html exposing (Html)
@@ -13,8 +13,8 @@ import Session exposing (Session)
 import Ui.Pointer as Pointer
 
 
-view : Session -> String -> Model -> Html Msg
-view session currentName model =
+view : Session -> Model -> Html Msg
+view session model =
     case ( model.sectionOffer, model.score ) of
         ( Just offer, Loaded info ) ->
             Html.div
@@ -24,9 +24,7 @@ view session currentName model =
                     :: Attr.attribute "aria-label" "Switch section"
                     :: placement offer
                 )
-                (Html.p [ Attr.class "section-offer-note" ] [ Html.text ("Measure " ++ String.fromInt offer.measure ++ " is outside " ++ currentName) ]
-                    :: List.map (option offer) (options session offer.measure model ++ [ ( Nothing, "Whole piece", ( info.firstMeasure, info.lastMeasure ) ) ])
-                )
+                (List.map (option offer) (options session offer.measure model ++ [ ( Nothing, "Whole piece", ( info.firstMeasure, info.lastMeasure ) ) ]))
 
         _ ->
             Html.text ""

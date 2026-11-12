@@ -45,6 +45,7 @@ type alias Model =
     , score : ScoreState
     , keys : WorkedOutKeys
     , openMenu : Menu
+    , keyPickerOpen : Bool
     , mode : Mode
     , cursor : Int
     , runStart : Int
@@ -263,6 +264,7 @@ type Msg
     | SuggestionEditPressed Suggested
     | SuggestionDismissed Suggested
     | AllSuggestionsKept
+    | KeyPickerOpened
     | PieceKeyChosen (Maybe ChosenKey)
     | SectionDetailsOpened String
     | SectionDetailsClosed
@@ -303,6 +305,7 @@ init piece =
     , score = Loading
     , keys = PieceKeys.empty
     , openMenu = NoMenu
+    , keyPickerOpen = False
     , mode = Listen
     , cursor = 0
     , runStart = 0
@@ -399,13 +402,16 @@ activeRange session model =
             Nothing
 
 
-{-| The measures to highlight on the score: the section being divided, or else the active range.
+{-| The measures to highlight on the score: the section being divided, the option being considered in the offer to switch sections, or else the active range.
 -}
 shownRange : Session -> Model -> Maybe ( Int, Int )
 shownRange session model =
-    case model.rangePick of
-        Dividing range _ ->
+    case ( model.rangePick, model.sectionOffer ) of
+        ( Dividing range _, _ ) ->
             Just range
+
+        ( _, Just offer ) ->
+            Just offer.previewed
 
         _ ->
             activeRange session model
@@ -726,6 +732,9 @@ respond session msg model =
         AllSuggestionsKept ->
             keepAllSuggestions session model
 
+        KeyPickerOpened ->
+            ( { model | keyPickerOpen = True }, Cmd.none, [] )
+
         PieceKeyChosen chosenKey ->
             let
                 piece =
@@ -818,7 +827,7 @@ respond session msg model =
 
 closeMenu : Model -> Model
 closeMenu model =
-    { model | openMenu = NoMenu, detailsSectionId = Nothing, confirmingDelete = Nothing }
+    { model | openMenu = NoMenu, keyPickerOpen = False, detailsSectionId = Nothing, confirmingDelete = Nothing }
 
 
 {-| Starts the current mode from the cursor, or resumes listening after a pause.

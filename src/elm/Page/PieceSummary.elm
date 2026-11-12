@@ -52,8 +52,10 @@ card session model lastRun breakdown =
         [ Html.h2 [] [ Html.text (Attempt.modeLabel mode ++ " · " ++ rangeName session model) ]
         , Html.div [ Attr.class "summary-score" ]
             [ Medal.view mode (Just score)
-            , Html.p [ Attr.class "summary-progress" ] [ Html.text (progress lastRun score) ]
-            , Html.p [ Attr.class "medal-target" ] [ Html.text (target score) ]
+            , Html.div []
+                [ Html.p [ Attr.class "summary-progress" ] [ Html.text (progress lastRun score) ]
+                , Html.p [ Attr.class "medal-target" ] [ Html.text (target score) ]
+                ]
             ]
         , Html.p [ Attr.class "summary-breakdown" ] [ Html.text breakdown ]
         , Html.p [ Attr.class "summary-note" ] [ Html.text (note model) ]

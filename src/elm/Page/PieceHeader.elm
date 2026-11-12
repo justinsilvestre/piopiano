@@ -23,27 +23,26 @@ import Ui.Pointer as Pointer
 view : Session -> InstrumentBadge.State -> Model -> Html Msg
 view session badge model =
     Html.header [ Attr.class "piece-header" ]
-        [ Html.div [ Attr.class "piece-header-bar" ]
-            [ backLink model.origin
-            , Html.div [ Attr.class "piece-header-status" ]
-                [ if model.origin == FromLibrary then
-                    PieceSections.medals session model model.piece.id
+        [ backLink model.origin
+        , Html.div [ Attr.class "piece-header-info" ]
+            [ Html.div [ Attr.class "piece-title-line" ]
+                (Html.h1 [ Attr.class "piece-header-title" ] [ Html.text model.piece.title ]
+                    :: collectionLink session model.piece.id
+                )
+            , case model.origin of
+                FromLibrary ->
+                    byline session model
 
-                  else
+                Generated ->
                     Html.text ""
-                , InstrumentBadge.view BadgeMsg session.midi badge
-                ]
             ]
-        , Html.div [ Attr.class "piece-title-line" ]
-            (Html.h1 [ Attr.class "piece-header-title" ] [ Html.text model.piece.title ]
-                :: collectionLink session model.piece.id
-            )
         , case model.origin of
             FromLibrary ->
-                Html.div [] [ byline session model, editionLine model.piece.edition ]
+                PieceSections.medals session model model.piece.id
 
             Generated ->
                 Html.text ""
+        , InstrumentBadge.view BadgeMsg session.midi badge
         ]
 
 
@@ -73,7 +72,7 @@ collectionLink session pieceId =
             []
 
 
-{-| The composer, key and grade. Hovering over or tapping the key, the grade or the info mark opens one popover about both.
+{-| The composer, key and grade. Hovering over or tapping the key, the grade or the info mark opens one popover about both, which also says where a built-in piece's edition comes from.
 -}
 byline : Session -> Model -> Html Msg
 byline session model =
@@ -95,7 +94,7 @@ byline session model =
             ]
             ++ [ Html.button
                     [ Attr.class "piece-facts-info"
-                    , Attr.attribute "aria-label" "How the key and grade are worked out"
+                    , Attr.attribute "aria-label" "About this piece"
                     , Aria.expanded (model.openMenu == FactsMenu)
                     , Events.onClick (MenuOpened FactsMenu)
                     ]
@@ -125,19 +124,40 @@ factButton model className label =
         [ Html.text label ]
 
 
+{-| The piece's key, with the means to choose another once the score has loaded.
+-}
+keyLine : Model -> Html Msg
+keyLine model =
+    Html.div [ Attr.class "piece-key-line" ]
+        (Html.b [] [ Html.text (Key.shown model.piece.chosenKey (PieceKeys.ofPiece model.keys) |> Maybe.map Key.name |> Maybe.withDefault "No key") ]
+            :: (if not (isLoaded model.score) then
+                    []
+
+                else if model.keyPickerOpen then
+                    [ KeyPicker.view "Key of the piece" (PieceKeys.ofPiece model.keys) model.piece.chosenKey PieceKeyChosen ]
+
+                else
+                    [ Html.button [ Attr.class "button button-small", Events.onClick KeyPickerOpened ] [ Html.text "Change key" ] ]
+               )
+        )
+
+
 factsPopover : Session -> Model -> Html Msg
 factsPopover session model =
     if model.openMenu == FactsMenu then
-        Html.div [ Attr.class "popover piece-facts-popover", Attr.attribute "role" "dialog", Attr.attribute "aria-label" "Key and grade" ]
-            [ if isLoaded model.score then
-                KeyPicker.view "Key of the piece" (PieceKeys.ofPiece model.keys) model.piece.chosenKey PieceKeyChosen
-
-              else
-                Html.text ""
-            , PieceGradeLine.sentence session (loadedMeasures model.score) model.piece.id
-                |> Maybe.map (\text -> Html.p [ Attr.class "piece-grade-sentence" ] [ Html.text text ])
+        Html.div [ Attr.class "popover piece-facts-popover", Attr.attribute "role" "dialog", Attr.attribute "aria-label" "About this piece" ]
+            [ keyLine model
+            , PieceGradeLine.label session model.piece.id
+                |> Maybe.map
+                    (\grade ->
+                        Html.p [ Attr.class "piece-grade-sentence" ]
+                            [ Html.b [] [ Html.text grade ]
+                            , Html.text (PieceGradeLine.harderPassage session (loadedMeasures model.score) model.piece.id |> Maybe.map (\passage -> ", but " ++ passage) |> Maybe.withDefault ".")
+                            ]
+                    )
                 |> Maybe.withDefault (Html.text "")
             , Html.p [ Attr.class "piece-facts-note" ] [ Html.text explanation ]
+            , editionLine model.piece.edition
             ]
 
     else

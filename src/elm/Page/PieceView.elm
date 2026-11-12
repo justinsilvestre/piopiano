@@ -39,23 +39,13 @@ view session badge model =
             ]
         , Html.div [ Attr.class "score-area" ]
             [ scoreSheet session model
-            , PieceSectionOffer.view session (currentName session model) model
+            , PieceSectionOffer.view session model
             , PieceHints.view session model
             , PieceSummary.view session model
             ]
         , keyboardPanel session model
         , PieceDock.view model
         ]
-
-
-currentName : Session -> Model -> String
-currentName session model =
-    case model.temporaryRange of
-        Just ( start, end ) ->
-            Section.rangeName start end
-
-        Nothing ->
-            Piece.selectedSection session model |> Maybe.map .name |> Maybe.withDefault "Whole piece"
 
 
 
@@ -155,8 +145,6 @@ scoreSheet session model =
                 , Attr.attribute "suggestion-starts" (suggestionStartsAttribute model.suggestions)
                 , Attr.attribute "cursor-state" (cursorState model)
                 , Attr.attribute "tapped-measure" (model.sectionOffer |> Maybe.map (.measure >> String.fromInt) |> Maybe.withDefault "")
-                , Attr.attribute "preview-start" (model.sectionOffer |> Maybe.map (.previewed >> Tuple.first >> String.fromInt) |> Maybe.withDefault "")
-                , Attr.attribute "preview-end" (model.sectionOffer |> Maybe.map (.previewed >> Tuple.second >> String.fromInt) |> Maybe.withDefault "")
                 , Attr.property "marks" (encodeMarks model)
                 , Events.on "score-loaded" (Decode.map ScoreLoaded scoreInfoDecoder)
                 , Events.on "score-error" (Decode.map ScoreFailed (Decode.at [ "detail", "message" ] Decode.string))
