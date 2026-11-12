@@ -7,6 +7,7 @@ import Library.Piece exposing (Piece)
 import Library.Section as Section exposing (Section)
 import Midi
 import Page.Piece as Piece exposing (Activity(..), Effect(..), Mode(..), Model, Msg(..))
+import Practice.Engine exposing (Timing(..))
 import Score.Hand exposing (Hand(..))
 import Session exposing (Session)
 import Set
@@ -144,6 +145,21 @@ effectName effect =
         ModeRemembered _ ->
             "ModeRemembered"
 
+        WholeRunFinished _ ->
+            "WholeRunFinished"
+
+
+{-| The names of the effects of a Learn run that plays every note of the loaded score from the cursor on.
+-}
+effectNamesAfterLearning : Model -> List String
+effectNamesAfterLearning model =
+    List.foldl
+        (\midi ( current, _ ) -> Piece.onNoteOn session Untimed midi current |> (\( next, _, effects ) -> ( next, effects )))
+        ( after [ StartPressed ] { model | mode = Learn }, [] )
+        (List.range (60 + model.cursor) 67)
+        |> Tuple.second
+        |> List.map effectName
+
 
 {-| The model after each of the messages in turn.
 -}
@@ -225,6 +241,18 @@ suite =
                         \_ -> effectsAfter [ ScreenKeyPressed 60 ] (loaded Piece.initGenerated) |> List.map effectName |> Expect.equal [ "KeyPressed" ]
                    ]
             )
+        , describe "when a run through the whole score of a generated piece reaches its end"
+            [ test "reports it for a Perform run" <|
+                \_ -> effectsAfterPlaying (loaded Piece.initGenerated) |> List.map effectName |> List.member "WholeRunFinished" |> Expect.equal True
+            , test "reports it for a Learn run" <|
+                \_ -> effectNamesAfterLearning (loaded Piece.initGenerated) |> List.member "WholeRunFinished" |> Expect.equal True
+            ]
+        , describe "when a run begun partway through a generated piece reaches its end"
+            [ test "does not report a whole run for a Perform run" <|
+                \_ -> effectsAfterPlaying (after [ MeasureTapped 2 Nothing ] (loaded Piece.initGenerated)) |> List.map effectName |> List.member "WholeRunFinished" |> Expect.equal False
+            , test "does not report a whole run for a Learn run" <|
+                \_ -> effectNamesAfterLearning (after [ MeasureTapped 2 Nothing ] (loaded Piece.initGenerated)) |> List.member "WholeRunFinished" |> Expect.equal False
+            ]
         , describe "for a library piece"
             (List.map
                 (\( name, effectsOf ) ->

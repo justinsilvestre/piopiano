@@ -61,6 +61,7 @@ import Scales.Attempt as ScaleAttempt
 import Scales.Notation as Notation
 import Scales.Request
 import Scales.Requirements as Requirements
+import Scales.ScoreRun as ScoreRun
 import Score.Measure as Measure
 import Score.Step as Step
 import Session exposing (Session)
@@ -856,6 +857,30 @@ applyPieceEffect effect ( model, cmd ) =
         Page.Piece.ModeRemembered mode ->
             ( { model | pieceMode = mode }, cmd )
 
+        Page.Piece.WholeRunFinished build ->
+            recordScoreRun build ( model, cmd )
+
+
+{-| Records a run through a scale's or arpeggio's whole score as having played it through from the score.
+-}
+recordScoreRun : (String -> Attempt.Attempt) -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
+recordScoreRun build ( model, cmd ) =
+    case model.route of
+        ScaleItemRoute itemId ->
+            let
+                ( id, seeded ) =
+                    freshId model
+            in
+            case Requirements.find itemId |> Maybe.andThen (\item -> ScoreRun.toAttempt (scalesLevel model) item (build id)) of
+                Just attempt ->
+                    recordScaleAttempt attempt ( seeded, cmd )
+
+                Nothing ->
+                    ( model, cmd )
+
+        _ ->
+            ( model, cmd )
+
 
 applyExerciseEffect : Page.Exercise.Effect -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
 applyExerciseEffect effect ( model, cmd ) =
@@ -904,13 +929,8 @@ applyScalesExerciseEffect effect ( model, cmd ) =
             let
                 ( id, seeded ) =
                     freshId model
-
-                attempt =
-                    build id
             in
-            ( updateData (\data -> { data | scaleAttempts = attempt :: data.scaleAttempts }) seeded
-            , Cmd.batch [ cmd, Outgoing.putRecord Outgoing.ScaleAttempts (ScaleAttempt.encode attempt) ]
-            )
+            recordScaleAttempt (build id) ( seeded, cmd )
 
         Page.ScalesExercise.SaveScales scales ->
             saveScales scales ( model, cmd )
@@ -920,6 +940,13 @@ applyScalesExerciseEffect effect ( model, cmd ) =
 
         Page.ScalesExercise.Finished ->
             ( model, Cmd.batch [ cmd, Nav.pushUrl model.key (Route.toPath ScalesRoute) ] )
+
+
+recordScaleAttempt : ScaleAttempt.Attempt -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
+recordScaleAttempt attempt ( model, cmd ) =
+    ( updateData (\data -> { data | scaleAttempts = attempt :: data.scaleAttempts }) model
+    , Cmd.batch [ cmd, Outgoing.putRecord Outgoing.ScaleAttempts (ScaleAttempt.encode attempt) ]
+    )
 
 
 saveScales : Scales.Scales -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )

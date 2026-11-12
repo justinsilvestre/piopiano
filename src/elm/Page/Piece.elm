@@ -294,6 +294,7 @@ type Effect
     | KeyReleased Int
     | BadgeChanged InstrumentBadge.Msg
     | ModeRemembered Mode
+    | WholeRunFinished (String -> Attempt)
 
 
 init : Piece -> Model
@@ -329,7 +330,7 @@ init piece =
     }
 
 
-{-| Opens a piece the app generated. Nothing done with it is stored.
+{-| Opens a piece the app generated. Its sections and attempts are not stored, but a run through the whole piece is still reported.
 -}
 initGenerated : Piece -> Model
 initGenerated piece =
@@ -560,6 +561,9 @@ isStoring effect =
     case effect of
         RecordAttempt _ ->
             True
+
+        WholeRunFinished _ ->
+            False
 
         CreateSection _ ->
             True
@@ -1355,7 +1359,7 @@ applyEvent session midi event model startedAt =
             in
             ( { model | activity = LearnSummary summary durationMs, correctMidis = [], wrongMidi = Nothing, lastRun = Just (lastRunOf session model (learnAttempt model summary durationMs startedAt)) }
             , Cmd.batch [ ownSound, accompaniment session model lastPassed, Outgoing.stopPlayback ]
-            , attemptEffect model (learnAttempt model summary durationMs startedAt)
+            , attemptEffect model (coversEveryStep session model summary.stepsCompleted) (learnAttempt model summary durationMs startedAt)
             )
 
         _ ->
@@ -1436,15 +1440,27 @@ lastRunOf session model build =
 
 
 {-| Records an attempt against the active section, if there is one, given a builder taking the section's id and the attempt's id.
+Also reports a run through every step of the whole piece.
 -}
-attemptEffect : Model -> (String -> String -> Attempt) -> List Effect
-attemptEffect model build =
+attemptEffect : Model -> Bool -> (String -> String -> Attempt) -> List Effect
+attemptEffect model coversEvery build =
     case activeSectionId model of
         Nothing ->
             []
 
         Just sectionId ->
-            [ RecordAttempt (build sectionId) ]
+            if coversEvery && sectionId == model.piece.id then
+                [ RecordAttempt (build sectionId), WholeRunFinished (build sectionId) ]
+
+            else
+                [ RecordAttempt (build sectionId) ]
+
+
+{-| Whether a finished run went through as many steps as the active range has for the hands played, which a run begun partway through does not.
+-}
+coversEveryStep : Session -> Model -> Int -> Bool
+coversEveryStep session model stepCount =
+    stepCount >= List.length (List.filter (not << List.isEmpty << Step.requiredMidis model.hands) (activeSteps session model))
 
 
 
@@ -1476,7 +1492,7 @@ finishPlaying session run model =
     in
     ( { model | activity = PerformSummary summary durationMs, lastRun = Just (lastRunOf session model (performAttempt model run summary durationMs)) }
     , Cmd.none
-    , attemptEffect model (performAttempt model run summary durationMs)
+    , attemptEffect model (coversEveryStep session model (List.length (List.Extra.unique (List.map .stepIndex summary.perNote)))) (performAttempt model run summary durationMs)
     )
 
 
