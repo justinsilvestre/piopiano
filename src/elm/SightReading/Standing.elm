@@ -1,7 +1,7 @@
 module SightReading.Standing exposing
     ( Standing(..)
     , standing, standings, nextToIntroduce, isLevelCheckUnlocked, levelCheckVerdict
-    , countedAttempts, streak, doneToday, recentOutcomes
+    , countedAttempts, countsForDailyGoal, streak, doneToday, recentOutcomes
     )
 
 {-| How well the user reads each pattern, and the daily progress, worked out from recorded attempts.
@@ -11,7 +11,7 @@ Patterns are named by their ids; the caller knows the catalog.
 
 @docs Standing
 @docs standing, standings, nextToIntroduce, isLevelCheckUnlocked, levelCheckVerdict
-@docs countedAttempts, streak, doneToday, recentOutcomes
+@docs countedAttempts, countsForDailyGoal, streak, doneToday, recentOutcomes
 
 -}
 
@@ -219,6 +219,8 @@ isCounted attempt =
     List.member attempt.kind [ Daily, Extra, Placement, LevelCheck ]
 
 
+{-| Whether the attempt counts towards the daily goal. Daily and extra exercises and level checks do; placement, repeats, and stretch exercises do not.
+-}
 countsForDailyGoal : ExerciseAttempt -> Bool
 countsForDailyGoal attempt =
     List.member attempt.kind [ Daily, Extra, LevelCheck ]
