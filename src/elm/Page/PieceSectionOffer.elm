@@ -1,7 +1,6 @@
 module Page.PieceSectionOffer exposing (view)
 
 {-| The offer to switch sections, shown at the measure the user tapped outside the section they are working on.
-Pointing at an option, or tapping it once on a touch screen, highlights its measures on the score; choosing it selects it.
 -}
 
 import Html exposing (Html)
@@ -10,7 +9,6 @@ import Html.Events as Events
 import Library.Section as Section
 import Page.Piece as Piece exposing (Model, Msg(..), ScoreState(..), SectionOffer)
 import Session exposing (Session)
-import Ui.Pointer as Pointer
 
 
 view : Session -> Model -> Html Msg
@@ -24,7 +22,7 @@ view session model =
                     :: Attr.attribute "aria-label" "Switch section"
                     :: placement offer
                 )
-                (List.map (option offer) (options session offer.measure model ++ [ ( Nothing, "Whole piece", ( info.firstMeasure, info.lastMeasure ) ) ]))
+                (List.map option (options session offer.measure model ++ [ ( Nothing, "Whole piece", ( info.firstMeasure, info.lastMeasure ) ) ]))
 
         _ ->
             Html.text ""
@@ -48,12 +46,11 @@ options session measure model =
         |> List.map (\section -> ( Just section.id, section.name, ( section.startMeasure, section.endMeasure ) ))
 
 
-option : SectionOffer -> ( Maybe String, String, ( Int, Int ) ) -> Html Msg
-option offer ( sectionId, name, ( start, end ) ) =
+option : ( Maybe String, String, ( Int, Int ) ) -> Html Msg
+option ( sectionId, name, ( start, end ) ) =
     Html.button
-        [ Attr.classList [ ( "menu-item", True ), ( "menu-item-current", offer.previewed == ( start, end ) ) ]
-        , Pointer.onMouseEnter (OfferOptionPreviewed ( start, end ))
-        , Events.onClick (OfferOptionTapped sectionId ( start, end ))
+        [ Attr.class "menu-item"
+        , Events.onClick (OfferedSectionChosen sectionId)
         ]
         [ Html.span [ Attr.class "menu-item-name" ] [ Html.text name ]
         , Html.span [ Attr.class "menu-item-note" ] [ Html.text (Section.rangeName start end) ]

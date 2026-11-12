@@ -132,13 +132,11 @@ menuElementId menu =
             "piece-facts"
 
 
-{-| The offer to switch sections after a tap on a measure outside the active range.
-`previewed` is the range of the option whose bounds are drawn on the score.
+{-| The offer to switch sections after a tap on a measure outside the active range, with where that measure is drawn.
 -}
 type alias SectionOffer =
     { measure : Int
     , box : Maybe MeasureBox
-    , previewed : ( Int, Int )
     }
 
 
@@ -243,8 +241,7 @@ type Msg
     | DividePressed Section
     | DivisionFinished
     | SectionSelected (Maybe String)
-    | OfferOptionPreviewed ( Int, Int )
-    | OfferOptionTapped (Maybe String) ( Int, Int )
+    | OfferedSectionChosen (Maybe String)
     | SectionOfferDismissed
     | RangePickStarted
     | RangePickCancelled
@@ -402,16 +399,13 @@ activeRange session model =
             Nothing
 
 
-{-| The measures to highlight on the score: the section being divided, the option being considered in the offer to switch sections, or else the active range.
+{-| The measures to highlight on the score: the section being divided, or else the active range.
 -}
 shownRange : Session -> Model -> Maybe ( Int, Int )
 shownRange session model =
-    case ( model.rangePick, model.sectionOffer ) of
-        ( Dividing range _, _ ) ->
+    case model.rangePick of
+        Dividing range _ ->
             Just range
-
-        ( _, Just offer ) ->
-            Just offer.previewed
 
         _ ->
             activeRange session model
@@ -650,15 +644,8 @@ respond session msg model =
         SectionSelected sectionId ->
             selectRange session (closeMenu { model | selectedSectionId = sectionId, temporaryRange = Nothing, rangePick = NotPicking, sectionOffer = Nothing })
 
-        OfferOptionPreviewed range ->
-            ( { model | sectionOffer = model.sectionOffer |> Maybe.map (\offer -> { offer | previewed = range }) }, Cmd.none, [] )
-
-        OfferOptionTapped sectionId range ->
-            if Maybe.map .previewed model.sectionOffer == Just range then
-                chooseOfferedSection session sectionId model
-
-            else
-                respond session (OfferOptionPreviewed range) model
+        OfferedSectionChosen sectionId ->
+            chooseOfferedSection session sectionId model
 
         SectionOfferDismissed ->
             ( { model | sectionOffer = Nothing }, Cmd.none, [] )
@@ -977,7 +964,7 @@ measureTapped session measure box model =
 
         NotPicking ->
             if isOutsideActiveRange session measure model then
-                ( closeMenu { model | sectionOffer = Just { measure = measure, box = box, previewed = firstOfferedRange session measure model } }, Cmd.none, [] )
+                ( closeMenu { model | sectionOffer = Just { measure = measure, box = box } }, Cmd.none, [] )
 
             else
                 case firstStepOfMeasure measure (activeSteps session model) of
@@ -986,21 +973,6 @@ measureTapped session measure box model =
 
                     Just step ->
                         moveTo session step (closeMenu { model | sectionOffer = Nothing })
-
-
-{-| The range of the shortest section offered for a tapped measure, or of the whole piece when no section of the user's includes it.
--}
-firstOfferedRange : Session -> Int -> Model -> ( Int, Int )
-firstOfferedRange session measure model =
-    case ( offeredSections session measure model, model.score ) of
-        ( first :: _, _ ) ->
-            ( first.startMeasure, first.endMeasure )
-
-        ( [], Loaded info ) ->
-            ( info.firstMeasure, info.lastMeasure )
-
-        ( [], _ ) ->
-            ( measure, measure )
 
 
 isOutsideActiveRange : Session -> Int -> Model -> Bool
