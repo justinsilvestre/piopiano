@@ -1,4 +1,4 @@
-module Page.LibraryModel exposing (Model, Msg(..), init, pagesShown, sortMenuId)
+module Page.LibraryModel exposing (Model, Msg(..), init, pagesShown)
 
 {-| The state and messages of the Library, shared by its update and its views.
 -}
@@ -60,10 +60,3 @@ pagesShown query model =
 
     else
         1
-
-
-{-| The id of the element holding the sort menu and its button. A press outside it closes the menu.
--}
-sortMenuId : String
-sortMenuId =
-    "library-sort-menu"

@@ -222,6 +222,7 @@ subscriptions model =
         , Time.every 1000 Tick
         , model.piece |> Maybe.map (Page.Piece.subscriptions >> Sub.map PieceMsg) |> Maybe.withDefault Sub.none
         , Page.Library.subscriptions model.library |> Sub.map LibraryMsg
+        , Page.Collection.subscriptions model.collection |> Sub.map CollectionMsg
         , if model.instrumentBadge.open then
             Sub.batch
                 [ Browser.Events.onMouseDown (Outside.whenOutside "target" InstrumentBadge.elementId BadgeDismissed)
@@ -312,7 +313,16 @@ updateWithoutExpiry msg model =
             List.foldl applyLibraryEffect ( { model | library = library }, Cmd.map LibraryMsg cmd ) effects
 
         CollectionMsg collectionMsg ->
-            ( { model | collection = Page.Collection.update collectionMsg model.collection }, Cmd.none )
+            case model.route of
+                CollectionRoute id query ->
+                    let
+                        ( collection, cmd, effects ) =
+                            Page.Collection.update query collectionMsg model.collection
+                    in
+                    List.foldl (applyCollectionEffect id) ( { model | collection = collection }, Cmd.map CollectionMsg cmd ) effects
+
+                _ ->
+                    ( model, Cmd.none )
 
         SettingsMsg settingsMsg ->
             let
@@ -625,6 +635,11 @@ withPiece step model =
 
 
 -- EFFECTS
+
+
+applyCollectionEffect : String -> Page.Collection.Effect -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
+applyCollectionEffect id (Page.Collection.Navigate query) ( model, cmd ) =
+    ( model, Cmd.batch [ cmd, Nav.pushUrl model.key (Route.toPath (CollectionRoute id query)) ] )
 
 
 applyLibraryEffect : Page.Library.Effect -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
@@ -1487,8 +1502,10 @@ page model =
         ( LibraryRoute query, _ ) ->
             withHeader AppHeader.AtLibrary model (Html.map LibraryMsg (Page.Library.view model.session query model.library))
 
-        ( CollectionRoute _ _, _ ) ->
-            withHeader AppHeader.AtCollection model (Html.map CollectionMsg (Page.Collection.view model.session model.collection))
+        ( CollectionRoute _ query, _ ) ->
+            withHeader AppHeader.AtCollection
+                model
+                (Html.map CollectionMsg (Page.Collection.view model.session (Route.toPath (LibraryRoute model.libraryQuery)) query model.collection))
 
         ( SettingsRoute, _ ) ->
             Html.map SettingsMsg (Page.Settings.view model.session model.settings)
@@ -1532,7 +1549,7 @@ page model =
         _ ->
             Html.main_ [ Attr.class "page" ]
                 [ Html.h1 [] [ Html.text "Not found" ]
-                , Html.a [ Attr.class "button", Attr.href "/" ] [ Html.text "Back to the library" ]
+                , Html.a [ Attr.class "button", Attr.href "/" ] [ Html.text "Back to Home" ]
                 ]
 
 

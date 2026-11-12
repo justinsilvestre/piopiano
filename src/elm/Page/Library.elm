@@ -7,10 +7,8 @@ The user's own pieces can be added, edited, and deleted here; built-in pieces ca
 import Assistant.Status exposing (Purpose(..))
 import Bridge.Outgoing as Outgoing
 import Browser.Dom as Dom
-import Browser.Events
 import Html exposing (Html)
 import Html.Attributes as Attr
-import Json.Decode as Decode
 import Library.Facets as Facets
 import Library.Piece as Piece exposing (Piece)
 import Library.Sort as Sort
@@ -19,16 +17,16 @@ import Page.EditDetailsDialog as EditDetailsDialog
 import Page.LibraryDetails as LibraryDetails
 import Page.LibraryFilters as LibraryFilters
 import Page.LibraryList as LibraryList
-import Page.LibraryModel as LibraryModel exposing (Msg(..), pagesShown, sortMenuId)
+import Page.LibraryModel as LibraryModel exposing (Msg(..), pagesShown)
 import Page.LibraryNoResults as NoResults
 import Page.LibraryPieceRow as PieceRow
+import Page.LibrarySortMenu as SortMenu
 import Page.LibraryToolbar as Toolbar
 import Page.OwnPieceMenu as OwnPieceMenu
 import Progress.PieceProgress as PieceProgress
 import Route exposing (LibraryQuery)
 import Session exposing (Session)
 import Task
-import Ui.Outside as Outside
 
 
 type alias Model =
@@ -168,24 +166,8 @@ subscriptions model =
 
           else
             EditDetailsDialog.subscriptions |> Sub.map DetailsMsg
-        , if model.sortMenuOpen then
-            Sub.batch
-                [ Browser.Events.onKeyDown (Decode.field "key" Decode.string |> Decode.andThen escape)
-                , Browser.Events.onMouseDown (Outside.whenOutside "target" sortMenuId SortMenuClosed)
-                ]
-
-          else
-            Sub.none
+        , SortMenu.subscriptions SortMenuClosed model.sortMenuOpen
         ]
-
-
-escape : String -> Decode.Decoder Msg
-escape key =
-    if key == "Escape" then
-        Decode.succeed SortMenuClosed
-
-    else
-        Decode.fail key
 
 
 view : Session -> LibraryQuery -> Model -> Html Msg

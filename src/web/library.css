@@ -603,6 +603,61 @@
   grid-column: 1 / -1;
 }
 
+/* A collection's page */
+
+.collection-header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+
+.collection-back {
+  margin-left: -12px;
+}
+
+.collection-title {
+  margin: 4px 0 0;
+}
+
+.collection-credit,
+.collection-progress {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.collection-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.collection-description {
+  max-width: 40rem;
+  margin: 4px 0 0;
+}
+
+.collection-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin: 12px 0;
+}
+
+.collection-no-matches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 16px 0;
+  color: var(--color-muted);
+}
+
+.collection-no-matches p {
+  margin: 0;
+}
+
 /* The ⋯ menu of a user's own piece */
 
 .own-menu {
@@ -785,7 +840,24 @@
     gap: 8px;
   }
 
-  .piece-row-details:empty {
+  .piece-row-details:empty,
+  .piece-row-when:empty {
     display: none;
+  }
+
+  /* The grade and scores shrink to their content so that the title keeps most of the first line. */
+  .piece-row {
+    column-gap: 8px;
+  }
+
+  .piece-row .score-pair-side {
+    grid-template-columns: repeat(2, auto);
+    column-gap: 8px;
+  }
+
+  .piece-row-grade,
+  .piece-row-unpracticed {
+    display: block;
+    max-width: 5rem;
   }
 }
