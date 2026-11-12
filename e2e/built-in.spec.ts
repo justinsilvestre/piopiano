@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import { addPieces } from "./add-pieces";
 
 const fixture = path.join(
   import.meta.dirname,
@@ -60,71 +61,70 @@ function shippedGradeLabel(pieceId: string): string {
   return grade !== undefined && grade > 8 ? "Beyond Grade 8" : `Grade ${grade}`;
 }
 
-/** The titles of the pieces shipped in these tests whose grade has the given label, by title, as pieces never opened are listed. */
+/** The titles of the pieces shipped in these tests whose grade has the given label, by title. */
 function titlesOfGrade(label: string): string[] {
   return SHIPPED_IN_TESTS.filter((id) => shippedGradeLabel(id) === label)
     .map((id) => titles[id] ?? id)
     .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
 }
 
-async function addFixture(page: Page) {
-  await page.goto("/");
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Add your first piece" }).click();
-  await (await chooser).setFiles(fixture);
+/** The name of a shipped grade's chip in the Grade row, before its count: "2", "Initial", or "Beyond 8". */
+function gradeChipLabel(gradeLabel: string): string {
+  return gradeLabel.replace(/^Grade /, "").replace("Beyond Grade", "Beyond");
 }
 
-test("the collections are listed after the user's own pieces", async ({
-  page,
-}) => {
-  await addFixture(page);
-  await expect(
-    page.getByRole("list", { name: "Your pieces" }).getByRole("link"),
-  ).toHaveText([/Little Study/]);
-  await expect(
-    page
-      .getByRole("region", { name: "Collections" })
-      .getByRole("link", { name: /Bach: Notebook for Anna Magdalena Bach/ }),
-  ).toContainText("1 piece · 0 practiced");
+test("the Library lists the user's own pieces first", async ({ page }) => {
+  await addPieces(page, fixture);
+  await page.goto("/library");
+  await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText(
+    "Your pieces",
+  );
 });
 
-test("a collection opens from the library and lists its pieces in the order of the set", async ({
+test("a collection in the Library says when none of its pieces is started", async ({
   page,
 }) => {
-  await page.goto("/");
-  await page.getByRole("link", { name: /Chopin: Preludes/ }).click();
+  await page.goto("/library");
   await expect(
-    page.getByRole("heading", { name: "Chopin: Preludes" }),
-  ).toBeVisible();
+    page.getByRole("region", {
+      name: "Bach: Notebook for Anna Magdalena Bach",
+    }),
+  ).toContainText("not started");
+});
+
+test("a collection opens from the Library and lists its pieces in the order of the set", async ({
+  page,
+}) => {
+  await page.goto("/library");
+  await page.getByRole("link", { name: "Chopin: Preludes" }).click();
   await expect(
     page
-      .getByRole("list", { name: "Pieces in this collection" })
-      .locator(".piece-title"),
+      .getByRole("list", { name: "Pieces in Chopin: Preludes" })
+      .getByRole("link"),
   ).toHaveText([
-    "Prelude in A major, Op. 28 No. 7",
-    "Prelude in C minor, Op. 28 No. 20",
+    /Prelude in A major, Op\. 28 No\. 7/,
+    /Prelude in C minor, Op\. 28 No\. 20/,
   ]);
 });
 
-test("a piece opened from a collection joins the user's pieces in the library, with its collection's name", async ({
+test("a piece opened from a collection is listed on Home as recently opened", async ({
   page,
 }) => {
-  await page.goto("/");
-  await page
-    .getByRole("link", { name: /Bach: Notebook for Anna Magdalena Bach/ })
-    .click();
+  await page.goto("/collection/bach-anna-magdalena");
   await page.getByRole("link", { name: new RegExp(minuet) }).click();
   await expect(page.getByRole("heading", { name: minuet })).toBeVisible();
-  await page.getByRole("link", { name: "‹ Library" }).click();
+  await page.getByRole("link", { name: "‹ Home" }).click();
   await expect(
-    page.getByRole("list", { name: "Your pieces" }).getByRole("listitem"),
-  ).toContainText([/Built in · Bach: Notebook for Anna Magdalena Bach/]);
+    page
+      .getByRole("region", { name: /Recently opened/ })
+      .getByRole("link", { name: new RegExp(minuet) }),
+  ).toBeVisible();
 });
 
 test("a built-in piece links to its collection", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/library");
   await page
-    .getByRole("searchbox", { name: "Search pieces" })
+    .getByRole("searchbox", { name: "Search titles and composers" })
     .fill("BWV Anh. 114");
   await page.getByRole("link", { name: new RegExp(minuet) }).click();
   await page
@@ -140,84 +140,100 @@ test("a built-in piece links to its collection", async ({ page }) => {
 test("choosing a composer shows only that composer's pieces", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/library?view=pieces");
   await page
-    .locator(".library-filters")
-    .getByRole("combobox", { name: /^Composer/ })
-    .selectOption({ label: "Chopin, Frédéric (2)" });
+    .getByRole("group", { name: "Composer" })
+    .getByRole("button", { name: /^Chopin, / })
+    .click();
   await expect(
-    page.getByRole("list", { name: "Matching pieces" }).locator(".piece-title"),
+    page.getByRole("list", { name: "Pieces" }).getByRole("link"),
   ).toHaveText([
     "Prelude in A major, Op. 28 No. 7",
     "Prelude in C minor, Op. 28 No. 20",
   ]);
 });
 
-test("clearing the search and filters shows the collections again", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await page.getByRole("searchbox", { name: "Search pieces" }).fill("Prelude");
-  await page.getByRole("button", { name: "Clear" }).click();
-  await expect(page.getByRole("region", { name: "Collections" })).toBeVisible();
+test("Clear all also clears the search", async ({ page }) => {
+  await page.goto("/library");
+  const search = page.getByRole("searchbox", {
+    name: "Search titles and composers",
+  });
+  await search.fill("Prelude");
+  await page.getByRole("button", { name: "Clear all" }).click();
+  await expect(search).toHaveValue("");
 });
 
 test("choosing a grade shows only the pieces of that grade", async ({
   page,
 }) => {
   const grade = shippedGradeLabel("bach-minuet-in-g-bwv-anh-114");
-  await page.goto("/");
+  await page.goto("/library?view=pieces&sort=title");
   await page
-    .locator(".library-filters")
-    .getByRole("combobox", { name: "Grade" })
-    .selectOption({ label: grade });
+    .getByRole("group", { name: "Grade" })
+    .getByRole("button", { name: new RegExp(`^${gradeChipLabel(grade)},`) })
+    .click();
   await expect(
-    page.getByRole("list", { name: "Matching pieces" }).locator(".piece-title"),
+    page.getByRole("list", { name: "Pieces" }).getByRole("link"),
   ).toHaveText(titlesOfGrade(grade));
 });
 
-test("a built-in piece's row and page show its grade", async ({ page }) => {
+test("a built-in piece's row shows its grade", async ({ page }) => {
   const grade = shippedGradeLabel("bach-minuet-in-g-bwv-anh-114");
   await page.goto("/collection/bach-anna-magdalena");
-  const link = page.getByRole("link", { name: new RegExp(minuet) });
-  await expect(link.locator(".piece-category")).toContainText(grade);
-  await link.click();
+  await expect(
+    page
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("link", { name: new RegExp(minuet) }) }),
+  ).toContainText(grade);
+});
+
+test("a built-in piece's page shows its grade", async ({ page }) => {
+  const grade = shippedGradeLabel("bach-minuet-in-g-bwv-anh-114");
+  await page.goto("/collection/bach-anna-magdalena");
+  await page.getByRole("link", { name: new RegExp(minuet) }).click();
   await expect(page.locator(".piece-grade .piece-fact-value")).toHaveText(
     grade,
   );
 });
 
 test("a search finds built-in pieces like the user's own", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/library?view=pieces");
   await page
-    .getByRole("searchbox", { name: "Search pieces" })
+    .getByRole("searchbox", { name: "Search titles and composers" })
     .fill("BWV Anh. 114");
-  await expect(page.locator(".piece-link")).toHaveCount(1);
+  await expect(
+    page.getByRole("list", { name: "Pieces" }).getByRole("listitem"),
+  ).toHaveCount(1);
 });
 
 test("choosing a genre and period filters built-in pieces like the user's own", async ({
   page,
 }) => {
-  await page.goto("/");
-  const filters = page.locator(".library-filters");
-  await filters.getByLabel("Genre").selectOption({ label: "Classical" });
-  await filters
-    .getByLabel("Period")
-    .selectOption({ label: "Baroque (until about 1750)" });
+  await page.goto("/library?view=pieces");
+  await page
+    .getByRole("group", { name: "Genre" })
+    .getByRole("button", { name: /^Classical,/ })
+    .click();
+  await page
+    .getByRole("group", { name: "Period" })
+    .getByRole("button", { name: /^Baroque,/ })
+    .click();
   await expect(
-    page.getByRole("list", { name: "Matching pieces" }).getByRole("link"),
-  ).toHaveText([new RegExp(minuet)]);
+    page.getByRole("list", { name: "Pieces" }).getByRole("link"),
+  ).toHaveText([minuet]);
 });
 
 test("a built-in piece offers no way to edit or delete it", async ({
   page,
 }) => {
-  await page.goto("/");
-  await page.getByRole("searchbox", { name: "Search pieces" }).fill("Prelude");
-  const matching = page.getByRole("list", { name: "Matching pieces" });
+  await page.goto("/library?view=pieces");
+  await page
+    .getByRole("searchbox", { name: "Search titles and composers" })
+    .fill("Prelude");
+  const matching = page.getByRole("list", { name: "Pieces" });
   await expect(matching.getByRole("link").first()).toBeVisible();
   await expect(
-    matching.getByRole("button", { name: /Edit details|Delete/ }),
+    matching.getByRole("button", { name: /^Actions for/ }),
   ).toHaveCount(0);
 });
 
@@ -240,10 +256,7 @@ test("a built-in piece opens, renders, and names its edition's source and licens
 test("a daily set limited to the user's own pieces says when too few of them fit", async ({
   page,
 }) => {
-  await page.goto("/");
-  await page
-    .getByRole("link", { name: "Start sight-reading training" })
-    .click();
+  await page.goto("/sight-reading");
   await page.getByRole("button", { name: /^Level 1\b/ }).click();
   await page.getByRole("button", { name: "Options" }).click();
   await page
@@ -261,10 +274,7 @@ test("sight-reading draws on the shipped analyses without preparing the built-in
   page,
 }) => {
   await page.route("**/built-in/manifest.json", (route) => route.continue());
-  await page.goto("/");
-  await page
-    .getByRole("link", { name: "Start sight-reading training" })
-    .click();
+  await page.goto("/sight-reading");
   await page.getByRole("button", { name: /^Level 1\b/ }).click();
   await expect(
     page.getByRole("button", { name: "Start", exact: true }),
@@ -276,10 +286,7 @@ test("a daily set is chosen from the shipped exercise index", async ({
   page,
 }) => {
   await page.route("**/built-in/manifest.json", (route) => route.continue());
-  await page.goto("/");
-  await page
-    .getByRole("link", { name: "Start sight-reading training" })
-    .click();
+  await page.goto("/sight-reading");
   await page.getByRole("button", { name: /^Level 1\b/ }).click();
   await page.getByRole("button", { name: "Start", exact: true }).click();
   await expect(page.getByText(/^1 of \d+ · /)).toBeVisible();
@@ -290,7 +297,7 @@ test("the exercise index is not read before sight-reading needs it", async ({
 }) => {
   const requested: string[] = [];
   page.on("request", (request) => requested.push(request.url()));
-  await page.goto("/");
+  await page.goto("/library");
   await expect(
     page.getByRole("link", { name: /Bach: Notebook for Anna Magdalena Bach/ }),
   ).toBeVisible();
