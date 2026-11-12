@@ -4,6 +4,7 @@ module Scales.Notation exposing (musicXml, piece)
 -}
 
 import Library.Piece exposing (Piece)
+import Scales.Fingering as Fingering
 import Scales.Item as Item exposing (Item, Shape(..), Tonality(..))
 import Scales.MusicXml as MusicXml
 import Scales.Pitches as Pitches
@@ -16,8 +17,11 @@ import Time
 musicXml : Int -> Item -> String
 musicXml level item =
     let
-        { right, left } =
+        steps =
             Pitches.steps item
+
+        fingers =
+            Fingering.fingers item steps
 
         ( beats, beatType ) =
             if level >= 5 then
@@ -32,8 +36,9 @@ musicXml level item =
         , beats = beats
         , beatType = beatType
         , beatsPerMinute = Speed.beatsPerMinute level item
-        , right = right
-        , left = left
+        , right = steps.right
+        , left = steps.left
+        , fingers = { right = Fingering.printed steps.right fingers.right, left = Fingering.printed steps.left fingers.left }
         }
 
 

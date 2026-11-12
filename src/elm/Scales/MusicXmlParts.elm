@@ -11,10 +11,12 @@ import Score.KeySignature exposing (Mode(..))
 
 
 {-| One staff's part of a measure. `number` is the staff's number, 1 for the upper staff.
+`fingers` holds the printed fingers of the measure's struck events in order, one for each note.
 -}
 type alias StaffMeasure =
     { number : Int
     , events : List Event
+    , fingers : List (List (Maybe Int))
     , staffing : Staffing
     , changesClef : Bool
     , startsShift : Bool
@@ -170,7 +172,7 @@ staffContent staff =
 
           else
             ""
-        , String.concat (List.map (event staff.number) staff.events)
+        , String.concat (List.map2 (event staff) staff.events (fingersByEvent staff.events staff.fingers))
         , if staff.endsShift then
             octaveShift staff "stop"
 
@@ -206,15 +208,36 @@ octaveShift staff kind =
         ++ "</staff></direction>\n"
 
 
-event : Int -> Event -> String
-event staffNumber each =
+{-| Pairs each event with the fingers of its notes, a rest with none.
+-}
+fingersByEvent : List Event -> List (List (Maybe Int)) -> List (List (Maybe Int))
+fingersByEvent events fingers =
+    case ( events, fingers ) of
+        ( (Struck _ _ _) :: laterEvents, first :: rest ) ->
+            first :: fingersByEvent laterEvents rest
+
+        ( _ :: laterEvents, _ ) ->
+            [] :: fingersByEvent laterEvents fingers
+
+        ( [], _ ) ->
+            []
+
+
+event : StaffMeasure -> Event -> List (Maybe Int) -> String
+event staff each fingers =
     case each of
         Struck notes value beam ->
-            List.indexedMap (\index pitch -> note staffNumber value (index > 0) (beamIf (index == 0) beam) pitch) notes
+            List.indexedMap
+                (\index pitch ->
+                    note staff.number
+                        { value = value, isChord = index > 0, beam = beamIf (index == 0) beam, finger = List.drop index fingers |> List.head |> Maybe.andThen identity }
+                        pitch
+                )
+                notes
                 |> String.concat
 
         Rest value ->
-            "      <note><rest/>" ++ timing staffNumber value ++ "</note>\n"
+            "      <note><rest/>" ++ timing staff.number value ++ "</note>\n"
 
 
 beamIf : Bool -> Maybe Beam -> Maybe Beam
@@ -226,8 +249,8 @@ beamIf isFirst beam =
         Nothing
 
 
-note : Int -> Value -> Bool -> Maybe Beam -> Pitch -> String
-note staffNumber value isChord beam pitch =
+note : Int -> { value : Value, isChord : Bool, beam : Maybe Beam, finger : Maybe Int } -> Pitch -> String
+note staffNumber { value, isChord, beam, finger } pitch =
     String.concat
         [ "      <note>"
         , if isChord then
@@ -238,8 +261,24 @@ note staffNumber value isChord beam pitch =
         , pitchElement pitch
         , timing staffNumber value
         , Maybe.map beamElement beam |> Maybe.withDefault ""
+        , Maybe.map (fingeringElement staffNumber) finger |> Maybe.withDefault ""
         , "</note>\n"
         ]
+
+
+{-| Prints a finger above the upper staff and below the lower one.
+-}
+fingeringElement : Int -> Int -> String
+fingeringElement staffNumber finger =
+    let
+        placement =
+            if staffNumber == 1 then
+                "above"
+
+            else
+                "below"
+    in
+    "<notations><technical><fingering placement=\"" ++ placement ++ "\">" ++ String.fromInt finger ++ "</fingering></technical></notations>"
 
 
 timing : Int -> Value -> String
