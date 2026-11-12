@@ -3,6 +3,7 @@ import { createAnalysisBridge } from "./bridges/analysis";
 import { createAssistantBridge } from "./bridges/assistant";
 import { createAudioBridge } from "./bridges/audio";
 import { createBuiltInBridge } from "./bridges/built-in";
+import { epochMs } from "./bridges/clocks";
 import { createExcerptBridge } from "./bridges/excerpt";
 import { createFilesBridge } from "./bridges/files";
 import { createMidiBridge, createWebMidiBackend } from "./bridges/midi";
@@ -103,8 +104,14 @@ declare global {
 }
 window.piopiano = {
   noteOn: (midi, velocity = 80) =>
-    emit({ tag: "midi/noteOn", midi, velocity, at: Date.now() }),
-  noteOff: (midi) => emit({ tag: "midi/noteOff", midi, at: Date.now() }),
+    emit({
+      tag: "midi/noteOn",
+      midi,
+      velocity,
+      at: epochMs(performance.now()),
+    }),
+  noteOff: (midi) =>
+    emit({ tag: "midi/noteOff", midi, at: epochMs(performance.now()) }),
 };
 
 function describeMidiInputsForReport(): string[] {

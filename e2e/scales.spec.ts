@@ -166,6 +166,12 @@ async function startAndPlayInTime(page: Page, buttonName: string) {
     while (recorded.clicks.length === 0)
       await new Promise((resolve) => setTimeout(resolve, 10));
     const [{ when, context }] = recorded.clicks as [Recorded["clicks"][0]];
+    // Plays each step when its sound reaches the speakers, as a player hearing it would.
+    const heardAfterMs = (audio: AudioContext, at: number) => {
+      const { contextTime = 0, performanceTime = 0 } =
+        audio.getOutputTimestamp();
+      return performanceTime + (at - contextTime) * 1000 - performance.now();
+    };
     const steps = recorded.steps.filter((step) => step.notes.length > 0);
     const first = steps[0];
     if (!first) return;
@@ -193,7 +199,7 @@ async function startAndPlayInTime(page: Page, buttonName: string) {
                   resolve();
                 }, 80);
               },
-              (due - context.currentTime) * 1000,
+              heardAfterMs(context as AudioContext, due),
             );
           }),
       ),

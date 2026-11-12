@@ -50,7 +50,7 @@ async function setUpBridge(connected: Device[]) {
   const listening: (string | null)[] = [];
   let devices = connected;
   let notifyChange = () => {};
-  let deliverMessage = (_bytes: Uint8Array) => {};
+  let deliverMessage = (_bytes: Uint8Array, _atMs: number) => {};
   const backend = {
     async start(onChange, onMessage) {
       notifyChange = onChange;
@@ -111,6 +111,19 @@ describe("createMidiBridge", () => {
       setup.choose("piano");
       setup.changeDevices([other]);
       expect(setup.lastReportedActive()).toBe(setup.lastListening());
+    });
+  });
+
+  describe("when a key is pressed", () => {
+    it("reports the time the message arrived, in milliseconds since the epoch", async () => {
+      const { deliverMessage, emitted } = await setUpBridge([piano]);
+      deliverMessage(new Uint8Array([0x90, 60, 100]), 1234.4);
+      expect(emitted).toContainEqual(
+        expect.objectContaining({
+          tag: "midi/noteOn",
+          at: Math.round(performance.timeOrigin + 1234.4),
+        }),
+      );
     });
   });
 

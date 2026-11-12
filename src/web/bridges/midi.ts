@@ -1,4 +1,5 @@
 import type { Bridge, Device, Emit, MidiState, Outgoing } from "../protocol";
+import { epochMs } from "./clocks";
 import {
   describeMidiInputs,
   type InputAttachment,
@@ -9,9 +10,10 @@ import {
  * native mobile builds provide another implementation with the same shape.
  */
 export type MidiBackend = {
+  /** Starts listening. `onMessage` receives each message with the time it arrived, in milliseconds on the `performance.now()` clock. */
   start(
     onChange: () => void,
-    onMessage: (bytes: Uint8Array) => void,
+    onMessage: (bytes: Uint8Array, atMs: number) => void,
   ): Promise<void>;
   inputs(): Device[];
   outputs(): Device[];
@@ -54,17 +56,18 @@ export function createMidiBridge(
       ...describeState(backend, preferredInput, error),
     });
 
-  const onMessage = (bytes: Uint8Array) => {
+  const onMessage = (bytes: Uint8Array, atMs: number) => {
     const event = parseNoteEvent(bytes);
+    const at = epochMs(atMs);
     if (event?.kind === "noteOn")
       emit({
         tag: "midi/noteOn",
         midi: event.midi,
         velocity: event.velocity,
-        at: Date.now(),
+        at,
       });
     if (event?.kind === "noteOff")
-      emit({ tag: "midi/noteOff", midi: event.midi, at: Date.now() });
+      emit({ tag: "midi/noteOff", midi: event.midi, at });
   };
 
   const onDevicesChange = () => {
@@ -133,7 +136,7 @@ export function createWebMidiBackend(
   let access: MIDIAccess | null = null;
   // Set only by `selectInput`; the bridge decides which input should be active.
   let activeInputId: string | null = null;
-  let onMessage: (bytes: Uint8Array) => void = () => {};
+  let onMessage: (bytes: Uint8Array, atMs: number) => void = () => {};
   let onChange: () => void = () => {};
   const attached = new Map<string, InputAttachment>();
 
@@ -146,7 +149,7 @@ export function createWebMidiBackend(
           "midi in",
           `${describePort(input)} [${[...(event.data ?? [])]}]${listening ? "" : " ignored"}`,
         );
-        if (listening && event.data) onMessage(event.data);
+        if (listening && event.data) onMessage(event.data, event.timeStamp);
       };
       input.onmidimessage = handler;
       attached.set(input.id, { port: input, handler });

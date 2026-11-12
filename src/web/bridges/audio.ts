@@ -7,17 +7,25 @@ import type {
   ScheduledStep,
 } from "../protocol";
 import { unlockAudioOnGesture } from "./audio-unlock";
+import { epochMs, heardAtMs, heardAudioSeconds, readOutput } from "./clocks";
 import { metronomeClicks, type SteadyBeat } from "./metronome-clicks";
 import type { MidiBackend } from "./midi";
 
-/** How far ahead of the audio clock notes are handed to the audio system, in seconds. */
-const LOOKAHEAD_SECONDS = 0.15;
+/**
+ * How far ahead of the audio clock built-in sounds are handed to the audio system, in seconds.
+ * The audio system plays them on time even while the page is too busy to run the scheduler,
+ * and they can still be silenced when playback stops.
+ */
+const LOOKAHEAD_SECONDS = 1;
+/** How far ahead notes are sent to a MIDI output, in seconds. Sent messages cannot be withdrawn, so this lead is short to let stopping take effect quickly. */
+const MIDI_LOOKAHEAD_SECONDS = 0.2;
 /** Delay before the first scheduled note, so the start is never already in the past. */
 const START_DELAY_SECONDS = 0.05;
 const DEFAULT_VELOCITY = 80;
 
 /** Something that can sound a note: the built-in synthesizer or a MIDI output. */
 type Output = {
+  lookaheadSeconds: number;
   noteOn(midi: number, velocity: number, at: number): void;
   noteOff(midi: number, at: number): void;
   allOff(): void;
@@ -116,15 +124,6 @@ function playSequence(
 
 type Playback = { stop(): void };
 
-/** Converts a time on the audio clock to the wall clock in milliseconds, given the current reading of each. */
-export function wallClockMs(
-  audioSeconds: number,
-  currentAudioSeconds: number,
-  nowMs: number,
-): number {
-  return nowMs + (audioSeconds - currentAudioSeconds) * 1000;
-}
-
 /** Computes when the run ends: after the last step's longest note, or half a second after a final rest. */
 function endTime(steps: ScheduledStep[]): number {
   const last = steps[steps.length - 1];
@@ -139,10 +138,7 @@ function startPlayback(
   emit: Emit,
 ): Playback {
   let origin = context.currentTime + START_DELAY_SECONDS;
-  emit({
-    tag: "playback/started",
-    originMs: wallClockMs(origin, context.currentTime, Date.now()),
-  });
+  let originReported = false;
   let nextToSchedule = 0;
   let nextClick = 0;
   const output = sounds.notes;
@@ -153,7 +149,8 @@ function startPlayback(
   let stopped = false;
 
   const schedule = () => {
-    const horizon = context.currentTime + LOOKAHEAD_SECONDS;
+    const horizon = context.currentTime + output.lookaheadSeconds;
+    const clickHorizon = context.currentTime + LOOKAHEAD_SECONDS;
     while (nextToSchedule < steps.length) {
       const step = steps[nextToSchedule];
       if (!step || origin + step.at > horizon) break;
@@ -165,7 +162,7 @@ function startPlayback(
     }
     while (nextClick < clicks.length) {
       const click = clicks[nextClick];
-      if (!click || origin + click.at > horizon) break;
+      if (!click || origin + click.at > clickHorizon) break;
       if (click.at < length)
         sounds.clicks.click(origin + click.at, click.accented);
       nextClick += 1;
@@ -177,9 +174,20 @@ function startPlayback(
     }
   };
 
+  // The audio clock stands still until the context is running, so the origin is reported only then.
+  const reportOrigin = () => {
+    if (originReported || context.state !== "running") return;
+    originReported = true;
+    emit({
+      tag: "playback/started",
+      originMs: epochMs(heardAtMs(origin, readOutput(context))),
+    });
+  };
+
   const report = () => {
     if (stopped) return;
-    const now = context.currentTime;
+    reportOrigin();
+    const now = heardAudioSeconds(readOutput(context), performance.now());
     while (nextToReport < steps.length) {
       const step = steps[nextToReport];
       if (!step || origin + step.at > now) break;
@@ -203,6 +211,7 @@ function startPlayback(
     clearInterval(timer);
     cancelAnimationFrame(frame);
     output.allOff();
+    sounds.clicks.silence();
   };
 
   schedule();
@@ -229,14 +238,28 @@ function startMetronome(
   };
   schedule();
   const timer = window.setInterval(schedule, 25);
-  return { stop: () => clearInterval(timer) };
+  return {
+    stop() {
+      clearInterval(timer);
+      metronome.silence();
+    },
+  };
 }
 
 /** Short clicks for the metronome, always on the built-in sound so they never mix with the piece on a MIDI instrument. */
-type Metronome = { click(at: number, accented: boolean): void };
+type Metronome = {
+  click(at: number, accented: boolean): void;
+  /** Stops every click handed to the audio system that has not finished. */
+  silence(): void;
+};
 
 function createMetronome(getContext: () => AudioContext): Metronome {
+  const pending = new Set<OscillatorNode>();
   return {
+    silence() {
+      for (const oscillator of pending) oscillator.stop();
+      pending.clear();
+    },
     click(at: number, accented: boolean) {
       const context = getContext();
       const oscillator = context.createOscillator();
@@ -248,6 +271,8 @@ function createMetronome(getContext: () => AudioContext): Metronome {
       oscillator.connect(gain).connect(context.destination);
       oscillator.start(at);
       oscillator.stop(at + 0.05);
+      pending.add(oscillator);
+      oscillator.onended = () => pending.delete(oscillator);
     },
   };
 }
@@ -257,6 +282,7 @@ function createSynth(getContext: () => AudioContext): Output {
   type Voice = {
     gain: GainNode;
     oscillators: OscillatorNode[];
+    startAt: number;
     stopAt: number;
   };
   const voices = new Map<number, Voice[]>();
@@ -276,10 +302,13 @@ function createSynth(getContext: () => AudioContext): Output {
     const end = Math.max(at, voice.gain.context.currentTime);
     voice.gain.gain.cancelScheduledValues(end);
     voice.gain.gain.setTargetAtTime(0, end, 0.04);
-    for (const oscillator of voice.oscillators) oscillator.stop(end + 0.3);
+    // A voice released before it starts is stopped outright, since its envelope has been cancelled.
+    const stopAt = end <= voice.startAt ? end : end + 0.3;
+    for (const oscillator of voice.oscillators) oscillator.stop(stopAt);
   };
 
   return {
+    lookaheadSeconds: LOOKAHEAD_SECONDS,
     noteOn(midi, velocity, at) {
       const context = getContext();
       const frequency = 440 * 2 ** ((midi - 69) / 12);
@@ -309,7 +338,12 @@ function createSynth(getContext: () => AudioContext): Output {
       filter.connect(gain).connect(getMaster());
       const oscillators = [fundamental, octave];
       for (const oscillator of oscillators) oscillator.start(at);
-      const voice = { gain, oscillators, stopAt: Number.POSITIVE_INFINITY };
+      const voice = {
+        gain,
+        oscillators,
+        startAt: at,
+        stopAt: Number.POSITIVE_INFINITY,
+      };
       voices.set(midi, [...(voices.get(midi) ?? []), voice]);
     },
     noteOff(midi, at) {
@@ -345,9 +379,10 @@ function createMidiOutput(
   getContext: () => AudioContext,
 ): Output {
   const sounding = new Set<number>();
-  const toMs = (at: number) =>
-    performance.now() + (at - getContext().currentTime) * 1000;
+  // Sends each message for when the built-in sound at the same audio time is heard, so the two stay together.
+  const toMs = (at: number) => heardAtMs(at, readOutput(getContext()));
   return {
+    lookaheadSeconds: MIDI_LOOKAHEAD_SECONDS,
     noteOn(note, velocity, at) {
       sounding.add(note);
       midi.send(outputId, [0x90, note, velocity], toMs(at));
