@@ -14,9 +14,7 @@ test.describe("The Library on a phone", () => {
   test("shows a button for each facet in place of its chips", async ({
     page,
   }) => {
-    await expect(
-      page.getByRole("group", { name: "Period" }).getByRole("button").first(),
-    ).toBeHidden();
+    await expect(page.getByRole("button", { name: "Period ▾" })).toBeVisible();
   });
 
   test.describe("when a facet's button is pressed", () => {

@@ -39,5 +39,7 @@ export const test = base.extend({
       });
     });
     await use(page);
+    // A test can end while a handler is still reading the shipped file.
+    await page.unrouteAll({ behavior: "ignoreErrors" });
   },
 });

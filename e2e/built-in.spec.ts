@@ -38,6 +38,11 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+/** A test can end while the handler above is still reading the shipped manifest. */
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
 const builtInFolder = path.join(
   import.meta.dirname,
   "..",
