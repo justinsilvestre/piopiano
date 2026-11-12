@@ -9,10 +9,12 @@ import Page.LibraryFilters as LibraryFilters
 import Route exposing (LibraryQuery)
 
 
-{-| `paging` counts the pages of the list shown for the query it was made for; any other query starts again at one page.
+{-| `openMenu` holds the id of the piece whose ⋯ menu is open.
+`paging` counts the pages of the list shown for the query it was made for; any other query starts again at one page.
 -}
 type alias Model =
     { editing : Maybe LibraryDetails.Model
+    , openMenu : Maybe String
     , confirmingDelete : Maybe String
     , filters : LibraryFilters.Model
     , sortMenuOpen : Bool
@@ -27,7 +29,10 @@ type Msg
     | SortMenuClosed
     | MorePressed LibraryQuery
     | ImportPressed
+    | MenuToggled String
+    | MenuClosed
     | EditPressed Piece
+    | DialogFocused
     | DetailsMsg LibraryDetails.Msg
     | RetryPressed String
     | DeletePressed String
@@ -38,6 +43,7 @@ type Msg
 init : Model
 init =
     { editing = Nothing
+    , openMenu = Nothing
     , confirmingDelete = Nothing
     , filters = LibraryFilters.init
     , sortMenuOpen = False

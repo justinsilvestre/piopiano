@@ -1,4 +1,4 @@
-module Page.LibraryDetails exposing (Effect(..), Model, Msg, init, update, view)
+module Page.LibraryDetails exposing (Effect(..), Model, Msg, cancel, init, titleFieldId, update, view)
 
 {-| The form for editing a piece's details in the library. It shows which details the assistant
 filled in, and lets the user ask the assistant and keep any of its proposals.
@@ -38,6 +38,25 @@ type Effect
     = Save String Piece.Details
     | Close String
     | Ask String
+
+
+{-| The message that cancels editing.
+-}
+cancel : Msg
+cancel =
+    Cancelled
+
+
+{-| The id of the title field.
+-}
+titleFieldId : String
+titleFieldId =
+    fieldId "Title"
+
+
+fieldId : String -> String
+fieldId name =
+    "edit-details-" ++ String.toLower name
 
 
 init : Piece -> Model
@@ -109,7 +128,7 @@ noProposals =
 
 textInput : String -> String -> (String -> Piece.Details) -> Html Msg
 textInput name value change =
-    Html.label [] [ Html.text name, Html.input [ Attr.value value, Events.onInput (change >> Changed) ] [] ]
+    Html.label [] [ Html.text name, Html.input [ Attr.id (fieldId name), Attr.value value, Events.onInput (change >> Changed) ] [] ]
 
 
 filledNote : Piece -> Detail -> Html msg

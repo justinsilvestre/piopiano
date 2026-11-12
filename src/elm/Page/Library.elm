@@ -6,13 +6,16 @@ The user's own pieces can be added, edited, and deleted here; built-in pieces ca
 
 import Assistant.Status exposing (Purpose(..))
 import Bridge.Outgoing as Outgoing
+import Browser.Dom as Dom
 import Browser.Events
 import Html exposing (Html)
 import Html.Attributes as Attr
 import Json.Decode as Decode
 import Library.Facets as Facets
-import Library.Piece as Piece
+import Library.Piece as Piece exposing (Piece)
 import Library.Sort as Sort
+import List.Extra
+import Page.EditDetailsDialog as EditDetailsDialog
 import Page.LibraryDetails as LibraryDetails
 import Page.LibraryFilters as LibraryFilters
 import Page.LibraryList as LibraryList
@@ -20,9 +23,11 @@ import Page.LibraryModel as LibraryModel exposing (Msg(..), pagesShown, sortMenu
 import Page.LibraryNoResults as NoResults
 import Page.LibraryPieceRow as PieceRow
 import Page.LibraryToolbar as Toolbar
+import Page.OwnPieceMenu as OwnPieceMenu
 import Progress.PieceProgress as PieceProgress
 import Route exposing (LibraryQuery)
 import Session exposing (Session)
+import Task
 import Ui.Outside as Outside
 
 
@@ -84,8 +89,20 @@ update query msg model =
         ImportPressed ->
             ( model, Outgoing.pickScores, [] )
 
+        MenuToggled id ->
+            ( { model | openMenu = toggled id model.openMenu }, Cmd.none, [] )
+
+        MenuClosed ->
+            ( { model | openMenu = Nothing }, Cmd.none, [] )
+
         EditPressed piece ->
-            ( { model | editing = Just (LibraryDetails.init piece) }, Cmd.none, [] )
+            ( { model | editing = Just (LibraryDetails.init piece), openMenu = Nothing }
+            , Task.attempt (\_ -> DialogFocused) (Dom.focus EditDetailsDialog.focusId)
+            , []
+            )
+
+        DialogFocused ->
+            ( model, Cmd.none, [] )
 
         DetailsMsg detailsMsg ->
             case model.editing of
@@ -103,13 +120,22 @@ update query msg model =
             ( model, Cmd.none, [ AskAssistant FillIn id ] )
 
         DeletePressed id ->
-            ( { model | confirmingDelete = Just id }, Cmd.none, [] )
+            ( { model | confirmingDelete = Just id, openMenu = Nothing }, Cmd.none, [] )
 
         DeleteConfirmed id ->
             ( { model | confirmingDelete = Nothing }, Cmd.none, [ DeletePiece id ] )
 
         DeleteCancelled ->
             ( { model | confirmingDelete = Nothing }, Cmd.none, [] )
+
+
+toggled : String -> Maybe String -> Maybe String
+toggled id open =
+    if open == Just id then
+        Nothing
+
+    else
+        Just id
 
 
 detailsEffect : LibraryDetails.Effect -> Effect
@@ -125,12 +151,23 @@ detailsEffect effect =
             AskAssistant Propose id
 
 
-{-| Closes the open sheet, list, or sort menu on Escape, and the lists that drop down on a press outside them.
+{-| Closes the open sheet, list, or menu on Escape, and the lists that drop down on a press outside them. Escape also cancels the details dialog.
 -}
 subscriptions : Model -> Sub Msg
 subscriptions model =
     Sub.batch
         [ LibraryFilters.subscriptions model.filters |> Sub.map FiltersMsg
+        , case model.openMenu of
+            Just id ->
+                OwnPieceMenu.subscriptions id MenuClosed
+
+            Nothing ->
+                Sub.none
+        , if model.editing == Nothing then
+            Sub.none
+
+          else
+            EditDetailsDialog.subscriptions |> Sub.map DetailsMsg
         , if model.sortMenuOpen then
             Sub.batch
                 [ Browser.Events.onKeyDown (Decode.field "key" Decode.string |> Decode.andThen escape)
@@ -197,4 +234,20 @@ view session query model =
                 query
                 (Sort.lookups session.collections grades progress library)
                 matching
+        , detailsDialog session library model
         ]
+
+
+detailsDialog : Session -> List Piece -> Model -> Html Msg
+detailsDialog session library model =
+    case model.editing of
+        Just form ->
+            case List.Extra.find (\piece -> piece.id == form.id) library of
+                Just piece ->
+                    EditDetailsDialog.view session piece form |> Html.map DetailsMsg
+
+                Nothing ->
+                    Html.text ""
+
+        Nothing ->
+            Html.text ""
