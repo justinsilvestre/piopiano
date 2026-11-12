@@ -1,4 +1,4 @@
-module Calendar exposing (Day, dayKey, dayNumber, fromDayNumber, previousDay, weeks)
+module Calendar exposing (Day, dayKey, dayNumber, fromDayNumber, weeks)
 
 {-| Local calendar days, for anything that counts what happened on a day.
 -}
@@ -17,22 +17,6 @@ type alias Day =
 dayKey : Time.Zone -> Time.Posix -> Day
 dayKey zone time =
     ( Time.toYear zone time, monthNumber (Time.toMonth zone time), Time.toDay zone time )
-
-
-{-| A moment on the local day before the given moment's day.
-It steps back twelve hours at a time until the local day changes, so that days made longer or shorter by daylight saving time are neither skipped nor repeated.
--}
-previousDay : Time.Zone -> Time.Posix -> Time.Posix
-previousDay zone time =
-    let
-        earlier =
-            Time.millisToPosix (Time.posixToMillis time - halfDayMillis)
-    in
-    if dayKey zone earlier == dayKey zone time then
-        previousDay zone earlier
-
-    else
-        earlier
 
 
 {-| Numbers days so that consecutive days have consecutive numbers. 1 January 1970 is day 0.
@@ -130,11 +114,6 @@ daysPerEra =
 daysFromYearZeroTo1970 : Int
 daysFromYearZeroTo1970 =
     719468
-
-
-halfDayMillis : Int
-halfDayMillis =
-    12 * 60 * 60 * 1000
 
 
 monthNumber : Time.Month -> Int

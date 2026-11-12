@@ -1,7 +1,7 @@
 module SightReading.Standing exposing
     ( Standing(..)
     , standing, standings, nextToIntroduce, isLevelCheckUnlocked, levelCheckVerdict
-    , countedAttempts, countsForDailyGoal, streak, doneToday, recentOutcomes
+    , countedAttempts, countsForDailyGoal, doneToday, recentOutcomes
     )
 
 {-| How well the user reads each pattern, and the daily progress, worked out from recorded attempts.
@@ -11,11 +11,11 @@ Patterns are named by their ids; the caller knows the catalog.
 
 @docs Standing
 @docs standing, standings, nextToIntroduce, isLevelCheckUnlocked, levelCheckVerdict
-@docs countedAttempts, countsForDailyGoal, streak, doneToday, recentOutcomes
+@docs countedAttempts, countsForDailyGoal, doneToday, recentOutcomes
 
 -}
 
-import Calendar exposing (dayKey, previousDay)
+import Calendar exposing (dayKey)
 import SightReading.Exercise exposing (Exercise)
 import SightReading.ExerciseAttempt exposing (ExerciseAttempt, Kind(..))
 import Time
@@ -138,24 +138,6 @@ countedAttempts exercises attempts =
         |> List.sortBy (\( _, attempt ) -> negate (Time.posixToMillis attempt.startedAt))
 
 
-{-| Counts the consecutive local days, ending today or yesterday, on each of which the daily goal of attempts was reached.
--}
-streak : Time.Zone -> Time.Posix -> Int -> List ExerciseAttempt -> Int
-streak zone now dailyGoal attempts =
-    let
-        dayKeys =
-            attempts |> List.filter countsForDailyGoal |> List.map (.startedAt >> dayKey zone)
-
-        isGoalReached time =
-            List.length (List.filter ((==) (dayKey zone time)) dayKeys) >= max 1 dailyGoal
-    in
-    if isGoalReached now then
-        countDaysBack zone isGoalReached now
-
-    else
-        countDaysBack zone isGoalReached (previousDay zone now)
-
-
 {-| The attempts started on the local day of the given time that count towards the daily goal.
 -}
 doneToday : Time.Zone -> Time.Posix -> List ExerciseAttempt -> List ExerciseAttempt
@@ -229,15 +211,6 @@ countsForDailyGoal attempt =
 findExercise : String -> List Exercise -> Maybe Exercise
 findExercise exerciseId exercises =
     List.head (List.filter (\exercise -> exercise.id == exerciseId) exercises)
-
-
-countDaysBack : Time.Zone -> (Time.Posix -> Bool) -> Time.Posix -> Int
-countDaysBack zone isGoalReached time =
-    if isGoalReached time then
-        1 + countDaysBack zone isGoalReached (previousDay zone time)
-
-    else
-        0
 
 
 mean : List Float -> Float

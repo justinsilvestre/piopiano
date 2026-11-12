@@ -141,20 +141,6 @@ suite =
             [ test "leaves out attempts whose exercise is unknown" <|
                 \_ -> Standing.countedAttempts [] (history [ 1 ]) |> Expect.equal []
             ]
-        , describe "streak"
-            [ test "counts yesterday when today is not yet done" <|
-                \_ -> Standing.streak Time.utc (atHour 60) 1 [ dailyAt 20, dailyAt 40 ] |> Expect.equal 2
-            , test "includes today when today is done" <|
-                \_ -> Standing.streak Time.utc (atHour 60) 1 [ dailyAt 40, dailyAt 50 ] |> Expect.equal 2
-            , test "resets when yesterday was missed" <|
-                \_ -> Standing.streak Time.utc (atHour 60) 1 [ dailyAt 20 ] |> Expect.equal 0
-            , test "skips days on which the goal was not reached" <|
-                \_ -> Standing.streak Time.utc (atHour 60) 2 [ dailyAt 20, dailyAt 21, dailyAt 40, dailyAt 50, dailyAt 51 ] |> Expect.equal 1
-            , test "ignores repeats" <|
-                \_ -> Standing.streak Time.utc (atHour 60) 1 [ attempt Repeat (hours 40) [] ] |> Expect.equal 0
-            , test "ignores placement attempts" <|
-                \_ -> Standing.streak Time.utc (atHour 60) 1 [ attempt Placement (hours 40) [] ] |> Expect.equal 0
-            ]
         , describe "doneToday"
             [ test "uses the day boundary of the given zone" <|
                 \_ ->

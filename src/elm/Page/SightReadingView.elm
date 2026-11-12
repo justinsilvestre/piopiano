@@ -3,6 +3,7 @@ module Page.SightReadingView exposing (view)
 {-| The view of the sight-reading home.
 -}
 
+import Calendar
 import Html exposing (Html)
 import Html.Attributes as Attr
 import Html.Events as Events
@@ -10,6 +11,7 @@ import Page.ScalesPanel
 import Page.SelectionContext exposing (selectionContext)
 import Page.SightReading exposing (Model, Msg(..))
 import Page.SightReadingSummary as Summary
+import Progress.PracticeDays as PracticeDays
 import Session exposing (Session)
 import SightReading exposing (SightReading, Sources(..), TempoPreference(..))
 import SightReading.ExerciseAttempt as ExerciseAttempt exposing (ExerciseAttempt)
@@ -113,7 +115,7 @@ today session sightReading =
                     ]
                )
             ++ [ preparingNote session
-               , Html.p [] [ Html.text ("Streak: " ++ days (Standing.streak session.zone session.now sightReading.dailyGoal session.data.exerciseAttempts)) ]
+               , Html.p [] [ Html.text ("Streak: " ++ days (PracticeDays.streak (Calendar.dayKey session.zone session.now) (Session.practiceDays session)).current) ]
                ]
         )
 
