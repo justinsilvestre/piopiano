@@ -20,7 +20,7 @@ view mode score =
     in
     Html.span [ Attr.class "medal-score", Attr.attribute "role" "img", Attr.attribute "aria-label" (accessibleLabel mode score earned) ]
         [ badge mode earned
-        , Html.span [ Attr.class "medal-percent", Attr.attribute "aria-hidden" "true" ]
+        , Html.span [ Attr.classList [ ( "medal-percent", True ), ( "medal-percent-none", score == Nothing ) ], Attr.attribute "aria-hidden" "true" ]
             [ Html.text (Maybe.map (.percent >> Score.percentLabel) score |> Maybe.withDefault "—") ]
         ]
 
@@ -64,17 +64,18 @@ tierClass earned =
             "perfect"
 
 
-{-| A note for Learn and a play mark for Perform.
+{-| An open book for Learn and a stage curtain for Perform.
 -}
 icon : Mode -> Html msg
 icon mode =
-    Html.span [ Attr.class "medal-icon" ]
-        [ Html.text
+    Html.span
+        [ Attr.class
             (case mode of
                 LearnMode ->
-                    "♪"
+                    "medal-icon medal-icon-learn"
 
                 PerformMode ->
-                    "▶︎"
+                    "medal-icon medal-icon-perform"
             )
         ]
+        []

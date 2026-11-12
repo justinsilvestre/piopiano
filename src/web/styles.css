@@ -546,11 +546,11 @@ label.checkbox {
 }
 
 .medal {
-  --medal-color: var(--color-border);
+  --medal-color: var(--color-muted);
   display: inline-grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   border: 2px solid var(--medal-color);
   color: var(--medal-color);
@@ -1497,7 +1497,8 @@ a.pattern-chip {
 }
 
 .piece-title-line .piece-collection {
-  font-size: 0.9rem;
+  color: var(--color-muted);
+  font-size: 0.85rem;
 }
 
 .piece-byline {
@@ -1747,7 +1748,7 @@ a.pattern-chip {
 .section-menu {
   top: calc(100% + 6px);
   left: 0;
-  width: min(36rem, calc(100vw - 32px));
+  right: 0;
   max-height: 60vh;
   overflow-y: auto;
 }
@@ -2087,4 +2088,37 @@ a.pattern-chip {
   flex-direction: row;
   align-items: center;
   gap: 8px;
+}
+
+.medal-icon {
+  width: 13px;
+  height: 13px;
+  background: currentColor;
+}
+
+/* An open book. */
+.medal-icon-learn {
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 4c4 0 7 1 9 3v14c-2-2-5-3-9-3zM22 4c-4 0-7 1-9 3v14c2-2 5-3 9-3z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+/* A stage with its curtains drawn back. */
+.medal-icon-perform {
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 2h20v3H2zM3 5h6c0 6-1 11-3 16H3zM21 5h-6c0 6 1 11 3 16h3z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.medal-percent-none {
+  color: var(--color-border);
+}
+
+.section-bar-button .medals {
+  margin-left: auto;
+}
+
+.section-bar-button {
+  justify-content: flex-start;
+  gap: 4px 14px;
 }

@@ -6,6 +6,7 @@ module Page.PieceHeader exposing (view)
 import Html exposing (Html)
 import Html.Attributes as Attr
 import Html.Events as Events
+import Library.Genre as Genre
 import Library.Piece exposing (Edition)
 import Page.Piece as Piece exposing (Menu(..), Model, Msg(..), Origin(..), ScoreState(..))
 import Page.PieceGradeLine as PieceGradeLine
@@ -27,7 +28,7 @@ view session badge model =
         , Html.div [ Attr.class "piece-header-info" ]
             [ Html.div [ Attr.class "piece-title-line" ]
                 (Html.h1 [ Attr.class "piece-header-title" ] [ Html.text model.piece.title ]
-                    :: collectionLink session model.piece.id
+                    :: collectionLink session model
                 )
             , case model.origin of
                 FromLibrary ->
@@ -56,20 +57,25 @@ backLink origin =
             Html.a [ Attr.class "button button-quiet piece-header-back", Attr.href "/scales" ] [ Html.text "‹ Scales" ]
 
 
-{-| The collection a built-in piece belongs to, linking to it.
+{-| The collection a built-in piece belongs to, linking to it, and the piece's genre.
 -}
-collectionLink : Session -> String -> List (Html Msg)
-collectionLink session pieceId =
-    case List.filter (\collection -> List.member pieceId collection.pieces) session.collections of
-        collection :: _ ->
-            [ Html.span [ Attr.class "piece-collection" ]
-                [ Html.text "from "
-                , Html.a [ Attr.href ("/collection/" ++ collection.id) ] [ Html.text collection.title ]
-                ]
-            ]
+collectionLink : Session -> Model -> List (Html Msg)
+collectionLink session model =
+    let
+        collection =
+            List.filter (\candidate -> List.member model.piece.id candidate.pieces) session.collections
+                |> List.head
+                |> Maybe.map (\found -> Html.a [ Attr.href ("/collection/" ++ found.id) ] [ Html.text found.title ])
 
+        genre =
+            Maybe.map (Genre.label >> Html.text) model.piece.genre
+    in
+    case List.filterMap identity [ collection, genre ] of
         [] ->
             []
+
+        parts ->
+            [ Html.span [ Attr.class "piece-collection" ] (List.intersperse (Html.text " · ") parts) ]
 
 
 {-| The composer, key and grade. Hovering over or tapping the key, the grade or the info mark opens one popover about both, which also says where a built-in piece's edition comes from.
