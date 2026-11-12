@@ -53,6 +53,8 @@ suite =
         [ describe "for a one-hand item"
             [ test "records a run with that hand as played from the score" <|
                 \_ -> ScoreRun.toAttempt level scaleC (run scaleC RightOnly) |> Maybe.map .kind |> Expect.equal (Just FromScore)
+            , test "records a run with both hands, since its score holds only that hand" <|
+                \_ -> ScoreRun.toAttempt level scaleC (run scaleC Both) |> Maybe.map .kind |> Expect.equal (Just FromScore)
             , test "records nothing for a run with the other hand" <|
                 \_ -> ScoreRun.toAttempt level scaleC (run scaleC LeftOnly) |> Expect.equal Nothing
             ]

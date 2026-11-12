@@ -11,12 +11,13 @@ import Score.Hand exposing (Hand(..), Hands(..))
 
 
 {-| The attempt that records a run through the whole score of the item at the given level, played with the item's own hands.
+The score of a one-hand item holds only that hand, so a run with both hands plays it with the item's own hand too.
 It is `Nothing` for a run of a part of the score or with other hands.
 Learn runs have no timing, and flow is not measured from the score, so it is recorded as 1.
 -}
 toAttempt : Int -> Item -> Progress.Attempt -> Maybe Attempt
 toAttempt level item run =
-    if run.sectionId == Item.id item && run.hands == handsOf item then
+    if run.sectionId == Item.id item && (run.hands == handsOf item || run.hands == Both) then
         Just
             { id = run.id
             , itemId = Item.id item
