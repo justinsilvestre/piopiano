@@ -33,7 +33,7 @@ view : Session -> InstrumentBadge.State -> Model -> Html Msg
 view session badge model =
     Html.main_ [ Attr.class "page page-sight-reading" ]
         (Html.header [ Attr.class "page-header" ]
-            [ Html.a [ Attr.class "button button-quiet", Attr.href "/" ] [ Html.text "← Library" ]
+            [ Html.a [ Attr.class "button button-quiet", Attr.href "/" ] [ Html.text "← Home" ]
             , Html.h1 [] [ Html.text "Sight-reading" ]
             , Html.div [ Attr.class "header-actions" ] [ InstrumentBadge.view BadgeMsg session.midi badge ]
             ]

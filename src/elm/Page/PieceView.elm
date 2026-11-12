@@ -133,7 +133,7 @@ scoreSheet session model =
             Html.div [ Attr.class "score-error" ]
                 [ Html.h2 [] [ Html.text "This piece could not be displayed" ]
                 , Html.p [] [ Html.text reason ]
-                , Html.a [ Attr.class "button", Attr.href "/" ] [ Html.text "Back to the library" ]
+                , Html.a [ Attr.class "button", Attr.href "/" ] [ Html.text "Back to Home" ]
                 ]
 
         _ ->

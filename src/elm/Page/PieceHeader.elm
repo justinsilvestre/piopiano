@@ -50,7 +50,7 @@ backLink : Origin -> Html Msg
 backLink origin =
     case origin of
         FromLibrary ->
-            Html.a [ Attr.class "button button-quiet piece-header-back", Attr.href "/" ] [ Html.text "‹ Library" ]
+            Html.a [ Attr.class "button button-quiet piece-header-back", Attr.href "/" ] [ Html.text "‹ Home" ]
 
         Generated ->
             Html.a [ Attr.class "button button-quiet piece-header-back", Attr.href "/scales" ] [ Html.text "‹ Scales" ]

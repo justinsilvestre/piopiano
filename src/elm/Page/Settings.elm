@@ -105,7 +105,7 @@ view session model =
     in
     Html.main_ [ Attr.class "page page-settings" ]
         [ Html.header [ Attr.class "page-header" ]
-            [ Html.a [ Attr.class "button button-quiet", Attr.href "/" ] [ Html.text "← Library" ]
+            [ Html.a [ Attr.class "button button-quiet", Attr.href "/" ] [ Html.text "← Home" ]
             , Html.h1 [] [ Html.text "Settings" ]
             ]
         , Html.section [ Attr.class "settings-group" ]
