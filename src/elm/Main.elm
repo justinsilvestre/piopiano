@@ -23,15 +23,19 @@ import Json.Decode as Decode
 import Json.Encode as Encode
 import Library.BuiltIn as BuiltIn
 import Library.Declared exposing (Declared)
+import Library.Facets as Facets
 import Library.FileDetails as FileDetails
 import Library.Piece as Piece exposing (Piece)
 import Library.Section as Section
+import Library.Sort as Sort
 import Midi
+import Page.AppHeader as AppHeader
 import Page.Collection
 import Page.Exercise
 import Page.ExerciseSamples
 import Page.ExerciseSamplesView
 import Page.ExerciseView
+import Page.Home
 import Page.Library
 import Page.Piece
 import Page.PieceView
@@ -50,7 +54,7 @@ import Practice.Engine exposing (Timing(..))
 import Process
 import Progress.Attempt as Attempt
 import Random
-import Route exposing (Route(..))
+import Route exposing (LibraryQuery, ListView(..), Route(..))
 import Scales
 import Scales.Attempt as ScaleAttempt
 import Scales.Notation as Notation
@@ -100,6 +104,7 @@ type alias Model =
     { key : Nav.Key
     , isDev : Bool
     , route : Route
+    , libraryQuery : LibraryQuery
     , session : Session
     , seed : Random.Seed
     , loaded : Bool
@@ -132,6 +137,7 @@ type Msg
     | NoticeDismissed
     | NoticeExpired String
     | BadgeDismissed
+    | HeaderMsg AppHeader.Msg
     | LibraryMsg Page.Library.Msg
     | CollectionMsg Page.Collection.Msg
     | SettingsMsg Page.Settings.Msg
@@ -147,9 +153,14 @@ type Msg
 
 init : Flags -> Url -> Nav.Key -> ( Model, Cmd Msg )
 init flags url key =
+    let
+        route =
+            Route.fromUrl url
+    in
     ( { key = key
       , isDev = flags.isDev
-      , route = Route.fromUrl url
+      , route = route
+      , libraryQuery = initialLibraryQuery route
       , session =
             { data = emptyData
             , midi = initialMidi flags.midiSupported
@@ -286,6 +297,12 @@ updateWithoutExpiry msg model =
         BadgeDismissed ->
             ( { model | instrumentBadge = InstrumentBadge.closed }, Cmd.none )
 
+        HeaderMsg (AppHeader.SearchTyped search) ->
+            searchTyped search model
+
+        HeaderMsg (AppHeader.BadgeMsg badgeMsg) ->
+            badgeChanged badgeMsg model
+
         LibraryMsg libraryMsg ->
             let
                 ( library, cmd, effects ) =
@@ -351,6 +368,9 @@ enterRoute route model =
                 Nothing ->
                     ( { model | route = NotFoundRoute }, Cmd.none )
 
+        ( LibraryRoute query, _ ) ->
+            ( { model | route = route, libraryQuery = query }, Outgoing.stopPlayback )
+
         ( CollectionRoute id _, _ ) ->
             ( { model
                 | route = route
@@ -409,6 +429,49 @@ enterRoute route model =
 
         _ ->
             ( { model | route = route }, Outgoing.stopPlayback )
+
+
+{-| The query a route shows the Library with, or nothing chosen for any other route.
+-}
+initialLibraryQuery : Route -> LibraryQuery
+initialLibraryQuery route =
+    case route of
+        LibraryRoute query ->
+            query
+
+        _ ->
+            Route.defaultQuery
+
+
+{-| Shows what was typed in the header's search in the Library.
+Typed on the Library, it replaces the current history entry; typed elsewhere, it opens the Library with the last query and the new search.
+-}
+searchTyped : String -> Model -> ( Model, Cmd Msg )
+searchTyped search model =
+    let
+        withSearch query =
+            let
+                selection =
+                    query.selection
+            in
+            { query | selection = { selection | search = search } }
+    in
+    case model.route of
+        LibraryRoute query ->
+            ( model, navigateLibrary model.key Page.Library.Replace (withSearch query) )
+
+        _ ->
+            ( { model | libraryQuery = withSearch model.libraryQuery }, navigateLibrary model.key Page.Library.Push (withSearch model.libraryQuery) )
+
+
+navigateLibrary : Nav.Key -> Page.Library.History -> LibraryQuery -> Cmd msg
+navigateLibrary key history query =
+    case history of
+        Page.Library.Push ->
+            Nav.pushUrl key (Route.toPath (LibraryRoute query))
+
+        Page.Library.Replace ->
+            Nav.replaceUrl key (Route.toPath (LibraryRoute query))
 
 
 {-| The user's scales level, or Initial before they have chosen one.
@@ -566,6 +629,9 @@ withPiece step model =
 applyLibraryEffect : Page.Library.Effect -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
 applyLibraryEffect effect ( model, cmd ) =
     case effect of
+        Page.Library.Navigate query history ->
+            ( model, Cmd.batch [ cmd, navigateLibrary model.key history query ] )
+
         Page.Library.EditDetails id details ->
             case findPiece id model of
                 Just piece ->
@@ -587,9 +653,6 @@ applyLibraryEffect effect ( model, cmd ) =
 
         Page.Library.DeletePiece id ->
             deletePiece id ( model, cmd )
-
-        Page.Library.BadgeChanged badgeMsg ->
-            badgeChanged badgeMsg model |> Tuple.mapSecond (\changed -> Cmd.batch [ cmd, changed ])
 
 
 savePiece : Piece -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
@@ -1055,7 +1118,20 @@ addPieces scores model =
         ( added, addCmds ) =
             List.foldl add ( model, [] ) scores
     in
-    ( { added | notice = info ("Added " ++ Format.quantity (List.length scores) "piece" "pieces" ++ ".") }, Cmd.batch addCmds )
+    ( { added | notice = info ("Added " ++ Format.quantity (List.length scores) "piece" "pieces" ++ ".") }
+    , Cmd.batch (navigateLibrary model.key Page.Library.Push yoursRecentlyOpened :: addCmds)
+    )
+
+
+{-| The Library as it is shown after adding pieces, so that the new pieces come first.
+-}
+yoursRecentlyOpened : LibraryQuery
+yoursRecentlyOpened =
+    let
+        none =
+            Facets.none
+    in
+    { selection = { none | source = Just Facets.Yours }, sort = Sort.RecentlyOpened, view = PiecesView }
 
 
 importBundle : String -> Model -> ( Model, Cmd Msg )
@@ -1405,13 +1481,13 @@ page : Model -> Html Msg
 page model =
     case ( model.route, model.piece ) of
         ( HomeRoute, _ ) ->
-            Html.map LibraryMsg (Page.Library.view model.session model.instrumentBadge model.library)
+            withHeader AppHeader.AtHome model (Page.Home.view model.session)
 
-        ( LibraryRoute _, _ ) ->
-            Html.map LibraryMsg (Page.Library.view model.session model.instrumentBadge model.library)
+        ( LibraryRoute query, _ ) ->
+            withHeader AppHeader.AtLibrary model (Html.map LibraryMsg (Page.Library.view model.session query model.library))
 
         ( CollectionRoute _ _, _ ) ->
-            Html.map CollectionMsg (Page.Collection.view model.session model.collection)
+            withHeader AppHeader.AtCollection model (Html.map CollectionMsg (Page.Collection.view model.session model.collection))
 
         ( SettingsRoute, _ ) ->
             Html.map SettingsMsg (Page.Settings.view model.session model.settings)
@@ -1459,7 +1535,19 @@ page model =
                 ]
 
 
-{-| Notices raised on the library, such as the result of adding pieces, belong to it and are cleared on leaving it.
+{-| Puts the app header above a page. The header keeps the same place in the document on every page that has it,
+so that the search field keeps its focus when typing in it opens the Library.
+-}
+withHeader : AppHeader.Place -> Model -> Html Msg -> Html Msg
+withHeader place model content =
+    Html.div [ Attr.class "app-shell" ]
+        [ Html.map HeaderMsg (AppHeader.view model.session.midi model.instrumentBadge place model.libraryQuery)
+        , content
+        ]
+
+
+{-| Notices raised on the Library, such as the result of adding pieces, belong to it and are cleared on leaving it.
+Changing the Library's query does not count as leaving it.
 -}
 noticeAfterRouteChange : Route -> Route -> Maybe Notice -> Maybe Notice
 noticeAfterRouteChange from to notice =
@@ -1473,9 +1561,6 @@ noticeAfterRouteChange from to notice =
 isLibrary : Route -> Bool
 isLibrary route =
     case route of
-        HomeRoute ->
-            True
-
         LibraryRoute _ ->
             True
 
@@ -1566,6 +1651,12 @@ pageTitle model =
 
         ( CollectionRoute _ _, _ ) ->
             Page.Collection.title model.session model.collection |> Maybe.map (\title -> title ++ " · piopiano") |> Maybe.withDefault "piopiano"
+
+        ( HomeRoute, _ ) ->
+            "Home · piopiano"
+
+        ( LibraryRoute _, _ ) ->
+            "Library · piopiano"
 
         ( SettingsRoute, _ ) ->
             "Settings · piopiano"

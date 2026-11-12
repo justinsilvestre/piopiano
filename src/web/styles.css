@@ -2271,3 +2271,235 @@ div.menu-row:hover {
   color: var(--color-muted);
   font-size: 0.9rem;
 }
+
+/* App header, on Home, the Library, and collection pages */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.app-header {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "brand tabs search badge settings";
+  align-items: center;
+  gap: 12px;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 12px 16px 0;
+}
+
+.app-brand {
+  grid-area: brand;
+  font-weight: 700;
+  font-size: 1.15rem;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.app-tabs {
+  grid-area: tabs;
+  display: inline-flex;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.app-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch);
+  padding: 0 16px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.app-tab + .app-tab {
+  border-left: 1px solid var(--color-border);
+}
+
+.app-tab[aria-current] {
+  background: var(--color-text);
+  color: var(--color-bg);
+}
+
+.app-search {
+  grid-area: search;
+  width: 100%;
+  min-width: 0;
+}
+
+.app-header .instrument-badge {
+  grid-area: badge;
+}
+
+.app-settings {
+  grid-area: settings;
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--touch);
+  min-height: var(--touch);
+  font-size: 1.3rem;
+  color: var(--color-text);
+  text-decoration: none;
+  border-radius: var(--radius);
+}
+
+@media (max-width: 700px) {
+  .app-header {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "brand badge settings"
+      "search search search";
+    gap: 8px;
+    padding: 8px 12px 0;
+  }
+
+  /* The pages' own bottom padding keeps their content clear of this bar. */
+  .app-tabs {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border: 0;
+    border-top: 1px solid var(--color-border);
+    border-radius: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--color-surface);
+  }
+
+  .app-tab {
+    min-height: 56px;
+  }
+
+  .app-tab[aria-current] {
+    background: var(--color-surface);
+    color: var(--color-primary);
+    font-weight: 600;
+    box-shadow: inset 0 3px 0 var(--color-primary);
+  }
+}
+
+/* Scores and grades in lists */
+
+.score-pair {
+  display: inline-grid;
+  gap: 4px 12px;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-pair-side {
+  grid-template-columns: repeat(2, minmax(56px, auto));
+}
+
+/* Perform keeps its column when Learn is left out, so that rows line up. */
+.score-pair-side .score-item-perform {
+  grid-column: 2;
+}
+
+.score-item {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.score-mode {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+
+.score-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.score-value .medal {
+  width: 18px;
+  height: 18px;
+  font-size: 8px;
+}
+
+.grade-label {
+  display: inline-flex;
+  flex-direction: column;
+  font-size: 0.9rem;
+  line-height: 1.2;
+}
+
+.grade-label-parts {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+
+.grade-label-unknown {
+  color: var(--color-muted);
+}
+
+/* Library: interim list */
+
+.library-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 12px 0;
+}
+
+.library-count {
+  flex: 1 1 auto;
+  color: var(--color-muted);
+}
+
+.library-rows {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.library-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px 140px auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.library-row > .assistant-note,
+.library-row > .details-form {
+  grid-column: 1 / -1;
+}
+
+.library-row-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.library-row-who .piece-title {
+  color: var(--color-text);
+}
+
+.library-row-unpracticed {
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+
+@media (max-width: 700px) {
+  .library-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}

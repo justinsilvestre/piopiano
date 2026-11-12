@@ -1,4 +1,4 @@
-module Page.PieceRow exposing (Lookups, link, lookups, progress, tag)
+module Page.PieceRow exposing (Lookups, link, lookups, progress)
 
 {-| The parts of a piece's row in the library and in a collection: its title, details, grade, collection, and progress.
 
@@ -72,22 +72,6 @@ progress found piece =
         (Medal.onlyEarned (Score.shown Both wholePieceAttempts)
             ++ [ Html.span [ Attr.class "piece-time" ] [ Html.text (Format.duration (Score.totalDurationMs attempts)) ] ]
         )
-
-
-{-| Marks a built-in piece as built in, with the name of its collection.
--}
-tag : Lookups -> Piece -> Html msg
-tag found piece =
-    Html.span [ Attr.class "built-in-tag" ]
-        [ Html.text
-            (case Dict.get piece.id found.collections of
-                Just collection ->
-                    "Built in · " ++ collection.title
-
-                Nothing ->
-                    "Built in"
-            )
-        ]
 
 
 people : Piece -> String

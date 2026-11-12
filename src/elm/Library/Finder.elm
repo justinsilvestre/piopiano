@@ -1,4 +1,4 @@
-module Library.Finder exposing (Criteria, Order(..), arrange, clear, find, hiddenForUnknownGrade, initial, isChanged, isNarrowed, pageSize, setOrder, showMore)
+module Library.Finder exposing (Criteria, Order(..), clear, find, hiddenForUnknownGrade, initial, isChanged, isNarrowed, pageSize, setOrder, showMore)
 
 {-| Finding pieces in a list: a search, filters by genre, period, composer, and grade, and a choice of order.
 -}

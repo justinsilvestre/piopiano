@@ -81,7 +81,7 @@ collectionPage session model collection =
     in
     Html.main_ [ Attr.class "page page-collection" ]
         [ Html.header [ Attr.class "page-header" ]
-            [ Html.a [ Attr.class "button button-quiet", Attr.href "/" ] [ Html.text "← Library" ]
+            [ Html.a [ Attr.class "button button-quiet", Attr.href "/library" ] [ Html.text "← Library" ]
             , Html.div [ Attr.class "collection-heading" ]
                 [ Html.h1 [] [ Html.text collection.title ]
                 , Html.p [ Attr.class "collection-description" ] [ Html.text collection.description ]

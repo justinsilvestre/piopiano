@@ -1,4 +1,4 @@
-module Ui.Medal exposing (columns, onlyEarned, view)
+module Ui.Medal exposing (badge, columns, label, onlyEarned, view)
 
 {-| A Learn or Perform medal with its score, as in "Learn: 88%, Silver".
 Learn and Perform medals share a shape and differ only by the icon in their middle.
@@ -18,7 +18,7 @@ view mode score =
         earned =
             Maybe.andThen Score.medal score
     in
-    Html.span [ Attr.class "medal-score", Attr.attribute "role" "img", Attr.attribute "aria-label" (accessibleLabel mode score earned) ]
+    Html.span [ Attr.class "medal-score", Attr.attribute "role" "img", Attr.attribute "aria-label" (label mode score) ]
         [ badge mode earned
         , Html.span [ Attr.classList [ ( "medal-percent", True ), ( "medal-percent-none", score == Nothing ) ], Attr.attribute "aria-hidden" "true" ]
             [ Html.text (Maybe.map (.percent >> Score.percentLabel) score |> Maybe.withDefault "—") ]
@@ -60,8 +60,10 @@ onlyEarned scores =
         ]
 
 
-accessibleLabel : Mode -> Maybe Score -> Maybe Medal -> String
-accessibleLabel mode score earned =
+{-| The mode, the score, and the medal's name, as in "Learn: 88%, Silver", for screen readers.
+-}
+label : Mode -> Maybe Score -> String
+label mode score =
     Attempt.modeLabel mode
         ++ ": "
         ++ (case score of
@@ -69,7 +71,7 @@ accessibleLabel mode score earned =
                     "not yet scored"
 
                 Just value ->
-                    Score.percentLabel value.percent ++ (Maybe.map (\medal -> ", " ++ Score.medalLabel medal) earned |> Maybe.withDefault "")
+                    Score.percentLabel value.percent ++ (Score.medal value |> Maybe.map (\medal -> ", " ++ Score.medalLabel medal) |> Maybe.withDefault "")
            )
 
 
