@@ -1,4 +1,5 @@
 import path from "node:path";
+import { addPieces } from "./add-pieces";
 import { startMode } from "./piece-page";
 import { expect, type Page, test } from "./without-built-ins";
 
@@ -24,10 +25,7 @@ const clicks = (page: Page) =>
 
 async function learnWithMetronome(page: Page) {
   await page.addInitScript(countClicks);
-  await page.goto("/");
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Add your first piece" }).click();
-  await (await chooser).setFiles(fixture);
+  await addPieces(page, fixture);
   await page.getByRole("link", { name: /Little Study/ }).click();
   await page.getByRole("button", { name: "Metronome" }).click();
   await startMode(page, "Learn");
@@ -56,10 +54,7 @@ const COUNT_IN_CLICKS = 4;
 
 async function perform(page: Page, { metronome }: { metronome: boolean }) {
   await page.addInitScript(countClicks);
-  await page.goto("/");
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Add your first piece" }).click();
-  await (await chooser).setFiles(fixture);
+  await addPieces(page, fixture);
   await page.getByRole("link", { name: /Little Study/ }).click();
   if (metronome) await page.getByRole("button", { name: "Metronome" }).click();
   await startMode(page, "Perform");

@@ -1,4 +1,5 @@
 import path from "node:path";
+import { addPieces } from "./add-pieces";
 import { expect, type Page, test } from "./without-built-ins";
 
 const fixture = path.join(
@@ -42,10 +43,7 @@ const sightings = (page: Page) =>
 
 async function addPieceFromFile(page: Page) {
   await page.addInitScript(watchForPreparingDialog);
-  await page.goto("/");
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Add your first piece" }).click();
-  await (await chooser).setFiles(fixture);
+  await addPieces(page, fixture);
 }
 
 test.describe("preparing dialog after adding a piece from a file", () => {

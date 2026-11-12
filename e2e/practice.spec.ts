@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { addPieces } from "./add-pieces";
 import { openSectionDetails, openSectionMenu, startMode } from "./piece-page";
 import { expect, type Page, test } from "./without-built-ins";
 
@@ -22,10 +23,7 @@ async function addLittleStudy(page: Page) {
 }
 
 async function addPiece(page: Page, file: string, title: string) {
-  await page.goto("/");
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Add your first piece" }).click();
-  await (await chooser).setFiles(file);
+  await addPieces(page, file);
   // The piece's link appears together with the dialog that prepares it, so the dialog is waited out only once it has appeared.
   await expect(page.getByRole("link", { name: title })).toBeVisible();
   await expect(
@@ -149,10 +147,7 @@ test("striking a held chord again while the other hand goes on is not a wrong no
 });
 
 test("a wrong file is rejected with a message", async ({ page }) => {
-  await page.goto("/");
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Add your first piece" }).click();
-  await (await chooser).setFiles({
+  await addPieces(page, {
     name: "notes.xml",
     mimeType: "text/xml",
     buffer: Buffer.from("<html/>"),

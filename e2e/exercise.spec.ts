@@ -1,4 +1,5 @@
 import path from "node:path";
+import { addPieces } from "./add-pieces";
 import { expect, type Page, test } from "./without-built-ins";
 
 const fixtures = ["little-rondo", "little-study", "first-reading"].map((name) =>
@@ -6,10 +7,7 @@ const fixtures = ["little-rondo", "little-study", "first-reading"].map((name) =>
 );
 
 async function addFixtures(page: Page) {
-  await page.goto("/");
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Add your first piece" }).click();
-  await (await chooser).setFiles(fixtures);
+  await addPieces(page, fixtures);
   await expect(page.getByRole("link", { name: /Little Rondo/ })).toBeVisible();
   await expect.poll(() => storedAnalysisCount(page)).toBe(fixtures.length);
 }
@@ -40,9 +38,7 @@ test("a daily set read without striking a key records an exercise with no notes 
   page,
 }) => {
   await addFixtures(page);
-  await page
-    .getByRole("link", { name: "Start sight-reading training" })
-    .click();
+  await page.goto("/sight-reading");
   await page.getByRole("button", { name: /^Level 1\b/ }).click();
   await page.getByRole("button", { name: "Start", exact: true }).click();
 
@@ -80,9 +76,7 @@ test("a daily set read without striking a key records an exercise with no notes 
 
 test("the look phase confirms that the keyboard is heard", async ({ page }) => {
   await addFixtures(page);
-  await page
-    .getByRole("link", { name: "Start sight-reading training" })
-    .click();
+  await page.goto("/sight-reading");
   await page.getByRole("button", { name: /^Level 1\b/ }).click();
   await page.getByRole("button", { name: "Start", exact: true }).click();
 

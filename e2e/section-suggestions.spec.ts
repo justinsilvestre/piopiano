@@ -1,14 +1,12 @@
 import path from "node:path";
+import { addPieces } from "./add-pieces";
 import { openSectionMenu } from "./piece-page";
 import { expect, type Page, test } from "./without-built-ins";
 
 const fixtures = path.join(import.meta.dirname, "fixtures");
 
 async function openSuggestions(page: Page, file: string, title: RegExp) {
-  await page.goto("/");
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Add your first piece" }).click();
-  await (await chooser).setFiles(path.join(fixtures, file));
+  await addPieces(page, path.join(fixtures, file));
   await page.getByRole("link", { name: title }).click();
   await openSectionMenu(page);
   await page.getByRole("button", { name: "Suggest sections" }).click();

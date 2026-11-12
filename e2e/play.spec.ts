@@ -1,4 +1,5 @@
 import path from "node:path";
+import { addPieces } from "./add-pieces";
 import { openSectionDetails, startMode } from "./piece-page";
 import { expect, test } from "./without-built-ins";
 
@@ -11,10 +12,7 @@ const fixture = path.join(
 test("performing a piece without striking a key records a Perform attempt with no notes", async ({
   page,
 }) => {
-  await page.goto("/");
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Add your first piece" }).click();
-  await (await chooser).setFiles(fixture);
+  await addPieces(page, fixture);
   await page.getByRole("link", { name: /Little Study/ }).click();
   await expect(page.getByText("m. 1–3")).toBeVisible();
 

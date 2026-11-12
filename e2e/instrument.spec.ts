@@ -1,4 +1,5 @@
 import path from "node:path";
+import { addPieces } from "./add-pieces";
 import { startMode } from "./piece-page";
 import { expect, type Page, test } from "./without-built-ins";
 
@@ -97,7 +98,7 @@ test("the instrument menu closes on a click elsewhere", async ({ page }) => {
   await fakeMidi(page, ["Stage Piano"]);
   await page.goto("/");
   await page.locator(".instrument-status").click();
-  await page.getByRole("heading", { name: "Library" }).click();
+  await page.getByRole("heading", { name: "Welcome to Piopiano" }).click();
   await expect(page.locator(".instrument-menu")).toHaveCount(0);
 });
 
@@ -138,14 +139,15 @@ test("the notes the user plays while learning sound on the chosen MIDI output", 
   page,
 }) => {
   await fakeMidi(page, ["Stage Piano"]);
-  await page.goto("/");
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Add your first piece" }).click();
-  await (await chooser).setFiles(fixture);
+  await addPieces(page, fixture);
   await page.getByRole("link", { name: "Settings" }).click();
   await page.getByLabel("Sound output").selectOption("Stage Piano");
   await page.getByLabel("Sound the notes I play while practicing").check();
-  await page.getByRole("link", { name: "← Library" }).click();
+  await page.getByRole("link", { name: "← Home" }).click();
+  await page
+    .getByRole("navigation", { name: "Views" })
+    .getByRole("link", { name: "Library" })
+    .click();
   await page.getByRole("link", { name: /Little Study/ }).click();
   await startMode(page, "Learn");
   await page.evaluate(() => window.piopiano.noteOn(60));

@@ -1,4 +1,5 @@
 import path from "node:path";
+import { addPieces } from "./add-pieces";
 import { openSectionDetails } from "./piece-page";
 import { expect, test } from "./without-built-ins";
 
@@ -11,10 +12,7 @@ const fixture = path.join(
 test("dividing the whole piece creates a section for each part", async ({
   page,
 }) => {
-  await page.goto("/");
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Add your first piece" }).click();
-  await (await chooser).setFiles(fixture);
+  await addPieces(page, fixture);
   await page.getByRole("link", { name: /Chord Study/ }).click();
   await openSectionDetails(page, "Whole piece");
   await page.getByRole("button", { name: "Divide" }).click();
@@ -29,10 +27,7 @@ test("dividing the whole piece creates a section for each part", async ({
 test("tapping a measure outside the selected section offers to switch to a section that includes it", async ({
   page,
 }) => {
-  await page.goto("/");
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Add your first piece" }).click();
-  await (await chooser).setFiles(fixture);
+  await addPieces(page, fixture);
   await page.getByRole("link", { name: /Chord Study/ }).click();
   await openSectionDetails(page, "Whole piece");
   await page.getByRole("button", { name: "Divide" }).click();

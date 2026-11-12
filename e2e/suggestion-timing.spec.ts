@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { addPieces } from "./add-pieces";
 import { expect, test } from "./without-built-ins";
 
 /**
@@ -36,10 +37,7 @@ for (const { name, measureCount } of longestPieces) {
   test(`suggestions for ${name} (${measureCount} measures) appear within a second`, async ({
     page,
   }) => {
-    await page.goto("/");
-    const chooser = page.waitForEvent("filechooser");
-    await page.getByRole("button", { name: "Add your first piece" }).click();
-    await (await chooser).setFiles(path.join(folder, name, "score.musicxml"));
+    await addPieces(page, path.join(folder, name, "score.musicxml"));
     await page.locator('a[href^="/piece/"]').first().click();
     const sections = page.getByRole("button", { name: /Section/ });
     await expect(sections).toBeEnabled({ timeout: 60_000 });

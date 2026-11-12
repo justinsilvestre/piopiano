@@ -1,4 +1,5 @@
 import path from "node:path";
+import { addPieces } from "./add-pieces";
 import { openSectionMenu } from "./piece-page";
 import { expect, type Page, test } from "./without-built-ins";
 
@@ -13,10 +14,7 @@ function openingRow(page: Page) {
 }
 
 async function openChordStudy(page: Page) {
-  await page.goto("/");
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Add your first piece" }).click();
-  await (await chooser).setFiles(fixture);
+  await addPieces(page, fixture);
   await page.getByRole("link", { name: /Chord Study/ }).click();
 }
 

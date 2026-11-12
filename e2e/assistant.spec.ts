@@ -66,10 +66,15 @@ async function setUpAssistant(page: Page, fillNewPieces: boolean) {
     await page.getByLabel("Fill in details of new pieces").check();
 }
 
+/** Adds a piece after going from Settings to the Library within the app, so that the settings just made are kept. */
 async function addPiece(page: Page, file: string) {
-  await page.getByRole("link", { name: "← Library" }).click();
+  await page.getByRole("link", { name: "← Home" }).click();
+  await page
+    .getByRole("navigation", { name: "Views" })
+    .getByRole("link", { name: "Library" })
+    .click();
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Add your first piece" }).click();
+  await page.getByRole("button", { name: "Add pieces" }).click();
   await (await chooser).setFiles(file);
 }
 
@@ -96,18 +101,29 @@ test("a server that refuses the password is reported as such", async ({
   ).toBeVisible();
 });
 
-test("new pieces get the details the assistant found, marked with where they came from", async ({
+test("new pieces get the details the assistant found, with a note to review them", async ({
   page,
 }) => {
   await fakeServer(page, [filledReply]);
   await setUpAssistant(page, true);
   await addPiece(page, printedTitle);
   await expect(
-    page.getByText(
-      "Filled in by the assistant: composer, genre, and period from its knowledge of the work.",
-      { exact: false },
-    ),
+    page.getByText("Some details filled in by the assistant."),
   ).toBeVisible();
+});
+
+test("the details the assistant found are marked with where they came from", async ({
+  page,
+}) => {
+  await fakeServer(page, [filledReply]);
+  await setUpAssistant(page, true);
+  await addPiece(page, printedTitle);
+  await page.getByRole("button", { name: "Review" }).click();
+  await expect(
+    page
+      .getByRole("dialog", { name: "Edit details" })
+      .getByText("Filled in by the assistant from its knowledge of the work"),
+  ).toHaveCount(3);
 });
 
 test("the composer's full name replaces the short one from the file", async ({
@@ -117,10 +133,8 @@ test("the composer's full name replaces the short one from the file", async ({
   await setUpAssistant(page, true);
   await addPiece(page, printedTitle);
   await expect(
-    page.getByRole("link", {
-      name: /Peter Printed Composer.*Classical · Romantic/,
-    }),
-  ).toBeVisible();
+    page.getByRole("listitem").filter({ hasText: "Printed Prelude" }),
+  ).toContainText(/Peter Printed Composer.*Classical · Romantic/);
 });
 
 test("a failed request keeps the file's details and can be tried again", async ({
@@ -130,9 +144,7 @@ test("a failed request keeps the file's details and can be tried again", async (
   await setUpAssistant(page, true);
   await addPiece(page, printedTitle);
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(
-    page.getByRole("link", { name: /Peter Printed Composer/ }),
-  ).toBeVisible();
+  await expect(page.getByText(/Peter Printed Composer/)).toBeVisible();
 });
 
 test("the user can keep all the details the assistant proposes for a piece already in the library", async ({
@@ -143,13 +155,14 @@ test("the user can keep all the details the assistant proposes for a piece alrea
   ]);
   await setUpAssistant(page, false);
   await addPiece(page, littleStudy);
-  await page.getByRole("button", { name: "Edit details" }).click();
+  await page.getByRole("button", { name: "Actions for Little Study" }).click();
+  await page.getByRole("menuitem", { name: "Edit details" }).click();
   await page.getByRole("button", { name: "Ask the assistant" }).click();
   await page.getByRole("button", { name: "Use all suggestions" }).click();
   await page.getByRole("button", { name: "Save" }).click();
   await expect(
-    page.getByRole("link", { name: /Little Study.*Classical · Romantic/ }),
-  ).toBeVisible();
+    page.getByRole("listitem").filter({ hasText: "Little Study" }),
+  ).toContainText("Classical · Romantic");
 });
 
 test("while the assistant is off, the app does not contact its server", async ({
