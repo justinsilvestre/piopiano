@@ -153,7 +153,7 @@ performBreakdown model summary durationMs =
 note : Model -> String
 note model =
     if model.origin == Generated then
-        "Runs on scales and arpeggios here are not recorded."
+        "A run to the end with the hands it asks for lets the app offer it from memory."
 
     else if Piece.activeSectionId model == Nothing then
         "Save this range as a section to track progress on it."
