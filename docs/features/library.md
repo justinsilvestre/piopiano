@@ -21,6 +21,7 @@ A user,
 - when they choose to add pieces,
   - [ ] sees the file picker offer only MusicXML files.
 - when they pick one or more MusicXML files (`.musicxml`, `.xml`, or compressed `.mxl`),
+  - [ ] sees a dialog showing the progress of preparing the pieces, which names the piece being prepared and how many are left, and which stays until every piece is ready.
   - [x] sees each one appear in the library with the title and composer taken from the file.
   - [x] sees a note of how many pieces were added, which goes away when they leave the library.
   - [x] sees the file name used as the title when the file does not name the piece.
@@ -28,6 +29,8 @@ A user,
   - [x] sees an error naming the file, and the library is unchanged.
 - when they close and reopen the app,
   - [x] still sees every piece they added.
+- when they open the app for the first time after an update that changes how pieces are prepared,
+  - [ ] sees the same progress dialog while their pieces are prepared again, before they use the app.
 - when they open a built-in piece,
   - [x] can listen to it, learn it, perform it, divide it into sections, and see its progress, like any piece of their own.
   - [x] finds where the edition comes from and under what license in the popover about the piece, opened from its key, grade, or info mark.

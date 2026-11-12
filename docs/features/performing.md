@@ -13,8 +13,10 @@ A user,
   - [x] sees it marked as missed or wrong.
 - when the cursor passes a step at which they played nothing,
   - [x] sees that step's notes marked as missed.
-- when they turn on the metronome,
+- when they turn on the metronome, before or during a run,
   - [x] hears it click on each beat while they play, following the tempo and any changes of time signature.
+- when they turn off the metronome during a run,
+  - [x] hears the clicks stop, while the run goes on at the same tempo.
 - when they reach the end of the section,
   - [x] sees the attempt recorded with the tempo used.
   - [x] sees a summary leading with the run's Perform score and medal, followed by a small line with the share of notes played, the share in time, the wrong notes, the time taken, the hands, and the tempo (see [progress](progress.md)).
