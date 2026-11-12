@@ -237,6 +237,7 @@ type Msg
     | MetronomeToggled
     | MenuToggled Menu
     | MenuOpened Menu
+    | MenuLeft Menu
     | MenuClosed
     | DividePressed Section
     | DivisionFinished
@@ -631,6 +632,13 @@ respond session msg model =
 
         MenuOpened menu ->
             ( { model | openMenu = menu }, Cmd.none, [] )
+
+        MenuLeft menu ->
+            if model.openMenu == menu then
+                ( closeMenu model, Cmd.none, [] )
+
+            else
+                ( model, Cmd.none, [] )
 
         MenuClosed ->
             ( closeMenu model, Cmd.none, [] )

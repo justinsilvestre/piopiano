@@ -47,25 +47,22 @@ sectionControl session model =
             , Attr.disabled (not (isLoaded model.score))
             , Events.onClick (MenuToggled SectionMenu)
             ]
-            (Html.span [ Attr.class "section-bar-name" ] [ Html.text (currentName session model) ]
-                :: (case Piece.activeRange session model of
-                        Just ( start, end ) ->
-                            [ Html.span [ Attr.class "section-bar-range" ] [ Html.text (rangeLabel start end) ]
-                            , keyLabel model (Piece.activeKeySources session model)
-                            ]
+            [ Html.span [ Attr.class "section-bar-heading" ]
+                (Html.span [ Attr.class "section-bar-name" ] [ Html.text (currentName session model) ]
+                    :: (Piece.activeRange session model
+                            |> Maybe.map (\( start, end ) -> [ Html.span [ Attr.class "section-range" ] [ Html.text (rangeLabel start end) ] ])
+                            |> Maybe.withDefault []
+                       )
+                )
+            , Html.span [ Attr.class "outline-key" ] [ keyLabel model (Piece.activeKeySources session model) ]
+            , case ( model.temporaryRange, Piece.activeSectionId model ) of
+                ( Nothing, Just sectionId ) ->
+                    medals session model sectionId
 
-                        Nothing ->
-                            []
-                   )
-                ++ [ case ( model.temporaryRange, Piece.activeSectionId model ) of
-                        ( Nothing, Just sectionId ) ->
-                            medals session model sectionId
-
-                        _ ->
-                            Html.span [ Attr.class "tag" ] [ Html.text "Temporary" ]
-                   , Html.span [ Attr.attribute "aria-hidden" "true" ] [ Html.text "▾" ]
-                   ]
-            )
+                _ ->
+                    Html.span [ Attr.class "section-bar-temporary" ] [ Html.span [ Attr.class "tag" ] [ Html.text "Temporary" ] ]
+            , Html.span [ Attr.class "icon icon-chevron", Attr.attribute "aria-hidden" "true" ] []
+            ]
             :: temporaryActions model
             ++ [ if model.openMenu == SectionMenu then
                     menu session model
@@ -157,27 +154,50 @@ outlineList session model =
             Piece.outline session model |> Maybe.map SectionOutline.rows |> Maybe.withDefault []
     in
     Html.ul [ Attr.class "section-outline", Attr.attribute "aria-label" "Sections" ]
-        (List.indexedMap (\position row -> outlineRow session model (parentOf position rows) row) rows |> List.concat)
+        (List.indexedMap (\position row -> outlineRow session model (keyAbove model position rows) row) rows |> List.concat)
 
 
-{-| The section a row sits under: the nearest earlier row one level up.
+{-| The key of the nearest section above a row, in the outline's nesting, whose key is known, or else the piece's key.
 -}
-parentOf : Int -> List SectionOutline.Row -> Maybe Section
-parentOf position rows =
+keyAbove : Model -> Int -> List SectionOutline.Row -> Maybe Key
+keyAbove model position rows =
     case List.drop position rows |> List.head of
         Just row ->
             List.take position rows
-                |> List.filter (\earlier -> earlier.depth == row.depth - 1)
-                |> List.reverse
+                |> List.foldl
+                    (\earlier ancestors ->
+                        if earlier.depth < row.depth then
+                            earlier :: List.filter (\ancestor -> ancestor.depth < earlier.depth) ancestors
+
+                        else
+                            ancestors
+                    )
+                    []
+                |> List.filterMap (.section >> sectionKey model)
                 |> List.head
-                |> Maybe.map .section
+                |> orElse (Piece.pieceKey model)
 
         Nothing ->
             Nothing
 
 
-outlineRow : Session -> Model -> Maybe Section -> SectionOutline.Row -> List (Html Msg)
-outlineRow session model parent row =
+orElse : Maybe a -> Maybe a -> Maybe a
+orElse fallback value =
+    case value of
+        Just _ ->
+            value
+
+        Nothing ->
+            fallback
+
+
+sectionKey : Model -> Section -> Maybe Key
+sectionKey model section =
+    Piece.sectionKeySources model section |> (\( chosen, workedOut ) -> Key.shown chosen workedOut)
+
+
+outlineRow : Session -> Model -> Maybe Key -> SectionOutline.Row -> List (Html Msg)
+outlineRow session model above row =
     let
         section =
             row.section
@@ -210,7 +230,7 @@ outlineRow session model parent row =
             , Html.span [ Attr.class "section-range" ] [ Html.text (rangeLabel section.startMeasure section.endMeasure) ]
             ]
         , Html.span [ Attr.class "outline-key" ]
-            [ if isWhole || keyDiffers model parent section then
+            [ if isWhole || (sectionKey model section /= Nothing && sectionKey model section /= above) then
                 keyLabel model (Piece.sectionKeySources model section)
 
               else
@@ -247,15 +267,6 @@ handLine attempts hands =
 
     else
         Nothing
-
-
-keyDiffers : Model -> Maybe Section -> Section -> Bool
-keyDiffers model parent section =
-    let
-        keyOf given =
-            Piece.sectionKeySources model given |> (\( chosen, workedOut ) -> Key.shown chosen workedOut)
-    in
-    Maybe.map keyOf parent /= Just (keyOf section)
 
 
 sectionAttempts : Session -> Model -> String -> List Attempt

@@ -6,7 +6,6 @@ module Page.PieceHeader exposing (view)
 import Html exposing (Html)
 import Html.Attributes as Attr
 import Html.Events as Events
-import Library.Genre as Genre
 import Library.Piece exposing (Edition)
 import Page.Piece as Piece exposing (Menu(..), Model, Msg(..), Origin(..), ScoreState(..))
 import Page.PieceGradeLine as PieceGradeLine
@@ -57,7 +56,7 @@ backLink origin =
             Html.a [ Attr.class "button button-quiet piece-header-back", Attr.href "/scales" ] [ Html.text "‹ Scales" ]
 
 
-{-| The collection a built-in piece belongs to, linking to it, and the piece's genre.
+{-| The composer, and the collection a built-in piece belongs to, linking to it.
 -}
 collectionLink : Session -> Model -> List (Html Msg)
 collectionLink session model =
@@ -67,10 +66,14 @@ collectionLink session model =
                 |> List.head
                 |> Maybe.map (\found -> Html.a [ Attr.href ("/collection/" ++ found.id) ] [ Html.text found.title ])
 
-        genre =
-            Maybe.map (Genre.label >> Html.text) model.piece.genre
+        composer =
+            if String.isEmpty model.piece.composer then
+                Nothing
+
+            else
+                Just (Html.span [ Attr.class "piece-composer" ] [ Html.text model.piece.composer ])
     in
-    case List.filterMap identity [ collection, genre ] of
+    case List.filterMap identity [ composer, collection ] of
         [] ->
             []
 
@@ -78,7 +81,7 @@ collectionLink session model =
             [ Html.span [ Attr.class "piece-collection" ] (List.intersperse (Html.text " · ") parts) ]
 
 
-{-| The composer, key and grade. Hovering over or tapping the key, the grade or the info mark opens one popover about both, which also says where a built-in piece's edition comes from.
+{-| The key and grade. Hovering over or tapping the key, the grade or the info mark opens one popover about both, which also says where a built-in piece's edition comes from.
 -}
 byline : Session -> Model -> Html Msg
 byline session model =
@@ -86,14 +89,10 @@ byline session model =
         [ Attr.class "piece-byline"
         , Attr.id (Piece.menuElementId FactsMenu)
         , Pointer.onMouseEnter (MenuOpened FactsMenu)
+        , Pointer.onMouseLeave (MenuLeft FactsMenu)
         ]
         (List.filterMap identity
-            [ if String.isEmpty model.piece.composer then
-                Nothing
-
-              else
-                Just (Html.span [ Attr.class "piece-byline-item piece-composer" ] [ Html.text model.piece.composer ])
-            , KeyLabel.keyName model.piece.chosenKey (PieceKeys.ofPiece model.keys)
+            [ KeyLabel.keyName model.piece.chosenKey (PieceKeys.ofPiece model.keys)
                 |> Maybe.map (\name -> Html.span [ Attr.class "piece-byline-item" ] [ factButton model "piece-fact piece-key" (name ++ chosenMark model) ])
             , PieceGradeLine.label session model.piece.id
                 |> Maybe.map (\grade -> Html.span [ Attr.class "piece-byline-item piece-fact piece-grade" ] [ factButton model "piece-fact-value" grade ])
@@ -143,7 +142,7 @@ keyLine model =
                     [ KeyPicker.view "Key of the piece" (PieceKeys.ofPiece model.keys) model.piece.chosenKey PieceKeyChosen ]
 
                 else
-                    [ Html.button [ Attr.class "button button-small", Events.onClick KeyPickerOpened ] [ Html.text "Change key" ] ]
+                    [ Html.button [ Attr.class "button button-small", Events.onClick KeyPickerOpened ] [ Html.text "Assign different key" ] ]
                )
         )
 

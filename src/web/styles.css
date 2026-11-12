@@ -13,7 +13,6 @@
   --color-correct: #2e8b57;
   --color-wrong: #d13c3c;
   --color-missed: #b07a00;
-  --color-score-bg: #ffffff;
   --color-dim: rgba(247, 245, 240, 0.6);
   --radius: 8px;
   --touch: 44px;
@@ -33,7 +32,6 @@
     --color-accent: #e8884a;
     --color-danger: #f0665a;
     --color-success: #6cc792;
-    --color-score-bg: #f3f1ec;
     --color-dim: rgba(21, 22, 26, 0.55);
     color-scheme: dark;
   }
@@ -51,7 +49,6 @@
   --color-accent: #e8884a;
   --color-danger: #f0665a;
   --color-success: #6cc792;
-  --color-score-bg: #f3f1ec;
   --color-dim: rgba(21, 22, 26, 0.55);
   color-scheme: dark;
 }
@@ -68,7 +65,6 @@
   --color-accent: #c2571a;
   --color-danger: #b42318;
   --color-success: #23704a;
-  --color-score-bg: #ffffff;
   --color-dim: rgba(247, 245, 240, 0.6);
   color-scheme: light;
 }
@@ -560,6 +556,7 @@ label.checkbox {
 }
 
 .medal-none {
+  border-width: 1px;
   border-style: dashed;
 }
 
@@ -716,10 +713,17 @@ label.checkbox {
   position: relative;
 }
 
+/* The score is always drawn on white, so everything on it keeps the light theme's colors. */
 score-sheet {
+  --color-text: #1f1d1a;
+  --color-primary: #2f6fcf;
+  --color-primary-soft: #b4cdf3;
+  --color-primary-text: #ffffff;
+  --color-accent: #c2571a;
+  --color-dim: rgba(247, 245, 240, 0.6);
   display: block;
   position: relative;
-  background: var(--color-score-bg);
+  background: #ffffff;
   border-radius: var(--radius);
   border: 1px solid var(--color-border);
   overflow: hidden;
@@ -1476,7 +1480,7 @@ a.pattern-chip {
 .piece-header {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px 16px;
 }
 
@@ -1503,7 +1507,7 @@ a.pattern-chip {
 
 .piece-byline {
   position: relative;
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
@@ -1526,11 +1530,6 @@ a.pattern-chip {
   color: inherit;
   font: inherit;
   cursor: pointer;
-}
-
-.piece-fact-button:hover {
-  color: var(--color-text);
-  text-decoration: underline dotted;
 }
 
 .piece-facts-info {
@@ -1671,29 +1670,47 @@ a.pattern-chip {
 }
 
 .section-bar-button {
-  display: flex;
+  display: grid;
   flex: 1;
-  flex-wrap: wrap;
+  grid-template-columns: minmax(0, 1fr) 7rem 4.5rem 4.5rem 2rem;
   align-items: center;
-  gap: 4px 10px;
+  gap: 8px;
   min-height: var(--touch);
-  max-width: 100%;
-  padding: 4px 12px;
+  padding: 4px 8px 4px 20px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
+  text-align: left;
   cursor: pointer;
+}
+
+/* The medals take the outline's two medal columns. */
+.section-bar-button .medals,
+.section-bar-temporary {
+  display: contents;
+}
+
+.section-bar-temporary .tag {
+  grid-column: span 2;
+  justify-self: start;
+}
+
+.section-bar-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+}
+
+.section-bar-button .icon-chevron {
+  justify-self: center;
 }
 
 .section-bar-name {
   font-weight: 600;
-}
-
-.section-bar-range {
-  color: var(--color-muted);
-  font-size: 0.9rem;
 }
 
 .button-small-quiet {
@@ -1955,11 +1972,6 @@ a.pattern-chip {
   padding: 0 14px;
 }
 
-.dock-mode-caret {
-  font-size: 0.7rem;
-  opacity: 0.8;
-}
-
 .mode-menu {
   width: 16rem;
 }
@@ -2096,17 +2108,17 @@ a.pattern-chip {
   background: currentColor;
 }
 
-/* An open book. */
+/* A graduation cap. */
 .medal-icon-learn {
   mask:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 4c4 0 7 1 9 3v14c-2-2-5-3-9-3zM22 4c-4 0-7 1-9 3v14c2-2 5-3 9-3z'/%3E%3C/svg%3E")
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3 1 9l11 6 9-4.9V17h2V9z'/%3E%3Cpath d='M5 13.2V17c0 1.7 3.1 3 7 3s7-1.3 7-3v-3.8l-7 3.8z'/%3E%3C/svg%3E")
     center / contain no-repeat;
 }
 
-/* A stage with its curtains drawn back. */
+/* A five-pointed star. */
 .medal-icon-perform {
   mask:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 2h20v3H2zM3 5h6c0 6-1 11-3 16H3zM21 5h-6c0 6 1 11 3 16h3z'/%3E%3C/svg%3E")
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z'/%3E%3C/svg%3E")
     center / contain no-repeat;
 }
 
@@ -2114,11 +2126,22 @@ a.pattern-chip {
   color: var(--color-border);
 }
 
-.section-bar-button .medals {
-  margin-left: auto;
+/* A chevron pointing down, for buttons that open a menu. */
+.icon-chevron {
+  width: 14px;
+  height: 14px;
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
 }
 
-.section-bar-button {
-  justify-content: flex-start;
-  gap: 4px 14px;
+@media (max-width: 600px) {
+  .section-bar-button {
+    grid-template-columns: minmax(0, 1fr) auto 4.5rem 4.5rem 2rem;
+  }
+}
+
+.piece-header > .medals {
+  align-items: center;
+  min-height: var(--touch);
 }

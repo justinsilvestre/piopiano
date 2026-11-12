@@ -74,7 +74,7 @@ modeControl model =
             , Attr.attribute "aria-label" ("Mode: " ++ Piece.modeLabel model.mode)
             , Events.onClick (MenuToggled ModeMenu)
             ]
-            [ Html.text (Piece.modeLabel model.mode), Html.span [ Attr.class "dock-mode-caret", Attr.attribute "aria-hidden" "true" ] [ Html.text "▾" ] ]
+            [ Html.text (Piece.modeLabel model.mode), Html.span [ Attr.class "icon icon-chevron", Attr.attribute "aria-hidden" "true" ] [] ]
         , if model.openMenu == ModeMenu then
             Html.div [ Attr.class "popover popover-up mode-menu", Attr.attribute "role" "menu" ]
                 (List.map (modeOption model.mode) [ ( Listen, "the app plays the section" ), ( Learn, "waits for the right notes" ), ( Perform, "steady tempo, scored" ) ])

@@ -40,7 +40,7 @@ test("a choice of no key for the piece is shown as the user's choice", async ({
 }) => {
   await openChordStudy(page);
   await page.getByRole("button", { name: "About this piece" }).click();
-  await page.getByRole("button", { name: "Change key" }).click();
+  await page.getByRole("button", { name: "Assign different key" }).click();
   await page
     .getByRole("combobox", { name: "Key of the piece" })
     .selectOption("No key");

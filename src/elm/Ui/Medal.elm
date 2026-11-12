@@ -64,7 +64,7 @@ tierClass earned =
             "perfect"
 
 
-{-| An open book for Learn and a stage curtain for Perform.
+{-| A graduation cap for Learn and a star for Perform.
 -}
 icon : Mode -> Html msg
 icon mode =
