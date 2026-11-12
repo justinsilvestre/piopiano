@@ -1,4 +1,4 @@
-module Page.ExerciseView exposing (inputCheckText, view)
+module Page.ExerciseView exposing (inputCheckText, keyText, view)
 
 {-| The exercise screen: a one-line header, the phase's controls, the excerpt's notation, and the result.
 -}
@@ -14,8 +14,9 @@ import Page.PiecePlay as PiecePlay
 import Page.SightReadingSummary as Summary
 import Play.Engine as Engine
 import Score.Key as Key
+import Score.KeyFinding as KeyFinding
 import Score.KeySignature exposing (Mode(..))
-import Score.Step as Step
+import Score.Step as Step exposing (Step)
 import Session exposing (Session)
 import SightReading.ExerciseAttempt as Attempt exposing (PatternResult)
 import SightReading.Level as Level
@@ -101,19 +102,34 @@ headerParts : Model -> Run -> List String
 headerParts model run =
     let
         written =
-            case run.steps of
-                first :: _ ->
-                    [ Key.name (Key.fromSignature (Maybe.withDefault Major first.keySignature.mode) first.keySignature.fifths)
-                    , String.fromInt first.timeSignature.beats ++ "/" ++ String.fromInt first.timeSignature.beatType
-                    ]
-
-                [] ->
-                    []
+            List.filterMap identity
+                [ keyText run.steps
+                , List.head run.steps |> Maybe.map (\first -> String.fromInt first.timeSignature.beats ++ "/" ++ String.fromInt first.timeSignature.beatType)
+                ]
     in
     (String.fromInt model.position ++ " of " ++ String.fromInt model.total)
         :: roleText run
         :: written
         ++ [ "♩ = " ++ String.fromInt run.exercise.tempoBpm ]
+
+
+{-| The key an excerpt is written in: its opening key signature, read in the mode the score states, or else in the mode of the key found from its notes.
+A key signature stands for a major key and its relative minor, so naming it by the signature alone would call a D minor excerpt F major.
+-}
+keyText : List Step -> Maybe String
+keyText steps =
+    List.head steps
+        |> Maybe.map (\first -> Key.name (Key.fromSignature (modeOf first steps) first.keySignature.fifths))
+
+
+modeOf : Step -> List Step -> Mode
+modeOf first steps =
+    case first.keySignature.mode of
+        Just written ->
+            written
+
+        Nothing ->
+            KeyFinding.ofSteps steps |> Maybe.map .mode |> Maybe.withDefault Major
 
 
 roleText : Run -> String
