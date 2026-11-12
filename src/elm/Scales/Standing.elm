@@ -1,9 +1,12 @@
 module Scales.Standing exposing (Standing(..), checkVerdict, isCheckUnlocked, nextToIntroduce, standing)
 
 {-| How well the user plays each scale and arpeggio from memory, worked out from recorded attempts by the same rule as sight-reading's standing, counting only the notes score.
-Attempts of the `Again` kind do not count. Items are named by their ids.
+Only the best attempt of each item on each local calendar day counts, so a day counts once however often the item was played.
+Attempts played again after the score was shown and runs from the score do not count. Items are named by their ids.
 -}
 
+import Calendar exposing (dayKey)
+import Dict
 import Scales.Attempt exposing (Attempt, Kind(..))
 import Scales.Item as Item exposing (Item)
 import Time
@@ -41,12 +44,12 @@ type Standing
 
 
 {-| An item is coming up until it has been played from memory.
-It is played well when at least three of its last five such attempts, including the most recent one, got 90% of its notes right.
+It is played well when on at least three of the last five days it was played, including the latest one, its best attempt got 90% of its notes right.
 Otherwise it is being worked on.
 -}
-standing : String -> List Attempt -> Standing
-standing itemId attempts =
-    case List.map .notes (List.take recentWindow (countedAttempts itemId attempts)) of
+standing : Time.Zone -> String -> List Attempt -> Standing
+standing zone itemId attempts =
+    case List.take recentWindow (bestNotesByDay zone (countedAttempts itemId attempts)) of
         [] ->
             ComingUp
 
@@ -60,10 +63,10 @@ standing itemId attempts =
 
 {-| The first of the level's items, in order, that is still coming up, if fewer than two items are being worked on.
 -}
-nextToIntroduce : List Item -> List Attempt -> Maybe Item
-nextToIntroduce items attempts =
-    if List.length (withStanding BeingWorkedOn items attempts) < mostWorkedOnAtOnce then
-        List.head (withStanding ComingUp items attempts)
+nextToIntroduce : Time.Zone -> List Item -> List Attempt -> Maybe Item
+nextToIntroduce zone items attempts =
+    if List.length (withStanding zone BeingWorkedOn items attempts) < mostWorkedOnAtOnce then
+        List.head (withStanding zone ComingUp items attempts)
 
     else
         Nothing
@@ -71,9 +74,9 @@ nextToIntroduce items attempts =
 
 {-| Whether every item of the level is played well.
 -}
-isCheckUnlocked : List Item -> List Attempt -> Bool
-isCheckUnlocked items attempts =
-    not (List.isEmpty items) && List.length (withStanding PlayedWell items attempts) == List.length items
+isCheckUnlocked : Time.Zone -> List Item -> List Attempt -> Bool
+isCheckUnlocked zone items attempts =
+    not (List.isEmpty items) && List.length (withStanding zone PlayedWell items attempts) == List.length items
 
 
 {-| Whether a level check's attempts pass, and the sorted ids of the items that fell short.
@@ -96,27 +99,49 @@ checkVerdict attempts =
     }
 
 
-withStanding : Standing -> List Item -> List Attempt -> List Item
-withStanding wanted items attempts =
-    List.filter (\item -> standing (Item.id item) attempts == wanted) items
+withStanding : Time.Zone -> Standing -> List Item -> List Attempt -> List Item
+withStanding zone wanted items attempts =
+    List.filter (\item -> standing zone (Item.id item) attempts == wanted) items
 
 
-{-| The attempts of the item that count, most recent first.
+{-| The attempts of the item that count.
 This is the one place that decides which kinds of attempt count.
 -}
 countedAttempts : String -> List Attempt -> List Attempt
 countedAttempts itemId attempts =
-    attempts
-        |> List.filter (\attempt -> attempt.itemId == itemId && isCounted attempt)
-        |> List.sortBy (\attempt -> negate (Time.posixToMillis attempt.startedAt))
+    List.filter (\attempt -> attempt.itemId == itemId && isCounted attempt) attempts
 
 
 isCounted : Attempt -> Bool
 isCounted attempt =
-    attempt.kind == Daily || attempt.kind == LevelCheck
+    case attempt.kind of
+        Daily ->
+            True
+
+        LevelCheck ->
+            True
+
+        Practice ->
+            True
+
+        Again ->
+            False
+
+        FromScore ->
+            False
 
 
-{-| Takes the notes scores of the recent attempts, most recent first.
+{-| The best notes score of each local day with attempts, most recent day first.
+-}
+bestNotesByDay : Time.Zone -> List Attempt -> List Float
+bestNotesByDay zone attempts =
+    attempts
+        |> List.foldl (\attempt -> Dict.update (dayKey zone attempt.startedAt) (Just << max attempt.notes << Maybe.withDefault 0)) Dict.empty
+        |> Dict.values
+        |> List.reverse
+
+
+{-| Takes the notes scores of the recent days, most recent first.
 -}
 isPlayedWell : List Float -> Bool
 isPlayedWell recentNotes =

@@ -9,6 +9,7 @@ import Scales.Item as Item exposing (Item)
 import Scales.Requirements as Requirements
 import Scales.Standing as Standing exposing (Standing(..))
 import Test exposing (Test, describe, test)
+import Time
 
 
 itemId : String
@@ -16,16 +17,38 @@ itemId =
     Item.id scaleC
 
 
-{-| Attempts of the given kind at the C scale with the given notes scores, oldest first.
+dayMillis : Int
+dayMillis =
+    24 * 60 * 60 * 1000
+
+
+hourMillis : Int
+hourMillis =
+    60 * 60 * 1000
+
+
+{-| Attempts of the given kind at the C scale with the given notes scores, one a day at noon, oldest first.
 -}
 history : Attempt.Kind -> List Float -> List Attempt
 history kind scores =
-    List.indexedMap (\index notes -> attempt kind scaleC ((index + 1) * 1000) notes) scores
+    List.indexedMap (\index notes -> attempt kind scaleC (onDay (index + 1)) notes) scores
+
+
+onDay : Int -> Int
+onDay day =
+    day * dayMillis + 12 * hourMillis
 
 
 standingAfter : List Float -> Standing
 standingAfter scores =
-    Standing.standing itemId (history Attempt.Daily scores)
+    Standing.standing Time.utc itemId (history Attempt.Daily scores)
+
+
+{-| A poor run followed by a good one at the C scale, on each of the given days.
+-}
+poorThenGoodOn : List Int -> List Attempt
+poorThenGoodOn days =
+    List.concatMap (\day -> [ attempt Attempt.Daily scaleC (onDay day) 0.5, attempt Attempt.Daily scaleC (onDay day + hourMillis) 0.95 ]) days
 
 
 suite : Test
@@ -55,39 +78,64 @@ suite =
             , test "forgets attempts older than the last five" <|
                 \_ -> standingAfter [ 0.95, 0.95, 0.5, 0.5, 0.5, 0.95 ] |> Expect.equal BeingWorkedOn
             , test "counts level-check attempts" <|
-                \_ -> Standing.standing itemId (history Attempt.LevelCheck [ 0.95, 0.95, 0.95 ]) |> Expect.equal PlayedWell
+                \_ -> Standing.standing Time.utc itemId (history Attempt.LevelCheck [ 0.95, 0.95, 0.95 ]) |> Expect.equal PlayedWell
             , test "ignores attempts played again after the score was shown" <|
-                \_ -> Standing.standing itemId (history Attempt.Again [ 0.95, 0.95, 0.95 ]) |> Expect.equal ComingUp
+                \_ -> Standing.standing Time.utc itemId (history Attempt.Again [ 0.95, 0.95, 0.95 ]) |> Expect.equal ComingUp
             , test "is not changed by a poor attempt played again" <|
                 \_ ->
-                    Standing.standing itemId (history Attempt.Daily [ 0.95, 0.95, 0.95 ] ++ [ attempt Attempt.Again scaleC 9000 0.1 ])
+                    Standing.standing Time.utc itemId (history Attempt.Daily [ 0.95, 0.95, 0.95 ] ++ [ attempt Attempt.Again scaleC (onDay 9) 0.1 ])
                         |> Expect.equal PlayedWell
+            , test "counts attempts from practice sittings" <|
+                \_ -> Standing.standing Time.utc itemId (history Attempt.Practice [ 0.95, 0.95, 0.95 ]) |> Expect.equal PlayedWell
+            , test "ignores runs from the score" <|
+                \_ -> Standing.standing Time.utc itemId (history Attempt.FromScore [ 0.95, 0.95, 0.95 ]) |> Expect.equal ComingUp
             , test "ignores attempts of other items" <|
-                \_ -> Standing.standing (Item.id scaleD) (history Attempt.Daily [ 0.95, 0.95, 0.95 ]) |> Expect.equal ComingUp
+                \_ -> Standing.standing Time.utc (Item.id scaleD) (history Attempt.Daily [ 0.95, 0.95, 0.95 ]) |> Expect.equal ComingUp
             , test "does not depend on the order the attempts are listed in" <|
-                \_ -> Standing.standing itemId (List.reverse (history Attempt.Daily [ 0.95, 0.95, 0.95, 0.5 ])) |> Expect.equal BeingWorkedOn
+                \_ -> Standing.standing Time.utc itemId (List.reverse (history Attempt.Daily [ 0.95, 0.95, 0.95, 0.5 ])) |> Expect.equal BeingWorkedOn
+            , describe "when an item is played several times a day"
+                [ test "is being worked on after three good attempts on one day" <|
+                    \_ ->
+                        Standing.standing Time.utc itemId (List.map (\hour -> attempt Attempt.Daily scaleC (onDay 1 + hour * hourMillis) 0.95) [ 0, 1, 2 ])
+                            |> Expect.equal BeingWorkedOn
+                , test "counts the best attempt of each day" <|
+                    \_ -> Standing.standing Time.utc itemId (poorThenGoodOn [ 1, 2, 3 ]) |> Expect.equal PlayedWell
+                , test "counts the best attempt of the latest day, though a poorer one came after it" <|
+                    \_ ->
+                        Standing.standing Time.utc itemId (poorThenGoodOn [ 1, 2, 3 ] ++ [ attempt Attempt.Daily scaleC (onDay 3 + 2 * hourMillis) 0.5 ])
+                            |> Expect.equal PlayedWell
+                , test "groups attempts by the local calendar day" <|
+                    \_ ->
+                        Standing.standing (Time.customZone 120 [])
+                            itemId
+                            [ attempt Attempt.Daily scaleC (2 * dayMillis - hourMillis) 0.95
+                            , attempt Attempt.Daily scaleC (2 * dayMillis + hourMillis) 0.95
+                            , attempt Attempt.Daily scaleC (onDay 3) 0.95
+                            ]
+                            |> Expect.equal BeingWorkedOn
+                ]
             ]
         , describe "nextToIntroduce"
             [ test "is the first coming-up item when none is being worked on" <|
-                \_ -> Standing.nextToIntroduce [ scaleC, scaleD ] [] |> Expect.equal (Just scaleC)
+                \_ -> Standing.nextToIntroduce Time.utc [ scaleC, scaleD ] [] |> Expect.equal (Just scaleC)
             , test "skips items already played" <|
-                \_ -> Standing.nextToIntroduce [ scaleC, scaleD ] (history Attempt.Daily [ 0.5 ]) |> Expect.equal (Just scaleD)
+                \_ -> Standing.nextToIntroduce Time.utc [ scaleC, scaleD ] (history Attempt.Daily [ 0.5 ]) |> Expect.equal (Just scaleD)
             , test "is still given when one item is being worked on" <|
-                \_ -> Standing.nextToIntroduce [ scaleC, scaleD, scaleE ] (history Attempt.Daily [ 0.5 ]) |> Expect.equal (Just scaleD)
+                \_ -> Standing.nextToIntroduce Time.utc [ scaleC, scaleD, scaleE ] (history Attempt.Daily [ 0.5 ]) |> Expect.equal (Just scaleD)
             , test "is nothing when two items are being worked on" <|
                 \_ ->
-                    Standing.nextToIntroduce [ scaleC, scaleD, scaleE ] (history Attempt.Daily [ 0.5 ] ++ [ attempt Attempt.Daily scaleD 5000 0.5 ])
+                    Standing.nextToIntroduce Time.utc [ scaleC, scaleD, scaleE ] (history Attempt.Daily [ 0.5 ] ++ [ attempt Attempt.Daily scaleD (onDay 5) 0.5 ])
                         |> Expect.equal Nothing
             , test "is nothing when no item is coming up" <|
-                \_ -> Standing.nextToIntroduce [ scaleC ] (history Attempt.Daily [ 0.5 ]) |> Expect.equal Nothing
+                \_ -> Standing.nextToIntroduce Time.utc [ scaleC ] (history Attempt.Daily [ 0.5 ]) |> Expect.equal Nothing
             ]
         , describe "isCheckUnlocked"
             [ test "is true when every item is played well" <|
-                \_ -> Standing.isCheckUnlocked [ scaleC ] (history Attempt.Daily [ 0.95, 0.95, 0.95 ]) |> Expect.equal True
+                \_ -> Standing.isCheckUnlocked Time.utc [ scaleC ] (history Attempt.Daily [ 0.95, 0.95, 0.95 ]) |> Expect.equal True
             , test "is false when one item is not yet played well" <|
-                \_ -> Standing.isCheckUnlocked [ scaleC, scaleD ] (history Attempt.Daily [ 0.95, 0.95, 0.95 ]) |> Expect.equal False
+                \_ -> Standing.isCheckUnlocked Time.utc [ scaleC, scaleD ] (history Attempt.Daily [ 0.95, 0.95, 0.95 ]) |> Expect.equal False
             , test "is false when the level has no items" <|
-                \_ -> Standing.isCheckUnlocked [] [] |> Expect.equal False
+                \_ -> Standing.isCheckUnlocked Time.utc [] [] |> Expect.equal False
             ]
         , describe "checkVerdict"
             [ test "passes at 85% notes and 85% timing on average" <|

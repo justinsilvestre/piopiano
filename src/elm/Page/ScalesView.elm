@@ -113,7 +113,7 @@ itemChip : Session -> Item -> Html Msg
 itemChip session item =
     let
         itemStanding =
-            Standing.standing (Item.id item) session.data.scaleAttempts
+            Standing.standing session.zone (Item.id item) session.data.scaleAttempts
     in
     Html.a
         [ Attr.class ("pattern-chip " ++ standingClass itemStanding)
@@ -174,7 +174,7 @@ levelCheck : Session -> Scales -> Html Msg
 levelCheck session scales =
     Html.section [ Attr.class "settings-group" ]
         (Html.h2 [] [ Html.text "Level check" ]
-            :: (if Standing.isCheckUnlocked (Requirements.forLevel scales.level) session.data.scaleAttempts then
+            :: (if Standing.isCheckUnlocked session.zone (Requirements.forLevel scales.level) session.data.scaleAttempts then
                     [ Html.p [] [ Html.text "You play one example of each kind of scale and arpeggio of your level from memory, one after another. If you play them all well, you move up a level." ]
                     , Html.a [ Attr.class "button button-primary", Attr.href (Route.toPath (ScalesExerciseRoute LevelCheck)) ] [ Html.text "Take the level check" ]
                     ]

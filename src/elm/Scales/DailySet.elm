@@ -27,10 +27,10 @@ forItems zone now dailyGoal items allAttempts =
             List.filter (\attempt -> dayKey zone attempt.startedAt < dayKey zone now) allAttempts
 
         beingWorkedOn =
-            List.filter (\item -> Standing.standing (Item.id item) attempts == BeingWorkedOn) items
+            List.filter (\item -> Standing.standing zone (Item.id item) attempts == BeingWorkedOn) items
 
         introduced =
-            Standing.nextToIntroduce items attempts |> Maybe.map List.singleton |> Maybe.withDefault []
+            Standing.nextToIntroduce zone items attempts |> Maybe.map List.singleton |> Maybe.withDefault []
     in
     (beingWorkedOn ++ introduced ++ leastRecentlyPlayed attempts items)
         |> uniqueItems
