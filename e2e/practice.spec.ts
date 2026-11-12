@@ -26,7 +26,11 @@ async function addPiece(page: Page, file: string, title: string) {
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Add your first piece" }).click();
   await (await chooser).setFiles(file);
-  await expect(page.getByText(title)).toBeVisible();
+  // The piece's link appears together with the dialog that prepares it, so the dialog is waited out only once it has appeared.
+  await expect(page.getByRole("link", { name: title })).toBeVisible();
+  await expect(
+    page.getByRole("dialog", { name: "Preparing your pieces" }),
+  ).toHaveCount(0);
 }
 
 /** The number of stored pieces, so that a test can wait for a piece to be saved before reloading. */
