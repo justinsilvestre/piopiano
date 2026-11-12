@@ -6,6 +6,7 @@ module Library.Sort exposing (Credit(..), Group, Lookups, Sort(..), all, collect
 import Dict exposing (Dict)
 import Library.Collection as Collection exposing (Collection)
 import Library.Composer as Composer
+import Library.Genre as Genre exposing (Genre)
 import Library.Piece as Piece exposing (Piece)
 import Progress.Attempt exposing (Mode(..))
 import Progress.PieceProgress exposing (PieceProgress)
@@ -73,6 +74,7 @@ lookups collectionList grades progress library =
 
 
 {-| A collection with its matching pieces. `total` counts the collection's pieces that are present, matching or not, and `practiced` the matching pieces with progress.
+`genres` are the genres of the present pieces, the most common first.
 -}
 type alias Group =
     { collection : Collection
@@ -80,6 +82,7 @@ type alias Group =
     , total : Int
     , practiced : Int
     , sharedCredit : Maybe Credit
+    , genres : List Genre
     }
 
 
@@ -162,6 +165,7 @@ toGroup lookupsUsed collection sorted =
     , total = List.length present
     , practiced = List.length (List.filter (\piece -> Dict.member piece.id lookupsUsed.progress) sorted)
     , sharedCredit = sharedCredit present
+    , genres = Genre.mostCommonFirst (List.filterMap .genre present)
     }
 
 

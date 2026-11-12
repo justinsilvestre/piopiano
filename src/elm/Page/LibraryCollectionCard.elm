@@ -1,14 +1,15 @@
-module Page.LibraryCollectionCard exposing (Tally, gradeRange, moreText, practicedBar, progressText, view)
+module Page.LibraryCollectionCard exposing (Tally, genresText, gradeRange, moreText, practicedBar, progressText, view)
 
-{-| A collection in the library's list: its heading with grade range and progress, its description, and a preview of its first matching pieces in the current sort.
+{-| A collection in the library's list: its heading with genres, grade range, and progress, its description, and a preview of its first matching pieces in the current sort.
 -}
 
 import Dict
 import Html exposing (Html)
 import Html.Attributes as Attr
 import Library.Facets as Facets
-import Library.Piece exposing (Piece)
+import Library.Genre as Genre exposing (Genre)
 import Library.Sort exposing (Credit(..), Group)
+import Page.LibraryPiecePreview as PiecePreview
 import Page.LibraryPieceRow as PieceRow
 import Route exposing (LibraryQuery, ListView(..), Route(..))
 import SightReading.PieceGrade as PieceGrade
@@ -49,7 +50,7 @@ view found query group =
                 , credit group.sharedCredit
                 ]
             , Html.span [ Attr.class "collection-card-progress" ]
-                [ Html.text (String.join " · " (List.filterMap identity [ gradeText, Just (progressText narrowed tally) ]))
+                [ Html.text (String.join " · " (List.filterMap identity [ genresText group.genres, gradeText, Just (progressText narrowed tally) ]))
                 , practicedBar narrowed tally
                 ]
             ]
@@ -58,8 +59,8 @@ view found query group =
 
           else
             Html.p [ Attr.class "collection-card-description" ] [ Html.text group.collection.description ]
-        , Html.ul [ Attr.class "piece-rows", Attr.attribute "aria-label" ("Pieces in " ++ group.collection.title) ]
-            (List.map (preview found group) (List.take previewCount group.pieces))
+        , Html.ul [ Attr.class "piece-previews", Attr.attribute "aria-label" ("Pieces in " ++ group.collection.title) ]
+            (List.map (PiecePreview.view found (group.sharedCredit == Nothing)) (List.take previewCount group.pieces))
         , Html.a [ Attr.class "collection-card-more", Attr.href link ]
             [ Html.text (moreText narrowed tally (min previewCount tally.matching)) ]
         ]
@@ -78,24 +79,15 @@ credit shared =
             Html.text ""
 
 
-preview : PieceRow.Context -> Group -> Piece -> Html msg
-preview found group piece =
-    PieceRow.view found
-        { number = positionIn group.collection.pieces piece.id
-        , withComposer = group.sharedCredit == Nothing
-        , withCollection = False
-        , actions = []
-        , notes = []
-        }
-        piece
+{-| The genres of a collection's pieces, as in "Classical, Folk", or nothing when none is known.
+-}
+genresText : List Genre -> Maybe String
+genresText genres =
+    if List.isEmpty genres then
+        Nothing
 
-
-positionIn : List String -> String -> Maybe Int
-positionIn pieceIds pieceId =
-    List.indexedMap Tuple.pair pieceIds
-        |> List.filter (Tuple.second >> (==) pieceId)
-        |> List.head
-        |> Maybe.map (Tuple.first >> (+) 1)
+    else
+        Just (String.join ", " (List.map Genre.label genres))
 
 
 {-| The easiest and hardest grades among the given ones, as in "Initial to Grade 4", or one grade when they are all the same.

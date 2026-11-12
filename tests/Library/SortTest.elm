@@ -3,8 +3,9 @@ module Library.SortTest exposing (suite)
 import Dict exposing (Dict)
 import Expect
 import Library.Collection exposing (Collection)
+import Library.Genre exposing (Genre(..))
 import Library.Piece exposing (Piece)
-import Library.PieceFixtures exposing (arrangedBy, builtIn, by, collection, openedAt, piece)
+import Library.PieceFixtures exposing (arrangedBy, builtIn, by, collection, inGenre, openedAt, piece)
 import Library.Sort as Sort exposing (Credit(..), Lookups, Sort(..))
 import Progress.Attempt exposing (Attempt)
 import Progress.AttemptFixtures exposing (atDay, learn, perform)
@@ -35,12 +36,12 @@ march =
 
 etude : Piece
 etude =
-    piece "Etude" |> by "Carl Czerny" |> builtIn
+    piece "Etude" |> by "Carl Czerny" |> inGenre Exercise |> builtIn
 
 
 waltz : Piece
 waltz =
-    piece "Waltz" |> by "Friedrich Burgmüller" |> builtIn
+    piece "Waltz" |> by "Friedrich Burgmüller" |> inGenre Classical |> builtIn
 
 
 noel : Piece
@@ -179,6 +180,11 @@ suite =
                     groupOf "studies" library
                         |> Maybe.map .practiced
                         |> Expect.equal (Just 2)
+            , test "names the genres of the collection's pieces" <|
+                \_ ->
+                    groupOf "studies" library
+                        |> Maybe.map .genres
+                        |> Expect.equal (Just [ Classical, Exercise ])
             , test "credits the composer every piece has" <|
                 \_ ->
                     groupOf "first" library

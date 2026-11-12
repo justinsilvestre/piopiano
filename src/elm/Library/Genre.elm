@@ -1,4 +1,4 @@
-module Library.Genre exposing (Genre(..), all, choices, decoder, encode, fromLabel, label)
+module Library.Genre exposing (Genre(..), all, choices, decoder, encode, fromLabel, label, mostCommonFirst)
 
 {-| The kind of music a piece is, chosen from a fixed list.
 -}
@@ -41,6 +41,18 @@ label genre =
 
         Exercise ->
             "Exercise"
+
+
+{-| Each genre among the given ones once, the most common first. Genres equally common keep the order of `all`.
+-}
+mostCommonFirst : List Genre -> List Genre
+mostCommonFirst genres =
+    let
+        count genre =
+            List.length (List.filter ((==) genre) genres)
+    in
+    List.filter (\genre -> count genre > 0) all
+        |> List.sortBy (count >> negate)
 
 
 {-| The genres to choose from, after an entry for none with the given label.

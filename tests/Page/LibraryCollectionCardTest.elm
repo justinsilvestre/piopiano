@@ -1,6 +1,7 @@
 module Page.LibraryCollectionCardTest exposing (suite)
 
 import Expect
+import Library.Genre exposing (Genre(..))
 import Page.LibraryCollectionCard as CollectionCard
 import Test exposing (Test, describe, test)
 
@@ -15,6 +16,12 @@ suite =
                 \_ -> CollectionCard.gradeRange [ 3, 3 ] |> Expect.equal (Just "Grade 3")
             , test "gives nothing when no grade is known" <|
                 \_ -> CollectionCard.gradeRange [] |> Expect.equal Nothing
+            ]
+        , describe "genresText"
+            [ test "lists the genres" <|
+                \_ -> CollectionCard.genresText [ Folk, Classical ] |> Expect.equal (Just "Folk, Classical")
+            , test "gives nothing when no genre is known" <|
+                \_ -> CollectionCard.genresText [] |> Expect.equal Nothing
             ]
         , describe "progressText"
             [ describe "with nothing chosen"
