@@ -24,7 +24,7 @@ type alias Rows =
     }
 
 
-{-| A library row naming the piece's collection, or "Yours", when `withCollection` is set.
+{-| A library row naming the piece's collection, or "Added by you", when `withCollection` is set.
 -}
 row : Rows -> Bool -> Piece -> Html Msg
 row rows withCollection piece =
@@ -53,8 +53,9 @@ confirmation : String -> Piece -> Html Msg
 confirmation class piece =
     Html.li [ Attr.class (class ++ " piece-row-confirming") ]
         [ Html.span [ Attr.class "piece-row-confirm-text" ]
-            [ Html.strong [] [ Html.text piece.title ]
-            , Html.text ": delete this piece? Its sections and progress go with it."
+            [ Html.text "Delete "
+            , Html.strong [] [ Html.text piece.title ]
+            , Html.text "? Its sections and progress will be deleted too."
             ]
         , Html.span [ Attr.class "piece-row-confirm-buttons" ]
             [ Html.button [ Attr.type_ "button", Attr.class "button", Events.onClick DeleteCancelled ] [ Html.text "Keep it" ]

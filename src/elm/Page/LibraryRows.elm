@@ -20,7 +20,7 @@ type alias Rows =
     }
 
 
-{-| A row naming the piece's collection, or "Yours", when `withCollection` is set.
+{-| A row naming the piece's collection, or "Added by you", when `withCollection` is set.
 -}
 row : Rows -> Bool -> Piece -> Html Msg
 row rows withCollection piece =

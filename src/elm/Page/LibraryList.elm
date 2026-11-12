@@ -14,6 +14,7 @@ import Page.LibraryCollectionCard as CollectionCard
 import Page.LibraryModel exposing (Msg(..), pagesShown)
 import Page.LibraryRows as LibraryRows exposing (Rows)
 import Route exposing (LibraryQuery, ListView(..))
+import Ui.ShowMore as ShowMore
 
 
 collectionsPerPage : Int
@@ -53,7 +54,7 @@ collections rows query groups =
             collectionsPerPage * pagesShown query rows.model
     in
     List.map (CollectionCard.view rows.found query) (List.take shown groups)
-        ++ [ moreButton query (List.length groups - shown) "Show more collections" ]
+        ++ [ ShowMore.view (MorePressed query) "collections" { shown = shown, total = List.length groups } ]
 
 
 pieces : Rows -> LibraryQuery -> List Piece -> Html Msg
@@ -70,18 +71,8 @@ pieces rows query sorted =
             Html.text ""
         , Html.ul [ Attr.class "piece-rows", Attr.attribute "aria-label" "Pieces" ]
             (List.map (LibraryRows.row rows True) (List.take shown sorted))
-        , moreButton query (List.length sorted - shown) "Show more"
+        , ShowMore.view (MorePressed query) "pieces" { shown = shown, total = List.length sorted }
         ]
-
-
-moreButton : LibraryQuery -> Int -> String -> Html Msg
-moreButton query hidden label =
-    if hidden > 0 then
-        Html.button [ Attr.type_ "button", Attr.class "button library-list-more", Events.onClick (MorePressed query) ]
-            [ Html.text (label ++ " (" ++ String.fromInt hidden ++ " not shown)") ]
-
-    else
-        Html.text ""
 
 
 {-| The user's own pieces that match, as the first group. With no pieces of their own and nothing chosen, an invitation to add some.

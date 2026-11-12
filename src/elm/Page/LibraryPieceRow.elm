@@ -127,7 +127,7 @@ place membership withCollection piece =
         Dict.get piece.id membership |> Maybe.map .title
 
     else
-        Just "Yours"
+        Just "Added by you"
 
 
 {-| Where the piece comes from, if it is to be named, then its genre and period, as in "Album for the Young · Classical · Romantic". A period named like the genre is given once.

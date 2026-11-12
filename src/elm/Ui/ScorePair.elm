@@ -1,4 +1,4 @@
-module Ui.ScorePair exposing (Scores, shownModes, sideBySide, stacked)
+module Ui.ScorePair exposing (Scores, shownModes, sideBySide)
 
 {-| A piece's Learn and Perform scores in a list, each with its mode above the medal and percentage.
 Medal names are left out of sight; they show on hover and are read out by screen readers.
@@ -17,18 +17,11 @@ type alias Scores =
     { learn : Maybe Score, perform : Maybe Score }
 
 
-{-| The two scores side by side, Perform always in the second column, as in a Library row.
+{-| The two scores side by side, Perform always in the second column, so that scores line up from row to row.
 -}
 sideBySide : Scores -> Html msg
 sideBySide scores =
     Html.span [ Attr.class "score-pair score-pair-side" ] (List.map item (shownModes scores))
-
-
-{-| The two scores one above the other, as on a Home card.
--}
-stacked : Scores -> Html msg
-stacked scores =
-    Html.span [ Attr.class "score-pair score-pair-stacked" ] (List.map item (shownModes scores))
 
 
 {-| The modes to show, each with its score if it has one. Learn is left out when the Perform score vouches for it.

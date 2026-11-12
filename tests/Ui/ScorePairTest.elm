@@ -12,10 +12,10 @@ suite : Test
 suite =
     describe "Ui.ScorePair"
         [ describe "shownModes" shownModesTests
-        , describe "stacked"
+        , describe "sideBySide"
             [ test "shows one score when Perform vouches for Learn" <|
                 \_ ->
-                    ScorePair.stacked { learn = Nothing, perform = Just { percent = 0.9, perfect = False } }
+                    ScorePair.sideBySide { learn = Nothing, perform = Just { percent = 0.9, perfect = False } }
                         |> Query.fromHtml
                         |> Query.findAll [ Selector.class "score-item" ]
                         |> Query.count (Expect.equal 1)

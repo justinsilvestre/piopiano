@@ -31,7 +31,9 @@ view config options isOpen =
             , Attr.attribute "aria-haspopup" "menu"
             , Events.onClick config.onToggle
             ]
-            [ Html.text (config.label ++ " ▾") ]
+            [ Html.text config.label
+            , Html.span [ Attr.class "icon icon-chevron", Attr.attribute "aria-hidden" "true" ] []
+            ]
         , if isOpen then
             Html.div [ Attr.class "home-menu-list", Attr.attribute "role" "menu" ] (List.map option options)
 

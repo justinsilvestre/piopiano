@@ -37,7 +37,9 @@ facetButton selection facet =
     in
     if not (Chip.hasChoice facet selection) then
         Html.button [ Attr.type_ "button", Attr.class "filter-facet", Attr.attribute "aria-haspopup" "dialog", Events.onClick (SheetOpened facet) ]
-            [ Html.text (name ++ " ▾") ]
+            [ Html.text name
+            , Html.span [ Attr.class "icon icon-chevron", Attr.attribute "aria-hidden" "true" ] []
+            ]
 
     else
         Html.span [ Attr.class "filter-facet filter-facet-chosen" ]

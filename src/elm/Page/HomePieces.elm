@@ -5,13 +5,13 @@ module Page.HomePieces exposing (listMenuId, view)
 
 import Html exposing (Html)
 import Html.Attributes as Attr
-import Html.Events as Events
 import Library.HomeList as HomeList exposing (HomeList)
 import Library.Piece exposing (Piece)
 import Page.HomeCard as HomeCard
 import Page.HomeMenu as HomeMenu
 import Page.HomeModel exposing (Menu(..), Model, Msg(..))
 import Page.OwnPieceRow exposing (Rows)
+import Ui.ShowMore as ShowMore
 
 
 perPage : Int
@@ -31,9 +31,6 @@ view rows model arranged =
     let
         shown =
             perPage * model.pages
-
-        hidden =
-            List.length arranged.pieces - shown
     in
     Html.section [ Attr.class "home-pieces", Attr.attribute "aria-labelledby" listMenuId ]
         [ Html.h2 [ Attr.class "home-heading" ]
@@ -43,10 +40,5 @@ view rows model arranged =
             ]
         , Html.ul [ Attr.class "home-cards" ]
             (List.map (HomeCard.view rows arranged.list >> Html.map OwnMsg) (List.take shown arranged.pieces))
-        , if hidden > 0 then
-            Html.button [ Attr.type_ "button", Attr.class "button home-more", Events.onClick MorePressed ]
-                [ Html.text ("Show more (" ++ String.fromInt hidden ++ " not shown)") ]
-
-          else
-            Html.text ""
+        , ShowMore.view MorePressed "pieces" { shown = shown, total = List.length arranged.pieces }
         ]

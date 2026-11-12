@@ -11,12 +11,12 @@ test.describe("After pieces are added", () => {
     ).toHaveAttribute("aria-pressed", "true");
   });
 
-  test("the Library has the Yours chip selected", async ({ page }) => {
+  test("the Library has the Added by you chip selected", async ({ page }) => {
     await addPieces(page, fixture("little-study"));
     await expect(
       page
         .getByRole("group", { name: "Pieces" })
-        .getByRole("button", { name: /^Yours,/ }),
+        .getByRole("button", { name: /^Added by you,/ }),
     ).toHaveAttribute("aria-pressed", "true");
   });
 

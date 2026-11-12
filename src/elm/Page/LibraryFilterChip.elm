@@ -210,7 +210,7 @@ sourceName : Source -> String
 sourceName source =
     case source of
         Yours ->
-            "Yours"
+            "Added by you"
 
         BuiltIn ->
             "Built in"

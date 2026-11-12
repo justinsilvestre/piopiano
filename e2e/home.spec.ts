@@ -22,7 +22,7 @@ async function practiceLittleStudy(page: Page) {
 }
 
 async function chooseList(page: Page, current: string, list: string) {
-  await page.getByRole("button", { name: `${current} ▾` }).click();
+  await page.getByRole("button", { name: current, exact: true }).click();
   await page.getByRole("menuitemradio", { name: list }).click();
 }
 
@@ -77,7 +77,7 @@ test.describe("Home's list of pieces", () => {
     test("is headed Recently practiced", async ({ page }) => {
       await practiceLittleStudy(page);
       await expect(
-        page.getByRole("button", { name: "Recently practiced ▾" }),
+        page.getByRole("button", { name: "Recently practiced", exact: true }),
       ).toBeVisible();
     });
   });
@@ -90,7 +90,7 @@ test.describe("Home's list of pieces", () => {
 
     test("is headed Best scores", async ({ page }) => {
       await expect(
-        page.getByRole("button", { name: "Best scores ▾" }),
+        page.getByRole("button", { name: "Best scores", exact: true }),
       ).toBeVisible();
     });
 
@@ -98,7 +98,7 @@ test.describe("Home's list of pieces", () => {
       await expect.poll(() => storedHomeList(page)).toBe("best");
       await page.reload();
       await expect(
-        page.getByRole("button", { name: "Best scores ▾" }),
+        page.getByRole("button", { name: "Best scores", exact: true }),
       ).toBeVisible();
     });
   });

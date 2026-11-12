@@ -115,7 +115,7 @@ suite =
             [ test "names every sort" <|
                 \_ ->
                     List.map Sort.label Sort.all
-                        |> Expect.equal [ "Order of the set", "Recently practiced", "Recently opened", "Best scores", "Grade", "Title", "Composer" ]
+                        |> Expect.equal [ "Collection order", "Recently practiced", "Recently opened", "Best scores", "Grade", "Title", "Composer" ]
             ]
         , describe "creditName"
             [ test "names the composer" <|

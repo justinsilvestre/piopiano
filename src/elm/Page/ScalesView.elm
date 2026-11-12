@@ -168,7 +168,7 @@ levelCheck session scales =
                     ]
 
                 else
-                    [ Html.p [] [ Html.text "The level check unlocks when you play every scale and arpeggio of your level well." ] ]
+                    [ Html.p [] [ Html.text "Play every scale and arpeggio of your level well to unlock the level check." ] ]
                )
         )
 
@@ -217,5 +217,5 @@ levelSelect current =
                     Level.all
                 )
             ]
-        , Html.p [] [ Html.text "Changing the level keeps how well you play every scale and arpeggio." ]
+        , Html.p [] [ Html.text "When you change level, your progress on every scale and arpeggio is kept." ]
         ]

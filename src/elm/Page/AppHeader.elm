@@ -30,7 +30,8 @@ type Msg
 view : Midi.State -> InstrumentBadge.State -> Place -> LibraryQuery -> Html Msg
 view midi badge place libraryQuery =
     Html.header [ Attr.class "app-header" ]
-        [ Html.a [ Attr.class "app-brand", Attr.href "/" ] [ Html.text "piopiano" ]
+        [ Html.a [ Attr.class "app-brand", Attr.href "/" ]
+            [ Html.span [ Attr.class "app-brand-accent" ] [ Html.text "pio" ], Html.text "piano" ]
         , tabs place libraryQuery
         , searchField
             (if place == AtLibrary then
@@ -41,7 +42,7 @@ view midi badge place libraryQuery =
             )
         , InstrumentBadge.view BadgeMsg midi badge
         , Html.a [ Attr.class "app-settings", Attr.href "/settings", Attr.title "Settings", Attr.attribute "aria-label" "Settings" ]
-            [ Html.span [ Attr.attribute "aria-hidden" "true" ] [ Html.text "⚙" ] ]
+            [ Html.span [ Attr.class "icon icon-gear", Attr.attribute "aria-hidden" "true" ] [] ]
         ]
 
 

@@ -75,7 +75,7 @@ composerList facet options selection model =
                 , Attr.attribute "aria-haspopup" "true"
                 , Events.onClick ComposerListToggled
                 ]
-                [ Html.text ("All " ++ Chip.thousands (List.length composers) ++ ", A–Z") ]
+                [ Html.text ("All " ++ Chip.thousands (List.length composers) ++ " composers") ]
             , if isOpen then
                 Html.div [ Attr.class "filter-popover", Attr.attribute "role" "dialog", Attr.attribute "aria-label" "All composers" ]
                     [ ComposerPicker.view { onSearch = ComposerSearchChanged, onChoose = ComposerPicked } model.composerSearch selection.composer composers ]

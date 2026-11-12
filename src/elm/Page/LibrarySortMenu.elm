@@ -24,7 +24,8 @@ view msgs current isOpen =
             , Events.onClick msgs.onToggle
             ]
             [ Html.span [ Attr.class "library-sort-prefix" ] [ Html.text "Sort: " ]
-            , Html.text (sortLabel current ++ " ▾")
+            , Html.text (sortLabel current)
+            , Html.span [ Attr.class "icon icon-chevron", Attr.attribute "aria-hidden" "true" ] []
             ]
         , if isOpen then
             Html.div [ Attr.class "library-sort-menu", Attr.attribute "role" "menu", Attr.attribute "aria-label" "Sort" ]

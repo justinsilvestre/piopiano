@@ -32,7 +32,7 @@ label : Sort -> String
 label sort =
     case sort of
         SetOrder ->
-            "Order of the set"
+            "Collection order"
 
         RecentlyPracticed ->
             "Recently practiced"

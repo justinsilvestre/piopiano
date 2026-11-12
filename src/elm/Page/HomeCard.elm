@@ -1,6 +1,6 @@
 module Page.HomeCard exposing (dateLine, relativeDay, view)
 
-{-| A compact card for a piece in Home's list: title, composer, grade, and a date on the left, the scores stacked to the side, and the practice time at the end.
+{-| A piece's row in Home's list: title, composer, and grade on the left, the scores beside them, and a date and the practice time at the end.
 -}
 
 import Calendar
@@ -19,7 +19,7 @@ import Ui.GradeLabel as GradeLabel
 import Ui.ScorePair as ScorePair
 
 
-{-| The card of a piece in the given list. A piece of the user's own is marked "yours" and has the ⋯ menu.
+{-| The card of a piece in the given list. A piece of the user's own is marked "added by you" and has the ⋯ menu.
 -}
 view : Rows -> HomeList -> Piece -> Html Msg
 view rows list piece =
@@ -35,18 +35,20 @@ view rows list piece =
             ([ Html.span [ Attr.class "home-card-main" ]
                 [ Html.a [ Attr.class "home-card-title", Attr.href (Route.toPath (PieceRoute piece.id)) ] [ Html.text piece.title ]
                 , Html.span [ Attr.class "home-card-byline" ] (byline rows piece)
-                , Html.span [ Attr.class "home-card-date" ] [ Html.text (dateLine rows.found list piece) ]
                 ]
              , Html.span [ Attr.class "home-card-scores" ]
                 [ case progress of
                     Just { scores } ->
-                        ScorePair.stacked scores
+                        ScorePair.sideBySide scores
 
                     Nothing ->
                         Html.span [ Attr.class "home-card-unpracticed" ] [ Html.text "Not practiced" ]
                 ]
-             , Html.span [ Attr.class "home-card-time" ]
-                [ Html.text (progress |> Maybe.map (.practiceMs >> Format.practiceTime) |> Maybe.withDefault "") ]
+             , Html.span [ Attr.class "home-card-when" ]
+                [ Html.span [ Attr.class "home-card-date" ] [ Html.text (dateLine rows.found list piece) ]
+                , Html.span [ Attr.class "home-card-time" ]
+                    [ Html.text (progress |> Maybe.map (.practiceMs >> Format.practiceTime) |> Maybe.withDefault "") ]
+                ]
              , Html.span [ Attr.class "home-card-actions" ] (OwnPieceRow.actions rows.own piece)
              ]
                 ++ OwnPieceRow.notes rows.session piece
@@ -67,7 +69,7 @@ byline rows piece =
                 Nothing
 
               else
-                Just (Html.text "yours")
+                Just (Html.text "added by you")
             ]
         )
 

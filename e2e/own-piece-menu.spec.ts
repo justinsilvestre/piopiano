@@ -69,7 +69,7 @@ test.describe("The menu of one of the user's own pieces", () => {
 
     test("asks to confirm, naming the piece", async ({ page }) => {
       await expect(page.getByRole("listitem")).toHaveText(
-        /^Little Study: delete this piece\?/,
+        /^Delete Little Study\?/,
       );
     });
 

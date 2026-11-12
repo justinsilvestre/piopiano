@@ -80,7 +80,7 @@ viewTests =
                     |> Query.find [ Selector.attribute (Attr.attribute "aria-pressed" "true"), Selector.containing [ Selector.text "Baroque" ] ]
                     |> Query.has [ Selector.class "filter-chip" ]
         , test "offers the A–Z list after the most common composers" <|
-            \_ -> rows none |> Query.has [ Selector.text "All 9, A–Z" ]
+            \_ -> rows none |> Query.has [ Selector.text "All 9 composers" ]
         , test "adds a selected composer outside the most common to the composer row" <|
             \_ ->
                 rows { none | composer = Just "Composer 9" }

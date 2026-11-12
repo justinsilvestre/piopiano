@@ -19,6 +19,7 @@ import Page.LibrarySortMenu as SortMenu
 import Progress.PieceProgress as PieceProgress
 import Route exposing (LibraryQuery)
 import Session exposing (Session)
+import Ui.ShowMore as ShowMore
 
 
 {-| `id` names the collection shown. `paging` counts the pages of the list shown for the query it was made for; any other query starts again at one page.
@@ -236,9 +237,6 @@ pieceList found query model { collection, sharedCredit, sorted } =
         shown =
             piecesPerPage * pagesShown query model
 
-        hidden =
-            List.length sorted - shown
-
         positions =
             setPositions collection
     in
@@ -257,12 +255,7 @@ pieceList found query model { collection, sharedCredit, sorted } =
                 )
                 (List.take shown sorted)
             )
-        , if hidden > 0 then
-            Html.button [ Attr.type_ "button", Attr.class "button library-list-more", Events.onClick (MorePressed query) ]
-                [ Html.text ("Show more (" ++ String.fromInt hidden ++ " not shown)") ]
-
-          else
-            Html.text ""
+        , ShowMore.view (MorePressed query) "pieces" { shown = shown, total = List.length sorted }
         ]
 
 

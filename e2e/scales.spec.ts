@@ -494,7 +494,7 @@ test.describe("scales standing and the level check", () => {
     test.setTimeout(120000);
     await startWith(page, 0, nearlyAllPlayedWell);
     await expect(
-      page.getByText("The level check unlocks when you play every scale"),
+      page.getByText("Play every scale and arpeggio of your level well"),
     ).toBeVisible();
 
     await page.goto(firstItemPractice);

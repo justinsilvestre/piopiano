@@ -14,12 +14,14 @@ test.describe("The Library on a phone", () => {
   test("shows a button for each facet in place of its chips", async ({
     page,
   }) => {
-    await expect(page.getByRole("button", { name: "Period ▾" })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Period", exact: true }),
+    ).toBeVisible();
   });
 
   test.describe("when a facet's button is pressed", () => {
     test.beforeEach(async ({ page }) => {
-      await page.getByRole("button", { name: "Period ▾" }).click();
+      await page.getByRole("button", { name: "Period", exact: true }).click();
     });
 
     test("opens a sheet with that facet's chips", async ({ page }) => {
@@ -48,7 +50,7 @@ test.describe("The Library on a phone", () => {
 
   test.describe("once a facet has a choice", () => {
     test.beforeEach(async ({ page }) => {
-      await page.getByRole("button", { name: "Period ▾" }).click();
+      await page.getByRole("button", { name: "Period", exact: true }).click();
       await periodSheet(page)
         .getByRole("button", { name: /^Romantic,/ })
         .click();
@@ -64,7 +66,7 @@ test.describe("The Library on a phone", () => {
     test("clears the choice with the button beside it", async ({ page }) => {
       await page.getByRole("button", { name: "Clear period" }).click();
       await expect(
-        page.getByRole("button", { name: "Period ▾" }),
+        page.getByRole("button", { name: "Period", exact: true }),
       ).toBeVisible();
     });
   });

@@ -14,7 +14,7 @@ suite =
                 \_ ->
                     HomeSuggestions.gradeOptions 3
                         |> List.head
-                        |> Expect.equal (Just ( "Worked out for me (Grade 3)", WorkedOut ))
+                        |> Expect.equal (Just ( "Match my playing (Grade 3)", WorkedOut ))
             , test "offers every grade from Initial to Beyond 8 after it" <|
                 \_ ->
                     HomeSuggestions.gradeOptions 3
