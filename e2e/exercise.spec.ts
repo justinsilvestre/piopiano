@@ -92,7 +92,7 @@ test("the look phase confirms that the keyboard is heard", async ({ page }) => {
 async function finishTheSet(page: Page) {
   for (let remaining = 4; remaining > 0; remaining--) {
     const start = page.getByRole("button", { name: "Start", exact: true });
-    const home = page.getByRole("heading", { name: "Today" });
+    const home = page.getByRole("heading", { name: "Today", level: 2 });
     await expect(start.or(home)).toBeVisible({ timeout: 10000 });
     if (await home.isVisible()) return;
     await start.click();

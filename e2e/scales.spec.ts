@@ -281,16 +281,6 @@ test.describe("the scales home", () => {
     ).toBeVisible();
   });
 
-  test("is linked from the sight-reading home with its level", async ({
-    page,
-  }) => {
-    await startWith(page, 3);
-    await page.goto("/sight-reading");
-    await expect(
-      page.locator(".scales-panel").getByRole("link", { name: "Level 3 of 8" }),
-    ).toBeVisible();
-  });
-
   test("offers the first scale of a new level to learn from its score", async ({
     page,
   }) => {

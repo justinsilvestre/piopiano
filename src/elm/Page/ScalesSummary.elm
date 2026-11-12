@@ -1,6 +1,6 @@
 module Page.ScalesSummary exposing (groupBy, groupByFirstKind, levelHeading)
 
-{-| The level heading and groupings shown on the scales home and in its panel on the sight-reading home.
+{-| The level heading and groupings shown on the scales home.
 -}
 
 import Scales.Item as Item exposing (Item)

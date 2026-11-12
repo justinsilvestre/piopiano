@@ -1,21 +1,23 @@
 module Page.SightReadingSummary exposing
-    ( Day, calendar
+    ( Day, calendar, DayMark(..), dayMark
     , Scores, meanScores
     , Entry, recentEntries
     , Chip(..), chipOf
-    , sourceText, adaptationText, outcomesSentence, preparingSentence
+    , sourceParts, sourceText, adaptationText, outcomesSentence, preparingSentence
     )
 
 {-| What the sight-reading home shows, worked out from the recorded exercises and attempts.
 
-@docs Day, calendar
+@docs Day, calendar, DayMark, dayMark
 @docs Scores, meanScores
 @docs Entry, recentEntries
 @docs Chip, chipOf
-@docs sourceText, adaptationText, outcomesSentence, preparingSentence
+@docs sourceParts, sourceText, adaptationText, outcomesSentence, preparingSentence
 
 -}
 
+import Calendar
+import Dict
 import Library.Piece exposing (Piece)
 import Score.Hand exposing (Hand(..))
 import Score.Key as Key
@@ -28,9 +30,9 @@ import Time
 import Ui.Format as Format
 
 
-calendarDays : Int
-calendarDays =
-    28
+calendarWeekCount : Int
+calendarWeekCount =
+    5
 
 
 mostRecentEntries : Int
@@ -38,52 +40,53 @@ mostRecentEntries =
     20
 
 
-{-| A day of the history calendar. `day` is a time around local noon on that day.
+{-| A day of the history calendar, with how many of the exercises read on it count towards the daily goal.
 -}
 type alias Day =
-    { day : Time.Posix
-    , isComplete : Bool
+    { day : Calendar.Day
+    , done : Int
     }
 
 
-{-| The last four weeks, oldest first and ending today, each marked when the day's counted attempts reached the daily goal.
+{-| The last five weeks, each from Monday to Sunday and the earliest first, ending with the week that contains today.
 -}
-calendar : Time.Zone -> Time.Posix -> Int -> List ExerciseAttempt -> List Day
-calendar zone now dailyGoal attempts =
-    List.range 0 (calendarDays - 1)
-        |> List.reverse
-        |> List.map (\daysBack -> dayAt zone (daysBefore daysBack (localNoon zone now)) dailyGoal attempts)
+calendar : Time.Zone -> Time.Posix -> List ExerciseAttempt -> List (List Day)
+calendar zone now attempts =
+    let
+        doneByDay =
+            attempts
+                |> List.filter Standing.countsForDailyGoal
+                |> List.foldl (\attempt -> Dict.update (Calendar.dayKey zone attempt.startedAt) (Maybe.withDefault 0 >> (+) 1 >> Just)) Dict.empty
+    in
+    Calendar.weeks calendarWeekCount (Calendar.dayKey zone now)
+        |> List.map (List.map (\day -> { day = day, done = Dict.get day doneByDay |> Maybe.withDefault 0 }))
 
 
-dayAt : Time.Zone -> Time.Posix -> Int -> List ExerciseAttempt -> Day
-dayAt zone day dailyGoal attempts =
-    { day = day, isComplete = List.length (Standing.doneToday zone day attempts) >= max 1 dailyGoal }
-
-
-{-| Counting whole days back from local noon stays within the right day even across daylight saving changes.
+{-| What the history calendar shows for a day.
 -}
-localNoon : Time.Zone -> Time.Posix -> Time.Posix
-localNoon zone time =
-    Time.millisToPosix
-        (Time.posixToMillis time
-            + ((12 - Time.toHour zone time) * hourMillis)
-            - (Time.toMinute zone time * minuteMillis)
-        )
+type DayMark
+    = Upcoming
+    | NoExercises
+    | SetStarted
+    | SetCompleted
 
 
-daysBefore : Int -> Time.Posix -> Time.Posix
-daysBefore days time =
-    Time.millisToPosix (Time.posixToMillis time - days * 24 * hourMillis)
+{-| The mark of a day, given today and the daily goal.
+A set is completed once the day's exercises reach the daily goal, and started with fewer.
+-}
+dayMark : Calendar.Day -> Int -> Day -> DayMark
+dayMark today dailyGoal { day, done } =
+    if Calendar.dayNumber day > Calendar.dayNumber today then
+        Upcoming
 
+    else if done >= max 1 dailyGoal then
+        SetCompleted
 
-hourMillis : Int
-hourMillis =
-    60 * minuteMillis
+    else if done > 0 then
+        SetStarted
 
-
-minuteMillis : Int
-minuteMillis =
-    60 * 1000
+    else
+        NoExercises
 
 
 type alias Scores =
@@ -141,21 +144,34 @@ findExercise id exercises =
     List.filter (\exercise -> exercise.id == id) exercises |> List.head
 
 
-{-| Where an exercise comes from, such as "Clementi, Sonatina, measures 5–8". Measures are counted from 1.
+{-| Where an exercise comes from, in parts: the piece's title, its composer, and the measures, such as "measures 5–8".
+Measures are counted from 1.
 The measures named are those the learner sees, so a written pickup that holds only rests and was left out of the excerpt is not counted.
+The title of a piece that is no longer in the library is "Deleted piece".
 -}
-sourceText : List Piece -> Exercise -> String
-sourceText pieces exercise =
+sourceParts : List Piece -> Exercise -> { title : String, composer : String, measures : String }
+sourceParts pieces exercise =
     let
         measures =
             "measures " ++ String.fromInt (exercise.firstMeasure + 1 + Exercise.measuresDropped exercise) ++ "–" ++ String.fromInt (exercise.lastMeasure + 1)
     in
     case List.filter (\piece -> piece.id == exercise.pieceId) pieces of
         piece :: _ ->
-            String.join ", " (List.filter (not << String.isEmpty) [ piece.composer, piece.title, measures ])
+            { title = piece.title, composer = piece.composer, measures = measures }
 
         [] ->
-            "Deleted piece, " ++ measures
+            { title = "Deleted piece", composer = "", measures = measures }
+
+
+{-| Where an exercise comes from in one line, such as "Clementi, Sonatina, measures 5–8".
+-}
+sourceText : List Piece -> Exercise -> String
+sourceText pieces exercise =
+    let
+        { title, composer, measures } =
+            sourceParts pieces exercise
+    in
+    String.join ", " (List.filter (not << String.isEmpty) [ composer, title, measures ])
 
 
 {-| An adaptation of an exercise with the given pattern ids in words, such as "transposed from G minor" or "right hand only".

@@ -1087,88 +1087,9 @@ score-sheet {
 
 /* Sight-reading */
 
-.level-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  gap: 8px;
-}
-
-.level-choice {
-  width: 100%;
-  height: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  text-align: left;
-  padding: 8px 12px;
-}
-
-.today-count {
-  font-size: 1.4rem;
-  font-weight: 600;
-  margin: 0;
-}
-
 .settings-group h3 {
   margin: 4px 0 0;
   font-size: 1rem;
-}
-
-.pattern-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 8px;
-}
-
-.pattern-chip {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  text-align: left;
-  min-height: var(--touch);
-  padding: 6px 10px;
-  background: var(--color-surface);
-  color: var(--color-text);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  font: inherit;
-  cursor: pointer;
-}
-
-.pattern-chip[aria-expanded="true"] {
-  outline: 2px solid var(--color-primary);
-}
-
-.pattern-chip-standing {
-  font-size: 0.85rem;
-  color: var(--color-muted);
-}
-
-.standing-worked-on {
-  border-color: var(--color-accent);
-}
-
-.standing-worked-on .pattern-chip-standing {
-  color: var(--color-accent);
-}
-
-.standing-read-well {
-  border-color: var(--color-correct);
-}
-
-.standing-read-well .pattern-chip-standing {
-  color: var(--color-correct);
-}
-
-.standing-not-available {
-  border-style: dashed;
-  color: var(--color-muted);
-}
-
-a.pattern-chip {
-  text-decoration: none;
 }
 
 .pattern-card {
@@ -1184,102 +1105,6 @@ a.pattern-chip {
 .pattern-card h4,
 .pattern-card p {
   margin: 0;
-}
-
-.outcome-dots {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.outcome-dot {
-  min-width: var(--touch);
-  min-height: var(--touch);
-  border-radius: 999px;
-  border: 2px solid var(--color-border);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-  font-size: 0.8rem;
-  cursor: pointer;
-}
-
-.share-good {
-  border-color: var(--color-correct);
-}
-
-.share-fair {
-  border-color: var(--color-missed);
-}
-
-.share-poor {
-  border-color: var(--color-wrong);
-}
-
-.streak-calendar {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(14, 1fr);
-  gap: 4px;
-}
-
-.calendar-day {
-  aspect-ratio: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.75rem;
-  color: var(--color-muted);
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
-}
-
-.calendar-day-complete {
-  background: var(--color-correct);
-  border-color: var(--color-correct);
-  color: #fff;
-}
-
-.exercise-history {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  gap: 6px;
-}
-
-.exercise-entry {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  text-align: left;
-  padding: 8px 12px;
-  background: var(--color-surface);
-  color: var(--color-text);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  font: inherit;
-  cursor: pointer;
-}
-
-.sight-reading-options {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  align-items: flex-start;
-}
-
-.sight-reading-options .settings-group {
-  align-self: stretch;
-}
-
-.option-row {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
 }
 
 /* Sight-reading exercise */
@@ -2221,11 +2046,12 @@ div.menu-row:hover {
   white-space: nowrap;
 }
 
-/* Home, the Library, and collection pages share a roomier layout with rounder corners than the score pages. */
+/* Home, the Library, collection pages, and the training pages share a roomier layout with rounder corners than the score pages. */
 .app-header,
 .page-home,
 .page-library,
-.page-collection {
+.page-collection,
+.page-training {
   --radius: 10px;
   --button-weight: 500;
   max-width: 1168px;
@@ -2237,7 +2063,7 @@ div.menu-row:hover {
   padding: 28px 24px 120px;
 }
 
-:is(.app-header, .page-home, .page-library, .page-collection)
+:is(.app-header, .page-home, .page-library, .page-collection, .page-training)
   .button:not(
     .button-primary,
     .button-danger,
@@ -2248,17 +2074,17 @@ div.menu-row:hover {
   border-color: var(--color-border-strong);
 }
 
-:is(.app-header, .page-home, .page-library, .page-collection)
+:is(.app-header, .page-home, .page-library, .page-collection, .page-training)
   .button-primary:hover {
   background: color-mix(in srgb, var(--color-primary) 88%, var(--color-text));
 }
 
-:is(.app-header, .page-home, .page-library, .page-collection)
+:is(.app-header, .page-home, .page-library, .page-collection, .page-training)
   .button-quiet:hover {
   background: var(--color-hover);
 }
 
-:is(.app-header, .page-home, .page-library, .page-collection)
+:is(.app-header, .page-home, .page-library, .page-collection, .page-training)
   :is(a, button, input, select):focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
@@ -2356,13 +2182,15 @@ div.menu-row:hover {
   grid-area: badge;
 }
 
-.app-header .instrument-status {
+.app-header .instrument-status,
+.training-header .instrument-status {
   padding: 4px 14px;
   background: var(--color-surface);
 }
 
 /* A dot that takes the status's color: gray with no instrument, green once one is connected. */
-.app-header .instrument-status::before {
+.app-header .instrument-status::before,
+.training-header .instrument-status::before {
   content: "";
   width: 8px;
   height: 8px;

@@ -1,7 +1,7 @@
 module Page.ScaleOffers exposing (actionLabel, actionRoute, list, view)
 
 {-| The scales and arpeggios offered for practice today, each with one button to learn it or to play it from memory.
-Shown on Home, on the scales home, and in the scales panel of the sight-reading home.
+Shown on Home and on the scales home.
 -}
 
 import Html exposing (Html)

@@ -1,0 +1,968 @@
+/* The sight-reading home and the scales home */
+
+.page-training {
+  padding: 16px 24px 120px;
+}
+
+/* The link back sits above the title, as on the piece page, with the page's actions beside it. */
+.training-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "back actions"
+    "title title";
+  align-items: center;
+  gap: 4px 12px;
+  margin-bottom: 24px;
+}
+
+/* Lines the arrow up with the title below while keeping the full touch target. */
+.training-back {
+  grid-area: back;
+  justify-self: start;
+  margin-left: -14px;
+  white-space: nowrap;
+}
+
+.training-title {
+  grid-area: title;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.9rem;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.training-actions {
+  grid-area: actions;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.training-options-button {
+  gap: 8px;
+  padding: 4px 16px 4px 12px;
+  border-radius: 999px;
+}
+
+.training-options-button .icon {
+  width: 18px;
+  height: 18px;
+  color: var(--color-muted);
+}
+
+.training-options-button[aria-expanded="true"] {
+  border-color: var(--color-primary);
+  background: var(--color-primary-tint);
+}
+
+/* Layout: the main column beside a narrower side column, which moves below it on narrow screens. */
+
+.training-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px 24px;
+}
+
+.training-main,
+.training-side {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+@media (min-width: 900px) {
+  .training-layout {
+    grid-template-columns: minmax(0, 1fr) 352px;
+    align-items: start;
+  }
+}
+
+/* Cards */
+
+.training-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.training-side .training-card {
+  padding: 20px;
+}
+
+.training-card p {
+  margin: 0;
+}
+
+.training-card-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.training-card-head-row {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.training-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.training-side .training-card-title {
+  font-size: 1.05rem;
+}
+
+.training-card-lead,
+.training-card-aside {
+  color: var(--color-muted);
+}
+
+.training-card-aside {
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+/* A small label over a group inside a card. */
+.training-group-title {
+  margin: 8px 0 -6px;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* A card that invites the user to take a step, such as an unlocked level check. */
+.training-callout {
+  align-items: flex-start;
+  border-color: color-mix(
+    in srgb,
+    var(--color-primary) 45%,
+    var(--color-border)
+  );
+  background: var(--color-primary-tint);
+}
+
+.training-locked {
+  color: var(--color-muted);
+}
+
+.training-locked .training-card-title {
+  color: var(--color-text);
+}
+
+.training-locked .icon {
+  width: 18px;
+  height: 18px;
+  color: var(--color-muted);
+}
+
+/* A padlock. */
+.icon-lock {
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='11' width='16' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+/* Reference text of lesser weight: what a level leaves out, and why. */
+.training-footnote {
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+div.training-footnote {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-hairline);
+}
+
+.training-footnote .training-group-title {
+  margin: 0;
+}
+
+.training-footnote ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.training-footnote strong,
+.training-footnote .training-card-title {
+  color: var(--color-text);
+}
+
+.training-footnote strong {
+  font-weight: 600;
+}
+
+/* First visit: the explanation and the levels to start at */
+
+.training-intro {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 32px;
+}
+
+.training-intro-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.training-intro-lead {
+  color: var(--color-muted);
+  font-size: 1.05rem;
+}
+
+.training-intro-prompt {
+  margin-top: 8px;
+  font-weight: 600;
+}
+
+.level-picker {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.level-picker li + li {
+  border-top: 1px solid var(--color-hairline);
+}
+
+.level-picker-choice {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 16px;
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 16px;
+  border: none;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+
+.level-picker-choice:hover {
+  background: var(--color-hover);
+}
+
+.level-picker-choice:focus-visible {
+  outline-offset: -2px;
+}
+
+.level-picker-description {
+  color: var(--color-muted);
+  font-size: 0.95rem;
+}
+
+.level-picker-arrow {
+  color: var(--color-muted);
+  transform: rotate(-90deg);
+}
+
+.placement-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 16px 20px;
+  border-radius: 12px;
+  background: var(--color-track);
+}
+
+.placement-offer p {
+  flex: 1 1 280px;
+}
+
+/* Today's set */
+
+.today-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.streak-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px 4px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-accent) 14%, var(--color-surface));
+  color: color-mix(in srgb, var(--color-accent) 80%, var(--color-text));
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.streak-pill .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.streak-pill-none {
+  background: var(--color-track);
+  color: var(--color-muted);
+}
+
+/* A flame. */
+.icon-flame {
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2c1 3 3.5 5 5 7.5 1 1.7 1.5 3.3 1.5 5a6.5 6.5 0 0 1-13 0c0-1.8.7-3.4 1.8-4.6.4 1.4 1.3 2.3 2.4 2.3 1.3 0 2.3-1 2.3-2.4C12 7.5 10.5 5.5 12 2z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.today-count {
+  color: var(--color-muted);
+  font-size: 1.05rem;
+}
+
+.today-count strong {
+  margin-right: 4px;
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: 2.4rem;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* One segment of a bar for each exercise of the daily goal. */
+.today-pips {
+  display: flex;
+  gap: 6px;
+}
+
+.today-pip {
+  flex: 1;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--color-track);
+}
+
+.today-pip-done {
+  background: var(--color-primary);
+}
+
+.today-action {
+  align-self: flex-start;
+  min-width: 168px;
+  margin-top: 4px;
+}
+
+.button-primary.today-action {
+  min-height: 48px;
+  padding: 8px 28px;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.today-done {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* A check mark on a filled circle. */
+.today-done-check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--color-success);
+}
+
+.today-done-check::after {
+  content: "";
+  width: 16px;
+  height: 16px;
+  background: var(--color-surface);
+  mask: var(--icon-check) center / contain no-repeat;
+}
+
+.today-scores {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+/* The value is shown above its label. */
+.today-score {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--color-track);
+}
+
+.today-score dt {
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+
+.today-score dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* How a pattern, scale, or arpeggio stands: a small symbol and a label */
+
+.standing-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-muted);
+  font-size: 0.8rem;
+  line-height: 1.3;
+}
+
+.standing-mark-symbol {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+
+.standing-worked-on {
+  color: color-mix(in srgb, var(--color-accent) 85%, var(--color-text));
+}
+
+.standing-worked-on .standing-mark-symbol {
+  background: linear-gradient(to right, currentColor 50%, transparent 50%);
+}
+
+.standing-well {
+  color: var(--color-success);
+}
+
+.standing-well .standing-mark-symbol {
+  background: currentColor;
+}
+
+.standing-not-available .standing-mark-symbol {
+  border-style: dashed;
+}
+
+/* A bar divided in proportion to the standings, with the counts beneath it. */
+.standing-tally {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.standing-tally-bar {
+  display: flex;
+  gap: 3px;
+  height: 8px;
+}
+
+.standing-tally-segment {
+  flex-basis: 0;
+  min-width: 8px;
+  border-radius: 4px;
+  background: var(--color-track);
+}
+
+.standing-tally-well {
+  background: var(--color-success);
+}
+
+.standing-tally-worked-on {
+  background: var(--color-accent);
+}
+
+.standing-tally-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+/* Chips: one for each pattern, scale, or arpeggio of the level */
+
+.pattern-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+}
+
+.pattern-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 64px;
+  padding: 11px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.12s,
+    border-color 0.12s;
+}
+
+.pattern-chip:hover {
+  border-color: var(--color-border-strong);
+  background: var(--color-hover);
+}
+
+.pattern-chip[aria-expanded="true"] {
+  border-color: var(--color-primary);
+  background: var(--color-primary-tint);
+  box-shadow: 0 0 0 1px var(--color-primary);
+}
+
+.pattern-chip-name {
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.pattern-chip-detail {
+  color: var(--color-muted);
+  font-size: 0.85rem;
+  line-height: 1.3;
+}
+
+/* The standing keeps to the bottom edge, so that it lines up across a row of chips. */
+.pattern-chip .standing-mark {
+  margin-top: auto;
+  padding-top: 6px;
+}
+
+.pattern-chip:has(.standing-not-available) {
+  border-style: dashed;
+}
+
+.pattern-chip:has(.standing-not-available) .pattern-chip-name {
+  color: var(--color-muted);
+}
+
+/* The card of the pattern whose chip is open */
+
+.pattern-detail {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 12px;
+  background: var(--color-track);
+}
+
+.pattern-detail-name {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.pattern-detail-note {
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+.pattern-detail-outcomes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.outcome-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Each recent exercise is a tile tinted by how well the pattern went, with a bar of the same color along its foot. */
+.outcome-dot {
+  min-width: 52px;
+  min-height: var(--touch);
+  padding: 0 10px;
+  border: none;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--outcome) 16%, var(--color-surface));
+  box-shadow: inset 0 -3px 0 var(--outcome);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.outcome-dot:hover {
+  background: color-mix(in srgb, var(--outcome) 28%, var(--color-surface));
+}
+
+.share-good {
+  --outcome: var(--color-correct);
+}
+
+.share-fair {
+  --outcome: var(--color-missed);
+}
+
+.share-poor {
+  --outcome: var(--color-wrong);
+}
+
+/* History: a calendar with a row for each week, Monday to Sunday */
+
+.set-calendar {
+  display: grid;
+  grid-template-columns: 2.25rem repeat(7, minmax(0, 1fr));
+  align-items: center;
+  justify-items: center;
+  gap: 6px 2px;
+}
+
+.set-calendar-row {
+  display: contents;
+}
+
+.set-calendar-weekdays > span {
+  color: var(--color-muted);
+  font-size: 0.7rem;
+  font-weight: 500;
+}
+
+.set-calendar-month {
+  justify-self: start;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.set-day {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--color-muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.set-day-upcoming {
+  opacity: 0.4;
+}
+
+.set-day-started {
+  background: color-mix(
+    in srgb,
+    var(--color-primary) 22%,
+    var(--color-surface)
+  );
+  color: var(--color-primary-ink);
+  font-weight: 600;
+}
+
+.set-day-completed {
+  background: var(--color-primary);
+  color: var(--color-primary-text);
+  font-weight: 600;
+}
+
+.set-day-today {
+  outline: 1.5px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+.set-calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-hairline);
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+
+.set-calendar-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.set-day-swatch {
+  width: 12px;
+  height: 12px;
+}
+
+/* History: the recent exercises, under the day they were read on */
+
+.exercise-history {
+  display: flex;
+  flex-direction: column;
+  margin: 0 -12px;
+  padding: 0;
+  list-style: none;
+}
+
+.exercise-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+
+.exercise-entry:hover {
+  background: var(--color-hover);
+}
+
+.exercise-entry-title {
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.exercise-entry-detail {
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+
+.exercise-entry-scores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin-top: 4px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.exercise-entry-score-label {
+  color: var(--color-muted);
+  font-weight: 400;
+}
+
+.training-card .show-more {
+  margin-top: 0;
+}
+
+/* Options */
+
+.training-options {
+  margin-bottom: 20px;
+}
+
+.training-options-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+}
+
+.training-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.training-option-label {
+  color: var(--color-muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+/* A track holding the choices, with the chosen one raised on it. */
+.training-segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--color-track);
+}
+
+.training-segment {
+  min-height: 38px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--color-muted);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.12s;
+}
+
+.training-segment:hover {
+  color: var(--color-text);
+}
+
+.training-segment[aria-pressed="true"] {
+  background: var(--color-raised);
+  box-shadow: var(--shadow-raised);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+/* The chevron is drawn in a gray that reads on both themes. */
+.page-training select {
+  min-width: 9rem;
+  padding-right: 36px;
+  appearance: none;
+  background:
+    var(--color-surface)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a857c' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")
+    right 12px center / 14px no-repeat;
+  color: var(--color-text);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+/* The scales and arpeggios offered today, as rows divided by hairlines */
+
+.page-scales .scale-offers {
+  gap: 0;
+  margin: -6px 0;
+}
+
+.page-scales .scale-offer {
+  padding: 12px 0;
+}
+
+.page-scales .scale-offer + .scale-offer {
+  border-top: 1px solid var(--color-hairline);
+}
+
+.page-scales .scale-offer-name {
+  font-weight: 600;
+}
+
+@media (pointer: coarse) {
+  .training-segment {
+    min-height: var(--touch);
+  }
+}
+
+@media (max-width: 600px) {
+  .page-training {
+    padding: 8px 16px 120px;
+  }
+
+  .training-title {
+    font-size: 1.6rem;
+  }
+
+  .training-card,
+  .training-side .training-card {
+    padding: 16px;
+  }
+
+  .training-intro {
+    padding: 20px 16px;
+  }
+
+  .pattern-grid {
+    grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+    gap: 8px;
+  }
+
+  .pattern-chip {
+    padding: 10px 12px;
+  }
+
+  /* The description moves under the level's name. */
+  .level-picker-choice {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .level-picker-name,
+  .level-picker-description {
+    grid-column: 1;
+  }
+
+  .level-picker-arrow {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
+
+  .today-action {
+    align-self: stretch;
+  }
+
+  .today-scores {
+    gap: 8px;
+  }
+
+  .today-score {
+    padding: 10px 12px;
+  }
+}
+
+/* On the narrowest screens the options button keeps only its icon; its label stays for screen readers. */
+@media (max-width: 420px) {
+  .training-options-button {
+    min-width: var(--touch);
+    padding: 4px;
+  }
+
+  .training-options-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

@@ -1,6 +1,9 @@
 module Page.SightReadingSummaryTest exposing (suite)
 
+import Calendar
 import Expect
+import Library.Piece exposing (Piece)
+import Library.PieceFixtures as PieceFixtures
 import Page.SightReadingSummary as Summary
 import Score.Hand exposing (Hand(..))
 import SightReading.Exercise exposing (Adaptation(..), Exercise)
@@ -54,11 +57,29 @@ untimed base =
     { base | timing = Nothing }
 
 
-completedDays : List Summary.Day -> List Int
-completedDays days =
-    List.indexedMap Tuple.pair days
-        |> List.filter (Tuple.second >> .isComplete)
-        |> List.map Tuple.first
+{-| The days of a calendar that have exercises, each with its count.
+-}
+doneCounts : List (List Summary.Day) -> List ( Calendar.Day, Int )
+doneCounts weeks =
+    List.concat weeks
+        |> List.filter (\day -> day.done > 0)
+        |> List.map (\day -> ( day.day, day.done ))
+
+
+{-| The piece that the exercises come from.
+-}
+piece : Piece
+piece =
+    let
+        sonatina =
+            PieceFixtures.piece "Sonatina" |> PieceFixtures.by "Clementi"
+    in
+    { sonatina | id = "p" }
+
+
+today : Calendar.Day
+today =
+    ( 2026, 11, 8 )
 
 
 suite : Test
@@ -79,31 +100,60 @@ suite =
                         |> Expect.equal "Deleted piece, measures 1–4"
             ]
         , describe "calendar"
-            [ test "has 28 days" <|
+            [ test "has five weeks" <|
                 \_ ->
-                    Summary.calendar Time.utc now 1 [] |> List.length |> Expect.equal 28
-            , test "ends with today" <|
+                    Summary.calendar Time.utc now [] |> List.length |> Expect.equal 5
+            , test "starts each week on a Monday" <|
                 \_ ->
-                    Summary.calendar Time.utc now 1 []
+                    Summary.calendar Time.utc now []
+                        |> List.filterMap (List.head >> Maybe.map .day)
+                        |> Expect.equal [ ( 2026, 10, 5 ), ( 2026, 10, 12 ), ( 2026, 10, 19 ), ( 2026, 10, 26 ), ( 2026, 11, 2 ) ]
+            , test "ends with the Sunday of the week that contains today" <|
+                \_ ->
+                    Summary.calendar Time.utc now []
+                        |> List.concat
                         |> List.reverse
                         |> List.head
-                        |> Maybe.map (.day >> Time.toDay Time.utc)
-                        |> Expect.equal (Just 8)
-            , test "marks the days on which the daily goal was reached, counting from the oldest" <|
+                        |> Maybe.map .day
+                        |> Expect.equal (Just ( 2026, 11, 8 ))
+            , test "counts the exercises of each day that count towards the daily goal" <|
                 \_ ->
-                    Summary.calendar Time.utc now 1 [ attempt Daily 0 1, attempt Daily 2 1 ]
-                        |> completedDays
-                        |> Expect.equal [ 25, 27 ]
-            , test "leaves unmarked a day with fewer attempts than the daily goal" <|
-                \_ ->
-                    Summary.calendar Time.utc now 2 [ attempt Daily 0 1 ]
-                        |> completedDays
-                        |> Expect.equal []
+                    Summary.calendar Time.utc now [ attempt Daily 0 1, attempt Extra 0 1, attempt Daily 2 1 ]
+                        |> doneCounts
+                        |> Expect.equal [ ( ( 2026, 11, 6 ), 1 ), ( ( 2026, 11, 8 ), 2 ) ]
             , test "does not count repeats" <|
                 \_ ->
-                    Summary.calendar Time.utc now 1 [ attempt Repeat 0 1 ]
-                        |> completedDays
+                    Summary.calendar Time.utc now [ attempt Repeat 0 1 ]
+                        |> doneCounts
                         |> Expect.equal []
+            ]
+        , describe "dayMark"
+            [ test "marks a day that reached the daily goal as a completed set" <|
+                \_ ->
+                    Summary.dayMark today 3 { day = ( 2026, 11, 6 ), done = 3 }
+                        |> Expect.equal Summary.SetCompleted
+            , test "marks a day with fewer exercises than the daily goal as a started set" <|
+                \_ ->
+                    Summary.dayMark today 3 { day = ( 2026, 11, 6 ), done = 2 }
+                        |> Expect.equal Summary.SetStarted
+            , test "marks a day without exercises as having none" <|
+                \_ ->
+                    Summary.dayMark today 3 { day = ( 2026, 11, 6 ), done = 0 }
+                        |> Expect.equal Summary.NoExercises
+            , test "marks a day after today as upcoming" <|
+                \_ ->
+                    Summary.dayMark ( 2026, 11, 5 ) 3 { day = ( 2026, 11, 6 ), done = 0 }
+                        |> Expect.equal Summary.Upcoming
+            ]
+        , describe "sourceParts"
+            [ test "gives the piece's title and composer apart from the measures" <|
+                \_ ->
+                    Summary.sourceParts [ piece ] (exercise "e")
+                        |> Expect.equal { title = "Sonatina", composer = "Clementi", measures = "measures 1–4" }
+            , test "names a piece that is no longer in the library as deleted" <|
+                \_ ->
+                    Summary.sourceParts [] (exercise "e")
+                        |> Expect.equal { title = "Deleted piece", composer = "", measures = "measures 1–4" }
             ]
         , describe "meanScores"
             [ test "averages each score over the attempts" <|
