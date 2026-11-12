@@ -121,6 +121,11 @@ suite =
                 \_ -> Facets.hiddenForUnknownGrade none library |> Expect.equal 0
             , test "applies the other facets" <|
                 \_ -> Facets.hiddenForUnknownGrade { none | grade = Just 1, source = Just BuiltIn } library |> Expect.equal 0
+            , test "leaves out built-in pieces" <|
+                \_ ->
+                    Facets.index [] Dict.empty [ sketch, minuet ]
+                        |> Facets.hiddenForUnknownGrade { none | grade = Just 1 }
+                        |> Expect.equal 1
             ]
         , describe "summary"
             [ test "counts the matching pieces and their collections" <|

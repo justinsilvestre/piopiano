@@ -208,7 +208,7 @@ counts selection (Index { entries, composers }) =
     }
 
 
-{-| With a grade chosen, how many pieces match everything else but are left out because their grade is not known.
+{-| With a grade chosen, how many of the user's own pieces match everything else but are left out because their grade is not known.
 -}
 hiddenForUnknownGrade : Selection -> Index -> Int
 hiddenForUnknownGrade selection (Index { entries }) =
@@ -216,7 +216,7 @@ hiddenForUnknownGrade selection (Index { entries }) =
         0
 
     else
-        countWhere (\entry -> entry.grade == Nothing && isMatch (without GradeFacet selection) entry) entries
+        countWhere (\entry -> entry.source == Yours && entry.grade == Nothing && isMatch (without GradeFacet selection) entry) entries
 
 
 {-| How many pieces match, and how many collections the matching built-in pieces belong to.

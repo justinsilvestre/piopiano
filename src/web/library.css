@@ -1,0 +1,306 @@
+/* Library filter chips */
+
+.library-filters {
+  margin-bottom: 12px;
+}
+
+.filter-row {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 8px;
+  align-items: start;
+  margin-bottom: 8px;
+}
+
+.filter-row-label {
+  padding-top: 8px;
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+.filter-row-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.filter-chip[aria-pressed="true"] {
+  background: var(--color-text);
+  border-color: var(--color-text);
+  color: var(--color-bg);
+}
+
+.filter-chip:disabled {
+  border-style: dashed;
+  color: var(--color-muted);
+  cursor: default;
+}
+
+.filter-count {
+  font-size: 0.8em;
+  color: var(--color-muted);
+}
+
+.filter-chip[aria-pressed="true"] .filter-count {
+  color: inherit;
+  opacity: 0.75;
+}
+
+.filter-chip-more[aria-expanded="true"] {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.filter-option {
+  font-size: 0.9rem;
+}
+
+.filter-note {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+.filter-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.9rem;
+  color: var(--color-muted);
+}
+
+/* The A–Z list of composers, under its button */
+
+.filter-popover-anchor {
+  position: relative;
+  display: inline-block;
+}
+
+.filter-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 20;
+  width: min(320px, calc(100vw - 32px));
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+
+.composer-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+
+.composer-picker-search {
+  width: 100%;
+}
+
+.composer-picker-list {
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.composer-picker-entry {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.composer-picker-entry:hover:not(:disabled) {
+  background: var(--color-bg);
+}
+
+.composer-picker-entry[aria-pressed="true"] {
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.composer-picker-entry:disabled {
+  color: var(--color-muted);
+  cursor: default;
+}
+
+/* Phones: a row of facet buttons, each opening a bottom sheet */
+
+.filter-bar {
+  display: none;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-right: 32px;
+  mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+}
+
+.filter-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.filter-facet {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: var(--touch);
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.filter-facet-chosen {
+  padding: 0;
+  background: var(--color-text);
+  border-color: var(--color-text);
+  color: var(--color-bg);
+}
+
+.filter-facet-open,
+.filter-facet-clear {
+  min-height: var(--touch);
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.filter-facet-open {
+  padding: 0 4px 0 14px;
+}
+
+.filter-facet-clear {
+  min-width: var(--touch);
+  padding: 0 12px 0 4px;
+  font-size: 1.1rem;
+}
+
+.filter-bar-clear {
+  flex: none;
+  white-space: nowrap;
+}
+
+.filter-sheet-layer {
+  display: none;
+}
+
+.filter-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: var(--color-dim);
+}
+
+.filter-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 41;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 85vh;
+  padding: 8px 16px calc(16px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  border-top: 1px solid var(--color-border);
+  border-radius: 14px 14px 0 0;
+  background: var(--color-surface);
+  box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.15);
+}
+
+.filter-sheet-grab {
+  align-self: center;
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-border);
+}
+
+.filter-sheet-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.filter-sheet-heading h2 {
+  margin: 0;
+}
+
+.filter-sheet .filter-chip,
+.filter-sheet .composer-picker-entry {
+  min-height: var(--touch);
+}
+
+.filter-sheet .composer-picker-list {
+  max-height: 40vh;
+}
+
+.filter-sheet-show {
+  width: 100%;
+}
+
+@media (pointer: coarse) {
+  .filter-chip {
+    min-height: var(--touch);
+  }
+}
+
+@media (max-width: 700px) {
+  .filter-rows {
+    display: none;
+  }
+
+  .filter-bar {
+    display: flex;
+  }
+
+  .filter-sheet-layer {
+    display: block;
+  }
+}
