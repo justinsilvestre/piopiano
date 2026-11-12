@@ -1420,7 +1420,15 @@ lastRunOf session model build =
         earlier =
             Session.attemptsForPiece model.piece.id session |> Attempt.forSection attempt.sectionId
     in
-    { attempt = attempt, previousBest = Score.best attempt.mode attempt.hands earlier }
+    { attempt = attempt
+    , previousBest =
+        case attempt.mode of
+            Attempt.LearnMode ->
+                Score.learned attempt.hands earlier
+
+            Attempt.PerformMode ->
+                Score.best Attempt.PerformMode attempt.hands earlier
+    }
 
 
 {-| Records an attempt against the active section, if there is one, given a builder taking the section's id and the attempt's id.

@@ -31,7 +31,27 @@ withHands hands attempt =
 suite : Test
 suite =
     describe "Progress.Score"
-        [ describe "ofAttempt"
+        [ describe "learned"
+            [ test "counts a Perform run that beats every Learn run" <|
+                \_ -> Score.learned Both [ learn 0.8, perform 1 (Just 0.9) 100 ] |> Maybe.map .percent |> Expect.equal (Just 0.9)
+            , test "keeps a Learn run that beats every Perform run" <|
+                \_ -> Score.learned Both [ learn 0.95, perform 1 (Just 0.9) 100 ] |> Maybe.map .percent |> Expect.equal (Just 0.95)
+            ]
+        , describe "shown"
+            [ test "shows the Perform score" <|
+                \_ -> (Score.shown Both [ learn 0.8, perform 1 (Just 0.9) 100 ]).perform |> Maybe.map .percent |> Expect.equal (Just 0.9)
+            , test "hides a Learn score no higher than the Perform score" <|
+                \_ -> (Score.shown Both [ learn 0.9, perform 1 (Just 0.9) 100 ]).learn |> Expect.equal Nothing
+            , test "shows a Learn score higher than the Perform score" <|
+                \_ -> (Score.shown Both [ learn 0.95, perform 1 (Just 0.9) 100 ]).learn |> Maybe.map .percent |> Expect.equal (Just 0.95)
+            , test "shows a Learn score when there is no Perform score" <|
+                \_ -> (Score.shown Both [ learn 0.5 ]).learn |> Maybe.map .percent |> Expect.equal (Just 0.5)
+            , test "shows a perfect Learn score above an equal Perform score that is not perfect" <|
+                \_ -> (Score.shown Both [ learn 1, perform 1 (Just 1) 100 |> withWrongNotes 1 ]).learn |> Maybe.map .perfect |> Expect.equal (Just True)
+            , test "counts only the given hands" <|
+                \_ -> (Score.shown Both [ learn 0.95, perform 1 (Just 1) 100 |> withHands RightOnly ]).learn |> Maybe.map .percent |> Expect.equal (Just 0.95)
+            ]
+        , describe "ofAttempt"
             [ describe "in Learn mode"
                 [ test "scores the accuracy" <|
                     \_ -> (Score.ofAttempt (learn 0.8)).percent |> Expect.within (Expect.Absolute 1.0e-9) 0.8

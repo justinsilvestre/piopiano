@@ -43,8 +43,10 @@ view session badge model =
             , PieceHints.view session model
             , PieceSummary.view session model
             ]
-        , keyboardPanel session model
-        , PieceDock.view model
+        , Html.div [ Attr.class "piece-dock-area", Attr.attribute "data-sticky-footer" "" ]
+            [ keyboardPanel session model
+            , PieceDock.view model
+            ]
         ]
 
 

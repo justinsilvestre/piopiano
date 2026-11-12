@@ -13,7 +13,7 @@ import Ui.Aria as Aria
 
 view : Model -> Html Msg
 view model =
-    Html.div [ Attr.class "piece-dock", Attr.attribute "data-sticky-footer" "", Attr.attribute "role" "toolbar", Attr.attribute "aria-label" "Playback" ]
+    Html.div [ Attr.class "piece-dock", Attr.attribute "role" "toolbar", Attr.attribute "aria-label" "Playback" ]
         [ Html.div [ Attr.class "dock-transport" ] (transportButtons model ++ [ modeControl model ])
         , if isOneHanded model.score then
             Html.text ""
@@ -117,9 +117,9 @@ handsButton current ( hands, label ) =
 -}
 tempoControl : Model -> Html Msg
 tempoControl model =
-    Html.div [ Attr.class "segmented tempo-control", Attr.attribute "role" "group", Attr.attribute "aria-label" "Tempo" ]
+    Html.div [ Attr.class "segmented stepper", Attr.attribute "role" "group", Attr.attribute "aria-label" "Tempo" ]
         [ Html.button [ Attr.class "button", Attr.attribute "aria-label" "Slower", Attr.disabled (model.tempoPercent <= 20), Events.onClick (TempoChanged (model.tempoPercent - 5)) ] [ Html.text "−" ]
-        , Html.span [ Attr.class "tempo-value", Attr.attribute "aria-live" "polite" ] [ Html.text (String.fromInt model.tempoPercent ++ "%") ]
+        , Html.span [ Attr.class "stepper-value", Attr.attribute "aria-live" "polite" ] [ Html.text (String.fromInt model.tempoPercent ++ "%") ]
         , Html.button [ Attr.class "button", Attr.attribute "aria-label" "Faster", Attr.disabled (model.tempoPercent >= 150), Events.onClick (TempoChanged (model.tempoPercent + 5)) ] [ Html.text "+" ]
         , Html.button
             [ Attr.classList [ ( "button", True ), ( "button-icon", True ), ( "button-selected", model.metronome ) ]
@@ -140,15 +140,27 @@ moreMenu model =
         [ Html.button [ Attr.class "button", Aria.expanded (model.openMenu == MoreMenu), Events.onClick (MenuToggled MoreMenu) ] [ Html.text "More" ]
         , if model.openMenu == MoreMenu then
             Html.div [ Attr.class "popover popover-up popover-end more-menu" ]
-                [ Html.label [ Attr.class "menu-check" ]
-                    [ Html.input [ Attr.type_ "checkbox", Attr.checked model.keyboardShown, Events.onClick KeyboardToggled ] []
-                    , Html.text "On-screen keyboard"
+                [ Html.button
+                    [ Attr.class "menu-row"
+                    , Attr.attribute "role" "switch"
+                    , Attr.attribute "aria-checked" (boolString model.keyboardShown)
+                    , Events.onClick KeyboardToggled
                     ]
-                , Html.label [ Attr.class "slider" ]
-                    [ Html.span [] [ Html.text ("Zoom " ++ String.fromInt model.zoomPercent ++ "%") ]
-                    , Html.input [ Attr.type_ "range", Attr.min "40", Attr.max "200", Attr.step "10", Attr.value (String.fromInt model.zoomPercent), Events.onInput (String.toInt >> Maybe.withDefault 100 >> ZoomChanged) ] []
+                    [ Html.span [ Attr.class "menu-row-label" ] [ Html.text "On-screen keyboard" ]
+                    , Html.span [ Attr.classList [ ( "switch", True ), ( "switch-on", model.keyboardShown ) ], Attr.attribute "aria-hidden" "true" ] []
                     ]
-                , Html.a [ Attr.class "menu-link", Attr.href "/settings" ] [ Html.text "Sound settings ›" ]
+                , Html.div [ Attr.class "menu-row" ]
+                    [ Html.span [ Attr.class "menu-row-label" ] [ Html.text "Zoom" ]
+                    , Html.div [ Attr.class "segmented stepper", Attr.attribute "role" "group", Attr.attribute "aria-label" "Zoom" ]
+                        [ Html.button [ Attr.class "button", Attr.attribute "aria-label" "Zoom out", Attr.disabled (model.zoomPercent <= 40), Events.onClick (ZoomChanged (model.zoomPercent - 10)) ] [ Html.text "−" ]
+                        , Html.span [ Attr.class "stepper-value" ] [ Html.text (String.fromInt model.zoomPercent ++ "%") ]
+                        , Html.button [ Attr.class "button", Attr.attribute "aria-label" "Zoom in", Attr.disabled (model.zoomPercent >= 200), Events.onClick (ZoomChanged (model.zoomPercent + 10)) ] [ Html.text "+" ]
+                        ]
+                    ]
+                , Html.a [ Attr.class "menu-row", Attr.href "/settings" ]
+                    [ Html.span [ Attr.class "menu-row-label" ] [ Html.text "Sound settings" ]
+                    , Html.span [ Attr.class "menu-row-note" ] [ Html.text "›" ]
+                    ]
                 ]
 
           else

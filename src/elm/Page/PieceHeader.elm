@@ -38,7 +38,7 @@ view session badge model =
             ]
         , case model.origin of
             FromLibrary ->
-                PieceSections.medals session model model.piece.id
+                PieceSections.earnedMedals session model model.piece.id
 
             Generated ->
                 Html.text ""

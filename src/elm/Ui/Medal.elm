@@ -1,4 +1,4 @@
-module Ui.Medal exposing (view)
+module Ui.Medal exposing (columns, onlyEarned, view)
 
 {-| A Learn or Perform medal with its score, as in "Learn: 88%, Silver".
 Learn and Perform medals share a shape and differ only by the icon in their middle.
@@ -30,6 +30,34 @@ view mode score =
 badge : Mode -> Maybe Medal -> Html msg
 badge mode earned =
     Html.span [ Attr.class ("medal medal-" ++ tierClass earned), Attr.attribute "aria-hidden" "true" ] [ icon mode ]
+
+
+{-| The medals worth showing, as `Progress.Score.shown` gives them, in two columns: Learn, then Perform.
+The Learn column is empty when the Perform score vouches for it, and both show a dash when nothing has been scored.
+-}
+columns : { learn : Maybe Score, perform : Maybe Score } -> List (Html msg)
+columns scores =
+    [ case ( scores.learn, scores.perform ) of
+        ( Just _, _ ) ->
+            view LearnMode scores.learn
+
+        ( Nothing, Nothing ) ->
+            view LearnMode Nothing
+
+        ( Nothing, Just _ ) ->
+            Html.span [] []
+    , view PerformMode scores.perform
+    ]
+
+
+{-| Only the medals actually earned, as `Progress.Score.shown` gives them, with no placeholder for a missing score.
+-}
+onlyEarned : { learn : Maybe Score, perform : Maybe Score } -> List (Html msg)
+onlyEarned scores =
+    List.filterMap identity
+        [ Maybe.map (Just >> view LearnMode) scores.learn
+        , Maybe.map (Just >> view PerformMode) scores.perform
+        ]
 
 
 accessibleLabel : Mode -> Maybe Score -> Maybe Medal -> String

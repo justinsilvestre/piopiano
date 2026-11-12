@@ -66,7 +66,7 @@ modeScores : Session -> List Attempt -> Mode -> Html Msg
 modeScores session attempts mode =
     let
         best =
-            Score.best mode Both attempts
+            bestOf mode Both attempts
     in
     Html.div [ Attr.class "section-details-mode" ]
         [ Html.h4 [] [ Html.text (Attempt.modeLabel mode) ]
@@ -80,12 +80,12 @@ handsScore : Session -> List Attempt -> Mode -> Hands -> Html msg
 handsScore session attempts mode hands =
     let
         matching =
-            List.filter (\attempt -> attempt.mode == mode && attempt.hands == hands) attempts
+            List.filter (\attempt -> (attempt.mode == mode || mode == LearnMode) && attempt.hands == hands) attempts
     in
     Html.li []
         [ Html.span [ Attr.class "hands-name" ] [ Html.text (Hand.handsLabel hands) ]
         , Html.text
-            (case ( Score.best mode hands matching, List.head matching ) of
+            (case ( bestOf mode hands attempts, List.head matching ) of
                 ( Just score, Just latest ) ->
                     " " ++ Score.percentLabel score.percent ++ " · " ++ Format.date session.zone latest.startedAt
 
@@ -93,6 +93,18 @@ handsScore session attempts mode hands =
                     " —"
             )
         ]
+
+
+{-| The best score in a mode. A Learn score counts Perform runs too, since performing a passage shows its notes are learned.
+-}
+bestOf : Mode -> Hands -> List Attempt -> Maybe Score.Score
+bestOf mode =
+    case mode of
+        LearnMode ->
+            Score.learned
+
+        PerformMode ->
+            Score.best PerformMode
 
 
 {-| The score needed for the next medal, such as "Score 95% for Gold".

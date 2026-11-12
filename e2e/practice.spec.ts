@@ -51,14 +51,14 @@ async function play(page: Page, midi: number) {
   await page.evaluate((note) => window.piopiano.noteOff(note), midi);
 }
 
-test("adding a piece shows it in the library with its metadata", async ({
+test("adding a piece shows it in the library with its metadata and no medals yet", async ({
   page,
 }) => {
   await addLittleStudy(page);
   await expect(page.getByText("Test Composer")).toBeVisible();
   await expect(
-    page.getByRole("img", { name: "Learn: not yet scored" }),
-  ).toBeVisible();
+    page.getByRole("img", { name: /^(Learn|Perform):/ }),
+  ).toHaveCount(0);
 });
 
 test("the library survives a reload", async ({ page }) => {

@@ -1,4 +1,4 @@
-module Page.PieceSections exposing (bar, medals)
+module Page.PieceSections exposing (bar, earnedMedals)
 
 {-| The section bar, which names the selected section and opens the section menu: an outline of the piece's sections with their keys and scores.
 -}
@@ -212,7 +212,7 @@ outlineRow session model above row =
             sectionAttempts session model section.id
     in
     Html.li [ Attr.classList [ ( "outline-row", True ), ( "outline-selected", selected ) ] ]
-        [ Html.button
+        ([ Html.button
             [ Attr.class "outline-select"
             , Attr.style "padding-left" (String.fromInt (12 + 16 * row.depth) ++ "px")
             , Aria.pressed selected
@@ -229,17 +229,17 @@ outlineRow session model above row =
             [ Html.span [ Attr.class "section-name" ] [ Html.text section.name ]
             , Html.span [ Attr.class "section-range" ] [ Html.text (rangeLabel section.startMeasure section.endMeasure) ]
             ]
-        , Html.span [ Attr.class "outline-key" ]
+         , Html.span [ Attr.class "outline-key" ]
             [ if isWhole || (sectionKey model section /= Nothing && sectionKey model section /= above) then
                 keyLabel model (Piece.sectionKeySources model section)
 
               else
                 Html.text ""
             ]
-        , Medal.view LearnMode (Score.best LearnMode Both attempts)
-        , Medal.view PerformMode (Score.best PerformMode Both attempts)
-        , Html.button [ Attr.class "outline-more", Attr.attribute "aria-label" ("Details of " ++ section.name), Events.onClick (SectionDetailsOpened section.id) ] [ Html.text "⋯" ]
-        ]
+         ]
+            ++ Medal.columns (Score.shown Both attempts)
+            ++ [ Html.button [ Attr.class "outline-more", Attr.attribute "aria-label" ("Details of " ++ section.name), Events.onClick (SectionDetailsOpened section.id) ] [ Html.text "⋯" ] ]
+        )
         :: List.filterMap (handLine attempts) [ LeftOnly, RightOnly ]
 
 
@@ -257,12 +257,12 @@ handLine attempts hands =
     if isHigher (scoresOf LearnMode) || isHigher (scoresOf PerformMode) then
         Just
             (Html.li [ Attr.class "outline-row outline-hand" ]
-                [ Html.span [ Attr.class "outline-hand-name" ] [ Html.text (Hand.handsLabel hands) ]
-                , Html.span [] []
-                , Medal.view LearnMode (Score.best LearnMode hands attempts)
-                , Medal.view PerformMode (Score.best PerformMode hands attempts)
-                , Html.span [] []
-                ]
+                ([ Html.span [ Attr.class "outline-hand-name" ] [ Html.text (Hand.handsLabel hands) ]
+                 , Html.span [] []
+                 ]
+                    ++ Medal.columns (Score.shown hands attempts)
+                    ++ [ Html.span [] [] ]
+                )
             )
 
     else
@@ -274,18 +274,18 @@ sectionAttempts session model sectionId =
     Attempt.forSection sectionId (Session.attemptsForPiece model.piece.id session)
 
 
-{-| The Learn and Perform medals of a section, or of the whole piece given the piece's id, with both hands.
+{-| The Learn and Perform medals of a section, or of the whole piece given the piece's id, with both hands, in the section menu's two medal columns.
 -}
 medals : Session -> Model -> String -> Html msg
 medals session model sectionId =
-    let
-        attempts =
-            sectionAttempts session model sectionId
-    in
-    Html.span [ Attr.class "medals" ]
-        [ Medal.view LearnMode (Score.best LearnMode Both attempts)
-        , Medal.view PerformMode (Score.best PerformMode Both attempts)
-        ]
+    Html.span [ Attr.class "medals" ] (Medal.columns (Score.shown Both (sectionAttempts session model sectionId)))
+
+
+{-| Only the medals a section, or the whole piece given the piece's id, has earned with both hands.
+-}
+earnedMedals : Session -> Model -> String -> Html msg
+earnedMedals session model sectionId =
+    Html.span [ Attr.class "medals" ] (Medal.onlyEarned (Score.shown Both (sectionAttempts session model sectionId)))
 
 
 {-| The key of a section or a range of measures, given what the user chose, if anything, and the key the app

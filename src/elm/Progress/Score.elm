@@ -1,4 +1,4 @@
-module Progress.Score exposing (Medal(..), Score, best, goldThreshold, medal, medalLabel, nextMedal, ofAttempt, percentLabel, totalDurationMs)
+module Progress.Score exposing (Medal(..), Score, best, goldThreshold, learned, medal, medalLabel, nextMedal, ofAttempt, percentLabel, shown, totalDurationMs)
 
 {-| Scores and medals for a section's or piece's attempts.
 
@@ -56,6 +56,59 @@ best mode hands attempts =
         |> List.sortBy (\score -> ( score.percent, perfectRank score ))
         |> List.reverse
         |> List.head
+
+
+{-| The best Learn score with the given hands, counting Perform runs too, since performing a passage shows its notes are learned.
+-}
+learned : Hands -> List Attempt -> Maybe Score
+learned hands attempts =
+    case ( best LearnMode hands attempts, best PerformMode hands attempts ) of
+        ( Just learnt, Just performed ) ->
+            if isHigher performed learnt then
+                Just performed
+
+            else
+                Just learnt
+
+        ( learnt, Nothing ) ->
+            learnt
+
+        ( Nothing, performed ) ->
+            performed
+
+
+{-| The scores worth showing with the given hands: the Perform score, and the Learn score only when it is higher, since a Perform score already vouches for the notes.
+-}
+shown : Hands -> List Attempt -> { learn : Maybe Score, perform : Maybe Score }
+shown hands attempts =
+    let
+        performed =
+            best PerformMode hands attempts
+    in
+    { learn =
+        best LearnMode hands attempts
+            |> Maybe.andThen
+                (\learnt ->
+                    case performed of
+                        Just score ->
+                            if isHigher learnt score then
+                                Just learnt
+
+                            else
+                                Nothing
+
+                        Nothing ->
+                            Just learnt
+                )
+    , perform = performed
+    }
+
+
+{-| Whether one score beats another: a higher percentage, or a perfect run beside an equal one that is not.
+-}
+isHigher : Score -> Score -> Bool
+isHigher score other =
+    score.percent > other.percent || (score.percent == other.percent && score.perfect && not other.perfect)
 
 
 perfectRank : Score -> Int

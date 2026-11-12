@@ -13,7 +13,7 @@ import Library.Collection as Collection exposing (Collection)
 import Library.Genre as Genre
 import Library.Period as Period
 import Library.Piece exposing (Piece)
-import Progress.Attempt exposing (Attempt, Mode(..))
+import Progress.Attempt exposing (Attempt)
 import Progress.Score as Score
 import Score.Hand exposing (Hands(..))
 import Session exposing (Session)
@@ -69,10 +69,9 @@ progress found piece =
             List.filter (\attempt -> attempt.sectionId == piece.id) attempts
     in
     Html.span [ Attr.class "piece-progress" ]
-        [ Medal.view LearnMode (Score.best LearnMode Both wholePieceAttempts)
-        , Medal.view PerformMode (Score.best PerformMode Both wholePieceAttempts)
-        , Html.span [ Attr.class "piece-time" ] [ Html.text (Format.duration (Score.totalDurationMs attempts)) ]
-        ]
+        (Medal.onlyEarned (Score.shown Both wholePieceAttempts)
+            ++ [ Html.span [ Attr.class "piece-time" ] [ Html.text (Format.duration (Score.totalDurationMs attempts)) ] ]
+        )
 
 
 {-| Marks a built-in piece as built in, with the name of its collection.
