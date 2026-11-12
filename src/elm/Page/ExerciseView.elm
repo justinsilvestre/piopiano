@@ -449,7 +449,7 @@ sourceLine session run =
             source
 
         adaptations ->
-            source ++ " (" ++ String.join ", " (List.map Summary.adaptationText adaptations) ++ ")"
+            source ++ " (" ++ String.join ", " (List.map (Summary.adaptationText run.exercise.patternIds) adaptations) ++ ")"
 
 
 resultButtons : Run -> Html Msg

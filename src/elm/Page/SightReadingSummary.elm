@@ -22,6 +22,7 @@ import Score.Key as Key
 import Score.KeySignature exposing (Mode(..))
 import SightReading.Exercise as Exercise exposing (Adaptation(..), Exercise)
 import SightReading.ExerciseAttempt exposing (ExerciseAttempt)
+import SightReading.Pattern as Pattern
 import SightReading.Standing as Standing exposing (Standing(..))
 import Time
 import Ui.Format as Format
@@ -157,14 +158,14 @@ sourceText pieces exercise =
             "Deleted piece, " ++ measures
 
 
-{-| An adaptation in words, such as "transposed from G major" or "right hand only".
-The mode of the source is not recorded, so a transposition names the major key of the source's signature.
+{-| An adaptation of an exercise with the given pattern ids in words, such as "transposed from G minor" or "right hand only".
+A transposition keeps the mode, so the source key is named in the mode of the exercise's key pattern, or as major when it has none.
 -}
-adaptationText : Adaptation -> String
-adaptationText adaptation =
+adaptationText : List String -> Adaptation -> String
+adaptationText patternIds adaptation =
     case adaptation of
         Transposed { semitones, targetFifths } ->
-            "transposed from " ++ Key.name (Key.fromSignature Major (sourceFifths semitones targetFifths))
+            "transposed from " ++ Key.name (Key.fromSignature (modeOf patternIds) (sourceFifths semitones targetFifths))
 
         OneHand hand ->
             handName hand ++ " only"
@@ -183,6 +184,11 @@ adaptationText adaptation =
 
         TopVoiceOnly ->
             "right hand's top line only"
+
+
+modeOf : List String -> Mode
+modeOf patternIds =
+    List.filterMap Pattern.keyOfPattern patternIds |> List.head |> Maybe.map Tuple.second |> Maybe.withDefault Major
 
 
 {-| Moving music up by a semitone adds seven sharps to its key signature, counted around the circle of twelve keys.

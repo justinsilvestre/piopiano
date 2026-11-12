@@ -97,7 +97,7 @@ caption session entry =
         "As written"
 
       else
-        String.join ", " (List.map Summary.adaptationText entry.adaptations)
+        String.join ", " (List.map (Summary.adaptationText (PatternSet.toIds entry.patterns)) entry.adaptations)
             ++ (if entry.isAlternative then
                     " (alternative fit)"
 

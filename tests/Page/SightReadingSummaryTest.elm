@@ -143,21 +143,29 @@ suite =
         , describe "adaptationText"
             [ test "names the source key of a transposition up a whole step to D major" <|
                 \_ ->
-                    Summary.adaptationText (Transposed { semitones = 2, targetFifths = 2 })
+                    Summary.adaptationText [ "key-d-major" ] (Transposed { semitones = 2, targetFifths = 2 })
                         |> Expect.equal "transposed from C major"
             , test "names the source key of a transposition down a fourth to F major" <|
                 \_ ->
-                    Summary.adaptationText (Transposed { semitones = -5, targetFifths = -1 })
+                    Summary.adaptationText [ "key-f-major" ] (Transposed { semitones = -5, targetFifths = -1 })
                         |> Expect.equal "transposed from B♭ major"
+            , test "names a minor source key when the exercise is in a minor key" <|
+                \_ ->
+                    Summary.adaptationText [ "quarter-notes", "key-d-minor" ] (Transposed { semitones = 2, targetFifths = -1 })
+                        |> Expect.equal "transposed from C minor"
+            , test "names the major source key when the exercise has no key pattern" <|
+                \_ ->
+                    Summary.adaptationText [ "quarter-notes" ] (Transposed { semitones = 2, targetFifths = -1 })
+                        |> Expect.equal "transposed from E♭ major"
             , test "describes one hand only" <|
                 \_ ->
-                    Summary.adaptationText (OneHand RightHand) |> Expect.equal "right hand only"
+                    Summary.adaptationText [] (OneHand RightHand) |> Expect.equal "right hand only"
             , test "describes an octave shift down" <|
                 \_ ->
-                    Summary.adaptationText (OctaveShift LeftHand -1) |> Expect.equal "left hand moved down an octave"
+                    Summary.adaptationText [] (OctaveShift LeftHand -1) |> Expect.equal "left hand moved down an octave"
             , test "describes a shift of two octaves up" <|
                 \_ ->
-                    Summary.adaptationText (OctaveShift RightHand 2) |> Expect.equal "right hand moved up 2 octaves"
+                    Summary.adaptationText [] (OctaveShift RightHand 2) |> Expect.equal "right hand moved up 2 octaves"
             ]
         , describe "outcomesSentence"
             [ test "says when the pattern has not been met" <|

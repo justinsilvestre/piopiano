@@ -448,7 +448,7 @@ historyEntry session { exercise, attempt } =
                 Html.text ""
 
               else
-                Html.span [ Attr.class "piece-category" ] [ Html.text (String.join ", " (List.map Summary.adaptationText exercise.adaptations)) ]
+                Html.span [ Attr.class "piece-category" ] [ Html.text (String.join ", " (List.map (Summary.adaptationText exercise.patternIds) exercise.adaptations)) ]
             ]
         ]
 
