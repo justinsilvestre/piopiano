@@ -4,8 +4,11 @@ import Expect
 import Page.ScalesExercise as ScalesExercise exposing (Effect(..), Model, Msg(..))
 import Page.ScalesExerciseFixtures exposing (cMajor, gMajor, now, sessionWith, steps)
 import Page.ScalesExerciseRun
+import Random
 import Scales exposing (Scales)
 import Scales.Attempt as Attempt
+import Scales.AttemptFixtures exposing (attempt)
+import Scales.Item as Item
 import Scales.Level as Level
 import Scales.Request exposing (Request(..))
 import Session exposing (Session)
@@ -79,6 +82,38 @@ isFinished model =
             False
 
 
+{-| A practice sitting of C major for a session with the given attempts.
+-}
+sittingAfter : List Attempt.Attempt -> Model
+sittingAfter attempts =
+    let
+        ( model, _, _ ) =
+            ScalesExercise.init (sessionWithAttempts attempts) (Random.initialSeed 0) (Practice (Item.id cMajor))
+    in
+    model
+
+
+sessionWithAttempts : List Attempt.Attempt -> Session
+sessionWithAttempts attempts =
+    let
+        data =
+            session.data
+    in
+    { session | data = { data | scaleAttempts = attempts } }
+
+
+{-| Three good daily attempts of C major on three days before `now`.
+-}
+playedWell : List Attempt.Attempt
+playedWell =
+    List.map (\day -> attempt Attempt.Daily cMajor (Time.posixToMillis now - day * 24 * 60 * 60 * 1000) 0.95) [ 3, 2, 1 ]
+
+
+press : Msg -> Model -> Model
+press msg model =
+    ScalesExercise.update session msg model |> (\( pressed, _, _ ) -> pressed)
+
+
 suite : Test
 suite =
     describe "Page.ScalesExercise"
@@ -137,6 +172,34 @@ suite =
                         |> ScalesExercise.update session (OpenItemPressed "item")
                         |> (\( _, _, effects ) -> effectNames effects)
                         |> Expect.equal [ "OpenItem" ]
+            ]
+        , describe "a practice sitting"
+            [ test "has three runs for an item not yet played well" <|
+                \_ -> sittingAfter [] |> .total |> Expect.equal 3
+            , test "has one run for an item played well" <|
+                \_ -> sittingAfter playedWell |> .total |> Expect.equal 1
+            , test "plays the item" <|
+                \_ -> sittingAfter [] |> .run |> Maybe.map .item |> Expect.equal (Just cMajor)
+            , test "records practice attempts" <|
+                \_ -> sittingAfter [] |> .run |> Maybe.map .kind |> Expect.equal (Just Attempt.Practice)
+            , describe "when the next run is started"
+                [ test "plays the item again" <|
+                    \_ -> sittingAfter [] |> played |> next |> Tuple.first |> .run |> Maybe.map .item |> Expect.equal (Just cMajor)
+                , test "counts the run's position" <|
+                    \_ -> sittingAfter [] |> played |> next |> Tuple.first |> .position |> Expect.equal 2
+                , test "records it as a practice attempt" <|
+                    \_ -> sittingAfter [] |> played |> next |> Tuple.first |> .run |> Maybe.map .kind |> Expect.equal (Just Attempt.Practice)
+                ]
+            , describe "when Once more is pressed after the last run"
+                [ test "adds a run" <|
+                    \_ -> sittingAfter playedWell |> played |> press OnceMorePressed |> .total |> Expect.equal 2
+                , test "starts the added run" <|
+                    \_ -> sittingAfter playedWell |> played |> press OnceMorePressed |> .position |> Expect.equal 2
+                , test "records it as a practice attempt" <|
+                    \_ -> sittingAfter playedWell |> played |> press OnceMorePressed |> .run |> Maybe.map .kind |> Expect.equal (Just Attempt.Practice)
+                ]
+            , test "ignores Once more before the last run" <|
+                \_ -> sittingAfter [] |> played |> press OnceMorePressed |> .total |> Expect.equal 3
             ]
         , describe "raisedAfterCheck"
             [ test "raises the level by one when the check passed" <|

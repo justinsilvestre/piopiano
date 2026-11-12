@@ -1,6 +1,7 @@
 module Page.ScalesExercise exposing (Effect(..), Model, Msg(..), Verdict, forItems, init, onNoteOn, onPlaybackEnded, onPlaybackPosition, onPlaybackStarted, onTick, raisedAfterCheck, update)
 
 {-| The scales exercise screen: plays the items of a request from memory one at a time, records each attempt, and judges a level check.
+A practice sitting plays its one item as several runs in a row, and can add one more run after the last.
 The steps of one item are in `Page.ScalesExerciseRun`, and the view is in `Page.ScalesExerciseView`.
 
 `init` takes the seed `Main` owns, for choosing a level check's items, and returns the seed it leaves.
@@ -15,6 +16,7 @@ import Random
 import Scales exposing (Scales)
 import Scales.Attempt exposing (Attempt)
 import Scales.Check as Check
+import Scales.Choice as Choice
 import Scales.DailySet as DailySet
 import Scales.Item exposing (Item)
 import Scales.Level as Level
@@ -27,7 +29,7 @@ import Session exposing (Session)
 import Time
 
 
-{-| `position` is the number of the item being played within the request, out of `total`; a daily set counts the items already played today.
+{-| `position` is the number of the item or run being played within the request, out of `total`; a daily set counts the items already played today.
 `checkAttempts` are the attempts of a level check so far, and `verdict` its result once every item is played.
 -}
 type alias Model =
@@ -59,6 +61,7 @@ type Msg
     | AgainPressed
     | OpenItemPressed String
     | NextPressed
+    | OnceMorePressed
     | DonePressed
 
 
@@ -94,6 +97,13 @@ itemsFor session scales seed request =
 
         PlayItem itemId ->
             ( Requirements.find itemId |> Maybe.map List.singleton |> Maybe.withDefault [], seed )
+
+        Practice itemId ->
+            ( Requirements.find itemId
+                |> Maybe.map (List.repeat (Choice.runsFor session.zone itemId session.data.scaleAttempts))
+                |> Maybe.withDefault []
+            , seed
+            )
 
 
 {-| Plays the given items one after another at the given scales level.
@@ -173,6 +183,9 @@ update session msg model =
         NextPressed ->
             moveOn session { model | notice = Nothing }
 
+        OnceMorePressed ->
+            ( onceMore model, Cmd.none, [] )
+
         DonePressed ->
             ( model, Outgoing.stopPlayback, [ Finished ] )
 
@@ -197,6 +210,18 @@ moveOn session model =
 
         _ ->
             ( model, Cmd.none, [ Finished ] )
+
+
+{-| Adds a run of the item just played to the end of a practice sitting, and starts it.
+-}
+onceMore : Model -> Model
+onceMore model =
+    case ( model.request, model.upcoming, model.run ) of
+        ( Practice _, [], Just run ) ->
+            startNext { model | upcoming = [ run.item ], total = model.total + 1, notice = Nothing }
+
+        _ ->
+            model
 
 
 {-| The scales record after a level check: one level higher, at most the highest, when it passed, and unchanged otherwise.

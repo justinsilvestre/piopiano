@@ -81,6 +81,8 @@ suite =
                 \_ -> ScalesExerciseRun.attemptKind Request.LevelCheck |> Expect.equal LevelCheck
             , test "is again for one item played on its own" <|
                 \_ -> ScalesExerciseRun.attemptKind (Request.PlayItem "item") |> Expect.equal Again
+            , test "is practice in a practice sitting" <|
+                \_ -> ScalesExerciseRun.attemptKind (Request.Practice "item") |> Expect.equal Practice
             ]
         , describe "finish"
             [ test "records the run's kind" <|

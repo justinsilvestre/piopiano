@@ -67,6 +67,9 @@ emptyMessage session request =
         ( Just _, PlayItem _ ) ->
             "This scale or arpeggio could not be found."
 
+        ( Just _, Practice _ ) ->
+            "This scale or arpeggio could not be found."
+
 
 noticeLine : Maybe String -> Html Msg
 noticeLine notice =
@@ -91,8 +94,20 @@ header model run =
                 Html.button [ Attr.class "button button-quiet", Events.onClick StopPressed ] [ Html.text "Stop" ]
 
             _ ->
-                Html.button [ Attr.class "button button-quiet", Events.onClick DonePressed ] [ Html.text "Leave" ]
+                Html.button [ Attr.class "button button-quiet", Events.onClick DonePressed ] [ Html.text (leaveText model.request) ]
         ]
+
+
+{-| A practice sitting is stopped rather than left, since it is a series of runs.
+-}
+leaveText : Request -> String
+leaveText request =
+    case request of
+        Practice _ ->
+            "Stop"
+
+        _ ->
+            "Leave"
 
 
 headerParts : Model -> List String
@@ -100,12 +115,22 @@ headerParts model =
     let
         position =
             if model.total > 1 then
-                [ String.fromInt model.position ++ " of " ++ String.fromInt model.total ]
+                [ runPrefix model.request ++ String.fromInt model.position ++ " of " ++ String.fromInt model.total ]
 
             else
                 []
     in
     position ++ [ requestText model.request, Level.name model.level ]
+
+
+runPrefix : Request -> String
+runPrefix request =
+    case request of
+        Practice _ ->
+            "Run "
+
+        _ ->
+            ""
 
 
 requestText : Request -> String
@@ -118,6 +143,9 @@ requestText request =
             "Scales level check"
 
         PlayItem _ ->
+            "From memory"
+
+        Practice _ ->
             "From memory"
 
 
@@ -353,25 +381,43 @@ score label class share =
 
 
 {-| Going on, and outside a level check, playing it again or practicing it with its score.
+A practice sitting offers one more run only after its last run.
 -}
 resultButtons : Model -> Run -> Html Msg
 resultButtons model run =
     Html.div [ Attr.class "button-row" ]
         (Html.button [ Attr.class "button button-primary", Events.onClick NextPressed ] [ Html.text (nextText model) ]
-            :: (if model.request == LevelCheck then
-                    []
+            :: (case ( model.request, model.upcoming ) of
+                    ( LevelCheck, _ ) ->
+                        []
 
-                else
-                    [ Html.button [ Attr.class "button", Events.onClick AgainPressed ] [ Html.text "Go again" ]
-                    , Html.button [ Attr.class "button", Events.onClick (OpenItemPressed (Item.id run.item)) ] [ Html.text "Practice with the score" ]
-                    ]
+                    ( Practice _, [] ) ->
+                        [ Html.button [ Attr.class "button", Events.onClick OnceMorePressed ] [ Html.text "Once more" ]
+                        , scoreButton run
+                        ]
+
+                    ( Practice _, _ ) ->
+                        [ scoreButton run ]
+
+                    _ ->
+                        [ Html.button [ Attr.class "button", Events.onClick AgainPressed ] [ Html.text "Go again" ]
+                        , scoreButton run
+                        ]
                )
         )
+
+
+scoreButton : Run -> Html Msg
+scoreButton run =
+    Html.button [ Attr.class "button", Events.onClick (OpenItemPressed (Item.id run.item)) ] [ Html.text "Practice with the score" ]
 
 
 nextText : Model -> String
 nextText model =
     case ( model.upcoming, model.request ) of
+        ( _ :: _, Practice _ ) ->
+            "Next run"
+
         ( _ :: _, _ ) ->
             "Next"
 

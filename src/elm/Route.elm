@@ -102,6 +102,9 @@ toPath route =
         ScalesExerciseRoute (ScalesRequest.PlayItem itemId) ->
             "/scales/play/" ++ Url.percentEncode itemId
 
+        ScalesExerciseRoute (ScalesRequest.Practice itemId) ->
+            "/scales/practice/" ++ Url.percentEncode itemId
+
         ScaleItemRoute itemId ->
             "/scales/item/" ++ Url.percentEncode itemId
 
@@ -127,6 +130,7 @@ parser =
         , Parser.map (ScalesExerciseRoute ScalesRequest.DailySet) (Parser.s "scales" </> Parser.s "daily")
         , Parser.map (ScalesExerciseRoute ScalesRequest.LevelCheck) (Parser.s "scales" </> Parser.s "check")
         , Parser.map (ScalesRequest.PlayItem >> ScalesExerciseRoute) (Parser.s "scales" </> Parser.s "play" </> decodedSegment)
+        , Parser.map (ScalesRequest.Practice >> ScalesExerciseRoute) (Parser.s "scales" </> Parser.s "practice" </> decodedSegment)
         , Parser.map ScaleItemRoute (Parser.s "scales" </> Parser.s "item" </> decodedSegment)
         , Parser.map ScalesSamplesRoute (Parser.s "dev" </> Parser.s "scales")
         ]

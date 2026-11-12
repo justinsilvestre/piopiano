@@ -128,6 +128,8 @@ suite =
                 \_ -> routeOf "/scales/check" |> Expect.equal (Just (ScalesExerciseRoute LevelCheck))
             , test "reads an item to play from memory" <|
                 \_ -> routeOf "/scales/play/scale.c-major.right.1-octave" |> Expect.equal (Just (ScalesExerciseRoute (PlayItem "scale.c-major.right.1-octave")))
+            , test "reads an item to practice from memory" <|
+                \_ -> routeOf "/scales/practice/scale.c-major.right.1-octave" |> Expect.equal (Just (ScalesExerciseRoute (Practice "scale.c-major.right.1-octave")))
             , test "reads an item to open with its score" <|
                 \_ -> routeOf "/scales/item/scale.c-major.right.1-octave" |> Expect.equal (Just (ScaleItemRoute "scale.c-major.right.1-octave"))
             , test "reads the scales samples" <|
@@ -142,6 +144,8 @@ suite =
                 \_ -> roundTrip (ScalesExerciseRoute LevelCheck) |> Expect.equal (Just (ScalesExerciseRoute LevelCheck))
             , test "leads back to an item to play, whatever characters its id holds" <|
                 \_ -> roundTrip (ScalesExerciseRoute (PlayItem "scale.f#/b minor")) |> Expect.equal (Just (ScalesExerciseRoute (PlayItem "scale.f#/b minor")))
+            , test "leads back to an item to practice, whatever characters its id holds" <|
+                \_ -> roundTrip (ScalesExerciseRoute (Practice "scale.f#/b minor")) |> Expect.equal (Just (ScalesExerciseRoute (Practice "scale.f#/b minor")))
             , test "leads back to an item to open, whatever characters its id holds" <|
                 \_ -> roundTrip (ScaleItemRoute "scale.f#/b minor") |> Expect.equal (Just (ScaleItemRoute "scale.f#/b minor"))
             , test "leads back to the scales samples" <|

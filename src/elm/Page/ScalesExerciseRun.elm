@@ -47,7 +47,7 @@ type alias Done =
     }
 
 
-{-| The kind of attempt the first run of an item records for a request. Playing one item on its own counts as playing it again.
+{-| The kind of attempt the first run of an item records for a request. Playing one item on its own counts as playing it again, unlike a run of a practice sitting.
 -}
 attemptKind : Request -> Kind
 attemptKind request =
@@ -60,6 +60,9 @@ attemptKind request =
 
         Request.PlayItem _ ->
             Again
+
+        Request.Practice _ ->
+            Practice
 
 
 fresh : Int -> Kind -> Item -> Run
