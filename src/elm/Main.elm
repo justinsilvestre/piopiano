@@ -351,7 +351,7 @@ enterRoute route model =
                 Nothing ->
                     ( { model | route = NotFoundRoute }, Cmd.none )
 
-        ( CollectionRoute id, _ ) ->
+        ( CollectionRoute id _, _ ) ->
             ( { model
                 | route = route
                 , collection =
@@ -1404,10 +1404,13 @@ pageBehindPreparing model =
 page : Model -> Html Msg
 page model =
     case ( model.route, model.piece ) of
-        ( LibraryRoute, _ ) ->
+        ( HomeRoute, _ ) ->
             Html.map LibraryMsg (Page.Library.view model.session model.instrumentBadge model.library)
 
-        ( CollectionRoute _, _ ) ->
+        ( LibraryRoute _, _ ) ->
+            Html.map LibraryMsg (Page.Library.view model.session model.instrumentBadge model.library)
+
+        ( CollectionRoute _ _, _ ) ->
             Html.map CollectionMsg (Page.Collection.view model.session model.collection)
 
         ( SettingsRoute, _ ) ->
@@ -1460,11 +1463,24 @@ page model =
 -}
 noticeAfterRouteChange : Route -> Route -> Maybe Notice -> Maybe Notice
 noticeAfterRouteChange from to notice =
-    if from == LibraryRoute && to /= LibraryRoute then
+    if isLibrary from && not (isLibrary to) then
         Nothing
 
     else
         notice
+
+
+isLibrary : Route -> Bool
+isLibrary route =
+    case route of
+        HomeRoute ->
+            True
+
+        LibraryRoute _ ->
+            True
+
+        _ ->
+            False
 
 
 type alias Notice =
@@ -1548,7 +1564,7 @@ pageTitle model =
         ( ScalesSamplesRoute, _ ) ->
             "Example scales · piopiano"
 
-        ( CollectionRoute _, _ ) ->
+        ( CollectionRoute _ _, _ ) ->
             Page.Collection.title model.session model.collection |> Maybe.map (\title -> title ++ " · piopiano") |> Maybe.withDefault "piopiano"
 
         ( SettingsRoute, _ ) ->
