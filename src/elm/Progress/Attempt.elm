@@ -1,8 +1,8 @@
 module Progress.Attempt exposing (Attempt, Mode(..), decoder, encode, forSection, modeLabel)
 
-{-| One recorded run through a section in Practice or Play mode.
-`accuracy` is the share of notes played correctly. `timing`, recorded only in Play mode, is the share of those that were in time.
-It is `Nothing` in Play mode when no note was played correctly.
+{-| One recorded run through a section in Learn or Perform mode.
+`accuracy` is the share of notes played correctly. `timing`, recorded only in Perform mode, is the share of those that were in time.
+It is `Nothing` in Perform mode when no note was played correctly.
 -}
 
 import Json.Decode as Decode exposing (Decoder)
@@ -28,18 +28,18 @@ type alias Attempt =
 
 
 type Mode
-    = PracticeMode
-    | PlayMode
+    = LearnMode
+    | PerformMode
 
 
 modeLabel : Mode -> String
 modeLabel mode =
     case mode of
-        PracticeMode ->
-            "Practice"
+        LearnMode ->
+            "Learn"
 
-        PlayMode ->
-            "Play"
+        PerformMode ->
+            "Perform"
 
 
 forSection : String -> List Attempt -> List Attempt
@@ -104,10 +104,10 @@ field name valueDecoder =
 modeToString : Mode -> String
 modeToString mode =
     case mode of
-        PracticeMode ->
+        LearnMode ->
             "practice"
 
-        PlayMode ->
+        PerformMode ->
             "play"
 
 
@@ -118,10 +118,10 @@ modeDecoder =
             (\value ->
                 case value of
                     "practice" ->
-                        Decode.succeed PracticeMode
+                        Decode.succeed LearnMode
 
                     "play" ->
-                        Decode.succeed PlayMode
+                        Decode.succeed PerformMode
 
                     _ ->
                         Decode.fail ("Unknown mode: " ++ value)

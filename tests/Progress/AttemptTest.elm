@@ -48,17 +48,17 @@ suite =
         [ describe "when encoded and decoded"
             [ test "returns the same practice attempt" <|
                 \_ ->
-                    roundTrip (attempt PracticeMode Nothing)
-                        |> Expect.equal (Ok (attempt PracticeMode Nothing))
+                    roundTrip (attempt LearnMode Nothing)
+                        |> Expect.equal (Ok (attempt LearnMode Nothing))
             , test "returns the same play attempt with its timing" <|
                 \_ ->
-                    roundTrip (attempt PlayMode (Just 0.75))
-                        |> Expect.equal (Ok (attempt PlayMode (Just 0.75)))
+                    roundTrip (attempt PerformMode (Just 0.75))
+                        |> Expect.equal (Ok (attempt PerformMode (Just 0.75)))
             ]
         , describe "when encoded without timing"
             [ test "leaves the timing field out" <|
                 \_ ->
-                    Attempt.encode (attempt PracticeMode Nothing)
+                    Attempt.encode (attempt LearnMode Nothing)
                         |> Decode.decodeValue (Decode.maybe (Decode.field "timing" Decode.value))
                         |> Expect.equal (Ok Nothing)
             ]
@@ -84,7 +84,7 @@ suite =
         , describe "when decoding a play record that scored timing although no note was correct"
             [ test "has no timing" <|
                 \_ ->
-                    Attempt.encode (unplayed PlayMode (Just 1))
+                    Attempt.encode (unplayed PerformMode (Just 1))
                         |> Decode.decodeValue (Decode.map .timing Attempt.decoder)
                         |> Expect.equal (Ok Nothing)
             ]

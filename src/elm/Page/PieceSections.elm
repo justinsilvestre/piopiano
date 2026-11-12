@@ -225,10 +225,10 @@ historyRow session attempt =
 accuracyLabel : Attempt -> String
 accuracyLabel attempt =
     case attempt.mode of
-        PlayMode ->
+        PerformMode ->
             Format.percent attempt.accuracy ++ " · " ++ Format.percentOrDash attempt.timing ++ " in time"
 
-        PracticeMode ->
+        LearnMode ->
             Format.percent attempt.accuracy
 
 

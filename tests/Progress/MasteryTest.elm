@@ -10,7 +10,7 @@ import Time
 
 attempt : Hands -> Float -> Int -> Attempt
 attempt hands accuracy startedAt =
-    { id = String.fromInt startedAt, pieceId = "p", sectionId = "s", mode = PracticeMode, hands = hands, tempoPercent = 100, accuracy = accuracy, timing = Nothing, wrongNotes = 0, stepsPlayed = 10, startedAt = Time.millisToPosix startedAt, durationMs = 1000 }
+    { id = String.fromInt startedAt, pieceId = "p", sectionId = "s", mode = LearnMode, hands = hands, tempoPercent = 100, accuracy = accuracy, timing = Nothing, wrongNotes = 0, stepsPlayed = 10, startedAt = Time.millisToPosix startedAt, durationMs = 1000 }
 
 
 suite : Test
