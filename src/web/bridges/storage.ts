@@ -18,12 +18,16 @@ const RECORD_STORES = [
   "exerciseAttempts",
   "scaleAttempts",
 ] as const satisfies readonly StoreName[];
+const BLOCKED_MESSAGE =
+  "Your library can't open while the app is open in another tab or window. Close the others to continue.";
+const BLOCKING_MESSAGE =
+  "A newer version of the app opened in another tab or window. Reload this one to keep saving your progress.";
 /** Results of analysing pieces. They can be recomputed, so they stay out of bundles. */
 const ANALYSES_STORE = "analyses";
 
 /** Persists the user's data in IndexedDB. Every write is acknowledged implicitly by not failing. */
 export function createStorageBridge(emit: Emit): Bridge {
-  const database = openDatabase();
+  const database = openDatabase(emit);
   return {
     async handle(message: Outgoing) {
       if (!message.tag.startsWith("storage/")) return false;
@@ -37,8 +41,19 @@ export function createStorageBridge(emit: Emit): Bridge {
   };
 }
 
-function openDatabase() {
+/**
+ * Opens the database, upgrading it if needed. An upgrade waits until every other tab has closed its connection,
+ * so each side reports the situation instead of waiting silently.
+ */
+function openDatabase(emit: Emit) {
   return openDB(DATABASE_NAME, DATABASE_VERSION, {
+    blocked() {
+      emit({ tag: "storage/error", message: BLOCKED_MESSAGE });
+    },
+    blocking(_current, _blocked, event) {
+      (event.target as IDBDatabase).close();
+      emit({ tag: "storage/error", message: BLOCKING_MESSAGE });
+    },
     upgrade(db) {
       for (const store of RECORD_STORES)
         if (!db.objectStoreNames.contains(store))
