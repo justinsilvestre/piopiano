@@ -87,6 +87,7 @@ entry onChoose selected ( composer, count ) =
             , Aria.pressed isSelected
             , Attr.disabled (count == 0 && not isSelected)
             , Events.onClick (onChoose composer)
+            , Attr.attribute "aria-label" (Chip.accessibleName (Composer.listed composer) count)
             ]
             [ Html.span [] [ Html.text (Composer.listed composer) ]
             , Html.span [ Attr.class "filter-count" ] [ Html.text (Chip.thousands count) ]

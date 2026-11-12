@@ -76,6 +76,12 @@ suite =
             , test "uses the singular form" <|
                 \_ -> Chip.showLabel 1 |> Expect.equal "Show 1 piece"
             ]
+        , describe "accessibleName"
+            [ test "adds the count of pieces to the chip's words" <|
+                \_ -> Chip.accessibleName "Romantic" 306 |> Expect.equal "Romantic, 306 pieces"
+            , test "uses the singular form" <|
+                \_ -> Chip.accessibleName "Initial" 1 |> Expect.equal "Initial, 1 piece"
+            ]
         , describe "thousands"
             [ test "leaves small numbers alone" <|
                 \_ -> Chip.thousands 999 |> Expect.equal "999"

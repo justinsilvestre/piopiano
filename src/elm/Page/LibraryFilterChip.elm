@@ -1,4 +1,4 @@
-module Page.LibraryFilterChip exposing (Chip(..), choose, composerLabels, facetLabel, facetName, hasChoice, isChosen, label, shortName, showLabel, summary, thousands)
+module Page.LibraryFilterChip exposing (Chip(..), accessibleName, choose, composerLabels, facetLabel, facetName, hasChoice, isChosen, label, shortName, showLabel, summary, thousands)
 
 {-| The chips that narrow the library, one choice per facet, and the words shown on and around them.
 -}
@@ -225,6 +225,13 @@ summary counted =
 
     else
         pieces counted.pieces ++ " in " ++ quantity counted.collections "collection" "collections"
+
+
+{-| What a screen reader announces for a chip with a count: "Romantic, 306 pieces".
+-}
+accessibleName : String -> Int -> String
+accessibleName name count =
+    name ++ ", " ++ pieces count
 
 
 {-| The words on the button that closes a sheet: "Show 38 pieces".

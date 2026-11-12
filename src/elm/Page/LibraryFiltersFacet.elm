@@ -44,23 +44,22 @@ chipButton selection chip name count =
     let
         isSelected =
             Chip.isChosen chip selection
-    in
-    Html.button
-        [ Attr.type_ "button"
-        , Attr.class "filter-chip"
-        , Aria.pressed isSelected
-        , Attr.disabled (count == Just 0 && not isSelected)
-        , Events.onClick (ChipPressed chip)
-        ]
-        (Html.text name
-            :: (case count of
-                    Just number ->
-                        [ Html.span [ Attr.class "filter-count" ] [ Html.text (Chip.thousands number) ] ]
 
-                    Nothing ->
-                        []
-               )
-        )
+        attributes =
+            [ Attr.type_ "button"
+            , Attr.class "filter-chip"
+            , Aria.pressed isSelected
+            , Attr.disabled (count == Just 0 && not isSelected)
+            , Events.onClick (ChipPressed chip)
+            ]
+    in
+    case count of
+        Just number ->
+            Html.button (Attr.attribute "aria-label" (Chip.accessibleName name number) :: attributes)
+                [ Html.text name, Html.span [ Attr.class "filter-count" ] [ Html.text (Chip.thousands number) ] ]
+
+        Nothing ->
+            Html.button attributes [ Html.text name ]
 
 
 chipsOf : Facet -> Counts -> List ( Chip, Maybe Int )
