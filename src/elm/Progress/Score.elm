@@ -1,4 +1,4 @@
-module Progress.Score exposing (Medal(..), Score, best, goldThreshold, learned, medal, medalLabel, nextMedal, ofAttempt, percentLabel, shown, totalDurationMs)
+module Progress.Score exposing (Medal(..), Score, best, goldThreshold, isHigher, learned, medal, medalLabel, nextMedal, ofAttempt, percentLabel, shown, totalDurationMs)
 
 {-| Scores and medals for a section's or piece's attempts.
 
