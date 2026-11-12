@@ -3,19 +3,16 @@ module Page.LibraryModel exposing (Model, Msg(..), init, pagesShown)
 {-| The state and messages of the Library, shared by its update and its views.
 -}
 
-import Library.Piece exposing (Piece)
-import Page.LibraryDetails as LibraryDetails
 import Page.LibraryFilters as LibraryFilters
+import Page.OwnPieces as OwnPieces
 import Route exposing (LibraryQuery)
 
 
-{-| `openMenu` holds the id of the piece whose ⋯ menu is open.
+{-| `own` holds the state of the actions on the user's own pieces.
 `paging` counts the pages of the list shown for the query it was made for; any other query starts again at one page.
 -}
 type alias Model =
-    { editing : Maybe LibraryDetails.Model
-    , openMenu : Maybe String
-    , confirmingDelete : Maybe String
+    { own : OwnPieces.Model
     , filters : LibraryFilters.Model
     , sortMenuOpen : Bool
     , paging : { query : Maybe LibraryQuery, pages : Int }
@@ -29,22 +26,12 @@ type Msg
     | SortMenuClosed
     | MorePressed LibraryQuery
     | ImportPressed
-    | MenuToggled String
-    | MenuClosed
-    | EditPressed Piece
-    | DialogFocused
-    | DetailsMsg LibraryDetails.Msg
-    | RetryPressed String
-    | DeletePressed String
-    | DeleteConfirmed String
-    | DeleteCancelled
+    | OwnMsg OwnPieces.Msg
 
 
 init : Model
 init =
-    { editing = Nothing
-    , openMenu = Nothing
-    , confirmingDelete = Nothing
+    { own = OwnPieces.init
     , filters = LibraryFilters.init
     , sortMenuOpen = False
     , paging = { query = Nothing, pages = 1 }

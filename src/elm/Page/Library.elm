@@ -4,17 +4,11 @@ module Page.Library exposing (Effect(..), History(..), Model, Msg, init, subscri
 The user's own pieces can be added, edited, and deleted here; built-in pieces cannot.
 -}
 
-import Assistant.Status exposing (Purpose(..))
 import Bridge.Outgoing as Outgoing
-import Browser.Dom as Dom
 import Html exposing (Html)
 import Html.Attributes as Attr
 import Library.Facets as Facets
-import Library.Piece as Piece exposing (Piece)
 import Library.Sort as Sort
-import List.Extra
-import Page.EditDetailsDialog as EditDetailsDialog
-import Page.LibraryDetails as LibraryDetails
 import Page.LibraryFilters as LibraryFilters
 import Page.LibraryList as LibraryList
 import Page.LibraryModel as LibraryModel exposing (Msg(..), pagesShown)
@@ -22,11 +16,10 @@ import Page.LibraryNoResults as NoResults
 import Page.LibraryPieceRow as PieceRow
 import Page.LibrarySortMenu as SortMenu
 import Page.LibraryToolbar as Toolbar
-import Page.OwnPieceMenu as OwnPieceMenu
+import Page.OwnPieces as OwnPieces
 import Progress.PieceProgress as PieceProgress
 import Route exposing (LibraryQuery)
 import Session exposing (Session)
-import Task
 
 
 type alias Model =
@@ -41,10 +34,7 @@ type alias Msg =
 -}
 type Effect
     = Navigate LibraryQuery History
-    | EditDetails String Piece.Details
-    | DeletePiece String
-    | AskAssistant Purpose String
-    | DismissProposals String
+    | OwnPieceEffect OwnPieces.Effect
 
 
 type History
@@ -87,66 +77,12 @@ update query msg model =
         ImportPressed ->
             ( model, Outgoing.pickScores, [] )
 
-        MenuToggled id ->
-            ( { model | openMenu = toggled id model.openMenu }, Cmd.none, [] )
-
-        MenuClosed ->
-            ( { model | openMenu = Nothing }, Cmd.none, [] )
-
-        EditPressed piece ->
-            ( { model | editing = Just (LibraryDetails.init piece), openMenu = Nothing }
-            , Task.attempt (\_ -> DialogFocused) (Dom.focus EditDetailsDialog.focusId)
-            , []
-            )
-
-        DialogFocused ->
-            ( model, Cmd.none, [] )
-
-        DetailsMsg detailsMsg ->
-            case model.editing of
-                Just form ->
-                    let
-                        ( editing, effects ) =
-                            LibraryDetails.update detailsMsg form
-                    in
-                    ( { model | editing = editing }, Cmd.none, List.map detailsEffect effects )
-
-                Nothing ->
-                    ( model, Cmd.none, [] )
-
-        RetryPressed id ->
-            ( model, Cmd.none, [ AskAssistant FillIn id ] )
-
-        DeletePressed id ->
-            ( { model | confirmingDelete = Just id, openMenu = Nothing }, Cmd.none, [] )
-
-        DeleteConfirmed id ->
-            ( { model | confirmingDelete = Nothing }, Cmd.none, [ DeletePiece id ] )
-
-        DeleteCancelled ->
-            ( { model | confirmingDelete = Nothing }, Cmd.none, [] )
-
-
-toggled : String -> Maybe String -> Maybe String
-toggled id open =
-    if open == Just id then
-        Nothing
-
-    else
-        Just id
-
-
-detailsEffect : LibraryDetails.Effect -> Effect
-detailsEffect effect =
-    case effect of
-        LibraryDetails.Save id details ->
-            EditDetails id details
-
-        LibraryDetails.Close id ->
-            DismissProposals id
-
-        LibraryDetails.Ask id ->
-            AskAssistant Propose id
+        OwnMsg ownMsg ->
+            let
+                ( own, cmd, effects ) =
+                    OwnPieces.update ownMsg model.own
+            in
+            ( { model | own = own }, Cmd.map OwnMsg cmd, List.map OwnPieceEffect effects )
 
 
 {-| Closes the open sheet, list, or menu on Escape, and the lists that drop down on a press outside them. Escape also cancels the details dialog.
@@ -155,17 +91,7 @@ subscriptions : Model -> Sub Msg
 subscriptions model =
     Sub.batch
         [ LibraryFilters.subscriptions model.filters |> Sub.map FiltersMsg
-        , case model.openMenu of
-            Just id ->
-                OwnPieceMenu.subscriptions id MenuClosed
-
-            Nothing ->
-                Sub.none
-        , if model.editing == Nothing then
-            Sub.none
-
-          else
-            EditDetailsDialog.subscriptions |> Sub.map DetailsMsg
+        , OwnPieces.subscriptions model.own |> Sub.map OwnMsg
         , SortMenu.subscriptions SortMenuClosed model.sortMenuOpen
         ]
 
@@ -216,20 +142,5 @@ view session query model =
                 query
                 (Sort.lookups session.collections grades progress library)
                 matching
-        , detailsDialog session library model
+        , OwnPieces.dialog session model.own |> Html.map OwnMsg
         ]
-
-
-detailsDialog : Session -> List Piece -> Model -> Html Msg
-detailsDialog session library model =
-    case model.editing of
-        Just form ->
-            case List.Extra.find (\piece -> piece.id == form.id) library of
-                Just piece ->
-                    EditDetailsDialog.view session piece form |> Html.map DetailsMsg
-
-                Nothing ->
-                    Html.text ""
-
-        Nothing ->
-            Html.text ""

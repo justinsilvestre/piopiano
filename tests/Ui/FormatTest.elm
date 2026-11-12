@@ -34,6 +34,16 @@ suite =
             , test "adds the year for a day in another year" <|
                 \_ -> Format.shortDay Time.utc (at 2026 1 2 8) (at 2025 12 30 8) |> Expect.equal "Dec 30, 2025"
             ]
+        , describe "calendarDay"
+            [ test "gives the weekday, month, day, and year" <|
+                \_ -> Format.calendarDay ( 2026, 11, 9 ) |> Expect.equal "Mon, Nov 9, 2026"
+            , test "names a Sunday correctly" <|
+                \_ -> Format.calendarDay ( 2026, 11, 15 ) |> Expect.equal "Sun, Nov 15, 2026"
+            ]
+        , describe "monthName"
+            [ test "abbreviates December" <|
+                \_ -> Format.monthName 12 |> Expect.equal "Dec"
+            ]
         ]
 
 

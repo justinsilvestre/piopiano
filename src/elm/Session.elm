@@ -1,4 +1,4 @@
-module Session exposing (BuiltInIndex(..), Session, assistantStatus, attemptsForPiece, builtInPieces, exerciseIndex, findPiece, isAnalysed, isPreparingExercises, ownPiecesWaitingForAnalysis, pieceGrades, pieces, piecesWaitingForAnalysis, putDeviceAnalysis, removeDeviceAnalysis, sectionsForPiece, setDeviceAnalyses, setShippedGrades)
+module Session exposing (BuiltInIndex(..), Session, assistantStatus, attemptsForPiece, builtInPieces, exerciseIndex, findPiece, isAnalysed, isPreparingExercises, ownPiecesWaitingForAnalysis, pieceGrades, pieces, piecesWaitingForAnalysis, practiceDays, putDeviceAnalysis, removeDeviceAnalysis, sectionsForPiece, setDeviceAnalyses, setShippedGrades)
 
 {-| Everything the pages share: the user's data, the state of the instrument, the clock, and the
 progress of requests to the assistant. The assistant's password is kept here, outside the data, so
@@ -22,6 +22,7 @@ import Library.Piece as Piece exposing (Piece)
 import Library.Section as Section exposing (Section)
 import Midi
 import Progress.Attempt exposing (Attempt)
+import Progress.PracticeDays as PracticeDays exposing (PracticeDays)
 import Set exposing (Set)
 import SightReading exposing (Sources(..))
 import SightReading.ExerciseIndex as ExerciseIndex exposing (ExerciseIndex)
@@ -57,6 +58,18 @@ type BuiltInIndex
     | Reading
     | Read ExerciseIndex
     | Unreadable
+
+
+{-| The days on which the user practiced, from the recorded attempts.
+-}
+practiceDays : Session -> PracticeDays
+practiceDays session =
+    { sightReading =
+        session.data.sightReading
+            |> Maybe.map (\sightReading -> PracticeDays.sightReadingDays session.zone sightReading.dailyGoal session.data.exerciseAttempts)
+            |> Maybe.withDefault Set.empty
+    , playing = PracticeDays.playingDays session.zone session.data.attempts session.data.scaleAttempts
+    }
 
 
 {-| The grade of every piece whose grade is known, by piece id.

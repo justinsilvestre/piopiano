@@ -37,6 +37,7 @@ import Page.ExerciseSamplesView
 import Page.ExerciseView
 import Page.Home
 import Page.Library
+import Page.OwnPieces
 import Page.Piece
 import Page.PieceView
 import Page.Preparing
@@ -112,6 +113,7 @@ type alias Model =
     , notice : Maybe Notice
     , midiReported : Bool
     , instrumentBadge : InstrumentBadge.State
+    , home : Page.Home.Model
     , library : Page.Library.Model
     , collection : Page.Collection.Model
     , settings : Page.Settings.Model
@@ -138,6 +140,7 @@ type Msg
     | NoticeExpired String
     | BadgeDismissed
     | HeaderMsg AppHeader.Msg
+    | HomeMsg Page.Home.Msg
     | LibraryMsg Page.Library.Msg
     | CollectionMsg Page.Collection.Msg
     | SettingsMsg Page.Settings.Msg
@@ -183,6 +186,7 @@ init flags url key =
       , notice = Nothing
       , midiReported = False
       , instrumentBadge = InstrumentBadge.closed
+      , home = Page.Home.init
       , library = Page.Library.init
       , collection = Page.Collection.init ""
       , settings = Page.Settings.init
@@ -221,6 +225,7 @@ subscriptions model =
         [ Ports.receive (Decode.decodeValue Incoming.decoder >> BridgeEvent)
         , Time.every 1000 Tick
         , model.piece |> Maybe.map (Page.Piece.subscriptions >> Sub.map PieceMsg) |> Maybe.withDefault Sub.none
+        , Page.Home.subscriptions model.home |> Sub.map HomeMsg
         , Page.Library.subscriptions model.library |> Sub.map LibraryMsg
         , Page.Collection.subscriptions model.collection |> Sub.map CollectionMsg
         , if model.instrumentBadge.open then
@@ -304,6 +309,13 @@ updateWithoutExpiry msg model =
 
         HeaderMsg (AppHeader.BadgeMsg badgeMsg) ->
             badgeChanged badgeMsg model
+
+        HomeMsg homeMsg ->
+            let
+                ( home, cmd, effects ) =
+                    Page.Home.update model.session.data.settings homeMsg model.home
+            in
+            List.foldl applyHomeEffect ( { model | home = home }, Cmd.map HomeMsg cmd ) effects
 
         LibraryMsg libraryMsg ->
             let
@@ -648,7 +660,24 @@ applyLibraryEffect effect ( model, cmd ) =
         Page.Library.Navigate query history ->
             ( model, Cmd.batch [ cmd, navigateLibrary model.key history query ] )
 
-        Page.Library.EditDetails id details ->
+        Page.Library.OwnPieceEffect ownEffect ->
+            applyOwnPieceEffect ownEffect ( model, cmd )
+
+
+applyHomeEffect : Page.Home.Effect -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
+applyHomeEffect effect ( model, cmd ) =
+    case effect of
+        Page.Home.SaveSettings settings ->
+            saveSettings settings model |> Tuple.mapSecond (\saved -> Cmd.batch [ cmd, saved ])
+
+        Page.Home.OwnPieceEffect ownEffect ->
+            applyOwnPieceEffect ownEffect ( model, cmd )
+
+
+applyOwnPieceEffect : Page.OwnPieces.Effect -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
+applyOwnPieceEffect effect ( model, cmd ) =
+    case effect of
+        Page.OwnPieces.EditDetails id details ->
             case findPiece id model of
                 Just piece ->
                     savePiece (Piece.setDetails details piece) ( setAssistantStatus id Nothing model, cmd )
@@ -656,10 +685,10 @@ applyLibraryEffect effect ( model, cmd ) =
                 Nothing ->
                     ( model, cmd )
 
-        Page.Library.AskAssistant purpose id ->
+        Page.OwnPieces.AskAssistant purpose id ->
             askAbout purpose id model |> Tuple.mapSecond (\asked -> Cmd.batch [ cmd, asked ])
 
-        Page.Library.DismissProposals id ->
+        Page.OwnPieces.DismissProposals id ->
             case Session.assistantStatus id model.session of
                 Just (Proposed _) ->
                     ( setAssistantStatus id Nothing model, cmd )
@@ -667,7 +696,7 @@ applyLibraryEffect effect ( model, cmd ) =
                 _ ->
                     ( model, cmd )
 
-        Page.Library.DeletePiece id ->
+        Page.OwnPieces.DeletePiece id ->
             deletePiece id ( model, cmd )
 
 
@@ -1497,7 +1526,7 @@ page : Model -> Html Msg
 page model =
     case ( model.route, model.piece ) of
         ( HomeRoute, _ ) ->
-            withHeader AppHeader.AtHome model (Page.Home.view model.session)
+            withHeader AppHeader.AtHome model (Html.map HomeMsg (Page.Home.view model.session model.home))
 
         ( LibraryRoute query, _ ) ->
             withHeader AppHeader.AtLibrary model (Html.map LibraryMsg (Page.Library.view model.session query model.library))

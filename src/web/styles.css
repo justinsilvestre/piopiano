@@ -1024,19 +1024,6 @@ score-sheet {
 
 /* Sight-reading */
 
-.sight-reading-card {
-  display: flex;
-  flex-direction: column;
-  padding: 12px;
-  margin-bottom: 12px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-primary);
-  border-radius: var(--radius);
-  color: inherit;
-  text-decoration: none;
-  min-height: var(--touch);
-}
-
 .level-list {
   list-style: none;
   padding: 0;
@@ -2334,4 +2321,658 @@ div.menu-row:hover {
 
 .grade-label-unknown {
   color: var(--color-muted);
+}
+
+/* Practice calendar on Home. Narrow containers hide the oldest weeks. */
+.home-calendar {
+  --home-calendar-empty: var(--color-bg);
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+
+.home-calendar-body {
+  container-type: inline-size;
+}
+
+.home-calendar-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.home-calendar-streak {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.home-calendar-best,
+.home-calendar-footer,
+.home-calendar-legend {
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+
+.home-calendar-grid {
+  display: grid;
+  grid-template-columns: 14px;
+  grid-template-rows: repeat(8, auto);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 3px;
+  margin: 0.6rem 0 0.5rem;
+}
+
+.home-calendar-week {
+  display: contents;
+}
+
+.home-calendar-weekdays {
+  display: contents;
+  color: var(--color-muted);
+  font-size: 9px;
+  line-height: 1;
+}
+
+.home-calendar-weekdays > span {
+  align-self: center;
+}
+
+.home-calendar-month {
+  width: 0;
+  overflow: visible;
+  color: var(--color-muted);
+  font-size: 10px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.home-calendar-day {
+  box-sizing: border-box;
+  aspect-ratio: 1;
+  border: 1px solid var(--color-border);
+  border-radius: 2px;
+  background: var(--home-calendar-empty);
+}
+
+.home-calendar-day-future {
+  visibility: hidden;
+}
+
+.home-calendar-day-sight-reading {
+  background: linear-gradient(
+    to bottom right,
+    var(--color-primary) 50%,
+    var(--home-calendar-empty) 50%
+  );
+}
+
+.home-calendar-day-playing {
+  background: linear-gradient(
+    to bottom right,
+    var(--home-calendar-empty) 50%,
+    var(--color-accent) 50%
+  );
+}
+
+.home-calendar-day-both {
+  background: linear-gradient(
+    to bottom right,
+    var(--color-primary) 50%,
+    var(--color-accent) 50%
+  );
+}
+
+.home-calendar-day-today {
+  outline: 1.5px solid var(--color-text);
+  outline-offset: 1px;
+}
+
+.home-calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+}
+
+.home-calendar-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.home-calendar-swatch {
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 2px;
+}
+
+.home-calendar-swatch-sight-reading {
+  background: var(--color-primary);
+}
+
+.home-calendar-swatch-playing {
+  background: var(--color-accent);
+}
+
+.home-calendar-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.2rem 1rem;
+  margin-top: 0.4rem;
+}
+
+.home-calendar-span-narrow {
+  display: none;
+}
+
+@container (max-width: 303px) {
+  .home-calendar-grid > .home-calendar-week:nth-child(2) {
+    display: none;
+  }
+}
+
+@container (max-width: 289px) {
+  .home-calendar-grid > .home-calendar-week:nth-child(3) {
+    display: none;
+  }
+}
+
+@container (max-width: 275px) {
+  .home-calendar-grid > .home-calendar-week:nth-child(4) {
+    display: none;
+  }
+}
+
+@container (max-width: 261px) {
+  .home-calendar-grid > .home-calendar-week:nth-child(5) {
+    display: none;
+  }
+}
+
+@container (max-width: 247px) {
+  .home-calendar-grid > .home-calendar-week:nth-child(6) {
+    display: none;
+  }
+}
+
+@container (max-width: 233px) {
+  .home-calendar-grid > .home-calendar-week:nth-child(7) {
+    display: none;
+  }
+}
+
+@container (max-width: 219px) {
+  .home-calendar-grid > .home-calendar-week:nth-child(8) {
+    display: none;
+  }
+}
+
+@container (max-width: 205px) {
+  .home-calendar-grid > .home-calendar-week:nth-child(9) {
+    display: none;
+  }
+}
+
+@container (max-width: 191px) {
+  .home-calendar-grid > .home-calendar-week:nth-child(10) {
+    display: none;
+  }
+}
+
+@container (max-width: 177px) {
+  .home-calendar-grid > .home-calendar-week:nth-child(11) {
+    display: none;
+  }
+}
+
+@container (max-width: 163px) {
+  .home-calendar-grid > .home-calendar-week:nth-child(12) {
+    display: none;
+  }
+}
+
+@container (max-width: 149px) {
+  .home-calendar-grid > .home-calendar-week:nth-child(13) {
+    display: none;
+  }
+}
+
+@container (max-width: 135px) {
+  .home-calendar-grid > .home-calendar-week:nth-child(14) {
+    display: none;
+  }
+}
+
+@container (max-width: 121px) {
+  .home-calendar-grid > .home-calendar-week:nth-child(15) {
+    display: none;
+  }
+}
+
+@container (max-width: 107px) {
+  .home-calendar-grid > .home-calendar-week:nth-child(16) {
+    display: none;
+  }
+}
+
+@container (max-width: 93px) {
+  .home-calendar-grid > .home-calendar-week:nth-child(17) {
+    display: none;
+  }
+}
+
+@container (max-width: 303px) {
+  .home-calendar-span-wide {
+    display: none;
+  }
+
+  .home-calendar-span-narrow {
+    display: inline;
+  }
+}
+
+/* Home */
+
+.home-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.home-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+@media (min-width: 900px) {
+  .home-layout {
+    grid-template-columns: minmax(0, 1fr) 344px;
+    grid-template-areas:
+      "pieces side"
+      "suggestions suggestions";
+    align-items: start;
+  }
+
+  .home-pieces {
+    grid-area: pieces;
+  }
+
+  .home-side {
+    grid-area: side;
+  }
+
+  .home-suggestions {
+    grid-area: suggestions;
+  }
+}
+
+.home-heading {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.home-menu {
+  position: relative;
+  display: inline-block;
+}
+
+.home-menu-button {
+  min-height: var(--touch);
+  padding: 4px 8px;
+  margin-left: -8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.home-menu-button:hover,
+.home-menu-button[aria-expanded="true"] {
+  border-color: var(--color-border);
+  background: var(--color-surface);
+}
+
+.home-menu-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 220px;
+  padding: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  font-size: 1rem;
+  font-weight: normal;
+}
+
+.home-menu-option {
+  min-height: var(--touch);
+  padding: 6px 12px;
+  border: none;
+  border-radius: calc(var(--radius) - 2px);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.home-menu-option:hover,
+.home-menu-option:focus-visible {
+  background: var(--color-bg);
+}
+
+.home-menu-option[aria-checked="true"] {
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
+.home-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The title's link covers the whole card; the menu and note buttons sit above it. */
+.home-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 4.5rem minmax(var(--touch), auto);
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.home-card:hover {
+  border-color: var(--color-primary);
+}
+
+.home-card-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.home-card-title {
+  color: var(--color-text);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.home-card-title::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius);
+}
+
+.home-card-byline,
+.home-card-date,
+.home-card-time,
+.home-card-unpracticed {
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+
+.home-card-date {
+  font-size: 0.8rem;
+}
+
+.home-card-time {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-card-actions,
+.home-card > .piece-row-note {
+  position: relative;
+  z-index: 1;
+}
+
+.home-card > .piece-row-note {
+  grid-column: 1 / -1;
+}
+
+.home-card.piece-row-confirming {
+  display: flex;
+}
+
+.home-more {
+  margin-top: 8px;
+}
+
+.home-training {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.home-training-part {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.home-training-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  align-self: stretch;
+}
+
+.home-training-title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.home-training-level {
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+
+.home-training-divider {
+  align-self: stretch;
+  margin: 4px 0;
+  border: none;
+  border-top: 1px solid var(--color-border);
+}
+
+.home-training-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  color: var(--color-primary);
+  font-weight: 500;
+}
+
+.home-pips {
+  display: flex;
+  gap: 6px;
+}
+
+.home-pip {
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--color-primary);
+  border-radius: 50%;
+}
+
+.home-pip-done {
+  background: var(--color-primary);
+}
+
+.home-suggestions {
+  padding: 12px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.home-suggestions-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.home-suggestions-heading .home-heading {
+  flex-grow: 1;
+}
+
+.home-suggestions-around {
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+.home-suggestions-heading .home-menu-list {
+  right: 0;
+  left: auto;
+}
+
+.home-suggestions-note {
+  margin: 4px 0 0;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+.home-suggestions .piece-rows {
+  margin-top: 8px;
+}
+
+.home-suggestions-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+}
+
+.home-suggestions-more {
+  flex-grow: 1;
+  color: var(--color-primary);
+}
+
+.home-suggestions-own {
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+.home-first-visit {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.home-welcome-title {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+.home-welcome-intro {
+  margin: 4px 0 12px;
+  color: var(--color-muted);
+}
+
+.home-welcome-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+@media (min-width: 700px) {
+  .home-welcome-panels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.home-welcome-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.home-welcome-panel h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.home-welcome-note {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+
+.home-welcome-collection {
+  display: flex;
+  flex-direction: column;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.home-welcome-collection-title {
+  color: var(--color-primary);
+  font-weight: 500;
+}
+
+.home-welcome-browse {
+  color: var(--color-primary);
+}
+
+/* On phones the practice time moves under the card's date, leaving room for the title. */
+@media (max-width: 600px) {
+  .home-card {
+    grid-template-columns: minmax(0, 1fr) auto minmax(var(--touch), auto);
+  }
+
+  .home-card-main {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .home-card-scores {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
+
+  .home-card-actions {
+    grid-row: 1 / span 2;
+    grid-column: 3;
+  }
+
+  .home-card-time {
+    grid-row: 2;
+    grid-column: 1;
+    text-align: left;
+  }
 }

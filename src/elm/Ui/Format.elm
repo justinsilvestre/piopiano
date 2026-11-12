@@ -1,4 +1,4 @@
-module Ui.Format exposing (date, duration, percent, percentOrDash, quantity, shortDay)
+module Ui.Format exposing (calendarDay, date, duration, monthName, percent, percentOrDash, quantity, shortDay)
 
 {-| Short human-readable forms of numbers and times.
 -}
@@ -83,6 +83,33 @@ shortDay zone now time =
                 else
                     ", " ++ String.fromInt year
                )
+
+
+{-| A local day with its weekday, for example "Mon, Nov 9, 2026".
+-}
+calendarDay : Calendar.Day -> String
+calendarDay (( year, month, day ) as moment) =
+    weekdayName moment ++ ", " ++ monthName month ++ " " ++ String.fromInt day ++ ", " ++ String.fromInt year
+
+
+{-| The abbreviated name of a month given by its number from 1 to 12.
+-}
+monthName : Int -> String
+monthName month =
+    [ Time.Jan, Time.Feb, Time.Mar, Time.Apr, Time.May, Time.Jun, Time.Jul, Time.Aug, Time.Sep, Time.Oct, Time.Nov, Time.Dec ]
+        |> List.drop (month - 1)
+        |> List.head
+        |> Maybe.map monthAbbreviation
+        |> Maybe.withDefault ""
+
+
+weekdayName : Calendar.Day -> String
+weekdayName day =
+    -- Day 0 of the day numbering was a Thursday.
+    [ "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" ]
+        |> List.drop (modBy 7 (Calendar.dayNumber day + 3))
+        |> List.head
+        |> Maybe.withDefault ""
 
 
 monthAbbreviation : Time.Month -> String

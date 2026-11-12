@@ -1,4 +1,4 @@
-module Ui.Aria exposing (expanded, pressed)
+module Ui.Aria exposing (checked, expanded, pressed)
 
 {-| ARIA attributes for controls that switch something on and off.
 -}
@@ -19,6 +19,13 @@ pressed on =
 expanded : Bool -> Html.Attribute msg
 expanded open =
     Attr.attribute "aria-expanded" (boolString open)
+
+
+{-| Marks a choice in a menu as the chosen one or not.
+-}
+checked : Bool -> Html.Attribute msg
+checked on =
+    Attr.attribute "aria-checked" (boolString on)
 
 
 boolString : Bool -> String
