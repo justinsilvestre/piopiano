@@ -50,3 +50,37 @@ test("turning the metronome off while learning stops the clicks", async ({
   await page.waitForTimeout(1500);
   expect(await clicks(page)).toBeLessThanOrEqual(afterOff);
 });
+
+/** The clicks of a one-measure count-in in the fixture's 4/4 time. */
+const COUNT_IN_CLICKS = 4;
+
+async function perform(page: Page, { metronome }: { metronome: boolean }) {
+  await page.addInitScript(countClicks);
+  await page.goto("/");
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Add your first piece" }).click();
+  await (await chooser).setFiles(fixture);
+  await page.getByRole("link", { name: /Little Study/ }).click();
+  if (metronome) await page.getByRole("button", { name: "Metronome" }).click();
+  await startMode(page, "Perform");
+}
+
+test("turning the metronome on while performing starts the clicks", async ({
+  page,
+}) => {
+  await perform(page, { metronome: false });
+  await expect.poll(() => clicks(page)).toBe(COUNT_IN_CLICKS);
+  await page.getByRole("button", { name: "Metronome" }).click();
+  await expect.poll(() => clicks(page)).toBeGreaterThan(COUNT_IN_CLICKS);
+});
+
+test("turning the metronome off while performing stops the clicks", async ({
+  page,
+}) => {
+  await perform(page, { metronome: true });
+  await expect.poll(() => clicks(page)).toBeGreaterThan(COUNT_IN_CLICKS);
+  await page.getByRole("button", { name: "Metronome" }).click();
+  const afterOff = await clicks(page);
+  await page.waitForTimeout(1500);
+  expect(await clicks(page)).toBe(afterOff);
+});

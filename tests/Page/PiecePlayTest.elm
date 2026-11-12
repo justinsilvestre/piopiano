@@ -147,4 +147,22 @@ suite =
                         |> Maybe.map PiecePlay.cursorIndex
                         |> Expect.equal (Just (Just 2))
             ]
+        , clicksSuite
+        ]
+
+
+clicksSuite : Test
+clicksSuite =
+    describe "clicks"
+        [ test "with the metronome off, gives only the count-in" <|
+            \_ ->
+                runAfter identity
+                    |> Maybe.map (PiecePlay.clicks False >> List.length)
+                    |> Expect.equal (Just 4)
+        , test "with the metronome on, also clicks during the piece" <|
+            \_ ->
+                runAfter identity
+                    |> Maybe.map (PiecePlay.clicks True >> List.length)
+                    |> Maybe.withDefault 0
+                    |> Expect.greaterThan 4
         ]

@@ -1,5 +1,6 @@
 import type {
   Bridge,
+  Click,
   Emit,
   Outgoing,
   OutputName,
@@ -89,6 +90,9 @@ export function createAudioBridge(
         case "playback/stop":
           stopPlayback();
           return true;
+        case "playback/clicks":
+          playback?.setClicks?.(message.clicks);
+          return true;
         default:
           return false;
       }
@@ -122,7 +126,7 @@ function playSequence(
   }
 }
 
-type Playback = { stop(): void };
+type Playback = { stop(): void; setClicks?(clicks: Click[]): void };
 
 /** Computes when the run ends: after the last step's longest note, or half a second after a final rest. */
 function endTime(steps: ScheduledStep[]): number {
@@ -134,9 +138,11 @@ function endTime(steps: ScheduledStep[]): number {
 function startPlayback(
   context: AudioContext,
   sounds: { notes: Output; clicks: Metronome },
-  { steps, clicks, loop }: Extract<Outgoing, { tag: "playback/start" }>,
+  start: Extract<Outgoing, { tag: "playback/start" }>,
   emit: Emit,
 ): Playback {
+  const { steps, loop } = start;
+  let clicks = start.clicks;
   let origin = context.currentTime + START_DELAY_SECONDS;
   let originReported = false;
   let nextToSchedule = 0;
@@ -214,10 +220,20 @@ function startPlayback(
     sounds.clicks.silence();
   };
 
+  // Clicks already handed to the audio system are silenced, and the new ones are scheduled from now on.
+  const setClicks = (next: Click[]) => {
+    sounds.clicks.silence();
+    clicks = next;
+    const elapsed = context.currentTime - origin;
+    const upcoming = clicks.findIndex((click) => click.at > elapsed);
+    nextClick = upcoming === -1 ? clicks.length : upcoming;
+    schedule();
+  };
+
   schedule();
   timer = window.setInterval(schedule, 25);
   frame = requestAnimationFrame(report);
-  return { stop };
+  return { stop, setClicks };
 }
 
 /** Clicks a steady beat until stopped. */

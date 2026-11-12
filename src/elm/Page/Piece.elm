@@ -1158,13 +1158,17 @@ startListening session fromIndex model =
         ( { model | activity = Listening, cursor = start }, Outgoing.startPlayback session.data.settings.soundOutput model.loop schedule clicks, [] )
 
 
-{-| Has the metronome while practicing, or the playback while listening, follow a change of tempo or metronome.
+{-| Has the metronome while practicing or performing, or the playback while listening, follow a change of tempo or metronome.
+A run being performed keeps its tempo, so only a change of metronome reaches it.
 -}
 restartSounds : Session -> Model -> ( Model, Cmd Msg, List Effect )
 restartSounds session model =
     case model.activity of
         Learning _ ->
             ( model, practiceClicks session model, [] )
+
+        Performing run ->
+            ( model, Outgoing.setPlaybackClicks (PiecePlay.clicks model.metronome run), [] )
 
         _ ->
             restartIfListening session model

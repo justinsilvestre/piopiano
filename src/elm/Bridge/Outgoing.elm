@@ -1,4 +1,4 @@
-module Bridge.Outgoing exposing (Store(..), askAssistant, buildExcerpt, clearStorage, deleteRecords, downloadFile, extractScore, listAssistantModels, listBuiltIns, loadBuiltIn, loadStorage, pickBundle, pickScores, playNotes, playSequence, putAssistantPassword, putRecord, readBuiltInIndex, readDeclarations, replaceAll, selectMidiInput, startMetronome, startPlayback, stopPlayback, stopSounds)
+module Bridge.Outgoing exposing (Store(..), askAssistant, buildExcerpt, clearStorage, deleteRecords, downloadFile, extractScore, listAssistantModels, listBuiltIns, loadBuiltIn, loadStorage, pickBundle, pickScores, playNotes, playSequence, putAssistantPassword, putRecord, readBuiltInIndex, readDeclarations, replaceAll, selectMidiInput, setPlaybackClicks, startMetronome, startPlayback, stopPlayback, stopSounds)
 
 {-| Commands sent to the bridges. Each function builds one tagged message and sends it.
 -}
@@ -110,6 +110,13 @@ playSequence output steps =
 startPlayback : SoundOutput -> Bool -> List ScheduledStep -> List Click -> Cmd msg
 startPlayback output loop steps clicks =
     message "playback/start" [ ( "output", encodeOutput output ), ( "loop", Encode.bool loop ), ( "steps", Schedule.encode steps ), ( "clicks", Schedule.encodeClicks clicks ) ]
+
+
+{-| Replaces the metronome clicks of the running playback, keeping its timing. Clicks already past are not played.
+-}
+setPlaybackClicks : List Click -> Cmd msg
+setPlaybackClicks clicks =
+    message "playback/clicks" [ ( "clicks", Schedule.encodeClicks clicks ) ]
 
 
 {-| Clicks every beat until playback stops, accenting the first beat of each measure.

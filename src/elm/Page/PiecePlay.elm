@@ -1,4 +1,4 @@
-module Page.PiecePlay exposing (EarlierMarks, Run, Setup, closed, countingIn, cursorIndex, earlierMarks, finish, marks, reach, start, startWithTolerance, startedAt, strike, withOrigin)
+module Page.PiecePlay exposing (EarlierMarks, Run, Setup, clicks, closed, countingIn, cursorIndex, earlierMarks, finish, marks, reach, start, startWithTolerance, startedAt, strike, withOrigin)
 
 {-| A run in Play mode: the count-in, the cursor moving on at a steady tempo, and the scoring of what the user plays.
 Times from the bridges are converted here to seconds from the playback origin, the moment the count-in starts.
@@ -12,6 +12,7 @@ import Play.Timing as Timing
 import Practice.Engine exposing (Timing(..))
 import Score.Hand exposing (Hands)
 import Score.Measure exposing (TimeSignature)
+import Score.Schedule exposing (Click)
 import Score.Step exposing (Step)
 import Settings exposing (SoundOutput)
 import Time
@@ -23,6 +24,7 @@ type Run
 
 {-| `position` is the position among the steps of the step the cursor last reached, or `Nothing` during the count-in.
 `originMs` is the wall-clock time of the playback origin in milliseconds, once the bridge has reported it.
+`countInClicks` and `pieceClicks` are the clicks before and during the piece, kept so the metronome can be turned on or off during the run.
 -}
 type alias State =
     { engine : Engine
@@ -31,6 +33,8 @@ type alias State =
     , steps : Array Step
     , dueTimes : Array Float
     , position : Maybe Int
+    , countInClicks : List Click
+    , pieceClicks : List Click
     }
 
 
@@ -75,17 +79,24 @@ startWithTolerance toleranceBeats setup steps =
 
     else
         let
-            clicks =
-                if setup.metronome then
-                    plan.countInClicks ++ plan.pieceClicks
-
-                else
-                    plan.countInClicks
+            run =
+                Run { engine = engine, startedAt = setup.now, originMs = Nothing, steps = Array.fromList steps, dueTimes = Array.fromList plan.dueTimes, position = Nothing, countInClicks = plan.countInClicks, pieceClicks = plan.pieceClicks }
         in
         Just
-            ( Run { engine = engine, startedAt = setup.now, originMs = Nothing, steps = Array.fromList steps, dueTimes = Array.fromList plan.dueTimes, position = Nothing }
-            , Outgoing.startPlayback setup.output False plan.accompaniment clicks
+            ( run
+            , Outgoing.startPlayback setup.output False plan.accompaniment (clicks setup.metronome run)
             )
+
+
+{-| The run's metronome clicks: the count-in, followed by a click on every beat of the piece when the metronome is on.
+-}
+clicks : Bool -> Run -> List Click
+clicks metronome (Run state) =
+    if metronome then
+        state.countInClicks ++ state.pieceClicks
+
+    else
+        state.countInClicks
 
 
 timeSignatureAt : List Step -> TimeSignature

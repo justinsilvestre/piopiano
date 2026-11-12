@@ -92,6 +92,8 @@ export type Outgoing =
       clicks: Click[];
     }
   | { tag: "playback/stop" }
+  /** Replaces the metronome clicks of the running playback, keeping its timing. Clicks already past are not played. */
+  | { tag: "playback/clicks"; clicks: Click[] }
   /** Clicks every beat until playback stops, accenting the first beat of each measure. */
   | { tag: "metronome/start"; beatSeconds: number; beatsPerMeasure: number }
   | { tag: "files/pickScores" }
