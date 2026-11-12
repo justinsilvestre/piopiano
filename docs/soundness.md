@@ -39,9 +39,9 @@ These are the qualities that make the features feel right, beyond doing what the
 
 ## Library
 
-- [x] With every built-in piece in the library, the library is shown within one second of opening the app on a mid-range laptop.
-- [x] Search results and filters update as the user types, without a noticeable delay.
-- [x] The built-in pieces' sight-reading analyses are not all read before the library is shown, and the analyses kept in memory stay small enough that a phone can hold them. **(technical)**
+- [ ] With every built-in piece in the library, Home and the library are each shown within one second of opening the app on a mid-range laptop.
+- [ ] Search results, chips, and their counts update as the user types or taps, without a noticeable delay.
+- [x] The built-in pieces' sight-reading analyses are not all read before Home or the library is shown, and the analyses kept in memory stay small enough that a phone can hold them. **(technical)**
 - [x] A composer spelled the same way in different pieces is one composer, and composers are sorted by family name, so that "Johann Sebastian Bach" is listed under B.
 - [x] A piece's grade follows the ABRSM repertoire grades, not the sight-reading levels. Each pattern counts for a grade of its own in pieces, and wherever that differs from the level at which sight-reading introduces it, the reason is recorded.
 - [x] A piece's grade is the lowest grade that covers most of its measures, so a feature that appears only briefly never sets it by itself.
@@ -53,6 +53,11 @@ These are the qualities that make the features feel right, beyond doing what the
 - [x] A tuplet of ten or more notes that does not come to a whole number of notes per beat, such as eleven notes in the time of six, counts for Grade 7 in pieces, by the app's own judgment, since such runs appear in pieces published at Grade 7 and above, like Chopin's nocturnes.
 - [x] Each row of the table that grades patterns in pieces records its source: an ABRSM requirement, or the app's own judgment, which is checked only against the reference pieces as a whole.
 - [x] Every built-in piece belongs to exactly one collection, and every piece a collection lists exists; a test checks both. **(technical)**
+
+## Home
+
+- [x] A day on the calendar and in the streak runs from midnight to midnight in the user's own time zone.
+- [x] A streak that reached yesterday is still shown until today ends, so a user who has not practiced yet today keeps it.
 
 ## Data safety
 
@@ -260,11 +265,11 @@ ABRSM gives no limits on how far a hand stretches or moves, how many leger lines
 - [ ] Whole-tone scales show fingering from a published source.
 - [ ] Where Beringer gives two fingers for a note and ABRSM's current books suggest the second, the score prints the second. Today it prints Beringer's first, so the right hand starts B♭ major, for example, on the fourth finger rather than the second.
 - [x] A minor scale is written in the natural form up to Level 2, where ABRSM accepts any form; in the harmonic form from Level 3, where ABRSM no longer accepts the natural one; and in both the harmonic and the melodic form from Level 6, where ABRSM requires both. Contrary-motion scales and scales a third or a sixth apart use the harmonic form, as ABRSM specifies. Choosing the natural form up to Level 2 and the harmonic one at Levels 3 to 5, where ABRSM leaves the choice to the candidate, is the app's own decision.
-- [x] In the daily scales set and the level check the notation is hidden, since ABRSM asks for scales and arpeggios from memory. It is shown when the user practices from the score and after an exercise ends.
-- [x] A daily scales exercise is played at the speed ABRSM recommends for the level (page 14), as in the second table below. ABRSM gives each speed as a beat, a quarter note up to Grade 4 and a half note from Grade 5, for notes played in groups of four eighth notes; the table gives the notes per second that this comes to.
+- [x] When a scale or arpeggio is played from memory and in the level check, the notation is hidden, since ABRSM asks for scales and arpeggios from memory. It is shown when the user practices from the score and after a run ends.
+- [x] A scale or arpeggio played from memory keeps the speed ABRSM recommends for the level (page 14), as in the second table below. ABRSM gives each speed as a beat, a quarter note up to Grade 4 and a half note from Grade 5, for notes played in groups of four eighth notes; the table gives the notes per second that this comes to.
 - [x] How long a key is held is not judged, so a requirement that ABRSM asks for staccato, or "legato or staccato", is judged by its notes alone, and a scale in thirds is played at its legato speed. Fingering is not judged either. The scales level lists these with the reason.
 - [x] How well a scale or arpeggio is played is worked out from the recorded exercises played from memory, not stored. Practicing from the score does not count towards it. **(technical)**
-- [x] The thresholds start as those of sight-reading: played well at 90% of its notes right in three of the last five exercises from memory; a level check passes at 85% notes and 85% timing on average. The daily scales set starts as three exercises. They are to be tuned on real attempts.
+- [x] The thresholds start as those of sight-reading: played well at 90% of its notes right in three of the last five exercises from memory; a level check passes at 85% notes and 85% timing on average. They are to be tuned on real attempts.
 - [x] The scales level and the sight-reading level are independent: neither unlocks or limits anything in the other.
 - [x] A scale or arpeggio's notation is produced as MusicXML and shown, played back, and judged by the same score view and engines as any piece. **(technical)**
 

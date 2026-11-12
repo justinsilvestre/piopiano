@@ -1,6 +1,6 @@
 # Performing
 
-Performing is playing a section along with the app at a steady tempo in Perform mode and being scored on it. Sight-reading exercises and the daily scales set run in this mode too.
+Performing is playing a section along with the app at a steady tempo in Perform mode and being scored on it. Sight-reading exercises and scales and arpeggios played from memory run in this mode too.
 
 A user,
 

@@ -12,7 +12,7 @@ A user,
   - [x] sees the key and grade on the line below that.
   - [x] sees the piece's Learn and Perform scores and whether a MIDI keyboard is connected.
 - when they choose to go back,
-  - [x] returns to where they came from: the library, or, for a scale or arpeggio, the scales page.
+  - [x] returns to [Home](home.md), or, for a scale or arpeggio, to the scales page.
 
 ## Modes and the dock
 
@@ -65,7 +65,7 @@ A user,
   - [x] hears listening repeat the section until they stop it.
 - when they rotate or resize the device,
   - [x] sees the score reflow to the new width.
-- when they go back to the library,
-  - [x] finds the piece listed first, as the most recently opened.
+- when they go back to Home with its list showing recently opened pieces,
+  - [x] finds the piece listed first.
 - when they open a piece whose file the app cannot render,
-  - [ ] sees an error explaining that the piece could not be displayed, and can return to the library.
+  - [x] sees an error explaining that the piece could not be displayed, and can return to Home.

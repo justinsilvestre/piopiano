@@ -58,10 +58,13 @@ A user,
 - when the run was over a range that is not a saved section,
   - [x] sees that it was not recorded, and is invited to save the range as a section.
 
-## In the library
+## In the library and on Home
 
 A user,
 
-- when they view the library,
-  - [x] sees only the medals each piece has earned, with its scores.
+- when they look at a piece's scores in the [library](library.md) or on [Home](home.md),
+  - [x] sees each score labeled with its mode, "Learn" or "Perform", above its medal icon and percentage.
+  - [x] finds each medal's name when hovering over its icon or with a screen reader.
+  - [x] sees an empty medal and a dash for a mode they have no score in yet.
+  - [x] sees the scores side by side in the library, and stacked on Home.
   - [x] sees each piece's total practice time.

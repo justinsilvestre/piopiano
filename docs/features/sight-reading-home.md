@@ -1,13 +1,13 @@
 # Sight-reading home
 
-The sight-reading home is where the user starts the day's exercises and sees their level, their patterns, and their history. It is reached from a card at the top of the library.
+The sight-reading home is where the user starts the day's exercises and sees their level, their patterns, and their history. It is reached from the training card on [Home](home.md).
 
 A user,
 
-- when they open the library,
-  - [x] sees a sight-reading card above the pieces, with their level, how many of today's exercises are done, and their streak of days.
-- when they tap the card,
+- when they tap "Continue" or "Start sight-reading training" on Home's training card,
   - [x] opens the sight-reading home.
+- when they open the sight-reading home,
+  - [x] sees their streak of days, the same one shown on [Home](home.md), which counts the days they met their sight-reading goal or played pieces or scales.
 - when they open the sight-reading home for the first time,
   - [x] sees a short explanation of sight-reading training and chooses a starting level from a list of the nine levels, Initial and then 1 to 8, each with a one-line description.
 - when today's set is not yet done,
