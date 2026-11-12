@@ -85,7 +85,7 @@ suite =
                         Outcome.afterLevelCheck (Time.millisToPosix 5) SightReading.default (List.repeat 3 (checkAttempt 0.9))
                             |> .raised
                             |> Maybe.map .level
-                            |> Expect.equal (Just 2)
+                            |> Expect.equal (Just 1)
                 , test "records when the level was set" <|
                     \_ ->
                         Outcome.afterLevelCheck (Time.millisToPosix 5) SightReading.default (List.repeat 3 (checkAttempt 0.9))

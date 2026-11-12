@@ -123,7 +123,7 @@ loaded session steps run =
             run.exercise
 
         withSteps =
-            { run | steps = steps, exercise = { exercise | patternIds = Pattern.present steps } }
+            { run | steps = steps, exercise = { exercise | patternIds = Pattern.keepingExpectedKey exercise.patternIds (Pattern.present steps) } }
     in
     case ( run.phase, introducedPatternId session run ) of
         ( Rendering, Just patternId ) ->
@@ -167,7 +167,7 @@ isLookOver session startedAt =
 
 lookLevel : Session -> Int
 lookLevel session =
-    session.data.sightReading |> Maybe.map .level |> Maybe.withDefault 1
+    session.data.sightReading |> Maybe.map .level |> Maybe.withDefault Level.first
 
 
 
@@ -270,7 +270,7 @@ finish now run =
                     PiecePlay.finish play
 
                 done =
-                    { play = play, summary = summary, patternResults = Outcome.patternResults run.steps run.exercise.patternIds summary.perNote }
+                    { play = PiecePlay.closed play, summary = summary, patternResults = Outcome.patternResults run.steps run.exercise.patternIds summary.perNote }
             in
             Just ( { run | phase = Finished done }, attemptFor now run done )
 

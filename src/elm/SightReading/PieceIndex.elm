@@ -59,7 +59,7 @@ or the stored form of a piece's index change. Changing it alone lets the built-i
 -}
 indexingVersion : Int
 indexingVersion =
-    7
+    11
 
 
 ofAnalysis : Analysis -> PieceIndex
@@ -107,7 +107,7 @@ excerptOf candidate =
         Nothing
 
     else
-        case List.concatMap (fitsAt candidate) (List.range 1 Level.count) of
+        case List.concatMap (fitsAt candidate) Level.all of
             [] ->
                 Nothing
 
@@ -159,8 +159,8 @@ encode pieceIndex =
 
 
 {-| Writes an excerpt as a flat list of numbers: its first and last measures, its tempo,
-and then four numbers for each group of levels that share the same adaptations and patterns:
-the levels as bits (bit 0 for Level 1), the adaptations' code, and the two numbers of the pattern set.
+and then, for each group of levels that share the same adaptations and patterns:
+the levels as bits (bit 0 for the Initial level, bit 1 for Level 1), the adaptations' code, how many numbers the pattern set takes, and those numbers.
 -}
 encodeExcerpt : Excerpt -> Encode.Value
 encodeExcerpt excerpt =
@@ -171,7 +171,7 @@ encodeExcerpt excerpt =
 type alias Group =
     { levels : Int
     , code : Int
-    , patterns : ( Int, Int )
+    , patterns : List Int
     }
 
 
@@ -190,7 +190,7 @@ addToGroups fit groups =
             PatternSet.toWords fit.patterns
 
         levelBit =
-            Bitwise.shiftLeftBy (fit.level - 1) 1
+            Bitwise.shiftLeftBy fit.level 1
     in
     if List.any (\group -> group.code == code && group.patterns == patterns) groups then
         List.map
@@ -209,7 +209,7 @@ addToGroups fit groups =
 
 groupNumbers : Group -> List Int
 groupNumbers group =
-    [ group.levels, group.code, Tuple.first group.patterns, Tuple.second group.patterns ]
+    group.levels :: group.code :: List.length group.patterns :: group.patterns
 
 
 
@@ -250,15 +250,15 @@ excerptDecoder =
 fitsFrom : List Int -> List Fit
 fitsFrom numbers =
     case numbers of
-        levels :: code :: low :: high :: rest ->
+        levels :: code :: wordCount :: rest ->
             let
                 adaptations =
                     AdaptationCode.toAdaptations code
 
                 patterns =
-                    PatternSet.fromWords low high
+                    PatternSet.fromWords (List.take wordCount rest)
             in
-            List.map (\level -> { level = level, adaptations = adaptations, patterns = patterns }) (levelsIn levels) ++ fitsFrom rest
+            List.map (\level -> { level = level, adaptations = adaptations, patterns = patterns }) (levelsIn levels) ++ fitsFrom (List.drop wordCount rest)
 
         _ ->
             []
@@ -266,4 +266,4 @@ fitsFrom numbers =
 
 levelsIn : Int -> List Int
 levelsIn bits =
-    List.range 1 Level.count |> List.filter (\level -> Bitwise.and bits (Bitwise.shiftLeftBy (level - 1) 1) /= 0)
+    Level.all |> List.filter (\level -> Bitwise.and bits (Bitwise.shiftLeftBy level 1) /= 0)

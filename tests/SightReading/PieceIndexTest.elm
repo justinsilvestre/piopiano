@@ -33,6 +33,7 @@ candidate fifths notesPerHand patternIds =
     , leftHand = Nothing
     , busiestHalfNote = 2
     , fingerprint = fifths
+    , longestIrregularTuplet = 0
     , variants = Analysis.noVariants
     }
 
@@ -44,7 +45,7 @@ handFit =
 
 basics : List String
 basics =
-    [ "key-no-sharps-or-flats", "time-4-4", "quarter-notes" ]
+    [ "key-c-major", "time-4-4", "quarter-notes" ]
 
 
 {-| A candidate that both hands play together, each within a fifth, the right hand a tune and the left an accompanying figure, with the given patterns in each hand's part alone.
@@ -121,7 +122,7 @@ analysisOf candidates =
 
 indexed : PieceIndex
 indexed =
-    PieceIndex.ofAnalysis (analysisOf [ candidate 0 1 basics, candidate 2 1 [ "key-two-sharps", "time-4-4", "quarter-notes" ] ])
+    PieceIndex.ofAnalysis (analysisOf [ candidate 0 1 basics, candidate 2 1 [ "key-d-major", "time-4-4", "quarter-notes" ] ])
 
 
 fitsAt : Int -> PieceIndex -> List PieceIndex.Fit
@@ -140,7 +141,7 @@ suite =
         [ describe "ofAnalysis"
             [ test "keeps the piece's grade" <|
                 \_ ->
-                    PieceIndex.ofAnalysis (analysisOf [ candidate 2 1 [ "key-two-sharps", "time-4-4", "quarter-notes" ] ])
+                    PieceIndex.ofAnalysis (analysisOf [ candidate 2 1 [ "key-d-major", "time-4-4", "quarter-notes" ] ])
                         |> .grade
                         |> Maybe.map .grade
                         |> Expect.equal (Just 2)
@@ -156,7 +157,7 @@ suite =
                         |> Expect.equal []
             , test "still grades the piece by a candidate that carries on into another section" <|
                 \_ ->
-                    PieceIndex.ofAnalysis (analysisOf [ crossing (candidate 2 1 [ "key-two-sharps", "time-4-4", "quarter-notes" ]) ])
+                    PieceIndex.ofAnalysis (analysisOf [ crossing (candidate 2 1 [ "key-d-major", "time-4-4", "quarter-notes" ]) ])
                         |> .grade
                         |> Maybe.map .grade
                         |> Expect.equal (Just 2)
@@ -205,16 +206,16 @@ suite =
                         |> Expect.equal (Just [])
             , test "records the patterns of a candidate transposed to fit Level 1" <|
                 \_ ->
-                    PieceIndex.ofAnalysis (analysisOf [ candidate 2 1 [ "key-two-sharps", "time-4-4" ] ])
+                    PieceIndex.ofAnalysis (analysisOf [ candidate 2 1 [ "key-d-major", "time-4-4" ] ])
                         |> firstFitAt 1
                         |> Maybe.map (.patterns >> PatternSet.toIds)
-                        |> Expect.equal (Just [ "key-no-sharps-or-flats", "time-4-4" ])
+                        |> Expect.equal (Just [ "key-c-major", "time-4-4" ])
             , test "records only the kept hand's patterns of a candidate fitted to Level 1 with one hand" <|
                 \_ ->
                     PieceIndex.ofAnalysis (analysisOf [ bothHands basics (basics ++ [ "staccato" ]) ])
                         |> firstFitAt 1
                         |> Maybe.map (.patterns >> PatternSet.toIds)
-                        |> Expect.equal (Just [ "key-no-sharps-or-flats", "time-4-4", "quarter-notes" ])
+                        |> Expect.equal (Just [ "key-c-major", "time-4-4", "quarter-notes" ])
             , test "does not keep an accompanying hand alone when the melody's part does not fit Level 1" <|
                 \_ ->
                     PieceIndex.ofAnalysis (analysisOf [ bothHands (basics ++ [ "leaps-beyond-a-fifth" ]) basics ])
@@ -253,7 +254,7 @@ suite =
                         |> Expect.equal 2
             , test "records the transposition that fits a candidate to Level 1" <|
                 \_ ->
-                    PieceIndex.ofAnalysis (analysisOf [ candidate 2 1 [ "key-two-sharps", "time-4-4" ] ])
+                    PieceIndex.ofAnalysis (analysisOf [ candidate 2 1 [ "key-d-major", "time-4-4" ] ])
                         |> firstFitAt 1
                         |> Maybe.map .adaptations
                         |> Expect.equal (Just [ Transposed { semitones = -2, targetFifths = 0 } ])
@@ -264,6 +265,16 @@ suite =
                     PieceIndex.encode indexed
                         |> Decode.decodeValue PieceIndex.decoder
                         |> Expect.equal (Ok indexed)
+            , test "give back the Initial level and the last level among an excerpt's levels" <|
+                \_ ->
+                    let
+                        atLevels =
+                            { indexed | excerpts = [ { firstMeasure = 0, lastMeasure = 3, tempoBpm = 100, fits = List.map (\level -> { level = level, adaptations = [], patterns = PatternSet.fromIds basics }) [ 0, 1, 8 ] } ] }
+                    in
+                    PieceIndex.encode atLevels
+                        |> Decode.decodeValue PieceIndex.decoder
+                        |> Result.map (.excerpts >> List.concatMap .fits >> List.map .level)
+                        |> Expect.equal (Ok [ 0, 1, 8 ])
             , test "give no excerpts to an index stored by an earlier version" <|
                 \_ ->
                     Encode.object [ ( "pieceId", Encode.string "piece" ), ( "analyserVersion", Encode.int (PieceIndex.version - 1) ), ( "candidates", Encode.list identity [] ) ]
@@ -274,10 +285,22 @@ suite =
         , describe "excerptDecoder"
             [ test "gives each level of a group of levels its own fit" <|
                 \_ ->
-                    Encode.list Encode.int [ 0, 3, 100, 5, 0, 1, 0 ]
+                    Encode.list Encode.int [ 0, 3, 100, 10, 0, 1, 1 ]
                         |> Decode.decodeValue PieceIndex.excerptDecoder
                         |> Result.map (.fits >> List.map .level)
                         |> Expect.equal (Ok [ 1, 3 ])
+            , test "reads the lowest bit as the Initial level" <|
+                \_ ->
+                    Encode.list Encode.int [ 0, 3, 100, 1, 0, 1, 1 ]
+                        |> Decode.decodeValue PieceIndex.excerptDecoder
+                        |> Result.map (.fits >> List.map .level)
+                        |> Expect.equal (Ok [ 0 ])
+            , test "reads as many pattern numbers for each group as the group gives" <|
+                \_ ->
+                    Encode.list Encode.int [ 0, 3, 100, 1, 0, 0, 2, 0, 1, 1 ]
+                        |> Decode.decodeValue PieceIndex.excerptDecoder
+                        |> Result.map (.fits >> List.map (.patterns >> PatternSet.toIds >> List.length))
+                        |> Expect.equal (Ok [ 0, 1 ])
             , test "fails for an excerpt without its measures and tempo" <|
                 \_ ->
                     Encode.list Encode.int [ 0, 3 ]

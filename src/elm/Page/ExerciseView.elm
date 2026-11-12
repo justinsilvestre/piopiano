@@ -206,7 +206,7 @@ countdown : Session -> Model -> Time.Posix -> Maybe Int -> Html Msg
 countdown session model startedAt heard =
     let
         total =
-            (Level.bounds (Maybe.withDefault 1 (Maybe.map .level session.data.sightReading))).lookTimeSeconds
+            (Level.bounds (Maybe.withDefault Level.first (Maybe.map .level session.data.sightReading))).lookTimeSeconds
 
         isOff =
             model.countdownOff && Page.Exercise.isCountdownOptional session
@@ -292,11 +292,17 @@ notation run =
             ]
 
 
+{-| The step the cursor is at. Once the run is finished it stays on the last step reached,
+where the marks of that step belong.
+-}
 cursorOf : Phase -> Int
 cursorOf phase =
     case phase of
         Playing _ cursor ->
             cursor
+
+        Finished done ->
+            PiecePlay.cursorIndex done.play |> Maybe.withDefault 0
 
         _ ->
             0
@@ -479,7 +485,7 @@ verdictView session verdict =
         , Html.p []
             [ Html.text
                 (if verdict.passed then
-                    "You are now at Level " ++ String.fromInt (Maybe.withDefault 1 (Maybe.map .level session.data.sightReading)) ++ "."
+                    "You are now at " ++ Level.name (Maybe.withDefault Level.first (Maybe.map .level session.data.sightReading)) ++ "."
 
                  else
                     "You need 85% of the notes right and 85% in time on average. Keep reading at this level and try again."
@@ -500,8 +506,17 @@ verdictView session verdict =
 placedView : Int -> Html Msg
 placedView level =
     Html.section [ Attr.class "exercise-verdict" ]
-        [ Html.h1 [] [ Html.text ("You start at Level " ++ String.fromInt level) ]
+        [ Html.h1 [] [ Html.text ("You start at " ++ startingLevelName level) ]
         , Html.p [] [ Html.text (Level.description level) ]
         , Html.p [] [ Html.text "You can change your level at any time from the options." ]
         , Html.button [ Attr.class "button button-primary", Events.onClick DonePressed ] [ Html.text "Done" ]
         ]
+
+
+startingLevelName : Int -> String
+startingLevelName level =
+    if level == Level.first then
+        "the Initial level"
+
+    else
+        Level.name level

@@ -43,7 +43,7 @@ analyseTests =
                 analysed fourMeasures
                     |> .candidates
                     |> List.map .handPatternIds
-                    |> Expect.equal [ Just { right = Pattern.present (inHand RightHand (stepsOf fourMeasures)), left = Pattern.present (inHand LeftHand (stepsOf fourMeasures)) } ]
+                    |> Expect.equal [ Just { right = Pattern.presentWithin (KeyFinding.ofSteps (stepsOf fourMeasures)) (inHand RightHand (stepsOf fourMeasures)), left = Pattern.presentWithin (KeyFinding.ofSteps (stepsOf fourMeasures)) (inHand LeftHand (stepsOf fourMeasures)) } ]
         , test "measures a candidate in 2/4 again with its note values doubled" <|
             \_ ->
                 analysed (List.repeat 4 (withTime 2 4 (chords [ ( ( 0, 1 ), [ 64 ], [ 48 ] ), ( ( 1, 1 ), [ 65 ], [ 48 ] ) ])))
@@ -213,12 +213,26 @@ fitTests =
                     |> Maybe.map (\candidate -> Analysis.fit { candidate | key = Just (Key.fromSignature Minor 0) })
                     |> Maybe.map .mode
                     |> Expect.equal (Just (Just Minor))
+        , test "takes the ranges only of the hands that play" <|
+            \_ ->
+                firstCandidate fourMeasures
+                    |> Maybe.map (\candidate -> Analysis.fit (withRanges ( 60, 67 ) ( 48, 55 ) { candidate | leftHand = Nothing }) |> .ranges)
+                    |> Expect.equal (Just [ ( 60, 67 ) ])
         , test "takes the most notes struck together by either hand" <|
             \_ ->
                 firstCandidate (List.repeat 4 thirds)
                     |> Maybe.map (Analysis.fit >> .maxNotesPerHand)
                     |> Expect.equal (Just 2)
         ]
+
+
+withRanges : ( Int, Int ) -> ( Int, Int ) -> Analysis.Candidate -> Analysis.Candidate
+withRanges right left candidate =
+    let
+        segment =
+            candidate.segment
+    in
+    { candidate | segment = { segment | rightRange = Just right, leftRange = Just left } }
 
 
 currentTests : Test

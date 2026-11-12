@@ -6,6 +6,7 @@ module Page.SightReadingView exposing (view)
 import Html exposing (Html)
 import Html.Attributes as Attr
 import Html.Events as Events
+import Page.ScalesPanel
 import Page.SelectionContext exposing (selectionContext)
 import Page.SightReading exposing (Model, Msg(..))
 import Page.SightReadingSummary as Summary
@@ -38,7 +39,7 @@ view session badge model =
             ]
             :: (case session.data.sightReading of
                     Nothing ->
-                        [ firstVisit ]
+                        [ firstVisit, Page.ScalesPanel.view session ]
 
                     Just sightReading ->
                         let
@@ -46,6 +47,7 @@ view session badge model =
                                 Select.patternsInReach (selectionContext session)
                         in
                         [ today session sightReading
+                        , Page.ScalesPanel.view session
                         , level session model inReach sightReading
                         , levelCheck session inReach
                         , history session sightReading
@@ -61,7 +63,7 @@ firstVisit =
         [ Html.h2 [] [ Html.text "Sight-reading training" ]
         , Html.p [] [ Html.text "Sight-reading is playing music you have never seen before, at a steady pace, without stopping. Each day you read a few short excerpts from real pieces once through, and the app keeps track of which patterns of notation you read well." ]
         , Html.p [] [ Html.text "Choose a level to start at. You can change it at any time." ]
-        , Html.ol [ Attr.class "level-list" ] (List.map levelChoice (List.range 1 Level.count))
+        , Html.ol [ Attr.class "level-list" ] (List.map levelChoice Level.all)
         , placementOffer
         ]
 
@@ -69,7 +71,7 @@ firstVisit =
 placementOffer : Html Msg
 placementOffer =
     Html.div [ Attr.class "placement-offer" ]
-        [ Html.p [] [ Html.text "Not sure? Read one exercise per level, starting at Level 1, until one goes poorly. You start at the last level that went well." ]
+        [ Html.p [] [ Html.text "Not sure? Read one exercise per level, starting at the Initial level, until one goes poorly. You start at the last level that went well." ]
         , beginButton "button" Placement "Take the placement"
         ]
 
@@ -78,7 +80,7 @@ levelChoice : Int -> Html Msg
 levelChoice n =
     Html.li []
         [ Html.button [ Attr.class "button level-choice", Events.onClick (LevelChosen n) ]
-            [ Html.strong [] [ Html.text ("Level " ++ String.fromInt n) ]
+            [ Html.strong [] [ Html.text (Level.name n) ]
             , Html.span [] [ Html.text (Level.description n) ]
             ]
         ]
@@ -172,11 +174,33 @@ level session model inReach sightReading =
             chipsOf session inReach patterns
     in
     Html.section [ Attr.class "settings-group" ]
-        (Html.h2 [] [ Html.text ("Level " ++ String.fromInt sightReading.level ++ " of " ++ String.fromInt Level.count) ]
+        (Html.h2 [] [ Html.text (levelHeading sightReading.level) ]
             :: Html.p [] [ Html.text (Level.description sightReading.level) ]
             :: List.concatMap (patternGroup session model chips) [ Keys, TimeAndRhythm, Hands, Chords, Range ]
             ++ omissions sightReading.level
         )
+
+
+{-| "Initial level" for the first level, and "Level n of 8" for the others.
+-}
+levelHeading : Int -> String
+levelHeading atLevel =
+    if atLevel == Level.first then
+        "Initial level"
+
+    else
+        Level.name atLevel ++ " of " ++ String.fromInt Level.last
+
+
+{-| The name of the ABRSM grade that a level follows.
+-}
+gradeName : Int -> String
+gradeName atLevel =
+    if atLevel == Level.first then
+        "Initial Grade"
+
+    else
+        "Grade " ++ String.fromInt atLevel
 
 
 {-| Pairs each pattern with what its chip shows.
@@ -204,7 +228,7 @@ omissions atLevel =
 
         omitted ->
             [ Html.h3 [] [ Html.text "Not practiced" ]
-            , Html.p [] [ Html.text ("These are part of ABRSM's Grade " ++ String.fromInt atLevel ++ " sight-reading, but exercises here leave them out.") ]
+            , Html.p [] [ Html.text ("These are part of ABRSM's " ++ gradeName atLevel ++ " sight-reading, but exercises here leave them out.") ]
             , Html.ul [] (List.map (\( pattern, reason ) -> Html.li [] [ Html.text (pattern.name ++ ": " ++ reason ++ ".") ]) omitted)
             ]
 
@@ -495,7 +519,7 @@ levelSelect current =
         [ Html.text "Level"
         , Html.select [ Events.onInput (String.toInt >> Maybe.withDefault current >> LevelChosen) ]
             (List.map
-                (\n -> Html.option [ Attr.value (String.fromInt n), Attr.selected (n == current) ] [ Html.text ("Level " ++ String.fromInt n) ])
-                (List.range 1 Level.count)
+                (\n -> Html.option [ Attr.value (String.fromInt n), Attr.selected (n == current) ] [ Html.text (Level.name n) ])
+                Level.all
             )
         ]

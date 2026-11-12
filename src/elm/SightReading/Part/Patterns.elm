@@ -9,6 +9,7 @@ import Bitwise
 import List.Extra
 import Score.Hand exposing (Hand(..))
 import Score.Key exposing (Key)
+import Score.KeySignature exposing (Mode)
 import Score.Step exposing (Step)
 import SightReading.Detect as Detect exposing (Struck)
 import SightReading.DetectPitch as DetectPitch
@@ -312,16 +313,22 @@ orElseMaybe fallback value =
 
 
 {-| The ids of the patterns present in the given hands' parts of a run of measures, in catalog order.
-The key is the one worked out from the notes of those hands.
+The key is the one worked out from the notes of those hands, and the excerpt's key the one worked out from the notes of both.
 -}
-present : Maybe Key -> List Hand -> Run -> List String
-present key hands run =
+present : Maybe Key -> Maybe Key -> List Hand -> Run -> List String
+present excerptKey key hands run =
     let
         sides =
             List.map (\hand -> sideRunIn hand run) hands
 
         combined =
             { key = key
+            , excerptKey =
+                if List.any (.latestStruck >> (/=) Nothing) sides then
+                    Pattern.keyOfHand (List.filterMap identity [ Maybe.andThen .first run.first ]) excerptKey key
+
+                else
+                    Nothing
             , run = run
             , isBothHands = List.length hands == 2
             , sides = sides
@@ -361,11 +368,13 @@ sideRunIn hand run =
             run.left
 
 
-{-| The run and, for the hands looked at: whether both are, what is found for each, its strikes one after another, its share of the first measure,
+{-| The key found from the notes of the hands looked at, and the excerpt's key, as `SightReading.Pattern.keyOfExcerpt` gives it, when those hands strike any notes;
+the run and, for the hands looked at: whether both are, what is found for each, its strikes one after another, its share of the first measure,
 and the bits of all their struck notes.
 -}
 type alias Combined =
     { key : Maybe Key
+    , excerptKey : Maybe ( Int, Mode )
     , run : Run
     , isBothHands : Bool
     , sides : List SideRun
@@ -422,6 +431,9 @@ find combined counts id detector =
         EachStruckInKey isCovered ->
             ( List.any (.accidentals >> List.any (List.any (isCovered combined.key))) combined.sides, counts )
 
+        InKey key ->
+            ( combined.excerptKey == Just key, counts )
+
         AfterRests _ ->
             ( List.any (HandPatterns.hasRestBefore counts.rests) combined.hands, { counts | rests = counts.rests + 1 } )
 
@@ -436,12 +448,18 @@ find combined counts id detector =
 -}
 wholeExcerptIds : List String
 wholeExcerptIds =
-    [ "ties", "hands-together", "two-note-chords", "outside-five-finger-position", "leaps-beyond-a-fifth", "pickup", "clef-changes", "double-notes", "tempo-changes", "three-part-chords" ]
+    [ "eighth-notes", "eighth-note-runs", "ties", "hands-together", "two-note-chords", "outside-five-finger-position", "leaps-beyond-a-fifth", "pickup", "clef-changes", "tempo-changes", "double-notes", "three-part-chords" ]
 
 
 hasNotes : String -> Combined -> Bool
 hasNotes id combined =
     case id of
+        "eighth-notes" ->
+            List.any HandPatterns.hasEighthsInPairs combined.hands
+
+        "eighth-note-runs" ->
+            List.any HandPatterns.hasEighthsInFours combined.hands
+
         "ties" ->
             List.any HandPatterns.hasTie combined.hands
 

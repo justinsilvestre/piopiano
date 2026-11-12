@@ -46,13 +46,13 @@ fewestSegmentsInReach =
     5
 
 
-{-| The patterns of Level 1 that nearly every excerpt at that level contains.
+{-| The patterns of the Initial level that nearly every excerpt at that level contains.
 When choosing exercises they count as read well from the start, as patterns of a lower level do, and are never introduced in a stretch.
 A stretch may contain them even while they are being worked on, so that a new user still meets the other patterns one at a time.
 -}
 startingPatterns : PatternSet
 startingPatterns =
-    PatternSet.fromIds [ "key-no-sharps-or-flats", "time-4-4", "half-notes", "quarter-notes" ]
+    PatternSet.fromIds [ "key-c-major", "time-4-4", "half-notes", "quarter-notes" ]
 
 
 {-| What selection needs to know about a piece that exercises can be drawn from.
@@ -530,7 +530,7 @@ dailyWants context picture =
 {-| What the user's standings say for choosing today's set.
 `workedOn` are the level's patterns being worked on, `next` the pattern to introduce, `secure` the patterns that count as read well, `met` those read well or being worked on,
 and `familiar` the patterns a stretch may contain besides the one it introduces.
-A pattern of a level below the user's counts as read well unless it is being worked on, so that a user who starts above Level 1 can still warm up.
+A pattern of a level below the user's counts as read well unless it is being worked on, so that a user who starts above the Initial level can still warm up.
 -}
 type alias Picture =
     { workedOn : List String
@@ -558,7 +558,7 @@ pictureOf context options =
             List.filter (\id -> not (PatternSet.member id startingPatterns)) (patternsInReach context)
 
         standings =
-            List.range 1 level
+            List.range Level.first level
                 |> List.concatMap Level.patternIds
                 |> (\ids -> Standing.standings ids context.exercises context.attempts)
                 |> Dict.fromList
@@ -571,7 +571,7 @@ pictureOf context options =
 
         introducedAt pattern =
             if PatternSet.member pattern.id startingPatterns then
-                0
+                Level.first - 1
 
             else
                 pattern.level
@@ -626,7 +626,7 @@ warmUp context picture =
             PatternSet.isSubsetOf option.entry.patterns picture.secure
     in
     { tries =
-        List.filter (\each -> each >= 1) [ level - 1, level ]
+        List.filter (\each -> each >= Level.first) [ level - 1, level ]
             |> List.map (\each -> { level = each, accepts = allSecure, roleFor = always WarmUp })
     , fallsBackToMixed = True
     }
@@ -707,7 +707,7 @@ stretch context picture =
                 { tries = [], fallsBackToMixed = True }
 
             else
-                { tries = List.filter (\_ -> level < Level.count) [ preview (level + 1) ], fallsBackToMixed = False }
+                { tries = List.filter (\_ -> level < Level.last) [ preview (level + 1) ], fallsBackToMixed = False }
 
 
 {-| Whether the option contains the pattern and otherwise only familiar patterns.

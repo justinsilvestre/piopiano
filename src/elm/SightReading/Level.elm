@@ -1,11 +1,13 @@
-module SightReading.Level exposing (Bounds, Fit, HandFit, bounds, count, description, fits, fitsShape, newKeys, patternIds, tempoFor)
+module SightReading.Level exposing (Bounds, Fit, HandFit, all, bounds, description, first, fits, fitsShape, last, name, newKeys, patternIds, tempoFor)
 
-{-| The eight sight-reading levels, which follow the ABRSM piano sight-reading parameters for grades 1 to 8.
+{-| The nine sight-reading levels, Initial and then 1 to 8, which follow the ABRSM piano sight-reading parameters for the Initial Grade and Grades 1 to 8.
+A level is a number: the Initial level is 0, and Levels 1 to 8 are their own numbers.
 A level is the patterns introduced up to it and the bounds an excerpt must keep to.
 -}
 
 import Array exposing (Array)
 import Score.Hand exposing (Hand(..))
+import Score.Key as Key
 import Score.KeySignature exposing (Mode(..))
 import Score.Measure as Measure exposing (TimeSignature)
 import SightReading.Melody as Melody
@@ -24,6 +26,7 @@ and `maxNotesPerHand` the most notes one hand holds down at once.
 that some hand plays on nearly every downbeat, and that it ends neither on a note from outside the key nor, in its lowest part and where nothing marks the end of a phrase, on the leading note.
 It also asks that the hand carrying the melody starts and ends where a phrase does: after little rest, not on the end of the phrase before, and neither on notes leading into the next phrase nor in the middle of a run.
 `needsVariedMelody` asks that the hand carrying the melody does not play one figure in most measures.
+`needsKeyNotePosition` asks that each hand keeps between a key note and the fifth above it, so that its five fingers rest on the first five notes of the key.
 `tempoBand` is the range of tempos, in quarter notes per minute, that a written tempo is brought into.
 `lookTimeSeconds` is the time to look the excerpt over before playing,
 and `timingToleranceBeats` how far from its beat a note may be played and still count as in time.
@@ -43,6 +46,7 @@ type alias Bounds =
     , needsUsualClefs : Bool
     , needsPlainHands : Bool
     , needsVariedMelody : Bool
+    , needsKeyNotePosition : Bool
     , tempoBand : ( Int, Int )
     , lookTimeSeconds : Int
     , timingToleranceBeats : Float
@@ -52,6 +56,7 @@ type alias Bounds =
 {-| The measurements of an excerpt that a level's bounds are checked against.
 A `mode` of `Nothing` means that no key stands out in the notes, so the key signature must be allowed in both modes.
 `tempoBpm` is the tempo written at its start, and `hands` the parts of the hands that play, the right hand first.
+`ranges` are the lowest and highest MIDI numbers of each hand that plays.
 `busiestHalfNote` is the most times both hands together strike within any half note's length, each hand's strike counting once,
 and `closure`, from 0 to 1, how clearly the excerpt's end closes a phrase.
 -}
@@ -63,6 +68,7 @@ type alias Fit =
     , maxNotesPerHand : Int
     , tempoBpm : Int
     , hands : List HandFit
+    , ranges : List ( Int, Int )
     , busiestHalfNote : Int
     , closure : Float
     }
@@ -110,23 +116,48 @@ type alias HandFit =
     }
 
 
-count : Int
-count =
+{-| The Initial level.
+-}
+first : Int
+first =
+    0
+
+
+last : Int
+last =
     8
 
 
-{-| The bounds of a level; a number outside 1 to 8 is taken as the nearest level.
+{-| Every level, the Initial level first.
+-}
+all : List Int
+all =
+    List.range first last
+
+
+{-| The name a level is shown by, such as "Initial" or "Level 3".
+-}
+name : Int -> String
+name level =
+    if level <= first then
+        "Initial"
+
+    else
+        "Level " ++ String.fromInt level
+
+
+{-| The bounds of a level; a number outside the levels is taken as the nearest level.
 -}
 bounds : Int -> Bounds
 bounds level =
-    Array.get (clamp 1 count level - 1) boundsByLevel |> Maybe.withDefault (boundsAt count)
+    Array.get (clamp first last level) boundsByLevel |> Maybe.withDefault (boundsAt last)
 
 
 {-| The bounds of every level, worked out once, since fitting excerpts to levels asks for them many times.
 -}
 boundsByLevel : Array Bounds
 boundsByLevel =
-    Array.fromList (List.map boundsAt (List.range 1 count))
+    Array.fromList (List.map boundsAt all)
 
 
 boundsAt : Int -> Bounds
@@ -145,6 +176,7 @@ boundsAt clamped =
     , needsUsualClefs = clamped <= 3
     , needsPlainHands = clamped <= 3
     , needsVariedMelody = clamped <= 2
+    , needsKeyNotePosition = clamped == first
     , tempoBand = tempoBandAt clamped
     , lookTimeSeconds = 30
     , timingToleranceBeats = toleranceAt clamped
@@ -155,7 +187,8 @@ boundsAt clamped =
 Every pattern must be introduced at the level or below; an unknown id never fits.
 Every hand that plays must keep within the level's limits, and one of them must carry a tune.
 Up to Level 3 the excerpt must also be plain in the ways `Bounds.needsPlainHands` describes.
-At Levels 1 and 2 an excerpt in 2/4 has four or eight measures and any other has four.
+At the Initial level each hand must also keep between the key note and the fifth above it, so an excerpt whose key is not found does not fit.
+At Level 2 and below an excerpt in 2/4 has four or eight measures and any other has four.
 ABRSM asks for six measures of 2/4, but music is seldom phrased in sixes, so too few excerpts would fit.
 -}
 fits : Int -> List String -> Fit -> Bool
@@ -193,7 +226,8 @@ fitsAsWritten level ids fit =
         && (strikesPerSecond tempo fit.busiestHalfNote <= given.maxPeakBothHandsPerSecond)
         && (isPlain fit || not given.needsPlainHands)
         && (isVaried fit || not given.needsVariedMelody)
-        && List.any (carriesTune fit.measures) fit.hands
+        && (isInKeyNotePosition fit || not given.needsKeyNotePosition)
+        && List.any (carriesTune level fit.measures) fit.hands
 
 
 modesOf : Fit -> List Mode
@@ -247,6 +281,25 @@ isPlain { measures, hands, closure } =
         && List.any (\hand -> hand.silentDownbeats <= max 1 (measures // 4)) hands
         && (closure >= leastPhraseClosure || not (List.any .endsOnLeadingNote (List.drop (List.length hands - 1) hands)))
         && List.all keepsToPhrase (melodyOf hands)
+
+
+{-| Whether every hand keeps between one of the key notes and the fifth above it. An excerpt whose mode is not found has no key note.
+-}
+isInKeyNotePosition : Fit -> Bool
+isInKeyNotePosition fit =
+    case fit.mode of
+        Just mode ->
+            List.all (isInPositionFrom (Key.pitchClassOf (Key.fromSignature mode fit.fifths).tonic)) fit.ranges
+
+        Nothing ->
+            False
+
+
+{-| Whether a range of MIDI numbers lies between a note of the given pitch class and the perfect fifth above it.
+-}
+isInPositionFrom : Int -> ( Int, Int ) -> Bool
+isInPositionFrom keyNote ( low, high ) =
+    high - (low - modBy 12 (low - keyNote)) <= 7
 
 
 {-| Whether the hand starts and ends where a phrase does.
@@ -304,17 +357,23 @@ leastPhraseClosure =
 to be read as a tune rather than as an accompanying figure, a drone, or a few held notes, and sounds for most of the excerpt.
 One measure in four may repeat an earlier one.
 -}
-carriesTune : Int -> HandFit -> Bool
-carriesTune measures hand =
-    (hand.distinctPitches >= fewestPitchesInTune)
+carriesTune : Int -> Int -> HandFit -> Bool
+carriesTune level measures hand =
+    (hand.distinctPitches >= fewestPitchesInTune level)
         && (hand.restShare <= mostRestInTune)
         && (hand.notesPerMeasure >= fewestNotesPerMeasureInTune)
         && (hand.repeatedMeasures <= max 1 (measures // 4))
 
 
-fewestPitchesInTune : Int
-fewestPitchesInTune =
-    4
+{-| The fewest different pitches a tune plays at a level. At the Initial level, where a hand keeps to the first five notes of the key, three are enough.
+-}
+fewestPitchesInTune : Int -> Int
+fewestPitchesInTune level =
+    if level == first then
+        3
+
+    else
+        4
 
 
 mostRestInTune : Float
@@ -343,9 +402,12 @@ patternIds level =
 
 description : Int -> String
 description level =
-    case clamp 1 count level of
+    case clamp first last level of
+        0 ->
+            "Four short measures, one hand at a time, in C major or D minor, with the hand on the first five notes of the key."
+
         1 ->
-            "Four short measures, one hand at a time, in C, G, or F major or A or D minor."
+            "Adds 3/4 time, G and F major, A minor, dotted half notes, and any five-finger position."
 
         2 ->
             "Hands together, with whole notes, dotted quarter notes, and ties."
@@ -392,12 +454,15 @@ lengthsFor level timeSignature given =
 -}
 upTo : Int -> List (List a) -> List a
 upTo level added =
-    List.concat (List.take level added)
+    List.concat (List.take (level + 1) added)
 
 
 lengthsAt : Int -> List Int
 lengthsAt level =
     case level of
+        0 ->
+            [ 4, 8 ]
+
         1 ->
             [ 4, 8 ]
 
@@ -425,7 +490,8 @@ lengthsAt level =
 
 timeSignaturesAdded : List (List TimeSignature)
 timeSignaturesAdded =
-    [ [ time 2 4, time 3 4, time 4 4 ]
+    [ [ time 2 4, time 4 4 ]
+    , [ time 3 4 ]
     , []
     , [ time 3 8 ]
     , [ time 6 8 ]
@@ -445,15 +511,16 @@ time beats beatType =
 -}
 newKeys : Int -> List ( Int, Mode )
 newKeys level =
-    List.drop (clamp 1 count level - 1) keysAdded |> List.head |> Maybe.withDefault []
+    List.drop (clamp first last level) keysAdded |> List.head |> Maybe.withDefault []
 
 
-{-| Each level's new keys: C, G, F, A minor, D minor; then D, E minor, G minor; then A, B flat, E flat, B minor;
+{-| Each level's new keys: C, D minor; then G, F, A minor; then D, E minor, G minor; then A, B flat, E flat, B minor;
 then E, A flat, F sharp minor, C minor; then C sharp minor, F minor; then B, D flat.
 -}
 keysAdded : List (List ( Int, Mode ))
 keysAdded =
-    [ [ ( 0, Major ), ( 1, Major ), ( -1, Major ), ( 0, Minor ), ( -1, Minor ) ]
+    [ [ ( 0, Major ), ( -1, Minor ) ]
+    , [ ( 1, Major ), ( -1, Major ), ( 0, Minor ) ]
     , [ ( 2, Major ), ( 1, Minor ), ( -2, Minor ) ]
     , [ ( 3, Major ), ( -2, Major ), ( -3, Major ), ( 2, Minor ) ]
     , []
@@ -464,55 +531,55 @@ keysAdded =
     ]
 
 
-{-| A level's limit, from the limits of Levels 1 to 8 in order.
+{-| A level's limit, from the limits of the Initial level and Levels 1 to 8 in order.
 -}
 limitAt : Int -> List number -> number
 limitAt level limits =
-    List.drop (level - 1) limits |> List.head |> Maybe.withDefault 0
+    List.drop level limits |> List.head |> Maybe.withDefault 0
 
 
-{-| The widest range of one hand, in semitones. The first two levels keep to a five-finger position.
+{-| The widest range of one hand, in semitones. Level 2 and below keep to a five-finger position.
 -}
 spanLimits : List Int
 spanLimits =
-    [ 7, 7, 12, 17, 18, 22, 26, 31 ]
+    [ 7, 7, 7, 12, 17, 18, 22, 26, 31 ]
 
 
 {-| The largest leap in one hand, in semitones.
 -}
 leapLimits : List Int
 leapLimits =
-    [ 7, 7, 12, 14, 15, 17, 19, 24 ]
+    [ 7, 7, 7, 12, 14, 15, 17, 19, 24 ]
 
 
 legerLineLimits : List Int
 legerLineLimits =
-    [ 0, 0, 2, 2, 3, 3, 4, 5 ]
+    [ 0, 0, 0, 2, 2, 3, 3, 4, 5 ]
 
 
 {-| The most notes one hand strikes each second.
 -}
 speedLimits : List Float
 speedLimits =
-    [ 3, 3.5, 4.5, 5.5, 6.5, 7.5, 9, 11 ]
+    [ 3, 3, 3.5, 4.5, 5.5, 6.5, 7.5, 9, 11 ]
 
 
 {-| The most times one hand strikes each second in the busiest stretch of a half note's length.
 -}
 peakLimits : List Float
 peakLimits =
-    [ 4, 4.5, 5, 7, 8.5, 10, 12, 14 ]
+    [ 4, 4, 4.5, 5, 7, 8.5, 10, 12, 14 ]
 
 
 {-| The most strikes of both hands together each second in the busiest stretch of a half note's length.
 -}
 peakBothHandsLimits : List Float
 peakBothHandsLimits =
-    [ 4.5, 5, 5.5, 10, 13, 16, 20, 24 ]
+    [ 4.5, 4.5, 5, 5.5, 10, 13, 16, 20, 24 ]
 
 
 {-| The shortest note value allowed, in whole notes, which is the shortest that the level's patterns introduce:
-eighth notes at the first two levels, sixteenth notes from Level 3, and thirty-second notes at Level 8.
+eighth notes at Level 2 and below, sixteenth notes from Level 3, and thirty-second notes at Level 8.
 -}
 shortestValueAt : Int -> Float
 shortestValueAt level =
@@ -543,6 +610,9 @@ notesPerHandAt level =
 tempoBandAt : Int -> ( Int, Int )
 tempoBandAt level =
     case level of
+        0 ->
+            ( 60, 72 )
+
         1 ->
             ( 60, 72 )
 
@@ -571,6 +641,9 @@ tempoBandAt level =
 toleranceAt : Int -> Float
 toleranceAt level =
     case level of
+        0 ->
+            0.5
+
         1 ->
             0.5
 

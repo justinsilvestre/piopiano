@@ -4,7 +4,7 @@ import Expect
 import Fixtures exposing (articulated, handRest, inTime, note, resting, step, tied, valued)
 import Score.Hand exposing (Hand(..))
 import Score.Notation exposing (Articulation(..), NoteValue(..))
-import Score.Step exposing (Note, Rest, Step, Tremolo(..))
+import Score.Step exposing (Note, Rest, Tremolo(..))
 import SightReading.Pattern as Pattern exposing (NoteRef)
 import Test exposing (Test, describe, test)
 
@@ -12,34 +12,13 @@ import Test exposing (Test, describe, test)
 suite : Test
 suite =
     describe "SightReading.DetectRhythm, through Pattern.covers"
-        [ keyTests
-        , timeTests
+        [ timeTests
         , valueTests
         , dottedPairTests
         , tieTests
         , restTests
         , articulationTests
         , ornamentTests
-        ]
-
-
-keyTests : Test
-keyTests =
-    describe "key-signature patterns"
-        [ describe "cover the struck notes in their key"
-            (List.map
-                (\( id, fifths ) ->
-                    test id <|
-                        \_ ->
-                            Pattern.covers id [ inKey fifths (step 0 0 [ note RightHand 67 ]), inKey fifths (step 1 0.25 [ tied RightHand 67 ]) ]
-                                |> Expect.equal [ ref 0 67 ]
-                )
-                [ ( "key-no-sharps-or-flats", 0 ), ( "key-one-sharp", 1 ), ( "key-one-flat", -1 ), ( "key-two-sharps", 2 ), ( "key-two-flats", -2 ), ( "key-three-sharps", 3 ), ( "key-three-flats", -3 ) ]
-            )
-        , test "cover nothing in another key" <|
-            \_ ->
-                Pattern.covers "key-one-sharp" [ step 0 0 [ note RightHand 67 ] ]
-                    |> Expect.equal []
         ]
 
 
@@ -224,11 +203,6 @@ ornamentTests =
 withTremolo : Note -> Note
 withTremolo given =
     { given | tremolo = Just Repeated }
-
-
-inKey : Int -> Step -> Step
-inKey fifths given =
-    { given | keySignature = { fifths = fifths, mode = Nothing } }
 
 
 wholeMeasure : Rest -> Rest

@@ -28,6 +28,23 @@ async function addPiece(page: Page, file: string, title: string) {
   await expect(page.getByText(title)).toBeVisible();
 }
 
+/** The number of stored pieces, so that a test can wait for a piece to be saved before reloading. */
+function storedPieceCount(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        const opened = indexedDB.open("piopiano");
+        opened.onsuccess = () => {
+          const request = opened.result
+            .transaction("pieces")
+            .objectStore("pieces")
+            .count();
+          request.onsuccess = () => resolve(request.result);
+        };
+      }),
+  );
+}
+
 async function play(page: Page, midi: number) {
   await page.evaluate((note) => window.piopiano.noteOn(note), midi);
   await page.evaluate((note) => window.piopiano.noteOff(note), midi);
@@ -43,6 +60,7 @@ test("adding a piece shows it in the library with its metadata", async ({
 
 test("the library survives a reload", async ({ page }) => {
   await addLittleStudy(page);
+  await expect.poll(() => storedPieceCount(page)).toBe(1);
   await page.reload();
   await expect(page.getByText("Little Study")).toBeVisible();
 });

@@ -30,6 +30,24 @@ async function addAnotherPiece(page: Page, file: string) {
   await (await chooser).setFiles(file);
 }
 
+/** The arrangers of the stored pieces, so that a test can wait for an edit to be saved before reloading. */
+function storedArrangers(page: Page): Promise<string[]> {
+  return page.evaluate(
+    () =>
+      new Promise<string[]>((resolve) => {
+        const opened = indexedDB.open("piopiano");
+        opened.onsuccess = () => {
+          const request = opened.result
+            .transaction("pieces")
+            .objectStore("pieces")
+            .getAll();
+          request.onsuccess = () =>
+            resolve(request.result.map((piece) => piece.arranger));
+        };
+      }),
+  );
+}
+
 async function editDetails(
   page: Page,
   title: string,
@@ -67,6 +85,7 @@ test("editing a piece's details shows its genre and period, and they persist", a
     genre: "Classical",
     period: "Romantic (until about 1900)",
   });
+  await expect.poll(() => storedArrangers(page)).toEqual(["Test Arranger"]);
   await page.reload();
   await expect(
     page.getByRole("link", {

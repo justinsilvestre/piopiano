@@ -34,9 +34,10 @@ type alias Analysis =
 and `maxNotesRight` and `maxNotesLeft` the most notes each hand holds down at once, counting notes still sounding from earlier steps.
 `rightHand` and `leftHand` measure each hand's part, and are nothing for a hand that does not play.
 `handPatternIds` are the ids of the patterns in each hand's part alone, worked out only for candidates
-that both hands play and that are short enough to be read with one hand at Levels 1 and 2.
+that both hands play and that are short enough to be read with one hand at Level 2 and below.
 `busiestHalfNote` is the most times both hands strike within any half note's length, each hand's strike counting once,
 and `fingerprint` identifies its music whatever its key, so that a passage the piece repeats is offered once.
+`longestIrregularTuplet` is the most notes in one tuplet whose notes do not divide evenly among the beats it spans, or 0 when it has none.
 `variants` measure the music again as the adaptations that change its notes or rhythm would leave it, in the order they are preferred.
 -}
 type alias Candidate =
@@ -53,6 +54,7 @@ type alias Candidate =
     , leftHand : Maybe HandFit
     , busiestHalfNote : Int
     , fingerprint : Int
+    , longestIrregularTuplet : Int
     , variants : List Variant
     }
 
@@ -104,7 +106,7 @@ What is worked out from the candidates has a version of its own, in `SightReadin
 -}
 version : Int
 version =
-    18
+    20
 
 
 {-| Every excerpt length, in measures, that any level allows.
@@ -242,6 +244,7 @@ fit candidate =
     , maxNotesPerHand = max candidate.maxNotesRight candidate.maxNotesLeft
     , tempoBpm = candidate.tempoBpm
     , hands = List.filterMap identity [ candidate.rightHand, candidate.leftHand ]
+    , ranges = List.filterMap identity [ Maybe.map2 (\_ range -> range) candidate.rightHand candidate.segment.rightRange, Maybe.map2 (\_ range -> range) candidate.leftHand candidate.segment.leftRange ]
     , busiestHalfNote = candidate.busiestHalfNote
     , closure = candidate.segment.closure
     }
@@ -284,6 +287,7 @@ describe frame measured given =
             , leftHand = Measured.handFit segment key LeftHand measured
             , busiestHalfNote = Measured.busiestHalfNote measured
             , fingerprint = Measured.fingerprint measured
+            , longestIrregularTuplet = Measured.longestIrregularTuplet measured
             , variants = noVariants
             }
 
@@ -335,6 +339,7 @@ encodeCandidate candidate =
         , ( "leftHand", encodeHand candidate.leftHand )
         , ( "busiestHalfNote", Encode.int candidate.busiestHalfNote )
         , ( "fingerprint", Encode.int candidate.fingerprint )
+        , ( "longestIrregularTuplet", Encode.int candidate.longestIrregularTuplet )
         , ( "variants", Encode.list encodeVariant candidate.variants )
         ]
 
@@ -379,7 +384,7 @@ decoder =
 -}
 candidateDecoder : Decoder Candidate
 candidateDecoder =
-    Decode.map7 (\partial handPatternIds rightHand leftHand peak fingerprint variants -> partial handPatternIds rightHand leftHand peak fingerprint variants)
+    Decode.map8 (\partial handPatternIds rightHand leftHand peak fingerprint irregularTuplet variants -> partial handPatternIds rightHand leftHand peak fingerprint irregularTuplet variants)
         (Decode.map8 Candidate
             (Decode.field "segment" Segment.decoder)
             (Decode.field "patternIds" (Decode.list Decode.string))
@@ -395,6 +400,7 @@ candidateDecoder =
         (orDefault "leftHand" (Decode.nullable HandMeasurement.decoder) Nothing)
         (orDefault "busiestHalfNote" Decode.int 0)
         (orDefault "fingerprint" Decode.int 0)
+        (orDefault "longestIrregularTuplet" Decode.int 0)
         (orDefault "variants" (Decode.oneOf [ Decode.list variantDecoder, Decode.succeed noVariants ]) noVariants)
 
 

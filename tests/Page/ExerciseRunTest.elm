@@ -5,6 +5,7 @@ import Expect
 import Fixtures exposing (note, step)
 import Midi
 import Page.ExerciseRun as ExerciseRun exposing (Phase(..), Run)
+import PartFixtures
 import Practice.Engine exposing (Timing(..))
 import Score.Hand exposing (Hand(..))
 import Score.Step exposing (Step)
@@ -34,7 +35,7 @@ now =
 
 session : Session
 session =
-    { data = { pieces = [], builtInChoices = [], sections = [], attempts = [], exercises = [], exerciseAttempts = [], sightReading = Nothing, settings = Settings.default }
+    { data = { pieces = [], builtInChoices = [], sections = [], attempts = [], exercises = [], exerciseAttempts = [], scaleAttempts = [], sightReading = Nothing, scales = Nothing, settings = Settings.default }
     , midi = Midi.unavailable
     , now = now
     , zone = Time.utc
@@ -66,6 +67,11 @@ slot role adaptations =
     , tempoBpm = 120
     , patternIds = [ "not-in-the-excerpt" ]
     }
+
+
+slotWithPatterns : List String -> Slot
+slotWithPatterns patternIds =
+    slot WarmUp [] |> (\plain -> { plain | patternIds = patternIds })
 
 
 {-| A run for the given slot whose excerpt has been built and shown.
@@ -138,6 +144,15 @@ suite =
                 \_ -> (shown (Stretch "time-3-4") []).phase |> Expect.equal (Introducing "time-3-4")
             , test "works out the patterns from the excerpt's steps" <|
                 \_ -> (shown WarmUp []).exercise.patternIds |> Expect.equal (Pattern.present excerptSteps)
+            , test "keeps the key pattern the index gave the excerpt, whatever key its notes alone suggest" <|
+                \_ ->
+                    ExerciseRun.fresh now ExerciseAttempt.Daily "exercise" (slotWithPatterns [ "key-c-major" ])
+                        |> ExerciseRun.built "<score-partwise/>"
+                        |> ExerciseRun.loaded session PartFixtures.inGMinor
+                        |> .exercise
+                        |> .patternIds
+                        |> List.filter (String.startsWith "key-")
+                        |> Expect.equal [ "key-c-major" ]
             ]
         , describe "begin"
             [ describe "for a left-hand-only excerpt played on time"

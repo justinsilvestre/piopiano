@@ -9,6 +9,7 @@ import Score.KeyFinding as KeyFinding
 import Score.Step exposing (Step)
 import SightReading.Fingerprint as Fingerprint
 import SightReading.HandTexture as HandTexture
+import SightReading.IrregularTuplets as IrregularTuplets
 import SightReading.Measured as Measured exposing (Measured)
 import SightReading.Part as Part
 import SightReading.Pattern as Pattern
@@ -28,6 +29,7 @@ suite =
         , eachPiece "ofParts" "finds the left hand's range" (measuredOf >> .leftRange) (List.concat >> DirectMeasurement.rangeOf LeftHand)
         , eachPiece "longestLeap" "finds the longest leap of either hand" (measuredOf >> Measured.longestLeap) (\run -> max (DirectMeasurement.longestLeap RightHand (List.concat run)) (DirectMeasurement.longestLeap LeftHand (List.concat run)))
         , eachPiece "busiestHalfNote" "finds the busiest half note of both hands" (measuredOf >> Measured.busiestHalfNote) (List.concat >> HandTexture.busiestHalfNote [ RightHand, LeftHand ])
+        , eachPiece "longestIrregularTuplet" "finds the longest irregular tuplet" (measuredOf >> Measured.longestIrregularTuplet) (List.concat >> IrregularTuplets.longest)
         , eachPiece "mostHeld" "finds the most notes the right hand holds" (measuredOf >> Measured.mostHeld RightHand) (List.concat >> DirectMeasurement.mostHeld RightHand)
         , eachPiece "mostHeld" "finds the most notes the left hand holds" (measuredOf >> Measured.mostHeld LeftHand) (List.concat >> DirectMeasurement.mostHeld LeftHand)
         , eachPiece "fingerprint" "gives the fingerprint of the measures' prints" (measuredOf >> Measured.fingerprint) (List.map Fingerprint.ofMeasure >> Fingerprint.ofRun)
@@ -62,7 +64,7 @@ handPatternIdsOf run =
             List.concat run
     in
     if DirectMeasurement.rangeOf RightHand steps /= Nothing && DirectMeasurement.rangeOf LeftHand steps /= Nothing then
-        Just { right = Pattern.present (inHand RightHand steps), left = Pattern.present (inHand LeftHand steps) }
+        Just { right = Pattern.presentWithin (KeyFinding.ofSteps steps) (inHand RightHand steps), left = Pattern.presentWithin (KeyFinding.ofSteps steps) (inHand LeftHand steps) }
 
     else
         Nothing

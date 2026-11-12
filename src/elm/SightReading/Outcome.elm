@@ -91,7 +91,7 @@ afterLevelCheck now sightReading attempts =
     , fellShort = verdict.fellShort
     , raised =
         if verdict.passed then
-            Just { sightReading | level = min Level.count (sightReading.level + 1), levelSetAt = now }
+            Just { sightReading | level = min Level.last (sightReading.level + 1), levelSetAt = now }
 
         else
             Nothing

@@ -35,6 +35,12 @@ import Page.ExerciseView
 import Page.Library
 import Page.Piece
 import Page.PieceView
+import Page.Scales
+import Page.ScalesExercise
+import Page.ScalesExerciseView
+import Page.ScalesSamples
+import Page.ScalesSamplesView
+import Page.ScalesView
 import Page.Settings
 import Page.SightReading
 import Page.SightReadingView
@@ -44,6 +50,11 @@ import Process
 import Progress.Attempt as Attempt
 import Random
 import Route exposing (Route(..))
+import Scales
+import Scales.Attempt as ScaleAttempt
+import Scales.Notation as Notation
+import Scales.Request
+import Scales.Requirements as Requirements
 import Score.Measure as Measure
 import Score.Step as Step
 import Session exposing (Session)
@@ -103,6 +114,9 @@ type alias Model =
     , exerciseRequest : Maybe Request
     , exercise : Maybe Page.Exercise.Model
     , exerciseSamples : Page.ExerciseSamples.Model
+    , scales : Page.Scales.Model
+    , scalesSamples : Page.ScalesSamples.Model
+    , scalesExercise : Maybe Page.ScalesExercise.Model
     , analysing : List Indexing.Indexing
     }
 
@@ -122,6 +136,9 @@ type Msg
     | SightReadingMsg Page.SightReading.Msg
     | ExerciseMsg Page.Exercise.Msg
     | ExerciseSamplesMsg Page.ExerciseSamples.Msg
+    | ScalesMsg Page.Scales.Msg
+    | ScalesSamplesMsg Page.ScalesSamples.Msg
+    | ScalesExerciseMsg Page.ScalesExercise.Msg
     | AnalysisContinued
 
 
@@ -160,6 +177,9 @@ init flags url key =
       , exerciseRequest = Nothing
       , exercise = Nothing
       , exerciseSamples = Page.ExerciseSamples.init
+      , scales = Page.Scales.init
+      , scalesSamples = Page.ScalesSamples.init
+      , scalesExercise = Nothing
       , analysing = []
       }
     , Cmd.batch [ Outgoing.loadStorage, Outgoing.listBuiltIns, Task.perform ZoneReceived Time.here ]
@@ -177,7 +197,7 @@ initialMidi supported =
 
 emptyData : Bundle.Data
 emptyData =
-    { pieces = [], builtInChoices = [], sections = [], attempts = [], exercises = [], exerciseAttempts = [], sightReading = Nothing, settings = Settings.default }
+    { pieces = [], builtInChoices = [], sections = [], attempts = [], exercises = [], exerciseAttempts = [], scaleAttempts = [], sightReading = Nothing, scales = Nothing, settings = Settings.default }
 
 
 subscriptions : Model -> Sub Msg
@@ -227,7 +247,7 @@ update msg model =
                 route =
                     Route.fromUrl url
             in
-            enterRoute route { model | piece = Nothing, exercise = Nothing, notice = noticeAfterRouteChange model.route route model.notice }
+            enterRoute route { model | piece = Nothing, exercise = Nothing, scalesExercise = Nothing, notice = noticeAfterRouteChange model.route route model.notice }
 
         BridgeEvent (Ok event) ->
             handleEvent event model
@@ -238,6 +258,7 @@ update msg model =
         Tick now ->
             updateSession (\session -> { session | now = now }) model
                 |> withExerciseCmd Page.Exercise.onTick
+                |> andThen (withScalesExerciseCmd Page.ScalesExercise.onTick)
 
         ZoneReceived zone ->
             ( updateSession (\session -> { session | zone = zone }) model, Cmd.none )
@@ -281,6 +302,19 @@ update msg model =
         ExerciseSamplesMsg samplesMsg ->
             Page.ExerciseSamples.update model.session samplesMsg model.exerciseSamples
                 |> Tuple.mapFirst (\samples -> { model | exerciseSamples = samples })
+
+        ScalesMsg scalesMsg ->
+            let
+                ( scales, cmd, effects ) =
+                    Page.Scales.update model.session scalesMsg model.scales
+            in
+            List.foldl applyScalesEffect ( { model | scales = scales }, Cmd.map ScalesMsg cmd ) effects
+
+        ScalesSamplesMsg samplesMsg ->
+            ( { model | scalesSamples = Page.ScalesSamples.update samplesMsg model.scalesSamples }, Cmd.none )
+
+        ScalesExerciseMsg exerciseMsg ->
+            withScalesExercise (Page.ScalesExercise.update model.session exerciseMsg) model
 
         AnalysisContinued ->
             continueAnalysis model
@@ -338,8 +372,33 @@ enterRoute route model =
             else
                 ( { model | route = NotFoundRoute }, Cmd.none )
 
+        ( ScalesExerciseRoute request, True ) ->
+            openScalesExercise request { model | route = route }
+
+        ( ScaleItemRoute itemId, True ) ->
+            case Requirements.find itemId of
+                Just item ->
+                    ( { model | route = route, piece = Just (Page.Piece.initGenerated (Notation.piece (scalesLevel model) item)) }, Outgoing.stopPlayback )
+
+                Nothing ->
+                    ( { model | route = NotFoundRoute }, Cmd.none )
+
+        ( ScalesSamplesRoute, _ ) ->
+            if model.isDev then
+                ( { model | route = route }, Outgoing.stopPlayback )
+
+            else
+                ( { model | route = NotFoundRoute }, Cmd.none )
+
         _ ->
             ( { model | route = route }, Outgoing.stopPlayback )
+
+
+{-| The user's scales level, or Initial before they have chosen one.
+-}
+scalesLevel : Model -> Int
+scalesLevel model =
+    model.session.data.scales |> Maybe.map .level |> Maybe.withDefault 0
 
 
 requestSampleExcerpts : Model -> ( Model, Cmd Msg )
@@ -428,6 +487,43 @@ withExerciseCmd step model =
 mapExercise : (Page.Exercise.Model -> Page.Exercise.Model) -> Model -> Model
 mapExercise change model =
     { model | exercise = Maybe.map change model.exercise }
+
+
+{-| Starts the scales exercise screen for a request, with the seed it needs for choosing a level check's items.
+-}
+openScalesExercise : Scales.Request.Request -> Model -> ( Model, Cmd Msg )
+openScalesExercise request model =
+    let
+        ( exercise, cmd, seed ) =
+            Page.ScalesExercise.init model.session model.seed request
+    in
+    ( { model | scalesExercise = Just exercise, seed = seed }, Cmd.batch [ Outgoing.stopPlayback, Cmd.map ScalesExerciseMsg cmd ] )
+
+
+{-| Runs a scales exercise page update and applies the effects it asks for.
+-}
+withScalesExercise : (Page.ScalesExercise.Model -> ( Page.ScalesExercise.Model, Cmd Page.ScalesExercise.Msg, List Page.ScalesExercise.Effect )) -> Model -> ( Model, Cmd Msg )
+withScalesExercise step model =
+    case model.scalesExercise of
+        Nothing ->
+            ( model, Cmd.none )
+
+        Just exerciseModel ->
+            let
+                ( updated, cmd, effects ) =
+                    step exerciseModel
+            in
+            List.foldl applyScalesExerciseEffect ( { model | scalesExercise = Just updated }, Cmd.map ScalesExerciseMsg cmd ) effects
+
+
+withScalesExerciseCmd : (Session -> Page.ScalesExercise.Model -> ( Page.ScalesExercise.Model, Cmd Page.ScalesExercise.Msg )) -> Model -> ( Model, Cmd Msg )
+withScalesExerciseCmd step model =
+    withScalesExercise (step model.session >> (\( updated, cmd ) -> ( updated, cmd, [] ))) model
+
+
+mapScalesExercise : (Page.ScalesExercise.Model -> Page.ScalesExercise.Model) -> Model -> Model
+mapScalesExercise change model =
+    { model | scalesExercise = Maybe.map change model.scalesExercise }
 
 
 {-| Runs a page update and applies the effects it asks for.
@@ -663,6 +759,48 @@ applyExerciseEffect effect ( model, cmd ) =
             ( { model | exerciseRequest = Nothing }, Cmd.batch [ cmd, Nav.pushUrl model.key "/sight-reading" ] )
 
 
+applyScalesEffect : Page.Scales.Effect -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
+applyScalesEffect effect ( model, cmd ) =
+    case effect of
+        Page.Scales.SaveScales scales ->
+            saveScales scales ( model, cmd )
+
+        Page.Scales.BadgeChanged badgeMsg ->
+            badgeChanged badgeMsg model |> Tuple.mapSecond (\changed -> Cmd.batch [ cmd, changed ])
+
+
+applyScalesExerciseEffect : Page.ScalesExercise.Effect -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
+applyScalesExerciseEffect effect ( model, cmd ) =
+    case effect of
+        Page.ScalesExercise.RecordScaleAttempt build ->
+            let
+                ( id, seeded ) =
+                    freshId model
+
+                attempt =
+                    build id
+            in
+            ( updateData (\data -> { data | scaleAttempts = attempt :: data.scaleAttempts }) seeded
+            , Cmd.batch [ cmd, Outgoing.putRecord Outgoing.ScaleAttempts (ScaleAttempt.encode attempt) ]
+            )
+
+        Page.ScalesExercise.SaveScales scales ->
+            saveScales scales ( model, cmd )
+
+        Page.ScalesExercise.OpenItem itemId ->
+            ( model, Cmd.batch [ cmd, Nav.pushUrl model.key (Route.toPath (ScaleItemRoute itemId)) ] )
+
+        Page.ScalesExercise.Finished ->
+            ( model, Cmd.batch [ cmd, Nav.pushUrl model.key (Route.toPath ScalesRoute) ] )
+
+
+saveScales : Scales.Scales -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
+saveScales scales ( model, cmd ) =
+    ( updateData (\data -> { data | scales = Just scales }) model
+    , Cmd.batch [ cmd, Outgoing.putRecord Outgoing.ScalesStore (Scales.encode scales) ]
+    )
+
+
 {-| Stores a new section without changing which section is selected, and returns the section's id.
 -}
 createSection : (String -> Section.Section) -> ( Model, Cmd Msg ) -> ( String, ( Model, Cmd Msg ) )
@@ -689,7 +827,7 @@ handleEvent event model =
         Incoming.StorageLoaded loaded ->
             let
                 data =
-                    { pieces = loaded.pieces, builtInChoices = loaded.builtInChoices, sections = loaded.sections, attempts = loaded.attempts, exercises = loaded.exercises, exerciseAttempts = loaded.exerciseAttempts, sightReading = loaded.sightReading, settings = Maybe.withDefault Settings.default loaded.settings }
+                    { pieces = loaded.pieces, builtInChoices = loaded.builtInChoices, sections = loaded.sections, attempts = loaded.attempts, exercises = loaded.exercises, exerciseAttempts = loaded.exerciseAttempts, scaleAttempts = loaded.scaleAttempts, sightReading = loaded.sightReading, scales = loaded.scales, settings = Maybe.withDefault Settings.default loaded.settings }
             in
             startWhenReady (updateData (\_ -> data) { model | loaded = True } |> updateSession (\session -> Session.setDeviceAnalyses (byPieceId loaded.analyses) { session | assistantPassword = loaded.assistantPassword }))
 
@@ -732,14 +870,15 @@ handleEvent event model =
             keyReleased (Timed at) midi model
 
         Incoming.PlaybackStarted originMs ->
-            ( mapPiece (Page.Piece.onPlaybackStarted originMs) model |> mapExercise (Page.Exercise.onPlaybackStarted originMs), Cmd.none )
+            ( mapPiece (Page.Piece.onPlaybackStarted originMs) model |> mapExercise (Page.Exercise.onPlaybackStarted originMs) |> mapScalesExercise (Page.ScalesExercise.onPlaybackStarted originMs), Cmd.none )
 
         Incoming.PlaybackPosition index ->
-            ( mapPiece (Page.Piece.onPlaybackPosition index) model |> mapExercise (Page.Exercise.onPlaybackPosition index), Cmd.none )
+            ( mapPiece (Page.Piece.onPlaybackPosition index) model |> mapExercise (Page.Exercise.onPlaybackPosition index) |> mapScalesExercise (Page.ScalesExercise.onPlaybackPosition index), Cmd.none )
 
         Incoming.PlaybackEnded ->
             withPiece (Page.Piece.onPlaybackEnded model.session) model
                 |> andThen (\ended -> withExercise (Page.Exercise.onPlaybackEnded ended.session) ended)
+                |> andThen (\ended -> withScalesExercise (Page.ScalesExercise.onPlaybackEnded ended.session) ended)
 
         Incoming.ExcerptBuilt requestId musicXml ->
             ( mapExercise (Page.Exercise.onExcerptBuilt requestId musicXml) { model | exerciseSamples = Page.ExerciseSamples.onExcerptBuilt requestId musicXml model.exerciseSamples }, Cmd.none )
@@ -848,6 +987,7 @@ keyPressed timing midi model =
     updateSession (\session -> { session | heldKeys = midi :: List.filter ((/=) midi) session.heldKeys }) model
         |> withPiece (Page.Piece.onNoteOn model.session timing midi)
         |> andThen (withExerciseCmd (\session -> Page.Exercise.onNoteOn session timing midi))
+        |> andThen (withScalesExerciseCmd (\session -> Page.ScalesExercise.onNoteOn session timing midi))
 
 
 keyReleased : Timing -> Int -> Model -> ( Model, Cmd Msg )
@@ -1262,6 +1402,18 @@ page model =
         ( ExerciseSamplesRoute, _ ) ->
             Html.map ExerciseSamplesMsg (Page.ExerciseSamplesView.view model.session model.exerciseSamples)
 
+        ( ScalesRoute, _ ) ->
+            Html.map ScalesMsg (Page.ScalesView.view model.session model.instrumentBadge)
+
+        ( ScalesExerciseRoute _, _ ) ->
+            model.scalesExercise |> Maybe.map (Page.ScalesExerciseView.view model.session >> Html.map ScalesExerciseMsg) |> Maybe.withDefault (Html.text "")
+
+        ( ScaleItemRoute _, Just pieceModel ) ->
+            Html.map PieceMsg (Page.PieceView.view model.session model.instrumentBadge pieceModel)
+
+        ( ScalesSamplesRoute, _ ) ->
+            Html.map ScalesSamplesMsg (Page.ScalesSamplesView.view model.scalesSamples)
+
         _ ->
             Html.main_ [ Attr.class "page" ]
                 [ Html.h1 [] [ Html.text "Not found" ]
@@ -1298,6 +1450,18 @@ pageTitle model =
     case ( model.route, model.piece ) of
         ( PieceRoute _, Just pieceModel ) ->
             pieceModel.piece.title ++ " · piopiano"
+
+        ( ScaleItemRoute _, Just pieceModel ) ->
+            pieceModel.piece.title ++ " · piopiano"
+
+        ( ScalesRoute, _ ) ->
+            "Scales · piopiano"
+
+        ( ScalesExerciseRoute _, _ ) ->
+            "Scales exercise · piopiano"
+
+        ( ScalesSamplesRoute, _ ) ->
+            "Example scales · piopiano"
 
         ( CollectionRoute _, _ ) ->
             Page.Collection.title model.session model.collection |> Maybe.map (\title -> title ++ " · piopiano") |> Maybe.withDefault "piopiano"

@@ -15,6 +15,7 @@ Patterns are named by their ids; the caller knows the catalog.
 
 -}
 
+import Calendar exposing (dayKey, previousDay)
 import SightReading.Exercise exposing (Exercise)
 import SightReading.ExerciseAttempt exposing (ExerciseAttempt, Kind(..))
 import Time
@@ -235,71 +236,6 @@ countDaysBack zone isGoalReached time =
 
     else
         0
-
-
-{-| Steps back twelve hours at a time until the local day changes, so that days made longer or shorter by daylight saving time are neither skipped nor repeated.
--}
-previousDay : Time.Zone -> Time.Posix -> Time.Posix
-previousDay zone time =
-    let
-        earlier =
-            Time.millisToPosix (Time.posixToMillis time - halfDayMillis)
-    in
-    if dayKey zone earlier == dayKey zone time then
-        previousDay zone earlier
-
-    else
-        earlier
-
-
-halfDayMillis : Int
-halfDayMillis =
-    12 * 60 * 60 * 1000
-
-
-dayKey : Time.Zone -> Time.Posix -> ( Int, Int, Int )
-dayKey zone time =
-    ( Time.toYear zone time, monthNumber (Time.toMonth zone time), Time.toDay zone time )
-
-
-monthNumber : Time.Month -> Int
-monthNumber month =
-    case month of
-        Time.Jan ->
-            1
-
-        Time.Feb ->
-            2
-
-        Time.Mar ->
-            3
-
-        Time.Apr ->
-            4
-
-        Time.May ->
-            5
-
-        Time.Jun ->
-            6
-
-        Time.Jul ->
-            7
-
-        Time.Aug ->
-            8
-
-        Time.Sep ->
-            9
-
-        Time.Oct ->
-            10
-
-        Time.Nov ->
-            11
-
-        Time.Dec ->
-            12
 
 
 mean : List Float -> Float

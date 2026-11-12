@@ -78,6 +78,8 @@ Persistent records, all with string ids (UUIDs) so that merging bundles from dif
 - `Exercise { id, pieceId, firstMeasure, lastMeasure, adaptations, level, patternIds, tempoBpm, musicXml, createdAt }`: one sight-reading excerpt. The first and last measures are counted in the order they are written in the source piece, starting from 0, as everywhere else in the app. The excerpt's MusicXML is kept so that its history survives a deleted source piece.
 - `ExerciseAttempt { id, exerciseId, kind, notes, timing, flow, patternResults, tempoBpm, startedAt, durationMs }`, where `kind` is daily, extra, stretch, repeat, placement, or level check, `timing` is absent when no note was correct, and `patternResults` gives each pattern's correct and total note counts. Standing, streaks, and today's set are derived from these, as mastery is from attempts. Placement attempts count towards standing but not towards today's set or streaks.
 - `SightReading { level, levelSetAt, dailyGoal, tempoPreference, sources, playOtherHand }`: the user's current level and options. The level is stored rather than derived because it is the user's decision as much as the app's.
+- `ScaleAttempt { id, itemId, kind, level, notes, timing, flow, tempoBpm, startedAt, durationMs }`: one scale or arpeggio played from memory. `itemId` names the scale or arpeggio by its shape, key, hands, and range, whatever level asks for it, and `kind` is daily, again, or level check. How well each scale or arpeggio is played and today's scales set are derived from these.
+- `Scales { level, levelSetAt, dailyGoal }`: the user's scales level, absent until they choose one.
 - `PieceIndex { pieceId, analyserVersion, grade, excerpts }` is a cache rather than user data: what sight-reading and the library need from a piece's analysis. `grade` is the piece's grade, with its harder passage if it has one, and `excerpts` are the piece's entries in the exercise index, described under Sight-reading. Indexes worked out on the device are stored by piece id, left out of bundles, cleared on import, and redone whenever the analyser version changes. The built-in pieces' analyses ship with the app instead, as described under Sight-reading.
 
 Built-in pieces are not records in storage. They ship with the app as compressed MusicXML files, a manifest (id, title, composer, arranger, genre, period, license, source URL), and a list of collections in display order (id, title, description, and the ids of its pieces in the order of the set); the library merges them with the stored pieces, and sections, attempts, chosen keys, and exercises refer to them by their stable ids. A built-in piece's file never changes once shipped.
@@ -86,7 +88,7 @@ The manifest is read at startup, but a built-in file is fetched and unzipped onl
 
 - `BuiltInChoice { id, chosenKey, lastOpenedAt }`: what the user chose for a built-in piece, stored in its own object store, since the piece itself is not stored.
 
-A bundle is `{ formatVersion, exportedAt, pieces, builtInChoices, sections, attempts, exercises, exerciseAttempts, sightReading, settings }`. Import merges by id: a record with an id already present replaces it if newer, judged by `lastOpenedAt` for pieces and `updatedAt` for sections; attempts and exercise attempts are merged as sets by id. Built-in pieces are not exported, since every install has them, but the user's choices for them are.
+A bundle is `{ formatVersion, exportedAt, pieces, builtInChoices, sections, attempts, exercises, exerciseAttempts, scaleAttempts, sightReading, scales, settings }`. Import merges by id: a record with an id already present replaces it if newer, judged by `lastOpenedAt` for pieces and `updatedAt` for sections; attempts, exercise attempts, and scale attempts are merged as sets by id. Of two sight-reading records, or two scales records, the one whose level was set later is kept. Built-in pieces are not exported, since every install has them, but the user's choices for them are.
 
 Scores are stored as the original MusicXML text (decompressed from `.mxl` if needed). The step model is not stored; it is recomputed from the score when the piece is opened. Keys are not stored either: they are worked out from the step model, and only a key the user chose is kept.
 
@@ -133,6 +135,18 @@ Adaptation (`SightReading.Adapt`) finds a way to make a candidate fit a level. I
 ### Screens
 
 `Page.SightReading` holds the home screen and `Page.Exercise` the exercise screen; both return effects for `Main` to persist, like every other page. The home screen never chooses exercises itself. It sends `Main` a request, which may be for the daily set, an extra exercise, a pattern to practise, a level check, a repeat, or a past result, and the exercise screen chooses and runs the exercises that answer it. When an exercise loads, its patterns are detected again from the excerpt's own steps, because adaptations can change which patterns it contains.
+
+## Scales and arpeggios
+
+Scales and arpeggios are pure Elm under `Scales.*`, apart from their screens.
+
+- **Requirements.** `Scales.Requirements` lists what each level asks for as data: each item has a shape, a key or starting note, the hands that play it, and a range. `Scales.Speed` gives the speed of each item at each level.
+- **Notation.** `Scales.Pitches` works out an item's notes with the spelling of its key, `Scales.Staffing` chooses each staff's clef and octave signs, and `Scales.MusicXml` writes the score. The score is written in Elm rather than in a bridge because which notes a scale has is domain logic, and no existing score is being transformed.
+- **Progress.** `Scales.Standing`, `Scales.DailySet`, and `Scales.Check` work out how well each item is played, today's set, and a level check's items and verdict from the stored scale attempts.
+
+A generated score is shown, played, and judged by the same score view and engines as a piece. Practicing from the score opens `Page.Piece` with a generated piece, for which the page returns no effect that stores anything. The from-memory exercise, `Page.ScalesExercise`, mounts the score hidden, so that the score view can report its steps before the user plays, and shows it when the exercise ends.
+
+In development builds, `/dev/scales` shows every scale and arpeggio of a level with its score. An end-to-end test uses it to check, for every item of every level, that the notes read from the score are the notes the item should have.
 
 ## Mobile plan
 

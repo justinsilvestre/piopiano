@@ -18,7 +18,7 @@ import Time
 
 empty : Session
 empty =
-    { data = { pieces = [], builtInChoices = [], sections = [], attempts = [], exercises = [], exerciseAttempts = [], sightReading = Nothing, settings = Settings.default }
+    { data = { pieces = [], builtInChoices = [], sections = [], attempts = [], exercises = [], exerciseAttempts = [], scaleAttempts = [], sightReading = Nothing, scales = Nothing, settings = Settings.default }
     , midi = Midi.unavailable
     , now = Time.millisToPosix 0
     , zone = Time.utc
@@ -57,6 +57,7 @@ candidate fifths =
     , leftHand = Nothing
     , busiestHalfNote = 2
     , fingerprint = 0
+    , longestIrregularTuplet = 0
     , variants = Analysis.noVariants
     }
 
@@ -98,7 +99,7 @@ pieceGradesSuite =
             \_ ->
                 Session.putDeviceAnalysis (analysisIn 0 "own") empty
                     |> gradeOf "own"
-                    |> Expect.equal (Just 1)
+                    |> Expect.equal (Just 0)
         , test "gives no grade once a piece's analysis is removed" <|
             \_ ->
                 Session.putDeviceAnalysis (analysisIn 0 "own") empty
@@ -118,7 +119,7 @@ pieceGradesSuite =
             \_ ->
                 Session.putDeviceAnalysis (analysisIn 0 "minuet") empty
                     |> gradeOf "minuet"
-                    |> Expect.equal (Just 1)
+                    |> Expect.equal (Just 0)
         , test "forgets the device's grades when its analyses are replaced" <|
             \_ ->
                 Session.putDeviceAnalysis (analysisIn 0 "own") empty

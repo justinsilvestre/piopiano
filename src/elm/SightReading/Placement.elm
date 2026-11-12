@@ -1,6 +1,6 @@
-module SightReading.Placement exposing (Next(..), afterExercise, firstLevel, whenNoneFits)
+module SightReading.Placement exposing (Next(..), afterExercise, whenNoneFits)
 
-{-| The rules of the placement: one exercise per level from Level 1 upwards,
+{-| The rules of the placement: one exercise per level from the Initial level upwards,
 until one goes poorly, and the user starts at the last level that went well.
 -}
 
@@ -14,11 +14,6 @@ passMark =
     0.7
 
 
-firstLevel : Int
-firstLevel =
-    1
-
-
 type Next
     = ReadLevel Int
     | PlacedAt Int
@@ -29,10 +24,10 @@ type Next
 afterExercise : Int -> Float -> Next
 afterExercise level notes =
     if notes < passMark then
-        PlacedAt (max firstLevel (level - 1))
+        PlacedAt (max Level.first (level - 1))
 
-    else if level >= Level.count then
-        PlacedAt Level.count
+    else if level >= Level.last then
+        PlacedAt Level.last
 
     else
         ReadLevel (level + 1)
@@ -42,4 +37,4 @@ afterExercise level notes =
 -}
 whenNoneFits : Int -> Int
 whenNoneFits level =
-    max firstLevel (level - 1)
+    max Level.first (level - 1)

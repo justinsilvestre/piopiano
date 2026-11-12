@@ -213,7 +213,8 @@
     "grade": 8,
     "source": "Henle",
     "published": 6,
-    "url": "https://www.henle.de/Nocturnes/HN-185"
+    "url": "https://www.henle.de/Nocturnes/HN-185",
+    "leftOut": "Its difficulty lies in rubato and in runs of 11 to 22 notes against the beat, which the grade does not measure."
   },
   {
     "pieceId": "chopin-nocturne-op9-2",
@@ -473,5 +474,21 @@
     "source": "Henle",
     "published": 3,
     "url": "https://www.henle.de/Lyric-Pieces-Volume-I-op.-12/HN-619"
+  },
+  {
+    "pieceId": "gurlitt-op227-02",
+    "grade": 0,
+    "source": "ABRSM",
+    "published": 0,
+    "url": "https://musescore.com/user/58480/scores/26305063",
+    "note": "ABRSM Initial Grade list, 2025 & 2026 syllabus"
+  },
+  {
+    "pieceId": "beyer-op101-39",
+    "grade": 0,
+    "source": "ABRSM",
+    "published": 0,
+    "url": "https://musescore.com/user/58480/scores/23989420",
+    "note": "ABRSM Initial Grade list, 2025 & 2026 syllabus"
   }
 ]

@@ -10,7 +10,7 @@ import Json.Decode as Decode
 import Json.Encode as Encode
 import Library.Piece exposing (Edition)
 import Library.Section as Section
-import Page.Piece as Piece exposing (Activity(..), Model, Msg(..), RangePick(..), ScoreState(..), SuggestionList(..))
+import Page.Piece as Piece exposing (Activity(..), Model, Msg(..), Origin(..), RangePick(..), ScoreState(..), SuggestionList(..))
 import Page.PieceGradeLine as PieceGradeLine
 import Page.PieceHints as PieceHints
 import Page.PieceKeys as PieceKeys
@@ -50,18 +50,41 @@ view session badge model =
 header : Session -> InstrumentBadge.State -> Model -> Html Msg
 header session badge model =
     Html.header [ Attr.class "piece-header" ]
-        [ Html.div [ Attr.class "piece-header-bar" ]
-            [ Html.a [ Attr.class "button button-quiet piece-header-back", Attr.href "/" ] [ Html.text "← Library" ]
+        (Html.div [ Attr.class "piece-header-bar" ]
+            [ backLink model.origin
             , InstrumentBadge.view BadgeMsg session.midi badge
             ]
-        , Html.h1 [ Attr.class "piece-header-title" ] [ Html.text model.piece.title ]
-        , byline session model
-        , editionLine model.piece.edition
-        , Html.div [ Attr.class "piece-facts" ]
-            [ pieceKeyLine model
-            , PieceGradeLine.view session (loadedMeasures model.score) model.piece.id
+            :: Html.h1 [ Attr.class "piece-header-title" ] [ Html.text model.piece.title ]
+            :: libraryDetails session model
+        )
+
+
+backLink : Origin -> Html Msg
+backLink origin =
+    case origin of
+        FromLibrary ->
+            Html.a [ Attr.class "button button-quiet piece-header-back", Attr.href "/" ] [ Html.text "← Library" ]
+
+        Generated ->
+            Html.a [ Attr.class "button button-quiet piece-header-back", Attr.href "/scales" ] [ Html.text "← Scales" ]
+
+
+{-| The composer, edition, key, and grade of a library piece. A generated piece has none of these.
+-}
+libraryDetails : Session -> Model -> List (Html Msg)
+libraryDetails session model =
+    case model.origin of
+        FromLibrary ->
+            [ byline session model
+            , editionLine model.piece.edition
+            , Html.div [ Attr.class "piece-facts" ]
+                [ pieceKeyLine model
+                , PieceGradeLine.view session (loadedMeasures model.score) model.piece.id
+                ]
             ]
-        ]
+
+        Generated ->
+            []
 
 
 {-| The composer, and the collection a built-in piece belongs to, linking to it.
@@ -147,8 +170,16 @@ fullToolbar : Session -> Model -> Html Msg
 fullToolbar session model =
     Html.div [ Attr.class "toolbar", Attr.attribute "role" "toolbar" ]
         [ transportButtons model
-        , sectionsButton session model
-        , handsControl model
+        , if model.origin == Generated then
+            Html.text ""
+
+          else
+            sectionsButton session model
+        , if isOneHanded model.score then
+            Html.text ""
+
+          else
+            handsControl model
         , tempoControl model
         , zoomControl model
         , iconToggle "Loop" "icon-loop" model.loop LoopToggled
@@ -543,7 +574,10 @@ summaryNote : Model -> Html Msg
 summaryNote model =
     Html.p [ Attr.class "summary-note" ]
         [ Html.text
-            (if Piece.activeSectionId model == Nothing then
+            (if model.origin == Generated then
+                "Practicing from the score is not recorded."
+
+             else if Piece.activeSectionId model == Nothing then
                 "Save this range as a section to track progress on it."
 
              else
@@ -574,6 +608,23 @@ isLoaded score =
     case score of
         Loaded _ ->
             True
+
+        _ ->
+            False
+
+
+{-| Whether every note of the loaded score belongs to the same hand.
+-}
+isOneHanded : ScoreState -> Bool
+isOneHanded score =
+    case score of
+        Loaded info ->
+            case List.concatMap .notes info.steps of
+                first :: rest ->
+                    List.all (\note -> note.hand == first.hand) rest
+
+                [] ->
+                    False
 
         _ ->
             False

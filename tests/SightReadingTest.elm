@@ -36,9 +36,9 @@ suite =
                         |> Expect.equal Nothing
             ]
         , describe "default"
-            [ test "starts at level 1 with a goal of 5" <|
+            [ test "starts at the Initial level with a goal of 5" <|
                 \_ ->
                     ( SightReading.default.level, SightReading.default.dailyGoal )
-                        |> Expect.equal ( 1, 5 )
+                        |> Expect.equal ( 0, 5 )
             ]
         ]

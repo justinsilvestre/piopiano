@@ -6,6 +6,7 @@ module Page.PieceGradeLine exposing (view)
 import Dict
 import Html exposing (Html)
 import Html.Attributes as Attr
+import Score.Key as Key
 import Score.Measure exposing (Measure)
 import Session exposing (Session)
 import SightReading.Pattern as Pattern
@@ -80,11 +81,14 @@ reasonText reason =
         LargeChords ->
             Just "large chords"
 
-        ManySharpsOrFlats ->
-            Just "many sharps or flats"
+        InKey ( fifths, mode ) ->
+            Just ("the key of " ++ Key.name (Key.fromSignature mode fifths))
 
         UnusualTimeSignature ->
             Just "an unusual time signature"
+
+        IrregularTuplets ->
+            Just "long runs against the beat"
 
 
 numberOf : List Measure -> Int -> Int
@@ -99,4 +103,4 @@ aboutLabel =
 
 note : String
 note =
-    "The grade is worked out from the notation: its patterns, keys, time signatures, chords, and leaps, and how many notes it has at the written tempo. It does not take into account fingering, stretch, voicing, pedalling, or how fast the piece is really played."
+    "The grade is worked out from the notation: its patterns, keys, time signatures, chords, leaps, and long runs against the beat, and how many notes it has at the written tempo. It does not take into account fingering, stretch, voicing, pedalling, or how fast the piece is really played."

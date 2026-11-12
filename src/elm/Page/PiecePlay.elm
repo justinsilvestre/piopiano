@@ -1,4 +1,4 @@
-module Page.PiecePlay exposing (EarlierMarks, Run, Setup, countingIn, cursorIndex, earlierMarks, finish, marks, reach, start, startWithTolerance, startedAt, strike, withOrigin)
+module Page.PiecePlay exposing (EarlierMarks, Run, Setup, closed, countingIn, cursorIndex, earlierMarks, finish, marks, reach, start, startWithTolerance, startedAt, strike, withOrigin)
 
 {-| A run in Play mode: the count-in, the cursor moving on at a steady tempo, and the scoring of what the user plays.
 Times from the bridges are converted here to seconds from the playback origin, the moment the count-in starts.
@@ -138,6 +138,13 @@ secondsFor timing state =
 finish : Run -> Engine.Summary
 finish (Run state) =
     Engine.finish (Tuple.first (Engine.passed (Array.length state.steps) state.engine))
+
+
+{-| The run with every step's window closed, so that the notes of the steps reached last that were never struck show as missed.
+-}
+closed : Run -> Run
+closed (Run state) =
+    Run { state | engine = Tuple.first (Engine.passed (Array.length state.steps) state.engine) }
 
 
 startedAt : Run -> Time.Posix
