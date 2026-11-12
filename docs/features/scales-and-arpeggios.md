@@ -15,6 +15,7 @@ A user,
   - [x] sees what the matching ABRSM grade asks for that the app does not judge, such as staccato, each with the reason.
 - when they tap a scale or arpeggio,
   - [x] opens it with its score: up and back down in even eighth notes, in the key, range, and hands the level asks for.
+  - [x] sees the fingering printed on the score, at the start, at each turn, and where the thumb passes under or a finger crosses over.
   - [x] can listen to it and practice it as they would a piece, with either hand or both, at any tempo.
 - when they practice a scale or arpeggio from the score,
   - [x] finds that it does not change whether it is played well, since that is judged from memory.

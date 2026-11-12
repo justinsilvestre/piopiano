@@ -48,6 +48,7 @@ written beatType beatsPerMinute item =
         , beatsPerMinute = beatsPerMinute
         , right = right
         , left = left
+        , fingers = { right = [], left = [] }
         }
 
 
@@ -185,6 +186,17 @@ suite =
                     written 4 66 (together (Scale Major) (natural C) (Octaves 4))
                         |> (\xml -> count "type=\"down\" size=\"8\"" xml + count "type=\"up\" size=\"8\"" xml - count "type=\"stop\"" xml)
                         |> Expect.equal 0
+            ]
+        , describe "for the fingering"
+            [ test "prints the right hand's first finger above the staff" <|
+                \_ ->
+                    Notation.musicXml 1 cMajor
+                        |> String.contains "<step>C</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>eighth</type><staff>1</staff><beam number=\"1\">begin</beam><notations><technical><fingering placement=\"above\">1</fingering></technical></notations>"
+                        |> Expect.equal True
+            , test "prints the fingers of a one-octave C major scale where the source would" <|
+                \_ -> Notation.musicXml 1 cMajor |> count "<fingering " |> Expect.equal 7
+            , test "prints the left hand's fingers below the lower staff" <|
+                \_ -> Notation.musicXml 1 (together (Scale Major) (natural C) (Octaves 1)) |> String.contains "<fingering placement=\"below\">5</fingering>" |> Expect.equal True
             ]
         , describe "for the document"
             [ test "writes the title with its special characters escaped" <|
