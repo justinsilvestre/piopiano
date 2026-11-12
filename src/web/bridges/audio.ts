@@ -43,6 +43,11 @@ export function createAudioBridge(
     if (context.state === "suspended") void context.resume();
     return context;
   };
+  // Creating an audio context sets up the audio device, which holds up the page for a moment,
+  // so it is done while the page is idle rather than during the first tap.
+  whenIdle(() => {
+    context ??= new AudioContext();
+  });
   unlockAudioOnGesture(getContext);
   const synth = createSynth(getContext);
   const metronome = createMetronome(getContext);
@@ -98,6 +103,11 @@ export function createAudioBridge(
       }
     },
   };
+}
+
+function whenIdle(task: () => void) {
+  if ("requestIdleCallback" in window) requestIdleCallback(task);
+  else setTimeout(task, 1000);
 }
 
 function playNow(
