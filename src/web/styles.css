@@ -958,11 +958,17 @@ score-sheet {
   color: var(--color-muted);
 }
 
+/* A long history scrolls within its own area, so that the controls after it stay in reach. */
+.history-scroll {
+  max-height: 12rem;
+  margin-top: 8px;
+  overflow-y: auto;
+}
+
 .history {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.9rem;
-  margin-top: 8px;
 }
 
 .history th,
@@ -970,6 +976,12 @@ score-sheet {
   text-align: left;
   padding: 4px 8px;
   border-top: 1px solid var(--color-border);
+}
+
+.history th {
+  position: sticky;
+  top: 0;
+  background: var(--color-surface);
 }
 
 .history-empty {
@@ -1425,10 +1437,11 @@ score-sheet {
 
 /* Piece page: section bar */
 
+/* Above the dock, so that the section menu it holds is never covered by the dock. */
 .piece-bar {
   position: sticky;
   top: 0;
-  z-index: 5;
+  z-index: 6;
   padding: 6px 0;
   background: var(--color-bg);
 }
