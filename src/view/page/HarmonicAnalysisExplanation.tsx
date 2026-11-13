@@ -79,8 +79,15 @@ function useClosingOutside(close: () => void) {
         event.target.closest("[data-explains]") !== null;
       if (isOutside(event.target) && !opensExplanation) closeRef.current();
     };
+    // The browser reports a scroll of the page a moment after it happens, which can be after the press that opened the popover.
+    // Such a scroll moved nothing since the popover was placed, so only a scroll that changes the page's position closes it.
+    const opened = { x: window.scrollX, y: window.scrollY };
     const onScroll = (event: Event) => {
-      if (isOutside(event.target)) closeRef.current();
+      const isPageWhereItWas =
+        event.target === document &&
+        window.scrollX === opened.x &&
+        window.scrollY === opened.y;
+      if (isOutside(event.target) && !isPageWhereItWas) closeRef.current();
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") closeRef.current();
