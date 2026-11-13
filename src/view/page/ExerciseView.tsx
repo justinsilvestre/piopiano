@@ -1,4 +1,3 @@
-import clsx from "clsx";
 import { clamp } from "#core/basics.ts";
 import { actions } from "#state/app/appAction.ts";
 import {
@@ -13,8 +12,6 @@ import {
   encodeMarks,
   headerParts,
   highlighted,
-  inputCheckText,
-  invitation,
   isUnderWay,
   sourceLine,
   startingLevelName,
@@ -30,6 +27,7 @@ import * as Pattern from "#state/sightReading/pattern.ts";
 import * as Format from "#state/ui/format.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { ScoreSheet } from "#view/app/ScoreSheet.tsx";
+import { InputCheck } from "#view/ui/InputCheck.tsx";
 
 /** The exercise screen: a one-line header, the phase's controls, the excerpt's notation, and the result. */
 export function ExerciseView({
@@ -263,27 +261,8 @@ function ExerciseViewCountdown({
           Countdown
         </label>
       ) : null}
-      <ExerciseViewInputCheck heard={heard} />
+      <InputCheck heard={heard} />
     </div>
-  );
-}
-
-/**
- * Lets the user confirm that their instrument is heard before playing.
- * The invitation, the longest text, always takes up its space unseen, so that the shown text can change without moving anything.
- */
-function ExerciseViewInputCheck({ heard }: { heard: number | undefined }) {
-  return (
-    <span className="exercise-input-check" role="status">
-      <span className="exercise-input-check-space" aria-hidden="true">
-        {invitation}
-      </span>
-      <span
-        className={clsx({ "exercise-input-check-heard": heard !== undefined })}
-      >
-        {inputCheckText(heard)}
-      </span>
-    </span>
   );
 }
 

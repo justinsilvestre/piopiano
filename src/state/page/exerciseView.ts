@@ -17,7 +17,6 @@ import type { Step } from "#state/score/step.ts";
 import * as Session from "#state/session.ts";
 import * as Level from "#state/sightReading/level.ts";
 import * as Pattern from "#state/sightReading/pattern.ts";
-import * as Note from "#state/ui/note.ts";
 
 /** Notation is drawn larger than in the score view, since an excerpt is short. */
 export const zoomPercent = 130;
@@ -83,12 +82,6 @@ function roleText(run: ExerciseRun.Run): string {
 export function isUnderWay(phase: ExerciseRun.Phase): boolean {
   return phase.kind !== "Finished" && phase.kind !== "Reviewing";
 }
-
-export function inputCheckText(heard: number | undefined): string {
-  return heard === undefined ? invitation : `✓ Heard ${Note.name(heard)}`;
-}
-
-export const invitation = "Play any key to check your keyboard";
 
 /**
  * The step the cursor is at. Once the run is finished it stays on the last step reached,

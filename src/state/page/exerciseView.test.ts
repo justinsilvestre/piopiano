@@ -1,5 +1,5 @@
 import { step, valued } from "#state/fixtures.ts";
-import { inputCheckText, keyText } from "#state/page/exerciseView.ts";
+import { keyText } from "#state/page/exerciseView.ts";
 import type { Mode } from "#state/score/keySignature.ts";
 import type { Step } from "#state/score/step.ts";
 
@@ -27,18 +27,6 @@ function withMode(mode: Mode, steps: readonly Step[]): readonly Step[] {
 }
 
 describe("ExerciseView", () => {
-  describe("inputCheckText", () => {
-    it("invites the user to play a key before any is heard", () => {
-      expect(inputCheckText(undefined)).toEqual(
-        "Play any key to check your keyboard",
-      );
-    });
-
-    it("names the last note heard", () => {
-      expect(inputCheckText(61)).toEqual("✓ Heard C♯4");
-    });
-  });
-
   describe("keyText", () => {
     it("names a minor key found from the notes when the score does not state the mode", () => {
       expect(keyText(dMinorTune)).toEqual("D minor");
