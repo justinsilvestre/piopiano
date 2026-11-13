@@ -43,20 +43,22 @@ A user,
 - when the note under the cursor changed a reading,
   - [x] sees that reading's bar outlined, in a color that tells whether it is new, stronger, weaker, or heard differently.
 
-## Ways of hearing the whole passage
+## Choosing which readings to highlight
 
-Readings that can all hold together make up one way of hearing the passage. The best-supported way takes the stronger reading wherever two compete. Each other way takes up one reading that the best-supported way leaves out, along with everything that reading rests on.
+The same notes can often be heard more than one way: a phrase might be in C major, or it might already have moved to G major. The user can highlight only the readings with the most support, or swap in a less likely reading to see how the rest of the passage would be heard with it.
 
 A user,
 
 - when the cursor is on any note,
-  - [x] sees a choice above the score between every reading, the best-supported way of hearing the passage so far, and each other way, named after the reading that sets it apart and the measures it lies in.
-- when they choose the best-supported way, or another way,
-  - [x] sees the readings that belong to it under the score as before, and the others faded.
-- when they choose every reading,
+  - [x] sees a row of buttons above the score, headed "Readings to highlight": "Every reading", "The best supported", and one for each less likely reading still in the running, named after that reading and the measures it covers.
+- when they press "The best supported",
+  - [x] sees the reading with the most support highlighted wherever two compete, and the others faded.
+- when they press the button for a less likely reading,
+  - [x] sees the best-supported readings highlighted with that one swapped in, along with any readings that only make sense alongside it, and the others faded.
+- when they press "Every reading",
   - [x] sees all the bars plain again.
-- when they move the cursor to a note before the way they chose came up,
-  - [x] sees every reading, and finds their choice shown again once the cursor reaches it.
+- when they move the cursor back to a note that comes before the reading they chose,
+  - [x] sees every reading, and finds their choice highlighted again once the cursor reaches it.
 
 ## What a note changes
 
@@ -72,17 +74,26 @@ A user,
 
 ## Terms explained
 
+An explanation opens in a small popover beside the word or button that was chosen, over the rest of the screen, so nothing else on the screen moves.
+
 A user,
 
 - when a sentence on the screen uses a term of music theory, such as "passing tone" or "half cadence",
   - [x] sees the term underlined.
 - when they choose an underlined term,
-  - [x] sees a plain explanation of the term above the list of changes.
-  - [x] keeps seeing the explanation as they move the cursor.
+  - [x] sees a plain explanation of the term beside the very word they chose.
 - when they choose the name of a row under the score,
-  - [x] sees an explanation of what the row shows.
-- when they choose Close, or the same term again,
+  - [x] sees an explanation of what the row shows, beside the name.
+- when they choose the question mark at the end of the choices above the score,
+  - [x] sees a short explanation of the ways of hearing the passage and what choosing one does.
+- when an explanation is open and they choose another underlined term or row name,
+  - [x] sees that explanation in its place, beside the new choice.
+- when an explanation is near the right or bottom edge of the screen,
+  - [x] sees all of it, moved or opened upward to stay on the screen.
+- when they choose Close, choose the same word again, tap or click anywhere else, or press Escape,
   - [x] no longer sees the explanation.
+- when they scroll, or move the cursor to another note,
+  - [x] no longer sees the explanation, since what it was beside may have moved or changed.
 
 ## A closer look at one reading
 

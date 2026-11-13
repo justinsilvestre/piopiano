@@ -4,6 +4,7 @@
  * For now it shows one hand-written analysis. The view is in `HarmonicAnalysisView.tsx`.
  */
 import { clamp } from "#core/basics.ts";
+import { equals } from "#core/equals.ts";
 import { ActionType } from "#state/app/actionType.ts";
 import { type AppAction, actions } from "#state/app/appAction.ts";
 import type { Subscription } from "#state/app/subscription.ts";
@@ -11,8 +12,8 @@ import { type Update, updated } from "#state/app/updated.ts";
 import * as SoundEffect from "#state/effects/soundEffects.ts";
 import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
 import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina.ts";
-import type { Term } from "#state/harmonicAnalysis/glossary.ts";
 import { measureOf } from "#state/harmonicAnalysis/position.ts";
+import type { Explanation } from "#state/page/harmonicAnalysisExplanation.ts";
 import type { HeardAs } from "#state/page/harmonicAnalysisReadings.ts";
 import { notesStruckAt } from "#state/page/harmonicAnalysisSound.ts";
 import type { ScheduledNote } from "#state/score/schedule.ts";
@@ -33,8 +34,8 @@ export type Model = Readonly<{
   notesStruck: readonly (readonly ScheduledNote[])[];
   /** Whether moving the cursor sounds the notes it lands on. */
   playsNotes: boolean;
-  /** The term whose explanation is shown. */
-  explainedTerm: Term | undefined;
+  /** The explanation open in a popover, which closes whenever the cursor or what the timeline brings out changes. */
+  explanation: Explanation | undefined;
 }>;
 
 /** The horizontal position of each step of the score and the score's width, in pixels. */
@@ -47,7 +48,7 @@ export const init: Model = {
   placement: undefined,
   notesStruck: [],
   playsNotes: true,
-  explainedTerm: undefined,
+  explanation: undefined,
 };
 
 export function update(
@@ -70,13 +71,18 @@ export function update(
     case ActionType.HARMONIC_ANALYSIS_HYPOTHESIS_CHOSEN:
       return updated({
         ...model,
+        explanation: undefined,
         chosenId:
           action.hypothesisId === model.chosenId
             ? undefined
             : action.hypothesisId,
       });
     case ActionType.HARMONIC_ANALYSIS_READING_CHOSEN:
-      return updated({ ...model, heardAs: action.heardAs });
+      return updated({
+        ...model,
+        heardAs: action.heardAs,
+        explanation: undefined,
+      });
     case ActionType.HARMONIC_ANALYSIS_STEPS_PLACED:
       return updated({
         ...model,
@@ -86,12 +92,10 @@ export function update(
       return updated({ ...model, notesStruck: notesStruckAt(action.steps) });
     case ActionType.HARMONIC_ANALYSIS_SOUND_SET:
       return updated({ ...model, playsNotes: action.isOn });
-    case ActionType.HARMONIC_ANALYSIS_TERM_CHOSEN:
-      return updated({
-        ...model,
-        explainedTerm:
-          action.term === model.explainedTerm ? undefined : action.term,
-      });
+    case ActionType.HARMONIC_ANALYSIS_EXPLANATION_CHOSEN:
+      return updated({ ...model, explanation: toggled(action, model) });
+    case ActionType.HARMONIC_ANALYSIS_EXPLANATION_CLOSED:
+      return updated({ ...model, explanation: undefined });
     default:
       return updated(model);
   }
@@ -119,9 +123,20 @@ function heardAt(output: SoundOutput, model: Model): Update<Model> {
     : updated(model);
 }
 
+/** The explanation asked for, unless it is the one already open by the same element. */
+function toggled(chosen: Explanation, model: Model): Explanation | undefined {
+  const explanation = {
+    topic: chosen.topic,
+    anchor: chosen.anchor,
+    viewport: chosen.viewport,
+  };
+  return equals(explanation, model.explanation) ? undefined : explanation;
+}
+
 function atEvent(eventIndex: number, model: Model): Model {
   return {
     ...model,
+    explanation: undefined,
     eventIndex: clamp(0, analysis.events.length - 1, eventIndex),
   };
 }

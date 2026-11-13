@@ -92,20 +92,71 @@ describe("harmonicAnalysis update", () => {
     const [, effects] = update(actions.harmonicAnalysisSteppedForward(), quiet);
     expect(effects).toEqual([]);
   });
+});
 
-  it("explains a term that is chosen", () => {
-    const [model] = update(
-      actions.harmonicAnalysisTermChosen("HalfCadence"),
-      init,
-    );
-    expect(model.explainedTerm).toBe("HalfCadence");
+const triad = { kind: "Term", term: "Triad" } as const;
+const anchor = { left: 100, top: 200, right: 140, bottom: 220 };
+const elsewhere = { left: 300, top: 400, right: 340, bottom: 420 };
+const viewport = { width: 1000, height: 800 };
+const explaining = update(
+  actions.harmonicAnalysisExplanationChosen(triad, anchor, viewport),
+  init,
+)[0];
+
+describe("harmonicAnalysis update of the explanation", () => {
+  it("opens the explanation that is chosen, by the element that chose it", () => {
+    expect(explaining.explanation).toEqual({ topic: triad, anchor, viewport });
   });
 
-  it("puts away the explanation of a term that is chosen again", () => {
-    const [model] = update(actions.harmonicAnalysisTermChosen("HalfCadence"), {
-      ...init,
-      explainedTerm: "HalfCadence",
-    });
-    expect(model.explainedTerm).toBeUndefined();
+  it("closes the explanation when the same element chooses it again", () => {
+    const [model] = update(
+      actions.harmonicAnalysisExplanationChosen(triad, anchor, viewport),
+      explaining,
+    );
+    expect(model.explanation).toBeUndefined();
+  });
+
+  it("moves the explanation to another element that chooses the same term", () => {
+    const [model] = update(
+      actions.harmonicAnalysisExplanationChosen(triad, elsewhere, viewport),
+      explaining,
+    );
+    expect(model.explanation?.anchor).toEqual(elsewhere);
+  });
+
+  it("shows the help in place of a term that was explained", () => {
+    const [model] = update(
+      actions.harmonicAnalysisExplanationChosen(
+        { kind: "ReadingsHelp" },
+        anchor,
+        viewport,
+      ),
+      explaining,
+    );
+    expect(model.explanation?.topic).toEqual({ kind: "ReadingsHelp" });
+  });
+
+  it("closes the explanation when asked to", () => {
+    const [model] = update(
+      actions.harmonicAnalysisExplanationClosed(),
+      explaining,
+    );
+    expect(model.explanation).toBeUndefined();
+  });
+
+  it("closes the explanation when the cursor steps", () => {
+    const [model] = update(
+      actions.harmonicAnalysisSteppedForward(),
+      explaining,
+    );
+    expect(model.explanation).toBeUndefined();
+  });
+
+  it("closes the explanation when another way of hearing is chosen", () => {
+    const [model] = update(
+      actions.harmonicAnalysisReadingChosen({ kind: "Everything" }),
+      explaining,
+    );
+    expect(model.explanation).toBeUndefined();
   });
 });

@@ -67,15 +67,51 @@ test("choosing an underlined term explains it", async ({ page }) => {
     .getByRole("button", { name: "triad: what it means" })
     .first()
     .click();
-  await expect(page.locator(".analysis-term-card")).toContainText(
+  await expect(page.getByRole("dialog", { name: "Triad" })).toContainText(
     "A chord of three notes",
   );
+});
+
+test("pressing Escape closes an explanation", async ({ page }) => {
+  await openAnalysis(page);
+  await page.getByRole("button", { name: "Numerals: what it means" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("choosing the same term again closes its explanation", async ({
+  page,
+}) => {
+  await openAnalysis(page);
+  const numerals = page.getByRole("button", {
+    name: "Numerals: what it means",
+  });
+  await numerals.click();
+  await numerals.click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("pressing elsewhere closes an explanation", async ({ page }) => {
+  await openAnalysis(page);
+  await page.getByRole("button", { name: "Numerals: what it means" }).click();
+  await page.getByRole("heading", { name: "Harmonic analysis" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("the help button explains the ways of hearing the passage", async ({
+  page,
+}) => {
+  await openAnalysis(page);
+  await page.getByRole("button", { name: "What these choices mean" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Ways of hearing the passage" }),
+  ).toBeVisible();
 });
 
 test("choosing a row's name explains what the row shows", async ({ page }) => {
   await openAnalysis(page);
   await page.getByRole("button", { name: "Numerals: what it means" }).click();
-  await expect(page.locator(".analysis-term-card")).toContainText(
-    "A name for a chord by its place in the key",
-  );
+  await expect(
+    page.getByRole("dialog", { name: "Roman numeral" }),
+  ).toContainText("A name for a chord by its place in the key");
 });
