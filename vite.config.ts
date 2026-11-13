@@ -22,6 +22,7 @@ export default defineConfig(({ mode }) => {
     test: {
       include: [
         "src/**/*.test.ts",
+        "src/**/*.test.tsx",
         "e2e/**/*.test.ts",
         "scripts/**/*.test.ts",
         "benchmarks/**/*.test.ts",
