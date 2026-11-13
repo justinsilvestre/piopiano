@@ -1,13 +1,13 @@
 import type { AppAction } from "#state/app/appAction.ts";
-import type { Outgoing } from "#web/protocol.ts";
+import type { BridgeEffect } from "#state/bridge/bridgeEffect.ts";
 
 /**
  * A side effect for the app to perform, described as data. Updates return these; the effects middleware performs them
  * once the new state is in place.
  */
 export type Effect =
-  /** Sends a message to the bridges (storage, MIDI, audio, files, assistant, analysis, excerpts, built-in pieces). */
-  | { readonly type: "send"; readonly message: Outgoing }
+  /** Asks the bridges for something: storage, MIDI, sound, files, scores, built-in pieces, or the assistant. */
+  | BridgeEffect
   /** Dispatches an action once the current update has finished, so that other updates can react to a decision. */
   | { readonly type: "dispatch"; readonly action: AppAction }
   /** Dispatches an action after a number of milliseconds. */
@@ -27,8 +27,6 @@ export type Effect =
   /** Reads the device's time zone and reports it with `appZoneReceived`. */
   | { readonly type: "readZone" };
 
-export const send = (message: Outgoing) =>
-  ({ type: "send", message }) as const satisfies Effect;
 export const dispatch = (action: AppAction) =>
   ({ type: "dispatch", action }) as const satisfies Effect;
 export const delay = (ms: number, action: AppAction) =>

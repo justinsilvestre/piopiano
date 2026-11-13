@@ -82,7 +82,7 @@ export const schema = z.object({
   createdAt: z.int(),
 }) satisfies z.ZodType<Exercise>;
 
-/** An adaptation in the shape the excerpt builder takes. */
+/** An adaptation as stored with an exercise. */
 export function encodeAdaptation(adaptation: Adaptation): Json {
   switch (adaptation.kind) {
     case "Transposed":

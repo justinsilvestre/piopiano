@@ -6,22 +6,27 @@ import {
   type SourceMeasure,
   type VoiceEntry,
 } from "opensheetmusicdisplay";
+import type { Hand } from "#state/score/hand.ts";
+import type { KeySignature } from "#state/score/keySignature.ts";
+import type {
+  Clefs,
+  Step,
+  Note as StepNote,
+  Rest as StepRest,
+  Tremolo,
+} from "#state/score/step.ts";
 import { countedBeatLength } from "#web/countedBeatLength.ts";
 import { pianoStaffIds } from "#web/piano-staves.ts";
-import { type Clefs, clefsAt, clefTimeline } from "#web/score-clefs.ts";
+import { clefsAt, clefTimeline } from "#web/score-clefs.ts";
 import { dynamicMarks } from "#web/score-dynamic-marks.ts";
-import { type KeySignature, keySignatureOf } from "#web/score-measures.ts";
+import { keySignatureOf } from "#web/score-measures.ts";
 import {
-  type Articulation,
   articulationsOf,
-  type NoteValue,
   noteValueOf,
   type OctaveSign,
-  type Ornament,
   octaveShiftAt,
   octaveSignsOf,
   ornamentOf,
-  type Spelling,
   spellingOf,
 } from "#web/score-notation.ts";
 import { tempoChangeMarks } from "#web/score-tempo-marks.ts";
@@ -32,48 +37,6 @@ const DEFAULT_BPM = 120;
 /** How far apart two lengths in whole notes may be and still count as equal. */
 const LENGTH_TOLERANCE = 1e-6;
 
-type Hand = "right" | "left";
-/** A tremolo on one note, which repeats it, or between two notes, which alternate. */
-type Tremolo = "repeated" | "alternating";
-type StepNote = {
-  midi: number;
-  hand: Hand;
-  duration: number;
-  tiedFromPrevious: boolean;
-  spelling: Spelling;
-  voice: number;
-  value: NoteValue;
-  dots: number;
-  tuplet: number | null;
-  articulations: Articulation[];
-  ornament: Ornament | null;
-  octaveShift: number;
-  isSpread: boolean;
-  tremolo: Tremolo | null;
-};
-type StepRest = {
-  hand: Hand;
-  durationWholeNotes: number;
-  value: NoteValue;
-  dots: number;
-  wholeMeasure: boolean;
-};
-export type Step = {
-  index: number;
-  measureIndex: number;
-  measureNumber: number;
-  timestamp: number;
-  measureStart: number;
-  beatLength: number;
-  bpm: number;
-  marksTempoChange: boolean;
-  marksDynamic: boolean;
-  keySignature: KeySignature;
-  timeSignature: { beats: number; beatType: number };
-  clefs: Clefs;
-  notes: StepNote[];
-  rests: StepRest[];
-};
 /** The piano's staves: their ids in the sheet and their positions among all the sheet's staves. */
 type PianoStaves = {
   ids: Set<number>;
@@ -98,7 +61,7 @@ export function extractSteps(osmd: OpenSheetMusicDisplay): Step[] {
   const dynamics = dynamicMarks(sheet);
   const iterator = new MusicPartManagerIterator(sheet);
   const steps: Step[] = [];
-  let keySignature: KeySignature = { fifths: 0, mode: null };
+  let keySignature: KeySignature = { fifths: 0, mode: undefined };
   let previousMeasure: SourceMeasure | null = null;
   let previousTimestamp = 0;
   while (!iterator.EndReached) {
@@ -198,11 +161,11 @@ function roleOf(
   return id === staves.rightId ? "upper" : "lower";
 }
 
-function handOf(entry: VoiceEntry, staves: PianoStaves): Hand | null {
-  if (entry.IsGrace) return null;
+function handOf(entry: VoiceEntry, staves: PianoStaves): Hand | undefined {
+  if (entry.IsGrace) return undefined;
   const staffId = entry.ParentSourceStaffEntry?.ParentStaff?.idInMusicSheet;
-  if (staffId === undefined || !staves.ids.has(staffId)) return null;
-  return staffId === staves.rightId ? "right" : "left";
+  if (staffId === undefined || !staves.ids.has(staffId)) return undefined;
+  return staffId === staves.rightId ? "RightHand" : "LeftHand";
 }
 
 function notesOf(
@@ -213,7 +176,8 @@ function notesOf(
 ): StepNote[] {
   const hand = handOf(entry, staves);
   if (!hand) return [];
-  const staffIndex = hand === "right" ? staves.upperIndex : staves.lowerIndex;
+  const staffIndex =
+    hand === "RightHand" ? staves.upperIndex : staves.lowerIndex;
   const octaveShift = octaveShiftAt(octaveSigns, staffIndex, timestamp);
   const notes: StepNote[] = [];
   for (const note of entry.Notes) {
@@ -224,14 +188,14 @@ function notesOf(
     notes.push({
       midi,
       hand,
-      duration:
+      durationWholeNotes:
         isTieStart && tie ? tie.Duration.RealValue : note.Length.RealValue,
       tiedFromPrevious: Boolean(tie) && !isTieStart,
       spelling: spellingOf(note.Pitch),
       voice: entry.ParentVoice.VoiceId,
       value: noteValueOf(note.NoteTypeXml),
       dots: note.DotsXml ?? 0,
-      tuplet: note.NoteTuplet?.TupletLabelNumber ?? null,
+      tuplet: note.NoteTuplet?.TupletLabelNumber,
       articulations: articulationsOf(entry),
       ornament: ornamentOf(entry),
       octaveShift,
@@ -242,13 +206,13 @@ function notesOf(
   return notes;
 }
 
-function tremoloOf(note: Note): Tremolo | null {
+function tremoloOf(note: Note): Tremolo | undefined {
   const info = note.TremoloInfo;
   if (info?.tremoloBetweenNotesStart || info?.tremoloBetweenNotesStop)
-    return "alternating";
+    return "Alternating";
   return info && (info.tremoloStrokes > 0 || info.tremoloUnmeasured)
-    ? "repeated"
-    : null;
+    ? "Repeated"
+    : undefined;
 }
 
 /**

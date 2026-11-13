@@ -1,3 +1,14 @@
+import type {
+  PlaybackListener,
+  Playback as PlaybackRequest,
+  SoundBridge,
+} from "#state/bridge/bridges.ts";
+import type {
+  Click,
+  ScheduledNote,
+  ScheduledStep,
+} from "#state/score/schedule.ts";
+import type { SoundOutput } from "#state/settings.ts";
 import { unlockAudioOnGesture } from "#web/bridges/audio-unlock.ts";
 import {
   epochMs,
@@ -10,15 +21,6 @@ import {
   type SteadyBeat,
 } from "#web/bridges/metronome-clicks.ts";
 import type { MidiBackend } from "#web/bridges/midi.ts";
-import type {
-  Bridge,
-  Click,
-  Emit,
-  Outgoing,
-  OutputName,
-  ScheduledNote,
-  ScheduledStep,
-} from "#web/protocol.ts";
 
 /**
  * How far ahead of the audio clock built-in sounds are handed to the audio system, in seconds.
@@ -41,10 +43,7 @@ type Output = {
 };
 
 /** Plays sounds and runs timed playback on the audio clock, reporting the cursor position to the app. */
-export function createAudioBridge(
-  midi: MidiBackend | null,
-  emit: Emit,
-): Bridge {
+export function createAudioBridge(midi: MidiBackend | null): SoundBridge {
   let context: AudioContext | null = null;
   const getContext = () => {
     context ??= new AudioContext();
@@ -59,9 +58,9 @@ export function createAudioBridge(
   unlockAudioOnGesture(getContext);
   const synth = createSynth(getContext);
   const metronome = createMetronome(getContext);
-  const outputFor = (name: OutputName): Output =>
-    name.startsWith("midi:") && midi
-      ? createMidiOutput(midi, name.slice(5), getContext)
+  const outputFor = (output: SoundOutput): Output =>
+    output.kind === "MidiOutput" && midi
+      ? createMidiOutput(midi, output.value, getContext)
       : synth;
 
   let playback: Playback | null = null;
@@ -71,45 +70,33 @@ export function createAudioBridge(
   };
 
   return {
-    handle(message: Outgoing) {
-      switch (message.tag) {
-        case "sound/play":
-          playNow(getContext(), outputFor(message.output), message.notes);
-          return true;
-        case "sound/sequence":
-          playSequence(getContext(), outputFor(message.output), message.steps);
-          return true;
-        case "sound/stopAll":
-          stopPlayback();
-          synth.allOff();
-          return true;
-        case "playback/start":
-          stopPlayback();
-          playback = startPlayback(
-            getContext(),
-            { notes: outputFor(message.output), clicks: metronome },
-            message,
-            emit,
-          );
-          return true;
-        case "metronome/start":
-          stopPlayback();
-          playback = startMetronome(getContext(), metronome, {
-            origin: getContext().currentTime + START_DELAY_SECONDS,
-            beatSeconds: message.beatSeconds,
-            beatsPerMeasure: message.beatsPerMeasure,
-          });
-          return true;
-        case "playback/stop":
-          stopPlayback();
-          return true;
-        case "playback/clicks":
-          playback?.setClicks?.(message.clicks);
-          return true;
-        default:
-          return false;
-      }
+    playNotes: (output, notes) =>
+      playNow(getContext(), outputFor(output), notes),
+    playSequence: (output, steps) =>
+      playSequence(getContext(), outputFor(output), steps),
+    stopSounds: () => {
+      stopPlayback();
+      synth.allOff();
     },
+    startPlayback: (request, listener) => {
+      stopPlayback();
+      playback = startPlayback(
+        getContext(),
+        { notes: outputFor(request.output), clicks: metronome },
+        request,
+        listener,
+      );
+    },
+    startMetronome: (beat) => {
+      stopPlayback();
+      playback = startMetronome(getContext(), metronome, {
+        origin: getContext().currentTime + START_DELAY_SECONDS,
+        beatSeconds: beat.seconds,
+        beatsPerMeasure: beat.perMeasure,
+      });
+    },
+    stopPlayback,
+    setPlaybackClicks: (clicks) => playback?.setClicks?.(clicks),
   };
 }
 
@@ -121,43 +108,46 @@ function whenIdle(task: () => void) {
 function playNow(
   context: AudioContext,
   output: Output,
-  notes: ScheduledNote[],
+  notes: readonly ScheduledNote[],
 ) {
   const at = context.currentTime + 0.01;
   for (const note of notes) {
     output.noteOn(note.midi, DEFAULT_VELOCITY, at);
-    output.noteOff(note.midi, at + note.duration);
+    output.noteOff(note.midi, at + note.durationSeconds);
   }
 }
 
 function playSequence(
   context: AudioContext,
   output: Output,
-  steps: ScheduledStep[],
+  steps: readonly ScheduledStep[],
 ) {
   const start = context.currentTime + 0.01;
   for (const step of steps) {
     for (const note of step.notes) {
-      output.noteOn(note.midi, DEFAULT_VELOCITY, start + step.at);
-      output.noteOff(note.midi, start + step.at + note.duration);
+      output.noteOn(note.midi, DEFAULT_VELOCITY, start + step.atSeconds);
+      output.noteOff(note.midi, start + step.atSeconds + note.durationSeconds);
     }
   }
 }
 
-type Playback = { stop(): void; setClicks?(clicks: Click[]): void };
+type Playback = { stop(): void; setClicks?(clicks: readonly Click[]): void };
 
 /** Computes when the run ends: after the last step's longest note, or half a second after a final rest. */
-function endTime(steps: ScheduledStep[]): number {
+function endTime(steps: readonly ScheduledStep[]): number {
   const last = steps[steps.length - 1];
   if (!last) return 0;
-  return last.at + Math.max(0.5, ...last.notes.map((note) => note.duration));
+  return (
+    last.atSeconds +
+    Math.max(0.5, ...last.notes.map((note) => note.durationSeconds))
+  );
 }
 
 function startPlayback(
   context: AudioContext,
   sounds: { notes: Output; clicks: Metronome },
-  start: Extract<Outgoing, { tag: "playback/start" }>,
-  emit: Emit,
+  start: PlaybackRequest,
+  listener: PlaybackListener,
 ): Playback {
   const { steps, loop } = start;
   let clicks = start.clicks;
@@ -177,18 +167,21 @@ function startPlayback(
     const clickHorizon = context.currentTime + LOOKAHEAD_SECONDS;
     while (nextToSchedule < steps.length) {
       const step = steps[nextToSchedule];
-      if (!step || origin + step.at > horizon) break;
+      if (!step || origin + step.atSeconds > horizon) break;
       for (const note of step.notes) {
-        output.noteOn(note.midi, DEFAULT_VELOCITY, origin + step.at);
-        output.noteOff(note.midi, origin + step.at + note.duration);
+        output.noteOn(note.midi, DEFAULT_VELOCITY, origin + step.atSeconds);
+        output.noteOff(
+          note.midi,
+          origin + step.atSeconds + note.durationSeconds,
+        );
       }
       nextToSchedule += 1;
     }
     while (nextClick < clicks.length) {
       const click = clicks[nextClick];
-      if (!click || origin + click.at > clickHorizon) break;
-      if (click.at < length)
-        sounds.clicks.click(origin + click.at, click.accented);
+      if (!click || origin + click.atSeconds > clickHorizon) break;
+      if (click.atSeconds < length)
+        sounds.clicks.click(origin + click.atSeconds, click.accented);
       nextClick += 1;
     }
     if (nextToSchedule >= steps.length && loop && origin + length <= horizon) {
@@ -202,10 +195,7 @@ function startPlayback(
   const reportOrigin = () => {
     if (originReported || context.state !== "running") return;
     originReported = true;
-    emit({
-      tag: "playback/started",
-      originMs: epochMs(heardAtMs(origin, readOutput(context))),
-    });
+    listener.started(epochMs(heardAtMs(origin, readOutput(context))));
   };
 
   const report = () => {
@@ -214,8 +204,8 @@ function startPlayback(
     const now = heardAudioSeconds(readOutput(context), performance.now());
     while (nextToReport < steps.length) {
       const step = steps[nextToReport];
-      if (!step || origin + step.at > now) break;
-      emit({ tag: "playback/position", index: step.index });
+      if (!step || origin + step.atSeconds > now) break;
+      listener.reached(step.index);
       nextToReport += 1;
     }
     if (nextToReport >= steps.length && now >= origin + length) {
@@ -223,7 +213,7 @@ function startPlayback(
         nextToReport = 0;
       } else {
         stop();
-        emit({ tag: "playback/ended" });
+        listener.ended();
         return;
       }
     }
@@ -239,11 +229,11 @@ function startPlayback(
   };
 
   // Clicks already handed to the audio system are silenced, and the new ones are scheduled from now on.
-  const setClicks = (next: Click[]) => {
+  const setClicks = (next: readonly Click[]) => {
     sounds.clicks.silence();
     clicks = next;
     const elapsed = context.currentTime - origin;
-    const upcoming = clicks.findIndex((click) => click.at > elapsed);
+    const upcoming = clicks.findIndex((click) => click.atSeconds > elapsed);
     nextClick = upcoming === -1 ? clicks.length : upcoming;
     schedule();
   };

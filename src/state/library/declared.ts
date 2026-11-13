@@ -2,8 +2,6 @@
  * The text a score file declares about itself: its titles, the people it names, its rights line,
  * and the words printed on its pages. It never includes the notes.
  */
-import { z } from "zod";
-import { float, nullable } from "#core/schema.ts";
 
 export type Declared = Readonly<{
   workTitle: string;
@@ -43,26 +41,3 @@ export const none: Declared = {
   rights: [],
   credits: [],
 };
-
-export const schema = z.object({
-  workTitle: z.string(),
-  workNumber: z.string(),
-  movementTitle: z.string(),
-  movementNumber: z.string(),
-  creators: z.array(
-    z
-      .object({ type: z.string(), text: z.string() })
-      .transform(({ type, text }): Creator => ({ role: type, name: text })),
-  ),
-  rights: z.array(z.string()),
-  credits: z.array(
-    z.object({
-      types: z.array(z.string()),
-      lines: z.array(z.string()),
-      fontSize: nullable(float),
-      justify: nullable(z.string()),
-      defaultY: nullable(float),
-      page: z.int(),
-    }) satisfies z.ZodType<Credit>,
-  ),
-}) satisfies z.ZodType<Declared>;

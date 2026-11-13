@@ -1,11 +1,9 @@
+import type { Connection } from "#state/assistant/status.ts";
 import type {
+  AssistantBridge,
   AssistantServer,
-  Bridge,
   ChatRequest,
-  Emit,
-  Incoming,
-  Outgoing,
-} from "#web/protocol.ts";
+} from "#state/bridge/bridges.ts";
 
 /** How many times a chat request is sent before the bridge reports a failure. */
 const TRIES = 3;
@@ -19,22 +17,11 @@ class PasswordRefused extends Error {}
  * messages to send and the JSON schema the reply must follow.
  */
 export function createAssistantBridge(
-  emit: Emit,
   fetchImpl: typeof fetch = (input, init) => fetch(input, init),
-): Bridge {
+): AssistantBridge {
   return {
-    async handle(message: Outgoing) {
-      switch (message.tag) {
-        case "assistant/listModels":
-          emit(await checkConnection(message.server, fetchImpl));
-          return true;
-        case "assistant/chat":
-          emit(await chat(message, fetchImpl));
-          return true;
-        default:
-          return false;
-      }
-    },
+    listAssistantModels: (server) => checkConnection(server, fetchImpl),
+    askAssistant: (request) => chat(request, fetchImpl),
   };
 }
 
@@ -42,7 +29,7 @@ export function createAssistantBridge(
 export async function checkConnection(
   server: AssistantServer,
   fetchImpl: typeof fetch,
-): Promise<Incoming> {
+): Promise<Connection> {
   try {
     const response = await send(
       server,
@@ -52,35 +39,33 @@ export async function checkConnection(
     );
     const body = (await response.json()) as { models?: { name?: string }[] };
     const models = (body.models ?? []).flatMap((model) => model.name ?? []);
-    return { tag: "assistant/connection", status: "reachable", models };
+    return { kind: "Reachable", value: models };
   } catch (error) {
     return error instanceof PasswordRefused
-      ? { tag: "assistant/connection", status: "refused" }
-      : {
-          tag: "assistant/connection",
-          status: "unreachable",
-          reason: describeError(error),
-        };
+      ? { kind: "PasswordRefused" }
+      : { kind: "Unreachable", value: describeError(error) };
   }
 }
 
-/** Sends a chat request, trying again when the stream breaks off, and assembles the streamed reply. */
+/**
+ * Sends a chat request, trying again when the stream breaks off, and assembles the streamed reply.
+ * It rejects with the reason of the last try when every try fails.
+ */
 export async function chat(
   request: ChatRequest,
   fetchImpl: typeof fetch,
   timeoutMs = TIMEOUT_MS,
-): Promise<Incoming> {
-  let reason = "";
+): Promise<string> {
+  let lastError: unknown;
   for (let attempt = 0; attempt < TRIES; attempt++) {
     try {
-      const content = await chatOnce(request, fetchImpl, timeoutMs);
-      return { tag: "assistant/reply", requestId: request.requestId, content };
+      return await chatOnce(request, fetchImpl, timeoutMs);
     } catch (error) {
-      reason = describeError(error);
+      lastError = error;
       if (error instanceof PasswordRefused) break;
     }
   }
-  return { tag: "assistant/failed", requestId: request.requestId, reason };
+  throw lastError;
 }
 
 async function chatOnce(

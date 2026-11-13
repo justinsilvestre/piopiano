@@ -10,10 +10,11 @@ import { parentPort } from "node:worker_threads";
 import { z } from "zod";
 import type { Json } from "#core/json.ts";
 import { parse } from "#core/schema.ts";
-import * as Measure from "#state/score/measure.ts";
-import * as Step from "#state/score/step.ts";
+import type { Measure } from "#state/score/measure.ts";
+import type { Step } from "#state/score/step.ts";
 import * as Analysis from "#state/sightReading/analysis.ts";
 import * as PieceIndex from "#state/sightReading/pieceIndex.ts";
+import { extractedList } from "./extracted-score.ts";
 
 parentPort?.on("message", (request: unknown) => {
   const parsed = typeof request === "string" ? JSON.parse(request) : request;
@@ -37,8 +38,8 @@ const requestSchema = z.discriminatedUnion("tag", [
     .object({
       tag: z.literal("analyse"),
       pieceId: z.string(),
-      measures: Measure.listSchema,
-      steps: Step.listSchema,
+      measures: extractedList<Measure>(),
+      steps: extractedList<Step>(),
     })
     .transform(
       ({ pieceId, measures, steps }) =>

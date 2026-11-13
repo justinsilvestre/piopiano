@@ -1,16 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
+import type { ChatRequest } from "#state/bridge/bridges.ts";
 import {
   authorization,
   chat,
   checkConnection,
 } from "#web/bridges/assistant.ts";
-import type { ChatRequest } from "#web/protocol.ts";
 
 const server = { url: "http://assistant.test/", username: "", password: "" };
 
 const request: ChatRequest = {
-  tag: "assistant/chat",
-  requestId: "piece-1",
   server,
   model: "small-model",
   messages: [{ role: "user", content: "File name: study.musicxml" }],
@@ -48,18 +46,14 @@ function fakeFetch(...responses: (Response | Error)[]) {
 
 describe("chat", () => {
   it("assembles the streamed message", async () => {
-    expect(await chat(request, fakeFetch(streamed(completeReply)))).toEqual({
-      tag: "assistant/reply",
-      requestId: "piece-1",
-      content: '{"title":null}',
-    });
+    expect(await chat(request, fakeFetch(streamed(completeReply)))).toBe(
+      '{"title":null}',
+    );
   });
 
   it("asks again when the stream breaks off", async () => {
     const fetchImpl = fakeFetch(streamed(brokenReply), streamed(completeReply));
-    expect(await chat(request, fetchImpl)).toMatchObject({
-      tag: "assistant/reply",
-    });
+    expect(await chat(request, fetchImpl)).toBe('{"title":null}');
   });
 
   it("reports a failure after three broken streams", async () => {
@@ -69,11 +63,9 @@ describe("chat", () => {
       streamed(brokenReply),
       streamed(completeReply),
     );
-    expect(await chat(request, fetchImpl)).toEqual({
-      tag: "assistant/failed",
-      requestId: "piece-1",
-      reason: "the reply broke off",
-    });
+    await expect(chat(request, fetchImpl)).rejects.toThrow(
+      "the reply broke off",
+    );
   });
 
   it("does not ask again when the password is refused", async () => {
@@ -81,7 +73,7 @@ describe("chat", () => {
       new Response("", { status: 401 }),
       streamed(completeReply),
     );
-    await chat(request, fetchImpl);
+    await chat(request, fetchImpl).catch(() => {});
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
@@ -110,26 +102,23 @@ describe("checkConnection", () => {
       Response.json({ models: [{ name: "small-model" }, { name: "large" }] }),
     );
     expect(await checkConnection(server, fetchImpl)).toEqual({
-      tag: "assistant/connection",
-      status: "reachable",
-      models: ["small-model", "large"],
+      kind: "Reachable",
+      value: ["small-model", "large"],
     });
   });
 
   it("reports a server that refuses the password", async () => {
     const fetchImpl = fakeFetch(new Response("", { status: 403 }));
     expect(await checkConnection(server, fetchImpl)).toEqual({
-      tag: "assistant/connection",
-      status: "refused",
+      kind: "PasswordRefused",
     });
   });
 
   it("reports a server that cannot be reached", async () => {
     const fetchImpl = fakeFetch(new TypeError("Failed to fetch"));
     expect(await checkConnection(server, fetchImpl)).toEqual({
-      tag: "assistant/connection",
-      status: "unreachable",
-      reason: "Failed to fetch",
+      kind: "Unreachable",
+      value: "Failed to fetch",
     });
   });
 });

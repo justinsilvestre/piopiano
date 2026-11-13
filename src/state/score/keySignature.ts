@@ -1,6 +1,6 @@
 /** The key signature written in a score, and the mode the score states for it, if any. */
-import { z } from "zod";
-import { lookup, nullable } from "#core/schema.ts";
+import type { z } from "zod";
+import { lookup } from "#core/schema.ts";
 
 /** `fifths` counts sharps when positive and flats when negative. */
 export type KeySignature = Readonly<{
@@ -60,8 +60,3 @@ export const modeSchema = lookup({
   ionian: "Ionian",
   locrian: "Locrian",
 }) satisfies z.ZodType<Mode>;
-
-export const schema = z.object({
-  fifths: z.int(),
-  mode: nullable(modeSchema),
-}) satisfies z.ZodType<KeySignature>;

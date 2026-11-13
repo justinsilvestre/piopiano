@@ -38,8 +38,8 @@ describe("readDeclarations", () => {
       movementTitle: "Träumerei",
       movementNumber: "7",
       creators: [
-        { type: "composer", text: "Robert Schumann" },
-        { type: "arranger", text: "A. Arranger" },
+        { role: "composer", name: "Robert Schumann" },
+        { role: "arranger", name: "A. Arranger" },
       ],
       rights: ["© 2020 Someone"],
       credits: [],

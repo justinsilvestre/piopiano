@@ -7,7 +7,7 @@ import { ActionType } from "#state/app/actionType.ts";
 import { type AppAction, actions } from "#state/app/appAction.ts";
 import { type PageUpdate, pageUpdated } from "#state/app/pageUpdate.ts";
 import type { Subscription } from "#state/app/subscription.ts";
-import * as Outgoing from "#state/bridge/outgoing.ts";
+import * as BridgeEffect from "#state/bridge/bridgeEffect.ts";
 import * as Calendar from "#state/calendar.ts";
 import type { Piece } from "#state/library/piece.ts";
 import * as Suggestions from "#state/library/suggestions.ts";
@@ -77,7 +77,7 @@ export function update(
     case ActionType.HOME_MORE_PRESSED:
       return pageUpdated({ ...model, pages: model.pages + 1 });
     case ActionType.HOME_IMPORT_PRESSED:
-      return pageUpdated(model, [Outgoing.pickScores()]);
+      return pageUpdated(model, [BridgeEffect.pickScores()]);
     default:
       return pageUpdated(model);
   }

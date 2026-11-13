@@ -1,54 +1,48 @@
 import type { Effects, KeyPress } from "#state/app/effects.ts";
+import type { Bridges } from "#state/bridge/bridges.ts";
 import { createAnalysisBridge } from "#web/bridges/analysis.ts";
 import { createAssistantBridge } from "#web/bridges/assistant.ts";
 import { createAudioBridge } from "#web/bridges/audio.ts";
 import { createBuiltInBridge } from "#web/bridges/built-in.ts";
 import { createExcerptBridge } from "#web/bridges/excerpt.ts";
 import { createFilesBridge } from "#web/bridges/files.ts";
-import { createMidiBridge, type MidiBackend } from "#web/bridges/midi.ts";
+import {
+  createMidiBridge,
+  type MidiBackend,
+  type NoteEvent,
+  type WebMidiBridge,
+} from "#web/bridges/midi.ts";
 import { createStorageBridge } from "#web/bridges/storage.ts";
-import type { Bridge, Emit, Incoming, Outgoing } from "#web/protocol.ts";
 
-/** The browser's effects, with a way to send the app a message as if a bridge had sent it. */
-export type WebEffects = Effects & { readonly emit: Emit };
-
-/** Which way a message between the app and the bridges went. */
-export type Direction = "to app" | "from app";
+/** The browser's effects, with a way to play notes as if on the MIDI instrument. */
+export type WebEffects = Effects & { readonly playMidi: WebMidiBridge["play"] };
 
 /** How many animation frames focusing waits at most for the element to be shown. */
 const FOCUS_FRAMES = 5;
 
 /**
  * The app's effects in the browser: the bridges, the address bar and history, the clock, and the page's events.
- * `record` sees every message between the app and the bridges, and `onMidiMessage` every message from the MIDI instrument.
+ * `recordCall` sees every call the app makes on the bridges, and `onInstrumentNote` every note played on the MIDI instrument.
  */
 export function createWebEffects(
   midiBackend: MidiBackend | null,
-  record: (direction: Direction, message: Incoming | Outgoing) => void,
-  onMidiMessage: Emit,
+  recordCall: (method: string, args: readonly unknown[]) => void,
+  onInstrumentNote: (event: NoteEvent) => void,
 ): WebEffects {
-  const inbox = createInbox(record);
-  const emitMidi: Emit = (message) => {
-    onMidiMessage(message);
-    inbox.emit(message);
+  const midi = createMidiBridge(midiBackend, onInstrumentNote);
+  const bridges: Bridges = {
+    ...createStorageBridge(),
+    ...midi,
+    ...createAudioBridge(midiBackend),
+    ...createFilesBridge(),
+    ...createAnalysisBridge(),
+    ...createExcerptBridge(),
+    ...createBuiltInBridge(),
+    ...createAssistantBridge(),
   };
-  const bridges: Bridge[] = [
-    createStorageBridge(inbox.emit),
-    createMidiBridge(midiBackend, emitMidi),
-    createAudioBridge(midiBackend, inbox.emit),
-    createFilesBridge(inbox.emit),
-    createAssistantBridge(inbox.emit),
-    createAnalysisBridge(inbox.emit),
-    createExcerptBridge(inbox.emit),
-    createBuiltInBridge(inbox.emit),
-  ];
   return {
-    emit: inbox.emit,
-    send: (message) => {
-      record("from app", message);
-      void handle(bridges, message);
-    },
-    subscribeToBridges: inbox.subscribe,
+    ...recordingCalls(bridges, recordCall),
+    playMidi: midi.play,
     currentUrl: () => window.location.href,
     pushUrl: (url) => window.history.pushState({}, "", url),
     replaceUrl: (url) => window.history.replaceState({}, "", url),
@@ -81,30 +75,19 @@ export function createWebEffects(
   };
 }
 
-/** Passes messages from the bridges to the app, keeping those that arrive before the app listens. */
-function createInbox(
-  record: (direction: Direction, message: Incoming) => void,
-) {
-  let listener: ((message: Incoming) => void) | undefined;
-  const waiting: Incoming[] = [];
-  return {
-    emit: (message: Incoming) => {
-      record("to app", message);
-      if (listener) listener(message);
-      else waiting.push(message);
+/** The bridges, telling `recordCall` about each call before making it. */
+function recordingCalls(
+  bridges: Bridges,
+  recordCall: (method: string, args: readonly unknown[]) => void,
+): Bridges {
+  const entries = Object.entries(bridges).map(([method, implementation]) => [
+    method,
+    (...args: unknown[]) => {
+      recordCall(method, args);
+      return (implementation as (...args: unknown[]) => unknown)(...args);
     },
-    subscribe: (newListener: (message: Incoming) => void) => {
-      listener = newListener;
-      for (const message of waiting.splice(0)) newListener(message);
-    },
-  };
-}
-
-async function handle(bridges: readonly Bridge[], message: Outgoing) {
-  for (const bridge of bridges) {
-    if (await bridge.handle(message)) return;
-  }
-  console.warn("No bridge handles", message);
+  ]);
+  return Object.fromEntries(entries) as Bridges;
 }
 
 /**

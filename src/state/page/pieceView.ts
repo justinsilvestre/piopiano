@@ -8,13 +8,10 @@ import type {
   MeasureBox,
   Model,
   RangePick,
-  ScoreInfo,
   SuggestionList,
 } from "#state/page/piece.ts";
 import * as PiecePlay from "#state/page/piecePlay.ts";
 import type { Marks } from "#state/play/engine.ts";
-import * as Measure from "#state/score/measure.ts";
-import * as Step from "#state/score/step.ts";
 
 export function divisionsAttribute(rangePick: RangePick): string {
   return rangePick.kind === "Dividing" ? rangePick.divisions.join(",") : "";
@@ -43,14 +40,6 @@ export const cursorBoxSchema = z.object({
   top: float,
   bottom: float,
 }) satisfies z.ZodType<CursorBox>;
-
-/** Decodes the detail of a `score-loaded` event. */
-export const scoreInfoSchema = z.object({
-  steps: Step.listSchema,
-  measures: Measure.listSchema,
-  firstMeasure: z.int(),
-  lastMeasure: z.int(),
-}) satisfies z.ZodType<ScoreInfo>;
 
 export function cursorState(model: Model): string {
   const { activity } = model;

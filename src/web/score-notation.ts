@@ -9,55 +9,46 @@ import {
   type Pitch,
   type VoiceEntry,
 } from "opensheetmusicdisplay";
-
-/** The notated type of a note or rest as printed, independent of ties and dots. */
-export type NoteValue =
-  | "whole"
-  | "half"
-  | "quarter"
-  | "eighth"
-  | "16th"
-  | "32nd"
-  | "other";
-export type Articulation = "staccato" | "tenuto" | "accent" | "fermata";
-/** An ornament on a note; `grace` marks a note preceded by grace notes. */
-export type Ornament = "trill" | "mordent" | "turn" | "grace";
-export type Clef = "treble" | "bass" | "other";
-/** A written pitch: its letter from A to G and the sharps (positive) or flats (negative) applied to it. */
-export type Spelling = { letter: string; alter: number };
+import type {
+  Articulation,
+  Clef,
+  NoteValue,
+  Ornament,
+  Spelling,
+} from "#state/score/notation.ts";
 
 const NOTE_VALUES = new Map<NoteType, NoteValue>([
-  [NoteType.WHOLE, "whole"],
-  [NoteType.HALF, "half"],
-  [NoteType.QUARTER, "quarter"],
-  [NoteType.EIGHTH, "eighth"],
-  [NoteType._16th, "16th"],
-  [NoteType._32nd, "32nd"],
+  [NoteType.WHOLE, "Whole"],
+  [NoteType.HALF, "Half"],
+  [NoteType.QUARTER, "Quarter"],
+  [NoteType.EIGHTH, "Eighth"],
+  [NoteType._16th, "Sixteenth"],
+  [NoteType._32nd, "ThirtySecond"],
 ]);
 
 const ARTICULATIONS = new Map<ArticulationEnum, Articulation[]>([
-  [ArticulationEnum.staccato, ["staccato"]],
-  [ArticulationEnum.staccatissimo, ["staccato"]],
-  [ArticulationEnum.tenuto, ["tenuto"]],
-  [ArticulationEnum.detachedlegato, ["tenuto", "staccato"]],
-  [ArticulationEnum.accent, ["accent"]],
-  [ArticulationEnum.strongaccent, ["accent"]],
-  [ArticulationEnum.fermata, ["fermata"]],
-  [ArticulationEnum.invertedfermata, ["fermata"]],
+  [ArticulationEnum.staccato, ["Staccato"]],
+  [ArticulationEnum.staccatissimo, ["Staccato"]],
+  [ArticulationEnum.tenuto, ["Tenuto"]],
+  [ArticulationEnum.detachedlegato, ["Tenuto", "Staccato"]],
+  [ArticulationEnum.accent, ["Accent"]],
+  [ArticulationEnum.strongaccent, ["Accent"]],
+  [ArticulationEnum.fermata, ["Fermata"]],
+  [ArticulationEnum.invertedfermata, ["Fermata"]],
 ]);
 
 const ORNAMENTS = new Map<OrnamentEnum, Ornament>([
-  [OrnamentEnum.Trill, "trill"],
-  [OrnamentEnum.Turn, "turn"],
-  [OrnamentEnum.InvertedTurn, "turn"],
-  [OrnamentEnum.DelayedTurn, "turn"],
-  [OrnamentEnum.DelayedInvertedTurn, "turn"],
-  [OrnamentEnum.Mordent, "mordent"],
-  [OrnamentEnum.InvertedMordent, "mordent"],
+  [OrnamentEnum.Trill, "Trill"],
+  [OrnamentEnum.Turn, "Turn"],
+  [OrnamentEnum.InvertedTurn, "Turn"],
+  [OrnamentEnum.DelayedTurn, "Turn"],
+  [OrnamentEnum.DelayedInvertedTurn, "Turn"],
+  [OrnamentEnum.Mordent, "Mordent"],
+  [OrnamentEnum.InvertedMordent, "Mordent"],
 ]);
 
 export function noteValueOf(type: NoteType): NoteValue {
-  return NOTE_VALUES.get(type) ?? "other";
+  return NOTE_VALUES.get(type) ?? "OtherValue";
 }
 
 export function spellingOf(pitch: Pitch): Spelling {
@@ -75,11 +66,11 @@ export function articulationsOf(entry: VoiceEntry): Articulation[] {
   return [...new Set(marks)];
 }
 
-/** The ornament on a voice entry, or `grace` when grace notes in the same voice lead into it. */
-export function ornamentOf(entry: VoiceEntry): Ornament | null {
+/** The ornament on a voice entry, or `GraceNotes` when grace notes in the same voice lead into it. */
+export function ornamentOf(entry: VoiceEntry): Ornament | undefined {
   const ornament = entry.OrnamentContainer?.GetOrnament;
-  if (ornament !== undefined) return ORNAMENTS.get(ornament) ?? null;
-  return isPrecededByGraceNotes(entry) ? "grace" : null;
+  if (ornament !== undefined) return ORNAMENTS.get(ornament);
+  return isPrecededByGraceNotes(entry) ? "GraceNotes" : undefined;
 }
 
 function isPrecededByGraceNotes(entry: VoiceEntry): boolean {
@@ -95,10 +86,10 @@ function isPrecededByGraceNotes(entry: VoiceEntry): boolean {
 /** Classifies a clef: a G clef on the second line is treble and an F clef on the fourth line is bass. */
 export function clefOf(instruction: ClefInstruction): Clef {
   if (instruction.ClefType === ClefEnum.G && instruction.Line === 2)
-    return "treble";
+    return "Treble";
   if (instruction.ClefType === ClefEnum.F && instruction.Line === 4)
-    return "bass";
-  return "other";
+    return "Bass";
+  return "OtherClef";
 }
 
 /** An octave sign (8va, 8vb, 15ma, 15mb) over a staff, from where it starts to the last position it covers. */

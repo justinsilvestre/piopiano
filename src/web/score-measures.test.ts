@@ -61,40 +61,40 @@ describe("extractMeasures", () => {
   it("gives each measure the number of the ending it lies in", async () => {
     const measures = await measuresOf(CLOSED_ENDINGS);
     expect(measures.map((measure) => measure.ending)).toEqual([
-      null,
+      undefined,
       1,
       1,
       2,
-      null,
+      undefined,
     ]);
   });
 
   it("ends an ending that the score never closes after its first measure", async () => {
     const measures = await measuresOf(UNCLOSED_ENDING);
     expect(measures.map((measure) => measure.ending)).toEqual([
-      null,
+      undefined,
       1,
       2,
-      null,
-      null,
+      undefined,
+      undefined,
     ]);
   });
 });
 
 describe("barlineOf", () => {
   it("reads two thin lines as a double bar", () => {
-    expect(barlineOf("light-light")).toBe("double");
+    expect(barlineOf("light-light")).toBe("Double");
   });
 
   it("reads a thin and a thick line as a final bar", () => {
-    expect(barlineOf("light-heavy")).toBe("final");
+    expect(barlineOf("light-heavy")).toBe("Final");
   });
 
   it("reads a regular barline as a single bar", () => {
-    expect(barlineOf("regular")).toBe("single");
+    expect(barlineOf("regular")).toBe("Single");
   });
 
   it("reads a missing style as a single bar", () => {
-    expect(barlineOf(undefined)).toBe("single");
+    expect(barlineOf(undefined)).toBe("Single");
   });
 });

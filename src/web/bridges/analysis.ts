@@ -1,8 +1,17 @@
+import type {
+  ExtractedScore,
+  ScoreBridge,
+  ScoreSource,
+} from "#state/bridge/bridges.ts";
 import { readScore } from "#web/bridges/built-in.ts";
-import type { Bridge, Emit, Outgoing } from "#web/protocol.ts";
 import { extractFromXml } from "#web/score-extraction.ts";
 
-type Request = Extract<Outgoing, { tag: "score/extract" }>;
+/** A score waiting to be extracted, with the functions that settle its answer. */
+type Request = {
+  score: ScoreSource;
+  resolve: (extracted: ExtractedScore) => void;
+  reject: (error: unknown) => void;
+};
 
 /**
  * Extracts the step model and written measures of pieces without showing them.
@@ -10,30 +19,31 @@ type Request = Extract<Outgoing, { tag: "score/extract" }>;
  * Pieces the user added go before built-in pieces still waiting, so that a new piece is not held up by them,
  * and each built-in piece waits until the page is idle, so that the user's own input is handled in between.
  */
-export function createAnalysisBridge(emit: Emit): Bridge {
+export function createAnalysisBridge(): Pick<ScoreBridge, "extractScore"> {
   const waiting: Request[] = [];
   let working = false;
   const work = async () => {
     working = true;
     for (let next = takeNext(waiting); next; next = takeNext(waiting)) {
-      if (next.score.kind === "builtIn") await whenIdle();
-      await answer(next, emit);
+      if (next.score.kind === "BuiltInFile") await whenIdle();
+      await answer(next);
     }
     working = false;
   };
   return {
-    handle(message: Outgoing) {
-      if (message.tag !== "score/extract") return false;
-      waiting.push(message);
-      if (!working) void work();
-      return true;
-    },
+    extractScore: (score) =>
+      new Promise((resolve, reject) => {
+        waiting.push({ score, resolve, reject });
+        if (!working) void work();
+      }),
   };
 }
 
 /** Removes and returns the first waiting request for a piece the user added, or else the first request. */
-export function takeNext(waiting: Request[]): Request | undefined {
-  const own = waiting.findIndex((request) => request.score.kind === "text");
+export function takeNext<R extends Pick<Request, "score">>(
+  waiting: R[],
+): R | undefined {
+  const own = waiting.findIndex((request) => request.score.kind === "Text");
   return waiting.splice(own === -1 ? 0 : own, 1)[0];
 }
 
@@ -48,16 +58,11 @@ function whenIdle(): Promise<void> {
   );
 }
 
-async function answer(request: Request, emit: Emit) {
+async function answer(request: Request) {
   try {
-    const extracted = await extractFromXml(await readScore(request.score));
-    emit({ tag: "score/extracted", pieceId: request.pieceId, ...extracted });
+    request.resolve(await extractFromXml(await readScore(request.score)));
   } catch (error) {
-    console.warn(`Could not analyse piece ${request.pieceId}:`, error);
-    emit({
-      tag: "score/extractFailed",
-      pieceId: request.pieceId,
-      reason: error instanceof Error ? error.message : String(error),
-    });
+    console.warn("Could not analyse a piece:", error);
+    request.reject(error);
   }
 }

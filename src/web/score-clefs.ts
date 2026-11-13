@@ -3,15 +3,15 @@ import {
   type MusicSheet,
   type SourceStaffEntry,
 } from "opensheetmusicdisplay";
-import { type Clef, clefOf } from "#web/score-notation.ts";
+import type { Clefs } from "#state/score/step.ts";
+import { clefOf } from "#web/score-notation.ts";
 
-export type Clefs = { upper: Clef; lower: Clef };
 /** Which of the piano's staves a staff of the sheet is, if either. */
 export type StaffRole = (staffIndex: number) => keyof Clefs | null;
 /** The clefs in effect from a position in the score, in whole notes from its start, until the next change. */
 type ClefsFrom = { timestamp: number; clefs: Clefs };
 
-const USUAL_CLEFS: Clefs = { upper: "treble", lower: "bass" };
+const USUAL_CLEFS: Clefs = { upper: "Treble", lower: "Bass" };
 /** How far apart two positions in whole notes may be and still count as the same. */
 const TOLERANCE = 1e-6;
 

@@ -5,7 +5,7 @@
 import { zip } from "#core/list.ts";
 import type { Posix } from "#core/time.ts";
 import type { Effect } from "#state/app/effect.ts";
-import * as Outgoing from "#state/bridge/outgoing.ts";
+import * as BridgeEffect from "#state/bridge/bridgeEffect.ts";
 import * as Engine from "#state/play/engine.ts";
 import * as Timing from "#state/play/timing.ts";
 import type { Timing as InputTiming } from "#state/practice/engine.ts";
@@ -84,7 +84,7 @@ export function startWithTolerance(
   };
   return [
     run,
-    Outgoing.startPlayback(
+    BridgeEffect.startPlayback(
       setup.output,
       false,
       plan.accompaniment,

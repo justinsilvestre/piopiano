@@ -35,7 +35,7 @@ describe("describeMidiInputs", () => {
   describe("when the browser lists a new object for an input", () => {
     it("says the object is new", () => {
       expect(
-        describeMidiInputs([piano()], attachedTo(piano()), null)[0],
+        describeMidiInputs([piano()], attachedTo(piano()), undefined)[0],
       ).toContain("new object");
     });
   });
@@ -45,7 +45,7 @@ describe("describeMidiInputs", () => {
       const input = piano();
       const attached = attachedTo(input);
       input.onmidimessage = null;
-      expect(describeMidiInputs([input], attached, null)[0]).toContain(
+      expect(describeMidiInputs([input], attached, undefined)[0]).toContain(
         "handler missing",
       );
     });
@@ -53,7 +53,7 @@ describe("describeMidiInputs", () => {
 
   describe("when an input the app attached to is no longer listed", () => {
     it("says so", () => {
-      expect(describeMidiInputs([], attachedTo(piano()), null)).toEqual([
+      expect(describeMidiInputs([], attachedTo(piano()), undefined)).toEqual([
         "piano: no longer listed",
       ]);
     });

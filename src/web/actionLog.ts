@@ -2,11 +2,14 @@ import type { Middleware } from "@reduxjs/toolkit";
 import { ActionType } from "#state/app/actionType.ts";
 import { summarize } from "#web/diagnostics-log.ts";
 
-/** Actions too frequent to keep, or already in the log as messages from the bridges. */
+/** Actions too frequent to be worth keeping, since they would push everything else out of the log. */
+const UNRECORDED_TYPES: ReadonlySet<string> = new Set([
+  ActionType.APP_TICK,
+  ActionType.BRIDGE_PLAYBACK_POSITION,
+]);
+
 export function isWorthRecording(action: { type: string }): boolean {
-  return (
-    action.type !== ActionType.APP_TICK && !action.type.startsWith("bridge/")
-  );
+  return !UNRECORDED_TYPES.has(action.type);
 }
 
 /** Records the actions the app handles, each written as JSON and cut to `maxLength` characters. */

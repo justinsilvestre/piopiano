@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import { importScores, isMusicXml, unpackMxl } from "#web/bridges/files.ts";
-import type { Incoming } from "#web/protocol.ts";
+import { isMusicXml, readScores, unpackMxl } from "#web/bridges/files.ts";
 
 const score = `<?xml version="1.0"?>
 <score-partwise version="4.0">
@@ -47,42 +46,30 @@ describe("unpackMxl", () => {
   });
 });
 
-describe("importScores", () => {
-  async function messagesFor(files: File[]): Promise<Incoming[]> {
-    const messages: Incoming[] = [];
-    await importScores(files, (message) => messages.push(message));
-    return messages;
-  }
-
+describe("readScores", () => {
   const scoreFile = (name: string) => new File([score], name);
   const textFile = (name: string) => new File(["hello"], name);
 
-  it("emits every readable score in one message", async () => {
-    const messages = await messagesFor([
+  it("reads every readable score", async () => {
+    const { scores } = await readScores([
       scoreFile("a.xml"),
       scoreFile("b.xml"),
     ]);
-    expect(messages).toEqual([
-      expect.objectContaining({
-        tag: "files/scores",
-        files: [
-          expect.objectContaining({ name: "a.xml" }),
-          expect.objectContaining({ name: "b.xml" }),
-        ],
-      }),
-    ]);
+    expect(scores.map((picked) => picked.name)).toEqual(["a.xml", "b.xml"]);
   });
 
-  it("reports unreadable files after the readable scores", async () => {
-    const messages = await messagesFor([textFile("a.txt"), scoreFile("b.xml")]);
-    expect(messages.map((message) => message.tag)).toEqual([
-      "files/scores",
-      "files/rejected",
-    ]);
+  it("reads what a score declares about itself", async () => {
+    const { scores } = await readScores([scoreFile("a.xml")]);
+    expect(scores[0]?.declared.workTitle).toBe("Little Study");
   });
 
-  it("emits no scores message when no file can be read", async () => {
-    const messages = await messagesFor([textFile("a.txt")]);
-    expect(messages.map((message) => message.tag)).toEqual(["files/rejected"]);
+  it("turns down a file that is not a score, with the reason", async () => {
+    const { rejections } = await readScores([
+      textFile("a.txt"),
+      scoreFile("b.xml"),
+    ]);
+    expect(rejections).toEqual([
+      { name: "a.txt", reason: "the file is not a MusicXML score" },
+    ]);
   });
 });

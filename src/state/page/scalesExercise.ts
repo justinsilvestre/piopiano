@@ -13,7 +13,7 @@ import { ActionType } from "#state/app/actionType.ts";
 import type { AppAction } from "#state/app/appAction.ts";
 import type { Effect } from "#state/app/effect.ts";
 import { type PageUpdate, pageUpdated } from "#state/app/pageUpdate.ts";
-import * as Outgoing from "#state/bridge/outgoing.ts";
+import * as BridgeEffect from "#state/bridge/bridgeEffect.ts";
 import type { Run } from "#state/page/scalesExerciseRun.ts";
 import * as ScalesExerciseRun from "#state/page/scalesExerciseRun.ts";
 import type { Timing } from "#state/practice/engine.ts";
@@ -159,7 +159,7 @@ export function update(
       return startPressed(session, model);
     case ActionType.SCALES_EXERCISE_STOP_PRESSED:
       return pageUpdated(mapRun(ScalesExerciseRun.stop, model), [
-        Outgoing.stopPlayback(),
+        BridgeEffect.stopPlayback(),
       ]);
     case ActionType.SCALES_EXERCISE_AGAIN_PRESSED:
       return pageUpdated(
@@ -170,7 +170,7 @@ export function update(
     case ActionType.SCALES_EXERCISE_OPEN_ITEM_PRESSED:
       return pageUpdated(
         model,
-        [Outgoing.stopPlayback()],
+        [BridgeEffect.stopPlayback()],
         [{ kind: "OpenItem", itemId: action.itemId }],
       );
     case ActionType.SCALES_EXERCISE_NEXT_PRESSED:
@@ -180,7 +180,7 @@ export function update(
     case ActionType.SCALES_EXERCISE_DONE_PRESSED:
       return pageUpdated(
         model,
-        [Outgoing.stopPlayback()],
+        [BridgeEffect.stopPlayback()],
         [{ kind: "Finished" }],
       );
     default:
@@ -285,7 +285,7 @@ export function onNoteOn(
     mapRun((run) => ScalesExerciseRun.strike(timing, midi, run), model),
     settings.hearOwnNotes
       ? [
-          Outgoing.playNotes(settings.soundOutput, [
+          BridgeEffect.playNotes(settings.soundOutput, [
             { midi, durationSeconds: 0.6 },
           ]),
         ]

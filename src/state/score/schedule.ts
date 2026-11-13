@@ -3,7 +3,6 @@
  * Times are in seconds from the start of the run.
  */
 import { range } from "#core/basics.ts";
-import type { Json } from "#core/json.ts";
 import { map2, maximum } from "#core/list.ts";
 import type { Hands } from "#state/score/hand.ts";
 import type { Step as StepType } from "#state/score/step.ts";
@@ -158,30 +157,4 @@ export function secondsFor(
 
 function safeBpm(bpm: number): number {
   return bpm > 0 ? bpm : 120;
-}
-
-export function encode(steps: readonly ScheduledStep[]): Json {
-  return steps.map(encodeStep);
-}
-
-function encodeStep(step: ScheduledStep): Json {
-  return {
-    index: step.index,
-    at: step.atSeconds,
-    notes: step.notes.map(encodeNote),
-  };
-}
-
-function encodeNote(note: ScheduledNote): Json {
-  return {
-    midi: note.midi,
-    duration: note.durationSeconds,
-  };
-}
-
-export function encodeClicks(clicksToEncode: readonly Click[]): Json {
-  return clicksToEncode.map((click) => ({
-    at: click.atSeconds,
-    accented: click.accented,
-  }));
 }

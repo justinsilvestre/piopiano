@@ -1,9 +1,11 @@
+import type { Hand } from "#state/score/hand.ts";
 import { timeAdvance } from "#web/excerpt-pickup.ts";
 import { readPitch, staffOf, writePitch } from "#web/excerpt-pitch.ts";
 
-type Hand = "right" | "left";
-
-const STAFF_BY_HAND = { right: 1, left: 2 } satisfies Record<Hand, number>;
+const STAFF_BY_HAND = { RightHand: 1, LeftHand: 2 } satisfies Record<
+  Hand,
+  number
+>;
 const PLACED_IN_TIME = new Set(["note", "direction", "attributes", "harmony"]);
 
 /** Moves every pitch on one hand's staff by whole octaves, up when `octaves` is positive. */

@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { createBuiltInBridge, readScore } from "#web/bridges/built-in.ts";
-import type { Incoming, Outgoing } from "#web/protocol.ts";
 
 const score = `<?xml version="1.0"?><score-partwise version="4.0"><part-list/></score-partwise>`;
 
@@ -40,110 +39,78 @@ function serveWithoutAnalyses(url: string): Promise<Response> {
     : serve(url);
 }
 
-async function answerTo(message: Outgoing, fetchFile = serve) {
-  const messages: Incoming[] = [];
-  const bridge = createBuiltInBridge((sent) => messages.push(sent), fetchFile);
-  await bridge.handle(message);
-  return messages[0];
-}
+const bridge = (fetchFile = serve) => createBuiltInBridge(fetchFile);
 
 describe("readScore", () => {
   it("returns the MusicXML of a piece the user added as it is", async () => {
-    expect(await readScore({ kind: "text", musicXml: score }, serve)).toBe(
+    expect(await readScore({ kind: "Text", musicXml: score }, serve)).toBe(
       score,
     );
   });
 
   it("decompresses the file of a built-in piece", async () => {
-    expect(await readScore({ kind: "builtIn", file: "study.mxl" }, serve)).toBe(
-      score,
-    );
+    expect(
+      await readScore({ kind: "BuiltInFile", file: "study.mxl" }, serve),
+    ).toBe(score);
   });
 
   it("fails for a built-in file that is not served", async () => {
     await expect(
-      readScore({ kind: "builtIn", file: "missing.mxl" }, serve),
+      readScore({ kind: "BuiltInFile", file: "missing.mxl" }, serve),
     ).rejects.toThrow(/404/);
   });
 });
 
 describe("createBuiltInBridge", () => {
   it("lists every entry of the shipped manifest", async () => {
-    const message = await answerTo({ tag: "builtIn/list" });
-    expect(message?.tag === "builtIn/listed" && message.entries).toHaveLength(
+    const listing = await bridge().listBuiltIns();
+    expect(listing.entries).toHaveLength(
       JSON.parse(readFileSync("public/built-in/manifest.json", "utf8")).length,
     );
   });
 
   it("lists the collections with the entries", async () => {
-    const message = await answerTo({ tag: "builtIn/list" });
-    expect(message?.tag === "builtIn/listed" && message.collections).toEqual([
+    const listing = await bridge().listBuiltIns();
+    expect(listing.collections).toEqual([
       { id: "studies", title: "Studies", pieces: ["study"] },
     ]);
   });
 
   it("fails to list when the collections cannot be read", async () => {
-    const message = await answerTo({ tag: "builtIn/list" }, (url) =>
+    const listing = bridge((url) =>
       url.endsWith("/built-in/collections.json")
         ? Promise.resolve(new Response("", { status: 404 }))
         : serve(url),
-    );
-    expect(message?.tag).toBe("builtIn/listFailed");
+    ).listBuiltIns();
+    await expect(listing).rejects.toThrow(/404/);
   });
 
   it("lists the shipped grades with the entries", async () => {
-    const message = await answerTo({ tag: "builtIn/list" });
-    expect(message?.tag === "builtIn/listed" && message.grades).toEqual(grades);
+    const listing = await bridge().listBuiltIns();
+    expect(listing.grades).toEqual(grades);
   });
 
   it("lists no grades when none can be read", async () => {
-    const message = await answerTo(
-      { tag: "builtIn/list" },
-      serveWithoutAnalyses,
-    );
-    expect(message?.tag === "builtIn/listed" && message.grades).toBeNull();
+    const listing = await bridge(serveWithoutAnalyses).listBuiltIns();
+    expect(listing.grades).toBeUndefined();
   });
 
-  it("answers a request for the index with the shipped index", async () => {
-    expect(await answerTo({ tag: "builtIn/readIndex" })).toEqual({
-      tag: "builtIn/indexRead",
-      index,
-    });
+  it("reads the shipped index", async () => {
+    expect(await bridge().readBuiltInIndex()).toEqual(index);
   });
 
-  it("answers a request for an index that cannot be read with a failure", async () => {
-    expect(
-      await answerTo({ tag: "builtIn/readIndex" }, serveWithoutAnalyses),
-    ).toMatchObject({ tag: "builtIn/indexFailed" });
+  it("fails to read an index that is not shipped", async () => {
+    await expect(
+      bridge(serveWithoutAnalyses).readBuiltInIndex(),
+    ).rejects.toThrow(/404/);
   });
 
-  it("answers a load with the piece's MusicXML", async () => {
-    expect(
-      await answerTo({
-        tag: "builtIn/load",
-        pieceId: "study",
-        file: "study.mxl",
-      }),
-    ).toEqual({
-      tag: "builtIn/loaded",
-      pieceId: "study",
-      musicXml: score,
-    });
+  it("loads a piece's MusicXML", async () => {
+    expect(await bridge().loadBuiltIn("study.mxl")).toBe(score);
   });
 
-  it("answers a load of a missing file with a failure", async () => {
-    expect(
-      await answerTo({
-        tag: "builtIn/load",
-        pieceId: "study",
-        file: "missing.mxl",
-      }),
-    ).toMatchObject({ tag: "builtIn/loadFailed", pieceId: "study" });
-  });
-
-  it("does not handle other messages", async () => {
-    const bridge = createBuiltInBridge(() => {}, serve);
-    expect(await bridge.handle({ tag: "playback/stop" })).toBe(false);
+  it("fails to load a missing file", async () => {
+    await expect(bridge().loadBuiltIn("missing.mxl")).rejects.toThrow(/404/);
   });
 });
 

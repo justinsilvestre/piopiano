@@ -1,7 +1,5 @@
 import clsx from "clsx";
-import { z } from "zod";
 import { clamp } from "#core/basics.ts";
-import { parse } from "#core/schema.ts";
 import { actions } from "#state/app/appAction.ts";
 import {
   isCountdownOptional,
@@ -22,9 +20,9 @@ import {
   startingLevelName,
   zoomPercent,
 } from "#state/page/exerciseView.ts";
+import type { ScoreInfo } from "#state/page/piece.ts";
 import * as PiecePlay from "#state/page/piecePlay.ts";
 import * as Summary from "#state/page/sightReadingSummary.ts";
-import * as Step from "#state/score/step.ts";
 import * as Session from "#state/session.ts";
 import type { PatternResult } from "#state/sightReading/exerciseAttempt.ts";
 import * as Level from "#state/sightReading/level.ts";
@@ -309,12 +307,8 @@ function ExerciseViewNotation({ run }: { run: ExerciseRun.Run }) {
         }}
         events={{
           "score-loaded": (event) => {
-            const decoded = parse(
-              z.object({ steps: Step.listSchema }),
-              event.detail,
-            );
-            if (decoded.ok)
-              dispatch(actions.exerciseScoreLoaded(decoded.value.steps));
+            const { steps } = event.detail as ScoreInfo;
+            dispatch(actions.exerciseScoreLoaded(steps));
           },
           "score-error": () => dispatch(actions.exerciseScoreFailed()),
         }}

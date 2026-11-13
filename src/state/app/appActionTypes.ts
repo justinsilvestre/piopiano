@@ -1,7 +1,7 @@
 export const appActionTypes = {
   APP_LINK_CLICKED: "app/linkClicked",
   APP_URL_CHANGED: "app/urlChanged",
-  APP_BRIDGE_EVENT_UNDECODABLE: "app/bridgeEventUndecodable",
+  APP_OUTSIDE_DATA_UNDECODABLE: "app/outsideDataUndecodable",
   APP_TICK: "app/tick",
   APP_ZONE_RECEIVED: "app/zoneReceived",
   APP_NOTICE_DISMISSED: "app/noticeDismissed",

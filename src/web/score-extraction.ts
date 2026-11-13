@@ -1,18 +1,13 @@
 import { OpenSheetMusicDisplay } from "opensheetmusicdisplay";
-import { extractMeasures, type WrittenMeasure } from "#web/score-measures.ts";
-import {
-  extractSteps,
-  firstStaffIndexOf,
-  type Step,
-} from "#web/score-steps.ts";
+import type { ExtractedScore } from "#state/bridge/bridges.ts";
+import { extractMeasures } from "#web/score-measures.ts";
+import { extractSteps, firstStaffIndexOf } from "#web/score-steps.ts";
 
 /**
  * Loads a MusicXML document in a hidden container and lists its steps and written measures.
  * It needs a DOM to parse the document, but never draws the score.
  */
-export async function extractFromXml(
-  xml: string,
-): Promise<{ steps: Step[]; measures: WrittenMeasure[] }> {
+export async function extractFromXml(xml: string): Promise<ExtractedScore> {
   const container = document.createElement("div");
   const osmd = new OpenSheetMusicDisplay(container, {
     autoResize: false,

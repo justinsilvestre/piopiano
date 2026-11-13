@@ -1,4 +1,5 @@
-import type { Click } from "#web/protocol.ts";
+/** A metronome click, at a time in seconds on the audio clock. */
+export type Click = { at: number; accented: boolean };
 
 /** A steady beat on the audio clock, starting at `origin` seconds. */
 export type SteadyBeat = {

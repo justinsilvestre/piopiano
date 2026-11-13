@@ -6,27 +6,25 @@ import { createActionLog } from "#web/actionLog.ts";
 import { epochMs } from "#web/bridges/clocks.ts";
 import { createWebMidiBackend } from "#web/bridges/midi.ts";
 import { createDiagnosticsLog, summarize } from "#web/diagnostics-log.ts";
-import type { Incoming, Outgoing } from "#web/protocol.ts";
 import "#web/score-sheet.ts";
 import { describeState } from "#web/stateSummary.ts";
 import { createScreenKeeper } from "#web/wake-lock.ts";
-import { createWebEffects, type Direction } from "#web/webEffects.ts";
+import { createWebEffects } from "#web/webEffects.ts";
 
 /** How long the screen stays awake after the last note played on a MIDI instrument. */
 const AWAKE_AFTER_PLAYING_MS = 2 * 60 * 1000;
 
 /** How many recent events are kept for a feedback report. */
 const DIAGNOSTICS_CAPACITY = 1000;
-/** How much of each message between the app and the bridges is kept, since some carry whole scores. */
+/** How much of each event is kept, since some carry whole scores. */
 const DIAGNOSTICS_DETAIL_LENGTH = 300;
-/** Messages too frequent to be worth keeping, since they would push everything else out of the log. */
-const UNLOGGED_TAGS = new Set(["playback/position"]);
 
 const diagnostics = createDiagnosticsLog(DIAGNOSTICS_CAPACITY);
-const recordMessage = (direction: Direction, message: Incoming | Outgoing) => {
-  if (UNLOGGED_TAGS.has(message.tag)) return;
-  diagnostics.record(direction, summarize(message, DIAGNOSTICS_DETAIL_LENGTH));
-};
+const recordCall = (method: string, args: readonly unknown[]) =>
+  diagnostics.record(
+    "bridge call",
+    summarize({ method, args }, DIAGNOSTICS_DETAIL_LENGTH),
+  );
 window.addEventListener("error", (event) =>
   diagnostics.record("error", String(event.error ?? event.message)),
 );
@@ -49,8 +47,8 @@ const midiBackend = createWebMidiBackend(diagnostics.record);
 /** Browsers do not count MIDI input as interaction, so playing would otherwise let the screen sleep. */
 const screenKeeper = createScreenKeeper(AWAKE_AFTER_PLAYING_MS);
 
-const effects = createWebEffects(midiBackend, recordMessage, (message) => {
-  if (message.tag === "midi/noteOn") screenKeeper.touch();
+const effects = createWebEffects(midiBackend, recordCall, (event) => {
+  if (event.kind === "noteOn") screenKeeper.touch();
 });
 
 const store = createAppStore(
@@ -85,14 +83,12 @@ declare global {
 }
 window.piopiano = {
   noteOn: (midi, velocity = 80) =>
-    effects.emit({
-      tag: "midi/noteOn",
-      midi,
-      velocity,
-      at: epochMs(performance.now()),
-    }),
+    effects.playMidi(
+      { kind: "noteOn", midi, velocity },
+      epochMs(performance.now()),
+    ),
   noteOff: (midi) =>
-    effects.emit({ tag: "midi/noteOff", midi, at: epochMs(performance.now()) }),
+    effects.playMidi({ kind: "noteOff", midi }, epochMs(performance.now())),
 };
 
 function describeMidiInputsForReport(): string[] {

@@ -6,54 +6,34 @@ import { createAnalysisBridge, takeNext } from "#web/bridges/analysis.ts";
 const littleStudy = readFileSync("e2e/fixtures/little-study.musicxml", "utf8");
 
 describe("createAnalysisBridge", () => {
-  it("emits the extraction for a request", async () => {
-    const messages: unknown[] = [];
-    const bridge = createAnalysisBridge((message) => messages.push(message));
-    bridge.handle({
-      tag: "score/extract",
-      pieceId: "p1",
-      score: { kind: "text", musicXml: littleStudy },
+  it("extracts the steps of a score", async () => {
+    const extracted = await createAnalysisBridge().extractScore({
+      kind: "Text",
+      musicXml: littleStudy,
     });
-    await waitUntil(() => messages.length > 0);
-    expect(messages[0]).toMatchObject({
-      tag: "score/extracted",
-      pieceId: "p1",
-    });
+    expect(extracted.steps.length).toBeGreaterThan(0);
   });
 
-  it("emits a failure for a broken score", async () => {
-    const messages: unknown[] = [];
-    const bridge = createAnalysisBridge((message) => messages.push(message));
-    bridge.handle({
-      tag: "score/extract",
-      pieceId: "p2",
-      score: { kind: "text", musicXml: "<nope/>" },
-    });
-    await waitUntil(() => messages.length > 0);
-    expect(messages[0]).toMatchObject({
-      tag: "score/extractFailed",
-      pieceId: "p2",
-    });
-  });
-
-  it("does not handle other messages", () => {
-    const bridge = createAnalysisBridge(() => {});
-    expect(bridge.handle({ tag: "playback/stop" })).toBe(false);
+  it("fails for a broken score", async () => {
+    await expect(
+      createAnalysisBridge().extractScore({
+        kind: "Text",
+        musicXml: "<nope/>",
+      }),
+    ).rejects.toThrow();
   });
 });
 
 describe("takeNext", () => {
   const builtIn = (pieceId: string) =>
     ({
-      tag: "score/extract",
       pieceId,
-      score: { kind: "builtIn", file: `${pieceId}.mxl` },
+      score: { kind: "BuiltInFile", file: `${pieceId}.mxl` },
     }) as const;
   const own = (pieceId: string) =>
     ({
-      tag: "score/extract",
       pieceId,
-      score: { kind: "text", musicXml: "<score-partwise/>" },
+      score: { kind: "Text", musicXml: "<score-partwise/>" },
     }) as const;
 
   it("takes a piece the user added before built-in pieces waiting ahead of it", () => {
@@ -70,8 +50,3 @@ describe("takeNext", () => {
     expect(waiting.map((request) => request.pieceId)).toEqual(["a"]);
   });
 });
-
-async function waitUntil(done: () => boolean) {
-  for (let tries = 0; tries < 200 && !done(); tries++)
-    await new Promise((resolve) => setTimeout(resolve, 25));
-}

@@ -14,7 +14,11 @@ describe("isWorthRecording", () => {
     expect(isWorthRecording(actions.appTick(0))).toBe(false);
   });
 
-  it("leaves out messages from the bridges, which the log has already", () => {
-    expect(isWorthRecording(actions.bridgePlaybackEnded())).toBe(false);
+  it("keeps what the bridges report", () => {
+    expect(isWorthRecording(actions.bridgePlaybackEnded())).toBe(true);
+  });
+
+  it("leaves out the playback's progress", () => {
+    expect(isWorthRecording(actions.bridgePlaybackPosition(3))).toBe(false);
   });
 });

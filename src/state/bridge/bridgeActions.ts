@@ -1,7 +1,8 @@
 import type { Posix } from "#core/time.ts";
 import { ActionType } from "#state/app/actionType.ts";
 import type { Connection } from "#state/assistant/status.ts";
-import type { PickedScore, ShippedGrades } from "#state/bridge/incoming.ts";
+import type { PickedScore } from "#state/bridge/bridges.ts";
+import type { ShippedGrades } from "#state/bridge/outsideData.ts";
 import type * as BuiltIn from "#state/library/builtIn.ts";
 import type { Collection } from "#state/library/collection.ts";
 import type { Declared } from "#state/library/declared.ts";

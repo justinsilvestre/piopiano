@@ -3,7 +3,7 @@ import { z } from "zod";
 import { maybe, parse } from "#core/schema.ts";
 import { actions } from "#state/app/appAction.ts";
 import * as Section from "#state/library/section.ts";
-import type { Model, Practice } from "#state/page/piece.ts";
+import type { Model, Practice, ScoreInfo } from "#state/page/piece.ts";
 import * as Piece from "#state/page/piece.ts";
 import * as PiecePlay from "#state/page/piecePlay.ts";
 import {
@@ -12,7 +12,6 @@ import {
   divisionsAttribute,
   encodeMarks,
   measureBoxSchema,
-  scoreInfoSchema,
   suggestionStartsAttribute,
 } from "#state/page/pieceView.ts";
 import * as Engine from "#state/practice/engine.ts";
@@ -206,8 +205,7 @@ function PieceScoreSheet({
       }}
       events={{
         "score-loaded": (event) => {
-          const info = parse(scoreInfoSchema, event.detail);
-          if (info.ok) dispatch(actions.pieceScoreLoaded(info.value));
+          dispatch(actions.pieceScoreLoaded(event.detail as ScoreInfo));
         },
         "score-error": (event) => {
           const message = parse(

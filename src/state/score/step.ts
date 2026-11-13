@@ -3,22 +3,17 @@
  * Step `n` corresponds to the renderer's cursor after `n` advances, so the two never disagree.
  */
 
-import { z } from "zod";
 import { sortBy } from "#core/compare.ts";
 import {
   dropWhileRight,
-  filterMap,
   groupWhile,
   last as lastItem,
   maximum,
 } from "#core/list.ts";
-import { float, lookup, maybe, nullable } from "#core/schema.ts";
 import type { Hands, Hand as HandType } from "#state/score/hand.ts";
 import * as Hand from "#state/score/hand.ts";
 import type { KeySignature as KeySignatureType } from "#state/score/keySignature.ts";
-import * as KeySignature from "#state/score/keySignature.ts";
 import type { TimeSignature } from "#state/score/measure.ts";
-import * as Measure from "#state/score/measure.ts";
 import type {
   Articulation,
   Clef,
@@ -26,7 +21,6 @@ import type {
   Ornament,
   Spelling,
 } from "#state/score/notation.ts";
-import * as Notation from "#state/score/notation.ts";
 
 /**
  * A moment in the score. `measureIndex` is the position of its measure in the score as written, from 0,
@@ -172,76 +166,3 @@ function runRank(
     -new Set(run.map((step) => step.measureNumber)).size,
   ];
 }
-
-/** Reads a field that may be missing, null, or a value this app does not know, as `undefined` in each case. */
-function optional<T>(valueSchema: z.ZodType<T>) {
-  return maybe(nullable(valueSchema));
-}
-
-/** Reads a list, dropping the items this app does not know. */
-function knownOnly<T>(itemSchema: z.ZodType<T>) {
-  return z
-    .array(maybe(itemSchema))
-    .transform((items) => filterMap<T | undefined, T>((item) => item, items));
-}
-
-const clefsSchema = z.object({
-  upper: Notation.clefSchema,
-  lower: Notation.clefSchema,
-}) satisfies z.ZodType<Clefs>;
-
-const tremoloSchema = lookup({
-  repeated: "Repeated",
-  alternating: "Alternating",
-}) satisfies z.ZodType<Tremolo>;
-
-const noteSchema = z
-  .object({
-    midi: z.int(),
-    hand: Hand.schema,
-    duration: float,
-    tiedFromPrevious: z.boolean(),
-    spelling: Notation.spellingSchema,
-    voice: z.int(),
-    value: Notation.noteValueSchema,
-    dots: z.int(),
-    tuplet: optional(z.int()),
-    articulations: knownOnly(Notation.articulationSchema),
-    ornament: optional(Notation.ornamentSchema),
-    octaveShift: z.int().catch(0),
-    isSpread: z.boolean().catch(false),
-    tremolo: optional(tremoloSchema),
-  })
-  .transform(
-    ({ duration, ...note }): Note => ({
-      ...note,
-      durationWholeNotes: duration,
-    }),
-  );
-
-const restSchema = z.object({
-  hand: Hand.schema,
-  durationWholeNotes: float,
-  value: Notation.noteValueSchema,
-  dots: z.int(),
-  wholeMeasure: z.boolean(),
-}) satisfies z.ZodType<Rest>;
-
-const schema = z.object({
-  index: z.int(),
-  measureIndex: z.int(),
-  measureNumber: z.int(),
-  timestamp: float,
-  measureStart: float,
-  beatLength: float,
-  bpm: float,
-  keySignature: KeySignature.schema,
-  timeSignature: Measure.timeSignatureSchema,
-  clefs: clefsSchema,
-  notes: z.array(noteSchema),
-  rests: z.array(restSchema),
-  marksTempoChange: z.boolean().catch(false),
-  marksDynamic: z.boolean().catch(false),
-}) satisfies z.ZodType<Step>;
-
-export const listSchema = z.array(schema);

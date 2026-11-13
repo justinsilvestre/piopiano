@@ -9,9 +9,9 @@ export const appActions = {
   /** The address changed, by following a link or going back or forward in the browser's history. */
   appUrlChanged: (url: string) =>
     ({ type: ActionType.APP_URL_CHANGED, url }) as const,
-  /** A bridge sent a message that could not be decoded. */
-  appBridgeEventUndecodable: (error: string) =>
-    ({ type: ActionType.APP_BRIDGE_EVENT_UNDECODABLE, error }) as const,
+  /** Data a bridge read from outside the app, such as the stored records, could not be read. */
+  appOutsideDataUndecodable: (error: string) =>
+    ({ type: ActionType.APP_OUTSIDE_DATA_UNDECODABLE, error }) as const,
   appTick: (now: Posix) => ({ type: ActionType.APP_TICK, now }) as const,
   appZoneReceived: (zone: Zone) =>
     ({ type: ActionType.APP_ZONE_RECEIVED, zone }) as const,

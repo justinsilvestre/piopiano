@@ -95,16 +95,16 @@ describe("extractSteps", () => {
         step.notes.map((each) => `${each.hand} ${each.midi}`),
       ),
     ).toEqual([
-      ["right 73"],
-      ["left 48"],
-      ["right 74"],
-      ["right 70"],
-      ["right 72"],
-      ["right 74"],
-      ["right 76"],
+      ["RightHand 73"],
+      ["LeftHand 48"],
+      ["RightHand 74"],
+      ["RightHand 70"],
+      ["RightHand 72"],
+      ["RightHand 74"],
+      ["RightHand 76"],
       [],
-      ["right 67", "left 48"],
-      ["left 60"],
+      ["RightHand 67", "LeftHand 48"],
+      ["LeftHand 60"],
     ]);
   });
 
@@ -134,11 +134,11 @@ describe("extractSteps", () => {
 
     it("reads the notated value and dots", async () => {
       const found = await noteAt(0, 73);
-      expect([found?.value, found?.dots]).toEqual(["quarter", 1]);
+      expect([found?.value, found?.dots]).toEqual(["Quarter", 1]);
     });
 
     it("keeps the length of a dotted note", async () => {
-      expect((await noteAt(0, 73))?.duration).toBe(0.375);
+      expect((await noteAt(0, 73))?.durationWholeNotes).toBe(0.375);
     });
 
     it("reads the tuplet a note belongs to", async () => {
@@ -146,47 +146,47 @@ describe("extractSteps", () => {
     });
 
     it("leaves the tuplet empty outside a tuplet", async () => {
-      expect((await noteAt(0, 73))?.tuplet).toBeNull();
+      expect((await noteAt(0, 73))?.tuplet).toBeUndefined();
     });
 
     it("reads staccato and fermata", async () => {
       expect((await noteAt(0, 73))?.articulations).toEqual([
-        "staccato",
-        "fermata",
+        "Staccato",
+        "Fermata",
       ]);
     });
 
     it("reads tenuto", async () => {
-      expect((await noteAt(8, 67))?.articulations).toEqual(["tenuto"]);
+      expect((await noteAt(8, 67))?.articulations).toEqual(["Tenuto"]);
     });
 
     it("reads a trill", async () => {
-      expect((await noteAt(3, 70))?.ornament).toBe("trill");
+      expect((await noteAt(3, 70))?.ornament).toBe("Trill");
     });
 
     it("marks a note preceded by grace notes", async () => {
-      expect((await noteAt(2, 74))?.ornament).toBe("grace");
+      expect((await noteAt(2, 74))?.ornament).toBe("GraceNotes");
     });
 
     it("leaves the ornament empty on a plain note", async () => {
-      expect((await noteAt(0, 73))?.ornament).toBeNull();
+      expect((await noteAt(0, 73))?.ornament).toBeUndefined();
     });
   });
 
   describe("for clefs", () => {
     it("reads the clefs at the start", async () => {
       const steps = await stepsOf(PIECE);
-      expect(steps[0]?.clefs).toEqual({ upper: "treble", lower: "bass" });
+      expect(steps[0]?.clefs).toEqual({ upper: "Treble", lower: "Bass" });
     });
 
     it("keeps a clef before a change within the measure", async () => {
       const steps = await stepsOf(PIECE);
-      expect(steps[8]?.clefs.lower).toBe("bass");
+      expect(steps[8]?.clefs.lower).toBe("Bass");
     });
 
     it("follows a clef change within a measure", async () => {
       const steps = await stepsOf(PIECE);
-      expect(steps[9]?.clefs.lower).toBe("treble");
+      expect(steps[9]?.clefs.lower).toBe("Treble");
     });
 
     it("reads an upper staff that starts in bass clef", async () => {
@@ -195,7 +195,7 @@ describe("extractSteps", () => {
         '<clef number="1"><sign>F</sign><line>4</line></clef>',
       );
       const steps = await stepsOf(lowUpper);
-      expect(steps[0]?.clefs.upper).toBe("bass");
+      expect(steps[0]?.clefs.upper).toBe("Bass");
     });
 
     it("follows a clef change at the start of a measure", async () => {
@@ -205,7 +205,7 @@ describe("extractSteps", () => {
       );
       const steps = await stepsOf(changed);
       const second = steps.find((step) => step.measureIndex === 1);
-      expect(second?.clefs.upper).toBe("bass");
+      expect(second?.clefs.upper).toBe("Bass");
     });
 
     it("takes a staff with no clef stated to be in treble clef, as it is drawn", async () => {
@@ -214,7 +214,7 @@ describe("extractSteps", () => {
         "",
       );
       const steps = await stepsOf(unstated);
-      expect(steps[0]?.clefs.lower).toBe("treble");
+      expect(steps[0]?.clefs.lower).toBe("Treble");
     });
   });
 
@@ -223,9 +223,9 @@ describe("extractSteps", () => {
       const steps = await stepsOf(PIECE);
       expect(steps[0]?.rests).toEqual([
         {
-          hand: "left",
+          hand: "LeftHand",
           durationWholeNotes: 0.25,
-          value: "quarter",
+          value: "Quarter",
           dots: 0,
           wholeMeasure: false,
         },
@@ -239,7 +239,7 @@ describe("extractSteps", () => {
 
     it("records a rest that begins without any note", async () => {
       const steps = await stepsOf(PIECE);
-      expect(steps[7]?.rests.map((rest) => rest.value)).toEqual(["half"]);
+      expect(steps[7]?.rests.map((rest) => rest.value)).toEqual(["Half"]);
     });
   });
 

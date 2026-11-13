@@ -1,5 +1,5 @@
 import type { Zone } from "#core/time.ts";
-import type { Incoming, Outgoing } from "#web/protocol.ts";
+import type { Bridges } from "#state/bridge/bridges.ts";
 
 /** A key press anywhere on the page. `targetTagName` is the tag name of the focused element, in capitals, if any. */
 export type KeyPress = {
@@ -8,11 +8,7 @@ export type KeyPress = {
 };
 
 /** Every side effect the app can perform, and every outside event it can listen to. Each platform implements it. */
-export interface Effects {
-  /** Sends a message to the bridges. */
-  send(message: Outgoing): void;
-  /** Calls the listener with every message the bridges send. */
-  subscribeToBridges(listener: (message: Incoming) => void): void;
+export interface Effects extends Bridges {
   /** The current address. */
   currentUrl(): string;
   pushUrl(url: string): void;

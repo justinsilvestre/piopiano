@@ -2,9 +2,7 @@
 
 import { z } from "zod";
 import { modBy } from "#core/basics.ts";
-import { float, maybe, nullable } from "#core/schema.ts";
 import type { KeySignature as KeySignatureType } from "#state/score/keySignature.ts";
-import * as KeySignature from "#state/score/keySignature.ts";
 
 /**
  * A measure as written. `index` is its position in the score, from 0, and `number` the number printed for it;
@@ -62,30 +60,3 @@ export const timeSignatureSchema = z.object({
   beats: z.int(),
   beatType: z.int(),
 }) satisfies z.ZodType<TimeSignature>;
-
-const barlineSchema = z.string().transform((text): Barline => {
-  switch (text) {
-    case "double":
-      return "Double";
-    case "final":
-      return "Final";
-    default:
-      return "Single";
-  }
-});
-
-/** The number of the ending a measure lies in is missing or null outside any ending. */
-const schema = z.object({
-  index: z.int(),
-  number: z.int(),
-  start: float,
-  length: float,
-  timeSignature: timeSignatureSchema,
-  keySignature: KeySignature.schema,
-  barline: barlineSchema,
-  startsRepeat: z.boolean(),
-  endsRepeat: z.boolean(),
-  ending: maybe(nullable(z.int())),
-}) satisfies z.ZodType<Measure>;
-
-export const listSchema = z.array(schema);

@@ -13,7 +13,7 @@ export type InputAttachment = { port: ListedInput; handler: unknown };
 export function describeMidiInputs(
   listed: ListedInput[],
   attached: ReadonlyMap<string, InputAttachment>,
-  activeInputId: string | null,
+  activeInputId: string | undefined,
 ): string[] {
   const described = listed.map((input) =>
     describeInput(input, attached.get(input.id), activeInputId),
@@ -27,7 +27,7 @@ export function describeMidiInputs(
 function describeInput(
   input: ListedInput,
   attachment: InputAttachment | undefined,
-  activeInputId: string | null,
+  activeInputId: string | undefined,
 ): string {
   const listening = input.id === activeInputId ? ", listening" : "";
   const object = attachment?.port === input ? "same object" : "new object";

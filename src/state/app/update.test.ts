@@ -71,8 +71,8 @@ describe("update", () => {
 
     it("loads storage, lists the built-in pieces, and reads the time zone", () => {
       expect(init(flags, new URL("https://piopiano.test/"))[1]).toEqual([
-        { type: "send", message: { tag: "storage/load" } },
-        { type: "send", message: { tag: "builtIn/list" } },
+        { type: "loadStorage" },
+        { type: "listBuiltIns" },
         { type: "readZone" },
       ]);
     });
@@ -112,10 +112,10 @@ describe("update", () => {
     });
   });
 
-  describe("when a bridge sends a message it cannot read", () => {
+  describe("when data read from outside the app cannot be read", () => {
     it("shows the problem until it is dismissed", () => {
       expect(
-        stateAfter(readyAt("/"), actions.appBridgeEventUndecodable("bad"))
+        stateAfter(readyAt("/"), actions.appOutsideDataUndecodable("bad"))
           .notice,
       ).toEqual({
         text: "Unexpected message from the bridge: bad",

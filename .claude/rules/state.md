@@ -29,9 +29,10 @@ Everything under `src/state` is pure: functions of their arguments, with no I/O,
 - A page's update returns a `PageUpdate` (`app/pageUpdate.ts`): its next state, its effects, and its requests to the app, as data in the page's `AppRequest` union, such as `{ kind: "SaveSettings", settings }`. The root update applies the requests within the same update. Never send a request or pass state between updates with a `dispatch` effect; keep `dispatch` for announcing an event that other updates react to.
 - Actions of a feature shown in more than one place (`ownPieces`, `libraryDetails`, `libraryFilters`) carry a `place`.
 - Actions and effects hold data only, never functions.
-- Updates return `updated(state, ...effects)`. Commands to the bridges are `send` effects built by `#state/bridge/outgoing.ts`; timers, focus, and navigation are the other effects in `app/effect.ts`. Outside events a page listens to are `Subscription`s returned from its `subscriptions` function.
+- Updates return `updated(state, ...effects)`. Requests to the bridges are effects built by `#state/bridge/bridgeEffect.ts`; timers, focus, and navigation are the other effects in `app/effect.ts`. Outside events a page listens to are `Subscription`s returned from its `subscriptions` function.
 - Pages never store data themselves. Changes to the library, attempts, sections, and settings are requests applied by `app/update.ts`, which also persists them. Records that need an id get it from the app's seed there.
-- A message the bridges send is decoded by `#state/bridge/incoming.ts` into a `bridge…` action. Change `src/web/protocol.ts`, `bridge/outgoing.ts`, and `bridge/incoming.ts` together.
+- Each effect has one runner, in `app/runEffect.ts` or `bridge/bridgeEffectRunners.ts`, which calls a method of `Effects` and reports what comes back as an action. Events the bridges send on their own are wired to `bridge…` actions in `bridge/bridgeSubscriptions.ts`. To add a request to a bridge, add the method to `bridge/bridges.ts`, the effect and its builder to `bridge/bridgeEffect.ts`, and its runner; the compiler then asks for the method in each platform and in `app/fakeEffects.ts`.
+- Only data from outside the app is checked with a schema: stored records and shipped files in `bridge/outsideData.ts`, and imported bundles and the assistant's replies where the updates read them. Everything else the bridges give back already has the state's types and is not checked again.
 
 ## Tests
 

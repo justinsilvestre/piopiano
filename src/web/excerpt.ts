@@ -1,3 +1,5 @@
+import type { ExcerptRequest } from "#state/bridge/bridges.ts";
+import type { Adaptation } from "#state/sightReading/exercise.ts";
 import { removeRedundantAccidentals } from "#web/excerpt-accidentals.ts";
 import {
   removeCutTimeSymbols,
@@ -20,31 +22,6 @@ import { keepTopVoice } from "#web/excerpt-top-voice.ts";
 import { transposeMeasures } from "#web/excerpt-transpose.ts";
 import { removeUnreadMarks } from "#web/excerpt-unplayed-marks.ts";
 import { tidyVoices } from "#web/excerpt-voices.ts";
-
-/**
- * A change made to an excerpt so that it suits a learner's level. Notes are never added or moved:
- * the most a change does is leave notes out, as `topVoice` does with all but the right hand's highest note at each moment,
- * or double every note value, as `augment` does, rewriting the meter so that the barlines stay in place.
- */
-export type Adaptation =
-  | { kind: "transpose"; semitones: number; targetFifths: number }
-  | { kind: "oneHand"; hand: "right" | "left" }
-  | { kind: "octaveShift"; hand: "right" | "left"; octaves: number }
-  | { kind: "thinChords" }
-  | { kind: "removeOrnaments" }
-  | { kind: "augment" }
-  | { kind: "topVoice" };
-
-/**
- * Measures by written position in the part (0-based, inclusive), the adaptations to apply to them,
- * and the exercise's tempo in quarter notes per minute.
- */
-export type ExcerptRequest = {
-  firstMeasure: number;
-  lastMeasure: number;
-  adaptations: Adaptation[];
-  tempoBpm: number;
-};
 
 /** Starts the document, since OpenSheetMusicDisplay takes a string without it for a URL. */
 const XML_DECLARATION = '<?xml version="1.0" encoding="UTF-8"?>\n';
@@ -130,19 +107,22 @@ function numberMeasures(measures: Element[]) {
 }
 
 /** Applies the adaptations in a fixed order, so that those that look at staff numbers run before one hand is removed. */
-function adaptMeasures(measures: Element[], adaptations: Adaptation[]) {
+function adaptMeasures(
+  measures: Element[],
+  adaptations: readonly Adaptation[],
+) {
   for (const adaptation of adaptations)
-    if (adaptation.kind === "removeOrnaments") removeOrnaments(measures);
+    if (adaptation.kind === "OrnamentsRemoved") removeOrnaments(measures);
   for (const adaptation of adaptations)
-    if (adaptation.kind === "thinChords") thinChords(measures);
+    if (adaptation.kind === "ThinnedChords") thinChords(measures);
   for (const adaptation of adaptations)
-    if (adaptation.kind === "topVoice") keepTopVoice(measures);
+    if (adaptation.kind === "TopVoiceOnly") keepTopVoice(measures);
   for (const adaptation of adaptations)
-    if (adaptation.kind === "augment") augmentMeasures(measures);
+    if (adaptation.kind === "Augmented") augmentMeasures(measures);
   for (const adaptation of adaptations) {
-    if (adaptation.kind === "octaveShift")
+    if (adaptation.kind === "OctaveShift")
       shiftOctaves(measures, adaptation.hand, adaptation.octaves);
-    if (adaptation.kind === "transpose")
+    if (adaptation.kind === "Transposed")
       transposeMeasures(
         measures,
         adaptation.semitones,
@@ -150,7 +130,7 @@ function adaptMeasures(measures: Element[], adaptations: Adaptation[]) {
       );
   }
   for (const adaptation of adaptations)
-    if (adaptation.kind === "oneHand") keepOneHand(measures, adaptation.hand);
+    if (adaptation.kind === "OneHand") keepOneHand(measures, adaptation.value);
 }
 
 /**

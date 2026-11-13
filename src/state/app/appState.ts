@@ -6,7 +6,7 @@ import * as Random from "#core/random.ts";
 import * as Time from "#core/time.ts";
 import type { Effect } from "#state/app/effect.ts";
 import { type Update, updated } from "#state/app/updated.ts";
-import * as Outgoing from "#state/bridge/outgoing.ts";
+import * as BridgeEffect from "#state/bridge/bridgeEffect.ts";
 import type * as Bundle from "#state/bundle.ts";
 import * as Midi from "#state/midi.ts";
 import * as Collection from "#state/page/collection.ts";
@@ -112,8 +112,8 @@ export function init(flags: Flags, url: URL): Update<AppState> {
       scalesExercise: undefined,
       analysing: [],
     },
-    Outgoing.loadStorage(),
-    Outgoing.listBuiltIns(),
+    BridgeEffect.loadStorage(),
+    BridgeEffect.listBuiltIns(),
     { type: "readZone" } satisfies Effect,
   );
 }

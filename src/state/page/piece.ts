@@ -10,7 +10,7 @@ import { ActionType } from "#state/app/actionType.ts";
 import { type AppAction, actions } from "#state/app/appAction.ts";
 import { delay, type Effect } from "#state/app/effect.ts";
 import { type PageUpdate, pageUpdated } from "#state/app/pageUpdate.ts";
-import * as Outgoing from "#state/bridge/outgoing.ts";
+import * as BridgeEffect from "#state/bridge/bridgeEffect.ts";
 import type { Piece } from "#state/library/piece.ts";
 import * as Section from "#state/library/section.ts";
 import * as SectionOutline from "#state/library/sectionOutline.ts";
@@ -760,7 +760,7 @@ function respond(
     case ActionType.PIECE_PAUSE_PRESSED:
       return model.activity.kind === "Listening"
         ? pageUpdated({ ...model, activity: { kind: "ListenPaused" } }, [
-            Outgoing.stopPlayback(),
+            BridgeEffect.stopPlayback(),
           ])
         : pageUpdated(model);
     case ActionType.PIECE_STOP_PRESSED:
@@ -894,11 +894,11 @@ function stop(model: Model): PageUpdate<Model, never> {
   };
   switch (model.activity.kind) {
     case "Listening":
-      return pageUpdated(stopped, [Outgoing.stopPlayback()]);
+      return pageUpdated(stopped, [BridgeEffect.stopPlayback()]);
     case "Learning":
-      return pageUpdated(stopped, [Outgoing.stopSounds()]);
+      return pageUpdated(stopped, [BridgeEffect.stopSounds()]);
     case "Performing":
-      return pageUpdated(stopped, [Outgoing.stopPlayback()]);
+      return pageUpdated(stopped, [BridgeEffect.stopPlayback()]);
     case "ListenPaused":
     case "LearnSummary":
     case "PerformSummary":
@@ -952,7 +952,7 @@ function selectRange(session: Session.Session, model: Model): Next {
       cursor: rangeStartIndex(session, stopped),
       runStart: rangeStartIndex(session, stopped),
     },
-    [Outgoing.stopPlayback()],
+    [BridgeEffect.stopPlayback()],
   );
 }
 
@@ -1203,7 +1203,7 @@ function startListening(
   return pageUpdated(
     { ...model, activity: { kind: "Listening" }, cursor: start },
     [
-      Outgoing.startPlayback(
+      BridgeEffect.startPlayback(
         session.data.settings.soundOutput,
         model.loop,
         schedule,
@@ -1224,7 +1224,9 @@ function restartSounds(session: Session.Session, model: Model): Next {
       return pageUpdated(model, [practiceClicks(session, model)]);
     case "Performing":
       return pageUpdated(model, [
-        Outgoing.setPlaybackClicks(PiecePlay.clicks(model.metronome, activity)),
+        BridgeEffect.setPlaybackClicks(
+          PiecePlay.clicks(model.metronome, activity),
+        ),
       ]);
     default:
       return restartIfListening(session, model);
@@ -1319,14 +1321,14 @@ function startPracticing(session: Session.Session, model: Model): Next {
 
 /** Starts the metronome at the practiced range's tempo when it is on, and otherwise stops any playback. */
 function practiceClicks(session: Session.Session, model: Model): Effect {
-  if (!model.metronome) return Outgoing.stopPlayback();
+  if (!model.metronome) return BridgeEffect.stopPlayback();
   const beat = Timing.beat(
     { hands: model.hands, tempoPercent: model.tempoPercent },
     activeSteps(session, model),
   );
   return beat === undefined
-    ? Outgoing.stopPlayback()
-    : Outgoing.startMetronome(beat);
+    ? BridgeEffect.stopPlayback()
+    : BridgeEffect.startMetronome(beat);
 }
 
 /** Handles a key pressed on the instrument or the on-screen keyboard. */
@@ -1468,7 +1470,7 @@ function applyEvent(
         [
           ...ownSound,
           ...accompaniment(session, model, lastPassed),
-          Outgoing.stopPlayback(),
+          BridgeEffect.stopPlayback(),
         ],
         attemptRequests(
           model,
@@ -1487,7 +1489,7 @@ function ownSoundFor(
 ): readonly Effect[] {
   return session.data.settings.hearOwnNotes
     ? [
-        Outgoing.playNotes(session.data.settings.soundOutput, [
+        BridgeEffect.playNotes(session.data.settings.soundOutput, [
           { midi, durationSeconds: 0.6 },
         ]),
       ]
@@ -1511,7 +1513,7 @@ function accompaniment(
   ).filter((step) => step.notes.length > 0);
   return schedule.length === 0
     ? []
-    : [Outgoing.playSequence(session.data.settings.soundOutput, schedule)];
+    : [BridgeEffect.playSequence(session.data.settings.soundOutput, schedule)];
 }
 
 function learnAttempt(

@@ -1,6 +1,6 @@
 /**
  * Runs on its own thread: reads score files with the app's extraction bundle under a jsdom window of its own,
- * and answers each request `{ file }` with the score's steps and measures as JSON text.
+ * and answers each request `{ file }` with the score's steps and measures as JSON text, with null for each undefined value.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -23,11 +23,19 @@ parentPort?.on("message", ({ file }: { file: string }) => {
 
 async function extract(file: string) {
   try {
-    const answer = JSON.stringify(await extractFromXml(readXml(file)));
+    const answer = JSON.stringify(
+      await extractFromXml(readXml(file)),
+      undefinedAsNull,
+    );
     parentPort?.postMessage({ answer });
   } catch (error) {
     parentPort?.postMessage({ error: `${file}: ${String(error)}` });
   }
+}
+
+/** Writes an undefined value as null, so that its field stays in the JSON. The threads that read the JSON turn it back. */
+function undefinedAsNull(_key: string, value: unknown): unknown {
+  return value === undefined ? null : value;
 }
 
 function readXml(file: string): string {

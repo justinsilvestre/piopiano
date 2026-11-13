@@ -1,12 +1,6 @@
 import { strFromU8, unzipSync } from "fflate";
+import type { FilesBridge, PickedFiles } from "#state/bridge/bridges.ts";
 import { readDeclarations } from "#web/bridges/files-declarations.ts";
-import type {
-  Bridge,
-  Emit,
-  Incoming,
-  Outgoing,
-  PickedScore,
-} from "#web/protocol.ts";
 
 /**
  * The file types offered when adding pieces. The registered MusicXML media types are listed alongside the extensions
@@ -23,60 +17,38 @@ const SCORE_TYPES = [
 ].join(",");
 
 /** Opens file pickers, reads MusicXML (including compressed .mxl), and offers downloads. */
-export function createFilesBridge(emit: Emit): Bridge {
+export function createFilesBridge(): FilesBridge {
   return {
-    async handle(message: Outgoing) {
-      switch (message.tag) {
-        case "files/pickScores":
-          await importScores(await pickFiles(SCORE_TYPES, true), emit);
-          return true;
-        case "files/pickBundle": {
-          const [file] = await pickFiles(".json,application/json", false);
-          if (file) emit({ tag: "files/bundle", text: await file.text() });
-          return true;
-        }
-        case "files/download":
-          download(message.name, message.text);
-          return true;
-        case "files/readDeclarations":
-          emit({
-            tag: "files/declarations",
-            pieceId: message.pieceId,
-            declarations: readDeclarations(message.musicXml),
-          });
-          return true;
-        default:
-          return false;
-      }
+    pickScores: async () => readScores(await pickFiles(SCORE_TYPES, true)),
+    pickBundle: async () => {
+      const [file] = await pickFiles(".json,application/json", false);
+      return file?.text();
     },
+    downloadFile: download,
+    readDeclarations: async (musicXml) => readDeclarations(musicXml),
   };
 }
 
-/**
- * Reads picked files as MusicXML scores and emits the readable ones together, so that one pick adds its pieces at once.
- * Each file that cannot be read is reported afterwards.
- */
-export async function importScores(files: File[], emit: Emit) {
-  const scores: PickedScore[] = [];
-  const rejections: Incoming[] = [];
+/** Reads picked files as MusicXML scores, keeping the reason each file that cannot be read was turned down. */
+export async function readScores(files: File[]): Promise<PickedFiles> {
+  const scores: PickedFiles["scores"][number][] = [];
+  const rejections: PickedFiles["rejections"][number][] = [];
   for (const file of files) {
     try {
       const musicXml = await readMusicXml(file);
       scores.push({
         name: file.name,
         musicXml,
-        declarations: readDeclarations(musicXml),
+        declared: readDeclarations(musicXml),
       });
     } catch (error) {
       rejections.push({
-        tag: "files/rejected",
         name: file.name,
         reason: error instanceof Error ? error.message : String(error),
       });
     }
   }
-  if (scores.length > 0) emit({ tag: "files/scores", files: scores });
-  for (const rejection of rejections) emit(rejection);
+  return { scores, rejections };
 }
 
 async function readMusicXml(file: File): Promise<string> {

@@ -1,15 +1,14 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
 import { Provider } from "react-redux";
+import { type AppAction, actions } from "#state/app/appAction.ts";
 import { createAppStore } from "#state/app/createAppStore.ts";
 import { createFakeEffects } from "#state/app/fakeEffects.ts";
 import { App } from "#view/app/App.tsx";
-import type { Incoming } from "#web/protocol.ts";
 
 const flags = { seed: 1, now: 1000, midiSupported: false, isDev: false };
 
-const storageLoaded: Incoming = {
-  tag: "storage/loaded",
+const storageLoaded = actions.bridgeStorageLoaded({
   pieces: [],
   builtInChoices: [],
   sections: [],
@@ -18,23 +17,18 @@ const storageLoaded: Incoming = {
   exerciseAttempts: [],
   scaleAttempts: [],
   analyses: [],
-  sightReading: null,
-  scales: null,
-  settings: null,
-  assistantPassword: null,
-};
+  sightReading: undefined,
+  scales: undefined,
+  settings: undefined,
+  assistantPassword: undefined,
+});
 
-const builtInsListed: Incoming = {
-  tag: "builtIn/listed",
-  entries: [],
-  collections: [],
-  grades: null,
-};
+const builtInsListed = actions.bridgeBuiltInsListed([], [], undefined);
 
-function renderApp(...messages: Incoming[]) {
+function renderApp(...arrived: AppAction[]) {
   const fake = createFakeEffects();
   const store = createAppStore(fake.effects, flags);
-  for (const message of messages) fake.emit(message);
+  for (const action of arrived) store.dispatch(action);
   return render(
     <Provider store={store}>
       <App />

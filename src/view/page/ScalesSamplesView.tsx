@@ -3,6 +3,7 @@ import { stringToInt } from "#core/basics.ts";
 import { equals } from "#core/equals.ts";
 import { parse } from "#core/schema.ts";
 import { actions } from "#state/app/appAction.ts";
+import type { ScoreInfo } from "#state/page/piece.ts";
 import type { Model, Reading } from "#state/page/scalesSamples.ts";
 import { soundingSteps } from "#state/page/scalesSamples.ts";
 import * as Item from "#state/scales/item.ts";
@@ -11,7 +12,6 @@ import * as Level from "#state/scales/level.ts";
 import * as Notation from "#state/scales/notation.ts";
 import * as Requirements from "#state/scales/requirements.ts";
 import * as Speed from "#state/scales/speed.ts";
-import * as Step from "#state/score/step.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { ScoreSheet } from "#view/app/ScoreSheet.tsx";
 
@@ -80,14 +80,8 @@ function ItemSection({ model, item }: { model: Model; item: Item.Item }) {
           attributes={{ zoom: "60" }}
           events={{
             "score-loaded": (event) => {
-              const decoded = parse(
-                z.object({ steps: Step.listSchema }),
-                event.detail,
-              );
-              if (decoded.ok)
-                dispatch(
-                  actions.scalesSamplesScoreLoaded(itemId, decoded.value.steps),
-                );
+              const { steps } = event.detail as ScoreInfo;
+              dispatch(actions.scalesSamplesScoreLoaded(itemId, steps));
             },
             "score-error": (event) => {
               const decoded = parse(

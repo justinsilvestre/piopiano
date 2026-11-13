@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
+import type { Device, State } from "#state/midi.ts";
 import {
   createMidiBridge,
   type MidiBackend,
   parseNoteEvent,
 } from "#web/bridges/midi.ts";
-import type { Device, Incoming, Outgoing } from "#web/protocol.ts";
 
 describe("parseNoteEvent", () => {
   it("reads a note-on with velocity", () => {
@@ -50,8 +50,9 @@ const other = { id: "other", name: "Other" } satisfies Device;
 const piano = { id: "piano", name: "Piano" } satisfies Device;
 
 async function setUpBridge(connected: Device[]) {
-  const emitted: Incoming[] = [];
-  const listening: (string | null)[] = [];
+  const states: State[] = [];
+  const pressed: { midi: number; at: number }[] = [];
+  const listening: (string | undefined)[] = [];
   let devices = connected;
   let notifyChange = () => {};
   let deliverMessage = (_bytes: Uint8Array, _atMs: number) => {};
@@ -67,24 +68,25 @@ async function setUpBridge(connected: Device[]) {
     },
     send: () => {},
   } satisfies MidiBackend;
-  const bridge = createMidiBridge(backend, (message) => emitted.push(message));
+  const bridge = createMidiBridge(backend);
+  bridge.subscribeToMidi({
+    changed: (state) => states.push(state),
+    noteOn: (midi, at) => pressed.push({ midi, at }),
+    noteOff: () => {},
+  });
   await Promise.resolve();
   await Promise.resolve();
   return {
-    emitted,
+    pressed,
     listening,
-    choose: (id: string) =>
-      bridge.handle({ tag: "midi/selectInput", id } satisfies Outgoing),
+    choose: (id: string) => bridge.selectMidiInput(id),
     changeDevices(next: Device[]) {
       devices = next;
       notifyChange();
     },
     deliverMessage,
     lastListening: () => listening[listening.length - 1],
-    lastReportedActive() {
-      const states = emitted.filter((message) => message.tag === "midi/state");
-      return states[states.length - 1]?.activeInputId;
-    },
+    lastReportedActive: () => states[states.length - 1]?.activeInputId,
   };
 }
 
@@ -120,14 +122,11 @@ describe("createMidiBridge", () => {
 
   describe("when a key is pressed", () => {
     it("reports the time the message arrived, in milliseconds since the epoch", async () => {
-      const { deliverMessage, emitted } = await setUpBridge([piano]);
+      const { deliverMessage, pressed } = await setUpBridge([piano]);
       deliverMessage(new Uint8Array([0x90, 60, 100]), 1234.4);
-      expect(emitted).toContainEqual(
-        expect.objectContaining({
-          tag: "midi/noteOn",
-          at: Math.round(performance.timeOrigin + 1234.4),
-        }),
-      );
+      expect(pressed).toEqual([
+        { midi: 60, at: Math.round(performance.timeOrigin + 1234.4) },
+      ]);
     });
   });
 

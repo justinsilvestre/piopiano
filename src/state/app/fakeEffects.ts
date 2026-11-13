@@ -1,17 +1,45 @@
 import type { Effects } from "#state/app/effects.ts";
-import type { Incoming, Outgoing } from "#web/protocol.ts";
 
-/** A platform that records what the app sends and lets a test play the bridges and the address bar. */
-export function createFakeEffects() {
-  const sent: Outgoing[] = [];
+/** A call the app made on the platform: the name of the method and its arguments. */
+export type Call = Readonly<{ method: string; args: readonly unknown[] }>;
+
+/**
+ * A platform that records the calls the app makes and lets a test play the address bar.
+ * The bridges never answer unless `answers` says how, so a test can choose what comes back.
+ */
+export function createFakeEffects(answers: Partial<Effects> = {}) {
+  const calls: Call[] = [];
   let url = "https://piopiano.test/";
-  let bridges: (message: Incoming) => void = () => {};
   let urlChanges: (url: string) => void = () => {};
-  const effects: Effects = {
-    send: (message) => sent.push(message),
-    subscribeToBridges: (listener) => {
-      bridges = listener;
-    },
+  const never = () => new Promise<never>(() => {});
+  const platform: Effects = {
+    loadStorage: never,
+    putRecord: never,
+    deleteRecords: never,
+    clearStorage: never,
+    replaceAll: never,
+    putAssistantPassword: never,
+    subscribeToStorageProblems: () => {},
+    subscribeToMidi: () => {},
+    selectMidiInput: () => {},
+    playNotes: () => {},
+    playSequence: () => {},
+    stopSounds: () => {},
+    startPlayback: () => {},
+    setPlaybackClicks: () => {},
+    startMetronome: () => {},
+    stopPlayback: () => {},
+    pickScores: never,
+    pickBundle: never,
+    downloadFile: () => {},
+    readDeclarations: never,
+    extractScore: never,
+    buildExcerpt: never,
+    listBuiltIns: never,
+    readBuiltInIndex: never,
+    loadBuiltIn: never,
+    listAssistantModels: never,
+    askAssistant: never,
     currentUrl: () => url,
     pushUrl: (next) => {
       url = next;
@@ -31,14 +59,25 @@ export function createFakeEffects() {
     every: () => () => {},
     listenToKeyDown: () => () => {},
     listenToMouseDown: () => () => {},
+    ...answers,
   };
   return {
-    effects,
-    sent,
-    emit: (message: Incoming) => bridges(message),
+    effects: recordingCalls(platform, calls),
+    calls,
     goTo: (next: string) => {
       url = next;
       urlChanges(next);
     },
   };
+}
+
+function recordingCalls(platform: Effects, calls: Call[]): Effects {
+  const entries = Object.entries(platform).map(([method, implementation]) => [
+    method,
+    (...args: unknown[]) => {
+      calls.push({ method, args });
+      return (implementation as (...args: unknown[]) => unknown)(...args);
+    },
+  ]);
+  return Object.fromEntries(entries) as Effects;
 }

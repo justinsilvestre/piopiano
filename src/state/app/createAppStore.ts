@@ -8,7 +8,7 @@ import { runEffect } from "#state/app/runEffect.ts";
 import { subscriptions } from "#state/app/subscriptions.ts";
 import { createSubscriptionsMiddleware } from "#state/app/subscriptionsMiddleware.ts";
 import { update } from "#state/app/update.ts";
-import * as Incoming from "#state/bridge/incoming.ts";
+import { subscribeToBridges } from "#state/bridge/bridgeSubscriptions.ts";
 
 export type AppStore = ReturnType<typeof createAppStore>;
 
@@ -42,14 +42,7 @@ export function createAppStore(
     devTools: true,
   });
   const dispatch = (action: AppAction) => store.dispatch(action);
-  effects.subscribeToBridges((message) => {
-    const decoded = Incoming.decode(message);
-    dispatch(
-      decoded.ok
-        ? decoded.value
-        : actions.appBridgeEventUndecodable(decoded.error),
-    );
-  });
+  subscribeToBridges(effects, dispatch);
   effects.subscribeToUrlChanges((url) => dispatch(actions.appUrlChanged(url)));
   effects.subscribeToInternalLinks((url) =>
     dispatch(actions.appLinkClicked(url)),

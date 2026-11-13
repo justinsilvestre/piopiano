@@ -100,20 +100,20 @@ async function noteWith(midi: number) {
 describe("extractSteps", () => {
   describe("for clefs", () => {
     it("follows a clef change at the start of a measure", async () => {
-      expect((await stepWith(74))?.clefs.lower).toBe("treble");
+      expect((await stepWith(74))?.clefs.lower).toBe("Treble");
     });
 
     it("follows a later clef change back at the start of a measure", async () => {
-      expect((await stepWith(77))?.clefs.lower).toBe("bass");
+      expect((await stepWith(77))?.clefs.lower).toBe("Bass");
     });
 
     it("keeps a clef before a change within a measure", async () => {
-      expect((await stepWith(55))?.clefs.lower).toBe("bass");
+      expect((await stepWith(55))?.clefs.lower).toBe("Bass");
     });
 
     it("follows a clef change within a measure", async () => {
       const steps = await stepsOf(PIECE);
-      expect(steps.at(-1)?.clefs.lower).toBe("treble");
+      expect(steps.at(-1)?.clefs.lower).toBe("Treble");
     });
   });
 
@@ -159,15 +159,15 @@ describe("extractSteps", () => {
 
   describe("for tremolos", () => {
     it("reads a tremolo on one note", async () => {
-      expect((await noteWith(77))?.tremolo).toBe("repeated");
+      expect((await noteWith(77))?.tremolo).toBe("Repeated");
     });
 
     it("reads a tremolo between two notes", async () => {
-      expect((await noteWith(81))?.tremolo).toBe("alternating");
+      expect((await noteWith(81))?.tremolo).toBe("Alternating");
     });
 
     it("leaves the tremolo empty on a plain note", async () => {
-      expect((await noteWith(74))?.tremolo).toBeNull();
+      expect((await noteWith(74))?.tremolo).toBeUndefined();
     });
   });
 });

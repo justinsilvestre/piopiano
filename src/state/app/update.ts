@@ -24,8 +24,9 @@ import * as Prompt from "#state/assistant/prompt.ts";
 import * as Reply from "#state/assistant/reply.ts";
 import type { Purpose, Status } from "#state/assistant/status.ts";
 import type { BridgeAction } from "#state/bridge/bridgeActions.ts";
-import type { PickedScore, ShippedGrades } from "#state/bridge/incoming.ts";
-import * as Outgoing from "#state/bridge/outgoing.ts";
+import * as BridgeEffect from "#state/bridge/bridgeEffect.ts";
+import type { PickedScore } from "#state/bridge/bridges.ts";
+import type { ShippedGrades } from "#state/bridge/outsideData.ts";
 import * as Bundle from "#state/bundle.ts";
 import * as Id from "#state/id.ts";
 import * as BuiltIn from "#state/library/builtIn.ts";
@@ -111,7 +112,7 @@ function updateWithoutExpiry(action: AppAction, model: AppState): Next {
       });
     }
 
-    case ActionType.APP_BRIDGE_EVENT_UNDECODABLE:
+    case ActionType.APP_OUTSIDE_DATA_UNDECODABLE:
       return updated({
         ...model,
         notice: problem(`Unexpected message from the bridge: ${action.error}`),
@@ -408,7 +409,7 @@ function applySettingsRequest(
     case "ExportData":
       return updated(
         model,
-        Outgoing.downloadFile(
+        BridgeEffect.downloadFile(
           `piopiano-${Format.date(model.session.zone, model.session.now)}.json`,
           JSON.stringify(
             Bundle.encode({
@@ -436,7 +437,7 @@ function applySettingsRequest(
             notice: info("All data deleted."),
           }),
         ),
-        Outgoing.clearStorage(),
+        BridgeEffect.clearStorage(),
       );
 
     case "SaveAssistantPassword": {
@@ -446,7 +447,7 @@ function applySettingsRequest(
           (session) => ({ ...session, assistantPassword: password }),
           model,
         ),
-        Outgoing.putAssistantPassword(password),
+        BridgeEffect.putAssistantPassword(password),
       );
     }
 
@@ -455,7 +456,7 @@ function applySettingsRequest(
       return assistant.enabled
         ? updated(
             model,
-            Outgoing.listAssistantModels(
+            BridgeEffect.listAssistantModels(
               assistant,
               model.session.assistantPassword ?? "",
             ),
@@ -487,7 +488,10 @@ function saveSightReading(
 ): Next {
   return updated(
     updateData((data) => ({ ...data, sightReading }), model),
-    Outgoing.putRecord("SightReadingStore", SightReading.encode(sightReading)),
+    BridgeEffect.putRecord(
+      "SightReadingStore",
+      SightReading.encode(sightReading),
+    ),
   );
 }
 
@@ -504,7 +508,7 @@ function applyPieceRequest(
           (data) => ({ ...data, attempts: [attempt, ...data.attempts] }),
           seeded,
         ),
-        Outgoing.putRecord("Attempts", Attempt.encode(attempt)),
+        BridgeEffect.putRecord("Attempts", Attempt.encode(attempt)),
       );
     }
 
@@ -538,7 +542,7 @@ function applyPieceRequest(
           }),
           model,
         ),
-        Outgoing.putRecord("Sections", Section.encode(section)),
+        BridgeEffect.putRecord("Sections", Section.encode(section)),
       );
     }
 
@@ -563,8 +567,8 @@ function applyPieceRequest(
           }),
           model,
         ),
-        Outgoing.deleteRecords("Sections", [sectionId]),
-        Outgoing.deleteRecords("Attempts", attemptIds),
+        BridgeEffect.deleteRecords("Sections", [sectionId]),
+        BridgeEffect.deleteRecords("Attempts", attemptIds),
       );
     }
 
@@ -594,7 +598,7 @@ function applyExerciseRequest(
           (data) => ({ ...data, exercises: [exercise, ...data.exercises] }),
           model,
         ),
-        Outgoing.putRecord("Exercises", ExerciseData.encode(exercise)),
+        BridgeEffect.putRecord("Exercises", ExerciseData.encode(exercise)),
       );
     }
 
@@ -609,7 +613,10 @@ function applyExerciseRequest(
           }),
           seeded,
         ),
-        Outgoing.putRecord("ExerciseAttempts", ExerciseAttempt.encode(attempt)),
+        BridgeEffect.putRecord(
+          "ExerciseAttempts",
+          ExerciseAttempt.encode(attempt),
+        ),
       );
     }
 
@@ -679,8 +686,8 @@ function enterRoute(route: Route.Route, model: AppState): Next {
       if (piece.edition !== undefined)
         return updated(
           { ...model, route },
-          Outgoing.stopPlayback(),
-          Outgoing.loadBuiltIn(piece.edition, route.value),
+          BridgeEffect.stopPlayback(),
+          BridgeEffect.loadBuiltIn(piece.edition, route.value),
         );
       return openPiece(piece, { ...model, route });
     }
@@ -688,7 +695,7 @@ function enterRoute(route: Route.Route, model: AppState): Next {
     case "LibraryRoute":
       return updated(
         { ...model, route, libraryQuery: queryOf(route) },
-        Outgoing.stopPlayback(),
+        BridgeEffect.stopPlayback(),
       );
 
     case "CollectionRoute":
@@ -701,7 +708,7 @@ function enterRoute(route: Route.Route, model: AppState): Next {
               ? model.collection
               : Collection.init(route.id),
         },
-        Outgoing.stopPlayback(),
+        BridgeEffect.stopPlayback(),
       );
 
     case "ExerciseRoute": {
@@ -721,7 +728,7 @@ function enterRoute(route: Route.Route, model: AppState): Next {
           route,
           exercise: undefined,
         });
-        return updated(read, Outgoing.stopPlayback(), ...effects);
+        return updated(read, BridgeEffect.stopPlayback(), ...effects);
       }
       return openExercise(request, { ...model, route });
     }
@@ -729,7 +736,7 @@ function enterRoute(route: Route.Route, model: AppState): Next {
     case "SightReadingRoute": {
       if (!ready) break;
       const [read, effects] = readBuiltInIndex({ ...model, route });
-      return updated(read, Outgoing.stopPlayback(), ...effects);
+      return updated(read, BridgeEffect.stopPlayback(), ...effects);
     }
 
     case "ExerciseSamplesRoute":
@@ -758,19 +765,19 @@ function enterRoute(route: Route.Route, model: AppState): Next {
                 ),
               ),
             },
-            Outgoing.stopPlayback(),
+            BridgeEffect.stopPlayback(),
           );
     }
 
     case "ScalesSamplesRoute":
       return model.isDev
-        ? updated({ ...model, route }, Outgoing.stopPlayback())
+        ? updated({ ...model, route }, BridgeEffect.stopPlayback())
         : updated({ ...model, route: { kind: "NotFoundRoute" } });
 
     default:
       break;
   }
-  return updated({ ...model, route }, Outgoing.stopPlayback());
+  return updated({ ...model, route }, BridgeEffect.stopPlayback());
 }
 
 /**
@@ -867,7 +874,7 @@ function openExercise(request: Request.Request, model: AppState): Next {
   );
   return updated(
     { ...model, exercise, seed },
-    Outgoing.stopPlayback(),
+    BridgeEffect.stopPlayback(),
     ...effects,
   );
 }
@@ -917,7 +924,7 @@ function openScalesExercise(request: ScalesRequest, model: AppState): Next {
   );
   return updated(
     { ...model, scalesExercise, seed },
-    Outgoing.stopPlayback(),
+    BridgeEffect.stopPlayback(),
     ...effects,
   );
 }
@@ -995,11 +1002,11 @@ function storePiece(piece: Piece.Piece, model: AppState): Next {
         }),
         model,
       ),
-      Outgoing.putRecord("BuiltInChoices", BuiltIn.encodeChoice(choice)),
+      BridgeEffect.putRecord("BuiltInChoices", BuiltIn.encodeChoice(choice)),
     );
   return updated(
     replacePiece(piece, model),
-    Outgoing.putRecord("Pieces", Piece.encode(piece)),
+    BridgeEffect.putRecord("Pieces", Piece.encode(piece)),
   );
 }
 
@@ -1024,10 +1031,10 @@ function deletePiece(id: string, model: AppState): Next {
         setAssistantStatus(id, undefined, model),
       ),
     ),
-    Outgoing.deleteRecords("Pieces", [id]),
-    Outgoing.deleteRecords("Sections", sectionIds),
-    Outgoing.deleteRecords("Attempts", attemptIds),
-    Outgoing.deleteRecords("Analyses", [id]),
+    BridgeEffect.deleteRecords("Pieces", [id]),
+    BridgeEffect.deleteRecords("Sections", sectionIds),
+    BridgeEffect.deleteRecords("Attempts", attemptIds),
+    BridgeEffect.deleteRecords("Analyses", [id]),
   );
 }
 
@@ -1055,14 +1062,14 @@ function recordScaleAttempt(
       (data) => ({ ...data, scaleAttempts: [attempt, ...data.scaleAttempts] }),
       model,
     ),
-    Outgoing.putRecord("ScaleAttempts", ScaleAttempt.encode(attempt)),
+    BridgeEffect.putRecord("ScaleAttempts", ScaleAttempt.encode(attempt)),
   );
 }
 
 function saveScales(scales: ScalesData.Scales, model: AppState): Next {
   return updated(
     updateData((data) => ({ ...data, scales }), model),
-    Outgoing.putRecord("ScalesStore", ScalesData.encode(scales)),
+    BridgeEffect.putRecord("ScalesStore", ScalesData.encode(scales)),
   );
 }
 
@@ -1080,7 +1087,7 @@ function createSection(
         (data) => ({ ...data, sections: [section, ...data.sections] }),
         seeded,
       ),
-      Outgoing.putRecord("Sections", Section.encode(section)),
+      BridgeEffect.putRecord("Sections", Section.encode(section)),
     ),
   ];
 }
@@ -1321,7 +1328,7 @@ function saveSettings(settings: Settings.Settings, model: AppState): Next {
   const saved = updateData((data) => ({ ...data, settings }), model);
   return updated(
     saved,
-    Outgoing.putRecord("SettingsStore", Settings.encode(settings)),
+    BridgeEffect.putRecord("SettingsStore", Settings.encode(settings)),
     ...syncInput(saved),
   );
 }
@@ -1333,7 +1340,7 @@ function syncInput(model: AppState): readonly Effect[] {
     model.session.midi,
   )?.id;
   return preferred !== model.session.midi.activeInputId
-    ? [Outgoing.selectMidiInput(preferred)]
+    ? [BridgeEffect.selectMidiInput(preferred)]
     : [];
 }
 
@@ -1432,8 +1439,8 @@ function addPieces(scores: readonly PickedScore[], model: AppState): Next {
       asked,
     );
     effects = [
-      Outgoing.putRecord("Pieces", Piece.encode(piece)),
-      Outgoing.extractScore(piece),
+      BridgeEffect.putRecord("Pieces", Piece.encode(piece)),
+      BridgeEffect.extractScore(piece),
       ...askEffects,
       ...effects,
     ];
@@ -1477,7 +1484,7 @@ function importBundle(text: string, model: AppState): Next {
   );
   return updated(
     imported,
-    Outgoing.replaceAll(merged),
+    BridgeEffect.replaceAll(merged),
     ...syncInput(imported),
     ...extractUnanalysed(imported),
   );
@@ -1521,7 +1528,7 @@ function readBuiltInIndex(model: AppState): Next {
           (session) => ({ ...session, builtInIndex: { kind: "Reading" } }),
           model,
         ),
-        Outgoing.readBuiltInIndex(),
+        BridgeEffect.readBuiltInIndex(),
       )
     : updated(model);
 }
@@ -1561,7 +1568,7 @@ function openWaiting(settled: AppState): Next {
 function extractUnanalysed(model: AppState): readonly Effect[] {
   return Session.pieces(model.session)
     .filter((piece) => !Session.isAnalysed(model.session, piece.id))
-    .map(Outgoing.extractScore);
+    .map(BridgeEffect.extractScore);
 }
 
 /**
@@ -1629,7 +1636,7 @@ function storeAnalysis(
       (session) => Session.putDeviceAnalysis(pieceIndex, session),
       model,
     ),
-    Outgoing.putRecord("Analyses", PieceIndex.encode(pieceIndex)),
+    BridgeEffect.putRecord("Analyses", PieceIndex.encode(pieceIndex)),
   );
 }
 
@@ -1648,7 +1655,7 @@ function askAbout(purpose: Purpose, id: string, model: AppState): Next {
     return updated(model);
   return updated(
     setAssistantStatus(id, { kind: "Reading", value: purpose }, model),
-    Outgoing.readDeclarations(piece),
+    BridgeEffect.readDeclarations(piece),
   );
 }
 
@@ -1676,7 +1683,7 @@ function askAssistant(
     return updated(setAssistantStatus(piece.id, undefined, model));
   return updated(
     setAssistantStatus(piece.id, { kind: "Asking", purpose, declared }, model),
-    Outgoing.askAssistant(
+    BridgeEffect.askAssistant(
       assistant,
       model.session.assistantPassword ?? "",
       piece.id,

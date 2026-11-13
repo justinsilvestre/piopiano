@@ -1,6 +1,5 @@
-import { z } from "zod";
-import { parse } from "#core/schema.ts";
 import { actions } from "#state/app/appAction.ts";
+import type { ScoreInfo } from "#state/page/piece.ts";
 import * as PiecePlay from "#state/page/piecePlay.ts";
 import type { Model, Verdict } from "#state/page/scalesExercise.ts";
 import type { Phase, Run } from "#state/page/scalesExerciseRun.ts";
@@ -10,7 +9,6 @@ import * as Item from "#state/scales/item.ts";
 import * as Level from "#state/scales/level.ts";
 import type { Request } from "#state/scales/request.ts";
 import * as Requirements from "#state/scales/requirements.ts";
-import * as Step from "#state/score/step.ts";
 import type { Session } from "#state/session.ts";
 import { percentOrDash } from "#state/ui/format.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
@@ -240,9 +238,8 @@ function Notation({ model, run }: { model: Model; run: Run }) {
         }}
         events={{
           "score-loaded": (event) => {
-            const decoded = parse(stepsDetailSchema, event.detail);
-            if (decoded.ok)
-              dispatch(actions.scalesExerciseScoreLoaded(decoded.value.steps));
+            const { steps } = event.detail as ScoreInfo;
+            dispatch(actions.scalesExerciseScoreLoaded(steps));
           },
           "score-error": () => dispatch(actions.scalesExerciseScoreFailed()),
         }}
@@ -459,5 +456,3 @@ function itemName(itemId: string): string {
   const item = Requirements.find(itemId);
   return item === undefined ? itemId : Item.name(item);
 }
-
-const stepsDetailSchema = z.object({ steps: Step.listSchema });

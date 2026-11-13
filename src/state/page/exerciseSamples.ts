@@ -9,7 +9,7 @@ import { filterMap } from "#core/list.ts";
 import { ActionType } from "#state/app/actionType.ts";
 import type { AppAction } from "#state/app/appAction.ts";
 import { type Update, updated } from "#state/app/updated.ts";
-import * as Outgoing from "#state/bridge/outgoing.ts";
+import * as BridgeEffect from "#state/bridge/bridgeEffect.ts";
 import { exerciseIndex, findPiece, type Session } from "#state/session.ts";
 import * as Exercise from "#state/sightReading/exercise.ts";
 import * as ExerciseIndex from "#state/sightReading/exerciseIndex.ts";
@@ -131,7 +131,7 @@ function requestExcerpt(
   if (piece === undefined) return updated({ kind: "Failed" });
   return updated(
     { kind: "Building" },
-    Outgoing.buildExcerpt(key, piece, {
+    BridgeEffect.buildExcerpt(key, piece, {
       firstMeasure: entry.firstMeasure,
       lastMeasure: entry.lastMeasure,
       adaptations: entry.adaptations,

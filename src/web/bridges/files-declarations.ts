@@ -1,10 +1,10 @@
-import type { Declarations, DeclaredCredit } from "#web/protocol.ts";
+import type { Credit, Declared } from "#state/library/declared.ts";
 
 /**
  * Reads the text a MusicXML file declares about itself: titles, creators, rights, and the words printed on its pages
  * with their placement. It never reads the notes.
  */
-export function readDeclarations(musicXml: string): Declarations {
+export function readDeclarations(musicXml: string): Declared {
   const doc = new DOMParser().parseFromString(musicXml, "application/xml");
   const root = doc.documentElement;
   const text = (selector: string) => cleanText(root.querySelector(selector));
@@ -16,8 +16,8 @@ export function readDeclarations(musicXml: string): Declarations {
     creators: [
       ...root.querySelectorAll(":scope > identification > creator"),
     ].map((creator) => ({
-      type: creator.getAttribute("type") ?? "",
-      text: cleanText(creator),
+      role: creator.getAttribute("type") ?? "",
+      name: cleanText(creator),
     })),
     rights: [...root.querySelectorAll(":scope > identification > rights")]
       .map(cleanText)
@@ -28,7 +28,7 @@ export function readDeclarations(musicXml: string): Declarations {
   };
 }
 
-function readCredit(credit: Element): DeclaredCredit {
+function readCredit(credit: Element): Credit {
   const words = [...credit.querySelectorAll(":scope > credit-words")];
   const placed = words.find((word) => word.hasAttribute("default-y"));
   const first = placed ?? words[0];
@@ -41,7 +41,9 @@ function readCredit(credit: Element): DeclaredCredit {
     ),
     fontSize: numberAttribute(first, "font-size"),
     justify:
-      first?.getAttribute("justify") ?? first?.getAttribute("halign") ?? null,
+      first?.getAttribute("justify") ??
+      first?.getAttribute("halign") ??
+      undefined,
     defaultY: numberAttribute(first, "default-y"),
     page: Number.parseInt(credit.getAttribute("page") ?? "1", 10) || 1,
   };
@@ -49,7 +51,7 @@ function readCredit(credit: Element): DeclaredCredit {
 
 function numberAttribute(element: Element | undefined, name: string) {
   const value = Number.parseFloat(element?.getAttribute(name) ?? "");
-  return Number.isFinite(value) ? value : null;
+  return Number.isFinite(value) ? value : undefined;
 }
 
 function cleanText(element: Element | null): string {

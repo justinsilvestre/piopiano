@@ -30,13 +30,13 @@ const twoVoicesOnTheRight =
 describe("keepOneHand", () => {
   it("keeps the moves in time that a second voice on the kept staff needs", () => {
     const element = measure(twoVoicesOnTheRight);
-    keepOneHand([element], "right");
+    keepOneHand([element], "RightHand");
     expect(shape(element)).toBe("note:4 backup:2 note:2");
   });
 
   it("drops the moves in time that only served the removed staff", () => {
     const element = measure(twoVoicesOnTheRight);
-    keepOneHand([element], "left");
+    keepOneHand([element], "LeftHand");
     expect(shape(element)).toBe("note:4");
   });
 
@@ -44,7 +44,7 @@ describe("keepOneHand", () => {
     const element = measure(
       "<direction><staff>2</staff></direction><note><duration>1</duration><staff>1</staff></note>",
     );
-    keepOneHand([element], "right");
+    keepOneHand([element], "RightHand");
     expect(element.querySelector("direction")).toBeNull();
   });
 });

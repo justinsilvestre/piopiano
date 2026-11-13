@@ -3,11 +3,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { OpenSheetMusicDisplay } from "opensheetmusicdisplay";
 import { describe, expect, it } from "vitest";
-import {
-  type Adaptation,
-  buildExcerpt,
-  withDeclaration,
-} from "#web/excerpt.ts";
+import type { Adaptation } from "#state/sightReading/exercise.ts";
+import { buildExcerpt, withDeclaration } from "#web/excerpt.ts";
 
 function fixture(name: string): string {
   return readFileSync(
@@ -220,7 +217,7 @@ describe("buildExcerpt", () => {
   });
 
   describe("when the kept hand's pickup holds only rests", () => {
-    const leftHand: Adaptation[] = [{ kind: "oneHand", hand: "left" }];
+    const leftHand: Adaptation[] = [{ kind: "OneHand", value: "LeftHand" }];
 
     it("numbers the measures from 1 without the pickup", () => {
       const root = excerptOf("pickup-in-g", 0, 2, leftHand);
@@ -277,7 +274,7 @@ describe("buildExcerpt", () => {
 
   describe("with a transposition up two semitones from G to A major", () => {
     const transposeUp: Adaptation[] = [
-      { kind: "transpose", semitones: 2, targetFifths: 3 },
+      { kind: "Transposed", semitones: 2, targetFifths: 3 },
     ];
 
     it("rewrites the key signature", () => {
@@ -317,14 +314,14 @@ describe("buildExcerpt", () => {
   describe("with a transposition down two semitones from C to B-flat major", () => {
     it("spells the notes with flats, crossing the octave below", () => {
       const root = excerptOf("little-study", 0, 0, [
-        { kind: "transpose", semitones: -2, targetFifths: -2 },
+        { kind: "Transposed", semitones: -2, targetFifths: -2 },
       ]);
       expect(spellings(root, 0)).toEqual(["Bb3", "C4", "D4", "Eb4", "Bb2"]);
     });
   });
 
   describe("with the right hand only", () => {
-    const rightHand: Adaptation[] = [{ kind: "oneHand", hand: "right" }];
+    const rightHand: Adaptation[] = [{ kind: "OneHand", value: "RightHand" }];
 
     it("keeps only the right hand's notes", () => {
       const root = excerptOf("little-study", 0, 1, rightHand);
@@ -348,7 +345,7 @@ describe("buildExcerpt", () => {
   });
 
   describe("with the left hand only", () => {
-    const leftHand: Adaptation[] = [{ kind: "oneHand", hand: "left" }];
+    const leftHand: Adaptation[] = [{ kind: "OneHand", value: "LeftHand" }];
 
     it("keeps only the left hand's notes", () => {
       const root = excerptOf("little-study", 0, 1, leftHand);
@@ -371,7 +368,7 @@ describe("buildExcerpt", () => {
   describe("with an octave shift of the left hand", () => {
     it("moves only the left hand's notes", () => {
       const root = excerptOf("little-study", 1, 1, [
-        { kind: "octaveShift", hand: "left", octaves: 1 },
+        { kind: "OctaveShift", hand: "LeftHand", octaves: 1 },
       ]);
       expect(spellings(root, 0)).toEqual(["G4", "E4", "G3", "C4"]);
     });
@@ -379,7 +376,7 @@ describe("buildExcerpt", () => {
 
   describe("with thinned chords", () => {
     it("keeps each chord's lowest and highest notes", () => {
-      const root = excerptOf("chord-study", 0, 0, [{ kind: "thinChords" }]);
+      const root = excerptOf("chord-study", 0, 0, [{ kind: "ThinnedChords" }]);
       expect(spellings(root, 0)).toEqual([
         "C4",
         "G4",
@@ -396,14 +393,14 @@ describe("buildExcerpt", () => {
   describe("with ornaments removed", () => {
     it("drops grace notes", () => {
       const root = excerptOf("pickup-in-g", 1, 2, [
-        { kind: "removeOrnaments" },
+        { kind: "OrnamentsRemoved" },
       ]);
       expect(root.querySelector("grace")).toBeNull();
     });
 
     it("drops ornament marks", () => {
       const root = excerptOf("pickup-in-g", 1, 2, [
-        { kind: "removeOrnaments" },
+        { kind: "OrnamentsRemoved" },
       ]);
       expect(root.querySelector("ornaments")).toBeNull();
     });
@@ -433,26 +430,26 @@ describe("buildExcerpt", () => {
 
     it("keeps only the left hand's notes with the left hand only", () => {
       const root = excerptOf("split-piano", 0, 0, [
-        { kind: "oneHand", hand: "left" },
+        { kind: "OneHand", value: "LeftHand" },
       ]);
       expect(spellings(root, 0)).toEqual(["G2", "B2", "D3", "D3"]);
     });
 
     it("moves only the left hand's notes with an octave shift", () => {
       const root = excerptOf("split-piano", 1, 1, [
-        { kind: "octaveShift", hand: "left", octaves: 1 },
+        { kind: "OctaveShift", hand: "LeftHand", octaves: 1 },
       ]);
       expect(spellings(root, 0)).toEqual(["G4", "G3"]);
     });
 
     it("thins the left hand's chord to its outer notes", () => {
-      const root = excerptOf("split-piano", 0, 0, [{ kind: "thinChords" }]);
+      const root = excerptOf("split-piano", 0, 0, [{ kind: "ThinnedChords" }]);
       expect(spellings(root, 0)).toEqual(["B4", "D5", "C5", "G2", "D3", "D3"]);
     });
 
     it("transposes both hands", () => {
       const root = excerptOf("split-piano", 1, 1, [
-        { kind: "transpose", semitones: 2, targetFifths: 3 },
+        { kind: "Transposed", semitones: 2, targetFifths: 3 },
       ]);
       expect(spellings(root, 0)).toEqual(["A4", "A2"]);
     });
@@ -480,11 +477,11 @@ describe("buildExcerpt", () => {
         firstMeasure: 0,
         lastMeasure: 3,
         adaptations: [
-          { kind: "transpose", semitones: 2, targetFifths: 3 },
-          { kind: "oneHand", hand: "right" },
-          { kind: "octaveShift", hand: "right", octaves: -1 },
-          { kind: "thinChords" },
-          { kind: "removeOrnaments" },
+          { kind: "Transposed", semitones: 2, targetFifths: 3 },
+          { kind: "OneHand", value: "RightHand" },
+          { kind: "OctaveShift", hand: "RightHand", octaves: -1 },
+          { kind: "ThinnedChords" },
+          { kind: "OrnamentsRemoved" },
         ],
         tempoBpm: 72,
       });
@@ -527,7 +524,7 @@ describe("buildExcerpt", () => {
       const xml = buildExcerpt(fixture("little-study"), {
         firstMeasure: 0,
         lastMeasure: 2,
-        adaptations: [{ kind: "oneHand", hand: "right" }],
+        adaptations: [{ kind: "OneHand", value: "RightHand" }],
         tempoBpm: 72,
       });
       const osmd = new OpenSheetMusicDisplay(document.createElement("div"), {

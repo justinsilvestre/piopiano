@@ -1,5 +1,25 @@
 import { type IDBPDatabase, openDB } from "idb";
-import type { Bridge, Emit, Outgoing, StoreName } from "#web/protocol.ts";
+import type { Json } from "#core/json.ts";
+import type {
+  ReplacedRecords,
+  StorageBridge,
+  Store,
+  StoredRecords,
+} from "#state/bridge/bridges.ts";
+
+/** The object stores, and the keys in the settings store, that hold the app's records. */
+type StoreName =
+  | "pieces"
+  | "builtInChoices"
+  | "sections"
+  | "attempts"
+  | "exercises"
+  | "exerciseAttempts"
+  | "scaleAttempts"
+  | "analyses"
+  | "sightReading"
+  | "scales"
+  | "settings";
 
 const DATABASE_NAME = "piopiano";
 const SETTINGS_KEY = "settings";
@@ -25,18 +45,34 @@ const BLOCKING_MESSAGE =
 /** Results of analysing pieces. They can be recomputed, so they stay out of bundles. */
 const ANALYSES_STORE = "analyses";
 
-/** Persists the user's data in IndexedDB. Every write is acknowledged implicitly by not failing. */
-export function createStorageBridge(emit: Emit): Bridge {
-  const database = openDatabase(emit);
+/** Persists the user's data in IndexedDB. The database is opened when it is first needed. */
+export function createStorageBridge(): StorageBridge {
+  let reportProblem: (reason: string) => void = () => {};
+  let database: Promise<IDBPDatabase> | undefined;
+  const withDatabase = async <T>(task: (db: IDBPDatabase) => Promise<T>) => {
+    database ??= openDatabase((reason) => reportProblem(reason));
+    try {
+      return await task(await database);
+    } catch (error) {
+      throw new Error(describeError(error));
+    }
+  };
   return {
-    async handle(message: Outgoing) {
-      if (!message.tag.startsWith("storage/")) return false;
-      try {
-        await dispatch(await database, message, emit);
-      } catch (error) {
-        emit({ tag: "storage/error", message: describeError(error) });
-      }
-      return true;
+    loadStorage: () => withDatabase(load),
+    putRecord: (store, record) =>
+      withDatabase((db) => putRecord(db, storeName(store), record)),
+    deleteRecords: (store, ids) =>
+      withDatabase((db) => deleteMany(db, storeName(store), ids)),
+    clearStorage: () => withDatabase(clearAll),
+    replaceAll: (records) => withDatabase((db) => replaceAll(db, records)),
+    putAssistantPassword: (password) =>
+      withDatabase(async (db) => {
+        await (password === undefined
+          ? db.delete("settings", ASSISTANT_PASSWORD_KEY)
+          : db.put("settings", password, ASSISTANT_PASSWORD_KEY));
+      }),
+    subscribeToStorageProblems: (listener) => {
+      reportProblem = listener;
     },
   };
 }
@@ -45,14 +81,14 @@ export function createStorageBridge(emit: Emit): Bridge {
  * Opens the database, upgrading it if needed. An upgrade waits until every other tab has closed its connection,
  * so each side reports the situation instead of waiting silently.
  */
-function openDatabase(emit: Emit) {
+function openDatabase(reportProblem: (reason: string) => void) {
   return openDB(DATABASE_NAME, DATABASE_VERSION, {
     blocked() {
-      emit({ tag: "storage/error", message: BLOCKED_MESSAGE });
+      reportProblem(BLOCKED_MESSAGE);
     },
     blocking(_current, _blocked, event) {
       (event.target as IDBDatabase).close();
-      emit({ tag: "storage/error", message: BLOCKING_MESSAGE });
+      reportProblem(BLOCKING_MESSAGE);
     },
     upgrade(db) {
       for (const store of RECORD_STORES)
@@ -66,53 +102,64 @@ function openDatabase(emit: Emit) {
   });
 }
 
-async function dispatch(db: IDBPDatabase, message: Outgoing, emit: Emit) {
-  switch (message.tag) {
-    case "storage/load":
-      return emit({
-        tag: "storage/loaded",
-        pieces: await db.getAll("pieces"),
-        builtInChoices: await db.getAll("builtInChoices"),
-        sections: await db.getAll("sections"),
-        attempts: await db.getAll("attempts"),
-        exercises: await db.getAll("exercises"),
-        exerciseAttempts: await db.getAll("exerciseAttempts"),
-        scaleAttempts: await db.getAll("scaleAttempts"),
-        analyses: await db.getAll(ANALYSES_STORE),
-        sightReading: (await db.get("settings", SIGHT_READING_KEY)) ?? null,
-        scales: (await db.get("settings", SCALES_KEY)) ?? null,
-        settings: (await db.get("settings", SETTINGS_KEY)) ?? null,
-        assistantPassword:
-          (await db.get("settings", ASSISTANT_PASSWORD_KEY)) ?? null,
-      });
-    case "storage/putAssistantPassword":
-      return message.password === null
-        ? db.delete("settings", ASSISTANT_PASSWORD_KEY)
-        : db.put("settings", message.password, ASSISTANT_PASSWORD_KEY);
-    case "storage/put":
-      return putRecord(db, message.store, message.record);
-    case "storage/delete":
-      return deleteMany(db, message.store, message.ids);
-    case "storage/clear":
-      return clearAll(db);
-    case "storage/replaceAll":
-      return replaceAll(db, message);
+async function load(db: IDBPDatabase): Promise<StoredRecords> {
+  return {
+    pieces: await db.getAll("pieces"),
+    builtInChoices: await db.getAll("builtInChoices"),
+    sections: await db.getAll("sections"),
+    attempts: await db.getAll("attempts"),
+    exercises: await db.getAll("exercises"),
+    exerciseAttempts: await db.getAll("exerciseAttempts"),
+    scaleAttempts: await db.getAll("scaleAttempts"),
+    analyses: await db.getAll(ANALYSES_STORE),
+    sightReading: await db.get("settings", SIGHT_READING_KEY),
+    scales: await db.get("settings", SCALES_KEY),
+    settings: await db.get("settings", SETTINGS_KEY),
+    assistantPassword: await db.get("settings", ASSISTANT_PASSWORD_KEY),
+  };
+}
+
+/** The name of the object store, or of the key in the settings store, that holds a store's records. */
+function storeName(store: Store): StoreName {
+  switch (store) {
+    case "Pieces":
+      return "pieces";
+    case "BuiltInChoices":
+      return "builtInChoices";
+    case "Sections":
+      return "sections";
+    case "Attempts":
+      return "attempts";
+    case "Exercises":
+      return "exercises";
+    case "ExerciseAttempts":
+      return "exerciseAttempts";
+    case "ScaleAttempts":
+      return "scaleAttempts";
+    case "Analyses":
+      return "analyses";
+    case "SightReadingStore":
+      return "sightReading";
+    case "ScalesStore":
+      return "scales";
+    case "SettingsStore":
+      return "settings";
   }
 }
 
-function putRecord(
-  db: IDBPDatabase,
-  store: StoreName,
-  record: Record<string, unknown>,
-) {
-  if (store === "settings") return db.put("settings", record, SETTINGS_KEY);
-  if (store === "sightReading")
-    return db.put("settings", record, SIGHT_READING_KEY);
-  if (store === "scales") return db.put("settings", record, SCALES_KEY);
-  return db.put(store, record);
+async function putRecord(db: IDBPDatabase, store: StoreName, record: Json) {
+  if (store === "settings") await db.put("settings", record, SETTINGS_KEY);
+  else if (store === "sightReading")
+    await db.put("settings", record, SIGHT_READING_KEY);
+  else if (store === "scales") await db.put("settings", record, SCALES_KEY);
+  else await db.put(store, record);
 }
 
-async function deleteMany(db: IDBPDatabase, store: StoreName, ids: string[]) {
+async function deleteMany(
+  db: IDBPDatabase,
+  store: StoreName,
+  ids: readonly string[],
+) {
   if (store === "sightReading" || store === "scales" || store === "settings")
     return;
   const tx = db.transaction(store, "readwrite");
@@ -131,10 +178,7 @@ async function clearAll(db: IDBPDatabase) {
 }
 
 /** Writes a whole data set in one transaction, so a failure leaves the previous data intact. */
-async function replaceAll(
-  db: IDBPDatabase,
-  data: Extract<Outgoing, { tag: "storage/replaceAll" }>,
-) {
+async function replaceAll(db: IDBPDatabase, records: ReplacedRecords) {
   const tx = db.transaction(
     [...RECORD_STORES, ANALYSES_STORE, "settings"],
     "readwrite",
@@ -143,19 +187,19 @@ async function replaceAll(
   for (const store of RECORD_STORES) {
     const objectStore = tx.objectStore(store);
     writes.push(objectStore.clear());
-    for (const record of data[store]) writes.push(objectStore.put(record));
+    for (const record of records[store]) writes.push(objectStore.put(record));
   }
   const settingsStore = tx.objectStore("settings");
-  writes.push(settingsStore.put(data.settings, SETTINGS_KEY));
+  writes.push(settingsStore.put(records.settings, SETTINGS_KEY));
   writes.push(
-    data.sightReading === null
+    records.sightReading === undefined
       ? settingsStore.delete(SIGHT_READING_KEY)
-      : settingsStore.put(data.sightReading, SIGHT_READING_KEY),
+      : settingsStore.put(records.sightReading, SIGHT_READING_KEY),
   );
   writes.push(
-    data.scales === null
+    records.scales === undefined
       ? settingsStore.delete(SCALES_KEY)
-      : settingsStore.put(data.scales, SCALES_KEY),
+      : settingsStore.put(records.scales, SCALES_KEY),
   );
   await Promise.all([...writes, tx.done]);
 }
