@@ -1,6 +1,7 @@
 import path from "node:path";
 import { addPieces } from "./add-pieces";
 import { openSectionMenu } from "./piece-page";
+import { storedRecords } from "./stored-records";
 import { expect, type Page, test } from "./without-built-ins";
 
 const fixture = path.join(
@@ -28,6 +29,14 @@ test("a key chosen for a section is shown and kept after reloading", async ({
   await page.getByRole("combobox", { name: "Key" }).selectOption("D major");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(openingRow(page)).toContainText("D major (your choice)");
+  await expect
+    .poll(() => storedRecords(page, "sections"))
+    .toContainEqual(
+      expect.objectContaining({
+        name: "Opening",
+        chosenKey: expect.anything(),
+      }),
+    );
   await page.reload();
   await openSectionMenu(page);
   await expect(openingRow(page)).toContainText("D major (your choice)");

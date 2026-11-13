@@ -1,6 +1,7 @@
 import path from "node:path";
 import { addPieces } from "./add-pieces";
 import { startMode } from "./piece-page";
+import { storedRecord } from "./stored-records";
 import { expect, type Page, test } from "./without-built-ins";
 
 const fixture = path.join(
@@ -90,6 +91,13 @@ test("the instrument badge switches inputs and remembers the choice", async ({
   await page.locator(".instrument-status").click();
   await page.getByRole("button", { name: "Pad Controller" }).click();
   await expect(page.locator(".instrument-status")).toHaveText("Pad Controller");
+  await expect
+    .poll(async () => {
+      const settings = await storedRecord(page, "settings", "settings");
+      return (settings as { preferredInputs?: string[] } | null)
+        ?.preferredInputs?.[0];
+    })
+    .toBe("Pad Controller");
   await page.reload();
   await expect(page.locator(".instrument-status")).toHaveText("Pad Controller");
 });

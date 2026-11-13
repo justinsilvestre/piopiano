@@ -1,3 +1,4 @@
+import { storedRecord } from "./stored-records";
 import { expect, test } from "./without-built-ins";
 
 test("a starting level and a daily set size chosen on the sight-reading home are kept after a reload", async ({
@@ -17,6 +18,9 @@ test("a starting level and a daily set size chosen on the sight-reading home are
     .getByRole("button", { name: "3" })
     .click();
   await expect(page.getByText("0 of 3 today")).toBeVisible();
+  await expect
+    .poll(() => storedRecord(page, "settings", "sightReading"))
+    .toMatchObject({ level: 1, dailyGoal: 3 });
   await page.reload();
   await expect(page.getByText("0 of 3 today")).toBeVisible();
 });
