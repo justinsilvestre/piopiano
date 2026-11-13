@@ -1,11 +1,11 @@
 import {
   comesAfterLastNote,
   directionPositions,
-} from "./excerpt-direction-places";
-import { removeOddHairpins } from "./excerpt-hairpins";
-import { timeAdvance } from "./excerpt-pickup";
-import { staffOf } from "./excerpt-pitch";
-import { removeIfNothingLeft } from "./excerpt-unplayed-marks";
+} from "#web/excerpt-direction-places.ts";
+import { removeOddHairpins } from "#web/excerpt-hairpins.ts";
+import { timeAdvance } from "#web/excerpt-pickup.ts";
+import { staffOf } from "#web/excerpt-pitch.ts";
+import { removeIfNothingLeft } from "#web/excerpt-unplayed-marks.ts";
 
 type PlacedDynamics = { dynamics: Element; staff: number; position: number };
 

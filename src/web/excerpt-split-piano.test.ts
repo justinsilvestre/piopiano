@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { mergeSplitPiano } from "./excerpt-split-piano";
+import { mergeSplitPiano } from "#web/excerpt-split-piano.ts";
 
 function mergedFixture(): Element {
   const xml = readFileSync(

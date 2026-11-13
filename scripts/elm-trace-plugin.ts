@@ -1,5 +1,5 @@
 import type { Plugin } from "vite";
-import { ELM_TRACE_HOOK } from "../src/web/elm-trace.ts";
+import { ELM_TRACE_HOOK } from "#web/elm-trace.ts";
 
 /** The line in Elm's compiled runtime that applies a message to the model. */
 const UPDATE_LINE = "var pair = A2(update, msg, model);";

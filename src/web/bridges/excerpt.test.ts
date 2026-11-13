@@ -2,8 +2,8 @@
 import { readFileSync } from "node:fs";
 import { OpenSheetMusicDisplay } from "opensheetmusicdisplay";
 import { describe, expect, it } from "vitest";
-import type { Incoming } from "../protocol";
-import { createExcerptBridge } from "./excerpt";
+import { createExcerptBridge } from "#web/bridges/excerpt.ts";
+import type { Incoming } from "#web/protocol.ts";
 
 const littleStudy = readFileSync("e2e/fixtures/little-study.musicxml", "utf8");
 

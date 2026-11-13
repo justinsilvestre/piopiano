@@ -1,6 +1,6 @@
-import { useCommonDivisions } from "./excerpt-divisions";
-import { timeAdvance } from "./excerpt-pickup";
-import { type InstrumentStaves, isSplitPiano } from "./piano-staves";
+import { useCommonDivisions } from "#web/excerpt-divisions.ts";
+import { timeAdvance } from "#web/excerpt-pickup.ts";
+import { type InstrumentStaves, isSplitPiano } from "#web/piano-staves.ts";
 
 /** Numbers the lower part's voices after the upper part's, following the convention of voices 5 to 8 for a piano's second staff. */
 const LOWER_VOICE_OFFSET = 4;

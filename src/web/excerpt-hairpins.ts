@@ -1,10 +1,10 @@
 import {
   comesAfterLastNote,
   directionPositions,
-} from "./excerpt-direction-places";
-import { timeAdvance } from "./excerpt-pickup";
-import { staffOf } from "./excerpt-pitch";
-import { removeIfNothingLeft } from "./excerpt-unplayed-marks";
+} from "#web/excerpt-direction-places.ts";
+import { timeAdvance } from "#web/excerpt-pickup.ts";
+import { staffOf } from "#web/excerpt-pitch.ts";
+import { removeIfNothingLeft } from "#web/excerpt-unplayed-marks.ts";
 
 /**
  * Removes the hairpins (crescendo and diminuendo wedges) that read oddly in a short excerpt:

@@ -3,7 +3,7 @@ import {
   type MusicSheet,
   type SourceStaffEntry,
 } from "opensheetmusicdisplay";
-import { type Clef, clefOf } from "./score-notation";
+import { type Clef, clefOf } from "#web/score-notation.ts";
 
 export type Clefs = { upper: Clef; lower: Clef };
 /** Which of the piano's staves a staff of the sheet is, if either. */

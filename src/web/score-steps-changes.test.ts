@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { OpenSheetMusicDisplay } from "opensheetmusicdisplay";
 import { describe, expect, it } from "vitest";
-import { extractSteps } from "./score-steps";
+import { extractSteps } from "#web/score-steps.ts";
 
 /**
  * Four measures of 4/4 with one division to the quarter note, marked Allegro at the start.

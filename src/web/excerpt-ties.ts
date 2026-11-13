@@ -1,4 +1,4 @@
-import { pitchKey } from "./excerpt-pitch";
+import { pitchKey } from "#web/excerpt-pitch.ts";
 
 /**
  * Removes the ties that reach past the excerpt's edges: tie ends in the first measure whose start lies before it,

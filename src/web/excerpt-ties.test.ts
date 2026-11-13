@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { cutTiesAtEdges } from "./excerpt-ties";
+import { cutTiesAtEdges } from "#web/excerpt-ties.ts";
 
 function measure(body: string): Element {
   return new DOMParser().parseFromString(

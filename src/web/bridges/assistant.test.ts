@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ChatRequest } from "../protocol";
-import { authorization, chat, checkConnection } from "./assistant";
+import {
+  authorization,
+  chat,
+  checkConnection,
+} from "#web/bridges/assistant.ts";
+import type { ChatRequest } from "#web/protocol.ts";
 
 const server = { url: "http://assistant.test/", username: "", password: "" };
 

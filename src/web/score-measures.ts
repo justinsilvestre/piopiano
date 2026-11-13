@@ -1,6 +1,6 @@
 import type { KeyInstruction, MusicSheet } from "opensheetmusicdisplay";
 import { KeyEnum } from "opensheetmusicdisplay";
-import { endingsOf } from "./score-endings";
+import { endingsOf } from "#web/score-endings.ts";
 
 /** The key signature in effect, as sharps (positive) or flats (negative), and the mode when the score states one. */
 export type KeySignature = { fifths: number; mode: string | null };

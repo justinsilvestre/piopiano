@@ -1,18 +1,18 @@
+import { createAnalysisBridge } from "#web/bridges/analysis.ts";
+import { createAssistantBridge } from "#web/bridges/assistant.ts";
+import { createAudioBridge } from "#web/bridges/audio.ts";
+import { createBuiltInBridge } from "#web/bridges/built-in.ts";
+import { epochMs } from "#web/bridges/clocks.ts";
+import { createExcerptBridge } from "#web/bridges/excerpt.ts";
+import { createFilesBridge } from "#web/bridges/files.ts";
+import { createMidiBridge, createWebMidiBackend } from "#web/bridges/midi.ts";
+import { createStorageBridge } from "#web/bridges/storage.ts";
+import { createDiagnosticsLog, summarize } from "#web/diagnostics-log.ts";
+import { createElmTrace, ELM_TRACE_HOOK } from "#web/elm-trace.ts";
+import type { Bridge, ElmApp, Incoming, Outgoing } from "#web/protocol.ts";
 import { Elm } from "../elm/Main.elm";
-import { createAnalysisBridge } from "./bridges/analysis";
-import { createAssistantBridge } from "./bridges/assistant";
-import { createAudioBridge } from "./bridges/audio";
-import { createBuiltInBridge } from "./bridges/built-in";
-import { epochMs } from "./bridges/clocks";
-import { createExcerptBridge } from "./bridges/excerpt";
-import { createFilesBridge } from "./bridges/files";
-import { createMidiBridge, createWebMidiBackend } from "./bridges/midi";
-import { createStorageBridge } from "./bridges/storage";
-import { createDiagnosticsLog, summarize } from "./diagnostics-log";
-import { createElmTrace, ELM_TRACE_HOOK } from "./elm-trace";
-import type { Bridge, ElmApp, Incoming, Outgoing } from "./protocol";
-import "./score-sheet";
-import { createScreenKeeper } from "./wake-lock";
+import "#web/score-sheet.ts";
+import { createScreenKeeper } from "#web/wake-lock.ts";
 
 /** How long the screen stays awake after the last note played on a MIDI instrument. */
 const AWAKE_AFTER_PLAYING_MS = 2 * 60 * 1000;
@@ -121,7 +121,7 @@ function describeMidiInputsForReport(): string[] {
 }
 
 if (import.meta.env.DEV)
-  void import("./dev-feedback").then(({ installFeedbackButton }) =>
+  void import("#web/dev-feedback.ts").then(({ installFeedbackButton }) =>
     installFeedbackButton(diagnostics, () => [
       {
         title: "MIDI inputs",

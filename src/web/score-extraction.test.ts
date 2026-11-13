@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { extractFromXml } from "./score-extraction";
+import { extractFromXml } from "#web/score-extraction.ts";
 
 const littleStudy = readFileSync("e2e/fixtures/little-study.musicxml", "utf8");
 

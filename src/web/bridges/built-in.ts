@@ -1,5 +1,5 @@
-import type { Bridge, Emit, Outgoing, ScoreSource } from "../protocol";
-import { unpackMxl } from "./files";
+import { unpackMxl } from "#web/bridges/files.ts";
+import type { Bridge, Emit, Outgoing, ScoreSource } from "#web/protocol.ts";
 
 /** Where the built-in pieces and their manifest are served, relative to the app. */
 const BUILT_IN_PATH = `${import.meta.env.BASE_URL}built-in/`;

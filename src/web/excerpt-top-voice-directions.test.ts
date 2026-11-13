@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { keepTopVoice } from "./excerpt-top-voice";
+import { keepTopVoice } from "#web/excerpt-top-voice.ts";
 
 function note(step: string, octave: number, voice: number): string {
   return `<note><pitch><step>${step}</step><octave>${octave}</octave></pitch><duration>4</duration><voice>${voice}</voice><type>half</type><staff>1</staff></note>`;

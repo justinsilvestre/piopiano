@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countedBeatLength } from "./countedBeatLength";
+import { countedBeatLength } from "#web/countedBeatLength.ts";
 
 describe("countedBeatLength", () => {
   it("is a quarter note in 4/4", () => {

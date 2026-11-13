@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { endWithFinalBarline } from "./excerpt-final-barline";
+import { endWithFinalBarline } from "#web/excerpt-final-barline.ts";
 
 /** Parses measure bodies into the measures of one part, ends them with a final barline, and lists each measure's bar styles. */
 function barStyles(...bodies: string[]): string[][] {

@@ -1,4 +1,4 @@
-import { staffOf } from "./excerpt-pitch";
+import { staffOf } from "#web/excerpt-pitch.ts";
 
 /**
  * Tidies the voices of each staff once the excerpt's notes are settled.

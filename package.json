@@ -4,6 +4,12 @@
   "private": true,
   "description": "Learn piano pieces from MusicXML scores with a MIDI keyboard.",
   "type": "module",
+  "imports": {
+    "#core/*": "./src/core/*",
+    "#state/*": "./src/state/*",
+    "#view/*": "./src/view/*",
+    "#web/*": "./src/web/*"
+  },
   "engines": {
     "node": "24.11.0"
   },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createElmTrace } from "./elm-trace";
+import { createElmTrace } from "#web/elm-trace.ts";
 
 const print = (value: unknown) => JSON.stringify(value);
 const running = (model: unknown) => ({ state: { $: "Running", a: model } });

@@ -1,5 +1,5 @@
-import { removeIfNothingLeft } from "./excerpt-unplayed-marks";
-import { TEMPO_WORDS } from "./score-tempo-marks";
+import { removeIfNothingLeft } from "#web/excerpt-unplayed-marks.ts";
+import { TEMPO_WORDS } from "#web/score-tempo-marks.ts";
 
 /** Words that change loudness gradually, which a player reads like a hairpin. */
 const DYNAMIC_WORDS = /^\s*(cresc|decresc|dim)/i;

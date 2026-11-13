@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { removeStrayText } from "./excerpt-stray-text";
+import { removeStrayText } from "#web/excerpt-stray-text.ts";
 
 function cleaned(body: string): Element {
   const measure = new DOMParser().parseFromString(

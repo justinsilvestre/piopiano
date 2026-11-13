@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { thinChords } from "./excerpt-thin-chords";
+import { thinChords } from "#web/excerpt-thin-chords.ts";
 
 function measure(body: string): Element {
   return new DOMParser().parseFromString(

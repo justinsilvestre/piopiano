@@ -1,3 +1,15 @@
+import { unlockAudioOnGesture } from "#web/bridges/audio-unlock.ts";
+import {
+  epochMs,
+  heardAtMs,
+  heardAudioSeconds,
+  readOutput,
+} from "#web/bridges/clocks.ts";
+import {
+  metronomeClicks,
+  type SteadyBeat,
+} from "#web/bridges/metronome-clicks.ts";
+import type { MidiBackend } from "#web/bridges/midi.ts";
 import type {
   Bridge,
   Click,
@@ -6,11 +18,7 @@ import type {
   OutputName,
   ScheduledNote,
   ScheduledStep,
-} from "../protocol";
-import { unlockAudioOnGesture } from "./audio-unlock";
-import { epochMs, heardAtMs, heardAudioSeconds, readOutput } from "./clocks";
-import { metronomeClicks, type SteadyBeat } from "./metronome-clicks";
-import type { MidiBackend } from "./midi";
+} from "#web/protocol.ts";
 
 /**
  * How far ahead of the audio clock built-in sounds are handed to the audio system, in seconds.

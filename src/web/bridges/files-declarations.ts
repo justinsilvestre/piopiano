@@ -1,4 +1,4 @@
-import type { Declarations, DeclaredCredit } from "../protocol";
+import type { Declarations, DeclaredCredit } from "#web/protocol.ts";
 
 /**
  * Reads the text a MusicXML file declares about itself: titles, creators, rights, and the words printed on its pages

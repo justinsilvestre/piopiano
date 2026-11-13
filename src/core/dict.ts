@@ -3,7 +3,7 @@
  * goes in ascending order of its keys, whatever order they were inserted in.
  * Keys are numbers or strings. A map with tuple keys uses a string key, such as `${a},${b}`, and sorts its entries itself.
  */
-import { compare } from "./compare.ts";
+import { compare } from "#core/compare.ts";
 
 export type DictKey = number | string;
 

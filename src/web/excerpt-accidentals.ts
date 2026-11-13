@@ -1,5 +1,5 @@
-import { timeAdvance } from "./excerpt-pickup";
-import { type Pitch, readPitch, staffOf } from "./excerpt-pitch";
+import { timeAdvance } from "#web/excerpt-pickup.ts";
+import { type Pitch, readPitch, staffOf } from "#web/excerpt-pitch.ts";
 
 /** The letters that a key signature sharpens, in the order it adds them; flats are added in the reverse order. */
 const SHARPS_ORDER = "FCGDAEB";

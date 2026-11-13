@@ -4,7 +4,7 @@ import {
   measureLength,
   removeCutTimeSymbols,
   writeAttributesInEffect,
-} from "./excerpt-attributes";
+} from "#web/excerpt-attributes.ts";
 
 /** Parses measure bodies into measures of one part, and returns the last one with those before it. */
 function lastMeasureOf(...bodies: string[]): {

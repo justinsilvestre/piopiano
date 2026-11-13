@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { OpenSheetMusicDisplay } from "opensheetmusicdisplay";
 import { describe, expect, it } from "vitest";
-import { barlineOf, extractMeasures } from "./score-measures";
+import { barlineOf, extractMeasures } from "#web/score-measures.ts";
 
 /** Builds a measure of one whole-note C4, with the given marks on its left and right barlines. */
 function measureXml(number: number, left = "", right = "") {

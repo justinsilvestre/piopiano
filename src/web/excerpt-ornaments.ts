@@ -1,4 +1,4 @@
-import { removeEmptyNotations } from "./excerpt-ties";
+import { removeEmptyNotations } from "#web/excerpt-ties.ts";
 
 /** Removes grace notes and ornament marks such as trills, mordents, and turns. The main notes stay. */
 export function removeOrnaments(measures: Element[]) {

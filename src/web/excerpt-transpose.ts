@@ -4,7 +4,7 @@ import {
   type Pitch,
   readPitch,
   writePitch,
-} from "./excerpt-pitch";
+} from "#web/excerpt-pitch.ts";
 
 /** The letters of major keys' tonics in order of their key signatures, from one flat (F) to five sharps (B). */
 const TONICS_BY_FIFTHS = "FCGDAEB";

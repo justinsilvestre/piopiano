@@ -20,7 +20,7 @@
  * and grade are always worked out again from its candidates, which takes seconds for the whole library.
  *
  * The analysis itself is the app's: the score is read by the same extraction code under jsdom, and the steps are
- * analysed by a headless Elm program built from the app's own modules.
+ * analysed on worker threads that run the app's own modules.
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -28,7 +28,7 @@ import path from "node:path";
 import { openCandidateCache } from "./candidate-cache.ts";
 import { buildExtractionBundle } from "./extraction-bundle.ts";
 import { openExtractionCache } from "./extraction-cache.ts";
-import { startElmWorkers, withScratch } from "./headless-app.ts";
+import { startAppThreads, withScratch } from "./headless-app.ts";
 import { inTurns, startProgress } from "./in-turns.ts";
 import { samplePieceIds } from "./piece-sample.ts";
 import {
@@ -62,7 +62,7 @@ type Options = { isCheck: boolean; only?: string[]; sampleSize?: number };
 type Versions = { analyser: number; index: number };
 
 async function main(options: Options, scratch: string) {
-  const workers = await startElmWorkers<unknown>("AnalysisWorker", scratch);
+  const workers = startAppThreads<unknown>("analysis-thread.ts");
   try {
     await checkOrUpdate(options, scratch, workers.ask);
   } finally {

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { removeUnreadMarks } from "./excerpt-unplayed-marks";
+import { removeUnreadMarks } from "#web/excerpt-unplayed-marks.ts";
 
 function measure(body: string): Element {
   return new DOMParser().parseFromString(

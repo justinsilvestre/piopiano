@@ -1,4 +1,4 @@
-import type { DiagnosticsEntry } from "./diagnostics-log.ts";
+import type { DiagnosticsEntry } from "#web/diagnostics-log.ts";
 
 /** Where the development server accepts feedback reports. */
 export const FEEDBACK_PATH = "/__feedback";

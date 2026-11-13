@@ -1,4 +1,4 @@
-import { clip } from "./diagnostics-log";
+import { clip } from "#web/diagnostics-log.ts";
 
 /** The global function through which development builds report each message Elm handles. */
 export const ELM_TRACE_HOOK = "__piopianoElmTrace";

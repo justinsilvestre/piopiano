@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { augmentMeasures } from "./excerpt-augment";
+import { augmentMeasures } from "#web/excerpt-augment.ts";
 
 function measure(body: string): Element {
   return new DOMParser().parseFromString(

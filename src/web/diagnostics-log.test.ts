@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createDiagnosticsLog, summarize } from "./diagnostics-log";
+import { createDiagnosticsLog, summarize } from "#web/diagnostics-log.ts";
 
 describe("createDiagnosticsLog", () => {
   it("lists entries in the order they were recorded", () => {

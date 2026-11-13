@@ -6,11 +6,11 @@ import {
   type SourceMeasure,
   type VoiceEntry,
 } from "opensheetmusicdisplay";
-import { countedBeatLength } from "./countedBeatLength";
-import { pianoStaffIds } from "./piano-staves";
-import { type Clefs, clefsAt, clefTimeline } from "./score-clefs";
-import { dynamicMarks } from "./score-dynamic-marks";
-import { type KeySignature, keySignatureOf } from "./score-measures";
+import { countedBeatLength } from "#web/countedBeatLength.ts";
+import { pianoStaffIds } from "#web/piano-staves.ts";
+import { type Clefs, clefsAt, clefTimeline } from "#web/score-clefs.ts";
+import { dynamicMarks } from "#web/score-dynamic-marks.ts";
+import { type KeySignature, keySignatureOf } from "#web/score-measures.ts";
 import {
   type Articulation,
   articulationsOf,
@@ -23,8 +23,8 @@ import {
   ornamentOf,
   type Spelling,
   spellingOf,
-} from "./score-notation";
-import { tempoChangeMarks } from "./score-tempo-marks";
+} from "#web/score-notation.ts";
+import { tempoChangeMarks } from "#web/score-tempo-marks.ts";
 
 /** OSMD counts octaves from a different origin than MIDI does. */
 const MIDI_OFFSET = 12;

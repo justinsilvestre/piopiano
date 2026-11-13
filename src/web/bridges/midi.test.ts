@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { Device, Incoming, Outgoing } from "../protocol";
-import { createMidiBridge, type MidiBackend, parseNoteEvent } from "./midi";
+import {
+  createMidiBridge,
+  type MidiBackend,
+  parseNoteEvent,
+} from "#web/bridges/midi.ts";
+import type { Device, Incoming, Outgoing } from "#web/protocol.ts";
 
 describe("parseNoteEvent", () => {
   it("reads a note-on with velocity", () => {

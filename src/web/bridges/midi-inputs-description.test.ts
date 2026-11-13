@@ -3,7 +3,7 @@ import {
   describeMidiInputs,
   type InputAttachment,
   type ListedInput,
-} from "./midi-inputs-description";
+} from "#web/bridges/midi-inputs-description.ts";
 
 const handler = () => {};
 

@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { OpenSheetMusicDisplay } from "opensheetmusicdisplay";
 import { describe, expect, it } from "vitest";
-import { extractSteps } from "./score-steps";
+import { extractSteps } from "#web/score-steps.ts";
 
 /**
  * A short piano piece in 3/4 with twelve divisions to the quarter note. It holds, in order:

@@ -3,8 +3,8 @@
  * for the ones that JavaScript's arrays lack or that behave differently there.
  * Wherever Elm compares items for equality, these compare them structurally.
  */
-import { type Comparable, compare } from "./compare.ts";
-import { equals } from "./equals.ts";
+import { type Comparable, compare } from "#core/compare.ts";
+import { equals } from "#core/equals.ts";
 
 export function last<T>(items: readonly T[]): T | undefined {
   return items[items.length - 1];

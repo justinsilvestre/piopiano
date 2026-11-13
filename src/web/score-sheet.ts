@@ -4,8 +4,8 @@ import {
   type GraphicalNote,
   OpenSheetMusicDisplay,
 } from "opensheetmusicdisplay";
-import { extractMeasures } from "./score-measures";
-import { extractSteps, firstStaffIndexOf, midiOf } from "./score-steps";
+import { extractMeasures } from "#web/score-measures.ts";
+import { extractSteps, firstStaffIndexOf, midiOf } from "#web/score-steps.ts";
 
 /** OSMD lays out in its own units; the SVG drawer uses ten pixels per unit before zoom. */
 const PIXELS_PER_UNIT = 10;

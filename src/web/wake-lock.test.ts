@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createScreenKeeper } from "./wake-lock";
+import { createScreenKeeper } from "#web/wake-lock.ts";
 
 /** A stand-in for `navigator.wakeLock` that records which locks are held. */
 function fakeWakeLock() {

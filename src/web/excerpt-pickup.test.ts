@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { dropRestOnlyPickup, filledLength } from "./excerpt-pickup";
+import { dropRestOnlyPickup, filledLength } from "#web/excerpt-pickup.ts";
 
 function measure(body: string): Element {
   return new DOMParser().parseFromString(

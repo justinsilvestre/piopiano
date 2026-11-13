@@ -1,6 +1,6 @@
-import { buildExcerpt } from "../excerpt";
-import type { Bridge, Emit, Outgoing } from "../protocol";
-import { readScore } from "./built-in";
+import { readScore } from "#web/bridges/built-in.ts";
+import { buildExcerpt } from "#web/excerpt.ts";
+import type { Bridge, Emit, Outgoing } from "#web/protocol.ts";
 
 type Request = Extract<Outgoing, { tag: "excerpt/build" }>;
 

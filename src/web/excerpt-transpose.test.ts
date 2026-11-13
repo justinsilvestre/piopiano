@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diatonicSteps, transposePitch } from "./excerpt-transpose";
+import { diatonicSteps, transposePitch } from "#web/excerpt-transpose.ts";
 
 describe("diatonicSteps", () => {
   it("moves up one letter from C major to D major", () => {

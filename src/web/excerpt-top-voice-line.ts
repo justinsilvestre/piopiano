@@ -1,5 +1,5 @@
-import { timeAdvance } from "./excerpt-pickup";
-import type { Placed } from "./excerpt-top-voice";
+import { timeAdvance } from "#web/excerpt-pickup.ts";
+import type { Placed } from "#web/excerpt-top-voice.ts";
 
 const PLACED_IN_TIME = new Set([
   "note",

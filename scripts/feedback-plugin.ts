@@ -7,7 +7,7 @@ import {
   feedbackFileName,
   formatFeedbackReport,
   isFeedbackReport,
-} from "../src/web/feedback-report.ts";
+} from "#web/feedback-report.ts";
 
 /**
  * Has the development server save feedback reports sent from the app as gitignored Markdown files

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { useCommonDivisions } from "./excerpt-divisions";
+import { useCommonDivisions } from "#web/excerpt-divisions.ts";
 
 function partsOf(xml: string): Element[] {
   const root = new DOMParser().parseFromString(

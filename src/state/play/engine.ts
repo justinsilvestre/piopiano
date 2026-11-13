@@ -1,0 +1,390 @@
+/**
+ * The scoring behind Perform mode, where the cursor moves on at a steady tempo whatever the user plays.
+ * Each step is due at a time in seconds from the playback origin, the moment the count-in starts.
+ * A key struck close enough to a step's due time belongs to that step.
+ * When several steps are that close, the key belongs to the nearest one that still awaits that pitch, or else to the nearest one, where it is wrong.
+ * A required note of a step that was not struck by the time the step's window closes is missed.
+ * Steps are identified by their position in the list given to `start`.
+ * It knows nothing about MIDI devices, sound, or the screen.
+ */
+import { range } from "#core/basics.ts";
+import { sortBy } from "#core/compare.ts";
+import * as Dict from "#core/dict.ts";
+import * as SetOps from "#core/set.ts";
+import type { Hand, Hands } from "#state/score/hand.ts";
+import * as Step from "#state/score/step.ts";
+
+/**
+ * The hands being scored and two tolerances in seconds.
+ * `matchWindow` is how far from its due time a key may be struck and still belong to a step.
+ * `timingTolerance` is how far from its due time a correct note may be struck and still count as in time; it should be smaller than `matchWindow`.
+ */
+export type Config = Readonly<{
+  hands: Hands;
+  matchWindow: number;
+  timingTolerance: number;
+}>;
+
+export type Engine = State;
+
+type State = Readonly<{
+  config: Config;
+  slots: readonly Slot[];
+  cursor: number;
+  closedCount: number;
+  wrongCount: number;
+}>;
+
+/**
+ * A step with its due time, the notes it requires, and what was struck within its window.
+ * `played` maps each correct key to how many seconds after the due time it was first struck.
+ */
+type Slot = Readonly<{
+  step: Step.Step;
+  due: number;
+  required: readonly Step.Note[];
+  played: ReadonlyMap<number, number>;
+  wrong: ReadonlySet<number>;
+}>;
+
+/** What a key press amounted to. A wrong key struck outside every step's window has no step. */
+export type Event =
+  | Readonly<{ kind: "Correct"; step: number; midi: number; inTime: boolean }>
+  | Readonly<{ kind: "Wrong"; step: number | undefined; midi: number }>
+  | Readonly<{ kind: "Ignored" }>;
+
+/** The required keys of a step that were never struck. */
+export type Miss = Readonly<{
+  step: number;
+  midis: readonly number[];
+}>;
+
+/** The keys to mark on a step's note heads. Notes are marked missed only once the step's window has closed. */
+export type Marks = Readonly<{
+  correct: readonly number[];
+  wrong: readonly number[];
+  missed: readonly number[];
+}>;
+
+/**
+ * The result of a performance.
+ * `notes` is the share of required notes played with the right pitch, `timing` the share of those that were in time,
+ * and `flow` the share of steps with required notes at which any key at all was struck.
+ * `notes` and `flow` are 1 when there is nothing to count, and `timing` is `undefined` when no note was played with the right pitch.
+ * `stepsPlayed` is the number of steps with required notes at which any key was struck.
+ */
+export type Summary = Readonly<{
+  notes: number;
+  timing: number | undefined;
+  flow: number;
+  wrongCount: number;
+  stepsPlayed: number;
+  hands: Hands;
+  perNote: readonly NoteResult[];
+}>;
+
+export type NoteResult = Readonly<{
+  stepIndex: number;
+  midi: number;
+  hand: Hand;
+  correct: boolean;
+  inTime: boolean;
+}>;
+
+/** Starts scoring the given steps, each paired with its due time in seconds. */
+export function start(
+  config: Config,
+  timedSteps: readonly (readonly [Step.Step, number])[],
+): Engine {
+  return {
+    config,
+    slots: timedSteps.map((timedStep) => slotFor(config.hands, timedStep)),
+    cursor: 0,
+    closedCount: 0,
+    wrongCount: 0,
+  };
+}
+
+/**
+ * Records a key struck at the given time in seconds.
+ * Keys struck before the first step's window opens, during the count-in, are ignored.
+ */
+export function noteOn(
+  seconds: number,
+  midi: number,
+  engine: Engine,
+): readonly [Engine, Event] {
+  const state = engine;
+  if (isFinished(state) || seconds < openingTime(state))
+    return [state, { kind: "Ignored" }];
+  const found = slotForStrike([seconds, midi], state);
+  return found === undefined
+    ? strikeBetweenSteps(seconds, midi, state)
+    : strikeAt(found[0], found[1], [seconds, midi], state);
+}
+
+/**
+ * Records that the cursor has reached the step at the given position,
+ * and closes the windows of earlier steps that end by that step's due time.
+ * Returns the required keys of the newly closed steps that were never struck.
+ * A position past the last step closes every window.
+ */
+export function passed(
+  position: number,
+  engine: Engine,
+): readonly [Engine, readonly Miss[]] {
+  const state = engine;
+  const slot = state.slots[position];
+  const closedCount =
+    slot === undefined
+      ? state.slots.length
+      : Math.max(state.closedCount, countClosedBy(slot.due, state));
+  const misses: Miss[] = [];
+  for (const closed of range(state.closedCount, closedCount - 1)) {
+    const miss = missAt(state, closed);
+    if (miss !== undefined) misses.push(miss);
+  }
+  return [
+    { ...state, cursor: Math.max(state.cursor, position), closedCount },
+    misses,
+  ];
+}
+
+/** Summarizes the performance, counting every note not struck so far as missed. */
+export function finish(engine: Engine): Summary {
+  const state = engine;
+  const perNote = state.slots.flatMap((slot, position) =>
+    noteResultsAt(state.config, [position, slot]),
+  );
+  const correctCount = perNote.filter((result) => result.correct).length;
+  const requiring = state.slots.filter(hasRequiredNotes);
+  const stepsPlayed = requiring.filter(isStruck).length;
+  return {
+    notes: share(correctCount, perNote.length),
+    timing:
+      correctCount === 0
+        ? undefined
+        : share(perNote.filter((result) => result.inTime).length, correctCount),
+    flow: share(stepsPlayed, requiring.length),
+    wrongCount: state.wrongCount,
+    stepsPlayed,
+    hands: state.config.hands,
+    perNote,
+  };
+}
+
+export function marks(position: number, engine: Engine): Marks {
+  const state = engine;
+  const slot = state.slots[position];
+  if (slot === undefined) return { correct: [], wrong: [], missed: [] };
+  return {
+    correct: Dict.keys(slot.played),
+    wrong: SetOps.toList(slot.wrong),
+    missed: position < state.closedCount ? missedMidis(slot) : [],
+  };
+}
+
+export function currentStep(engine: Engine): Step.Step | undefined {
+  return engine.slots[engine.cursor]?.step;
+}
+
+/** Whether every step's window has closed. */
+export function isFinished(engine: Engine): boolean {
+  return engine.closedCount >= engine.slots.length;
+}
+
+function slotFor(
+  hands: Hands,
+  [step, due]: readonly [Step.Step, number],
+): Slot {
+  return {
+    step,
+    due,
+    required: Step.notesFor(hands, step).filter(
+      (note) => !note.tiedFromPrevious,
+    ),
+    played: new Map(),
+    wrong: new Set(),
+  };
+}
+
+function hasRequiredNotes(slot: Slot): boolean {
+  return slot.required.length > 0;
+}
+
+function openingTime(state: State): number {
+  const first = state.slots.find(hasRequiredNotes);
+  return first === undefined ? 1 / 0 : first.due - state.config.matchWindow;
+}
+
+/**
+ * The step a key struck at the given time belongs to, among the steps with required notes whose open window holds that time.
+ * A step that requires the key and has not yet had it played is preferred, so that a correct note played early for a step is not taken as wrong at the step before.
+ * Otherwise the step whose due time is nearest is chosen.
+ */
+function slotForStrike(
+  [seconds, midi]: readonly [number, number],
+  state: State,
+): readonly [number, Slot] | undefined {
+  const openSlots = state.slots
+    .map((slot, position) => [position, slot] as const)
+    .slice(state.closedCount)
+    .filter(
+      ([, slot]) =>
+        hasRequiredNotes(slot) &&
+        Math.abs(seconds - slot.due) <= state.config.matchWindow,
+    );
+
+  const awaitsKey = ([, slot]: readonly [number, Slot]) =>
+    slot.required.some((note) => note.midi === midi) && !slot.played.has(midi);
+
+  return (
+    nearestTo(seconds, openSlots.filter(awaitsKey)) ??
+    nearestTo(seconds, openSlots)
+  );
+}
+
+function nearestTo(
+  seconds: number,
+  slots: readonly (readonly [number, Slot])[],
+): readonly [number, Slot] | undefined {
+  return sortBy(([, slot]) => Math.abs(seconds - slot.due), slots)[0];
+}
+
+function strikeAt(
+  position: number,
+  slot: Slot,
+  [seconds, midi]: readonly [number, number],
+  state: State,
+): readonly [Engine, Event] {
+  if (slot.required.some((note) => note.midi === midi)) {
+    if (slot.played.has(midi)) return [state, { kind: "Ignored" }];
+    return [
+      setSlot(
+        position,
+        { ...slot, played: Dict.insert(midi, seconds - slot.due, slot.played) },
+        state,
+      ),
+      {
+        kind: "Correct",
+        step: position,
+        midi,
+        inTime: Math.abs(seconds - slot.due) <= state.config.timingTolerance,
+      },
+    ];
+  }
+  if (slot.wrong.has(midi) || isSoundingAt(position, midi, state))
+    return [state, { kind: "Ignored" }];
+  return [
+    setSlot(
+      position,
+      { ...slot, wrong: SetOps.insert(midi, slot.wrong) },
+      { ...state, wrongCount: state.wrongCount + 1 },
+    ),
+    { kind: "Wrong", step: position, midi },
+  ];
+}
+
+function strikeBetweenSteps(
+  seconds: number,
+  midi: number,
+  state: State,
+): readonly [Engine, Event] {
+  let latestDuePosition: number | undefined;
+  for (const [position, slot] of state.slots.entries())
+    if (slot.due <= seconds) latestDuePosition = position;
+  if (
+    latestDuePosition !== undefined &&
+    isSoundingAt(latestDuePosition, midi, state)
+  )
+    return [state, { kind: "Ignored" }];
+  return [
+    { ...state, wrongCount: state.wrongCount + 1 },
+    { kind: "Wrong", step: undefined, midi },
+  ];
+}
+
+/**
+ * Whether a key belongs to a note of the chosen hands that began before the step at the given position
+ * and still sounds there, such as a tied or held note.
+ */
+function isSoundingAt(position: number, midi: number, state: State): boolean {
+  const current = state.slots[position];
+  if (current === undefined) return false;
+
+  // An earlier step in performance order can lie later in the score after a repeat,
+  // so the note must also begin before the current step in score time.
+  const lastsIntoCurrent = (step: Step.Step, note: Step.Note) =>
+    note.midi === midi &&
+    step.timestamp < current.step.timestamp &&
+    step.timestamp + note.durationWholeNotes > current.step.timestamp + 1.0e-6;
+
+  const isTiedHere = (note: Step.Note) =>
+    note.midi === midi && note.tiedFromPrevious;
+
+  return (
+    Step.notesFor(state.config.hands, current.step).some(isTiedHere) ||
+    state.slots
+      .slice(0, position)
+      .some((slot) =>
+        Step.notesFor(state.config.hands, slot.step).some((note) =>
+          lastsIntoCurrent(slot.step, note),
+        ),
+      )
+  );
+}
+
+function setSlot(position: number, slot: Slot, state: State): State {
+  const slots = [...state.slots];
+  if (position >= 0 && position < slots.length) slots[position] = slot;
+  return { ...state, slots };
+}
+
+/**
+ * The number of steps whose windows have closed by the given time.
+ * Steps are in order of due time, so these are the leading steps.
+ */
+function countClosedBy(seconds: number, state: State): number {
+  return state.slots.filter(
+    (slot) => slot.due + state.config.matchWindow <= seconds,
+  ).length;
+}
+
+function missAt(state: State, position: number): Miss | undefined {
+  const slot = state.slots[position];
+  if (slot === undefined) return undefined;
+  const midis = missedMidis(slot);
+  return midis.length > 0 ? { step: position, midis } : undefined;
+}
+
+function missedMidis(slot: Slot): number[] {
+  return slot.required
+    .map((note) => note.midi)
+    .filter((midi) => !slot.played.has(midi));
+}
+
+function noteResultsAt(
+  config: Config,
+  [position, slot]: readonly [number, Slot],
+): NoteResult[] {
+  const resultFor = (note: Step.Note): NoteResult => {
+    const offset = slot.played.get(note.midi);
+    return {
+      stepIndex: position,
+      midi: note.midi,
+      hand: note.hand,
+      correct: slot.played.has(note.midi),
+      inTime:
+        offset !== undefined && Math.abs(offset) <= config.timingTolerance,
+    };
+  };
+  return slot.required.map(resultFor);
+}
+
+function isStruck(slot: Slot): boolean {
+  return !(slot.played.size === 0 && slot.wrong.size === 0);
+}
+
+function share(count: number, total: number): number {
+  return total === 0 ? 1 : count / total;
+}

@@ -2,8 +2,8 @@
 import { readFileSync } from "node:fs";
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import type { Incoming, Outgoing } from "../protocol";
-import { createBuiltInBridge, readScore } from "./built-in";
+import { createBuiltInBridge, readScore } from "#web/bridges/built-in.ts";
+import type { Incoming, Outgoing } from "#web/protocol.ts";
 
 const score = `<?xml version="1.0"?><score-partwise version="4.0"><part-list/></score-partwise>`;
 

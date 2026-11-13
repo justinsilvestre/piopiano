@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { quartersPerMinute, replaceTempos } from "./excerpt-tempo";
+import { quartersPerMinute, replaceTempos } from "#web/excerpt-tempo.ts";
 
 function element(xml: string): Element {
   return new DOMParser().parseFromString(xml, "application/xml")

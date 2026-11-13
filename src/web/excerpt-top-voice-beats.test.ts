@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { beatOf } from "./excerpt-top-voice-beats";
+import { beatOf } from "#web/excerpt-top-voice-beats.ts";
 
 function measureIn(beats: number, beatType: number): Element {
   return new DOMParser().parseFromString(

@@ -2,7 +2,7 @@ import {
   type AttributesInEffect,
   measureLength,
   writeAttributesInEffect,
-} from "./excerpt-attributes";
+} from "#web/excerpt-attributes.ts";
 
 /**
  * Marks a measure as a pickup (an incomplete measure before the first full one) when its notes fill less than its time signature,

@@ -1,4 +1,4 @@
-import type { Click } from "../protocol";
+import type { Click } from "#web/protocol.ts";
 
 /** A steady beat on the audio clock, starting at `origin` seconds. */
 export type SteadyBeat = {

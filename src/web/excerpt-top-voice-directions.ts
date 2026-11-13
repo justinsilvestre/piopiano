@@ -1,4 +1,4 @@
-import { staffOf } from "./excerpt-pitch";
+import { staffOf } from "#web/excerpt-pitch.ts";
 
 const UPPER_STAFF = 1;
 

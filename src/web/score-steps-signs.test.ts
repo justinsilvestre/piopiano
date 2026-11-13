@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { OpenSheetMusicDisplay } from "opensheetmusicdisplay";
 import { describe, expect, it } from "vitest";
-import { extractSteps } from "./score-steps";
+import { extractSteps } from "#web/score-steps.ts";
 
 /**
  * Two measures of 4/4 in the right hand. Measure 1 has C5 and D5 quarter notes under an 8va sign,

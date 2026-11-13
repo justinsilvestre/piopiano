@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { removeOrnaments } from "./excerpt-ornaments";
+import { removeOrnaments } from "#web/excerpt-ornaments.ts";
 
 function measure(body: string): Element {
   return new DOMParser().parseFromString(

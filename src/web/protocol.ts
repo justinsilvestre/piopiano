@@ -7,9 +7,9 @@ export type Flags = {
   isDev: boolean;
 };
 
-import type { Adaptation } from "./excerpt";
-import type { WrittenMeasure } from "./score-measures";
-import type { Step } from "./score-steps";
+import type { Adaptation } from "#web/excerpt.ts";
+import type { WrittenMeasure } from "#web/score-measures.ts";
+import type { Step } from "#web/score-steps.ts";
 
 export type StoreName =
   | "pieces"

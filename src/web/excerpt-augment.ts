@@ -1,5 +1,5 @@
-import { divisionsIn } from "./excerpt-top-voice";
-import { beamVoicesByBeat, beatOf } from "./excerpt-top-voice-beats";
+import { divisionsIn } from "#web/excerpt-top-voice.ts";
+import { beamVoicesByBeat, beatOf } from "#web/excerpt-top-voice-beats.ts";
 
 const DOUBLED_TYPES: Record<string, string> = {
   "64th": "32nd",

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { removeOddHairpins } from "./excerpt-hairpins";
+import { removeOddHairpins } from "#web/excerpt-hairpins.ts";
 
 /** Parses measure bodies into the measures of one part, removes their odd hairpins, and lists the wedges left. */
 function wedgesLeft(...bodies: string[]): string[] {

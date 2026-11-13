@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { simplifyDynamics } from "./excerpt-dynamics";
+import { simplifyDynamics } from "#web/excerpt-dynamics.ts";
 
 /** Parses measure bodies into the measures of one part and simplifies their dynamics. */
 function simplified(...bodies: string[]): Element[] {

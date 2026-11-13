@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { keepOneHand } from "./excerpt-hands";
+import { keepOneHand } from "#web/excerpt-hands.ts";
 
 function measure(body: string): Element {
   return new DOMParser().parseFromString(

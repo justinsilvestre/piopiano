@@ -4,7 +4,7 @@ import {
   feedbackFileName,
   formatFeedbackReport,
   isFeedbackReport,
-} from "./feedback-report";
+} from "#web/feedback-report.ts";
 
 function report(overrides: Partial<FeedbackReport> = {}): FeedbackReport {
   return {

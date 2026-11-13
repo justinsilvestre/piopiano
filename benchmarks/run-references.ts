@@ -8,7 +8,7 @@
  * `reference-scores/phrases/`. Missing scores are left out. The script fails if a measure falls short of the
  * soundness criteria, and writes each piece's results to `test-results/reference-benchmarks.json`.
  *
- * The scores are read by the app's own extraction under jsdom, and analysed by a headless Elm program built from the
+ * The scores are read by the app's own extraction under jsdom, and analysed on worker threads that run the
  * app's own modules. Each score's extracted steps are cached next to it, and read again only when the score or the
  * extraction code changes.
  */
@@ -16,7 +16,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { buildExtractionBundle } from "../scripts/extraction-bundle.ts";
 import { openExtractionCache } from "../scripts/extraction-cache.ts";
-import { startElmWorkers, withScratch } from "../scripts/headless-app.ts";
+import { startAppThreads, withScratch } from "../scripts/headless-app.ts";
 import { hashFile } from "../scripts/stamped-files.ts";
 import keyReferences from "./key-reference.json" with { type: "json" };
 import { keyShares, precision, recall } from "./reference-scoring.ts";
@@ -45,7 +45,7 @@ async function main(scratch: string) {
     cacheFolder,
     await buildExtractionBundle(scratch),
   );
-  const workers = await startElmWorkers<Findings>("ReferenceWorker", scratch);
+  const workers = startAppThreads<Findings>("reference-thread.ts");
   const analyse = async (piece: Piece) =>
     workers.ask(
       await extractions.extracted(piece.name, piece.file, hashFile(piece.file)),

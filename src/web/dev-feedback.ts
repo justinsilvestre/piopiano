@@ -1,5 +1,5 @@
-import type { DiagnosticsLog } from "./diagnostics-log";
-import { FEEDBACK_PATH, type FeedbackReport } from "./feedback-report";
+import type { DiagnosticsLog } from "#web/diagnostics-log.ts";
+import { FEEDBACK_PATH, type FeedbackReport } from "#web/feedback-report.ts";
 
 type TakeSnapshots = () => FeedbackReport["snapshots"];
 

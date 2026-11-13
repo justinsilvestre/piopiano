@@ -1,9 +1,15 @@
-import type { Bridge, Device, Emit, MidiState, Outgoing } from "../protocol";
-import { epochMs } from "./clocks";
+import { epochMs } from "#web/bridges/clocks.ts";
 import {
   describeMidiInputs,
   type InputAttachment,
-} from "./midi-inputs-description";
+} from "#web/bridges/midi-inputs-description.ts";
+import type {
+  Bridge,
+  Device,
+  Emit,
+  MidiState,
+  Outgoing,
+} from "#web/protocol.ts";
 
 /**
  * What the app needs from a MIDI system. The browser implementation below uses the Web MIDI API;

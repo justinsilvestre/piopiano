@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { metronomeClicks } from "./metronome-clicks";
+import { metronomeClicks } from "#web/bridges/metronome-clicks.ts";
 
 const waltz = { origin: 10, beatSeconds: 0.5, beatsPerMeasure: 3 };
 

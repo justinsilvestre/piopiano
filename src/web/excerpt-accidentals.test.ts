@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { removeRedundantAccidentals } from "./excerpt-accidentals";
+import { removeRedundantAccidentals } from "#web/excerpt-accidentals.ts";
 
 const inC = "<attributes><key><fifths>0</fifths></key></attributes>";
 const inF = "<attributes><key><fifths>-1</fifths></key></attributes>";

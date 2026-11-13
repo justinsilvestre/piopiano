@@ -1,7 +1,7 @@
-import { timeAdvance } from "./excerpt-pickup";
-import { staffOf } from "./excerpt-pitch";
-import type { Placed } from "./excerpt-top-voice";
-import { beamCount, beamTogether } from "./excerpt-top-voice-marks";
+import { timeAdvance } from "#web/excerpt-pickup.ts";
+import { staffOf } from "#web/excerpt-pitch.ts";
+import type { Placed } from "#web/excerpt-top-voice.ts";
+import { beamCount, beamTogether } from "#web/excerpt-top-voice-marks.ts";
 
 const TOLERANCE = 1e-6;
 

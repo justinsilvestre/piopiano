@@ -9,10 +9,11 @@ import { JSDOM } from "jsdom";
 
 installDom();
 const folder: string = workerData.folder;
-const { extractFromXml }: typeof import("../src/web/score-extraction.ts") =
+const { extractFromXml }: typeof import("#web/score-extraction.ts") =
   await import(path.join(folder, "extraction.js"));
-const { unpackMxl }: typeof import("../src/web/bridges/files.ts") =
-  await import(path.join(folder, "files.js"));
+const { unpackMxl }: typeof import("#web/bridges/files.ts") = await import(
+  path.join(folder, "files.js")
+);
 
 // Scores are read one at a time, since they share the window, and answered in the order they were asked for.
 let queue = Promise.resolve();

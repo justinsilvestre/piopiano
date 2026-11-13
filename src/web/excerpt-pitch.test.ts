@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { midiOf, readPitch, writePitch } from "./excerpt-pitch";
+import { midiOf, readPitch, writePitch } from "#web/excerpt-pitch.ts";
 
 function note(body: string): Element {
   return new DOMParser().parseFromString(

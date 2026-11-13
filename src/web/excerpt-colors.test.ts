@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { removeColors } from "./excerpt-colors";
+import { removeColors } from "#web/excerpt-colors.ts";
 
 function measureOf(body: string): Element {
   const doc = new DOMParser().parseFromString(

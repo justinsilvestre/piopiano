@@ -1,0 +1,96 @@
+import * as D from "#core/decode.ts";
+import { ok } from "#core/result.ts";
+import * as Attempt from "#state/progress/attempt.ts";
+
+function attempt(
+  mode: Attempt.Mode,
+  timing: number | undefined,
+): Attempt.Attempt {
+  return {
+    id: "a",
+    pieceId: "p",
+    sectionId: "s",
+    mode,
+    hands: "RightOnly",
+    tempoPercent: 80,
+    accuracy: 0.9,
+    timing,
+    wrongNotes: 2,
+    stepsPlayed: 12,
+    startedAt: 99,
+    durationMs: 12000,
+  };
+}
+
+/** An attempt in which no note was played correctly. */
+function unplayed(
+  mode: Attempt.Mode,
+  timing: number | undefined,
+): Attempt.Attempt {
+  return { ...attempt(mode, timing), accuracy: 0 };
+}
+
+function roundTrip(value: Attempt.Attempt) {
+  return D.decodeValue(Attempt.decoder, Attempt.encode(value));
+}
+
+describe("Progress.Attempt", () => {
+  describe("when encoded and decoded", () => {
+    it("returns the same practice attempt", () => {
+      expect(roundTrip(attempt("LearnMode", undefined))).toEqual(
+        ok(attempt("LearnMode", undefined)),
+      );
+    });
+
+    it("returns the same play attempt with its timing", () => {
+      expect(roundTrip(attempt("PerformMode", 0.75))).toEqual(
+        ok(attempt("PerformMode", 0.75)),
+      );
+    });
+  });
+
+  describe("when encoded without timing", () => {
+    it("leaves the timing field out", () => {
+      expect(
+        D.decodeValue(
+          D.maybe(D.field("timing", D.value)),
+          Attempt.encode(attempt("LearnMode", undefined)),
+        ),
+      ).toEqual(ok(undefined));
+    });
+  });
+
+  describe("when decoding a record written before timing was recorded", () => {
+    it("has no timing", () => {
+      expect(
+        D.decodeValue(
+          D.map((decoded) => decoded.timing, Attempt.decoder),
+          {
+            id: "a",
+            pieceId: "p",
+            sectionId: "s",
+            mode: "practice",
+            hands: "both",
+            tempoPercent: 100,
+            accuracy: 1,
+            wrongNotes: 0,
+            stepsPlayed: 3,
+            startedAt: 0,
+            durationMs: 10,
+          },
+        ),
+      ).toEqual(ok(undefined));
+    });
+  });
+
+  describe("when decoding a play record that scored timing although no note was correct", () => {
+    it("has no timing", () => {
+      expect(
+        D.decodeValue(
+          D.map((decoded) => decoded.timing, Attempt.decoder),
+          Attempt.encode(unplayed("PerformMode", 1)),
+        ),
+      ).toEqual(ok(undefined));
+    });
+  });
+});

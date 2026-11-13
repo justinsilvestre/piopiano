@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { keepTopVoice } from "./excerpt-top-voice";
+import { keepTopVoice } from "#web/excerpt-top-voice.ts";
 
 function measure(body: string): Element {
   return new DOMParser().parseFromString(

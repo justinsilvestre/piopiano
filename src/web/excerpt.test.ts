@@ -3,7 +3,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { OpenSheetMusicDisplay } from "opensheetmusicdisplay";
 import { describe, expect, it } from "vitest";
-import { type Adaptation, buildExcerpt, withDeclaration } from "./excerpt";
+import {
+  type Adaptation,
+  buildExcerpt,
+  withDeclaration,
+} from "#web/excerpt.ts";
 
 function fixture(name: string): string {
   return readFileSync(

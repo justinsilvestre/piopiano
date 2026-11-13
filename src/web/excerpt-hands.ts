@@ -1,5 +1,5 @@
-import { timeAdvance } from "./excerpt-pickup";
-import { readPitch, staffOf, writePitch } from "./excerpt-pitch";
+import { timeAdvance } from "#web/excerpt-pickup.ts";
+import { readPitch, staffOf, writePitch } from "#web/excerpt-pitch.ts";
 
 type Hand = "right" | "left";
 

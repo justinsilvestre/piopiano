@@ -1,5 +1,5 @@
-import { timeAdvance } from "./excerpt-pickup";
-import { staffOf } from "./excerpt-pitch";
+import { timeAdvance } from "#web/excerpt-pickup.ts";
+import { staffOf } from "#web/excerpt-pitch.ts";
 
 /** A moment in an excerpt: a measure's place among the excerpt's measures, and divisions from that measure's start. */
 type Moment = { measure: number; position: number };

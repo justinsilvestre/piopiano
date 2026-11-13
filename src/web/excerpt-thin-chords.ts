@@ -1,4 +1,4 @@
-import { midiOf, readPitch, staffOf } from "./excerpt-pitch";
+import { midiOf, readPitch, staffOf } from "#web/excerpt-pitch.ts";
 
 /** Reduces every chord to its lowest and highest notes on each staff, so that the melody on top and the bass below remain. */
 export function thinChords(measures: Element[]) {

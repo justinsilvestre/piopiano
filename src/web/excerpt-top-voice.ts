@@ -1,15 +1,19 @@
-import { filledLength } from "./excerpt-pickup";
-import { midiOf, readPitch, staffOf } from "./excerpt-pitch";
-import { beamByBeat, beatOf, placedNotes } from "./excerpt-top-voice-beats";
-import { takeChordMarks } from "./excerpt-top-voice-chord-marks";
-import { removeDroppedVoiceDirections } from "./excerpt-top-voice-directions";
-import { rebuildLine } from "./excerpt-top-voice-line";
+import { filledLength } from "#web/excerpt-pickup.ts";
+import { midiOf, readPitch, staffOf } from "#web/excerpt-pitch.ts";
+import {
+  beamByBeat,
+  beatOf,
+  placedNotes,
+} from "#web/excerpt-top-voice-beats.ts";
+import { takeChordMarks } from "#web/excerpt-top-voice-chord-marks.ts";
+import { removeDroppedVoiceDirections } from "#web/excerpt-top-voice-directions.ts";
+import { rebuildLine } from "#web/excerpt-top-voice-line.ts";
 import {
   type BeamGroups,
   beamGroups,
   removeUnmatchedSlurs,
   repairBeams,
-} from "./excerpt-top-voice-marks";
+} from "#web/excerpt-top-voice-marks.ts";
 
 const UPPER_STAFF = 1;
 const TOLERANCE = 1e-6;

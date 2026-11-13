@@ -1,6 +1,6 @@
-import type { Bridge, Emit, Outgoing } from "../protocol";
-import { extractFromXml } from "../score-extraction";
-import { readScore } from "./built-in";
+import { readScore } from "#web/bridges/built-in.ts";
+import type { Bridge, Emit, Outgoing } from "#web/protocol.ts";
+import { extractFromXml } from "#web/score-extraction.ts";
 
 type Request = Extract<Outgoing, { tag: "score/extract" }>;
 

@@ -1,0 +1,511 @@
+import { chord, lasting, note, rest, step, tied } from "#state/fixtures.ts";
+import * as Engine from "#state/practice/engine.ts";
+import type { Step } from "#state/score/step.ts";
+
+const untimed = { kind: "Untimed" } as const satisfies Engine.Timing;
+
+function at(millis: number) {
+  return { kind: "Timed", value: millis } as const satisfies Engine.Timing;
+}
+
+/** The engine after the key is struck. */
+function pressed(
+  timing: Engine.Timing,
+  midi: number,
+  engine: Engine.Engine,
+): Engine.Engine {
+  return Engine.noteOn(timing, midi, engine)[0];
+}
+
+/** What striking the key amounted to. */
+function eventOf(
+  timing: Engine.Timing,
+  midi: number,
+  engine: Engine.Engine,
+): Engine.Event {
+  return Engine.noteOn(timing, midi, engine)[1];
+}
+
+const twoSteps: readonly Step[] = [
+  step(0, 0, [note("RightHand", 60), note("LeftHand", 48)]),
+  step(1, 0.25, [note("RightHand", 62)]),
+];
+
+/** One step with a right-hand chord. */
+const handChord: readonly Step[] = [step(0, 0, chord("RightHand", [60, 64]))];
+
+/** A right-hand half note held over a second left-hand quarter note. */
+const heldOver: readonly Step[] = [
+  step(0, 0, [lasting(0.5, "RightHand", 60), note("LeftHand", 48)]),
+  step(1, 0.25, [note("LeftHand", 50)]),
+];
+
+/** The engine waiting at the second step of `heldOver`, the right hand's note still sounding. */
+function atHeldOverSecondStep(): Engine.Engine {
+  return pressed(
+    untimed,
+    48,
+    pressed(untimed, 60, Engine.start("Both", heldOver)),
+  );
+}
+
+describe("Practice.Engine", () => {
+  describe("when started", () => {
+    it("waits at the first step for the chosen hands' keys", () => {
+      expect(Engine.pendingMidis(Engine.start("Both", twoSteps))).toEqual([
+        48, 60,
+      ]);
+    });
+
+    it("skips leading rests", () => {
+      const engine = Engine.start("Both", [
+        rest(0, 0),
+        step(1, 0.25, [note("RightHand", 60)]),
+      ]);
+      expect(Engine.currentStep(engine)?.index).toEqual(1);
+    });
+
+    it("skips steps that only hold tied notes", () => {
+      const engine = Engine.start("Both", [
+        step(0, 0, [tied("RightHand", 60)]),
+        step(1, 0.5, [note("RightHand", 62)]),
+      ]);
+      expect(Engine.pendingMidis(engine)).toEqual([62]);
+    });
+
+    it("is finished at once when no step requires a key", () => {
+      expect(Engine.isFinished(Engine.start("Both", [rest(0, 0)]))).toEqual(
+        true,
+      );
+    });
+
+    it("has no accuracy yet", () => {
+      expect(Engine.accuracy(Engine.start("Both", twoSteps))).toEqual(
+        undefined,
+      );
+    });
+  });
+
+  describe("when the right key is played", () => {
+    it("advances to the next step", () => {
+      expect(eventOf(untimed, 60, Engine.start("RightOnly", twoSteps))).toEqual(
+        {
+          kind: "Advanced",
+          from: 0,
+          to: 1,
+          passed: twoSteps.slice(0, 1),
+        },
+      );
+    });
+
+    it("finishes after the last step", () => {
+      const engine = pressed(untimed, 60, Engine.start("RightOnly", twoSteps));
+      expect(eventOf(untimed, 62, engine)).toEqual({
+        kind: "Finished",
+        accuracy: 1,
+        wrongCount: 0,
+        stepsCompleted: 2,
+        hands: "RightOnly",
+      });
+    });
+
+    it("reports a chord in progress until every key is down", () => {
+      expect(eventOf(untimed, 60, Engine.start("Both", twoSteps))).toEqual({
+        kind: "ChordInProgress",
+      });
+    });
+
+    it("completes a chord regardless of key order", () => {
+      const engine = pressed(untimed, 48, Engine.start("Both", twoSteps));
+      expect(eventOf(untimed, 60, engine)).toEqual({
+        kind: "Advanced",
+        from: 0,
+        to: 1,
+        passed: twoSteps.slice(0, 1),
+      });
+    });
+
+    it("passes over intervening rests in one advance", () => {
+      const engine = Engine.start("Both", [
+        step(0, 0, chord("RightHand", [60])),
+        rest(1, 0.25),
+        rest(2, 0.5),
+        step(3, 0.75, chord("RightHand", [62])),
+      ]);
+      expect(eventOf(untimed, 60, engine)).toEqual({
+        kind: "Advanced",
+        from: 0,
+        to: 3,
+        passed: [
+          step(0, 0, chord("RightHand", [60])),
+          rest(1, 0.25),
+          rest(2, 0.5),
+        ],
+      });
+    });
+  });
+
+  describe("when a wrong key is played", () => {
+    it("reports the wrong note", () => {
+      expect(eventOf(untimed, 61, Engine.start("Both", twoSteps))).toEqual({
+        kind: "WrongNote",
+        value: 61,
+      });
+    });
+
+    it("does not advance", () => {
+      const engine = pressed(untimed, 61, Engine.start("Both", twoSteps));
+      expect(Engine.pendingMidis(engine)).toEqual([48, 60]);
+    });
+
+    it("lowers the accuracy", () => {
+      const engine = pressed(
+        untimed,
+        60,
+        pressed(untimed, 61, Engine.start("RightOnly", twoSteps)),
+      );
+      expect(Engine.accuracy(engine)).toEqual(0.5);
+    });
+
+    it("ignores a repeated correct key within a chord", () => {
+      const engine = pressed(untimed, 60, Engine.start("Both", twoSteps));
+      expect(eventOf(untimed, 60, engine)).toEqual({ kind: "ChordInProgress" });
+    });
+  });
+
+  describe("when chord keys are timed", () => {
+    const finishedChord = {
+      kind: "Finished",
+      accuracy: 1,
+      wrongCount: 0,
+      stepsCompleted: 1,
+      hands: "RightOnly",
+    };
+
+    it("completes a chord whose keys arrive close together", () => {
+      const engine = pressed(at(0), 60, Engine.start("RightOnly", handChord));
+      expect(eventOf(at(150), 64, engine)).toEqual(finishedChord);
+    });
+
+    it("completes a chord whose first key is held however long before the rest", () => {
+      const engine = pressed(at(0), 60, Engine.start("RightOnly", handChord));
+      expect(eventOf(at(5000), 64, engine)).toEqual(finishedChord);
+    });
+
+    it("completes a chord whose first key was let go just before the rest", () => {
+      const engine = Engine.noteOff(
+        at(50),
+        60,
+        pressed(at(0), 60, Engine.start("RightOnly", handChord)),
+      );
+      expect(eventOf(at(200), 64, engine)).toEqual(finishedChord);
+    });
+
+    it("does not complete a chord whose first key was let go long before the rest", () => {
+      const engine = Engine.noteOff(
+        at(50),
+        60,
+        pressed(at(0), 60, Engine.start("RightOnly", handChord)),
+      );
+      expect(eventOf(at(500), 64, engine)).toEqual({
+        kind: "ChordInProgress",
+      });
+    });
+
+    it("waits again for a key let go too long before the rest", () => {
+      const engine = Engine.noteOff(
+        at(50),
+        60,
+        pressed(at(0), 60, Engine.start("RightOnly", handChord)),
+      );
+      expect(Engine.pendingMidis(pressed(at(500), 64, engine))).toEqual([60]);
+    });
+
+    it("keeps a held key however long ago it was struck", () => {
+      const engine = pressed(at(0), 60, Engine.start("RightOnly", handChord));
+      expect(Engine.playedMidis(Engine.expire(5000, engine))).toEqual([60]);
+    });
+
+    it("forgets a key once the window has passed after it was let go", () => {
+      const engine = Engine.noteOff(
+        at(50),
+        60,
+        pressed(at(0), 60, Engine.start("RightOnly", handChord)),
+      );
+      expect(Engine.playedMidis(Engine.expire(500, engine))).toEqual([]);
+    });
+
+    it("keeps a key let go within the window", () => {
+      const engine = Engine.noteOff(
+        at(400),
+        60,
+        pressed(at(0), 60, Engine.start("RightOnly", handChord)),
+      );
+      expect(Engine.playedMidis(Engine.expire(500, engine))).toEqual([60]);
+    });
+
+    it("keeps untimed keys however long ago they were played", () => {
+      const engine = pressed(untimed, 60, Engine.start("RightOnly", handChord));
+      expect(Engine.playedMidis(Engine.expire(500, engine))).toEqual([60]);
+    });
+
+    it("keeps untimed keys after they are let go", () => {
+      const engine = Engine.noteOff(
+        at(0),
+        60,
+        pressed(untimed, 60, Engine.start("RightOnly", handChord)),
+      );
+      expect(Engine.playedMidis(Engine.expire(500, engine))).toEqual([60]);
+    });
+
+    it("requires the notes of both hands at a step to be played together", () => {
+      const engine = Engine.noteOff(
+        at(50),
+        60,
+        pressed(at(0), 60, Engine.start("Both", twoSteps)),
+      );
+      expect(eventOf(at(500), 48, engine)).toEqual({ kind: "ChordInProgress" });
+    });
+
+    it("counts a replayed chord key as correct only once", () => {
+      const letGo = Engine.noteOff(
+        at(50),
+        60,
+        pressed(
+          at(0),
+          60,
+          pressed(untimed, 61, Engine.start("RightOnly", handChord)),
+        ),
+      );
+      const engine = pressed(at(500), 64, letGo);
+      expect(eventOf(at(550), 60, engine)).toEqual({
+        kind: "Finished",
+        accuracy: 2 / 3,
+        wrongCount: 1,
+        stepsCompleted: 1,
+        hands: "RightOnly",
+      });
+    });
+  });
+
+  describe("when the user struggles with a step", () => {
+    /** The engine after two wrong notes near the left hand's key. */
+    function strugglingLeft(): Engine.Engine {
+      return pressed(
+        untimed,
+        46,
+        pressed(untimed, 47, Engine.start("Both", twoSteps)),
+      );
+    }
+
+    it("offers no hint after a single wrong note", () => {
+      const engine = pressed(untimed, 61, Engine.start("Both", twoSteps));
+      expect(Engine.hints([], engine)).toEqual([]);
+    });
+
+    it("offers a hint for the hand whose keys the wrong notes were nearest", () => {
+      expect(Engine.hints([], strugglingLeft())).toEqual([
+        { hand: "LeftHand", midis: [48], held: [] },
+      ]);
+    });
+
+    it("shows the keys held near that hand on its hint", () => {
+      expect(
+        Engine.hints([46], strugglingLeft()).map((hint) => hint.held),
+      ).toEqual([[46]]);
+    });
+
+    it("leaves the keys held for the other hand off a hand's hint", () => {
+      expect(Engine.hints([60, 46], strugglingLeft())).toEqual([
+        { hand: "LeftHand", midis: [48], held: [46] },
+      ]);
+    });
+
+    it("shows a held key only on the hint of the hand it lies nearest to", () => {
+      let engine = Engine.start("Both", [
+        step(0, 0, [
+          ...chord("LeftHand", [55, 60, 62]),
+          ...chord("RightHand", [65, 74]),
+        ]),
+      ]);
+      for (const midi of [66, 64, 59, 58])
+        engine = pressed(untimed, midi, engine);
+      expect(
+        Engine.hints([59], engine).map((hint) => [hint.hand, hint.held]),
+      ).toEqual([
+        ["RightHand", []],
+        ["LeftHand", [59]],
+      ]);
+    });
+
+    it("offers a hint for each hand that struggles", () => {
+      const engine = pressed(
+        untimed,
+        63,
+        pressed(untimed, 61, strugglingLeft()),
+      );
+      expect(Engine.hints([], engine).map((hint) => hint.hand)).toEqual([
+        "RightHand",
+        "LeftHand",
+      ]);
+    });
+
+    it("does not combine wrong notes near different hands", () => {
+      const engine = pressed(
+        untimed,
+        61,
+        pressed(untimed, 47, Engine.start("Both", twoSteps)),
+      );
+      expect(Engine.hints([], engine)).toEqual([]);
+    });
+
+    it("keeps a hand's hint hidden while that hand holds its keys", () => {
+      const engine = Engine.expire(5000, pressed(at(0), 48, strugglingLeft()));
+      expect(Engine.hints([], engine)).toEqual([]);
+    });
+
+    it("shows a hand's hint again after that hand's keys were let go too long ago", () => {
+      const engine = Engine.expire(
+        500,
+        Engine.noteOff(at(50), 48, pressed(at(0), 48, strugglingLeft())),
+      );
+      expect(Engine.hints([], engine).map((hint) => hint.hand)).toEqual([
+        "LeftHand",
+      ]);
+    });
+
+    it("drops the hints once the wrong notes are forgotten", () => {
+      const engine = Engine.forgetWrongNotes(
+        pressed(
+          untimed,
+          63,
+          pressed(untimed, 61, Engine.start("Both", twoSteps)),
+        ),
+      );
+      expect(Engine.hints([], engine)).toEqual([]);
+    });
+
+    it("needs as many wrong notes as before to offer a hint again after forgetting", () => {
+      const forgotten = Engine.forgetWrongNotes(
+        pressed(
+          untimed,
+          63,
+          pressed(untimed, 61, Engine.start("Both", twoSteps)),
+        ),
+      );
+      expect(Engine.hints([], pressed(untimed, 61, forgotten))).toEqual([]);
+    });
+
+    it("keeps counting forgotten wrong notes against the accuracy", () => {
+      const engine = pressed(
+        untimed,
+        60,
+        Engine.forgetWrongNotes(
+          pressed(untimed, 61, Engine.start("RightOnly", twoSteps)),
+        ),
+      );
+      expect(Engine.accuracy(engine)).toEqual(0.5);
+    });
+
+    it("drops a hand's hint once that hand has played its keys", () => {
+      const engine = pressed(untimed, 48, strugglingLeft());
+      expect(Engine.hints([], engine)).toEqual([]);
+    });
+  });
+
+  describe("when a note from an earlier step is still sounding", () => {
+    it("does not count a note from later in the score, reached again after a repeat", () => {
+      const engine = Engine.noteOn(
+        untimed,
+        64,
+        Engine.jumpTo(
+          2,
+          Engine.start("Both", [
+            step(0, 0, [note("RightHand", 60)]),
+            step(1, 0.25, [lasting(1, "RightHand", 64)]),
+            step(2, 0, [note("LeftHand", 48)]),
+          ]),
+        ),
+      );
+      expect(engine[1]).toEqual({ kind: "WrongNote", value: 64 });
+    });
+
+    it("ignores that key being struck again", () => {
+      expect(eventOf(untimed, 60, atHeldOverSecondStep())).toEqual({
+        kind: "Ignored",
+      });
+    });
+
+    it("does not count striking it again against the accuracy", () => {
+      expect(
+        Engine.accuracy(pressed(untimed, 60, atHeldOverSecondStep())),
+      ).toEqual(1);
+    });
+
+    it("leaves that key off the hints", () => {
+      const engine = pressed(
+        untimed,
+        47,
+        pressed(untimed, 49, atHeldOverSecondStep()),
+      );
+      expect(Engine.hints([60, 47], engine)).toEqual([
+        { hand: "LeftHand", midis: [50], held: [47] },
+      ]);
+    });
+
+    it("still requires it when the step strikes it anew", () => {
+      const engine = pressed(
+        untimed,
+        60,
+        Engine.start("Both", [
+          step(0, 0, [lasting(0.5, "RightHand", 60)]),
+          step(1, 0.25, [note("RightHand", 60)]),
+        ]),
+      );
+      expect(eventOf(untimed, 60, engine)).toEqual({
+        kind: "Finished",
+        accuracy: 1,
+        wrongCount: 0,
+        stepsCompleted: 2,
+        hands: "Both",
+      });
+    });
+  });
+
+  describe("when practicing one hand", () => {
+    it("requires only that hand's keys", () => {
+      expect(Engine.pendingMidis(Engine.start("LeftOnly", twoSteps))).toEqual([
+        48,
+      ]);
+    });
+
+    it("finishes when that hand has no more notes", () => {
+      expect(eventOf(untimed, 48, Engine.start("LeftOnly", twoSteps))).toEqual({
+        kind: "Finished",
+        accuracy: 1,
+        wrongCount: 0,
+        stepsCompleted: 1,
+        hands: "LeftOnly",
+      });
+    });
+  });
+
+  describe("when jumping to a step", () => {
+    it("waits at the first requiring step from there", () => {
+      const engine = Engine.jumpTo(
+        2,
+        Engine.start("Both", [
+          ...twoSteps,
+          rest(2, 0.5),
+          step(3, 0.75, chord("LeftHand", [50])),
+        ]),
+      );
+      expect(Engine.pendingMidis(engine)).toEqual([50]);
+    });
+
+    it("ignores keys once finished", () => {
+      const engine = Engine.jumpTo(5, Engine.start("Both", twoSteps));
+      expect(eventOf(untimed, 60, engine)).toEqual({ kind: "Ignored" });
+    });
+  });
+});

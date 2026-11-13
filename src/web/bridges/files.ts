@@ -1,12 +1,12 @@
 import { strFromU8, unzipSync } from "fflate";
+import { readDeclarations } from "#web/bridges/files-declarations.ts";
 import type {
   Bridge,
   Emit,
   Incoming,
   Outgoing,
   PickedScore,
-} from "../protocol";
-import { readDeclarations } from "./files-declarations";
+} from "#web/protocol.ts";
 
 /**
  * The file types offered when adding pieces. The registered MusicXML media types are listed alongside the extensions

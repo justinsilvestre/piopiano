@@ -1,0 +1,361 @@
+/**
+ * The state machine behind Practice mode. It waits at a step until every required key of the
+ * chosen hands is down at once, or was let go only a moment before the last one was struck,
+ * then moves to the next step that requires a key.
+ * It knows nothing about MIDI devices, sound, or the screen; it reports what happened as an `Event`.
+ */
+import { sort, sortBy } from "#core/compare.ts";
+import * as Dict from "#core/dict.ts";
+import * as SetOps from "#core/set.ts";
+import type { Posix } from "#core/time.ts";
+import type { Hand, Hands } from "#state/score/hand.ts";
+import * as Step from "#state/score/step.ts";
+
+/**
+ * How long, in milliseconds, a key of a step still counts after it is let go, so that keys struck
+ * slightly apart still count as played together.
+ */
+export const chordWindowMillis = 200;
+
+/** How many wrong notes near one hand's keys at a step make the engine offer a hint for that hand. */
+const wrongNotesBeforeHint = 2;
+
+export type Engine = State;
+
+type State = Readonly<{
+  steps: readonly Step.Step[];
+  hands: Hands;
+  position: number;
+  required: ReadonlySet<number>;
+  played: ReadonlyMap<number, Press>;
+  wrongNear: Readonly<{ right: number; left: number }>;
+  correctCount: number;
+  wrongCount: number;
+  completed: number;
+}>;
+
+/**
+ * When a key was struck or let go. Keys without a time, such as taps on the on-screen keyboard,
+ * stay counted until the step is complete, so that a chord can be tapped one key at a time.
+ */
+export type Timing =
+  | Readonly<{ kind: "Timed"; value: Posix }>
+  | Readonly<{ kind: "Untimed" }>;
+
+/** The state of a key of the current step that has been struck. */
+type Press =
+  | Readonly<{ kind: "Held" }>
+  | Readonly<{ kind: "ReleasedAt"; value: Posix }>
+  | Readonly<{ kind: "Tapped" }>;
+
+export type Event =
+  | Readonly<{
+      kind: "Advanced";
+      from: number;
+      to: number;
+      passed: readonly Step.Step[];
+    }>
+  | Readonly<{ kind: "ChordInProgress" }>
+  | Readonly<{ kind: "WrongNote"; value: number }>
+  | Readonly<{ kind: "Finished" } & Summary>
+  | Readonly<{ kind: "Ignored" }>;
+
+export type Summary = Readonly<{
+  accuracy: number;
+  wrongCount: number;
+  stepsCompleted: number;
+  hands: Hands;
+}>;
+
+/**
+ * The keys of the current step for the hand the user keeps missing, and the keys held down
+ * right now that are taken to be played by that hand.
+ */
+export type Hint = Readonly<{
+  hand: Hand;
+  midis: readonly number[];
+  held: readonly number[];
+}>;
+
+export function start(hands: Hands, steps: readonly Step.Step[]): Engine {
+  return at(firstRequiringFrom(hands, 0, steps), {
+    steps,
+    hands,
+    position: 0,
+    required: new Set(),
+    played: new Map(),
+    wrongNear: noWrongNotes,
+    correctCount: 0,
+    wrongCount: 0,
+    completed: 0,
+  });
+}
+
+/**
+ * Moves to the first step at or after the given position that requires a key.
+ * Progress so far is kept.
+ */
+export function jumpTo(position: number, engine: Engine): Engine {
+  return at(firstRequiringFrom(engine.hands, position, engine.steps), engine);
+}
+
+export function noteOn(
+  timing: Timing,
+  midi: number,
+  engine: Engine,
+): readonly [Engine, Event] {
+  const state = engine;
+  if (isFinished(state)) return [state, { kind: "Ignored" }];
+  if (state.required.has(midi))
+    return acceptNote(timing, midi, expireBefore(timing, state));
+  if (isSoundingFromEarlierStep(midi, state))
+    return [state, { kind: "Ignored" }];
+  return [countWrongNote(midi, state), { kind: "WrongNote", value: midi }];
+}
+
+/**
+ * Records that a key was let go. A key struck with a time keeps counting for `chordWindowMillis`
+ * after it is let go; a key struck without a time keeps counting until the step is complete.
+ */
+export function noteOff(timing: Timing, midi: number, engine: Engine): Engine {
+  const state = engine;
+  return timing.kind === "Timed" && state.played.get(midi)?.kind === "Held"
+    ? {
+        ...state,
+        played: Dict.insert(
+          midi,
+          { kind: "ReleasedAt", value: timing.value },
+          state.played,
+        ),
+      }
+    : state;
+}
+
+/**
+ * Stops counting the wrong notes played at the current step towards a hint, so that hints go away
+ * and come back only after as many wrong notes as before. They still count against the accuracy.
+ */
+export function forgetWrongNotes(engine: Engine): Engine {
+  return { ...engine, wrongNear: noWrongNotes };
+}
+
+/** Forgets keys let go too long ago to form a chord with keys struck now. */
+export function expire(now: Posix, engine: Engine): Engine {
+  return expireBefore({ kind: "Timed", value: now }, engine);
+}
+
+function expireBefore(timing: Timing, state: State): State {
+  if (timing.kind === "Untimed") return state;
+  const played = new Map<number, Press>();
+  for (const [midi, struck] of state.played)
+    if (isWithinWindow(timing.value, struck)) played.set(midi, struck);
+  return { ...state, played };
+}
+
+function isWithinWindow(now: Posix, press: Press): boolean {
+  return press.kind === "ReleasedAt"
+    ? now - press.value <= chordWindowMillis
+    : true;
+}
+
+function acceptNote(
+  timing: Timing,
+  midi: number,
+  state: State,
+): readonly [Engine, Event] {
+  const press: Press =
+    timing.kind === "Timed" ? { kind: "Held" } : { kind: "Tapped" };
+  const accepted = {
+    ...state,
+    played: Dict.insert(midi, press, state.played),
+  };
+  return accepted.played.size === accepted.required.size
+    ? advance({
+        ...accepted,
+        correctCount: accepted.correctCount + accepted.required.size,
+      })
+    : [accepted, { kind: "ChordInProgress" }];
+}
+
+function countWrongNote(midi: number, state: State): State {
+  const wrongNear = state.wrongNear;
+  const hand = handOf(midi, state);
+  return {
+    ...state,
+    wrongCount: state.wrongCount + 1,
+    wrongNear:
+      hand === "RightHand"
+        ? { ...wrongNear, right: wrongNear.right + 1 }
+        : hand === "LeftHand"
+          ? { ...wrongNear, left: wrongNear.left + 1 }
+          : wrongNear,
+  };
+}
+
+/**
+ * The hand a key is taken to belong to at the current step. A key the step requires belongs to
+ * the hand that requires it; a key still sounding from an earlier step belongs to no hand, since it
+ * is neither expected nor wrong; any other key belongs to the hand whose required keys lie nearest
+ * in pitch. Wrong notes are counted and held keys are shown by this one rule, so the two never disagree.
+ */
+function handOf(midi: number, state: State): Hand | undefined {
+  if (!state.required.has(midi) && isSoundingFromEarlierStep(midi, state))
+    return undefined;
+  return sortBy(
+    (note) => Math.abs(note.midi - midi),
+    currentRequiredNotes(state),
+  )[0]?.hand;
+}
+
+/**
+ * Whether a key belongs to a note of the chosen hands that began at an earlier step and lasts
+ * into the current one, such as a half note held while the other hand goes on.
+ */
+function isSoundingFromEarlierStep(midi: number, state: State): boolean {
+  const current = state.steps[state.position];
+  if (current === undefined) return false;
+
+  // An earlier step in performance order can lie later in the score after a repeat,
+  // so the note must also begin before the current step in score time.
+  const lastsIntoCurrent = (step: Step.Step, note: Step.Note) =>
+    note.midi === midi &&
+    step.timestamp < current.timestamp &&
+    step.timestamp + note.durationWholeNotes > current.timestamp + 1.0e-6;
+
+  return state.steps
+    .slice(0, state.position)
+    .some((step) =>
+      Step.notesFor(state.hands, step).some((note) =>
+        lastsIntoCurrent(step, note),
+      ),
+    );
+}
+
+function advance(state: State): readonly [Engine, Event] {
+  const next = firstRequiringFrom(state.hands, state.position + 1, state.steps);
+  const advanced = at(next, { ...state, completed: state.completed + 1 });
+  if (next >= state.steps.length)
+    return [advanced, { kind: "Finished", ...summary(advanced) }];
+  return [
+    advanced,
+    {
+      kind: "Advanced",
+      from: state.position,
+      to: next,
+      passed: state.steps.slice(state.position, next),
+    },
+  ];
+}
+
+function at(position: number, state: State): State {
+  const step = state.steps[position];
+  return {
+    ...state,
+    position,
+    required: new Set(
+      step === undefined ? [] : Step.requiredMidis(state.hands, step),
+    ),
+    played: new Map(),
+    wrongNear: noWrongNotes,
+  };
+}
+
+const noWrongNotes = { right: 0, left: 0 };
+
+function firstRequiringFrom(
+  hands: Hands,
+  position: number,
+  steps: readonly Step.Step[],
+): number {
+  for (let candidate = position; ; candidate++) {
+    const step = steps[candidate];
+    if (step === undefined) return steps.length;
+    if (Step.requiredMidis(hands, step).length > 0) return candidate;
+  }
+}
+
+function requiredFor(hand: Hand, state: State): number[] {
+  return currentRequiredNotes(state)
+    .filter((note) => note.hand === hand)
+    .map((note) => note.midi);
+}
+
+function isHandComplete(state: State, hand: Hand): boolean {
+  return requiredFor(hand, state).every((midi) => state.played.has(midi));
+}
+
+function currentRequiredNotes(state: State): Step.Note[] {
+  const step = state.steps[state.position];
+  return step === undefined
+    ? []
+    : Step.notesFor(state.hands, step).filter((note) => !note.tiedFromPrevious);
+}
+
+function summary(state: State): Summary {
+  return {
+    accuracy: accuracyOf(state),
+    wrongCount: state.wrongCount,
+    stepsCompleted: state.completed,
+    hands: state.hands,
+  };
+}
+
+function accuracyOf(state: State): number {
+  return state.correctCount + state.wrongCount === 0
+    ? 1
+    : state.correctCount / (state.correctCount + state.wrongCount);
+}
+
+export function isFinished(engine: Engine): boolean {
+  return engine.position >= engine.steps.length;
+}
+
+export function currentStep(engine: Engine): Step.Step | undefined {
+  return engine.steps[engine.position];
+}
+
+export function pendingMidis(engine: Engine): number[] {
+  return SetOps.toList(
+    SetOps.diff(engine.required, new Set(engine.played.keys())),
+  );
+}
+
+export function playedMidis(engine: Engine): number[] {
+  return Dict.keys(engine.played);
+}
+
+/**
+ * The keys to show the user for each hand that keeps missing the current step, given the keys
+ * held down right now. Each held key appears only on the hint of the hand it belongs to, so a chord
+ * held correctly by one hand is not shown as wrong for the other.
+ * A hand's hint is hidden while that hand's keys all count as played, even if the step is still
+ * waiting for the other hand.
+ */
+export function hints(heldMidis: readonly number[], engine: Engine): Hint[] {
+  const state = engine;
+  const candidates: readonly (readonly [Hand, number])[] = [
+    ["RightHand", state.wrongNear.right],
+    ["LeftHand", state.wrongNear.left],
+  ];
+  return candidates
+    .filter(
+      ([hand, wrongCount]) =>
+        wrongCount >= wrongNotesBeforeHint && !isHandComplete(state, hand),
+    )
+    .map(([hand]) => hintFor(hand, heldMidis, state));
+}
+
+function hintFor(hand: Hand, heldMidis: readonly number[], state: State): Hint {
+  return {
+    hand,
+    midis: sort(requiredFor(hand, state)),
+    held: heldMidis.filter((midi) => handOf(midi, state) === hand),
+  };
+}
+
+/** The share of keys struck so far that were right, or `undefined` before the first key. */
+export function accuracy(engine: Engine): number | undefined {
+  return engine.correctCount + engine.wrongCount === 0
+    ? undefined
+    : accuracyOf(engine);
+}

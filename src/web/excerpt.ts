@@ -1,25 +1,25 @@
-import { removeRedundantAccidentals } from "./excerpt-accidentals";
+import { removeRedundantAccidentals } from "#web/excerpt-accidentals.ts";
 import {
   removeCutTimeSymbols,
   writeAttributesInEffect,
-} from "./excerpt-attributes";
-import { augmentMeasures } from "./excerpt-augment";
-import { removeColors } from "./excerpt-colors";
-import { simplifyDynamics } from "./excerpt-dynamics";
-import { endWithFinalBarline } from "./excerpt-final-barline";
-import { keepOneHand, shiftOctaves } from "./excerpt-hands";
-import { removeOrnaments } from "./excerpt-ornaments";
-import { dropRestOnlyPickup, markPickup } from "./excerpt-pickup";
-import { removeRepeats } from "./excerpt-repeats";
-import { mergeSplitPiano } from "./excerpt-split-piano";
-import { removeStrayText } from "./excerpt-stray-text";
-import { replaceTempos } from "./excerpt-tempo";
-import { thinChords } from "./excerpt-thin-chords";
-import { cutTiesAtEdges } from "./excerpt-ties";
-import { keepTopVoice } from "./excerpt-top-voice";
-import { transposeMeasures } from "./excerpt-transpose";
-import { removeUnreadMarks } from "./excerpt-unplayed-marks";
-import { tidyVoices } from "./excerpt-voices";
+} from "#web/excerpt-attributes.ts";
+import { augmentMeasures } from "#web/excerpt-augment.ts";
+import { removeColors } from "#web/excerpt-colors.ts";
+import { simplifyDynamics } from "#web/excerpt-dynamics.ts";
+import { endWithFinalBarline } from "#web/excerpt-final-barline.ts";
+import { keepOneHand, shiftOctaves } from "#web/excerpt-hands.ts";
+import { removeOrnaments } from "#web/excerpt-ornaments.ts";
+import { dropRestOnlyPickup, markPickup } from "#web/excerpt-pickup.ts";
+import { removeRepeats } from "#web/excerpt-repeats.ts";
+import { mergeSplitPiano } from "#web/excerpt-split-piano.ts";
+import { removeStrayText } from "#web/excerpt-stray-text.ts";
+import { replaceTempos } from "#web/excerpt-tempo.ts";
+import { thinChords } from "#web/excerpt-thin-chords.ts";
+import { cutTiesAtEdges } from "#web/excerpt-ties.ts";
+import { keepTopVoice } from "#web/excerpt-top-voice.ts";
+import { transposeMeasures } from "#web/excerpt-transpose.ts";
+import { removeUnreadMarks } from "#web/excerpt-unplayed-marks.ts";
+import { tidyVoices } from "#web/excerpt-voices.ts";
 
 /**
  * A change made to an excerpt so that it suits a learner's level. Notes are never added or moved:

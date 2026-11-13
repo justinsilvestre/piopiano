@@ -1,5 +1,5 @@
 import { type IDBPDatabase, openDB } from "idb";
-import type { Bridge, Emit, Outgoing, StoreName } from "../protocol";
+import type { Bridge, Emit, Outgoing, StoreName } from "#web/protocol.ts";
 
 const DATABASE_NAME = "piopiano";
 const SETTINGS_KEY = "settings";

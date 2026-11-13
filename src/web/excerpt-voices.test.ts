@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { tidyVoices } from "./excerpt-voices";
+import { tidyVoices } from "#web/excerpt-voices.ts";
 
 function tidied(body: string): Element {
   const measure = new DOMParser().parseFromString(

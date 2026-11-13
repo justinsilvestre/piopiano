@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { createAnalysisBridge, takeNext } from "./analysis";
+import { createAnalysisBridge, takeNext } from "#web/bridges/analysis.ts";
 
 const littleStudy = readFileSync("e2e/fixtures/little-study.musicxml", "utf8");
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { heardAtMs, heardAudioSeconds } from "./clocks";
+import { heardAtMs, heardAudioSeconds } from "#web/bridges/clocks.ts";
 
 const reading = { contextTime: 10, performanceTime: 5000 };
 

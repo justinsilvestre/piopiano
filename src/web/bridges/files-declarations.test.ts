@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { readDeclarations } from "./files-declarations";
+import { readDeclarations } from "#web/bridges/files-declarations.ts";
 
 const declaredScore = `<?xml version="1.0"?>
 <score-partwise version="4.0">

@@ -1,6 +1,10 @@
 import { OpenSheetMusicDisplay } from "opensheetmusicdisplay";
-import { extractMeasures, type WrittenMeasure } from "./score-measures";
-import { extractSteps, firstStaffIndexOf, type Step } from "./score-steps";
+import { extractMeasures, type WrittenMeasure } from "#web/score-measures.ts";
+import {
+  extractSteps,
+  firstStaffIndexOf,
+  type Step,
+} from "#web/score-steps.ts";
 
 /**
  * Loads a MusicXML document in a hidden container and lists its steps and written measures.

@@ -2,7 +2,7 @@
  * JSON decoders that work like Elm's `Json.Decode`: a decoder checks an untrusted value and either gives
  * a typed value or explains what was wrong with it.
  */
-import { err, ok, type Result } from "./result.ts";
+import { err, ok, type Result } from "#core/result.ts";
 
 export type Decoder<T> = (value: unknown) => Result<string, T>;
 

@@ -28,6 +28,7 @@ export default defineConfig(({ mode }) => {
         "benchmarks/**/*.test.ts",
       ],
       environment: "node",
+      globals: true,
     },
   };
 });

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { removeRepeats } from "./excerpt-repeats";
+import { removeRepeats } from "#web/excerpt-repeats.ts";
 
 function cleaned(body: string): Element {
   const measure = new DOMParser().parseFromString(

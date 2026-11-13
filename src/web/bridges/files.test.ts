@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import type { Incoming } from "../protocol";
-import { importScores, isMusicXml, unpackMxl } from "./files";
+import { importScores, isMusicXml, unpackMxl } from "#web/bridges/files.ts";
+import type { Incoming } from "#web/protocol.ts";
 
 const score = `<?xml version="1.0"?>
 <score-partwise version="4.0">

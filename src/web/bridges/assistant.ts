@@ -5,7 +5,7 @@ import type {
   Emit,
   Incoming,
   Outgoing,
-} from "../protocol";
+} from "#web/protocol.ts";
 
 /** How many times a chat request is sent before the bridge reports a failure. */
 const TRIES = 3;

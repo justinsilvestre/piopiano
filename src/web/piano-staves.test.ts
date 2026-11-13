@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pianoStaffIds } from "./piano-staves";
+import { pianoStaffIds } from "#web/piano-staves.ts";
 
 describe("pianoStaffIds", () => {
   it("takes the staves of the first instrument", () => {
