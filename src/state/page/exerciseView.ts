@@ -99,7 +99,7 @@ export function isCheckingKeyboard(
 
 export function keyboardCheckText(midi: Midi.State): string {
   return Midi.activeInput(midi) === undefined
-    ? "No MIDI input is connected. Plug in your keyboard, or choose it from the instrument status at the top of the screen."
+    ? "No keyboard is connected yet. Plug yours in, then play any key to begin."
     : "Play any key on your keyboard to begin.";
 }
 

@@ -46,9 +46,9 @@ describe("ExerciseView", () => {
       );
     });
 
-    it("says that no input is connected, and where to choose one", () => {
+    it("says that no keyboard is connected yet", () => {
       expect(keyboardCheckText(Midi.unavailable)).toEqual(
-        "No MIDI input is connected. Plug in your keyboard, or choose it from the instrument status at the top of the screen.",
+        "No keyboard is connected yet. Plug yours in, then play any key to begin.",
       );
     });
   });
