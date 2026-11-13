@@ -209,10 +209,10 @@ function isCounted(attempt: ExerciseAttempt): boolean {
 }
 
 /**
- * Whether the attempt counts towards the daily goal. Daily and extra exercises and level checks do; placement, repeats, and stretch exercises do not.
+ * Whether the attempt counts towards the daily goal. Daily, extra, and stretch exercises and level checks do; placement exercises and repeats do not.
  */
 export function countsForDailyGoal(attempt: ExerciseAttempt): boolean {
-  return ["Daily", "Extra", "LevelCheck"].includes(attempt.kind);
+  return ["Daily", "Extra", "Stretch", "LevelCheck"].includes(attempt.kind);
 }
 
 function findExercise(

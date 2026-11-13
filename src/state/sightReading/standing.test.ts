@@ -288,6 +288,22 @@ describe("Standing", () => {
         ]).length,
       ).toEqual(1);
     });
+
+    it("includes the stretch exercise that ends a daily set", () => {
+      expect(
+        Standing.doneToday(utc, atHour(36), [
+          ...[30, 31, 32, 33].map((hour) => attempt("Daily", hours(hour), [])),
+          attempt("Stretch", hours(34), []),
+        ]).length,
+      ).toEqual(5);
+    });
+
+    it("leaves out repeats", () => {
+      expect(
+        Standing.doneToday(utc, atHour(36), [attempt("Repeat", hours(30), [])])
+          .length,
+      ).toEqual(0);
+    });
   });
 
   describe("recentOutcomes", () => {
