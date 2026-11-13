@@ -8,5 +8,6 @@ export const harmonicAnalysisActionTypes = {
   HARMONIC_ANALYSIS_STEPS_PLACED: "harmonicAnalysis/stepsPlaced",
   HARMONIC_ANALYSIS_SCORE_LOADED: "harmonicAnalysis/scoreLoaded",
   HARMONIC_ANALYSIS_SOUND_SET: "harmonicAnalysis/soundSet",
-  HARMONIC_ANALYSIS_TERM_CHOSEN: "harmonicAnalysis/termChosen",
+  HARMONIC_ANALYSIS_EXPLANATION_CHOSEN: "harmonicAnalysis/explanationChosen",
+  HARMONIC_ANALYSIS_EXPLANATION_CLOSED: "harmonicAnalysis/explanationClosed",
 } as const;

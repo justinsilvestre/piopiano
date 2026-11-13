@@ -4,11 +4,9 @@ import { analysis, type Model } from "#state/page/harmonicAnalysis.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { HarmonicAnalysisChanges } from "#view/page/HarmonicAnalysisChanges.tsx";
 import { HarmonicAnalysisDetails } from "#view/page/HarmonicAnalysisDetails.tsx";
+import { ExplanationPopover } from "#view/page/HarmonicAnalysisExplanation.tsx";
 import { HarmonicAnalysisReadings } from "#view/page/HarmonicAnalysisReadings.tsx";
-import {
-  TermExplanation,
-  TermText,
-} from "#view/page/HarmonicAnalysisTerms.tsx";
+import { TermText } from "#view/page/HarmonicAnalysisTerms.tsx";
 import { HarmonicAnalysisTimeline } from "#view/page/HarmonicAnalysisTimeline.tsx";
 
 /** The harmonic analysis page: the score with the analysis beneath it, and what the current note changed beside the chosen reading. */
@@ -27,11 +25,11 @@ export function HarmonicAnalysisView({ model }: { model: Model }) {
       <Transport eventIndex={model.eventIndex} playsNotes={model.playsNotes} />
       <HarmonicAnalysisReadings model={model} />
       <HarmonicAnalysisTimeline model={model} />
-      <TermExplanation term={model.explainedTerm} />
       <div className="analysis-panels">
         <HarmonicAnalysisChanges model={model} />
         <HarmonicAnalysisDetails model={model} />
       </div>
+      <ExplanationPopover explanation={model.explanation} />
     </main>
   );
 }

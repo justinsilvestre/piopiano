@@ -1,5 +1,9 @@
 import { ActionType } from "#state/app/actionType.ts";
-import type { Term } from "#state/harmonicAnalysis/glossary.ts";
+import type {
+  Rect,
+  Topic,
+  Viewport,
+} from "#state/page/harmonicAnalysisExplanation.ts";
 import type { HeardAs } from "#state/page/harmonicAnalysisReadings.ts";
 import type { Step } from "#state/score/step.ts";
 
@@ -34,9 +38,20 @@ export const harmonicAnalysisActions = {
     ({ type: ActionType.HARMONIC_ANALYSIS_SCORE_LOADED, steps }) as const,
   harmonicAnalysisSoundSet: (isOn: boolean) =>
     ({ type: ActionType.HARMONIC_ANALYSIS_SOUND_SET, isOn }) as const,
-  /** Choosing the term that is already explained puts its explanation away. */
-  harmonicAnalysisTermChosen: (term: Term) =>
-    ({ type: ActionType.HARMONIC_ANALYSIS_TERM_CHOSEN, term }) as const,
+  /** Choosing again the element whose explanation is open closes it. */
+  harmonicAnalysisExplanationChosen: (
+    topic: Topic,
+    anchor: Rect,
+    viewport: Viewport,
+  ) =>
+    ({
+      type: ActionType.HARMONIC_ANALYSIS_EXPLANATION_CHOSEN,
+      topic,
+      anchor,
+      viewport,
+    }) as const,
+  harmonicAnalysisExplanationClosed: () =>
+    ({ type: ActionType.HARMONIC_ANALYSIS_EXPLANATION_CLOSED }) as const,
 };
 
 export type HarmonicAnalysisAction = ReturnType<

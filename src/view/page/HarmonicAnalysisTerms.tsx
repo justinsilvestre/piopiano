@@ -1,9 +1,7 @@
+import type { ReactNode } from "react";
 import { actions } from "#state/app/appAction.ts";
-import {
-  entryOf,
-  piecesOf,
-  type Term,
-} from "#state/harmonicAnalysis/glossary.ts";
+import { piecesOf, type Term } from "#state/harmonicAnalysis/glossary.ts";
+import type { Topic } from "#state/page/harmonicAnalysisExplanation.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 
 /** A sentence of the analysis, with each music-theory term in it made a button that explains the term. */
@@ -20,7 +18,7 @@ export function TermText({ text }: { text: string }) {
   );
 }
 
-/** A button that shows a term's explanation, or puts it away when it is already shown. */
+/** A button that opens a term's explanation beside itself, or closes it when it is already open there. */
 export function TermButton({
   term,
   className,
@@ -30,42 +28,58 @@ export function TermButton({
   className: string;
   children: string;
 }) {
+  return (
+    <ExplainButton
+      topic={{ kind: "Term", term }}
+      className={className}
+      label={`${children}: what it means`}
+    >
+      {children}
+    </ExplainButton>
+  );
+}
+
+/** A button that opens an explanation in a popover beside itself, or closes it when it is already open there. */
+export function ExplainButton({
+  topic,
+  className,
+  label,
+  children,
+}: {
+  topic: Topic;
+  className: string;
+  label: string;
+  children: ReactNode;
+}) {
   const dispatch = useAppDispatch();
   return (
     <button
       type="button"
       className={className}
-      aria-label={`${children}: what it means`}
-      onClick={() => dispatch(actions.harmonicAnalysisTermChosen(term))}
+      aria-label={label}
+      aria-haspopup="dialog"
+      data-explains=""
+      onClick={(event) =>
+        dispatch(
+          actions.harmonicAnalysisExplanationChosen(
+            topic,
+            rectOf(event.currentTarget),
+            viewportSize(),
+          ),
+        )
+      }
     >
       {children}
     </button>
   );
 }
 
-/** The explanation of the chosen term, which takes up no room while no term is chosen. It is announced when it fills. */
-export function TermExplanation({ term }: { term: Term | undefined }) {
-  const dispatch = useAppDispatch();
-  const entry = term === undefined ? undefined : entryOf(term);
-  return (
-    <aside className="analysis-term-card" aria-live="polite">
-      {entry && (
-        <>
-          <div className="analysis-term-card-head">
-            <h2>{entry.name}</h2>
-            <button
-              type="button"
-              className="button button-quiet"
-              onClick={() =>
-                dispatch(actions.harmonicAnalysisTermChosen(entry.term))
-              }
-            >
-              Close
-            </button>
-          </div>
-          <p>{entry.explanation}</p>
-        </>
-      )}
-    </aside>
-  );
+function rectOf(element: Element) {
+  const { left, top, right, bottom } = element.getBoundingClientRect();
+  return { left, top, right, bottom };
+}
+
+function viewportSize() {
+  const { clientWidth, clientHeight } = document.documentElement;
+  return { width: clientWidth, height: clientHeight };
 }

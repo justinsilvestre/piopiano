@@ -3,17 +3,18 @@ import { layerName } from "#state/harmonicAnalysis/wording.ts";
 import { analysis, type Model } from "#state/page/harmonicAnalysis.ts";
 import { type Choice, choices } from "#state/page/harmonicAnalysisReadings.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
+import { ExplainButton } from "#view/page/HarmonicAnalysisTerms.tsx";
 import { SupportMeter } from "#view/ui/SupportMeter.tsx";
 
 /**
  * The choice of what the timeline brings out: every reading considered so far, only those of the best-supported way of hearing the passage,
- * or those of another way of hearing it, named after the reading that sets it apart.
+ * or those of another way of hearing it, named after the reading that sets it apart, followed by a button that explains the choice.
  */
 export function HarmonicAnalysisReadings({ model }: { model: Model }) {
   const dispatch = useAppDispatch();
   return (
     <fieldset className="analysis-readings">
-      <legend className="analysis-readings-title">Show</legend>
+      <legend className="analysis-readings-title">Readings to highlight</legend>
       {choices(analysis, model.eventIndex, model.heardAs).map((choice) => (
         <button
           type="button"
@@ -28,6 +29,13 @@ export function HarmonicAnalysisReadings({ model }: { model: Model }) {
           <ChoiceName choice={choice} />
         </button>
       ))}
+      <ExplainButton
+        topic={{ kind: "ReadingsHelp" }}
+        className="analysis-readings-help"
+        label="What these choices mean"
+      >
+        ?
+      </ExplainButton>
     </fieldset>
   );
 }
