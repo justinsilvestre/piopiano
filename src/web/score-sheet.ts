@@ -5,6 +5,7 @@ import {
   OpenSheetMusicDisplay,
 } from "opensheetmusicdisplay";
 import { extractMeasures } from "#web/score-measures.ts";
+import { type Extent, scrollDistance } from "#web/score-scroll.ts";
 import { extractSteps, firstStaffIndexOf, midiOf } from "#web/score-steps.ts";
 
 /** OSMD lays out in its own units; the SVG drawer uses ten pixels per unit before zoom. */
@@ -16,8 +17,6 @@ const CURSOR_COLORS: Record<string, string> = {
   wrong: "#d13c3c",
 };
 
-/** The vertical extent of one line of music, in pixels from the top of the element. */
-type SystemBox = { top: number; bottom: number };
 /** The keys to mark on one step's note heads. Any wrong key marks every head not played correctly. */
 type StepMarks = { correct: number[]; wrong: number[]; missed: number[] };
 /** Marks for the step under the cursor, and for earlier steps identified by their cursor index. */
@@ -33,6 +32,7 @@ type Marks = StepMarks & { earlier?: (StepMarks & { index: number })[] };
  * and `cursor-placed` with the cursor's position in pixels.
  *
  * While playing or practicing, the page is scrolled so that the line after the cursor's is in view.
+ * When the range changes, the page is scrolled so that the cursor's line is in view.
  * Elements marked `data-sticky-header` or `data-sticky-footer` are treated as covering the top or bottom of the window.
  */
 export class ScoreSheet extends HTMLElement {
@@ -58,7 +58,9 @@ export class ScoreSheet extends HTMLElement {
   private painted = new Map<Element, string | null>();
   /** The note heads at each cursor index the cursor has visited since the last render, by key. */
   private headsByIndex = new Map<number, [number, Element][]>();
-  private systemBoxes: SystemBox[] = [];
+  /** The vertical extent of each line of music, in pixels from the top of the element. */
+  private systemBoxes: Extent[] = [];
+  private isRevealPending = false;
 
   set xml(value: string) {
     if (value === this.xmlValue) return;
@@ -88,6 +90,7 @@ export class ScoreSheet extends HTMLElement {
     if (name === "cursor-index")
       this.moveCursor(this.integerAttribute("cursor-index", 0));
     if (name === "zoom") this.scheduleRerender();
+    if (name === "range-start" || name === "range-end") this.scheduleReveal();
     if (
       name === "range-start" ||
       name === "range-end" ||
@@ -99,7 +102,7 @@ export class ScoreSheet extends HTMLElement {
       this.paintRange();
     if (name === "cursor-state") {
       this.paintCursorState();
-      if (this.osmd.cursor) this.scrollAhead(this.osmd.cursor);
+      this.scrollAhead();
     }
   }
 
@@ -202,7 +205,7 @@ export class ScoreSheet extends HTMLElement {
     cursor.update();
     this.paintMarks();
     this.reportCursor(cursor);
-    this.scrollAhead(cursor);
+    this.scrollAhead();
   }
 
   private reportCursor(cursor: Cursor) {
@@ -224,27 +227,52 @@ export class ScoreSheet extends HTMLElement {
    * While playing or practicing, scrolls the cursor's line to the top of the visible area
    * whenever the line after it is not fully in view.
    */
-  private scrollAhead(cursor: Cursor) {
+  private scrollAhead() {
     if ((this.getAttribute("cursor-state") ?? "idle") === "idle") return;
-    const rect = cursor.cursorElement?.getBoundingClientRect();
-    if (!rect || rect.height === 0) return;
+    const current = this.cursorLine();
+    if (current) this.scrollToShow([current, this.lineAfter(current)]);
+  }
+
+  /**
+   * Scrolls the cursor's line into view after the attributes set along with the range have been applied,
+   * so that the cursor has reached its new place.
+   */
+  private scheduleReveal() {
+    if (this.isRevealPending) return;
+    this.isRevealPending = true;
+    queueMicrotask(() => {
+      this.isRevealPending = false;
+      const current = this.cursorLine();
+      if (current) this.scrollToShow([current]);
+    });
+  }
+
+  /** Scrolls the first of the given lines to the top of the visible area, unless all of them are in view already. */
+  private scrollToShow(lines: readonly Extent[]) {
+    const origin = this.getBoundingClientRect().top;
+    const onPage = lines.map(({ top, bottom }) => ({
+      top: origin + top,
+      bottom: origin + bottom,
+    }));
+    const distance = scrollDistance(onPage, visibleArea());
+    if (distance !== 0) window.scrollBy({ top: distance, behavior: "smooth" });
+  }
+
+  /** The line of music the cursor is on, in pixels from the top of the element. */
+  private cursorLine(): Extent | undefined {
+    const rect = this.osmd?.cursor?.cursorElement?.getBoundingClientRect();
+    if (!rect || rect.height === 0) return undefined;
     const origin = this.getBoundingClientRect().top;
     const middle = (rect.top + rect.bottom) / 2 - origin;
-    const line = this.systemBoxes.findIndex(
-      (box) => middle >= box.top && middle <= box.bottom,
+    return (
+      this.systemBoxes.find(
+        (box) => middle >= box.top && middle <= box.bottom,
+      ) ?? { top: rect.top - origin, bottom: rect.bottom - origin }
     );
-    const current = this.systemBoxes[line] ?? {
-      top: rect.top - origin,
-      bottom: rect.bottom - origin,
-    };
-    const following = this.systemBoxes[line + 1] ?? current;
-    const { top, bottom } = visibleArea();
-    const fitsAlready =
-      origin + current.top >= top && origin + following.bottom <= bottom;
-    if (fitsAlready) return;
-    const distance = origin + current.top - SCROLL_GAP_PIXELS - top;
-    if (Math.abs(distance) > 4)
-      window.scrollBy({ top: distance, behavior: "smooth" });
+  }
+
+  private lineAfter(line: Extent): Extent {
+    return this.systemBoxes.find((box) => box.top > line.top) ?? line;
   }
 
   /**
@@ -402,13 +430,11 @@ export function parseSuggestionStarts(text: string): Map<number, string> {
   return labels;
 }
 
-/** How much space to leave above the cursor's line when scrolling it to the top, in pixels. */
-const SCROLL_GAP_PIXELS = 8;
 /** How far above the top staff and below the bottom staff the measure boxes reach, in OSMD units. */
 const STAFF_PADDING_UNITS = 2;
 
 /** The part of the window not covered by sticky headers or footers, in viewport pixels. */
-function visibleArea(): { top: number; bottom: number } {
+function visibleArea(): Extent {
   const header = document.querySelector("[data-sticky-header]");
   const footer = document.querySelector("[data-sticky-footer]");
   return {
