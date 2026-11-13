@@ -17,6 +17,9 @@ A user,
   - [x] hears it click on each beat while they play, following the tempo and any changes of time signature.
 - when they turn off the metronome during a run,
   - [x] hears the clicks stop, while the run goes on at the same tempo.
+- when they choose other hands during a run,
+  - [x] hears a new count-in and plays the run again from where it began, with the hands now chosen.
+  - [x] finds the run they left off not recorded.
 - when they reach the end of the section,
   - [x] sees the attempt recorded with the tempo used.
   - [x] sees a summary leading with the run's Perform score and medal, followed by a small line with the share of notes played, the share in time, the wrong notes, the time taken, the hands, and the tempo (see [progress](progress.md)).
