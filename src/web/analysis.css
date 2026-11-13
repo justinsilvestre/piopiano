@@ -1,0 +1,729 @@
+/* Harmonic analysis page */
+
+/*
+ * The page fills the window: the header, the stepping buttons, and the timeline take the room they need,
+ * and the panels scroll in what is left. On a window too short for that, the page scrolls as a whole.
+ */
+.page-analysis {
+  display: flex;
+  flex-direction: column;
+  max-width: 1400px;
+  min-height: 100dvh;
+  height: 100dvh;
+  padding-bottom: 16px;
+}
+
+.analysis-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 14px;
+}
+
+.analysis-back {
+  margin-left: -14px;
+}
+
+.analysis-title {
+  font-size: 1.4rem;
+  line-height: 1.2;
+  margin: 0;
+}
+
+.analysis-byline {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+/* Stepping through the notes */
+
+.analysis-transport {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin: 10px 0;
+}
+
+.analysis-transport-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.analysis-position {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.analysis-position-count {
+  color: var(--color-muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.analysis-position strong {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Which way of hearing the whole passage the timeline brings out */
+
+.analysis-readings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0 0 10px;
+  padding: 0;
+  border: none;
+}
+
+.analysis-readings-title {
+  float: left;
+  margin-right: 4px;
+  padding: 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.analysis-reading {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.analysis-reading:hover {
+  border-color: var(--color-primary);
+}
+
+.analysis-reading[aria-pressed="true"] {
+  border-color: var(--color-primary);
+  background: var(--color-primary-tint);
+  color: var(--color-primary-ink);
+}
+
+.analysis-reading-place {
+  color: var(--color-muted);
+  font-size: 0.82rem;
+}
+
+/* The score with the lanes beneath it. The whole strip scrolls sideways as one. */
+
+.analysis-timeline {
+  flex: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.analysis-sheet {
+  position: relative;
+  min-width: 100%;
+}
+
+.analysis-score {
+  position: relative;
+  background: #ffffff;
+}
+
+score-sheet[single-line] {
+  width: max-content;
+  min-width: 100%;
+  border: none;
+  border-radius: 0;
+  overflow: visible;
+}
+
+score-sheet[single-line] .score-sheet-canvas {
+  width: max-content;
+}
+
+/* Covers the music that has not been heard yet. The score beneath is always white. */
+.analysis-veil {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(255, 255, 255, 0.72);
+  border-left: 1px dashed #b9b4aa;
+  pointer-events: none;
+  transition: left 0.2s ease;
+}
+
+.analysis-lane {
+  position: relative;
+  min-height: 22px;
+  border-top: 1px solid var(--color-hairline);
+}
+
+.analysis-lane-name {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  display: inline-block;
+  padding: 5px 8px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+  background: color-mix(in srgb, var(--color-surface) 85%, transparent);
+  border-radius: 0 0 6px 0;
+}
+
+/* One dot for each note */
+
+.analysis-event {
+  position: absolute;
+  top: 0;
+  width: 20px;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+
+.analysis-event::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  transform: translate(-50%, -50%);
+}
+
+.analysis-event.busy::before {
+  width: 13px;
+  height: 13px;
+}
+
+.analysis-event.quiet::before {
+  width: 5px;
+  height: 5px;
+  background: var(--color-border-strong);
+}
+
+.analysis-event.unheard::before {
+  opacity: 0.35;
+}
+
+.analysis-event.current::before {
+  box-shadow:
+    0 0 0 2px var(--color-surface),
+    0 0 0 4px var(--color-primary);
+}
+
+.analysis-event:hover::before,
+.analysis-event:focus-visible::before {
+  box-shadow:
+    0 0 0 2px var(--color-surface),
+    0 0 0 4px var(--color-primary-soft);
+}
+
+.analysis-event:focus-visible {
+  outline: none;
+}
+
+/* One bar for each reading. The fuller the color, the better supported. */
+
+.analysis-bar {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border: 1px solid
+    color-mix(
+      in srgb,
+      var(--color-primary) calc(var(--support) * 80%),
+      var(--color-border)
+    );
+  border-radius: 5px;
+  background: color-mix(
+    in srgb,
+    var(--color-primary) calc(var(--support) * 36%),
+    var(--color-surface)
+  );
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.76rem;
+  line-height: 16px;
+  white-space: nowrap;
+  /* Clipping, unlike hiding, lets the label stay in view while a long bar is scrolled. */
+  overflow: clip;
+  cursor: pointer;
+  transition:
+    left 0.2s ease,
+    width 0.2s ease,
+    top 0.2s ease,
+    background-color 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.analysis-bar-label {
+  position: sticky;
+  left: 92px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.analysis-lane-melody .analysis-bar {
+  justify-content: center;
+  padding: 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+/* A reading that is still going on has nothing to its right yet, so its label may take the room it needs. */
+.analysis-bar.ongoing {
+  min-width: max-content;
+}
+
+/* A note's role is a letter or two under a single note, so it is shown whole even where the note is narrower. */
+.analysis-lane-melody .analysis-bar,
+.analysis-lane-melody .analysis-bar-label {
+  overflow: visible;
+}
+
+.analysis-bar:not(.leads) {
+  border-style: dashed;
+  color: var(--color-muted);
+}
+
+.analysis-bar.set-aside {
+  border-style: dotted;
+  background: transparent;
+  color: var(--color-muted);
+  text-decoration: line-through;
+}
+
+.analysis-bar:hover {
+  border-color: var(--color-primary);
+}
+
+/* What the current note did to a reading */
+
+.analysis-bar.changed {
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+
+.analysis-bar.changed-strengthening,
+.analysis-bar.changed-recovery {
+  box-shadow: 0 0 0 2px var(--color-success);
+}
+
+.analysis-bar.changed-weakening {
+  box-shadow: 0 0 0 2px var(--color-danger);
+}
+
+.analysis-bar.changed-boundary {
+  box-shadow: none;
+}
+
+.analysis-bar.changed .analysis-bar-label::before {
+  margin-right: 4px;
+  font-size: 0.62rem;
+  vertical-align: 1px;
+}
+
+.analysis-bar.changed-emergence .analysis-bar-label::before {
+  content: "✦";
+  color: var(--color-accent);
+}
+
+.analysis-bar.changed-strengthening .analysis-bar-label::before,
+.analysis-bar.changed-recovery .analysis-bar-label::before {
+  content: "▲";
+  color: var(--color-success);
+}
+
+.analysis-bar.changed-weakening .analysis-bar-label::before {
+  content: "▼";
+  color: var(--color-danger);
+}
+
+.analysis-bar.changed-reclassification .analysis-bar-label::before,
+.analysis-bar.changed-recontextualization .analysis-bar-label::before {
+  content: "◆";
+  color: var(--color-accent);
+}
+
+.analysis-bar.changed-resegmentation .analysis-bar-label::before {
+  content: "↔";
+  color: var(--color-accent);
+}
+
+.analysis-bar.narrow.changed .analysis-bar-label::before {
+  content: none;
+}
+
+.analysis-bar.narrow {
+  padding: 0 3px;
+  font-size: 0.7rem;
+  letter-spacing: -0.01em;
+}
+
+/* How each reading relates to the chosen one */
+
+.analysis-bar.emphasis-chosen {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+  font-weight: 600;
+}
+
+.analysis-bar.emphasis-supporting {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.analysis-bar.emphasis-rival {
+  outline: 2px dashed var(--color-danger);
+  outline-offset: 1px;
+}
+
+.analysis-bar.emphasis-aside {
+  opacity: 0.3;
+}
+
+/* A small bar showing how well a reading is supported */
+
+.support-meter {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 48px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--color-track);
+}
+
+.support-meter-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--support) * 100%);
+  border-radius: 3px;
+  background: var(--color-primary);
+  transition: width 0.2s ease;
+}
+
+.support-meter-before {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  left: calc(var(--before) * 100%);
+  width: 2px;
+  margin-left: -1px;
+  background: var(--color-text);
+}
+
+/* The two panels under the timeline */
+
+.analysis-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  flex: 1 0 240px;
+  min-height: 0;
+  margin-top: 12px;
+}
+
+.analysis-panel {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.analysis-panel h2 {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+}
+
+.analysis-panel h3 {
+  margin: 14px 0 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.analysis-empty {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.analysis-empty + .analysis-empty {
+  margin-top: 8px;
+}
+
+/* On a narrow window the panels stack and the page scrolls as a whole. */
+@media (max-width: 900px) {
+  .page-analysis {
+    display: block;
+    height: auto;
+  }
+
+  .analysis-panels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .analysis-panel {
+    overflow-y: visible;
+  }
+}
+
+.analysis-change-list,
+.analysis-history,
+.analysis-evidence,
+.analysis-related ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.analysis-change + .analysis-change {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-hairline);
+}
+
+.analysis-change-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  width: 100%;
+  padding: 4px 6px;
+  margin: 0 -6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.analysis-change-head:hover,
+.analysis-change-head[aria-pressed="true"] {
+  background: var(--color-hover);
+}
+
+.analysis-change-layer {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.analysis-change-place {
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+
+.analysis-looks-back {
+  color: var(--color-accent);
+}
+
+.analysis-change-head .support-meter {
+  margin-left: auto;
+}
+
+.analysis-claim {
+  margin: 2px 0 6px;
+}
+
+/* Changes that only follow from the one above them */
+
+.analysis-followers {
+  margin: 8px 0 0 10px;
+  padding-left: 10px;
+  border-left: 2px solid var(--color-border);
+}
+
+.analysis-panel .analysis-followers h3 {
+  margin: 0 0 2px;
+}
+
+.analysis-followers ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.analysis-followers .analysis-change-head {
+  padding-top: 2px;
+  padding-bottom: 2px;
+  font-size: 0.92rem;
+}
+
+.analysis-kind {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+}
+
+.analysis-kind-strengthening,
+.analysis-kind-recovery {
+  color: var(--color-success);
+  background: color-mix(in srgb, var(--color-success) 14%, transparent);
+}
+
+.analysis-kind-weakening {
+  color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+}
+
+.analysis-kind-boundary {
+  color: var(--color-muted);
+  background: var(--color-track);
+}
+
+.analysis-evidence li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0 3px 10px;
+  border-left: 2px solid var(--color-border);
+  font-size: 0.88rem;
+}
+
+.analysis-evidence li + li {
+  margin-top: 4px;
+}
+
+.analysis-rule {
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.analysis-weight {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.analysis-weight-up {
+  color: var(--color-success);
+}
+
+.analysis-weight-down {
+  color: var(--color-danger);
+}
+
+/* The chosen reading */
+
+.analysis-standing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+.analysis-chart {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin-top: 8px;
+}
+
+.analysis-chart-base {
+  stroke: var(--color-border);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.analysis-chart-line {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.analysis-related ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.analysis-related-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.analysis-related-button:hover {
+  border-color: var(--color-primary);
+}
+
+.analysis-history-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.analysis-history-item + .analysis-history-item {
+  margin-top: 10px;
+}
+
+.analysis-history-when {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--color-primary);
+  font: inherit;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.analysis-history-when:hover {
+  text-decoration: underline;
+}
+
+.analysis-history-item .analysis-evidence {
+  flex-basis: 100%;
+}

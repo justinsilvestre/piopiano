@@ -30,6 +30,10 @@ import {
   type ExerciseSamplesAction,
   exerciseSamplesActions,
 } from "#state/page/exerciseSamplesActions.ts";
+import {
+  type HarmonicAnalysisAction,
+  harmonicAnalysisActions,
+} from "#state/page/harmonicAnalysisActions.ts";
 import { type HeaderAction, headerActions } from "#state/page/headerActions.ts";
 import { type HomeAction, homeActions } from "#state/page/homeActions.ts";
 import {
@@ -87,6 +91,7 @@ const featureActionCreators = [
   collectionActions,
   exerciseActions,
   exerciseSamplesActions,
+  harmonicAnalysisActions,
   headerActions,
   homeActions,
   instrumentBadgeActions,
@@ -120,6 +125,7 @@ export type AppAction =
   | CollectionAction
   | ExerciseAction
   | ExerciseSamplesAction
+  | HarmonicAnalysisAction
   | HeaderAction
   | HomeAction
   | InstrumentBadgeAction

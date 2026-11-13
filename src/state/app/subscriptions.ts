@@ -3,6 +3,7 @@ import { actions } from "#state/app/appAction.ts";
 import type { AppState } from "#state/app/appState.ts";
 import type { Subscription } from "#state/app/subscription.ts";
 import * as Collection from "#state/page/collection.ts";
+import * as HarmonicAnalysis from "#state/page/harmonicAnalysis.ts";
 import * as Home from "#state/page/home.ts";
 import * as Library from "#state/page/library.ts";
 import * as PiecePage from "#state/page/piece.ts";
@@ -16,6 +17,9 @@ export function subscriptions(model: AppState): readonly Subscription[] {
     ...Home.subscriptions(model.home),
     ...Library.subscriptions(model.library),
     ...Collection.subscriptions(model.collection),
+    ...(model.route.kind === "HarmonicAnalysisRoute"
+      ? HarmonicAnalysis.subscriptions
+      : []),
     ...(model.instrumentBadge.open ? badgeSubscriptions : []),
   ];
 }

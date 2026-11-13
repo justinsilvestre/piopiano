@@ -27,13 +27,16 @@ type Marks = StepMarks & { earlier?: (StepMarks & { index: number })[] };
  * Properties: `xml`, `marks`. Attributes: `cursor-index`, `zoom`, `range-start`, `range-end`, `cursor-state`,
  * `divisions` (comma-separated measure numbers to mark as the start of a new section),
  * `suggestion-starts` (comma-separated `number=label` pairs marking where suggested sections begin, such as `9=B`),
- * `highlight-measures` (comma-separated measure numbers to highlight lightly), and `tapped-measure` (a measure to outline).
+ * `highlight-measures` (comma-separated measure numbers to highlight lightly), `tapped-measure` (a measure to outline),
+ * and `single-line`, which, when present as the score loads, lays the whole score out on one line of music, as wide as it needs.
  * Events: `score-loaded`, `score-error`, `measure-selected` with the measure's number and box in pixels,
- * and `cursor-placed` with the cursor's position in pixels.
+ * `cursor-placed` with the cursor's position in pixels, and, on a single line, `steps-placed` after every rendering,
+ * with the horizontal position of each step and the score's width in pixels.
  *
  * While playing or practicing, the page is scrolled so that the line after the cursor's is in view.
  * When the range changes, the page is scrolled so that the cursor's line is in view.
  * Elements marked `data-sticky-header` or `data-sticky-footer` are treated as covering the top or bottom of the window.
+ * A score on a single line is instead scrolled sideways, within the nearest element marked `data-score-scroller`, to keep the cursor in view.
  */
 export class ScoreSheet extends HTMLElement {
   static observedAttributes = [
@@ -80,7 +83,10 @@ export class ScoreSheet extends HTMLElement {
       this.overlay = document.createElement("div");
       this.overlay.className = "score-sheet-overlay";
       this.append(this.container, this.overlay);
-      new ResizeObserver(() => this.scheduleRerender()).observe(this);
+      new ResizeObserver(() => {
+        // A single line is as wide as its music, whatever the width of the element.
+        if (!this.isSingleLine()) this.scheduleRerender();
+      }).observe(this);
     }
     if (this.xmlValue) this.load();
   }
@@ -106,6 +112,10 @@ export class ScoreSheet extends HTMLElement {
     }
   }
 
+  private isSingleLine(): boolean {
+    return this.hasAttribute("single-line");
+  }
+
   private integerAttribute(name: string, fallback: number): number {
     const value = Number.parseInt(this.getAttribute(name) ?? "", 10);
     return Number.isFinite(value) ? value : fallback;
@@ -126,6 +136,7 @@ export class ScoreSheet extends HTMLElement {
           drawMeasureNumbers: true,
           drawMeasureNumbersOnlyAtSystemStart: true,
           followCursor: false,
+          renderSingleHorizontalStaffline: this.isSingleLine(),
           cursorsOptions: [
             {
               type: 0,
@@ -178,6 +189,7 @@ export class ScoreSheet extends HTMLElement {
     this.cursorIndex = 0;
     osmd.cursor.show();
     osmd.cursor.reset();
+    if (this.isSingleLine()) this.reportSteps(osmd.cursor);
     this.moveCursor(this.integerAttribute("cursor-index", 0));
     this.buildOverlay();
     this.paintCursorState();
@@ -187,6 +199,23 @@ export class ScoreSheet extends HTMLElement {
     if (!this.osmd) return;
     window.clearTimeout(this.resizeTimer);
     this.resizeTimer = window.setTimeout(() => this.render(), 120);
+  }
+
+  /** Walks the cursor over every step to report where each one was drawn, then puts it back at the start. */
+  private reportSteps(cursor: Cursor) {
+    const origin = this.getBoundingClientRect().left;
+    const lefts: number[] = [];
+    while (!cursor.iterator.EndReached) {
+      const rect = cursor.cursorElement.getBoundingClientRect();
+      lefts.push(rect.left + rect.width / 2 - origin);
+      cursor.next();
+    }
+    cursor.reset();
+    this.dispatchEvent(
+      new CustomEvent("steps-placed", {
+        detail: { lefts, width: this.container.scrollWidth },
+      }),
+    );
   }
 
   private moveCursor(index: number) {
@@ -206,6 +235,22 @@ export class ScoreSheet extends HTMLElement {
     this.paintMarks();
     this.reportCursor(cursor);
     this.scrollAhead();
+    if (this.isSingleLine()) this.scrollAlong(cursor);
+  }
+
+  /** Scrolls a single line sideways when the cursor comes near either edge of the visible part. */
+  private scrollAlong(cursor: Cursor) {
+    const scroller = this.closest("[data-score-scroller]");
+    const rect = cursor.cursorElement?.getBoundingClientRect();
+    if (!scroller || !rect || rect.height === 0) return;
+    const visible = scroller.getBoundingClientRect();
+    const margin = visible.width * SIDE_MARGIN_SHARE;
+    const isComfortable =
+      rect.left >= visible.left + margin &&
+      rect.right <= visible.right - margin;
+    if (isComfortable) return;
+    const distance = rect.left - visible.left - visible.width / 3;
+    scroller.scrollBy({ left: distance, behavior: "smooth" });
   }
 
   private reportCursor(cursor: Cursor) {
@@ -430,6 +475,8 @@ export function parseSuggestionStarts(text: string): Map<number, string> {
   return labels;
 }
 
+/** How close to either edge of the visible part of a single line the cursor may come before the line is scrolled, as a share of its width. */
+const SIDE_MARGIN_SHARE = 0.12;
 /** How far above the top staff and below the bottom staff the measure boxes reach, in OSMD units. */
 const STAFF_PADDING_UNITS = 2;
 

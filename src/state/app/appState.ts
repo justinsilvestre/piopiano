@@ -13,6 +13,7 @@ import * as Midi from "#state/midi.ts";
 import * as Collection from "#state/page/collection.ts";
 import type * as Exercise from "#state/page/exercise.ts";
 import * as ExerciseSamples from "#state/page/exerciseSamples.ts";
+import * as HarmonicAnalysis from "#state/page/harmonicAnalysis.ts";
 import * as Home from "#state/page/home.ts";
 import * as Library from "#state/page/library.ts";
 import type * as Piece from "#state/page/piece.ts";
@@ -58,6 +59,7 @@ export type AppState = Readonly<{
   exerciseRequest: Request | undefined;
   exercise: Exercise.Model | undefined;
   exerciseSamples: ExerciseSamples.Model;
+  harmonicAnalysis: HarmonicAnalysis.Model;
   scales: Scales.Model;
   scalesSamples: ScalesSamples.Model;
   scalesExercise: ScalesExercise.Model | undefined;
@@ -108,6 +110,7 @@ export function init(flags: Flags, url: URL): Update<AppState> {
       exerciseRequest: undefined,
       exercise: undefined,
       exerciseSamples: ExerciseSamples.init,
+      harmonicAnalysis: HarmonicAnalysis.init,
       scales: Scales.init,
       scalesSamples: ScalesSamples.init,
       scalesExercise: undefined,
