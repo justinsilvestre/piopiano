@@ -20,6 +20,10 @@ A user,
   - [x] moves the cursor to that note.
 - when they choose a measure of the score,
   - [x] moves the cursor to the first note of that measure.
+- when they move the cursor to a note, in any of these ways,
+  - [x] hears the notes that begin there.
+- when they turn off Play each note,
+  - [x] moves the cursor without a sound.
 - when the passage is wider than the screen,
   - [x] sees it scroll sideways to keep the cursor in view.
 - when they open the analysis of a piece from their library,
@@ -65,6 +69,20 @@ A user,
   - [x] sees a change that only follows from another, such as a Roman numeral that gains support because its key did, listed beneath the change it follows from.
 - when the cursor is on a note that changed nothing,
   - [x] sees that the note fits how the music is already heard.
+
+## Terms explained
+
+A user,
+
+- when a sentence on the screen uses a term of music theory, such as "passing tone" or "half cadence",
+  - [x] sees the term underlined.
+- when they choose an underlined term,
+  - [x] sees a plain explanation of the term above the list of changes.
+  - [x] keeps seeing the explanation as they move the cursor.
+- when they choose the name of a row under the score,
+  - [x] sees an explanation of what the row shows.
+- when they choose Close, or the same term again,
+  - [x] no longer sees the explanation.
 
 ## A closer look at one reading
 

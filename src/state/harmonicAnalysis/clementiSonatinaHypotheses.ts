@@ -332,7 +332,8 @@ const noteRoles: readonly Hypothesis[] = [
     id: "passing-D-3",
     layer: "Melody",
     label: "P",
-    claim: "The D is a passing tone between E and C.",
+    claim:
+      "The D is a passing tone between E and C. It falls on beat 2, so it is an accented one.",
     dependsOn: ["chord-C-1"],
   },
   {
@@ -369,7 +370,7 @@ const noteRoles: readonly Hypothesis[] = [
     layer: "Melody",
     label: "P",
     claim:
-      "The F and E in the left hand are passing tones, in a run that leads from G back down to C.",
+      "The F and E in the left hand are passing tones, in a run that leads from G back down to C. The E falls on a beat, so it is an accented one.",
     dependsOn: ["chord-G-4"],
   },
   {
@@ -398,7 +399,8 @@ const noteRoles: readonly Hypothesis[] = [
     id: "passing-E-8",
     layer: "Melody",
     label: "P",
-    claim: "The E and F♯ are passing tones between D and the G above.",
+    claim:
+      "The E and F♯ are passing tones between D and the G above. The F♯ falls on a beat, so it is an accented one.",
     dependsOn: ["chord-G-8"],
   },
 ];

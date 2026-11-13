@@ -58,3 +58,24 @@ test("choosing another way of hearing the passage fades the readings it leaves o
     page.getByRole("button", { name: /^Key: G major\. The music changes key/ }),
   ).toHaveClass(/emphasis-aside/);
 });
+
+test("choosing an underlined term explains it", async ({ page }) => {
+  await openAnalysis(page);
+  for (let presses = 0; presses < 3; presses++)
+    await page.keyboard.press("ArrowRight");
+  await page
+    .getByRole("button", { name: "triad: what it means" })
+    .first()
+    .click();
+  await expect(page.locator(".analysis-term-card")).toContainText(
+    "A chord of three notes",
+  );
+});
+
+test("choosing a row's name explains what the row shows", async ({ page }) => {
+  await openAnalysis(page);
+  await page.getByRole("button", { name: "Numerals: what it means" }).click();
+  await expect(page.locator(".analysis-term-card")).toContainText(
+    "A name for a chord by its place in the key",
+  );
+});

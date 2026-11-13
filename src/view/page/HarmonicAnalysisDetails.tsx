@@ -14,6 +14,7 @@ import {
 } from "#state/page/harmonicAnalysisDetails.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { EvidenceList } from "#view/page/HarmonicAnalysisChanges.tsx";
+import { TermText } from "#view/page/HarmonicAnalysisTerms.tsx";
 import { SupportMeter } from "#view/ui/SupportMeter.tsx";
 
 /** The chosen reading: what it claims, what it rests on and competes with, and how its support has changed note by note. */
@@ -31,6 +32,9 @@ export function HarmonicAnalysisDetails({ model }: { model: Model }) {
           Choose a bar under the score, or a change in the list, to see what it
           claims, what it rests on, and how its support has changed.
         </p>
+        <p className="analysis-empty">
+          Choose any underlined word to see what it means.
+        </p>
       </section>
     );
   const { hypothesis, held } = details;
@@ -42,7 +46,9 @@ export function HarmonicAnalysisDetails({ model }: { model: Model }) {
         </span>{" "}
         {hypothesis.label}
       </h2>
-      <p className="analysis-claim">{hypothesis.claim}</p>
+      <p className="analysis-claim">
+        <TermText text={hypothesis.claim} />
+      </p>
       {held === undefined ? (
         <p className="analysis-empty">
           Nothing heard so far has suggested this. Step forward to see it come

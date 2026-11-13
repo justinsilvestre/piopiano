@@ -1,0 +1,302 @@
+/**
+ * Plain explanations of the music-theory terms the analysis uses, for a reader who is still learning them,
+ * and a way to find those terms in the analysis's own sentences.
+ */
+import type { Layer } from "#state/harmonicAnalysis/analysis.ts";
+
+export type Term =
+  | "ChordTone"
+  | "PassingTone"
+  | "NeighborTone"
+  | "HalfStep"
+  | "Downbeat"
+  | "MetricAccent"
+  | "Resolution"
+  | "Harmony"
+  | "Triad"
+  | "Root"
+  | "SeventhChord"
+  | "SecondInversion"
+  | "RomanNumeral"
+  | "Tonic"
+  | "Dominant"
+  | "Subdominant"
+  | "LeadingTone"
+  | "SecondaryLeadingToneChord"
+  | "DominantOfTheDominant"
+  | "CadentialSixFour"
+  | "Key"
+  | "KeySignature"
+  | "Cadence"
+  | "HalfCadence"
+  | "PerfectAuthenticCadence"
+  | "Phrase"
+  | "ParallelPeriod";
+
+export type Entry = Readonly<{
+  term: Term;
+  name: string;
+  explanation: string;
+  /** The wordings by which the term is found in a sentence, in lower case. A term with none is never marked in a sentence. */
+  phrases: readonly string[];
+}>;
+
+/** A stretch of a sentence, and the term it names when it names one. */
+export type Piece = Readonly<{ text: string; term?: Term }>;
+
+export const entries: readonly Entry[] = [
+  {
+    term: "ChordTone",
+    name: "Chord tone",
+    explanation:
+      "A note that belongs to the chord of the moment. The notes that do not belong decorate the chord tones, as a passing tone (P) or a neighbor tone (N) does.",
+    phrases: ["chord tone", "chord tones"],
+  },
+  {
+    term: "PassingTone",
+    name: "Passing tone",
+    explanation:
+      "A note that fills the gap between two chord tones, reached by step and left by step in the same direction. Two in a row can fill a wider gap, and neither belongs to the chord. Most passing tones fall between the beats, and one that falls on a beat is called accented.",
+    phrases: ["passing tone", "passing tones"],
+  },
+  {
+    term: "NeighborTone",
+    name: "Neighbor tone",
+    explanation:
+      "A note one step above or below a chord tone, which leaves that chord tone and goes straight back to it. It does not belong to the chord. One that falls on a beat is called accented.",
+    phrases: ["neighbor tone", "neighbor tones"],
+  },
+  {
+    term: "HalfStep",
+    name: "Half step",
+    explanation:
+      "The smallest distance between two notes on the piano: from one key to the very next one, black or white. B to C is a half step, and so is F to F♯.",
+    phrases: ["half step", "half steps"],
+  },
+  {
+    term: "Downbeat",
+    name: "Downbeat",
+    explanation: "The first beat of a measure, which is felt as the strongest.",
+    phrases: ["downbeat", "downbeats"],
+  },
+  {
+    term: "MetricAccent",
+    name: "Metric accent",
+    explanation:
+      "The weight a note gets from where it falls in the measure. With four beats in a measure, the first beat is the strongest and the third is the next strongest.",
+    phrases: ["metric accent"],
+  },
+  {
+    term: "Resolution",
+    name: "Resolving",
+    explanation:
+      "An unsettled note or chord resolves when it moves to the settled one it was leaning toward, usually by step.",
+    phrases: ["resolve", "resolves", "resolved"],
+  },
+  {
+    term: "Harmony",
+    name: "Harmony",
+    explanation:
+      "The chord that a stretch of music is built on. Its notes may sound together or one after another, and other notes may decorate them.",
+    phrases: ["harmony", "harmonies"],
+  },
+  {
+    term: "Triad",
+    name: "Triad",
+    explanation:
+      "A chord of three notes: a root, the note a third above it, and the note a fifth above it. C, E, and G make the C-major triad.",
+    phrases: ["triad", "triads"],
+  },
+  {
+    term: "Root",
+    name: "Root",
+    explanation:
+      "The note a chord is built up from and named after. C is the root of a C-major chord, whichever of the chord's notes is played lowest.",
+    phrases: ["root", "roots"],
+  },
+  {
+    term: "SeventhChord",
+    name: "Seventh chord",
+    explanation:
+      "A chord of four notes: a triad with one more note on top, a seventh above the root. It sounds less settled than a triad and tends to move on to another chord.",
+    phrases: ["seventh chord", "seventh chords"],
+  },
+  {
+    term: "SecondInversion",
+    name: "Second inversion",
+    explanation:
+      "A chord played with its fifth as the lowest note, such as a G-major chord (G, B, D) with D in the bass. A triad in second inversion is also called a six-four chord, after the sixth and the fourth that its other notes make with the bass.",
+    phrases: ["second inversion", "six-four"],
+  },
+  {
+    term: "RomanNumeral",
+    name: "Roman numeral",
+    explanation:
+      "A name for a chord by its place in the key: I is the chord on the first note of the key's scale, V the chord on the fifth. Capital numerals are major chords and small ones are minor, and a small numeral with ° or ø is a diminished or half-diminished chord. Small figures count up from the lowest note (⁷ marks a seventh chord, ⁶ a chord with its third lowest, ⁶₄ one with its fifth lowest), and a slash reads “of”, so V/V is the V of V.",
+    phrases: ["roman numeral", "roman numerals", "ii⁶", "vi⁶"],
+  },
+  {
+    term: "Tonic",
+    name: "Tonic",
+    explanation:
+      "The home note of a key, and the chord built on it, written I. In C major the tonic is C and the tonic chord is C major. Music sounds at rest there.",
+    phrases: ["tonic"],
+  },
+  {
+    term: "Dominant",
+    name: "Dominant",
+    explanation:
+      "The fifth note of a key's scale, and the chord built on it, written V. In C major the dominant is G and the dominant chord is G major. It pulls strongly toward the tonic.",
+    phrases: ["dominant"],
+  },
+  {
+    term: "Subdominant",
+    name: "Subdominant",
+    explanation:
+      "The fourth note of a key's scale, and the chord built on it, written IV. In G major the subdominant is C. It often leads to the dominant.",
+    phrases: ["subdominant"],
+  },
+  {
+    term: "LeadingTone",
+    name: "Leading tone",
+    explanation:
+      "The note a half step below the tonic, which it pulls up toward. It is the seventh note of a major scale, and in a minor key the seventh note has to be raised a half step to become one. In G major the leading tone is F♯.",
+    phrases: ["leading tone", "leading-tone"],
+  },
+  {
+    term: "SecondaryLeadingToneChord",
+    name: "Secondary leading-tone chord",
+    explanation:
+      "A diminished chord borrowed for a moment from another key to lead into a chord other than the tonic. It is built on the note a half step below that chord's root, and makes that chord sound briefly like a tonic. It is written with a slash: vii°/V, or viiø⁷/V with a seventh, is the leading-tone chord of V.",
+    phrases: ["secondary leading-tone chord"],
+  },
+  {
+    term: "DominantOfTheDominant",
+    name: "Dominant of the dominant",
+    explanation:
+      "The chord that leads to the dominant the way the dominant leads to the tonic, written V/V. Its root is a fifth above the dominant's, and it borrows a note from the dominant's own key. In C major it is D major, with F♯.",
+    phrases: ["dominant of the dominant", "dominant of its dominant"],
+  },
+  {
+    term: "CadentialSixFour",
+    name: "Cadential six-four",
+    explanation:
+      "A figure that decorates the dominant chord at a cadence. Over the dominant's note in the bass, the notes of the tonic chord sound first, on a strong beat, and then step down to the notes of the dominant chord. It is named for the sixth and the fourth those first notes make with the bass.",
+    phrases: ["cadential six-four"],
+  },
+  {
+    term: "Key",
+    name: "Key",
+    explanation:
+      "The home note that a stretch of music centers on, together with the major or minor scale built on that note. Music in C major draws most of its notes from the C-major scale and comes to rest on C.",
+    phrases: [],
+  },
+  {
+    term: "KeySignature",
+    name: "Key signature",
+    explanation:
+      "The sharps or flats written at the start of each line of music, which apply to every note of that name that follows, in any octave. Each key signature belongs to one major key and one minor key: C major and A minor share the one with no sharps or flats.",
+    phrases: ["key signature"],
+  },
+  {
+    term: "Cadence",
+    name: "Cadence",
+    explanation:
+      "The close of a phrase: the chords that bring the music to a resting point, much as punctuation closes a sentence.",
+    phrases: ["cadence", "cadences"],
+  },
+  {
+    term: "HalfCadence",
+    name: "Half cadence",
+    explanation:
+      "A cadence that comes to rest on the dominant chord. The music pauses but sounds unfinished, like a comma, and is expected to go on.",
+    phrases: ["half cadence", "half cadences"],
+  },
+  {
+    term: "PerfectAuthenticCadence",
+    name: "Perfect authentic cadence",
+    explanation:
+      "The most final cadence, like the end of a sentence. The dominant chord moves to the tonic chord, each with its root in the bass, and the melody ends on the tonic note.",
+    phrases: ["perfect authentic cadence", "perfect authentic cadences"],
+  },
+  {
+    term: "Phrase",
+    name: "Phrase",
+    explanation:
+      "A musical thought that ends with a cadence, much as a sentence ends with punctuation. Phrases are often four measures long.",
+    phrases: ["phrase", "phrases"],
+  },
+  {
+    term: "ParallelPeriod",
+    name: "Parallel period",
+    explanation:
+      "A period is a pair of phrases in which the first ends with a weaker cadence and the second answers it with a stronger one. The period is parallel when both phrases begin with the same or nearly the same music.",
+    phrases: ["parallel period", "period"],
+  },
+];
+
+export function entryOf(term: Term): Entry {
+  const found = entries.find((entry) => entry.term === term);
+  if (found === undefined) throw new Error(`No glossary entry for ${term}`);
+  return found;
+}
+
+/** The term that says what a row of the analysis is about. */
+export function layerTerm(layer: Layer): Term {
+  switch (layer) {
+    case "Melody":
+      return "ChordTone";
+    case "Harmony":
+      return "Harmony";
+    case "Function":
+      return "RomanNumeral";
+    case "Key":
+      return "Key";
+    case "Cadence":
+      return "Cadence";
+    case "Phrase":
+      return "Phrase";
+  }
+}
+
+/** Splits a sentence into the terms it uses and the text between them, in order. */
+export function piecesOf(text: string): readonly Piece[] {
+  const pieces: Piece[] = [];
+  let plainFrom = 0;
+  for (const match of text.matchAll(anyPhrase)) {
+    const term = termsByPhrase.get(match[0].toLowerCase());
+    const end = match.index + match[0].length;
+    if (term === undefined || !standsAlone(text, match.index, end)) continue;
+    if (match.index > plainFrom)
+      pieces.push({ text: text.slice(plainFrom, match.index) });
+    pieces.push({ text: match[0], term });
+    plainFrom = end;
+  }
+  if (plainFrom < text.length) pieces.push({ text: text.slice(plainFrom) });
+  return pieces;
+}
+
+const termsByPhrase: ReadonlyMap<string, Term> = new Map(
+  entries.flatMap((entry) =>
+    entry.phrases.map((phrase) => [phrase, entry.term] as const),
+  ),
+);
+
+/** Every phrase, the longest first, so that "half cadence" is found before "cadence". */
+const anyPhrase = new RegExp(
+  [...termsByPhrase.keys()]
+    .sort((a, b) => b.length - a.length)
+    .map((phrase) => phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("|"),
+  "giu",
+);
+
+const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
+
+/** Whether the stretch of text is not part of a longer word. */
+function standsAlone(text: string, start: number, end: number): boolean {
+  return (
+    !LETTER_OR_DIGIT.test(text[start - 1] ?? "") &&
+    !LETTER_OR_DIGIT.test(text[end] ?? "")
+  );
+}

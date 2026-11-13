@@ -1,6 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { actions } from "#state/app/appAction.ts";
-import { analysis, init, update } from "#state/page/harmonicAnalysis.ts";
+import * as SoundEffect from "#state/effects/soundEffects.ts";
+import { note, step } from "#state/fixtures.ts";
+import {
+  analysis,
+  init,
+  type Model,
+  update as updateWith,
+} from "#state/page/harmonicAnalysis.ts";
+import type { SoundOutput } from "#state/settings.ts";
+
+const output: SoundOutput = { kind: "BuiltInSynth" };
+const update = (action: Parameters<typeof updateWith>[1], model: Model) =>
+  updateWith(output, action, model);
+
+/** The page once its score has loaded, with one note at each of the first two events. */
+const loaded = update(
+  actions.harmonicAnalysisScoreLoaded([
+    step(0, 0, [note("RightHand", 72)]),
+    step(1, 0.25, [note("RightHand", 76)]),
+  ]),
+  init,
+)[0];
 
 const lastEvent = analysis.events.length - 1;
 
@@ -42,5 +63,49 @@ describe("harmonicAnalysis update", () => {
       chosenId: "key-C",
     });
     expect(model.chosenId).toBeUndefined();
+  });
+
+  it("sounds the notes that begin at the event stepped to", () => {
+    const [, effects] = update(
+      actions.harmonicAnalysisSteppedForward(),
+      loaded,
+    );
+    expect(effects).toEqual([
+      SoundEffect.playNotes(output, [{ midi: 76, durationSeconds: 0.6 }]),
+    ]);
+  });
+
+  it("sounds the notes of an event that is chosen again", () => {
+    const [, effects] = update(actions.harmonicAnalysisEventChosen(0), loaded);
+    expect(effects).toEqual([
+      SoundEffect.playNotes(output, [{ midi: 72, durationSeconds: 0.6 }]),
+    ]);
+  });
+
+  it("sounds nothing before the score has loaded", () => {
+    const [, effects] = update(actions.harmonicAnalysisSteppedForward(), init);
+    expect(effects).toEqual([]);
+  });
+
+  it("sounds nothing once the sound is turned off", () => {
+    const [quiet] = update(actions.harmonicAnalysisSoundSet(false), loaded);
+    const [, effects] = update(actions.harmonicAnalysisSteppedForward(), quiet);
+    expect(effects).toEqual([]);
+  });
+
+  it("explains a term that is chosen", () => {
+    const [model] = update(
+      actions.harmonicAnalysisTermChosen("HalfCadence"),
+      init,
+    );
+    expect(model.explainedTerm).toBe("HalfCadence");
+  });
+
+  it("puts away the explanation of a term that is chosen again", () => {
+    const [model] = update(actions.harmonicAnalysisTermChosen("HalfCadence"), {
+      ...init,
+      explainedTerm: "HalfCadence",
+    });
+    expect(model.explainedTerm).toBeUndefined();
   });
 });
