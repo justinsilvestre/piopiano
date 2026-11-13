@@ -84,7 +84,7 @@ test("the first exercise waits for a key before showing its notation", async ({
   await page.getByRole("button", { name: "Start", exact: true }).click();
 
   await expect(page.locator(".exercise-keyboard-check")).toHaveText(
-    /No MIDI input is connected/,
+    /No keyboard is connected yet/,
   );
   await expect(page.getByRole("timer")).toHaveCount(0);
   await expect(page.locator("score-sheet svg")).not.toBeVisible();
