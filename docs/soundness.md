@@ -98,6 +98,8 @@ These are the qualities that make the features feel right, beyond doing what the
 - [x] The section menu and the section offer have no close button and no dimmed backdrop; they close on a choice, Escape, or a tap outside.
 - [x] In the section menu, nesting indents only the name, with no guide lines or borders, so the key and medal columns stay lined up.
 - [x] The section offer never covers the measure that was tapped.
+- [x] Selecting a section scrolls its first line into view when it is not already shown.
+- [x] In the section menu, a long history of attempts scrolls within its own area, so the section's controls stay in reach.
 - [x] The explanation of the key and grade reads like a person talking, in a sentence or two each.
 - [x] A scale or arpeggio shows no section menu, details, key, grade, or scores; a piece for one hand shows no hands control.
 - [x] The score looks the same as elsewhere in the app, in both light and dark themes.
@@ -167,7 +169,7 @@ These are the qualities that make the features feel right, beyond doing what the
 - [x] ABRSM gives no tempo parameters, so an exercise's tempo is the source's marked tempo scaled down into a tempo band chosen per level, never faster than written.
 - [x] The time to look an exercise over is half a minute, as in the ABRSM test, during which the user may try out any of it.
 - [ ] The thresholds start as: a pattern is read well at 90% of its notes right in three of the last five exercises containing it; a level check passes at 85% notes and 85% timing on average; placement stops at the first level below 70%. They are to be tuned on real attempts.
-- [x] How well a pattern is read is worked out from recorded attempts, not stored, and ignores repeats and stretch exercises. **(technical)**
+- [x] How well a pattern is read is worked out from recorded attempts, not stored, and ignores repeats and stretch exercises. Stretch exercises still count towards today's set, the calendar, and streaks. **(technical)**
 - [x] Placement exercises count towards how well each pattern is read, but not towards today's set, the streak, or the calendar of completed days.
 - [x] A pattern chip shows how well it is read by icon or text as well as colour.
 - [x] A pattern names a reading skill: something in the notation that the user learns to read, and that the app can tell they played as written. A condition that only makes an excerpt easier, such as a hand staying in one five-finger position, is not a pattern; the level's limits keep excerpts within it instead.

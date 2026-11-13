@@ -32,6 +32,9 @@ A user,
   - [x] sees the cursor skip over it.
 - when they play in Learn mode with one hand only,
   - [x] hears the app play the other hand as they advance, so that the whole piece is heard.
+- when they choose other hands partway through a run,
+  - [x] sees the run start again from the current step, waiting only for the notes of the hands now chosen.
+  - [x] sees the run stop when those hands have nothing left to play in the section.
 - when they choose to hear the notes they play,
   - [x] hears each correct note through the chosen sound output as they play it. This matters when their instrument's own sound is off.
 - when they reach the end of the section,

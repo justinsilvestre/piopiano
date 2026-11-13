@@ -50,15 +50,16 @@ A user,
 - when they start a scale or arpeggio from memory,
   - [x] plays it three times in a row if it is new or being worked on, and once if it is already played well.
   - [x] sees the name of the scale or arpeggio, the hands, the range, the tempo, and which run of the sitting this is, and no notation.
+  - [x] sees an invitation to play any key to check that their keyboard is heard, and then the name of the last note they played.
 - when they tap start,
   - [x] hears a one-measure count-in and then a click on each beat, at the speed ABRSM recommends for the level.
   - [x] plays the scale or arpeggio from memory, up and back down, in time with the click.
 - when they reach the end of a run,
   - [x] sees its score, with each note marked correct, wrong, or missed, and scores for notes and timing.
-  - [x] can go on to the next run, or stop.
+  - [x] can start the next run, which begins its count-in right away, or stop.
   - [x] can open it with its score to practice it.
 - when they finish the last run,
-  - [x] can play it once more, or go back.
+  - [x] can start one more run, which begins its count-in right away, or go back.
 - when they have got the notes of a scale or arpeggio mostly right on three of the last five days they played it from memory, including the most recent one,
   - [x] sees it marked as played well, counting only their best run of each day.
 - when they play it poorly after it was marked as played well,

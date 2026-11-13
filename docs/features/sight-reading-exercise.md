@@ -16,6 +16,13 @@ A user,
 - when the exercise introduces a pattern they have not met,
   - [x] sees the pattern's card before the countdown starts.
   - [x] sees the measures containing the pattern lightly highlighted while looking the music over.
+- when they open the first exercise of a set,
+  - [x] sees an invitation to play any key on their keyboard to begin, and nothing of the music yet.
+  - [x] sees that no keyboard is connected yet, when none is.
+- when they play a key at that point,
+  - [x] goes on to the pattern card or to the music and its countdown, with the note they played named next to the countdown.
+- when they go on to later exercises of the same set,
+  - [x] sees the music and its countdown straight away.
 - when they look the music over before playing a key,
   - [x] sees an invitation to play any key to check that their instrument is heard.
 - when they play notes during the countdown,
