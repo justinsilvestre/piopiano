@@ -1,5 +1,5 @@
 /** Preferences that apply across pieces. */
-import * as D from "#core/decode.ts";
+import { z } from "zod";
 import type { Json } from "#core/json.ts";
 import * as HomeList from "#state/library/homeList.ts";
 import * as Assistant from "#state/settings/assistant.ts";
@@ -63,31 +63,15 @@ export function encode(settings: Settings): Json {
 }
 
 /** Settings stored before a field existed, or with a value no longer known, read that field as its default. */
-export const decoder: D.Decoder<Settings> = D.combine<Settings>({
-  soundOutput: D.field("soundOutput", D.map(soundOutputFromString, D.string)),
-  preferredInputs: withDefault<readonly string[]>(
-    [],
-    D.field("preferredInputs", D.list(D.string)),
-  ),
-  hearOwnNotes: D.field("hearOwnNotes", D.bool),
-  appearance: D.field("appearance", D.map(appearanceFromString, D.string)),
-  assistant: withDefault(
-    Assistant.default_,
-    D.field("assistant", Assistant.decoder),
-  ),
-  homeList: withDefault(
-    default_.homeList,
-    D.field("homeList", HomeList.decoder),
-  ),
-  suggestionGrade: withDefault<SuggestionGrade>(
-    { kind: "WorkedOut" },
-    D.field("suggestionGrade", suggestionGradeDecoder()),
-  ),
-});
-
-function withDefault<A>(value: A, valueDecoder: D.Decoder<A>): D.Decoder<A> {
-  return D.oneOf([valueDecoder, D.succeed(value)]);
-}
+export const schema = z.object({
+  soundOutput: z.string().transform(soundOutputFromString),
+  preferredInputs: z.array(z.string()).catch([]),
+  hearOwnNotes: z.boolean(),
+  appearance: z.string().transform(appearanceFromString),
+  assistant: Assistant.schema.catch(Assistant.default_),
+  homeList: HomeList.schema.catch(default_.homeList),
+  suggestionGrade: suggestionGradeSchema().catch({ kind: "WorkedOut" }),
+}) satisfies z.ZodType<Settings>;
 
 /** A chosen grade is stored as its number, and the worked-out grade as "worked out". */
 function encodeSuggestionGrade(suggestionGrade: SuggestionGrade): Json {
@@ -96,10 +80,12 @@ function encodeSuggestionGrade(suggestionGrade: SuggestionGrade): Json {
     : suggestionGrade.value;
 }
 
-function suggestionGradeDecoder(): D.Decoder<SuggestionGrade> {
-  return D.oneOf<SuggestionGrade>([
-    D.map((value: number) => ({ kind: "ChosenGrade", value }), D.int),
-    D.succeed({ kind: "WorkedOut" }),
+function suggestionGradeSchema() {
+  return z.union([
+    z
+      .int()
+      .transform((value): SuggestionGrade => ({ kind: "ChosenGrade", value })),
+    z.unknown().transform((): SuggestionGrade => ({ kind: "WorkedOut" })),
   ]);
 }
 

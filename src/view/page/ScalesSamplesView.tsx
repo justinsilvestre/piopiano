@@ -1,6 +1,7 @@
+import { z } from "zod";
 import { stringToInt } from "#core/basics.ts";
-import * as D from "#core/decode.ts";
 import { equals } from "#core/equals.ts";
+import { parse } from "#core/schema.ts";
 import { actions } from "#state/app/appAction.ts";
 import type { Model, Reading } from "#state/page/scalesSamples.ts";
 import { soundingSteps } from "#state/page/scalesSamples.ts";
@@ -79,23 +80,26 @@ function ItemSection({ model, item }: { model: Model; item: Item.Item }) {
           attributes={{ zoom: "60" }}
           events={{
             "score-loaded": (event) => {
-              const decoded = D.decodeValue(
-                D.field("steps", Step.listDecoder),
+              const decoded = parse(
+                z.object({ steps: Step.listSchema }),
                 event.detail,
               );
               if (decoded.ok)
                 dispatch(
-                  actions.scalesSamplesScoreLoaded(itemId, decoded.value),
+                  actions.scalesSamplesScoreLoaded(itemId, decoded.value.steps),
                 );
             },
             "score-error": (event) => {
-              const decoded = D.decodeValue(
-                D.field("message", D.string),
+              const decoded = parse(
+                z.object({ message: z.string() }),
                 event.detail,
               );
               if (decoded.ok)
                 dispatch(
-                  actions.scalesSamplesScoreFailed(itemId, decoded.value),
+                  actions.scalesSamplesScoreFailed(
+                    itemId,
+                    decoded.value.message,
+                  ),
                 );
             },
           }}

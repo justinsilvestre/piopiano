@@ -2,7 +2,8 @@
  * The text a score file declares about itself: its titles, the people it names, its rights line,
  * and the words printed on its pages. It never includes the notes.
  */
-import * as D from "#core/decode.ts";
+import { z } from "zod";
+import { float, nullable } from "#core/schema.ts";
 
 export type Declared = Readonly<{
   workTitle: string;
@@ -43,30 +44,25 @@ export const none: Declared = {
   credits: [],
 };
 
-export const decoder: D.Decoder<Declared> = D.combine<Declared>({
-  workTitle: D.field("workTitle", D.string),
-  workNumber: D.field("workNumber", D.string),
-  movementTitle: D.field("movementTitle", D.string),
-  movementNumber: D.field("movementNumber", D.string),
-  creators: D.field("creators", D.list(creatorDecoder())),
-  rights: D.field("rights", D.list(D.string)),
-  credits: D.field("credits", D.list(creditDecoder())),
-});
-
-function creatorDecoder(): D.Decoder<Creator> {
-  return D.combine<Creator>({
-    role: D.field("type", D.string),
-    name: D.field("text", D.string),
-  });
-}
-
-function creditDecoder(): D.Decoder<Credit> {
-  return D.combine<Credit>({
-    types: D.field("types", D.list(D.string)),
-    lines: D.field("lines", D.list(D.string)),
-    fontSize: D.field("fontSize", D.nullable(D.float)),
-    justify: D.field("justify", D.nullable(D.string)),
-    defaultY: D.field("defaultY", D.nullable(D.float)),
-    page: D.field("page", D.int),
-  });
-}
+export const schema = z.object({
+  workTitle: z.string(),
+  workNumber: z.string(),
+  movementTitle: z.string(),
+  movementNumber: z.string(),
+  creators: z.array(
+    z
+      .object({ type: z.string(), text: z.string() })
+      .transform(({ type, text }): Creator => ({ role: type, name: text })),
+  ),
+  rights: z.array(z.string()),
+  credits: z.array(
+    z.object({
+      types: z.array(z.string()),
+      lines: z.array(z.string()),
+      fontSize: nullable(float),
+      justify: nullable(z.string()),
+      defaultY: nullable(float),
+      page: z.int(),
+    }) satisfies z.ZodType<Credit>,
+  ),
+}) satisfies z.ZodType<Declared>;

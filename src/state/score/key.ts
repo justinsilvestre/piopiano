@@ -3,8 +3,8 @@
  * Finding the key of some music is done in `Score.KeyFinding`.
  */
 
+import { z } from "zod";
 import { modBy, range } from "#core/basics.ts";
-import * as D from "#core/decode.ts";
 import { equals } from "#core/equals.ts";
 import type { Json } from "#core/json.ts";
 import type { Mode } from "#state/score/keySignature.ts";
@@ -179,43 +179,20 @@ export function encodeChosen(chosen: ChosenKey): Json {
   };
 }
 
-const letterDecoder: D.Decoder<Letter> = D.andThen(
-  (text: string): D.Decoder<Letter> => {
-    const letter = allLetters.find(
-      (candidate) => letterName(candidate) === text,
-    );
-    return letter !== undefined
-      ? D.succeed(letter)
-      : D.fail(`Unknown letter: ${text}`);
-  },
-  D.string,
-);
+const keySchema = z
+  .object({
+    letter: z.enum(["C", "D", "E", "F", "G", "A", "B"]),
+    alteration: z.int(),
+    mode: KeySignature.modeSchema,
+  })
+  .transform(
+    ({ letter, alteration, mode }): Key => ({
+      tonic: { letter, alteration },
+      mode,
+    }),
+  );
 
-const allLetters = [
-  "C",
-  "D",
-  "E",
-  "F",
-  "G",
-  "A",
-  "B",
-] as const satisfies readonly Letter[];
-
-const keyDecoder: D.Decoder<Key> = D.combine<Key>({
-  tonic: D.combine<Spelling>({
-    letter: D.field("letter", letterDecoder),
-    alteration: D.field("alteration", D.int),
-  }),
-  mode: D.field("mode", KeySignature.modeDecoder),
-});
-
-export const chosenDecoder: D.Decoder<ChosenKey> = D.oneOf<ChosenKey>([
-  D.andThen(
-    (text: string): D.Decoder<ChosenKey> =>
-      text === "none"
-        ? D.succeed({ kind: "ChoseNoKey" })
-        : D.fail(`Unknown key choice: ${text}`),
-    D.string,
-  ),
-  D.map((key): ChosenKey => ({ kind: "ChoseKey", ...key }), keyDecoder),
-]);
+export const chosenSchema = z.union([
+  z.literal("none").transform((): ChosenKey => ({ kind: "ChoseNoKey" })),
+  keySchema.transform((key): ChosenKey => ({ kind: "ChoseKey", ...key })),
+]) satisfies z.ZodType<ChosenKey>;

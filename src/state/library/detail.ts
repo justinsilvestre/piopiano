@@ -1,7 +1,8 @@
 /** The details of a piece the assistant can fill in, and where it found each one. */
-import * as D from "#core/decode.ts";
+import { z } from "zod";
 import type { Json } from "#core/json.ts";
 import { filterMap } from "#core/list.ts";
+import { lookup } from "#core/schema.ts";
 
 export type Detail = "Title" | "Composer" | "Arranger" | "Genre" | "Period";
 
@@ -72,10 +73,20 @@ export function encode(filled: Filled): Json {
   };
 }
 
-export const decoder: D.Decoder<Filled> = D.combine<Filled>({
-  detail: D.field("detail", keyed(detailKeys())),
-  source: D.field("source", keyed(sourceKeys())),
-});
+export const schema = z.object({
+  detail: lookup({
+    title: "Title",
+    composer: "Composer",
+    arranger: "Arranger",
+    genre: "Genre",
+    period: "Period",
+  }),
+  source: lookup({
+    file: "FromFile",
+    "file name": "FromFileName",
+    "known work": "FromKnownWork",
+  }),
+}) satisfies z.ZodType<Filled>;
 
 function sourceKey(source: Source): string {
   switch (source) {
@@ -86,33 +97,4 @@ function sourceKey(source: Source): string {
     case "FromKnownWork":
       return "known work";
   }
-}
-
-function detailKeys(): readonly (readonly [string, Detail])[] {
-  const details: readonly Detail[] = [
-    "Title",
-    "Composer",
-    "Arranger",
-    "Genre",
-    "Period",
-  ];
-  return details.map((detail) => [label(detail), detail] as const);
-}
-
-function sourceKeys(): readonly (readonly [string, Source])[] {
-  const sources: readonly Source[] = [
-    "FromFile",
-    "FromFileName",
-    "FromKnownWork",
-  ];
-  return sources.map((source) => [sourceKey(source), source] as const);
-}
-
-function keyed<A>(pairs: readonly (readonly [string, A])[]): D.Decoder<A> {
-  return D.andThen((key: string) => {
-    const found = pairs.find(([candidate]) => candidate === key);
-    return found === undefined
-      ? D.fail<A>(`unknown value ${key}`)
-      : D.succeed(found[1]);
-  }, D.string);
 }

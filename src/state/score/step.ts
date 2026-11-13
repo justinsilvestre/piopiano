@@ -3,8 +3,8 @@
  * Step `n` corresponds to the renderer's cursor after `n` advances, so the two never disagree.
  */
 
+import { z } from "zod";
 import { sortBy } from "#core/compare.ts";
-import * as D from "#core/decode.ts";
 import {
   dropWhileRight,
   filterMap,
@@ -12,6 +12,7 @@ import {
   last as lastItem,
   maximum,
 } from "#core/list.ts";
+import { float, lookup, maybe, nullable } from "#core/schema.ts";
 import type { Hands, Hand as HandType } from "#state/score/hand.ts";
 import * as Hand from "#state/score/hand.ts";
 import type { KeySignature as KeySignatureType } from "#state/score/keySignature.ts";
@@ -172,91 +173,75 @@ function runRank(
   ];
 }
 
-/** Decodes a field that may be missing, null, or a value this app does not know, as `undefined` in each case. */
-function optionalField<T>(
-  name: string,
-  valueDecoder: D.Decoder<T>,
-): D.Decoder<T | undefined> {
-  return D.oneOf<T | undefined>([
-    D.field(name, D.nullable(valueDecoder)),
-    D.succeed(undefined),
-  ]);
+/** Reads a field that may be missing, null, or a value this app does not know, as `undefined` in each case. */
+function optional<T>(valueSchema: z.ZodType<T>) {
+  return maybe(nullable(valueSchema));
 }
 
-function withDefault<T>(fallback: T, valueDecoder: D.Decoder<T>): D.Decoder<T> {
-  return D.oneOf([valueDecoder, D.succeed(fallback)]);
+/** Reads a list, dropping the items this app does not know. */
+function knownOnly<T>(itemSchema: z.ZodType<T>) {
+  return z
+    .array(maybe(itemSchema))
+    .transform((items) => filterMap<T | undefined, T>((item) => item, items));
 }
 
-/** Decodes a list, dropping the items this app does not know. */
-function knownOnly<T>(itemDecoder: D.Decoder<T>): D.Decoder<T[]> {
-  return D.map<(T | undefined)[], T[]>(
-    (items) => filterMap<T | undefined, T>((item) => item, items),
-    D.list(D.maybe(itemDecoder)),
+const clefsSchema = z.object({
+  upper: Notation.clefSchema,
+  lower: Notation.clefSchema,
+}) satisfies z.ZodType<Clefs>;
+
+const tremoloSchema = lookup({
+  repeated: "Repeated",
+  alternating: "Alternating",
+}) satisfies z.ZodType<Tremolo>;
+
+const noteSchema = z
+  .object({
+    midi: z.int(),
+    hand: Hand.schema,
+    duration: float,
+    tiedFromPrevious: z.boolean(),
+    spelling: Notation.spellingSchema,
+    voice: z.int(),
+    value: Notation.noteValueSchema,
+    dots: z.int(),
+    tuplet: optional(z.int()),
+    articulations: knownOnly(Notation.articulationSchema),
+    ornament: optional(Notation.ornamentSchema),
+    octaveShift: z.int().catch(0),
+    isSpread: z.boolean().catch(false),
+    tremolo: optional(tremoloSchema),
+  })
+  .transform(
+    ({ duration, ...note }): Note => ({
+      ...note,
+      durationWholeNotes: duration,
+    }),
   );
-}
 
-const clefsDecoder: D.Decoder<Clefs> = D.combine<Clefs>({
-  upper: D.field("upper", Notation.clefDecoder),
-  lower: D.field("lower", Notation.clefDecoder),
-});
+const restSchema = z.object({
+  hand: Hand.schema,
+  durationWholeNotes: float,
+  value: Notation.noteValueSchema,
+  dots: z.int(),
+  wholeMeasure: z.boolean(),
+}) satisfies z.ZodType<Rest>;
 
-const tremoloDecoder: D.Decoder<Tremolo> = D.andThen(
-  (text: string): D.Decoder<Tremolo> => {
-    switch (text) {
-      case "repeated":
-        return D.succeed("Repeated");
-      case "alternating":
-        return D.succeed("Alternating");
-      default:
-        return D.fail(`Unknown tremolo: ${text}`);
-    }
-  },
-  D.string,
-);
+const schema = z.object({
+  index: z.int(),
+  measureIndex: z.int(),
+  measureNumber: z.int(),
+  timestamp: float,
+  measureStart: float,
+  beatLength: float,
+  bpm: float,
+  keySignature: KeySignature.schema,
+  timeSignature: Measure.timeSignatureSchema,
+  clefs: clefsSchema,
+  notes: z.array(noteSchema),
+  rests: z.array(restSchema),
+  marksTempoChange: z.boolean().catch(false),
+  marksDynamic: z.boolean().catch(false),
+}) satisfies z.ZodType<Step>;
 
-const noteDecoder: D.Decoder<Note> = D.combine<Note>({
-  midi: D.field("midi", D.int),
-  hand: D.field("hand", Hand.decoder),
-  durationWholeNotes: D.field("duration", D.float),
-  tiedFromPrevious: D.field("tiedFromPrevious", D.bool),
-  spelling: D.field("spelling", Notation.spellingDecoder),
-  voice: D.field("voice", D.int),
-  value: D.field("value", Notation.noteValueDecoder),
-  dots: D.field("dots", D.int),
-  tuplet: optionalField("tuplet", D.int),
-  articulations: D.field(
-    "articulations",
-    knownOnly(Notation.articulationDecoder),
-  ),
-  ornament: optionalField("ornament", Notation.ornamentDecoder),
-  octaveShift: withDefault(0, D.field("octaveShift", D.int)),
-  isSpread: withDefault(false, D.field("isSpread", D.bool)),
-  tremolo: optionalField("tremolo", tremoloDecoder),
-});
-
-const restDecoder: D.Decoder<Rest> = D.combine<Rest>({
-  hand: D.field("hand", Hand.decoder),
-  durationWholeNotes: D.field("durationWholeNotes", D.float),
-  value: D.field("value", Notation.noteValueDecoder),
-  dots: D.field("dots", D.int),
-  wholeMeasure: D.field("wholeMeasure", D.bool),
-});
-
-const decoder: D.Decoder<Step> = D.combine<Step>({
-  index: D.field("index", D.int),
-  measureIndex: D.field("measureIndex", D.int),
-  measureNumber: D.field("measureNumber", D.int),
-  timestamp: D.field("timestamp", D.float),
-  measureStart: D.field("measureStart", D.float),
-  beatLength: D.field("beatLength", D.float),
-  bpm: D.field("bpm", D.float),
-  keySignature: D.field("keySignature", KeySignature.decoder),
-  timeSignature: D.field("timeSignature", Measure.timeSignatureDecoder),
-  clefs: D.field("clefs", clefsDecoder),
-  notes: D.field("notes", D.list(noteDecoder)),
-  rests: D.field("rests", D.list(restDecoder)),
-  marksTempoChange: withDefault(false, D.field("marksTempoChange", D.bool)),
-  marksDynamic: withDefault(false, D.field("marksDynamic", D.bool)),
-});
-
-export const listDecoder: D.Decoder<readonly Step[]> = D.list(decoder);
+export const listSchema = z.array(schema);

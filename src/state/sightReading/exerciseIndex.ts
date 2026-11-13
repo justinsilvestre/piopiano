@@ -3,7 +3,7 @@
  * Each entry holds the patterns it contains once fitted to its level as a `PatternSet`,
  * so that the entries of a level with a given pattern are found by a test of one bit.
  */
-import * as D from "#core/decode.ts";
+import { z } from "zod";
 import type { Adaptation } from "#state/sightReading/exercise.ts";
 import * as Level from "#state/sightReading/level.ts";
 import type { PatternSet } from "#state/sightReading/patternSet.ts";
@@ -95,34 +95,25 @@ export type Shipped = Readonly<{
 /**
  * Reads `{ analyserVersion, pieces }`, where each piece is a pair of its id and its excerpts as `PieceIndex` writes them.
  */
-export const shippedDecoder: D.Decoder<Shipped> = D.andThen(
-  (analyserVersion: number) =>
-    D.map(
-      (pieces: PieceIndex.PieceIndex[]): Shipped => ({
-        analyserVersion,
-        index: fromPieces(pieces),
-      }),
-      D.field("pieces", D.list(shippedPieceDecoder(analyserVersion))),
+export const shippedSchema = z
+  .object({
+    analyserVersion: z.int(),
+    pieces: z.array(
+      z
+        .tuple([z.string(), z.array(PieceIndex.excerptSchema)])
+        .rest(z.unknown()),
     ),
-  D.field("analyserVersion", D.int),
-);
-
-function shippedPieceDecoder(
-  analyserVersion: number,
-): D.Decoder<PieceIndex.PieceIndex> {
-  return D.map(
-    ({
-      pieceId,
-      excerpts,
-    }: Readonly<{ pieceId: string; excerpts: PieceIndex.Excerpt[] }>) => ({
-      pieceId,
+  })
+  .transform(
+    ({ analyserVersion, pieces }): Shipped => ({
       analyserVersion,
-      grade: undefined,
-      excerpts,
-    }),
-    D.combine({
-      pieceId: D.index(0, D.string),
-      excerpts: D.index(1, D.list(PieceIndex.excerptDecoder)),
+      index: fromPieces(
+        pieces.map(([pieceId, excerpts]) => ({
+          pieceId,
+          analyserVersion,
+          grade: undefined,
+          excerpts,
+        })),
+      ),
     }),
   );
-}

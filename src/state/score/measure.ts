@@ -1,6 +1,8 @@
 /** The measures of a score as written, before repeats are expanded into performance order. */
+
+import { z } from "zod";
 import { modBy } from "#core/basics.ts";
-import * as D from "#core/decode.ts";
+import { float, maybe, nullable } from "#core/schema.ts";
 import type { KeySignature as KeySignatureType } from "#state/score/keySignature.ts";
 import * as KeySignature from "#state/score/keySignature.ts";
 
@@ -56,19 +58,12 @@ export function isPickup(measure: Measure): boolean {
   return measure.length < nominalLength(measure) - 1.0e-6;
 }
 
-/** Reads the number of the ending a measure lies in, which is missing or null outside any ending. */
-const endingDecoder = D.oneOf<number | undefined>([
-  D.field("ending", D.nullable(D.int)),
-  D.succeed(undefined),
-]);
+export const timeSignatureSchema = z.object({
+  beats: z.int(),
+  beatType: z.int(),
+}) satisfies z.ZodType<TimeSignature>;
 
-export const timeSignatureDecoder: D.Decoder<TimeSignature> =
-  D.combine<TimeSignature>({
-    beats: D.field("beats", D.int),
-    beatType: D.field("beatType", D.int),
-  });
-
-const barlineDecoder: D.Decoder<Barline> = D.map((text: string): Barline => {
+const barlineSchema = z.string().transform((text): Barline => {
   switch (text) {
     case "double":
       return "Double";
@@ -77,19 +72,20 @@ const barlineDecoder: D.Decoder<Barline> = D.map((text: string): Barline => {
     default:
       return "Single";
   }
-}, D.string);
-
-const decoder: D.Decoder<Measure> = D.combine<Measure>({
-  index: D.field("index", D.int),
-  number: D.field("number", D.int),
-  start: D.field("start", D.float),
-  length: D.field("length", D.float),
-  timeSignature: D.field("timeSignature", timeSignatureDecoder),
-  keySignature: D.field("keySignature", KeySignature.decoder),
-  barline: D.field("barline", barlineDecoder),
-  startsRepeat: D.field("startsRepeat", D.bool),
-  endsRepeat: D.field("endsRepeat", D.bool),
-  ending: endingDecoder,
 });
 
-export const listDecoder: D.Decoder<readonly Measure[]> = D.list(decoder);
+/** The number of the ending a measure lies in is missing or null outside any ending. */
+const schema = z.object({
+  index: z.int(),
+  number: z.int(),
+  start: float,
+  length: float,
+  timeSignature: timeSignatureSchema,
+  keySignature: KeySignature.schema,
+  barline: barlineSchema,
+  startsRepeat: z.boolean(),
+  endsRepeat: z.boolean(),
+  ending: maybe(nullable(z.int())),
+}) satisfies z.ZodType<Measure>;
+
+export const listSchema = z.array(schema);

@@ -2,7 +2,7 @@
  * How the app reaches the assistant: the user's own language model server. The password is kept
  * apart from these settings, so that it never enters a bundle.
  */
-import * as D from "#core/decode.ts";
+import { z } from "zod";
 import type { Json } from "#core/json.ts";
 
 export type Assistant = Readonly<{
@@ -40,10 +40,10 @@ export function encode(assistant: Assistant): Json {
   };
 }
 
-export const decoder: D.Decoder<Assistant> = D.combine<Assistant>({
-  enabled: D.field("enabled", D.bool),
-  serverUrl: D.field("serverUrl", D.string),
-  username: D.field("username", D.string),
-  model: D.field("model", D.string),
-  fillNewPieces: D.field("fillNewPieces", D.bool),
-});
+export const schema = z.object({
+  enabled: z.boolean(),
+  serverUrl: z.string(),
+  username: z.string(),
+  model: z.string(),
+  fillNewPieces: z.boolean(),
+}) satisfies z.ZodType<Assistant>;

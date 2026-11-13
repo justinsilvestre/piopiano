@@ -2,9 +2,11 @@
  * One sight-reading excerpt. It keeps its own MusicXML so that its history survives a deleted source piece.
  * Measures are written positions in the source piece, counted from 0.
  */
+
+import { z } from "zod";
 import { clamp, indexes } from "#core/basics.ts";
-import * as D from "#core/decode.ts";
 import type { Json } from "#core/json.ts";
+import { lookup } from "#core/schema.ts";
 import type { Posix } from "#core/time.ts";
 import type { Hand } from "#state/score/hand.ts";
 
@@ -64,32 +66,21 @@ export function encode(exercise: Exercise): Json {
   };
 }
 
-/** Records without adaptations or pattern ids decode with empty lists. */
-export const decoder: D.Decoder<Exercise> = D.combine<Exercise>({
-  id: D.field("id", D.string),
-  pieceId: D.field("pieceId", D.string),
-  firstMeasure: D.field("firstMeasure", D.int),
-  lastMeasure: D.field("lastMeasure", D.int),
-  adaptations: listOrEmpty("adaptations", adaptationDecoder()),
-  level: D.field("level", D.int),
-  patternIds: listOrEmpty("patternIds", D.string),
-  tempoBpm: D.field("tempoBpm", D.int),
-  musicXml: D.field("musicXml", D.string),
-  createdAt: D.field("createdAt", D.int),
-});
+const handSchema = lookup({ right: "RightHand", left: "LeftHand" });
 
-function listOrEmpty<T>(
-  name: string,
-  itemDecoder: D.Decoder<T>,
-): D.Decoder<T[]> {
-  return D.andThen(
-    (present) =>
-      present === undefined
-        ? D.succeed<T[]>([])
-        : D.field(name, D.list(itemDecoder)),
-    D.maybe(D.field(name, D.value)),
-  );
-}
+/** Records without adaptations or pattern ids decode with empty lists. */
+export const schema = z.object({
+  id: z.string(),
+  pieceId: z.string(),
+  firstMeasure: z.int(),
+  lastMeasure: z.int(),
+  adaptations: z.array(adaptationSchema()).default([]),
+  level: z.int(),
+  patternIds: z.array(z.string()).default([]),
+  tempoBpm: z.int(),
+  musicXml: z.string(),
+  createdAt: z.int(),
+}) satisfies z.ZodType<Exercise>;
 
 /** An adaptation in the shape the excerpt builder takes. */
 export function encodeAdaptation(adaptation: Adaptation): Json {
@@ -119,64 +110,51 @@ export function encodeAdaptation(adaptation: Adaptation): Json {
   }
 }
 
-function adaptationDecoder(): D.Decoder<Adaptation> {
-  return D.andThen(
-    (kind: string): D.Decoder<Adaptation> => {
-      switch (kind) {
-        case "transpose":
-          return D.map(
-            ({ semitones, targetFifths }) =>
-              ({
-                kind: "Transposed",
-                semitones,
-                targetFifths,
-              }) satisfies Adaptation,
-            D.combine<{ semitones: number; targetFifths: number }>({
-              semitones: D.field("semitones", D.int),
-              targetFifths: D.field("targetFifths", D.int),
-            }),
-          );
-        case "oneHand":
-          return D.map<Hand, Adaptation>(
-            (value) => ({ kind: "OneHand", value }) satisfies Adaptation,
-            D.field("hand", handDecoder),
-          );
-        case "octaveShift":
-          return D.map(
-            ({ hand, octaves }) =>
-              ({ kind: "OctaveShift", hand, octaves }) satisfies Adaptation,
-            D.combine<{ hand: Hand; octaves: number }>({
-              hand: D.field("hand", handDecoder),
-              octaves: D.field("octaves", D.int),
-            }),
-          );
-        case "thinChords":
-          return D.succeed({ kind: "ThinnedChords" });
-        case "removeOrnaments":
-          return D.succeed({ kind: "OrnamentsRemoved" });
-        case "augment":
-          return D.succeed({ kind: "Augmented" });
-        case "topVoice":
-          return D.succeed({ kind: "TopVoiceOnly" });
-        default:
-          return D.fail(`Unknown adaptation: ${kind}`);
-      }
-    },
-    D.field("kind", D.string),
-  );
+function adaptationSchema() {
+  return z.discriminatedUnion("kind", [
+    z
+      .object({
+        kind: z.literal("transpose"),
+        semitones: z.int(),
+        targetFifths: z.int(),
+      })
+      .transform(
+        ({ semitones, targetFifths }): Adaptation => ({
+          kind: "Transposed",
+          semitones,
+          targetFifths,
+        }),
+      ),
+    z
+      .object({ kind: z.literal("oneHand"), hand: handSchema })
+      .transform(({ hand }): Adaptation => ({ kind: "OneHand", value: hand })),
+    z
+      .object({
+        kind: z.literal("octaveShift"),
+        hand: handSchema,
+        octaves: z.int(),
+      })
+      .transform(
+        ({ hand, octaves }): Adaptation => ({
+          kind: "OctaveShift",
+          hand,
+          octaves,
+        }),
+      ),
+    tagOnly("thinChords", { kind: "ThinnedChords" }),
+    tagOnly("removeOrnaments", { kind: "OrnamentsRemoved" }),
+    tagOnly("augment", { kind: "Augmented" }),
+    tagOnly("topVoice", { kind: "TopVoiceOnly" }),
+  ]);
+}
+
+function tagOnly<const Kind extends string>(
+  kind: Kind,
+  adaptation: Adaptation,
+) {
+  return z.object({ kind: z.literal(kind) }).transform(() => adaptation);
 }
 
 function encodeHand(hand: Hand): Json {
   return hand === "RightHand" ? "right" : "left";
 }
-
-const handDecoder: D.Decoder<Hand> = D.andThen((value: string) => {
-  switch (value) {
-    case "right":
-      return D.succeed<Hand>("RightHand");
-    case "left":
-      return D.succeed<Hand>("LeftHand");
-    default:
-      return D.fail<Hand>(`Unknown hand: ${value}`);
-  }
-}, D.string);

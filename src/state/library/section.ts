@@ -3,10 +3,12 @@
  * The whole piece is represented as a section too, with the piece's own id, so that
  * progress can be recorded against it without a stored record.
  */
+
+import { z } from "zod";
 import { sort, sortBy } from "#core/compare.ts";
-import * as D from "#core/decode.ts";
 import type { Json } from "#core/json.ts";
 import { map2, unique } from "#core/list.ts";
+import { maybe } from "#core/schema.ts";
 import type { Posix } from "#core/time.ts";
 import * as Key from "#state/score/key.ts";
 
@@ -112,16 +114,20 @@ function chosenKeyField(chosen: Key.ChosenKey | undefined): {
  * taken to have been last changed when it was created.
  * A section stored before the user could choose its key, or without a choice, has no chosen key.
  */
-export const decoder: D.Decoder<Section> = D.combine<Section>({
-  id: D.field("id", D.string),
-  pieceId: D.field("pieceId", D.string),
-  name: D.field("name", D.string),
-  startMeasure: D.field("startMeasure", D.int),
-  endMeasure: D.field("endMeasure", D.int),
-  chosenKey: D.maybe(D.field("chosenKey", Key.chosenDecoder)),
-  createdAt: D.field("createdAt", D.int),
-  updatedAt: D.oneOf([
-    D.field("updatedAt", D.int),
-    D.field("createdAt", D.int),
-  ]),
-});
+export const schema = z
+  .object({
+    id: z.string(),
+    pieceId: z.string(),
+    name: z.string(),
+    startMeasure: z.int(),
+    endMeasure: z.int(),
+    chosenKey: maybe(Key.chosenSchema),
+    createdAt: z.int(),
+    updatedAt: maybe(z.int()),
+  })
+  .transform(
+    (section): Section => ({
+      ...section,
+      updatedAt: section.updatedAt ?? section.createdAt,
+    }),
+  );

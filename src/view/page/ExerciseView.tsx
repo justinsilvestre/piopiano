@@ -1,6 +1,7 @@
 import clsx from "clsx";
+import { z } from "zod";
 import { clamp } from "#core/basics.ts";
-import * as D from "#core/decode.ts";
+import { parse } from "#core/schema.ts";
 import { actions } from "#state/app/appAction.ts";
 import {
   isCountdownOptional,
@@ -308,12 +309,12 @@ function ExerciseViewNotation({ run }: { run: ExerciseRun.Run }) {
         }}
         events={{
           "score-loaded": (event) => {
-            const decoded = D.decodeValue(
-              D.at(["detail", "steps"], Step.listDecoder),
-              event,
+            const decoded = parse(
+              z.object({ steps: Step.listSchema }),
+              event.detail,
             );
             if (decoded.ok)
-              dispatch(actions.exerciseScoreLoaded(decoded.value));
+              dispatch(actions.exerciseScoreLoaded(decoded.value.steps));
           },
           "score-error": () => dispatch(actions.exerciseScoreFailed()),
         }}

@@ -1,5 +1,5 @@
-import * as D from "#core/decode.ts";
 import { ok } from "#core/result.ts";
+import { parse, parseJson } from "#core/schema.ts";
 import * as BuiltIn from "#state/library/builtIn.ts";
 
 const entry: BuiltIn.Entry = {
@@ -33,17 +33,15 @@ const categorizedManifest =
   '[{"id": "bach-minuet", "file": "bach-minuet.mxl", "title": "Minuet", "composer": "J. S. Bach", "arranger": "", "license": "Public domain", "source": "https://example.org/minuet", "genre": "Classical", "period": "Baroque"}]';
 
 describe("Library.BuiltIn", () => {
-  describe("manifestDecoder", () => {
+  describe("manifestSchema", () => {
     it("reads the entries of the manifest, without a genre or period when they have none", () => {
-      expect(D.decodeString(BuiltIn.manifestDecoder, manifest)).toEqual(
-        ok([entry]),
-      );
+      expect(parseJson(BuiltIn.manifestSchema, manifest)).toEqual(ok([entry]));
     });
 
     it("reads the genre and period of an entry", () => {
-      expect(
-        D.decodeString(BuiltIn.manifestDecoder, categorizedManifest),
-      ).toEqual(ok([categorized]));
+      expect(parseJson(BuiltIn.manifestSchema, categorizedManifest)).toEqual(
+        ok([categorized]),
+      );
     });
   });
 
@@ -98,9 +96,9 @@ describe("Library.BuiltIn", () => {
 
   describe("a choice when encoded and decoded", () => {
     it("is the same choice", () => {
-      expect(
-        D.decodeValue(BuiltIn.choiceDecoder, BuiltIn.encodeChoice(choice)),
-      ).toEqual(ok(choice));
+      expect(parse(BuiltIn.choiceSchema, BuiltIn.encodeChoice(choice))).toEqual(
+        ok(choice),
+      );
     });
   });
 });

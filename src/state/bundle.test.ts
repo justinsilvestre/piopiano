@@ -1,5 +1,5 @@
-import * as D from "#core/decode.ts";
 import { ok } from "#core/result.ts";
+import { parse, parseJson } from "#core/schema.ts";
 import * as Bundle from "#state/bundle.ts";
 import type { Choice } from "#state/library/builtIn.ts";
 import type { Piece } from "#state/library/piece.ts";
@@ -142,7 +142,7 @@ const olderBundle = `{"formatVersion": 1, "exportedAt": 99, "attempts": [],
     "settings": ${settingsText}}`;
 
 function roundTrip(bundle: Bundle.Bundle) {
-  return D.decodeValue(Bundle.decoder, Bundle.encode(bundle));
+  return parse(Bundle.schema, Bundle.encode(bundle));
 }
 
 describe("Bundle", () => {
@@ -168,7 +168,7 @@ describe("Bundle", () => {
     });
 
     it("reads pieces and sections exported before keys could be chosen as having no chosen key", () => {
-      const decoded = D.decodeString(Bundle.decoder, olderBundle);
+      const decoded = parseJson(Bundle.schema, olderBundle);
       expect(
         decoded.ok
           ? [
@@ -193,7 +193,7 @@ describe("Bundle", () => {
     });
 
     it("reads a version 1 bundle as having no exercises", () => {
-      const decoded = D.decodeString(Bundle.decoder, olderBundle);
+      const decoded = parseJson(Bundle.schema, olderBundle);
       expect(
         decoded.ok
           ? [
@@ -218,7 +218,7 @@ describe("Bundle", () => {
     });
 
     it("reads a version 3 bundle as having no scale data", () => {
-      const decoded = D.decodeString(Bundle.decoder, formatThreeBundle);
+      const decoded = parseJson(Bundle.schema, formatThreeBundle);
       expect(
         decoded.ok
           ? [decoded.value.data.scaleAttempts, decoded.value.data.scales]
@@ -235,16 +235,16 @@ describe("Bundle", () => {
     });
 
     it("reads a version 1 bundle as having no choices for built-in pieces", () => {
-      const decoded = D.decodeString(Bundle.decoder, olderBundle);
+      const decoded = parseJson(Bundle.schema, olderBundle);
       expect(decoded.ok ? decoded.value.data.builtInChoices : decoded).toEqual(
         [],
       );
     });
 
     it("rejects a bundle from a newer format", () => {
-      expect(
-        D.decodeString(Bundle.decoder, '{"formatVersion": 99}').ok,
-      ).toEqual(false);
+      expect(parseJson(Bundle.schema, '{"formatVersion": 99}').ok).toEqual(
+        false,
+      );
     });
   });
 

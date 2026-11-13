@@ -1,4 +1,4 @@
-import * as D from "#core/decode.ts";
+import { parseJson } from "#core/schema.ts";
 import * as ExerciseIndex from "#state/sightReading/exerciseIndex.ts";
 import * as PatternSet from "#state/sightReading/patternSet.ts";
 import type { PieceIndex } from "#state/sightReading/pieceIndex.ts";
@@ -78,14 +78,14 @@ describe("SightReading.ExerciseIndex", () => {
     ).toEqual(["a", "b"]);
   });
 
-  describe("shippedDecoder", () => {
+  describe("shippedSchema", () => {
     it("reads the analyser version", () => {
-      const result = D.decodeString(ExerciseIndex.shippedDecoder, shipped);
+      const result = parseJson(ExerciseIndex.shippedSchema, shipped);
       expect(result.ok && result.value.analyserVersion).toEqual(7);
     });
 
     it("lists each piece's excerpts by level", () => {
-      const result = D.decodeString(ExerciseIndex.shippedDecoder, shipped);
+      const result = parseJson(ExerciseIndex.shippedSchema, shipped);
       expect(result.ok && pieceIdsAt(2, result.value.index)).toEqual([
         "minuet",
         "waltz",
@@ -93,7 +93,7 @@ describe("SightReading.ExerciseIndex", () => {
     });
 
     it("keeps an excerpt's measures", () => {
-      const result = D.decodeString(ExerciseIndex.shippedDecoder, shipped);
+      const result = parseJson(ExerciseIndex.shippedSchema, shipped);
       expect(
         result.ok &&
           ExerciseIndex.atLevel(2, result.value.index).map((entry) => [

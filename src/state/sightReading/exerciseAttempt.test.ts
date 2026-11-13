@@ -1,6 +1,7 @@
-import * as D from "#core/decode.ts";
+import { z } from "zod";
 import type { Json } from "#core/json.ts";
 import { ok } from "#core/result.ts";
+import { parse, parseJson } from "#core/schema.ts";
 import type { Kind } from "#state/sightReading/exerciseAttempt.ts";
 import * as ExerciseAttempt from "#state/sightReading/exerciseAttempt.ts";
 
@@ -38,10 +39,7 @@ describe("ExerciseAttempt", () => {
     it("returns the same attempt for every kind", () => {
       expect(
         allKinds.map((kind) =>
-          D.decodeValue(
-            ExerciseAttempt.decoder,
-            ExerciseAttempt.encode(attempt(kind)),
-          ),
+          parse(ExerciseAttempt.schema, ExerciseAttempt.encode(attempt(kind))),
         ),
       ).toEqual(allKinds.map((kind) => ok(attempt(kind))));
     });
@@ -50,8 +48,8 @@ describe("ExerciseAttempt", () => {
   describe("when decoding a record without pattern results", () => {
     it("uses an empty list", () => {
       expect(
-        D.decodeValue(
-          ExerciseAttempt.decoder,
+        parse(
+          ExerciseAttempt.schema,
           withoutPatternResults(ExerciseAttempt.encode(attempt("Daily"))),
         ),
       ).toEqual(ok({ ...attempt("Daily"), patternResults: [] }));
@@ -61,8 +59,8 @@ describe("ExerciseAttempt", () => {
   describe("when encoded and decoded without timing", () => {
     it("has no timing", () => {
       expect(
-        D.decodeValue(
-          D.map((decoded) => decoded.timing, ExerciseAttempt.decoder),
+        parse(
+          ExerciseAttempt.schema.transform((decoded) => decoded.timing),
           ExerciseAttempt.encode(unplayed(undefined)),
         ),
       ).toEqual(ok(undefined));
@@ -72,8 +70,8 @@ describe("ExerciseAttempt", () => {
   describe("when decoding a record that scored timing although no note was correct", () => {
     it("has no timing", () => {
       expect(
-        D.decodeValue(
-          D.map((decoded) => decoded.timing, ExerciseAttempt.decoder),
+        parse(
+          ExerciseAttempt.schema.transform((decoded) => decoded.timing),
           ExerciseAttempt.encode(unplayed(1)),
         ),
       ).toEqual(ok(undefined));
@@ -83,8 +81,8 @@ describe("ExerciseAttempt", () => {
   describe("when decoding an unknown kind", () => {
     it("fails", () => {
       expect(
-        D.decodeString(
-          ExerciseAttempt.decoder,
+        parseJson(
+          ExerciseAttempt.schema,
           '{"id":"a","exerciseId":"e","kind":"bonus","notes":1,"timing":1,"flow":1,"tempoBpm":60,"startedAt":0,"durationMs":1}',
         ).ok,
       ).toEqual(false);
@@ -93,7 +91,10 @@ describe("ExerciseAttempt", () => {
 });
 
 function withoutPatternResults(value: Json): Json {
-  const decoded = D.decodeValue(D.keyValuePairs(D.value), value);
+  const decoded = parse(
+    z.record(z.string(), z.unknown()).transform(Object.entries),
+    value,
+  );
   const pairs = decoded.ok ? decoded.value : [];
   return Object.fromEntries(
     pairs.filter(([name]) => name !== "patternResults"),

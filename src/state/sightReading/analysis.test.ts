@@ -1,6 +1,7 @@
-import * as D from "#core/decode.ts";
+import type { z } from "zod";
 import type { Json } from "#core/json.ts";
 import { ok, type Result } from "#core/result.ts";
+import { parse } from "#core/schema.ts";
 import {
   type Bar,
   chords,
@@ -313,7 +314,7 @@ function codecTests() {
   describe("codec", () => {
     it("round-trips an analysis", () => {
       expect(
-        roundTrip(Analysis.encode, Analysis.decoder, analysed(fourMeasures)),
+        roundTrip(Analysis.encode, Analysis.schema, analysed(fourMeasures)),
       ).toEqual(ok(analysed(fourMeasures)));
     });
 
@@ -321,7 +322,7 @@ function codecTests() {
       expect(
         roundTrip(
           Analysis.encode,
-          Analysis.decoder,
+          Analysis.schema,
           withKey(analysed(fourMeasures)),
         ),
       ).toEqual(ok(withKey(analysed(fourMeasures))));
@@ -329,7 +330,7 @@ function codecTests() {
 
     it("round-trips an analysis with variants", () => {
       expect(
-        roundTrip(Analysis.encode, Analysis.decoder, analysed(leftHandTriads)),
+        roundTrip(Analysis.encode, Analysis.schema, analysed(leftHandTriads)),
       ).toEqual(ok(analysed(leftHandTriads)));
     });
 
@@ -347,7 +348,7 @@ function codecTests() {
         rightRange: undefined,
         leftRange: undefined,
       };
-      expect(roundTrip(Segment.encode, Segment.decoder, segment)).toEqual(
+      expect(roundTrip(Segment.encode, Segment.schema, segment)).toEqual(
         ok(segment),
       );
     });
@@ -358,7 +359,7 @@ function codecTests() {
         rightRange: [60, 72] as const,
         leftRange: [40, 55] as const,
       };
-      expect(roundTrip(Segment.encode, Segment.decoder, segment)).toEqual(
+      expect(roundTrip(Segment.encode, Segment.schema, segment)).toEqual(
         ok(segment),
       );
     });
@@ -366,7 +367,7 @@ function codecTests() {
 }
 
 function currentOf(json: Json): Result<string, boolean> {
-  const decoded = D.decodeValue(Analysis.decoder, json);
+  const decoded = parse(Analysis.schema, json);
   return decoded.ok ? ok(Analysis.isCurrent(decoded.value)) : decoded;
 }
 
@@ -413,10 +414,10 @@ function firstCandidate(bars: readonly Bar[]): Analysis.Candidate | undefined {
 
 function roundTrip<A>(
   encode: (value: A) => Json,
-  decoder: D.Decoder<A>,
+  schema: z.ZodType<A>,
   value: A,
 ): Result<string, A> {
-  return D.decodeValue(decoder, encode(value));
+  return parse(schema, encode(value));
 }
 
 const silentSegment: Segment.Segment = {

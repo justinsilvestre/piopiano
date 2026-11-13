@@ -2,7 +2,7 @@
  * The user's scales level and options, stored once the user has chosen a level.
  * The level is an `Int` from 0 (Initial) to 8, independent of the sight-reading level.
  */
-import * as D from "#core/decode.ts";
+import { z } from "zod";
 import type { Json } from "#core/json.ts";
 import type { Posix } from "#core/time.ts";
 
@@ -27,11 +27,8 @@ export function encode(scales: Scales): Json {
 }
 
 /** A record without a daily goal decodes with the default one. */
-export const decoder: D.Decoder<Scales> = D.combine<Scales>({
-  level: D.field("level", D.int),
-  levelSetAt: D.field("levelSetAt", D.int),
-  dailyGoal: D.oneOf([
-    D.field("dailyGoal", D.int),
-    D.succeed(defaultDailyGoal),
-  ]),
-});
+export const schema = z.object({
+  level: z.int(),
+  levelSetAt: z.int(),
+  dailyGoal: z.int().catch(defaultDailyGoal),
+}) satisfies z.ZodType<Scales>;

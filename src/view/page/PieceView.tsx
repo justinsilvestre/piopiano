@@ -1,17 +1,18 @@
 import type { ReactNode } from "react";
-import * as D from "#core/decode.ts";
+import { z } from "zod";
+import { maybe, parse } from "#core/schema.ts";
 import { actions } from "#state/app/appAction.ts";
 import * as Section from "#state/library/section.ts";
 import type { Model, Practice } from "#state/page/piece.ts";
 import * as Piece from "#state/page/piece.ts";
 import * as PiecePlay from "#state/page/piecePlay.ts";
 import {
-  cursorBoxDecoder,
+  cursorBoxSchema,
   cursorState,
   divisionsAttribute,
   encodeMarks,
-  measureBoxDecoder,
-  scoreInfoDecoder,
+  measureBoxSchema,
+  scoreInfoSchema,
   suggestionStartsAttribute,
 } from "#state/page/pieceView.ts";
 import * as Engine from "#state/practice/engine.ts";
@@ -205,18 +206,19 @@ function PieceScoreSheet({
       }}
       events={{
         "score-loaded": (event) => {
-          const info = D.decodeValue(scoreInfoDecoder, event.detail);
+          const info = parse(scoreInfoSchema, event.detail);
           if (info.ok) dispatch(actions.pieceScoreLoaded(info.value));
         },
         "score-error": (event) => {
-          const message = D.decodeValue(
-            D.field("message", D.string),
+          const message = parse(
+            z.object({ message: z.string() }),
             event.detail,
           );
-          if (message.ok) dispatch(actions.pieceScoreFailed(message.value));
+          if (message.ok)
+            dispatch(actions.pieceScoreFailed(message.value.message));
         },
         "measure-selected": (event) => {
-          const tapped = D.decodeValue(measureTappedDecoder, event.detail);
+          const tapped = parse(measureTappedSchema, event.detail);
           if (tapped.ok)
             dispatch(
               actions.pieceMeasureTapped(
@@ -226,7 +228,7 @@ function PieceScoreSheet({
             );
         },
         "cursor-placed": (event) => {
-          const box = D.decodeValue(cursorBoxDecoder, event.detail);
+          const box = parse(cursorBoxSchema, event.detail);
           if (box.ok) dispatch(actions.pieceCursorPlaced(box.value));
         },
       }}
@@ -234,10 +236,12 @@ function PieceScoreSheet({
   );
 }
 
-const measureTappedDecoder = D.combine({
-  measure: D.field("measureNumber", D.int),
-  box: D.maybe(D.field("box", measureBoxDecoder)),
-});
+const measureTappedSchema = z
+  .object({
+    measureNumber: z.int(),
+    box: maybe(measureBoxSchema),
+  })
+  .transform(({ measureNumber, box }) => ({ measure: measureNumber, box }));
 
 // KEYBOARD
 

@@ -3,9 +3,11 @@
  * `accuracy` is the share of notes played correctly. `timing`, recorded only in Perform mode, is the share of those that were in time.
  * It is `undefined` in Perform mode when no note was played correctly.
  */
+
+import { z } from "zod";
 import { sortBy } from "#core/compare.ts";
-import * as D from "#core/decode.ts";
 import type { Json } from "#core/json.ts";
+import { float, lookup, maybe } from "#core/schema.ts";
 import type { Posix } from "#core/time.ts";
 import * as Hand from "#state/score/hand.ts";
 
@@ -63,23 +65,22 @@ export function encode(attempt: Attempt): Json {
 }
 
 /** Older records scored timing as 1 when no note was played correctly; these decode without timing. */
-export const decoder: D.Decoder<Attempt> = D.map(
-  withoutUnfoundedTiming,
-  D.combine<Attempt>({
-    id: D.field("id", D.string),
-    pieceId: D.field("pieceId", D.string),
-    sectionId: D.field("sectionId", D.string),
-    mode: D.field("mode", modeDecoder()),
-    hands: D.field("hands", Hand.handsDecoder),
-    tempoPercent: D.field("tempoPercent", D.int),
-    accuracy: D.field("accuracy", D.float),
-    timing: D.maybe(D.field("timing", D.float)),
-    wrongNotes: D.field("wrongNotes", D.int),
-    stepsPlayed: D.field("stepsPlayed", D.int),
-    startedAt: D.field("startedAt", D.int),
-    durationMs: D.field("durationMs", D.int),
-  }),
-);
+export const schema = z
+  .object({
+    id: z.string(),
+    pieceId: z.string(),
+    sectionId: z.string(),
+    mode: lookup({ practice: "LearnMode", play: "PerformMode" }),
+    hands: Hand.handsSchema,
+    tempoPercent: z.int(),
+    accuracy: float,
+    timing: maybe(float),
+    wrongNotes: z.int(),
+    stepsPlayed: z.int(),
+    startedAt: z.int(),
+    durationMs: z.int(),
+  })
+  .transform(withoutUnfoundedTiming) satisfies z.ZodType<Attempt>;
 
 function withoutUnfoundedTiming(attempt: Attempt): Attempt {
   return attempt.accuracy === 0 ? { ...attempt, timing: undefined } : attempt;
@@ -92,17 +93,4 @@ function modeToString(mode: Mode): string {
     case "PerformMode":
       return "play";
   }
-}
-
-function modeDecoder(): D.Decoder<Mode> {
-  return D.andThen((value: string) => {
-    switch (value) {
-      case "practice":
-        return D.succeed<Mode>("LearnMode");
-      case "play":
-        return D.succeed<Mode>("PerformMode");
-      default:
-        return D.fail<Mode>(`Unknown mode: ${value}`);
-    }
-  }, D.string);
 }

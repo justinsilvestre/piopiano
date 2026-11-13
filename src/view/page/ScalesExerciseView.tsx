@@ -1,4 +1,5 @@
-import * as D from "#core/decode.ts";
+import { z } from "zod";
+import { parse } from "#core/schema.ts";
 import { actions } from "#state/app/appAction.ts";
 import * as PiecePlay from "#state/page/piecePlay.ts";
 import type { Model, Verdict } from "#state/page/scalesExercise.ts";
@@ -239,12 +240,9 @@ function Notation({ model, run }: { model: Model; run: Run }) {
         }}
         events={{
           "score-loaded": (event) => {
-            const decoded = D.decodeValue(
-              D.field("steps", Step.listDecoder),
-              event.detail,
-            );
+            const decoded = parse(stepsDetailSchema, event.detail);
             if (decoded.ok)
-              dispatch(actions.scalesExerciseScoreLoaded(decoded.value));
+              dispatch(actions.scalesExerciseScoreLoaded(decoded.value.steps));
           },
           "score-error": () => dispatch(actions.scalesExerciseScoreFailed()),
         }}
@@ -461,3 +459,5 @@ function itemName(itemId: string): string {
   const item = Requirements.find(itemId);
   return item === undefined ? itemId : Item.name(item);
 }
+
+const stepsDetailSchema = z.object({ steps: Step.listSchema });

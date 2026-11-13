@@ -1,5 +1,6 @@
-import * as D from "#core/decode.ts";
+import { z } from "zod";
 import { ok } from "#core/result.ts";
+import { maybe, parse, parseJson } from "#core/schema.ts";
 import * as Section from "#state/library/section.ts";
 
 const section: Section.Section = {
@@ -96,17 +97,15 @@ describe("Library.Section", () => {
   describe("decoder", () => {
     it("treats a section stored without a change time as last changed when it was created", () => {
       expect(
-        D.decodeString(
-          D.map((decoded) => decoded.updatedAt, Section.decoder),
+        parseJson(
+          Section.schema.transform((decoded) => decoded.updatedAt),
           storedBeforeKeys,
         ),
       ).toEqual(ok(7));
     });
 
     it("reads a section stored before keys could be chosen as having no chosen key", () => {
-      expect(D.decodeString(Section.decoder, storedBeforeKeys)).toEqual(
-        ok(section),
-      );
+      expect(parseJson(Section.schema, storedBeforeKeys)).toEqual(ok(section));
     });
 
     it("reads back a chosen key", () => {
@@ -118,17 +117,19 @@ describe("Library.Section", () => {
           mode: "Major",
         },
       };
-      expect(D.decodeValue(Section.decoder, Section.encode(chosen))).toEqual(
-        ok(chosen),
-      );
+      expect(parse(Section.schema, Section.encode(chosen))).toEqual(ok(chosen));
     });
   });
 
   describe("encode", () => {
     it("leaves out the chosen key when there is none", () => {
       expect(
-        D.decodeValue(
-          D.maybe(D.field("chosenKey", D.value)),
+        parse(
+          maybe(
+            z
+              .object({ chosenKey: z.unknown() })
+              .transform((record) => record.chosenKey),
+          ),
           Section.encode(section),
         ),
       ).toEqual(ok(undefined));

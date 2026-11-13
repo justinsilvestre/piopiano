@@ -1,7 +1,8 @@
 /** What the score view works out for the score sheet and the status line. */
 
-import * as D from "#core/decode.ts";
+import { z } from "zod";
 import type { Json } from "#core/json.ts";
+import { float } from "#core/schema.ts";
 import type {
   CursorBox,
   MeasureBox,
@@ -29,27 +30,27 @@ export function suggestionStartsAttribute(suggestions: SuggestionList): string {
 }
 
 /** Decodes where a measure is drawn, from the `box` of a `measure-selected` event's detail. */
-export const measureBoxDecoder: D.Decoder<MeasureBox> = D.combine<MeasureBox>({
-  left: D.field("left", D.float),
-  top: D.field("top", D.float),
-  width: D.field("width", D.float),
-  height: D.field("height", D.float),
-});
+export const measureBoxSchema = z.object({
+  left: float,
+  top: float,
+  width: float,
+  height: float,
+}) satisfies z.ZodType<MeasureBox>;
 
 /** Decodes where the cursor is drawn, from a `cursor-placed` event's detail. */
-export const cursorBoxDecoder: D.Decoder<CursorBox> = D.combine<CursorBox>({
-  left: D.field("left", D.float),
-  top: D.field("top", D.float),
-  bottom: D.field("bottom", D.float),
-});
+export const cursorBoxSchema = z.object({
+  left: float,
+  top: float,
+  bottom: float,
+}) satisfies z.ZodType<CursorBox>;
 
 /** Decodes the detail of a `score-loaded` event. */
-export const scoreInfoDecoder: D.Decoder<ScoreInfo> = D.combine<ScoreInfo>({
-  steps: D.field("steps", Step.listDecoder),
-  measures: D.field("measures", Measure.listDecoder),
-  firstMeasure: D.field("firstMeasure", D.int),
-  lastMeasure: D.field("lastMeasure", D.int),
-});
+export const scoreInfoSchema = z.object({
+  steps: Step.listSchema,
+  measures: Measure.listSchema,
+  firstMeasure: z.int(),
+  lastMeasure: z.int(),
+}) satisfies z.ZodType<ScoreInfo>;
 
 export function cursorState(model: Model): string {
   const { activity } = model;

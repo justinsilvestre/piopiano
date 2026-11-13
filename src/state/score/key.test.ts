@@ -1,5 +1,5 @@
-import { decodeValue } from "#core/decode.ts";
 import { ok } from "#core/result.ts";
+import { parse } from "#core/schema.ts";
 import type { ChosenKey, Letter } from "#state/score/key.ts";
 import * as Key from "#state/score/key.ts";
 import type { Mode } from "#state/score/keySignature.ts";
@@ -9,7 +9,7 @@ function key(letter: Letter, alteration: number, mode: Mode): Key.Key {
 }
 
 function roundTrip(chosen: ChosenKey) {
-  return decodeValue(Key.chosenDecoder, Key.encodeChosen(chosen));
+  return parse(Key.chosenSchema, Key.encodeChosen(chosen));
 }
 
 describe("Score.Key", () => {
@@ -27,7 +27,7 @@ describe("Score.Key", () => {
     });
   });
 
-  describe("encodeChosen and chosenDecoder", () => {
+  describe("encodeChosen and chosenSchema", () => {
     it("round-trip a chosen key", () => {
       expect(roundTrip({ kind: "ChoseKey", ...key("F", 1, "Major") })).toEqual(
         ok({ kind: "ChoseKey", ...key("F", 1, "Major") }),

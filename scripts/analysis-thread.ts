@@ -7,9 +7,9 @@
  * - `{ tag: "index", analysis }` answers the index of an analysis.
  */
 import { parentPort } from "node:worker_threads";
-import type { Decoder } from "#core/decode.ts";
-import * as D from "#core/decode.ts";
+import { z } from "zod";
 import type { Json } from "#core/json.ts";
+import { parse } from "#core/schema.ts";
 import * as Measure from "#state/score/measure.ts";
 import * as Step from "#state/score/step.ts";
 import * as Analysis from "#state/sightReading/analysis.ts";
@@ -17,7 +17,7 @@ import * as PieceIndex from "#state/sightReading/pieceIndex.ts";
 
 parentPort?.on("message", (request: unknown) => {
   const parsed = typeof request === "string" ? JSON.parse(request) : request;
-  const decoded = D.decodeValue(requestDecoder, parsed);
+  const decoded = parse(requestSchema, parsed);
   if (!decoded.ok) return parentPort?.postMessage({ error: decoded.error });
   try {
     parentPort?.postMessage({ answer: decoded.value() });
@@ -26,41 +26,28 @@ parentPort?.on("message", (request: unknown) => {
   }
 });
 
-const requestDecoder: Decoder<() => Json> = D.andThen(
-  (tag: string): Decoder<() => Json> => {
-    switch (tag) {
-      case "versions":
-        return D.succeed(() => ({
-          analyser: Analysis.version,
-          index: PieceIndex.version,
-        }));
-      case "analyse":
-        return D.map(
-          (inputs: Inputs) => () =>
-            Analysis.encode(
-              Analysis.analyse(inputs.pieceId, inputs.measures, inputs.steps),
-            ),
-          D.combine({
-            pieceId: D.field("pieceId", D.string),
-            measures: D.field("measures", Measure.listDecoder),
-            steps: D.field("steps", Step.listDecoder),
-          }),
-        );
-      case "index":
-        return D.map(
-          (analysis: Analysis.Analysis) => () =>
-            PieceIndex.encode(PieceIndex.ofAnalysis(analysis)),
-          D.field("analysis", Analysis.decoder),
-        );
-      default:
-        return D.fail(`Unknown request: ${tag}`);
-    }
-  },
-  D.field("tag", D.string),
-);
-
-type Inputs = {
-  pieceId: string;
-  measures: readonly Measure.Measure[];
-  steps: readonly Step.Step[];
-};
+const requestSchema = z.discriminatedUnion("tag", [
+  z.object({ tag: z.literal("versions") }).transform(
+    () => (): Json => ({
+      analyser: Analysis.version,
+      index: PieceIndex.version,
+    }),
+  ),
+  z
+    .object({
+      tag: z.literal("analyse"),
+      pieceId: z.string(),
+      measures: Measure.listSchema,
+      steps: Step.listSchema,
+    })
+    .transform(
+      ({ pieceId, measures, steps }) =>
+        (): Json =>
+          Analysis.encode(Analysis.analyse(pieceId, measures, steps)),
+    ),
+  z.object({ tag: z.literal("index"), analysis: Analysis.schema }).transform(
+    ({ analysis }) =>
+      (): Json =>
+        PieceIndex.encode(PieceIndex.ofAnalysis(analysis)),
+  ),
+]);

@@ -1,8 +1,10 @@
 /** The lists of the user's pieces that Home can show under its switchable heading. */
+
+import type { z } from "zod";
 import { type Comparable, sortBy } from "#core/compare.ts";
-import * as D from "#core/decode.ts";
 import type { Json } from "#core/json.ts";
 import { filterMap } from "#core/list.ts";
+import { lookup } from "#core/schema.ts";
 import type { Posix } from "#core/time.ts";
 import type { Piece } from "#state/library/piece.ts";
 import type { Best, PieceProgress } from "#state/progress/pieceProgress.ts";
@@ -130,15 +132,8 @@ export function encode(homeList: HomeList): Json {
   }
 }
 
-export const decoder: D.Decoder<HomeList> = D.andThen((name: string) => {
-  switch (name) {
-    case "practiced":
-      return D.succeed<HomeList>("RecentlyPracticed");
-    case "opened":
-      return D.succeed<HomeList>("RecentlyOpened");
-    case "best":
-      return D.succeed<HomeList>("BestScores");
-    default:
-      return D.fail<HomeList>(`Unknown home list: ${name}`);
-  }
-}, D.string);
+export const schema = lookup({
+  practiced: "RecentlyPracticed",
+  opened: "RecentlyOpened",
+  best: "BestScores",
+}) satisfies z.ZodType<HomeList>;

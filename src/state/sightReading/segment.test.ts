@@ -1,4 +1,4 @@
-import * as D from "#core/decode.ts";
+import { parse } from "#core/schema.ts";
 import {
   asPickup,
   type Bar,
@@ -239,7 +239,7 @@ function tiedInTests() {
     it("keeps the measurements as written when encoded and decoded", () => {
       const candidate = tiedInCandidate();
       const decoded =
-        candidate && D.decodeValue(Segment.decoder, Segment.encode(candidate));
+        candidate && parse(Segment.schema, Segment.encode(candidate));
       expect(decoded && decoded.ok && decoded.value.asWritten).toEqual(
         candidate?.asWritten,
       );

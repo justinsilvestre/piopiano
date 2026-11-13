@@ -1,5 +1,5 @@
-import * as D from "#core/decode.ts";
 import { ok } from "#core/result.ts";
+import { parseJson } from "#core/schema.ts";
 import * as Collection from "#state/library/collection.ts";
 
 const album = {
@@ -56,8 +56,8 @@ describe("Library.Collection", () => {
   describe("decoder", () => {
     it("reads a collection without a description as having an empty one", () => {
       expect(
-        D.decodeString(
-          Collection.decoder,
+        parseJson(
+          Collection.schema,
           '{"id": "studies", "title": "Studies", "pieces": ["study"]}',
         ),
       ).toEqual(ok({ ...studies, description: "" }));

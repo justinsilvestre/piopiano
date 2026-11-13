@@ -1,5 +1,5 @@
-import * as D from "#core/decode.ts";
 import { member } from "#core/list.ts";
+import { parse } from "#core/schema.ts";
 import * as Fixtures from "#state/fixtures.ts";
 import type { Analysis, Candidate } from "#state/sightReading/analysis.ts";
 import { noVariants } from "#state/sightReading/analysis.ts";
@@ -108,7 +108,7 @@ function passageOf(analysis: Analysis): HarderPassage | undefined {
 }
 
 function roundTrip(pieceGrade: PieceGradeValue) {
-  return D.decodeValue(PieceGrade.decoder, PieceGrade.encode(pieceGrade));
+  return parse(PieceGrade.schema, PieceGrade.encode(pieceGrade));
 }
 
 /** Ten single-measure candidates, those from measure 8 on changed by `change`. */

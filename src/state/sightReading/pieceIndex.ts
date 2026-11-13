@@ -4,8 +4,8 @@
  * This is what is stored on the device, and what the built-in pieces' exercise index is made of.
  */
 
+import { z } from "zod";
 import { sortBy } from "#core/compare.ts";
-import * as D from "#core/decode.ts";
 import { equals } from "#core/equals.ts";
 import type { Json } from "#core/json.ts";
 import { filterMap } from "#core/list.ts";
@@ -202,59 +202,40 @@ function groupNumbers(group: Group): number[] {
 
 // DECODING
 
-/**
- * Records stored by earlier versions of the analyser, which may have another shape, decode with no excerpts, so that their analysis is redone.
- */
-export const decoder: D.Decoder<PieceIndex> = D.andThen(
-  ({
-    pieceId,
-    analyserVersion,
-  }: Readonly<{ pieceId: string; analyserVersion: number }>) =>
-    analyserVersion === version
-      ? D.map(
-          ({
-            grade,
-            excerpts,
-          }: Readonly<{
-            grade: PieceGrade.PieceGrade | undefined;
-            excerpts: Excerpt[];
-          }>): PieceIndex => ({
-            pieceId,
-            analyserVersion,
-            grade,
-            excerpts,
-          }),
-          D.combine({
-            grade: D.field("grade", PieceGrade.decoder),
-            excerpts: D.field("excerpts", D.list(excerptDecoder)),
-          }),
-        )
-      : D.succeed(withoutExcerpts(pieceId, analyserVersion)),
-  D.combine({
-    pieceId: D.field("pieceId", D.string),
-    analyserVersion: D.field("analyserVersion", D.int),
-  }),
-);
-
-export const excerptDecoder: D.Decoder<Excerpt> = D.andThen(
-  (numbers: readonly number[]) => {
-    const [firstMeasure, lastMeasure, tempoBpm, ...groups] = numbers;
-    if (
-      firstMeasure === undefined ||
-      lastMeasure === undefined ||
-      tempoBpm === undefined
-    ) {
-      return D.fail<Excerpt>("An excerpt needs its measures and tempo.");
-    }
-    return D.succeed({
+/** Reads an excerpt from its first and last measures, its tempo, and the numbers of its groups of fits. */
+export const excerptSchema = z
+  .tuple([z.int(), z.int(), z.int()])
+  .rest(z.int())
+  .transform(
+    ([firstMeasure, lastMeasure, tempoBpm, ...groups]): Excerpt => ({
       firstMeasure,
       lastMeasure,
       tempoBpm,
       fits: sortBy((fit: Fit) => fit.level, fitsFrom(groups)),
-    });
-  },
-  D.list(D.int),
-);
+    }),
+  );
+
+/**
+ * Records stored by earlier versions of the analyser, which may have another shape, decode with no excerpts, so that their analysis is redone.
+ */
+export const schema = z.union([
+  z
+    .object({
+      pieceId: z.string(),
+      analyserVersion: z.literal(version),
+      grade: PieceGrade.schema,
+      excerpts: z.array(excerptSchema),
+    })
+    .transform((index): PieceIndex => index),
+  z
+    .object({
+      pieceId: z.string(),
+      analyserVersion: z.int().refine((stored) => stored !== version),
+    })
+    .transform(({ pieceId, analyserVersion }) =>
+      withoutExcerpts(pieceId, analyserVersion),
+    ),
+]);
 
 function fitsFrom(numbers: readonly number[]): Fit[] {
   const fits: Fit[] = [];

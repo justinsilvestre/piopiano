@@ -1,4 +1,4 @@
-import * as D from "#core/decode.ts";
+import { z } from "zod";
 import { filterMap } from "#core/list.ts";
 
 /** `pieces` holds the ids of the collection's pieces in the order of the set. */
@@ -35,9 +35,9 @@ export function countAmong(
   return collection.pieces.filter((pieceId) => pieceIds.has(pieceId)).length;
 }
 
-export const decoder: D.Decoder<Collection> = D.combine<Collection>({
-  id: D.field("id", D.string),
-  title: D.field("title", D.string),
-  description: D.oneOf([D.field("description", D.string), D.succeed("")]),
-  pieces: D.field("pieces", D.list(D.string)),
-});
+export const schema = z.object({
+  id: z.string(),
+  title: z.string(),
+  description: z.string().catch(""),
+  pieces: z.array(z.string()),
+}) satisfies z.ZodType<Collection>;

@@ -1,5 +1,6 @@
 /** The key signature written in a score, and the mode the score states for it, if any. */
-import * as D from "#core/decode.ts";
+import { z } from "zod";
+import { lookup, nullable } from "#core/schema.ts";
 
 /** `fifths` counts sharps when positive and flats when negative. */
 export type KeySignature = Readonly<{
@@ -47,30 +48,20 @@ export function modeToString(mode: Mode): string {
   }
 }
 
-/** Decodes a mode by its MusicXML name, such as "major" or "dorian". */
-export const modeDecoder: D.Decoder<Mode> = D.andThen(
-  (text: string): D.Decoder<Mode> => {
-    const mode = allModes.find((candidate) => modeToString(candidate) === text);
-    return mode !== undefined
-      ? D.succeed(mode)
-      : D.fail(`Unknown mode: ${text}`);
-  },
-  D.string,
-);
+/** Reads a mode by its MusicXML name, such as "major" or "dorian". */
+export const modeSchema = lookup({
+  major: "Major",
+  minor: "Minor",
+  dorian: "Dorian",
+  phrygian: "Phrygian",
+  lydian: "Lydian",
+  mixolydian: "Mixolydian",
+  aeolian: "Aeolian",
+  ionian: "Ionian",
+  locrian: "Locrian",
+}) satisfies z.ZodType<Mode>;
 
-export const decoder: D.Decoder<KeySignature> = D.combine<KeySignature>({
-  fifths: D.field("fifths", D.int),
-  mode: D.field("mode", D.nullable(modeDecoder)),
-});
-
-const allModes = [
-  "Major",
-  "Minor",
-  "Dorian",
-  "Phrygian",
-  "Lydian",
-  "Mixolydian",
-  "Aeolian",
-  "Ionian",
-  "Locrian",
-] as const satisfies readonly Mode[];
+export const schema = z.object({
+  fifths: z.int(),
+  mode: nullable(modeSchema),
+}) satisfies z.ZodType<KeySignature>;

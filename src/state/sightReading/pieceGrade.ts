@@ -3,11 +3,12 @@
  * together with the passage much harder than the rest, if it has one.
  */
 
+import { z } from "zod";
 import { idiv } from "#core/basics.ts";
 import { sort, sortBy } from "#core/compare.ts";
-import * as D from "#core/decode.ts";
 import type { Json } from "#core/json.ts";
 import { filterMap, maximum, member, uniqueBy } from "#core/list.ts";
+import { maybe } from "#core/schema.ts";
 import type { Analysis, Candidate } from "#state/sightReading/analysis.ts";
 import * as Pattern from "#state/sightReading/pattern.ts";
 import type { Reason } from "#state/sightReading/pieceGradeTable.ts";
@@ -230,40 +231,30 @@ export function encode(pieceGrade: PieceGrade | undefined): Json {
   ];
 }
 
-export const decoder: D.Decoder<PieceGrade | undefined> = D.oneOf<
-  PieceGrade | undefined
->([
-  D.map((grade): PieceGrade => ({ grade, harderPassage: undefined }), D.int),
-  D.map(
-    ({ grade, passageGrade, first, last, ids }): PieceGrade => ({
-      grade,
-      harderPassage: {
-        grade: passageGrade,
-        firstMeasure: first,
-        lastMeasure: last,
-        reasons: ids,
-      },
-    }),
-    D.combine<{
-      grade: number;
-      passageGrade: number;
-      first: number;
-      last: number;
-      ids: Reason[];
-    }>({
-      grade: D.index(0, D.int),
-      passageGrade: D.index(1, D.int),
-      first: D.index(2, D.int),
-      last: D.index(3, D.int),
-      ids: D.map(
-        (ids: (string | undefined)[]) =>
-          filterMap(
+/**
+ * Reads a grade stored as a number, as an array of the grade, the harder passage's grade, its first and last measures,
+ * and the ids of the reasons it is harder, or as `null` for no grade. Ids this app does not know are dropped.
+ */
+export const schema = z.union([
+  z
+    .int()
+    .transform((grade): PieceGrade => ({ grade, harderPassage: undefined })),
+  z
+    .tuple([z.int(), z.int(), z.int(), z.int()])
+    .rest(maybe(z.string()))
+    .transform(
+      ([grade, passageGrade, first, last, ...ids]): PieceGrade => ({
+        grade,
+        harderPassage: {
+          grade: passageGrade,
+          firstMeasure: first,
+          lastMeasure: last,
+          reasons: filterMap(
             (id) => (id === undefined ? undefined : Table.reasonFromId(id)),
             ids,
           ),
-        D.list(D.maybe(D.string)),
-      ),
-    }),
-  ),
-  D.null_(undefined),
+        },
+      }),
+    ),
+  z.null().transform(() => undefined),
 ]);

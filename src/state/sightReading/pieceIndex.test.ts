@@ -1,7 +1,7 @@
-import * as D from "#core/decode.ts";
 import { member } from "#core/list.ts";
 import type { Result } from "#core/result.ts";
 import { ok } from "#core/result.ts";
+import { parse } from "#core/schema.ts";
 import * as Fixtures from "#state/fixtures.ts";
 import * as Key from "#state/score/key.ts";
 import type { Candidate } from "#state/sightReading/analysis.ts";
@@ -410,9 +410,9 @@ describe("SightReading.PieceIndex", () => {
 
   describe("encode and decoder", () => {
     it("give back the same index", () => {
-      expect(
-        D.decodeValue(PieceIndex.decoder, PieceIndex.encode(indexed)),
-      ).toEqual(ok(indexed));
+      expect(parse(PieceIndex.schema, PieceIndex.encode(indexed))).toEqual(
+        ok(indexed),
+      );
     });
 
     it("give back the Initial level and the last level among an excerpt's levels", () => {
@@ -437,7 +437,7 @@ describe("SightReading.PieceIndex", () => {
             index.excerpts.flatMap((excerpt) =>
               excerpt.fits.map((fit) => fit.level),
             ),
-          D.decodeValue(PieceIndex.decoder, PieceIndex.encode(atLevels)),
+          parse(PieceIndex.schema, PieceIndex.encode(atLevels)),
         ),
       ).toEqual(ok([0, 1, 8]));
     });
@@ -446,7 +446,7 @@ describe("SightReading.PieceIndex", () => {
       expect(
         mapOk(
           (index) => index.excerpts,
-          D.decodeValue(PieceIndex.decoder, {
+          parse(PieceIndex.schema, {
             pieceId: "piece",
             analyserVersion: PieceIndex.version - 1,
             candidates: [],
@@ -456,12 +456,12 @@ describe("SightReading.PieceIndex", () => {
     });
   });
 
-  describe("excerptDecoder", () => {
+  describe("excerptSchema", () => {
     it("gives each level of a group of levels its own fit", () => {
       expect(
         mapOk(
           (excerpt) => excerpt.fits.map((fit) => fit.level),
-          D.decodeValue(PieceIndex.excerptDecoder, [0, 3, 100, 10, 0, 1, 1]),
+          parse(PieceIndex.excerptSchema, [0, 3, 100, 10, 0, 1, 1]),
         ),
       ).toEqual(ok([1, 3]));
     });
@@ -470,7 +470,7 @@ describe("SightReading.PieceIndex", () => {
       expect(
         mapOk(
           (excerpt) => excerpt.fits.map((fit) => fit.level),
-          D.decodeValue(PieceIndex.excerptDecoder, [0, 3, 100, 1, 0, 1, 1]),
+          parse(PieceIndex.excerptSchema, [0, 3, 100, 1, 0, 1, 1]),
         ),
       ).toEqual(ok([0]));
     });
@@ -480,18 +480,13 @@ describe("SightReading.PieceIndex", () => {
         mapOk(
           (excerpt) =>
             excerpt.fits.map((fit) => PatternSet.toIds(fit.patterns).length),
-          D.decodeValue(
-            PieceIndex.excerptDecoder,
-            [0, 3, 100, 1, 0, 0, 2, 0, 1, 1],
-          ),
+          parse(PieceIndex.excerptSchema, [0, 3, 100, 1, 0, 0, 2, 0, 1, 1]),
         ),
       ).toEqual(ok([0, 1]));
     });
 
     it("fails for an excerpt without its measures and tempo", () => {
-      expect(D.decodeValue(PieceIndex.excerptDecoder, [0, 3]).ok).toEqual(
-        false,
-      );
+      expect(parse(PieceIndex.excerptSchema, [0, 3]).ok).toEqual(false);
     });
   });
 });

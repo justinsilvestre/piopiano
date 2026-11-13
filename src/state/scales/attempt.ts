@@ -4,8 +4,9 @@
  * `timing` is `undefined` when no note was played correctly, since there is then nothing to time.
  * `level` is the scales level the attempt was played at, and `tempoBpm` the beats per minute of the click.
  */
-import * as D from "#core/decode.ts";
+import { z } from "zod";
 import type { Json } from "#core/json.ts";
+import { float, lookup, maybe } from "#core/schema.ts";
 import type { Posix } from "#core/time.ts";
 
 export type Attempt = Readonly<{
@@ -39,18 +40,24 @@ export function encode(attempt: Attempt): Json {
   };
 }
 
-export const decoder: D.Decoder<Attempt> = D.combine<Attempt>({
-  id: D.field("id", D.string),
-  itemId: D.field("itemId", D.string),
-  kind: D.field("kind", kindDecoder()),
-  level: D.field("level", D.int),
-  notes: D.field("notes", D.float),
-  timing: D.maybe(D.field("timing", D.float)),
-  flow: D.field("flow", D.float),
-  tempoBpm: D.field("tempoBpm", D.int),
-  startedAt: D.field("startedAt", D.int),
-  durationMs: D.field("durationMs", D.int),
-});
+export const schema = z.object({
+  id: z.string(),
+  itemId: z.string(),
+  kind: lookup({
+    daily: "Daily",
+    again: "Again",
+    levelCheck: "LevelCheck",
+    practice: "Practice",
+    fromScore: "FromScore",
+  }),
+  level: z.int(),
+  notes: float,
+  timing: maybe(float),
+  flow: float,
+  tempoBpm: z.int(),
+  startedAt: z.int(),
+  durationMs: z.int(),
+}) satisfies z.ZodType<Attempt>;
 
 function kindToString(kind: Kind): string {
   switch (kind) {
@@ -65,23 +72,4 @@ function kindToString(kind: Kind): string {
     case "FromScore":
       return "fromScore";
   }
-}
-
-function kindDecoder(): D.Decoder<Kind> {
-  return D.andThen((value: string): D.Decoder<Kind> => {
-    switch (value) {
-      case "daily":
-        return D.succeed("Daily");
-      case "again":
-        return D.succeed("Again");
-      case "levelCheck":
-        return D.succeed("LevelCheck");
-      case "practice":
-        return D.succeed("Practice");
-      case "fromScore":
-        return D.succeed("FromScore");
-      default:
-        return D.fail(`Unknown kind: ${value}`);
-    }
-  }, D.string);
 }

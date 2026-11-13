@@ -1,6 +1,7 @@
 /** Events received from the bridges. */
-import * as D from "#core/decode.ts";
+import { z } from "zod";
 import type { Result } from "#core/result.ts";
+import { float, maybe, nullable, parse } from "#core/schema.ts";
 import { actions } from "#state/app/appAction.ts";
 import * as Status from "#state/assistant/status.ts";
 import type { BridgeAction } from "#state/bridge/bridgeActions.ts";
@@ -38,225 +39,166 @@ export type ShippedGrades = Readonly<{
   grades: ReadonlyMap<string, PieceGrade.PieceGrade | undefined>;
 }>;
 
-const shippedGradesDecoder: D.Decoder<ShippedGrades> = D.combine<ShippedGrades>(
-  {
-    analyserVersion: D.field("analyserVersion", D.int),
-    grades: D.field("grades", D.dict(PieceGrade.decoder)),
-  },
-);
+const shippedGradesSchema = z.object({
+  analyserVersion: z.int(),
+  grades: z
+    .record(z.string(), PieceGrade.schema)
+    .transform((grades) => new Map(Object.entries(grades))),
+}) satisfies z.ZodType<ShippedGrades>;
 
-export const decoder: D.Decoder<BridgeAction> = D.andThen(
-  byTag,
-  D.field("tag", D.string),
-);
+const pickedScoreSchema = z
+  .object({
+    name: z.string(),
+    musicXml: z.string(),
+    declarations: Declared.schema,
+  })
+  .transform(
+    ({ name, musicXml, declarations }): PickedScore => ({
+      name,
+      musicXml,
+      declared: declarations,
+    }),
+  );
 
-/** Decodes a message received from a bridge into the action that reports it. */
+/** Reads a message received from a bridge into the action that reports it. */
 export function decode(message: unknown): Result<string, BridgeAction> {
-  return D.decodeValue(decoder, message);
+  return parse(schema, message);
 }
 
-const millisToPosix = D.map((millis: number) => millis, D.int);
-
-function byTag(tag: string): D.Decoder<BridgeAction> {
-  switch (tag) {
-    case "storage/loaded":
-      return D.map(
-        actions.bridgeStorageLoaded,
-        D.combine({
-          pieces: D.field("pieces", D.list(Piece.decoder)),
-          builtInChoices: D.field(
-            "builtInChoices",
-            D.list(BuiltIn.choiceDecoder),
-          ),
-          sections: D.field("sections", D.list(Section.decoder)),
-          attempts: D.field("attempts", D.list(Attempt.decoder)),
-          exercises: D.field("exercises", D.list(Exercise.decoder)),
-          exerciseAttempts: D.field(
-            "exerciseAttempts",
-            D.list(ExerciseAttempt.decoder),
-          ),
-          scaleAttempts: D.field("scaleAttempts", D.list(ScaleAttempt.decoder)),
-          analyses: D.field("analyses", D.list(PieceIndex.decoder)),
-          sightReading: D.field(
-            "sightReading",
-            D.nullable(SightReading.decoder),
-          ),
-          scales: D.field("scales", D.nullable(Scales.decoder)),
-          settings: D.field("settings", D.nullable(Settings.decoder)),
-          assistantPassword: D.field("assistantPassword", D.nullable(D.string)),
-        }),
-      );
-
-    case "storage/error":
-      return D.map(actions.bridgeStorageFailed, D.field("message", D.string));
-
-    case "builtIn/listed":
-      // Shipped grades that cannot be read are left out, so that the built-in pieces are analysed on the device instead.
-      return D.map(
-        ({ entries, collections, grades }) =>
-          actions.bridgeBuiltInsListed(entries, collections, grades),
-        D.combine<{
-          entries: readonly BuiltIn.Entry[];
-          collections: readonly Collection.Collection[];
-          grades: ShippedGrades | undefined;
-        }>({
-          entries: D.field("entries", BuiltIn.manifestDecoder),
-          collections: D.field("collections", D.list(Collection.decoder)),
-          grades: D.oneOf<ShippedGrades | undefined>([
-            D.field("grades", shippedGradesDecoder),
-            D.succeed(undefined),
-          ]),
-        }),
-      );
-
-    case "builtIn/indexRead":
-      return D.map(
-        actions.bridgeBuiltInIndexRead,
-        D.field("index", ExerciseIndex.shippedDecoder),
-      );
-
-    case "builtIn/indexFailed":
-      return D.succeed(actions.bridgeBuiltInIndexFailed());
-
-    case "builtIn/listFailed":
-      return D.map(
-        actions.bridgeBuiltInsListFailed,
-        D.field("reason", D.string),
-      );
-
-    case "builtIn/loaded":
-      return D.map(
-        ({ pieceId, musicXml }) =>
-          actions.bridgeBuiltInLoaded(pieceId, musicXml),
-        D.combine<{ pieceId: string; musicXml: string }>({
-          pieceId: D.field("pieceId", D.string),
-          musicXml: D.field("musicXml", D.string),
-        }),
-      );
-
-    case "builtIn/loadFailed":
-      return D.map(
-        ({ pieceId, reason }) =>
-          actions.bridgeBuiltInLoadFailed(pieceId, reason),
-        D.combine<{ pieceId: string; reason: string }>({
-          pieceId: D.field("pieceId", D.string),
-          reason: D.field("reason", D.string),
-        }),
-      );
-
-    case "midi/state":
-      return D.map(actions.bridgeMidiChanged, Midi.decoder);
-
-    case "midi/noteOn":
-      return D.map(
-        ({ midi, at }) => actions.bridgeMidiNoteOn(midi, at),
-        D.combine<{ midi: number; at: number }>({
-          midi: D.field("midi", D.int),
-          at: D.field("at", millisToPosix),
-        }),
-      );
-
-    case "midi/noteOff":
-      return D.map(
-        ({ midi, at }) => actions.bridgeMidiNoteOff(midi, at),
-        D.combine<{ midi: number; at: number }>({
-          midi: D.field("midi", D.int),
-          at: D.field("at", millisToPosix),
-        }),
-      );
-
-    case "playback/started":
-      return D.map(actions.bridgePlaybackStarted, D.field("originMs", D.float));
-
-    case "playback/position":
-      return D.map(actions.bridgePlaybackPosition, D.field("index", D.int));
-
-    case "playback/ended":
-      return D.succeed(actions.bridgePlaybackEnded());
-
-    case "files/scores":
-      return D.map(
-        actions.bridgeScoresPicked,
-        D.field("files", D.list(pickedScoreDecoder)),
-      );
-
-    case "files/rejected":
-      return D.map(
-        actions.bridgeFileRejected,
-        D.combine({
-          name: D.field("name", D.string),
-          reason: D.field("reason", D.string),
-        }),
-      );
-
-    case "files/bundle":
-      return D.map(actions.bridgeBundlePicked, D.field("text", D.string));
-
-    case "files/declarations":
-      return D.map(
-        ({ pieceId, declarations }) =>
-          actions.bridgeDeclarationsRead(pieceId, declarations),
-        D.combine<{ pieceId: string; declarations: Declared.Declared }>({
-          pieceId: D.field("pieceId", D.string),
-          declarations: D.field("declarations", Declared.decoder),
-        }),
-      );
-
-    case "score/extracted":
-      return D.map(
-        actions.bridgeScoreExtracted,
-        D.combine({
-          pieceId: D.field("pieceId", D.string),
-          steps: D.field("steps", Step.listDecoder),
-          measures: D.field("measures", Measure.listDecoder),
-        }),
-      );
-
-    case "score/extractFailed":
-      return D.map(
-        actions.bridgeScoreExtractFailed,
-        D.field("pieceId", D.string),
-      );
-
-    case "assistant/connection":
-      return D.map(actions.bridgeConnectionChecked, Status.connectionDecoder);
-
-    case "assistant/reply":
-      return D.map(
-        ({ requestId, content }) =>
-          actions.bridgeAssistantReplied(requestId, content),
-        D.combine<{ requestId: string; content: string }>({
-          requestId: D.field("requestId", D.string),
-          content: D.field("content", D.string),
-        }),
-      );
-
-    case "assistant/failed":
-      return D.map(
-        actions.bridgeAssistantFailed,
-        D.field("requestId", D.string),
-      );
-
-    case "excerpt/built":
-      return D.map(
-        ({ requestId, musicXml }) =>
-          actions.bridgeExcerptBuilt(requestId, musicXml),
-        D.combine<{ requestId: string; musicXml: string }>({
-          requestId: D.field("requestId", D.string),
-          musicXml: D.field("musicXml", D.string),
-        }),
-      );
-
-    case "excerpt/failed":
-      return D.map(actions.bridgeExcerptFailed, D.field("requestId", D.string));
-
-    default:
-      return D.fail(`Unknown event: ${tag}`);
-  }
+/** A message with the given tag, whose other fields the payload schema reads. */
+function on<const Tag extends string, T>(
+  tag: Tag,
+  payload: z.ZodType<T>,
+  toAction: (payload: T) => BridgeAction,
+) {
+  // The payload reads a message already known to carry the tag.
+  const fields = payload as z.ZodType<T, { tag: Tag }>;
+  return z
+    .looseObject({ tag: z.literal(tag) })
+    .pipe(fields)
+    .transform(toAction);
 }
 
-const pickedScoreDecoder: D.Decoder<PickedScore> = D.combine<PickedScore>({
-  name: D.field("name", D.string),
-  musicXml: D.field("musicXml", D.string),
-  declared: D.field("declarations", Declared.decoder),
-});
+const nothing = z.object({});
+
+const schema = z.discriminatedUnion("tag", [
+  on(
+    "storage/loaded",
+    z.object({
+      pieces: z.array(Piece.schema),
+      builtInChoices: z.array(BuiltIn.choiceSchema),
+      sections: z.array(Section.schema),
+      attempts: z.array(Attempt.schema),
+      exercises: z.array(Exercise.schema),
+      exerciseAttempts: z.array(ExerciseAttempt.schema),
+      scaleAttempts: z.array(ScaleAttempt.schema),
+      analyses: z.array(PieceIndex.schema),
+      sightReading: nullable(SightReading.schema),
+      scales: nullable(Scales.schema),
+      settings: nullable(Settings.schema),
+      assistantPassword: nullable(z.string()),
+    }),
+    actions.bridgeStorageLoaded,
+  ),
+  on("storage/error", z.object({ message: z.string() }), ({ message }) =>
+    actions.bridgeStorageFailed(message),
+  ),
+  // Shipped grades that cannot be read are left out, so that the built-in pieces are analysed on the device instead.
+  on(
+    "builtIn/listed",
+    z.object({
+      entries: BuiltIn.manifestSchema,
+      collections: z.array(Collection.schema),
+      grades: maybe(shippedGradesSchema),
+    }),
+    ({ entries, collections, grades }) =>
+      actions.bridgeBuiltInsListed(entries, collections, grades),
+  ),
+  on(
+    "builtIn/indexRead",
+    z.object({ index: ExerciseIndex.shippedSchema }),
+    ({ index }) => actions.bridgeBuiltInIndexRead(index),
+  ),
+  on("builtIn/indexFailed", nothing, () => actions.bridgeBuiltInIndexFailed()),
+  on("builtIn/listFailed", z.object({ reason: z.string() }), ({ reason }) =>
+    actions.bridgeBuiltInsListFailed(reason),
+  ),
+  on(
+    "builtIn/loaded",
+    z.object({ pieceId: z.string(), musicXml: z.string() }),
+    ({ pieceId, musicXml }) => actions.bridgeBuiltInLoaded(pieceId, musicXml),
+  ),
+  on(
+    "builtIn/loadFailed",
+    z.object({ pieceId: z.string(), reason: z.string() }),
+    ({ pieceId, reason }) => actions.bridgeBuiltInLoadFailed(pieceId, reason),
+  ),
+  on("midi/state", Midi.schema, actions.bridgeMidiChanged),
+  on("midi/noteOn", z.object({ midi: z.int(), at: z.int() }), ({ midi, at }) =>
+    actions.bridgeMidiNoteOn(midi, at),
+  ),
+  on("midi/noteOff", z.object({ midi: z.int(), at: z.int() }), ({ midi, at }) =>
+    actions.bridgeMidiNoteOff(midi, at),
+  ),
+  on("playback/started", z.object({ originMs: float }), ({ originMs }) =>
+    actions.bridgePlaybackStarted(originMs),
+  ),
+  on("playback/position", z.object({ index: z.int() }), ({ index }) =>
+    actions.bridgePlaybackPosition(index),
+  ),
+  on("playback/ended", nothing, () => actions.bridgePlaybackEnded()),
+  on(
+    "files/scores",
+    z.object({ files: z.array(pickedScoreSchema) }),
+    ({ files }) => actions.bridgeScoresPicked(files),
+  ),
+  on(
+    "files/rejected",
+    z.object({ name: z.string(), reason: z.string() }),
+    actions.bridgeFileRejected,
+  ),
+  on("files/bundle", z.object({ text: z.string() }), ({ text }) =>
+    actions.bridgeBundlePicked(text),
+  ),
+  on(
+    "files/declarations",
+    z.object({ pieceId: z.string(), declarations: Declared.schema }),
+    ({ pieceId, declarations }) =>
+      actions.bridgeDeclarationsRead(pieceId, declarations),
+  ),
+  on(
+    "score/extracted",
+    z.object({
+      pieceId: z.string(),
+      steps: Step.listSchema,
+      measures: Measure.listSchema,
+    }),
+    actions.bridgeScoreExtracted,
+  ),
+  on("score/extractFailed", z.object({ pieceId: z.string() }), ({ pieceId }) =>
+    actions.bridgeScoreExtractFailed(pieceId),
+  ),
+  on(
+    "assistant/connection",
+    Status.connectionSchema,
+    actions.bridgeConnectionChecked,
+  ),
+  on(
+    "assistant/reply",
+    z.object({ requestId: z.string(), content: z.string() }),
+    ({ requestId, content }) =>
+      actions.bridgeAssistantReplied(requestId, content),
+  ),
+  on("assistant/failed", z.object({ requestId: z.string() }), ({ requestId }) =>
+    actions.bridgeAssistantFailed(requestId),
+  ),
+  on(
+    "excerpt/built",
+    z.object({ requestId: z.string(), musicXml: z.string() }),
+    ({ requestId, musicXml }) =>
+      actions.bridgeExcerptBuilt(requestId, musicXml),
+  ),
+  on("excerpt/failed", z.object({ requestId: z.string() }), ({ requestId }) =>
+    actions.bridgeExcerptFailed(requestId),
+  ),
+]);

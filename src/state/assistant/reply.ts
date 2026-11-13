@@ -2,9 +2,11 @@
  * Reads the assistant's reply and checks each detail before the app uses it. A detail that fails a
  * check is left out, never corrected.
  */
+
+import { z } from "zod";
 import { words } from "#core/basics.ts";
-import * as D from "#core/decode.ts";
 import { ok, type Result } from "#core/result.ts";
+import { maybe, parseJson } from "#core/schema.ts";
 import * as Words from "#state/assistant/words.ts";
 import * as CreditText from "#state/library/creditText.ts";
 import type { Source } from "#state/library/detail.ts";
@@ -39,7 +41,7 @@ export function read(
   context: Context,
   content: string,
 ): Result<string, Proposals> {
-  const decoded = D.decodeString(replyDecoder, content);
+  const decoded = parseJson(replySchema, content);
   return decoded.ok ? ok(check(context, decoded.value)) : decoded;
 }
 
@@ -54,26 +56,32 @@ type RawReply = Readonly<{
   period: Raw | undefined;
 }>;
 
-const replyDecoder: D.Decoder<RawReply> = D.combine({
-  title: rawField("title"),
-  composer: rawField("composer"),
-  arranger: rawField("arranger"),
-  genre: rawField("genre"),
-  period: rawField("period"),
-});
+/** A reply that is not an object holds no details. */
+const replySchema = z
+  .object({
+    title: rawSchema(),
+    composer: rawSchema(),
+    arranger: rawSchema(),
+    genre: rawSchema(),
+    period: rawSchema(),
+  })
+  .catch({
+    title: undefined,
+    composer: undefined,
+    arranger: undefined,
+    genre: undefined,
+    period: undefined,
+  }) satisfies z.ZodType<RawReply>;
 
 /** A detail with a value. A value without a source is treated as the least certain kind. */
-function rawField(name: string): D.Decoder<Raw | undefined> {
-  return D.andThen(
-    (value: string | undefined) =>
-      D.map(
-        (source: string | undefined) =>
-          value === undefined
-            ? undefined
-            : { value, source: sourceFrom(source) },
-        D.maybe(D.at([name, "source"], D.string)),
-      ),
-    D.maybe(D.field(name, D.field("value", D.nullable(D.string)))),
+function rawSchema() {
+  return maybe(
+    z.object({ value: z.string(), source: maybe(z.string()) }).transform(
+      ({ value, source }): Raw => ({
+        value,
+        source: sourceFrom(source),
+      }),
+    ),
   );
 }
 

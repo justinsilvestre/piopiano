@@ -1,7 +1,8 @@
 /** The export file format: the user's whole library and progress in one JSON document. */
-import * as D from "#core/decode.ts";
+import { z } from "zod";
 import { values } from "#core/dict.ts";
 import type { Json } from "#core/json.ts";
+import { missingAsUndefined, nullable } from "#core/schema.ts";
 import type { Posix } from "#core/time.ts";
 import * as BuiltIn from "#state/library/builtIn.ts";
 import * as Piece from "#state/library/piece.ts";
@@ -137,67 +138,52 @@ export function encode(bundle: Bundle): Json {
   };
 }
 
-export const decoder: D.Decoder<Bundle> = D.andThen(
-  (version: number): D.Decoder<Bundle> =>
-    version > formatVersion
-      ? D.fail(
-          `This bundle was made by a newer version of the app (format ${version}).`,
-        )
-      : D.combine<Bundle>({
-          exportedAt: D.field("exportedAt", D.int),
-          data: dataDecoder(version),
-        }),
-  D.field("formatVersion", D.int),
-);
+/** Reads the format version first, then the rest of the bundle as a bundle of that version holds it. */
+export const schema = z
+  .looseObject({
+    formatVersion: z.int().max(formatVersion, {
+      error: (issue) =>
+        `This bundle was made by a newer version of the app (format ${String(issue.input)}).`,
+    }),
+  })
+  .transform((input, context): Bundle => {
+    const result = bundleSchema(input.formatVersion).safeParse(input);
+    if (result.success) return result.data;
+    for (const { message, path } of result.error.issues)
+      context.addIssue({ code: "custom", message, path });
+    return z.NEVER;
+  });
 
-function dataDecoder(version: number): D.Decoder<Data> {
-  return D.combine<Data>({
-    pieces: D.field("pieces", D.list(Piece.decoder)),
-    builtInChoices: since(
-      3,
-      version,
-      "builtInChoices",
-      D.list(BuiltIn.choiceDecoder),
-      [],
-    ),
-    sections: D.field("sections", D.list(Section.decoder)),
-    attempts: D.field("attempts", D.list(Attempt.decoder)),
-    exercises: since(2, version, "exercises", D.list(Exercise.decoder), []),
-    exerciseAttempts: since(
-      2,
-      version,
-      "exerciseAttempts",
-      D.list(ExerciseAttempt.decoder),
-      [],
-    ),
-    scaleAttempts: since(
-      4,
-      version,
-      "scaleAttempts",
-      D.list(ScaleAttempt.decoder),
-      [],
-    ),
-    sightReading: since(
-      2,
-      version,
-      "sightReading",
-      D.nullable(SightReading.decoder),
-      undefined,
-    ),
-    scales: since(4, version, "scales", D.nullable(Scales.decoder), undefined),
-    settings: D.field("settings", Settings.decoder),
+/** A bundle keeps its data beside the time it was exported. */
+function bundleSchema(version: number) {
+  return dataSchema(version)
+    .extend({ exportedAt: z.int() })
+    .transform(({ exportedAt, ...data }): Bundle => ({ exportedAt, data }));
+}
+
+function dataSchema(version: number) {
+  return z.object({
+    pieces: z.array(Piece.schema),
+    builtInChoices: since(3, version, z.array(BuiltIn.choiceSchema), []),
+    sections: z.array(Section.schema),
+    attempts: z.array(Attempt.schema),
+    exercises: since(2, version, z.array(Exercise.schema), []),
+    exerciseAttempts: since(2, version, z.array(ExerciseAttempt.schema), []),
+    scaleAttempts: since(4, version, z.array(ScaleAttempt.schema), []),
+    sightReading: since(2, version, nullable(SightReading.schema), undefined),
+    scales: since(4, version, nullable(Scales.schema), undefined),
+    settings: Settings.schema,
   });
 }
 
-/** Decodes a field that bundles have had since the given format version, using the fallback for older bundles. */
+/** Reads a field that bundles have had since the given format version, giving the fallback for older bundles without looking at the field. */
 function since<T>(
   firstVersion: number,
   version: number,
-  name: string,
-  valueDecoder: D.Decoder<T>,
+  valueSchema: z.ZodType<T>,
   fallback: T,
-): D.Decoder<T> {
+): z.ZodType<T> {
   return version < firstVersion
-    ? D.succeed(fallback)
-    : D.field(name, valueDecoder);
+    ? missingAsUndefined(z.unknown()).transform(() => fallback)
+    : valueSchema;
 }

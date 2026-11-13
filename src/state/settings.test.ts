@@ -1,5 +1,5 @@
-import * as D from "#core/decode.ts";
 import { ok } from "#core/result.ts";
+import { parse, parseJson } from "#core/schema.ts";
 import * as Assistant from "#state/settings/assistant.ts";
 import * as Settings from "#state/settings.ts";
 
@@ -9,8 +9,8 @@ const storedBeforeTheAssistant =
 describe("Settings", () => {
   it("reads settings stored before the assistant existed as having it turned off", () => {
     expect(
-      D.decodeString(
-        D.map((settings) => settings.assistant, Settings.decoder),
+      parseJson(
+        Settings.schema.transform((settings) => settings.assistant),
         storedBeforeTheAssistant,
       ),
     ).toEqual(ok(Assistant.default_));
@@ -27,15 +27,15 @@ describe("Settings", () => {
         fillNewPieces: true,
       },
     };
-    expect(D.decodeValue(Settings.decoder, Settings.encode(settings))).toEqual(
+    expect(parse(Settings.schema, Settings.encode(settings))).toEqual(
       ok(settings),
     );
   });
 
   it("reads settings stored before the Home list choice as recently practiced", () => {
     expect(
-      D.decodeString(
-        D.map((settings) => settings.homeList, Settings.decoder),
+      parseJson(
+        Settings.schema.transform((settings) => settings.homeList),
         storedBeforeTheAssistant,
       ),
     ).toEqual(ok("RecentlyPracticed"));
@@ -43,8 +43,8 @@ describe("Settings", () => {
 
   it("reads settings stored before the suggestion grade as worked out", () => {
     expect(
-      D.decodeString(
-        D.map((settings) => settings.suggestionGrade, Settings.decoder),
+      parseJson(
+        Settings.schema.transform((settings) => settings.suggestionGrade),
         storedBeforeTheAssistant,
       ),
     ).toEqual(ok({ kind: "WorkedOut" }));
@@ -52,8 +52,8 @@ describe("Settings", () => {
 
   it("reads an unknown suggestion grade as worked out", () => {
     expect(
-      D.decodeString(
-        D.map((settings) => settings.suggestionGrade, Settings.decoder),
+      parseJson(
+        Settings.schema.transform((settings) => settings.suggestionGrade),
         '{"soundOutput": "synth", "hearOwnNotes": false, "appearance": "system", "suggestionGrade": "lots"}',
       ),
     ).toEqual(ok({ kind: "WorkedOut" }));
@@ -65,7 +65,7 @@ describe("Settings", () => {
       homeList: "BestScores",
       suggestionGrade: { kind: "ChosenGrade", value: 4 },
     };
-    expect(D.decodeValue(Settings.decoder, Settings.encode(settings))).toEqual(
+    expect(parse(Settings.schema, Settings.encode(settings))).toEqual(
       ok(settings),
     );
   });

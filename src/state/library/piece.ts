@@ -1,8 +1,9 @@
 /** One entry in the library: a MusicXML score and the user's metadata for it. */
 
+import { z } from "zod";
 import { sortBy } from "#core/compare.ts";
-import * as D from "#core/decode.ts";
 import type { Json } from "#core/json.ts";
+import { maybe } from "#core/schema.ts";
 import type { Posix } from "#core/time.ts";
 import * as Detail from "#state/library/detail.ts";
 import * as Genre from "#state/library/genre.ts";
@@ -121,25 +122,19 @@ export function encode(piece: Piece): Json {
  * Decodes a piece. A piece stored before these details existed has no arranger, genre, period,
  * or chosen key, and nothing filled in by the assistant.
  */
-export const decoder: D.Decoder<Piece> = D.combine<Piece>({
-  id: D.field("id", D.string),
-  title: D.field("title", D.string),
-  composer: D.field("composer", D.string),
-  arranger: withDefault("", D.field("arranger", D.string)),
-  genre: D.maybe(D.field("genre", Genre.decoder)),
-  period: D.maybe(D.field("period", Period.decoder)),
-  fileName: D.field("fileName", D.string),
-  musicXml: D.field("musicXml", D.string),
-  chosenKey: D.maybe(D.field("chosenKey", Key.chosenDecoder)),
-  filledByAssistant: withDefault<readonly Detail.Filled[]>(
-    [],
-    D.field("filledByAssistant", D.list(Detail.decoder)),
-  ),
-  addedAt: D.field("addedAt", D.int),
-  lastOpenedAt: D.field("lastOpenedAt", D.int),
-  edition: D.succeed(undefined),
-});
-
-function withDefault<A>(fallback: A, field: D.Decoder<A>): D.Decoder<A> {
-  return D.oneOf([field, D.succeed(fallback)]);
-}
+export const schema = z
+  .object({
+    id: z.string(),
+    title: z.string(),
+    composer: z.string(),
+    arranger: z.string().catch(""),
+    genre: maybe(Genre.schema),
+    period: maybe(Period.schema),
+    fileName: z.string(),
+    musicXml: z.string(),
+    chosenKey: maybe(Key.chosenSchema),
+    filledByAssistant: z.array(Detail.schema).catch([]),
+    addedAt: z.int(),
+    lastOpenedAt: z.int(),
+  })
+  .transform((piece): Piece => ({ ...piece, edition: undefined }));

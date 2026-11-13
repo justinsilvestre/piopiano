@@ -2,9 +2,10 @@
  * What is known about a piece for sight-reading: its candidate excerpts, the patterns each contains, and the measurements a level is checked against.
  * It is computed in the background and kept as a cache, so it can always be recomputed.
  */
-import * as D from "#core/decode.ts";
+import { z } from "zod";
 import type { Json } from "#core/json.ts";
 import { filterMap, member, sum } from "#core/list.ts";
+import { float, missingAsUndefined, nullable } from "#core/schema.ts";
 import type { Key } from "#state/score/key.ts";
 import * as KeyModule from "#state/score/key.ts";
 import type { TimeSignature } from "#state/score/measure.ts";
@@ -399,99 +400,61 @@ function encodeHandPatternIds(ids: HandPatternIds): Json {
 }
 
 /** Candidates stored by earlier versions lack some measurements. They decode with defaults, and their analysis is redone because its version is not current. */
-function candidateDecoder(): D.Decoder<Candidate> {
-  return D.combine<Candidate>({
-    segment: D.field("segment", Segment.decoder),
-    patternIds: D.field("patternIds", D.list(D.string)),
-    timeSignature: orDefault("timeSignature", Measure.timeSignatureDecoder, {
+function candidateSchema() {
+  return z.object({
+    segment: Segment.schema,
+    patternIds: z.array(z.string()),
+    timeSignature: Measure.timeSignatureSchema.default({
       beats: 4,
       beatType: 4,
     }),
-    fifths: orDefault("fifths", D.int, 0),
-    key: orDefault("key", keyDecoder, undefined),
-    maxNotesRight: orDefault("maxNotesRight", D.int, 0),
-    maxNotesLeft: orDefault("maxNotesLeft", D.int, 0),
-    tempoBpm: orDefault("tempoBpm", D.int, 0),
-    handPatternIds: orDefault(
-      "handPatternIds",
-      D.nullable(handPatternIdsDecoder),
-      undefined,
-    ),
-    rightHand: orDefault(
-      "rightHand",
-      D.nullable(HandMeasurement.decoder),
-      undefined,
-    ),
-    leftHand: orDefault(
-      "leftHand",
-      D.nullable(HandMeasurement.decoder),
-      undefined,
-    ),
-    busiestHalfNote: orDefault("busiestHalfNote", D.int, 0),
-    fingerprint: orDefault("fingerprint", D.int, 0),
-    longestIrregularTuplet: orDefault("longestIrregularTuplet", D.int, 0),
-    variants: orDefault(
-      "variants",
-      D.oneOf<readonly Variant[]>([
-        D.list(variantDecoder()),
-        D.succeed(noVariants),
-      ]),
+    fifths: z.int().default(0),
+    key: missingAsUndefined(keySchema),
+    maxNotesRight: z.int().default(0),
+    maxNotesLeft: z.int().default(0),
+    tempoBpm: z.int().default(0),
+    handPatternIds: missingAsUndefined(nullable(handPatternIdsSchema)),
+    rightHand: missingAsUndefined(nullable(HandMeasurement.schema)),
+    leftHand: missingAsUndefined(nullable(HandMeasurement.schema)),
+    busiestHalfNote: z.int().default(0),
+    fingerprint: z.int().default(0),
+    longestIrregularTuplet: z.int().default(0),
+    variants: (z.array(variantSchema()) as z.ZodType<readonly Variant[]>).catch(
       noVariants,
     ),
-  });
+  }) satisfies z.ZodType<Candidate>;
 }
 
-function variantDecoder(): D.Decoder<Variant> {
-  return D.combine<Variant>({
-    adaptations: D.field(
-      "adaptations",
-      D.map(AdaptationCode.toAdaptations, D.int),
-    ),
-    patternIds: D.field("patternIds", D.list(D.string)),
-    handPatternIds: D.field(
-      "handPatternIds",
-      D.nullable(handPatternIdsDecoder),
-    ),
-    maxNotesRight: D.field("maxNotesRight", D.int),
-    maxNotesLeft: D.field("maxNotesLeft", D.int),
-    rightHand: D.field("rightHand", D.nullable(HandMeasurement.decoder)),
-    leftHand: D.field("leftHand", D.nullable(HandMeasurement.decoder)),
-    rightRange: D.field("rightRange", Segment.rangeDecoder),
-    leftRange: D.field("leftRange", Segment.rangeDecoder),
-    busiestHalfNote: D.field("busiestHalfNote", D.int),
-    notesPerMeasure: D.field("notesPerMeasure", D.float),
-    longestLeap: D.field("longestLeap", D.int),
-  });
+function variantSchema() {
+  return z.object({
+    adaptations: z.int().transform(AdaptationCode.toAdaptations),
+    patternIds: z.array(z.string()),
+    handPatternIds: nullable(handPatternIdsSchema),
+    maxNotesRight: z.int(),
+    maxNotesLeft: z.int(),
+    rightHand: nullable(HandMeasurement.schema),
+    leftHand: nullable(HandMeasurement.schema),
+    rightRange: Segment.rangeSchema,
+    leftRange: Segment.rangeSchema,
+    busiestHalfNote: z.int(),
+    notesPerMeasure: float,
+    longestLeap: z.int(),
+  }) satisfies z.ZodType<Variant>;
 }
 
-const handPatternIdsDecoder: D.Decoder<HandPatternIds> = D.combine({
-  right: D.field("right", D.list(D.string)),
-  left: D.field("left", D.list(D.string)),
+const handPatternIdsSchema = z.object({
+  right: z.array(z.string()),
+  left: z.array(z.string()),
+}) satisfies z.ZodType<HandPatternIds>;
+
+const keySchema = nullable(KeyModule.chosenSchema).transform((chosen) => {
+  if (chosen === undefined || chosen.kind !== "ChoseKey") return undefined;
+  const { kind: _kind, ...key } = chosen;
+  return key;
 });
 
-function orDefault<T>(
-  name: string,
-  valueDecoder: D.Decoder<T>,
-  fallback: T,
-): D.Decoder<T> {
-  return D.andThen(
-    (present) =>
-      present === undefined ? D.succeed(fallback) : D.field(name, valueDecoder),
-    D.maybe(D.field(name, D.value)),
-  );
-}
-
-const keyDecoder: D.Decoder<Key | undefined> = D.map(
-  (chosen: KeyModule.ChosenKey | undefined) => {
-    if (chosen === undefined || chosen.kind !== "ChoseKey") return undefined;
-    const { kind: _kind, ...key } = chosen;
-    return key;
-  },
-  D.nullable(KeyModule.chosenDecoder),
-);
-
-export const decoder: D.Decoder<Analysis> = D.combine<Analysis>({
-  pieceId: D.field("pieceId", D.string),
-  analyserVersion: D.field("analyserVersion", D.int),
-  candidates: D.field("candidates", D.list(candidateDecoder())),
-});
+export const schema = z.object({
+  pieceId: z.string(),
+  analyserVersion: z.int(),
+  candidates: z.array(candidateSchema()),
+}) satisfies z.ZodType<Analysis>;

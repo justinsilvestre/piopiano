@@ -3,8 +3,9 @@
  *
  * A built-in piece's file is not held in memory: its piece has an empty `musicXml` until it is loaded for opening.
  */
-import * as D from "#core/decode.ts";
+import { z } from "zod";
 import type { Json } from "#core/json.ts";
+import { maybe } from "#core/schema.ts";
 import type { Posix } from "#core/time.ts";
 import * as Genre from "#state/library/genre.ts";
 import * as Period from "#state/library/period.ts";
@@ -84,18 +85,18 @@ export function choiceOf(piece: Piece): Choice | undefined {
       };
 }
 
-export const manifestDecoder: D.Decoder<Entry[]> = D.list(
-  D.combine<Entry>({
-    id: D.field("id", D.string),
-    file: D.field("file", D.string),
-    title: D.field("title", D.string),
-    composer: D.field("composer", D.string),
-    arranger: D.oneOf([D.field("arranger", D.string), D.succeed("")]),
-    license: D.field("license", D.string),
-    source: D.field("source", D.string),
-    genre: D.maybe(D.field("genre", Genre.decoder)),
-    period: D.maybe(D.field("period", Period.decoder)),
-  }),
+export const manifestSchema = z.array(
+  z.object({
+    id: z.string(),
+    file: z.string(),
+    title: z.string(),
+    composer: z.string(),
+    arranger: z.string().catch(""),
+    license: z.string(),
+    source: z.string(),
+    genre: maybe(Genre.schema),
+    period: maybe(Period.schema),
+  }) satisfies z.ZodType<Entry>,
 );
 
 export function encodeChoice(choice: Choice): Json {
@@ -108,8 +109,8 @@ export function encodeChoice(choice: Choice): Json {
   };
 }
 
-export const choiceDecoder: D.Decoder<Choice> = D.combine<Choice>({
-  id: D.field("id", D.string),
-  chosenKey: D.maybe(D.field("chosenKey", Key.chosenDecoder)),
-  lastOpenedAt: D.field("lastOpenedAt", D.int),
-});
+export const choiceSchema = z.object({
+  id: z.string(),
+  chosenKey: maybe(Key.chosenSchema),
+  lastOpenedAt: z.int(),
+}) satisfies z.ZodType<Choice>;

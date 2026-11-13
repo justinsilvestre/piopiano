@@ -1,5 +1,5 @@
-import * as D from "#core/decode.ts";
 import { ok } from "#core/result.ts";
+import { parse, parseJson } from "#core/schema.ts";
 import * as HomeList from "#state/library/homeList.ts";
 import type { Piece } from "#state/library/piece.ts";
 import type { Attempt } from "#state/progress/attempt.ts";
@@ -45,13 +45,13 @@ describe("Library.HomeList", () => {
     it("reads back every list", () => {
       expect(
         HomeList.all.map((homeList) =>
-          D.decodeValue(HomeList.decoder, HomeList.encode(homeList)),
+          parse(HomeList.schema, HomeList.encode(homeList)),
         ),
       ).toEqual(HomeList.all.map((homeList) => ok(homeList)));
     });
 
     it("fails on an unknown list", () => {
-      expect(D.decodeString(HomeList.decoder, '"other"').ok).toEqual(false);
+      expect(parseJson(HomeList.schema, '"other"').ok).toEqual(false);
     });
   });
 

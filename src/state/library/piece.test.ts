@@ -1,5 +1,6 @@
-import * as D from "#core/decode.ts";
+import { z } from "zod";
 import { ok } from "#core/result.ts";
+import { maybe, parse, parseJson } from "#core/schema.ts";
 import * as Detail from "#state/library/detail.ts";
 import * as Piece from "#state/library/piece.ts";
 
@@ -33,9 +34,7 @@ const storedBeforeKeys =
 describe("Library.Piece", () => {
   describe("decoder", () => {
     it("reads a piece stored before keys and details could be chosen as having none of them", () => {
-      expect(D.decodeString(Piece.decoder, storedBeforeKeys)).toEqual(
-        ok(piece),
-      );
+      expect(parseJson(Piece.schema, storedBeforeKeys)).toEqual(ok(piece));
     });
 
     it("reads back the arranger, genre, period, and the details the assistant filled in", () => {
@@ -46,9 +45,7 @@ describe("Library.Piece", () => {
         period: "Romantic",
         filledByAssistant: [{ detail: "Composer", source: "FromKnownWork" }],
       };
-      expect(D.decodeValue(Piece.decoder, Piece.encode(detailed))).toEqual(
-        ok(detailed),
-      );
+      expect(parse(Piece.schema, Piece.encode(detailed))).toEqual(ok(detailed));
     });
 
     it("reads back a chosen key", () => {
@@ -60,9 +57,7 @@ describe("Library.Piece", () => {
           mode: "Minor",
         },
       };
-      expect(D.decodeValue(Piece.decoder, Piece.encode(chosen))).toEqual(
-        ok(chosen),
-      );
+      expect(parse(Piece.schema, Piece.encode(chosen))).toEqual(ok(chosen));
     });
 
     it("reads back a choice of no key", () => {
@@ -70,9 +65,7 @@ describe("Library.Piece", () => {
         ...piece,
         chosenKey: { kind: "ChoseNoKey" },
       };
-      expect(D.decodeValue(Piece.decoder, Piece.encode(chosen))).toEqual(
-        ok(chosen),
-      );
+      expect(parse(Piece.schema, Piece.encode(chosen))).toEqual(ok(chosen));
     });
   });
 
@@ -170,8 +163,12 @@ describe("Library.Piece", () => {
   describe("encode", () => {
     it("leaves out the chosen key when there is none", () => {
       expect(
-        D.decodeValue(
-          D.maybe(D.field("chosenKey", D.value)),
+        parse(
+          maybe(
+            z
+              .object({ chosenKey: z.unknown() })
+              .transform((record) => record.chosenKey),
+          ),
           Piece.encode(piece),
         ),
       ).toEqual(ok(undefined));

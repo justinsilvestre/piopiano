@@ -18,7 +18,8 @@ Everything under `src/state` is pure: functions of their arguments, with no I/O,
 - Times are milliseconds since the epoch (`Posix` from `#core/time.ts`).
 - Compare records, arrays, and tagged unions with `equals` from `#core/equals.ts`, not `===`. Sort and compare tuples with `#core/compare.ts`. Where the order of a map's or set's contents matters, list them with `#core/dict.ts` or `#core/set.ts`, which go in key order.
 - Randomness comes from the seed in the app's state, through `#core/random.ts`. It must keep giving the same numbers for the same seed, so that choices made from stored seeds do not change.
-- JSON is decoded with `#core/decode.ts`. Encoders keep their keys, their order, and their omissions: stored records, bundles, and the shipped analysis files depend on them.
+- JSON is decoded with Zod schemas, named `schema` or `…Schema`, and checked with `parse` or `parseJson` from `#core/schema.ts`, which give a `Result`. Numbers that may be fractional use `float` from there, which accepts any number as stored records hold them. A field that may be missing uses `maybe` or `missingAsUndefined` from there rather than `optional`, so that the parsed record keeps the field, holding `undefined`.
+- Encoders keep their keys, their order, and their omissions: stored records, bundles, and the shipped analysis files depend on them.
 - Changing what the analysis produces means raising `version` in `sightReading/analysis.ts` or `indexingVersion` in `sightReading/pieceIndex.ts` and rebuilding the shipped analyses (see the README).
 
 ## Actions, updates, and effects

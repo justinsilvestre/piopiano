@@ -3,9 +3,10 @@
  * Each page's own actions go to that page's update; the changes a page asks for, as its requests,
  * are made here, since they change data the pages share.
  */
-import * as D from "#core/decode.ts";
+
 import { insert, remove } from "#core/dict.ts";
 import * as Random from "#core/random.ts";
+import { parseJson } from "#core/schema.ts";
 import { ActionType } from "#state/app/actionType.ts";
 import { type AppAction, actions } from "#state/app/appAction.ts";
 import {
@@ -1457,7 +1458,7 @@ const yoursRecentlyOpened: LibraryQuery = {
 };
 
 function importBundle(text: string, model: AppState): Next {
-  const decoded = D.decodeString(Bundle.decoder, text);
+  const decoded = parseJson(Bundle.schema, text);
   if (!decoded.ok)
     return updated({
       ...model,

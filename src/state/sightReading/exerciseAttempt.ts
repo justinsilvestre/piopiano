@@ -3,8 +3,9 @@
  * Standing, streaks, and today's set are derived from these records.
  * `timing` is `undefined` when no note was played correctly, since there is then nothing to time.
  */
-import * as D from "#core/decode.ts";
+import { z } from "zod";
 import type { Json } from "#core/json.ts";
+import { float, lookup, maybe } from "#core/schema.ts";
 import type { Posix } from "#core/time.ts";
 
 export type ExerciseAttempt = Readonly<{
@@ -50,38 +51,40 @@ export function encode(attempt: ExerciseAttempt): Json {
   };
 }
 
+const patternResultSchema = z.object({
+  patternId: z.string(),
+  correct: z.int(),
+  total: z.int(),
+}) satisfies z.ZodType<PatternResult>;
+
 /**
  * Records without pattern results decode with an empty list.
  * Older records scored timing as 1 when no note was played correctly; these decode without timing.
  */
-export const decoder: D.Decoder<ExerciseAttempt> = D.map(
-  withoutUnfoundedTiming,
-  D.combine<ExerciseAttempt>({
-    id: D.field("id", D.string),
-    exerciseId: D.field("exerciseId", D.string),
-    kind: D.field("kind", kindDecoder()),
-    notes: D.field("notes", D.float),
-    timing: D.maybe(D.field("timing", D.float)),
-    flow: D.field("flow", D.float),
-    patternResults: patternResultsDecoder(),
-    tempoBpm: D.field("tempoBpm", D.int),
-    startedAt: D.field("startedAt", D.int),
-    durationMs: D.field("durationMs", D.int),
-  }),
-);
+export const schema = z
+  .object({
+    id: z.string(),
+    exerciseId: z.string(),
+    kind: lookup({
+      daily: "Daily",
+      extra: "Extra",
+      stretch: "Stretch",
+      repeat: "Repeat",
+      placement: "Placement",
+      levelCheck: "LevelCheck",
+    }),
+    notes: float,
+    timing: maybe(float),
+    flow: float,
+    patternResults: z.array(patternResultSchema).default([]),
+    tempoBpm: z.int(),
+    startedAt: z.int(),
+    durationMs: z.int(),
+  })
+  .transform(withoutUnfoundedTiming) satisfies z.ZodType<ExerciseAttempt>;
 
 function withoutUnfoundedTiming(attempt: ExerciseAttempt): ExerciseAttempt {
   return attempt.notes === 0 ? { ...attempt, timing: undefined } : attempt;
-}
-
-function patternResultsDecoder(): D.Decoder<PatternResult[]> {
-  return D.andThen(
-    (present) =>
-      present === undefined
-        ? D.succeed<PatternResult[]>([])
-        : D.field("patternResults", D.list(patternResultDecoder)),
-    D.maybe(D.field("patternResults", D.value)),
-  );
 }
 
 function encodePatternResult(result: PatternResult): Json {
@@ -91,14 +94,6 @@ function encodePatternResult(result: PatternResult): Json {
     total: result.total,
   };
 }
-
-const patternResultDecoder: D.Decoder<PatternResult> = D.combine<PatternResult>(
-  {
-    patternId: D.field("patternId", D.string),
-    correct: D.field("correct", D.int),
-    total: D.field("total", D.int),
-  },
-);
 
 function kindToString(kind: Kind): string {
   switch (kind) {
@@ -115,25 +110,4 @@ function kindToString(kind: Kind): string {
     case "LevelCheck":
       return "levelCheck";
   }
-}
-
-function kindDecoder(): D.Decoder<Kind> {
-  return D.andThen((value: string) => {
-    switch (value) {
-      case "daily":
-        return D.succeed<Kind>("Daily");
-      case "extra":
-        return D.succeed<Kind>("Extra");
-      case "stretch":
-        return D.succeed<Kind>("Stretch");
-      case "repeat":
-        return D.succeed<Kind>("Repeat");
-      case "placement":
-        return D.succeed<Kind>("Placement");
-      case "levelCheck":
-        return D.succeed<Kind>("LevelCheck");
-      default:
-        return D.fail<Kind>(`Unknown kind: ${value}`);
-    }
-  }, D.string);
 }

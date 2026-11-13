@@ -1,9 +1,10 @@
 /** A candidate excerpt for sight-reading, as `cutting.ts` finds it, with the measurements that segmentation records for it. */
 
+import { z } from "zod";
 import { modBy } from "#core/basics.ts";
-import * as D from "#core/decode.ts";
 import { equals } from "#core/equals.ts";
 import type { Json } from "#core/json.ts";
+import { float, maybe, nullable } from "#core/schema.ts";
 import * as Hand from "#state/score/hand.ts";
 import * as Key from "#state/score/key.ts";
 import type { Measure } from "#state/score/measure.ts";
@@ -96,69 +97,44 @@ export function encodeRange(
   return range === undefined ? null : [range[0], range[1]];
 }
 
-export const rangeDecoder: D.Decoder<readonly [number, number] | undefined> =
-  D.nullable(
-    D.map(
-      ({ low, high }: { low: number; high: number }) => [low, high] as const,
-      D.combine({ low: D.index(0, D.int), high: D.index(1, D.int) }),
-    ),
-  );
-
-/** Decodes a segment; one written without measurements as written takes its other measurements for them. */
-export const decoder: D.Decoder<Segment> = D.map(
-  ({
-    segment,
-    asWritten,
-  }: {
-    segment: Segment;
-    asWritten: AsWritten | undefined;
-  }) => ({
-    ...segment,
-    asWritten: asWritten ?? {
-      longestLeap: segment.longestLeap,
-      notesPerMeasure: segment.notesPerMeasure,
-    },
-  }),
-  D.combine({
-    segment: measurementsDecoder(),
-    asWritten: D.maybe(
-      D.field(
-        "asWritten",
-        D.combine<AsWritten>({
-          longestLeap: D.field("longestLeap", D.int),
-          notesPerMeasure: D.field("notesPerMeasure", D.float),
-        }),
-      ),
-    ),
-  }),
+/** Reads a range stored as `null` or as an array whose first two items are its lowest and highest notes. */
+export const rangeSchema = nullable(
+  z
+    .tuple([z.int(), z.int()])
+    .rest(z.unknown())
+    .transform(([low, high]) => [low, high] as const),
 );
 
-function measurementsDecoder(): D.Decoder<Segment> {
-  return D.combine<Segment>({
-    firstMeasure: D.field("firstMeasure", D.int),
-    lastMeasure: D.field("lastMeasure", D.int),
-    hasPickup: D.field("hasPickup", D.bool),
-    rightRange: D.field("rightRange", rangeDecoder),
-    leftRange: D.field("leftRange", rangeDecoder),
-    longestLeap: D.field("longestLeap", D.int),
-    notesPerMeasure: D.field("notesPerMeasure", D.float),
-    asWritten: D.succeed({ longestLeap: 0, notesPerMeasure: 0 }),
-    closure: D.field("closure", D.float),
-    crossesSection: D.map(
-      (crosses: boolean | undefined) => crosses ?? false,
-      D.maybe(D.field("crossesSection", D.bool)),
+/** Decodes a segment; one written without measurements as written takes its other measurements for them. */
+export const schema = z
+  .object({
+    firstMeasure: z.int(),
+    lastMeasure: z.int(),
+    hasPickup: z.boolean(),
+    rightRange: rangeSchema,
+    leftRange: rangeSchema,
+    longestLeap: z.int(),
+    notesPerMeasure: float,
+    closure: float,
+    crossesSection: z.boolean().catch(false),
+    tiedIn: z.array(Hand.schema).catch([]),
+    leadsOn: z.array(Hand.schema).catch([]),
+    asWritten: maybe(
+      z.object({
+        longestLeap: z.int(),
+        notesPerMeasure: float,
+      }) satisfies z.ZodType<AsWritten>,
     ),
-    tiedIn: handsDecoder("tiedIn"),
-    leadsOn: handsDecoder("leadsOn"),
-  });
-}
-
-function handsDecoder(field: string): D.Decoder<readonly Hand.Hand[]> {
-  return D.map(
-    (found: readonly Hand.Hand[] | undefined) => found ?? [],
-    D.maybe(D.field(field, D.list(Hand.decoder))),
+  })
+  .transform(
+    (segment): Segment => ({
+      ...segment,
+      asWritten: segment.asWritten ?? {
+        longestLeap: segment.longestLeap,
+        notesPerMeasure: segment.notesPerMeasure,
+      },
+    }),
   );
-}
 
 const tonicBonus = 0.4;
 

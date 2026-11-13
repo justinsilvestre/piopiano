@@ -1,8 +1,8 @@
 /** The kind of music a piece is, chosen from a fixed list. */
 
 import { sortBy } from "#core/compare.ts";
-import * as D from "#core/decode.ts";
 import type { Json } from "#core/json.ts";
+import { readString } from "#core/schema.ts";
 
 export type Genre =
   | "Classical"
@@ -67,9 +67,4 @@ export function encode(genre: Genre): Json {
   return label(genre);
 }
 
-export const decoder: D.Decoder<Genre> = D.andThen((text: string) => {
-  const genre = fromLabel(text);
-  return genre === undefined
-    ? D.fail<Genre>("unknown genre")
-    : D.succeed(genre);
-}, D.string);
+export const schema = readString(fromLabel, "genre");

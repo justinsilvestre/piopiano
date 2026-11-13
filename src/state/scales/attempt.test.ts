@@ -1,4 +1,4 @@
-import * as D from "#core/decode.ts";
+import { parse } from "#core/schema.ts";
 import * as Attempt from "#state/scales/attempt.ts";
 
 function attempt(
@@ -20,7 +20,7 @@ function attempt(
 }
 
 function roundTrip(value: Attempt.Attempt) {
-  return D.decodeValue(Attempt.decoder, Attempt.encode(value));
+  return parse(Attempt.schema, Attempt.encode(value));
 }
 
 describe("Scales.Attempt", () => {

@@ -2,7 +2,7 @@
  * Where the app stands with the assistant: the result of checking the connection, and the progress
  * of a request about one piece.
  */
-import * as D from "#core/decode.ts";
+import { z } from "zod";
 import type { Proposals } from "#state/assistant/reply.ts";
 import type { Declared } from "#state/library/declared.ts";
 
@@ -24,25 +24,22 @@ export type Status =
   | { kind: "Failed"; value: Purpose }
   | ({ kind: "Proposed" } & Proposals);
 
-export const connectionDecoder: D.Decoder<Connection> = D.andThen(
-  (status: string): D.Decoder<Connection> => {
-    switch (status) {
-      case "reachable":
-        return D.map(
-          (value: readonly string[]): Connection => ({
-            kind: "Reachable",
-            value,
-          }),
-          D.field("models", D.list(D.string)),
-        );
-      case "refused":
-        return D.succeed({ kind: "PasswordRefused" });
-      default:
-        return D.map(
-          (value: string): Connection => ({ kind: "Unreachable", value }),
-          D.field("reason", D.string),
-        );
-    }
-  },
-  D.field("status", D.string),
-);
+/** Reads the result of checking the connection. Any status other than "reachable" or "refused" carries the reason the server could not be reached. */
+export const connectionSchema = z.union([
+  z
+    .object({ status: z.literal("reachable"), models: z.array(z.string()) })
+    .transform(
+      ({ models }): Connection => ({ kind: "Reachable", value: models }),
+    ),
+  z
+    .object({ status: z.literal("refused") })
+    .transform((): Connection => ({ kind: "PasswordRefused" })),
+  z
+    .object({
+      status: z.string().refine((status) => status !== "reachable"),
+      reason: z.string(),
+    })
+    .transform(
+      ({ reason }): Connection => ({ kind: "Unreachable", value: reason }),
+    ),
+]);

@@ -1,7 +1,8 @@
 /** What the app knows about MIDI devices, as reported by the MIDI bridge. */
 
+import { z } from "zod";
 import { sortBy } from "#core/compare.ts";
-import * as D from "#core/decode.ts";
+import { nullable } from "#core/schema.ts";
 
 export type State = Readonly<{
   supported: boolean;
@@ -52,15 +53,15 @@ export const unavailable = {
   error: undefined,
 } satisfies State;
 
-const deviceDecoder: D.Decoder<Device> = D.combine<Device>({
-  id: D.field("id", D.string),
-  name: D.field("name", D.string),
-});
+const deviceSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+}) satisfies z.ZodType<Device>;
 
-export const decoder: D.Decoder<State> = D.combine<State>({
-  supported: D.field("supported", D.bool),
-  inputs: D.field("inputs", D.list(deviceDecoder)),
-  outputs: D.field("outputs", D.list(deviceDecoder)),
-  activeInputId: D.field("activeInputId", D.nullable(D.string)),
-  error: D.field("error", D.nullable(D.string)),
-});
+export const schema = z.object({
+  supported: z.boolean(),
+  inputs: z.array(deviceSchema),
+  outputs: z.array(deviceSchema),
+  activeInputId: nullable(z.string()),
+  error: nullable(z.string()),
+}) satisfies z.ZodType<State>;

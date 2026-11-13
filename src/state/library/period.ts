@@ -1,6 +1,7 @@
 /** The period of a classical piece, chosen from a fixed list. */
-import * as D from "#core/decode.ts";
+
 import type { Json } from "#core/json.ts";
+import { readString } from "#core/schema.ts";
 
 export type Period = "Baroque" | "ClassicalPeriod" | "Romantic" | "Modern";
 
@@ -57,9 +58,4 @@ export function encode(period: Period): Json {
   return label(period);
 }
 
-export const decoder: D.Decoder<Period> = D.andThen((text: string) => {
-  const period = fromLabel(text);
-  return period === undefined
-    ? D.fail<Period>("unknown period")
-    : D.succeed(period);
-}, D.string);
+export const schema = readString(fromLabel, "period");

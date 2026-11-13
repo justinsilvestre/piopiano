@@ -1,5 +1,5 @@
-import { decodeString } from "#core/decode.ts";
 import { ok, type Result } from "#core/result.ts";
+import { parseJson } from "#core/schema.ts";
 import * as Fixtures from "#state/fixtures.ts";
 import type { Note, Step as StepType } from "#state/score/step.ts";
 import * as Step from "#state/score/step.ts";
@@ -31,8 +31,8 @@ function mapOk<A, B>(
 }
 
 const decodedStep: StepType | undefined = (() => {
-  const result = decodeString(
-    Step.listDecoder,
+  const result = parseJson(
+    Step.listSchema,
     stepJson(trebleAndBass, `${fullNote},${plainNote}`, wholeMeasureRest),
   );
   return result.ok ? result.value[0] : undefined;
@@ -143,7 +143,7 @@ describe("Score.Step", () => {
     });
   });
 
-  describe("listDecoder", () => {
+  describe("listSchema", () => {
     describe("for a step", () => {
       it("reads the time signature", () => {
         expect(decodedStep?.timeSignature).toEqual({ beats: 3, beatType: 4 });
@@ -154,8 +154,8 @@ describe("Score.Step", () => {
       });
 
       it("reads an unknown clef as another clef", () => {
-        const result = decodeString(
-          Step.listDecoder,
+        const result = parseJson(
+          Step.listSchema,
           stepJson(`{ "upper": "alto", "lower": "bass" }`, plainNote, ""),
         );
         expect(
@@ -260,8 +260,8 @@ describe("Score.Step", () => {
       });
 
       it("reads a null ornament as none", () => {
-        const result = decodeString(
-          Step.listDecoder,
+        const result = parseJson(
+          Step.listSchema,
           stepJson(
             trebleAndBass,
             plainNote.replaceAll('"schleifer"', "null"),
@@ -276,8 +276,8 @@ describe("Score.Step", () => {
       });
 
       it("reads every grace-note marker", () => {
-        const result = decodeString(
-          Step.listDecoder,
+        const result = parseJson(
+          Step.listSchema,
           stepJson(
             trebleAndBass,
             plainNote.replaceAll("schleifer", "grace"),

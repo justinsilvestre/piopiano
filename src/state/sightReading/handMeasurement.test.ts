@@ -1,5 +1,5 @@
-import * as D from "#core/decode.ts";
 import { filterMap, groupWhile } from "#core/list.ts";
+import { parse } from "#core/schema.ts";
 import type { Bar } from "#state/measureFixtures.ts";
 import { chords, measuresOf, stepsOf } from "#state/measureFixtures.ts";
 import type { Hand } from "#state/score/hand.ts";
@@ -87,7 +87,7 @@ function repeat<T>(count: number, item: T): T[] {
 }
 
 function decodedFrom(json: unknown): HandFit | undefined {
-  const result = D.decodeValue(HandMeasurement.decoder, json);
+  const result = parse(HandMeasurement.schema, json);
   return result.ok ? result.value : undefined;
 }
 

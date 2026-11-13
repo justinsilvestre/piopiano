@@ -1,8 +1,9 @@
 /**
  * The user's sight-reading level and options. The level is stored because it is the user's decision as much as the app's.
  */
-import * as D from "#core/decode.ts";
+import { z } from "zod";
 import type { Json } from "#core/json.ts";
+import { lookup } from "#core/schema.ts";
 import type { Posix } from "#core/time.ts";
 import * as Level from "#state/sightReading/level.ts";
 
@@ -50,18 +51,10 @@ function tempoToString(tempo: TempoPreference): string {
   }
 }
 
-const tempoDecoder: D.Decoder<TempoPreference> = D.andThen((value) => {
-  switch (value) {
-    case "relaxed":
-      return D.succeed<TempoPreference>("Relaxed");
-
-    case "asWritten":
-      return D.succeed<TempoPreference>("AsWritten");
-
-    default:
-      return D.fail<TempoPreference>(`Unknown tempo preference: ${value}`);
-  }
-}, D.string);
+const tempoSchema = lookup({
+  relaxed: "Relaxed",
+  asWritten: "AsWritten",
+}) satisfies z.ZodType<TempoPreference>;
 
 function sourcesToString(sources: Sources): string {
   switch (sources) {
@@ -73,41 +66,17 @@ function sourcesToString(sources: Sources): string {
   }
 }
 
-const sourcesDecoder: D.Decoder<Sources> = D.andThen((value) => {
-  switch (value) {
-    case "ownPieces":
-      return D.succeed<Sources>("OwnPieces");
-
-    case "ownAndBuiltIn":
-      return D.succeed<Sources>("OwnAndBuiltIn");
-
-    default:
-      return D.fail<Sources>(`Unknown sources: ${value}`);
-  }
-}, D.string);
+const sourcesSchema = lookup({
+  ownPieces: "OwnPieces",
+  ownAndBuiltIn: "OwnAndBuiltIn",
+}) satisfies z.ZodType<Sources>;
 
 /** Fields other than the level and the time it was set fall back to the defaults when absent. */
-export const decoder: D.Decoder<SightReading> = D.combine<SightReading>({
-  level: D.field("level", D.int),
-  levelSetAt: D.field("levelSetAt", D.int),
-  dailyGoal: optional("dailyGoal", D.int, default_.dailyGoal),
-  tempoPreference: optional(
-    "tempoPreference",
-    tempoDecoder,
-    default_.tempoPreference,
-  ),
-  sources: optional("sources", sourcesDecoder, default_.sources),
-  playOtherHand: optional("playOtherHand", D.bool, default_.playOtherHand),
-});
-
-function optional<T>(
-  name: string,
-  valueDecoder: D.Decoder<T>,
-  fallback: T,
-): D.Decoder<T> {
-  return D.andThen(
-    (present) =>
-      present === undefined ? D.succeed(fallback) : D.field(name, valueDecoder),
-    D.maybe(D.field(name, D.value)),
-  );
-}
+export const schema = z.object({
+  level: z.int(),
+  levelSetAt: z.int(),
+  dailyGoal: z.int().default(default_.dailyGoal),
+  tempoPreference: tempoSchema.default(default_.tempoPreference),
+  sources: sourcesSchema.default(default_.sources),
+  playOtherHand: z.boolean().default(default_.playOtherHand),
+}) satisfies z.ZodType<SightReading>;

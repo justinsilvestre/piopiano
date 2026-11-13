@@ -1,6 +1,7 @@
 /** The stored form of the measurements of one hand's part of a candidate excerpt, which `measured.ts` works out. */
-import * as D from "#core/decode.ts";
+import { z } from "zod";
 import type { Json } from "#core/json.ts";
+import { float } from "#core/schema.ts";
 import type { HandFit } from "#state/sightReading/level.ts";
 
 export function encode(hand: HandFit): Json {
@@ -30,27 +31,27 @@ export function encode(hand: HandFit): Json {
   };
 }
 
-export const decoder: D.Decoder<HandFit> = D.combine({
-  span: D.field("span", D.int),
-  longestLeap: D.field("longestLeap", D.int),
-  notesPerMeasure: D.field("notesPerMeasure", D.float),
-  legerLines: D.field("legerLines", D.int),
-  isInUsualClef: D.field("isInUsualClef", D.bool),
-  distinctPitches: D.field("distinctPitches", D.int),
-  repeatedMeasures: D.field("repeatedMeasures", D.int),
-  busiestHalfNote: D.field("busiestHalfNote", D.int),
-  shortestValue: D.field("shortestValue", D.float),
-  offBeatAlone: D.field("offBeatAlone", D.float),
-  movesWhileHolding: D.field("movesWhileHolding", D.int),
-  restShare: D.field("restShare", D.float),
-  silentDownbeats: D.field("silentDownbeats", D.int),
-  endsOnChromatic: D.field("endsOnChromatic", D.bool),
-  endsOnLeadingNote: D.field("endsOnLeadingNote", D.bool),
-  stepwiseShare: D.field("stepwiseShare", D.float),
-  commonestFigure: D.field("commonestFigure", D.int),
-  leadingRest: D.field("leadingRest", D.float),
-  startsOnTail: D.field("startsOnTail", D.bool),
-  endsOnPickup: D.field("endsOnPickup", D.bool),
-  endsMidRun: D.field("endsMidRun", D.bool),
-  measurePrints: D.field("measurePrints", D.list(D.int)),
-});
+export const schema = z.object({
+  span: z.int(),
+  longestLeap: z.int(),
+  notesPerMeasure: float,
+  legerLines: z.int(),
+  isInUsualClef: z.boolean(),
+  distinctPitches: z.int(),
+  repeatedMeasures: z.int(),
+  busiestHalfNote: z.int(),
+  shortestValue: float,
+  offBeatAlone: float,
+  movesWhileHolding: z.int(),
+  restShare: float,
+  silentDownbeats: z.int(),
+  endsOnChromatic: z.boolean(),
+  endsOnLeadingNote: z.boolean(),
+  stepwiseShare: float,
+  commonestFigure: z.int(),
+  leadingRest: float,
+  startsOnTail: z.boolean(),
+  endsOnPickup: z.boolean(),
+  endsMidRun: z.boolean(),
+  measurePrints: z.array(z.int()),
+}) satisfies z.ZodType<HandFit>;

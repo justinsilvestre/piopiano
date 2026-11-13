@@ -2,7 +2,7 @@
  * Which hand plays a note, and which hands the user has chosen to listen to or practice.
  * The right hand plays the top staff of a piano score; the left hand plays the rest.
  */
-import * as D from "#core/decode.ts";
+import { lookup } from "#core/schema.ts";
 
 export type Hand = "RightHand" | "LeftHand";
 
@@ -37,33 +37,17 @@ export function handsLabel(hands: Hands): string {
   }
 }
 
-export const decoder: D.Decoder<Hand> = D.andThen(
-  (value: string): D.Decoder<Hand> => {
-    switch (value) {
-      case "right":
-        return D.succeed("RightHand");
-      case "left":
-        return D.succeed("LeftHand");
-      default:
-        return D.fail(`Unknown hand: ${value}`);
-    }
-  },
-  D.string,
-);
+export const schema = lookup({ right: "RightHand", left: "LeftHand" });
 
 export function encodeHands(hands: Hands): string {
   return handsToString(hands);
 }
 
-export const handsDecoder: D.Decoder<Hands> = D.andThen(
-  (value: string): D.Decoder<Hands> => {
-    const hands = handsFromString(value);
-    return hands !== undefined
-      ? D.succeed(hands)
-      : D.fail(`Unknown hands: ${value}`);
-  },
-  D.string,
-);
+export const handsSchema = lookup({
+  both: "Both",
+  right: "RightOnly",
+  left: "LeftOnly",
+});
 
 function handsToString(hands: Hands): string {
   switch (hands) {
@@ -73,18 +57,5 @@ function handsToString(hands: Hands): string {
       return "right";
     case "LeftOnly":
       return "left";
-  }
-}
-
-function handsFromString(value: string): Hands | undefined {
-  switch (value) {
-    case "both":
-      return "Both";
-    case "right":
-      return "RightOnly";
-    case "left":
-      return "LeftOnly";
-    default:
-      return undefined;
   }
 }

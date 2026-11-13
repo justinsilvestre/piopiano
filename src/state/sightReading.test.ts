@@ -1,5 +1,5 @@
-import * as D from "#core/decode.ts";
 import { ok } from "#core/result.ts";
+import { parse, parseJson } from "#core/schema.ts";
 import * as SightReading from "#state/sightReading.ts";
 
 const custom = {
@@ -14,16 +14,16 @@ const custom = {
 describe("SightReading", () => {
   describe("when encoded and decoded", () => {
     it("returns the same record", () => {
-      expect(
-        D.decodeValue(SightReading.decoder, SightReading.encode(custom)),
-      ).toEqual(ok(custom));
+      expect(parse(SightReading.schema, SightReading.encode(custom))).toEqual(
+        ok(custom),
+      );
     });
   });
 
   describe("when decoding a record without options", () => {
     it("fills in the default options", () => {
       expect(
-        D.decodeString(SightReading.decoder, '{"level": 3, "levelSetAt": 5}'),
+        parseJson(SightReading.schema, '{"level": 3, "levelSetAt": 5}'),
       ).toEqual(
         ok({
           level: 3,
@@ -39,8 +39,8 @@ describe("SightReading", () => {
 
   describe("when decoding an unknown tempo preference", () => {
     it("fails", () => {
-      const result = D.decodeString(
-        SightReading.decoder,
+      const result = parseJson(
+        SightReading.schema,
         '{"level": 3, "levelSetAt": 5, "tempoPreference": "fast"}',
       );
       expect(result.ok ? result.value : undefined).toBeUndefined();

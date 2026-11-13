@@ -1,5 +1,6 @@
-import * as D from "#core/decode.ts";
+import { z } from "zod";
 import { ok } from "#core/result.ts";
+import { maybe, parse } from "#core/schema.ts";
 import * as Attempt from "#state/progress/attempt.ts";
 
 function attempt(
@@ -31,7 +32,7 @@ function unplayed(
 }
 
 function roundTrip(value: Attempt.Attempt) {
-  return D.decodeValue(Attempt.decoder, Attempt.encode(value));
+  return parse(Attempt.schema, Attempt.encode(value));
 }
 
 describe("Progress.Attempt", () => {
@@ -52,8 +53,12 @@ describe("Progress.Attempt", () => {
   describe("when encoded without timing", () => {
     it("leaves the timing field out", () => {
       expect(
-        D.decodeValue(
-          D.maybe(D.field("timing", D.value)),
+        parse(
+          maybe(
+            z
+              .object({ timing: z.unknown() })
+              .transform((record) => record.timing),
+          ),
           Attempt.encode(attempt("LearnMode", undefined)),
         ),
       ).toEqual(ok(undefined));
@@ -63,8 +68,8 @@ describe("Progress.Attempt", () => {
   describe("when decoding a record written before timing was recorded", () => {
     it("has no timing", () => {
       expect(
-        D.decodeValue(
-          D.map((decoded) => decoded.timing, Attempt.decoder),
+        parse(
+          Attempt.schema.transform((decoded) => decoded.timing),
           {
             id: "a",
             pieceId: "p",
@@ -86,8 +91,8 @@ describe("Progress.Attempt", () => {
   describe("when decoding a play record that scored timing although no note was correct", () => {
     it("has no timing", () => {
       expect(
-        D.decodeValue(
-          D.map((decoded) => decoded.timing, Attempt.decoder),
+        parse(
+          Attempt.schema.transform((decoded) => decoded.timing),
           Attempt.encode(unplayed("PerformMode", 1)),
         ),
       ).toEqual(ok(undefined));
