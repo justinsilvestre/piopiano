@@ -188,20 +188,24 @@ function HistoryTable({
   if (attempts.length === 0)
     return <p className="history-empty">Not practiced yet.</p>;
   return (
-    <table className="history">
-      <thead>
-        <tr>
-          {["Date", "Mode", "Hands", "Tempo", "Score", "Time"].map((label) => (
-            <th key={label}>{label}</th>
+    <section className="history-scroll" aria-label="History">
+      <table className="history">
+        <thead>
+          <tr>
+            {["Date", "Mode", "Hands", "Tempo", "Score", "Time"].map(
+              (label) => (
+                <th key={label}>{label}</th>
+              ),
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {attempts.map((attempt) => (
+            <HistoryRow key={attempt.id} session={session} attempt={attempt} />
           ))}
-        </tr>
-      </thead>
-      <tbody>
-        {attempts.map((attempt) => (
-          <HistoryRow key={attempt.id} session={session} attempt={attempt} />
-        ))}
-      </tbody>
-    </table>
+        </tbody>
+      </table>
+    </section>
   );
 }
 
