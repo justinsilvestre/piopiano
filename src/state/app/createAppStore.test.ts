@@ -1,6 +1,6 @@
 import { createAppStore } from "#state/app/createAppStore.ts";
 import { createFakeEffects } from "#state/app/fakeEffects.ts";
-import type { StoredRecords } from "#state/bridge/bridges.ts";
+import type { StoredRecords } from "#state/effects/storageEffects.ts";
 
 const flags = { seed: 1, now: 1000, midiSupported: false, isDev: false };
 
@@ -8,7 +8,7 @@ const flags = { seed: 1, now: 1000, midiSupported: false, isDev: false };
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("createAppStore", () => {
-  it("asks the bridges for the stored data and the built-in pieces", () => {
+  it("asks for the stored data and the built-in pieces", () => {
     const fake = createFakeEffects();
     createAppStore(fake.effects, flags);
     expect(

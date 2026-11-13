@@ -169,7 +169,7 @@ function measureLength(timeSignature: TimeSignature): number {
   return timeSignature.beats / Math.max(1, timeSignature.beatType);
 }
 
-/** Every step, carrying only the notes of the hands the user is not playing, so that the bridge still reports each step. */
+/** Every step, carrying only the notes of the hands the user is not playing, so that playback still reports each step. */
 function accompanimentFor(
   options: Options,
   steps: readonly Step[],

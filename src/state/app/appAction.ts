@@ -3,9 +3,21 @@ import { ActionType } from "#state/app/actionType.ts";
 import { type AppOwnAction, appActions } from "#state/app/appActions.ts";
 import type { Merged } from "#state/app/merged.ts";
 import {
-  type BridgeAction,
-  bridgeActions,
-} from "#state/bridge/bridgeActions.ts";
+  type AssistantAction,
+  assistantActions,
+} from "#state/effects/assistantActions.ts";
+import {
+  type BuiltInAction,
+  builtInActions,
+} from "#state/effects/builtInActions.ts";
+import { type FileAction, fileActions } from "#state/effects/fileActions.ts";
+import { type MidiAction, midiActions } from "#state/effects/midiActions.ts";
+import { type ScoreAction, scoreActions } from "#state/effects/scoreActions.ts";
+import { type SoundAction, soundActions } from "#state/effects/soundActions.ts";
+import {
+  type StorageAction,
+  storageActions,
+} from "#state/effects/storageActions.ts";
 import {
   type CollectionAction,
   collectionActions,
@@ -65,7 +77,13 @@ import {
 
 const featureActionCreators = [
   appActions,
-  bridgeActions,
+  assistantActions,
+  builtInActions,
+  fileActions,
+  midiActions,
+  scoreActions,
+  soundActions,
+  storageActions,
   collectionActions,
   exerciseActions,
   exerciseSamplesActions,
@@ -92,7 +110,13 @@ export const actions = Object.assign({}, ...featureActionCreators) as Merged<
 
 export type AppAction =
   | AppOwnAction
-  | BridgeAction
+  | AssistantAction
+  | BuiltInAction
+  | FileAction
+  | MidiAction
+  | ScoreAction
+  | SoundAction
+  | StorageAction
   | CollectionAction
   | ExerciseAction
   | ExerciseSamplesAction

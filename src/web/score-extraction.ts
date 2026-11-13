@@ -1,5 +1,5 @@
 import { OpenSheetMusicDisplay } from "opensheetmusicdisplay";
-import type { ExtractedScore } from "#state/bridge/bridges.ts";
+import type { ExtractedScore } from "#state/effects/scoreEffects.ts";
 import { extractMeasures } from "#web/score-measures.ts";
 import { extractSteps, firstStaffIndexOf } from "#web/score-steps.ts";
 

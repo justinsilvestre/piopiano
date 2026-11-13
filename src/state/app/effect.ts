@@ -1,13 +1,28 @@
 import type { AppAction } from "#state/app/appAction.ts";
-import type { BridgeEffect } from "#state/bridge/bridgeEffect.ts";
+import type { AssistantEffect } from "#state/effects/assistantEffects.ts";
+import type { BuiltInEffect } from "#state/effects/builtInEffects.ts";
+import type { FileEffect } from "#state/effects/fileEffects.ts";
+import type { MidiEffect } from "#state/effects/midiEffects.ts";
+import type { ScoreEffect } from "#state/effects/scoreEffects.ts";
+import type { SoundEffect } from "#state/effects/soundEffects.ts";
+import type { StorageEffect } from "#state/effects/storageEffects.ts";
 
 /**
  * A side effect for the app to perform, described as data. Updates return these; the effects middleware performs them
  * once the new state is in place.
  */
 export type Effect =
-  /** Asks the bridges for something: storage, MIDI, sound, files, scores, built-in pieces, or the assistant. */
-  | BridgeEffect
+  | AppEffect
+  | AssistantEffect
+  | BuiltInEffect
+  | FileEffect
+  | MidiEffect
+  | ScoreEffect
+  | SoundEffect
+  | StorageEffect;
+
+/** The effects of the app as a whole: follow-up actions, timers, focus, the address, and the time zone. */
+export type AppEffect =
   /** Dispatches an action once the current update has finished, so that other updates can react to a decision. */
   | { readonly type: "dispatch"; readonly action: AppAction }
   /** Dispatches an action after a number of milliseconds. */

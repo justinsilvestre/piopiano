@@ -1,6 +1,12 @@
 import { appActionTypes } from "#state/app/appActionTypes.ts";
 import type { Merged } from "#state/app/merged.ts";
-import { bridgeActionTypes } from "#state/bridge/bridgeActionTypes.ts";
+import { assistantActionTypes } from "#state/effects/assistantActionTypes.ts";
+import { builtInActionTypes } from "#state/effects/builtInActionTypes.ts";
+import { fileActionTypes } from "#state/effects/fileActionTypes.ts";
+import { midiActionTypes } from "#state/effects/midiActionTypes.ts";
+import { scoreActionTypes } from "#state/effects/scoreActionTypes.ts";
+import { soundActionTypes } from "#state/effects/soundActionTypes.ts";
+import { storageActionTypes } from "#state/effects/storageActionTypes.ts";
 import { collectionActionTypes } from "#state/page/collectionActionTypes.ts";
 import { exerciseActionTypes } from "#state/page/exerciseActionTypes.ts";
 import { exerciseSamplesActionTypes } from "#state/page/exerciseSamplesActionTypes.ts";
@@ -22,7 +28,13 @@ import { instrumentBadgeActionTypes } from "#state/ui/instrumentBadgeActionTypes
 /** Each feature's part of `ActionType`, for the test that checks no name or value is declared twice. */
 export const featureActionTypes = [
   appActionTypes,
-  bridgeActionTypes,
+  assistantActionTypes,
+  builtInActionTypes,
+  fileActionTypes,
+  midiActionTypes,
+  scoreActionTypes,
+  soundActionTypes,
+  storageActionTypes,
   collectionActionTypes,
   exerciseActionTypes,
   exerciseSamplesActionTypes,

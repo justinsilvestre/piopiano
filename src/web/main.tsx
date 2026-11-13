@@ -3,9 +3,9 @@ import { Provider } from "react-redux";
 import { createAppStore } from "#state/app/createAppStore.ts";
 import { App } from "#view/app/App.tsx";
 import { createActionLog } from "#web/actionLog.ts";
-import { epochMs } from "#web/bridges/clocks.ts";
-import { createWebMidiBackend } from "#web/bridges/midi.ts";
 import { createDiagnosticsLog, summarize } from "#web/diagnostics-log.ts";
+import { epochMs } from "#web/effects/clocks.ts";
+import { createWebMidiBackend } from "#web/effects/midi.ts";
 import "#web/score-sheet.ts";
 import { describeState } from "#web/stateSummary.ts";
 import { createScreenKeeper } from "#web/wake-lock.ts";
@@ -22,7 +22,7 @@ const DIAGNOSTICS_DETAIL_LENGTH = 300;
 const diagnostics = createDiagnosticsLog(DIAGNOSTICS_CAPACITY);
 const recordCall = (method: string, args: readonly unknown[]) =>
   diagnostics.record(
-    "bridge call",
+    "effect call",
     summarize({ method, args }, DIAGNOSTICS_DETAIL_LENGTH),
   );
 window.addEventListener("error", (event) =>

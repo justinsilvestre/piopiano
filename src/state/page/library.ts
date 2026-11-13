@@ -7,7 +7,7 @@ import type { AppAction } from "#state/app/appAction.ts";
 import { actions } from "#state/app/appAction.ts";
 import { type PageUpdate, pageUpdated } from "#state/app/pageUpdate.ts";
 import type { Subscription } from "#state/app/subscription.ts";
-import * as BridgeEffect from "#state/bridge/bridgeEffect.ts";
+import * as FileEffect from "#state/effects/fileEffects.ts";
 import { isLibraryDetailsAction } from "#state/page/libraryDetailsActions.ts";
 import * as LibraryFilters from "#state/page/libraryFilters.ts";
 import { isLibraryFiltersAction } from "#state/page/libraryFiltersActions.ts";
@@ -67,7 +67,7 @@ export function update(
         },
       });
     case ActionType.LIBRARY_IMPORT_PRESSED:
-      return pageUpdated(model, [BridgeEffect.pickScores()]);
+      return pageUpdated(model, [FileEffect.pickScores()]);
     default:
       return pageUpdated(model);
   }

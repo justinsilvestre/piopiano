@@ -5,7 +5,7 @@ export type Call = Readonly<{ method: string; args: readonly unknown[] }>;
 
 /**
  * A platform that records the calls the app makes and lets a test play the address bar.
- * The bridges never answer unless `answers` says how, so a test can choose what comes back.
+ * Requests are never answered unless `answers` says how, so a test can choose what comes back.
  */
 export function createFakeEffects(answers: Partial<Effects> = {}) {
   const calls: Call[] = [];

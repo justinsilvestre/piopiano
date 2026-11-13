@@ -1,47 +1,50 @@
 import type { Effects, KeyPress } from "#state/app/effects.ts";
-import type { Bridges } from "#state/bridge/bridges.ts";
-import { createAnalysisBridge } from "#web/bridges/analysis.ts";
-import { createAssistantBridge } from "#web/bridges/assistant.ts";
-import { createAudioBridge } from "#web/bridges/audio.ts";
-import { createBuiltInBridge } from "#web/bridges/built-in.ts";
-import { createExcerptBridge } from "#web/bridges/excerpt.ts";
-import { createFilesBridge } from "#web/bridges/files.ts";
+import { createAssistantEffects } from "#web/effects/assistant.ts";
+import { createBuiltInEffects } from "#web/effects/built-in.ts";
+import { createExcerptEffects } from "#web/effects/excerpt.ts";
+import { createExtractionEffects } from "#web/effects/extraction.ts";
+import { createFileEffects } from "#web/effects/files.ts";
 import {
-  createMidiBridge,
+  createMidiEffects,
   type MidiBackend,
   type NoteEvent,
-  type WebMidiBridge,
-} from "#web/bridges/midi.ts";
-import { createStorageBridge } from "#web/bridges/storage.ts";
+  type WebMidiEffects,
+} from "#web/effects/midi.ts";
+import { createSoundEffects } from "#web/effects/sound.ts";
+import { createStorageEffects } from "#web/effects/storage.ts";
 
 /** The browser's effects, with a way to play notes as if on the MIDI instrument. */
-export type WebEffects = Effects & { readonly playMidi: WebMidiBridge["play"] };
+export type WebEffects = Effects & {
+  readonly playMidi: WebMidiEffects["play"];
+};
 
 /** How many animation frames focusing waits at most for the element to be shown. */
 const FOCUS_FRAMES = 5;
 
 /**
- * The app's effects in the browser: the bridges, the address bar and history, the clock, and the page's events.
- * `recordCall` sees every call the app makes on the bridges, and `onInstrumentNote` every note played on the MIDI instrument.
+ * The app's effects in the browser: storage, MIDI, sound, files, scores, the built-in pieces, the assistant,
+ * the address bar and history, the clock, and the page's events.
+ * `recordCall` sees every call the app makes on the devices and services it reaches, from storage to the assistant,
+ * and `onInstrumentNote` every note played on the MIDI instrument.
  */
 export function createWebEffects(
   midiBackend: MidiBackend | null,
   recordCall: (method: string, args: readonly unknown[]) => void,
   onInstrumentNote: (event: NoteEvent) => void,
 ): WebEffects {
-  const midi = createMidiBridge(midiBackend, onInstrumentNote);
-  const bridges: Bridges = {
-    ...createStorageBridge(),
+  const midi = createMidiEffects(midiBackend, onInstrumentNote);
+  const devices = {
+    ...createStorageEffects(),
     ...midi,
-    ...createAudioBridge(midiBackend),
-    ...createFilesBridge(),
-    ...createAnalysisBridge(),
-    ...createExcerptBridge(),
-    ...createBuiltInBridge(),
-    ...createAssistantBridge(),
+    ...createSoundEffects(midiBackend),
+    ...createFileEffects(),
+    ...createExtractionEffects(),
+    ...createExcerptEffects(),
+    ...createBuiltInEffects(),
+    ...createAssistantEffects(),
   };
   return {
-    ...recordingCalls(bridges, recordCall),
+    ...recordingCalls(devices, recordCall),
     playMidi: midi.play,
     currentUrl: () => window.location.href,
     pushUrl: (url) => window.history.pushState({}, "", url),
@@ -75,19 +78,19 @@ export function createWebEffects(
   };
 }
 
-/** The bridges, telling `recordCall` about each call before making it. */
-function recordingCalls(
-  bridges: Bridges,
+/** The same methods, telling `recordCall` about each call before making it. */
+function recordingCalls<T extends object>(
+  methods: T,
   recordCall: (method: string, args: readonly unknown[]) => void,
-): Bridges {
-  const entries = Object.entries(bridges).map(([method, implementation]) => [
+): T {
+  const entries = Object.entries(methods).map(([method, implementation]) => [
     method,
     (...args: unknown[]) => {
       recordCall(method, args);
       return (implementation as (...args: unknown[]) => unknown)(...args);
     },
   ]);
-  return Object.fromEntries(entries) as Bridges;
+  return Object.fromEntries(entries) as T;
 }
 
 /**

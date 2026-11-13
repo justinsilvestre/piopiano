@@ -14,11 +14,11 @@ describe("isWorthRecording", () => {
     expect(isWorthRecording(actions.appTick(0))).toBe(false);
   });
 
-  it("keeps what the bridges report", () => {
-    expect(isWorthRecording(actions.bridgePlaybackEnded())).toBe(true);
+  it("keeps outside events", () => {
+    expect(isWorthRecording(actions.playbackEnded())).toBe(true);
   });
 
   it("leaves out the playback's progress", () => {
-    expect(isWorthRecording(actions.bridgePlaybackPosition(3))).toBe(false);
+    expect(isWorthRecording(actions.playbackStepReached(3))).toBe(false);
   });
 });

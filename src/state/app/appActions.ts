@@ -1,7 +1,7 @@
 import type { Posix, Zone } from "#core/time.ts";
 import { ActionType } from "#state/app/actionType.ts";
 
-/** The actions of the app as a whole, apart from those of its pages and bridges. */
+/** The actions of the app as a whole, apart from those of its pages and of outside events. */
 export const appActions = {
   /** The user followed a link to another address within the app. */
   appLinkClicked: (url: string) =>
@@ -9,7 +9,7 @@ export const appActions = {
   /** The address changed, by following a link or going back or forward in the browser's history. */
   appUrlChanged: (url: string) =>
     ({ type: ActionType.APP_URL_CHANGED, url }) as const,
-  /** Data a bridge read from outside the app, such as the stored records, could not be read. */
+  /** Data read from outside the app, such as the stored records, could not be read. */
   appOutsideDataUndecodable: (error: string) =>
     ({ type: ActionType.APP_OUTSIDE_DATA_UNDECODABLE, error }) as const,
   appTick: (now: Posix) => ({ type: ActionType.APP_TICK, now }) as const,

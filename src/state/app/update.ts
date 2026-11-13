@@ -1,5 +1,5 @@
 /**
- * The application's update: routing, persistence of every change, and the wiring between the bridges and the pages.
+ * The application's update: routing, persistence of every change, and the wiring between outside events and the pages.
  * Each page's own actions go to that page's update; the changes a page asks for, as its requests,
  * are made here, since they change data the pages share.
  */
@@ -23,11 +23,23 @@ import * as Fill from "#state/assistant/fill.ts";
 import * as Prompt from "#state/assistant/prompt.ts";
 import * as Reply from "#state/assistant/reply.ts";
 import type { Purpose, Status } from "#state/assistant/status.ts";
-import type { BridgeAction } from "#state/bridge/bridgeActions.ts";
-import * as BridgeEffect from "#state/bridge/bridgeEffect.ts";
-import type { PickedScore } from "#state/bridge/bridges.ts";
-import type { ShippedGrades } from "#state/bridge/outsideData.ts";
 import * as Bundle from "#state/bundle.ts";
+import type { AssistantAction } from "#state/effects/assistantActions.ts";
+import * as AssistantEffect from "#state/effects/assistantEffects.ts";
+import type { BuiltInAction } from "#state/effects/builtInActions.ts";
+import type { ShippedGrades } from "#state/effects/builtInEffects.ts";
+import * as BuiltInEffect from "#state/effects/builtInEffects.ts";
+import type { FileAction } from "#state/effects/fileActions.ts";
+import type { PickedScore } from "#state/effects/fileEffects.ts";
+import * as FileEffect from "#state/effects/fileEffects.ts";
+import type { MidiAction } from "#state/effects/midiActions.ts";
+import * as MidiEffect from "#state/effects/midiEffects.ts";
+import type { ScoreAction } from "#state/effects/scoreActions.ts";
+import * as ScoreEffect from "#state/effects/scoreEffects.ts";
+import type { SoundAction } from "#state/effects/soundActions.ts";
+import * as SoundEffect from "#state/effects/soundEffects.ts";
+import type { StorageAction } from "#state/effects/storageActions.ts";
+import * as StorageEffect from "#state/effects/storageEffects.ts";
 import * as Id from "#state/id.ts";
 import * as BuiltIn from "#state/library/builtIn.ts";
 import type { Declared } from "#state/library/declared.ts";
@@ -165,33 +177,33 @@ function updateWithoutExpiry(action: AppAction, model: AppState): Next {
         instrumentBadge: InstrumentBadge.closed,
       });
 
-    // BRIDGE EVENTS
+    // OUTSIDE EVENTS
 
-    case ActionType.BRIDGE_STORAGE_LOADED:
-    case ActionType.BRIDGE_STORAGE_FAILED:
-    case ActionType.BRIDGE_BUILT_INS_LISTED:
-    case ActionType.BRIDGE_BUILT_IN_INDEX_READ:
-    case ActionType.BRIDGE_BUILT_IN_INDEX_FAILED:
-    case ActionType.BRIDGE_BUILT_INS_LIST_FAILED:
-    case ActionType.BRIDGE_BUILT_IN_LOADED:
-    case ActionType.BRIDGE_BUILT_IN_LOAD_FAILED:
-    case ActionType.BRIDGE_MIDI_CHANGED:
-    case ActionType.BRIDGE_MIDI_NOTE_ON:
-    case ActionType.BRIDGE_MIDI_NOTE_OFF:
-    case ActionType.BRIDGE_PLAYBACK_STARTED:
-    case ActionType.BRIDGE_PLAYBACK_POSITION:
-    case ActionType.BRIDGE_PLAYBACK_ENDED:
-    case ActionType.BRIDGE_SCORES_PICKED:
-    case ActionType.BRIDGE_FILE_REJECTED:
-    case ActionType.BRIDGE_BUNDLE_PICKED:
-    case ActionType.BRIDGE_DECLARATIONS_READ:
-    case ActionType.BRIDGE_SCORE_EXTRACTED:
-    case ActionType.BRIDGE_SCORE_EXTRACT_FAILED:
-    case ActionType.BRIDGE_CONNECTION_CHECKED:
-    case ActionType.BRIDGE_ASSISTANT_REPLIED:
-    case ActionType.BRIDGE_ASSISTANT_FAILED:
-    case ActionType.BRIDGE_EXCERPT_BUILT:
-    case ActionType.BRIDGE_EXCERPT_FAILED:
+    case ActionType.STORAGE_LOADED:
+    case ActionType.STORAGE_FAILED:
+    case ActionType.BUILT_INS_LISTED:
+    case ActionType.BUILT_IN_INDEX_READ:
+    case ActionType.BUILT_IN_INDEX_FAILED:
+    case ActionType.BUILT_INS_LIST_FAILED:
+    case ActionType.BUILT_IN_LOADED:
+    case ActionType.BUILT_IN_LOAD_FAILED:
+    case ActionType.MIDI_CHANGED:
+    case ActionType.MIDI_NOTE_ON:
+    case ActionType.MIDI_NOTE_OFF:
+    case ActionType.PLAYBACK_STARTED:
+    case ActionType.PLAYBACK_STEP_REACHED:
+    case ActionType.PLAYBACK_ENDED:
+    case ActionType.SCORES_PICKED:
+    case ActionType.FILE_REJECTED:
+    case ActionType.BUNDLE_PICKED:
+    case ActionType.DECLARATIONS_READ:
+    case ActionType.SCORE_EXTRACTED:
+    case ActionType.SCORE_EXTRACT_FAILED:
+    case ActionType.ASSISTANT_CONNECTION_CHECKED:
+    case ActionType.ASSISTANT_REPLIED:
+    case ActionType.ASSISTANT_FAILED:
+    case ActionType.EXCERPT_BUILT:
+    case ActionType.EXCERPT_FAILED:
       return handleEvent(action, model);
 
     default:
@@ -409,7 +421,7 @@ function applySettingsRequest(
     case "ExportData":
       return updated(
         model,
-        BridgeEffect.downloadFile(
+        FileEffect.downloadFile(
           `piopiano-${Format.date(model.session.zone, model.session.now)}.json`,
           JSON.stringify(
             Bundle.encode({
@@ -437,7 +449,7 @@ function applySettingsRequest(
             notice: info("All data deleted."),
           }),
         ),
-        BridgeEffect.clearStorage(),
+        StorageEffect.clearStorage(),
       );
 
     case "SaveAssistantPassword": {
@@ -447,7 +459,7 @@ function applySettingsRequest(
           (session) => ({ ...session, assistantPassword: password }),
           model,
         ),
-        BridgeEffect.putAssistantPassword(password),
+        StorageEffect.putAssistantPassword(password),
       );
     }
 
@@ -456,7 +468,7 @@ function applySettingsRequest(
       return assistant.enabled
         ? updated(
             model,
-            BridgeEffect.listAssistantModels(
+            AssistantEffect.listAssistantModels(
               assistant,
               model.session.assistantPassword ?? "",
             ),
@@ -488,7 +500,7 @@ function saveSightReading(
 ): Next {
   return updated(
     updateData((data) => ({ ...data, sightReading }), model),
-    BridgeEffect.putRecord(
+    StorageEffect.putRecord(
       "SightReadingStore",
       SightReading.encode(sightReading),
     ),
@@ -508,7 +520,7 @@ function applyPieceRequest(
           (data) => ({ ...data, attempts: [attempt, ...data.attempts] }),
           seeded,
         ),
-        BridgeEffect.putRecord("Attempts", Attempt.encode(attempt)),
+        StorageEffect.putRecord("Attempts", Attempt.encode(attempt)),
       );
     }
 
@@ -542,7 +554,7 @@ function applyPieceRequest(
           }),
           model,
         ),
-        BridgeEffect.putRecord("Sections", Section.encode(section)),
+        StorageEffect.putRecord("Sections", Section.encode(section)),
       );
     }
 
@@ -567,8 +579,8 @@ function applyPieceRequest(
           }),
           model,
         ),
-        BridgeEffect.deleteRecords("Sections", [sectionId]),
-        BridgeEffect.deleteRecords("Attempts", attemptIds),
+        StorageEffect.deleteRecords("Sections", [sectionId]),
+        StorageEffect.deleteRecords("Attempts", attemptIds),
       );
     }
 
@@ -598,7 +610,7 @@ function applyExerciseRequest(
           (data) => ({ ...data, exercises: [exercise, ...data.exercises] }),
           model,
         ),
-        BridgeEffect.putRecord("Exercises", ExerciseData.encode(exercise)),
+        StorageEffect.putRecord("Exercises", ExerciseData.encode(exercise)),
       );
     }
 
@@ -613,7 +625,7 @@ function applyExerciseRequest(
           }),
           seeded,
         ),
-        BridgeEffect.putRecord(
+        StorageEffect.putRecord(
           "ExerciseAttempts",
           ExerciseAttempt.encode(attempt),
         ),
@@ -686,8 +698,8 @@ function enterRoute(route: Route.Route, model: AppState): Next {
       if (piece.edition !== undefined)
         return updated(
           { ...model, route },
-          BridgeEffect.stopPlayback(),
-          BridgeEffect.loadBuiltIn(piece.edition, route.value),
+          SoundEffect.stopPlayback(),
+          BuiltInEffect.loadBuiltIn(piece.edition, route.value),
         );
       return openPiece(piece, { ...model, route });
     }
@@ -695,7 +707,7 @@ function enterRoute(route: Route.Route, model: AppState): Next {
     case "LibraryRoute":
       return updated(
         { ...model, route, libraryQuery: queryOf(route) },
-        BridgeEffect.stopPlayback(),
+        SoundEffect.stopPlayback(),
       );
 
     case "CollectionRoute":
@@ -708,7 +720,7 @@ function enterRoute(route: Route.Route, model: AppState): Next {
               ? model.collection
               : Collection.init(route.id),
         },
-        BridgeEffect.stopPlayback(),
+        SoundEffect.stopPlayback(),
       );
 
     case "ExerciseRoute": {
@@ -728,7 +740,7 @@ function enterRoute(route: Route.Route, model: AppState): Next {
           route,
           exercise: undefined,
         });
-        return updated(read, BridgeEffect.stopPlayback(), ...effects);
+        return updated(read, SoundEffect.stopPlayback(), ...effects);
       }
       return openExercise(request, { ...model, route });
     }
@@ -736,7 +748,7 @@ function enterRoute(route: Route.Route, model: AppState): Next {
     case "SightReadingRoute": {
       if (!ready) break;
       const [read, effects] = readBuiltInIndex({ ...model, route });
-      return updated(read, BridgeEffect.stopPlayback(), ...effects);
+      return updated(read, SoundEffect.stopPlayback(), ...effects);
     }
 
     case "ExerciseSamplesRoute":
@@ -765,19 +777,19 @@ function enterRoute(route: Route.Route, model: AppState): Next {
                 ),
               ),
             },
-            BridgeEffect.stopPlayback(),
+            SoundEffect.stopPlayback(),
           );
     }
 
     case "ScalesSamplesRoute":
       return model.isDev
-        ? updated({ ...model, route }, BridgeEffect.stopPlayback())
+        ? updated({ ...model, route }, SoundEffect.stopPlayback())
         : updated({ ...model, route: { kind: "NotFoundRoute" } });
 
     default:
       break;
   }
-  return updated({ ...model, route }, BridgeEffect.stopPlayback());
+  return updated({ ...model, route }, SoundEffect.stopPlayback());
 }
 
 /**
@@ -874,7 +886,7 @@ function openExercise(request: Request.Request, model: AppState): Next {
   );
   return updated(
     { ...model, exercise, seed },
-    BridgeEffect.stopPlayback(),
+    SoundEffect.stopPlayback(),
     ...effects,
   );
 }
@@ -924,7 +936,7 @@ function openScalesExercise(request: ScalesRequest, model: AppState): Next {
   );
   return updated(
     { ...model, scalesExercise, seed },
-    BridgeEffect.stopPlayback(),
+    SoundEffect.stopPlayback(),
     ...effects,
   );
 }
@@ -1002,11 +1014,11 @@ function storePiece(piece: Piece.Piece, model: AppState): Next {
         }),
         model,
       ),
-      BridgeEffect.putRecord("BuiltInChoices", BuiltIn.encodeChoice(choice)),
+      StorageEffect.putRecord("BuiltInChoices", BuiltIn.encodeChoice(choice)),
     );
   return updated(
     replacePiece(piece, model),
-    BridgeEffect.putRecord("Pieces", Piece.encode(piece)),
+    StorageEffect.putRecord("Pieces", Piece.encode(piece)),
   );
 }
 
@@ -1031,10 +1043,10 @@ function deletePiece(id: string, model: AppState): Next {
         setAssistantStatus(id, undefined, model),
       ),
     ),
-    BridgeEffect.deleteRecords("Pieces", [id]),
-    BridgeEffect.deleteRecords("Sections", sectionIds),
-    BridgeEffect.deleteRecords("Attempts", attemptIds),
-    BridgeEffect.deleteRecords("Analyses", [id]),
+    StorageEffect.deleteRecords("Pieces", [id]),
+    StorageEffect.deleteRecords("Sections", sectionIds),
+    StorageEffect.deleteRecords("Attempts", attemptIds),
+    StorageEffect.deleteRecords("Analyses", [id]),
   );
 }
 
@@ -1062,14 +1074,14 @@ function recordScaleAttempt(
       (data) => ({ ...data, scaleAttempts: [attempt, ...data.scaleAttempts] }),
       model,
     ),
-    BridgeEffect.putRecord("ScaleAttempts", ScaleAttempt.encode(attempt)),
+    StorageEffect.putRecord("ScaleAttempts", ScaleAttempt.encode(attempt)),
   );
 }
 
 function saveScales(scales: ScalesData.Scales, model: AppState): Next {
   return updated(
     updateData((data) => ({ ...data, scales }), model),
-    BridgeEffect.putRecord("ScalesStore", ScalesData.encode(scales)),
+    StorageEffect.putRecord("ScalesStore", ScalesData.encode(scales)),
   );
 }
 
@@ -1087,16 +1099,26 @@ function createSection(
         (data) => ({ ...data, sections: [section, ...data.sections] }),
         seeded,
       ),
-      BridgeEffect.putRecord("Sections", Section.encode(section)),
+      StorageEffect.putRecord("Sections", Section.encode(section)),
     ),
   ];
 }
 
-// BRIDGE EVENTS
+// OUTSIDE EVENTS
 
-function handleEvent(event: BridgeAction, model: AppState): Next {
+/** What the devices and services the app reaches report, from stored data to notes played on the instrument. */
+type OutsideEvent =
+  | AssistantAction
+  | BuiltInAction
+  | FileAction
+  | MidiAction
+  | ScoreAction
+  | SoundAction
+  | StorageAction;
+
+function handleEvent(event: OutsideEvent, model: AppState): Next {
   switch (event.type) {
-    case ActionType.BRIDGE_STORAGE_LOADED: {
+    case ActionType.STORAGE_LOADED: {
       const data: Bundle.Data = {
         pieces: event.pieces,
         builtInChoices: event.builtInChoices,
@@ -1121,13 +1143,13 @@ function handleEvent(event: BridgeAction, model: AppState): Next {
       );
     }
 
-    case ActionType.BRIDGE_STORAGE_FAILED:
+    case ActionType.STORAGE_FAILED:
       return updated({
         ...model,
         notice: problem(`Storage problem: ${event.reason}`),
       });
 
-    case ActionType.BRIDGE_BUILT_INS_LISTED:
+    case ActionType.BUILT_INS_LISTED:
       return startWhenReady(
         updateSession(
           (session) => ({
@@ -1138,15 +1160,15 @@ function handleEvent(event: BridgeAction, model: AppState): Next {
         ),
       );
 
-    case ActionType.BRIDGE_BUILT_IN_INDEX_READ:
+    case ActionType.BUILT_IN_INDEX_READ:
       return event.index.analyserVersion === PieceIndex.version
         ? builtInIndexSettled({ kind: "Read", value: event.index.index }, model)
         : builtInIndexSettled({ kind: "Unreadable" }, model);
 
-    case ActionType.BRIDGE_BUILT_IN_INDEX_FAILED:
+    case ActionType.BUILT_IN_INDEX_FAILED:
       return builtInIndexSettled({ kind: "Unreadable" }, model);
 
-    case ActionType.BRIDGE_BUILT_INS_LIST_FAILED:
+    case ActionType.BUILT_INS_LIST_FAILED:
       return startWhenReady({
         ...model,
         builtInsListed: true,
@@ -1155,10 +1177,10 @@ function handleEvent(event: BridgeAction, model: AppState): Next {
         ),
       });
 
-    case ActionType.BRIDGE_BUILT_IN_LOADED:
+    case ActionType.BUILT_IN_LOADED:
       return builtInLoaded(event.pieceId, event.musicXml, model);
 
-    case ActionType.BRIDGE_BUILT_IN_LOAD_FAILED:
+    case ActionType.BUILT_IN_LOAD_FAILED:
       return isPieceRoute(event.pieceId, model.route)
         ? updated({
             ...model,
@@ -1169,16 +1191,16 @@ function handleEvent(event: BridgeAction, model: AppState): Next {
           })
         : updated(model);
 
-    case ActionType.BRIDGE_MIDI_CHANGED:
+    case ActionType.MIDI_CHANGED:
       return midiChanged(event.state, model);
 
-    case ActionType.BRIDGE_MIDI_NOTE_ON:
+    case ActionType.MIDI_NOTE_ON:
       return keyPressed({ kind: "Timed", value: event.at }, event.midi, model);
 
-    case ActionType.BRIDGE_MIDI_NOTE_OFF:
+    case ActionType.MIDI_NOTE_OFF:
       return keyReleased({ kind: "Timed", value: event.at }, event.midi, model);
 
-    case ActionType.BRIDGE_PLAYBACK_STARTED: {
+    case ActionType.PLAYBACK_STARTED: {
       const { originMs } = event;
       return updated(
         mapScalesExercise(
@@ -1194,7 +1216,7 @@ function handleEvent(event: BridgeAction, model: AppState): Next {
       );
     }
 
-    case ActionType.BRIDGE_PLAYBACK_POSITION: {
+    case ActionType.PLAYBACK_STEP_REACHED: {
       const { index } = event;
       return updated(
         mapScalesExercise(
@@ -1210,7 +1232,7 @@ function handleEvent(event: BridgeAction, model: AppState): Next {
       );
     }
 
-    case ActionType.BRIDGE_PLAYBACK_ENDED:
+    case ActionType.PLAYBACK_ENDED:
       return andThen(
         (ended) =>
           withScalesExercise(
@@ -1232,7 +1254,7 @@ function handleEvent(event: BridgeAction, model: AppState): Next {
         ),
       );
 
-    case ActionType.BRIDGE_EXCERPT_BUILT: {
+    case ActionType.EXCERPT_BUILT: {
       const { requestId, musicXml } = event;
       return updated(
         mapExercise(
@@ -1249,7 +1271,7 @@ function handleEvent(event: BridgeAction, model: AppState): Next {
       );
     }
 
-    case ActionType.BRIDGE_EXCERPT_FAILED: {
+    case ActionType.EXCERPT_FAILED: {
       const { requestId } = event;
       return withExerciseCmd(
         (session, exercise) =>
@@ -1264,22 +1286,22 @@ function handleEvent(event: BridgeAction, model: AppState): Next {
       );
     }
 
-    case ActionType.BRIDGE_SCORES_PICKED:
+    case ActionType.SCORES_PICKED:
       return addPieces(event.scores, model);
 
-    case ActionType.BRIDGE_FILE_REJECTED:
+    case ActionType.FILE_REJECTED:
       return updated({
         ...model,
         notice: problem(`Could not add ${event.name}: ${event.reason}`),
       });
 
-    case ActionType.BRIDGE_BUNDLE_PICKED:
+    case ActionType.BUNDLE_PICKED:
       return importBundle(event.text, model);
 
-    case ActionType.BRIDGE_SCORE_EXTRACTED:
+    case ActionType.SCORE_EXTRACTED:
       return scoreExtracted(event.pieceId, event.measures, event.steps, model);
 
-    case ActionType.BRIDGE_SCORE_EXTRACT_FAILED: {
+    case ActionType.SCORE_EXTRACT_FAILED: {
       const { pieceId } = event;
       // A piece whose steps cannot be read counts as analysed, with no candidates, until the next launch.
       return updated(
@@ -1294,10 +1316,10 @@ function handleEvent(event: BridgeAction, model: AppState): Next {
       );
     }
 
-    case ActionType.BRIDGE_DECLARATIONS_READ:
+    case ActionType.DECLARATIONS_READ:
       return declarationsRead(event.pieceId, event.declared, model);
 
-    case ActionType.BRIDGE_CONNECTION_CHECKED:
+    case ActionType.ASSISTANT_CONNECTION_CHECKED:
       return updated({
         ...model,
         settings: SettingsPage.connectionChecked(
@@ -1306,10 +1328,10 @@ function handleEvent(event: BridgeAction, model: AppState): Next {
         ),
       });
 
-    case ActionType.BRIDGE_ASSISTANT_REPLIED:
+    case ActionType.ASSISTANT_REPLIED:
       return assistantReplied(event.requestId, event.content, model);
 
-    case ActionType.BRIDGE_ASSISTANT_FAILED:
+    case ActionType.ASSISTANT_FAILED:
       return assistantFailed(event.requestId, model);
   }
 }
@@ -1328,19 +1350,19 @@ function saveSettings(settings: Settings.Settings, model: AppState): Next {
   const saved = updateData((data) => ({ ...data, settings }), model);
   return updated(
     saved,
-    BridgeEffect.putRecord("SettingsStore", Settings.encode(settings)),
+    StorageEffect.putRecord("SettingsStore", Settings.encode(settings)),
     ...syncInput(saved),
   );
 }
 
-/** Tells the MIDI bridge to listen to the preferred input, if it is not already. */
+/** Listens to the preferred MIDI input, if the app is not already listening to it. */
 function syncInput(model: AppState): readonly Effect[] {
   const preferred = Midi.preferredInput(
     model.session.data.settings.preferredInputs,
     model.session.midi,
   )?.id;
   return preferred !== model.session.midi.activeInputId
-    ? [BridgeEffect.selectMidiInput(preferred)]
+    ? [MidiEffect.selectMidiInput(preferred)]
     : [];
 }
 
@@ -1439,8 +1461,8 @@ function addPieces(scores: readonly PickedScore[], model: AppState): Next {
       asked,
     );
     effects = [
-      BridgeEffect.putRecord("Pieces", Piece.encode(piece)),
-      BridgeEffect.extractScore(piece),
+      StorageEffect.putRecord("Pieces", Piece.encode(piece)),
+      ScoreEffect.extractScore(piece),
       ...askEffects,
       ...effects,
     ];
@@ -1484,7 +1506,7 @@ function importBundle(text: string, model: AppState): Next {
   );
   return updated(
     imported,
-    BridgeEffect.replaceAll(merged),
+    StorageEffect.replaceAll(merged),
     ...syncInput(imported),
     ...extractUnanalysed(imported),
   );
@@ -1528,7 +1550,7 @@ function readBuiltInIndex(model: AppState): Next {
           (session) => ({ ...session, builtInIndex: { kind: "Reading" } }),
           model,
         ),
-        BridgeEffect.readBuiltInIndex(),
+        BuiltInEffect.readBuiltInIndex(),
       )
     : updated(model);
 }
@@ -1568,7 +1590,7 @@ function openWaiting(settled: AppState): Next {
 function extractUnanalysed(model: AppState): readonly Effect[] {
   return Session.pieces(model.session)
     .filter((piece) => !Session.isAnalysed(model.session, piece.id))
-    .map(BridgeEffect.extractScore);
+    .map(ScoreEffect.extractScore);
 }
 
 /**
@@ -1636,7 +1658,7 @@ function storeAnalysis(
       (session) => Session.putDeviceAnalysis(pieceIndex, session),
       model,
     ),
-    BridgeEffect.putRecord("Analyses", PieceIndex.encode(pieceIndex)),
+    StorageEffect.putRecord("Analyses", PieceIndex.encode(pieceIndex)),
   );
 }
 
@@ -1655,7 +1677,7 @@ function askAbout(purpose: Purpose, id: string, model: AppState): Next {
     return updated(model);
   return updated(
     setAssistantStatus(id, { kind: "Reading", value: purpose }, model),
-    BridgeEffect.readDeclarations(piece),
+    FileEffect.readDeclarations(piece),
   );
 }
 
@@ -1683,7 +1705,7 @@ function askAssistant(
     return updated(setAssistantStatus(piece.id, undefined, model));
   return updated(
     setAssistantStatus(piece.id, { kind: "Asking", purpose, declared }, model),
-    BridgeEffect.askAssistant(
+    AssistantEffect.askAssistant(
       assistant,
       model.session.assistantPassword ?? "",
       piece.id,

@@ -8,12 +8,13 @@ import { runEffect } from "#state/app/runEffect.ts";
 import { subscriptions } from "#state/app/subscriptions.ts";
 import { createSubscriptionsMiddleware } from "#state/app/subscriptionsMiddleware.ts";
 import { update } from "#state/app/update.ts";
-import { subscribeToBridges } from "#state/bridge/bridgeSubscriptions.ts";
+import { reportMidiEvents } from "#state/effects/midiEffectRunners.ts";
+import { reportStorageProblems } from "#state/effects/storageEffectRunners.ts";
 
 export type AppStore = ReturnType<typeof createAppStore>;
 
 /**
- * Creates the app's store, which performs its effects through the given platform and listens to the bridges and the address.
+ * Creates the app's store, which performs its effects through the given platform and listens to the outside events it reports, such as the address changing.
  * `observers` are middleware that see every action first, such as a log.
  */
 export function createAppStore(
@@ -42,7 +43,8 @@ export function createAppStore(
     devTools: true,
   });
   const dispatch = (action: AppAction) => store.dispatch(action);
-  subscribeToBridges(effects, dispatch);
+  reportStorageProblems(effects, dispatch);
+  reportMidiEvents(effects, dispatch);
   effects.subscribeToUrlChanges((url) => dispatch(actions.appUrlChanged(url)));
   effects.subscribeToInternalLinks((url) =>
     dispatch(actions.appLinkClicked(url)),

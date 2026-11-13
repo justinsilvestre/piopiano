@@ -4,7 +4,7 @@ import type { AppAction } from "#state/app/appAction.ts";
 import { actions } from "#state/app/appAction.ts";
 import { type PageUpdate, pageUpdated } from "#state/app/pageUpdate.ts";
 import type { Connection } from "#state/assistant/status.ts";
-import * as BridgeEffect from "#state/bridge/bridgeEffect.ts";
+import * as FileEffect from "#state/effects/fileEffects.ts";
 import type * as Midi from "#state/midi.ts";
 import * as SettingsAssistant from "#state/page/settingsAssistant.ts";
 import { isSettingsAssistantAction } from "#state/page/settingsAssistantActions.ts";
@@ -71,7 +71,7 @@ export function update(
     case ActionType.SETTINGS_EXPORT_PRESSED:
       return pageUpdated(model, [], [{ kind: "ExportData" }]);
     case ActionType.SETTINGS_IMPORT_PRESSED:
-      return pageUpdated(model, [BridgeEffect.pickBundle()]);
+      return pageUpdated(model, [FileEffect.pickBundle()]);
     case ActionType.SETTINGS_CLEAR_PRESSED:
       return pageUpdated({ ...model, confirmingClear: true });
     case ActionType.SETTINGS_CLEAR_CONFIRMED:

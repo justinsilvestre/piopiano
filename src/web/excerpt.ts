@@ -1,4 +1,4 @@
-import type { ExcerptRequest } from "#state/bridge/bridges.ts";
+import type { ExcerptRequest } from "#state/effects/scoreEffects.ts";
 import type { Adaptation } from "#state/sightReading/exercise.ts";
 import { removeRedundantAccidentals } from "#web/excerpt-accidentals.ts";
 import {

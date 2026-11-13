@@ -1,11 +1,17 @@
 import { actions } from "#state/app/appAction.ts";
-import type { Effect } from "#state/app/effect.ts";
+import type { AppEffect, Effect } from "#state/app/effect.ts";
 import type {
   EffectContext,
   EffectRunner,
   EffectRunners,
 } from "#state/app/effectRunner.ts";
-import { bridgeEffectRunners } from "#state/bridge/bridgeEffectRunners.ts";
+import { assistantEffectRunners } from "#state/effects/assistantEffectRunners.ts";
+import { builtInEffectRunners } from "#state/effects/builtInEffectRunners.ts";
+import { fileEffectRunners } from "#state/effects/fileEffectRunners.ts";
+import { midiEffectRunners } from "#state/effects/midiEffectRunners.ts";
+import { scoreEffectRunners } from "#state/effects/scoreEffectRunners.ts";
+import { soundEffectRunners } from "#state/effects/soundEffectRunners.ts";
+import { storageEffectRunners } from "#state/effects/storageEffectRunners.ts";
 
 const appEffectRunners = {
   dispatch: ({ action }, { dispatch }) => dispatch(action),
@@ -26,13 +32,17 @@ const appEffectRunners = {
   loadUrl: ({ url }, { effects }) => effects.loadUrl(url),
   readZone: (_effect, { effects, dispatch }) =>
     dispatch(actions.appZoneReceived(effects.zone())),
-} satisfies EffectRunners<Exclude<Effect, { type: BridgeEffectType }>>;
-
-type BridgeEffectType = keyof typeof bridgeEffectRunners;
+} satisfies EffectRunners<AppEffect>;
 
 const runners = {
   ...appEffectRunners,
-  ...bridgeEffectRunners,
+  ...assistantEffectRunners,
+  ...builtInEffectRunners,
+  ...fileEffectRunners,
+  ...midiEffectRunners,
+  ...scoreEffectRunners,
+  ...soundEffectRunners,
+  ...storageEffectRunners,
 } satisfies EffectRunners<Effect>;
 
 /** Performs one effect. Results come back as actions. */

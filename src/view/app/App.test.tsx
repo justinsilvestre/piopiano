@@ -8,7 +8,7 @@ import { App } from "#view/app/App.tsx";
 
 const flags = { seed: 1, now: 1000, midiSupported: false, isDev: false };
 
-const storageLoaded = actions.bridgeStorageLoaded({
+const storageLoaded = actions.storageLoaded({
   pieces: [],
   builtInChoices: [],
   sections: [],
@@ -23,7 +23,7 @@ const storageLoaded = actions.bridgeStorageLoaded({
   assistantPassword: undefined,
 });
 
-const builtInsListed = actions.bridgeBuiltInsListed([], [], undefined);
+const builtInsListed = actions.builtInsListed([], [], undefined);
 
 function renderApp(...arrived: AppAction[]) {
   const fake = createFakeEffects();

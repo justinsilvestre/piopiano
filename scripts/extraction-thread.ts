@@ -11,7 +11,7 @@ installDom();
 const folder: string = workerData.folder;
 const { extractFromXml }: typeof import("#web/score-extraction.ts") =
   await import(path.join(folder, "extraction.js"));
-const { unpackMxl }: typeof import("#web/bridges/files.ts") = await import(
+const { unpackMxl }: typeof import("#web/effects/files.ts") = await import(
   path.join(folder, "files.js")
 );
 

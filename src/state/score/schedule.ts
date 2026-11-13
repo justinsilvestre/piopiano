@@ -1,5 +1,5 @@
 /**
- * Turns a run of steps into sounds at points in time, for the playback bridge.
+ * Turns a run of steps into sounds at points in time, for playback.
  * Times are in seconds from the start of the run.
  */
 import { range } from "#core/basics.ts";

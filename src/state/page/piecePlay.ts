@@ -1,11 +1,11 @@
 /**
  * A run in Play mode: the count-in, the cursor moving on at a steady tempo, and the scoring of what the user plays.
- * Times from the bridges are converted here to seconds from the playback origin, the moment the count-in starts.
+ * Times the platform reports are converted here to seconds from the playback origin, the moment the count-in starts.
  */
 import { zip } from "#core/list.ts";
 import type { Posix } from "#core/time.ts";
 import type { Effect } from "#state/app/effect.ts";
-import * as BridgeEffect from "#state/bridge/bridgeEffect.ts";
+import * as SoundEffect from "#state/effects/soundEffects.ts";
 import * as Engine from "#state/play/engine.ts";
 import * as Timing from "#state/play/timing.ts";
 import type { Timing as InputTiming } from "#state/practice/engine.ts";
@@ -19,7 +19,7 @@ export type Run = State;
 
 /**
  * `position` is the position among the steps of the step the cursor last reached, or `undefined` during the count-in.
- * `originMs` is the wall-clock time of the playback origin in milliseconds, once the bridge has reported it.
+ * `originMs` is the wall-clock time of the playback origin in milliseconds, once the platform has reported it.
  * `countInClicks` and `pieceClicks` are the clicks before and during the piece, kept so the metronome can be turned on or off during the run.
  */
 type State = Readonly<{
@@ -84,7 +84,7 @@ export function startWithTolerance(
   };
   return [
     run,
-    BridgeEffect.startPlayback(
+    SoundEffect.startPlayback(
       setup.output,
       false,
       plan.accompaniment,

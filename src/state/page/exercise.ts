@@ -12,7 +12,8 @@ import { ActionType } from "#state/app/actionType.ts";
 import type { AppAction } from "#state/app/appAction.ts";
 import type { Effect } from "#state/app/effect.ts";
 import { type PageUpdate, pageUpdated } from "#state/app/pageUpdate.ts";
-import * as BridgeEffect from "#state/bridge/bridgeEffect.ts";
+import * as ScoreEffect from "#state/effects/scoreEffects.ts";
+import * as SoundEffect from "#state/effects/soundEffects.ts";
 import * as Id from "#state/id.ts";
 import * as ExerciseRun from "#state/page/exerciseRun.ts";
 import { selectionContext } from "#state/page/selectionContext.ts";
@@ -217,7 +218,7 @@ function startNext(session: Session, model: Model): PageUpdate<Model, never> {
       ),
     },
     [
-      BridgeEffect.buildExcerpt(id, piece, {
+      ScoreEffect.buildExcerpt(id, piece, {
         firstMeasure: slot.firstMeasure,
         lastMeasure: slot.lastMeasure,
         adaptations: slot.adaptations,
@@ -274,7 +275,7 @@ export function update(
     case ActionType.EXERCISE_STOP_PRESSED:
       return pageUpdated(
         model,
-        [BridgeEffect.stopPlayback()],
+        [SoundEffect.stopPlayback()],
         [{ kind: "Finished" }],
       );
 
@@ -287,7 +288,7 @@ export function update(
     case ActionType.EXERCISE_OPEN_PIECE_PRESSED:
       return pageUpdated(
         model,
-        [BridgeEffect.stopPlayback()],
+        [SoundEffect.stopPlayback()],
         [{ kind: "OpenPiece", pieceId: action.pieceId }],
       );
 
@@ -492,7 +493,7 @@ export function onNoteOn(
   const struck = mapRun((run) => ExerciseRun.strike(timing, midi, run), model);
   if (!session.data.settings.hearOwnNotes) return pageUpdated(struck);
   return pageUpdated(struck, [
-    BridgeEffect.playNotes(session.data.settings.soundOutput, [
+    SoundEffect.playNotes(session.data.settings.soundOutput, [
       { midi, durationSeconds: 0.6 },
     ]),
   ]);

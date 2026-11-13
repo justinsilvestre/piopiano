@@ -1,5 +1,11 @@
 import type { Zone } from "#core/time.ts";
-import type { Bridges } from "#state/bridge/bridges.ts";
+import type { AssistantEffects } from "#state/effects/assistantEffects.ts";
+import type { BuiltInEffects } from "#state/effects/builtInEffects.ts";
+import type { FileEffects } from "#state/effects/fileEffects.ts";
+import type { MidiEffects } from "#state/effects/midiEffects.ts";
+import type { ScoreEffects } from "#state/effects/scoreEffects.ts";
+import type { SoundEffects } from "#state/effects/soundEffects.ts";
+import type { StorageEffects } from "#state/effects/storageEffects.ts";
 
 /** A key press anywhere on the page. `targetTagName` is the tag name of the focused element, in capitals, if any. */
 export type KeyPress = {
@@ -8,7 +14,14 @@ export type KeyPress = {
 };
 
 /** Every side effect the app can perform, and every outside event it can listen to. Each platform implements it. */
-export interface Effects extends Bridges {
+export interface Effects
+  extends AssistantEffects,
+    BuiltInEffects,
+    FileEffects,
+    MidiEffects,
+    ScoreEffects,
+    SoundEffects,
+    StorageEffects {
   /** The current address. */
   currentUrl(): string;
   pushUrl(url: string): void;

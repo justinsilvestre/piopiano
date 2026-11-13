@@ -13,7 +13,7 @@ function start(path: string): AppState {
 }
 
 function storageLoaded(pieces: readonly Piece[]): AppAction {
-  return actions.bridgeStorageLoaded({
+  return actions.storageLoaded({
     pieces,
     builtInChoices: [],
     sections: [],
@@ -29,7 +29,7 @@ function storageLoaded(pieces: readonly Piece[]): AppAction {
   });
 }
 
-const builtInsListed = actions.bridgeBuiltInsListed([], [], undefined);
+const builtInsListed = actions.builtInsListed([], [], undefined);
 
 /** Applies an action, following the actions it dispatches as the store would, and gathers every other effect. */
 function apply(
@@ -160,7 +160,7 @@ describe("update", () => {
         actions.pieceScoreLoaded(score),
         actions.pieceModeChosen("Perform"),
         actions.pieceStartPressed(),
-        actions.bridgePlaybackEnded(),
+        actions.playbackEnded(),
       ).session.data.attempts;
       expect(recorded?.id).toMatch(/^[0-9a-f]{32}$/);
     });

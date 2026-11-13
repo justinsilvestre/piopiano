@@ -1,4 +1,4 @@
-/** What the app knows about MIDI devices, as reported by the MIDI bridge. */
+/** What the app knows about MIDI devices, as the platform reports them. */
 
 import { sortBy } from "#core/compare.ts";
 

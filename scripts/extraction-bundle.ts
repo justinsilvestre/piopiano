@@ -37,7 +37,7 @@ export async function buildExtractionBundle(
       lib: {
         entry: {
           extraction: "src/web/score-extraction.ts",
-          files: "src/web/bridges/files.ts",
+          files: "src/web/effects/files.ts",
         },
         formats: ["es"],
       },

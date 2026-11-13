@@ -5,7 +5,7 @@ import { summarize } from "#web/diagnostics-log.ts";
 /** Actions too frequent to be worth keeping, since they would push everything else out of the log. */
 const UNRECORDED_TYPES: ReadonlySet<string> = new Set([
   ActionType.APP_TICK,
-  ActionType.BRIDGE_PLAYBACK_POSITION,
+  ActionType.PLAYBACK_STEP_REACHED,
 ]);
 
 export function isWorthRecording(action: { type: string }): boolean {
