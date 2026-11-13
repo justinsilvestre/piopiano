@@ -34,7 +34,7 @@ function storedAnalysisCount(page: Page): Promise<number> {
   );
 }
 
-test("a daily set read without striking a key records an exercise with no notes right", async ({
+test("a daily set read without striking a key while playing records an exercise with no notes right", async ({
   page,
 }) => {
   await addFixtures(page);
@@ -43,6 +43,7 @@ test("a daily set read without striking a key records an exercise with no notes 
   await page.getByRole("button", { name: "Start", exact: true }).click();
 
   await expect(page.getByText(/^1 of \d+ · /)).toBeVisible();
+  await playKey(page, 60);
   await expect(page.getByRole("timer")).toHaveText(/\d+ s to look it over/);
   await page.getByRole("button", { name: "Start", exact: true }).click();
 
@@ -74,19 +75,43 @@ test("a daily set read without striking a key records an exercise with no notes 
   await expect(page.getByText(/^[1-5] of 5 today$/)).toBeVisible();
 });
 
-test("the look phase confirms that the keyboard is heard", async ({ page }) => {
+test("the first exercise waits for a key before showing its notation", async ({
+  page,
+}) => {
   await addFixtures(page);
   await page.goto("/sight-reading");
   await page.getByRole("button", { name: /^Level 1\b/ }).click();
   await page.getByRole("button", { name: "Start", exact: true }).click();
 
+  await expect(page.locator(".exercise-keyboard-check")).toHaveText(
+    /No MIDI input is connected/,
+  );
+  await expect(page.getByRole("timer")).toHaveCount(0);
+  await expect(page.locator("score-sheet svg")).not.toBeVisible();
+  await playKey(page, 60);
+  await expect(page.getByRole("timer")).toBeVisible();
+});
+
+test("the look phase confirms that the keyboard is heard", async ({ page }) => {
+  await addFixtures(page);
+  await page.goto("/sight-reading");
+  await page.getByRole("button", { name: /^Level 1\b/ }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await playKey(page, 60);
+  await expect(page.getByRole("timer")).toBeVisible();
+
   const inputCheck = page.locator(
     ".exercise-input-check > :not([aria-hidden])",
   );
-  await expect(inputCheck).toHaveText("Play any key to check your keyboard");
-  await page.evaluate(() => window.piopiano.noteOn(60));
-  await expect(inputCheck).toHaveText("✓ Heard C4");
+  await playKey(page, 62);
+  await expect(inputCheck).toHaveText("✓ Heard D4");
 });
+
+/** Plays a key on the simulated keyboard, which also lets the first exercise of a set go on to its notation. */
+async function playKey(page: Page, midi: number) {
+  await page.evaluate((note) => window.piopiano.noteOn(note), midi);
+  await page.evaluate((note) => window.piopiano.noteOff(note), midi);
+}
 
 /** Reads any remaining exercises of the set by skipping to their ends, until the sight-reading home is back. */
 async function finishTheSet(page: Page) {

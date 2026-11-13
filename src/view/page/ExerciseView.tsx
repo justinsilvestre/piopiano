@@ -15,7 +15,9 @@ import {
   highlighted,
   inputCheckText,
   invitation,
+  isCheckingKeyboard,
   isUnderWay,
+  keyboardCheckText,
   sourceLine,
   startingLevelName,
   zoomPercent,
@@ -55,7 +57,10 @@ export function ExerciseView({
             model={model}
             run={run}
           />
-          <ExerciseViewNotation run={run} />
+          <ExerciseViewNotation
+            run={run}
+            isHidden={isCheckingKeyboard(model.isKeyboardHeard, run.phase)}
+          />
           <ExerciseViewResults session={session} run={run} />
         </>
       ) : (
@@ -161,9 +166,16 @@ function ExerciseViewPhaseControls({
   run: ExerciseRun.Run;
 }) {
   const { phase } = run;
+  if (isCheckingKeyboard(model.isKeyboardHeard, phase))
+    return (
+      <p className="exercise-keyboard-check" role="status">
+        {keyboardCheckText(session.midi)}
+      </p>
+    );
   switch (phase.kind) {
     case "Building":
     case "Rendering":
+    case "Checking":
       return <p className="loading">Preparing the exercise…</p>;
 
     case "Introducing":
@@ -289,11 +301,23 @@ function ExerciseViewInputCheck({ heard }: { heard: number | undefined }) {
 
 // NOTATION
 
-function ExerciseViewNotation({ run }: { run: ExerciseRun.Run }) {
+/** The excerpt's notation. While hidden, it is still drawn, unseen, so that it is ready the moment it is shown. */
+function ExerciseViewNotation({
+  run,
+  isHidden,
+}: {
+  run: ExerciseRun.Run;
+  isHidden: boolean;
+}) {
   const dispatch = useAppDispatch();
   if (run.exercise.musicXml === "") return null;
   return (
-    <div className="score-area exercise-score">
+    <div
+      className={clsx("score-area exercise-score", {
+        "exercise-score-hidden": isHidden,
+      })}
+      aria-hidden={isHidden || undefined}
+    >
       <ScoreSheet
         properties={{
           xml: run.exercise.musicXml,

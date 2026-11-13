@@ -1204,6 +1204,17 @@ score-sheet {
   color: var(--color-muted);
 }
 
+.exercise-keyboard-check {
+  margin: 24px 0;
+  font-size: 1.125rem;
+  text-align: center;
+}
+
+/* The notation is laid out but unseen, so that it is drawn at its full width and ready when shown. */
+.exercise-score-hidden {
+  visibility: hidden;
+}
+
 .exercise-introduction {
   margin-bottom: 12px;
 }
