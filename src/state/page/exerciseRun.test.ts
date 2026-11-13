@@ -68,13 +68,22 @@ function slotWithPatterns(patternIds: readonly string[]): Slot {
   return { ...slot({ kind: "WarmUp" }, []), patternIds };
 }
 
-/** A run for the given slot whose excerpt has been built and shown. */
+/** A run for the given slot whose excerpt has been built and shown, after the keyboard was heard. */
 function shown(
+  role: Role,
+  adaptations: readonly Adaptation[],
+): ExerciseRun.Run {
+  return shownWith(true, role, adaptations);
+}
+
+function shownWith(
+  isKeyboardHeard: boolean,
   role: Role,
   adaptations: readonly Adaptation[],
 ): ExerciseRun.Run {
   return ExerciseRun.loaded(
     session,
+    isKeyboardHeard,
     excerptSteps,
     ExerciseRun.built(
       "<score-partwise/>",
@@ -149,6 +158,7 @@ describe("ExerciseRun", () => {
     it("keeps the key pattern the index gave the excerpt, whatever key its notes alone suggest", () => {
       const run = ExerciseRun.loaded(
         session,
+        true,
         PartFixtures.inGMinor,
         ExerciseRun.built(
           "<score-partwise/>",
@@ -163,6 +173,33 @@ describe("ExerciseRun", () => {
       expect(
         run.exercise.patternIds.filter((id) => id.startsWith("key-")),
       ).toEqual(["key-c-major"]);
+    });
+  });
+
+  describe("loaded before the keyboard is heard", () => {
+    it("waits for a key before the look phase", () => {
+      expect(shownWith(false, warmUp, []).phase.kind).toEqual("Checking");
+    });
+  });
+
+  describe("checked", () => {
+    it("starts the look phase, naming the key that was heard", () => {
+      expect(
+        ExerciseRun.checked(session, 60, shownWith(false, warmUp, [])).phase,
+      ).toEqual({ kind: "Looking", startedAt: now, heard: 60 });
+    });
+
+    it("first introduces the pattern of a stretch that is still coming up", () => {
+      const run = shownWith(false, { kind: "Stretch", value: "time-3-4" }, []);
+      expect(ExerciseRun.checked(session, 60, run).phase).toEqual({
+        kind: "Introducing",
+        value: "time-3-4",
+      });
+    });
+
+    it("leaves a run that was not waiting for a key alone", () => {
+      const run = shown(warmUp, []);
+      expect(ExerciseRun.checked(session, 60, run)).toEqual(run);
     });
   });
 

@@ -36,12 +36,14 @@ export type Run = Readonly<{
 }>;
 
 /**
- * `Building` waits for the excerpt and `Rendering` for the notation. `Introducing` shows a new pattern's card.
+ * `Building` waits for the excerpt and `Rendering` for the notation.
+ * `Checking` waits for a key, which shows that the keyboard is heard, before anything of the excerpt is shown. `Introducing` shows a new pattern's card.
  * `Looking` counts down from the time it began, and holds the last note the user struck meanwhile, if any. `Reviewing` shows the result of an earlier attempt.
  */
 export type Phase =
   | { kind: "Building" }
   | { kind: "Rendering" }
+  | { kind: "Checking" }
   | { kind: "Introducing"; value: string }
   | { kind: "Looking"; startedAt: Posix; heard: number | undefined }
   | { kind: "Playing"; play: PiecePlay.Run; cursor: number }
@@ -131,9 +133,11 @@ export function built(musicXml: string, run: Run): Run {
 /**
  * Takes the steps of the shown excerpt, works out the patterns it contains, and goes on to the look phase,
  * first showing the card of a pattern the user has not met yet.
+ * Until the keyboard has been heard, it waits for a key instead.
  */
 export function loaded(
   session: Session,
+  isKeyboardHeard: boolean,
   steps: readonly Step[],
   run: Run,
 ): Run {
@@ -149,13 +153,20 @@ export function loaded(
     },
   };
   if (run.phase.kind !== "Rendering") return withSteps;
+  if (!isKeyboardHeard) return { ...withSteps, phase: { kind: "Checking" } };
+  return { ...withSteps, phase: opening(session, undefined, withSteps) };
+}
+
+/** Goes on from waiting for a key to the look phase, or first to a new pattern's card, once the given key is heard. */
+export function checked(session: Session, midi: number, run: Run): Run {
+  if (run.phase.kind !== "Checking") return run;
+  return { ...run, phase: opening(session, midi, run) };
+}
+
+function opening(session: Session, heard: number | undefined, run: Run): Phase {
   const patternId = introducedPatternId(session, run);
-  if (patternId !== undefined)
-    return { ...withSteps, phase: { kind: "Introducing", value: patternId } };
-  return {
-    ...withSteps,
-    phase: { kind: "Looking", startedAt: session.now, heard: undefined },
-  };
+  if (patternId !== undefined) return { kind: "Introducing", value: patternId };
+  return { kind: "Looking", startedAt: session.now, heard };
 }
 
 function introducedPatternId(session: Session, run: Run): string | undefined {

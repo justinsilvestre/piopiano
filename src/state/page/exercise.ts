@@ -28,6 +28,10 @@ import type { Request } from "#state/sightReading/request.ts";
 import * as Select from "#state/sightReading/select.ts";
 import * as SightReading from "#state/sightReading.ts";
 
+/**
+ * `isKeyboardHeard` says whether a key has been played since the screen opened.
+ * Until then, the first exercise waits for a key before showing anything of its excerpt; later ones of the same set go straight on.
+ */
 export type Model = Readonly<{
   request: Request;
   run: ExerciseRun.Run | undefined;
@@ -38,6 +42,7 @@ export type Model = Readonly<{
   checkAttempts: readonly ExerciseAttempt[];
   verdict: Verdict | undefined;
   countdownOff: boolean;
+  isKeyboardHeard: boolean;
   seed: Random.Seed;
   placementLevel: number;
   placedAt: number | undefined;
@@ -88,6 +93,7 @@ export function init(
     checkAttempts: [],
     verdict: undefined,
     countdownOff: false,
+    isKeyboardHeard: false,
     seed: Random.initialSeed(pageSeedStart),
     placementLevel: Level.first,
     placedAt: undefined,
@@ -245,7 +251,16 @@ export function update(
   switch (action.type) {
     case ActionType.EXERCISE_SCORE_LOADED:
       return pageUpdated(
-        mapRun((run) => ExerciseRun.loaded(session, action.steps, run), model),
+        mapRun(
+          (run) =>
+            ExerciseRun.loaded(
+              session,
+              model.isKeyboardHeard,
+              action.steps,
+              run,
+            ),
+          model,
+        ),
       );
 
     case ActionType.EXERCISE_SCORE_FAILED:
@@ -294,7 +309,10 @@ export function update(
 
     case ActionType.EXERCISE_RETRY_PRESSED: {
       const [retried, effects] = init(session, model.seed, model.request);
-      return pageUpdated(retried, effects);
+      return pageUpdated(
+        { ...retried, isKeyboardHeard: model.isKeyboardHeard },
+        effects,
+      );
     }
 
     case ActionType.EXERCISE_DONE_PRESSED:
@@ -483,14 +501,21 @@ export function onPlaybackEnded(session: Session, model: Model): Next {
   );
 }
 
-/** Marks a key while playing, remembers it while the user looks the excerpt over, and sounds it when the user has chosen to hear their own notes. */
+/**
+ * Lets an exercise waiting for a key go on, marks a key while playing, remembers it while the user looks the excerpt over,
+ * and sounds it when the user has chosen to hear their own notes.
+ */
 export function onNoteOn(
   session: Session,
   timing: Timing,
   midi: number,
   model: Model,
 ): Next {
-  const struck = mapRun((run) => ExerciseRun.strike(timing, midi, run), model);
+  const struck = mapRun(
+    (run) =>
+      ExerciseRun.strike(timing, midi, ExerciseRun.checked(session, midi, run)),
+    { ...model, isKeyboardHeard: true },
+  );
   if (!session.data.settings.hearOwnNotes) return pageUpdated(struck);
   return pageUpdated(struck, [
     SoundEffect.playNotes(session.data.settings.soundOutput, [

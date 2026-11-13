@@ -5,6 +5,7 @@
 
 import type { Json } from "#core/json.ts";
 import { filterMap } from "#core/list.ts";
+import * as Midi from "#state/midi.ts";
 import type { Model } from "#state/page/exercise.ts";
 import * as ExerciseRun from "#state/page/exerciseRun.ts";
 import * as PiecePlay from "#state/page/piecePlay.ts";
@@ -89,6 +90,25 @@ export function inputCheckText(heard: number | undefined): string {
 }
 
 export const invitation = "Play any key to check your keyboard";
+
+/** Whether the screen waits for a first key, showing nothing of the excerpt, before the first exercise of a set. */
+export function isCheckingKeyboard(
+  isKeyboardHeard: boolean,
+  phase: ExerciseRun.Phase,
+): boolean {
+  if (isKeyboardHeard) return false;
+  return (
+    phase.kind === "Building" ||
+    phase.kind === "Rendering" ||
+    phase.kind === "Checking"
+  );
+}
+
+export function keyboardCheckText(midi: Midi.State): string {
+  return Midi.activeInput(midi) === undefined
+    ? "No MIDI input is connected. Plug in your keyboard, or choose it from the instrument status at the top of the screen."
+    : "Play any key on your keyboard to begin.";
+}
 
 /**
  * The step the cursor is at. Once the run is finished it stays on the last step reached,
