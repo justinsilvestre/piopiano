@@ -1234,17 +1234,30 @@ function restartSounds(session: Session.Session, model: Model): Next {
 }
 
 /**
- * Restarts a Listen or Learn run at the cursor so that it plays or expects the newly chosen hands.
+ * Restarts a run so that it plays or expects the newly chosen hands.
+ * Listen and Learn runs go on from the cursor. A Perform run starts over from where it began, since its score covers the whole run, and the run left off is not recorded.
  * A Learn run stops instead when those hands have nothing left to play.
  */
 function restartForHands(session: Session.Session, model: Model): Next {
-  if (model.activity.kind !== "Learning")
-    return restartIfListening(session, model);
-  const restarted = startPracticing(session, {
-    ...model,
-    activity: { kind: "Idle" },
-  });
-  return restarted[0].activity.kind === "Learning" ? restarted : stop(model);
+  const idle: Model = { ...model, activity: { kind: "Idle" } };
+  switch (model.activity.kind) {
+    case "Learning":
+      return keepRunning(startPracticing(session, idle), model);
+    case "Performing":
+      return keepRunning(
+        startPlaying(session, { ...idle, cursor: model.runStart }),
+        model,
+      );
+    default:
+      return restartIfListening(session, model);
+  }
+}
+
+/** Gives the restarted run, or stops the original one when the restart found nothing to play. */
+function keepRunning(restarted: Next, model: Model): Next {
+  return restarted[0].activity.kind === model.activity.kind
+    ? restarted
+    : stop(model);
 }
 
 function restartIfListening(session: Session.Session, model: Model): Next {

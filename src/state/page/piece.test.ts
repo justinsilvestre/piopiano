@@ -189,8 +189,8 @@ function requestKindsAfterLearning(model: Model): string[] {
   return names;
 }
 
-/** A library piece of eight steps, each with a note in both hands, opened in Learn mode with the given hands. */
-function twoHanded(hands: Hands): Model {
+/** A library piece of eight steps, each with a note in both hands, opened in the given mode with the given hands. */
+function twoHanded(hands: Hands, mode: Mode = "Learn"): Model {
   const steps = range(0, 7).map((index) =>
     step(index, index * 0.25, [
       note("RightHand", 72 + index),
@@ -205,8 +205,27 @@ function twoHanded(hands: Hands): Model {
       firstMeasure: 1,
       lastMeasure: 2,
     }),
-    { ...Piece.init(piece), mode: "Learn", hands },
+    { ...Piece.init(piece), mode, hands },
   )[0];
+}
+
+/** A Perform run with both hands that has reached step 4 when only the left hand is chosen. */
+function performingAfterHandsChange(): Model {
+  const started = modelAfter(
+    [actions.pieceStartPressed()],
+    twoHanded("Both", "Perform"),
+  );
+  return modelAfter(
+    [actions.pieceHandsChosen("LeftOnly")],
+    Piece.onPlaybackPosition(4, started),
+  );
+}
+
+/** The hands a Perform run expects, or `undefined` when no Perform run is under way. */
+function performedHands(model: Model): Hands | undefined {
+  return model.activity.kind === "Performing"
+    ? model.activity.engine.config.hands
+    : undefined;
 }
 
 /** The cursor after starting Learn mode with some hands, choosing others, and striking a key. */
@@ -347,6 +366,23 @@ describe("Piece", () => {
           ),
         ),
       ).toBe(true);
+    });
+  });
+
+  describe("when other hands are chosen during a Perform run", () => {
+    it("starts the run over from where it began", () => {
+      expect(performingAfterHandsChange().cursor).toBe(0);
+    });
+
+    it("counts in again", () => {
+      const { activity } = performingAfterHandsChange();
+      expect(
+        activity.kind === "Performing" ? activity.position : "not performing",
+      ).toBeUndefined();
+    });
+
+    it("expects only the hands now chosen", () => {
+      expect(performedHands(performingAfterHandsChange())).toBe("LeftOnly");
     });
   });
 
