@@ -5,6 +5,10 @@ import { useAppDispatch } from "#view/app/hooks.ts";
 import { HarmonicAnalysisChanges } from "#view/page/HarmonicAnalysisChanges.tsx";
 import { HarmonicAnalysisDetails } from "#view/page/HarmonicAnalysisDetails.tsx";
 import { HarmonicAnalysisReadings } from "#view/page/HarmonicAnalysisReadings.tsx";
+import {
+  TermExplanation,
+  TermText,
+} from "#view/page/HarmonicAnalysisTerms.tsx";
 import { HarmonicAnalysisTimeline } from "#view/page/HarmonicAnalysisTimeline.tsx";
 
 /** The harmonic analysis page: the score with the analysis beneath it, and what the current note changed beside the chosen reading. */
@@ -20,9 +24,10 @@ export function HarmonicAnalysisView({ model }: { model: Model }) {
           {analysis.composer}, {analysis.title} · {analysis.excerpt}
         </p>
       </header>
-      <Transport eventIndex={model.eventIndex} />
+      <Transport eventIndex={model.eventIndex} playsNotes={model.playsNotes} />
       <HarmonicAnalysisReadings model={model} />
       <HarmonicAnalysisTimeline model={model} />
+      <TermExplanation term={model.explainedTerm} />
       <div className="analysis-panels">
         <HarmonicAnalysisChanges model={model} />
         <HarmonicAnalysisDetails model={model} />
@@ -31,7 +36,13 @@ export function HarmonicAnalysisView({ model }: { model: Model }) {
   );
 }
 
-function Transport({ eventIndex }: { eventIndex: number }) {
+function Transport({
+  eventIndex,
+  playsNotes,
+}: {
+  eventIndex: number;
+  playsNotes: boolean;
+}) {
   const dispatch = useAppDispatch();
   const lastEvent = analysis.events.length - 1;
   const event = analysis.events[eventIndex];
@@ -73,12 +84,24 @@ function Transport({ eventIndex }: { eventIndex: number }) {
           End
         </button>
       </div>
+      <label className="checkbox analysis-sound">
+        <input
+          type="checkbox"
+          checked={playsNotes}
+          onChange={(event) =>
+            dispatch(actions.harmonicAnalysisSoundSet(event.target.checked))
+          }
+        />
+        Play each note
+      </label>
       <p className="analysis-position" aria-live="polite">
         <strong>{Position.label(analysis, event?.onset ?? 0)}</strong>
         <span className="analysis-position-count">
           Note {eventIndex + 1} of {analysis.events.length}
         </span>
-        <span className="analysis-heard">{event?.heard}</span>
+        <span className="analysis-heard">
+          <TermText text={event?.heard ?? ""} />
+        </span>
       </p>
     </section>
   );

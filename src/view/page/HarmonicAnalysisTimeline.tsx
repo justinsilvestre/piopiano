@@ -4,6 +4,7 @@ import { z } from "zod";
 import { parse } from "#core/schema.ts";
 import { actions } from "#state/app/appAction.ts";
 import { SET_ASIDE_BELOW } from "#state/harmonicAnalysis/belief.ts";
+import { layerTerm } from "#state/harmonicAnalysis/glossary.ts";
 import * as Position from "#state/harmonicAnalysis/position.ts";
 import { layerName, supportWord } from "#state/harmonicAnalysis/wording.ts";
 import {
@@ -19,8 +20,10 @@ import {
   lanes,
   leftOf,
 } from "#state/page/harmonicAnalysisTimeline.ts";
+import type { ScoreInfo } from "#state/page/piece.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { ScoreSheet } from "#view/app/ScoreSheet.tsx";
+import { TermButton } from "#view/page/HarmonicAnalysisTerms.tsx";
 
 /** How far a bar starts to the left of the note it begins on, and the gap it leaves before the next bar, in pixels. */
 const LEAD_IN = 9;
@@ -52,6 +55,10 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
               "cursor-index": String(eventIndex),
             }}
             events={{
+              "score-loaded": (event) => {
+                const { steps } = event.detail as ScoreInfo;
+                dispatch(actions.harmonicAnalysisScoreLoaded(steps));
+              },
               "steps-placed": (event) => {
                 const placed = parse(placementSchema, event.detail);
                 if (placed.ok)
@@ -156,7 +163,9 @@ function LaneRow({ lane, placement }: { lane: Lane; placement: Placement }) {
       className={`analysis-lane analysis-lane-${lane.layer.toLowerCase()}`}
       style={{ height: lane.rowCount * ROW_HEIGHT + 6 }}
     >
-      <span className="analysis-lane-name">{layerName(lane.layer)}</span>
+      <TermButton term={layerTerm(lane.layer)} className="analysis-lane-name">
+        {layerName(lane.layer)}
+      </TermButton>
       {lane.bars.map((bar) => (
         <BarButton
           key={bar.belief.hypothesis.id}

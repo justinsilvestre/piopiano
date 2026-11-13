@@ -9,6 +9,7 @@ import {
   changeGroups,
 } from "#state/page/harmonicAnalysisDetails.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
+import { TermText } from "#view/page/HarmonicAnalysisTerms.tsx";
 import { SupportMeter } from "#view/ui/SupportMeter.tsx";
 
 /** The revisions the current note made, each with the evidence for it. */
@@ -48,7 +49,9 @@ function ChangeItem({
     <li className="analysis-change">
       <ChangeHead line={group.line} chosenId={chosenId} />
       {revision.kind !== "Boundary" && (
-        <p className="analysis-claim">{hypothesis.claim}</p>
+        <p className="analysis-claim">
+          <TermText text={hypothesis.claim} />
+        </p>
       )}
       <EvidenceList evidence={revision.evidence} />
       {group.followers.length > 0 && (
@@ -116,8 +119,10 @@ export function EvidenceList({ evidence }: { evidence: readonly Evidence[] }) {
       {evidence.map((each) => (
         <li key={each.note}>
           <span className="analysis-evidence-note">
-            <span className="analysis-rule">{Rule.name(each.rule)}.</span>{" "}
-            {each.note}
+            <span className="analysis-rule">
+              <TermText text={Rule.name(each.rule)} />.
+            </span>{" "}
+            <TermText text={each.note} />
           </span>
           {each.weight !== 0 && (
             <span

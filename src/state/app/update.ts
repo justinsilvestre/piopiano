@@ -316,6 +316,7 @@ function updatePage(action: AppAction, model: AppState): Next {
   }
   if (isHarmonicAnalysisAction(action)) {
     const [harmonicAnalysis, effects] = HarmonicAnalysis.update(
+      session.data.settings.soundOutput,
       action,
       model.harmonicAnalysis,
     );
