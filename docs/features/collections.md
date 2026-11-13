@@ -8,9 +8,10 @@ A user,
 
 - when they view the library as collections,
   - [x] sees the built-in collections after their own pieces, from first pieces for beginners to advanced repertoire.
-  - [x] sees each collection's title, grade range, and how many pieces it holds, followed by its description.
+  - [x] sees each collection's title, the genres of its pieces, its grade range, and how many pieces it holds, followed by its description.
   - [x] sees how many of its pieces they have practiced, with a small bar, or "not started".
-  - [x] sees its first three pieces, and a link to open the collection that says how many more it holds, as in "Open collection (16 more)".
+  - [x] sees its first three pieces, side by side on wide screens, each with its title, composer, and grade, and with its scores once they have practiced it.
+  - [x] sees a link to open the collection that says how many more pieces it holds, as in "Open collection (16 more)".
 - when every piece in a collection has the same composer or arranger,
   - [x] sees the name beside the collection's title, and not repeated on each piece.
 - when the pieces of a collection have different composers,

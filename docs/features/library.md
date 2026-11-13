@@ -8,21 +8,21 @@ A user,
 
 - when they open the library,
   - [x] sees a list that they can switch between showing collections and showing pieces.
-  - [x] sees a first page of the list, and a "Show more" button when there is more: 10 collections or 50 pieces at a time.
+  - [x] sees a first page of the list, and when there is more, a "Show more" button beside how much is shown, as in "Showing 50 of 921 pieces": 10 collections or 50 pieces at a time.
 - when they view it as pieces,
   - [x] sees their own pieces first, then the built-in pieces in the order of their collections.
 - when they view it as collections,
   - [x] sees their own pieces first, in a group titled "Your pieces" with an "Add pieces" button in its heading, showing three of them, followed by the built-in collections.
-  - [x] can show all their pieces from that group, as in "Show all 23", which selects the Yours chip and shows the list as pieces.
+  - [x] can show all their pieces from that group, as in "Show all 23", which selects the Added by you chip and shows the list as pieces.
 - when they look at any piece in the list,
   - [x] sees its title, composer, and arranger.
-  - [x] sees its collection, or "Yours" for one of their own.
+  - [x] sees its collection, or "Added by you" for one of their own.
   - [x] sees its genre and period, with the period left out when it has the genre's name, as for a Classical piece of the Classical period.
   - [x] sees its grade, or "Working out grade" while the app is still working it out.
   - [x] sees its Learn and Perform scores side by side, or "Not practiced" (see [progress](progress.md)).
   - [x] sees its total practice time, as in "50 min" or "1 h 40", and when it was last practiced, or when it was opened if it has never been practiced.
 - when they view the list on a phone,
-  - [x] sees each piece's title, composer, grade, and scores on its first line, and its practice time, date, collection, genre, and period on the second.
+  - [x] sees each piece's title and composer on its first line, its grade and scores on the second, and its practice time, date, collection, genre, and period on the third.
 - when they tap a piece,
   - [x] opens it in the score view.
 
@@ -41,7 +41,7 @@ A user,
 - when the assistant has filled them in and they have not yet reviewed them,
   - [x] sees "Review" on the row, which opens the same dialog with the assistant's proposals.
 - when they choose to delete it,
-  - [x] sees the piece's row ask them to confirm, naming the piece and saying that its sections and progress go with it.
+  - [x] sees the piece's row ask them to confirm, naming the piece and saying that its sections and progress will be deleted too.
 - when they confirm,
   - [x] no longer sees the piece anywhere, and its sections and progress are removed with it.
 - when they choose to keep it,

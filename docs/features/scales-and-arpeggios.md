@@ -6,11 +6,12 @@ The user practices the scales and arpeggios that ABRSM requires at each grade, f
 
 A user,
 
-- when they open the sight-reading home,
-  - [x] sees their scales level beside their sight-reading level, and the scales and arpeggios offered to them, as on the scales level page.
+- when they tap "All scales and arpeggios" or "Choose a scales level" on the training card of [Home](home.md),
+  - [x] opens the scales level page.
 - when they have not yet chosen a scales level,
   - [x] chooses a starting level from a list of the nine levels, Initial and then 1 to 8, each with a one-line description.
 - when they view their scales level,
+  - [x] sees how many of the level's scales and arpeggios are played well, being worked on, and coming up, as counts under a bar divided in the same proportions.
   - [x] sees every scale and arpeggio the level asks for, grouped by kind, each named in full, as in "G major scale, hands together, two octaves", and showing whether it is coming up, being worked on, or played well.
   - [x] sees what the matching ABRSM grade asks for that the app does not judge, such as staccato, each with the reason.
 - when they tap a scale or arpeggio,
@@ -31,7 +32,7 @@ A user,
 A user,
 
 - when they have chosen a scales level,
-  - [x] sees up to three scales or arpeggios offered on [Home](home.md), on the scales level page, and on the sight-reading home, and picks whichever they like.
+  - [x] sees up to three scales or arpeggios offered on [Home](home.md) and on the scales level page, and picks whichever they like.
   - [x] finds the same ones offered all day.
   - [x] sees first the ones being worked on, least recently played first, then a new one when fewer than two are being worked on, then ones already played well, least recently played first.
   - [x] sees a mark beside each one they practiced today.

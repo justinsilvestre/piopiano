@@ -1,6 +1,6 @@
 # Finding pieces
 
-The library offers chips for choosing pieces, a search field, and a choice of sorting method. Chips come in rows, one row per facet: **Pieces** (All, Yours, Built in), **Grade** (Initial, Grade 1 to Grade 8, and Beyond 8), **Period**, **Genre**, and **Composer**. Each chip shows how many pieces it would leave. A collection's page offers the same chips, without the Pieces row, and the same sorting methods, over the pieces of that collection.
+The library offers chips for choosing pieces, a search field, and a choice of sorting method. Chips come in rows, one row per facet: **Pieces** (All, Added by you, Built in), **Grade** (Initial, Grade 1 to Grade 8, and Beyond 8), **Period**, **Genre**, and **Composer**. Each chip shows how many pieces it would leave. A collection's page offers the same chips, without the Pieces row, and the same sorting methods, over the pieces of that collection.
 
 ## Chips
 
@@ -52,7 +52,7 @@ A user,
 - when they type in the search field on Home or on a collection's page,
   - [x] moves to the library, which searches every piece.
 - when they choose a sorting method,
-  - [x] can order the list by the order of the set, by most recently practiced, by most recently opened, by best score, by grade (easiest first), by title, or by composer.
+  - [x] can order the list by the order of the set, named "Collection order", by most recently practiced, by most recently opened, by best score, by grade (easiest first), by title, or by composer.
 - when they look at any piece's grade,
   - [x] sees the grade of most of its measures.
   - [x] sees "(parts at 5)" on a line below its grade when it has passages much harder than the rest, reaching Grade 5.

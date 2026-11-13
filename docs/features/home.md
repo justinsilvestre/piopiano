@@ -8,7 +8,7 @@ A user,
 
 - when they open Home,
   - [x] sees one list of their pieces, under a heading that is a menu: Recently practiced, Recently opened, or Best scores.
-  - [x] sees the first six pieces, and a "Show more" button when there are more.
+  - [x] sees the first six pieces, and when there are more, a "Show more" button beside how many are shown, as in "Showing 6 of 10 pieces".
 - when they choose Recently practiced,
   - [x] sees the pieces they have practiced, most recent first, each saying when: "Today", "Yesterday", "3 days ago", or a date.
 - when they choose Recently opened,
@@ -21,11 +21,11 @@ A user,
 - when they have not practiced anything yet,
   - [x] sees their recently opened pieces, under the heading "Recently opened".
 - when they look at a piece in the list,
-  - [x] sees its title, composer, grade, its Learn and Perform scores stacked to the side, and its total practice time, as in "50 min" or "1 h 40".
+  - [x] sees its title, composer, grade, its Learn and Perform scores side by side, and its total practice time, as in "50 min" or "1 h 40", under its date.
   - [x] sees "Grade 3 (parts at 4)" for a piece with passages much harder than the rest.
   - [x] sees each of their own pieces with a menu to edit its details or delete it, as in the [library](library.md).
 - when they look at the list on a phone,
-  - [x] sees each piece's practice time under its date.
+  - [x] sees each piece's scores one above the other, and its date and practice time on a line under its composer and grade.
 - when they tap a piece,
   - [x] opens it in the score view.
 - when they type in the search field,
@@ -77,10 +77,10 @@ A user,
 - when they have no such pieces but have chosen a scales level,
   - [x] sees suggestions for the grade of their scales level.
 - when the app has neither to go on,
-  - [x] sees suggestions for the Initial grade, with the note "Starting with first pieces. Choose your grade if you're further along."
-- when they open the grade menu in the heading,
-  - [x] sees "Worked out for me", with the grade the app worked out, and the grades from Initial to Beyond 8.
-  - [x] can choose a grade, which stays until they choose "Worked out for me" again.
+  - [x] sees suggestions for the Initial grade, with the note "Showing beginner pieces for now. Choose your grade if you're further along."
+- when they open the grade menu under the heading, in "Pieces you haven't practiced yet, around Grade 3",
+  - [x] sees "Match my playing", with the grade the app worked out, and the grades from Initial to Beyond 8.
+  - [x] can choose a grade, which stays until they choose "Match my playing" again.
 - when they look at the end of the suggestions,
   - [x] can open the library with that grade selected, as in "More at Grade 3 in the library".
   - [x] can add pieces of their own, under "Have a score of your own?".
