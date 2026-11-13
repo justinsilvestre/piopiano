@@ -4,8 +4,11 @@ import type {
   Evidence,
   Revision,
 } from "#state/harmonicAnalysis/analysis.ts";
+import { commonTimeMeasures } from "#state/harmonicAnalysis/authoring.ts";
 import {
+  beliefOf,
   beliefsAt,
+  beliefsWithin,
   changesAt,
   historyOf,
   spanUntil,
@@ -24,15 +27,16 @@ const emerged = (hypothesisId: string, weight: number): Revision => ({
   evidence: [because(weight)],
 });
 
+const ended = (hypothesisId: string, end: number): Revision => ({
+  hypothesisId,
+  kind: "Boundary",
+  span: { start: 0, end },
+  evidence: [],
+});
+
 function analysisOf(...revisionsByEvent: readonly Revision[][]): Analysis {
   return {
-    title: "",
-    composer: "",
-    excerpt: "",
-    musicXml: "",
-    firstMeasureNumber: 1,
-    measureLength: 1,
-    beatLength: 0.25,
+    measures: commonTimeMeasures(4),
     length: revisionsByEvent.length * 0.25,
     events: revisionsByEvent.map((revisions, index) => ({
       onset: index * 0.25,
@@ -108,6 +112,46 @@ describe("beliefsAt", () => {
       start: 0,
       end: undefined,
     });
+  });
+});
+
+describe("beliefOf", () => {
+  it("gives nothing for a hypothesis not proposed yet", () => {
+    const analysis = analysisOf([], [emerged("chord", 0.4)]);
+    expect(beliefOf(analysis, "chord", 0)).toBeUndefined();
+  });
+});
+
+describe("beliefsWithin", () => {
+  const idsWithin = (analysis: Analysis, start: number, end: number) =>
+    beliefsWithin(analysis, 3, { start, end }).map(
+      (belief) => belief.hypothesis.id,
+    );
+
+  it("includes a hypothesis whose span overlaps the stretch", () => {
+    const analysis = analysisOf([emerged("chord", 0.5)], [ended("chord", 0.5)]);
+    expect(idsWithin(analysis, 0.25, 1)).toEqual(["chord"]);
+  });
+
+  it("leaves out a hypothesis whose span ended before the stretch", () => {
+    const analysis = analysisOf(
+      [emerged("chord", 0.5)],
+      [ended("chord", 0.25)],
+    );
+    expect(idsWithin(analysis, 0.5, 1)).toEqual([]);
+  });
+
+  it("includes a hypothesis whose span is still going on", () => {
+    const analysis = analysisOf([emerged("chord", 0.5)]);
+    expect(idsWithin(analysis, 0.5, 1)).toEqual(["chord"]);
+  });
+
+  it("includes a hypothesis that shares the span of one in the stretch", () => {
+    const analysis = analysisOf([
+      emerged("chord", 0.5),
+      { hypothesisId: "numeral", kind: "Emergence", evidence: [because(0.3)] },
+    ]);
+    expect(idsWithin(analysis, 0.5, 1)).toEqual(["chord", "numeral"]);
   });
 });
 

@@ -1,19 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { analysis } from "#state/page/harmonicAnalysis.ts";
+import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSonatina.ts";
 import {
   type Bar,
+  eventsWithin,
   lanes,
-  leftOf,
 } from "#state/page/harmonicAnalysisTimeline.ts";
 
 const lastEvent = analysis.events.length - 1;
+const whole = { start: 0, end: analysis.length };
+/** Measures 5 to 8, as if only they were drawn. */
+const secondPhrase = { start: 4, end: 8 };
 
 function bar(
   eventIndex: number,
   id: string,
   chosenId?: string,
 ): Bar | undefined {
-  return lanes(analysis, eventIndex, chosenId)
+  return lanes(analysis, { eventIndex, span: whole }, chosenId)
+    .flatMap((lane) => lane.bars)
+    .find((each) => each.belief.hypothesis.id === id);
+}
+
+function barInSecondPhrase(id: string): Bar | undefined {
+  return lanes(
+    analysis,
+    { eventIndex: lastEvent, span: secondPhrase },
+    undefined,
+  )
     .flatMap((lane) => lane.bars)
     .find((each) => each.belief.hypothesis.id === id);
 }
@@ -47,7 +60,9 @@ describe("lanes", () => {
 
   it("gives each lane the same number of rows at every event", () => {
     const rowCounts = (eventIndex: number) =>
-      lanes(analysis, eventIndex, undefined).map((lane) => lane.rowCount);
+      lanes(analysis, { eventIndex, span: whole }, undefined).map(
+        (lane) => lane.rowCount,
+      );
     expect(rowCounts(0)).toEqual(rowCounts(lastEvent));
   });
 
@@ -74,17 +89,62 @@ describe("lanes", () => {
   });
 });
 
-describe("leftOf", () => {
-  const placement = {
-    lefts: analysis.events.map((_, index) => index * 10),
-    width: 1000,
-  };
-
-  it("gives the position of the step heard at a time", () => {
-    expect(leftOf(analysis, placement, 1)).toBe(50);
+describe("lanes for a stretch of the music", () => {
+  it("leaves out a hypothesis about music before the stretch", () => {
+    expect(barInSecondPhrase("chord-C-1")).toBeUndefined();
   });
 
-  it("gives the right edge for the end of the passage", () => {
-    expect(leftOf(analysis, placement, analysis.length)).toBe(1000);
+  it("starts a bar that begins before the stretch at the stretch's start", () => {
+    expect(barInSecondPhrase("key-C")).toMatchObject({
+      start: 4,
+      startsEarlier: true,
+    });
+  });
+
+  it("does not say so of a bar that begins within the stretch", () => {
+    expect(barInSecondPhrase("key-G")?.startsEarlier).toBe(false);
+  });
+
+  it("ends a bar that runs on after the stretch at the stretch's end", () => {
+    const firstMeasures = lanes(
+      analysis,
+      { eventIndex: lastEvent, span: { start: 0, end: 2 } },
+      undefined,
+    ).flatMap((lane) => lane.bars);
+    expect(
+      firstMeasures.find((each) => each.belief.hypothesis.id === "key-C"),
+    ).toMatchObject({ end: 2, endsLater: true });
+  });
+});
+
+describe("lanes with a reading", () => {
+  it("sets aside the bars the reading leaves out", () => {
+    const [keyLane] = lanes(
+      analysis,
+      { eventIndex: lastEvent, span: whole },
+      undefined,
+      new Set(["key-G"]),
+    ).filter((lane) => lane.layer === "Key");
+    expect(
+      keyLane?.bars.map((each) => [each.belief.hypothesis.id, each.emphasis]),
+    ).toContainEqual(["key-C-on", "Aside"]);
+  });
+
+  it("gives a bar the same standing whatever stretch is in view", () => {
+    expect(barInSecondPhrase("key-G")?.leads).toBe(
+      bar(lastEvent, "key-G")?.leads,
+    );
+  });
+});
+
+describe("eventsWithin", () => {
+  it("gives the first event of a stretch and the first after it", () => {
+    expect(eventsWithin(analysis, { start: 1, end: 2 })).toEqual([5, 10]);
+  });
+
+  it("ends with the number of events for a stretch that reaches the end", () => {
+    expect(eventsWithin(analysis, secondPhrase)[1]).toBe(
+      analysis.events.length,
+    );
   });
 });

@@ -8,13 +8,13 @@ import {
 } from "#state/harmonicAnalysis/analysis.ts";
 import {
   type Belief,
-  beliefsAt,
+  beliefOf,
   type Change,
   changesAt,
   historyOf,
   spanUntil,
 } from "#state/harmonicAnalysis/belief.ts";
-import { spanLabel } from "#state/harmonicAnalysis/position.ts";
+import { spanLabel, TOLERANCE } from "#state/harmonicAnalysis/position.ts";
 import { heardUntil } from "#state/page/harmonicAnalysisTimeline.ts";
 
 /** The revisions an event made, as the page lists them. */
@@ -34,7 +34,7 @@ export function changeLines(
   const until = heardUntil(analysis, eventIndex);
   const lines = changesAt(analysis, eventIndex).map((change) => ({
     change,
-    place: spanLabel(analysis, spanUntil(change.span, until)),
+    place: spanLabel(analysis.measures, spanUntil(change.span, until)),
     looksBack: change.span.start < onset - TOLERANCE,
   }));
   return [...lines.filter(isNews), ...lines.filter((line) => !isNews(line))];
@@ -129,16 +129,15 @@ export function detailsOf(
   const hypothesis =
     chosenId === undefined ? undefined : hypothesisOf(analysis, chosenId);
   if (hypothesis === undefined) return undefined;
-  const beliefs = beliefsAt(analysis, eventIndex);
-  const belief = beliefs.find((each) => each.hypothesis.id === hypothesis.id);
+  const belief = beliefOf(analysis, hypothesis.id, eventIndex);
   const among = (ids: readonly string[]) =>
-    beliefs.filter((each) => ids.includes(each.hypothesis.id));
+    ids.flatMap((id) => beliefOf(analysis, id, eventIndex) ?? []);
   return {
     hypothesis,
     held: belief && {
       belief,
       place: spanLabel(
-        analysis,
+        analysis.measures,
         spanUntil(belief.span, heardUntil(analysis, eventIndex)),
       ),
       history: historyOf(analysis, hypothesis.id, eventIndex),
@@ -164,4 +163,21 @@ export function supportCurve(
   return last === undefined ? [] : [...points, [eventIndex + 1, last[1]]];
 }
 
-const TOLERANCE = 1 / 1024;
+/** A chart of a whole piece would squeeze one hypothesis's life into a sliver, so the chart of a long piece shows this many events around it. */
+const CHART_EVENTS = 96;
+
+/**
+ * The events a hypothesis's support chart spans, as the first and the one after the last:
+ * all of a short analysis, and otherwise a run that begins where the hypothesis was proposed and takes in the current event.
+ */
+export function chartRange(
+  analysis: Analysis,
+  history: readonly Change[],
+  eventIndex: number,
+): readonly [first: number, end: number] {
+  const count = analysis.events.length;
+  const first = history[0]?.eventIndex ?? 0;
+  return count <= CHART_EVENTS
+    ? [0, count]
+    : [first, Math.min(count, Math.max(first + CHART_EVENTS, eventIndex + 1))];
+}

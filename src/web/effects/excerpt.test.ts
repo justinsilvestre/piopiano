@@ -9,7 +9,13 @@ const littleStudy = readFileSync("e2e/fixtures/little-study.musicxml", "utf8");
 function requestExcerpt(firstMeasure: number, lastMeasure: number) {
   return createExcerptEffects().buildExcerpt(
     { kind: "Text", musicXml: littleStudy },
-    { firstMeasure, lastMeasure, adaptations: [], tempoBpm: 72 },
+    {
+      firstMeasure,
+      lastMeasure,
+      adaptations: [],
+      tempoBpm: 72,
+      layout: "OnItsOwn",
+    },
   );
 }
 

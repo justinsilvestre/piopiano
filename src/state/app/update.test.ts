@@ -2,6 +2,7 @@ import { type AppAction, actions } from "#state/app/appAction.ts";
 import { type AppState, init, isReady } from "#state/app/appState.ts";
 import type { Effect } from "#state/app/effect.ts";
 import { update } from "#state/app/update.ts";
+import * as ScoreEffect from "#state/effects/scoreEffects.ts";
 import { note, step } from "#state/fixtures.ts";
 import type { Piece } from "#state/library/piece.ts";
 import { piece } from "#state/library/pieceFixtures.ts";
@@ -182,6 +183,49 @@ describe("update", () => {
           readyAt("/", [piece("Waltz")]),
           actions.ownPiecesMenuToggled("waltz", "home"),
         ).library.own.openMenu,
+      ).toBeUndefined();
+    });
+  });
+
+  describe("when the harmonic analysis of a piece is opened", () => {
+    const waltz = piece("Waltz");
+    const opening = apply(
+      stateAfter(start("/analysis/waltz"), storageLoaded([waltz])),
+      builtInsListed,
+    );
+    const score = {
+      steps: [step(0, 0, [note("RightHand", 60)])],
+      measures: [],
+    };
+
+    it("waits for the piece's notes", () => {
+      expect(opening[0].harmonicAnalysis.kind).toBe("Loading");
+    });
+
+    it("asks for the piece's notes", () => {
+      expect(opening[1]).toContainEqual(ScoreEffect.extractScore(waltz));
+    });
+
+    it("opens the analysis once the notes arrive", () => {
+      const [opened] = apply(
+        opening[0],
+        actions.scoreExtracted("waltz", score),
+      );
+      expect(opened.harmonicAnalysis.kind).toBe("Open");
+    });
+
+    it("says so when the notes cannot be read", () => {
+      const [failed] = apply(opening[0], actions.scoreExtractFailed("waltz"));
+      expect(failed.harmonicAnalysis.kind).toBe("Unreadable");
+    });
+
+    it("shows no page for a piece that is not in the library", () => {
+      expect(readyAt("/analysis/missing").route.kind).toBe("NotFoundRoute");
+    });
+
+    it("shows the prepared example at the address without a piece", () => {
+      expect(
+        readyAt("/analysis", [waltz]).harmonicAnalysis.subject.pieceId,
       ).toBeUndefined();
     });
   });

@@ -48,11 +48,14 @@ export function PieceHeader({
         ) : null}
       </div>
       {model.origin === "FromLibrary" ? (
-        <PieceSectionsEarnedMedals
-          session={session}
-          model={model}
-          sectionId={model.piece.id}
-        />
+        <>
+          <PieceSectionsEarnedMedals
+            session={session}
+            model={model}
+            sectionId={model.piece.id}
+          />
+          <AnalysisLink pieceId={model.piece.id} />
+        </>
       ) : (
         <FromMemoryLink itemId={model.piece.id} />
       )}
@@ -69,6 +72,18 @@ function BackLink({ origin }: { origin: Origin }) {
   ) : (
     <a className="button button-quiet piece-header-back" href="/scales">
       ‹ Scales
+    </a>
+  );
+}
+
+/** Opens the harmonic analysis of a piece of the library. */
+function AnalysisLink({ pieceId }: { pieceId: string }) {
+  return (
+    <a
+      className="button button-quiet piece-header-analysis"
+      href={Route.toPath({ kind: "HarmonicAnalysisRoute", pieceId })}
+    >
+      Harmonic analysis
     </a>
   );
 }

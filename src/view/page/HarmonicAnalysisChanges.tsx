@@ -2,7 +2,7 @@ import { actions } from "#state/app/appAction.ts";
 import type { Evidence } from "#state/harmonicAnalysis/analysis.ts";
 import * as Rule from "#state/harmonicAnalysis/rule.ts";
 import { kindName, layerName } from "#state/harmonicAnalysis/wording.ts";
-import { analysis, type Model } from "#state/page/harmonicAnalysis.ts";
+import type { Open } from "#state/page/harmonicAnalysis.ts";
 import {
   type ChangeGroup,
   type ChangeLine,
@@ -13,8 +13,8 @@ import { TermText } from "#view/page/HarmonicAnalysisTerms.tsx";
 import { SupportMeter } from "#view/ui/SupportMeter.tsx";
 
 /** The revisions the current note made, each with the evidence for it. */
-export function HarmonicAnalysisChanges({ model }: { model: Model }) {
-  const groups = changeGroups(analysis, model.eventIndex);
+export function HarmonicAnalysisChanges({ model }: { model: Open }) {
+  const groups = changeGroups(model.analysis, model.eventIndex);
   return (
     <section className="analysis-panel analysis-changes">
       <h2>What this note changes</h2>

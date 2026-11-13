@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analysis } from "#state/page/harmonicAnalysis.ts";
+import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSonatina.ts";
 import {
   choices,
   type HeardAs,
@@ -53,5 +53,9 @@ describe("membersHeard", () => {
     expect(membersHeard(analysis, lastEvent, stayingInC)?.has("key-G")).toBe(
       false,
     );
+  });
+
+  it("gives nothing while the chosen alternative has not come up yet", () => {
+    expect(membersHeard(analysis, 0, stayingInC)).toBeUndefined();
   });
 });

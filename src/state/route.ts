@@ -7,7 +7,10 @@ import * as Sort from "#state/library/sort.ts";
 import type { Request as ScalesRequest } from "#state/scales/request.ts";
 import * as PieceGrade from "#state/sightReading/pieceGrade.ts";
 
-/** `ScalesExerciseRoute` plays scales and arpeggios from memory; `ScaleItemRoute` opens one, named by its id, with its score. */
+/**
+ * `ScalesExerciseRoute` plays scales and arpeggios from memory; `ScaleItemRoute` opens one, named by its id, with its score.
+ * `HarmonicAnalysisRoute` analyses the piece with the given id, or shows a prepared example when it names none.
+ */
 export type Route =
   | { kind: "HomeRoute" }
   | ({ kind: "LibraryRoute" } & LibraryQuery)
@@ -21,7 +24,7 @@ export type Route =
   | { kind: "ScalesExerciseRoute"; value: ScalesRequest }
   | { kind: "ScaleItemRoute"; value: string }
   | { kind: "ScalesSamplesRoute" }
-  | { kind: "HarmonicAnalysisRoute" }
+  | { kind: "HarmonicAnalysisRoute"; pieceId: string | undefined }
   | { kind: "NotFoundRoute" };
 
 /**
@@ -80,7 +83,9 @@ export function toPath(route: Route): string {
     case "ScalesSamplesRoute":
       return "/dev/scales";
     case "HarmonicAnalysisRoute":
-      return "/analysis";
+      return route.pieceId === undefined
+        ? "/analysis"
+        : `/analysis/${route.pieceId}`;
     case "NotFoundRoute":
       return "/not-found";
   }
@@ -129,7 +134,7 @@ function oneSegmentRoute(first: string, params: Parameters): Route | undefined {
     case "scales":
       return { kind: "ScalesRoute" };
     case "analysis":
-      return { kind: "HarmonicAnalysisRoute" };
+      return { kind: "HarmonicAnalysisRoute", pieceId: undefined };
     default:
       return undefined;
   }
@@ -143,6 +148,8 @@ function twoSegmentRoute(
   if (first === "collection")
     return { kind: "CollectionRoute", id: second, query: queryOf(params) };
   if (first === "piece") return { kind: "PieceRoute", value: second };
+  if (first === "analysis")
+    return { kind: "HarmonicAnalysisRoute", pieceId: second };
   if (first === "sight-reading" && second === "exercise")
     return { kind: "ExerciseRoute" };
   if (first === "dev" && second === "exercises")

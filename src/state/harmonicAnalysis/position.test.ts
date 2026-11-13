@@ -1,11 +1,22 @@
 import { describe, expect, it } from "vitest";
+import { commonTimeMeasures } from "#state/harmonicAnalysis/authoring.ts";
 import {
   label,
+  measureIndexAt,
   measuresLabel,
   spanLabel,
+  type TimedMeasure,
 } from "#state/harmonicAnalysis/position.ts";
 
-const meter = { firstMeasureNumber: 1, measureLength: 1, beatLength: 0.25 };
+const meter = commonTimeMeasures(8);
+
+/** A quarter-note pickup, a measure of 4/4, then two measures of 6/8. */
+const mixed: readonly TimedMeasure[] = [
+  { number: 0, start: 0, length: 0.25, beatLength: 0.25, countedFrom: 0.75 },
+  { number: 1, start: 0.25, length: 1, beatLength: 0.25, countedFrom: 0 },
+  { number: 2, start: 1.25, length: 0.75, beatLength: 0.375, countedFrom: 0 },
+  { number: 3, start: 2, length: 0.75, beatLength: 0.375, countedFrom: 0 },
+];
 
 describe("label", () => {
   it("names the measure and the beat of a time", () => {
@@ -14,6 +25,28 @@ describe("label", () => {
 
   it("writes a time halfway through a beat with a half", () => {
     expect(label(meter, 0.375)).toBe("Measure 1, beat 2½");
+  });
+
+  it("counts the beats of a pickup as the last of a full measure", () => {
+    expect(label(mixed, 0)).toBe("The pickup, beat 4");
+  });
+
+  it("counts beats by the meter of the measure the time falls in", () => {
+    expect(label(mixed, 2.375)).toBe("Measure 3, beat 2");
+  });
+});
+
+describe("measureIndexAt", () => {
+  it("finds the measure a time falls in when measures differ in length", () => {
+    expect(measureIndexAt(mixed, 1.5)).toBe(2);
+  });
+
+  it("puts a time on a barline in the measure that begins there", () => {
+    expect(measureIndexAt(mixed, 1.25)).toBe(2);
+  });
+
+  it("puts a time past the end in the last measure", () => {
+    expect(measureIndexAt(mixed, 9)).toBe(3);
   });
 });
 
@@ -47,6 +80,16 @@ describe("spanLabel", () => {
       "Measure 6, beat 4 to measure 8",
     );
   });
+
+  it("names whole measures of different lengths by their numbers", () => {
+    expect(spanLabel(mixed, { start: 0.25, end: 2 })).toBe("Measures 1–2");
+  });
+
+  it("names a span that begins with the pickup", () => {
+    expect(spanLabel(mixed, { start: 0, end: 1.25 })).toBe(
+      "The pickup to measure 1",
+    );
+  });
 });
 
 describe("measuresLabel", () => {
@@ -56,5 +99,9 @@ describe("measuresLabel", () => {
 
   it("names the first and last measures of a longer span", () => {
     expect(measuresLabel(meter, { start: 5.75, end: 8 })).toBe("mm. 6–8");
+  });
+
+  it("names a span that begins with the pickup", () => {
+    expect(measuresLabel(mixed, { start: 0, end: 1.25 })).toBe("pickup–m. 1");
   });
 });

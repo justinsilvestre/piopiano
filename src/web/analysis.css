@@ -132,6 +132,29 @@
   background: var(--color-surface);
 }
 
+/* While the next measures are on their way, the ones drawn stay in view, dimmed. */
+.analysis-timeline[aria-busy="true"] .analysis-sheet {
+  opacity: 0.55;
+}
+
+.analysis-notice {
+  margin: 10px 0;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-muted);
+}
+
+.analysis-notice strong {
+  color: var(--color-text);
+}
+
+.analysis-timeline > .analysis-notice {
+  margin: 0;
+  border: none;
+}
+
 .analysis-sheet {
   position: relative;
   min-width: 100%;
@@ -155,6 +178,26 @@ score-sheet[single-line] .score-sheet-canvas {
 }
 
 /* Covers the music that has not been heard yet. The score beneath is always white. */
+/* The piece's own measure numbers, printed over the top staff where each measure begins. */
+.analysis-measure-number {
+  position: absolute;
+  top: 6px;
+  color: #6b665c;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+/* The page marks no sections, so no measure starts one. */
+.analysis-score .score-sheet-measure.division-start::before {
+  content: none;
+}
+
+.analysis-score .score-sheet-measure.division-start {
+  border-left: none;
+  box-shadow: none;
+}
+
 .analysis-veil {
   position: absolute;
   top: 0;
@@ -317,6 +360,19 @@ score-sheet[single-line] .score-sheet-canvas {
   background: transparent;
   color: var(--color-muted);
   text-decoration: line-through;
+}
+
+/* A reading that begins before the measures drawn, or runs on after them, has a flat edge on that side. */
+.analysis-bar.starts-earlier {
+  border-left-style: dashed;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.analysis-bar.ends-later {
+  border-right-style: dashed;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
 }
 
 .analysis-bar:hover {

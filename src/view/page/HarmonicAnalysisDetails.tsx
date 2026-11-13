@@ -1,4 +1,5 @@
 import { actions } from "#state/app/appAction.ts";
+import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
 import type { Belief, Change } from "#state/harmonicAnalysis/belief.ts";
 import * as Position from "#state/harmonicAnalysis/position.ts";
 import {
@@ -6,8 +7,9 @@ import {
   layerName,
   supportWord,
 } from "#state/harmonicAnalysis/wording.ts";
-import { analysis, type Model } from "#state/page/harmonicAnalysis.ts";
+import type { Open } from "#state/page/harmonicAnalysis.ts";
 import {
+  chartRange,
   detailsOf,
   type Held,
   supportCurve,
@@ -18,7 +20,8 @@ import { TermText } from "#view/page/HarmonicAnalysisTerms.tsx";
 import { SupportMeter } from "#view/ui/SupportMeter.tsx";
 
 /** The chosen reading: what it claims, what it rests on and competes with, and how its support has changed note by note. */
-export function HarmonicAnalysisDetails({ model }: { model: Model }) {
+export function HarmonicAnalysisDetails({ model }: { model: Open }) {
+  const { analysis } = model;
   const details = detailsOf(analysis, model.eventIndex, model.chosenId);
   if (details === undefined)
     return (
@@ -55,13 +58,25 @@ export function HarmonicAnalysisDetails({ model }: { model: Model }) {
           up.
         </p>
       ) : (
-        <HeldDetails held={held} eventIndex={model.eventIndex} />
+        <HeldDetails
+          analysis={analysis}
+          held={held}
+          eventIndex={model.eventIndex}
+        />
       )}
     </section>
   );
 }
 
-function HeldDetails({ held, eventIndex }: { held: Held; eventIndex: number }) {
+function HeldDetails({
+  analysis,
+  held,
+  eventIndex,
+}: {
+  analysis: Analysis;
+  held: Held;
+  eventIndex: number;
+}) {
   return (
     <>
       <p className="analysis-standing">
@@ -69,7 +84,11 @@ function HeldDetails({ held, eventIndex }: { held: Held; eventIndex: number }) {
         <SupportMeter support={held.belief.support} />
         <span>{supportWord(held.belief.support)}</span>
       </p>
-      <SupportChart history={held.history} eventIndex={eventIndex} />
+      <SupportChart
+        range={chartRange(analysis, held.history, eventIndex)}
+        history={held.history}
+        eventIndex={eventIndex}
+      />
       <Related title="Rests on" beliefs={held.restsOn} />
       <Related title="Competes with" beliefs={held.rivals} />
       <Related title="Carries" beliefs={held.carries} />
@@ -78,6 +97,7 @@ function HeldDetails({ held, eventIndex }: { held: Held; eventIndex: number }) {
         {held.history.map((change) => (
           <HistoryItem
             key={`${change.eventIndex} ${change.revision.kind}`}
+            analysis={analysis}
             change={change}
           />
         ))}
@@ -86,15 +106,16 @@ function HeldDetails({ held, eventIndex }: { held: Held; eventIndex: number }) {
   );
 }
 
-/** The support over the course of the passage, drawn up to the current note. */
+/** The support from the first to the last event of a range, drawn up to the current note. */
 function SupportChart({
+  range: [first, end],
   history,
   eventIndex,
 }: {
+  range: readonly [number, number];
   history: readonly Change[];
   eventIndex: number;
 }) {
-  const width = analysis.events.length;
   const points = supportCurve(history, eventIndex);
   const path = points
     .map(([x, support], index) =>
@@ -104,12 +125,12 @@ function SupportChart({
   return (
     <svg
       className="analysis-chart"
-      viewBox={`0 -0.05 ${width} 1.1`}
+      viewBox={`${first} -0.05 ${end - first} 1.1`}
       preserveAspectRatio="none"
       role="img"
-      aria-label="Support over the course of the passage so far"
+      aria-label="Support over the course of the music so far"
     >
-      <line className="analysis-chart-base" x1="0" y1="1" x2={width} y2="1" />
+      <line className="analysis-chart-base" x1={first} y1="1" x2={end} y2="1" />
       <path className="analysis-chart-line" d={path} />
     </svg>
   );
@@ -153,7 +174,13 @@ function Related({
   );
 }
 
-function HistoryItem({ change }: { change: Change }) {
+function HistoryItem({
+  analysis,
+  change,
+}: {
+  analysis: Analysis;
+  change: Change;
+}) {
   const dispatch = useAppDispatch();
   const onset = analysis.events[change.eventIndex]?.onset ?? 0;
   return (
@@ -165,7 +192,7 @@ function HistoryItem({ change }: { change: Change }) {
           dispatch(actions.harmonicAnalysisEventChosen(change.eventIndex))
         }
       >
-        {Position.label(analysis, onset)}
+        {Position.label(analysis.measures, onset)}
       </button>
       <span
         className={`analysis-kind analysis-kind-${change.revision.kind.toLowerCase()}`}

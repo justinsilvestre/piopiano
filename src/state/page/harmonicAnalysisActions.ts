@@ -5,6 +5,7 @@ import type {
   Viewport,
 } from "#state/page/harmonicAnalysisExplanation.ts";
 import type { HeardAs } from "#state/page/harmonicAnalysisReadings.ts";
+import type { Placed } from "#state/page/harmonicAnalysisStretch.ts";
 import type { Step } from "#state/score/step.ts";
 
 /** The actions of the harmonic analysis page. */
@@ -15,10 +16,11 @@ export const harmonicAnalysisActions = {
     ({ type: ActionType.HARMONIC_ANALYSIS_STEPPED_FORWARD }) as const,
   harmonicAnalysisEventChosen: (eventIndex: number) =>
     ({ type: ActionType.HARMONIC_ANALYSIS_EVENT_CHOSEN, eventIndex }) as const,
-  harmonicAnalysisMeasureChosen: (measureNumber: number) =>
+  /** A measure of the drawn stretch was chosen, given by its position in the stretch, from 0. */
+  harmonicAnalysisMeasureChosen: (position: number) =>
     ({
       type: ActionType.HARMONIC_ANALYSIS_MEASURE_CHOSEN,
-      measureNumber,
+      position,
     }) as const,
   /** Choosing the hypothesis that is already chosen lets go of it. */
   harmonicAnalysisHypothesisChosen: (hypothesisId: string) =>
@@ -28,12 +30,8 @@ export const harmonicAnalysisActions = {
     }) as const,
   harmonicAnalysisReadingChosen: (heardAs: HeardAs) =>
     ({ type: ActionType.HARMONIC_ANALYSIS_READING_CHOSEN, heardAs }) as const,
-  harmonicAnalysisStepsPlaced: (lefts: readonly number[], width: number) =>
-    ({
-      type: ActionType.HARMONIC_ANALYSIS_STEPS_PLACED,
-      lefts,
-      width,
-    }) as const,
+  harmonicAnalysisStepsPlaced: (placed: Placed) =>
+    ({ type: ActionType.HARMONIC_ANALYSIS_STEPS_PLACED, placed }) as const,
   harmonicAnalysisScoreLoaded: (steps: readonly Step[]) =>
     ({ type: ActionType.HARMONIC_ANALYSIS_SCORE_LOADED, steps }) as const,
   harmonicAnalysisSoundSet: (isOn: boolean) =>

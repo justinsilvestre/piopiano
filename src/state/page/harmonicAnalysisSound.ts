@@ -1,4 +1,7 @@
 /** What is sounded as the analysis is stepped through: the notes that begin at each step of the score. */
+import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
+import { TOLERANCE } from "#state/harmonicAnalysis/position.ts";
+import { cursorIndexAt } from "#state/page/harmonicAnalysisStretch.ts";
 import type { ScheduledNote } from "#state/score/schedule.ts";
 import type { Step } from "#state/score/step.ts";
 
@@ -21,4 +24,17 @@ export function notesStruckAt(
         ),
       })),
   );
+}
+
+/** For each event of an analysis, the notes struck at the step drawn at the event's time, given each drawn step's time and notes. */
+export function struckByEvent(
+  analysis: Analysis,
+  times: readonly number[],
+  struck: readonly (readonly ScheduledNote[])[],
+): readonly (readonly ScheduledNote[])[] {
+  return analysis.events.map(({ onset }) => {
+    const step = cursorIndexAt(times, onset);
+    const isDrawnThere = Math.abs((times[step] ?? -1) - onset) < TOLERANCE;
+    return isDrawnThere ? (struck[step] ?? []) : [];
+  });
 }

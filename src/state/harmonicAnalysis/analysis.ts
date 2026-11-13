@@ -1,30 +1,24 @@
 /**
- * A harmonic analysis of a passage as it unfolds: what is heard at each musical event,
+ * A harmonic analysis of a piece as it unfolds: what is heard at each musical event,
  * and how each event revises the interpretations of everything heard so far.
  * What was believed after any event is worked out from the revisions up to it, in `belief.ts`.
  */
+import type { TimedMeasure } from "#state/harmonicAnalysis/position.ts";
 import type { Rule } from "#state/harmonicAnalysis/rule.ts";
 
 export type Analysis = Readonly<{
-  title: string;
-  composer: string;
-  /** Which part of the piece the passage is, such as "Measures 1 to 8". */
-  excerpt: string;
-  musicXml: string;
-  firstMeasureNumber: number;
-  /** The length of a measure and of a beat, in whole notes. */
-  measureLength: number;
-  beatLength: number;
-  /** The length of the passage, in whole notes. */
+  /** The written measures the analysis covers, in the order of the score. */
+  measures: readonly TimedMeasure[];
+  /** The length of the music, in whole notes. */
   length: number;
-  /** The events in the order they are heard. Event `n` is step `n` of the score. */
+  /** The events in the order they are written, each later in the music than the one before. */
   events: readonly MusicalEvent[];
   hypotheses: readonly Hypothesis[];
 }>;
 
 /** A moment at which something new is heard, and what it changes. */
 export type MusicalEvent = Readonly<{
-  /** When the event is heard, in whole notes from the start of the passage. */
+  /** When the event is heard, in whole notes from the start of the music. */
   onset: number;
   /** What is heard, described without interpreting it. */
   heard: string;
@@ -52,7 +46,7 @@ export const layers: readonly Layer[] = [
   "Phrase",
 ];
 
-/** One way of hearing part of the passage. It is proposed by an `Emergence` revision and is no part of the analysis before that. */
+/** One way of hearing part of the music. It is proposed by an `Emergence` revision and is no part of the analysis before that. */
 export type Hypothesis = Readonly<{
   id: string;
   layer: Layer;
@@ -68,7 +62,7 @@ export type Hypothesis = Readonly<{
   sharesSpanWith?: string;
 }>;
 
-/** A stretch of the passage, in whole notes from its start. A span with no end is still going on at the latest event heard. */
+/** A stretch of the music, in whole notes from its start. A span with no end is still going on at the latest event heard. */
 export type Span = Readonly<{ start: number; end: number | undefined }>;
 
 /**
@@ -104,20 +98,23 @@ export type Evidence = Readonly<{
   via?: string;
 }>;
 
+/** The hypotheses of an analysis by id. */
+export function hypothesesOf(
+  analysis: Analysis,
+): ReadonlyMap<string, Hypothesis> {
+  return linksOf(analysis).hypotheses;
+}
+
 export function hypothesisOf(
   analysis: Analysis,
   id: string,
 ): Hypothesis | undefined {
-  return analysis.hypotheses.find((hypothesis) => hypothesis.id === id);
+  return linksOf(analysis).hypotheses.get(id);
 }
 
 /** The ids of the hypotheses that cannot hold together with the given one. */
 export function rivalIdsOf(analysis: Analysis, id: string): readonly string[] {
-  const listed = hypothesisOf(analysis, id)?.rivals ?? [];
-  const listing = analysis.hypotheses
-    .filter((hypothesis) => hypothesis.rivals?.includes(id))
-    .map((hypothesis) => hypothesis.id);
-  return [...new Set([...listed, ...listing])];
+  return linksOf(analysis).rivalIds.get(id) ?? [];
 }
 
 /** The ids of the hypotheses that take the given one for granted. */
@@ -125,7 +122,78 @@ export function dependentIdsOf(
   analysis: Analysis,
   id: string,
 ): readonly string[] {
-  return analysis.hypotheses
-    .filter((hypothesis) => hypothesis.dependsOn?.includes(id))
-    .map((hypothesis) => hypothesis.id);
+  return linksOf(analysis).dependentIds.get(id) ?? [];
+}
+
+/**
+ * A name for the group of hypotheses the given one is tied to, directly or through others, by depending on them or competing with them.
+ * Whether a hypothesis belongs to a reading never turns on a hypothesis outside its group.
+ */
+export function groupOf(analysis: Analysis, id: string): string {
+  return linksOf(analysis).groups.get(id) ?? id;
+}
+
+type Links = Readonly<{
+  hypotheses: ReadonlyMap<string, Hypothesis>;
+  rivalIds: ReadonlyMap<string, readonly string[]>;
+  dependentIds: ReadonlyMap<string, readonly string[]>;
+  /** For each hypothesis, the id of one hypothesis that stands for its group. */
+  groups: ReadonlyMap<string, string>;
+}>;
+
+const linksByAnalysis = new WeakMap<Analysis, Links>();
+
+/** The hypotheses of an analysis by id, with their links in both directions. They are worked out once for an analysis and kept. */
+function linksOf(analysis: Analysis): Links {
+  const known = linksByAnalysis.get(analysis);
+  if (known) return known;
+  const rivalIds = new Map<string, string[]>();
+  const dependentIds = new Map<string, string[]>();
+  for (const { id, rivals = [], dependsOn = [] } of analysis.hypotheses) {
+    for (const rival of rivals) {
+      addOnce(rivalIds, id, rival);
+      addOnce(rivalIds, rival, id);
+    }
+    for (const ground of dependsOn) addOnce(dependentIds, ground, id);
+  }
+  const links = {
+    hypotheses: new Map(
+      analysis.hypotheses.map((hypothesis) => [hypothesis.id, hypothesis]),
+    ),
+    rivalIds,
+    dependentIds,
+    groups: groupsOf(analysis.hypotheses),
+  };
+  linksByAnalysis.set(analysis, links);
+  return links;
+}
+
+function addOnce(lists: Map<string, string[]>, key: string, id: string) {
+  const list = lists.get(key);
+  if (list === undefined) lists.set(key, [id]);
+  else if (!list.includes(id)) list.push(id);
+}
+
+/** Joins the hypotheses linked by a dependency or a rivalry into groups, and names each group after one of its members. */
+function groupsOf(
+  hypotheses: readonly Hypothesis[],
+): ReadonlyMap<string, string> {
+  const parents = new Map<string, string>();
+  const rootOf = (id: string): string => {
+    let root = id;
+    while (parents.has(root)) root = parents.get(root) as string;
+    // Pointing every hypothesis on the way straight at the root keeps later lookups short.
+    for (let each = id; each !== root; ) {
+      const next = parents.get(each) as string;
+      parents.set(each, root);
+      each = next;
+    }
+    return root;
+  };
+  for (const { id, rivals = [], dependsOn = [] } of hypotheses)
+    for (const linked of [...rivals, ...dependsOn]) {
+      const [a, b] = [rootOf(id), rootOf(linked)];
+      if (a !== b) parents.set(a, b);
+    }
+  return new Map(hypotheses.map(({ id }) => [id, rootOf(id)]));
 }

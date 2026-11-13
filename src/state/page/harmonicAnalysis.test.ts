@@ -3,18 +3,29 @@ import { actions } from "#state/app/appAction.ts";
 import * as SoundEffect from "#state/effects/soundEffects.ts";
 import { note, step } from "#state/fixtures.ts";
 import {
-  analysis,
-  init,
+  init as example,
   type Model,
+  type Open,
+  showingExample,
   update as updateWith,
 } from "#state/page/harmonicAnalysis.ts";
-import type { SoundOutput } from "#state/settings.ts";
+import { session } from "#state/page/harmonicAnalysisFixtures.ts";
 
-const output: SoundOutput = { kind: "BuiltInSynth" };
-const update = (action: Parameters<typeof updateWith>[1], model: Model) =>
-  updateWith(output, action, model);
+const output = session.data.settings.soundOutput;
+if (example.kind !== "Open") throw new Error("The example opens at once.");
+const init: Open = example;
 
-/** The page once its score has loaded, with one note at each of the first two events. */
+/** Applies an action to the page while it is open, and gives it back open. */
+function update(
+  action: Parameters<typeof updateWith>[1],
+  model: Model,
+): readonly [Open, ReturnType<typeof updateWith>[1]] {
+  const [next, effects] = updateWith(session, action, model);
+  if (next.kind !== "Open") throw new Error("The page is no longer open.");
+  return [next, effects];
+}
+
+/** The page once its score is drawn, with one note at each of the first two events. */
 const loaded = update(
   actions.harmonicAnalysisScoreLoaded([
     step(0, 0, [note("RightHand", 72)]),
@@ -23,6 +34,7 @@ const loaded = update(
   init,
 )[0];
 
+const { analysis } = init;
 const lastEvent = analysis.events.length - 1;
 
 describe("harmonicAnalysis update", () => {
@@ -44,9 +56,34 @@ describe("harmonicAnalysis update", () => {
     expect(model.eventIndex).toBe(lastEvent);
   });
 
-  it("moves to the first event of a chosen measure", () => {
-    const [model] = update(actions.harmonicAnalysisMeasureChosen(3), init);
+  it("moves to the first event of a measure chosen by its position in the drawn score", () => {
+    const [model] = update(actions.harmonicAnalysisMeasureChosen(2), init);
     expect(analysis.events[model.eventIndex]?.onset).toBe(2);
+  });
+
+  it("records where and when in the music the score sheet's cursor stops", () => {
+    const [model] = update(
+      actions.harmonicAnalysisStepsPlaced({
+        lefts: [10, 30],
+        measureIndexes: [0, 2],
+        offsets: [0, 0.25],
+        width: 80,
+      }),
+      init,
+    );
+    expect(model.sheet?.drawn).toEqual({
+      times: [0, 2.25],
+      lefts: [10, 30],
+      width: 80,
+    });
+  });
+
+  it("asks for no other stretch of the example, which is drawn whole", () => {
+    const [model, effects] = update(
+      actions.harmonicAnalysisEventChosen(lastEvent),
+      init,
+    );
+    expect([model.awaited, effects]).toEqual([undefined, []]);
   });
 
   it("chooses a hypothesis", () => {
@@ -158,5 +195,20 @@ describe("harmonicAnalysis update of the explanation", () => {
       explaining,
     );
     expect(model.explanation).toBeUndefined();
+  });
+});
+
+describe("showingExample", () => {
+  it("keeps the example as it is, cursor and all", () => {
+    const [moved] = update(actions.harmonicAnalysisSteppedForward(), init);
+    expect(showingExample(moved)).toBe(moved);
+  });
+
+  it("goes back to the example from a piece", () => {
+    const waiting: Model = {
+      kind: "Loading",
+      subject: { ...init.subject, pieceId: "piece" },
+    };
+    expect(showingExample(waiting)).toBe(example);
   });
 });

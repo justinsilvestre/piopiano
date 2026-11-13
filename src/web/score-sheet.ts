@@ -29,10 +29,13 @@ type Marks = StepMarks & { earlier?: (StepMarks & { index: number })[] };
  * `divisions` (comma-separated measure numbers to mark as the start of a new section),
  * `suggestion-starts` (comma-separated `number=label` pairs marking where suggested sections begin, such as `9=B`),
  * `highlight-measures` (comma-separated measure numbers to highlight lightly), `tapped-measure` (a measure to outline),
+ * `measure-labels` (comma-separated names for the measures in order, read as the score is drawn, for a score whose measures
+ * are numbered otherwise elsewhere, such as an excerpt of a longer piece),
  * and `single-line`, which, when present as the score loads, lays the whole score out on one line of music, as wide as it needs.
- * Events: `score-loaded`, `score-error`, `measure-selected` with the measure's number and box in pixels,
+ * Events: `score-loaded`, `score-error`, `measure-selected` with the measure's number, its position in the score from 0, and its box in pixels,
  * `cursor-placed` with the cursor's position in pixels, and, on a single line, `steps-placed` after every rendering,
- * with the horizontal position of each step and the score's width in pixels.
+ * with, for each position of the cursor, its horizontal position in pixels, its measure's position in the score from 0,
+ * and its time within the measure in whole notes, and with the score's width in pixels.
  *
  * While playing or practicing, the page is scrolled so that the line after the cursor's is in view.
  * Elements marked `data-sticky-header` or `data-sticky-footer` are treated as covering the top or bottom of the window.
@@ -198,19 +201,33 @@ export class ScoreSheet extends HTMLElement {
     this.resizeTimer = window.setTimeout(() => this.render(), 120);
   }
 
-  /** Walks the cursor over every step to report where each one was drawn, then puts it back at the start. */
+  /** Walks the cursor over every position it takes to report where and when each one is, then puts it back at the start. */
   private reportSteps(cursor: Cursor) {
     const origin = this.getBoundingClientRect().left;
     const lefts: number[] = [];
+    const measureIndexes: number[] = [];
+    const offsets: number[] = [];
+    const measures = this.osmd?.Sheet.SourceMeasures ?? [];
     while (!cursor.iterator.EndReached) {
       const rect = cursor.cursorElement.getBoundingClientRect();
+      const measure = cursor.iterator.CurrentMeasure;
       lefts.push(rect.left + rect.width / 2 - origin);
+      measureIndexes.push(measures.indexOf(measure));
+      offsets.push(
+        cursor.iterator.currentTimeStamp.RealValue -
+          measure.AbsoluteTimestamp.RealValue,
+      );
       cursor.next();
     }
     cursor.reset();
     this.dispatchEvent(
       new CustomEvent("steps-placed", {
-        detail: { lefts, width: this.container.scrollWidth },
+        detail: {
+          lefts,
+          measureIndexes,
+          offsets,
+          width: this.container.scrollWidth,
+        },
       }),
     );
   }
@@ -314,7 +331,10 @@ export class ScoreSheet extends HTMLElement {
       }))
       .sort((a, b) => a.top - b.top);
     this.overlay.replaceChildren();
-    for (const measures of measureRows) {
+    const measureLabels = (this.getAttribute("measure-labels") ?? "").split(
+      ",",
+    );
+    for (const [measureIndex, measures] of measureRows.entries()) {
       const first = measures[0];
       const extent = first && systemExtents.get(first.ParentMusicSystem);
       const box = extent && horizontalExtent(measures);
@@ -324,7 +344,8 @@ export class ScoreSheet extends HTMLElement {
       element.type = "button";
       element.className = "score-sheet-measure";
       element.dataset.measure = String(source.MeasureNumber);
-      element.setAttribute("aria-label", `Measure ${source.MeasureNumber}`);
+      const label = measureLabels[measureIndex] || source.MeasureNumber;
+      element.setAttribute("aria-label", `Measure ${label}`);
       element.style.left = `${box.left * scale}px`;
       element.style.top = `${extent.top * scale}px`;
       element.style.width = `${(box.right - box.left) * scale}px`;
@@ -334,6 +355,7 @@ export class ScoreSheet extends HTMLElement {
           new CustomEvent("measure-selected", {
             detail: {
               measureNumber: source.MeasureNumber,
+              measureIndex,
               box: {
                 left: element.offsetLeft,
                 top: element.offsetTop,

@@ -136,6 +136,7 @@ function requestExcerpt(
       lastMeasure: entry.lastMeasure,
       adaptations: entry.adaptations,
       tempoBpm: entry.tempoBpm,
+      layout: "OnItsOwn",
     }),
   );
 }

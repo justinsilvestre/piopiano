@@ -38,7 +38,9 @@ const SCORE_HEADER_SELECTORS = [
 ];
 
 /**
- * Builds a `score-partwise` document holding only the piano part and only the requested measures, written as a piece of its own:
+ * Builds a `score-partwise` document holding only the piano part and only the requested measures.
+ * An excerpt laid out in place keeps its measures' numbers, tempo marks, and last barline, and every measure asked for.
+ * Otherwise it is written as a piece of its own:
  * renumbered from 1 (or from 0 after a pickup), with the clefs, key, and time in effect stated at its start,
  * the exercise's tempo as its only tempo, time signatures printed as numbers rather than as cut time, notes printed in black,
  * one dynamic for each moment, stems left to the renderer on a staff written in one voice, no accidental that cancels nothing, and a final barline at its end;
@@ -62,13 +64,32 @@ export function buildExcerpt(
   removeRepeats(cut);
   adaptMeasures(cut, excerpt.adaptations);
   tidyVoices(cut);
+  const measures =
+    excerpt.layout === "InPlace" ? inPlace(cut) : standingAlone(cut, excerpt);
+  simplifyDynamics(measures);
+  removeRedundantAccidentals(measures);
+  return withDeclaration(new XMLSerializer().serializeToString(doc));
+}
+
+/**
+ * Leaves the measures as they stand in their piece, but for the directions that the removal of their words left empty.
+ * OpenSheetMusicDisplay cannot read a direction that says nothing, and gives up on the rest of its measure.
+ */
+function inPlace(cut: Element[]): Element[] {
+  for (const measure of cut)
+    for (const direction of measure.querySelectorAll(":scope > direction"))
+      if (!direction.querySelector(":scope > direction-type"))
+        direction.remove();
+  return cut;
+}
+
+/** Makes the measures read as a short piece of their own, and returns those that remain. */
+function standingAlone(cut: Element[], excerpt: ExcerptRequest): Element[] {
   const measures = dropRestOnlyPickup(cut);
   numberMeasures(measures);
   replaceTempos(measures, excerpt.tempoBpm);
-  simplifyDynamics(measures);
-  removeRedundantAccidentals(measures);
   endWithFinalBarline(measures);
-  return withDeclaration(new XMLSerializer().serializeToString(doc));
+  return measures;
 }
 
 /** Starts a serialized document with the XML declaration, which some serializers keep and others leave out. */

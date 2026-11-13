@@ -1,8 +1,8 @@
-/** The ways of hearing the whole passage that the analysis page offers, and which hypotheses the chosen one takes in. */
+/** The ways of hearing the whole of the music so far that the analysis page offers, and which hypotheses the chosen one takes in. */
 import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
 import { type Belief, spanUntil } from "#state/harmonicAnalysis/belief.ts";
 import { measuresLabel } from "#state/harmonicAnalysis/position.ts";
-import { type Reading, readingsAt } from "#state/harmonicAnalysis/reading.ts";
+import { membersOf, readingsAt } from "#state/harmonicAnalysis/reading.ts";
 import { heardUntil } from "#state/page/harmonicAnalysisTimeline.ts";
 
 /**
@@ -30,8 +30,9 @@ export function choices(
 ): readonly Choice[] {
   const until = heardUntil(analysis, eventIndex);
   const shown = effective(analysis, eventIndex, heardAs);
-  const alternatives = readingsAt(analysis, eventIndex).flatMap(({ root }) =>
-    root === undefined ? [] : [root],
+  const { measures } = analysis;
+  const alternatives = readingsAt(analysis, eventIndex).alternatives.map(
+    ({ root }) => root,
   );
   return [
     plain({ kind: "Everything" }, shown),
@@ -41,18 +42,22 @@ export function choices(
       isChosen:
         shown.kind === "Alternative" && shown.rootId === root.hypothesis.id,
       root,
-      place: measuresLabel(analysis, spanUntil(root.span, until)),
+      place: measuresLabel(measures, spanUntil(root.span, until)),
     })),
   ];
 }
 
-/** The hypotheses of the reading being shown, or nothing when everything is shown. */
+/** The hypotheses of the reading being shown, or nothing when everything is shown or the chosen alternative has not come up yet. */
 export function membersHeard(
   analysis: Analysis,
   eventIndex: number,
   heardAs: HeardAs,
 ): ReadonlySet<string> | undefined {
-  return readingHeard(analysis, eventIndex, heardAs)?.memberIds;
+  if (heardAs.kind === "Everything") return undefined;
+  return membersOf(
+    readingsAt(analysis, eventIndex),
+    heardAs.kind === "Alternative" ? heardAs.rootId : undefined,
+  );
 }
 
 /** What is shown at the given event: the choice made, or everything while the chosen alternative has not come up yet. */
@@ -63,20 +68,10 @@ function effective(
 ): HeardAs {
   const isAvailable =
     heardAs.kind !== "Alternative" ||
-    readingHeard(analysis, eventIndex, heardAs) !== undefined;
+    readingsAt(analysis, eventIndex).alternatives.some(
+      ({ root }) => root.hypothesis.id === heardAs.rootId,
+    );
   return isAvailable ? heardAs : { kind: "Everything" };
-}
-
-function readingHeard(
-  analysis: Analysis,
-  eventIndex: number,
-  heardAs: HeardAs,
-): Reading | undefined {
-  if (heardAs.kind === "Everything") return undefined;
-  const readings = readingsAt(analysis, eventIndex);
-  return heardAs.kind === "BestSupported"
-    ? readings[0]
-    : readings.find(({ root }) => root?.hypothesis.id === heardAs.rootId);
 }
 
 function plain(heardAs: HeardAs, shown: HeardAs): Choice {

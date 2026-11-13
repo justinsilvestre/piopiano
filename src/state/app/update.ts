@@ -56,6 +56,7 @@ import * as ExerciseSamples from "#state/page/exerciseSamples.ts";
 import { isExerciseSamplesAction } from "#state/page/exerciseSamplesActions.ts";
 import * as HarmonicAnalysis from "#state/page/harmonicAnalysis.ts";
 import { isHarmonicAnalysisAction } from "#state/page/harmonicAnalysisActions.ts";
+import * as HarmonicAnalysisScore from "#state/page/harmonicAnalysisScore.ts";
 import * as Home from "#state/page/home.ts";
 import { isHomeAction } from "#state/page/homeActions.ts";
 import * as Library from "#state/page/library.ts";
@@ -316,7 +317,7 @@ function updatePage(action: AppAction, model: AppState): Next {
   }
   if (isHarmonicAnalysisAction(action)) {
     const [harmonicAnalysis, effects] = HarmonicAnalysis.update(
-      session.data.settings.soundOutput,
+      session,
       action,
       model.harmonicAnalysis,
     );
@@ -795,6 +796,33 @@ function enterRoute(route: Route.Route, model: AppState): Next {
       return model.isDev
         ? updated({ ...model, route }, SoundEffect.stopPlayback())
         : updated({ ...model, route: { kind: "NotFoundRoute" } });
+
+    case "HarmonicAnalysisRoute": {
+      if (route.pieceId === undefined)
+        return updated(
+          {
+            ...model,
+            route,
+            harmonicAnalysis: HarmonicAnalysis.showingExample(
+              model.harmonicAnalysis,
+            ),
+          },
+          SoundEffect.stopPlayback(),
+        );
+      if (!ready) break;
+      const piece = Session.findPiece(route.pieceId, model.session);
+      if (piece === undefined)
+        return updated({ ...model, route: { kind: "NotFoundRoute" } });
+      const [harmonicAnalysis, effects] = HarmonicAnalysisScore.opened(
+        piece,
+        model.harmonicAnalysis,
+      );
+      return updated(
+        { ...model, route, harmonicAnalysis },
+        SoundEffect.stopPlayback(),
+        ...effects,
+      );
+    }
 
     default:
       break;
@@ -1276,6 +1304,11 @@ function handleEvent(event: OutsideEvent, model: AppState): Next {
               musicXml,
               model.exerciseSamples,
             ),
+            harmonicAnalysis: HarmonicAnalysisScore.onExcerptBuilt(
+              requestId,
+              musicXml,
+              model.harmonicAnalysis,
+            ),
           },
         ),
       );
@@ -1291,6 +1324,10 @@ function handleEvent(event: OutsideEvent, model: AppState): Next {
           exerciseSamples: ExerciseSamples.onExcerptFailed(
             requestId,
             model.exerciseSamples,
+          ),
+          harmonicAnalysis: HarmonicAnalysisScore.onExcerptFailed(
+            requestId,
+            model.harmonicAnalysis,
           ),
         },
       );
@@ -1309,10 +1346,22 @@ function handleEvent(event: OutsideEvent, model: AppState): Next {
       return importBundle(event.text, model);
 
     case ActionType.SCORE_EXTRACTED:
-      return scoreExtracted(event.pieceId, event.measures, event.steps, model);
+      return andThen(
+        (queued) =>
+          scoreExtracted(event.pieceId, event.measures, event.steps, queued),
+        analyseHarmony(event.pieceId, event, model),
+      );
 
     case ActionType.SCORE_EXTRACT_FAILED: {
       const { pieceId } = event;
+      const told = {
+        ...model,
+        harmonicAnalysis: HarmonicAnalysisScore.onScoreExtractFailed(
+          pieceId,
+          model.harmonicAnalysis,
+        ),
+      };
+      if (Session.isAnalysed(model.session, pieceId)) return updated(told);
       // A piece whose steps cannot be read counts as analysed, with no candidates, until the next launch.
       return updated(
         updateSession(
@@ -1321,7 +1370,7 @@ function handleEvent(event: OutsideEvent, model: AppState): Next {
               PieceIndex.withoutExcerpts(pieceId, PieceIndex.version),
               session,
             ),
-          model,
+          told,
         ),
       );
     }
@@ -1615,6 +1664,8 @@ function scoreExtracted(
 ): Next {
   if (Session.findPiece(pieceId, model.session) === undefined)
     return updated(model);
+  // The harmonic analysis page also reads the notes of pieces whose sight-reading analysis is already done.
+  if (Session.isAnalysed(model.session, pieceId)) return updated(model);
   const queued = {
     ...model,
     analysing: [
@@ -1627,6 +1678,21 @@ function scoreExtracted(
   return model.analysing.length === 0
     ? updated(queued, nextAnalysisTurn())
     : updated(queued);
+}
+
+/** Hands a piece's notes to the harmonic analysis page, which takes them if it is waiting for that piece. */
+function analyseHarmony(
+  pieceId: string,
+  score: ScoreEffect.ExtractedScore,
+  model: AppState,
+): Next {
+  const [harmonicAnalysis, effects] = HarmonicAnalysisScore.onScoreExtracted(
+    model.session,
+    pieceId,
+    score,
+    model.harmonicAnalysis,
+  );
+  return updated({ ...model, harmonicAnalysis }, ...effects);
 }
 
 /** Waits for the browser to handle other events, then continues the analysis at the front of the queue. */

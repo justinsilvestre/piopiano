@@ -1,4 +1,4 @@
-/** Short ways to write out an analysis by hand, for a passage in 4/4 that starts at measure 1. */
+/** Short ways to write out an analysis by hand, for music in 4/4 that starts at measure 1. */
 import type {
   Evidence,
   MusicalEvent,
@@ -6,6 +6,7 @@ import type {
   RevisionKind,
   Span,
 } from "#state/harmonicAnalysis/analysis.ts";
+import type { TimedMeasure } from "#state/harmonicAnalysis/position.ts";
 import type { Rule } from "#state/harmonicAnalysis/rule.ts";
 
 /** The time of a beat of a measure, in whole notes from the start. Beat 2.5 is halfway between beats 2 and 3. */
@@ -86,3 +87,14 @@ export const proposed = (
   hypothesisId: string,
   ...evidence: readonly Evidence[]
 ) => revised("Emergence", hypothesisId, ...evidence);
+
+/** The measures of music in 4/4 with no pickup, numbered from 1. */
+export function commonTimeMeasures(count: number): readonly TimedMeasure[] {
+  return Array.from({ length: count }, (_, index) => ({
+    number: index + 1,
+    start: index,
+    length: 1,
+    beatLength: 0.25,
+    countedFrom: 0,
+  }));
+}

@@ -223,6 +223,7 @@ function startNext(session: Session, model: Model): PageUpdate<Model, never> {
         lastMeasure: slot.lastMeasure,
         adaptations: slot.adaptations,
         tempoBpm: slot.tempoBpm,
+        layout: "OnItsOwn",
       }),
     ],
   );

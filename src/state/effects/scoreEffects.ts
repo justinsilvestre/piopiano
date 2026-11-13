@@ -25,15 +25,20 @@ export type ExtractedScore = Readonly<{
 }>;
 
 /**
- * The measures at the given written positions, counted from 0 and inclusive, with the adaptations applied
- * and the given tempo, in quarter notes per minute, written as its only tempo.
+ * The measures at the given written positions, counted from 0 and inclusive, with the adaptations applied.
+ * `OnItsOwn` writes them as a short piece: numbered from 1, with the given tempo, in quarter notes per minute, as its only tempo,
+ * and a final barline. `InPlace` leaves them as part of their piece: with their own numbers, tempo marks, and last barline,
+ * and with every measure asked for, so that a measure's position in the excerpt tells its position in the piece.
  */
 export type ExcerptRequest = Readonly<{
   firstMeasure: number;
   lastMeasure: number;
   adaptations: readonly Adaptation[];
   tempoBpm: number;
+  layout: ExcerptLayout;
 }>;
+
+export type ExcerptLayout = "OnItsOwn" | "InPlace";
 
 export type ScoreEffect =
   | Readonly<{ type: "extractScore"; pieceId: string; score: ScoreSource }>

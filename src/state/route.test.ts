@@ -242,10 +242,16 @@ describe("Route", () => {
       });
     });
 
-    it("leads back to the harmonic analysis", () => {
-      expect(roundTrip({ kind: "HarmonicAnalysisRoute" })).toEqual({
-        kind: "HarmonicAnalysisRoute",
-      });
+    it("leads back to the harmonic analysis example", () => {
+      expect(
+        roundTrip({ kind: "HarmonicAnalysisRoute", pieceId: undefined }),
+      ).toEqual({ kind: "HarmonicAnalysisRoute", pieceId: undefined });
+    });
+
+    it("leads back to the harmonic analysis of a piece", () => {
+      expect(
+        roundTrip({ kind: "HarmonicAnalysisRoute", pieceId: "abc" }),
+      ).toEqual({ kind: "HarmonicAnalysisRoute", pieceId: "abc" });
     });
 
     it("leads back to a piece", () => {

@@ -24,6 +24,7 @@ function excerptOf(
     lastMeasure,
     adaptations,
     tempoBpm: 72,
+    layout: "OnItsOwn",
   });
   return new DOMParser().parseFromString(xml, "application/xml")
     .documentElement;
@@ -86,6 +87,7 @@ describe("buildExcerpt", () => {
         lastMeasure: 0,
         adaptations: [],
         tempoBpm: 72,
+        layout: "OnItsOwn",
       });
       expect(xml).not.toContain("Violin");
     });
@@ -97,6 +99,7 @@ describe("buildExcerpt", () => {
           lastMeasure: 3,
           adaptations: [],
           tempoBpm: 72,
+          layout: "OnItsOwn",
         }),
       ).toThrow(RangeError);
     });
@@ -148,6 +151,7 @@ describe("buildExcerpt", () => {
         lastMeasure: 0,
         adaptations: [],
         tempoBpm: 72,
+        layout: "OnItsOwn",
       });
       expect(xml).toContain('<sound tempo="72"/>');
     });
@@ -161,6 +165,7 @@ describe("buildExcerpt", () => {
         lastMeasure: 0,
         adaptations: [],
         tempoBpm: 72,
+        layout: "OnItsOwn",
       });
       expect(xml).not.toContain('symbol="cut"');
     });
@@ -188,7 +193,13 @@ describe("buildExcerpt", () => {
           "<part-name>Piano</part-name>",
           "<part-name>Piano</part-name><part-abbreviation>Pno.</part-abbreviation>",
         ),
-        { firstMeasure: 0, lastMeasure: 0, adaptations: [], tempoBpm: 72 },
+        {
+          firstMeasure: 0,
+          lastMeasure: 0,
+          adaptations: [],
+          tempoBpm: 72,
+          layout: "OnItsOwn",
+        },
       );
       const root = new DOMParser().parseFromString(
         xml,
@@ -242,6 +253,53 @@ describe("buildExcerpt", () => {
       expect(
         root.querySelector("measure:first-of-type > attributes > key > fifths")
           ?.textContent,
+      ).toBe("1");
+    });
+  });
+
+  describe("when the excerpt is laid out in place", () => {
+    const inPlace = (
+      firstMeasure: number,
+      lastMeasure: number,
+      adaptations: Adaptation[] = [],
+    ) =>
+      new DOMParser().parseFromString(
+        buildExcerpt(fixture("pickup-in-g"), {
+          firstMeasure,
+          lastMeasure,
+          adaptations,
+          tempoBpm: 72,
+          layout: "InPlace",
+        }),
+        "application/xml",
+      ).documentElement;
+    const numbers = (root: Element) =>
+      [...root.querySelectorAll("part > measure")].map((measure) =>
+        measure.getAttribute("number"),
+      );
+
+    it("keeps the numbers the measures have in the piece", () => {
+      expect(numbers(inPlace(2, 3))).toEqual(["2", "3"]);
+    });
+
+    it("keeps a pickup that holds only rests, so that every measure asked for is there", () => {
+      const leftHand: Adaptation[] = [{ kind: "OneHand", value: "LeftHand" }];
+      expect(numbers(inPlace(0, 2, leftHand))).toEqual(["0", "1", "2"]);
+    });
+
+    it("writes no tempo of its own", () => {
+      expect(inPlace(1, 2).querySelector('sound[tempo="72"]')).toBeNull();
+    });
+
+    it("ends with the barline its last measure has in the piece", () => {
+      expect(inPlace(1, 2).querySelector("barline")).toBeNull();
+    });
+
+    it("still states the key in effect at its start", () => {
+      expect(
+        inPlace(2, 3).querySelector(
+          "measure:first-of-type > attributes > key > fifths",
+        )?.textContent,
       ).toBe("1");
     });
   });
@@ -462,6 +520,7 @@ describe("buildExcerpt", () => {
         lastMeasure: 1,
         adaptations: [],
         tempoBpm: 72,
+        layout: "OnItsOwn",
       });
       const osmd = new OpenSheetMusicDisplay(document.createElement("div"), {
         autoResize: false,
@@ -484,6 +543,7 @@ describe("buildExcerpt", () => {
           { kind: "OrnamentsRemoved" },
         ],
         tempoBpm: 72,
+        layout: "OnItsOwn",
       });
       const osmd = new OpenSheetMusicDisplay(document.createElement("div"), {
         autoResize: false,
@@ -498,6 +558,7 @@ describe("buildExcerpt", () => {
         lastMeasure: 0,
         adaptations: [],
         tempoBpm: 72,
+        layout: "OnItsOwn",
       });
       const osmd = new OpenSheetMusicDisplay(document.createElement("div"), {
         autoResize: false,
@@ -512,6 +573,7 @@ describe("buildExcerpt", () => {
         lastMeasure: 5,
         adaptations: [],
         tempoBpm: 72,
+        layout: "OnItsOwn",
       });
       const osmd = new OpenSheetMusicDisplay(document.createElement("div"), {
         autoResize: false,
@@ -526,6 +588,7 @@ describe("buildExcerpt", () => {
         lastMeasure: 2,
         adaptations: [{ kind: "OneHand", value: "RightHand" }],
         tempoBpm: 72,
+        layout: "OnItsOwn",
       });
       const osmd = new OpenSheetMusicDisplay(document.createElement("div"), {
         autoResize: false,

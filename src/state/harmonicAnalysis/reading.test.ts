@@ -4,8 +4,9 @@ import type {
   Hypothesis,
   Revision,
 } from "#state/harmonicAnalysis/analysis.ts";
+import { commonTimeMeasures } from "#state/harmonicAnalysis/authoring.ts";
 import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina.ts";
-import { readingsAt } from "#state/harmonicAnalysis/reading.ts";
+import { membersOf, readingsAt } from "#state/harmonicAnalysis/reading.ts";
 
 const proposed = (hypothesisId: string, weight: number): Revision => ({
   hypothesisId,
@@ -25,13 +26,7 @@ function analysisOf(
   supports: Readonly<Record<string, number>>,
 ): Analysis {
   return {
-    title: "",
-    composer: "",
-    excerpt: "",
-    musicXml: "",
-    firstMeasureNumber: 1,
-    measureLength: 1,
-    beatLength: 0.25,
+    measures: commonTimeMeasures(4),
     length: 1,
     events: [
       {
@@ -46,8 +41,21 @@ function analysisOf(
   };
 }
 
+/** The root of each reading, the best-supported first, which has none. */
+function roots(analysis: Analysis, eventIndex = 0) {
+  return [
+    undefined,
+    ...readingsAt(analysis, eventIndex).alternatives.map(
+      ({ root }) => root.hypothesis.id,
+    ),
+  ];
+}
+
+/** The hypotheses of each reading, the best-supported first. */
 const members = (analysis: Analysis) =>
-  readingsAt(analysis, 0).map((reading) => [...reading.memberIds].sort());
+  roots(analysis).map((rootId) =>
+    [...(membersOf(readingsAt(analysis, 0), rootId) ?? [])].sort(),
+  );
 
 describe("readingsAt", () => {
   it("gives one reading with everything in it when nothing competes", () => {
@@ -91,7 +99,7 @@ describe("readingsAt", () => {
       ],
       { "c-major": 0.3, "g-major": 0.6, dominant: 0.5 },
     );
-    expect(readingsAt(analysis, 0)[1]?.root?.hypothesis.id).toBe("c-major");
+    expect(roots(analysis)[1]).toBe("c-major");
   });
 
   it("leaves out a hypothesis that has been set aside", () => {
@@ -111,37 +119,59 @@ describe("readingsAt", () => {
       ],
       { a: 0.6, b: 0.2, c: 0.4 },
     );
-    expect(
-      readingsAt(analysis, 0).map((reading) => reading.root?.hypothesis.id),
-    ).toEqual([undefined, "c", "b"]);
+    expect(roots(analysis)).toEqual([undefined, "c", "b"]);
+  });
+});
+
+describe("readingsAt for hypotheses that have nothing to do with each other", () => {
+  const analysis = analysisOf(
+    [
+      hypothesis("c-major"),
+      hypothesis("g-major", { rivals: ["c-major"] }),
+      hypothesis("tonic", { dependsOn: ["g-major"] }),
+      hypothesis("phrase"),
+      hypothesis("period", { rivals: ["phrase"] }),
+    ],
+    { "c-major": 0.3, "g-major": 0.6, tonic: 0.4, phrase: 0.7, period: 0.2 },
+  );
+
+  it("changes only what is tied to an alternative's root", () => {
+    expect(members(analysis)[1]).toEqual(["c-major", "phrase"]);
+  });
+
+  it("says what an alternative takes up and leaves out of the best-supported reading", () => {
+    const [stayingInC] = readingsAt(analysis, 0).alternatives;
+    expect([stayingInC?.takenUp, stayingInC?.leftOut]).toEqual([
+      ["c-major"],
+      ["g-major", "tonic"],
+    ]);
+  });
+});
+
+describe("membersOf", () => {
+  it("gives nothing for a root that sets no reading apart", () => {
+    const analysis = analysisOf([hypothesis("a")], { a: 0.5 });
+    expect(membersOf(readingsAt(analysis, 0), "b")).toBeUndefined();
   });
 });
 
 describe("readingsAt for the Clementi analysis", () => {
-  const atTheEnd = readingsAt(
-    clementiSonatina,
-    clementiSonatina.events.length - 1,
-  );
-  const asMeasure7Begins = readingsAt(clementiSonatina, 37);
+  const lastEvent = clementiSonatina.events.length - 1;
+  const atTheEnd = readingsAt(clementiSonatina, lastEvent);
 
   it("ends with a best-supported reading that changes key to G major", () => {
-    expect(atTheEnd[0]?.memberIds.has("key-G")).toBe(true);
+    expect(atTheEnd.best.has("key-G")).toBe(true);
   });
 
   it("still offers C major to the end as another way of hearing the passage", () => {
-    expect(atTheEnd.map((reading) => reading.root?.hypothesis.id)).toContain(
-      "key-C-on",
-    );
+    expect(roots(clementiSonatina, lastEvent)).toContain("key-C-on");
   });
 
   it("gathers the numerals of C major into the reading that stays in C major", () => {
-    const stayingInC = atTheEnd.find(
-      (reading) => reading.root?.hypothesis.id === "key-C-on",
-    );
-    expect(stayingInC?.memberIds.has("numeral-V-8")).toBe(true);
+    expect(membersOf(atTheEnd, "key-C-on")?.has("numeral-V-8")).toBe(true);
   });
 
   it("keeps to C major in the best-supported reading as measure 7 begins", () => {
-    expect(asMeasure7Begins[0]?.memberIds.has("key-C-on")).toBe(true);
+    expect(readingsAt(clementiSonatina, 37).best.has("key-C-on")).toBe(true);
   });
 });

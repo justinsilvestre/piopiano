@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { analysis } from "#state/page/harmonicAnalysis.ts";
+import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSonatina.ts";
 import {
   changeGroups,
   changeLines,
+  chartRange,
   detailsOf,
   supportCurve,
 } from "#state/page/harmonicAnalysisDetails.ts";
@@ -101,5 +102,11 @@ describe("changeGroups", () => {
     expect(
       completedTriad?.followers.map((line) => line.change.hypothesis.id),
     ).toEqual(["key-C", "key-F", "numeral-I-1"]);
+  });
+});
+
+describe("chartRange", () => {
+  it("spans all of a short analysis", () => {
+    expect(chartRange(analysis, [], 3)).toEqual([0, analysis.events.length]);
   });
 });
