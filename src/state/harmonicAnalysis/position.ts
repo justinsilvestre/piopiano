@@ -1,0 +1,85 @@
+/** Names for times and spans of a passage, by measure and beat. Times are in whole notes from the start of the passage. */
+
+export type Meter = Readonly<{
+  firstMeasureNumber: number;
+  measureLength: number;
+  beatLength: number;
+}>;
+
+/** A time as "Measure 3, beat 2". */
+export function label(meter: Meter, time: number): string {
+  return `Measure ${measureOf(meter, time)}, beat ${beatText(beatOf(meter, time))}`;
+}
+
+/** The number of the measure a time falls in. */
+export function measureOf(meter: Meter, time: number): number {
+  return meter.firstMeasureNumber + Math.floor(time / meter.measureLength);
+}
+
+/** A span as the measures it covers, or as the beats it covers when it is not made of whole measures. */
+export function spanLabel(
+  meter: Meter,
+  span: Readonly<{ start: number; end: number }>,
+): string {
+  const firstMeasure = measureOf(meter, span.start);
+  const lastMeasure = measureOf(meter, span.end - TOLERANCE);
+  const startsOnBarline = isOnBarline(meter, span.start);
+  const endsOnBarline = isOnBarline(meter, span.end);
+  if (startsOnBarline && endsOnBarline)
+    return firstMeasure === lastMeasure
+      ? `Measure ${firstMeasure}`
+      : `Measures ${firstMeasure}–${lastMeasure}`;
+  if (firstMeasure === lastMeasure)
+    return `Measure ${firstMeasure}, ${beatsText(meter, span)}`;
+  const from = startsOnBarline
+    ? `Measure ${firstMeasure}`
+    : label(meter, span.start);
+  const to = endsOnBarline
+    ? `measure ${lastMeasure}`
+    : `measure ${lastMeasure}, beat ${beatText(Math.floor(beatOf(meter, span.end - TOLERANCE)))}`;
+  return `${from} to ${to}`;
+}
+
+/** The measures a span touches, in the short form used where room is tight: "m. 7" or "mm. 6–8". */
+export function measuresLabel(
+  meter: Meter,
+  span: Readonly<{ start: number; end: number }>,
+): string {
+  const first = measureOf(meter, span.start);
+  const last = measureOf(meter, span.end - TOLERANCE);
+  return first === last ? `m. ${first}` : `mm. ${first}–${last}`;
+}
+
+/** Times are multiples of small note values, so anything closer than this is the same time. */
+const TOLERANCE = 1 / 1024;
+
+function beatsText(
+  meter: Meter,
+  span: Readonly<{ start: number; end: number }>,
+): string {
+  const first = beatOf(meter, span.start);
+  const last = Math.floor(beatOf(meter, span.end - TOLERANCE));
+  return last > Math.floor(first)
+    ? `beats ${beatText(first)}–${beatText(last)}`
+    : `beat ${beatText(first)}`;
+}
+
+/** The beat a time falls on, counted from 1, with a fraction for a time between beats. */
+function beatOf(meter: Meter, time: number): number {
+  const intoMeasure =
+    time - Math.floor(time / meter.measureLength) * meter.measureLength;
+  return 1 + intoMeasure / meter.beatLength;
+}
+
+function isOnBarline(meter: Meter, time: number): boolean {
+  return Math.abs(beatOf(meter, time) - 1) < TOLERANCE;
+}
+
+function beatText(beat: number): string {
+  const whole = Math.floor(beat + TOLERANCE);
+  const fraction = beat - whole;
+  if (fraction < TOLERANCE) return String(whole);
+  return Math.abs(fraction - 0.5) < TOLERANCE
+    ? `${whole}½`
+    : beat.toFixed(2).replace(/0+$/, "");
+}

@@ -21,6 +21,7 @@ export type Route =
   | { kind: "ScalesExerciseRoute"; value: ScalesRequest }
   | { kind: "ScaleItemRoute"; value: string }
   | { kind: "ScalesSamplesRoute" }
+  | { kind: "HarmonicAnalysisRoute" }
   | { kind: "NotFoundRoute" };
 
 /**
@@ -78,6 +79,8 @@ export function toPath(route: Route): string {
       return `/scales/item/${encodeURIComponent(route.value)}`;
     case "ScalesSamplesRoute":
       return "/dev/scales";
+    case "HarmonicAnalysisRoute":
+      return "/analysis";
     case "NotFoundRoute":
       return "/not-found";
   }
@@ -125,6 +128,8 @@ function oneSegmentRoute(first: string, params: Parameters): Route | undefined {
       return { kind: "SightReadingRoute" };
     case "scales":
       return { kind: "ScalesRoute" };
+    case "analysis":
+      return { kind: "HarmonicAnalysisRoute" };
     default:
       return undefined;
   }

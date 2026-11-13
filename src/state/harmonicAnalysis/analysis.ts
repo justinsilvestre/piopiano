@@ -1,0 +1,131 @@
+/**
+ * A harmonic analysis of a passage as it unfolds: what is heard at each musical event,
+ * and how each event revises the interpretations of everything heard so far.
+ * What was believed after any event is worked out from the revisions up to it, in `belief.ts`.
+ */
+import type { Rule } from "#state/harmonicAnalysis/rule.ts";
+
+export type Analysis = Readonly<{
+  title: string;
+  composer: string;
+  /** Which part of the piece the passage is, such as "Measures 1 to 8". */
+  excerpt: string;
+  musicXml: string;
+  firstMeasureNumber: number;
+  /** The length of a measure and of a beat, in whole notes. */
+  measureLength: number;
+  beatLength: number;
+  /** The length of the passage, in whole notes. */
+  length: number;
+  /** The events in the order they are heard. Event `n` is step `n` of the score. */
+  events: readonly MusicalEvent[];
+  hypotheses: readonly Hypothesis[];
+}>;
+
+/** A moment at which something new is heard, and what it changes. */
+export type MusicalEvent = Readonly<{
+  /** When the event is heard, in whole notes from the start of the passage. */
+  onset: number;
+  /** What is heard, described without interpreting it. */
+  heard: string;
+  revisions: readonly Revision[];
+}>;
+
+/**
+ * The kinds of interpretation, from the role of a single note to the shape of a phrase.
+ * `Function` is a harmony's role in a key, written as a Roman numeral.
+ */
+export type Layer =
+  | "Melody"
+  | "Harmony"
+  | "Function"
+  | "Key"
+  | "Cadence"
+  | "Phrase";
+
+export const layers: readonly Layer[] = [
+  "Melody",
+  "Harmony",
+  "Function",
+  "Key",
+  "Cadence",
+  "Phrase",
+];
+
+/** One way of hearing part of the passage. It is proposed by an `Emergence` revision and is no part of the analysis before that. */
+export type Hypothesis = Readonly<{
+  id: string;
+  layer: Layer;
+  /** A few characters to show on the timeline, such as a chord symbol or a Roman numeral. */
+  label: string;
+  /** The interpretation as a full sentence. */
+  claim: string;
+  /** The hypotheses this one takes for granted. */
+  dependsOn?: readonly string[];
+  /** The hypotheses that cannot hold together with this one. The relation holds in both directions, whichever side lists it. */
+  rivals?: readonly string[];
+  /** A hypothesis whose span this one always has, such as the harmony whose function it names. */
+  sharesSpanWith?: string;
+}>;
+
+/** A stretch of the passage, in whole notes from its start. A span with no end is still going on at the latest event heard. */
+export type Span = Readonly<{ start: number; end: number | undefined }>;
+
+/**
+ * How a revision changes a hypothesis. `Boundary` places the end of a span that was still going on.
+ * The other kinds are those of the specification this prototype follows.
+ */
+export type RevisionKind =
+  | "Emergence"
+  | "Strengthening"
+  | "Weakening"
+  | "Reclassification"
+  | "Resegmentation"
+  | "Recontextualization"
+  | "Recovery"
+  | "Boundary";
+
+/** A change to one hypothesis, made when an event is heard. */
+export type Revision = Readonly<{
+  hypothesisId: string;
+  kind: RevisionKind;
+  /** The hypothesis's span from now on, when the revision sets or changes it. */
+  span?: Span;
+  evidence: readonly Evidence[];
+}>;
+
+/** One reason for a revision. A hypothesis's support is the sum of the weights of all its evidence so far, kept between 0 and 1. */
+export type Evidence = Readonly<{
+  rule: Rule;
+  weight: number;
+  /** What the rule found in this passage. */
+  note: string;
+  /** The hypothesis whose own change this evidence follows from, when it is not found in the notes directly. */
+  via?: string;
+}>;
+
+export function hypothesisOf(
+  analysis: Analysis,
+  id: string,
+): Hypothesis | undefined {
+  return analysis.hypotheses.find((hypothesis) => hypothesis.id === id);
+}
+
+/** The ids of the hypotheses that cannot hold together with the given one. */
+export function rivalIdsOf(analysis: Analysis, id: string): readonly string[] {
+  const listed = hypothesisOf(analysis, id)?.rivals ?? [];
+  const listing = analysis.hypotheses
+    .filter((hypothesis) => hypothesis.rivals?.includes(id))
+    .map((hypothesis) => hypothesis.id);
+  return [...new Set([...listed, ...listing])];
+}
+
+/** The ids of the hypotheses that take the given one for granted. */
+export function dependentIdsOf(
+  analysis: Analysis,
+  id: string,
+): readonly string[] {
+  return analysis.hypotheses
+    .filter((hypothesis) => hypothesis.dependsOn?.includes(id))
+    .map((hypothesis) => hypothesis.id);
+}

@@ -191,6 +191,10 @@ describe("Route", () => {
     it("reads the scales samples", () => {
       expect(routeOf("/dev/scales")).toEqual({ kind: "ScalesSamplesRoute" });
     });
+
+    it("reads the harmonic analysis", () => {
+      expect(routeOf("/analysis")).toEqual({ kind: "HarmonicAnalysisRoute" });
+    });
   });
 
   describe("when building a path", () => {
@@ -235,6 +239,12 @@ describe("Route", () => {
     it("leads back to the scales samples", () => {
       expect(roundTrip({ kind: "ScalesSamplesRoute" })).toEqual({
         kind: "ScalesSamplesRoute",
+      });
+    });
+
+    it("leads back to the harmonic analysis", () => {
+      expect(roundTrip({ kind: "HarmonicAnalysisRoute" })).toEqual({
+        kind: "HarmonicAnalysisRoute",
       });
     });
 

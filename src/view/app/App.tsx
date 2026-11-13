@@ -18,6 +18,7 @@ import { AppHeader } from "#view/page/AppHeader.tsx";
 import { Collection } from "#view/page/Collection.tsx";
 import { ExerciseSamplesView } from "#view/page/ExerciseSamplesView.tsx";
 import { ExerciseView } from "#view/page/ExerciseView.tsx";
+import { HarmonicAnalysisView } from "#view/page/HarmonicAnalysisView.tsx";
 import { Home } from "#view/page/Home.tsx";
 import { Library } from "#view/page/Library.tsx";
 import { PieceView } from "#view/page/PieceView.tsx";
@@ -153,6 +154,8 @@ function Page({ model }: { model: AppState }) {
       return <NotFound />;
     case "ScalesSamplesRoute":
       return <ScalesSamplesView model={model.scalesSamples} />;
+    case "HarmonicAnalysisRoute":
+      return <HarmonicAnalysisView model={model.harmonicAnalysis} />;
     case "NotFoundRoute":
       return <NotFound />;
   }

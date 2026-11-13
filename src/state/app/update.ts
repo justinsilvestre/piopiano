@@ -54,6 +54,8 @@ import * as Exercise from "#state/page/exercise.ts";
 import { isExerciseAction } from "#state/page/exerciseActions.ts";
 import * as ExerciseSamples from "#state/page/exerciseSamples.ts";
 import { isExerciseSamplesAction } from "#state/page/exerciseSamplesActions.ts";
+import * as HarmonicAnalysis from "#state/page/harmonicAnalysis.ts";
+import { isHarmonicAnalysisAction } from "#state/page/harmonicAnalysisActions.ts";
 import * as Home from "#state/page/home.ts";
 import { isHomeAction } from "#state/page/homeActions.ts";
 import * as Library from "#state/page/library.ts";
@@ -311,6 +313,13 @@ function updatePage(action: AppAction, model: AppState): Next {
       requests,
       updated({ ...model, scales }, ...effects),
     );
+  }
+  if (isHarmonicAnalysisAction(action)) {
+    const [harmonicAnalysis, effects] = HarmonicAnalysis.update(
+      action,
+      model.harmonicAnalysis,
+    );
+    return updated({ ...model, harmonicAnalysis }, ...effects);
   }
   if (isScalesSamplesAction(action)) {
     const [scalesSamples, effects] = ScalesSamples.update(

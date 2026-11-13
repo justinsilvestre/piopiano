@@ -33,6 +33,8 @@ export function pageTitle(model: AppState): string {
       return "Exercise · piopiano";
     case "ExerciseSamplesRoute":
       return "Example exercises · piopiano";
+    case "HarmonicAnalysisRoute":
+      return "Harmonic analysis · piopiano";
     case "NotFoundRoute":
       return "piopiano";
   }

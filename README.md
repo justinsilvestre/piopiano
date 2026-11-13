@@ -38,6 +38,8 @@ Also in development only, `/dev/exercises` shows three example exercises for eac
 
 Likewise, `/dev/scales` shows every scale and arpeggio of a scales level with its score, kinds, speed, and the number of notes the score reader found.
 
+`/analysis` shows the harmonic analysis screen with one hand-written example, the opening of Clementi's Sonatina in C major. Nothing in the app links to it yet. The example is in `src/state/harmonicAnalysis/`, and no analysis is worked out from the notes.
+
 To try the assistant against a server that does not answer the browser's CORS requests, let the development server forward to it. Put the server's address in a `.env.local` file, which is not committed:
 
 ```bash

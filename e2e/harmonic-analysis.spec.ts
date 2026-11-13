@@ -1,0 +1,60 @@
+import { expect, type Page, test } from "./without-built-ins";
+
+/** Opens the analysis and waits until the readings of the first note are drawn under the score. */
+async function openAnalysis(page: Page) {
+  await page.goto("/analysis");
+  await expect(
+    page.getByRole("button", { name: /^Key: C major\./ }).first(),
+  ).toBeVisible();
+}
+
+test("the next note brings the readings it suggests under the score", async ({
+  page,
+}) => {
+  await openAnalysis(page);
+  await page.getByRole("button", { name: "Next →" }).click();
+  await expect(
+    page.getByRole("button", { name: /^Chords: C\./ }),
+  ).toBeVisible();
+});
+
+test("the right arrow key steps to the next note", async ({ page }) => {
+  await openAnalysis(page);
+  await page.keyboard.press("ArrowRight");
+  await expect(
+    page.getByText("Measure 1, beat 2", { exact: true }),
+  ).toBeVisible();
+});
+
+test("a note that changes nothing says so", async ({ page }) => {
+  await openAnalysis(page);
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(
+    page.getByText("Nothing. This note fits how the music is already heard."),
+  ).toBeVisible();
+});
+
+test("choosing a reading shows the readings it competes with", async ({
+  page,
+}) => {
+  await openAnalysis(page);
+  await page.getByRole("button", { name: "End", exact: true }).click();
+  await page
+    .getByRole("button", { name: /^Key: G major\. The music changes key/ })
+    .click();
+  await expect(
+    page.locator(".analysis-related", { hasText: "Competes with" }),
+  ).toContainText("C major");
+});
+
+test("choosing another way of hearing the passage fades the readings it leaves out", async ({
+  page,
+}) => {
+  await openAnalysis(page);
+  await page.getByRole("button", { name: "End", exact: true }).click();
+  await page.getByRole("button", { name: /^With Key C major/ }).click();
+  await expect(
+    page.getByRole("button", { name: /^Key: G major\. The music changes key/ }),
+  ).toHaveClass(/emphasis-aside/);
+});

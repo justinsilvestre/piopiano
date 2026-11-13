@@ -1,0 +1,143 @@
+import { actions } from "#state/app/appAction.ts";
+import type { Evidence } from "#state/harmonicAnalysis/analysis.ts";
+import * as Rule from "#state/harmonicAnalysis/rule.ts";
+import { kindName, layerName } from "#state/harmonicAnalysis/wording.ts";
+import { analysis, type Model } from "#state/page/harmonicAnalysis.ts";
+import {
+  type ChangeGroup,
+  type ChangeLine,
+  changeGroups,
+} from "#state/page/harmonicAnalysisDetails.ts";
+import { useAppDispatch } from "#view/app/hooks.ts";
+import { SupportMeter } from "#view/ui/SupportMeter.tsx";
+
+/** The revisions the current note made, each with the evidence for it. */
+export function HarmonicAnalysisChanges({ model }: { model: Model }) {
+  const groups = changeGroups(analysis, model.eventIndex);
+  return (
+    <section className="analysis-panel analysis-changes">
+      <h2>What this note changes</h2>
+      {groups.length === 0 ? (
+        <p className="analysis-empty">
+          Nothing. This note fits how the music is already heard.
+        </p>
+      ) : (
+        <ol className="analysis-change-list">
+          {groups.map((group) => (
+            <ChangeItem
+              key={`${group.line.change.hypothesis.id} ${group.line.change.revision.kind}`}
+              group={group}
+              chosenId={model.chosenId}
+            />
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+function ChangeItem({
+  group,
+  chosenId,
+}: {
+  group: ChangeGroup;
+  chosenId: string | undefined;
+}) {
+  const { hypothesis, revision } = group.line.change;
+  return (
+    <li className="analysis-change">
+      <ChangeHead line={group.line} chosenId={chosenId} />
+      {revision.kind !== "Boundary" && (
+        <p className="analysis-claim">{hypothesis.claim}</p>
+      )}
+      <EvidenceList evidence={revision.evidence} />
+      {group.followers.length > 0 && (
+        <div className="analysis-followers">
+          <h3>Following from this</h3>
+          <ul>
+            {group.followers.map((follower) => (
+              <li key={follower.change.hypothesis.id}>
+                <ChangeHead line={follower} chosenId={chosenId} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </li>
+  );
+}
+
+/** One revision on a line: its kind, the reading and where it lies, and its support before and after. Choosing it chooses the reading. */
+function ChangeHead({
+  line,
+  chosenId,
+}: {
+  line: ChangeLine;
+  chosenId: string | undefined;
+}) {
+  const dispatch = useAppDispatch();
+  const { hypothesis, revision, before, after } = line.change;
+  return (
+    <button
+      type="button"
+      className="analysis-change-head"
+      title={hypothesis.claim}
+      aria-pressed={hypothesis.id === chosenId}
+      onClick={() =>
+        dispatch(actions.harmonicAnalysisHypothesisChosen(hypothesis.id))
+      }
+    >
+      <span
+        className={`analysis-kind analysis-kind-${revision.kind.toLowerCase()}`}
+      >
+        {kindName(revision.kind)}
+      </span>
+      <span className="analysis-change-what">
+        <span className="analysis-change-layer">
+          {layerName(hypothesis.layer)}
+        </span>{" "}
+        <strong>{hypothesis.label}</strong>
+      </span>
+      <span className="analysis-change-place">
+        {line.place}
+        {line.looksBack && (
+          <span className="analysis-looks-back"> · looks back</span>
+        )}
+      </span>
+      <SupportMeter before={before} support={after} />
+    </button>
+  );
+}
+
+/** The reasons for a revision: the principle each comes from, what it found, and how much it counted. */
+export function EvidenceList({ evidence }: { evidence: readonly Evidence[] }) {
+  return (
+    <ul className="analysis-evidence">
+      {evidence.map((each) => (
+        <li key={each.note}>
+          <span className="analysis-evidence-note">
+            <span className="analysis-rule">{Rule.name(each.rule)}.</span>{" "}
+            {each.note}
+          </span>
+          {each.weight !== 0 && (
+            <span
+              className={
+                each.weight > 0
+                  ? "analysis-weight analysis-weight-up"
+                  : "analysis-weight analysis-weight-down"
+              }
+            >
+              {weightText(each.weight)}
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A weight in hundredths with its sign, such as "+20" or "−15". */
+function weightText(weight: number): string {
+  const points = Math.round(Math.abs(weight) * 100);
+  return `${weight > 0 ? "+" : "−"}${points}`;
+}
