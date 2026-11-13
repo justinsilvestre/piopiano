@@ -9,7 +9,7 @@ The product is described in [`docs/`](docs/): [foundation](docs/foundation.md), 
 - `src/state/` — the app's state and all its domain logic, as pure functions, with Redux actions and updates; unit tests sit beside each module.
 - `src/view/` — the React components that draw the state.
 - `src/core/` — general helpers on lists, maps, sets, JSON decoding, time, and random numbers.
-- `src/web/` — the entry point, the browser side of the app's effects, the bridges (MIDI, audio, storage, files, assistant), and the `<score-sheet>` custom element around OpenSheetMusicDisplay.
+- `src/web/` — the entry point, the browser side of the app's effects (MIDI, audio, storage, files, assistant, and more, in `src/web/effects/`), and the `<score-sheet>` custom element around OpenSheetMusicDisplay.
 - `e2e/` — Playwright end-to-end tests and score fixtures.
 - `scripts/` — the build script for the built-in pieces' analyses, and the code that runs parts of the app in Node.
 - `benchmarks/` — measurements of key finding and section suggestions against local reference scores.
@@ -32,7 +32,7 @@ npm run dev
 
 Serves on all interfaces, so another device on the LAN can open the app at `http://<your-ip>:5173`. MIDI access in the browser needs a secure context: `localhost` works directly; for another device use HTTPS or a browser flag that treats the LAN origin as secure.
 
-In development, a **Feedback** button in the bottom-left corner sends a note together with a log of recent MIDI and bridge activity to the dev server, which saves it as `docs/feedback-<time>.tmp.md`. This is meant for testing on a device without developer tools, such as a tablet.
+In development, a **Feedback** button in the bottom-left corner sends a note together with a log of recent MIDI activity and of the app's actions and effects to the dev server, which saves it as `docs/feedback-<time>.tmp.md`. This is meant for testing on a device without developer tools, such as a tablet.
 
 Also in development only, `/dev/exercises` shows three example exercises for each pattern of a level, picked from the exercise index, with each one's source, measures, tempo, adaptations, and patterns. The picks stay the same until **Shuffle** is pressed, so reloading the page after `npm run analyse:built-ins` shows comparable examples from the rebuilt index. In a production build the address shows "Not found".
 
