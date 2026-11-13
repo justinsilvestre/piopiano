@@ -13,6 +13,7 @@ import type { Session } from "#state/session.ts";
 import { percentOrDash } from "#state/ui/format.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { ScoreSheet } from "#view/app/ScoreSheet.tsx";
+import { InputCheck } from "#view/ui/InputCheck.tsx";
 
 /** Notation is drawn larger than in the score view, as on the sight-reading exercise screen. */
 const zoomPercent = 130;
@@ -132,7 +133,7 @@ function PhaseControls({ run }: { run: Run }) {
     case "Rendering":
       return <p className="loading">Preparing the exercise…</p>;
     case "Ready":
-      return <ReadyCard run={run} />;
+      return <ReadyCard run={run} heard={run.phase.heard} />;
     case "Playing":
       return (
         <p className="exercise-status" aria-live="polite">
@@ -144,8 +145,8 @@ function PhaseControls({ run }: { run: Run }) {
   }
 }
 
-/** What to play, without its notation, and the button that starts the count-in. */
-function ReadyCard({ run }: { run: Run }) {
+/** What to play, without its notation, the button that starts the count-in, and a check that the keyboard is heard. */
+function ReadyCard({ run, heard }: { run: Run; heard: number | undefined }) {
   const dispatch = useAppDispatch();
   return (
     <div className="pattern-card exercise-introduction">
@@ -161,13 +162,16 @@ function ReadyCard({ run }: { run: Run }) {
         Play it from memory, up and back down, in time with the click. A measure
         of clicks counts you in.
       </p>
-      <button
-        type="button"
-        className="button button-primary"
-        onClick={() => dispatch(actions.scalesExerciseStartPressed())}
-      >
-        Start
-      </button>
+      <div className="button-row">
+        <button
+          type="button"
+          className="button button-primary"
+          onClick={() => dispatch(actions.scalesExerciseStartPressed())}
+        >
+          Start
+        </button>
+        <InputCheck heard={heard} />
+      </div>
     </div>
   );
 }
@@ -339,9 +343,22 @@ function Score({
 
 /**
  * Going on, and outside a level check, playing it again or practicing it with its score.
- * A practice sitting offers one more run only after its last run.
+ * A practice sitting offers one more run only after its last run, and starts each further run's count-in straight away.
  */
 function ResultButtons({ model, run }: { model: Model; run: Run }) {
+  return (
+    <>
+      {model.request.kind === "Practice" ? (
+        <p className="exercise-next-hint">
+          The count-in begins as soon as you start the next run.
+        </p>
+      ) : null}
+      <ResultButtonRow model={model} run={run} />
+    </>
+  );
+}
+
+function ResultButtonRow({ model, run }: { model: Model; run: Run }) {
   const dispatch = useAppDispatch();
   const isLastRun = model.upcoming.length === 0;
   return (
@@ -364,7 +381,7 @@ function ResultButtons({ model, run }: { model: Model; run: Run }) {
                   dispatch(actions.scalesExerciseOnceMorePressed())
                 }
               >
-                Once more
+                Start one more run
               </button>
             ) : null
           ) : (
@@ -393,7 +410,9 @@ function ResultButtons({ model, run }: { model: Model; run: Run }) {
 
 function nextText(model: Model): string {
   if (model.upcoming.length > 0)
-    return model.request.kind === "Practice" ? "Next run" : "Next";
+    return model.request.kind === "Practice"
+      ? `Start run ${model.position + 1}`
+      : "Next";
   return model.request.kind === "LevelCheck" ? "See the result" : "Done";
 }
 

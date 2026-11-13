@@ -7,11 +7,19 @@ import {
 import type { Run } from "#state/page/scalesExerciseRun.ts";
 import * as ScalesExerciseRun from "#state/page/scalesExerciseRun.ts";
 
+const session = sessionWith(undefined);
+
 const rendering = ScalesExerciseRun.fresh(0, "Practice", cMajor);
 
-const ready = ScalesExerciseRun.loaded(steps, rendering);
+const ready = ScalesExerciseRun.loaded(session, steps, rendering)[0];
 
-const playing = ScalesExerciseRun.begin(sessionWith(undefined), ready)[0];
+const playing = ScalesExerciseRun.begin(session, ready)[0];
+
+const untimed = { kind: "Untimed" } as const;
+
+function heardOf(run: Run): number | undefined {
+  return run.phase.kind === "Ready" ? run.phase.heard : undefined;
+}
 
 const finished = ScalesExerciseRun.finish(now, playing)?.[0] ?? playing;
 
@@ -27,6 +35,20 @@ describe("Page.ScalesExerciseRun", () => {
 
     it("a rendered run is ready", () => {
       expect(ready.phase.kind).toBe("Ready");
+    });
+
+    it("a run to start once loaded plays as soon as its score is rendered", () => {
+      const starting = ScalesExerciseRun.startingOnceLoaded(rendering);
+      expect(
+        ScalesExerciseRun.loaded(session, steps, starting)[0].phase.kind,
+      ).toBe("Playing");
+    });
+
+    it("a run to start once loaded starts the count-in as soon as its score is rendered", () => {
+      const starting = ScalesExerciseRun.startingOnceLoaded(rendering);
+      expect(ScalesExerciseRun.loaded(session, steps, starting)[1]).not.toEqual(
+        [],
+      );
     });
 
     it("a ready run starts playing", () => {
@@ -58,6 +80,21 @@ describe("Page.ScalesExerciseRun", () => {
 
     it("a run played again keeps the score's steps", () => {
       expect(ScalesExerciseRun.again(finished).steps).toEqual(steps);
+    });
+  });
+
+  describe("strike", () => {
+    it("has heard nothing on a fresh ready run", () => {
+      expect(heardOf(ready)).toBeUndefined();
+    });
+
+    it("remembers the last key struck while ready", () => {
+      const struck = ScalesExerciseRun.strike(
+        untimed,
+        62,
+        ScalesExerciseRun.strike(untimed, 60, ready),
+      );
+      expect(heardOf(struck)).toBe(62);
     });
   });
 

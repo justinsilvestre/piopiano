@@ -26,6 +26,7 @@ import type { Request } from "#state/scales/request.ts";
 import * as Requirements from "#state/scales/requirements.ts";
 import * as Standing from "#state/scales/standing.ts";
 import type { Scales } from "#state/scales.ts";
+import type { Step } from "#state/score/step.ts";
 import type { Session } from "#state/session.ts";
 
 /**
@@ -147,9 +148,7 @@ export function update(
 ): Next {
   switch (action.type) {
     case ActionType.SCALES_EXERCISE_SCORE_LOADED:
-      return pageUpdated(
-        mapRun((run) => ScalesExerciseRun.loaded(action.steps, run), model),
-      );
+      return scoreLoaded(session, action.steps, model);
     case ActionType.SCALES_EXERCISE_SCORE_FAILED:
       return moveOn(session, {
         ...model,
@@ -174,7 +173,7 @@ export function update(
         [{ kind: "OpenItem", itemId: action.itemId }],
       );
     case ActionType.SCALES_EXERCISE_NEXT_PRESSED:
-      return moveOn(session, { ...model, notice: undefined });
+      return nextPressed(session, model);
     case ActionType.SCALES_EXERCISE_ONCE_MORE_PRESSED:
       return pageUpdated(onceMore(model));
     case ActionType.SCALES_EXERCISE_DONE_PRESSED:
@@ -186,6 +185,31 @@ export function update(
     default:
       return pageUpdated(model);
   }
+}
+
+function scoreLoaded(
+  session: Session,
+  steps: readonly Step[],
+  model: Model,
+): Next {
+  if (model.run === undefined) return pageUpdated(model);
+  const [run, effects] = ScalesExerciseRun.loaded(session, steps, model.run);
+  return pageUpdated({ ...model, run }, effects);
+}
+
+/** Goes on, and in a practice sitting counts the next run in as soon as its score is rendered, since its item is already known. */
+function nextPressed(session: Session, model: Model): Next {
+  const [moved, effects, requests] = moveOn(session, {
+    ...model,
+    notice: undefined,
+  });
+  return pageUpdated(
+    model.request.kind === "Practice"
+      ? mapRun(ScalesExerciseRun.startingOnceLoaded, moved)
+      : moved,
+    effects,
+    requests,
+  );
 }
 
 function startPressed(session: Session, model: Model): Next {
@@ -212,19 +236,22 @@ function moveOn(session: Session, model: Model): Next {
   return pageUpdated(model, [], [{ kind: "Finished" }]);
 }
 
-/** Adds a run of the item just played to the end of a practice sitting, and starts it. */
+/** Adds a run of the item just played to the end of a practice sitting, and counts it in as soon as its score is rendered. */
 function onceMore(model: Model): Model {
   if (
     model.request.kind === "Practice" &&
     model.upcoming.length === 0 &&
     model.run !== undefined
   )
-    return startNext({
-      ...model,
-      upcoming: [model.run.item],
-      total: model.total + 1,
-      notice: undefined,
-    });
+    return mapRun(
+      ScalesExerciseRun.startingOnceLoaded,
+      startNext({
+        ...model,
+        upcoming: [model.run.item],
+        total: model.total + 1,
+        notice: undefined,
+      }),
+    );
   return model;
 }
 

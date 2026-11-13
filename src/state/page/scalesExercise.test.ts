@@ -42,6 +42,14 @@ function playedWithRequests(
   return [ended, requests];
 }
 
+function loaded(model: Model): Model {
+  return press(actions.scalesExerciseScoreLoaded(steps), model);
+}
+
+function phaseKind(model: Model): string | undefined {
+  return model.run?.phase.kind;
+}
+
 function played(model: Model): Model {
   return playedWithRequests(model)[0];
 }
@@ -149,6 +157,13 @@ describe("Page.ScalesExercise", () => {
         expect(next(model)[0].position).toBe(2);
       });
 
+      it("waits for Start before the next item of a level check", () => {
+        const model = played(
+          ScalesExercise.forItems({ kind: "LevelCheck" }, 2, [cMajor, gMajor]),
+        );
+        expect(phaseKind(loaded(next(model)[0]))).toBe("Ready");
+      });
+
       it("leaves the screen after the last item", () => {
         const model = played(ScalesExercise.forItems(playItem, 2, [cMajor]));
         expect(requestKinds(next(model)[1])).toEqual(["Finished"]);
@@ -217,7 +232,35 @@ describe("Page.ScalesExercise", () => {
       expect(sittingAfter([]).run?.kind).toBe("Practice");
     });
 
+    it("waits for Start before the first run", () => {
+      expect(phaseKind(loaded(sittingAfter([])))).toBe("Ready");
+    });
+
+    describe("before the first run", () => {
+      it("shows the last key heard", () => {
+        const [heard] = ScalesExercise.onNoteOn(
+          session,
+          { kind: "Untimed" },
+          62,
+          loaded(sittingAfter([])),
+        );
+        expect(
+          heard.run?.phase.kind === "Ready" ? heard.run.phase.heard : undefined,
+        ).toBe(62);
+      });
+    });
+
     describe("when the next run is started", () => {
+      it("waits for its score before counting in", () => {
+        expect(phaseKind(next(played(sittingAfter([])))[0])).toBe("Rendering");
+      });
+
+      it("counts in as soon as its score is rendered", () => {
+        expect(phaseKind(loaded(next(played(sittingAfter([])))[0]))).toBe(
+          "Playing",
+        );
+      });
+
       it("plays the item again", () => {
         expect(next(played(sittingAfter([])))[0].run?.item).toEqual(cMajor);
       });
@@ -231,12 +274,21 @@ describe("Page.ScalesExercise", () => {
       });
     });
 
-    describe("when Once more is pressed after the last run", () => {
+    describe("when one more run is started after the last run", () => {
       it("adds a run", () => {
         const model = played(sittingAfter(playedWell));
         expect(
           press(actions.scalesExerciseOnceMorePressed(), model).total,
         ).toBe(2);
+      });
+
+      it("counts in as soon as its score is rendered", () => {
+        const model = played(sittingAfter(playedWell));
+        expect(
+          phaseKind(
+            loaded(press(actions.scalesExerciseOnceMorePressed(), model)),
+          ),
+        ).toBe("Playing");
       });
 
       it("starts the added run", () => {
@@ -254,7 +306,7 @@ describe("Page.ScalesExercise", () => {
       });
     });
 
-    it("ignores Once more before the last run", () => {
+    it("adds no run before the last run", () => {
       const model = played(sittingAfter([]));
       expect(press(actions.scalesExerciseOnceMorePressed(), model).total).toBe(
         3,

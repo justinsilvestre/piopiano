@@ -1199,7 +1199,8 @@ score-sheet {
 
 .exercise-notice,
 .exercise-status,
-.exercise-source {
+.exercise-source,
+.exercise-next-hint {
   margin: 0 0 8px;
   color: var(--color-muted);
 }
