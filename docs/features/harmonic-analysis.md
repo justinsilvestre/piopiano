@@ -1,21 +1,40 @@
 # Harmonic analysis
 
-The analysis screen shows how a passage can be heard as it unfolds: which notes belong to the chords and which decorate them, what the chords are and what part each plays in the key, where the key changes, and where phrases end. It goes through the music one note at a time. At each note it shows every **reading** considered so far, which is one way of hearing part of the passage, together with how well supported each reading is and what the new note changed.
+The analysis screen shows how a piece can be heard as it unfolds: which notes belong to the chords and which decorate them, what the chords are and what part each plays in the key, where the key changes, and where phrases end. It goes through the music one note at a time. At each note it shows every **reading** considered so far, which is one way of hearing part of the music, together with how well supported each reading is and what the new note changed.
 
-For now the screen shows one prepared example, the first eight measures of Clementi's Sonatina in C major, Op. 36 No. 1, at the address `/analysis`.
+A user can open the analysis of any piece in the library from the piece's page. The app cannot work out readings from a piece's notes yet, so for now a piece can only be stepped through and listened to. One example, written by hand, shows what readings look like: the first eight measures of Clementi's Sonatina in C major, Op. 36 No. 1, at the address `/analysis`.
 
-## Stepping through the music
+## Opening an analysis
 
 A user,
 
-- when they open the analysis,
-  - [x] sees the passage's notation on a single line, with the cursor on its first note.
+- when they choose Harmonic analysis on a piece's page,
+  - [x] sees the start of the piece's score, with the cursor on the first note.
+  - [x] sees a message saying that the app cannot work out readings from a piece's notes yet, with a link to the example.
+  - [ ] sees readings the app worked out from the piece's notes.
+- while the piece is loading,
+  - [x] sees "Reading the notes…".
+- when the piece cannot be loaded,
+  - [x] sees a message saying so.
+- when they choose Back to the piece,
+  - [x] goes back to the piece's page.
+
+## Stepping through the music
+
+The score of a long piece is shown about sixteen measures at a time.
+
+A user,
+
+- when they open an analysis,
+  - [x] sees the score on a single line, with the cursor on the first note.
+  - [x] sees a measure number above each measure.
   - [x] sees the music after the cursor dimmed, since it has not been heard yet.
   - [x] sees where the cursor is, as a measure and beat, with a plain description of what is heard there.
+  - [x] sees a dot under each note.
 - when they choose Next or Previous, or press the right or left arrow key,
   - [x] moves the cursor one note forward or back.
 - when they choose Start or End,
-  - [x] moves the cursor to the first or the last note.
+  - [x] moves the cursor to the first or the last note of the piece.
 - when they choose the dot under a note,
   - [x] moves the cursor to that note.
 - when they choose a measure of the score,
@@ -24,10 +43,15 @@ A user,
   - [x] hears the notes that begin there.
 - when they turn off Play each note,
   - [x] moves the cursor without a sound.
-- when the passage is wider than the screen,
+- when the score is wider than the screen,
   - [x] sees it scroll sideways to keep the cursor in view.
-- when they open the analysis of a piece from their library,
-  - [ ] sees an analysis the app worked out from the piece's notes.
+- when the cursor gets within two measures of the first or last measure on screen, and the piece has more measures on that side,
+  - [x] sees the score change to the measures around the cursor, with the cursor still on the same note.
+  - [x] sees the score dimmed while the new measures load.
+- when the piece has repeats,
+  - [x] goes through each measure once, in the order it is printed.
+- when the piece starts with a pickup,
+  - [x] sees the pickup's notes counted as the last beats of a measure, as in "The pickup, beat 4".
 
 ## Readings under the score
 
@@ -40,12 +64,14 @@ A user,
   - [x] sees readings that compete for the same music stacked, with the best supported on top.
   - [x] sees a reading that has lost nearly all its support struck through rather than removed.
   - [x] sees a larger dot under a note that changed more readings.
+- when a reading starts before the first measure on screen, or continues past the last one,
+  - [x] sees its bar cut off square at that side.
 - when the note under the cursor changed a reading,
   - [x] sees that reading's bar outlined, in a color that tells whether it is new, stronger, weaker, or heard differently.
 
 ## Choosing which readings to highlight
 
-The same notes can often be heard more than one way: a phrase might be in C major, or it might already have moved to G major. The user can highlight only the readings with the most support, or swap in a less likely reading to see how the rest of the passage would be heard with it.
+The same notes can often be heard more than one way: a phrase might be in C major, or it might already have moved to G major. The user can highlight only the readings with the most support, or swap in a less likely reading to see how the rest of the music would be heard with it.
 
 A user,
 
@@ -103,7 +129,7 @@ A user,
   - [x] sees the reading as a full sentence, where it lies, and how well supported it is.
   - [x] sees the readings it rests on, the readings that rest on it, and the readings it competes with, each with its support.
   - [x] sees those readings marked under the score, and the unrelated ones faded.
-  - [x] sees every change to the reading so far, each with its reasons, and a chart of its support over the passage up to the cursor.
+  - [x] sees every change to the reading so far, each with its reasons, and a chart of its support up to the cursor.
 - when they choose a note in the reading's history,
   - [x] moves the cursor to that note.
 - when they move the cursor to a note before the reading came up,
