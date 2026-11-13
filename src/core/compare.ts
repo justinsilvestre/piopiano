@@ -1,7 +1,7 @@
-/** A value Elm can compare and sort: a number, a string, or a tuple or list of such values. */
+/** A value that can be compared and sorted: a number, a string, or a tuple or list of such values. */
 export type Comparable = number | string | readonly Comparable[];
 
-/** Orders two comparable values as Elm's `compare` does: numbers and strings naturally, tuples and lists element by element. */
+/** Orders two comparable values: numbers and strings naturally, tuples and lists element by element. */
 export function compare(a: Comparable, b: Comparable): -1 | 0 | 1 {
   if (Array.isArray(a) && Array.isArray(b)) return compareLists(a, b);
   if (a < b) return -1;
@@ -18,7 +18,7 @@ function compareLists(a: readonly Comparable[], b: readonly Comparable[]) {
   return compare(a.length, b.length);
 }
 
-/** Sorts by a comparable key, keeping the original order of equal keys, like Elm's `List.sortBy`. */
+/** Sorts by a comparable key, keeping the original order of equal keys. */
 export function sortBy<T>(
   key: (item: T) => Comparable,
   items: readonly T[],
@@ -29,7 +29,7 @@ export function sortBy<T>(
     .map(([, item]) => item);
 }
 
-/** Sorts comparable values in ascending order, like Elm's `List.sort`. */
+/** Sorts comparable values in ascending order. */
 export function sort<T extends Comparable>(items: readonly T[]): T[] {
   return [...items].sort(compare);
 }

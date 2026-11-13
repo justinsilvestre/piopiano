@@ -1,7 +1,6 @@
 /**
- * List functions with the same results as their counterparts in Elm's `List` and `List.Extra`,
- * for the ones that JavaScript's arrays lack or that behave differently there.
- * Wherever Elm compares items for equality, these compare them structurally.
+ * List functions that JavaScript's arrays lack or that behave differently there.
+ * Wherever items are compared for equality, they are compared structurally.
  */
 import { type Comparable, compare } from "#core/compare.ts";
 import { equals } from "#core/equals.ts";
@@ -10,7 +9,7 @@ export function last<T>(items: readonly T[]): T | undefined {
   return items[items.length - 1];
 }
 
-/** The first result that is not `undefined`, like `List.Extra.findMap`. */
+/** The first result that is not `undefined`. */
 export function findMap<T, U>(
   find: (item: T) => U | undefined,
   items: readonly T[],
@@ -66,7 +65,7 @@ export function allDifferent<T>(items: readonly T[]): boolean {
 
 /**
  * Groups runs of neighbouring items, each item joining the group while `isSameGroup(previous, item)` holds.
- * Each group is its first item and the rest, as in `List.Extra.groupWhile`.
+ * Each group is its first item and the rest.
  */
 export function groupWhile<T>(
   isSameGroup: (previous: T, item: T) => boolean,
@@ -84,12 +83,12 @@ export function groupWhile<T>(
   return groups;
 }
 
-/** Groups runs of structurally equal neighbouring items, as in `List.Extra.group`. */
+/** Groups runs of structurally equal neighbouring items. */
 export function group<T>(items: readonly T[]): [T, T[]][] {
   return groupWhile(equals, items);
 }
 
-/** Splits items into groups of `size`, the last one possibly shorter, as in `List.Extra.greedyGroupsOf`. */
+/** Splits items into groups of `size`, the last one possibly shorter. */
 export function greedyGroupsOf<T>(size: number, items: readonly T[]): T[][] {
   const groups: T[][] = [];
   for (let start = 0; start < items.length; start += size)
@@ -97,7 +96,7 @@ export function greedyGroupsOf<T>(size: number, items: readonly T[]): T[][] {
   return groups;
 }
 
-/** The first item with the smallest key, as in `List.Extra.minimumBy`. */
+/** The first item with the smallest key. */
 export function minimumBy<T>(
   key: (item: T) => Comparable,
   items: readonly T[],
@@ -105,7 +104,7 @@ export function minimumBy<T>(
   return extremeBy(key, items, -1);
 }
 
-/** The first item with the largest key, as in `List.Extra.maximumBy`. */
+/** The first item with the largest key. */
 export function maximumBy<T>(
   key: (item: T) => Comparable,
   items: readonly T[],
@@ -158,7 +157,7 @@ export function zip<A, B>(as: readonly A[], bs: readonly B[]): [A, B][] {
   return map2((a, b) => [a, b], as, bs);
 }
 
-/** The first items while `keep` holds, as in `List.Extra.takeWhile`. */
+/** The first items while `keep` holds. */
 export function takeWhile<T>(
   keep: (item: T) => boolean,
   items: readonly T[],
@@ -167,7 +166,7 @@ export function takeWhile<T>(
   return end === -1 ? [...items] : items.slice(0, end);
 }
 
-/** The items after the first ones for which `drop` holds, as in `List.Extra.dropWhile`. */
+/** The items after the first ones for which `drop` holds. */
 export function dropWhile<T>(
   drop: (item: T) => boolean,
   items: readonly T[],
@@ -176,7 +175,7 @@ export function dropWhile<T>(
   return start === -1 ? [] : items.slice(start);
 }
 
-/** The items before the last ones for which `drop` holds, as in `List.Extra.dropWhileRight`. */
+/** The items before the last ones for which `drop` holds. */
 export function dropWhileRight<T>(
   drop: (item: T) => boolean,
   items: readonly T[],
@@ -186,7 +185,7 @@ export function dropWhileRight<T>(
   return items.slice(0, end);
 }
 
-/** Splits the items before the first one for which `isBreak` holds, as in `List.Extra.break`. */
+/** Splits the items before the first one for which `isBreak` holds. */
 export function breakAt<T>(
   isBreak: (item: T) => boolean,
   items: readonly T[],
@@ -208,7 +207,7 @@ export function partition<T>(
   return [kept, rest];
 }
 
-/** The successive results of a left fold, starting with the initial value, as in `List.Extra.scanl`. */
+/** The successive results of a left fold, starting with the initial value. */
 export function scanl<T, A>(
   step: (item: T, acc: A) => A,
   initial: A,
@@ -223,7 +222,7 @@ export function scanl<T, A>(
   return results;
 }
 
-/** Rows become columns; rows longer than the shortest one lose their extra items, as in `List.Extra.transpose`. */
+/** Rows become columns; rows longer than the shortest one lose their extra items. */
 export function transpose<T>(rows: readonly (readonly T[])[]): T[][] {
   const width = Math.min(...rows.map((row) => row.length));
   if (rows.length === 0) return [];
@@ -233,8 +232,7 @@ export function transpose<T>(rows: readonly (readonly T[])[]): T[][] {
 }
 
 /**
- * Gathers each item with the later items `isSame` pairs it with, keeping the order of first appearance,
- * as in `List.Extra.gatherWith`.
+ * Gathers each item with the later items `isSame` pairs it with, keeping the order of first appearance.
  */
 export function gatherWith<T>(
   isSame: (a: T, b: T) => boolean,

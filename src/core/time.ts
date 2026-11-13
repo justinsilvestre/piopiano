@@ -1,6 +1,6 @@
 /**
- * Times and calendar dates as Elm's `Time` module gives them. A time is milliseconds since the Unix epoch,
- * and a zone is a fixed offset from UTC, as `Time.here` gives it.
+ * Times and calendar dates. A time is milliseconds since the Unix epoch,
+ * and a zone is a fixed offset from UTC.
  */
 
 /** Milliseconds since 1 January 1970, UTC. */

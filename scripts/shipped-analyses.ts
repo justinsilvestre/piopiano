@@ -1,4 +1,4 @@
-/** A built-in piece's analysis as the Elm analysis worker answers it: its grade and its excerpts as the exercise index stores them. */
+/** A built-in piece's analysis as the analysis worker answers it: its grade and its excerpts as the exercise index stores them. */
 export type PieceIndex = {
   pieceId: string;
   analyserVersion: number;

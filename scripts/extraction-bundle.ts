@@ -70,7 +70,7 @@ export function hashCode(files: NamedText[]): string {
 /**
  * Starts threads that each read scores with the bundle, under a jsdom window of their own.
  * Each request `{ file }` is answered with the score's steps and measures as JSON text.
- * By default it uses half the processor's cores, up to four, since the Elm workers run alongside it and more
+ * By default it uses half the processor's cores, up to four, since other workers run alongside it and more
  * threads have not yet been shown to read scores faster.
  */
 export function startExtractionThreads(

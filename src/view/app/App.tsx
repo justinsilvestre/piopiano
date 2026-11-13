@@ -30,7 +30,7 @@ import { SightReadingView } from "#view/page/SightReadingView.tsx";
 
 /** The whole app: the notice, if any, and the page for the current route once the user's library has loaded. */
 export function App() {
-  // The whole view is drawn from the whole state, as Elm's was.
+  // The whole view is drawn from the whole state.
   const model = useAppSelector((state) => state, {
     devModeChecks: { identityFunctionCheck: "never" },
   });

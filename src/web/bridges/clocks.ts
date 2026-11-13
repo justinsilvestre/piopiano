@@ -33,7 +33,7 @@ export function readOutput(context: AudioContext): OutputReading {
   };
 }
 
-/** Converts a time on the `performance.now()` clock to whole milliseconds since the Unix epoch, as Elm's times are. */
+/** Converts a time on the `performance.now()` clock to whole milliseconds since the Unix epoch. */
 export function epochMs(performanceMs: number) {
   return Math.round(performance.timeOrigin + performanceMs);
 }

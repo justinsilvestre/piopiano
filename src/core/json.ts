@@ -1,4 +1,4 @@
-/** A value that can be written as JSON, as Elm's `Json.Encode.Value` is. */
+/** A value that can be written as JSON. */
 export type Json =
   | null
   | boolean

@@ -7,7 +7,7 @@ import type { Attempt, Mode } from "#state/progress/attempt.ts";
 import * as Score from "#state/progress/score.ts";
 
 /**
- * `scores` are the scores worth showing for runs over the whole piece with both hands, as `Progress.Score.shown` gives them.
+ * `scores` are the scores worth showing for runs over the whole piece with both hands, as `shown` in `#state/progress/score.ts` gives them.
  * `best` is the higher of the two modes' best scores over the whole piece.
  * `practiceMs` adds up the time of every attempt on any of the piece's sections.
  */

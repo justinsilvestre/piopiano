@@ -1,4 +1,4 @@
-/** The outcome of something that may fail, like Elm's `Result`. */
+/** The outcome of something that may fail. */
 export type Result<E, A> =
   | { readonly ok: true; readonly value: A }
   | { readonly ok: false; readonly error: E };

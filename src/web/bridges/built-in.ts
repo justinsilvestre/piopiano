@@ -8,7 +8,7 @@ type Fetch = (url: string) => Promise<Response>;
 
 /**
  * Lists the built-in pieces from their manifest, with their collections and the grades shipped for them,
- * and reads the built-in pieces' exercise index and a built-in piece's file when Elm asks for them.
+ * and reads the built-in pieces' exercise index and a built-in piece's file when the app asks for them.
  * Files are fetched one at a time and never kept, so that the built-in pieces are not all held in memory.
  */
 export function createBuiltInBridge(

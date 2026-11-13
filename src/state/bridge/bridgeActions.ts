@@ -81,14 +81,12 @@ export const bridgeActions = {
     ({ type: ActionType.BRIDGE_PLAYBACK_ENDED }) as const,
   bridgeScoresPicked: (scores: readonly PickedScore[]) =>
     ({ type: ActionType.BRIDGE_SCORES_PICKED, scores }) as const,
-  /** Takes the Elm constructor's record: `{ name, reason }`. */
   bridgeFileRejected: (rejection: Readonly<{ name: string; reason: string }>) =>
     ({ type: ActionType.BRIDGE_FILE_REJECTED, ...rejection }) as const,
   bridgeBundlePicked: (text: string) =>
     ({ type: ActionType.BRIDGE_BUNDLE_PICKED, text }) as const,
   bridgeDeclarationsRead: (pieceId: string, declared: Declared) =>
     ({ type: ActionType.BRIDGE_DECLARATIONS_READ, pieceId, declared }) as const,
-  /** Takes the Elm constructor's record: `{ pieceId, steps, measures }`. */
   bridgeScoreExtracted: (
     extracted: Readonly<{
       pieceId: string;

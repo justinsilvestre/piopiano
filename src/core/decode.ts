@@ -1,5 +1,5 @@
 /**
- * JSON decoders that work like Elm's `Json.Decode`: a decoder checks an untrusted value and either gives
+ * JSON decoders. A decoder checks an untrusted value and either gives
  * a typed value or explains what was wrong with it.
  */
 import { err, ok, type Result } from "#core/result.ts";
@@ -48,7 +48,7 @@ export const float: Decoder<number> = (value) =>
 export const bool: Decoder<boolean> = (value) =>
   typeof value === "boolean" ? ok(value) : expecting("a BOOL", value);
 
-/** Accepts any value as it is, like Elm's `Decode.value`. */
+/** Accepts any value as it is. */
 export const value: Decoder<unknown> = (input) => ok(input);
 
 /** Accepts `null` only, giving the fallback. */
@@ -77,7 +77,7 @@ export function list<T>(item: Decoder<T>): Decoder<T[]> {
   };
 }
 
-/** Decodes an object's values into a map from its keys, like Elm's `Decode.dict`. */
+/** Decodes an object's values into a map from its keys. */
 export function dict<T>(item: Decoder<T>): Decoder<Map<string, T>> {
   return map(
     (pairs: [string, T][]) => new Map<string, T>(pairs),
@@ -127,7 +127,7 @@ export function index<T>(position: number, item: Decoder<T>): Decoder<T> {
   };
 }
 
-/** Gives `undefined` instead of failing, like Elm's `Decode.maybe`. */
+/** Gives `undefined` instead of failing. */
 export function maybe<T>(item: Decoder<T>): Decoder<T | undefined> {
   return (input) => {
     const result = item(input);
@@ -135,12 +135,12 @@ export function maybe<T>(item: Decoder<T>): Decoder<T | undefined> {
   };
 }
 
-/** Gives `undefined` for `null`, like Elm's `Decode.nullable`. */
+/** Gives `undefined` for `null`. */
 export function nullable<T>(item: Decoder<T>): Decoder<T | undefined> {
   return (input) => (input === null ? ok(undefined) : item(input));
 }
 
-/** Tries each decoder in turn and gives the first success, like Elm's `Decode.oneOf`. */
+/** Tries each decoder in turn and gives the first success. */
 export function oneOf<T>(decoders: readonly Decoder<T>[]): Decoder<T> {
   return (input) => {
     const errors: string[] = [];
@@ -179,8 +179,7 @@ export function lazy<T>(build: () => Decoder<T>): Decoder<T> {
 }
 
 /**
- * Decodes one value with several decoders and gathers their results under the same keys,
- * standing in for Elm's `Decode.map2` to `Decode.map8` with a record constructor.
+ * Decodes one value with several decoders and gathers their results under the same keys.
  */
 export function combine<T extends Record<string, unknown>>(
   decoders: { readonly [K in keyof T]: Decoder<T[K]> },

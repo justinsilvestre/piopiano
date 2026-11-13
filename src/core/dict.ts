@@ -1,5 +1,5 @@
 /**
- * Functions on maps that behave like Elm's `Dict`: updates return a new map, and listing a map's contents
+ * Functions on maps where updates return a new map, and listing a map's contents
  * goes in ascending order of its keys, whatever order they were inserted in.
  * Keys are numbers or strings. A map with tuple keys uses a string key, such as `${a},${b}`, and sorts its entries itself.
  */
@@ -45,7 +45,7 @@ export function remove<K extends DictKey, V>(
   return next;
 }
 
-/** Changes, adds, or removes the value at a key, like Elm's `Dict.update`. */
+/** Changes, adds, or removes the value at a key. */
 export function update<K extends DictKey, V>(
   key: K,
   change: (value: V | undefined) => V | undefined,
@@ -93,7 +93,7 @@ export function foldr<K extends DictKey, V, A>(
   );
 }
 
-/** Combines two maps, preferring the first one's value where both have a key, like Elm's `Dict.union`. */
+/** Combines two maps, preferring the first one's value where both have a key. */
 export function union<K extends DictKey, V>(
   preferred: ReadonlyMap<K, V>,
   other: ReadonlyMap<K, V>,

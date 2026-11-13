@@ -5,7 +5,7 @@ import { type Subscription, subscriptionKey } from "#state/app/subscription.ts";
 
 /**
  * Keeps the app's listeners in step with its state: after every action, starts the listeners for subscriptions
- * that are new and stops those for subscriptions that are gone, as Elm's runtime does with `subscriptions`.
+ * that are new and stops those for subscriptions that are gone.
  */
 export function createSubscriptionsMiddleware<S>(
   effects: Effects,

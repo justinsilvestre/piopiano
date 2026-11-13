@@ -40,7 +40,7 @@ type Output = {
   allOff(): void;
 };
 
-/** Plays sounds and runs timed playback on the audio clock, reporting the cursor position to Elm. */
+/** Plays sounds and runs timed playback on the audio clock, reporting the cursor position to the app. */
 export function createAudioBridge(
   midi: MidiBackend | null,
   emit: Emit,

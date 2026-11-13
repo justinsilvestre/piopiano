@@ -43,7 +43,7 @@ export function MedalBadge({
 }
 
 /**
- * The medals worth showing, as `Progress.Score.shown` gives them, in two columns: Learn, then Perform.
+ * The medals worth showing, as `shown` in `#state/progress/score.ts` gives them, in two columns: Learn, then Perform.
  * The Learn column is empty when the Perform score vouches for it, and both show a dash when nothing has been scored.
  */
 export function MedalColumns({
@@ -63,7 +63,7 @@ export function MedalColumns({
   );
 }
 
-/** Only the medals actually earned, as `Progress.Score.shown` gives them, with no placeholder for a missing score. */
+/** Only the medals actually earned, as `shown` in `#state/progress/score.ts` gives them, with no placeholder for a missing score. */
 export function MedalOnlyEarned({
   scores,
 }: {

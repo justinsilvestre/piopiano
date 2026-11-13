@@ -3,7 +3,7 @@
 import type { Mode } from "#state/progress/attempt.ts";
 import type { Score } from "#state/progress/score.ts";
 
-/** The scores as `Progress.Score.shown` gives them. */
+/** The scores as `shown` in `#state/progress/score.ts` gives them. */
 export type Scores = Readonly<{
   learn: Score | undefined;
   perform: Score | undefined;

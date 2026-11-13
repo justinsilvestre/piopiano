@@ -15,7 +15,7 @@ const TIMEOUT_MS = 3 * 60 * 1000;
 class PasswordRefused extends Error {}
 
 /**
- * Talks to the user's language model server over Ollama's HTTP API. It knows nothing about music: Elm gives it the
+ * Talks to the user's language model server over Ollama's HTTP API. It knows nothing about music: the app gives it the
  * messages to send and the JSON schema the reply must follow.
  */
 export function createAssistantBridge(

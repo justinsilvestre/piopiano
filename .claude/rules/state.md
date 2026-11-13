@@ -1,0 +1,36 @@
+---
+
+paths:
+- "src/state/**/*.ts"
+- "src/core/**/*.ts"
+
+---
+
+# App state and domain logic
+
+Everything under `src/state` is pure: functions of their arguments, with no I/O, clock, randomness, DOM, or React. The app reaches the outside world only through effects described as data, which `src/state/app/runEffect.ts` performs through the `Effects` interface that `src/web` implements.
+
+## Data
+
+- Data is immutable: records are `Readonly<{ … }>`, lists `readonly T[]`, maps `ReadonlyMap`. Never change a value you were given; return a new one. Mutating a local array or map while building a result is fine.
+- A union whose variants carry nothing is a union of strings (`"LeftHand" | "RightHand"`). A union whose variants carry data is tagged by `kind`.
+- An absent value is `undefined`, never `null`, except in JSON.
+- Times are milliseconds since the epoch (`Posix` from `#core/time.ts`).
+- Compare records, arrays, and tagged unions with `equals` from `#core/equals.ts`, not `===`. Sort and compare tuples with `#core/compare.ts`. Where the order of a map's or set's contents matters, list them with `#core/dict.ts` or `#core/set.ts`, which go in key order.
+- Randomness comes from the seed in the app's state, through `#core/random.ts`. It must keep giving the same numbers for the same seed, so that choices made from stored seeds do not change.
+- JSON is decoded with `#core/decode.ts`. Encoders keep their keys, their order, and their omissions: stored records, bundles, and the shipped analysis files depend on them.
+- Changing what the analysis produces means raising `version` in `sightReading/analysis.ts` or `indexingVersion` in `sightReading/pieceIndex.ts` and rebuilding the shipped analyses (see the README).
+
+## Actions, updates, and effects
+
+- Each feature declares its action types in `<feature>ActionTypes.ts`, which imports nothing, and its creators in `<feature>Actions.ts`. Everything else imports `ActionType` from `#state/app/actionType.ts` and `actions` from `#state/app/appAction.ts`. Add a new feature's parts to both.
+- Action creators are named after the feature and what happened, in the past tense: `pieceStartPressed`. A page asking the app to change shared data dispatches a `…Requested` action, such as `homeSaveSettingsRequested`, which `app/update.ts` handles.
+- Actions of a feature shown in more than one place (`ownPieces`, `libraryDetails`, `libraryFilters`) carry a `place`.
+- Actions and effects hold data only, never functions.
+- Updates return `updated(state, ...effects)`. Commands to the bridges are `send` effects built by `#state/bridge/outgoing.ts`; timers, focus, and navigation are the other effects in `app/effect.ts`. Outside events a page listens to are `Subscription`s returned from its `subscriptions` function.
+- Pages never store data themselves. Changes to the library, attempts, sections, and settings go through `app/update.ts`, which also persists them. Records that need an id get it from the app's seed there.
+- A message the bridges send is decoded by `#state/bridge/incoming.ts` into a `bridge…` action. Change `src/web/protocol.ts`, `bridge/outgoing.ts`, and `bridge/incoming.ts` together.
+
+## Tests
+
+Tests sit beside their module as `<module>.test.ts`. Test updates by calling them with actions from the creators and comparing the effects they return as data.

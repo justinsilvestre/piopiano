@@ -1,5 +1,5 @@
 /**
- * Tells whether two values are structurally equal, as Elm's `==` does:
+ * Tells whether two values are structurally equal:
  * primitives by value, and arrays, plain objects, maps, and sets by their contents.
  */
 export function equals(a: unknown, b: unknown): boolean {
@@ -42,7 +42,7 @@ function setsEqual(a: ReadonlySet<unknown>, b: ReadonlySet<unknown>) {
   return true;
 }
 
-/** Fields whose value is `undefined` count as absent, as a `Maybe` field holding `Nothing` would. */
+/** Fields whose value is `undefined` count as absent, as a field that is missing would. */
 function objectsEqual(a: Record<string, unknown>, b: Record<string, unknown>) {
   const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
   for (const key of keys) if (!equals(a[key], b[key])) return false;

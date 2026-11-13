@@ -4,7 +4,7 @@ export type DiagnosticsLog = ReturnType<typeof createDiagnosticsLog>;
 
 /**
  * Keeps the most recent `capacity` events worth reporting when something goes wrong,
- * such as raw MIDI messages and the messages passed between Elm and the bridges.
+ * such as raw MIDI messages and the messages passed between the app and the bridges.
  */
 export function createDiagnosticsLog(
   capacity: number,

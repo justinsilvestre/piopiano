@@ -1,6 +1,6 @@
 /**
- * A port of Elm's `Random` module (elm/random 1.0.0) giving exactly the same numbers for the same seed,
- * so that choices made from a stored seed stay the same.
+ * A random number generator that gives the same numbers for the same seed as elm/random 1.0.0, the generator the app used before,
+ * so that choices made from stored seeds do not change.
  */
 
 /** The state of the random number generator. */
@@ -67,7 +67,7 @@ export function map<A, B>(
   };
 }
 
-/** `n` values, in the reverse of the order they were generated in, as Elm's `Random.list` gives them. */
+/** `n` values, in the reverse of the order they were generated in, so that the numbers match those of the generator the app used before. */
 export function list<T>(n: number, generator: Generator<T>): Generator<T[]> {
   return (seed0) => {
     const values: T[] = [];

@@ -2,8 +2,5 @@ pre-commit:
   parallel: true
   commands:
     biome:
-      glob: "*.{ts,js,json,md,css}"
+      glob: "*.{ts,tsx,js,json,md,css}"
       run: npx biome check --write --no-errors-on-unmatched {staged_files} && git add {staged_files}
-    elm-format:
-      glob: "*.elm"
-      run: npx elm-format --yes {staged_files} && git add {staged_files}

@@ -10,7 +10,7 @@ export type Effect =
   | { readonly type: "send"; readonly message: Outgoing }
   /** Dispatches an action once the current update has finished, so that other updates can react to a decision. */
   | { readonly type: "dispatch"; readonly action: AppAction }
-  /** Dispatches an action after a number of milliseconds, as Elm's `Process.sleep` followed by a message. */
+  /** Dispatches an action after a number of milliseconds. */
   | { readonly type: "delay"; readonly ms: number; readonly action: AppAction }
   /** Moves keyboard focus to the element with the given id once it is shown, then dispatches the action, if any. */
   | {

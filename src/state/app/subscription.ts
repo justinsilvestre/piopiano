@@ -1,7 +1,7 @@
 import type { AppAction } from "#state/app/appAction.ts";
 
 /**
- * An outside event the app listens to while the state asks for it, described as data, like Elm's `Sub`.
+ * An outside event the app listens to while the state asks for it, described as data.
  * The app works out its subscriptions from the state after every action, starting and stopping listeners as they change.
  */
 export type Subscription =

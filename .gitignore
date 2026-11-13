@@ -1,6 +1,5 @@
 node_modules/
 dist/
-elm-stuff/
 .DS_Store
 *.local
 docs/*.tmp.md

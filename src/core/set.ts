@@ -1,4 +1,4 @@
-/** Functions on sets that behave like Elm's `Set`: listing a set goes in ascending order. */
+/** Functions on sets, in which listing a set goes in ascending order. */
 import { compare } from "#core/compare.ts";
 
 export type SetItem = number | string;
