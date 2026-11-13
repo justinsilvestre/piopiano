@@ -6,9 +6,10 @@ The product is described in [`docs/`](docs/): [foundation](docs/foundation.md), 
 
 ## Repository layout
 
-- `src/elm/` — the Elm application: domain logic, pages, and the port protocol.
-- `src/web/` — TypeScript entry point, the bridges (MIDI, audio, storage, files, assistant), and the `<score-sheet>` custom element around OpenSheetMusicDisplay.
-- `tests/` — Elm unit tests (elm-test).
+- `src/state/` — the app's state and all its domain logic, as pure functions, with Redux actions and updates; unit tests sit beside each module.
+- `src/view/` — the React components that draw the state.
+- `src/core/` — general helpers on lists, maps, sets, JSON decoding, time, and random numbers.
+- `src/web/` — the entry point, the browser side of the app's effects, the bridges (MIDI, audio, storage, files, assistant), and the `<score-sheet>` custom element around OpenSheetMusicDisplay.
 - `e2e/` — Playwright end-to-end tests and score fixtures.
 - `scripts/` — the build script for the built-in pieces' analyses, and the code that runs parts of the app in Node.
 - `benchmarks/` — measurements of key finding and section suggestions against local reference scores.
@@ -48,16 +49,16 @@ Then enter `/ollama` as the server address in the app's settings, along with the
 ## Checks
 
 ```bash
-npm run lint        # Biome, elm-review, elm-format
+npm run lint        # Biome
 npm run typecheck   # TypeScript
-npm test            # elm-test and Vitest
+npm test            # Vitest
 npm run test:e2e    # Playwright (builds and serves the app first)
 npm run format      # fix formatting
 ```
 
 Lefthook runs the formatters on staged files before each commit. GitHub Actions runs every check on push.
 
-The built-in pieces in `public/built-in/` ship already analysed for sight-reading: `exercise-index.json` holds the excerpts that exercises are chosen from, and `piece-grades.json` each piece's grade. `scripts/built-in-score-hashes.json` records which version of each score was analysed. After adding or changing a built-in piece, or changing either version in the Elm code (`Analysis.version` for how pieces are segmented and their candidate excerpts described, `PieceIndex.indexingVersion` for what is worked out from the candidates, such as the levels' fits and the grades), rebuild these files and commit them. Only new and changed pieces are analysed:
+The built-in pieces in `public/built-in/` ship already analysed for sight-reading: `exercise-index.json` holds the excerpts that exercises are chosen from, and `piece-grades.json` each piece's grade. `scripts/built-in-score-hashes.json` records which version of each score was analysed. After adding or changing a built-in piece, or changing either version in the code (`version` in `src/state/sightReading/analysis.ts` for how pieces are segmented and their candidate excerpts described, `indexingVersion` in `src/state/sightReading/pieceIndex.ts` for what is worked out from the candidates, such as the levels' fits and the grades), rebuild these files and commit them. Only new and changed pieces are analysed:
 
 ```bash
 npm run analyse:built-ins
@@ -66,7 +67,7 @@ npm run analyse:built-ins
 The script keeps two caches in `.cache/`, which git ignores, and prints its progress as it goes:
 
 - **`built-in-extractions/`** holds the steps and measures read from each score. A score is read again only when it changes or the bundled extraction code does: the script bundles `src/web/score-extraction.ts` and what it imports with Vite and hashes the bundle, so edits to other web code invalidate nothing. Scores are read on several threads at once, each with its own jsdom window.
-- **`built-in-analyses/`** holds each piece's candidates. A piece is segmented again only when what was read from its score or `Analysis.version` changes; a change to `PieceIndex.indexingVersion` alone re-indexes the whole library from the kept candidates in seconds.
+- **`built-in-analyses/`** holds each piece's candidates. A piece is segmented again only when what was read from its score or `version` in `analysis.ts` changes; a change to `indexingVersion` in `pieceIndex.ts` alone re-indexes the whole library from the kept candidates in seconds.
 
 Without the caches, a rebuild reads and segments every score, which is much slower than a run that finds them warm. To try an analysis change quickly, analyse a few pieces afresh and leave the others as they were; don't commit what this writes:
 
@@ -75,7 +76,7 @@ npm run analyse:built-ins -- --sample=40                    # a fixed sample fro
 npm run analyse:built-ins -- --only=<piece id>,<piece id>   # the named pieces
 ```
 
-These pieces' candidates are worked out again even when nothing is out of date, and they are not kept, so an experiment without a new `Analysis.version` leaves the cache as it was.
+These pieces' candidates are worked out again even when nothing is out of date, and they are not kept, so an experiment without a new `version` in `analysis.ts` leaves the cache as it was.
 
 `npm run check:built-ins`, which CI runs, fails if any shipped analysis is missing or out of date.
 

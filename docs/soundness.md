@@ -303,7 +303,7 @@ Speeds, in notes per second:
 
 ## Engineering
 
-- [x] Elm compiles with no warnings and all TypeScript type-checks. **(technical)**
+- [x] All TypeScript type-checks with no errors. **(technical)**
 - [x] The step model, practice engine, progress calculations, and bundle codec have unit tests. **(technical)**
 - [x] One end-to-end test covers adding a piece, practicing a section with simulated MIDI input, and seeing the attempt recorded. **(technical)**
 - [ ] Continuous integration runs formatting checks, linting, unit tests, the production build, and end-to-end tests on every push. **(technical)**
