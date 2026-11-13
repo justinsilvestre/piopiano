@@ -257,7 +257,7 @@ function spanAt(
   const shared = entries.get(entry.hypothesis.sharesSpanWith ?? "");
   return (
     entry.ownSpans[latestPositionAt(entry, eventIndex)] ??
-    (shared && shared.ownSpans[latestPositionAt(shared, eventIndex)]) ??
+    shared?.ownSpans[latestPositionAt(shared, eventIndex)] ??
     wholePiece
   );
 }

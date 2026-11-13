@@ -132,11 +132,6 @@
   background: var(--color-surface);
 }
 
-/* While the next measures are on their way, the ones drawn stay in view, dimmed. */
-.analysis-timeline[aria-busy="true"] .analysis-sheet {
-  opacity: 0.55;
-}
-
 .analysis-notice {
   margin: 10px 0;
   padding: 10px 14px;
@@ -158,6 +153,11 @@
 .analysis-sheet {
   position: relative;
   min-width: 100%;
+}
+
+/* While the next measures are on their way, the ones drawn stay in view, dimmed. */
+.analysis-timeline[aria-busy="true"] .analysis-sheet {
+  opacity: 0.55;
 }
 
 .analysis-score {
