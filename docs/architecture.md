@@ -31,7 +31,7 @@ The app follows the Elm architecture, with Redux as the store:
 
 - **The state** is one immutable value (`AppState` in `src/state/app/appState.ts`): the route, the stored data, the settings, the instrument state, the state of each screen, and the random seed that new ids come from. Routes are `/`, `/piece/:id`, `/settings`, `/sight-reading`, `/sight-reading/exercise`, and others for the library and scales.
 - **Actions** say what happened: the user pressed a button, or a bridge reported an event. Each feature lists its actions in its `…ActionTypes.ts` and `…Actions.ts` files, which are gathered into `ActionType` and `actions` in `src/state/app/`.
-- **Updates** are pure functions from a state and an action to the next state and a list of **effects**: data describing what to do outside the app, such as a message to a bridge, a timer, or a change of address. The root update (`src/state/app/update.ts`) passes each screen's actions to that screen's update. Screens never change shared data themselves; they ask for it with `…Requested` actions, which the root update applies and persists.
+- **Updates** are pure functions from a state and an action to the next state and a list of **effects**: data describing what to do outside the app, such as a message to a bridge, a timer, or a change of address.
 - **Subscriptions** describe, as data, the outside events the current state listens to, such as a key press or a click outside an open menu.
 - A Redux middleware performs the effects after each action, through the `Effects` interface (`src/state/app/effects.ts`), which `src/web/webEffects.ts` implements for the browser. Another middleware starts and stops listeners as the subscriptions change.
 - **Views** are React components under `src/view/` that draw the state and dispatch actions.
@@ -143,9 +143,7 @@ The excerpt builder is called by the excerpt bridge. It is a pure function from 
 
 Adaptation (`sightReading/adapt.ts`) finds a way to make a candidate fit a level. It tries the candidate unchanged first, then transposed into one of the level's keys, then with one hand only, and finally with both changes. Selection (`sightReading/select.ts`) chooses each slot of a daily set by looking up the candidates for its level and target pattern in the exercise index, leaving out segments used recently, and then applying the variety rules (no repeat within four weeks, alternating composers, at least two from the user's own pieces when enough fit). When several candidates are equally good, it picks among them using a seed, so the same seed always gives the same set. Standing (`sightReading/standing.ts`) derives how well each pattern is read from the recorded exercise attempts, decides when a new pattern is introduced, and judges level checks. All three are tested with Vitest.
 
-### Screens
-
-`page/sightReading.ts` holds the home screen and `page/exercise.ts` the exercise screen; like every other screen, both ask the root update to persist their changes. The home screen never chooses exercises itself. It sends the root update a request, which may be for the daily set, an extra exercise, a pattern to practise, a level check, a repeat, or a past result, and the exercise screen chooses and runs the exercises that answer it. When an exercise loads, its patterns are detected again from the excerpt's own steps, because adaptations can change which patterns it contains.
+When an exercise is shown, its patterns are found again in the excerpt's own steps, and its result is credited to those. The analysis only predicts which patterns an adapted candidate contains, while the excerpt builder writes the music separately, so the patterns credited are the ones in what the user actually read.
 
 ## Scales and arpeggios
 
