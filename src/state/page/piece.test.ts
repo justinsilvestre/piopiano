@@ -1,7 +1,6 @@
 import { range } from "#core/basics.ts";
 import { utc } from "#core/time.ts";
 import { type AppAction, actions } from "#state/app/appAction.ts";
-import type { Effect } from "#state/app/effect.ts";
 import { note, step } from "#state/fixtures.ts";
 import type { Piece as PieceRecord } from "#state/library/piece.ts";
 import * as Section from "#state/library/section.ts";
@@ -75,48 +74,29 @@ function loaded(open: (piece: PieceRecord) => Model): Model {
   )[0];
 }
 
-/** The names of the page's requests among the effects, such as "RecordAttempt". */
-const requestNames: ReadonlyMap<string, string> = new Map([
-  ["piece/recordAttemptRequested", "RecordAttempt"],
-  ["piece/createSectionRequested", "CreateSection"],
-  ["piece/createSectionsRequested", "CreateSections"],
-  ["piece/updateSectionRequested", "UpdateSection"],
-  ["piece/updatePieceRequested", "UpdatePiece"],
-  ["piece/deleteSectionRequested", "DeleteSection"],
-  ["piece/keyPressedRequested", "KeyPressed"],
-  ["piece/keyReleasedRequested", "KeyReleased"],
-  ["piece/modeRememberedRequested", "ModeRemembered"],
-  ["piece/wholeRunFinishedRequested", "WholeRunFinished"],
-]);
-
-function effectNames(effects: readonly Effect[]): string[] {
-  return effects.flatMap((effect) => {
-    const name =
-      effect.type === "dispatch"
-        ? requestNames.get(effect.action.type)
-        : undefined;
-    return name === undefined ? [] : [name];
-  });
+/** The kinds of the page's requests, such as "RecordAttempt". */
+function requestKinds(requests: readonly Piece.AppRequest[]): string[] {
+  return requests.map((request) => request.kind);
 }
 
-/** The effects of the last of the actions, each sent to the model the one before left. */
-function effectsAfter(
+/** The requests of the last of the actions, each sent to the model the one before left. */
+function requestsAfter(
   actionsToSend: readonly AppAction[],
   model: Model,
-): readonly Effect[] {
+): readonly Piece.AppRequest[] {
   let current = model;
-  let effects: readonly Effect[] = [];
+  let requests: readonly Piece.AppRequest[] = [];
   for (const action of actionsToSend)
-    [current, effects] = Piece.update(session, action, current);
-  return effects;
+    [current, , requests] = Piece.update(session, action, current);
+  return requests;
 }
 
-function effectsAfterPlaying(model: Model): readonly Effect[] {
+function requestsAfterPlaying(model: Model): readonly Piece.AppRequest[] {
   const [playing] = Piece.update(session, actions.pieceStartPressed(), {
     ...model,
     mode: "Perform",
   });
-  return Piece.onPlaybackEnded(session, playing)[1];
+  return Piece.onPlaybackEnded(session, playing)[2];
 }
 
 function sectionForm(editing: Section.Section | undefined): SectionForm {
@@ -131,16 +111,16 @@ function sectionForm(editing: Section.Section | undefined): SectionForm {
   };
 }
 
-/** Each effect that stores something, and how to bring it about. */
+/** Each request that stores something, and how to bring it about. */
 const storingCases: readonly (readonly [
   string,
-  (model: Model) => readonly Effect[],
+  (model: Model) => readonly Piece.AppRequest[],
 ])[] = [
-  ["RecordAttempt", effectsAfterPlaying],
+  ["RecordAttempt", requestsAfterPlaying],
   [
     "CreateSection",
     (model) =>
-      effectsAfter(
+      requestsAfter(
         [
           actions.pieceSectionFormChanged(sectionForm(undefined)),
           actions.pieceSectionFormSubmitted(),
@@ -151,7 +131,7 @@ const storingCases: readonly (readonly [
   [
     "CreateSections",
     (model) =>
-      effectsAfter(
+      requestsAfter(
         [
           actions.pieceDividePressed(section),
           actions.pieceMeasureTapped(2, undefined),
@@ -163,7 +143,7 @@ const storingCases: readonly (readonly [
   [
     "UpdateSection",
     (model) =>
-      effectsAfter(
+      requestsAfter(
         [
           actions.pieceSectionFormChanged(sectionForm(section)),
           actions.pieceSectionFormSubmitted(),
@@ -173,12 +153,12 @@ const storingCases: readonly (readonly [
   ],
   [
     "UpdatePiece",
-    (model) => effectsAfter([actions.piecePieceKeyChosen(undefined)], model),
+    (model) => requestsAfter([actions.piecePieceKeyChosen(undefined)], model),
   ],
   [
     "DeleteSection",
     (model) =>
-      effectsAfter(
+      requestsAfter(
         [
           actions.pieceDeleteSectionPressed("section"),
           actions.pieceDeleteSectionConfirmed("section"),
@@ -188,22 +168,22 @@ const storingCases: readonly (readonly [
   ],
 ];
 
-/** The names of the effects of a Learn run that plays every note of the loaded score from the cursor on. */
-function effectNamesAfterLearning(model: Model): string[] {
+/** The kinds of the requests of a Learn run that plays every note of the loaded score from the cursor on. */
+function requestKindsAfterLearning(model: Model): string[] {
   let current = modelAfter([actions.pieceStartPressed()], {
     ...model,
     mode: "Learn",
   });
   let names: string[] = [];
   for (const midi of range(60 + model.cursor, 67)) {
-    const [next, effects] = Piece.onNoteOn(
+    const [next, , requests] = Piece.onNoteOn(
       session,
       { kind: "Untimed" },
       midi,
       current,
     );
     current = next;
-    names = effectNames(effects);
+    names = requestKinds(requests);
   }
   return names;
 }
@@ -301,8 +281,8 @@ describe("Piece", () => {
 
     it("records nothing", () => {
       expect(
-        effectNames(
-          effectsAfter(
+        requestKinds(
+          requestsAfter(
             [actions.pieceStartPressed(), actions.pieceModeChosen("Listen")],
             atSecondMeasure("Perform"),
           ),
@@ -314,8 +294,8 @@ describe("Piece", () => {
   describe("when a section is deleted", () => {
     it("asks first, storing nothing", () => {
       expect(
-        effectNames(
-          effectsAfter(
+        requestKinds(
+          requestsAfter(
             [actions.pieceDeleteSectionPressed("section")],
             loaded(Piece.init),
           ),
@@ -325,17 +305,17 @@ describe("Piece", () => {
   });
 
   describe("for a generated piece", () => {
-    for (const [name, effectsOf] of storingCases)
+    for (const [name, requestsOf] of storingCases)
       it(`asks for no ${name}`, () => {
         expect(
-          effectNames(effectsOf(loaded(Piece.initGenerated))).includes(name),
+          requestKinds(requestsOf(loaded(Piece.initGenerated))).includes(name),
         ).toBe(false);
       });
 
     it("still passes on a key pressed on the screen", () => {
       expect(
-        effectNames(
-          effectsAfter(
+        requestKinds(
+          requestsAfter(
             [actions.pieceScreenKeyPressed(60)],
             loaded(Piece.initGenerated),
           ),
@@ -347,15 +327,15 @@ describe("Piece", () => {
   describe("when a run through the whole score of a generated piece reaches its end", () => {
     it("reports it for a Perform run", () => {
       expect(
-        effectNames(effectsAfterPlaying(loaded(Piece.initGenerated))).includes(
-          "WholeRunFinished",
-        ),
+        requestKinds(
+          requestsAfterPlaying(loaded(Piece.initGenerated)),
+        ).includes("WholeRunFinished"),
       ).toBe(true);
     });
 
     it("reports it for a Learn run", () => {
       expect(
-        effectNamesAfterLearning(loaded(Piece.initGenerated)).includes(
+        requestKindsAfterLearning(loaded(Piece.initGenerated)).includes(
           "WholeRunFinished",
         ),
       ).toBe(true);
@@ -371,7 +351,7 @@ describe("Piece", () => {
 
     it("does not report a whole run for a Perform run", () => {
       expect(
-        effectNames(effectsAfterPlaying(partway())).includes(
+        requestKinds(requestsAfterPlaying(partway())).includes(
           "WholeRunFinished",
         ),
       ).toBe(false);
@@ -379,17 +359,17 @@ describe("Piece", () => {
 
     it("does not report a whole run for a Learn run", () => {
       expect(
-        effectNamesAfterLearning(partway()).includes("WholeRunFinished"),
+        requestKindsAfterLearning(partway()).includes("WholeRunFinished"),
       ).toBe(false);
     });
   });
 
   describe("for a library piece", () => {
-    for (const [name, effectsOf] of storingCases)
+    for (const [name, requestsOf] of storingCases)
       it(`asks for ${name}`, () => {
-        expect(effectNames(effectsOf(loaded(Piece.init))).includes(name)).toBe(
-          true,
-        );
+        expect(
+          requestKinds(requestsOf(loaded(Piece.init))).includes(name),
+        ).toBe(true);
       });
   });
 });

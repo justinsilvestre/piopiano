@@ -2,6 +2,7 @@ import { type AppAction, actions } from "#state/app/appAction.ts";
 import { type AppState, init, isReady } from "#state/app/appState.ts";
 import type { Effect } from "#state/app/effect.ts";
 import { update } from "#state/app/update.ts";
+import { note, step } from "#state/fixtures.ts";
 import type { Piece } from "#state/library/piece.ts";
 import { piece } from "#state/library/pieceFixtures.ts";
 
@@ -125,10 +126,7 @@ describe("update", () => {
 
   describe("when a confirmation is shown", () => {
     it("lets it expire after six seconds", () => {
-      const [, effects] = apply(
-        readyAt("/"),
-        actions.settingsClearDataRequested(),
-      );
+      const [, effects] = apply(readyAt("/"), actions.settingsClearConfirmed());
       expect(effects).toContainEqual({
         type: "delay",
         ms: 6000,
@@ -137,36 +135,32 @@ describe("update", () => {
     });
   });
 
-  describe("when a page asks for an own piece to be deleted", () => {
+  describe("when the deletion of an own piece is confirmed on Home", () => {
     it("removes the piece", () => {
       expect(
         stateAfter(
           readyAt("/", [piece("Waltz")]),
-          actions.ownPiecesDeletePieceRequested("waltz", "home"),
+          actions.ownPiecesDeleteConfirmed("waltz", "home"),
         ).session.data.pieces,
       ).toEqual([]);
     });
   });
 
-  describe("when a page asks for an attempt to be recorded", () => {
-    const attempt = {
-      pieceId: "waltz",
-      sectionId: "",
-      mode: "LearnMode",
-      hands: "Both",
-      tempoPercent: 100,
-      accuracy: 1,
-      timing: undefined,
-      wrongNotes: 0,
-      stepsPlayed: 4,
-      startedAt: 0,
-      durationMs: 1000,
-    } as const;
+  describe("when a performance of a piece ends", () => {
+    const score = {
+      steps: [step(0, 0, [note("RightHand", 60)])],
+      measures: [],
+      firstMeasure: 1,
+      lastMeasure: 1,
+    };
 
     it("gives it an id of its own", () => {
       const [recorded] = stateAfter(
-        readyAt("/", [piece("Waltz")]),
-        actions.pieceRecordAttemptRequested(attempt),
+        readyAt("/piece/waltz", [piece("Waltz")]),
+        actions.pieceScoreLoaded(score),
+        actions.pieceModeChosen("Perform"),
+        actions.pieceStartPressed(),
+        actions.bridgePlaybackEnded(),
       ).session.data.attempts;
       expect(recorded?.id).toMatch(/^[0-9a-f]{32}$/);
     });

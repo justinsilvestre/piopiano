@@ -1,7 +1,7 @@
 import { ActionType } from "#state/app/actionType.ts";
 import type { HomeList } from "#state/library/homeList.ts";
 import type { Menu } from "#state/page/homeModel.ts";
-import type { Settings, SuggestionGrade } from "#state/settings.ts";
+import type { SuggestionGrade } from "#state/settings.ts";
 
 /** The actions of Home. */
 export const homeActions = {
@@ -14,9 +14,6 @@ export const homeActions = {
     ({ type: ActionType.HOME_GRADE_CHOSEN, grade }) as const,
   homeMorePressed: () => ({ type: ActionType.HOME_MORE_PRESSED }) as const,
   homeImportPressed: () => ({ type: ActionType.HOME_IMPORT_PRESSED }) as const,
-  /** Asks the app to keep the settings with the list or the suggestion grade the user chose. */
-  homeSaveSettingsRequested: (settings: Settings) =>
-    ({ type: ActionType.HOME_SAVE_SETTINGS_REQUESTED, settings }) as const,
 };
 
 export type HomeAction = ReturnType<

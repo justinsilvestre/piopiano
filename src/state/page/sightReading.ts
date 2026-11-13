@@ -6,10 +6,9 @@
 
 import { ActionType } from "#state/app/actionType.ts";
 import type { AppAction } from "#state/app/appAction.ts";
-import { actions } from "#state/app/appAction.ts";
-import { dispatch } from "#state/app/effect.ts";
-import { type Update, updated } from "#state/app/updated.ts";
+import { type PageUpdate, pageUpdated } from "#state/app/pageUpdate.ts";
 import type { Session } from "#state/session.ts";
+import type { Request } from "#state/sightReading/request.ts";
 import * as SightReading from "#state/sightReading.ts";
 
 export type Model = Readonly<{
@@ -17,6 +16,14 @@ export type Model = Readonly<{
   optionsOpen: boolean;
   entriesShown: number;
 }>;
+
+/** What the page asks of the app: to begin exercises, and to keep the sight-reading settings and level. */
+export type AppRequest =
+  | { readonly kind: "BeginExercises"; readonly request: Request }
+  | {
+      readonly kind: "SaveSightReading";
+      readonly sightReading: SightReading.SightReading;
+    };
 
 /** How many recent exercises the history shows at first, and how many more each time the user asks. */
 export const entriesPerPage = 5;
@@ -31,47 +38,51 @@ export function update(
   session: Session,
   action: AppAction,
   model: Model,
-): Update<Model> {
+): PageUpdate<Model, AppRequest> {
   switch (action.type) {
     case ActionType.SIGHT_READING_LEVEL_CHOSEN: {
       const current = session.data.sightReading ?? SightReading.default_;
-      return updated(
+      return pageUpdated(
         { ...model, openPatternId: undefined },
-        dispatch(
-          actions.sightReadingSaveSightReadingRequested({
-            ...current,
-            level: action.level,
-            levelSetAt: session.now,
-          }),
-        ),
+        [],
+        [
+          {
+            kind: "SaveSightReading",
+            sightReading: {
+              ...current,
+              level: action.level,
+              levelSetAt: session.now,
+            },
+          },
+        ],
       );
     }
     case ActionType.SIGHT_READING_OPTIONS_CHANGED:
-      return updated(
+      return pageUpdated(
         model,
-        dispatch(
-          actions.sightReadingSaveSightReadingRequested(action.sightReading),
-        ),
+        [],
+        [{ kind: "SaveSightReading", sightReading: action.sightReading }],
       );
     case ActionType.SIGHT_READING_PATTERN_TOGGLED:
-      return updated({
+      return pageUpdated({
         ...model,
         openPatternId: toggle(action.id, model.openPatternId),
       });
     case ActionType.SIGHT_READING_OPTIONS_TOGGLED:
-      return updated({ ...model, optionsOpen: !model.optionsOpen });
+      return pageUpdated({ ...model, optionsOpen: !model.optionsOpen });
     case ActionType.SIGHT_READING_MORE_ENTRIES_PRESSED:
-      return updated({
+      return pageUpdated({
         ...model,
         entriesShown: model.entriesShown + entriesPerPage,
       });
     case ActionType.SIGHT_READING_BEGIN_PRESSED:
-      return updated(
+      return pageUpdated(
         model,
-        dispatch(actions.sightReadingBeginExercisesRequested(action.request)),
+        [],
+        [{ kind: "BeginExercises", request: action.request }],
       );
     default:
-      return updated(model);
+      return pageUpdated(model);
   }
 }
 

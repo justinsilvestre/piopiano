@@ -1,6 +1,6 @@
 /**
  * The application's update: routing, persistence of every change, and the wiring between the bridges and the pages.
- * Each page's own actions go to that page's update; the changes a page asks for, with its `…Requested` actions,
+ * Each page's own actions go to that page's update; the changes a page asks for, as its requests,
  * are made here, since they change data the pages share.
  */
 import * as D from "#core/decode.ts";
@@ -16,6 +16,7 @@ import {
   queryOf,
 } from "#state/app/appState.ts";
 import { delay, type Effect, pushUrl, replaceUrl } from "#state/app/effect.ts";
+import type { PageUpdate } from "#state/app/pageUpdate.ts";
 import { type Update, updated } from "#state/app/updated.ts";
 import * as Fill from "#state/assistant/fill.ts";
 import * as Prompt from "#state/assistant/prompt.ts";
@@ -45,6 +46,7 @@ import * as Library from "#state/page/library.ts";
 import { isLibraryAction } from "#state/page/libraryActions.ts";
 import { isLibraryDetailsAction } from "#state/page/libraryDetailsActions.ts";
 import { isLibraryFiltersAction } from "#state/page/libraryFiltersActions.ts";
+import type * as OwnPieces from "#state/page/ownPieces.ts";
 import { isOwnPiecesAction } from "#state/page/ownPiecesActions.ts";
 import * as PiecePage from "#state/page/piece.ts";
 import { isPieceAction } from "#state/page/pieceActions.ts";
@@ -161,271 +163,6 @@ function updateWithoutExpiry(action: AppAction, model: AppState): Next {
         instrumentBadge: InstrumentBadge.closed,
       });
 
-    // PAGE REQUESTS
-
-    case ActionType.COLLECTION_NAVIGATE_REQUESTED:
-      return model.route.kind === "CollectionRoute"
-        ? updated(
-            model,
-            pushUrl(
-              Route.toPath({
-                kind: "CollectionRoute",
-                id: model.route.id,
-                query: action.query,
-              }),
-            ),
-          )
-        : updated(model);
-
-    case ActionType.LIBRARY_NAVIGATE_REQUESTED:
-      return updated(model, navigateLibrary(action.history, action.query));
-
-    case ActionType.HOME_SAVE_SETTINGS_REQUESTED:
-    case ActionType.SETTINGS_SAVE_SETTINGS_REQUESTED:
-      return saveSettings(action.settings, model);
-
-    case ActionType.OWN_PIECES_EDIT_DETAILS_REQUESTED: {
-      const piece = findPiece(action.id, model);
-      return piece === undefined
-        ? updated(model)
-        : savePiece(
-            Piece.setDetails(action.details, piece),
-            setAssistantStatus(action.id, undefined, model),
-          );
-    }
-
-    case ActionType.OWN_PIECES_ASK_ASSISTANT_REQUESTED:
-      return askAbout(action.purpose, action.id, model);
-
-    case ActionType.OWN_PIECES_DISMISS_PROPOSALS_REQUESTED:
-      return Session.assistantStatus(action.id, model.session)?.kind ===
-        "Proposed"
-        ? updated(setAssistantStatus(action.id, undefined, model))
-        : updated(model);
-
-    case ActionType.OWN_PIECES_DELETE_PIECE_REQUESTED:
-      return deletePiece(action.id, model);
-
-    case ActionType.SETTINGS_CHOOSE_INPUT_REQUESTED:
-      return chooseInput(action.device, model);
-
-    case ActionType.SETTINGS_EXPORT_DATA_REQUESTED:
-      return updated(
-        model,
-        Outgoing.downloadFile(
-          `piopiano-${Format.date(model.session.zone, model.session.now)}.json`,
-          JSON.stringify(
-            Bundle.encode({
-              exportedAt: model.session.now,
-              data: model.session.data,
-            }),
-            null,
-            2,
-          ),
-        ),
-      );
-
-    case ActionType.SETTINGS_CLEAR_DATA_REQUESTED:
-      return updated(
-        updateSession(
-          (session) =>
-            Session.setDeviceAnalyses(new Map(), {
-              ...session,
-              assistantPassword: undefined,
-              assistant: new Map(),
-            }),
-          updateData(() => emptyData, {
-            ...model,
-            piece: undefined,
-            notice: info("All data deleted."),
-          }),
-        ),
-        Outgoing.clearStorage(),
-      );
-
-    case ActionType.SETTINGS_SAVE_ASSISTANT_PASSWORD_REQUESTED: {
-      const { password } = action;
-      return updated(
-        updateSession(
-          (session) => ({ ...session, assistantPassword: password }),
-          model,
-        ),
-        Outgoing.putAssistantPassword(password),
-      );
-    }
-
-    case ActionType.SETTINGS_CHECK_ASSISTANT_CONNECTION_REQUESTED: {
-      const assistant = model.session.data.settings.assistant;
-      return assistant.enabled
-        ? updated(
-            model,
-            Outgoing.listAssistantModels(
-              assistant,
-              model.session.assistantPassword ?? "",
-            ),
-          )
-        : updated(model);
-    }
-
-    case ActionType.SIGHT_READING_BEGIN_EXERCISES_REQUESTED:
-      return updated(
-        { ...model, exerciseRequest: action.request },
-        pushUrl("/sight-reading/exercise"),
-      );
-
-    case ActionType.SIGHT_READING_SAVE_SIGHT_READING_REQUESTED:
-    case ActionType.EXERCISE_SAVE_SIGHT_READING_REQUESTED:
-      return updated(
-        updateData(
-          (data) => ({ ...data, sightReading: action.sightReading }),
-          model,
-        ),
-        Outgoing.putRecord(
-          "SightReadingStore",
-          SightReading.encode(action.sightReading),
-        ),
-      );
-
-    case ActionType.PIECE_RECORD_ATTEMPT_REQUESTED: {
-      const [id, seeded] = freshId(model);
-      const attempt = { id, ...action.attempt };
-      return updated(
-        updateData(
-          (data) => ({ ...data, attempts: [attempt, ...data.attempts] }),
-          seeded,
-        ),
-        Outgoing.putRecord("Attempts", Attempt.encode(attempt)),
-      );
-    }
-
-    case ActionType.PIECE_CREATE_SECTION_REQUESTED: {
-      const [id, [created, effects]] = createSection(action.section, model);
-      return updated(
-        mapPiece(
-          (pieceModel) => ({ ...pieceModel, selectedSectionId: id }),
-          created,
-        ),
-        ...effects,
-      );
-    }
-
-    case ActionType.PIECE_CREATE_SECTIONS_REQUESTED:
-      return action.sections.reduce<Next>(
-        (step, section) =>
-          andThen((current) => createSection(section, current)[1], step),
-        updated(model),
-      );
-
-    case ActionType.PIECE_UPDATE_SECTION_REQUESTED: {
-      const { section } = action;
-      return updated(
-        updateData(
-          (data) => ({
-            ...data,
-            sections: data.sections.map((current) =>
-              replaceIf(section, current),
-            ),
-          }),
-          model,
-        ),
-        Outgoing.putRecord("Sections", Section.encode(section)),
-      );
-    }
-
-    case ActionType.PIECE_UPDATE_PIECE_REQUESTED:
-      return savePiece(action.piece, model);
-
-    case ActionType.PIECE_DELETE_SECTION_REQUESTED: {
-      const { sectionId } = action;
-      const attemptIds = model.session.data.attempts
-        .filter((attempt) => attempt.sectionId === sectionId)
-        .map((attempt) => attempt.id);
-      return updated(
-        updateData(
-          (data) => ({
-            ...data,
-            sections: data.sections.filter(
-              (section) => section.id !== sectionId,
-            ),
-            attempts: data.attempts.filter(
-              (attempt) => attempt.sectionId !== sectionId,
-            ),
-          }),
-          model,
-        ),
-        Outgoing.deleteRecords("Sections", [sectionId]),
-        Outgoing.deleteRecords("Attempts", attemptIds),
-      );
-    }
-
-    case ActionType.PIECE_KEY_PRESSED_REQUESTED:
-      return keyPressed(untimed, action.midi, model);
-
-    case ActionType.PIECE_KEY_RELEASED_REQUESTED:
-      return keyReleased(untimed, action.midi, model);
-
-    case ActionType.PIECE_MODE_REMEMBERED_REQUESTED:
-      return updated({ ...model, pieceMode: action.mode });
-
-    case ActionType.PIECE_WHOLE_RUN_FINISHED_REQUESTED:
-      return recordScoreRun(action.attempt, model);
-
-    case ActionType.EXERCISE_RECORD_EXERCISE_REQUESTED: {
-      const { exercise } = action;
-      return updated(
-        updateData(
-          (data) => ({ ...data, exercises: [exercise, ...data.exercises] }),
-          model,
-        ),
-        Outgoing.putRecord("Exercises", ExerciseData.encode(exercise)),
-      );
-    }
-
-    case ActionType.EXERCISE_RECORD_EXERCISE_ATTEMPT_REQUESTED: {
-      const [id, seeded] = freshId(model);
-      const attempt = { id, ...action.attempt };
-      return updated(
-        updateData(
-          (data) => ({
-            ...data,
-            exerciseAttempts: [attempt, ...data.exerciseAttempts],
-          }),
-          seeded,
-        ),
-        Outgoing.putRecord("ExerciseAttempts", ExerciseAttempt.encode(attempt)),
-      );
-    }
-
-    case ActionType.EXERCISE_OPEN_PIECE_REQUESTED:
-      return updated(
-        { ...model, exerciseRequest: undefined },
-        pushUrl(`/piece/${action.pieceId}`),
-      );
-
-    case ActionType.EXERCISE_FINISHED_REQUESTED:
-      return updated(
-        { ...model, exerciseRequest: undefined },
-        pushUrl("/sight-reading"),
-      );
-
-    case ActionType.SCALES_SAVE_SCALES_REQUESTED:
-    case ActionType.SCALES_EXERCISE_SAVE_SCALES_REQUESTED:
-      return saveScales(action.scales, model);
-
-    case ActionType.SCALES_EXERCISE_RECORD_SCALE_ATTEMPT_REQUESTED: {
-      const [id, seeded] = freshId(model);
-      return recordScaleAttempt({ id, ...action.attempt }, seeded);
-    }
-
-    case ActionType.SCALES_EXERCISE_OPEN_ITEM_REQUESTED:
-      return updated(
-        model,
-        pushUrl(Route.toPath({ kind: "ScaleItemRoute", value: action.itemId })),
-      );
-
-    case ActionType.SCALES_EXERCISE_FINISHED_REQUESTED:
-      return updated(model, pushUrl(Route.toPath({ kind: "ScalesRoute" })));
-
     // BRIDGE EVENTS
 
     case ActionType.BRIDGE_STORAGE_LOADED:
@@ -464,44 +201,60 @@ function updateWithoutExpiry(action: AppAction, model: AppState): Next {
 function updatePage(action: AppAction, model: AppState): Next {
   const { session } = model;
   if (isHomeAction(action) || isAtPlace(action, "home")) {
-    const [home, effects] = Home.update(
+    const [home, effects, requests] = Home.update(
       session.data.settings,
       action,
       model.home,
     );
-    return updated({ ...model, home }, ...effects);
+    return applyRequests(
+      applyHomeRequest,
+      requests,
+      updated({ ...model, home }, ...effects),
+    );
   }
   if (
     isLibraryAction(action) ||
     isAtPlace(action, "library") ||
     (isLibraryFiltersAction(action) && action.place === "library")
   ) {
-    const [library, effects] = Library.update(
+    const [library, effects, requests] = Library.update(
       model.libraryQuery,
       action,
       model.library,
     );
-    return updated({ ...model, library }, ...effects);
+    return applyRequests(
+      applyLibraryRequest,
+      requests,
+      updated({ ...model, library }, ...effects),
+    );
   }
   if (
     isCollectionAction(action) ||
     (isLibraryFiltersAction(action) && action.place === "collection")
   ) {
     if (model.route.kind !== "CollectionRoute") return updated(model);
-    const [collection, effects] = Collection.update(
+    const [collection, effects, requests] = Collection.update(
       model.route.query,
       action,
       model.collection,
     );
-    return updated({ ...model, collection }, ...effects);
+    return applyRequests(
+      applyCollectionRequest,
+      requests,
+      updated({ ...model, collection }, ...effects),
+    );
   }
   if (isSettingsAction(action) || isSettingsAssistantAction(action)) {
-    const [settings, effects] = SettingsPage.update(
+    const [settings, effects, requests] = SettingsPage.update(
       session.data.settings,
       action,
       model.settings,
     );
-    return updated({ ...model, settings }, ...effects);
+    return applyRequests(
+      applySettingsRequest,
+      requests,
+      updated({ ...model, settings }, ...effects),
+    );
   }
   if (isPieceAction(action))
     return withPiece(
@@ -509,12 +262,16 @@ function updatePage(action: AppAction, model: AppState): Next {
       model,
     );
   if (isSightReadingAction(action)) {
-    const [sightReading, effects] = SightReadingPage.update(
+    const [sightReading, effects, requests] = SightReadingPage.update(
       session,
       action,
       model.sightReading,
     );
-    return updated({ ...model, sightReading }, ...effects);
+    return applyRequests(
+      applySightReadingRequest,
+      requests,
+      updated({ ...model, sightReading }, ...effects),
+    );
   }
   if (isExerciseAction(action))
     return withExercise(
@@ -530,8 +287,16 @@ function updatePage(action: AppAction, model: AppState): Next {
     return updated({ ...model, exerciseSamples }, ...effects);
   }
   if (isScalesAction(action)) {
-    const [scales, effects] = Scales.update(session, action, model.scales);
-    return updated({ ...model, scales }, ...effects);
+    const [scales, effects, requests] = Scales.update(
+      session,
+      action,
+      model.scales,
+    );
+    return applyRequests(
+      applyScalesRequest,
+      requests,
+      updated({ ...model, scales }, ...effects),
+    );
   }
   if (isScalesSamplesAction(action)) {
     const [scalesSamples, effects] = ScalesSamples.update(
@@ -546,6 +311,352 @@ function updatePage(action: AppAction, model: AppState): Next {
       model,
     );
   return updated(model);
+}
+
+/**
+ * Applies the changes to shared data that a page asked for, one after another, after the page's own update,
+ * as part of the same update.
+ */
+function applyRequests<R>(
+  apply: (request: R, model: AppState) => Next,
+  requests: readonly R[],
+  pageUpdated: Next,
+): Next {
+  return requests.reduce(
+    (next, request) => andThen((current) => apply(request, current), next),
+    pageUpdated,
+  );
+}
+
+function applyHomeRequest(request: Home.AppRequest, model: AppState): Next {
+  switch (request.kind) {
+    case "SaveSettings":
+      return saveSettings(request.settings, model);
+    default:
+      return applyOwnPiecesRequest(request, model);
+  }
+}
+
+function applyOwnPiecesRequest(
+  request: OwnPieces.AppRequest,
+  model: AppState,
+): Next {
+  switch (request.kind) {
+    case "EditDetails": {
+      const piece = findPiece(request.id, model);
+      return piece === undefined
+        ? updated(model)
+        : savePiece(
+            Piece.setDetails(request.details, piece),
+            setAssistantStatus(request.id, undefined, model),
+          );
+    }
+    case "AskAssistant":
+      return askAbout(request.purpose, request.id, model);
+    case "DismissProposals":
+      return Session.assistantStatus(request.id, model.session)?.kind ===
+        "Proposed"
+        ? updated(setAssistantStatus(request.id, undefined, model))
+        : updated(model);
+    case "DeletePiece":
+      return deletePiece(request.id, model);
+  }
+}
+
+function applyLibraryRequest(
+  request: Library.AppRequest,
+  model: AppState,
+): Next {
+  switch (request.kind) {
+    case "Navigate":
+      return updated(model, navigateLibrary(request.history, request.query));
+    default:
+      return applyOwnPiecesRequest(request, model);
+  }
+}
+
+function applyCollectionRequest(
+  request: Collection.AppRequest,
+  model: AppState,
+): Next {
+  return model.route.kind === "CollectionRoute"
+    ? updated(
+        model,
+        pushUrl(
+          Route.toPath({
+            kind: "CollectionRoute",
+            id: model.route.id,
+            query: request.query,
+          }),
+        ),
+      )
+    : updated(model);
+}
+
+function applySettingsRequest(
+  request: SettingsPage.AppRequest,
+  model: AppState,
+): Next {
+  switch (request.kind) {
+    case "SaveSettings":
+      return saveSettings(request.settings, model);
+
+    case "ChooseInput":
+      return chooseInput(request.device, model);
+
+    case "ExportData":
+      return updated(
+        model,
+        Outgoing.downloadFile(
+          `piopiano-${Format.date(model.session.zone, model.session.now)}.json`,
+          JSON.stringify(
+            Bundle.encode({
+              exportedAt: model.session.now,
+              data: model.session.data,
+            }),
+            null,
+            2,
+          ),
+        ),
+      );
+
+    case "ClearData":
+      return updated(
+        updateSession(
+          (session) =>
+            Session.setDeviceAnalyses(new Map(), {
+              ...session,
+              assistantPassword: undefined,
+              assistant: new Map(),
+            }),
+          updateData(() => emptyData, {
+            ...model,
+            piece: undefined,
+            notice: info("All data deleted."),
+          }),
+        ),
+        Outgoing.clearStorage(),
+      );
+
+    case "SaveAssistantPassword": {
+      const { password } = request;
+      return updated(
+        updateSession(
+          (session) => ({ ...session, assistantPassword: password }),
+          model,
+        ),
+        Outgoing.putAssistantPassword(password),
+      );
+    }
+
+    case "CheckAssistantConnection": {
+      const assistant = model.session.data.settings.assistant;
+      return assistant.enabled
+        ? updated(
+            model,
+            Outgoing.listAssistantModels(
+              assistant,
+              model.session.assistantPassword ?? "",
+            ),
+          )
+        : updated(model);
+    }
+  }
+}
+
+function applySightReadingRequest(
+  request: SightReadingPage.AppRequest,
+  model: AppState,
+): Next {
+  switch (request.kind) {
+    case "BeginExercises":
+      return updated(
+        { ...model, exerciseRequest: request.request },
+        pushUrl("/sight-reading/exercise"),
+      );
+
+    case "SaveSightReading":
+      return saveSightReading(request.sightReading, model);
+  }
+}
+
+function saveSightReading(
+  sightReading: SightReading.SightReading,
+  model: AppState,
+): Next {
+  return updated(
+    updateData((data) => ({ ...data, sightReading }), model),
+    Outgoing.putRecord("SightReadingStore", SightReading.encode(sightReading)),
+  );
+}
+
+function applyPieceRequest(
+  request: PiecePage.AppRequest,
+  model: AppState,
+): Next {
+  switch (request.kind) {
+    case "RecordAttempt": {
+      const [id, seeded] = freshId(model);
+      const attempt = { id, ...request.attempt };
+      return updated(
+        updateData(
+          (data) => ({ ...data, attempts: [attempt, ...data.attempts] }),
+          seeded,
+        ),
+        Outgoing.putRecord("Attempts", Attempt.encode(attempt)),
+      );
+    }
+
+    case "CreateSection": {
+      const [id, [created, effects]] = createSection(request.section, model);
+      return updated(
+        mapPiece(
+          (pieceModel) => ({ ...pieceModel, selectedSectionId: id }),
+          created,
+        ),
+        ...effects,
+      );
+    }
+
+    case "CreateSections":
+      return request.sections.reduce<Next>(
+        (step, section) =>
+          andThen((current) => createSection(section, current)[1], step),
+        updated(model),
+      );
+
+    case "UpdateSection": {
+      const { section } = request;
+      return updated(
+        updateData(
+          (data) => ({
+            ...data,
+            sections: data.sections.map((current) =>
+              replaceIf(section, current),
+            ),
+          }),
+          model,
+        ),
+        Outgoing.putRecord("Sections", Section.encode(section)),
+      );
+    }
+
+    case "UpdatePiece":
+      return savePiece(request.piece, model);
+
+    case "DeleteSection": {
+      const { sectionId } = request;
+      const attemptIds = model.session.data.attempts
+        .filter((attempt) => attempt.sectionId === sectionId)
+        .map((attempt) => attempt.id);
+      return updated(
+        updateData(
+          (data) => ({
+            ...data,
+            sections: data.sections.filter(
+              (section) => section.id !== sectionId,
+            ),
+            attempts: data.attempts.filter(
+              (attempt) => attempt.sectionId !== sectionId,
+            ),
+          }),
+          model,
+        ),
+        Outgoing.deleteRecords("Sections", [sectionId]),
+        Outgoing.deleteRecords("Attempts", attemptIds),
+      );
+    }
+
+    case "KeyPressed":
+      return keyPressed(untimed, request.midi, model);
+
+    case "KeyReleased":
+      return keyReleased(untimed, request.midi, model);
+
+    case "ModeRemembered":
+      return updated({ ...model, pieceMode: request.mode });
+
+    case "WholeRunFinished":
+      return recordScoreRun(request.attempt, model);
+  }
+}
+
+function applyExerciseRequest(
+  request: Exercise.AppRequest,
+  model: AppState,
+): Next {
+  switch (request.kind) {
+    case "RecordExercise": {
+      const { exercise } = request;
+      return updated(
+        updateData(
+          (data) => ({ ...data, exercises: [exercise, ...data.exercises] }),
+          model,
+        ),
+        Outgoing.putRecord("Exercises", ExerciseData.encode(exercise)),
+      );
+    }
+
+    case "RecordExerciseAttempt": {
+      const [id, seeded] = freshId(model);
+      const attempt = { id, ...request.attempt };
+      return updated(
+        updateData(
+          (data) => ({
+            ...data,
+            exerciseAttempts: [attempt, ...data.exerciseAttempts],
+          }),
+          seeded,
+        ),
+        Outgoing.putRecord("ExerciseAttempts", ExerciseAttempt.encode(attempt)),
+      );
+    }
+
+    case "SaveSightReading":
+      return saveSightReading(request.sightReading, model);
+
+    case "OpenPiece":
+      return updated(
+        { ...model, exerciseRequest: undefined },
+        pushUrl(`/piece/${request.pieceId}`),
+      );
+
+    case "Finished":
+      return updated(
+        { ...model, exerciseRequest: undefined },
+        pushUrl("/sight-reading"),
+      );
+  }
+}
+
+function applyScalesRequest(request: Scales.AppRequest, model: AppState): Next {
+  return saveScales(request.scales, model);
+}
+
+function applyScalesExerciseRequest(
+  request: ScalesExercise.AppRequest,
+  model: AppState,
+): Next {
+  switch (request.kind) {
+    case "SaveScales":
+      return saveScales(request.scales, model);
+
+    case "RecordScaleAttempt": {
+      const [id, seeded] = freshId(model);
+      return recordScaleAttempt({ id, ...request.attempt }, seeded);
+    }
+
+    case "OpenItem":
+      return updated(
+        model,
+        pushUrl(
+          Route.toPath({ kind: "ScaleItemRoute", value: request.itemId }),
+        ),
+      );
+
+    case "Finished":
+      return updated(model, pushUrl(Route.toPath({ kind: "ScalesRoute" })));
+  }
 }
 
 /** Whether an action belongs to the own pieces, or to their details form, listed at a place. */
@@ -762,19 +873,25 @@ function openExercise(request: Request.Request, model: AppState): Next {
 
 /** Runs an exercise page update. */
 function withExercise(
-  step: (exercise: Exercise.Model) => Update<Exercise.Model>,
+  step: (
+    exercise: Exercise.Model,
+  ) => PageUpdate<Exercise.Model, Exercise.AppRequest>,
   model: AppState,
 ): Next {
   if (model.exercise === undefined) return updated(model);
-  const [exercise, effects] = step(model.exercise);
-  return updated({ ...model, exercise }, ...effects);
+  const [exercise, effects, requests] = step(model.exercise);
+  return applyRequests(
+    applyExerciseRequest,
+    requests,
+    updated({ ...model, exercise }, ...effects),
+  );
 }
 
 function withExerciseCmd(
   step: (
     session: Session.Session,
     exercise: Exercise.Model,
-  ) => Update<Exercise.Model>,
+  ) => PageUpdate<Exercise.Model, Exercise.AppRequest>,
   model: AppState,
 ): Next {
   return withExercise((exercise) => step(model.session, exercise), model);
@@ -806,19 +923,25 @@ function openScalesExercise(request: ScalesRequest, model: AppState): Next {
 
 /** Runs a scales exercise page update. */
 function withScalesExercise(
-  step: (exercise: ScalesExercise.Model) => Update<ScalesExercise.Model>,
+  step: (
+    exercise: ScalesExercise.Model,
+  ) => PageUpdate<ScalesExercise.Model, ScalesExercise.AppRequest>,
   model: AppState,
 ): Next {
   if (model.scalesExercise === undefined) return updated(model);
-  const [scalesExercise, effects] = step(model.scalesExercise);
-  return updated({ ...model, scalesExercise }, ...effects);
+  const [scalesExercise, effects, requests] = step(model.scalesExercise);
+  return applyRequests(
+    applyScalesExerciseRequest,
+    requests,
+    updated({ ...model, scalesExercise }, ...effects),
+  );
 }
 
 function withScalesExerciseCmd(
   step: (
     session: Session.Session,
     exercise: ScalesExercise.Model,
-  ) => Update<ScalesExercise.Model>,
+  ) => PageUpdate<ScalesExercise.Model, ScalesExercise.AppRequest>,
   model: AppState,
 ): Next {
   return withScalesExercise((exercise) => step(model.session, exercise), model);
@@ -836,12 +959,18 @@ function mapScalesExercise(
 
 /** Runs a piece page update. */
 function withPiece(
-  step: (pieceModel: PiecePage.Model) => Update<PiecePage.Model>,
+  step: (
+    pieceModel: PiecePage.Model,
+  ) => PageUpdate<PiecePage.Model, PiecePage.AppRequest>,
   model: AppState,
 ): Next {
   if (model.piece === undefined) return updated(model);
-  const [piece, effects] = step(model.piece);
-  return updated({ ...model, piece }, ...effects);
+  const [piece, effects, requests] = step(model.piece);
+  return applyRequests(
+    applyPieceRequest,
+    requests,
+    updated({ ...model, piece }, ...effects),
+  );
 }
 
 // EFFECTS

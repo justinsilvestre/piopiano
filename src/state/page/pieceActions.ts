@@ -1,6 +1,5 @@
 import type { Posix } from "#core/time.ts";
 import { ActionType } from "#state/app/actionType.ts";
-import type { Piece } from "#state/library/piece.ts";
 import type { Section } from "#state/library/section.ts";
 import type {
   CursorBox,
@@ -11,7 +10,6 @@ import type {
   SectionForm,
 } from "#state/page/piece.ts";
 import type { Suggested } from "#state/page/sectionSuggestions.ts";
-import type { Attempt } from "#state/progress/attempt.ts";
 import type { Hands } from "#state/score/hand.ts";
 import type { ChosenKey } from "#state/score/key.ts";
 
@@ -120,31 +118,6 @@ export const pieceActions = {
   /** A key was pressed anywhere on the page. `targetTagName` is the tag name of the focused element, if any. */
   pieceKeyDown: (key: string, targetTagName: string | undefined) =>
     ({ type: ActionType.PIECE_KEY_DOWN, key, targetTagName }) as const,
-  /** Asks the app to record an attempt, which it gives an id. */
-  pieceRecordAttemptRequested: (attempt: Omit<Attempt, "id">) =>
-    ({ type: ActionType.PIECE_RECORD_ATTEMPT_REQUESTED, attempt }) as const,
-  /** Asks the app to store a new section, which it gives an id. */
-  pieceCreateSectionRequested: (section: Omit<Section, "id">) =>
-    ({ type: ActionType.PIECE_CREATE_SECTION_REQUESTED, section }) as const,
-  /** Asks the app to store new sections, which it gives ids. */
-  pieceCreateSectionsRequested: (sections: readonly Omit<Section, "id">[]) =>
-    ({ type: ActionType.PIECE_CREATE_SECTIONS_REQUESTED, sections }) as const,
-  pieceUpdateSectionRequested: (section: Section) =>
-    ({ type: ActionType.PIECE_UPDATE_SECTION_REQUESTED, section }) as const,
-  pieceUpdatePieceRequested: (piece: Piece) =>
-    ({ type: ActionType.PIECE_UPDATE_PIECE_REQUESTED, piece }) as const,
-  pieceDeleteSectionRequested: (sectionId: string) =>
-    ({ type: ActionType.PIECE_DELETE_SECTION_REQUESTED, sectionId }) as const,
-  /** A key was pressed on the on-screen keyboard. */
-  pieceKeyPressedRequested: (midi: number) =>
-    ({ type: ActionType.PIECE_KEY_PRESSED_REQUESTED, midi }) as const,
-  pieceKeyReleasedRequested: (midi: number) =>
-    ({ type: ActionType.PIECE_KEY_RELEASED_REQUESTED, midi }) as const,
-  pieceModeRememberedRequested: (mode: Mode) =>
-    ({ type: ActionType.PIECE_MODE_REMEMBERED_REQUESTED, mode }) as const,
-  /** Reports a run through every step of the whole piece. The app gives the attempt an id. */
-  pieceWholeRunFinishedRequested: (attempt: Omit<Attempt, "id">) =>
-    ({ type: ActionType.PIECE_WHOLE_RUN_FINISHED_REQUESTED, attempt }) as const,
 };
 
 export type PieceAction = ReturnType<

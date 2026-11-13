@@ -1,6 +1,5 @@
 import { ActionType } from "#state/app/actionType.ts";
-import type { Purpose } from "#state/assistant/status.ts";
-import type { Details, Piece } from "#state/library/piece.ts";
+import type { Piece } from "#state/library/piece.ts";
 
 /** The page whose own pieces the action belongs to. */
 export type Place = "home" | "library";
@@ -23,36 +22,6 @@ export const ownPiecesActions = {
     ({ type: ActionType.OWN_PIECES_DELETE_CONFIRMED, id, place }) as const,
   ownPiecesDeleteCancelled: (place: Place) =>
     ({ type: ActionType.OWN_PIECES_DELETE_CANCELLED, place }) as const,
-  ownPiecesEditDetailsRequested: (id: string, details: Details, place: Place) =>
-    ({
-      type: ActionType.OWN_PIECES_EDIT_DETAILS_REQUESTED,
-      id,
-      details,
-      place,
-    }) as const,
-  ownPiecesDeletePieceRequested: (id: string, place: Place) =>
-    ({
-      type: ActionType.OWN_PIECES_DELETE_PIECE_REQUESTED,
-      id,
-      place,
-    }) as const,
-  ownPiecesAskAssistantRequested: (
-    purpose: Purpose,
-    id: string,
-    place: Place,
-  ) =>
-    ({
-      type: ActionType.OWN_PIECES_ASK_ASSISTANT_REQUESTED,
-      purpose,
-      id,
-      place,
-    }) as const,
-  ownPiecesDismissProposalsRequested: (id: string, place: Place) =>
-    ({
-      type: ActionType.OWN_PIECES_DISMISS_PROPOSALS_REQUESTED,
-      id,
-      place,
-    }) as const,
 };
 
 export type OwnPiecesAction = ReturnType<

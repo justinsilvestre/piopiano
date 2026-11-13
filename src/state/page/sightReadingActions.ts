@@ -19,18 +19,6 @@ export const sightReadingActions = {
     ({ type: ActionType.SIGHT_READING_MORE_ENTRIES_PRESSED }) as const,
   sightReadingBeginPressed: (request: Request) =>
     ({ type: ActionType.SIGHT_READING_BEGIN_PRESSED, request }) as const,
-  /** Asks the app to start exercises for the request. */
-  sightReadingBeginExercisesRequested: (request: Request) =>
-    ({
-      type: ActionType.SIGHT_READING_BEGIN_EXERCISES_REQUESTED,
-      request,
-    }) as const,
-  /** Asks the app to store the user's sight-reading level and options. */
-  sightReadingSaveSightReadingRequested: (sightReading: SightReading) =>
-    ({
-      type: ActionType.SIGHT_READING_SAVE_SIGHT_READING_REQUESTED,
-      sightReading,
-    }) as const,
 };
 
 export type SightReadingAction = ReturnType<

@@ -2,8 +2,7 @@
 import { ActionType } from "#state/app/actionType.ts";
 import type { AppAction } from "#state/app/appAction.ts";
 import { actions } from "#state/app/appAction.ts";
-import { dispatch, type Effect } from "#state/app/effect.ts";
-import { type Update, updated } from "#state/app/updated.ts";
+import { type PageUpdate, pageUpdated } from "#state/app/pageUpdate.ts";
 import type { Connection } from "#state/assistant/status.ts";
 import * as Outgoing from "#state/bridge/outgoing.ts";
 import type * as Midi from "#state/midi.ts";
@@ -28,68 +27,80 @@ export function connectionChecked(connection: Connection, model: Model): Model {
   };
 }
 
+/** What the settings screen asks of the app, including what the assistant's part asks. */
+export type AppRequest =
+  | { readonly kind: "SaveSettings"; readonly settings: Settings }
+  | { readonly kind: "ChooseInput"; readonly device: Midi.Device }
+  | { readonly kind: "ExportData" }
+  | { readonly kind: "ClearData" }
+  | {
+      readonly kind: "SaveAssistantPassword";
+      readonly password: string | undefined;
+    }
+  | { readonly kind: "CheckAssistantConnection" };
+
 export function update(
   current: Settings,
   action: AppAction,
   model: Model,
-): Update<Model> {
+): PageUpdate<Model, AppRequest> {
   if (isSettingsAssistantAction(action)) {
-    const [assistant, effects] = SettingsAssistant.update(
+    const [assistant, effects, requests] = SettingsAssistant.update(
       action,
       model.assistant,
     );
-    return updated(
+    return pageUpdated(
       { ...model, assistant },
-      ...effects.map((effect) => assistantEffect(current, effect)),
+      effects,
+      requests.map((request) => assistantRequest(current, request)),
     );
   }
   switch (action.type) {
     case ActionType.SETTINGS_SETTINGS_CHANGED:
-      return updated(
+      return pageUpdated(
         model,
-        dispatch(actions.settingsSaveSettingsRequested(action.settings)),
+        [],
+        [{ kind: "SaveSettings", settings: action.settings }],
       );
     case ActionType.SETTINGS_INPUT_CHOSEN:
-      return updated(
+      return pageUpdated(
         model,
-        dispatch(actions.settingsChooseInputRequested(action.device)),
+        [],
+        [{ kind: "ChooseInput", device: action.device }],
       );
     case ActionType.SETTINGS_EXPORT_PRESSED:
-      return updated(model, dispatch(actions.settingsExportDataRequested()));
+      return pageUpdated(model, [], [{ kind: "ExportData" }]);
     case ActionType.SETTINGS_IMPORT_PRESSED:
-      return updated(model, Outgoing.pickBundle());
+      return pageUpdated(model, [Outgoing.pickBundle()]);
     case ActionType.SETTINGS_CLEAR_PRESSED:
-      return updated({ ...model, confirmingClear: true });
+      return pageUpdated({ ...model, confirmingClear: true });
     case ActionType.SETTINGS_CLEAR_CONFIRMED:
-      return updated(
+      return pageUpdated(
         { ...model, confirmingClear: false },
-        dispatch(actions.settingsClearDataRequested()),
+        [],
+        [{ kind: "ClearData" }],
       );
     case ActionType.SETTINGS_CLEAR_CANCELLED:
-      return updated({ ...model, confirmingClear: false });
+      return pageUpdated({ ...model, confirmingClear: false });
     default:
-      return updated(model);
+      return pageUpdated(model);
   }
 }
 
-function assistantEffect(settings: Settings, effect: Effect): Effect {
-  if (effect.type !== "dispatch") return effect;
-  switch (effect.action.type) {
-    case ActionType.SETTINGS_ASSISTANT_SAVE_ASSISTANT_REQUESTED:
-      return dispatch(
-        actions.settingsSaveSettingsRequested({
-          ...settings,
-          assistant: effect.action.assistant,
-        }),
-      );
-    case ActionType.SETTINGS_ASSISTANT_SAVE_PASSWORD_REQUESTED:
-      return dispatch(
-        actions.settingsSaveAssistantPasswordRequested(effect.action.password),
-      );
-    case ActionType.SETTINGS_ASSISTANT_CHECK_CONNECTION_REQUESTED:
-      return dispatch(actions.settingsCheckAssistantConnectionRequested());
-    default:
-      return effect;
+function assistantRequest(
+  settings: Settings,
+  request: SettingsAssistant.AppRequest,
+): AppRequest {
+  switch (request.kind) {
+    case "SaveAssistant":
+      return {
+        kind: "SaveSettings",
+        settings: { ...settings, assistant: request.assistant },
+      };
+    case "SavePassword":
+      return { kind: "SaveAssistantPassword", password: request.password };
+    case "CheckConnection":
+      return { kind: "CheckAssistantConnection" };
   }
 }
 

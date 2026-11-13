@@ -14,17 +14,6 @@ export const libraryDetailsActions = {
     ({ type: ActionType.LIBRARY_DETAILS_CANCELLED, place }) as const,
   libraryDetailsAskPressed: (place: Place) =>
     ({ type: ActionType.LIBRARY_DETAILS_ASK_PRESSED, place }) as const,
-  libraryDetailsSaveRequested: (id: string, details: Details, place: Place) =>
-    ({
-      type: ActionType.LIBRARY_DETAILS_SAVE_REQUESTED,
-      id,
-      details,
-      place,
-    }) as const,
-  libraryDetailsCloseRequested: (id: string, place: Place) =>
-    ({ type: ActionType.LIBRARY_DETAILS_CLOSE_REQUESTED, id, place }) as const,
-  libraryDetailsAskRequested: (id: string, place: Place) =>
-    ({ type: ActionType.LIBRARY_DETAILS_ASK_REQUESTED, id, place }) as const,
 };
 
 export type LibraryDetailsAction = ReturnType<

@@ -5,10 +5,8 @@
 import { ActionType } from "#state/app/actionType.ts";
 import type { AppAction } from "#state/app/appAction.ts";
 import { actions } from "#state/app/appAction.ts";
-import { dispatch } from "#state/app/effect.ts";
+import { type PageUpdate, pageUpdated } from "#state/app/pageUpdate.ts";
 import type { Subscription } from "#state/app/subscription.ts";
-import type { Update } from "#state/app/updated.ts";
-import { updated } from "#state/app/updated.ts";
 import * as Outgoing from "#state/bridge/outgoing.ts";
 import { isLibraryDetailsAction } from "#state/page/libraryDetailsActions.ts";
 import * as LibraryFilters from "#state/page/libraryFilters.ts";
@@ -25,33 +23,43 @@ export type History = "Push" | "Replace";
 
 export const init: Model = LibraryModel.init;
 
+/** What the Library asks of the app: to show another query, and what its own pieces ask. */
+export type AppRequest =
+  | {
+      readonly kind: "Navigate";
+      readonly query: LibraryQuery;
+      readonly history: History;
+    }
+  | OwnPieces.AppRequest;
+
 /** Updates the Library showing the given query. */
 export function update(
   query: LibraryQuery,
   action: AppAction,
   model: Model,
-): Update<Model> {
+): PageUpdate<Model, AppRequest> {
   if (isLibraryFiltersAction(action) && action.place === "library")
     return updateFilters(query, action, model);
   if (
     (isOwnPiecesAction(action) || isLibraryDetailsAction(action)) &&
     action.place === "library"
   ) {
-    const [own, effects] = OwnPieces.update(action, model.own);
-    return updated({ ...model, own }, ...effects);
+    const [own, effects, requests] = OwnPieces.update(action, model.own);
+    return pageUpdated({ ...model, own }, effects, requests);
   }
   switch (action.type) {
     case ActionType.LIBRARY_QUERY_CHOSEN:
-      return updated(
+      return pageUpdated(
         { ...model, sortMenuOpen: false },
-        dispatch(actions.libraryNavigateRequested(action.query, "Push")),
+        [],
+        [{ kind: "Navigate", query: action.query, history: "Push" }],
       );
     case ActionType.LIBRARY_SORT_MENU_TOGGLED:
-      return updated({ ...model, sortMenuOpen: !model.sortMenuOpen });
+      return pageUpdated({ ...model, sortMenuOpen: !model.sortMenuOpen });
     case ActionType.LIBRARY_SORT_MENU_CLOSED:
-      return updated({ ...model, sortMenuOpen: false });
+      return pageUpdated({ ...model, sortMenuOpen: false });
     case ActionType.LIBRARY_MORE_PRESSED:
-      return updated({
+      return pageUpdated({
         ...model,
         paging: {
           query: action.query,
@@ -59,9 +67,9 @@ export function update(
         },
       });
     case ActionType.LIBRARY_IMPORT_PRESSED:
-      return updated(model, Outgoing.pickScores());
+      return pageUpdated(model, [Outgoing.pickScores()]);
     default:
-      return updated(model);
+      return pageUpdated(model);
   }
 }
 
@@ -69,18 +77,23 @@ function updateFilters(
   query: LibraryQuery,
   action: AppAction,
   model: Model,
-): Update<Model> {
+): PageUpdate<Model, AppRequest> {
   const [filters, chosen] = LibraryFilters.update(
     action,
     query.selection,
     model.filters,
   );
-  if (chosen === undefined) return updated({ ...model, filters });
-  return updated(
+  if (chosen === undefined) return pageUpdated({ ...model, filters });
+  return pageUpdated(
     { ...model, filters },
-    dispatch(
-      actions.libraryNavigateRequested({ ...query, selection: chosen }, "Push"),
-    ),
+    [],
+    [
+      {
+        kind: "Navigate",
+        query: { ...query, selection: chosen },
+        history: "Push",
+      },
+    ],
   );
 }
 

@@ -4,15 +4,15 @@
  * The steps of one item are in `ScalesExerciseRun`, and the view is in `ScalesExerciseView`.
  *
  * `init` takes the seed `Main` owns, for choosing a level check's items, and returns the seed it leaves.
- * `scalesExerciseFinishedRequested` asks `Main` to leave the screen for the scales home.
+ * The `Finished` request asks the app to leave the screen for the scales home.
  */
 
 import type * as Random from "#core/random.ts";
 import type { Posix } from "#core/time.ts";
 import { ActionType } from "#state/app/actionType.ts";
-import { type AppAction, actions } from "#state/app/appAction.ts";
-import { dispatch, type Effect } from "#state/app/effect.ts";
-import { type Update, updated } from "#state/app/updated.ts";
+import type { AppAction } from "#state/app/appAction.ts";
+import type { Effect } from "#state/app/effect.ts";
+import { type PageUpdate, pageUpdated } from "#state/app/pageUpdate.ts";
 import * as Outgoing from "#state/bridge/outgoing.ts";
 import type { Run } from "#state/page/scalesExerciseRun.ts";
 import * as ScalesExerciseRun from "#state/page/scalesExerciseRun.ts";
@@ -49,6 +49,18 @@ export type Verdict = Readonly<{
   passed: boolean;
   fellShort: readonly string[];
 }>;
+
+/** What the scales exercise asks of the app: to keep attempts and the scales record, to open an item, and to leave the screen. */
+export type AppRequest =
+  | {
+      readonly kind: "RecordScaleAttempt";
+      readonly attempt: Omit<Attempt, "id">;
+    }
+  | { readonly kind: "SaveScales"; readonly scales: Scales }
+  | { readonly kind: "OpenItem"; readonly itemId: string }
+  | { readonly kind: "Finished" };
+
+type Next = PageUpdate<Model, AppRequest>;
 
 export function init(
   session: Session,
@@ -132,10 +144,10 @@ export function update(
   session: Session,
   action: AppAction,
   model: Model,
-): Update<Model> {
+): Next {
   switch (action.type) {
     case ActionType.SCALES_EXERCISE_SCORE_LOADED:
-      return updated(
+      return pageUpdated(
         mapRun((run) => ScalesExerciseRun.loaded(action.steps, run), model),
       );
     case ActionType.SCALES_EXERCISE_SCORE_FAILED:
@@ -146,58 +158,58 @@ export function update(
     case ActionType.SCALES_EXERCISE_START_PRESSED:
       return startPressed(session, model);
     case ActionType.SCALES_EXERCISE_STOP_PRESSED:
-      return updated(
-        mapRun(ScalesExerciseRun.stop, model),
+      return pageUpdated(mapRun(ScalesExerciseRun.stop, model), [
         Outgoing.stopPlayback(),
-      );
+      ]);
     case ActionType.SCALES_EXERCISE_AGAIN_PRESSED:
-      return updated(
+      return pageUpdated(
         model.request.kind === "LevelCheck"
           ? model
           : mapRun(ScalesExerciseRun.again, model),
       );
     case ActionType.SCALES_EXERCISE_OPEN_ITEM_PRESSED:
-      return updated(
+      return pageUpdated(
         model,
-        Outgoing.stopPlayback(),
-        dispatch(actions.scalesExerciseOpenItemRequested(action.itemId)),
+        [Outgoing.stopPlayback()],
+        [{ kind: "OpenItem", itemId: action.itemId }],
       );
     case ActionType.SCALES_EXERCISE_NEXT_PRESSED:
       return moveOn(session, { ...model, notice: undefined });
     case ActionType.SCALES_EXERCISE_ONCE_MORE_PRESSED:
-      return updated(onceMore(model));
+      return pageUpdated(onceMore(model));
     case ActionType.SCALES_EXERCISE_DONE_PRESSED:
-      return updated(
+      return pageUpdated(
         model,
-        Outgoing.stopPlayback(),
-        dispatch(actions.scalesExerciseFinishedRequested()),
+        [Outgoing.stopPlayback()],
+        [{ kind: "Finished" }],
       );
     default:
-      return updated(model);
+      return pageUpdated(model);
   }
 }
 
-function startPressed(session: Session, model: Model): Update<Model> {
-  if (model.run === undefined) return updated(model);
+function startPressed(session: Session, model: Model): Next {
+  if (model.run === undefined) return pageUpdated(model);
   const [started, effects] = ScalesExerciseRun.begin(session, model.run);
-  return updated({ ...model, run: started }, ...effects);
+  return pageUpdated({ ...model, run: started }, effects);
 }
 
 /** Goes on to the next item, or else judges a level check, or else leaves the screen. */
-function moveOn(session: Session, model: Model): Update<Model> {
+function moveOn(session: Session, model: Model): Next {
   const { scales } = session.data;
-  if (model.upcoming.length > 0) return updated(startNext(model));
+  if (model.upcoming.length > 0) return pageUpdated(startNext(model));
   if (model.request.kind === "LevelCheck" && scales !== undefined) {
     const verdict = Standing.checkVerdict(model.checkAttempts);
     const raised = raisedAfterCheck(session.now, scales, verdict);
-    return updated(
+    return pageUpdated(
       { ...model, run: undefined, verdict },
-      ...(raised === undefined
+      [],
+      raised === undefined
         ? []
-        : [dispatch(actions.scalesExerciseSaveScalesRequested(raised))]),
+        : [{ kind: "SaveScales", scales: raised } as const],
     );
   }
-  return updated(model, dispatch(actions.scalesExerciseFinishedRequested()));
+  return pageUpdated(model, [], [{ kind: "Finished" }]);
 }
 
 /** Adds a run of the item just played to the end of a practice sitting, and starts it. */
@@ -229,8 +241,8 @@ export function raisedAfterCheck(
 
 // EVENTS
 
-export function onTick(_session: Session, model: Model): Update<Model> {
-  return updated(model);
+export function onTick(_session: Session, model: Model): Next {
+  return pageUpdated(model);
 }
 
 export function onPlaybackStarted(originMs: number, model: Model): Model {
@@ -242,21 +254,22 @@ export function onPlaybackPosition(index: number, model: Model): Model {
 }
 
 /** Scores the item once its playback ends, and records the attempt. */
-export function onPlaybackEnded(session: Session, model: Model): Update<Model> {
+export function onPlaybackEnded(session: Session, model: Model): Next {
   const finished =
     model.run === undefined
       ? undefined
       : ScalesExerciseRun.finish(session.now, model.run);
-  if (finished === undefined) return updated(model);
+  if (finished === undefined) return pageUpdated(model);
   const [run, buildAttempt] = finished;
   const { id: _id, ...attempt } = buildAttempt("");
-  return updated(
+  return pageUpdated(
     {
       ...model,
       run,
       checkAttempts: [...model.checkAttempts, buildAttempt("")],
     },
-    dispatch(actions.scalesExerciseRecordScaleAttemptRequested(attempt)),
+    [],
+    [{ kind: "RecordScaleAttempt", attempt }],
   );
 }
 
@@ -266,17 +279,17 @@ export function onNoteOn(
   timing: Timing,
   midi: number,
   model: Model,
-): Update<Model> {
+): Next {
   const { settings } = session.data;
-  return updated(
+  return pageUpdated(
     mapRun((run) => ScalesExerciseRun.strike(timing, midi, run), model),
-    ...(settings.hearOwnNotes
+    settings.hearOwnNotes
       ? [
           Outgoing.playNotes(settings.soundOutput, [
             { midi, durationSeconds: 0.6 },
           ]),
         ]
-      : []),
+      : [],
   );
 }
 

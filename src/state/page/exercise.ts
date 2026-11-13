@@ -9,9 +9,9 @@
 import { last, zip } from "#core/list.ts";
 import * as Random from "#core/random.ts";
 import { ActionType } from "#state/app/actionType.ts";
-import { type AppAction, actions } from "#state/app/appAction.ts";
-import { dispatch, type Effect } from "#state/app/effect.ts";
-import { type Update, updated } from "#state/app/updated.ts";
+import type { AppAction } from "#state/app/appAction.ts";
+import type { Effect } from "#state/app/effect.ts";
+import { type PageUpdate, pageUpdated } from "#state/app/pageUpdate.ts";
 import * as Outgoing from "#state/bridge/outgoing.ts";
 import * as Id from "#state/id.ts";
 import * as ExerciseRun from "#state/page/exerciseRun.ts";
@@ -47,6 +47,22 @@ export type Verdict = Readonly<{
   fellShort: readonly string[];
 }>;
 
+/** What the exercise screen asks of the app: to keep exercises, attempts, and the sight-reading level, and to leave the screen. */
+export type AppRequest =
+  | { readonly kind: "RecordExercise"; readonly exercise: Exercise }
+  | {
+      readonly kind: "RecordExerciseAttempt";
+      readonly attempt: Omit<ExerciseAttempt, "id">;
+    }
+  | {
+      readonly kind: "SaveSightReading";
+      readonly sightReading: SightReading.SightReading;
+    }
+  | { readonly kind: "OpenPiece"; readonly pieceId: string }
+  | { readonly kind: "Finished" };
+
+type Next = PageUpdate<Model, AppRequest>;
+
 export function init(
   session: Session,
   seed: Random.Seed,
@@ -79,7 +95,7 @@ export function init(
   const [model, effects] =
     run === undefined
       ? startNext(session, empty)
-      : updated({ ...empty, run, position: 1, total: 1 });
+      : pageUpdated({ ...empty, run, position: 1, total: 1 });
   return [model, effects, mainSeed];
 }
 
@@ -179,9 +195,9 @@ function storedRunFor(
 }
 
 /** Moves on to the next chosen exercise and asks for its excerpt, skipping any whose piece is gone. */
-function startNext(session: Session, model: Model): Update<Model> {
+function startNext(session: Session, model: Model): PageUpdate<Model, never> {
   const [first] = model.upcoming;
-  if (first === undefined) return updated({ ...model, run: undefined });
+  if (first === undefined) return pageUpdated({ ...model, run: undefined });
   const [id, slot] = first;
   const next = {
     ...model,
@@ -190,7 +206,7 @@ function startNext(session: Session, model: Model): Update<Model> {
   };
   const piece = findPiece(slot.source.pieceId, session);
   if (piece === undefined) return skip(session, next);
-  return updated(
+  return pageUpdated(
     {
       ...next,
       run: ExerciseRun.fresh(
@@ -200,16 +216,18 @@ function startNext(session: Session, model: Model): Update<Model> {
         slot,
       ),
     },
-    Outgoing.buildExcerpt(id, piece, {
-      firstMeasure: slot.firstMeasure,
-      lastMeasure: slot.lastMeasure,
-      adaptations: slot.adaptations,
-      tempoBpm: slot.tempoBpm,
-    }),
+    [
+      Outgoing.buildExcerpt(id, piece, {
+        firstMeasure: slot.firstMeasure,
+        lastMeasure: slot.lastMeasure,
+        adaptations: slot.adaptations,
+        tempoBpm: slot.tempoBpm,
+      }),
+    ],
   );
 }
 
-function skip(session: Session, model: Model): Update<Model> {
+function skip(session: Session, model: Model): PageUpdate<Model, never> {
   return startNext(session, {
     ...model,
     notice: `Exercise ${model.position} could not be prepared and was skipped.`,
@@ -222,10 +240,10 @@ export function update(
   session: Session,
   action: AppAction,
   model: Model,
-): Update<Model> {
+): Next {
   switch (action.type) {
     case ActionType.EXERCISE_SCORE_LOADED:
-      return updated(
+      return pageUpdated(
         mapRun((run) => ExerciseRun.loaded(session, action.steps, run), model),
       );
 
@@ -233,7 +251,7 @@ export function update(
       return skip(session, model);
 
     case ActionType.EXERCISE_INTRODUCTION_DONE:
-      return updated(
+      return pageUpdated(
         mapRun(
           (run) => ({
             ...run,
@@ -251,13 +269,13 @@ export function update(
       return begin(session, model);
 
     case ActionType.EXERCISE_COUNTDOWN_TOGGLED:
-      return updated({ ...model, countdownOff: !model.countdownOff });
+      return pageUpdated({ ...model, countdownOff: !model.countdownOff });
 
     case ActionType.EXERCISE_STOP_PRESSED:
-      return updated(
+      return pageUpdated(
         model,
-        Outgoing.stopPlayback(),
-        dispatch(actions.exerciseFinishedRequested()),
+        [Outgoing.stopPlayback()],
+        [{ kind: "Finished" }],
       );
 
     case ActionType.EXERCISE_NEXT_PRESSED:
@@ -267,38 +285,38 @@ export function update(
       return again(session, model);
 
     case ActionType.EXERCISE_OPEN_PIECE_PRESSED:
-      return updated(
+      return pageUpdated(
         model,
-        Outgoing.stopPlayback(),
-        dispatch(actions.exerciseOpenPieceRequested(action.pieceId)),
+        [Outgoing.stopPlayback()],
+        [{ kind: "OpenPiece", pieceId: action.pieceId }],
       );
 
     case ActionType.EXERCISE_RETRY_PRESSED: {
       const [retried, effects] = init(session, model.seed, model.request);
-      return updated(retried, ...effects);
+      return pageUpdated(retried, effects);
     }
 
     case ActionType.EXERCISE_DONE_PRESSED:
-      return updated(model, dispatch(actions.exerciseFinishedRequested()));
+      return pageUpdated(model, [], [{ kind: "Finished" }]);
 
     default:
-      return updated(model);
+      return pageUpdated(model);
   }
 }
 
-function again(session: Session, model: Model): Update<Model> {
+function again(session: Session, model: Model): PageUpdate<Model, never> {
   const { run } = model;
   const repeat =
     run &&
     storedRunFor(session, { kind: "RepeatExercise", value: run.exercise.id });
-  if (run === undefined || repeat === undefined) return updated(model);
-  return updated({
+  if (run === undefined || repeat === undefined) return pageUpdated(model);
+  return pageUpdated({
     ...model,
     run: ExerciseRun.again(session.now, repeat.exercise, run),
   });
 }
 
-function moveOn(session: Session, model: Model): Update<Model> {
+function moveOn(session: Session, model: Model): Next {
   if (model.request.kind === "Placement") return movePlacement(session, model);
   if (
     model.request.kind === "LevelCheck" &&
@@ -310,24 +328,26 @@ function moveOn(session: Session, model: Model): Update<Model> {
       sightReadingOf(session),
       model.checkAttempts,
     );
-    return updated(
+    return pageUpdated(
       {
         ...model,
         run: undefined,
         verdict: { passed: outcome.passed, fellShort: outcome.fellShort },
       },
-      ...maybeToList(outcome.raised).map((raised) =>
-        dispatch(actions.exerciseSaveSightReadingRequested(raised)),
+      [],
+      maybeToList(outcome.raised).map(
+        (raised) =>
+          ({ kind: "SaveSightReading", sightReading: raised }) as const,
       ),
     );
   }
   if (model.upcoming.length === 0)
-    return updated(model, dispatch(actions.exerciseFinishedRequested()));
+    return pageUpdated(model, [], [{ kind: "Finished" }]);
   return startNext(session, { ...model, notice: undefined });
 }
 
 /** Decides from the exercise just read whether to read the next level or to place the user. */
-function movePlacement(session: Session, model: Model): Update<Model> {
+function movePlacement(session: Session, model: Model): Next {
   const lastAttempt = last(model.checkAttempts);
   const next =
     lastAttempt &&
@@ -340,7 +360,7 @@ function movePlacement(session: Session, model: Model): Update<Model> {
       return placeAt(session, next.value, model);
 
     case undefined:
-      return updated(model, dispatch(actions.exerciseFinishedRequested()));
+      return pageUpdated(model, [], [{ kind: "Finished" }]);
   }
 }
 
@@ -348,7 +368,7 @@ function readPlacementLevel(
   session: Session,
   level: number,
   model: Model,
-): Update<Model> {
+): Next {
   const [slot, chosenSeed] = placementSlot(session, level, model.seed);
   if (slot === undefined)
     return placeAt(session, Placement.whenNoneFits(level), model);
@@ -362,22 +382,29 @@ function readPlacementLevel(
   });
 }
 
-function placeAt(session: Session, level: number, model: Model): Update<Model> {
-  return updated(
+function placeAt(session: Session, level: number, model: Model): Next {
+  return pageUpdated(
     { ...model, run: undefined, placedAt: level },
-    dispatch(
-      actions.exerciseSaveSightReadingRequested(
-        Outcome.afterPlacement(session.now, level, sightReadingOf(session)),
-      ),
-    ),
+    [],
+    [
+      {
+        kind: "SaveSightReading",
+        sightReading: Outcome.afterPlacement(
+          session.now,
+          level,
+          sightReadingOf(session),
+        ),
+      },
+    ],
   );
 }
 
-function begin(session: Session, model: Model): Update<Model> {
+function begin(session: Session, model: Model): PageUpdate<Model, never> {
   const { run } = model;
-  if (run === undefined || run.phase.kind !== "Looking") return updated(model);
+  if (run === undefined || run.phase.kind !== "Looking")
+    return pageUpdated(model);
   const [started, effects] = ExerciseRun.begin(session, run);
-  return updated({ ...model, run: started }, ...effects);
+  return pageUpdated({ ...model, run: started }, effects);
 }
 
 // EVENTS
@@ -396,8 +423,10 @@ export function onExcerptFailed(
   session: Session,
   requestId: string,
   model: Model,
-): Update<Model> {
-  return isAwaiting(requestId, model) ? skip(session, model) : updated(model);
+): Next {
+  return isAwaiting(requestId, model)
+    ? skip(session, model)
+    : pageUpdated(model);
 }
 
 function isAwaiting(requestId: string, model: Model): boolean {
@@ -410,7 +439,7 @@ function isAwaiting(requestId: string, model: Model): boolean {
 }
 
 /** Starts playing when the look phase's countdown runs out, unless the user turned it off. */
-export function onTick(session: Session, model: Model): Update<Model> {
+export function onTick(session: Session, model: Model): Next {
   const phase = model.run?.phase;
   if (
     phase?.kind === "Looking" &&
@@ -418,7 +447,7 @@ export function onTick(session: Session, model: Model): Update<Model> {
     !(model.countdownOff && isCountdownOptional(session))
   )
     return begin(session, model);
-  return updated(model);
+  return pageUpdated(model);
 }
 
 /** The look phase's countdown can be turned off at Level 2 and below. */
@@ -435,21 +464,21 @@ export function onPlaybackPosition(index: number, model: Model): Model {
 }
 
 /** Scores the exercise once its playback ends, and records the attempt, and the exercise with its first attempt. */
-export function onPlaybackEnded(session: Session, model: Model): Update<Model> {
+export function onPlaybackEnded(session: Session, model: Model): Next {
   const finished = model.run && ExerciseRun.finish(session.now, model.run);
-  if (finished === undefined) return updated(model);
+  if (finished === undefined) return pageUpdated(model);
   const [run, attempt] = finished;
   const recordExercise = run.isRecorded
     ? []
-    : [dispatch(actions.exerciseRecordExerciseRequested(run.exercise))];
-  return updated(
+    : [{ kind: "RecordExercise", exercise: run.exercise } as const];
+  return pageUpdated(
     {
       ...model,
       run: { ...run, isRecorded: true },
       checkAttempts: [...model.checkAttempts, { id: "", ...attempt }],
     },
-    ...recordExercise,
-    dispatch(actions.exerciseRecordExerciseAttemptRequested(attempt)),
+    [],
+    [...recordExercise, { kind: "RecordExerciseAttempt", attempt }],
   );
 }
 
@@ -459,15 +488,14 @@ export function onNoteOn(
   timing: Timing,
   midi: number,
   model: Model,
-): Update<Model> {
+): Next {
   const struck = mapRun((run) => ExerciseRun.strike(timing, midi, run), model);
-  if (!session.data.settings.hearOwnNotes) return updated(struck);
-  return updated(
-    struck,
+  if (!session.data.settings.hearOwnNotes) return pageUpdated(struck);
+  return pageUpdated(struck, [
     Outgoing.playNotes(session.data.settings.soundOutput, [
       { midi, durationSeconds: 0.6 },
     ]),
-  );
+  ]);
 }
 
 // HELPERS

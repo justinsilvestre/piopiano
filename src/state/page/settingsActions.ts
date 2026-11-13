@@ -18,29 +18,6 @@ export const settingsActions = {
     ({ type: ActionType.SETTINGS_CLEAR_CONFIRMED }) as const,
   settingsClearCancelled: () =>
     ({ type: ActionType.SETTINGS_CLEAR_CANCELLED }) as const,
-  /** Asks the app to keep the settings. */
-  settingsSaveSettingsRequested: (settings: Settings) =>
-    ({ type: ActionType.SETTINGS_SAVE_SETTINGS_REQUESTED, settings }) as const,
-  /** Asks the app to listen to the input the user chose. */
-  settingsChooseInputRequested: (device: Device) =>
-    ({ type: ActionType.SETTINGS_CHOOSE_INPUT_REQUESTED, device }) as const,
-  /** Asks the app to export the user's data as a bundle. */
-  settingsExportDataRequested: () =>
-    ({ type: ActionType.SETTINGS_EXPORT_DATA_REQUESTED }) as const,
-  /** Asks the app to delete all the user's data. */
-  settingsClearDataRequested: () =>
-    ({ type: ActionType.SETTINGS_CLEAR_DATA_REQUESTED }) as const,
-  /** Asks the app to keep the assistant's password, or to forget it when there is none. */
-  settingsSaveAssistantPasswordRequested: (password: string | undefined) =>
-    ({
-      type: ActionType.SETTINGS_SAVE_ASSISTANT_PASSWORD_REQUESTED,
-      password,
-    }) as const,
-  /** Asks the app to check the connection to the assistant's server. */
-  settingsCheckAssistantConnectionRequested: () =>
-    ({
-      type: ActionType.SETTINGS_CHECK_ASSISTANT_CONNECTION_REQUESTED,
-    }) as const,
 };
 
 export type SettingsAction = ReturnType<

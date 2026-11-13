@@ -5,9 +5,11 @@
 import { ActionType } from "#state/app/actionType.ts";
 import type { AppAction } from "#state/app/appAction.ts";
 import { actions } from "#state/app/appAction.ts";
-import { dispatch, type Effect, focus } from "#state/app/effect.ts";
+import { focus } from "#state/app/effect.ts";
+import { type PageUpdate, pageUpdated } from "#state/app/pageUpdate.ts";
 import type { Subscription } from "#state/app/subscription.ts";
-import { type Update, updated } from "#state/app/updated.ts";
+import type { Purpose } from "#state/assistant/status.ts";
+import type { Details } from "#state/library/piece.ts";
 import * as EditDetailsDialog from "#state/page/editDetailsDialog.ts";
 import * as LibraryDetails from "#state/page/libraryDetails.ts";
 import { isLibraryDetailsAction } from "#state/page/libraryDetailsActions.ts";
@@ -30,64 +32,84 @@ export const init: Model = {
   confirmingDelete: undefined,
 };
 
+/** What the own pieces ask of the app: changes to a piece, its deletion, and the assistant's help. */
+export type AppRequest =
+  | {
+      readonly kind: "EditDetails";
+      readonly id: string;
+      readonly details: Details;
+    }
+  | { readonly kind: "DeletePiece"; readonly id: string }
+  | {
+      readonly kind: "AskAssistant";
+      readonly purpose: Purpose;
+      readonly id: string;
+    }
+  | { readonly kind: "DismissProposals"; readonly id: string };
+
+type Next = PageUpdate<Model, AppRequest>;
+
 /** Handles the actions of the own pieces at one place, and those of the details form that is open there. */
-export function update(action: AppAction, model: Model): Update<Model> {
+export function update(action: AppAction, model: Model): Next {
   if (isLibraryDetailsAction(action)) return updateDetails(action, model);
   switch (action.type) {
     case ActionType.OWN_PIECES_MENU_TOGGLED:
-      return updated({
+      return pageUpdated({
         ...model,
         openMenu: toggled(action.id, model.openMenu),
       });
     case ActionType.OWN_PIECES_MENU_CLOSED:
-      return updated({ ...model, openMenu: undefined });
+      return pageUpdated({ ...model, openMenu: undefined });
     case ActionType.OWN_PIECES_EDIT_PRESSED:
-      return updated(
+      return pageUpdated(
         {
           ...model,
           editing: LibraryDetails.init(action.piece),
           openMenu: undefined,
         },
-        focus(
-          EditDetailsDialog.focusId,
-          actions.ownPiecesDialogFocused(action.place),
-        ),
+        [
+          focus(
+            EditDetailsDialog.focusId,
+            actions.ownPiecesDialogFocused(action.place),
+          ),
+        ],
       );
     case ActionType.OWN_PIECES_RETRY_PRESSED:
-      return updated(
+      return pageUpdated(
         model,
-        dispatch(
-          actions.ownPiecesAskAssistantRequested(
-            "FillIn",
-            action.id,
-            action.place,
-          ),
-        ),
+        [],
+        [{ kind: "AskAssistant", purpose: "FillIn", id: action.id }],
       );
     case ActionType.OWN_PIECES_DELETE_PRESSED:
-      return updated({
+      return pageUpdated({
         ...model,
         confirmingDelete: action.id,
         openMenu: undefined,
       });
     case ActionType.OWN_PIECES_DELETE_CONFIRMED:
-      return updated(
+      return pageUpdated(
         { ...model, confirmingDelete: undefined },
-        dispatch(
-          actions.ownPiecesDeletePieceRequested(action.id, action.place),
-        ),
+        [],
+        [{ kind: "DeletePiece", id: action.id }],
       );
     case ActionType.OWN_PIECES_DELETE_CANCELLED:
-      return updated({ ...model, confirmingDelete: undefined });
+      return pageUpdated({ ...model, confirmingDelete: undefined });
     default:
-      return updated(model);
+      return pageUpdated(model);
   }
 }
 
-function updateDetails(action: AppAction, model: Model): Update<Model> {
-  if (model.editing === undefined) return updated(model);
-  const [editing, effects] = LibraryDetails.update(action, model.editing);
-  return updated({ ...model, editing }, ...effects.map(detailsEffect));
+function updateDetails(action: AppAction, model: Model): Next {
+  if (model.editing === undefined) return pageUpdated(model);
+  const [editing, effects, requests] = LibraryDetails.update(
+    action,
+    model.editing,
+  );
+  return pageUpdated(
+    { ...model, editing },
+    effects,
+    requests.map(detailsRequest),
+  );
 }
 
 function toggled(id: string, open: string | undefined): string | undefined {
@@ -95,32 +117,14 @@ function toggled(id: string, open: string | undefined): string | undefined {
 }
 
 /** Turns the form's requests into the own pieces' requests. */
-function detailsEffect(effect: Effect): Effect {
-  if (effect.type !== "dispatch") return effect;
-  const { action } = effect;
-  switch (action.type) {
-    case ActionType.LIBRARY_DETAILS_SAVE_REQUESTED:
-      return dispatch(
-        actions.ownPiecesEditDetailsRequested(
-          action.id,
-          action.details,
-          action.place,
-        ),
-      );
-    case ActionType.LIBRARY_DETAILS_CLOSE_REQUESTED:
-      return dispatch(
-        actions.ownPiecesDismissProposalsRequested(action.id, action.place),
-      );
-    case ActionType.LIBRARY_DETAILS_ASK_REQUESTED:
-      return dispatch(
-        actions.ownPiecesAskAssistantRequested(
-          "Propose",
-          action.id,
-          action.place,
-        ),
-      );
-    default:
-      return effect;
+function detailsRequest(request: LibraryDetails.AppRequest): AppRequest {
+  switch (request.kind) {
+    case "Save":
+      return { kind: "EditDetails", id: request.id, details: request.details };
+    case "Close":
+      return { kind: "DismissProposals", id: request.id };
+    case "Ask":
+      return { kind: "AskAssistant", purpose: "Propose", id: request.id };
   }
 }
 

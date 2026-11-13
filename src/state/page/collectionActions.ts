@@ -11,9 +11,6 @@ export const collectionActions = {
     ({ type: ActionType.COLLECTION_SORT_MENU_CLOSED }) as const,
   collectionMorePressed: (query: LibraryQuery) =>
     ({ type: ActionType.COLLECTION_MORE_PRESSED, query }) as const,
-  /** Asks to show the collection with another query, as a new entry in the browser's history. */
-  collectionNavigateRequested: (query: LibraryQuery) =>
-    ({ type: ActionType.COLLECTION_NAVIGATE_REQUESTED, query }) as const,
 };
 
 export type CollectionAction = ReturnType<

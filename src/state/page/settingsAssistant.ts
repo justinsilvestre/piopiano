@@ -4,9 +4,7 @@
  */
 import { ActionType } from "#state/app/actionType.ts";
 import type { AppAction } from "#state/app/appAction.ts";
-import { actions } from "#state/app/appAction.ts";
-import { dispatch } from "#state/app/effect.ts";
-import { type Update, updated } from "#state/app/updated.ts";
+import { type PageUpdate, pageUpdated } from "#state/app/pageUpdate.ts";
 import type { Connection } from "#state/assistant/status.ts";
 import type { Assistant } from "#state/settings/assistant.ts";
 
@@ -26,44 +24,57 @@ export const init: Model = {
   check: { kind: "NotChecked" },
 };
 
-export function update(action: AppAction, model: Model): Update<Model> {
+/** What the assistant's part asks of the app: to keep the assistant's settings or password, and to check the connection. */
+export type AppRequest =
+  | { readonly kind: "SaveAssistant"; readonly assistant: Assistant }
+  | { readonly kind: "SavePassword"; readonly password: string | undefined }
+  | { readonly kind: "CheckConnection" };
+
+export function update(
+  action: AppAction,
+  model: Model,
+): PageUpdate<Model, AppRequest> {
   switch (action.type) {
     case ActionType.SETTINGS_ASSISTANT_CHANGED:
-      return updated(
+      return pageUpdated(
         model,
-        dispatch(
-          actions.settingsAssistantSaveAssistantRequested(action.assistant),
-        ),
+        [],
+        [{ kind: "SaveAssistant", assistant: action.assistant }],
       );
     case ActionType.SETTINGS_ASSISTANT_PASSWORD_TYPED:
-      return updated({ ...model, passwordDraft: action.draft });
+      return pageUpdated({ ...model, passwordDraft: action.draft });
     case ActionType.SETTINGS_ASSISTANT_PASSWORD_SUBMITTED:
-      return updated(
+      return pageUpdated(
         { ...model, passwordDraft: undefined, check: { kind: "NotChecked" } },
-        dispatch(
-          actions.settingsAssistantSavePasswordRequested(
-            model.passwordDraft === undefined
-              ? undefined
-              : nonEmpty(model.passwordDraft),
-          ),
-        ),
+        [],
+        [
+          {
+            kind: "SavePassword",
+            password:
+              model.passwordDraft === undefined
+                ? undefined
+                : nonEmpty(model.passwordDraft),
+          },
+        ],
       );
     case ActionType.SETTINGS_ASSISTANT_PASSWORD_CHANGE_PRESSED:
-      return updated({ ...model, passwordDraft: "" });
+      return pageUpdated({ ...model, passwordDraft: "" });
     case ActionType.SETTINGS_ASSISTANT_PASSWORD_CANCELLED:
-      return updated({ ...model, passwordDraft: undefined });
+      return pageUpdated({ ...model, passwordDraft: undefined });
     case ActionType.SETTINGS_ASSISTANT_PASSWORD_REMOVED:
-      return updated(
+      return pageUpdated(
         { ...model, check: { kind: "NotChecked" } },
-        dispatch(actions.settingsAssistantSavePasswordRequested(undefined)),
+        [],
+        [{ kind: "SavePassword", password: undefined }],
       );
     case ActionType.SETTINGS_ASSISTANT_CHECK_PRESSED:
-      return updated(
+      return pageUpdated(
         { ...model, check: { kind: "Checking" } },
-        dispatch(actions.settingsAssistantCheckConnectionRequested()),
+        [],
+        [{ kind: "CheckConnection" }],
       );
     default:
-      return updated(model);
+      return pageUpdated(model);
   }
 }
 

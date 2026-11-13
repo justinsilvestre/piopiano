@@ -8,8 +8,8 @@ import { err, ok, type Result } from "#core/result.ts";
 import type { Posix } from "#core/time.ts";
 import { ActionType } from "#state/app/actionType.ts";
 import { type AppAction, actions } from "#state/app/appAction.ts";
-import { delay, dispatch, type Effect } from "#state/app/effect.ts";
-import { type Update, updated } from "#state/app/updated.ts";
+import { delay, type Effect } from "#state/app/effect.ts";
+import { type PageUpdate, pageUpdated } from "#state/app/pageUpdate.ts";
 import * as Outgoing from "#state/bridge/outgoing.ts";
 import type { Piece } from "#state/library/piece.ts";
 import * as Section from "#state/library/section.ts";
@@ -209,6 +209,37 @@ type WithoutId<T extends { id: string }> = Omit<T, "id">;
 
 /** Builds an attempt over a section, given the section's id. */
 type AttemptBuilder = (sectionId: string) => WithoutId<Attempt.Attempt>;
+
+/**
+ * What the piece page asks of the app: to store attempts, sections, and the piece, to sound the on-screen keys,
+ * to remember the mode, and to report a run through the whole piece.
+ * The app gives the attempts and new sections their ids.
+ */
+export type AppRequest =
+  | {
+      readonly kind: "RecordAttempt";
+      readonly attempt: WithoutId<Attempt.Attempt>;
+    }
+  | {
+      readonly kind: "CreateSection";
+      readonly section: WithoutId<Section.Section>;
+    }
+  | {
+      readonly kind: "CreateSections";
+      readonly sections: readonly WithoutId<Section.Section>[];
+    }
+  | { readonly kind: "UpdateSection"; readonly section: Section.Section }
+  | { readonly kind: "UpdatePiece"; readonly piece: Piece }
+  | { readonly kind: "DeleteSection"; readonly sectionId: string }
+  | { readonly kind: "KeyPressed"; readonly midi: number }
+  | { readonly kind: "KeyReleased"; readonly midi: number }
+  | { readonly kind: "ModeRemembered"; readonly mode: Mode }
+  | {
+      readonly kind: "WholeRunFinished";
+      readonly attempt: WithoutId<Attempt.Attempt>;
+    };
+
+type Next = PageUpdate<Model, AppRequest>;
 
 export function init(piece: Piece): Model {
   return {
@@ -453,40 +484,38 @@ export function update(
   session: Session.Session,
   action: AppAction,
   model: Model,
-): Update<Model> {
-  return keepEffectsFor(model.origin, respond(session, action, model));
+): Next {
+  return keepRequestsFor(model.origin, respond(session, action, model));
 }
 
-/** Drops the effects that would store something when the piece is generated, since nothing done with a generated piece is stored. */
-function keepEffectsFor(
+/** Drops the requests that would store something when the piece is generated, since nothing done with a generated piece is stored. */
+function keepRequestsFor(
   origin: Origin,
-  [model, effects]: Update<Model>,
-): Update<Model> {
+  [model, effects, requests]: Next,
+): Next {
   return origin === "FromLibrary"
-    ? [model, effects]
-    : [model, effects.filter((effect) => !isStoring(effect))];
+    ? [model, effects, requests]
+    : [model, effects, requests.filter((request) => !isStoring(request))];
 }
 
-const storingActionTypes: ReadonlySet<string> = new Set([
-  ActionType.PIECE_RECORD_ATTEMPT_REQUESTED,
-  ActionType.PIECE_CREATE_SECTION_REQUESTED,
-  ActionType.PIECE_CREATE_SECTIONS_REQUESTED,
-  ActionType.PIECE_UPDATE_SECTION_REQUESTED,
-  ActionType.PIECE_UPDATE_PIECE_REQUESTED,
-  ActionType.PIECE_DELETE_SECTION_REQUESTED,
-]);
+const storingKinds: ReadonlySet<string> = new Set([
+  "RecordAttempt",
+  "CreateSection",
+  "CreateSections",
+  "UpdateSection",
+  "UpdatePiece",
+  "DeleteSection",
+] satisfies AppRequest["kind"][]);
 
-function isStoring(effect: Effect): boolean {
-  return (
-    effect.type === "dispatch" && storingActionTypes.has(effect.action.type)
-  );
+function isStoring(request: AppRequest): boolean {
+  return storingKinds.has(request.kind);
 }
 
 function respond(
   session: Session.Session,
   action: AppAction,
   model: Model,
-): Update<Model> {
+): Next {
   switch (action.type) {
     case ActionType.PIECE_SCORE_LOADED: {
       const ranges = Session.sectionsForPiece(model.piece.id, session).map(
@@ -497,21 +526,24 @@ function respond(
         score: { kind: "Loaded", ...action.info },
         keys: PieceKeys.workOut(action.info.steps, ranges),
       };
-      return updated({
+      return pageUpdated({
         ...loaded,
         cursor: rangeStartIndex(session, loaded),
         runStart: rangeStartIndex(session, loaded),
       });
     }
     case ActionType.PIECE_SCORE_FAILED:
-      return updated({
+      return pageUpdated({
         ...model,
         score: { kind: "Failed", value: action.reason },
       });
     case ActionType.PIECE_MEASURE_TAPPED:
       return measureTapped(session, action.measure, action.box, model);
     case ActionType.PIECE_ZOOM_CHANGED:
-      return updated({ ...model, zoomPercent: clamp(40, 200, action.zoom) });
+      return pageUpdated({
+        ...model,
+        zoomPercent: clamp(40, 200, action.zoom),
+      });
     case ActionType.PIECE_HANDS_CHOSEN:
       return restartIfListening(session, { ...model, hands: action.hands });
     case ActionType.PIECE_TEMPO_CHANGED:
@@ -525,8 +557,8 @@ function respond(
       return restartSounds(session, { ...model, metronome: !model.metronome });
     case ActionType.PIECE_MENU_TOGGLED:
       return model.openMenu === action.menu
-        ? updated(closeMenu(model))
-        : updated({
+        ? pageUpdated(closeMenu(model))
+        : pageUpdated({
             ...model,
             openMenu: action.menu,
             detailsSectionId: undefined,
@@ -534,15 +566,15 @@ function respond(
             sectionOffer: undefined,
           });
     case ActionType.PIECE_MENU_OPENED:
-      return updated({ ...model, openMenu: action.menu });
+      return pageUpdated({ ...model, openMenu: action.menu });
     case ActionType.PIECE_MENU_LEFT:
       return model.openMenu === action.menu
-        ? updated(closeMenu(model))
-        : updated(model);
+        ? pageUpdated(closeMenu(model))
+        : pageUpdated(model);
     case ActionType.PIECE_MENU_CLOSED:
-      return updated(closeMenu(model));
+      return pageUpdated(closeMenu(model));
     case ActionType.PIECE_DIVIDE_PRESSED:
-      return updated(
+      return pageUpdated(
         closeMenu({
           ...model,
           rangePick: {
@@ -569,9 +601,9 @@ function respond(
     case ActionType.PIECE_OFFERED_SECTION_CHOSEN:
       return chooseOfferedSection(session, action.sectionId, model);
     case ActionType.PIECE_SECTION_OFFER_DISMISSED:
-      return updated({ ...model, sectionOffer: undefined });
+      return pageUpdated({ ...model, sectionOffer: undefined });
     case ActionType.PIECE_RANGE_PICK_STARTED:
-      return updated(
+      return pageUpdated(
         closeMenu({
           ...model,
           rangePick: { kind: "PickingStart" },
@@ -579,11 +611,11 @@ function respond(
         }),
       );
     case ActionType.PIECE_RANGE_PICK_CANCELLED:
-      return updated({ ...model, rangePick: { kind: "NotPicking" } });
+      return pageUpdated({ ...model, rangePick: { kind: "NotPicking" } });
     case ActionType.PIECE_TEMPORARY_RANGE_CLEARED:
       return selectRange(session, { ...model, temporaryRange: undefined });
     case ActionType.PIECE_SAVE_TEMPORARY_PRESSED:
-      return updated({
+      return pageUpdated({
         ...model,
         openMenu: "SectionMenu",
         detailsSectionId: undefined,
@@ -594,7 +626,7 @@ function respond(
       });
     case ActionType.PIECE_NEW_SECTION_PRESSED: {
       const range = activeRange(session, model);
-      return updated({
+      return pageUpdated({
         ...model,
         detailsSectionId: undefined,
         sectionForm:
@@ -602,7 +634,7 @@ function respond(
       });
     }
     case ActionType.PIECE_EDIT_SECTION_PRESSED:
-      return updated({
+      return pageUpdated({
         ...model,
         detailsSectionId: undefined,
         sectionForm: {
@@ -616,31 +648,32 @@ function respond(
         },
       });
     case ActionType.PIECE_SECTION_FORM_CHANGED:
-      return updated({ ...model, sectionForm: action.form });
+      return pageUpdated({ ...model, sectionForm: action.form });
     case ActionType.PIECE_SECTION_FORM_SUBMITTED:
       return submitSectionForm(session, model);
     case ActionType.PIECE_SECTION_FORM_CANCELLED:
-      return updated({ ...model, sectionForm: undefined });
+      return pageUpdated({ ...model, sectionForm: undefined });
     case ActionType.PIECE_DELETE_SECTION_PRESSED:
-      return updated({ ...model, confirmingDelete: action.sectionId });
+      return pageUpdated({ ...model, confirmingDelete: action.sectionId });
     case ActionType.PIECE_DELETE_SECTION_CONFIRMED: {
       const deselected =
         model.selectedSectionId === action.sectionId
           ? { ...model, selectedSectionId: undefined }
           : model;
-      return updated(
+      return pageUpdated(
         {
           ...deselected,
           confirmingDelete: undefined,
           detailsSectionId: undefined,
         },
-        dispatch(actions.pieceDeleteSectionRequested(action.sectionId)),
+        [],
+        [{ kind: "DeleteSection", sectionId: action.sectionId }],
       );
     }
     case ActionType.PIECE_DELETE_SECTION_CANCELLED:
-      return updated({ ...model, confirmingDelete: undefined });
+      return pageUpdated({ ...model, confirmingDelete: undefined });
     case ActionType.PIECE_SUGGEST_PRESSED:
-      return updated(suggest(model));
+      return pageUpdated(suggest(model));
     case ActionType.PIECE_SUGGESTION_SELECTED: {
       const range = [
         action.suggested.startMeasure,
@@ -662,17 +695,19 @@ function respond(
     case ActionType.PIECE_SUGGESTION_KEPT: {
       const { suggested } = action;
       const range = [suggested.startMeasure, suggested.endMeasure] as const;
-      return updated(
+      return pageUpdated(
         rememberKeys([range], withoutSuggestion(suggested.position, model)),
-        dispatch(
-          actions.pieceCreateSectionRequested(
-            sectionBuilder(session, model, suggested.name, range),
-          ),
-        ),
+        [],
+        [
+          {
+            kind: "CreateSection",
+            section: sectionBuilder(session, model, suggested.name, range),
+          },
+        ],
       );
     }
     case ActionType.PIECE_SUGGESTION_EDIT_PRESSED:
-      return updated({
+      return pageUpdated({
         ...model,
         detailsSectionId: undefined,
         sectionForm: {
@@ -686,48 +721,48 @@ function respond(
         },
       });
     case ActionType.PIECE_SUGGESTION_DISMISSED:
-      return updated(withoutSuggestion(action.suggested.position, model));
+      return pageUpdated(withoutSuggestion(action.suggested.position, model));
     case ActionType.PIECE_ALL_SUGGESTIONS_KEPT:
       return keepAllSuggestions(session, model);
     case ActionType.PIECE_KEY_PICKER_OPENED:
-      return updated({ ...model, keyPickerOpen: true });
+      return pageUpdated({ ...model, keyPickerOpen: true });
     case ActionType.PIECE_PIECE_KEY_CHOSEN: {
       const piece = { ...model.piece, chosenKey: action.chosenKey };
-      return updated(
+      return pageUpdated(
         { ...model, piece },
-        dispatch(actions.pieceUpdatePieceRequested(piece)),
+        [],
+        [{ kind: "UpdatePiece", piece }],
       );
     }
     case ActionType.PIECE_SECTION_DETAILS_OPENED:
-      return updated({
+      return pageUpdated({
         ...model,
         detailsSectionId: action.sectionId,
         confirmingDelete: undefined,
         sectionForm: undefined,
       });
     case ActionType.PIECE_SECTION_DETAILS_CLOSED:
-      return updated({
+      return pageUpdated({
         ...model,
         detailsSectionId: undefined,
         confirmingDelete: undefined,
       });
     case ActionType.PIECE_MODE_CHOSEN: {
       const [stopped, stopEffects] = stop(model);
-      return updated(
+      return pageUpdated(
         closeMenu({ ...stopped, mode: action.mode }),
-        ...stopEffects,
-        dispatch(actions.pieceModeRememberedRequested(action.mode)),
+        stopEffects,
+        [{ kind: "ModeRemembered", mode: action.mode }],
       );
     }
     case ActionType.PIECE_START_PRESSED:
       return startOrResume(session, model);
     case ActionType.PIECE_PAUSE_PRESSED:
       return model.activity.kind === "Listening"
-        ? updated(
-            { ...model, activity: { kind: "ListenPaused" } },
+        ? pageUpdated({ ...model, activity: { kind: "ListenPaused" } }, [
             Outgoing.stopPlayback(),
-          )
-        : updated(model);
+          ])
+        : pageUpdated(model);
     case ActionType.PIECE_STOP_PRESSED:
       return stop(model);
     case ActionType.PIECE_AGAIN_PRESSED:
@@ -745,7 +780,7 @@ function respond(
       return startMode(session, selected);
     }
     case ActionType.PIECE_SUMMARY_DISMISSED:
-      return updated({
+      return pageUpdated({
         ...model,
         activity: { kind: "Idle" },
         cursor: model.runStart,
@@ -755,46 +790,48 @@ function respond(
     case ActionType.PIECE_KEY_DOWN:
       return isShortcut(action.key, action.targetTagName)
         ? shortcut(session, action.key, model)
-        : updated(model);
+        : pageUpdated(model);
     case ActionType.PIECE_KEYBOARD_TOGGLED:
-      return updated({ ...model, keyboardShown: !model.keyboardShown });
+      return pageUpdated({ ...model, keyboardShown: !model.keyboardShown });
     case ActionType.PIECE_SCREEN_KEY_PRESSED:
-      return updated(
+      return pageUpdated(
         model,
-        dispatch(actions.pieceKeyPressedRequested(action.midi)),
+        [],
+        [{ kind: "KeyPressed", midi: action.midi }],
       );
     case ActionType.PIECE_SCREEN_KEY_RELEASED:
-      return updated(
+      return pageUpdated(
         model,
-        dispatch(actions.pieceKeyReleasedRequested(action.midi)),
+        [],
+        [{ kind: "KeyReleased", midi: action.midi }],
       );
     case ActionType.PIECE_CURSOR_PLACED:
-      return updated({ ...model, cursorBox: action.box });
+      return pageUpdated({ ...model, cursorBox: action.box });
     case ActionType.PIECE_IDLE_TIME_ELAPSED: {
       const { activity } = model;
       return activity.kind === "Learning" &&
         activity.keyPresses === action.keyPresses
-        ? updated({
+        ? pageUpdated({
             ...model,
             activity: {
               ...activity,
               engine: Engine.forgetWrongNotes(activity.engine),
             },
           })
-        : updated(model);
+        : pageUpdated(model);
     }
     case ActionType.PIECE_CHORD_WINDOW_ELAPSED: {
       const { activity } = model;
-      if (activity.kind !== "Learning") return updated(model);
+      if (activity.kind !== "Learning") return pageUpdated(model);
       const engine = Engine.expire(action.now, activity.engine);
-      return updated({
+      return pageUpdated({
         ...model,
         activity: { ...activity, engine },
         correctMidis: Engine.playedMidis(engine),
       });
     }
     default:
-      return updated(model);
+      return pageUpdated(model);
   }
 }
 
@@ -812,19 +849,19 @@ function closeMenu(model: Model): Model {
  * Starts the current mode from the cursor, or resumes listening after a pause.
  * Nothing happens while a mode runs or a summary is shown.
  */
-function startOrResume(session: Session.Session, model: Model): Update<Model> {
+function startOrResume(session: Session.Session, model: Model): Next {
   switch (model.activity.kind) {
     case "Idle":
       return startMode(session, model);
     case "ListenPaused":
       return startListening(session, model.cursor, model);
     default:
-      return updated(model);
+      return pageUpdated(model);
   }
 }
 
 /** Starts the current mode from the cursor, or from the start of the active range when the cursor lies outside it. */
-function startMode(session: Session.Session, model: Model): Update<Model> {
+function startMode(session: Session.Session, model: Model): Next {
   const from = activeSteps(session, model).some(
     (step) => step.index === model.cursor,
   )
@@ -847,7 +884,7 @@ function startMode(session: Session.Session, model: Model): Update<Model> {
 }
 
 /** Stops any run, returning the cursor to where it began. A Learn or Perform run stopped early is not recorded. */
-function stop(model: Model): Update<Model> {
+function stop(model: Model): PageUpdate<Model, never> {
   const stopped: Model = {
     ...model,
     activity: { kind: "Idle" },
@@ -857,31 +894,27 @@ function stop(model: Model): Update<Model> {
   };
   switch (model.activity.kind) {
     case "Listening":
-      return updated(stopped, Outgoing.stopPlayback());
+      return pageUpdated(stopped, [Outgoing.stopPlayback()]);
     case "Learning":
-      return updated(stopped, Outgoing.stopSounds());
+      return pageUpdated(stopped, [Outgoing.stopSounds()]);
     case "Performing":
-      return updated(stopped, Outgoing.stopPlayback());
+      return pageUpdated(stopped, [Outgoing.stopPlayback()]);
     case "ListenPaused":
     case "LearnSummary":
     case "PerformSummary":
-      return updated(stopped);
+      return pageUpdated(stopped);
     case "Idle":
-      return updated(model);
+      return pageUpdated(model);
   }
 }
 
-function shortcut(
-  session: Session.Session,
-  key: string,
-  model: Model,
-): Update<Model> {
+function shortcut(session: Session.Session, key: string, model: Model): Next {
   const { activity } = model;
   if (key === "Escape") {
     if (model.openMenu !== "NoMenu" || model.sectionOffer !== undefined)
-      return updated(closeMenu({ ...model, sectionOffer: undefined }));
+      return pageUpdated(closeMenu({ ...model, sectionOffer: undefined }));
     if (model.rangePick.kind !== "NotPicking")
-      return updated({ ...model, rangePick: { kind: "NotPicking" } });
+      return pageUpdated({ ...model, rangePick: { kind: "NotPicking" } });
     return stop(model);
   }
   if (key === " ") {
@@ -897,7 +930,7 @@ function shortcut(
     return respond(session, actions.pieceModeChosen("Learn"), model);
   if (key === "3")
     return respond(session, actions.pieceModeChosen("Perform"), model);
-  return updated(model);
+  return pageUpdated(model);
 }
 
 function ignoredTargets(key: string): readonly string[] {
@@ -906,20 +939,20 @@ function ignoredTargets(key: string): readonly string[] {
     : ["INPUT", "TEXTAREA", "SELECT"];
 }
 
-function selectRange(session: Session.Session, model: Model): Update<Model> {
+function selectRange(session: Session.Session, model: Model): Next {
   const stopped: Model = {
     ...model,
     activity: { kind: "Idle" },
     correctMidis: [],
     wrongMidi: undefined,
   };
-  return updated(
+  return pageUpdated(
     {
       ...stopped,
       cursor: rangeStartIndex(session, stopped),
       runStart: rangeStartIndex(session, stopped),
     },
-    Outgoing.stopPlayback(),
+    [Outgoing.stopPlayback()],
   );
 }
 
@@ -928,11 +961,11 @@ function measureTapped(
   measure: number,
   box: MeasureBox | undefined,
   model: Model,
-): Update<Model> {
+): Next {
   const { rangePick } = model;
   switch (rangePick.kind) {
     case "PickingStart":
-      return updated({
+      return pageUpdated({
         ...model,
         rangePick: { kind: "PickingEnd", value: measure },
       });
@@ -954,21 +987,23 @@ function measureTapped(
     case "Dividing": {
       const [start, end] = rangePick.range;
       return measure > start && measure <= end
-        ? updated({
+        ? pageUpdated({
             ...model,
             rangePick: {
               ...rangePick,
               divisions: toggle(measure, rangePick.divisions),
             },
           })
-        : updated(model);
+        : pageUpdated(model);
     }
     case "NotPicking": {
       if (isOutsideActiveRange(session, measure, model))
-        return updated(closeMenu({ ...model, sectionOffer: { measure, box } }));
+        return pageUpdated(
+          closeMenu({ ...model, sectionOffer: { measure, box } }),
+        );
       const step = firstStepOfMeasure(measure, activeSteps(session, model));
       return step === undefined
-        ? updated({ ...model, sectionOffer: undefined })
+        ? pageUpdated({ ...model, sectionOffer: undefined })
         : moveTo(
             session,
             step,
@@ -992,8 +1027,8 @@ function chooseOfferedSection(
   session: Session.Session,
   sectionId: string | undefined,
   model: Model,
-): Update<Model> {
-  const [selected, effects] = respond(
+): Next {
+  const [selected, effects, requests] = respond(
     session,
     actions.pieceSectionSelected(sectionId),
     model,
@@ -1004,14 +1039,14 @@ function chooseOfferedSection(
       ? undefined
       : firstStepOfMeasure(offer.measure, activeSteps(session, selected))
     )?.index ?? selected.cursor;
-  return updated({ ...selected, cursor, runStart: cursor }, ...effects);
+  return pageUpdated(
+    { ...selected, cursor, runStart: cursor },
+    effects,
+    requests,
+  );
 }
 
-function moveTo(
-  session: Session.Session,
-  step: Step.Step,
-  model: Model,
-): Update<Model> {
+function moveTo(session: Session.Session, step: Step.Step, model: Model): Next {
   const { activity } = model;
   switch (activity.kind) {
     case "Listening":
@@ -1027,7 +1062,7 @@ function moveTo(
         ),
       );
       const engine = Engine.jumpTo(position, activity.engine);
-      return updated({
+      return pageUpdated({
         ...model,
         activity: { ...activity, engine },
         cursor: cursorFor(engine, model.cursor),
@@ -1036,9 +1071,13 @@ function moveTo(
       });
     }
     case "Performing":
-      return updated(model);
+      return pageUpdated(model);
     default:
-      return updated({ ...model, cursor: step.index, runStart: step.index });
+      return pageUpdated({
+        ...model,
+        cursor: step.index,
+        runStart: step.index,
+      });
   }
 }
 
@@ -1048,9 +1087,9 @@ function toggle(value: number, values: readonly number[]): readonly number[] {
     : [value, ...values];
 }
 
-function finishDivision(session: Session.Session, model: Model): Update<Model> {
+function finishDivision(session: Session.Session, model: Model): Next {
   const { rangePick } = model;
-  if (rangePick.kind !== "Dividing") return updated(model);
+  if (rangePick.kind !== "Dividing") return pageUpdated(model);
   const parts = Section.divide(
     rangePick.range[0],
     rangePick.range[1],
@@ -1062,20 +1101,22 @@ function finishDivision(session: Session.Session, model: Model): Update<Model> {
     openMenu: "SectionMenu",
   });
   return parts.length > 1
-    ? updated(
+    ? pageUpdated(
         next,
-        dispatch(
-          actions.pieceCreateSectionsRequested(
-            parts.map(([first, last]) =>
+        [],
+        [
+          {
+            kind: "CreateSections",
+            sections: parts.map(([first, last]) =>
               sectionBuilder(session, model, Section.rangeName(first, last), [
                 first,
                 last,
               ]),
             ),
-          ),
-        ),
+          },
+        ],
       )
-    : updated(next);
+    : pageUpdated(next);
 }
 
 /** Builds a section of this piece over a range of measures. The app gives it an id. */
@@ -1125,24 +1166,23 @@ function withoutSuggestion(position: number, model: Model): Model {
     : { ...model, suggestions: { kind: "Listed", value: remaining } };
 }
 
-function keepAllSuggestions(
-  session: Session.Session,
-  model: Model,
-): Update<Model> {
+function keepAllSuggestions(session: Session.Session, model: Model): Next {
   const { suggestions } = model;
-  if (suggestions.kind !== "Listed") return updated(model);
-  return updated(
+  if (suggestions.kind !== "Listed") return pageUpdated(model);
+  return pageUpdated(
     { ...model, suggestions: { kind: "NotSuggested" } },
-    dispatch(
-      actions.pieceCreateSectionsRequested(
-        suggestions.value.map((suggested) =>
+    [],
+    [
+      {
+        kind: "CreateSections",
+        sections: suggestions.value.map((suggested) =>
           sectionBuilder(session, model, suggested.name, [
             suggested.startMeasure,
             suggested.endMeasure,
           ]),
         ),
-      ),
-    ),
+      },
+    ],
   );
 }
 
@@ -1152,22 +1192,24 @@ function startListening(
   session: Session.Session,
   fromIndex: number,
   model: Model,
-): Update<Model> {
+): Next {
   const steps = activeSteps(session, model);
   const start = model.loop ? rangeStartIndex(session, model) : fromIndex;
   const options = { hands: model.hands, tempoPercent: model.tempoPercent };
   const remaining = steps.filter((step) => step.index >= start);
   const schedule = Schedule.build(options, remaining);
-  if (schedule.length === 0) return updated(model);
+  if (schedule.length === 0) return pageUpdated(model);
   const clicks = model.metronome ? Schedule.clicks(options, remaining) : [];
-  return updated(
+  return pageUpdated(
     { ...model, activity: { kind: "Listening" }, cursor: start },
-    Outgoing.startPlayback(
-      session.data.settings.soundOutput,
-      model.loop,
-      schedule,
-      clicks,
-    ),
+    [
+      Outgoing.startPlayback(
+        session.data.settings.soundOutput,
+        model.loop,
+        schedule,
+        clicks,
+      ),
+    ],
   );
 }
 
@@ -1175,28 +1217,24 @@ function startListening(
  * Has the metronome while practicing or performing, or the playback while listening, follow a change of tempo or metronome.
  * A run being performed keeps its tempo, so only a change of metronome reaches it.
  */
-function restartSounds(session: Session.Session, model: Model): Update<Model> {
+function restartSounds(session: Session.Session, model: Model): Next {
   const { activity } = model;
   switch (activity.kind) {
     case "Learning":
-      return updated(model, practiceClicks(session, model));
+      return pageUpdated(model, [practiceClicks(session, model)]);
     case "Performing":
-      return updated(
-        model,
+      return pageUpdated(model, [
         Outgoing.setPlaybackClicks(PiecePlay.clicks(model.metronome, activity)),
-      );
+      ]);
     default:
       return restartIfListening(session, model);
   }
 }
 
-function restartIfListening(
-  session: Session.Session,
-  model: Model,
-): Update<Model> {
+function restartIfListening(session: Session.Session, model: Model): Next {
   return model.activity.kind === "Listening"
     ? startListening(session, model.cursor, model)
-    : updated(model);
+    : pageUpdated(model);
 }
 
 export function onPlaybackStarted(originMs: number, model: Model): Model {
@@ -1230,18 +1268,15 @@ export function onPlaybackPosition(index: number, model: Model): Model {
   }
 }
 
-export function onPlaybackEnded(
-  session: Session.Session,
-  model: Model,
-): Update<Model> {
-  return keepEffectsFor(model.origin, playbackEnded(session, model));
+export function onPlaybackEnded(session: Session.Session, model: Model): Next {
+  return keepRequestsFor(model.origin, playbackEnded(session, model));
 }
 
-function playbackEnded(session: Session.Session, model: Model): Update<Model> {
+function playbackEnded(session: Session.Session, model: Model): Next {
   const { activity } = model;
   switch (activity.kind) {
     case "Listening":
-      return updated({
+      return pageUpdated({
         ...model,
         activity: { kind: "Idle" },
         cursor: model.runStart,
@@ -1249,16 +1284,13 @@ function playbackEnded(session: Session.Session, model: Model): Update<Model> {
     case "Performing":
       return finishPlaying(session, activity, model);
     default:
-      return updated(model);
+      return pageUpdated(model);
   }
 }
 
 // PRACTICING
 
-function startPracticing(
-  session: Session.Session,
-  model: Model,
-): Update<Model> {
+function startPracticing(session: Session.Session, model: Model): Next {
   const steps = activeSteps(session, model);
   const engine = Engine.jumpTo(
     Math.max(
@@ -1267,8 +1299,8 @@ function startPracticing(
     ),
     Engine.start(model.hands, steps),
   );
-  if (Engine.isFinished(engine)) return updated(model);
-  return updated(
+  if (Engine.isFinished(engine)) return pageUpdated(model);
+  return pageUpdated(
     {
       ...model,
       activity: {
@@ -1281,7 +1313,7 @@ function startPracticing(
       correctMidis: [],
       wrongMidi: undefined,
     },
-    practiceClicks(session, model),
+    [practiceClicks(session, model)],
   );
 }
 
@@ -1303,8 +1335,8 @@ export function onNoteOn(
   timing: Engine.Timing,
   midi: number,
   model: Model,
-): Update<Model> {
-  return keepEffectsFor(model.origin, noteOn(session, timing, midi, model));
+): Next {
+  return keepRequestsFor(model.origin, noteOn(session, timing, midi, model));
 }
 
 function noteOn(
@@ -1312,27 +1344,30 @@ function noteOn(
   timing: Engine.Timing,
   midi: number,
   model: Model,
-): Update<Model> {
+): Next {
   const { activity } = model;
   switch (activity.kind) {
     case "Learning": {
       const [engine, event] = Engine.noteOn(timing, midi, activity.engine);
       const keyPresses = activity.keyPresses + 1;
-      const [applied, effects] = applyEvent(
+      const [applied, effects, requests] = applyEvent(
         session,
         midi,
         event,
         { ...model, activity: { ...activity, engine, keyPresses } },
         activity.startedAt,
       );
-      return updated(
+      return pageUpdated(
         applied,
-        ...effects,
-        delay(hintIdleMillis, actions.pieceIdleTimeElapsed(keyPresses)),
+        [
+          ...effects,
+          delay(hintIdleMillis, actions.pieceIdleTimeElapsed(keyPresses)),
+        ],
+        requests,
       );
     }
     case "Performing":
-      return updated(
+      return pageUpdated(
         {
           ...model,
           activity: {
@@ -1340,10 +1375,10 @@ function noteOn(
             ...PiecePlay.strike(timing, midi, activity),
           },
         },
-        ...ownSoundFor(session, midi),
+        ownSoundFor(session, midi),
       );
     default:
-      return updated(model);
+      return pageUpdated(model);
   }
 }
 
@@ -1352,10 +1387,10 @@ export function onNoteOff(
   timing: Engine.Timing,
   midi: number,
   model: Model,
-): Update<Model> {
+): Next {
   const { activity } = model;
   return activity.kind === "Learning"
-    ? updated(
+    ? pageUpdated(
         {
           ...model,
           activity: {
@@ -1363,9 +1398,9 @@ export function onNoteOff(
             engine: Engine.noteOff(timing, midi, activity.engine),
           },
         },
-        ...expireChordLater(timing),
+        expireChordLater(timing),
       )
-    : updated(model);
+    : pageUpdated(model);
 }
 
 /**
@@ -1384,35 +1419,34 @@ function applyEvent(
   event: Engine.Event,
   model: Model,
   startedAt: Posix,
-): Update<Model> {
+): Next {
   const ownSound = ownSoundFor(session, midi);
   const { activity } = model;
   if (event.kind === "WrongNote")
-    return updated({ ...model, wrongMidi: event.value }, ...ownSound);
-  if (activity.kind !== "Learning") return updated(model);
+    return pageUpdated({ ...model, wrongMidi: event.value }, ownSound);
+  if (activity.kind !== "Learning") return pageUpdated(model);
   switch (event.kind) {
     case "Advanced":
-      return updated(
+      return pageUpdated(
         {
           ...model,
           cursor: cursorFor(activity.engine, event.to),
           correctMidis: [],
           wrongMidi: undefined,
         },
-        ...ownSound,
-        ...accompaniment(session, model, event.passed),
+        [...ownSound, ...accompaniment(session, model, event.passed)],
       );
     case "ChordInProgress":
-      return updated(
+      return pageUpdated(
         {
           ...model,
           correctMidis: Engine.playedMidis(activity.engine),
           wrongMidi: undefined,
         },
-        ...ownSound,
+        ownSound,
       );
     case "Ignored":
-      return updated(model, ...ownSound);
+      return pageUpdated(model, ownSound);
     case "Finished": {
       const summary = {
         accuracy: event.accuracy,
@@ -1423,7 +1457,7 @@ function applyEvent(
       const durationMs = session.now - startedAt;
       const lastPassed = activeSteps(session, model).slice(-1);
       const build = learnAttempt(model, summary, durationMs, startedAt);
-      return updated(
+      return pageUpdated(
         {
           ...model,
           activity: { kind: "LearnSummary", summary, durationMs },
@@ -1431,10 +1465,12 @@ function applyEvent(
           wrongMidi: undefined,
           lastRun: lastRunOf(session, model, build),
         },
-        ...ownSound,
-        ...accompaniment(session, model, lastPassed),
-        Outgoing.stopPlayback(),
-        ...attemptEffect(
+        [
+          ...ownSound,
+          ...accompaniment(session, model, lastPassed),
+          Outgoing.stopPlayback(),
+        ],
+        attemptRequests(
           model,
           coversEveryStep(session, model, summary.stepsCompleted),
           build,
@@ -1523,17 +1559,17 @@ function lastRunOf(
  * Records an attempt against the active section, if there is one, given a builder taking the section's id.
  * Also reports a run through every step of the whole piece.
  */
-function attemptEffect(
+function attemptRequests(
   model: Model,
   coversEvery: boolean,
   build: AttemptBuilder,
-): readonly Effect[] {
+): readonly AppRequest[] {
   const sectionId = activeSectionId(model);
   if (sectionId === undefined) return [];
   const attempt = build(sectionId);
-  const record = dispatch(actions.pieceRecordAttemptRequested(attempt));
+  const record = { kind: "RecordAttempt", attempt } as const;
   return coversEvery && sectionId === model.piece.id
-    ? [record, dispatch(actions.pieceWholeRunFinishedRequested(attempt))]
+    ? [record, { kind: "WholeRunFinished", attempt }]
     : [record];
 }
 
@@ -1553,7 +1589,7 @@ function coversEveryStep(
 
 // PLAYING
 
-function startPlaying(session: Session.Session, model: Model): Update<Model> {
+function startPlaying(session: Session.Session, model: Model): Next {
   const setup = {
     hands: model.hands,
     tempoPercent: model.tempoPercent,
@@ -1565,16 +1601,16 @@ function startPlaying(session: Session.Session, model: Model): Update<Model> {
     setup,
     activeSteps(session, model).filter((step) => step.index >= model.cursor),
   );
-  if (started === undefined) return updated(model);
+  if (started === undefined) return pageUpdated(model);
   const [run, effect] = started;
-  return updated(
+  return pageUpdated(
     {
       ...model,
       activity: { kind: "Performing", ...run },
       correctMidis: [],
       wrongMidi: undefined,
     },
-    effect,
+    [effect],
   );
 }
 
@@ -1582,17 +1618,18 @@ function finishPlaying(
   session: Session.Session,
   run: PiecePlay.Run,
   model: Model,
-): Update<Model> {
+): Next {
   const summary = PiecePlay.finish(run);
   const durationMs = session.now - PiecePlay.startedAt(run);
   const build = performAttempt(model, run, summary, durationMs);
-  return updated(
+  return pageUpdated(
     {
       ...model,
       activity: { kind: "PerformSummary", summary, durationMs },
       lastRun: lastRunOf(session, model, build),
     },
-    ...attemptEffect(
+    [],
+    attemptRequests(
       model,
       coversEveryStep(
         session,
@@ -1643,15 +1680,12 @@ function emptyForm(start: number, end: number): SectionForm {
   };
 }
 
-function submitSectionForm(
-  session: Session.Session,
-  model: Model,
-): Update<Model> {
+function submitSectionForm(session: Session.Session, model: Model): Next {
   const { sectionForm: form, score } = model;
-  if (form === undefined || score.kind !== "Loaded") return updated(model);
+  if (form === undefined || score.kind !== "Loaded") return pageUpdated(model);
   const validated = validateForm(score, form);
   if (!validated.ok)
-    return updated({
+    return pageUpdated({
       ...model,
       sectionForm: { ...form, error: validated.error },
     });
@@ -1661,14 +1695,15 @@ function submitSectionForm(
     sectionForm: undefined,
     temporaryRange: undefined,
   };
-  return updated(
+  return pageUpdated(
     rememberKeys(
       [[start, end]],
       form.suggestion === undefined
         ? cleared
         : withoutSuggestion(form.suggestion, cleared),
     ),
-    saveSection(session, model, form, [name, start, end]),
+    [],
+    [saveSection(session, model, form, [name, start, end])],
   );
 }
 
@@ -1678,24 +1713,26 @@ function saveSection(
   model: Model,
   form: SectionForm,
   [name, start, end]: readonly [string, number, number],
-): Effect {
+): AppRequest {
   return form.editing === undefined
-    ? dispatch(
-        actions.pieceCreateSectionRequested({
+    ? {
+        kind: "CreateSection",
+        section: {
           ...sectionBuilder(session, model, name, [start, end]),
           chosenKey: form.chosenKey,
-        }),
-      )
-    : dispatch(
-        actions.pieceUpdateSectionRequested({
+        },
+      }
+    : {
+        kind: "UpdateSection",
+        section: {
           ...form.editing,
           name,
           startMeasure: start,
           endMeasure: end,
           chosenKey: form.chosenKey,
           updatedAt: session.now,
-        }),
-      );
+        },
+      };
 }
 
 function validateForm(

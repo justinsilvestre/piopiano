@@ -1,6 +1,5 @@
 import type { AppAction } from "#state/app/appAction.ts";
 import { actions } from "#state/app/appAction.ts";
-import { dispatch } from "#state/app/effect.ts";
 import * as Facets from "#state/library/facets.ts";
 import * as Library from "#state/page/library.ts";
 import * as LibraryModel from "#state/page/libraryModel.ts";
@@ -11,8 +10,8 @@ const query: LibraryQuery = Route.defaultQuery;
 
 const byTitle: LibraryQuery = { ...query, sort: "Title" };
 
-function effectsOf(action: AppAction) {
-  return Library.update(query, action, Library.init)[1];
+function requestsOf(action: AppAction) {
+  return Library.update(query, action, Library.init)[2];
 }
 
 function modelAfter(libraryActions: readonly AppAction[]): Library.Model {
@@ -26,25 +25,24 @@ describe("Page.Library", () => {
   describe("update", () => {
     it("pushes the query a chip chooses", () => {
       expect(
-        effectsOf(
+        requestsOf(
           actions.libraryFiltersChipPressed(
             { kind: "GradeChip", value: 2 },
             "library",
           ),
         ),
       ).toEqual([
-        dispatch(
-          actions.libraryNavigateRequested(
-            { ...query, selection: { ...Facets.none, grade: 2 } },
-            "Push",
-          ),
-        ),
+        {
+          kind: "Navigate",
+          query: { ...query, selection: { ...Facets.none, grade: 2 } },
+          history: "Push",
+        },
       ]);
     });
 
     it("pushes a chosen sort", () => {
-      expect(effectsOf(actions.libraryQueryChosen(byTitle))).toEqual([
-        dispatch(actions.libraryNavigateRequested(byTitle, "Push")),
+      expect(requestsOf(actions.libraryQueryChosen(byTitle))).toEqual([
+        { kind: "Navigate", query: byTitle, history: "Push" },
       ]);
     });
 

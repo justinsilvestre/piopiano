@@ -10,10 +10,4 @@ export const exerciseActionTypes = {
   EXERCISE_OPEN_PIECE_PRESSED: "exercise/openPiecePressed",
   EXERCISE_RETRY_PRESSED: "exercise/retryPressed",
   EXERCISE_DONE_PRESSED: "exercise/donePressed",
-  EXERCISE_RECORD_EXERCISE_REQUESTED: "exercise/recordExerciseRequested",
-  EXERCISE_RECORD_EXERCISE_ATTEMPT_REQUESTED:
-    "exercise/recordExerciseAttemptRequested",
-  EXERCISE_SAVE_SIGHT_READING_REQUESTED: "exercise/saveSightReadingRequested",
-  EXERCISE_OPEN_PIECE_REQUESTED: "exercise/openPieceRequested",
-  EXERCISE_FINISHED_REQUESTED: "exercise/finishedRequested",
 } as const;

@@ -7,10 +7,8 @@ import { equals } from "#core/equals.ts";
 import { ActionType } from "#state/app/actionType.ts";
 import type { AppAction } from "#state/app/appAction.ts";
 import { actions } from "#state/app/appAction.ts";
-import { dispatch } from "#state/app/effect.ts";
+import { type PageUpdate, pageUpdated } from "#state/app/pageUpdate.ts";
 import type { Subscription } from "#state/app/subscription.ts";
-import type { Update } from "#state/app/updated.ts";
-import { updated } from "#state/app/updated.ts";
 import type * as Collection from "#state/library/collection.ts";
 import type { Credit } from "#state/library/sort.ts";
 import * as LibraryFilters from "#state/page/libraryFilters.ts";
@@ -29,6 +27,12 @@ export type Model = Readonly<{
   paging: Readonly<{ query: LibraryQuery | undefined; pages: number }>;
 }>;
 
+/** What a collection's page asks of the app: to show the collection with another query. */
+export type AppRequest = {
+  readonly kind: "Navigate";
+  readonly query: LibraryQuery;
+};
+
 export const piecesPerPage = 50;
 
 export function init(id: string): Model {
@@ -45,21 +49,22 @@ export function update(
   query: LibraryQuery,
   action: AppAction,
   model: Model,
-): Update<Model> {
+): PageUpdate<Model, AppRequest> {
   if (isLibraryFiltersAction(action) && action.place === "collection")
     return updateFilters(query, action, model);
   switch (action.type) {
     case ActionType.COLLECTION_QUERY_CHOSEN:
-      return updated(
+      return pageUpdated(
         { ...model, sortMenuOpen: false },
-        dispatch(actions.collectionNavigateRequested(action.query)),
+        [],
+        [{ kind: "Navigate", query: action.query }],
       );
     case ActionType.COLLECTION_SORT_MENU_TOGGLED:
-      return updated({ ...model, sortMenuOpen: !model.sortMenuOpen });
+      return pageUpdated({ ...model, sortMenuOpen: !model.sortMenuOpen });
     case ActionType.COLLECTION_SORT_MENU_CLOSED:
-      return updated({ ...model, sortMenuOpen: false });
+      return pageUpdated({ ...model, sortMenuOpen: false });
     case ActionType.COLLECTION_MORE_PRESSED:
-      return updated({
+      return pageUpdated({
         ...model,
         paging: {
           query: action.query,
@@ -67,7 +72,7 @@ export function update(
         },
       });
     default:
-      return updated(model);
+      return pageUpdated(model);
   }
 }
 
@@ -75,18 +80,17 @@ function updateFilters(
   query: LibraryQuery,
   action: AppAction,
   model: Model,
-): Update<Model> {
+): PageUpdate<Model, AppRequest> {
   const [filters, chosen] = LibraryFilters.update(
     action,
     query.selection,
     model.filters,
   );
-  if (chosen === undefined) return updated({ ...model, filters });
-  return updated(
+  if (chosen === undefined) return pageUpdated({ ...model, filters });
+  return pageUpdated(
     { ...model, filters },
-    dispatch(
-      actions.collectionNavigateRequested({ ...query, selection: chosen }),
-    ),
+    [],
+    [{ kind: "Navigate", query: { ...query, selection: chosen } }],
   );
 }
 

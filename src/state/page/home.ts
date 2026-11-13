@@ -4,11 +4,9 @@
  */
 
 import { ActionType } from "#state/app/actionType.ts";
-import type { AppAction } from "#state/app/appAction.ts";
-import { actions } from "#state/app/appAction.ts";
-import { dispatch } from "#state/app/effect.ts";
+import { type AppAction, actions } from "#state/app/appAction.ts";
+import { type PageUpdate, pageUpdated } from "#state/app/pageUpdate.ts";
 import type { Subscription } from "#state/app/subscription.ts";
-import { type Update, updated } from "#state/app/updated.ts";
 import * as Outgoing from "#state/bridge/outgoing.ts";
 import * as Calendar from "#state/calendar.ts";
 import type { Piece } from "#state/library/piece.ts";
@@ -28,53 +26,60 @@ export type Model = HomeModel.Model;
 
 export const init: Model = HomeModel.init;
 
+/** What Home asks of the app: to keep the settings with the list or suggestion grade chosen, and what its own pieces ask. */
+export type AppRequest =
+  | { readonly kind: "SaveSettings"; readonly settings: Settings }
+  | OwnPieces.AppRequest;
+
 /** Updates Home, given the current settings. */
 export function update(
   settings: Settings,
   action: AppAction,
   model: Model,
-): Update<Model> {
+): PageUpdate<Model, AppRequest> {
   if (
     (isOwnPiecesAction(action) || isLibraryDetailsAction(action)) &&
     action.place === "home"
   ) {
-    const [own, effects] = OwnPieces.update(action, model.own);
-    return updated({ ...model, own }, ...effects);
+    const [own, effects, requests] = OwnPieces.update(action, model.own);
+    return pageUpdated({ ...model, own }, effects, requests);
   }
   switch (action.type) {
     case ActionType.HOME_MENU_TOGGLED:
-      return updated({
+      return pageUpdated({
         ...model,
         openMenu: model.openMenu === action.menu ? undefined : action.menu,
       });
     case ActionType.HOME_MENU_CLOSED:
-      return updated({ ...model, openMenu: undefined });
+      return pageUpdated({ ...model, openMenu: undefined });
     case ActionType.HOME_LIST_CHOSEN:
-      return updated(
+      return pageUpdated(
         { ...model, openMenu: undefined, pages: 1 },
-        dispatch(
-          actions.homeSaveSettingsRequested({
-            ...settings,
-            homeList: action.list,
-          }),
-        ),
+        [],
+        [
+          {
+            kind: "SaveSettings",
+            settings: { ...settings, homeList: action.list },
+          },
+        ],
       );
     case ActionType.HOME_GRADE_CHOSEN:
-      return updated(
+      return pageUpdated(
         { ...model, openMenu: undefined },
-        dispatch(
-          actions.homeSaveSettingsRequested({
-            ...settings,
-            suggestionGrade: action.grade,
-          }),
-        ),
+        [],
+        [
+          {
+            kind: "SaveSettings",
+            settings: { ...settings, suggestionGrade: action.grade },
+          },
+        ],
       );
     case ActionType.HOME_MORE_PRESSED:
-      return updated({ ...model, pages: model.pages + 1 });
+      return pageUpdated({ ...model, pages: model.pages + 1 });
     case ActionType.HOME_IMPORT_PRESSED:
-      return updated(model, Outgoing.pickScores());
+      return pageUpdated(model, [Outgoing.pickScores()]);
     default:
-      return updated(model);
+      return pageUpdated(model);
   }
 }
 

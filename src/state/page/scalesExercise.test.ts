@@ -1,7 +1,5 @@
 import * as Random from "#core/random.ts";
-import { ActionType } from "#state/app/actionType.ts";
 import { actions } from "#state/app/appAction.ts";
-import type { Effect } from "#state/app/effect.ts";
 import type { Model } from "#state/page/scalesExercise.ts";
 import * as ScalesExercise from "#state/page/scalesExercise.ts";
 import {
@@ -27,7 +25,9 @@ const session = sessionWith(scales(2));
 const playItem = { kind: "PlayItem", value: "item" } as const;
 
 /** Renders the current item's score, starts it, and lets its playback end, giving the effects of the end. */
-function playedWithEffects(model: Model): [Model, readonly Effect[]] {
+function playedWithRequests(
+  model: Model,
+): readonly [Model, readonly ScalesExercise.AppRequest[]] {
   const [rendered] = ScalesExercise.update(
     session,
     actions.scalesExerciseScoreLoaded(steps),
@@ -38,38 +38,29 @@ function playedWithEffects(model: Model): [Model, readonly Effect[]] {
     actions.scalesExerciseStartPressed(),
     rendered,
   );
-  return ScalesExercise.onPlaybackEnded(session, started) as [
-    Model,
-    readonly Effect[],
-  ];
+  const [ended, , requests] = ScalesExercise.onPlaybackEnded(session, started);
+  return [ended, requests];
 }
 
 function played(model: Model): Model {
-  return playedWithEffects(model)[0];
+  return playedWithRequests(model)[0];
 }
 
-function next(model: Model): readonly [Model, readonly Effect[]] {
-  return ScalesExercise.update(
+function next(
+  model: Model,
+): readonly [Model, readonly ScalesExercise.AppRequest[]] {
+  const [moved, , requests] = ScalesExercise.update(
     session,
     actions.scalesExerciseNextPressed(),
     model,
   );
+  return [moved, requests];
 }
 
-const requestNames = {
-  [ActionType.SCALES_EXERCISE_RECORD_SCALE_ATTEMPT_REQUESTED]:
-    "RecordScaleAttempt",
-  [ActionType.SCALES_EXERCISE_SAVE_SCALES_REQUESTED]: "SaveScales",
-  [ActionType.SCALES_EXERCISE_OPEN_ITEM_REQUESTED]: "OpenItem",
-  [ActionType.SCALES_EXERCISE_FINISHED_REQUESTED]: "Finished",
-} as const;
-
-function effectNames(effects: readonly Effect[]): string[] {
-  return effects.flatMap((effect) => {
-    if (effect.type !== "dispatch") return [];
-    const name = (requestNames as Record<string, string>)[effect.action.type];
-    return name === undefined ? [] : [name];
-  });
+function requestKinds(
+  requests: readonly ScalesExercise.AppRequest[],
+): string[] {
+  return requests.map((request) => request.kind);
 }
 
 function isFinished(model: Model): boolean {
@@ -129,8 +120,8 @@ describe("Page.ScalesExercise", () => {
   describe("onPlaybackEnded", () => {
     it("records one attempt", () => {
       expect(
-        effectNames(
-          playedWithEffects(ScalesExercise.forItems(playItem, 2, [cMajor]))[1],
+        requestKinds(
+          playedWithRequests(ScalesExercise.forItems(playItem, 2, [cMajor]))[1],
         ),
       ).toEqual(["RecordScaleAttempt"]);
     });
@@ -160,7 +151,7 @@ describe("Page.ScalesExercise", () => {
 
       it("leaves the screen after the last item", () => {
         const model = played(ScalesExercise.forItems(playItem, 2, [cMajor]));
-        expect(effectNames(next(model)[1])).toEqual(["Finished"]);
+        expect(requestKinds(next(model)[1])).toEqual(["Finished"]);
       });
     });
 
@@ -200,12 +191,12 @@ describe("Page.ScalesExercise", () => {
 
     it("asks to open the item with its score", () => {
       const model = ScalesExercise.forItems(playItem, 2, [cMajor]);
-      const [, effects] = ScalesExercise.update(
+      const [, , requests] = ScalesExercise.update(
         session,
         actions.scalesExerciseOpenItemPressed("item"),
         model,
       );
-      expect(effectNames(effects)).toEqual(["OpenItem"]);
+      expect(requestKinds(requests)).toEqual(["OpenItem"]);
     });
   });
 

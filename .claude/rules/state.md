@@ -24,11 +24,12 @@ Everything under `src/state` is pure: functions of their arguments, with no I/O,
 ## Actions, updates, and effects
 
 - Each feature declares its action types in `<feature>ActionTypes.ts`, which imports nothing, and its creators in `<feature>Actions.ts`. Everything else imports `ActionType` from `#state/app/actionType.ts` and `actions` from `#state/app/appAction.ts`. Add a new feature's parts to both.
-- Action creators are named after the feature and what happened, in the past tense: `pieceStartPressed`. A page asking the app to change shared data dispatches a `…Requested` action, such as `homeSaveSettingsRequested`, which `app/update.ts` handles.
+- Action creators are named after the feature and what happened, in the past tense: `pieceStartPressed`.
+- A page's update returns a `PageUpdate` (`app/pageUpdate.ts`): its next state, its effects, and its requests to the app, as data in the page's `AppRequest` union, such as `{ kind: "SaveSettings", settings }`. The root update applies the requests within the same update. Never send a request or pass state between updates with a `dispatch` effect; keep `dispatch` for announcing an event that other updates react to.
 - Actions of a feature shown in more than one place (`ownPieces`, `libraryDetails`, `libraryFilters`) carry a `place`.
 - Actions and effects hold data only, never functions.
 - Updates return `updated(state, ...effects)`. Commands to the bridges are `send` effects built by `#state/bridge/outgoing.ts`; timers, focus, and navigation are the other effects in `app/effect.ts`. Outside events a page listens to are `Subscription`s returned from its `subscriptions` function.
-- Pages never store data themselves. Changes to the library, attempts, sections, and settings go through `app/update.ts`, which also persists them. Records that need an id get it from the app's seed there.
+- Pages never store data themselves. Changes to the library, attempts, sections, and settings are requests applied by `app/update.ts`, which also persists them. Records that need an id get it from the app's seed there.
 - A message the bridges send is decoded by `#state/bridge/incoming.ts` into a `bridge…` action. Change `src/web/protocol.ts`, `bridge/outgoing.ts`, and `bridge/incoming.ts` together.
 
 ## Tests

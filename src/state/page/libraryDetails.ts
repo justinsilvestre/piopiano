@@ -4,10 +4,8 @@
  */
 
 import { ActionType } from "#state/app/actionType.ts";
-import type { AppAction } from "#state/app/appAction.ts";
-import { actions } from "#state/app/appAction.ts";
-import { dispatch, type Effect } from "#state/app/effect.ts";
-import { type Update, updated } from "#state/app/updated.ts";
+import { type AppAction, actions } from "#state/app/appAction.ts";
+import { type PageUpdate, pageUpdated } from "#state/app/pageUpdate.ts";
 import type { Details, Piece } from "#state/library/piece.ts";
 import type { Place } from "#state/page/libraryDetailsActions.ts";
 
@@ -41,42 +39,31 @@ export function init(piece: Piece): Model {
   };
 }
 
-/**
- * Returns the form, or nothing once it is closed. `Close` ends editing without saving: the requests
- * to save, close, and ask are actions of the form that the page's own pieces turn into their own.
- */
+/** What the form asks of the page whose own pieces it edits. */
+export type AppRequest =
+  | { readonly kind: "Save"; readonly id: string; readonly details: Details }
+  | { readonly kind: "Close"; readonly id: string }
+  | { readonly kind: "Ask"; readonly id: string };
+
+/** Returns the form, or nothing once it is closed. `Close` ends editing without saving. */
 export function update(
   action: AppAction,
   model: Model,
-): Update<Model | undefined> {
+): PageUpdate<Model | undefined, AppRequest> {
   switch (action.type) {
     case ActionType.LIBRARY_DETAILS_CHANGED:
-      return updated<Model | undefined, []>({
-        ...model,
-        details: action.details,
-      });
+      return pageUpdated({ ...model, details: action.details });
     case ActionType.LIBRARY_DETAILS_SUBMITTED:
-      return updated(
+      return pageUpdated(
         undefined,
-        dispatch(
-          actions.libraryDetailsSaveRequested(
-            model.id,
-            model.details,
-            action.place,
-          ),
-        ),
+        [],
+        [{ kind: "Save", id: model.id, details: model.details }],
       );
     case ActionType.LIBRARY_DETAILS_CANCELLED:
-      return updated(
-        undefined,
-        dispatch(actions.libraryDetailsCloseRequested(model.id, action.place)),
-      );
+      return pageUpdated(undefined, [], [{ kind: "Close", id: model.id }]);
     case ActionType.LIBRARY_DETAILS_ASK_PRESSED:
-      return updated<Model | undefined, [Effect]>(
-        model,
-        dispatch(actions.libraryDetailsAskRequested(model.id, action.place)),
-      );
+      return pageUpdated(model, [], [{ kind: "Ask", id: model.id }]);
     default:
-      return updated<Model | undefined, []>(model);
+      return pageUpdated(model);
   }
 }

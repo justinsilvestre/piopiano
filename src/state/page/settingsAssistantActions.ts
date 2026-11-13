@@ -17,23 +17,6 @@ export const settingsAssistantActions = {
     ({ type: ActionType.SETTINGS_ASSISTANT_PASSWORD_REMOVED }) as const,
   settingsAssistantCheckPressed: () =>
     ({ type: ActionType.SETTINGS_ASSISTANT_CHECK_PRESSED }) as const,
-  /** Asks for the assistant's settings to be kept. */
-  settingsAssistantSaveAssistantRequested: (assistant: Assistant) =>
-    ({
-      type: ActionType.SETTINGS_ASSISTANT_SAVE_ASSISTANT_REQUESTED,
-      assistant,
-    }) as const,
-  /** Asks for the assistant's password to be kept, or forgotten when there is none. */
-  settingsAssistantSavePasswordRequested: (password: string | undefined) =>
-    ({
-      type: ActionType.SETTINGS_ASSISTANT_SAVE_PASSWORD_REQUESTED,
-      password,
-    }) as const,
-  /** Asks for the connection to the assistant's server to be checked. */
-  settingsAssistantCheckConnectionRequested: () =>
-    ({
-      type: ActionType.SETTINGS_ASSISTANT_CHECK_CONNECTION_REQUESTED,
-    }) as const,
 };
 
 export type SettingsAssistantAction = ReturnType<

@@ -1,11 +1,10 @@
 import type { AppAction } from "#state/app/appAction.ts";
 import { actions } from "#state/app/appAction.ts";
-import { dispatch } from "#state/app/effect.ts";
 import * as Home from "#state/page/home.ts";
 import * as Settings from "#state/settings.ts";
 
-function effectsOf(action: AppAction) {
-  return Home.update(Settings.default_, action, Home.init)[1];
+function requestsOf(action: AppAction) {
+  return Home.update(Settings.default_, action, Home.init)[2];
 }
 
 function modelAfter(homeActions: readonly AppAction[]): Home.Model {
@@ -17,26 +16,25 @@ function modelAfter(homeActions: readonly AppAction[]): Home.Model {
 
 describe("Page.Home.update", () => {
   it("saves the chosen list with the settings", () => {
-    expect(effectsOf(actions.homeListChosen("BestScores"))).toEqual([
-      dispatch(
-        actions.homeSaveSettingsRequested({
-          ...Settings.default_,
-          homeList: "BestScores",
-        }),
-      ),
+    expect(requestsOf(actions.homeListChosen("BestScores"))).toEqual([
+      {
+        kind: "SaveSettings",
+        settings: { ...Settings.default_, homeList: "BestScores" },
+      },
     ]);
   });
 
   it("saves the chosen suggestion grade with the settings", () => {
     expect(
-      effectsOf(actions.homeGradeChosen({ kind: "ChosenGrade", value: 4 })),
+      requestsOf(actions.homeGradeChosen({ kind: "ChosenGrade", value: 4 })),
     ).toEqual([
-      dispatch(
-        actions.homeSaveSettingsRequested({
+      {
+        kind: "SaveSettings",
+        settings: {
           ...Settings.default_,
           suggestionGrade: { kind: "ChosenGrade", value: 4 },
-        }),
-      ),
+        },
+      },
     ]);
   });
 
