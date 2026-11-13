@@ -7,6 +7,7 @@ import * as Section from "#state/library/section.ts";
 import * as Midi from "#state/midi.ts";
 import type { Mode, Model, SectionForm } from "#state/page/piece.ts";
 import * as Piece from "#state/page/piece.ts";
+import type { Hands } from "#state/score/hand.ts";
 import type { Session } from "#state/session.ts";
 import * as Settings from "#state/settings.ts";
 
@@ -188,6 +189,39 @@ function requestKindsAfterLearning(model: Model): string[] {
   return names;
 }
 
+/** A library piece of eight steps, each with a note in both hands, opened in Learn mode with the given hands. */
+function twoHanded(hands: Hands): Model {
+  const steps = range(0, 7).map((index) =>
+    step(index, index * 0.25, [
+      note("RightHand", 72 + index),
+      note("LeftHand", 48 + index),
+    ]),
+  );
+  return Piece.update(
+    session,
+    actions.pieceScoreLoaded({
+      steps,
+      measures: [],
+      firstMeasure: 1,
+      lastMeasure: 2,
+    }),
+    { ...Piece.init(piece), mode: "Learn", hands },
+  )[0];
+}
+
+/** The cursor after starting Learn mode with some hands, choosing others, and striking a key. */
+function cursorAfterHandsChange(
+  startHands: Hands,
+  chosenHands: Hands,
+  midi: number,
+): number {
+  const learning = modelAfter(
+    [actions.pieceStartPressed(), actions.pieceHandsChosen(chosenHands)],
+    twoHanded(startHands),
+  );
+  return Piece.onNoteOn(session, { kind: "Untimed" }, midi, learning)[0].cursor;
+}
+
 /** The model after each of the actions in turn. */
 function modelAfter(actionsToSend: readonly AppAction[], model: Model): Model {
   return actionsToSend.reduce(
@@ -288,6 +322,31 @@ describe("Piece", () => {
           ),
         ).includes("RecordAttempt"),
       ).toBe(false);
+    });
+  });
+
+  describe("when other hands are chosen during a Learn run", () => {
+    it("moves on when the left hand alone plays the step", () => {
+      expect(cursorAfterHandsChange("Both", "LeftOnly", 48)).toBe(1);
+    });
+
+    it("moves on when the right hand alone plays the step", () => {
+      expect(cursorAfterHandsChange("Both", "RightOnly", 72)).toBe(1);
+    });
+
+    it("waits for both hands after switching back to both", () => {
+      expect(cursorAfterHandsChange("LeftOnly", "Both", 48)).toBe(0);
+    });
+
+    it("stops when the chosen hands have nothing left to play", () => {
+      expect(
+        isIdle(
+          modelAfter(
+            [actions.pieceStartPressed(), actions.pieceHandsChosen("LeftOnly")],
+            { ...loaded(Piece.init), mode: "Learn" },
+          ),
+        ),
+      ).toBe(true);
     });
   });
 

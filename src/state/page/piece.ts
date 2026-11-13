@@ -545,7 +545,7 @@ function respond(
         zoomPercent: clamp(40, 200, action.zoom),
       });
     case ActionType.PIECE_HANDS_CHOSEN:
-      return restartIfListening(session, { ...model, hands: action.hands });
+      return restartForHands(session, { ...model, hands: action.hands });
     case ActionType.PIECE_TEMPO_CHANGED:
       return restartSounds(session, {
         ...model,
@@ -1231,6 +1231,20 @@ function restartSounds(session: Session.Session, model: Model): Next {
     default:
       return restartIfListening(session, model);
   }
+}
+
+/**
+ * Restarts a Listen or Learn run at the cursor so that it plays or expects the newly chosen hands.
+ * A Learn run stops instead when those hands have nothing left to play.
+ */
+function restartForHands(session: Session.Session, model: Model): Next {
+  if (model.activity.kind !== "Learning")
+    return restartIfListening(session, model);
+  const restarted = startPracticing(session, {
+    ...model,
+    activity: { kind: "Idle" },
+  });
+  return restarted[0].activity.kind === "Learning" ? restarted : stop(model);
 }
 
 function restartIfListening(session: Session.Session, model: Model): Next {
