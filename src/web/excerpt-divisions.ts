@@ -2,7 +2,7 @@
  * Rewrites the parts so that they all count durations in one division of the quarter note:
  * the least common multiple of every division they state.
  */
-export function useCommonDivisions(parts: Element[]) {
+export function unifyDivisions(parts: Element[]) {
   const stated = parts.flatMap((part) => [
     ...part.querySelectorAll(":scope > measure > attributes > divisions"),
   ]);

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { useCommonDivisions } from "#web/excerpt-divisions.ts";
+import { unifyDivisions } from "#web/excerpt-divisions.ts";
 
 function partsOf(xml: string): Element[] {
   const root = new DOMParser().parseFromString(
@@ -24,16 +24,16 @@ const thirdsAndHalves = `<score-partwise>
   </part>
 </score-partwise>`;
 
-describe("useCommonDivisions", () => {
+describe("unifyDivisions", () => {
   it("states the least common multiple of every division", () => {
     const parts = partsOf(thirdsAndHalves);
-    useCommonDivisions(parts);
+    unifyDivisions(parts);
     expect(texts(parts, "divisions")).toEqual(["6", "6", "6"]);
   });
 
   it("scales each duration by the division in effect where it is written", () => {
     const parts = partsOf(thirdsAndHalves);
-    useCommonDivisions(parts);
+    unifyDivisions(parts);
     expect(texts(parts, "duration")).toEqual(["6", "3", "3", "6"]);
   });
 });

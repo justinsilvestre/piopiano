@@ -1,11 +1,4 @@
-/** The messages exchanged with Elm over its two ports, mirrored by `Bridge.Outgoing` and `Bridge.Incoming`. */
-
-export type Flags = {
-  seed: number;
-  now: number;
-  midiSupported: boolean;
-  isDev: boolean;
-};
+/** The messages exchanged between the app and the bridges, mirrored by `#state/bridge/outgoing.ts` and `#state/bridge/incoming.ts`. */
 
 import type { Adaptation } from "#web/excerpt.ts";
 import type { WrittenMeasure } from "#web/score-measures.ts";
@@ -171,14 +164,14 @@ export type Incoming =
       assistantPassword: string | null;
     }
   | { tag: "storage/error"; message: string }
-  /** The entries of the built-in manifest, their collections, and the pieces' shipped grades (null when these cannot be read), decoded in Elm. */
+  /** The entries of the built-in manifest, their collections, and the pieces' shipped grades (null when these cannot be read), decoded by the app. */
   | {
       tag: "builtIn/listed";
       entries: unknown[];
       collections: unknown[];
       grades: unknown | null;
     }
-  /** The built-in pieces' exercise index, decoded in Elm. */
+  /** The built-in pieces' exercise index, decoded by the app. */
   | { tag: "builtIn/indexRead"; index: unknown }
   | { tag: "builtIn/indexFailed"; reason: string }
   | { tag: "builtIn/listFailed"; reason: string }
@@ -209,13 +202,6 @@ export type Incoming =
   | { tag: "assistant/failed"; requestId: string; reason: string }
   | { tag: "excerpt/built"; requestId: string; musicXml: string }
   | { tag: "excerpt/failed"; requestId: string; reason: string };
-
-export type ElmApp = {
-  ports: {
-    send: { subscribe(handler: (message: Outgoing) => void): void };
-    receive: { send(message: Incoming): void };
-  };
-};
 
 /** A bridge handles some of the outgoing messages and may send incoming ones. */
 export type Bridge = {

@@ -1,4 +1,4 @@
-import { useCommonDivisions } from "#web/excerpt-divisions.ts";
+import { unifyDivisions } from "#web/excerpt-divisions.ts";
 import { timeAdvance } from "#web/excerpt-pickup.ts";
 import { type InstrumentStaves, isSplitPiano } from "#web/piano-staves.ts";
 
@@ -25,7 +25,7 @@ export function mergeSplitPiano(root: Element) {
   if (!upper || !lower) return;
   if (!isSplitPiano(instrumentOf(root, upper), instrumentOf(root, lower)))
     return;
-  useCommonDivisions([upper, lower]);
+  unifyDivisions([upper, lower]);
   const lowerMeasures = measuresOf(lower);
   measuresOf(upper).forEach((measure, index) => {
     const lowerMeasure = lowerMeasures[index];

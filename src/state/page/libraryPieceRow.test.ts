@@ -1,0 +1,113 @@
+import type { Posix } from "#core/time.ts";
+import { utc } from "#core/time.ts";
+import { dayNumber } from "#state/calendar.ts";
+import {
+  arrangedBy,
+  by,
+  inGenre,
+  inPeriod,
+  openedAt,
+  piece,
+} from "#state/library/pieceFixtures.ts";
+import * as PieceRow from "#state/page/libraryPieceRow.ts";
+import type { PieceProgress } from "#state/progress/pieceProgress.ts";
+
+/** Noon on a day of November 2026, in UTC. */
+function day(number: number): Posix {
+  return (dayNumber([2026, 11, number]) * 24 + 12) * 3600000;
+}
+
+function practiced(at: Posix): PieceProgress {
+  return {
+    lastPracticedAt: at,
+    scores: { learn: undefined, perform: undefined },
+    best: undefined,
+    practiceMs: 90000,
+  };
+}
+
+describe("Page.LibraryPieceRow", () => {
+  describe("people", () => {
+    it("names the composer", () => {
+      expect(PieceRow.people(by("Satie", piece("Gymnopédie")))).toEqual(
+        "Satie",
+      );
+    });
+
+    it("adds the arranger after the composer", () => {
+      expect(
+        PieceRow.people(
+          arrangedBy("Hale", by("trad.", piece("Scarborough Fair"))),
+        ),
+      ).toEqual("trad., arr. Hale");
+    });
+
+    it("names the arranger alone when there is no composer", () => {
+      expect(PieceRow.people(arrangedBy("Hale", piece("Theme")))).toEqual(
+        "arr. Hale",
+      );
+    });
+  });
+
+  describe("details", () => {
+    it("joins the place, genre, and period", () => {
+      expect(
+        PieceRow.details(
+          "Album for the Young",
+          inPeriod("Romantic", inGenre("Classical", piece("Melody"))),
+        ),
+      ).toEqual("Album for the Young · Classical · Romantic");
+    });
+
+    it("names the period only once when it matches the genre", () => {
+      expect(
+        PieceRow.details(
+          undefined,
+          inPeriod("ClassicalPeriod", inGenre("Classical", piece("Sonatina"))),
+        ),
+      ).toEqual("Classical");
+    });
+
+    it("leaves out what is not known", () => {
+      expect(
+        PieceRow.details(undefined, inGenre("Jazz", piece("Rag"))),
+      ).toEqual("Jazz");
+    });
+  });
+
+  describe("whenParts", () => {
+    it("gives the practice time and the day of the last practice", () => {
+      expect(
+        PieceRow.whenParts(utc, day(12), practiced(day(11)), piece("Melody")),
+      ).toEqual(["1 min", "Yesterday"]);
+    });
+
+    it("says when an unpracticed piece was opened", () => {
+      expect(
+        PieceRow.whenParts(
+          utc,
+          day(12),
+          undefined,
+          openedAt(day(3), piece("Melody")),
+        ),
+      ).toEqual(["Opened Nov 3"]);
+    });
+
+    it("says opened today in lower case", () => {
+      expect(
+        PieceRow.whenParts(
+          utc,
+          day(12),
+          undefined,
+          openedAt(day(12), piece("Melody")),
+        ),
+      ).toEqual(["Opened today"]);
+    });
+
+    it("gives nothing for a piece never opened", () => {
+      expect(
+        PieceRow.whenParts(utc, day(12), undefined, piece("Melody")),
+      ).toEqual([]);
+    });
+  });
+});

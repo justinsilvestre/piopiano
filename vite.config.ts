@@ -1,8 +1,7 @@
 import path from "node:path";
+import react from "@vitejs/plugin-react";
 import { loadEnv, type ProxyOptions } from "vite";
-import elm from "vite-plugin-elm";
 import { defineConfig } from "vitest/config";
-import { elmTracePlugin } from "./scripts/elm-trace-plugin.ts";
 import { feedbackPlugin } from "./scripts/feedback-plugin.ts";
 
 /** The path under which the development server forwards requests to the assistant's server. */
@@ -11,7 +10,7 @@ const ASSISTANT_PROXY_PATH = "/ollama";
 export default defineConfig(({ mode }) => {
   const target = loadEnv(mode, process.cwd(), "").OLLAMA_PROXY_TARGET;
   return {
-    plugins: [elm(), elmTracePlugin(), feedbackPlugin(path.resolve("docs"))],
+    plugins: [react(), feedbackPlugin(path.resolve("docs"))],
     server: {
       port: 5173,
       proxy: target

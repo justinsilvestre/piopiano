@@ -29,11 +29,14 @@ export function runEffect(
         .then(() => action && dispatch(action));
       return;
     }
+    // Changing the address reports the new one, as following a link or going back does.
     case "pushUrl":
       effects.pushUrl(effect.url);
+      dispatch(actions.appUrlChanged(effects.currentUrl()));
       return;
     case "replaceUrl":
       effects.replaceUrl(effect.url);
+      dispatch(actions.appUrlChanged(effects.currentUrl()));
       return;
     case "loadUrl":
       effects.loadUrl(effect.url);

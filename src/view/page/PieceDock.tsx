@@ -1,0 +1,330 @@
+import clsx from "clsx";
+import { actions } from "#state/app/appAction.ts";
+import type { Mode, Model } from "#state/page/piece.ts";
+import * as Piece from "#state/page/piece.ts";
+import { isLoaded, isOneHanded } from "#state/page/pieceDock.ts";
+import type { Hands } from "#state/score/hand.ts";
+import * as Aria from "#state/ui/aria.ts";
+import { useAppDispatch } from "#view/app/hooks.ts";
+
+/** The controls docked at the bottom of the score view: the transport joined with the current mode, the hands, the tempo with the metronome, and a menu of less-used settings. */
+export function PieceDock({ model }: { model: Model }) {
+  return (
+    <div className="piece-dock" role="toolbar" aria-label="Playback">
+      <div className="dock-transport">
+        <TransportButtons model={model} />
+        <ModeControl model={model} />
+      </div>
+      {isOneHanded(model.score) ? null : <HandsControl model={model} />}
+      <TempoControl model={model} />
+      <MoreMenu model={model} />
+    </div>
+  );
+}
+
+function TransportButtons({ model }: { model: Model }) {
+  const dispatch = useAppDispatch();
+  switch (model.activity.kind) {
+    case "Listening":
+      return (
+        <>
+          <IconButton
+            label="Pause"
+            iconClass="icon-pause"
+            onClick={() => dispatch(actions.piecePausePressed())}
+          />
+          <IconButton
+            label="Stop"
+            iconClass="icon-stop"
+            onClick={() => dispatch(actions.pieceStopPressed())}
+          />
+        </>
+      );
+    case "ListenPaused":
+      return (
+        <>
+          <IconButton
+            label="Resume"
+            iconClass="icon-play"
+            onClick={() => dispatch(actions.pieceStartPressed())}
+          />
+          <IconButton
+            label="Stop"
+            iconClass="icon-stop"
+            onClick={() => dispatch(actions.pieceStopPressed())}
+          />
+        </>
+      );
+    case "Learning":
+    case "Performing":
+      return (
+        <IconButton
+          label="Stop"
+          iconClass="icon-stop"
+          onClick={() => dispatch(actions.pieceStopPressed())}
+        />
+      );
+    default:
+      return (
+        // biome-ignore lint/a11y/useButtonType: the DOM must match the original markup
+        <button
+          className="dock-button dock-start"
+          aria-label="Start"
+          title={`Start ${Piece.modeLabel(model.mode)} from the cursor (Space)`}
+          disabled={!isLoaded(model.score)}
+          onClick={() => dispatch(actions.pieceStartPressed())}
+        >
+          <Icon iconClass="icon-play" />
+        </button>
+      );
+  }
+}
+
+function IconButton({
+  label,
+  iconClass,
+  onClick,
+}: {
+  label: string;
+  iconClass: string;
+  onClick: () => void;
+}) {
+  return (
+    // biome-ignore lint/a11y/useButtonType: the DOM must match the original markup
+    <button
+      className="dock-button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+    >
+      <Icon iconClass={iconClass} />
+    </button>
+  );
+}
+
+function Icon({ iconClass }: { iconClass: string }) {
+  return <span className={`icon ${iconClass}`} aria-hidden="true" />;
+}
+
+const modeOptions = [
+  ["Listen", "the app plays the section"],
+  ["Learn", "waits for the right notes"],
+  ["Perform", "steady tempo, scored"],
+] as const;
+
+/** The button naming the current mode, which opens the menu of modes. */
+function ModeControl({ model }: { model: Model }) {
+  const dispatch = useAppDispatch();
+  return (
+    <div className="menu-anchor" id={Piece.menuElementId("ModeMenu")}>
+      <button
+        className="dock-button dock-mode"
+        {...Aria.expanded(model.openMenu === "ModeMenu")}
+        aria-haspopup="menu"
+        aria-label={`Mode: ${Piece.modeLabel(model.mode)}`}
+        onClick={() => dispatch(actions.pieceMenuToggled("ModeMenu"))}
+      >
+        {Piece.modeLabel(model.mode)}
+        <span className="icon icon-chevron" aria-hidden="true" />
+      </button>
+      {model.openMenu === "ModeMenu" ? (
+        <div className="popover popover-up mode-menu" role="menu">
+          {modeOptions.map(([mode, description]) => (
+            <ModeOption
+              key={mode}
+              current={model.mode}
+              mode={mode}
+              description={description}
+            />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function ModeOption({
+  current,
+  mode,
+  description,
+}: {
+  current: Mode;
+  mode: Mode;
+  description: string;
+}) {
+  const dispatch = useAppDispatch();
+  return (
+    <button
+      className={clsx("menu-item", { "menu-item-current": mode === current })}
+      // biome-ignore lint/a11y/useAriaPropsForRole: Aria.checked supplies aria-checked
+      role="menuitemradio"
+      {...Aria.checked(mode === current)}
+      onClick={() => dispatch(actions.pieceModeChosen(mode))}
+    >
+      <span className="menu-item-name">{Piece.modeLabel(mode)}</span>
+      <span className="menu-item-note">{description}</span>
+    </button>
+  );
+}
+
+const handsOptions = [
+  ["LeftOnly", "Left"],
+  ["Both", "Both"],
+  ["RightOnly", "Right"],
+] as const;
+
+function HandsControl({ model }: { model: Model }) {
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: the DOM must match the original markup
+    <div className="segmented" role="group" aria-label="Hands">
+      {handsOptions.map(([hands, label]) => (
+        <HandsButton
+          key={hands}
+          current={model.hands}
+          hands={hands}
+          label={label}
+        />
+      ))}
+    </div>
+  );
+}
+
+function HandsButton({
+  current,
+  hands,
+  label,
+}: {
+  current: Hands;
+  hands: Hands;
+  label: string;
+}) {
+  const dispatch = useAppDispatch();
+  return (
+    <button
+      className={clsx("button", { "button-selected": current === hands })}
+      {...Aria.pressed(current === hands)}
+      onClick={() => dispatch(actions.pieceHandsChosen(hands))}
+    >
+      {label}
+    </button>
+  );
+}
+
+/** The tempo as a percentage of the written tempo, with the metronome joined to it, since it clicks at that tempo. */
+function TempoControl({ model }: { model: Model }) {
+  const dispatch = useAppDispatch();
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: the DOM must match the original markup
+    <div className="segmented stepper" role="group" aria-label="Tempo">
+      {/* biome-ignore lint/a11y/useButtonType: the DOM must match the original markup */}
+      <button
+        className="button"
+        aria-label="Slower"
+        disabled={model.tempoPercent <= 20}
+        onClick={() =>
+          dispatch(actions.pieceTempoChanged(model.tempoPercent - 5))
+        }
+      >
+        −
+      </button>
+      <span className="stepper-value" aria-live="polite">
+        {model.tempoPercent}%
+      </span>
+      {/* biome-ignore lint/a11y/useButtonType: the DOM must match the original markup */}
+      <button
+        className="button"
+        aria-label="Faster"
+        disabled={model.tempoPercent >= 150}
+        onClick={() =>
+          dispatch(actions.pieceTempoChanged(model.tempoPercent + 5))
+        }
+      >
+        +
+      </button>
+      <button
+        className={clsx("button", "button-icon", {
+          "button-selected": model.metronome,
+        })}
+        {...Aria.pressed(model.metronome)}
+        aria-label="Metronome"
+        title="Metronome"
+        onClick={() => dispatch(actions.pieceMetronomeToggled())}
+      >
+        <Icon iconClass="icon-metronome" />
+      </button>
+    </div>
+  );
+}
+
+/** Settings changed now and then: the on-screen keyboard and the zoom, with a way to the sound settings. */
+function MoreMenu({ model }: { model: Model }) {
+  const dispatch = useAppDispatch();
+  return (
+    <div className="menu-anchor dock-more" id={Piece.menuElementId("MoreMenu")}>
+      <button
+        className="button"
+        {...Aria.expanded(model.openMenu === "MoreMenu")}
+        onClick={() => dispatch(actions.pieceMenuToggled("MoreMenu"))}
+      >
+        More
+      </button>
+      {model.openMenu === "MoreMenu" ? (
+        <div className="popover popover-up popover-end more-menu">
+          <button
+            className="menu-row"
+            // biome-ignore lint/a11y/useAriaPropsForRole: Aria.checked supplies aria-checked
+            role="switch"
+            {...Aria.checked(model.keyboardShown)}
+            onClick={() => dispatch(actions.pieceKeyboardToggled())}
+          >
+            <span className="menu-row-label">On-screen keyboard</span>
+            <span
+              className={clsx("switch", { "switch-on": model.keyboardShown })}
+              aria-hidden="true"
+            />
+          </button>
+          <ZoomRow model={model} />
+          <a className="menu-row" href="/settings">
+            <span className="menu-row-label">Sound settings</span>
+            <span className="menu-row-note">›</span>
+          </a>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function ZoomRow({ model }: { model: Model }) {
+  const dispatch = useAppDispatch();
+  return (
+    <div className="menu-row">
+      <span className="menu-row-label">Zoom</span>
+      {/* biome-ignore lint/a11y/useSemanticElements: the DOM must match the original markup */}
+      <div className="segmented stepper" role="group" aria-label="Zoom">
+        {/* biome-ignore lint/a11y/useButtonType: the DOM must match the original markup */}
+        <button
+          className="button"
+          aria-label="Zoom out"
+          disabled={model.zoomPercent <= 40}
+          onClick={() =>
+            dispatch(actions.pieceZoomChanged(model.zoomPercent - 10))
+          }
+        >
+          −
+        </button>
+        <span className="stepper-value">{model.zoomPercent}%</span>
+        {/* biome-ignore lint/a11y/useButtonType: the DOM must match the original markup */}
+        <button
+          className="button"
+          aria-label="Zoom in"
+          disabled={model.zoomPercent >= 200}
+          onClick={() =>
+            dispatch(actions.pieceZoomChanged(model.zoomPercent + 10))
+          }
+        >
+          +
+        </button>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,258 @@
+import type { ReactNode } from "react";
+import * as D from "#core/decode.ts";
+import { actions } from "#state/app/appAction.ts";
+import * as Section from "#state/library/section.ts";
+import type { Model, Practice } from "#state/page/piece.ts";
+import * as Piece from "#state/page/piece.ts";
+import * as PiecePlay from "#state/page/piecePlay.ts";
+import {
+  cursorBoxDecoder,
+  cursorState,
+  divisionsAttribute,
+  encodeMarks,
+  measureBoxDecoder,
+  scoreInfoDecoder,
+  suggestionStartsAttribute,
+} from "#state/page/pieceView.ts";
+import * as Engine from "#state/practice/engine.ts";
+import type { Session } from "#state/session.ts";
+import * as Format from "#state/ui/format.ts";
+import type { State as BadgeState } from "#state/ui/instrumentBadge.ts";
+import * as Note from "#state/ui/note.ts";
+import { useAppDispatch } from "#view/app/hooks.ts";
+import { ScoreSheet } from "#view/app/ScoreSheet.tsx";
+import { PieceDock } from "#view/page/PieceDock.tsx";
+import { PieceHeader } from "#view/page/PieceHeader.tsx";
+import { PieceHints } from "#view/page/PieceHints.tsx";
+import { PieceSectionOffer } from "#view/page/PieceSectionOffer.tsx";
+import { PieceSectionsBar } from "#view/page/PieceSections.tsx";
+import { PieceSummary } from "#view/page/PieceSummary.tsx";
+import { Keyboard } from "#view/ui/Keyboard.tsx";
+
+/** The score view: the header, the section bar, the notation with what a run shows on it, and the controls docked below. */
+export function PieceView({
+  session,
+  badge,
+  model,
+}: {
+  session: Session;
+  badge: BadgeState;
+  model: Model;
+}) {
+  return (
+    <main className="page page-piece">
+      <PieceHeader session={session} badge={badge} model={model} />
+      <div className="piece-bar" data-sticky-header="">
+        <PieceSectionsBar session={session} model={model} />
+        <RunStatus session={session} model={model} />
+      </div>
+      <div className="score-area">
+        <PieceScoreSheet session={session} model={model} />
+        <PieceSectionOffer session={session} model={model} />
+        <PieceHints session={session} model={model} />
+        <PieceSummary session={session} model={model} />
+      </div>
+      <div className="piece-dock-area" data-sticky-footer="">
+        <KeyboardPanel session={session} model={model} />
+        <PieceDock model={model} />
+      </div>
+    </main>
+  );
+}
+
+// STATUS
+
+/** A line under the section bar, shown only when there is something to say: what to tap next while picking measures, the notes awaited while learning, or the count-in. */
+function RunStatus({ session, model }: { session: Session; model: Model }) {
+  const content = statusContent(session, model);
+  if (content.length === 0) return null;
+  return (
+    <div className="status-strip" aria-live="polite">
+      {content}
+    </div>
+  );
+}
+
+function statusContent(session: Session, model: Model): ReactNode[] {
+  const { score, rangePick, activity } = model;
+  if (score.kind === "Loading") return ["Rendering score…"];
+  if (score.kind === "Failed") return [];
+  switch (rangePick.kind) {
+    case "PickingStart":
+      return [
+        "Tap the first measure of the range.",
+        <CancelPick key="cancel" />,
+      ];
+    case "PickingEnd":
+      return [
+        `Range starts at measure ${rangePick.value}. Tap the last measure.`,
+        <CancelPick key="cancel" />,
+      ];
+    case "Dividing":
+      return [
+        `Tap the measures where new sections begin · ${
+          Section.divide(
+            rangePick.range[0],
+            rangePick.range[1],
+            rangePick.divisions,
+          ).length
+        } part(s)`,
+        <FinishDivision
+          key="finish"
+          disabled={rangePick.divisions.length === 0}
+        />,
+        <CancelPick key="cancel" />,
+      ];
+  }
+  if (activity.kind === "Learning")
+    return practiceStatus(session, model, activity);
+  if (activity.kind === "Performing" && PiecePlay.countingIn(activity))
+    return [
+      <span key="count-in" className="play-count-in">
+        Count-in…
+      </span>,
+    ];
+  return [];
+}
+
+function FinishDivision({ disabled }: { disabled: boolean }) {
+  const dispatch = useAppDispatch();
+  return (
+    // biome-ignore lint/a11y/useButtonType: the DOM must match the original markup
+    <button
+      className="button button-primary"
+      onClick={() => dispatch(actions.pieceDivisionFinished())}
+      disabled={disabled}
+    >
+      Create sections
+    </button>
+  );
+}
+
+function CancelPick() {
+  const dispatch = useAppDispatch();
+  return (
+    // biome-ignore lint/a11y/useButtonType: the DOM must match the original markup
+    <button
+      className="button button-quiet"
+      onClick={() => dispatch(actions.pieceRangePickCancelled())}
+    >
+      Cancel
+    </button>
+  );
+}
+
+function practiceStatus(
+  session: Session,
+  model: Model,
+  practice: Practice,
+): ReactNode[] {
+  const pending = Engine.pendingMidis(practice.engine).map(Note.name).join(" ");
+  const wrong =
+    model.wrongMidi === undefined
+      ? ""
+      : ` · ✗ wrong: ${Note.name(model.wrongMidi)}`;
+  return [
+    <span
+      key="pending"
+      className="practice-pending"
+    >{`Play: ${pending}`}</span>,
+    <span key="wrong" className="practice-wrong">
+      {wrong}
+    </span>,
+    <span key="stats" className="practice-stats">
+      {`${Format.percentOrDash(Engine.accuracy(practice.engine))} · ${Format.duration(session.now - practice.startedAt)}`}
+    </span>,
+  ];
+}
+
+// SCORE
+
+function PieceScoreSheet({
+  session,
+  model,
+}: {
+  session: Session;
+  model: Model;
+}) {
+  const dispatch = useAppDispatch();
+  if (model.score.kind === "Failed")
+    return (
+      <div className="score-error">
+        <h2>This piece could not be displayed</h2>
+        <p>{model.score.value}</p>
+        <a className="button" href="/">
+          Back to Home
+        </a>
+      </div>
+    );
+  const range = Piece.shownRange(session, model);
+  return (
+    <ScoreSheet
+      properties={{ xml: model.piece.musicXml, marks: encodeMarks(model) }}
+      attributes={{
+        "cursor-index": String(model.cursor),
+        zoom: String(model.zoomPercent),
+        "range-start": range === undefined ? "" : String(range[0]),
+        "range-end": range === undefined ? "" : String(range[1]),
+        divisions: divisionsAttribute(model.rangePick),
+        "suggestion-starts": suggestionStartsAttribute(model.suggestions),
+        "cursor-state": cursorState(model),
+        "tapped-measure":
+          model.sectionOffer === undefined
+            ? ""
+            : String(model.sectionOffer.measure),
+      }}
+      events={{
+        "score-loaded": (event) => {
+          const info = D.decodeValue(scoreInfoDecoder, event.detail);
+          if (info.ok) dispatch(actions.pieceScoreLoaded(info.value));
+        },
+        "score-error": (event) => {
+          const message = D.decodeValue(
+            D.field("message", D.string),
+            event.detail,
+          );
+          if (message.ok) dispatch(actions.pieceScoreFailed(message.value));
+        },
+        "measure-selected": (event) => {
+          const tapped = D.decodeValue(measureTappedDecoder, event.detail);
+          if (tapped.ok)
+            dispatch(
+              actions.pieceMeasureTapped(
+                tapped.value.measure,
+                tapped.value.box,
+              ),
+            );
+        },
+        "cursor-placed": (event) => {
+          const box = D.decodeValue(cursorBoxDecoder, event.detail);
+          if (box.ok) dispatch(actions.pieceCursorPlaced(box.value));
+        },
+      }}
+    />
+  );
+}
+
+const measureTappedDecoder = D.combine({
+  measure: D.field("measureNumber", D.int),
+  box: D.maybe(D.field("box", measureBoxDecoder)),
+});
+
+// KEYBOARD
+
+function KeyboardPanel({ session, model }: { session: Session; model: Model }) {
+  const dispatch = useAppDispatch();
+  if (!model.keyboardShown) return null;
+  return (
+    <Keyboard
+      config={{
+        onNoteOn: (midi) => dispatch(actions.pieceScreenKeyPressed(midi)),
+        onNoteOff: (midi) => dispatch(actions.pieceScreenKeyReleased(midi)),
+        lowest: 36,
+        highest: 96,
+        highlighted: session.heldKeys,
+      }}
+    />
+  );
+}
