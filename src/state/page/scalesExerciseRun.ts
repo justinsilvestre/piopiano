@@ -29,10 +29,13 @@ export type Run = Readonly<{
   phase: Phase;
 }>;
 
-/** `Rendering` waits for the hidden score to report its steps. `Ready` shows what to play and waits for the user to start. */
+/**
+ * `Rendering` waits for the hidden score to report its steps, and then either starts the count-in or gets ready.
+ * `Ready` shows what to play and waits for the user to start, keeping the last key `heard` meanwhile.
+ */
 export type Phase =
-  | { kind: "Rendering" }
-  | { kind: "Ready" }
+  | { kind: "Rendering"; startsOnceLoaded: boolean }
+  | { kind: "Ready"; heard: number | undefined }
   | { kind: "Playing"; value: PiecePlay.Run }
   | ({ kind: "Finished" } & Done);
 
@@ -61,16 +64,29 @@ export function fresh(level: number, kind: Kind, item: Item.Item): Run {
     kind,
     musicXml: Notation.musicXml(level, item),
     steps: [],
-    phase: { kind: "Rendering" },
+    phase: { kind: "Rendering", startsOnceLoaded: false },
   };
 }
 
-/** Takes the steps of the rendered score and gets ready to play. */
-export function loaded(steps: readonly Step[], run: Run): Run {
+/** A run still rendering that starts the count-in as soon as its score is rendered, rather than waiting for the user. */
+export function startingOnceLoaded(run: Run): Run {
   if (run.phase.kind === "Rendering")
-    return { ...run, steps, phase: { kind: "Ready" } };
+    return { ...run, phase: { kind: "Rendering", startsOnceLoaded: true } };
   return run;
 }
+
+/** Takes the steps of the rendered score, and starts playing or gets ready to. */
+export function loaded(
+  session: Session,
+  steps: readonly Step[],
+  run: Run,
+): Update<Run> {
+  if (run.phase.kind !== "Rendering") return updated(run);
+  const ready = { ...run, steps, phase: readyPhase };
+  return run.phase.startsOnceLoaded ? begin(session, ready) : updated(ready);
+}
+
+const readyPhase = { kind: "Ready", heard: undefined } as const satisfies Phase;
 
 /** The click's beats per minute, as written in the score's tempo mark. */
 export function tempoBpm(run: Run): number {
@@ -98,7 +114,7 @@ export function begin(session: Session, run: Run): Update<Run> {
 
 /** Abandons a run being played, which records nothing. */
 export function stop(run: Run): Run {
-  if (run.phase.kind === "Playing") return { ...run, phase: { kind: "Ready" } };
+  if (run.phase.kind === "Playing") return { ...run, phase: readyPhase };
   return run;
 }
 
@@ -110,7 +126,10 @@ export function reach(index: number, run: Run): Run {
   return mapPlay((play) => PiecePlay.reach(index, play), run);
 }
 
+/** Marks a key struck while playing, or remembers it while ready, which shows that the user's instrument is heard. */
 export function strike(timing: Timing, midi: number, run: Run): Run {
+  if (run.phase.kind === "Ready")
+    return { ...run, phase: { kind: "Ready", heard: midi } };
   return mapPlay((play) => PiecePlay.strike(timing, midi, play), run);
 }
 
@@ -158,6 +177,6 @@ function attemptFor(now: Posix, run: Run, done: Done, id: string): Attempt {
 /** The same item played again after its score was shown, which is recorded as played again. */
 export function again(run: Run): Run {
   if (run.phase.kind === "Finished")
-    return { ...run, kind: "Again", phase: { kind: "Ready" } };
+    return { ...run, kind: "Again", phase: readyPhase };
   return run;
 }
