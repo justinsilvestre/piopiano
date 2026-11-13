@@ -89,7 +89,7 @@ export function uniform<T>(first: T, others: readonly T[]): Generator<T> {
   );
 }
 
-export function weighted<T>(
+function weighted<T>(
   first: readonly [number, T],
   others: readonly (readonly [number, T])[],
 ): Generator<T> {

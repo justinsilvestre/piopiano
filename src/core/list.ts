@@ -157,24 +157,6 @@ export function zip<A, B>(as: readonly A[], bs: readonly B[]): [A, B][] {
   return map2((a, b) => [a, b], as, bs);
 }
 
-/** The first items while `keep` holds. */
-export function takeWhile<T>(
-  keep: (item: T) => boolean,
-  items: readonly T[],
-): T[] {
-  const end = items.findIndex((item) => !keep(item));
-  return end === -1 ? [...items] : items.slice(0, end);
-}
-
-/** The items after the first ones for which `drop` holds. */
-export function dropWhile<T>(
-  drop: (item: T) => boolean,
-  items: readonly T[],
-): T[] {
-  const start = items.findIndex((item) => !drop(item));
-  return start === -1 ? [] : items.slice(start);
-}
-
 /** The items before the last ones for which `drop` holds. */
 export function dropWhileRight<T>(
   drop: (item: T) => boolean,

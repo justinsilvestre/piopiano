@@ -26,12 +26,6 @@ export function stringToInt(text: string): number | undefined {
   return /^[+-]?\d+$/.test(text) ? Number(text) : undefined;
 }
 
-/** Reads a number; anything that is not entirely a number gives `undefined`. */
-export function stringToFloat(text: string): number | undefined {
-  if (!/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(text)) return undefined;
-  return Number(text);
-}
-
 /** Splits text on runs of whitespace, dropping empty words. */
 export function words(text: string): string[] {
   return text.split(/\s+/).filter((word) => word !== "");

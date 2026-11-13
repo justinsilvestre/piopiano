@@ -69,30 +69,6 @@ export function filter<K extends DictKey, V>(
   return new Map([...dict].filter(([key, value]) => keep(key, value)));
 }
 
-/** Folds over the entries in ascending order of their keys. */
-export function foldl<K extends DictKey, V, A>(
-  step: (key: K, value: V, acc: A) => A,
-  initial: A,
-  dict: ReadonlyMap<K, V>,
-): A {
-  return toList(dict).reduce(
-    (acc, [key, value]) => step(key, value, acc),
-    initial,
-  );
-}
-
-/** Folds over the entries in descending order of their keys. */
-export function foldr<K extends DictKey, V, A>(
-  step: (key: K, value: V, acc: A) => A,
-  initial: A,
-  dict: ReadonlyMap<K, V>,
-): A {
-  return toList(dict).reduceRight(
-    (acc, [key, value]) => step(key, value, acc),
-    initial,
-  );
-}
-
 /** Combines two maps, preferring the first one's value where both have a key. */
 export function union<K extends DictKey, V>(
   preferred: ReadonlyMap<K, V>,
