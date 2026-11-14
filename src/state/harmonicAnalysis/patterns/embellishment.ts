@@ -1,10 +1,7 @@
 /** Passing and neighbor tones: notes outside the chord that move by step between notes of a chord. */
 import {
-  type Context,
-  isChordTone,
-} from "#state/harmonicAnalysis/engine/context.ts";
-import {
   eventOf,
+  type Heard,
   nextInLine,
   previousInLine,
 } from "#state/harmonicAnalysis/observations/heard.ts";
@@ -35,89 +32,49 @@ export const neighborTone: Pattern = {
   presupposes: ["triad-Major"],
 };
 
-/** What a note outside its chord is heard as so far. `Open` means it has been approached as an embellishment and has not moved on yet. */
-export type Embellishment =
-  | Readonly<{
-      kind: "Passing" | "Neighbor";
-      before: ObservedNote;
-      after: ObservedNote;
-      isAccented: boolean;
-    }>
-  | Readonly<{ kind: "Open"; before: ObservedNote }>
-  | Readonly<{ kind: "Unexplained" }>;
+/**
+ * How much of a passing or neighbor tone's definition a note outside its chord meets: being outside the chord, being approached by step,
+ * and being left by step as the definition says. Until the next note in its line is heard, the first two are all that can be met.
+ */
+export const OPEN_EMBELLISHMENT_FIT = 2 / 3;
 
-/** The longest run of passing tones in a row between two chord tones. */
-const MOST_PASSING_IN_A_ROW = 2;
+/** How a note moves between the notes around it in its line: the shape a passing or neighbor tone has, whatever the chords. */
+export type EmbellishmentShape = Readonly<{
+  kind: "Passing" | "Neighbor";
+  before: ObservedNote;
+  after: ObservedNote;
+  /** Whether the note falls on a stronger beat than the note it moves to. */
+  isAccented: boolean;
+}>;
 
-/** How a note outside its chord embellishes the notes around it in its line, as far as they have been heard. */
-export function embellishmentOf(
-  context: Context,
+/**
+ * The shape of a passing or neighbor tone that the note has in its line, once the note after it has been heard, if it has one:
+ * reached by step and left by step, in the same direction for a passing tone and returning to the same note for a neighbor tone.
+ */
+export function embellishmentShapeOf(
+  heard: Heard,
   note: ObservedNote,
-): Embellishment {
-  const before = previousInLine(context.heard, note);
-  if (before === undefined || !isStep(before.midi, note.midi))
-    return { kind: "Unexplained" };
-  const direction = Math.sign(note.midi - before.midi);
-  const after = nextInLine(context.heard, note);
-  if (after === undefined)
-    return isApproachedByPassing(context, note, direction)
-      ? { kind: "Open", before }
-      : { kind: "Unexplained" };
-  if (!isStep(note.midi, after.midi)) return { kind: "Unexplained" };
-  const isAccented = weightOf(context, note) > weightOf(context, after);
-  if (Math.sign(after.midi - note.midi) === -direction)
-    return after.midi === before.midi &&
-      isChordTone(context, before) &&
-      isChordTone(context, after)
-      ? { kind: "Neighbor", before, after, isAccented }
-      : { kind: "Unexplained" };
-  if (!isApproachedByPassing(context, note, direction))
-    return { kind: "Unexplained" };
-  return passingOnward(context, note, after, direction, isAccented, before);
+): EmbellishmentShape | undefined {
+  const before = previousInLine(heard, note);
+  const after = nextInLine(heard, note);
+  if (
+    before === undefined ||
+    after === undefined ||
+    !isStep(before.midi, note.midi) ||
+    !isStep(note.midi, after.midi)
+  )
+    return undefined;
+  const isOnward =
+    Math.sign(after.midi - note.midi) === Math.sign(note.midi - before.midi);
+  if (!isOnward && after.midi !== before.midi) return undefined;
+  return {
+    kind: isOnward ? "Passing" : "Neighbor",
+    before,
+    after,
+    isAccented: weightOf(heard, note) > weightOf(heard, after),
+  };
 }
 
-/** Whether the line reaches the note from a chord tone by steps in one direction, through at most one other passing tone. */
-function isApproachedByPassing(
-  context: Context,
-  note: ObservedNote,
-  direction: number,
-): boolean {
-  let current = note;
-  for (let run = 0; run < MOST_PASSING_IN_A_ROW; run++) {
-    const before = previousInLine(context.heard, current);
-    if (
-      before === undefined ||
-      !isStep(before.midi, current.midi) ||
-      Math.sign(current.midi - before.midi) !== direction
-    )
-      return false;
-    if (isChordTone(context, before)) return true;
-    current = before;
-  }
-  return false;
-}
-
-/** Whether the line goes on from the note to a chord tone by steps in the same direction, as far as it has been heard. */
-function passingOnward(
-  context: Context,
-  note: ObservedNote,
-  after: ObservedNote,
-  direction: number,
-  isAccented: boolean,
-  before: ObservedNote,
-): Embellishment {
-  if (isChordTone(context, after))
-    return { kind: "Passing", before, after, isAccented };
-  const further = nextInLine(context.heard, after);
-  if (further === undefined) return { kind: "Open", before };
-  return isStep(after.midi, further.midi) &&
-    Math.sign(further.midi - after.midi) === direction &&
-    isChordTone(context, further) &&
-    isApproachedByPassing(context, note, direction)
-    ? { kind: "Passing", before, after, isAccented }
-    : { kind: "Unexplained" };
-}
-
-function weightOf(context: Context, note: ObservedNote): number {
-  return eventOf(context.heard, note.eventIndex)?.metricWeight ?? 0;
+function weightOf(heard: Heard, note: ObservedNote): number {
+  return eventOf(heard, note.eventIndex)?.metricWeight ?? 0;
 }

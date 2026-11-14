@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSonatina.ts";
+import { analysis } from "#state/page/harmonicAnalysis.ts";
 import {
   type Bar,
   lanes,

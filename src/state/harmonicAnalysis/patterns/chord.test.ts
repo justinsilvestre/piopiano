@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
-  chord,
-  spelled,
-} from "#state/harmonicAnalysis/engine/contextForTest.ts";
-import {
+  chordFit,
   chordId,
   chordsContaining,
   pitchClassesOf,
   symbolOf,
   wordsFor,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
+import {
+  chord,
+  spelled,
+} from "#state/harmonicAnalysis/patterns/chordForTest.ts";
 
 describe("chord", () => {
   it("builds a major triad from its root", () => {
@@ -68,5 +69,11 @@ describe("chord", () => {
     expect(chordsContaining(spelled("E")).map(chordId)).toEqual(
       expect.arrayContaining(["C", "Am", "E", "A7", "F♯ø7"]),
     );
+  });
+});
+
+describe("chordFit", () => {
+  it("gives the share of the chord's members heard", () => {
+    expect(chordFit(chord("C"), new Set([0, 4]))).toBeCloseTo(2 / 3);
   });
 });

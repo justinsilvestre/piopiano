@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chord, key } from "#state/harmonicAnalysis/engine/contextForTest.ts";
+import { chord, key } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
 import { numeralOf } from "#state/harmonicAnalysis/patterns/numeral.ts";
 
 describe("numeralOf", () => {

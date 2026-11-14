@@ -1,21 +1,10 @@
 /** Cadences, and the phrases they close. */
 import {
-  bassMemberOf,
-  type Context,
-  notesOf,
-  numeralOfSegment,
-  segmentEnd,
-  timeOfEvent,
-} from "#state/harmonicAnalysis/engine/context.ts";
-import type { CadenceChoice } from "#state/harmonicAnalysis/engine/interpretation.ts";
-import {
-  eventOf,
-  isFollowedBySilence,
-  soundingAt,
-} from "#state/harmonicAnalysis/observations/heard.ts";
-import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
-import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
-import { keyId } from "#state/harmonicAnalysis/patterns/key.ts";
+  type PitchClass,
+  pitchClassOf,
+} from "#state/harmonicAnalysis/observations/pitch.ts";
+import type { Chord } from "#state/harmonicAnalysis/patterns/chord.ts";
+import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 import {
   isDominantOfKey,
   isTonic,
@@ -65,140 +54,50 @@ export const phrase: Pattern = {
   presupposes: [],
 };
 
-/** A harmonic goal falls at least this strongly in the meter: on the downbeat, or the middle of a measure of four beats. */
-const GOAL_WEIGHT = 4;
-
-/** The cadences that could close a phrase on the latest span, as the music heard so far allows. */
-export function proposedCadences(context: Context): readonly CadenceChoice[] {
-  const goalIndex = context.interpretation.segments.length - 1;
-  const goal = context.interpretation.segments[goalIndex];
-  if (
-    goal === undefined ||
-    context.interpretation.cadences.some(
-      (cadence) => cadence.goalStart === goal.start,
-    )
-  )
-    return [];
-  return [
-    ...(isAuthenticGoal(context, goalIndex) &&
-    goal.start === context.heard.eventIndex
-      ? [
-          {
-            goalStart: goal.start,
-            arrival: goal.start,
-            kind: "Authentic" as const,
-          },
-        ]
-      : []),
-    ...(isHalfCadenceGoal(context, goalIndex) &&
-    pauseBeginsNow(context, goalIndex)
-      ? [
-          {
-            goalStart: goal.start,
-            arrival: context.heard.eventIndex,
-            kind: "Half" as const,
-          },
-        ]
-      : []),
-  ];
-}
-
-export function segmentNumeral(
-  context: Context,
-  index: number,
-): Numeral | undefined {
-  return numeralOfSegment(context, index);
-}
-
-export function isAuthenticGoal(context: Context, index: number): boolean {
-  const goal = context.interpretation.segments[index];
-  const before = context.interpretation.segments[index - 1];
-  const numeral = segmentNumeral(context, index);
-  const approach = segmentNumeral(context, index - 1);
+/** Whether moving from one chord to the next in the same key reaches an authentic cadence's goal: V or vii° to I. */
+export function isAuthenticArrival(
+  approach: Numeral | undefined,
+  goal: Numeral | undefined,
+): boolean {
   return (
-    goal !== undefined &&
-    before !== undefined &&
-    numeral !== undefined &&
     approach !== undefined &&
-    isTonic(numeral) &&
+    goal !== undefined &&
     isDominantOfKey(approach) &&
-    keyId(before.key) === keyId(goal.key) &&
-    (eventOf(context.heard, goal.start)?.metricWeight ?? 0) >= GOAL_WEIGHT
+    isTonic(goal)
   );
 }
 
-export function isHalfCadenceGoal(context: Context, index: number): boolean {
-  const numeral = segmentNumeral(context, index);
-  const segment = context.interpretation.segments[index];
+/** Whether a chord can be the goal of a half cadence: the major triad on the fifth degree of its key. */
+export function isHalfCadenceGoal(
+  chord: Chord,
+  numeral: Numeral | undefined,
+): boolean {
   return (
     numeral?.kind === "Diatonic" &&
     numeral.degree === 5 &&
-    segment?.chord.quality === "Major"
+    chord.quality === "Major"
   );
 }
 
-/** Whether both chords are in root position and the tonic is the highest note as the goal arrives. */
-export function isPerfect(context: Context, index: number): boolean {
-  const goal = context.interpretation.segments[index];
-  const top = soundingAt(context.heard, goal?.start ?? 0)[0];
+/** Whether an authentic cadence is perfect: both chords in root position, and the tonic the highest note as the goal arrives. */
+export function isPerfect(
+  approachBassMember: number,
+  goalBassMember: number,
+  highest: PitchClass | undefined,
+  key: Key,
+): boolean {
   return (
-    goal !== undefined &&
-    top !== undefined &&
-    bassMemberOf(context, index) === 0 &&
-    bassMemberOf(context, index - 1) === 0 &&
-    top.pitchClass === pitchClassOf(goal.key.tonic)
+    approachBassMember === 0 &&
+    goalBassMember === 0 &&
+    highest === pitchClassOf(key.tonic)
   );
 }
 
-/** The notes of the segment after which their line has fallen silent, so far. */
-export function pausesIn(
-  context: Context,
-  index: number,
-): readonly ObservedNote[] {
-  return notesOf(context, index).filter((note) =>
-    isFollowedBySilence(context.heard, note),
-  );
-}
-
-/** Whether a note was the highest sounding when it began. */
-export function isInTopLine(context: Context, note: ObservedNote): boolean {
-  return soundingAt(context.heard, note.eventIndex)[0]?.id === note.id;
-}
-
-/** How long the phrase that the cadence closes lasts, in measures, from the end of the cadence before it. */
-export function phraseMeasures(
-  context: Context,
-  cadence: CadenceChoice,
-): number {
-  const start = phraseStartEvent(context, cadence);
-  const measure = eventOf(context.heard, cadence.goalStart)?.measureLength ?? 1;
-  return (
-    ((timeOfEvent(context, cadence.goalStart) ?? 0) -
-      (timeOfEvent(context, start) ?? 0)) /
-    measure
-  );
-}
-
-/** The event at which the phrase closed by the cadence begins: just after the previous cadence's goal, or the start of the passage. */
-export function phraseStartEvent(
-  context: Context,
-  cadence: CadenceChoice,
-): number {
-  const earlier = context.interpretation.cadences
-    .filter((other) => other.goalStart < cadence.goalStart)
-    .at(-1);
-  if (earlier === undefined) return 0;
-  const index = context.interpretation.segments.findIndex(
-    (segment) => segment.start === earlier.goalStart,
-  );
-  return segmentEnd(context, index);
-}
-
-/** Whether a line of the segment fell silent since the event before the latest one. */
-function pauseBeginsNow(context: Context, index: number): boolean {
-  const previous =
-    context.heard.events[context.heard.eventIndex - 1]?.onset ?? -Infinity;
-  return pausesIn(context, index).some(
-    (note) => note.end > previous && note.end <= context.heard.time,
-  );
+/**
+ * How much of a cadence's definition the music is known to meet. An authentic cadence is a tonic triad after some form of V or vii°,
+ * and a half cadence ends on V; both chords' conditions are met wherever the cadence is proposed.
+ * Each also has to be the goal of a phrase, which nothing in the analysis can tell yet, so that condition always counts as unmet.
+ */
+export function cadenceFit(kind: "Authentic" | "Half"): number {
+  return kind === "Authentic" ? 2 / 3 : 1 / 2;
 }

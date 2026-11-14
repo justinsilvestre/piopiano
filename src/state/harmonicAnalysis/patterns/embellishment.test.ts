@@ -1,63 +1,41 @@
 import { describe, expect, it } from "vitest";
+import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
+import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 import {
-  chord,
-  contextFor,
-  span,
-} from "#state/harmonicAnalysis/engine/contextForTest.ts";
-import { melody } from "#state/harmonicAnalysis/observations/passageForTest.ts";
-import { embellishmentOf } from "#state/harmonicAnalysis/patterns/embellishment.ts";
+  melody,
+  stepsOf,
+} from "#state/harmonicAnalysis/observations/passageForTest.ts";
+import { embellishmentShapeOf } from "#state/harmonicAnalysis/patterns/embellishment.ts";
 
-const overC = [span(0, chord("C"))];
-
-/** How the note struck at the given event is heard, with the passage heard up to `upTo`, all over a C-major harmony. */
-function kindOf(
-  names: readonly string[],
-  eventIndex: number,
-  upTo = names.length - 1,
-) {
-  const context = contextFor(melody(...names), overC, upTo);
-  const note = context.heard.notes[eventIndex];
-  return note === undefined ? undefined : embellishmentOf(context, note).kind;
+/** The shape of the second note of a melody in quarter notes, with the passage heard up to `upTo`. */
+function shapeOfSecond(names: readonly string[], upTo = names.length - 1) {
+  const heard = heardUpTo(observe(stepsOf(melody(...names))), upTo);
+  const note = heard.notes[1];
+  return note === undefined ? undefined : embellishmentShapeOf(heard, note);
 }
 
-describe("embellishmentOf", () => {
-  it("hears a note between two chord tones, moving by step one way, as a passing tone", () => {
-    expect(kindOf(["C5", "D5", "E5"], 1)).toBe("Passing");
+describe("embellishmentShapeOf", () => {
+  it("gives a note between two others, moving by step one way, the shape of a passing tone", () => {
+    expect(shapeOfSecond(["C5", "D5", "E5"])?.kind).toBe("Passing");
   });
 
-  it("leaves a note approached by step open until the next note is heard", () => {
-    expect(kindOf(["C5", "D5", "E5"], 1, 1)).toBe("Open");
+  it("gives a note that leaves another by step and returns to it the shape of a neighbor tone", () => {
+    expect(shapeOfSecond(["C5", "D5", "C5"])?.kind).toBe("Neighbor");
   });
 
-  it("hears a note that steps away and back as a neighbor tone", () => {
-    expect(kindOf(["C5", "D5", "C5"], 1)).toBe("Neighbor");
+  it("gives no shape until the note after has been heard", () => {
+    expect(shapeOfSecond(["C5", "D5", "E5"], 1)).toBeUndefined();
   });
 
-  it("hears two passing tones in a row filling a fourth", () => {
-    expect(kindOf(["C5", "B4", "A4", "G4"], 1)).toBe("Passing");
+  it("gives no shape to a note left by leap", () => {
+    expect(shapeOfSecond(["C5", "D5", "G5"])).toBeUndefined();
   });
 
-  it("leaves a note left by leap unexplained", () => {
-    expect(kindOf(["C5", "D5", "G5"], 1)).toBe("Unexplained");
+  it("gives no shape to a note that turns back to a different note", () => {
+    expect(shapeOfSecond(["C5", "D5", "C#5"])).toBeUndefined();
   });
 
-  it("leaves a note approached by leap unexplained", () => {
-    expect(kindOf(["G4", "D5", "E5"], 1)).toBe("Unexplained");
-  });
-
-  it("calls a neighbor tone on a stronger beat than the note it returns to accented", () => {
-    const context = contextFor(
-      [
-        { at: 0.75, notes: [{ name: "C5", length: 0.25 }] },
-        { at: 1, notes: [{ name: "B4", length: 0.125 }] },
-        { at: 1.125, notes: [{ name: "C5", length: 0.125 }] },
-      ],
-      overC,
-    );
-    const note = context.heard.notes[1];
-    const embellishment = note && embellishmentOf(context, note);
-    expect(embellishment?.kind === "Neighbor" && embellishment.isAccented).toBe(
-      true,
-    );
+  it("does not call a note on a weaker beat than the one it moves to accented", () => {
+    expect(shapeOfSecond(["E5", "F5", "E5"])?.isAccented).toBe(false);
   });
 });

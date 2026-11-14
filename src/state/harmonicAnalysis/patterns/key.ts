@@ -101,12 +101,18 @@ export function hasSignature(key: Key, signature: KeySignature): boolean {
 
 /** Keys whose signatures differ by at most one sharp or flat, in both modes, other than the key itself. */
 export function closelyRelated(key: Key): readonly Key[] {
-  return allKeys().filter(
+  const known = relatedByKey.get(keyId(key));
+  if (known !== undefined) return known;
+  const related = allKeys().filter(
     (other) =>
       Math.abs(signatureFifthsOf(other) - signatureFifthsOf(key)) <= 1 &&
       keyId(other) !== keyId(key),
   );
+  relatedByKey.set(keyId(key), related);
+  return related;
 }
+
+const relatedByKey = new Map<string, readonly Key[]>();
 
 /** Every key whose signature has at most seven sharps or flats. */
 export function allKeys(): readonly Key[] {
@@ -137,3 +143,15 @@ const everyKey: readonly Key[] = Array.from(
   { tonic: spellingAtFifths(count), mode: "Major" as const },
   { tonic: spellingAtFifths(count + 3), mode: "Minor" as const },
 ]);
+
+/** How well the notes fit the key: the share of them that belong to its scale, or 1 when there are none. */
+export function keyFit(
+  key: Key,
+  notes: readonly { pitchClass: PitchClass }[],
+): number {
+  if (notes.length === 0) return 1;
+  return (
+    notes.filter((note) => isInScale(key, note.pitchClass)).length /
+    notes.length
+  );
+}

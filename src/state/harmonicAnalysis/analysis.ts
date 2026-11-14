@@ -91,12 +91,10 @@ export type Revision = Readonly<{
   kind: RevisionKind;
   /** The hypothesis's span from now on, when the revision sets or changes it. */
   span?: Span;
-  /** The hypothesis's support once the revision is made, when the analysis states it rather than leaving it to the sum of the evidence. */
-  support?: number;
   evidence: readonly Evidence[];
 }>;
 
-/** One reason for a revision. Unless a revision states its support, a hypothesis's support is the sum of the weights of all its evidence so far, kept between 0 and 1. */
+/** One reason for a revision. A hypothesis's support is the sum of the weights of all its evidence so far, kept between 0 and 1. */
 export type Evidence = Readonly<{
   rule: Rule;
   weight: number;

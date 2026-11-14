@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { chord, key } from "#state/harmonicAnalysis/engine/contextForTest.ts";
+import { chord, key } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
 import {
   closelyRelated,
   hasSignature,
   isDiatonic,
   isInScale,
+  keyFit,
   keyId,
 } from "#state/harmonicAnalysis/patterns/key.ts";
 
@@ -39,5 +40,17 @@ describe("key", () => {
       "F",
       "G",
     ]);
+  });
+});
+
+describe("keyFit", () => {
+  it("gives the share of notes in the key's scale", () => {
+    expect(keyFit(key("C"), [{ pitchClass: 0 }, { pitchClass: 6 }])).toBe(
+      1 / 2,
+    );
+  });
+
+  it("gives full fit when no notes have been heard", () => {
+    expect(keyFit(key("C"), [])).toBe(1);
   });
 });

@@ -1,7 +1,7 @@
 /**
  * The harmonic analysis page: a passage's score with the analysis of it beneath,
  * stepped through one musical event at a time, each sounded as the cursor reaches it.
- * It shows one passage, analysed either by hand or by the analysis engine. The view is in `HarmonicAnalysisView.tsx`.
+ * For now it shows one hand-written analysis. The view is in `HarmonicAnalysisView.tsx`.
  */
 import { clamp } from "#core/basics.ts";
 import { equals } from "#core/equals.ts";
@@ -12,7 +12,6 @@ import { type Update, updated } from "#state/app/updated.ts";
 import * as SoundEffect from "#state/effects/soundEffects.ts";
 import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
 import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina.ts";
-import { generatedClementiSonatina } from "#state/harmonicAnalysis/generatedClementiSonatina.ts";
 import { measureOf } from "#state/harmonicAnalysis/position.ts";
 import type { Explanation } from "#state/page/harmonicAnalysisExplanation.ts";
 import type { HeardAs } from "#state/page/harmonicAnalysisReadings.ts";
@@ -20,17 +19,9 @@ import { notesStruckAt } from "#state/page/harmonicAnalysisSound.ts";
 import type { ScheduledNote } from "#state/score/schedule.ts";
 import type { SoundOutput } from "#state/settings.ts";
 
-/** Who made the analysis shown: written by hand as a reference, or worked out from the notes by the analysis engine. */
-export type Source = "HandWritten" | "Engine";
-
-export function analysisOf(model: Model): Analysis {
-  return model.source === "Engine"
-    ? generatedClementiSonatina()
-    : clementiSonatina;
-}
+export const analysis: Analysis = clementiSonatina;
 
 export type Model = Readonly<{
-  source: Source;
   /** The latest event heard. Everything shown is what the analysis held after it. */
   eventIndex: number;
   /** The hypothesis whose details are shown, which may be one not proposed yet at the current event. */
@@ -51,7 +42,6 @@ export type Model = Readonly<{
 export type Placement = Readonly<{ lefts: readonly number[]; width: number }>;
 
 export const init: Model = {
-  source: "HandWritten",
   eventIndex: 0,
   chosenId: undefined,
   heardAs: { kind: "Everything" },
@@ -67,8 +57,6 @@ export function update(
   model: Model,
 ): Update<Model> {
   switch (action.type) {
-    case ActionType.HARMONIC_ANALYSIS_SOURCE_CHOSEN:
-      return updated(withSource(action.source, model));
     case ActionType.HARMONIC_ANALYSIS_STEPPED_BACK:
       return heardAt(output, atEvent(model.eventIndex - 1, model));
     case ActionType.HARMONIC_ANALYSIS_STEPPED_FORWARD:
@@ -78,7 +66,7 @@ export function update(
     case ActionType.HARMONIC_ANALYSIS_MEASURE_CHOSEN:
       return heardAt(
         output,
-        atEvent(firstEventOfMeasure(action.measureNumber, model), model),
+        atEvent(firstEventOfMeasure(action.measureNumber), model),
       );
     case ActionType.HARMONIC_ANALYSIS_HYPOTHESIS_CHOSEN:
       return updated({
@@ -145,26 +133,15 @@ function toggled(chosen: Explanation, model: Model): Explanation | undefined {
   return equals(explanation, model.explanation) ? undefined : explanation;
 }
 
-/** The page showing the other analysis of the same passage at the same event, with nothing chosen from the one before. */
-function withSource(source: Source, model: Model): Model {
-  return atEvent(model.eventIndex, {
-    ...model,
-    source,
-    chosenId: undefined,
-    heardAs: init.heardAs,
-  });
-}
-
 function atEvent(eventIndex: number, model: Model): Model {
   return {
     ...model,
     explanation: undefined,
-    eventIndex: clamp(0, analysisOf(model).events.length - 1, eventIndex),
+    eventIndex: clamp(0, analysis.events.length - 1, eventIndex),
   };
 }
 
-function firstEventOfMeasure(measureNumber: number, model: Model): number {
-  const analysis = analysisOf(model);
+function firstEventOfMeasure(measureNumber: number): number {
   const found = analysis.events.findIndex(
     (event) => measureOf(analysis, event.onset) === measureNumber,
   );

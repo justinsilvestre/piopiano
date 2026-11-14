@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { analyse, type State } from "#state/harmonicAnalysis/engine/engine.ts";
-import { snapshotOf } from "#state/harmonicAnalysis/engine/support.ts";
+import {
+  analyse,
+  type Snapshot,
+} from "#state/harmonicAnalysis/engine/engine.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 import {
   stepsOf,
   type TestEvent,
 } from "#state/harmonicAnalysis/observations/passageForTest.ts";
-import { keyId } from "#state/harmonicAnalysis/patterns/key.ts";
 
 /** C D E F G in quarter notes over a C held in the bass. The D is note 2: the C above and the bass are notes 0 and 1. */
 const scaleOverC: readonly TestEvent[] = ["C5", "D5", "E5", "F5", "G5"].map(
@@ -43,65 +44,83 @@ const toTheDominant: readonly TestEvent[] = [
   })),
 }));
 
-const statesOf = (events: readonly TestEvent[]) =>
+const snapshotsOf = (events: readonly TestEvent[]) =>
   analyse(observe(stepsOf(events)));
 
-const supportAt = (states: readonly State[], eventIndex: number, id: string) =>
-  snapshotOf(states[eventIndex] as State).supports.get(id) ?? 0;
+// Each analysis takes a moment, so the tests share one run of each passage.
+const scale = snapshotsOf(scaleOverC);
+const phrase = snapshotsOf(toTheDominant);
 
-const bestKeysAt = (states: readonly State[], eventIndex: number) =>
-  states[eventIndex]?.kept[0]?.interpretation.segments.map(
-    (segment) => `${segment.start}:${keyId(segment.key)}`,
-  );
+const hypothesisAt = (
+  snapshots: readonly Snapshot[],
+  eventIndex: number,
+  id: string,
+) => snapshots[eventIndex]?.hypotheses.get(id);
+
+/** Each snapshot's hypotheses with their spans and support, to compare runs. */
+const summary = (snapshot: Snapshot | undefined) =>
+  [...(snapshot?.hypotheses.values() ?? [])]
+    .map(({ id, start, end, support }) => `${id}@${start}-${end}:${support}`)
+    .sort();
 
 describe("analyse", () => {
   describe("on a scale rising over a held C", () => {
-    it("does not yet hear the D as a passing tone when it sounds", () => {
-      expect(supportAt(statesOf(scaleOverC), 1, "melody:2:Passing")).toBe(0);
+    it("gives the D two thirds of a passing tone's support while it waits for the next note", () => {
+      expect(hypothesisAt(scale, 1, "melody:2:Passing")?.support).toBeCloseTo(
+        2 / 3,
+      );
     });
 
-    it("hears the D as a passing tone once the E arrives", () => {
-      expect(
-        supportAt(statesOf(scaleOverC), 2, "melody:2:Passing"),
-      ).toBeGreaterThan(0.5);
+    it("gives the D full support as a passing tone once the E arrives", () => {
+      expect(hypothesisAt(scale, 2, "melody:2:Passing")?.support).toBe(1);
     });
 
-    it("hears the whole run over one C-major harmony", () => {
-      expect(
-        statesOf(scaleOverC)[4]?.kept[0]?.interpretation.segments,
-      ).toHaveLength(1);
+    it("rules out the D as a neighbor tone once the E arrives", () => {
+      expect(hypothesisAt(scale, 2, "melody:2:Neighbor")).toBeUndefined();
+    });
+
+    it("gives a C-major harmony full support once all its notes have sounded", () => {
+      expect(hypothesisAt(scale, 4, "harmony:0:C")?.support).toBe(1);
+    });
+
+    it("keeps one C-major harmony over the whole run possible", () => {
+      expect(hypothesisAt(scale, 4, "harmony:0:C")?.end).toBeUndefined();
+    });
+
+    it("ends a C-minor harmony by the F at the latest, since D, E, and F cannot all be passing tones over it", () => {
+      expect(hypothesisAt(scale, 4, "harmony:0:Cm")?.end).toBe(0.75);
     });
   });
 
   describe("on a phrase that turns to G major", () => {
-    it("hears only C major before the F♯", () => {
-      expect(
-        new Set(
-          bestKeysAt(statesOf(toTheDominant), 3)?.map(
-            (place) => place.split(":")[1],
-          ),
-        ),
-      ).toEqual(new Set(["C"]));
+    it("gives C major full support before the F♯", () => {
+      expect(hypothesisAt(phrase, 3, "key:0:C")?.support).toBe(1);
     });
 
-    it("hears the change of key at the F♯ by the end", () => {
-      expect(bestKeysAt(statesOf(toTheDominant), 10)).toContain("4:G");
+    it("gives C major less support once the F♯ is heard", () => {
+      expect(hypothesisAt(phrase, 4, "key:0:C")?.support).toBeLessThan(1);
     });
 
-    it("hears an authentic cadence in G major at the close", () => {
+    it("gives G major from the F♯ full support by the end", () => {
+      expect(hypothesisAt(phrase, 10, "key:4:G")?.support).toBe(1);
+    });
+
+    it("gives an authentic cadence in G major its chords' share of support, its place as a phrase's goal not yet known", () => {
       expect(
-        supportAt(statesOf(toTheDominant), 10, "cadence:6:Authentic:G"),
-      ).toBeGreaterThan(0.5);
+        hypothesisAt(phrase, 10, "cadence:6:Authentic:G")?.support,
+      ).toBeCloseTo(2 / 3);
     });
   });
 
-  it("keeps every interpretation's score in order, best first", () => {
-    const scores =
-      statesOf(toTheDominant)
-        .at(-1)
-        ?.kept.map((scored) => scored.score) ?? [];
-    expect(scores.slice(0, 50)).toEqual(
-      [...scores.slice(0, 50)].sort((a, b) => b - a),
+  it("does not read ahead: cutting the passage short leaves every earlier snapshot as it was", () => {
+    const whole = phrase;
+    const changed = whole.flatMap((snapshot, cut) =>
+      JSON.stringify(
+        summary(snapshotsOf(toTheDominant.slice(0, cut + 1)).at(-1)),
+      ) === JSON.stringify(summary(snapshot))
+        ? []
+        : [cut],
     );
-  });
+    expect(changed).toEqual([]);
+  }, 60_000);
 });

@@ -235,3 +235,9 @@ function canonical(chord: Chord): Chord {
   canonicalChords.set(id, chord);
   return chord;
 }
+
+/** How much of the chord has been heard: the share of its members among the pitch classes sounding in its span. */
+export function chordFit(chord: Chord, heard: ReadonlySet<PitchClass>): number {
+  const members = pitchClassesOf(chord);
+  return members.filter((member) => heard.has(member)).length / members.length;
+}

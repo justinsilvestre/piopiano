@@ -1,5 +1,4 @@
 import { ActionType } from "#state/app/actionType.ts";
-import type { Source } from "#state/page/harmonicAnalysis.ts";
 import type {
   Rect,
   Topic,
@@ -10,8 +9,6 @@ import type { Step } from "#state/score/step.ts";
 
 /** The actions of the harmonic analysis page. */
 export const harmonicAnalysisActions = {
-  harmonicAnalysisSourceChosen: (source: Source) =>
-    ({ type: ActionType.HARMONIC_ANALYSIS_SOURCE_CHOSEN, source }) as const,
   harmonicAnalysisSteppedBack: () =>
     ({ type: ActionType.HARMONIC_ANALYSIS_STEPPED_BACK }) as const,
   harmonicAnalysisSteppedForward: () =>
