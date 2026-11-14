@@ -1,5 +1,7 @@
 /**
- * Opening chord hypotheses. A note that no open chord has as a member opens the chords it shares two members with among the notes around it.
+ * Opening chord hypotheses. A struck note opens the chords it shares two members with among the notes around it,
+ * even where an open chord could take it as a member or a decoration: hearing a new chord and hearing the old one decorated are rival readings.
+ * A chord already open opens again only once another chord has begun since, or where a span ends with another of its members in the bass.
  * Any other chord opens only from notes that are not all notes of one major or minor triad, which would point to that triad instead,
  * and a seventh chord needs three members, its seventh among them.
  * The span reaches back to the earliest of those notes that no chord has as a member, as far as the notes since then let the chord hold.
@@ -9,6 +11,7 @@
  */
 import { assumptions } from "#state/harmonicAnalysis/engine/assumptions.ts";
 import {
+  boundedAt,
   type Judgement,
   judgeEvent,
   struckAt,
@@ -64,6 +67,30 @@ export function openedChords(
   return [...found.values()];
 }
 
+/**
+ * The open chords read as ending where a newly opened chord begins: each keeps its own reading, in which the new chord's notes decorate it,
+ * and gains a rival that stops there, so that the two chords can follow one another.
+ */
+export function boundedReadings(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  opened: readonly ChordHypothesis[],
+): readonly ChordHypothesis[] {
+  const open = [...hypotheses.values()].flatMap((each) =>
+    each.kind === "Chord" && each.status === "Open" ? [each] : [],
+  );
+  return opened.flatMap((chord) =>
+    open
+      .filter(
+        (each) =>
+          each.start < chord.start &&
+          chordId(each.chord) !== chordId(chord.chord),
+      )
+      .map((each) => boundedAt(heard, each, chord.start))
+      .filter((each) => !hypotheses.has(each.id)),
+  );
+}
+
 /** The events where a chord's span ends, among the spans whose end this event placed or moved, and the latest event if a span ends there. */
 function boundariesPlaced(
   chords: readonly ChordHypothesis[],
@@ -87,11 +114,7 @@ function openedAtLatest(
   isAtBoundary: boolean,
 ): readonly Judgement[] {
   const open = chords.filter((each) => each.status === "Open");
-  const isAbsorbed = (note: ObservedNote) =>
-    open.some((each) => pitchClassesOf(each.chord).includes(note.pitchClass));
-  const triggers = struckAt(heard, heard.eventIndex).filter(
-    (note) => isAtBoundary || !isAbsorbed(note),
-  );
+  const triggers = struckAt(heard, heard.eventIndex);
   const boundary = isAtBoundary ? heard.eventIndex : undefined;
   for (const around of stretchesAround(heard, chords, open.length === 0)) {
     const found = triggers.flatMap((trigger) =>
@@ -129,11 +152,19 @@ function chordsFrom(
     );
   const bass =
     boundary === undefined ? undefined : soundingAt(heard, boundary).at(-1);
+  const hasRivalSince = (instance: ChordHypothesis) =>
+    chords.some(
+      (other) =>
+        other.status !== "Closed" &&
+        other.start > instance.start &&
+        chordId(other.chord) !== chordId(instance.chord),
+    );
   const isOpen = (chord: Chord) =>
     chords.some(
       (each) =>
         each.status === "Open" &&
         chordId(each.chord) === chordId(chord) &&
+        !hasRivalSince(each) &&
         (bass === undefined ||
           memberIndexOf(chord, bass.pitchClass) === each.bassMember),
     );
@@ -141,7 +172,7 @@ function chordsFrom(
     const notes = membersAmong(chord, [trigger, ...around]);
     if (isOpen(chord) || !isEnough(chord, notes)) return [];
     const start = Math.min(
-      boundary ?? Number.POSITIVE_INFINITY,
+      boundary ?? heard.eventIndex,
       ...notes
         .filter((note) => !isClaimed(note))
         .map((note) => note.eventIndex),

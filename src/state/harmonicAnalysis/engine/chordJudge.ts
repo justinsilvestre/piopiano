@@ -21,6 +21,7 @@ import type { ObservedNote } from "#state/harmonicAnalysis/observations/observat
 import {
   chordConditions,
   chordFit,
+  chordId,
   pitchClassesOf,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
 
@@ -119,6 +120,29 @@ export function judgeEvent(
           : hypothesis.reasons,
     },
     tolerated: ending === undefined ? tolerated : [],
+  };
+}
+
+/** The chord read as ending at the given event, with what it heard before then: the rival of a reading that goes on. */
+export function boundedAt(
+  heard: Heard,
+  hypothesis: ChordHypothesis,
+  end: number,
+): ChordHypothesis {
+  const memberIds = hypothesis.memberIds.filter(
+    (id) => (noteOf(heard, id)?.eventIndex ?? 0) < end,
+  );
+  return {
+    ...hypothesis,
+    id: `chord:${hypothesis.start}-${end}:${chordId(hypothesis.chord)}`,
+    end,
+    status: "Ended",
+    memberIds,
+    pending: hypothesis.pending.filter((each) => each.eventIndex < end),
+    support: fitOf(heard, hypothesis, memberIds),
+    reasons: [
+      { condition: chordConditions.member, isMet: true, noteIds: memberIds },
+    ],
   };
 }
 

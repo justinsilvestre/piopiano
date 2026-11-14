@@ -28,6 +28,7 @@ import {
   secondaryLeadingToneChord,
 } from "#state/harmonicAnalysis/patterns/numeral.ts";
 import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
+import { progressionEntries } from "#state/harmonicAnalysis/patterns/progression.ts";
 
 export const patterns: readonly Pattern[] = [
   majorKey,
@@ -41,6 +42,7 @@ export const patterns: readonly Pattern[] = [
   secondaryLeadingToneChord,
   ...functionPatterns,
   ...embellishingChordPatterns,
+  ...progressionEntries,
   authenticCadence,
   perfectAuthenticCadence,
   imperfectAuthenticCadence,

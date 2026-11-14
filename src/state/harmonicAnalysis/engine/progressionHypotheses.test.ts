@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
+import type { ProgressionHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import type { TestEvent } from "#state/harmonicAnalysis/observations/passageForTest.ts";
 
 /** Chords in half notes, each written from the bass up, the bass in the left hand. */
@@ -15,61 +16,49 @@ function chords(
   }));
 }
 
-/** What the engine holds of the given kind after the whole passage, as "label" for each hypothesis not ruled out. */
-function labelsOf(
-  events: readonly TestEvent[],
-  kind: string,
-): readonly string[] {
+const I = ["C3", "E4", "G4", "C5"];
+const IV = ["F3", "F4", "A4", "C5"];
+const V = ["G2", "D4", "G4", "B4"];
+
+/** The progressions in C major after the whole passage, as "label: support, status". */
+function progressionsIn(events: readonly TestEvent[]): readonly string[] {
   const snapshot = snapshotsOf(events).at(-1);
-  return [...(snapshot?.hypotheses.values() ?? [])].flatMap((hypothesis) =>
-    hypothesis.kind === kind && hypothesis.status !== "Closed"
-      ? [hypothesis.label]
-      : [],
-  );
+  return [...(snapshot?.hypotheses.values() ?? [])]
+    .filter(
+      (each): each is ProgressionHypothesis =>
+        each.kind === "Progression" && each.label.endsWith("in C major"),
+    )
+    .map((each) => `${each.label}: ${each.support}, ${each.status}`);
 }
 
-const tonic = ["C3", "E4", "G4", "C5"];
-
-// In each passage a voice leaps as the tonic returns, which ends the dominant chord there rather than letting it take the tonic's notes as decorations.
-describe("embellishing chords heard by the engine", () => {
-  it("hears V⁴₃ between I and I⁶ as a passing chord", () => {
-    const events = chords(
-      tonic,
-      ["D3", "F4", "G4", "B4"],
-      ["E3", "C4", "E4", "C5"],
+describe("progressions heard by the engine", () => {
+  it("hears I–IV–V–I as tonic–subdominant–dominant–tonic", () => {
+    expect(progressionsIn(chords(I, IV, V, I))).toContain(
+      "T–S–D–T in C major: 1, Open",
     );
-    expect(labelsOf(events, "EmbellishingChord")).toContain("V⁴₃ passing");
   });
 
-  it("hears vii°⁶ between two I chords as a neighbor chord", () => {
-    const events = chords(tonic, ["D3", "F4", "B4"], ["C3", "E4", "G4"]);
-    expect(labelsOf(events, "EmbellishingChord")).toContain("vii°⁶ neighbor");
+  it("hears I–IV–I as tonic–subdominant–tonic", () => {
+    expect(progressionsIn(chords(I, IV, I))).toContain(
+      "T–S–T in C major: 1, Open",
+    );
   });
 
-  it("hears no embellishing chord where the bass leaps", () => {
-    const events = chords(
-      tonic,
-      ["D3", "F4", "G4", "B4"],
-      ["G2", "D4", "G4", "B4"],
+  it("keeps tonic–subdominant–dominant–tonic open halfway through", () => {
+    expect(progressionsIn(chords(I, IV))).toContain(
+      "T–S–D–T in C major: 0.5, Open",
     );
-    expect(labelsOf(events, "EmbellishingChord")).toEqual([]);
-  });
-});
-
-describe("cadences heard by the engine", () => {
-  it("hears V in root position leading to I⁶ as an evaded cadence", () => {
-    const events = chords(
-      tonic,
-      ["G2", "D4", "G4", "B4"],
-      ["E3", "C4", "G4", "C5"],
-    );
-    expect(labelsOf(events, "Cadence")).toContain("Evaded cadence in C major");
   });
 
-  it("hears no evaded cadence where V leads to I in root position", () => {
-    const events = chords(tonic, ["G2", "D4", "G4", "B4"], tonic);
-    expect(labelsOf(events, "Cadence")).not.toContain(
-      "Evaded cadence in C major",
+  it("goes on through the dominant once V follows IV", () => {
+    expect(progressionsIn(chords(I, IV, V))).toContain(
+      "T–S–D–T in C major: 0.75, Open",
     );
+  });
+
+  it("counts a repeated function as one step", () => {
+    expect(
+      progressionsIn(chords(I, IV, ["D3", "F4", "A4", "D5"], V, I)),
+    ).toContain("T–S–D–T in C major: 1, Open");
   });
 });

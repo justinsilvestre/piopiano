@@ -29,7 +29,11 @@ import {
   perfectAuthenticCadence,
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { isSeventhChord } from "#state/harmonicAnalysis/patterns/chord.ts";
-import { keyId, keyName } from "#state/harmonicAnalysis/patterns/key.ts";
+import {
+  type Key,
+  keyId,
+  keyName,
+} from "#state/harmonicAnalysis/patterns/key.ts";
 
 /** Every cadence the numerals give now, and every earlier one they no longer give, closed. */
 export function derivedCadences(
@@ -42,6 +46,13 @@ export function derivedCadences(
   );
   const chordOf = (numeral: NumeralHypothesis) =>
     chordHypothesisOf(hypotheses, numeral.chordId);
+  const endingAt = new Map<string, NumeralHypothesis[]>();
+  for (const numeral of numerals) {
+    const end = chordOf(numeral).end;
+    if (end === undefined) continue;
+    const place = placeOf(numeral.key, end);
+    endingAt.set(place, [...(endingAt.get(place) ?? []), numeral]);
+  }
   const found = new Map<string, CadenceHypothesis>();
   for (const goal of numerals) {
     const goalChord = chordOf(goal);
@@ -50,12 +61,9 @@ export function derivedCadences(
       found.set(half.id, half);
     }
     if (isSeventhChord(goalChord.chord)) continue;
-    const approaches = numerals.filter(
-      (approach) =>
-        keyId(approach.key) === keyId(goal.key) &&
-        isAuthenticArrival(approach.numeral, goal.numeral) &&
-        chordOf(approach).end === goalChord.start,
-    );
+    const approaches = (
+      endingAt.get(placeOf(goal.key, goalChord.start)) ?? []
+    ).filter((approach) => isAuthenticArrival(approach.numeral, goal.numeral));
     if (approaches.length === 0) continue;
     const evaders = approaches.filter((approach) =>
       isEvasion(
@@ -97,6 +105,11 @@ export function derivedCadences(
       : [],
   );
   return [...found.values(), ...lost];
+}
+
+/** A key and an event, as one key for looking up the numerals of that key whose chords end at that event. */
+function placeOf(key: Key, eventIndex: number): string {
+  return `${keyId(key)}@${eventIndex}`;
 }
 
 function chordHypothesisOf(

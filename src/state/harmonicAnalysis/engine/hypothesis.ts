@@ -12,6 +12,7 @@ import type { HarmonicFunction } from "#state/harmonicAnalysis/patterns/harmonic
 import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 import type { Numeral } from "#state/harmonicAnalysis/patterns/numeral.ts";
 import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
+import type { Shape } from "#state/harmonicAnalysis/patterns/progression.ts";
 
 /**
  * `Open` while new notes can still bear on the hypothesis. `Ended` once its span has an end: it stays as a statement about the music before that end.
@@ -86,8 +87,13 @@ export type CadenceHypothesis = Base &
 export type EmbellishingChordHypothesis = Base &
   Readonly<{ kind: "EmbellishingChord"; role: ChordRole; key: Key }>;
 
+/** A succession of chords in one key whose functions follow a progression, such as tonic–dominant–tonic. */
+export type ProgressionHypothesis = Base &
+  Readonly<{ kind: "Progression"; shape: Shape; key: Key }>;
+
 export type Hypothesis =
   | ChordHypothesis
+  | ProgressionHypothesis
   | EmbellishingChordHypothesis
   | EmbellishmentHypothesis
   | KeyHypothesis
