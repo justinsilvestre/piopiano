@@ -94,7 +94,17 @@
   gap: 6px;
 }
 
+.analysis-readings-layer-row {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* Floating the legend makes it an ordinary item of its row instead of a caption drawn on the border. */
 .analysis-readings-layer {
+  float: left;
+  padding: 0;
   min-width: 7em;
   font-size: 0.72rem;
   font-weight: 600;

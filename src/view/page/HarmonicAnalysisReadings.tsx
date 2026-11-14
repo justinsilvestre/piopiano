@@ -36,17 +36,20 @@ export function HarmonicAnalysisReadings({ model }: { model: Model }) {
         </ExplainButton>
       </div>
       {rows.map(({ layer, choices }) => (
-        <div key={layer} className="analysis-readings-row">
-          <span className="analysis-readings-layer">
+        <fieldset
+          key={layer}
+          className="analysis-readings-row analysis-readings-layer-row"
+        >
+          <legend className="analysis-readings-layer">
             With {layerName(layer).toLowerCase()}
-          </span>
+          </legend>
           {choices.map((choice) => (
             <ChoiceButton
               key={JSON.stringify(choice.heardAs)}
               choice={choice}
             />
           ))}
-        </div>
+        </fieldset>
       ))}
     </fieldset>
   );

@@ -53,7 +53,10 @@ test("choosing another way of hearing the passage fades the readings it leaves o
 }) => {
   await openAnalysis(page);
   await page.getByRole("button", { name: "End", exact: true }).click();
-  await page.getByRole("button", { name: /^With Key C major/ }).click();
+  await page
+    .getByRole("group", { name: "With key" })
+    .getByRole("button", { name: /^C major/ })
+    .click();
   await expect(
     page.getByRole("button", { name: /^Key: G major\. The music changes key/ }),
   ).toHaveClass(/emphasis-aside/);
