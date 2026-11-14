@@ -190,12 +190,13 @@ function techniqueOf(
   pivot: ChordHypothesis | undefined,
   point: ChordHypothesis,
 ): Pattern {
-  if (pivot !== undefined) return modulation;
-  if (before === undefined) return modulation;
-  const isEnharmonic = [before, point].some((each) =>
-    ["DiminishedSeventh", "GermanSixth"].includes(each.chord.quality),
-  );
-  if (isEnharmonic) return enharmonicModulation;
+  const isReinterpreted = (chord: ChordHypothesis | undefined) =>
+    chord !== undefined &&
+    ["DiminishedSeventh", "GermanSixth"].includes(chord.chord.quality);
+  // A diminished seventh or German sixth fits two keys only respelled, so as a pivot it makes the modulation enharmonic.
+  if (isReinterpreted(pivot)) return enharmonicModulation;
+  if (pivot !== undefined || before === undefined) return modulation;
+  if ([before, point].some(isReinterpreted)) return enharmonicModulation;
   const shared = pitchClassesOf(before.chord).some((each) =>
     pitchClassesOf(point.chord).includes(each),
   );

@@ -2,9 +2,11 @@
  * Kostka's ways of modulating that rest on more than the chords at the change of key. A sequential modulation is heard
  * where a sequence runs through the point of modulation; a monophonic one where a single line, with nothing sounding beside it,
  * carries the music from the start of the modulation to the cadence that confirms it. Each lasts as long as the modulation.
+ * The pivot chord a modulation turns on is heard over that chord's span.
  */
 import { withLost } from "#state/harmonicAnalysis/engine/derived.ts";
 import type {
+  ChordHypothesis,
   Hypothesis,
   ModulationHypothesis,
   SuccessionHypothesis,
@@ -15,11 +17,13 @@ import {
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import {
   monophonicModulation,
+  pivotChord,
   sequentialModulation,
 } from "#state/harmonicAnalysis/patterns/key.ts";
 import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
 
 export const techniqueConditions = {
+  pivot: "The chord before the point of modulation is diatonic in both keys.",
   sequential: "A sequence runs through the point of modulation.",
   monophonic:
     "A single line sounds alone from the start of the modulation to its cadence.",
@@ -51,6 +55,14 @@ export function derivedModulationTechniques(
       const technique = techniqueOf(each, sequentialModulation, [sequence.id]);
       found.set(technique.id, technique);
     }
+    const pivot =
+      each.restsOn.length === 4
+        ? hypotheses.get(each.restsOn[2] ?? "")
+        : undefined;
+    if (pivot?.kind === "Chord") {
+      const technique = pivotOf(each, pivot);
+      found.set(technique.id, technique);
+    }
     if (isMonophonic(heard, each)) {
       const technique = techniqueOf(each, monophonicModulation, []);
       found.set(technique.id, technique);
@@ -62,7 +74,8 @@ export function derivedModulationTechniques(
     (each): each is SuccessionHypothesis =>
       each.kind === "Succession" &&
       (each.pattern === sequentialModulation ||
-        each.pattern === monophonicModulation),
+        each.pattern === monophonicModulation ||
+        each.pattern === pivotChord),
   );
 }
 
@@ -71,6 +84,34 @@ function isMonophonic(heard: Heard, modulation: ModulationHypothesis): boolean {
   for (let event = modulation.start; event <= last; event++)
     if (soundingAt(heard, event).length > 1) return false;
   return true;
+}
+
+/** The chord a modulation turns on, heard in both keys, over its own span. */
+function pivotOf(
+  modulation: ModulationHypothesis,
+  chord: ChordHypothesis,
+): SuccessionHypothesis {
+  return {
+    kind: "Succession",
+    id: `${pivotChord.id}:${modulation.id}`,
+    layer: "Key",
+    label: `${chord.label} pivot`,
+    claim: `${chord.label} belongs to both keys of ${modulation.label.replace(" → ", " and ")}, heard first in the old key and then in the new.`,
+    pattern: pivotChord,
+    start: chord.start,
+    end: chord.end,
+    status: modulation.status,
+    support: 1,
+    restsOn: [modulation.id, chord.id],
+    reasons: [
+      {
+        condition: techniqueConditions.pivot,
+        isMet: true,
+        noteIds: [],
+        via: modulation.id,
+      },
+    ],
+  };
 }
 
 function techniqueOf(

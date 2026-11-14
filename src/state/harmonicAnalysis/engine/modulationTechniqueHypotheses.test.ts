@@ -51,4 +51,14 @@ describe("ways of modulating heard by the engine", () => {
       "C major → G major (monophonic)",
     );
   });
+
+  it("hears the chord a modulation turns on as its pivot chord", () => {
+    const events = chords(
+      ["C3", "E4", "G4", "C5"],
+      ["A2", "E4", "A4", "C5"],
+      ["D3", "D4", "F#4", "A4"],
+      ["G2", "D4", "G4", "B4"],
+    );
+    expect(labelsOf(events, "Succession")).toContain("Am pivot");
+  });
 });

@@ -51,4 +51,13 @@ describe("strict chromatic sequences heard by the engine", () => {
       "Descending-fifths sequence, strict chromatic",
     );
   });
+
+  it("hears G, B, F and A before C as a dominant ninth chord", () => {
+    const events = chords(
+      ["C3", "E4", "G4", "C5"],
+      ["G2", "B3", "F4", "A4"],
+      ["C3", "E4", "G4", "C5"],
+    );
+    expect(labelsOf(events, "Numeral")).toContain("C: V⁹");
+  });
 });

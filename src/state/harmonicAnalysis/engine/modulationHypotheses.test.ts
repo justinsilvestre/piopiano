@@ -35,4 +35,17 @@ describe("modulations heard by the engine", () => {
     );
     expect(modulationsIn(events)).toContain("C major → G major: modulation");
   });
+
+  it("hears C minor moving to A minor through a respelled diminished seventh as an enharmonic modulation", () => {
+    const events = chords(
+      ["C3", "Eb4", "G4", "C5"],
+      ["B2", "D4", "F4", "Ab4"],
+      ["A2", "C4", "E4", "A4"],
+      ["E3", "D4", "G#4", "B4"],
+      ["A2", "C4", "E4", "A4"],
+    );
+    expect(modulationsIn(events)).toContain(
+      "C minor → A minor: enharmonic-modulation",
+    );
+  });
 });
