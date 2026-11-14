@@ -24,6 +24,7 @@ import {
   evadedCadence,
   halfCadence,
   imperfectAuthenticCadence,
+  invertedImperfectAuthenticCadence,
   isAuthenticArrival,
   isDeceptiveArrival,
   isEvasion,
@@ -31,6 +32,7 @@ import {
   isPerfect,
   isPhrygianApproach,
   isPlagalArrival,
+  leadingToneImperfectAuthenticCadence,
   perfectAuthenticCadence,
   phrygianCadence,
   plagalCadence,
@@ -41,6 +43,7 @@ import {
   keyId,
   keyName,
 } from "#state/harmonicAnalysis/patterns/key.ts";
+import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
 
 /** Every cadence the numerals give now, and every earlier one they no longer give, closed. */
 export function derivedCadences(
@@ -118,17 +121,31 @@ export function derivedCadences(
       ),
     );
     const highest = soundingAt(heard, goalChord.start)[0]?.pitchClass;
-    const perfect = approaches.some((approach) =>
-      isPerfect(bassOf(approach), goalChord.bassMember, highest, goal.key),
+    const kindOf = (approach: NumeralHypothesis) =>
+      isPerfect(bassOf(approach), goalChord.bassMember, highest, goal.key)
+        ? perfectAuthenticCadence
+        : imperfectKindOf(
+            approach.numeral.degree,
+            bassOf(approach),
+            goalChord.bassMember,
+          );
+    const kinds = AUTHENTIC_KINDS.filter((kind) =>
+      approaches.some((each) => kindOf(each) === kind),
     );
-    const authentic = cadenceOf(goal, "Authentic", [
-      ...approaches.map((each) => each.id),
-      goal.id,
-    ]);
-    found.set(authentic.id, {
-      ...authentic,
-      label: `${perfect ? "Perfect" : "Imperfect"} authentic cadence in ${keyName(goal.key)}`,
-      pattern: perfect ? perfectAuthenticCadence : imperfectAuthenticCadence,
+    kinds.forEach((kind, index) => {
+      const authentic = cadenceOf(goal, "Authentic", [
+        ...approaches
+          .filter((each) => kindOf(each) === kind)
+          .map((each) => each.id),
+        goal.id,
+      ]);
+      const id = index === 0 ? authentic.id : `${authentic.id}:${kind.id}`;
+      found.set(id, {
+        ...authentic,
+        id,
+        label: `${kind.name} in ${keyName(goal.key)}`,
+        pattern: kind,
+      });
     });
   }
   const lost = all.flatMap((each) =>
@@ -137,6 +154,26 @@ export function derivedCadences(
       : [],
   );
   return [...found.values(), ...lost];
+}
+
+/** The kinds of authentic cadence, from the most final, so that the most final kind the approaches allow keeps the cadence's plain id. */
+const AUTHENTIC_KINDS = [
+  perfectAuthenticCadence,
+  imperfectAuthenticCadence,
+  invertedImperfectAuthenticCadence,
+  leadingToneImperfectAuthenticCadence,
+];
+
+/** Kostka's kind of imperfect authentic cadence: from vii° it is a leading-tone one, and with either chord inverted an inverted one. */
+function imperfectKindOf(
+  approachDegree: number,
+  approachBassMember: number,
+  goalBassMember: number,
+): Pattern {
+  if (approachDegree === 7) return leadingToneImperfectAuthenticCadence;
+  return approachBassMember !== 0 || goalBassMember !== 0
+    ? invertedImperfectAuthenticCadence
+    : imperfectAuthenticCadence;
 }
 
 /** A key and an event, as one key for looking up the numerals of that key whose chords end at that event. */

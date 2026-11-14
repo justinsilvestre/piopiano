@@ -49,4 +49,18 @@ describe("cadences heard by the engine", () => {
       "Phrygian half cadence in A minor",
     );
   });
+
+  it("hears V⁶ leading to I as an inverted imperfect authentic cadence", () => {
+    const events = chords(tonic, ["B2", "D4", "G4", "D5"], tonic);
+    expect(labelsOf(events, "Cadence")).toContain(
+      "Inverted imperfect authentic cadence in C major",
+    );
+  });
+
+  it("hears vii°⁶ leading to I as a leading-tone imperfect authentic cadence", () => {
+    const events = chords(tonic, ["D3", "F4", "B4", "D5"], tonic);
+    expect(labelsOf(events, "Cadence")).toContain(
+      "Leading-tone imperfect authentic cadence in C major",
+    );
+  });
 });

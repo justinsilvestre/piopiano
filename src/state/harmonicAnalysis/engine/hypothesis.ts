@@ -108,8 +108,25 @@ export type SequenceHypothesis = Base &
 export type ModulationHypothesis = Base &
   Readonly<{ kind: "Modulation"; from: Key; to: Key; point: number }>;
 
+/** Chords heard one after another that together make a pattern, such as a deceptive progression or a chromatic mediant relationship. */
+export type SuccessionHypothesis = Base & Readonly<{ kind: "Succession" }>;
+
+/** A melodic figure made of embellishing tones, such as a neighbor group or a chain of suspensions. */
+export type FigureHypothesis = Base & Readonly<{ kind: "Figure" }>;
+
+/** A phrase, or phrases heard together, such as a period, or part of a phrase, such as a sentence's presentation. */
+export type PhraseHypothesis = Base &
+  Readonly<{
+    kind: "Phrase";
+    /** The cadence or cadences that end the phrase or phrases, in order. */
+    cadenceIds: readonly string[];
+  }>;
+
 export type Hypothesis =
   | ChordHypothesis
+  | SuccessionHypothesis
+  | FigureHypothesis
+  | PhraseHypothesis
   | ModulationHypothesis
   | SequenceHypothesis
   | TonicizationHypothesis
