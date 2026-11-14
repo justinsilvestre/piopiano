@@ -2,20 +2,14 @@
 import {
   type Context,
   notesOf,
-  segmentOf,
 } from "#state/harmonicAnalysis/engine/context.ts";
-import {
-  eventOf,
-  nextInLine,
-} from "#state/harmonicAnalysis/observations/heard.ts";
+import { eventOf } from "#state/harmonicAnalysis/observations/heard.ts";
 import { noteAt, placeOf } from "#state/harmonicAnalysis/observations/place.ts";
 import { segmentNumeral } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { symbolOf } from "#state/harmonicAnalysis/patterns/chord.ts";
 import {
   hasSignature,
   isInScale,
-  isRaisedSeventh,
-  isRaisedSixth,
   keyId,
   keyName,
   keySignature,
@@ -38,14 +32,13 @@ export function detectKeys(context: Context, index: number, sink: Sink): void {
   if (segment === undefined) return;
   const key = segment.key;
   for (const note of notesOf(context, index)) {
-    if (isInScale(key, note.pitchClass) && !isRaisedSixth(key, note.pitchClass))
-      continue;
+    if (isInScale(key, note.pitchClass)) continue;
     sink.add(
       {
         key: `scale:${note.id}`,
         pattern: key.mode === "Major" ? majorKey : minorKey,
         rule: "ScaleMembership",
-        amount: weights.outOfScale,
+        amount: weights.key.outOfScale,
       },
       () =>
         `${noteAt(note, context.heard.events)} is not in the scale of ${keyName(key)}.`.replace(
@@ -66,7 +59,7 @@ export function detectKeys(context: Context, index: number, sink: Sink): void {
           key: `modulation:${segment.start}`,
           pattern: modulation,
           rule: "Modulation",
-          amount: weights.keyChange,
+          amount: weights.complexity.keyChange,
         },
         () => `The key changes to ${keyName(segment.key)}${where}.`,
       );
@@ -77,7 +70,7 @@ export function detectKeys(context: Context, index: number, sink: Sink): void {
           key: `tonic-opens:${segment.start}`,
           pattern: majorKey,
           rule: "ChordInKey",
-          amount: weights.tonicOpensKey,
+          amount: weights.key.tonicOpensKey,
         },
         () => `${keyName(segment.key)} begins with its tonic chord.`,
       );
@@ -104,10 +97,10 @@ export function detectNumerals(
         rule: "ChordInKey",
         amount:
           numeral === undefined
-            ? weights.noNumeral
+            ? weights.function.noNumeral
             : numeral.kind === "Diatonic"
-              ? weights.diatonicChord
-              : weights.appliedChord,
+              ? weights.function.diatonicChord
+              : weights.function.appliedChord,
       },
       () =>
         numeral === undefined
@@ -130,39 +123,11 @@ export function detectNumerals(
           key: `progression:${segment.start}`,
           pattern: diatonicChord,
           rule: "DominantToTonic",
-          amount: weights.dominantToTonic,
+          amount: weights.function.dominantToTonic,
         },
         () =>
           `${approach.text} moves to ${numeral.text}, dominant to tonic, in ${key}.`,
       );
-  }
-}
-
-/** Takes back the cost of a minor key's raised sixth wherever it rises by step to the raised seventh, as in the melodic minor scale. */
-export function detectMelodicMinor(context: Context, sink: Sink): void {
-  for (const note of context.heard.notes) {
-    const key = segmentOf(context, note)?.key;
-    if (key === undefined || !isRaisedSixth(key, note.pitchClass)) continue;
-    const next = nextInLine(context.heard, note);
-    if (
-      next === undefined ||
-      next.midi - note.midi !== 2 ||
-      !isRaisedSeventh(key, next.pitchClass)
-    )
-      continue;
-    sink.add(
-      {
-        key: `melodic-minor:${note.id}`,
-        pattern: minorKey,
-        rule: "ScaleMembership",
-        amount: -weights.outOfScale,
-      },
-      () =>
-        `${noteAt(note, context.heard.events)} rises to the raised seventh, as the melodic minor scale does.`.replace(
-          /^t/,
-          "T",
-        ),
-    );
   }
 }
 
@@ -176,7 +141,9 @@ export function detectSignature(context: Context, sink: Sink): void {
       key: "signature",
       pattern: keySignature,
       rule: "KeySignature",
-      amount: matches ? weights.signatureMatch : weights.signatureMismatch,
+      amount: matches
+        ? weights.key.signatureMatch
+        : weights.key.signatureMismatch,
     },
     () =>
       matches

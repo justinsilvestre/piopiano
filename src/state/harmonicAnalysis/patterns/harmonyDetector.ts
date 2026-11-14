@@ -40,11 +40,7 @@ export function detectHarmony(
     const chord = wordsFor(segment.chord);
     const notes = notesOf(context, index);
     const chordTones = notes.filter((note) => isChordTone(context, note));
-    const amount =
-      chordTones.reduce(
-        (sum, note) => sum + salienceOf(context, note.eventIndex),
-        0,
-      ) * weights.chordTone;
+    const amount = chordTones.length * weights.harmony.chordTone;
     const event = eventOf(context.heard, segment.start);
     const where = event === undefined ? "" : ` from ${placeOf(event)}`;
     sink.add(
@@ -67,7 +63,7 @@ export function detectHarmony(
           key: `root-in-bass:${segment.start}`,
           pattern,
           rule: "BassSupport",
-          amount: weights.rootInBass,
+          amount: weights.harmony.rootInBass,
         },
         () =>
           `The bass note ${nameOf(bass.spelling)} is the root of the ${chord}.`,
@@ -78,7 +74,7 @@ export function detectHarmony(
           key: `seventh:${segment.start}`,
           pattern,
           rule: "TriadOutlined",
-          amount: weights.seventhChord,
+          amount: weights.harmony.seventhChord,
         },
         () =>
           `A seventh chord is a fuller explanation than a triad, so it needs more evidence.`,
@@ -86,13 +82,6 @@ export function detectHarmony(
     detectCompleteness(context, index, sink);
     if (index > 0) detectBoundary(context, index, sink);
   }
-}
-
-/** How much a chord tone counts, by how strongly the meter accents it: from half as much between beats to half again as much on the downbeat. */
-function salienceOf(context: Context, eventIndex: number): number {
-  const weight =
-    eventOf(context.heard, eventIndex)?.metricWeight ?? BEAT_WEIGHT;
-  return Math.min(1.5, Math.max(0.5, 1 + 0.25 * (weight - BEAT_WEIGHT)));
 }
 
 function detectCompleteness(context: Context, index: number, sink: Sink): void {
@@ -107,23 +96,13 @@ function detectCompleteness(context: Context, index: number, sink: Sink): void {
   const members = pitchClassesOf(segment.chord);
   const pattern = entryOf(segment.chord.quality);
   const chord = wordsFor(segment.chord);
-  if (!heard.has(members[0] ?? -1))
-    sink.add(
-      {
-        key: `root:${segment.start}`,
-        pattern,
-        rule: "TriadOutlined",
-        amount: weights.missingRoot,
-      },
-      () => `The ${chord} is never heard with its root.`,
-    );
   if (!heard.has(members[1] ?? -1))
     sink.add(
       {
         key: `complete:${segment.start}`,
         pattern,
         rule: "TriadOutlined",
-        amount: weights.missingThird,
+        amount: weights.harmony.missingThird,
       },
       () => `The ${chord} is never heard with its third.`,
     );
@@ -133,7 +112,7 @@ function detectCompleteness(context: Context, index: number, sink: Sink): void {
         key: `complete:${segment.start}`,
         pattern,
         rule: "TriadOutlined",
-        amount: weights.completeChord,
+        amount: weights.harmony.completeChord,
       },
       () => `Every note of the ${chord} is heard.`,
     );
@@ -150,7 +129,9 @@ function detectBoundary(context: Context, index: number, sink: Sink): void {
       key: `new-harmony:${segment.start}`,
       pattern: entryOf(segment.chord.quality),
       rule: "Continuity",
-      amount: weights.newHarmony + (isOffBeat ? weights.newHarmonyOffBeat : 0),
+      amount:
+        weights.complexity.newHarmony +
+        (isOffBeat ? weights.complexity.newHarmonyOffBeat : 0),
     },
     () =>
       isOffBeat

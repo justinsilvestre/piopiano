@@ -153,24 +153,15 @@ export function notesOf(
   return context.notesBySegment[index] ?? [];
 }
 
-/**
- * The segment's bass: the lowest left-hand note sounding as it starts, or failing that, the first left-hand note struck within it.
- * A segment with no left-hand note has no bass.
- */
+/** The segment's bass: the lowest note sounding as it starts. */
 export function bassOf(
   context: Context,
   index: number,
 ): ObservedNote | undefined {
-  const start = context.interpretation.segments[index]?.start ?? 0;
-  const atStart = soundingAt(context.heard, start)
-    .filter((note) => note.hand === "LeftHand")
-    .at(-1);
-  if (atStart !== undefined) return atStart;
-  const struck = notesOf(context, index).filter(
-    (note) => note.hand === "LeftHand",
-  );
-  const firstEvent = struck[0]?.eventIndex;
-  return struck.filter((note) => note.eventIndex === firstEvent).at(-1);
+  return soundingAt(
+    context.heard,
+    context.interpretation.segments[index]?.start ?? 0,
+  ).at(-1);
 }
 
 /** Which member of its chord the segment's bass is, counting from 0 for the root, or 0 when there is no bass or it is not in the chord. */

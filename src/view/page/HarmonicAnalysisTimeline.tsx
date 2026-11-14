@@ -3,12 +3,13 @@ import type { CSSProperties } from "react";
 import { z } from "zod";
 import { parse } from "#core/schema.ts";
 import { actions } from "#state/app/appAction.ts";
+import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
 import { SET_ASIDE_BELOW } from "#state/harmonicAnalysis/belief.ts";
 import { layerTerm } from "#state/harmonicAnalysis/glossary.ts";
 import * as Position from "#state/harmonicAnalysis/position.ts";
 import { layerName, supportWord } from "#state/harmonicAnalysis/wording.ts";
 import {
-  analysis,
+  analysisOf,
   type Model,
   type Placement,
 } from "#state/page/harmonicAnalysis.ts";
@@ -39,6 +40,7 @@ const NARROW_BELOW = 64;
 export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
   const dispatch = useAppDispatch();
   const { placement, eventIndex } = model;
+  const analysis = analysisOf(model);
   return (
     <section
       className="analysis-timeline"
@@ -96,14 +98,23 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
         </div>
         {placement && (
           <>
-            <EventRow placement={placement} eventIndex={eventIndex} />
+            <EventRow
+              analysis={analysis}
+              placement={placement}
+              eventIndex={eventIndex}
+            />
             {lanes(
               analysis,
               eventIndex,
               model.chosenId,
               membersHeard(analysis, eventIndex, model.heardAs),
             ).map((lane) => (
-              <LaneRow key={lane.layer} lane={lane} placement={placement} />
+              <LaneRow
+                key={lane.layer}
+                analysis={analysis}
+                lane={lane}
+                placement={placement}
+              />
             ))}
           </>
         )}
@@ -120,9 +131,11 @@ const measureSchema = z.object({ measureNumber: z.number() });
 
 /** One dot for each note, larger where the note changed more. Choosing a dot moves to its note. */
 function EventRow({
+  analysis,
   placement,
   eventIndex,
 }: {
+  analysis: Analysis;
   placement: Placement;
   eventIndex: number;
 }) {
@@ -157,7 +170,15 @@ function changeCount(count: number): string {
   return count === 1 ? "1 change" : `${count} changes`;
 }
 
-function LaneRow({ lane, placement }: { lane: Lane; placement: Placement }) {
+function LaneRow({
+  analysis,
+  lane,
+  placement,
+}: {
+  analysis: Analysis;
+  lane: Lane;
+  placement: Placement;
+}) {
   return (
     <div
       className={`analysis-lane analysis-lane-${lane.layer.toLowerCase()}`}
@@ -169,6 +190,7 @@ function LaneRow({ lane, placement }: { lane: Lane; placement: Placement }) {
       {lane.bars.map((bar) => (
         <BarButton
           key={bar.belief.hypothesis.id}
+          analysis={analysis}
           bar={bar}
           placement={placement}
         />
@@ -177,7 +199,15 @@ function LaneRow({ lane, placement }: { lane: Lane; placement: Placement }) {
   );
 }
 
-function BarButton({ bar, placement }: { bar: Bar; placement: Placement }) {
+function BarButton({
+  analysis,
+  bar,
+  placement,
+}: {
+  analysis: Analysis;
+  bar: Bar;
+  placement: Placement;
+}) {
   const dispatch = useAppDispatch();
   const { hypothesis, support } = bar.belief;
   const left = leftOf(analysis, placement, bar.start) - LEAD_IN;

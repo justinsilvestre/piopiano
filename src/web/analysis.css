@@ -70,7 +70,8 @@
 
 /* Which way of hearing the whole passage the timeline brings out */
 
-.analysis-readings {
+.analysis-readings,
+.analysis-source {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -81,7 +82,8 @@
   border: none;
 }
 
-.analysis-readings-title {
+.analysis-readings-title,
+.analysis-source-title {
   float: left;
   margin-right: 4px;
   padding: 0;
@@ -90,6 +92,10 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--color-muted);
+}
+
+.analysis-header .analysis-source {
+  margin: 0 0 0 auto;
 }
 
 .analysis-reading {

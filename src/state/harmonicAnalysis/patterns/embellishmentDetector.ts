@@ -21,7 +21,7 @@ export function detectEmbellishments(context: Context, sink: Sink): void {
       case "Neighbor": {
         const isPassing = embellishment.kind === "Passing";
         const accent = embellishment.isAccented
-          ? weights.accentedEmbellishment
+          ? weights.embellishment.accented
           : 0;
         sink.add(
           {
@@ -29,7 +29,9 @@ export function detectEmbellishments(context: Context, sink: Sink): void {
             pattern: isPassing ? passingTone : neighborTone,
             rule: isPassing ? "StepwiseMotion" : "NeighborMotion",
             amount:
-              (isPassing ? weights.passingTone : weights.neighborTone) + accent,
+              (isPassing
+                ? weights.embellishment.passingTone
+                : weights.embellishment.neighborTone) + accent,
           },
           () =>
             `${capitalized(name)} moves by step from ${nameOf(embellishment.before.spelling)} to ${nameOf(embellishment.after.spelling)}, ${isPassing ? "passing between them" : "and back"}.`,
@@ -42,7 +44,7 @@ export function detectEmbellishments(context: Context, sink: Sink): void {
             key,
             pattern: passingTone,
             rule: "StepwiseMotion",
-            amount: weights.openEmbellishment,
+            amount: weights.embellishment.open,
             expects: "to move on by step",
           },
           () =>
@@ -55,7 +57,7 @@ export function detectEmbellishments(context: Context, sink: Sink): void {
             key,
             pattern: passingTone,
             rule: "UnexplainedNotes",
-            amount: weights.unexplainedNote,
+            amount: weights.complexity.unexplainedNote,
           },
           () =>
             `${capitalized(name)} is not in the chord, and does not move by step as a passing or neighbor tone would.`,

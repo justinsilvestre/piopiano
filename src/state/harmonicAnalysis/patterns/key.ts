@@ -82,30 +82,11 @@ export function isInScale(key: Key, pitchClass: PitchClass): boolean {
   return collectionOf(key).has(pitchClass);
 }
 
-/** Whether the pitch class is the raised sixth degree of a minor key, which belongs to the scale only on the way up to the raised seventh. */
-export function isRaisedSixth(key: Key, pitchClass: PitchClass): boolean {
-  return (
-    key.mode === "Minor" &&
-    pitchClass === modulo(pitchClassOf(key.tonic) + 9, 12)
-  );
-}
-
-export function isRaisedSeventh(key: Key, pitchClass: PitchClass): boolean {
-  return (
-    key.mode === "Minor" &&
-    pitchClass === modulo(pitchClassOf(key.tonic) + 11, 12)
-  );
-}
-
-/**
- * Whether every note of the chord is in the key's scale. In a minor key, chords draw on the harmonic minor scale:
- * the raised seventh, and the sixth only in its lowered form, since harmony in minor tends to follow that form.
- */
+/** Whether every note of the chord is in the key's scale. */
 export function isDiatonic(chord: Chord, key: Key): boolean {
   const collection = collectionOf(key);
-  return pitchClassesOf(chord).every(
-    (pitchClass) =>
-      collection.has(pitchClass) && !isRaisedSixth(key, pitchClass),
+  return pitchClassesOf(chord).every((pitchClass) =>
+    collection.has(pitchClass),
   );
 }
 

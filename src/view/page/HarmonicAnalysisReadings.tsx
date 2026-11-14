@@ -1,6 +1,6 @@
 import { actions } from "#state/app/appAction.ts";
 import { layerName } from "#state/harmonicAnalysis/wording.ts";
-import { analysis, type Model } from "#state/page/harmonicAnalysis.ts";
+import { analysisOf, type Model } from "#state/page/harmonicAnalysis.ts";
 import { type Choice, choices } from "#state/page/harmonicAnalysisReadings.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { ExplainButton } from "#view/page/HarmonicAnalysisTerms.tsx";
@@ -15,20 +15,22 @@ export function HarmonicAnalysisReadings({ model }: { model: Model }) {
   return (
     <fieldset className="analysis-readings">
       <legend className="analysis-readings-title">Readings to highlight</legend>
-      {choices(analysis, model.eventIndex, model.heardAs).map((choice) => (
-        <button
-          type="button"
-          key={JSON.stringify(choice.heardAs)}
-          className="analysis-reading"
-          title={choice.root?.hypothesis.claim}
-          aria-pressed={choice.isChosen}
-          onClick={() =>
-            dispatch(actions.harmonicAnalysisReadingChosen(choice.heardAs))
-          }
-        >
-          <ChoiceName choice={choice} />
-        </button>
-      ))}
+      {choices(analysisOf(model), model.eventIndex, model.heardAs).map(
+        (choice) => (
+          <button
+            type="button"
+            key={JSON.stringify(choice.heardAs)}
+            className="analysis-reading"
+            title={choice.root?.hypothesis.claim}
+            aria-pressed={choice.isChosen}
+            onClick={() =>
+              dispatch(actions.harmonicAnalysisReadingChosen(choice.heardAs))
+            }
+          >
+            <ChoiceName choice={choice} />
+          </button>
+        ),
+      )}
       <ExplainButton
         topic={{ kind: "ReadingsHelp" }}
         className="analysis-readings-help"

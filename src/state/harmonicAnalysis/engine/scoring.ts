@@ -13,7 +13,6 @@ import { detectEmbellishments } from "#state/harmonicAnalysis/patterns/embellish
 import { detectHarmony } from "#state/harmonicAnalysis/patterns/harmonyDetector.ts";
 import {
   detectKeys,
-  detectMelodicMinor,
   detectNumerals,
   detectSignature,
 } from "#state/harmonicAnalysis/patterns/keyDetector.ts";
@@ -27,7 +26,6 @@ const segmentDetectors = [detectHarmony, detectKeys, detectNumerals];
 /** Detectors of evidence that reaches across spans. */
 const passageDetectors = [
   detectSignature,
-  detectMelodicMinor,
   detectEmbellishments,
   detectCadences,
 ];

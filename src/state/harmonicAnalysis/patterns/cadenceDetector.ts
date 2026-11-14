@@ -32,7 +32,7 @@ export function detectCadences(context: Context, sink: Sink): void {
         key: `cadence:${cadence.goalStart}`,
         pattern: isAuthentic ? authenticCadence : halfCadence,
         rule: "Cadence",
-        amount: isAuthentic ? weights.authenticCadence : weights.halfCadence,
+        amount: isAuthentic ? weights.cadence.authentic : weights.cadence.half,
       },
       () =>
         isAuthentic
@@ -45,7 +45,7 @@ export function detectCadences(context: Context, sink: Sink): void {
           key: `perfect:${cadence.goalStart}`,
           pattern: perfectAuthenticCadence,
           rule: "Cadence",
-          amount: weights.perfectAuthenticCadence,
+          amount: weights.cadence.perfectAuthentic,
         },
         () =>
           `Both chords are in root position, with the tonic of ${key} on top.`,
@@ -61,8 +61,8 @@ export function detectCadences(context: Context, sink: Sink): void {
           rule: "MelodicPause",
           amount:
             topPause === undefined
-              ? weights.pauseInOtherLine
-              : weights.pauseInTopLine,
+              ? weights.cadence.pauseInOtherLine
+              : weights.cadence.pauseInTopLine,
         },
         () =>
           `The line pauses after ${noteAt(pause, context.heard.events)}${topPause === undefined ? "" : ", at the top of the texture"}.`,
@@ -73,7 +73,7 @@ export function detectCadences(context: Context, sink: Sink): void {
           key: `phrase-length:${cadence.goalStart}`,
           pattern: phrase,
           rule: "PhraseLength",
-          amount: weights.shortPhrase,
+          amount: weights.cadence.shortPhrase,
         },
         () =>
           `The phrase this cadence would close is less than ${SHORTEST_PHRASE} measures long.`,

@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { actions } from "#state/app/appAction.ts";
 import * as SoundEffect from "#state/effects/soundEffects.ts";
 import { note, step } from "#state/fixtures.ts";
+import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSonatina.ts";
 import {
-  analysis,
   init,
   type Model,
   update as updateWith,
@@ -158,5 +158,23 @@ describe("harmonicAnalysis update of the explanation", () => {
       explaining,
     );
     expect(model.explanation).toBeUndefined();
+  });
+});
+
+// The first choice works out the engine's analysis, which can take several seconds while other tests run.
+describe("harmonicAnalysis update when the other analysis is chosen", () => {
+  const chosen = (model: Model) =>
+    update(actions.harmonicAnalysisSourceChosen("Engine"), model)[0];
+
+  it("shows the analysis the engine works out", () => {
+    expect(chosen(init).source).toBe("Engine");
+  }, 60_000);
+
+  it("stays at the same event", () => {
+    expect(chosen({ ...init, eventIndex: 7 }).eventIndex).toBe(7);
+  });
+
+  it("lets go of the chosen hypothesis, which the other analysis may not have", () => {
+    expect(chosen({ ...init, chosenId: "key-G" }).chosenId).toBeUndefined();
   });
 });

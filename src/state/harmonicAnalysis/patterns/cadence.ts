@@ -1,7 +1,6 @@
 /** Cadences, and the phrases they close. */
 import {
   bassMemberOf,
-  bassOf,
   type Context,
   notesOf,
   numeralOfSegment,
@@ -66,9 +65,6 @@ export const phrase: Pattern = {
   presupposes: [],
 };
 
-/** A tonic in second inversion is no goal: before a cadence it only delays the dominant, as a cadential six-four. */
-const SECOND_INVERSION = 2;
-
 /** A harmonic goal falls at least this strongly in the meter: on the downbeat, or the middle of a measure of four beats. */
 const GOAL_WEIGHT = 4;
 
@@ -125,9 +121,6 @@ export function isAuthenticGoal(context: Context, index: number): boolean {
     numeral !== undefined &&
     approach !== undefined &&
     isTonic(numeral) &&
-    bassOf(context, index) !== undefined &&
-    bassOf(context, index - 1) !== undefined &&
-    bassMemberOf(context, index) !== SECOND_INVERSION &&
     isDominantOfKey(approach) &&
     keyId(before.key) === keyId(goal.key) &&
     (eventOf(context.heard, goal.start)?.metricWeight ?? 0) >= GOAL_WEIGHT
@@ -140,8 +133,7 @@ export function isHalfCadenceGoal(context: Context, index: number): boolean {
   return (
     numeral?.kind === "Diatonic" &&
     numeral.degree === 5 &&
-    segment?.chord.quality === "Major" &&
-    bassOf(context, index) !== undefined
+    segment?.chord.quality === "Major"
   );
 }
 
@@ -152,8 +144,6 @@ export function isPerfect(context: Context, index: number): boolean {
   return (
     goal !== undefined &&
     top !== undefined &&
-    bassOf(context, index) !== undefined &&
-    bassOf(context, index - 1) !== undefined &&
     bassMemberOf(context, index) === 0 &&
     bassMemberOf(context, index - 1) === 0 &&
     top.pitchClass === pitchClassOf(goal.key.tonic)
@@ -204,8 +194,11 @@ export function phraseStartEvent(
   return segmentEnd(context, index);
 }
 
+/** Whether a line of the segment fell silent since the event before the latest one. */
 function pauseBeginsNow(context: Context, index: number): boolean {
+  const previous =
+    context.heard.events[context.heard.eventIndex - 1]?.onset ?? -Infinity;
   return pausesIn(context, index).some(
-    (note) => note.end === context.heard.time,
+    (note) => note.end > previous && note.end <= context.heard.time,
   );
 }

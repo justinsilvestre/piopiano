@@ -1,6 +1,11 @@
 import { actions } from "#state/app/appAction.ts";
+import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
 import * as Position from "#state/harmonicAnalysis/position.ts";
-import { analysis, type Model } from "#state/page/harmonicAnalysis.ts";
+import {
+  analysisOf,
+  type Model,
+  type Source,
+} from "#state/page/harmonicAnalysis.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { HarmonicAnalysisChanges } from "#view/page/HarmonicAnalysisChanges.tsx";
 import { HarmonicAnalysisDetails } from "#view/page/HarmonicAnalysisDetails.tsx";
@@ -11,6 +16,7 @@ import { HarmonicAnalysisTimeline } from "#view/page/HarmonicAnalysisTimeline.ts
 
 /** The harmonic analysis page: the score with the analysis beneath it, and what the current note changed beside the chosen reading. */
 export function HarmonicAnalysisView({ model }: { model: Model }) {
+  const analysis = analysisOf(model);
   return (
     <main className="page page-analysis">
       <header className="analysis-header">
@@ -21,8 +27,13 @@ export function HarmonicAnalysisView({ model }: { model: Model }) {
         <p className="analysis-byline">
           {analysis.composer}, {analysis.title} · {analysis.excerpt}
         </p>
+        <SourceChoice source={model.source} />
       </header>
-      <Transport eventIndex={model.eventIndex} playsNotes={model.playsNotes} />
+      <Transport
+        analysis={analysis}
+        eventIndex={model.eventIndex}
+        playsNotes={model.playsNotes}
+      />
       <HarmonicAnalysisReadings model={model} />
       <HarmonicAnalysisTimeline model={model} />
       <div className="analysis-panels">
@@ -34,10 +45,38 @@ export function HarmonicAnalysisView({ model }: { model: Model }) {
   );
 }
 
+const SOURCE_NAMES: Readonly<Record<Source, string>> = {
+  HandWritten: "Written by hand",
+  Engine: "Worked out by the app",
+};
+
+/** The choice between the analysis written by hand and the one the app works out from the notes. */
+function SourceChoice({ source }: { source: Source }) {
+  const dispatch = useAppDispatch();
+  return (
+    <fieldset className="analysis-source">
+      <legend className="analysis-source-title">Analysis</legend>
+      {(["HandWritten", "Engine"] as const).map((option) => (
+        <button
+          type="button"
+          key={option}
+          className="analysis-reading"
+          aria-pressed={option === source}
+          onClick={() => dispatch(actions.harmonicAnalysisSourceChosen(option))}
+        >
+          {SOURCE_NAMES[option]}
+        </button>
+      ))}
+    </fieldset>
+  );
+}
+
 function Transport({
+  analysis,
   eventIndex,
   playsNotes,
 }: {
+  analysis: Analysis;
   eventIndex: number;
   playsNotes: boolean;
 }) {
