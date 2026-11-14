@@ -25,6 +25,7 @@ import { keyId, keyName } from "#state/harmonicAnalysis/patterns/key.ts";
 import {
   chromaticMediant,
   mediantChain,
+  mediantPatterns,
   mediantRelationOf,
 } from "#state/harmonicAnalysis/patterns/mediant.ts";
 import {
@@ -44,6 +45,13 @@ export const successionConditions = {
     "A triad on the third degree over the fifth goes to I, so that its root is the sixth above a dominant whose fifth it replaces.",
 } as const;
 
+/** The patterns heard here, as against the other successions heard elsewhere. */
+const OWN_PATTERNS: readonly Pattern[] = [
+  deceptiveProgression,
+  dominantWithSubstitutedSixth,
+  ...mediantPatterns,
+];
+
 export function derivedSuccessions(
   hypotheses: ReadonlyMap<string, Hypothesis>,
 ): readonly SuccessionHypothesis[] {
@@ -55,7 +63,8 @@ export function derivedSuccessions(
   return withLost(
     hypotheses,
     found,
-    (each): each is SuccessionHypothesis => each.kind === "Succession",
+    (each): each is SuccessionHypothesis =>
+      each.kind === "Succession" && OWN_PATTERNS.includes(each.pattern),
   );
 }
 

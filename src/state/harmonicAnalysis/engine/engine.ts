@@ -32,6 +32,7 @@ import {
   updatedKey,
 } from "#state/harmonicAnalysis/engine/keyHypotheses.ts";
 import { derivedModulations } from "#state/harmonicAnalysis/engine/modulationHypotheses.ts";
+import { derivedModulationTechniques } from "#state/harmonicAnalysis/engine/modulationTechniqueHypotheses.ts";
 import { derivedNumerals } from "#state/harmonicAnalysis/engine/numeralHypotheses.ts";
 import { derivedPassingChords } from "#state/harmonicAnalysis/engine/passingChordHypotheses.ts";
 import { derivedProgressions } from "#state/harmonicAnalysis/engine/progressionHypotheses.ts";
@@ -132,6 +133,8 @@ export function revised(
   for (const hypothesis of derivedSuccessions(found))
     found.set(hypothesis.id, hypothesis);
   for (const hypothesis of derivedFigures(heard, found))
+    found.set(hypothesis.id, hypothesis);
+  for (const hypothesis of derivedModulationTechniques(heard, found))
     found.set(hypothesis.id, hypothesis);
   return found;
 }

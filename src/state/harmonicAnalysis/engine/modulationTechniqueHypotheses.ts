@@ -1,0 +1,107 @@
+/**
+ * Kostka's ways of modulating that rest on more than the chords at the change of key. A sequential modulation is heard
+ * where a sequence runs through the point of modulation; a monophonic one where a single line, with nothing sounding beside it,
+ * carries the music from the start of the modulation to the cadence that confirms it. Each lasts as long as the modulation.
+ */
+import { withLost } from "#state/harmonicAnalysis/engine/derived.ts";
+import type {
+  Hypothesis,
+  ModulationHypothesis,
+  SuccessionHypothesis,
+} from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  type Heard,
+  soundingAt,
+} from "#state/harmonicAnalysis/observations/heard.ts";
+import {
+  monophonicModulation,
+  sequentialModulation,
+} from "#state/harmonicAnalysis/patterns/key.ts";
+import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
+
+export const techniqueConditions = {
+  sequential: "A sequence runs through the point of modulation.",
+  monophonic:
+    "A single line sounds alone from the start of the modulation to its cadence.",
+} as const;
+
+export function derivedModulationTechniques(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+): readonly SuccessionHypothesis[] {
+  const all = [...hypotheses.values()];
+  const modulations = all.flatMap((each) =>
+    each.kind === "Modulation" && each.status !== "Closed" ? [each] : [],
+  );
+  const sequences = all.flatMap((each) =>
+    each.kind === "Sequence" && each.status !== "Closed" ? [each] : [],
+  );
+  const found = new Map<string, SuccessionHypothesis>();
+  for (const each of modulations) {
+    const point = hypotheses.get(each.restsOn.at(-1) ?? "");
+    const sequence =
+      point === undefined
+        ? undefined
+        : sequences.find(
+            (one) =>
+              one.start < point.start &&
+              (one.end === undefined || one.end > point.start),
+          );
+    if (sequence !== undefined) {
+      const technique = techniqueOf(each, sequentialModulation, [sequence.id]);
+      found.set(technique.id, technique);
+    }
+    if (isMonophonic(heard, each)) {
+      const technique = techniqueOf(each, monophonicModulation, []);
+      found.set(technique.id, technique);
+    }
+  }
+  return withLost(
+    hypotheses,
+    found,
+    (each): each is SuccessionHypothesis =>
+      each.kind === "Succession" &&
+      (each.pattern === sequentialModulation ||
+        each.pattern === monophonicModulation),
+  );
+}
+
+function isMonophonic(heard: Heard, modulation: ModulationHypothesis): boolean {
+  const last = modulation.end ?? heard.eventIndex;
+  for (let event = modulation.start; event <= last; event++)
+    if (soundingAt(heard, event).length > 1) return false;
+  return true;
+}
+
+function techniqueOf(
+  modulation: ModulationHypothesis,
+  pattern: Pattern,
+  alsoRestsOn: readonly string[],
+): SuccessionHypothesis {
+  const isSequential = pattern === sequentialModulation;
+  return {
+    kind: "Succession",
+    id: `${pattern.id}:${modulation.id}`,
+    layer: "Key",
+    label: `${modulation.label} (${isSequential ? "sequential" : "monophonic"})`,
+    claim: isSequential
+      ? `A sequence carries the music from ${modulation.label.replace(" → ", " to ")}.`
+      : `A single line carries the music from ${modulation.label.replace(" → ", " to ")}.`,
+    pattern,
+    start: modulation.start,
+    end: modulation.end,
+    status: modulation.status,
+    support: 1,
+    restsOn: [modulation.id, ...alsoRestsOn],
+    reasons: [
+      {
+        condition: isSequential
+          ? techniqueConditions.sequential
+          : techniqueConditions.monophonic,
+        isMet: true,
+        noteIds: [],
+        via: modulation.id,
+      },
+    ],
+  };
+}
