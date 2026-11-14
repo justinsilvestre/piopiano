@@ -1,0 +1,334 @@
+/**
+ * Phrase pairs and periods. Two phrases make a pair where the second begins as the first ends. The cadences that end them decide what the pair is:
+ * a period where an unstable cadence is answered by a perfect authentic one, a pair that is not a period where the first is a perfect authentic cadence
+ * or the second a half cadence, and otherwise just a phrase pair. The two cadences are taken in one key, or in two keys a modulation joins.
+ * A period is heard as well as its antecedent and consequent, and as parallel, sequential or contrasting by how the two phrases begin.
+ */
+import { withLost } from "#state/harmonicAnalysis/engine/derived.ts";
+import type {
+  CadenceHypothesis,
+  Hypothesis,
+  PhraseHypothesis,
+} from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  DIFFERENT_IDEA,
+  isTransposed,
+  melodyFrom,
+  SAME_IDEA,
+  similarityOf,
+} from "#state/harmonicAnalysis/engine/melodicMatch.ts";
+import { areComparableInLength } from "#state/harmonicAnalysis/engine/phraseHypotheses.ts";
+import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
+import {
+  imperfectAuthenticCadence,
+  invertedImperfectAuthenticCadence,
+  leadingToneImperfectAuthenticCadence,
+  perfectAuthenticCadence,
+} from "#state/harmonicAnalysis/patterns/cadence.ts";
+import { keyId } from "#state/harmonicAnalysis/patterns/key.ts";
+import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
+import {
+  antecedent,
+  consequent,
+  contrastingPeriod,
+  type PhraseEnding,
+  parallelPeriod,
+  period,
+  periodPatterns,
+  phrasePair,
+  phrasePairNotPeriod,
+  phrasePairOf,
+  sequentialPeriod,
+} from "#state/harmonicAnalysis/patterns/period.ts";
+
+export const phrasePairConditions = {
+  follows: "The second phrase begins where the first ends.",
+  cadences: (first: string, second: string) =>
+    `The first phrase ends with ${first}, the second with ${second}.`,
+  openings: "The two phrases' openings compare as the kind of period says.",
+} as const;
+
+/** The patterns of hypotheses made here, as against the phrase patterns heard elsewhere. */
+const OWN_PATTERNS: readonly Pattern[] = [
+  phrasePair,
+  period,
+  phrasePairNotPeriod,
+  antecedent,
+  consequent,
+  parallelPeriod,
+  sequentialPeriod,
+  contrastingPeriod,
+];
+
+/** How specific each reading of a pair is, so that the most specific reading its cadences allow is kept. */
+const SPECIFICITY = [period, phrasePairNotPeriod, phrasePair];
+
+export function derivedPhrasePairs(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+): readonly PhraseHypothesis[] {
+  const all = [...hypotheses.values()];
+  const phrases = phrasesIn(all);
+  const startingAt = new Map<number, PhraseHypothesis[]>();
+  for (const each of phrases)
+    startingAt.set(each.start, [...(startingAt.get(each.start) ?? []), each]);
+  const isJoined = joinedKeys(all);
+  const found = new Map<string, PhraseHypothesis>();
+  for (const first of phrases) {
+    if (first.end === undefined) continue;
+    for (const second of startingAt.get(first.end) ?? [])
+      if (areComparableInLength(heard, [first, second]))
+        for (const each of pairHypotheses(heard, hypotheses, isJoined, [
+          first,
+          second,
+        ]))
+          found.set(each.id, each);
+  }
+  return withLost(
+    hypotheses,
+    found,
+    (each): each is PhraseHypothesis =>
+      each.kind === "Phrase" && OWN_PATTERNS.includes(each.pattern),
+  );
+}
+
+export function phrasesIn(
+  all: readonly Hypothesis[],
+): readonly PhraseHypothesis[] {
+  return all.flatMap((each) =>
+    each.kind === "Phrase" &&
+    each.status !== "Closed" &&
+    each.pattern.id === "phrase"
+      ? [each]
+      : [],
+  );
+}
+
+/** Whether two keys are the same, or a modulation leads from the first to the second. */
+function joinedKeys(all: readonly Hypothesis[]) {
+  const modulations = new Set(
+    all.flatMap((each) =>
+      each.kind === "Modulation" && each.status !== "Closed"
+        ? [`${keyId(each.from)}>${keyId(each.to)}`]
+        : [],
+    ),
+  );
+  return (first: CadenceHypothesis, second: CadenceHypothesis) =>
+    keyId(first.key) === keyId(second.key) ||
+    modulations.has(`${keyId(first.key)}>${keyId(second.key)}`);
+}
+
+/** The phrase ending a cadence gives, by its pattern. */
+export function endingOf(cadence: CadenceHypothesis): PhraseEnding {
+  if (cadence.pattern === perfectAuthenticCadence) return "PerfectAuthentic";
+  if (
+    [
+      imperfectAuthenticCadence,
+      invertedImperfectAuthenticCadence,
+      leadingToneImperfectAuthenticCadence,
+    ].includes(cadence.pattern)
+  )
+    return "ImperfectAuthentic";
+  return cadence.cadence === "Half" || cadence.cadence === "Phrygian"
+    ? "Half"
+    : "Other";
+}
+
+export function cadencesOf(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  phrase: PhraseHypothesis,
+): readonly CadenceHypothesis[] {
+  return phrase.cadenceIds.flatMap((id) => {
+    const cadence = hypotheses.get(id);
+    return cadence?.kind === "Cadence" ? [cadence] : [];
+  });
+}
+
+type Reading = Readonly<{
+  pattern: Pattern;
+  cadences: readonly CadenceHypothesis[];
+}>;
+
+function readingOf(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  isJoined: (first: CadenceHypothesis, second: CadenceHypothesis) => boolean,
+  [first, second]: readonly [PhraseHypothesis, PhraseHypothesis],
+): Reading {
+  const readings = cadencesOf(hypotheses, first).flatMap((one) =>
+    cadencesOf(hypotheses, second).flatMap((other) =>
+      isJoined(one, other)
+        ? [
+            {
+              pattern: phrasePairOf(endingOf(one), endingOf(other)),
+              cadences: [one, other],
+            },
+          ]
+        : [],
+    ),
+  );
+  for (const pattern of SPECIFICITY) {
+    const reading = readings.find((each) => each.pattern === pattern);
+    if (reading !== undefined) return reading;
+  }
+  return { pattern: phrasePair, cadences: [] };
+}
+
+function pairHypotheses(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  isJoined: (first: CadenceHypothesis, second: CadenceHypothesis) => boolean,
+  phrases: readonly [PhraseHypothesis, PhraseHypothesis],
+): readonly PhraseHypothesis[] {
+  const reading = readingOf(hypotheses, isJoined, phrases);
+  const pair = pairOf(reading, phrases);
+  if (reading.pattern !== period) return [pair];
+  const [first, second] = phrases;
+  const kind = periodKindOf(heard, hypotheses, phrases);
+  return [
+    pair,
+    partOf(
+      antecedent,
+      first,
+      pair,
+      "The first phrase of the period, ending unstably.",
+    ),
+    partOf(
+      consequent,
+      second,
+      pair,
+      "The second phrase of the period, answering with a perfect authentic cadence.",
+    ),
+    ...(kind === undefined ? [] : [kindOf(kind, pair)]),
+  ];
+}
+
+const NAMES = new Map(
+  periodPatterns.map((each) => [each, each.name.toLowerCase()] as const),
+);
+
+function pairOf(
+  reading: Reading,
+  [first, second]: readonly [PhraseHypothesis, PhraseHypothesis],
+): PhraseHypothesis {
+  const [one, other] = reading.cadences;
+  return {
+    kind: "Phrase",
+    id: `phrase-pair:${first.id}>${second.id}`,
+    layer: "Phrase",
+    label: reading.pattern.name,
+    claim: `Two phrases heard as a ${NAMES.get(reading.pattern) ?? "phrase pair"}.`,
+    pattern: reading.pattern,
+    start: first.start,
+    end: second.end,
+    status: second.status,
+    support: one === undefined ? 1 / 2 : 1,
+    restsOn: [first.id, second.id, ...reading.cadences.map((each) => each.id)],
+    reasons: [
+      { condition: phrasePairConditions.follows, isMet: true, noteIds: [] },
+      {
+        condition: phrasePairConditions.cadences(
+          one?.label ?? "a cadence",
+          other?.label ?? "a cadence",
+        ),
+        isMet: one !== undefined,
+        noteIds: [],
+      },
+    ],
+    cadenceIds: reading.cadences.map((each) => each.id),
+    goal: second.goal,
+  };
+}
+
+function partOf(
+  pattern: Pattern,
+  phrase: PhraseHypothesis,
+  pair: PhraseHypothesis,
+  claim: string,
+): PhraseHypothesis {
+  return {
+    ...pair,
+    id: `${pattern.id}:${pair.id}`,
+    label: pattern.name,
+    claim,
+    pattern,
+    start: phrase.start,
+    end: phrase.end,
+    status: phrase.status,
+    restsOn: [pair.id, phrase.id],
+  };
+}
+
+type PeriodKind = Readonly<{ pattern: Pattern; support: number }>;
+
+/**
+ * Parallel where the second phrase begins as the first did, sequential where it begins with the first's opening transposed over other harmony,
+ * and contrasting where it begins otherwise. Each phrase's opening is its first measure of melody.
+ */
+function periodKindOf(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  [first, second]: readonly [PhraseHypothesis, PhraseHypothesis],
+): PeriodKind | undefined {
+  const openingOf = (phrase: PhraseHypothesis) => {
+    const event = heard.events[phrase.start];
+    return event === undefined
+      ? []
+      : melodyFrom(heard, event.onset, event.measureLength);
+  };
+  const [one, other] = [openingOf(first), openingOf(second)];
+  const similarity = similarityOf(one, other);
+  if (similarity < DIFFERENT_IDEA)
+    return { pattern: contrastingPeriod, support: 1 - similarity };
+  if (similarity < SAME_IDEA) return undefined;
+  if (!isTransposed(one, other))
+    return { pattern: parallelPeriod, support: similarity };
+  return hasSameHarmony(hypotheses, first.start, second.start)
+    ? undefined
+    : { pattern: sequentialPeriod, support: similarity };
+}
+
+/** Whether a chord heard at one event is heard at the other too. */
+function hasSameHarmony(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  one: number,
+  other: number,
+): boolean {
+  const chordsAt = (event: number) =>
+    new Set(
+      [...hypotheses.values()].flatMap((each) =>
+        each.kind === "Chord" &&
+        each.status !== "Closed" &&
+        each.start === event
+          ? [each.label]
+          : [],
+      ),
+    );
+  const atOther = chordsAt(other);
+  return [...chordsAt(one)].some((each) => atOther.has(each));
+}
+
+function kindOf(kind: PeriodKind, pair: PhraseHypothesis): PhraseHypothesis {
+  return {
+    ...pair,
+    id: `${kind.pattern.id}:${pair.id}`,
+    label: kind.pattern.name,
+    claim: `The period's two phrases begin ${
+      kind.pattern === parallelPeriod
+        ? "alike"
+        : kind.pattern === sequentialPeriod
+          ? "alike, the second transposed over other harmony"
+          : "differently"
+    }.`,
+    pattern: kind.pattern,
+    support: kind.support,
+    restsOn: [pair.id],
+    reasons: [
+      {
+        condition: phrasePairConditions.openings,
+        isMet: true,
+        noteIds: [],
+        via: pair.id,
+      },
+    ],
+  };
+}

@@ -1,0 +1,61 @@
+/**
+ * Comparing stretches of melody, for telling repeated passages from new ones. The melody is the highest note struck at each event,
+ * and two stretches match as far as their successive intervals and the time between their notes agree, wherever each begins in pitch.
+ */
+import { struckAt } from "#state/harmonicAnalysis/engine/chordJudge.ts";
+import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
+
+/** A note of the melody: its pitch, and when it begins relative to the stretch it belongs to. */
+export type MelodyNote = Readonly<{ midi: number; at: number }>;
+
+/** How far two stretches must match to count as the same idea, exact or transposed: all but one of their comparisons. */
+export const SAME_IDEA = 5 / 6;
+
+/** How little two stretches may match and still count as different ideas. */
+export const DIFFERENT_IDEA = 1 / 2;
+
+/** The highest note struck at each event from the given time, for the given length of time, in whole notes. */
+export function melodyFrom(
+  heard: Heard,
+  from: number,
+  length: number,
+): readonly MelodyNote[] {
+  return heard.events.flatMap((event) => {
+    if (event.onset < from || event.onset >= from + length) return [];
+    const highest = Math.max(
+      ...struckAt(heard, event.index).map((note) => note.midi),
+    );
+    return Number.isFinite(highest)
+      ? [{ midi: highest, at: event.onset - from }]
+      : [];
+  });
+}
+
+/**
+ * The share of the two stretches' successive intervals and onsets that agree, from 0 to 1, comparing them note by note from the start.
+ * A stretch with notes the other lacks matches less, and stretches of fewer than two notes cannot be compared.
+ */
+export function similarityOf(
+  first: readonly MelodyNote[],
+  second: readonly MelodyNote[],
+): number {
+  const longest = Math.max(first.length, second.length);
+  if (Math.min(first.length, second.length) < 2) return 0;
+  let agreeing = 0;
+  for (let index = 1; index < Math.min(first.length, second.length); index++) {
+    const [one, other] = [first[index], second[index]];
+    const [oneBefore, otherBefore] = [first[index - 1], second[index - 1]];
+    if (!one || !other || !oneBefore || !otherBefore) continue;
+    if (one.midi - oneBefore.midi === other.midi - otherBefore.midi) agreeing++;
+    if (one.at === other.at) agreeing++;
+  }
+  return agreeing / (2 * (longest - 1));
+}
+
+/** Whether the second stretch begins on another pitch than the first. */
+export function isTransposed(
+  first: readonly MelodyNote[],
+  second: readonly MelodyNote[],
+): boolean {
+  return (first[0]?.midi ?? 0) !== (second[0]?.midi ?? 0);
+}

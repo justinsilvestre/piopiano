@@ -1,0 +1,173 @@
+import { describe, expect, it } from "vitest";
+import {
+  chords,
+  labelsOf,
+} from "#state/harmonicAnalysis/engine/chordsForTest.ts";
+import type { TestEvent } from "#state/harmonicAnalysis/observations/passageForTest.ts";
+
+const I = ["C3", "E4", "G4", "C5"];
+const ii6 = ["F3", "F4", "A4", "D5"];
+const V = ["G2", "D4", "G4", "B4"];
+const V7 = ["G2", "F4", "G4", "B4"];
+const vi = ["A2", "E4", "A4", "C5"];
+const ii = ["D3", "F4", "A4", "D5"];
+const IV = ["F3", "F4", "A4", "C5"];
+
+/** Four measures of half-note chords, opening I–ii⁶–V–I and ending on V. */
+const antecedent = [I, ii6, V, I, vi, ii, V, V];
+/** Four measures with the same opening, ending V⁷–I. */
+const consequent = [I, ii6, V, I, ii6, V7, I, I];
+
+describe("phrases heard by the engine", () => {
+  it("hears a phrase ending with a half cadence", () => {
+    expect(labelsOf(chords(...antecedent, I), "Phrase")).toContain("Phrase");
+  });
+
+  it("hears a half cadence answered by a perfect authentic one as a period", () => {
+    expect(labelsOf(chords(...antecedent, ...consequent), "Phrase")).toContain(
+      "Period",
+    );
+  });
+
+  it("hears the period's first phrase as its antecedent", () => {
+    expect(labelsOf(chords(...antecedent, ...consequent), "Phrase")).toContain(
+      "Antecedent",
+    );
+  });
+
+  it("hears the period's second phrase as its consequent", () => {
+    expect(labelsOf(chords(...antecedent, ...consequent), "Phrase")).toContain(
+      "Consequent",
+    );
+  });
+
+  it("hears a period whose phrases begin alike as a parallel period", () => {
+    expect(labelsOf(chords(...antecedent, ...consequent), "Phrase")).toContain(
+      "Parallel period",
+    );
+  });
+
+  it("hears a period whose phrases begin differently as a contrasting period", () => {
+    const quarters = (at: number, voicings: readonly (readonly string[])[]) =>
+      voicings.map(([bass = "C3", ...upper], index) =>
+        block(at + index / 4, 0.25, bass, ...upper),
+      );
+    const events = [
+      ...chords(...antecedent),
+      ...quarters(4, [
+        vi,
+        ["A2", "E4", "A4", "E5"],
+        IV,
+        ["F3", "F4", "A4", "A5"],
+      ]),
+      ...chords(ii, V, ii6, V7, I, I).map((each) => ({
+        ...each,
+        at: each.at + 5,
+      })),
+    ];
+    expect(labelsOf(events, "Phrase")).toContain("Contrasting period");
+  });
+
+  it("hears a period whose second phrase begins transposed over other harmony as a sequential period", () => {
+    const transposed = [ii, ["C3", "G4", "C5", "E5"], V, I, ii6, V7, I, I];
+    expect(labelsOf(chords(...antecedent, ...transposed), "Phrase")).toContain(
+      "Sequential period",
+    );
+  });
+
+  it("hears two pairs whose second ends more strongly as a double period", () => {
+    const events = chords(
+      ...antecedent,
+      ...antecedent,
+      ...antecedent,
+      ...consequent,
+    );
+    expect(labelsOf(events, "Phrase")).toContain("Double period");
+  });
+
+  it("hears two half cadences answered by a perfect authentic one as a three-phrase period", () => {
+    const events = chords(...antecedent, ...antecedent, ...consequent);
+    expect(labelsOf(events, "Phrase")).toContain("Three-phrase period");
+  });
+
+  it("hears three phrases beginning alike whose last cadence is weakest as a phrase group", () => {
+    const events = chords(...consequent, ...consequent, ...antecedent, I);
+    expect(labelsOf(events, "Phrase")).toContain("Phrase group");
+  });
+
+  it("hears two phrases ending with perfect authentic cadences as a pair that is not a period", () => {
+    expect(labelsOf(chords(...consequent, ...consequent), "Phrase")).toContain(
+      "Phrase pair that is not a period",
+    );
+  });
+});
+
+function block(
+  at: number,
+  length: number,
+  bass: string,
+  ...upper: string[]
+): TestEvent {
+  return {
+    at,
+    notes: [
+      { name: bass, length, hand: "LeftHand" },
+      ...upper.map((name) => ({ name, length })),
+    ],
+  };
+}
+
+/** A one-measure idea on I, repeated on V, then a busier measure and a cadence. */
+const sentence: readonly TestEvent[] = [
+  block(0, 0.5, "C3", "E4", "G4", "E5"),
+  block(0.5, 0.5, "C3", "E4", "C5", "G5"),
+  block(1, 0.5, "G2", "D4", "G4", "D5"),
+  block(1.5, 0.5, "G2", "D4", "B4", "F5"),
+  block(2, 0.25, "F3", "F4", "A4", "C5"),
+  block(2.25, 0.25, "F3", "F4", "A4", "D5"),
+  block(2.5, 0.25, "F3", "F4", "A4", "C5"),
+  block(2.75, 0.25, "F3", "F4", "A4", "D5"),
+  block(3, 0.5, "G2", "D4", "G4", "B4"),
+  block(3.5, 0.5, "C3", "E4", "G4", "C5"),
+];
+
+describe("phrase layouts heard by the engine", () => {
+  it("hears an idea repeated at once, then a busier passage to the cadence, as a sentence", () => {
+    expect(labelsOf(sentence, "Phrase")).toContain("Sentence");
+  });
+
+  it("hears the sentence's opening idea as its basic idea", () => {
+    expect(labelsOf(sentence, "Phrase")).toContain("Basic idea");
+  });
+
+  it("hears the idea and its repetition as the presentation", () => {
+    expect(labelsOf(sentence, "Phrase")).toContain("Presentation");
+  });
+
+  it("hears the rest of the sentence as its continuation", () => {
+    expect(labelsOf(sentence, "Phrase")).toContain("Continuation");
+  });
+
+  it("hears a half-measure unit repeated in the continuation as fragmentation", () => {
+    expect(labelsOf(sentence, "Phrase")).toContain("Fragmentation");
+  });
+
+  it("hears an idea followed by a different one, then a busier passage, as a sentence-like phrase", () => {
+    const events: readonly TestEvent[] = [
+      ...chords(I, ii6, V, I),
+      block(2, 1, "A2", "E4", "A4", "E5"),
+      block(3, 1, "D3", "F4", "A4", "A5"),
+      ...[IV, ii6, IV, ii6].map(([bass = "C3", ...upper], index) =>
+        block(4 + index / 4, 0.25, bass, ...upper),
+      ),
+      block(5, 0.5, "G2", "F4", "G4", "B4"),
+      block(5.5, 0.5, "C3", "E4", "G4", "C5"),
+    ];
+    expect(labelsOf(events, "Phrase")).toContain("Sentence-like phrase");
+  });
+
+  it("hears a cadence's goal beginning as the phrase began as a phrase overlap", () => {
+    const events = chords(I, ii6, V, I, ii6, V7, I, I);
+    expect(labelsOf(events, "Phrase")).toContain("Phrase overlap");
+  });
+});

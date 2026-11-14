@@ -35,6 +35,10 @@ import { derivedModulations } from "#state/harmonicAnalysis/engine/modulationHyp
 import { derivedModulationTechniques } from "#state/harmonicAnalysis/engine/modulationTechniqueHypotheses.ts";
 import { derivedNumerals } from "#state/harmonicAnalysis/engine/numeralHypotheses.ts";
 import { derivedPassingChords } from "#state/harmonicAnalysis/engine/passingChordHypotheses.ts";
+import { derivedPhraseGroups } from "#state/harmonicAnalysis/engine/phraseGroupHypotheses.ts";
+import { derivedPhrases } from "#state/harmonicAnalysis/engine/phraseHypotheses.ts";
+import { derivedPhraseLayouts } from "#state/harmonicAnalysis/engine/phraseLayoutHypotheses.ts";
+import { derivedPhrasePairs } from "#state/harmonicAnalysis/engine/phrasePairHypotheses.ts";
 import { derivedProgressions } from "#state/harmonicAnalysis/engine/progressionHypotheses.ts";
 import { derivedSequences } from "#state/harmonicAnalysis/engine/sequenceHypotheses.ts";
 import { derivedSuccessions } from "#state/harmonicAnalysis/engine/successionHypotheses.ts";
@@ -136,5 +140,13 @@ export function revised(
     found.set(hypothesis.id, hypothesis);
   for (const hypothesis of derivedModulationTechniques(heard, found))
     found.set(hypothesis.id, hypothesis);
+  for (const derive of [
+    derivedPhrases,
+    derivedPhrasePairs,
+    derivedPhraseLayouts,
+    derivedPhraseGroups,
+  ])
+    for (const hypothesis of derive(heard, found))
+      found.set(hypothesis.id, hypothesis);
   return found;
 }

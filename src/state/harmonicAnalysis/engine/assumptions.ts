@@ -15,9 +15,23 @@ export type Assumptions = Readonly<{
    * A bass held over from before may lie outside the chord, as a pedal point does.
    */
   isBassAChordMember: boolean;
+  /**
+   * The fewest measures a phrase spans. Both books define a phrase by its cadence alone; Kostka adds that a part of a phrase
+   * too short to be relatively independent is a subphrase, without saying how short, and Burstein's phrases are typically four or eight measures.
+   * Without a limit every V would end a phrase as a half cadence.
+   */
+  fewestMeasuresInAPhrase: number;
+  /**
+   * How many times as long as another a phrase may be and still be heard in a pair or group with it.
+   * Burstein finds the two phrases of a pair typically the same length, one of them, usually the second, longer where it is expanded,
+   * and Kostka finds cadences often coming every four measures. Without a limit, phrases of any lengths would be grouped in every combination.
+   */
+  longestPhraseRatioInAGroup: number;
 }>;
 
 export const assumptions: Assumptions = {
   leapsDecorateOnlyWhereChordsBegin: true,
   isBassAChordMember: true,
+  fewestMeasuresInAPhrase: 2,
+  longestPhraseRatioInAGroup: 1.5,
 };

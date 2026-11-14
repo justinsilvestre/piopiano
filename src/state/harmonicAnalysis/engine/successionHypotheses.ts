@@ -1,6 +1,6 @@
 /**
- * Patterns of one chord following another, span to span. A deceptive progression opens where a dominant of the key is followed by a chord
- * of another function than tonic or dominant; a mediant relationship where two chords whose roots are a third apart follow one another,
+ * Patterns of one chord following another, span to span. A deceptive progression opens where a dominant of a key the analysis holds
+ * through both chords is followed by a chord other than the tonic triad and not by more dominant harmony; a mediant relationship where two chords whose roots are a third apart follow one another,
  * and a mediant chain where the same chromatic mediant relationship follows again. A dominant with a substituted sixth is heard
  * where a iii⁶ in major, or III⁺⁶ in minor, over the fifth degree goes to I. Each closes once the chords it rests on no longer allow it.
  */
@@ -78,11 +78,23 @@ function numeralSuccessions(
     numerals,
     (each) => `${keyId(each.key)}@${each.start}`,
   );
+  const keys = [...hypotheses.values()].flatMap((each) =>
+    each.kind === "Key" && each.status !== "Closed" ? [each] : [],
+  );
+  const isHeld = (first: NumeralHypothesis, second: NumeralHypothesis) =>
+    keys.some(
+      (key) =>
+        keyId(key.key) === keyId(first.key) &&
+        key.start <= first.start &&
+        (key.end === undefined || key.end > second.start),
+    );
   return numerals.flatMap((first) => {
     if (first.end === undefined) return [];
     const next = startingAt.get(`${keyId(first.key)}@${first.end}`) ?? [];
     return next.flatMap((second) => [
-      ...(isDeceptive(first, second) ? [deceptive(first, second)] : []),
+      ...(isDeceptive(first, second) && isHeld(first, second)
+        ? [deceptive(first, second)]
+        : []),
       ...(isSubstitutedSixth(hypotheses, first, second)
         ? [substitutedSixth(first, second)]
         : []),

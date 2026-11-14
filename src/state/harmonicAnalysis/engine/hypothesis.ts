@@ -120,6 +120,8 @@ export type PhraseHypothesis = Base &
     kind: "Phrase";
     /** The cadence or cadences that end the phrase or phrases, in order. */
     cadenceIds: readonly string[];
+    /** The event where the goal of the last cadence begins. */
+    goal: number;
   }>;
 
 export type Hypothesis =
