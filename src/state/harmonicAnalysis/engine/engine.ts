@@ -1,38 +1,88 @@
 /**
- * The analysis engine. At each event it adds the ways the event can be heard to the chart of span options,
- * then works out which hypotheses some consistent interpretation of everything so far still holds, and how much of its pattern's definition each meets.
- * It does not rank interpretations; whether and how to rank them is still to be designed.
+ * The analysis engine. At each event it brings every hypothesis up to date with the notes just heard,
+ * opens the hypotheses that the notes and the hypotheses just opened or changed point to,
+ * and records what changed. Hypotheses that end or close are kept, as statements about the music before.
+ * It does not rank competing hypotheses; whether and how to rank them is still to be designed.
  */
+
+import { derivedCadences } from "#state/harmonicAnalysis/engine/cadenceHypotheses.ts";
 import {
-  emptyChart,
-  extendChart,
-} from "#state/harmonicAnalysis/engine/chart.ts";
+  type Change,
+  changesBetween,
+} from "#state/harmonicAnalysis/engine/changes.ts";
+import { judgeEvent } from "#state/harmonicAnalysis/engine/chordJudge.ts";
+import { openedChords } from "#state/harmonicAnalysis/engine/chordOpening.ts";
 import {
-  type Hypothesis,
-  hypothesesOf,
-} from "#state/harmonicAnalysis/engine/hypotheses.ts";
-import { livenessAt } from "#state/harmonicAnalysis/engine/liveness.ts";
+  openedEmbellishments,
+  settled,
+  type Toleration,
+} from "#state/harmonicAnalysis/engine/embellishmentHypotheses.ts";
+import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  openedKeys,
+  updatedKey,
+} from "#state/harmonicAnalysis/engine/keyHypotheses.ts";
+import { derivedNumerals } from "#state/harmonicAnalysis/engine/numeralHypotheses.ts";
 import {
   type Heard,
   heardUpTo,
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
 
-/** What the engine holds after an event: the hypotheses some consistent interpretation still holds, by id. */
+/** What the engine holds after an event: every hypothesis so far, by id, and what the event changed. */
 export type Snapshot = Readonly<{
   heard: Heard;
   hypotheses: ReadonlyMap<string, Hypothesis>;
+  changes: readonly Change[];
 }>;
 
 /** The engine's snapshot after each event of the passage, in order. */
 export function analyse(observations: Observations): readonly Snapshot[] {
-  const chart = emptyChart();
+  let hypotheses: ReadonlyMap<string, Hypothesis> = new Map();
   return observations.events.map((_, eventIndex) => {
     const heard = heardUpTo(observations, eventIndex);
-    extendChart(chart, heard);
-    return {
-      heard,
-      hypotheses: hypothesesOf(chart, livenessAt(chart, eventIndex), heard),
-    };
+    const next = revised(heard, hypotheses);
+    const changes = changesBetween(hypotheses, next, eventIndex);
+    hypotheses = next;
+    return { heard, hypotheses: next, changes };
   });
+}
+
+/** The hypotheses after the latest event heard, from those before it. */
+export function revised(
+  heard: Heard,
+  before: ReadonlyMap<string, Hypothesis>,
+): ReadonlyMap<string, Hypothesis> {
+  const found = new Map(before);
+  const tolerations: Toleration[] = [];
+  const tolerate = (chordId: string, pending: Toleration["pending"][]) =>
+    tolerations.push(...pending.map((each) => ({ pending: each, chordId })));
+  for (const hypothesis of before.values())
+    if (hypothesis.kind === "Chord") {
+      const judged = judgeEvent(heard, hypothesis, heard.eventIndex);
+      found.set(hypothesis.id, judged.hypothesis);
+      tolerate(hypothesis.id, [...judged.tolerated]);
+    } else if (hypothesis.kind === "Embellishment")
+      found.set(hypothesis.id, settled(heard, hypothesis));
+    else if (hypothesis.kind === "Key")
+      found.set(hypothesis.id, updatedKey(heard, hypothesis));
+  const chords = openedChords(heard, found);
+  for (const { hypothesis, tolerated } of chords) {
+    found.set(hypothesis.id, hypothesis);
+    tolerate(hypothesis.id, [...tolerated]);
+  }
+  const opened = [
+    ...openedEmbellishments(heard, tolerations, found),
+    ...openedKeys(
+      heard,
+      chords.map((each) => each.hypothesis),
+      found,
+    ),
+  ];
+  for (const hypothesis of opened) found.set(hypothesis.id, hypothesis);
+  for (const hypothesis of derivedNumerals(found))
+    found.set(hypothesis.id, hypothesis);
+  for (const hypothesis of derivedCadences(heard, found))
+    found.set(hypothesis.id, hypothesis);
+  return found;
 }

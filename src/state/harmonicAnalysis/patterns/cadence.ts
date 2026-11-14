@@ -54,6 +54,15 @@ export const phrase: Pattern = {
   presupposes: [],
 };
 
+/** The conditions of a cadence's definition, as the analysis checks them. */
+export const cadenceConditions = {
+  authenticChords:
+    "A tonic triad follows some form of V or vii° in the same key.",
+  halfChord: "The music arrives at V.",
+  phraseGoal:
+    "It is the harmonic goal of a phrase, which the analysis cannot tell yet.",
+} as const;
+
 /** Whether moving from one chord to the next in the same key reaches an authentic cadence's goal: V or vii° to I. */
 export function isAuthenticArrival(
   approach: Numeral | undefined,

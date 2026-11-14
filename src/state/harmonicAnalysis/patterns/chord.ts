@@ -72,6 +72,13 @@ const seventhChord = (
   presupposes: [],
 });
 
+/** The conditions of a chord's definition that the notes in its span must meet, as the analysis checks them. */
+export const chordConditions = {
+  member: "Its members sound within its span.",
+  decorated:
+    "Every other note within its span decorates it, as a passing or neighbor tone.",
+} as const;
+
 export const chordEntries: readonly ChordEntry[] = [
   triad(
     "Major",

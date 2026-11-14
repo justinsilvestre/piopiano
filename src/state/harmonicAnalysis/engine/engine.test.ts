@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
-  analyse,
-  type Snapshot,
-} from "#state/harmonicAnalysis/engine/engine.ts";
-import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
-import {
-  stepsOf,
-  type TestEvent,
-} from "#state/harmonicAnalysis/observations/passageForTest.ts";
+  changesAt,
+  hypothesisAt,
+  snapshotsOf,
+  summaryOf,
+} from "#state/harmonicAnalysis/engine/engineForTest.ts";
+import { competitorsOf } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import type { TestEvent } from "#state/harmonicAnalysis/observations/passageForTest.ts";
 
 /** C D E F G in quarter notes over a C held in the bass. The D is note 2: the C above and the bass are notes 0 and 1. */
 const scaleOverC: readonly TestEvent[] = ["C5", "D5", "E5", "F5", "G5"].map(
@@ -44,83 +43,116 @@ const toTheDominant: readonly TestEvent[] = [
   })),
 }));
 
-const snapshotsOf = (events: readonly TestEvent[]) =>
-  analyse(observe(stepsOf(events)));
+/** C and E over C, then a D left by leap after the bass has left the chord. */
+const lateLeap: readonly TestEvent[] = [
+  {
+    at: 0,
+    notes: [
+      { name: "C5", length: 0.25 },
+      { name: "C3", length: 0.75, hand: "LeftHand" },
+    ],
+  },
+  { at: 0.25, notes: [{ name: "E5", length: 0.25 }] },
+  { at: 0.5, notes: [{ name: "D5", length: 0.25 }] },
+  { at: 0.75, notes: [{ name: "F#2", length: 0.25, hand: "LeftHand" }] },
+  { at: 1, notes: [{ name: "A5", length: 0.25 }] },
+];
 
 // Each analysis takes a moment, so the tests share one run of each passage.
 const scale = snapshotsOf(scaleOverC);
 const phrase = snapshotsOf(toTheDominant);
-
-const hypothesisAt = (
-  snapshots: readonly Snapshot[],
-  eventIndex: number,
-  id: string,
-) => snapshots[eventIndex]?.hypotheses.get(id);
-
-/** Each snapshot's hypotheses with their spans and support, to compare runs. */
-const summary = (snapshot: Snapshot | undefined) =>
-  [...(snapshot?.hypotheses.values() ?? [])]
-    .map(({ id, start, end, support }) => `${id}@${start}-${end}:${support}`)
-    .sort();
+const leap = snapshotsOf(lateLeap);
 
 describe("analyse", () => {
   describe("on a scale rising over a held C", () => {
-    it("gives the D two thirds of a passing tone's support while it waits for the next note", () => {
-      expect(hypothesisAt(scale, 1, "melody:2:Passing")?.support).toBeCloseTo(
-        2 / 3,
-      );
+    it("opens no chord from the C and the D alone", () => {
+      expect(
+        [...(scale[1]?.hypotheses.values() ?? [])].filter(
+          (hypothesis) => hypothesis.kind === "Chord",
+        ),
+      ).toEqual([]);
     });
 
-    it("gives the D full support as a passing tone once the E arrives", () => {
+    it("opens a C-major chord reaching back to the start once the E is heard", () => {
+      expect(hypothesisAt(scale, 2, "chord:0:C")?.start).toBe(0);
+    });
+
+    it("hears the D as a passing tone once the E is heard", () => {
       expect(hypothesisAt(scale, 2, "melody:2:Passing")?.support).toBe(1);
     });
 
-    it("rules out the D as a neighbor tone once the E arrives", () => {
-      expect(hypothesisAt(scale, 2, "melody:2:Neighbor")).toBeUndefined();
+    it("rules out the D as a neighbor tone once the E is heard", () => {
+      expect(hypothesisAt(scale, 2, "melody:2:Neighbor")?.status).toBe(
+        "Closed",
+      );
     });
 
-    it("gives a C-major harmony full support once all its notes have sounded", () => {
-      expect(hypothesisAt(scale, 4, "harmony:0:C")?.support).toBe(1);
+    it("gives the C-major chord full support once the G is heard", () => {
+      expect(changesAt(scale, 4, "chord:0:C")).toEqual(["Strengthened"]);
     });
 
-    it("keeps one C-major harmony over the whole run possible", () => {
-      expect(hypothesisAt(scale, 4, "harmony:0:C")?.end).toBeUndefined();
+    it("lists the A-minor chord among the C-major chord's competitors", () => {
+      const hypotheses = scale[4]?.hypotheses ?? new Map();
+      const cMajor = hypotheses.get("chord:0:C");
+      expect(
+        cMajor === undefined
+          ? []
+          : competitorsOf(hypotheses, cMajor).map((each) => each.id),
+      ).toContain("chord:0:Am");
     });
 
-    it("ends a C-minor harmony by the F at the latest, since D, E, and F cannot all be passing tones over it", () => {
-      expect(hypothesisAt(scale, 4, "harmony:0:Cm")?.end).toBe(0.75);
+    it("keeps the C-major chord open through the F", () => {
+      expect(hypothesisAt(scale, 4, "chord:0:C")?.status).toBe("Open");
     });
   });
 
   describe("on a phrase that turns to G major", () => {
-    it("gives C major full support before the F♯", () => {
-      expect(hypothesisAt(phrase, 3, "key:0:C")?.support).toBe(1);
+    it("bounds the C-major chord where the F-major chord begins", () => {
+      expect(hypothesisAt(phrase, 3, "chord:0:C")?.end).toBe(3);
     });
 
-    it("gives C major less support once the F♯ is heard", () => {
-      expect(hypothesisAt(phrase, 4, "key:0:C")?.support).toBeLessThan(1);
+    it("weakens C major at the F♯", () => {
+      expect(changesAt(phrase, 4, "key:0:C")).toEqual(["Weakened"]);
     });
 
-    it("gives G major from the F♯ full support by the end", () => {
-      expect(hypothesisAt(phrase, 10, "key:4:G")?.support).toBe(1);
+    it("opens G major at the F♯ as a change of key", () => {
+      expect(hypothesisAt(phrase, 4, "key:4:G")?.pattern.id).toBe("modulation");
     });
 
-    it("gives an authentic cadence in G major its chords' share of support, its place as a phrase's goal not yet known", () => {
+    it("hears the D-major chord at the F♯ as V of V in C major", () => {
+      expect(hypothesisAt(phrase, 4, "numeral:chord:4:D:C")?.label).toBe(
+        "C: V⁶/V",
+      );
+    });
+
+    it("hears a perfect authentic cadence in G major at the end", () => {
       expect(
-        hypothesisAt(phrase, 10, "cadence:6:Authentic:G")?.support,
+        hypothesisAt(phrase, 10, "cadence:numeral:chord:10:G:G:Authentic")
+          ?.pattern.id,
+      ).toBe("perfect-authentic-cadence");
+    });
+
+    it("gives the cadence its chords' share of support, its place as a phrase's goal not yet known", () => {
+      expect(
+        hypothesisAt(phrase, 10, "cadence:numeral:chord:10:G:G:Authentic")
+          ?.support,
       ).toBeCloseTo(2 / 3);
     });
   });
 
+  describe("on a decoration left by leap after its chord has ended", () => {
+    it("moves the chord's end back to the decoration", () => {
+      expect(changesAt(leap, 4, "chord:0:C")).toEqual(["Resegmented"]);
+    });
+  });
+
   it("does not read ahead: cutting the passage short leaves every earlier snapshot as it was", () => {
-    const whole = phrase;
-    const changed = whole.flatMap((snapshot, cut) =>
-      JSON.stringify(
-        summary(snapshotsOf(toTheDominant.slice(0, cut + 1)).at(-1)),
-      ) === JSON.stringify(summary(snapshot))
+    const changed = phrase.flatMap((snapshot, cut) =>
+      summaryOf(snapshotsOf(toTheDominant.slice(0, cut + 1)).at(-1)) ===
+      summaryOf(snapshot)
         ? []
         : [cut],
     );
     expect(changed).toEqual([]);
-  }, 60_000);
+  });
 });

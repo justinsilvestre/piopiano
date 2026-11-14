@@ -50,6 +50,14 @@ export const secondaryLeadingToneChord: Pattern = {
   presupposes: ["diatonic-chord"],
 };
 
+/** The conditions of a Roman numeral's definition, as the analysis checks them. */
+export const numeralConditions = {
+  diatonic:
+    "The chord's notes belong to the key's scale, and the scale degree of its root gives the numeral.",
+  applied:
+    "The chord is the dominant or leading-tone chord of a major or minor triad of the key other than the tonic.",
+} as const;
+
 export type Numeral = Readonly<{
   kind: "Diatonic" | "Applied";
   /** The scale degree of the chord's root, from 1. For an applied chord, the degree of the chord it leads to. */
@@ -95,6 +103,29 @@ export function isDominantOfKey(numeral: Numeral): boolean {
 
 export function isTonic(numeral: Numeral): boolean {
   return numeral.kind === "Diatonic" && numeral.degree === 1;
+}
+
+/**
+ * Whether the chord could be the key's tonic triad or its dominant: V or V⁷, or vii° with or without its seventh.
+ * Kostka groups vii° with V as dominant harmony, as in the definition of the authentic cadence.
+ */
+export function isTonicOrDominant(chord: Chord, key: Key): boolean {
+  const numeral = numeralOf(chord, key, 0);
+  if (numeral?.kind !== "Diatonic") return false;
+  switch (numeral.degree) {
+    case 1:
+      return chord.quality === key.mode;
+    case 5:
+      return ["Major", "DominantSeventh"].includes(chord.quality);
+    case 7:
+      return [
+        "Diminished",
+        "HalfDiminishedSeventh",
+        "DiminishedSeventh",
+      ].includes(chord.quality);
+    default:
+      return false;
+  }
 }
 
 /** The diatonic triad an applied chord leads to: a fifth below a dominant-type chord, a half step above a leading-tone chord. */

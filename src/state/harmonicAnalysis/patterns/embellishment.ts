@@ -38,6 +38,13 @@ export const neighborTone: Pattern = {
  */
 export const OPEN_EMBELLISHMENT_FIT = 2 / 3;
 
+/** The conditions of a passing or neighbor tone's definition, as the analysis checks them. */
+export const embellishmentConditions = {
+  approached: "It lies outside the chord and is approached by step.",
+  passingLeft: "It is left by step in the same direction.",
+  neighborLeft: "It returns by step to the note it left.",
+} as const;
+
 /** How a note moves between the notes around it in its line: the shape a passing or neighbor tone has, whatever the chords. */
 export type EmbellishmentShape = Readonly<{
   kind: "Passing" | "Neighbor";

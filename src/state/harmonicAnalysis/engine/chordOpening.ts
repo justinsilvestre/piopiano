@@ -1,0 +1,216 @@
+/**
+ * Opening chord hypotheses. A note that no open chord has as a member opens the chords it shares two members with among the notes around it.
+ * Any other chord opens only from notes that are not all notes of one major or minor triad, which would point to that triad instead,
+ * and a seventh chord needs three members, its seventh among them.
+ * The span reaches back to the earliest of those notes that no chord has as a member, as far as the notes since then let the chord hold.
+ */
+import {
+  type Judgement,
+  judgeEvent,
+  struckAt,
+} from "#state/harmonicAnalysis/engine/chordJudge.ts";
+import {
+  type ChordHypothesis,
+  covers,
+  type Hypothesis,
+} from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  type Heard,
+  previousInLine,
+  soundingAt,
+} from "#state/harmonicAnalysis/observations/heard.ts";
+import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
+import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
+import {
+  type Chord,
+  chordConditions,
+  chordId,
+  chordsContaining,
+  entryOf,
+  memberIndexOf,
+  pitchClassesOf,
+  spelledMembers,
+  symbolOf,
+  wordsFor,
+} from "#state/harmonicAnalysis/patterns/chord.ts";
+
+/** The chords that open at the latest event, each as judged through the notes of its span so far. */
+export function openedChords(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+): readonly Judgement[] {
+  const chords = [...hypotheses.values()].filter(
+    (each) => each.kind === "Chord",
+  );
+  const open = chords.filter((each) => each.status === "Open");
+  const isAbsorbed = (note: ObservedNote) =>
+    open.some((each) => pitchClassesOf(each.chord).includes(note.pitchClass));
+  const triggers = struckAt(heard, heard.eventIndex).filter(
+    (note) => !isAbsorbed(note),
+  );
+  for (const around of stretchesAround(heard, chords, open.length === 0)) {
+    const found = new Map<string, Judgement>();
+    for (const trigger of triggers)
+      for (const judged of chordsFrom(heard, trigger, around, chords))
+        if (!hypotheses.has(judged.hypothesis.id))
+          found.set(judged.hypothesis.id, judged);
+    if (found.size > 0) return [...found.values()];
+  }
+  return [];
+}
+
+function chordsFrom(
+  heard: Heard,
+  trigger: ObservedNote,
+  around: readonly ObservedNote[],
+  chords: readonly ChordHypothesis[],
+): readonly Judgement[] {
+  const isClaimed = (note: ObservedNote) =>
+    chords.some(
+      (each) =>
+        covers(each, note.eventIndex) &&
+        pitchClassesOf(each.chord).includes(note.pitchClass),
+    );
+  const isOpen = (chord: Chord) =>
+    chords.some(
+      (each) =>
+        each.status === "Open" && chordId(each.chord) === chordId(chord),
+    );
+  return chordsContaining(trigger.spelling).flatMap((chord) => {
+    const notes = membersAmong(chord, [trigger, ...around]);
+    if (isOpen(chord) || !isEnough(chord, notes)) return [];
+    const start = Math.min(
+      ...notes
+        .filter((note) => !isClaimed(note))
+        .map((note) => note.eventIndex),
+    );
+    return heldFrom(heard, chord, notes, start) ?? [];
+  });
+}
+
+/**
+ * The notes a struck note can open chords with, from the closest at hand to the widest: those sounding,
+ * then also those just before the struck notes in their lines, then, while no chord is open, every note since the last chord ended.
+ * The engine looks no further than the first that opens a chord.
+ */
+function stretchesAround(
+  heard: Heard,
+  chords: readonly ChordHypothesis[],
+  isNoChordOpen: boolean,
+): readonly (readonly ObservedNote[])[] {
+  const latest = heard.eventIndex;
+  const sounding = soundingAt(heard, latest);
+  const before = struckAt(heard, latest).flatMap(
+    (note) => previousInLine(heard, note) ?? [],
+  );
+  const since = Math.max(0, ...chords.map((each) => each.end ?? 0));
+  const unexplained = heard.notes.filter((note) => note.eventIndex >= since);
+  const lined = [...new Set([...sounding, ...before])];
+  return isNoChordOpen
+    ? [sounding, lined, [...new Set([...lined, ...unexplained])]]
+    : [sounding, lined];
+}
+
+/** The notes spelled as members of the chord, so that a diminished seventh chord, say, is not heard from notes spelled for another. */
+function membersAmong(
+  chord: Chord,
+  notes: readonly ObservedNote[],
+): readonly ObservedNote[] {
+  const members = spelledMembers(chord).map(nameOf);
+  return notes.filter((note) => members.includes(nameOf(note.spelling)));
+}
+
+function isEnough(chord: Chord, notes: readonly ObservedNote[]): boolean {
+  const heard = new Set(notes.map((note) => note.pitchClass));
+  const seventh = pitchClassesOf(chord)[3];
+  if (seventh !== undefined && (heard.size < 3 || !heard.has(seventh)))
+    return false;
+  const isCommon = chord.quality === "Major" || chord.quality === "Minor";
+  return heard.size >= 2 && (isCommon || !isWithinMajorOrMinorTriad(heard));
+}
+
+/** Whether the pitch classes are all notes of a single major or minor triad. */
+function isWithinMajorOrMinorTriad(pitchClasses: ReadonlySet<number>): boolean {
+  return Array.from({ length: 12 }, (_, root) => [
+    [root, root + 4, root + 7],
+    [root, root + 3, root + 7],
+  ])
+    .flat()
+    .some((triad) => {
+      const members = triad.map((each) => each % 12);
+      return [...pitchClasses].every((each) => members.includes(each));
+    });
+}
+
+/** The chord judged through every event from the start to the latest, or from the latest alone if an earlier note contradicts it. */
+function heldFrom(
+  heard: Heard,
+  chord: Chord,
+  notes: readonly ObservedNote[],
+  start: number,
+): Judgement | undefined {
+  for (const from of new Set([start, heard.eventIndex])) {
+    let judged: Judgement = {
+      hypothesis: initial(heard, chord, notes, from),
+      tolerated: [],
+    };
+    const tolerated = [];
+    for (let event = from; event <= heard.eventIndex; event++) {
+      judged = judgeEvent(heard, judged.hypothesis, event);
+      tolerated.push(...judged.tolerated);
+    }
+    if (judged.hypothesis.status === "Open")
+      return { hypothesis: opened(judged.hypothesis), tolerated };
+  }
+  return undefined;
+}
+
+function initial(
+  heard: Heard,
+  chord: Chord,
+  notes: readonly ObservedNote[],
+  start: number,
+): ChordHypothesis {
+  const bass = soundingAt(heard, start).at(-1);
+  const bassMember =
+    bass === undefined ? 0 : (memberIndexOf(chord, bass.pitchClass) ?? 0);
+  const words = wordsFor(chord);
+  const label = symbolOf(chord, bass?.spelling);
+  const inversion =
+    bass === undefined || label === symbolOf(chord)
+      ? ""
+      : `, with ${nameOf(bass.spelling)} in the bass`;
+  return {
+    kind: "Chord",
+    id: `chord:${start}:${chordId(chord)}`,
+    layer: "Harmony",
+    label,
+    claim: `The notes here form a ${words}${inversion}.`,
+    pattern: entryOf(chord.quality),
+    start,
+    end: undefined,
+    status: "Open",
+    support: 0,
+    restsOn: [],
+    reasons: [],
+    chord,
+    bassMember,
+    memberIds: notes
+      .filter((note) => note.eventIndex < start)
+      .map((note) => note.id),
+    pending: [],
+  };
+}
+
+function opened(hypothesis: ChordHypothesis): ChordHypothesis {
+  return {
+    ...hypothesis,
+    reasons: [
+      {
+        condition: chordConditions.member,
+        isMet: true,
+        noteIds: hypothesis.memberIds,
+      },
+    ],
+  };
+}

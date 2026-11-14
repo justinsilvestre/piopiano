@@ -1,0 +1,106 @@
+/**
+ * Hypotheses: instances of catalog patterns at places in the music, such as "a C-major triad from measure 1" or "the D in measure 3 is a passing tone".
+ * A hypothesis keeps its id from the event it opens at, so that its history can be followed.
+ */
+import type { Layer } from "#state/harmonicAnalysis/analysis.ts";
+import type { Pending } from "#state/harmonicAnalysis/engine/decoration.ts";
+import type { Chord } from "#state/harmonicAnalysis/patterns/chord.ts";
+import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
+import type { Numeral } from "#state/harmonicAnalysis/patterns/numeral.ts";
+import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
+
+/**
+ * `Open` while new notes can still bear on the hypothesis. `Ended` once its span has an end: it stays as a statement about the music before that end.
+ * `Closed` once its pattern's definition can no longer be met.
+ */
+export type Status = "Open" | "Ended" | "Closed";
+
+/** One condition of a pattern's definition, and whether the notes or the hypotheses named meet it. */
+export type Reason = Readonly<{
+  condition: string;
+  isMet: boolean;
+  noteIds: readonly number[];
+  /** The hypothesis through which the condition bears on this one, when it is not found in the notes directly. */
+  via?: string;
+}>;
+
+type Base = Readonly<{
+  id: string;
+  layer: Layer;
+  label: string;
+  claim: string;
+  pattern: Pattern;
+  /** The event the span begins at, and the event the next span begins at, if the span has ended. */
+  start: number;
+  end: number | undefined;
+  status: Status;
+  /** The share of the pattern's defining conditions that the notes heard so far meet, from 0 to 1. */
+  support: number;
+  /** The ids of the hypotheses this one takes for granted. */
+  restsOn: readonly string[];
+  /** The conditions behind the hypothesis's latest change. */
+  reasons: readonly Reason[];
+}>;
+
+export type ChordHypothesis = Base &
+  Readonly<{
+    kind: "Chord";
+    chord: Chord;
+    /** Which member of the chord is lowest where the span begins, from 0 for the root. */
+    bassMember: number;
+    /** The members heard: the notes the chord was opened from and the notes in its span, by id. */
+    memberIds: readonly number[];
+    /** The notes outside the chord that wait for the next note in their line to show whether they decorate it. */
+    pending: readonly Pending[];
+  }>;
+
+export type EmbellishmentHypothesis = Base &
+  Readonly<{
+    kind: "Embellishment";
+    noteId: number;
+    role: "Passing" | "Neighbor";
+  }>;
+
+export type KeyHypothesis = Base & Readonly<{ kind: "Key"; key: Key }>;
+
+export type NumeralHypothesis = Base &
+  Readonly<{ kind: "Numeral"; numeral: Numeral; key: Key; chordId: string }>;
+
+export type CadenceHypothesis = Base &
+  Readonly<{ kind: "Cadence"; cadence: "Authentic" | "Half"; key: Key }>;
+
+export type Hypothesis =
+  | ChordHypothesis
+  | EmbellishmentHypothesis
+  | KeyHypothesis
+  | NumeralHypothesis
+  | CadenceHypothesis;
+
+/** Whether the hypothesis's span includes the event. */
+export function covers(hypothesis: Hypothesis, event: number): boolean {
+  return (
+    hypothesis.status !== "Closed" &&
+    hypothesis.start <= event &&
+    (hypothesis.end === undefined || event < hypothesis.end)
+  );
+}
+
+/** The other hypotheses of the same layer whose spans overlap this one's: the ones it competes with. */
+export function competitorsOf(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  hypothesis: Hypothesis,
+): readonly Hypothesis[] {
+  return [...hypotheses.values()].filter(
+    (other) =>
+      other.id !== hypothesis.id &&
+      other.layer === hypothesis.layer &&
+      other.status !== "Closed" &&
+      overlaps(other, hypothesis),
+  );
+}
+
+function overlaps(first: Hypothesis, second: Hypothesis): boolean {
+  const endsAfter = (span: Hypothesis, event: number) =>
+    span.end === undefined || span.end > event;
+  return endsAfter(first, second.start) && endsAfter(second, first.start);
+}

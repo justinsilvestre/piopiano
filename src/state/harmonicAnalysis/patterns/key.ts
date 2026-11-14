@@ -61,6 +61,13 @@ export const modulation: Pattern = {
   presupposes: ["key-major"],
 };
 
+/** The conditions of a key's definition, and the evidence that opens one, as the analysis checks them. */
+export const keyConditions = {
+  signature: "The written key signature is the key's.",
+  center: "A chord that could be its tonic or its dominant sounds.",
+  scale: "Its notes belong to its scale.",
+} as const;
+
 const MAJOR_STEPS = [0, 2, 4, 5, 7, 9, 11];
 /** The natural minor scale with the raised sixth and seventh of the harmonic and melodic forms. */
 const MINOR_STEPS = [0, 2, 3, 5, 7, 8, 9, 10, 11];
