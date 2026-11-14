@@ -15,6 +15,9 @@ export type Rule =
   | "MelodicPause"
   | "Continuity"
   | "UnexplainedNotes"
+  | "ChordInKey"
+  | "Modulation"
+  | "PhraseLength"
   | "Dependency";
 
 export function name(rule: Rule): string {
@@ -49,6 +52,12 @@ export function name(rule: Rule): string {
       return "Continuity";
     case "UnexplainedNotes":
       return "Notes left unexplained";
+    case "ChordInKey":
+      return "Chord of the key";
+    case "Modulation":
+      return "Change of key";
+    case "PhraseLength":
+      return "Length of the phrase";
     case "Dependency":
       return "Follows from another reading";
   }

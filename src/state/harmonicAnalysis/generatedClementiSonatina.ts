@@ -1,0 +1,29 @@
+/** The analysis of the opening of Clementi's Sonatina in C major, Op. 36 No. 1, as the engine works it out from the notes. */
+import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
+import { musicXml } from "#state/harmonicAnalysis/clementiSonatinaScore.ts";
+import { steps } from "#state/harmonicAnalysis/clementiSonatinaSteps.ts";
+import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
+import { toAnalysis } from "#state/harmonicAnalysis/engine/toAnalysis.ts";
+import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
+
+/** Works out the analysis, which takes a moment, so it is only done when first asked for. */
+export function generatedClementiSonatina(): Analysis {
+  cached ??= analysed();
+  return cached;
+}
+
+let cached: Analysis | undefined;
+
+function analysed(): Analysis {
+  const observations = observe(steps);
+  return toAnalysis(
+    {
+      title: "Sonatina in C major, Op. 36 No. 1",
+      composer: "Muzio Clementi",
+      excerpt: "First movement, measures 1 to 8",
+      musicXml,
+    },
+    observations,
+    analyse(observations),
+  );
+}

@@ -1,0 +1,120 @@
+/**
+ * What is heard in a passage, before any interpretation: its notes, the moments at which notes begin, and which note follows which.
+ * Observations are worked out once for a passage and never revised. What has been heard by a given moment is in `heard.ts`.
+ */
+import { previousInLine } from "#state/harmonicAnalysis/observations/melodicLines.ts";
+import { metricWeight } from "#state/harmonicAnalysis/observations/metricWeight.ts";
+import {
+  type PitchClass,
+  pitchClassOf,
+} from "#state/harmonicAnalysis/observations/pitch.ts";
+import type { Hand } from "#state/score/hand.ts";
+import type { KeySignature } from "#state/score/keySignature.ts";
+import type { TimeSignature } from "#state/score/measure.ts";
+import type { Spelling } from "#state/score/notation.ts";
+import type { Step } from "#state/score/step.ts";
+
+/** A note as heard. Times are in whole notes from the start of the passage. `id` is the note's place in the passage, in the order notes begin. */
+export type ObservedNote = Readonly<{
+  id: number;
+  midi: number;
+  pitchClass: PitchClass;
+  spelling: Spelling;
+  onset: number;
+  end: number;
+  hand: Hand;
+  voice: number;
+  /** The event at which the note begins. */
+  eventIndex: number;
+}>;
+
+/** A moment at which at least one note begins. Event `n` is step `n` of the score. */
+export type ObservedEvent = Readonly<{
+  index: number;
+  onset: number;
+  measureNumber: number;
+  measureStart: number;
+  measureLength: number;
+  metricWeight: number;
+  keySignature: KeySignature;
+  timeSignature: TimeSignature;
+  /** The notes that begin here, from the highest down. */
+  struckIds: readonly number[];
+  /** The notes that sound here, whether they begin here or earlier, from the highest down. */
+  soundingIds: readonly number[];
+}>;
+
+export type Observations = Readonly<{
+  notes: readonly ObservedNote[];
+  events: readonly ObservedEvent[];
+  /** For each note, by id, the note before it in its melodic line. */
+  previousInLine: ReadonlyMap<number, number>;
+  /** For each note, by id, the note after it in its melodic line. */
+  nextInLine: ReadonlyMap<number, number>;
+  /** For each event, the notes sounding there, from the highest down. */
+  soundingByEvent: readonly (readonly ObservedNote[])[];
+}>;
+
+export function observe(steps: readonly Step[]): Observations {
+  const start = steps[0]?.timestamp ?? 0;
+  const notes = steps.flatMap((step, eventIndex) =>
+    step.notes
+      .filter((note) => !note.tiedFromPrevious)
+      .map((note) => ({
+        midi: note.midi,
+        pitchClass: pitchClassOf(note.spelling),
+        spelling: note.spelling,
+        onset: step.timestamp - start,
+        end: step.timestamp - start + note.durationWholeNotes,
+        hand: note.hand,
+        voice: note.voice,
+        eventIndex,
+      }))
+      .sort((a, b) => b.midi - a.midi),
+  );
+  const identified = notes.map((note, id) => ({ id, ...note }));
+  const previous = previousInLine(identified);
+  const events = steps.map((step, index) =>
+    eventOf(step, index, start, identified),
+  );
+  return {
+    notes: identified,
+    events,
+    soundingByEvent: events.map((event) =>
+      event.soundingIds.flatMap((id) => identified[id] ?? []),
+    ),
+    previousInLine: previous,
+    nextInLine: new Map(
+      [...previous].map(([after, before]) => [before, after]),
+    ),
+  };
+}
+
+function eventOf(
+  step: Step,
+  index: number,
+  start: number,
+  notes: readonly ObservedNote[],
+): ObservedEvent {
+  const onset = step.timestamp - start;
+  return {
+    index,
+    onset,
+    measureNumber: step.measureNumber,
+    measureStart: step.measureStart - start,
+    measureLength: step.timeSignature.beats / step.timeSignature.beatType,
+    metricWeight: metricWeight(
+      step.timestamp - step.measureStart,
+      step.timeSignature,
+    ),
+    keySignature: step.keySignature,
+    timeSignature: step.timeSignature,
+    struckIds: notes
+      .filter((note) => note.eventIndex === index)
+      .map((note) => note.id),
+    soundingIds: notes
+      .filter((note) => note.eventIndex <= index && note.end > onset)
+      .sort((a, b) => b.midi - a.midi)
+      .map((note) => note.id),
+  };
+}

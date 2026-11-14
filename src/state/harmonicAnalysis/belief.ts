@@ -120,6 +120,7 @@ function replay(analysis: Analysis, eventIndex: number) {
 }
 
 function supportAfter(before: number, revision: Revision): number {
+  if (revision.support !== undefined) return revision.support;
   const gained = revision.evidence.reduce(
     (sum, evidence) => sum + evidence.weight,
     0,
