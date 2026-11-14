@@ -25,8 +25,8 @@ export const authenticCadence: Pattern = {
   citation: kostka(145),
   variants: [
     {
-      text: "Burstein defines it as V or V⁷ moving to I at the end of a phrase, and adds that both chords are almost always in root position.",
-      citation: burstein(112),
+      text: "Burstein requires both chords in root position: V or V⁷ moving to I. A phrase that reaches I⁶ instead is an evaded cadence, not an authentic one.",
+      citation: burstein(192),
     },
   ],
   presupposes: ["diatonic-chord", "phrase"],
@@ -66,11 +66,21 @@ export const halfCadence: Pattern = {
   citation: kostka(147),
   variants: [
     {
-      text: "Burstein defines it as a cadence ending on a V triad, almost always in root position.",
-      citation: burstein(112),
+      text: "Burstein requires the V to be a triad in root position: neither V⁷ nor an inversion of V ends a half cadence.",
+      citation: burstein(183),
     },
   ],
   presupposes: ["diatonic-chord", "phrase"],
+};
+
+export const evadedCadence: Pattern = {
+  id: "evaded-cadence",
+  name: "Evaded cadence",
+  layer: "Cadence",
+  definition:
+    "A perfect authentic cadence that is expected but averted, because I⁶ takes the place of the I that would end the phrase after V.",
+  citation: burstein(176),
+  presupposes: ["perfect-authentic-cadence", "phrase"],
 };
 
 export const phrase: Pattern = {
@@ -95,6 +105,9 @@ export const cadenceConditions = {
   halfChord: "The music arrives at V.",
   phraseGoal:
     "It is the harmonic goal of a phrase, which the analysis cannot tell yet.",
+  evadedChords: "I⁶ follows V or V⁷ in root position in the same key.",
+  evadedGoal:
+    "I⁶ takes the place of the I that would end a phrase, which the analysis cannot tell yet.",
 } as const;
 
 /** Whether moving from one chord to the next in the same key reaches an authentic cadence's goal: V or vii° to I. */
@@ -107,6 +120,23 @@ export function isAuthenticArrival(
     goal !== undefined &&
     isDominantOfKey(approach) &&
     isTonic(goal)
+  );
+}
+
+/** Whether moving from one chord to the next evades a perfect authentic cadence: V or V⁷ in root position, then I⁶. */
+export function isEvasion(
+  approach: Numeral | undefined,
+  approachBassMember: number,
+  goal: Numeral | undefined,
+  goalBassMember: number,
+): boolean {
+  return (
+    approach?.kind === "Diatonic" &&
+    approach.degree === 5 &&
+    approachBassMember === 0 &&
+    goal !== undefined &&
+    isTonic(goal) &&
+    goalBassMember === 1
   );
 }
 
@@ -138,9 +168,11 @@ export function isPerfect(
 
 /**
  * How much of a cadence's definition the music is known to meet. An authentic cadence is a tonic triad after some form of V or vii°,
- * and a half cadence ends on V; both chords' conditions are met wherever the cadence is proposed.
- * Each also has to be the goal of a phrase, which nothing in the analysis can tell yet, so that condition always counts as unmet.
+ * a half cadence ends on V, and an evaded cadence reaches I⁶ from V; the chords' conditions are met wherever the cadence is proposed.
+ * Each also has to fall where a phrase ends, which nothing in the analysis can tell yet, so that condition always counts as unmet.
  */
-export function cadenceFit(kind: "Authentic" | "Half"): number {
+export function cadenceFit(kind: CadenceKind): number {
   return kind === "Authentic" ? 2 / 3 : 1 / 2;
 }
+
+export type CadenceKind = "Authentic" | "Half" | "Evaded";

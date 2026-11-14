@@ -1,6 +1,7 @@
 /**
  * Cadences. An authentic cadence opens where a tonic triad's span begins as the span of a V or vii° in the same key ends,
- * and a half cadence wherever V is heard. Each lasts as long as its goal chord, and closes when the numerals it rests on no longer allow it.
+ * and an evaded cadence where that tonic has its third in the bass after V in root position. A half cadence opens wherever V is heard.
+ * Each lasts as long as its goal chord, and closes when the numerals it rests on no longer allow it.
  */
 import type {
   CadenceHypothesis,
@@ -15,11 +16,14 @@ import {
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import {
   authenticCadence,
+  type CadenceKind,
   cadenceConditions,
   cadenceFit,
+  evadedCadence,
   halfCadence,
   imperfectAuthenticCadence,
   isAuthenticArrival,
+  isEvasion,
   isHalfCadenceGoal,
   isPerfect,
   perfectAuthenticCadence,
@@ -53,6 +57,21 @@ export function derivedCadences(
         chordOf(approach).end === goalChord.start,
     );
     if (approaches.length === 0) continue;
+    const evaders = approaches.filter((approach) =>
+      isEvasion(
+        approach.numeral,
+        chordOf(approach).bassMember,
+        goal.numeral,
+        goalChord.bassMember,
+      ),
+    );
+    if (evaders.length > 0) {
+      const evaded = cadenceOf(goal, "Evaded", [
+        ...evaders.map((each) => each.id),
+        goal.id,
+      ]);
+      found.set(evaded.id, evaded);
+    }
     const highest = soundingAt(heard, goalChord.start)[0]?.pitchClass;
     const perfect = approaches.some((approach) =>
       isPerfect(
@@ -89,35 +108,51 @@ function chordHypothesisOf(
   return found;
 }
 
+const WORDS = {
+  Authentic: {
+    condition: cadenceConditions.authenticChords,
+    goal: cadenceConditions.phraseGoal,
+    label: (key: string) => `Authentic cadence in ${key}`,
+    claim: (key: string) =>
+      `The phrase closes on the tonic of ${key}, reached from its dominant.`,
+    pattern: authenticCadence,
+  },
+  Half: {
+    condition: cadenceConditions.halfChord,
+    goal: cadenceConditions.phraseGoal,
+    label: (key: string) => `Half cadence in ${key}`,
+    claim: (key: string) =>
+      `The phrase comes to rest on the dominant of ${key}.`,
+    pattern: halfCadence,
+  },
+  Evaded: {
+    condition: cadenceConditions.evadedChords,
+    goal: cadenceConditions.evadedGoal,
+    label: (key: string) => `Evaded cadence in ${key}`,
+    claim: (key: string) =>
+      `The phrase is about to close on the tonic of ${key}, but the dominant leads to the tonic with its third in the bass, and the music goes on.`,
+    pattern: evadedCadence,
+  },
+} as const;
+
 function cadenceOf(
   goal: NumeralHypothesis,
-  cadence: "Authentic" | "Half",
+  cadence: CadenceKind,
   restsOn: readonly string[],
 ): CadenceHypothesis {
   const key = keyName(goal.key);
-  const isAuthentic = cadence === "Authentic";
+  const words = WORDS[cadence];
   const reasons: readonly Reason[] = [
-    {
-      condition: isAuthentic
-        ? cadenceConditions.authenticChords
-        : cadenceConditions.halfChord,
-      isMet: true,
-      noteIds: [],
-      via: goal.id,
-    },
-    { condition: cadenceConditions.phraseGoal, isMet: false, noteIds: [] },
+    { condition: words.condition, isMet: true, noteIds: [], via: goal.id },
+    { condition: words.goal, isMet: false, noteIds: [] },
   ];
   return {
     kind: "Cadence",
     id: `cadence:${goal.id}:${cadence}`,
     layer: "Cadence",
-    label: isAuthentic
-      ? `Authentic cadence in ${key}`
-      : `Half cadence in ${key}`,
-    claim: isAuthentic
-      ? `The phrase closes on the tonic of ${key}, reached from its dominant.`
-      : `The phrase comes to rest on the dominant of ${key}.`,
-    pattern: isAuthentic ? authenticCadence : halfCadence,
+    label: words.label(key),
+    claim: words.claim(key),
+    pattern: words.pattern,
     start: goal.start,
     end: goal.end,
     status: goal.status,

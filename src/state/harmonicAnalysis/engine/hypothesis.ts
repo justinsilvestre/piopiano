@@ -4,7 +4,9 @@
  */
 import type { Layer } from "#state/harmonicAnalysis/analysis.ts";
 import type { Pending } from "#state/harmonicAnalysis/engine/decoration.ts";
+import type { CadenceKind } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import type { Chord } from "#state/harmonicAnalysis/patterns/chord.ts";
+import type { ChordRole } from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
 import type { Role } from "#state/harmonicAnalysis/patterns/embellishment.ts";
 import type { HarmonicFunction } from "#state/harmonicAnalysis/patterns/harmonicFunction.ts";
 import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
@@ -78,10 +80,15 @@ export type NumeralHypothesis = Base &
   }>;
 
 export type CadenceHypothesis = Base &
-  Readonly<{ kind: "Cadence"; cadence: "Authentic" | "Half"; key: Key }>;
+  Readonly<{ kind: "Cadence"; cadence: CadenceKind; key: Key }>;
+
+/** A chord that embellishes the harmony around it, such as V⁴₃ passing between I and I⁶. Its span is the embellishing chord's. */
+export type EmbellishingChordHypothesis = Base &
+  Readonly<{ kind: "EmbellishingChord"; role: ChordRole; key: Key }>;
 
 export type Hypothesis =
   | ChordHypothesis
+  | EmbellishingChordHypothesis
   | EmbellishmentHypothesis
   | KeyHypothesis
   | NumeralHypothesis

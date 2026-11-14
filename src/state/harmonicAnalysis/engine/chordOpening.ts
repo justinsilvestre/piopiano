@@ -3,6 +3,9 @@
  * Any other chord opens only from notes that are not all notes of one major or minor triad, which would point to that triad instead,
  * and a seventh chord needs three members, its seventh among them.
  * The span reaches back to the earliest of those notes that no chord has as a member, as far as the notes since then let the chord hold.
+ * Where a chord's span ends, every note struck there can open chords, even one already open over a longer span with another member in the bass,
+ * so that I–V–I⁶ is heard as three chords as well as one tonic decorated by the notes of V.
+ * This holds too where a span's end is moved back, once a decoration in it turns out to be none.
  */
 import { assumptions } from "#state/harmonicAnalysis/engine/assumptions.ts";
 import {
@@ -35,29 +38,80 @@ import {
   wordsFor,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
 
-/** The chords that open at the latest event, each as judged through the notes of its span so far. */
+/**
+ * The chords that open at the latest event, each as judged through the notes of its span so far,
+ * and the chords that open where a span's end was placed or moved back at this event.
+ */
 export function openedChords(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  before: ReadonlyMap<string, Hypothesis>,
 ): readonly Judgement[] {
   const chords = [...hypotheses.values()].filter(
     (each) => each.kind === "Chord",
   );
+  const boundaries = boundariesPlaced(chords, before, heard.eventIndex);
+  const found = new Map<string, Judgement>();
+  const opened = [
+    ...openedAtLatest(heard, chords, boundaries.has(heard.eventIndex)),
+    ...[...boundaries]
+      .filter((boundary) => boundary < heard.eventIndex)
+      .flatMap((boundary) => openedAtBoundary(heard, chords, boundary)),
+  ];
+  for (const judged of opened)
+    if (!hypotheses.has(judged.hypothesis.id))
+      found.set(judged.hypothesis.id, judged);
+  return [...found.values()];
+}
+
+/** The events where a chord's span ends, among the spans whose end this event placed or moved, and the latest event if a span ends there. */
+function boundariesPlaced(
+  chords: readonly ChordHypothesis[],
+  before: ReadonlyMap<string, Hypothesis>,
+  latest: number,
+): ReadonlySet<number> {
+  return new Set(
+    chords.flatMap((each) =>
+      each.status === "Ended" &&
+      each.end !== undefined &&
+      (each.end === latest || before.get(each.id)?.end !== each.end)
+        ? [each.end]
+        : [],
+    ),
+  );
+}
+
+function openedAtLatest(
+  heard: Heard,
+  chords: readonly ChordHypothesis[],
+  isAtBoundary: boolean,
+): readonly Judgement[] {
   const open = chords.filter((each) => each.status === "Open");
   const isAbsorbed = (note: ObservedNote) =>
     open.some((each) => pitchClassesOf(each.chord).includes(note.pitchClass));
   const triggers = struckAt(heard, heard.eventIndex).filter(
-    (note) => !isAbsorbed(note),
+    (note) => isAtBoundary || !isAbsorbed(note),
   );
+  const boundary = isAtBoundary ? heard.eventIndex : undefined;
   for (const around of stretchesAround(heard, chords, open.length === 0)) {
-    const found = new Map<string, Judgement>();
-    for (const trigger of triggers)
-      for (const judged of chordsFrom(heard, trigger, around, chords))
-        if (!hypotheses.has(judged.hypothesis.id))
-          found.set(judged.hypothesis.id, judged);
-    if (found.size > 0) return [...found.values()];
+    const found = triggers.flatMap((trigger) =>
+      chordsFrom(heard, trigger, around, chords, boundary),
+    );
+    if (found.length > 0) return found;
   }
   return [];
+}
+
+/** The chords that open from the notes struck where an earlier span now ends, as if a chord began there. */
+function openedAtBoundary(
+  heard: Heard,
+  chords: readonly ChordHypothesis[],
+  boundary: number,
+): readonly Judgement[] {
+  const around = soundingAt(heard, boundary);
+  return struckAt(heard, boundary).flatMap((trigger) =>
+    chordsFrom(heard, trigger, around, chords, boundary),
+  );
 }
 
 function chordsFrom(
@@ -65,6 +119,7 @@ function chordsFrom(
   trigger: ObservedNote,
   around: readonly ObservedNote[],
   chords: readonly ChordHypothesis[],
+  boundary: number | undefined,
 ): readonly Judgement[] {
   const isClaimed = (note: ObservedNote) =>
     chords.some(
@@ -72,15 +127,21 @@ function chordsFrom(
         covers(each, note.eventIndex) &&
         pitchClassesOf(each.chord).includes(note.pitchClass),
     );
+  const bass =
+    boundary === undefined ? undefined : soundingAt(heard, boundary).at(-1);
   const isOpen = (chord: Chord) =>
     chords.some(
       (each) =>
-        each.status === "Open" && chordId(each.chord) === chordId(chord),
+        each.status === "Open" &&
+        chordId(each.chord) === chordId(chord) &&
+        (bass === undefined ||
+          memberIndexOf(chord, bass.pitchClass) === each.bassMember),
     );
   return chordsContaining(trigger.spelling).flatMap((chord) => {
     const notes = membersAmong(chord, [trigger, ...around]);
     if (isOpen(chord) || !isEnough(chord, notes)) return [];
     const start = Math.min(
+      boundary ?? Number.POSITIVE_INFINITY,
       ...notes
         .filter((note) => !isClaimed(note))
         .map((note) => note.eventIndex),

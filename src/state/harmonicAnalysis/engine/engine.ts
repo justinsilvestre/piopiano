@@ -12,6 +12,7 @@ import {
 } from "#state/harmonicAnalysis/engine/changes.ts";
 import { judgeEvent } from "#state/harmonicAnalysis/engine/chordJudge.ts";
 import { openedChords } from "#state/harmonicAnalysis/engine/chordOpening.ts";
+import { derivedEmbellishingChords } from "#state/harmonicAnalysis/engine/embellishingChordHypotheses.ts";
 import {
   openedEmbellishments,
   openedHeldOver,
@@ -67,7 +68,7 @@ export function revised(
       found.set(hypothesis.id, settled(heard, hypothesis));
     else if (hypothesis.kind === "Key")
       found.set(hypothesis.id, updatedKey(heard, hypothesis));
-  const chords = openedChords(heard, found);
+  const chords = openedChords(heard, found, before);
   for (const { hypothesis, tolerated } of chords) {
     found.set(hypothesis.id, hypothesis);
     tolerate(hypothesis.id, [...tolerated]);
@@ -89,6 +90,8 @@ export function revised(
   for (const hypothesis of derivedNumerals(found))
     found.set(hypothesis.id, hypothesis);
   for (const hypothesis of derivedCadences(heard, found))
+    found.set(hypothesis.id, hypothesis);
+  for (const hypothesis of derivedEmbellishingChords(heard, found))
     found.set(hypothesis.id, hypothesis);
   return found;
 }

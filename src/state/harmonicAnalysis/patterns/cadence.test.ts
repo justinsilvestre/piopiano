@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   cadenceFit,
   isAuthenticArrival,
+  isEvasion,
   isHalfCadenceGoal,
   isPerfect,
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
@@ -44,6 +45,22 @@ describe("isPerfect", () => {
 
   it("does not hold with the dominant inverted", () => {
     expect(isPerfect(1, 0, 0, inC)).toBe(false);
+  });
+});
+
+describe("isEvasion", () => {
+  const firstInversionTonic = numeralOf(chord("C"), inC, 1);
+
+  it("holds for V in root position to I⁶", () => {
+    expect(isEvasion(dominant, 0, firstInversionTonic, 1)).toBe(true);
+  });
+
+  it("does not hold for V in root position to I", () => {
+    expect(isEvasion(dominant, 0, tonic, 0)).toBe(false);
+  });
+
+  it("does not hold for V⁶ to I⁶", () => {
+    expect(isEvasion(dominant, 1, firstInversionTonic, 1)).toBe(false);
   });
 });
 

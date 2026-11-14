@@ -17,7 +17,7 @@ export const tonicFunction: Pattern = {
   name: "Tonic function",
   layer: "Function",
   definition:
-    "The stable category of chords, to which the music returns. It holds the tonic triad in root position or first inversion, but not in second inversion, which is unstable, nor with a seventh.",
+    "The stable category of chords, to which the music returns. It holds the tonic triad in root position or first inversion, but not in second inversion, which is unstable, nor with a seventh. I⁶ works like I, though it is somewhat less stable.",
   citation: burstein(115),
   presupposes: ["diatonic-chord"],
 };
@@ -27,11 +27,11 @@ export const dominantFunction: Pattern = {
   name: "Dominant function",
   layer: "Function",
   definition:
-    "The unstable category of chords that lead back to the tonic. It holds V and V⁷ in any inversion.",
-  citation: burstein(115),
+    "The unstable category of chords that lead back to the tonic. It holds V and V⁷ in any inversion, and vii°⁶, which shares its bass and most of its notes with V⁴₃.",
+  citation: burstein(198),
   variants: [
     {
-      text: "Kostka counts vii° and its seventh chords as dominant function too, since they share the leading tone and the fourth degree with V⁷, and moving between them and V is not a change of function.",
+      text: "Kostka counts vii° in any position, and its seventh chords, as dominant function too, since they share the leading tone and the fourth degree with V⁷, and moving between them and V is not a change of function.",
       citation: kostka(102),
     },
   ],
@@ -43,11 +43,11 @@ export const subdominantFunction: Pattern = {
   name: "Subdominant function",
   layer: "Function",
   definition:
-    "The category of chords that lead from the tonic toward the dominant. It holds IV and ii⁶, and more chords that later chapters add.",
-  citation: burstein(116),
+    "The category of chords that lead from the tonic toward the dominant. It holds IV, ii⁶, and ii⁶₅, which share the fourth degree in the bass and most of their notes; in minor, iv, ii°⁶, and iiø⁶₅.",
+  citation: burstein(211),
   variants: [
     {
-      text: "Kostka calls this category pre-dominant, and counts ii in root position as well as IV and ii⁶.",
+      text: "Kostka calls this category pre-dominant, and counts ii in root position as well.",
       citation: kostka(103),
     },
   ],
@@ -62,7 +62,7 @@ export const functionPatterns: readonly Pattern[] = [
 
 /**
  * The function of a chord with the numeral in its key, if the catalog yet gives it one. Following Kostka's variants,
- * vii° counts as dominant and ii in root position as subdominant. A seventh chord takes the function of its triad, except on the tonic.
+ * vii° counts as dominant in any position and ii in root position as subdominant. A seventh chord takes the function of its triad, except on the tonic.
  */
 export function functionOf(
   numeral: Numeral,

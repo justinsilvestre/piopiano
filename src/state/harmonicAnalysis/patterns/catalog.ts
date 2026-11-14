@@ -1,6 +1,7 @@
 /** Every pattern the analysis can name and every general rule about them, in one place, so that they can be listed and checked together. */
 import {
   authenticCadence,
+  evadedCadence,
   halfCadence,
   imperfectAuthenticCadence,
   perfectAuthenticCadence,
@@ -8,6 +9,7 @@ import {
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { chordEntries } from "#state/harmonicAnalysis/patterns/chord.ts";
 import { chordRules } from "#state/harmonicAnalysis/patterns/chordRules.ts";
+import { embellishingChordPatterns } from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
 import { embellishmentPatterns } from "#state/harmonicAnalysis/patterns/embellishment.ts";
 import { embellishmentRules } from "#state/harmonicAnalysis/patterns/embellishmentRules.ts";
 import { functionRules } from "#state/harmonicAnalysis/patterns/functionRules.ts";
@@ -38,9 +40,11 @@ export const patterns: readonly Pattern[] = [
   secondaryDominant,
   secondaryLeadingToneChord,
   ...functionPatterns,
+  ...embellishingChordPatterns,
   authenticCadence,
   perfectAuthenticCadence,
   imperfectAuthenticCadence,
+  evadedCadence,
   halfCadence,
   phrase,
 ];
