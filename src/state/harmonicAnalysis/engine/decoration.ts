@@ -3,6 +3,7 @@
  * Such a note is checked against the note before it in its line as it is struck,
  * and stays pending until the next note in its line shows how it is left.
  */
+import { assumptions } from "#state/harmonicAnalysis/engine/assumptions.ts";
 import {
   type Heard,
   previousInLine,
@@ -36,8 +37,7 @@ export type Pending = Readonly<{
  * How the note outside the chord is reached, or undefined when it cannot begin an embellishing tone over it.
  * By step, it must come from a member, or go onward from a passing tone that came from one, as two passing tones fill a fourth.
  * By common tone, it must sound as the chord arrives, as a suspension or retardation does.
- * By leap, it must sound as the chord arrives, as an accented appoggiatura does. Kostka finds appoggiaturas accented as a very general rule,
- * and Burstein's definition sets no such limit; the analysis keeps it so that a leap after the chord has arrived, in the bass above all, ends the chord there.
+ * By leap, it must sound as the chord arrives, as an accented appoggiatura does, while the analysis assumes that leaps decorate only where chords begin.
  */
 export function approachOver(
   heard: Heard,
@@ -63,7 +63,7 @@ export function approachOver(
       ? isAtChordStart
       : approach === "Step"
         ? isFromMember || isSecondPassing
-        : isAtChordStart;
+        : isAtChordStart || !assumptions.leapsDecorateOnlyWhereChordsBegin;
   if (!isAllowed) return undefined;
   return {
     noteId: note.id,

@@ -31,12 +31,12 @@ export function heard(
 }
 
 export function because(rule: Rule, weight: number, note: string): Evidence {
-  return { rule, weight, note };
+  return { kind: "Weighed", rule, weight, note };
 }
 
 /** Evidence that follows from a change to another hypothesis rather than from the notes directly. */
 export function following(via: string, weight: number, note: string): Evidence {
-  return { rule: "Dependency", weight, note, via };
+  return { kind: "Weighed", rule: "Dependency", weight, note, via };
 }
 
 /** A revision that leaves the hypothesis's span as it is. */

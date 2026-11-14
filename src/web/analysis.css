@@ -70,7 +70,8 @@
 
 /* Which way of hearing the whole passage the timeline brings out */
 
-.analysis-readings {
+.analysis-readings,
+.analysis-source {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -81,7 +82,8 @@
   border: none;
 }
 
-.analysis-readings-title {
+.analysis-readings-title,
+.analysis-source-title {
   float: left;
   margin-right: 4px;
   padding: 0;
@@ -90,6 +92,10 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--color-muted);
+}
+
+.analysis-header .analysis-source {
+  margin: 0 0 0 auto;
 }
 
 .analysis-reading {
@@ -557,6 +563,22 @@ score-sheet[single-line] .score-sheet-canvas {
 
 .analysis-claim {
   margin: 2px 0 6px;
+}
+
+/* The textbook definition of the pattern a reading is an instance of */
+
+.analysis-definition {
+  margin: 0 0 8px;
+  font-size: 0.85em;
+  color: var(--color-muted);
+}
+
+.analysis-definition p {
+  margin: 0 0 4px;
+}
+
+.analysis-definition cite {
+  font-style: italic;
 }
 
 /* Changes that only follow from the one above them */

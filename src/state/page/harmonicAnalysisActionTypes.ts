@@ -1,5 +1,6 @@
 export const harmonicAnalysisActionTypes = {
   HARMONIC_ANALYSIS_STEPPED_BACK: "harmonicAnalysis/steppedBack",
+  HARMONIC_ANALYSIS_SOURCE_CHOSEN: "harmonicAnalysis/sourceChosen",
   HARMONIC_ANALYSIS_STEPPED_FORWARD: "harmonicAnalysis/steppedForward",
   HARMONIC_ANALYSIS_EVENT_CHOSEN: "harmonicAnalysis/eventChosen",
   HARMONIC_ANALYSIS_MEASURE_CHOSEN: "harmonicAnalysis/measureChosen",

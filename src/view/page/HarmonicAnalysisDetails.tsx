@@ -1,12 +1,17 @@
 import { actions } from "#state/app/appAction.ts";
+import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
 import type { Belief, Change } from "#state/harmonicAnalysis/belief.ts";
+import type {
+  Citation,
+  Pattern,
+} from "#state/harmonicAnalysis/patterns/pattern.ts";
 import * as Position from "#state/harmonicAnalysis/position.ts";
 import {
   kindName,
   layerName,
   supportWord,
 } from "#state/harmonicAnalysis/wording.ts";
-import { analysis, type Model } from "#state/page/harmonicAnalysis.ts";
+import { analysisOf, type Model } from "#state/page/harmonicAnalysis.ts";
 import {
   detailsOf,
   type Held,
@@ -19,6 +24,7 @@ import { SupportMeter } from "#view/ui/SupportMeter.tsx";
 
 /** The chosen reading: what it claims, what it rests on and competes with, and how its support has changed note by note. */
 export function HarmonicAnalysisDetails({ model }: { model: Model }) {
+  const analysis = analysisOf(model);
   const details = detailsOf(analysis, model.eventIndex, model.chosenId);
   if (details === undefined)
     return (
@@ -49,19 +55,55 @@ export function HarmonicAnalysisDetails({ model }: { model: Model }) {
       <p className="analysis-claim">
         <TermText text={hypothesis.claim} />
       </p>
+      {hypothesis.pattern !== undefined && (
+        <PatternDefinition pattern={hypothesis.pattern} />
+      )}
       {held === undefined ? (
         <p className="analysis-empty">
           Nothing heard so far has suggested this. Step forward to see it come
           up.
         </p>
       ) : (
-        <HeldDetails held={held} eventIndex={model.eventIndex} />
+        <HeldDetails
+          analysis={analysis}
+          held={held}
+          eventIndex={model.eventIndex}
+        />
       )}
     </section>
   );
 }
 
-function HeldDetails({ held, eventIndex }: { held: Held; eventIndex: number }) {
+/** What the textbooks call the pattern the reading is an instance of, and where each says so. */
+function PatternDefinition({ pattern }: { pattern: Pattern }) {
+  return (
+    <div className="analysis-definition">
+      <p>
+        <strong>{pattern.name}.</strong> {pattern.definition}{" "}
+        <cite>{citationText(pattern.citation)}</cite>
+      </p>
+      {pattern.variants?.map((variant) => (
+        <p key={variant.text}>
+          {variant.text} <cite>{citationText(variant.citation)}</cite>
+        </p>
+      ))}
+    </div>
+  );
+}
+
+function citationText(citation: Citation): string {
+  return `${citation.source}, p. ${citation.page}`;
+}
+
+function HeldDetails({
+  analysis,
+  held,
+  eventIndex,
+}: {
+  analysis: Analysis;
+  held: Held;
+  eventIndex: number;
+}) {
   return (
     <>
       <p className="analysis-standing">
@@ -69,7 +111,11 @@ function HeldDetails({ held, eventIndex }: { held: Held; eventIndex: number }) {
         <SupportMeter support={held.belief.support} />
         <span>{supportWord(held.belief.support)}</span>
       </p>
-      <SupportChart history={held.history} eventIndex={eventIndex} />
+      <SupportChart
+        eventCount={analysis.events.length}
+        history={held.history}
+        eventIndex={eventIndex}
+      />
       <Related title="Rests on" beliefs={held.restsOn} />
       <Related title="Competes with" beliefs={held.rivals} />
       <Related title="Carries" beliefs={held.carries} />
@@ -78,6 +124,7 @@ function HeldDetails({ held, eventIndex }: { held: Held; eventIndex: number }) {
         {held.history.map((change) => (
           <HistoryItem
             key={`${change.eventIndex} ${change.revision.kind}`}
+            analysis={analysis}
             change={change}
           />
         ))}
@@ -88,13 +135,15 @@ function HeldDetails({ held, eventIndex }: { held: Held; eventIndex: number }) {
 
 /** The support over the course of the passage, drawn up to the current note. */
 function SupportChart({
+  eventCount,
   history,
   eventIndex,
 }: {
+  eventCount: number;
   history: readonly Change[];
   eventIndex: number;
 }) {
-  const width = analysis.events.length;
+  const width = eventCount;
   const points = supportCurve(history, eventIndex);
   const path = points
     .map(([x, support], index) =>
@@ -153,7 +202,13 @@ function Related({
   );
 }
 
-function HistoryItem({ change }: { change: Change }) {
+function HistoryItem({
+  analysis,
+  change,
+}: {
+  analysis: Analysis;
+  change: Change;
+}) {
   const dispatch = useAppDispatch();
   const onset = analysis.events[change.eventIndex]?.onset ?? 0;
   return (

@@ -3,6 +3,7 @@
  * and how each event revises the interpretations of everything heard so far.
  * What was believed after any event is worked out from the revisions up to it, in `belief.ts`.
  */
+import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
 import type { Rule } from "#state/harmonicAnalysis/rule.ts";
 
 export type Analysis = Readonly<{
@@ -66,13 +67,16 @@ export type Hypothesis = Readonly<{
   rivals?: readonly string[];
   /** A hypothesis whose span this one always has, such as the harmony whose function it names. */
   sharesSpanWith?: string;
+  /** The catalog pattern the hypothesis is an instance of, with its definition and source, when the analysis names one. */
+  pattern?: Pattern;
 }>;
 
 /** A stretch of the passage, in whole notes from its start. A span with no end is still going on at the latest event heard. */
 export type Span = Readonly<{ start: number; end: number | undefined }>;
 
 /**
- * How a revision changes a hypothesis. `Boundary` places the end of a span that was still going on.
+ * How a revision changes a hypothesis. `Boundary` places the end of a span that was still going on,
+ * and `Closure` sets a hypothesis aside because the notes can no longer meet its definition.
  * The other kinds are those of the specification this prototype follows.
  */
 export type RevisionKind =
@@ -83,7 +87,8 @@ export type RevisionKind =
   | "Resegmentation"
   | "Recontextualization"
   | "Recovery"
-  | "Boundary";
+  | "Boundary"
+  | "Closure";
 
 /** A change to one hypothesis, made when an event is heard. */
 export type Revision = Readonly<{
@@ -91,16 +96,33 @@ export type Revision = Readonly<{
   kind: RevisionKind;
   /** The hypothesis's span from now on, when the revision sets or changes it. */
   span?: Span;
+  /** The hypothesis's support once the revision is made, when the analysis states it rather than leaving it to the sum of the evidence's weights. */
+  support?: number;
   evidence: readonly Evidence[];
 }>;
 
-/** One reason for a revision. A hypothesis's support is the sum of the weights of all its evidence so far, kept between 0 and 1. */
-export type Evidence = Readonly<{
+/**
+ * One reason for a revision: a finding weighed by hand, or a condition of the hypothesis's pattern that the notes meet or fail.
+ * Unless a revision states its support, a hypothesis's support is the sum of the weights of all its evidence so far, kept between 0 and 1.
+ */
+export type Evidence = Weighed | Condition;
+
+export type Weighed = Readonly<{
+  kind: "Weighed";
   rule: Rule;
   weight: number;
   /** What the rule found in this passage. */
   note: string;
   /** The hypothesis whose own change this evidence follows from, when it is not found in the notes directly. */
+  via?: string;
+}>;
+
+export type Condition = Readonly<{
+  kind: "Condition";
+  /** The condition, in the words of the pattern's definition as the analysis checks it. */
+  condition: string;
+  isMet: boolean;
+  /** The hypothesis through which the condition bears on this one, when it is not found in the notes directly. */
   via?: string;
 }>;
 

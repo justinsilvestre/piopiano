@@ -1,0 +1,170 @@
+/**
+ * Turns the engine's snapshots into the analysis the screen shows. Each change the engine records at an event becomes a revision
+ * that states the hypothesis's span and support, with the conditions of its pattern behind the change as evidence.
+ */
+import type {
+  Analysis,
+  Condition,
+  Hypothesis,
+  MusicalEvent,
+  Revision,
+  RevisionKind,
+  Span,
+} from "#state/harmonicAnalysis/analysis.ts";
+import type {
+  Change,
+  ChangeKind,
+} from "#state/harmonicAnalysis/engine/changes.ts";
+import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
+import {
+  competitorsOf,
+  type Hypothesis as EngineHypothesis,
+} from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
+import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
+import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
+
+export type Passage = Readonly<{
+  title: string;
+  composer: string;
+  excerpt: string;
+  musicXml: string;
+}>;
+
+export function toAnalysis(
+  passage: Passage,
+  observations: Observations,
+  snapshots: readonly Snapshot[],
+): Analysis {
+  const first = observations.events[0];
+  const length = Math.max(0, ...observations.notes.map((note) => note.end));
+  const onsetOf = (eventIndex: number) =>
+    observations.events[eventIndex]?.onset ?? length;
+  const shownIds = new Set<string>();
+  const events = snapshots.map((snapshot, index): MusicalEvent => {
+    for (const change of snapshot.changes)
+      if (isOpening(change.kind) && isLive(snapshot, change.hypothesisId))
+        shownIds.add(change.hypothesisId);
+    return {
+      onset: onsetOf(index),
+      heard: heardAt(observations, index),
+      revisions: snapshot.changes.flatMap((change) => {
+        const hypothesis = snapshot.hypotheses.get(change.hypothesisId);
+        return hypothesis !== undefined && shownIds.has(hypothesis.id)
+          ? [revisionOf(change, hypothesis, onsetOf)]
+          : [];
+      }),
+    };
+  });
+  return {
+    ...passage,
+    firstMeasureNumber: first?.measureNumber ?? 1,
+    measureLength: first?.measureLength ?? 1,
+    beatLength: beatLengthOf(first?.timeSignature ?? { beats: 4, beatType: 4 }),
+    length,
+    events,
+    hypotheses: hypothesesOf(snapshots.at(-1), shownIds),
+  };
+}
+
+const KINDS = {
+  Opened: "Emergence",
+  Recontextualized: "Recontextualization",
+  Strengthened: "Strengthening",
+  Weakened: "Weakening",
+  Bounded: "Boundary",
+  Resegmented: "Resegmentation",
+  Closed: "Closure",
+} satisfies Record<ChangeKind, RevisionKind>;
+
+function isOpening(kind: ChangeKind): boolean {
+  return kind === "Opened" || kind === "Recontextualized";
+}
+
+/** Whether the hypothesis is still possible after the event. One that opens already ruled out is never shown. */
+function isLive(snapshot: Snapshot, id: string): boolean {
+  return snapshot.hypotheses.get(id)?.status !== "Closed";
+}
+
+function revisionOf(
+  change: Change,
+  hypothesis: EngineHypothesis,
+  onsetOf: (eventIndex: number) => number,
+): Revision {
+  const span: Span = {
+    start: onsetOf(hypothesis.start),
+    end: hypothesis.end === undefined ? undefined : onsetOf(hypothesis.end),
+  };
+  return {
+    hypothesisId: hypothesis.id,
+    kind: KINDS[change.kind],
+    span,
+    support: hypothesis.status === "Closed" ? 0 : hypothesis.support,
+    evidence: change.reasons.map(
+      (reason): Condition => ({
+        kind: "Condition",
+        condition: reason.condition,
+        isMet: reason.isMet,
+        ...(reason.via === undefined ? {} : { via: reason.via }),
+      }),
+    ),
+  };
+}
+
+function hypothesesOf(
+  latest: Snapshot | undefined,
+  shownIds: ReadonlySet<string>,
+): readonly Hypothesis[] {
+  const all = latest?.hypotheses ?? new Map<string, EngineHypothesis>();
+  return [...shownIds].flatMap((id) => {
+    const hypothesis = all.get(id);
+    if (hypothesis === undefined) return [];
+    const dependsOn = hypothesis.restsOn.filter((each) => shownIds.has(each));
+    const rivals = rivalsOf(all, hypothesis).filter((each) =>
+      shownIds.has(each),
+    );
+    return [
+      {
+        id,
+        layer: hypothesis.layer,
+        label: hypothesis.label,
+        claim: hypothesis.claim,
+        pattern: hypothesis.pattern,
+        ...(dependsOn.length > 0 ? { dependsOn } : {}),
+        ...(rivals.length > 0 ? { rivals } : {}),
+      },
+    ];
+  });
+}
+
+/** The hypotheses that compete with this one: those of its layer over the same music, and for an embellishing tone, the other roles of its note. */
+function rivalsOf(
+  all: ReadonlyMap<string, EngineHypothesis>,
+  hypothesis: EngineHypothesis,
+): readonly string[] {
+  return competitorsOf(all, hypothesis)
+    .filter(
+      (other) =>
+        hypothesis.kind !== "Embellishment" ||
+        (other.kind === "Embellishment" && other.noteId === hypothesis.noteId),
+    )
+    .map((other) => other.id);
+}
+
+/** What begins at the event, such as "C5 and C3 begin." */
+function heardAt(observations: Observations, eventIndex: number): string {
+  const names = (observations.events[eventIndex]?.struckIds ?? []).flatMap(
+    (id) => {
+      const note = observations.notes[id];
+      return note === undefined
+        ? []
+        : [`${nameOf(note.spelling)}${Math.floor(note.midi / 12) - 1}`];
+    },
+  );
+  if (names.length === 0) return "Nothing new begins.";
+  const listed =
+    names.length === 1
+      ? names[0]
+      : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  return `${listed} ${names.length === 1 ? "begins" : "begin"}.`;
+}

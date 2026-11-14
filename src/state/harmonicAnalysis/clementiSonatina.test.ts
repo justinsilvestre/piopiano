@@ -16,7 +16,8 @@ function outOfRange(): string[] {
   const found = new Set<string>();
   for (const { revision } of revisions) {
     const sum = revision.evidence.reduce(
-      (total, evidence) => total + evidence.weight,
+      (total, evidence) =>
+        total + (evidence.kind === "Weighed" ? evidence.weight : 0),
       sums.get(revision.hypothesisId) ?? 0,
     );
     sums.set(revision.hypothesisId, sum);

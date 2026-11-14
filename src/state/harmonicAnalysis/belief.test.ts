@@ -12,6 +12,7 @@ import {
 } from "#state/harmonicAnalysis/belief.ts";
 
 const because = (weight: number): Evidence => ({
+  kind: "Weighed",
   rule: "Continuity",
   weight,
   note: "",

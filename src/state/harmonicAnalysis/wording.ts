@@ -38,6 +38,8 @@ export function kindName(kind: RevisionKind): string {
       return "Back in favor";
     case "Boundary":
       return "Ends";
+    case "Closure":
+      return "Ruled out";
   }
 }
 

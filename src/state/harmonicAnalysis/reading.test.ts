@@ -11,7 +11,7 @@ const proposed = (hypothesisId: string, weight: number): Revision => ({
   hypothesisId,
   kind: "Emergence",
   span: { start: 0, end: undefined },
-  evidence: [{ rule: "Continuity", weight, note: "" }],
+  evidence: [{ kind: "Weighed", rule: "Continuity", weight, note: "" }],
 });
 
 const hypothesis = (

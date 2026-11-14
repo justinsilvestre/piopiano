@@ -120,8 +120,10 @@ function replay(analysis: Analysis, eventIndex: number) {
 }
 
 function supportAfter(before: number, revision: Revision): number {
+  if (revision.support !== undefined) return revision.support;
   const gained = revision.evidence.reduce(
-    (sum, evidence) => sum + evidence.weight,
+    (sum, evidence) =>
+      sum + (evidence.kind === "Weighed" ? evidence.weight : 0),
     0,
   );
   return clamp(0, 1, Math.round((before + gained) * 100) / 100);

@@ -1,8 +1,12 @@
 import { actions } from "#state/app/appAction.ts";
-import type { Evidence } from "#state/harmonicAnalysis/analysis.ts";
+import type {
+  Condition,
+  Evidence,
+  Weighed,
+} from "#state/harmonicAnalysis/analysis.ts";
 import * as Rule from "#state/harmonicAnalysis/rule.ts";
 import { kindName, layerName } from "#state/harmonicAnalysis/wording.ts";
-import { analysis, type Model } from "#state/page/harmonicAnalysis.ts";
+import { analysisOf, type Model } from "#state/page/harmonicAnalysis.ts";
 import {
   type ChangeGroup,
   type ChangeLine,
@@ -14,7 +18,7 @@ import { SupportMeter } from "#view/ui/SupportMeter.tsx";
 
 /** The revisions the current note made, each with the evidence for it. */
 export function HarmonicAnalysisChanges({ model }: { model: Model }) {
-  const groups = changeGroups(analysis, model.eventIndex);
+  const groups = changeGroups(analysisOf(model), model.eventIndex);
   return (
     <section className="analysis-panel analysis-changes">
       <h2>What this note changes</h2>
@@ -112,32 +116,67 @@ function ChangeHead({
   );
 }
 
-/** The reasons for a revision: the principle each comes from, what it found, and how much it counted. */
+/**
+ * The reasons for a revision: for a finding weighed by hand, the principle it comes from, what it found, and how much it counted;
+ * for a condition of the pattern's definition, whether the notes meet it.
+ */
 export function EvidenceList({ evidence }: { evidence: readonly Evidence[] }) {
   return (
     <ul className="analysis-evidence">
-      {evidence.map((each) => (
-        <li key={each.note}>
-          <span className="analysis-evidence-note">
-            <span className="analysis-rule">
-              <TermText text={Rule.name(each.rule)} />.
-            </span>{" "}
-            <TermText text={each.note} />
-          </span>
-          {each.weight !== 0 && (
-            <span
-              className={
-                each.weight > 0
-                  ? "analysis-weight analysis-weight-up"
-                  : "analysis-weight analysis-weight-down"
-              }
-            >
-              {weightText(each.weight)}
-            </span>
-          )}
-        </li>
-      ))}
+      {evidence.map((each) =>
+        each.kind === "Weighed" ? (
+          <WeighedItem key={each.note} each={each} />
+        ) : (
+          <ConditionItem key={each.condition} each={each} />
+        ),
+      )}
     </ul>
+  );
+}
+
+function ConditionItem({ each }: { each: Condition }) {
+  return (
+    <li>
+      <span className="analysis-evidence-note">
+        <span className="analysis-rule">
+          {each.isMet ? "Met." : "Not met."}
+        </span>{" "}
+        <TermText text={each.condition} />
+      </span>
+      <span
+        className={
+          each.isMet
+            ? "analysis-weight analysis-weight-up"
+            : "analysis-weight analysis-weight-down"
+        }
+      >
+        {each.isMet ? "✓" : "✗"}
+      </span>
+    </li>
+  );
+}
+
+function WeighedItem({ each }: { each: Weighed }) {
+  return (
+    <li>
+      <span className="analysis-evidence-note">
+        <span className="analysis-rule">
+          <TermText text={Rule.name(each.rule)} />.
+        </span>{" "}
+        <TermText text={each.note} />
+      </span>
+      {each.weight !== 0 && (
+        <span
+          className={
+            each.weight > 0
+              ? "analysis-weight analysis-weight-up"
+              : "analysis-weight analysis-weight-down"
+          }
+        >
+          {weightText(each.weight)}
+        </span>
+      )}
+    </li>
   );
 }
 
