@@ -76,7 +76,7 @@ const seventhChord = (
 export const chordConditions = {
   member: "Its members sound within its span.",
   decorated:
-    "Every other note within its span decorates it, as a passing or neighbor tone.",
+    "Every other note within its span decorates it as an embellishing tone.",
 } as const;
 
 export const chordEntries: readonly ChordEntry[] = [

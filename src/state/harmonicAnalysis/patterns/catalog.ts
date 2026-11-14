@@ -1,0 +1,62 @@
+/** Every pattern the analysis can name and every general rule about them, in one place, so that they can be listed and checked together. */
+import {
+  authenticCadence,
+  halfCadence,
+  imperfectAuthenticCadence,
+  perfectAuthenticCadence,
+  phrase,
+} from "#state/harmonicAnalysis/patterns/cadence.ts";
+import { chordEntries } from "#state/harmonicAnalysis/patterns/chord.ts";
+import { chordRules } from "#state/harmonicAnalysis/patterns/chordRules.ts";
+import { embellishmentPatterns } from "#state/harmonicAnalysis/patterns/embellishment.ts";
+import { embellishmentRules } from "#state/harmonicAnalysis/patterns/embellishmentRules.ts";
+import { functionRules } from "#state/harmonicAnalysis/patterns/functionRules.ts";
+import type { GeneralRule } from "#state/harmonicAnalysis/patterns/generalRule.ts";
+import { functionPatterns } from "#state/harmonicAnalysis/patterns/harmonicFunction.ts";
+import {
+  keySignature,
+  majorKey,
+  minorKey,
+  modulation,
+} from "#state/harmonicAnalysis/patterns/key.ts";
+import { keyRules } from "#state/harmonicAnalysis/patterns/keyRules.ts";
+import {
+  diatonicChord,
+  secondaryDominant,
+  secondaryLeadingToneChord,
+} from "#state/harmonicAnalysis/patterns/numeral.ts";
+import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
+
+export const patterns: readonly Pattern[] = [
+  majorKey,
+  minorKey,
+  keySignature,
+  modulation,
+  ...chordEntries,
+  ...embellishmentPatterns,
+  diatonicChord,
+  secondaryDominant,
+  secondaryLeadingToneChord,
+  ...functionPatterns,
+  authenticCadence,
+  perfectAuthenticCadence,
+  imperfectAuthenticCadence,
+  halfCadence,
+  phrase,
+];
+
+export const generalRules: readonly GeneralRule[] = [
+  ...keyRules,
+  ...chordRules,
+  ...embellishmentRules,
+  ...functionRules,
+];
+
+export function patternOf(id: string): Pattern | undefined {
+  return patterns.find((pattern) => pattern.id === id);
+}
+
+/** The general rules about a pattern, for a closer look at a hypothesis of it. */
+export function rulesAbout(patternId: string): readonly GeneralRule[] {
+  return generalRules.filter((rule) => rule.patternIds.includes(patternId));
+}

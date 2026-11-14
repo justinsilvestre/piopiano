@@ -1,41 +1,66 @@
 import { describe, expect, it } from "vitest";
-import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
-import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 import {
-  melody,
-  stepsOf,
-} from "#state/harmonicAnalysis/observations/passageForTest.ts";
-import { embellishmentShapeOf } from "#state/harmonicAnalysis/patterns/embellishment.ts";
+  roleInLine,
+  rolesApproached,
+} from "#state/harmonicAnalysis/patterns/embellishment.ts";
 
-/** The shape of the second note of a melody in quarter notes, with the passage heard up to `upTo`. */
-function shapeOfSecond(names: readonly string[], upTo = names.length - 1) {
-  const heard = heardUpTo(observe(stepsOf(melody(...names))), upTo);
-  const note = heard.notes[1];
-  return note === undefined ? undefined : embellishmentShapeOf(heard, note);
-}
+const C5 = 72;
+const D5 = 74;
+const E5 = 76;
+const G5 = 79;
+const B4 = 71;
 
-describe("embellishmentShapeOf", () => {
-  it("gives a note between two others, moving by step one way, the shape of a passing tone", () => {
-    expect(shapeOfSecond(["C5", "D5", "E5"])?.kind).toBe("Passing");
+describe("roleInLine", () => {
+  it("gives a note between two others, moving by step one way, the role of a passing tone", () => {
+    expect(roleInLine(C5, D5, E5)).toBe("Passing");
   });
 
-  it("gives a note that leaves another by step and returns to it the shape of a neighbor tone", () => {
-    expect(shapeOfSecond(["C5", "D5", "C5"])?.kind).toBe("Neighbor");
+  it("gives a note that leaves another by step and returns to it the role of a neighbor tone", () => {
+    expect(roleInLine(C5, D5, C5)).toBe("Neighbor");
   });
 
-  it("gives no shape until the note after has been heard", () => {
-    expect(shapeOfSecond(["C5", "D5", "E5"], 1)).toBeUndefined();
+  it("gives a note reached by step and left by leap the role of an incomplete neighbor tone", () => {
+    expect(roleInLine(C5, D5, G5)).toBe("IncompleteNeighbor");
   });
 
-  it("gives no shape to a note left by leap", () => {
-    expect(shapeOfSecond(["C5", "D5", "G5"])).toBeUndefined();
+  it("gives a note reached by leap and left by step the role of an incomplete neighbor tone", () => {
+    expect(roleInLine(G5, D5, C5)).toBe("IncompleteNeighbor");
   });
 
-  it("gives no shape to a note that turns back to a different note", () => {
-    expect(shapeOfSecond(["C5", "D5", "C#5"])).toBeUndefined();
+  it("gives a note repeated and left down by step the role of a suspension", () => {
+    expect(roleInLine(D5, D5, C5)).toBe("Suspension");
   });
 
-  it("does not call a note on a weaker beat than the one it moves to accented", () => {
-    expect(shapeOfSecond(["E5", "F5", "E5"])?.isAccented).toBe(false);
+  it("gives a note repeated and left up by step the role of a retardation", () => {
+    expect(roleInLine(B4, B4, C5)).toBe("Retardation");
+  });
+
+  it("gives a note reached by step and repeated the role of an anticipation", () => {
+    expect(roleInLine(C5, D5, D5)).toBe("Anticipation");
+  });
+
+  it("gives no role to a note reached and left by leap", () => {
+    expect(roleInLine(C5, G5, C5)).toBeUndefined();
+  });
+
+  it("gives no role to a note that turns back by step to a different note", () => {
+    expect(roleInLine(C5, D5, 73)).toBeUndefined();
+  });
+});
+
+describe("rolesApproached", () => {
+  it("allows only a suspension or retardation for a note repeated as the chord arrives", () => {
+    expect(rolesApproached("CommonTone", true)).toEqual([
+      "Suspension",
+      "Retardation",
+    ]);
+  });
+
+  it("allows no role for a note repeated after the chord arrives", () => {
+    expect(rolesApproached("CommonTone", false)).toEqual([]);
+  });
+
+  it("allows an anticipation only after the chord arrives", () => {
+    expect(rolesApproached("Step", true)).not.toContain("Anticipation");
   });
 });

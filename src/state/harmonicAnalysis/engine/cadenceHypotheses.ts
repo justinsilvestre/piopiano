@@ -18,6 +18,7 @@ import {
   cadenceConditions,
   cadenceFit,
   halfCadence,
+  imperfectAuthenticCadence,
   isAuthenticArrival,
   isHalfCadenceGoal,
   isPerfect,
@@ -68,7 +69,7 @@ export function derivedCadences(
     found.set(authentic.id, {
       ...authentic,
       label: `${perfect ? "Perfect" : "Imperfect"} authentic cadence in ${keyName(goal.key)}`,
-      pattern: perfect ? perfectAuthenticCadence : authenticCadence,
+      pattern: perfect ? perfectAuthenticCadence : imperfectAuthenticCadence,
     });
   }
   const lost = all.flatMap((each) =>

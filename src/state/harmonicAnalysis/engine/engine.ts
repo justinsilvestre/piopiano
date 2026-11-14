@@ -14,6 +14,7 @@ import { judgeEvent } from "#state/harmonicAnalysis/engine/chordJudge.ts";
 import { openedChords } from "#state/harmonicAnalysis/engine/chordOpening.ts";
 import {
   openedEmbellishments,
+  openedHeldOver,
   settled,
   type Toleration,
 } from "#state/harmonicAnalysis/engine/embellishmentHypotheses.ts";
@@ -73,6 +74,11 @@ export function revised(
   }
   const opened = [
     ...openedEmbellishments(heard, tolerations, found),
+    ...openedHeldOver(
+      heard,
+      chords.map((each) => each.hypothesis),
+      found,
+    ),
     ...openedKeys(
       heard,
       chords.map((each) => each.hypothesis),

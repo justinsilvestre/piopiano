@@ -5,6 +5,8 @@
 import type { Layer } from "#state/harmonicAnalysis/analysis.ts";
 import type { Pending } from "#state/harmonicAnalysis/engine/decoration.ts";
 import type { Chord } from "#state/harmonicAnalysis/patterns/chord.ts";
+import type { Role } from "#state/harmonicAnalysis/patterns/embellishment.ts";
+import type { HarmonicFunction } from "#state/harmonicAnalysis/patterns/harmonicFunction.ts";
 import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 import type { Numeral } from "#state/harmonicAnalysis/patterns/numeral.ts";
 import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
@@ -58,13 +60,22 @@ export type EmbellishmentHypothesis = Base &
   Readonly<{
     kind: "Embellishment";
     noteId: number;
-    role: "Passing" | "Neighbor";
+    role: Role;
+    /** The pitch before the note in its line, or the note's own pitch when it is held over from the chord before. */
+    beforeMidi: number;
   }>;
 
 export type KeyHypothesis = Base & Readonly<{ kind: "Key"; key: Key }>;
 
 export type NumeralHypothesis = Base &
-  Readonly<{ kind: "Numeral"; numeral: Numeral; key: Key; chordId: string }>;
+  Readonly<{
+    kind: "Numeral";
+    numeral: Numeral;
+    key: Key;
+    chordId: string;
+    /** The chord's function in the key, where the catalog gives it one. */
+    harmonicFunction: HarmonicFunction | undefined;
+  }>;
 
 export type CadenceHypothesis = Base &
   Readonly<{ kind: "Cadence"; cadence: "Authentic" | "Half"; key: Key }>;

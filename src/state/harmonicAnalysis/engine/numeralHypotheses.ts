@@ -11,6 +11,7 @@ import type {
 import { functionName } from "#state/harmonicAnalysis/engine/readingWords.ts";
 import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import { wordsFor } from "#state/harmonicAnalysis/patterns/chord.ts";
+import { functionOf } from "#state/harmonicAnalysis/patterns/harmonicFunction.ts";
 import { keyId, keyName } from "#state/harmonicAnalysis/patterns/key.ts";
 import {
   diatonicChord,
@@ -79,5 +80,6 @@ function numeralFor(
     numeral,
     key: key.key,
     chordId: chord.id,
+    harmonicFunction: functionOf(numeral, chord.chord, chord.bassMember),
   };
 }

@@ -32,8 +32,8 @@ describe("judgeEvent", () => {
     expect(cChordAfter("C5", "E5", "G5", "A5", "B5", "C#6")?.end).toBe(4);
   });
 
-  it("ends a chord before a decoration once the next note leaves it by leap", () => {
-    expect(cChordAfter("C5", "E5", "D5", "G5")?.end).toBe(2);
+  it("ends a chord before a decoration once the next note turns back to a different note", () => {
+    expect(cChordAfter("C5", "E5", "F5", "D#5")?.end).toBe(2);
   });
 
   it("raises its support as more of its members are heard", () => {

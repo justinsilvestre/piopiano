@@ -1,5 +1,5 @@
 /**
- * Whether a note outside a chord can decorate it as a passing or neighbor tone.
+ * Whether a note outside a chord can decorate it as an embellishing tone.
  * Such a note is checked against the note before it in its line as it is struck,
  * and stays pending until the next note in its line shows how it is left.
  */
@@ -8,67 +8,111 @@ import {
   previousInLine,
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
+import type { PitchClass } from "#state/harmonicAnalysis/observations/pitch.ts";
 import {
-  isStep,
-  type PitchClass,
-} from "#state/harmonicAnalysis/observations/pitch.ts";
+  type Motion,
+  motionBetween,
+  type Role,
+  roleInLine,
+  rolesApproached,
+} from "#state/harmonicAnalysis/patterns/embellishment.ts";
 
 /** A note outside a chord, waiting for the next note in its line. */
 export type Pending = Readonly<{
   noteId: number;
   midi: number;
   eventIndex: number;
-  /** Whether the line reached the note moving up (1) or down (-1). */
+  approach: Motion;
+  /** Whether the line reached the note moving up (1), down (-1), or neither (0). */
   direction: number;
   beforeMidi: number;
   /** Whether the note before it is a member of the chord, rather than a first passing tone. */
   isFromMember: boolean;
+  /** Whether the note sounds as the chord arrives, which makes it accented. */
+  isAtChordStart: boolean;
 }>;
 
 /**
- * How the note outside the chord is reached, or undefined when it cannot begin a passing or neighbor tone over it:
- * by step from a member, or by step onward from a passing tone that was itself reached from a member, as two passing tones fill a fourth.
+ * How the note outside the chord is reached, or undefined when it cannot begin an embellishing tone over it.
+ * By step, it must come from a member, or go onward from a passing tone that came from one, as two passing tones fill a fourth.
+ * By common tone, it must sound as the chord arrives, as a suspension or retardation does.
+ * By leap, it must sound as the chord arrives, as an accented appoggiatura does. Kostka finds appoggiaturas accented as a very general rule,
+ * and Burstein's definition sets no such limit; the analysis keeps it so that a leap after the chord has arrived, in the bass above all, ends the chord there.
  */
 export function approachOver(
   heard: Heard,
   note: ObservedNote,
   members: readonly PitchClass[],
   pending: readonly Pending[],
+  isAtChordStart: boolean,
 ): Pending | undefined {
   const before = previousInLine(heard, note);
-  if (before === undefined || !isStep(before.midi, note.midi)) return undefined;
+  if (before === undefined) return undefined;
+  const approach = motionBetween(before.midi, note.midi);
   const direction = Math.sign(note.midi - before.midi);
   const isFromMember = members.includes(before.pitchClass);
   const isSecondPassing = pending.some(
     (each) =>
       each.noteId === before.id &&
+      each.approach === "Step" &&
       each.isFromMember &&
       each.direction === direction,
   );
-  if (!isFromMember && !isSecondPassing) return undefined;
+  const isAllowed =
+    approach === "CommonTone"
+      ? isAtChordStart
+      : approach === "Step"
+        ? isFromMember || isSecondPassing
+        : isAtChordStart;
+  if (!isAllowed) return undefined;
   return {
     noteId: note.id,
     midi: note.midi,
     eventIndex: note.eventIndex,
+    approach,
     direction,
     beforeMidi: before.midi,
     isFromMember,
+    isAtChordStart,
   };
 }
 
+/** The roles the pending note can still take. A note reached from a passing tone can only be a second passing tone. */
+export function rolesOf(pending: Pending): readonly Role[] {
+  const roles = rolesApproached(pending.approach, pending.isAtChordStart);
+  return pending.approach === "Step" && !pending.isFromMember
+    ? roles.filter((role) => role === "Passing")
+    : roles;
+}
+
 /**
- * Whether the next note in the line completes a passing or neighbor tone: going on by step in the same direction,
- * to a member or after a note reached from a member, or returning by step to the member it left.
+ * The role the next note in the line completes for the pending note, if it completes one.
+ * The note it goes to must be a member of the chord, except where the embellishing tone leads on to the next chord:
+ * a passing tone that came from a member, an incomplete neighbor left by leap, and an anticipation.
  */
+export function roleLeftAs(
+  pending: Pending,
+  after: ObservedNote,
+  isAfterMember: boolean,
+): Role | undefined {
+  const role = roleInLine(pending.beforeMidi, pending.midi, after.midi);
+  if (role === undefined || !rolesOf(pending).includes(role)) return undefined;
+  switch (role) {
+    case "Passing":
+      return isAfterMember || pending.isFromMember ? role : undefined;
+    case "IncompleteNeighbor":
+      return pending.approach === "Step" || isAfterMember ? role : undefined;
+    case "Anticipation":
+      return role;
+    default:
+      return isAfterMember ? role : undefined;
+  }
+}
+
 export function isLeftWell(
   pending: Pending,
   after: ObservedNote,
   isAfterMember: boolean,
 ): boolean {
-  if (!isStep(pending.midi, after.midi)) return false;
-  if (Math.sign(after.midi - pending.midi) !== pending.direction)
-    return (
-      pending.isFromMember && isAfterMember && after.midi === pending.beforeMidi
-    );
-  return isAfterMember || pending.isFromMember;
+  return roleLeftAs(pending, after, isAfterMember) !== undefined;
 }

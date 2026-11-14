@@ -11,6 +11,7 @@ import {
   type Numeral,
 } from "#state/harmonicAnalysis/patterns/numeral.ts";
 import {
+  burstein,
   kostka,
   type Pattern,
 } from "#state/harmonicAnalysis/patterns/pattern.ts";
@@ -22,6 +23,12 @@ export const authenticCadence: Pattern = {
   definition:
     "A phrase's harmonic goal reached by a tonic triad after some form of V or vii°.",
   citation: kostka(145),
+  variants: [
+    {
+      text: "Burstein defines it as V or V⁷ moving to I at the end of a phrase, and adds that both chords are almost always in root position.",
+      citation: burstein(112),
+    },
+  ],
   presupposes: ["diatonic-chord", "phrase"],
 };
 
@@ -35,6 +42,21 @@ export const perfectAuthenticCadence: Pattern = {
   presupposes: ["authentic-cadence"],
 };
 
+export const imperfectAuthenticCadence: Pattern = {
+  id: "imperfect-authentic-cadence",
+  name: "Imperfect authentic cadence",
+  layer: "Cadence",
+  definition: "Any authentic cadence that is not perfect.",
+  citation: kostka(145),
+  variants: [
+    {
+      text: "Burstein names it by the melody alone: an authentic cadence whose melody ends on the third or fifth degree, the third or fifth of the tonic chord.",
+      citation: burstein(113),
+    },
+  ],
+  presupposes: ["authentic-cadence"],
+};
+
 export const halfCadence: Pattern = {
   id: "half-cadence",
   name: "Half cadence",
@@ -42,6 +64,12 @@ export const halfCadence: Pattern = {
   definition:
     "A phrase that comes to rest on V, whatever chord comes before it.",
   citation: kostka(147),
+  variants: [
+    {
+      text: "Burstein defines it as a cadence ending on a V triad, almost always in root position.",
+      citation: burstein(112),
+    },
+  ],
   presupposes: ["diatonic-chord", "phrase"],
 };
 
@@ -51,6 +79,12 @@ export const phrase: Pattern = {
   layer: "Phrase",
   definition: "A fairly self-contained musical idea that ends with a cadence.",
   citation: kostka(150),
+  variants: [
+    {
+      text: "Burstein calls it the basic unit of tonal music, like a sentence in language. Where it ends depends on its rhythm and melody as well as its chords.",
+      citation: burstein(112),
+    },
+  ],
   presupposes: [],
 };
 

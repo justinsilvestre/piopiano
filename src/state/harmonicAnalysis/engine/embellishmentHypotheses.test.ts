@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
+import type {
+  TestEvent,
+  TestNote,
+} from "#state/harmonicAnalysis/observations/passageForTest.ts";
+
+const right = (name: string, length: number): TestNote => ({ name, length });
+const left = (name: string, length: number): TestNote => ({
+  name,
+  length,
+  hand: "LeftHand",
+});
+
+/** The confirmed embellishing tones once the whole passage is heard, as "role at MIDI pitch". */
+function confirmedIn(events: readonly TestEvent[]): readonly string[] {
+  const snapshot = snapshotsOf(events).at(-1);
+  return [...(snapshot?.hypotheses.values() ?? [])].flatMap((hypothesis) =>
+    hypothesis.kind === "Embellishment" && hypothesis.status === "Ended"
+      ? [`${hypothesis.role} at ${hypothesis.beforeMidi}`]
+      : [],
+  );
+}
+
+describe("embellishing tones heard by the engine", () => {
+  it("hears an F struck again over a C chord, falling to E, as a suspension", () => {
+    const events: readonly TestEvent[] = [
+      { at: 0, notes: [left("F3", 0.5), right("A4", 0.5), right("F5", 0.5)] },
+      { at: 0.5, notes: [left("C3", 1), right("G4", 1), right("F5", 0.25)] },
+      { at: 0.75, notes: [right("E5", 0.75)] },
+    ];
+    expect(confirmedIn(events)).toContain("Suspension at 77");
+  });
+
+  it("hears an F held over a C chord, falling to E, as a suspension", () => {
+    const events: readonly TestEvent[] = [
+      { at: 0, notes: [left("F3", 0.5), right("A4", 0.5), right("F5", 0.75)] },
+      { at: 0.5, notes: [left("C3", 1), right("G4", 1)] },
+      { at: 0.75, notes: [right("E5", 0.75)] },
+    ];
+    expect(confirmedIn(events)).toContain("Suspension at 77");
+  });
+
+  it("hears a B struck again over a C chord, rising to C, as a retardation", () => {
+    const events: readonly TestEvent[] = [
+      { at: 0, notes: [left("G2", 0.5), right("D4", 0.5), right("B4", 0.5)] },
+      { at: 0.5, notes: [left("C3", 1), right("E4", 1), right("B4", 0.25)] },
+      { at: 0.75, notes: [right("C5", 0.75)] },
+    ];
+    expect(confirmedIn(events)).toContain("Retardation at 71");
+  });
+
+  it("hears a D reached by step and struck again with the next chord as an anticipation", () => {
+    const events: readonly TestEvent[] = [
+      { at: 0, notes: [left("C3", 0.75), right("C5", 0.25)] },
+      { at: 0.25, notes: [right("E5", 0.25)] },
+      { at: 0.5, notes: [right("D5", 0.25)] },
+      { at: 0.75, notes: [left("G2", 0.5), right("D5", 0.5)] },
+    ];
+    expect(confirmedIn(events)).toContain("Anticipation at 76");
+  });
+
+  it("hears a D reached by step and left by leap as an incomplete neighbor tone", () => {
+    const events: readonly TestEvent[] = [
+      { at: 0, notes: [left("C3", 1), right("C5", 0.25)] },
+      { at: 0.25, notes: [right("E5", 0.25)] },
+      { at: 0.5, notes: [right("F5", 0.25)] },
+      { at: 0.75, notes: [right("C5", 0.25)] },
+    ];
+    expect(confirmedIn(events)).toContain("IncompleteNeighbor at 76");
+  });
+});

@@ -1,5 +1,5 @@
 /**
- * How the notes of one event bear on a chord hypothesis: it absorbs its members, tolerates notes that can decorate it,
+ * How the notes of one event bear on a chord hypothesis: it absorbs its members, tolerates notes that can decorate it as embellishing tones,
  * and is contradicted by any other note, which ends its span there.
  * A decoration that the next note in its line fails to complete ends the span before the decoration, even after the span has ended.
  */
@@ -65,10 +65,13 @@ export function judgeEvent(
         memberIds = [...memberIds, note.id];
         continue;
       }
-      const approach = approachOver(heard, note, members, [
-        ...hypothesis.pending,
-        ...pending,
-      ]);
+      const approach = approachOver(
+        heard,
+        note,
+        members,
+        [...hypothesis.pending, ...pending],
+        eventIndex === hypothesis.start,
+      );
       if (approach !== undefined) {
         pending = [...pending, approach];
         tolerated.push(approach);

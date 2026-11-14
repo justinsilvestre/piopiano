@@ -43,8 +43,8 @@ const toTheDominant: readonly TestEvent[] = [
   })),
 }));
 
-/** C and E over C, then a D left by leap after the bass has left the chord. */
-const lateLeap: readonly TestEvent[] = [
+/** C and E over C, then a D that turns back to E♭ after the bass has left the chord. */
+const wrongTurn: readonly TestEvent[] = [
   {
     at: 0,
     notes: [
@@ -55,13 +55,13 @@ const lateLeap: readonly TestEvent[] = [
   { at: 0.25, notes: [{ name: "E5", length: 0.25 }] },
   { at: 0.5, notes: [{ name: "D5", length: 0.25 }] },
   { at: 0.75, notes: [{ name: "F#2", length: 0.25, hand: "LeftHand" }] },
-  { at: 1, notes: [{ name: "A5", length: 0.25 }] },
+  { at: 1, notes: [{ name: "Eb5", length: 0.25 }] },
 ];
 
 // Each analysis takes a moment, so the tests share one run of each passage.
 const scale = snapshotsOf(scaleOverC);
 const phrase = snapshotsOf(toTheDominant);
-const leap = snapshotsOf(lateLeap);
+const turn = snapshotsOf(wrongTurn);
 
 describe("analyse", () => {
   describe("on a scale rising over a held C", () => {
@@ -140,9 +140,9 @@ describe("analyse", () => {
     });
   });
 
-  describe("on a decoration left by leap after its chord has ended", () => {
+  describe("on a decoration left the wrong way after its chord has ended", () => {
     it("moves the chord's end back to the decoration", () => {
-      expect(changesAt(leap, 4, "chord:0:C")).toEqual(["Resegmented"]);
+      expect(changesAt(turn, 4, "chord:0:C")).toEqual(["Resegmented"]);
     });
   });
 

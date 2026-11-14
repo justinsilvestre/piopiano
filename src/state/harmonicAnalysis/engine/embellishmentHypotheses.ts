@@ -1,27 +1,35 @@
 /**
- * Passing and neighbor tones. A note opens as both, or as a passing tone alone when it follows another passing tone,
- * once some chord tolerates it as a possible decoration. The next note in its line settles which it is, or that it is neither.
+ * Embellishing tones. A note opens in every role its approach allows once some chord tolerates it as a possible decoration,
+ * and a note held over from a chord into the next one, outside it, opens as a suspension and a retardation.
+ * The next note in its line settles which role it has, or that it has none.
  */
-import type { Pending } from "#state/harmonicAnalysis/engine/decoration.ts";
-import type {
-  EmbellishmentHypothesis,
-  Hypothesis,
+import {
+  type Pending,
+  rolesOf,
+} from "#state/harmonicAnalysis/engine/decoration.ts";
+import {
+  type ChordHypothesis,
+  covers,
+  type EmbellishmentHypothesis,
+  type Hypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   type Heard,
   nextInLine,
   noteOf,
   previousInLine,
+  soundingAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
 import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import { noteAt } from "#state/harmonicAnalysis/observations/place.ts";
+import { pitchClassesOf } from "#state/harmonicAnalysis/patterns/chord.ts";
 import {
   embellishmentConditions,
-  embellishmentShapeOf,
-  neighborTone,
   OPEN_EMBELLISHMENT_FIT,
-  passingTone,
+  patternOfRole,
+  type Role,
+  roleInLine,
 } from "#state/harmonicAnalysis/patterns/embellishment.ts";
 
 /** A note a chord tolerates, and the chord. */
@@ -42,15 +50,54 @@ export function openedEmbellishments(
     const note = noteOf(heard, noteId);
     const before = note === undefined ? undefined : previousInLine(heard, note);
     if (note === undefined || before === undefined) return [];
-    const roles = each.some((one) => one.pending.isFromMember)
-      ? (["Passing", "Neighbor"] as const)
-      : (["Passing"] as const);
+    const roles = new Set(each.flatMap((one) => rolesOf(one.pending)));
     const restsOn = each.map((one) => one.chordId);
-    return roles
-      .map((role) => opened(heard, note, before, role, restsOn))
+    return [...roles]
+      .map((role) =>
+        opened(heard, note, { role, before, start: note.eventIndex, restsOn }),
+      )
       .filter((hypothesis) => !hypotheses.has(hypothesis.id))
       .map((hypothesis) => settled(heard, hypothesis));
   });
+}
+
+/**
+ * Suspensions and retardations held over a chord's arrival: notes struck before the chord began, still sounding as it begins,
+ * outside it, and members of a chord they sounded in before.
+ */
+export function openedHeldOver(
+  heard: Heard,
+  chords: readonly ChordHypothesis[],
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+): readonly EmbellishmentHypothesis[] {
+  const all = [...hypotheses.values()].filter((each) => each.kind === "Chord");
+  const wasMember = (note: ObservedNote) =>
+    all.some(
+      (each) =>
+        covers(each, note.eventIndex) &&
+        pitchClassesOf(each.chord).includes(note.pitchClass),
+    );
+  return chords.flatMap((chord) =>
+    soundingAt(heard, chord.start)
+      .filter(
+        (note) =>
+          note.eventIndex < chord.start &&
+          !pitchClassesOf(chord.chord).includes(note.pitchClass) &&
+          wasMember(note),
+      )
+      .flatMap((note) =>
+        (["Suspension", "Retardation"] as const).map((role) =>
+          opened(heard, note, {
+            role,
+            before: note,
+            start: chord.start,
+            restsOn: [chord.id],
+          }),
+        ),
+      )
+      .filter((hypothesis) => !hypotheses.has(hypothesis.id))
+      .map((hypothesis) => settled(heard, hypothesis)),
+  );
 }
 
 /** The hypothesis once the next note in its line has been heard: confirmed if it leaves the note as its role requires, closed if not. */
@@ -63,7 +110,8 @@ export function settled(
   if (hypothesis.status !== "Open" || note === undefined || after === undefined)
     return hypothesis;
   const isConfirmed =
-    embellishmentShapeOf(heard, note)?.kind === hypothesis.role;
+    roleInLine(hypothesis.beforeMidi, note.midi, after.midi) ===
+    hypothesis.role;
   return {
     ...hypothesis,
     end: after.eventIndex,
@@ -71,10 +119,7 @@ export function settled(
     support: isConfirmed ? 1 : hypothesis.support,
     reasons: [
       {
-        condition:
-          hypothesis.role === "Passing"
-            ? embellishmentConditions.passingLeft
-            : embellishmentConditions.neighborLeft,
+        condition: embellishmentConditions.left[hypothesis.role],
         isMet: isConfirmed,
         noteIds: [after.id],
       },
@@ -82,23 +127,27 @@ export function settled(
   };
 }
 
+type Opening = Readonly<{
+  role: Role;
+  /** The note before in the line, or the note itself when it is held over. */
+  before: ObservedNote;
+  start: number;
+  restsOn: readonly string[];
+}>;
+
 function opened(
   heard: Heard,
   note: ObservedNote,
-  before: ObservedNote,
-  role: "Passing" | "Neighbor",
-  restsOn: readonly string[],
+  { role, before, start, restsOn }: Opening,
 ): EmbellishmentHypothesis {
-  const name = capitalized(noteAt(note, heard.events));
-  const kind = role === "Passing" ? "passing" : "neighbor";
   return {
     kind: "Embellishment",
     id: `melody:${note.id}:${role}`,
     layer: "Melody",
-    label: role === "Passing" ? "P" : "N",
-    claim: `${name} is a ${kind} tone, reached by step from ${nameOf(before.spelling)}.`,
-    pattern: role === "Passing" ? passingTone : neighborTone,
-    start: note.eventIndex,
+    label: LABELS[role],
+    claim: claimOf(heard, note, before, role),
+    pattern: patternOfRole(role),
+    start,
     end: undefined,
     status: "Open",
     support: OPEN_EMBELLISHMENT_FIT,
@@ -107,12 +156,52 @@ function opened(
       {
         condition: embellishmentConditions.approached,
         isMet: true,
-        noteIds: [before.id, note.id],
+        noteIds: before.id === note.id ? [note.id] : [before.id, note.id],
       },
     ],
     noteId: note.id,
     role,
+    beforeMidi: before.midi,
   };
+}
+
+const LABELS = {
+  Passing: "P",
+  Neighbor: "N",
+  IncompleteNeighbor: "IN",
+  Suspension: "Sus",
+  Retardation: "Ret",
+  Anticipation: "Ant",
+} satisfies Record<Role, string>;
+
+const NAMES = {
+  Passing: "a passing tone",
+  Neighbor: "a neighbor tone",
+  IncompleteNeighbor: "an incomplete neighbor tone",
+  Suspension: "a suspension",
+  Retardation: "a retardation",
+  Anticipation: "an anticipation",
+} satisfies Record<Role, string>;
+
+function claimOf(
+  heard: Heard,
+  note: ObservedNote,
+  before: ObservedNote,
+  role: Role,
+): string {
+  const name = capitalized(noteAt(note, heard.events));
+  const from = nameOf(before.spelling);
+  const reached =
+    before.id === note.id
+      ? "held over from the chord before"
+      : before.midi === note.midi
+        ? `repeated from the chord before`
+        : `reached by ${isLeap(before, note) ? "leap" : "step"} from ${from}`;
+  return `${name} is ${NAMES[role]}, ${reached}.`;
+}
+
+function isLeap(before: ObservedNote, note: ObservedNote): boolean {
+  return Math.abs(note.midi - before.midi) > 2;
 }
 
 function capitalized(text: string): string {
