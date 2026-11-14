@@ -4,6 +4,91 @@ import { burstein, kostka } from "#state/harmonicAnalysis/patterns/pattern.ts";
 
 export const functionRules: readonly GeneralRule[] = [
   {
+    id: "mediant-substitutes-for-first-inversion-tonic",
+    statement:
+      "III and VII are rare in simple diatonic settings. iii in root position shares its bass and two notes with I⁶, and occasionally takes its place.",
+    citation: burstein(294),
+    patternIds: ["diatonic-chord", "tonic-function"],
+    kind: "Frequency",
+  },
+  {
+    id: "subtonic-leads-to-relative-major",
+    statement:
+      "In minor, the subtonic VII, built on the unraised seventh degree, most often leads to the relative major, and even when it goes straight to V it usually hints at a change of key.",
+    citation: burstein(300),
+    patternIds: ["diatonic-chord", "key-minor", "modulation"],
+    kind: "Succession",
+  },
+  {
+    id: "sequence-placement",
+    statement:
+      "Sequences usually occur in the middle of a phrase, and are especially common in the middle section of a piece. A harmonic sequence typically repeats a two-chord pattern.",
+    citation: burstein(304),
+    patternIds: ["sequence"],
+    kind: "Placement",
+  },
+  {
+    id: "sequence-overrides-function",
+    statement:
+      "Once a sequence starts, its pattern is expected to continue, so inside it chord successions follow the pattern rather than the functions of the chords, and successions unusual elsewhere may occur.",
+    citation: burstein(305),
+    patternIds: [
+      "sequence",
+      "tonic-function",
+      "subdominant-function",
+      "dominant-function",
+    ],
+    kind: "Succession",
+  },
+  {
+    id: "parallel-sixths-with-suspensions",
+    statement:
+      "Sequences of falling parallel sixth chords are often decorated with suspensions.",
+    citation: burstein(314),
+    patternIds: ["parallel-sixth-chords-sequence", "suspension"],
+    kind: "CoOccurrence",
+  },
+  {
+    id: "passing-six-four-over-second-degree",
+    statement:
+      "A passing six-four may appear over any degree in the bass, but most often over the second.",
+    citation: burstein(324),
+    patternIds: ["passing-six-four"],
+    kind: "Frequency",
+  },
+  {
+    id: "passing-subdominant-sixth",
+    statement:
+      "A common passing chord is IV⁶ in the middle of a bass rising by step from V to V⁶. It is not a dominant moving to a subdominant, since V moves through IV⁶ to V⁶.",
+    citation: burstein(333),
+    patternIds: ["passing-chord", "subdominant-function"],
+    kind: "Frequency",
+  },
+  {
+    id: "passing-dominant-sixth",
+    statement:
+      "Another common passing chord is V⁶ in a bass falling by step from I to vi or IV⁶. It does not act as a dominant, so in minor it usually appears as a minor v⁶.",
+    citation: burstein(334),
+    patternIds: ["passing-chord", "dominant-function"],
+    kind: "Frequency",
+  },
+  {
+    id: "tonicization-needs-accidental",
+    statement:
+      "Treating a note other than the tonic as a tonic for a moment almost always requires an accidental.",
+    citation: burstein(341),
+    patternIds: ["tonicization", "secondary-dominant"],
+    kind: "CoOccurrence",
+  },
+  {
+    id: "applied-leading-tone-resolves",
+    statement:
+      "The root of an applied leading-tone chord acts as a leading tone: it is not doubled, and in an outer voice it resolves up by step.",
+    citation: burstein(363),
+    patternIds: ["secondary-leading-tone", "tonicization"],
+    kind: "CoOccurrence",
+  },
+  {
     id: "cadential-six-four-not-after-dominant",
     statement:
       "Any tonic or subdominant chord may come before a cadential six-four, but since it delays V, it does not follow a dominant harmony.",

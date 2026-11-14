@@ -85,14 +85,29 @@ export type CadenceHypothesis = Base &
 
 /** A chord that embellishes the harmony around it, such as V⁴₃ passing between I and I⁶. Its span is the embellishing chord's. */
 export type EmbellishingChordHypothesis = Base &
-  Readonly<{ kind: "EmbellishingChord"; role: ChordRole; key: Key }>;
+  Readonly<{
+    kind: "EmbellishingChord";
+    role: ChordRole;
+    /** The key the embellishing chord is heard in, for those named by their place in a key. */
+    key: Key | undefined;
+  }>;
 
 /** A succession of chords in one key whose functions follow a progression, such as tonic–dominant–tonic. */
 export type ProgressionHypothesis = Base &
   Readonly<{ kind: "Progression"; shape: Shape; key: Key }>;
 
+/** A triad of the key treated for a moment as a tonic, reached from its applied dominant or leading-tone chord. */
+export type TonicizationHypothesis = Base &
+  Readonly<{ kind: "Tonicization"; key: Key; degree: number }>;
+
+/** A run of chords whose roots move in one of the catalog's sequence patterns. */
+export type SequenceHypothesis = Base &
+  Readonly<{ kind: "Sequence"; sequenceId: string }>;
+
 export type Hypothesis =
   | ChordHypothesis
+  | SequenceHypothesis
+  | TonicizationHypothesis
   | ProgressionHypothesis
   | EmbellishingChordHypothesis
   | EmbellishmentHypothesis

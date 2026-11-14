@@ -1,0 +1,30 @@
+/** Passages of block chords written out for engine tests, and lookups of what the engine holds after them. */
+import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
+import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import type { TestEvent } from "#state/harmonicAnalysis/observations/passageForTest.ts";
+
+/** Chords in half notes, each written from the bass up, the bass in the left hand. */
+export function chords(
+  ...voicings: readonly (readonly string[])[]
+): readonly TestEvent[] {
+  return voicings.map(([bass = "C3", ...upper], index) => ({
+    at: index / 2,
+    notes: [
+      { name: bass, length: 0.5, hand: "LeftHand" as const },
+      ...upper.map((name) => ({ name, length: 0.5 })),
+    ],
+  }));
+}
+
+/** The labels of the hypotheses of the given kind the engine has not ruled out once the whole passage is heard. */
+export function labelsOf(
+  events: readonly TestEvent[],
+  kind: Hypothesis["kind"],
+): readonly string[] {
+  const snapshot = snapshotsOf(events).at(-1);
+  return [...(snapshot?.hypotheses.values() ?? [])].flatMap((hypothesis) =>
+    hypothesis.kind === kind && hypothesis.status !== "Closed"
+      ? [hypothesis.label]
+      : [],
+  );
+}

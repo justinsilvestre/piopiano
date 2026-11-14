@@ -76,7 +76,8 @@ export function derivedEmbellishingChords(
   }
   const lost = all.flatMap((each) =>
     each.kind === "EmbellishingChord" &&
-    each.role !== "Cadential" &&
+    (each.pattern === passingDominantChord ||
+      each.pattern === neighborDominantChord) &&
     !found.has(each.id) &&
     each.status !== "Closed"
       ? [{ ...each, status: "Closed" as const }]

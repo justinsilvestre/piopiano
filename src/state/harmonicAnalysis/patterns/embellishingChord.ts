@@ -8,7 +8,52 @@ import {
   type Pattern,
 } from "#state/harmonicAnalysis/patterns/pattern.ts";
 
-export type ChordRole = "Passing" | "Neighbor" | "Cadential";
+export type ChordRole = "Passing" | "Neighbor" | "Cadential" | "Pedal";
+
+export const passingChord: Pattern = {
+  id: "passing-chord",
+  name: "Passing chord",
+  layer: "Function",
+  definition:
+    "A sonority formed by a passing tone in the bass, perhaps with embellishing tones in the upper voices: its bass passes by step, in one direction, from the bass of the chord before it to the bass of the chord after it.",
+  citation: burstein(330),
+  presupposes: ["passing-tone"],
+};
+
+export const neighborChord: Pattern = {
+  id: "neighbor-chord",
+  name: "Neighbor chord",
+  layer: "Function",
+  definition:
+    "A sonority formed by a neighbor tone in the bass, perhaps with embellishing tones in the upper voices: its bass leaves the bass of the chord before it by step and returns to it in the chord after it. Burstein's glossary also counts neighbor tones in the upper voices over a bass that stays put.",
+  citation: burstein(330),
+  presupposes: ["neighbor-tone"],
+};
+
+export const passingSixFour: Pattern = {
+  id: "passing-six-four",
+  name: "Passing six-four",
+  layer: "Function",
+  definition: "A triad in second inversion whose bass is a passing tone.",
+  citation: burstein(324),
+  presupposes: ["passing-chord"],
+};
+
+export const pedalSixFour: Pattern = {
+  id: "pedal-six-four",
+  name: "Pedal six-four",
+  layer: "Function",
+  definition:
+    "A triad in second inversion over the sustained bass of a root-position chord, its upper notes embellishing tones; a root-position chord on the same bass note comes both before and after it.",
+  citation: burstein(321),
+  variants: [
+    {
+      text: "Kostka says the chords on each side are usually, not always, on the same bass note.",
+      citation: kostka(140),
+    },
+  ],
+  presupposes: ["neighbor-tone"],
+};
 
 export const passingDominantChord: Pattern = {
   id: "passing-dominant-chord",
@@ -17,7 +62,7 @@ export const passingDominantChord: Pattern = {
   definition:
     "V⁴₃ or vii°⁶ between I and I⁶, whose bass passes by step from the bass of one to the bass of the other, so that it embellishes the tonic harmony.",
   citation: burstein(199),
-  presupposes: ["dominant-function", "tonic-function"],
+  presupposes: ["passing-chord", "dominant-function", "tonic-function"],
 };
 
 export const neighborDominantChord: Pattern = {
@@ -27,7 +72,7 @@ export const neighborDominantChord: Pattern = {
   definition:
     "V⁴₃ or vii°⁶ between two I chords, whose bass leaves the tonic by step and returns to it, so that it embellishes the tonic harmony.",
   citation: burstein(200),
-  presupposes: ["dominant-function", "tonic-function"],
+  presupposes: ["neighbor-chord", "dominant-function", "tonic-function"],
 };
 
 export const cadentialSixFour: Pattern = {
@@ -47,6 +92,10 @@ export const cadentialSixFour: Pattern = {
 };
 
 export const embellishingChordPatterns: readonly Pattern[] = [
+  passingChord,
+  neighborChord,
+  passingSixFour,
+  pedalSixFour,
   passingDominantChord,
   neighborDominantChord,
   cadentialSixFour,
@@ -57,6 +106,10 @@ export const embellishingChordConditions = {
     "V⁴₃ or vii°⁶ lies between tonic triads of the same key, each in root position or first inversion.",
   passingBass: "Its bass passes by step between theirs, in one direction.",
   neighborBass: "Its bass leaves theirs by step and returns to it.",
+  between:
+    "A chord ends or goes on where it begins, and another begins where it ends.",
+  pedalBass:
+    "It is in second inversion over the same bass note as root-position chords before and after it.",
   sixFour:
     "The notes of the tonic triad sound over the fifth degree in the bass.",
   sixFourResolves:
@@ -111,7 +164,7 @@ export function roleOfBass(
   beforeMidi: number,
   midi: number,
   afterMidi: number,
-): ChordRole | undefined {
+): "Passing" | "Neighbor" | undefined {
   if (!isStep(beforeMidi, midi) || !isStep(midi, afterMidi)) return undefined;
   if (afterMidi === beforeMidi) return "Neighbor";
   const isOnward = Math.sign(afterMidi - midi) === Math.sign(midi - beforeMidi);

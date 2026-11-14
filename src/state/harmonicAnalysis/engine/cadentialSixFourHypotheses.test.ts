@@ -28,8 +28,8 @@ function sixFourSupport(events: readonly TestEvent[]): number | undefined {
       each.role === "Cadential" &&
       each.label === "Cad⁶₄" &&
       each.status !== "Closed" &&
-      each.key.tonic.letter === "C" &&
-      each.key.mode === "Major",
+      each.key?.tonic.letter === "C" &&
+      each.key?.mode === "Major",
   )?.support;
 }
 

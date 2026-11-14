@@ -30,7 +30,10 @@ import {
   updatedKey,
 } from "#state/harmonicAnalysis/engine/keyHypotheses.ts";
 import { derivedNumerals } from "#state/harmonicAnalysis/engine/numeralHypotheses.ts";
+import { derivedPassingChords } from "#state/harmonicAnalysis/engine/passingChordHypotheses.ts";
 import { derivedProgressions } from "#state/harmonicAnalysis/engine/progressionHypotheses.ts";
+import { derivedSequences } from "#state/harmonicAnalysis/engine/sequenceHypotheses.ts";
+import { derivedTonicizations } from "#state/harmonicAnalysis/engine/tonicizationHypotheses.ts";
 import {
   type Heard,
   heardUpTo,
@@ -108,7 +111,13 @@ export function revised(
     found.set(hypothesis.id, hypothesis);
   for (const hypothesis of derivedEmbellishingChords(heard, found))
     found.set(hypothesis.id, hypothesis);
+  for (const hypothesis of derivedPassingChords(heard, found))
+    found.set(hypothesis.id, hypothesis);
   for (const hypothesis of derivedCadentialSixFours(heard, found))
+    found.set(hypothesis.id, hypothesis);
+  for (const hypothesis of derivedTonicizations(found))
+    found.set(hypothesis.id, hypothesis);
+  for (const hypothesis of derivedSequences(found))
     found.set(hypothesis.id, hypothesis);
   for (const hypothesis of derivedProgressions(found))
     found.set(hypothesis.id, hypothesis);

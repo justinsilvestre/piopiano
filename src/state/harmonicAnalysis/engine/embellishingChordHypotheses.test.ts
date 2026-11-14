@@ -1,32 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
-import type { TestEvent } from "#state/harmonicAnalysis/observations/passageForTest.ts";
-
-/** Chords in half notes, each written from the bass up, the bass in the left hand. */
-function chords(
-  ...voicings: readonly (readonly string[])[]
-): readonly TestEvent[] {
-  return voicings.map(([bass = "C3", ...upper], index) => ({
-    at: index / 2,
-    notes: [
-      { name: bass, length: 0.5, hand: "LeftHand" as const },
-      ...upper.map((name) => ({ name, length: 0.5 })),
-    ],
-  }));
-}
-
-/** What the engine holds of the given kind after the whole passage, as "label" for each hypothesis not ruled out. */
-function labelsOf(
-  events: readonly TestEvent[],
-  kind: string,
-): readonly string[] {
-  const snapshot = snapshotsOf(events).at(-1);
-  return [...(snapshot?.hypotheses.values() ?? [])].flatMap((hypothesis) =>
-    hypothesis.kind === kind && hypothesis.status !== "Closed"
-      ? [hypothesis.label]
-      : [],
-  );
-}
+import {
+  chords,
+  labelsOf,
+} from "#state/harmonicAnalysis/engine/chordsForTest.ts";
 
 const tonic = ["C3", "E4", "G4", "C5"];
 
@@ -53,5 +29,25 @@ describe("embellishing chords heard by the engine", () => {
       ["G2", "D4", "G4", "B4"],
     );
     expect(labelsOf(events, "EmbellishingChord")).toEqual([]);
+  });
+});
+
+describe("six-four chords heard by the engine", () => {
+  it("hears V⁶₄ between I and I⁶ as a passing six-four", () => {
+    const events = chords(
+      ["C3", "E4", "G4", "C5"],
+      ["D3", "D4", "G4", "B4"],
+      ["E3", "C4", "G4", "C5"],
+    );
+    expect(labelsOf(events, "EmbellishingChord")).toContain("G/D passing");
+  });
+
+  it("hears IV⁶₄ over the tonic's bass between two I chords as a pedal six-four", () => {
+    const events = chords(
+      ["C3", "E4", "G4", "C5"],
+      ["C3", "F4", "A4", "C5"],
+      ["C3", "E4", "G4", "C5"],
+    );
+    expect(labelsOf(events, "EmbellishingChord")).toContain("F/C pedal");
   });
 });

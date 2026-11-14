@@ -29,9 +29,14 @@ import {
   diatonicChord,
   secondaryDominant,
   secondaryLeadingToneChord,
+  tonicization,
 } from "#state/harmonicAnalysis/patterns/numeral.ts";
 import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
 import { progressionEntries } from "#state/harmonicAnalysis/patterns/progression.ts";
+import {
+  sequence,
+  sequenceTypes,
+} from "#state/harmonicAnalysis/patterns/sequence.ts";
 
 export const patterns: readonly Pattern[] = [
   majorKey,
@@ -43,9 +48,12 @@ export const patterns: readonly Pattern[] = [
   diatonicChord,
   secondaryDominant,
   secondaryLeadingToneChord,
+  tonicization,
   ...functionPatterns,
   ...embellishingChordPatterns,
   ...progressionEntries,
+  sequence,
+  ...sequenceTypes,
   authenticCadence,
   perfectAuthenticCadence,
   imperfectAuthenticCadence,

@@ -1,0 +1,97 @@
+/** Harmonic sequences: a segment of chords repeated in succession, transposed in a regular pattern, named by the motion of their roots. */
+import {
+  letterIndexOf,
+  modulo,
+} from "#state/harmonicAnalysis/observations/pitch.ts";
+import type { Chord } from "#state/harmonicAnalysis/patterns/chord.ts";
+import {
+  burstein,
+  type Pattern,
+} from "#state/harmonicAnalysis/patterns/pattern.ts";
+
+export const sequence: Pattern = {
+  id: "sequence",
+  name: "Sequence",
+  layer: "Phrase",
+  definition:
+    "A segment of music repeated one or more times in succession, transposed in a regular pattern. The segment may be as short as one harmony or as long as several measures.",
+  citation: burstein(304),
+  presupposes: [],
+};
+
+type SequenceEntry = Pattern &
+  Readonly<{
+    /** How far each root moves from the one before, in letter names upward, modulo 7, as a cycle that repeats. */
+    rootSteps: readonly number[];
+    /** What every chord of the sequence must be, where the type sets a condition on its chords. */
+    admits?: (chord: Chord, bassMember: number) => boolean;
+  }>;
+
+const sequenceType = (
+  id: string,
+  name: string,
+  definition: string,
+  page: number,
+  rootSteps: readonly number[],
+  admits?: SequenceEntry["admits"],
+): SequenceEntry => ({
+  id,
+  name,
+  layer: "Phrase",
+  definition,
+  citation: burstein(page),
+  presupposes: ["sequence"],
+  rootSteps,
+  ...(admits === undefined ? {} : { admits }),
+});
+
+const isMajorOrMinor = (chord: Chord) =>
+  chord.quality === "Major" || chord.quality === "Minor";
+
+export const sequenceTypes: readonly SequenceEntry[] = [
+  sequenceType(
+    "descending-fifths-sequence",
+    "Descending-fifths sequence",
+    "A sequence whose roots move alternately up a fourth and down a fifth, so that each root lies a fifth below the one before.",
+    308,
+    [3],
+  ),
+  sequenceType(
+    "ascending-fifths-sequence",
+    "Ascending-fifths sequence",
+    "A sequence whose roots move alternately up a fifth and down a fourth, every triad in it major or minor.",
+    309,
+    [4],
+    isMajorOrMinor,
+  ),
+  sequenceType(
+    "down-third-up-fourth-sequence",
+    "Down-a-third, up-a-fourth sequence",
+    "A sequence whose roots move alternately down a third and up a fourth. In its 5–6 variant every other chord is in first inversion, so that the bass rises by step.",
+    311,
+    [5, 3],
+  ),
+  sequenceType(
+    "down-fourth-up-second-sequence",
+    "Down-a-fourth, up-a-second sequence",
+    "A sequence whose roots move alternately down a fourth and up a step, sometimes called a Romanesca. In a variant every other chord is in first inversion, so that the bass falls by step.",
+    312,
+    [4, 1],
+  ),
+  sequenceType(
+    "parallel-sixth-chords-sequence",
+    "Parallel sixth chords",
+    "A sequence of triads in first inversion, each a step lower than the one before.",
+    313,
+    [6],
+    (_, bassMember) => bassMember === 1,
+  ),
+];
+
+/** How far the second chord's root lies above the first's, in letter names, modulo 7. */
+export function rootStep(from: Chord, to: Chord): number {
+  return modulo(letterIndexOf(to.root) - letterIndexOf(from.root), 7);
+}
+
+/** The fewest chords that make a sequence: a two-chord segment and one transposed repetition of it. */
+export const FEWEST_CHORDS = 4;

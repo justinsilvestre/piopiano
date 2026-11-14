@@ -16,6 +16,7 @@ import {
   type Key,
 } from "#state/harmonicAnalysis/patterns/key.ts";
 import {
+  burstein,
   kostka,
   type Pattern,
 } from "#state/harmonicAnalysis/patterns/pattern.ts";
@@ -37,7 +38,23 @@ export const secondaryDominant: Pattern = {
   definition:
     "A major triad or major-minor seventh chord that acts as the dominant of a major or minor triad of the key other than the tonic, written V/x or V⁷/x.",
   citation: kostka(256),
+  variants: [
+    {
+      text: "Burstein calls it an applied dominant: a chord with a chromatic note that acts as the dominant of a harmony other than I. Any major or minor triad of the key can be its goal.",
+      citation: burstein(342),
+    },
+  ],
   presupposes: ["diatonic-chord"],
+};
+
+export const tonicization: Pattern = {
+  id: "tonicization",
+  name: "Tonicization",
+  layer: "Key",
+  definition:
+    "A momentary change of key: a major or minor triad other than the tonic is treated for a moment as though it were the tonic, by being preceded by its applied dominant or leading-tone chord, without a cadence in the new key.",
+  citation: burstein(341),
+  presupposes: ["secondary-dominant"],
 };
 
 export const secondaryLeadingToneChord: Pattern = {
@@ -47,11 +64,20 @@ export const secondaryLeadingToneChord: Pattern = {
   definition:
     "A diminished triad, or a half-diminished or diminished seventh chord, whose root lies a half step below the root of a major or minor triad of the key other than the tonic, and which leads to it as vii° leads to I. Written vii°/x.",
   citation: kostka(273),
+  variants: [
+    {
+      text: "Burstein calls it an applied leading-tone chord, whose root lies a minor second below the root of its goal; viiø⁷ usually leads to a major triad.",
+      citation: burstein(363),
+    },
+  ],
   presupposes: ["diatonic-chord"],
 };
 
 /** The conditions of a Roman numeral's definition, as the analysis checks them. */
 export const numeralConditions = {
+  tonicizing:
+    "An applied dominant or leading-tone chord of a major or minor triad of the key sounds.",
+  tonicized: "The triad it leads to follows it.",
   diatonic:
     "The chord's notes belong to the key's scale, and the scale degree of its root gives the numeral.",
   applied:
