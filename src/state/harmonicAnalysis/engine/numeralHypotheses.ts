@@ -11,15 +11,23 @@ import type {
 import { functionName } from "#state/harmonicAnalysis/engine/readingWords.ts";
 import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import { wordsFor } from "#state/harmonicAnalysis/patterns/chord.ts";
+import {
+  augmentedChord,
+  augmentedSixthChord,
+  borrowedChord,
+  neapolitanChord,
+} from "#state/harmonicAnalysis/patterns/chromaticChord.ts";
 import { functionOf } from "#state/harmonicAnalysis/patterns/harmonicFunction.ts";
 import { keyId, keyName } from "#state/harmonicAnalysis/patterns/key.ts";
 import {
   diatonicChord,
+  type Numeral,
   numeralConditions,
   numeralOf,
   secondaryDominant,
   secondaryLeadingToneChord,
 } from "#state/harmonicAnalysis/patterns/numeral.ts";
+import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
 
 /** Every numeral the chords and keys give now, and every earlier one they no longer give, closed. */
 export function derivedNumerals(
@@ -42,6 +50,25 @@ export function derivedNumerals(
   return [...found.values(), ...lost];
 }
 
+function patternOfNumeral(numeral: Numeral): Pattern {
+  switch (numeral.kind) {
+    case "Diatonic":
+      return diatonicChord;
+    case "Applied":
+      return numeral.text.startsWith("V")
+        ? secondaryDominant
+        : secondaryLeadingToneChord;
+    case "Borrowed":
+      return borrowedChord;
+    case "Neapolitan":
+      return neapolitanChord;
+    case "AugmentedSixth":
+      return augmentedSixthChord;
+    case "Augmented":
+      return augmentedChord;
+  }
+}
+
 function numeralFor(
   chord: ChordHypothesis,
   key: KeyHypothesis,
@@ -50,18 +77,13 @@ function numeralFor(
   if (chord.status === "Closed" || !overlaps) return undefined;
   const numeral = numeralOf(chord.chord, key.key, chord.bassMember);
   if (numeral === undefined) return undefined;
-  const isDiatonic = numeral.kind === "Diatonic";
   return {
     kind: "Numeral",
     id: `numeral:${chord.id}:${keyId(key.key)}`,
     layer: "Function",
     label: `${nameOf(key.key.tonic)}${key.key.mode === "Minor" ? "m" : ""}: ${numeral.text}`,
     claim: `In ${keyName(key.key)}, the ${wordsFor(chord.chord)} is ${numeral.text}, ${functionName(numeral)}.`,
-    pattern: isDiatonic
-      ? diatonicChord
-      : numeral.text.startsWith("V")
-        ? secondaryDominant
-        : secondaryLeadingToneChord,
+    pattern: patternOfNumeral(numeral),
     start: Math.max(chord.start, key.start),
     end: chord.end,
     status: chord.status,
@@ -69,9 +91,7 @@ function numeralFor(
     restsOn: [chord.id, key.id],
     reasons: [
       {
-        condition: isDiatonic
-          ? numeralConditions.diatonic
-          : numeralConditions.applied,
+        condition: numeralConditions[numeral.kind],
         isMet: true,
         noteIds: [],
         via: chord.id,

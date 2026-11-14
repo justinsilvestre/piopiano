@@ -70,6 +70,9 @@ export function lanes(
     ((id: string): Emphasis =>
       memberIds === undefined || memberIds.has(id) ? "Plain" : "Aside");
   const rowCounts = rowCountsOf(analysis);
+  const supports = new Map(
+    beliefs.map((belief) => [belief.hypothesis.id, belief.support]),
+  );
   return layers.map((layer) => ({
     layer,
     rowCount: rowCounts.get(layer) ?? 1,
@@ -77,7 +80,7 @@ export function lanes(
       belief,
       ...spanUntil(belief.span, until),
       row,
-      leads: leads(analysis, beliefs, belief),
+      leads: leads(analysis, supports, belief),
       change: changes.get(belief.hypothesis.id),
       emphasis: emphasisOf(belief.hypothesis.id),
     })),
@@ -117,18 +120,52 @@ function inRows(
     .filter((belief) => belief.hypothesis.layer === layer && !belief.isRuledOut)
     .map((belief, order) => ({ belief, order }))
     .sort((a, b) => b.belief.support - a.belief.support || a.order - b.order);
+  // Each row's spans, kept in order of their starts, so that a span can be checked against a row by a binary search.
+  const rows: Readonly<{ start: number; end: number }>[][] = [];
   for (const { belief } of bySupport) {
     const span = spanUntil(belief.span, until);
-    const taken = new Set(
-      placed
-        .filter((other) => overlap(span, spanUntil(other.belief.span, until)))
-        .map((other) => other.row),
-    );
-    let row = 0;
-    while (taken.has(row)) row += 1;
+    let row = rows.findIndex((spans) => !overlapsAny(spans, span));
+    if (row < 0) row = rows.push([]) - 1;
+    insertByStart(rows[row] as { start: number; end: number }[], span);
     placed.push({ belief, row });
   }
   return placed;
+}
+
+/** Whether the span overlaps any of the spans, which do not overlap one another and are in order of their starts. */
+function overlapsAny(
+  spans: readonly Readonly<{ start: number; end: number }>[],
+  span: Readonly<{ start: number; end: number }>,
+): boolean {
+  const index = firstStartingAfter(spans, span.start);
+  const before = spans[index - 1];
+  const after = spans[index];
+  return (
+    (before !== undefined && overlap(before, span)) ||
+    (after !== undefined && overlap(after, span))
+  );
+}
+
+function insertByStart(
+  spans: Readonly<{ start: number; end: number }>[],
+  span: Readonly<{ start: number; end: number }>,
+): void {
+  spans.splice(firstStartingAfter(spans, span.start), 0, span);
+}
+
+/** The index of the first span starting after the time, by binary search. */
+function firstStartingAfter(
+  spans: readonly Readonly<{ start: number }>[],
+  time: number,
+): number {
+  let low = 0;
+  let high = spans.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if ((spans[middle]?.start ?? 0) <= time) low = middle + 1;
+    else high = middle;
+  }
+  return low;
 }
 
 function overlap(
@@ -140,14 +177,11 @@ function overlap(
 
 function leads(
   analysis: Analysis,
-  beliefs: readonly Belief[],
+  supports: ReadonlyMap<string, number>,
   belief: Belief,
 ): boolean {
-  const rivalIds = rivalIdsOf(analysis, belief.hypothesis.id);
-  return beliefs.every(
-    (other) =>
-      !rivalIds.includes(other.hypothesis.id) ||
-      other.support <= belief.support,
+  return rivalIdsOf(analysis, belief.hypothesis.id).every(
+    (id) => (supports.get(id) ?? Number.NEGATIVE_INFINITY) <= belief.support,
   );
 }
 

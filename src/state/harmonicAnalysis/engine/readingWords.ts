@@ -13,8 +13,20 @@ const DEGREE_NAMES = [
 
 /** What the chord does, such as "the dominant", or for an applied chord, what it leads to. */
 export function functionName(numeral: Numeral): string {
-  if (numeral.kind === "Diatonic")
-    return DEGREE_NAMES[numeral.degree - 1] ?? "a chord of the key";
+  switch (numeral.kind) {
+    case "Diatonic":
+      return DEGREE_NAMES[numeral.degree - 1] ?? "a chord of the key";
+    case "Borrowed":
+      return `borrowed from the parallel minor, working like ${DEGREE_NAMES[numeral.degree - 1] ?? "a chord of the key"}`;
+    case "Neapolitan":
+      return "the Neapolitan, a subdominant chord";
+    case "AugmentedSixth":
+      return "an augmented sixth chord leading to the dominant";
+    case "Augmented":
+      return `${DEGREE_NAMES[numeral.degree - 1] ?? "a chord of the key"} with its fifth raised`;
+    case "Applied":
+      break;
+  }
   const [own, target] = numeral.text.split("/");
   const leads = own?.startsWith("V")
     ? "a dominant leads to its tonic"

@@ -9,10 +9,13 @@ import type {
   SequenceHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { chordId } from "#state/harmonicAnalysis/patterns/chord.ts";
+import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
 import {
   FEWEST_CHORDS,
+  isStrict,
   rootStep,
   sequenceTypes,
+  strictChromaticSequence,
 } from "#state/harmonicAnalysis/patterns/sequence.ts";
 
 type Entry = (typeof sequenceTypes)[number];
@@ -37,10 +40,20 @@ export function derivedSequences(
       for (let phase = 0; phase < entry.rootSteps.length; phase++) {
         const run = longest(chord, phase);
         if (run.length < FEWEST_CHORDS) continue;
-        const hypothesis = opened(entry, run);
-        const known = found.get(hypothesis.id);
-        if (known === undefined || known.restsOn.length < run.length)
-          found.set(hypothesis.id, hypothesis);
+        const strict = strictPart(run, Math.max(2, entry.rootSteps.length));
+        for (const hypothesis of [
+          opened(entry, run),
+          ...(strict.length >= FEWEST_CHORDS
+            ? [opened(entry, strict, strictChromaticSequence)]
+            : []),
+        ]) {
+          const known = found.get(hypothesis.id);
+          if (
+            known === undefined ||
+            known.restsOn.length < hypothesis.restsOn.length
+          )
+            found.set(hypothesis.id, hypothesis);
+        }
       }
   }
   const lost = all.flatMap((each) =>
@@ -84,19 +97,39 @@ function longestRuns(
   return longest;
 }
 
+/** The longest part of the run, from its start, that is transposed strictly. */
+function strictPart(
+  run: readonly ChordHypothesis[],
+  segmentLength: number,
+): readonly ChordHypothesis[] {
+  for (let length = run.length; length >= FEWEST_CHORDS; length--) {
+    const part = run.slice(0, length);
+    if (
+      isStrict(
+        part.map((each) => each.chord),
+        segmentLength,
+      )
+    )
+      return part;
+  }
+  return [];
+}
+
 function opened(
   entry: Entry,
   run: readonly ChordHypothesis[],
+  strict?: Pattern,
 ): SequenceHypothesis {
   const [first] = run as readonly [ChordHypothesis];
   const last = run.at(-1) as ChordHypothesis;
   return {
     kind: "Sequence",
-    id: `sequence:${entry.id}:${first.id}`,
+    id: `sequence:${strict === undefined ? entry.id : `${entry.id}:strict`}:${first.id}`,
     layer: "Phrase",
-    label: entry.name,
+    label:
+      strict === undefined ? entry.name : `${entry.name}, strict chromatic`,
     claim: `The chords from ${first.label} to ${last.label} repeat a pattern of root motion, each segment a transposition of the one before.`,
-    pattern: entry,
+    pattern: strict ?? entry,
     start: first.start,
     end: last.end,
     status: last.end === undefined ? "Open" : "Ended",

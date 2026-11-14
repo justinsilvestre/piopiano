@@ -62,14 +62,19 @@ export const functionPatterns: readonly Pattern[] = [
 
 /**
  * The function of a chord with the numeral in its key, if the catalog yet gives it one. Following Kostka's variant, vii° counts as dominant in any position.
- * A seventh chord takes the function of its triad, except on the tonic.
+ * A seventh chord takes the function of its triad, except on the tonic; a borrowed chord that of the diatonic chord on its degree.
+ * The Neapolitan is subdominant, and V with its fifth raised is dominant, following Kostka's augmented dominant.
  */
 export function functionOf(
   numeral: Numeral,
   chord: Chord,
   bassMember: number,
 ): HarmonicFunction | undefined {
-  if (numeral.kind !== "Diatonic") return undefined;
+  if (numeral.kind === "Neapolitan") return "Subdominant";
+  if (numeral.kind === "Augmented")
+    return numeral.degree === 5 ? "Dominant" : undefined;
+  if (numeral.kind !== "Diatonic" && numeral.kind !== "Borrowed")
+    return undefined;
   switch (numeral.degree) {
     case 1:
       return bassMember < 2 && ["Major", "Minor"].includes(chord.quality)
@@ -79,7 +84,12 @@ export function functionOf(
     case 4:
       return "Subdominant";
     case 5:
-      return ["Major", "DominantSeventh"].includes(chord.quality)
+      return [
+        "Major",
+        "DominantSeventh",
+        "DominantNinth",
+        "DominantMinorNinth",
+      ].includes(chord.quality)
         ? "Dominant"
         : undefined;
     case 7:

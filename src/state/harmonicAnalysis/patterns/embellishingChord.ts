@@ -8,7 +8,13 @@ import {
   type Pattern,
 } from "#state/harmonicAnalysis/patterns/pattern.ts";
 
-export type ChordRole = "Passing" | "Neighbor" | "Cadential" | "Pedal";
+/** How a chord embellishes or colors the harmony around it; a Picardy third raises the third of a minor tonic. */
+export type ChordRole =
+  | "Passing"
+  | "Neighbor"
+  | "Cadential"
+  | "Pedal"
+  | "Picardy";
 
 export const passingChord: Pattern = {
   id: "passing-chord",

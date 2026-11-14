@@ -18,7 +18,11 @@ import {
   type Heard,
   noteOf,
 } from "#state/harmonicAnalysis/observations/heard.ts";
+import { pitchClassesOf } from "#state/harmonicAnalysis/patterns/chord.ts";
 import {
+  abruptModulation,
+  commonToneModulation,
+  enharmonicModulation,
   isDiatonic,
   isInScale,
   isRelativeMajorOf,
@@ -28,6 +32,7 @@ import {
   keyName,
   modulation,
 } from "#state/harmonicAnalysis/patterns/key.ts";
+import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
 
 /** The most chords to walk back through from a cadence, so that the search stays short. */
 const LONGEST_WALK = 32;
@@ -67,7 +72,7 @@ export function derivedModulations(
     for (const old of keys) {
       if (keyId(old.key) === keyId(cadence.key) || old.start >= approach.start)
         continue;
-      const hypothesis = modulationOf(old, cadence, chain, isHeardIn);
+      const hypothesis = modulationOf(old, cadence, chain, isHeardIn, endingAt);
       const known = found.get(hypothesis?.id ?? "");
       if (
         hypothesis !== undefined &&
@@ -117,6 +122,7 @@ function modulationOf(
   cadence: CadenceHypothesis,
   chain: readonly ChordHypothesis[],
   isHeardIn: (chord: ChordHypothesis, key: Key) => boolean,
+  endingAt: ReadonlyMap<number, readonly ChordHypothesis[]>,
 ): ModulationHypothesis | undefined {
   const inOldKey = chain.filter((each) => each.start >= old.start);
   const pointIndex = inOldKey.findIndex((each) => !isHeardIn(each, old.key));
@@ -124,7 +130,12 @@ function modulationOf(
   if (pointIndex < 0 && !isRelative) return undefined;
   const point = inOldKey[pointIndex < 0 ? inOldKey.length - 1 : pointIndex];
   if (point === undefined) return undefined;
-  const before = pointIndex > 0 ? inOldKey[pointIndex - 1] : undefined;
+  const before =
+    pointIndex > 0
+      ? inOldKey[pointIndex - 1]
+      : (endingAt.get(point.start) ?? []).find((each) =>
+          isHeardIn(each, old.key),
+        );
   const pivot =
     before !== undefined &&
     isDiatonic(before.chord, old.key) &&
@@ -139,7 +150,7 @@ function modulationOf(
     layer: "Key",
     label: `${from} → ${to}`,
     claim: `The music modulates from ${from} to ${to}${pivot === undefined ? "" : `, with ${pivot.label} as the pivot chord`}, confirmed by a cadence in ${to}.`,
-    pattern: modulation,
+    pattern: techniqueOf(before, pivot, point),
     start: pivot?.start ?? point.start,
     end: cadence.start,
     status: cadence.status === "Open" ? "Open" : cadence.status,
@@ -168,6 +179,27 @@ function modulationOf(
     to: cadence.key,
     point: point.start,
   };
+}
+
+/**
+ * How the change of key is made: through a pivot chord; through a diminished seventh or German augmented sixth chord reinterpreted
+ * enharmonically; through a tone the chords on either side share; or abruptly, with none of these.
+ */
+function techniqueOf(
+  before: ChordHypothesis | undefined,
+  pivot: ChordHypothesis | undefined,
+  point: ChordHypothesis,
+): Pattern {
+  if (pivot !== undefined) return modulation;
+  if (before === undefined) return modulation;
+  const isEnharmonic = [before, point].some((each) =>
+    ["DiminishedSeventh", "GermanSixth"].includes(each.chord.quality),
+  );
+  if (isEnharmonic) return enharmonicModulation;
+  const shared = pitchClassesOf(before.chord).some((each) =>
+    pitchClassesOf(point.chord).includes(each),
+  );
+  return shared ? commonToneModulation : abruptModulation;
 }
 
 /**

@@ -16,6 +16,7 @@ import {
   boundedReadings,
   openedChords,
 } from "#state/harmonicAnalysis/engine/chordOpening.ts";
+import { derivedChromaticChords } from "#state/harmonicAnalysis/engine/chromaticChordHypotheses.ts";
 import { derivedEmbellishingChords } from "#state/harmonicAnalysis/engine/embellishingChordHypotheses.ts";
 import {
   openedEmbellishments,
@@ -117,6 +118,8 @@ export function revised(
   for (const hypothesis of derivedPassingChords(heard, found))
     found.set(hypothesis.id, hypothesis);
   for (const hypothesis of derivedCadentialSixFours(heard, found))
+    found.set(hypothesis.id, hypothesis);
+  for (const hypothesis of derivedChromaticChords(heard, found))
     found.set(hypothesis.id, hypothesis);
   for (const hypothesis of derivedTonicizations(found))
     found.set(hypothesis.id, hypothesis);

@@ -7,7 +7,9 @@ import {
 } from "#state/harmonicAnalysis/observations/pitch.ts";
 import {
   type Chord,
-  isSeventhChord,
+  entryOf,
+  type Family,
+  familyOf,
   type Quality,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
 import {
@@ -75,18 +77,38 @@ export const secondaryLeadingToneChord: Pattern = {
 
 /** The conditions of a Roman numeral's definition, as the analysis checks them. */
 export const numeralConditions = {
+  Diatonic:
+    "The chord's notes belong to the key's scale, and the scale degree of its root gives the numeral.",
+  Applied:
+    "The chord is the dominant or leading-tone chord of a major or minor triad of the key other than the tonic.",
+  Borrowed: "The chord's notes belong to the scale of the parallel minor.",
+  Neapolitan: "The chord is a major triad on the lowered second degree.",
+  AugmentedSixth:
+    "Its bass is the lowered sixth degree, with the raised fourth degree an augmented sixth above it.",
+  Augmented: "The chord is I, IV, or V with its fifth raised.",
   tonicizing:
     "An applied dominant or leading-tone chord of a major or minor triad of the key sounds.",
   tonicized: "The triad it leads to follows it.",
-  diatonic:
-    "The chord's notes belong to the key's scale, and the scale degree of its root gives the numeral.",
-  applied:
-    "The chord is the dominant or leading-tone chord of a major or minor triad of the key other than the tonic.",
 } as const;
 
+/**
+ * How a chord belongs to the key: built from its scale, applied to one of its triads, borrowed from the parallel mode,
+ * or one of the chromatic chords with names of their own.
+ */
+export type NumeralKind =
+  | "Diatonic"
+  | "Applied"
+  | "Borrowed"
+  | "Neapolitan"
+  | "AugmentedSixth"
+  | "Augmented";
+
 export type Numeral = Readonly<{
-  kind: "Diatonic" | "Applied";
-  /** The scale degree of the chord's root, from 1. For an applied chord, the degree of the chord it leads to. */
+  kind: NumeralKind;
+  /**
+   * The scale degree of the chord's root, from 1. For an applied chord, the degree of the chord it leads to;
+   * for an augmented sixth chord, the degree of its bass, the sixth.
+   */
   degree: number;
   /** The numeral as written, such as "V⁷", "ii⁶", or "viiø⁷/V". */
   text: string;
@@ -106,8 +128,10 @@ export function numeralOf(
       degree: degreeOf(chord, key),
       text: written(chord, key, bassMember),
     };
+  const chromatic = chromaticNumeralOf(chord, key, bassMember);
+  if (chromatic !== undefined) return chromatic;
   const target = appliedTarget(chord, key);
-  if (target === undefined) return undefined;
+  if (target === undefined) return borrowedNumeralOf(chord, key, bassMember);
   const local = {
     tonic: target.root,
     mode: target.quality === "Major" ? "Major" : "Minor",
@@ -117,6 +141,68 @@ export function numeralOf(
     degree: degreeOf(target, key),
     text: `${written(chord, local, bassMember)}/${written(target, key, 0)}`,
   };
+}
+
+/**
+ * The Neapolitan, a major triad on the lowered second degree; an augmented sixth chord over the lowered sixth degree;
+ * or I, IV, or V with its fifth raised to make an augmented triad.
+ */
+function chromaticNumeralOf(
+  chord: Chord,
+  key: Key,
+  bassMember: number,
+): Numeral | undefined {
+  const degree = degreeOf(chord, key);
+  const lowering = rootLoweringOf(chord, key);
+  if (degree === 2 && lowering === 1 && chord.quality === "Major")
+    return {
+      kind: "Neapolitan",
+      degree,
+      text: `♭II${figureOf("Triad", bassMember)}`,
+    };
+  if (familyOf(chord) === "AugmentedSixth")
+    return degree === 6 &&
+      pitchClassOf(chord.root) === modulo(pitchClassOf(key.tonic) + 8, 12)
+      ? { kind: "AugmentedSixth", degree, text: entryOf(chord.quality).symbol }
+      : undefined;
+  if (
+    chord.quality === "Augmented" &&
+    lowering === 0 &&
+    [1, 4, 5].includes(degree)
+  )
+    return {
+      kind: "Augmented",
+      degree,
+      text: `${NUMERALS[degree - 1]}⁺${figureOf("Triad", bassMember)}`,
+    };
+  return undefined;
+}
+
+/** In a major key, a chord of the parallel minor's scale, written with ♭ where its root is lowered. */
+function borrowedNumeralOf(
+  chord: Chord,
+  key: Key,
+  bassMember: number,
+): Numeral | undefined {
+  if (key.mode !== "Major") return undefined;
+  const parallel = { tonic: key.tonic, mode: "Minor" } as const;
+  if (!isDiatonic(chord, parallel)) return undefined;
+  const flat = rootLoweringOf(chord, key) === 1 ? "♭" : "";
+  return {
+    kind: "Borrowed",
+    degree: degreeOf(chord, key),
+    text: `${flat}${written(chord, key, bassMember)}`,
+  };
+}
+
+/** How many half steps the chord's root lies below the same degree of the key's major scale. */
+function rootLoweringOf(chord: Chord, key: Key): number {
+  const steps = [0, 2, 4, 5, 7, 9, 11];
+  const expected = modulo(
+    pitchClassOf(key.tonic) + (steps[degreeOf(chord, key) - 1] ?? 0),
+    12,
+  );
+  return modulo(expected - pitchClassOf(chord.root), 12);
 }
 
 /** Whether the numeral is the dominant or leading-tone chord of the key itself. */
@@ -186,13 +272,18 @@ function degreeOf(chord: Chord, key: Key): number {
 function written(chord: Chord, key: Key, bassMember: number): string {
   const numeral = NUMERALS[degreeOf(chord, key) - 1] ?? "?";
   const cased = isUpperCase(chord.quality) ? numeral : numeral.toLowerCase();
-  return `${cased}${qualitySign(chord.quality)}${figureOf(isSeventhChord(chord), bassMember)}`;
+  return `${cased}${qualitySign(chord.quality)}${figureOf(familyOf(chord), bassMember)}`;
 }
 
 function isUpperCase(quality: Quality): boolean {
-  return ["Major", "Augmented", "MajorSeventh", "DominantSeventh"].includes(
-    quality,
-  );
+  return [
+    "Major",
+    "Augmented",
+    "MajorSeventh",
+    "DominantSeventh",
+    "DominantNinth",
+    "DominantMinorNinth",
+  ].includes(quality);
 }
 
 function qualitySign(quality: Quality): string {
@@ -211,8 +302,13 @@ function qualitySign(quality: Quality): string {
   }
 }
 
-/** The inversion figure: none or ⁶ or ⁶₄ for a triad, ⁷ or ⁶₅ or ⁴₃ or ⁴₂ for a seventh chord. */
-function figureOf(isSeventh: boolean, bassMember: number): string {
-  const figures = isSeventh ? ["⁷", "⁶₅", "⁴₃", "⁴₂"] : ["", "⁶", "⁶₄"];
+/** The inversion figure: none or ⁶ or ⁶₄ for a triad, ⁷ or ⁶₅ or ⁴₃ or ⁴₂ for a seventh chord, and ⁹ for a ninth chord in root position. */
+function figureOf(family: Family, bassMember: number): string {
+  const figures =
+    family === "Seventh"
+      ? ["⁷", "⁶₅", "⁴₃", "⁴₂"]
+      : family === "Ninth"
+        ? ["⁹"]
+        : ["", "⁶", "⁶₄"];
   return figures[bassMember] ?? "";
 }

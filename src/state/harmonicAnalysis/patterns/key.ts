@@ -69,6 +69,46 @@ export const modulation: Pattern = {
   presupposes: ["key-major", "authentic-cadence"],
 };
 
+export const commonToneModulation: Pattern = {
+  id: "common-tone-modulation",
+  name: "Common-tone modulation",
+  layer: "Key",
+  definition:
+    "A modulation in which the last chord before the change shares a tone with the first chord after it, so that one tone rather than a whole chord serves as the pivot.",
+  citation: burstein(455),
+  presupposes: ["modulation"],
+};
+
+export const enharmonicModulation: Pattern = {
+  id: "enharmonic-modulation",
+  name: "Enharmonic modulation",
+  layer: "Key",
+  definition:
+    "A modulation through a chord reinterpreted enharmonically: a diminished seventh chord heard as vii°⁷ in one key and resolved as vii°⁷ in another, or a German augmented sixth chord resolved as a dominant seventh, or the reverse.",
+  citation: burstein(457),
+  presupposes: [
+    "modulation",
+    "seventh-DiminishedSeventh",
+    "augmented-sixth-GermanSixth",
+  ],
+};
+
+export const abruptModulation: Pattern = {
+  id: "abrupt-modulation",
+  name: "Abrupt modulation",
+  layer: "Key",
+  definition:
+    "A change of tonal center made without a pivot chord, an enharmonically reinterpreted pivot, or a common tone.",
+  citation: burstein(462),
+  variants: [
+    {
+      text: "Kostka calls a modulation with no pivot a direct modulation, or a phrase modulation when it comes between phrases.",
+      citation: kostka(322),
+    },
+  ],
+  presupposes: ["modulation"],
+};
+
 export const pivotChord: Pattern = {
   id: "pivot-chord",
   name: "Pivot chord",

@@ -22,13 +22,17 @@ describe("embellishing chords heard by the engine", () => {
     expect(labelsOf(events, "EmbellishingChord")).toContain("vii°⁶ neighbor");
   });
 
-  it("hears no embellishing chord where the bass leaps", () => {
+  it("hears no passing or neighbor chord where the bass leaps", () => {
     const events = chords(
       tonic,
       ["D3", "F4", "G4", "B4"],
       ["G2", "D4", "G4", "B4"],
     );
-    expect(labelsOf(events, "EmbellishingChord")).toEqual([]);
+    expect(
+      labelsOf(events, "EmbellishingChord").filter((label) =>
+        /passing|neighbor/.test(label),
+      ),
+    ).toEqual([]);
   });
 });
 

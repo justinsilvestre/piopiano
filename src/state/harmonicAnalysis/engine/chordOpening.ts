@@ -3,7 +3,8 @@
  * even where an open chord could take it as a member or a decoration: hearing a new chord and hearing the old one decorated are rival readings.
  * A chord already open opens again only once another chord has begun since, or where a span ends with another of its members in the bass.
  * Any other chord opens only from notes that are not all notes of one major or minor triad, which would point to that triad instead,
- * and a seventh chord needs three members, its seventh among them.
+ * A seventh chord needs three members, its seventh among them; a ninth chord four, with its seventh and ninth;
+ * and an augmented sixth chord three, with its bass and the augmented sixth above it.
  * The span reaches back to the earliest of those notes that no chord has as a member, as far as the notes since then let the chord hold.
  * Where a chord's span ends, every note struck there can open chords, even one already open over a longer span with another member in the bass,
  * so that I–V–I⁶ is heard as three chords as well as one tonic decorated by the notes of V.
@@ -34,6 +35,7 @@ import {
   chordId,
   chordsContaining,
   entryOf,
+  familyOf,
   memberIndexOf,
   pitchClassesOf,
   spelledMembers,
@@ -215,7 +217,17 @@ function membersAmong(
 
 function isEnough(chord: Chord, notes: readonly ObservedNote[]): boolean {
   const heard = new Set(notes.map((note) => note.pitchClass));
-  const seventh = pitchClassesOf(chord)[3];
+  const members = pitchClassesOf(chord);
+  const family = familyOf(chord);
+  if (family === "Ninth")
+    return heard.size >= 4 && members.slice(3).every((each) => heard.has(each));
+  if (family === "AugmentedSixth")
+    return (
+      heard.size >= 3 &&
+      heard.has(members[0] as number) &&
+      heard.has(members.at(-1) as number)
+    );
+  const seventh = members[3];
   if (seventh !== undefined && (heard.size < 3 || !heard.has(seventh)))
     return false;
   const isCommon = chord.quality === "Major" || chord.quality === "Minor";

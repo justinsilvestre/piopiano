@@ -6,6 +6,7 @@ import {
   transposed,
 } from "#state/harmonicAnalysis/observations/pitch.ts";
 import {
+  burstein,
   kostka,
   type Pattern,
 } from "#state/harmonicAnalysis/patterns/pattern.ts";
@@ -20,7 +21,15 @@ export type Quality =
   | "DominantSeventh"
   | "MinorSeventh"
   | "HalfDiminishedSeventh"
-  | "DiminishedSeventh";
+  | "DiminishedSeventh"
+  | "DominantNinth"
+  | "DominantMinorNinth"
+  | "ItalianSixth"
+  | "FrenchSixth"
+  | "GermanSixth";
+
+/** How a chord is built: a triad, a seventh chord, a seventh chord with a ninth, or an augmented sixth chord, which is not built in thirds. */
+export type Family = "Triad" | "Seventh" | "Ninth" | "AugmentedSixth";
 
 /** A chord as a spelled root and a quality. */
 export type Chord = Readonly<{ root: Spelling; quality: Quality }>;
@@ -29,11 +38,20 @@ export type Chord = Readonly<{ root: Spelling; quality: Quality }>;
 type Member = Readonly<{ letters: number; semitones: number }>;
 
 type ChordEntry = Pattern &
-  Readonly<{ quality: Quality; members: readonly Member[]; symbol: string }>;
+  Readonly<{
+    quality: Quality;
+    family: Family;
+    /** The members from the root up; for an augmented sixth chord, from the bass, which stands in for a root. */
+    members: readonly Member[];
+    symbol: string;
+  }>;
 
 const third = (semitones: number): Member => ({ letters: 2, semitones });
 const fifth = (semitones: number): Member => ({ letters: 4, semitones });
 const seventh = (semitones: number): Member => ({ letters: 6, semitones });
+const ninth = (semitones: number): Member => ({ letters: 1, semitones });
+const fourth = (semitones: number): Member => ({ letters: 3, semitones });
+const sixth = (semitones: number): Member => ({ letters: 5, semitones });
 const root: Member = { letters: 0, semitones: 0 };
 
 const triad = (
@@ -45,6 +63,7 @@ const triad = (
 ): ChordEntry => ({
   id: `triad-${quality}`,
   quality,
+  family: "Triad",
   name,
   symbol,
   members,
@@ -63,6 +82,7 @@ const seventhChord = (
 ): ChordEntry => ({
   id: `seventh-${quality}`,
   quality,
+  family: "Seventh",
   name,
   symbol,
   members,
@@ -145,15 +165,97 @@ export const chordEntries: readonly ChordEntry[] = [
   ),
 ];
 
+const ninthChord = (
+  quality: Quality,
+  name: string,
+  symbol: string,
+  ninthSemitones: number,
+  definition: string,
+): ChordEntry => ({
+  id: `ninth-${quality}`,
+  quality,
+  family: "Ninth",
+  name,
+  symbol,
+  members: [root, third(4), fifth(7), seventh(10), ninth(ninthSemitones)],
+  layer: "Harmony",
+  definition,
+  citation: burstein(434),
+  presupposes: ["seventh-DominantSeventh"],
+});
+
+/** The augmented sixth chords, spelled up from the bass, the lowered sixth degree: its major third, then what each type adds, then the augmented sixth. */
+const augmentedSixth = (
+  quality: Quality,
+  name: string,
+  symbol: string,
+  added: readonly Member[],
+  definition: string,
+): ChordEntry => ({
+  id: `augmented-sixth-${quality}`,
+  quality,
+  family: "AugmentedSixth",
+  name,
+  symbol,
+  members: [root, third(4), ...added, sixth(10)],
+  layer: "Harmony",
+  definition,
+  citation: burstein(412),
+  presupposes: [],
+});
+
+export const otherChordEntries: readonly ChordEntry[] = [
+  ninthChord(
+    "DominantNinth",
+    "Dominant ninth chord",
+    "9",
+    2,
+    "A dominant seventh chord with a major ninth above its root. As V⁹ it is a dominant harmony.",
+  ),
+  ninthChord(
+    "DominantMinorNinth",
+    "Dominant minor ninth chord",
+    "♭9",
+    1,
+    "A dominant seventh chord with a minor ninth above its root. As V⁹ it is a dominant harmony.",
+  ),
+  augmentedSixth(
+    "ItalianSixth",
+    "Italian augmented sixth chord",
+    "It⁺⁶",
+    [],
+    "The lowered sixth degree in the bass, with the tonic and the raised fourth degree above it, the raised fourth an augmented sixth above the bass.",
+  ),
+  augmentedSixth(
+    "FrenchSixth",
+    "French augmented sixth chord",
+    "Fr⁺⁶",
+    [fourth(6)],
+    "The Italian augmented sixth chord with the second degree added.",
+  ),
+  augmentedSixth(
+    "GermanSixth",
+    "German augmented sixth chord",
+    "Ger⁺⁶",
+    [fifth(7)],
+    "The Italian augmented sixth chord with the lowered third degree added, a perfect fifth above the bass. In major keys it is occasionally spelled with the raised second degree instead.",
+  ),
+];
+
 export function entryOf(quality: Quality): ChordEntry {
   return (
-    chordEntries.find((entry) => entry.quality === quality) ??
-    (chordEntries[0] as ChordEntry)
+    [...chordEntries, ...otherChordEntries].find(
+      (entry) => entry.quality === quality,
+    ) ?? (chordEntries[0] as ChordEntry)
   );
 }
 
 export function isSeventhChord(chord: Chord): boolean {
-  return entryOf(chord.quality).members.length === 4;
+  return entryOf(chord.quality).family === "Seventh";
+}
+
+export function familyOf(chord: Chord): Family {
+  return entryOf(chord.quality).family;
 }
 
 /** The chord's notes, from the root up, as spelled pitches. */
@@ -219,7 +321,7 @@ export function chordsContaining(spelling: Spelling): readonly Chord[] {
   const id = `${spelling.letter}${spelling.alter}`;
   const known = chordsBySpelling.get(id);
   if (known !== undefined) return known;
-  const found = chordEntries
+  const found = [...chordEntries, ...otherChordEntries]
     .flatMap((entry) =>
       entry.members.map((member) =>
         canonical({

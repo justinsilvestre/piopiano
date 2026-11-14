@@ -130,16 +130,54 @@ export function hypothesisOf(
   analysis: Analysis,
   id: string,
 ): Hypothesis | undefined {
-  return analysis.hypotheses.find((hypothesis) => hypothesis.id === id);
+  return hypothesisIndexOf(analysis).get(id);
+}
+
+const hypothesisIndexes = new WeakMap<
+  Analysis,
+  ReadonlyMap<string, Hypothesis>
+>();
+
+/** The analysis's hypotheses by id, worked out once for the analysis. */
+function hypothesisIndexOf(
+  analysis: Analysis,
+): ReadonlyMap<string, Hypothesis> {
+  const known = hypothesisIndexes.get(analysis);
+  if (known !== undefined) return known;
+  const found = new Map(
+    analysis.hypotheses.map((hypothesis) => [hypothesis.id, hypothesis]),
+  );
+  hypothesisIndexes.set(analysis, found);
+  return found;
 }
 
 /** The ids of the hypotheses that cannot hold together with the given one. */
 export function rivalIdsOf(analysis: Analysis, id: string): readonly string[] {
-  const listed = hypothesisOf(analysis, id)?.rivals ?? [];
-  const listing = analysis.hypotheses
-    .filter((hypothesis) => hypothesis.rivals?.includes(id))
-    .map((hypothesis) => hypothesis.id);
-  return [...new Set([...listed, ...listing])];
+  return rivalIndexOf(analysis).get(id) ?? [];
+}
+
+const rivalIndexes = new WeakMap<
+  Analysis,
+  ReadonlyMap<string, readonly string[]>
+>();
+
+/** Every hypothesis's rivals, both those it lists and those that list it, worked out once for the analysis. */
+function rivalIndexOf(
+  analysis: Analysis,
+): ReadonlyMap<string, readonly string[]> {
+  const known = rivalIndexes.get(analysis);
+  if (known !== undefined) return known;
+  const index = new Map<string, Set<string>>();
+  const add = (from: string, to: string) =>
+    index.set(from, (index.get(from) ?? new Set()).add(to));
+  for (const hypothesis of analysis.hypotheses)
+    for (const rival of hypothesis.rivals ?? []) {
+      add(hypothesis.id, rival);
+      add(rival, hypothesis.id);
+    }
+  const found = new Map([...index].map(([id, ids]) => [id, [...ids]] as const));
+  rivalIndexes.set(analysis, found);
+  return found;
 }
 
 /** The ids of the hypotheses that take the given one for granted. */

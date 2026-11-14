@@ -35,7 +35,7 @@ import {
   phrygianCadence,
   plagalCadence,
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
-import { isSeventhChord } from "#state/harmonicAnalysis/patterns/chord.ts";
+import { familyOf } from "#state/harmonicAnalysis/patterns/chord.ts";
 import {
   type Key,
   keyId,
@@ -95,7 +95,7 @@ export function derivedCadences(
         isDeceptiveArrival(each.numeral, bassOf(each), goal.numeral),
       ),
     );
-    if (isSeventhChord(goalChord.chord)) continue;
+    if (familyOf(goalChord.chord) !== "Triad") continue;
     add(
       goal,
       "Plagal",

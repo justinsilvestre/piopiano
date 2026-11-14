@@ -10,8 +10,13 @@ import {
   phrygianCadence,
   plagalCadence,
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
-import { chordEntries } from "#state/harmonicAnalysis/patterns/chord.ts";
+import {
+  chordEntries,
+  otherChordEntries,
+} from "#state/harmonicAnalysis/patterns/chord.ts";
 import { chordRules } from "#state/harmonicAnalysis/patterns/chordRules.ts";
+import { chromaticChordPatterns } from "#state/harmonicAnalysis/patterns/chromaticChord.ts";
+import { chromaticRules } from "#state/harmonicAnalysis/patterns/chromaticRules.ts";
 import { embellishingChordPatterns } from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
 import { embellishmentPatterns } from "#state/harmonicAnalysis/patterns/embellishment.ts";
 import { embellishmentRules } from "#state/harmonicAnalysis/patterns/embellishmentRules.ts";
@@ -19,6 +24,9 @@ import { functionRules } from "#state/harmonicAnalysis/patterns/functionRules.ts
 import type { GeneralRule } from "#state/harmonicAnalysis/patterns/generalRule.ts";
 import { functionPatterns } from "#state/harmonicAnalysis/patterns/harmonicFunction.ts";
 import {
+  abruptModulation,
+  commonToneModulation,
+  enharmonicModulation,
   keySignature,
   majorKey,
   minorKey,
@@ -37,6 +45,7 @@ import { progressionEntries } from "#state/harmonicAnalysis/patterns/progression
 import {
   sequence,
   sequenceTypes,
+  strictChromaticSequence,
 } from "#state/harmonicAnalysis/patterns/sequence.ts";
 
 export const patterns: readonly Pattern[] = [
@@ -45,17 +54,23 @@ export const patterns: readonly Pattern[] = [
   keySignature,
   modulation,
   pivotChord,
+  commonToneModulation,
+  enharmonicModulation,
+  abruptModulation,
   ...chordEntries,
+  ...otherChordEntries,
   ...embellishmentPatterns,
   diatonicChord,
   secondaryDominant,
   secondaryLeadingToneChord,
   tonicization,
+  ...chromaticChordPatterns,
   ...functionPatterns,
   ...embellishingChordPatterns,
   ...progressionEntries,
   sequence,
   ...sequenceTypes,
+  strictChromaticSequence,
   authenticCadence,
   perfectAuthenticCadence,
   imperfectAuthenticCadence,
@@ -72,6 +87,7 @@ export const generalRules: readonly GeneralRule[] = [
   ...chordRules,
   ...embellishmentRules,
   ...functionRules,
+  ...chromaticRules,
 ];
 
 export function patternOf(id: string): Pattern | undefined {

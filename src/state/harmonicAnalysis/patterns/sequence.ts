@@ -2,6 +2,7 @@
 import {
   letterIndexOf,
   modulo,
+  pitchClassOf,
 } from "#state/harmonicAnalysis/observations/pitch.ts";
 import type { Chord } from "#state/harmonicAnalysis/patterns/chord.ts";
 import {
@@ -17,6 +18,16 @@ export const sequence: Pattern = {
     "A segment of music repeated one or more times in succession, transposed in a regular pattern. The segment may be as short as one harmony or as long as several measures.",
   citation: burstein(304),
   presupposes: [],
+};
+
+export const strictChromaticSequence: Pattern = {
+  id: "strict-chromatic-sequence",
+  name: "Strict chromatic sequence",
+  layer: "Phrase",
+  definition:
+    "A sequence whose interval of transposition always spans the same number of half steps, so that its chords keep their qualities, where a diatonic sequence keeps the size of the interval and lets its quality change.",
+  citation: burstein(446),
+  presupposes: ["sequence"],
 };
 
 type SequenceEntry = Pattern &
@@ -91,6 +102,23 @@ export const sequenceTypes: readonly SequenceEntry[] = [
 /** How far the second chord's root lies above the first's, in letter names, modulo 7. */
 export function rootStep(from: Chord, to: Chord): number {
   return modulo(letterIndexOf(to.root) - letterIndexOf(from.root), 7);
+}
+
+/**
+ * Whether the run of chords is transposed strictly: each chord a fixed number of half steps from the one a segment before it,
+ * and of the same quality.
+ */
+export function isStrict(
+  chords: readonly Chord[],
+  segmentLength: number,
+): boolean {
+  const shifts = chords.slice(segmentLength).map((chord, index) => {
+    const earlier = chords[index] as Chord;
+    return chord.quality === earlier.quality
+      ? modulo(pitchClassOf(chord.root) - pitchClassOf(earlier.root), 12)
+      : undefined;
+  });
+  return shifts.every((each) => each !== undefined && each === shifts[0]);
 }
 
 /** The fewest chords that make a sequence: a two-chord segment and one transposed repetition of it. */
