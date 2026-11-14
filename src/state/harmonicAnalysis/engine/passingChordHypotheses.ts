@@ -13,7 +13,6 @@ import {
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import { chordId, wordsFor } from "#state/harmonicAnalysis/patterns/chord.ts";
 import {
-  type ChordRole,
   embellishingChordConditions,
   neighborChord,
   passingChord,
