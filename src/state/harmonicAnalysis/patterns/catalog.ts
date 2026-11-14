@@ -41,7 +41,10 @@ import {
   tonicization,
 } from "#state/harmonicAnalysis/patterns/numeral.ts";
 import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
+import { periodPatterns } from "#state/harmonicAnalysis/patterns/period.ts";
+import { phraseRules } from "#state/harmonicAnalysis/patterns/phraseRules.ts";
 import { progressionEntries } from "#state/harmonicAnalysis/patterns/progression.ts";
+import { sentencePatterns } from "#state/harmonicAnalysis/patterns/sentence.ts";
 import {
   sequence,
   sequenceTypes,
@@ -80,6 +83,8 @@ export const patterns: readonly Pattern[] = [
   halfCadence,
   phrygianCadence,
   phrase,
+  ...sentencePatterns,
+  ...periodPatterns,
 ];
 
 export const generalRules: readonly GeneralRule[] = [
@@ -88,6 +93,7 @@ export const generalRules: readonly GeneralRule[] = [
   ...embellishmentRules,
   ...functionRules,
   ...chromaticRules,
+  ...phraseRules,
 ];
 
 export function patternOf(id: string): Pattern | undefined {
