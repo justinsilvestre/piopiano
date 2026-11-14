@@ -1,5 +1,9 @@
 /** The ways of hearing the whole passage that the analysis page offers, and which hypotheses the chosen one takes in. */
-import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
+import {
+  type Analysis,
+  type Layer,
+  layers,
+} from "#state/harmonicAnalysis/analysis.ts";
 import { type Belief, spanUntil } from "#state/harmonicAnalysis/belief.ts";
 import { measuresLabel } from "#state/harmonicAnalysis/position.ts";
 import { type Reading, readingsAt } from "#state/harmonicAnalysis/reading.ts";
@@ -44,6 +48,29 @@ export function choices(
       place: measuresLabel(analysis, spanUntil(root.span, until)),
     })),
   ];
+}
+
+/** The choices gathered by the timeline row their setting-apart hypothesis lies in, after the choices that apply to every row. */
+export type ChoiceGroups = Readonly<{
+  general: readonly Choice[];
+  rows: readonly Readonly<{ layer: Layer; choices: readonly Choice[] }>[];
+}>;
+
+export function choiceGroups(
+  analysis: Analysis,
+  eventIndex: number,
+  heardAs: HeardAs,
+): ChoiceGroups {
+  const all = choices(analysis, eventIndex, heardAs);
+  return {
+    general: all.filter((choice) => choice.root === undefined),
+    rows: layers.flatMap((layer) => {
+      const inRow = all.filter(
+        (choice) => choice.root?.hypothesis.layer === layer,
+      );
+      return inRow.length === 0 ? [] : [{ layer, choices: inRow }];
+    }),
+  };
 }
 
 /** The hypotheses of the reading being shown, or nothing when everything is shown. */

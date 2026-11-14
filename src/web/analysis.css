@@ -82,6 +82,27 @@
   border: none;
 }
 
+.analysis-readings {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.analysis-readings-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.analysis-readings-layer {
+  min-width: 7em;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
 .analysis-readings-title,
 .analysis-source-title {
   float: left;

@@ -4,6 +4,7 @@
  * and a seventh chord needs three members, its seventh among them.
  * The span reaches back to the earliest of those notes that no chord has as a member, as far as the notes since then let the chord hold.
  */
+import { assumptions } from "#state/harmonicAnalysis/engine/assumptions.ts";
 import {
   type Judgement,
   judgeEvent,
@@ -142,7 +143,10 @@ function isWithinMajorOrMinorTriad(pitchClasses: ReadonlySet<number>): boolean {
     });
 }
 
-/** The chord judged through every event from the start to the latest, or from the latest alone if an earlier note contradicts it. */
+/**
+ * The chord judged through every event from the start to the latest, or from the latest alone if an earlier note contradicts it.
+ * While the analysis assumes the bass is a chord member, a chord cannot begin where its bass is not one.
+ */
 function heldFrom(
   heard: Heard,
   chord: Chord,
@@ -150,6 +154,7 @@ function heldFrom(
   start: number,
 ): Judgement | undefined {
   for (const from of new Set([start, heard.eventIndex])) {
+    if (!hasMemberInBass(heard, chord, from)) continue;
     let judged: Judgement = {
       hypothesis: initial(heard, chord, notes, from),
       tolerated: [],
@@ -163,6 +168,15 @@ function heldFrom(
       return { hypothesis: opened(judged.hypothesis), tolerated };
   }
   return undefined;
+}
+
+function hasMemberInBass(heard: Heard, chord: Chord, start: number): boolean {
+  const bass = soundingAt(heard, start).at(-1);
+  return (
+    !assumptions.isBassAChordMember ||
+    bass === undefined ||
+    memberIndexOf(chord, bass.pitchClass) !== undefined
+  );
 }
 
 function initial(

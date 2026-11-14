@@ -103,7 +103,10 @@ export function leftOf(
 
 const TOLERANCE = 1 / 1024;
 
-/** The bars of one layer with their rows: taking them from the best supported down, each gets the highest row it fits in. */
+/**
+ * The bars of one layer with their rows: taking them from the best supported down, each gets the highest row it fits in.
+ * A hypothesis the notes have ruled out gets no bar; it is listed in the details of its rivals instead.
+ */
 function inRows(
   beliefs: readonly Belief[],
   layer: Layer,
@@ -111,7 +114,7 @@ function inRows(
 ): { belief: Belief; row: number }[] {
   const placed: { belief: Belief; row: number }[] = [];
   const bySupport = beliefs
-    .filter((belief) => belief.hypothesis.layer === layer)
+    .filter((belief) => belief.hypothesis.layer === layer && !belief.isRuledOut)
     .map((belief, order) => ({ belief, order }))
     .sort((a, b) => b.belief.support - a.belief.support || a.order - b.order);
   for (const { belief } of bySupport) {

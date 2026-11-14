@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSonatina.ts";
 import {
+  choiceGroups,
   choices,
   type HeardAs,
   membersHeard,
@@ -39,6 +40,25 @@ describe("choices", () => {
       (choice) => choice.isChosen,
     );
     expect(chosen.map((choice) => choice.heardAs.kind)).toEqual(["Everything"]);
+  });
+});
+
+describe("choiceGroups", () => {
+  const groups = choiceGroups(analysis, lastEvent, { kind: "Everything" });
+
+  it("puts the choices for every row first", () => {
+    expect(groups.general.map((choice) => choice.heardAs.kind)).toEqual([
+      "Everything",
+      "BestSupported",
+    ]);
+  });
+
+  it("gathers each alternative in the row of the reading that sets it apart", () => {
+    expect(
+      groups.rows.every(({ layer, choices }) =>
+        choices.every((choice) => choice.root?.hypothesis.layer === layer),
+      ),
+    ).toBe(true);
   });
 });
 

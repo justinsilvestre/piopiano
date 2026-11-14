@@ -137,16 +137,22 @@ function hypothesesOf(
   });
 }
 
-/** The hypotheses that compete with this one: those of its layer over the same music, and for an embellishing tone, the other roles of its note. */
+/**
+ * The hypotheses that compete with this one: those of its layer over the same music,
+ * and for an embellishing tone, the other roles of its note, including those its next note ruled out.
+ */
 function rivalsOf(
   all: ReadonlyMap<string, EngineHypothesis>,
   hypothesis: EngineHypothesis,
 ): readonly string[] {
-  return competitorsOf(all, hypothesis)
+  if (hypothesis.kind !== "Embellishment")
+    return competitorsOf(all, hypothesis).map((other) => other.id);
+  return [...all.values()]
     .filter(
       (other) =>
-        hypothesis.kind !== "Embellishment" ||
-        (other.kind === "Embellishment" && other.noteId === hypothesis.noteId),
+        other.kind === "Embellishment" &&
+        other.noteId === hypothesis.noteId &&
+        other.id !== hypothesis.id,
     )
     .map((other) => other.id);
 }

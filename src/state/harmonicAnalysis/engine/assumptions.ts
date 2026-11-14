@@ -9,8 +9,14 @@ export type Assumptions = Readonly<{
    * With the limit, a leap after the chord has arrived, in the bass above all, ends the chord there rather than waiting for the next note.
    */
   leapsDecorateOnlyWhereChordsBegin: boolean;
+  /**
+   * Whether the lowest note sounding where a chord begins must be one of its members.
+   * An inversion is named by the chord member in the bass, so a chord over a bass outside it has no position to name.
+   */
+  isBassAChordMember: boolean;
 }>;
 
 export const assumptions: Assumptions = {
   leapsDecorateOnlyWhereChordsBegin: true,
+  isBassAChordMember: true,
 };

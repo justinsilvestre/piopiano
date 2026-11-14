@@ -14,6 +14,8 @@ export type Belief = Readonly<{
   support: number;
   /** The index of the event at which the hypothesis was proposed. */
   emergedAt: number;
+  /** Whether the notes have ruled the hypothesis out, as opposed to its support having fallen. */
+  isRuledOut: boolean;
 }>;
 
 /** Support below this counts as set aside: still on record, but no longer a live reading. */
@@ -67,7 +69,12 @@ export function spanUntil(
   return { start: span.start, end: span.end ?? time };
 }
 
-type Held = { span: Span | undefined; support: number; emergedAt: number };
+type Held = {
+  span: Span | undefined;
+  support: number;
+  emergedAt: number;
+  isRuledOut: boolean;
+};
 
 /** Applies every revision up to the given event, and returns the resulting beliefs with a record of each revision. */
 function replay(analysis: Analysis, eventIndex: number) {
@@ -88,6 +95,7 @@ function replay(analysis: Analysis, eventIndex: number) {
         span: ownSpan,
         support: after,
         emergedAt: earlier?.emergedAt ?? index,
+        isRuledOut: revision.kind === "Closure",
       });
       pending.push({
         eventIndex: index,
@@ -106,11 +114,11 @@ function replay(analysis: Analysis, eventIndex: number) {
       end: undefined,
     };
   return {
-    beliefs: [...held].flatMap(([id, { span, support, emergedAt }]) => {
+    beliefs: [...held].flatMap(([id, { span, ...rest }]) => {
       const hypothesis = hypotheses.get(id);
       return hypothesis === undefined
         ? []
-        : [{ hypothesis, span: spanOf(hypothesis, span), support, emergedAt }];
+        : [{ hypothesis, span: spanOf(hypothesis, span), ...rest }];
     }) satisfies Belief[],
     changes: pending.map(({ ownSpan, ...change }) => ({
       ...change,

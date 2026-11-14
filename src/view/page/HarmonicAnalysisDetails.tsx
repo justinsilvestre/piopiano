@@ -118,6 +118,7 @@ function HeldDetails({
       />
       <Related title="Rests on" beliefs={held.restsOn} />
       <Related title="Competes with" beliefs={held.rivals} />
+      <Related title="Ruled out by the notes" beliefs={held.ruledOut} />
       <Related title="Carries" beliefs={held.carries} />
       <h3>How it got here</h3>
       <ol className="analysis-history">

@@ -119,6 +119,8 @@ export type Held = Readonly<{
   restsOn: readonly Belief[];
   carries: readonly Belief[];
   rivals: readonly Belief[];
+  /** The rivals the notes have ruled out. */
+  ruledOut: readonly Belief[];
 }>;
 
 export function detailsOf(
@@ -144,7 +146,12 @@ export function detailsOf(
       history: historyOf(analysis, hypothesis.id, eventIndex),
       restsOn: among(hypothesis.dependsOn ?? []),
       carries: among(dependentIdsOf(analysis, hypothesis.id)),
-      rivals: among(rivalIdsOf(analysis, hypothesis.id)),
+      rivals: among(rivalIdsOf(analysis, hypothesis.id)).filter(
+        (each) => !each.isRuledOut,
+      ),
+      ruledOut: among(rivalIdsOf(analysis, hypothesis.id)).filter(
+        (each) => each.isRuledOut,
+      ),
     },
   };
 }
