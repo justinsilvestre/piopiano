@@ -1,0 +1,256 @@
+/**
+ * Melodic figures made of embellishing tones. A neighbor group is an escape tone followed in its line by an appoggiatura that returns to the tone before both;
+ * a chain of suspensions, a suspension whose resolution is held or struck again as the next suspension;
+ * a bass suspension, a suspension in the lowest voice; and a consonant suspension, one that forms a consonance with the bass.
+ * A free anticipation is a note reached and left by leap that lies outside the chord still sounding around it and belongs to the chord that follows.
+ * Each lasts as long as the tones it is made of, and closes once they no longer have their roles.
+ */
+import {
+  statusAfter,
+  withLost,
+} from "#state/harmonicAnalysis/engine/derived.ts";
+import type {
+  EmbellishmentHypothesis,
+  FigureHypothesis,
+  Hypothesis,
+} from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  type Heard,
+  nextInLine,
+  noteOf,
+  previousInLine,
+  soundingAt,
+} from "#state/harmonicAnalysis/observations/heard.ts";
+import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
+import { modulo } from "#state/harmonicAnalysis/observations/pitch.ts";
+import { pitchClassesOf } from "#state/harmonicAnalysis/patterns/chord.ts";
+import {
+  appoggiatura,
+  bassSuspension,
+  chainOfSuspensions,
+  consonantSuspension,
+  escapeTone,
+  freeAnticipation,
+  neighborGroup,
+} from "#state/harmonicAnalysis/patterns/embellishingFigure.ts";
+import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
+
+export const figureConditions = {
+  neighborGroup:
+    "An escape tone steps away from a tone and leaps past it to an appoggiatura, which steps back to it.",
+  chain:
+    "The suspension resolves to the note held or struck again as the next suspension.",
+  bass: "The suspended note is the lowest sounding.",
+  consonant:
+    "The suspended note forms a third, fifth, sixth or octave with the bass.",
+  freeAnticipation:
+    "A note reached and left by leap lies outside the chord still sounding around it and belongs to the chord that follows.",
+} as const;
+
+/** Semitones above the bass, within the octave, that make a consonance: thirds, the fifth, sixths and the octave. */
+const CONSONANCES = [0, 3, 4, 7, 8, 9];
+
+export function derivedFigures(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+): readonly FigureHypothesis[] {
+  const tones = [...hypotheses.values()].flatMap((each) =>
+    each.kind === "Embellishment" && each.status === "Ended" ? [each] : [],
+  );
+  const found = new Map<string, FigureHypothesis>();
+  for (const figure of [
+    ...neighborGroups(heard, tones),
+    ...suspensionFigures(heard, tones),
+    ...freeAnticipations(heard, hypotheses),
+  ])
+    found.set(figure.id, figure);
+  return withLost(
+    hypotheses,
+    found,
+    (each): each is FigureHypothesis => each.kind === "Figure",
+  );
+}
+
+function neighborGroups(
+  heard: Heard,
+  tones: readonly EmbellishmentHypothesis[],
+): readonly FigureHypothesis[] {
+  const byNote = new Map(tones.map((each) => [each.noteId, each]));
+  return tones.flatMap((first) => {
+    const note = noteOf(heard, first.noteId);
+    const next = note === undefined ? undefined : nextInLine(heard, note);
+    const second = next === undefined ? undefined : byNote.get(next.id);
+    const after = next === undefined ? undefined : nextInLine(heard, next);
+    if (
+      first.pattern !== escapeTone ||
+      second?.pattern !== appoggiatura ||
+      after?.midi !== first.beforeMidi
+    )
+      return [];
+    return [
+      figure(neighborGroup, [first, second], {
+        label: "NG",
+        claim:
+          "Two neighbors in turn, one on each side, embellish the tone they leave and return to.",
+        condition: figureConditions.neighborGroup,
+      }),
+    ];
+  });
+}
+
+function suspensionFigures(
+  heard: Heard,
+  tones: readonly EmbellishmentHypothesis[],
+): readonly FigureHypothesis[] {
+  const suspensions = tones.filter((each) => each.role === "Suspension");
+  return suspensions.flatMap((suspension) => {
+    const note = noteOf(heard, suspension.noteId);
+    if (note === undefined) return [];
+    const bass = soundingAt(heard, suspension.start).at(-1);
+    const resolution = nextInLine(heard, note);
+    const next = suspensions.find(
+      (other) =>
+        resolution !== undefined &&
+        other.start > suspension.start &&
+        isPreparedBy(heard, other, resolution),
+    );
+    return [
+      ...(bass?.id === note.id
+        ? [
+            figure(bassSuspension, [suspension], {
+              label: "2–3",
+              claim:
+                "The bass is held over the chord above it and resolves down by step.",
+              condition: figureConditions.bass,
+            }),
+          ]
+        : []),
+      ...(bass !== undefined &&
+      bass.id !== note.id &&
+      CONSONANCES.includes(modulo(note.midi - bass.midi, 12))
+        ? [
+            figure(consonantSuspension, [suspension], {
+              label: "Sus (consonant)",
+              claim:
+                "A note held over and resolved down by step like a suspension, though it is consonant with the bass.",
+              condition: figureConditions.consonant,
+            }),
+          ]
+        : []),
+      ...(next === undefined
+        ? []
+        : [
+            figure(chainOfSuspensions, [suspension, next], {
+              label: "Sus chain",
+              claim:
+                "The resolution of one suspension is the preparation of the next.",
+              condition: figureConditions.chain,
+            }),
+          ]),
+    ];
+  });
+}
+
+/** Whether the suspension's note is the given note held over, or that note struck again. */
+function isPreparedBy(
+  heard: Heard,
+  suspension: EmbellishmentHypothesis,
+  preparation: ObservedNote,
+): boolean {
+  const note = noteOf(heard, suspension.noteId);
+  return (
+    note !== undefined &&
+    (note.id === preparation.id ||
+      (previousInLine(heard, note)?.id === preparation.id &&
+        note.midi === preparation.midi))
+  );
+}
+
+function freeAnticipations(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+): readonly FigureHypothesis[] {
+  const chords = [...hypotheses.values()].flatMap((each) =>
+    each.kind === "Chord" && each.status !== "Closed" ? [each] : [],
+  );
+  const isLeap = (from: ObservedNote, to: ObservedNote) =>
+    Math.abs(to.midi - from.midi) > 2;
+  return heard.notes.flatMap((note) => {
+    const before = previousInLine(heard, note);
+    const after = nextInLine(heard, note);
+    if (
+      before === undefined ||
+      after === undefined ||
+      !isLeap(before, note) ||
+      !isLeap(note, after)
+    )
+      return [];
+    const others = soundingAt(heard, note.eventIndex).filter(
+      (each) => each.id !== note.id,
+    );
+    const ending = chords.find(
+      (each) =>
+        each.start < note.eventIndex &&
+        each.end !== undefined &&
+        each.end >= note.eventIndex &&
+        each.end <= after.eventIndex &&
+        !pitchClassesOf(each.chord).includes(note.pitchClass) &&
+        others.every((other) =>
+          pitchClassesOf(each.chord).includes(other.pitchClass),
+        ),
+    );
+    const following = chords.find(
+      (each) =>
+        each.start === after.eventIndex &&
+        pitchClassesOf(each.chord).includes(note.pitchClass),
+    );
+    if (ending === undefined || following === undefined) return [];
+    return [
+      figure(freeAnticipation, [ending, following], {
+        label: "Ant (free)",
+        claim:
+          "A note reached and left by leap sounds a note of the next chord before that chord arrives.",
+        condition: figureConditions.freeAnticipation,
+        id: `figure:${freeAnticipation.id}:${note.id}:${following.id}`,
+        start: note.eventIndex,
+        end: after.eventIndex,
+      }),
+    ];
+  });
+}
+
+type Words = Readonly<{
+  label: string;
+  claim: string;
+  condition: string;
+  id?: string;
+  start?: number;
+  end?: number;
+}>;
+
+function figure(
+  pattern: Pattern,
+  parts: readonly Hypothesis[],
+  words: Words,
+): FigureHypothesis {
+  const first = parts[0] as Hypothesis;
+  const last = parts.at(-1) as Hypothesis;
+  return {
+    kind: "Figure",
+    id:
+      words.id ??
+      `figure:${pattern.id}:${parts.map((each) => each.id).join(">")}`,
+    layer: "Melody",
+    label: words.label,
+    claim: words.claim,
+    pattern,
+    start: words.start ?? first.start,
+    end: words.end ?? last.end,
+    status: words.end === undefined ? statusAfter(last) : "Ended",
+    support: 1,
+    restsOn: parts.map((each) => each.id),
+    reasons: [
+      { condition: words.condition, isMet: true, noteIds: [], via: last.id },
+    ],
+  };
+}

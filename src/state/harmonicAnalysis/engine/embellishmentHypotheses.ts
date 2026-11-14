@@ -26,6 +26,10 @@ import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import { noteAt } from "#state/harmonicAnalysis/observations/place.ts";
 import { pitchClassesOf } from "#state/harmonicAnalysis/patterns/chord.ts";
 import {
+  appoggiatura,
+  escapeTone,
+} from "#state/harmonicAnalysis/patterns/embellishingFigure.ts";
+import {
   embellishmentConditions,
   OPEN_EMBELLISHMENT_FIT,
   patternOfRole,
@@ -158,8 +162,13 @@ export function settled(
   const isConfirmed =
     roleInLine(hypothesis.beforeMidi, note.midi, after.midi) ===
     hypothesis.role;
+  const kind =
+    isConfirmed && hypothesis.role === "IncompleteNeighbor"
+      ? incompleteNeighborKindOf(hypothesis.beforeMidi, note.midi, after.midi)
+      : undefined;
   return {
     ...hypothesis,
+    ...(kind === undefined ? {} : kind),
     end: after.eventIndex,
     status: isConfirmed ? "Ended" : "Closed",
     support: isConfirmed ? 1 : hypothesis.support,
@@ -171,6 +180,23 @@ export function settled(
       },
     ],
   };
+}
+
+/**
+ * Kostka's name for an incomplete neighbor: an appoggiatura if it is reached by leap and left by step,
+ * an escape tone if reached by step and left by leap the other way. Any other keeps Burstein's name.
+ */
+function incompleteNeighborKindOf(
+  beforeMidi: number,
+  midi: number,
+  afterMidi: number,
+): Pick<EmbellishmentHypothesis, "pattern" | "label"> | undefined {
+  const isLeap = (from: number, to: number) => Math.abs(to - from) > 2;
+  const isTurned = Math.sign(afterMidi - midi) !== Math.sign(midi - beforeMidi);
+  if (isLeap(beforeMidi, midi)) return { pattern: appoggiatura, label: "App" };
+  return isLeap(midi, afterMidi) && isTurned
+    ? { pattern: escapeTone, label: "ET" }
+    : undefined;
 }
 
 type Opening = Readonly<{

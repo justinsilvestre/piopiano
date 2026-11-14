@@ -37,7 +37,8 @@ export type Pending = Readonly<{
  * How the note outside the chord is reached, or undefined when it cannot begin an embellishing tone over it.
  * By step, it must come from a member, or go onward from a passing tone that came from one, as two passing tones fill a fourth.
  * By common tone, it must sound as the chord arrives, as a suspension or retardation does.
- * By leap, it must sound as the chord arrives, as an accented appoggiatura does, while the analysis assumes that leaps decorate only where chords begin.
+ * By leap, it must sound as the chord arrives, as an accented appoggiatura does, while the analysis assumes that leaps decorate only where chords begin,
+ * unless it is the second tone of a neighbor group.
  */
 export function approachOver(
   heard: Heard,
@@ -63,7 +64,9 @@ export function approachOver(
       ? isAtChordStart
       : approach === "Step"
         ? isFromMember || isSecondPassing
-        : isAtChordStart || !assumptions.leapsDecorateOnlyWhereChordsBegin;
+        : isAtChordStart ||
+          !assumptions.leapsDecorateOnlyWhereChordsBegin ||
+          isNeighborGroupSecond(pending, before.id, note.midi);
   if (!isAllowed) return undefined;
   return {
     noteId: note.id,
@@ -75,6 +78,28 @@ export function approachOver(
     isFromMember,
     isAtChordStart,
   };
+}
+
+/**
+ * Whether a note reached by leap is the second tone of a neighbor group: the note before it stepped away from a member,
+ * and this one lies a step from that member on its other side, so that it can step back to it.
+ */
+function isNeighborGroupSecond(
+  pending: readonly Pending[],
+  beforeId: number,
+  midi: number,
+): boolean {
+  return pending.some((each) => {
+    const side = Math.sign(each.midi - each.beforeMidi);
+    const distance = midi - each.beforeMidi;
+    return (
+      each.noteId === beforeId &&
+      each.approach === "Step" &&
+      each.isFromMember &&
+      Math.sign(distance) === -side &&
+      Math.abs(distance) <= 2
+    );
+  });
 }
 
 /** The roles the pending note can still take. A note reached from a passing tone can only be a second passing tone. */

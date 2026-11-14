@@ -25,6 +25,7 @@ import {
   settledPedal,
   type Toleration,
 } from "#state/harmonicAnalysis/engine/embellishmentHypotheses.ts";
+import { derivedFigures } from "#state/harmonicAnalysis/engine/figureHypotheses.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   openedKeys,
@@ -129,6 +130,8 @@ export function revised(
   for (const hypothesis of derivedProgressions(found))
     found.set(hypothesis.id, hypothesis);
   for (const hypothesis of derivedSuccessions(found))
+    found.set(hypothesis.id, hypothesis);
+  for (const hypothesis of derivedFigures(heard, found))
     found.set(hypothesis.id, hypothesis);
   return found;
 }
