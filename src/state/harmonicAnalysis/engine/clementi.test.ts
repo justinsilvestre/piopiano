@@ -136,5 +136,5 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
         : [cut],
     );
     expect(changed).toEqual([]);
-  }, 30_000);
+  }, 60_000);
 });

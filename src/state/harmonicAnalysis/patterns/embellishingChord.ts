@@ -86,11 +86,11 @@ export const cadentialSixFour: Pattern = {
   name: "Cadential six-four",
   layer: "Function",
   definition:
-    "The notes of the tonic triad over the fifth degree in the bass, whose sixth and fourth above the bass are accented embellishing tones that resolve down by step to the third and fifth of V in root position. It embellishes V, so it is a dominant harmony, not a tonic one, and it falls on a stronger beat than the V it resolves to.",
+    "The notes of the tonic triad over the fifth degree in the bass, whose sixth and fourth above the bass are accented embellishing tones that resolve down by step to the third and fifth of V in root position. It embellishes V, so it is a dominant harmony, not a tonic one, and its sixth and fourth are metrically accented.",
   citation: burstein(224),
   variants: [
     {
-      text: "Kostka writes it as I⁶₄ delaying V, while hearing the two together as dominant harmony.",
+      text: "Kostka writes it as I⁶₄ delaying V, while hearing the two together as dominant harmony. It falls on a stronger beat than the V or a stronger part of the beat, though in triple meter, with V on the third beat, it often falls on the weak second beat; its voices usually, not always, move by step.",
       citation: kostka(135),
     },
   ],
@@ -120,7 +120,8 @@ export const embellishingChordConditions = {
     "The notes of the tonic triad sound over the fifth degree in the bass.",
   sixFourResolves:
     "V or V⁷ in root position follows over the same bass, taking the sixth and fourth down by step.",
-  sixFourAccented: "It falls on a stronger beat than the V it resolves to.",
+  sixFourAccented:
+    "It is metrically accented, falling on a stronger beat than the V it resolves to.",
 } as const;
 
 /** Whether the chord with the numeral is V⁴₃ or vii°⁶, the dominant chords with the second degree in the bass. */

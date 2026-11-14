@@ -28,6 +28,12 @@ export const picardyThird: Pattern = {
   definition:
     "In a minor key, the third of the tonic raised at the end of a phrase, so that the phrase's final tonic is a major triad.",
   citation: burstein(399),
+  variants: [
+    {
+      text: "Kostka names the raised third of any tonic triad in a minor key a Picardy third, and finds it ending most minor-mode pieces from the early 1500s to about 1750.",
+      citation: kostka(357),
+    },
+  ],
   presupposes: ["key-minor", "phrase"],
 };
 
@@ -86,6 +92,12 @@ export const commonToneDiminishedSeventh: Pattern = {
   definition:
     "A diminished seventh chord that embellishes a triad by sustaining its root while its third and fifth are decorated by chromatic neighbors. It takes no Roman numeral.",
   citation: burstein(431),
+  variants: [
+    {
+      text: "Kostka lets it come before or after the chord it embellishes, or pass between two chords, and names its target a major triad or dominant seventh chord whose root is a note of the diminished seventh. Followed by V or I⁶₄ rather than I, the same chord is vii°⁷/V.",
+      citation: kostka(429),
+    },
+  ],
   presupposes: ["seventh-DiminishedSeventh", "neighbor-chord"],
 };
 

@@ -7,6 +7,8 @@ import {
 import type { Chord } from "#state/harmonicAnalysis/patterns/chord.ts";
 import {
   burstein,
+  type Definition,
+  kostka,
   type Pattern,
 } from "#state/harmonicAnalysis/patterns/pattern.ts";
 
@@ -59,6 +61,22 @@ const sequenceType = (
 const isMajorOrMinor = (chord: Chord) =>
   chord.quality === "Major" || chord.quality === "Minor";
 
+/** Kostka's definitions where they differ from Burstein's, by sequence type. */
+const kostkaVariants: Readonly<Record<string, Definition>> = {
+  "descending-fifths-sequence": {
+    text: "Kostka calls any run of roots falling a fifth or rising a fourth a circle-of-fifths progression, even one of two chords, and the most basic root movement in tonal harmony.",
+    citation: kostka(97),
+  },
+  "down-fourth-up-second-sequence": {
+    text: "Kostka gives Pachelbel's Canon in D as its standard example.",
+    citation: kostka(106),
+  },
+  "parallel-sixth-chords-sequence": {
+    text: "Kostka does not require the series to descend, and hears its chords as passing between the chords at either end rather than functioning as usual.",
+    citation: kostka(118),
+  },
+};
+
 export const sequenceTypes: readonly SequenceEntry[] = [
   sequenceType(
     "descending-fifths-sequence",
@@ -97,7 +115,10 @@ export const sequenceTypes: readonly SequenceEntry[] = [
     [6],
     (_, bassMember) => bassMember === 1,
   ),
-];
+].map((entry) => {
+  const variant = kostkaVariants[entry.id];
+  return variant === undefined ? entry : { ...entry, variants: [variant] };
+});
 
 /** How far the second chord's root lies above the first's, in letter names, modulo 7. */
 export function rootStep(from: Chord, to: Chord): number {

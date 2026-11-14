@@ -116,7 +116,33 @@ export const pivotChord: Pattern = {
   definition:
     "A chord, diatonic in both keys, that is first heard in the old key and then reinterpreted in the new one, smoothing the way from one to the other.",
   citation: burstein(371),
+  variants: [
+    {
+      text: "Kostka also lets an altered chord be the common chord, such as a secondary dominant, a borrowed chord or the Neapolitan in one key or both, and it may then be the first chord to signal the new key.",
+      citation: kostka(313),
+    },
+  ],
   presupposes: ["modulation", "diatonic-chord"],
+};
+
+export const sequentialModulation: Pattern = {
+  id: "sequential-modulation",
+  name: "Sequential modulation",
+  layer: "Key",
+  definition:
+    "A modulation brought about by a sequence, often of a whole phrase, melody and harmony, restated at once in a new key.",
+  citation: kostka(314),
+  presupposes: ["modulation", "sequence"],
+};
+
+export const monophonicModulation: Pattern = {
+  id: "monophonic-modulation",
+  name: "Monophonic modulation",
+  layer: "Key",
+  definition:
+    "A modulation carried out by a single unaccompanied line, whose implied harmonies lead to the new key.",
+  citation: kostka(322),
+  presupposes: ["modulation"],
 };
 
 /** The conditions of a key's definition, and the evidence that opens one, as the analysis checks them. */

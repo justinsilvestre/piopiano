@@ -2,9 +2,12 @@
 import {
   authenticCadence,
   deceptiveCadence,
+  deceptiveProgression,
   evadedCadence,
   halfCadence,
   imperfectAuthenticCadence,
+  invertedImperfectAuthenticCadence,
+  leadingToneImperfectAuthenticCadence,
   perfectAuthenticCadence,
   phrase,
   phrygianCadence,
@@ -17,7 +20,9 @@ import {
 import { chordRules } from "#state/harmonicAnalysis/patterns/chordRules.ts";
 import { chromaticChordPatterns } from "#state/harmonicAnalysis/patterns/chromaticChord.ts";
 import { chromaticRules } from "#state/harmonicAnalysis/patterns/chromaticRules.ts";
+import { dominantWithSubstitutedSixth } from "#state/harmonicAnalysis/patterns/dominantWithSubstitutedSixth.ts";
 import { embellishingChordPatterns } from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
+import { embellishingFigurePatterns } from "#state/harmonicAnalysis/patterns/embellishingFigure.ts";
 import { embellishmentPatterns } from "#state/harmonicAnalysis/patterns/embellishment.ts";
 import { embellishmentRules } from "#state/harmonicAnalysis/patterns/embellishmentRules.ts";
 import { functionRules } from "#state/harmonicAnalysis/patterns/functionRules.ts";
@@ -31,9 +36,13 @@ import {
   majorKey,
   minorKey,
   modulation,
+  monophonicModulation,
   pivotChord,
+  sequentialModulation,
 } from "#state/harmonicAnalysis/patterns/key.ts";
 import { keyRules } from "#state/harmonicAnalysis/patterns/keyRules.ts";
+import { kostkaRules } from "#state/harmonicAnalysis/patterns/kostkaRules.ts";
+import { mediantPatterns } from "#state/harmonicAnalysis/patterns/mediant.ts";
 import {
   diatonicChord,
   secondaryDominant,
@@ -60,14 +69,19 @@ export const patterns: readonly Pattern[] = [
   commonToneModulation,
   enharmonicModulation,
   abruptModulation,
+  sequentialModulation,
+  monophonicModulation,
   ...chordEntries,
   ...otherChordEntries,
   ...embellishmentPatterns,
+  ...embellishingFigurePatterns,
   diatonicChord,
   secondaryDominant,
   secondaryLeadingToneChord,
   tonicization,
   ...chromaticChordPatterns,
+  dominantWithSubstitutedSixth,
+  ...mediantPatterns,
   ...functionPatterns,
   ...embellishingChordPatterns,
   ...progressionEntries,
@@ -77,9 +91,12 @@ export const patterns: readonly Pattern[] = [
   authenticCadence,
   perfectAuthenticCadence,
   imperfectAuthenticCadence,
+  invertedImperfectAuthenticCadence,
+  leadingToneImperfectAuthenticCadence,
   evadedCadence,
   plagalCadence,
   deceptiveCadence,
+  deceptiveProgression,
   halfCadence,
   phrygianCadence,
   phrase,
@@ -94,6 +111,7 @@ export const generalRules: readonly GeneralRule[] = [
   ...functionRules,
   ...chromaticRules,
   ...phraseRules,
+  ...kostkaRules,
 ];
 
 export function patternOf(id: string): Pattern | undefined {

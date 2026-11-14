@@ -129,6 +129,36 @@ export const phrygianCadence: Pattern = {
   presupposes: ["half-cadence"],
 };
 
+export const invertedImperfectAuthenticCadence: Pattern = {
+  id: "inverted-imperfect-authentic-cadence",
+  name: "Inverted imperfect authentic cadence",
+  layer: "Cadence",
+  definition:
+    "An imperfect authentic cadence from V or V⁷ to I where one chord or both are inverted.",
+  citation: kostka(146),
+  presupposes: ["imperfect-authentic-cadence"],
+};
+
+export const leadingToneImperfectAuthenticCadence: Pattern = {
+  id: "leading-tone-imperfect-authentic-cadence",
+  name: "Leading-tone imperfect authentic cadence",
+  layer: "Cadence",
+  definition:
+    "An imperfect authentic cadence from a form of vii°, triad or seventh chord in any inversion, to I.",
+  citation: kostka(147),
+  presupposes: ["imperfect-authentic-cadence"],
+};
+
+export const deceptiveProgression: Pattern = {
+  id: "deceptive-progression",
+  name: "Deceptive progression",
+  layer: "Function",
+  definition:
+    "A dominant followed by a chord other than the tonic, most often V or V⁷ moving to vi, anywhere in a phrase. It is a deceptive cadence only where it is a phrase's goal.",
+  citation: kostka(262),
+  presupposes: ["dominant-function"],
+};
+
 export const phrase: Pattern = {
   id: "phrase",
   name: "Phrase",

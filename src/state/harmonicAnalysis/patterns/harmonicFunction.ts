@@ -19,6 +19,12 @@ export const tonicFunction: Pattern = {
   definition:
     "The stable category of chords, to which the music returns. It holds the tonic triad in root position or first inversion, but not in second inversion, which is unstable, nor with a seventh. I⁶ works like I, though it is somewhat less stable.",
   citation: burstein(115),
+  variants: [
+    {
+      text: "Kostka lets vi stand in for I for a moment after V, in a deceptive progression, and then be followed by any chord.",
+      citation: kostka(105),
+    },
+  ],
   presupposes: ["diatonic-chord"],
 };
 
