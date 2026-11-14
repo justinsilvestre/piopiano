@@ -15,7 +15,8 @@ export type Role =
   | "IncompleteNeighbor"
   | "Suspension"
   | "Retardation"
-  | "Anticipation";
+  | "Anticipation"
+  | "Pedal";
 
 /** How a line reaches a note or leaves it: by repeating or holding the same pitch, by step, or by leap. */
 export type Motion = "CommonTone" | "Step" | "Leap";
@@ -112,6 +113,20 @@ export const anticipation = embellishment(
   ],
 );
 
+export const pedalPoint = embellishment(
+  "Pedal",
+  "pedal-point",
+  "Pedal point",
+  "A single tone sustained while the chords around it change. Rather than decorating a chord, it is itself decorated by the chords above it.",
+  286,
+  [
+    {
+      text: "Kostka adds that the pedal begins as a chord tone and becomes one again once the harmony agrees with it, and that it may lie in an upper voice, hold two pitches, or be struck again.",
+      citation: kostka(210),
+    },
+  ],
+);
+
 export const embellishmentPatterns = [
   passingTone,
   neighborTone,
@@ -119,6 +134,7 @@ export const embellishmentPatterns = [
   suspension,
   retardation,
   anticipation,
+  pedalPoint,
 ] as const;
 
 export function patternOfRole(role: Role): Pattern {
@@ -146,6 +162,7 @@ export const embellishmentConditions = {
     Suspension: "It resolves down by step.",
     Retardation: "It resolves up by step.",
     Anticipation: "It is left by common tone.",
+    Pedal: "A chord it belongs to returns while it is still held.",
   } satisfies Record<Role, string>,
 } as const;
 

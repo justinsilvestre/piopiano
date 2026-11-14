@@ -84,11 +84,13 @@ function bestChain(
     const following = next(last);
     for (const numeral of following) {
       const fn = numeral.harmonicFunction as HarmonicFunction;
+      const isAllowed =
+        entryOfShape(shape).allows?.[fn]?.(numeral.numeral) ?? true;
       const functions =
         fn === chain.functions.at(-1)
           ? chain.functions
           : [...chain.functions, fn];
-      if (stepsMatched(shape, functions) === undefined)
+      if (!isAllowed || stepsMatched(shape, functions) === undefined)
         visit({ ...chain, isBroken: true });
       else
         visit({

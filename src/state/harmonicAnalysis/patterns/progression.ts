@@ -1,5 +1,6 @@
 /** Harmonic progressions: orders of functions that, Burstein says, make up the harmonic structure of most tonal music. */
 import type { HarmonicFunction } from "#state/harmonicAnalysis/patterns/harmonicFunction.ts";
+import type { Numeral } from "#state/harmonicAnalysis/patterns/numeral.ts";
 import {
   burstein,
   type Pattern,
@@ -15,6 +16,8 @@ type ProgressionEntry = Pattern &
     shape: Shape;
     /** The functions in order. A chord may repeat, or move to another of the same function, before the progression moves on. */
     functions: readonly HarmonicFunction[];
+    /** The numerals a step allows, where the progression names a chord rather than any chord of the function. */
+    allows?: Partial<Record<HarmonicFunction, (numeral: Numeral) => boolean>>;
     symbol: string;
   }>;
 
@@ -58,6 +61,10 @@ export const progressionEntries: readonly ProgressionEntry[] = [
     citation: burstein(239),
     presupposes: ["tonic-function", "subdominant-function"],
     functions: ["Tonic", "Subdominant", "Tonic"],
+    allows: {
+      Subdominant: (numeral) =>
+        numeral.kind === "Diatonic" && numeral.degree === 4,
+    },
   },
 ];
 

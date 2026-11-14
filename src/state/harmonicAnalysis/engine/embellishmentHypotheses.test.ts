@@ -69,4 +69,25 @@ describe("embellishing tones heard by the engine", () => {
     ];
     expect(confirmedIn(events)).toContain("IncompleteNeighbor at 76");
   });
+
+  it("hears a C held in the bass under G⁷ and back under C as a pedal point", () => {
+    const events: readonly TestEvent[] = [
+      {
+        at: 0,
+        notes: [
+          left("C2", 1.5),
+          right("E4", 0.5),
+          right("G4", 0.5),
+          right("C5", 0.5),
+        ],
+      },
+      {
+        at: 0.5,
+        notes: [right("D4", 0.5), right("F4", 0.5), right("B4", 0.5)],
+      },
+      { at: 1, notes: [right("E4", 0.5), right("G4", 0.5), right("C5", 0.5)] },
+      { at: 1.5, notes: [left("C3", 0.5), right("E4", 0.5), right("G4", 0.5)] },
+    ];
+    expect(confirmedIn(events)).toContain("Pedal at 36");
+  });
 });

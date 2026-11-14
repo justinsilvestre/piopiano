@@ -267,6 +267,7 @@ function hasMemberInBass(heard: Heard, chord: Chord, start: number): boolean {
   return (
     !assumptions.isBassAChordMember ||
     bass === undefined ||
+    bass.eventIndex < start ||
     memberIndexOf(chord, bass.pitchClass) !== undefined
   );
 }
@@ -277,15 +278,22 @@ function initial(
   notes: readonly ObservedNote[],
   start: number,
 ): ChordHypothesis {
-  const bass = soundingAt(heard, start).at(-1);
-  const bassMember =
-    bass === undefined ? 0 : (memberIndexOf(chord, bass.pitchClass) ?? 0);
+  const lowest = soundingAt(heard, start).at(-1);
+  const memberInBass =
+    lowest === undefined ? undefined : memberIndexOf(chord, lowest.pitchClass);
+  // Over a held bass outside it, as over a pedal point, a chord is named without an inversion.
+  const bass = memberInBass === undefined ? undefined : lowest;
+  const bassMember = memberInBass ?? 0;
   const words = wordsFor(chord);
   const label = symbolOf(chord, bass?.spelling);
   const inversion =
-    bass === undefined || label === symbolOf(chord)
+    lowest === undefined
       ? ""
-      : `, with ${nameOf(bass.spelling)} in the bass`;
+      : bass === undefined
+        ? `, over a held ${nameOf(lowest.spelling)}`
+        : label === symbolOf(chord)
+          ? ""
+          : `, with ${nameOf(bass.spelling)} in the bass`;
   return {
     kind: "Chord",
     id: `chord:${start}:${chordId(chord)}`,

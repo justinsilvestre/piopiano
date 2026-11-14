@@ -1,8 +1,91 @@
 /** General rules about harmonic functions, progressions, and cadences. */
 import type { GeneralRule } from "#state/harmonicAnalysis/patterns/generalRule.ts";
-import { burstein } from "#state/harmonicAnalysis/patterns/pattern.ts";
+import { burstein, kostka } from "#state/harmonicAnalysis/patterns/pattern.ts";
 
 export const functionRules: readonly GeneralRule[] = [
+  {
+    id: "cadential-six-four-not-after-dominant",
+    statement:
+      "Any tonic or subdominant chord may come before a cadential six-four, but since it delays V, it does not follow a dominant harmony.",
+    citation: burstein(228),
+    patternIds: ["cadential-six-four", "dominant-function"],
+    kind: "Succession",
+  },
+  {
+    id: "cadential-six-four-anywhere",
+    statement:
+      "A cadential six-four often embellishes the V of a half or authentic cadence, but despite its name it may appear anywhere in a phrase.",
+    citation: burstein(236),
+    patternIds: ["cadential-six-four", "half-cadence", "authentic-cadence"],
+    kind: "Placement",
+  },
+  {
+    id: "subdominant-to-tonic-weaker",
+    statement:
+      "IV typically moves on to V, but it can go straight to I or I⁶. Lacking a leading tone, IV–I confirms the tonic less strongly than V–I.",
+    citation: burstein(239),
+    patternIds: ["subdominant-function", "tonic-subdominant-tonic"],
+    kind: "Succession",
+  },
+  {
+    id: "plagal-melody",
+    statement:
+      "When IV moves to I, the melody usually steps down or stays on the tonic; it rarely rises.",
+    citation: burstein(242),
+    patternIds: ["tonic-subdominant-tonic", "plagal-cadence"],
+    kind: "CoOccurrence",
+  },
+  {
+    id: "plagal-placement",
+    statement:
+      "IV–I typically comes toward the beginning of a phrase, embellishing the tonic. It sometimes comes right after a strong perfect authentic cadence, confirming the ending.",
+    citation: burstein(243),
+    patternIds: ["plagal-cadence", "perfect-authentic-cadence"],
+    kind: "Placement",
+  },
+  {
+    id: "minor-half-cadence-from-iv",
+    statement: "In minor keys, iv often comes before the V of a half cadence.",
+    citation: burstein(255),
+    patternIds: ["phrygian-cadence", "half-cadence", "key-minor"],
+    kind: "Succession",
+  },
+  {
+    id: "supertonic-seventh-inversion",
+    statement:
+      "ii⁷ usually appears in first inversion, as ii⁶₅, and IV⁷ in root position or first inversion; the seventh of each resolves down by step.",
+    citation: burstein(261),
+    patternIds: [
+      "subdominant-function",
+      "seventh-MinorSeventh",
+      "seventh-MajorSeventh",
+    ],
+    kind: "Frequency",
+  },
+  {
+    id: "submediant-leads-to-subdominant",
+    statement:
+      "vi frequently leads to I⁶, and far more often to a subdominant chord than to a dominant one.",
+    citation: burstein(272),
+    patternIds: ["diatonic-chord", "subdominant-function"],
+    kind: "Succession",
+  },
+  {
+    id: "deceptive-extends-phrase",
+    statement:
+      "A deceptive progression is often used not to end a phrase but to extend it for a few measures until the true cadence arrives.",
+    citation: kostka(147),
+    patternIds: ["deceptive-cadence", "phrase"],
+    kind: "Placement",
+  },
+  {
+    id: "pedal-placement",
+    statement:
+      "A pedal point usually lies in the bass, near the start or end of a piece or a large section, embellishing a tonic or dominant chord heard at both its ends.",
+    citation: burstein(286),
+    patternIds: ["pedal-point"],
+    kind: "Placement",
+  },
   {
     id: "dominant-seventh-after-triad",
     statement:

@@ -6,6 +6,7 @@
  */
 
 import { derivedCadences } from "#state/harmonicAnalysis/engine/cadenceHypotheses.ts";
+import { derivedCadentialSixFours } from "#state/harmonicAnalysis/engine/cadentialSixFourHypotheses.ts";
 import {
   type Change,
   changesBetween,
@@ -20,6 +21,7 @@ import {
   openedEmbellishments,
   openedHeldOver,
   settled,
+  settledPedal,
   type Toleration,
 } from "#state/harmonicAnalysis/engine/embellishmentHypotheses.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
@@ -83,6 +85,9 @@ export function revised(
     chords.map((each) => each.hypothesis),
   );
   for (const hypothesis of bounded) found.set(hypothesis.id, hypothesis);
+  for (const hypothesis of found.values())
+    if (hypothesis.kind === "Embellishment" && hypothesis.role === "Pedal")
+      found.set(hypothesis.id, settledPedal(heard, hypothesis, found));
   const opened = [
     ...openedEmbellishments(heard, tolerations, found),
     ...openedHeldOver(
@@ -102,6 +107,8 @@ export function revised(
   for (const hypothesis of derivedCadences(heard, found))
     found.set(hypothesis.id, hypothesis);
   for (const hypothesis of derivedEmbellishingChords(heard, found))
+    found.set(hypothesis.id, hypothesis);
+  for (const hypothesis of derivedCadentialSixFours(heard, found))
     found.set(hypothesis.id, hypothesis);
   for (const hypothesis of derivedProgressions(found))
     found.set(hypothesis.id, hypothesis);

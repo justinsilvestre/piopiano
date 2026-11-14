@@ -76,6 +76,7 @@ export function derivedEmbellishingChords(
   }
   const lost = all.flatMap((each) =>
     each.kind === "EmbellishingChord" &&
+    each.role !== "Cadential" &&
     !found.has(each.id) &&
     each.status !== "Closed"
       ? [{ ...each, status: "Closed" as const }]

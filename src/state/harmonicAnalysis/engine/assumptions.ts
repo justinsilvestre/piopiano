@@ -10,8 +10,9 @@ export type Assumptions = Readonly<{
    */
   leapsDecorateOnlyWhereChordsBegin: boolean;
   /**
-   * Whether the lowest note sounding where a chord begins must be one of its members.
-   * An inversion is named by the chord member in the bass, so a chord over a bass outside it has no position to name.
+   * Whether the lowest note struck where a chord begins must be one of its members.
+   * An inversion is named by the chord member in the bass, so a chord over a struck bass outside it has no position to name.
+   * A bass held over from before may lie outside the chord, as a pedal point does.
    */
   isBassAChordMember: boolean;
 }>;

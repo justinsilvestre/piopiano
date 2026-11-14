@@ -27,8 +27,8 @@ export const dominantFunction: Pattern = {
   name: "Dominant function",
   layer: "Function",
   definition:
-    "The unstable category of chords that lead back to the tonic. It holds V and V⁷ in any inversion, and vii°⁶, which shares its bass and most of its notes with V⁴₃.",
-  citation: burstein(198),
+    "The unstable category of chords that lead back to the tonic. It holds V and V⁷ in any inversion, vii°⁶, which shares its bass and most of its notes with V⁴₃, and the leading-tone seventh chords vii°⁷ and viiø⁷ in any inversion.",
+  citation: burstein(246),
   variants: [
     {
       text: "Kostka counts vii° in any position, and its seventh chords, as dominant function too, since they share the leading tone and the fourth degree with V⁷, and moving between them and V is not a change of function.",
@@ -43,11 +43,11 @@ export const subdominantFunction: Pattern = {
   name: "Subdominant function",
   layer: "Function",
   definition:
-    "The category of chords that lead from the tonic toward the dominant. It holds IV, ii⁶, and ii⁶₅, which share the fourth degree in the bass and most of their notes; in minor, iv, ii°⁶, and iiø⁶₅.",
-  citation: burstein(211),
+    "The category of chords that lead from the tonic toward the dominant. It holds IV and ii in root position or first inversion, and ii⁷ and IV⁷ in any inversion; in minor, iv, ii°⁶, and iiø⁷.",
+  citation: burstein(259),
   variants: [
     {
-      text: "Kostka calls this category pre-dominant, and counts ii in root position as well.",
+      text: "Kostka calls this category pre-dominant.",
       citation: kostka(103),
     },
   ],
@@ -61,8 +61,8 @@ export const functionPatterns: readonly Pattern[] = [
 ];
 
 /**
- * The function of a chord with the numeral in its key, if the catalog yet gives it one. Following Kostka's variants,
- * vii° counts as dominant in any position and ii in root position as subdominant. A seventh chord takes the function of its triad, except on the tonic.
+ * The function of a chord with the numeral in its key, if the catalog yet gives it one. Following Kostka's variant, vii° counts as dominant in any position.
+ * A seventh chord takes the function of its triad, except on the tonic.
  */
 export function functionOf(
   numeral: Numeral,

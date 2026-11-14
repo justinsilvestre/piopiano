@@ -46,4 +46,31 @@ describe("cadences heard by the engine", () => {
       "Evaded cadence in C major",
     );
   });
+
+  it("hears IV leading to I as a plagal cadence", () => {
+    const events = chords(tonic, ["F3", "F4", "A4", "C5"], tonic);
+    expect(labelsOf(events, "Cadence")).toContain("Plagal cadence in C major");
+  });
+
+  it("hears V in root position leading to vi as a deceptive cadence", () => {
+    const events = chords(
+      tonic,
+      ["G2", "D4", "G4", "B4"],
+      ["A2", "C4", "E4", "C5"],
+    );
+    expect(labelsOf(events, "Cadence")).toContain(
+      "Deceptive cadence in C major",
+    );
+  });
+
+  it("hears iv⁶ leading to V in minor as a Phrygian half cadence", () => {
+    const events = chords(
+      ["A2", "E4", "A4", "C5"],
+      ["F3", "D4", "A4", "D5"],
+      ["E3", "E4", "G#4", "B4"],
+    );
+    expect(labelsOf(events, "Cadence")).toContain(
+      "Phrygian half cadence in A minor",
+    );
+  });
 });

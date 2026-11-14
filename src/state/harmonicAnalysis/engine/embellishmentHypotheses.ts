@@ -1,6 +1,6 @@
 /**
  * Embellishing tones. A note opens in every role its approach allows once some chord tolerates it as a possible decoration,
- * and a note held over from a chord into the next one, outside it, opens as a suspension and a retardation.
+ * and a note held over from a chord into the next one, outside it, opens as a suspension, a retardation, and a pedal point.
  * The next note in its line settles which role it has, or that it has none.
  */
 import {
@@ -15,6 +15,7 @@ import {
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   type Heard,
+  hasEnded,
   nextInLine,
   noteOf,
   previousInLine,
@@ -86,7 +87,7 @@ export function openedHeldOver(
           wasMember(note),
       )
       .flatMap((note) =>
-        (["Suspension", "Retardation"] as const).map((role) =>
+        (["Suspension", "Retardation", "Pedal"] as const).map((role) =>
           opened(heard, note, {
             role,
             before: note,
@@ -100,6 +101,46 @@ export function openedHeldOver(
   );
 }
 
+/**
+ * A pedal point as the chords above it go on: confirmed once a chord it belongs to begins while it is still held,
+ * ended when it stops sounding after that, and closed if it stops sounding before.
+ */
+export function settledPedal(
+  heard: Heard,
+  hypothesis: EmbellishmentHypothesis,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+): EmbellishmentHypothesis {
+  const note = noteOf(heard, hypothesis.noteId);
+  if (hypothesis.status !== "Open" || note === undefined) return hypothesis;
+  const returning = [...hypotheses.values()].find(
+    (each) =>
+      each.kind === "Chord" &&
+      each.status !== "Closed" &&
+      each.start > hypothesis.start &&
+      (heard.events[each.start]?.onset ?? Number.POSITIVE_INFINITY) <
+        note.end &&
+      pitchClassesOf(each.chord).includes(note.pitchClass),
+  );
+  const isConfirmed = returning !== undefined || hypothesis.support === 1;
+  const hasStopped = hasEnded(heard, note);
+  if (!hasStopped && (!isConfirmed || hypothesis.support === 1))
+    return hypothesis;
+  return {
+    ...hypothesis,
+    end: hasStopped ? heard.eventIndex : hypothesis.end,
+    status: hasStopped ? (isConfirmed ? "Ended" : "Closed") : "Open",
+    support: isConfirmed ? 1 : hypothesis.support,
+    reasons: [
+      {
+        condition: embellishmentConditions.left.Pedal,
+        isMet: isConfirmed,
+        noteIds: [],
+        ...(returning === undefined ? {} : { via: returning.id }),
+      },
+    ],
+  };
+}
+
 /** The hypothesis once the next note in its line has been heard: confirmed if it leaves the note as its role requires, closed if not. */
 export function settled(
   heard: Heard,
@@ -107,7 +148,12 @@ export function settled(
 ): EmbellishmentHypothesis {
   const note = noteOf(heard, hypothesis.noteId);
   const after = note === undefined ? undefined : nextInLine(heard, note);
-  if (hypothesis.status !== "Open" || note === undefined || after === undefined)
+  if (
+    hypothesis.role === "Pedal" ||
+    hypothesis.status !== "Open" ||
+    note === undefined ||
+    after === undefined
+  )
     return hypothesis;
   const isConfirmed =
     roleInLine(hypothesis.beforeMidi, note.midi, after.midi) ===
@@ -172,6 +218,7 @@ const LABELS = {
   Suspension: "Sus",
   Retardation: "Ret",
   Anticipation: "Ant",
+  Pedal: "Ped",
 } satisfies Record<Role, string>;
 
 const NAMES = {
@@ -181,6 +228,7 @@ const NAMES = {
   Suspension: "a suspension",
   Retardation: "a retardation",
   Anticipation: "an anticipation",
+  Pedal: "a pedal point",
 } satisfies Record<Role, string>;
 
 function claimOf(

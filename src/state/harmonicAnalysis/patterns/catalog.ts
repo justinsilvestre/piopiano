@@ -1,11 +1,14 @@
 /** Every pattern the analysis can name and every general rule about them, in one place, so that they can be listed and checked together. */
 import {
   authenticCadence,
+  deceptiveCadence,
   evadedCadence,
   halfCadence,
   imperfectAuthenticCadence,
   perfectAuthenticCadence,
   phrase,
+  phrygianCadence,
+  plagalCadence,
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { chordEntries } from "#state/harmonicAnalysis/patterns/chord.ts";
 import { chordRules } from "#state/harmonicAnalysis/patterns/chordRules.ts";
@@ -47,7 +50,10 @@ export const patterns: readonly Pattern[] = [
   perfectAuthenticCadence,
   imperfectAuthenticCadence,
   evadedCadence,
+  plagalCadence,
+  deceptiveCadence,
   halfCadence,
+  phrygianCadence,
   phrase,
 ];
 

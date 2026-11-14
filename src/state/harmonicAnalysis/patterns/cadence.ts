@@ -83,6 +83,52 @@ export const evadedCadence: Pattern = {
   presupposes: ["perfect-authentic-cadence", "phrase"],
 };
 
+export const plagalCadence: Pattern = {
+  id: "plagal-cadence",
+  name: "Plagal cadence",
+  layer: "Cadence",
+  definition: "IV moving to I at the end of a phrase.",
+  citation: burstein(243),
+  variants: [
+    {
+      text: "Kostka groups cadences by their chords: one whose first chord lacks the leading tone and whose second is the tonic is plagal, IV–I being the usual case.",
+      citation: kostka(149),
+    },
+  ],
+  presupposes: ["subdominant-function", "tonic-function", "phrase"],
+};
+
+export const deceptiveCadence: Pattern = {
+  id: "deceptive-cadence",
+  name: "Deceptive cadence",
+  layer: "Cadence",
+  definition:
+    "An expected authentic cadence thwarted when V or V⁷ in root position moves to vi instead of I.",
+  citation: burstein(274),
+  variants: [
+    {
+      text: "Kostka lets V move to any chord other than I, vi being the usual one, and calls V–vi within a phrase a deceptive progression rather than a cadence.",
+      citation: kostka(147),
+    },
+  ],
+  presupposes: ["dominant-function", "phrase"],
+};
+
+export const phrygianCadence: Pattern = {
+  id: "phrygian-cadence",
+  name: "Phrygian cadence",
+  layer: "Cadence",
+  definition: "A half cadence in a minor key that ends with iv⁶ moving to V.",
+  citation: burstein(255),
+  variants: [
+    {
+      text: "Kostka gives the same definition, and adds that the name, from modal polyphony, does not mean the music is in the Phrygian mode.",
+      citation: kostka(148),
+    },
+  ],
+  presupposes: ["half-cadence"],
+};
+
 export const phrase: Pattern = {
   id: "phrase",
   name: "Phrase",
@@ -108,6 +154,9 @@ export const cadenceConditions = {
   evadedChords: "I⁶ follows V or V⁷ in root position in the same key.",
   evadedGoal:
     "I⁶ takes the place of the I that would end a phrase, which the analysis cannot tell yet.",
+  plagalChords: "I follows IV in the same key.",
+  deceptiveChords: "vi follows V or V⁷ in root position in the same key.",
+  phrygianChords: "V follows iv⁶ in the same minor key.",
 } as const;
 
 /** Whether moving from one chord to the next in the same key reaches an authentic cadence's goal: V or vii° to I. */
@@ -140,6 +189,40 @@ export function isEvasion(
   );
 }
 
+/** Whether moving from one chord to the next is IV to I. */
+export function isPlagalArrival(approach: Numeral, goal: Numeral): boolean {
+  return approach.kind === "Diatonic" && approach.degree === 4 && isTonic(goal);
+}
+
+/** Whether moving from one chord to the next is V or V⁷ in root position to vi. */
+export function isDeceptiveArrival(
+  approach: Numeral,
+  approachBassMember: number,
+  goal: Numeral,
+): boolean {
+  return (
+    approach.kind === "Diatonic" &&
+    approach.degree === 5 &&
+    approachBassMember === 0 &&
+    goal.kind === "Diatonic" &&
+    goal.degree === 6
+  );
+}
+
+/** Whether moving from one chord to a half cadence's V in a minor key comes from iv⁶. */
+export function isPhrygianApproach(
+  approach: Numeral,
+  approachBassMember: number,
+  key: Key,
+): boolean {
+  return (
+    key.mode === "Minor" &&
+    approach.kind === "Diatonic" &&
+    approach.degree === 4 &&
+    approachBassMember === 1
+  );
+}
+
 /** Whether a chord can be the goal of a half cadence: the major triad on the fifth degree of its key. */
 export function isHalfCadenceGoal(
   chord: Chord,
@@ -168,11 +251,18 @@ export function isPerfect(
 
 /**
  * How much of a cadence's definition the music is known to meet. An authentic cadence is a tonic triad after some form of V or vii°,
- * a half cadence ends on V, and an evaded cadence reaches I⁶ from V; the chords' conditions are met wherever the cadence is proposed.
+ * a half cadence ends on V, an evaded cadence reaches I⁶ from V, a plagal cadence I from IV, a deceptive cadence vi from V, and a Phrygian cadence V from iv⁶;
+ * the chords' conditions are met wherever the cadence is proposed.
  * Each also has to fall where a phrase ends, which nothing in the analysis can tell yet, so that condition always counts as unmet.
  */
 export function cadenceFit(kind: CadenceKind): number {
   return kind === "Authentic" ? 2 / 3 : 1 / 2;
 }
 
-export type CadenceKind = "Authentic" | "Half" | "Evaded";
+export type CadenceKind =
+  | "Authentic"
+  | "Half"
+  | "Evaded"
+  | "Plagal"
+  | "Deceptive"
+  | "Phrygian";

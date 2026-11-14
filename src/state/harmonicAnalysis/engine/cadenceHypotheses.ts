@@ -1,6 +1,7 @@
 /**
  * Cadences. An authentic cadence opens where a tonic triad's span begins as the span of a V or vii° in the same key ends,
- * and an evaded cadence where that tonic has its third in the bass after V in root position. A half cadence opens wherever V is heard.
+ * and an evaded cadence where that tonic has its third in the bass after V in root position. A half cadence opens wherever V is heard,
+ * and a Phrygian one where iv⁶ comes before it in minor. Plagal and deceptive cadences open where I follows IV, and vi follows V in root position.
  * Each lasts as long as its goal chord, and closes when the numerals it rests on no longer allow it.
  */
 import type {
@@ -19,14 +20,20 @@ import {
   type CadenceKind,
   cadenceConditions,
   cadenceFit,
+  deceptiveCadence,
   evadedCadence,
   halfCadence,
   imperfectAuthenticCadence,
   isAuthenticArrival,
+  isDeceptiveArrival,
   isEvasion,
   isHalfCadenceGoal,
   isPerfect,
+  isPhrygianApproach,
+  isPlagalArrival,
   perfectAuthenticCadence,
+  phrygianCadence,
+  plagalCadence,
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { isSeventhChord } from "#state/harmonicAnalysis/patterns/chord.ts";
 import {
@@ -54,40 +61,65 @@ export function derivedCadences(
     endingAt.set(place, [...(endingAt.get(place) ?? []), numeral]);
   }
   const found = new Map<string, CadenceHypothesis>();
+  const add = (
+    goal: NumeralHypothesis,
+    kind: CadenceKind,
+    approaches: readonly NumeralHypothesis[],
+  ) => {
+    if (approaches.length === 0) return;
+    const cadence = cadenceOf(goal, kind, [
+      ...approaches.map((each) => each.id),
+      goal.id,
+    ]);
+    found.set(cadence.id, cadence);
+  };
   for (const goal of numerals) {
     const goalChord = chordOf(goal);
+    const before = endingAt.get(placeOf(goal.key, goalChord.start)) ?? [];
+    const bassOf = (approach: NumeralHypothesis) =>
+      chordOf(approach).bassMember;
     if (isHalfCadenceGoal(goalChord.chord, goal.numeral)) {
-      const half = cadenceOf(goal, "Half", [goal.id]);
-      found.set(half.id, half);
+      add(goal, "Half", [goal]);
+      add(
+        goal,
+        "Phrygian",
+        before.filter((each) =>
+          isPhrygianApproach(each.numeral, bassOf(each), goal.key),
+        ),
+      );
     }
-    if (isSeventhChord(goalChord.chord)) continue;
-    const approaches = (
-      endingAt.get(placeOf(goal.key, goalChord.start)) ?? []
-    ).filter((approach) => isAuthenticArrival(approach.numeral, goal.numeral));
-    if (approaches.length === 0) continue;
-    const evaders = approaches.filter((approach) =>
-      isEvasion(
-        approach.numeral,
-        chordOf(approach).bassMember,
-        goal.numeral,
-        goalChord.bassMember,
+    add(
+      goal,
+      "Deceptive",
+      before.filter((each) =>
+        isDeceptiveArrival(each.numeral, bassOf(each), goal.numeral),
       ),
     );
-    if (evaders.length > 0) {
-      const evaded = cadenceOf(goal, "Evaded", [
-        ...evaders.map((each) => each.id),
-        goal.id,
-      ]);
-      found.set(evaded.id, evaded);
-    }
+    if (isSeventhChord(goalChord.chord)) continue;
+    add(
+      goal,
+      "Plagal",
+      before.filter((each) => isPlagalArrival(each.numeral, goal.numeral)),
+    );
+    const approaches = before.filter((each) =>
+      isAuthenticArrival(each.numeral, goal.numeral),
+    );
+    if (approaches.length === 0) continue;
+    add(
+      goal,
+      "Evaded",
+      approaches.filter((each) =>
+        isEvasion(
+          each.numeral,
+          bassOf(each),
+          goal.numeral,
+          goalChord.bassMember,
+        ),
+      ),
+    );
     const highest = soundingAt(heard, goalChord.start)[0]?.pitchClass;
     const perfect = approaches.some((approach) =>
-      isPerfect(
-        chordOf(approach).bassMember,
-        goalChord.bassMember,
-        highest,
-        goal.key,
-      ),
+      isPerfect(bassOf(approach), goalChord.bassMember, highest, goal.key),
     );
     const authentic = cadenceOf(goal, "Authentic", [
       ...approaches.map((each) => each.id),
@@ -122,6 +154,30 @@ function chordHypothesisOf(
 }
 
 const WORDS = {
+  Plagal: {
+    condition: cadenceConditions.plagalChords,
+    goal: cadenceConditions.phraseGoal,
+    label: (key: string) => `Plagal cadence in ${key}`,
+    claim: (key: string) =>
+      `The phrase closes on the tonic of ${key}, reached from its subdominant.`,
+    pattern: plagalCadence,
+  },
+  Deceptive: {
+    condition: cadenceConditions.deceptiveChords,
+    goal: cadenceConditions.phraseGoal,
+    label: (key: string) => `Deceptive cadence in ${key}`,
+    claim: (key: string) =>
+      `The dominant of ${key} moves to the submediant where its tonic was expected.`,
+    pattern: deceptiveCadence,
+  },
+  Phrygian: {
+    condition: cadenceConditions.phrygianChords,
+    goal: cadenceConditions.phraseGoal,
+    label: (key: string) => `Phrygian half cadence in ${key}`,
+    claim: (key: string) =>
+      `The phrase comes to rest on the dominant of ${key}, reached from iv⁶.`,
+    pattern: phrygianCadence,
+  },
   Authentic: {
     condition: cadenceConditions.authenticChords,
     goal: cadenceConditions.phraseGoal,
