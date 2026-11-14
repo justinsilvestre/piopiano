@@ -115,8 +115,16 @@ describe("analyse", () => {
       expect(changesAt(phrase, 4, "key:0:C")).toEqual(["Weakened"]);
     });
 
-    it("opens G major at the F♯ as a change of key", () => {
-      expect(hypothesisAt(phrase, 4, "key:4:G")?.pattern.id).toBe("modulation");
+    it("opens G major at the F♯", () => {
+      expect(hypothesisAt(phrase, 4, "key:4:G")?.pattern.id).toBe("key-major");
+    });
+
+    it("hears a modulation from C major to G major once the cadence in G confirms it", () => {
+      expect(hypothesisAt(phrase, 10, "modulation:key:0:C:G")?.support).toBe(1);
+    });
+
+    it("ends C major where the modulation to G major happens", () => {
+      expect(hypothesisAt(phrase, 10, "key:0:C")?.end).toBe(4);
     });
 
     it("hears the D-major chord at the F♯ as V of V in C major", () => {

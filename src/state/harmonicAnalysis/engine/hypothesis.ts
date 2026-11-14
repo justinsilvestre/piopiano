@@ -104,8 +104,13 @@ export type TonicizationHypothesis = Base &
 export type SequenceHypothesis = Base &
   Readonly<{ kind: "Sequence"; sequenceId: string }>;
 
+/** A change of key confirmed by a cadence, from the event where it happens. */
+export type ModulationHypothesis = Base &
+  Readonly<{ kind: "Modulation"; from: Key; to: Key; point: number }>;
+
 export type Hypothesis =
   | ChordHypothesis
+  | ModulationHypothesis
   | SequenceHypothesis
   | TonicizationHypothesis
   | ProgressionHypothesis

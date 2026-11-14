@@ -12,6 +12,7 @@ import {
   pitchClassesOf,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
 import {
+  burstein,
   kostka,
   type Pattern,
 } from "#state/harmonicAnalysis/patterns/pattern.ts";
@@ -56,9 +57,26 @@ export const modulation: Pattern = {
   id: "modulation",
   name: "Modulation",
   layer: "Key",
-  definition: "A shift of tonal center within a movement.",
-  citation: kostka(298),
-  presupposes: ["key-major"],
+  definition:
+    "A change of key, longer and more substantial than a tonicization, whose new tonic is confirmed by a cadence. Except from a minor key to its relative major, it brings in notes foreign to the old key, usually as accidentals.",
+  citation: burstein(368),
+  variants: [
+    {
+      text: "Kostka defines it as a shift of tonal center within a movement, requires no cadence, and calls the line between it and tonicization blurry, depending on the listener.",
+      citation: kostka(298),
+    },
+  ],
+  presupposes: ["key-major", "authentic-cadence"],
+};
+
+export const pivotChord: Pattern = {
+  id: "pivot-chord",
+  name: "Pivot chord",
+  layer: "Key",
+  definition:
+    "A chord, diatonic in both keys, that is first heard in the old key and then reinterpreted in the new one, smoothing the way from one to the other.",
+  citation: burstein(371),
+  presupposes: ["modulation", "diatonic-chord"],
 };
 
 /** The conditions of a key's definition, and the evidence that opens one, as the analysis checks them. */
@@ -66,7 +84,21 @@ export const keyConditions = {
   signature: "The written key signature is the key's.",
   center: "A chord that could be its tonic or its dominant sounds.",
   scale: "Its notes belong to its scale.",
+  confirmed: "An authentic cadence confirms the new key.",
+  foreign:
+    "Notes foreign to the old key lead to the cadence, unless the old key is minor and the new one its relative major.",
+  leaves:
+    "A cadence in another key confirms a change of key, which this key gives way to.",
 } as const;
+
+/** Whether the second key is the relative major of the first. */
+export function isRelativeMajorOf(minor: Key, major: Key): boolean {
+  return (
+    minor.mode === "Minor" &&
+    major.mode === "Major" &&
+    signatureFifthsOf(minor) === signatureFifthsOf(major)
+  );
+}
 
 const MAJOR_STEPS = [0, 2, 4, 5, 7, 9, 11];
 /** The natural minor scale with the raised sixth and seventh of the harmonic and melodic forms. */

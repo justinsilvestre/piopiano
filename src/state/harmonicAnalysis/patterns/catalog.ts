@@ -23,6 +23,7 @@ import {
   majorKey,
   minorKey,
   modulation,
+  pivotChord,
 } from "#state/harmonicAnalysis/patterns/key.ts";
 import { keyRules } from "#state/harmonicAnalysis/patterns/keyRules.ts";
 import {
@@ -43,6 +44,7 @@ export const patterns: readonly Pattern[] = [
   minorKey,
   keySignature,
   modulation,
+  pivotChord,
   ...chordEntries,
   ...embellishmentPatterns,
   diatonicChord,

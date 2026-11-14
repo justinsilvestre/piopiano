@@ -29,6 +29,7 @@ import {
   openedKeys,
   updatedKey,
 } from "#state/harmonicAnalysis/engine/keyHypotheses.ts";
+import { derivedModulations } from "#state/harmonicAnalysis/engine/modulationHypotheses.ts";
 import { derivedNumerals } from "#state/harmonicAnalysis/engine/numeralHypotheses.ts";
 import { derivedPassingChords } from "#state/harmonicAnalysis/engine/passingChordHypotheses.ts";
 import { derivedProgressions } from "#state/harmonicAnalysis/engine/progressionHypotheses.ts";
@@ -108,6 +109,8 @@ export function revised(
   for (const hypothesis of derivedNumerals(found))
     found.set(hypothesis.id, hypothesis);
   for (const hypothesis of derivedCadences(heard, found))
+    found.set(hypothesis.id, hypothesis);
+  for (const hypothesis of derivedModulations(heard, found))
     found.set(hypothesis.id, hypothesis);
   for (const hypothesis of derivedEmbellishingChords(heard, found))
     found.set(hypothesis.id, hypothesis);

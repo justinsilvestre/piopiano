@@ -102,8 +102,8 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
       );
     });
 
-    it("considers a change of key to G major beginning there", () => {
-      expect(at(6, 4, `key:${F_SHARP}:G`)?.pattern.id).toBe("modulation");
+    it("considers G major beginning there", () => {
+      expect(at(6, 4, `key:${F_SHARP}:G`)?.status).toBe("Open");
     });
   });
 

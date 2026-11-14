@@ -1,6 +1,6 @@
 /**
  * Keys. The keys of the written signature open at the start, and a key opens wherever a chord that could be its tonic or dominant begins.
- * A key opening after the start is a change of key. A key can open again from a later chord once notes outside its scale have been heard,
+ * A key opening after the start may become a change of key, once a cadence confirms it. A key can open again from a later chord once notes outside its scale have been heard,
  * so that where a change of key begins stays open to revision. Notes of its scale keep its support, and notes outside it lower it without closing it.
  */
 
@@ -23,7 +23,6 @@ import {
   keyName,
   majorKey,
   minorKey,
-  modulation,
 } from "#state/harmonicAnalysis/patterns/key.ts";
 import { isTonicOrDominant } from "#state/harmonicAnalysis/patterns/numeral.ts";
 
@@ -37,6 +36,7 @@ export function openedKeys(
     [...hypotheses.values()].some(
       (each) =>
         each.kind === "Key" &&
+        each.status === "Open" &&
         keyId(each.key) === keyId(key) &&
         each.start <= start &&
         (each.support === 1 || each.start === start),
@@ -109,12 +109,8 @@ function opened(
     label: keyName(key),
     claim: isOpening
       ? `The music is in ${keyName(key)}.`
-      : `The music changes key to ${keyName(key)}.`,
-    pattern: isOpening
-      ? key.mode === "Major"
-        ? majorKey
-        : minorKey
-      : modulation,
+      : `The music is in ${keyName(key)} from here.`,
+    pattern: key.mode === "Major" ? majorKey : minorKey,
     start,
     end: undefined,
     status: "Open",
