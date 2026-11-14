@@ -76,8 +76,21 @@ type Held = {
   isRuledOut: boolean;
 };
 
+const replays = new WeakMap<Analysis, Map<number, Replayed>>();
+
+type Replayed = ReturnType<typeof replayed>;
+
+/** The beliefs and revisions up to the given event, worked out once for each event of an analysis. */
+function replay(analysis: Analysis, eventIndex: number): Replayed {
+  const known = replays.get(analysis) ?? new Map<number, Replayed>();
+  replays.set(analysis, known);
+  const found = known.get(eventIndex) ?? replayed(analysis, eventIndex);
+  known.set(eventIndex, found);
+  return found;
+}
+
 /** Applies every revision up to the given event, and returns the resulting beliefs with a record of each revision. */
-function replay(analysis: Analysis, eventIndex: number) {
+function replayed(analysis: Analysis, eventIndex: number) {
   const held = new Map<string, Held>();
   const hypotheses = new Map(
     analysis.hypotheses.map((hypothesis) => [hypothesis.id, hypothesis]),

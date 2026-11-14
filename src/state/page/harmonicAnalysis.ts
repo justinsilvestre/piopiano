@@ -45,6 +45,8 @@ export type Model = Readonly<{
   playsNotes: boolean;
   /** The explanation open in a popover, which closes whenever the cursor or what the timeline brings out changes. */
   explanation: Explanation | undefined;
+  /** Whether every change the current note made is listed, rather than the first few; it goes back to the first few at each note. */
+  showsAllChanges: boolean;
 }>;
 
 /** The horizontal position of each step of the score and the score's width, in pixels. */
@@ -59,6 +61,7 @@ export const init: Model = {
   notesStruck: [],
   playsNotes: true,
   explanation: undefined,
+  showsAllChanges: false,
 };
 
 export function update(
@@ -108,6 +111,8 @@ export function update(
       return updated({ ...model, explanation: toggled(action, model) });
     case ActionType.HARMONIC_ANALYSIS_EXPLANATION_CLOSED:
       return updated({ ...model, explanation: undefined });
+    case ActionType.HARMONIC_ANALYSIS_ALL_CHANGES_SHOWN:
+      return updated({ ...model, showsAllChanges: true });
     default:
       return updated(model);
   }
@@ -159,6 +164,7 @@ function atEvent(eventIndex: number, model: Model): Model {
   return {
     ...model,
     explanation: undefined,
+    showsAllChanges: false,
     eventIndex: clamp(0, analysisOf(model).events.length - 1, eventIndex),
   };
 }

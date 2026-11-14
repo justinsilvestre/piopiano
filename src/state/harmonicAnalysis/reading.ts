@@ -6,8 +6,11 @@
 import {
   type Analysis,
   hypothesisOf,
-  rivalIdsOf,
 } from "#state/harmonicAnalysis/analysis.ts";
+import {
+  type Numbering,
+  numberingOf,
+} from "#state/harmonicAnalysis/analysisNumbering.ts";
 import {
   type Belief,
   beliefsAt,
@@ -35,23 +38,44 @@ export function readingsAt(
   analysis: Analysis,
   eventIndex: number,
 ): readonly Reading[] {
+  const known = readingsByAnalysis.get(analysis) ?? new Map();
+  readingsByAnalysis.set(analysis, known);
+  const found =
+    known.get(eventIndex) ?? readingsWorkedOut(analysis, eventIndex);
+  known.set(eventIndex, found);
+  return found;
+}
+
+const readingsByAnalysis = new WeakMap<
+  Analysis,
+  Map<number, readonly Reading[]>
+>();
+
+function readingsWorkedOut(
+  analysis: Analysis,
+  eventIndex: number,
+): readonly Reading[] {
   const live = beliefsAt(analysis, eventIndex)
     .filter((belief) => belief.support >= SET_ASIDE_BELOW)
     .map((belief, order) => ({ belief, order }))
     .sort((a, b) => b.belief.support - a.belief.support || a.order - b.order)
     .map(({ belief }) => belief);
-  const liveIds = new Set(live.map((belief) => belief.hypothesis.id));
-  const closureOf = (members: ReadonlySet<string>, id: string) =>
-    addedWith(analysis, liveIds, members, id);
-  const best = grown(live, new Set(), closureOf);
+  const numbering = numberingOf(analysis);
+  const order = Int32Array.from(
+    live.map((belief) => numbering.numberOf.get(belief.hypothesis.id) ?? -1),
+  );
+  const closure = closureFinder(numbering, order);
+  const bestMembers = closure.grown(closure.building());
+  const best = idsOf(numbering, bestMembers);
   const alternatives = new Map<string, Reading>();
   const seeds = live
     .filter((belief) => !best.has(belief.hypothesis.id))
     .slice(0, MOST_ALTERNATIVES);
   for (const belief of seeds) {
-    const seeded = closureOf(new Set(), belief.hypothesis.id);
-    if (seeded === undefined) continue;
-    const memberIds = grown(live, new Set(seeded), closureOf);
+    const reading = closure.building();
+    const seed = numbering.numberOf.get(belief.hypothesis.id) ?? -1;
+    if (!closure.add(reading, seed)) continue;
+    const memberIds = idsOf(numbering, closure.grown(reading));
     const root = rootOf(analysis, live, memberIds, best);
     if (root !== undefined && !alternatives.has(root.hypothesis.id))
       alternatives.set(root.hypothesis.id, { memberIds, root });
@@ -64,47 +88,65 @@ export function readingsAt(
   ];
 }
 
-/** Adds every live hypothesis that fits, taking the best supported first. */
-function grown(
-  live: readonly Belief[],
-  members: Set<string>,
-  closureOf: (
-    members: ReadonlySet<string>,
-    id: string,
-  ) => readonly string[] | undefined,
-): ReadonlySet<string> {
-  for (const belief of live)
-    for (const id of closureOf(members, belief.hypothesis.id) ?? [])
-      members.add(id);
-  return members;
+function idsOf(numbering: Numbering, members: Uint8Array): ReadonlySet<string> {
+  const found = new Set<string>();
+  members.forEach((isMember, index) => {
+    if (isMember === 1) found.add(numbering.ids[index] as string);
+  });
+  return found;
 }
 
+/** A reading being built: its members, and the hypotheses ruled out as rivals of a member. */
+type Building = Readonly<{ members: Uint8Array; blocked: Uint8Array }>;
+
 /**
- * The hypotheses to add to the members to take in a hypothesis and everything it depends on,
- * or nothing if that would bring in a rival of a member or something no longer live.
+ * Adding hypotheses to a reading, each with everything it depends on, unless that would bring in a rival of a member,
+ * a rival of another hypothesis brought in with it, or something no longer live. The live hypotheses are given best supported first.
  */
-function addedWith(
-  analysis: Analysis,
-  liveIds: ReadonlySet<string>,
-  members: ReadonlySet<string>,
-  id: string,
-): readonly string[] | undefined {
-  const added = new Set<string>();
-  const pending = [id];
-  while (pending.length > 0) {
-    const each = pending.pop() as string;
-    if (members.has(each) || added.has(each)) continue;
-    if (!liveIds.has(each)) return undefined;
-    if (
-      rivalIdsOf(analysis, each).some(
-        (rival) => members.has(rival) || added.has(rival),
-      )
-    )
-      return undefined;
-    added.add(each);
-    pending.push(...(hypothesisOf(analysis, each)?.dependsOn ?? []));
-  }
-  return [...added];
+function closureFinder(numbering: Numbering, live: Int32Array) {
+  const count = numbering.ids.length;
+  const isLive = new Uint8Array(count);
+  for (const each of live) if (each >= 0) isLive[each] = 1;
+  // Each closure marks what it takes in, and the rivals of those, with a number of its own, so that the marks need no clearing.
+  const taken = new Int32Array(count);
+  const rivalled = new Int32Array(count);
+  let mark = 0;
+  const building = (): Building => ({
+    members: new Uint8Array(count),
+    blocked: new Uint8Array(count),
+  });
+  const add = ({ members, blocked }: Building, id: number): boolean => {
+    if (id < 0) return false;
+    mark++;
+    const added: number[] = [];
+    const pending = [id];
+    while (pending.length > 0) {
+      const each = pending.pop() as number;
+      if (members[each] === 1 || taken[each] === mark) continue;
+      if (isLive[each] !== 1 || blocked[each] === 1 || rivalled[each] === mark)
+        return false;
+      taken[each] = mark;
+      added.push(each);
+      for (const rival of numbering.rivals[each] as Int32Array) {
+        if (taken[rival] === mark) return false;
+        rivalled[rival] = mark;
+      }
+      for (const ground of numbering.dependsOn[each] as Int32Array)
+        pending.push(ground);
+    }
+    for (const each of added) {
+      members[each] = 1;
+      for (const rival of numbering.rivals[each] as Int32Array)
+        blocked[rival] = 1;
+    }
+    return true;
+  };
+  /** Adds every live hypothesis that fits, taking the best supported first. */
+  const grown = (reading: Building): Uint8Array => {
+    for (const each of live) add(reading, each);
+    return reading.members;
+  };
+  return { building, add, grown };
 }
 
 /**

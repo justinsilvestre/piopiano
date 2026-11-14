@@ -12,6 +12,8 @@ import type { Step } from "#state/score/step.ts";
 export const harmonicAnalysisActions = {
   harmonicAnalysisSourceChosen: (source: Source) =>
     ({ type: ActionType.HARMONIC_ANALYSIS_SOURCE_CHOSEN, source }) as const,
+  harmonicAnalysisAllChangesShown: () =>
+    ({ type: ActionType.HARMONIC_ANALYSIS_ALL_CHANGES_SHOWN }) as const,
   harmonicAnalysisSteppedBack: () =>
     ({ type: ActionType.HARMONIC_ANALYSIS_STEPPED_BACK }) as const,
   harmonicAnalysisSteppedForward: () =>

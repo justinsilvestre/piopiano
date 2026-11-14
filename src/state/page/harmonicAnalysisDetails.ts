@@ -40,6 +40,9 @@ export function changeLines(
   return [...lines.filter(isNews), ...lines.filter((line) => !isNews(line))];
 }
 
+/** How many of an event's changes are listed until all of them are asked for, since a busy event can make hundreds. */
+export const CHANGES_LISTED_AT_FIRST = 25;
+
 /** A revision of an event, with the revisions that only follow from it. */
 export type ChangeGroup = Readonly<{
   line: ChangeLine;
@@ -51,6 +54,22 @@ export type ChangeGroup = Readonly<{
  * a revision follows from another when all its evidence came through the other's hypothesis.
  */
 export function changeGroups(
+  analysis: Analysis,
+  eventIndex: number,
+): readonly ChangeGroup[] {
+  const known = changeGroupsByAnalysis.get(analysis) ?? new Map();
+  changeGroupsByAnalysis.set(analysis, known);
+  const found = known.get(eventIndex) ?? groupsWorkedOut(analysis, eventIndex);
+  known.set(eventIndex, found);
+  return found;
+}
+
+const changeGroupsByAnalysis = new WeakMap<
+  Analysis,
+  Map<number, readonly ChangeGroup[]>
+>();
+
+function groupsWorkedOut(
   analysis: Analysis,
   eventIndex: number,
 ): readonly ChangeGroup[] {

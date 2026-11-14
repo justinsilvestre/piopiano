@@ -274,6 +274,15 @@ score-sheet[single-line] .score-sheet-canvas {
 
 /* One bar for each reading. The fuller the color, the better supported. */
 
+/* A block of a lane's rows; blocks out of view are not laid out or painted. */
+.analysis-lane-block {
+  position: absolute;
+  left: 0;
+  right: 0;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 220px;
+}
+
 .analysis-bar {
   position: absolute;
   display: flex;

@@ -11,4 +11,5 @@ export const harmonicAnalysisActionTypes = {
   HARMONIC_ANALYSIS_SOUND_SET: "harmonicAnalysis/soundSet",
   HARMONIC_ANALYSIS_EXPLANATION_CHOSEN: "harmonicAnalysis/explanationChosen",
   HARMONIC_ANALYSIS_EXPLANATION_CLOSED: "harmonicAnalysis/explanationClosed",
+  HARMONIC_ANALYSIS_ALL_CHANGES_SHOWN: "harmonicAnalysis/allChangesShown",
 } as const;

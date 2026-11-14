@@ -1,9 +1,9 @@
 import clsx from "clsx";
-import type { CSSProperties } from "react";
+import { type CSSProperties, memo } from "react";
 import { z } from "zod";
 import { parse } from "#core/schema.ts";
 import { actions } from "#state/app/appAction.ts";
-import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
+import type { Analysis, Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
 import { SET_ASIDE_BELOW } from "#state/harmonicAnalysis/belief.ts";
 import { layerTerm } from "#state/harmonicAnalysis/glossary.ts";
 import * as Position from "#state/harmonicAnalysis/position.ts";
@@ -16,10 +16,12 @@ import {
 import { membersHeard } from "#state/page/harmonicAnalysisReadings.ts";
 import {
   type Bar,
+  blocksOf,
   heardUntil,
   type Lane,
   lanes,
   leftOf,
+  ROWS_PER_BLOCK,
 } from "#state/page/harmonicAnalysisTimeline.ts";
 import type { ScoreInfo } from "#state/page/piece.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
@@ -187,55 +189,90 @@ function LaneRow({
       <TermButton term={layerTerm(lane.layer)} className="analysis-lane-name">
         {layerName(lane.layer)}
       </TermButton>
-      {lane.bars.map((bar) => (
-        <BarButton
-          key={bar.belief.hypothesis.id}
-          analysis={analysis}
-          bar={bar}
-          placement={placement}
-        />
+      {blocksOf(lane).map((block) => (
+        <div
+          key={block.index}
+          className="analysis-lane-block"
+          style={{
+            top: block.index * ROWS_PER_BLOCK * ROW_HEIGHT + 3,
+            height: ROWS_PER_BLOCK * ROW_HEIGHT,
+          }}
+        >
+          {block.bars.map((bar) => (
+            <BarButton
+              key={bar.belief.hypothesis.id}
+              analysis={analysis}
+              placement={placement}
+              hypothesis={bar.belief.hypothesis}
+              support={bar.belief.support}
+              isOngoing={bar.belief.span.end === undefined}
+              start={bar.start}
+              end={bar.end}
+              row={bar.row % ROWS_PER_BLOCK}
+              leads={bar.leads}
+              change={bar.change}
+              emphasis={bar.emphasis}
+            />
+          ))}
+        </div>
       ))}
     </div>
   );
 }
 
-function BarButton({
+/** A bar, drawn again only when what it shows changes, since a step changes few of the many bars. */
+const BarButton = memo(function BarButton({
   analysis,
-  bar,
   placement,
+  hypothesis,
+  support,
+  isOngoing,
+  start,
+  end,
+  row,
+  leads,
+  change,
+  emphasis,
 }: {
   analysis: Analysis;
-  bar: Bar;
   placement: Placement;
+  hypothesis: Hypothesis;
+  support: number;
+  isOngoing: boolean;
+  start: number;
+  end: number;
+  row: number;
+  leads: boolean;
+  change: Bar["change"];
+  emphasis: Bar["emphasis"];
 }) {
   const dispatch = useAppDispatch();
-  const { hypothesis, support } = bar.belief;
-  const left = leftOf(analysis, placement, bar.start) - LEAD_IN;
-  const right = leftOf(analysis, placement, bar.end) - LEAD_IN - GAP;
+  const left = leftOf(analysis, placement, start) - LEAD_IN;
+  const right = leftOf(analysis, placement, end) - LEAD_IN - GAP;
   const width = Math.max(right - left, 14);
   return (
     <button
       type="button"
       className={clsx(
         "analysis-bar",
-        bar.leads && "leads",
+        leads && "leads",
         support < SET_ASIDE_BELOW && "set-aside",
-        bar.belief.span.end === undefined && "ongoing",
+        isOngoing && "ongoing",
         width < NARROW_BELOW && "narrow",
-        bar.change && `changed changed-${bar.change.toLowerCase()}`,
-        `emphasis-${bar.emphasis.toLowerCase()}`,
+        change && `changed changed-${change.toLowerCase()}`,
+        `emphasis-${emphasis.toLowerCase()}`,
       )}
       style={
         {
           left,
           width,
-          top: bar.row * ROW_HEIGHT + 3,
+          top: row * ROW_HEIGHT,
           "--support": support,
         } as CSSProperties
       }
       title={hypothesis.claim}
       aria-label={`${layerName(hypothesis.layer)}: ${hypothesis.label}. ${hypothesis.claim} ${supportWord(support)}.`}
-      aria-pressed={bar.emphasis === "Chosen"}
+      aria-pressed={emphasis === "Chosen"}
       onClick={() =>
         dispatch(actions.harmonicAnalysisHypothesisChosen(hypothesis.id))
       }
@@ -243,4 +280,4 @@ function BarButton({
       <span className="analysis-bar-label">{hypothesis.label}</span>
     </button>
   );
-}
+});

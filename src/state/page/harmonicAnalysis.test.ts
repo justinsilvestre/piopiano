@@ -177,4 +177,17 @@ describe("harmonicAnalysis update when the other analysis is chosen", () => {
   it("lets go of the chosen hypothesis, which the other analysis may not have", () => {
     expect(chosen({ ...init, chosenId: "key-G" }).chosenId).toBeUndefined();
   });
+
+  it("lists every change of the note once all of them are asked for", () => {
+    const [model] = update(actions.harmonicAnalysisAllChangesShown(), init);
+    expect(model.showsAllChanges).toBe(true);
+  });
+
+  it("goes back to listing the first few changes at the next note", () => {
+    const [model] = update(actions.harmonicAnalysisSteppedForward(), {
+      ...init,
+      showsAllChanges: true,
+    });
+    expect(model.showsAllChanges).toBe(false);
+  });
 });

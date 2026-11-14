@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { actions } from "#state/app/appAction.ts";
 import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
 import * as Position from "#state/harmonicAnalysis/position.ts";
@@ -6,6 +7,7 @@ import {
   type Model,
   type Source,
 } from "#state/page/harmonicAnalysis.ts";
+import { prepareEvent } from "#state/page/harmonicAnalysisPreparation.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { HarmonicAnalysisChanges } from "#view/page/HarmonicAnalysisChanges.tsx";
 import { HarmonicAnalysisDetails } from "#view/page/HarmonicAnalysisDetails.tsx";
@@ -17,6 +19,7 @@ import { HarmonicAnalysisTimeline } from "#view/page/HarmonicAnalysisTimeline.ts
 /** The harmonic analysis page: the score with the analysis beneath it, and what the current note changed beside the chosen reading. */
 export function HarmonicAnalysisView({ model }: { model: Model }) {
   const analysis = analysisOf(model);
+  usePreparedNextEvent(analysis, model.eventIndex);
   return (
     <main className="page page-analysis">
       <header className="analysis-header">
@@ -43,6 +46,17 @@ export function HarmonicAnalysisView({ model }: { model: Model }) {
       <ExplanationPopover explanation={model.explanation} />
     </main>
   );
+}
+
+/**
+ * Works out what the next event shows while the page is idle, since a step forward is the likeliest next move
+ * and working it out can take longer than a step should.
+ */
+function usePreparedNextEvent(analysis: Analysis, eventIndex: number) {
+  useEffect(() => {
+    const timer = setTimeout(() => prepareEvent(analysis, eventIndex + 1), 0);
+    return () => clearTimeout(timer);
+  }, [analysis, eventIndex]);
 }
 
 const SOURCE_NAMES: Readonly<Record<Source, string>> = {

@@ -11,6 +11,7 @@ import {
   type RevisionKind,
   rivalIdsOf,
 } from "#state/harmonicAnalysis/analysis.ts";
+import { numberingOf } from "#state/harmonicAnalysis/analysisNumbering.ts";
 import {
   type Belief,
   beliefsAt,
@@ -18,6 +19,7 @@ import {
   spanUntil,
 } from "#state/harmonicAnalysis/belief.ts";
 import type { Placement } from "#state/page/harmonicAnalysis.ts";
+import { rowsOf } from "#state/page/harmonicAnalysisRows.ts";
 
 export type Lane = Readonly<{
   layer: Layer;
@@ -31,7 +33,7 @@ export type Bar = Readonly<{
   /** The stretch of the passage the bar covers, in whole notes, ending no later than what has been heard. */
   start: number;
   end: number;
-  /** Rows are counted from the top. Better-supported hypotheses get the higher rows. */
+  /** Rows are counted from the top. Hypotheses that are ever better supported get the higher rows, the same at every event. */
   row: number;
   /** Whether none of its rivals is better supported. */
   leads: boolean;
@@ -57,6 +59,25 @@ export function lanes(
   chosenId: string | undefined,
   memberIds: ReadonlySet<string> | undefined = undefined,
 ): readonly Lane[] {
+  const key = [analysis, eventIndex, chosenId, memberIds] as const;
+  if (latest?.key.every((each, index) => each === key[index]))
+    return latest.lanes;
+  const found = lanesWorkedOut(analysis, eventIndex, chosenId, memberIds);
+  latest = { key, lanes: found };
+  return found;
+}
+
+/** The lanes last worked out and what they were worked out for, since the page draws them again for the same event and choice. */
+let latest:
+  | Readonly<{ key: readonly unknown[]; lanes: readonly Lane[] }>
+  | undefined;
+
+function lanesWorkedOut(
+  analysis: Analysis,
+  eventIndex: number,
+  chosenId: string | undefined,
+  memberIds: ReadonlySet<string> | undefined,
+): readonly Lane[] {
   const beliefs = beliefsAt(analysis, eventIndex);
   const until = heardUntil(analysis, eventIndex);
   const changes = new Map(
@@ -69,21 +90,23 @@ export function lanes(
     emphasis(analysis, beliefs, chosenId) ??
     ((id: string): Emphasis =>
       memberIds === undefined || memberIds.has(id) ? "Plain" : "Aside");
-  const rowCounts = rowCountsOf(analysis);
-  const supports = new Map(
-    beliefs.map((belief) => [belief.hypothesis.id, belief.support]),
-  );
+  const { rows, rowCounts } = placementOf(analysis);
+  const isLeading = leaderFinder(analysis, beliefs);
   return layers.map((layer) => ({
     layer,
     rowCount: rowCounts.get(layer) ?? 1,
-    bars: inRows(beliefs, layer, until).map(({ belief, row }) => ({
-      belief,
-      ...spanUntil(belief.span, until),
-      row,
-      leads: leads(analysis, supports, belief),
-      change: changes.get(belief.hypothesis.id),
-      emphasis: emphasisOf(belief.hypothesis.id),
-    })),
+    bars: beliefs
+      .filter(
+        (belief) => belief.hypothesis.layer === layer && !belief.isRuledOut,
+      )
+      .map((belief) => ({
+        belief,
+        ...spanUntil(belief.span, until),
+        row: rows.get(belief.hypothesis.id) ?? 0,
+        leads: isLeading(belief),
+        change: changes.get(belief.hypothesis.id),
+        emphasis: emphasisOf(belief.hypothesis.id),
+      })),
   }));
 }
 
@@ -107,82 +130,93 @@ export function leftOf(
 const TOLERANCE = 1 / 1024;
 
 /**
- * The bars of one layer with their rows: taking them from the best supported down, each gets the highest row it fits in.
- * A hypothesis the notes have ruled out gets no bar; it is listed in the details of its rivals instead.
+ * Each hypothesis's row, and the rows each lane needs, the same at every event so that a step moves no bar from its row.
+ * Taking a lane's hypotheses from the best supported down, by the most support each has at any event, each gets the highest row
+ * where it overlaps none placed before it over the most music its span ever covers. A hypothesis the notes rule out has no bar.
  */
-function inRows(
-  beliefs: readonly Belief[],
-  layer: Layer,
-  until: number,
-): { belief: Belief; row: number }[] {
-  const placed: { belief: Belief; row: number }[] = [];
-  const bySupport = beliefs
-    .filter((belief) => belief.hypothesis.layer === layer && !belief.isRuledOut)
-    .map((belief, order) => ({ belief, order }))
-    .sort((a, b) => b.belief.support - a.belief.support || a.order - b.order);
-  // Each row's spans, kept in order of their starts, so that a span can be checked against a row by a binary search.
-  const rows: Readonly<{ start: number; end: number }>[][] = [];
-  for (const { belief } of bySupport) {
-    const span = spanUntil(belief.span, until);
-    let row = rows.findIndex((spans) => !overlapsAny(spans, span));
-    if (row < 0) row = rows.push([]) - 1;
-    insertByStart(rows[row] as { start: number; end: number }[], span);
-    placed.push({ belief, row });
+function placementOf(analysis: Analysis): Placed {
+  const known = placements.get(analysis);
+  if (known !== undefined) return known;
+  const seen = new Map<string, Seen>();
+  analysis.events.forEach((_, eventIndex) => {
+    const until = heardUntil(analysis, eventIndex);
+    for (const belief of beliefsAt(analysis, eventIndex)) {
+      if (belief.isRuledOut) continue;
+      const span = spanUntil(belief.span, until);
+      const earlier = seen.get(belief.hypothesis.id);
+      seen.set(belief.hypothesis.id, {
+        layer: belief.hypothesis.layer,
+        order: earlier?.order ?? seen.size,
+        support: Math.max(earlier?.support ?? 0, belief.support),
+        start: Math.min(earlier?.start ?? span.start, span.start),
+        end: Math.max(earlier?.end ?? span.end, span.end),
+      });
+    }
+  });
+  const rows = new Map<string, number>();
+  const rowCounts = new Map<Layer, number>();
+  for (const layer of layers) {
+    const inLayer = [...seen]
+      .filter(([, each]) => each.layer === layer)
+      .sort(([, a], [, b]) => b.support - a.support || a.order - b.order);
+    const placed = rowsOf(
+      onsetsOf(analysis),
+      inLayer.map(([, each]) => each),
+    );
+    inLayer.forEach(([id], index) => {
+      rows.set(id, placed[index] ?? 0);
+    });
+    rowCounts.set(layer, Math.max(1, ...placed.map((row) => row + 1)));
   }
-  return placed;
+  const found = { rows, rowCounts };
+  placements.set(analysis, found);
+  return found;
 }
 
-/** Whether the span overlaps any of the spans, which do not overlap one another and are in order of their starts. */
-function overlapsAny(
-  spans: readonly Readonly<{ start: number; end: number }>[],
-  span: Readonly<{ start: number; end: number }>,
-): boolean {
-  const index = firstStartingAfter(spans, span.start);
-  const before = spans[index - 1];
-  const after = spans[index];
-  return (
-    (before !== undefined && overlap(before, span)) ||
-    (after !== undefined && overlap(after, span))
-  );
+type Seen = Readonly<{
+  layer: Layer;
+  order: number;
+  support: number;
+  start: number;
+  end: number;
+}>;
+
+type Placed = Readonly<{
+  rows: ReadonlyMap<string, number>;
+  rowCounts: ReadonlyMap<Layer, number>;
+}>;
+
+const placements = new WeakMap<Analysis, Placed>();
+
+const onsetsByAnalysis = new WeakMap<Analysis, readonly number[]>();
+
+function onsetsOf(analysis: Analysis): readonly number[] {
+  const known = onsetsByAnalysis.get(analysis);
+  if (known) return known;
+  const onsets = analysis.events.map((event) => event.onset);
+  onsetsByAnalysis.set(analysis, onsets);
+  return onsets;
 }
 
-function insertByStart(
-  spans: Readonly<{ start: number; end: number }>[],
-  span: Readonly<{ start: number; end: number }>,
-): void {
-  spans.splice(firstStartingAfter(spans, span.start), 0, span);
-}
-
-/** The index of the first span starting after the time, by binary search. */
-function firstStartingAfter(
-  spans: readonly Readonly<{ start: number }>[],
-  time: number,
-): number {
-  let low = 0;
-  let high = spans.length;
-  while (low < high) {
-    const middle = (low + high) >> 1;
-    if ((spans[middle]?.start ?? 0) <= time) low = middle + 1;
-    else high = middle;
-  }
-  return low;
-}
-
-function overlap(
-  a: Readonly<{ start: number; end: number }>,
-  b: Readonly<{ start: number; end: number }>,
-): boolean {
-  return a.start < b.end - TOLERANCE && b.start < a.end - TOLERANCE;
-}
-
-function leads(
+/** Whether a bar's hypothesis has no rival better supported, among the hypotheses proposed so far. */
+function leaderFinder(
   analysis: Analysis,
-  supports: ReadonlyMap<string, number>,
-  belief: Belief,
-): boolean {
-  return rivalIdsOf(analysis, belief.hypothesis.id).every(
-    (id) => (supports.get(id) ?? Number.NEGATIVE_INFINITY) <= belief.support,
+  beliefs: readonly Belief[],
+): (belief: Belief) => boolean {
+  const numbering = numberingOf(analysis);
+  const supports = new Float64Array(numbering.ids.length).fill(
+    Number.NEGATIVE_INFINITY,
   );
+  for (const belief of beliefs) {
+    const number = numbering.numberOf.get(belief.hypothesis.id);
+    if (number !== undefined) supports[number] = belief.support;
+  }
+  return (belief) => {
+    const number = numbering.numberOf.get(belief.hypothesis.id) ?? -1;
+    for (const rival of numbering.rivals[number] ?? [])
+      if ((supports[rival] as number) > belief.support) return false;
+    return true;
+  };
 }
 
 /** How each bar relates to the chosen hypothesis, or nothing if none is chosen or the chosen one is not proposed yet. */
@@ -213,21 +247,19 @@ function groundsOf(analysis: Analysis, id: string): readonly string[] {
   return [...direct, ...direct.flatMap((each) => groundsOf(analysis, each))];
 }
 
-const rowCountsByAnalysis = new WeakMap<Analysis, ReadonlyMap<Layer, number>>();
+/** How many rows of a lane are drawn together, so that blocks of rows out of view can be skipped. */
+export const ROWS_PER_BLOCK = 10;
 
-/** The most rows each layer needs at any event. The result is kept, since it is the same every time for an analysis. */
-function rowCountsOf(analysis: Analysis): ReadonlyMap<Layer, number> {
-  const known = rowCountsByAnalysis.get(analysis);
-  if (known) return known;
-  const counts = new Map<Layer, number>();
-  analysis.events.forEach((_, eventIndex) => {
-    const beliefs = beliefsAt(analysis, eventIndex);
-    const until = heardUntil(analysis, eventIndex);
-    for (const layer of layers) {
-      const rows = inRows(beliefs, layer, until).map(({ row }) => row + 1);
-      counts.set(layer, Math.max(counts.get(layer) ?? 1, ...rows));
-    }
-  });
-  rowCountsByAnalysis.set(analysis, counts);
-  return counts;
+/** The lane's bars in blocks of rows, from the top, leaving out blocks with no bar. */
+export function blocksOf(
+  lane: Lane,
+): readonly Readonly<{ index: number; bars: readonly Bar[] }>[] {
+  const blocks = new Map<number, Bar[]>();
+  for (const bar of lane.bars) {
+    const index = Math.floor(bar.row / ROWS_PER_BLOCK);
+    blocks.set(index, [...(blocks.get(index) ?? []), bar]);
+  }
+  return [...blocks]
+    .sort(([a], [b]) => a - b)
+    .map(([index, bars]) => ({ index, bars }));
 }

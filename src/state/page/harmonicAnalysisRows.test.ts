@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { rowsOf } from "#state/page/harmonicAnalysisRows.ts";
+
+const onsets = [0, 1, 2, 3];
+
+describe("rowsOf", () => {
+  it("puts spans that do not overlap in the top row", () => {
+    expect(
+      rowsOf(onsets, [
+        { start: 0, end: 1 },
+        { start: 1, end: 3 },
+      ]),
+    ).toEqual([0, 0]);
+  });
+
+  it("moves an overlapping span down a row", () => {
+    expect(
+      rowsOf(onsets, [
+        { start: 0, end: 2 },
+        { start: 1, end: 3 },
+      ]),
+    ).toEqual([0, 1]);
+  });
+
+  it("gives a span the highest row free across its whole length", () => {
+    expect(
+      rowsOf(onsets, [
+        { start: 0, end: 1 },
+        { start: 2, end: 3 },
+        { start: 0, end: 3 },
+        { start: 1, end: 2 },
+      ]),
+    ).toEqual([0, 0, 1, 0]);
+  });
+
+  it("finds rows past the first thirty-two", () => {
+    const spans = Array.from({ length: 40 }, () => ({ start: 0, end: 4 }));
+    expect(rowsOf([...onsets, 4], spans).at(-1)).toBe(39);
+  });
+});

@@ -8,6 +8,7 @@ import * as Rule from "#state/harmonicAnalysis/rule.ts";
 import { kindName, layerName } from "#state/harmonicAnalysis/wording.ts";
 import { analysisOf, type Model } from "#state/page/harmonicAnalysis.ts";
 import {
+  CHANGES_LISTED_AT_FIRST,
   type ChangeGroup,
   type ChangeLine,
   changeGroups,
@@ -18,7 +19,11 @@ import { SupportMeter } from "#view/ui/SupportMeter.tsx";
 
 /** The revisions the current note made, each with the evidence for it. */
 export function HarmonicAnalysisChanges({ model }: { model: Model }) {
+  const dispatch = useAppDispatch();
   const groups = changeGroups(analysisOf(model), model.eventIndex);
+  const listed = model.showsAllChanges
+    ? groups
+    : groups.slice(0, CHANGES_LISTED_AT_FIRST);
   return (
     <section className="analysis-panel analysis-changes">
       <h2>What this note changes</h2>
@@ -28,7 +33,7 @@ export function HarmonicAnalysisChanges({ model }: { model: Model }) {
         </p>
       ) : (
         <ol className="analysis-change-list">
-          {groups.map((group) => (
+          {listed.map((group) => (
             <ChangeItem
               key={`${group.line.change.hypothesis.id} ${group.line.change.revision.kind}`}
               group={group}
@@ -36,6 +41,15 @@ export function HarmonicAnalysisChanges({ model }: { model: Model }) {
             />
           ))}
         </ol>
+      )}
+      {listed.length < groups.length && (
+        <button
+          type="button"
+          className="button button-quiet analysis-more-changes"
+          onClick={() => dispatch(actions.harmonicAnalysisAllChangesShown())}
+        >
+          Show the other {groups.length - listed.length} changes
+        </button>
       )}
     </section>
   );

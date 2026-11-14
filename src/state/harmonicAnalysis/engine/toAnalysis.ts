@@ -138,15 +138,23 @@ function hypothesesOf(
 }
 
 /**
- * The hypotheses that compete with this one: those of its layer over the same music,
+ * The hypotheses that compete with this one: those of its layer over the same music, leaving out hypotheses that combine others,
  * and for an embellishing tone, the other roles of its note, including those its next note ruled out.
  */
 function rivalsOf(
   all: ReadonlyMap<string, EngineHypothesis>,
   hypothesis: EngineHypothesis,
 ): readonly string[] {
+  if (isCombined(hypothesis))
+    return isBarePhrase(hypothesis)
+      ? competitorsOf(all, hypothesis)
+          .filter(isBarePhrase)
+          .map((other) => other.id)
+      : [];
   if (hypothesis.kind !== "Embellishment")
-    return competitorsOf(all, hypothesis).map((other) => other.id);
+    return competitorsOf(all, hypothesis)
+      .filter((other) => !isCombined(other))
+      .map((other) => other.id);
   return [...all.values()]
     .filter(
       (other) =>
@@ -155,6 +163,18 @@ function rivalsOf(
         other.id !== hypothesis.id,
     )
     .map((other) => other.id);
+}
+
+/**
+ * Whether the hypothesis combines others, as a succession, a figure or a phrase does. Such a hypothesis conflicts with others
+ * only through the hypotheses it rests on, except that phrases over the same music divide it differently and so compete.
+ */
+function isCombined(hypothesis: EngineHypothesis): boolean {
+  return ["Succession", "Figure", "Phrase"].includes(hypothesis.kind);
+}
+
+function isBarePhrase(hypothesis: EngineHypothesis): boolean {
+  return hypothesis.kind === "Phrase" && hypothesis.pattern.id === "phrase";
 }
 
 /** What begins at the event, such as "C5 and C3 begin." */
