@@ -53,14 +53,22 @@ export function shownAt(
   );
 }
 
-/** The bars of one lane at an event, from the best supported down, each in the highest row where it overlaps none above it. */
+/**
+ * The bars of one lane at an event, each in the highest row where it overlaps none above it. Where the analysis ranks the lane's hypotheses,
+ * those on the best path come first, then the others by how far they fall behind it; the rest follow from the best supported down.
+ */
 export function placedInLane(
   analysis: Analysis,
   eventIndex: number,
   beliefs: readonly Belief[],
 ): readonly Placed[] {
   const until = heardUntil(analysis, eventIndex);
-  const ranked = [...beliefs].sort((a, b) => b.support - a.support);
+  const behind = shortfallsAt(analysis, eventIndex);
+  const shortfallOf = (belief: Belief) =>
+    behind.get(belief.hypothesis.id) ?? Number.POSITIVE_INFINITY;
+  const ranked = [...beliefs].sort(
+    (a, b) => shortfallOf(a) - shortfallOf(b) || b.support - a.support,
+  );
   const spans = ranked.map((belief) => spanUntil(belief.span, until));
   const rows = rowsOf(onsetsOf(analysis), spans);
   return ranked.map((belief, index) => ({
@@ -142,6 +150,20 @@ export function numeralFilter(
     hypothesis.layer !== "Function" ||
     hypothesis.id === chosenId ||
     isGrounded(hypothesis);
+}
+
+/** How far each ranked hypothesis falls behind the best path of its layer after the event: 0 on the path, its shortfall off it. */
+function shortfallsAt(
+  analysis: Analysis,
+  eventIndex: number,
+): ReadonlyMap<string, number> {
+  const rankings = Object.values(analysis.events[eventIndex]?.rankings ?? {});
+  return new Map([
+    ...rankings.flatMap(({ alternatives }) =>
+      alternatives.map(({ id, shortfall }) => [id, shortfall] as const),
+    ),
+    ...rankings.flatMap(({ best }) => best.map(({ id }) => [id, 0] as const)),
+  ]);
 }
 
 const onsetsByAnalysis = new WeakMap<Analysis, readonly number[]>();

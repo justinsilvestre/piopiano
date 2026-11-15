@@ -24,6 +24,7 @@ import {
   ofKinds,
 } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
+  bassAt,
   type Heard,
   nextInLine,
   noteOf,
@@ -170,7 +171,7 @@ function suspensionFigures(
   return firsts.filter(isSuspension).flatMap((suspension) => {
     const note = noteOf(heard, suspension.noteId);
     if (note === undefined) return [];
-    const bass = soundingAt(heard, suspension.start).at(-1);
+    const bass = bassAt(heard, suspension.start);
     const resolution = nextInLine(heard, note);
     const next = suspensions.find(
       (other) =>

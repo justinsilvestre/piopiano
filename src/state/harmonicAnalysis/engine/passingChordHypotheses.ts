@@ -19,8 +19,8 @@ import {
   ofKinds,
 } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
+  bassAt,
   type Heard,
-  soundingAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import { chordId, wordsFor } from "#state/harmonicAnalysis/patterns/chord.ts";
 import {
@@ -47,8 +47,7 @@ export function derivedPassingChords(
       ...(startingAt.get(chord.start) ?? []),
       chord,
     ]);
-  const bassAt = (eventIndex: number) =>
-    soundingAt(heard, eventIndex).at(-1)?.midi;
+  const bassMidiAt = (eventIndex: number) => bassAt(heard, eventIndex)?.midi;
   const near = anchorsNear(
     chords,
     changes,
@@ -73,9 +72,9 @@ export function derivedPassingChords(
     );
     const after = (startingAt.get(middle.end) ?? []).find(differs);
     const [beforeBass, bass, afterBass] = [
-      bassAt(middle.start - 1),
-      bassAt(middle.start),
-      bassAt(middle.end),
+      bassMidiAt(middle.start - 1),
+      bassMidiAt(middle.start),
+      bassMidiAt(middle.end),
     ];
     if (
       before === undefined ||

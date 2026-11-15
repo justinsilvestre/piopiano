@@ -21,8 +21,8 @@ import {
   ofKinds,
 } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
+  bassAt,
   type Heard,
-  soundingAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import {
   type ChordRole,
@@ -50,8 +50,7 @@ export function derivedEmbellishingChords(
       throw new Error(`No chord hypothesis ${numeral.chordId}`);
     return chord;
   };
-  const bassAt = (eventIndex: number) =>
-    soundingAt(heard, eventIndex).at(-1)?.midi;
+  const bassMidiAt = (eventIndex: number) => bassAt(heard, eventIndex)?.midi;
   const tonics = numerals.filter((each) => each.harmonicFunction === "Tonic");
   const near = anchorsNear(
     numerals,
@@ -82,9 +81,9 @@ export function derivedEmbellishingChords(
       )) {
         const role = roleOf(
           [
-            bassAt(chord.start - 1),
-            bassAt(chord.start),
-            bassAt(chord.end ?? chord.start),
+            bassMidiAt(chord.start - 1),
+            bassMidiAt(chord.start),
+            bassMidiAt(chord.end ?? chord.start),
           ],
           chordOf(before).bassMember + chordOf(after).bassMember,
         );

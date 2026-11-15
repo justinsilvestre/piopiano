@@ -22,9 +22,9 @@ import {
   ofKinds,
 } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
+  bassAt,
   eventOf,
   type Heard,
-  soundingAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import {
   cadentialSixFour,
@@ -45,8 +45,7 @@ export function derivedCadentialSixFours(
   );
   const chordOf = (numeral: NumeralHypothesis) =>
     hypotheses.get(numeral.chordId) as ChordHypothesis;
-  const bassAt = (eventIndex: number) =>
-    soundingAt(heard, eventIndex).at(-1)?.midi;
+  const bassMidiAt = (eventIndex: number) => bassAt(heard, eventIndex)?.midi;
   const weightAt = (eventIndex: number) =>
     eventOf(heard, eventIndex)?.metricWeight ?? 0;
   const near = anchorsNear(
@@ -77,7 +76,7 @@ export function derivedCadentialSixFours(
         keyId(each.key) === keyId(sixFour.key) &&
         next.start === end &&
         isRootPositionDominant(next.chord, each.numeral, next.bassMember) &&
-        bassAt(next.start) === bassAt(chord.start)
+        bassMidiAt(next.start) === bassMidiAt(chord.start)
       );
     });
     if (resolutions.length === 0) continue;

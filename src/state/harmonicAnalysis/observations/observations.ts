@@ -2,6 +2,7 @@
  * What is heard in a passage, before any interpretation: its notes, the moments at which notes begin, and which note follows which.
  * Observations are worked out once for a passage and never revised. What has been heard by a given moment is in `heard.ts`.
  */
+import { bassByEvent } from "#state/harmonicAnalysis/observations/bass.ts";
 import { previousInLine } from "#state/harmonicAnalysis/observations/melodicLines.ts";
 import { metricWeight } from "#state/harmonicAnalysis/observations/metricWeight.ts";
 import {
@@ -53,6 +54,8 @@ export type Observations = Readonly<{
   nextInLine: ReadonlyMap<number, number>;
   /** For each event, the notes sounding there, from the highest down. */
   soundingByEvent: readonly (readonly ObservedNote[])[];
+  /** For each event, the id of the note in the bass there (see `bass.ts`). */
+  bassByEvent: readonly (number | undefined)[];
 }>;
 
 export function observe(steps: readonly Step[]): Observations {
@@ -77,6 +80,7 @@ export function observe(steps: readonly Step[]): Observations {
   const events = steps.map((step, index) =>
     eventOf(step, index, start, identified),
   );
+  const next = new Map([...previous].map(([after, before]) => [before, after]));
   return {
     notes: identified,
     events,
@@ -84,9 +88,8 @@ export function observe(steps: readonly Step[]): Observations {
       event.soundingIds.flatMap((id) => identified[id] ?? []),
     ),
     previousInLine: previous,
-    nextInLine: new Map(
-      [...previous].map(([after, before]) => [before, after]),
-    ),
+    nextInLine: next,
+    bassByEvent: bassByEvent(events, identified, next),
   };
 }
 

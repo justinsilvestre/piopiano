@@ -16,6 +16,12 @@ export type Assumptions = Readonly<{
    */
   isBassAChordMember: boolean;
   /**
+   * How long a bass note stays the bass while its line rests, in measures from when it was struck.
+   * Kostka finds the real bass by its metric placement, duration, and register, without saying how long a rest it outlasts.
+   * Without a limit, a bass struck once would stay the bass through any stretch the right hand plays alone.
+   */
+  measuresABassIsHeardThroughRests: number;
+  /**
    * The fewest measures a phrase spans. Both books define a phrase by its cadence alone; Kostka adds that a part of a phrase
    * too short to be relatively independent is a subphrase, without saying how short, and Burstein's phrases are typically four or eight measures.
    * Without a limit every V would end a phrase as a half cadence.
@@ -32,6 +38,7 @@ export type Assumptions = Readonly<{
 export const assumptions: Assumptions = {
   leapsDecorateOnlyWhereChordsBegin: true,
   isBassAChordMember: true,
+  measuresABassIsHeardThroughRests: 1,
   fewestMeasuresInAPhrase: 2,
   longestPhraseRatioInAGroup: 1.5,
 };

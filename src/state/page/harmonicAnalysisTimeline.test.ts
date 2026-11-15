@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSonatina.ts";
+import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import type { HeardAs } from "#state/page/harmonicAnalysisInterpretations.ts";
 import {
   type Bar,
@@ -120,6 +121,21 @@ describe("lanes", () => {
     it("leaves every bar plain while the chosen hypothesis is not proposed yet", () => {
       expect(bar(0, "key-C", "numeral-I-8")?.emphasis).toBe("Plain");
     });
+  });
+});
+
+describe("lanes, for an analysis that ranks its hypotheses", () => {
+  const ranked = engineClementiSonatina();
+  const last = ranked.events.length - 1;
+  const firstOnBestPath =
+    ranked.events[last]?.rankings?.Harmony?.best[0]?.id ?? "";
+  const rankedBar = (id: string) =>
+    lanes(ranked, last, undefined)
+      .flatMap((lane) => lane.bars)
+      .find((each) => each.belief.hypothesis.id === id);
+
+  it("puts the hypothesis on the best path in the top row, above a better-supported rival", () => {
+    expect(rankedBar(firstOnBestPath)?.row).toBe(0);
   });
 });
 

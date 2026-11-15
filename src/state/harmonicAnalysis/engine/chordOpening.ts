@@ -25,6 +25,7 @@ import {
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
+  bassAt,
   type Heard,
   previousInLine,
   soundingAt,
@@ -154,8 +155,7 @@ function chordsFrom(
         covers(each, note.eventIndex) &&
         pitchClassesOf(each.chord).includes(note.pitchClass),
     );
-  const bass =
-    boundary === undefined ? undefined : soundingAt(heard, boundary).at(-1);
+  const bass = boundary === undefined ? undefined : bassAt(heard, boundary);
   const hasRivalSince = (instance: ChordHypothesis) =>
     chords.some(
       (other) =>
@@ -277,7 +277,7 @@ function heldFrom(
 }
 
 function hasMemberInBass(heard: Heard, chord: Chord, start: number): boolean {
-  const bass = soundingAt(heard, start).at(-1);
+  const bass = bassAt(heard, start);
   return (
     !assumptions.isBassAChordMember ||
     bass === undefined ||
@@ -292,7 +292,7 @@ function initial(
   notes: readonly ObservedNote[],
   start: number,
 ): ChordHypothesis {
-  const lowest = soundingAt(heard, start).at(-1);
+  const lowest = bassAt(heard, start);
   const memberInBass =
     lowest === undefined ? undefined : memberIndexOf(chord, lowest.pitchClass);
   // Over a held bass outside it, as over a pedal point, a chord is named without an inversion.
