@@ -25,11 +25,11 @@ import {
 } from "#state/harmonicAnalysis/engine/dependence.ts";
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import {
-  competitorsOf,
   type Hypothesis as EngineHypothesis,
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { projectionsOf } from "#state/harmonicAnalysis/engine/projections.ts";
+import { rivalIndexOf } from "#state/harmonicAnalysis/engine/rivalIndex.ts";
 import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
 import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
 import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
@@ -75,7 +75,7 @@ export function toAnalysis(
     length,
     keySignatureFifths: first?.keySignature.fifths ?? 0,
     events,
-    hypotheses: hypothesesOf(observations, snapshots.at(-1), shownIds),
+    hypotheses: hypothesesOf(observations, snapshots, shownIds),
     notes: notesOf(observations),
   };
 }
@@ -154,10 +154,15 @@ function revisionOf(
 
 function hypothesesOf(
   observations: Observations,
-  latest: Snapshot | undefined,
+  snapshots: readonly Snapshot[],
   shownIds: ReadonlySet<string>,
 ): readonly Hypothesis[] {
-  const all = latest?.hypotheses ?? new Map<string, EngineHypothesis>();
+  const all =
+    snapshots.at(-1)?.hypotheses ?? new Map<string, EngineHypothesis>();
+  const rivalIndex = rivalIndexOf(
+    snapshots.map((snapshot) => snapshot.hypotheses),
+    shownIds,
+  );
   return [...shownIds].flatMap((id) => {
     const hypothesis = all.get(id);
     if (hypothesis === undefined) return [];
@@ -165,9 +170,7 @@ function hypothesesOf(
       .map((each) => each.id)
       .filter((each) => shownIds.has(each));
     const dependence = dependenceOf(hypothesis);
-    const rivals = rivalsOf(all, hypothesis).filter((each) =>
-      shownIds.has(each),
-    );
+    const rivals = rivalIndex.get(id) ?? [];
     const noteIds = noteIdsOf(hypothesis);
     const projections = projectionsOf(observations, all, hypothesis);
     return [
@@ -185,46 +188,6 @@ function hypothesesOf(
       },
     ];
   });
-}
-
-/**
- * The hypotheses that compete with this one: those of its layer over the same music, leaving out hypotheses that combine others,
- * and for an embellishing tone, the other roles of its note, including those its next note ruled out.
- */
-function rivalsOf(
-  all: ReadonlyMap<string, EngineHypothesis>,
-  hypothesis: EngineHypothesis,
-): readonly string[] {
-  if (isCombined(hypothesis))
-    return isBarePhrase(hypothesis)
-      ? competitorsOf(all, hypothesis)
-          .filter(isBarePhrase)
-          .map((other) => other.id)
-      : [];
-  if (hypothesis.kind !== "Embellishment")
-    return competitorsOf(all, hypothesis)
-      .filter((other) => !isCombined(other))
-      .map((other) => other.id);
-  return [...all.values()]
-    .filter(
-      (other) =>
-        other.kind === "Embellishment" &&
-        other.noteId === hypothesis.noteId &&
-        other.id !== hypothesis.id,
-    )
-    .map((other) => other.id);
-}
-
-/**
- * Whether the hypothesis combines others, as a succession, a figure or a phrase does, or groups notes into a voice beside the others, as a melody or inner voice does.
- * Such a hypothesis conflicts with others only through the hypotheses it rests on, except that phrases over the same music divide it differently and so compete.
- */
-function isCombined(hypothesis: EngineHypothesis): boolean {
-  return ["Succession", "Figure", "Phrase", "Line"].includes(hypothesis.kind);
-}
-
-function isBarePhrase(hypothesis: EngineHypothesis): boolean {
-  return hypothesis.kind === "Phrase" && hypothesis.pattern.id === "phrase";
 }
 
 /** What begins at the event, such as "C5 and C3 begin." */
