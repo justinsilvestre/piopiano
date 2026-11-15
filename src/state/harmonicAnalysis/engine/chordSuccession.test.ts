@@ -24,8 +24,8 @@ const statusAt = (eventIndex: number, id: string) =>
   hypothesisAt(snapshots, eventIndex, id)?.status;
 
 describe("analyse on I–V–I with every voice moving by step", () => {
-  it("keeps the tonic open with the notes of V as its decorations", () => {
-    expect(statusAt(2, "chord:0:C")).toBe("Open");
+  it("sets aside the tonic decorated by the notes of V once the tonic returns", () => {
+    expect(statusAt(2, "chord:0:C")).toBe("SetAside");
   });
 
   it("hears V as a chord of its own", () => {

@@ -10,6 +10,7 @@ import {
   hypothesisAt,
   summaryOf,
 } from "#state/harmonicAnalysis/engine/engineForTest.ts";
+import { covers } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 
 const observations = observe(steps);
@@ -28,6 +29,12 @@ const at = (measure: number, beat: number, id: string) =>
 
 const changedAt = (measure: number, beat: number, id: string) =>
   changesAt(snapshots, eventAt(measure, beat), id);
+
+/** The live hypotheses of a kind whose spans include the event, as the whole passage leaves them. */
+const liveCovering = (event: number, kind: string) =>
+  [...(snapshots.at(-1)?.hypotheses.values() ?? [])]
+    .filter((each) => each.kind === kind && covers(each, event))
+    .map((each) => each.id);
 
 const M4 = eventAt(4, 1);
 const F_SHARP = eventAt(6, 4);
@@ -57,8 +64,8 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
       expect(changedAt(1, 3, "chord:0:C")).toEqual(["Strengthened"]);
     });
 
-    it("bounds the A-minor chord at the G", () => {
-      expect(changedAt(1, 3, "chord:0:Am")).toEqual(["Bounded"]);
+    it("sets aside the A-minor chord at the G", () => {
+      expect(changedAt(1, 3, "chord:0:Am")).toEqual(["SetAside"]);
     });
   });
 
@@ -120,11 +127,41 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
       ]);
     });
 
-    it("leaves open whether G major began in measure 4 or at the F♯", () => {
-      expect([
-        at(8, 1, `key:${M4}:G`)?.status,
-        at(8, 1, `key:${F_SHARP}:G`)?.status,
-      ]).toEqual(["Open", "Open"]);
+    it("sets aside G major from measure 4 once C major returns in measure 5", () => {
+      expect(changedAt(5, 1, `key:${M4}:G`)).toEqual(["SetAside"]);
+    });
+
+    it("keeps G major from the F♯ to the end", () => {
+      expect(at(8, 1, `key:${F_SHARP}:G`)?.status).toBe("Open");
+    });
+  });
+
+  describe("setting aside readings that rivals account for much better", () => {
+    it("sets aside A minor once the C-major chord returns in measure 2", () => {
+      expect(changedAt(2, 1, "key:0:Am")).toEqual(["SetAside"]);
+    });
+
+    it("sets aside F major, with the C-major chord as its dominant, once its leading tone E falls to C in measure 2", () => {
+      expect(changedAt(2, 2.5, "key:0:F")).toEqual(["SetAside"]);
+    });
+
+    it("sets aside one C-major chord through measure 6 partway through the G-major chord of measure 4", () => {
+      expect(changedAt(4, 2.5, "chord:0:C")).toEqual(["SetAside"]);
+    });
+
+    it("hears a single key through measures 1 to 3", () => {
+      expect(liveCovering(eventAt(3, 4.5), "Key")).toEqual(["key:0:C"]);
+    });
+
+    it("hears measure 4 as a single G-major chord", () => {
+      expect(liveCovering(M4, "Chord")).toEqual(["chord:18:G"]);
+    });
+
+    it("hears the passage as a parallel period of two four-measure phrases", () => {
+      expect(
+        at(8, 1, "parallel-period:phrase-pair:phrase:0:18>phrase:26:45")
+          ?.status,
+      ).toBe("Open");
     });
   });
 

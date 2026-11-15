@@ -4,6 +4,7 @@
  * Since both books define a phrase by its cadence, every cadence other than an evaded one may end one; the phrase ends with the cadence's goal chord.
  * Its fit is half for ending with a cadence and half for holding no other cadence that ends inside it.
  */
+
 import { assumptions } from "#state/harmonicAnalysis/engine/assumptions.ts";
 import { withLost } from "#state/harmonicAnalysis/engine/derived.ts";
 import type {
@@ -11,6 +12,7 @@ import type {
   Hypothesis,
   PhraseHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import { phrase } from "#state/harmonicAnalysis/patterns/cadence.ts";
 
@@ -24,9 +26,7 @@ export function derivedPhrases(
   hypotheses: ReadonlyMap<string, Hypothesis>,
 ): readonly PhraseHypothesis[] {
   const cadences = [...hypotheses.values()].flatMap((each) =>
-    each.kind === "Cadence" &&
-    each.status !== "Closed" &&
-    each.cadence !== "Evaded"
+    each.kind === "Cadence" && isLive(each) && each.cadence !== "Evaded"
       ? [each]
       : [],
   );

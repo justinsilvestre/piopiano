@@ -4,6 +4,7 @@
  * and a mediant chain where the same chromatic mediant relationship follows again. A dominant with a substituted sixth is heard
  * where a iii⁶ in major, or III⁺⁶ in minor, over the fifth degree goes to I. Each closes once the chords it rests on no longer allow it.
  */
+
 import {
   statusAfter,
   withLost,
@@ -14,6 +15,7 @@ import type {
   NumeralHypothesis,
   SuccessionHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   modulo,
   pitchClassOf,
@@ -72,14 +74,14 @@ function numeralSuccessions(
   hypotheses: ReadonlyMap<string, Hypothesis>,
 ): readonly SuccessionHypothesis[] {
   const numerals = [...hypotheses.values()].flatMap((each) =>
-    each.kind === "Numeral" && each.status !== "Closed" ? [each] : [],
+    each.kind === "Numeral" && isLive(each) ? [each] : [],
   );
   const startingAt = groupedBy(
     numerals,
     (each) => `${keyId(each.key)}@${each.start}`,
   );
   const keys = [...hypotheses.values()].flatMap((each) =>
-    each.kind === "Key" && each.status !== "Closed" ? [each] : [],
+    each.kind === "Key" && isLive(each) ? [each] : [],
   );
   const isHeld = (first: NumeralHypothesis, second: NumeralHypothesis) =>
     keys.some(
@@ -157,7 +159,7 @@ function mediantSuccessions(
   hypotheses: ReadonlyMap<string, Hypothesis>,
 ): readonly SuccessionHypothesis[] {
   const chords = [...hypotheses.values()].flatMap((each) =>
-    each.kind === "Chord" && each.status !== "Closed" ? [each] : [],
+    each.kind === "Chord" && isLive(each) ? [each] : [],
   );
   const startingAt = groupedBy(chords, (each) => String(each.start));
   const pairs = chords.flatMap((first) =>

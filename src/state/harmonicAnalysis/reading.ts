@@ -16,12 +16,13 @@ import {
   beliefsAt,
   SET_ASIDE_BELOW,
 } from "#state/harmonicAnalysis/belief.ts";
+import { rankedReadingsAt } from "#state/harmonicAnalysis/rankedReadings.ts";
 
 export type Reading = Readonly<{
   memberIds: ReadonlySet<string>;
   /**
-   * What sets the reading apart from the best-supported one: the hypothesis it takes up that the best-supported reading leaves out,
-   * on which its other differences depend. Absent for the best-supported reading itself.
+   * What sets the reading apart from the most likely one: the hypothesis it takes up that the most likely reading leaves out,
+   * on which its other differences depend. Absent for the most likely reading itself.
    */
   root: Belief | undefined;
 }>;
@@ -30,9 +31,10 @@ export type Reading = Readonly<{
 const MOST_ALTERNATIVES = 24;
 
 /**
- * The readings of the passage after the given event: the best supported first, then one for each live hypothesis it leaves out,
- * from the best supported down, up to a limit. An alternative is named after its root, and each root gives one reading:
- * the one that otherwise keeps to the best-supported hypotheses.
+ * The readings of the passage after the given event: the most likely first, then one for each live hypothesis it leaves out.
+ * Where the analysis ranks its readings, they come from its rankings (see `rankedReadings.ts`). Otherwise the most likely is built
+ * from the best-supported hypotheses, and each alternative from one hypothesis it leaves out, from the best supported down, up to a limit,
+ * keeping otherwise to the best-supported hypotheses.
  */
 export function readingsAt(
   analysis: Analysis,
@@ -41,7 +43,9 @@ export function readingsAt(
   const known = readingsByAnalysis.get(analysis) ?? new Map();
   readingsByAnalysis.set(analysis, known);
   const found =
-    known.get(eventIndex) ?? readingsWorkedOut(analysis, eventIndex);
+    known.get(eventIndex) ??
+    rankedReadingsAt(analysis, eventIndex) ??
+    readingsWorkedOut(analysis, eventIndex);
   known.set(eventIndex, found);
   return found;
 }

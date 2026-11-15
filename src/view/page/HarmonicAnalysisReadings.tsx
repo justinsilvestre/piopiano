@@ -10,7 +10,7 @@ import { ExplainButton } from "#view/page/HarmonicAnalysisTerms.tsx";
 import { SupportMeter } from "#view/ui/SupportMeter.tsx";
 
 /**
- * The choice of what the timeline brings out: every reading considered so far, only those of the best-supported way of hearing the passage,
+ * The choice of what the timeline brings out: every reading considered so far, only those of the most likely way of hearing the passage,
  * or those of another way of hearing it, named after the reading that sets it apart and gathered by the row that reading lies in,
  * followed by a button that explains the choice.
  */
@@ -74,7 +74,7 @@ function ChoiceButton({ choice }: { choice: Choice }) {
 
 function ChoiceName({ choice }: { choice: Choice }) {
   if (choice.heardAs.kind === "Everything") return "Every reading";
-  if (choice.root === undefined) return "The best supported";
+  if (choice.root === undefined) return "The most likely";
   const { hypothesis, support } = choice.root;
   return (
     <>

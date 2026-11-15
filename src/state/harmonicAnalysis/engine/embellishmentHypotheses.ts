@@ -3,6 +3,7 @@
  * and a note held over from a chord into the next one, outside it, opens as a suspension, a retardation, and a pedal point.
  * The next note in its line settles which role it has, or that it has none.
  */
+
 import {
   type Pending,
   rolesOf,
@@ -12,6 +13,7 @@ import {
   covers,
   type EmbellishmentHypothesis,
   type Hypothesis,
+  isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   type Heard,
@@ -82,7 +84,7 @@ export function openedHeldOver(
         covers(each, note.eventIndex) &&
         pitchClassesOf(each.chord).includes(note.pitchClass),
     );
-  return chords.flatMap((chord) =>
+  const opening = chords.flatMap((chord) =>
     soundingAt(heard, chord.start)
       .filter(
         (note) =>
@@ -100,9 +102,20 @@ export function openedHeldOver(
           }),
         ),
       )
-      .filter((hypothesis) => !hypotheses.has(hypothesis.id))
-      .map((hypothesis) => settled(heard, hypothesis)),
+      .filter((hypothesis) => !hypotheses.has(hypothesis.id)),
   );
+  // A note held under several readings of the new chord decorates each of them, so it rests on them all.
+  const merged = new Map<string, EmbellishmentHypothesis>();
+  for (const each of opening) {
+    const known = merged.get(each.id);
+    merged.set(
+      each.id,
+      known === undefined
+        ? each
+        : { ...known, restsOn: [...known.restsOn, ...each.restsOn] },
+    );
+  }
+  return [...merged.values()].map((each) => settled(heard, each));
 }
 
 /**
@@ -119,7 +132,7 @@ export function settledPedal(
   const returning = [...hypotheses.values()].find(
     (each) =>
       each.kind === "Chord" &&
-      each.status !== "Closed" &&
+      isLive(each) &&
       each.start > hypothesis.start &&
       (heard.events[each.start]?.onset ?? Number.POSITIVE_INFINITY) <
         note.end &&

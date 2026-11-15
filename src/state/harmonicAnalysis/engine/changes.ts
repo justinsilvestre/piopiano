@@ -15,7 +15,8 @@ export type ChangeKind =
   | "Weakened"
   | "Bounded"
   | "Resegmented"
-  | "Closed";
+  | "Closed"
+  | "SetAside";
 
 export type Change = Readonly<{
   hypothesisId: string;
@@ -58,6 +59,8 @@ function kindsOf(
   if (isSpanNews && later.end !== earlier.end)
     kinds.push(earlier.end === undefined ? "Bounded" : "Resegmented");
   if (isClosing) kinds.push("Closed");
+  if (later.status === "SetAside" && earlier.status !== "SetAside")
+    return ["SetAside"];
   return kinds;
 }
 

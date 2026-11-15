@@ -6,6 +6,7 @@
  * and the chord before it, if diatonic in both keys, is the pivot chord. If the cadence is later ruled out, so is the modulation,
  * and the old key goes on again.
  */
+
 import type {
   CadenceHypothesis,
   ChordHypothesis,
@@ -14,6 +15,7 @@ import type {
   ModulationHypothesis,
   NumeralHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   type Heard,
   noteOf,
@@ -48,19 +50,17 @@ export function derivedModulations(
     });
   const all = [...hypotheses.values()];
   const chords = all.flatMap((each) =>
-    each.kind === "Chord" && each.status !== "Closed" ? [each] : [],
+    each.kind === "Chord" && isLive(each) ? [each] : [],
   );
   const endingAt = new Map<number, ChordHypothesis[]>();
   for (const chord of chords)
     if (chord.end !== undefined)
       endingAt.set(chord.end, [...(endingAt.get(chord.end) ?? []), chord]);
   const keys = all.flatMap((each) =>
-    each.kind === "Key" && each.status !== "Closed" ? [each] : [],
+    each.kind === "Key" && isLive(each) ? [each] : [],
   );
   const cadences = all.flatMap((each) =>
-    each.kind === "Cadence" &&
-    each.cadence === "Authentic" &&
-    each.status !== "Closed"
+    each.kind === "Cadence" && each.cadence === "Authentic" && isLive(each)
       ? [each]
       : [],
   );
@@ -84,9 +84,7 @@ export function derivedModulations(
     }
   }
   const lost = all.flatMap((each) =>
-    each.kind === "Modulation" &&
-    !found.has(each.id) &&
-    each.status !== "Closed"
+    each.kind === "Modulation" && !found.has(each.id) && isLive(each)
       ? [{ ...each, status: "Closed" as const }]
       : [],
   );

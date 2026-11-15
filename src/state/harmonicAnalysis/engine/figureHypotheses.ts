@@ -5,6 +5,7 @@
  * A free anticipation is a note reached and left by leap that lies outside the chord still sounding around it and belongs to the chord that follows.
  * Each lasts as long as the tones it is made of, and closes once they no longer have their roles.
  */
+
 import {
   statusAfter,
   withLost,
@@ -14,6 +15,7 @@ import type {
   FigureHypothesis,
   Hypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   type Heard,
   nextInLine,
@@ -171,7 +173,7 @@ function freeAnticipations(
   hypotheses: ReadonlyMap<string, Hypothesis>,
 ): readonly FigureHypothesis[] {
   const chords = [...hypotheses.values()].flatMap((each) =>
-    each.kind === "Chord" && each.status !== "Closed" ? [each] : [],
+    each.kind === "Chord" && isLive(each) ? [each] : [],
   );
   const isLeap = (from: ObservedNote, to: ObservedNote) =>
     Math.abs(to.midi - from.midi) > 2;

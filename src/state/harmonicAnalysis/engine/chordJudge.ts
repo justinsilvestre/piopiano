@@ -3,6 +3,7 @@
  * and is contradicted by any other note, which ends its span there.
  * A decoration that the next note in its line fails to complete ends the span before the decoration, even after the span has ended.
  */
+
 import {
   approachOver,
   isLeftWell,
@@ -12,6 +13,7 @@ import type {
   ChordHypothesis,
   Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   type Heard,
   nextInLine,
@@ -36,7 +38,7 @@ export function judgeEvent(
   hypothesis: ChordHypothesis,
   eventIndex: number,
 ): Judgement {
-  if (hypothesis.status === "Closed") return { hypothesis, tolerated: [] };
+  if (!isLive(hypothesis)) return { hypothesis, tolerated: [] };
   const members = pitchClassesOf(hypothesis.chord);
   const isMember = (note: ObservedNote) => members.includes(note.pitchClass);
   const leaving = (pending: Pending) => {

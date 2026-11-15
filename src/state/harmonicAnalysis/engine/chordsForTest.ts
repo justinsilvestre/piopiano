@@ -1,6 +1,8 @@
 /** Passages of block chords written out for engine tests, and lookups of what the engine holds after them. */
+
 import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import type { TestEvent } from "#state/harmonicAnalysis/observations/passageForTest.ts";
 
 /** Chords in half notes, each written from the bass up, the bass in the left hand. */
@@ -23,8 +25,6 @@ export function labelsOf(
 ): readonly string[] {
   const snapshot = snapshotsOf(events).at(-1);
   return [...(snapshot?.hypotheses.values() ?? [])].flatMap((hypothesis) =>
-    hypothesis.kind === kind && hypothesis.status !== "Closed"
-      ? [hypothesis.label]
-      : [],
+    hypothesis.kind === kind && isLive(hypothesis) ? [hypothesis.label] : [],
   );
 }

@@ -2,11 +2,13 @@
  * Passing and neighbor chords: any chord whose bass passes by step between the basses of the chords around it, or leaves one and returns.
  * One opens once the chord after it begins, and closes when the chords it rests on no longer allow it.
  */
+
 import type {
   ChordHypothesis,
   EmbellishingChordHypothesis,
   Hypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   type Heard,
   soundingAt,
@@ -27,7 +29,7 @@ export function derivedPassingChords(
 ): readonly EmbellishingChordHypothesis[] {
   const all = [...hypotheses.values()];
   const chords = all.flatMap((each) =>
-    each.kind === "Chord" && each.status !== "Closed" ? [each] : [],
+    each.kind === "Chord" && isLive(each) ? [each] : [],
   );
   const startingAt = new Map<number, ChordHypothesis[]>();
   for (const chord of chords)
@@ -84,7 +86,7 @@ export function derivedPassingChords(
       each.pattern,
     ) &&
     !found.has(each.id) &&
-    each.status !== "Closed"
+    isLive(each)
       ? [{ ...each, status: "Closed" as const }]
       : [],
   );

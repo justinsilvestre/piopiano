@@ -4,12 +4,14 @@
  * or the second a half cadence, and otherwise just a phrase pair. The two cadences are taken in one key, or in two keys a modulation joins.
  * A period is heard as well as its antecedent and consequent, and as parallel, sequential or contrasting by how the two phrases begin.
  */
+
 import { withLost } from "#state/harmonicAnalysis/engine/derived.ts";
 import type {
   CadenceHypothesis,
   Hypothesis,
   PhraseHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   DIFFERENT_IDEA,
   isTransposed,
@@ -96,9 +98,7 @@ export function phrasesIn(
   all: readonly Hypothesis[],
 ): readonly PhraseHypothesis[] {
   return all.flatMap((each) =>
-    each.kind === "Phrase" &&
-    each.status !== "Closed" &&
-    each.pattern.id === "phrase"
+    each.kind === "Phrase" && isLive(each) && each.pattern.id === "phrase"
       ? [each]
       : [],
   );
@@ -108,7 +108,7 @@ export function phrasesIn(
 function joinedKeys(all: readonly Hypothesis[]) {
   const modulations = new Set(
     all.flatMap((each) =>
-      each.kind === "Modulation" && each.status !== "Closed"
+      each.kind === "Modulation" && isLive(each)
         ? [`${keyId(each.from)}>${keyId(each.to)}`]
         : [],
     ),
@@ -296,9 +296,7 @@ function hasSameHarmony(
   const chordsAt = (event: number) =>
     new Set(
       [...hypotheses.values()].flatMap((each) =>
-        each.kind === "Chord" &&
-        each.status !== "Closed" &&
-        each.start === event
+        each.kind === "Chord" && isLive(each) && each.start === event
           ? [each.label]
           : [],
       ),

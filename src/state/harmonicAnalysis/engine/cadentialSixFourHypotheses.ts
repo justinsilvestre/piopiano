@@ -3,6 +3,7 @@
  * over the same bass, its support then also saying whether the six-four fell on the stronger beat.
  * It closes if anything else follows.
  */
+
 import type {
   ChordHypothesis,
   EmbellishingChordHypothesis,
@@ -10,6 +11,7 @@ import type {
   NumeralHypothesis,
   Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   eventOf,
   type Heard,
@@ -29,7 +31,7 @@ export function derivedCadentialSixFours(
 ): readonly EmbellishingChordHypothesis[] {
   const all = [...hypotheses.values()];
   const numerals = all.flatMap((each) =>
-    each.kind === "Numeral" && each.status !== "Closed" ? [each] : [],
+    each.kind === "Numeral" && isLive(each) ? [each] : [],
   );
   const chordOf = (numeral: NumeralHypothesis) =>
     hypotheses.get(numeral.chordId) as ChordHypothesis;
@@ -70,7 +72,7 @@ export function derivedCadentialSixFours(
     each.kind === "EmbellishingChord" &&
     each.role === "Cadential" &&
     !found.has(each.id) &&
-    each.status !== "Closed"
+    isLive(each)
       ? [{ ...each, status: "Closed" as const }]
       : [],
   );
@@ -118,7 +120,7 @@ function opened(
     pattern: cadentialSixFour,
     start: chord.start,
     end: chord.end,
-    status: chord.status === "Closed" ? "Closed" : chord.status,
+    status: !isLive(chord) ? "Closed" : chord.status,
     support: met / 3,
     restsOn: [sixFour.id, ...resolutionIds],
     reasons,

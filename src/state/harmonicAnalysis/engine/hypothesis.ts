@@ -17,8 +17,9 @@ import type { Shape } from "#state/harmonicAnalysis/patterns/progression.ts";
 /**
  * `Open` while new notes can still bear on the hypothesis. `Ended` once its span has an end: it stays as a statement about the music before that end.
  * `Closed` once its pattern's definition can no longer be met.
+ * `SetAside` once rival readings account for the music heard so far so much better that it is no longer worth following.
  */
-export type Status = "Open" | "Ended" | "Closed";
+export type Status = "Open" | "Ended" | "Closed" | "SetAside";
 
 /** One condition of a pattern's definition, and whether the notes or the hypotheses named meet it. */
 export type Reason = Readonly<{
@@ -139,10 +140,15 @@ export type Hypothesis =
   | NumeralHypothesis
   | CadenceHypothesis;
 
+/** Whether the hypothesis still takes part in the analysis: neither closed nor set aside. */
+export function isLive(hypothesis: Hypothesis): boolean {
+  return hypothesis.status === "Open" || hypothesis.status === "Ended";
+}
+
 /** Whether the hypothesis's span includes the event. */
 export function covers(hypothesis: Hypothesis, event: number): boolean {
   return (
-    hypothesis.status !== "Closed" &&
+    isLive(hypothesis) &&
     hypothesis.start <= event &&
     (hypothesis.end === undefined || event < hypothesis.end)
   );
@@ -157,7 +163,7 @@ export function competitorsOf(
     (other) =>
       other.id !== hypothesis.id &&
       other.layer === hypothesis.layer &&
-      other.status !== "Closed" &&
+      isLive(other) &&
       overlaps(other, hypothesis),
   );
 }

@@ -4,6 +4,7 @@
  * and a Phrygian one where iv⁶ comes before it in minor. Plagal and deceptive cadences open where I follows IV, and vi follows V in root position.
  * Each lasts as long as its goal chord, and closes when the numerals it rests on no longer allow it.
  */
+
 import type {
   CadenceHypothesis,
   ChordHypothesis,
@@ -11,6 +12,7 @@ import type {
   NumeralHypothesis,
   Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   type Heard,
   soundingAt,
@@ -52,7 +54,7 @@ export function derivedCadences(
 ): readonly CadenceHypothesis[] {
   const all = [...hypotheses.values()];
   const numerals = all.flatMap((each) =>
-    each.kind === "Numeral" && each.status !== "Closed" ? [each] : [],
+    each.kind === "Numeral" && isLive(each) ? [each] : [],
   );
   const chordOf = (numeral: NumeralHypothesis) =>
     chordHypothesisOf(hypotheses, numeral.chordId);
@@ -149,7 +151,7 @@ export function derivedCadences(
     });
   }
   const lost = all.flatMap((each) =>
-    each.kind === "Cadence" && !found.has(each.id) && each.status !== "Closed"
+    each.kind === "Cadence" && !found.has(each.id) && isLive(each)
       ? [{ ...each, status: "Closed" as const }]
       : [],
   );

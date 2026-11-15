@@ -59,6 +59,7 @@ import {
   sequenceTypes,
   strictChromaticSequence,
 } from "#state/harmonicAnalysis/patterns/sequence.ts";
+import { tendencyRules } from "#state/harmonicAnalysis/patterns/tendency.ts";
 
 export const patterns: readonly Pattern[] = [
   majorKey,
@@ -112,6 +113,7 @@ export const generalRules: readonly GeneralRule[] = [
   ...chromaticRules,
   ...phraseRules,
   ...kostkaRules,
+  ...tendencyRules,
 ];
 
 export function patternOf(id: string): Pattern | undefined {

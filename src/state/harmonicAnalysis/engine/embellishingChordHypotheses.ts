@@ -3,12 +3,14 @@
  * lasts as long as the embellishing chord, and closes when the numerals it rests on no longer allow it.
  * The tonic on either side may end or begin at it or go on through it, since the embellishing chord prolongs the tonic harmony.
  */
+
 import type {
   ChordHypothesis,
   EmbellishingChordHypothesis,
   Hypothesis,
   NumeralHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   type Heard,
   soundingAt,
@@ -30,7 +32,7 @@ export function derivedEmbellishingChords(
 ): readonly EmbellishingChordHypothesis[] {
   const all = [...hypotheses.values()];
   const numerals = all.flatMap((each) =>
-    each.kind === "Numeral" && each.status !== "Closed" ? [each] : [],
+    each.kind === "Numeral" && isLive(each) ? [each] : [],
   );
   const chordOf = (numeral: NumeralHypothesis) => {
     const chord = hypotheses.get(numeral.chordId);
@@ -79,7 +81,7 @@ export function derivedEmbellishingChords(
     (each.pattern === passingDominantChord ||
       each.pattern === neighborDominantChord) &&
     !found.has(each.id) &&
-    each.status !== "Closed"
+    isLive(each)
       ? [{ ...each, status: "Closed" as const }]
       : [],
   );

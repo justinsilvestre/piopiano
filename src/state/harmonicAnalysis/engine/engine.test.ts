@@ -92,7 +92,7 @@ describe("analyse", () => {
     });
 
     it("lists the A-minor chord among the C-major chord's competitors", () => {
-      const hypotheses = scale[4]?.hypotheses ?? new Map();
+      const hypotheses = scale[2]?.hypotheses ?? new Map();
       const cMajor = hypotheses.get("chord:0:C");
       expect(
         cMajor === undefined
@@ -107,8 +107,8 @@ describe("analyse", () => {
   });
 
   describe("on a phrase that turns to G major", () => {
-    it("bounds the C-major chord where the F-major chord begins", () => {
-      expect(hypothesisAt(phrase, 3, "chord:0:C")?.end).toBe(3);
+    it("hears the returning C-major chord as ending where the F-major chord begins", () => {
+      expect(hypothesisAt(phrase, 3, "chord:2:C")?.end).toBe(3);
     });
 
     it("weakens C major at the F♯", () => {

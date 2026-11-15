@@ -2,6 +2,7 @@
  * Tonicizations. One opens on an applied dominant or leading-tone chord, and is confirmed once the triad it leads to follows in the same key.
  * It closes if a chord other than that triad follows.
  */
+
 import type {
   ChordHypothesis,
   Hypothesis,
@@ -9,6 +10,7 @@ import type {
   Reason,
   TonicizationHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { keyId, keyName } from "#state/harmonicAnalysis/patterns/key.ts";
 import {
   numeralConditions,
@@ -20,7 +22,7 @@ export function derivedTonicizations(
 ): readonly TonicizationHypothesis[] {
   const all = [...hypotheses.values()];
   const numerals = all.flatMap((each) =>
-    each.kind === "Numeral" && each.status !== "Closed" ? [each] : [],
+    each.kind === "Numeral" && isLive(each) ? [each] : [],
   );
   const chordOf = (numeral: NumeralHypothesis) =>
     hypotheses.get(numeral.chordId) as ChordHypothesis;
@@ -44,9 +46,7 @@ export function derivedTonicizations(
     found.set(hypothesis.id, hypothesis);
   }
   const lost = all.flatMap((each) =>
-    each.kind === "Tonicization" &&
-    !found.has(each.id) &&
-    each.status !== "Closed"
+    each.kind === "Tonicization" && !found.has(each.id) && isLive(each)
       ? [{ ...each, status: "Closed" as const }]
       : [],
   );

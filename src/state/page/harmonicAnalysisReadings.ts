@@ -10,12 +10,12 @@ import { type Reading, readingsAt } from "#state/harmonicAnalysis/reading.ts";
 import { heardUntil } from "#state/page/harmonicAnalysisTimeline.ts";
 
 /**
- * What the timeline brings out: every hypothesis considered, only the best-supported reading,
- * or the reading that takes up a given hypothesis which the best-supported one leaves out.
+ * What the timeline brings out: every hypothesis considered, only the most likely reading,
+ * or the reading that takes up a given hypothesis which the most likely one leaves out.
  */
 export type HeardAs =
   | { kind: "Everything" }
-  | { kind: "BestSupported" }
+  | { kind: "MostLikely" }
   | { kind: "Alternative"; rootId: string };
 
 export type Choice = Readonly<{
@@ -26,7 +26,7 @@ export type Choice = Readonly<{
   place: string | undefined;
 }>;
 
-/** The choices at the given event: everything, the best-supported reading, and each alternative to it. */
+/** The choices at the given event: everything, the most likely reading, and each alternative to it. */
 export function choices(
   analysis: Analysis,
   eventIndex: number,
@@ -39,7 +39,7 @@ export function choices(
   );
   return [
     plain({ kind: "Everything" }, shown),
-    plain({ kind: "BestSupported" }, shown),
+    plain({ kind: "MostLikely" }, shown),
     ...alternatives.map((root) => ({
       heardAs: { kind: "Alternative", rootId: root.hypothesis.id } as const,
       isChosen:
@@ -101,7 +101,7 @@ function readingHeard(
 ): Reading | undefined {
   if (heardAs.kind === "Everything") return undefined;
   const readings = readingsAt(analysis, eventIndex);
-  return heardAs.kind === "BestSupported"
+  return heardAs.kind === "MostLikely"
     ? readings[0]
     : readings.find(({ root }) => root?.hypothesis.id === heardAs.rootId);
 }

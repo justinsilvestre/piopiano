@@ -3,12 +3,14 @@
  * whether it ends a phrase, which its definition asks, cannot be told yet. A common-tone diminished seventh chord opens
  * once the triad it embellishes returns after it, the triad's root sounding as it begins.
  */
+
 import type {
   ChordHypothesis,
   EmbellishingChordHypothesis,
   Hypothesis,
   KeyHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   type Heard,
   soundingAt,
@@ -39,10 +41,10 @@ export function derivedChromaticChords(
 ): readonly EmbellishingChordHypothesis[] {
   const all = [...hypotheses.values()];
   const chords = all.flatMap((each) =>
-    each.kind === "Chord" && each.status !== "Closed" ? [each] : [],
+    each.kind === "Chord" && isLive(each) ? [each] : [],
   );
   const keys = all.flatMap((each) =>
-    each.kind === "Key" && each.status !== "Closed" && each.key.mode === "Minor"
+    each.kind === "Key" && isLive(each) && each.key.mode === "Minor"
       ? [each]
       : [],
   );
@@ -61,7 +63,7 @@ export function derivedChromaticChords(
     (each.pattern === picardyThird ||
       each.pattern === commonToneDiminishedSeventh) &&
     !found.has(each.id) &&
-    each.status !== "Closed"
+    isLive(each)
       ? [{ ...each, status: "Closed" as const }]
       : [],
   );

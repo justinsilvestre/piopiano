@@ -23,6 +23,8 @@ export type Analysis = Readonly<{
   hypotheses: readonly Hypothesis[];
 }>;
 
+export type Dependence = "All" | "Any" | "Suggested";
+
 /** A moment at which something new is heard, and what it changes. */
 export type MusicalEvent = Readonly<{
   /** When the event is heard, in whole notes from the start of the passage. */
@@ -30,7 +32,27 @@ export type MusicalEvent = Readonly<{
   /** What is heard, described without interpreting it. */
   heard: string;
   revisions: readonly Revision[];
+  /** How the readings of each ranked layer rank after the event, where the analysis ranks them. */
+  rankings?: Readonly<Partial<Record<Layer, Ranking>>>;
 }>;
+
+/** How the readings of one layer rank against each other: those on the best path through the music so far, and the others. */
+export type Ranking = Readonly<{
+  /** The readings on the best path, in order. */
+  best: readonly Segment[];
+  /** The readings off the best path, least far behind first. */
+  alternatives: readonly Alternative[];
+}>;
+
+/** A reading off the best path, with the best path through it and how far that path falls behind the best one. */
+export type Alternative = Readonly<{
+  id: string;
+  shortfall: number;
+  path: readonly Segment[];
+}>;
+
+/** A reading as a path takes it in: from one event up to another, which may come before the reading's own span ends, as when a key gives way to another. */
+export type Segment = Readonly<{ id: string; from: number; to: number }>;
 
 /**
  * The kinds of interpretation, from the role of a single note to the shape of a phrase.
@@ -63,6 +85,11 @@ export type Hypothesis = Readonly<{
   claim: string;
   /** The hypotheses this one takes for granted. */
   dependsOn?: readonly string[];
+  /**
+   * How the hypothesis needs those in `dependsOn`: every one of them (the default), any one of them,
+   * or none, where they only suggested it.
+   */
+  dependence?: Dependence;
   /** The hypotheses that cannot hold together with this one. The relation holds in both directions, whichever side lists it. */
   rivals?: readonly string[];
   /** A hypothesis whose span this one always has, such as the harmony whose function it names. */

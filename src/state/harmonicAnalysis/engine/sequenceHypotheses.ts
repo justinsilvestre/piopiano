@@ -3,11 +3,13 @@
  * catalog's types does, and it goes on as further chords keep to the pattern. The longest such run from each chord is found
  * by working back from the latest chords, so the work grows with the number of chord successions, not with the number of paths through them.
  */
+
 import type {
   ChordHypothesis,
   Hypothesis,
   SequenceHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { chordId } from "#state/harmonicAnalysis/patterns/chord.ts";
 import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
 import {
@@ -25,7 +27,7 @@ export function derivedSequences(
 ): readonly SequenceHypothesis[] {
   const all = [...hypotheses.values()];
   const chords = all.flatMap((each) =>
-    each.kind === "Chord" && each.status !== "Closed" ? [each] : [],
+    each.kind === "Chord" && isLive(each) ? [each] : [],
   );
   const startingAt = new Map<number, ChordHypothesis[]>();
   for (const chord of chords)
@@ -57,7 +59,7 @@ export function derivedSequences(
       }
   }
   const lost = all.flatMap((each) =>
-    each.kind === "Sequence" && !found.has(each.id) && each.status !== "Closed"
+    each.kind === "Sequence" && !found.has(each.id) && isLive(each)
       ? [{ ...each, status: "Closed" as const }]
       : [],
   );

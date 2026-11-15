@@ -10,6 +10,7 @@
  * so that I–V–I⁶ is heard as three chords as well as one tonic decorated by the notes of V.
  * This holds too where a span's end is moved back, once a decoration in it turns out to be none.
  */
+
 import { assumptions } from "#state/harmonicAnalysis/engine/assumptions.ts";
 import {
   boundedAt,
@@ -21,6 +22,7 @@ import {
   type ChordHypothesis,
   covers,
   type Hypothesis,
+  isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   type Heard,
@@ -157,7 +159,7 @@ function chordsFrom(
   const hasRivalSince = (instance: ChordHypothesis) =>
     chords.some(
       (other) =>
-        other.status !== "Closed" &&
+        isLive(other) &&
         other.start > instance.start &&
         chordId(other.chord) !== chordId(instance.chord),
     );

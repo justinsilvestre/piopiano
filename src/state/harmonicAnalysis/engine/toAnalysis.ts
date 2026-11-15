@@ -2,11 +2,14 @@
  * Turns the engine's snapshots into the analysis the screen shows. Each change the engine records at an event becomes a revision
  * that states the hypothesis's span and support, with the conditions of its pattern behind the change as evidence.
  */
+
 import type {
   Analysis,
   Condition,
   Hypothesis,
+  Layer,
   MusicalEvent,
+  Ranking,
   Revision,
   RevisionKind,
   Span,
@@ -15,10 +18,15 @@ import type {
   Change,
   ChangeKind,
 } from "#state/harmonicAnalysis/engine/changes.ts";
+import {
+  dependenceOf,
+  supportsOf,
+} from "#state/harmonicAnalysis/engine/dependence.ts";
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import {
   competitorsOf,
   type Hypothesis as EngineHypothesis,
+  isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
 import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
@@ -43,7 +51,7 @@ export function toAnalysis(
   const shownIds = new Set<string>();
   const events = snapshots.map((snapshot, index): MusicalEvent => {
     for (const change of snapshot.changes)
-      if (isOpening(change.kind) && isLive(snapshot, change.hypothesisId))
+      if (isOpening(change.kind) && isShown(snapshot, change.hypothesisId))
         shownIds.add(change.hypothesisId);
     return {
       onset: onsetOf(index),
@@ -54,6 +62,7 @@ export function toAnalysis(
           ? [revisionOf(change, hypothesis, onsetOf)]
           : [];
       }),
+      rankings: rankingsOf(snapshot, shownIds),
     };
   });
   return {
@@ -75,6 +84,7 @@ const KINDS = {
   Bounded: "Boundary",
   Resegmented: "Resegmentation",
   Closed: "Closure",
+  SetAside: "Closure",
 } satisfies Record<ChangeKind, RevisionKind>;
 
 function isOpening(kind: ChangeKind): boolean {
@@ -82,8 +92,9 @@ function isOpening(kind: ChangeKind): boolean {
 }
 
 /** Whether the hypothesis is still possible after the event. One that opens already ruled out is never shown. */
-function isLive(snapshot: Snapshot, id: string): boolean {
-  return snapshot.hypotheses.get(id)?.status !== "Closed";
+function isShown(snapshot: Snapshot, id: string): boolean {
+  const hypothesis = snapshot.hypotheses.get(id);
+  return hypothesis !== undefined && isLive(hypothesis);
 }
 
 function revisionOf(
@@ -99,7 +110,7 @@ function revisionOf(
     hypothesisId: hypothesis.id,
     kind: KINDS[change.kind],
     span,
-    support: hypothesis.status === "Closed" ? 0 : hypothesis.support,
+    support: !isLive(hypothesis) ? 0 : hypothesis.support,
     evidence: change.reasons.map(
       (reason): Condition => ({
         kind: "Condition",
@@ -119,7 +130,10 @@ function hypothesesOf(
   return [...shownIds].flatMap((id) => {
     const hypothesis = all.get(id);
     if (hypothesis === undefined) return [];
-    const dependsOn = hypothesis.restsOn.filter((each) => shownIds.has(each));
+    const dependsOn = supportsOf(all, hypothesis)
+      .map((each) => each.id)
+      .filter((each) => shownIds.has(each));
+    const dependence = dependenceOf(hypothesis);
     const rivals = rivalsOf(all, hypothesis).filter((each) =>
       shownIds.has(each),
     );
@@ -131,6 +145,7 @@ function hypothesesOf(
         claim: hypothesis.claim,
         pattern: hypothesis.pattern,
         ...(dependsOn.length > 0 ? { dependsOn } : {}),
+        ...(dependence === "All" ? {} : { dependence }),
         ...(rivals.length > 0 ? { rivals } : {}),
       },
     ];
@@ -193,4 +208,38 @@ function heardAt(observations: Observations, eventIndex: number): string {
       ? names[0]
       : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
   return `${listed} ${names.length === 1 ? "begins" : "begin"}.`;
+}
+
+const LAYERS_RANKED = {
+  Chord: "Harmony",
+  Key: "Key",
+  Phrase: "Phrase",
+} as const;
+
+/** The snapshot's rankings by layer, among the hypotheses shown. */
+function rankingsOf(
+  snapshot: Snapshot,
+  shownIds: ReadonlySet<string>,
+): Readonly<Partial<Record<Layer, Ranking>>> {
+  const isShown = (id: string) => shownIds.has(id);
+  return Object.fromEntries(
+    Object.entries(snapshot.rankings).flatMap(([kind, ranking]) =>
+      ranking === undefined
+        ? []
+        : [
+            [
+              LAYERS_RANKED[kind as keyof typeof LAYERS_RANKED],
+              {
+                best: ranking.best.filter((step) => isShown(step.id)),
+                alternatives: ranking.alternatives
+                  .filter((each) => isShown(each.id))
+                  .map((each) => ({
+                    ...each,
+                    path: each.path.filter((step) => isShown(step.id)),
+                  })),
+              },
+            ],
+          ],
+    ),
+  );
 }

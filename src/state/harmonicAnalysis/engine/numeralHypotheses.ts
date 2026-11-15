@@ -2,12 +2,14 @@
  * Roman numerals. A chord and a key whose spans overlap give a numeral wherever the chord has one in the key.
  * The numeral lasts as long as both, and follows its chord when the chord's span changes.
  */
+
 import type {
   ChordHypothesis,
   Hypothesis,
   KeyHypothesis,
   NumeralHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { functionName } from "#state/harmonicAnalysis/engine/readingWords.ts";
 import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import { wordsFor } from "#state/harmonicAnalysis/patterns/chord.ts";
@@ -34,8 +36,12 @@ export function derivedNumerals(
   hypotheses: ReadonlyMap<string, Hypothesis>,
 ): readonly NumeralHypothesis[] {
   const all = [...hypotheses.values()];
-  const chords = all.filter((each) => each.kind === "Chord");
-  const keys = all.filter((each) => each.kind === "Key");
+  const chords = all.flatMap((each) =>
+    each.kind === "Chord" && isLive(each) ? [each] : [],
+  );
+  const keys = all.flatMap((each) =>
+    each.kind === "Key" && isLive(each) ? [each] : [],
+  );
   const found = new Map<string, NumeralHypothesis>();
   for (const chord of chords)
     for (const key of keys) {
@@ -43,7 +49,7 @@ export function derivedNumerals(
       if (numeral !== undefined) found.set(numeral.id, numeral);
     }
   const lost = all.flatMap((each) =>
-    each.kind === "Numeral" && !found.has(each.id) && each.status !== "Closed"
+    each.kind === "Numeral" && !found.has(each.id) && isLive(each)
       ? [{ ...each, status: "Closed" as const }]
       : [],
   );
@@ -74,7 +80,7 @@ function numeralFor(
   key: KeyHypothesis,
 ): NumeralHypothesis | undefined {
   const overlaps = chord.end === undefined || chord.end > key.start;
-  if (chord.status === "Closed" || !overlaps) return undefined;
+  if (!isLive(chord) || !overlaps) return undefined;
   const numeral = numeralOf(chord.chord, key.key, chord.bassMember);
   if (numeral === undefined) return undefined;
   return {

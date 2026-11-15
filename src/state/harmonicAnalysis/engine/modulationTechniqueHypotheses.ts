@@ -4,6 +4,7 @@
  * carries the music from the start of the modulation to the cadence that confirms it. Each lasts as long as the modulation.
  * The pivot chord a modulation turns on is heard over that chord's span.
  */
+
 import { withLost } from "#state/harmonicAnalysis/engine/derived.ts";
 import type {
   ChordHypothesis,
@@ -11,6 +12,7 @@ import type {
   ModulationHypothesis,
   SuccessionHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   type Heard,
   soundingAt,
@@ -35,10 +37,10 @@ export function derivedModulationTechniques(
 ): readonly SuccessionHypothesis[] {
   const all = [...hypotheses.values()];
   const modulations = all.flatMap((each) =>
-    each.kind === "Modulation" && each.status !== "Closed" ? [each] : [],
+    each.kind === "Modulation" && isLive(each) ? [each] : [],
   );
   const sequences = all.flatMap((each) =>
-    each.kind === "Sequence" && each.status !== "Closed" ? [each] : [],
+    each.kind === "Sequence" && isLive(each) ? [each] : [],
   );
   const found = new Map<string, SuccessionHypothesis>();
   for (const each of modulations) {

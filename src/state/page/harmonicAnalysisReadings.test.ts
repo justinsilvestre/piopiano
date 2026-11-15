@@ -11,12 +11,12 @@ const lastEvent = analysis.events.length - 1;
 const stayingInC: HeardAs = { kind: "Alternative", rootId: "key-C-on" };
 
 describe("choices", () => {
-  it("offers everything and the best-supported reading before any alternative", () => {
+  it("offers everything and the most likely reading before any alternative", () => {
     expect(
       choices(analysis, lastEvent, { kind: "Everything" })
         .slice(0, 2)
         .map((choice) => choice.heardAs.kind),
-    ).toEqual(["Everything", "BestSupported"]);
+    ).toEqual(["Everything", "MostLikely"]);
   });
 
   it("says in which measures an alternative's root lies", () => {
@@ -49,7 +49,7 @@ describe("choiceGroups", () => {
   it("puts the choices for every row first", () => {
     expect(groups.general.map((choice) => choice.heardAs.kind)).toEqual([
       "Everything",
-      "BestSupported",
+      "MostLikely",
     ]);
   });
 

@@ -167,7 +167,7 @@ describe("phrase layouts heard by the engine", () => {
   });
 
   it("hears a cadence's goal beginning as the phrase began as a phrase overlap", () => {
-    const events = chords(I, ii6, V, I, ii6, V7, I, I);
+    const events = chords(I, ii6, vi, IV, ii, V7, I, ii6, vi, IV, ii, V7, I, I);
     expect(labelsOf(events, "Phrase")).toContain("Phrase overlap");
   });
 });

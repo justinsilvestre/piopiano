@@ -4,12 +4,14 @@
  * It closes once a chord of any other function follows. Only chords where one ends and the next begins are chained,
  * so there are no more chains than there are such successions of spans.
  */
+
 import type {
   Hypothesis,
   NumeralHypothesis,
   ProgressionHypothesis,
   Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import type { HarmonicFunction } from "#state/harmonicAnalysis/patterns/harmonicFunction.ts";
 import {
   type Key,
@@ -40,7 +42,7 @@ export function derivedProgressions(
 ): readonly ProgressionHypothesis[] {
   const numerals = [...hypotheses.values()].flatMap((each) =>
     each.kind === "Numeral" &&
-    each.status !== "Closed" &&
+    isLive(each) &&
     each.harmonicFunction !== undefined
       ? [each]
       : [],

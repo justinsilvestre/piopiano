@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
+import { rankedReadingsAt } from "#state/harmonicAnalysis/rankedReadings.ts";
+
+const analysis = engineClementiSonatina();
+const mostLikely = (eventIndex: number) =>
+  rankedReadingsAt(analysis, eventIndex)?.[0]?.memberIds ?? new Set();
+
+/** Event 18 is the downbeat of measure 4, event 35 the F♯ of measure 6, and event 41 the third beat of measure 7. */
+describe("rankedReadingsAt on the opening of Clementi's Sonatina", () => {
+  it("takes the chords of the best path into the most likely reading", () => {
+    expect(mostLikely(20).has("chord:18:G")).toBe(true);
+  });
+
+  it("leaves out chords off the best path", () => {
+    expect(mostLikely(20).has("chord:0:C")).toBe(false);
+  });
+
+  it("takes a numeral whose chord and key are on the best paths where it lies", () => {
+    expect(mostLikely(52).has("numeral:chord:41:G:G")).toBe(true);
+  });
+
+  it("leaves out a numeral in a key the best path has already left", () => {
+    expect(mostLikely(52).has("numeral:chord:41:G:C")).toBe(false);
+  });
+
+  it("takes a passing tone that rests on a chord of the best path", () => {
+    expect(mostLikely(20).has("melody:15:Passing")).toBe(true);
+  });
+
+  it("lists the alternatives least far behind first", () => {
+    const shortfalls = (
+      analysis.events[52]?.rankings?.Harmony?.alternatives ?? []
+    ).map((each) => each.shortfall);
+    expect(shortfalls).toEqual([...shortfalls].sort((a, b) => a - b));
+  });
+
+  it("gives nothing for an analysis without rankings", () => {
+    expect(
+      rankedReadingsAt(
+        { ...analysis, events: [{ onset: 0, heard: "", revisions: [] }] },
+        0,
+      ),
+    ).toBeUndefined();
+  });
+});

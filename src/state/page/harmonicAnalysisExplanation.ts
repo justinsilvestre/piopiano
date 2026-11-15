@@ -72,5 +72,5 @@ export function wordingOf(
 
 const readingsHelp = {
   name: "Ways of hearing the passage",
-  text: "The same notes can often be heard more than one way. A phrase might be in C major, or it might already have moved to G major. These buttons choose which readings to highlight under the score, and the others fade. “Every reading” highlights everything the analysis has considered so far. “The best supported” highlights only the reading with the most support wherever two compete. When a less likely reading is still in the running, it gets a button of its own. That button shows the best-supported readings with that one swapped in, along with any readings that only make sense alongside it.",
+  text: "The same notes can often be heard more than one way. A phrase might be in C major, or it might already have moved to G major. These buttons choose which readings to highlight under the score, and the others fade. “Every reading” highlights everything the analysis has considered so far. “The most likely” highlights the one way of hearing the passage that accounts for its notes best. When a less likely reading is still in the running, it gets a button of its own, the closest runners-up first. That button shows the most likely way of hearing the passage with that reading swapped in, along with any readings that only make sense alongside it.",
 };
