@@ -73,6 +73,7 @@ export function toAnalysis(
     measureLength: first?.measureLength ?? 1,
     beatLength: beatLengthOf(first?.timeSignature ?? { beats: 4, beatType: 4 }),
     length,
+    keySignatureFifths: first?.keySignature.fifths ?? 0,
     events,
     hypotheses: hypothesesOf(observations, snapshots.at(-1), shownIds),
     notes: notesOf(observations),

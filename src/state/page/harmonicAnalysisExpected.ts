@@ -1,17 +1,23 @@
 /** What the way of hearing the passage that is followed leads a listener to expect just past the cursor, for the score and the chords row to show. */
-import type { Analysis, Projection } from "#state/harmonicAnalysis/analysis.ts";
+import type {
+  Analysis,
+  AnalysisNote,
+  Projection,
+} from "#state/harmonicAnalysis/analysis.ts";
 import { heardUntil } from "#state/harmonicAnalysis/belief.ts";
 import { analysisOf, type Model } from "#state/page/harmonicAnalysis.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
+import { writtenAccidental } from "#state/score/writtenAccidental.ts";
 
 /**
  * A note head to draw faintly past the cursor: the note that raises the expectation, by the event it begins at and its key,
- * how many letter names above or below it the expected note is written, and the event to draw it at.
+ * how many letter names above or below it the expected note is written, the accidental it needs, if any, and the event to draw it at.
  */
 export type Ghost = Readonly<{
   index: number;
   midi: number;
   letterSteps: number;
+  accidental: string | undefined;
   atIndex: number;
 }>;
 
@@ -71,10 +77,27 @@ export function expectedAt(
           index: note.eventIndex,
           midi: note.midi,
           letterSteps: projection.letterSteps,
+          accidental: writtenAccidental(
+            projection,
+            analysis.keySignatureFifths ?? 0,
+            earlierInMeasure(analysis, start),
+          ),
           atIndex: eventIndex + 1,
         });
     }
   return { ghosts: [...ghosts.values()], chords: [...chords.values()] };
+}
+
+/** The notes of the measure the time falls in that begin before it. */
+function earlierInMeasure(
+  analysis: Analysis,
+  time: number,
+): readonly AnalysisNote[] {
+  const measureStart =
+    Math.floor(time / analysis.measureLength) * analysis.measureLength;
+  return (analysis.notes ?? []).filter(
+    (note) => note.onset >= measureStart && note.onset < time,
+  );
 }
 
 function isPendingAt(projection: Projection, eventIndex: number): boolean {

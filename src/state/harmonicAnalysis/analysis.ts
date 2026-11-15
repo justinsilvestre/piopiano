@@ -19,6 +19,8 @@ export type Analysis = Readonly<{
   beatLength: number;
   /** The length of the passage, in whole notes. */
   length: number;
+  /** The passage's key signature, as its number of sharps, or minus its number of flats, where the analysis was worked out from the notes. */
+  keySignatureFifths?: number;
   /** The events in the order they are heard. Event `n` is step `n` of the score. */
   events: readonly MusicalEvent[];
   hypotheses: readonly Hypothesis[];
@@ -129,7 +131,9 @@ export type Projection =
       kind: "Note";
       /** The note that raises the expectation. */
       noteId: number;
+      /** The note expected. */
       midi: number;
+      spelling: Spelling;
       letterSteps: number;
       from: number;
       until: number | undefined;

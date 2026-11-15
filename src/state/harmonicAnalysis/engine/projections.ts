@@ -12,7 +12,10 @@ import type {
   Observations,
   ObservedNote,
 } from "#state/harmonicAnalysis/observations/observations.ts";
-import { modulo } from "#state/harmonicAnalysis/observations/pitch.ts";
+import {
+  modulo,
+  transposed,
+} from "#state/harmonicAnalysis/observations/pitch.ts";
 import {
   memberIndexOf,
   symbolOf,
@@ -114,6 +117,7 @@ function noteProjection(
     kind: "Note",
     noteId: note.id,
     midi,
+    spelling: transposed(note.spelling, letterSteps, midi - note.midi),
     letterSteps,
     from: note.eventIndex,
     until:
