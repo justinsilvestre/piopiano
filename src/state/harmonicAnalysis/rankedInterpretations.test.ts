@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
-import { rankedReadingsAt } from "#state/harmonicAnalysis/rankedReadings.ts";
+import { rankedInterpretationsAt } from "#state/harmonicAnalysis/rankedInterpretations.ts";
 
 const analysis = engineClementiSonatina();
 const mostLikely = (eventIndex: number) =>
-  rankedReadingsAt(analysis, eventIndex)?.[0]?.memberIds ?? new Set();
+  rankedInterpretationsAt(analysis, eventIndex)?.[0]?.memberIds ?? new Set();
 
 /** Event 18 is the downbeat of measure 4, event 35 the F♯ of measure 6, and event 41 the third beat of measure 7. */
-describe("rankedReadingsAt on the opening of Clementi's Sonatina", () => {
-  it("takes the chords of the best path into the most likely reading", () => {
+describe("rankedInterpretationsAt on the opening of Clementi's Sonatina", () => {
+  it("takes the chords of the best path into the most likely interpretation", () => {
     expect(mostLikely(20).has("chord:18:G")).toBe(true);
   });
 
@@ -37,7 +37,7 @@ describe("rankedReadingsAt on the opening of Clementi's Sonatina", () => {
 
   it("gives nothing for an analysis without rankings", () => {
     expect(
-      rankedReadingsAt(
+      rankedInterpretationsAt(
         { ...analysis, events: [{ onset: 0, heard: "", revisions: [] }] },
         0,
       ),

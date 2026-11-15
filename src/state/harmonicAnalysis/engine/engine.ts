@@ -2,7 +2,7 @@
  * The analysis engine. At each event it brings every hypothesis up to date with the notes just heard,
  * opens the hypotheses that the notes and the hypotheses just opened or changed point to,
  * and records what changed. Hypotheses that end or close are kept, as statements about the music before.
- * Chord and key readings that rivals account for much better are set aside before anything is built on them.
+ * Chord and key hypotheses that rivals account for much better are set aside before anything is built on them.
  */
 
 import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
@@ -14,7 +14,7 @@ import {
 } from "#state/harmonicAnalysis/engine/changes.ts";
 import { judgeEvent } from "#state/harmonicAnalysis/engine/chordJudge.ts";
 import {
-  boundedReadings,
+  boundedRivals,
   openedChords,
 } from "#state/harmonicAnalysis/engine/chordOpening.ts";
 import { derivedChromaticChords } from "#state/harmonicAnalysis/engine/chromaticChordHypotheses.ts";
@@ -64,7 +64,7 @@ export type Snapshot = Readonly<{
   heard: Heard;
   hypotheses: ReadonlyMap<string, Hypothesis>;
   changes: readonly Change[];
-  /** How the readings of each ranked layer rank after the event. */
+  /** How the hypotheses of each ranked layer rank after the event. */
   rankings: Rankings;
 }>;
 
@@ -92,7 +92,7 @@ export function revised(
 }> {
   const found = new Map(before);
   const rankings: Partial<Record<RankedKind, Ranking>> = {};
-  // A reading outranked stays set aside, even where the readings it was built from would give it again.
+  // A hypothesis outranked stays set aside, even where the hypotheses it was built from would give it again.
   // One set aside only with what it rested on comes back wherever its layer finds it again.
   const add = (hypotheses: Iterable<Hypothesis>) => {
     for (const hypothesis of hypotheses) {
@@ -125,7 +125,7 @@ export function revised(
     found.set(hypothesis.id, hypothesis);
     tolerate(hypothesis.id, [...tolerated]);
   }
-  const bounded = boundedReadings(
+  const bounded = boundedRivals(
     heard,
     found,
     chords.map((each) => each.hypothesis),

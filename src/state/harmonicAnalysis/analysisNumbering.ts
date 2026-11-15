@@ -1,6 +1,6 @@
 /**
  * The analysis's hypotheses numbered in order, with each one's rivals and the hypotheses it depends on as numbers,
- * so that work over many hypotheses at once, such as finding readings, can use arrays rather than sets of ids.
+ * so that work over many hypotheses at once, such as finding interpretations, can use arrays rather than sets of ids.
  * It is worked out once for each analysis.
  */
 import { type Analysis, rivalIdsOf } from "#state/harmonicAnalysis/analysis.ts";

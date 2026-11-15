@@ -76,7 +76,7 @@ function statusAfterLoss(
 
 /**
  * The hypotheses the given one rests on. An embellishing tone also rests on its chords read with other endings,
- * since a reading with another ending still holds its note as a decoration.
+ * since a hypothesis with another ending still holds its note as a decoration.
  */
 export function supportsOf(
   hypotheses: ReadonlyMap<string, Hypothesis>,

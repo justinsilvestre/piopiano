@@ -1,9 +1,9 @@
 /**
- * What each chord, key, and phrase reading costs a path through the music. Chords and keys follow the preference rules of Temperley's
+ * What each chord, key, and phrase hypothesis costs a path through the music. Chords and keys follow the preference rules of Temperley's
  * The Cognition of Basic Musical Structures (2001): chapter 6 for harmony and chapter 7 for key.
  * Phrases follow two general rules of the catalog's sources: phrases are typically four or eight measures long (Burstein & Straus, p. 488),
  * and the goal of a cadence usually falls on a stronger beat than the chord before it (Kostka, Payne & Almén, p. 149).
- * The numbers are a measure for comparing rival readings, never shown to the user.
+ * The numbers are a measure for comparing rival hypotheses, never shown to the user.
  */
 import { struckAt } from "#state/harmonicAnalysis/engine/chordJudge.ts";
 import type {
@@ -51,7 +51,7 @@ const SEVENTH = 3;
 const DECORATION = 1;
 
 /**
- * A tendency tone that does not go where it tends to costs the reading that gives it the tendency this much.
+ * A tendency tone that does not go where it tends to costs the hypothesis that gives it the tendency this much.
  * A chord's seventh almost always falls (Kostka, Payne & Almén, p. 237), so a seventh that does not suggests that the note was no seventh.
  * The leading tone's tendency is strong too (p. 67), but inner voices often leave it.
  */
@@ -65,7 +65,7 @@ const UNMET_SEVENTH = 3;
 const CONFIRMED_DECORATION = 0.5;
 const UNMET_LEADING_TONE = 1;
 
-/** A note no chord reading accounts for costs more than any decoration. */
+/** A note no chord hypothesis accounts for costs more than any decoration. */
 const UNEXPLAINED_NOTE = DECORATION + STRONGEST + 1;
 
 /** The shortest a note counts for, in beats, so that a note just struck has a say before its length is known. */
@@ -95,7 +95,7 @@ const PROFILES = {
   Minor: [5, 2, 3.5, 4.5, 2, 4, 2, 4.5, 3.5, 2, 1.5, 4],
 } as const;
 
-/** A chord reading as a path takes it in. */
+/** A chord hypothesis as a path takes it in. */
 export function chordStage(
   heard: Heard,
   chord: ChordHypothesis,
@@ -148,7 +148,7 @@ export function keylessCostAt(heard: Heard, event: number): number {
   return sumOver(struckAt(heard, event), (note) => 5 * beatsOf(heard, note));
 }
 
-/** A key reading as a path takes it in. The keys of the opening cost nothing to take up. */
+/** A key hypothesis as a path takes it in. The keys of the opening cost nothing to take up. */
 export function keyStage(heard: Heard, key: KeyHypothesis): Stage {
   return {
     id: key.id,
@@ -215,7 +215,7 @@ function weightAt(heard: Heard, event: number): number {
   return heard.events[event]?.metricWeight ?? STRONGEST;
 }
 
-/** A phrase reading as a path takes it in. Everything it costs, it costs as it begins. */
+/** A phrase hypothesis as a path takes it in. Everything it costs, it costs as it begins. */
 export function phraseStage(heard: Heard, phrase: PhraseHypothesis): Stage {
   const measures = measuresOf(heard, phrase);
   const fromTypical = Math.min(

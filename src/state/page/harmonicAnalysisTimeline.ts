@@ -1,5 +1,5 @@
 /**
- * What the analysis page draws beneath the score: one lane for each layer of interpretation,
+ * What the analysis page draws beneath the score: one lane for each layer of hypotheses,
  * holding a bar for every hypothesis proposed so far, placed under the music it is about.
  */
 import {
@@ -45,13 +45,13 @@ export type Bar = Readonly<{
 /**
  * How a bar relates to the chosen hypothesis: `Supporting` if one depends on the other, `Rival` if they cannot both hold,
  * and `Aside` if they have nothing to do with each other. With no hypothesis chosen, a bar is `Aside` if it is left out of
- * the reading being shown, and `Plain` otherwise.
+ * the interpretation being shown, and `Plain` otherwise.
  */
 export type Emphasis = "Plain" | "Chosen" | "Supporting" | "Rival" | "Aside";
 
 /**
  * The lanes after the given event. With a hypothesis chosen, every bar says how it relates to that one.
- * Otherwise, given the members of a reading of the whole passage, the bars outside the reading are set aside.
+ * Otherwise, given the members of an interpretation of the whole passage, the bars outside the interpretation are set aside.
  */
 export function lanes(
   analysis: Analysis,

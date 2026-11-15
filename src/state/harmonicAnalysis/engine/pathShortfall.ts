@@ -1,21 +1,21 @@
 /**
- * Ranks rival readings of one layer as paths through the music heard so far.
- * A path gives every event exactly one reading or none: it follows a reading through its span and passes to another
- * only where one begins, so that the readings it takes in follow one another as chords or keys do.
- * Each reading is then measured by the best path that takes it in, against the best path of all.
+ * Ranks rival hypotheses of one layer as paths through the music heard so far.
+ * A path gives every event exactly one hypothesis or none: it follows a hypothesis through its span and passes to another
+ * only where one begins, so that the hypotheses it takes in follow one another as chords or keys do.
+ * Each hypothesis is then measured by the best path that takes it in, against the best path of all.
  */
 
-/** A reading as a path can take it in. */
+/** A hypothesis as a path can take it in. */
 export type Stage = Readonly<{
   id: string;
   start: number;
-  /** The event the next reading begins at, or none while the reading may still continue. */
+  /** The event the next hypothesis begins at, or none while the hypothesis may still continue. */
   end: number | undefined;
-  /** Whether a path may leave the reading at any event, as for a key, rather than only where its span ends. */
+  /** Whether a path may leave the hypothesis at any event, as for a key, rather than only where its span ends. */
   isLeftAnywhere: boolean;
-  /** What the reading costs the path at an event of its span. */
+  /** What the hypothesis costs the path at an event of its span. */
   costAt: (event: number) => number;
-  /** What a path pays to take the reading up at its first event. */
+  /** What a path pays to take the hypothesis up at its first event. */
   entryCost: number;
 }>;
 
@@ -45,8 +45,8 @@ export function pathTables(
 }
 
 /**
- * For each reading, how much more the best path through it costs than the best path of all, up to the latest event.
- * `gapCostAt` is what an event costs a path that gives it no reading.
+ * For each hypothesis, how much more the best path through it costs than the best path of all, up to the latest event.
+ * `gapCostAt` is what an event costs a path that gives it no hypothesis.
  */
 export function pathShortfalls(
   stages: readonly Stage[],
@@ -56,7 +56,7 @@ export function pathShortfalls(
   return shortfallsOf(pathTables(stages, latest, gapCostAt));
 }
 
-/** For each reading in the tables, how much more the best path through it costs than the best path of all. */
+/** For each hypothesis in the tables, how much more the best path through it costs than the best path of all. */
 export function shortfallsOf(tables: PathTables): ReadonlyMap<string, number> {
   const { stages, latest } = tables;
   const best = Math.min(...(tables.forward[latest] ?? [Infinity]));
@@ -68,7 +68,7 @@ export function shortfallsOf(tables: PathTables): ReadonlyMap<string, number> {
   );
 }
 
-/** The event at which the best path through the reading costs least to reach and go on from, and that cost. */
+/** The event at which the best path through the hypothesis costs least to reach and go on from, and that cost. */
 export function bestMeetingOf(
   { stages, latest, forward, backward }: PathTables,
   index: number,
@@ -154,7 +154,7 @@ export function isActive(stage: Stage, event: number): boolean {
   return stage.start <= event && (stage.end === undefined || event < stage.end);
 }
 
-/** Whether a path in the reading at the event before may pass to another at this event. */
+/** Whether a path through the hypothesis at the event before may pass to another at this event. */
 export function isLeftAt(stage: Stage, event: number): boolean {
   return (
     stage.end === event ||

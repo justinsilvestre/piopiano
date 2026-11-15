@@ -1,6 +1,6 @@
 /**
  * A harmonic analysis of a passage as it unfolds: what is heard at each musical event,
- * and how each event revises the interpretations of everything heard so far.
+ * and how each event revises the hypotheses about everything heard so far.
  * What was believed after any event is worked out from the revisions up to it, in `belief.ts`.
  */
 import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
@@ -32,30 +32,30 @@ export type MusicalEvent = Readonly<{
   /** What is heard, described without interpreting it. */
   heard: string;
   revisions: readonly Revision[];
-  /** How the readings of each ranked layer rank after the event, where the analysis ranks them. */
+  /** How the hypotheses of each ranked layer rank after the event, where the analysis ranks them. */
   rankings?: Readonly<Partial<Record<Layer, Ranking>>>;
 }>;
 
-/** How the readings of one layer rank against each other: those on the best path through the music so far, and the others. */
+/** How the hypotheses of one layer rank against each other: those on the best path through the music so far, and the others. */
 export type Ranking = Readonly<{
-  /** The readings on the best path, in order. */
+  /** The hypotheses on the best path, in order. */
   best: readonly Segment[];
-  /** The readings off the best path, least far behind first. */
+  /** The hypotheses off the best path, least far behind first. */
   alternatives: readonly Alternative[];
 }>;
 
-/** A reading off the best path, with the best path through it and how far that path falls behind the best one. */
+/** A hypothesis off the best path, with the best path through it and how far that path falls behind the best one. */
 export type Alternative = Readonly<{
   id: string;
   shortfall: number;
   path: readonly Segment[];
 }>;
 
-/** A reading as a path takes it in: from one event up to another, which may come before the reading's own span ends, as when a key gives way to another. */
+/** A hypothesis as a path takes it in: from one event up to another, which may come before the hypothesis's own span ends, as when a key gives way to another. */
 export type Segment = Readonly<{ id: string; from: number; to: number }>;
 
 /**
- * The kinds of interpretation, from the role of a single note to the shape of a phrase.
+ * The kinds of hypothesis, from the role of a single note to the shape of a phrase.
  * `Function` is a harmony's role in a key, written as a Roman numeral.
  */
 export type Layer =
@@ -81,7 +81,7 @@ export type Hypothesis = Readonly<{
   layer: Layer;
   /** A few characters to show on the timeline, such as a chord symbol or a Roman numeral. */
   label: string;
-  /** The interpretation as a full sentence. */
+  /** The hypothesis as a full sentence. */
   claim: string;
   /** The hypotheses this one takes for granted. */
   dependsOn?: readonly string[];

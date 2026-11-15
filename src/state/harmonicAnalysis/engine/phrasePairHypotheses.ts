@@ -62,7 +62,7 @@ const OWN_PATTERNS: readonly Pattern[] = [
   contrastingPeriod,
 ];
 
-/** How specific each reading of a pair is, so that the most specific reading its cadences allow is kept. */
+/** How specific each pattern a pair may be heard as is, so that the most specific pattern its cadences allow is kept. */
 const SPECIFICITY = [period, phrasePairNotPeriod, phrasePair];
 
 export function derivedPhrasePairs(
@@ -144,17 +144,17 @@ export function cadencesOf(
   });
 }
 
-type Reading = Readonly<{
+type PairPattern = Readonly<{
   pattern: Pattern;
   cadences: readonly CadenceHypothesis[];
 }>;
 
-function readingOf(
+function pairPatternOf(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   isJoined: (first: CadenceHypothesis, second: CadenceHypothesis) => boolean,
   [first, second]: readonly [PhraseHypothesis, PhraseHypothesis],
-): Reading {
-  const readings = cadencesOf(hypotheses, first).flatMap((one) =>
+): PairPattern {
+  const matches = cadencesOf(hypotheses, first).flatMap((one) =>
     cadencesOf(hypotheses, second).flatMap((other) =>
       isJoined(one, other)
         ? [
@@ -167,8 +167,8 @@ function readingOf(
     ),
   );
   for (const pattern of SPECIFICITY) {
-    const reading = readings.find((each) => each.pattern === pattern);
-    if (reading !== undefined) return reading;
+    const match = matches.find((each) => each.pattern === pattern);
+    if (match !== undefined) return match;
   }
   return { pattern: phrasePair, cadences: [] };
 }
@@ -179,9 +179,9 @@ function pairHypotheses(
   isJoined: (first: CadenceHypothesis, second: CadenceHypothesis) => boolean,
   phrases: readonly [PhraseHypothesis, PhraseHypothesis],
 ): readonly PhraseHypothesis[] {
-  const reading = readingOf(hypotheses, isJoined, phrases);
-  const pair = pairOf(reading, phrases);
-  if (reading.pattern !== period) return [pair];
+  const pairPattern = pairPatternOf(hypotheses, isJoined, phrases);
+  const pair = pairOf(pairPattern, phrases);
+  if (pairPattern.pattern !== period) return [pair];
   const [first, second] = phrases;
   const kind = periodKindOf(heard, hypotheses, phrases);
   return [
@@ -207,22 +207,26 @@ const NAMES = new Map(
 );
 
 function pairOf(
-  reading: Reading,
+  pairPattern: PairPattern,
   [first, second]: readonly [PhraseHypothesis, PhraseHypothesis],
 ): PhraseHypothesis {
-  const [one, other] = reading.cadences;
+  const [one, other] = pairPattern.cadences;
   return {
     kind: "Phrase",
     id: `phrase-pair:${first.id}>${second.id}`,
     layer: "Phrase",
-    label: reading.pattern.name,
-    claim: `Two phrases heard as a ${NAMES.get(reading.pattern) ?? "phrase pair"}.`,
-    pattern: reading.pattern,
+    label: pairPattern.pattern.name,
+    claim: `Two phrases heard as a ${NAMES.get(pairPattern.pattern) ?? "phrase pair"}.`,
+    pattern: pairPattern.pattern,
     start: first.start,
     end: second.end,
     status: second.status,
     support: one === undefined ? 1 / 2 : 1,
-    restsOn: [first.id, second.id, ...reading.cadences.map((each) => each.id)],
+    restsOn: [
+      first.id,
+      second.id,
+      ...pairPattern.cadences.map((each) => each.id),
+    ],
     reasons: [
       { condition: phrasePairConditions.follows, isMet: true, noteIds: [] },
       {
@@ -234,7 +238,7 @@ function pairOf(
         noteIds: [],
       },
     ],
-    cadenceIds: reading.cadences.map((each) => each.id),
+    cadenceIds: pairPattern.cadences.map((each) => each.id),
     goal: second.goal,
   };
 }

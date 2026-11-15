@@ -125,7 +125,7 @@ export function judgeEvent(
   };
 }
 
-/** The chord read as ending at the given event, with what it heard before then: the rival of a reading that goes on. */
+/** The chord read as ending at the given event, with what it heard before then: the rival of a hypothesis that goes on. */
 export function boundedAt(
   heard: Heard,
   hypothesis: ChordHypothesis,

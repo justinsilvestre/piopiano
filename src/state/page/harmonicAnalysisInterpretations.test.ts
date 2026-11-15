@@ -5,13 +5,13 @@ import {
   choices,
   type HeardAs,
   membersHeard,
-} from "#state/page/harmonicAnalysisReadings.ts";
+} from "#state/page/harmonicAnalysisInterpretations.ts";
 
 const lastEvent = analysis.events.length - 1;
 const stayingInC: HeardAs = { kind: "Alternative", rootId: "key-C-on" };
 
 describe("choices", () => {
-  it("offers everything and the most likely reading before any alternative", () => {
+  it("offers everything and the most likely interpretation before any alternative", () => {
     expect(
       choices(analysis, lastEvent, { kind: "Everything" })
         .slice(0, 2)
@@ -53,7 +53,7 @@ describe("choiceGroups", () => {
     ]);
   });
 
-  it("gathers each alternative in the row of the reading that sets it apart", () => {
+  it("gathers each alternative in the row of the hypothesis that sets it apart", () => {
     expect(
       groups.rows.every(({ layer, choices }) =>
         choices.every((choice) => choice.root?.hypothesis.layer === layer),

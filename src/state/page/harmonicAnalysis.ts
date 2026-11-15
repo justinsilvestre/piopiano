@@ -15,7 +15,7 @@ import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import { measureOf } from "#state/harmonicAnalysis/position.ts";
 import type { Explanation } from "#state/page/harmonicAnalysisExplanation.ts";
-import type { HeardAs } from "#state/page/harmonicAnalysisReadings.ts";
+import type { HeardAs } from "#state/page/harmonicAnalysisInterpretations.ts";
 import { notesStruckAt } from "#state/page/harmonicAnalysisSound.ts";
 import type { ScheduledNote } from "#state/score/schedule.ts";
 import type { SoundOutput } from "#state/settings.ts";
@@ -92,7 +92,7 @@ export function update(
             ? undefined
             : action.hypothesisId,
       });
-    case ActionType.HARMONIC_ANALYSIS_READING_CHOSEN:
+    case ActionType.HARMONIC_ANALYSIS_INTERPRETATION_CHOSEN:
       return updated({
         ...model,
         heardAs: action.heardAs,

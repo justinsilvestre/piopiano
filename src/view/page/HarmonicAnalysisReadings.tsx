@@ -4,14 +4,14 @@ import { analysisOf, type Model } from "#state/page/harmonicAnalysis.ts";
 import {
   type Choice,
   choiceGroups,
-} from "#state/page/harmonicAnalysisReadings.ts";
+} from "#state/page/harmonicAnalysisInterpretations.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { ExplainButton } from "#view/page/HarmonicAnalysisTerms.tsx";
 import { SupportMeter } from "#view/ui/SupportMeter.tsx";
 
 /**
- * The choice of what the timeline brings out: every reading considered so far, only those of the most likely way of hearing the passage,
- * or those of another way of hearing it, named after the reading that sets it apart and gathered by the row that reading lies in,
+ * The choice of what the timeline brings out: every hypothesis considered so far, only those of the most likely interpretation,
+ * or those of another interpretation, named after the hypothesis that sets it apart and gathered by the row that hypothesis lies in,
  * followed by a button that explains the choice.
  */
 export function HarmonicAnalysisReadings({ model }: { model: Model }) {
@@ -64,7 +64,7 @@ function ChoiceButton({ choice }: { choice: Choice }) {
       title={choice.root?.hypothesis.claim}
       aria-pressed={choice.isChosen}
       onClick={() =>
-        dispatch(actions.harmonicAnalysisReadingChosen(choice.heardAs))
+        dispatch(actions.harmonicAnalysisInterpretationChosen(choice.heardAs))
       }
     >
       <ChoiceName choice={choice} />

@@ -88,7 +88,7 @@ function ChangeItem({
   );
 }
 
-/** One revision on a line: its kind, the reading and where it lies, and its support before and after. Choosing it chooses the reading. */
+/** One revision on a line: its kind, the hypothesis and where it lies, and its support before and after. Choosing it chooses the hypothesis. */
 function ChangeHead({
   line,
   chosenId,

@@ -154,7 +154,7 @@ describe("harmonicAnalysis update of the explanation", () => {
 
   it("closes the explanation when another way of hearing is chosen", () => {
     const [model] = update(
-      actions.harmonicAnalysisReadingChosen({ kind: "Everything" }),
+      actions.harmonicAnalysisInterpretationChosen({ kind: "Everything" }),
       explaining,
     );
     expect(model.explanation).toBeUndefined();

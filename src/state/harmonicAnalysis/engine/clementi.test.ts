@@ -136,7 +136,7 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
     });
   });
 
-  describe("setting aside readings that rivals account for much better", () => {
+  describe("setting aside hypotheses that rivals account for much better", () => {
     it("sets aside A minor once the C-major chord returns in measure 2", () => {
       expect(changedAt(2, 1, "key:0:Am")).toEqual(["SetAside"]);
     });

@@ -1,8 +1,8 @@
 /**
- * Readings of the whole passage worked out from the analysis's rankings, where it has them.
- * A reading takes the best path in each ranked layer, or for an alternative the best path through its root in the root's layer,
+ * Interpretations of the whole passage worked out from the analysis's rankings, where it has them.
+ * An interpretation takes the best path in each ranked layer, or for an alternative the best path through its root in the root's layer,
  * and then every other hypothesis whose dependence those meet: all of what it rests on, any one of it, or none where it was only suggested.
- * What a hypothesis rests on must hold where the hypothesis does: a numeral needs its key there, not only somewhere in the reading.
+ * What a hypothesis rests on must hold where the hypothesis does: a numeral needs its key there, not only somewhere in the interpretation.
  */
 import {
   type Analysis,
@@ -17,16 +17,16 @@ import {
   beliefsAt,
   SET_ASIDE_BELOW,
 } from "#state/harmonicAnalysis/belief.ts";
-import type { Reading } from "#state/harmonicAnalysis/reading.ts";
+import type { Interpretation } from "#state/harmonicAnalysis/interpretation.ts";
 
-/** The members of a reading being built, each with the stretch of the passage it holds for. */
+/** The members of an interpretation being built, each with the stretch of the passage it holds for. */
 type Members = Map<string, Span>;
 
-/** The readings after the event, the best first and then each alternative, least far behind first; undefined without rankings. */
-export function rankedReadingsAt(
+/** The interpretations after the event, the best first and then each alternative, least far behind first; undefined without rankings. */
+export function rankedInterpretationsAt(
   analysis: Analysis,
   eventIndex: number,
-): readonly Reading[] | undefined {
+): readonly Interpretation[] | undefined {
   const rankings = analysis.events[eventIndex]?.rankings;
   if (rankings === undefined) return undefined;
   const live = liveBeliefs(analysis, eventIndex);
@@ -56,7 +56,7 @@ export function rankedReadingsAt(
         ? []
         : [
             {
-              reading: {
+              interpretation: {
                 memberIds: grown([...others, ...alternative.path]),
                 root,
               },
@@ -72,7 +72,7 @@ export function rankedReadingsAt(
     },
     ...alternatives
       .sort((first, second) => first.shortfall - second.shortfall)
-      .map((each) => each.reading),
+      .map((each) => each.interpretation),
   ];
 }
 

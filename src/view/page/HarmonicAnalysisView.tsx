@@ -16,7 +16,7 @@ import { HarmonicAnalysisReadings } from "#view/page/HarmonicAnalysisReadings.ts
 import { TermText } from "#view/page/HarmonicAnalysisTerms.tsx";
 import { HarmonicAnalysisTimeline } from "#view/page/HarmonicAnalysisTimeline.tsx";
 
-/** The harmonic analysis page: the score with the analysis beneath it, and what the current note changed beside the chosen reading. */
+/** The harmonic analysis page: the score with the analysis beneath it, and what the current note changed beside the chosen hypothesis. */
 export function HarmonicAnalysisView({ model }: { model: Model }) {
   const analysis = analysisOf(model);
   usePreparedNextEvent(analysis, model.eventIndex);

@@ -3,6 +3,7 @@
  * The numeral lasts as long as both, and follows its chord when the chord's span changes.
  */
 
+import { functionName } from "#state/harmonicAnalysis/engine/claimWords.ts";
 import type {
   ChordHypothesis,
   Hypothesis,
@@ -10,7 +11,6 @@ import type {
   NumeralHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { functionName } from "#state/harmonicAnalysis/engine/readingWords.ts";
 import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import { wordsFor } from "#state/harmonicAnalysis/patterns/chord.ts";
 import {

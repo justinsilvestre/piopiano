@@ -5,13 +5,16 @@ import {
   layers,
 } from "#state/harmonicAnalysis/analysis.ts";
 import { type Belief, spanUntil } from "#state/harmonicAnalysis/belief.ts";
+import {
+  type Interpretation,
+  interpretationsAt,
+} from "#state/harmonicAnalysis/interpretation.ts";
 import { measuresLabel } from "#state/harmonicAnalysis/position.ts";
-import { type Reading, readingsAt } from "#state/harmonicAnalysis/reading.ts";
 import { heardUntil } from "#state/page/harmonicAnalysisTimeline.ts";
 
 /**
- * What the timeline brings out: every hypothesis considered, only the most likely reading,
- * or the reading that takes up a given hypothesis which the most likely one leaves out.
+ * What the timeline brings out: every hypothesis considered, only the most likely interpretation,
+ * or the interpretation that takes up a given hypothesis which the most likely one leaves out.
  */
 export type HeardAs =
   | { kind: "Everything" }
@@ -21,12 +24,12 @@ export type HeardAs =
 export type Choice = Readonly<{
   heardAs: HeardAs;
   isChosen: boolean;
-  /** The hypothesis that sets an alternative reading apart, and the measures it lies in. */
+  /** The hypothesis that sets an alternative interpretation apart, and the measures it lies in. */
   root: Belief | undefined;
   place: string | undefined;
 }>;
 
-/** The choices at the given event: everything, the most likely reading, and each alternative to it. */
+/** The choices at the given event: everything, the most likely interpretation, and each alternative to it. */
 export function choices(
   analysis: Analysis,
   eventIndex: number,
@@ -34,8 +37,8 @@ export function choices(
 ): readonly Choice[] {
   const until = heardUntil(analysis, eventIndex);
   const shown = effective(analysis, eventIndex, heardAs);
-  const alternatives = readingsAt(analysis, eventIndex).flatMap(({ root }) =>
-    root === undefined ? [] : [root],
+  const alternatives = interpretationsAt(analysis, eventIndex).flatMap(
+    ({ root }) => (root === undefined ? [] : [root]),
   );
   return [
     plain({ kind: "Everything" }, shown),
@@ -73,13 +76,13 @@ export function choiceGroups(
   };
 }
 
-/** The hypotheses of the reading being shown, or nothing when everything is shown. */
+/** The hypotheses of the interpretation being shown, or nothing when everything is shown. */
 export function membersHeard(
   analysis: Analysis,
   eventIndex: number,
   heardAs: HeardAs,
 ): ReadonlySet<string> | undefined {
-  return readingHeard(analysis, eventIndex, heardAs)?.memberIds;
+  return interpretationHeard(analysis, eventIndex, heardAs)?.memberIds;
 }
 
 /** What is shown at the given event: the choice made, or everything while the chosen alternative has not come up yet. */
@@ -90,20 +93,22 @@ function effective(
 ): HeardAs {
   const isAvailable =
     heardAs.kind !== "Alternative" ||
-    readingHeard(analysis, eventIndex, heardAs) !== undefined;
+    interpretationHeard(analysis, eventIndex, heardAs) !== undefined;
   return isAvailable ? heardAs : { kind: "Everything" };
 }
 
-function readingHeard(
+function interpretationHeard(
   analysis: Analysis,
   eventIndex: number,
   heardAs: HeardAs,
-): Reading | undefined {
+): Interpretation | undefined {
   if (heardAs.kind === "Everything") return undefined;
-  const readings = readingsAt(analysis, eventIndex);
+  const interpretations = interpretationsAt(analysis, eventIndex);
   return heardAs.kind === "MostLikely"
-    ? readings[0]
-    : readings.find(({ root }) => root?.hypothesis.id === heardAs.rootId);
+    ? interpretations[0]
+    : interpretations.find(
+        ({ root }) => root?.hypothesis.id === heardAs.rootId,
+      );
 }
 
 function plain(heardAs: HeardAs, shown: HeardAs): Choice {

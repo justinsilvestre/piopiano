@@ -13,7 +13,7 @@ import {
   type Model,
   type Placement,
 } from "#state/page/harmonicAnalysis.ts";
-import { membersHeard } from "#state/page/harmonicAnalysisReadings.ts";
+import { membersHeard } from "#state/page/harmonicAnalysisInterpretations.ts";
 import {
   type Bar,
   blocksOf,
@@ -36,7 +36,7 @@ const ROW_HEIGHT = 22;
 const NARROW_BELOW = 64;
 
 /**
- * The score on a single line, with the events and the lanes of interpretation beneath it, each bar under the music it is about.
+ * The score on a single line, with the events and the lanes of hypotheses beneath it, each bar under the music it is about.
  * The music not heard yet is veiled.
  */
 export function HarmonicAnalysisTimeline({ model }: { model: Model }) {

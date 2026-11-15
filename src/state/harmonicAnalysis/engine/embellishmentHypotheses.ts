@@ -104,7 +104,7 @@ export function openedHeldOver(
       )
       .filter((hypothesis) => !hypotheses.has(hypothesis.id)),
   );
-  // A note held under several readings of the new chord decorates each of them, so it rests on them all.
+  // A note held under several hypotheses about the new chord decorates each of them, so it rests on them all.
   const merged = new Map<string, EmbellishmentHypothesis>();
   for (const each of opening) {
     const known = merged.get(each.id);

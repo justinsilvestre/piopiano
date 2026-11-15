@@ -1,7 +1,7 @@
 /**
- * Ways of hearing the whole passage so far. A reading is a set of hypotheses that can all hold together:
+ * Ways of hearing the whole passage so far. An interpretation is a set of hypotheses that can all hold together:
  * no two of them are rivals, and each has everything it depends on.
- * Readings are worked out from the hypotheses' links, so an analysis does not list them.
+ * Interpretations are worked out from the hypotheses' links, so an analysis does not list them.
  */
 import {
   type Analysis,
@@ -16,49 +16,49 @@ import {
   beliefsAt,
   SET_ASIDE_BELOW,
 } from "#state/harmonicAnalysis/belief.ts";
-import { rankedReadingsAt } from "#state/harmonicAnalysis/rankedReadings.ts";
+import { rankedInterpretationsAt } from "#state/harmonicAnalysis/rankedInterpretations.ts";
 
-export type Reading = Readonly<{
+export type Interpretation = Readonly<{
   memberIds: ReadonlySet<string>;
   /**
-   * What sets the reading apart from the most likely one: the hypothesis it takes up that the most likely reading leaves out,
-   * on which its other differences depend. Absent for the most likely reading itself.
+   * What sets the interpretation apart from the most likely one: the hypothesis it takes up that the most likely interpretation leaves out,
+   * on which its other differences depend. Absent for the most likely interpretation itself.
    */
   root: Belief | undefined;
 }>;
 
-/** The most hypotheses left out of the best-supported reading that each seed an alternative, so that the work stays bounded. */
+/** The most hypotheses left out of the best-supported interpretation that each seed an alternative, so that the work stays bounded. */
 const MOST_ALTERNATIVES = 24;
 
 /**
- * The readings of the passage after the given event: the most likely first, then one for each live hypothesis it leaves out.
- * Where the analysis ranks its readings, they come from its rankings (see `rankedReadings.ts`). Otherwise the most likely is built
+ * The interpretations of the passage after the given event: the most likely first, then one for each live hypothesis it leaves out.
+ * Where the analysis ranks its hypotheses, the interpretations come from its rankings (see `rankedInterpretations.ts`). Otherwise the most likely is built
  * from the best-supported hypotheses, and each alternative from one hypothesis it leaves out, from the best supported down, up to a limit,
  * keeping otherwise to the best-supported hypotheses.
  */
-export function readingsAt(
+export function interpretationsAt(
   analysis: Analysis,
   eventIndex: number,
-): readonly Reading[] {
-  const known = readingsByAnalysis.get(analysis) ?? new Map();
-  readingsByAnalysis.set(analysis, known);
+): readonly Interpretation[] {
+  const known = interpretationsByAnalysis.get(analysis) ?? new Map();
+  interpretationsByAnalysis.set(analysis, known);
   const found =
     known.get(eventIndex) ??
-    rankedReadingsAt(analysis, eventIndex) ??
-    readingsWorkedOut(analysis, eventIndex);
+    rankedInterpretationsAt(analysis, eventIndex) ??
+    interpretationsWorkedOut(analysis, eventIndex);
   known.set(eventIndex, found);
   return found;
 }
 
-const readingsByAnalysis = new WeakMap<
+const interpretationsByAnalysis = new WeakMap<
   Analysis,
-  Map<number, readonly Reading[]>
+  Map<number, readonly Interpretation[]>
 >();
 
-function readingsWorkedOut(
+function interpretationsWorkedOut(
   analysis: Analysis,
   eventIndex: number,
-): readonly Reading[] {
+): readonly Interpretation[] {
   const live = beliefsAt(analysis, eventIndex)
     .filter((belief) => belief.support >= SET_ASIDE_BELOW)
     .map((belief, order) => ({ belief, order }))
@@ -71,15 +71,15 @@ function readingsWorkedOut(
   const closure = closureFinder(numbering, order);
   const bestMembers = closure.grown(closure.building());
   const best = idsOf(numbering, bestMembers);
-  const alternatives = new Map<string, Reading>();
+  const alternatives = new Map<string, Interpretation>();
   const seeds = live
     .filter((belief) => !best.has(belief.hypothesis.id))
     .slice(0, MOST_ALTERNATIVES);
   for (const belief of seeds) {
-    const reading = closure.building();
+    const interpretation = closure.building();
     const seed = numbering.numberOf.get(belief.hypothesis.id) ?? -1;
-    if (!closure.add(reading, seed)) continue;
-    const memberIds = idsOf(numbering, closure.grown(reading));
+    if (!closure.add(interpretation, seed)) continue;
+    const memberIds = idsOf(numbering, closure.grown(interpretation));
     const root = rootOf(analysis, live, memberIds, best);
     if (root !== undefined && !alternatives.has(root.hypothesis.id))
       alternatives.set(root.hypothesis.id, { memberIds, root });
@@ -100,11 +100,11 @@ function idsOf(numbering: Numbering, members: Uint8Array): ReadonlySet<string> {
   return found;
 }
 
-/** A reading being built: its members, and the hypotheses ruled out as rivals of a member. */
+/** An interpretation being built: its members, and the hypotheses ruled out as rivals of a member. */
 type Building = Readonly<{ members: Uint8Array; blocked: Uint8Array }>;
 
 /**
- * Adding hypotheses to a reading, each with everything it depends on, unless that would bring in a rival of a member,
+ * Adding hypotheses to an interpretation, each with everything it depends on, unless that would bring in a rival of a member,
  * a rival of another hypothesis brought in with it, or something no longer live. The live hypotheses are given best supported first.
  */
 function closureFinder(numbering: Numbering, live: Int32Array) {
@@ -146,15 +146,15 @@ function closureFinder(numbering: Numbering, live: Int32Array) {
     return true;
   };
   /** Adds every live hypothesis that fits, taking the best supported first. */
-  const grown = (reading: Building): Uint8Array => {
-    for (const each of live) add(reading, each);
-    return reading.members;
+  const grown = (building: Building): Uint8Array => {
+    for (const each of live) add(building, each);
+    return building.members;
   };
   return { building, add, grown };
 }
 
 /**
- * Of the reading's own hypotheses that depend on none of its other own hypotheses, the one that comes first in the passage,
+ * Of the interpretation's own hypotheses that depend on none of its other own hypotheses, the one that comes first in the passage,
  * or the best supported of those that begin together.
  */
 function rootOf(

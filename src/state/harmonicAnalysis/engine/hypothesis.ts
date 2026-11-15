@@ -17,7 +17,7 @@ import type { Shape } from "#state/harmonicAnalysis/patterns/progression.ts";
 /**
  * `Open` while new notes can still bear on the hypothesis. `Ended` once its span has an end: it stays as a statement about the music before that end.
  * `Closed` once its pattern's definition can no longer be met.
- * `SetAside` once rival readings account for the music heard so far so much better that it is no longer worth following.
+ * `SetAside` once rival hypotheses account for the music heard so far so much better that it is no longer worth following.
  */
 export type Status = "Open" | "Ended" | "Closed" | "SetAside";
 

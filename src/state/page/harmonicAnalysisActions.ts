@@ -5,7 +5,7 @@ import type {
   Topic,
   Viewport,
 } from "#state/page/harmonicAnalysisExplanation.ts";
-import type { HeardAs } from "#state/page/harmonicAnalysisReadings.ts";
+import type { HeardAs } from "#state/page/harmonicAnalysisInterpretations.ts";
 import type { Step } from "#state/score/step.ts";
 
 /** The actions of the harmonic analysis page. */
@@ -31,8 +31,11 @@ export const harmonicAnalysisActions = {
       type: ActionType.HARMONIC_ANALYSIS_HYPOTHESIS_CHOSEN,
       hypothesisId,
     }) as const,
-  harmonicAnalysisReadingChosen: (heardAs: HeardAs) =>
-    ({ type: ActionType.HARMONIC_ANALYSIS_READING_CHOSEN, heardAs }) as const,
+  harmonicAnalysisInterpretationChosen: (heardAs: HeardAs) =>
+    ({
+      type: ActionType.HARMONIC_ANALYSIS_INTERPRETATION_CHOSEN,
+      heardAs,
+    }) as const,
   harmonicAnalysisStepsPlaced: (lefts: readonly number[], width: number) =>
     ({
       type: ActionType.HARMONIC_ANALYSIS_STEPS_PLACED,

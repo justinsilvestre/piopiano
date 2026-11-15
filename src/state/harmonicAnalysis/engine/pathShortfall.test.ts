@@ -24,7 +24,7 @@ function stage(
 const NO_GAPS = () => 100;
 
 describe("pathShortfalls", () => {
-  it("gives the reading on the best path no shortfall", () => {
+  it("gives the hypothesis on the best path no shortfall", () => {
     const shortfalls = pathShortfalls(
       [stage("long", 0, undefined), stage("short", 0, 2, { 1: 3 })],
       3,
@@ -46,7 +46,7 @@ describe("pathShortfalls", () => {
     expect(shortfalls.get("short")).toBe(4);
   });
 
-  it("lets a path pass from a reading to the one that begins where it ends", () => {
+  it("lets a path pass from a hypothesis to the one that begins where it ends", () => {
     const shortfalls = pathShortfalls(
       [
         stage("long", 0, undefined, { 2: 5 }),
@@ -59,7 +59,7 @@ describe("pathShortfalls", () => {
     expect(shortfalls.get("long")).toBe(4);
   });
 
-  it("lets a path leave a reading left anywhere for one that begins later", () => {
+  it("lets a path leave a hypothesis left anywhere for one that begins later", () => {
     const shortfalls = pathShortfalls(
       [
         stage("old", 0, undefined, { 2: 3, 3: 3 }, true),
@@ -71,7 +71,7 @@ describe("pathShortfalls", () => {
     expect(shortfalls.get("old")).toBe(0);
   });
 
-  it("charges a path for the events it gives no reading", () => {
+  it("charges a path for the events it gives no hypothesis", () => {
     const shortfalls = pathShortfalls(
       [stage("late", 1, undefined)],
       2,

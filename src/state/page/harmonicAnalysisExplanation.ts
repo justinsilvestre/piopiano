@@ -1,6 +1,6 @@
 /**
  * The explanation the analysis page shows in a popover beside the word or button that asked for it:
- * either a term of music theory or the help for the choice of which readings to highlight.
+ * either a term of music theory or the help for the choice of what to highlight.
  */
 import { clamp } from "#core/basics.ts";
 import { entryOf, type Term } from "#state/harmonicAnalysis/glossary.ts";

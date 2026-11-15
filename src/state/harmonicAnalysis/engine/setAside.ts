@@ -1,8 +1,8 @@
 /**
- * Setting aside readings of chords, keys, and phrases that rival readings account for much better, so that the layers built on them,
- * such as Roman numerals, cadences, and periods, are built only from readings still worth following.
- * A reading set aside stays set aside: the best path through it falls behind the best of all as the music goes on, and rarely catches up.
- * A reading is kept at the event it opens at, and while its span began less than a beat ago, so that its next notes have a say.
+ * Setting aside hypotheses about chords, keys, and phrases that rival hypotheses account for much better, so that the layers built on them,
+ * such as Roman numerals, cadences, and periods, are built only from hypotheses still worth following.
+ * A hypothesis set aside stays set aside: the best path through it falls behind the best of all as the music goes on, and rarely catches up.
+ * A hypothesis is kept at the event it opens at, and while its span began less than a beat ago, so that its next notes have a say.
  */
 
 import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
@@ -13,6 +13,14 @@ import {
   type Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
+  chordlessCostAt,
+  chordStage,
+  keylessCostAt,
+  keyStage,
+  phraselessCostAt,
+  phraseStage,
+} from "#state/harmonicAnalysis/engine/hypothesisCosts.ts";
+import {
   pathTables,
   type Stage,
   shortfallsOf,
@@ -21,20 +29,12 @@ import {
   bestPath,
   pathThrough,
 } from "#state/harmonicAnalysis/engine/pathTrace.ts";
-import {
-  chordlessCostAt,
-  chordStage,
-  keylessCostAt,
-  keyStage,
-  phraselessCostAt,
-  phraseStage,
-} from "#state/harmonicAnalysis/engine/readingCosts.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
 import { phrase } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { chordId } from "#state/harmonicAnalysis/patterns/chord.ts";
 
-/** How far behind the best path the best path through a reading may fall before it is set aside, in the units of `readingCosts.ts`. */
+/** How far behind the best path the best path through a hypothesis may fall before it is set aside, in the units of `hypothesisCosts.ts`. */
 const MARGINS = { Chord: 2, Key: 6, Phrase: 2 } as const;
 
 export const setAsideConditions = {
@@ -47,7 +47,7 @@ export const setAsideConditions = {
 
 export type RankedKind = keyof typeof MARGINS;
 
-/** Whether the hypothesis was set aside because rival readings account for the music much better, rather than with what it rests on. */
+/** Whether the hypothesis was set aside because rival hypotheses account for the music much better, rather than with what it rests on. */
 export function isOutranked(hypothesis: Hypothesis): boolean {
   const conditions: readonly string[] = Object.values(setAsideConditions);
   return (
@@ -56,7 +56,7 @@ export function isOutranked(hypothesis: Hypothesis): boolean {
   );
 }
 
-/** The chord, key, or phrase readings set aside at the latest event, and how those kept rank. */
+/** The chord, key, or phrase hypotheses set aside at the latest event, and how those kept rank. */
 export function setAside(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,

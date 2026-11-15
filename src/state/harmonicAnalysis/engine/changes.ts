@@ -48,7 +48,9 @@ function kindsOf(
 ): readonly ChangeKind[] {
   if (earlier === undefined)
     return [
-      isRereading(before, later, eventIndex) ? "Recontextualized" : "Opened",
+      isRecontextualized(before, later, eventIndex)
+        ? "Recontextualized"
+        : "Opened",
     ];
   const kinds: ChangeKind[] = [];
   if (later.support > earlier.support) kinds.push("Strengthened");
@@ -64,7 +66,7 @@ function kindsOf(
   return kinds;
 }
 
-function isRereading(
+function isRecontextualized(
   before: ReadonlyMap<string, Hypothesis>,
   hypothesis: Hypothesis,
   eventIndex: number,

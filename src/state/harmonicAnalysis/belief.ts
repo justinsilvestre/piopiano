@@ -18,7 +18,7 @@ export type Belief = Readonly<{
   isRuledOut: boolean;
 }>;
 
-/** Support below this counts as set aside: still on record, but no longer a live reading. */
+/** Support below this counts as set aside: still on record, but no longer a live hypothesis. */
 export const SET_ASIDE_BELOW = 0.15;
 
 /** One revision of an event, with the support of its hypothesis before and after it. */

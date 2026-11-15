@@ -1,6 +1,6 @@
 /**
- * Tracing paths through the tables of `pathShortfall.ts`: the best path of all, and the best path through a given reading,
- * each as the readings it takes in, in order, with the events each one is taken in for.
+ * Tracing paths through the tables of `pathShortfall.ts`: the best path of all, and the best path through a given hypothesis,
+ * each as the hypotheses it takes in, in order, with the events each one is taken in for.
  */
 import type { Segment } from "#state/harmonicAnalysis/analysis.ts";
 import {
@@ -13,7 +13,7 @@ import {
 /** Costs this close are the same cost, since sums of fractions may differ in their last digits. */
 const TOLERANCE = 1e-9;
 
-/** The readings on the best path of all, in order. */
+/** The hypotheses on the best path of all, in order. */
 export function bestPath(tables: PathTables): readonly Segment[] {
   const last = tables.forward[tables.latest] ?? [];
   const least = Math.min(...last);
@@ -23,7 +23,7 @@ export function bestPath(tables: PathTables): readonly Segment[] {
     : segmentsOf(tables, tracedBack(tables, tables.latest, state));
 }
 
-/** The readings on the best path through the given reading, in order. */
+/** The hypotheses on the best path through the given hypothesis, in order. */
 export function pathThrough(
   tables: PathTables,
   id: string,
@@ -127,7 +127,7 @@ function isSame(first: number, second: number): boolean {
   );
 }
 
-/** The readings the states take in, one after another, leaving out the gap. The states are those of events 0 on. */
+/** The hypotheses the states take in, one after another, leaving out the gap. The states are those of events 0 on. */
 function segmentsOf(
   { stages }: PathTables,
   states: readonly number[],

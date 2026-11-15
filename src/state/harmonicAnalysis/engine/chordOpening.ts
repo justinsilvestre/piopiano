@@ -1,6 +1,6 @@
 /**
  * Opening chord hypotheses. A struck note opens the chords it shares two members with among the notes around it,
- * even where an open chord could take it as a member or a decoration: hearing a new chord and hearing the old one decorated are rival readings.
+ * even where an open chord could take it as a member or a decoration: hearing a new chord and hearing the old one decorated are rival hypotheses.
  * A chord already open opens again only once another chord has begun since, or where a span ends with another of its members in the bass.
  * Any other chord opens only from notes that are not all notes of one major or minor triad, which would point to that triad instead,
  * A seventh chord needs three members, its seventh among them; a ninth chord four, with its seventh and ninth;
@@ -72,10 +72,10 @@ export function openedChords(
 }
 
 /**
- * The open chords read as ending where a newly opened chord begins: each keeps its own reading, in which the new chord's notes decorate it,
+ * The open chords read as ending where a newly opened chord begins: each keeps its own hypothesis, in which the new chord's notes decorate it,
  * and gains a rival that stops there, so that the two chords can follow one another.
  */
-export function boundedReadings(
+export function boundedRivals(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
   opened: readonly ChordHypothesis[],

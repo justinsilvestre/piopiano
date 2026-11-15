@@ -25,7 +25,7 @@ function stage(
   };
 }
 
-/** One long reading against two short ones that follow each other, with a rival to the second. */
+/** One long hypothesis against two short ones that follow each other, with a rival to the second. */
 const tables = () =>
   pathTables(
     [
@@ -42,24 +42,24 @@ const idsOf = (segments: readonly Segment[]) =>
   segments.map((segment) => segment.id);
 
 describe("bestPath", () => {
-  it("lists the readings of the cheapest path in order", () => {
+  it("lists the hypotheses of the cheapest path in order", () => {
     expect(idsOf(bestPath(tables()))).toEqual(["first", "second"]);
   });
 });
 
 describe("pathThrough", () => {
-  it("gives each reading the events the path takes it in for", () => {
+  it("gives each hypothesis the events the path takes it in for", () => {
     expect(pathThrough(tables(), "rival")).toEqual([
       { id: "first", from: 0, to: 2 },
       { id: "rival", from: 2, to: 4 },
     ]);
   });
 
-  it("lists the cheapest path that takes in the given reading", () => {
+  it("lists the cheapest path that takes in the given hypothesis", () => {
     expect(idsOf(pathThrough(tables(), "rival"))).toEqual(["first", "rival"]);
   });
 
-  it("gives a reading that covers everything a path of its own", () => {
+  it("gives a hypothesis that covers everything a path of its own", () => {
     expect(idsOf(pathThrough(tables(), "long"))).toEqual(["long"]);
   });
 });

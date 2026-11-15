@@ -22,7 +22,7 @@ import { EvidenceList } from "#view/page/HarmonicAnalysisChanges.tsx";
 import { TermText } from "#view/page/HarmonicAnalysisTerms.tsx";
 import { SupportMeter } from "#view/ui/SupportMeter.tsx";
 
-/** The chosen reading: what it claims, what it rests on and competes with, and how its support has changed note by note. */
+/** The chosen hypothesis: what it claims, what it rests on and competes with, and how its support has changed note by note. */
 export function HarmonicAnalysisDetails({ model }: { model: Model }) {
   const analysis = analysisOf(model);
   const details = detailsOf(analysis, model.eventIndex, model.chosenId);
@@ -74,7 +74,7 @@ export function HarmonicAnalysisDetails({ model }: { model: Model }) {
   );
 }
 
-/** What the textbooks call the pattern the reading is an instance of, and where each says so. */
+/** What the textbooks call the pattern the hypothesis is an instance of, and where each says so. */
 function PatternDefinition({ pattern }: { pattern: Pattern }) {
   return (
     <div className="analysis-definition">

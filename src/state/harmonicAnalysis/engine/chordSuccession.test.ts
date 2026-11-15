@@ -32,11 +32,11 @@ describe("analyse on I–V–I with every voice moving by step", () => {
     expect(statusAt(1, "chord:1:G")).toBe("Open");
   });
 
-  it("hears the tonic as ending where V begins, as a rival reading", () => {
+  it("hears the tonic as ending where V begins, as a rival hypothesis", () => {
     expect(statusAt(1, "chord:0-1:C")).toBe("Ended");
   });
 
-  it("hears V as ending where the tonic returns, as a rival reading", () => {
+  it("hears V as ending where the tonic returns, as a rival hypothesis", () => {
     expect(statusAt(2, "chord:1-2:G")).toBe("Ended");
   });
 

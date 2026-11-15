@@ -1,4 +1,4 @@
-/** Words for what a chord does in its key, for the sentences that state readings. */
+/** Words for what a chord does in its key, for the sentences that state hypotheses. */
 import type { Numeral } from "#state/harmonicAnalysis/patterns/numeral.ts";
 
 const DEGREE_NAMES = [
