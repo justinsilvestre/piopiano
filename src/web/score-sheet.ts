@@ -25,12 +25,13 @@ type Marks = StepMarks & { earlier?: (StepMarks & { index: number })[] };
 type NoteFill = { index: number; midi: number; fill: string };
 /**
  * A faint note head drawn at the step with cursor index `atIndex`, as many letter names above (or, if negative, below) a head already drawn,
- * named by the cursor index of its step and its key. Only a score on a single line draws them.
+ * named by the cursor index of its step and its key, with the accidental written before it, if any. Only a score on a single line draws them.
  */
 type Ghost = {
   index: number;
   midi: number;
   letterSteps: number;
+  accidental?: string;
   atIndex: number;
 };
 
@@ -502,6 +503,13 @@ export class ScoreSheet extends HTMLElement {
       element.style.top = `${rect.top - top - ghost.letterSteps * halfSpace}px`;
       element.style.width = `${rect.width}px`;
       element.style.height = `${rect.height}px`;
+      if (ghost.accidental !== undefined) {
+        const accidental = document.createElement("span");
+        accidental.className = "score-sheet-ghost-accidental";
+        accidental.textContent = ghost.accidental;
+        accidental.style.fontSize = `${rect.height * 2.2}px`;
+        element.append(accidental);
+      }
       this.ghostLayer.append(element);
     }
   }
