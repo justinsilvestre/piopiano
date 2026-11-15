@@ -42,13 +42,26 @@ describe("lanes", () => {
   });
 
   it("leaves a hypothesis the current event did not touch unmarked", () => {
-    expect(bar(4, "chord-Am-1")?.change).toBeUndefined();
+    expect(bar(4, "key-C")?.change).toBeUndefined();
   });
 
-  it("gives each lane the same number of rows at every event", () => {
-    const rowCounts = (eventIndex: number) =>
-      lanes(analysis, eventIndex, undefined).map((lane) => lane.rowCount);
-    expect(rowCounts(0)).toEqual(rowCounts(lastEvent));
+  it("keeps a hypothesis at the event its support falls away", () => {
+    expect(bar(3, "chord-Am-1")).toBeDefined();
+  });
+
+  it("leaves out a hypothesis from the event after its support fell away", () => {
+    expect(bar(4, "chord-Am-1")).toBeUndefined();
+  });
+
+  it("puts a hypothesis below a better-supported rival", () => {
+    expect(bar(40, "key-G")?.row).toBe(1);
+  });
+
+  it("gives each lane as many rows as its bars need at the event", () => {
+    const keyLane = lanes(analysis, 0, undefined).find(
+      (lane) => lane.layer === "Key",
+    );
+    expect(keyLane?.rowCount).toBe(2);
   });
 
   describe("when a hypothesis is chosen", () => {

@@ -16,6 +16,7 @@ import {
   type Belief,
   beliefsAt,
   changesAt,
+  SET_ASIDE_BELOW,
   spanUntil,
 } from "#state/harmonicAnalysis/belief.ts";
 import type { Placement } from "#state/page/harmonicAnalysis.ts";
@@ -23,7 +24,7 @@ import { rowsOf } from "#state/page/harmonicAnalysisRows.ts";
 
 export type Lane = Readonly<{
   layer: Layer;
-  /** How many rows the lane needs at its fullest, at any event, so that its height never changes. */
+  /** How many rows the lane's bars take up at the event. */
   rowCount: number;
   bars: readonly Bar[];
 }>;
@@ -33,7 +34,7 @@ export type Bar = Readonly<{
   /** The stretch of the passage the bar covers, in whole notes, ending no later than what has been heard. */
   start: number;
   end: number;
-  /** Rows are counted from the top. Hypotheses that are ever better supported get the higher rows, the same at every event. */
+  /** Rows are counted from the top. Better-supported hypotheses get the higher rows. */
   row: number;
   /** Whether none of its rivals is better supported. */
   leads: boolean;
@@ -90,24 +91,54 @@ function lanesWorkedOut(
     emphasis(analysis, beliefs, chosenId) ??
     ((id: string): Emphasis =>
       memberIds === undefined || memberIds.has(id) ? "Plain" : "Aside");
-  const { rows, rowCounts } = placementOf(analysis);
   const isLeading = leaderFinder(analysis, beliefs);
-  return layers.map((layer) => ({
-    layer,
-    rowCount: rowCounts.get(layer) ?? 1,
-    bars: beliefs
-      .filter(
-        (belief) => belief.hypothesis.layer === layer && !belief.isRuledOut,
-      )
-      .map((belief) => ({
+  const shown = shownAt(analysis, eventIndex, beliefs);
+  return layers.map((layer) => {
+    const inLayer = shown
+      .filter((belief) => belief.hypothesis.layer === layer)
+      .sort((a, b) => b.support - a.support);
+    const spans = inLayer.map((belief) => spanUntil(belief.span, until));
+    const rows = rowsOf(onsetsOf(analysis), spans);
+    const spanOf = (index: number) => spans[index] ?? { start: 0, end: 0 };
+    return {
+      layer,
+      rowCount: Math.max(1, ...rows.map((row) => row + 1)),
+      bars: inLayer.map((belief, index) => ({
         belief,
-        ...spanUntil(belief.span, until),
-        row: rows.get(belief.hypothesis.id) ?? 0,
+        ...spanOf(index),
+        row: rows[index] ?? 0,
         leads: isLeading(belief),
         change: changes.get(belief.hypothesis.id),
         emphasis: emphasisOf(belief.hypothesis.id),
       })),
-  }));
+    };
+  });
+}
+
+/**
+ * The hypotheses that have bars at an event: those the notes have not ruled out, leaving out any whose support had already fallen away
+ * at the event before, so that a hypothesis is struck through for one event before it goes.
+ */
+function shownAt(
+  analysis: Analysis,
+  eventIndex: number,
+  beliefs: readonly Belief[],
+): readonly Belief[] {
+  const fallenBefore = new Set(
+    eventIndex === 0
+      ? []
+      : beliefsAt(analysis, eventIndex - 1)
+          .filter((belief) => belief.support < SET_ASIDE_BELOW)
+          .map((belief) => belief.hypothesis.id),
+  );
+  return beliefs.filter(
+    (belief) =>
+      !belief.isRuledOut &&
+      !(
+        belief.support < SET_ASIDE_BELOW &&
+        fallenBefore.has(belief.hypothesis.id)
+      ),
+  );
 }
 
 /** The time up to which the passage has been heard at an event: the onset of the next event, or the end of the passage. */
@@ -128,65 +159,6 @@ export function leftOf(
 }
 
 const TOLERANCE = 1 / 1024;
-
-/**
- * Each hypothesis's row, and the rows each lane needs, the same at every event so that a step moves no bar from its row.
- * Taking a lane's hypotheses from the best supported down, by the most support each has at any event, each gets the highest row
- * where it overlaps none placed before it over the most music its span ever covers. A hypothesis the notes rule out has no bar.
- */
-function placementOf(analysis: Analysis): Placed {
-  const known = placements.get(analysis);
-  if (known !== undefined) return known;
-  const seen = new Map<string, Seen>();
-  analysis.events.forEach((_, eventIndex) => {
-    const until = heardUntil(analysis, eventIndex);
-    for (const belief of beliefsAt(analysis, eventIndex)) {
-      if (belief.isRuledOut) continue;
-      const span = spanUntil(belief.span, until);
-      const earlier = seen.get(belief.hypothesis.id);
-      seen.set(belief.hypothesis.id, {
-        layer: belief.hypothesis.layer,
-        order: earlier?.order ?? seen.size,
-        support: Math.max(earlier?.support ?? 0, belief.support),
-        start: Math.min(earlier?.start ?? span.start, span.start),
-        end: Math.max(earlier?.end ?? span.end, span.end),
-      });
-    }
-  });
-  const rows = new Map<string, number>();
-  const rowCounts = new Map<Layer, number>();
-  for (const layer of layers) {
-    const inLayer = [...seen]
-      .filter(([, each]) => each.layer === layer)
-      .sort(([, a], [, b]) => b.support - a.support || a.order - b.order);
-    const placed = rowsOf(
-      onsetsOf(analysis),
-      inLayer.map(([, each]) => each),
-    );
-    inLayer.forEach(([id], index) => {
-      rows.set(id, placed[index] ?? 0);
-    });
-    rowCounts.set(layer, Math.max(1, ...placed.map((row) => row + 1)));
-  }
-  const found = { rows, rowCounts };
-  placements.set(analysis, found);
-  return found;
-}
-
-type Seen = Readonly<{
-  layer: Layer;
-  order: number;
-  support: number;
-  start: number;
-  end: number;
-}>;
-
-type Placed = Readonly<{
-  rows: ReadonlyMap<string, number>;
-  rowCounts: ReadonlyMap<Layer, number>;
-}>;
-
-const placements = new WeakMap<Analysis, Placed>();
 
 const onsetsByAnalysis = new WeakMap<Analysis, readonly number[]>();
 
