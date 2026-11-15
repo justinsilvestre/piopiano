@@ -17,9 +17,10 @@ import type { Shape } from "#state/harmonicAnalysis/patterns/progression.ts";
 /**
  * `Open` while new notes can still bear on the hypothesis. `Ended` once its span has an end: it stays as a statement about the music before that end.
  * `Closed` once its pattern's definition can no longer be met.
- * `SetAside` once rival hypotheses account for the music heard so far so much better that it is no longer worth following.
+ * `Unlikely` while rival hypotheses account for the music heard so far much better, or what it rests on is unlikely. Nothing is built on it,
+ * and it stays as it was last weighed until one of its pattern's conditions for reevaluation is met (see `reevaluation.ts`).
  */
-export type Status = "Open" | "Ended" | "Closed" | "SetAside";
+export type Status = "Open" | "Ended" | "Closed" | "Unlikely";
 
 /** One condition of a pattern's definition, and whether the notes or the hypotheses named meet it. */
 export type Reason = Readonly<{
@@ -69,7 +70,13 @@ export type EmbellishmentHypothesis = Base &
     beforeMidi: number;
   }>;
 
-export type KeyHypothesis = Base & Readonly<{ kind: "Key"; key: Key }>;
+export type KeyHypothesis = Base &
+  Readonly<{
+    kind: "Key";
+    key: Key;
+    /** The phrase whose cadence confirmed the change of key, once one has. */
+    confirmedBy: string | undefined;
+  }>;
 
 export type NumeralHypothesis = Base &
   Readonly<{
@@ -140,7 +147,7 @@ export type Hypothesis =
   | NumeralHypothesis
   | CadenceHypothesis;
 
-/** Whether the hypothesis still takes part in the analysis: neither closed nor set aside. */
+/** Whether the hypothesis takes part in the analysis now: neither closed nor unlikely. */
 export function isLive(hypothesis: Hypothesis): boolean {
   return hypothesis.status === "Open" || hypothesis.status === "Ended";
 }

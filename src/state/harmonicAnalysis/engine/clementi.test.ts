@@ -64,8 +64,8 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
       expect(changedAt(1, 3, "chord:0:C")).toEqual(["Strengthened"]);
     });
 
-    it("sets aside the A-minor chord at the G", () => {
-      expect(changedAt(1, 3, "chord:0:Am")).toEqual(["SetAside"]);
+    it("finds the A-minor chord unlikely at the G", () => {
+      expect(changedAt(1, 3, "chord:0:Am")).toEqual(["Outranked"]);
     });
   });
 
@@ -127,34 +127,69 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
       ]);
     });
 
-    it("sets aside G major from measure 4 once C major returns in measure 5", () => {
-      expect(changedAt(5, 1, `key:${M4}:G`)).toEqual(["SetAside"]);
-    });
-
     it("keeps G major from the F♯ to the end", () => {
       expect(at(8, 1, `key:${F_SHARP}:G`)?.status).toBe("Open");
     });
   });
 
-  describe("setting aside hypotheses that rivals account for much better", () => {
-    it("sets aside A minor once the C-major chord returns in measure 2", () => {
-      expect(changedAt(2, 1, "key:0:Am")).toEqual(["SetAside"]);
+  describe("weighing a change of key again once a cadence confirms it", () => {
+    it("finds G major from measure 4 unlikely within the measure, since the half cadence there is in C major", () => {
+      expect(changedAt(4, 2, `key:${M4}:G`)).toEqual(["Outranked"]);
     });
 
-    it("sets aside F major, with the C-major chord as its dominant, once its leading tone E falls to C in measure 2", () => {
-      expect(changedAt(2, 2.5, "key:0:F")).toEqual(["SetAside"]);
+    it("hears the F♯ in measure 7 as a tonicization of V in C major, finding G major from the F♯ unlikely", () => {
+      expect(changedAt(7, 1, `key:${F_SHARP}:G`)).toEqual(["Outranked"]);
     });
 
-    it("sets aside one C-major chord through measure 6 partway through the G-major chord of measure 4", () => {
-      expect(changedAt(4, 2.5, "chord:0:C")).toEqual(["SetAside"]);
+    it("brings G major from the F♯ back when the F♯ returns in the D-major chord of measure 7", () => {
+      expect(changedAt(7, 4.5, `key:${F_SHARP}:G`)).toEqual(["Recovered"]);
+    });
+
+    it("confirms G major from the F♯ by the cadence in measure 8", () => {
+      const key = at(8, 1, `key:${F_SHARP}:G`);
+      expect(key?.kind === "Key" ? key.confirmedBy : undefined).toMatch(
+        /^phrase:/,
+      );
+    });
+
+    it("hears G major from the F♯ as the most likely key at the cadence", () => {
+      expect(snapshots[M8]?.rankings.Key?.best.map((each) => each.id)).toEqual([
+        "key:0:C",
+        `key:${F_SHARP}:G`,
+      ]);
+    });
+
+    it("brings G major from measure 4 back too, as a rival account of where the change of key began", () => {
+      expect(changedAt(8, 1, `key:${M4}:G`)).toEqual(["Recovered"]);
+    });
+  });
+
+  describe("finding hypotheses unlikely that rivals account for much better", () => {
+    it("finds A minor unlikely once the C-major chord returns in measure 2", () => {
+      expect(changedAt(2, 1, "key:0:Am")).toEqual(["Outranked"]);
+    });
+
+    it("finds F major unlikely, with the C-major chord as its dominant, once its leading tone E falls to C in measure 2", () => {
+      expect(changedAt(2, 2.5, "key:0:F")).toEqual(["Outranked"]);
+    });
+
+    it("finds one C-major chord through measure 6 unlikely partway through the G-major chord of measure 4", () => {
+      expect(changedAt(4, 2.5, "chord:0:C")).toEqual(["Outranked"]);
     });
 
     it("hears a single key through measures 1 to 3", () => {
       expect(liveCovering(eventAt(3, 4.5), "Key")).toEqual(["key:0:C"]);
     });
 
-    it("hears measure 4 as a single G-major chord", () => {
-      expect(liveCovering(M4, "Chord")).toEqual(["chord:18:G"]);
+    it("hears measure 4 as a single G-major chord on the best path", () => {
+      expect(
+        snapshots
+          .at(-1)
+          ?.rankings.Chord?.best.filter(
+            (segment) => segment.from <= M4 && M4 < segment.to,
+          )
+          .map((segment) => segment.id),
+      ).toEqual(["chord:18:G"]);
     });
 
     it("hears the passage as a parallel period of two four-measure phrases", () => {

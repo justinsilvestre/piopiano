@@ -1,22 +1,25 @@
 /** What an event changed: each hypothesis opened, strengthened, weakened, bounded, or closed, with the conditions that did it. */
-import type {
-  Hypothesis,
-  Reason,
+import {
+  type Hypothesis,
+  isLive,
+  type Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 
 /**
  * `Bounded` gives an end to a span that had none, and `Resegmented` moves an end already given.
  * `Recontextualized` opens a numeral for a chord heard before the event that already had one in another key.
+ * `Outranked` makes a hypothesis unlikely, and `Recovered` makes an unlikely one likely again.
  */
 export type ChangeKind =
   | "Opened"
+  | "Recovered"
   | "Recontextualized"
   | "Strengthened"
   | "Weakened"
   | "Bounded"
   | "Resegmented"
   | "Closed"
-  | "SetAside";
+  | "Outranked";
 
 export type Change = Readonly<{
   hypothesisId: string;
@@ -61,8 +64,9 @@ function kindsOf(
   if (isSpanNews && later.end !== earlier.end)
     kinds.push(earlier.end === undefined ? "Bounded" : "Resegmented");
   if (isClosing) kinds.push("Closed");
-  if (later.status === "SetAside" && earlier.status !== "SetAside")
-    return ["SetAside"];
+  if (later.status === "Unlikely" && earlier.status !== "Unlikely")
+    return ["Outranked"];
+  if (earlier.status === "Unlikely" && isLive(later)) return ["Recovered"];
   return kinds;
 }
 

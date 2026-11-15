@@ -78,13 +78,14 @@ export function toAnalysis(
 
 const KINDS = {
   Opened: "Emergence",
+  Recovered: "Recovery",
   Recontextualized: "Recontextualization",
   Strengthened: "Strengthening",
   Weakened: "Weakening",
   Bounded: "Boundary",
   Resegmented: "Resegmentation",
   Closed: "Closure",
-  SetAside: "Closure",
+  Outranked: "Weakening",
 } satisfies Record<ChangeKind, RevisionKind>;
 
 function isOpening(kind: ChangeKind): boolean {

@@ -28,24 +28,12 @@ describe("ways of modulating heard by the engine", () => {
     );
   });
 
-  it("hears a single line moving from C major to G major as a monophonic modulation", () => {
+  it("hears a single line moving from C major to G major as a monophonic modulation, once a phrase ends with the cadence in G", () => {
     const events = line(
-      "C4",
-      "E4",
-      "G4",
-      "C5",
-      "A4",
-      "E4",
-      "C4",
-      "A3",
-      "D4",
-      "F#4",
-      "A4",
-      "D5",
-      "G4",
-      "B4",
-      "D5",
-      "G5",
+      ...["C4", "E4", "G4", "C5", "E5", "C5", "G4", "E4"],
+      ...["A4", "E4", "C4", "A3", "C4", "E4", "A4", "C5"],
+      ...["D5", "A4", "F#4", "D4", "F#4", "A4", "D5", "F#5"],
+      ...["G5", "D5", "B4", "G4", "D4", "G4", "B4", "D5"],
     );
     expect(labelsOf(events, "Succession")).toContain(
       "C major → G major (monophonic)",

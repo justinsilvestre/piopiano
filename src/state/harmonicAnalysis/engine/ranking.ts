@@ -1,8 +1,8 @@
 /**
- * Setting aside hypotheses about chords, keys, and phrases that rival hypotheses account for much better, so that the layers built on them,
- * such as Roman numerals, cadences, and periods, are built only from hypotheses still worth following.
- * A hypothesis set aside stays set aside: the best path through it falls behind the best of all as the music goes on, and rarely catches up.
- * A hypothesis is kept at the event it opens at, and while its span began less than a beat ago, so that its next notes have a say.
+ * Ranking the chord, key, and phrase hypotheses taking part in the analysis, and finding those that rivals account for so much better
+ * that they become unlikely. The layers built on them, such as Roman numerals, cadences, and periods, are built only from likely hypotheses.
+ * An unlikely hypothesis is ranked again only once one of its conditions for reevaluation is met (see `reevaluation.ts`).
+ * A hypothesis stays likely at the event it opens at, and while its span began less than a beat ago, so that its next notes have a say.
  */
 
 import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
@@ -34,35 +34,35 @@ import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.
 import { phrase } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { chordId } from "#state/harmonicAnalysis/patterns/chord.ts";
 
-/** How far behind the best path the best path through a hypothesis may fall before it is set aside, in the units of `hypothesisCosts.ts`. */
+/** How far behind the best path the best path through a hypothesis may fall before it becomes unlikely, in the units of `hypothesisCosts.ts`. */
 const MARGINS = { Chord: 2, Key: 6, Phrase: 2 } as const;
 
-export const setAsideConditions = {
+export const unlikelyConditions = {
   Chord:
     "Another way of dividing the music into chords leaves fewer notes outside its chords and changes chord on stronger beats.",
-  Key: "Another key, or another place to change key, suits the notes heard so far much better.",
+  Key: "Another key, or another place to change key, suits the notes heard so far much better. A change of key counts for less until a cadence confirms it.",
   Phrase:
     "Another way of dividing the music into phrases gives phrases nearer four or eight measures long, with cadences on stronger beats.",
 } as const;
 
 export type RankedKind = keyof typeof MARGINS;
 
-/** Whether the hypothesis was set aside because rival hypotheses account for the music much better, rather than with what it rests on. */
+/** Whether the hypothesis is unlikely because rival hypotheses account for the music much better, rather than through what it rests on. */
 export function isOutranked(hypothesis: Hypothesis): boolean {
-  const conditions: readonly string[] = Object.values(setAsideConditions);
+  const conditions: readonly string[] = Object.values(unlikelyConditions);
   return (
-    hypothesis.status === "SetAside" &&
+    hypothesis.status === "Unlikely" &&
     hypothesis.reasons.some((each) => conditions.includes(each.condition))
   );
 }
 
-/** The chord, key, or phrase hypotheses set aside at the latest event, and how those kept rank. */
-export function setAside(
+/** The chord, key, or phrase hypotheses that become unlikely at the latest event, and how the likely ones rank. */
+export function rankLayer(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
   before: ReadonlyMap<string, Hypothesis>,
   kind: RankedKind,
-): Readonly<{ setAside: readonly Hypothesis[]; ranking: Ranking }> {
+): Readonly<{ unlikely: readonly Hypothesis[]; ranking: Ranking }> {
   const live = [...hypotheses.values()].filter(
     (each) => isRanked(each, kind) && isLive(each),
   );
@@ -73,26 +73,26 @@ export function setAside(
     (event) => gapCostAt(heard, event, kind),
   );
   const shortfalls = shortfallsOf(tables);
-  const isSetAside = (each: Hypothesis) =>
+  const isUnlikely = (each: Hypothesis) =>
     (shortfalls.get(each.id) ?? 0) > MARGINS[kind] &&
     before.has(each.id) &&
     !isYoung(heard, each);
   const reason: Reason = {
-    condition: setAsideConditions[kind],
+    condition: unlikelyConditions[kind],
     isMet: false,
     noteIds: [],
   };
   const best = bestPath(tables);
   return {
-    setAside: live
-      .filter(isSetAside)
-      .map((each) => ({ ...each, status: "SetAside", reasons: [reason] })),
+    unlikely: live
+      .filter(isUnlikely)
+      .map((each) => ({ ...each, status: "Unlikely", reasons: [reason] })),
     ranking: {
       best,
       alternatives: live
         .filter(
           (each) =>
-            !isSetAside(each) && !best.some((step) => step.id === each.id),
+            !isUnlikely(each) && !best.some((step) => step.id === each.id),
         )
         .map((each) => ({
           id: each.id,

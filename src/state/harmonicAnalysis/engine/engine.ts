@@ -2,7 +2,8 @@
  * The analysis engine. At each event it brings every hypothesis up to date with the notes just heard,
  * opens the hypotheses that the notes and the hypotheses just opened or changed point to,
  * and records what changed. Hypotheses that end or close are kept, as statements about the music before.
- * Chord and key hypotheses that rivals account for much better are set aside before anything is built on them.
+ * Chord, key, and phrase hypotheses that rivals account for much better become unlikely before anything is built on them,
+ * and are weighed again only when one of their conditions for reevaluation is met.
  */
 
 import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
@@ -29,6 +30,7 @@ import {
 } from "#state/harmonicAnalysis/engine/embellishmentHypotheses.ts";
 import { derivedFigures } from "#state/harmonicAnalysis/engine/figureHypotheses.ts";
 import {
+  type ChordHypothesis,
   type Hypothesis,
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
@@ -45,12 +47,16 @@ import { derivedPhrases } from "#state/harmonicAnalysis/engine/phraseHypotheses.
 import { derivedPhraseLayouts } from "#state/harmonicAnalysis/engine/phraseLayoutHypotheses.ts";
 import { derivedPhrasePairs } from "#state/harmonicAnalysis/engine/phrasePairHypotheses.ts";
 import { derivedProgressions } from "#state/harmonicAnalysis/engine/progressionHypotheses.ts";
-import { derivedSequences } from "#state/harmonicAnalysis/engine/sequenceHypotheses.ts";
 import {
   isOutranked,
   type RankedKind,
-  setAside,
-} from "#state/harmonicAnalysis/engine/setAside.ts";
+  rankLayer,
+} from "#state/harmonicAnalysis/engine/ranking.ts";
+import {
+  reconsideredAtCadence,
+  reconsideredByNotes,
+} from "#state/harmonicAnalysis/engine/reevaluation.ts";
+import { derivedSequences } from "#state/harmonicAnalysis/engine/sequenceHypotheses.ts";
 import { derivedSuccessions } from "#state/harmonicAnalysis/engine/successionHypotheses.ts";
 import { derivedTonicizations } from "#state/harmonicAnalysis/engine/tonicizationHypotheses.ts";
 import {
@@ -73,27 +79,30 @@ export type Rankings = Readonly<Partial<Record<RankedKind, Ranking>>>;
 /** The engine's snapshot after each event of the passage, in order. */
 export function analyse(observations: Observations): readonly Snapshot[] {
   let hypotheses: ReadonlyMap<string, Hypothesis> = new Map();
+  let keyHeard: string | undefined;
   return observations.events.map((_, eventIndex) => {
     const heard = heardUpTo(observations, eventIndex);
-    const { hypotheses: next, rankings } = revised(heard, hypotheses);
+    const { hypotheses: next, rankings } = revised(heard, hypotheses, keyHeard);
     const changes = changesBetween(hypotheses, next, eventIndex);
     hypotheses = next;
+    keyHeard = rankings.Key?.best.at(-1)?.id;
     return { heard, hypotheses: next, changes, rankings };
   });
 }
 
-/** The hypotheses after the latest event heard, from those before it. */
+/** The hypotheses after the latest event heard, from those before it and the key the best path heard at the event before. */
 export function revised(
   heard: Heard,
   before: ReadonlyMap<string, Hypothesis>,
+  keyHeard: string | undefined,
 ): Readonly<{
   hypotheses: ReadonlyMap<string, Hypothesis>;
   rankings: Rankings;
 }> {
   const found = new Map(before);
   const rankings: Partial<Record<RankedKind, Ranking>> = {};
-  // A hypothesis outranked stays set aside, even where the hypotheses it was built from would give it again.
-  // One set aside only with what it rested on comes back wherever its layer finds it again.
+  // A hypothesis outranked stays unlikely, even where the hypotheses it was built from would give it again, until one of its conditions for reevaluation is met.
+  // One unlikely only through what it rests on comes back wherever its layer finds it again.
   const add = (hypotheses: Iterable<Hypothesis>) => {
     for (const hypothesis of hypotheses) {
       const known = found.get(hypothesis.id);
@@ -102,16 +111,20 @@ export function revised(
     }
   };
   const rank = (kind: RankedKind) => {
-    const ranked = setAside(heard, found, before, kind);
+    const ranked = rankLayer(heard, found, before, kind);
     rankings[kind] = ranked.ranking;
-    add(ranked.setAside);
+    add(ranked.unlikely);
     add(withoutSupport(found));
   };
+  const reconsidered = reconsideredByNotes(heard, before, keyHeard);
+  for (const hypothesis of reconsidered) found.set(hypothesis.id, hypothesis);
   const tolerations: Toleration[] = [];
   const tolerate = (chordId: string, pending: Toleration["pending"][]) =>
     tolerations.push(...pending.map((each) => ({ pending: each, chordId })));
-  for (const hypothesis of before.values())
-    if (!isLive(hypothesis)) continue;
+  for (const hypothesis of [...found.values()])
+    if (hypothesis.kind === "Chord" && isUnlikelyAndSounding(hypothesis))
+      found.set(hypothesis.id, followedUnlikely(heard, hypothesis));
+    else if (!isLive(hypothesis)) continue;
     else if (hypothesis.kind === "Chord") {
       const judged = judgeEvent(heard, hypothesis, heard.eventIndex);
       found.set(hypothesis.id, judged.hypothesis);
@@ -152,8 +165,75 @@ export function revised(
     ...openedKeys(heard, openedChordsKept, found),
   ];
   add(opened);
-  rank("Key");
-  add(derivedNumerals(found));
+  const built = () => {
+    rank("Key");
+    const bestKeyIds = (rankings.Key?.best ?? []).map((each) => each.id);
+    add(derivedNumerals(found, new Set(bestKeyIds)));
+    buildOnNumerals(heard, found, add, rank);
+  };
+  built();
+  // What a cadence ending a phrase bears on is ranked again with everything else, and what rests on it is built again from it.
+  const atCadence = reconsideredAtCadence(
+    found,
+    before,
+    rankings.Phrase?.best ?? [],
+  );
+  for (const hypothesis of atCadence) found.set(hypothesis.id, hypothesis);
+  if (atCadence.length > 0) built();
+  for (const hypothesis of [...reconsidered, ...atCadence])
+    keepAsBefore(found, before, hypothesis.id);
+  return { hypotheses: found, rankings };
+}
+
+function isUnlikelyAndSounding(chord: ChordHypothesis): boolean {
+  return chord.end === undefined && isOutranked(chord);
+}
+
+/**
+ * An unlikely chord still sounding, with its span kept up to date by the notes just heard, so that it can be weighed again as it stands.
+ * It stays unlikely meanwhile, and nothing opens from it.
+ */
+function followedUnlikely(
+  heard: Heard,
+  chord: ChordHypothesis,
+): ChordHypothesis {
+  const { hypothesis } = judgeEvent(
+    heard,
+    { ...chord, status: "Open" },
+    heard.eventIndex,
+  );
+  return hypothesis.status === "Closed"
+    ? hypothesis
+    : { ...hypothesis, status: "Unlikely", reasons: chord.reasons };
+}
+
+/**
+ * An unlikely hypothesis weighed again and still unlikely stays as it was last weighed, unless it went on being heard, as an open chord does,
+ * or a cadence confirmed it.
+ */
+function keepAsBefore(
+  found: Map<string, Hypothesis>,
+  before: ReadonlyMap<string, Hypothesis>,
+  id: string,
+): void {
+  const now = found.get(id);
+  const earlier = before.get(id);
+  if (now === undefined || earlier === undefined || !isOutranked(now)) return;
+  const isHeard = earlier.kind === "Chord" && earlier.end === undefined;
+  const isConfirmed =
+    now.kind === "Key" &&
+    earlier.kind === "Key" &&
+    now.confirmedBy !== earlier.confirmedBy;
+  if (!isHeard && !isConfirmed) found.set(id, earlier);
+}
+
+/** The layers built on Roman numerals, from cadences to phrase groups, with single phrases ranked on the way. */
+function buildOnNumerals(
+  heard: Heard,
+  found: ReadonlyMap<string, Hypothesis>,
+  add: (hypotheses: Iterable<Hypothesis>) => void,
+  rank: (kind: RankedKind) => void,
+): void {
   add(derivedCadences(heard, found));
   add(derivedModulations(heard, found));
   add(derivedEmbellishingChords(heard, found));
@@ -175,5 +255,4 @@ export function revised(
   ])
     add(derive(heard, found));
   add(withoutSupport(found));
-  return { hypotheses: found, rankings };
 }

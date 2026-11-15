@@ -118,6 +118,7 @@ function opened(
     restsOn: reason.via === undefined ? [] : [reason.via],
     reasons: [reason],
     key,
+    confirmedBy: undefined,
   };
 }
 

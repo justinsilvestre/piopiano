@@ -24,12 +24,12 @@ export function dependenceOf(hypothesis: Hypothesis): Dependence {
 }
 
 export const dependenceConditions = {
-  SetAside: "What it rests on has been set aside.",
+  Unlikely: "What it rests on has become unlikely.",
   Closed: "What it rests on can no longer hold.",
 } as const;
 
 /**
- * The live hypotheses that have lost what they rest on, set aside where what they lost was set aside and closed otherwise.
+ * The live hypotheses that have lost what they rest on, unlikely where what they lost is unlikely and closed otherwise.
  * A hypothesis that falls this way can take others down with it, so the search goes on until nothing more falls.
  */
 export function withoutSupport(
@@ -60,7 +60,7 @@ export function withoutSupport(
 function statusAfterLoss(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   hypothesis: Hypothesis,
-): "SetAside" | "Closed" | undefined {
+): "Unlikely" | "Closed" | undefined {
   const dependence = dependenceOf(hypothesis);
   if (!isLive(hypothesis) || dependence === "Suggested") return undefined;
   const supports = supportsOf(hypotheses, hypothesis);
@@ -69,8 +69,8 @@ function statusAfterLoss(
     supports.length > 0 &&
     (dependence === "All" ? lost.length > 0 : lost.length === supports.length);
   if (!isLost) return undefined;
-  return lost.some((each) => each.status === "SetAside")
-    ? "SetAside"
+  return lost.some((each) => each.status === "Unlikely")
+    ? "Unlikely"
     : "Closed";
 }
 

@@ -8,28 +8,28 @@ import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 const snapshots = analyse(observe(steps.slice(0, 13)));
 const latest = snapshots.at(-1)?.hypotheses ?? new Map<string, Hypothesis>();
 
-/** The latest hypotheses with one of them set aside. */
-function withSetAside(id: string): ReadonlyMap<string, Hypothesis> {
+/** The latest hypotheses with one of them unlikely. */
+function withUnlikely(id: string): ReadonlyMap<string, Hypothesis> {
   const hypothesis = latest.get(id);
   if (hypothesis === undefined) throw new Error(`No hypothesis ${id}`);
-  return new Map([...latest, [id, { ...hypothesis, status: "SetAside" }]]);
+  return new Map([...latest, [id, { ...hypothesis, status: "Unlikely" }]]);
 }
 
 const fallenIds = (hypotheses: ReadonlyMap<string, Hypothesis>) =>
   withoutSupport(hypotheses).map((each) => each.id);
 
 describe("withoutSupport", () => {
-  it("sets aside a numeral whose key is set aside", () => {
-    expect(fallenIds(withSetAside("key:0:C"))).toContain(
+  it("makes a numeral unlikely whose key is unlikely", () => {
+    expect(fallenIds(withUnlikely("key:0:C"))).toContain(
       "numeral:chord:0-10:C:C",
     );
   });
 
-  it("keeps a key whose suggesting chord is set aside", () => {
-    expect(fallenIds(withSetAside("chord:0-10:C"))).not.toContain("key:0:C");
+  it("keeps a key whose suggesting chord is unlikely", () => {
+    expect(fallenIds(withUnlikely("chord:0-10:C"))).not.toContain("key:0:C");
   });
 
-  it("finds nothing to set aside while every support holds", () => {
+  it("finds nothing to make unlikely while every support holds", () => {
     expect(fallenIds(latest)).toEqual([]);
   });
 });

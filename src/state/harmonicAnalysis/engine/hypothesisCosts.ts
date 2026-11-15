@@ -74,6 +74,12 @@ const SHORTEST = 0.25;
 /** Changing key costs this much (Temperley's modulation rule). */
 const MODULATION = 6;
 
+/**
+ * A change of key that no cadence has confirmed yet costs this much more, since it may be heard as a tonicization instead
+ * (Burstein & Straus, p. 374; Kostka, Payne & Almén, p. 299).
+ */
+const UNCONFIRMED_MODULATION = 3;
+
 /** A phrase costs this much for each measure it falls short of or goes beyond four or eight measures. */
 const PER_MEASURE_FROM_TYPICAL = 1;
 
@@ -162,7 +168,11 @@ export function keyStage(heard: Heard, key: KeyHypothesis): Stage {
           profileShortfall(key.key, note.pitchClass) * beatsOf(heard, note) +
           (isUnmetLeadingTone(heard, key.key, note) ? UNMET_LEADING_TONE : 0),
       ),
-    entryCost: key.start === 0 ? 0 : MODULATION,
+    entryCost:
+      key.start === 0
+        ? 0
+        : MODULATION +
+          (key.confirmedBy === undefined ? UNCONFIRMED_MODULATION : 0),
   };
 }
 

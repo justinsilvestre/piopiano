@@ -31,17 +31,25 @@ import {
 } from "#state/harmonicAnalysis/patterns/numeral.ts";
 import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
 
-/** Every numeral the chords and keys give now, and every earlier one they no longer give, closed. */
+/**
+ * Every numeral the chords and keys give now, and every earlier one they no longer give, closed.
+ * Where more than one hypothesis holds the same key over a chord, as when the analysis weighs where a change of key began,
+ * the numeral rests on the one on the best path of keys.
+ */
 export function derivedNumerals(
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  bestKeyIds: ReadonlySet<string>,
 ): readonly NumeralHypothesis[] {
   const all = [...hypotheses.values()];
   const chords = all.flatMap((each) =>
     each.kind === "Chord" && isLive(each) ? [each] : [],
   );
-  const keys = all.flatMap((each) =>
-    each.kind === "Key" && isLive(each) ? [each] : [],
-  );
+  const keys = all
+    .flatMap((each) => (each.kind === "Key" && isLive(each) ? [each] : []))
+    .sort(
+      (first, second) =>
+        Number(bestKeyIds.has(first.id)) - Number(bestKeyIds.has(second.id)),
+    );
   const found = new Map<string, NumeralHypothesis>();
   for (const chord of chords)
     for (const key of keys) {
