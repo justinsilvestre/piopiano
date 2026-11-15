@@ -36,10 +36,15 @@ A user,
 - when the cursor is on any note,
   - [x] sees a bar for each reading considered so far, under the music it is about, in rows for notes, chords, Roman numerals, key, cadences, and phrases.
   - [x] sees only readings that the music up to the cursor suggests.
+  - [x] sees Roman numerals only for the keys and chords of the highlighted way of hearing the passage, or of the most likely one when every reading is shown.
+  - [x] sees each row keep the same height from note to note.
   - [x] sees a better-supported reading in a fuller color.
   - [x] sees readings that compete for the same music stacked, with the best supported on top.
-  - [x] sees a reading that has lost nearly all its support struck through rather than removed.
+  - [x] sees a reading move up or down the stack as it gains or loses support against its neighbors.
+  - [x] sees a reading that has just lost nearly all its support struck through.
   - [x] sees a larger dot under a note that changed more readings.
+- when they move the cursor past the note where a reading lost nearly all its support,
+  - [x] no longer sees that reading, unless the music brings it back.
 - when the note under the cursor changed a reading,
   - [x] sees that reading's bar outlined, in a color that tells whether it is new, stronger, weaker, or heard differently.
 
@@ -55,6 +60,7 @@ A user,
   - [x] sees the way of hearing the passage that accounts for its notes best highlighted, and the others faded.
 - when they press the button for a less likely reading,
   - [x] sees the most likely way of hearing the passage highlighted with that reading swapped in, along with any readings that only make sense alongside it, and the others faded.
+  - [x] sees the Roman numerals switch to the keys and chords of that way of hearing the passage.
 - when they press "Every reading",
   - [x] sees all the bars plain again.
 - when they move the cursor back to a note that comes before the reading they chose,
