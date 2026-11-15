@@ -16,15 +16,23 @@ import {
   type Belief,
   beliefsAt,
   changesAt,
-  SET_ASIDE_BELOW,
-  spanUntil,
 } from "#state/harmonicAnalysis/belief.ts";
 import type { Placement } from "#state/page/harmonicAnalysis.ts";
-import { rowsOf } from "#state/page/harmonicAnalysisRows.ts";
+import {
+  type HeardAs,
+  keyIdsHeard,
+  membersHeard,
+} from "#state/page/harmonicAnalysisInterpretations.ts";
+import {
+  keyFilter,
+  placedInLane,
+  rowCountsOf,
+  shownAt,
+} from "#state/page/harmonicAnalysisLanePlacement.ts";
 
 export type Lane = Readonly<{
   layer: Layer;
-  /** How many rows the lane's bars take up at the event. */
+  /** How many rows the lane keeps, the same at every event unless the bars shown need more. */
   rowCount: number;
   bars: readonly Bar[];
 }>;
@@ -51,22 +59,25 @@ export type Bar = Readonly<{
 export type Emphasis = "Plain" | "Chosen" | "Supporting" | "Rival" | "Aside";
 
 /**
- * The lanes after the given event. With a hypothesis chosen, every bar says how it relates to that one.
- * Otherwise, given the members of an interpretation of the whole passage, the bars outside the interpretation are set aside.
+ * The lanes after the given event. The Roman numerals lane shows the numerals in the keys of the interpretation highlighted,
+ * or of the most likely one when every reading is shown. With a hypothesis chosen, every bar says how it relates to that one,
+ * and the chosen one is shown whatever its key. Otherwise, the bars outside the interpretation highlighted are set aside.
  */
 export function lanes(
   analysis: Analysis,
   eventIndex: number,
   chosenId: string | undefined,
-  memberIds: ReadonlySet<string> | undefined = undefined,
+  heardAs: HeardAs = EVERYTHING,
 ): readonly Lane[] {
-  const key = [analysis, eventIndex, chosenId, memberIds] as const;
+  const key = [analysis, eventIndex, chosenId, heardAs] as const;
   if (latest?.key.every((each, index) => each === key[index]))
     return latest.lanes;
-  const found = lanesWorkedOut(analysis, eventIndex, chosenId, memberIds);
+  const found = lanesWorkedOut(analysis, eventIndex, chosenId, heardAs);
   latest = { key, lanes: found };
   return found;
 }
+
+const EVERYTHING: HeardAs = { kind: "Everything" };
 
 /** The lanes last worked out and what they were worked out for, since the page draws them again for the same event and choice. */
 let latest:
@@ -77,73 +88,48 @@ function lanesWorkedOut(
   analysis: Analysis,
   eventIndex: number,
   chosenId: string | undefined,
-  memberIds: ReadonlySet<string> | undefined,
+  heardAs: HeardAs,
 ): readonly Lane[] {
   const beliefs = beliefsAt(analysis, eventIndex);
-  const until = heardUntil(analysis, eventIndex);
   const changes = new Map(
     changesAt(analysis, eventIndex).map((change) => [
       change.hypothesis.id,
       change.revision.kind,
     ]),
   );
+  const memberIds = membersHeard(analysis, eventIndex, heardAs);
   const emphasisOf =
     emphasis(analysis, beliefs, chosenId) ??
     ((id: string): Emphasis =>
       memberIds === undefined || memberIds.has(id) ? "Plain" : "Aside");
   const isLeading = leaderFinder(analysis, beliefs);
-  const shown = shownAt(analysis, eventIndex, beliefs);
+  const isInKeyHeard = keyFilter(
+    analysis,
+    keyIdsHeard(analysis, eventIndex, heardAs),
+    chosenId,
+  );
+  const shown = shownAt(analysis, eventIndex).filter(isInKeyHeard);
+  const rowCounts = rowCountsOf(analysis);
   return layers.map((layer) => {
-    const inLayer = shown
-      .filter((belief) => belief.hypothesis.layer === layer)
-      .sort((a, b) => b.support - a.support);
-    const spans = inLayer.map((belief) => spanUntil(belief.span, until));
-    const rows = rowsOf(onsetsOf(analysis), spans);
-    const spanOf = (index: number) => spans[index] ?? { start: 0, end: 0 };
+    const placed = placedInLane(
+      analysis,
+      eventIndex,
+      shown.filter((belief) => belief.hypothesis.layer === layer),
+    );
     return {
       layer,
-      rowCount: Math.max(1, ...rows.map((row) => row + 1)),
-      bars: inLayer.map((belief, index) => ({
-        belief,
-        ...spanOf(index),
-        row: rows[index] ?? 0,
-        leads: isLeading(belief),
-        change: changes.get(belief.hypothesis.id),
-        emphasis: emphasisOf(belief.hypothesis.id),
+      rowCount: Math.max(
+        rowCounts.get(layer) ?? 1,
+        ...placed.map((bar) => bar.row + 1),
+      ),
+      bars: placed.map((bar) => ({
+        ...bar,
+        leads: isLeading(bar.belief),
+        change: changes.get(bar.belief.hypothesis.id),
+        emphasis: emphasisOf(bar.belief.hypothesis.id),
       })),
     };
   });
-}
-
-/**
- * The hypotheses that have bars at an event: those the notes have not ruled out, leaving out any whose support had already fallen away
- * at the event before, so that a hypothesis is struck through for one event before it goes.
- */
-function shownAt(
-  analysis: Analysis,
-  eventIndex: number,
-  beliefs: readonly Belief[],
-): readonly Belief[] {
-  const fallenBefore = new Set(
-    eventIndex === 0
-      ? []
-      : beliefsAt(analysis, eventIndex - 1)
-          .filter((belief) => belief.support < SET_ASIDE_BELOW)
-          .map((belief) => belief.hypothesis.id),
-  );
-  return beliefs.filter(
-    (belief) =>
-      !belief.isRuledOut &&
-      !(
-        belief.support < SET_ASIDE_BELOW &&
-        fallenBefore.has(belief.hypothesis.id)
-      ),
-  );
-}
-
-/** The time up to which the passage has been heard at an event: the onset of the next event, or the end of the passage. */
-export function heardUntil(analysis: Analysis, eventIndex: number): number {
-  return analysis.events[eventIndex + 1]?.onset ?? analysis.length;
 }
 
 /** The horizontal position of a time on the score, in pixels: that of the first step at or after it, or the score's right edge. */
@@ -159,16 +145,6 @@ export function leftOf(
 }
 
 const TOLERANCE = 1 / 1024;
-
-const onsetsByAnalysis = new WeakMap<Analysis, readonly number[]>();
-
-function onsetsOf(analysis: Analysis): readonly number[] {
-  const known = onsetsByAnalysis.get(analysis);
-  if (known) return known;
-  const onsets = analysis.events.map((event) => event.onset);
-  onsetsByAnalysis.set(analysis, onsets);
-  return onsets;
-}
 
 /** Whether a bar's hypothesis has no rival better supported, among the hypotheses proposed so far. */
 function leaderFinder(

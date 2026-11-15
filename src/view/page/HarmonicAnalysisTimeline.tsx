@@ -4,7 +4,7 @@ import { z } from "zod";
 import { parse } from "#core/schema.ts";
 import { actions } from "#state/app/appAction.ts";
 import type { Analysis, Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
-import { SET_ASIDE_BELOW } from "#state/harmonicAnalysis/belief.ts";
+import { heardUntil, SET_ASIDE_BELOW } from "#state/harmonicAnalysis/belief.ts";
 import { layerTerm } from "#state/harmonicAnalysis/glossary.ts";
 import * as Position from "#state/harmonicAnalysis/position.ts";
 import { layerName, supportWord } from "#state/harmonicAnalysis/wording.ts";
@@ -13,11 +13,9 @@ import {
   type Model,
   type Placement,
 } from "#state/page/harmonicAnalysis.ts";
-import { membersHeard } from "#state/page/harmonicAnalysisInterpretations.ts";
 import {
   type Bar,
   blocksOf,
-  heardUntil,
   type Lane,
   lanes,
   leftOf,
@@ -105,19 +103,16 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
               placement={placement}
               eventIndex={eventIndex}
             />
-            {lanes(
-              analysis,
-              eventIndex,
-              model.chosenId,
-              membersHeard(analysis, eventIndex, model.heardAs),
-            ).map((lane) => (
-              <LaneRow
-                key={lane.layer}
-                analysis={analysis}
-                lane={lane}
-                placement={placement}
-              />
-            ))}
+            {lanes(analysis, eventIndex, model.chosenId, model.heardAs).map(
+              (lane) => (
+                <LaneRow
+                  key={lane.layer}
+                  analysis={analysis}
+                  lane={lane}
+                  placement={placement}
+                />
+              ),
+            )}
           </>
         )}
       </div>

@@ -4,13 +4,17 @@ import {
   type Layer,
   layers,
 } from "#state/harmonicAnalysis/analysis.ts";
-import { type Belief, spanUntil } from "#state/harmonicAnalysis/belief.ts";
+import {
+  type Belief,
+  heardUntil,
+  spanUntil,
+} from "#state/harmonicAnalysis/belief.ts";
 import {
   type Interpretation,
   interpretationsAt,
 } from "#state/harmonicAnalysis/interpretation.ts";
 import { measuresLabel } from "#state/harmonicAnalysis/position.ts";
-import { heardUntil } from "#state/page/harmonicAnalysisTimeline.ts";
+import { keyIdsOf } from "#state/page/harmonicAnalysisLanePlacement.ts";
 
 /**
  * What the timeline brings out: every hypothesis considered, only the most likely interpretation,
@@ -83,6 +87,21 @@ export function membersHeard(
   heardAs: HeardAs,
 ): ReadonlySet<string> | undefined {
   return interpretationHeard(analysis, eventIndex, heardAs)?.memberIds;
+}
+
+/**
+ * The keys the Roman numerals are read in at the given event: those of the interpretation shown, or of the most likely one when everything is shown.
+ * Nothing when the analysis offers no interpretation.
+ */
+export function keyIdsHeard(
+  analysis: Analysis,
+  eventIndex: number,
+  heardAs: HeardAs,
+): ReadonlySet<string> | undefined {
+  const interpretation =
+    interpretationHeard(analysis, eventIndex, heardAs) ??
+    interpretationsAt(analysis, eventIndex)[0];
+  return interpretation && keyIdsOf(analysis, interpretation);
 }
 
 /** What is shown at the given event: the choice made, or everything while the chosen alternative has not come up yet. */

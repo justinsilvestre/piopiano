@@ -61,6 +61,11 @@ export function historyOf(
   );
 }
 
+/** The time up to which the passage has been heard at an event: the onset of the next event, or the end of the passage. */
+export function heardUntil(analysis: Analysis, eventIndex: number): number {
+  return analysis.events[eventIndex + 1]?.onset ?? analysis.length;
+}
+
 /** The span with a definite end: its own, or the given time if it is still going on. */
 export function spanUntil(
   span: Span,

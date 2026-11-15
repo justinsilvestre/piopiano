@@ -11,11 +11,11 @@ import {
   beliefsAt,
   type Change,
   changesAt,
+  heardUntil,
   historyOf,
   spanUntil,
 } from "#state/harmonicAnalysis/belief.ts";
 import { spanLabel } from "#state/harmonicAnalysis/position.ts";
-import { heardUntil } from "#state/page/harmonicAnalysisTimeline.ts";
 
 /** The revisions an event made, as the page lists them. */
 export type ChangeLine = Readonly<{

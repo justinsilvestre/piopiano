@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSonatina.ts";
+import type { HeardAs } from "#state/page/harmonicAnalysisInterpretations.ts";
 import {
   type Bar,
   lanes,
@@ -12,8 +13,9 @@ function bar(
   eventIndex: number,
   id: string,
   chosenId?: string,
+  heardAs: HeardAs = { kind: "Everything" },
 ): Bar | undefined {
-  return lanes(analysis, eventIndex, chosenId)
+  return lanes(analysis, eventIndex, chosenId, heardAs)
     .flatMap((lane) => lane.bars)
     .find((each) => each.belief.hypothesis.id === id);
 }
@@ -57,11 +59,34 @@ describe("lanes", () => {
     expect(bar(40, "key-G")?.row).toBe(1);
   });
 
-  it("gives each lane as many rows as its bars need at the event", () => {
-    const keyLane = lanes(analysis, 0, undefined).find(
-      (lane) => lane.layer === "Key",
-    );
-    expect(keyLane?.rowCount).toBe(2);
+  it("gives each lane the same number of rows at every event", () => {
+    const rowCounts = (eventIndex: number) =>
+      lanes(analysis, eventIndex, undefined).map((lane) => lane.rowCount);
+    expect(rowCounts(0)).toEqual(rowCounts(lastEvent));
+  });
+
+  describe("in the Roman numerals lane", () => {
+    const alternativeKey: HeardAs = { kind: "Alternative", rootId: "key-C-on" };
+
+    it("leaves out numerals in keys the most likely interpretation does not take", () => {
+      expect(bar(lastEvent, "numeral-V-8")).toBeUndefined();
+    });
+
+    it("shows the numerals in the keys of the interpretation highlighted", () => {
+      expect(
+        bar(lastEvent, "numeral-V-8", undefined, alternativeKey),
+      ).toBeDefined();
+    });
+
+    it("leaves out the numerals in keys the interpretation highlighted does not take", () => {
+      expect(
+        bar(lastEvent, "numeral-I-8", undefined, alternativeKey),
+      ).toBeUndefined();
+    });
+
+    it("shows the chosen numeral whatever its key", () => {
+      expect(bar(lastEvent, "numeral-V-8", "numeral-V-8")).toBeDefined();
+    });
   });
 
   describe("when a hypothesis is chosen", () => {
@@ -72,9 +97,7 @@ describe("lanes", () => {
     });
 
     it("marks its rivals", () => {
-      expect(bar(lastEvent, "numeral-V-8", "numeral-I-8")?.emphasis).toBe(
-        "Rival",
-      );
+      expect(bar(lastEvent, "key-C-on", "key-G")?.emphasis).toBe("Rival");
     });
 
     it("sets unrelated hypotheses aside", () => {
