@@ -144,16 +144,17 @@ export function cadencesOf(
   });
 }
 
-type PairPattern = Readonly<{
+/** The most specific pattern a pair of phrases matches, and the cadences of the two phrases that make the match. */
+type PairMatch = Readonly<{
   pattern: Pattern;
   cadences: readonly CadenceHypothesis[];
 }>;
 
-function pairPatternOf(
+function bestMatchOf(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   isJoined: (first: CadenceHypothesis, second: CadenceHypothesis) => boolean,
   [first, second]: readonly [PhraseHypothesis, PhraseHypothesis],
-): PairPattern {
+): PairMatch {
   const matches = cadencesOf(hypotheses, first).flatMap((one) =>
     cadencesOf(hypotheses, second).flatMap((other) =>
       isJoined(one, other)
@@ -179,9 +180,9 @@ function pairHypotheses(
   isJoined: (first: CadenceHypothesis, second: CadenceHypothesis) => boolean,
   phrases: readonly [PhraseHypothesis, PhraseHypothesis],
 ): readonly PhraseHypothesis[] {
-  const pairPattern = pairPatternOf(hypotheses, isJoined, phrases);
-  const pair = pairOf(pairPattern, phrases);
-  if (pairPattern.pattern !== period) return [pair];
+  const match = bestMatchOf(hypotheses, isJoined, phrases);
+  const pair = pairOf(match, phrases);
+  if (match.pattern !== period) return [pair];
   const [first, second] = phrases;
   const kind = periodKindOf(heard, hypotheses, phrases);
   return [
@@ -207,26 +208,22 @@ const NAMES = new Map(
 );
 
 function pairOf(
-  pairPattern: PairPattern,
+  match: PairMatch,
   [first, second]: readonly [PhraseHypothesis, PhraseHypothesis],
 ): PhraseHypothesis {
-  const [one, other] = pairPattern.cadences;
+  const [one, other] = match.cadences;
   return {
     kind: "Phrase",
     id: `phrase-pair:${first.id}>${second.id}`,
     layer: "Phrase",
-    label: pairPattern.pattern.name,
-    claim: `Two phrases heard as a ${NAMES.get(pairPattern.pattern) ?? "phrase pair"}.`,
-    pattern: pairPattern.pattern,
+    label: match.pattern.name,
+    claim: `Two phrases heard as a ${NAMES.get(match.pattern) ?? "phrase pair"}.`,
+    pattern: match.pattern,
     start: first.start,
     end: second.end,
     status: second.status,
     support: one === undefined ? 1 / 2 : 1,
-    restsOn: [
-      first.id,
-      second.id,
-      ...pairPattern.cadences.map((each) => each.id),
-    ],
+    restsOn: [first.id, second.id, ...match.cadences.map((each) => each.id)],
     reasons: [
       { condition: phrasePairConditions.follows, isMet: true, noteIds: [] },
       {
@@ -238,7 +235,7 @@ function pairOf(
         noteIds: [],
       },
     ],
-    cadenceIds: pairPattern.cadences.map((each) => each.id),
+    cadenceIds: match.cadences.map((each) => each.id),
     goal: second.goal,
   };
 }
