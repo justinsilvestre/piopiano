@@ -116,7 +116,31 @@ export type Hypothesis = Readonly<{
   pattern?: Pattern;
   /** The notes the hypothesis is about, by id: a chord's members, an embellishing tone's note, or the note in the bass. */
   noteIds?: readonly number[];
+  /** What the hypothesis leads a listener to expect next, such as the tonic after a leading tone in its key. */
+  projections?: readonly Projection[];
 }>;
+
+/**
+ * Something a hypothesis leads a listener to expect, from the event that raises it up to the event that answers it, if the passage has one.
+ * A note is expected to follow a note in its line, a given number of letter names above or below it; a chord is expected to follow the chord.
+ */
+export type Projection =
+  | Readonly<{
+      kind: "Note";
+      /** The note that raises the expectation. */
+      noteId: number;
+      midi: number;
+      letterSteps: number;
+      from: number;
+      until: number | undefined;
+    }>
+  | Readonly<{
+      kind: "Chord";
+      /** The chord expected, as a chord symbol. */
+      label: string;
+      from: number;
+      until: number | undefined;
+    }>;
 
 /** A stretch of the passage, in whole notes from its start. A span with no end is still going on at the latest event heard. */
 export type Span = Readonly<{ start: number; end: number | undefined }>;
