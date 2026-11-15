@@ -2,7 +2,9 @@
  * Phrases. A phrase opens at the start of the passage, or where a phrase before it ended, and ends with a cadence:
  * one phrase is heard for each cadence goal that begins after it starts, at least the assumed fewest measures later.
  * Since both books define a phrase by its cadence, every cadence other than an evaded one may end one; the phrase ends with the cadence's goal chord.
- * Its fit is half for ending with a cadence and half for holding no other cadence that ends inside it.
+ * Its fit is a third for each condition it meets: ending with a cadence, holding no other cadence that ends inside it,
+ * and not beginning again as it began right after a cadence inside it. Such a return of the opening in the middle of a passage marks
+ * the second phrase of a parallel period (Kostka, Payne & Almén, p. 164), by far the most common kind of period (Burstein & Straus, p. 484).
  */
 
 import { assumptions } from "#state/harmonicAnalysis/engine/assumptions.ts";
@@ -13,6 +15,10 @@ import type {
   PhraseHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  isSameBeginning,
+  openingAt,
+} from "#state/harmonicAnalysis/engine/melodicMatch.ts";
 import { changedVersions } from "#state/harmonicAnalysis/engine/rebuilding.ts";
 import {
   type Changes,
@@ -24,6 +30,8 @@ import { phrase } from "#state/harmonicAnalysis/patterns/cadence.ts";
 export const phraseConditions = {
   cadence: "It ends with a cadence.",
   noCadenceInside: "No other cadence ends inside it.",
+  noReturnInside:
+    "It does not begin again as it began right after a cadence inside it, as the second phrase of a parallel period would.",
 } as const;
 
 /**
@@ -53,7 +61,7 @@ export function derivedPhrases(
     for (const [goalStart, ending] of goals) {
       if (goalStart <= start || !isLongEnough(heard, start, goalStart))
         continue;
-      const hypothesis = phraseOf(start, ending, ends);
+      const hypothesis = phraseOf(heard, start, ending, ends);
       found.set(hypothesis.id, hypothesis);
       if (hypothesis.end !== undefined) starts.add(hypothesis.end);
     }
@@ -110,6 +118,7 @@ function isLongEnough(heard: Heard, start: number, goalStart: number): boolean {
 }
 
 function phraseOf(
+  heard: Heard,
   start: number,
   cadences: readonly CadenceHypothesis[],
   ends: readonly number[],
@@ -120,6 +129,10 @@ function phraseOf(
     ? undefined
     : Math.max(...cadences.map((each) => each.end ?? 0));
   const inside = ends.filter((each) => each > start && each < goalStart);
+  const isReturnedInside = inside.some((each) =>
+    isOpeningReturnedAt(heard, start, each, goalStart),
+  );
+  const met = 1 + (inside.length === 0 ? 1 : 0) + (isReturnedInside ? 0 : 1);
   return {
     kind: "Phrase",
     id: `phrase:${start}:${goalStart}`,
@@ -130,7 +143,7 @@ function phraseOf(
     start,
     end,
     status: isOpen ? "Open" : "Ended",
-    support: inside.length === 0 ? 1 : 1 / 2,
+    support: met / 3,
     restsOn: cadences.map((each) => each.id),
     reasons: [
       { condition: phraseConditions.cadence, isMet: true, noteIds: [] },
@@ -139,8 +152,36 @@ function phraseOf(
         isMet: inside.length === 0,
         noteIds: [],
       },
+      {
+        condition: phraseConditions.noReturnInside,
+        isMet: !isReturnedInside,
+        noteIds: [],
+      },
     ],
     cadenceIds: cadences.map((each) => each.id),
     goal: goalStart,
   };
+}
+
+/**
+ * Whether the measure of melody from the event begins as the phrase did, at the same place in the measure.
+ * The measure must be heard whole before the phrase's goal, so that the answer does not change once the phrase is found.
+ */
+function isOpeningReturnedAt(
+  heard: Heard,
+  start: number,
+  event: number,
+  goalStart: number,
+): boolean {
+  const [first, returned, goal] = [start, event, goalStart].map(
+    (index) => heard.events[index],
+  );
+  if (first === undefined || returned === undefined || goal === undefined)
+    return false;
+  return (
+    returned.onset - returned.measureStart ===
+      first.onset - first.measureStart &&
+    returned.onset + returned.measureLength <= goal.onset &&
+    isSameBeginning(openingAt(heard, start), openingAt(heard, event))
+  );
 }

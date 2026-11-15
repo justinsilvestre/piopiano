@@ -47,7 +47,7 @@ export const unlikelyConditions = {
     "Another way of dividing the music into chords leaves fewer notes outside its chords and changes chord on stronger beats.",
   Key: "Another key, or another place to change key, suits the notes heard so far much better. A change of key counts for less until a cadence confirms it.",
   Phrase:
-    "Another way of dividing the music into phrases gives phrases nearer four or eight measures long, with cadences on stronger beats.",
+    "Another way of dividing the music into phrases gives phrases nearer four or eight measures long, with cadences on stronger beats, and starts a new phrase where the opening comes back after a cadence.",
 } as const;
 
 export type RankedKind = keyof typeof MARGINS;

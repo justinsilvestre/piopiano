@@ -52,6 +52,27 @@ export function similarityOf(
   return agreeing / (2 * (longest - 1));
 }
 
+/** The melody of the measure that begins at the event: the stretch two phrases are compared by. */
+export function openingAt(
+  heard: Heard,
+  eventIndex: number,
+): readonly MelodyNote[] {
+  const event = heard.events[eventIndex];
+  return event === undefined
+    ? []
+    : melodyFrom(heard, event.onset, event.measureLength);
+}
+
+/** Whether the second stretch begins as the first does, on the same notes or nearly so, as the second phrase of a parallel period does. */
+export function isSameBeginning(
+  first: readonly MelodyNote[],
+  second: readonly MelodyNote[],
+): boolean {
+  return (
+    similarityOf(first, second) >= SAME_IDEA && !isTransposed(first, second)
+  );
+}
+
 /** Whether the second stretch begins on another pitch than the first. */
 export function isTransposed(
   first: readonly MelodyNote[],
