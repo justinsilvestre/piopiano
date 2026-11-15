@@ -69,23 +69,6 @@ A user,
 - when they move the cursor back to a note that comes before the reading they chose,
   - [x] sees every reading, and finds their choice highlighted again once the cursor reaches it.
 
-## The reduction
-
-Under the readings, the screen shows a **reduction** of the music heard so far: the passage simplified to the voices it is made of, one chord at a time, with the notes that only decorate the chords left out, as textbooks print under an example.
-
-A user,
-
-- when the cursor is on any note,
-  - [x] sees the reduction of the music up to the cursor, on a grand staff, growing as the cursor moves on.
-  - [x] sees one chord of the reduction for each chord of the highlighted way of hearing the passage, or of the most likely one when every reading is shown, lasting as long as that chord.
-  - [x] sees in its bass the note heard as the bass, in its top voice the melody's main note, and between them the chord tones of the accompaniment, such as the notes of an Alberti bass.
-- when they choose another way of hearing the passage,
-  - [x] sees the reduction of that way of hearing it.
-- when they choose the word "Reduction",
-  - [x] sees a plain explanation of what a reduction is.
-- when the analysis was written by hand,
-  - [x] sees no reduction, since only an analysis worked out from the notes has one.
-
 ## What a note changes
 
 A user,

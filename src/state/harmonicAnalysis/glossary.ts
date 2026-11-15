@@ -15,7 +15,6 @@ export type Term =
   | "Harmony"
   | "Voice"
   | "Bass"
-  | "TexturalReduction"
   | "Triad"
   | "Root"
   | "SeventhChord"
@@ -116,13 +115,6 @@ export const entries: readonly Entry[] = [
     explanation:
       "One line of the music, such as the melody or the bass, followed from note to note. On the piano one hand often plays more than one voice, and a voice can rest while the others go on.",
     phrases: ["voice", "voices"],
-  },
-  {
-    term: "TexturalReduction",
-    name: "Reduction",
-    explanation:
-      "The music simplified to the voices it is made of, one chord at a time, with the notes that only decorate the chords left out. Textbooks often print one under an example to make its voice leading easier to follow.",
-    phrases: ["textural reduction", "reduction"],
   },
   {
     term: "Bass",
