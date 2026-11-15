@@ -16,10 +16,7 @@ import {
   SET_ASIDE_BELOW,
   spanUntil,
 } from "#state/harmonicAnalysis/belief.ts";
-import {
-  type Interpretation,
-  interpretationsAt,
-} from "#state/harmonicAnalysis/interpretation.ts";
+import { interpretationsAt } from "#state/harmonicAnalysis/interpretation.ts";
 import { rowsOf } from "#state/page/harmonicAnalysisRows.ts";
 
 export type Placed = Readonly<{
@@ -56,16 +53,6 @@ export function shownAt(
   );
 }
 
-/** The key a hypothesis is heard in, such as the key of a Roman numeral, if it depends on one. */
-function keyIdOf(
-  analysis: Analysis,
-  hypothesis: Hypothesis,
-): string | undefined {
-  return hypothesis.dependsOn?.find(
-    (id) => hypothesisOf(analysis, id)?.layer === "Key",
-  );
-}
-
 /** The bars of one lane at an event, from the best supported down, each in the highest row where it overlaps none above it. */
 export function placedInLane(
   analysis: Analysis,
@@ -84,8 +71,8 @@ export function placedInLane(
 }
 
 /**
- * How many rows each lane keeps: as many as it needs at its fullest event. The Roman numerals lane is counted once for the keys of
- * each interpretation offered at an event, since it shows the numerals of one interpretation's keys at a time.
+ * How many rows each lane keeps: as many as it needs at its fullest event. The Roman numerals lane is counted once for each
+ * interpretation offered at an event, since it shows the numerals of one interpretation at a time.
  */
 export function rowCountsOf(analysis: Analysis): ReadonlyMap<Layer, number> {
   const known = rowCountsByAnalysis.get(analysis);
@@ -106,7 +93,7 @@ export function rowCountsOf(analysis: Analysis): ReadonlyMap<Layer, number> {
 
 const rowCountsByAnalysis = new WeakMap<Analysis, ReadonlyMap<Layer, number>>();
 
-/** The groups of hypotheses a lane may show together at an event: each lane's, with the Roman numerals once for each interpretation's keys. */
+/** The groups of hypotheses a lane may show together at an event: each lane's, with the Roman numerals once for each interpretation. */
 function groupsAt(
   analysis: Analysis,
   eventIndex: number,
@@ -120,43 +107,41 @@ function groupsAt(
   const numerals = shown.filter(
     (belief) => belief.hypothesis.layer === "Function",
   );
-  const keySets = interpretationsAt(analysis, eventIndex).map(
-    (interpretation) => keyIdsOf(analysis, interpretation),
+  const memberSets = interpretationsAt(analysis, eventIndex).map(
+    (interpretation) => interpretation.memberIds,
   );
-  const numeralGroups = (keySets.length === 0 ? [undefined] : keySets).map(
-    (keyIds) => numerals.filter(keyFilter(analysis, keyIds, undefined)),
+  const numeralGroups = (
+    memberSets.length === 0 ? [undefined] : memberSets
+  ).map((memberIds) =>
+    numerals.filter(numeralFilter(analysis, memberIds, undefined)),
   );
   return [...others, ...numeralGroups];
 }
 
-/** The keys an interpretation takes. */
-export function keyIdsOf(
-  analysis: Analysis,
-  interpretation: Interpretation,
-): ReadonlySet<string> {
-  return new Set(
-    [...interpretation.memberIds].filter(
-      (id) => hypothesisOf(analysis, id)?.layer === "Key",
-    ),
-  );
-}
-
 /**
- * Whether a hypothesis is shown given the keys heard: any that is not a Roman numeral, the chosen one, and the numerals in those keys.
- * With no keys given, every hypothesis is shown.
+ * Whether a hypothesis is shown alongside the given interpretation: any that is not a Roman numeral, the chosen one,
+ * and the numerals whose keys and chords the interpretation takes, directly or through the numerals they rest on.
+ * With no interpretation given, every hypothesis is shown.
  */
-export function keyFilter(
+export function numeralFilter(
   analysis: Analysis,
-  keyIds: ReadonlySet<string> | undefined,
+  memberIds: ReadonlySet<string> | undefined,
   chosenId: string | undefined,
 ): (belief: Belief) => boolean {
-  return ({ hypothesis }) => {
-    if (keyIds === undefined || hypothesis.layer !== "Function") return true;
-    const keyId = keyIdOf(analysis, hypothesis);
-    return (
-      hypothesis.id === chosenId || keyId === undefined || keyIds.has(keyId)
-    );
-  };
+  if (memberIds === undefined) return () => true;
+  const isGrounded = (hypothesis: Hypothesis): boolean =>
+    (hypothesis.dependsOn ?? []).every((id) => {
+      const ground = hypothesisOf(analysis, id);
+      if (ground?.layer === "Function") return isGrounded(ground);
+      return (
+        (ground?.layer !== "Key" && ground?.layer !== "Harmony") ||
+        memberIds.has(id)
+      );
+    });
+  return ({ hypothesis }) =>
+    hypothesis.layer !== "Function" ||
+    hypothesis.id === chosenId ||
+    isGrounded(hypothesis);
 }
 
 const onsetsByAnalysis = new WeakMap<Analysis, readonly number[]>();

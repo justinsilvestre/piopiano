@@ -20,11 +20,11 @@ import {
 import type { Placement } from "#state/page/harmonicAnalysis.ts";
 import {
   type HeardAs,
-  keyIdsHeard,
+  interpretationFollowed,
   membersHeard,
 } from "#state/page/harmonicAnalysisInterpretations.ts";
 import {
-  keyFilter,
+  numeralFilter,
   placedInLane,
   rowCountsOf,
   shownAt,
@@ -59,9 +59,9 @@ export type Bar = Readonly<{
 export type Emphasis = "Plain" | "Chosen" | "Supporting" | "Rival" | "Aside";
 
 /**
- * The lanes after the given event. The Roman numerals lane shows the numerals in the keys of the interpretation highlighted,
+ * The lanes after the given event. The Roman numerals lane shows the numerals of the keys and chords of the interpretation highlighted,
  * or of the most likely one when every reading is shown. With a hypothesis chosen, every bar says how it relates to that one,
- * and the chosen one is shown whatever its key. Otherwise, the bars outside the interpretation highlighted are set aside.
+ * and the chosen one is shown whatever its key and chord. Otherwise, the bars outside the interpretation highlighted are set aside.
  */
 export function lanes(
   analysis: Analysis,
@@ -103,12 +103,12 @@ function lanesWorkedOut(
     ((id: string): Emphasis =>
       memberIds === undefined || memberIds.has(id) ? "Plain" : "Aside");
   const isLeading = leaderFinder(analysis, beliefs);
-  const isInKeyHeard = keyFilter(
+  const isAlongside = numeralFilter(
     analysis,
-    keyIdsHeard(analysis, eventIndex, heardAs),
+    interpretationFollowed(analysis, eventIndex, heardAs)?.memberIds,
     chosenId,
   );
-  const shown = shownAt(analysis, eventIndex).filter(isInKeyHeard);
+  const shown = shownAt(analysis, eventIndex).filter(isAlongside);
   const rowCounts = rowCountsOf(analysis);
   return layers.map((layer) => {
     const placed = placedInLane(

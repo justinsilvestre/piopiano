@@ -84,6 +84,19 @@ describe("lanes", () => {
       ).toBeUndefined();
     });
 
+    it("leaves out numerals of chords the most likely interpretation does not take", () => {
+      expect(bar(lastEvent, "numeral-IV-7")).toBeUndefined();
+    });
+
+    it("shows the numerals of the chords in the interpretation highlighted", () => {
+      expect(
+        bar(lastEvent, "numeral-IV-7", undefined, {
+          kind: "Alternative",
+          rootId: "chord-C-7",
+        }),
+      ).toBeDefined();
+    });
+
     it("shows the chosen numeral whatever its key", () => {
       expect(bar(lastEvent, "numeral-V-8", "numeral-V-8")).toBeDefined();
     });
