@@ -12,6 +12,14 @@ import type {
   Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  chainStartsNear,
+  changedVersions,
+} from "#state/harmonicAnalysis/engine/rebuilding.ts";
+import {
+  type Changes,
+  ofKinds,
+} from "#state/harmonicAnalysis/engine/revision.ts";
 import type { HarmonicFunction } from "#state/harmonicAnalysis/patterns/harmonicFunction.ts";
 import {
   type Key,
@@ -37,10 +45,15 @@ type Chain = Readonly<{
   isBroken: boolean;
 }>;
 
+/**
+ * The progressions from the tonics whose chains may pass through or reach a numeral that changed.
+ * Those tonics are found by going back from each change through the numerals of the same key, as far as a chain goes.
+ */
 export function derivedProgressions(
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  changes: Changes,
 ): readonly ProgressionHypothesis[] {
-  const numerals = [...hypotheses.values()].flatMap((each) =>
+  const numerals = ofKinds(hypotheses, ["Numeral"]).flatMap((each) =>
     each.kind === "Numeral" &&
     isLive(each) &&
     each.harmonicFunction !== undefined
@@ -48,16 +61,30 @@ export function derivedProgressions(
       : [],
   );
   const startingAt = new Map<string, NumeralHypothesis[]>();
+  const endingAt = new Map<string, NumeralHypothesis[]>();
   for (const numeral of numerals) {
     const place = placeOf(numeral.key, numeral.start);
     startingAt.set(place, [...(startingAt.get(place) ?? []), numeral]);
+    if (numeral.end === undefined) continue;
+    const end = placeOf(numeral.key, numeral.end);
+    endingAt.set(end, [...(endingAt.get(end) ?? []), numeral]);
   }
   const next = (numeral: NumeralHypothesis) =>
     numeral.end === undefined
       ? []
       : (startingAt.get(placeOf(numeral.key, numeral.end)) ?? []);
+  const near = chainStartsNear(
+    changedVersions(
+      changes,
+      hypotheses,
+      (each): each is NumeralHypothesis => each.kind === "Numeral",
+    ),
+    (link) => endingAt.get(placeOf(link.key, link.start)) ?? [],
+    changes,
+    LONGEST_CHAIN,
+  );
   return numerals
-    .filter((first) => first.harmonicFunction === "Tonic")
+    .filter((first) => first.harmonicFunction === "Tonic" && near.has(first.id))
     .flatMap((first) =>
       progressionEntries.flatMap(({ shape }) => {
         const best = bestChain(shape, first, next);

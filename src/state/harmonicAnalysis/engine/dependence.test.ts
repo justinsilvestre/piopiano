@@ -3,33 +3,36 @@ import { steps } from "#state/harmonicAnalysis/clementiSonatinaSteps.ts";
 import { withoutSupport } from "#state/harmonicAnalysis/engine/dependence.ts";
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { Revision } from "#state/harmonicAnalysis/engine/revision.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 
 const snapshots = analyse(observe(steps.slice(0, 13)));
 const latest = snapshots.at(-1)?.hypotheses ?? new Map<string, Hypothesis>();
 
-/** The latest hypotheses with one of them unlikely. */
-function withUnlikely(id: string): ReadonlyMap<string, Hypothesis> {
+/** The ids of the hypotheses that fall once one of the latest becomes unlikely. */
+function fallenIdsWithUnlikely(id: string): readonly string[] {
   const hypothesis = latest.get(id);
   if (hypothesis === undefined) throw new Error(`No hypothesis ${id}`);
-  return new Map([...latest, [id, { ...hypothesis, status: "Unlikely" }]]);
+  const hypotheses = new Revision(latest);
+  hypotheses.set(id, { ...hypothesis, status: "Unlikely" });
+  return withoutSupport(hypotheses, new Map([[id, hypothesis]])).map(
+    (each) => each.id,
+  );
 }
-
-const fallenIds = (hypotheses: ReadonlyMap<string, Hypothesis>) =>
-  withoutSupport(hypotheses).map((each) => each.id);
 
 describe("withoutSupport", () => {
   it("makes a numeral unlikely whose key is unlikely", () => {
-    expect(fallenIds(withUnlikely("key:0:C"))).toContain(
+    expect(fallenIdsWithUnlikely("key:0:C")).toContain(
       "numeral:chord:0-10:C:C",
     );
   });
 
   it("keeps a key whose suggesting chord is unlikely", () => {
-    expect(fallenIds(withUnlikely("chord:0-10:C"))).not.toContain("key:0:C");
+    expect(fallenIdsWithUnlikely("chord:0-10:C")).not.toContain("key:0:C");
   });
 
   it("finds nothing to make unlikely while every support holds", () => {
-    expect(fallenIds(latest)).toEqual([]);
+    const everything = new Map(latest);
+    expect(withoutSupport(new Revision(latest), everything)).toEqual([]);
   });
 });

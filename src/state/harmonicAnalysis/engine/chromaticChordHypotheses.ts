@@ -12,6 +12,15 @@ import type {
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
+  anchorsNear,
+  changedRanges,
+  rebuiltFrom,
+} from "#state/harmonicAnalysis/engine/rebuilding.ts";
+import {
+  type Changes,
+  ofKinds,
+} from "#state/harmonicAnalysis/engine/revision.ts";
+import {
   type Heard,
   soundingAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
@@ -38,8 +47,9 @@ export const chromaticChordConditions = {
 export function derivedChromaticChords(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  changes: Changes,
 ): readonly EmbellishingChordHypothesis[] {
-  const all = [...hypotheses.values()];
+  const all = ofKinds(hypotheses, ["Chord", "EmbellishingChord", "Key"]);
   const chords = all.flatMap((each) =>
     each.kind === "Chord" && isLive(each) ? [each] : [],
   );
@@ -49,7 +59,18 @@ export function derivedChromaticChords(
       : [],
   );
   const found = new Map<string, EmbellishingChordHypothesis>();
+  const near = anchorsNear(
+    chords,
+    changes,
+    changedRanges(
+      changes,
+      hypotheses,
+      (each) => each.kind === "Chord" || each.kind === "Key",
+      heard.eventIndex,
+    ),
+  );
   for (const chord of chords) {
+    if (!near.has(chord.id)) continue;
     for (const key of keys)
       if (isPicardy(chord, key)) {
         const hypothesis = picardyOf(chord, key);
@@ -58,16 +79,19 @@ export function derivedChromaticChords(
     const commonTone = commonToneOf(heard, chord, chords);
     if (commonTone !== undefined) found.set(commonTone.id, commonTone);
   }
-  const lost = all.flatMap((each) =>
-    each.kind === "EmbellishingChord" &&
-    (each.pattern === picardyThird ||
-      each.pattern === commonToneDiminishedSeventh) &&
-    !found.has(each.id) &&
-    isLive(each)
-      ? [{ ...each, status: "Closed" as const }]
-      : [],
+  return rebuiltFrom(
+    found,
+    all.flatMap((each) =>
+      each.kind === "EmbellishingChord" &&
+      (each.pattern === picardyThird ||
+        each.pattern === commonToneDiminishedSeventh)
+        ? [each]
+        : [],
+    ),
+    (each) =>
+      each.pattern === picardyThird ? each.restsOn[0] : each.restsOn[1],
+    near,
   );
-  return [...found.values(), ...lost];
 }
 
 function isPicardy(chord: ChordHypothesis, key: KeyHypothesis): boolean {

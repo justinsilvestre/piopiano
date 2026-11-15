@@ -10,6 +10,15 @@ import type {
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
+  anchorsNear,
+  changedRanges,
+  rebuiltFrom,
+} from "#state/harmonicAnalysis/engine/rebuilding.ts";
+import {
+  type Changes,
+  ofKinds,
+} from "#state/harmonicAnalysis/engine/revision.ts";
+import {
   type Heard,
   soundingAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
@@ -26,8 +35,9 @@ import {
 export function derivedPassingChords(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  changes: Changes,
 ): readonly EmbellishingChordHypothesis[] {
-  const all = [...hypotheses.values()];
+  const all = ofKinds(hypotheses, ["Chord", "EmbellishingChord"]);
   const chords = all.flatMap((each) =>
     each.kind === "Chord" && isLive(each) ? [each] : [],
   );
@@ -39,9 +49,20 @@ export function derivedPassingChords(
     ]);
   const bassAt = (eventIndex: number) =>
     soundingAt(heard, eventIndex).at(-1)?.midi;
+  const near = anchorsNear(
+    chords,
+    changes,
+    changedRanges(
+      changes,
+      hypotheses,
+      (each) => each.kind === "Chord",
+      heard.eventIndex,
+    ),
+  );
   const found = new Map<string, EmbellishingChordHypothesis>();
   for (const middle of chords) {
     if (middle.end === undefined || middle.start === 0) continue;
+    if (!near.has(middle.id)) continue;
     const differs = (other: ChordHypothesis) =>
       chordId(other.chord) !== chordId(middle.chord);
     const before = chords.find(
@@ -80,17 +101,19 @@ export function derivedPassingChords(
     const hypothesis = opened(middle, role, [before.id, middle.id, after.id]);
     found.set(hypothesis.id, hypothesis);
   }
-  const lost = all.flatMap((each) =>
-    each.kind === "EmbellishingChord" &&
-    [passingChord, neighborChord, passingSixFour, pedalSixFour].includes(
-      each.pattern,
-    ) &&
-    !found.has(each.id) &&
-    isLive(each)
-      ? [{ ...each, status: "Closed" as const }]
-      : [],
+  return rebuiltFrom(
+    found,
+    all.flatMap((each) =>
+      each.kind === "EmbellishingChord" &&
+      [passingChord, neighborChord, passingSixFour, pedalSixFour].includes(
+        each.pattern,
+      )
+        ? [each]
+        : [],
+    ),
+    (each) => each.restsOn[1],
+    near,
   );
-  return [...found.values(), ...lost];
 }
 
 const WORDS = {

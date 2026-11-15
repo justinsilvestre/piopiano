@@ -6,16 +6,23 @@
  * Each lasts as long as the tones it is made of, and closes once they no longer have their roles.
  */
 
-import {
-  statusAfter,
-  withLost,
-} from "#state/harmonicAnalysis/engine/derived.ts";
+import { statusAfter } from "#state/harmonicAnalysis/engine/derived.ts";
 import type {
   EmbellishmentHypothesis,
   FigureHypothesis,
   Hypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  changedRanges,
+  meetsAny,
+  type Range,
+  rebuiltFrom,
+} from "#state/harmonicAnalysis/engine/rebuilding.ts";
+import {
+  type Changes,
+  ofKinds,
+} from "#state/harmonicAnalysis/engine/revision.ts";
 import {
   type Heard,
   nextInLine,
@@ -52,33 +59,85 @@ export const figureConditions = {
 /** Semitones above the bass, within the octave, that make a consonance: thirds, the fifth, sixths and the octave. */
 const CONSONANCES = [0, 3, 4, 7, 8, 9];
 
+/**
+ * The figures from the embellishing tones and notes near what changed, and, closed, those they gave before and no longer give.
+ * A free anticipation is found from its note, so it is kept by the event its note begins at.
+ */
 export function derivedFigures(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  changes: Changes,
 ): readonly FigureHypothesis[] {
-  const tones = [...hypotheses.values()].flatMap((each) =>
+  const all = ofKinds(hypotheses, ["Chord", "Embellishment", "Figure"]);
+  const tones = all.flatMap((each) =>
     each.kind === "Embellishment" && each.status === "Ended" ? [each] : [],
   );
+  const ranges = changedRanges(
+    changes,
+    hypotheses,
+    (each) => each.kind === "Embellishment" || each.kind === "Chord",
+    heard.eventIndex,
+  );
+  const near = new Set(changes.keys());
+  for (const tone of tones)
+    if (meetsAny(ranges, reachOf(heard, tone))) near.add(tone.id);
+  for (const note of heard.notes) {
+    const after = nextInLine(heard, note);
+    if (
+      after !== undefined &&
+      meetsAny(ranges, [note.eventIndex - 1, after.eventIndex + 1])
+    )
+      near.add(eventKey(note.eventIndex));
+  }
+  const nearNotes = heard.notes.filter((note) =>
+    near.has(eventKey(note.eventIndex)),
+  );
+  const nearTones = tones.filter((each) => near.has(each.id));
   const found = new Map<string, FigureHypothesis>();
   for (const figure of [
-    ...neighborGroups(heard, tones),
-    ...suspensionFigures(heard, tones),
-    ...freeAnticipations(heard, hypotheses),
+    ...neighborGroups(heard, tones, nearTones),
+    ...suspensionFigures(heard, tones, nearTones),
+    ...freeAnticipations(heard, hypotheses, nearNotes),
   ])
     found.set(figure.id, figure);
-  return withLost(
-    hypotheses,
+  return rebuiltFrom(
     found,
-    (each): each is FigureHypothesis => each.kind === "Figure",
+    all.flatMap((each) => (each.kind === "Figure" ? [each] : [])),
+    (each) =>
+      each.pattern === freeAnticipation
+        ? eventKey(each.start)
+        : each.restsOn[0],
+    near,
   );
+}
+
+/**
+ * The events a tone's figures read: its own span, widened by an event, and, for a suspension, up to the note after its resolution,
+ * which a following suspension may strike again.
+ */
+function reachOf(heard: Heard, tone: EmbellishmentHypothesis): Range {
+  const note = noteOf(heard, tone.noteId);
+  const resolution = note === undefined ? undefined : nextInLine(heard, note);
+  const after =
+    resolution === undefined ? undefined : nextInLine(heard, resolution);
+  const end =
+    tone.role !== "Suspension"
+      ? (tone.end ?? Number.POSITIVE_INFINITY)
+      : (after?.eventIndex ?? Number.POSITIVE_INFINITY);
+  return [tone.start - 1, end + 1];
+}
+
+function eventKey(eventIndex: number): string {
+  return `event:${eventIndex}`;
 }
 
 function neighborGroups(
   heard: Heard,
   tones: readonly EmbellishmentHypothesis[],
+  firsts: readonly EmbellishmentHypothesis[],
 ): readonly FigureHypothesis[] {
   const byNote = new Map(tones.map((each) => [each.noteId, each]));
-  return tones.flatMap((first) => {
+  return firsts.flatMap((first) => {
     const note = noteOf(heard, first.noteId);
     const next = note === undefined ? undefined : nextInLine(heard, note);
     const second = next === undefined ? undefined : byNote.get(next.id);
@@ -103,9 +162,12 @@ function neighborGroups(
 function suspensionFigures(
   heard: Heard,
   tones: readonly EmbellishmentHypothesis[],
+  firsts: readonly EmbellishmentHypothesis[],
 ): readonly FigureHypothesis[] {
   const suspensions = tones.filter((each) => each.role === "Suspension");
-  return suspensions.flatMap((suspension) => {
+  const isSuspension = (each: EmbellishmentHypothesis) =>
+    each.role === "Suspension";
+  return firsts.filter(isSuspension).flatMap((suspension) => {
     const note = noteOf(heard, suspension.noteId);
     if (note === undefined) return [];
     const bass = soundingAt(heard, suspension.start).at(-1);
@@ -171,13 +233,16 @@ function isPreparedBy(
 function freeAnticipations(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  notes: readonly ObservedNote[],
 ): readonly FigureHypothesis[] {
-  const chords = [...hypotheses.values()].flatMap((each) =>
-    each.kind === "Chord" && isLive(each) ? [each] : [],
-  );
+  const chords = ofKinds(hypotheses, [
+    "Chord",
+    "Embellishment",
+    "Figure",
+  ]).flatMap((each) => (each.kind === "Chord" && isLive(each) ? [each] : []));
   const isLeap = (from: ObservedNote, to: ObservedNote) =>
     Math.abs(to.midi - from.midi) > 2;
-  return heard.notes.flatMap((note) => {
+  return notes.flatMap((note) => {
     const before = previousInLine(heard, note);
     const after = nextInLine(heard, note);
     if (

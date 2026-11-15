@@ -13,6 +13,15 @@ import type {
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
+  anchorsNear,
+  changedRanges,
+  rebuiltFrom,
+} from "#state/harmonicAnalysis/engine/rebuilding.ts";
+import {
+  type Changes,
+  ofKinds,
+} from "#state/harmonicAnalysis/engine/revision.ts";
+import {
   eventOf,
   type Heard,
   soundingAt,
@@ -28,8 +37,9 @@ import { keyId, keyName } from "#state/harmonicAnalysis/patterns/key.ts";
 export function derivedCadentialSixFours(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  changes: Changes,
 ): readonly EmbellishingChordHypothesis[] {
-  const all = [...hypotheses.values()];
+  const all = ofKinds(hypotheses, ["Chord", "EmbellishingChord", "Numeral"]);
   const numerals = all.flatMap((each) =>
     each.kind === "Numeral" && isLive(each) ? [each] : [],
   );
@@ -39,8 +49,19 @@ export function derivedCadentialSixFours(
     soundingAt(heard, eventIndex).at(-1)?.midi;
   const weightAt = (eventIndex: number) =>
     eventOf(heard, eventIndex)?.metricWeight ?? 0;
+  const near = anchorsNear(
+    numerals,
+    changes,
+    changedRanges(
+      changes,
+      hypotheses,
+      (each) => each.kind === "Numeral" || each.kind === "Chord",
+      heard.eventIndex,
+    ),
+  );
   const found = new Map<string, EmbellishingChordHypothesis>();
   for (const sixFour of numerals) {
+    if (!near.has(sixFour.id)) continue;
     const chord = chordOf(sixFour);
     if (!isTonicSixFour(chord.chord, sixFour.numeral, chord.bassMember))
       continue;
@@ -68,15 +89,16 @@ export function derivedCadentialSixFours(
     );
     found.set(hypothesis.id, hypothesis);
   }
-  const lost = all.flatMap((each) =>
-    each.kind === "EmbellishingChord" &&
-    each.role === "Cadential" &&
-    !found.has(each.id) &&
-    isLive(each)
-      ? [{ ...each, status: "Closed" as const }]
-      : [],
+  return rebuiltFrom(
+    found,
+    all.flatMap((each) =>
+      each.kind === "EmbellishingChord" && each.role === "Cadential"
+        ? [each]
+        : [],
+    ),
+    (each) => each.restsOn[0],
+    near,
   );
-  return [...found.values(), ...lost];
 }
 
 /** The six-four as heard so far: before its resolution, only the sonority's condition is known. */

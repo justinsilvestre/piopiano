@@ -4,7 +4,6 @@
  * then by music more active than the two, makes a sentence-like phrase. In a continuation, a unit half as long as the basic idea repeated at once
  * is fragmentation. Where the music at a cadence's goal begins as the phrase it ends began, the phrase overlaps the next.
  */
-import { withLost } from "#state/harmonicAnalysis/engine/derived.ts";
 import type {
   Hypothesis,
   PhraseHypothesis,
@@ -16,6 +15,16 @@ import {
   similarityOf,
 } from "#state/harmonicAnalysis/engine/melodicMatch.ts";
 import { phrasesIn } from "#state/harmonicAnalysis/engine/phrasePairHypotheses.ts";
+import {
+  changedRanges,
+  meetsAny,
+  type Range,
+  rebuiltFrom,
+} from "#state/harmonicAnalysis/engine/rebuilding.ts";
+import {
+  type Changes,
+  ofKinds,
+} from "#state/harmonicAnalysis/engine/revision.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
 import {
@@ -52,23 +61,64 @@ const OWN_PATTERNS: readonly Pattern[] = [
 
 type Span = Readonly<{ from: number; to: number }>;
 
+/**
+ * The layouts of the phrases near what changed, and, closed, those they gave before and no longer give.
+ * A phrase's layout reads the notes up to its end, or up to a measure past its cadence's goal for an overlap, so it is near any change in that time.
+ */
 export function derivedPhraseLayouts(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  changes: Changes,
 ): readonly PhraseHypothesis[] {
+  const all = ofKinds(hypotheses, ["Cadence", "Phrase"]);
+  const ranges = changedRanges(
+    changes,
+    hypotheses,
+    (each) => each.kind === "Phrase" || each.kind === "Cadence",
+    heard.eventIndex,
+  );
+  const near = new Set(changes.keys());
+  for (const phrase of phrasesIn(all))
+    if (meetsAny(ranges, reachOf(heard, hypotheses, phrase)))
+      near.add(phrase.id);
   const found = new Map<string, PhraseHypothesis>();
-  for (const phrase of phrasesIn([...hypotheses.values()]))
+  for (const phrase of phrasesIn(all).filter((each) => near.has(each.id)))
     for (const each of [
       ...layoutOf(heard, phrase),
       ...overlapOf(heard, hypotheses, phrase),
     ])
       found.set(each.id, each);
-  return withLost(
-    hypotheses,
+  return rebuiltFrom(
     found,
-    (each): each is PhraseHypothesis =>
-      each.kind === "Phrase" && OWN_PATTERNS.includes(each.pattern),
+    all.flatMap((each) =>
+      each.kind === "Phrase" && OWN_PATTERNS.includes(each.pattern)
+        ? [each]
+        : [],
+    ),
+    (each) => each.restsOn[0],
+    near,
   );
+}
+
+/** The events whose notes and hypotheses the phrase's layout reads. */
+function reachOf(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  phrase: PhraseHypothesis,
+): Range {
+  const goal = hypotheses.get(phrase.cadenceIds[0] ?? "");
+  const arrival = goal === undefined ? undefined : heard.events[goal.start];
+  const overlapEnd =
+    arrival === undefined
+      ? undefined
+      : heard.events.find(
+          (each) => each.onset >= arrival.onset + arrival.measureLength,
+        )?.index;
+  const end = Math.max(
+    phrase.end ?? Number.POSITIVE_INFINITY,
+    arrival === undefined ? 0 : (overlapEnd ?? Number.POSITIVE_INFINITY),
+  );
+  return [phrase.start - 1, end + 1];
 }
 
 function layoutOf(

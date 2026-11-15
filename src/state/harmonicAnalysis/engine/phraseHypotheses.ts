@@ -13,6 +13,11 @@ import type {
   PhraseHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { changedVersions } from "#state/harmonicAnalysis/engine/rebuilding.ts";
+import {
+  type Changes,
+  ofKinds,
+} from "#state/harmonicAnalysis/engine/revision.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import { phrase } from "#state/harmonicAnalysis/patterns/cadence.ts";
 
@@ -21,11 +26,18 @@ export const phraseConditions = {
   noCadenceInside: "No other cadence ends inside it.",
 } as const;
 
+/**
+ * The phrases the cadences give, once a cadence has changed, and every earlier one they no longer give, closed.
+ * A phrase's fit depends on every cadence inside it and where it may begin on the phrases before, so all are worked out again together.
+ */
 export function derivedPhrases(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  changes: Changes,
 ): readonly PhraseHypothesis[] {
-  const cadences = [...hypotheses.values()].flatMap((each) =>
+  const isCadence = (each: Hypothesis) => each.kind === "Cadence";
+  if (changedVersions(changes, hypotheses, isCadence).length === 0) return [];
+  const cadences = ofKinds(hypotheses, ["Cadence", "Phrase"]).flatMap((each) =>
     each.kind === "Cadence" && isLive(each) && each.cadence !== "Evaded"
       ? [each]
       : [],

@@ -11,6 +11,15 @@ import type {
   TonicizationHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  anchorsNear,
+  changedRanges,
+  rebuiltFrom,
+} from "#state/harmonicAnalysis/engine/rebuilding.ts";
+import {
+  type Changes,
+  ofKinds,
+} from "#state/harmonicAnalysis/engine/revision.ts";
 import { keyId, keyName } from "#state/harmonicAnalysis/patterns/key.ts";
 import {
   numeralConditions,
@@ -19,16 +28,28 @@ import {
 
 export function derivedTonicizations(
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  changes: Changes,
+  latest: number,
 ): readonly TonicizationHypothesis[] {
-  const all = [...hypotheses.values()];
+  const all = ofKinds(hypotheses, ["Chord", "Numeral", "Tonicization"]);
   const numerals = all.flatMap((each) =>
     each.kind === "Numeral" && isLive(each) ? [each] : [],
   );
   const chordOf = (numeral: NumeralHypothesis) =>
     hypotheses.get(numeral.chordId) as ChordHypothesis;
+  const near = anchorsNear(
+    numerals,
+    changes,
+    changedRanges(
+      changes,
+      hypotheses,
+      (each) => each.kind === "Numeral" || each.kind === "Chord",
+      latest,
+    ),
+  );
   const found = new Map<string, TonicizationHypothesis>();
   for (const applied of numerals) {
-    if (applied.numeral.kind !== "Applied") continue;
+    if (applied.numeral.kind !== "Applied" || !near.has(applied.id)) continue;
     const end = chordOf(applied).end;
     const goals =
       end === undefined
@@ -45,12 +66,12 @@ export function derivedTonicizations(
     const hypothesis = opened(applied, goals);
     found.set(hypothesis.id, hypothesis);
   }
-  const lost = all.flatMap((each) =>
-    each.kind === "Tonicization" && !found.has(each.id) && isLive(each)
-      ? [{ ...each, status: "Closed" as const }]
-      : [],
+  return rebuiltFrom(
+    found,
+    all.flatMap((each) => (each.kind === "Tonicization" ? [each] : [])),
+    (each) => each.restsOn[0],
+    near,
   );
-  return [...found.values(), ...lost];
 }
 
 function opened(

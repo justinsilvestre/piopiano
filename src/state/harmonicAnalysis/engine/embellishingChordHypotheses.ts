@@ -12,6 +12,15 @@ import type {
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
+  anchorsNear,
+  changedRanges,
+  rebuiltFrom,
+} from "#state/harmonicAnalysis/engine/rebuilding.ts";
+import {
+  type Changes,
+  ofKinds,
+} from "#state/harmonicAnalysis/engine/revision.ts";
+import {
   type Heard,
   soundingAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
@@ -29,8 +38,9 @@ import { keyId, keyName } from "#state/harmonicAnalysis/patterns/key.ts";
 export function derivedEmbellishingChords(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  changes: Changes,
 ): readonly EmbellishingChordHypothesis[] {
-  const all = [...hypotheses.values()];
+  const all = ofKinds(hypotheses, ["Chord", "EmbellishingChord", "Numeral"]);
   const numerals = all.flatMap((each) =>
     each.kind === "Numeral" && isLive(each) ? [each] : [],
   );
@@ -43,8 +53,19 @@ export function derivedEmbellishingChords(
   const bassAt = (eventIndex: number) =>
     soundingAt(heard, eventIndex).at(-1)?.midi;
   const tonics = numerals.filter((each) => each.harmonicFunction === "Tonic");
+  const near = anchorsNear(
+    numerals,
+    changes,
+    changedRanges(
+      changes,
+      hypotheses,
+      (each) => each.kind === "Numeral" || each.kind === "Chord",
+      heard.eventIndex,
+    ),
+  );
   const found = new Map<string, EmbellishingChordHypothesis>();
   for (const middle of numerals) {
+    if (!near.has(middle.id)) continue;
     const chord = chordOf(middle);
     if (
       !isDominantOverSecondDegree(chord.chord, middle.numeral, chord.bassMember)
@@ -76,16 +97,18 @@ export function derivedEmbellishingChords(
         found.set(hypothesis.id, hypothesis);
       }
   }
-  const lost = all.flatMap((each) =>
-    each.kind === "EmbellishingChord" &&
-    (each.pattern === passingDominantChord ||
-      each.pattern === neighborDominantChord) &&
-    !found.has(each.id) &&
-    isLive(each)
-      ? [{ ...each, status: "Closed" as const }]
-      : [],
+  return rebuiltFrom(
+    found,
+    all.flatMap((each) =>
+      each.kind === "EmbellishingChord" &&
+      (each.pattern === passingDominantChord ||
+        each.pattern === neighborDominantChord)
+        ? [each]
+        : [],
+    ),
+    (each) => each.restsOn[1],
+    near,
   );
-  return [...found.values(), ...lost];
 }
 
 /** Whether the tonic begins where the embellishing chord ends, or is the tonic before it going on through it. */

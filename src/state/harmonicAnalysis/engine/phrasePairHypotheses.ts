@@ -5,7 +5,6 @@
  * A period is heard as well as its antecedent and consequent, and as parallel, sequential or contrasting by how the two phrases begin.
  */
 
-import { withLost } from "#state/harmonicAnalysis/engine/derived.ts";
 import type {
   CadenceHypothesis,
   Hypothesis,
@@ -20,6 +19,16 @@ import {
   similarityOf,
 } from "#state/harmonicAnalysis/engine/melodicMatch.ts";
 import { areComparableInLength } from "#state/harmonicAnalysis/engine/phraseHypotheses.ts";
+import {
+  changedRanges,
+  changedVersions,
+  meetsAny,
+  rebuiltFrom,
+} from "#state/harmonicAnalysis/engine/rebuilding.ts";
+import {
+  type Changes,
+  ofKinds,
+} from "#state/harmonicAnalysis/engine/revision.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import {
   imperfectAuthenticCadence,
@@ -65,19 +74,46 @@ const OWN_PATTERNS: readonly Pattern[] = [
 /** How specific each pattern a pair may be heard as is, so that the most specific pattern its cadences allow is kept. */
 const SPECIFICITY = [period, phrasePairNotPeriod, phrasePair];
 
+/**
+ * The pairs from the phrases near what changed, each with the phrase after it, and, closed, those they gave before and no longer give.
+ * A change of modulations bears on every pair, since it decides which keys are joined.
+ */
 export function derivedPhrasePairs(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  changes: Changes,
 ): readonly PhraseHypothesis[] {
-  const all = [...hypotheses.values()];
+  const all = ofKinds(hypotheses, ["Cadence", "Chord", "Modulation", "Phrase"]);
   const phrases = phrasesIn(all);
   const startingAt = new Map<number, PhraseHypothesis[]>();
   for (const each of phrases)
     startingAt.set(each.start, [...(startingAt.get(each.start) ?? []), each]);
   const isJoined = joinedKeys(all);
+  const ranges = changedRanges(
+    changes,
+    hypotheses,
+    (each) =>
+      each.kind === "Phrase" ||
+      each.kind === "Cadence" ||
+      each.kind === "Chord",
+    heard.eventIndex,
+  );
+  const isModulationChanged =
+    changedVersions(changes, hypotheses, (each) => each.kind === "Modulation")
+      .length > 0;
+  const near = new Set(changes.keys());
+  for (const first of phrases) {
+    const seconds = startingAt.get(first.end ?? -1) ?? [];
+    const end = Math.max(
+      first.end ?? Number.POSITIVE_INFINITY,
+      ...seconds.map((each) => each.end ?? Number.POSITIVE_INFINITY),
+    );
+    if (isModulationChanged || meetsAny(ranges, [first.start - 1, end + 1]))
+      near.add(first.id);
+  }
   const found = new Map<string, PhraseHypothesis>();
   for (const first of phrases) {
-    if (first.end === undefined) continue;
+    if (first.end === undefined || !near.has(first.id)) continue;
     for (const second of startingAt.get(first.end) ?? [])
       if (areComparableInLength(heard, [first, second]))
         for (const each of pairHypotheses(heard, hypotheses, isJoined, [
@@ -86,12 +122,15 @@ export function derivedPhrasePairs(
         ]))
           found.set(each.id, each);
   }
-  return withLost(
-    hypotheses,
-    found,
-    (each): each is PhraseHypothesis =>
-      each.kind === "Phrase" && OWN_PATTERNS.includes(each.pattern),
-  );
+  const isOwn = (each: Hypothesis): each is PhraseHypothesis =>
+    each.kind === "Phrase" && OWN_PATTERNS.includes(each.pattern);
+  // A part of a pair, or the kind of period it is, rests first on the pair, which rests first on the pair's first phrase.
+  const firstOf = (each: PhraseHypothesis): string | undefined => {
+    const [id] = each.restsOn;
+    const pair = found.get(id ?? "") ?? hypotheses.get(id ?? "");
+    return pair !== undefined && isOwn(pair) ? pair.restsOn[0] : id;
+  };
+  return rebuiltFrom(found, all.filter(isOwn), firstOf, near);
 }
 
 export function phrasesIn(
@@ -296,10 +335,11 @@ function hasSameHarmony(
 ): boolean {
   const chordsAt = (event: number) =>
     new Set(
-      [...hypotheses.values()].flatMap((each) =>
-        each.kind === "Chord" && isLive(each) && each.start === event
-          ? [each.label]
-          : [],
+      ofKinds(hypotheses, ["Cadence", "Chord", "Modulation", "Phrase"]).flatMap(
+        (each) =>
+          each.kind === "Chord" && isLive(each) && each.start === event
+            ? [each.label]
+            : [],
       ),
     );
   const atOther = chordsAt(other);

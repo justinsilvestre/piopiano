@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+import { keyForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
+import {
+  anchorsNear,
+  chainStartsNear,
+  changedRanges,
+  rebuiltFrom,
+} from "#state/harmonicAnalysis/engine/rebuilding.ts";
+
+const early = keyForTest("early", [0, 4]);
+const late = keyForTest("late", [10, 12]);
+const changed = keyForTest("changed", [5, 8]);
+const hypotheses = new Map(
+  [early, late, changed].map((each) => [each.id, each]),
+);
+const changes = new Map([[changed.id, undefined]]);
+
+describe("anchorsNear", () => {
+  const ranges = changedRanges(changes, hypotheses, () => true, 20);
+
+  it("takes an anchor ending next to a change", () => {
+    expect(anchorsNear([early, late], changes, ranges).has(early.id)).toBe(
+      true,
+    );
+  });
+
+  it("leaves an anchor away from every change", () => {
+    expect(anchorsNear([early, late], changes, ranges).has(late.id)).toBe(
+      false,
+    );
+  });
+
+  it("takes an anchor reaching the latest event, whose notes are new", () => {
+    const ranges = changedRanges(new Map(), hypotheses, () => true, 11);
+    expect(anchorsNear([late], new Map(), ranges).has(late.id)).toBe(true);
+  });
+});
+
+describe("rebuiltFrom", () => {
+  const derived = keyForTest("derived", [0, 4], [early.id]);
+
+  it("closes what a near anchor gave before and no longer gives", () => {
+    expect(
+      rebuiltFrom(
+        new Map(),
+        [derived],
+        (each) => each.restsOn[0],
+        new Set([early.id]),
+      ).map((each) => each.status),
+    ).toEqual(["Closed"]);
+  });
+
+  it("leaves what an anchor away from every change gave", () => {
+    expect(
+      rebuiltFrom(new Map(), [derived], (each) => each.restsOn[0], new Set()),
+    ).toEqual([]);
+  });
+});
+
+describe("chainStartsNear", () => {
+  const links = [early, keyForTest("middle", [4, 5]), changed];
+  const leadingTo = (link: (typeof links)[number]) =>
+    links.filter((each) => each.end === link.start);
+
+  it("goes back from a change link by link", () => {
+    expect(
+      chainStartsNear([changed], leadingTo, changes, 5).has(early.id),
+    ).toBe(true);
+  });
+
+  it("goes back no further than the longest chain", () => {
+    expect(
+      chainStartsNear([changed], leadingTo, changes, 1).has(early.id),
+    ).toBe(false);
+  });
+});
