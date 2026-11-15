@@ -51,6 +51,19 @@ A user,
 - when the note under the cursor changed a reading,
   - [x] sees that reading's bar outlined, in a color that tells whether it is new, stronger, weaker, or heard differently.
 
+## What the music leads a listener to expect
+
+Some notes and chords lead a listener to expect what comes next: the leading tone tends to rise to the tonic, the seventh of a chord tends to fall by step, and a dominant chord tends to go on to its tonic. The screen shows what is expected just past the cursor, as the highlighted way of hearing the passage hears it, or the most likely one when every reading is shown.
+
+A user,
+
+- when the note under the cursor, or one still sounding, is a leading tone or the seventh of a chord, and the next note in its voice has not been heard yet,
+  - [ ] sees a faint, outlined note head just past the cursor, where the note it tends to move to would be written.
+- when the chord under the cursor is a dominant, and the next chord has not been heard yet,
+  - [ ] sees a dashed bar in the chords row just past the cursor, named after the chord it tends to go on to.
+- when the next note in that voice, or the next chord, is heard,
+  - [ ] no longer sees what was expected, whether or not the music went where it tended to.
+
 ## Choosing which readings to highlight
 
 The same notes can often be heard more than one way: a phrase might be in C major, or it might already have moved to G major. The user can highlight only the most likely way of hearing the passage, or swap in a less likely reading to see how the rest of the passage would be heard with it.
