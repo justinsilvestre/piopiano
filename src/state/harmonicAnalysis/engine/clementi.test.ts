@@ -183,8 +183,8 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
       ]);
     });
 
-    it("brings G major from measure 4 back too, as a rival account of where the change of key began", () => {
-      expect(changedAt(8, 1, `key:${M4}:G`)).toEqual(["Recovered"]);
+    it("leaves G major from measure 4 unlikely at the cadence, since the antecedent it begins in is settled", () => {
+      expect(at(8, 1, `key:${M4}:G`)?.status).toBe("Unlikely");
     });
   });
 
@@ -214,6 +214,18 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
           )
           .map((segment) => segment.id),
       ).toEqual(["chord:18:G"]);
+    });
+
+    it("hears the antecedent and consequent of the period on the best path, rather than one eight-measure phrase", () => {
+      expect(
+        snapshots.at(-1)?.rankings.Phrase?.best.map((each) => each.id),
+      ).toEqual(["phrase:0:18", "phrase:26:45"]);
+    });
+
+    it("finds one eight-measure phrase unlikely, since measure 5 begins again as measure 1 began", () => {
+      expect(snapshots.at(-1)?.hypotheses.get("phrase:0:45")?.status).toBe(
+        "Unlikely",
+      );
     });
 
     it("hears the passage as a parallel period of two four-measure phrases", () => {

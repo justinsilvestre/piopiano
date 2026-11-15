@@ -3,6 +3,7 @@
  * The Cognition of Basic Musical Structures (2001): chapter 6 for harmony and chapter 7 for key.
  * Phrases follow two general rules of the catalog's sources: phrases are typically four or eight measures long (Burstein & Straus, p. 488),
  * and the goal of a cadence usually falls on a stronger beat than the chord before it (Kostka, Payne & Almén, p. 149).
+ * A phrase also costs more where it holds another cadence, or begins again as it began right after one, as the second phrase of a parallel period would.
  * The numbers are a measure for comparing rival hypotheses, never shown to the user.
  */
 import { struckAt } from "#state/harmonicAnalysis/engine/chordJudge.ts";
@@ -12,7 +13,10 @@ import type {
   PhraseHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import type { Stage } from "#state/harmonicAnalysis/engine/pathShortfall.ts";
-import { measuresOf } from "#state/harmonicAnalysis/engine/phraseHypotheses.ts";
+import {
+  measuresOf,
+  phraseConditions,
+} from "#state/harmonicAnalysis/engine/phraseHypotheses.ts";
 import {
   type Heard,
   heardLength,
@@ -89,6 +93,13 @@ const PER_WEAKER_GOAL = 0.5;
 
 /** A phrase costs this much when another cadence ends inside it, so that it falls short of its definition. */
 const CADENCE_INSIDE = 2;
+
+/**
+ * A phrase costs this much more when it begins again as it began right after a cadence inside it.
+ * That return is the first clue Kostka, Payne & Almén give for where the second phrase of a period begins (p. 164),
+ * so it weighs more than the cadence inside alone.
+ */
+const RETURN_INSIDE = 3;
 
 /** An event outside every phrase costs this much, little enough that the music after the latest cadence costs every path alike. */
 const PHRASELESS = 0.1;
@@ -237,8 +248,19 @@ export function phraseStage(heard: Heard, phrase: PhraseHypothesis): Stage {
     entryCost:
       fromTypical * PER_MEASURE_FROM_TYPICAL +
       (STRONGEST - weightAt(heard, phrase.goal)) * PER_WEAKER_GOAL +
-      (1 - phrase.support) * 2 * CADENCE_INSIDE,
+      (failsCondition(phrase, phraseConditions.noCadenceInside)
+        ? CADENCE_INSIDE
+        : 0) +
+      (failsCondition(phrase, phraseConditions.noReturnInside)
+        ? RETURN_INSIDE
+        : 0),
   };
+}
+
+function failsCondition(phrase: PhraseHypothesis, condition: string): boolean {
+  return phrase.reasons.some(
+    (each) => each.condition === condition && !each.isMet,
+  );
 }
 
 /** What an event costs a path that gives it no phrase. */

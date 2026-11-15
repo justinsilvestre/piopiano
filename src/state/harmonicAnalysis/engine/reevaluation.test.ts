@@ -101,7 +101,9 @@ describe("settledBefore", () => {
     ).toBe(0);
   });
 
-  it("settles nothing on Clementi, where one eight-measure phrase is as likely as two of four measures", () => {
-    expect(settledBefore(snapshots.at(-1)?.hypotheses ?? new Map())).toBe(0);
+  it("settles the antecedent of Clementi's parallel period once the consequent is heard to its cadence", () => {
+    expect(settledBefore(snapshots.at(-1)?.hypotheses ?? new Map())).toBe(
+      eventAt(5, 1),
+    );
   });
 });

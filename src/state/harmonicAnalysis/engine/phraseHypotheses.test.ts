@@ -3,6 +3,11 @@ import {
   chords,
   labelsOf,
 } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
+import {
+  hypothesisAt,
+  snapshotsOf,
+} from "#state/harmonicAnalysis/engine/engineForTest.ts";
+import { phraseConditions } from "#state/harmonicAnalysis/engine/phraseHypotheses.ts";
 import type { TestEvent } from "#state/harmonicAnalysis/observations/passageForTest.ts";
 
 const I = ["C3", "E4", "G4", "C5"];
@@ -13,8 +18,8 @@ const vi = ["A2", "E4", "A4", "C5"];
 const ii = ["D3", "F4", "A4", "D5"];
 const IV = ["F3", "F4", "A4", "C5"];
 
-/** Four measures of half-note chords, opening I–ii⁶–V–I and ending on V. */
-const antecedent = [I, ii6, V, I, vi, ii, V, V];
+/** Four measures of half-note chords, opening I–ii⁶–V–I and ending on V, the melody of the third measure unlike the first's. */
+const antecedent = [I, ii6, V, I, ["A2", "E4", "A4", "E5"], ii, V, V];
 /** Four measures with the same opening, ending V⁷–I. */
 const consequent = [I, ii6, V, I, ii6, V7, I, I];
 
@@ -169,5 +174,25 @@ describe("phrase layouts heard by the engine", () => {
   it("hears a cadence's goal beginning as the phrase began as a phrase overlap", () => {
     const events = chords(I, ii6, vi, IV, ii, V7, I, ii6, vi, IV, ii, V7, I, I);
     expect(labelsOf(events, "Phrase")).toContain("Phrase overlap");
+  });
+});
+
+describe("phrases weighed by the engine", () => {
+  /** Whether the phrase meets the condition as it opens at the consequent's goal, the first chord of measure 8. */
+  const isMetAtGoal = (id: string) =>
+    hypothesisAt(
+      snapshotsOf(chords(...antecedent, ...consequent)),
+      14,
+      id,
+    )?.reasons.find(
+      (each) => each.condition === phraseConditions.noReturnInside,
+    )?.isMet;
+
+  it("finds that a phrase over a whole parallel period begins again, after the antecedent's cadence, as it began", () => {
+    expect(isMetAtGoal("phrase:0:14")).toBe(false);
+  });
+
+  it("finds that the period's consequent does not begin again inside", () => {
+    expect(isMetAtGoal("phrase:8:14")).toBe(true);
   });
 });

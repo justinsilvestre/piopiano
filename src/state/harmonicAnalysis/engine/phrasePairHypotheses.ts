@@ -14,7 +14,7 @@ import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   DIFFERENT_IDEA,
   isTransposed,
-  melodyFrom,
+  openingAt,
   SAME_IDEA,
   similarityOf,
 } from "#state/harmonicAnalysis/engine/melodicMatch.ts";
@@ -309,13 +309,10 @@ function periodKindOf(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   [first, second]: readonly [PhraseHypothesis, PhraseHypothesis],
 ): PeriodKind | undefined {
-  const openingOf = (phrase: PhraseHypothesis) => {
-    const event = heard.events[phrase.start];
-    return event === undefined
-      ? []
-      : melodyFrom(heard, event.onset, event.measureLength);
-  };
-  const [one, other] = [openingOf(first), openingOf(second)];
+  const [one, other] = [
+    openingAt(heard, first.start),
+    openingAt(heard, second.start),
+  ];
   const similarity = similarityOf(one, other);
   if (similarity < DIFFERENT_IDEA)
     return { pattern: contrastingPeriod, support: 1 - similarity };
