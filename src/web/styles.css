@@ -704,6 +704,34 @@ score-sheet {
   pointer-events: none;
 }
 
+/* Faint note heads past the cursor, above anything laid over the score. */
+.score-sheet-ghosts {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.score-sheet-ghost {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--color-accent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-accent) 30%, transparent);
+  transform: rotate(-20deg) scale(1.15);
+}
+
+/* The accidental stands upright before the head, though the head is tilted. */
+.score-sheet-ghost-accidental {
+  position: absolute;
+  right: calc(100% + 2px);
+  top: 50%;
+  color: var(--color-accent);
+  font-weight: 600;
+  line-height: 1;
+  transform: translateY(-50%) rotate(20deg);
+}
+
 .score-sheet-measure {
   position: absolute;
   pointer-events: auto;

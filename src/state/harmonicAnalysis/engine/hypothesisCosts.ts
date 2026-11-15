@@ -28,16 +28,17 @@ import {
 import { memberIndexOf } from "#state/harmonicAnalysis/patterns/chord.ts";
 import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 import {
-  isLeadingToneMet,
-  isSeventhMet,
+  type Expectation,
+  leadingToneExpectation,
   leadingToneOf,
+  seventhExpectation,
 } from "#state/harmonicAnalysis/patterns/tendency.ts";
 
 /** The metric weight of a downbeat, the strongest a moment can have. */
 const STRONGEST = 5;
 
 /** Changing chord costs this much, and more the weaker the beat it changes on (Temperley's strong beat rule). */
-const CHORD_CHANGE = 1;
+export const CHORD_CHANGE = 1;
 const PER_WEAKER_LEVEL = 1;
 
 /**
@@ -118,7 +119,7 @@ export function chordStage(
           : 1)
       );
     const unmet =
-      member === SEVENTH && isUnmet(heard, note, isSeventhMet)
+      member === SEVENTH && isUnmet(heard, note, seventhExpectation(note.midi))
         ? UNMET_SEVENTH
         : 0;
     return (MEMBER_COSTS[member] ?? DECORATION) * beatsOf(heard, note) + unmet;
@@ -188,26 +189,22 @@ function isUnmetLeadingTone(
   note: ObservedNote,
 ): boolean {
   if (note.pitchClass !== leadingToneOf(key)) return false;
-  const after = nextInLine(heard, note);
-  if (after === undefined) return false;
   const before = previousInLine(heard, note);
-  return (
-    isLeadingToneMet(key, {
-      before: before?.midi,
-      note: note.midi,
-      after: after.midi,
-    }) === false
-  );
+  const expectation = leadingToneExpectation(key, {
+    before: before?.midi,
+    note: note.midi,
+  });
+  return expectation !== undefined && isUnmet(heard, note, expectation);
 }
 
-/** Whether the note has been followed in its line by a note its tendency does not lead to. */
+/** Whether the note has been followed in its line by a note that does not meet what it leads a listener to expect. */
 function isUnmet(
   heard: Heard,
   note: ObservedNote,
-  isMet: (midi: number, after: number) => boolean,
+  expectation: Expectation<number>,
 ): boolean {
   const after = nextInLine(heard, note);
-  return after !== undefined && !isMet(note.midi, after.midi);
+  return after !== undefined && expectation.isMetBy(after.midi) === false;
 }
 
 /** How long the note has sounded so far, in beats. */

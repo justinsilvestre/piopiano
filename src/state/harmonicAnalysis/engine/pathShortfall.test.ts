@@ -71,6 +71,22 @@ describe("pathShortfalls", () => {
     expect(shortfalls.get("old")).toBe(0);
   });
 
+  it("charges a path what passing straight from one hypothesis to the next costs", () => {
+    const shortfalls = pathShortfalls(
+      [
+        stage("long", 0, undefined, { 2: 1 }),
+        stage("first", 0, 2),
+        {
+          ...stage("second", 2, undefined),
+          linkCostAfter: (id) => (id === "first" ? -1 : 0),
+        },
+      ],
+      3,
+      NO_GAPS,
+    );
+    expect(shortfalls.get("long")).toBe(1);
+  });
+
   it("charges a path for the events it gives no hypothesis", () => {
     const shortfalls = pathShortfalls(
       [stage("late", 1, undefined)],

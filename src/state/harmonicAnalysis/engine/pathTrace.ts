@@ -7,6 +7,7 @@ import {
   bestMeetingOf,
   isActive,
   isLeftAt,
+  linkCostOf,
   type PathTables,
 } from "#state/harmonicAnalysis/engine/pathShortfall.ts";
 
@@ -73,7 +74,12 @@ function previousState(
   if (isSame(before[gap] ?? Infinity, target)) return gap;
   const left = stages.findIndex(
     (each, index) =>
-      isLeftAt(each, event) && isSame(before[index] ?? Infinity, target),
+      isLeftAt(each, event) &&
+      isSame(
+        (before[index] ?? Infinity) +
+          (stage === undefined ? 0 : linkCostOf(stage, each)),
+        target,
+      ),
   );
   return left < 0 ? gap : left;
 }
@@ -113,7 +119,10 @@ function nextState(
     (each, index) =>
       each.start === next &&
       isSame(
-        each.entryCost + each.costAt(next) + (after[index] ?? Infinity),
+        each.entryCost +
+          linkCostOf(each, stage) +
+          each.costAt(next) +
+          (after[index] ?? Infinity),
         rest,
       ),
   );

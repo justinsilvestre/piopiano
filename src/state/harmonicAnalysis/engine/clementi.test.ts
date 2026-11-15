@@ -136,6 +136,21 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
       ]);
     });
 
+    it("hears the dominant resolving to the tonic of G major on the best path of chords", () => {
+      expect(
+        snapshots
+          .at(-1)
+          ?.rankings.Chord?.best.filter(
+            (segment) => segment.from >= eventAt(7, 3),
+          )
+          .map((segment) => segment.id),
+      ).toEqual([
+        `chord:${eventAt(7, 3)}-${eventAt(7, 4)}:G`,
+        `chord:${eventAt(7, 4)}:D`,
+        `chord:${M8}:G`,
+      ]);
+    });
+
     it("keeps G major from the F♯ to the end", () => {
       expect(at(8, 1, `key:${F_SHARP}:G`)?.status).toBe("Open");
     });

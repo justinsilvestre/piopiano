@@ -23,10 +23,21 @@ type StepMarks = { correct: number[]; wrong: number[]; missed: number[] };
 type Marks = StepMarks & { earlier?: (StepMarks & { index: number })[] };
 /** A color for one note head, by the cursor index of its step and its key. */
 type NoteFill = { index: number; midi: number; fill: string };
+/**
+ * A faint note head drawn at the step with cursor index `atIndex`, as many letter names above (or, if negative, below) a head already drawn,
+ * named by the cursor index of its step and its key, with the accidental written before it, if any. Only a score on a single line draws them.
+ */
+type Ghost = {
+  index: number;
+  midi: number;
+  letterSteps: number;
+  accidental?: string;
+  atIndex: number;
+};
 
 /**
  * `<score-sheet>` renders a MusicXML string with OpenSheetMusicDisplay and exposes the step model.
- * Properties: `xml`, `marks`, and `noteFills`, colors for single note heads of the steps the cursor has reached. Attributes: `cursor-index`, `zoom`, `range-start`, `range-end`, `cursor-state`,
+ * Properties: `xml`, `marks`, `noteFills`, colors for single note heads of the steps the cursor has reached, and `ghosts`, faint note heads drawn beside them. Attributes: `cursor-index`, `zoom`, `range-start`, `range-end`, `cursor-state`,
  * `divisions` (comma-separated measure numbers to mark as the start of a new section),
  * `suggestion-starts` (comma-separated `number=label` pairs marking where suggested sections begin, such as `9=B`),
  * `highlight-measures` (comma-separated measure numbers to highlight lightly), `tapped-measure` (a measure to outline),
@@ -56,6 +67,10 @@ export class ScoreSheet extends HTMLElement {
   private xmlValue = "";
   private marksValue: Marks = { correct: [], wrong: [], missed: [] };
   private noteFillsValue: readonly NoteFill[] = [];
+  private ghostsValue: readonly Ghost[] = [];
+  private ghostLayer!: HTMLDivElement;
+  /** Where each step was drawn, in pixels from the left of the element, on a single line. */
+  private stepLefts: readonly number[] = [];
   private osmd: OpenSheetMusicDisplay | null = null;
   private container!: HTMLDivElement;
   private overlay!: HTMLDivElement;
@@ -84,13 +99,20 @@ export class ScoreSheet extends HTMLElement {
     this.paintMarks();
   }
 
+  set ghosts(value: readonly Ghost[]) {
+    this.ghostsValue = value;
+    this.drawGhosts();
+  }
+
   connectedCallback() {
     if (!this.container) {
       this.container = document.createElement("div");
       this.container.className = "score-sheet-canvas";
       this.overlay = document.createElement("div");
       this.overlay.className = "score-sheet-overlay";
-      this.append(this.container, this.overlay);
+      this.ghostLayer = document.createElement("div");
+      this.ghostLayer.className = "score-sheet-ghosts";
+      this.append(this.container, this.overlay, this.ghostLayer);
       new ResizeObserver(() => {
         // A single line is as wide as its music, whatever the width of the element.
         if (!this.isSingleLine()) this.scheduleRerender();
@@ -219,6 +241,7 @@ export class ScoreSheet extends HTMLElement {
       cursor.next();
     }
     cursor.reset();
+    this.stepLefts = lefts;
     this.dispatchEvent(
       new CustomEvent("steps-placed", {
         detail: { lefts, width: this.container.scrollWidth },
@@ -241,6 +264,7 @@ export class ScoreSheet extends HTMLElement {
     }
     cursor.update();
     this.paintMarks();
+    this.drawGhosts();
     this.reportCursor(cursor);
     this.scrollAhead();
     if (this.isSingleLine()) this.scrollAlong(cursor);
@@ -456,6 +480,38 @@ export class ScoreSheet extends HTMLElement {
       this.headsByIndex.get(this.cursorIndex) ?? [],
       this.marksValue,
     );
+  }
+
+  /** Draws each ghost the size of the head it is measured from, half a staff space higher for each letter name above it. */
+  private drawGhosts() {
+    const osmd = this.osmd;
+    if (!this.ghostLayer) return;
+    this.ghostLayer.replaceChildren();
+    if (!osmd) return;
+    const halfSpace = (PIXELS_PER_UNIT * osmd.Zoom) / 2;
+    const top = this.getBoundingClientRect().top;
+    for (const ghost of this.ghostsValue) {
+      const head = this.headsByIndex
+        .get(ghost.index)
+        ?.find(([midi]) => midi === ghost.midi)?.[1];
+      const left = this.stepLefts[ghost.atIndex];
+      if (!head || left === undefined) continue;
+      const rect = head.getBoundingClientRect();
+      const element = document.createElement("div");
+      element.className = "score-sheet-ghost";
+      element.style.left = `${left - rect.width / 2}px`;
+      element.style.top = `${rect.top - top - ghost.letterSteps * halfSpace}px`;
+      element.style.width = `${rect.width}px`;
+      element.style.height = `${rect.height}px`;
+      if (ghost.accidental !== undefined) {
+        const accidental = document.createElement("span");
+        accidental.className = "score-sheet-ghost-accidental";
+        accidental.textContent = ghost.accidental;
+        accidental.style.fontSize = `${rect.height * 2.2}px`;
+        element.append(accidental);
+      }
+      this.ghostLayer.append(element);
+    }
   }
 
   private paintStep(heads: [number, Element][], marks: StepMarks) {

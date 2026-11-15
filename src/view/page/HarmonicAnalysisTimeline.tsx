@@ -14,6 +14,10 @@ import {
   type Placement,
 } from "#state/page/harmonicAnalysis.ts";
 import {
+  type ExpectedChord,
+  expectedShown,
+} from "#state/page/harmonicAnalysisExpected.ts";
+import {
   type Bar,
   blocksOf,
   type Lane,
@@ -64,6 +68,11 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
       })),
     [source, eventIndex, heardAs],
   );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: what is expected depends only on these parts of the model.
+  const expected = useMemo(
+    () => expectedShown(model),
+    [source, eventIndex, heardAs],
+  );
   return (
     <section
       className="analysis-timeline"
@@ -73,7 +82,11 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
       <div className="analysis-sheet" style={{ width: placement?.width }}>
         <div className="analysis-score">
           <ScoreSheet
-            properties={{ xml: analysis.musicXml, noteFills }}
+            properties={{
+              xml: analysis.musicXml,
+              noteFills,
+              ghosts: expected.ghosts,
+            }}
             attributes={{
               "single-line": "",
               zoom: "70",
@@ -133,6 +146,9 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
                   analysis={analysis}
                   lane={lane}
                   placement={placement}
+                  expectedChords={
+                    lane.layer === "Harmony" ? expected.chords : []
+                  }
                 />
               ),
             )}
@@ -194,10 +210,12 @@ function LaneRow({
   analysis,
   lane,
   placement,
+  expectedChords,
 }: {
   analysis: Analysis;
   lane: Lane;
   placement: Placement;
+  expectedChords: readonly ExpectedChord[];
 }) {
   return (
     <div
@@ -234,7 +252,45 @@ function LaneRow({
           ))}
         </div>
       ))}
+      {expectedChords.map((chord, row) => (
+        <ExpectedChordBar
+          key={chord.label}
+          analysis={analysis}
+          placement={placement}
+          chord={chord}
+          row={row}
+        />
+      ))}
     </div>
+  );
+}
+
+/** A dashed bar just past the cursor naming a chord that the music heard so far leads a listener to expect. */
+function ExpectedChordBar({
+  analysis,
+  placement,
+  chord,
+  row,
+}: {
+  analysis: Analysis;
+  placement: Placement;
+  chord: ExpectedChord;
+  row: number;
+}) {
+  const left = leftOf(analysis, placement, chord.start) - LEAD_IN;
+  const right = leftOf(analysis, placement, chord.end) - LEAD_IN - GAP;
+  return (
+    <span
+      className="analysis-expected-chord"
+      style={{
+        left,
+        width: Math.max(right - left, 28),
+        top: row * ROW_HEIGHT + 3,
+      }}
+      title={`${chord.label} is expected next.`}
+    >
+      → {chord.label}
+    </span>
   );
 }
 

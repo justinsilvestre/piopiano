@@ -47,6 +47,31 @@ describe("bestPath", () => {
   });
 });
 
+describe("bestPath with a cost of passing between hypotheses", () => {
+  /** The long hypothesis, cheaper alone, against two short ones whose passage from the first to the second costs less than nothing. */
+  const linked = () =>
+    pathTables(
+      [
+        stage("long", 0, undefined, { 2: 1 }),
+        stage("first", 0, 2),
+        {
+          ...stage("second", 2, undefined),
+          linkCostAfter: (id) => (id === "first" ? -1 : 0),
+        },
+      ],
+      3,
+      () => 100,
+    );
+
+  it("takes the passage into account", () => {
+    expect(idsOf(bestPath(linked()))).toEqual(["first", "second"]);
+  });
+
+  it("traces the passage on from the first", () => {
+    expect(idsOf(pathThrough(linked(), "first"))).toEqual(["first", "second"]);
+  });
+});
+
 describe("pathThrough", () => {
   it("gives each hypothesis the events the path takes it in for", () => {
     expect(pathThrough(tables(), "rival")).toEqual([

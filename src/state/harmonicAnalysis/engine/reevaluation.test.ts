@@ -2,11 +2,22 @@ import { describe, expect, it } from "vitest";
 import { steps } from "#state/harmonicAnalysis/clementiSonatinaSteps.ts";
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
 import {
+  chordForTest,
+  keyForTest,
+} from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
+import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { unlikelyConditions } from "#state/harmonicAnalysis/engine/ranking.ts";
+import {
   reconsideredByNotes,
   settledBefore,
 } from "#state/harmonicAnalysis/engine/reevaluation.ts";
 import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
+import {
+  stepsOf,
+  type TestEvent,
+} from "#state/harmonicAnalysis/observations/passageForTest.ts";
+import { chord } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
 
 const observations = observe(steps);
 const snapshots = analyse(observations);
@@ -44,6 +55,42 @@ describe("reconsideredByNotes on the opening of Clementi's Sonatina", () => {
 
   it("weighs the C-major chord through measure 4 again once the B of the G-major chord moves on in its line", () => {
     expect(reconsideredIdsAt(eventAt(5, 1))).toContain("chord:0:C");
+  });
+});
+
+describe("reconsideredByNotes on an unlikely dominant", () => {
+  /** A G-major chord found unlikely over the second beat, in C major heard from the first, with the given note struck on the third beat. */
+  function reconsideredWith(name: string): readonly string[] {
+    const events: readonly TestEvent[] = [
+      { at: 0, notes: [{ name: "C4", length: 0.25 }] },
+      { at: 0.25, notes: [{ name: "G3", length: 0.25 }] },
+      { at: 0.5, notes: [{ name, length: 0.25 }] },
+    ];
+    const dominant: Hypothesis = {
+      ...chordForTest("chord:1:G", [1, 2]),
+      chord: chord("G"),
+      status: "Unlikely",
+      reasons: [
+        { condition: unlikelyConditions.Chord, isMet: false, noteIds: [] },
+      ],
+    };
+    const hypotheses = new Map<string, Hypothesis>([
+      ["key", keyForTest("key", [0, undefined])],
+      [dominant.id, dominant],
+    ]);
+    return reconsideredByNotes(
+      heardUpTo(observe(stepsOf(events)), 2),
+      hypotheses,
+      "key",
+    ).map((each) => each.id);
+  }
+
+  it("weighs the dominant again when the root of its tonic is struck as it ends", () => {
+    expect(reconsideredWith("C4")).toEqual(["chord:1:G"]);
+  });
+
+  it("leaves the dominant as it was when anything else is struck", () => {
+    expect(reconsideredWith("A3")).toEqual([]);
   });
 });
 

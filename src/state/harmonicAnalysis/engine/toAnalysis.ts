@@ -29,6 +29,7 @@ import {
   type Hypothesis as EngineHypothesis,
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { projectionsOf } from "#state/harmonicAnalysis/engine/projections.ts";
 import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
 import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
 import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
@@ -72,8 +73,9 @@ export function toAnalysis(
     measureLength: first?.measureLength ?? 1,
     beatLength: beatLengthOf(first?.timeSignature ?? { beats: 4, beatType: 4 }),
     length,
+    keySignatureFifths: first?.keySignature.fifths ?? 0,
     events,
-    hypotheses: hypothesesOf(snapshots.at(-1), shownIds),
+    hypotheses: hypothesesOf(observations, snapshots.at(-1), shownIds),
     notes: notesOf(observations),
   };
 }
@@ -151,6 +153,7 @@ function revisionOf(
 }
 
 function hypothesesOf(
+  observations: Observations,
   latest: Snapshot | undefined,
   shownIds: ReadonlySet<string>,
 ): readonly Hypothesis[] {
@@ -166,6 +169,7 @@ function hypothesesOf(
       shownIds.has(each),
     );
     const noteIds = noteIdsOf(hypothesis);
+    const projections = projectionsOf(observations, all, hypothesis);
     return [
       {
         id,
@@ -177,6 +181,7 @@ function hypothesesOf(
         ...(dependence === "All" ? {} : { dependence }),
         ...(rivals.length > 0 ? { rivals } : {}),
         ...(noteIds.length > 0 ? { noteIds } : {}),
+        ...(projections.length > 0 ? { projections } : {}),
       },
     ];
   });

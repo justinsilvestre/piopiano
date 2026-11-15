@@ -366,6 +366,22 @@ score-sheet[single-line] .score-sheet-canvas {
   min-width: max-content;
 }
 
+/* A chord expected next, past the cursor: outlined only, since nothing has been heard of it. */
+.analysis-expected-chord {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 18px;
+  padding: 0 6px;
+  border: 1.5px dashed var(--color-accent);
+  border-radius: 5px;
+  color: var(--color-accent);
+  font-size: 0.76rem;
+  white-space: nowrap;
+}
+
 /* A note's role is a letter or two under a single note, so it is shown whole even where the note is narrower. */
 .analysis-lane-melody .analysis-bar,
 .analysis-lane-melody .analysis-bar-label {
