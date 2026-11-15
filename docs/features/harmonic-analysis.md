@@ -45,16 +45,16 @@ A user,
 
 ## Choosing which readings to highlight
 
-The same notes can often be heard more than one way: a phrase might be in C major, or it might already have moved to G major. The user can highlight only the readings with the most support, or swap in a less likely reading to see how the rest of the passage would be heard with it.
+The same notes can often be heard more than one way: a phrase might be in C major, or it might already have moved to G major. The user can highlight only the most likely way of hearing the passage, or swap in a less likely reading to see how the rest of the passage would be heard with it.
 
 A user,
 
 - when the cursor is on any note,
-  - [x] sees a row of buttons above the score, headed "Readings to highlight": "Every reading", "The best supported", and one for each less likely reading still in the running, named after that reading and the measures it covers.
-- when they press "The best supported",
-  - [x] sees the reading with the most support highlighted wherever two compete, and the others faded.
+  - [x] sees a row of buttons above the score, headed "Readings to highlight": "Every reading", "The most likely", and one for each less likely reading still in the running, named after that reading and the measures it covers, the closest runners-up first.
+- when they press "The most likely",
+  - [x] sees the way of hearing the passage that accounts for its notes best highlighted, and the others faded.
 - when they press the button for a less likely reading,
-  - [x] sees the best-supported readings highlighted with that one swapped in, along with any readings that only make sense alongside it, and the others faded.
+  - [x] sees the most likely way of hearing the passage highlighted with that reading swapped in, along with any readings that only make sense alongside it, and the others faded.
 - when they press "Every reading",
   - [x] sees all the bars plain again.
 - when they move the cursor back to a note that comes before the reading they chose,
