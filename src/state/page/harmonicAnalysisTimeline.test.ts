@@ -146,6 +146,14 @@ describe("lanes, for an analysis that ranks its hypotheses", () => {
   it("puts the hypothesis on the best path in the top row, above a better-supported rival", () => {
     expect(rankedBar(firstOnBestPath)?.row).toBe(0);
   });
+
+  it("lets only one of two equally supported rivals lead", () => {
+    const leadsAt18 = (id: string) =>
+      lanes(ranked, 18, undefined)
+        .flatMap((lane) => lane.bars)
+        .find((each) => each.belief.hypothesis.id === id)?.leads;
+    expect([leadsAt18("key:18:G"), leadsAt18("key:18:Gm")]).toContain(false);
+  });
 });
 
 describe("leftOf", () => {

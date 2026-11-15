@@ -27,6 +27,7 @@ import {
   alongsideFilter,
   placedInLane,
   rowCountsOf,
+  shortfallsAt,
   shownAt,
 } from "#state/page/harmonicAnalysisLanePlacement.ts";
 
@@ -44,7 +45,7 @@ export type Bar = Readonly<{
   end: number;
   /** Rows are counted from the top. Better-supported hypotheses get the higher rows. */
   row: number;
-  /** Whether none of its rivals is better supported. */
+  /** Whether none of its rivals ranks ahead of it, or, where the analysis does not rank them, is better supported. */
   leads: boolean;
   /** What the current event did to the hypothesis, if anything. */
   change: RevisionKind | undefined;
@@ -102,7 +103,7 @@ function lanesWorkedOut(
     emphasis(analysis, beliefs, chosenId) ??
     ((id: string): Emphasis =>
       memberIds === undefined || memberIds.has(id) ? "Plain" : "Aside");
-  const isLeading = leaderFinder(analysis, beliefs);
+  const isLeading = leaderFinder(analysis, eventIndex, beliefs);
   const isAlongside = alongsideFilter(
     analysis,
     interpretationFollowed(analysis, eventIndex, heardAs)?.memberIds,
@@ -146,23 +147,42 @@ export function leftOf(
 
 const TOLERANCE = 1 / 1024;
 
-/** Whether a bar's hypothesis has no rival better supported, among the hypotheses proposed so far. */
+/**
+ * Whether a bar's hypothesis has no rival ahead of it, among the hypotheses proposed so far:
+ * none closer to the best path of its layer, where the analysis ranks them, and none as close but better supported.
+ */
 function leaderFinder(
   analysis: Analysis,
+  eventIndex: number,
   beliefs: readonly Belief[],
 ): (belief: Belief) => boolean {
   const numbering = numberingOf(analysis);
   const supports = new Float64Array(numbering.ids.length).fill(
     Number.NEGATIVE_INFINITY,
   );
+  const shortfalls = new Float64Array(numbering.ids.length).fill(
+    Number.POSITIVE_INFINITY,
+  );
   for (const belief of beliefs) {
     const number = numbering.numberOf.get(belief.hypothesis.id);
     if (number !== undefined) supports[number] = belief.support;
   }
+  for (const [id, shortfall] of shortfallsAt(analysis, eventIndex)) {
+    const number = numbering.numberOf.get(id);
+    if (number !== undefined) shortfalls[number] = shortfall;
+  }
   return (belief) => {
     const number = numbering.numberOf.get(belief.hypothesis.id) ?? -1;
-    for (const rival of numbering.rivals[number] ?? [])
-      if ((supports[rival] as number) > belief.support) return false;
+    const shortfall = shortfalls[number] ?? Number.POSITIVE_INFINITY;
+    for (const rival of numbering.rivals[number] ?? []) {
+      const rivalShortfall = shortfalls[rival] as number;
+      if (rivalShortfall < shortfall) return false;
+      if (
+        rivalShortfall === shortfall &&
+        (supports[rival] as number) > belief.support
+      )
+        return false;
+    }
     return true;
   };
 }

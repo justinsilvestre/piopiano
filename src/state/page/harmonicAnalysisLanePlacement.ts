@@ -176,7 +176,7 @@ function voiceOrderOf({ hypothesis }: Belief): number {
 const VOICE_ORDER: readonly Voice[] = ["Melody", "Inner", "Bass"];
 
 /** How far each ranked hypothesis falls behind the best path of its layer after the event: 0 on the path, its shortfall off it. */
-function shortfallsAt(
+export function shortfallsAt(
   analysis: Analysis,
   eventIndex: number,
 ): ReadonlyMap<string, number> {
