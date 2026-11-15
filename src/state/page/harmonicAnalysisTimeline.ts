@@ -24,7 +24,7 @@ import {
   membersHeard,
 } from "#state/page/harmonicAnalysisInterpretations.ts";
 import {
-  numeralFilter,
+  alongsideFilter,
   placedInLane,
   rowCountsOf,
   shownAt,
@@ -103,7 +103,7 @@ function lanesWorkedOut(
     ((id: string): Emphasis =>
       memberIds === undefined || memberIds.has(id) ? "Plain" : "Aside");
   const isLeading = leaderFinder(analysis, beliefs);
-  const isAlongside = numeralFilter(
+  const isAlongside = alongsideFilter(
     analysis,
     interpretationFollowed(analysis, eventIndex, heardAs)?.memberIds,
     chosenId,

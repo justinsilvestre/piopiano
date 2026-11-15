@@ -6,6 +6,8 @@ export function layerName(layer: Layer): string {
   switch (layer) {
     case "Melody":
       return "Notes";
+    case "Voice":
+      return "Voices";
     case "Harmony":
       return "Chords";
     case "Function":

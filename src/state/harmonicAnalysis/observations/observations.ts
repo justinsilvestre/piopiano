@@ -2,9 +2,10 @@
  * What is heard in a passage, before any interpretation: its notes, the moments at which notes begin, and which note follows which.
  * Observations are worked out once for a passage and never revised. What has been heard by a given moment is in `heard.ts`.
  */
-import { bassByEvent } from "#state/harmonicAnalysis/observations/bass.ts";
+
 import { previousInLine } from "#state/harmonicAnalysis/observations/melodicLines.ts";
 import { metricWeight } from "#state/harmonicAnalysis/observations/metricWeight.ts";
+import { outerVoiceByEvent } from "#state/harmonicAnalysis/observations/outerVoices.ts";
 import {
   type PitchClass,
   pitchClassOf,
@@ -54,8 +55,9 @@ export type Observations = Readonly<{
   nextInLine: ReadonlyMap<number, number>;
   /** For each event, the notes sounding there, from the highest down. */
   soundingByEvent: readonly (readonly ObservedNote[])[];
-  /** For each event, the id of the note in the bass there (see `bass.ts`). */
+  /** For each event, the id of the note in the bass there, and in the top voice (see `outerVoices.ts`). */
   bassByEvent: readonly (number | undefined)[];
+  topByEvent: readonly (number | undefined)[];
 }>;
 
 export function observe(steps: readonly Step[]): Observations {
@@ -89,7 +91,8 @@ export function observe(steps: readonly Step[]): Observations {
     ),
     previousInLine: previous,
     nextInLine: next,
-    bassByEvent: bassByEvent(events, identified, next),
+    bassByEvent: outerVoiceByEvent(events, identified, next, "Bass"),
+    topByEvent: outerVoiceByEvent(events, identified, next, "Top"),
   };
 }
 

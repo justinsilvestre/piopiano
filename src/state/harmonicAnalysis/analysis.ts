@@ -5,6 +5,7 @@
  */
 import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
 import type { Rule } from "#state/harmonicAnalysis/rule.ts";
+import type { Spelling } from "#state/score/notation.ts";
 
 export type Analysis = Readonly<{
   title: string;
@@ -21,6 +22,21 @@ export type Analysis = Readonly<{
   /** The events in the order they are heard. Event `n` is step `n` of the score. */
   events: readonly MusicalEvent[];
   hypotheses: readonly Hypothesis[];
+  /** The notes of the passage in the order they begin, where the analysis was worked out from them. */
+  notes?: readonly AnalysisNote[];
+}>;
+
+/** A note of the passage. Times are in whole notes from the start of the passage. */
+export type AnalysisNote = Readonly<{
+  id: number;
+  midi: number;
+  spelling: Spelling;
+  onset: number;
+  end: number;
+  /** The event at which the note begins. */
+  eventIndex: number;
+  /** The id of the first note of the melodic line the note belongs to, which names the line. */
+  lineId: number;
 }>;
 
 export type Dependence = "All" | "Any" | "Suggested";
@@ -60,6 +76,7 @@ export type Segment = Readonly<{ id: string; from: number; to: number }>;
  */
 export type Layer =
   | "Melody"
+  | "Voice"
   | "Harmony"
   | "Function"
   | "Key"
@@ -68,6 +85,7 @@ export type Layer =
 
 export const layers: readonly Layer[] = [
   "Melody",
+  "Voice",
   "Harmony",
   "Function",
   "Key",
@@ -96,6 +114,8 @@ export type Hypothesis = Readonly<{
   sharesSpanWith?: string;
   /** The catalog pattern the hypothesis is an instance of, with its definition and source, when the analysis names one. */
   pattern?: Pattern;
+  /** The notes the hypothesis is about, by id: a chord's members, an embellishing tone's note, or the note in the bass. */
+  noteIds?: readonly number[];
 }>;
 
 /** A stretch of the passage, in whole notes from its start. A span with no end is still going on at the latest event heard. */

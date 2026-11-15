@@ -91,7 +91,7 @@ export function soundingAt(
     : [];
 }
 
-/** The note in the bass at an event already heard, which may have stopped sounding while its line rests (see `bass.ts`). */
+/** The note in the bass at an event already heard, which may have stopped sounding while its line rests (see `outerVoices.ts`). */
 export function bassAt(
   heard: Heard,
   eventIndex: number,
@@ -99,6 +99,18 @@ export function bassAt(
   const id =
     eventIndex <= heard.eventIndex
       ? heard.observations.bassByEvent[eventIndex]
+      : undefined;
+  return id === undefined ? undefined : heard.observations.notes[id];
+}
+
+/** The note in the top voice at an event already heard, which may have stopped sounding while its line rests (see `outerVoices.ts`). */
+export function topAt(
+  heard: Heard,
+  eventIndex: number,
+): ObservedNote | undefined {
+  const id =
+    eventIndex <= heard.eventIndex
+      ? heard.observations.topByEvent[eventIndex]
       : undefined;
   return id === undefined ? undefined : heard.observations.notes[id];
 }

@@ -134,6 +134,15 @@ describe("lanes, for an analysis that ranks its hypotheses", () => {
       .flatMap((lane) => lane.bars)
       .find((each) => each.belief.hypothesis.id === id);
 
+  it("puts the melody in the top row of the voices, as on the score", () => {
+    const voices = lanes(ranked, last, undefined).find(
+      (lane) => lane.layer === "Voice",
+    );
+    expect(
+      voices?.bars.find((bar) => bar.belief.hypothesis.label === "Melody")?.row,
+    ).toBe(0);
+  });
+
   it("puts the hypothesis on the best path in the top row, above a better-supported rival", () => {
     expect(rankedBar(firstOnBestPath)?.row).toBe(0);
   });

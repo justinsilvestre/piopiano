@@ -1,0 +1,134 @@
+import { describe, expect, it } from "vitest";
+import { bassNoteOf } from "#state/harmonicAnalysis/engine/bassHypotheses.ts";
+import { chords } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
+import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
+import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
+import {
+  bassForTest,
+  chordForTest,
+} from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
+import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
+import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
+import {
+  stepsOf,
+  type TestEvent,
+  type TestNote,
+} from "#state/harmonicAnalysis/observations/passageForTest.ts";
+
+const right = (name: string, length: number): TestNote => ({ name, length });
+const left = (name: string, length: number): TestNote => ({
+  name,
+  length,
+  hand: "LeftHand",
+});
+
+/**
+ * The labels of the bass hypotheses on the best path once the whole passage is heard, with repeats in a row left out.
+ * A bass note just struck is weighed only once the next event shows how long it sounded, so each passage ends with one more event.
+ */
+function bestBasses(events: readonly TestEvent[]): readonly string[] {
+  const snapshot = snapshotsOf(events).at(-1) as Snapshot;
+  const labels = (snapshot.rankings.Bass?.best ?? []).map(
+    (step) => snapshot.hypotheses.get(step.id)?.label ?? "",
+  );
+  return labels.filter((label, index) => label !== labels[index - 1]);
+}
+
+/** A C struck in the bass for a beat, under a melody that goes on above it while the bass rests. */
+const restingBass: readonly TestEvent[] = [
+  { at: 0, notes: [left("C3", 0.25), right("C5", 0.25)] },
+  { at: 0.25, notes: [right("E5", 0.25)] },
+  { at: 0.5, notes: [right("G4", 0.25)] },
+  { at: 0.75, notes: [right("E5", 0.25)] },
+];
+
+describe("bass hypotheses heard by the engine", () => {
+  it("hear a bass on through its rest, under the melody", () => {
+    expect(bestBasses(restingBass)).toEqual(["C3"]);
+  });
+
+  it("hear the lowest note of an Alberti bass as the bass, and the notes above it as filling in the chord", () => {
+    const alberti = ["C3", "G3", "E3", "G3", "C3", "G3", "E3", "G3"].map(
+      (name, index) => ({ at: index / 8, notes: [left(name, 1 / 8)] }),
+    );
+    expect(bestBasses(alberti)).toEqual(["C3"]);
+  });
+
+  it("open no chord over a reading of the bass far above the bass before it", () => {
+    const events: readonly TestEvent[] = [
+      {
+        at: 0,
+        notes: [left("C3", 0.25), right("E4", 0.25), right("G4", 0.25)],
+      },
+      { at: 0.25, notes: [right("A4", 0.25), right("E5", 0.25)] },
+    ];
+    const snapshot = snapshotsOf(events).at(-1) as Snapshot;
+    expect(snapshot.hypotheses.has("chord:1:Am/A")).toBe(false);
+  });
+
+  it("let a bass go where its line strikes a note on a beat as strong as its own", () => {
+    const events: readonly TestEvent[] = [
+      { at: 0.75, notes: [left("D2", 1 / 4), right("A4", 1 / 4)] },
+      { at: 1, notes: [left("G2", 1 / 4), right("B4", 1 / 4)] },
+    ];
+    const snapshot = snapshotsOf(events).at(-1) as Snapshot;
+    const d2 = [...snapshot.hypotheses.values()].find(
+      (each) => each.kind === "Bass" && each.label === "D2",
+    );
+    expect(d2?.end).toBe(1);
+  });
+
+  it("hear each note of a bass walking in quarter notes as the bass", () => {
+    const walking = ["C3", "D3", "E3", "F3"].map((name, index) => ({
+      at: index / 4,
+      notes: [left(name, 1 / 4), right("C5", 1 / 4)],
+    }));
+    const ending = { at: 1, notes: [right("C5", 1 / 4)] };
+    expect(bestBasses([...walking, ending])).toEqual(["C3", "D3", "E3", "F3"]);
+  });
+
+  it("hear the bass of each block chord as the bass", () => {
+    expect(
+      bestBasses([
+        ...chords(["G2", "D4", "G4", "B4"], ["C3", "E4", "G4", "C5"]),
+        { at: 1, notes: [right("C5", 1 / 4)] },
+      ]),
+    ).toEqual(["G2", "C3"]);
+  });
+
+  it("open a chord over a likely rival reading of the bass, resting on that reading", () => {
+    const events: readonly TestEvent[] = [
+      {
+        at: 0,
+        notes: [left("C3", 0.25), right("E4", 0.25), right("G4", 0.25)],
+      },
+      { at: 0.25, notes: [right("A3", 0.25), right("E4", 0.25)] },
+    ];
+    const snapshot = snapshotsOf(events).at(-1) as Snapshot;
+    const overA = snapshot.hypotheses.get("chord:1:Am/A");
+    expect(
+      overA?.restsOn.map((id) => snapshot.hypotheses.get(id)?.label),
+    ).toEqual(["A3"]);
+  });
+});
+
+describe("bassNoteOf", () => {
+  const heard = heardUpTo(
+    observe(stepsOf([{ at: 0, notes: [right("C4", 0.25), left("E3", 0.25)] }])),
+    0,
+  );
+  const hypotheses = new Map<string, Hypothesis>([
+    ["bass", { ...bassForTest("bass", [0, undefined]), noteId: 0 }],
+  ]);
+
+  it("gives the note of the bass reading the chord stands on", () => {
+    const chord = chordForTest("chord", [0, undefined], ["bass"]);
+    expect(bassNoteOf(heard, hypotheses, chord)?.midi).toBe(60);
+  });
+
+  it("gives the observed bass for a chord standing on no bass reading", () => {
+    const chord = chordForTest("chord", [0, undefined]);
+    expect(bassNoteOf(heard, hypotheses, chord)?.midi).toBe(52);
+  });
+});

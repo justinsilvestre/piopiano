@@ -24,6 +24,12 @@ const bassMidiAt = (events: readonly TestEvent[], eventIndex: number) => {
   return id === undefined ? undefined : observations.notes[id]?.midi;
 };
 
+const topMidiAt = (events: readonly TestEvent[], eventIndex: number) => {
+  const observations = observe(stepsOf(events));
+  const id = observations.topByEvent[eventIndex];
+  return id === undefined ? undefined : observations.notes[id]?.midi;
+};
+
 describe("observe, for the bass", () => {
   it("takes the lowest note sounding", () => {
     expect(bassMidiAt(restingBass, 0)).toBe(48);
@@ -55,5 +61,21 @@ describe("observe, for the bass", () => {
       { at: 1, notes: [{ name: "E5", length: 0.25 }] },
     ];
     expect(bassMidiAt(later, 3)).toBe(76);
+  });
+});
+
+describe("observe, for the top voice", () => {
+  it("keeps a melody note while its line rests over the accompaniment", () => {
+    const restingMelody: readonly TestEvent[] = [
+      {
+        at: 0,
+        notes: [
+          { name: "G4", length: 0.25 },
+          { name: "G3", length: 0.125, hand: "LeftHand" },
+        ],
+      },
+      { at: 0.25, notes: [{ name: "E3", length: 0.125, hand: "LeftHand" }] },
+    ];
+    expect(topMidiAt(restingMelody, 1)).toBe(67);
   });
 });

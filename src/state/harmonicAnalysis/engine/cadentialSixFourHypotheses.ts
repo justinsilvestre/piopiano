@@ -4,6 +4,7 @@
  * It closes if anything else follows.
  */
 
+import { bassNoteOf } from "#state/harmonicAnalysis/engine/bassHypotheses.ts";
 import type {
   ChordHypothesis,
   EmbellishingChordHypothesis,
@@ -22,7 +23,6 @@ import {
   ofKinds,
 } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
-  bassAt,
   eventOf,
   type Heard,
 } from "#state/harmonicAnalysis/observations/heard.ts";
@@ -45,7 +45,8 @@ export function derivedCadentialSixFours(
   );
   const chordOf = (numeral: NumeralHypothesis) =>
     hypotheses.get(numeral.chordId) as ChordHypothesis;
-  const bassMidiAt = (eventIndex: number) => bassAt(heard, eventIndex)?.midi;
+  const bassMidiOf = (chord: ChordHypothesis) =>
+    bassNoteOf(heard, hypotheses, chord)?.midi;
   const weightAt = (eventIndex: number) =>
     eventOf(heard, eventIndex)?.metricWeight ?? 0;
   const near = anchorsNear(
@@ -76,7 +77,7 @@ export function derivedCadentialSixFours(
         keyId(each.key) === keyId(sixFour.key) &&
         next.start === end &&
         isRootPositionDominant(next.chord, each.numeral, next.bassMember) &&
-        bassMidiAt(next.start) === bassMidiAt(chord.start)
+        bassMidiOf(next) === bassMidiOf(chord)
       );
     });
     if (resolutions.length === 0) continue;

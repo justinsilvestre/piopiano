@@ -132,7 +132,20 @@ export type PhraseHypothesis = Base &
     goal: number;
   }>;
 
+/** A note heard as the bass, the lowest voice of the texture, from where its span begins until a lower note takes over. */
+export type BassHypothesis = Base & Readonly<{ kind: "Bass"; noteId: number }>;
+
+/** A stretch of a melodic line heard as one voice above the bass: the melody, or an inner voice. */
+export type LineHypothesis = Base &
+  Readonly<{
+    kind: "Line";
+    role: "Melody" | "Inner";
+    noteIds: readonly number[];
+  }>;
+
 export type Hypothesis =
+  | BassHypothesis
+  | LineHypothesis
   | ChordHypothesis
   | SuccessionHypothesis
   | FigureHypothesis

@@ -1,4 +1,5 @@
 /** Every pattern the analysis can name and every general rule about them, in one place, so that they can be listed and checked together. */
+
 import {
   authenticCadence,
   deceptiveCadence,
@@ -60,8 +61,16 @@ import {
   strictChromaticSequence,
 } from "#state/harmonicAnalysis/patterns/sequence.ts";
 import { tendencyRules } from "#state/harmonicAnalysis/patterns/tendency.ts";
+import {
+  bass,
+  innerVoice,
+  melody,
+} from "#state/harmonicAnalysis/patterns/voice.ts";
 
 export const patterns: readonly Pattern[] = [
+  bass,
+  melody,
+  innerVoice,
   majorKey,
   minorKey,
   keySignature,

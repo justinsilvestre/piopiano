@@ -83,7 +83,13 @@ describe("the glossary", () => {
       .filter((hypothesis) => hypothesis.layer === "Cadence")
       .flatMap((hypothesis) => termsOf(hypothesis.claim));
     expect(new Set(claims)).toEqual(
-      new Set(["Dominant", "HalfCadence", "Tonic", "PerfectAuthenticCadence"]),
+      new Set([
+        "Bass",
+        "Dominant",
+        "HalfCadence",
+        "Tonic",
+        "PerfectAuthenticCadence",
+      ]),
     );
   });
 });

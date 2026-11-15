@@ -1,7 +1,14 @@
 /** Hypotheses written out for tests of the engine's bookkeeping, where only their ids, spans, statuses, and supports matter. */
 
-import type { KeyHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import type {
+  BassHypothesis,
+  ChordHypothesis,
+  KeyHypothesis,
+} from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { entryOf } from "#state/harmonicAnalysis/patterns/chord.ts";
+import { chord } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
 import { majorKey } from "#state/harmonicAnalysis/patterns/key.ts";
+import { bass } from "#state/harmonicAnalysis/patterns/voice.ts";
 
 /** A hypothesis of C major with the given id and span, resting on the given ids. */
 export function keyForTest(
@@ -24,5 +31,53 @@ export function keyForTest(
     reasons: [],
     key: { tonic: { letter: "C", alter: 0 }, mode: "Major" },
     confirmedBy: undefined,
+  };
+}
+
+/** A C-major chord in root position with the given id and span, resting on the given ids. */
+export function chordForTest(
+  id: string,
+  [start, end]: readonly [number, number | undefined],
+  restsOn: readonly string[] = [],
+): ChordHypothesis {
+  return {
+    kind: "Chord",
+    id,
+    layer: "Harmony",
+    label: "C",
+    claim: "A C-major triad.",
+    pattern: entryOf("Major"),
+    start,
+    end,
+    status: end === undefined ? "Open" : "Ended",
+    support: 1,
+    restsOn,
+    reasons: [],
+    chord: chord("C"),
+    bassMember: 0,
+    memberIds: [],
+    pending: [],
+  };
+}
+
+/** A hypothesis that the note with id 0 is the bass, with the given id and span. */
+export function bassForTest(
+  id: string,
+  [start, end]: readonly [number, number | undefined],
+): BassHypothesis {
+  return {
+    kind: "Bass",
+    id,
+    layer: "Voice",
+    label: "C3",
+    claim: "C3 is the bass.",
+    pattern: bass,
+    start,
+    end,
+    status: end === undefined ? "Open" : "Ended",
+    support: 1,
+    restsOn: [],
+    reasons: [],
+    noteId: 0,
   };
 }

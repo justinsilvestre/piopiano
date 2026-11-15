@@ -13,6 +13,9 @@ export type Term =
   | "MetricAccent"
   | "Resolution"
   | "Harmony"
+  | "Voice"
+  | "Bass"
+  | "TexturalReduction"
   | "Triad"
   | "Root"
   | "SeventhChord"
@@ -106,6 +109,27 @@ export const entries: readonly Entry[] = [
     explanation:
       "A chord of three notes: a root, the note a third above it, and the note a fifth above it. C, E, and G make the C-major triad.",
     phrases: ["triad", "triads"],
+  },
+  {
+    term: "Voice",
+    name: "Voice",
+    explanation:
+      "One line of the music, such as the melody or the bass, followed from note to note. On the piano one hand often plays more than one voice, and a voice can rest while the others go on.",
+    phrases: ["voice", "voices"],
+  },
+  {
+    term: "TexturalReduction",
+    name: "Reduction",
+    explanation:
+      "The music simplified to the voices it is made of, one chord at a time, with the notes that only decorate the chords left out. Textbooks often print one under an example to make its voice leading easier to follow.",
+    phrases: ["textural reduction", "reduction"],
+  },
+  {
+    term: "Bass",
+    name: "Bass",
+    explanation:
+      "The lowest part of the music, whose note decides how a chord is named. In piano music the left hand often plays a low note and then rests, or plays higher notes that only fill in the chord. The low note is still heard as the bass until a lower one takes over.",
+    phrases: ["bass"],
   },
   {
     term: "Root",
@@ -246,6 +270,8 @@ export function layerTerm(layer: Layer): Term {
   switch (layer) {
     case "Melody":
       return "ChordTone";
+    case "Voice":
+      return "Voice";
     case "Harmony":
       return "Harmony";
     case "Function":

@@ -5,6 +5,7 @@
 
 import type {
   Analysis,
+  AnalysisNote,
   Condition,
   Hypothesis,
   Layer,
@@ -73,7 +74,33 @@ export function toAnalysis(
     length,
     events,
     hypotheses: hypothesesOf(snapshots.at(-1), shownIds),
+    notes: notesOf(observations),
   };
+}
+
+function notesOf(observations: Observations): readonly AnalysisNote[] {
+  const lineOf = (id: number): number => {
+    const before = observations.previousInLine.get(id);
+    return before === undefined ? id : lineOf(before);
+  };
+  return observations.notes.map((note) => ({
+    id: note.id,
+    midi: note.midi,
+    spelling: note.spelling,
+    onset: note.onset,
+    end: note.end,
+    eventIndex: note.eventIndex,
+    lineId: lineOf(note.id),
+  }));
+}
+
+/** The notes a hypothesis is about, where it is about particular notes. */
+function noteIdsOf(hypothesis: EngineHypothesis): readonly number[] {
+  if (hypothesis.kind === "Chord") return hypothesis.memberIds;
+  if (hypothesis.kind === "Embellishment" || hypothesis.kind === "Bass")
+    return [hypothesis.noteId];
+  if (hypothesis.kind === "Line") return hypothesis.noteIds;
+  return [];
 }
 
 const KINDS = {
@@ -138,6 +165,7 @@ function hypothesesOf(
     const rivals = rivalsOf(all, hypothesis).filter((each) =>
       shownIds.has(each),
     );
+    const noteIds = noteIdsOf(hypothesis);
     return [
       {
         id,
@@ -148,6 +176,7 @@ function hypothesesOf(
         ...(dependsOn.length > 0 ? { dependsOn } : {}),
         ...(dependence === "All" ? {} : { dependence }),
         ...(rivals.length > 0 ? { rivals } : {}),
+        ...(noteIds.length > 0 ? { noteIds } : {}),
       },
     ];
   });
@@ -182,11 +211,11 @@ function rivalsOf(
 }
 
 /**
- * Whether the hypothesis combines others, as a succession, a figure or a phrase does. Such a hypothesis conflicts with others
- * only through the hypotheses it rests on, except that phrases over the same music divide it differently and so compete.
+ * Whether the hypothesis combines others, as a succession, a figure or a phrase does, or groups notes into a voice beside the others, as a melody or inner voice does.
+ * Such a hypothesis conflicts with others only through the hypotheses it rests on, except that phrases over the same music divide it differently and so compete.
  */
 function isCombined(hypothesis: EngineHypothesis): boolean {
-  return ["Succession", "Figure", "Phrase"].includes(hypothesis.kind);
+  return ["Succession", "Figure", "Phrase", "Line"].includes(hypothesis.kind);
 }
 
 function isBarePhrase(hypothesis: EngineHypothesis): boolean {
@@ -212,6 +241,7 @@ function heardAt(observations: Observations, eventIndex: number): string {
 }
 
 const LAYERS_RANKED = {
+  Bass: "Voice",
   Chord: "Harmony",
   Key: "Key",
   Phrase: "Phrase",

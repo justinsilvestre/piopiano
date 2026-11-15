@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { type CSSProperties, memo } from "react";
+import { type CSSProperties, memo, useMemo } from "react";
 import { z } from "zod";
 import { parse } from "#core/schema.ts";
 import { actions } from "#state/app/appAction.ts";
@@ -21,10 +21,22 @@ import {
   leftOf,
   ROWS_PER_BLOCK,
 } from "#state/page/harmonicAnalysisTimeline.ts";
+import {
+  noteVoicesShown,
+  type Voice,
+  voiceOf,
+} from "#state/page/harmonicAnalysisVoices.ts";
 import type { ScoreInfo } from "#state/page/piece.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { ScoreSheet } from "#view/app/ScoreSheet.tsx";
 import { TermButton } from "#view/page/HarmonicAnalysisTerms.tsx";
+
+/** The color of the note heads of each voice. */
+const VOICE_FILLS: Readonly<Record<Voice, string>> = {
+  Melody: "var(--analysis-voice-melody)",
+  Inner: "var(--analysis-voice-inner)",
+  Bass: "var(--analysis-voice-bass)",
+};
 
 /** How far a bar starts to the left of the note it begins on, and the gap it leaves before the next bar, in pixels. */
 const LEAD_IN = 9;
@@ -41,6 +53,17 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
   const dispatch = useAppDispatch();
   const { placement, eventIndex } = model;
   const analysis = analysisOf(model);
+  const { source, heardAs } = model;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the voices depend only on these parts of the model.
+  const noteFills = useMemo(
+    () =>
+      noteVoicesShown(model).map(({ eventIndex, midi, voice }) => ({
+        index: eventIndex,
+        midi,
+        fill: VOICE_FILLS[voice],
+      })),
+    [source, eventIndex, heardAs],
+  );
   return (
     <section
       className="analysis-timeline"
@@ -50,7 +73,7 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
       <div className="analysis-sheet" style={{ width: placement?.width }}>
         <div className="analysis-score">
           <ScoreSheet
-            properties={{ xml: analysis.musicXml }}
+            properties={{ xml: analysis.musicXml, noteFills }}
             attributes={{
               "single-line": "",
               zoom: "70",
@@ -245,6 +268,7 @@ const BarButton = memo(function BarButton({
   const left = leftOf(analysis, placement, start) - LEAD_IN;
   const right = leftOf(analysis, placement, end) - LEAD_IN - GAP;
   const width = Math.max(right - left, 14);
+  const voice = voiceOf(hypothesis);
   return (
     <button
       type="button"
@@ -256,6 +280,7 @@ const BarButton = memo(function BarButton({
         width < NARROW_BELOW && "narrow",
         change && `changed changed-${change.toLowerCase()}`,
         `emphasis-${emphasis.toLowerCase()}`,
+        voice && `voice voice-${voice.toLowerCase()}`,
       )}
       style={
         {

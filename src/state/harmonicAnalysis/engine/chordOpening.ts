@@ -27,6 +27,7 @@ import {
 import {
   bassAt,
   type Heard,
+  noteOf,
   previousInLine,
   soundingAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
@@ -54,17 +55,19 @@ export function openedChords(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
   before: ReadonlyMap<string, Hypothesis>,
+  isBassLikelyAt: (id: string, event: number) => boolean,
 ): readonly Judgement[] {
   const chords = [...hypotheses.values()].filter(
     (each) => each.kind === "Chord",
   );
   const boundaries = boundariesPlaced(chords, before, heard.eventIndex);
+  const basses = bassChoicesFinder(heard, hypotheses, isBassLikelyAt);
   const found = new Map<string, Judgement>();
   const opened = [
-    ...openedAtLatest(heard, chords, boundaries.has(heard.eventIndex)),
+    ...openedAtLatest(heard, chords, basses, boundaries.has(heard.eventIndex)),
     ...[...boundaries]
       .filter((boundary) => boundary < heard.eventIndex)
-      .flatMap((boundary) => openedAtBoundary(heard, chords, boundary)),
+      .flatMap((boundary) => openedAtBoundary(heard, chords, basses, boundary)),
   ];
   for (const judged of opened)
     if (!hypotheses.has(judged.hypothesis.id))
@@ -116,6 +119,7 @@ function boundariesPlaced(
 function openedAtLatest(
   heard: Heard,
   chords: readonly ChordHypothesis[],
+  basses: BassChoices,
   isAtBoundary: boolean,
 ): readonly Judgement[] {
   const open = chords.filter((each) => each.status === "Open");
@@ -123,7 +127,7 @@ function openedAtLatest(
   const boundary = isAtBoundary ? heard.eventIndex : undefined;
   for (const around of stretchesAround(heard, chords, open.length === 0)) {
     const found = triggers.flatMap((trigger) =>
-      chordsFrom(heard, trigger, around, chords, boundary),
+      chordsFrom(heard, trigger, around, { chords, basses }, boundary),
     );
     if (found.length > 0) return found;
   }
@@ -134,11 +138,12 @@ function openedAtLatest(
 function openedAtBoundary(
   heard: Heard,
   chords: readonly ChordHypothesis[],
+  basses: BassChoices,
   boundary: number,
 ): readonly Judgement[] {
   const around = soundingAt(heard, boundary);
   return struckAt(heard, boundary).flatMap((trigger) =>
-    chordsFrom(heard, trigger, around, chords, boundary),
+    chordsFrom(heard, trigger, around, { chords, basses }, boundary),
   );
 }
 
@@ -146,7 +151,7 @@ function chordsFrom(
   heard: Heard,
   trigger: ObservedNote,
   around: readonly ObservedNote[],
-  chords: readonly ChordHypothesis[],
+  { chords, basses }: Context,
   boundary: number | undefined,
 ): readonly Judgement[] {
   const isClaimed = (note: ObservedNote) =>
@@ -168,6 +173,7 @@ function chordsFrom(
       (each) =>
         each.status === "Open" &&
         chordId(each.chord) === chordId(chord) &&
+        isOverObservedBass(heard, each) &&
         !hasRivalSince(each) &&
         (bass === undefined ||
           memberIndexOf(chord, bass.pitchClass) === each.bassMember),
@@ -181,8 +187,67 @@ function chordsFrom(
         .filter((note) => !isClaimed(note))
         .map((note) => note.eventIndex),
     );
-    return heldFrom(heard, chord, notes, start) ?? [];
+    return heldFrom(heard, chord, notes, start, basses);
   });
+}
+
+/** Whether the chord was opened over the observed bass, rather than over another reading of the bass that only rivals it. */
+export function isOverObservedBass(
+  heard: Heard,
+  chord: ChordHypothesis,
+): boolean {
+  const bass = bassAt(heard, chord.start);
+  const member =
+    bass === undefined
+      ? undefined
+      : memberIndexOf(chord.chord, bass.pitchClass);
+  return (member ?? 0) === chord.bassMember;
+}
+
+/** What chords open among: the chords so far, and the readings of the bass at each event. */
+type Context = Readonly<{
+  chords: readonly ChordHypothesis[];
+  basses: BassChoices;
+}>;
+
+/** A note that may be heard as the bass where a chord begins, and the bass hypotheses that hear it so. */
+type BassChoice = Readonly<{
+  note: ObservedNote | undefined;
+  bassIds: readonly string[];
+}>;
+
+type BassChoices = (event: number) => readonly BassChoice[];
+
+/**
+ * The bass notes that bass hypotheses likely at each event hear there, one for each pitch class, the observed bass first.
+ * Where no bass hypothesis covers the event, the observed bass alone.
+ */
+function bassChoicesFinder(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  isBassLikelyAt: (id: string, event: number) => boolean,
+): BassChoices {
+  const basses = [...hypotheses.values()].flatMap((each) =>
+    each.kind === "Bass" ? [each] : [],
+  );
+  return (event) => {
+    const observed = bassAt(heard, event);
+    const choices = new Map<number | undefined, BassChoice>([
+      [observed?.pitchClass, { note: observed, bassIds: [] }],
+    ]);
+    const likely = basses.filter(
+      (each) => covers(each, event) && isBassLikelyAt(each.id, event),
+    );
+    for (const bass of likely) {
+      const note = noteOf(heard, bass.noteId);
+      const known = choices.get(note?.pitchClass);
+      choices.set(note?.pitchClass, {
+        note: known?.note ?? note,
+        bassIds: [...(known?.bassIds ?? []), bass.id],
+      });
+    }
+    return [...choices.values()];
+  };
 }
 
 /**
@@ -258,26 +323,46 @@ function heldFrom(
   chord: Chord,
   notes: readonly ObservedNote[],
   start: number,
-): Judgement | undefined {
+  basses: BassChoices,
+): readonly Judgement[] {
   for (const from of new Set([start, heard.eventIndex])) {
-    if (!hasMemberInBass(heard, chord, from)) continue;
-    let judged: Judgement = {
-      hypothesis: initial(heard, chord, notes, from),
-      tolerated: [],
-    };
-    const tolerated = [];
-    for (let event = from; event <= heard.eventIndex; event++) {
-      judged = judgeEvent(heard, judged.hypothesis, event);
-      tolerated.push(...judged.tolerated);
-    }
-    if (judged.hypothesis.status === "Open")
-      return { hypothesis: opened(judged.hypothesis), tolerated };
+    const found = basses(from)
+      .filter(({ note }) => hasMemberInBass(chord, note, from))
+      .flatMap((choice) => {
+        const judged = judgedFrom(
+          heard,
+          initial(heard, chord, notes, from, choice),
+          from,
+        );
+        return judged.hypothesis.status === "Open"
+          ? [{ ...judged, hypothesis: opened(judged.hypothesis) }]
+          : [];
+      });
+    if (found.length > 0) return found;
   }
-  return undefined;
+  return [];
 }
 
-function hasMemberInBass(heard: Heard, chord: Chord, start: number): boolean {
-  const bass = bassAt(heard, start);
+/** The chord judged through every event from the given one to the latest. */
+function judgedFrom(
+  heard: Heard,
+  hypothesis: ChordHypothesis,
+  from: number,
+): Judgement {
+  let judged: Judgement = { hypothesis, tolerated: [] };
+  const tolerated = [];
+  for (let event = from; event <= heard.eventIndex; event++) {
+    judged = judgeEvent(heard, judged.hypothesis, event);
+    tolerated.push(...judged.tolerated);
+  }
+  return { hypothesis: judged.hypothesis, tolerated };
+}
+
+function hasMemberInBass(
+  chord: Chord,
+  bass: ObservedNote | undefined,
+  start: number,
+): boolean {
   return (
     !assumptions.isBassAChordMember ||
     bass === undefined ||
@@ -286,13 +371,22 @@ function hasMemberInBass(heard: Heard, chord: Chord, start: number): boolean {
   );
 }
 
+/**
+ * A chord as it opens over one reading of the bass. The chord over the observed bass keeps the plain id,
+ * and a chord over another reading adds the bass note to it, so that both can be held at once.
+ */
 function initial(
   heard: Heard,
   chord: Chord,
   notes: readonly ObservedNote[],
   start: number,
+  { note: lowest, bassIds }: BassChoice,
 ): ChordHypothesis {
-  const lowest = bassAt(heard, start);
+  const observed = bassAt(heard, start);
+  const variant =
+    lowest === undefined || lowest.pitchClass === observed?.pitchClass
+      ? ""
+      : `/${nameOf(lowest.spelling)}`;
   const memberInBass =
     lowest === undefined ? undefined : memberIndexOf(chord, lowest.pitchClass);
   // Over a held bass outside it, as over a pedal point, a chord is named without an inversion.
@@ -310,7 +404,7 @@ function initial(
           : `, with ${nameOf(bass.spelling)} in the bass`;
   return {
     kind: "Chord",
-    id: `chord:${start}:${chordId(chord)}`,
+    id: `chord:${start}:${chordId(chord)}${variant}`,
     layer: "Harmony",
     label,
     claim: `The notes here form a ${words}${inversion}.`,
@@ -319,7 +413,7 @@ function initial(
     end: undefined,
     status: "Open",
     support: 0,
-    restsOn: [],
+    restsOn: bassIds,
     reasons: [],
     chord,
     bassMember,

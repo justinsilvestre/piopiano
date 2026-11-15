@@ -21,10 +21,12 @@ const CURSOR_COLORS: Record<string, string> = {
 type StepMarks = { correct: number[]; wrong: number[]; missed: number[] };
 /** Marks for the step under the cursor, and for earlier steps identified by their cursor index. */
 type Marks = StepMarks & { earlier?: (StepMarks & { index: number })[] };
+/** A color for one note head, by the cursor index of its step and its key. */
+type NoteFill = { index: number; midi: number; fill: string };
 
 /**
  * `<score-sheet>` renders a MusicXML string with OpenSheetMusicDisplay and exposes the step model.
- * Properties: `xml`, `marks`. Attributes: `cursor-index`, `zoom`, `range-start`, `range-end`, `cursor-state`,
+ * Properties: `xml`, `marks`, and `noteFills`, colors for single note heads of the steps the cursor has reached. Attributes: `cursor-index`, `zoom`, `range-start`, `range-end`, `cursor-state`,
  * `divisions` (comma-separated measure numbers to mark as the start of a new section),
  * `suggestion-starts` (comma-separated `number=label` pairs marking where suggested sections begin, such as `9=B`),
  * `highlight-measures` (comma-separated measure numbers to highlight lightly), `tapped-measure` (a measure to outline),
@@ -53,6 +55,7 @@ export class ScoreSheet extends HTMLElement {
 
   private xmlValue = "";
   private marksValue: Marks = { correct: [], wrong: [], missed: [] };
+  private noteFillsValue: readonly NoteFill[] = [];
   private osmd: OpenSheetMusicDisplay | null = null;
   private container!: HTMLDivElement;
   private overlay!: HTMLDivElement;
@@ -73,6 +76,11 @@ export class ScoreSheet extends HTMLElement {
 
   set marks(value: Marks) {
     this.marksValue = value;
+    this.paintMarks();
+  }
+
+  set noteFills(value: readonly NoteFill[]) {
+    this.noteFillsValue = value;
     this.paintMarks();
   }
 
@@ -433,12 +441,15 @@ export class ScoreSheet extends HTMLElement {
   }
 
   /**
-   * Colors the note heads of the marked steps: those whose keys were played correctly, those that were missed,
+   * Colors the note heads given colors, then those of the marked steps: those whose keys were played correctly, those that were missed,
    * and on a wrong note the rest. Each head of a chord is colored on its own.
    */
   private paintMarks() {
     for (const [element, fill] of this.painted) restoreFill(element, fill);
     this.painted.clear();
+    for (const { index, midi, fill } of this.noteFillsValue)
+      for (const [key, head] of this.headsByIndex.get(index) ?? [])
+        if (key === midi) this.paint(head, fill);
     for (const earlier of this.marksValue.earlier ?? [])
       this.paintStep(this.headsByIndex.get(earlier.index) ?? [], earlier);
     this.paintStep(

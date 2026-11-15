@@ -6,6 +6,7 @@
  * Each lasts as long as the tones it is made of, and closes once they no longer have their roles.
  */
 
+import { bassNoteOf } from "#state/harmonicAnalysis/engine/bassHypotheses.ts";
 import { statusAfter } from "#state/harmonicAnalysis/engine/derived.ts";
 import type {
   EmbellishmentHypothesis,
@@ -97,7 +98,7 @@ export function derivedFigures(
   const found = new Map<string, FigureHypothesis>();
   for (const figure of [
     ...neighborGroups(heard, tones, nearTones),
-    ...suspensionFigures(heard, tones, nearTones),
+    ...suspensionFigures(heard, hypotheses, tones, nearTones),
     ...freeAnticipations(heard, hypotheses, nearNotes),
   ])
     found.set(figure.id, figure);
@@ -162,6 +163,7 @@ function neighborGroups(
 
 function suspensionFigures(
   heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
   tones: readonly EmbellishmentHypothesis[],
   firsts: readonly EmbellishmentHypothesis[],
 ): readonly FigureHypothesis[] {
@@ -171,7 +173,7 @@ function suspensionFigures(
   return firsts.filter(isSuspension).flatMap((suspension) => {
     const note = noteOf(heard, suspension.noteId);
     if (note === undefined) return [];
-    const bass = bassAt(heard, suspension.start);
+    const bass = bassOfDecorated(heard, hypotheses, suspension);
     const resolution = nextInLine(heard, note);
     const next = suspensions.find(
       (other) =>
@@ -217,6 +219,20 @@ function suspensionFigures(
 }
 
 /** Whether the suspension's note is the given note held over, or that note struck again. */
+/** The note in the bass of the chord an embellishing tone decorates, where it begins. */
+function bassOfDecorated(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  tone: EmbellishmentHypothesis,
+): ObservedNote | undefined {
+  const chord = tone.restsOn
+    .map((id) => hypotheses.get(id))
+    .find((each) => each?.kind === "Chord");
+  return chord?.kind === "Chord"
+    ? bassNoteOf(heard, hypotheses, chord)
+    : bassAt(heard, tone.start);
+}
+
 function isPreparedBy(
   heard: Heard,
   suspension: EmbellishmentHypothesis,

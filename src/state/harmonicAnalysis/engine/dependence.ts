@@ -1,7 +1,7 @@
 /**
  * How a hypothesis depends on the hypotheses it rests on, and what becomes of it when they fall.
  * A Roman numeral needs both its chord and its key. An embellishing tone needs at least one chord that it decorates,
- * and a phrase at least one of the cadences heard at its goal. A key only names the chord that suggested it, and outlives that chord.
+ * a chord at least one reading of the bass that names its inversion, and a phrase at least one of the cadences heard at its goal. A key only names the chord that suggested it, and outlives that chord.
  */
 
 import type { Dependence } from "#state/harmonicAnalysis/analysis.ts";
@@ -23,6 +23,7 @@ export type { Dependence } from "#state/harmonicAnalysis/analysis.ts";
 export function dependenceOf(hypothesis: Hypothesis): Dependence {
   if (hypothesis.kind === "Key") return "Suggested";
   if (hypothesis.kind === "Embellishment") return "Any";
+  if (hypothesis.kind === "Chord") return "Any";
   if (hypothesis.kind === "Phrase" && hypothesis.pattern === phrase)
     return "Any";
   return "All";

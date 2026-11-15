@@ -13,6 +13,7 @@ import { HarmonicAnalysisChanges } from "#view/page/HarmonicAnalysisChanges.tsx"
 import { HarmonicAnalysisDetails } from "#view/page/HarmonicAnalysisDetails.tsx";
 import { ExplanationPopover } from "#view/page/HarmonicAnalysisExplanation.tsx";
 import { HarmonicAnalysisReadings } from "#view/page/HarmonicAnalysisReadings.tsx";
+import { HarmonicAnalysisReduction } from "#view/page/HarmonicAnalysisReduction.tsx";
 import { TermText } from "#view/page/HarmonicAnalysisTerms.tsx";
 import { HarmonicAnalysisTimeline } from "#view/page/HarmonicAnalysisTimeline.tsx";
 
@@ -39,6 +40,7 @@ export function HarmonicAnalysisView({ model }: { model: Model }) {
       />
       <HarmonicAnalysisReadings model={model} />
       <HarmonicAnalysisTimeline model={model} />
+      <HarmonicAnalysisReduction model={model} />
       <div className="analysis-panels">
         <HarmonicAnalysisChanges model={model} />
         <HarmonicAnalysisDetails model={model} />

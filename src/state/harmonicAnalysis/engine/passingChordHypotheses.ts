@@ -3,6 +3,7 @@
  * One opens once the chord after it begins, and closes when the chords it rests on no longer allow it.
  */
 
+import { bassNoteOf } from "#state/harmonicAnalysis/engine/bassHypotheses.ts";
 import type {
   ChordHypothesis,
   EmbellishingChordHypothesis,
@@ -18,10 +19,7 @@ import {
   type Changes,
   ofKinds,
 } from "#state/harmonicAnalysis/engine/revision.ts";
-import {
-  bassAt,
-  type Heard,
-} from "#state/harmonicAnalysis/observations/heard.ts";
+import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import { chordId, wordsFor } from "#state/harmonicAnalysis/patterns/chord.ts";
 import {
   embellishingChordConditions,
@@ -47,7 +45,10 @@ export function derivedPassingChords(
       ...(startingAt.get(chord.start) ?? []),
       chord,
     ]);
-  const bassMidiAt = (eventIndex: number) => bassAt(heard, eventIndex)?.midi;
+  const bassMidiOf = (chord: ChordHypothesis | undefined) =>
+    chord === undefined
+      ? undefined
+      : bassNoteOf(heard, hypotheses, chord)?.midi;
   const near = anchorsNear(
     chords,
     changes,
@@ -72,9 +73,9 @@ export function derivedPassingChords(
     );
     const after = (startingAt.get(middle.end) ?? []).find(differs);
     const [beforeBass, bass, afterBass] = [
-      bassMidiAt(middle.start - 1),
-      bassMidiAt(middle.start),
-      bassMidiAt(middle.end),
+      bassMidiOf(before),
+      bassMidiOf(middle),
+      bassMidiOf(after),
     ];
     if (
       before === undefined ||

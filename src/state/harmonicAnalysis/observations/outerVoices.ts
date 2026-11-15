@@ -1,0 +1,70 @@
+/**
+ * The outer voices at each event: the bass, the note the harmony stands on, which is not always the lowest note sounding, and the top voice, the melody.
+ * Kostka finds the "real" bass by its metric placement, duration, and register, and the primary bass note of a measure
+ * outlasting the notes around it (Kostka, Payne & Almén, pp. 115, 134). In a keyboard texture whose bass strikes a note and rests,
+ * the right hand's notes above the rest do not become the bass, so a bass note is kept while its line rests, for a time the analysis assumes.
+ * The same holds for the melody resting above an accompaniment, whose notes do not become the melody.
+ */
+import { assumptions } from "#state/harmonicAnalysis/engine/assumptions.ts";
+import type {
+  ObservedEvent,
+  ObservedNote,
+} from "#state/harmonicAnalysis/observations/observations.ts";
+
+/** Which outer voice: the bass, the lowest, or the top voice, the highest. */
+export type Side = "Bass" | "Top";
+
+/**
+ * For each event, the id of the note in the given outer voice there, if any. Each event's note depends only on the notes heard by then.
+ * A note stays in the voice while its line rests, until a note beyond it on that side sounds.
+ */
+export function outerVoiceByEvent(
+  events: readonly ObservedEvent[],
+  notes: readonly ObservedNote[],
+  nextInLine: ReadonlyMap<number, number>,
+  side: Side,
+): readonly (number | undefined)[] {
+  const found: (number | undefined)[] = [];
+  let latest: ObservedNote | undefined;
+  for (const event of events) {
+    const sounding = event.soundingIds.flatMap((id) => notes[id] ?? []);
+    const held =
+      latest !== undefined && isHeldInTheEar(latest, event, notes, nextInLine)
+        ? [latest]
+        : [];
+    latest = outermostOf([...sounding, ...held], side);
+    found.push(latest?.id);
+  }
+  return found;
+}
+
+/** Whether a note that has stopped sounding is still heard in its outer voice: its line has struck nothing since, and it was struck recently enough. */
+function isHeldInTheEar(
+  note: ObservedNote,
+  event: ObservedEvent,
+  notes: readonly ObservedNote[],
+  nextInLine: ReadonlyMap<number, number>,
+): boolean {
+  const nextId = nextInLine.get(note.id);
+  const next = nextId === undefined ? undefined : notes[nextId];
+  return (
+    (next === undefined || next.onset > event.onset) &&
+    event.onset <
+      note.onset +
+        event.measureLength *
+          assumptions.measuresAnOuterVoiceIsHeardThroughRests
+  );
+}
+
+function outermostOf(
+  notes: readonly ObservedNote[],
+  side: Side,
+): ObservedNote | undefined {
+  const isBeyond = (note: ObservedNote, than: ObservedNote) =>
+    side === "Bass" ? note.midi < than.midi : note.midi > than.midi;
+  return notes.reduce<ObservedNote | undefined>(
+    (outermost, note) =>
+      outermost === undefined || isBeyond(note, outermost) ? note : outermost,
+    undefined,
+  );
+}

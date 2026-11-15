@@ -327,6 +327,25 @@ score-sheet[single-line] .score-sheet-canvas {
     opacity 0.2s ease;
 }
 
+/* Each voice has its own color, on the note heads of the score and on the bars of its readings. The score is always white. */
+.analysis-timeline {
+  --analysis-voice-melody: #534ab7;
+  --analysis-voice-inner: #d85a30;
+  --analysis-voice-bass: #0f6e56;
+}
+
+.analysis-bar.voice-melody {
+  --color-primary: var(--analysis-voice-melody);
+}
+
+.analysis-bar.voice-inner {
+  --color-primary: var(--analysis-voice-inner);
+}
+
+.analysis-bar.voice-bass {
+  --color-primary: var(--analysis-voice-bass);
+}
+
 .analysis-bar-label {
   position: sticky;
   left: 92px;
@@ -482,6 +501,32 @@ score-sheet[single-line] .score-sheet-canvas {
   width: 2px;
   margin-left: -1px;
   background: var(--color-text);
+}
+
+/* The textural reduction under the timeline, scrolling sideways on its own. */
+
+.analysis-reduction {
+  flex: none;
+  margin-top: 12px;
+}
+
+.analysis-reduction-title {
+  margin: 0 0 4px;
+  font-size: inherit;
+  font-weight: normal;
+}
+
+.analysis-reduction-score {
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: #ffffff;
+}
+
+/* The reduction is read as a whole, so it has no cursor. */
+.analysis-reduction-score img[id^="cursorImg"] {
+  display: none;
 }
 
 /* The two panels under the timeline */

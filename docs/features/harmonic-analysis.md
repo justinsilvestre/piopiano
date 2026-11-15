@@ -1,6 +1,6 @@
 # Harmonic analysis
 
-The analysis screen shows how a passage can be heard as it unfolds: which notes belong to the chords and which decorate them, what the chords are and what part each plays in the key, where the key changes, and where phrases end. It goes through the music one note at a time. At each note it shows every **reading** considered so far, which is one way of hearing part of the passage, together with how well supported each reading is and what the new note changed.
+The analysis screen shows how a passage can be heard as it unfolds: which notes belong to the chords and which decorate them, which voice each note belongs to, what the chords are and what part each plays in the key, where the key changes, and where phrases end. It goes through the music one note at a time. At each note it shows every **reading** considered so far, which is one way of hearing part of the passage, together with how well supported each reading is and what the new note changed.
 
 For now the screen shows one prepared example, the first eight measures of Clementi's Sonatina in C major, Op. 36 No. 1, at the address `/analysis`.
 
@@ -34,13 +34,16 @@ A user,
 A user,
 
 - when the cursor is on any note,
-  - [x] sees a bar for each reading considered so far, under the music it is about, in rows for notes, chords, Roman numerals, key, cadences, and phrases.
+  - [x] sees a bar for each reading considered so far, under the music it is about, in rows for notes, voices, chords, Roman numerals, key, cadences, and phrases.
   - [x] sees only readings that the music up to the cursor suggests.
   - [x] sees Roman numerals only for the keys and chords of the highlighted way of hearing the passage, or of the most likely one when every reading is shown.
+  - [x] sees chords only over the bass of the highlighted way of hearing the passage, or of the most likely one when every reading is shown.
+  - [x] sees each note heard so far colored by its voice, the melody, an inner voice, or the bass, as the highlighted way of hearing the passage hears it, or the most likely one when every reading is shown.
+  - [x] sees the bars of the voices row in the same colors, with the melody on top and the bass at the bottom, as on the score.
   - [x] sees each row keep the same height from note to note.
   - [x] sees a better-supported reading in a fuller color.
-  - [x] sees readings that compete for the same music stacked, with the best supported on top.
-  - [x] sees a reading move up or down the stack as it gains or loses support against its neighbors.
+  - [x] sees readings that compete for the same music stacked, with the likeliest on top.
+  - [x] sees a reading move up or down the stack as it becomes more or less likely than its neighbors.
   - [x] sees a reading that has just lost nearly all its support struck through.
   - [x] sees a larger dot under a note that changed more readings.
 - when they move the cursor past the note where a reading lost nearly all its support,
@@ -60,11 +63,28 @@ A user,
   - [x] sees the way of hearing the passage that accounts for its notes best highlighted, and the others faded.
 - when they press the button for a less likely reading,
   - [x] sees the most likely way of hearing the passage highlighted with that reading swapped in, along with any readings that only make sense alongside it, and the others faded.
-  - [x] sees the Roman numerals switch to the keys and chords of that way of hearing the passage.
+  - [x] sees the Roman numerals switch to the keys and chords of that way of hearing the passage, and the chords to its bass.
 - when they press "Every reading",
   - [x] sees all the bars plain again.
 - when they move the cursor back to a note that comes before the reading they chose,
   - [x] sees every reading, and finds their choice highlighted again once the cursor reaches it.
+
+## The reduction
+
+Under the readings, the screen shows a **reduction** of the music heard so far: the passage simplified to the voices it is made of, one chord at a time, with the notes that only decorate the chords left out, as textbooks print under an example.
+
+A user,
+
+- when the cursor is on any note,
+  - [x] sees the reduction of the music up to the cursor, on a grand staff, growing as the cursor moves on.
+  - [x] sees one chord of the reduction for each chord of the highlighted way of hearing the passage, or of the most likely one when every reading is shown, lasting as long as that chord.
+  - [x] sees in its bass the note heard as the bass, in its top voice the melody's main note, and between them the chord tones of the accompaniment, such as the notes of an Alberti bass.
+- when they choose another way of hearing the passage,
+  - [x] sees the reduction of that way of hearing it.
+- when they choose the word "Reduction",
+  - [x] sees a plain explanation of what a reduction is.
+- when the analysis was written by hand,
+  - [x] sees no reduction, since only an analysis worked out from the notes has one.
 
 ## What a note changes
 

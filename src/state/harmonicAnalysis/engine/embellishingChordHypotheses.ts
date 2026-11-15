@@ -4,6 +4,7 @@
  * The tonic on either side may end or begin at it or go on through it, since the embellishing chord prolongs the tonic harmony.
  */
 
+import { bassNoteOf } from "#state/harmonicAnalysis/engine/bassHypotheses.ts";
 import type {
   ChordHypothesis,
   EmbellishingChordHypothesis,
@@ -20,10 +21,7 @@ import {
   type Changes,
   ofKinds,
 } from "#state/harmonicAnalysis/engine/revision.ts";
-import {
-  bassAt,
-  type Heard,
-} from "#state/harmonicAnalysis/observations/heard.ts";
+import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import {
   type ChordRole,
   embellishingChordConditions,
@@ -50,7 +48,8 @@ export function derivedEmbellishingChords(
       throw new Error(`No chord hypothesis ${numeral.chordId}`);
     return chord;
   };
-  const bassMidiAt = (eventIndex: number) => bassAt(heard, eventIndex)?.midi;
+  const bassMidiOf = (chord: ChordHypothesis) =>
+    bassNoteOf(heard, hypotheses, chord)?.midi;
   const tonics = numerals.filter((each) => each.harmonicFunction === "Tonic");
   const near = anchorsNear(
     numerals,
@@ -81,9 +80,9 @@ export function derivedEmbellishingChords(
       )) {
         const role = roleOf(
           [
-            bassMidiAt(chord.start - 1),
-            bassMidiAt(chord.start),
-            bassMidiAt(chord.end ?? chord.start),
+            bassMidiOf(chordOf(before)),
+            bassMidiOf(chord),
+            bassMidiOf(chordOf(after)),
           ],
           chordOf(before).bassMember + chordOf(after).bassMember,
         );

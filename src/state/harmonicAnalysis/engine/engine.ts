@@ -8,7 +8,9 @@
  * so that an event's work follows what changed at it rather than everything heard so far.
  */
 
+import { equals } from "#core/equals.ts";
 import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
+import { revisedBasses } from "#state/harmonicAnalysis/engine/bassHypotheses.ts";
 import { derivedCadences } from "#state/harmonicAnalysis/engine/cadenceHypotheses.ts";
 import { derivedCadentialSixFours } from "#state/harmonicAnalysis/engine/cadentialSixFourHypotheses.ts";
 import {
@@ -18,6 +20,7 @@ import {
 import { judgeEvent } from "#state/harmonicAnalysis/engine/chordJudge.ts";
 import {
   boundedRivals,
+  isOverObservedBass,
   openedChords,
 } from "#state/harmonicAnalysis/engine/chordOpening.ts";
 import { derivedChromaticChords } from "#state/harmonicAnalysis/engine/chromaticChordHypotheses.ts";
@@ -40,6 +43,10 @@ import {
   openedKeys,
   updatedKey,
 } from "#state/harmonicAnalysis/engine/keyHypotheses.ts";
+import {
+  voiceLines,
+  withLinesReplaced,
+} from "#state/harmonicAnalysis/engine/lineHypotheses.ts";
 import { derivedModulations } from "#state/harmonicAnalysis/engine/modulationHypotheses.ts";
 import { derivedModulationTechniques } from "#state/harmonicAnalysis/engine/modulationTechniqueHypotheses.ts";
 import { derivedNumerals } from "#state/harmonicAnalysis/engine/numeralHypotheses.ts";
@@ -50,6 +57,7 @@ import { derivedPhraseLayouts } from "#state/harmonicAnalysis/engine/phraseLayou
 import { derivedPhrasePairs } from "#state/harmonicAnalysis/engine/phrasePairHypotheses.ts";
 import { derivedProgressions } from "#state/harmonicAnalysis/engine/progressionHypotheses.ts";
 import {
+  chordsOverUnlikelyBasses,
   isOutranked,
   type RankedKind,
   rankLayer,
@@ -138,10 +146,17 @@ export function revised(
     add(build(log.take(name)));
     log.seeOwn(name);
   };
+  let isBassLikelyAt = (_id: string, _event: number) => true;
   const rank = (kind: RankedKind) => {
     const ranked = rankLayer(heard, found, before, kind);
     rankings[kind] = ranked.ranking;
     add(ranked.unlikely);
+    if (kind === "Bass") {
+      isBassLikelyAt = ranked.isLikelyAt;
+      add(chordsOverUnlikelyBasses(found, isBassLikelyAt));
+      for (const line of linesAfter(heard, found, ranked.ranking))
+        if (!equals(found.get(line.id), line)) found.set(line.id, line);
+    }
     derive("support", (changes) => withoutSupport(found, changes));
   };
   const reconsidered = reconsideredByNotes(heard, before, keyHeard);
@@ -161,7 +176,10 @@ export function revised(
       found.set(hypothesis.id, settled(heard, hypothesis));
     else if (hypothesis.kind === "Key")
       found.set(hypothesis.id, updatedKey(heard, hypothesis));
-  const chords = openedChords(heard, found, before);
+  for (const hypothesis of revisedBasses(heard, found))
+    found.set(hypothesis.id, hypothesis);
+  rank("Bass");
+  const chords = openedChords(heard, found, before, isBassLikelyAt);
   for (const { hypothesis, tolerated } of chords) {
     found.set(hypothesis.id, hypothesis);
     tolerate(hypothesis.id, [...tolerated]);
@@ -190,7 +208,12 @@ export function revised(
       found,
     ),
     ...openedHeldOver(heard, openedChordsKept, found),
-    ...openedKeys(heard, openedChordsKept, found),
+    // A key outlives the chord that suggested it, so only a chord over the observed bass suggests one, not a chord whose bass is still in doubt.
+    ...openedKeys(
+      heard,
+      openedChordsKept.filter((each) => isOverObservedBass(heard, each)),
+      found,
+    ),
   ];
   add(opened);
   let keysHeard = memory.bestKeyIds;
@@ -226,6 +249,21 @@ export function revised(
     rankings,
     memory: { unseen: log.unseenAfter(BUILDERS), bestKeyIds: keysHeard },
   };
+}
+
+/** The melody and inner-voice hypotheses as the best path of bass hypotheses leaves them, with those it no longer gives closed. */
+function linesAfter(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  basses: Ranking,
+): readonly Hypothesis[] {
+  const bassNoteIds = new Set(
+    basses.best.flatMap((step) => {
+      const bass = hypotheses.get(step.id);
+      return bass?.kind === "Bass" ? [bass.noteId] : [];
+    }),
+  );
+  return withLinesReplaced(hypotheses, voiceLines(heard, bassNoteIds));
 }
 
 /** The changes, with the keys that joined or left the best path of keys counted among them. */

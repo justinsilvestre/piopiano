@@ -23,7 +23,6 @@ import type { ObservedNote } from "#state/harmonicAnalysis/observations/observat
 import {
   chordConditions,
   chordFit,
-  chordId,
   pitchClassesOf,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
 
@@ -136,7 +135,10 @@ export function boundedAt(
   );
   return {
     ...hypothesis,
-    id: `chord:${hypothesis.start}-${end}:${chordId(hypothesis.chord)}`,
+    id: hypothesis.id.replace(
+      /^chord:\d+:/,
+      `chord:${hypothesis.start}-${end}:`,
+    ),
     end,
     status: "Ended",
     memberIds,
