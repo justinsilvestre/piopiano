@@ -58,11 +58,11 @@ Some notes and chords lead a listener to expect what comes next: the leading ton
 A user,
 
 - when the note under the cursor, or one still sounding, is a leading tone or the seventh of a chord, and the next note in its voice has not been heard yet,
-  - [ ] sees a faint, outlined note head just past the cursor, where the note it tends to move to would be written.
+  - [x] sees a faint, outlined note head just past the cursor, where the note it tends to move to would be written.
 - when the chord under the cursor is a dominant, and the next chord has not been heard yet,
-  - [ ] sees a dashed bar in the chords row just past the cursor, named after the chord it tends to go on to.
+  - [x] sees a dashed bar in the chords row just past the cursor, named after the chord it tends to go on to.
 - when the next note in that voice, or the next chord, is heard,
-  - [ ] no longer sees what was expected, whether or not the music went where it tended to.
+  - [x] no longer sees what was expected, whether or not the music went where it tended to.
 
 ## Choosing which readings to highlight
 
