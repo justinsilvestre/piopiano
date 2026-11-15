@@ -3,14 +3,23 @@
  * at the points the brief describes.
  */
 import { describe, expect, it } from "vitest";
+import { equals } from "#core/equals.ts";
 import { steps } from "#state/harmonicAnalysis/clementiSonatinaSteps.ts";
-import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
+import {
+  analyse,
+  BUILDERS,
+  revised,
+} from "#state/harmonicAnalysis/engine/engine.ts";
 import {
   changesAt,
   hypothesisAt,
   summaryOf,
 } from "#state/harmonicAnalysis/engine/engineForTest.ts";
-import { covers } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  covers,
+  type Hypothesis,
+} from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 
 const observations = observe(steps);
@@ -209,4 +218,30 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
     );
     expect(changed).toEqual([]);
   }, 60_000);
+
+  it("works from what changed: building every layer again from all it rests on gives the same hypotheses at every event", () => {
+    const differing = snapshots.flatMap((snapshot, eventIndex) => {
+      const before = snapshots[eventIndex - 1];
+      const hypotheses = before?.hypotheses ?? new Map<string, Hypothesis>();
+      const everything = new Map(
+        [...hypotheses].map(([id, each]) => [id, each]),
+      );
+      const bestKeyIds = new Set(
+        (before?.rankings.Key?.best ?? []).map((each) => each.id),
+      );
+      const rebuilt = revised(
+        heardUpTo(observations, eventIndex),
+        hypotheses,
+        before?.rankings.Key?.best.at(-1)?.id,
+        {
+          unseen: new Map(BUILDERS.map((name) => [name, everything])),
+          bestKeyIds,
+        },
+      );
+      return equals(new Map(rebuilt.hypotheses), new Map(snapshot.hypotheses))
+        ? []
+        : [eventIndex];
+    });
+    expect(differing).toEqual([]);
+  });
 });

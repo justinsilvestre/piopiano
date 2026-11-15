@@ -6,10 +6,15 @@
 
 import type { Dependence } from "#state/harmonicAnalysis/analysis.ts";
 import {
+  type ChordHypothesis,
   type Hypothesis,
   isLive,
   type Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import type {
+  Changes,
+  Revision,
+} from "#state/harmonicAnalysis/engine/revision.ts";
 import { phrase } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { chordId } from "#state/harmonicAnalysis/patterns/chord.ts";
 
@@ -30,40 +35,76 @@ export const dependenceConditions = {
 
 /**
  * The live hypotheses that have lost what they rest on, unlikely where what they lost is unlikely and closed otherwise.
- * A hypothesis that falls this way can take others down with it, so the search goes on until nothing more falls.
+ * Only the hypotheses that changed and those resting on them are looked at, on the understanding that before they changed,
+ * nothing live had lost its support. A hypothesis that falls this way can take others down with it, so the search follows it to them.
  */
 export function withoutSupport(
-  hypotheses: ReadonlyMap<string, Hypothesis>,
+  hypotheses: Revision,
+  changes: Changes,
 ): readonly Hypothesis[] {
-  const current = new Map(hypotheses);
+  const current = new Map<string, Hypothesis>();
+  const get = (id: string) => current.get(id) ?? hypotheses.get(id);
+  const waiting = new Set<string>();
+  const wake = (id: string, earlier?: Hypothesis) => {
+    waiting.add(id);
+    for (const version of [get(id), earlier])
+      for (const each of dependentsOf(hypotheses, id, version))
+        waiting.add(each);
+  };
+  for (const [id, earlier] of changes) wake(id, earlier);
   const fallen: Hypothesis[] = [];
-  let isFalling = true;
-  while (isFalling) {
-    isFalling = false;
-    for (const hypothesis of current.values()) {
-      const status = statusAfterLoss(current, hypothesis);
-      if (status === undefined) continue;
-      const reason: Reason = {
-        condition: dependenceConditions[status],
-        isMet: false,
-        noteIds: [],
-      };
-      const after = { ...hypothesis, status, reasons: [reason] };
-      current.set(hypothesis.id, after);
-      fallen.push(after);
-      isFalling = true;
-    }
+  for (const id of waiting) {
+    waiting.delete(id);
+    const hypothesis = get(id);
+    if (hypothesis === undefined) continue;
+    const status = statusAfterLoss(get, hypotheses, hypothesis);
+    if (status === undefined) continue;
+    const reason: Reason = {
+      condition: dependenceConditions[status],
+      isMet: false,
+      noteIds: [],
+    };
+    const after = { ...hypothesis, status, reasons: [reason] };
+    current.set(id, after);
+    fallen.push(after);
+    wake(id);
   }
   return fallen;
 }
 
+/**
+ * The hypotheses resting on the given one, with, for a chord, the embellishing tones of its chords read with other endings.
+ * The version given says which chords those are.
+ */
+function dependentsOf(
+  hypotheses: Revision,
+  id: string,
+  chord: Hypothesis | undefined,
+): readonly string[] {
+  const named = hypotheses.dependentsOf(id);
+  if (chord?.kind !== "Chord") return named;
+  return [
+    ...named,
+    ...familyOf(hypotheses.ofKind("Chord"), chord).flatMap((each) =>
+      [...hypotheses.dependentsOf(each.id)].filter(
+        (dependent) => hypotheses.get(dependent)?.kind === "Embellishment",
+      ),
+    ),
+  ];
+}
+
 function statusAfterLoss(
-  hypotheses: ReadonlyMap<string, Hypothesis>,
+  get: (id: string) => Hypothesis | undefined,
+  hypotheses: Revision,
   hypothesis: Hypothesis,
 ): "Unlikely" | "Closed" | undefined {
   const dependence = dependenceOf(hypothesis);
   if (!isLive(hypothesis) || dependence === "Suggested") return undefined;
-  const supports = supportsOf(hypotheses, hypothesis);
+  const supports = supportsAmong(
+    get,
+    () => hypotheses.ofKind("Chord").map((each) => get(each.id) ?? each),
+    hypothesis,
+  );
   const lost = supports.filter((each) => !isLive(each));
   const isLost =
     supports.length > 0 &&
@@ -82,20 +123,44 @@ export function supportsOf(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   hypothesis: Hypothesis,
 ): readonly Hypothesis[] {
-  const named = hypothesis.restsOn.flatMap((id) => hypotheses.get(id) ?? []);
+  return supportsAmong(
+    (id) => hypotheses.get(id),
+    () =>
+      [...hypotheses.values()].flatMap((each) =>
+        each.kind === "Chord" ? [each] : [],
+      ),
+    hypothesis,
+  );
+}
+
+function supportsAmong(
+  get: (id: string) => Hypothesis | undefined,
+  chordsOf: () => readonly Hypothesis[],
+  hypothesis: Hypothesis,
+): readonly Hypothesis[] {
+  const named = hypothesis.restsOn.flatMap((id) => get(id) ?? []);
   if (hypothesis.kind !== "Embellishment") return named;
-  const chords = named.flatMap((each) => (each.kind === "Chord" ? [each] : []));
+  const own = named.flatMap((each) => (each.kind === "Chord" ? [each] : []));
   return [
     ...named,
-    ...[...hypotheses.values()].filter(
+    ...chordsOf().filter(
       (each) =>
         each.kind === "Chord" &&
         !hypothesis.restsOn.includes(each.id) &&
-        chords.some(
-          (chord) =>
-            chord.start === each.start &&
-            chordId(chord.chord) === chordId(each.chord),
-        ),
+        own.some((chord) => familyOf([each], chord).length > 0),
     ),
   ];
+}
+
+/** The other chords that begin where the given one does with the same chord: the same reading with other endings. */
+function familyOf(
+  chords: readonly ChordHypothesis[],
+  chord: ChordHypothesis,
+): readonly ChordHypothesis[] {
+  return chords.filter(
+    (each) =>
+      each.id !== chord.id &&
+      each.start === chord.start &&
+      chordId(each.chord) === chordId(chord.chord),
+  );
 }

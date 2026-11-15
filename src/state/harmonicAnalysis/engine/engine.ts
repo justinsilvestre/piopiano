@@ -4,6 +4,8 @@
  * and records what changed. Hypotheses that end or close are kept, as statements about the music before.
  * Chord, key, and phrase hypotheses that rivals account for much better become unlikely before anything is built on them,
  * and are weighed again only when one of their conditions for reevaluation is met.
+ * Each layer built on others is worked out again only where what it rests on changed since it was last built (see `rebuilding.ts`),
+ * so that an event's work follows what changed at it rather than everything heard so far.
  */
 
 import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
@@ -56,6 +58,13 @@ import {
   reconsideredAtCadence,
   reconsideredByNotes,
 } from "#state/harmonicAnalysis/engine/reevaluation.ts";
+import {
+  BuilderLog,
+  type Changes,
+  joined,
+  Revision,
+  type Unseen,
+} from "#state/harmonicAnalysis/engine/revision.ts";
 import { derivedSequences } from "#state/harmonicAnalysis/engine/sequenceHypotheses.ts";
 import { derivedSuccessions } from "#state/harmonicAnalysis/engine/successionHypotheses.ts";
 import { derivedTonicizations } from "#state/harmonicAnalysis/engine/tonicizationHypotheses.ts";
@@ -74,32 +83,47 @@ export type Snapshot = Readonly<{
   rankings: Rankings;
 }>;
 
+/** What the engine keeps from one event to the next besides the hypotheses: what each builder has yet to work from, and the best path of keys. */
+export type Memory = Readonly<{
+  unseen: Unseen;
+  bestKeyIds: ReadonlySet<string>;
+}>;
+
 export type Rankings = Readonly<Partial<Record<RankedKind, Ranking>>>;
 
 /** The engine's snapshot after each event of the passage, in order. */
 export function analyse(observations: Observations): readonly Snapshot[] {
   let hypotheses: ReadonlyMap<string, Hypothesis> = new Map();
   let keyHeard: string | undefined;
+  let memory: Memory = { unseen: new Map(), bestKeyIds: new Set() };
   return observations.events.map((_, eventIndex) => {
     const heard = heardUpTo(observations, eventIndex);
-    const { hypotheses: next, rankings } = revised(heard, hypotheses, keyHeard);
-    const changes = changesBetween(hypotheses, next, eventIndex);
-    hypotheses = next;
+    const revision = revised(heard, hypotheses, keyHeard, memory);
+    const changes = changesBetween(hypotheses, revision.hypotheses, eventIndex);
+    hypotheses = revision.hypotheses;
+    memory = revision.memory;
+    const { rankings } = revision;
     keyHeard = rankings.Key?.best.at(-1)?.id;
-    return { heard, hypotheses: next, changes, rankings };
+    return { heard, hypotheses, changes, rankings };
   });
 }
 
-/** The hypotheses after the latest event heard, from those before it and the key the best path heard at the event before. */
+/**
+ * The hypotheses after the latest event heard, from those before it, the key the best path heard at the event before,
+ * and what the builders of derived layers have yet to work from.
+ */
 export function revised(
   heard: Heard,
   before: ReadonlyMap<string, Hypothesis>,
   keyHeard: string | undefined,
+  memory: Memory,
 ): Readonly<{
   hypotheses: ReadonlyMap<string, Hypothesis>;
   rankings: Rankings;
+  memory: Memory;
 }> {
-  const found = new Map(before);
+  const found = new Revision(before);
+  const log = new BuilderLog(found, memory.unseen);
   const rankings: Partial<Record<RankedKind, Ranking>> = {};
   // A hypothesis outranked stays unlikely, even where the hypotheses it was built from would give it again, until one of its conditions for reevaluation is met.
   // One unlikely only through what it rests on comes back wherever its layer finds it again.
@@ -110,11 +134,15 @@ export function revised(
         found.set(hypothesis.id, hypothesis);
     }
   };
+  const derive: Derive = (name, build) => {
+    add(build(log.take(name)));
+    log.seeOwn(name);
+  };
   const rank = (kind: RankedKind) => {
     const ranked = rankLayer(heard, found, before, kind);
     rankings[kind] = ranked.ranking;
     add(ranked.unlikely);
-    add(withoutSupport(found));
+    derive("support", (changes) => withoutSupport(found, changes));
   };
   const reconsidered = reconsideredByNotes(heard, before, keyHeard);
   for (const hypothesis of reconsidered) found.set(hypothesis.id, hypothesis);
@@ -165,11 +193,22 @@ export function revised(
     ...openedKeys(heard, openedChordsKept, found),
   ];
   add(opened);
+  let keysHeard = memory.bestKeyIds;
   const built = () => {
     rank("Key");
-    const bestKeyIds = (rankings.Key?.best ?? []).map((each) => each.id);
-    add(derivedNumerals(found, new Set(bestKeyIds)));
-    buildOnNumerals(heard, found, add, rank);
+    const bestKeyIds = new Set(
+      (rankings.Key?.best ?? []).map((each) => each.id),
+    );
+    derive("numerals", (changes) =>
+      derivedNumerals(
+        found,
+        bestKeyIds,
+        withKeysJoiningOrLeaving(changes, keysHeard, bestKeyIds, found),
+        heard.eventIndex,
+      ),
+    );
+    keysHeard = bestKeyIds;
+    buildOnNumerals(heard, found, derive, rank);
   };
   built();
   // What a cadence ending a phrase bears on is ranked again with everything else, and what rests on it is built again from it.
@@ -182,7 +221,24 @@ export function revised(
   if (atCadence.length > 0) built();
   for (const hypothesis of [...reconsidered, ...atCadence])
     keepAsBefore(found, before, hypothesis.id);
-  return { hypotheses: found, rankings };
+  return {
+    hypotheses: found,
+    rankings,
+    memory: { unseen: log.unseenAfter(BUILDERS), bestKeyIds: keysHeard },
+  };
+}
+
+/** The changes, with the keys that joined or left the best path of keys counted among them. */
+function withKeysJoiningOrLeaving(
+  changes: Changes,
+  before: ReadonlySet<string>,
+  after: ReadonlySet<string>,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+): Changes {
+  const moved = [...before, ...after].filter(
+    (id) => before.has(id) !== after.has(id) && !changes.has(id),
+  );
+  return joined(changes, new Map(moved.map((id) => [id, hypotheses.get(id)])));
 }
 
 function isUnlikelyAndSounding(chord: ChordHypothesis): boolean {
@@ -227,32 +283,75 @@ function keepAsBefore(
   if (!isHeard && !isConfirmed) found.set(id, earlier);
 }
 
+/** Adds the hypotheses a builder of a derived layer gives from what changed since it last ran. */
+type Derive = (
+  name: (typeof BUILDERS)[number],
+  build: (changes: Changes) => Iterable<Hypothesis>,
+) => void;
+
+/** The builders of derived layers, each of which keeps track of what it has worked from. */
+export const BUILDERS = [
+  "numerals",
+  "cadences",
+  "modulations",
+  "embellishingChords",
+  "passingChords",
+  "cadentialSixFours",
+  "chromaticChords",
+  "tonicizations",
+  "sequences",
+  "progressions",
+  "successions",
+  "figures",
+  "modulationTechniques",
+  "phrases",
+  "phrasePairs",
+  "phraseLayouts",
+  "phraseGroups",
+  "support",
+] as const;
+
 /** The layers built on Roman numerals, from cadences to phrase groups, with single phrases ranked on the way. */
 function buildOnNumerals(
   heard: Heard,
-  found: ReadonlyMap<string, Hypothesis>,
-  add: (hypotheses: Iterable<Hypothesis>) => void,
+  found: Revision,
+  derive: Derive,
   rank: (kind: RankedKind) => void,
 ): void {
-  add(derivedCadences(heard, found));
-  add(derivedModulations(heard, found));
-  add(derivedEmbellishingChords(heard, found));
-  add(derivedPassingChords(heard, found));
-  add(derivedCadentialSixFours(heard, found));
-  add(derivedChromaticChords(heard, found));
-  add(derivedTonicizations(found));
-  add(derivedSequences(found));
-  add(derivedProgressions(found));
-  add(derivedSuccessions(found));
-  add(derivedFigures(heard, found));
-  add(derivedModulationTechniques(heard, found));
-  add(derivedPhrases(heard, found));
+  derive("cadences", (changes) => derivedCadences(heard, found, changes));
+  derive("modulations", (changes) => derivedModulations(heard, found, changes));
+  derive("embellishingChords", (changes) =>
+    derivedEmbellishingChords(heard, found, changes),
+  );
+  derive("passingChords", (changes) =>
+    derivedPassingChords(heard, found, changes),
+  );
+  derive("cadentialSixFours", (changes) =>
+    derivedCadentialSixFours(heard, found, changes),
+  );
+  derive("chromaticChords", (changes) =>
+    derivedChromaticChords(heard, found, changes),
+  );
+  derive("tonicizations", (changes) =>
+    derivedTonicizations(found, changes, heard.eventIndex),
+  );
+  derive("sequences", (changes) => derivedSequences(found, changes));
+  derive("progressions", (changes) => derivedProgressions(found, changes));
+  derive("successions", (changes) =>
+    derivedSuccessions(found, changes, heard.eventIndex),
+  );
+  derive("figures", (changes) => derivedFigures(heard, found, changes));
+  derive("modulationTechniques", (changes) =>
+    derivedModulationTechniques(heard, found, changes),
+  );
+  derive("phrases", (changes) => derivedPhrases(heard, found, changes));
   rank("Phrase");
-  for (const derive of [
-    derivedPhrasePairs,
-    derivedPhraseLayouts,
-    derivedPhraseGroups,
-  ])
-    add(derive(heard, found));
-  add(withoutSupport(found));
+  derive("phrasePairs", (changes) => derivedPhrasePairs(heard, found, changes));
+  derive("phraseLayouts", (changes) =>
+    derivedPhraseLayouts(heard, found, changes),
+  );
+  derive("phraseGroups", (changes) =>
+    derivedPhraseGroups(heard, found, changes),
+  );
+  derive("support", (changes) => withoutSupport(found, changes));
 }

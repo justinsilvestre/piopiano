@@ -17,6 +17,15 @@ import type {
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
+  changedRanges,
+  changedVersions,
+  rebuiltFrom,
+} from "#state/harmonicAnalysis/engine/rebuilding.ts";
+import {
+  type Changes,
+  ofKinds,
+} from "#state/harmonicAnalysis/engine/revision.ts";
+import {
   type Heard,
   noteOf,
 } from "#state/harmonicAnalysis/observations/heard.ts";
@@ -42,13 +51,20 @@ const LONGEST_WALK = 32;
 export function derivedModulations(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  changes: Changes,
 ): readonly Hypothesis[] {
   const isHeardIn = (chord: ChordHypothesis, key: Key) =>
     chord.memberIds.every((id) => {
       const note = noteOf(heard, id);
       return note === undefined || isInScale(key, note.pitchClass);
     });
-  const all = [...hypotheses.values()];
+  const all = ofKinds(hypotheses, [
+    "Cadence",
+    "Chord",
+    "Key",
+    "Modulation",
+    "Numeral",
+  ]);
   const chords = all.flatMap((each) =>
     each.kind === "Chord" && isLive(each) ? [each] : [],
   );
@@ -64,11 +80,60 @@ export function derivedModulations(
       ? [each]
       : [],
   );
+  // A modulation reads of a key only where it begins and whether it takes part, not how well the notes fit it.
+  const keysChanged = [...changes].filter(([id, earlier]) => {
+    const now = hypotheses.get(id);
+    return (
+      (earlier?.kind === "Key" || now?.kind === "Key") &&
+      (earlier === undefined ||
+        now === undefined ||
+        earlier.start !== now.start ||
+        isLive(earlier) !== isLive(now))
+    );
+  });
+  const ranges = changedRanges(
+    changes,
+    hypotheses,
+    (each) =>
+      each.kind === "Chord" ||
+      each.kind === "Numeral" ||
+      each.kind === "Cadence",
+    heard.eventIndex,
+  );
+  const chainOf = (cadence: CadenceHypothesis) => {
+    const approach = chordOfNumeral(hypotheses, cadence.restsOn[0]);
+    return approach === undefined
+      ? undefined
+      : walkBack(approach, cadence.key, endingAt, isHeardIn);
+  };
+  const isNear = (cadence: CadenceHypothesis) => {
+    const first = chainOf(cadence)?.[0];
+    const [low, high] = [
+      (first?.start ?? cadence.start) - 1,
+      (cadence.end ?? Number.POSITIVE_INFINITY) + 1,
+    ];
+    return (
+      changes.has(cadence.id) ||
+      ranges.some(([start, end]) => start <= high && low <= end)
+    );
+  };
+  // Every cadence in a key gives the same modulations, so a key's cadences are worked from again together.
+  const nearKeys = new Set([
+    ...changedVersions(
+      changes,
+      hypotheses,
+      (each): each is CadenceHypothesis => each.kind === "Cadence",
+    ).map((each) => keyId(each.key)),
+    ...cadences
+      .filter((each) => keysChanged.length > 0 || isNear(each))
+      .map((each) => keyId(each.key)),
+  ]);
   const found = new Map<string, ModulationHypothesis>();
   for (const cadence of cadences) {
+    if (!nearKeys.has(keyId(cadence.key))) continue;
     const approach = chordOfNumeral(hypotheses, cadence.restsOn[0]);
-    if (approach === undefined) continue;
-    const chain = walkBack(approach, cadence.key, endingAt, isHeardIn);
+    const chain = chainOf(cadence);
+    if (approach === undefined || chain === undefined) continue;
     for (const old of keys) {
       if (keyId(old.key) === keyId(cadence.key) || old.start >= approach.start)
         continue;
@@ -83,15 +148,15 @@ export function derivedModulations(
         found.set(hypothesis.id, hypothesis);
     }
   }
-  const lost = all.flatMap((each) =>
-    each.kind === "Modulation" && !found.has(each.id) && isLive(each)
-      ? [{ ...each, status: "Closed" as const }]
-      : [],
+  const earlier = all.flatMap((each) =>
+    each.kind === "Modulation" ? [each] : [],
   );
+  const isRebuilt = (each: ModulationHypothesis) =>
+    nearKeys.has(keyId(each.to));
+  const kept = earlier.filter((each) => !isRebuilt(each) && isLive(each));
   return [
-    ...found.values(),
-    ...lost,
-    ...keysGivingWay(keys, [...found.values()]),
+    ...rebuiltFrom(found, earlier, (each) => keyId(each.to), nearKeys),
+    ...keysGivingWay(keys, [...kept, ...found.values()]),
   ];
 }
 

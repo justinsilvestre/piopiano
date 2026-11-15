@@ -11,6 +11,7 @@ import type {
   KeyHypothesis,
   Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import {
   allKeys,
@@ -32,11 +33,12 @@ export function openedKeys(
   hypotheses: ReadonlyMap<string, Hypothesis>,
 ): readonly KeyHypothesis[] {
   // A key already open from no later and with every note since in its scale says all that the same key from here would.
+  const openKeys = ofKinds(hypotheses, ["Key"]).flatMap((each) =>
+    each.kind === "Key" && each.status === "Open" ? [each] : [],
+  );
   const isHeld = (key: Key, start: number) =>
-    [...hypotheses.values()].some(
+    openKeys.some(
       (each) =>
-        each.kind === "Key" &&
-        each.status === "Open" &&
         keyId(each.key) === keyId(key) &&
         each.start <= start &&
         (each.support === 1 || each.start === start),

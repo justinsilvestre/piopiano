@@ -6,11 +6,19 @@
 import { functionName } from "#state/harmonicAnalysis/engine/claimWords.ts";
 import type {
   ChordHypothesis,
-  Hypothesis,
   KeyHypothesis,
   NumeralHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  anchorsNear,
+  changedRanges,
+  rebuiltFrom,
+} from "#state/harmonicAnalysis/engine/rebuilding.ts";
+import type {
+  Changes,
+  Revision,
+} from "#state/harmonicAnalysis/engine/revision.ts";
 import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import { wordsFor } from "#state/harmonicAnalysis/patterns/chord.ts";
 import {
@@ -32,36 +40,43 @@ import {
 import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
 
 /**
- * Every numeral the chords and keys give now, and every earlier one they no longer give, closed.
+ * The numerals of the chords near what changed, and, closed, those they gave before and no longer give.
  * Where more than one hypothesis holds the same key over a chord, as when the analysis weighs where a change of key began,
- * the numeral rests on the one on the best path of keys.
+ * the numeral rests on the one on the best path of keys, so a key joining or leaving that path counts as a change.
  */
 export function derivedNumerals(
-  hypotheses: ReadonlyMap<string, Hypothesis>,
+  hypotheses: Revision,
   bestKeyIds: ReadonlySet<string>,
+  changes: Changes,
+  latest: number,
 ): readonly NumeralHypothesis[] {
-  const all = [...hypotheses.values()];
-  const chords = all.flatMap((each) =>
-    each.kind === "Chord" && isLive(each) ? [each] : [],
-  );
-  const keys = all
-    .flatMap((each) => (each.kind === "Key" && isLive(each) ? [each] : []))
+  const chords = hypotheses.ofKind("Chord").filter(isLive);
+  const keys = hypotheses
+    .ofKind("Key")
+    .filter(isLive)
     .sort(
       (first, second) =>
         Number(bestKeyIds.has(first.id)) - Number(bestKeyIds.has(second.id)),
     );
+  const ranges = changedRanges(
+    changes,
+    hypotheses,
+    (each) => each.kind === "Chord" || each.kind === "Key",
+    latest,
+  );
+  const near = anchorsNear(chords, changes, ranges);
   const found = new Map<string, NumeralHypothesis>();
-  for (const chord of chords)
+  for (const chord of chords.filter((each) => near.has(each.id)))
     for (const key of keys) {
       const numeral = numeralFor(chord, key);
       if (numeral !== undefined) found.set(numeral.id, numeral);
     }
-  const lost = all.flatMap((each) =>
-    each.kind === "Numeral" && !found.has(each.id) && isLive(each)
-      ? [{ ...each, status: "Closed" as const }]
-      : [],
+  return rebuiltFrom(
+    found,
+    hypotheses.ofKind("Numeral"),
+    (each) => each.chordId,
+    near,
   );
-  return [...found.values(), ...lost];
 }
 
 function patternOfNumeral(numeral: Numeral): Pattern {

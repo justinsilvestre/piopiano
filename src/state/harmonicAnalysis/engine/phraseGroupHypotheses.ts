@@ -4,7 +4,6 @@
  * with two unstable cadences and then a perfect authentic one, or one and then two. A phrase group is three phrases in turn that belong together,
  * two of them beginning alike, but whose last cadence is not the strongest, so that they form no period.
  */
-import { withLost } from "#state/harmonicAnalysis/engine/derived.ts";
 import type {
   CadenceHypothesis,
   Hypothesis,
@@ -21,7 +20,17 @@ import {
   endingOf,
   phrasesIn,
 } from "#state/harmonicAnalysis/engine/phrasePairHypotheses.ts";
+import {
+  chainStartsNear,
+  changedVersions,
+  rebuiltFrom,
+} from "#state/harmonicAnalysis/engine/rebuilding.ts";
+import {
+  type Changes,
+  ofKinds,
+} from "#state/harmonicAnalysis/engine/revision.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
+import { phrase as singlePhrase } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
 import {
   doublePeriod,
@@ -54,14 +63,38 @@ const OWN_PATTERNS: readonly Pattern[] = [
   phraseGroup,
 ];
 
+/**
+ * The groups from the phrases whose chains of three or four may pass through a phrase that changed, or one whose cadences changed,
+ * and, closed, those they gave before and no longer give.
+ */
 export function derivedPhraseGroups(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  changes: Changes,
 ): readonly PhraseHypothesis[] {
-  const phrases = phrasesIn([...hypotheses.values()]);
+  const all = ofKinds(hypotheses, ["Phrase"]);
+  const phrases = phrasesIn(all);
   const startingAt = new Map<number, PhraseHypothesis[]>();
-  for (const each of phrases)
+  const endingAt = new Map<number, PhraseHypothesis[]>();
+  for (const each of phrases) {
     startingAt.set(each.start, [...(startingAt.get(each.start) ?? []), each]);
+    if (each.end !== undefined)
+      endingAt.set(each.end, [...(endingAt.get(each.end) ?? []), each]);
+  }
+  const isSingle = (each: Hypothesis): each is PhraseHypothesis =>
+    each.kind === "Phrase" && each.pattern === singlePhrase;
+  const touched = phrases.filter(
+    (each) =>
+      each.end === undefined ||
+      each.end >= heard.eventIndex ||
+      each.cadenceIds.some((id) => changes.has(id)),
+  );
+  const near = chainStartsNear(
+    [...changedVersions(changes, hypotheses, isSingle), ...touched],
+    (link) => endingAt.get(link.start) ?? [],
+    changes,
+    3,
+  );
   const after = (phrase: PhraseHypothesis) =>
     phrase.end === undefined
       ? []
@@ -96,7 +129,7 @@ export function derivedPhraseGroups(
   const found = new Map<string, PhraseHypothesis>();
   const add = (hypothesis: PhraseHypothesis) =>
     found.set(hypothesis.id, hypothesis);
-  for (const first of phrases)
+  for (const first of phrases.filter((each) => near.has(each.id)))
     for (const second of after(first))
       for (const third of after(second)) {
         const chain = [first, second, third] as const;
@@ -157,11 +190,15 @@ export function derivedPhraseGroups(
               ),
             );
       }
-  return withLost(
-    hypotheses,
+  return rebuiltFrom(
     found,
-    (each): each is PhraseHypothesis =>
-      each.kind === "Phrase" && OWN_PATTERNS.includes(each.pattern),
+    all.flatMap((each) =>
+      each.kind === "Phrase" && OWN_PATTERNS.includes(each.pattern)
+        ? [each]
+        : [],
+    ),
+    (each) => each.restsOn[0],
+    near,
   );
 }
 

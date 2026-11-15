@@ -5,7 +5,6 @@
  * The pivot chord a modulation turns on is heard over that chord's span.
  */
 
-import { withLost } from "#state/harmonicAnalysis/engine/derived.ts";
 import type {
   ChordHypothesis,
   Hypothesis,
@@ -13,6 +12,15 @@ import type {
   SuccessionHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  anchorsNear,
+  changedRanges,
+  rebuiltFrom,
+} from "#state/harmonicAnalysis/engine/rebuilding.ts";
+import {
+  type Changes,
+  ofKinds,
+} from "#state/harmonicAnalysis/engine/revision.ts";
 import {
   type Heard,
   soundingAt,
@@ -34,16 +42,36 @@ export const techniqueConditions = {
 export function derivedModulationTechniques(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  changes: Changes,
 ): readonly SuccessionHypothesis[] {
-  const all = [...hypotheses.values()];
+  const all = ofKinds(hypotheses, [
+    "Chord",
+    "Modulation",
+    "Sequence",
+    "Succession",
+  ]);
   const modulations = all.flatMap((each) =>
     each.kind === "Modulation" && isLive(each) ? [each] : [],
   );
   const sequences = all.flatMap((each) =>
     each.kind === "Sequence" && isLive(each) ? [each] : [],
   );
+  const near = anchorsNear(
+    modulations,
+    changes,
+    changedRanges(
+      changes,
+      hypotheses,
+      (each) =>
+        each.kind === "Modulation" ||
+        each.kind === "Sequence" ||
+        each.kind === "Chord",
+      heard.eventIndex,
+    ),
+  );
   const found = new Map<string, SuccessionHypothesis>();
   for (const each of modulations) {
+    if (!near.has(each.id)) continue;
     const point = hypotheses.get(each.restsOn.at(-1) ?? "");
     const sequence =
       point === undefined
@@ -70,14 +98,18 @@ export function derivedModulationTechniques(
       found.set(technique.id, technique);
     }
   }
-  return withLost(
-    hypotheses,
+  return rebuiltFrom(
     found,
-    (each): each is SuccessionHypothesis =>
+    all.flatMap((each) =>
       each.kind === "Succession" &&
       (each.pattern === sequentialModulation ||
         each.pattern === monophonicModulation ||
-        each.pattern === pivotChord),
+        each.pattern === pivotChord)
+        ? [each]
+        : [],
+    ),
+    (each) => each.restsOn[0],
+    near,
   );
 }
 

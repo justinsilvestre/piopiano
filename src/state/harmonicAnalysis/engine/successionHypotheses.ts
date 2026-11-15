@@ -5,10 +5,7 @@
  * where a iii⁶ in major, or III⁺⁶ in minor, over the fifth degree goes to I. Each closes once the chords it rests on no longer allow it.
  */
 
-import {
-  statusAfter,
-  withLost,
-} from "#state/harmonicAnalysis/engine/derived.ts";
+import { statusAfter } from "#state/harmonicAnalysis/engine/derived.ts";
 import type {
   ChordHypothesis,
   Hypothesis,
@@ -16,6 +13,15 @@ import type {
   SuccessionHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  anchorsNear,
+  changedRanges,
+  rebuiltFrom,
+} from "#state/harmonicAnalysis/engine/rebuilding.ts";
+import {
+  type Changes,
+  ofKinds,
+} from "#state/harmonicAnalysis/engine/revision.ts";
 import {
   modulo,
   pitchClassOf,
@@ -54,35 +60,67 @@ const OWN_PATTERNS: readonly Pattern[] = [
   ...mediantPatterns,
 ];
 
+/**
+ * The successions from the chords and numerals near what changed, and, closed, those they gave before and no longer give.
+ * Mediant chains are followed again from every chromatic mediant relationship, of which there are few.
+ */
 export function derivedSuccessions(
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  changes: Changes,
+  latest: number,
 ): readonly SuccessionHypothesis[] {
+  const all = ofKinds(hypotheses, ["Chord", "Key", "Numeral", "Succession"]);
+  const numerals = all.flatMap((each) =>
+    each.kind === "Numeral" && isLive(each) ? [each] : [],
+  );
+  const chords = all.flatMap((each) =>
+    each.kind === "Chord" && isLive(each) ? [each] : [],
+  );
+  const near = anchorsNear(
+    [...numerals, ...chords],
+    changes,
+    changedRanges(
+      changes,
+      hypotheses,
+      (each) =>
+        each.kind === "Numeral" || each.kind === "Chord" || each.kind === "Key",
+      latest,
+    ),
+  );
   const found = new Map<string, SuccessionHypothesis>();
   const add = (hypothesis: SuccessionHypothesis) =>
     found.set(hypothesis.id, hypothesis);
-  for (const each of numeralSuccessions(hypotheses)) add(each);
-  for (const each of mediantSuccessions(hypotheses)) add(each);
-  return withLost(
-    hypotheses,
+  for (const each of numeralSuccessions(hypotheses, numerals, near)) add(each);
+  const pairs = mediantPairs(chords, near);
+  for (const each of mediantRelations(pairs)) add(each);
+  const kept = rebuiltFrom(
     found,
-    (each): each is SuccessionHypothesis =>
-      each.kind === "Succession" && OWN_PATTERNS.includes(each.pattern),
+    all.flatMap((each) =>
+      each.kind === "Succession" && OWN_PATTERNS.includes(each.pattern)
+        ? [each]
+        : [],
+    ),
+    (each) => each.restsOn[0],
+    near,
   );
+  return [...kept, ...mediantChains(chromaticPairs(hypotheses, kept))];
 }
 
 function numeralSuccessions(
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  numerals: readonly NumeralHypothesis[],
+  near: ReadonlySet<string>,
 ): readonly SuccessionHypothesis[] {
-  const numerals = [...hypotheses.values()].flatMap((each) =>
-    each.kind === "Numeral" && isLive(each) ? [each] : [],
-  );
   const startingAt = groupedBy(
     numerals,
     (each) => `${keyId(each.key)}@${each.start}`,
   );
-  const keys = [...hypotheses.values()].flatMap((each) =>
-    each.kind === "Key" && isLive(each) ? [each] : [],
-  );
+  const keys = ofKinds(hypotheses, [
+    "Chord",
+    "Key",
+    "Numeral",
+    "Succession",
+  ]).flatMap((each) => (each.kind === "Key" && isLive(each) ? [each] : []));
   const isHeld = (first: NumeralHypothesis, second: NumeralHypothesis) =>
     keys.some(
       (key) =>
@@ -91,7 +129,7 @@ function numeralSuccessions(
         (key.end === undefined || key.end > second.start),
     );
   return numerals.flatMap((first) => {
-    if (first.end === undefined) return [];
+    if (first.end === undefined || !near.has(first.id)) return [];
     const next = startingAt.get(`${keyId(first.key)}@${first.end}`) ?? [];
     return next.flatMap((second) => [
       ...(isDeceptive(first, second) && isHeld(first, second)
@@ -155,22 +193,26 @@ function substitutedSixth(
   });
 }
 
-function mediantSuccessions(
-  hypotheses: ReadonlyMap<string, Hypothesis>,
-): readonly SuccessionHypothesis[] {
-  const chords = [...hypotheses.values()].flatMap((each) =>
-    each.kind === "Chord" && isLive(each) ? [each] : [],
-  );
+/** The chords near what changed, each with a chord that begins where it ends and whose root lies a third away. */
+function mediantPairs(
+  chords: readonly ChordHypothesis[],
+  near: ReadonlySet<string>,
+): readonly Pair[] {
   const startingAt = groupedBy(chords, (each) => String(each.start));
-  const pairs = chords.flatMap((first) =>
-    first.end === undefined
+  return chords.flatMap((first) =>
+    first.end === undefined || !near.has(first.id)
       ? []
       : (startingAt.get(String(first.end)) ?? []).flatMap((second) => {
           const pattern = mediantRelationOf(first.chord, second.chord);
           return pattern === undefined ? [] : [{ first, second, pattern }];
         }),
   );
-  const relations = pairs.map(({ first, second, pattern }) =>
+}
+
+function mediantRelations(
+  pairs: readonly Pair[],
+): readonly SuccessionHypothesis[] {
+  return pairs.map(({ first, second, pattern }) =>
     succession(pattern, [first, second], {
       label: `${first.label}–${second.label}`,
       claim: `${first.label} and ${second.label} stand in a ${pattern.name.toLowerCase()}.`,
@@ -178,7 +220,33 @@ function mediantSuccessions(
       condition: successionConditions.mediant(pattern.name),
     }),
   );
-  return [...relations, ...mediantChains(pairs)];
+}
+
+/** The chromatic mediant relationships heard, from those just found and those kept from before, in the order of their first chords. */
+function chromaticPairs(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  successions: readonly SuccessionHypothesis[],
+): readonly Pair[] {
+  const latest = new Map(
+    [...hypotheses.values(), ...successions].flatMap((each) =>
+      each.kind === "Succession" && each.pattern === chromaticMediant
+        ? [[each.id, each] as const]
+        : [],
+    ),
+  );
+  const chordOf = (id: string | undefined) => {
+    const chord = hypotheses.get(id ?? "");
+    return chord?.kind === "Chord" ? chord : undefined;
+  };
+  return [...latest.values()]
+    .flatMap((each) => {
+      const first = chordOf(each.restsOn[0]);
+      const second = chordOf(each.restsOn[1]);
+      return isLive(each) && first !== undefined && second !== undefined
+        ? [{ first, second, pattern: chromaticMediant }]
+        : [];
+    })
+    .sort((one, other) => one.first.start - other.first.start);
 }
 
 type Pair = Readonly<{

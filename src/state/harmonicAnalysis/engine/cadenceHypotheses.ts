@@ -14,6 +14,15 @@ import type {
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
+  anchorsNear,
+  changedRanges,
+  rebuiltFrom,
+} from "#state/harmonicAnalysis/engine/rebuilding.ts";
+import {
+  type Changes,
+  ofKinds,
+} from "#state/harmonicAnalysis/engine/revision.ts";
+import {
   type Heard,
   soundingAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
@@ -51,8 +60,9 @@ import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
 export function derivedCadences(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  changes: Changes,
 ): readonly CadenceHypothesis[] {
-  const all = [...hypotheses.values()];
+  const all = ofKinds(hypotheses, ["Cadence", "Chord", "Numeral"]);
   const numerals = all.flatMap((each) =>
     each.kind === "Numeral" && isLive(each) ? [each] : [],
   );
@@ -65,6 +75,16 @@ export function derivedCadences(
     const place = placeOf(numeral.key, end);
     endingAt.set(place, [...(endingAt.get(place) ?? []), numeral]);
   }
+  const near = anchorsNear(
+    numerals,
+    changes,
+    changedRanges(
+      changes,
+      hypotheses,
+      (each) => each.kind === "Numeral" || each.kind === "Chord",
+      heard.eventIndex,
+    ),
+  );
   const found = new Map<string, CadenceHypothesis>();
   const add = (
     goal: NumeralHypothesis,
@@ -79,6 +99,7 @@ export function derivedCadences(
     found.set(cadence.id, cadence);
   };
   for (const goal of numerals) {
+    if (!near.has(goal.id)) continue;
     const goalChord = chordOf(goal);
     const before = endingAt.get(placeOf(goal.key, goalChord.start)) ?? [];
     const bassOf = (approach: NumeralHypothesis) =>
@@ -150,12 +171,12 @@ export function derivedCadences(
       });
     });
   }
-  const lost = all.flatMap((each) =>
-    each.kind === "Cadence" && !found.has(each.id) && isLive(each)
-      ? [{ ...each, status: "Closed" as const }]
-      : [],
+  return rebuiltFrom(
+    found,
+    all.flatMap((each) => (each.kind === "Cadence" ? [each] : [])),
+    (each) => each.restsOn.at(-1),
+    near,
   );
-  return [...found.values(), ...lost];
 }
 
 /** The kinds of authentic cadence, from the most final, so that the most final kind the approaches allow keeps the cadence's plain id. */
