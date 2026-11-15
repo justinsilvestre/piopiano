@@ -4,6 +4,8 @@
  * - A chord is weighed again when a note of its span that waits to resolve, an embellishing tone or a chordal seventh, is followed in its line,
  *   since an embellishing tone is defined by how it is left (Kostka, Payne & Almén, p. 186) and a seventh tends to fall (p. 237).
  *   Meanwhile a chord still sounding keeps its span up to date, so that it is weighed again as it stands.
+ * - A dominant chord is weighed again when the root of the chord it leads to is struck as it ends or while it sounds,
+ *   since a dominant tends to resolve to its tonic (Burstein & Straus, p. 163).
  * - A key is weighed again when a note outside the key heard until now belongs to its scale, since a change of key shows itself through accidentals
  *   (Burstein & Straus, p. 368; Kostka, Payne & Almén, p. 299), and when a cadence confirms it (see `keyConfirmation.ts`).
  * - A phrase is weighed again when a later phrase is heard to its cadence, since whether two phrases make a period depends on how their cadences compare
@@ -15,6 +17,7 @@
 import type { Segment } from "#state/harmonicAnalysis/analysis.ts";
 import { struckAt } from "#state/harmonicAnalysis/engine/chordJudge.ts";
 import {
+  type ChordHypothesis,
   type Hypothesis,
   isLive,
   type KeyHypothesis,
@@ -23,10 +26,13 @@ import {
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { confirmationBy } from "#state/harmonicAnalysis/engine/keyConfirmation.ts";
 import { isOutranked } from "#state/harmonicAnalysis/engine/ranking.ts";
+import { dominantExpectationsOf } from "#state/harmonicAnalysis/engine/resolutionCosts.ts";
 import {
   type Heard,
   previousInLine,
 } from "#state/harmonicAnalysis/observations/heard.ts";
+import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
+import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import { phrase } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { memberIndexOf } from "#state/harmonicAnalysis/patterns/chord.ts";
 import { isInScale } from "#state/harmonicAnalysis/patterns/key.ts";
@@ -36,6 +42,8 @@ export const reevaluationConditions = {
     "A note of its span that waits to resolve, an embellishing tone or a chordal seventh, is followed in its line.",
   keyAccidental:
     "A note outside the key heard until now belongs to its scale, as an accidental that sets the key apart.",
+  dominantResolution:
+    "The root of the chord it leads to as a dominant is struck as it ends.",
   phrasePairing:
     "A later phrase is heard to its cadence, which decides whether the two make a period.",
 } as const;
@@ -70,13 +78,22 @@ export function reconsideredByNotes(
             memberIndexOf(each.chord, note.pitchClass),
           ),
       );
-      return waiting.length === 0
+      if (waiting.length > 0)
+        return [
+          likelyAgain(
+            each,
+            reevaluationConditions.chordResolution,
+            waiting.map((note) => note.id),
+          ),
+        ];
+      const roots = resolvingRoots(heard, hypotheses, each);
+      return roots.length === 0
         ? []
         : [
             likelyAgain(
               each,
-              reevaluationConditions.chordResolution,
-              waiting.map((note) => note.id),
+              reevaluationConditions.dominantResolution,
+              roots.map((note) => note.id),
             ),
           ];
     }
@@ -94,6 +111,22 @@ export function reconsideredByNotes(
           ),
         ];
   });
+}
+
+/** The notes struck at the latest event on the root of the chord that the chord, as a dominant, leads to, if it ends there or still sounds. */
+function resolvingRoots(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  chord: ChordHypothesis,
+): readonly ObservedNote[] {
+  const event = heard.eventIndex;
+  if (chord.end !== undefined && chord.end !== event) return [];
+  const roots = new Set(
+    dominantExpectationsOf(hypotheses, chord, event).flatMap((expectation) =>
+      expectation.projected.map((goal) => pitchClassOf(goal.root)),
+    ),
+  );
+  return struckAt(heard, event).filter((note) => roots.has(note.pitchClass));
 }
 
 /**

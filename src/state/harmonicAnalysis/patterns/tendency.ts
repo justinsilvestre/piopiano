@@ -1,6 +1,6 @@
 /**
  * Tendencies: notes and chords that lead a listener to expect what follows them.
- * Each is a general rule of its source, kept in words, with a check of whether the music met it.
+ * Each is a general rule of its source, kept in words, with the expectation it raises: what would meet it, and whether what followed did.
  */
 
 import {
@@ -8,9 +8,16 @@ import {
   type PitchClass,
   pitchClassOf,
 } from "#state/harmonicAnalysis/observations/pitch.ts";
-import { chordEntries } from "#state/harmonicAnalysis/patterns/chord.ts";
+import {
+  type Chord,
+  chordEntries,
+} from "#state/harmonicAnalysis/patterns/chord.ts";
 import type { GeneralRule } from "#state/harmonicAnalysis/patterns/generalRule.ts";
 import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
+import {
+  appliedTarget,
+  numeralOf,
+} from "#state/harmonicAnalysis/patterns/numeral.ts";
 import { burstein, kostka } from "#state/harmonicAnalysis/patterns/pattern.ts";
 
 export const leadingToneRises: GeneralRule = {
@@ -48,29 +55,75 @@ export const tendencyRules: readonly GeneralRule[] = [
   dominantResolves,
 ];
 
+/**
+ * What a tendency leads a listener to expect of what follows a note in its line, or a chord.
+ * `Next` is a MIDI note number for a note, and a chord for a chord.
+ */
+export type Expectation<Next> = Readonly<{
+  rule: GeneralRule;
+  /** What would meet the expectation, most expected first, as far as it can be named before it is heard. */
+  projected: readonly Next[];
+  /** Whether what followed met the expectation, or undefined where what followed releases it from the expectation. */
+  isMetBy: (next: Next) => boolean | undefined;
+}>;
+
 /** The pitch class a half step below the key's tonic: the leading tone, raised in a minor key. */
 export function leadingToneOf(key: Key): PitchClass {
   return modulo(pitchClassOf(key.tonic) - 1, 12);
 }
 
 /**
- * Whether a leading tone, heard between the notes before and after it in its line, leads to the tonic as expected.
- * Undefined where nothing is expected of it: where it falls stepwise from the tonic.
+ * What a note in the key's leading tone, heard after the note before it in its line, leads a listener to expect: the tonic a half step above.
+ * A line falling stepwise from the tonic through the leading tone releases it. Undefined for any other note.
  */
-export function isLeadingToneMet(
+export function leadingToneExpectation(
   key: Key,
-  midis: Readonly<{ before: number | undefined; note: number; after: number }>,
-): boolean | undefined {
-  const fromTonic =
-    midis.before !== undefined && midis.before - midis.note === 1;
-  if (fromTonic && midis.after < midis.note) return undefined;
-  return (
-    midis.after - midis.note === 1 &&
-    modulo(midis.after, 12) === pitchClassOf(key.tonic)
-  );
+  line: Readonly<{ before: number | undefined; note: number }>,
+): Expectation<number> | undefined {
+  const { before, note } = line;
+  if (modulo(note, 12) !== leadingToneOf(key)) return undefined;
+  const isFromTonic = before !== undefined && before - note === 1;
+  return {
+    rule: leadingToneRises,
+    projected: [note + 1],
+    isMetBy: (after) =>
+      isFromTonic && after < note ? undefined : after - note === 1,
+  };
 }
 
-/** Whether a chord's seventh is followed in its line as expected: by a step down, or by itself. */
-export function isSeventhMet(midi: number, after: number): boolean {
-  return [0, 1, 2].includes(midi - after);
+/** What a chord's seventh leads a listener to expect of the next note in its line: a step down, or the same note again. */
+export function seventhExpectation(midi: number): Expectation<number> {
+  return {
+    rule: chordalSeventhFalls,
+    projected: [midi - 1, midi - 2],
+    isMetBy: (after) => [0, 1, 2].includes(midi - after),
+  };
+}
+
+/**
+ * What a dominant chord leads a listener to expect of the next chord, heard in the key: V or V⁷ leads to the tonic triad,
+ * and an applied dominant to the triad it is applied to (Kostka, Payne & Almén, p. 256). Any chord on the expected root meets it.
+ * Undefined for a chord that is neither, even a major triad that lies a fifth above the chord that follows it.
+ */
+export function dominantExpectation(
+  chord: Chord,
+  key: Key,
+): Expectation<Chord> | undefined {
+  if (chord.quality !== "Major" && chord.quality !== "DominantSeventh")
+    return undefined;
+  const goal = goalOfDominant(chord, key);
+  if (goal === undefined) return undefined;
+  const root = pitchClassOf(goal.root);
+  return {
+    rule: dominantResolves,
+    projected: [goal],
+    isMetBy: (next) => pitchClassOf(next.root) === root,
+  };
+}
+
+function goalOfDominant(chord: Chord, key: Key): Chord | undefined {
+  const numeral = numeralOf(chord, key, 0);
+  if (numeral?.kind === "Diatonic" && numeral.degree === 5)
+    return { root: key.tonic, quality: key.mode };
+  return numeral?.kind === "Applied" ? appliedTarget(chord, key) : undefined;
 }

@@ -33,6 +33,7 @@ import {
   bestPath,
   pathThrough,
 } from "#state/harmonicAnalysis/engine/pathTrace.ts";
+import { resolutionCostAfter } from "#state/harmonicAnalysis/engine/resolutionCosts.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
 import { phrase } from "#state/harmonicAnalysis/patterns/cadence.ts";
@@ -44,7 +45,7 @@ const MARGINS = { Bass: 2, Chord: 2, Key: 6, Phrase: 2 } as const;
 export const unlikelyConditions = {
   Bass: "Another note suits the bass better here: one on a stronger beat, one lower, or one still sounding.",
   Chord:
-    "Another way of dividing the music into chords leaves fewer notes outside its chords and changes chord on stronger beats.",
+    "Another way of dividing the music into chords leaves fewer notes outside its chords, changes chord on stronger beats, or lets a dominant go on to its tonic.",
   Key: "Another key, or another place to change key, suits the notes heard so far much better. A change of key counts for less until a cadence confirms it.",
   Phrase:
     "Another way of dividing the music into phrases gives phrases nearer four or eight measures long, with cadences on stronger beats.",
@@ -78,7 +79,7 @@ export function rankLayer(
   );
   const decorations = decorationsByChord(hypotheses);
   const tables = pathTables(
-    live.map((each) => stageOf(heard, each, decorations)),
+    live.map((each) => stageOf(heard, each, decorations, hypotheses)),
     heard.eventIndex,
     (event) => gapCostAt(heard, event, kind),
   );
@@ -136,13 +137,17 @@ function stageOf(
   heard: Heard,
   hypothesis: Hypothesis,
   decorations: ReadonlyMap<string, ReadonlySet<number>>,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
 ): Stage {
   if (hypothesis.kind === "Chord")
-    return chordStage(
-      heard,
-      hypothesis,
-      decorations.get(familyKey(hypothesis)) ?? new Set(),
-    );
+    return {
+      ...chordStage(
+        heard,
+        hypothesis,
+        decorations.get(familyKey(hypothesis)) ?? new Set(),
+      ),
+      linkCostAfter: resolutionCostAfter(hypotheses, hypothesis),
+    };
   if (hypothesis.kind === "Bass") return bassStage(heard, hypothesis);
   if (hypothesis.kind === "Key") return keyStage(heard, hypothesis);
   if (hypothesis.kind === "Phrase") return phraseStage(heard, hypothesis);

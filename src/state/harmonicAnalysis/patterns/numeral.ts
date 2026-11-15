@@ -241,7 +241,7 @@ export function isTonicOrDominant(chord: Chord, key: Key): boolean {
 }
 
 /** The diatonic triad an applied chord leads to: a fifth below a dominant-type chord, a half step above a leading-tone chord. */
-function appliedTarget(chord: Chord, key: Key): Chord | undefined {
+export function appliedTarget(chord: Chord, key: Key): Chord | undefined {
   const isDominantType =
     chord.quality === "Major" || chord.quality === "DominantSeventh";
   const isLeadingToneType = [
