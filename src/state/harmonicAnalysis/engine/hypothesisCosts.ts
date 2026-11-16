@@ -15,6 +15,10 @@ import type {
   KeyHypothesis,
   PhraseHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  type KeyEvidence,
+  noKeyEvidence,
+} from "#state/harmonicAnalysis/engine/keyEvidence.ts";
 import type { Stage } from "#state/harmonicAnalysis/engine/pathShortfall.ts";
 import {
   phraseConditions,
@@ -88,6 +92,21 @@ const MODULATION = 6;
  * (Burstein & Straus, p. 374; Kostka, Payne & Almén, p. 299).
  */
 const UNCONFIRMED_MODULATION = 3;
+
+/**
+ * A change of key that begins within a phrase whose cadence is in another key costs this much more:
+ * a few chords of a new key in mid-phrase are a tonicization (Burstein & Straus, p. 374).
+ */
+const CHANGE_WITHIN_PHRASE = 3;
+
+/** Each sign of a modulation heard for a change of key takes this much off what it costs while unconfirmed (see `keyEvidence.ts`). */
+const MODULATION_CUE = 1;
+
+/**
+ * A key of the opening costs this much where the passage's first chord is not its tonic triad,
+ * since phrases most often begin with a root-position tonic (Burstein & Straus, p. 122).
+ */
+const OPENING_OFF_TONIC = 2;
 
 /** A phrase costs this much when another cadence ends inside it, so that it falls short of its definition. */
 const CADENCE_INSIDE = 2;
@@ -179,8 +198,35 @@ export function keylessCostAt(heard: Heard, event: number): number {
   return sumOver(struckAt(heard, event), (note) => 5 * beatsOf(heard, note));
 }
 
-/** A key hypothesis as a path takes it in. The keys of the opening cost nothing to take up. */
-export function keyStage(heard: Heard, key: KeyHypothesis): Stage {
+/**
+ * A key hypothesis as a path takes it in. It costs by its notes and by the place its chords have in it.
+ * A key of the opening costs nothing to take up, unless the passage begins on another chord than its tonic.
+ * A key taken up later costs a change of key, and more until a cadence confirms it, less each sign of a modulation heard for it.
+ * Passing to it from a hypothesis of the same key is no change of key, and costs nothing.
+ */
+export function keyStage(
+  heard: Heard,
+  key: KeyHypothesis,
+  evidence: KeyEvidence = noKeyEvidence,
+): Stage {
+  const unconfirmed =
+    key.confirmedBy === undefined
+      ? Math.max(
+          0,
+          UNCONFIRMED_MODULATION -
+            evidence.cuesFor(key).length * MODULATION_CUE,
+        )
+      : 0;
+  const entryCost =
+    key.start === 0
+      ? evidence.opensOffTonic(key)
+        ? OPENING_OFF_TONIC
+        : 0
+      : MODULATION +
+        unconfirmed +
+        (evidence.beginsWithinPhraseOfAnotherKey(key)
+          ? CHANGE_WITHIN_PHRASE
+          : 0);
   return {
     id: key.id,
     start: key.start,
@@ -192,12 +238,10 @@ export function keyStage(heard: Heard, key: KeyHypothesis): Stage {
         (note) =>
           profileShortfall(key.key, note.pitchClass) * beatsOf(heard, note) +
           (isUnmetLeadingTone(heard, key.key, note) ? UNMET_LEADING_TONE : 0),
-      ),
-    entryCost:
-      key.start === 0
-        ? 0
-        : MODULATION +
-          (key.confirmedBy === undefined ? UNCONFIRMED_MODULATION : 0),
+      ) + evidence.chordCostAt(key, event),
+    entryCost,
+    linkCostAfter: (previousId) =>
+      evidence.continues(previousId, key) ? -entryCost : 0,
   };
 }
 

@@ -16,6 +16,7 @@ import type {
   NumeralHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { continuedKey } from "#state/harmonicAnalysis/engine/keyHypotheses.ts";
 import {
   changedRanges,
   changedVersions,
@@ -137,6 +138,9 @@ export function derivedModulations(
     for (const old of keys) {
       if (keyId(old.key) === keyId(cadence.key) || old.start >= approach.start)
         continue;
+      // A key heard going on beside a change of key is the reading in which no change happens, so none starts from it.
+      if (old.reasons.some((each) => each.condition === keyConditions.stays))
+        continue;
       const hypothesis = modulationOf(old, cadence, chain, isHeardIn, endingAt);
       const known = found.get(hypothesis?.id ?? "");
       if (
@@ -156,7 +160,11 @@ export function derivedModulations(
   const kept = earlier.filter((each) => !isRebuilt(each) && isLive(each));
   return [
     ...rebuiltFrom(found, earlier, (each) => keyId(each.to), nearKeys),
-    ...keysGivingWay(keys, [...kept, ...found.values()]),
+    ...keysGivingWay(
+      heard,
+      all.flatMap((each) => (each.kind === "Key" ? [each] : [])),
+      [...kept, ...found.values()],
+    ),
   ];
 }
 
@@ -215,7 +223,8 @@ function modulationOf(
     claim: `The music modulates from ${from} to ${to}${pivot === undefined ? "" : `, with ${pivot.label} as the pivot chord`}, confirmed by a cadence in ${to}.`,
     pattern: techniqueOf(before, pivot, point),
     start: pivot?.start ?? point.start,
-    end: cadence.start,
+    // The change of key lasts from where it begins through the cadence that confirms it.
+    end: cadence.end,
     status: cadence.status === "Open" ? "Open" : cadence.status,
     fit: 1,
     restsOn: [
@@ -267,26 +276,49 @@ function techniqueOf(
 }
 
 /**
- * Each key as the modulations away from it leave it: ending where the earliest of them happens,
- * or going on again if a modulation that had ended it is ruled out.
+ * Each key as the modulations away from it leave it, once a cadence that ends a phrase on the best path has confirmed the new key:
+ * ending where the earliest of them happens, or going on again if a modulation that had ended it is ruled out.
+ * Where a key ends this way, the same key is also heard going on from there, as the rival of the change of key:
+ * the music may stay in the old key, with the new one only tonicized (Kostka, Payne & Almén, p. 299).
  */
 function keysGivingWay(
+  heard: Heard,
   keys: readonly KeyHypothesis[],
   modulations: readonly ModulationHypothesis[],
 ): readonly KeyHypothesis[] {
+  const confirmed = new Set(
+    keys
+      .filter((each) => isLive(each) && each.confirmedBy !== undefined)
+      .map((each) => keyId(each.key)),
+  );
   return keys.flatMap((key): readonly KeyHypothesis[] => {
+    if (!isLive(key)) return [];
     const points = modulations
-      .filter((each) => each.restsOn[0] === key.id)
+      .filter(
+        (each) => each.restsOn[0] === key.id && confirmed.has(keyId(each.to)),
+      )
       .map((each) => each.point);
     const end = points.length === 0 ? undefined : Math.min(...points);
     const wasEndedHere = key.reasons.some(
       (each) => each.condition === keyConditions.leaves,
     );
-    if (end === undefined)
-      return wasEndedHere && key.status === "Ended"
-        ? [{ ...key, end: undefined, status: "Open" as const, reasons: [] }]
-        : [];
+    if (end === undefined) {
+      if (!wasEndedHere || key.status !== "Ended" || key.end === undefined)
+        return [];
+      const goingOn = keys.find(
+        (each) =>
+          each.id === continuedKey(heard, key, key.end ?? 0).id &&
+          each.reasons.some((one) => one.condition === keyConditions.stays),
+      );
+      return [
+        { ...key, end: undefined, status: "Open" as const, reasons: [] },
+        ...(goingOn === undefined
+          ? []
+          : [{ ...goingOn, status: "Closed" as const }]),
+      ];
+    }
     if (key.end === end) return [];
+    const goingOn = continuedKey(heard, key, end);
     return [
       {
         ...key,
@@ -296,6 +328,7 @@ function keysGivingWay(
           { condition: keyConditions.leaves, isMet: true, noteIds: [] },
         ],
       },
+      ...(keys.some((each) => each.id === goingOn.id) ? [] : [goingOn]),
     ];
   });
 }

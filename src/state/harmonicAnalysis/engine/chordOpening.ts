@@ -8,8 +8,8 @@
  * only where no note outside the triad sounds as it begins, and only with the root lowest: a fourth above the bass would make a six-four chord,
  * which does not stand in for a root-position triad (Kostka, p. 133). A seventh chord heard without its third opens on the same terms.
  * Where the third then heard is the other one, the triad with that third is heard from where the first began.
- * A root and a minor third alone open the minor triad only where its fifth belongs to the scale of a key being heard,
- * since in any other key those two notes belong to a diminished triad.
+ * A root and a minor third alone open the minor triad only where its fifth belongs to the scale of the key heard as likeliest,
+ * since in any other key those two notes belong to a diminished triad, which two notes do not open, so no rival reading stands beside it.
  * Any other chord opens only from notes that are not all notes of one major or minor triad, which would point to that triad instead,
  * A seventh chord needs three members, its seventh among them and sounding within its span; a ninth chord four, with its seventh and ninth;
  * and an augmented sixth chord three, with its bass and the augmented sixth above it.
@@ -73,7 +73,9 @@ export function openedChords(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   before: ReadonlyMap<string, Hypothesis>,
   isBassLikelyAt: (id: string, event: number) => boolean,
+  keyHeard?: string,
 ): readonly Judgement[] {
+  const likeliest = hypotheses.get(keyHeard ?? "");
   const chords = [...hypotheses.values()].filter(
     (each) => each.kind === "Chord",
   );
@@ -82,6 +84,7 @@ export function openedChords(
     chords,
     basses: bassChoicesFinder(heard, hypotheses, isBassLikelyAt),
     keys: keysHeard(heard, hypotheses),
+    likeliestKey: likeliest?.kind === "Key" ? likeliest.key : undefined,
   };
   const found = new Map<string, Judgement>();
   const opened = [
@@ -260,7 +263,7 @@ function chordsFrom(
   heard: Heard,
   trigger: ObservedNote,
   around: readonly ObservedNote[],
-  { chords, basses, keys }: Context,
+  { chords, basses, keys, likeliestKey }: Context,
   boundary: number | undefined,
 ): readonly Judgement[] {
   const isClaimed = (note: ObservedNote) =>
@@ -296,7 +299,7 @@ function chordsFrom(
     if (isThirdless && !isMemberInAScale(chord, THIRD, keys)) return [];
     if (
       lacksFifthOfMinor(chord, notes) &&
-      !isMemberInAScale(chord, FIFTH, keys)
+      !isMemberInAScale(chord, FIFTH, likeliestKey ? [likeliestKey] : keys)
     )
       return [];
     const sounding = soundingAt(heard, boundary ?? heard.eventIndex);
@@ -397,6 +400,8 @@ type Context = Readonly<{
   chords: readonly ChordHypothesis[];
   basses: BassChoices;
   keys: readonly Key[];
+  /** The key on the best path of keys at the event before, if there is one. */
+  likeliestKey: Key | undefined;
 }>;
 
 /** A chord about to open: the notes it is heard from, and whether they leave out its third. */

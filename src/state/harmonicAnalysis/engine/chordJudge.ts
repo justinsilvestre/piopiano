@@ -1,6 +1,6 @@
 /**
  * How the notes of one event bear on a chord hypothesis: it absorbs its members, tolerates notes that can decorate it as embellishing tones,
- * and is contradicted by any other note, which ends its span there.
+ * and is contradicted by any other note, which ends its span there, as do two or more notes outside it struck together with none of its members sounding.
  * A decoration that the next note in its line fails to complete ends the span before the decoration, even after the span has ended.
  */
 
@@ -18,6 +18,7 @@ import {
   type Heard,
   nextInLine,
   noteOf,
+  soundingAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
 import {
@@ -76,8 +77,23 @@ export function judgeEvent(
     noteIds: [each.noteId],
   }));
   const tolerated: Pending[] = [];
+  const struck = struckAt(heard, eventIndex);
+  // Notes outside a chord decorate it while it sounds or one voice at a time. Where two or more voices move at once
+  // to notes outside it and none of its members sounds with them, nothing of the chord is left to decorate.
+  const isLeftBehind =
+    eventIndex > hypothesis.start &&
+    struck.length > 1 &&
+    !soundingAt(heard, eventIndex).some(isMember);
+  if (end > eventIndex && isLeftBehind) {
+    end = eventIndex;
+    reasons.push({
+      condition: chordConditions.sounding,
+      isMet: false,
+      noteIds: struck.map((note) => note.id),
+    });
+  }
   if (end > eventIndex)
-    for (const note of struckAt(heard, eventIndex)) {
+    for (const note of struck) {
       if (isMember(note)) {
         memberIds = [...memberIds, note.id];
         continue;

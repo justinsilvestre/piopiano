@@ -97,6 +97,8 @@ export const chordConditions = {
   member: "Its members sound within its span.",
   decorated:
     "Every other note within its span decorates it as an embellishing tone.",
+  sounding:
+    "One of its members sounds wherever two or more notes outside it are struck together.",
 } as const;
 
 export const chordEntries: readonly ChordEntry[] = [

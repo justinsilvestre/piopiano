@@ -33,7 +33,7 @@ describe("rankedInterpretationsAt on the opening of Clementi's Sonatina", () => 
   });
 
   it("takes a numeral into the alternative of the key it rests on at that note, though it comes to rest on a later one", () => {
-    expect(alternative(5, "key:0:F").has("numeral:chord:0:C:F")).toBe(true);
+    expect(alternative(4, "key:0:F").has("numeral:chord:0:C:F")).toBe(true);
   });
 
   it("leaves out a numeral in a key the best path has already left", () => {
