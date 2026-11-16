@@ -109,9 +109,7 @@ function HeldDetails({
       <p className="analysis-standing">
         <span>{held.place}</span>
         <LikelihoodMeter likelihood={held.belief.likelihood} />
-        <span>
-          {likelihoodWord(held.belief.standing, held.belief.likelihood)}
-        </span>
+        <span>{likelihoodWord(held.belief.standing, held.rank)}</span>
       </p>
       <LikelihoodChart
         analysis={analysis}

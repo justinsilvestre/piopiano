@@ -5,6 +5,7 @@ import type {
   RevisionKind,
   Standing,
 } from "#state/harmonicAnalysis/analysis.ts";
+import type { Rank } from "#state/harmonicAnalysis/beliefRank.ts";
 
 export function layerName(layer: Layer): string {
   switch (layer) {
@@ -79,11 +80,16 @@ export function kindName(kind: RevisionKind): string {
   }
 }
 
-/** How a reading stands, in a word or two: set aside or ruled out, or else how likely it is, from 0 to 1. */
-export function likelihoodWord(standing: Standing, likelihood: number): string {
+/** How a reading stands, in a word or two: set aside or ruled out, or else how likely it is next to the other readings. */
+export function likelihoodWord(standing: Standing, rank: Rank): string {
   if (standing === "RuledOut") return "Ruled out";
   if (standing === "SetAside") return "Set aside";
-  if (likelihood >= 0.7) return "Likely";
-  if (likelihood >= 0.4) return "Plausible";
-  return "Doubtful";
+  return RANK_WORDS[rank];
 }
+
+const RANK_WORDS = {
+  MostLikely: "Most likely",
+  Close: "Nearly as likely",
+  Behind: "Less likely",
+  FarBehind: "Far less likely",
+} satisfies Record<Rank, string>;

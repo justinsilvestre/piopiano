@@ -16,6 +16,7 @@ import {
   historyOf,
   spanUntil,
 } from "#state/harmonicAnalysis/belief.ts";
+import { type Rank, rankFinder } from "#state/harmonicAnalysis/beliefRank.ts";
 import { spanLabel } from "#state/harmonicAnalysis/position.ts";
 
 export type Details = Readonly<{
@@ -26,6 +27,8 @@ export type Details = Readonly<{
 
 export type Held = Readonly<{
   belief: Belief;
+  /** How the hypothesis stands next to the others, for the word that says how likely it is. */
+  rank: Rank;
   place: string;
   /** Its revisions so far, oldest first. */
   history: readonly Change[];
@@ -53,6 +56,7 @@ export function detailsOf(
     hypothesis,
     held: belief && {
       belief,
+      rank: rankFinder(analysis, eventIndex)(belief),
       place: spanLabel(
         analysis,
         spanUntil(belief.span, heardUntil(analysis, eventIndex)),

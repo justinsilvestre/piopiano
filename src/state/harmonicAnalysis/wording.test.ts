@@ -38,24 +38,28 @@ describe("readingName", () => {
 });
 
 describe("likelihoodWord", () => {
-  it("calls a live reading near the top of the scale likely", () => {
-    expect(likelihoodWord("Live", 0.7)).toBe("Likely");
+  it("calls a live reading of the most likely way of hearing the passage the most likely", () => {
+    expect(likelihoodWord("Live", "MostLikely")).toBe("Most likely");
   });
 
-  it("calls a live reading in the middle of the scale plausible", () => {
-    expect(likelihoodWord("Live", 0.4)).toBe("Plausible");
+  it("calls a live reading close to the most likely nearly as likely", () => {
+    expect(likelihoodWord("Live", "Close")).toBe("Nearly as likely");
   });
 
-  it("calls a live reading near the bottom of the scale doubtful", () => {
-    expect(likelihoodWord("Live", 0.39)).toBe("Doubtful");
+  it("calls a live reading behind the most likely less likely", () => {
+    expect(likelihoodWord("Live", "Behind")).toBe("Less likely");
   });
 
-  it("says that a reading is set aside, however likely it was", () => {
-    expect(likelihoodWord("SetAside", 0.9)).toBe("Set aside");
+  it("calls a live reading far behind the most likely far less likely", () => {
+    expect(likelihoodWord("Live", "FarBehind")).toBe("Far less likely");
+  });
+
+  it("says that a reading is set aside, however it ranked", () => {
+    expect(likelihoodWord("SetAside", "Close")).toBe("Set aside");
   });
 
   it("says that a reading is ruled out", () => {
-    expect(likelihoodWord("RuledOut", 0)).toBe("Ruled out");
+    expect(likelihoodWord("RuledOut", "FarBehind")).toBe("Ruled out");
   });
 });
 
