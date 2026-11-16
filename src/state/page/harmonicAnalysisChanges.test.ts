@@ -222,12 +222,27 @@ describe("changeList", () => {
         .flatMap((group) => [group.line, ...group.followers])
         .find((line) => line.hypothesis.id === id);
 
-    it("says a change looks back when it is about music heard before the event", () => {
-      expect(lineOf(stepDownToE, "passing-F-3")?.looksBack).toBe(true);
+    it("says a new reading looks back when it is about music heard before the event", () => {
+      expect(lineOf(22, "phrase-1")?.looksBack).toBe(true);
     });
 
     it("does not say so of a reading that begins at the event", () => {
       expect(lineOf(0, "key-C")?.looksBack).toBe(false);
+    });
+
+    it("says so only of new readings, since every other change is to a reading of music heard before", () => {
+      const kindsLookingBack = new Set(
+        clementiSonatina.events.flatMap((_, eventIndex) =>
+          [
+            ...changeList(clementiSonatina, eventIndex).main,
+            ...changeList(clementiSonatina, eventIndex).others,
+          ]
+            .flatMap((group) => [group.line, ...group.followers])
+            .filter((line) => line.looksBack)
+            .map((line) => line.kind),
+        ),
+      );
+      expect([...kindsLookingBack]).toEqual(["Emergence"]);
     });
 
     it("says where the reading lies", () => {

@@ -52,7 +52,7 @@ export type ChangeLine = Readonly<{
   after: number;
   /** Where in the passage the reading lies, such as "Measures 1–3". */
   place: string;
-  /** Whether the reading is about music heard before the event. */
+  /** Whether the reading is new and yet about music heard before the event. Every other change is to a reading of music heard before. */
   looksBack: boolean;
 }>;
 
@@ -155,10 +155,12 @@ function lineOf(
   const onset = analysis.events[eventIndex]?.onset ?? 0;
   const evidence = changes.flatMap((change) => change.revision.evidence);
   const kinds = changes.map((change) => change.revision.kind);
+  const kind =
+    sortBy((each) => KIND_ORDER.indexOf(each), kinds)[0] ?? "Boundary";
   return {
     hypothesis: first.hypothesis,
     kinds,
-    kind: sortBy((kind) => KIND_ORDER.indexOf(kind), kinds)[0] ?? "Boundary",
+    kind,
     evidence: evidence.filter(
       (each, index) =>
         evidence.findIndex((other) => equals(other, each)) === index,
@@ -169,7 +171,7 @@ function lineOf(
       analysis,
       spanUntil(last.span, heardUntil(analysis, eventIndex)),
     ),
-    looksBack: last.span.start < onset - TOLERANCE,
+    looksBack: kind === "Emergence" && last.span.start < onset - TOLERANCE,
   };
 }
 
