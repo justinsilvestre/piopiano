@@ -2,6 +2,7 @@
  * Opening chord hypotheses. A struck note opens the chords it shares two members with among the notes around it,
  * even where an open chord could take it as a member or a decoration: hearing a new chord and hearing the old one decorated are rival hypotheses.
  * A chord already open opens again only once another chord has begun since, or where a span ends with another of its members in the bass.
+ * A major or minor triad heard from two notes needs its root among them, since an incomplete triad almost never leaves out its root (Kostka, Payne & Almén, p. 121).
  * Any other chord opens only from notes that are not all notes of one major or minor triad, which would point to that triad instead,
  * A seventh chord needs three members, its seventh among them; a ninth chord four, with its seventh and ninth;
  * and an augmented sixth chord three, with its bass and the augmented sixth above it.
@@ -99,6 +100,37 @@ export function boundedRivals(
   );
 }
 
+/**
+ * The newly opened chords that are heard again while the same chord still sounds from earlier, each resting on the other chords that end where it begins.
+ * Hearing the chord again claims that another chord came between, so it holds only while one of those does.
+ */
+export function withPredecessors(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  opened: readonly ChordHypothesis[],
+): readonly ChordHypothesis[] {
+  const chords = [...hypotheses.values()].flatMap((each) =>
+    each.kind === "Chord" ? [each] : [],
+  );
+  return opened.flatMap((chord) => {
+    const isHeardAgain = chords.some(
+      (each) =>
+        each.end === undefined &&
+        each.start < chord.start &&
+        chordId(each.chord) === chordId(chord.chord),
+    );
+    const predecessorIds = chords
+      .filter(
+        (each) =>
+          each.end === chord.start &&
+          chordId(each.chord) !== chordId(chord.chord),
+      )
+      .map((each) => each.id);
+    return isHeardAgain && predecessorIds.length > 0
+      ? [{ ...chord, restsOn: [...chord.restsOn, ...predecessorIds] }]
+      : [];
+  });
+}
+
 /** The events where a chord's span ends, among the spans whose end this event placed or moved, and the latest event if a span ends there. */
 function boundariesPlaced(
   chords: readonly ChordHypothesis[],
@@ -157,6 +189,7 @@ function chordsFrom(
   const isClaimed = (note: ObservedNote) =>
     chords.some(
       (each) =>
+        each.start < note.eventIndex &&
         covers(each, note.eventIndex) &&
         pitchClassesOf(each.chord).includes(note.pitchClass),
     );
@@ -298,6 +331,7 @@ function isEnough(chord: Chord, notes: readonly ObservedNote[]): boolean {
   if (seventh !== undefined && (heard.size < 3 || !heard.has(seventh)))
     return false;
   const isCommon = chord.quality === "Major" || chord.quality === "Minor";
+  if (isCommon && heard.size === 2) return heard.has(members[0] as number);
   return heard.size >= 2 && (isCommon || !isWithinMajorOrMinorTriad(heard));
 }
 
@@ -412,7 +446,7 @@ function initial(
     start,
     end: undefined,
     status: "Open",
-    support: 0,
+    fit: 0,
     restsOn: bassIds,
     reasons: [],
     chord,

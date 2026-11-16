@@ -282,7 +282,7 @@ score-sheet[single-line] .score-sheet-canvas {
   outline: none;
 }
 
-/* One bar for each reading. The fuller the color, the better supported. */
+/* One bar for each reading. The fuller the color, the likelier the reading. */
 
 /* A block of a lane's rows; blocks out of view are not laid out or painted. */
 .analysis-lane-block {
@@ -302,13 +302,13 @@ score-sheet[single-line] .score-sheet-canvas {
   border: 1px solid
     color-mix(
       in srgb,
-      var(--color-primary) calc(var(--support) * 80%),
+      var(--color-primary) calc(var(--likelihood) * 80%),
       var(--color-border)
     );
   border-radius: 5px;
   background: color-mix(
     in srgb,
-    var(--color-primary) calc(var(--support) * 36%),
+    var(--color-primary) calc(var(--likelihood) * 36%),
     var(--color-surface)
   );
   color: var(--color-text);
@@ -488,9 +488,9 @@ score-sheet[single-line] .score-sheet-canvas {
   opacity: 0.3;
 }
 
-/* A small bar showing how well a reading is supported */
+/* A small bar showing how likely a reading is */
 
-.support-meter {
+.likelihood-meter {
   position: relative;
   display: inline-block;
   flex: none;
@@ -500,16 +500,16 @@ score-sheet[single-line] .score-sheet-canvas {
   background: var(--color-track);
 }
 
-.support-meter-fill {
+.likelihood-meter-fill {
   position: absolute;
   inset: 0 auto 0 0;
-  width: calc(var(--support) * 100%);
+  width: calc(var(--likelihood) * 100%);
   border-radius: 3px;
   background: var(--color-primary);
   transition: width 0.2s ease;
 }
 
-.support-meter-before {
+.likelihood-meter-before {
   position: absolute;
   top: -3px;
   bottom: -3px;
@@ -632,7 +632,7 @@ score-sheet[single-line] .score-sheet-canvas {
   color: var(--color-accent);
 }
 
-.analysis-change-head .support-meter {
+.analysis-change-head .likelihood-meter {
   margin-left: auto;
 }
 
@@ -736,6 +736,10 @@ score-sheet[single-line] .score-sheet-canvas {
 
 .analysis-weight-down {
   color: var(--color-danger);
+}
+
+.analysis-weight-pending {
+  color: var(--color-muted);
 }
 
 /* The chosen reading */

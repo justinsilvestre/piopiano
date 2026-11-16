@@ -119,7 +119,7 @@ function lineHypothesis({ role, notes, next }: Stretch): LineHypothesis {
     start: first.eventIndex,
     end: next?.eventIndex,
     status: next === undefined ? "Open" : "Ended",
-    support: 1,
+    fit: 1,
     restsOn: [],
     reasons: [{ condition: lineConditions[role], isMet: true, noteIds }],
     role,

@@ -102,9 +102,17 @@ export function openedHeldOver(
           }),
         ),
       )
-      .filter((hypothesis) => !hypotheses.has(hypothesis.id)),
+      .flatMap((hypothesis) => {
+        const known = hypotheses.get(hypothesis.id);
+        if (known === undefined) return [hypothesis];
+        return known.start === hypothesis.start &&
+          !known.restsOn.includes(chord.id)
+          ? [{ ...hypothesis, restsOn: [...known.restsOn, chord.id] }]
+          : [];
+      }),
   );
-  // A note held under several hypotheses about the new chord decorates each of them, so it rests on them all.
+  // A note held under several hypotheses about the new chord decorates each of them, so it rests on them all,
+  // as it does under a chord that opens later and reaches back to where the note is held over.
   const merged = new Map<string, EmbellishmentHypothesis>();
   for (const each of opening) {
     const known = merged.get(each.id);
@@ -138,15 +146,14 @@ export function settledPedal(
         note.end &&
       pitchClassesOf(each.chord).includes(note.pitchClass),
   );
-  const isConfirmed = returning !== undefined || hypothesis.support === 1;
+  const isConfirmed = returning !== undefined || hypothesis.fit === 1;
   const hasStopped = hasEnded(heard, note);
-  if (!hasStopped && (!isConfirmed || hypothesis.support === 1))
-    return hypothesis;
+  if (!hasStopped && (!isConfirmed || hypothesis.fit === 1)) return hypothesis;
   return {
     ...hypothesis,
     end: hasStopped ? heard.eventIndex : hypothesis.end,
     status: hasStopped ? (isConfirmed ? "Ended" : "Closed") : "Open",
-    support: isConfirmed ? 1 : hypothesis.support,
+    fit: isConfirmed ? 1 : hypothesis.fit,
     reasons: [
       {
         condition: embellishmentConditions.left.Pedal,
@@ -184,7 +191,7 @@ export function settled(
     ...(kind === undefined ? {} : kind),
     end: after.eventIndex,
     status: isConfirmed ? "Ended" : "Closed",
-    support: isConfirmed ? 1 : hypothesis.support,
+    fit: isConfirmed ? 1 : hypothesis.fit,
     reasons: [
       {
         condition: embellishmentConditions.left[hypothesis.role],
@@ -235,7 +242,7 @@ function opened(
     start,
     end: undefined,
     status: "Open",
-    support: OPEN_EMBELLISHMENT_FIT,
+    fit: OPEN_EMBELLISHMENT_FIT,
     restsOn,
     reasons: [
       {

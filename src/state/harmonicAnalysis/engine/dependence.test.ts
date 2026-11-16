@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { steps } from "#state/harmonicAnalysis/clementiSonatinaSteps.ts";
 import { withoutSupport } from "#state/harmonicAnalysis/engine/dependence.ts";
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
+import {
+  bassForTest,
+  chordForTest,
+} from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { Revision } from "#state/harmonicAnalysis/engine/revision.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
@@ -31,8 +35,30 @@ describe("withoutSupport", () => {
     expect(fallenIdsWithUnlikely("chord:0-10:C")).not.toContain("key:0:C");
   });
 
-  it("finds nothing to make unlikely while every support holds", () => {
+  it("finds nothing to make unlikely while everything they rest on holds", () => {
     const everything = new Map(latest);
     expect(withoutSupport(new Revision(latest), everything)).toEqual([]);
+  });
+
+  describe("for a chord resting on a bass reading and on the chord before it", () => {
+    /** The ids that fall once the chord before becomes unlikely, while the bass reading holds. */
+    function fallenIdsWithPredecessorUnlikely(): readonly string[] {
+      const before = chordForTest("before", [0, 2]);
+      const hypotheses = new Revision(
+        new Map<string, Hypothesis>([
+          ["bass", bassForTest("bass", [2, undefined])],
+          ["before", before],
+          ["after", chordForTest("after", [2, undefined], ["bass", "before"])],
+        ]),
+      );
+      hypotheses.set("before", { ...before, status: "Unlikely" });
+      return withoutSupport(hypotheses, new Map([["before", before]])).map(
+        (each) => each.id,
+      );
+    }
+
+    it("makes the chord unlikely once the chord before it is", () => {
+      expect(fallenIdsWithPredecessorUnlikely()).toEqual(["after"]);
+    });
   });
 });

@@ -116,7 +116,7 @@ function numeralFor(
     start: Math.max(chord.start, key.start),
     end: chord.end,
     status: chord.status,
-    support: 1,
+    fit: 1,
     restsOn: [chord.id, key.id],
     reasons: [
       {

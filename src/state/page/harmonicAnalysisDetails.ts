@@ -1,13 +1,15 @@
 /** What the analysis page says in words beside the timeline: the changes the current event made, and the story of the chosen hypothesis. */
 import {
   type Analysis,
-  dependentIdsOf,
+  dependentIdsAt,
+  groundIdsAt,
   type Hypothesis,
   hypothesisOf,
   rivalIdsOf,
 } from "#state/harmonicAnalysis/analysis.ts";
 import {
   type Belief,
+  beliefIn,
   beliefsAt,
   type Change,
   changesAt,
@@ -163,30 +165,34 @@ export function detailsOf(
         spanUntil(belief.span, heardUntil(analysis, eventIndex)),
       ),
       history: historyOf(analysis, hypothesis.id, eventIndex),
-      restsOn: among(hypothesis.dependsOn ?? []),
-      carries: among(dependentIdsOf(analysis, hypothesis.id)),
+      restsOn: among(groundIdsAt(analysis, eventIndex, hypothesis.id)),
+      carries: among(dependentIdsAt(analysis, eventIndex, hypothesis.id)),
       rivals: among(rivalIdsOf(analysis, hypothesis.id)).filter(
-        (each) => !each.isRuledOut,
+        (each) => each.standing !== "RuledOut",
       ),
       ruledOut: among(rivalIdsOf(analysis, hypothesis.id)).filter(
-        (each) => each.isRuledOut,
+        (each) => each.standing === "RuledOut",
       ),
     },
   };
 }
 
 /**
- * A hypothesis's support after each event from the one that proposed it to the given one,
- * as points of a chart: the event's index and the support from then until the next point.
+ * How likely a hypothesis was after each event from the one that proposed it to the given one, as points of a chart:
+ * the index of each event that changed its likelihood, and the likelihood from then until the next point.
  */
-export function supportCurve(
-  history: readonly Change[],
+export function likelihoodCurve(
+  analysis: Analysis,
+  hypothesisId: string,
   eventIndex: number,
-): readonly (readonly [eventIndex: number, support: number])[] {
-  const points = history.map(
-    (change) => [change.eventIndex, change.after] as const,
-  );
-  const last = points[points.length - 1];
+): readonly (readonly [eventIndex: number, likelihood: number])[] {
+  const points: (readonly [number, number])[] = [];
+  for (let index = 0; index <= eventIndex; index++) {
+    const likelihood = beliefIn(analysis, hypothesisId, index)?.likelihood;
+    if (likelihood !== undefined && likelihood !== points.at(-1)?.[1])
+      points.push([index, likelihood]);
+  }
+  const last = points.at(-1);
   return last === undefined ? [] : [...points, [eventIndex + 1, last[1]]];
 }
 

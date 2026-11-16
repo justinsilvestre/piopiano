@@ -1,8 +1,9 @@
 /**
  * Turns the engine's snapshots into the analysis the screen shows. Each change the engine records at an event becomes a revision
- * that states the hypothesis's span and support, with the conditions of its pattern behind the change as evidence.
+ * that states the hypothesis's span, standing, and fit, with the conditions of its pattern behind the change as evidence.
  */
 
+import { equals } from "#core/equals.ts";
 import type {
   Analysis,
   AnalysisNote,
@@ -14,6 +15,7 @@ import type {
   Revision,
   RevisionKind,
   Span,
+  Standing,
 } from "#state/harmonicAnalysis/analysis.ts";
 import type {
   Change,
@@ -21,12 +23,14 @@ import type {
 } from "#state/harmonicAnalysis/engine/changes.ts";
 import {
   dependenceOf,
+  supportsAmong,
   supportsOf,
 } from "#state/harmonicAnalysis/engine/dependence.ts";
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import {
   type Hypothesis as EngineHypothesis,
   isLive,
+  type Status,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { projectionsOf } from "#state/harmonicAnalysis/engine/projections.ts";
 import { rivalIndexOf } from "#state/harmonicAnalysis/engine/rivalIndex.ts";
@@ -65,8 +69,13 @@ export function toAnalysis(
           : [];
       }),
       rankings: rankingsOf(snapshot, shownIds),
+      likelihoods: snapshot.likelihoods,
     };
   });
+  const hypotheses = hypothesesOf(observations, snapshots, shownIds);
+  const restingAtEnd = new Map(
+    hypotheses.map((each) => [each.id, each.dependsOn ?? []]),
+  );
   return {
     ...passage,
     firstMeasureNumber: first?.measureNumber ?? 1,
@@ -74,8 +83,11 @@ export function toAnalysis(
     beatLength: beatLengthOf(first?.timeSignature ?? { beats: 4, beatType: 4 }),
     length,
     keySignatureFifths: first?.keySignature.fifths ?? 0,
-    events,
-    hypotheses: hypothesesOf(observations, snapshots, shownIds),
+    events: events.map((event, index) => ({
+      ...event,
+      dependsOn: restingOtherwise(snapshots[index], restingAtEnd),
+    })),
+    hypotheses,
     notes: notesOf(observations),
   };
 }
@@ -111,11 +123,20 @@ const KINDS = {
   Recontextualized: "Recontextualization",
   Strengthened: "Strengthening",
   Weakened: "Weakening",
+  FitRaised: "FitGain",
+  FitLowered: "FitLoss",
   Bounded: "Boundary",
   Resegmented: "Resegmentation",
   Closed: "Closure",
   Outranked: "Weakening",
 } satisfies Record<ChangeKind, RevisionKind>;
+
+const STANDINGS = {
+  Open: "Live",
+  Ended: "Live",
+  Unlikely: "SetAside",
+  Closed: "RuledOut",
+} satisfies Record<Status, Standing>;
 
 function isOpening(kind: ChangeKind): boolean {
   return kind === "Opened" || kind === "Recontextualized";
@@ -140,16 +161,44 @@ function revisionOf(
     hypothesisId: hypothesis.id,
     kind: KINDS[change.kind],
     span,
-    support: !isLive(hypothesis) ? 0 : hypothesis.support,
+    standing: STANDINGS[hypothesis.status],
+    fit: hypothesis.fit,
     evidence: change.reasons.map(
       (reason): Condition => ({
         kind: "Condition",
         condition: reason.condition,
         isMet: reason.isMet,
+        ...(reason.isPending === true ? { isPending: true } : {}),
         ...(reason.via === undefined ? {} : { via: reason.via }),
       }),
     ),
   };
+}
+
+/**
+ * What each hypothesis shown rests on after the snapshot, by id, where that differs from what it rests on at the end of the passage.
+ * Only hypotheses shown are counted among what a hypothesis rests on.
+ */
+function restingOtherwise(
+  snapshot: Snapshot | undefined,
+  restingAtEnd: ReadonlyMap<string, readonly string[]>,
+): ReadonlyMap<string, readonly string[]> {
+  const all = snapshot?.hypotheses ?? new Map<string, EngineHypothesis>();
+  const chords = [...all.values()].filter((each) => each.kind === "Chord");
+  return new Map(
+    [...restingAtEnd].flatMap(([id, atEnd]) => {
+      const hypothesis = all.get(id);
+      if (hypothesis === undefined) return [];
+      const now = supportsAmong(
+        (ground) => all.get(ground),
+        () => chords,
+        hypothesis,
+      )
+        .map((each) => each.id)
+        .filter((each) => restingAtEnd.has(each));
+      return equals(now, atEnd) ? [] : [[id, now] as const];
+    }),
+  );
 }
 
 function hypothesesOf(
@@ -229,6 +278,7 @@ function rankingsOf(
             [
               LAYERS_RANKED[kind as keyof typeof LAYERS_RANKED],
               {
+                ...ranking,
                 best: ranking.best.filter((step) => isShown(step.id)),
                 alternatives: ranking.alternatives
                   .filter((each) => isShown(each.id))

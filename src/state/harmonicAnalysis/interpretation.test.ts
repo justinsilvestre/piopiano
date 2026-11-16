@@ -19,10 +19,10 @@ const hypothesis = (
   links: Partial<Hypothesis> = {},
 ): Hypothesis => ({ id, layer: "Key", label: id, claim: "", ...links });
 
-/** An analysis of one event that proposes each hypothesis with the given support. */
+/** An analysis of one event that proposes each hypothesis with the given likelihood. */
 function analysisOf(
   hypotheses: readonly Hypothesis[],
-  supports: Readonly<Record<string, number>>,
+  likelihoods: Readonly<Record<string, number>>,
 ): Analysis {
   return {
     title: "",
@@ -37,7 +37,7 @@ function analysisOf(
       {
         onset: 0,
         heard: "",
-        revisions: Object.entries(supports).map(([id, weight]) =>
+        revisions: Object.entries(likelihoods).map(([id, weight]) =>
           proposed(id, weight),
         ),
       },
@@ -60,7 +60,7 @@ describe("interpretationsAt", () => {
     expect(members(analysis)).toEqual([["a", "b"]]);
   });
 
-  it("puts the better supported of two rivals in the first interpretation and the other in a second", () => {
+  it("puts the likelier of two rivals in the first interpretation and the other in a second", () => {
     const analysis = analysisOf(
       [hypothesis("a"), hypothesis("b", { rivals: ["a"] })],
       { a: 0.3, b: 0.6 },
@@ -106,7 +106,7 @@ describe("interpretationsAt", () => {
     expect(members(analysis)).toEqual([["a"]]);
   });
 
-  it("lists alternatives from the best supported down", () => {
+  it("lists alternatives from the likeliest down", () => {
     const analysis = analysisOf(
       [
         hypothesis("a"),
@@ -130,7 +130,7 @@ describe("interpretationsAt for the Clementi analysis", () => {
   );
   const asMeasure7Begins = interpretationsAt(clementiSonatina, 37);
 
-  it("ends with a best-supported interpretation that changes key to G major", () => {
+  it("ends with a most likely interpretation that changes key to G major", () => {
     expect(atTheEnd[0]?.memberIds.has("key-G")).toBe(true);
   });
 
@@ -147,7 +147,7 @@ describe("interpretationsAt for the Clementi analysis", () => {
     expect(stayingInC?.memberIds.has("numeral-V-8")).toBe(true);
   });
 
-  it("keeps to C major in the best-supported interpretation as measure 7 begins", () => {
+  it("keeps to C major in the most likely interpretation as measure 7 begins", () => {
     expect(asMeasure7Begins[0]?.memberIds.has("key-C-on")).toBe(true);
   });
 });

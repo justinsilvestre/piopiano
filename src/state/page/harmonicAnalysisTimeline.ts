@@ -4,8 +4,8 @@
  */
 import {
   type Analysis,
-  dependentIdsOf,
-  hypothesisOf,
+  dependentIdsAt,
+  groundIdsAt,
   type Layer,
   layers,
   type RevisionKind,
@@ -16,6 +16,7 @@ import {
   type Belief,
   beliefsAt,
   changesAt,
+  compareByLikelihood,
 } from "#state/harmonicAnalysis/belief.ts";
 import type { Placement } from "#state/page/harmonicAnalysis.ts";
 import {
@@ -27,7 +28,6 @@ import {
   alongsideFilter,
   placedInLane,
   rowCountsOf,
-  shortfallsAt,
   shownAt,
 } from "#state/page/harmonicAnalysisLanePlacement.ts";
 
@@ -43,9 +43,9 @@ export type Bar = Readonly<{
   /** The stretch of the passage the bar covers, in whole notes, ending no later than what has been heard. */
   start: number;
   end: number;
-  /** Rows are counted from the top. Better-supported hypotheses get the higher rows. */
+  /** Rows are counted from the top. Likelier hypotheses get the higher rows. */
   row: number;
-  /** Whether none of its rivals ranks ahead of it, or, where the analysis does not rank them, is better supported. */
+  /** Whether none of its rivals is likelier, or is as likely and fits its pattern better. */
   leads: boolean;
   /** What the current event did to the hypothesis, if anything. */
   change: RevisionKind | undefined;
@@ -100,12 +100,13 @@ function lanesWorkedOut(
   );
   const memberIds = membersHeard(analysis, eventIndex, heardAs);
   const emphasisOf =
-    emphasis(analysis, beliefs, chosenId) ??
+    emphasis(analysis, eventIndex, beliefs, chosenId) ??
     ((id: string): Emphasis =>
       memberIds === undefined || memberIds.has(id) ? "Plain" : "Aside");
-  const isLeading = leaderFinder(analysis, eventIndex, beliefs);
+  const isLeading = leaderFinder(analysis, beliefs);
   const isAlongside = alongsideFilter(
     analysis,
+    eventIndex,
     interpretationFollowed(analysis, eventIndex, heardAs)?.memberIds,
     chosenId,
   );
@@ -147,40 +148,23 @@ export function leftOf(
 
 const TOLERANCE = 1 / 1024;
 
-/**
- * Whether a bar's hypothesis has no rival ahead of it, among the hypotheses proposed so far:
- * none closer to the best path of its layer, where the analysis ranks them, and none as close but better supported.
- */
+/** Whether a bar's hypothesis has no rival ahead of it among the hypotheses proposed so far: none likelier, and none as likely that fits its pattern better. */
 function leaderFinder(
   analysis: Analysis,
-  eventIndex: number,
   beliefs: readonly Belief[],
 ): (belief: Belief) => boolean {
   const numbering = numberingOf(analysis);
-  const supports = new Float64Array(numbering.ids.length).fill(
-    Number.NEGATIVE_INFINITY,
+  const proposed = new Map(
+    beliefs.map((belief) => [
+      numbering.numberOf.get(belief.hypothesis.id),
+      belief,
+    ]),
   );
-  const shortfalls = new Float64Array(numbering.ids.length).fill(
-    Number.POSITIVE_INFINITY,
-  );
-  for (const belief of beliefs) {
-    const number = numbering.numberOf.get(belief.hypothesis.id);
-    if (number !== undefined) supports[number] = belief.support;
-  }
-  for (const [id, shortfall] of shortfallsAt(analysis, eventIndex)) {
-    const number = numbering.numberOf.get(id);
-    if (number !== undefined) shortfalls[number] = shortfall;
-  }
   return (belief) => {
     const number = numbering.numberOf.get(belief.hypothesis.id) ?? -1;
-    const shortfall = shortfalls[number] ?? Number.POSITIVE_INFINITY;
-    for (const rival of numbering.rivals[number] ?? []) {
-      const rivalShortfall = shortfalls[rival] as number;
-      if (rivalShortfall < shortfall) return false;
-      if (
-        rivalShortfall === shortfall &&
-        (supports[rival] as number) > belief.support
-      )
+    for (const rivalNumber of numbering.rivals[number] ?? []) {
+      const rival = proposed.get(rivalNumber);
+      if (rival !== undefined && compareByLikelihood(rival, belief) < 0)
         return false;
     }
     return true;
@@ -190,6 +174,7 @@ function leaderFinder(
 /** How each bar relates to the chosen hypothesis, or nothing if none is chosen or the chosen one is not proposed yet. */
 function emphasis(
   analysis: Analysis,
+  eventIndex: number,
   beliefs: readonly Belief[],
   chosenId: string | undefined,
 ): ((id: string) => Emphasis) | undefined {
@@ -198,8 +183,8 @@ function emphasis(
   );
   if (chosenId === undefined || !isProposed) return undefined;
   const supporting = new Set([
-    ...groundsOf(analysis, chosenId),
-    ...dependentIdsOf(analysis, chosenId),
+    ...groundsOf(analysis, eventIndex, chosenId),
+    ...dependentIdsAt(analysis, eventIndex, chosenId),
   ]);
   const rivals = new Set(rivalIdsOf(analysis, chosenId));
   return (id) => {
@@ -209,10 +194,17 @@ function emphasis(
   };
 }
 
-/** Everything a hypothesis takes for granted, directly or through the hypotheses it depends on. */
-function groundsOf(analysis: Analysis, id: string): readonly string[] {
-  const direct = hypothesisOf(analysis, id)?.dependsOn ?? [];
-  return [...direct, ...direct.flatMap((each) => groundsOf(analysis, each))];
+/** Everything a hypothesis takes for granted after the event, directly or through the hypotheses it depends on. */
+function groundsOf(
+  analysis: Analysis,
+  eventIndex: number,
+  id: string,
+): readonly string[] {
+  const direct = groundIdsAt(analysis, eventIndex, id);
+  return [
+    ...direct,
+    ...direct.flatMap((each) => groundsOf(analysis, eventIndex, each)),
+  ];
 }
 
 /** How many rows of a lane are drawn together, so that blocks of rows out of view can be skipped. */

@@ -78,7 +78,7 @@ describe("analyse", () => {
     });
 
     it("hears the D as a passing tone once the E is heard", () => {
-      expect(hypothesisAt(scale, 2, "melody:2:Passing")?.support).toBe(1);
+      expect(hypothesisAt(scale, 2, "melody:2:Passing")?.fit).toBe(1);
     });
 
     it("rules out the D as a neighbor tone once the E is heard", () => {
@@ -87,18 +87,18 @@ describe("analyse", () => {
       );
     });
 
-    it("gives the C-major chord full support once the G is heard", () => {
-      expect(changesAt(scale, 4, "chord:0:C")).toEqual(["Strengthened"]);
+    it("gives the C-major chord a full fit once the G is heard", () => {
+      expect(changesAt(scale, 4, "chord:0:C")).toEqual(["FitRaised"]);
     });
 
-    it("lists the A-minor chord among the C-major chord's competitors", () => {
-      const hypotheses = scale[2]?.hypotheses ?? new Map();
+    it("lists the F-major chord among the C-major chord's competitors once the F is heard", () => {
+      const hypotheses = scale[3]?.hypotheses ?? new Map();
       const cMajor = hypotheses.get("chord:0:C");
       expect(
         cMajor === undefined
           ? []
           : competitorsOf(hypotheses, cMajor).map((each) => each.id),
-      ).toContain("chord:0:Am");
+      ).toContain("chord:0:F");
     });
 
     it("keeps the C-major chord open through the F", () => {
@@ -111,8 +111,8 @@ describe("analyse", () => {
       expect(hypothesisAt(phrase, 3, "chord:2:C")?.end).toBe(3);
     });
 
-    it("weakens C major at the F♯", () => {
-      expect(changesAt(phrase, 4, "key:0:C")).toEqual(["Weakened"]);
+    it("finds that C major fits worse at the F♯", () => {
+      expect(changesAt(phrase, 4, "key:0:C")).toEqual(["FitLowered"]);
     });
 
     it("opens G major at the F♯", () => {
@@ -120,7 +120,7 @@ describe("analyse", () => {
     });
 
     it("hears a modulation from C major to G major once the cadence in G confirms it", () => {
-      expect(hypothesisAt(phrase, 10, "modulation:key:0:C:G")?.support).toBe(1);
+      expect(hypothesisAt(phrase, 10, "modulation:key:0:C:G")?.fit).toBe(1);
     });
 
     it("ends C major where the modulation to G major happens", () => {
@@ -140,10 +140,9 @@ describe("analyse", () => {
       ).toBe("perfect-authentic-cadence");
     });
 
-    it("gives the cadence its chords' share of support, its place as a phrase's goal not yet known", () => {
+    it("gives the cadence its chords' share of fit, its place as a phrase's goal not yet known", () => {
       expect(
-        hypothesisAt(phrase, 10, "cadence:numeral:chord:10:G:G:Authentic")
-          ?.support,
+        hypothesisAt(phrase, 10, "cadence:numeral:chord:10:G:G:Authentic")?.fit,
       ).toBeCloseTo(2 / 3);
     });
   });

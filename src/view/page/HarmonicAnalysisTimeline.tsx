@@ -3,11 +3,15 @@ import { type CSSProperties, memo, useMemo } from "react";
 import { z } from "zod";
 import { parse } from "#core/schema.ts";
 import { actions } from "#state/app/appAction.ts";
-import type { Analysis, Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
-import { heardUntil, SET_ASIDE_BELOW } from "#state/harmonicAnalysis/belief.ts";
+import type {
+  Analysis,
+  Hypothesis,
+  Standing,
+} from "#state/harmonicAnalysis/analysis.ts";
+import { heardUntil } from "#state/harmonicAnalysis/belief.ts";
 import { layerTerm } from "#state/harmonicAnalysis/glossary.ts";
 import * as Position from "#state/harmonicAnalysis/position.ts";
-import { layerName, supportWord } from "#state/harmonicAnalysis/wording.ts";
+import { layerName, likelihoodWord } from "#state/harmonicAnalysis/wording.ts";
 import {
   analysisOf,
   type Model,
@@ -240,7 +244,8 @@ function LaneRow({
               analysis={analysis}
               placement={placement}
               hypothesis={bar.belief.hypothesis}
-              support={bar.belief.support}
+              standing={bar.belief.standing}
+              likelihood={bar.belief.likelihood}
               isOngoing={bar.belief.span.end === undefined}
               start={bar.start}
               end={bar.end}
@@ -299,7 +304,8 @@ const BarButton = memo(function BarButton({
   analysis,
   placement,
   hypothesis,
-  support,
+  standing,
+  likelihood,
   isOngoing,
   start,
   end,
@@ -311,7 +317,8 @@ const BarButton = memo(function BarButton({
   analysis: Analysis;
   placement: Placement;
   hypothesis: Hypothesis;
-  support: number;
+  standing: Standing;
+  likelihood: number;
   isOngoing: boolean;
   start: number;
   end: number;
@@ -331,7 +338,7 @@ const BarButton = memo(function BarButton({
       className={clsx(
         "analysis-bar",
         leads && "leads",
-        support < SET_ASIDE_BELOW && "set-aside",
+        standing !== "Live" && "set-aside",
         isOngoing && "ongoing",
         width < NARROW_BELOW && "narrow",
         change && `changed changed-${change.toLowerCase()}`,
@@ -343,11 +350,11 @@ const BarButton = memo(function BarButton({
           left,
           width,
           top: row * ROW_HEIGHT,
-          "--support": support,
+          "--likelihood": likelihood,
         } as CSSProperties
       }
       title={hypothesis.claim}
-      aria-label={`${layerName(hypothesis.layer)}: ${hypothesis.label}. ${hypothesis.claim} ${supportWord(support)}.`}
+      aria-label={`${layerName(hypothesis.layer)}: ${hypothesis.label}. ${hypothesis.claim} ${likelihoodWord(standing, likelihood)}.`}
       aria-pressed={emphasis === "Chosen"}
       onClick={() =>
         dispatch(actions.harmonicAnalysisHypothesisChosen(hypothesis.id))

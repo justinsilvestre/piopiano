@@ -9,20 +9,20 @@ import * as Position from "#state/harmonicAnalysis/position.ts";
 import {
   kindName,
   layerName,
-  supportWord,
+  likelihoodWord,
 } from "#state/harmonicAnalysis/wording.ts";
 import { analysisOf, type Model } from "#state/page/harmonicAnalysis.ts";
 import {
   detailsOf,
   type Held,
-  supportCurve,
+  likelihoodCurve,
 } from "#state/page/harmonicAnalysisDetails.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { EvidenceList } from "#view/page/HarmonicAnalysisChanges.tsx";
 import { TermText } from "#view/page/HarmonicAnalysisTerms.tsx";
-import { SupportMeter } from "#view/ui/SupportMeter.tsx";
+import { LikelihoodMeter } from "#view/ui/LikelihoodMeter.tsx";
 
-/** The chosen hypothesis: what it claims, what it rests on and competes with, and how its support has changed note by note. */
+/** The chosen hypothesis: what it claims, what it rests on and competes with, and how likely it has been note by note. */
 export function HarmonicAnalysisDetails({ model }: { model: Model }) {
   const analysis = analysisOf(model);
   const details = detailsOf(analysis, model.eventIndex, model.chosenId);
@@ -36,7 +36,7 @@ export function HarmonicAnalysisDetails({ model }: { model: Model }) {
         </p>
         <p className="analysis-empty">
           Choose a bar under the score, or a change in the list, to see what it
-          claims, what it rests on, and how its support has changed.
+          claims, what it rests on, and how likely it has been.
         </p>
         <p className="analysis-empty">
           Choose any underlined word to see what it means.
@@ -108,12 +108,14 @@ function HeldDetails({
     <>
       <p className="analysis-standing">
         <span>{held.place}</span>
-        <SupportMeter support={held.belief.support} />
-        <span>{supportWord(held.belief.support)}</span>
+        <LikelihoodMeter likelihood={held.belief.likelihood} />
+        <span>
+          {likelihoodWord(held.belief.standing, held.belief.likelihood)}
+        </span>
       </p>
-      <SupportChart
-        eventCount={analysis.events.length}
-        history={held.history}
+      <LikelihoodChart
+        analysis={analysis}
+        hypothesisId={held.belief.hypothesis.id}
         eventIndex={eventIndex}
       />
       <Related title="Rests on" beliefs={held.restsOn} />
@@ -134,21 +136,21 @@ function HeldDetails({
   );
 }
 
-/** The support over the course of the passage, drawn up to the current note. */
-function SupportChart({
-  eventCount,
-  history,
+/** How likely the hypothesis has been over the course of the passage, drawn up to the current note. */
+function LikelihoodChart({
+  analysis,
+  hypothesisId,
   eventIndex,
 }: {
-  eventCount: number;
-  history: readonly Change[];
+  analysis: Analysis;
+  hypothesisId: string;
   eventIndex: number;
 }) {
-  const width = eventCount;
-  const points = supportCurve(history, eventIndex);
+  const width = analysis.events.length;
+  const points = likelihoodCurve(analysis, hypothesisId, eventIndex);
   const path = points
-    .map(([x, support], index) =>
-      index === 0 ? `M${x} ${1 - support}` : `H${x} V${1 - support}`,
+    .map(([x, likelihood], index) =>
+      index === 0 ? `M${x} ${1 - likelihood}` : `H${x} V${1 - likelihood}`,
     )
     .join(" ");
   return (
@@ -157,7 +159,7 @@ function SupportChart({
       viewBox={`0 -0.05 ${width} 1.1`}
       preserveAspectRatio="none"
       role="img"
-      aria-label="Support over the course of the passage so far"
+      aria-label="How likely this reading has been over the passage so far"
     >
       <line className="analysis-chart-base" x1="0" y1="1" x2={width} y2="1" />
       <path className="analysis-chart-line" d={path} />
@@ -178,7 +180,7 @@ function Related({
     <div className="analysis-related">
       <h3>{title}</h3>
       <ul>
-        {beliefs.map(({ hypothesis, support }) => (
+        {beliefs.map(({ hypothesis, likelihood }) => (
           <li key={hypothesis.id}>
             <button
               type="button"
@@ -194,7 +196,7 @@ function Related({
                 {layerName(hypothesis.layer)}
               </span>{" "}
               <strong>{hypothesis.label}</strong>
-              <SupportMeter support={support} />
+              <LikelihoodMeter likelihood={likelihood} />
             </button>
           </li>
         ))}

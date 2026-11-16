@@ -163,7 +163,7 @@ function opened(
     start: middle.start,
     end: middle.end,
     status: middle.status,
-    support: 1,
+    fit: 1,
     restsOn,
     reasons: [
       {

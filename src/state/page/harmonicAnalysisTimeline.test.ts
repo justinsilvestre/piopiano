@@ -26,7 +26,7 @@ describe("lanes", () => {
     expect(bar(1, "chord-C-1")?.end).toBe(0.375);
   });
 
-  it("puts the better supported of two overlapping hypotheses in the higher row", () => {
+  it("puts the likelier of two overlapping hypotheses in the higher row", () => {
     expect([
       bar(lastEvent, "key-G")?.row,
       bar(lastEvent, "key-C-on")?.row,
@@ -48,15 +48,15 @@ describe("lanes", () => {
     expect(bar(4, "key-C")?.change).toBeUndefined();
   });
 
-  it("keeps a hypothesis at the event its support falls away", () => {
+  it("keeps a hypothesis at the event that sets it aside", () => {
     expect(bar(3, "chord-Am-1")).toBeDefined();
   });
 
-  it("leaves out a hypothesis from the event after its support fell away", () => {
+  it("leaves out a hypothesis from the event after it was set aside", () => {
     expect(bar(4, "chord-Am-1")).toBeUndefined();
   });
 
-  it("puts a hypothesis below a better-supported rival", () => {
+  it("puts a hypothesis below a likelier rival", () => {
     expect(bar(40, "key-G")?.row).toBe(1);
   });
 
@@ -143,11 +143,11 @@ describe("lanes, for an analysis that ranks its hypotheses", () => {
     ).toBe(0);
   });
 
-  it("puts the hypothesis on the best path in the top row, above a better-supported rival", () => {
+  it("puts the hypothesis on the best path in the top row, above a rival that fits its pattern better", () => {
     expect(rankedBar(firstOnBestPath)?.row).toBe(0);
   });
 
-  it("lets only one of two equally supported rivals lead", () => {
+  it("lets only one of two rivals that fit their patterns equally well lead", () => {
     const leadsAt18 = (id: string) =>
       lanes(ranked, 18, undefined)
         .flatMap((lane) => lane.bars)

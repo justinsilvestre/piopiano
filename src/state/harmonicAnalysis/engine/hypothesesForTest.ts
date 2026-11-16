@@ -1,4 +1,4 @@
-/** Hypotheses written out for tests of the engine's bookkeeping, where only their ids, spans, statuses, and supports matter. */
+/** Hypotheses written out for tests of the engine's bookkeeping, where only their ids, spans, statuses, and what they rest on matter. */
 
 import type {
   BassHypothesis,
@@ -26,7 +26,7 @@ export function keyForTest(
     start,
     end,
     status: end === undefined ? "Open" : "Ended",
-    support: 1,
+    fit: 1,
     restsOn,
     reasons: [],
     key: { tonic: { letter: "C", alter: 0 }, mode: "Major" },
@@ -50,7 +50,7 @@ export function chordForTest(
     start,
     end,
     status: end === undefined ? "Open" : "Ended",
-    support: 1,
+    fit: 1,
     restsOn,
     reasons: [],
     chord: chord("C"),
@@ -75,7 +75,7 @@ export function bassForTest(
     start,
     end,
     status: end === undefined ? "Open" : "Ended",
-    support: 1,
+    fit: 1,
     restsOn: [],
     reasons: [],
     noteId: 0,

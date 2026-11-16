@@ -273,7 +273,7 @@ function cadenceOf(
   const words = WORDS[cadence];
   const reasons: readonly Reason[] = [
     { condition: words.condition, isMet: true, noteIds: [], via: goal.id },
-    { condition: words.goal, isMet: false, noteIds: [] },
+    { condition: words.goal, isMet: false, isPending: true, noteIds: [] },
   ];
   return {
     kind: "Cadence",
@@ -285,7 +285,7 @@ function cadenceOf(
     start: goal.start,
     end: goal.end,
     status: goal.status,
-    support: cadenceFit(cadence),
+    fit: cadenceFit(cadence),
     restsOn,
     reasons,
     cadence,

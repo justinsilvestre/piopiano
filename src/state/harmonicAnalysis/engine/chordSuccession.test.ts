@@ -50,7 +50,7 @@ describe("analyse on I–V–I with every voice moving by step", () => {
         snapshots,
         2,
         "progression:TonicDominantTonic:numeral:chord:0-1:C:C",
-      )?.support,
+      )?.fit,
     ).toBe(1);
   });
 });

@@ -26,6 +26,8 @@ export type Status = "Open" | "Ended" | "Closed" | "Unlikely";
 export type Reason = Readonly<{
   condition: string;
   isMet: boolean;
+  /** Whether the condition, not met so far, may still turn out to be met: what would meet it has not been heard, or the analysis cannot tell yet. */
+  isPending?: boolean;
   noteIds: readonly number[];
   /** The hypothesis through which the condition bears on this one, when it is not found in the notes directly. */
   via?: string;
@@ -42,7 +44,7 @@ type Base = Readonly<{
   end: number | undefined;
   status: Status;
   /** The share of the pattern's defining conditions that the notes heard so far meet, from 0 to 1. */
-  support: number;
+  fit: number;
   /** The ids of the hypotheses this one takes for granted. */
   restsOn: readonly string[];
   /** The conditions behind the hypothesis's latest change. */

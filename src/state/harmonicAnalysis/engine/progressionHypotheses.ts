@@ -159,6 +159,7 @@ function opened(shape: Shape, chain: Chain): ProgressionHypothesis {
         entry.functions.length,
       ),
       isMet: isComplete,
+      ...(isComplete || chain.isBroken ? {} : { isPending: true }),
       noteIds: [],
     },
   ];
@@ -177,7 +178,7 @@ function opened(shape: Shape, chain: Chain): ProgressionHypothesis {
         : isComplete && last.end !== undefined
           ? "Ended"
           : "Open",
-    support: progressionFit(shape, chain.functions.length),
+    fit: progressionFit(shape, chain.functions.length),
     restsOn: chain.numerals.map((each) => each.id),
     reasons,
     shape,

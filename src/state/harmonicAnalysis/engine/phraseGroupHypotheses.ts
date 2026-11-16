@@ -227,7 +227,7 @@ function groupOf(
     start: first.start,
     end: last.end,
     status: last.status,
-    support: met / conditions.length,
+    fit: met / conditions.length,
     restsOn: phrases.map((each) => each.id),
     reasons: conditions.map((each) => ({ ...each, noteIds: [] })),
     cadenceIds: phrases.flatMap((each) => each.cadenceIds),

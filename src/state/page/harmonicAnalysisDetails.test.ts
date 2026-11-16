@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSonatina.ts";
+import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import {
   changeGroups,
   changeLines,
   detailsOf,
-  supportCurve,
+  likelihoodCurve,
 } from "#state/page/harmonicAnalysisDetails.ts";
 
 const lastEvent = analysis.events.length - 1;
@@ -65,10 +66,21 @@ describe("detailsOf", () => {
   });
 });
 
-describe("supportCurve", () => {
-  it("runs from the first revision to the end of the current event", () => {
-    const history = detailsOf(analysis, 4, "chord-Am-1")?.held?.history ?? [];
-    expect(supportCurve(history, 4)).toEqual([
+describe("detailsOf in an analysis worked out from the notes", () => {
+  it("lists what the hypothesis rests on at that note, though it comes to rest on something else later", () => {
+    const restsOn =
+      detailsOf(engineClementiSonatina(), 5, "numeral:chord:0:C:F")?.held
+        ?.restsOn ?? [];
+    expect(restsOn.map((each) => each.hypothesis.id)).toEqual([
+      "chord:0:C",
+      "key:0:F",
+    ]);
+  });
+});
+
+describe("likelihoodCurve", () => {
+  it("runs from the event that proposed the hypothesis to the end of the current event", () => {
+    expect(likelihoodCurve(analysis, "chord-Am-1", 4)).toEqual([
       [1, 0.2],
       [3, 0.05],
       [5, 0.05],

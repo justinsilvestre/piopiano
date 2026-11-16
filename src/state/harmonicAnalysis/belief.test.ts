@@ -5,9 +5,11 @@ import type {
   Revision,
 } from "#state/harmonicAnalysis/analysis.ts";
 import {
+  beliefIn,
   beliefsAt,
   changesAt,
   historyOf,
+  liveBeliefsAt,
   spanUntil,
 } from "#state/harmonicAnalysis/belief.ts";
 
@@ -77,12 +79,45 @@ describe("beliefsAt", () => {
         },
       ],
     );
-    expect(beliefsAt(analysis, 1)[0]?.support).toBe(0.25);
+    expect(beliefsAt(analysis, 1)[0]?.likelihood).toBe(0.25);
   });
 
-  it("keeps support between 0 and 1", () => {
+  it("keeps likelihood between 0 and 1", () => {
     const analysis = analysisOf([emerged("chord", 0.8), emerged("chord", 0.8)]);
-    expect(beliefsAt(analysis, 0)[0]?.support).toBe(1);
+    expect(beliefsAt(analysis, 0)[0]?.likelihood).toBe(1);
+  });
+
+  it("holds a hypothesis live while its weights add up to enough", () => {
+    const analysis = analysisOf([emerged("chord", 0.4)]);
+    expect(beliefsAt(analysis, 0)[0]?.standing).toBe("Live");
+  });
+
+  it("sets a hypothesis aside once its weights add up to very little", () => {
+    const analysis = analysisOf([emerged("chord", 0.1)]);
+    expect(beliefsAt(analysis, 0)[0]?.standing).toBe("SetAside");
+  });
+
+  it("rules a hypothesis out at its closure", () => {
+    const analysis = analysisOf([
+      emerged("chord", 0.5),
+      { hypothesisId: "chord", kind: "Closure", evidence: [] },
+    ]);
+    expect(beliefsAt(analysis, 0)[0]?.standing).toBe("RuledOut");
+  });
+
+  it("takes the standing a revision states over the weights", () => {
+    const analysis = analysisOf([
+      { ...emerged("chord", 0.1), standing: "Live" },
+    ]);
+    expect(beliefsAt(analysis, 0)[0]?.standing).toBe("Live");
+  });
+
+  it("keeps the fit of the latest revision that states one", () => {
+    const analysis = analysisOf(
+      [{ ...emerged("chord", 0.5), fit: 2 / 3 }],
+      [{ hypothesisId: "chord", kind: "Boundary", evidence: [] }],
+    );
+    expect(beliefsAt(analysis, 1)[0]?.fit).toBe(2 / 3);
   });
 
   it("takes the span of the latest revision that sets one", () => {
@@ -112,8 +147,52 @@ describe("beliefsAt", () => {
   });
 });
 
+describe("beliefIn", () => {
+  it("finds the belief in a hypothesis proposed by the event", () => {
+    const analysis = analysisOf([emerged("chord", 0.4)]);
+    expect(beliefIn(analysis, "chord", 0)?.likelihood).toBe(0.4);
+  });
+
+  it("finds nothing for a hypothesis not proposed yet", () => {
+    const analysis = analysisOf([], [emerged("chord", 0.4)]);
+    expect(beliefIn(analysis, "chord", 0)).toBeUndefined();
+  });
+});
+
+describe("liveBeliefsAt", () => {
+  it("lists the likeliest hypothesis first", () => {
+    const analysis = analysisOf([
+      emerged("chord", 0.4),
+      emerged("numeral", 0.6),
+    ]);
+    expect(
+      liveBeliefsAt(analysis, 0).map((belief) => belief.hypothesis.id),
+    ).toEqual(["numeral", "chord"]);
+  });
+
+  it("puts the better fit first of two equally likely hypotheses", () => {
+    const analysis = analysisOf([
+      { ...emerged("chord", 0.5), fit: 1 / 2 },
+      { ...emerged("numeral", 0.5), fit: 1 },
+    ]);
+    expect(
+      liveBeliefsAt(analysis, 0).map((belief) => belief.hypothesis.id),
+    ).toEqual(["numeral", "chord"]);
+  });
+
+  it("leaves out a hypothesis set aside", () => {
+    const analysis = analysisOf([
+      emerged("chord", 0.4),
+      emerged("numeral", 0.1),
+    ]);
+    expect(
+      liveBeliefsAt(analysis, 0).map((belief) => belief.hypothesis.id),
+    ).toEqual(["chord"]);
+  });
+});
+
 describe("changesAt", () => {
-  it("gives the support before and after each revision of the event", () => {
+  it("gives the likelihood before and after each revision of the event", () => {
     const analysis = analysisOf(
       [emerged("chord", 0.5)],
       [
@@ -131,7 +210,7 @@ describe("changesAt", () => {
 });
 
 describe("historyOf", () => {
-  it("lists a hypothesis's revisions up to the given event with the support each left it with", () => {
+  it("lists a hypothesis's revisions up to the given event with the likelihood each left it with", () => {
     const analysis = analysisOf(
       [emerged("chord", 0.5)],
       [],
@@ -169,5 +248,43 @@ describe("spanUntil", () => {
       start: 0,
       end: 0.25,
     });
+  });
+});
+
+describe("in an analysis that works out likelihoods at each event", () => {
+  /** An analysis whose second event leaves the chord with a likelihood of a half, 1 behind the best path of its layer. */
+  const analysis: Analysis = {
+    ...analysisOf(
+      [{ ...emerged("chord", 0), standing: "Live" }],
+      [{ hypothesisId: "chord", kind: "Weakening", evidence: [] }],
+    ),
+  };
+  const worked: Analysis = {
+    ...analysis,
+    events: analysis.events.map((event, index) => ({
+      ...event,
+      likelihoods: new Map([["chord", index === 0 ? 1 : 0.5]]),
+      rankings: {
+        Harmony: {
+          best: [],
+          alternatives: [{ id: "chord", shortfall: index, path: [] }],
+          margin: 2,
+        },
+      },
+    })),
+  };
+
+  it("takes a hypothesis's likelihood from the event", () => {
+    expect(beliefIn(worked, "chord", 1)?.likelihood).toBe(0.5);
+  });
+
+  it("takes a hypothesis's shortfall from the ranking of its layer", () => {
+    expect(beliefIn(worked, "chord", 1)?.shortfall).toBe(1);
+  });
+
+  it("gives a change the likelihood after the event before and after its own event", () => {
+    expect(
+      changesAt(worked, 1).map(({ before, after }) => [before, after]),
+    ).toEqual([[1, 0.5]]);
   });
 });

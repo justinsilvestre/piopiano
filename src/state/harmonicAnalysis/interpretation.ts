@@ -11,11 +11,7 @@ import {
   type Numbering,
   numberingOf,
 } from "#state/harmonicAnalysis/analysisNumbering.ts";
-import {
-  type Belief,
-  beliefsAt,
-  SET_ASIDE_BELOW,
-} from "#state/harmonicAnalysis/belief.ts";
+import { type Belief, liveBeliefsAt } from "#state/harmonicAnalysis/belief.ts";
 import { rankedInterpretationsAt } from "#state/harmonicAnalysis/rankedInterpretations.ts";
 
 export type Interpretation = Readonly<{
@@ -27,14 +23,14 @@ export type Interpretation = Readonly<{
   root: Belief | undefined;
 }>;
 
-/** The most hypotheses left out of the best-supported interpretation that each seed an alternative, so that the work stays bounded. */
+/** The most hypotheses left out of the most likely interpretation that each seed an alternative, so that the work stays bounded. */
 const MOST_ALTERNATIVES = 24;
 
 /**
  * The interpretations of the passage after the given event: the most likely first, then one for each live hypothesis it leaves out.
  * Where the analysis ranks its hypotheses, the interpretations come from its rankings (see `rankedInterpretations.ts`). Otherwise the most likely is built
- * from the best-supported hypotheses, and each alternative from one hypothesis it leaves out, from the best supported down, up to a limit,
- * keeping otherwise to the best-supported hypotheses.
+ * from the likeliest hypotheses, and each alternative from one hypothesis it leaves out, from the likeliest down, up to a limit,
+ * keeping otherwise to the likeliest hypotheses.
  */
 export function interpretationsAt(
   analysis: Analysis,
@@ -59,11 +55,7 @@ function interpretationsWorkedOut(
   analysis: Analysis,
   eventIndex: number,
 ): readonly Interpretation[] {
-  const live = beliefsAt(analysis, eventIndex)
-    .filter((belief) => belief.support >= SET_ASIDE_BELOW)
-    .map((belief, order) => ({ belief, order }))
-    .sort((a, b) => b.belief.support - a.belief.support || a.order - b.order)
-    .map(({ belief }) => belief);
+  const live = liveBeliefsAt(analysis, eventIndex);
   const numbering = numberingOf(analysis);
   const order = Int32Array.from(
     live.map((belief) => numbering.numberOf.get(belief.hypothesis.id) ?? -1),
@@ -87,7 +79,7 @@ function interpretationsWorkedOut(
   return [
     { memberIds: best, root: undefined },
     ...[...alternatives.values()].sort(
-      (a, b) => (b.root?.support ?? 0) - (a.root?.support ?? 0),
+      (a, b) => (b.root?.likelihood ?? 0) - (a.root?.likelihood ?? 0),
     ),
   ];
 }
@@ -105,7 +97,7 @@ type Building = Readonly<{ members: Uint8Array; blocked: Uint8Array }>;
 
 /**
  * Adding hypotheses to an interpretation, each with everything it depends on, unless that would bring in a rival of a member,
- * a rival of another hypothesis brought in with it, or something no longer live. The live hypotheses are given best supported first.
+ * a rival of another hypothesis brought in with it, or something no longer live. The live hypotheses are given from the likeliest down.
  */
 function closureFinder(numbering: Numbering, live: Int32Array) {
   const count = numbering.ids.length;
@@ -145,7 +137,7 @@ function closureFinder(numbering: Numbering, live: Int32Array) {
     }
     return true;
   };
-  /** Adds every live hypothesis that fits, taking the best supported first. */
+  /** Adds every live hypothesis that fits, taking the likeliest first. */
   const grown = (building: Building): Uint8Array => {
     for (const each of live) add(building, each);
     return building.members;
@@ -155,7 +147,7 @@ function closureFinder(numbering: Numbering, live: Int32Array) {
 
 /**
  * Of the interpretation's own hypotheses that depend on none of its other own hypotheses, the one that comes first in the passage,
- * or the best supported of those that begin together.
+ * or the likeliest of those that begin together.
  */
 function rootOf(
   analysis: Analysis,

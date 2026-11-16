@@ -217,7 +217,7 @@ function modulationOf(
     start: pivot?.start ?? point.start,
     end: cadence.start,
     status: cadence.status === "Open" ? "Open" : cadence.status,
-    support: 1,
+    fit: 1,
     restsOn: [
       old.id,
       cadence.id,

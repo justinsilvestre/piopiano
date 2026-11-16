@@ -38,14 +38,17 @@ const analysis = {
 const beliefOf = (id: string): Belief => ({
   hypothesis: hypotheses.find((each) => each.id === id) as Hypothesis,
   span: { start: 0, end: undefined },
-  support: 1,
+  standing: "Live",
+  likelihood: 1,
+  shortfall: undefined,
+  fit: undefined,
   emergedAt: 0,
-  isRuledOut: false,
 });
 
 describe("alongsideFilter", () => {
   const isAlongside = alongsideFilter(
     analysis,
+    0,
     new Set(["bass-C", "chord-C", "chord-C/G"]),
     undefined,
   );

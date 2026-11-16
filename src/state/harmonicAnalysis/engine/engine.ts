@@ -1,7 +1,7 @@
 /**
  * The analysis engine. At each event it brings every hypothesis up to date with the notes just heard,
  * opens the hypotheses that the notes and the hypotheses just opened or changed point to,
- * and records what changed. Hypotheses that end or close are kept, as statements about the music before.
+ * and records what changed, in the hypotheses themselves and in how likely each is. Hypotheses that end or close are kept, as statements about the music before.
  * Chord, key, and phrase hypotheses that rivals account for much better become unlikely before anything is built on them,
  * and are weighed again only when one of their conditions for reevaluation is met.
  * Each layer built on others is worked out again only where what it rests on changed since it was last built (see `rebuilding.ts`),
@@ -22,6 +22,7 @@ import {
   boundedRivals,
   isOverObservedBass,
   openedChords,
+  withPredecessors,
 } from "#state/harmonicAnalysis/engine/chordOpening.ts";
 import { derivedChromaticChords } from "#state/harmonicAnalysis/engine/chromaticChordHypotheses.ts";
 import { withoutSupport } from "#state/harmonicAnalysis/engine/dependence.ts";
@@ -43,6 +44,8 @@ import {
   openedKeys,
   updatedKey,
 } from "#state/harmonicAnalysis/engine/keyHypotheses.ts";
+import { likelihoodsAmong } from "#state/harmonicAnalysis/engine/likelihood.ts";
+import { likelihoodChanges } from "#state/harmonicAnalysis/engine/likelihoodChanges.ts";
 import {
   voiceLines,
   withLinesReplaced,
@@ -89,6 +92,8 @@ export type Snapshot = Readonly<{
   changes: readonly Change[];
   /** How the hypotheses of each ranked layer rank after the event. */
   rankings: Rankings;
+  /** How likely each live hypothesis is next to its rivals after the event, by id, from 0 to 1. */
+  likelihoods: ReadonlyMap<string, number>;
 }>;
 
 /** What the engine keeps from one event to the next besides the hypotheses: what each builder has yet to work from, and the best path of keys. */
@@ -104,15 +109,27 @@ export function analyse(observations: Observations): readonly Snapshot[] {
   let hypotheses: ReadonlyMap<string, Hypothesis> = new Map();
   let keyHeard: string | undefined;
   let memory: Memory = { unseen: new Map(), bestKeyIds: new Set() };
+  let likelihoodsBefore: ReadonlyMap<string, number> = new Map();
   return observations.events.map((_, eventIndex) => {
     const heard = heardUpTo(observations, eventIndex);
     const revision = revised(heard, hypotheses, keyHeard, memory);
-    const changes = changesBetween(hypotheses, revision.hypotheses, eventIndex);
+    const { rankings } = revision;
+    const ranked = Object.values(rankings);
+    const likelihoods = likelihoodsAmong(revision.hypotheses, ranked);
+    const changes = [
+      ...changesBetween(hypotheses, revision.hypotheses, eventIndex),
+      ...likelihoodChanges(
+        revision.hypotheses,
+        ranked,
+        likelihoodsBefore,
+        likelihoods,
+      ),
+    ];
     hypotheses = revision.hypotheses;
     memory = revision.memory;
-    const { rankings } = revision;
+    likelihoodsBefore = likelihoods;
     keyHeard = rankings.Key?.best.at(-1)?.id;
-    return { heard, hypotheses, changes, rankings };
+    return { heard, hypotheses, changes, rankings, likelihoods };
   });
 }
 
@@ -190,6 +207,12 @@ export function revised(
     chords.map((each) => each.hypothesis),
   );
   add(bounded);
+  add(
+    withPredecessors(
+      found,
+      chords.map((each) => each.hypothesis),
+    ),
+  );
   for (const hypothesis of found.values())
     if (hypothesis.kind === "Embellishment" && hypothesis.role === "Pedal")
       found.set(hypothesis.id, settledPedal(heard, hypothesis, found));

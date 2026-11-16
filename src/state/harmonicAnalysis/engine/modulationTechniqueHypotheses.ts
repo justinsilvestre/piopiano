@@ -135,7 +135,7 @@ function pivotOf(
     start: chord.start,
     end: chord.end,
     status: modulation.status,
-    support: 1,
+    fit: 1,
     restsOn: [modulation.id, chord.id],
     reasons: [
       {
@@ -166,7 +166,7 @@ function techniqueOf(
     start: modulation.start,
     end: modulation.end,
     status: modulation.status,
-    support: 1,
+    fit: 1,
     restsOn: [modulation.id, ...alsoRestsOn],
     reasons: [
       {

@@ -1,4 +1,7 @@
-/** What an event changed: each hypothesis opened, strengthened, weakened, bounded, or closed, with the conditions that did it. */
+/**
+ * What an event changed in the hypotheses themselves: each one opened, fitting its pattern better or worse, bounded, closed,
+ * made unlikely, or recovered, with the conditions that did it. Changes of likelihood are found in `likelihoodChanges.ts`.
+ */
 import {
   type Hypothesis,
   isLive,
@@ -9,6 +12,8 @@ import {
  * `Bounded` gives an end to a span that had none, and `Resegmented` moves an end already given.
  * `Recontextualized` opens a numeral for a chord heard before the event that already had one in another key.
  * `Outranked` makes a hypothesis unlikely, and `Recovered` makes an unlikely one likely again.
+ * `FitRaised` and `FitLowered` say that the notes meet more or fewer of the conditions of the hypothesis's pattern.
+ * `Strengthened` and `Weakened` say that a live hypothesis became likelier or less likely next to its rivals.
  */
 export type ChangeKind =
   | "Opened"
@@ -16,6 +21,8 @@ export type ChangeKind =
   | "Recontextualized"
   | "Strengthened"
   | "Weakened"
+  | "FitRaised"
+  | "FitLowered"
   | "Bounded"
   | "Resegmented"
   | "Closed"
@@ -56,10 +63,10 @@ function kindsOf(
         : "Opened",
     ];
   const kinds: ChangeKind[] = [];
-  if (later.support > earlier.support) kinds.push("Strengthened");
-  if (later.support < earlier.support) kinds.push("Weakened");
+  if (later.fit > earlier.fit) kinds.push("FitRaised");
+  if (later.fit < earlier.fit) kinds.push("FitLowered");
   const isClosing = later.status === "Closed" && earlier.status !== "Closed";
-  // An embellishment's span is its note, so only its support and status say anything new.
+  // An embellishment's span is its note, so only its fit and status say anything new.
   const isSpanNews = later.kind !== "Embellishment" && !isClosing;
   if (isSpanNews && later.end !== earlier.end)
     kinds.push(earlier.end === undefined ? "Bounded" : "Resegmented");

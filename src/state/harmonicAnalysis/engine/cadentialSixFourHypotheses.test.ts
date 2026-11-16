@@ -19,7 +19,7 @@ const ii6 = ["F3", "F4", "A4", "D5"];
 const sixFour = ["G2", "E4", "G4", "C5"];
 const V7 = ["G2", "D4", "F4", "B4"];
 
-/** The cadential six-four's support in C major once the passage is heard, or undefined if none is open or confirmed. */
+/** The cadential six-four's fit in C major once the passage is heard, or undefined if none is open or confirmed. */
 function sixFourSupport(events: readonly TestEvent[]): number | undefined {
   const snapshot = snapshotsOf(events).at(-1);
   return [...(snapshot?.hypotheses.values() ?? [])].find(
@@ -30,7 +30,7 @@ function sixFourSupport(events: readonly TestEvent[]): number | undefined {
       each.status !== "Closed" &&
       each.key?.tonic.letter === "C" &&
       each.key?.mode === "Major",
-  )?.support;
+  )?.fit;
 }
 
 describe("cadential six-fours heard by the engine", () => {

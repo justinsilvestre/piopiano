@@ -92,8 +92,8 @@ export function judgeEvent(
     ending === undefined
       ? memberIds
       : memberIds.filter((id) => (noteOf(heard, id)?.eventIndex ?? 0) < ending);
-  const support = fitOf(heard, hypothesis, kept);
-  if (support > hypothesis.support)
+  const fit = fitOf(heard, hypothesis, kept);
+  if (fit > hypothesis.fit)
     reasons.push({
       condition: chordConditions.member,
       isMet: true,
@@ -114,7 +114,7 @@ export function judgeEvent(
         ending === undefined
           ? pending
           : pending.filter((each) => each.eventIndex < ending),
-      support,
+      fit,
       reasons:
         reasons.length > 0 || ending !== hypothesis.end
           ? reasons
@@ -143,7 +143,7 @@ export function boundedAt(
     status: "Ended",
     memberIds,
     pending: hypothesis.pending.filter((each) => each.eventIndex < end),
-    support: fitOf(heard, hypothesis, memberIds),
+    fit: fitOf(heard, hypothesis, memberIds),
     reasons: [
       { condition: chordConditions.member, isMet: true, noteIds: memberIds },
     ],

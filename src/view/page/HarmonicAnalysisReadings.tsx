@@ -7,7 +7,7 @@ import {
 } from "#state/page/harmonicAnalysisInterpretations.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { ExplainButton } from "#view/page/HarmonicAnalysisTerms.tsx";
-import { SupportMeter } from "#view/ui/SupportMeter.tsx";
+import { LikelihoodMeter } from "#view/ui/LikelihoodMeter.tsx";
 
 /**
  * The choice of what the timeline brings out: every hypothesis considered so far, only those of the most likely interpretation,
@@ -75,12 +75,12 @@ function ChoiceButton({ choice }: { choice: Choice }) {
 function ChoiceName({ choice }: { choice: Choice }) {
   if (choice.heardAs.kind === "Everything") return "Every reading";
   if (choice.root === undefined) return "The most likely";
-  const { hypothesis, support } = choice.root;
+  const { hypothesis, likelihood } = choice.root;
   return (
     <>
       <strong>{hypothesis.label}</strong>
       <span className="analysis-reading-place">{choice.place}</span>
-      <SupportMeter support={support} />
+      <LikelihoodMeter likelihood={likelihood} />
     </>
   );
 }

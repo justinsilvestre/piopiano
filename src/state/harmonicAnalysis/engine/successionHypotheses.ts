@@ -319,7 +319,7 @@ function succession(
     start: first.start,
     end: last.end,
     status: statusAfter(last),
-    support: 1,
+    fit: 1,
     restsOn: chain.map((each) => each.id),
     reasons: [
       { condition: successionConditions.follows, isMet: true, noteIds: [] },

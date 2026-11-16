@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { beliefsAt } from "#state/harmonicAnalysis/belief.ts";
+import { beliefIn, beliefsAt } from "#state/harmonicAnalysis/belief.ts";
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
 import { toAnalysis } from "#state/harmonicAnalysis/engine/toAnalysis.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
@@ -16,25 +16,50 @@ function analysisOf(...names: readonly string[]) {
   return toAnalysis(passage, observations, analyse(observations));
 }
 
-const supportAt = (eventIndex: number, id: string) =>
-  beliefsAt(analysisOf("C5", "E5", "D5", "C5"), eventIndex).find(
-    (belief) => belief.hypothesis.id === id,
-  )?.support;
+const beliefAfter = (id: string, ...names: readonly string[]) =>
+  beliefIn(analysisOf(...names), id, 3);
 
 describe("toAnalysis", () => {
-  it("gives a hypothesis the support the engine states", () => {
-    expect(supportAt(3, "chord:0:C")).toBeCloseTo(2 / 3);
+  it("gives a hypothesis the fit the engine states", () => {
+    expect(beliefAfter("chord:0:C", "C5", "E5", "D5", "C5")?.fit).toBeCloseTo(
+      2 / 3,
+    );
   });
 
   it("confirms a passing tone once the note after it is heard", () => {
-    expect(supportAt(3, "melody:2:Passing")).toBe(1);
+    expect(beliefAfter("melody:2:Passing", "C5", "E5", "D5", "C5")?.fit).toBe(
+      1,
+    );
   });
 
-  it("sets aside a hypothesis the notes rule out", () => {
-    const passing = beliefsAt(analysisOf("C5", "E5", "D5", "G5"), 3).find(
-      (belief) => belief.hypothesis.id === "melody:2:Passing",
-    );
-    expect(passing?.support).toBe(0);
+  it("rules out a hypothesis whose definition the notes can no longer meet", () => {
+    expect(
+      beliefAfter("melody:2:Passing", "C5", "E5", "D5", "G5")?.standing,
+    ).toBe("RuledOut");
+  });
+
+  it("finds a hypothesis on the best path of its layer as likely as any", () => {
+    expect(beliefAfter("key:0:C", "C5", "E5", "D5", "C5")?.likelihood).toBe(1);
+  });
+
+  it("gives no likelihood to a hypothesis the notes rule out", () => {
+    expect(
+      beliefAfter("melody:2:Passing", "C5", "E5", "D5", "G5")?.likelihood,
+    ).toBe(0);
+  });
+
+  it("says how far behind the best path a hypothesis of a ranked layer may fall", () => {
+    expect(
+      analysisOf("C5", "E5", "D5", "C5").events[3]?.rankings?.Key?.margin,
+    ).toBe(6);
+  });
+
+  it("says that a condition still waiting to be met is not met yet", () => {
+    const waiting = analysisOf("C5", "E5", "G5", "E5")
+      .events.flatMap((event) => event.revisions)
+      .flatMap((revision) => revision.evidence)
+      .filter((each) => each.kind === "Condition" && each.isPending === true);
+    expect(waiting.length).toBeGreaterThan(0);
   });
 
   it("measures spans in whole notes", () => {

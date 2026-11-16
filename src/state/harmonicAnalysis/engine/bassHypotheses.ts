@@ -97,7 +97,7 @@ function opened(heard: Heard, note: ObservedNote): BassHypothesis {
     start: heard.eventIndex,
     end: undefined,
     status: "Open",
-    support: 1,
+    fit: 1,
     restsOn: [],
     reasons: [
       { condition: bassConditions.lowest, isMet: true, noteIds: [note.id] },

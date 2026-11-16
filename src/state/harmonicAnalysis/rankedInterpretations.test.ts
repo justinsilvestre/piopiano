@@ -5,6 +5,10 @@ import { rankedInterpretationsAt } from "#state/harmonicAnalysis/rankedInterpret
 const analysis = engineClementiSonatina();
 const mostLikely = (eventIndex: number) =>
   rankedInterpretationsAt(analysis, eventIndex)?.[0]?.memberIds ?? new Set();
+const alternative = (eventIndex: number, rootId: string) =>
+  rankedInterpretationsAt(analysis, eventIndex)?.find(
+    (each) => each.root?.hypothesis.id === rootId,
+  )?.memberIds ?? new Set();
 
 /** Event 18 is the downbeat of measure 4, event 35 the F♯ of measure 6, and event 41 the third beat of measure 7. */
 describe("rankedInterpretationsAt on the opening of Clementi's Sonatina", () => {
@@ -18,6 +22,10 @@ describe("rankedInterpretationsAt on the opening of Clementi's Sonatina", () => 
 
   it("takes a numeral whose chord and key are on the best paths where it lies", () => {
     expect(mostLikely(52).has("numeral:chord:41-43:G:G")).toBe(true);
+  });
+
+  it("takes a numeral into the alternative of the key it rests on at that note, though it comes to rest on a later one", () => {
+    expect(alternative(5, "key:0:F").has("numeral:chord:0:C:F")).toBe(true);
   });
 
   it("leaves out a numeral in a key the best path has already left", () => {

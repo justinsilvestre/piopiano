@@ -4,6 +4,7 @@
  */
 import {
   type Analysis,
+  groundIdsAt,
   type Hypothesis,
   hypothesisOf,
   type Layer,
@@ -12,8 +13,8 @@ import {
 import {
   type Belief,
   beliefsAt,
+  compareByLikelihood,
   heardUntil,
-  SET_ASIDE_BELOW,
   spanUntil,
 } from "#state/harmonicAnalysis/belief.ts";
 import { interpretationsAt } from "#state/harmonicAnalysis/interpretation.ts";
@@ -30,34 +31,31 @@ export type Placed = Readonly<{
 }>;
 
 /**
- * The hypotheses that have bars at an event: those the notes have not ruled out, leaving out any whose support had already fallen away
+ * The hypotheses that have bars at an event: those the notes have not ruled out, leaving out any that had already been set aside
  * at the event before, so that a hypothesis is struck through for one event before it goes.
  */
 export function shownAt(
   analysis: Analysis,
   eventIndex: number,
 ): readonly Belief[] {
-  const fallenBefore = new Set(
+  const setAsideBefore = new Set(
     eventIndex === 0
       ? []
       : beliefsAt(analysis, eventIndex - 1)
-          .filter((belief) => belief.support < SET_ASIDE_BELOW)
+          .filter((belief) => belief.standing !== "Live")
           .map((belief) => belief.hypothesis.id),
   );
   return beliefsAt(analysis, eventIndex).filter(
     (belief) =>
-      !belief.isRuledOut &&
-      !(
-        belief.support < SET_ASIDE_BELOW &&
-        fallenBefore.has(belief.hypothesis.id)
-      ),
+      belief.standing === "Live" ||
+      (belief.standing === "SetAside" &&
+        !setAsideBefore.has(belief.hypothesis.id)),
   );
 }
 
 /**
  * The bars of one lane at an event, each in the highest row where it overlaps none above it. Voices come in their order on the score, the melody first.
- * Where the analysis ranks the lane's hypotheses, those on the best path come first, then the others by how far they fall behind it;
- * the rest follow from the best supported down.
+ * Within a voice, and in the other lanes, the bars come from the likeliest hypothesis down.
  */
 export function placedInLane(
   analysis: Analysis,
@@ -65,14 +63,8 @@ export function placedInLane(
   beliefs: readonly Belief[],
 ): readonly Placed[] {
   const until = heardUntil(analysis, eventIndex);
-  const behind = shortfallsAt(analysis, eventIndex);
-  const shortfallOf = (belief: Belief) =>
-    behind.get(belief.hypothesis.id) ?? Number.POSITIVE_INFINITY;
   const ranked = [...beliefs].sort(
-    (a, b) =>
-      voiceOrderOf(a) - voiceOrderOf(b) ||
-      shortfallOf(a) - shortfallOf(b) ||
-      b.support - a.support,
+    (a, b) => voiceOrderOf(a) - voiceOrderOf(b) || compareByLikelihood(a, b),
   );
   const spans = ranked.map((belief) => spanUntil(belief.span, until));
   const rows = rowsOf(onsetsOf(analysis), spans);
@@ -122,7 +114,9 @@ function groupsAt(
   );
   const filtered = FILTERED_LAYERS.flatMap((layer) =>
     (memberSets.length === 0 ? [undefined] : memberSets).map((memberIds) =>
-      ofLayer(layer).filter(alongsideFilter(analysis, memberIds, undefined)),
+      ofLayer(layer).filter(
+        alongsideFilter(analysis, eventIndex, memberIds, undefined),
+      ),
     ),
   );
   return [...others, ...filtered];
@@ -132,15 +126,17 @@ function groupsAt(
  * Whether a hypothesis is shown alongside the given interpretation: any outside the Roman numerals and chords lanes, the chosen one,
  * the numerals whose keys and chords the interpretation takes, directly or through the numerals they rest on,
  * and the chords over a reading of the bass that the interpretation takes. With no interpretation given, every hypothesis is shown.
+ * What a hypothesis rests on is what it rests on after the given event.
  */
 export function alongsideFilter(
   analysis: Analysis,
+  eventIndex: number,
   memberIds: ReadonlySet<string> | undefined,
   chosenId: string | undefined,
 ): (belief: Belief) => boolean {
   if (memberIds === undefined) return () => true;
   const groundsOf = (hypothesis: Hypothesis) =>
-    (hypothesis.dependsOn ?? []).flatMap(
+    groundIdsAt(analysis, eventIndex, hypothesis.id).flatMap(
       (id) => hypothesisOf(analysis, id) ?? [],
     );
   const isGrounded = (hypothesis: Hypothesis): boolean =>
@@ -174,20 +170,6 @@ function voiceOrderOf({ hypothesis }: Belief): number {
 }
 
 const VOICE_ORDER: readonly Voice[] = ["Melody", "Inner", "Bass"];
-
-/** How far each ranked hypothesis falls behind the best path of its layer after the event: 0 on the path, its shortfall off it. */
-export function shortfallsAt(
-  analysis: Analysis,
-  eventIndex: number,
-): ReadonlyMap<string, number> {
-  const rankings = Object.values(analysis.events[eventIndex]?.rankings ?? {});
-  return new Map([
-    ...rankings.flatMap(({ alternatives }) =>
-      alternatives.map(({ id, shortfall }) => [id, shortfall] as const),
-    ),
-    ...rankings.flatMap(({ best }) => best.map(({ id }) => [id, 0] as const)),
-  ]);
-}
 
 const onsetsByAnalysis = new WeakMap<Analysis, readonly number[]>();
 

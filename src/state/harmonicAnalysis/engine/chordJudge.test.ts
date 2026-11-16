@@ -36,7 +36,7 @@ describe("judgeEvent", () => {
     expect(cChordAfter("C5", "E5", "F5", "D#5")?.end).toBe(2);
   });
 
-  it("raises its support as more of its members are heard", () => {
-    expect(cChordAfter("C5", "E5", "G5")?.support).toBe(1);
+  it("raises its fit as more of its members are heard", () => {
+    expect(cChordAfter("C5", "E5", "G5")?.fit).toBe(1);
   });
 });

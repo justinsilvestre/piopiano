@@ -1,6 +1,6 @@
 /**
  * Cadential six-fours. One opens on the tonic triad in second inversion, and is confirmed once V or V⁷ in root position follows
- * over the same bass, its support then also saying whether the six-four fell on the stronger beat.
+ * over the same bass, its fit then also saying whether the six-four fell on the stronger beat.
  * It closes if anything else follows.
  */
 
@@ -143,7 +143,7 @@ function opened(
     start: chord.start,
     end: chord.end,
     status: !isLive(chord) ? "Closed" : chord.status,
-    support: met / 3,
+    fit: met / 3,
     restsOn: [sixFour.id, ...resolutionIds],
     reasons,
     role: "Cadential",

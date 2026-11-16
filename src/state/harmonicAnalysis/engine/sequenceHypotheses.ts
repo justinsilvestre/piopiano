@@ -187,7 +187,7 @@ function opened(
     start: first.start,
     end: last.end,
     status: last.end === undefined ? "Open" : "Ended",
-    support: 1,
+    fit: 1,
     restsOn: run.map((each) => each.id),
     reasons: [
       {

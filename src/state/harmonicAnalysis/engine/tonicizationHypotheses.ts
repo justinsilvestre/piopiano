@@ -91,7 +91,7 @@ function opened(
       condition: numeralConditions.tonicized,
       isMet: goal !== undefined,
       noteIds: [],
-      ...(goal === undefined ? {} : { via: goal.id }),
+      ...(goal === undefined ? { isPending: true } : { via: goal.id }),
     },
   ];
   return {
@@ -104,7 +104,7 @@ function opened(
     start: applied.start,
     end: goal?.end,
     status: goal === undefined ? "Open" : goal.status,
-    support: goal === undefined ? 1 / 2 : 1,
+    fit: goal === undefined ? 1 / 2 : 1,
     restsOn: [applied.id, ...goals.map((each) => each.id)],
     reasons,
     key: applied.key,

@@ -143,7 +143,7 @@ function phraseOf(
     start,
     end,
     status: isOpen ? "Open" : "Ended",
-    support: met / 3,
+    fit: met / 3,
     restsOn: cadences.map((each) => each.id),
     reasons: [
       { condition: phraseConditions.cadence, isMet: true, noteIds: [] },

@@ -52,6 +52,16 @@ export type MusicalEvent = Readonly<{
   revisions: readonly Revision[];
   /** How the hypotheses of each ranked layer rank after the event, where the analysis ranks them. */
   rankings?: Readonly<Partial<Record<Layer, Ranking>>>;
+  /**
+   * How likely each live hypothesis is next to its rivals after the event, by id, from 0 to 1, where the analysis works it out.
+   * The number is a measure for comparing hypotheses, not a probability.
+   */
+  likelihoods?: ReadonlyMap<string, number>;
+  /**
+   * What a hypothesis rests on after the event, by id, where that differs from the hypothesis's own `dependsOn`.
+   * A hypothesis may come to rest on other hypotheses as the music goes on, as a Roman numeral does when its key is heard to begin elsewhere.
+   */
+  dependsOn?: ReadonlyMap<string, readonly string[]>;
 }>;
 
 /** How the hypotheses of one layer rank against each other: those on the best path through the music so far, and the others. */
@@ -60,6 +70,8 @@ export type Ranking = Readonly<{
   best: readonly Segment[];
   /** The hypotheses off the best path, least far behind first. */
   alternatives: readonly Alternative[];
+  /** How far behind the best path a hypothesis may fall before the analysis sets it aside, in the units of a shortfall. */
+  margin: number;
 }>;
 
 /** A hypothesis off the best path, with the best path through it and how far that path falls behind the best one. */
@@ -103,7 +115,7 @@ export type Hypothesis = Readonly<{
   label: string;
   /** The hypothesis as a full sentence. */
   claim: string;
-  /** The hypotheses this one takes for granted. */
+  /** The hypotheses this one takes for granted, unless an event says otherwise (see `groundIdsAt`). */
   dependsOn?: readonly string[];
   /**
    * How the hypothesis needs those in `dependsOn`: every one of them (the default), any one of them,
@@ -146,18 +158,28 @@ export type Projection =
       until: number | undefined;
     }>;
 
+/**
+ * Where a hypothesis stands in the analysis. It is `Live` while it takes part.
+ * It is `SetAside` while its rivals account for the music much better, or while what it rests on is set aside, and may become live again.
+ * It is `RuledOut` once the notes can no longer meet its pattern's definition.
+ */
+export type Standing = "Live" | "SetAside" | "RuledOut";
+
 /** A stretch of the passage, in whole notes from its start. A span with no end is still going on at the latest event heard. */
 export type Span = Readonly<{ start: number; end: number | undefined }>;
 
 /**
- * How a revision changes a hypothesis. `Boundary` places the end of a span that was still going on,
- * and `Closure` sets a hypothesis aside because the notes can no longer meet its definition.
+ * How a revision changes a hypothesis. `Strengthening` and `Weakening` say that it became likelier or less likely next to its rivals.
+ * `FitGain` and `FitLoss` say that the notes meet more or fewer of the conditions of its pattern, whatever that does to its likelihood.
+ * `Boundary` places the end of a span that was still going on, and `Closure` rules a hypothesis out because the notes can no longer meet its definition.
  * The other kinds are those of the specification this prototype follows.
  */
 export type RevisionKind =
   | "Emergence"
   | "Strengthening"
   | "Weakening"
+  | "FitGain"
+  | "FitLoss"
   | "Reclassification"
   | "Resegmentation"
   | "Recontextualization"
@@ -171,14 +193,16 @@ export type Revision = Readonly<{
   kind: RevisionKind;
   /** The hypothesis's span from now on, when the revision sets or changes it. */
   span?: Span;
-  /** The hypothesis's support once the revision is made, when the analysis states it rather than leaving it to the sum of the evidence's weights. */
-  support?: number;
+  /** The hypothesis's standing once the revision is made, when the analysis states it rather than leaving it to the weights of the evidence. */
+  standing?: Standing;
+  /** The share of its pattern's defining conditions that the notes meet once the revision is made, from 0 to 1, when the analysis works it out. */
+  fit?: number;
   evidence: readonly Evidence[];
 }>;
 
 /**
  * One reason for a revision: a finding weighed by hand, or a condition of the hypothesis's pattern that the notes meet or fail.
- * Unless a revision states its support, a hypothesis's support is the sum of the weights of all its evidence so far, kept between 0 and 1.
+ * Unless the analysis works out likelihoods at each event, a hypothesis's likelihood is the sum of the weights of all its evidence so far, kept between 0 and 1.
  */
 export type Evidence = Weighed | Condition;
 
@@ -197,6 +221,8 @@ export type Condition = Readonly<{
   /** The condition, in the words of the pattern's definition as the analysis checks it. */
   condition: string;
   isMet: boolean;
+  /** Whether the condition, not met so far, may still turn out to be met as more of the music is heard. */
+  isPending?: boolean;
   /** The hypothesis through which the condition bears on this one, when it is not found in the notes directly. */
   via?: string;
 }>;
@@ -255,12 +281,26 @@ function rivalIndexOf(
   return found;
 }
 
-/** The ids of the hypotheses that take the given one for granted. */
-export function dependentIdsOf(
+/** The ids of the hypotheses that the given one takes for granted after the given event. */
+export function groundIdsAt(
   analysis: Analysis,
+  eventIndex: number,
+  id: string,
+): readonly string[] {
+  return (
+    analysis.events[eventIndex]?.dependsOn?.get(id) ??
+    hypothesisOf(analysis, id)?.dependsOn ??
+    []
+  );
+}
+
+/** The ids of the hypotheses that take the given one for granted after the given event. */
+export function dependentIdsAt(
+  analysis: Analysis,
+  eventIndex: number,
   id: string,
 ): readonly string[] {
   return analysis.hypotheses
-    .filter((hypothesis) => hypothesis.dependsOn?.includes(id))
-    .map((hypothesis) => hypothesis.id);
+    .map((hypothesis) => hypothesis.id)
+    .filter((each) => groundIdsAt(analysis, eventIndex, each).includes(id));
 }

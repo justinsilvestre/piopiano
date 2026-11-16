@@ -1,27 +1,32 @@
-/** What an analysis holds true after a given event: each hypothesis proposed so far, with its span and its support. */
-import { clamp } from "#core/basics.ts";
+/** What an analysis holds after a given event: each hypothesis proposed so far, with its span, its standing, and how likely it is next to its rivals. */
+import { compare } from "#core/compare.ts";
 import type {
   Analysis,
   Hypothesis,
   Revision,
   Span,
+  Standing,
 } from "#state/harmonicAnalysis/analysis.ts";
+import { stepAt, stepsUpTo } from "#state/harmonicAnalysis/beliefSteps.ts";
 
 export type Belief = Readonly<{
   hypothesis: Hypothesis;
   span: Span;
-  /** From 0 to 1, relative to other hypotheses rather than a probability. */
-  support: number;
+  standing: Standing;
+  /**
+   * How likely the hypothesis is next to its rivals, from 0 to 1: a measure for comparing hypotheses, not a probability.
+   * It is what the analysis works out at each event, where it does, and otherwise the sum of the weights of the hypothesis's evidence so far.
+   */
+  likelihood: number;
+  /** How far the best path through the hypothesis falls behind the best path of its layer, where the analysis ranks the hypothesis. */
+  shortfall: number | undefined;
+  /** The share of its pattern's defining conditions that the notes meet, from 0 to 1, where the analysis works it out. */
+  fit: number | undefined;
   /** The index of the event at which the hypothesis was proposed. */
   emergedAt: number;
-  /** Whether the notes have ruled the hypothesis out, as opposed to its support having fallen. */
-  isRuledOut: boolean;
 }>;
 
-/** Support below this counts as set aside: still on record, but no longer a live hypothesis. */
-export const SET_ASIDE_BELOW = 0.15;
-
-/** One revision of an event, with the support of its hypothesis before and after it. */
+/** One revision of an event, with the likelihood of its hypothesis before and after it. */
 export type Change = Readonly<{
   eventIndex: number;
   revision: Revision;
@@ -37,7 +42,39 @@ export function beliefsAt(
   analysis: Analysis,
   eventIndex: number,
 ): readonly Belief[] {
-  return replay(analysis, eventIndex).beliefs;
+  return stepAt(analysis, eventIndex).beliefs;
+}
+
+/** The hypotheses live after the given event, from the likeliest down. */
+export function liveBeliefsAt(
+  analysis: Analysis,
+  eventIndex: number,
+): readonly Belief[] {
+  return beliefsAt(analysis, eventIndex)
+    .filter((belief) => belief.standing === "Live")
+    .sort(compareByLikelihood);
+}
+
+/**
+ * Orders beliefs from the likeliest down: the hypotheses the analysis ranks by shortfall, then the others by likelihood.
+ * Of two that are equally likely, the one that fits its pattern better comes first.
+ */
+export function compareByLikelihood(first: Belief, second: Belief): number {
+  const keyOf = (belief: Belief) => [
+    belief.shortfall ?? Number.POSITIVE_INFINITY,
+    -belief.likelihood,
+    -(belief.fit ?? 0),
+  ];
+  return compare(keyOf(first), keyOf(second));
+}
+
+/** The belief in one hypothesis after the given event, if it has been proposed by then. */
+export function beliefIn(
+  analysis: Analysis,
+  hypothesisId: string,
+  eventIndex: number,
+): Belief | undefined {
+  return stepAt(analysis, eventIndex).beliefOf.get(hypothesisId);
 }
 
 /** The revisions made at the given event, in order. */
@@ -45,9 +82,9 @@ export function changesAt(
   analysis: Analysis,
   eventIndex: number,
 ): readonly Change[] {
-  return replay(analysis, eventIndex).changes.filter(
-    (change) => change.eventIndex === eventIndex,
-  );
+  return eventIndex < analysis.events.length
+    ? stepAt(analysis, eventIndex).changes
+    : [];
 }
 
 /** Every revision of one hypothesis up to and including the given event, oldest first. */
@@ -56,9 +93,9 @@ export function historyOf(
   hypothesisId: string,
   eventIndex: number,
 ): readonly Change[] {
-  return replay(analysis, eventIndex).changes.filter(
-    (change) => change.hypothesis.id === hypothesisId,
-  );
+  return stepsUpTo(analysis, eventIndex)
+    .flatMap((step) => step.changes)
+    .filter((change) => change.hypothesis.id === hypothesisId);
 }
 
 /** The time up to which the passage has been heard at an event: the onset of the next event, or the end of the passage. */
@@ -72,85 +109,4 @@ export function spanUntil(
   time: number,
 ): Readonly<{ start: number; end: number }> {
   return { start: span.start, end: span.end ?? time };
-}
-
-type Held = {
-  span: Span | undefined;
-  support: number;
-  emergedAt: number;
-  isRuledOut: boolean;
-};
-
-const replays = new WeakMap<Analysis, Map<number, Replayed>>();
-
-type Replayed = ReturnType<typeof replayed>;
-
-/** The beliefs and revisions up to the given event, worked out once for each event of an analysis. */
-function replay(analysis: Analysis, eventIndex: number): Replayed {
-  const known = replays.get(analysis) ?? new Map<number, Replayed>();
-  replays.set(analysis, known);
-  const found = known.get(eventIndex) ?? replayed(analysis, eventIndex);
-  known.set(eventIndex, found);
-  return found;
-}
-
-/** Applies every revision up to the given event, and returns the resulting beliefs with a record of each revision. */
-function replayed(analysis: Analysis, eventIndex: number) {
-  const held = new Map<string, Held>();
-  const hypotheses = new Map(
-    analysis.hypotheses.map((hypothesis) => [hypothesis.id, hypothesis]),
-  );
-  const pending: (Omit<Change, "span"> & { ownSpan: Span | undefined })[] = [];
-  analysis.events.slice(0, eventIndex + 1).forEach((event, index) => {
-    for (const revision of event.revisions) {
-      const hypothesis = hypotheses.get(revision.hypothesisId);
-      if (hypothesis === undefined) continue;
-      const earlier = held.get(hypothesis.id);
-      const before = earlier?.support ?? 0;
-      const after = supportAfter(before, revision);
-      const ownSpan = revision.span ?? earlier?.span;
-      held.set(hypothesis.id, {
-        span: ownSpan,
-        support: after,
-        emergedAt: earlier?.emergedAt ?? index,
-        isRuledOut: revision.kind === "Closure",
-      });
-      pending.push({
-        eventIndex: index,
-        revision,
-        hypothesis,
-        before,
-        after,
-        ownSpan,
-      });
-    }
-  });
-  const spanOf = (hypothesis: Hypothesis, ownSpan: Span | undefined): Span =>
-    ownSpan ??
-    held.get(hypothesis.sharesSpanWith ?? "")?.span ?? {
-      start: 0,
-      end: undefined,
-    };
-  return {
-    beliefs: [...held].flatMap(([id, { span, ...rest }]) => {
-      const hypothesis = hypotheses.get(id);
-      return hypothesis === undefined
-        ? []
-        : [{ hypothesis, span: spanOf(hypothesis, span), ...rest }];
-    }) satisfies Belief[],
-    changes: pending.map(({ ownSpan, ...change }) => ({
-      ...change,
-      span: spanOf(change.hypothesis, ownSpan),
-    })) satisfies Change[],
-  };
-}
-
-function supportAfter(before: number, revision: Revision): number {
-  if (revision.support !== undefined) return revision.support;
-  const gained = revision.evidence.reduce(
-    (sum, evidence) =>
-      sum + (evidence.kind === "Weighed" ? evidence.weight : 0),
-    0,
-  );
-  return clamp(0, 1, Math.round((before + gained) * 100) / 100);
 }

@@ -29,13 +29,13 @@ describe("Revision", () => {
 
   it("logs a change with the version from before it", () => {
     const revision = revisionOf(first);
-    revision.set(first.id, { ...first, support: 1 / 2 });
+    revision.set(first.id, { ...first, fit: 1 / 2 });
     expect(revision.changesSince(0).get(first.id)).toBe(first);
   });
 
   it("lists only the changes after a mark", () => {
     const revision = revisionOf(first);
-    revision.set(first.id, { ...first, support: 1 / 2 });
+    revision.set(first.id, { ...first, fit: 1 / 2 });
     const mark = revision.mark();
     revision.set(second.id, second);
     expect([...revision.changesSince(mark).keys()]).toEqual([second.id]);
@@ -55,7 +55,7 @@ describe("Revision", () => {
 
   it("lists the hypotheses of a kind as they are now", () => {
     const revision = revisionOf(first);
-    const weaker = { ...first, support: 1 / 2 };
+    const weaker = { ...first, fit: 1 / 2 };
     revision.ofKind("Key");
     revision.set(first.id, weaker);
     expect(revision.ofKind("Key")).toEqual([weaker]);

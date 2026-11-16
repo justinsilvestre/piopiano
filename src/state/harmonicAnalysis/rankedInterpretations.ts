@@ -7,17 +7,14 @@
  */
 import {
   type Analysis,
+  groundIdsAt,
   hypothesisOf,
   type Ranking,
   rivalIdsOf,
   type Segment,
   type Span,
 } from "#state/harmonicAnalysis/analysis.ts";
-import {
-  type Belief,
-  beliefsAt,
-  SET_ASIDE_BELOW,
-} from "#state/harmonicAnalysis/belief.ts";
+import { type Belief, liveBeliefsAt } from "#state/harmonicAnalysis/belief.ts";
 import type { Interpretation } from "#state/harmonicAnalysis/interpretation.ts";
 
 /** The members of an interpretation being built, each with the stretch of the passage it holds for. */
@@ -30,21 +27,25 @@ export function rankedInterpretationsAt(
 ): readonly Interpretation[] | undefined {
   const rankings = analysis.events[eventIndex]?.rankings;
   if (rankings === undefined) return undefined;
-  const live = liveBeliefs(analysis, eventIndex);
+  const live = liveBeliefsAt(analysis, eventIndex);
   const byId = new Map(live.map((belief) => [belief.hypothesis.id, belief]));
   const ranked = Object.values(rankings);
   const rankedIds = new Set(ranked.flatMap(idsRanked));
+  const candidates = live.filter(
+    (belief) => !rankedIds.has(belief.hypothesis.id),
+  );
+  const groundsOf = (id: string) => groundIdsAt(analysis, eventIndex, id);
   const grown = (segments: readonly Segment[]) =>
     new Set(
       closure(
         analysis,
-        live,
-        rankedIds,
+        candidates,
         membersOf(
           analysis,
           eventIndex,
           segments.filter((each) => byId.has(each.id)),
         ),
+        groundsOf,
       ).keys(),
     );
   const alternatives = ranked.flatMap((ranking) =>
@@ -77,18 +78,6 @@ export function rankedInterpretationsAt(
   ];
 }
 
-/** The hypotheses still live after the event, the best supported first. */
-function liveBeliefs(
-  analysis: Analysis,
-  eventIndex: number,
-): readonly Belief[] {
-  return beliefsAt(analysis, eventIndex)
-    .filter((belief) => belief.support >= SET_ASIDE_BELOW)
-    .map((belief, order) => ({ belief, order }))
-    .sort((a, b) => b.belief.support - a.belief.support || a.order - b.order)
-    .map(({ belief }) => belief);
-}
-
 function idsRanked(ranking: Ranking): readonly string[] {
   return [
     ...ranking.best.map((each) => each.id),
@@ -113,38 +102,42 @@ function membersOf(
 }
 
 /**
- * The given members, with every live hypothesis that is not itself ranked and whose dependence they meet,
- * the best supported first, and none that is a rival of a member. Adding one can meet another's dependence, so the search repeats.
+ * The given members, with every candidate whose dependence they meet, the likeliest first, and none that is a rival of a member.
+ * The candidates are the live hypotheses that are not themselves ranked, each resting on the hypotheses `groundsOf` gives.
+ * Adding one can meet another's dependence, so the search repeats.
  */
 function closure(
   analysis: Analysis,
-  live: readonly Belief[],
-  rankedIds: ReadonlySet<string>,
+  candidates: readonly Belief[],
   members: Members,
+  groundsOf: (id: string) => readonly string[],
 ): Members {
   const found = new Map(members);
-  const candidates = live.filter(
-    (belief) => !rankedIds.has(belief.hypothesis.id),
-  );
   let isGrowing = true;
   while (isGrowing) {
     isGrowing = false;
-    for (const belief of candidates)
-      if (!found.has(belief.hypothesis.id) && fits(analysis, found, belief)) {
-        found.set(belief.hypothesis.id, belief.span);
+    for (const belief of candidates) {
+      const { id } = belief.hypothesis;
+      if (!found.has(id) && fits(analysis, found, belief, groundsOf(id))) {
+        found.set(id, belief.span);
         isGrowing = true;
       }
+    }
   }
   return found;
 }
 
-function fits(analysis: Analysis, members: Members, belief: Belief): boolean {
+function fits(
+  analysis: Analysis,
+  members: Members,
+  belief: Belief,
+  grounds: readonly string[],
+): boolean {
   const { id } = belief.hypothesis;
   const hypothesis = hypothesisOf(analysis, id);
   if (hypothesis === undefined) return false;
   if (rivalIdsOf(analysis, id).some((rival) => members.has(rival)))
     return false;
-  const grounds = hypothesis.dependsOn ?? [];
   const holds = (ground: string): boolean => {
     const span = members.get(ground);
     if (span === undefined) return false;

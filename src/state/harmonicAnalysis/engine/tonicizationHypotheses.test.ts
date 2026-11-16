@@ -3,11 +3,47 @@ import {
   chords,
   labelsOf,
 } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
+import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
+import type { TestEvent } from "#state/harmonicAnalysis/observations/passageForTest.ts";
+import { numeralConditions } from "#state/harmonicAnalysis/patterns/numeral.ts";
 
 const tonic = ["C3", "E4", "G4", "C5"];
 const dominantOfDominant = ["D3", "F#4", "A4", "D5"];
 
+/** How the tonicization of V in C major stands on the condition that the triad it leads to follows, once the passage is heard. */
+function goalConditionAfter(events: readonly TestEvent[]) {
+  const tonicization = [
+    ...(snapshotsOf(events).at(-1)?.hypotheses.values() ?? []),
+  ].find(
+    (each) =>
+      each.kind === "Tonicization" &&
+      each.label === "V tonicized" &&
+      each.claim.startsWith("In C major"),
+  );
+  const reason = tonicization?.reasons.find(
+    (each) => each.condition === numeralConditions.tonicized,
+  );
+  return (
+    reason && { isMet: reason.isMet, isPending: reason.isPending ?? false }
+  );
+}
+
 describe("tonicizations heard by the engine", () => {
+  it("waits for the triad V/V leads to while V/V still sounds", () => {
+    expect(goalConditionAfter(chords(tonic, dominantOfDominant))).toEqual({
+      isMet: false,
+      isPending: true,
+    });
+  });
+
+  it("no longer waits once the triad V/V leads to follows", () => {
+    expect(
+      goalConditionAfter(
+        chords(tonic, dominantOfDominant, ["G2", "D4", "G4", "B4"]),
+      ),
+    ).toEqual({ isMet: true, isPending: false });
+  });
+
   it("hears V/V leading to V as V tonicized", () => {
     const events = chords(tonic, dominantOfDominant, ["G2", "D4", "G4", "B4"]);
     expect(labelsOf(events, "Tonicization")).toContain("V tonicized");

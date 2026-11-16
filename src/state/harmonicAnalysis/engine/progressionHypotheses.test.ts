@@ -20,7 +20,7 @@ const I = ["C3", "E4", "G4", "C5"];
 const IV = ["F3", "F4", "A4", "C5"];
 const V = ["G2", "D4", "G4", "B4"];
 
-/** The progressions in C major after the whole passage, as "label: support, status". */
+/** The progressions in C major after the whole passage, as "label: fit, status". */
 function progressionsIn(events: readonly TestEvent[]): readonly string[] {
   const snapshot = snapshotsOf(events).at(-1);
   return [...(snapshot?.hypotheses.values() ?? [])]
@@ -28,10 +28,29 @@ function progressionsIn(events: readonly TestEvent[]): readonly string[] {
       (each): each is ProgressionHypothesis =>
         each.kind === "Progression" && each.label.endsWith("in C major"),
     )
-    .map((each) => `${each.label}: ${each.support}, ${each.status}`);
+    .map((each) => `${each.label}: ${each.fit}, ${each.status}`);
+}
+
+/** Whether the tonic–subdominant–dominant–tonic progression in C major still waits for the rest of its functions, once the passage is heard. */
+function waitsForFunctions(events: readonly TestEvent[]): boolean | undefined {
+  const progression = [
+    ...(snapshotsOf(events).at(-1)?.hypotheses.values() ?? []),
+  ].find(
+    (each) =>
+      each.kind === "Progression" && each.label === "T–S–D–T in C major",
+  );
+  return progression?.reasons.some((each) => each.isPending === true);
 }
 
 describe("progressions heard by the engine", () => {
+  it("waits for the functions of a progression not heard yet", () => {
+    expect(waitsForFunctions(chords(I, IV))).toBe(true);
+  });
+
+  it("waits for nothing once the progression is complete", () => {
+    expect(waitsForFunctions(chords(I, IV, V, I))).toBe(false);
+  });
+
   it("hears I–IV–V–I as tonic–subdominant–dominant–tonic", () => {
     expect(progressionsIn(chords(I, IV, V, I))).toContain(
       "T–S–D–T in C major: 1, Open",

@@ -117,7 +117,7 @@ function picardyOf(
     start: chord.start,
     end: chord.end,
     status: chord.status,
-    support: 1 / 2,
+    fit: 1 / 2,
     restsOn: [chord.id, key.id],
     reasons: [
       {
@@ -129,6 +129,7 @@ function picardyOf(
       {
         condition: chromaticChordConditions.picardyPlace,
         isMet: false,
+        isPending: true,
         noteIds: [],
       },
     ],
@@ -180,7 +181,7 @@ function commonToneOf(
     start: middle.start,
     end: middle.end,
     status: middle.status,
-    support: 1,
+    fit: 1,
     restsOn: [before.id, middle.id, after.id],
     reasons: [
       {

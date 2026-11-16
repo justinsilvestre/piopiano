@@ -61,37 +61,44 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
       expect(at(1, 2, "chord:0:C")?.start).toBe(0);
     });
 
-    it("opens an A-minor chord beside it", () => {
-      expect(changedAt(1, 2, "chord:0:Am")).toEqual(["Opened"]);
+    it("opens no A-minor chord beside it, since C and E leave out its root", () => {
+      expect(at(1, 2, "chord:0:Am")).toBeUndefined();
     });
 
     it("hears the C-major chord as I in C major, apart from the key itself", () => {
       expect(at(1, 2, "numeral:chord:0:C:C")?.label).toBe("C: I");
     });
 
-    it("strengthens the C-major chord at the G", () => {
-      expect(changedAt(1, 3, "chord:0:C")).toEqual(["Strengthened"]);
+    it("finds that the C-major chord fits better at the G", () => {
+      expect(changedAt(1, 3, "chord:0:C")).toEqual(["FitRaised"]);
     });
 
-    it("finds the A-minor chord unlikely at the G", () => {
-      expect(changedAt(1, 3, "chord:0:Am")).toEqual(["Outranked"]);
+    it("finds the C-major chord heard again in measure 2 unlikely, since the C-minor chord it follows is", () => {
+      expect(at(2, 2, `chord:${eventAt(2, 2)}:C`)?.status).toBe("Unlikely");
     });
   });
 
   describe("in measures 3 and 4", () => {
+    it("ends none of the C-major chords heard again in measure 2 where the E of measure 3 begins", () => {
+      expect([
+        at(3, 1.5, `chord:5-${eventAt(3, 1.5)}:C`),
+        at(3, 1.5, `chord:7-${eventAt(3, 1.5)}:C`),
+      ]).toEqual([undefined, undefined]);
+    });
+
     it("opens the D in measure 3 as a possible passing tone while it sounds", () => {
-      expect(at(3, 2, "melody:15:Passing")?.support).toBeCloseTo(2 / 3);
+      expect(at(3, 2, "melody:15:Passing")?.fit).toBeCloseTo(2 / 3);
     });
 
     it("confirms the D as a passing tone once the C after it is heard", () => {
-      expect(changedAt(3, 2.5, "melody:15:Passing")).toEqual(["Strengthened"]);
+      expect(changedAt(3, 2.5, "melody:15:Passing")).toEqual(["FitRaised"]);
     });
 
     it("reclassifies the B in measure 3 from a possible passing tone to a neighbor tone", () => {
       expect([
         changedAt(3, 3.5, "melody:17:Passing"),
         changedAt(3, 3.5, "melody:17:Neighbor"),
-      ]).toEqual([["Closed"], ["Strengthened"]]);
+      ]).toEqual([["Closed"], ["FitRaised"]]);
     });
 
     it("opens a half cadence in C major on the G-major chord of measure 4", () => {
@@ -108,8 +115,8 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
   });
 
   describe("at the F♯ in measure 6", () => {
-    it("weakens C major", () => {
-      expect(changedAt(6, 4, "key:0:C")).toEqual(["Weakened"]);
+    it("finds that C major fits worse, while it stays the likeliest key", () => {
+      expect(changedAt(6, 4, "key:0:C")).toEqual(["FitLowered"]);
     });
 
     it("hears the F♯ as part of a chord that leads to V in C major", () => {
@@ -183,12 +190,31 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
       ]);
     });
 
+    it("finds G major from the F♯ likelier at the cadence", () => {
+      expect(changedAt(8, 1, `key:${F_SHARP}:G`)).toContain("Strengthened");
+    });
+
+    it("finds the numeral of a chord in G major likelier with its key", () => {
+      const change = snapshots[M8]?.changes.find(
+        (each) =>
+          each.hypothesisId === "numeral:chord:41:G:G" &&
+          each.kind === "Strengthened",
+      );
+      expect(change?.reasons[0]?.via).toBe(`key:${F_SHARP}:G`);
+    });
+
     it("leaves G major from measure 4 unlikely at the cadence, since the antecedent it begins in is settled", () => {
       expect(at(8, 1, `key:${M4}:G`)?.status).toBe("Unlikely");
     });
   });
 
   describe("finding hypotheses unlikely that rivals account for much better", () => {
+    it("finds A minor less likely at each note of measure 1 before that", () => {
+      expect(
+        [1, 2, 3, 4].map((event) => changesAt(snapshots, event, "key:0:Am")),
+      ).toEqual([["Weakened"], ["Weakened"], ["Weakened"], ["Weakened"]]);
+    });
+
     it("finds A minor unlikely once the C-major chord returns in measure 2", () => {
       expect(changedAt(2, 1, "key:0:Am")).toEqual(["Outranked"]);
     });

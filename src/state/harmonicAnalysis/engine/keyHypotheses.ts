@@ -1,7 +1,7 @@
 /**
  * Keys. The keys of the written signature open at the start, and a key opens wherever a chord that could be its tonic or dominant begins.
  * A key opening after the start may become a change of key, once a cadence confirms it. A key can open again from a later chord once notes outside its scale have been heard,
- * so that where a change of key begins stays open to revision. Notes of its scale keep its support, and notes outside it lower it without closing it.
+ * so that where a change of key begins stays open to revision. Notes of its scale keep its fit, and notes outside it lower it without closing it.
  */
 
 import { struckAt } from "#state/harmonicAnalysis/engine/chordJudge.ts";
@@ -41,7 +41,7 @@ export function openedKeys(
       (each) =>
         keyId(each.key) === keyId(key) &&
         each.start <= start &&
-        (each.support === 1 || each.start === start),
+        (each.fit === 1 || each.start === start),
     );
   const found = new Map<string, KeyHypothesis>();
   const signature = heard.events[0]?.keySignature;
@@ -65,18 +65,18 @@ export function openedKeys(
   return [...found.values()];
 }
 
-/** The key's support after the latest event: the share of the notes in its span that belong to its scale. */
+/** The key's fit after the latest event: the share of the notes in its span that belong to its scale. */
 export function updatedKey(
   heard: Heard,
   hypothesis: KeyHypothesis,
 ): KeyHypothesis {
-  const support = fitOf(heard, hypothesis.key, hypothesis.start);
-  if (support === hypothesis.support) return hypothesis;
+  const fit = fitOf(heard, hypothesis.key, hypothesis.start);
+  if (fit === hypothesis.fit) return hypothesis;
   const struck = struckAt(heard, heard.eventIndex);
-  const isMet = support > hypothesis.support;
+  const isMet = fit > hypothesis.fit;
   return {
     ...hypothesis,
-    support,
+    fit,
     reasons: [
       {
         condition: keyConditions.scale,
@@ -116,7 +116,7 @@ function opened(
     start,
     end: undefined,
     status: "Open",
-    support: fitOf(heard, key, start),
+    fit: fitOf(heard, key, start),
     restsOn: reason.via === undefined ? [] : [reason.via],
     reasons: [reason],
     key,

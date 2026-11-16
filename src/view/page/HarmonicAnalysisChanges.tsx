@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import { actions } from "#state/app/appAction.ts";
 import type {
   Condition,
@@ -15,7 +16,7 @@ import {
 } from "#state/page/harmonicAnalysisDetails.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { TermText } from "#view/page/HarmonicAnalysisTerms.tsx";
-import { SupportMeter } from "#view/ui/SupportMeter.tsx";
+import { LikelihoodMeter } from "#view/ui/LikelihoodMeter.tsx";
 
 /** The revisions the current note made, each with the evidence for it. */
 export function HarmonicAnalysisChanges({ model }: { model: Model }) {
@@ -77,7 +78,9 @@ function ChangeItem({
           <h3>Following from this</h3>
           <ul>
             {group.followers.map((follower) => (
-              <li key={follower.change.hypothesis.id}>
+              <li
+                key={`${follower.change.hypothesis.id} ${follower.change.revision.kind}`}
+              >
                 <ChangeHead line={follower} chosenId={chosenId} />
               </li>
             ))}
@@ -88,7 +91,7 @@ function ChangeItem({
   );
 }
 
-/** One revision on a line: its kind, the hypothesis and where it lies, and its support before and after. Choosing it chooses the hypothesis. */
+/** One revision on a line: its kind, the hypothesis and where it lies, and how likely it was before and after. Choosing it chooses the hypothesis. */
 function ChangeHead({
   line,
   chosenId,
@@ -125,7 +128,7 @@ function ChangeHead({
           <span className="analysis-looks-back"> · looks back</span>
         )}
       </span>
-      <SupportMeter before={before} support={after} />
+      <LikelihoodMeter before={before} likelihood={after} />
     </button>
   );
 }
@@ -148,23 +151,30 @@ export function EvidenceList({ evidence }: { evidence: readonly Evidence[] }) {
   );
 }
 
+/** How a condition stands, in words and as a mark: met, not met, or not met yet where the music may still meet it. */
+const CONDITION_STANDINGS = {
+  Met: { words: "Met.", mark: "✓", className: "analysis-weight-up" },
+  NotMet: { words: "Not met.", mark: "✗", className: "analysis-weight-down" },
+  Pending: {
+    words: "Not yet.",
+    mark: "…",
+    className: "analysis-weight-pending",
+  },
+} as const;
+
 function ConditionItem({ each }: { each: Condition }) {
+  const standing =
+    CONDITION_STANDINGS[
+      each.isMet ? "Met" : each.isPending === true ? "Pending" : "NotMet"
+    ];
   return (
     <li>
       <span className="analysis-evidence-note">
-        <span className="analysis-rule">
-          {each.isMet ? "Met." : "Not met."}
-        </span>{" "}
+        <span className="analysis-rule">{standing.words}</span>{" "}
         <TermText text={each.condition} />
       </span>
-      <span
-        className={
-          each.isMet
-            ? "analysis-weight analysis-weight-up"
-            : "analysis-weight analysis-weight-down"
-        }
-      >
-        {each.isMet ? "✓" : "✗"}
+      <span className={clsx("analysis-weight", standing.className)}>
+        {standing.mark}
       </span>
     </li>
   );

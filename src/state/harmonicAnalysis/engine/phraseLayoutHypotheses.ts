@@ -169,7 +169,7 @@ function layoutOf(
             { from: first.onset, to: end },
             "A basic idea followed by a contrasting idea, then a more active passage to the cadence.",
           ),
-          support: 1,
+          fit: 1,
           reasons: [
             {
               condition: layoutConditions.contrasting,
@@ -227,7 +227,7 @@ function sentenceOf(
         whole,
         "A presentation of a basic idea and its repetition, then a continuation to the cadence.",
       ),
-      support: (similarity + (isActive ? 1 : 0)) / 2,
+      fit: (similarity + (isActive ? 1 : 0)) / 2,
       reasons: [
         { condition: layoutConditions.repeated, isMet: true, noteIds: [] },
         { condition: layoutConditions.active, isMet: isActive, noteIds: [] },
@@ -305,7 +305,7 @@ function overlapOf(
         },
         "The cadence's goal also begins the next phrase.",
       ),
-      support: similarity,
+      fit: similarity,
       reasons: [
         { condition: layoutConditions.overlap, isMet: true, noteIds: [] },
       ],
@@ -342,7 +342,7 @@ function layoutPart(
     start: eventAt(heard, span.from),
     end: isToEnd ? phrase.end : eventAt(heard, span.to),
     status: isToEnd ? phrase.status : "Ended",
-    support: 1,
+    fit: 1,
     restsOn: [phrase.id],
     reasons: [],
     cadenceIds: phrase.cadenceIds,

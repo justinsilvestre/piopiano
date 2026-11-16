@@ -261,7 +261,7 @@ function pairOf(
     start: first.start,
     end: second.end,
     status: second.status,
-    support: one === undefined ? 1 / 2 : 1,
+    fit: one === undefined ? 1 / 2 : 1,
     restsOn: [first.id, second.id, ...match.cadences.map((each) => each.id)],
     reasons: [
       { condition: phrasePairConditions.follows, isMet: true, noteIds: [] },
@@ -298,7 +298,7 @@ function partOf(
   };
 }
 
-type PeriodKind = Readonly<{ pattern: Pattern; support: number }>;
+type PeriodKind = Readonly<{ pattern: Pattern; fit: number }>;
 
 /**
  * Parallel where the second phrase begins as the first did, sequential where it begins with the first's opening transposed over other harmony,
@@ -315,13 +315,13 @@ function periodKindOf(
   ];
   const similarity = similarityOf(one, other);
   if (similarity < DIFFERENT_IDEA)
-    return { pattern: contrastingPeriod, support: 1 - similarity };
+    return { pattern: contrastingPeriod, fit: 1 - similarity };
   if (similarity < SAME_IDEA) return undefined;
   if (!isTransposed(one, other))
-    return { pattern: parallelPeriod, support: similarity };
+    return { pattern: parallelPeriod, fit: similarity };
   return hasSameHarmony(hypotheses, first.start, second.start)
     ? undefined
-    : { pattern: sequentialPeriod, support: similarity };
+    : { pattern: sequentialPeriod, fit: similarity };
 }
 
 /** Whether a chord heard at one event is heard at the other too. */
@@ -356,7 +356,7 @@ function kindOf(kind: PeriodKind, pair: PhraseHypothesis): PhraseHypothesis {
           : "differently"
     }.`,
     pattern: kind.pattern,
-    support: kind.support,
+    fit: kind.fit,
     restsOn: [pair.id],
     reasons: [
       {

@@ -2,6 +2,8 @@
  * How a hypothesis depends on the hypotheses it rests on, and what becomes of it when they fall.
  * A Roman numeral needs both its chord and its key. An embellishing tone needs at least one chord that it decorates,
  * a chord at least one reading of the bass that names its inversion, and a phrase at least one of the cadences heard at its goal. A key only names the chord that suggested it, and outlives that chord.
+ * A chord heard again over the same chord still sounding also needs at least one of the other chords that end where it begins,
+ * since without one it only repeats the chord already sounding.
  */
 
 import type { Dependence } from "#state/harmonicAnalysis/analysis.ts";
@@ -37,7 +39,7 @@ export const dependenceConditions = {
 /**
  * The live hypotheses that have lost what they rest on, unlikely where what they lost is unlikely and closed otherwise.
  * Only the hypotheses that changed and those resting on them are looked at, on the understanding that before they changed,
- * nothing live had lost its support. A hypothesis that falls this way can take others down with it, so the search follows it to them.
+ * nothing live had lost what it rests on. A hypothesis that falls this way can take others down with it, so the search follows it to them.
  */
 export function withoutSupport(
   hypotheses: Revision,
@@ -108,8 +110,11 @@ function statusAfterLoss(
   );
   const lost = supports.filter((each) => !isLive(each));
   const isLost =
-    supports.length > 0 &&
-    (dependence === "All" ? lost.length > 0 : lost.length === supports.length);
+    dependence === "All"
+      ? lost.length > 0
+      : [...new Set(supports.map((each) => each.kind))].some((kind) =>
+          supports.every((each) => each.kind !== kind || !isLive(each)),
+        );
   if (!isLost) return undefined;
   return lost.some((each) => each.status === "Unlikely")
     ? "Unlikely"
@@ -134,7 +139,8 @@ export function supportsOf(
   );
 }
 
-function supportsAmong(
+/** The hypotheses the given one rests on, as `supportsOf` gives them, looked up by id and among the chords given. */
+export function supportsAmong(
   get: (id: string) => Hypothesis | undefined,
   chordsOf: () => readonly Hypothesis[],
   hypothesis: Hypothesis,

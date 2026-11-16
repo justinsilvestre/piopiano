@@ -121,6 +121,7 @@ export function rankLayer(
           path: pathThrough(tables, each.id),
         }))
         .sort((first, second) => first.shortfall - second.shortfall),
+      margin: MARGINS[kind],
     },
   };
 }

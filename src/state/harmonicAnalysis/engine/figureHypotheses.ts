@@ -331,7 +331,7 @@ function figure(
     start: words.start ?? first.start,
     end: words.end ?? last.end,
     status: words.end === undefined ? statusAfter(last) : "Ended",
-    support: 1,
+    fit: 1,
     restsOn: parts.map((each) => each.id),
     reasons: [
       { condition: words.condition, isMet: true, noteIds: [], via: last.id },

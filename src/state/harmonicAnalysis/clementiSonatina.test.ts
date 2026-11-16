@@ -10,7 +10,7 @@ const revisions = analysis.events.flatMap((event, eventIndex) =>
 const firstRevisionOf = (id: string) =>
   revisions.find(({ revision }) => revision.hypothesisId === id);
 
-/** The hypotheses whose evidence adds up to a support outside the range from 0 to 1. */
+/** The hypotheses whose evidence adds up to a likelihood outside the range from 0 to 1. */
 function outOfRange(): string[] {
   const sums = new Map<string, number>();
   const found = new Set<string>();
@@ -110,15 +110,15 @@ describe("clementiSonatina", () => {
     ).toEqual([]);
   });
 
-  it("keeps every hypothesis's support between 0 and 1 without clamping", () => {
+  it("keeps every hypothesis's likelihood between 0 and 1 without clamping", () => {
     expect(outOfRange()).toEqual([]);
   });
 
-  it("ends with G major better supported than C major for the last measures", () => {
-    const support = (id: string) =>
+  it("ends with G major likelier than C major for the last measures", () => {
+    const likelihood = (id: string) =>
       beliefsAt(analysis, lastEvent).find(
         (belief) => belief.hypothesis.id === id,
-      )?.support ?? 0;
-    expect(support("key-G")).toBeGreaterThan(support("key-C-on"));
+      )?.likelihood ?? 0;
+    expect(likelihood("key-G")).toBeGreaterThan(likelihood("key-C-on"));
   });
 });
