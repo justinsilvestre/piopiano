@@ -75,6 +75,13 @@ describe("toAnalysis", () => {
     );
   });
 
+  it("names a reading of the bass as the bass, after its note", () => {
+    const labels = analysisOf("C5", "E5")
+      .hypotheses.filter((each) => each.pattern?.id === "bass")
+      .map((each) => each.label);
+    expect(labels).toContain("Bass: C");
+  });
+
   it("names the pattern each hypothesis is an instance of", () => {
     const hypothesis = analysisOf("C5", "E5").hypotheses.find(
       (each) => each.id === "chord:0:C",

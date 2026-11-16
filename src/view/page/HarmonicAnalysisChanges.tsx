@@ -6,7 +6,11 @@ import type {
   Weighed,
 } from "#state/harmonicAnalysis/analysis.ts";
 import * as Rule from "#state/harmonicAnalysis/rule.ts";
-import { kindName, layerName } from "#state/harmonicAnalysis/wording.ts";
+import {
+  kindName,
+  layerName,
+  readingName,
+} from "#state/harmonicAnalysis/wording.ts";
 import { analysisOf, type Model } from "#state/page/harmonicAnalysis.ts";
 import {
   type ChangeGroup,
@@ -155,7 +159,7 @@ function ChangeHead({
         <span className="analysis-change-layer">
           {layerName(hypothesis.layer)}
         </span>{" "}
-        <strong>{hypothesis.label}</strong>
+        <strong>{readingName(hypothesis)}</strong>
       </span>
       <span className="analysis-change-place">
         {line.place}

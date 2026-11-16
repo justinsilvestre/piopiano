@@ -1,5 +1,41 @@
 import { describe, expect, it } from "vitest";
-import { kindName, likelihoodWord } from "#state/harmonicAnalysis/wording.ts";
+import type { Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
+import { passingTone } from "#state/harmonicAnalysis/patterns/embellishment.ts";
+import {
+  kindName,
+  likelihoodWord,
+  readingName,
+} from "#state/harmonicAnalysis/wording.ts";
+
+const reading = (links: Partial<Hypothesis>): Hypothesis => ({
+  id: "",
+  layer: "Melody",
+  label: "",
+  claim: "",
+  ...links,
+});
+
+describe("readingName", () => {
+  it("spells out a note's role from the pattern the analysis names, with the abbreviation after it", () => {
+    expect(readingName(reading({ label: "P", pattern: passingTone }))).toBe(
+      "Passing tone (P)",
+    );
+  });
+
+  it("spells out a note's role from its abbreviation when the analysis names no pattern", () => {
+    expect(readingName(reading({ label: "N" }))).toBe("Neighbor tone (N)");
+  });
+
+  it("keeps a label of the notes row that it cannot spell out", () => {
+    expect(readingName(reading({ label: "2–3" }))).toBe("2–3");
+  });
+
+  it("names a reading of any other row by its label", () => {
+    expect(readingName(reading({ layer: "Harmony", label: "C/G" }))).toBe(
+      "C/G",
+    );
+  });
+});
 
 describe("likelihoodWord", () => {
   it("calls a live reading near the top of the scale likely", () => {

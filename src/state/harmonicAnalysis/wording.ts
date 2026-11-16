@@ -1,5 +1,6 @@
-/** The words the analysis screen uses for layers, kinds of revision, and how likely a reading is. */
+/** The words the analysis screen uses for layers, readings, kinds of revision, and how likely a reading is. */
 import type {
+  Hypothesis,
   Layer,
   RevisionKind,
   Standing,
@@ -23,6 +24,32 @@ export function layerName(layer: Layer): string {
       return "Phrases";
   }
 }
+
+/**
+ * A reading's name where there is room for words. A bar of the notes row is one note wide, so its label abbreviates the note's role;
+ * the name spells the role out and gives the abbreviation after it, as in "Passing tone (P)". Any other reading's name is its label.
+ */
+export function readingName(hypothesis: Hypothesis): string {
+  const { layer, label, pattern } = hypothesis;
+  const role =
+    layer === "Melody" ? (pattern?.name ?? NOTE_ROLES[label]) : label;
+  return role === undefined || role === label ? label : `${role} (${label})`;
+}
+
+/** What the abbreviations of the notes row stand for, for a reading whose analysis names no pattern. */
+const NOTE_ROLES: Readonly<Record<string, string>> = {
+  P: "Passing tone",
+  N: "Neighbor tone",
+  IN: "Incomplete neighbor tone",
+  App: "Appoggiatura",
+  ET: "Escape tone",
+  Ant: "Anticipation",
+  Sus: "Suspension",
+  Ret: "Retardation",
+  Ped: "Pedal point",
+  NG: "Neighbor group",
+  "Cad. ⁶₄": "Cadential six-four",
+};
 
 /** What a revision of the given kind did, as a word or two for a badge. */
 export function kindName(kind: RevisionKind): string {

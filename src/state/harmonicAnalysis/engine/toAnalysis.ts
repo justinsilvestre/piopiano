@@ -29,6 +29,7 @@ import { rivalIndexOf } from "#state/harmonicAnalysis/engine/rivalIndex.ts";
 import { revisionsOf } from "#state/harmonicAnalysis/engine/toRevisions.ts";
 import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
 import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
+import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 
 export type Passage = Readonly<{
   title: string;
@@ -165,7 +166,7 @@ function hypothesesOf(
       {
         id,
         layer: hypothesis.layer,
-        label: hypothesis.label,
+        label: labelOf(observations, hypothesis),
         claim: hypothesis.claim,
         pattern: hypothesis.pattern,
         ...(dependsOn.length > 0 ? { dependsOn } : {}),
@@ -176,6 +177,23 @@ function hypothesesOf(
       },
     ];
   });
+}
+
+/**
+ * The label of the hypothesis's bar. A reading of the bass is named as the bass and after its note, as "Bass: C",
+ * so that its bar reads like those of the melody and the inner voices.
+ */
+function labelOf(
+  observations: Observations,
+  hypothesis: EngineHypothesis,
+): string {
+  const note =
+    hypothesis.kind === "Bass"
+      ? observations.notes[hypothesis.noteId]
+      : undefined;
+  return note === undefined
+    ? hypothesis.label
+    : `Bass: ${nameOf(note.spelling)}`;
 }
 
 const LAYERS_RANKED = {
