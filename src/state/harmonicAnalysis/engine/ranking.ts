@@ -42,6 +42,9 @@ import { chordId } from "#state/harmonicAnalysis/patterns/chord.ts";
 /** How far behind the best path the best path through a hypothesis may fall before it becomes unlikely, in the units of `hypothesisCosts.ts`. */
 const MARGINS = { Bass: 2, Chord: 2, Key: 6, Phrase: 2 } as const;
 
+/** A shortfall this little past the margin is at the margin, since sums of fractions may differ in their last digits. */
+const TOLERANCE = 1e-9;
+
 export const unlikelyConditions = {
   Bass: "Another note suits the bass better here: one on a stronger beat, one lower, or one still sounding.",
   Chord:
@@ -85,7 +88,7 @@ export function rankLayer(
   );
   const shortfalls = shortfallsOf(tables);
   const isUnlikely = (each: Hypothesis) =>
-    (shortfalls.get(each.id) ?? 0) > MARGINS[kind] &&
+    (shortfalls.get(each.id) ?? 0) > MARGINS[kind] + TOLERANCE &&
     before.has(each.id) &&
     !isYoung(heard, each);
   const reason: Reason = {
@@ -101,7 +104,7 @@ export function rankLayer(
     const through =
       (tables.forward[event]?.[index] ?? Infinity) +
       (tables.backward[event]?.[index] ?? Infinity);
-    return through - least <= MARGINS[kind];
+    return through - least <= MARGINS[kind] + TOLERANCE;
   };
   return {
     isLikelyAt,

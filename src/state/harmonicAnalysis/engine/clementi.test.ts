@@ -242,6 +242,20 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
       ).toEqual(["chord:18:G"]);
     });
 
+    it("finds the phrase to the downbeat of measure 5 no likelier or less likely through measures 5 and 6, where no cadence is heard", () => {
+      const likelihoods = [27, 28, 29, 30, 31, 32, 33, 34].map((event) =>
+        snapshots[event]?.likelihoods.get("phrase:0:26"),
+      );
+      expect(new Set(likelihoods).size).toBe(1);
+    });
+
+    it("finds it no likelier or less likely through measure 8, after the last cadence", () => {
+      const likelihoods = [46, 47, 48, 49, 50, 51, 52].map((event) =>
+        snapshots[event]?.likelihoods.get("phrase:0:26"),
+      );
+      expect(new Set(likelihoods).size).toBe(1);
+    });
+
     it("hears the antecedent and consequent of the period on the best path, rather than one eight-measure phrase", () => {
       expect(
         snapshots.at(-1)?.rankings.Phrase?.best.map((each) => each.id),

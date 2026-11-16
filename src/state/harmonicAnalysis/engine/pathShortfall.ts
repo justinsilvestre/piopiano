@@ -23,6 +23,8 @@ export type Stage = Readonly<{
    * It is less than nothing where the hypothesis meets what that one leads a listener to expect. None means nothing, after any hypothesis.
    */
   linkCostAfter?: (previousId: string) => number;
+  /** What a path pays to pass from the hypothesis to no hypothesis at all, rather than straight on to another. None means nothing. */
+  gapCostAfter?: number;
 }>;
 
 /** What a path pays on top of the entry cost to take the stage up straight after the other one, or after none. */
@@ -122,7 +124,10 @@ function forwardCosts(
             fromGap,
             ...leaving.map(
               ({ stage, cost }) =>
-                cost + (next === undefined ? 0 : linkCostOf(next, stage)),
+                cost +
+                (next === undefined
+                  ? (stage.gapCostAfter ?? 0)
+                  : linkCostOf(next, stage)),
             ),
           );
     const row = stages.map((stage, index) => {
@@ -168,7 +173,7 @@ function backwardCosts(
     /** The least the rest of a path costs after leaving the stage, or the gap, at the event. */
     const switchedFrom = (previous: Stage | undefined) =>
       Math.min(
-        toGap,
+        toGap + (previous?.gapCostAfter ?? 0),
         ...starting.map(
           ({ stage, cost }) => cost + linkCostOf(stage, previous),
         ),

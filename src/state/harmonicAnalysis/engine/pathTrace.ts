@@ -77,7 +77,9 @@ function previousState(
       isLeftAt(each, event) &&
       isSame(
         (before[index] ?? Infinity) +
-          (stage === undefined ? 0 : linkCostOf(stage, each)),
+          (stage === undefined
+            ? (each.gapCostAfter ?? 0)
+            : linkCostOf(stage, each)),
         target,
       ),
   );

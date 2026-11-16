@@ -87,6 +87,18 @@ describe("pathShortfalls", () => {
     expect(shortfalls.get("long")).toBe(1);
   });
 
+  it("charges a path what passing from a hypothesis to no hypothesis at all costs", () => {
+    const shortfalls = pathShortfalls(
+      [
+        stage("whole", 0, undefined, { 2: 2 }),
+        { ...stage("ended", 0, 2), gapCostAfter: 3 },
+      ],
+      3,
+      () => 1,
+    );
+    expect(shortfalls.get("ended")).toBe(3);
+  });
+
   it("charges a path for the events it gives no hypothesis", () => {
     const shortfalls = pathShortfalls(
       [stage("late", 1, undefined)],
