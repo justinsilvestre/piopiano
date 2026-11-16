@@ -3,6 +3,7 @@ import type { Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
 import { passingTone } from "#state/harmonicAnalysis/patterns/embellishment.ts";
 import {
   kindName,
+  likelihoodChangeText,
   likelihoodWord,
   readingName,
 } from "#state/harmonicAnalysis/wording.ts";
@@ -78,5 +79,29 @@ describe("kindName", () => {
 
   it("says that a reading fits worse where the notes meet less of its pattern", () => {
     expect(kindName("FitLoss")).toBe("Fits worse");
+  });
+});
+
+describe("likelihoodChangeText", () => {
+  it("says how likely a reading is, out of 100", () => {
+    expect(likelihoodChangeText(0.5)).toBe("Likelihood 50 out of 100");
+  });
+
+  it("says how far a reading rose with the note", () => {
+    expect(likelihoodChangeText(1, 0.92)).toBe(
+      "Likelihood 100 out of 100, up from 92 before this note",
+    );
+  });
+
+  it("says how far a reading fell with the note", () => {
+    expect(likelihoodChangeText(0.21, 0.29)).toBe(
+      "Likelihood 21 out of 100, down from 29 before this note",
+    );
+  });
+
+  it("says a reading stayed as likely when the change rounds away", () => {
+    expect(likelihoodChangeText(0.501, 0.499)).toBe(
+      "Likelihood 50 out of 100, unchanged by this note",
+    );
   });
 });

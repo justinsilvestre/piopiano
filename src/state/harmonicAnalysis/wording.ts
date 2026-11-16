@@ -93,3 +93,36 @@ const RANK_WORDS = {
   Behind: "Less likely",
   FarBehind: "Far less likely",
 } satisfies Record<Rank, string>;
+
+/** Whether a note made a reading likelier, less likely, or left it as likely as it was, to the nearest hundredth. */
+export type LikelihoodTrend = "Rose" | "Fell" | "Stayed";
+
+export function likelihoodTrend(
+  likelihood: number,
+  before: number,
+): LikelihoodTrend {
+  const change = outOf100(likelihood) - outOf100(before);
+  if (change > 0) return "Rose";
+  return change < 0 ? "Fell" : "Stayed";
+}
+
+/** How likely a reading is, out of 100, and, given how likely it was before the current note, how the note changed that. */
+export function likelihoodChangeText(
+  likelihood: number,
+  before?: number,
+): string {
+  const now = outOf100(likelihood);
+  if (before === undefined) return `Likelihood ${now} out of 100`;
+  switch (likelihoodTrend(likelihood, before)) {
+    case "Rose":
+      return `Likelihood ${now} out of 100, up from ${outOf100(before)} before this note`;
+    case "Fell":
+      return `Likelihood ${now} out of 100, down from ${outOf100(before)} before this note`;
+    case "Stayed":
+      return `Likelihood ${now} out of 100, unchanged by this note`;
+  }
+}
+
+function outOf100(likelihood: number): number {
+  return Math.round(likelihood * 100);
+}
