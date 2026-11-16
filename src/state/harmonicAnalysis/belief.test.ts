@@ -5,9 +5,11 @@ import type {
   Revision,
 } from "#state/harmonicAnalysis/analysis.ts";
 import {
+  type Belief,
   beliefIn,
   beliefsAt,
   changesAt,
+  compareByLikelihood,
   historyOf,
   liveBeliefsAt,
   spanUntil,
@@ -286,5 +288,29 @@ describe("in an analysis that works out likelihoods at each event", () => {
     expect(
       changesAt(worked, 1).map(({ before, after }) => [before, after]),
     ).toEqual([[1, 0.5]]);
+  });
+});
+
+describe("compareByLikelihood", () => {
+  const belief = (likelihood: number, shortfall?: number): Belief => ({
+    hypothesis: { id: "", layer: "Key", label: "", claim: "" },
+    span: { start: 0, end: undefined },
+    standing: "Live",
+    likelihood,
+    shortfall,
+    fit: undefined,
+    emergedAt: 0,
+  });
+
+  it("puts the ranked hypothesis that falls less far behind first, though both are as likely", () => {
+    expect(compareByLikelihood(belief(1, 0), belief(1, 1))).toBeLessThan(0);
+  });
+
+  it("puts a ranked hypothesis before an unranked one that is as likely", () => {
+    expect(compareByLikelihood(belief(0.2, 5), belief(0.2))).toBeLessThan(0);
+  });
+
+  it("puts the likelier of a ranked and an unranked hypothesis first", () => {
+    expect(compareByLikelihood(belief(1), belief(0.2, 5))).toBeLessThan(0);
   });
 });

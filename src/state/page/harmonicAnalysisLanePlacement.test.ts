@@ -53,7 +53,13 @@ function rowsOf(
       fit: undefined,
       emergedAt: 0,
     };
-    return [{ belief, isDerived: false }];
+    return [
+      {
+        belief,
+        isDerived: (hypothesis.dependsOn ?? []).length > 0,
+        isTaken: !hypothesis.id.startsWith("rival"),
+      },
+    ];
   });
   return Object.fromEntries(
     placedInLane(analysis, 3, shown).map((bar) => [
@@ -121,5 +127,33 @@ describe("placedInLane, in the cadences lane", () => {
   it("puts a cadence in the row of one that falls well before it", () => {
     const rows = rowsOf(passage, { early: [0, 0.25], late: [0.75, 1] });
     expect(rows.late).toBe(0);
+  });
+});
+
+describe("placedInLane, in a lane with rivals of the way of hearing followed", () => {
+  const key = (id: string, dependsOn: readonly string[] = []): Hypothesis => ({
+    id,
+    layer: "Key",
+    label: id,
+    claim: "",
+    dependsOn,
+  });
+  const passage = analysisOf(
+    key("rivalKey"),
+    key("home"),
+    key("change", ["home"]),
+  );
+  const rows = rowsOf(passage, {
+    rivalKey: [0, 1],
+    home: [0, 1],
+    change: [0, 1],
+  });
+
+  it("puts a reading that rests on another of the way of hearing followed directly beneath it", () => {
+    expect([rows.home, rows.change]).toEqual([0, 1]);
+  });
+
+  it("puts a rival beneath the readings of the way of hearing followed", () => {
+    expect(rows.rivalKey).toBe(2);
   });
 });

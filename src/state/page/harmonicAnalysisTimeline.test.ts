@@ -207,6 +207,10 @@ describe("labelFor", () => {
 });
 
 describe("labelWidthOf", () => {
+  it("allows less room for slim characters than for as many wide ones", () => {
+    expect(labelWidthOf("G: viiø⁷")).toBeLessThan(labelWidthOf("Bass: F♯"));
+  });
+
   it("allows more room for a longer label", () => {
     expect(labelWidthOf("Half cadence in C major")).toBeGreaterThan(
       labelWidthOf("Half cadence"),

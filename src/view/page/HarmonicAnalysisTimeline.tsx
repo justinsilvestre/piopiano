@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { type CSSProperties, memo, useMemo } from "react";
+import { type CSSProperties, memo, useEffect, useMemo, useRef } from "react";
 import { z } from "zod";
 import { parse } from "#core/schema.ts";
 import { actions } from "#state/app/appAction.ts";
@@ -63,6 +63,8 @@ const LANE_PADDING = 2;
 const SCORE_TRIM_PER_ZOOM = 0.3;
 /** A bar narrower than this has no room for the mark of what changed beside its label. */
 const NARROW_BELOW = 64;
+/** A bar narrower than this, such as a one-beat chord when the whole passage is shown, has no room for padding either. */
+const TIGHT_BELOW = 34;
 
 /**
  * The score on a single line, with the events and the lanes of hypotheses beneath it, each bar under the music it is about.
@@ -89,8 +91,10 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
     () => expectedShown(model),
     [source, eventIndex, heardAs],
   );
+  const box = useRefittedPassage(model.passageZoom !== undefined);
   return (
     <section
+      ref={box}
       className="analysis-timeline"
       aria-label="Score and analysis"
       data-score-scroller
@@ -181,6 +185,28 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
       </div>
     </section>
   );
+}
+
+/**
+ * A reference for the box the score scrolls in. While the whole passage is shown, the passage is fitted again
+ * whenever the box changes width, as it does when the window is resized.
+ */
+function useRefittedPassage(isFitted: boolean) {
+  const dispatch = useAppDispatch();
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const element = box.current;
+    if (!isFitted || element === null || !("ResizeObserver" in window)) return;
+    let width = element.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (element.clientWidth === width) return;
+      width = element.clientWidth;
+      dispatch(actions.harmonicAnalysisWholePassageSet(true, width));
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [isFitted, dispatch]);
+  return box;
 }
 
 const placementSchema = z.object({
@@ -380,6 +406,7 @@ const BarButton = memo(function BarButton({
         standing !== "Live" && "set-aside",
         isOngoing && "ongoing",
         width < NARROW_BELOW && "narrow",
+        width < TIGHT_BELOW && "tight",
         width < NARROW_BELOW && room > width && "spills",
         hypothesis.layer === "Cadence" &&
           right >= labelWidthOf(hypothesis.label) &&

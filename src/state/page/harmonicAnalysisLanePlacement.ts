@@ -35,8 +35,9 @@ export type Placed = Readonly<{
 
 /**
  * The bars of one lane at an event, each in the highest row where it overlaps none above it. Voices come in their order on the score, the melody first.
- * Within a voice, and in the other lanes, the readings that stand on their own come before those that rest on a reading of the same lane,
- * so that a phrase lies above its parts and a numeral above the progression it belongs to. Each kind comes from the likeliest down.
+ * Within a voice, and in the other lanes, the readings of the way of hearing followed come before their rivals. Of each, the readings that stand
+ * on their own come before those that rest on a reading of the same lane, so that a phrase lies above its parts, and a key above the change of key
+ * that explains it. Each kind comes from the likeliest down.
  */
 export function placedInLane(
   analysis: Analysis,
@@ -45,7 +46,9 @@ export function placedInLane(
 ): readonly Placed[] {
   const until = heardUntil(analysis, eventIndex);
   const orderOf = (each: Shown) =>
-    voiceOrderOf(each.belief) * 2 + (each.isDerived ? 1 : 0);
+    voiceOrderOf(each.belief) * 4 +
+    (each.isTaken ? 0 : 2) +
+    (each.isDerived ? 1 : 0);
   const ranked = [...shown]
     .sort(
       (a, b) =>
