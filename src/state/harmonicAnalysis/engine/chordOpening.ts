@@ -9,7 +9,7 @@
  * which does not stand in for a root-position triad (Kostka, p. 133). A seventh chord heard without its third opens on the same terms.
  * Where the third then heard is the other one, the triad with that third is heard from where the first began.
  * Any other chord opens only from notes that are not all notes of one major or minor triad, which would point to that triad instead,
- * A seventh chord needs three members, its seventh among them; a ninth chord four, with its seventh and ninth;
+ * A seventh chord needs three members, its seventh among them and sounding within its span; a ninth chord four, with its seventh and ninth;
  * and an augmented sixth chord three, with its bass and the augmented sixth above it.
  * The span reaches back to the earliest of those notes that no chord has as a member, as far as the notes since then let the chord hold.
  * A note of a chord whose members have all sounded is accounted for, so no later chord reaches back to it.
@@ -96,8 +96,17 @@ export function openedChords(
     ...chords,
     ...[...found.values()].map((each) => each.hypothesis),
   ];
+  // A chord that opens over a longer span says all that the same chord opening later within it would.
+  const isOpenedEarlier = (hypothesis: ChordHypothesis) =>
+    [...found.values()].some(
+      ({ hypothesis: other }) =>
+        other.start < hypothesis.start &&
+        other.bassMember === hypothesis.bassMember &&
+        chordId(other.chord) === chordId(hypothesis.chord),
+    );
   return [...found.values()].filter(
     ({ hypothesis }) =>
+      !isOpenedEarlier(hypothesis) &&
       !others.some(
         (other) =>
           repeatsPartOf(heard, hypothesis, other) ||
@@ -292,8 +301,32 @@ function chordsFrom(
         .filter((note) => !isClaimed(note))
         .map((note) => note.eventIndex),
     );
+    if (!hasSeventhWithin(heard, chord, notes, start)) return [];
     return heldFrom(heard, { chord, notes, isThirdless }, start, basses);
   });
+}
+
+/**
+ * Whether a chord with a seventh has it sounding within its span from the given event, rather than only in the note before in a line.
+ * A seventh is a dissonance of its own chord, which resolves as the chord gives way (Kostka, Payne & Almén, p. 237),
+ * so a note that has already moved on by then is no seventh of the chord that follows.
+ */
+function hasSeventhWithin(
+  heard: Heard,
+  chord: Chord,
+  notes: readonly ObservedNote[],
+  start: number,
+): boolean {
+  const seventh = pitchClassesOf(chord)[3];
+  const family = familyOf(chord);
+  if (seventh === undefined || (family !== "Seventh" && family !== "Ninth"))
+    return true;
+  const onset = heard.events[start]?.onset ?? heard.time;
+  return notes.some(
+    (note) =>
+      note.pitchClass === seventh &&
+      (note.eventIndex >= start || note.end > onset),
+  );
 }
 
 /** Whether the notes leave out the third of a triad or seventh chord, so that they do not tell its quality. */

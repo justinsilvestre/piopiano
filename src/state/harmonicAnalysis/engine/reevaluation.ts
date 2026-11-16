@@ -26,6 +26,7 @@ import {
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { confirmationBy } from "#state/harmonicAnalysis/engine/keyConfirmation.ts";
 import { isOutranked } from "#state/harmonicAnalysis/engine/ranking.ts";
+import { reevaluationConditions } from "#state/harmonicAnalysis/engine/reevaluationConditions.ts";
 import { dominantExpectationsOf } from "#state/harmonicAnalysis/engine/resolutionCosts.ts";
 import {
   type Heard,
@@ -36,17 +37,6 @@ import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import { phrase } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { memberIndexOf } from "#state/harmonicAnalysis/patterns/chord.ts";
 import { isInScale } from "#state/harmonicAnalysis/patterns/key.ts";
-
-export const reevaluationConditions = {
-  chordResolution:
-    "A note of its span that waits to resolve, an embellishing tone or a chordal seventh, is followed in its line.",
-  keyAccidental:
-    "A note outside the key heard until now belongs to its scale, as an accidental that sets the key apart.",
-  dominantResolution:
-    "The root of the chord it leads to as a dominant is struck as it ends.",
-  phrasePairing:
-    "A later phrase is heard to its cadence, which decides whether the two make a period.",
-} as const;
 
 const SEVENTH = 3;
 

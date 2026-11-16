@@ -27,7 +27,7 @@ import {
   pitchClassOf,
 } from "#state/harmonicAnalysis/observations/pitch.ts";
 import { deceptiveProgression } from "#state/harmonicAnalysis/patterns/cadence.ts";
-import { symbolOf } from "#state/harmonicAnalysis/patterns/chord.ts";
+import { familyOf, symbolOf } from "#state/harmonicAnalysis/patterns/chord.ts";
 import { dominantWithSubstitutedSixth } from "#state/harmonicAnalysis/patterns/dominantWithSubstitutedSixth.ts";
 import { keyId, keyName } from "#state/harmonicAnalysis/patterns/key.ts";
 import {
@@ -132,7 +132,7 @@ function numeralSuccessions(
     if (first.end === undefined || !near.has(first.id)) return [];
     const next = startingAt.get(`${keyId(first.key)}@${first.end}`) ?? [];
     return next.flatMap((second) => [
-      ...(isDeceptive(first, second) && isHeld(first, second)
+      ...(isDeceptive(hypotheses, first, second) && isHeld(first, second)
         ? [deceptive(first, second)]
         : []),
       ...(isSubstitutedSixth(hypotheses, first, second)
@@ -142,9 +142,24 @@ function numeralSuccessions(
   });
 }
 
-function isDeceptive(first: NumeralHypothesis, second: NumeralHypothesis) {
+/**
+ * Whether a dominant is followed by a chord that is neither the tonic nor another dominant.
+ * A triad in second inversion is no dominant arrival: a six-four chord does not stand in for a chord in root position or first inversion
+ * (Kostka, Payne & Almén, p. 133).
+ */
+function isDeceptive(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  first: NumeralHypothesis,
+  second: NumeralHypothesis,
+) {
+  const chord = hypotheses.get(first.chordId);
+  const isSixFour =
+    chord?.kind === "Chord" &&
+    chord.bassMember === 2 &&
+    familyOf(chord.chord) === "Triad";
   return (
     isDominantOfKey(first.numeral) &&
+    !isSixFour &&
     !isTonic(second.numeral) &&
     second.harmonicFunction !== "Dominant"
   );

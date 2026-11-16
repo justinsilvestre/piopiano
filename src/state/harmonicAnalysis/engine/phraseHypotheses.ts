@@ -31,6 +31,7 @@ import {
   measuresBetween,
 } from "#state/harmonicAnalysis/engine/phraseLength.ts";
 import { changedVersions } from "#state/harmonicAnalysis/engine/rebuilding.ts";
+import { reevaluationConditions } from "#state/harmonicAnalysis/engine/reevaluationConditions.ts";
 import {
   type Changes,
   ofKinds,
@@ -100,9 +101,8 @@ export function derivedPhrases(
         continue;
       const hypothesis = phraseOf(heard, start, ending, cadences);
       found.set(hypothesis.id, hypothesis);
-      // The next phrase begins where one that is not unlikely ends.
-      const isUnlikely = hypotheses.get(hypothesis.id)?.status === "Unlikely";
-      if (hypothesis.end !== undefined && !isUnlikely)
+      // The next phrase begins where one that is not unlikely, nor only being weighed again, ends.
+      if (hypothesis.end !== undefined && !isInDoubt(hypotheses, hypothesis))
         starts.add(hypothesis.end);
     }
   }
@@ -314,6 +314,20 @@ function phraseUnderWay(
     // A phrase under way has no goal yet; its start stands in for one.
     goal: start,
   };
+}
+
+/** Whether the phrase as held so far is unlikely, or was unlikely and has only been brought back to be weighed again. */
+function isInDoubt(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  found: PhraseHypothesis,
+): boolean {
+  const known = hypotheses.get(found.id);
+  return (
+    known?.status === "Unlikely" ||
+    known?.reasons.some(
+      (each) => each.condition === reevaluationConditions.phrasePairing,
+    ) === true
+  );
 }
 
 /** Whether a phrase on the best path at the event before has ended with no phrase under way heard from its end yet. */

@@ -3,7 +3,8 @@
  * and an evaded cadence where that tonic has its third in the bass after V in root position. A half cadence opens wherever V is heard,
  * and a Phrygian one where iv⁶ comes before it in minor. Plagal and deceptive cadences open where I follows IV, and vi follows V, both in root position.
  * A progression is a cadence only as the goal of a longer passage, usually at least a few measures (Kostka, Payne & Almén, p. 147),
- * so none opens before the passage is as long as the shortest phrase the analysis assumes. Nor does one open on a six-four chord,
+ * so none opens before the passage is as long as the shortest phrase the analysis assumes, or in a key first heard at its goal.
+ * Nor does one open on a six-four chord,
  * which does not stand in for a chord in root position or first inversion (p. 133): a cadential six-four belongs to the dominant it delays (p. 135).
  * Each lasts as long as its goal chord, and closes when the numerals it rests on no longer allow it.
  * Whether a cadence is the goal of a phrase is the phrases' to say (see `cadenceStanding.ts`), and one set aside for want of a phrase stays so here.
@@ -115,6 +116,9 @@ export function derivedCadences(
     )
       continue;
     if (!isLongEnoughForPhrase(heard, 0, goalChord.start)) continue;
+    // A cadence is the goal of a passage in its key, so the key is heard before the goal arrives.
+    if ((hypotheses.get(goal.restsOn[1] ?? "")?.start ?? 0) >= goalChord.start)
+      continue;
     const before = endingAt.get(placeOf(goal.key, goalChord.start)) ?? [];
     const bassOf = (approach: NumeralHypothesis) =>
       chordOf(approach).bassMember;
