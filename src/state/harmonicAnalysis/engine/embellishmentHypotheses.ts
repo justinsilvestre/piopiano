@@ -1,7 +1,9 @@
 /**
- * Embellishing tones. A note opens in every role its approach allows once some chord tolerates it as a possible decoration,
- * and a note held over from a chord into the next one, outside it, opens as a suspension, a retardation, and a pedal point.
- * The next note in its line settles which role it has, or that it has none.
+ * Embellishing tones. Once some chord tolerates a note as a possible decoration, the note opens in the roles a listener expects from its approach:
+ * a note reached by step as a passing tone and a neighbor tone, since most embellishing tones are left by step (Kostka, Payne & Almén, p. 205).
+ * A note held over from a chord into the next one, outside it, opens as a suspension, a retardation, and a pedal point.
+ * The next note in its line settles which role it has, or that it has none, and opens the role it shows if that was not expected,
+ * as when a note reached by step is left by leap or struck again.
  */
 
 import {
@@ -37,6 +39,7 @@ import {
   patternOfRole,
   type Role,
   roleInLine,
+  rolesExpected,
 } from "#state/harmonicAnalysis/patterns/embellishment.ts";
 
 /** A note a chord tolerates, and the chord. */
@@ -57,7 +60,7 @@ export function openedEmbellishments(
     const note = noteOf(heard, noteId);
     const before = note === undefined ? undefined : previousInLine(heard, note);
     if (note === undefined || before === undefined) return [];
-    const roles = new Set(each.flatMap((one) => rolesOf(one.pending)));
+    const roles = new Set(each.flatMap((one) => expectedRolesOf(one.pending)));
     const restsOn = each.map((one) => one.chordId);
     return [...roles]
       .map((role) =>
@@ -66,6 +69,52 @@ export function openedEmbellishments(
       .filter((hypothesis) => !hypotheses.has(hypothesis.id))
       .map((hypothesis) => settled(heard, hypothesis));
   });
+}
+
+/** The roles the pending note can still take that a listener expects from its approach. */
+function expectedRolesOf(pending: Pending): readonly Role[] {
+  const expected = rolesExpected(pending.approach, pending.isAtChordStart);
+  return rolesOf(pending).filter((role) => expected.includes(role));
+}
+
+/** A note a chord tolerated, the role in which the next note of its line left it, and the chord. */
+export type Resolution = Readonly<{
+  pending: Pending;
+  role: Role;
+  chordId: string;
+}>;
+
+/**
+ * The embellishing tones that the notes after them have just shown and that no hypothesis holds yet, each opened as confirmed.
+ * An embellishing tone already held gains the chords that it is now known to decorate as well.
+ */
+export function resolvedEmbellishments(
+  heard: Heard,
+  resolutions: readonly Resolution[],
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+): readonly EmbellishmentHypothesis[] {
+  const found = new Map<string, EmbellishmentHypothesis>();
+  for (const { pending, role, chordId } of resolutions) {
+    const note = noteOf(heard, pending.noteId);
+    const before = note === undefined ? undefined : previousInLine(heard, note);
+    if (note === undefined || before === undefined) continue;
+    const id = `melody:${note.id}:${role}`;
+    const known = found.get(id) ?? hypotheses.get(id);
+    if (known?.kind === "Embellishment") {
+      if (!known.restsOn.includes(chordId))
+        found.set(id, { ...known, restsOn: [...known.restsOn, chordId] });
+      continue;
+    }
+    const start = note.eventIndex;
+    found.set(
+      id,
+      settled(
+        heard,
+        opened(heard, note, { role, before, start, restsOn: [chordId] }),
+      ),
+    );
+  }
+  return [...found.values()];
 }
 
 /**
@@ -188,7 +237,13 @@ export function settled(
       : undefined;
   return {
     ...hypothesis,
-    ...(kind === undefined ? {} : kind),
+    ...(kind === undefined
+      ? {}
+      : {
+          pattern: kind.pattern,
+          label: kind.label,
+          claim: hypothesis.claim.replace(NAMES.IncompleteNeighbor, kind.name),
+        }),
     end: after.eventIndex,
     status: isConfirmed ? "Ended" : "Closed",
     fit: isConfirmed ? 1 : hypothesis.fit,
@@ -210,12 +265,16 @@ function incompleteNeighborKindOf(
   beforeMidi: number,
   midi: number,
   afterMidi: number,
-): Pick<EmbellishmentHypothesis, "pattern" | "label"> | undefined {
+):
+  | (Pick<EmbellishmentHypothesis, "pattern" | "label"> &
+      Readonly<{ name: string }>)
+  | undefined {
   const isLeap = (from: number, to: number) => Math.abs(to - from) > 2;
   const isTurned = Math.sign(afterMidi - midi) !== Math.sign(midi - beforeMidi);
-  if (isLeap(beforeMidi, midi)) return { pattern: appoggiatura, label: "App" };
+  if (isLeap(beforeMidi, midi))
+    return { pattern: appoggiatura, label: "App", name: "an appoggiatura" };
   return isLeap(midi, afterMidi) && isTurned
-    ? { pattern: escapeTone, label: "ET" }
+    ? { pattern: escapeTone, label: "ET", name: "an escape tone" }
     : undefined;
 }
 

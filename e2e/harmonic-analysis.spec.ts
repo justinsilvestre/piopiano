@@ -35,6 +35,15 @@ test("a note that changes nothing says so", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("the changes to less likely readings come after the main ones, under their own heading", async ({
+  page,
+}) => {
+  await openAnalysis(page);
+  await expect(
+    page.locator(".analysis-changes-others ~ .analysis-change-list"),
+  ).toContainText("A minor");
+});
+
 test("choosing a reading shows the readings it competes with", async ({
   page,
 }) => {
@@ -117,4 +126,50 @@ test("choosing a row's name explains what the row shows", async ({ page }) => {
   await expect(
     page.getByRole("dialog", { name: "Roman numeral" }),
   ).toContainText("A name for a chord by its place in the key");
+});
+
+test("the score stays in place as the cursor moves", async ({ page }) => {
+  await openAnalysis(page);
+  const score = page.locator(".analysis-score");
+  const topAtFirst = (await score.boundingBox())?.y;
+  await page.getByRole("button", { name: "End", exact: true }).click();
+  await expect(page.getByText("Note 53 of 53")).toBeVisible();
+  expect((await score.boundingBox())?.y).toBe(topAtFirst);
+});
+
+test("choosing a reading's bar shows a closer look in view", async ({
+  page,
+}) => {
+  await openAnalysis(page);
+  await page.getByRole("button", { name: "End", exact: true }).click();
+  await page
+    .getByRole("button", { name: /^Key: G major\. The music changes key/ })
+    .click();
+  await expect(
+    page.locator(".analysis-details", { hasText: "Competes with" }),
+  ).toBeInViewport();
+});
+
+test("showing the whole passage fits the score in its box", async ({
+  page,
+}) => {
+  await openAnalysis(page);
+  await page.getByLabel("Show the whole passage").check();
+  await expect
+    .poll(() =>
+      page
+        .locator(".analysis-timeline")
+        .evaluate((box) => box.scrollWidth <= box.clientWidth),
+    )
+    .toBe(true);
+});
+
+test("a cadence's name is shown whole in its bar", async ({ page }) => {
+  await openAnalysis(page);
+  await page.getByRole("button", { name: "End", exact: true }).click();
+  const fitsItsBar = await page
+    .getByRole("button", { name: /^Cadences: Perfect authentic cadence/ })
+    .locator(".analysis-bar-label")
+    .evaluate((label) => label.scrollWidth <= label.clientWidth);
+  expect(fitsItsBar).toBe(true);
 });

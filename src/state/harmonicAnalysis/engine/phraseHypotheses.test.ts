@@ -162,11 +162,12 @@ describe("phrase layouts heard by the engine", () => {
       ...chords(I, ii6, V, I),
       block(2, 1, "A2", "E4", "A4", "E5"),
       block(3, 1, "D3", "F4", "A4", "A5"),
-      ...[IV, ii6, IV, ii6].map(([bass = "C3", ...upper], index) =>
-        block(4 + index / 4, 0.25, bass, ...upper),
+      ...[IV, ii6, IV, ii6, IV, ii6, IV, ii6, IV, ii6].map(
+        ([bass = "C3", ...upper], index) =>
+          block(4 + index / 4, 0.25, bass, ...upper),
       ),
-      block(5, 0.5, "G2", "F4", "G4", "B4"),
-      block(5.5, 0.5, "C3", "E4", "G4", "C5"),
+      block(6.5, 0.5, "G2", "F4", "G4", "B4"),
+      block(7, 0.5, "C3", "E4", "G4", "C5"),
     ];
     expect(labelsOf(events, "Phrase")).toContain("Sentence-like phrase");
   });
@@ -188,8 +189,14 @@ describe("phrases weighed by the engine", () => {
       (each) => each.condition === phraseConditions.noReturnInside,
     )?.isMet;
 
-  it("finds that a phrase over a whole parallel period begins again, after the antecedent's cadence, as it began", () => {
-    expect(isMetAtGoal("phrase:0:14")).toBe(false);
+  it("finds a phrase over a whole parallel period unlikely as soon as its cadence is heard, since it begins again as it began after the antecedent's cadence", () => {
+    expect(
+      hypothesisAt(
+        snapshotsOf(chords(...antecedent, ...consequent)),
+        14,
+        "phrase:0:14",
+      )?.status,
+    ).toBe("Unlikely");
   });
 
   it("finds that the period's consequent does not begin again inside", () => {

@@ -51,7 +51,7 @@ export const entries: readonly Entry[] = [
     term: "ChordTone",
     name: "Chord tone",
     explanation:
-      "A note that belongs to the chord of the moment. The notes that do not belong decorate the chord tones, as a passing tone (P) or a neighbor tone (N) does.",
+      "A note that belongs to the chord of the moment. The notes that do not belong decorate the chord tones, and the bars under the score name each by its kind: P for a passing tone, N for a neighbor tone, IN for an incomplete neighbor tone, App for an appoggiatura, ET for an escape tone, Ant for an anticipation, Sus for a suspension, Ret for a retardation, and Ped for a pedal point. NG marks a neighbor group: the notes just above and just below a chord tone, one after the other.",
     phrases: ["chord tone", "chord tones"],
   },
   {

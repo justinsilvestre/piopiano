@@ -18,6 +18,18 @@ export function chords(
   }));
 }
 
+/**
+ * The chords in half notes, the first repeated so that the last begins the fourth measure,
+ * where a phrase of typical length reaches its goal.
+ */
+export function chordsToMeasureFour(
+  ...voicings: readonly (readonly string[])[]
+): readonly TestEvent[] {
+  const [first = []] = voicings;
+  const repeats = Math.max(0, 7 - voicings.length);
+  return chords(...Array.from({ length: repeats }, () => first), ...voicings);
+}
+
 /** The labels of the hypotheses of the given kind the engine has not ruled out once the whole passage is heard. */
 export function labelsOf(
   events: readonly TestEvent[],

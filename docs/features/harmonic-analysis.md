@@ -11,9 +11,11 @@ A user,
 - when they open the analysis,
   - [x] sees the passage's notation on a single line, with the cursor on its first note.
   - [x] sees the music after the cursor dimmed, since it has not been heard yet.
-  - [x] sees where the cursor is, as a measure and beat, with a plain description of what is heard there.
+  - [x] sees where the cursor is, as a measure and beat, with a plain description of what is heard there: which notes begin, and how each hand moves to them.
+  - [x] sees the list of what the note changed, and the closer look at one reading, beside the score and its rows.
 - when they choose Next or Previous, or press the right or left arrow key,
   - [x] moves the cursor one note forward or back.
+  - [x] sees the score stay in the same place on the screen.
 - when they choose Start or End,
   - [x] moves the cursor to the first or the last note.
 - when they choose the dot under a note,
@@ -26,6 +28,8 @@ A user,
   - [x] moves the cursor without a sound.
 - when the passage is wider than the screen,
   - [x] sees it scroll sideways to keep the cursor in view.
+- when they turn on Show the whole passage,
+  - [x] sees the score shrink until the whole passage fits across its box, with every row under it.
 - when they open the analysis of a piece from their library,
   - [ ] sees an analysis the app worked out from the piece's notes.
 
@@ -40,12 +44,16 @@ A user,
   - [x] sees chords only over the bass of the highlighted way of hearing the passage, or of the most likely one when every reading is shown.
   - [x] sees each note heard so far colored by its voice, the melody, an inner voice, or the bass, as the highlighted way of hearing the passage hears it, or the most likely one when every reading is shown.
   - [x] sees the bars of the voices row in the same colors, with the melody on top and the bass at the bottom, as on the score.
+  - [x] sees one bar for the bass for as long as it stays on the same note, named after that note.
+  - [x] sees a cadence's bar on the beat where the music comes to rest, with its name in full.
+  - [x] sees a reading that names another more exactly over the same music, such as a parallel period for a period, in its place.
   - [x] sees each row keep the same height from note to note.
   - [x] sees a better-supported reading in a fuller color.
   - [x] sees readings that compete for the same music stacked, with the likeliest on top.
   - [x] sees a reading move up or down the stack as it becomes more or less likely than its neighbors.
+  - [x] finds how likely each reading is said in words that compare it with the others: most likely, nearly as likely, less likely, or far less likely.
   - [x] sees a reading that has just lost nearly all its support struck through.
-  - [x] sees a larger dot under a note that changed more readings.
+  - [x] sees a larger dot under a note that changed more in the highlighted way of hearing the passage, or in the most likely one when every reading is shown, and a small dot under a note that changed nothing in it.
 - when they move the cursor past the note where a reading lost nearly all its support,
   - [x] no longer sees that reading, unless the music brings it back.
 - when the note under the cursor changed a reading,
@@ -72,6 +80,8 @@ A user,
 
 - when the cursor is on any note,
   - [x] sees a row of buttons above the score, headed "Readings to highlight": "Every reading", "The most likely", and one for each less likely reading still in the running, named after that reading and the measures it covers, the closest runners-up first.
+  - [x] sees one button for readings that differ only slightly, such as the same chord ending a note sooner.
+  - [x] sees the buttons on one line, which scrolls sideways when they do not fit.
 - when they press "The most likely",
   - [x] sees the way of hearing the passage that accounts for its notes best highlighted, and the others faded.
 - when they press the button for a less likely reading,
@@ -88,11 +98,16 @@ A user,
 
 - when the cursor is on a note that changed some readings,
   - [x] sees a list of the changes: for each, what kind of change it is, the reading and where it lies, and its support before and after.
+  - [x] sees the changes to the highlighted way of hearing the passage first, or to the most likely one when every reading is shown: a new chord, cadence, key, or phrase before smaller changes.
+  - [x] sees the changes to other readings after those, under their own heading, the likeliest readings first.
   - [x] sees the reasons for each change, each with the principle it comes from and how much it counted.
+  - [x] sees, in an analysis the app worked out, the note or chord behind each change, such as an F♯ that lies outside the scale of C major.
   - [x] sees which changes are about music heard before this note.
   - [x] sees a change that only follows from another, such as a Roman numeral that gains support because its key did, listed beneath the change it follows from.
-- when the cursor is on a note that changed nothing,
-  - [x] sees that the note fits how the music is already heard.
+- when the cursor is on a note that changed many less likely readings,
+  - [x] sees the few likeliest of them, and the rest when they ask for them.
+- when the cursor is on a note that changed nothing in the highlighted way of hearing the passage,
+  - [x] sees that the note fits how the music is already heard, followed by any changes to other readings.
 
 ## Terms explained
 

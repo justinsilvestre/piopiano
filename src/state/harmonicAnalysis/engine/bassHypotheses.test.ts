@@ -35,6 +35,12 @@ function bestBasses(events: readonly TestEvent[]): readonly string[] {
   return labels.filter((label, index) => label !== labels[index - 1]);
 }
 
+function bassLabels(snapshot: Snapshot): readonly string[] {
+  return [...snapshot.hypotheses.values()]
+    .filter((each) => each.kind === "Bass")
+    .map((each) => each.label);
+}
+
 /** A C struck in the bass for a beat, under a melody that goes on above it while the bass rests. */
 const restingBass: readonly TestEvent[] = [
   { at: 0, notes: [left("C3", 0.25), right("C5", 0.25)] },
@@ -103,13 +109,35 @@ describe("bass hypotheses heard by the engine", () => {
         at: 0,
         notes: [left("C3", 0.25), right("E4", 0.25), right("G4", 0.25)],
       },
-      { at: 0.25, notes: [right("A3", 0.25), right("E4", 0.25)] },
+      { at: 0.25, notes: [left("E3", 0.25), right("A4", 0.25)] },
     ];
     const snapshot = snapshotsOf(events).at(-1) as Snapshot;
-    const overA = snapshot.hypotheses.get("chord:1:Am/A");
+    const overC = snapshot.hypotheses.get("chord:1:Am/C");
     expect(
-      overA?.restsOn.map((id) => snapshot.hypotheses.get(id)?.label),
-    ).toEqual(["A3"]);
+      overC?.restsOn.map((id) => snapshot.hypotheses.get(id)?.label),
+    ).toEqual(["C3"]);
+  });
+
+  it("open no bass from a melody note struck while the bass rests", () => {
+    const snapshot = snapshotsOf(restingBass).at(-1) as Snapshot;
+    expect(bassLabels(snapshot)).toEqual(["C3"]);
+  });
+
+  it("let a bass that has stopped sounding go where the line that then moves on by step begins", () => {
+    const run = ["G3", "F3", "E3", "D3"].map((name, index) => ({
+      at: 0.5 + index / 8,
+      notes: [left(name, 1 / 8)],
+    }));
+    const events: readonly TestEvent[] = [
+      { at: 0, notes: [left("G2", 0.25), right("D5", 0.5)] },
+      ...run,
+      { at: 1, notes: [left("C3", 0.25), right("C5", 0.25)] },
+    ];
+    const snapshot = snapshotsOf(events).at(-1) as Snapshot;
+    const g2 = [...snapshot.hypotheses.values()].find(
+      (each) => each.kind === "Bass" && each.label === "G2",
+    );
+    expect(g2?.end).toBe(1);
   });
 });
 

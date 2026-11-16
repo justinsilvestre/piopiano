@@ -15,10 +15,14 @@ import type {
   KeyHypothesis,
   PhraseHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  type KeyEvidence,
+  noKeyEvidence,
+} from "#state/harmonicAnalysis/engine/keyEvidence.ts";
 import type { Stage } from "#state/harmonicAnalysis/engine/pathShortfall.ts";
 import {
-  measuresOf,
   phraseConditions,
+  typicalityCost,
 } from "#state/harmonicAnalysis/engine/phraseHypotheses.ts";
 import {
   type Heard,
@@ -32,6 +36,7 @@ import {
   modulo,
   pitchClassOf,
 } from "#state/harmonicAnalysis/observations/pitch.ts";
+import { phraseBegun } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { memberIndexOf } from "#state/harmonicAnalysis/patterns/chord.ts";
 import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 import {
@@ -88,11 +93,20 @@ const MODULATION = 6;
  */
 const UNCONFIRMED_MODULATION = 3;
 
-/** A phrase costs this much for each measure it falls short of or goes beyond four or eight measures. */
-const PER_MEASURE_FROM_TYPICAL = 1;
+/**
+ * A change of key that begins within a phrase whose cadence is in another key costs this much more:
+ * a few chords of a new key in mid-phrase are a tonicization (Burstein & Straus, p. 374).
+ */
+const CHANGE_WITHIN_PHRASE = 3;
 
-/** A phrase costs this much for each level its goal falls below the downbeat. */
-const PER_WEAKER_GOAL = 0.5;
+/** Each sign of a modulation heard for a change of key takes this much off what it costs while unconfirmed (see `keyEvidence.ts`). */
+const MODULATION_CUE = 1;
+
+/**
+ * A key of the opening costs this much where the passage's first chord is not its tonic triad,
+ * since phrases most often begin with a root-position tonic (Burstein & Straus, p. 122).
+ */
+const OPENING_OFF_TONIC = 2;
 
 /** A phrase costs this much when another cadence ends inside it, so that it falls short of its definition. */
 const CADENCE_INSIDE = 2;
@@ -103,6 +117,21 @@ const CADENCE_INSIDE = 2;
  * so it weighs more than the cadence inside alone.
  */
 const RETURN_INSIDE = 3;
+
+/**
+ * A phrase costs this much when the music at its goal begins again as the phrase began. That return points to a new phrase
+ * begun after the one before has ended, as in a parallel period (Kostka, Payne & Almén, p. 164); only sometimes does the last note of a phrase begin the next (p. 152).
+ */
+const RETURN_AT_GOAL = 1.5;
+
+/** A phrase costs this much when the melody does not pause where it ends (Temperley's gap rule for phrases, chapter 3). */
+const NO_PAUSE = 1;
+
+/**
+ * A phrase under way costs this much for each measure it lasts, so that a phrase heard to its cadence accounts for the music better,
+ * and less than a phrase that falls a measure short of typical, so that the music is heard going on rather than ending early.
+ */
+const UNDER_WAY_PER_MEASURE = 0.2;
 
 /** An event that no phrase accounts for costs this much, so that a phrase is worth taking up for the music it accounts for. */
 const PHRASELESS = 0.1;
@@ -169,8 +198,35 @@ export function keylessCostAt(heard: Heard, event: number): number {
   return sumOver(struckAt(heard, event), (note) => 5 * beatsOf(heard, note));
 }
 
-/** A key hypothesis as a path takes it in. The keys of the opening cost nothing to take up. */
-export function keyStage(heard: Heard, key: KeyHypothesis): Stage {
+/**
+ * A key hypothesis as a path takes it in. It costs by its notes and by the place its chords have in it.
+ * A key of the opening costs nothing to take up, unless the passage begins on another chord than its tonic.
+ * A key taken up later costs a change of key, and more until a cadence confirms it, less each sign of a modulation heard for it.
+ * Passing to it from a hypothesis of the same key is no change of key, and costs nothing.
+ */
+export function keyStage(
+  heard: Heard,
+  key: KeyHypothesis,
+  evidence: KeyEvidence = noKeyEvidence,
+): Stage {
+  const unconfirmed =
+    key.confirmedBy === undefined
+      ? Math.max(
+          0,
+          UNCONFIRMED_MODULATION -
+            evidence.cuesFor(key).length * MODULATION_CUE,
+        )
+      : 0;
+  const entryCost =
+    key.start === 0
+      ? evidence.opensOffTonic(key)
+        ? OPENING_OFF_TONIC
+        : 0
+      : MODULATION +
+        unconfirmed +
+        (evidence.beginsWithinPhraseOfAnotherKey(key)
+          ? CHANGE_WITHIN_PHRASE
+          : 0);
   return {
     id: key.id,
     start: key.start,
@@ -182,12 +238,10 @@ export function keyStage(heard: Heard, key: KeyHypothesis): Stage {
         (note) =>
           profileShortfall(key.key, note.pitchClass) * beatsOf(heard, note) +
           (isUnmetLeadingTone(heard, key.key, note) ? UNMET_LEADING_TONE : 0),
-      ),
-    entryCost:
-      key.start === 0
-        ? 0
-        : MODULATION +
-          (key.confirmedBy === undefined ? UNCONFIRMED_MODULATION : 0),
+      ) + evidence.chordCostAt(key, event),
+    entryCost,
+    linkCostAfter: (previousId) =>
+      evidence.continues(previousId, key) ? -entryCost : 0,
   };
 }
 
@@ -238,30 +292,53 @@ function weightAt(heard: Heard, event: number): number {
 
 /**
  * A phrase hypothesis as a path takes it in. What the phrase itself costs, it costs as it begins.
- * The events after its goal cost as events outside any phrase do: one by one while the goal's chord still sounds,
- * and all at once where the chord has ended and the path goes on to no other phrase.
+ * While its goal's chord still sounds, the music after its goal costs as a phrase under way does, so that the two rank as they did when the goal arrived.
+ * Where the chord has ended and the path goes on to no other phrase, the events after the goal cost all at once as events outside any phrase do.
  */
 export function phraseStage(heard: Heard, phrase: PhraseHypothesis): Stage {
-  const measures = measuresOf(heard, phrase);
-  const fromTypical = Math.min(
-    ...[4, 8].map((typical) => Math.abs(measures - typical)),
-  );
+  if (phrase.pattern === phraseBegun) return underWayStage(heard, phrase);
   return {
     id: phrase.id,
     start: phrase.start,
     end: phrase.end,
     isLeftAnywhere: false,
     costAt: (event) =>
-      phrase.end === undefined && event > phrase.goal ? PHRASELESS : 0,
+      phrase.end === undefined && event > phrase.goal
+        ? measuresUpTo(heard, event) * UNDER_WAY_PER_MEASURE
+        : 0,
     // The event at which the goal's chord ends is the first that the path gives no phrase, and costs it as such.
     gapCostAfter:
       phrase.end === undefined
         ? 0
         : Math.max(0, phrase.end - 1 - phrase.goal) * PHRASELESS,
     entryCost:
-      fromTypical * PER_MEASURE_FROM_TYPICAL +
-      (STRONGEST - weightAt(heard, phrase.goal)) * PER_WEAKER_GOAL +
+      typicalityCost(heard, phrase.start, phrase.goal) +
+      (failsCondition(phrase, phraseConditions.noReturnAtGoal)
+        ? RETURN_AT_GOAL
+        : 0) +
       (failsCondition(phrase, phraseConditions.noCadenceInside)
+        ? CADENCE_INSIDE
+        : 0) +
+      (failsCondition(phrase, phraseConditions.noReturnInside)
+        ? RETURN_INSIDE
+        : 0) +
+      (failsCondition(phrase, phraseConditions.pause) ? NO_PAUSE : 0),
+  };
+}
+
+/** A phrase under way as a path takes it in: it costs by how long it lasts, and for a cadence it is heard going on past. */
+function underWayStage(heard: Heard, phrase: PhraseHypothesis): Stage {
+  return {
+    id: phrase.id,
+    start: phrase.start,
+    end: phrase.end,
+    isLeftAnywhere: false,
+    costAt: (event) =>
+      event > phrase.start
+        ? measuresUpTo(heard, event) * UNDER_WAY_PER_MEASURE
+        : 0,
+    entryCost:
+      (failsCondition(phrase, phraseConditions.noCadenceYet)
         ? CADENCE_INSIDE
         : 0) +
       (failsCondition(phrase, phraseConditions.noReturnInside)
@@ -270,9 +347,19 @@ export function phraseStage(heard: Heard, phrase: PhraseHypothesis): Stage {
   };
 }
 
+/** How long the stretch from the event before to the given one lasts, in measures. */
+function measuresUpTo(heard: Heard, event: number): number {
+  const at = heard.events[event];
+  const before = heard.events[event - 1];
+  return at === undefined || before === undefined
+    ? 0
+    : (at.onset - before.onset) / at.measureLength;
+}
+
 function failsCondition(phrase: PhraseHypothesis, condition: string): boolean {
   return phrase.reasons.some(
-    (each) => each.condition === condition && !each.isMet,
+    (each) =>
+      each.condition === condition && !each.isMet && each.isPending !== true,
   );
 }
 

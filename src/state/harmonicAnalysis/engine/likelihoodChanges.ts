@@ -1,19 +1,23 @@
 /** The changes of likelihood an event makes: each live hypothesis that became likelier or less likely, with the reason. */
 import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
+import { phrasesEndingFinder } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
 import type { Change } from "#state/harmonicAnalysis/engine/changes.ts";
 import { supportsAmong } from "#state/harmonicAnalysis/engine/dependence.ts";
 import type {
   Hypothesis,
   Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { rankedFindings } from "#state/harmonicAnalysis/engine/rankingFindings.ts";
 
 /**
  * What makes a hypothesis likelier: one of a ranked layer gains against its rivals by what was just heard, and any other follows what it rests on.
- * A hypothesis becomes likelier where its condition is met, and less likely where it is not.
+ * Each is a finding, stated as it holds: that the hypothesis gained, or that it lost.
  */
 export const likelihoodConditions = {
-  ranked: "The music just heard suits it better than it suits its rivals.",
+  ranked: rankedFindings.risen,
+  rankedFallen: rankedFindings.fallen,
   resting: "What it rests on has become likelier.",
+  restingFallen: "What it rests on has become less likely.",
 } as const;
 
 /**
@@ -25,6 +29,8 @@ export function likelihoodChanges(
   rankings: readonly Ranking[],
   before: ReadonlyMap<string, number>,
   after: ReadonlyMap<string, number>,
+  /** The finding behind the gain or loss of a hypothesis of a ranked layer, where the notes just heard tell it. */
+  explain?: (hypothesis: Hypothesis, risen: boolean) => Reason,
 ): readonly Change[] {
   const rankedIds = new Set(
     rankings.flatMap(({ best, alternatives }) =>
@@ -41,18 +47,22 @@ export function likelihoodChanges(
       ? undefined
       : now > earlier;
   };
+  const phrasesEnding = phrasesEndingFinder(hypotheses);
   const groundMovedWith = (hypothesis: Hypothesis, risen: boolean) =>
-    supportsAmong(
-      (id) => hypotheses.get(id),
-      () => chords,
-      hypothesis,
-    ).find((ground) => hasRisen(ground.id) === risen)?.id;
+    [
+      ...supportsAmong(
+        (id) => hypotheses.get(id),
+        () => chords,
+        hypothesis,
+      ),
+      ...phrasesEnding(hypothesis.id),
+    ].find((ground) => hasRisen(ground.id) === risen)?.id;
   return [...after.keys()].flatMap((id): Change[] => {
     const hypothesis = hypotheses.get(id);
     const risen = hasRisen(id);
     if (hypothesis === undefined || risen === undefined) return [];
     const reason = rankedIds.has(id)
-      ? rankedReason(risen)
+      ? (explain?.(hypothesis, risen) ?? rankedReason(risen))
       : groundsReason(risen, groundMovedWith(hypothesis, risen));
     return [
       {
@@ -66,16 +76,22 @@ export function likelihoodChanges(
 
 function rankedReason(risen: boolean): Reason {
   return {
-    condition: likelihoodConditions.ranked,
+    condition: risen
+      ? likelihoodConditions.ranked
+      : likelihoodConditions.rankedFallen,
     isMet: risen,
+    isFinding: true,
     noteIds: [],
   };
 }
 
 function groundsReason(risen: boolean, via: string | undefined): Reason {
   return {
-    condition: likelihoodConditions.resting,
+    condition: risen
+      ? likelihoodConditions.resting
+      : likelihoodConditions.restingFallen,
     isMet: risen,
+    isFinding: true,
     noteIds: [],
     ...(via === undefined ? {} : { via }),
   };

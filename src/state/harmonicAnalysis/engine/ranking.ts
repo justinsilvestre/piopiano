@@ -3,6 +3,7 @@
  * that they become unlikely. The layers built on them, such as Roman numerals, cadences, and periods, are built only from likely hypotheses.
  * An unlikely hypothesis is ranked again only once one of its conditions for reevaluation is met (see `reevaluation.ts`).
  * A hypothesis stays likely at the event it opens at, and while its span began less than a beat ago, so that its next notes have a say.
+ * A phrase is the exception: it opens with its cadence already heard, and is found unlikely at once if it is.
  */
 
 import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
@@ -25,6 +26,10 @@ import {
   phraseStage,
 } from "#state/harmonicAnalysis/engine/hypothesisCosts.ts";
 import {
+  type KeyEvidence,
+  noKeyEvidence,
+} from "#state/harmonicAnalysis/engine/keyEvidence.ts";
+import {
   pathTables,
   type Stage,
   shortfallsOf,
@@ -36,7 +41,10 @@ import {
 import { resolutionCostAfter } from "#state/harmonicAnalysis/engine/resolutionCosts.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
-import { phrase } from "#state/harmonicAnalysis/patterns/cadence.ts";
+import {
+  phrase,
+  phraseBegun,
+} from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { chordId } from "#state/harmonicAnalysis/patterns/chord.ts";
 
 /** How far behind the best path the best path through a hypothesis may fall before it becomes unlikely, in the units of `hypothesisCosts.ts`. */
@@ -71,43 +79,53 @@ export function rankLayer(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   before: ReadonlyMap<string, Hypothesis>,
   kind: RankedKind,
+  keyEvidence: KeyEvidence = noKeyEvidence,
 ): Readonly<{
   unlikely: readonly Hypothesis[];
   ranking: Ranking;
   /** Whether the hypothesis is likely at the event: whether the best path through it there falls behind the best path by no more than the layer's margin. */
   isLikelyAt: (id: string, event: number) => boolean;
+  /** How far the best path that takes the hypothesis in at the event falls behind the best path of all; infinitely far where it cannot. */
+  shortfallAt: (id: string, event: number) => number;
 }> {
   const live = [...hypotheses.values()].filter(
     (each) => isRanked(each, kind) && isLive(each),
   );
   const decorations = decorationsByChord(hypotheses);
+  const context = { decorations, hypotheses, keyEvidence };
   const tables = pathTables(
-    live.map((each) => stageOf(heard, each, decorations, hypotheses)),
+    live.map((each) => stageOf(heard, each, context)),
     heard.eventIndex,
-    (event) => gapCostAt(heard, event, kind),
+    (event) =>
+      gapCostAt(heard, event, kind) +
+      (kind === "Key" ? keyEvidence.keylessChordCostAt(event) : 0),
   );
   const shortfalls = shortfallsOf(tables);
+  // A phrase opens only once its cadence is heard, so it is weighed at once; any other hypothesis waits for the notes after it opens.
   const isUnlikely = (each: Hypothesis) =>
     (shortfalls.get(each.id) ?? 0) > MARGINS[kind] + TOLERANCE &&
-    before.has(each.id) &&
-    !isYoung(heard, each);
+    (kind === "Phrase" || (before.has(each.id) && !isYoung(heard, each)));
   const reason: Reason = {
     condition: unlikelyConditions[kind],
     isMet: false,
+    isFinding: true,
     noteIds: [],
   };
   const best = bestPath(tables);
   const indexOf = new Map(live.map((each, index) => [each.id, index]));
   const least = Math.min(...(tables.forward[tables.latest] ?? [Infinity]));
-  const isLikelyAt = (id: string, event: number) => {
+  const shortfallAt = (id: string, event: number) => {
     const index = indexOf.get(id) ?? -1;
     const through =
       (tables.forward[event]?.[index] ?? Infinity) +
       (tables.backward[event]?.[index] ?? Infinity);
-    return through - least <= MARGINS[kind] + TOLERANCE;
+    return through - least;
   };
+  const isLikelyAt = (id: string, event: number) =>
+    shortfallAt(id, event) <= MARGINS[kind] + TOLERANCE;
   return {
     isLikelyAt,
+    shortfallAt,
     unlikely: live
       .filter(isUnlikely)
       .map((each) => ({ ...each, status: "Unlikely", reasons: [reason] })),
@@ -129,31 +147,46 @@ export function rankLayer(
   };
 }
 
-/** Phrases are ranked as single phrases only: pairs, periods, and their parts are built from the phrases kept. */
+/** Phrases are ranked as single phrases, heard to their cadence or under way: pairs, periods, and their parts are built from the phrases kept. */
 function isRanked(hypothesis: Hypothesis, kind: RankedKind): boolean {
   return (
     hypothesis.kind === kind &&
-    (kind !== "Phrase" || hypothesis.pattern === phrase)
+    (kind !== "Phrase" ||
+      hypothesis.pattern === phrase ||
+      hypothesis.pattern === phraseBegun)
   );
 }
+
+/** What the stages of a layer are worked out from besides the hypotheses of the layer themselves. */
+type StageContext = Readonly<{
+  decorations: ReadonlyMap<string, ReadonlySet<number>>;
+  hypotheses: ReadonlyMap<string, Hypothesis>;
+  keyEvidence: KeyEvidence;
+}>;
 
 function stageOf(
   heard: Heard,
   hypothesis: Hypothesis,
-  decorations: ReadonlyMap<string, ReadonlySet<number>>,
-  hypotheses: ReadonlyMap<string, Hypothesis>,
+  { decorations, hypotheses, keyEvidence }: StageContext,
 ): Stage {
-  if (hypothesis.kind === "Chord")
+  if (hypothesis.kind === "Chord") {
+    const stage = chordStage(
+      heard,
+      hypothesis,
+      decorations.get(familyKey(hypothesis)) ?? new Set(),
+    );
     return {
-      ...chordStage(
-        heard,
+      ...stage,
+      linkCostAfter: resolutionCostAfter(
+        hypotheses,
         hypothesis,
-        decorations.get(familyKey(hypothesis)) ?? new Set(),
+        stage.entryCost,
       ),
-      linkCostAfter: resolutionCostAfter(hypotheses, hypothesis),
     };
+  }
   if (hypothesis.kind === "Bass") return bassStage(heard, hypothesis);
-  if (hypothesis.kind === "Key") return keyStage(heard, hypothesis);
+  if (hypothesis.kind === "Key")
+    return keyStage(heard, hypothesis, keyEvidence);
   if (hypothesis.kind === "Phrase") return phraseStage(heard, hypothesis);
   throw new Error(`No ranking for ${hypothesis.kind}.`);
 }
@@ -209,6 +242,7 @@ export function chordsOverUnlikelyBasses(
   const reason: Reason = {
     condition: unlikelyBassCondition,
     isMet: false,
+    isFinding: true,
     noteIds: [],
   };
   return [...hypotheses.values()].flatMap((each) => {

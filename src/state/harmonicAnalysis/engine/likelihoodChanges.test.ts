@@ -58,13 +58,23 @@ describe("likelihoodChanges", () => {
 
   it("says that a ranked hypothesis gained on its rivals", () => {
     expect(changesFrom({ key: 0.5 }, { key: 0.75 })[0]?.reasons).toEqual([
-      { condition: likelihoodConditions.ranked, isMet: true, noteIds: [] },
+      {
+        condition: likelihoodConditions.ranked,
+        isMet: true,
+        isFinding: true,
+        noteIds: [],
+      },
     ]);
   });
 
   it("says that a ranked hypothesis lost to its rivals", () => {
     expect(changesFrom({ key: 0.5 }, { key: 0.25 })[0]?.reasons).toEqual([
-      { condition: likelihoodConditions.ranked, isMet: false, noteIds: [] },
+      {
+        condition: likelihoodConditions.rankedFallen,
+        isMet: false,
+        isFinding: true,
+        noteIds: [],
+      },
     ]);
   });
 
@@ -79,6 +89,7 @@ describe("likelihoodChanges", () => {
       {
         condition: likelihoodConditions.resting,
         isMet: true,
+        isFinding: true,
         noteIds: [],
         via: "key",
       },
@@ -94,11 +105,29 @@ describe("likelihoodChanges", () => {
       changes.find((each) => each.hypothesisId === "chord")?.reasons,
     ).toEqual([
       {
-        condition: likelihoodConditions.resting,
+        condition: likelihoodConditions.restingFallen,
         isMet: false,
+        isFinding: true,
         noteIds: [],
         via: "key",
       },
     ]);
+  });
+
+  it("gives the finding it is handed for a ranked hypothesis, such as the note that told against it", () => {
+    const told = {
+      condition: "The F♯ lies outside its scale.",
+      isMet: false,
+      isFinding: true,
+      noteIds: [4],
+    };
+    const changes = likelihoodChanges(
+      hypotheses,
+      [keys],
+      new Map([["key", 0.5]]),
+      new Map([["key", 0.25]]),
+      () => told,
+    );
+    expect(changes[0]?.reasons).toEqual([told]);
   });
 });

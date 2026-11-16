@@ -8,6 +8,7 @@ import type {
   ChordHypothesis,
   KeyHypothesis,
   NumeralHypothesis,
+  Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
@@ -76,7 +77,28 @@ export function derivedNumerals(
     hypotheses.ofKind("Numeral"),
     (each) => each.chordId,
     near,
+  ).map((each) =>
+    each.status === "Closed" && !found.has(each.id)
+      ? { ...each, reasons: [closedReasonOf(hypotheses, each)] }
+      : each,
   );
+}
+
+/** Why a numeral no longer holds: its chord is no longer heard, or the music where the chord sounds is no longer heard in its key. */
+function closedReasonOf(
+  hypotheses: Revision,
+  numeral: NumeralHypothesis,
+): Reason {
+  const chord = hypotheses.get(numeral.chordId);
+  const isChordHeard = chord !== undefined && isLive(chord);
+  return {
+    condition: isChordHeard
+      ? `The music here is no longer heard in ${keyName(numeral.key)}.`
+      : "Its chord is no longer heard this way.",
+    isMet: false,
+    isFinding: true,
+    noteIds: [],
+  };
 }
 
 function patternOfNumeral(numeral: Numeral): Pattern {
@@ -102,7 +124,9 @@ function numeralFor(
   chord: ChordHypothesis,
   key: KeyHypothesis,
 ): NumeralHypothesis | undefined {
-  const overlaps = chord.end === undefined || chord.end > key.start;
+  const overlaps =
+    (chord.end === undefined || chord.end > key.start) &&
+    (key.end === undefined || key.end > chord.start);
   if (!isLive(chord) || !overlaps) return undefined;
   const numeral = numeralOf(chord.chord, key.key, chord.bassMember);
   if (numeral === undefined) return undefined;

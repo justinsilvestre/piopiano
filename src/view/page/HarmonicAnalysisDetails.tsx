@@ -18,7 +18,7 @@ import {
   likelihoodCurve,
 } from "#state/page/harmonicAnalysisDetails.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
-import { EvidenceList } from "#view/page/HarmonicAnalysisChanges.tsx";
+import { EvidenceList } from "#view/page/HarmonicAnalysisEvidence.tsx";
 import { TermText } from "#view/page/HarmonicAnalysisTerms.tsx";
 import { LikelihoodMeter } from "#view/ui/LikelihoodMeter.tsx";
 
@@ -28,7 +28,7 @@ export function HarmonicAnalysisDetails({ model }: { model: Model }) {
   const details = detailsOf(analysis, model.eventIndex, model.chosenId);
   if (details === undefined)
     return (
-      <section className="analysis-panel analysis-details">
+      <section className="analysis-panel analysis-details empty">
         <h2>A closer look</h2>
         <p className="analysis-empty">
           Step through the music one note at a time. Each new note can change
@@ -45,7 +45,8 @@ export function HarmonicAnalysisDetails({ model }: { model: Model }) {
     );
   const { hypothesis, held } = details;
   return (
-    <section className="analysis-panel analysis-details">
+    // Keyed by the hypothesis so that a newly chosen one is shown from the top.
+    <section key={hypothesis.id} className="analysis-panel analysis-details">
       <h2>
         <span className="analysis-change-layer">
           {layerName(hypothesis.layer)}
@@ -109,9 +110,7 @@ function HeldDetails({
       <p className="analysis-standing">
         <span>{held.place}</span>
         <LikelihoodMeter likelihood={held.belief.likelihood} />
-        <span>
-          {likelihoodWord(held.belief.standing, held.belief.likelihood)}
-        </span>
+        <span>{likelihoodWord(held.belief.standing, held.rank)}</span>
       </p>
       <LikelihoodChart
         analysis={analysis}

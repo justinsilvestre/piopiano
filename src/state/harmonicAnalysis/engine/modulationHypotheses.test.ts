@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chords } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
+import { chordsToMeasureFour } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
 import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
 import type { TestEvent } from "#state/harmonicAnalysis/observations/passageForTest.ts";
 
@@ -15,7 +15,7 @@ function modulationsIn(events: readonly TestEvent[]): readonly string[] {
 
 describe("modulations heard by the engine", () => {
   it("hears C major moving to A♭ major through the shared C as a common-tone modulation", () => {
-    const events = chords(
+    const events = chordsToMeasureFour(
       ["C3", "E4", "G4", "C5"],
       ["Ab2", "Eb4", "Ab4", "C5"],
       ["Eb3", "Db4", "G4", "Bb4"],
@@ -27,7 +27,7 @@ describe("modulations heard by the engine", () => {
   });
 
   it("hears C major moving to G major through a chord of both keys as a pivot-chord modulation", () => {
-    const events = chords(
+    const events = chordsToMeasureFour(
       ["C3", "E4", "G4", "C5"],
       ["A2", "E4", "A4", "C5"],
       ["D3", "D4", "F#4", "A4"],
@@ -37,7 +37,7 @@ describe("modulations heard by the engine", () => {
   });
 
   it("hears C minor moving to A minor through a respelled diminished seventh as an enharmonic modulation", () => {
-    const events = chords(
+    const events = chordsToMeasureFour(
       ["C3", "Eb4", "G4", "C5"],
       ["B2", "D4", "F4", "Ab4"],
       ["A2", "C4", "E4", "A4"],

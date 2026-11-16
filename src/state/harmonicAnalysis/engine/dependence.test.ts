@@ -26,13 +26,11 @@ function fallenIdsWithUnlikely(id: string): readonly string[] {
 
 describe("withoutSupport", () => {
   it("makes a numeral unlikely whose key is unlikely", () => {
-    expect(fallenIdsWithUnlikely("key:0:C")).toContain(
-      "numeral:chord:0-10:C:C",
-    );
+    expect(fallenIdsWithUnlikely("key:0:C")).toContain("numeral:chord:0:C:C");
   });
 
   it("keeps a key whose suggesting chord is unlikely", () => {
-    expect(fallenIdsWithUnlikely("chord:0-10:C")).not.toContain("key:0:C");
+    expect(fallenIdsWithUnlikely("chord:0:C")).not.toContain("key:0:C");
   });
 
   it("finds nothing to make unlikely while everything they rest on holds", () => {

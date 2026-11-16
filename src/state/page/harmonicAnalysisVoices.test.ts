@@ -23,8 +23,8 @@ describe("noteVoicesAt, in measure 4 of Clementi's Sonatina", () => {
     expect(voiceInMeasure4(43)).toBe("Bass");
   });
 
-  it("places the left hand's descending line in an inner voice", () => {
-    expect(voiceInMeasure4(53)).toBe("Inner");
+  it("places the left hand's descending line in the bass, which it carries down by step", () => {
+    expect(voiceInMeasure4(53)).toBe("Bass");
   });
 
   it("places the right hand's notes in the melody", () => {

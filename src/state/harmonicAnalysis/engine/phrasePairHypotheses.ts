@@ -59,6 +59,12 @@ export const phrasePairConditions = {
   openings: "The two phrases' openings compare as the kind of period says.",
 } as const;
 
+/** A cadence's name as it reads within a sentence, such as "a half cadence in C major". */
+function withArticle(name: string): string {
+  const article = /^[aeiou]/i.test(name) ? "an" : "a";
+  return `${article} ${name.charAt(0).toLowerCase()}${name.slice(1)}`;
+}
+
 /** The patterns of hypotheses made here, as against the phrase patterns heard elsewhere. */
 const OWN_PATTERNS: readonly Pattern[] = [
   phrasePair,
@@ -267,8 +273,8 @@ function pairOf(
       { condition: phrasePairConditions.follows, isMet: true, noteIds: [] },
       {
         condition: phrasePairConditions.cadences(
-          one?.label ?? "a cadence",
-          other?.label ?? "a cadence",
+          withArticle(one?.label ?? "cadence"),
+          withArticle(other?.label ?? "cadence"),
         ),
         isMet: one !== undefined,
         noteIds: [],

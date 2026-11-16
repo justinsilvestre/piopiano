@@ -174,18 +174,28 @@ export const phrase: Pattern = {
   presupposes: [],
 };
 
+/** A phrase heard from its beginning before any cadence has closed it. */
+export const phraseBegun: Pattern = {
+  id: "phrase-begun",
+  name: "Phrase under way",
+  layer: "Phrase",
+  definition:
+    "A musical idea that has begun and has not yet reached the cadence that would end it as a phrase.",
+  citation: kostka(150),
+  presupposes: ["phrase"],
+};
+
 /** The conditions of a cadence's definition, as the analysis checks them. */
 export const cadenceConditions = {
   authenticChords:
     "A tonic triad follows some form of V or vii° in the same key.",
   halfChord: "The music arrives at V.",
-  phraseGoal:
-    "It is the harmonic goal of a phrase, which the analysis cannot tell yet.",
+  endsPhrase: "It is the harmonic goal of a likely phrase.",
   evadedChords: "I⁶ follows V or V⁷ in root position in the same key.",
   evadedGoal:
     "I⁶ takes the place of the I that would end a phrase, which the analysis cannot tell yet.",
   plagalChords: "I follows IV in the same key.",
-  deceptiveChords: "vi follows V or V⁷ in root position in the same key.",
+  deceptiveChords: "vi follows V or V⁷ in the same key, both in root position.",
   phrygianChords: "V follows iv⁶ in the same minor key.",
 } as const;
 
@@ -224,18 +234,20 @@ export function isPlagalArrival(approach: Numeral, goal: Numeral): boolean {
   return approach.kind === "Diatonic" && approach.degree === 4 && isTonic(goal);
 }
 
-/** Whether moving from one chord to the next is V or V⁷ in root position to vi. */
+/** Whether moving from one chord to the next is V or V⁷ to vi, both in root position. */
 export function isDeceptiveArrival(
   approach: Numeral,
   approachBassMember: number,
   goal: Numeral,
+  goalBassMember = 0,
 ): boolean {
   return (
     approach.kind === "Diatonic" &&
     approach.degree === 5 &&
     approachBassMember === 0 &&
     goal.kind === "Diatonic" &&
-    goal.degree === 6
+    goal.degree === 6 &&
+    goalBassMember === 0
   );
 }
 
@@ -283,7 +295,7 @@ export function isPerfect(
  * How much of a cadence's definition the music is known to meet. An authentic cadence is a tonic triad after some form of V or vii°,
  * a half cadence ends on V, an evaded cadence reaches I⁶ from V, a plagal cadence I from IV, a deceptive cadence vi from V, and a Phrygian cadence V from iv⁶;
  * the chords' conditions are met wherever the cadence is proposed.
- * Each also has to fall where a phrase ends, which nothing in the analysis can tell yet, so that condition always counts as unmet.
+ * Each also has to fall where a phrase ends, which counts as unmet until a likely phrase ends with it.
  */
 export function cadenceFit(kind: CadenceKind): number {
   return kind === "Authentic" ? 2 / 3 : 1 / 2;

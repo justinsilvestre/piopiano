@@ -2,8 +2,12 @@
  * How likely each live hypothesis is next to its rivals, from 0 to 1. The number is a measure for comparing hypotheses, not a probability.
  * A hypothesis of a ranked layer has 1 where its best path is the best path of the layer, and less the further its best path falls behind,
  * down to 0 at the layer's margin. Any other hypothesis is as likely as what it rests on.
+ * A cadence, being the end of a phrase, is also no likelier than the likeliest phrase that ends with it.
+ * What rests on a key is as likely as the key is where it lies: a key may be the likeliest for one stretch of its span and not for another,
+ * as the home key is before a change of key and after it.
  */
 import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
+import { phrasesEndingFinder } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
 import {
   type Dependence,
   dependenceOf,
@@ -18,12 +22,40 @@ import {
 export function likelihoodsAmong(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   rankings: readonly Ranking[],
+  keyShortfallAt?: (id: string, event: number) => number,
 ): ReadonlyMap<string, number> {
   const ranked = rankedLikelihoods(rankings);
+  const keyMargin = rankings.find((each) =>
+    [...each.best, ...each.alternatives].some(
+      ({ id }) => hypotheses.get(id)?.kind === "Key",
+    ),
+  )?.margin;
+  /** How likely a ground is where the hypothesis resting on it begins. */
+  const likelihoodUnder =
+    (hypothesis: Hypothesis) =>
+    (ground: Hypothesis): number => {
+      const global = likelihoodOf(ground);
+      if (
+        ground.kind !== "Key" ||
+        keyShortfallAt === undefined ||
+        keyMargin === undefined ||
+        global === 0
+      )
+        return global;
+      return likelihoodBehind(
+        keyShortfallAt(ground.id, hypothesis.start),
+        keyMargin,
+      );
+    };
   const chords = [...hypotheses.values()].filter(
     (each) => each.kind === "Chord",
   );
   const found = new Map<string, number>();
+  const phrasesEnding = phrasesEndingFinder(hypotheses);
+  const likelihoodAsGoal = (hypothesis: Hypothesis): number =>
+    hypothesis.kind === "Cadence" && hypothesis.cadence !== "Evaded"
+      ? Math.max(0, ...phrasesEnding(hypothesis.id).map(likelihoodOf))
+      : 1;
   const likelihoodOf = (hypothesis: Hypothesis): number => {
     if (!isLive(hypothesis)) return 0;
     const known = found.get(hypothesis.id);
@@ -32,14 +64,17 @@ export function likelihoodsAmong(
     found.set(hypothesis.id, 1);
     const likelihood =
       ranked.get(hypothesis.id) ??
-      likelihoodFromGrounds(
-        dependenceOf(hypothesis),
-        supportsAmong(
-          (id) => hypotheses.get(id),
-          () => chords,
-          hypothesis,
+      Math.min(
+        likelihoodFromGrounds(
+          dependenceOf(hypothesis),
+          supportsAmong(
+            (id) => hypotheses.get(id),
+            () => chords,
+            hypothesis,
+          ),
+          likelihoodUnder(hypothesis),
         ),
-        likelihoodOf,
+        likelihoodAsGoal(hypothesis),
       );
     found.set(hypothesis.id, likelihood);
     return likelihood;

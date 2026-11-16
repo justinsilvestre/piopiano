@@ -155,6 +155,8 @@ export const keyConditions = {
     "Notes foreign to the old key lead to the cadence, unless the old key is minor and the new one its relative major.",
   leaves:
     "A cadence in another key confirms a change of key, which this key gives way to.",
+  stays:
+    "The key heard until here goes on, and the notes outside it only decorate it.",
 } as const;
 
 /** Whether the second key is the relative major of the first. */
@@ -249,14 +251,18 @@ const everyKey: readonly Key[] = Array.from(
   { tonic: spellingAtFifths(count + 3), mode: "Minor" as const },
 ]);
 
-/** How well the notes fit the key: the share of them that belong to its scale, or 1 when there are none. */
+/**
+ * How well the notes fit the key: the share of their pitch classes that belong to its scale, or 1 when there are none.
+ * A scale is a set of pitch classes, so a note heard again says nothing new about it.
+ */
 export function keyFit(
   key: Key,
   notes: readonly { pitchClass: PitchClass }[],
 ): number {
-  if (notes.length === 0) return 1;
+  const heard = [...new Set(notes.map((note) => note.pitchClass))];
+  if (heard.length === 0) return 1;
   return (
-    notes.filter((note) => isInScale(key, note.pitchClass)).length /
-    notes.length
+    heard.filter((pitchClass) => isInScale(key, pitchClass)).length /
+    heard.length
   );
 }

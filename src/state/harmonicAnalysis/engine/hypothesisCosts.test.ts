@@ -10,7 +10,10 @@ import {
   stepsOf,
   type TestEvent,
 } from "#state/harmonicAnalysis/observations/passageForTest.ts";
-import { phrase } from "#state/harmonicAnalysis/patterns/cadence.ts";
+import {
+  phrase,
+  phraseBegun,
+} from "#state/harmonicAnalysis/patterns/cadence.ts";
 
 /** A C repeated in quarter notes for two measures of 4/4 and the downbeat after them. */
 const quarters: readonly TestEvent[] = Array.from(
@@ -55,8 +58,26 @@ describe("phraseStage", () => {
     ]);
   });
 
-  it("costs a path as much after the goal as music outside any phrase does", () => {
-    expect(stage.costAt(6)).toBe(phraselessCostAt());
+  it("costs a path as much after the goal as a phrase under way costs it there", () => {
+    const underWay = phraseStage(heard, {
+      ...phraseTo(0),
+      id: "phrase-begun:0",
+      pattern: phraseBegun,
+    });
+    expect(stage.costAt(6)).toBe(underWay.costAt(6));
+  });
+
+  it("costs a path less for a measure of a phrase under way than for a measure outside any phrase", () => {
+    const underWay = phraseStage(heard, {
+      ...phraseTo(0),
+      id: "phrase-begun:0",
+      pattern: phraseBegun,
+    });
+    const measure = [1, 2, 3, 4].reduce(
+      (sum, event) => sum + underWay.costAt(event),
+      0,
+    );
+    expect(measure).toBeLessThan(4 * phraselessCostAt());
   });
 
   describe("once the goal's chord has ended", () => {

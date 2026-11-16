@@ -28,7 +28,20 @@ function costOf(first: Chord, second: Chord, keyStart = 0): number {
       each,
     ]),
   );
-  return resolutionCostAfter(hypotheses, after)("first");
+  return resolutionCostAfter(hypotheses, after, ENTRY_COST)("first");
+}
+
+/** What taking up the second chord costs a path in these tests. */
+const ENTRY_COST = 3;
+
+/** The cost of passing from a G-major chord over D to the given chord, in root position. */
+function costAfterSixFour(second: Chord): number {
+  const sixFour = { ...chordOver("first", [2, 4], chord("G")), bassMember: 2 };
+  const after = chordOver("second", [4, undefined], second);
+  const hypotheses = new Map<string, Hypothesis>(
+    [sixFour, after].map((each) => [each.id, each]),
+  );
+  return resolutionCostAfter(hypotheses, after, ENTRY_COST)("first");
 }
 
 describe("resolutionCostAfter", () => {
@@ -46,6 +59,14 @@ describe("resolutionCostAfter", () => {
 
   it("leaves the cost of passing from I to IV as it is", () => {
     expect(costOf(chord("C"), chord("F"))).toBe(0);
+  });
+
+  it("takes away the whole cost of taking up the dominant on the bass of a six-four chord", () => {
+    expect(costAfterSixFour(chord("D"))).toBe(-ENTRY_COST);
+  });
+
+  it("leaves the cost of passing from a six-four chord to any other chord as it is", () => {
+    expect(costAfterSixFour(chord("C"))).toBe(0);
   });
 
   it("leaves the cost as it is in a key that begins with the dominant", () => {

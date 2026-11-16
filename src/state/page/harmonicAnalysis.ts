@@ -23,6 +23,10 @@ import type { SoundOutput } from "#state/settings.ts";
 /** Who made the analysis shown: written by hand as a reference, or worked out from the notes by the analysis engine. */
 export type Source = "HandWritten" | "Engine";
 
+/** The score's zoom, in percent, when the passage is not fitted to its box. */
+export const USUAL_ZOOM = 70;
+const SMALLEST_ZOOM = 30;
+
 export function analysisOf(model: Model): Analysis {
   return model.source === "Engine"
     ? engineClementiSonatina()
@@ -39,13 +43,17 @@ export type Model = Readonly<{
   heardAs: HeardAs;
   /** Where the score drew its steps, once it has. */
   placement: Placement | undefined;
+  /** The zoom at which the whole passage fits its box while the user asks to see it whole, and undefined at the usual zoom. */
+  passageZoom: number | undefined;
+  /** The width of the box the passage is to fit, in pixels, while the user asks to see it whole. */
+  passageBoxWidth: number | undefined;
   /** The notes that begin at each event, once the score has loaded. */
   notesStruck: readonly (readonly ScheduledNote[])[];
   /** Whether moving the cursor sounds the notes it lands on. */
   playsNotes: boolean;
   /** The explanation open in a popover, which closes whenever the cursor or what the timeline brings out changes. */
   explanation: Explanation | undefined;
-  /** Whether every change the current note made is listed, rather than the first few; it goes back to the first few at each note. */
+  /** Whether the changes the current note made to less likely readings are all listed, rather than the first few; it goes back to the first few at each note. */
   showsAllChanges: boolean;
 }>;
 
@@ -58,6 +66,8 @@ export const init: Model = {
   chosenId: undefined,
   heardAs: { kind: "Everything" },
   placement: undefined,
+  passageZoom: undefined,
+  passageBoxWidth: undefined,
   notesStruck: [],
   playsNotes: true,
   explanation: undefined,
@@ -99,14 +109,23 @@ export function update(
         explanation: undefined,
       });
     case ActionType.HARMONIC_ANALYSIS_STEPS_PLACED:
-      return updated({
-        ...model,
-        placement: { lefts: action.lefts, width: action.width },
-      });
+      return updated(
+        withPassageFitted("ShrinkOnly", {
+          ...model,
+          placement: { lefts: action.lefts, width: action.width },
+        }),
+      );
     case ActionType.HARMONIC_ANALYSIS_SCORE_LOADED:
       return updated({ ...model, notesStruck: notesStruckAt(action.steps) });
     case ActionType.HARMONIC_ANALYSIS_SOUND_SET:
       return updated({ ...model, playsNotes: action.isOn });
+    case ActionType.HARMONIC_ANALYSIS_WHOLE_PASSAGE_SET:
+      return updated(
+        withPassageFitted("Freely", {
+          ...model,
+          passageBoxWidth: action.isOn ? action.boxWidth : undefined,
+        }),
+      );
     case ActionType.HARMONIC_ANALYSIS_EXPLANATION_CHOSEN:
       return updated({ ...model, explanation: toggled(action, model) });
     case ActionType.HARMONIC_ANALYSIS_EXPLANATION_CLOSED:
@@ -158,6 +177,26 @@ function withSource(source: Source, model: Model): Model {
     chosenId: undefined,
     heardAs: init.heardAs,
   });
+}
+
+/**
+ * The page with the score zoomed to fit the box the passage is to fit, or back at the usual zoom when there is none.
+ * It waits until the score has reported its width. A score that has only just been drawn is shrunk if it came out wider than its box,
+ * but not enlarged, so that it settles. Where the steps were placed is forgotten if the zoom changes, since the score is then drawn again.
+ */
+function withPassageFitted(how: "Freely" | "ShrinkOnly", model: Model): Model {
+  const { passageBoxWidth: boxWidth, placement } = model;
+  if (boxWidth !== undefined && placement === undefined) return model;
+  const zoom = model.passageZoom ?? USUAL_ZOOM;
+  const fitted = Math.floor((zoom * (boxWidth ?? 0)) / (placement?.width ?? 1));
+  const highest = how === "Freely" ? USUAL_ZOOM : zoom;
+  const passageZoom =
+    boxWidth === undefined ? undefined : clamp(SMALLEST_ZOOM, highest, fitted);
+  return {
+    ...model,
+    passageZoom,
+    placement: (passageZoom ?? USUAL_ZOOM) === zoom ? placement : undefined,
+  };
 }
 
 function atEvent(eventIndex: number, model: Model): Model {

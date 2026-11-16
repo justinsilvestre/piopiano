@@ -97,6 +97,8 @@ export const chordConditions = {
   member: "Its members sound within its span.",
   decorated:
     "Every other note within its span decorates it as an embellishing tone.",
+  sounding:
+    "One of its members sounds wherever two or more notes outside it are struck together.",
 } as const;
 
 export const chordEntries: readonly ChordEntry[] = [
@@ -308,6 +310,14 @@ export function wordsFor(chord: Chord): string {
     default:
       return `${entryOf(chord.quality).name.toLowerCase()} on ${root}`;
   }
+}
+
+/** The chord in words with its article, such as "a C-major triad" or "an F-major triad", by how its first word is said. */
+export function wordsWithArticle(chord: Chord): string {
+  const words = wordsFor(chord);
+  // The letter names A, E, and F begin with a vowel sound, as "augmented" does.
+  const startsWithVowelSound = /^([AEF](?![a-z])|[aeiou])/.test(words);
+  return `${startsWithVowelSound ? "an" : "a"} ${words}`;
 }
 
 export function chordId(chord: Chord): string {

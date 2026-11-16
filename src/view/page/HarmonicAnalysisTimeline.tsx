@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { type CSSProperties, memo, useMemo } from "react";
+import { type CSSProperties, memo, useEffect, useMemo, useRef } from "react";
 import { z } from "zod";
 import { parse } from "#core/schema.ts";
 import { actions } from "#state/app/appAction.ts";
@@ -16,7 +16,9 @@ import {
   analysisOf,
   type Model,
   type Placement,
+  USUAL_ZOOM,
 } from "#state/page/harmonicAnalysis.ts";
+import { changeCounts } from "#state/page/harmonicAnalysisChanges.ts";
 import {
   type ExpectedChord,
   expectedShown,
@@ -25,6 +27,8 @@ import {
   type Bar,
   blocksOf,
   type Lane,
+  labelFor,
+  labelWidthOf,
   lanes,
   leftOf,
   ROWS_PER_BLOCK,
@@ -49,9 +53,18 @@ const VOICE_FILLS: Readonly<Record<Voice, string>> = {
 /** How far a bar starts to the left of the note it begins on, and the gap it leaves before the next bar, in pixels. */
 const LEAD_IN = 9;
 const GAP = 3;
-const ROW_HEIGHT = 22;
+/** The height of each row of bars, and the room left above and below a lane's rows, in pixels. */
+const ROW_HEIGHT = 19;
+const LANE_PADDING = 2;
+/**
+ * How much of the blank margin above and below the score is cut away, in pixels for each percent of zoom.
+ * The score is drawn with a margin of half a pixel per percent of zoom on each side, beyond the highest and lowest note.
+ */
+const SCORE_TRIM_PER_ZOOM = 0.3;
 /** A bar narrower than this has no room for the mark of what changed beside its label. */
 const NARROW_BELOW = 64;
+/** A bar narrower than this, such as a one-beat chord when the whole passage is shown, has no room for padding either. */
+const TIGHT_BELOW = 34;
 
 /**
  * The score on a single line, with the events and the lanes of hypotheses beneath it, each bar under the music it is about.
@@ -62,6 +75,7 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
   const { placement, eventIndex } = model;
   const analysis = analysisOf(model);
   const { source, heardAs } = model;
+  const zoom = model.passageZoom ?? USUAL_ZOOM;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the voices depend only on these parts of the model.
   const noteFills = useMemo(
     () =>
@@ -77,14 +91,23 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
     () => expectedShown(model),
     [source, eventIndex, heardAs],
   );
+  const box = useRefittedPassage(model.passageZoom !== undefined);
   return (
     <section
+      ref={box}
       className="analysis-timeline"
       aria-label="Score and analysis"
       data-score-scroller
     >
       <div className="analysis-sheet" style={{ width: placement?.width }}>
-        <div className="analysis-score">
+        <div
+          className="analysis-score"
+          style={
+            {
+              "--score-trim": `${Math.round(zoom * SCORE_TRIM_PER_ZOOM)}px`,
+            } as CSSProperties
+          }
+        >
           <ScoreSheet
             properties={{
               xml: analysis.musicXml,
@@ -93,7 +116,7 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
             }}
             attributes={{
               "single-line": "",
-              zoom: "70",
+              zoom: String(zoom),
               "cursor-index": String(eventIndex),
             }}
             events={{
@@ -142,6 +165,7 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
               analysis={analysis}
               placement={placement}
               eventIndex={eventIndex}
+              counts={changeCounts(analysis, model.heardAs)}
             />
             {lanes(analysis, eventIndex, model.chosenId, model.heardAs).map(
               (lane) => (
@@ -163,21 +187,48 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
   );
 }
 
+/**
+ * A reference for the box the score scrolls in. While the whole passage is shown, the passage is fitted again
+ * whenever the box changes width, as it does when the window is resized.
+ */
+function useRefittedPassage(isFitted: boolean) {
+  const dispatch = useAppDispatch();
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const element = box.current;
+    if (!isFitted || element === null || !("ResizeObserver" in window)) return;
+    let width = element.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (element.clientWidth === width) return;
+      width = element.clientWidth;
+      dispatch(actions.harmonicAnalysisWholePassageSet(true, width));
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [isFitted, dispatch]);
+  return box;
+}
+
 const placementSchema = z.object({
   lefts: z.array(z.number()),
   width: z.number(),
 });
 const measureSchema = z.object({ measureNumber: z.number() });
 
-/** One dot for each note, larger where the note changed more. Choosing a dot moves to its note. */
+/** A note that changed at least this many readings in the way of hearing followed has a larger dot. */
+const BUSY_FROM = 5;
+
+/** One dot for each note, larger where the note changed more in the way of hearing followed, and small where it changed nothing. Choosing a dot moves to its note. */
 function EventRow({
   analysis,
   placement,
   eventIndex,
+  counts,
 }: {
   analysis: Analysis;
   placement: Placement;
   eventIndex: number;
+  counts: readonly number[];
 }) {
   const dispatch = useAppDispatch();
   return (
@@ -192,11 +243,11 @@ function EventRow({
             "analysis-event",
             index === eventIndex && "current",
             index > eventIndex && "unheard",
-            event.revisions.length === 0 && "quiet",
-            event.revisions.length >= 5 && "busy",
+            counts[index] === 0 && "quiet",
+            (counts[index] ?? 0) >= BUSY_FROM && "busy",
           )}
           style={{ left: placement.lefts[index] }}
-          aria-label={`${Position.label(analysis, event.onset)}: ${changeCount(event.revisions.length)}`}
+          aria-label={`${Position.label(analysis, event.onset)}: ${changeCount(counts[index] ?? 0)}`}
           aria-current={index === eventIndex ? "step" : undefined}
           onClick={() => dispatch(actions.harmonicAnalysisEventChosen(index))}
         />
@@ -224,7 +275,7 @@ function LaneRow({
   return (
     <div
       className={`analysis-lane analysis-lane-${lane.layer.toLowerCase()}`}
-      style={{ height: lane.rowCount * ROW_HEIGHT + 6 }}
+      style={{ height: lane.rowCount * ROW_HEIGHT + 2 * LANE_PADDING }}
     >
       <TermButton term={layerTerm(lane.layer)} className="analysis-lane-name">
         {layerName(lane.layer)}
@@ -234,8 +285,12 @@ function LaneRow({
           key={block.index}
           className="analysis-lane-block"
           style={{
-            top: block.index * ROWS_PER_BLOCK * ROW_HEIGHT + 3,
-            height: ROWS_PER_BLOCK * ROW_HEIGHT,
+            top: block.index * ROWS_PER_BLOCK * ROW_HEIGHT + LANE_PADDING,
+            height:
+              Math.min(
+                ROWS_PER_BLOCK,
+                lane.rowCount - block.index * ROWS_PER_BLOCK,
+              ) * ROW_HEIGHT,
           }}
         >
           {block.bars.map((bar) => (
@@ -246,9 +301,11 @@ function LaneRow({
               hypothesis={bar.belief.hypothesis}
               standing={bar.belief.standing}
               likelihood={bar.belief.likelihood}
+              rank={bar.rank}
               isOngoing={bar.belief.span.end === undefined}
               start={bar.start}
               end={bar.end}
+              roomEnd={bar.roomEnd}
               row={bar.row % ROWS_PER_BLOCK}
               leads={bar.leads}
               change={bar.change}
@@ -290,7 +347,7 @@ function ExpectedChordBar({
       style={{
         left,
         width: Math.max(right - left, 28),
-        top: row * ROW_HEIGHT + 3,
+        top: row * ROW_HEIGHT + LANE_PADDING,
       }}
       title={`${chord.label} is expected next.`}
     >
@@ -306,9 +363,11 @@ const BarButton = memo(function BarButton({
   hypothesis,
   standing,
   likelihood,
+  rank,
   isOngoing,
   start,
   end,
+  roomEnd,
   row,
   leads,
   change,
@@ -319,9 +378,11 @@ const BarButton = memo(function BarButton({
   hypothesis: Hypothesis;
   standing: Standing;
   likelihood: number;
+  rank: Bar["rank"];
   isOngoing: boolean;
   start: number;
   end: number;
+  roomEnd: number;
   row: number;
   leads: boolean;
   change: Bar["change"];
@@ -331,6 +392,10 @@ const BarButton = memo(function BarButton({
   const left = leftOf(analysis, placement, start) - LEAD_IN;
   const right = leftOf(analysis, placement, end) - LEAD_IN - GAP;
   const width = Math.max(right - left, 14);
+  const room = Math.max(
+    width,
+    leftOf(analysis, placement, roomEnd) - LEAD_IN - GAP - left,
+  );
   const voice = voiceOf(hypothesis);
   return (
     <button
@@ -341,6 +406,11 @@ const BarButton = memo(function BarButton({
         standing !== "Live" && "set-aside",
         isOngoing && "ongoing",
         width < NARROW_BELOW && "narrow",
+        width < TIGHT_BELOW && "tight",
+        width < NARROW_BELOW && room > width && "spills",
+        hypothesis.layer === "Cadence" &&
+          right >= labelWidthOf(hypothesis.label) &&
+          "lies-back",
         change && `changed changed-${change.toLowerCase()}`,
         `emphasis-${emphasis.toLowerCase()}`,
         voice && `voice voice-${voice.toLowerCase()}`,
@@ -351,16 +421,18 @@ const BarButton = memo(function BarButton({
           width,
           top: row * ROW_HEIGHT,
           "--likelihood": likelihood,
+          "--bar-width": `${width}px`,
+          "--room": `${room}px`,
         } as CSSProperties
       }
       title={hypothesis.claim}
-      aria-label={`${layerName(hypothesis.layer)}: ${hypothesis.label}. ${hypothesis.claim} ${likelihoodWord(standing, likelihood)}.`}
+      aria-label={`${layerName(hypothesis.layer)}: ${hypothesis.label}. ${hypothesis.claim} ${likelihoodWord(standing, rank)}.`}
       aria-pressed={emphasis === "Chosen"}
       onClick={() =>
         dispatch(actions.harmonicAnalysisHypothesisChosen(hypothesis.id))
       }
     >
-      <span className="analysis-bar-label">{hypothesis.label}</span>
+      <span className="analysis-bar-label">{labelFor(hypothesis, room)}</span>
     </button>
   );
 });

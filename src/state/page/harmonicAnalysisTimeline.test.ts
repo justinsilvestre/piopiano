@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
+import type { Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
 import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSonatina.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import type { HeardAs } from "#state/page/harmonicAnalysisInterpretations.ts";
 import {
   type Bar,
+  labelFor,
+  labelWidthOf,
   lanes,
   leftOf,
 } from "#state/page/harmonicAnalysisTimeline.ts";
@@ -63,6 +66,15 @@ describe("lanes", () => {
   it("gives each lane the same number of rows at every event", () => {
     const rowCounts = (eventIndex: number) =>
       lanes(analysis, eventIndex, undefined).map((lane) => lane.rowCount);
+    expect(rowCounts(0)).toEqual(rowCounts(lastEvent));
+  });
+
+  it("gives each lane the same number of rows at every event under a highlighted reading", () => {
+    const heardAs: HeardAs = { kind: "Alternative", rootId: "key-C-on" };
+    const rowCounts = (eventIndex: number) =>
+      lanes(analysis, eventIndex, undefined, heardAs).map(
+        (lane) => lane.rowCount,
+      );
     expect(rowCounts(0)).toEqual(rowCounts(lastEvent));
   });
 
@@ -148,11 +160,73 @@ describe("lanes, for an analysis that ranks its hypotheses", () => {
   });
 
   it("lets only one of two rivals that fit their patterns equally well lead", () => {
-    const leadsAt18 = (id: string) =>
-      lanes(ranked, 18, undefined)
+    const leadsAt1 = (id: string) =>
+      lanes(ranked, 1, undefined)
         .flatMap((lane) => lane.bars)
         .find((each) => each.belief.hypothesis.id === id)?.leads;
-    expect([leadsAt18("key:18:G"), leadsAt18("key:18:Gm")]).toContain(false);
+    expect([leadsAt1("key:0:C"), leadsAt1("key:0:Am")]).toContain(false);
+  });
+
+  it("gives the Roman numerals lane only the rows its bars ever need under the readings highlighted", () => {
+    const numeralsAt = (eventIndex: number) =>
+      lanes(ranked, eventIndex, undefined).find(
+        (lane) => lane.layer === "Function",
+      );
+    const needed = Math.max(
+      ...ranked.events.map((_, eventIndex) =>
+        Math.max(
+          1,
+          ...(numeralsAt(eventIndex)?.bars ?? []).map((bar) => bar.row + 1),
+        ),
+      ),
+    );
+    expect(numeralsAt(0)?.rowCount).toBe(needed);
+  });
+});
+
+describe("labelFor", () => {
+  const onF: Hypothesis = {
+    id: "",
+    layer: "Voice",
+    label: "Bass: F",
+    shortLabel: "F",
+    claim: "",
+  };
+
+  it("gives the full label where there is room for it", () => {
+    expect(labelFor(onF, 60)).toBe("Bass: F");
+  });
+
+  it("gives the short label where the full one would not fit", () => {
+    expect(labelFor(onF, 20)).toBe("F");
+  });
+
+  it("keeps the full label of a hypothesis that has no short one", () => {
+    expect(labelFor({ ...onF, shortLabel: undefined }, 20)).toBe("Bass: F");
+  });
+});
+
+describe("labelWidthOf", () => {
+  it("allows less room for slim characters than for as many wide ones", () => {
+    expect(labelWidthOf("G: viiø⁷")).toBeLessThan(labelWidthOf("Bass: F♯"));
+  });
+
+  it("allows more room for a longer label", () => {
+    expect(labelWidthOf("Half cadence in C major")).toBeGreaterThan(
+      labelWidthOf("Half cadence"),
+    );
+  });
+});
+
+describe("lanes, as to the room for labels", () => {
+  it("lets a label run on to the next bar of its row", () => {
+    expect(bar(lastEvent, "chord-C-1")?.roomEnd).toBe(
+      bar(lastEvent, "chord-G-4")?.start,
+    );
+  });
+
+  it("lets the label of a row's last bar run on to the end of the passage", () => {
+    expect(bar(lastEvent, "key-G")?.roomEnd).toBe(analysis.length);
   });
 });
 

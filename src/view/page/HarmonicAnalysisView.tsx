@@ -16,7 +16,7 @@ import { HarmonicAnalysisReadings } from "#view/page/HarmonicAnalysisReadings.ts
 import { TermText } from "#view/page/HarmonicAnalysisTerms.tsx";
 import { HarmonicAnalysisTimeline } from "#view/page/HarmonicAnalysisTimeline.tsx";
 
-/** The harmonic analysis page: the score with the analysis beneath it, and what the current note changed beside the chosen hypothesis. */
+/** The harmonic analysis page: the score with the analysis beneath it, and beside them what the current note changed and the chosen hypothesis. */
 export function HarmonicAnalysisView({ model }: { model: Model }) {
   const analysis = analysisOf(model);
   usePreparedNextEvent(analysis, model.eventIndex);
@@ -36,12 +36,15 @@ export function HarmonicAnalysisView({ model }: { model: Model }) {
         analysis={analysis}
         eventIndex={model.eventIndex}
         playsNotes={model.playsNotes}
+        showsWholePassage={model.passageZoom !== undefined}
       />
       <HarmonicAnalysisReadings model={model} />
-      <HarmonicAnalysisTimeline model={model} />
-      <div className="analysis-panels">
-        <HarmonicAnalysisChanges model={model} />
-        <HarmonicAnalysisDetails model={model} />
+      <div className="analysis-workspace">
+        <HarmonicAnalysisTimeline model={model} />
+        <div className="analysis-panels">
+          <HarmonicAnalysisChanges model={model} />
+          <HarmonicAnalysisDetails model={model} />
+        </div>
       </div>
       <ExplanationPopover explanation={model.explanation} />
     </main>
@@ -89,10 +92,12 @@ function Transport({
   analysis,
   eventIndex,
   playsNotes,
+  showsWholePassage,
 }: {
   analysis: Analysis;
   eventIndex: number;
   playsNotes: boolean;
+  showsWholePassage: boolean;
 }) {
   const dispatch = useAppDispatch();
   const lastEvent = analysis.events.length - 1;
@@ -145,6 +150,21 @@ function Transport({
         />
         Play each note
       </label>
+      <label className="checkbox analysis-whole-passage">
+        <input
+          type="checkbox"
+          checked={showsWholePassage}
+          onChange={(event) =>
+            dispatch(
+              actions.harmonicAnalysisWholePassageSet(
+                event.target.checked,
+                scoreBoxWidth(),
+              ),
+            )
+          }
+        />
+        Show the whole passage
+      </label>
       <p className="analysis-position" aria-live="polite">
         <strong>{Position.label(analysis, event?.onset ?? 0)}</strong>
         <span className="analysis-position-count">
@@ -156,4 +176,9 @@ function Transport({
       </p>
     </section>
   );
+}
+
+/** The width in pixels of the box the score scrolls in, or 0 when it is not on the page. */
+function scoreBoxWidth(): number {
+  return document.querySelector("[data-score-scroller]")?.clientWidth ?? 0;
 }

@@ -9,6 +9,7 @@
 import {
   type Hypothesis,
   isLive,
+  type Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import type { Changes } from "#state/harmonicAnalysis/engine/revision.ts";
 
@@ -65,11 +66,20 @@ export function rebuiltFrom<Derived extends Hypothesis>(
 ): readonly Derived[] {
   const lost = earlier.flatMap((each) =>
     near.has(anchorOf(each) ?? "") && !found.has(each.id) && isLive(each)
-      ? [{ ...each, status: "Closed" as const }]
+      ? [{ ...each, status: "Closed" as const, reasons: [noLongerGiven] }]
       : [],
   );
   return [...found.values(), ...lost];
 }
+
+/** Why a hypothesis found from others is closed once they no longer give it. */
+export const noLongerGiven: Reason = {
+  condition:
+    "What it was read from is no longer heard in a way that gives this reading.",
+  isMet: false,
+  isFinding: true,
+  noteIds: [],
+};
 
 /** The events a span covers, with its end, widened by the given number of events on each side. */
 function rangeOf(hypothesis: Hypothesis, margin: number): Range {

@@ -1,39 +1,33 @@
 /**
- * Turns the engine's snapshots into the analysis the screen shows. Each change the engine records at an event becomes a revision
- * that states the hypothesis's span, standing, and fit, with the conditions of its pattern behind the change as evidence.
+ * Turns the engine's snapshots into the analysis the screen shows: its events with their revisions (see `toRevisions.ts`),
+ * and its hypotheses with what each rests on and competes with. Readings of the bass on one note are joined first (see `joinedBasses.ts`).
  */
 
 import { equals } from "#core/equals.ts";
 import type {
   Analysis,
   AnalysisNote,
-  Condition,
   Hypothesis,
   Layer,
   MusicalEvent,
   Ranking,
-  Revision,
-  RevisionKind,
-  Span,
-  Standing,
 } from "#state/harmonicAnalysis/analysis.ts";
-import type {
-  Change,
-  ChangeKind,
-} from "#state/harmonicAnalysis/engine/changes.ts";
+import type { ChangeKind } from "#state/harmonicAnalysis/engine/changes.ts";
 import {
   dependenceOf,
   supportsAmong,
   supportsOf,
 } from "#state/harmonicAnalysis/engine/dependence.ts";
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
+import { heardInWords } from "#state/harmonicAnalysis/engine/heardInWords.ts";
 import {
   type Hypothesis as EngineHypothesis,
   isLive,
-  type Status,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { joinedBasses } from "#state/harmonicAnalysis/engine/joinedBasses.ts";
 import { projectionsOf } from "#state/harmonicAnalysis/engine/projections.ts";
 import { rivalIndexOf } from "#state/harmonicAnalysis/engine/rivalIndex.ts";
+import { revisionsOf } from "#state/harmonicAnalysis/engine/toRevisions.ts";
 import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
 import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
 import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
@@ -48,8 +42,9 @@ export type Passage = Readonly<{
 export function toAnalysis(
   passage: Passage,
   observations: Observations,
-  snapshots: readonly Snapshot[],
+  engineSnapshots: readonly Snapshot[],
 ): Analysis {
+  const { snapshots, noteIdsOf } = joinedBasses(observations, engineSnapshots);
   const first = observations.events[0];
   const length = Math.max(0, ...observations.notes.map((note) => note.end));
   const onsetOf = (eventIndex: number) =>
@@ -61,18 +56,18 @@ export function toAnalysis(
         shownIds.add(change.hypothesisId);
     return {
       onset: onsetOf(index),
-      heard: heardAt(observations, index),
-      revisions: snapshot.changes.flatMap((change) => {
-        const hypothesis = snapshot.hypotheses.get(change.hypothesisId);
-        return hypothesis !== undefined && shownIds.has(hypothesis.id)
-          ? [revisionOf(change, hypothesis, onsetOf)]
-          : [];
-      }),
+      heard: heardInWords(observations, index),
+      revisions: revisionsOf(snapshot, snapshots[index - 1], shownIds, onsetOf),
       rankings: rankingsOf(snapshot, shownIds),
       likelihoods: snapshot.likelihoods,
     };
   });
-  const hypotheses = hypothesesOf(observations, snapshots, shownIds);
+  const hypotheses = hypothesesOf(observations, snapshots, shownIds).map(
+    (each) => {
+      const noteIds = noteIdsOf.get(each.id);
+      return noteIds === undefined ? each : { ...each, noteIds };
+    },
+  );
   const restingAtEnd = new Map(
     hypotheses.map((each) => [each.id, each.dependsOn ?? []]),
   );
@@ -117,27 +112,6 @@ function noteIdsOf(hypothesis: EngineHypothesis): readonly number[] {
   return [];
 }
 
-const KINDS = {
-  Opened: "Emergence",
-  Recovered: "Recovery",
-  Recontextualized: "Recontextualization",
-  Strengthened: "Strengthening",
-  Weakened: "Weakening",
-  FitRaised: "FitGain",
-  FitLowered: "FitLoss",
-  Bounded: "Boundary",
-  Resegmented: "Resegmentation",
-  Closed: "Closure",
-  Outranked: "Weakening",
-} satisfies Record<ChangeKind, RevisionKind>;
-
-const STANDINGS = {
-  Open: "Live",
-  Ended: "Live",
-  Unlikely: "SetAside",
-  Closed: "RuledOut",
-} satisfies Record<Status, Standing>;
-
 function isOpening(kind: ChangeKind): boolean {
   return kind === "Opened" || kind === "Recontextualized";
 }
@@ -146,33 +120,6 @@ function isOpening(kind: ChangeKind): boolean {
 function isShown(snapshot: Snapshot, id: string): boolean {
   const hypothesis = snapshot.hypotheses.get(id);
   return hypothesis !== undefined && isLive(hypothesis);
-}
-
-function revisionOf(
-  change: Change,
-  hypothesis: EngineHypothesis,
-  onsetOf: (eventIndex: number) => number,
-): Revision {
-  const span: Span = {
-    start: onsetOf(hypothesis.start),
-    end: hypothesis.end === undefined ? undefined : onsetOf(hypothesis.end),
-  };
-  return {
-    hypothesisId: hypothesis.id,
-    kind: KINDS[change.kind],
-    span,
-    standing: STANDINGS[hypothesis.status],
-    fit: hypothesis.fit,
-    evidence: change.reasons.map(
-      (reason): Condition => ({
-        kind: "Condition",
-        condition: reason.condition,
-        isMet: reason.isMet,
-        ...(reason.isPending === true ? { isPending: true } : {}),
-        ...(reason.via === undefined ? {} : { via: reason.via }),
-      }),
-    ),
-  };
 }
 
 /**
@@ -225,9 +172,10 @@ function hypothesesOf(
     return [
       {
         id,
-        layer: hypothesis.layer,
-        label: hypothesis.label,
-        claim: hypothesis.claim,
+        layer: layerOf(hypothesis),
+        label: labelOf(observations, hypothesis),
+        ...shortLabelOf(observations, hypothesis),
+        claim: claimOf(observations, hypothesis),
         pattern: hypothesis.pattern,
         ...(dependsOn.length > 0 ? { dependsOn } : {}),
         ...(dependence === "All" ? {} : { dependence }),
@@ -239,22 +187,63 @@ function hypothesesOf(
   });
 }
 
-/** What begins at the event, such as "C5 and C3 begin." */
-function heardAt(observations: Observations, eventIndex: number): string {
-  const names = (observations.events[eventIndex]?.struckIds ?? []).flatMap(
-    (id) => {
-      const note = observations.notes[id];
-      return note === undefined
-        ? []
-        : [`${nameOf(note.spelling)}${Math.floor(note.midi / 12) - 1}`];
-    },
-  );
-  if (names.length === 0) return "Nothing new begins.";
-  const listed =
-    names.length === 1
-      ? names[0]
-      : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
-  return `${listed} ${names.length === 1 ? "begins" : "begin"}.`;
+/**
+ * The row of the screen the hypothesis is shown in. A progression of harmonic functions or a sequence of chords is shown with the Roman numerals
+ * it is made of, though the engine works them out with the phrases.
+ */
+function layerOf(hypothesis: EngineHypothesis): Layer {
+  const isOfNumerals =
+    hypothesis.kind === "Progression" || hypothesis.kind === "Sequence";
+  return isOfNumerals ? "Function" : hypothesis.layer;
+}
+
+/**
+ * The label of the hypothesis's bar. A reading of the bass is named as the bass and after its note, as "Bass: C",
+ * so that its bar reads like those of the melody and the inner voices.
+ */
+function labelOf(
+  observations: Observations,
+  hypothesis: EngineHypothesis,
+): string {
+  const note = bassNoteNameOf(observations, hypothesis);
+  return note === undefined ? hypothesis.label : `Bass: ${note}`;
+}
+
+/**
+ * A shorter label for a bar no wider than a note or a beat: the note alone for a reading of the bass,
+ * and the numeral without its key for a Roman numeral, whose key the key row shows.
+ */
+function shortLabelOf(
+  observations: Observations,
+  hypothesis: EngineHypothesis,
+): Pick<Hypothesis, "shortLabel"> {
+  const shortLabel =
+    hypothesis.kind === "Numeral"
+      ? hypothesis.numeral.text
+      : bassNoteNameOf(observations, hypothesis);
+  return shortLabel === undefined ? {} : { shortLabel };
+}
+
+/** The hypothesis as a sentence. A reading of the bass names its note as its bar does, without the octave, since it may take in several octaves. */
+function claimOf(
+  observations: Observations,
+  hypothesis: EngineHypothesis,
+): string {
+  const note = bassNoteNameOf(observations, hypothesis);
+  return note === undefined
+    ? hypothesis.claim
+    : `${note} is the bass note from here until another note takes over.`;
+}
+
+function bassNoteNameOf(
+  observations: Observations,
+  hypothesis: EngineHypothesis,
+): string | undefined {
+  const note =
+    hypothesis.kind === "Bass"
+      ? observations.notes[hypothesis.noteId]
+      : undefined;
+  return note && nameOf(note.spelling);
 }
 
 const LAYERS_RANKED = {

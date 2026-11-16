@@ -1,8 +1,8 @@
 /* Harmonic analysis page */
 
 /*
- * The page fills the window: the header, the stepping buttons, and the timeline take the room they need,
- * and the panels scroll in what is left. On a window too short for that, the page scrolls as a whole.
+ * The page fills the window: the header, the stepping buttons, and the choice of readings take the room they need,
+ * and the timeline and the panels beside it share what is left, each scrolling within its own area.
  */
 .page-analysis {
   display: flex;
@@ -31,34 +31,41 @@
 }
 
 .analysis-byline {
+  flex: 1 1 0;
+  min-width: 12em;
   margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--color-muted);
 }
 
 /* Stepping through the notes */
 
+/* The description of the note wraps within its own space, so that the transport keeps its height from note to note. */
 .analysis-transport {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 8px 20px;
+  min-height: 44px;
   margin: 10px 0;
 }
 
 .analysis-transport-buttons {
   display: flex;
+  flex: none;
   gap: 6px;
 }
 
 .analysis-position {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
+  flex: 1 1 0;
+  min-width: 0;
   margin: 0;
+  line-height: 1.35;
 }
 
 .analysis-position-count {
+  margin: 0 12px;
   color: var(--color-muted);
   font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
@@ -82,14 +89,25 @@
   border: none;
 }
 
+/*
+ * The choices sit on one line of a fixed height, scrolling sideways when they do not fit,
+ * so that the score below stays in place however many there are.
+ */
 .analysis-readings {
-  flex-direction: column;
-  align-items: stretch;
+  flex: none;
+  flex-wrap: nowrap;
+  gap: 6px 18px;
+  height: 40px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  white-space: nowrap;
 }
 
 .analysis-readings-row {
   display: flex;
-  flex-wrap: wrap;
+  flex: none;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
 }
@@ -105,7 +123,7 @@
 .analysis-readings-layer {
   float: left;
   padding: 0;
-  min-width: 7em;
+  margin-right: 2px;
   font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -116,6 +134,7 @@
 .analysis-readings-title,
 .analysis-source-title {
   float: left;
+  flex: none;
   margin-right: 4px;
   padding: 0;
   font-size: 0.72rem;
@@ -131,6 +150,7 @@
 
 .analysis-reading {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 6px;
   padding: 3px 10px;
@@ -158,12 +178,28 @@
   font-size: 0.82rem;
 }
 
-/* The score with the lanes beneath it. The whole strip scrolls sideways as one. */
+/* The timeline and, beside it, the list of changes and the closer look at the chosen reading */
+
+.analysis-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(320px, 28vw, 420px);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 16px;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+/*
+ * The score with the lanes beneath it. The whole strip scrolls sideways as one,
+ * and the lanes scroll up and down under the score, which stays in view.
+ */
 
 .analysis-timeline {
-  flex: none;
-  overflow-x: auto;
-  overflow-y: hidden;
+  align-self: start;
+  max-height: 100%;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   background: var(--color-surface);
@@ -175,8 +211,11 @@
 }
 
 .analysis-score {
-  position: relative;
+  position: sticky;
+  top: 0;
+  z-index: 2;
   background: #ffffff;
+  border-bottom: 1px solid var(--color-hairline);
 }
 
 score-sheet[single-line] {
@@ -205,7 +244,7 @@ score-sheet[single-line] .score-sheet-canvas {
 
 .analysis-lane {
   position: relative;
-  min-height: 22px;
+  min-height: 23px;
   border-top: 1px solid var(--color-hairline);
 }
 
@@ -214,7 +253,7 @@ score-sheet[single-line] .score-sheet-canvas {
   left: 0;
   z-index: 1;
   display: inline-block;
-  padding: 5px 8px;
+  padding: 3px 8px;
   font-size: 0.68rem;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -290,14 +329,15 @@ score-sheet[single-line] .score-sheet-canvas {
   left: 0;
   right: 0;
   content-visibility: auto;
-  contain-intrinsic-size: auto 220px;
+  contain-intrinsic-size: auto 190px;
 }
 
 .analysis-bar {
   position: absolute;
   display: flex;
   align-items: center;
-  height: 18px;
+  box-sizing: border-box;
+  height: 17px;
   padding: 0 6px;
   border: 1px solid
     color-mix(
@@ -314,7 +354,7 @@ score-sheet[single-line] .score-sheet-canvas {
   color: var(--color-text);
   font: inherit;
   font-size: 0.76rem;
-  line-height: 16px;
+  line-height: 15px;
   white-space: nowrap;
   /* Clipping, unlike hiding, lets the label stay in view while a long bar is scrolled. */
   overflow: clip;
@@ -373,7 +413,7 @@ score-sheet[single-line] .score-sheet-canvas {
   display: flex;
   align-items: center;
   box-sizing: border-box;
-  height: 18px;
+  height: 17px;
   padding: 0 6px;
   border: 1.5px dashed var(--color-accent);
   border-radius: 5px;
@@ -519,15 +559,16 @@ score-sheet[single-line] .score-sheet-canvas {
   background: var(--color-text);
 }
 
-/* The two panels under the timeline */
+/*
+ * The two panels, one above the other beside the timeline. The list of changes takes the room the closer look leaves,
+ * and the closer look grows with what it says up to half the column.
+ */
 
 .analysis-panels {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 16px;
-  flex: 1 0 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   min-height: 0;
-  margin-top: 12px;
 }
 
 .analysis-panel {
@@ -537,6 +578,21 @@ score-sheet[single-line] .score-sheet-canvas {
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   background: var(--color-surface);
+}
+
+.analysis-changes {
+  flex: 1 1 0;
+  min-height: 160px;
+}
+
+.analysis-details {
+  flex: 0 1 auto;
+  max-height: 50%;
+}
+
+/* Until a reading is chosen, the closer look only says how to choose one, and leaves the list of changes most of the room. */
+.analysis-details.empty {
+  max-height: 30%;
 }
 
 .analysis-panel h2 {
@@ -562,15 +618,41 @@ score-sheet[single-line] .score-sheet-canvas {
   margin-top: 8px;
 }
 
-/* On a narrow window the panels stack and the page scrolls as a whole. */
-@media (max-width: 900px) {
+/* On a narrow or short window the panels go under the timeline and the page scrolls as a whole. */
+@media (max-width: 900px), (max-height: 560px) {
   .page-analysis {
     display: block;
     height: auto;
   }
 
+  .analysis-transport {
+    flex-wrap: wrap;
+  }
+
+  .analysis-position {
+    flex-basis: 100%;
+  }
+
+  .analysis-workspace {
+    display: block;
+  }
+
+  .analysis-timeline {
+    max-height: none;
+    overflow-y: hidden;
+  }
+
+  .analysis-score {
+    position: relative;
+  }
+
   .analysis-panels {
-    grid-template-columns: minmax(0, 1fr);
+    display: grid;
+    margin-top: 12px;
+  }
+
+  .analysis-details {
+    max-height: none;
   }
 
   .analysis-panel {
@@ -858,6 +940,7 @@ button.analysis-lane-name:hover {
 }
 
 .analysis-sound {
+  flex: none;
   font-size: 0.9rem;
 }
 
@@ -913,4 +996,84 @@ button.analysis-lane-name:hover {
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
+}
+
+/* The list of what a note changes: the other readings, set off from the changes to the most likely way of hearing the passage */
+
+.analysis-panel .analysis-changes-others {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.analysis-change-list + .analysis-more-changes,
+.analysis-empty + .analysis-more-changes {
+  margin-top: 10px;
+}
+
+.analysis-whole-passage {
+  flex: none;
+  font-size: 0.9rem;
+}
+
+/* Fitting the score and the rows in their box: the blank margin above and below the score is cut away. */
+
+.analysis-score {
+  /* A flow root keeps the score's negative margins inside the box, where they cut the score, instead of moving the box. */
+  display: flow-root;
+  overflow: clip;
+}
+
+.analysis-score score-sheet[single-line] {
+  min-height: 0;
+  margin-block: calc(-1 * var(--score-trim, 0px));
+}
+
+/* A narrow bar whose row is free to its right lets its label run on into that room. */
+
+.analysis-bar.spills {
+  overflow: visible;
+}
+
+.analysis-bar.spills .analysis-bar-label {
+  position: static;
+  flex: none;
+  max-width: calc(var(--room) - 6px);
+}
+
+/*
+ * A cadence falls on one beat, which is too narrow for its name, so its bar is as wide as the name
+ * and ends where the beat does, lying back over the music that leads to the cadence.
+ * A cadence too near the start of the passage for that begins at its beat instead.
+ */
+
+.analysis-lane-cadence .analysis-bar {
+  min-width: max-content;
+}
+
+.analysis-lane-cadence .analysis-bar.lies-back {
+  transform: translateX(min(0px, calc(var(--bar-width) - 100%)));
+}
+
+.analysis-lane-cadence .analysis-bar .analysis-bar-label {
+  position: static;
+  max-width: none;
+}
+
+/* A bar barely wider than its short name centers the name and lets it reach the bar's edges, and a hair past them, instead of cutting it. */
+
+.analysis-bar.tight {
+  justify-content: center;
+  padding: 0;
+  overflow: visible;
+}
+
+.analysis-bar.tight.spills {
+  justify-content: flex-start;
+}
+
+.analysis-bar.tight .analysis-bar-label {
+  position: static;
+  flex: none;
+  overflow: visible;
 }
