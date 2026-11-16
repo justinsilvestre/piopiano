@@ -1,6 +1,8 @@
 /**
  * Which hypotheses compete with which. Two hypotheses are rivals if they competed at any event while both were still possible,
  * so that hypotheses the notes later set aside, or whose spans later shrank apart, stay rivals at the events where they clashed.
+ * A hypothesis never competes with one it rests on, directly or through others, as a cadential six-four rests on the chords it joins.
+ * A cadence competes with every phrase that divides the music otherwise than the phrases it ends.
  */
 import {
   competitorsOf,
@@ -14,14 +16,74 @@ export function rivalIndexOf(
   shownIds: ReadonlySet<string>,
 ): ReadonlyMap<string, readonly string[]> {
   const index = new Map([...shownIds].map((id) => [id, new Set<string>()]));
-  for (const hypotheses of hypothesesByEvent)
+  for (const hypotheses of hypothesesByEvent) {
+    const restsOn = groundsFinder(hypotheses);
+    const phrases = [...hypotheses.values()].filter(
+      (each) => isBarePhrase(each) && isLive(each),
+    );
     for (const hypothesis of hypotheses.values()) {
       const rivals = index.get(hypothesis.id);
       if (rivals === undefined || !isLive(hypothesis)) continue;
-      for (const rival of rivalsOf(hypotheses, hypothesis))
-        if (shownIds.has(rival)) rivals.add(rival);
+      const found = [
+        ...rivalsOf(hypotheses, hypothesis),
+        ...phrasesAgainst(phrases, hypothesis),
+      ];
+      for (const rival of found)
+        if (
+          shownIds.has(rival) &&
+          !restsOn(hypothesis.id).has(rival) &&
+          !restsOn(rival).has(hypothesis.id)
+        )
+          rivals.add(rival);
     }
+  }
   return new Map([...index].map(([id, rivals]) => [id, [...rivals]]));
+}
+
+/** For a hypothesis by id, the ids of all it rests on, directly or through others, each worked out once. */
+function groundsFinder(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+): (id: string) => ReadonlySet<string> {
+  const known = new Map<string, Set<string>>();
+  const groundsOf = (id: string): ReadonlySet<string> => {
+    const found = known.get(id);
+    if (found !== undefined) return found;
+    const grounds = new Set<string>();
+    known.set(id, grounds);
+    for (const ground of hypotheses.get(id)?.restsOn ?? []) {
+      grounds.add(ground);
+      for (const further of groundsOf(ground)) grounds.add(further);
+    }
+    return grounds;
+  };
+  return groundsOf;
+}
+
+/**
+ * The phrases a cadence cannot be heard with: those that do not end with it and overlap every phrase that does.
+ * A cadence is the end of a phrase, so hearing it means hearing one of the phrases it ends.
+ */
+function phrasesAgainst(
+  phrases: readonly Hypothesis[],
+  hypothesis: Hypothesis,
+): readonly string[] {
+  if (hypothesis.kind !== "Cadence") return [];
+  const endsWith = (phrase: Hypothesis) =>
+    phrase.kind === "Phrase" && phrase.cadenceIds.includes(hypothesis.id);
+  const own = phrases.filter(endsWith);
+  if (own.length === 0) return [];
+  return phrases
+    .filter(
+      (other) =>
+        !endsWith(other) && own.every((phrase) => overlap(phrase, other)),
+    )
+    .map((other) => other.id);
+}
+
+function overlap(first: Hypothesis, second: Hypothesis): boolean {
+  const endsAfter = (span: Hypothesis, event: number) =>
+    span.end === undefined || span.end > event;
+  return endsAfter(first, second.start) && endsAfter(second, first.start);
 }
 
 /**
@@ -61,5 +123,8 @@ function isCombined(hypothesis: Hypothesis): boolean {
 }
 
 function isBarePhrase(hypothesis: Hypothesis): boolean {
-  return hypothesis.kind === "Phrase" && hypothesis.pattern.id === "phrase";
+  return (
+    hypothesis.kind === "Phrase" &&
+    ["phrase", "phrase-begun"].includes(hypothesis.pattern.id)
+  );
 }

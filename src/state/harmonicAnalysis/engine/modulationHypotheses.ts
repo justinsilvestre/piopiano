@@ -110,7 +110,7 @@ export function derivedModulations(
     const first = chainOf(cadence)?.[0];
     const [low, high] = [
       (first?.start ?? cadence.start) - 1,
-      (cadence.end ?? Number.POSITIVE_INFINITY) + 1,
+      (cadence.goalEnd ?? Number.POSITIVE_INFINITY) + 1,
     ];
     return (
       changes.has(cadence.id) ||

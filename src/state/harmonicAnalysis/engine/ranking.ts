@@ -3,6 +3,7 @@
  * that they become unlikely. The layers built on them, such as Roman numerals, cadences, and periods, are built only from likely hypotheses.
  * An unlikely hypothesis is ranked again only once one of its conditions for reevaluation is met (see `reevaluation.ts`).
  * A hypothesis stays likely at the event it opens at, and while its span began less than a beat ago, so that its next notes have a say.
+ * A phrase is the exception: it opens with its cadence already heard, and is found unlikely at once if it is.
  */
 
 import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
@@ -36,7 +37,10 @@ import {
 import { resolutionCostAfter } from "#state/harmonicAnalysis/engine/resolutionCosts.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
-import { phrase } from "#state/harmonicAnalysis/patterns/cadence.ts";
+import {
+  phrase,
+  phraseBegun,
+} from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { chordId } from "#state/harmonicAnalysis/patterns/chord.ts";
 
 /** How far behind the best path the best path through a hypothesis may fall before it becomes unlikely, in the units of `hypothesisCosts.ts`. */
@@ -87,10 +91,10 @@ export function rankLayer(
     (event) => gapCostAt(heard, event, kind),
   );
   const shortfalls = shortfallsOf(tables);
+  // A phrase opens only once its cadence is heard, so it is weighed at once; any other hypothesis waits for the notes after it opens.
   const isUnlikely = (each: Hypothesis) =>
     (shortfalls.get(each.id) ?? 0) > MARGINS[kind] + TOLERANCE &&
-    before.has(each.id) &&
-    !isYoung(heard, each);
+    (kind === "Phrase" || (before.has(each.id) && !isYoung(heard, each)));
   const reason: Reason = {
     condition: unlikelyConditions[kind],
     isMet: false,
@@ -129,11 +133,13 @@ export function rankLayer(
   };
 }
 
-/** Phrases are ranked as single phrases only: pairs, periods, and their parts are built from the phrases kept. */
+/** Phrases are ranked as single phrases, heard to their cadence or under way: pairs, periods, and their parts are built from the phrases kept. */
 function isRanked(hypothesis: Hypothesis, kind: RankedKind): boolean {
   return (
     hypothesis.kind === kind &&
-    (kind !== "Phrase" || hypothesis.pattern === phrase)
+    (kind !== "Phrase" ||
+      hypothesis.pattern === phrase ||
+      hypothesis.pattern === phraseBegun)
   );
 }
 

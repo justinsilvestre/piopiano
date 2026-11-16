@@ -60,6 +60,17 @@ describe("rivalIndexOf", () => {
     expect(rivalsAfter(events, "C")).toEqual([]);
   });
 
+  it("leaves out a hypothesis that the other rests on, through whatever lies between", () => {
+    const events = [
+      eventOf(
+        keyForTest("C", [0, undefined]),
+        chordForTest("chord", [0, undefined], ["C"]),
+        keyForTest("G", [0, undefined], ["chord"]),
+      ),
+    ];
+    expect(rivalsAfter(events, "G")).toEqual([]);
+  });
+
   it("leaves out hypotheses that are not shown", () => {
     const events = [
       eventOf(keyForTest("C", [0, undefined]), keyForTest("G", [0, undefined])),

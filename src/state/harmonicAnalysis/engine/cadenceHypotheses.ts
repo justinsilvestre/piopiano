@@ -1,10 +1,19 @@
 /**
  * Cadences. An authentic cadence opens where a tonic triad's span begins as the span of a V or vii° in the same key ends,
  * and an evaded cadence where that tonic has its third in the bass after V in root position. A half cadence opens wherever V is heard,
- * and a Phrygian one where iv⁶ comes before it in minor. Plagal and deceptive cadences open where I follows IV, and vi follows V in root position.
- * Each lasts as long as its goal chord, and closes when the numerals it rests on no longer allow it.
+ * and a Phrygian one where iv⁶ comes before it in minor. Plagal and deceptive cadences open where I follows IV, and vi follows V, both in root position.
+ * A progression is a cadence only as the goal of a longer passage, usually at least a few measures (Kostka, Payne & Almén, p. 147),
+ * so none opens before the passage is as long as the shortest phrase the analysis assumes, or in a key first heard at its goal.
+ * Nor does one open on a six-four chord,
+ * which does not stand in for a chord in root position or first inversion (p. 133): a cadential six-four belongs to the dominant it delays (p. 135).
+ * Each is heard on the beat on which its goal chord arrives, and closes when the numerals it rests on no longer allow it.
+ * Whether a cadence is the goal of a phrase is the phrases' to say (see `cadenceStanding.ts`), and one set aside for want of a phrase stays so here.
  */
 
+import {
+  isKnownAsGoal,
+  isWaitingForPhrase,
+} from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
 import type {
   CadenceHypothesis,
   ChordHypothesis,
@@ -13,10 +22,10 @@ import type {
   Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { isLongEnoughForPhrase } from "#state/harmonicAnalysis/engine/phraseLength.ts";
 import {
   anchorsNear,
   changedRanges,
-  rebuiltFrom,
 } from "#state/harmonicAnalysis/engine/rebuilding.ts";
 import {
   type Changes,
@@ -26,6 +35,7 @@ import {
   type Heard,
   soundingAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
+import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
 import {
   authenticCadence,
   type CadenceKind,
@@ -92,7 +102,7 @@ export function derivedCadences(
     approaches: readonly NumeralHypothesis[],
   ) => {
     if (approaches.length === 0) return;
-    const cadence = cadenceOf(goal, kind, [
+    const cadence = cadenceOf(heard, goal, kind, [
       ...approaches.map((each) => each.id),
       goal.id,
     ]);
@@ -101,6 +111,15 @@ export function derivedCadences(
   for (const goal of numerals) {
     if (!near.has(goal.id)) continue;
     const goalChord = chordOf(goal);
+    if (
+      goalChord.bassMember === SIX_FOUR &&
+      familyOf(goalChord.chord) === "Triad"
+    )
+      continue;
+    if (!isLongEnoughForPhrase(heard, 0, goalChord.start)) continue;
+    // A cadence is the goal of a passage in its key, so the key is heard before the goal arrives.
+    if ((hypotheses.get(goal.restsOn[1] ?? "")?.start ?? 0) >= goalChord.start)
+      continue;
     const before = endingAt.get(placeOf(goal.key, goalChord.start)) ?? [];
     const bassOf = (approach: NumeralHypothesis) =>
       chordOf(approach).bassMember;
@@ -118,7 +137,12 @@ export function derivedCadences(
       goal,
       "Deceptive",
       before.filter((each) =>
-        isDeceptiveArrival(each.numeral, bassOf(each), goal.numeral),
+        isDeceptiveArrival(
+          each.numeral,
+          bassOf(each),
+          goal.numeral,
+          goalChord.bassMember,
+        ),
       ),
     );
     if (familyOf(goalChord.chord) !== "Triad") continue;
@@ -156,7 +180,7 @@ export function derivedCadences(
       approaches.some((each) => kindOf(each) === kind),
     );
     kinds.forEach((kind, index) => {
-      const authentic = cadenceOf(goal, "Authentic", [
+      const authentic = cadenceOf(heard, goal, "Authentic", [
         ...approaches
           .filter((each) => kindOf(each) === kind)
           .map((each) => each.id),
@@ -171,12 +195,36 @@ export function derivedCadences(
       });
     });
   }
-  return rebuiltFrom(
-    found,
-    all.flatMap((each) => (each.kind === "Cadence" ? [each] : [])),
-    (each) => each.restsOn.at(-1),
-    near,
+  const earlier = all.flatMap((each) =>
+    each.kind === "Cadence" ? [each] : [],
   );
+  const lost = earlier.filter(
+    (each) =>
+      near.has(each.restsOn.at(-1) ?? "") &&
+      !found.has(each.id) &&
+      (isLive(each) || isWaitingForPhrase(each)),
+  );
+  return [
+    ...[...found.values()].map((each) => standingAsBefore(hypotheses, each)),
+    ...lost.map((each) => ({ ...each, status: "Closed" as const })),
+  ];
+}
+
+/** The chord member in the bass of a six-four chord: its fifth. */
+const SIX_FOUR = 2;
+
+/** The cadence as found now, standing with the phrases as it did before: set aside for want of a phrase, or known to be a phrase's goal. */
+function standingAsBefore(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  cadence: CadenceHypothesis,
+): CadenceHypothesis {
+  const known = hypotheses.get(cadence.id);
+  if (known === undefined) return cadence;
+  if (isWaitingForPhrase(known))
+    return { ...cadence, status: known.status, reasons: known.reasons };
+  return isLive(known) && isKnownAsGoal(known)
+    ? { ...cadence, fit: known.fit, reasons: known.reasons }
+    : cadence;
 }
 
 /** The kinds of authentic cadence, from the most final, so that the most final kind the approaches allow keeps the cadence's plain id. */
@@ -216,7 +264,7 @@ function chordHypothesisOf(
 const WORDS = {
   Plagal: {
     condition: cadenceConditions.plagalChords,
-    goal: cadenceConditions.phraseGoal,
+    goal: cadenceConditions.endsPhrase,
     label: (key: string) => `Plagal cadence in ${key}`,
     claim: (key: string) =>
       `The phrase closes on the tonic of ${key}, reached from its subdominant.`,
@@ -224,7 +272,7 @@ const WORDS = {
   },
   Deceptive: {
     condition: cadenceConditions.deceptiveChords,
-    goal: cadenceConditions.phraseGoal,
+    goal: cadenceConditions.endsPhrase,
     label: (key: string) => `Deceptive cadence in ${key}`,
     claim: (key: string) =>
       `The dominant of ${key} moves to the submediant where its tonic was expected.`,
@@ -232,7 +280,7 @@ const WORDS = {
   },
   Phrygian: {
     condition: cadenceConditions.phrygianChords,
-    goal: cadenceConditions.phraseGoal,
+    goal: cadenceConditions.endsPhrase,
     label: (key: string) => `Phrygian half cadence in ${key}`,
     claim: (key: string) =>
       `The phrase comes to rest on the dominant of ${key}, reached from iv⁶.`,
@@ -240,7 +288,7 @@ const WORDS = {
   },
   Authentic: {
     condition: cadenceConditions.authenticChords,
-    goal: cadenceConditions.phraseGoal,
+    goal: cadenceConditions.endsPhrase,
     label: (key: string) => `Authentic cadence in ${key}`,
     claim: (key: string) =>
       `The phrase closes on the tonic of ${key}, reached from its dominant.`,
@@ -248,7 +296,7 @@ const WORDS = {
   },
   Half: {
     condition: cadenceConditions.halfChord,
-    goal: cadenceConditions.phraseGoal,
+    goal: cadenceConditions.endsPhrase,
     label: (key: string) => `Half cadence in ${key}`,
     claim: (key: string) =>
       `The phrase comes to rest on the dominant of ${key}.`,
@@ -264,11 +312,29 @@ const WORDS = {
   },
 } as const;
 
+/** The event at which the beat that begins at the given event is over, or the goal chord's end if that comes sooner; undefined until it is heard. */
+function arrivalEnd(
+  heard: Heard,
+  start: number,
+  goalEnd: number | undefined,
+): number | undefined {
+  const arrival = heard.events[start];
+  if (arrival === undefined) return goalEnd;
+  const beat = beatLengthOf(arrival.timeSignature);
+  const after = heard.events.find(
+    (each) => each.index > start && each.onset >= arrival.onset + beat,
+  )?.index;
+  if (after === undefined) return goalEnd;
+  return goalEnd === undefined ? after : Math.min(after, goalEnd);
+}
+
 function cadenceOf(
+  heard: Heard,
   goal: NumeralHypothesis,
   cadence: CadenceKind,
   restsOn: readonly string[],
 ): CadenceHypothesis {
+  const end = arrivalEnd(heard, goal.start, goal.end);
   const key = keyName(goal.key);
   const words = WORDS[cadence];
   const reasons: readonly Reason[] = [
@@ -283,12 +349,13 @@ function cadenceOf(
     claim: words.claim(key),
     pattern: words.pattern,
     start: goal.start,
-    end: goal.end,
-    status: goal.status,
+    end,
+    status: !isLive(goal) ? goal.status : end === undefined ? "Open" : "Ended",
     fit: cadenceFit(cadence),
     restsOn,
     reasons,
     cadence,
     key: goal.key,
+    goalEnd: goal.end,
   };
 }

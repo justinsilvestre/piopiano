@@ -157,11 +157,11 @@ describe("lanes, for an analysis that ranks its hypotheses", () => {
   });
 
   it("lets only one of two rivals that fit their patterns equally well lead", () => {
-    const leadsAt18 = (id: string) =>
-      lanes(ranked, 18, undefined)
+    const leadsAt1 = (id: string) =>
+      lanes(ranked, 1, undefined)
         .flatMap((lane) => lane.bars)
         .find((each) => each.belief.hypothesis.id === id)?.leads;
-    expect([leadsAt18("key:18:G"), leadsAt18("key:18:Gm")]).toContain(false);
+    expect([leadsAt1("key:0:C"), leadsAt1("key:0:Am")]).toContain(false);
   });
 
   it("gives the Roman numerals lane only the rows its bars ever need under the readings highlighted", () => {

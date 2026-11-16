@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   chords,
+  chordsToMeasureFour,
   labelsOf,
 } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
 
@@ -24,12 +25,12 @@ describe("cadences heard by the engine", () => {
   });
 
   it("hears IV leading to I as a plagal cadence", () => {
-    const events = chords(tonic, ["F3", "F4", "A4", "C5"], tonic);
+    const events = chordsToMeasureFour(tonic, ["F3", "F4", "A4", "C5"], tonic);
     expect(labelsOf(events, "Cadence")).toContain("Plagal cadence in C major");
   });
 
   it("hears V in root position leading to vi as a deceptive cadence", () => {
-    const events = chords(
+    const events = chordsToMeasureFour(
       tonic,
       ["G2", "D4", "G4", "B4"],
       ["A2", "C4", "E4", "C5"],
@@ -40,7 +41,7 @@ describe("cadences heard by the engine", () => {
   });
 
   it("hears iv⁶ leading to V in minor as a Phrygian half cadence", () => {
-    const events = chords(
+    const events = chordsToMeasureFour(
       ["A2", "E4", "A4", "C5"],
       ["F3", "D4", "A4", "D5"],
       ["E3", "E4", "G#4", "B4"],
@@ -51,14 +52,14 @@ describe("cadences heard by the engine", () => {
   });
 
   it("hears V⁶ leading to I as an inverted imperfect authentic cadence", () => {
-    const events = chords(tonic, ["B2", "D4", "G4", "D5"], tonic);
+    const events = chordsToMeasureFour(tonic, ["B2", "D4", "G4", "D5"], tonic);
     expect(labelsOf(events, "Cadence")).toContain(
       "Inverted imperfect authentic cadence in C major",
     );
   });
 
   it("hears vii°⁶ leading to I as a leading-tone imperfect authentic cadence", () => {
-    const events = chords(tonic, ["D3", "F4", "B4", "D5"], tonic);
+    const events = chordsToMeasureFour(tonic, ["D3", "F4", "B4", "D5"], tonic);
     expect(labelsOf(events, "Cadence")).toContain(
       "Leading-tone imperfect authentic cadence in C major",
     );

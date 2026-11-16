@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   chords,
+  chordsToMeasureFour,
   labelsOf,
 } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
 import type { TestEvent } from "#state/harmonicAnalysis/observations/passageForTest.ts";
@@ -41,7 +42,7 @@ describe("ways of modulating heard by the engine", () => {
   });
 
   it("hears the chord a modulation turns on as its pivot chord", () => {
-    const events = chords(
+    const events = chordsToMeasureFour(
       ["C3", "E4", "G4", "C5"],
       ["A2", "E4", "A4", "C5"],
       ["D3", "D4", "F#4", "A4"],

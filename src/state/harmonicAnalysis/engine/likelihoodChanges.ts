@@ -1,5 +1,6 @@
 /** The changes of likelihood an event makes: each live hypothesis that became likelier or less likely, with the reason. */
 import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
+import { phrasesEndingFinder } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
 import type { Change } from "#state/harmonicAnalysis/engine/changes.ts";
 import { supportsAmong } from "#state/harmonicAnalysis/engine/dependence.ts";
 import type {
@@ -41,12 +42,16 @@ export function likelihoodChanges(
       ? undefined
       : now > earlier;
   };
+  const phrasesEnding = phrasesEndingFinder(hypotheses);
   const groundMovedWith = (hypothesis: Hypothesis, risen: boolean) =>
-    supportsAmong(
-      (id) => hypotheses.get(id),
-      () => chords,
-      hypothesis,
-    ).find((ground) => hasRisen(ground.id) === risen)?.id;
+    [
+      ...supportsAmong(
+        (id) => hypotheses.get(id),
+        () => chords,
+        hypothesis,
+      ),
+      ...phrasesEnding(hypothesis.id),
+    ].find((ground) => hasRisen(ground.id) === risen)?.id;
   return [...after.keys()].flatMap((id): Change[] => {
     const hypothesis = hypotheses.get(id);
     const risen = hasRisen(id);

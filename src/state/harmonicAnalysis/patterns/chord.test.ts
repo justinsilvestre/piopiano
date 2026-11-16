@@ -6,6 +6,7 @@ import {
   pitchClassesOf,
   symbolOf,
   wordsFor,
+  wordsWithArticle,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
 import {
   chord,
@@ -75,5 +76,23 @@ describe("chord", () => {
 describe("chordFit", () => {
   it("gives the share of the chord's members heard", () => {
     expect(chordFit(chord("C"), new Set([0, 4]))).toBeCloseTo(2 / 3);
+  });
+});
+
+describe("wordsWithArticle", () => {
+  it('says "an" before a root whose letter name begins with a vowel sound', () => {
+    expect(
+      ["F", "E", "A"].map((root) => wordsWithArticle(chord(root))),
+    ).toEqual(["an F-major triad", "an E-major triad", "an A-major triad"]);
+  });
+
+  it('says "a" before any other root', () => {
+    expect(wordsWithArticle(chord("C"))).toBe("a C-major triad");
+  });
+
+  it("goes by the first word where the root comes last", () => {
+    expect(wordsWithArticle(chord("F#", "HalfDiminishedSeventh"))).toBe(
+      "a half-diminished seventh chord on F♯",
+    );
   });
 });

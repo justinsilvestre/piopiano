@@ -7,6 +7,7 @@
  */
 
 import type { Dependence } from "#state/harmonicAnalysis/analysis.ts";
+import { isWaitingForPhrase } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
 import {
   type ChordHypothesis,
   type Hypothesis,
@@ -108,12 +109,15 @@ function statusAfterLoss(
     () => hypotheses.ofKind("Chord").map((each) => get(each.id) ?? each),
     hypothesis,
   );
-  const lost = supports.filter((each) => !isLive(each));
+  // A cadence set aside for want of a likely phrase still stands under its phrases, which decide whether it comes back.
+  const stands = (each: Hypothesis) =>
+    isLive(each) || (hypothesis.kind === "Phrase" && isWaitingForPhrase(each));
+  const lost = supports.filter((each) => !stands(each));
   const isLost =
     dependence === "All"
       ? lost.length > 0
       : [...new Set(supports.map((each) => each.kind))].some((kind) =>
-          supports.every((each) => each.kind !== kind || !isLive(each)),
+          supports.every((each) => each.kind !== kind || !stands(each)),
         );
   if (!isLost) return undefined;
   return lost.some((each) => each.status === "Unlikely")
@@ -122,8 +126,8 @@ function statusAfterLoss(
 }
 
 /**
- * The hypotheses the given one rests on. An embellishing tone also rests on its chords read with other endings,
- * since a hypothesis with another ending still holds its note as a decoration.
+ * The hypotheses the given one rests on. An embellishing tone also rests on its chords read with other endings that reach its note,
+ * since such a hypothesis still holds the note as a decoration.
  */
 export function supportsOf(
   hypotheses: ReadonlyMap<string, Hypothesis>,
@@ -148,12 +152,16 @@ export function supportsAmong(
   const named = hypothesis.restsOn.flatMap((id) => get(id) ?? []);
   if (hypothesis.kind !== "Embellishment") return named;
   const own = named.flatMap((each) => (each.kind === "Chord" ? [each] : []));
+  // A chord read as ending before the note holds no decoration there.
+  const reaches = (chord: Hypothesis) =>
+    chord.end === undefined || chord.end > hypothesis.start;
   return [
     ...named,
     ...chordsOf().filter(
       (each) =>
         each.kind === "Chord" &&
         !hypothesis.restsOn.includes(each.id) &&
+        reaches(each) &&
         own.some((chord) => familyOf([each], chord).length > 0),
     ),
   ];
