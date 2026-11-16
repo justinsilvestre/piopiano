@@ -997,3 +997,16 @@ button.analysis-lane-name:hover {
   font-weight: 600;
   cursor: pointer;
 }
+
+/* The list of what a note changes: the other readings, set off from the changes to the most likely way of hearing the passage */
+
+.analysis-panel .analysis-changes-others {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.analysis-change-list + .analysis-more-changes,
+.analysis-empty + .analysis-more-changes {
+  margin-top: 10px;
+}

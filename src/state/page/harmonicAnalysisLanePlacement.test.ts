@@ -20,6 +20,21 @@ const hypotheses: readonly Hypothesis[] = [
     claim: "A C-major triad over G.",
     dependsOn: ["bass-G"],
   },
+  { id: "key-C", layer: "Key", label: "C major", claim: "In C major." },
+  {
+    id: "numeral-I",
+    layer: "Function",
+    label: "C: I",
+    claim: "The tonic.",
+    dependsOn: ["chord-C", "key-C"],
+  },
+  {
+    id: "numeral-V",
+    layer: "Function",
+    label: "F: V",
+    claim: "The dominant.",
+    dependsOn: ["chord-C", "key-C"],
+  },
 ];
 
 const analysis = {
@@ -49,8 +64,8 @@ describe("alongsideFilter", () => {
   const isAlongside = alongsideFilter(
     analysis,
     0,
-    new Set(["bass-C", "chord-C", "chord-C/G"]),
-    undefined,
+    new Set(["bass-C", "chord-C", "chord-C/G", "key-C", "numeral-I"]),
+    "bass-G",
   );
 
   it("shows a chord over a reading of the bass the interpretation takes", () => {
@@ -59,5 +74,17 @@ describe("alongsideFilter", () => {
 
   it("leaves out a chord over a reading of the bass the interpretation does not take", () => {
     expect(isAlongside(beliefOf("chord-C/G"))).toBe(false);
+  });
+
+  it("shows a Roman numeral the interpretation takes", () => {
+    expect(isAlongside(beliefOf("numeral-I"))).toBe(true);
+  });
+
+  it("leaves out a Roman numeral the interpretation does not take, though it takes its key and chord elsewhere", () => {
+    expect(isAlongside(beliefOf("numeral-V"))).toBe(false);
+  });
+
+  it("shows the chosen hypothesis whatever the interpretation takes", () => {
+    expect(isAlongside(beliefOf("bass-G"))).toBe(true);
   });
 });

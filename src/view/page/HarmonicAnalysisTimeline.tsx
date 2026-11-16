@@ -252,6 +252,7 @@ function LaneRow({
               hypothesis={bar.belief.hypothesis}
               standing={bar.belief.standing}
               likelihood={bar.belief.likelihood}
+              rank={bar.rank}
               isOngoing={bar.belief.span.end === undefined}
               start={bar.start}
               end={bar.end}
@@ -312,6 +313,7 @@ const BarButton = memo(function BarButton({
   hypothesis,
   standing,
   likelihood,
+  rank,
   isOngoing,
   start,
   end,
@@ -325,6 +327,7 @@ const BarButton = memo(function BarButton({
   hypothesis: Hypothesis;
   standing: Standing;
   likelihood: number;
+  rank: Bar["rank"];
   isOngoing: boolean;
   start: number;
   end: number;
@@ -360,7 +363,7 @@ const BarButton = memo(function BarButton({
         } as CSSProperties
       }
       title={hypothesis.claim}
-      aria-label={`${layerName(hypothesis.layer)}: ${hypothesis.label}. ${hypothesis.claim} ${likelihoodWord(standing, likelihood)}.`}
+      aria-label={`${layerName(hypothesis.layer)}: ${hypothesis.label}. ${hypothesis.claim} ${likelihoodWord(standing, rank)}.`}
       aria-pressed={emphasis === "Chosen"}
       onClick={() =>
         dispatch(actions.harmonicAnalysisHypothesisChosen(hypothesis.id))

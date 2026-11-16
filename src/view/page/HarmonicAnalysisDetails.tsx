@@ -18,7 +18,7 @@ import {
   likelihoodCurve,
 } from "#state/page/harmonicAnalysisDetails.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
-import { EvidenceList } from "#view/page/HarmonicAnalysisChanges.tsx";
+import { EvidenceList } from "#view/page/HarmonicAnalysisEvidence.tsx";
 import { TermText } from "#view/page/HarmonicAnalysisTerms.tsx";
 import { LikelihoodMeter } from "#view/ui/LikelihoodMeter.tsx";
 
@@ -110,9 +110,7 @@ function HeldDetails({
       <p className="analysis-standing">
         <span>{held.place}</span>
         <LikelihoodMeter likelihood={held.belief.likelihood} />
-        <span>
-          {likelihoodWord(held.belief.standing, held.belief.likelihood)}
-        </span>
+        <span>{likelihoodWord(held.belief.standing, held.rank)}</span>
       </p>
       <LikelihoodChart
         analysis={analysis}

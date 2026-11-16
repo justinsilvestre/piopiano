@@ -70,7 +70,16 @@ describe("toAnalysis", () => {
   });
 
   it("describes what begins at each event", () => {
-    expect(analysisOf("C5", "E5").events[1]?.heard).toBe("E5 begins.");
+    expect(analysisOf("C5", "E5").events[1]?.heard).toBe(
+      "E in the right hand, a third above the C.",
+    );
+  });
+
+  it("names a reading of the bass as the bass, after its note", () => {
+    const labels = analysisOf("C5", "E5")
+      .hypotheses.filter((each) => each.pattern?.id === "bass")
+      .map((each) => each.label);
+    expect(labels).toContain("Bass: C");
   });
 
   it("names the pattern each hypothesis is an instance of", () => {

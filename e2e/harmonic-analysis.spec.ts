@@ -35,6 +35,15 @@ test("a note that changes nothing says so", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("the changes to less likely readings come after the main ones, under their own heading", async ({
+  page,
+}) => {
+  await openAnalysis(page);
+  await expect(
+    page.locator(".analysis-changes-others ~ .analysis-change-list"),
+  ).toContainText("A minor");
+});
+
 test("choosing a reading shows the readings it competes with", async ({
   page,
 }) => {

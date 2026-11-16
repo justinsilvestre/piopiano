@@ -1,5 +1,5 @@
 import { actions } from "#state/app/appAction.ts";
-import { layerName } from "#state/harmonicAnalysis/wording.ts";
+import { layerName, readingName } from "#state/harmonicAnalysis/wording.ts";
 import { analysisOf, type Model } from "#state/page/harmonicAnalysis.ts";
 import {
   type Choice,
@@ -78,7 +78,7 @@ function ChoiceName({ choice }: { choice: Choice }) {
   const { hypothesis, likelihood } = choice.root;
   return (
     <>
-      <strong>{hypothesis.label}</strong>
+      <strong>{readingName(hypothesis)}</strong>
       <span className="analysis-reading-place">{choice.place}</span>
       <LikelihoodMeter likelihood={likelihood} />
     </>

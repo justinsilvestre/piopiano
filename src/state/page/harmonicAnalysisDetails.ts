@@ -1,4 +1,5 @@
-/** What the analysis page says in words beside the timeline: the changes the current event made, and the story of the chosen hypothesis. */
+/** What the analysis page says in words about the chosen hypothesis: what it rests on and competes with, and its story so far. */
+import { compare } from "#core/compare.ts";
 import {
   type Analysis,
   dependentIdsAt,
@@ -12,118 +13,12 @@ import {
   beliefIn,
   beliefsAt,
   type Change,
-  changesAt,
   heardUntil,
   historyOf,
   spanUntil,
 } from "#state/harmonicAnalysis/belief.ts";
+import { type Rank, rankFinder } from "#state/harmonicAnalysis/beliefRank.ts";
 import { spanLabel } from "#state/harmonicAnalysis/position.ts";
-
-/** The revisions an event made, as the page lists them. */
-export type ChangeLine = Readonly<{
-  change: Change;
-  /** Where in the passage the revised hypothesis lies, such as "Measures 1–3". */
-  place: string;
-  /** Whether the revision is about music heard before the current event. */
-  looksBack: boolean;
-}>;
-
-export function changeLines(
-  analysis: Analysis,
-  eventIndex: number,
-): readonly ChangeLine[] {
-  const onset = analysis.events[eventIndex]?.onset ?? 0;
-  const until = heardUntil(analysis, eventIndex);
-  const lines = changesAt(analysis, eventIndex).map((change) => ({
-    change,
-    place: spanLabel(analysis, spanUntil(change.span, until)),
-    looksBack: change.span.start < onset - TOLERANCE,
-  }));
-  return [...lines.filter(isNews), ...lines.filter((line) => !isNews(line))];
-}
-
-/** How many of an event's changes are listed until all of them are asked for, since a busy event can make hundreds. */
-export const CHANGES_LISTED_AT_FIRST = 25;
-
-/** A revision of an event, with the revisions that only follow from it. */
-export type ChangeGroup = Readonly<{
-  line: ChangeLine;
-  followers: readonly ChangeLine[];
-}>;
-
-/**
- * The revisions an event made, each with those that follow from it gathered beneath:
- * a revision follows from another when all its evidence came through the other's hypothesis.
- */
-export function changeGroups(
-  analysis: Analysis,
-  eventIndex: number,
-): readonly ChangeGroup[] {
-  const known = changeGroupsByAnalysis.get(analysis) ?? new Map();
-  changeGroupsByAnalysis.set(analysis, known);
-  const found = known.get(eventIndex) ?? groupsWorkedOut(analysis, eventIndex);
-  known.set(eventIndex, found);
-  return found;
-}
-
-const changeGroupsByAnalysis = new WeakMap<
-  Analysis,
-  Map<number, readonly ChangeGroup[]>
->();
-
-function groupsWorkedOut(
-  analysis: Analysis,
-  eventIndex: number,
-): readonly ChangeGroup[] {
-  const lines = changeLines(analysis, eventIndex);
-  const changedIds = new Set(lines.map((line) => line.change.hypothesis.id));
-  const leaderOf = (line: ChangeLine): string | undefined => {
-    const [first, ...rest] = line.change.revision.evidence;
-    const via = first?.via;
-    const isFollower =
-      via !== undefined &&
-      via !== line.change.hypothesis.id &&
-      changedIds.has(via) &&
-      rest.every((evidence) => evidence.via === via);
-    return isFollower ? via : undefined;
-  };
-  const leaders = new Map(
-    lines.map((line) => [line.change.hypothesis.id, leaderOf(line)]),
-  );
-  const topOf = (id: string, seen: readonly string[] = []): string => {
-    const leader = leaders.get(id);
-    return leader === undefined || seen.includes(leader)
-      ? id
-      : topOf(leader, [...seen, id]);
-  };
-  const tops = lines.filter(
-    (line, index) =>
-      topOf(line.change.hypothesis.id) === line.change.hypothesis.id &&
-      lines.findIndex(
-        (other) => other.change.hypothesis.id === line.change.hypothesis.id,
-      ) === index,
-  );
-  const repeats = lines.filter(
-    (line) =>
-      !tops.includes(line) &&
-      topOf(line.change.hypothesis.id) === line.change.hypothesis.id,
-  );
-  return [...tops, ...repeats].map((line) => ({
-    line,
-    followers: tops.includes(line)
-      ? lines.filter(
-          (other) =>
-            other.change.hypothesis.id !== line.change.hypothesis.id &&
-            topOf(other.change.hypothesis.id) === line.change.hypothesis.id,
-        )
-      : [],
-  }));
-}
-
-/** A span coming to its end says little, so those revisions are listed after the others. */
-function isNews(line: ChangeLine): boolean {
-  return line.change.revision.kind !== "Boundary";
-}
 
 export type Details = Readonly<{
   hypothesis: Hypothesis;
@@ -133,6 +28,8 @@ export type Details = Readonly<{
 
 export type Held = Readonly<{
   belief: Belief;
+  /** How the hypothesis stands next to the others, for the word that says how likely it is. */
+  rank: Rank;
   place: string;
   /** Its revisions so far, oldest first. */
   history: readonly Change[];
@@ -155,11 +52,12 @@ export function detailsOf(
   const beliefs = beliefsAt(analysis, eventIndex);
   const belief = beliefs.find((each) => each.hypothesis.id === hypothesis.id);
   const among = (ids: readonly string[]) =>
-    beliefs.filter((each) => ids.includes(each.hypothesis.id));
+    namedOnce(beliefs.filter((each) => ids.includes(each.hypothesis.id)));
   return {
     hypothesis,
     held: belief && {
       belief,
+      rank: rankFinder(analysis, eventIndex)(belief),
       place: spanLabel(
         analysis,
         spanUntil(belief.span, heardUntil(analysis, eventIndex)),
@@ -176,6 +74,26 @@ export function detailsOf(
     },
   };
 }
+
+/**
+ * The beliefs with each reading named once: of those with the same name in the same row that begin together, such as one chord
+ * read with several endings, only the one that stands best, and of those the likeliest. They keep the order given.
+ */
+function namedOnce(beliefs: readonly Belief[]): readonly Belief[] {
+  const best = new Map<string, Belief>();
+  const nameOf = ({ hypothesis, span }: Belief) =>
+    JSON.stringify([hypothesis.layer, hypothesis.label, span.start]);
+  const orderOf = (belief: Belief) =>
+    [STANDING_ORDER[belief.standing], -belief.likelihood] as const;
+  for (const belief of beliefs) {
+    const known = best.get(nameOf(belief));
+    if (known === undefined || compare(orderOf(belief), orderOf(known)) < 0)
+      best.set(nameOf(belief), belief);
+  }
+  return beliefs.filter((belief) => best.get(nameOf(belief)) === belief);
+}
+
+const STANDING_ORDER = { Live: 0, SetAside: 1, RuledOut: 2 } as const;
 
 /**
  * How likely a hypothesis was after each event from the one that proposed it to the given one, as points of a chart:
@@ -195,5 +113,3 @@ export function likelihoodCurve(
   const last = points.at(-1);
   return last === undefined ? [] : [...points, [eventIndex + 1, last[1]]];
 }
-
-const TOLERANCE = 1 / 1024;

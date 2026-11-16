@@ -1,4 +1,12 @@
 import { describe, expect, it } from "vitest";
+import type {
+  Analysis,
+  Hypothesis,
+  Layer,
+  Segment,
+  Span,
+} from "#state/harmonicAnalysis/analysis.ts";
+import { emerged, heard } from "#state/harmonicAnalysis/authoring.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import { rankedInterpretationsAt } from "#state/harmonicAnalysis/rankedInterpretations.ts";
 
@@ -56,5 +64,92 @@ describe("rankedInterpretationsAt on the opening of Clementi's Sonatina", () => 
         0,
       ),
     ).toBeUndefined();
+  });
+});
+
+/**
+ * A passage of two chords in which the key changes at the second chord. Each chord has a numeral in each key,
+ * and the two numerals of a chord are rivals.
+ */
+describe("rankedInterpretationsAt where the key changes at a chord", () => {
+  const reading = (
+    id: string,
+    layer: Layer,
+    links: Partial<Hypothesis> = {},
+  ): Hypothesis => ({ id, layer, label: id, claim: "", ...links });
+  const numeral = (key: string, chord: string) =>
+    reading(`${chord} in ${key}`, "Function", {
+      dependsOn: [chord, key],
+      rivals: [`${chord} in ${key === "old" ? "new" : "old"}`],
+    });
+  const first: Span = { start: 0, end: 0.25 };
+  const second: Span = { start: 0.25, end: undefined };
+  const spans = {
+    old: first,
+    new: second,
+    opening: first,
+    arrival: second,
+    "opening in old": first,
+    "opening in new": first,
+    "arrival in old": second,
+    "arrival in new": second,
+  };
+  const path = (...ids: readonly string[]): readonly Segment[] =>
+    ids.map((id, index) => ({ id, from: index, to: index + 1 }));
+  const analysis: Analysis = {
+    title: "",
+    composer: "",
+    excerpt: "",
+    musicXml: "",
+    firstMeasureNumber: 1,
+    measureLength: 1,
+    beatLength: 0.25,
+    length: 0.5,
+    hypotheses: [
+      reading("old", "Key"),
+      reading("new", "Key"),
+      reading("opening", "Harmony"),
+      reading("arrival", "Harmony"),
+      numeral("old", "opening"),
+      numeral("new", "opening"),
+      numeral("old", "arrival"),
+      numeral("new", "arrival"),
+    ],
+    events: [
+      heard(0, ""),
+      {
+        ...heard(
+          0.25,
+          "",
+          ...Object.entries(spans).map(([id, span]) => ({
+            ...emerged(id, span),
+            standing: "Live" as const,
+          })),
+        ),
+        likelihoods: new Map(Object.keys(spans).map((id) => [id, 1])),
+        rankings: {
+          Key: { best: path("old", "new"), alternatives: [], margin: 1 },
+          Harmony: {
+            best: path("opening", "arrival"),
+            alternatives: [],
+            margin: 1,
+          },
+        },
+      },
+    ],
+  };
+  const members =
+    rankedInterpretationsAt(analysis, 1)?.[0]?.memberIds ?? new Set();
+
+  it("takes the numeral of the chord in the key that begins there", () => {
+    expect(members.has("arrival in new")).toBe(true);
+  });
+
+  it("leaves out the numeral of the chord in the key that ended there", () => {
+    expect(members.has("arrival in old")).toBe(false);
+  });
+
+  it("takes the numeral of the earlier chord in the key that held then", () => {
+    expect(members.has("opening in old")).toBe(true);
   });
 });

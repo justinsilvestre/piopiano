@@ -201,10 +201,11 @@ export type Revision = Readonly<{
 }>;
 
 /**
- * One reason for a revision: a finding weighed by hand, or a condition of the hypothesis's pattern that the notes meet or fail.
+ * One reason for a revision: a finding weighed by hand, a condition of the hypothesis's pattern that the notes meet or fail,
+ * or a finding about the hypothesis's rivals or about what it rests on.
  * Unless the analysis works out likelihoods at each event, a hypothesis's likelihood is the sum of the weights of all its evidence so far, kept between 0 and 1.
  */
-export type Evidence = Weighed | Condition;
+export type Evidence = Weighed | Condition | Finding;
 
 export type Weighed = Readonly<{
   kind: "Weighed";
@@ -224,6 +225,15 @@ export type Condition = Readonly<{
   /** Whether the condition, not met so far, may still turn out to be met as more of the music is heard. */
   isPending?: boolean;
   /** The hypothesis through which the condition bears on this one, when it is not found in the notes directly. */
+  via?: string;
+}>;
+
+/** What the analysis found when it compared the hypothesis with its rivals, or looked at what the hypothesis rests on. */
+export type Finding = Readonly<{
+  kind: "Finding";
+  /** The finding as a full sentence that is true of the passage. */
+  finding: string;
+  /** The hypothesis whose own change this finding follows from, when it is not found in the notes directly. */
   via?: string;
 }>;
 

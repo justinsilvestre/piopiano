@@ -18,6 +18,7 @@ import {
   changesAt,
   compareByLikelihood,
 } from "#state/harmonicAnalysis/belief.ts";
+import { type Rank, rankFinder } from "#state/harmonicAnalysis/beliefRank.ts";
 import type { Placement } from "#state/page/harmonicAnalysis.ts";
 import {
   type HeardAs,
@@ -47,6 +48,8 @@ export type Bar = Readonly<{
   row: number;
   /** Whether none of its rivals is likelier, or is as likely and fits its pattern better. */
   leads: boolean;
+  /** How the hypothesis stands next to the others, for the word that says how likely it is. */
+  rank: Rank;
   /** What the current event did to the hypothesis, if anything. */
   change: RevisionKind | undefined;
   emphasis: Emphasis;
@@ -104,6 +107,7 @@ function lanesWorkedOut(
     ((id: string): Emphasis =>
       memberIds === undefined || memberIds.has(id) ? "Plain" : "Aside");
   const isLeading = leaderFinder(analysis, beliefs);
+  const rankOf = rankFinder(analysis, eventIndex);
   const isAlongside = alongsideFilter(
     analysis,
     eventIndex,
@@ -127,6 +131,7 @@ function lanesWorkedOut(
       bars: placed.map((bar) => ({
         ...bar,
         leads: isLeading(bar.belief),
+        rank: rankOf(bar.belief),
         change: changes.get(bar.belief.hypothesis.id),
         emphasis: emphasisOf(bar.belief.hypothesis.id),
       })),

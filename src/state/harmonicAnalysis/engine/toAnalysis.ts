@@ -1,39 +1,32 @@
 /**
- * Turns the engine's snapshots into the analysis the screen shows. Each change the engine records at an event becomes a revision
- * that states the hypothesis's span, standing, and fit, with the conditions of its pattern behind the change as evidence.
+ * Turns the engine's snapshots into the analysis the screen shows: its events with their revisions (see `toRevisions.ts`),
+ * and its hypotheses with what each rests on and competes with.
  */
 
 import { equals } from "#core/equals.ts";
 import type {
   Analysis,
   AnalysisNote,
-  Condition,
   Hypothesis,
   Layer,
   MusicalEvent,
   Ranking,
-  Revision,
-  RevisionKind,
-  Span,
-  Standing,
 } from "#state/harmonicAnalysis/analysis.ts";
-import type {
-  Change,
-  ChangeKind,
-} from "#state/harmonicAnalysis/engine/changes.ts";
+import type { ChangeKind } from "#state/harmonicAnalysis/engine/changes.ts";
 import {
   dependenceOf,
   supportsAmong,
   supportsOf,
 } from "#state/harmonicAnalysis/engine/dependence.ts";
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
+import { heardInWords } from "#state/harmonicAnalysis/engine/heardInWords.ts";
 import {
   type Hypothesis as EngineHypothesis,
   isLive,
-  type Status,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { projectionsOf } from "#state/harmonicAnalysis/engine/projections.ts";
 import { rivalIndexOf } from "#state/harmonicAnalysis/engine/rivalIndex.ts";
+import { revisionsOf } from "#state/harmonicAnalysis/engine/toRevisions.ts";
 import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
 import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
 import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
@@ -61,13 +54,8 @@ export function toAnalysis(
         shownIds.add(change.hypothesisId);
     return {
       onset: onsetOf(index),
-      heard: heardAt(observations, index),
-      revisions: snapshot.changes.flatMap((change) => {
-        const hypothesis = snapshot.hypotheses.get(change.hypothesisId);
-        return hypothesis !== undefined && shownIds.has(hypothesis.id)
-          ? [revisionOf(change, hypothesis, onsetOf)]
-          : [];
-      }),
+      heard: heardInWords(observations, index),
+      revisions: revisionsOf(snapshot, snapshots[index - 1], shownIds, onsetOf),
       rankings: rankingsOf(snapshot, shownIds),
       likelihoods: snapshot.likelihoods,
     };
@@ -117,27 +105,6 @@ function noteIdsOf(hypothesis: EngineHypothesis): readonly number[] {
   return [];
 }
 
-const KINDS = {
-  Opened: "Emergence",
-  Recovered: "Recovery",
-  Recontextualized: "Recontextualization",
-  Strengthened: "Strengthening",
-  Weakened: "Weakening",
-  FitRaised: "FitGain",
-  FitLowered: "FitLoss",
-  Bounded: "Boundary",
-  Resegmented: "Resegmentation",
-  Closed: "Closure",
-  Outranked: "Weakening",
-} satisfies Record<ChangeKind, RevisionKind>;
-
-const STANDINGS = {
-  Open: "Live",
-  Ended: "Live",
-  Unlikely: "SetAside",
-  Closed: "RuledOut",
-} satisfies Record<Status, Standing>;
-
 function isOpening(kind: ChangeKind): boolean {
   return kind === "Opened" || kind === "Recontextualized";
 }
@@ -146,33 +113,6 @@ function isOpening(kind: ChangeKind): boolean {
 function isShown(snapshot: Snapshot, id: string): boolean {
   const hypothesis = snapshot.hypotheses.get(id);
   return hypothesis !== undefined && isLive(hypothesis);
-}
-
-function revisionOf(
-  change: Change,
-  hypothesis: EngineHypothesis,
-  onsetOf: (eventIndex: number) => number,
-): Revision {
-  const span: Span = {
-    start: onsetOf(hypothesis.start),
-    end: hypothesis.end === undefined ? undefined : onsetOf(hypothesis.end),
-  };
-  return {
-    hypothesisId: hypothesis.id,
-    kind: KINDS[change.kind],
-    span,
-    standing: STANDINGS[hypothesis.status],
-    fit: hypothesis.fit,
-    evidence: change.reasons.map(
-      (reason): Condition => ({
-        kind: "Condition",
-        condition: reason.condition,
-        isMet: reason.isMet,
-        ...(reason.isPending === true ? { isPending: true } : {}),
-        ...(reason.via === undefined ? {} : { via: reason.via }),
-      }),
-    ),
-  };
 }
 
 /**
@@ -226,7 +166,7 @@ function hypothesesOf(
       {
         id,
         layer: hypothesis.layer,
-        label: hypothesis.label,
+        label: labelOf(observations, hypothesis),
         claim: hypothesis.claim,
         pattern: hypothesis.pattern,
         ...(dependsOn.length > 0 ? { dependsOn } : {}),
@@ -239,22 +179,21 @@ function hypothesesOf(
   });
 }
 
-/** What begins at the event, such as "C5 and C3 begin." */
-function heardAt(observations: Observations, eventIndex: number): string {
-  const names = (observations.events[eventIndex]?.struckIds ?? []).flatMap(
-    (id) => {
-      const note = observations.notes[id];
-      return note === undefined
-        ? []
-        : [`${nameOf(note.spelling)}${Math.floor(note.midi / 12) - 1}`];
-    },
-  );
-  if (names.length === 0) return "Nothing new begins.";
-  const listed =
-    names.length === 1
-      ? names[0]
-      : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
-  return `${listed} ${names.length === 1 ? "begins" : "begin"}.`;
+/**
+ * The label of the hypothesis's bar. A reading of the bass is named as the bass and after its note, as "Bass: C",
+ * so that its bar reads like those of the melody and the inner voices.
+ */
+function labelOf(
+  observations: Observations,
+  hypothesis: EngineHypothesis,
+): string {
+  const note =
+    hypothesis.kind === "Bass"
+      ? observations.notes[hypothesis.noteId]
+      : undefined;
+  return note === undefined
+    ? hypothesis.label
+    : `Bass: ${nameOf(note.spelling)}`;
 }
 
 const LAYERS_RANKED = {

@@ -1,46 +1,19 @@
 import { describe, expect, it } from "vitest";
+import type { Analysis, Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
+import {
+  because,
+  emerged,
+  from,
+  heard,
+} from "#state/harmonicAnalysis/authoring.ts";
 import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSonatina.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import {
-  changeGroups,
-  changeLines,
   detailsOf,
   likelihoodCurve,
 } from "#state/page/harmonicAnalysisDetails.ts";
 
 const lastEvent = analysis.events.length - 1;
-/** The event at which the melody's F in measure 3 steps down to E. */
-const stepDownToE = 11;
-
-describe("changeLines", () => {
-  it("says a revision looks back when it is about music heard before the event", () => {
-    const line = changeLines(analysis, stepDownToE).find(
-      ({ change }) => change.hypothesis.id === "passing-F-3",
-    );
-    expect(line?.looksBack).toBe(true);
-  });
-
-  it("does not say so of a hypothesis that begins at the event", () => {
-    const line = changeLines(analysis, 0).find(
-      ({ change }) => change.hypothesis.id === "key-C",
-    );
-    expect(line?.looksBack).toBe(false);
-  });
-
-  it("lists the spans that only come to an end after the other revisions", () => {
-    const kinds = changeLines(analysis, 18).map(
-      ({ change }) => change.revision.kind,
-    );
-    expect(kinds).toEqual(["Emergence", "Emergence", "Boundary"]);
-  });
-
-  it("says where the revised hypothesis lies", () => {
-    const line = changeLines(analysis, stepDownToE).find(
-      ({ change }) => change.hypothesis.id === "passing-F-3",
-    );
-    expect(line?.place).toBe("Measure 3, beat 1");
-  });
-});
 
 describe("detailsOf", () => {
   it("gives nothing when no hypothesis is chosen", () => {
@@ -78,6 +51,57 @@ describe("detailsOf in an analysis worked out from the notes", () => {
   });
 });
 
+describe("detailsOf, for a hypothesis that rests on several with one name", () => {
+  const chord = (id: string): Hypothesis => ({
+    id,
+    layer: "Harmony",
+    label: "C",
+    claim: "",
+  });
+  const found = (weight: number) => because("Continuity", weight, "");
+  const passage: Analysis = {
+    title: "",
+    composer: "",
+    excerpt: "",
+    musicXml: "",
+    firstMeasureNumber: 1,
+    measureLength: 1,
+    beatLength: 0.25,
+    length: 1,
+    hypotheses: [
+      chord("short"),
+      chord("long"),
+      chord("later"),
+      {
+        id: "note",
+        layer: "Melody",
+        label: "P",
+        claim: "",
+        dependsOn: ["short", "long", "later"],
+        dependence: "Any",
+      },
+    ],
+    events: [
+      heard(
+        0,
+        "",
+        emerged("short", from(1, 1), found(0.1)),
+        emerged("long", from(1, 1), found(0.6)),
+        emerged("later", from(1, 3), found(0.4)),
+        emerged("note", from(1, 2), found(0.5)),
+      ),
+    ],
+  };
+  const restsOn = detailsOf(passage, 0, "note")?.held?.restsOn ?? [];
+
+  it("lists the likeliest of those that begin together, and each that begins elsewhere", () => {
+    expect(restsOn.map((each) => each.hypothesis.id)).toEqual([
+      "long",
+      "later",
+    ]);
+  });
+});
+
 describe("likelihoodCurve", () => {
   it("runs from the event that proposed the hypothesis to the end of the current event", () => {
     expect(likelihoodCurve(analysis, "chord-Am-1", 4)).toEqual([
@@ -85,33 +109,5 @@ describe("likelihoodCurve", () => {
       [3, 0.05],
       [5, 0.05],
     ]);
-  });
-});
-
-describe("changeGroups", () => {
-  /** The event at which measure 8 arrives on G. */
-  const arrivalOnG = 45;
-  const groups = changeGroups(analysis, arrivalOnG);
-  const groupOf = (id: string) =>
-    groups.find(({ line }) => line.change.hypothesis.id === id);
-
-  it("gathers the revisions that follow from another beneath it", () => {
-    const followers = groupOf("key-G")?.followers ?? [];
-    expect(followers.map((line) => line.change.hypothesis.id)).toContain(
-      "numeral-I-8",
-    );
-  });
-
-  it("does not list a revision that follows from another on its own", () => {
-    expect(groupOf("numeral-I-8")).toBeUndefined();
-  });
-
-  it("puts a revision that follows from a follower under the same top revision", () => {
-    const completedTriad = changeGroups(analysis, 3).find(
-      ({ line }) => line.change.hypothesis.id === "chord-C-1",
-    );
-    expect(
-      completedTriad?.followers.map((line) => line.change.hypothesis.id),
-    ).toEqual(["key-C", "key-F", "numeral-I-1"]);
   });
 });

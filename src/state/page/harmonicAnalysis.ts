@@ -45,7 +45,7 @@ export type Model = Readonly<{
   playsNotes: boolean;
   /** The explanation open in a popover, which closes whenever the cursor or what the timeline brings out changes. */
   explanation: Explanation | undefined;
-  /** Whether every change the current note made is listed, rather than the first few; it goes back to the first few at each note. */
+  /** Whether the changes the current note made to less likely readings are all listed, rather than the first few; it goes back to the first few at each note. */
   showsAllChanges: boolean;
 }>;
 

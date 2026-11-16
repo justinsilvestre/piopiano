@@ -3,7 +3,8 @@
  * An interpretation takes the best path in each ranked layer, or for an alternative the best path through its root in the root's layer,
  * and then every other hypothesis whose dependence those meet: all of what it rests on, any one of it, or none where it was only suggested.
  * What a hypothesis rests on must hold where the hypothesis does: a numeral needs its key there, not only somewhere in the interpretation.
- * A ground may also lead straight into another that holds there, as the dominant of a cadence leads into the tonic the cadence begins on.
+ * A ground may also lead straight into another of its layer that holds there, as the dominant of a cadence leads into the tonic
+ * the cadence begins on. A key that ends where a chord begins does not hold for that chord's numeral.
  */
 import {
   type Analysis,
@@ -138,6 +139,7 @@ function fits(
   if (hypothesis === undefined) return false;
   if (rivalIdsOf(analysis, id).some((rival) => members.has(rival)))
     return false;
+  const layerOf = (ground: string) => hypothesisOf(analysis, ground)?.layer;
   const holds = (ground: string): boolean => {
     const span = members.get(ground);
     if (span === undefined) return false;
@@ -147,6 +149,7 @@ function fits(
         next !== ground &&
         span.end !== undefined &&
         members.get(next)?.start === span.end &&
+        layerOf(next) === layerOf(ground) &&
         holds(next),
     );
   };

@@ -127,7 +127,7 @@ function rowCountsWorkedOut(
 
 /**
  * Whether a hypothesis is shown alongside the given interpretation: any outside the Roman numerals and chords lanes, the chosen one,
- * the numerals whose keys and chords the interpretation takes, directly or through the numerals they rest on,
+ * the numerals the interpretation takes, so that each chord has its numeral in the one key heard there,
  * and the chords over a reading of the bass that the interpretation takes. With no interpretation given, every hypothesis is shown.
  * What a hypothesis rests on is what it rests on after the given event.
  */
@@ -138,27 +138,15 @@ export function alongsideFilter(
   chosenId: string | undefined,
 ): (belief: Belief) => boolean {
   if (memberIds === undefined) return () => true;
-  const groundsOf = (hypothesis: Hypothesis) =>
-    groundIdsAt(analysis, eventIndex, hypothesis.id).flatMap(
-      (id) => hypothesisOf(analysis, id) ?? [],
-    );
-  const isGrounded = (hypothesis: Hypothesis): boolean =>
-    groundsOf(hypothesis).every((ground) => {
-      if (ground.layer === "Function") return isGrounded(ground);
-      return (
-        (ground.layer !== "Key" && ground.layer !== "Harmony") ||
-        memberIds.has(ground.id)
-      );
-    });
   const isOverBassTaken = (hypothesis: Hypothesis) => {
-    const basses = groundsOf(hypothesis).filter(
-      (ground) => ground.layer === "Voice",
-    );
+    const basses = groundIdsAt(analysis, eventIndex, hypothesis.id)
+      .flatMap((id) => hypothesisOf(analysis, id) ?? [])
+      .filter((ground) => ground.layer === "Voice");
     return basses.length === 0 || basses.some((bass) => memberIds.has(bass.id));
   };
   return ({ hypothesis }) =>
     hypothesis.id === chosenId ||
-    (hypothesis.layer === "Function" && isGrounded(hypothesis)) ||
+    (hypothesis.layer === "Function" && memberIds.has(hypothesis.id)) ||
     (hypothesis.layer === "Harmony" && isOverBassTaken(hypothesis)) ||
     !FILTERED_LAYERS.includes(hypothesis.layer);
 }
