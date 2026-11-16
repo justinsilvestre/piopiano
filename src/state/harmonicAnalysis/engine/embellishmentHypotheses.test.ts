@@ -22,7 +22,42 @@ function confirmedIn(events: readonly TestEvent[]): readonly string[] {
   );
 }
 
+/** The labels of the embellishing-tone hypotheses about the note with the given id, live or not, after the given event. */
+function rolesOfNoteAt(
+  events: readonly TestEvent[],
+  eventIndex: number,
+  noteId: number,
+): readonly string[] {
+  const snapshot = snapshotsOf(events)[eventIndex];
+  return [...(snapshot?.hypotheses.values() ?? [])].flatMap((hypothesis) =>
+    hypothesis.kind === "Embellishment" && hypothesis.noteId === noteId
+      ? [hypothesis.label]
+      : [],
+  );
+}
+
+/** C and E over a C in the bass, then an F left by leap down to C. The F is note 3. */
+const escaping: readonly TestEvent[] = [
+  { at: 0, notes: [left("C3", 1), right("C5", 0.25)] },
+  { at: 0.25, notes: [right("E5", 0.25)] },
+  { at: 0.5, notes: [right("F5", 0.25)] },
+  { at: 0.75, notes: [right("C5", 0.25)] },
+];
+
 describe("embellishing tones heard by the engine", () => {
+  it("open a note reached by step as a passing tone and a neighbor tone only, while the note after it is unheard", () => {
+    expect(rolesOfNoteAt(escaping, 2, 3)).toEqual(["P", "N"]);
+  });
+
+  it("name a note reached by step and left by leap an escape tone in its claim as in its label", () => {
+    const snapshot = snapshotsOf(escaping).at(-1);
+    const escapeTone = snapshot?.hypotheses.get("melody:3:IncompleteNeighbor");
+    expect([escapeTone?.label, escapeTone?.claim]).toEqual([
+      "ET",
+      "The F in measure 1, beat 3 is an escape tone, reached by step from E.",
+    ]);
+  });
+
   it("hears an F struck again over a C chord, falling to E, as a suspension", () => {
     const events: readonly TestEvent[] = [
       { at: 0, notes: [left("F3", 0.5), right("A4", 0.5), right("F5", 0.5)] },

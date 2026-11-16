@@ -19,7 +19,10 @@ import {
   changesBetween,
 } from "#state/harmonicAnalysis/engine/changes.ts";
 import { absorbedChords } from "#state/harmonicAnalysis/engine/chordAbsorption.ts";
-import { judgeEvent } from "#state/harmonicAnalysis/engine/chordJudge.ts";
+import {
+  type Judgement,
+  judgeEvent,
+} from "#state/harmonicAnalysis/engine/chordJudge.ts";
 import {
   boundedRivals,
   isOverObservedBass,
@@ -32,6 +35,8 @@ import { derivedEmbellishingChords } from "#state/harmonicAnalysis/engine/embell
 import {
   openedEmbellishments,
   openedHeldOver,
+  type Resolution,
+  resolvedEmbellishments,
   settled,
   settledPedal,
   type Toleration,
@@ -182,8 +187,12 @@ export function revised(
   const reconsidered = reconsideredByNotes(heard, before, keyHeard);
   for (const hypothesis of reconsidered) found.set(hypothesis.id, hypothesis);
   const tolerations: Toleration[] = [];
-  const tolerate = (chordId: string, pending: Toleration["pending"][]) =>
-    tolerations.push(...pending.map((each) => ({ pending: each, chordId })));
+  const resolutions: Resolution[] = [];
+  const tolerate = (chordId: string, judged: Judgement) => {
+    for (const pending of judged.tolerated)
+      tolerations.push({ pending, chordId });
+    for (const each of judged.resolved) resolutions.push({ ...each, chordId });
+  };
   for (const hypothesis of [...found.values()])
     if (hypothesis.kind === "Chord" && isUnlikelyAndSounding(hypothesis))
       found.set(hypothesis.id, followedUnlikely(heard, hypothesis));
@@ -191,7 +200,7 @@ export function revised(
     else if (hypothesis.kind === "Chord") {
       const judged = judgeEvent(heard, hypothesis, heard.eventIndex);
       found.set(hypothesis.id, judged.hypothesis);
-      tolerate(hypothesis.id, [...judged.tolerated]);
+      tolerate(hypothesis.id, judged);
     } else if (hypothesis.kind === "Embellishment")
       found.set(hypothesis.id, settled(heard, hypothesis));
     else if (hypothesis.kind === "Key")
@@ -200,9 +209,9 @@ export function revised(
     found.set(hypothesis.id, hypothesis);
   rank("Bass");
   const chords = openedChords(heard, found, before, isBassLikelyAt);
-  for (const { hypothesis, tolerated } of chords) {
-    found.set(hypothesis.id, hypothesis);
-    tolerate(hypothesis.id, [...tolerated]);
+  for (const judged of chords) {
+    found.set(judged.hypothesis.id, judged.hypothesis);
+    tolerate(judged.hypothesis.id, judged);
   }
   for (const hypothesis of absorbedChords(heard, found.ofKind("Chord")))
     found.set(hypothesis.id, hypothesis);
@@ -229,12 +238,21 @@ export function revised(
   const openedChordsKept = chords
     .map((each) => each.hypothesis)
     .filter((each) => isKept(each.id));
-  const opened = [
-    ...openedEmbellishments(
+  add(
+    openedEmbellishments(
       heard,
       tolerations.filter((each) => isKept(each.chordId)),
       found,
     ),
+  );
+  add(
+    resolvedEmbellishments(
+      heard,
+      resolutions.filter((each) => isKept(each.chordId)),
+      found,
+    ),
+  );
+  const opened = [
     ...openedHeldOver(heard, openedChordsKept, found),
     // A key outlives the chord that suggested it, so only a chord over the observed bass suggests one, not a chord whose bass is still in doubt.
     ...openedKeys(

@@ -6,8 +6,8 @@
 
 import {
   approachOver,
-  isLeftWell,
   type Pending,
+  roleLeftAs,
 } from "#state/harmonicAnalysis/engine/decoration.ts";
 import type {
   ChordHypothesis,
@@ -25,19 +25,24 @@ import {
   chordFit,
   pitchClassesOf,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
+import type { Role } from "#state/harmonicAnalysis/patterns/embellishment.ts";
 
 export type Judgement = Readonly<{
   hypothesis: ChordHypothesis;
   /** The notes struck at the event that the chord tolerates as possible decorations. */
   tolerated: readonly Pending[];
+  /** The notes the chord tolerated whose line goes on at the event and leaves them as an embellishing tone is left, each with the role that makes them. */
+  resolved: readonly Resolved[];
 }>;
+
+export type Resolved = Readonly<{ pending: Pending; role: Role }>;
 
 export function judgeEvent(
   heard: Heard,
   hypothesis: ChordHypothesis,
   eventIndex: number,
 ): Judgement {
-  if (!isLive(hypothesis)) return { hypothesis, tolerated: [] };
+  if (!isLive(hypothesis)) return { hypothesis, tolerated: [], resolved: [] };
   const members = pitchClassesOf(hypothesis.chord);
   const isMember = (note: ObservedNote) => members.includes(note.pitchClass);
   const leaving = (pending: Pending) => {
@@ -45,9 +50,19 @@ export function judgeEvent(
     const after = note === undefined ? undefined : nextInLine(heard, note);
     return after?.eventIndex === eventIndex ? after : undefined;
   };
-  const failed = hypothesis.pending.filter((pending) => {
+  const roleLeft = (pending: Pending) => {
     const after = leaving(pending);
-    return after !== undefined && !isLeftWell(pending, after, isMember(after));
+    return after === undefined
+      ? undefined
+      : roleLeftAs(pending, after, isMember(after));
+  };
+  const failed = hypothesis.pending.filter(
+    (pending) =>
+      leaving(pending) !== undefined && roleLeft(pending) === undefined,
+  );
+  const resolved = hypothesis.pending.flatMap((pending) => {
+    const role = roleLeft(pending);
+    return role === undefined ? [] : [{ pending, role }];
   });
   let pending = hypothesis.pending.filter((each) => !leaving(each));
   let memberIds = hypothesis.memberIds;
@@ -121,6 +136,9 @@ export function judgeEvent(
           : hypothesis.reasons,
     },
     tolerated: ending === undefined ? tolerated : [],
+    resolved: resolved.filter(
+      ({ pending }) => ending === undefined || pending.eventIndex < ending,
+    ),
   };
 }
 

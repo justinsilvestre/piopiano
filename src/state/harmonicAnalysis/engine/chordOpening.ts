@@ -451,13 +451,15 @@ function judgedFrom(
   hypothesis: ChordHypothesis,
   from: number,
 ): Judgement {
-  let judged: Judgement = { hypothesis, tolerated: [] };
+  let judged: Judgement = { hypothesis, tolerated: [], resolved: [] };
   const tolerated = [];
+  const resolved = [];
   for (let event = from; event <= heard.eventIndex; event++) {
     judged = judgeEvent(heard, judged.hypothesis, event);
     tolerated.push(...judged.tolerated);
+    resolved.push(...judged.resolved);
   }
-  return { hypothesis: judged.hypothesis, tolerated };
+  return { hypothesis: judged.hypothesis, tolerated, resolved };
 }
 
 function hasMemberInBass(

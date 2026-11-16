@@ -126,8 +126,8 @@ function statusAfterLoss(
 }
 
 /**
- * The hypotheses the given one rests on. An embellishing tone also rests on its chords read with other endings,
- * since a hypothesis with another ending still holds its note as a decoration.
+ * The hypotheses the given one rests on. An embellishing tone also rests on its chords read with other endings that reach its note,
+ * since such a hypothesis still holds the note as a decoration.
  */
 export function supportsOf(
   hypotheses: ReadonlyMap<string, Hypothesis>,
@@ -152,12 +152,16 @@ export function supportsAmong(
   const named = hypothesis.restsOn.flatMap((id) => get(id) ?? []);
   if (hypothesis.kind !== "Embellishment") return named;
   const own = named.flatMap((each) => (each.kind === "Chord" ? [each] : []));
+  // A chord read as ending before the note holds no decoration there.
+  const reaches = (chord: Hypothesis) =>
+    chord.end === undefined || chord.end > hypothesis.start;
   return [
     ...named,
     ...chordsOf().filter(
       (each) =>
         each.kind === "Chord" &&
         !hypothesis.restsOn.includes(each.id) &&
+        reaches(each) &&
         own.some((chord) => familyOf([each], chord).length > 0),
     ),
   ];
