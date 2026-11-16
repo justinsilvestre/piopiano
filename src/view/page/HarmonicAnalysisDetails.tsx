@@ -18,7 +18,7 @@ import {
   likelihoodCurve,
 } from "#state/page/harmonicAnalysisDetails.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
-import { EvidenceList } from "#view/page/HarmonicAnalysisChanges.tsx";
+import { EvidenceList } from "#view/page/HarmonicAnalysisEvidence.tsx";
 import { TermText } from "#view/page/HarmonicAnalysisTerms.tsx";
 import { LikelihoodMeter } from "#view/ui/LikelihoodMeter.tsx";
 
