@@ -43,7 +43,7 @@ describe("melody and inner-voice hypotheses heard by the engine", () => {
     const events: readonly TestEvent[] = [
       { at: 0, notes: [right("G4", 1 / 4), left("G2", 1 / 4)] },
       { at: 0.25, notes: [left("G3", 1 / 8)] },
-      { at: 0.375, notes: [left("F3", 1 / 8)] },
+      { at: 0.375, notes: [left("B3", 1 / 8)] },
       { at: 0.5, notes: [right("C5", 1 / 4), left("C3", 1 / 4)] },
       { at: 0.75, notes: [right("C5", 1 / 4)] },
     ];
