@@ -1,6 +1,7 @@
 /**
  * Cadential six-fours. One opens on the tonic triad in second inversion, and is confirmed once V or V⁷ in root position follows
- * over the same bass, its fit then also saying whether the six-four fell on the stronger beat.
+ * over the same bass note, in any octave, its fit then also saying whether the six-four fell on the stronger beat.
+ * Once confirmed it lasts through that dominant, since the two chords together have a dominant function (Kostka, Payne & Almén, p. 135).
  * It closes if anything else follows.
  */
 
@@ -45,8 +46,8 @@ export function derivedCadentialSixFours(
   );
   const chordOf = (numeral: NumeralHypothesis) =>
     hypotheses.get(numeral.chordId) as ChordHypothesis;
-  const bassMidiOf = (chord: ChordHypothesis) =>
-    bassNoteOf(heard, hypotheses, chord)?.midi;
+  const bassOf = (chord: ChordHypothesis) =>
+    bassNoteOf(heard, hypotheses, chord)?.pitchClass;
   const weightAt = (eventIndex: number) =>
     eventOf(heard, eventIndex)?.metricWeight ?? 0;
   const near = anchorsNear(
@@ -77,17 +78,25 @@ export function derivedCadentialSixFours(
         keyId(each.key) === keyId(sixFour.key) &&
         next.start === end &&
         isRootPositionDominant(next.chord, each.numeral, next.bassMember) &&
-        bassMidiOf(next) === bassMidiOf(chord)
+        bassOf(next) === bassOf(chord)
       );
     });
     if (resolutions.length === 0) continue;
-    const hypothesis = opened(
+    const confirmed = opened(
       sixFour,
       chord,
       resolutions.map((each) => each.id),
       weightAt(chord.start) > weightAt(end),
     );
-    found.set(hypothesis.id, hypothesis);
+    const dominants = resolutions.map(chordOf);
+    const isGoingOn = dominants.some((each) => each.end === undefined);
+    found.set(confirmed.id, {
+      ...confirmed,
+      end: isGoingOn
+        ? undefined
+        : Math.max(...dominants.map((each) => each.end ?? end)),
+      status: isGoingOn ? "Open" : "Ended",
+    });
   }
   return rebuiltFrom(
     found,
@@ -138,7 +147,7 @@ function opened(
     id: `embellishing:${sixFour.id}:Cadential`,
     layer: "Function",
     label: "Cad⁶₄",
-    claim: `In ${key}, the six-four embellishes V: its sixth and fourth are accented notes that resolve down to V's third and fifth.`,
+    claim: `In ${key}, the six-four embellishes the V that follows it: its sixth and fourth are accented notes that resolve down to V's third and fifth.`,
     pattern: cadentialSixFour,
     start: chord.start,
     end: chord.end,
