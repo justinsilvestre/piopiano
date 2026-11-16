@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  chords,
-  chordsToMeasureFour,
-} from "#state/harmonicAnalysis/engine/chordsForTest.ts";
+import { chordsToMeasureFour } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
 import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
 import type { TestEvent } from "#state/harmonicAnalysis/observations/passageForTest.ts";
 

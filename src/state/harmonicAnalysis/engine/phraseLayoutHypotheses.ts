@@ -79,13 +79,12 @@ export function derivedPhraseLayouts(
   );
   const near = new Set(changes.keys());
   for (const phrase of phrasesIn(all))
-    if (meetsAny(ranges, reachOf(heard, hypotheses, phrase)))
-      near.add(phrase.id);
+    if (meetsAny(ranges, reachOf(heard, phrase))) near.add(phrase.id);
   const found = new Map<string, PhraseHypothesis>();
   for (const phrase of phrasesIn(all).filter((each) => near.has(each.id)))
     for (const each of [
       ...layoutOf(heard, phrase),
-      ...overlapOf(heard, hypotheses, phrase),
+      ...overlapOf(heard, phrase),
     ])
       found.set(each.id, each);
   return rebuiltFrom(
@@ -101,11 +100,7 @@ export function derivedPhraseLayouts(
 }
 
 /** The events whose notes and hypotheses the phrase's layout reads. */
-function reachOf(
-  heard: Heard,
-  hypotheses: ReadonlyMap<string, Hypothesis>,
-  phrase: PhraseHypothesis,
-): Range {
+function reachOf(heard: Heard, phrase: PhraseHypothesis): Range {
   const arrival = heard.events[phrase.goal];
   const overlapEnd =
     arrival === undefined
@@ -278,7 +273,6 @@ function density(heard: Heard, span: Span): number {
 /** The phrase overlapping the next one, where the music at its cadence's goal begins as the phrase began. */
 function overlapOf(
   heard: Heard,
-  hypotheses: ReadonlyMap<string, Hypothesis>,
   phrase: PhraseHypothesis,
 ): readonly PhraseHypothesis[] {
   const first = heard.events[phrase.start];
