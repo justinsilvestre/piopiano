@@ -1010,3 +1010,8 @@ button.analysis-lane-name:hover {
 .analysis-empty + .analysis-more-changes {
   margin-top: 10px;
 }
+
+.analysis-whole-passage {
+  flex: none;
+  font-size: 0.9rem;
+}

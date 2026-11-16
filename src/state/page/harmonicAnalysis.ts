@@ -23,6 +23,10 @@ import type { SoundOutput } from "#state/settings.ts";
 /** Who made the analysis shown: written by hand as a reference, or worked out from the notes by the analysis engine. */
 export type Source = "HandWritten" | "Engine";
 
+/** The score's zoom, in percent, when the passage is not fitted to its box. */
+export const USUAL_ZOOM = 70;
+const SMALLEST_ZOOM = 30;
+
 export function analysisOf(model: Model): Analysis {
   return model.source === "Engine"
     ? engineClementiSonatina()
@@ -39,6 +43,8 @@ export type Model = Readonly<{
   heardAs: HeardAs;
   /** Where the score drew its steps, once it has. */
   placement: Placement | undefined;
+  /** The zoom at which the whole passage fits its box while the user asks to see it whole, and undefined at the usual zoom. */
+  passageZoom: number | undefined;
   /** The notes that begin at each event, once the score has loaded. */
   notesStruck: readonly (readonly ScheduledNote[])[];
   /** Whether moving the cursor sounds the notes it lands on. */
@@ -58,6 +64,7 @@ export const init: Model = {
   chosenId: undefined,
   heardAs: { kind: "Everything" },
   placement: undefined,
+  passageZoom: undefined,
   notesStruck: [],
   playsNotes: true,
   explanation: undefined,
@@ -107,6 +114,8 @@ export function update(
       return updated({ ...model, notesStruck: notesStruckAt(action.steps) });
     case ActionType.HARMONIC_ANALYSIS_SOUND_SET:
       return updated({ ...model, playsNotes: action.isOn });
+    case ActionType.HARMONIC_ANALYSIS_WHOLE_PASSAGE_SET:
+      return updated(withPassageZoom(action.isOn, action.boxWidth, model));
     case ActionType.HARMONIC_ANALYSIS_EXPLANATION_CHOSEN:
       return updated({ ...model, explanation: toggled(action, model) });
     case ActionType.HARMONIC_ANALYSIS_EXPLANATION_CLOSED:
@@ -158,6 +167,26 @@ function withSource(source: Source, model: Model): Model {
     chosenId: undefined,
     heardAs: init.heardAs,
   });
+}
+
+/**
+ * The page with the score zoomed to fit its box, or back at the usual zoom. It changes nothing until the score has reported its width.
+ * Where the steps were placed is forgotten only if the zoom changes, since only then is the score drawn again.
+ */
+function withPassageZoom(isOn: boolean, boxWidth: number, model: Model): Model {
+  if (isOn && model.placement === undefined) return model;
+  const zoom = model.passageZoom ?? USUAL_ZOOM;
+  const width = model.placement?.width ?? boxWidth;
+  const fitted = Math.floor((zoom * boxWidth) / width);
+  const passageZoom = isOn
+    ? clamp(SMALLEST_ZOOM, USUAL_ZOOM, fitted)
+    : undefined;
+  return {
+    ...model,
+    passageZoom,
+    placement:
+      (passageZoom ?? USUAL_ZOOM) === zoom ? model.placement : undefined,
+  };
 }
 
 function atEvent(eventIndex: number, model: Model): Model {

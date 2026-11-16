@@ -16,6 +16,7 @@ import {
   analysisOf,
   type Model,
   type Placement,
+  USUAL_ZOOM,
 } from "#state/page/harmonicAnalysis.ts";
 import {
   type ExpectedChord,
@@ -95,7 +96,7 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
             }}
             attributes={{
               "single-line": "",
-              zoom: "70",
+              zoom: String(model.passageZoom ?? USUAL_ZOOM),
               "cursor-index": String(eventIndex),
             }}
             events={{
