@@ -113,6 +113,13 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
       ]).toEqual([["Closed"], ["FitRaised"]]);
     });
 
+    it("opens the G-major chord of measure 4 from its root and fifth, taking its third from C major", () => {
+      expect([
+        at(4, 1, `chord:${M4}:G`)?.status,
+        at(4, 1, `chord:${M4}:Gm`),
+      ]).toEqual(["Open", undefined]);
+    });
+
     it("opens a half cadence in C major on the G-major chord of measure 4", () => {
       expect(changedAt(4, 1, `cadence:numeral:chord:${M4}:G:C:Half`)).toEqual([
         "Opened",
@@ -140,6 +147,40 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
 
     it("considers G major beginning there", () => {
       expect(at(6, 4, `key:${F_SHARP}:G`)?.status).toBe("Open");
+    });
+  });
+
+  describe("in measure 7", () => {
+    it("opens no B-minor chord from the B over the bass D, whose fifth is no note of C major", () => {
+      expect(at(7, 3, `chord:${eventAt(7, 3)}:Bm`)).toBeUndefined();
+    });
+
+    it("hears a chord on each beat on the best path: G, A minor over C, G over D, and D", () => {
+      expect(
+        snapshots
+          .at(-1)
+          ?.rankings.Chord?.best.filter(
+            (segment) =>
+              segment.from >= eventAt(7, 1) && segment.from < eventAt(8, 1),
+          )
+          .map(
+            (segment) => snapshots.at(-1)?.hypotheses.get(segment.id)?.label,
+          ),
+      ).toEqual(["G", "Am/C", "G/D", "D"]);
+    });
+
+    it("hears the six-four on beat 3 and the dominant on beat 4 as a cadential six-four", () => {
+      const sixFour = `numeral:chord:${eventAt(7, 3)}-${eventAt(7, 4)}:G:G`;
+      const cadential = at(8, 1, `embellishing:${sixFour}:Cadential`);
+      expect([cadential?.start, cadential?.end, cadential?.fit]).toEqual([
+        eventAt(7, 3),
+        M8,
+        1,
+      ]);
+    });
+
+    it("opens no major seventh chord on G from the leading tone that resolves into measure 8", () => {
+      expect(at(8, 1, `chord:${M8}:Gmaj7`)).toBeUndefined();
     });
   });
 

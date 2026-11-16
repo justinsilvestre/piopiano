@@ -8,6 +8,8 @@
  * only where no note outside the triad sounds as it begins, and only with the root lowest: a fourth above the bass would make a six-four chord,
  * which does not stand in for a root-position triad (Kostka, p. 133). A seventh chord heard without its third opens on the same terms.
  * Where the third then heard is the other one, the triad with that third is heard from where the first began.
+ * A root and a minor third alone open the minor triad only where its fifth belongs to the scale of a key being heard,
+ * since in any other key those two notes belong to a diminished triad.
  * Any other chord opens only from notes that are not all notes of one major or minor triad, which would point to that triad instead,
  * A seventh chord needs three members, its seventh among them and sounding within its span; a ninth chord four, with its seventh and ninth;
  * and an augmented sixth chord three, with its bass and the augmented sixth above it.
@@ -291,7 +293,12 @@ function chordsFrom(
     const notes = membersAmong(chord, [trigger, ...around]);
     if (isOpen(chord) || !isEnough(chord, notes)) return [];
     const isThirdless = lacksThird(chord, notes);
-    if (isThirdless && !isThirdInAScale(chord, keys)) return [];
+    if (isThirdless && !isMemberInAScale(chord, THIRD, keys)) return [];
+    if (
+      lacksFifthOfMinor(chord, notes) &&
+      !isMemberInAScale(chord, FIFTH, keys)
+    )
+      return [];
     const sounding = soundingAt(heard, boundary ?? heard.eventIndex);
     if (isThirdless && membersAmong(chord, sounding).length < sounding.length)
       return [];
@@ -342,9 +349,34 @@ function isTriad(chord: Chord): boolean {
   return chord.quality === "Major" || chord.quality === "Minor";
 }
 
-function isThirdInAScale(chord: Chord, keys: readonly Key[]): boolean {
-  const third = pitchClassesOf(chord)[1];
-  return third !== undefined && keys.some((key) => isInScale(key, third));
+/**
+ * Whether the notes are the root and third of a minor triad without its fifth. A root with a minor third above it
+ * belongs to a minor triad or to a diminished one, and only the fifth, or the key's scale in its place, tells which.
+ */
+function lacksFifthOfMinor(
+  chord: Chord,
+  notes: readonly ObservedNote[],
+): boolean {
+  const fifth = pitchClassesOf(chord)[FIFTH];
+  return (
+    chord.quality === "Minor" &&
+    !notes.some((note) => note.pitchClass === fifth)
+  );
+}
+
+const THIRD = 1;
+const FIFTH = 2;
+
+/** Whether the chord's member, counted from the root as 0, belongs to the scale of one of the keys. */
+function isMemberInAScale(
+  chord: Chord,
+  member: number,
+  keys: readonly Key[],
+): boolean {
+  const pitchClass = pitchClassesOf(chord)[member];
+  return (
+    pitchClass !== undefined && keys.some((key) => isInScale(key, pitchClass))
+  );
 }
 
 /** Whether the chord was opened over the observed bass, rather than over another reading of the bass that only rivals it. */
