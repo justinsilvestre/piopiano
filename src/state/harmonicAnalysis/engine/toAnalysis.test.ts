@@ -100,6 +100,27 @@ describe("toAnalysis, on the opening of Clementi's Sonatina", () => {
   });
 });
 
+describe("toAnalysis, where two phrases are compared by their cadences", () => {
+  const conditions = engineClementiSonatina()
+    .events.flatMap((event) => event.revisions)
+    .flatMap((revision) => revision.evidence)
+    .flatMap((each) => (each.kind === "Condition" ? [each.condition] : []))
+    .filter((condition) => condition.startsWith("The first phrase ends with"));
+
+  it("names each cadence as it reads within the sentence", () => {
+    expect(
+      conditions.filter(
+        (condition) =>
+          !/ends with an? [a-z].*, the second with an? [a-z]/.test(condition),
+      ),
+    ).toEqual([]);
+  });
+
+  it("finds such comparisons in the passage", () => {
+    expect(conditions.length).toBeGreaterThan(0);
+  });
+});
+
 /** A passage whose left hand plays C, strikes the same C again, drops an octave to another C, and then moves to G. */
 describe("toAnalysis, where the bass stays on a note", () => {
   const leftHand = ["C3", "C3", "C2", "G1"];

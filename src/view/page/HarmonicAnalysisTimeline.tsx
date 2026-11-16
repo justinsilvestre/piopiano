@@ -18,6 +18,7 @@ import {
   type Placement,
   USUAL_ZOOM,
 } from "#state/page/harmonicAnalysis.ts";
+import { changeCounts } from "#state/page/harmonicAnalysisChanges.ts";
 import {
   type ExpectedChord,
   expectedShown,
@@ -145,6 +146,7 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
               analysis={analysis}
               placement={placement}
               eventIndex={eventIndex}
+              counts={changeCounts(analysis, model.heardAs)}
             />
             {lanes(analysis, eventIndex, model.chosenId, model.heardAs).map(
               (lane) => (
@@ -172,15 +174,20 @@ const placementSchema = z.object({
 });
 const measureSchema = z.object({ measureNumber: z.number() });
 
-/** One dot for each note, larger where the note changed more. Choosing a dot moves to its note. */
+/** A note that changed at least this many readings in the way of hearing followed has a larger dot. */
+const BUSY_FROM = 5;
+
+/** One dot for each note, larger where the note changed more in the way of hearing followed, and small where it changed nothing. Choosing a dot moves to its note. */
 function EventRow({
   analysis,
   placement,
   eventIndex,
+  counts,
 }: {
   analysis: Analysis;
   placement: Placement;
   eventIndex: number;
+  counts: readonly number[];
 }) {
   const dispatch = useAppDispatch();
   return (
@@ -195,11 +202,11 @@ function EventRow({
             "analysis-event",
             index === eventIndex && "current",
             index > eventIndex && "unheard",
-            event.revisions.length === 0 && "quiet",
-            event.revisions.length >= 5 && "busy",
+            counts[index] === 0 && "quiet",
+            (counts[index] ?? 0) >= BUSY_FROM && "busy",
           )}
           style={{ left: placement.lefts[index] }}
-          aria-label={`${Position.label(analysis, event.onset)}: ${changeCount(event.revisions.length)}`}
+          aria-label={`${Position.label(analysis, event.onset)}: ${changeCount(counts[index] ?? 0)}`}
           aria-current={index === eventIndex ? "step" : undefined}
           onClick={() => dispatch(actions.harmonicAnalysisEventChosen(index))}
         />

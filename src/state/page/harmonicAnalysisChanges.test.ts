@@ -18,6 +18,7 @@ import {
 import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina.ts";
 import {
   type ChangeGroup,
+  changeCounts,
   changeList,
 } from "#state/page/harmonicAnalysisChanges.ts";
 
@@ -95,6 +96,23 @@ describe("changeList", () => {
     });
   });
 
+  describe("while a less likely way of hearing the passage is highlighted", () => {
+    const awayHighlighted = { kind: "Alternative", rootId: "away" } as const;
+    const list = changeList(analysisOf(opening), 0, awayHighlighted);
+
+    it("lists the changes to that way of hearing as the main ones", () => {
+      expect(idsOf(list.main)).toEqual(["away"]);
+    });
+
+    it("says that the main changes are those of the way of hearing highlighted", () => {
+      expect(list.followsAlternative).toBe(true);
+    });
+
+    it("counts, for each note, the readings changed in that way of hearing", () => {
+      expect(changeCounts(analysisOf(opening), awayHighlighted)).toEqual([2]);
+    });
+  });
+
   describe("at a note that makes another reading the most likely", () => {
     const turn = heard(
       0.25,
@@ -122,6 +140,10 @@ describe("changeList", () => {
 
     it("lists the reading once, with each kind of change", () => {
       expect(line?.kinds).toEqual(["Strengthening", "Boundary"]);
+    });
+
+    it("heads the reading with the kind of change that tells most", () => {
+      expect(line?.kind).toBe("Strengthening");
     });
 
     it("gives the reasons for each change", () => {
@@ -242,7 +264,12 @@ describe("changeList", () => {
         main: [],
         others: [],
         othersListedAtFirst: 0,
+        followsAlternative: false,
       });
+    });
+
+    it("counts no change at a note that changes nothing in the most likely way of hearing", () => {
+      expect(changeCounts(clementiSonatina, { kind: "Everything" })[2]).toBe(0);
     });
   });
 });
