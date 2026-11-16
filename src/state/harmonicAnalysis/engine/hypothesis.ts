@@ -90,8 +90,17 @@ export type NumeralHypothesis = Base &
     harmonicFunction: HarmonicFunction | undefined;
   }>;
 
+/**
+ * A cadence, heard on the beat on which its goal chord arrives: its span is that beat.
+ * `goalEnd` is the event at which the goal chord ends, if it has, which is where the phrase the cadence closes ends.
+ */
 export type CadenceHypothesis = Base &
-  Readonly<{ kind: "Cadence"; cadence: CadenceKind; key: Key }>;
+  Readonly<{
+    kind: "Cadence";
+    cadence: CadenceKind;
+    key: Key;
+    goalEnd: number | undefined;
+  }>;
 
 /** A chord that embellishes the harmony around it, such as V⁴₃ passing between I and I⁶. Its span is the embellishing chord's. */
 export type EmbellishingChordHypothesis = Base &

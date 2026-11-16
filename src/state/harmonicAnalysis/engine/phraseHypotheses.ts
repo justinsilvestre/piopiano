@@ -89,9 +89,9 @@ export function derivedPhrases(
       : [],
   );
   const goals = groupedByGoal(cadences);
-  const ends = [...new Set(cadences.flatMap((each) => each.end ?? []))].sort(
-    (a, b) => a - b,
-  );
+  const ends = [
+    ...new Set(cadences.flatMap((each) => each.goalEnd ?? [])),
+  ].sort((a, b) => a - b);
   const found = new Map<string, PhraseHypothesis>();
   const starts = new Set([0]);
   for (const start of [0, ...ends]) {
@@ -148,12 +148,14 @@ function hasMeasureTurnedAfterCadence(
   const before = heard.events[heard.eventIndex - 1];
   if (latest === undefined) return false;
   return ofKinds(hypotheses, ["Cadence"]).some((each) =>
-    [each.start, each.end].some((index) => {
-      const event = index === undefined ? undefined : heard.events[index];
-      if (event === undefined) return false;
-      const whole = event.onset + event.measureLength;
-      return latest.onset >= whole && (before?.onset ?? -1) < whole;
-    }),
+    [each.start, each.kind === "Cadence" ? each.goalEnd : undefined].some(
+      (index) => {
+        const event = index === undefined ? undefined : heard.events[index];
+        if (event === undefined) return false;
+        const whole = event.onset + event.measureLength;
+        return latest.onset >= whole && (before?.onset ?? -1) < whole;
+      },
+    ),
   );
 }
 
@@ -186,10 +188,10 @@ function phraseOf(
   all: readonly CadenceHypothesis[],
 ): PhraseHypothesis {
   const goalStart = (cadences[0] as CadenceHypothesis).start;
-  const isOpen = cadences.some((each) => each.end === undefined);
+  const isOpen = cadences.some((each) => each.goalEnd === undefined);
   const end = isOpen
     ? undefined
-    : Math.max(...cadences.map((each) => each.end ?? 0));
+    : Math.max(...cadences.map((each) => each.goalEnd ?? 0));
   const own = typicalityCost(heard, start, goalStart);
   const inside = [
     ...new Set(
@@ -198,11 +200,11 @@ function phraseOf(
           (each) =>
             isLive(each) &&
             each.start > start &&
-            each.end !== undefined &&
-            each.end < goalStart &&
+            each.goalEnd !== undefined &&
+            each.goalEnd < goalStart &&
             typicalityCost(heard, start, each.start) <= own,
         )
-        .flatMap((each) => each.end ?? []),
+        .flatMap((each) => each.goalEnd ?? []),
     ),
   ];
   const goalOnset = heard.events[goalStart]?.onset ?? heard.time;
@@ -276,14 +278,14 @@ function phraseUnderWay(
     (each) =>
       isLive(each) &&
       each.start > start &&
-      each.end !== undefined &&
+      each.goalEnd !== undefined &&
       isLongEnoughForPhrase(heard, start, each.start) &&
       typicalityCost(heard, start, each.start) === 0,
   );
   const isReturned = passed.some(
     (each) =>
-      each.end !== undefined &&
-      isOpeningReturnedAt(heard, start, each.end, heard.time),
+      each.goalEnd !== undefined &&
+      isOpeningReturnedAt(heard, start, each.goalEnd, heard.time),
   );
   return {
     kind: "Phrase",

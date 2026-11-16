@@ -6,7 +6,7 @@
  * so none opens before the passage is as long as the shortest phrase the analysis assumes, or in a key first heard at its goal.
  * Nor does one open on a six-four chord,
  * which does not stand in for a chord in root position or first inversion (p. 133): a cadential six-four belongs to the dominant it delays (p. 135).
- * Each lasts as long as its goal chord, and closes when the numerals it rests on no longer allow it.
+ * Each is heard on the beat on which its goal chord arrives, and closes when the numerals it rests on no longer allow it.
  * Whether a cadence is the goal of a phrase is the phrases' to say (see `cadenceStanding.ts`), and one set aside for want of a phrase stays so here.
  */
 
@@ -35,6 +35,7 @@ import {
   type Heard,
   soundingAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
+import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
 import {
   authenticCadence,
   type CadenceKind,
@@ -101,7 +102,7 @@ export function derivedCadences(
     approaches: readonly NumeralHypothesis[],
   ) => {
     if (approaches.length === 0) return;
-    const cadence = cadenceOf(goal, kind, [
+    const cadence = cadenceOf(heard, goal, kind, [
       ...approaches.map((each) => each.id),
       goal.id,
     ]);
@@ -179,7 +180,7 @@ export function derivedCadences(
       approaches.some((each) => kindOf(each) === kind),
     );
     kinds.forEach((kind, index) => {
-      const authentic = cadenceOf(goal, "Authentic", [
+      const authentic = cadenceOf(heard, goal, "Authentic", [
         ...approaches
           .filter((each) => kindOf(each) === kind)
           .map((each) => each.id),
@@ -311,11 +312,29 @@ const WORDS = {
   },
 } as const;
 
+/** The event at which the beat that begins at the given event is over, or the goal chord's end if that comes sooner; undefined until it is heard. */
+function arrivalEnd(
+  heard: Heard,
+  start: number,
+  goalEnd: number | undefined,
+): number | undefined {
+  const arrival = heard.events[start];
+  if (arrival === undefined) return goalEnd;
+  const beat = beatLengthOf(arrival.timeSignature);
+  const after = heard.events.find(
+    (each) => each.index > start && each.onset >= arrival.onset + beat,
+  )?.index;
+  if (after === undefined) return goalEnd;
+  return goalEnd === undefined ? after : Math.min(after, goalEnd);
+}
+
 function cadenceOf(
+  heard: Heard,
   goal: NumeralHypothesis,
   cadence: CadenceKind,
   restsOn: readonly string[],
 ): CadenceHypothesis {
+  const end = arrivalEnd(heard, goal.start, goal.end);
   const key = keyName(goal.key);
   const words = WORDS[cadence];
   const reasons: readonly Reason[] = [
@@ -330,12 +349,13 @@ function cadenceOf(
     claim: words.claim(key),
     pattern: words.pattern,
     start: goal.start,
-    end: goal.end,
-    status: goal.status,
+    end,
+    status: !isLive(goal) ? goal.status : end === undefined ? "Open" : "Ended",
     fit: cadenceFit(cadence),
     restsOn,
     reasons,
     cadence,
     key: goal.key,
+    goalEnd: goal.end,
   };
 }

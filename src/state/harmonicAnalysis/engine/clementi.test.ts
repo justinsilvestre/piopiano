@@ -150,10 +150,15 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
       ).toBe("perfect-authentic-cadence");
     });
 
-    it("keeps a half cadence in C major beside it", () => {
-      expect(changedAt(8, 1, `cadence:numeral:chord:${M8}:G:C:Half`)).toEqual([
-        "Opened",
-      ]);
+    it("hears the cadence on the beat its goal arrives on, however long the goal's chord lasts", () => {
+      const cadence = at(8, 4.5, `cadence:numeral:chord:${M8}:G:G:Authentic`);
+      expect([cadence?.start, cadence?.end]).toEqual([M8, eventAt(8, 2)]);
+    });
+
+    it("sets the half cadence on the dominant of measure 7 aside once that dominant leads on to the tonic", () => {
+      expect(
+        at(8, 1, `cadence:numeral:chord:${eventAt(7, 4)}:D:G:Half`)?.status,
+      ).toBe("Unlikely");
     });
 
     it("hears the dominant resolving to the tonic of G major on the best path of chords", () => {
