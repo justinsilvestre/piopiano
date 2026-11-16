@@ -48,6 +48,7 @@ import {
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
+  isTriadWithoutThird,
   openedKeys,
   updatedKey,
 } from "#state/harmonicAnalysis/engine/keyHypotheses.ts";
@@ -103,10 +104,11 @@ export type Snapshot = Readonly<{
   likelihoods: ReadonlyMap<string, number>;
 }>;
 
-/** What the engine keeps from one event to the next besides the hypotheses: what each builder has yet to work from, and the best path of keys. */
+/** What the engine keeps from one event to the next besides the hypotheses: what each builder has yet to work from, and the best paths of keys and of phrases. */
 export type Memory = Readonly<{
   unseen: Unseen;
   bestKeyIds: ReadonlySet<string>;
+  bestPhraseIds: ReadonlySet<string>;
 }>;
 
 export type Rankings = Readonly<Partial<Record<RankedKind, Ranking>>>;
@@ -115,7 +117,11 @@ export type Rankings = Readonly<Partial<Record<RankedKind, Ranking>>>;
 export function analyse(observations: Observations): readonly Snapshot[] {
   let hypotheses: ReadonlyMap<string, Hypothesis> = new Map();
   let keyHeard: string | undefined;
-  let memory: Memory = { unseen: new Map(), bestKeyIds: new Set() };
+  let memory: Memory = {
+    unseen: new Map(),
+    bestKeyIds: new Set(),
+    bestPhraseIds: new Set(),
+  };
   let likelihoodsBefore: ReadonlyMap<string, number> = new Map();
   return observations.events.map((_, eventIndex) => {
     const heard = heardUpTo(observations, eventIndex);
@@ -257,8 +263,12 @@ export function revised(
     // A key outlives the chord that suggested it, so only a chord over the observed bass suggests one, not a chord whose bass is still in doubt.
     ...openedKeys(
       heard,
-      openedChordsKept.filter((each) => isOverObservedBass(heard, each)),
+      [
+        ...openedChordsKept,
+        ...chordsGivenTheirThird(heard, found, before),
+      ].filter((each) => isOverObservedBass(heard, each)),
       found,
+      keyHeard,
     ),
   ];
   add(opened);
@@ -277,7 +287,7 @@ export function revised(
       ),
     );
     keysHeard = bestKeyIds;
-    buildOnNumerals(heard, found, derive, rank);
+    buildOnNumerals(heard, found, memory.bestPhraseIds, derive, rank);
   };
   built();
   // What a cadence ending a phrase bears on is ranked again with everything else, and what rests on it is built again from it.
@@ -296,8 +306,31 @@ export function revised(
   return {
     hypotheses: found,
     rankings,
-    memory: { unseen: log.unseenAfter(BUILDERS), bestKeyIds: keysHeard },
+    memory: {
+      unseen: log.unseenAfter(BUILDERS),
+      bestKeyIds: keysHeard,
+      bestPhraseIds: new Set(
+        (rankings.Phrase?.best ?? []).map((each) => each.id),
+      ),
+    },
   };
+}
+
+/** The live triads whose third is heard for the first time at the latest event: from then on they tell their quality, and so can suggest a key. */
+function chordsGivenTheirThird(
+  heard: Heard,
+  hypotheses: Revision,
+  before: ReadonlyMap<string, Hypothesis>,
+): readonly ChordHypothesis[] {
+  return hypotheses.ofKind("Chord").filter((each) => {
+    const earlier = before.get(each.id);
+    return (
+      isLive(each) &&
+      earlier?.kind === "Chord" &&
+      isTriadWithoutThird(heard, earlier) &&
+      !isTriadWithoutThird(heard, each)
+    );
+  });
 }
 
 /** The melody and inner-voice hypotheses as the best path of bass hypotheses leaves them, with those it no longer gives closed. */
@@ -403,11 +436,11 @@ export const BUILDERS = [
 function buildOnNumerals(
   heard: Heard,
   found: Revision,
+  bestPhraseIds: ReadonlySet<string>,
   derive: Derive,
   rank: (kind: RankedKind) => void,
 ): void {
   derive("cadences", (changes) => derivedCadences(heard, found, changes));
-  derive("modulations", (changes) => derivedModulations(heard, found, changes));
   derive("embellishingChords", (changes) =>
     derivedEmbellishingChords(heard, found, changes),
   );
@@ -429,11 +462,15 @@ function buildOnNumerals(
     derivedSuccessions(found, changes, heard.eventIndex),
   );
   derive("figures", (changes) => derivedFigures(heard, found, changes));
+  derive("phrases", (changes) =>
+    derivedPhrases(heard, found, changes, bestPhraseIds),
+  );
+  rank("Phrase");
+  // A cadence confirms a change of key only as the goal of a likely phrase, so modulations are worked out once the phrases are ranked.
+  derive("modulations", (changes) => derivedModulations(heard, found, changes));
   derive("modulationTechniques", (changes) =>
     derivedModulationTechniques(heard, found, changes),
   );
-  derive("phrases", (changes) => derivedPhrases(heard, found, changes));
-  rank("Phrase");
   derive("phrasePairs", (changes) => derivedPhrasePairs(heard, found, changes));
   derive("phraseLayouts", (changes) =>
     derivedPhraseLayouts(heard, found, changes),

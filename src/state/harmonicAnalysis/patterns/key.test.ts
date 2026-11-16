@@ -44,10 +44,20 @@ describe("key", () => {
 });
 
 describe("keyFit", () => {
-  it("gives the share of notes in the key's scale", () => {
+  it("gives the share of the notes' pitch classes in the key's scale", () => {
     expect(keyFit(key("C"), [{ pitchClass: 0 }, { pitchClass: 6 }])).toBe(
       1 / 2,
     );
+  });
+
+  it("counts a pitch class heard again only once", () => {
+    expect(
+      keyFit(key("C"), [
+        { pitchClass: 0 },
+        { pitchClass: 0 },
+        { pitchClass: 6 },
+      ]),
+    ).toBe(1 / 2);
   });
 
   it("gives full fit when no notes have been heard", () => {

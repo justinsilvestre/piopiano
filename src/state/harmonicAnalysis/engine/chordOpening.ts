@@ -7,6 +7,7 @@
  * (Burstein & Straus, p. 114). So a root and a fifth alone open only the triad whose third belongs to the scale of a key being heard,
  * only where no note outside the triad sounds as it begins, and only with the root lowest: a fourth above the bass would make a six-four chord,
  * which does not stand in for a root-position triad (Kostka, p. 133). A seventh chord heard without its third opens on the same terms.
+ * Where the third then heard is the other one, the triad with that third is heard from where the first began.
  * Any other chord opens only from notes that are not all notes of one major or minor triad, which would point to that triad instead,
  * A seventh chord needs three members, its seventh among them; a ninth chord four, with its seventh and ninth;
  * and an augmented sixth chord three, with its bass and the augmented sixth above it.
@@ -82,6 +83,7 @@ export function openedChords(
   };
   const found = new Map<string, Judgement>();
   const opened = [
+    ...respelledByThird(heard, context),
     ...openedAtLatest(heard, context, boundaries.has(heard.eventIndex)),
     ...[...boundaries]
       .filter((boundary) => boundary < heard.eventIndex)
@@ -174,6 +176,43 @@ function boundariesPlaced(
         : [],
     ),
   );
+}
+
+/**
+ * The triads that take the place of a triad heard without its third, once the third heard is the other one:
+ * a triad opened from its root and fifth took its quality from the key, so when a note a third above its root shows the other quality
+ * and ends it, the triad of that quality is heard from where it began.
+ */
+function respelledByThird(
+  heard: Heard,
+  { chords, basses }: Context,
+): readonly Judgement[] {
+  const latest = heard.eventIndex;
+  const struck = struckAt(heard, latest);
+  return chords
+    .filter((each) => each.status === "Ended" && each.end === latest)
+    .flatMap((ended) => {
+      const notes = ended.memberIds.flatMap((id) => noteOf(heard, id) ?? []);
+      if (!lacksThird(ended.chord, notes)) return [];
+      return struck.flatMap((third) =>
+        chordsContaining(third.spelling)
+          .filter(
+            (chord) =>
+              isTriad(chord) &&
+              chord.quality !== ended.chord.quality &&
+              nameOf(chord.root) === nameOf(ended.chord.root) &&
+              pitchClassesOf(chord)[1] === third.pitchClass,
+          )
+          .flatMap((chord) =>
+            heldFrom(
+              heard,
+              { chord, notes: [...notes, third], isThirdless: false },
+              ended.start,
+              basses,
+            ),
+          ),
+      );
+    });
 }
 
 function openedAtLatest(

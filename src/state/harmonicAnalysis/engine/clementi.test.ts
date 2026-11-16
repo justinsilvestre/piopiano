@@ -119,10 +119,11 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
       ]);
     });
 
-    it("rereads the opening C-major chord as IV once G major is considered", () => {
-      expect(changedAt(4, 1, "numeral:chord:0:C:G")).toEqual([
-        "Recontextualized",
-      ]);
+    it("considers G major only once the B of measure 4 gives the G-major chord its third", () => {
+      expect([
+        at(4, 1.5, `key:${M4}:G`),
+        changedAt(4, 2, `key:${M4}:G`),
+      ]).toEqual([undefined, ["Opened"]]);
     });
   });
 
@@ -177,7 +178,7 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
 
   describe("weighing a change of key again once a cadence confirms it", () => {
     it("finds G major from measure 4 unlikely within the measure, since the half cadence there is in C major", () => {
-      expect(changedAt(4, 2, `key:${M4}:G`)).toEqual(["Outranked"]);
+      expect(changedAt(4, 2.5, `key:${M4}:G`)).toEqual(["Outranked"]);
     });
 
     it("hears the F♯ in measure 7 as a tonicization of V in C major, finding G major from the F♯ unlikely", () => {
@@ -386,6 +387,9 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
         {
           unseen: new Map(BUILDERS.map((name) => [name, everything])),
           bestKeyIds,
+          bestPhraseIds: new Set(
+            (before?.rankings.Phrase?.best ?? []).map((each) => each.id),
+          ),
         },
       );
       return equals(new Map(rebuilt.hypotheses), new Map(snapshot.hypotheses))

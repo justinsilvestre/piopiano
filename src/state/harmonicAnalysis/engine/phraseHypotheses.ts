@@ -1,5 +1,5 @@
 /**
- * Phrases. A phrase opens at the start of the passage, or where a phrase before it ended, and ends with a cadence:
+ * Phrases. A phrase opens at the start of the passage, or where a phrase before it that is not unlikely ended, and ends with a cadence:
  * one phrase is heard for each cadence goal that begins after it starts, at least the assumed fewest measures later.
  * Since both books define a phrase by its cadence, every cadence other than an evaded one may end one; the phrase ends with the cadence's goal chord.
  * Its fit is a quarter for each condition it meets: ending with a cadence, holding no other cadence that ends inside it,
@@ -56,7 +56,7 @@ export const phraseConditions = {
     "The melody pauses where it ends, on a note at least a beat long and no shorter than the one before.",
   begun: "It begins where the passage does, or where a phrase before it ends.",
   noCadenceYet:
-    "No cadence has yet closed a phrase of typical length from here.",
+    "The music has not gone on past a cadence that would close a phrase of typical length from here.",
 } as const;
 
 /**
@@ -68,13 +68,16 @@ export function derivedPhrases(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
   changes: Changes,
+  bestBefore: ReadonlySet<string>,
 ): readonly PhraseHypothesis[] {
   const isInput = (each: Hypothesis): each is Hypothesis =>
     each.kind === "Cadence" ||
     (each.kind === "Phrase" && each.pattern === phrase);
   if (
     changedVersions(changes, hypotheses, isInput).length === 0 &&
-    !hasMeasureTurnedAfterCadence(heard, hypotheses)
+    !hasMeasureTurnedAfterCadence(heard, hypotheses) &&
+    hypotheses.has(underWayId(0)) &&
+    !isFollowedByNothing(hypotheses, bestBefore)
   )
     return [];
   const cadences = ofKinds(hypotheses, ["Cadence", "Phrase"]).flatMap((each) =>
@@ -97,18 +100,24 @@ export function derivedPhrases(
         continue;
       const hypothesis = phraseOf(heard, start, ending, cadences);
       found.set(hypothesis.id, hypothesis);
-      if (hypothesis.end !== undefined) starts.add(hypothesis.end);
+      // The next phrase begins where one that is not unlikely ends.
+      const isUnlikely = hypotheses.get(hypothesis.id)?.status === "Unlikely";
+      if (hypothesis.end !== undefined && !isUnlikely)
+        starts.add(hypothesis.end);
     }
   }
-  // A phrase is under way from the start of the passage, and from where a phrase that is not unlikely ends.
-  const endsOfLikely = new Set(
+  // A phrase is under way from the start of the passage, and from where a phrase on the best path at the event before ends.
+  // One already heard stays while a phrase that ends where it begins is not unlikely.
+  const isFollowed = (each: PhraseHypothesis) =>
+    bestBefore.has(each.id) ||
+    (hypotheses.has(underWayId(each.end ?? -1)) &&
+      hypotheses.get(each.id)?.status !== "Unlikely");
+  const endsToFollow = new Set(
     [...found.values()].flatMap((each) =>
-      each.end !== undefined && hypotheses.get(each.id)?.status !== "Unlikely"
-        ? [each.end]
-        : [],
+      each.end !== undefined && isFollowed(each) ? [each.end] : [],
     ),
   );
-  for (const start of [0, ...endsOfLikely]) {
+  for (const start of [0, ...endsToFollow]) {
     if (start > heard.eventIndex) continue;
     const hypothesis = phraseUnderWay(heard, start, cadences);
     found.set(hypothesis.id, hypothesis);
@@ -255,8 +264,8 @@ function phraseOf(
 }
 
 /**
- * The phrase under way from the event: begun there, with no cadence yet. It holds against a cadence that would close a phrase of typical length
- * from where it began, and more so once the music after that cadence begins again as the phrase did.
+ * The phrase under way from the event: begun there, with no cadence yet. Once the music goes on past the goal of a cadence that would close
+ * a phrase of typical length from where it began, the phrase is better heard as closed there, and more so if the music then begins again as the phrase did.
  */
 function phraseUnderWay(
   heard: Heard,
@@ -267,6 +276,7 @@ function phraseUnderWay(
     (each) =>
       isLive(each) &&
       each.start > start &&
+      each.end !== undefined &&
       isLongEnoughForPhrase(heard, start, each.start) &&
       typicalityCost(heard, start, each.start) === 0,
   );
@@ -277,7 +287,7 @@ function phraseUnderWay(
   );
   return {
     kind: "Phrase",
-    id: `phrase-begun:${start}`,
+    id: underWayId(start),
     layer: "Phrase",
     label: "Phrase",
     claim: "A phrase begins here and has not reached its cadence yet.",
@@ -304,6 +314,26 @@ function phraseUnderWay(
     // A phrase under way has no goal yet; its start stands in for one.
     goal: start,
   };
+}
+
+/** Whether a phrase on the best path at the event before has ended with no phrase under way heard from its end yet. */
+function isFollowedByNothing(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  bestBefore: ReadonlySet<string>,
+): boolean {
+  return [...bestBefore].some((id) => {
+    const best = hypotheses.get(id);
+    return (
+      best?.kind === "Phrase" &&
+      best.pattern === phrase &&
+      best.end !== undefined &&
+      !hypotheses.has(underWayId(best.end))
+    );
+  });
+}
+
+function underWayId(start: number): string {
+  return `phrase-begun:${start}`;
 }
 
 /**
