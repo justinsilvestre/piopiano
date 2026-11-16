@@ -8,6 +8,7 @@ import { analysisOf, type Model } from "#state/page/harmonicAnalysis.ts";
 import {
   type ChangeGroup,
   type ChangeLine,
+  type ChangeList,
   changeList,
 } from "#state/page/harmonicAnalysisChanges.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
@@ -21,7 +22,7 @@ import { LikelihoodMeter } from "#view/ui/LikelihoodMeter.tsx";
  */
 export function HarmonicAnalysisChanges({ model }: { model: Model }) {
   const dispatch = useAppDispatch();
-  const list = changeList(analysisOf(model), model.eventIndex);
+  const list = changeList(analysisOf(model), model.eventIndex, model.heardAs);
   const others = model.showsAllChanges
     ? list.others
     : list.others.slice(0, list.othersListedAtFirst);
@@ -30,11 +31,7 @@ export function HarmonicAnalysisChanges({ model }: { model: Model }) {
     <section className="analysis-panel analysis-changes">
       <h2>What this note changes</h2>
       {list.main.length === 0 ? (
-        <p className="analysis-empty">
-          {list.others.length === 0
-            ? "Nothing. This note fits how the music is already heard."
-            : "Nothing in the most likely way of hearing the passage. This note fits how the music is already heard."}
-        </p>
+        <p className="analysis-empty">{nothingText(list)}</p>
       ) : (
         <ChangeItems groups={list.main} chosenId={model.chosenId} />
       )}
@@ -55,6 +52,13 @@ export function HarmonicAnalysisChanges({ model }: { model: Model }) {
       )}
     </section>
   );
+}
+
+function nothingText(list: ChangeList): string {
+  if (list.others.length === 0)
+    return "Nothing. This note fits how the music is already heard.";
+  const way = list.followsAlternative ? "highlighted" : "most likely";
+  return `Nothing in the ${way} way of hearing the passage. This note fits how the music is already heard.`;
 }
 
 /** How many readings the groups change, counting those that only follow another. */
@@ -94,8 +98,8 @@ function ChangeItem({
   group: ChangeGroup;
   chosenId: string | undefined;
 }) {
-  const { hypothesis, kinds, evidence } = group.line;
-  const onlyEnds = kinds.every((kind) => kind === "Boundary");
+  const { hypothesis, kind, evidence } = group.line;
+  const onlyEnds = kind === "Boundary";
   return (
     <li className="analysis-change">
       <ChangeHead line={group.line} chosenId={chosenId} />
@@ -121,7 +125,7 @@ function ChangeItem({
   );
 }
 
-/** What the note did to one reading, on a line: the kinds of change, the reading and where it lies, and how likely it was before and after. Choosing it chooses the reading. */
+/** What the note did to one reading, on a line: the kind of change, the reading and where it lies, and how likely it was before and after. Choosing it chooses the reading. */
 function ChangeHead({
   line,
   chosenId,
@@ -130,7 +134,7 @@ function ChangeHead({
   chosenId: string | undefined;
 }) {
   const dispatch = useAppDispatch();
-  const { hypothesis, kinds, before, after } = line;
+  const { hypothesis, kind, before, after } = line;
   return (
     <button
       type="button"
@@ -141,14 +145,9 @@ function ChangeHead({
         dispatch(actions.harmonicAnalysisHypothesisChosen(hypothesis.id))
       }
     >
-      {[...new Set(kinds)].map((kind) => (
-        <span
-          key={kind}
-          className={`analysis-kind analysis-kind-${kind.toLowerCase()}`}
-        >
-          {kindName(kind)}
-        </span>
-      ))}
+      <span className={`analysis-kind analysis-kind-${kind.toLowerCase()}`}>
+        {kindName(kind)}
+      </span>
       <span className="analysis-change-what">
         <span className="analysis-change-layer">
           {layerName(hypothesis.layer)}

@@ -1,6 +1,7 @@
 /**
- * What the analysis page lists as the changes an event made: first the changes to the most likely way of hearing the passage,
- * which are the event's main news, and then the changes to the other readings.
+ * What the analysis page lists as the changes an event made: first the changes to the way of hearing the passage that is followed,
+ * which are the event's main news, and then the changes to the other readings. The way of hearing followed is the one highlighted,
+ * or the most likely one when every reading is shown.
  */
 import { sortBy } from "#core/compare.ts";
 import { equals } from "#core/equals.ts";
@@ -16,17 +17,23 @@ import {
   heardUntil,
   spanUntil,
 } from "#state/harmonicAnalysis/belief.ts";
-import { interpretationsAt } from "#state/harmonicAnalysis/interpretation.ts";
 import { spanLabel } from "#state/harmonicAnalysis/position.ts";
 import { grouped } from "#state/page/harmonicAnalysisChangeGroups.ts";
+import {
+  type HeardAs,
+  interpretationFollowed,
+  membersHeard,
+} from "#state/page/harmonicAnalysisInterpretations.ts";
 
 export type ChangeList = Readonly<{
-  /** The changes to the readings of the most likely way of hearing the passage, as it was before the event or is after it. */
+  /** The changes to the readings of the way of hearing the passage that is followed, as it was before the event or is after it. */
   main: readonly ChangeGroup[];
   /** The changes to the other readings, from the likeliest reading down. */
   others: readonly ChangeGroup[];
   /** How many of the others are listed until all are asked for: those with some likelihood, up to a few. */
   othersListedAtFirst: number;
+  /** Whether the way of hearing followed is a less likely one that the user has highlighted, rather than the most likely. */
+  followsAlternative: boolean;
 }>;
 
 /** What an event did to one reading, with what it did to the readings that only followed that one. */
@@ -38,8 +45,9 @@ export type ChangeGroup = Readonly<{
 /** What an event did to one reading, as the page lists it. */
 export type ChangeLine = Readonly<{
   hypothesis: Hypothesis;
-  /** The kinds of the event's revisions of the reading, in order. */
+  /** The kinds of the event's revisions of the reading, in order, and the one of them that tells most, which heads the line. */
   kinds: readonly RevisionKind[];
+  kind: RevisionKind;
   /** The reasons for those revisions, each once. */
   evidence: readonly Evidence[];
   /** How likely the reading was before the event and is after it. */
@@ -51,22 +59,46 @@ export type ChangeLine = Readonly<{
   looksBack: boolean;
 }>;
 
-export function changeList(analysis: Analysis, eventIndex: number): ChangeList {
-  const known = listsByAnalysis.get(analysis) ?? new Map<number, ChangeList>();
+export function changeList(
+  analysis: Analysis,
+  eventIndex: number,
+  heardAs: HeardAs = EVERYTHING,
+): ChangeList {
+  const known = listsByAnalysis.get(analysis) ?? new Map<string, ChangeList>();
   listsByAnalysis.set(analysis, known);
-  const found = known.get(eventIndex) ?? listWorkedOut(analysis, eventIndex);
-  known.set(eventIndex, found);
+  const key = JSON.stringify([eventIndex, heardAs]);
+  const found = known.get(key) ?? listWorkedOut(analysis, eventIndex, heardAs);
+  known.set(key, found);
   return found;
 }
 
-const listsByAnalysis = new WeakMap<Analysis, Map<number, ChangeList>>();
+/** For each event, how many readings it changed in the way of hearing followed, counting those that only follow another. */
+export function changeCounts(
+  analysis: Analysis,
+  heardAs: HeardAs,
+): readonly number[] {
+  return analysis.events.map((_, eventIndex) =>
+    changeList(analysis, eventIndex, heardAs).main.reduce(
+      (count, group) => count + 1 + group.followers.length,
+      0,
+    ),
+  );
+}
+
+const EVERYTHING: HeardAs = { kind: "Everything" };
+
+const listsByAnalysis = new WeakMap<Analysis, Map<string, ChangeList>>();
 
 /** How many changes to other readings are listed until all are asked for, since a busy event can change dozens. */
 const OTHERS_LISTED_AT_FIRST = 5;
 
-function listWorkedOut(analysis: Analysis, eventIndex: number): ChangeList {
+function listWorkedOut(
+  analysis: Analysis,
+  eventIndex: number,
+  heardAs: HeardAs,
+): ChangeList {
   const lines = linesAt(analysis, eventIndex);
-  const mainIds = mostLikelyIdsAround(analysis, eventIndex);
+  const mainIds = followedIdsAround(analysis, eventIndex, heardAs);
   const groupsOf = (tier: readonly ChangeLine[]) =>
     grouped(analysis, eventIndex, tier);
   const others = sortBy(
@@ -78,6 +110,9 @@ function listWorkedOut(analysis: Analysis, eventIndex: number): ChangeList {
     main: groupsOf(lines.filter((line) => mainIds.has(line.hypothesis.id))),
     others,
     othersListedAtFirst: Math.min(OTHERS_LISTED_AT_FIRST, inTheRunning.length),
+    followsAlternative:
+      heardAs.kind === "Alternative" &&
+      membersHeard(analysis, eventIndex, heardAs) !== undefined,
   };
 }
 
@@ -85,13 +120,16 @@ function likelihoodAround(line: ChangeLine): number {
   return Math.max(line.before, line.after);
 }
 
-/** The readings of the most likely way of hearing the passage before the event, together with those after it. */
-function mostLikelyIdsAround(
+/** The readings of the way of hearing followed before the event, together with those after it. */
+function followedIdsAround(
   analysis: Analysis,
   eventIndex: number,
+  heardAs: HeardAs,
 ): ReadonlySet<string> {
   const idsAt = (index: number) =>
-    index < 0 ? [] : (interpretationsAt(analysis, index)[0]?.memberIds ?? []);
+    index < 0
+      ? []
+      : (interpretationFollowed(analysis, index, heardAs)?.memberIds ?? []);
   return new Set([...idsAt(eventIndex - 1), ...idsAt(eventIndex)]);
 }
 
@@ -121,9 +159,11 @@ function lineOf(
   const last = changes.at(-1) as Change;
   const onset = analysis.events[eventIndex]?.onset ?? 0;
   const evidence = changes.flatMap((change) => change.revision.evidence);
+  const kinds = changes.map((change) => change.revision.kind);
   return {
     hypothesis: first.hypothesis,
-    kinds: changes.map((change) => change.revision.kind),
+    kinds,
+    kind: sortBy((kind) => KIND_ORDER.indexOf(kind), kinds)[0] ?? "Boundary",
     evidence: evidence.filter(
       (each, index) =>
         evidence.findIndex((other) => equals(other, each)) === index,
@@ -140,9 +180,27 @@ function lineOf(
 
 const TOLERANCE = 1 / 1024;
 
+/**
+ * The kinds of revision from the one that tells most about a reading down: that it is ruled out, then that it is new or heard differently,
+ * then that it gained or lost likelihood, then that it fits its pattern better or worse, and last that its span came to an end.
+ */
+const KIND_ORDER: readonly RevisionKind[] = [
+  "Closure",
+  "Emergence",
+  "Recontextualization",
+  "Reclassification",
+  "Recovery",
+  "Resegmentation",
+  "Strengthening",
+  "Weakening",
+  "FitGain",
+  "FitLoss",
+  "Boundary",
+];
+
 /** A span coming to its end says little next to the other kinds of change. */
 function isEnding(line: ChangeLine): boolean {
-  return line.kinds.every((kind) => kind === "Boundary");
+  return line.kind === "Boundary";
 }
 
 function isNews(line: ChangeLine): boolean {

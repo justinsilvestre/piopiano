@@ -16,7 +16,9 @@ import {
   analysisOf,
   type Model,
   type Placement,
+  USUAL_ZOOM,
 } from "#state/page/harmonicAnalysis.ts";
+import { changeCounts } from "#state/page/harmonicAnalysisChanges.ts";
 import {
   type ExpectedChord,
   expectedShown,
@@ -25,6 +27,8 @@ import {
   type Bar,
   blocksOf,
   type Lane,
+  labelFor,
+  labelWidthOf,
   lanes,
   leftOf,
   ROWS_PER_BLOCK,
@@ -52,6 +56,11 @@ const GAP = 3;
 /** The height of each row of bars, and the room left above and below a lane's rows, in pixels. */
 const ROW_HEIGHT = 19;
 const LANE_PADDING = 2;
+/**
+ * How much of the blank margin above and below the score is cut away, in pixels for each percent of zoom.
+ * The score is drawn with a margin of half a pixel per percent of zoom on each side, beyond the highest and lowest note.
+ */
+const SCORE_TRIM_PER_ZOOM = 0.3;
 /** A bar narrower than this has no room for the mark of what changed beside its label. */
 const NARROW_BELOW = 64;
 
@@ -64,6 +73,7 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
   const { placement, eventIndex } = model;
   const analysis = analysisOf(model);
   const { source, heardAs } = model;
+  const zoom = model.passageZoom ?? USUAL_ZOOM;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the voices depend only on these parts of the model.
   const noteFills = useMemo(
     () =>
@@ -86,7 +96,14 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
       data-score-scroller
     >
       <div className="analysis-sheet" style={{ width: placement?.width }}>
-        <div className="analysis-score">
+        <div
+          className="analysis-score"
+          style={
+            {
+              "--score-trim": `${Math.round(zoom * SCORE_TRIM_PER_ZOOM)}px`,
+            } as CSSProperties
+          }
+        >
           <ScoreSheet
             properties={{
               xml: analysis.musicXml,
@@ -95,7 +112,7 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
             }}
             attributes={{
               "single-line": "",
-              zoom: "70",
+              zoom: String(zoom),
               "cursor-index": String(eventIndex),
             }}
             events={{
@@ -144,6 +161,7 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
               analysis={analysis}
               placement={placement}
               eventIndex={eventIndex}
+              counts={changeCounts(analysis, model.heardAs)}
             />
             {lanes(analysis, eventIndex, model.chosenId, model.heardAs).map(
               (lane) => (
@@ -171,15 +189,20 @@ const placementSchema = z.object({
 });
 const measureSchema = z.object({ measureNumber: z.number() });
 
-/** One dot for each note, larger where the note changed more. Choosing a dot moves to its note. */
+/** A note that changed at least this many readings in the way of hearing followed has a larger dot. */
+const BUSY_FROM = 5;
+
+/** One dot for each note, larger where the note changed more in the way of hearing followed, and small where it changed nothing. Choosing a dot moves to its note. */
 function EventRow({
   analysis,
   placement,
   eventIndex,
+  counts,
 }: {
   analysis: Analysis;
   placement: Placement;
   eventIndex: number;
+  counts: readonly number[];
 }) {
   const dispatch = useAppDispatch();
   return (
@@ -194,11 +217,11 @@ function EventRow({
             "analysis-event",
             index === eventIndex && "current",
             index > eventIndex && "unheard",
-            event.revisions.length === 0 && "quiet",
-            event.revisions.length >= 5 && "busy",
+            counts[index] === 0 && "quiet",
+            (counts[index] ?? 0) >= BUSY_FROM && "busy",
           )}
           style={{ left: placement.lefts[index] }}
-          aria-label={`${Position.label(analysis, event.onset)}: ${changeCount(event.revisions.length)}`}
+          aria-label={`${Position.label(analysis, event.onset)}: ${changeCount(counts[index] ?? 0)}`}
           aria-current={index === eventIndex ? "step" : undefined}
           onClick={() => dispatch(actions.harmonicAnalysisEventChosen(index))}
         />
@@ -256,6 +279,7 @@ function LaneRow({
               isOngoing={bar.belief.span.end === undefined}
               start={bar.start}
               end={bar.end}
+              roomEnd={bar.roomEnd}
               row={bar.row % ROWS_PER_BLOCK}
               leads={bar.leads}
               change={bar.change}
@@ -317,6 +341,7 @@ const BarButton = memo(function BarButton({
   isOngoing,
   start,
   end,
+  roomEnd,
   row,
   leads,
   change,
@@ -331,6 +356,7 @@ const BarButton = memo(function BarButton({
   isOngoing: boolean;
   start: number;
   end: number;
+  roomEnd: number;
   row: number;
   leads: boolean;
   change: Bar["change"];
@@ -340,6 +366,10 @@ const BarButton = memo(function BarButton({
   const left = leftOf(analysis, placement, start) - LEAD_IN;
   const right = leftOf(analysis, placement, end) - LEAD_IN - GAP;
   const width = Math.max(right - left, 14);
+  const room = Math.max(
+    width,
+    leftOf(analysis, placement, roomEnd) - LEAD_IN - GAP - left,
+  );
   const voice = voiceOf(hypothesis);
   return (
     <button
@@ -350,6 +380,10 @@ const BarButton = memo(function BarButton({
         standing !== "Live" && "set-aside",
         isOngoing && "ongoing",
         width < NARROW_BELOW && "narrow",
+        width < NARROW_BELOW && room > width && "spills",
+        hypothesis.layer === "Cadence" &&
+          right >= labelWidthOf(hypothesis.label) &&
+          "lies-back",
         change && `changed changed-${change.toLowerCase()}`,
         `emphasis-${emphasis.toLowerCase()}`,
         voice && `voice voice-${voice.toLowerCase()}`,
@@ -360,6 +394,8 @@ const BarButton = memo(function BarButton({
           width,
           top: row * ROW_HEIGHT,
           "--likelihood": likelihood,
+          "--bar-width": `${width}px`,
+          "--room": `${room}px`,
         } as CSSProperties
       }
       title={hypothesis.claim}
@@ -369,7 +405,7 @@ const BarButton = memo(function BarButton({
         dispatch(actions.harmonicAnalysisHypothesisChosen(hypothesis.id))
       }
     >
-      <span className="analysis-bar-label">{hypothesis.label}</span>
+      <span className="analysis-bar-label">{labelFor(hypothesis, room)}</span>
     </button>
   );
 });

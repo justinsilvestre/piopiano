@@ -1,6 +1,6 @@
 /**
  * Turns the engine's snapshots into the analysis the screen shows: its events with their revisions (see `toRevisions.ts`),
- * and its hypotheses with what each rests on and competes with.
+ * and its hypotheses with what each rests on and competes with. Readings of the bass on one note are joined first (see `joinedBasses.ts`).
  */
 
 import { equals } from "#core/equals.ts";
@@ -24,6 +24,7 @@ import {
   type Hypothesis as EngineHypothesis,
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { joinedBasses } from "#state/harmonicAnalysis/engine/joinedBasses.ts";
 import { projectionsOf } from "#state/harmonicAnalysis/engine/projections.ts";
 import { rivalIndexOf } from "#state/harmonicAnalysis/engine/rivalIndex.ts";
 import { revisionsOf } from "#state/harmonicAnalysis/engine/toRevisions.ts";
@@ -41,8 +42,9 @@ export type Passage = Readonly<{
 export function toAnalysis(
   passage: Passage,
   observations: Observations,
-  snapshots: readonly Snapshot[],
+  engineSnapshots: readonly Snapshot[],
 ): Analysis {
+  const { snapshots, noteIdsOf } = joinedBasses(observations, engineSnapshots);
   const first = observations.events[0];
   const length = Math.max(0, ...observations.notes.map((note) => note.end));
   const onsetOf = (eventIndex: number) =>
@@ -60,7 +62,12 @@ export function toAnalysis(
       likelihoods: snapshot.likelihoods,
     };
   });
-  const hypotheses = hypothesesOf(observations, snapshots, shownIds);
+  const hypotheses = hypothesesOf(observations, snapshots, shownIds).map(
+    (each) => {
+      const noteIds = noteIdsOf.get(each.id);
+      return noteIds === undefined ? each : { ...each, noteIds };
+    },
+  );
   const restingAtEnd = new Map(
     hypotheses.map((each) => [each.id, each.dependsOn ?? []]),
   );
@@ -165,9 +172,10 @@ function hypothesesOf(
     return [
       {
         id,
-        layer: hypothesis.layer,
+        layer: layerOf(hypothesis),
         label: labelOf(observations, hypothesis),
-        claim: hypothesis.claim,
+        ...shortLabelOf(observations, hypothesis),
+        claim: claimOf(observations, hypothesis),
         pattern: hypothesis.pattern,
         ...(dependsOn.length > 0 ? { dependsOn } : {}),
         ...(dependence === "All" ? {} : { dependence }),
@@ -180,6 +188,16 @@ function hypothesesOf(
 }
 
 /**
+ * The row of the screen the hypothesis is shown in. A progression of harmonic functions or a sequence of chords is shown with the Roman numerals
+ * it is made of, though the engine works them out with the phrases.
+ */
+function layerOf(hypothesis: EngineHypothesis): Layer {
+  const isOfNumerals =
+    hypothesis.kind === "Progression" || hypothesis.kind === "Sequence";
+  return isOfNumerals ? "Function" : hypothesis.layer;
+}
+
+/**
  * The label of the hypothesis's bar. A reading of the bass is named as the bass and after its note, as "Bass: C",
  * so that its bar reads like those of the melody and the inner voices.
  */
@@ -187,13 +205,39 @@ function labelOf(
   observations: Observations,
   hypothesis: EngineHypothesis,
 ): string {
+  const note = bassNoteNameOf(observations, hypothesis);
+  return note === undefined ? hypothesis.label : `Bass: ${note}`;
+}
+
+/** The note alone as the short label of a reading of the bass, for a bar no wider than a note. */
+function shortLabelOf(
+  observations: Observations,
+  hypothesis: EngineHypothesis,
+): Pick<Hypothesis, "shortLabel"> {
+  const note = bassNoteNameOf(observations, hypothesis);
+  return note === undefined ? {} : { shortLabel: note };
+}
+
+/** The hypothesis as a sentence. A reading of the bass names its note as its bar does, without the octave, since it may take in several octaves. */
+function claimOf(
+  observations: Observations,
+  hypothesis: EngineHypothesis,
+): string {
+  const note = bassNoteNameOf(observations, hypothesis);
+  return note === undefined
+    ? hypothesis.claim
+    : `${note} is the bass note from here until another note takes over.`;
+}
+
+function bassNoteNameOf(
+  observations: Observations,
+  hypothesis: EngineHypothesis,
+): string | undefined {
   const note =
     hypothesis.kind === "Bass"
       ? observations.notes[hypothesis.noteId]
       : undefined;
-  return note === undefined
-    ? hypothesis.label
-    : `Bass: ${nameOf(note.spelling)}`;
+  return note && nameOf(note.spelling);
 }
 
 const LAYERS_RANKED = {

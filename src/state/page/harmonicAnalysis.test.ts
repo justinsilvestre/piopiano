@@ -6,6 +6,7 @@ import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSo
 import {
   init,
   type Model,
+  USUAL_ZOOM,
   update as updateWith,
 } from "#state/page/harmonicAnalysis.ts";
 import type { SoundOutput } from "#state/settings.ts";
@@ -189,5 +190,70 @@ describe("harmonicAnalysis update when the other analysis is chosen", () => {
       showsAllChanges: true,
     });
     expect(model.showsAllChanges).toBe(false);
+  });
+});
+
+const placed = (width: number) =>
+  update(actions.harmonicAnalysisStepsPlaced([0, 10], width), init)[0];
+
+describe("harmonicAnalysis update of the whole passage", () => {
+  it("fits a passage wider than its box", () => {
+    const [model] = update(
+      actions.harmonicAnalysisWholePassageSet(true, 700),
+      placed(1400),
+    );
+    expect(model.passageZoom).toBe(35);
+  });
+
+  it("never enlarges the score past the usual zoom", () => {
+    const [model] = update(
+      actions.harmonicAnalysisWholePassageSet(true, 2000),
+      placed(1400),
+    );
+    expect(model.passageZoom).toBe(USUAL_ZOOM);
+  });
+
+  it("never shrinks the score below the smallest zoom", () => {
+    const [model] = update(
+      actions.harmonicAnalysisWholePassageSet(true, 100),
+      placed(1400),
+    );
+    expect(model.passageZoom).toBe(30);
+  });
+
+  it("forgets where the steps were placed when the zoom changes", () => {
+    const [model] = update(
+      actions.harmonicAnalysisWholePassageSet(true, 700),
+      placed(1400),
+    );
+    expect(model.placement).toBeUndefined();
+  });
+
+  it("keeps where the steps were placed when the passage already fits at the usual zoom", () => {
+    const [model] = update(
+      actions.harmonicAnalysisWholePassageSet(true, 2000),
+      placed(1400),
+    );
+    expect(model.placement).toBeDefined();
+  });
+
+  it("returns to the usual zoom when turned off", () => {
+    const [fitted] = update(
+      actions.harmonicAnalysisWholePassageSet(true, 700),
+      placed(1400),
+    );
+    const [model] = update(
+      actions.harmonicAnalysisWholePassageSet(false, 700),
+      fitted,
+    );
+    expect(model.passageZoom).toBeUndefined();
+  });
+
+  it("does nothing before the score has reported its positions", () => {
+    const [model] = update(
+      actions.harmonicAnalysisWholePassageSet(true, 700),
+      init,
+    );
+    expect(model).toEqual(init);
   });
 });

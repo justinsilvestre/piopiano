@@ -1,22 +1,22 @@
 /**
- * Which hypotheses have bars under the score at an event, the row of each, and how many rows each lane keeps so that its height
- * stays the same at every event under the readings highlighted.
+ * The row of each bar under the score at an event, and how many rows each lane keeps so that its height
+ * stays the same at every event under the readings highlighted. Which hypotheses have bars is in `harmonicAnalysisBarsShown.ts`.
  */
 import {
   type Analysis,
-  groundIdsAt,
-  type Hypothesis,
-  hypothesisOf,
   type Layer,
   layers,
 } from "#state/harmonicAnalysis/analysis.ts";
 import {
   type Belief,
-  beliefsAt,
   compareByLikelihood,
   heardUntil,
   spanUntil,
 } from "#state/harmonicAnalysis/belief.ts";
+import {
+  barsShownAt,
+  type Shown,
+} from "#state/page/harmonicAnalysisBarsShown.ts";
 import {
   type HeardAs,
   interpretationFollowed,
@@ -34,48 +34,95 @@ export type Placed = Readonly<{
 }>;
 
 /**
- * The hypotheses that have bars at an event: those the notes have not ruled out, leaving out any that had already been set aside
- * at the event before, so that a hypothesis is struck through for one event before it goes.
- */
-export function shownAt(
-  analysis: Analysis,
-  eventIndex: number,
-): readonly Belief[] {
-  const setAsideBefore = new Set(
-    eventIndex === 0
-      ? []
-      : beliefsAt(analysis, eventIndex - 1)
-          .filter((belief) => belief.standing !== "Live")
-          .map((belief) => belief.hypothesis.id),
-  );
-  return beliefsAt(analysis, eventIndex).filter(
-    (belief) =>
-      belief.standing === "Live" ||
-      (belief.standing === "SetAside" &&
-        !setAsideBefore.has(belief.hypothesis.id)),
-  );
-}
-
-/**
  * The bars of one lane at an event, each in the highest row where it overlaps none above it. Voices come in their order on the score, the melody first.
- * Within a voice, and in the other lanes, the bars come from the likeliest hypothesis down.
+ * Within a voice, and in the other lanes, the readings that stand on their own come before those that rest on a reading of the same lane,
+ * so that a phrase lies above its parts and a numeral above the progression it belongs to. Each kind comes from the likeliest down.
  */
 export function placedInLane(
   analysis: Analysis,
   eventIndex: number,
-  beliefs: readonly Belief[],
+  shown: readonly Shown[],
 ): readonly Placed[] {
   const until = heardUntil(analysis, eventIndex);
-  const ranked = [...beliefs].sort(
-    (a, b) => voiceOrderOf(a) - voiceOrderOf(b) || compareByLikelihood(a, b),
-  );
+  const orderOf = (each: Shown) =>
+    voiceOrderOf(each.belief) * 2 + (each.isDerived ? 1 : 0);
+  const ranked = [...shown]
+    .sort(
+      (a, b) =>
+        orderOf(a) - orderOf(b) || compareByLikelihood(a.belief, b.belief),
+    )
+    .map((each) => each.belief);
   const spans = ranked.map((belief) => spanUntil(belief.span, until));
-  const rows = rowsOf(onsetsOf(analysis), spans);
+  const rows = ranked.some((belief) => voiceOf(belief.hypothesis))
+    ? voiceRowsOf(analysis, ranked, spans)
+    : rowsOf(
+        onsetsOf(analysis),
+        ranked.map((belief, index) =>
+          withRoomForName(analysis, belief, spans[index] ?? NO_SPAN),
+        ),
+      );
   return ranked.map((belief, index) => ({
     belief,
-    ...(spans[index] ?? { start: 0, end: 0 }),
+    ...(spans[index] ?? NO_SPAN),
     row: rows[index] ?? 0,
   }));
+}
+
+type DefiniteSpan = Readonly<{ start: number; end: number }>;
+
+const NO_SPAN: DefiniteSpan = { start: 0, end: 0 };
+
+/** How much of the passage before a cadence its row keeps free for the cadence's name, in measures. */
+const MEASURES_FOR_A_CADENCE_NAME = 2;
+
+/**
+ * The stretch of its row that a bar keeps to itself. A cadence falls on one beat, too narrow for its name,
+ * so its bar lies back over the music before it, and no other cadence shares that part of the row.
+ */
+function withRoomForName(
+  analysis: Analysis,
+  belief: Belief,
+  span: DefiniteSpan,
+): DefiniteSpan {
+  if (belief.hypothesis.layer !== "Cadence") return span;
+  const room = MEASURES_FOR_A_CADENCE_NAME * analysis.measureLength;
+  return { start: span.start - room, end: span.end };
+}
+
+/**
+ * The rows of the voices lane's bars, given from the melody down. Each voice has a row of its own that it keeps from note to note:
+ * the melody the first, an inner voice the second, and the bass the next, which is the second in a passage with no inner voice.
+ * Rival readings of a voice lie beneath it and push the voices below them down.
+ */
+function voiceRowsOf(
+  analysis: Analysis,
+  beliefs: readonly Belief[],
+  spans: readonly DefiniteSpan[],
+): readonly number[] {
+  const hasInnerVoice = analysis.hypotheses.some(
+    (hypothesis) => voiceOf(hypothesis) === "Inner",
+  );
+  const homeRows = [0, 1, hasInnerVoice ? 2 : 1];
+  const rows: number[] = [];
+  let firstFree = 0;
+  homeRows.forEach((homeRow, order) => {
+    const indexes = beliefs.flatMap((belief, index) =>
+      voiceOrderOf(belief) === order ? [index] : [],
+    );
+    const within = rowsOf(
+      onsetsOf(analysis),
+      indexes.map((index) => spans[index] ?? NO_SPAN),
+    );
+    const top = Math.max(homeRow, firstFree);
+    indexes.forEach((index, place) => {
+      rows[index] = top + (within[place] ?? 0);
+    });
+    firstFree = Math.max(
+      firstFree,
+      ...indexes.map((index) => (rows[index] ?? 0) + 1),
+    );
+  });
+  return rows;
 }
 
 /**
@@ -105,18 +152,17 @@ function rowCountsWorkedOut(
 ): ReadonlyMap<Layer, number> {
   const rowCounts = new Map<Layer, number>(layers.map((layer) => [layer, 1]));
   analysis.events.forEach((_, eventIndex) => {
-    const isAlongside = alongsideFilter(
+    const shown = barsShownAt(
       analysis,
       eventIndex,
       interpretationFollowed(analysis, eventIndex, heardAs)?.memberIds,
       undefined,
     );
-    const shown = shownAt(analysis, eventIndex).filter(isAlongside);
     for (const layer of layers) {
       const placed = placedInLane(
         analysis,
         eventIndex,
-        shown.filter((belief) => belief.hypothesis.layer === layer),
+        shown.filter(({ belief }) => belief.hypothesis.layer === layer),
       );
       const needed = Math.max(1, ...placed.map((bar) => bar.row + 1));
       rowCounts.set(layer, Math.max(rowCounts.get(layer) ?? 1, needed));
@@ -124,35 +170,6 @@ function rowCountsWorkedOut(
   });
   return rowCounts;
 }
-
-/**
- * Whether a hypothesis is shown alongside the given interpretation: any outside the Roman numerals and chords lanes, the chosen one,
- * the numerals the interpretation takes, so that each chord has its numeral in the one key heard there,
- * and the chords over a reading of the bass that the interpretation takes. With no interpretation given, every hypothesis is shown.
- * What a hypothesis rests on is what it rests on after the given event.
- */
-export function alongsideFilter(
-  analysis: Analysis,
-  eventIndex: number,
-  memberIds: ReadonlySet<string> | undefined,
-  chosenId: string | undefined,
-): (belief: Belief) => boolean {
-  if (memberIds === undefined) return () => true;
-  const isOverBassTaken = (hypothesis: Hypothesis) => {
-    const basses = groundIdsAt(analysis, eventIndex, hypothesis.id)
-      .flatMap((id) => hypothesisOf(analysis, id) ?? [])
-      .filter((ground) => ground.layer === "Voice");
-    return basses.length === 0 || basses.some((bass) => memberIds.has(bass.id));
-  };
-  return ({ hypothesis }) =>
-    hypothesis.id === chosenId ||
-    (hypothesis.layer === "Function" && memberIds.has(hypothesis.id)) ||
-    (hypothesis.layer === "Harmony" && isOverBassTaken(hypothesis)) ||
-    !FILTERED_LAYERS.includes(hypothesis.layer);
-}
-
-/** The lanes that show only what goes with the interpretation followed, since they would otherwise repeat each chord or numeral once for each reading under it. */
-const FILTERED_LAYERS: readonly Layer[] = ["Function", "Harmony"];
 
 /** Where a reading of a voice comes among the voices, from the top of the score down; other readings come first. */
 function voiceOrderOf({ hypothesis }: Belief): number {

@@ -6,6 +6,7 @@ import {
   type Analysis,
   dependentIdsAt,
   groundIdsAt,
+  type Hypothesis,
   type Layer,
   layers,
   type RevisionKind,
@@ -20,16 +21,15 @@ import {
 } from "#state/harmonicAnalysis/belief.ts";
 import { type Rank, rankFinder } from "#state/harmonicAnalysis/beliefRank.ts";
 import type { Placement } from "#state/page/harmonicAnalysis.ts";
+import { barsShownAt } from "#state/page/harmonicAnalysisBarsShown.ts";
 import {
   type HeardAs,
   interpretationFollowed,
   membersHeard,
 } from "#state/page/harmonicAnalysisInterpretations.ts";
 import {
-  alongsideFilter,
   placedInLane,
   rowCountsOf,
-  shownAt,
 } from "#state/page/harmonicAnalysisLanePlacement.ts";
 
 export type Lane = Readonly<{
@@ -46,6 +46,8 @@ export type Bar = Readonly<{
   end: number;
   /** Rows are counted from the top. Likelier hypotheses get the higher rows. */
   row: number;
+  /** The time up to which the bar's row holds no other bar, so that a label too long for the bar may run on that far. */
+  roomEnd: number;
   /** Whether none of its rivals is likelier, or is as likely and fits its pattern better. */
   leads: boolean;
   /** How the hypothesis stands next to the others, for the word that says how likely it is. */
@@ -108,19 +110,18 @@ function lanesWorkedOut(
       memberIds === undefined || memberIds.has(id) ? "Plain" : "Aside");
   const isLeading = leaderFinder(analysis, beliefs);
   const rankOf = rankFinder(analysis, eventIndex);
-  const isAlongside = alongsideFilter(
+  const shown = barsShownAt(
     analysis,
     eventIndex,
     interpretationFollowed(analysis, eventIndex, heardAs)?.memberIds,
     chosenId,
   );
-  const shown = shownAt(analysis, eventIndex).filter(isAlongside);
   const rowCounts = rowCountsOf(analysis, heardAs);
   return layers.map((layer) => {
     const placed = placedInLane(
       analysis,
       eventIndex,
-      shown.filter((belief) => belief.hypothesis.layer === layer),
+      shown.filter(({ belief }) => belief.hypothesis.layer === layer),
     );
     return {
       layer,
@@ -130,6 +131,12 @@ function lanesWorkedOut(
       ),
       bars: placed.map((bar) => ({
         ...bar,
+        roomEnd: Math.min(
+          analysis.length,
+          ...placed
+            .filter((other) => other.row === bar.row && other.start >= bar.end)
+            .map((other) => other.start),
+        ),
         leads: isLeading(bar.belief),
         rank: rankOf(bar.belief),
         change: changes.get(bar.belief.hypothesis.id),
@@ -138,6 +145,24 @@ function lanesWorkedOut(
     };
   });
 }
+
+/**
+ * The label to draw on a hypothesis's bar, given the room for it in pixels: the short label, where the hypothesis has one
+ * and the full label would not fit. Widths are estimated from the number of characters.
+ */
+export function labelFor(hypothesis: Hypothesis, room: number): string {
+  const { label, shortLabel } = hypothesis;
+  return labelWidthOf(label) <= room ? label : (shortLabel ?? label);
+}
+
+/** The width a label takes on a bar, in pixels, estimated from its number of characters. */
+export function labelWidthOf(label: string): number {
+  return label.length * CHARACTER_WIDTH + LABEL_PADDING;
+}
+
+/** The width of a character of a bar's label, on average, and the padding around the label, in pixels. */
+const CHARACTER_WIDTH = 6;
+const LABEL_PADDING = 8;
 
 /** The horizontal position of a time on the score, in pixels: that of the first step at or after it, or the score's right edge. */
 export function leftOf(

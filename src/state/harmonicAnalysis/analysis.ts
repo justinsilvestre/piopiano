@@ -113,6 +113,8 @@ export type Hypothesis = Readonly<{
   layer: Layer;
   /** A few characters to show on the timeline, such as a chord symbol or a Roman numeral. */
   label: string;
+  /** A shorter label for a bar too narrow for `label`, where the hypothesis has one, such as the note alone for a reading of the bass. */
+  shortLabel?: string;
   /** The hypothesis as a full sentence. */
   claim: string;
   /** The hypotheses this one takes for granted, unless an event says otherwise (see `groundIdsAt`). */

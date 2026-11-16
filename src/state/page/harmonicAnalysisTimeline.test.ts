@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
+import type { Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
 import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSonatina.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import type { HeardAs } from "#state/page/harmonicAnalysisInterpretations.ts";
 import {
   type Bar,
+  labelFor,
+  labelWidthOf,
   lanes,
   leftOf,
 } from "#state/page/harmonicAnalysisTimeline.ts";
@@ -178,6 +181,48 @@ describe("lanes, for an analysis that ranks its hypotheses", () => {
       ),
     );
     expect(numeralsAt(0)?.rowCount).toBe(needed);
+  });
+});
+
+describe("labelFor", () => {
+  const onF: Hypothesis = {
+    id: "",
+    layer: "Voice",
+    label: "Bass: F",
+    shortLabel: "F",
+    claim: "",
+  };
+
+  it("gives the full label where there is room for it", () => {
+    expect(labelFor(onF, 60)).toBe("Bass: F");
+  });
+
+  it("gives the short label where the full one would not fit", () => {
+    expect(labelFor(onF, 20)).toBe("F");
+  });
+
+  it("keeps the full label of a hypothesis that has no short one", () => {
+    expect(labelFor({ ...onF, shortLabel: undefined }, 20)).toBe("Bass: F");
+  });
+});
+
+describe("labelWidthOf", () => {
+  it("allows more room for a longer label", () => {
+    expect(labelWidthOf("Half cadence in C major")).toBeGreaterThan(
+      labelWidthOf("Half cadence"),
+    );
+  });
+});
+
+describe("lanes, as to the room for labels", () => {
+  it("lets a label run on to the next bar of its row", () => {
+    expect(bar(lastEvent, "chord-C-1")?.roomEnd).toBe(
+      bar(lastEvent, "chord-G-4")?.start,
+    );
+  });
+
+  it("lets the label of a row's last bar run on to the end of the passage", () => {
+    expect(bar(lastEvent, "key-G")?.roomEnd).toBe(analysis.length);
   });
 });
 

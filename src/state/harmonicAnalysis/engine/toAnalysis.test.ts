@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { beliefIn, beliefsAt } from "#state/harmonicAnalysis/belief.ts";
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
 import { toAnalysis } from "#state/harmonicAnalysis/engine/toAnalysis.ts";
+import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 import {
   melody,
@@ -87,5 +88,105 @@ describe("toAnalysis", () => {
       (each) => each.id === "chord:0:C",
     );
     expect(hypothesis?.pattern?.id).toBe("triad-Major");
+  });
+});
+
+describe("toAnalysis, on the opening of Clementi's Sonatina", () => {
+  it("shows a progression of harmonic functions in the row of the Roman numerals", () => {
+    const layers = engineClementiSonatina()
+      .hypotheses.filter((each) => each.pattern?.id.startsWith("tonic-"))
+      .map((each) => each.layer);
+    expect(new Set(layers)).toEqual(new Set(["Function"]));
+  });
+});
+
+describe("toAnalysis, where two phrases are compared by their cadences", () => {
+  const conditions = engineClementiSonatina()
+    .events.flatMap((event) => event.revisions)
+    .flatMap((revision) => revision.evidence)
+    .flatMap((each) => (each.kind === "Condition" ? [each.condition] : []))
+    .filter((condition) => condition.startsWith("The first phrase ends with"));
+
+  it("names each cadence as it reads within the sentence", () => {
+    expect(
+      conditions.filter(
+        (condition) =>
+          !/ends with an? [a-z].*, the second with an? [a-z]/.test(condition),
+      ),
+    ).toEqual([]);
+  });
+
+  it("finds such comparisons in the passage", () => {
+    expect(conditions.length).toBeGreaterThan(0);
+  });
+});
+
+/** A passage whose left hand plays C, strikes the same C again, drops an octave to another C, and then moves to G. */
+describe("toAnalysis, where the bass stays on a note", () => {
+  const leftHand = ["C3", "C3", "C2", "G1"];
+  const observations = observe(
+    stepsOf(
+      ["C5", "E5", "G5", "D5"].map((name, index) => ({
+        at: index / 4,
+        notes: [
+          { name, length: 0.25 },
+          {
+            name: leftHand[index] ?? "C3",
+            length: 0.25,
+            hand: "LeftHand" as const,
+          },
+        ],
+      })),
+    ),
+  );
+  const analysis = toAnalysis(passage, observations, analyse(observations));
+  const basses = analysis.hypotheses.filter(
+    (each) => each.pattern?.id === "bass",
+  );
+  const [onC] = basses;
+  const revisedAt = (eventIndex: number) =>
+    (analysis.events[eventIndex]?.revisions ?? []).map(
+      (revision) => revision.hypothesisId,
+    );
+
+  it("gives the bass one reading for as long as it stays on the note", () => {
+    expect(basses.map((each) => each.label)).toEqual(["Bass: C", "Bass: G"]);
+  });
+
+  it("records no change to the bass when its note is struck again", () => {
+    expect(revisedAt(1)).not.toContain(onC?.id);
+  });
+
+  it("records no change to the bass when it moves to the same note in another octave", () => {
+    expect(revisedAt(2)).not.toContain(onC?.id);
+  });
+
+  it("ends the reading where another note takes over", () => {
+    expect(beliefIn(analysis, onC?.id ?? "", 3)?.span).toEqual({
+      start: 0,
+      end: 0.75,
+    });
+  });
+
+  it("gives the reading every note the bass struck", () => {
+    expect(onC?.noteIds).toHaveLength(3);
+  });
+
+  it("ranks the reading as one stretch of the best path", () => {
+    const best = analysis.events[3]?.rankings?.Voice?.best ?? [];
+    expect(best.map((segment) => [segment.from, segment.to])).toEqual([
+      [0, 3],
+      [3, 4],
+    ]);
+  });
+
+  it("gives the bass the note alone as a label for a narrow bar", () => {
+    expect(onC?.shortLabel).toBe("C");
+  });
+
+  it("names the bass in its sentence as its bar does, without the octave", () => {
+    expect(onC?.claim).toBe(
+      "C is the bass note from here until another note takes over.",
+    );
   });
 });
