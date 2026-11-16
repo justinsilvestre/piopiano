@@ -1044,10 +1044,14 @@ button.analysis-lane-name:hover {
 /*
  * A cadence falls on one beat, which is too narrow for its name, so its bar is as wide as the name
  * and ends where the beat does, lying back over the music that leads to the cadence.
+ * A cadence too near the start of the passage for that begins at its beat instead.
  */
 
 .analysis-lane-cadence .analysis-bar {
   min-width: max-content;
+}
+
+.analysis-lane-cadence .analysis-bar.lies-back {
   transform: translateX(min(0px, calc(var(--bar-width) - 100%)));
 }
 

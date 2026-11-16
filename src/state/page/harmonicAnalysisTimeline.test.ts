@@ -6,6 +6,7 @@ import type { HeardAs } from "#state/page/harmonicAnalysisInterpretations.ts";
 import {
   type Bar,
   labelFor,
+  labelWidthOf,
   lanes,
   leftOf,
 } from "#state/page/harmonicAnalysisTimeline.ts";
@@ -202,6 +203,14 @@ describe("labelFor", () => {
 
   it("keeps the full label of a hypothesis that has no short one", () => {
     expect(labelFor({ ...onF, shortLabel: undefined }, 20)).toBe("Bass: F");
+  });
+});
+
+describe("labelWidthOf", () => {
+  it("allows more room for a longer label", () => {
+    expect(labelWidthOf("Half cadence in C major")).toBeGreaterThan(
+      labelWidthOf("Half cadence"),
+    );
   });
 });
 

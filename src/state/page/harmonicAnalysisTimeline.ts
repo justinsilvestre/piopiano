@@ -152,8 +152,12 @@ function lanesWorkedOut(
  */
 export function labelFor(hypothesis: Hypothesis, room: number): string {
   const { label, shortLabel } = hypothesis;
-  const fits = label.length * CHARACTER_WIDTH + LABEL_PADDING <= room;
-  return fits ? label : (shortLabel ?? label);
+  return labelWidthOf(label) <= room ? label : (shortLabel ?? label);
+}
+
+/** The width a label takes on a bar, in pixels, estimated from its number of characters. */
+export function labelWidthOf(label: string): number {
+  return label.length * CHARACTER_WIDTH + LABEL_PADDING;
 }
 
 /** The width of a character of a bar's label, on average, and the padding around the label, in pixels. */

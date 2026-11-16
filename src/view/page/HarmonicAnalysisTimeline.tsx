@@ -28,6 +28,7 @@ import {
   blocksOf,
   type Lane,
   labelFor,
+  labelWidthOf,
   lanes,
   leftOf,
   ROWS_PER_BLOCK,
@@ -380,6 +381,9 @@ const BarButton = memo(function BarButton({
         isOngoing && "ongoing",
         width < NARROW_BELOW && "narrow",
         width < NARROW_BELOW && room > width && "spills",
+        hypothesis.layer === "Cadence" &&
+          right >= labelWidthOf(hypothesis.label) &&
+          "lies-back",
         change && `changed changed-${change.toLowerCase()}`,
         `emphasis-${emphasis.toLowerCase()}`,
         voice && `voice voice-${voice.toLowerCase()}`,
