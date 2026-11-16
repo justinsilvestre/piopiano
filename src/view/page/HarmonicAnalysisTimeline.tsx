@@ -49,7 +49,9 @@ const VOICE_FILLS: Readonly<Record<Voice, string>> = {
 /** How far a bar starts to the left of the note it begins on, and the gap it leaves before the next bar, in pixels. */
 const LEAD_IN = 9;
 const GAP = 3;
-const ROW_HEIGHT = 22;
+/** The height of each row of bars, and the room left above and below a lane's rows, in pixels. */
+const ROW_HEIGHT = 19;
+const LANE_PADDING = 2;
 /** A bar narrower than this has no room for the mark of what changed beside its label. */
 const NARROW_BELOW = 64;
 
@@ -224,7 +226,7 @@ function LaneRow({
   return (
     <div
       className={`analysis-lane analysis-lane-${lane.layer.toLowerCase()}`}
-      style={{ height: lane.rowCount * ROW_HEIGHT + 6 }}
+      style={{ height: lane.rowCount * ROW_HEIGHT + 2 * LANE_PADDING }}
     >
       <TermButton term={layerTerm(lane.layer)} className="analysis-lane-name">
         {layerName(lane.layer)}
@@ -234,8 +236,12 @@ function LaneRow({
           key={block.index}
           className="analysis-lane-block"
           style={{
-            top: block.index * ROWS_PER_BLOCK * ROW_HEIGHT + 3,
-            height: ROWS_PER_BLOCK * ROW_HEIGHT,
+            top: block.index * ROWS_PER_BLOCK * ROW_HEIGHT + LANE_PADDING,
+            height:
+              Math.min(
+                ROWS_PER_BLOCK,
+                lane.rowCount - block.index * ROWS_PER_BLOCK,
+              ) * ROW_HEIGHT,
           }}
         >
           {block.bars.map((bar) => (
@@ -291,7 +297,7 @@ function ExpectedChordBar({
       style={{
         left,
         width: Math.max(right - left, 28),
-        top: row * ROW_HEIGHT + 3,
+        top: row * ROW_HEIGHT + LANE_PADDING,
       }}
       title={`${chord.label} is expected next.`}
     >

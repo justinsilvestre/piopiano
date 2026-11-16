@@ -16,7 +16,7 @@ import { HarmonicAnalysisReadings } from "#view/page/HarmonicAnalysisReadings.ts
 import { TermText } from "#view/page/HarmonicAnalysisTerms.tsx";
 import { HarmonicAnalysisTimeline } from "#view/page/HarmonicAnalysisTimeline.tsx";
 
-/** The harmonic analysis page: the score with the analysis beneath it, and what the current note changed beside the chosen hypothesis. */
+/** The harmonic analysis page: the score with the analysis beneath it, and beside them what the current note changed and the chosen hypothesis. */
 export function HarmonicAnalysisView({ model }: { model: Model }) {
   const analysis = analysisOf(model);
   usePreparedNextEvent(analysis, model.eventIndex);
@@ -38,10 +38,12 @@ export function HarmonicAnalysisView({ model }: { model: Model }) {
         playsNotes={model.playsNotes}
       />
       <HarmonicAnalysisReadings model={model} />
-      <HarmonicAnalysisTimeline model={model} />
-      <div className="analysis-panels">
-        <HarmonicAnalysisChanges model={model} />
-        <HarmonicAnalysisDetails model={model} />
+      <div className="analysis-workspace">
+        <HarmonicAnalysisTimeline model={model} />
+        <div className="analysis-panels">
+          <HarmonicAnalysisChanges model={model} />
+          <HarmonicAnalysisDetails model={model} />
+        </div>
       </div>
       <ExplanationPopover explanation={model.explanation} />
     </main>

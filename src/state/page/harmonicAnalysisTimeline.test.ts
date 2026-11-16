@@ -66,6 +66,15 @@ describe("lanes", () => {
     expect(rowCounts(0)).toEqual(rowCounts(lastEvent));
   });
 
+  it("gives each lane the same number of rows at every event under a highlighted reading", () => {
+    const heardAs: HeardAs = { kind: "Alternative", rootId: "key-C-on" };
+    const rowCounts = (eventIndex: number) =>
+      lanes(analysis, eventIndex, undefined, heardAs).map(
+        (lane) => lane.rowCount,
+      );
+    expect(rowCounts(0)).toEqual(rowCounts(lastEvent));
+  });
+
   describe("in the Roman numerals lane", () => {
     const alternativeKey: HeardAs = { kind: "Alternative", rootId: "key-C-on" };
 
@@ -153,6 +162,22 @@ describe("lanes, for an analysis that ranks its hypotheses", () => {
         .flatMap((lane) => lane.bars)
         .find((each) => each.belief.hypothesis.id === id)?.leads;
     expect([leadsAt18("key:18:G"), leadsAt18("key:18:Gm")]).toContain(false);
+  });
+
+  it("gives the Roman numerals lane only the rows its bars ever need under the readings highlighted", () => {
+    const numeralsAt = (eventIndex: number) =>
+      lanes(ranked, eventIndex, undefined).find(
+        (lane) => lane.layer === "Function",
+      );
+    const needed = Math.max(
+      ...ranked.events.map((_, eventIndex) =>
+        Math.max(
+          1,
+          ...(numeralsAt(eventIndex)?.bars ?? []).map((bar) => bar.row + 1),
+        ),
+      ),
+    );
+    expect(numeralsAt(0)?.rowCount).toBe(needed);
   });
 });
 
