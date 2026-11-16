@@ -58,7 +58,7 @@ import {
   pitchClassesOf,
   spelledMembers,
   symbolOf,
-  wordsFor,
+  wordsWithArticle,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
 import { isInScale, type Key } from "#state/harmonicAnalysis/patterns/key.ts";
 
@@ -568,7 +568,6 @@ function initial(
   // Over a held bass outside it, as over a pedal point, a chord is named without an inversion.
   const bass = memberInBass === undefined ? undefined : lowest;
   const bassMember = memberInBass ?? 0;
-  const words = wordsFor(chord);
   const label = symbolOf(chord, bass?.spelling);
   const inversion =
     lowest === undefined
@@ -583,7 +582,7 @@ function initial(
     id: `chord:${start}:${chordId(chord)}${variant}`,
     layer: "Harmony",
     label,
-    claim: `The notes here form a ${words}${inversion}.`,
+    claim: `The notes here form ${wordsWithArticle(chord)}${inversion}.`,
     pattern: entryOf(chord.quality),
     start,
     end: undefined,

@@ -310,6 +310,14 @@ export function wordsFor(chord: Chord): string {
   }
 }
 
+/** The chord in words with its article, such as "a C-major triad" or "an F-major triad", by how its first word is said. */
+export function wordsWithArticle(chord: Chord): string {
+  const words = wordsFor(chord);
+  // The letter names A, E, and F begin with a vowel sound, as "augmented" does.
+  const startsWithVowelSound = /^([AEF](?![a-z])|[aeiou])/.test(words);
+  return `${startsWithVowelSound ? "an" : "a"} ${words}`;
+}
+
 export function chordId(chord: Chord): string {
   return `${nameOf(chord.root)}${entryOf(chord.quality).symbol}`;
 }
