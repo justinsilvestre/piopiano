@@ -1,4 +1,11 @@
 import { describe, expect, it } from "vitest";
+import type { Analysis, Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
+import {
+  because,
+  emerged,
+  from,
+  heard,
+} from "#state/harmonicAnalysis/authoring.ts";
 import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSonatina.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import {
@@ -40,6 +47,57 @@ describe("detailsOf in an analysis worked out from the notes", () => {
     expect(restsOn.map((each) => each.hypothesis.id)).toEqual([
       "chord:0:C",
       "key:0:F",
+    ]);
+  });
+});
+
+describe("detailsOf, for a hypothesis that rests on several with one name", () => {
+  const chord = (id: string): Hypothesis => ({
+    id,
+    layer: "Harmony",
+    label: "C",
+    claim: "",
+  });
+  const found = (weight: number) => because("Continuity", weight, "");
+  const passage: Analysis = {
+    title: "",
+    composer: "",
+    excerpt: "",
+    musicXml: "",
+    firstMeasureNumber: 1,
+    measureLength: 1,
+    beatLength: 0.25,
+    length: 1,
+    hypotheses: [
+      chord("short"),
+      chord("long"),
+      chord("later"),
+      {
+        id: "note",
+        layer: "Melody",
+        label: "P",
+        claim: "",
+        dependsOn: ["short", "long", "later"],
+        dependence: "Any",
+      },
+    ],
+    events: [
+      heard(
+        0,
+        "",
+        emerged("short", from(1, 1), found(0.1)),
+        emerged("long", from(1, 1), found(0.6)),
+        emerged("later", from(1, 3), found(0.4)),
+        emerged("note", from(1, 2), found(0.5)),
+      ),
+    ],
+  };
+  const restsOn = detailsOf(passage, 0, "note")?.held?.restsOn ?? [];
+
+  it("lists the likeliest of those that begin together, and each that begins elsewhere", () => {
+    expect(restsOn.map((each) => each.hypothesis.id)).toEqual([
+      "long",
+      "later",
     ]);
   });
 });

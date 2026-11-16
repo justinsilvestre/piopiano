@@ -1,4 +1,5 @@
 /** What the analysis page says in words about the chosen hypothesis: what it rests on and competes with, and its story so far. */
+import { compare } from "#core/compare.ts";
 import {
   type Analysis,
   dependentIdsAt,
@@ -51,7 +52,7 @@ export function detailsOf(
   const beliefs = beliefsAt(analysis, eventIndex);
   const belief = beliefs.find((each) => each.hypothesis.id === hypothesis.id);
   const among = (ids: readonly string[]) =>
-    beliefs.filter((each) => ids.includes(each.hypothesis.id));
+    namedOnce(beliefs.filter((each) => ids.includes(each.hypothesis.id)));
   return {
     hypothesis,
     held: belief && {
@@ -73,6 +74,26 @@ export function detailsOf(
     },
   };
 }
+
+/**
+ * The beliefs with each reading named once: of those with the same name in the same row that begin together, such as one chord
+ * read with several endings, only the one that stands best, and of those the likeliest. They keep the order given.
+ */
+function namedOnce(beliefs: readonly Belief[]): readonly Belief[] {
+  const best = new Map<string, Belief>();
+  const nameOf = ({ hypothesis, span }: Belief) =>
+    JSON.stringify([hypothesis.layer, hypothesis.label, span.start]);
+  const orderOf = (belief: Belief) =>
+    [STANDING_ORDER[belief.standing], -belief.likelihood] as const;
+  for (const belief of beliefs) {
+    const known = best.get(nameOf(belief));
+    if (known === undefined || compare(orderOf(belief), orderOf(known)) < 0)
+      best.set(nameOf(belief), belief);
+  }
+  return beliefs.filter((belief) => best.get(nameOf(belief)) === belief);
+}
+
+const STANDING_ORDER = { Live: 0, SetAside: 1, RuledOut: 2 } as const;
 
 /**
  * How likely a hypothesis was after each event from the one that proposed it to the given one, as points of a chart:
