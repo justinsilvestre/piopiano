@@ -1,0 +1,78 @@
+/**
+ * The expectations phrases and keys raise of what follows them (see `expectationsOfPhrases.ts` for the phrases').
+ * A key taken up after the start expects an authentic cadence that confirms it, and a return to the key the passage began in.
+ */
+import type { Expectation } from "#state/harmonicAnalysis/engine/expectation.ts";
+import {
+  answerBy,
+  expectationOfReading,
+} from "#state/harmonicAnalysis/engine/expectationOfReading.ts";
+import {
+  type Hypotheses,
+  liveOfKind,
+  type Raiser,
+} from "#state/harmonicAnalysis/engine/expectationRaising.ts";
+import { phraseExpectations } from "#state/harmonicAnalysis/engine/expectationsOfPhrases.ts";
+import type { KeyHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  newKeyConfirmedByCadence,
+  returnToMainKey,
+} from "#state/harmonicAnalysis/patterns/functionRules.ts";
+import { keyId, keyName } from "#state/harmonicAnalysis/patterns/key.ts";
+
+export const phraseAndKeyExpectations: Raiser = (heard, hypotheses) => [
+  ...phraseExpectations(heard, hypotheses),
+  ...liveOfKind(hypotheses, "Key").flatMap((key) =>
+    key.start > 0
+      ? [
+          confirmationExpectation(hypotheses, key),
+          ...returnExpectations(hypotheses, key),
+        ]
+      : [],
+  ),
+];
+
+/** The key expects a cadence in it, met at the goal of the phrase whose cadence confirms it, by that phrase. */
+function confirmationExpectation(
+  hypotheses: Hypotheses,
+  key: KeyHypothesis,
+): Expectation {
+  const confirming = hypotheses.get(key.confirmedBy ?? "");
+  return expectationOfReading(
+    key,
+    { kind: "Tendency", rule: newKeyConfirmedByCadence },
+    `a cadence in ${keyName(key.key)}`,
+    confirming?.kind === "Phrase"
+      ? [answerBy("Met", confirming, confirming.goal)]
+      : [],
+  );
+}
+
+/**
+ * For each key the passage may have begun in other than this one, taking that key for granted, the expectation of a return to it:
+ * met by a later key in it, beginning after this one began. Nothing goes against it, since the return may come at any later point.
+ */
+function returnExpectations(
+  hypotheses: Hypotheses,
+  key: KeyHypothesis,
+): readonly Expectation[] {
+  const keys = liveOfKind(hypotheses, "Key");
+  const rule = returnToMainKey;
+  return keys
+    .filter((home) => home.start === 0 && keyId(home.key) !== keyId(key.key))
+    .map((home) => ({
+      ...expectationOfReading(
+        key,
+        { kind: "Tendency", rule },
+        `a return to ${keyName(home.key)}`,
+        keys
+          .filter(
+            (each) =>
+              keyId(each.key) === keyId(home.key) && each.start > key.start,
+          )
+          .map((each) => answerBy("Met", each, each.start)),
+      ),
+      id: `${rule.id}:${key.id}:${home.id}`,
+      presumes: [home.id],
+    }));
+}

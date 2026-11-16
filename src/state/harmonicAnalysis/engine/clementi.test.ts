@@ -103,14 +103,20 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
     });
 
     it("confirms the D as a passing tone once the C after it is heard", () => {
-      expect(changedAt(3, 2.5, "melody:15:Passing")).toEqual(["FitRaised"]);
+      expect(changedAt(3, 2.5, "melody:15:Passing")).toEqual([
+        "FitRaised",
+        "Resolved",
+      ]);
     });
 
     it("reclassifies the B in measure 3 from a possible passing tone to a neighbor tone", () => {
       expect([
         changedAt(3, 3.5, "melody:17:Passing"),
         changedAt(3, 3.5, "melody:17:Neighbor"),
-      ]).toEqual([["Closed"], ["FitRaised"]]);
+      ]).toEqual([
+        ["Closed", "WentAnotherWay"],
+        ["FitRaised", "Resolved"],
+      ]);
     });
 
     it("opens the G-major chord of measure 4 from its root and fifth, taking its third from C major", () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type {
   Change,
-  ChangeKind,
+  HypothesisChangeKind,
 } from "#state/harmonicAnalysis/engine/changes.ts";
 import {
   bassForTest,
@@ -14,7 +14,7 @@ import {
   revisionsOf,
 } from "#state/harmonicAnalysis/engine/toRevisions.ts";
 
-const change = (hypothesisId: string, kind: ChangeKind): Change => ({
+const change = (hypothesisId: string, kind: HypothesisChangeKind): Change => ({
   hypothesisId,
   kind,
   reasons: [],

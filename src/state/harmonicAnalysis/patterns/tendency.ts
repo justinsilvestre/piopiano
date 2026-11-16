@@ -7,6 +7,7 @@ import {
   modulo,
   type PitchClass,
   pitchClassOf,
+  transposed,
 } from "#state/harmonicAnalysis/observations/pitch.ts";
 import {
   type Chord,
@@ -18,7 +19,7 @@ import {
   appliedTarget,
   numeralOf,
 } from "#state/harmonicAnalysis/patterns/numeral.ts";
-import { burstein, kostka } from "#state/harmonicAnalysis/patterns/pattern.ts";
+import { kostka } from "#state/harmonicAnalysis/patterns/pattern.ts";
 
 export const leadingToneRises: GeneralRule = {
   id: "leading-tone-rises",
@@ -27,6 +28,17 @@ export const leadingToneRises: GeneralRule = {
   citation: kostka(67),
   patternIds: ["key-major", "key-minor"],
   kind: "Succession",
+  strength: "Usually",
+};
+
+export const outerLeadingToneRises: GeneralRule = {
+  id: "outer-leading-tone-rises",
+  statement:
+    "The leading tone of a dominant chord almost always rises by step to the tonic when it is in the highest or the lowest voice.",
+  citation: kostka(220),
+  patternIds: ["dominant-function"],
+  kind: "Succession",
+  strength: "AlmostAlways",
 };
 
 export const chordalSeventhFalls: GeneralRule = {
@@ -38,19 +50,22 @@ export const chordalSeventhFalls: GeneralRule = {
     .filter((entry) => entry.family === "Seventh")
     .map((entry) => entry.id),
   kind: "Succession",
+  strength: "AlmostAlways",
 };
 
 export const dominantResolves: GeneralRule = {
   id: "dominant-resolves",
   statement:
-    "A dominant chord, above all the dominant seventh, tends to resolve to the tonic.",
-  citation: burstein(163),
+    "A dominant chord tends to be followed by the tonic chord, or sometimes by the chord on the sixth degree of the scale in its place.",
+  citation: kostka(106),
   patternIds: ["dominant-function"],
   kind: "Succession",
+  strength: "Usually",
 };
 
 export const tendencyRules: readonly GeneralRule[] = [
   leadingToneRises,
+  outerLeadingToneRises,
   chordalSeventhFalls,
   dominantResolves,
 ];
@@ -59,7 +74,7 @@ export const tendencyRules: readonly GeneralRule[] = [
  * What a tendency leads a listener to expect of what follows a note in its line, or a chord.
  * `Next` is a MIDI note number for a note, and a chord for a chord.
  */
-export type Expectation<Next> = Readonly<{
+export type Tendency<Next> = Readonly<{
   rule: GeneralRule;
   /** What would meet the expectation, most expected first, as far as it can be named before it is heard. */
   projected: readonly Next[];
@@ -79,7 +94,7 @@ export function leadingToneOf(key: Key): PitchClass {
 export function leadingToneExpectation(
   key: Key,
   line: Readonly<{ before: number | undefined; note: number }>,
-): Expectation<number> | undefined {
+): Tendency<number> | undefined {
   const { before, note } = line;
   if (modulo(note, 12) !== leadingToneOf(key)) return undefined;
   const isFromTonic = before !== undefined && before - note === 1;
@@ -92,7 +107,7 @@ export function leadingToneExpectation(
 }
 
 /** What a chord's seventh leads a listener to expect of the next note in its line: a step down, or the same note again. */
-export function seventhExpectation(midi: number): Expectation<number> {
+export function seventhExpectation(midi: number): Tendency<number> {
   return {
     rule: chordalSeventhFalls,
     projected: [midi - 1, midi - 2],
@@ -108,7 +123,7 @@ export function seventhExpectation(midi: number): Expectation<number> {
 export function dominantExpectation(
   chord: Chord,
   key: Key,
-): Expectation<Chord> | undefined {
+): Tendency<Chord> | undefined {
   if (chord.quality !== "Major" && chord.quality !== "DominantSeventh")
     return undefined;
   const goal = goalOfDominant(chord, key);
@@ -126,4 +141,13 @@ function goalOfDominant(chord: Chord, key: Key): Chord | undefined {
   if (numeral?.kind === "Diatonic" && numeral.degree === 5)
     return { root: key.tonic, quality: key.mode };
   return numeral?.kind === "Applied" ? appliedTarget(chord, key) : undefined;
+}
+
+/** The triad on the sixth degree of the key's scale, which sometimes follows the dominant in the tonic's place. */
+export function submediantOf(key: Key): Chord {
+  const isMajor = key.mode === "Major";
+  return {
+    root: transposed(key.tonic, 5, isMajor ? 9 : 8),
+    quality: isMajor ? "Minor" : "Major",
+  };
 }

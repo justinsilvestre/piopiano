@@ -1,0 +1,119 @@
+import { describe, expect, it } from "vitest";
+import { chords } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
+import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
+import { noteTendencyExpectations } from "#state/harmonicAnalysis/engine/expectationsOfScaleDegrees.ts";
+import type { TestEvent } from "#state/harmonicAnalysis/observations/passageForTest.ts";
+import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
+
+/** The outcome of each expectation of the rule about the named note, such as "Ab4", once the passage is heard; "Open" where none has come. */
+function outcomesOf(
+  events: readonly TestEvent[],
+  ruleId: string,
+  noteName: string,
+): readonly string[] {
+  const snapshot = snapshotsOf(events).at(-1);
+  if (snapshot === undefined) return [];
+  return noteTendencyExpectations(snapshot.heard, snapshot.hypotheses)
+    .filter((each) => {
+      const note =
+        each.about.kind === "Note"
+          ? snapshot.heard.notes[each.about.noteId]
+          : undefined;
+      const name =
+        note && `${nameOf(note.spelling)}${Math.floor(note.midi / 12) - 1}`;
+      return (
+        each.ground.kind === "Tendency" &&
+        each.ground.rule.id === ruleId &&
+        name === noteName.replace("b", "♭").replace("#", "♯")
+      );
+    })
+    .map((each) => each.answers[0]?.outcome ?? "Open");
+}
+
+const cMajorTonic = ["C3", "E4", "G4", "C5"];
+const cMinorTonic = ["C3", "Eb4", "G4", "C5"];
+const dominant = ["G2", "D4", "G4", "B4"];
+
+describe("noteTendencyExpectations", () => {
+  describe("in a major key with its sixth degree lowered", () => {
+    const events = chords(
+      cMajorTonic,
+      ["F3", "F4", "Ab4", "C5"],
+      dominant,
+      cMajorTonic,
+    );
+
+    it("expects the lowered sixth to fall to the fifth, and finds it met", () => {
+      expect(
+        outcomesOf(events, "lowered-sixth-falls-in-major", "Ab4"),
+      ).toContain("Met");
+    });
+  });
+
+  describe("in a minor key whose sixth degree rises to the leading tone", () => {
+    const events = chords(
+      cMinorTonic,
+      ["F3", "F4", "Ab4", "C5"],
+      ["G2", "D4", "B4", "D5"],
+      cMinorTonic,
+    );
+
+    it("expects the sixth to fall to the fifth, and finds it gone against", () => {
+      expect(outcomesOf(events, "minor-sixth-falls", "Ab4")).toContain(
+        "GoneAgainst",
+      );
+    });
+  });
+
+  describe("when IV goes back to I", () => {
+    const events = chords(
+      ["C3", "G4", "C5", "E5"],
+      ["F3", "A4", "C5", "F5"],
+      ["C3", "G4", "C5", "E5"],
+    );
+
+    it("expects the fourth degree in the melody to fall to the third, and finds it met", () => {
+      expect(outcomesOf(events, "fourth-degree-falls", "F5")).toContain("Met");
+    });
+
+    it("expects the fourth degree in the bass to fall to the third, and finds it gone against", () => {
+      expect(outcomesOf(events, "fourth-degree-falls", "F3")).toContain(
+        "GoneAgainst",
+      );
+    });
+  });
+
+  describe("when V⁷ holds the fourth degree as its seventh", () => {
+    const events = chords(
+      cMajorTonic,
+      ["G2", "D4", "F4", "B4"],
+      ["C3", "E4", "G4", "C5"],
+    );
+
+    it("leaves the seventh to the rule about sevenths", () => {
+      expect(outcomesOf(events, "fourth-degree-falls", "F4")).toEqual([]);
+    });
+  });
+
+  describe("at a cadence through the cadential six-four", () => {
+    const events = chords(
+      cMajorTonic,
+      ["F3", "F4", "A4", "D5"],
+      ["G2", "E4", "G4", "C5"],
+      dominant,
+      cMajorTonic,
+    );
+
+    it("expects the sixth above the bass to fall by step, and finds it met", () => {
+      expect(
+        outcomesOf(events, "cadential-six-four-upper-notes-fall", "C5"),
+      ).toContain("Met");
+    });
+
+    it("expects the fourth above the bass to fall by step, and finds it met", () => {
+      expect(
+        outcomesOf(events, "cadential-six-four-upper-notes-fall", "E4"),
+      ).toContain("Met");
+    });
+  });
+});

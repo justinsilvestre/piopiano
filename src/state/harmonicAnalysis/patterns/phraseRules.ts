@@ -2,7 +2,23 @@
 import type { GeneralRule } from "#state/harmonicAnalysis/patterns/generalRule.ts";
 import { burstein, kostka } from "#state/harmonicAnalysis/patterns/pattern.ts";
 
+export const unstableEndingAnsweredByStronger: GeneralRule = {
+  id: "unstable-ending-answered-by-stronger",
+  statement:
+    "A phrase that ends with a half cadence or an imperfect authentic cadence is typically answered by a phrase that ends with a perfect authentic cadence.",
+  citation: burstein(483),
+  patternIds: [
+    "phrase-pair",
+    "half-cadence",
+    "imperfect-authentic-cadence",
+    "perfect-authentic-cadence",
+  ],
+  kind: "Succession",
+  strength: "Usually",
+};
+
 export const phraseRules: readonly GeneralRule[] = [
+  unstableEndingAnsweredByStronger,
   {
     id: "phrase-grows-active-toward-cadence",
     statement:

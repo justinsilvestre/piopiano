@@ -1,8 +1,19 @@
 /** General rules about modulation and chromatic harmony. */
 import type { GeneralRule } from "#state/harmonicAnalysis/patterns/generalRule.ts";
-import { burstein } from "#state/harmonicAnalysis/patterns/pattern.ts";
+import { burstein, kostka } from "#state/harmonicAnalysis/patterns/pattern.ts";
+
+export const augmentedSixthResolvesOutward: GeneralRule = {
+  id: "augmented-sixth-resolves-outward",
+  statement:
+    "The two notes of an augmented sixth, the lowered sixth degree and the raised fourth, usually move apart by half step, both to the fifth degree.",
+  citation: kostka(383),
+  patternIds: ["augmented-sixth-chord"],
+  kind: "Succession",
+  strength: "Usually",
+};
 
 export const chromaticRules: readonly GeneralRule[] = [
+  augmentedSixthResolvesOutward,
   {
     id: "modulation-to-dominant-most-common",
     statement:

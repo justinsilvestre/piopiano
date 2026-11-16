@@ -15,6 +15,12 @@ export type RuleKind =
   | "Placement"
   | "Style";
 
+/**
+ * How strongly a source words a rule about what follows what, in three steps:
+ * "almost always" or "must", then "usually" or "tends to", then "often".
+ */
+export type Strength = "AlmostAlways" | "Usually" | "Often";
+
 export type GeneralRule = Readonly<{
   id: string;
   /** The rule restated in plain words, never quoted. */
@@ -23,4 +29,6 @@ export type GeneralRule = Readonly<{
   /** The ids of the catalog patterns the rule is about. */
   patternIds: readonly string[];
   kind: RuleKind;
+  /** For a rule about what follows what, how strongly its source words it, where the source says. */
+  strength?: Strength;
 }>;

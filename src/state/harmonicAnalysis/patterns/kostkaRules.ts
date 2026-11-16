@@ -16,7 +16,55 @@ const rule = (
   kind,
 });
 
+export const fourthDegreeFalls: GeneralRule = {
+  ...rule(
+    "fourth-degree-falls",
+    "Succession",
+    67,
+    ["key-major", "key-minor"],
+    "The fourth degree often moves down by step to the third, though far less regularly than the leading tone rises to the tonic.",
+  ),
+  strength: "Often",
+};
+
+export const sixFourUpperNotesFall: GeneralRule = {
+  ...rule(
+    "cadential-six-four-upper-notes-fall",
+    "Succession",
+    135,
+    ["cadential-six-four"],
+    "As the cadential six-four moves to V, the notes a sixth and a fourth above its bass, the first and third degrees, usually fall by step.",
+  ),
+  strength: "Usually",
+};
+
+export const loweredSixthFallsInMajor: GeneralRule = {
+  ...rule(
+    "lowered-sixth-falls-in-major",
+    "Succession",
+    358,
+    ["key-major", "borrowed-chord"],
+    "In a major key, lowering the sixth degree gives it a tendency to fall by half step to the fifth.",
+  ),
+  strength: "Usually",
+};
+
+export const alteredNoteGoesOn: GeneralRule = {
+  ...rule(
+    "altered-note-goes-on",
+    "Succession",
+    387,
+    ["key-major", "key-minor"],
+    "A note raised by an accidental is usually expected to go on up, and one lowered by an accidental to go on down.",
+  ),
+  strength: "Usually",
+};
+
 export const kostkaRules: readonly GeneralRule[] = [
+  fourthDegreeFalls,
+  sixFourUpperNotesFall,
+  loweredSixthFallsInMajor,
+  alteredNoteGoesOn,
   rule(
     "tonic-preceded-by-dominant",
     "Succession",

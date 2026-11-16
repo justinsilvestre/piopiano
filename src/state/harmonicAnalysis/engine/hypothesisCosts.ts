@@ -40,10 +40,10 @@ import { phraseBegun } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { memberIndexOf } from "#state/harmonicAnalysis/patterns/chord.ts";
 import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 import {
-  type Expectation,
   leadingToneExpectation,
   leadingToneOf,
   seventhExpectation,
+  type Tendency,
 } from "#state/harmonicAnalysis/patterns/tendency.ts";
 
 /** The metric weight of a downbeat, the strongest a moment can have. */
@@ -269,7 +269,7 @@ function isUnmetLeadingTone(
 function isUnmet(
   heard: Heard,
   note: ObservedNote,
-  expectation: Expectation<number>,
+  expectation: Tendency<number>,
 ): boolean {
   const after = nextInLine(heard, note);
   return after !== undefined && expectation.isMetBy(after.midi) === false;

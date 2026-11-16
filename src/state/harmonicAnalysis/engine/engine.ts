@@ -1,7 +1,7 @@
 /**
  * The analysis engine. At each event it brings every hypothesis up to date with the notes just heard,
  * opens the hypotheses that the notes and the hypotheses just opened or changed point to,
- * and records what changed, in the hypotheses themselves and in how likely each is. Hypotheses that end or close are kept, as statements about the music before.
+ * and records what changed, in the hypotheses themselves, in how likely each is, and in what they lead a listener to expect. Hypotheses that end or close are kept, as statements about the music before.
  * Chord, key, and phrase hypotheses that rivals account for much better become unlikely before anything is built on them,
  * and are weighed again only when one of their conditions for reevaluation is met.
  * Each layer built on others is worked out again only where what it rests on changed since it was last built (see `rebuilding.ts`),
@@ -41,6 +41,11 @@ import {
   settledPedal,
   type Toleration,
 } from "#state/harmonicAnalysis/engine/embellishmentHypotheses.ts";
+import {
+  type Expectations,
+  expectationChanges,
+  expectationsAfter,
+} from "#state/harmonicAnalysis/engine/expectations.ts";
 import { derivedFigures } from "#state/harmonicAnalysis/engine/figureHypotheses.ts";
 import {
   type ChordHypothesis,
@@ -108,6 +113,8 @@ export type Snapshot = Readonly<{
   rankings: Rankings;
   /** How likely each live hypothesis is next to its rivals after the event, by id, from 0 to 1. */
   likelihoods: ReadonlyMap<string, number>;
+  /** Everything the hypotheses have led a listener to expect so far, by id, with what the music did with each. */
+  expectations: Expectations;
 }>;
 
 /** What the engine keeps from one event to the next besides the hypotheses: what each builder has yet to work from, and the best paths of keys and of phrases. */
@@ -131,6 +138,7 @@ export function analyse(observations: Observations): readonly Snapshot[] {
     bestPhraseIds: new Set(),
   };
   let likelihoodsBefore: ReadonlyMap<string, number> = new Map();
+  let expectationsBefore: Expectations = new Map();
   return observations.events.map((_, eventIndex) => {
     const heard = heardUpTo(observations, eventIndex);
     const revision = revised(heard, hypotheses, keyHeard, memory);
@@ -140,6 +148,11 @@ export function analyse(observations: Observations): readonly Snapshot[] {
       revision.hypotheses,
       ranked,
       revision.keyShortfallAt,
+    );
+    const expectations = expectationsAfter(
+      heard,
+      revision.hypotheses,
+      expectationsBefore,
     );
     const changes = [
       ...changesBetween(hypotheses, revision.hypotheses, eventIndex),
@@ -157,12 +170,21 @@ export function analyse(observations: Observations): readonly Snapshot[] {
             risen,
           ),
       ),
+      ...expectationChanges(expectationsBefore, expectations, eventIndex),
     ];
     hypotheses = revision.hypotheses;
     memory = revision.memory;
     likelihoodsBefore = likelihoods;
+    expectationsBefore = expectations;
     keyHeard = rankings.Key?.best.at(-1)?.id;
-    return { heard, hypotheses, changes, rankings, likelihoods };
+    return {
+      heard,
+      hypotheses,
+      changes,
+      rankings,
+      likelihoods,
+      expectations,
+    };
   });
 }
 

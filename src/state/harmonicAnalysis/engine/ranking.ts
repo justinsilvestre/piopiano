@@ -148,7 +148,7 @@ export function rankLayer(
 }
 
 /** Phrases are ranked as single phrases, heard to their cadence or under way: pairs, periods, and their parts are built from the phrases kept. */
-function isRanked(hypothesis: Hypothesis, kind: RankedKind): boolean {
+export function isRanked(hypothesis: Hypothesis, kind: RankedKind): boolean {
   return (
     hypothesis.kind === kind &&
     (kind !== "Phrase" ||

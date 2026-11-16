@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type {
-  Change,
-  ChangeKind,
+  HypothesisChange,
+  HypothesisChangeKind,
 } from "#state/harmonicAnalysis/engine/changes.ts";
 import { dependenceConditions } from "#state/harmonicAnalysis/engine/dependence.ts";
 import { keyForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
@@ -21,7 +21,10 @@ const finding = (sentence: string, isMet: boolean): Reason => ({
   isFinding: true,
 });
 
-const change = (kind: ChangeKind, ...reasons: readonly Reason[]): Change => ({
+const change = (
+  kind: HypothesisChangeKind,
+  ...reasons: readonly Reason[]
+): HypothesisChange => ({
   hypothesisId: "numeral",
   kind,
   reasons,

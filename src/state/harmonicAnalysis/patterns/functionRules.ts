@@ -2,7 +2,54 @@
 import type { GeneralRule } from "#state/harmonicAnalysis/patterns/generalRule.ts";
 import { burstein, kostka } from "#state/harmonicAnalysis/patterns/pattern.ts";
 
+export const predominantLeadsToDominant: GeneralRule = {
+  id: "predominant-leads-to-dominant",
+  statement:
+    "A subdominant chord such as ii or IV normally goes on to V, or to vii° in its place.",
+  citation: kostka(99),
+  patternIds: ["subdominant-function", "dominant-function"],
+  kind: "Succession",
+  strength: "Usually",
+};
+
+export const newKeyConfirmedByCadence: GeneralRule = {
+  id: "new-key-confirmed-by-cadence",
+  statement:
+    "A change to a new key is confirmed by an authentic cadence in that key; a few chords in another key with no such cadence are heard as a tonicization.",
+  citation: burstein(380),
+  patternIds: ["modulation", "authentic-cadence", "tonicization"],
+  kind: "Succession",
+  strength: "Usually",
+};
+
+export const returnToMainKey: GeneralRule = {
+  id: "return-to-main-key",
+  statement:
+    "A piece that moves to another key normally goes on to return to its main key by the end.",
+  citation: burstein(387),
+  patternIds: ["modulation"],
+  kind: "Succession",
+  strength: "Usually",
+};
+
+export const sequenceOverridesFunction: GeneralRule = {
+  id: "sequence-overrides-function",
+  statement:
+    "Once a sequence starts, its pattern is expected to continue, so inside it chord successions follow the pattern rather than the functions of the chords, and successions unusual elsewhere may occur.",
+  citation: burstein(305),
+  patternIds: [
+    "sequence",
+    "tonic-function",
+    "subdominant-function",
+    "dominant-function",
+  ],
+  kind: "Succession",
+};
+
 export const functionRules: readonly GeneralRule[] = [
+  predominantLeadsToDominant,
+  newKeyConfirmedByCadence,
+  returnToMainKey,
   {
     id: "mediant-substitutes-for-first-inversion-tonic",
     statement:
@@ -27,19 +74,7 @@ export const functionRules: readonly GeneralRule[] = [
     patternIds: ["sequence"],
     kind: "Placement",
   },
-  {
-    id: "sequence-overrides-function",
-    statement:
-      "Once a sequence starts, its pattern is expected to continue, so inside it chord successions follow the pattern rather than the functions of the chords, and successions unusual elsewhere may occur.",
-    citation: burstein(305),
-    patternIds: [
-      "sequence",
-      "tonic-function",
-      "subdominant-function",
-      "dominant-function",
-    ],
-    kind: "Succession",
-  },
+  sequenceOverridesFunction,
   {
     id: "parallel-sixths-with-suspensions",
     statement:

@@ -1,0 +1,97 @@
+/**
+ * The expectations raised by notes outside the key's scale. A key leads a listener to expect a note raised by an accidental to go on up by step,
+ * and one lowered by an accidental to go on down; an augmented sixth chord expects its lowered sixth degree and raised fourth degree
+ * to move apart by half step onto the fifth degree.
+ * A note struck again in its line passes its expectation on to the repetition, which raises it anew.
+ */
+import type { Expectation } from "#state/harmonicAnalysis/engine/expectation.ts";
+import {
+  expectationOfNote,
+  type Hypotheses,
+  liveOfKind,
+  type Raiser,
+} from "#state/harmonicAnalysis/engine/expectationRaising.ts";
+import { stepTendency } from "#state/harmonicAnalysis/engine/expectationsOfScaleDegrees.ts";
+import {
+  membersOf,
+  notesWithin,
+} from "#state/harmonicAnalysis/engine/expectationsOfTendencyTones.ts";
+import type {
+  KeyHypothesis,
+  NumeralHypothesis,
+} from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
+import {
+  modulo,
+  pitchClassOf,
+} from "#state/harmonicAnalysis/observations/pitch.ts";
+import { augmentedSixthResolvesOutward } from "#state/harmonicAnalysis/patterns/chromaticRules.ts";
+import { alteredNoteGoesOn } from "#state/harmonicAnalysis/patterns/kostkaRules.ts";
+import {
+  alterationOf,
+  isMinorSixthDegree,
+} from "#state/harmonicAnalysis/patterns/scaleDegree.ts";
+import { leadingToneOf } from "#state/harmonicAnalysis/patterns/tendency.ts";
+
+/** The half steps above the tonic of the two notes that make an augmented sixth, each with the step that resolves it to the fifth degree. */
+const AUGMENTED_SIXTH_NOTES: ReadonlyMap<number, number> = new Map([
+  [8, -1],
+  [6, 1],
+]);
+
+export const chromaticNoteExpectations: Raiser = (heard, hypotheses) => [
+  ...liveOfKind(hypotheses, "Key").flatMap((key) => alteredNotesOf(heard, key)),
+  ...liveOfKind(hypotheses, "Numeral")
+    .filter((numeral) => numeral.numeral.kind === "AugmentedSixth")
+    .flatMap((numeral) => augmentedSixthOf(heard, hypotheses, numeral)),
+];
+
+/**
+ * The expectations a key raises of the notes in its span spelled outside its scale.
+ * The lowered sixth degree and the leading tone are left to the stronger rules about them.
+ */
+function alteredNotesOf(
+  heard: Heard,
+  key: KeyHypothesis,
+): readonly Expectation[] {
+  return notesWithin(heard, key).flatMap((note) => {
+    const alteration = alterationOf(key.key, note.spelling);
+    const isCoveredElsewhere =
+      isMinorSixthDegree(key.key, note.spelling) ||
+      note.pitchClass === leadingToneOf(key.key);
+    if (alteration === 0 || isCoveredElsewhere) return [];
+    const direction = Math.sign(alteration);
+    return [
+      expectationOfNote(
+        heard,
+        key.id,
+        note,
+        stepTendency(alteredNoteGoesOn, note, [direction, 2 * direction]),
+      ),
+    ];
+  });
+}
+
+/** The expectations an augmented sixth chord raises of its members on the lowered sixth and raised fourth degrees. */
+function augmentedSixthOf(
+  heard: Heard,
+  hypotheses: Hypotheses,
+  numeral: NumeralHypothesis,
+): readonly Expectation[] {
+  const chord = hypotheses.get(numeral.chordId);
+  if (chord?.kind !== "Chord") return [];
+  const tonic = pitchClassOf(numeral.key.tonic);
+  return membersOf(heard, chord).flatMap((note) => {
+    const step = AUGMENTED_SIXTH_NOTES.get(modulo(note.pitchClass - tonic, 12));
+    return step === undefined
+      ? []
+      : [
+          expectationOfNote(
+            heard,
+            numeral.id,
+            note,
+            stepTendency(augmentedSixthResolvesOutward, note, [step]),
+          ),
+        ];
+  });
+}

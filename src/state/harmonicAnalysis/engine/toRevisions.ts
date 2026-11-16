@@ -9,9 +9,10 @@ import type {
   RevisionKind,
   Standing,
 } from "#state/harmonicAnalysis/analysis.ts";
-import type {
-  Change,
-  ChangeKind,
+import {
+  type HypothesisChange,
+  type HypothesisChangeKind,
+  isHypothesisChange,
 } from "#state/harmonicAnalysis/engine/changes.ts";
 import { supportsAmong } from "#state/harmonicAnalysis/engine/dependence.ts";
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
@@ -26,7 +27,7 @@ export type Held = Pick<Snapshot, "hypotheses" | "changes" | "likelihoods">;
 
 /**
  * The revisions of the event that `after` follows, among the hypotheses shown, given what was held before the event.
- * A change of fit too small to tell a user about is left out.
+ * A change of fit too small to tell a user about is left out, and so are the answers to expectations, which the screen does not list.
  */
 export function revisionsOf(
   after: Held,
@@ -34,7 +35,7 @@ export function revisionsOf(
   shownIds: ReadonlySet<string>,
   onsetOf: (eventIndex: number) => number,
 ): readonly Revision[] {
-  const told = after.changes.flatMap((change) => {
+  const told = after.changes.filter(isHypothesisChange).flatMap((change) => {
     const hypothesis = after.hypotheses.get(change.hypothesisId);
     const isTold =
       hypothesis !== undefined &&
@@ -73,7 +74,7 @@ const KINDS = {
   Resegmented: "Resegmentation",
   Closed: "Closure",
   Outranked: "Weakening",
-} satisfies Record<ChangeKind, RevisionKind>;
+} satisfies Record<HypothesisChangeKind, RevisionKind>;
 
 const STANDINGS = {
   Open: "Live",
@@ -100,7 +101,7 @@ const LAYER_ORDER = {
 } satisfies Record<Layer, number>;
 
 function isSlight(
-  change: Change,
+  change: HypothesisChange,
   hypothesis: Hypothesis,
   before: Held | undefined,
 ): boolean {
@@ -116,7 +117,7 @@ function isSlight(
  * Where a change comes in the telling: a hypothesis that is new, heard differently, or much likelier or less likely than it was;
  * then any other change of likelihood; then a change of fit; and last a span that only came to its end.
  */
-function newsRankOf(kind: ChangeKind, rise: number): number {
+function newsRankOf(kind: HypothesisChangeKind, rise: number): number {
   if (kind === "Bounded") return 3;
   if (kind === "FitRaised" || kind === "FitLowered") return 2;
   const isLikelihoodChange =

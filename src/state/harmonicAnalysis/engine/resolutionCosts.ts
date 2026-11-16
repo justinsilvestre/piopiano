@@ -17,7 +17,7 @@ import {
 } from "#state/harmonicAnalysis/patterns/chord.ts";
 import {
   dominantExpectation,
-  type Expectation,
+  type Tendency,
 } from "#state/harmonicAnalysis/patterns/tendency.ts";
 
 /**
@@ -72,7 +72,7 @@ export function dominantExpectationsOf(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   dominant: ChordHypothesis,
   event: number,
-): readonly Expectation<Chord>[] {
+): readonly Tendency<Chord>[] {
   return [...hypotheses.values()].flatMap((each) => {
     if (each.kind !== "Key" || each.start >= dominant.start) return [];
     if (!covers(each, event)) return [];

@@ -1,6 +1,7 @@
 /**
  * What an event changed in the hypotheses themselves: each one opened, fitting its pattern better or worse, bounded, closed,
- * made unlikely, or recovered, with the conditions that did it. Changes of likelihood are found in `likelihoodChanges.ts`.
+ * made unlikely, or recovered, with the conditions that did it. Changes of likelihood are found in `likelihoodChanges.ts`,
+ * and answers to what the hypotheses lead a listener to expect in `expectations.ts`.
  */
 import {
   type Hypothesis,
@@ -15,7 +16,7 @@ import {
  * `FitRaised` and `FitLowered` say that the notes meet more or fewer of the conditions of the hypothesis's pattern.
  * `Strengthened` and `Weakened` say that a live hypothesis became likelier or less likely next to its rivals.
  */
-export type ChangeKind =
+export type HypothesisChangeKind =
   | "Opened"
   | "Recovered"
   | "Recontextualized"
@@ -28,17 +29,36 @@ export type ChangeKind =
   | "Closed"
   | "Outranked";
 
-export type Change = Readonly<{
+/** `Resolved` says that the music met something a hypothesis led a listener to expect, and `WentAnotherWay` that it went against it. */
+export type ExpectationChangeKind = "Resolved" | "WentAnotherWay";
+
+export type ChangeKind = HypothesisChangeKind | ExpectationChangeKind;
+
+export type HypothesisChange = Readonly<{
   hypothesisId: string;
-  kind: ChangeKind;
+  kind: HypothesisChangeKind;
   reasons: readonly Reason[];
 }>;
+
+/** An answer to an expectation, told of the hypothesis that raised it. */
+export type ExpectationChange = Readonly<{
+  hypothesisId: string;
+  kind: ExpectationChangeKind;
+  reasons: readonly Reason[];
+  expectationId: string;
+}>;
+
+export type Change = HypothesisChange | ExpectationChange;
+
+export function isHypothesisChange(change: Change): change is HypothesisChange {
+  return change.kind !== "Resolved" && change.kind !== "WentAnotherWay";
+}
 
 export function changesBetween(
   before: ReadonlyMap<string, Hypothesis>,
   after: ReadonlyMap<string, Hypothesis>,
   eventIndex: number,
-): readonly Change[] {
+): readonly HypothesisChange[] {
   return [...after.values()].flatMap((hypothesis) => {
     const earlier = before.get(hypothesis.id);
     if (earlier === hypothesis) return [];
@@ -55,14 +75,14 @@ function kindsOf(
   earlier: Hypothesis | undefined,
   later: Hypothesis,
   eventIndex: number,
-): readonly ChangeKind[] {
+): readonly HypothesisChangeKind[] {
   if (earlier === undefined)
     return [
       isRecontextualized(before, later, eventIndex)
         ? "Recontextualized"
         : "Opened",
     ];
-  const kinds: ChangeKind[] = [];
+  const kinds: HypothesisChangeKind[] = [];
   if (later.fit > earlier.fit) kinds.push("FitRaised");
   if (later.fit < earlier.fit) kinds.push("FitLowered");
   const isClosing = later.status === "Closed" && earlier.status !== "Closed";

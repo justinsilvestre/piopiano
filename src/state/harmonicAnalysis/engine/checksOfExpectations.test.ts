@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+import { steps } from "#state/harmonicAnalysis/clementiSonatinaSteps.ts";
+import {
+  goneAgainstStrongly,
+  likeliestScoreOf,
+  rivalScoresOf,
+  scorecardOf,
+  totalAtStrength,
+  totalOf,
+} from "#state/harmonicAnalysis/engine/checksOfExpectations.ts";
+import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
+import { expectationsHeard } from "#state/harmonicAnalysis/engine/expectationsHeard.ts";
+import { likeliestWayOfHearing } from "#state/harmonicAnalysis/engine/wayOfHearing.ts";
+import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
+
+/** The opening of Clementi's Sonatina as heard at its last note: C major, then G major from the F♯ of measure 6. */
+const last = analyse(observe(steps)).at(-1);
+if (last === undefined) throw new Error("The passage has no events.");
+const held = expectationsHeard(
+  last.expectations,
+  last.hypotheses,
+  likeliestWayOfHearing(last.rankings),
+);
+const scorecard = scorecardOf(held);
+const lineOf = (groundId: string) =>
+  scorecard.find((line) => line.groundId === groundId);
+
+describe("scorecardOf", () => {
+  it("counts the expectations met for each rule", () => {
+    expect(lineOf("dominant-resolves")?.counts.Met).toBe(2);
+  });
+
+  it("counts the expectations that rest on a pattern's definition by the pattern", () => {
+    expect(lineOf("passing-tone")?.counts.GoneAgainst).toBe(0);
+  });
+
+  it("gives each rule the strength its source words it with", () => {
+    expect(lineOf("chordal-seventh-falls")?.strength).toBe("AlmostAlways");
+  });
+
+  it("gives a pattern's definition no strength", () => {
+    expect(lineOf("passing-tone")?.strength).toBeUndefined();
+  });
+});
+
+describe("totalOf", () => {
+  it("adds up as many expectations as the way of hearing holds", () => {
+    const { Met, GoneAgainst, Released, Open } = totalOf(scorecard);
+    expect(Met + GoneAgainst + Released + Open).toBe(held.length);
+  });
+});
+
+describe("totalAtStrength", () => {
+  const counts = { Met: 0, GoneAgainst: 0, Released: 0, Open: 0 };
+  const lines = [
+    { groundId: "a", strength: "Usually", counts: { ...counts, Met: 2 } },
+    { groundId: "b", strength: "Often", counts: { ...counts, Met: 5 } },
+    { groundId: "c", strength: undefined, counts: { ...counts, Met: 3 } },
+    { groundId: "d", strength: undefined, counts: { ...counts, Met: 4 } },
+  ] as const;
+
+  it("adds up only the rules worded with the given strength", () => {
+    expect(totalAtStrength(lines, "Usually").Met).toBe(2);
+  });
+
+  it("adds up the lines with no strength when given none", () => {
+    expect(totalAtStrength(lines, undefined).Met).toBe(7);
+  });
+});
+
+describe("goneAgainstStrongly", () => {
+  it("lists the expectations gone against whose rule is worded as almost always", () => {
+    expect(goneAgainstStrongly(held).map((each) => each.label)).toEqual([
+      "E down by step",
+    ]);
+  });
+});
+
+describe("rivalScoresOf", () => {
+  /** The one rival key at the end: C major throughout, in which the F♯ and its chords are heard differently. */
+  const rival = rivalScoresOf(last).find((each) => each.kind === "Key");
+
+  it("names the hypothesis off the best path that the rival way of hearing takes", () => {
+    expect(rival?.hypothesisId).toBe("key:35:C");
+  });
+
+  it("counts how the music answered what the rival way of hearing expects", () => {
+    expect(totalOf(rival?.lines ?? []).Met).toBeGreaterThan(0);
+  });
+
+  it("counts apart from the likeliest way of hearing, whose key expects other notes", () => {
+    expect(rival?.lines).not.toEqual(likeliestScoreOf(last));
+  });
+});

@@ -1,0 +1,58 @@
+/**
+ * What a way of hearing leaves open and what the music has answered, read off the expectations the engine keeps.
+ * An expectation belongs to a way of hearing that takes the reading that raises it, where it raises it, with everything it presumes.
+ * Its answer there is the one a note gave, or a reading that the way of hearing also takes.
+ */
+import {
+  type Answer,
+  answerUnder,
+  type Expectation,
+} from "#state/harmonicAnalysis/engine/expectation.ts";
+import type { Expectations } from "#state/harmonicAnalysis/engine/expectations.ts";
+import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  takes,
+  takesAt,
+  type WayOfHearing,
+} from "#state/harmonicAnalysis/engine/wayOfHearing.ts";
+
+/** An expectation as a way of hearing holds it, with the answer it has there, if any. */
+export type HeardExpectation = Readonly<{
+  expectation: Expectation;
+  answer: Answer | undefined;
+}>;
+
+/** The expectations the way of hearing holds, in the order they were raised. */
+export function expectationsHeard(
+  expectations: Expectations,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  way: WayOfHearing,
+): readonly HeardExpectation[] {
+  const isTakenAt = (id: string, event: number) =>
+    takesAt(way, hypotheses, id, event);
+  return [...expectations.values()]
+    .filter(
+      (each) =>
+        each.droppedAt === undefined &&
+        isTakenAt(each.raisedBy, each.from) &&
+        each.presumes.every((id) => takes(way, hypotheses, id)),
+    )
+    .map((expectation) => ({
+      expectation,
+      answer: answerUnder(expectation, isTakenAt),
+    }))
+    .sort((first, second) => first.expectation.from - second.expectation.from);
+}
+
+/** Whether the expectation is raised by the event and not answered until after it. */
+export function isLeftOpenAt(held: HeardExpectation, event: number): boolean {
+  return (
+    held.expectation.from <= event &&
+    (held.answer === undefined || held.answer.at > event)
+  );
+}
+
+/** Whether the event answers the expectation. */
+export function isAnsweredAt(held: HeardExpectation, event: number): boolean {
+  return held.answer?.at === event;
+}

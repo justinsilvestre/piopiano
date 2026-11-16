@@ -1,8 +1,19 @@
 /** General rules about keys and their scales. */
 import type { GeneralRule } from "#state/harmonicAnalysis/patterns/generalRule.ts";
-import { burstein } from "#state/harmonicAnalysis/patterns/pattern.ts";
+import { burstein, kostka } from "#state/harmonicAnalysis/patterns/pattern.ts";
+
+export const minorSixthFalls: GeneralRule = {
+  id: "minor-sixth-falls",
+  statement:
+    "In a minor key, the sixth degree in its lowered form tends to descend by step, to the fifth degree a half step below.",
+  citation: kostka(55),
+  patternIds: ["key-minor"],
+  kind: "Succession",
+  strength: "Usually",
+};
 
 export const keyRules: readonly GeneralRule[] = [
+  minorSixthFalls,
   {
     id: "minor-raised-seventh",
     statement:
