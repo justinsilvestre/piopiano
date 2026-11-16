@@ -118,3 +118,25 @@ test("choosing a row's name explains what the row shows", async ({ page }) => {
     page.getByRole("dialog", { name: "Roman numeral" }),
   ).toContainText("A name for a chord by its place in the key");
 });
+
+test("the score stays in place as the cursor moves", async ({ page }) => {
+  await openAnalysis(page);
+  const score = page.locator(".analysis-score");
+  const topAtFirst = (await score.boundingBox())?.y;
+  await page.getByRole("button", { name: "End", exact: true }).click();
+  await expect(page.getByText("Note 53 of 53")).toBeVisible();
+  expect((await score.boundingBox())?.y).toBe(topAtFirst);
+});
+
+test("choosing a reading's bar shows a closer look in view", async ({
+  page,
+}) => {
+  await openAnalysis(page);
+  await page.getByRole("button", { name: "End", exact: true }).click();
+  await page
+    .getByRole("button", { name: /^Key: G major\. The music changes key/ })
+    .click();
+  await expect(
+    page.locator(".analysis-details", { hasText: "Competes with" }),
+  ).toBeInViewport();
+});

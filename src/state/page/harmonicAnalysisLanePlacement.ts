@@ -1,6 +1,6 @@
 /**
  * Which hypotheses have bars under the score at an event, the row of each, and how many rows each lane keeps so that its height
- * stays the same at every event.
+ * stays the same at every event under the readings highlighted.
  */
 import {
   type Analysis,
@@ -17,7 +17,10 @@ import {
   heardUntil,
   spanUntil,
 } from "#state/harmonicAnalysis/belief.ts";
-import { interpretationsAt } from "#state/harmonicAnalysis/interpretation.ts";
+import {
+  type HeardAs,
+  interpretationFollowed,
+} from "#state/page/harmonicAnalysisInterpretations.ts";
 import { rowsOf } from "#state/page/harmonicAnalysisRows.ts";
 import { type Voice, voiceOf } from "#state/page/harmonicAnalysisVoices.ts";
 
@@ -76,50 +79,50 @@ export function placedInLane(
 }
 
 /**
- * How many rows each lane keeps: as many as it needs at its fullest event. The Roman numerals and chords lanes are counted once for each
- * interpretation offered at an event, since each shows what goes with one interpretation at a time.
+ * How many rows each lane keeps under the readings highlighted: as many as it needs at its fullest event.
+ * The Roman numerals and chords lanes are counted for the interpretation they follow at each event, since they show only what goes with it.
  */
-export function rowCountsOf(analysis: Analysis): ReadonlyMap<Layer, number> {
-  const known = rowCountsByAnalysis.get(analysis);
-  if (known !== undefined) return known;
+export function rowCountsOf(
+  analysis: Analysis,
+  heardAs: HeardAs,
+): ReadonlyMap<Layer, number> {
+  const known = rowCountsByAnalysis.get(analysis) ?? new Map();
+  rowCountsByAnalysis.set(analysis, known);
+  const key = JSON.stringify(heardAs);
+  const counted = known.get(key) ?? rowCountsWorkedOut(analysis, heardAs);
+  known.set(key, counted);
+  return counted;
+}
+
+const rowCountsByAnalysis = new WeakMap<
+  Analysis,
+  Map<string, ReadonlyMap<Layer, number>>
+>();
+
+function rowCountsWorkedOut(
+  analysis: Analysis,
+  heardAs: HeardAs,
+): ReadonlyMap<Layer, number> {
   const rowCounts = new Map<Layer, number>(layers.map((layer) => [layer, 1]));
   analysis.events.forEach((_, eventIndex) => {
-    for (const group of groupsAt(analysis, eventIndex)) {
-      const layer = group[0]?.hypothesis.layer;
-      if (layer === undefined) continue;
-      const placed = placedInLane(analysis, eventIndex, group);
-      const needed = Math.max(...placed.map((bar) => bar.row + 1));
+    const isAlongside = alongsideFilter(
+      analysis,
+      eventIndex,
+      interpretationFollowed(analysis, eventIndex, heardAs)?.memberIds,
+      undefined,
+    );
+    const shown = shownAt(analysis, eventIndex).filter(isAlongside);
+    for (const layer of layers) {
+      const placed = placedInLane(
+        analysis,
+        eventIndex,
+        shown.filter((belief) => belief.hypothesis.layer === layer),
+      );
+      const needed = Math.max(1, ...placed.map((bar) => bar.row + 1));
       rowCounts.set(layer, Math.max(rowCounts.get(layer) ?? 1, needed));
     }
   });
-  rowCountsByAnalysis.set(analysis, rowCounts);
   return rowCounts;
-}
-
-const rowCountsByAnalysis = new WeakMap<Analysis, ReadonlyMap<Layer, number>>();
-
-/** The groups of hypotheses a lane may show together at an event: each lane's, with the Roman numerals and chords once for each interpretation. */
-function groupsAt(
-  analysis: Analysis,
-  eventIndex: number,
-): readonly (readonly Belief[])[] {
-  const shown = shownAt(analysis, eventIndex);
-  const ofLayer = (layer: Layer) =>
-    shown.filter((belief) => belief.hypothesis.layer === layer);
-  const others = layers
-    .filter((layer) => !FILTERED_LAYERS.includes(layer))
-    .map(ofLayer);
-  const memberSets = interpretationsAt(analysis, eventIndex).map(
-    (interpretation) => interpretation.memberIds,
-  );
-  const filtered = FILTERED_LAYERS.flatMap((layer) =>
-    (memberSets.length === 0 ? [undefined] : memberSets).map((memberIds) =>
-      ofLayer(layer).filter(
-        alongsideFilter(analysis, eventIndex, memberIds, undefined),
-      ),
-    ),
-  );
-  return [...others, ...filtered];
 }
 
 /**
