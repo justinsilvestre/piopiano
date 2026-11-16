@@ -17,6 +17,7 @@ import {
   type Change,
   changesBetween,
 } from "#state/harmonicAnalysis/engine/changes.ts";
+import { absorbedChords } from "#state/harmonicAnalysis/engine/chordAbsorption.ts";
 import { judgeEvent } from "#state/harmonicAnalysis/engine/chordJudge.ts";
 import {
   boundedRivals,
@@ -201,6 +202,8 @@ export function revised(
     found.set(hypothesis.id, hypothesis);
     tolerate(hypothesis.id, [...tolerated]);
   }
+  for (const hypothesis of absorbedChords(heard, found.ofKind("Chord")))
+    found.set(hypothesis.id, hypothesis);
   const bounded = boundedRivals(
     heard,
     found,

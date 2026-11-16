@@ -102,7 +102,9 @@ function numeralFor(
   chord: ChordHypothesis,
   key: KeyHypothesis,
 ): NumeralHypothesis | undefined {
-  const overlaps = chord.end === undefined || chord.end > key.start;
+  const overlaps =
+    (chord.end === undefined || chord.end > key.start) &&
+    (key.end === undefined || key.end > chord.start);
   if (!isLive(chord) || !overlaps) return undefined;
   const numeral = numeralOf(chord.chord, key.key, chord.bassMember);
   if (numeral === undefined) return undefined;

@@ -3,16 +3,27 @@
  * even where an open chord could take it as a member or a decoration: hearing a new chord and hearing the old one decorated are rival hypotheses.
  * A chord already open opens again only once another chord has begun since, or where a span ends with another of its members in the bass.
  * A major or minor triad heard from two notes needs its root among them, since an incomplete triad almost never leaves out its root (Kostka, Payne & Almén, p. 121).
+ * The member an incomplete triad leaves out is usually its fifth (pp. 82, 121), and leaving out the third gives a hollow sonority that part writing avoids
+ * (Burstein & Straus, p. 114). So a root and a fifth alone open only the triad whose third belongs to the scale of a key being heard,
+ * only where no note outside the triad sounds as it begins, and only with the root lowest: a fourth above the bass would make a six-four chord,
+ * which does not stand in for a root-position triad (Kostka, p. 133). A seventh chord heard without its third opens on the same terms.
  * Any other chord opens only from notes that are not all notes of one major or minor triad, which would point to that triad instead,
  * A seventh chord needs three members, its seventh among them; a ninth chord four, with its seventh and ninth;
  * and an augmented sixth chord three, with its bass and the augmented sixth above it.
  * The span reaches back to the earliest of those notes that no chord has as a member, as far as the notes since then let the chord hold.
+ * A note of a chord whose members have all sounded is accounted for, so no later chord reaches back to it.
+ * A chord missing a member opens only where no chord with all its members heard holds every note it would be heard from,
+ * since those notes would only repeat part of that chord (after Schultz et al., 2018, who drop a dyad that a chord beside it contains).
  * Where a chord's span ends, every note struck there can open chords, even one already open over a longer span with another member in the bass,
  * so that I–V–I⁶ is heard as three chords as well as one tonic decorated by the notes of V.
  * This holds too where a span's end is moved back, once a decoration in it turns out to be none.
  */
 
 import { assumptions } from "#state/harmonicAnalysis/engine/assumptions.ts";
+import {
+  isAbsorbedBy,
+  repeatsPartOf,
+} from "#state/harmonicAnalysis/engine/chordAbsorption.ts";
 import {
   boundedAt,
   type Judgement,
@@ -25,6 +36,7 @@ import {
   type Hypothesis,
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { keysHeard } from "#state/harmonicAnalysis/engine/keyHypotheses.ts";
 import {
   bassAt,
   type Heard,
@@ -47,6 +59,7 @@ import {
   symbolOf,
   wordsFor,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
+import { isInScale, type Key } from "#state/harmonicAnalysis/patterns/key.ts";
 
 /**
  * The chords that open at the latest event, each as judged through the notes of its span so far,
@@ -62,18 +75,33 @@ export function openedChords(
     (each) => each.kind === "Chord",
   );
   const boundaries = boundariesPlaced(chords, before, heard.eventIndex);
-  const basses = bassChoicesFinder(heard, hypotheses, isBassLikelyAt);
+  const context: Context = {
+    chords,
+    basses: bassChoicesFinder(heard, hypotheses, isBassLikelyAt),
+    keys: keysHeard(heard, hypotheses),
+  };
   const found = new Map<string, Judgement>();
   const opened = [
-    ...openedAtLatest(heard, chords, basses, boundaries.has(heard.eventIndex)),
+    ...openedAtLatest(heard, context, boundaries.has(heard.eventIndex)),
     ...[...boundaries]
       .filter((boundary) => boundary < heard.eventIndex)
-      .flatMap((boundary) => openedAtBoundary(heard, chords, basses, boundary)),
+      .flatMap((boundary) => openedAtBoundary(heard, context, boundary)),
   ];
   for (const judged of opened)
     if (!hypotheses.has(judged.hypothesis.id))
       found.set(judged.hypothesis.id, judged);
-  return [...found.values()];
+  const others = [
+    ...chords,
+    ...[...found.values()].map((each) => each.hypothesis),
+  ];
+  return [...found.values()].filter(
+    ({ hypothesis }) =>
+      !others.some(
+        (other) =>
+          repeatsPartOf(heard, hypothesis, other) ||
+          isAbsorbedBy(heard, hypothesis, other),
+      ),
+  );
 }
 
 /**
@@ -150,16 +178,16 @@ function boundariesPlaced(
 
 function openedAtLatest(
   heard: Heard,
-  chords: readonly ChordHypothesis[],
-  basses: BassChoices,
+  context: Context,
   isAtBoundary: boolean,
 ): readonly Judgement[] {
+  const { chords } = context;
   const open = chords.filter((each) => each.status === "Open");
   const triggers = struckAt(heard, heard.eventIndex);
   const boundary = isAtBoundary ? heard.eventIndex : undefined;
   for (const around of stretchesAround(heard, chords, open.length === 0)) {
     const found = triggers.flatMap((trigger) =>
-      chordsFrom(heard, trigger, around, { chords, basses }, boundary),
+      chordsFrom(heard, trigger, around, context, boundary),
     );
     if (found.length > 0) return found;
   }
@@ -169,13 +197,12 @@ function openedAtLatest(
 /** The chords that open from the notes struck where an earlier span now ends, as if a chord began there. */
 function openedAtBoundary(
   heard: Heard,
-  chords: readonly ChordHypothesis[],
-  basses: BassChoices,
+  context: Context,
   boundary: number,
 ): readonly Judgement[] {
   const around = soundingAt(heard, boundary);
   return struckAt(heard, boundary).flatMap((trigger) =>
-    chordsFrom(heard, trigger, around, { chords, basses }, boundary),
+    chordsFrom(heard, trigger, around, context, boundary),
   );
 }
 
@@ -183,13 +210,14 @@ function chordsFrom(
   heard: Heard,
   trigger: ObservedNote,
   around: readonly ObservedNote[],
-  { chords, basses }: Context,
+  { chords, basses, keys }: Context,
   boundary: number | undefined,
 ): readonly Judgement[] {
   const isClaimed = (note: ObservedNote) =>
     chords.some(
       (each) =>
-        each.start < note.eventIndex &&
+        (each.start < note.eventIndex ||
+          (each.start === note.eventIndex && each.fit === 1)) &&
         covers(each, note.eventIndex) &&
         pitchClassesOf(each.chord).includes(note.pitchClass),
     );
@@ -214,14 +242,37 @@ function chordsFrom(
   return chordsContaining(trigger.spelling).flatMap((chord) => {
     const notes = membersAmong(chord, [trigger, ...around]);
     if (isOpen(chord) || !isEnough(chord, notes)) return [];
+    const isThirdless = lacksThird(chord, notes);
+    if (isThirdless && !isThirdInAScale(chord, keys)) return [];
+    const sounding = soundingAt(heard, boundary ?? heard.eventIndex);
+    if (isThirdless && membersAmong(chord, sounding).length < sounding.length)
+      return [];
     const start = Math.min(
       boundary ?? heard.eventIndex,
       ...notes
         .filter((note) => !isClaimed(note))
         .map((note) => note.eventIndex),
     );
-    return heldFrom(heard, chord, notes, start, basses);
+    return heldFrom(heard, { chord, notes, isThirdless }, start, basses);
   });
+}
+
+/** Whether the notes leave out the third of a triad or seventh chord, so that they do not tell its quality. */
+function lacksThird(chord: Chord, notes: readonly ObservedNote[]): boolean {
+  const third = pitchClassesOf(chord)[1];
+  return (
+    (isTriad(chord) || familyOf(chord) === "Seventh") &&
+    !notes.some((note) => note.pitchClass === third)
+  );
+}
+
+function isTriad(chord: Chord): boolean {
+  return chord.quality === "Major" || chord.quality === "Minor";
+}
+
+function isThirdInAScale(chord: Chord, keys: readonly Key[]): boolean {
+  const third = pitchClassesOf(chord)[1];
+  return third !== undefined && keys.some((key) => isInScale(key, third));
 }
 
 /** Whether the chord was opened over the observed bass, rather than over another reading of the bass that only rivals it. */
@@ -237,10 +288,18 @@ export function isOverObservedBass(
   return (member ?? 0) === chord.bassMember;
 }
 
-/** What chords open among: the chords so far, and the readings of the bass at each event. */
+/** What chords open among: the chords so far, the readings of the bass at each event, and the keys being heard. */
 type Context = Readonly<{
   chords: readonly ChordHypothesis[];
   basses: BassChoices;
+  keys: readonly Key[];
+}>;
+
+/** A chord about to open: the notes it is heard from, and whether they leave out its third. */
+type Candidate = Readonly<{
+  chord: Chord;
+  notes: readonly ObservedNote[];
+  isThirdless: boolean;
 }>;
 
 /** A note that may be heard as the bass where a chord begins, and the bass hypotheses that hear it so. */
@@ -351,17 +410,26 @@ function isWithinMajorOrMinorTriad(pitchClasses: ReadonlySet<number>): boolean {
 /**
  * The chord judged through every event from the start to the latest, or from the latest alone if an earlier note contradicts it.
  * While the analysis assumes the bass is a chord member, a chord cannot begin where its bass is not one.
+ * A chord heard without its third begins only over its root.
  */
 function heldFrom(
   heard: Heard,
-  chord: Chord,
-  notes: readonly ObservedNote[],
+  { chord, notes, isThirdless }: Candidate,
   start: number,
   basses: BassChoices,
 ): readonly Judgement[] {
+  const root = pitchClassesOf(chord)[0];
+  const lowestHeard = Math.min(...notes.map((note) => note.midi));
+  const isOverRoot = (bass: ObservedNote | undefined) =>
+    (bass ?? notes.find((note) => note.midi === lowestHeard))?.pitchClass ===
+    root;
   for (const from of new Set([start, heard.eventIndex])) {
     const found = basses(from)
-      .filter(({ note }) => hasMemberInBass(chord, note, from))
+      .filter(
+        ({ note }) =>
+          hasMemberInBass(chord, note, from) &&
+          (!isThirdless || isOverRoot(note)),
+      )
       .flatMap((choice) => {
         const judged = judgedFrom(
           heard,

@@ -91,14 +91,12 @@ describe("analyse", () => {
       expect(changesAt(scale, 4, "chord:0:C")).toEqual(["FitRaised"]);
     });
 
-    it("lists the F-major chord among the C-major chord's competitors once the F is heard", () => {
+    it("opens no chord beside the C-major chord at the F, a fourth above the bass with no third heard", () => {
       const hypotheses = scale[3]?.hypotheses ?? new Map();
       const cMajor = hypotheses.get("chord:0:C");
       expect(
-        cMajor === undefined
-          ? []
-          : competitorsOf(hypotheses, cMajor).map((each) => each.id),
-      ).toContain("chord:0:F");
+        cMajor === undefined ? undefined : competitorsOf(hypotheses, cMajor),
+      ).toEqual([]);
     });
 
     it("keeps the C-major chord open through the F", () => {

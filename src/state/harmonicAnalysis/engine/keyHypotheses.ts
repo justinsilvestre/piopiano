@@ -1,5 +1,7 @@
 /**
- * Keys. The keys of the written signature open at the start, and a key opens wherever a chord that could be its tonic or dominant begins.
+ * Keys. The keys of the written signature open at the start, and a key opens wherever a chord that could be its tonic or dominant begins,
+ * if the key is closely related to a key being heard, as most keys that music moves to are (Kostka, Payne & Almén, p. 300),
+ * or the chord has a note outside the scales of the keys being heard, since such notes are what tell a listener of a move to any other key (p. 299).
  * A key opening after the start may become a change of key, once a cadence confirms it. A key can open again from a later chord once notes outside its scale have been heard,
  * so that where a change of key begins stays open to revision. Notes of its scale keep its fit, and notes outside it lower it without closing it.
  */
@@ -11,11 +13,14 @@ import type {
   KeyHypothesis,
   Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { covers } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import {
   allKeys,
+  closelyRelated,
   hasSignature,
+  isDiatonic,
   isInScale,
   type Key,
   keyConditions,
@@ -48,10 +53,19 @@ export function openedKeys(
   if (heard.eventIndex === 0 && signature !== undefined)
     for (const key of allKeys().filter((each) => hasSignature(each, signature)))
       found.set(keyId(key), opened(heard, key, 0, signatureReason));
-  for (const chord of chords)
+  const around = [
+    ...keysHeard(heard, hypotheses),
+    ...[...found.values()].map((each) => each.key),
+  ];
+  const near = new Set(
+    around.flatMap((key) => [key, ...closelyRelated(key)].map(keyId)),
+  );
+  for (const chord of chords) {
+    const isForeign = !around.some((key) => isDiatonic(chord.chord, key));
     for (const key of allKeys()) {
       if (isHeld(key, chord.start) || found.has(keyId(key))) continue;
       if (!isTonicOrDominant(chord.chord, key)) continue;
+      if (!near.has(keyId(key)) && !isForeign) continue;
       found.set(
         keyId(key),
         opened(heard, key, chord.start, {
@@ -62,7 +76,26 @@ export function openedKeys(
         }),
       );
     }
+  }
   return [...found.values()];
+}
+
+/**
+ * The keys the analysis takes part of the music at the latest event to be in: those of the live key hypotheses that include it,
+ * or the keys of the written signature before any has opened.
+ */
+export function keysHeard(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+): readonly Key[] {
+  const live = ofKinds(hypotheses, ["Key"]).flatMap((each) =>
+    each.kind === "Key" && covers(each, heard.eventIndex) ? [each.key] : [],
+  );
+  if (live.length > 0) return live;
+  const signature = heard.events[0]?.keySignature;
+  return signature === undefined
+    ? []
+    : allKeys().filter((each) => hasSignature(each, signature));
 }
 
 /** The key's fit after the latest event: the share of the notes in its span that belong to its scale. */
