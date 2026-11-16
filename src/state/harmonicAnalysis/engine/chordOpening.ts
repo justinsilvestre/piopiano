@@ -4,7 +4,7 @@
  * A chord already open opens again only once another chord has begun since, or where a span ends with another of its members in the bass.
  * A major or minor triad heard from two notes needs its root among them, since an incomplete triad almost never leaves out its root (Kostka, Payne & Almén, p. 121).
  * The member an incomplete triad leaves out is usually its fifth (pp. 82, 121), and leaving out the third gives a hollow sonority that part writing avoids
- * (Burstein & Straus, p. 114). So a root and a fifth alone open only the triad whose third belongs to the scale of a key being heard,
+ * (Burstein & Straus, p. 167). So a root and a fifth alone open only the triad whose third belongs to the scale of a key being heard,
  * only where no note outside the triad sounds as it begins, and only with the root lowest: a fourth above the bass would make a six-four chord,
  * which does not stand in for a root-position triad (Kostka, p. 133). A seventh chord heard without its third opens on the same terms.
  * Where the third then heard is the other one, the triad with that third is heard from where the first began.

@@ -1,6 +1,6 @@
 /**
  * Embellishing tones. Once some chord tolerates a note as a possible decoration, the note opens in the roles a listener expects from its approach:
- * a note reached by step as a passing tone and a neighbor tone, since most embellishing tones are left by step (Kostka, Payne & Almén, p. 204).
+ * a note reached by step as a passing tone and a neighbor tone, since most embellishing tones are left by step (Kostka, Payne & Almén, p. 205).
  * A note held over from a chord into the next one, outside it, opens as a suspension, a retardation, and a pedal point.
  * The next note in its line settles which role it has, or that it has none, and opens the role it shows if that was not expected,
  * as when a note reached by step is left by leap or struck again.

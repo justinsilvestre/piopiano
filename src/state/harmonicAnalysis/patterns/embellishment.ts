@@ -193,7 +193,7 @@ export function rolesApproached(
 
 /**
  * The roles a listener expects of a note outside the chord as it is approached, which open as hypotheses at once.
- * Most embellishing tones are approached and left by step or by common tone (Kostka, Payne & Almén, p. 204),
+ * Most embellishing tones are approached and left by step or by common tone (Kostka, Payne & Almén, p. 205),
  * so a note reached by step is expected to pass on or to turn back. That it is an escape tone or an anticipation shows only when it is left.
  */
 export function rolesExpected(

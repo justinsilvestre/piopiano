@@ -100,8 +100,8 @@ const CADENCE_INSIDE = 2;
 const RETURN_INSIDE = 3;
 
 /**
- * A phrase costs this much when the music at its goal begins again as the phrase began. That return most often starts a new phrase
- * after the one before has ended (Kostka, Payne & Almén, p. 164); only sometimes does the last note of a phrase begin the next (p. 152).
+ * A phrase costs this much when the music at its goal begins again as the phrase began. That return points to a new phrase
+ * begun after the one before has ended, as in a parallel period (Kostka, Payne & Almén, p. 164); only sometimes does the last note of a phrase begin the next (p. 152).
  */
 const RETURN_AT_GOAL = 1.5;
 

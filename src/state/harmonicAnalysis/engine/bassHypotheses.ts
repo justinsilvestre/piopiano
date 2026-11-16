@@ -4,7 +4,7 @@
  * The notes of another line struck above a bass that rests do not become the bass (see `outerVoices.ts`), so they open none.
  * A bass note goes on being the bass through its rests and through the higher notes of its line, which may only fill in the chord (p. 115),
  * until a lower note sounds, the same note is struck again, its line strikes a note on as strong a beat as its own,
- * its line moves on by step once it has stopped sounding, as a melodic bass does (p. 134),
+ * its line moves on by step once it has stopped sounding, which the analysis hears as the bass part carrying a melodic line (p. 134),
  * or it has been silent for as long as the analysis assumes a bass is heard through rests.
  * Which of the rival readings holds is the ranking's to say, from the note's metric placement, duration, and register (p. 134).
  */
