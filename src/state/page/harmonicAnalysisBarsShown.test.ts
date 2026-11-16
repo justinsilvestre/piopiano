@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Analysis, Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
+import { because, emerged, heard } from "#state/harmonicAnalysis/authoring.ts";
 import type { Belief } from "#state/harmonicAnalysis/belief.ts";
-import { alongsideFilter } from "#state/page/harmonicAnalysisLanePlacement.ts";
+import {
+  alongsideFilter,
+  barsShownAt,
+} from "#state/page/harmonicAnalysisBarsShown.ts";
 
 const hypotheses: readonly Hypothesis[] = [
   { id: "bass-C", layer: "Voice", label: "C3", claim: "C3 is the bass." },
@@ -86,5 +90,60 @@ describe("alongsideFilter", () => {
 
   it("shows the chosen hypothesis whatever the interpretation takes", () => {
     expect(isAlongside(beliefOf("bass-G"))).toBe(true);
+  });
+});
+
+/** A phrase with a more exact name for it over the same measures, a part of it, and a second reading with the phrase's own name. */
+describe("barsShownAt", () => {
+  const whole = { start: 0, end: 1 };
+  const reading = (
+    id: string,
+    label: string,
+    dependsOn: readonly string[] = [],
+  ): Hypothesis => ({ id, layer: "Phrase", label, claim: "", dependsOn });
+  const proposed = (id: string, weight: number, span = whole) =>
+    emerged(id, span, because("Continuity", weight, ""));
+  const passage: Analysis = {
+    ...analysis,
+    hypotheses: [
+      reading("phrase", "Phrase"),
+      reading("sentence", "Sentence", ["phrase"]),
+      reading("opening", "Basic idea", ["phrase"]),
+      reading("twin", "Phrase"),
+    ],
+    events: [
+      heard(
+        0,
+        "",
+        proposed("phrase", 0.6),
+        proposed("sentence", 0.6),
+        proposed("opening", 0.6, { start: 0, end: 0.5 }),
+        proposed("twin", 0.3),
+      ),
+    ],
+  };
+  const shown = (chosenId?: string) =>
+    barsShownAt(passage, 0, undefined, chosenId);
+  const idsShown = (chosenId?: string) =>
+    shown(chosenId).map((each) => each.belief.hypothesis.id);
+
+  it("lets a reading that names another more exactly over the same stretch stand in for it", () => {
+    expect(idsShown()).toEqual(["sentence", "opening"]);
+  });
+
+  it("gives one bar to readings with the same name over the same stretch", () => {
+    expect(idsShown()).not.toContain("twin");
+  });
+
+  it("always shows the chosen reading", () => {
+    expect(idsShown("phrase")).toContain("phrase");
+  });
+
+  it("places a reading that stands in for one that stands on its own as that one would be", () => {
+    expect(shown()[0]?.isDerived).toBe(false);
+  });
+
+  it("says that a part of another reading of its lane rests on it", () => {
+    expect(shown()[1]?.isDerived).toBe(true);
   });
 });

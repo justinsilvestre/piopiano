@@ -20,16 +20,15 @@ import {
 } from "#state/harmonicAnalysis/belief.ts";
 import { type Rank, rankFinder } from "#state/harmonicAnalysis/beliefRank.ts";
 import type { Placement } from "#state/page/harmonicAnalysis.ts";
+import { barsShownAt } from "#state/page/harmonicAnalysisBarsShown.ts";
 import {
   type HeardAs,
   interpretationFollowed,
   membersHeard,
 } from "#state/page/harmonicAnalysisInterpretations.ts";
 import {
-  alongsideFilter,
   placedInLane,
   rowCountsOf,
-  shownAt,
 } from "#state/page/harmonicAnalysisLanePlacement.ts";
 
 export type Lane = Readonly<{
@@ -108,19 +107,18 @@ function lanesWorkedOut(
       memberIds === undefined || memberIds.has(id) ? "Plain" : "Aside");
   const isLeading = leaderFinder(analysis, beliefs);
   const rankOf = rankFinder(analysis, eventIndex);
-  const isAlongside = alongsideFilter(
+  const shown = barsShownAt(
     analysis,
     eventIndex,
     interpretationFollowed(analysis, eventIndex, heardAs)?.memberIds,
     chosenId,
   );
-  const shown = shownAt(analysis, eventIndex).filter(isAlongside);
   const rowCounts = rowCountsOf(analysis, heardAs);
   return layers.map((layer) => {
     const placed = placedInLane(
       analysis,
       eventIndex,
-      shown.filter((belief) => belief.hypothesis.layer === layer),
+      shown.filter(({ belief }) => belief.hypothesis.layer === layer),
     );
     return {
       layer,

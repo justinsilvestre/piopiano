@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { beliefIn, beliefsAt } from "#state/harmonicAnalysis/belief.ts";
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
 import { toAnalysis } from "#state/harmonicAnalysis/engine/toAnalysis.ts";
+import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 import {
   melody,
@@ -87,6 +88,15 @@ describe("toAnalysis", () => {
       (each) => each.id === "chord:0:C",
     );
     expect(hypothesis?.pattern?.id).toBe("triad-Major");
+  });
+});
+
+describe("toAnalysis, on the opening of Clementi's Sonatina", () => {
+  it("shows a progression of harmonic functions in the row of the Roman numerals", () => {
+    const layers = engineClementiSonatina()
+      .hypotheses.filter((each) => each.pattern?.id.startsWith("tonic-"))
+      .map((each) => each.layer);
+    expect(new Set(layers)).toEqual(new Set(["Function"]));
   });
 });
 

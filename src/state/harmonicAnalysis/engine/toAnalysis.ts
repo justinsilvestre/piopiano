@@ -172,7 +172,7 @@ function hypothesesOf(
     return [
       {
         id,
-        layer: hypothesis.layer,
+        layer: layerOf(hypothesis),
         label: labelOf(observations, hypothesis),
         claim: claimOf(observations, hypothesis),
         pattern: hypothesis.pattern,
@@ -184,6 +184,16 @@ function hypothesesOf(
       },
     ];
   });
+}
+
+/**
+ * The row of the screen the hypothesis is shown in. A progression of harmonic functions or a sequence of chords is shown with the Roman numerals
+ * it is made of, though the engine works them out with the phrases.
+ */
+function layerOf(hypothesis: EngineHypothesis): Layer {
+  const isOfNumerals =
+    hypothesis.kind === "Progression" || hypothesis.kind === "Sequence";
+  return isOfNumerals ? "Function" : hypothesis.layer;
 }
 
 /**
