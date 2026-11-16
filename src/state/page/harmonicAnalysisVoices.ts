@@ -13,13 +13,13 @@ export type NoteVoice = Readonly<{
   voice: Voice;
 }>;
 
-/** The voice of each note heard up to the cursor, as the highlighted way of hearing the passage hears it, or the most likely one when every reading is shown. */
+/** The voice of each note heard up to the cursor, as the way of hearing the passage that is followed hears it. */
 export function noteVoicesShown(model: Model): readonly NoteVoice[] {
   const analysis = analysisOf(model);
   const interpretation = interpretationFollowed(
     analysis,
     model.eventIndex,
-    model.heardAs,
+    model.chosenId,
   );
   return interpretation === undefined
     ? []

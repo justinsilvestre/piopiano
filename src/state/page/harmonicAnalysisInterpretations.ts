@@ -1,129 +1,21 @@
-/** The ways of hearing the whole passage that the analysis page offers, and which hypotheses the chosen one takes in. */
-import {
-  type Analysis,
-  type Layer,
-  layers,
-} from "#state/harmonicAnalysis/analysis.ts";
-import type { Belief } from "#state/harmonicAnalysis/belief.ts";
+/** Which way of hearing the whole passage the analysis page follows. */
+import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
 import {
   type Interpretation,
   interpretationsAt,
 } from "#state/harmonicAnalysis/interpretation.ts";
-import { alternativesOffered } from "#state/page/harmonicAnalysisAlternatives.ts";
 
 /**
- * What the timeline brings out: every hypothesis considered, only the most likely interpretation,
- * or the interpretation that takes up a given hypothesis which the most likely one leaves out.
+ * The interpretation the page follows at the given event: the most likely one that takes the chosen hypothesis,
+ * or the most likely one of all when no hypothesis is chosen or none takes it.
  */
-export type HeardAs =
-  | { kind: "Everything" }
-  | { kind: "MostLikely" }
-  | { kind: "Alternative"; rootId: string };
-
-export type Choice = Readonly<{
-  heardAs: HeardAs;
-  isChosen: boolean;
-  /** The hypothesis that sets an alternative interpretation apart, and the measures it lies in. */
-  root: Belief | undefined;
-  place: string | undefined;
-}>;
-
-/** The choices at the given event: everything, the most likely interpretation, and each alternative offered. */
-export function choices(
-  analysis: Analysis,
-  eventIndex: number,
-  heardAs: HeardAs,
-): readonly Choice[] {
-  const shown = effective(analysis, eventIndex, heardAs);
-  return [
-    plain({ kind: "Everything" }, shown),
-    plain({ kind: "MostLikely" }, shown),
-    ...alternativesOffered(analysis, eventIndex).map(
-      ({ root, place, rootIds }) => ({
-        heardAs: { kind: "Alternative", rootId: root.hypothesis.id } as const,
-        isChosen:
-          shown.kind === "Alternative" && rootIds.includes(shown.rootId),
-        root,
-        place,
-      }),
-    ),
-  ];
-}
-
-/** The choices gathered by the timeline row their setting-apart hypothesis lies in, after the choices that apply to every row. */
-export type ChoiceGroups = Readonly<{
-  general: readonly Choice[];
-  rows: readonly Readonly<{ layer: Layer; choices: readonly Choice[] }>[];
-}>;
-
-export function choiceGroups(
-  analysis: Analysis,
-  eventIndex: number,
-  heardAs: HeardAs,
-): ChoiceGroups {
-  const all = choices(analysis, eventIndex, heardAs);
-  return {
-    general: all.filter((choice) => choice.root === undefined),
-    rows: layers.flatMap((layer) => {
-      const inRow = all.filter(
-        (choice) => choice.root?.hypothesis.layer === layer,
-      );
-      return inRow.length === 0 ? [] : [{ layer, choices: inRow }];
-    }),
-  };
-}
-
-/** The hypotheses of the interpretation being shown, or nothing when everything is shown. */
-export function membersHeard(
-  analysis: Analysis,
-  eventIndex: number,
-  heardAs: HeardAs,
-): ReadonlySet<string> | undefined {
-  return interpretationHeard(analysis, eventIndex, heardAs)?.memberIds;
-}
-
-/** The interpretation the Roman numerals follow at the given event: the one shown, or the most likely one when everything is shown. */
 export function interpretationFollowed(
   analysis: Analysis,
   eventIndex: number,
-  heardAs: HeardAs,
+  chosenId: string | undefined,
 ): Interpretation | undefined {
-  return (
-    interpretationHeard(analysis, eventIndex, heardAs) ??
-    interpretationsAt(analysis, eventIndex)[0]
-  );
-}
-
-/** What is shown at the given event: the choice made, or everything while the chosen alternative is not offered there. */
-function effective(
-  analysis: Analysis,
-  eventIndex: number,
-  heardAs: HeardAs,
-): HeardAs {
-  const isAvailable =
-    heardAs.kind !== "Alternative" ||
-    interpretationHeard(analysis, eventIndex, heardAs) !== undefined;
-  return isAvailable ? heardAs : { kind: "Everything" };
-}
-
-function interpretationHeard(
-  analysis: Analysis,
-  eventIndex: number,
-  heardAs: HeardAs,
-): Interpretation | undefined {
-  if (heardAs.kind === "Everything") return undefined;
-  return heardAs.kind === "MostLikely"
-    ? interpretationsAt(analysis, eventIndex)[0]
-    : alternativesOffered(analysis, eventIndex).find(({ rootIds }) =>
-        rootIds.includes(heardAs.rootId),
-      )?.interpretation;
-}
-
-function plain(heardAs: HeardAs, shown: HeardAs): Choice {
-  return {
-    heardAs,
-    isChosen: heardAs.kind === shown.kind,
-    root: undefined,
-    place: undefined,
-  };
+  const all = interpretationsAt(analysis, eventIndex);
+  const mostLikely = all[0];
+  if (chosenId === undefined) return mostLikely;
+  return all.find((each) => each.memberIds.has(chosenId)) ?? mostLikely;
 }

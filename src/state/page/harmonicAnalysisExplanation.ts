@@ -1,13 +1,8 @@
-/**
- * The explanation the analysis page shows in a popover beside the word or button that asked for it:
- * either a term of music theory or the help for the choice of what to highlight.
- */
+/** The explanation of a term of music theory that the analysis page shows in a popover beside the word that asked for it. */
 import { clamp } from "#core/basics.ts";
 import { entryOf, type Term } from "#state/harmonicAnalysis/glossary.ts";
 
-export type Topic =
-  | Readonly<{ kind: "Term"; term: Term }>
-  | Readonly<{ kind: "ReadingsHelp" }>;
+export type Topic = Readonly<{ kind: "Term"; term: Term }>;
 
 /** A rectangle on the screen, in pixels from the viewport's top left corner. */
 export type Rect = Readonly<{
@@ -65,12 +60,6 @@ export function placementOf({ anchor, viewport }: Explanation): Placement {
 export function wordingOf(
   topic: Topic,
 ): Readonly<{ name: string; text: string }> {
-  if (topic.kind === "ReadingsHelp") return readingsHelp;
   const entry = entryOf(topic.term);
   return { name: entry.name, text: entry.explanation };
 }
-
-const readingsHelp = {
-  name: "Ways of hearing the passage",
-  text: "The same notes can often be heard more than one way. A phrase might be in C major, or it might already have moved to G major. These buttons choose which readings to highlight under the score, and the others fade. “Every reading” highlights everything the analysis has considered so far. “The most likely” highlights the one way of hearing the passage that accounts for its notes best. When a less likely reading is still in the running, it gets a button of its own, the closest runners-up first. That button shows the most likely way of hearing the passage with that reading swapped in, along with any readings that only make sense alongside it.",
-};

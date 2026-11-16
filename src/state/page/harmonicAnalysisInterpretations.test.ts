@@ -1,77 +1,47 @@
 import { describe, expect, it } from "vitest";
 import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSonatina.ts";
-import {
-  choiceGroups,
-  choices,
-  type HeardAs,
-  membersHeard,
-} from "#state/page/harmonicAnalysisInterpretations.ts";
+import { interpretationsAt } from "#state/harmonicAnalysis/interpretation.ts";
+import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
 
 const lastEvent = analysis.events.length - 1;
-const stayingInC: HeardAs = { kind: "Alternative", rootId: "key-C-on" };
+const mostLikely = interpretationsAt(analysis, lastEvent)[0];
 
-describe("choices", () => {
-  it("offers everything and the most likely interpretation before any alternative", () => {
-    expect(
-      choices(analysis, lastEvent, { kind: "Everything" })
-        .slice(0, 2)
-        .map((choice) => choice.heardAs.kind),
-    ).toEqual(["Everything", "MostLikely"]);
-  });
-
-  it("says in which measures an alternative's root lies", () => {
-    const choice = choices(analysis, lastEvent, stayingInC).find(
-      (each) => each.root?.hypothesis.id === "key-C-on",
+describe("interpretationFollowed", () => {
+  it("follows the most likely interpretation with no reading chosen", () => {
+    expect(interpretationFollowed(analysis, lastEvent, undefined)).toBe(
+      mostLikely,
     );
-    expect(choice?.place).toBe("mm. 7–8");
   });
 
-  it("marks the chosen alternative", () => {
-    const chosen = choices(analysis, lastEvent, stayingInC).filter(
-      (choice) => choice.isChosen,
+  it("follows the most likely interpretation when it takes the reading chosen", () => {
+    expect(interpretationFollowed(analysis, lastEvent, "key-G")).toBe(
+      mostLikely,
     );
-    expect(chosen.map((choice) => choice.root?.hypothesis.id)).toEqual([
-      "key-C-on",
-    ]);
   });
 
-  it("falls back to everything while the chosen alternative has not come up yet", () => {
-    const chosen = choices(analysis, 0, stayingInC).filter(
-      (choice) => choice.isChosen,
-    );
-    expect(chosen.map((choice) => choice.heardAs.kind)).toEqual(["Everything"]);
-  });
-});
+  describe("when the reading chosen is left out of the most likely interpretation", () => {
+    const followed = interpretationFollowed(analysis, lastEvent, "key-C-on");
 
-describe("choiceGroups", () => {
-  const groups = choiceGroups(analysis, lastEvent, { kind: "Everything" });
+    it("follows an interpretation that takes the reading chosen", () => {
+      expect(followed?.memberIds.has("key-C-on")).toBe(true);
+    });
 
-  it("puts the choices for every row first", () => {
-    expect(groups.general.map((choice) => choice.heardAs.kind)).toEqual([
-      "Everything",
-      "MostLikely",
-    ]);
-  });
+    it("follows the likeliest interpretation that takes the reading chosen", () => {
+      expect(followed).toBe(
+        interpretationsAt(analysis, lastEvent).find((each) =>
+          each.memberIds.has("key-C-on"),
+        ),
+      );
+    });
 
-  it("gathers each alternative in the row of the hypothesis that sets it apart", () => {
-    expect(
-      groups.rows.every(({ layer, choices }) =>
-        choices.every((choice) => choice.root?.hypothesis.layer === layer),
-      ),
-    ).toBe(true);
-  });
-});
-
-describe("membersHeard", () => {
-  it("gives nothing when everything is shown", () => {
-    expect(
-      membersHeard(analysis, lastEvent, { kind: "Everything" }),
-    ).toBeUndefined();
+    it("leaves out the rival of the reading chosen", () => {
+      expect(followed?.memberIds.has("key-G")).toBe(false);
+    });
   });
 
-  it("leaves the rival key out of the chosen alternative", () => {
-    expect(membersHeard(analysis, lastEvent, stayingInC)?.has("key-G")).toBe(
-      false,
+  it("follows the most likely interpretation when none takes the reading chosen", () => {
+    expect(interpretationFollowed(analysis, lastEvent, "no-such-reading")).toBe(
+      mostLikely,
     );
   });
 });

@@ -1,7 +1,7 @@
 /**
  * What the analysis page lists as the changes an event made: first the changes to the way of hearing the passage that is followed,
- * which are the event's main news, and then the changes to the other readings. The way of hearing followed is the one highlighted,
- * or the most likely one when every reading is shown.
+ * which are the event's main news, and then the changes to the other readings. The way of hearing followed is the most likely one
+ * that takes the chosen reading, if one is chosen (see `interpretationFollowed`).
  */
 import { sortBy } from "#core/compare.ts";
 import { equals } from "#core/equals.ts";
@@ -17,13 +17,10 @@ import {
   heardUntil,
   spanUntil,
 } from "#state/harmonicAnalysis/belief.ts";
+import { interpretationsAt } from "#state/harmonicAnalysis/interpretation.ts";
 import { spanLabel } from "#state/harmonicAnalysis/position.ts";
 import { grouped } from "#state/page/harmonicAnalysisChangeGroups.ts";
-import {
-  type HeardAs,
-  interpretationFollowed,
-  membersHeard,
-} from "#state/page/harmonicAnalysisInterpretations.ts";
+import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
 
 export type ChangeList = Readonly<{
   /** The changes to the readings of the way of hearing the passage that is followed, as it was before the event or is after it. */
@@ -32,7 +29,7 @@ export type ChangeList = Readonly<{
   others: readonly ChangeGroup[];
   /** How many of the others are listed until all are asked for: those with some likelihood, up to a few. */
   othersListedAtFirst: number;
-  /** Whether the way of hearing followed is a less likely one that the user has highlighted, rather than the most likely. */
+  /** Whether the way of hearing followed is a less likely one, taken for the reading chosen, rather than the most likely. */
   followsAlternative: boolean;
 }>;
 
@@ -62,12 +59,12 @@ export type ChangeLine = Readonly<{
 export function changeList(
   analysis: Analysis,
   eventIndex: number,
-  heardAs: HeardAs = EVERYTHING,
+  chosenId?: string,
 ): ChangeList {
   const known = listsByAnalysis.get(analysis) ?? new Map<string, ChangeList>();
   listsByAnalysis.set(analysis, known);
-  const key = JSON.stringify([eventIndex, heardAs]);
-  const found = known.get(key) ?? listWorkedOut(analysis, eventIndex, heardAs);
+  const key = JSON.stringify([eventIndex, chosenId]);
+  const found = known.get(key) ?? listWorkedOut(analysis, eventIndex, chosenId);
   known.set(key, found);
   return found;
 }
@@ -75,17 +72,15 @@ export function changeList(
 /** For each event, how many readings it changed in the way of hearing followed, counting those that only follow another. */
 export function changeCounts(
   analysis: Analysis,
-  heardAs: HeardAs,
+  chosenId: string | undefined,
 ): readonly number[] {
   return analysis.events.map((_, eventIndex) =>
-    changeList(analysis, eventIndex, heardAs).main.reduce(
+    changeList(analysis, eventIndex, chosenId).main.reduce(
       (count, group) => count + 1 + group.followers.length,
       0,
     ),
   );
 }
-
-const EVERYTHING: HeardAs = { kind: "Everything" };
 
 const listsByAnalysis = new WeakMap<Analysis, Map<string, ChangeList>>();
 
@@ -95,10 +90,10 @@ const OTHERS_LISTED_AT_FIRST = 5;
 function listWorkedOut(
   analysis: Analysis,
   eventIndex: number,
-  heardAs: HeardAs,
+  chosenId: string | undefined,
 ): ChangeList {
   const lines = linesAt(analysis, eventIndex);
-  const mainIds = followedIdsAround(analysis, eventIndex, heardAs);
+  const mainIds = followedIdsAround(analysis, eventIndex, chosenId);
   const groupsOf = (tier: readonly ChangeLine[]) =>
     grouped(analysis, eventIndex, tier);
   const others = sortBy(
@@ -111,8 +106,8 @@ function listWorkedOut(
     others,
     othersListedAtFirst: Math.min(OTHERS_LISTED_AT_FIRST, inTheRunning.length),
     followsAlternative:
-      heardAs.kind === "Alternative" &&
-      membersHeard(analysis, eventIndex, heardAs) !== undefined,
+      interpretationFollowed(analysis, eventIndex, chosenId) !==
+      interpretationsAt(analysis, eventIndex)[0],
   };
 }
 
@@ -124,12 +119,12 @@ function likelihoodAround(line: ChangeLine): number {
 function followedIdsAround(
   analysis: Analysis,
   eventIndex: number,
-  heardAs: HeardAs,
+  chosenId: string | undefined,
 ): ReadonlySet<string> {
   const idsAt = (index: number) =>
     index < 0
       ? []
-      : (interpretationFollowed(analysis, index, heardAs)?.memberIds ?? []);
+      : (interpretationFollowed(analysis, index, chosenId)?.memberIds ?? []);
   return new Set([...idsAt(eventIndex - 1), ...idsAt(eventIndex)]);
 }
 

@@ -1,7 +1,7 @@
 /* Harmonic analysis page */
 
 /*
- * The page fills the window: the header, the stepping buttons, and the choice of readings take the room they need,
+ * The page fills the window: the header and the stepping buttons take the room they need,
  * and the timeline and the panels beside it share what is left, each scrolling within its own area.
  */
 .page-analysis {
@@ -75,9 +75,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Which way of hearing the whole passage the timeline brings out */
+/* Which analysis of the passage is shown */
 
-.analysis-readings,
 .analysis-source {
   display: flex;
   flex-wrap: wrap;
@@ -89,49 +88,6 @@
   border: none;
 }
 
-/*
- * The choices sit on one line of a fixed height, scrolling sideways when they do not fit,
- * so that the score below stays in place however many there are.
- */
-.analysis-readings {
-  flex: none;
-  flex-wrap: nowrap;
-  gap: 6px 18px;
-  height: 40px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: thin;
-  white-space: nowrap;
-}
-
-.analysis-readings-row {
-  display: flex;
-  flex: none;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.analysis-readings-layer-row {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-/* Floating the legend makes it an ordinary item of its row instead of a caption drawn on the border. */
-.analysis-readings-layer {
-  float: left;
-  padding: 0;
-  margin-right: 2px;
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--color-muted);
-}
-
-.analysis-readings-title,
 .analysis-source-title {
   float: left;
   flex: none;
@@ -171,11 +127,6 @@
   border-color: var(--color-primary);
   background: var(--color-primary-tint);
   color: var(--color-primary-ink);
-}
-
-.analysis-reading-place {
-  color: var(--color-muted);
-  font-size: 0.82rem;
 }
 
 /* The timeline and, beside it, the list of changes and the closer look at the chosen reading */
@@ -984,21 +935,7 @@ button.analysis-lane-name:hover {
   margin-right: -10px;
 }
 
-.analysis-readings-help {
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: 1px solid var(--color-border);
-  border-radius: 50%;
-  background: transparent;
-  color: var(--color-muted);
-  font: inherit;
-  font-size: 0.85rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-/* The list of what a note changes: the other readings, set off from the changes to the most likely way of hearing the passage */
+/* The list of what a note changes: the other readings, set off from the changes to the way of hearing the passage that is followed */
 
 .analysis-panel .analysis-changes-others {
   margin-top: 16px;

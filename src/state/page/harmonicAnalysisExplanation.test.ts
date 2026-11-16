@@ -6,7 +6,7 @@ import {
 } from "#state/page/harmonicAnalysisExplanation.ts";
 
 const viewport = { width: 1000, height: 800 };
-const topic = { kind: "ReadingsHelp" } as const;
+const topic = { kind: "Term", term: "Triad" } as const;
 const placed = (anchor: Rect) => placementOf({ topic, anchor, viewport });
 
 describe("placementOf", () => {
@@ -50,9 +50,5 @@ describe("placementOf", () => {
 describe("wordingOf", () => {
   it("names a term by its glossary entry", () => {
     expect(wordingOf({ kind: "Term", term: "Triad" }).name).toBe("Triad");
-  });
-
-  it("names the help for the ways of hearing the passage", () => {
-    expect(wordingOf(topic).name).toBe("Ways of hearing the passage");
   });
 });

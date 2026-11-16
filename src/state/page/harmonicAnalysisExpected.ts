@@ -35,13 +35,13 @@ export type Expected = Readonly<{
 
 const NOTHING: Expected = { ghosts: [], chords: [] };
 
-/** What is expected just past the cursor, as the highlighted way of hearing the passage hears it, or the most likely one when every reading is shown. */
+/** What is expected just past the cursor, as the way of hearing the passage that is followed hears it. */
 export function expectedShown(model: Model): Expected {
   const analysis = analysisOf(model);
   const interpretation = interpretationFollowed(
     analysis,
     model.eventIndex,
-    model.heardAs,
+    model.chosenId,
   );
   return interpretation === undefined
     ? NOTHING

@@ -12,7 +12,6 @@ import { useAppDispatch } from "#view/app/hooks.ts";
 import { HarmonicAnalysisChanges } from "#view/page/HarmonicAnalysisChanges.tsx";
 import { HarmonicAnalysisDetails } from "#view/page/HarmonicAnalysisDetails.tsx";
 import { ExplanationPopover } from "#view/page/HarmonicAnalysisExplanation.tsx";
-import { HarmonicAnalysisReadings } from "#view/page/HarmonicAnalysisReadings.tsx";
 import { TermText } from "#view/page/HarmonicAnalysisTerms.tsx";
 import { HarmonicAnalysisTimeline } from "#view/page/HarmonicAnalysisTimeline.tsx";
 
@@ -38,7 +37,6 @@ export function HarmonicAnalysisView({ model }: { model: Model }) {
         playsNotes={model.playsNotes}
         showsWholePassage={model.passageZoom !== undefined}
       />
-      <HarmonicAnalysisReadings model={model} />
       <div className="analysis-workspace">
         <HarmonicAnalysisTimeline model={model} />
         <div className="analysis-panels">

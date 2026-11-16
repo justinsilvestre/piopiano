@@ -74,7 +74,7 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
   const dispatch = useAppDispatch();
   const { placement, eventIndex } = model;
   const analysis = analysisOf(model);
-  const { source, heardAs } = model;
+  const { source, chosenId } = model;
   const zoom = model.passageZoom ?? USUAL_ZOOM;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the voices depend only on these parts of the model.
   const noteFills = useMemo(
@@ -84,12 +84,12 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
         midi,
         fill: VOICE_FILLS[voice],
       })),
-    [source, eventIndex, heardAs],
+    [source, eventIndex, chosenId],
   );
   // biome-ignore lint/correctness/useExhaustiveDependencies: what is expected depends only on these parts of the model.
   const expected = useMemo(
     () => expectedShown(model),
-    [source, eventIndex, heardAs],
+    [source, eventIndex, chosenId],
   );
   const box = useRefittedPassage(model.passageZoom !== undefined);
   return (
@@ -165,21 +165,17 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
               analysis={analysis}
               placement={placement}
               eventIndex={eventIndex}
-              counts={changeCounts(analysis, model.heardAs)}
+              counts={changeCounts(analysis, chosenId)}
             />
-            {lanes(analysis, eventIndex, model.chosenId, model.heardAs).map(
-              (lane) => (
-                <LaneRow
-                  key={lane.layer}
-                  analysis={analysis}
-                  lane={lane}
-                  placement={placement}
-                  expectedChords={
-                    lane.layer === "Harmony" ? expected.chords : []
-                  }
-                />
-              ),
-            )}
+            {lanes(analysis, eventIndex, chosenId).map((lane) => (
+              <LaneRow
+                key={lane.layer}
+                analysis={analysis}
+                lane={lane}
+                placement={placement}
+                expectedChords={lane.layer === "Harmony" ? expected.chords : []}
+              />
+            ))}
           </>
         )}
       </div>

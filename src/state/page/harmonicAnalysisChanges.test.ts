@@ -96,20 +96,19 @@ describe("changeList", () => {
     });
   });
 
-  describe("while a less likely way of hearing the passage is highlighted", () => {
-    const awayHighlighted = { kind: "Alternative", rootId: "away" } as const;
-    const list = changeList(analysisOf(opening), 0, awayHighlighted);
+  describe("while a reading left out of the most likely way of hearing the passage is chosen", () => {
+    const list = changeList(analysisOf(opening), 0, "away");
 
-    it("lists the changes to that way of hearing as the main ones", () => {
+    it("lists the changes to the way of hearing that takes it as the main ones", () => {
       expect(idsOf(list.main)).toEqual(["away"]);
     });
 
-    it("says that the main changes are those of the way of hearing highlighted", () => {
+    it("says that the main changes are those of a less likely way of hearing", () => {
       expect(list.followsAlternative).toBe(true);
     });
 
     it("counts, for each note, the readings changed in that way of hearing", () => {
-      expect(changeCounts(analysisOf(opening), awayHighlighted)).toEqual([2]);
+      expect(changeCounts(analysisOf(opening), "away")).toEqual([2]);
     });
   });
 
@@ -269,7 +268,7 @@ describe("changeList", () => {
     });
 
     it("counts no change at a note that changes nothing in the most likely way of hearing", () => {
-      expect(changeCounts(clementiSonatina, { kind: "Everything" })[2]).toBe(0);
+      expect(changeCounts(clementiSonatina, undefined)[2]).toBe(0);
     });
   });
 });

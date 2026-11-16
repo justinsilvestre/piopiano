@@ -1,6 +1,6 @@
 /**
  * The row of each bar under the score at an event, and how many rows each lane keeps so that its height
- * stays the same at every event under the readings highlighted. Which hypotheses have bars is in `harmonicAnalysisBarsShown.ts`.
+ * stays the same at every event while the same hypothesis is chosen. Which hypotheses have bars is in `harmonicAnalysisBarsShown.ts`.
  */
 import {
   type Analysis,
@@ -17,10 +17,7 @@ import {
   barsShownAt,
   type Shown,
 } from "#state/page/harmonicAnalysisBarsShown.ts";
-import {
-  type HeardAs,
-  interpretationFollowed,
-} from "#state/page/harmonicAnalysisInterpretations.ts";
+import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
 import { rowsOf } from "#state/page/harmonicAnalysisRows.ts";
 import { type Voice, voiceOf } from "#state/page/harmonicAnalysisVoices.ts";
 
@@ -126,36 +123,35 @@ function voiceRowsOf(
 }
 
 /**
- * How many rows each lane keeps under the readings highlighted: as many as it needs at its fullest event.
+ * How many rows each lane keeps while the given hypothesis is chosen, or none is: as many as it needs at its fullest event.
  * The Roman numerals and chords lanes are counted for the interpretation they follow at each event, since they show only what goes with it.
  */
 export function rowCountsOf(
   analysis: Analysis,
-  heardAs: HeardAs,
+  chosenId: string | undefined,
 ): ReadonlyMap<Layer, number> {
   const known = rowCountsByAnalysis.get(analysis) ?? new Map();
   rowCountsByAnalysis.set(analysis, known);
-  const key = JSON.stringify(heardAs);
-  const counted = known.get(key) ?? rowCountsWorkedOut(analysis, heardAs);
-  known.set(key, counted);
+  const counted = known.get(chosenId) ?? rowCountsWorkedOut(analysis, chosenId);
+  known.set(chosenId, counted);
   return counted;
 }
 
 const rowCountsByAnalysis = new WeakMap<
   Analysis,
-  Map<string, ReadonlyMap<Layer, number>>
+  Map<string | undefined, ReadonlyMap<Layer, number>>
 >();
 
 function rowCountsWorkedOut(
   analysis: Analysis,
-  heardAs: HeardAs,
+  chosenId: string | undefined,
 ): ReadonlyMap<Layer, number> {
   const rowCounts = new Map<Layer, number>(layers.map((layer) => [layer, 1]));
   analysis.events.forEach((_, eventIndex) => {
     const shown = barsShownAt(
       analysis,
       eventIndex,
-      interpretationFollowed(analysis, eventIndex, heardAs)?.memberIds,
+      interpretationFollowed(analysis, eventIndex, chosenId)?.memberIds,
       undefined,
     );
     for (const layer of layers) {

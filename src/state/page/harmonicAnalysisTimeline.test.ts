@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
 import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSonatina.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
-import type { HeardAs } from "#state/page/harmonicAnalysisInterpretations.ts";
 import {
   type Bar,
   labelFor,
@@ -17,9 +16,8 @@ function bar(
   eventIndex: number,
   id: string,
   chosenId?: string,
-  heardAs: HeardAs = { kind: "Everything" },
 ): Bar | undefined {
-  return lanes(analysis, eventIndex, chosenId, heardAs)
+  return lanes(analysis, eventIndex, chosenId)
     .flatMap((lane) => lane.bars)
     .find((each) => each.belief.hypothesis.id === id);
 }
@@ -69,45 +67,31 @@ describe("lanes", () => {
     expect(rowCounts(0)).toEqual(rowCounts(lastEvent));
   });
 
-  it("gives each lane the same number of rows at every event under a highlighted reading", () => {
-    const heardAs: HeardAs = { kind: "Alternative", rootId: "key-C-on" };
+  it("gives each lane the same number of rows at every event while a reading is chosen", () => {
     const rowCounts = (eventIndex: number) =>
-      lanes(analysis, eventIndex, undefined, heardAs).map(
-        (lane) => lane.rowCount,
-      );
+      lanes(analysis, eventIndex, "key-C-on").map((lane) => lane.rowCount);
     expect(rowCounts(0)).toEqual(rowCounts(lastEvent));
   });
 
   describe("in the Roman numerals lane", () => {
-    const alternativeKey: HeardAs = { kind: "Alternative", rootId: "key-C-on" };
-
     it("leaves out numerals in keys the most likely interpretation does not take", () => {
       expect(bar(lastEvent, "numeral-V-8")).toBeUndefined();
     });
 
-    it("shows the numerals in the keys of the interpretation highlighted", () => {
-      expect(
-        bar(lastEvent, "numeral-V-8", undefined, alternativeKey),
-      ).toBeDefined();
+    it("shows the numerals in the keys of the likeliest interpretation that takes the chosen key", () => {
+      expect(bar(lastEvent, "numeral-V-8", "key-C-on")).toBeDefined();
     });
 
-    it("leaves out the numerals in keys the interpretation highlighted does not take", () => {
-      expect(
-        bar(lastEvent, "numeral-I-8", undefined, alternativeKey),
-      ).toBeUndefined();
+    it("leaves out the numerals in keys that interpretation does not take", () => {
+      expect(bar(lastEvent, "numeral-I-8", "key-C-on")).toBeUndefined();
     });
 
     it("leaves out numerals of chords the most likely interpretation does not take", () => {
       expect(bar(lastEvent, "numeral-IV-7")).toBeUndefined();
     });
 
-    it("shows the numerals of the chords in the interpretation highlighted", () => {
-      expect(
-        bar(lastEvent, "numeral-IV-7", undefined, {
-          kind: "Alternative",
-          rootId: "chord-C-7",
-        }),
-      ).toBeDefined();
+    it("shows the numerals of the chords in the likeliest interpretation that takes the chosen chord", () => {
+      expect(bar(lastEvent, "numeral-IV-7", "chord-C-7")).toBeDefined();
     });
 
     it("shows the chosen numeral whatever its key", () => {
@@ -128,6 +112,14 @@ describe("lanes", () => {
 
     it("sets unrelated hypotheses aside", () => {
       expect(bar(lastEvent, "phrase-1", "numeral-I-8")?.emphasis).toBe("Aside");
+    });
+
+    it("leaves every bar plain with no hypothesis chosen", () => {
+      expect(
+        lanes(analysis, lastEvent, undefined)
+          .flatMap((lane) => lane.bars)
+          .every((each) => each.emphasis === "Plain"),
+      ).toBe(true);
     });
 
     it("leaves every bar plain while the chosen hypothesis is not proposed yet", () => {
@@ -167,7 +159,7 @@ describe("lanes, for an analysis that ranks its hypotheses", () => {
     expect([leadsAt1("key:0:C"), leadsAt1("key:0:Am")]).toContain(false);
   });
 
-  it("gives the Roman numerals lane only the rows its bars ever need under the readings highlighted", () => {
+  it("gives the Roman numerals lane only the rows its bars ever need", () => {
     const numeralsAt = (eventIndex: number) =>
       lanes(ranked, eventIndex, undefined).find(
         (lane) => lane.layer === "Function",

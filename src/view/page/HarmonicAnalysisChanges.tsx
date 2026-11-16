@@ -17,12 +17,12 @@ import { TermText } from "#view/page/HarmonicAnalysisTerms.tsx";
 import { LikelihoodMeter } from "#view/ui/LikelihoodMeter.tsx";
 
 /**
- * What the current note changed: first the changes to the most likely way of hearing the passage, each with the evidence for it,
+ * What the current note changed: first the changes to the way of hearing the passage that is followed, each with the evidence for it,
  * then the changes to the other readings that have some likelihood, and the rest once they are asked for.
  */
 export function HarmonicAnalysisChanges({ model }: { model: Model }) {
   const dispatch = useAppDispatch();
-  const list = changeList(analysisOf(model), model.eventIndex, model.heardAs);
+  const list = changeList(analysisOf(model), model.eventIndex, model.chosenId);
   const others = model.showsAllChanges
     ? list.others
     : list.others.slice(0, list.othersListedAtFirst);
@@ -57,8 +57,10 @@ export function HarmonicAnalysisChanges({ model }: { model: Model }) {
 function nothingText(list: ChangeList): string {
   if (list.others.length === 0)
     return "Nothing. This note fits how the music is already heard.";
-  const way = list.followsAlternative ? "highlighted" : "most likely";
-  return `Nothing in the ${way} way of hearing the passage. This note fits how the music is already heard.`;
+  const way = list.followsAlternative
+    ? "the way of hearing the passage that takes the chosen reading"
+    : "the most likely way of hearing the passage";
+  return `Nothing in ${way}. This note fits how the music is already heard.`;
 }
 
 /** How many readings the groups change, counting those that only follow another. */

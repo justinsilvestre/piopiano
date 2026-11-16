@@ -125,16 +125,13 @@ describe("harmonicAnalysis update of the explanation", () => {
     expect(model.explanation?.anchor).toEqual(elsewhere);
   });
 
-  it("shows the help in place of a term that was explained", () => {
+  it("shows another term in place of the term that was explained", () => {
+    const harmony = { kind: "Term", term: "Harmony" } as const;
     const [model] = update(
-      actions.harmonicAnalysisExplanationChosen(
-        { kind: "ReadingsHelp" },
-        anchor,
-        viewport,
-      ),
+      actions.harmonicAnalysisExplanationChosen(harmony, anchor, viewport),
       explaining,
     );
-    expect(model.explanation?.topic).toEqual({ kind: "ReadingsHelp" });
+    expect(model.explanation?.topic).toEqual(harmony);
   });
 
   it("closes the explanation when asked to", () => {
@@ -153,9 +150,9 @@ describe("harmonicAnalysis update of the explanation", () => {
     expect(model.explanation).toBeUndefined();
   });
 
-  it("closes the explanation when another way of hearing is chosen", () => {
+  it("closes the explanation when a hypothesis is chosen", () => {
     const [model] = update(
-      actions.harmonicAnalysisInterpretationChosen({ kind: "Everything" }),
+      actions.harmonicAnalysisHypothesisChosen("key-C"),
       explaining,
     );
     expect(model.explanation).toBeUndefined();

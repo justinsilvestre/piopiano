@@ -22,11 +22,7 @@ import {
 import { type Rank, rankFinder } from "#state/harmonicAnalysis/beliefRank.ts";
 import type { Placement } from "#state/page/harmonicAnalysis.ts";
 import { barsShownAt } from "#state/page/harmonicAnalysisBarsShown.ts";
-import {
-  type HeardAs,
-  interpretationFollowed,
-  membersHeard,
-} from "#state/page/harmonicAnalysisInterpretations.ts";
+import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
 import {
   placedInLane,
   rowCountsOf,
@@ -59,31 +55,27 @@ export type Bar = Readonly<{
 
 /**
  * How a bar relates to the chosen hypothesis: `Supporting` if one depends on the other, `Rival` if they cannot both hold,
- * and `Aside` if they have nothing to do with each other. With no hypothesis chosen, a bar is `Aside` if it is left out of
- * the interpretation being shown, and `Plain` otherwise.
+ * and `Aside` if they have nothing to do with each other. With no hypothesis chosen, every bar is `Plain`.
  */
 export type Emphasis = "Plain" | "Chosen" | "Supporting" | "Rival" | "Aside";
 
 /**
- * The lanes after the given event. The Roman numerals lane shows the numerals of the keys and chords of the interpretation highlighted,
- * or of the most likely one when every reading is shown. With a hypothesis chosen, every bar says how it relates to that one,
- * and the chosen one is shown whatever its key and chord. Otherwise, the bars outside the interpretation highlighted are set aside.
+ * The lanes after the given event. The Roman numerals and chords lanes show the numerals and chords of the interpretation followed
+ * (see `interpretationFollowed`). With a hypothesis chosen, every bar says how it relates to that one,
+ * and the chosen one is shown whatever its key and chord.
  */
 export function lanes(
   analysis: Analysis,
   eventIndex: number,
   chosenId: string | undefined,
-  heardAs: HeardAs = EVERYTHING,
 ): readonly Lane[] {
-  const key = [analysis, eventIndex, chosenId, heardAs] as const;
+  const key = [analysis, eventIndex, chosenId] as const;
   if (latest?.key.every((each, index) => each === key[index]))
     return latest.lanes;
-  const found = lanesWorkedOut(analysis, eventIndex, chosenId, heardAs);
+  const found = lanesWorkedOut(analysis, eventIndex, chosenId);
   latest = { key, lanes: found };
   return found;
 }
-
-const EVERYTHING: HeardAs = { kind: "Everything" };
 
 /** The lanes last worked out and what they were worked out for, since the page draws them again for the same event and choice. */
 let latest:
@@ -94,7 +86,6 @@ function lanesWorkedOut(
   analysis: Analysis,
   eventIndex: number,
   chosenId: string | undefined,
-  heardAs: HeardAs,
 ): readonly Lane[] {
   const beliefs = beliefsAt(analysis, eventIndex);
   const changes = new Map(
@@ -103,20 +94,16 @@ function lanesWorkedOut(
       change.revision.kind,
     ]),
   );
-  const memberIds = membersHeard(analysis, eventIndex, heardAs);
-  const emphasisOf =
-    emphasis(analysis, eventIndex, beliefs, chosenId) ??
-    ((id: string): Emphasis =>
-      memberIds === undefined || memberIds.has(id) ? "Plain" : "Aside");
+  const emphasisOf = emphasis(analysis, eventIndex, beliefs, chosenId);
   const isLeading = leaderFinder(analysis, beliefs);
   const rankOf = rankFinder(analysis, eventIndex);
   const shown = barsShownAt(
     analysis,
     eventIndex,
-    interpretationFollowed(analysis, eventIndex, heardAs)?.memberIds,
+    interpretationFollowed(analysis, eventIndex, chosenId)?.memberIds,
     chosenId,
   );
-  const rowCounts = rowCountsOf(analysis, heardAs);
+  const rowCounts = rowCountsOf(analysis, chosenId);
   return layers.map((layer) => {
     const placed = placedInLane(
       analysis,
@@ -140,7 +127,7 @@ function lanesWorkedOut(
         leads: isLeading(bar.belief),
         rank: rankOf(bar.belief),
         change: changes.get(bar.belief.hypothesis.id),
-        emphasis: emphasisOf(bar.belief.hypothesis.id),
+        emphasis: emphasisOf?.(bar.belief.hypothesis.id) ?? "Plain",
       })),
     };
   });

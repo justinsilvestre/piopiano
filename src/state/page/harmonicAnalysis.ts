@@ -15,7 +15,6 @@ import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import { measureOf } from "#state/harmonicAnalysis/position.ts";
 import type { Explanation } from "#state/page/harmonicAnalysisExplanation.ts";
-import type { HeardAs } from "#state/page/harmonicAnalysisInterpretations.ts";
 import { notesStruckAt } from "#state/page/harmonicAnalysisSound.ts";
 import type { ScheduledNote } from "#state/score/schedule.ts";
 import type { SoundOutput } from "#state/settings.ts";
@@ -37,10 +36,11 @@ export type Model = Readonly<{
   source: Source;
   /** The latest event heard. Everything shown is what the analysis held after it. */
   eventIndex: number;
-  /** The hypothesis whose details are shown, which may be one not proposed yet at the current event. */
+  /**
+   * The hypothesis whose details are shown, which may be one not proposed yet at the current event.
+   * The page follows the most likely way of hearing the passage that takes it.
+   */
   chosenId: string | undefined;
-  /** Which way of hearing the whole passage the timeline brings out. */
-  heardAs: HeardAs;
   /** Where the score drew its steps, once it has. */
   placement: Placement | undefined;
   /** The zoom at which the whole passage fits its box while the user asks to see it whole, and undefined at the usual zoom. */
@@ -51,7 +51,7 @@ export type Model = Readonly<{
   notesStruck: readonly (readonly ScheduledNote[])[];
   /** Whether moving the cursor sounds the notes it lands on. */
   playsNotes: boolean;
-  /** The explanation open in a popover, which closes whenever the cursor or what the timeline brings out changes. */
+  /** The explanation open in a popover, which closes whenever the cursor moves or a hypothesis is chosen. */
   explanation: Explanation | undefined;
   /** Whether the changes the current note made to less likely readings are all listed, rather than the first few; it goes back to the first few at each note. */
   showsAllChanges: boolean;
@@ -64,7 +64,6 @@ export const init: Model = {
   source: "HandWritten",
   eventIndex: 0,
   chosenId: undefined,
-  heardAs: { kind: "Everything" },
   placement: undefined,
   passageZoom: undefined,
   passageBoxWidth: undefined,
@@ -101,12 +100,6 @@ export function update(
           action.hypothesisId === model.chosenId
             ? undefined
             : action.hypothesisId,
-      });
-    case ActionType.HARMONIC_ANALYSIS_INTERPRETATION_CHOSEN:
-      return updated({
-        ...model,
-        heardAs: action.heardAs,
-        explanation: undefined,
       });
     case ActionType.HARMONIC_ANALYSIS_STEPS_PLACED:
       return updated(
@@ -175,7 +168,6 @@ function withSource(source: Source, model: Model): Model {
     ...model,
     source,
     chosenId: undefined,
-    heardAs: init.heardAs,
   });
 }
 

@@ -57,18 +57,29 @@ test("choosing a reading shows the readings it competes with", async ({
   ).toContainText("C major");
 });
 
-test("choosing another way of hearing the passage fades the readings it leaves out", async ({
+test("choosing a reading's bar follows the likeliest way of hearing the passage that takes it", async ({
   page,
 }) => {
   await openAnalysis(page);
+  await page.getByRole("button", { name: "Worked out by the app" }).click();
+  await page.getByRole("button", { name: /^Measure 6, beat 4:/ }).click();
+  const numeral = page.getByRole("button", { name: /^Numerals: G: viiø⁷\./ });
+  await expect(numeral).toHaveCount(0);
+  await page.getByRole("button", { name: /^Key: G major\./ }).click();
+  await expect(numeral).toBeVisible();
+});
+
+test("choosing the chosen bar again lets go of it", async ({ page }) => {
+  await openAnalysis(page);
   await page.getByRole("button", { name: "End", exact: true }).click();
-  await page
-    .getByRole("group", { name: "With key" })
-    .getByRole("button", { name: /^C major/ })
-    .click();
-  await expect(
-    page.getByRole("button", { name: /^Key: G major\. The music changes key/ }),
-  ).toHaveClass(/emphasis-aside/);
+  const key = page.getByRole("button", {
+    name: /^Key: G major\. The music changes key/,
+  });
+  await key.click();
+  await key.click();
+  await expect(page.locator(".analysis-details")).not.toContainText(
+    "Competes with",
+  );
 });
 
 test("choosing an underlined term explains it", async ({ page }) => {
@@ -108,16 +119,6 @@ test("pressing elsewhere closes an explanation", async ({ page }) => {
   await page.getByRole("button", { name: "Numerals: what it means" }).click();
   await page.getByRole("heading", { name: "Harmonic analysis" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-});
-
-test("the help button explains the ways of hearing the passage", async ({
-  page,
-}) => {
-  await openAnalysis(page);
-  await page.getByRole("button", { name: "What these choices mean" }).click();
-  await expect(
-    page.getByRole("dialog", { name: "Ways of hearing the passage" }),
-  ).toBeVisible();
 });
 
 test("choosing a row's name explains what the row shows", async ({ page }) => {
