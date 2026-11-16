@@ -16,15 +16,10 @@ export function EvidenceList({ evidence }: { evidence: readonly Evidence[] }) {
   return (
     <ul className="analysis-evidence">
       {evidence.map((each) => (
-        <EvidenceItem key={evidenceKey(each)} each={each} />
+        <EvidenceItem key={JSON.stringify(each)} each={each} />
       ))}
     </ul>
   );
-}
-
-function evidenceKey(each: Evidence): string {
-  if (each.kind === "Weighed") return each.note;
-  return each.kind === "Condition" ? each.condition : each.finding;
 }
 
 function EvidenceItem({ each }: { each: Evidence }) {

@@ -19,11 +19,11 @@ export function grouped(
   const leaders = new Map(
     lines.map((line) => [line.hypothesis.id, leaderOf(line)]),
   );
-  const topOf = (id: string, seen: readonly string[] = []): string => {
-    const leader = leaders.get(id);
-    return leader === undefined || seen.includes(leader)
-      ? id
-      : topOf(leader, [...seen, id]);
+  // Lines said to follow one another in a circle each stand at the top, and a line that follows into the circle follows the one it reaches first.
+  const topOf = (id: string, passed: readonly string[] = [id]): string => {
+    const leader = leaders.get(passed.at(-1) ?? id);
+    if (leader === undefined) return passed.at(-1) ?? id;
+    return passed.includes(leader) ? leader : topOf(id, [...passed, leader]);
   };
   const tops = new Map(
     lines.map((line) => [line.hypothesis.id, topOf(line.hypothesis.id)]),

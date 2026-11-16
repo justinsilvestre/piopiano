@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { Analysis, Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
-import { emerged, from, heard } from "#state/harmonicAnalysis/authoring.ts";
+import { at, emerged, heard } from "#state/harmonicAnalysis/authoring.ts";
 import { alternativesOffered } from "#state/page/harmonicAnalysisAlternatives.ts";
 
 /** An analysis of one event that proposes the keys given, each with its label and its likelihood, as rivals of one another. */
 function analysisOf(
-  keys: Readonly<Record<string, readonly [label: string, likelihood: number]>>,
+  keys: Readonly<
+    Record<string, readonly [label: string, likelihood: number, beat?: number]>
+  >,
 ): Analysis {
   const ids = Object.keys(keys);
   return {
@@ -23,7 +25,10 @@ function analysisOf(
           0,
           "",
           ...ids.map((id) => ({
-            ...emerged(id, from(1, 1)),
+            ...emerged(id, {
+              start: at(1, keys[id]?.[2] ?? 1),
+              end: at(1, (keys[id]?.[2] ?? 1) + 1),
+            }),
             standing: "Live" as const,
           })),
         ),
@@ -62,6 +67,15 @@ describe("alternativesOffered", () => {
       nearAgain: ["G major", 0.5],
     });
     expect(rootIdsOffered(analysis)).toEqual([["near", "nearAgain"]]);
+  });
+
+  it("offers readings with the same name apart when they lie in different parts of a measure", () => {
+    const analysis = analysisOf({
+      home: ["C major", 1],
+      near: ["G major", 0.6, 1],
+      nearLater: ["G major", 0.5, 3],
+    });
+    expect(rootIdsOffered(analysis)).toEqual([["near"], ["nearLater"]]);
   });
 
   it("names a group of readings after the likeliest of them", () => {

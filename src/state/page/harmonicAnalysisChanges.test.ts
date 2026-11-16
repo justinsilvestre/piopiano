@@ -175,6 +175,20 @@ describe("changeList", () => {
     });
   });
 
+  describe("at a note that changes two readings, each of which is said to follow from the other", () => {
+    const circle = heard(
+      0,
+      "",
+      emerged("home", from(1, 1), following("home-numeral", 0.6, "")),
+      emerged("home-numeral", from(1, 1), following("home", 0.6, "")),
+    );
+    const list = changeList(analysisOf(circle), 0);
+
+    it("lists both", () => {
+      expect(idsOf(list.main)).toEqual(["home", "home-numeral"]);
+    });
+  });
+
   describe("on the opening of Clementi's Sonatina, written by hand", () => {
     /** The event at which the melody's F in measure 3 steps down to E, and the one at which measure 8 arrives on G. */
     const stepDownToE = 11;

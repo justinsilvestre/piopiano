@@ -1,4 +1,5 @@
 /** The less likely ways of hearing the passage that the analysis page offers to highlight at an event. */
+import { equals } from "#core/equals.ts";
 import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
 import {
   type Belief,
@@ -23,8 +24,8 @@ export type Alternative = Readonly<{
 
 /**
  * The alternatives at the event, the closest to the most likely interpretation first. A reading with no likelihood sets none apart.
- * Readings with the same name in the same row and measures, or whose interpretations take in the same readings, are offered as one,
- * the closest of them standing for the others.
+ * Readings with the same name in the same row and measures that overlap, or whose interpretations take in the same readings,
+ * are offered as one, the closest of them standing for the others.
  */
 export function alternativesOffered(
   analysis: Analysis,
@@ -51,37 +52,44 @@ function offeredWorkedOut(
 ): readonly Alternative[] {
   const until = heardUntil(analysis, eventIndex);
   const offered: Alternative[] = [];
-  const indexOf = new Map<string, number>();
   for (const interpretation of interpretationsAt(analysis, eventIndex)) {
     const { root } = interpretation;
     if (root === undefined || root.likelihood < NO_LIKELIHOOD_BELOW) continue;
     const place = measuresLabel(analysis, spanUntil(root.span, until));
-    const keys = [nameKey(root, place), membersKey(interpretation)];
-    const index =
-      keys.map((key) => indexOf.get(key)).find(isDefined) ?? offered.length;
-    const standing: Alternative = offered[index] ?? {
+    const found = {
       interpretation,
       root,
       place,
-      rootIds: [],
+      rootIds: [root.hypothesis.id],
     };
-    offered[index] = {
-      ...standing,
-      rootIds: [...standing.rootIds, root.hypothesis.id],
-    };
-    for (const key of keys) indexOf.set(key, index);
+    const index = offered.findIndex((known) => looksLike(known, found, until));
+    const known = offered[index];
+    if (known === undefined) offered.push(found);
+    else
+      offered[index] = {
+        ...known,
+        rootIds: [...known.rootIds, ...found.rootIds],
+      };
   }
   return offered;
 }
 
-function nameKey({ hypothesis }: Belief, place: string): string {
-  return JSON.stringify([hypothesis.layer, hypothesis.label, place]);
-}
-
-function membersKey(interpretation: Interpretation): string {
-  return JSON.stringify([...interpretation.memberIds].sort());
-}
-
-function isDefined<T>(value: T | undefined): value is T {
-  return value !== undefined;
+/** Whether a user could not tell two alternatives apart: they take in the same readings, or their roots have one name in one row and measures and overlap. */
+function looksLike(
+  known: Alternative,
+  found: Alternative,
+  until: number,
+): boolean {
+  const [first, second] = [known.root, found.root];
+  const isNamedAlike =
+    first.hypothesis.layer === second.hypothesis.layer &&
+    first.hypothesis.label === second.hypothesis.label &&
+    known.place === found.place;
+  const firstEnd = spanUntil(first.span, until).end;
+  const secondEnd = spanUntil(second.span, until).end;
+  const overlaps = first.span.start < secondEnd && second.span.start < firstEnd;
+  return (
+    (isNamedAlike && overlaps) ||
+    equals(known.interpretation.memberIds, found.interpretation.memberIds)
+  );
 }
