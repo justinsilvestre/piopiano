@@ -56,13 +56,18 @@ export function liveBeliefsAt(
 }
 
 /**
- * Orders beliefs from the likeliest down: the hypotheses the analysis ranks by shortfall, then the others by likelihood.
- * Of two that are equally likely, the one that fits its pattern better comes first.
+ * Orders beliefs from the likeliest down. Two hypotheses the analysis ranks come by how far each falls behind the best path of its layer,
+ * since a hypothesis that has only just begun counts as fully likely however far behind it is. Any other two come by likelihood.
+ * Of two that are equally likely, a ranked hypothesis comes before one that only follows what it rests on, as a key before a tonicization in it,
+ * and otherwise the one that fits its pattern better comes first.
  */
 export function compareByLikelihood(first: Belief, second: Belief): number {
+  const areBothRanked =
+    first.shortfall !== undefined && second.shortfall !== undefined;
   const keyOf = (belief: Belief) => [
-    belief.shortfall ?? Number.POSITIVE_INFINITY,
+    areBothRanked ? (belief.shortfall ?? 0) : 0,
     -belief.likelihood,
+    belief.shortfall === undefined ? 1 : 0,
     -(belief.fit ?? 0),
   ];
   return compare(keyOf(first), keyOf(second));

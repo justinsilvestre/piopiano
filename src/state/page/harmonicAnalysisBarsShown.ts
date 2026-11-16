@@ -17,6 +17,8 @@ export type Shown = Readonly<{
   belief: Belief;
   /** Whether the hypothesis rests on another of its lane, and so lies beneath the hypotheses that stand on their own. */
   isDerived: boolean;
+  /** Whether the interpretation followed takes the hypothesis, so that it lies above its rivals. */
+  isTaken: boolean;
 }>;
 
 /**
@@ -64,7 +66,11 @@ export function barsShownAt(
         general.hypothesis.id === chosenId ||
         !distinct.some((specific) => standsInFor(specific, general)),
     )
-    .map((belief) => ({ belief, isDerived: isDerived(belief) }));
+    .map((belief) => ({
+      belief,
+      isDerived: isDerived(belief),
+      isTaken: isTaken(belief),
+    }));
 }
 
 const TOLERANCE = 1e-9;
