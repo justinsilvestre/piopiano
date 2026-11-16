@@ -18,6 +18,7 @@ import {
 import {
   covers,
   type Hypothesis,
+  isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
@@ -42,6 +43,12 @@ const changedAt = (measure: number, beat: number, id: string) =>
 /** The live hypotheses of a kind whose spans include the event, as the whole passage leaves them. */
 const liveCovering = (event: number, kind: string) =>
   [...(snapshots.at(-1)?.hypotheses.values() ?? [])]
+    .filter((each) => each.kind === kind && covers(each, event))
+    .map((each) => each.id);
+
+/** The live hypotheses of a kind whose spans include the event, as heard at that event. */
+const liveCoveringAt = (event: number, kind: string) =>
+  [...(snapshots[event]?.hypotheses.values() ?? [])]
     .filter((each) => each.kind === kind && covers(each, event))
     .map((each) => each.id);
 
@@ -73,8 +80,12 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
       expect(changedAt(1, 3, "chord:0:C")).toEqual(["FitRaised"]);
     });
 
-    it("finds the C-major chord heard again in measure 2 unlikely, since the C-minor chord it follows is", () => {
-      expect(at(2, 2, `chord:${eventAt(2, 2)}:C`)?.status).toBe("Unlikely");
+    it("opens no C-minor chord from the G over the opening C, whose third has been heard as E", () => {
+      expect(at(1, 3, `chord:${eventAt(1, 3)}:Cm`)).toBeUndefined();
+    });
+
+    it("hears one chord through measures 1 and 2", () => {
+      expect(liveCovering(eventAt(2, 4), "Chord")).toEqual(["chord:0-18:C"]);
     });
   });
 
@@ -242,11 +253,50 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
       ).toEqual(["chord:18:G"]);
     });
 
-    it("finds the phrase to the downbeat of measure 5 no likelier or less likely through measures 5 and 6, where no cadence is heard", () => {
-      const likelihoods = [27, 28, 29, 30, 31, 32, 33, 34].map((event) =>
+    it("finds the phrase to the downbeat of measure 5 no likelier or less likely through measure 5, where no cadence is heard", () => {
+      const likelihoods = [27, 28, 29, 30].map((event) =>
         snapshots[event]?.likelihoods.get("phrase:0:26"),
       );
       expect(new Set(likelihoods).size).toBe(1);
+    });
+
+    it("finds that phrase unlikely once measure 5 is heard to begin as measure 1 did", () => {
+      expect(changedAt(6, 1, "phrase:0:26")).toEqual(["Outranked"]);
+    });
+
+    it("sets the authentic cadence on the downbeat of measure 5 aside with it", () => {
+      expect(at(6, 1, "cadence:numeral:chord:26:C:C:Authentic")?.status).toBe(
+        "Unlikely",
+      );
+    });
+
+    it("hears a phrase under way from measure 5 on the best path until its cadence", () => {
+      expect(
+        snapshots[eventAt(7, 3)]?.rankings.Phrase?.best.map((each) => each.id),
+      ).toEqual(["phrase:0:18", "phrase-begun:26"]);
+    });
+
+    it("opens no cadence in measure 1, before the passage is long enough to hold a phrase", () => {
+      expect(liveCoveringAt(eventAt(1, 4), "Cadence")).toEqual([]);
+    });
+
+    it("opens no cadence on the six-four chord of measure 7", () => {
+      expect(
+        liveCoveringAt(eventAt(7, 3.5), "Cadence").filter((id) =>
+          id.includes(`chord:${eventAt(7, 3)}`),
+        ),
+      ).toEqual([]);
+    });
+
+    it("keeps only the half cadence of measure 4 and the cadences of measure 8 at the end", () => {
+      expect(
+        [...(snapshots.at(-1)?.hypotheses.values() ?? [])]
+          .filter((each) => each.kind === "Cadence" && isLive(each))
+          .map((each) => each.label),
+      ).toEqual([
+        "Half cadence in C major",
+        "Perfect authentic cadence in G major",
+      ]);
     });
 
     it("finds it no likelier or less likely through measure 8, after the last cadence", () => {

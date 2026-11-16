@@ -36,7 +36,10 @@ import {
 import { resolutionCostAfter } from "#state/harmonicAnalysis/engine/resolutionCosts.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
-import { phrase } from "#state/harmonicAnalysis/patterns/cadence.ts";
+import {
+  phrase,
+  phraseBegun,
+} from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { chordId } from "#state/harmonicAnalysis/patterns/chord.ts";
 
 /** How far behind the best path the best path through a hypothesis may fall before it becomes unlikely, in the units of `hypothesisCosts.ts`. */
@@ -129,11 +132,13 @@ export function rankLayer(
   };
 }
 
-/** Phrases are ranked as single phrases only: pairs, periods, and their parts are built from the phrases kept. */
+/** Phrases are ranked as single phrases, heard to their cadence or under way: pairs, periods, and their parts are built from the phrases kept. */
 function isRanked(hypothesis: Hypothesis, kind: RankedKind): boolean {
   return (
     hypothesis.kind === kind &&
-    (kind !== "Phrase" || hypothesis.pattern === phrase)
+    (kind !== "Phrase" ||
+      hypothesis.pattern === phrase ||
+      hypothesis.pattern === phraseBegun)
   );
 }
 

@@ -142,7 +142,9 @@ export function reconsideredAtCadence(
     const found = hypotheses.get(segment.id);
     const earlier = before.get(segment.id);
     const isNew = earlier === undefined || !isLive(earlier);
-    return found?.kind === "Phrase" && isNew ? [found] : [];
+    return found?.kind === "Phrase" && found.pattern === phrase && isNew
+      ? [found]
+      : [];
   });
   if (ending.length === 0) return [];
   const settled = settledBefore(hypotheses);
@@ -150,6 +152,7 @@ export function reconsideredAtCadence(
     if (isSettled(each, settled)) return [];
     if (each.kind === "Key") return confirmed(hypotheses, ending, each);
     if (each.kind !== "Phrase" || !isOutranked(each)) return [];
+    if (each.pattern !== phrase) return [];
     const isEarlier = ending.some((later) => later.goal > each.goal);
     return isEarlier
       ? [likelyAgain(each, reevaluationConditions.phrasePairing, [])]

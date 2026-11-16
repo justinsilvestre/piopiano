@@ -61,5 +61,8 @@ function isCombined(hypothesis: Hypothesis): boolean {
 }
 
 function isBarePhrase(hypothesis: Hypothesis): boolean {
-  return hypothesis.kind === "Phrase" && hypothesis.pattern.id === "phrase";
+  return (
+    hypothesis.kind === "Phrase" &&
+    ["phrase", "phrase-begun"].includes(hypothesis.pattern.id)
+  );
 }

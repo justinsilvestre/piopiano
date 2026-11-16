@@ -55,7 +55,7 @@ describe("toAnalysis", () => {
   });
 
   it("says that a condition still waiting to be met is not met yet", () => {
-    const waiting = analysisOf("C5", "E5", "G5", "E5")
+    const waiting = analysisOf("C5", "E5", "G5", "E5", "G4", "B4", "D5", "B4")
       .events.flatMap((event) => event.revisions)
       .flatMap((revision) => revision.evidence)
       .filter((each) => each.kind === "Condition" && each.isPending === true);

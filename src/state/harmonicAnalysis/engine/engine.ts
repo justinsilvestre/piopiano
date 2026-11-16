@@ -12,6 +12,7 @@ import { equals } from "#core/equals.ts";
 import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
 import { revisedBasses } from "#state/harmonicAnalysis/engine/bassHypotheses.ts";
 import { derivedCadences } from "#state/harmonicAnalysis/engine/cadenceHypotheses.ts";
+import { cadencesFollowingPhrases } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
 import { derivedCadentialSixFours } from "#state/harmonicAnalysis/engine/cadentialSixFourHypotheses.ts";
 import {
   type Change,
@@ -175,6 +176,7 @@ export function revised(
       for (const line of linesAfter(heard, found, ranked.ranking))
         if (!equals(found.get(line.id), line)) found.set(line.id, line);
     }
+    if (kind === "Phrase") add(cadencesFollowingPhrases(found));
     derive("support", (changes) => withoutSupport(found, changes));
   };
   const reconsidered = reconsideredByNotes(heard, before, keyHeard);
@@ -267,7 +269,10 @@ export function revised(
     rankings.Phrase?.best ?? [],
   );
   for (const hypothesis of atCadence) found.set(hypothesis.id, hypothesis);
-  if (atCadence.length > 0) built();
+  if (atCadence.length > 0) {
+    add(cadencesFollowingPhrases(found));
+    built();
+  }
   for (const hypothesis of [...reconsidered, ...atCadence])
     keepAsBefore(found, before, hypothesis.id);
   return {

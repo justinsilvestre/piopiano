@@ -1,10 +1,15 @@
 /**
  * Cadences. An authentic cadence opens where a tonic triad's span begins as the span of a V or vii° in the same key ends,
  * and an evaded cadence where that tonic has its third in the bass after V in root position. A half cadence opens wherever V is heard,
- * and a Phrygian one where iv⁶ comes before it in minor. Plagal and deceptive cadences open where I follows IV, and vi follows V in root position.
+ * and a Phrygian one where iv⁶ comes before it in minor. Plagal and deceptive cadences open where I follows IV, and vi follows V, both in root position.
+ * A progression is a cadence only as the goal of a longer passage, usually at least a few measures (Kostka, Payne & Almén, p. 147),
+ * so none opens before the passage is as long as the shortest phrase the analysis assumes. Nor does one open on a six-four chord,
+ * which does not stand in for a chord in root position or first inversion (p. 133): a cadential six-four belongs to the dominant it delays (p. 135).
  * Each lasts as long as its goal chord, and closes when the numerals it rests on no longer allow it.
+ * Whether a cadence is the goal of a phrase is the phrases' to say (see `cadenceStanding.ts`), and one set aside for want of a phrase stays so here.
  */
 
+import { isWaitingForPhrase } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
 import type {
   CadenceHypothesis,
   ChordHypothesis,
@@ -13,10 +18,10 @@ import type {
   Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { isLongEnoughForPhrase } from "#state/harmonicAnalysis/engine/phraseLength.ts";
 import {
   anchorsNear,
   changedRanges,
-  rebuiltFrom,
 } from "#state/harmonicAnalysis/engine/rebuilding.ts";
 import {
   type Changes,
@@ -101,6 +106,12 @@ export function derivedCadences(
   for (const goal of numerals) {
     if (!near.has(goal.id)) continue;
     const goalChord = chordOf(goal);
+    if (
+      goalChord.bassMember === SIX_FOUR &&
+      familyOf(goalChord.chord) === "Triad"
+    )
+      continue;
+    if (!isLongEnoughForPhrase(heard, 0, goalChord.start)) continue;
     const before = endingAt.get(placeOf(goal.key, goalChord.start)) ?? [];
     const bassOf = (approach: NumeralHypothesis) =>
       chordOf(approach).bassMember;
@@ -118,7 +129,12 @@ export function derivedCadences(
       goal,
       "Deceptive",
       before.filter((each) =>
-        isDeceptiveArrival(each.numeral, bassOf(each), goal.numeral),
+        isDeceptiveArrival(
+          each.numeral,
+          bassOf(each),
+          goal.numeral,
+          goalChord.bassMember,
+        ),
       ),
     );
     if (familyOf(goalChord.chord) !== "Triad") continue;
@@ -171,12 +187,33 @@ export function derivedCadences(
       });
     });
   }
-  return rebuiltFrom(
-    found,
-    all.flatMap((each) => (each.kind === "Cadence" ? [each] : [])),
-    (each) => each.restsOn.at(-1),
-    near,
+  const earlier = all.flatMap((each) =>
+    each.kind === "Cadence" ? [each] : [],
   );
+  const lost = earlier.filter(
+    (each) =>
+      near.has(each.restsOn.at(-1) ?? "") &&
+      !found.has(each.id) &&
+      (isLive(each) || isWaitingForPhrase(each)),
+  );
+  return [
+    ...[...found.values()].map((each) => waitingAsBefore(hypotheses, each)),
+    ...lost.map((each) => ({ ...each, status: "Closed" as const })),
+  ];
+}
+
+/** The chord member in the bass of a six-four chord: its fifth. */
+const SIX_FOUR = 2;
+
+/** The cadence as found now, still set aside if it was set aside for want of a phrase. */
+function waitingAsBefore(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  cadence: CadenceHypothesis,
+): CadenceHypothesis {
+  const known = hypotheses.get(cadence.id);
+  return known !== undefined && isWaitingForPhrase(known)
+    ? { ...cadence, status: known.status, reasons: known.reasons }
+    : cadence;
 }
 
 /** The kinds of authentic cadence, from the most final, so that the most final kind the approaches allow keeps the cadence's plain id. */
