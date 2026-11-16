@@ -29,6 +29,26 @@ describe("numeralOf", () => {
     expect(numeralOf(chord("D"), key("C"), 0)?.text).toBe("V/V");
   });
 
+  it("names C major in C minor as the dominant of iv, the usual triad on the fourth degree of a minor key", () => {
+    expect(numeralOf(chord("C"), key("C", "Minor"), 0)?.text).toBe("V/iv");
+  });
+
+  it("names the diminished triad on E in C minor as a leading-tone chord of iv", () => {
+    expect(
+      numeralOf(chord("E", "Diminished"), key("C", "Minor"), 0)?.text,
+    ).toBe("vii°/iv");
+  });
+
+  it("names D major in C minor as the dominant of the dominant", () => {
+    expect(numeralOf(chord("D"), key("C", "Minor"), 0)?.text).toBe("V/V");
+  });
+
+  it("does not apply a chord to the second degree of a minor key, whose usual triad is diminished", () => {
+    expect(numeralOf(chord("A"), key("C", "Minor"), 0)?.kind).not.toBe(
+      "Applied",
+    );
+  });
+
   it("names the half-diminished seventh on F♯ in C major as a leading-tone chord of V", () => {
     expect(
       numeralOf(chord("F#", "HalfDiminishedSeventh"), key("C"), 0)?.text,

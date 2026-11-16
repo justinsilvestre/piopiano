@@ -12,11 +12,7 @@ import {
   familyOf,
   type Quality,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
-import {
-  isDiatonic,
-  isInScale,
-  type Key,
-} from "#state/harmonicAnalysis/patterns/key.ts";
+import { isDiatonic, type Key } from "#state/harmonicAnalysis/patterns/key.ts";
 import {
   burstein,
   kostka,
@@ -240,7 +236,18 @@ export function isTonicOrDominant(chord: Chord, key: Key): boolean {
   }
 }
 
-/** The diatonic triad an applied chord leads to: a fifth below a dominant-type chord, a half step above a leading-tone chord. */
+/**
+ * The quality of each triad of a key that an applied chord can lead to, by scale degree. They are the triads that
+ * Kostka, Payne & Almén list as tonicized: ii, iii, IV, V, and vi in major, and III, iv, V, VI, and VII in minor (Examples 16-3 and 16-4, p. 257).
+ */
+const TONICIZED_QUALITIES: Readonly<
+  Record<Key["mode"], Readonly<Partial<Record<number, "Major" | "Minor">>>>
+> = {
+  Major: { 2: "Minor", 3: "Minor", 4: "Major", 5: "Major", 6: "Minor" },
+  Minor: { 3: "Major", 4: "Minor", 5: "Major", 6: "Major", 7: "Major" },
+};
+
+/** The triad of the key an applied chord leads to: a fifth below a dominant-type chord, a half step above a leading-tone chord. */
 export function appliedTarget(chord: Chord, key: Key): Chord | undefined {
   const isDominantType =
     chord.quality === "Major" || chord.quality === "DominantSeventh";
@@ -254,15 +261,13 @@ export function appliedTarget(chord: Chord, key: Key): Chord | undefined {
     : isLeadingToneType
       ? transposed(chord.root, 1, 1)
       : undefined;
-  if (targetRoot === undefined || !isInScale(key, pitchClassOf(targetRoot)))
-    return undefined;
-  const target = [
-    { root: targetRoot, quality: "Major" as const },
-    { root: targetRoot, quality: "Minor" as const },
-  ].find((triad) => isDiatonic(triad, key));
-  return target === undefined || degreeOf(target, key) === 1
-    ? undefined
-    : target;
+  if (targetRoot === undefined) return undefined;
+  const degree =
+    modulo(letterIndexOf(targetRoot) - letterIndexOf(key.tonic), 7) + 1;
+  const quality = TONICIZED_QUALITIES[key.mode][degree];
+  if (quality === undefined) return undefined;
+  const target = { root: targetRoot, quality };
+  return isDiatonic(target, key) ? target : undefined;
 }
 
 function degreeOf(chord: Chord, key: Key): number {
