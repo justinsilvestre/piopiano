@@ -27,6 +27,7 @@ import {
   supportsOf,
 } from "#state/harmonicAnalysis/engine/dependence.ts";
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
+import { heardInWords } from "#state/harmonicAnalysis/engine/heardInWords.ts";
 import {
   type Hypothesis as EngineHypothesis,
   isLive,
@@ -36,7 +37,6 @@ import { projectionsOf } from "#state/harmonicAnalysis/engine/projections.ts";
 import { rivalIndexOf } from "#state/harmonicAnalysis/engine/rivalIndex.ts";
 import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
 import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
-import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 
 export type Passage = Readonly<{
   title: string;
@@ -61,7 +61,7 @@ export function toAnalysis(
         shownIds.add(change.hypothesisId);
     return {
       onset: onsetOf(index),
-      heard: heardAt(observations, index),
+      heard: heardInWords(observations, index),
       revisions: snapshot.changes.flatMap((change) => {
         const hypothesis = snapshot.hypotheses.get(change.hypothesisId);
         return hypothesis !== undefined && shownIds.has(hypothesis.id)
@@ -237,24 +237,6 @@ function hypothesesOf(
       },
     ];
   });
-}
-
-/** What begins at the event, such as "C5 and C3 begin." */
-function heardAt(observations: Observations, eventIndex: number): string {
-  const names = (observations.events[eventIndex]?.struckIds ?? []).flatMap(
-    (id) => {
-      const note = observations.notes[id];
-      return note === undefined
-        ? []
-        : [`${nameOf(note.spelling)}${Math.floor(note.midi / 12) - 1}`];
-    },
-  );
-  if (names.length === 0) return "Nothing new begins.";
-  const listed =
-    names.length === 1
-      ? names[0]
-      : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
-  return `${listed} ${names.length === 1 ? "begins" : "begin"}.`;
 }
 
 const LAYERS_RANKED = {

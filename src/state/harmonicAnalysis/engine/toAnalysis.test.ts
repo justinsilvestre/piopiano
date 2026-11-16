@@ -70,7 +70,9 @@ describe("toAnalysis", () => {
   });
 
   it("describes what begins at each event", () => {
-    expect(analysisOf("C5", "E5").events[1]?.heard).toBe("E5 begins.");
+    expect(analysisOf("C5", "E5").events[1]?.heard).toBe(
+      "E in the right hand, a third above the C.",
+    );
   });
 
   it("names the pattern each hypothesis is an instance of", () => {
