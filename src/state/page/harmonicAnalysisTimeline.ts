@@ -111,7 +111,7 @@ function lanesWorkedOut(
     chosenId,
   );
   const shown = shownAt(analysis, eventIndex).filter(isAlongside);
-  const rowCounts = rowCountsOf(analysis);
+  const rowCounts = rowCountsOf(analysis, heardAs);
   return layers.map((layer) => {
     const placed = placedInLane(
       analysis,
