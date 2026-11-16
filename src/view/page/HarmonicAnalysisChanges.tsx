@@ -9,50 +9,83 @@ import * as Rule from "#state/harmonicAnalysis/rule.ts";
 import { kindName, layerName } from "#state/harmonicAnalysis/wording.ts";
 import { analysisOf, type Model } from "#state/page/harmonicAnalysis.ts";
 import {
-  CHANGES_LISTED_AT_FIRST,
   type ChangeGroup,
   type ChangeLine,
-  changeGroups,
-} from "#state/page/harmonicAnalysisDetails.ts";
+  changeList,
+} from "#state/page/harmonicAnalysisChanges.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { TermText } from "#view/page/HarmonicAnalysisTerms.tsx";
 import { LikelihoodMeter } from "#view/ui/LikelihoodMeter.tsx";
 
-/** The revisions the current note made, each with the evidence for it. */
+/**
+ * What the current note changed: first the changes to the most likely way of hearing the passage, each with the evidence for it,
+ * then the changes to the other readings that have some likelihood, and the rest once they are asked for.
+ */
 export function HarmonicAnalysisChanges({ model }: { model: Model }) {
   const dispatch = useAppDispatch();
-  const groups = changeGroups(analysisOf(model), model.eventIndex);
-  const listed = model.showsAllChanges
-    ? groups
-    : groups.slice(0, CHANGES_LISTED_AT_FIRST);
+  const list = changeList(analysisOf(model), model.eventIndex);
+  const others = model.showsAllChanges
+    ? list.others
+    : list.others.slice(0, list.othersListedAtFirst);
+  const unlisted = countOf(list.others) - countOf(others);
   return (
     <section className="analysis-panel analysis-changes">
       <h2>What this note changes</h2>
-      {groups.length === 0 ? (
+      {list.main.length === 0 ? (
         <p className="analysis-empty">
-          Nothing. This note fits how the music is already heard.
+          {list.others.length === 0
+            ? "Nothing. This note fits how the music is already heard."
+            : "Nothing in the most likely way of hearing the passage. This note fits how the music is already heard."}
         </p>
       ) : (
-        <ol className="analysis-change-list">
-          {listed.map((group) => (
-            <ChangeItem
-              key={`${group.line.change.hypothesis.id} ${group.line.change.revision.kind}`}
-              group={group}
-              chosenId={model.chosenId}
-            />
-          ))}
-        </ol>
+        <ChangeItems groups={list.main} chosenId={model.chosenId} />
       )}
-      {listed.length < groups.length && (
+      {others.length > 0 && (
+        <>
+          <h3 className="analysis-changes-others">In other readings</h3>
+          <ChangeItems groups={others} chosenId={model.chosenId} />
+        </>
+      )}
+      {unlisted > 0 && (
         <button
           type="button"
           className="button button-quiet analysis-more-changes"
           onClick={() => dispatch(actions.harmonicAnalysisAllChangesShown())}
         >
-          Show the other {groups.length - listed.length} changes
+          {unlistedText(unlisted, others.length > 0)}
         </button>
       )}
     </section>
+  );
+}
+
+/** How many readings the groups change, counting those that only follow another. */
+function countOf(groups: readonly ChangeGroup[]): number {
+  return groups.reduce((sum, group) => sum + 1 + group.followers.length, 0);
+}
+
+function unlistedText(count: number, followsOthers: boolean): string {
+  const changes = count === 1 ? "change" : "changes";
+  return `Show ${count} ${followsOthers ? "more " : ""}${changes} to less likely readings`;
+}
+
+function ChangeItems({
+  groups,
+  chosenId,
+}: {
+  groups: readonly ChangeGroup[];
+  chosenId: string | undefined;
+}) {
+  return (
+    <ol className="analysis-change-list">
+      {groups.map((group) => (
+        <ChangeItem
+          key={group.line.hypothesis.id}
+          group={group}
+          chosenId={chosenId}
+        />
+      ))}
+    </ol>
   );
 }
 
@@ -63,24 +96,23 @@ function ChangeItem({
   group: ChangeGroup;
   chosenId: string | undefined;
 }) {
-  const { hypothesis, revision } = group.line.change;
+  const { hypothesis, kinds, evidence } = group.line;
+  const onlyEnds = kinds.every((kind) => kind === "Boundary");
   return (
     <li className="analysis-change">
       <ChangeHead line={group.line} chosenId={chosenId} />
-      {revision.kind !== "Boundary" && (
+      {!onlyEnds && (
         <p className="analysis-claim">
           <TermText text={hypothesis.claim} />
         </p>
       )}
-      <EvidenceList evidence={revision.evidence} />
+      <EvidenceList evidence={evidence} />
       {group.followers.length > 0 && (
         <div className="analysis-followers">
           <h3>Following from this</h3>
           <ul>
             {group.followers.map((follower) => (
-              <li
-                key={`${follower.change.hypothesis.id} ${follower.change.revision.kind}`}
-              >
+              <li key={follower.hypothesis.id}>
                 <ChangeHead line={follower} chosenId={chosenId} />
               </li>
             ))}
@@ -91,7 +123,7 @@ function ChangeItem({
   );
 }
 
-/** One revision on a line: its kind, the hypothesis and where it lies, and how likely it was before and after. Choosing it chooses the hypothesis. */
+/** What the note did to one reading, on a line: the kinds of change, the reading and where it lies, and how likely it was before and after. Choosing it chooses the reading. */
 function ChangeHead({
   line,
   chosenId,
@@ -100,7 +132,7 @@ function ChangeHead({
   chosenId: string | undefined;
 }) {
   const dispatch = useAppDispatch();
-  const { hypothesis, revision, before, after } = line.change;
+  const { hypothesis, kinds, before, after } = line;
   return (
     <button
       type="button"
@@ -111,11 +143,14 @@ function ChangeHead({
         dispatch(actions.harmonicAnalysisHypothesisChosen(hypothesis.id))
       }
     >
-      <span
-        className={`analysis-kind analysis-kind-${revision.kind.toLowerCase()}`}
-      >
-        {kindName(revision.kind)}
-      </span>
+      {[...new Set(kinds)].map((kind) => (
+        <span
+          key={kind}
+          className={`analysis-kind analysis-kind-${kind.toLowerCase()}`}
+        >
+          {kindName(kind)}
+        </span>
+      ))}
       <span className="analysis-change-what">
         <span className="analysis-change-layer">
           {layerName(hypothesis.layer)}
