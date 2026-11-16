@@ -123,7 +123,7 @@ describe("bass hypotheses heard by the engine", () => {
     expect(bassLabels(snapshot)).toEqual(["C3"]);
   });
 
-  it("let a bass that has stopped sounding go where its line moves on by step", () => {
+  it("let a bass that has stopped sounding go where the line that then moves on by step begins", () => {
     const run = ["G3", "F3", "E3", "D3"].map((name, index) => ({
       at: 0.5 + index / 8,
       notes: [left(name, 1 / 8)],
@@ -137,7 +137,7 @@ describe("bass hypotheses heard by the engine", () => {
     const g2 = [...snapshot.hypotheses.values()].find(
       (each) => each.kind === "Bass" && each.label === "G2",
     );
-    expect(g2?.end).toBe(2);
+    expect(g2?.end).toBe(1);
   });
 });
 
