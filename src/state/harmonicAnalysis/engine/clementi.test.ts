@@ -20,6 +20,7 @@ import {
   type Hypothesis,
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { rivalIndexOf } from "#state/harmonicAnalysis/engine/rivalIndex.ts";
 import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 
@@ -323,6 +324,38 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
         at(8, 1, "parallel-period:phrase-pair:phrase:0:18>phrase:26:45")
           ?.status,
       ).toBe("Open");
+    });
+  });
+
+  describe("telling which readings cannot hold together", () => {
+    const rivals = rivalIndexOf(
+      snapshots.map((each) => each.hypotheses),
+      new Set(snapshots.flatMap((each) => [...each.hypotheses.keys()])),
+    );
+
+    it("counts the phrase ending in measure 4 among the rivals of the authentic cadence on the downbeat of measure 5", () => {
+      expect(rivals.get("cadence:numeral:chord:26:C:C:Authentic")).toContain(
+        "phrase:0:18",
+      );
+    });
+
+    it("counts no phrase among the rivals of the half cadence that ends the first phrase on the best path", () => {
+      expect(
+        rivals
+          .get(`cadence:numeral:chord:${M4}:G:C:Half`)
+          ?.filter((id) => id === "phrase:0:18" || id === "phrase:26:45"),
+      ).toEqual([]);
+    });
+
+    it("counts neither chord of the cadential six-four in measure 7 among its rivals", () => {
+      const sixFour = `numeral:chord:${eventAt(7, 3)}-${eventAt(7, 4)}:G:G`;
+      expect(
+        rivals
+          .get(`embellishing:${sixFour}:Cadential`)
+          ?.filter((id) =>
+            [sixFour, `numeral:chord:${eventAt(7, 4)}:D:G`].includes(id),
+          ),
+      ).toEqual([]);
     });
   });
 

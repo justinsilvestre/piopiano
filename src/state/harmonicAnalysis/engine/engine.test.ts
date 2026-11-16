@@ -138,10 +138,10 @@ describe("analyse", () => {
       ).toBe("perfect-authentic-cadence");
     });
 
-    it("gives the cadence its chords' share of fit, its place as a phrase's goal not yet known", () => {
+    it("finds that the cadence meets its whole definition once a likely phrase ends with it", () => {
       expect(
         hypothesisAt(phrase, 10, "cadence:numeral:chord:10:G:G:Authentic")?.fit,
-      ).toBeCloseTo(2 / 3);
+      ).toBe(1);
     });
   });
 

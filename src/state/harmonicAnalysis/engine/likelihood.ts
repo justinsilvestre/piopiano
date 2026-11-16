@@ -2,8 +2,10 @@
  * How likely each live hypothesis is next to its rivals, from 0 to 1. The number is a measure for comparing hypotheses, not a probability.
  * A hypothesis of a ranked layer has 1 where its best path is the best path of the layer, and less the further its best path falls behind,
  * down to 0 at the layer's margin. Any other hypothesis is as likely as what it rests on.
+ * A cadence, being the end of a phrase, is also no likelier than the likeliest phrase that ends with it.
  */
 import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
+import { phrasesEndingFinder } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
 import {
   type Dependence,
   dependenceOf,
@@ -24,6 +26,11 @@ export function likelihoodsAmong(
     (each) => each.kind === "Chord",
   );
   const found = new Map<string, number>();
+  const phrasesEnding = phrasesEndingFinder(hypotheses);
+  const likelihoodAsGoal = (hypothesis: Hypothesis): number =>
+    hypothesis.kind === "Cadence" && hypothesis.cadence !== "Evaded"
+      ? Math.max(0, ...phrasesEnding(hypothesis.id).map(likelihoodOf))
+      : 1;
   const likelihoodOf = (hypothesis: Hypothesis): number => {
     if (!isLive(hypothesis)) return 0;
     const known = found.get(hypothesis.id);
@@ -32,14 +39,17 @@ export function likelihoodsAmong(
     found.set(hypothesis.id, 1);
     const likelihood =
       ranked.get(hypothesis.id) ??
-      likelihoodFromGrounds(
-        dependenceOf(hypothesis),
-        supportsAmong(
-          (id) => hypotheses.get(id),
-          () => chords,
-          hypothesis,
+      Math.min(
+        likelihoodFromGrounds(
+          dependenceOf(hypothesis),
+          supportsAmong(
+            (id) => hypotheses.get(id),
+            () => chords,
+            hypothesis,
+          ),
+          likelihoodOf,
         ),
-        likelihoodOf,
+        likelihoodAsGoal(hypothesis),
       );
     found.set(hypothesis.id, likelihood);
     return likelihood;

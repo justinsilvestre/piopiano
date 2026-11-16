@@ -9,7 +9,10 @@
  * Whether a cadence is the goal of a phrase is the phrases' to say (see `cadenceStanding.ts`), and one set aside for want of a phrase stays so here.
  */
 
-import { isWaitingForPhrase } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
+import {
+  isKnownAsGoal,
+  isWaitingForPhrase,
+} from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
 import type {
   CadenceHypothesis,
   ChordHypothesis,
@@ -197,7 +200,7 @@ export function derivedCadences(
       (isLive(each) || isWaitingForPhrase(each)),
   );
   return [
-    ...[...found.values()].map((each) => waitingAsBefore(hypotheses, each)),
+    ...[...found.values()].map((each) => standingAsBefore(hypotheses, each)),
     ...lost.map((each) => ({ ...each, status: "Closed" as const })),
   ];
 }
@@ -205,14 +208,17 @@ export function derivedCadences(
 /** The chord member in the bass of a six-four chord: its fifth. */
 const SIX_FOUR = 2;
 
-/** The cadence as found now, still set aside if it was set aside for want of a phrase. */
-function waitingAsBefore(
+/** The cadence as found now, standing with the phrases as it did before: set aside for want of a phrase, or known to be a phrase's goal. */
+function standingAsBefore(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   cadence: CadenceHypothesis,
 ): CadenceHypothesis {
   const known = hypotheses.get(cadence.id);
-  return known !== undefined && isWaitingForPhrase(known)
-    ? { ...cadence, status: known.status, reasons: known.reasons }
+  if (known === undefined) return cadence;
+  if (isWaitingForPhrase(known))
+    return { ...cadence, status: known.status, reasons: known.reasons };
+  return isLive(known) && isKnownAsGoal(known)
+    ? { ...cadence, fit: known.fit, reasons: known.reasons }
     : cadence;
 }
 
@@ -253,7 +259,7 @@ function chordHypothesisOf(
 const WORDS = {
   Plagal: {
     condition: cadenceConditions.plagalChords,
-    goal: cadenceConditions.phraseGoal,
+    goal: cadenceConditions.endsPhrase,
     label: (key: string) => `Plagal cadence in ${key}`,
     claim: (key: string) =>
       `The phrase closes on the tonic of ${key}, reached from its subdominant.`,
@@ -261,7 +267,7 @@ const WORDS = {
   },
   Deceptive: {
     condition: cadenceConditions.deceptiveChords,
-    goal: cadenceConditions.phraseGoal,
+    goal: cadenceConditions.endsPhrase,
     label: (key: string) => `Deceptive cadence in ${key}`,
     claim: (key: string) =>
       `The dominant of ${key} moves to the submediant where its tonic was expected.`,
@@ -269,7 +275,7 @@ const WORDS = {
   },
   Phrygian: {
     condition: cadenceConditions.phrygianChords,
-    goal: cadenceConditions.phraseGoal,
+    goal: cadenceConditions.endsPhrase,
     label: (key: string) => `Phrygian half cadence in ${key}`,
     claim: (key: string) =>
       `The phrase comes to rest on the dominant of ${key}, reached from iv⁶.`,
@@ -277,7 +283,7 @@ const WORDS = {
   },
   Authentic: {
     condition: cadenceConditions.authenticChords,
-    goal: cadenceConditions.phraseGoal,
+    goal: cadenceConditions.endsPhrase,
     label: (key: string) => `Authentic cadence in ${key}`,
     claim: (key: string) =>
       `The phrase closes on the tonic of ${key}, reached from its dominant.`,
@@ -285,7 +291,7 @@ const WORDS = {
   },
   Half: {
     condition: cadenceConditions.halfChord,
-    goal: cadenceConditions.phraseGoal,
+    goal: cadenceConditions.endsPhrase,
     label: (key: string) => `Half cadence in ${key}`,
     claim: (key: string) =>
       `The phrase comes to rest on the dominant of ${key}.`,
