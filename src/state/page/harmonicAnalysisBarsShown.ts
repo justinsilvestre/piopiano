@@ -15,10 +15,8 @@ import {
 /** A hypothesis with a bar. */
 export type Shown = Readonly<{
   belief: Belief;
-  /** Whether the hypothesis rests on another of its lane, and so lies beneath the hypotheses that stand on their own. */
+  /** Whether the hypothesis rests on another of its lane, and so lies beneath equally likely hypotheses that stand on their own. */
   isDerived: boolean;
-  /** Whether the interpretation followed takes the hypothesis, so that it lies above its rivals. */
-  isTaken: boolean;
 }>;
 
 /**
@@ -69,7 +67,6 @@ export function barsShownAt(
     .map((belief) => ({
       belief,
       isDerived: isDerived(belief),
-      isTaken: isTaken(belief),
     }));
 }
 

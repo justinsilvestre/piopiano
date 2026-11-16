@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Analysis, Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
+import { because, emerged, heard } from "#state/harmonicAnalysis/authoring.ts";
 import type { Belief } from "#state/harmonicAnalysis/belief.ts";
 import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
 import {
@@ -7,6 +8,7 @@ import {
   innerVoice,
   melody,
 } from "#state/harmonicAnalysis/patterns/voice.ts";
+import { barsShownAt } from "#state/page/harmonicAnalysisBarsShown.ts";
 import { placedInLane } from "#state/page/harmonicAnalysisLanePlacement.ts";
 
 const voice = (id: string, pattern: Pattern): Hypothesis => ({
@@ -36,19 +38,21 @@ function analysisOf(...hypotheses: readonly Hypothesis[]): Analysis {
   };
 }
 
-/** The rows of bars for the hypotheses given, each over the stretch given, by id. */
+/** The rows of bars for the hypotheses given, each over the stretch given and as likely as given (or certain), by id. */
 function rowsOf(
   analysis: Analysis,
-  spans: Readonly<Record<string, readonly [start: number, end: number]>>,
+  spans: Readonly<
+    Record<string, readonly [start: number, end: number, likelihood?: number]>
+  >,
 ): Readonly<Record<string, number>> {
   const shown = analysis.hypotheses.flatMap((hypothesis) => {
-    const [start, end] = spans[hypothesis.id] ?? [];
+    const [start, end, likelihood = 1] = spans[hypothesis.id] ?? [];
     if (start === undefined) return [];
     const belief: Belief = {
       hypothesis,
       span: { start, end },
       standing: "Live",
-      likelihood: 1,
+      likelihood,
       shortfall: undefined,
       fit: undefined,
       emergedAt: 0,
@@ -57,7 +61,6 @@ function rowsOf(
       {
         belief,
         isDerived: (hypothesis.dependsOn ?? []).length > 0,
-        isTaken: !hypothesis.id.startsWith("rival"),
       },
     ];
   });
@@ -130,7 +133,7 @@ describe("placedInLane, in the cadences lane", () => {
   });
 });
 
-describe("placedInLane, in a lane with rivals of the way of hearing followed", () => {
+describe("placedInLane, in a lane with rival readings", () => {
   const key = (id: string, dependsOn: readonly string[] = []): Hypothesis => ({
     id,
     layer: "Key",
@@ -139,21 +142,58 @@ describe("placedInLane, in a lane with rivals of the way of hearing followed", (
     dependsOn,
   });
   const passage = analysisOf(
-    key("rivalKey"),
-    key("home"),
-    key("change", ["home"]),
+    key("unlikely"),
+    key("likely"),
+    key("change", ["likely"]),
   );
-  const rows = rowsOf(passage, {
-    rivalKey: [0, 1],
-    home: [0, 1],
-    change: [0, 1],
+
+  it("puts the likeliest reading on top", () => {
+    const rows = rowsOf(passage, {
+      unlikely: [0, 1, 0.2],
+      likely: [0, 1, 0.8],
+    });
+    expect(rows.likely).toBe(0);
   });
 
-  it("puts a reading that rests on another of the way of hearing followed directly beneath it", () => {
-    expect([rows.home, rows.change]).toEqual([0, 1]);
+  it("puts a reading that stands on its own above an equally likely reading resting on it", () => {
+    const rows = rowsOf(passage, {
+      change: [0, 1, 0.5],
+      likely: [0, 1, 0.5],
+    });
+    expect([rows.likely, rows.change]).toEqual([0, 1]);
   });
+});
 
-  it("puts a rival beneath the readings of the way of hearing followed", () => {
-    expect(rows.rivalKey).toBe(2);
+describe("placedInLane, under different interpretations highlighted", () => {
+  const key = (id: string): Hypothesis => ({
+    id,
+    layer: "Key",
+    label: id,
+    claim: "",
+  });
+  const passage: Analysis = {
+    ...analysisOf(key("likely"), key("unlikely")),
+    events: [
+      heard(
+        0,
+        "",
+        emerged("likely", { start: 0, end: 1 }, because("Continuity", 0.8, "")),
+        emerged(
+          "unlikely",
+          { start: 0, end: 1 },
+          because("Continuity", 0.2, ""),
+        ),
+      ),
+    ],
+  };
+  const idsFromTheTop = (memberIds: ReadonlySet<string>) =>
+    [...placedInLane(passage, 0, barsShownAt(passage, 0, memberIds, undefined))]
+      .sort((first, second) => first.row - second.row)
+      .map((bar) => bar.belief.hypothesis.id);
+
+  it("keeps the same order whichever interpretation is highlighted", () => {
+    expect(idsFromTheTop(new Set(["unlikely"]))).toEqual(
+      idsFromTheTop(new Set(["likely"])),
+    );
   });
 });
