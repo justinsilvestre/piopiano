@@ -46,9 +46,11 @@ import {
   type ChordHypothesis,
   type Hypothesis,
   isLive,
+  type Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { keyEvidenceOf } from "#state/harmonicAnalysis/engine/keyEvidence.ts";
 import {
-  isTriadWithoutThird,
+  isIncompleteTriad,
   openedKeys,
   updatedKey,
 } from "#state/harmonicAnalysis/engine/keyHypotheses.ts";
@@ -73,6 +75,10 @@ import {
   type RankedKind,
   rankLayer,
 } from "#state/harmonicAnalysis/engine/ranking.ts";
+import {
+  rankedFinding,
+  rankedFindings,
+} from "#state/harmonicAnalysis/engine/rankingFindings.ts";
 import {
   reconsideredAtCadence,
   reconsideredByNotes,
@@ -113,6 +119,8 @@ export type Memory = Readonly<{
 
 export type Rankings = Readonly<Partial<Record<RankedKind, Ranking>>>;
 
+type KeyShortfallAt = (id: string, event: number) => number;
+
 /** The engine's snapshot after each event of the passage, in order. */
 export function analyse(observations: Observations): readonly Snapshot[] {
   let hypotheses: ReadonlyMap<string, Hypothesis> = new Map();
@@ -128,7 +136,11 @@ export function analyse(observations: Observations): readonly Snapshot[] {
     const revision = revised(heard, hypotheses, keyHeard, memory);
     const { rankings } = revision;
     const ranked = Object.values(rankings);
-    const likelihoods = likelihoodsAmong(revision.hypotheses, ranked);
+    const likelihoods = likelihoodsAmong(
+      revision.hypotheses,
+      ranked,
+      revision.keyShortfallAt,
+    );
     const changes = [
       ...changesBetween(hypotheses, revision.hypotheses, eventIndex),
       ...likelihoodChanges(
@@ -136,6 +148,14 @@ export function analyse(observations: Observations): readonly Snapshot[] {
         ranked,
         likelihoodsBefore,
         likelihoods,
+        (hypothesis, risen) =>
+          rankedFinding(
+            heard,
+            revision.hypotheses,
+            rankings,
+            hypothesis,
+            risen,
+          ),
       ),
     ];
     hypotheses = revision.hypotheses;
@@ -158,6 +178,8 @@ export function revised(
 ): Readonly<{
   hypotheses: ReadonlyMap<string, Hypothesis>;
   rankings: Rankings;
+  /** How far the best path that hears a key at an event falls behind the best path of keys. */
+  keyShortfallAt: KeyShortfallAt;
   memory: Memory;
 }> {
   const found = new Revision(before);
@@ -177,10 +199,31 @@ export function revised(
     log.seeOwn(name);
   };
   let isBassLikelyAt = (_id: string, _event: number) => true;
+  let keyShortfallAt: KeyShortfallAt = () => 0;
   const rank = (kind: RankedKind) => {
-    const ranked = rankLayer(heard, found, before, kind);
+    const ranked = rankLayer(
+      heard,
+      found,
+      before,
+      kind,
+      kind === "Key"
+        ? keyEvidenceOf(
+            heard,
+            found,
+            rankings.Chord?.best ?? [],
+            memory.bestKeyIds,
+            memory.bestPhraseIds,
+          )
+        : undefined,
+    );
     rankings[kind] = ranked.ranking;
-    add(ranked.unlikely);
+    if (kind === "Key") keyShortfallAt = ranked.shortfallAt;
+    add(
+      ranked.unlikely.map((each) => ({
+        ...each,
+        reasons: [...each.reasons, ...toldBy(heard, found, rankings, each)],
+      })),
+    );
     if (kind === "Bass") {
       isBassLikelyAt = ranked.isLikelyAt;
       add(chordsOverUnlikelyBasses(found, isBassLikelyAt));
@@ -214,7 +257,7 @@ export function revised(
   for (const hypothesis of revisedBasses(heard, found))
     found.set(hypothesis.id, hypothesis);
   rank("Bass");
-  const chords = openedChords(heard, found, before, isBassLikelyAt);
+  const chords = openedChords(heard, found, before, isBassLikelyAt, keyHeard);
   for (const judged of chords) {
     found.set(judged.hypothesis.id, judged.hypothesis);
     tolerate(judged.hypothesis.id, judged);
@@ -263,12 +306,11 @@ export function revised(
     // A key outlives the chord that suggested it, so only a chord over the observed bass suggests one, not a chord whose bass is still in doubt.
     ...openedKeys(
       heard,
-      [
-        ...openedChordsKept,
-        ...chordsGivenTheirThird(heard, found, before),
-      ].filter((each) => isOverObservedBass(heard, each)),
+      [...openedChordsKept, ...chordsHeardInFull(found, before)].filter(
+        (each) => isOverObservedBass(heard, each),
+      ),
       found,
-      keyHeard,
+      before,
     ),
   ];
   add(opened);
@@ -306,6 +348,7 @@ export function revised(
   return {
     hypotheses: found,
     rankings,
+    keyShortfallAt,
     memory: {
       unseen: log.unseenAfter(BUILDERS),
       bestKeyIds: keysHeard,
@@ -316,9 +359,8 @@ export function revised(
   };
 }
 
-/** The live triads whose third is heard for the first time at the latest event: from then on they tell their quality, and so can suggest a key. */
-function chordsGivenTheirThird(
-  heard: Heard,
+/** The live triads whose last member is heard at the latest event: from then on they can suggest a key. */
+function chordsHeardInFull(
   hypotheses: Revision,
   before: ReadonlyMap<string, Hypothesis>,
 ): readonly ChordHypothesis[] {
@@ -327,10 +369,21 @@ function chordsGivenTheirThird(
     return (
       isLive(each) &&
       earlier?.kind === "Chord" &&
-      isTriadWithoutThird(heard, earlier) &&
-      !isTriadWithoutThird(heard, each)
+      isIncompleteTriad(earlier) &&
+      !isIncompleteTriad(each)
     );
   });
+}
+
+/** The note or chord of the latest event that told against a hypothesis as it became unlikely, where one did. */
+function toldBy(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  rankings: Rankings,
+  hypothesis: Hypothesis,
+): readonly Reason[] {
+  const told = rankedFinding(heard, hypotheses, rankings, hypothesis, false);
+  return told.condition === rankedFindings.fallen ? [] : [told];
 }
 
 /** The melody and inner-voice hypotheses as the best path of bass hypotheses leaves them, with those it no longer gives closed. */

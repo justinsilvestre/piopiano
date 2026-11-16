@@ -155,6 +155,8 @@ export const keyConditions = {
     "Notes foreign to the old key lead to the cadence, unless the old key is minor and the new one its relative major.",
   leaves:
     "A cadence in another key confirms a change of key, which this key gives way to.",
+  stays:
+    "The key heard until here goes on, and the notes outside it only decorate it.",
 } as const;
 
 /** Whether the second key is the relative major of the first. */

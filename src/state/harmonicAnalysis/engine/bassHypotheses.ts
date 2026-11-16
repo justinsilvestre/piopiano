@@ -58,17 +58,20 @@ export function revisedBasses(
 
 function updatedBass(heard: Heard, hypothesis: BassHypothesis): BassHypothesis {
   const note = noteOf(heard, hypothesis.noteId);
-  if (note === undefined || !isGivenUp(heard, note)) return hypothesis;
+  const end = note === undefined ? undefined : givenUpAt(heard, note);
+  if (end === undefined) return hypothesis;
   return {
     ...hypothesis,
-    end: heard.eventIndex,
+    end: Math.max(end, hypothesis.start + 1),
     status: hypothesis.status === "Open" ? "Ended" : hypothesis.status,
   };
 }
 
-function isGivenUp(heard: Heard, note: ObservedNote): boolean {
+/** The event at which the note stops being the bass, as the latest event shows, if it does. */
+function givenUpAt(heard: Heard, note: ObservedNote): number | undefined {
   const event = eventOf(heard, heard.eventIndex);
-  if (event === undefined || note.eventIndex === heard.eventIndex) return false;
+  if (event === undefined || note.eventIndex === heard.eventIndex)
+    return undefined;
   const isLowerSounding = soundingAt(heard, heard.eventIndex).some(
     (each) => each.midi < note.midi,
   );
@@ -86,20 +89,17 @@ function isGivenUp(heard: Heard, note: ObservedNote): boolean {
   const isMovedOn =
     next?.eventIndex === heard.eventIndex &&
     event.metricWeight >= (eventOf(heard, note.eventIndex)?.metricWeight ?? 0);
-  return (
-    isLowerSounding ||
-    isStruckAgain ||
-    isSilentTooLong ||
-    isMovedOn ||
-    (note.end <= event.onset && isSteppedOnFrom(heard, note))
-  );
+  if (isLowerSounding || isStruckAgain || isSilentTooLong || isMovedOn)
+    return heard.eventIndex;
+  return note.end <= event.onset ? steppedOnFrom(heard, note) : undefined;
 }
 
 /**
- * Whether a note struck at the latest event continues the given note's line by step.
+ * Where the given note's line begins to move by step, if a note struck at the latest event continues the line by step:
+ * the event of the note the step starts from, which belongs to the moving line, or the latest event if that note is the given one.
  * The notes an accompaniment figure plays above its bass arpeggiate the chord (Kostka, p. 115), so a line that steps is the bass itself moving.
  */
-function isSteppedOnFrom(heard: Heard, note: ObservedNote): boolean {
+function steppedOnFrom(heard: Heard, note: ObservedNote): number | undefined {
   const isInLineAfter = (later: ObservedNote): boolean => {
     const before = previousInLine(heard, later);
     return (
@@ -108,14 +108,16 @@ function isSteppedOnFrom(heard: Heard, note: ObservedNote): boolean {
         (before.onset > note.onset && isInLineAfter(before)))
     );
   };
-  return struckAt(heard, heard.eventIndex).some((struck) => {
+  for (const struck of struckAt(heard, heard.eventIndex)) {
     const before = previousInLine(heard, struck);
-    return (
+    if (
       before !== undefined &&
       isStep(before.midi, struck.midi) &&
       isInLineAfter(struck)
-    );
-  });
+    )
+      return before.id === note.id ? heard.eventIndex : before.eventIndex;
+  }
+  return undefined;
 }
 
 function opened(heard: Heard, note: ObservedNote): BassHypothesis {

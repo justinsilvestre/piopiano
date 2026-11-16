@@ -22,10 +22,17 @@ import type { Shape } from "#state/harmonicAnalysis/patterns/progression.ts";
  */
 export type Status = "Open" | "Ended" | "Closed" | "Unlikely";
 
-/** One condition of a pattern's definition, and whether the notes or the hypotheses named meet it. */
+/**
+ * One reason for a hypothesis's latest change: a condition of its pattern's definition, and whether the notes or the hypotheses named meet it,
+ * or a finding, a sentence true of the passage about the hypothesis's rivals, about what it rests on, or about why its span ends.
+ */
 export type Reason = Readonly<{
+  /** The condition as the analysis checks it, or the finding as a full sentence. */
   condition: string;
+  /** For a condition, whether it is met. For a finding, whether it speaks for the hypothesis. */
   isMet: boolean;
+  /** Whether the reason is a finding rather than a condition of the pattern's definition. */
+  isFinding?: boolean;
   /** Whether the condition, not met so far, may still turn out to be met: what would meet it has not been heard, or the analysis cannot tell yet. */
   isPending?: boolean;
   noteIds: readonly number[];
@@ -91,14 +98,16 @@ export type NumeralHypothesis = Base &
   }>;
 
 /**
- * A cadence, heard on the beat on which its goal chord arrives: its span is that beat.
- * `goalEnd` is the event at which the goal chord ends, if it has, which is where the phrase the cadence closes ends.
+ * A cadence, heard for a beat: from where its goal chord arrives, or for a half cadence from where the melody comes to rest over that chord.
+ * `goalStart` is the event at which the goal chord begins, the goal of the phrase the cadence closes,
+ * and `goalEnd` the event at which that chord ends, if it has, which is where the phrase ends.
  */
 export type CadenceHypothesis = Base &
   Readonly<{
     kind: "Cadence";
     cadence: CadenceKind;
     key: Key;
+    goalStart: number;
     goalEnd: number | undefined;
   }>;
 

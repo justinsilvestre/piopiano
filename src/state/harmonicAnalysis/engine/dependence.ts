@@ -66,6 +66,7 @@ export function withoutSupport(
     const reason: Reason = {
       condition: dependenceConditions[status],
       isMet: false,
+      isFinding: true,
       noteIds: [],
     };
     const after = { ...hypothesis, status, reasons: [reason] };

@@ -1,6 +1,6 @@
 /**
  * How the notes of one event bear on a chord hypothesis: it absorbs its members, tolerates notes that can decorate it as embellishing tones,
- * and is contradicted by any other note, which ends its span there.
+ * and is contradicted by any other note, which ends its span there, as do two or more notes outside it struck together with none of its members sounding.
  * A decoration that the next note in its line fails to complete ends the span before the decoration, even after the span has ended.
  */
 
@@ -18,14 +18,36 @@ import {
   type Heard,
   nextInLine,
   noteOf,
+  soundingAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
+import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import {
   chordConditions,
   chordFit,
   pitchClassesOf,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
 import type { Role } from "#state/harmonicAnalysis/patterns/embellishment.ts";
+
+/** Why a chord's span ends, as findings that name the notes that ended it. A chord that ends this way was not misheard: the music moved on. */
+const endings = {
+  other: (name: string) =>
+    `It ends where the ${name} begins, which is neither one of its notes nor a note that can decorate it.`,
+  undecorated: (name: string) =>
+    `It ends before the ${name}, which did not go on as a note that decorates it would.`,
+  leftBehind: (names: readonly string[]) => {
+    const distinct = [...new Set(names)];
+    const listed = distinct.map((name) => `the ${name}`).join(" and ");
+    return distinct.length === 1
+      ? `It ends where ${listed} begins in two voices at once, outside it, with none of its notes sounding.`
+      : `It ends where ${listed} begin together, outside it, with none of its notes sounding.`;
+  },
+} as const;
+
+function nameOfNote(heard: Heard, id: number): string {
+  const note = noteOf(heard, id);
+  return note === undefined ? "note" : nameOf(note.spelling);
+}
 
 export type Judgement = Readonly<{
   hypothesis: ChordHypothesis;
@@ -71,13 +93,32 @@ export function judgeEvent(
     ...failed.map((each) => each.eventIndex),
   );
   const reasons: Reason[] = failed.map((each) => ({
-    condition: chordConditions.decorated,
+    condition: endings.undecorated(nameOfNote(heard, each.noteId)),
     isMet: false,
+    isFinding: true,
     noteIds: [each.noteId],
   }));
   const tolerated: Pending[] = [];
+  const struck = struckAt(heard, eventIndex);
+  // Notes outside a chord decorate it while it sounds or one voice at a time. Where two or more voices move at once
+  // to notes outside it and none of its members sounds with them, nothing of the chord is left to decorate.
+  const isLeftBehind =
+    eventIndex > hypothesis.start &&
+    struck.length > 1 &&
+    !soundingAt(heard, eventIndex).some(isMember);
+  if (end > eventIndex && isLeftBehind) {
+    end = eventIndex;
+    reasons.push({
+      condition: endings.leftBehind(
+        struck.map((note) => nameOf(note.spelling)),
+      ),
+      isMet: false,
+      isFinding: true,
+      noteIds: struck.map((note) => note.id),
+    });
+  }
   if (end > eventIndex)
-    for (const note of struckAt(heard, eventIndex)) {
+    for (const note of struck) {
       if (isMember(note)) {
         memberIds = [...memberIds, note.id];
         continue;
@@ -96,8 +137,9 @@ export function judgeEvent(
       }
       end = eventIndex;
       reasons.push({
-        condition: chordConditions.decorated,
+        condition: endings.other(nameOf(note.spelling)),
         isMet: false,
+        isFinding: true,
         noteIds: [note.id],
       });
       break;

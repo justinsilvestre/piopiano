@@ -143,7 +143,8 @@ function numeralSuccessions(
 }
 
 /**
- * Whether a dominant is followed by a chord that is neither the tonic nor another dominant.
+ * Whether a dominant is followed by a chord in root position that is neither the tonic nor another dominant:
+ * the bass must itself be denied the tonic, as it is where V moves to vi (Kostka, Payne & Almén, p. 147).
  * A triad in second inversion is no dominant arrival: a six-four chord does not stand in for a chord in root position or first inversion
  * (Kostka, Payne & Almén, p. 133).
  */
@@ -157,9 +158,12 @@ function isDeceptive(
     chord?.kind === "Chord" &&
     chord.bassMember === 2 &&
     familyOf(chord.chord) === "Triad";
+  const goal = hypotheses.get(second.chordId);
+  const isGoalInRootPosition = goal?.kind === "Chord" && goal.bassMember === 0;
   return (
     isDominantOfKey(first.numeral) &&
     !isSixFour &&
+    isGoalInRootPosition &&
     !isTonic(second.numeral) &&
     second.harmonicFunction !== "Dominant"
   );

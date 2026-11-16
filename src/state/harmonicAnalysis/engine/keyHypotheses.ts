@@ -1,6 +1,6 @@
 /**
  * Keys. The keys of the written signature open at the start, and a key opens wherever a chord that could be its tonic or dominant begins,
- * once the third of a triad has been heard, unless it is the key the music is already heard in,
+ * once every member of a triad has been heard, unless a likely hypothesis of the key is already open,
  * if the key is closely related to a key being heard, as most keys that music moves to are (Kostka, Payne & Almén, p. 300),
  * or a note heard in the chord lies outside the scales of the keys being heard, since such notes are what tell a listener of a move to any other key (p. 299).
  * A key opening after the start may become a change of key, once a cadence confirms it. A key can open again from a later chord once notes outside its scale have been heard,
@@ -17,7 +17,7 @@ import type {
 import { covers } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
-import { pitchClassesOf } from "#state/harmonicAnalysis/patterns/chord.ts";
+import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import {
   allKeys,
   closelyRelated,
@@ -37,15 +37,10 @@ export function openedKeys(
   heard: Heard,
   chords: readonly ChordHypothesis[],
   hypotheses: ReadonlyMap<string, Hypothesis>,
-  keyHeard?: string,
+  before: ReadonlyMap<string, Hypothesis> = hypotheses,
 ): readonly KeyHypothesis[] {
-  const current = hypotheses.get(keyHeard ?? "");
-  const currentId =
-    current?.kind === "Key" && current.status === "Open"
-      ? keyId(current.key)
-      : undefined;
-  // A key already heard from no later and with every note since in its scale says all that the same key from here would,
-  // whether it is likely now or waits to be weighed again.
+  // A key already heard from no later says all that the same key from here would, where it was likely before these notes,
+  // or where every note since is in its scale and it only waits to be weighed again.
   const openKeys = ofKinds(hypotheses, ["Key"]).flatMap((each) =>
     each.kind === "Key" &&
     each.end === undefined &&
@@ -58,7 +53,9 @@ export function openedKeys(
       (each) =>
         keyId(each.key) === keyId(key) &&
         each.start <= start &&
-        (each.start === start || fitOf(heard, each.key, each.start) === 1),
+        (each.start === start ||
+          before.get(each.id)?.status === "Open" ||
+          fitOf(heard, each.key, each.start) === 1),
     );
   const found = new Map<string, KeyHypothesis>();
   const signature = heard.events[0]?.keySignature;
@@ -73,12 +70,11 @@ export function openedKeys(
     around.flatMap((key) => [key, ...closelyRelated(key)].map(keyId)),
   );
   for (const chord of chords) {
-    // A triad whose third has not sounded takes its quality from the keys being heard, so it suggests no key of its own.
-    if (isTriadWithoutThird(heard, chord)) continue;
+    // A triad not yet heard in full suggests no key of its own: a member it lacks is taken from the keys being heard.
+    if (isIncompleteTriad(chord)) continue;
     const isForeign = !around.some((key) => isHeardWithin(heard, chord, key));
     for (const key of allKeys()) {
       if (isHeld(key, chord.start) || found.has(keyId(key))) continue;
-      if (keyId(key) === currentId) continue;
       if (!isTonicOrDominant(chord.chord, key)) continue;
       if (!near.has(keyId(key)) && !isForeign) continue;
       found.set(
@@ -107,18 +103,28 @@ function isHeardWithin(
   });
 }
 
-/** Whether the chord is a major or minor triad none of whose notes heard so far is its third. */
-export function isTriadWithoutThird(
+/** Whether the chord is a major or minor triad with a member not yet heard. */
+export function isIncompleteTriad(chord: ChordHypothesis): boolean {
+  return ["Major", "Minor"].includes(chord.chord.quality) && chord.fit < 1;
+}
+
+/**
+ * The key heard on from the given event, as the rival of a change of key there: the same key, with the notes outside it only decorating it.
+ * Passing to it from the key before is no change of key (see `keyStage`).
+ */
+export function continuedKey(
   heard: Heard,
-  chord: ChordHypothesis,
-): boolean {
-  const third = pitchClassesOf(chord.chord)[1];
-  return (
-    ["Major", "Minor"].includes(chord.chord.quality) &&
-    !chord.memberIds.some(
-      (id) => heard.observations.notes[id]?.pitchClass === third,
-    )
-  );
+  key: KeyHypothesis,
+  start: number,
+): KeyHypothesis {
+  return {
+    ...opened(heard, key.key, start, {
+      condition: keyConditions.stays,
+      isMet: true,
+      noteIds: [],
+    }),
+    claim: `The music stays in ${keyName(key.key)}: the notes outside it only decorate it.`,
+  };
 }
 
 /**
@@ -146,21 +152,33 @@ export function updatedKey(
 ): KeyHypothesis {
   const fit = fitOf(heard, hypothesis.key, hypothesis.start, hypothesis.end);
   if (fit === hypothesis.fit) return hypothesis;
-  const struck = struckAt(heard, heard.eventIndex);
   const isMet = fit > hypothesis.fit;
+  const telling = struckAt(heard, heard.eventIndex).filter(
+    (note) => isInScale(hypothesis.key, note.pitchClass) === isMet,
+  );
+  const names = [...new Set(telling.map((note) => nameOf(note.spelling)))];
+  const listed = names
+    .map((name, index) => `${index === 0 ? "The" : "the"} ${name}`)
+    .join(" and ");
+  const verb = isMet
+    ? names.length === 1
+      ? "belongs to"
+      : "belong to"
+    : names.length === 1
+      ? "lies outside"
+      : "lie outside";
   return {
     ...hypothesis,
     fit,
     reasons: [
-      {
-        condition: keyConditions.scale,
-        isMet,
-        noteIds: struck
-          .filter(
-            (note) => isInScale(hypothesis.key, note.pitchClass) === isMet,
-          )
-          .map((note) => note.id),
-      },
+      names.length === 0
+        ? { condition: keyConditions.scale, isMet, noteIds: [] }
+        : {
+            condition: `${listed} ${verb} its scale.`,
+            isMet,
+            isFinding: true,
+            noteIds: telling.map((note) => note.id),
+          },
     ],
   };
 }
@@ -198,7 +216,13 @@ function opened(
   };
 }
 
-function fitOf(heard: Heard, key: Key, start: number, end?: number): number {
+/** The key's fit over a span: the share of the pitch classes heard from the start, up to the end if it has one, that belong to its scale. */
+export function fitOf(
+  heard: Heard,
+  key: Key,
+  start: number,
+  end?: number,
+): number {
   return keyFit(
     key,
     heard.notes.filter(
