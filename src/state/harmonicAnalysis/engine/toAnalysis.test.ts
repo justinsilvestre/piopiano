@@ -180,6 +180,10 @@ describe("toAnalysis, where the bass stays on a note", () => {
     ]);
   });
 
+  it("gives the bass the note alone as a label for a narrow bar", () => {
+    expect(onC?.shortLabel).toBe("C");
+  });
+
   it("names the bass in its sentence as its bar does, without the octave", () => {
     expect(onC?.claim).toBe(
       "C is the bass note from here until another note takes over.",

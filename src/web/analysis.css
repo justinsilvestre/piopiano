@@ -1015,3 +1015,43 @@ button.analysis-lane-name:hover {
   flex: none;
   font-size: 0.9rem;
 }
+
+/* Fitting the score and the rows in their box: the blank margin above and below the score is cut away. */
+
+.analysis-score {
+  /* A flow root keeps the score's negative margins inside the box, where they cut the score, instead of moving the box. */
+  display: flow-root;
+  overflow: clip;
+}
+
+.analysis-score score-sheet[single-line] {
+  min-height: 0;
+  margin-block: calc(-1 * var(--score-trim, 0px));
+}
+
+/* A narrow bar whose row is free to its right lets its label run on into that room. */
+
+.analysis-bar.spills {
+  overflow: visible;
+}
+
+.analysis-bar.spills .analysis-bar-label {
+  position: static;
+  flex: none;
+  max-width: calc(var(--room) - 6px);
+}
+
+/*
+ * A cadence falls on one beat, which is too narrow for its name, so its bar is as wide as the name
+ * and ends where the beat does, lying back over the music that leads to the cadence.
+ */
+
+.analysis-lane-cadence .analysis-bar {
+  min-width: max-content;
+  transform: translateX(min(0px, calc(var(--bar-width) - 100%)));
+}
+
+.analysis-lane-cadence .analysis-bar .analysis-bar-label {
+  position: static;
+  max-width: none;
+}

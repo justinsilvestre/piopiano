@@ -53,12 +53,76 @@ export function placedInLane(
     )
     .map((each) => each.belief);
   const spans = ranked.map((belief) => spanUntil(belief.span, until));
-  const rows = rowsOf(onsetsOf(analysis), spans);
+  const rows = ranked.some((belief) => voiceOf(belief.hypothesis))
+    ? voiceRowsOf(analysis, ranked, spans)
+    : rowsOf(
+        onsetsOf(analysis),
+        ranked.map((belief, index) =>
+          withRoomForName(analysis, belief, spans[index] ?? NO_SPAN),
+        ),
+      );
   return ranked.map((belief, index) => ({
     belief,
-    ...(spans[index] ?? { start: 0, end: 0 }),
+    ...(spans[index] ?? NO_SPAN),
     row: rows[index] ?? 0,
   }));
+}
+
+type DefiniteSpan = Readonly<{ start: number; end: number }>;
+
+const NO_SPAN: DefiniteSpan = { start: 0, end: 0 };
+
+/** How much of the passage before a cadence its row keeps free for the cadence's name, in measures. */
+const MEASURES_FOR_A_CADENCE_NAME = 2;
+
+/**
+ * The stretch of its row that a bar keeps to itself. A cadence falls on one beat, too narrow for its name,
+ * so its bar lies back over the music before it, and no other cadence shares that part of the row.
+ */
+function withRoomForName(
+  analysis: Analysis,
+  belief: Belief,
+  span: DefiniteSpan,
+): DefiniteSpan {
+  if (belief.hypothesis.layer !== "Cadence") return span;
+  const room = MEASURES_FOR_A_CADENCE_NAME * analysis.measureLength;
+  return { start: span.start - room, end: span.end };
+}
+
+/**
+ * The rows of the voices lane's bars, given from the melody down. Each voice has a row of its own that it keeps from note to note:
+ * the melody the first, an inner voice the second, and the bass the next, which is the second in a passage with no inner voice.
+ * Rival readings of a voice lie beneath it and push the voices below them down.
+ */
+function voiceRowsOf(
+  analysis: Analysis,
+  beliefs: readonly Belief[],
+  spans: readonly DefiniteSpan[],
+): readonly number[] {
+  const hasInnerVoice = analysis.hypotheses.some(
+    (hypothesis) => voiceOf(hypothesis) === "Inner",
+  );
+  const homeRows = [0, 1, hasInnerVoice ? 2 : 1];
+  const rows: number[] = [];
+  let firstFree = 0;
+  homeRows.forEach((homeRow, order) => {
+    const indexes = beliefs.flatMap((belief, index) =>
+      voiceOrderOf(belief) === order ? [index] : [],
+    );
+    const within = rowsOf(
+      onsetsOf(analysis),
+      indexes.map((index) => spans[index] ?? NO_SPAN),
+    );
+    const top = Math.max(homeRow, firstFree);
+    indexes.forEach((index, place) => {
+      rows[index] = top + (within[place] ?? 0);
+    });
+    firstFree = Math.max(
+      firstFree,
+      ...indexes.map((index) => (rows[index] ?? 0) + 1),
+    );
+  });
+  return rows;
 }
 
 /**

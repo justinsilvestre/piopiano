@@ -174,6 +174,7 @@ function hypothesesOf(
         id,
         layer: layerOf(hypothesis),
         label: labelOf(observations, hypothesis),
+        ...shortLabelOf(observations, hypothesis),
         claim: claimOf(observations, hypothesis),
         pattern: hypothesis.pattern,
         ...(dependsOn.length > 0 ? { dependsOn } : {}),
@@ -206,6 +207,15 @@ function labelOf(
 ): string {
   const note = bassNoteNameOf(observations, hypothesis);
   return note === undefined ? hypothesis.label : `Bass: ${note}`;
+}
+
+/** The note alone as the short label of a reading of the bass, for a bar no wider than a note. */
+function shortLabelOf(
+  observations: Observations,
+  hypothesis: EngineHypothesis,
+): Pick<Hypothesis, "shortLabel"> {
+  const note = bassNoteNameOf(observations, hypothesis);
+  return note === undefined ? {} : { shortLabel: note };
 }
 
 /** The hypothesis as a sentence. A reading of the bass names its note as its bar does, without the octave, since it may take in several octaves. */

@@ -27,6 +27,7 @@ import {
   type Bar,
   blocksOf,
   type Lane,
+  labelFor,
   lanes,
   leftOf,
   ROWS_PER_BLOCK,
@@ -54,6 +55,11 @@ const GAP = 3;
 /** The height of each row of bars, and the room left above and below a lane's rows, in pixels. */
 const ROW_HEIGHT = 19;
 const LANE_PADDING = 2;
+/**
+ * How much of the blank margin above and below the score is cut away, in pixels for each percent of zoom.
+ * The score is drawn with a margin of half a pixel per percent of zoom on each side, beyond the highest and lowest note.
+ */
+const SCORE_TRIM_PER_ZOOM = 0.3;
 /** A bar narrower than this has no room for the mark of what changed beside its label. */
 const NARROW_BELOW = 64;
 
@@ -66,6 +72,7 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
   const { placement, eventIndex } = model;
   const analysis = analysisOf(model);
   const { source, heardAs } = model;
+  const zoom = model.passageZoom ?? USUAL_ZOOM;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the voices depend only on these parts of the model.
   const noteFills = useMemo(
     () =>
@@ -88,7 +95,14 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
       data-score-scroller
     >
       <div className="analysis-sheet" style={{ width: placement?.width }}>
-        <div className="analysis-score">
+        <div
+          className="analysis-score"
+          style={
+            {
+              "--score-trim": `${Math.round(zoom * SCORE_TRIM_PER_ZOOM)}px`,
+            } as CSSProperties
+          }
+        >
           <ScoreSheet
             properties={{
               xml: analysis.musicXml,
@@ -97,7 +111,7 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
             }}
             attributes={{
               "single-line": "",
-              zoom: String(model.passageZoom ?? USUAL_ZOOM),
+              zoom: String(zoom),
               "cursor-index": String(eventIndex),
             }}
             events={{
@@ -264,6 +278,7 @@ function LaneRow({
               isOngoing={bar.belief.span.end === undefined}
               start={bar.start}
               end={bar.end}
+              roomEnd={bar.roomEnd}
               row={bar.row % ROWS_PER_BLOCK}
               leads={bar.leads}
               change={bar.change}
@@ -325,6 +340,7 @@ const BarButton = memo(function BarButton({
   isOngoing,
   start,
   end,
+  roomEnd,
   row,
   leads,
   change,
@@ -339,6 +355,7 @@ const BarButton = memo(function BarButton({
   isOngoing: boolean;
   start: number;
   end: number;
+  roomEnd: number;
   row: number;
   leads: boolean;
   change: Bar["change"];
@@ -348,6 +365,10 @@ const BarButton = memo(function BarButton({
   const left = leftOf(analysis, placement, start) - LEAD_IN;
   const right = leftOf(analysis, placement, end) - LEAD_IN - GAP;
   const width = Math.max(right - left, 14);
+  const room = Math.max(
+    width,
+    leftOf(analysis, placement, roomEnd) - LEAD_IN - GAP - left,
+  );
   const voice = voiceOf(hypothesis);
   return (
     <button
@@ -358,6 +379,7 @@ const BarButton = memo(function BarButton({
         standing !== "Live" && "set-aside",
         isOngoing && "ongoing",
         width < NARROW_BELOW && "narrow",
+        width < NARROW_BELOW && room > width && "spills",
         change && `changed changed-${change.toLowerCase()}`,
         `emphasis-${emphasis.toLowerCase()}`,
         voice && `voice voice-${voice.toLowerCase()}`,
@@ -368,6 +390,8 @@ const BarButton = memo(function BarButton({
           width,
           top: row * ROW_HEIGHT,
           "--likelihood": likelihood,
+          "--bar-width": `${width}px`,
+          "--room": `${room}px`,
         } as CSSProperties
       }
       title={hypothesis.claim}
@@ -377,7 +401,7 @@ const BarButton = memo(function BarButton({
         dispatch(actions.harmonicAnalysisHypothesisChosen(hypothesis.id))
       }
     >
-      <span className="analysis-bar-label">{hypothesis.label}</span>
+      <span className="analysis-bar-label">{labelFor(hypothesis, room)}</span>
     </button>
   );
 });
