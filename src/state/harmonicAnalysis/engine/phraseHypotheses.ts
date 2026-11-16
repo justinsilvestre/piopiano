@@ -148,7 +148,7 @@ function hasMeasureTurnedAfterCadence(
   const before = heard.events[heard.eventIndex - 1];
   if (latest === undefined) return false;
   return ofKinds(hypotheses, ["Cadence"]).some((each) =>
-    [each.start, each.kind === "Cadence" ? each.goalEnd : undefined].some(
+    (each.kind === "Cadence" ? [each.goalStart, each.goalEnd] : []).some(
       (index) => {
         const event = index === undefined ? undefined : heard.events[index];
         if (event === undefined) return false;
@@ -177,7 +177,7 @@ function groupedByGoal(
 ): ReadonlyMap<number, readonly CadenceHypothesis[]> {
   const groups = new Map<number, CadenceHypothesis[]>();
   for (const each of cadences)
-    groups.set(each.start, [...(groups.get(each.start) ?? []), each]);
+    groups.set(each.goalStart, [...(groups.get(each.goalStart) ?? []), each]);
   return groups;
 }
 
@@ -187,7 +187,7 @@ function phraseOf(
   cadences: readonly CadenceHypothesis[],
   all: readonly CadenceHypothesis[],
 ): PhraseHypothesis {
-  const goalStart = (cadences[0] as CadenceHypothesis).start;
+  const { goalStart } = cadences[0] as CadenceHypothesis;
   const isOpen = cadences.some((each) => each.goalEnd === undefined);
   const end = isOpen
     ? undefined
@@ -199,10 +199,10 @@ function phraseOf(
         .filter(
           (each) =>
             isLive(each) &&
-            each.start > start &&
+            each.goalStart > start &&
             each.goalEnd !== undefined &&
             each.goalEnd < goalStart &&
-            typicalityCost(heard, start, each.start) <= own,
+            typicalityCost(heard, start, each.goalStart) <= own,
         )
         .flatMap((each) => each.goalEnd ?? []),
     ),
@@ -268,6 +268,7 @@ function phraseOf(
 /**
  * The phrase under way from the event: begun there, with no cadence yet. Once the music goes on past the goal of a cadence that would close
  * a phrase of typical length from where it began, the phrase is better heard as closed there, and more so if the music then begins again as the phrase did.
+ * A conclusive cadence, authentic or plagal (Kostka, Payne & Almén, p. 149), closes it as its tonic arrives; a progressive one only once its goal chord has ended.
  */
 function phraseUnderWay(
   heard: Heard,
@@ -277,10 +278,10 @@ function phraseUnderWay(
   const passed = cadences.filter(
     (each) =>
       isLive(each) &&
-      each.start > start &&
-      each.goalEnd !== undefined &&
-      isLongEnoughForPhrase(heard, start, each.start) &&
-      typicalityCost(heard, start, each.start) === 0,
+      each.goalStart > start &&
+      (each.goalEnd !== undefined || isConclusive(each)) &&
+      isLongEnoughForPhrase(heard, start, each.goalStart) &&
+      typicalityCost(heard, start, each.goalStart) === 0,
   );
   const isReturned = passed.some(
     (each) =>
@@ -346,6 +347,10 @@ function isFollowedByNothing(
       !hypotheses.has(underWayId(best.end))
     );
   });
+}
+
+function isConclusive(cadence: CadenceHypothesis): boolean {
+  return cadence.cadence === "Authentic" || cadence.cadence === "Plagal";
 }
 
 function underWayId(start: number): string {

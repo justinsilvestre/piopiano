@@ -7,6 +7,9 @@
  * Nor does one open on a six-four chord,
  * which does not stand in for a chord in root position or first inversion (p. 133): a cadential six-four belongs to the dominant it delays (p. 135).
  * Each is heard on the beat on which its goal chord arrives, and closes when the numerals it rests on no longer allow it.
+ * A half cadence is where a phrase comes to rest on V (Kostka, p. 147; Burstein & Straus, p. 167, calls it a resting point),
+ * so it opens only once the melody has come to rest over the V: on a note at least a beat long and no shorter than the one before.
+ * It is heard from that note.
  * Whether a cadence is the goal of a phrase is the phrases' to say (see `cadenceStanding.ts`), and one set aside for want of a phrase stays so here.
  */
 
@@ -34,6 +37,7 @@ import {
 import {
   type Heard,
   soundingAt,
+  topAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
 import {
@@ -102,7 +106,12 @@ export function derivedCadences(
     approaches: readonly NumeralHypothesis[],
   ) => {
     if (approaches.length === 0) return;
-    const cadence = cadenceOf(heard, goal, kind, [
+    const isRestNeeded = kind === "Half" || kind === "Phrygian";
+    const start = isRestNeeded
+      ? restStartWithin(heard, goal.start, goal.end)
+      : goal.start;
+    if (start === undefined) return;
+    const cadence = cadenceOf(heard, goal, kind, start, [
       ...approaches.map((each) => each.id),
       goal.id,
     ]);
@@ -180,7 +189,7 @@ export function derivedCadences(
       approaches.some((each) => kindOf(each) === kind),
     );
     kinds.forEach((kind, index) => {
-      const authentic = cadenceOf(heard, goal, "Authentic", [
+      const authentic = cadenceOf(heard, goal, "Authentic", goal.start, [
         ...approaches
           .filter((each) => kindOf(each) === kind)
           .map((each) => each.id),
@@ -328,13 +337,43 @@ function arrivalEnd(
   return goalEnd === undefined ? after : Math.min(after, goalEnd);
 }
 
+/**
+ * The event at which the melody comes to rest within the span: where the top voice strikes a note that lasts at least a beat
+ * before its next note, and no less than the note before it did. Undefined while no such note has been heard to last that long.
+ */
+function restStartWithin(
+  heard: Heard,
+  from: number,
+  to: number | undefined,
+): number | undefined {
+  const struck = heard.events.flatMap((event) => {
+    const top = topAt(heard, event.index);
+    return top !== undefined && top.eventIndex === event.index ? [top] : [];
+  });
+  const limit =
+    to === undefined ? heard.time : (heard.events[to]?.onset ?? heard.time);
+  return struck.find((note, index) => {
+    if (note.eventIndex < from || note.onset >= limit) return false;
+    const beat = beatLengthOf(
+      heard.events[note.eventIndex]?.timeSignature ?? { beats: 4, beatType: 4 },
+    );
+    const before = struck[index - 1];
+    const lasted = Math.min(struck[index + 1]?.onset ?? heard.time, limit);
+    return (
+      lasted - note.onset >= beat &&
+      (before === undefined || lasted - note.onset >= note.onset - before.onset)
+    );
+  })?.eventIndex;
+}
+
 function cadenceOf(
   heard: Heard,
   goal: NumeralHypothesis,
   cadence: CadenceKind,
+  start: number,
   restsOn: readonly string[],
 ): CadenceHypothesis {
-  const end = arrivalEnd(heard, goal.start, goal.end);
+  const end = arrivalEnd(heard, start, goal.end);
   const key = keyName(goal.key);
   const words = WORDS[cadence];
   const reasons: readonly Reason[] = [
@@ -348,7 +387,7 @@ function cadenceOf(
     label: words.label(key),
     claim: words.claim(key),
     pattern: words.pattern,
-    start: goal.start,
+    start,
     end,
     status: !isLive(goal) ? goal.status : end === undefined ? "Open" : "Ended",
     fit: cadenceFit(cadence),
@@ -356,6 +395,7 @@ function cadenceOf(
     reasons,
     cadence,
     key: goal.key,
+    goalStart: goal.start,
     goalEnd: goal.end,
   };
 }

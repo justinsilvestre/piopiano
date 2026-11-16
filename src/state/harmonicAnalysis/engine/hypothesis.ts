@@ -91,14 +91,16 @@ export type NumeralHypothesis = Base &
   }>;
 
 /**
- * A cadence, heard on the beat on which its goal chord arrives: its span is that beat.
- * `goalEnd` is the event at which the goal chord ends, if it has, which is where the phrase the cadence closes ends.
+ * A cadence, heard for a beat: from where its goal chord arrives, or for a half cadence from where the melody comes to rest over that chord.
+ * `goalStart` is the event at which the goal chord begins, the goal of the phrase the cadence closes,
+ * and `goalEnd` the event at which that chord ends, if it has, which is where the phrase ends.
  */
 export type CadenceHypothesis = Base &
   Readonly<{
     kind: "Cadence";
     cadence: CadenceKind;
     key: Key;
+    goalStart: number;
     goalEnd: number | undefined;
   }>;
 

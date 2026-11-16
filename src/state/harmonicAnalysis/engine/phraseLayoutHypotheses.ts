@@ -106,8 +106,7 @@ function reachOf(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   phrase: PhraseHypothesis,
 ): Range {
-  const goal = hypotheses.get(phrase.cadenceIds[0] ?? "");
-  const arrival = goal === undefined ? undefined : heard.events[goal.start];
+  const arrival = heard.events[phrase.goal];
   const overlapEnd =
     arrival === undefined
       ? undefined
@@ -283,8 +282,7 @@ function overlapOf(
   phrase: PhraseHypothesis,
 ): readonly PhraseHypothesis[] {
   const first = heard.events[phrase.start];
-  const goal = hypotheses.get(phrase.cadenceIds[0] ?? "");
-  const arrival = goal === undefined ? undefined : heard.events[goal.start];
+  const arrival = heard.events[phrase.goal];
   if (phrase.end === undefined || first === undefined || arrival === undefined)
     return [];
   const length = first.measureLength;
