@@ -15,7 +15,7 @@ import {
 } from "#state/harmonicAnalysis/patterns/chord.ts";
 
 export const absorbedCondition =
-  "It has a note that a chord heard in full over the same music lacks.";
+  "Every note it was heard from belongs to a chord heard in full over the same music.";
 
 /** The live chords that a chord heard in full absorbs, closed. */
 export function absorbedChords(
@@ -31,7 +31,14 @@ export function absorbedChords(
     .map((each) => ({
       ...each,
       status: "Closed",
-      reasons: [{ condition: absorbedCondition, isMet: false, noteIds: [] }],
+      reasons: [
+        {
+          condition: absorbedCondition,
+          isMet: false,
+          isFinding: true,
+          noteIds: [],
+        },
+      ],
     }));
 }
 

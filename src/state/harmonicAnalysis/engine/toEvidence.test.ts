@@ -16,6 +16,11 @@ const reason = (condition: string, isMet: boolean): Reason => ({
   noteIds: [],
 });
 
+const finding = (sentence: string, isMet: boolean): Reason => ({
+  ...reason(sentence, isMet),
+  isFinding: true,
+});
+
 const change = (kind: ChangeKind, ...reasons: readonly Reason[]): Change => ({
   hypothesisId: "numeral",
   kind,
@@ -52,36 +57,48 @@ describe("evidenceOf", () => {
       const ended = change("Bounded", reason("Its notes decorate it.", false));
       expect(evidenceOf(ended, [])).toHaveLength(1);
     });
+
+    it("leaves it out of a closing when the notes meet it", () => {
+      const closed = change("Closed", reason("Its members sound.", true));
+      expect(evidenceOf(closed, [])).toEqual([]);
+    });
   });
 
   describe("for a hypothesis that gained or lost against its rivals", () => {
     it("states what was found when it gained", () => {
       const risen = change(
         "Strengthened",
-        reason(likelihoodConditions.ranked, true),
+        finding(likelihoodConditions.ranked, true),
       );
       expect(evidenceOf(risen, [])).toEqual([
         { kind: "Finding", finding: likelihoodConditions.ranked },
       ]);
     });
 
-    it("states that its rivals gained when it lost", () => {
+    it("states the finding the engine gives when it lost, such as the note that told against it", () => {
       const fallen = change(
         "Weakened",
-        reason(likelihoodConditions.ranked, false),
+        finding("The F♯ lies outside its scale.", false),
       );
       expect(evidenceOf(fallen, [])).toEqual([
-        {
-          kind: "Finding",
-          finding: "The music just heard suits its rivals better.",
-        },
+        { kind: "Finding", finding: "The F♯ lies outside its scale." },
+      ]);
+    });
+
+    it("states why a span ended, even though the finding speaks of nothing the notes fail", () => {
+      const ended = change(
+        "Bounded",
+        finding("It ends where the C begins.", false),
+      );
+      expect(evidenceOf(ended, [])).toEqual([
+        { kind: "Finding", finding: "It ends where the C begins." },
       ]);
     });
 
     it("states why its rivals outrank it", () => {
       const outranked = change(
         "Outranked",
-        reason(unlikelyConditions.Key, false),
+        finding(unlikelyConditions.Key, false),
       );
       expect(evidenceOf(outranked, [])).toEqual([
         { kind: "Finding", finding: unlikelyConditions.Key },
@@ -92,7 +109,7 @@ describe("evidenceOf", () => {
   describe("for a hypothesis that follows what it rests on", () => {
     it("names the hypothesis the engine says it followed", () => {
       const followed = change("Weakened", {
-        ...reason(likelihoodConditions.resting, false),
+        ...finding(likelihoodConditions.restingFallen, false),
         via: "key",
       });
       expect(evidenceOf(followed, [])).toEqual([
@@ -107,7 +124,7 @@ describe("evidenceOf", () => {
     it("names the hypothesis that became unlikely under it", () => {
       const fallen = change(
         "Outranked",
-        reason(dependenceConditions.Unlikely, false),
+        finding(dependenceConditions.Unlikely, false),
       );
       expect(evidenceOf(fallen, [unlikelyKey])[0]).toMatchObject({
         via: "key",
@@ -117,7 +134,7 @@ describe("evidenceOf", () => {
     it("names no hypothesis when none under it changed", () => {
       const fallen = change(
         "Outranked",
-        reason(dependenceConditions.Unlikely, false),
+        finding(dependenceConditions.Unlikely, false),
       );
       expect(evidenceOf(fallen, [])).toEqual([
         { kind: "Finding", finding: dependenceConditions.Unlikely },

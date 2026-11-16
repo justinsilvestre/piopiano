@@ -108,6 +108,7 @@ export function rankLayer(
   const reason: Reason = {
     condition: unlikelyConditions[kind],
     isMet: false,
+    isFinding: true,
     noteIds: [],
   };
   const best = bestPath(tables);
@@ -241,6 +242,7 @@ export function chordsOverUnlikelyBasses(
   const reason: Reason = {
     condition: unlikelyBassCondition,
     isMet: false,
+    isFinding: true,
     noteIds: [],
   };
   return [...hypotheses.values()].flatMap((each) => {

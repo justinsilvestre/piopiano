@@ -17,6 +17,7 @@ import type {
 import { covers } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
+import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import {
   allKeys,
   closelyRelated,
@@ -151,21 +152,33 @@ export function updatedKey(
 ): KeyHypothesis {
   const fit = fitOf(heard, hypothesis.key, hypothesis.start, hypothesis.end);
   if (fit === hypothesis.fit) return hypothesis;
-  const struck = struckAt(heard, heard.eventIndex);
   const isMet = fit > hypothesis.fit;
+  const telling = struckAt(heard, heard.eventIndex).filter(
+    (note) => isInScale(hypothesis.key, note.pitchClass) === isMet,
+  );
+  const names = [...new Set(telling.map((note) => nameOf(note.spelling)))];
+  const listed = names
+    .map((name, index) => `${index === 0 ? "The" : "the"} ${name}`)
+    .join(" and ");
+  const verb = isMet
+    ? names.length === 1
+      ? "belongs to"
+      : "belong to"
+    : names.length === 1
+      ? "lies outside"
+      : "lie outside";
   return {
     ...hypothesis,
     fit,
     reasons: [
-      {
-        condition: keyConditions.scale,
-        isMet,
-        noteIds: struck
-          .filter(
-            (note) => isInScale(hypothesis.key, note.pitchClass) === isMet,
-          )
-          .map((note) => note.id),
-      },
+      names.length === 0
+        ? { condition: keyConditions.scale, isMet, noteIds: [] }
+        : {
+            condition: `${listed} ${verb} its scale.`,
+            isMet,
+            isFinding: true,
+            noteIds: telling.map((note) => note.id),
+          },
     ],
   };
 }
@@ -203,7 +216,13 @@ function opened(
   };
 }
 
-function fitOf(heard: Heard, key: Key, start: number, end?: number): number {
+/** The key's fit over a span: the share of the pitch classes heard from the start, up to the end if it has one, that belong to its scale. */
+export function fitOf(
+  heard: Heard,
+  key: Key,
+  start: number,
+  end?: number,
+): number {
   return keyFit(
     key,
     heard.notes.filter(

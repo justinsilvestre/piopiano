@@ -5,6 +5,7 @@ import type {
   Status,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { noLongerGiven } from "#state/harmonicAnalysis/engine/rebuilding.ts";
 
 /** The hypotheses found now, with every earlier one of the same sort that is no longer found, closed. */
 export function withLost<Derived extends Hypothesis>(
@@ -14,7 +15,7 @@ export function withLost<Derived extends Hypothesis>(
 ): readonly Derived[] {
   const lost = [...hypotheses.values()].flatMap((each) =>
     isOfSort(each) && !found.has(each.id) && isLive(each)
-      ? [{ ...each, status: "Closed" as const }]
+      ? [{ ...each, status: "Closed" as const, reasons: [noLongerGiven] }]
       : [],
   );
   return [...found.values(), ...lost];

@@ -16,7 +16,10 @@ import type {
   NumeralHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { continuedKey } from "#state/harmonicAnalysis/engine/keyHypotheses.ts";
+import {
+  continuedKey,
+  fitOf,
+} from "#state/harmonicAnalysis/engine/keyHypotheses.ts";
 import {
   changedRanges,
   changedVersions,
@@ -324,8 +327,14 @@ function keysGivingWay(
         ...key,
         end,
         status: "Ended" as const,
+        fit: fitOf(heard, key.key, key.start, end),
         reasons: [
-          { condition: keyConditions.leaves, isMet: true, noteIds: [] },
+          {
+            condition: keyConditions.leaves,
+            isMet: true,
+            isFinding: true,
+            noteIds: [],
+          },
         ],
       },
       ...(keys.some((each) => each.id === goingOn.id) ? [] : [goingOn]),

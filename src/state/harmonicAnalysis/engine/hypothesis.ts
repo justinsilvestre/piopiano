@@ -22,10 +22,17 @@ import type { Shape } from "#state/harmonicAnalysis/patterns/progression.ts";
  */
 export type Status = "Open" | "Ended" | "Closed" | "Unlikely";
 
-/** One condition of a pattern's definition, and whether the notes or the hypotheses named meet it. */
+/**
+ * One reason for a hypothesis's latest change: a condition of its pattern's definition, and whether the notes or the hypotheses named meet it,
+ * or a finding, a sentence true of the passage about the hypothesis's rivals, about what it rests on, or about why its span ends.
+ */
 export type Reason = Readonly<{
+  /** The condition as the analysis checks it, or the finding as a full sentence. */
   condition: string;
+  /** For a condition, whether it is met. For a finding, whether it speaks for the hypothesis. */
   isMet: boolean;
+  /** Whether the reason is a finding rather than a condition of the pattern's definition. */
+  isFinding?: boolean;
   /** Whether the condition, not met so far, may still turn out to be met: what would meet it has not been heard, or the analysis cannot tell yet. */
   isPending?: boolean;
   noteIds: readonly number[];

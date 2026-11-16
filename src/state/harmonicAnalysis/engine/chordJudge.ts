@@ -21,12 +21,33 @@ import {
   soundingAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
+import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import {
   chordConditions,
   chordFit,
   pitchClassesOf,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
 import type { Role } from "#state/harmonicAnalysis/patterns/embellishment.ts";
+
+/** Why a chord's span ends, as findings that name the notes that ended it. A chord that ends this way was not misheard: the music moved on. */
+const endings = {
+  other: (name: string) =>
+    `It ends where the ${name} begins, which is neither one of its notes nor a note that can decorate it.`,
+  undecorated: (name: string) =>
+    `It ends before the ${name}, which did not go on as a note that decorates it would.`,
+  leftBehind: (names: readonly string[]) => {
+    const distinct = [...new Set(names)];
+    const listed = distinct.map((name) => `the ${name}`).join(" and ");
+    return distinct.length === 1
+      ? `It ends where ${listed} begins in two voices at once, outside it, with none of its notes sounding.`
+      : `It ends where ${listed} begin together, outside it, with none of its notes sounding.`;
+  },
+} as const;
+
+function nameOfNote(heard: Heard, id: number): string {
+  const note = noteOf(heard, id);
+  return note === undefined ? "note" : nameOf(note.spelling);
+}
 
 export type Judgement = Readonly<{
   hypothesis: ChordHypothesis;
@@ -72,8 +93,9 @@ export function judgeEvent(
     ...failed.map((each) => each.eventIndex),
   );
   const reasons: Reason[] = failed.map((each) => ({
-    condition: chordConditions.decorated,
+    condition: endings.undecorated(nameOfNote(heard, each.noteId)),
     isMet: false,
+    isFinding: true,
     noteIds: [each.noteId],
   }));
   const tolerated: Pending[] = [];
@@ -87,8 +109,11 @@ export function judgeEvent(
   if (end > eventIndex && isLeftBehind) {
     end = eventIndex;
     reasons.push({
-      condition: chordConditions.sounding,
+      condition: endings.leftBehind(
+        struck.map((note) => nameOf(note.spelling)),
+      ),
       isMet: false,
+      isFinding: true,
       noteIds: struck.map((note) => note.id),
     });
   }
@@ -112,8 +137,9 @@ export function judgeEvent(
       }
       end = eventIndex;
       reasons.push({
-        condition: chordConditions.decorated,
+        condition: endings.other(nameOf(note.spelling)),
         isMet: false,
+        isFinding: true,
         noteIds: [note.id],
       });
       break;

@@ -46,6 +46,7 @@ import {
   type ChordHypothesis,
   type Hypothesis,
   isLive,
+  type Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { keyEvidenceOf } from "#state/harmonicAnalysis/engine/keyEvidence.ts";
 import {
@@ -74,6 +75,10 @@ import {
   type RankedKind,
   rankLayer,
 } from "#state/harmonicAnalysis/engine/ranking.ts";
+import {
+  rankedFinding,
+  rankedFindings,
+} from "#state/harmonicAnalysis/engine/rankingFindings.ts";
 import {
   reconsideredAtCadence,
   reconsideredByNotes,
@@ -143,6 +148,14 @@ export function analyse(observations: Observations): readonly Snapshot[] {
         ranked,
         likelihoodsBefore,
         likelihoods,
+        (hypothesis, risen) =>
+          rankedFinding(
+            heard,
+            revision.hypotheses,
+            rankings,
+            hypothesis,
+            risen,
+          ),
       ),
     ];
     hypotheses = revision.hypotheses;
@@ -205,7 +218,12 @@ export function revised(
     );
     rankings[kind] = ranked.ranking;
     if (kind === "Key") keyShortfallAt = ranked.shortfallAt;
-    add(ranked.unlikely);
+    add(
+      ranked.unlikely.map((each) => ({
+        ...each,
+        reasons: [...each.reasons, ...toldBy(heard, found, rankings, each)],
+      })),
+    );
     if (kind === "Bass") {
       isBassLikelyAt = ranked.isLikelyAt;
       add(chordsOverUnlikelyBasses(found, isBassLikelyAt));
@@ -355,6 +373,17 @@ function chordsHeardInFull(
       !isIncompleteTriad(each)
     );
   });
+}
+
+/** The note or chord of the latest event that told against a hypothesis as it became unlikely, where one did. */
+function toldBy(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  rankings: Rankings,
+  hypothesis: Hypothesis,
+): readonly Reason[] {
+  const told = rankedFinding(heard, hypotheses, rankings, hypothesis, false);
+  return told.condition === rankedFindings.fallen ? [] : [told];
 }
 
 /** The melody and inner-voice hypotheses as the best path of bass hypotheses leaves them, with those it no longer gives closed. */

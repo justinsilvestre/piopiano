@@ -29,6 +29,7 @@ import { isLongEnoughForPhrase } from "#state/harmonicAnalysis/engine/phraseLeng
 import {
   anchorsNear,
   changedRanges,
+  noLongerGiven,
 } from "#state/harmonicAnalysis/engine/rebuilding.ts";
 import {
   type Changes,
@@ -215,7 +216,11 @@ export function derivedCadences(
   );
   return [
     ...[...found.values()].map((each) => standingAsBefore(hypotheses, each)),
-    ...lost.map((each) => ({ ...each, status: "Closed" as const })),
+    ...lost.map((each) => ({
+      ...each,
+      status: "Closed" as const,
+      reasons: [noLongerGiven],
+    })),
   ];
 }
 
