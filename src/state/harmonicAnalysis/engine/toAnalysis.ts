@@ -209,13 +209,19 @@ function labelOf(
   return note === undefined ? hypothesis.label : `Bass: ${note}`;
 }
 
-/** The note alone as the short label of a reading of the bass, for a bar no wider than a note. */
+/**
+ * A shorter label for a bar no wider than a note or a beat: the note alone for a reading of the bass,
+ * and the numeral without its key for a Roman numeral, whose key the key row shows.
+ */
 function shortLabelOf(
   observations: Observations,
   hypothesis: EngineHypothesis,
 ): Pick<Hypothesis, "shortLabel"> {
-  const note = bassNoteNameOf(observations, hypothesis);
-  return note === undefined ? {} : { shortLabel: note };
+  const shortLabel =
+    hypothesis.kind === "Numeral"
+      ? hypothesis.numeral.text
+      : bassNoteNameOf(observations, hypothesis);
+  return shortLabel === undefined ? {} : { shortLabel };
 }
 
 /** The hypothesis as a sentence. A reading of the bass names its note as its bar does, without the octave, since it may take in several octaves. */

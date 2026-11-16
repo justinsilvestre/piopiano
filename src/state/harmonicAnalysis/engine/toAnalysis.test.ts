@@ -83,6 +83,13 @@ describe("toAnalysis", () => {
     expect(labels).toContain("Bass: C");
   });
 
+  it("gives a Roman numeral its numeral without the key as a label for a narrow bar", () => {
+    const numeral = analysisOf("C5", "E5").hypotheses.find(
+      (each) => each.label === "C: I",
+    );
+    expect(numeral?.shortLabel).toBe("I");
+  });
+
   it("names the pattern each hypothesis is an instance of", () => {
     const hypothesis = analysisOf("C5", "E5").hypotheses.find(
       (each) => each.id === "chord:0:C",

@@ -249,11 +249,57 @@ describe("harmonicAnalysis update of the whole passage", () => {
     expect(model.passageZoom).toBeUndefined();
   });
 
-  it("does nothing before the score has reported its positions", () => {
-    const [model] = update(
+  describe("before the score has reported its positions", () => {
+    const [waiting] = update(
       actions.harmonicAnalysisWholePassageSet(true, 700),
       init,
     );
-    expect(model).toEqual(init);
+
+    it("leaves the zoom as it is", () => {
+      expect(waiting.passageZoom).toBeUndefined();
+    });
+
+    it("fits the passage once the positions arrive", () => {
+      const [model] = update(
+        actions.harmonicAnalysisStepsPlaced([0, 10], 1400),
+        waiting,
+      );
+      expect(model.passageZoom).toBe(35);
+    });
+  });
+
+  describe("once the fitted score has been drawn", () => {
+    const [fitted] = update(
+      actions.harmonicAnalysisWholePassageSet(true, 700),
+      placed(1400),
+    );
+
+    it("shrinks the score again if it came out wider than its box", () => {
+      const [model] = update(
+        actions.harmonicAnalysisStepsPlaced([0, 10], 720),
+        fitted,
+      );
+      expect(model.passageZoom).toBe(34);
+    });
+
+    it("leaves a score that fits as it is, with its positions", () => {
+      const [model] = update(
+        actions.harmonicAnalysisStepsPlaced([0, 10], 690),
+        fitted,
+      );
+      expect([model.passageZoom, model.placement?.width]).toEqual([35, 690]);
+    });
+
+    it("fits the passage again when its box changes width", () => {
+      const [drawn] = update(
+        actions.harmonicAnalysisStepsPlaced([0, 10], 700),
+        fitted,
+      );
+      const [model] = update(
+        actions.harmonicAnalysisWholePassageSet(true, 650),
+        drawn,
+      );
+      expect(model.passageZoom).toBe(32);
+    });
   });
 });

@@ -155,14 +155,20 @@ export function labelFor(hypothesis: Hypothesis, room: number): string {
   return labelWidthOf(label) <= room ? label : (shortLabel ?? label);
 }
 
-/** The width a label takes on a bar, in pixels, estimated from its number of characters. */
+/**
+ * The width a label takes on a narrow bar, in pixels, estimated from its characters: letters such as "i" and "l", punctuation,
+ * spaces, and the small figures of a numeral take about half the room of the others.
+ */
 export function labelWidthOf(label: string): number {
-  return label.length * CHARACTER_WIDTH + LABEL_PADDING;
+  const slim = label.match(SLIM_CHARACTERS)?.length ?? 0;
+  const wide = [...label].length - slim;
+  return wide * CHARACTER_WIDTH + (slim * CHARACTER_WIDTH) / 2 + LABEL_PADDING;
 }
 
-/** The width of a character of a bar's label, on average, and the padding around the label, in pixels. */
-const CHARACTER_WIDTH = 6;
-const LABEL_PADDING = 8;
+/** The width of a full-width character of a narrow bar's label, and the padding around the label, in pixels. */
+const CHARACTER_WIDTH = 6.4;
+const LABEL_PADDING = 6;
+const SLIM_CHARACTERS = /[iIl:.,/ °\u2070-\u209f]/g;
 
 /** The horizontal position of a time on the score, in pixels: that of the first step at or after it, or the score's right edge. */
 export function leftOf(

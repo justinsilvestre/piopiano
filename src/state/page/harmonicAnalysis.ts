@@ -45,6 +45,8 @@ export type Model = Readonly<{
   placement: Placement | undefined;
   /** The zoom at which the whole passage fits its box while the user asks to see it whole, and undefined at the usual zoom. */
   passageZoom: number | undefined;
+  /** The width of the box the passage is to fit, in pixels, while the user asks to see it whole. */
+  passageBoxWidth: number | undefined;
   /** The notes that begin at each event, once the score has loaded. */
   notesStruck: readonly (readonly ScheduledNote[])[];
   /** Whether moving the cursor sounds the notes it lands on. */
@@ -65,6 +67,7 @@ export const init: Model = {
   heardAs: { kind: "Everything" },
   placement: undefined,
   passageZoom: undefined,
+  passageBoxWidth: undefined,
   notesStruck: [],
   playsNotes: true,
   explanation: undefined,
@@ -106,16 +109,23 @@ export function update(
         explanation: undefined,
       });
     case ActionType.HARMONIC_ANALYSIS_STEPS_PLACED:
-      return updated({
-        ...model,
-        placement: { lefts: action.lefts, width: action.width },
-      });
+      return updated(
+        withPassageFitted("ShrinkOnly", {
+          ...model,
+          placement: { lefts: action.lefts, width: action.width },
+        }),
+      );
     case ActionType.HARMONIC_ANALYSIS_SCORE_LOADED:
       return updated({ ...model, notesStruck: notesStruckAt(action.steps) });
     case ActionType.HARMONIC_ANALYSIS_SOUND_SET:
       return updated({ ...model, playsNotes: action.isOn });
     case ActionType.HARMONIC_ANALYSIS_WHOLE_PASSAGE_SET:
-      return updated(withPassageZoom(action.isOn, action.boxWidth, model));
+      return updated(
+        withPassageFitted("Freely", {
+          ...model,
+          passageBoxWidth: action.isOn ? action.boxWidth : undefined,
+        }),
+      );
     case ActionType.HARMONIC_ANALYSIS_EXPLANATION_CHOSEN:
       return updated({ ...model, explanation: toggled(action, model) });
     case ActionType.HARMONIC_ANALYSIS_EXPLANATION_CLOSED:
@@ -170,22 +180,22 @@ function withSource(source: Source, model: Model): Model {
 }
 
 /**
- * The page with the score zoomed to fit its box, or back at the usual zoom. It changes nothing until the score has reported its width.
- * Where the steps were placed is forgotten only if the zoom changes, since only then is the score drawn again.
+ * The page with the score zoomed to fit the box the passage is to fit, or back at the usual zoom when there is none.
+ * It waits until the score has reported its width. A score that has only just been drawn is shrunk if it came out wider than its box,
+ * but not enlarged, so that it settles. Where the steps were placed is forgotten if the zoom changes, since the score is then drawn again.
  */
-function withPassageZoom(isOn: boolean, boxWidth: number, model: Model): Model {
-  if (isOn && model.placement === undefined) return model;
+function withPassageFitted(how: "Freely" | "ShrinkOnly", model: Model): Model {
+  const { passageBoxWidth: boxWidth, placement } = model;
+  if (boxWidth !== undefined && placement === undefined) return model;
   const zoom = model.passageZoom ?? USUAL_ZOOM;
-  const width = model.placement?.width ?? boxWidth;
-  const fitted = Math.floor((zoom * boxWidth) / width);
-  const passageZoom = isOn
-    ? clamp(SMALLEST_ZOOM, USUAL_ZOOM, fitted)
-    : undefined;
+  const fitted = Math.floor((zoom * (boxWidth ?? 0)) / (placement?.width ?? 1));
+  const highest = how === "Freely" ? USUAL_ZOOM : zoom;
+  const passageZoom =
+    boxWidth === undefined ? undefined : clamp(SMALLEST_ZOOM, highest, fitted);
   return {
     ...model,
     passageZoom,
-    placement:
-      (passageZoom ?? USUAL_ZOOM) === zoom ? model.placement : undefined,
+    placement: (passageZoom ?? USUAL_ZOOM) === zoom ? placement : undefined,
   };
 }
 
