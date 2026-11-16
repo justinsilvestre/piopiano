@@ -40,7 +40,7 @@ describe("modulations heard by the engine", () => {
   });
 
   it("hears C minor moving to A minor through a respelled diminished seventh as an enharmonic modulation", () => {
-    const events = chords(
+    const events = chordsToMeasureFour(
       ["C3", "Eb4", "G4", "C5"],
       ["B2", "D4", "F4", "Ab4"],
       ["A2", "C4", "E4", "A4"],

@@ -92,7 +92,8 @@ export function derivedModulations(
       (earlier === undefined ||
         now === undefined ||
         earlier.start !== now.start ||
-        isLive(earlier) !== isLive(now))
+        isLive(earlier) !== isLive(now) ||
+        confirmationOf(earlier) !== confirmationOf(now))
     );
   });
   const ranges = changedRanges(
@@ -132,9 +133,16 @@ export function derivedModulations(
       .filter((each) => keysChanged.length > 0 || isNear(each))
       .map((each) => keyId(each.key)),
   ]);
+  // A change of key is a modulation once a cadence that ends a phrase has confirmed the new key (Burstein & Straus, p. 374).
+  const confirmed = new Set(
+    keys
+      .filter((each) => each.confirmedBy !== undefined)
+      .map((each) => keyId(each.key)),
+  );
   const found = new Map<string, ModulationHypothesis>();
   for (const cadence of cadences) {
     if (!nearKeys.has(keyId(cadence.key))) continue;
+    if (!confirmed.has(keyId(cadence.key))) continue;
     const approach = chordOfNumeral(hypotheses, cadence.restsOn[0]);
     const chain = chainOf(cadence);
     if (approach === undefined || chain === undefined) continue;
@@ -169,6 +177,10 @@ export function derivedModulations(
       [...kept, ...found.values()],
     ),
   ];
+}
+
+function confirmationOf(hypothesis: Hypothesis): string | undefined {
+  return hypothesis.kind === "Key" ? hypothesis.confirmedBy : undefined;
 }
 
 /** The chords leading to the given one, latest last, each beginning where the one before ends and with every note heard in it in the key. */
