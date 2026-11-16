@@ -326,7 +326,7 @@ function followedUnlikely(
 
 /**
  * An unlikely hypothesis weighed again and still unlikely stays as it was last weighed, unless it went on being heard, as an open chord does,
- * or a cadence confirmed it.
+ * or a cadence confirmed it. One that became unlikely only at this event was last weighed now, and stays as it is.
  */
 function keepAsBefore(
   found: Map<string, Hypothesis>,
@@ -335,7 +335,8 @@ function keepAsBefore(
 ): void {
   const now = found.get(id);
   const earlier = before.get(id);
-  if (now === undefined || earlier === undefined || !isOutranked(now)) return;
+  if (now === undefined || earlier === undefined) return;
+  if (!isOutranked(now) || !isOutranked(earlier)) return;
   const isHeard = earlier.kind === "Chord" && earlier.end === undefined;
   const isConfirmed =
     now.kind === "Key" &&

@@ -4,6 +4,9 @@
  * Phrases follow two general rules of the catalog's sources: phrases are typically four or eight measures long (Burstein & Straus, p. 488),
  * and the goal of a cadence usually falls on a stronger beat than the chord before it (Kostka, Payne & Almén, p. 149).
  * A phrase also costs more where it holds another cadence, or begins again as it began right after one, as the second phrase of a parallel period would.
+ * A phrase accounts for the music up to its goal, and for the rest of its goal's chord where the next phrase follows straight on.
+ * Otherwise each event after the goal costs a path as an event outside any phrase does,
+ * so that between cadences every path's cost grows alike and the phrases rank as they did when the last cadence was heard.
  * The numbers are a measure for comparing rival hypotheses, never shown to the user.
  */
 import { struckAt } from "#state/harmonicAnalysis/engine/chordJudge.ts";
@@ -101,7 +104,7 @@ const CADENCE_INSIDE = 2;
  */
 const RETURN_INSIDE = 3;
 
-/** An event outside every phrase costs this much, little enough that the music after the latest cadence costs every path alike. */
+/** An event that no phrase accounts for costs this much, so that a phrase is worth taking up for the music it accounts for. */
 const PHRASELESS = 0.1;
 
 /**
@@ -233,7 +236,11 @@ function weightAt(heard: Heard, event: number): number {
   return heard.events[event]?.metricWeight ?? STRONGEST;
 }
 
-/** A phrase hypothesis as a path takes it in. Everything it costs, it costs as it begins. */
+/**
+ * A phrase hypothesis as a path takes it in. What the phrase itself costs, it costs as it begins.
+ * The events after its goal cost as events outside any phrase do: one by one while the goal's chord still sounds,
+ * and all at once where the chord has ended and the path goes on to no other phrase.
+ */
 export function phraseStage(heard: Heard, phrase: PhraseHypothesis): Stage {
   const measures = measuresOf(heard, phrase);
   const fromTypical = Math.min(
@@ -244,7 +251,13 @@ export function phraseStage(heard: Heard, phrase: PhraseHypothesis): Stage {
     start: phrase.start,
     end: phrase.end,
     isLeftAnywhere: false,
-    costAt: () => 0,
+    costAt: (event) =>
+      phrase.end === undefined && event > phrase.goal ? PHRASELESS : 0,
+    // The event at which the goal's chord ends is the first that the path gives no phrase, and costs it as such.
+    gapCostAfter:
+      phrase.end === undefined
+        ? 0
+        : Math.max(0, phrase.end - 1 - phrase.goal) * PHRASELESS,
     entryCost:
       fromTypical * PER_MEASURE_FROM_TYPICAL +
       (STRONGEST - weightAt(heard, phrase.goal)) * PER_WEAKER_GOAL +
