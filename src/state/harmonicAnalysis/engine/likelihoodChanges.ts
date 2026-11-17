@@ -8,6 +8,7 @@ import type {
   Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { rankedFindings } from "#state/harmonicAnalysis/engine/rankingFindings.ts";
+import { bandOfLikelihood } from "#state/harmonicAnalysis/likelihoodBand.ts";
 
 /**
  * What makes a hypothesis likelier: one of a ranked layer gains against its rivals by what was just heard, and any other follows what it rests on.
@@ -21,7 +22,8 @@ export const likelihoodConditions = {
 } as const;
 
 /**
- * A `Strengthened` or `Weakened` change for each hypothesis live before and after the latest event whose likelihood rose or fell at it.
+ * A `Strengthened` or `Weakened` change for each hypothesis live before and after the latest event whose likelihood rose or fell at it
+ * into another band of likelihood (see `likelihoodBand.ts`).
  * A hypothesis of a layer that is not ranked names the hypothesis it rests on whose likelihood moved the same way, where there is one.
  */
 export function likelihoodChanges(
@@ -57,10 +59,14 @@ export function likelihoodChanges(
       ),
       ...phrasesEnding(hypothesis.id),
     ].find((ground) => hasRisen(ground.id) === risen)?.id;
+  const hasChangedBand = (id: string) =>
+    bandOfLikelihood(before.get(id) ?? 0) !==
+    bandOfLikelihood(after.get(id) ?? 0);
   return [...after.keys()].flatMap((id): Change[] => {
     const hypothesis = hypotheses.get(id);
     const risen = hasRisen(id);
-    if (hypothesis === undefined || risen === undefined) return [];
+    if (hypothesis === undefined || risen === undefined || !hasChangedBand(id))
+      return [];
     const reason = rankedIds.has(id)
       ? (explain?.(hypothesis, risen) ?? rankedReason(risen))
       : groundsReason(risen, groundMovedWith(hypothesis, risen));

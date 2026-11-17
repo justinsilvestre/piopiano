@@ -62,10 +62,10 @@ const likelihoodOf = (id: string, ...others: readonly Hypothesis[]) => {
     bassForTest("bass-behind", [0, undefined]),
     ...others,
   ];
-  return likelihoodsAmong(new Map(hypotheses.map((each) => [each.id, each])), [
-    keys,
-    basses,
-  ]).get(id);
+  return likelihoodsAmong(new Map(hypotheses.map((each) => [each.id, each])), {
+    Key: keys,
+    Bass: basses,
+  }).get(id);
 };
 
 describe("likelihoodsAmong", () => {
@@ -73,12 +73,12 @@ describe("likelihoodsAmong", () => {
     expect(likelihoodOf("key-best")).toBe(1);
   });
 
-  it("finds a hypothesis halfway to its layer's margin half as likely", () => {
+  it("finds a key three behind half as likely", () => {
     expect(likelihoodOf("key-behind")).toBe(0.5);
   });
 
-  it("gives no likelihood to a hypothesis past its layer's margin", () => {
-    expect(likelihoodOf("key-far-behind")).toBe(0);
+  it("finds a key nine behind, past its margin, an eighth as likely", () => {
+    expect(likelihoodOf("key-far-behind")).toBe(0.13);
   });
 
   it("leaves out a hypothesis that is not live", () => {
@@ -148,13 +148,35 @@ describe("likelihoodsAmong", () => {
 
 describe("likelihoodBehind", () => {
   it("gives a likelihood in hundredths", () => {
-    expect(likelihoodBehind(1, 3)).toBe(0.67);
+    expect(likelihoodBehind(1, "Key")).toBe(0.79);
   });
 
-  it("falls from 1 with no shortfall to 0 at the margin", () => {
+  it("halves a chord's likelihood with each step it falls behind", () => {
     expect(
-      [0, 1, 2, 3].map((shortfall) => likelihoodBehind(shortfall, 2)),
-    ).toEqual([1, 0.5, 0, 0]);
+      [0, 1, 2, 3].map((shortfall) => likelihoodBehind(shortfall, "Chord")),
+    ).toEqual([1, 0.5, 0.25, 0.13]);
+  });
+
+  it("halves a key's likelihood with each three it falls behind", () => {
+    expect(
+      [0, 3, 6].map((shortfall) => likelihoodBehind(shortfall, "Key")),
+    ).toEqual([1, 0.5, 0.25]);
+  });
+
+  it("keeps a chord nearly as likely up to half a step behind, and less likely up to 1.3 behind, as the screen's words had it", () => {
+    expect(
+      [0.5, 0.55, 1.3, 1.4].map((shortfall) =>
+        likelihoodBehind(shortfall, "Chord"),
+      ),
+    ).toEqual([0.71, 0.68, 0.41, 0.38]);
+  });
+
+  it("keeps a key nearly as likely up to 1.5 behind, and less likely up to 3.9 behind, as the screen's words had it", () => {
+    expect(
+      [1.5, 1.8, 3.9, 4.1].map((shortfall) =>
+        likelihoodBehind(shortfall, "Key"),
+      ),
+    ).toEqual([0.71, 0.66, 0.41, 0.39]);
   });
 });
 
@@ -165,7 +187,12 @@ describe("likelihoodsAmong, given likelihoods kept", () => {
     ["resting", needingAll("resting", ["kept"])],
   ]);
   const kept = new Map([["kept", 0.3]]);
-  const likelihoods = likelihoodsAmong(hypotheses, [keys], undefined, kept);
+  const likelihoods = likelihoodsAmong(
+    hypotheses,
+    { Key: keys },
+    undefined,
+    kept,
+  );
 
   it("gives a kept hypothesis its kept likelihood", () => {
     expect(likelihoods.get("kept")).toBe(0.3);

@@ -194,7 +194,7 @@ export function* snapshotsOf(
     const ranked = Object.values(rankings);
     const likelihoods = likelihoodsAmong(
       revision.hypotheses,
-      ranked,
+      rankings,
       revision.keyShortfallAt,
       likelihoodsKept(
         likelihoodsBefore,

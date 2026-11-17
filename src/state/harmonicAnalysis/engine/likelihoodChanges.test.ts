@@ -51,6 +51,14 @@ describe("likelihoodChanges", () => {
     expect(changesFrom({ key: 0.5 }, { key: 0.5 })).toEqual([]);
   });
 
+  it("finds nothing for a hypothesis whose likelihood moves within the band the screen names with one word", () => {
+    expect(changesFrom({ key: 0.5 }, { key: 0.65 })).toEqual([]);
+  });
+
+  it("finds a hypothesis that falls from full likelihood weakened", () => {
+    expect(changesFrom({ key: 1 }, { key: 0.9 })[0]?.kind).toBe("Weakened");
+  });
+
   it("finds nothing for a hypothesis that was not live before", () => {
     expect(changesFrom({}, { key: 0.5 })).toEqual([]);
   });

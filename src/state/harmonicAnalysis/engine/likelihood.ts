@@ -1,7 +1,7 @@
 /**
  * How likely each live hypothesis is next to its rivals, from 0 to 1. The number is a measure for comparing hypotheses, not a probability.
- * A hypothesis of a ranked layer has 1 where its best path is the best path of the layer, and less the further its best path falls behind,
- * down to 0 at the layer's margin. Any other hypothesis is as likely as what it rests on.
+ * A hypothesis of a ranked layer has 1 where its best path is the best path of the layer, and its likelihood halves each time its best path
+ * falls a further set amount behind, an amount set for each layer. Any other hypothesis is as likely as what it rests on.
  * A cadence, being the end of a phrase, is also no likelier than the likeliest phrase that ends with it.
  * What rests on a key is as likely as the key is where it lies: a key may be the likeliest for one stretch of its span and not for another,
  * as the home key is before a change of key and after it.
@@ -18,6 +18,14 @@ import {
   type Hypothesis,
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import type { RankedKind } from "#state/harmonicAnalysis/engine/ranking.ts";
+
+/**
+ * How far behind the best path a hypothesis of each layer falls for its likelihood to halve, in the units of a shortfall.
+ * These are constants for showing likelihoods, with no source. They were set to half of each layer's margin when they were chosen,
+ * so that the screen's words for likelihood fell about where they did before; the margins may change without them.
+ */
+const HALVING_SHORTFALLS = { Bass: 1, Chord: 1, Key: 3, Phrase: 1 } as const;
 
 /**
  * The likelihood of each live hypothesis, by id, given how the ranked layers rank.
@@ -25,16 +33,11 @@ import {
  */
 export function likelihoodsAmong(
   hypotheses: ReadonlyMap<string, Hypothesis>,
-  rankings: readonly Ranking[],
+  rankings: Readonly<Partial<Record<RankedKind, Ranking>>>,
   keyShortfallAt?: (id: string, event: number) => number,
   kept: ReadonlyMap<string, number> = new Map(),
 ): ReadonlyMap<string, number> {
   const ranked = rankedLikelihoods(rankings);
-  const keyMargin = rankings.find((each) =>
-    [...each.best, ...each.alternatives].some(
-      ({ id }) => hypotheses.get(id)?.kind === "Key",
-    ),
-  )?.margin;
   /** How likely a ground is where the hypothesis resting on it begins. */
   const likelihoodUnder =
     (hypothesis: Hypothesis) =>
@@ -47,13 +50,12 @@ export function likelihoodsAmong(
         kept.has(ground.id) ||
         ground.kind !== "Key" ||
         keyShortfallAt === undefined ||
-        keyMargin === undefined ||
         global === 0
       )
         return global;
       return likelihoodBehind(
         keyShortfallAt(ground.id, hypothesis.start),
-        keyMargin,
+        "Key",
       );
     };
   const chords = [...hypotheses.values()].filter(
@@ -98,25 +100,25 @@ export function likelihoodsAmong(
 }
 
 function rankedLikelihoods(
-  rankings: readonly Ranking[],
+  rankings: Readonly<Partial<Record<RankedKind, Ranking>>>,
 ): ReadonlyMap<string, number> {
+  const ranked = Object.entries(rankings) as [RankedKind, Ranking][];
   return new Map([
-    ...rankings.flatMap(({ alternatives, margin }) =>
+    ...ranked.flatMap(([kind, { alternatives }]) =>
       alternatives.map(
-        ({ id, shortfall }) =>
-          [id, likelihoodBehind(shortfall, margin)] as const,
+        ({ id, shortfall }) => [id, likelihoodBehind(shortfall, kind)] as const,
       ),
     ),
-    ...rankings.flatMap(({ best }) => best.map(({ id }) => [id, 1] as const)),
+    ...ranked.flatMap(([, { best }]) => best.map(({ id }) => [id, 1] as const)),
   ]);
 }
 
 /**
- * The likelihood of a hypothesis whose best path falls the given shortfall behind the best path of a layer with the given margin.
+ * The likelihood of a hypothesis of the given layer whose best path falls the given shortfall behind the best path of the layer.
  * It is given in hundredths, so that a likelihood changes only where the change can be seen.
  */
-export function likelihoodBehind(shortfall: number, margin: number): number {
-  const likelihood = Math.min(1, Math.max(0, 1 - shortfall / margin));
+export function likelihoodBehind(shortfall: number, kind: RankedKind): number {
+  const likelihood = Math.min(1, 2 ** (-shortfall / HALVING_SHORTFALLS[kind]));
   return Math.round(likelihood * 100) / 100;
 }
 

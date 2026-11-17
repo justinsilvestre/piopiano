@@ -5,6 +5,10 @@ import { type Belief, beliefsAt } from "#state/harmonicAnalysis/belief.ts";
 import { likelihoodBehind } from "#state/harmonicAnalysis/engine/likelihood.ts";
 import { interpretationsAt } from "#state/harmonicAnalysis/interpretation.ts";
 import {
+  type Band,
+  bandOfShare,
+} from "#state/harmonicAnalysis/likelihoodBand.ts";
+import {
   type Place,
   placesOf,
 } from "#state/harmonicAnalysis/shortfallByPlace.ts";
@@ -13,11 +17,7 @@ import {
  * `MostLikely` for a reading of the most likely way of hearing the passage. Any other reading is `Close`, `Behind`, or `FarBehind`
  * by its likelihood as a share of the likelihood it is up against. A key weighed by place is `SetAside` where it falls beyond its margin.
  */
-export type Rank = "MostLikely" | "Close" | "Behind" | "FarBehind" | "SetAside";
-
-/** A reading with at least this share of the likelihood it is up against is close, and one with at least the second share is behind. */
-const CLOSE_FROM = 0.7;
-const BEHIND_FROM = 0.4;
+export type Rank = Band | "SetAside";
 
 /**
  * Finds the rank of a reading held after the given event. A reading is up against its likeliest live rival,
@@ -42,7 +42,7 @@ export function rankFinder(
       belief.likelihood,
       ...rivalsOf(belief).map((rival) => rival.likelihood),
     );
-    return rankOfShare(upAgainst === 0 ? 0 : belief.likelihood / upAgainst);
+    return bandOfShare(upAgainst === 0 ? 0 : belief.likelihood / upAgainst);
   };
 }
 
@@ -64,7 +64,7 @@ export function keyRanksByPlace(
   return places?.map((place) => {
     const likelihood = place.isTaken
       ? 1
-      : likelihoodBehind(place.shortfall, ranking?.margin ?? 1);
+      : likelihoodBehind(place.shortfall, "Key");
     return { place, likelihood, rank: rankAtPlace(place, likelihood) };
   });
 }
@@ -72,12 +72,7 @@ export function keyRanksByPlace(
 /** A key is up against full likelihood at each place, as likelihoods worked out by place already compare it with its rivals there. */
 function rankAtPlace(place: Place, likelihood: number): Rank {
   if (place.isTaken) return "MostLikely";
-  return place.isOutranked ? "SetAside" : rankOfShare(likelihood);
-}
-
-function rankOfShare(share: number): Rank {
-  if (share >= CLOSE_FROM) return "Close";
-  return share >= BEHIND_FROM ? "Behind" : "FarBehind";
+  return place.isOutranked ? "SetAside" : bandOfShare(likelihood);
 }
 
 /** Finds how a key stands at the given event of its span, or at the latest heard, where the analysis weighs it by place. */

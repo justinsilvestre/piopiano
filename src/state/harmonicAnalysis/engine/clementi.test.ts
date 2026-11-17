@@ -351,10 +351,10 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
   });
 
   describe("finding hypotheses unlikely that rivals account for much better", () => {
-    it("finds A minor less likely at each note of measure 1 before that", () => {
+    it("finds A minor less likely where it falls from nearly as likely to less likely before that, and records no change while it stays less likely", () => {
       expect(
         [1, 2, 3].map((event) => changesAt(snapshots, event, "key:0:Am")),
-      ).toEqual([["Weakened"], ["Weakened"], ["Weakened"]]);
+      ).toEqual([["Weakened"], [], []]);
     });
 
     it("finds A minor unlikely once the G of measure 1 is heard again, natural", () => {
@@ -370,7 +370,7 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
 
     it("finds F major far less likely than C major from the first, since the passage begins on the C-major chord", () => {
       expect(snapshots[eventAt(1, 3)]?.likelihoods.get("key:0:F")).toBeLessThan(
-        0.3,
+        0.4,
       );
     });
 
