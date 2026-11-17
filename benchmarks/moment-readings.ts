@@ -1,22 +1,28 @@
 /** How many readings the engine offers at each moment of the music, and how much of the music it leaves without any chord. */
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
-import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import type {
+  ChordHypothesis,
+  Hypothesis,
+} from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
+import { chordGroupIdsOf } from "./chord-group-ids.ts";
 import { isShownAt } from "./shown-at.ts";
 
 /**
  * Over some events, the time in whole notes, and summed over the events and weighted by each one's time: the number of distinct keys,
- * of distinct chords by root and quality, and of distinct chord roots among the hypotheses the screen shows at the event, and the time with no chord shown.
+ * of distinct chords by root and quality, of distinct chord roots, and of chord readings with each group the screen gathers into one bar counted once,
+ * among the hypotheses the screen shows at the event, and the time with no chord shown.
  */
 export type MomentTally = Readonly<{
   time: number;
   keys: number;
   chords: number;
   roots: number;
+  groupedChords: number;
   blank: number;
 }>;
 
-type Reading = Pick<Snapshot, "hypotheses" | "rankings">;
+type Reading = Pick<Snapshot, "heard" | "hypotheses" | "rankings">;
 
 type TimedEvent = Readonly<{ event: number; length: number }>;
 
@@ -25,6 +31,7 @@ export const NO_MOMENTS: MomentTally = {
   keys: 0,
   chords: 0,
   roots: 0,
+  groupedChords: 0,
   blank: 0,
 };
 
@@ -45,14 +52,36 @@ export function momentTallyOf(
           .map(nameOf),
       ).size;
     const chordCount = distinct(chords, chordName);
+    const groupedCount = groupedChordCount(reading, chords, event);
     return {
       time: tally.time + length,
       keys: tally.keys + distinct(keys, keyName) * length,
       chords: tally.chords + chordCount * length,
       roots: tally.roots + distinct(chords, rootName) * length,
+      groupedChords: tally.groupedChords + groupedCount * length,
       blank: tally.blank + (chordCount === 0 ? length : 0),
     };
   }, NO_MOMENTS);
+}
+
+/**
+ * The number of chord readings the screen shows at the event when each group of rivals of the same notes is one bar:
+ * the groups, and the distinct chords by root and quality among the readings outside any group.
+ */
+function groupedChordCount(
+  reading: Reading | undefined,
+  chords: readonly Hypothesis[],
+  event: number,
+): number {
+  if (reading === undefined) return 0;
+  const shown = chords.filter(
+    (each): each is ChordHypothesis =>
+      each.kind === "Chord" && isShownAt(reading, each, event),
+  );
+  const groups = chordGroupIdsOf(reading, shown);
+  const inGroup = new Set(groups.flat());
+  const alone = shown.filter((each) => !inGroup.has(each.id));
+  return groups.length + new Set(alone.map(chordName)).size;
 }
 
 type Naming = (hypothesis: Hypothesis) => string;
@@ -75,6 +104,7 @@ export function summedMoments(all: readonly MomentTally[]): MomentTally {
       keys: sum.keys + each.keys,
       chords: sum.chords + each.chords,
       roots: sum.roots + each.roots,
+      groupedChords: sum.groupedChords + each.groupedChords,
       blank: sum.blank + each.blank,
     }),
     NO_MOMENTS,

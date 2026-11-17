@@ -1,17 +1,69 @@
 import { describe, expect, it } from "vitest";
+import type { Rankings } from "#state/harmonicAnalysis/engine/engine.ts";
 import {
   chordForTest,
   keyForTest,
 } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
-import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import type {
+  ChordHypothesis,
+  Hypothesis,
+} from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
+import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
+import { stepsOf } from "#state/harmonicAnalysis/observations/passageForTest.ts";
 import { chord } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
 import { momentTallyOf, musicBlanksOf, summedMoments } from "./moment-readings";
 import { keyLeftAt } from "./rankings-for-test";
 
-const readingOf = (hypotheses: readonly Hypothesis[]) => ({
+/** Notes F#4, D4, B3 and G3 sound at event 0, with ids 0 to 3 from the highest down. */
+const HEARD = heardUpTo(
+  observe(
+    stepsOf([
+      {
+        at: 0,
+        notes: ["F#4", "D4", "B3", "G3"].map((name) => ({ name, length: 1 })),
+      },
+    ]),
+  ),
+  0,
+);
+
+const readingOf = (
+  hypotheses: readonly Hypothesis[],
+  rankings: Rankings = {},
+) => ({
+  heard: HEARD,
   hypotheses: new Map(hypotheses.map((each) => [each.id, each])),
-  rankings: {},
+  rankings,
 });
+
+const chordOver = (
+  id: string,
+  memberIds: readonly number[],
+): ChordHypothesis => ({
+  ...chordForTest(id, [0, 1]),
+  memberIds,
+});
+
+/** G, G major seventh and a second G, which the screen gathers into one group beside the G heard, and a lone reading of F sharp. */
+const GROUPED = readingOf(
+  [
+    chordOver("heard", [1, 2, 3]),
+    {
+      ...chordOver("seventh", [0, 1, 2, 3]),
+      chord: chord("G", "MajorSeventh"),
+    },
+    { ...chordOver("again", [1, 2, 3]), chord: chord("E", "Minor") },
+    { ...chordOver("high", [0]), chord: chord("F#", "Major") },
+  ],
+  {
+    Chord: {
+      best: [{ id: "heard", from: 0, to: 1 }],
+      alternatives: [],
+      margin: 6,
+    },
+  },
+);
 
 /** C major, with a C-major triad, a C dominant seventh, and an A-minor triad live over the first event, and a set-aside D-minor triad. */
 const READING = readingOf([
@@ -40,15 +92,29 @@ describe("momentTallyOf", () => {
     expect(momentTallyOf(EVENTS, READING).roots).toBe(2);
   });
 
+  it("counts a group of rivals of the same notes as one reading", () => {
+    expect(
+      momentTallyOf([{ event: 0, length: 1 }], GROUPED).groupedChords,
+    ).toBe(3);
+  });
+
+  it("still counts every rival on its own in the old count", () => {
+    expect(momentTallyOf([{ event: 0, length: 1 }], GROUPED).chords).toBe(4);
+  });
+
+  it("counts a reading of other notes on its own", () => {
+    expect(momentTallyOf(EVENTS, READING).groupedChords).toBe(3);
+  });
+
   it("counts the distinct live keys", () => {
     expect(momentTallyOf(EVENTS, READING).keys).toBe(2);
   });
 
   it("leaves out a key where it falls beyond its margin", () => {
-    const reading = {
-      hypotheses: new Map([["k", keyForTest("k", [0, undefined])]]),
-      rankings: keyLeftAt("k", 2),
-    };
+    const reading = readingOf(
+      [keyForTest("k", [0, undefined])],
+      keyLeftAt("k", 2),
+    );
     expect(momentTallyOf([{ event: 3, length: 1 }], reading).keys).toBe(0);
   });
 

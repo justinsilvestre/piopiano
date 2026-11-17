@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { chordForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
+import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
+import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 import { comparedSpansOf } from "./analyst-comparison";
 import { expertTimelineOf } from "./expert-timeline";
 import {
@@ -29,6 +31,7 @@ const placesOfTwo = (one: string, other: string) =>
 
 /** A live C-major chord over both measures. */
 const SNAPSHOT = {
+  heard: heardUpTo(observe([]), 0),
   hypotheses: new Map([["c", chordForTest("c", [0, undefined])]]),
   rankings: {},
 };

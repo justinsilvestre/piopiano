@@ -3,8 +3,22 @@ import { NO_MOMENTS } from "./moment-readings";
 import { blankTable, momentTable } from "./moment-report";
 import { summedMomentFigures } from "./moments-by-agreement";
 
-const agree = { time: 2, keys: 2, chords: 3, roots: 2, blank: 0.5 };
-const differ = { time: 1, keys: 1, chords: 2, roots: 1, blank: 0 };
+const agree = {
+  time: 2,
+  keys: 2,
+  chords: 3,
+  roots: 2,
+  groupedChords: 2,
+  blank: 0.5,
+};
+const differ = {
+  time: 1,
+  keys: 1,
+  chords: 2,
+  roots: 1,
+  groupedChords: 1,
+  blank: 0,
+};
 const byAgreement = {
   keysAgree: agree,
   keysDiffer: differ,
@@ -23,6 +37,12 @@ describe("momentTable", () => {
   it("gives the chords per moment with the same root counted once", () => {
     expect(momentTable([{ name: "one", moments }])).toContain(
       "| one | Chords, one per root | 2.0 | 1.00 / 1.00 | 1.0 | 1.00 / 1.00 |",
+    );
+  });
+
+  it("gives the chords per moment with each group of rivals of the same notes counted once", () => {
+    expect(momentTable([{ name: "one", moments }])).toContain(
+      "| one | Chords, rivals of the same notes as one | 2.0 | 1.00 / 1.00 | 1.0 | 1.00 / 1.00 |",
     );
   });
 

@@ -64,7 +64,7 @@ export function pieceReadingsOf(
   }: Readonly<{
     snapshots: readonly Pick<
       Snapshot,
-      "hypotheses" | "likelihoods" | "rankings"
+      "heard" | "hypotheses" | "likelihoods" | "rankings"
     >[];
     passage: Passage;
   }>,
