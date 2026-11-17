@@ -11,8 +11,11 @@ import { keyId } from "#state/harmonicAnalysis/patterns/key.ts";
  */
 const TIERS = [4, 16, 64] as const;
 
+/** A hypothesis with the event its span is taken to end at, which a settled hypothesis may give although it names no end. */
+type Placed = Readonly<{ hypothesis: Hypothesis; end: number | undefined }>;
+
 /** The hypotheses of each tier, ordered by where they begin, and those with long or open spans. */
-type Kept = { tiers: Hypothesis[][]; long: Hypothesis[] };
+type Kept = { tiers: Placed[][]; long: Placed[] };
 
 const keptByList = new WeakMap<readonly Hypothesis[], Kept>();
 
@@ -22,7 +25,9 @@ export function meetingAmong(
   from: number,
   to: number,
 ): readonly Hypothesis[] {
-  const kept = keptByList.get(list) ?? keptOf(list);
+  const kept =
+    keptByList.get(list) ??
+    keptOf(list.map((hypothesis) => ({ hypothesis, end: hypothesis.end })));
   keptByList.set(list, kept);
   return meetingIn(kept, from, to);
 }
@@ -40,7 +45,8 @@ export class PlacedHypotheses {
     return this.#byId.has(id);
   }
 
-  add(hypothesis: Hypothesis): void {
+  /** Keeps the hypothesis, found by place as far as the given end, which is its own unless said otherwise. */
+  add(hypothesis: Hypothesis, end = hypothesis.end): void {
     this.#byId.set(hypothesis.id, hypothesis);
     if ("key" in hypothesis && hypothesis.key !== undefined) {
       const named = `${hypothesis.kind}:${keyId(hypothesis.key)}`;
@@ -51,17 +57,14 @@ export class PlacedHypotheses {
     }
     const kept = this.#byKind.get(hypothesis.kind) ?? keptOf([]);
     this.#byKind.set(hypothesis.kind, kept);
-    const tier = tierOf(hypothesis);
+    const placed = { hypothesis, end };
+    const tier = tierOf(placed);
     if (tier === undefined) {
-      kept.long.push(hypothesis);
+      kept.long.push(placed);
       return;
     }
-    const ordered = kept.tiers[tier] as Hypothesis[];
-    ordered.splice(
-      firstStartingFrom(ordered, hypothesis.start + 1),
-      0,
-      hypothesis,
-    );
+    const ordered = kept.tiers[tier] as Placed[];
+    ordered.splice(firstStartingFrom(ordered, hypothesis.start + 1), 0, placed);
   }
 
   /** The hypotheses of the kind whose span meets the events from `from` to `to`, both included. */
@@ -94,7 +97,7 @@ export function meets(
   return hypothesis.start <= to && (hypothesis.end ?? Infinity) >= from;
 }
 
-function keptOf(list: readonly Hypothesis[]): Kept {
+function keptOf(list: readonly Placed[]): Kept {
   const kept: Kept = { tiers: TIERS.map(() => []), long: [] };
   for (const each of list) {
     const tier = tierOf(each);
@@ -102,41 +105,41 @@ function keptOf(list: readonly Hypothesis[]): Kept {
     else kept.tiers[tier]?.push(each);
   }
   for (const ordered of kept.tiers)
-    ordered.sort((one, other) => one.start - other.start);
+    ordered.sort((one, other) => one.hypothesis.start - other.hypothesis.start);
   return kept;
 }
 
 function meetingIn(kept: Kept, from: number, to: number): Hypothesis[] {
-  const found = kept.long.filter((each) => meets(each, from, to));
+  const isMeeting = ({ hypothesis, end }: Placed) =>
+    hypothesis.start <= to && (end ?? Infinity) >= from;
+  const found = kept.long.filter(isMeeting).map((each) => each.hypothesis);
   kept.tiers.forEach((ordered, tier) => {
     for (
       let index = firstStartingFrom(ordered, from - (TIERS[tier] ?? 0));
-      index < ordered.length && (ordered[index] as Hypothesis).start <= to;
+      index < ordered.length &&
+      (ordered[index] as Placed).hypothesis.start <= to;
       index++
     ) {
-      const each = ordered[index] as Hypothesis;
-      if (meets(each, from, to)) found.push(each);
+      const each = ordered[index] as Placed;
+      if (isMeeting(each)) found.push(each.hypothesis);
     }
   });
   return found;
 }
 
-/** The tier the hypothesis's span belongs to, or none for a long or open span. */
-function tierOf(hypothesis: Hypothesis): number | undefined {
-  const span = (hypothesis.end ?? Infinity) - hypothesis.start;
+/** The tier the span belongs to, or none for a long or open span. */
+function tierOf({ hypothesis, end }: Placed): number | undefined {
+  const span = (end ?? Infinity) - hypothesis.start;
   const tier = TIERS.findIndex((longest) => span <= longest);
   return tier < 0 ? undefined : tier;
 }
 
-function firstStartingFrom(
-  ordered: readonly Hypothesis[],
-  start: number,
-): number {
+function firstStartingFrom(ordered: readonly Placed[], start: number): number {
   let low = 0;
   let high = ordered.length;
   while (low < high) {
     const middle = (low + high) >> 1;
-    if ((ordered[middle] as Hypothesis).start < start) low = middle + 1;
+    if ((ordered[middle] as Placed).hypothesis.start < start) low = middle + 1;
     else high = middle;
   }
   return low;

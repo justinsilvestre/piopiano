@@ -11,7 +11,7 @@ import {
   type KeyHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { CHORD_CHANGE } from "#state/harmonicAnalysis/engine/hypothesisCosts.ts";
-import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
+import { meeting } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
   type Chord,
   familyOf,
@@ -34,7 +34,8 @@ export function resolutionCostAfter(
   chord: ChordHypothesis,
   entryCost: number,
 ): (previousId: string) => number {
-  const keys = keysAmong(hypotheses);
+  // Every link into the chord asks about the keys that cover where it begins.
+  const keys = keysCovering(hypotheses, chord.start);
   const known = new Map<string, number>();
   return (previousId) => {
     const cost =
@@ -54,19 +55,19 @@ function linkCost(
   if (previous?.kind !== "Chord") return 0;
   // The dominant after a cadential six-four is expected, and expected on a weaker beat, so taking it up costs nothing.
   if (resolvesSixFour(previous, chord)) return -entryCost;
-  const isResolution = dominantExpectationsAmong(
-    keys,
-    previous,
-    chord.start,
-  ).some((expectation) => expectation.isMetBy(chord.chord) === true);
+  const isResolution = dominantExpectationsAmong(keys, previous).some(
+    (expectation) => expectation.isMetBy(chord.chord) === true,
+  );
   return isResolution ? RESOLUTION : 0;
 }
 
-function keysAmong(
+/** The key hypotheses, settled or not, whose spans cover the event, looked up by place. */
+function keysCovering(
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  event: number,
 ): readonly KeyHypothesis[] {
-  return ofKinds(hypotheses, ["Key"]).filter(
-    (each): each is KeyHypothesis => each.kind === "Key",
+  return meeting(hypotheses, ["Key"], event, event).filter(
+    (each): each is KeyHypothesis => each.kind === "Key" && covers(each, event),
   );
 }
 
@@ -97,17 +98,17 @@ export function dominantExpectationsOf(
   dominant: ChordHypothesis,
   event: number,
 ): readonly Tendency<Chord>[] {
-  return dominantExpectationsAmong(keysAmong(hypotheses), dominant, event);
+  return dominantExpectationsAmong(keysCovering(hypotheses, event), dominant);
 }
 
+/** The expectations of the dominant in each of the keys given, which cover the event asked about, where the key was heard before the dominant began. */
 function dominantExpectationsAmong(
   keys: readonly KeyHypothesis[],
   dominant: ChordHypothesis,
-  event: number,
 ): readonly Tendency<Chord>[] {
-  return keys.flatMap((each) => {
-    if (each.start >= dominant.start) return [];
-    if (!covers(each, event)) return [];
-    return dominantExpectation(dominant.chord, each.key) ?? [];
-  });
+  return keys.flatMap((each) =>
+    each.start >= dominant.start
+      ? []
+      : (dominantExpectation(dominant.chord, each.key) ?? []),
+  );
 }

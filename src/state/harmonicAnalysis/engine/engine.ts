@@ -59,10 +59,11 @@ import { derivedFigures } from "#state/harmonicAnalysis/engine/figureHypotheses.
 import {
   endedBeforeFinder,
   hindsightStart,
-  isBeyondHindsight,
+  isSettledSpan,
   isWeighedWhole,
   likelihoodsKept,
   settledFinder,
+  settlingEndOf,
 } from "#state/harmonicAnalysis/engine/hindsight.ts";
 import {
   type ChordHypothesis,
@@ -257,7 +258,9 @@ export function* snapshotsOf(
       ...[...expectationsBefore.keys()].filter((id) => !expectations.has(id)),
     ]);
     const settling = settledAfter(revision.hypotheses, hindsightStart(heard));
-    revision.hypotheses.settle(settling);
+    revision.hypotheses.settle(settling, (each) =>
+      settlingEndOf(each, revision.hypotheses),
+    );
     for (const id of settling) {
       const likelihood = likelihoods.get(id);
       if (likelihood !== undefined) settledLikelihoods.set(id, likelihood);
@@ -296,7 +299,7 @@ function settledAfter(
         hypothesis !== undefined &&
         hypothesis.kind !== "Cadence" &&
         hypothesis.kind !== "Phrase" &&
-        isBeyondHindsight(hypothesis, horizon) &&
+        isSettledSpan(hypothesis, hypotheses, horizon) &&
         isSettled(id)
       );
     }),

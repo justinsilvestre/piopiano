@@ -93,6 +93,33 @@ describe("likelihoodsKept", () => {
 });
 
 describe("settledFinder", () => {
+  describe("for an unlikely numeral with no end", () => {
+    const numeralOver = (chordEnd: number | undefined) =>
+      settledFinder(
+        new Map<string, Hypothesis>([
+          ["chord", chordForTest("chord", [0, chordEnd])],
+          [
+            "numeral",
+            {
+              ...chordForTest("numeral", [0, undefined], ["chord"]),
+              kind: "Numeral",
+              status: "Unlikely",
+              chordId: "chord",
+            } as unknown as Hypothesis,
+          ],
+        ]),
+        5,
+      )("numeral");
+
+    it("settles it where its chord ended before the start", () => {
+      expect(numeralOver(3)).toBe(true);
+    });
+
+    it("does not settle it while its chord sounds", () => {
+      expect(numeralOver(undefined)).toBe(false);
+    });
+  });
+
   const isSettledAmong = (key: ReturnType<typeof keyForTest>) =>
     settledFinder(
       new Map<string, Hypothesis>([

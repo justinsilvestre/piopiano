@@ -42,6 +42,33 @@ export function isBeyondHindsight(
 }
 
 /**
+ * Where the hypothesis's span ends, as far as settling goes. An unlikely Roman numeral stays as it was last weighed, with no end
+ * if it became unlikely while its chord was sounding, but it is a reading of that chord, so it ends where the chord does.
+ */
+export function settlingEndOf(
+  hypothesis: Hypothesis,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+): number | undefined {
+  if (
+    hypothesis.end !== undefined ||
+    hypothesis.kind !== "Numeral" ||
+    hypothesis.status !== "Unlikely"
+  )
+    return hypothesis.end;
+  return hypotheses.get(hypothesis.chordId)?.end;
+}
+
+/** Whether the hypothesis's span, as far as settling goes, ended before the start of the hindsight. */
+export function isSettledSpan(
+  hypothesis: Hypothesis,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  start: number,
+): boolean {
+  const end = settlingEndOf(hypothesis, hypotheses);
+  return end !== undefined && end <= start;
+}
+
+/**
  * Whether the hypothesis with the given id, as the engine held it, is settled: it ended before the start of the hindsight,
  * and so did everything it rests on, apart from keys. How a key stands at a place before the start of the hindsight is final (see `settledKeyPlaces.ts`),
  * so a reading built on a key over music before it, such as a Roman numeral, settles there although the key is still open.
@@ -59,7 +86,7 @@ export function settledFinder(
     known.set(id, false);
     const settled =
       hypothesis !== undefined &&
-      isBeyondHindsight(hypothesis, start) &&
+      isSettledSpan(hypothesis, hypotheses, start) &&
       hypothesis.restsOn.every((ground) => {
         const each = hypotheses.get(ground);
         return each === undefined || each.kind === "Key" || isSettled(ground);

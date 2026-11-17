@@ -63,12 +63,15 @@ export class Revision extends Map<string, Hypothesis> {
     return super.has(id) || this.#shared.settled.has(id);
   }
 
-  /** Stops listing the hypotheses with the given ids, which can still be looked up. */
-  settle(ids: Iterable<string>): void {
+  /** Stops listing the hypotheses with the given ids, which can still be looked up, by place up to where each one's span ends. */
+  settle(
+    ids: Iterable<string>,
+    endOf: (hypothesis: Hypothesis) => number | undefined = (each) => each.end,
+  ): void {
     for (const id of ids) {
       const hypothesis = super.get(id);
       if (hypothesis === undefined) continue;
-      this.#shared.settled.add(hypothesis);
+      this.#shared.settled.add(hypothesis, endOf(hypothesis));
       super.delete(id);
       this.#kinds.get(hypothesis.kind)?.delete(id);
       this.#lists.delete(hypothesis.kind);
