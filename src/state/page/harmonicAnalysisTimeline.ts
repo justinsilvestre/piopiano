@@ -25,7 +25,10 @@ import {
   type BarPiece,
   barPiecesOf,
 } from "#state/page/harmonicAnalysisBarPieces.ts";
-import { barsShownAt } from "#state/page/harmonicAnalysisBarsShown.ts";
+import {
+  barsWithGroupsAt,
+  type ChordGroup,
+} from "#state/page/harmonicAnalysisChordGroupsShown.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
 import { placedInLane } from "#state/page/harmonicAnalysisLanePlacement.ts";
 import { scoreStepOf } from "#state/page/harmonicAnalysisScoreSteps.ts";
@@ -55,6 +58,19 @@ export type Bar = Readonly<{
   /** What the current event did to the hypothesis, if anything. */
   change: RevisionKind | undefined;
   emphasis: Emphasis;
+  /** The rival readings of the same notes the bar stands for, where it stands for a group of them rather than one reading. */
+  group: GroupShown | undefined;
+}>;
+
+/** A group of rival readings of the same notes, from the likeliest down, each with how it differs from the chords heard. */
+export type GroupShown = Readonly<{
+  id: string;
+  readings: readonly Readonly<{
+    belief: Belief;
+    difference: string;
+    /** Whether the reading is drawn struck through, as a bar of its own would be. */
+    isSetAside: boolean;
+  }>[];
 }>;
 
 /**
@@ -103,7 +119,7 @@ function lanesWorkedOut(
   const emphasisOf = emphasis(analysis, eventIndex, beliefs, chosenId);
   const isLeading = leaderFinder(analysis, beliefs);
   const rankOf = rankFinder(analysis, eventIndex);
-  const shown = barsShownAt(
+  const { shown, groups } = barsWithGroupsAt(
     analysis,
     eventIndex,
     interpretationFollowed(analysis, eventIndex, chosenId)?.memberIds,
@@ -134,9 +150,27 @@ function lanesWorkedOut(
         pieces: barPiecesOf(analysis, eventIndex, bar.belief, bar),
         change: changes.get(bar.belief.hypothesis.id),
         emphasis: emphasisOf?.(bar.belief.hypothesis.id) ?? "Plain",
+        group: groupShown(groups.get(bar.belief.hypothesis.id), rankOf),
       })),
     };
   });
+}
+
+function groupShown(
+  group: ChordGroup | undefined,
+  rankOf: (belief: Belief) => Rank,
+): GroupShown | undefined {
+  return (
+    group && {
+      id: group.id,
+      readings: group.readings.map((reading) => ({
+        ...reading,
+        isSetAside:
+          reading.belief.standing !== "Live" ||
+          rankOf(reading.belief) === "SetAside",
+      })),
+    }
+  );
 }
 
 /**
@@ -146,6 +180,12 @@ function lanesWorkedOut(
 export function labelFor(hypothesis: Hypothesis, room: number): string {
   const { label, shortLabel } = hypothesis;
   return labelWidthOf(label) <= room ? label : (shortLabel ?? label);
+}
+
+/** The label of a group's bar, given the number of readings it holds and the room for it in pixels. */
+export function groupLabelFor(count: number, room: number): string {
+  const label = `${count} other readings of these notes`;
+  return labelWidthOf(label) <= room ? label : `${count} others`;
 }
 
 /**

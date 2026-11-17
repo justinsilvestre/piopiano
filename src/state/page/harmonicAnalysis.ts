@@ -29,6 +29,10 @@ import {
 import { measureOf, timeOf } from "#state/harmonicAnalysis/position.ts";
 import type { Explanation } from "#state/page/harmonicAnalysisExplanation.ts";
 import {
+  type OpenChordGroup,
+  toggledGroup,
+} from "#state/page/harmonicAnalysisOpenChordGroup.ts";
+import {
   noRowsKept,
   type RowsKept,
   rowsKeptAt,
@@ -143,6 +147,8 @@ export type Model = Readonly<{
   prepared: Prepared | undefined;
   /** Whether the changes the current note made to less likely readings are all listed, rather than the first few; it goes back to the first few at each note. */
   showsAllChanges: boolean;
+  /** The group of rival chord readings open on the chords row, if any. */
+  openChordGroup: OpenChordGroup | undefined;
 }>;
 
 export type Inspected =
@@ -172,6 +178,7 @@ export const init: Model = {
   inspected: undefined,
   prepared: undefined,
   showsAllChanges: false,
+  openChordGroup: undefined,
 };
 
 /** The page asking for a passage prepared in development, to show it at the place given once its analysis is worked out. */
@@ -342,6 +349,19 @@ export function update(
       return updated({ ...model, explanation: undefined });
     case ActionType.HARMONIC_ANALYSIS_ALL_CHANGES_SHOWN:
       return updated({ ...model, showsAllChanges: true });
+    case ActionType.HARMONIC_ANALYSIS_CHORD_GROUP_TOGGLED:
+      return updated({
+        ...model,
+        openChordGroup: toggledGroup(model.openChordGroup, action.readingIds),
+      });
+    case ActionType.HARMONIC_ANALYSIS_CHORD_GROUP_ALL_SHOWN:
+      return updated({
+        ...model,
+        openChordGroup: model.openChordGroup && {
+          ...model.openChordGroup,
+          showsAll: true,
+        },
+      });
     default:
       return updated(model);
   }
@@ -413,6 +433,7 @@ function withSource(source: Source, model: Model): Model {
     rowsKept: noRowsKept,
     chosenId: undefined,
     inspected: undefined,
+    openChordGroup: undefined,
   });
 }
 

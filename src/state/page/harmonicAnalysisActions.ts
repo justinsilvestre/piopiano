@@ -13,6 +13,14 @@ export const harmonicAnalysisActions = {
     ({ type: ActionType.HARMONIC_ANALYSIS_SOURCE_CHOSEN, source }) as const,
   harmonicAnalysisAllChangesShown: () =>
     ({ type: ActionType.HARMONIC_ANALYSIS_ALL_CHANGES_SHOWN }) as const,
+  /** Opens the group of rival chord readings that holds the readings given, or closes it if it is open. */
+  harmonicAnalysisChordGroupToggled: (readingIds: readonly string[]) =>
+    ({
+      type: ActionType.HARMONIC_ANALYSIS_CHORD_GROUP_TOGGLED,
+      readingIds,
+    }) as const,
+  harmonicAnalysisChordGroupAllShown: () =>
+    ({ type: ActionType.HARMONIC_ANALYSIS_CHORD_GROUP_ALL_SHOWN }) as const,
   harmonicAnalysisSteppedBack: () =>
     ({ type: ActionType.HARMONIC_ANALYSIS_STEPPED_BACK }) as const,
   harmonicAnalysisSteppedForward: () =>

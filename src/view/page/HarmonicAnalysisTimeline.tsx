@@ -33,6 +33,7 @@ import {
   type RowExpectations,
 } from "#state/page/harmonicAnalysisExpectedOnRows.ts";
 import { expertRowsOf } from "#state/page/harmonicAnalysisExpertRows.ts";
+import type { OpenChordGroup } from "#state/page/harmonicAnalysisOpenChordGroup.ts";
 import { unworkedLeft } from "#state/page/harmonicAnalysisProgress.ts";
 import { scoreStepOf } from "#state/page/harmonicAnalysisScoreSteps.ts";
 import {
@@ -53,6 +54,10 @@ import {
 import type { ScoreInfo } from "#state/page/piece.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { ScoreSheet } from "#view/app/ScoreSheet.tsx";
+import {
+  ChordGroupBar,
+  ChordGroupList,
+} from "#view/page/HarmonicAnalysisChordGroup.tsx";
 import { ExpectedRow } from "#view/page/HarmonicAnalysisExpectedRow.tsx";
 import { ExpertRowView } from "#view/page/HarmonicAnalysisExpertRows.tsx";
 import { RowExpectationsView } from "#view/page/HarmonicAnalysisRowExpectations.tsx";
@@ -221,6 +226,14 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
                     placement={placement}
                     expectations={onRows.get(lane.layer)}
                     inspectedId={inspectedId}
+                    openGroup={model.openChordGroup}
+                  />
+                  <ChordGroupList
+                    analysis={analysis}
+                    placement={placement}
+                    bars={lane.bars}
+                    open={model.openChordGroup}
+                    chosenId={chosenId}
                   />
                   {expertRowsAfter(lane.layer).map((row) => (
                     <ExpertRowView
@@ -328,12 +341,14 @@ function LaneRow({
   placement,
   expectations,
   inspectedId,
+  openGroup,
 }: {
   analysis: Analysis;
   lane: Lane;
   placement: Placement;
   expectations: RowExpectations | undefined;
   inspectedId: string | undefined;
+  openGroup: OpenChordGroup | undefined;
 }) {
   return (
     <div
@@ -356,26 +371,38 @@ function LaneRow({
               ) * ROW_HEIGHT,
           }}
         >
-          {block.bars.map((bar) => (
-            <BarButton
-              key={bar.belief.hypothesis.id}
-              analysis={analysis}
-              placement={placement}
-              hypothesis={bar.belief.hypothesis}
-              standing={bar.belief.standing}
-              likelihood={bar.belief.likelihood}
-              rank={bar.rank}
-              pieces={bar.pieces}
-              isOngoing={bar.belief.span.end === undefined}
-              start={bar.start}
-              end={bar.end}
-              roomEnd={bar.roomEnd}
-              row={bar.row % ROWS_PER_BLOCK}
-              leads={bar.leads}
-              change={bar.change}
-              emphasis={bar.emphasis}
-            />
-          ))}
+          {block.bars.map((bar) =>
+            bar.group ? (
+              <ChordGroupBar
+                key={bar.belief.hypothesis.id}
+                analysis={analysis}
+                placement={placement}
+                bar={bar}
+                group={bar.group}
+                row={bar.row % ROWS_PER_BLOCK}
+                open={openGroup}
+              />
+            ) : (
+              <BarButton
+                key={bar.belief.hypothesis.id}
+                analysis={analysis}
+                placement={placement}
+                hypothesis={bar.belief.hypothesis}
+                standing={bar.belief.standing}
+                likelihood={bar.belief.likelihood}
+                rank={bar.rank}
+                pieces={bar.pieces}
+                isOngoing={bar.belief.span.end === undefined}
+                start={bar.start}
+                end={bar.end}
+                roomEnd={bar.roomEnd}
+                row={bar.row % ROWS_PER_BLOCK}
+                leads={bar.leads}
+                change={bar.change}
+                emphasis={bar.emphasis}
+              />
+            ),
+          )}
         </div>
       ))}
       {expectations && (

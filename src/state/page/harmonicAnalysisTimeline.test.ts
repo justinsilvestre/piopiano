@@ -5,6 +5,7 @@ import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSo
 import { allRowsOf } from "#state/page/harmonicAnalysisRowsForTest.ts";
 import {
   type Bar,
+  groupLabelFor,
   labelFor,
   labelWidthOf,
   lanes,
@@ -200,6 +201,16 @@ describe("lanes, for an analysis that ranks its hypotheses", () => {
       ),
     );
     expect(numeralsAt(0)?.rowCount).toBe(needed);
+  });
+});
+
+describe("groupLabelFor", () => {
+  it("says what the group holds where there is room for it", () => {
+    expect(groupLabelFor(6, 400)).toBe("6 other readings of these notes");
+  });
+
+  it("gives the number of readings alone where room is tight", () => {
+    expect(groupLabelFor(6, 60)).toBe("6 others");
   });
 });
 

@@ -488,6 +488,31 @@ describe("harmonicAnalysis update of an expert's label", () => {
   });
 });
 
+describe("harmonicAnalysis update of a group of rival chords", () => {
+  it("opens the group asked for", () => {
+    const [model] = update(
+      actions.harmonicAnalysisChordGroupToggled(["Gmaj7", "Em7"]),
+      init,
+    );
+    expect(model.openChordGroup).toEqual({
+      readingIds: ["Gmaj7", "Em7"],
+      showsAll: false,
+    });
+  });
+
+  it("lists all the readings of the open group when asked", () => {
+    const [opened] = update(
+      actions.harmonicAnalysisChordGroupToggled(["Gmaj7", "Em7"]),
+      init,
+    );
+    const [model] = update(
+      actions.harmonicAnalysisChordGroupAllShown(),
+      opened,
+    );
+    expect(model.openChordGroup?.showsAll).toBe(true);
+  });
+});
+
 describe("harmonicAnalysis update of a piece from the library", () => {
   const piece = { id: "sonatina", title: "Sonatina", composer: "Clementi" };
   const source = { kind: "Text", musicXml: "<score-partwise/>" } as const;

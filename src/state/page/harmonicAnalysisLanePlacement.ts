@@ -13,10 +13,8 @@ import {
   heardUntil,
   spanUntil,
 } from "#state/harmonicAnalysis/belief.ts";
-import {
-  barsShownAt,
-  type Shown,
-} from "#state/page/harmonicAnalysisBarsShown.ts";
+import type { Shown } from "#state/page/harmonicAnalysisBarsShown.ts";
+import { barsWithGroupsAt } from "#state/page/harmonicAnalysisChordGroupsShown.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
 import { rowsOf } from "#state/page/harmonicAnalysisRows.ts";
 import { type Voice, voiceOf } from "#state/page/harmonicAnalysisVoices.ts";
@@ -131,7 +129,7 @@ export function rowsNeededAt(
   eventIndex: number,
   chosenId: string | undefined,
 ): ReadonlyMap<Layer, number> {
-  const shown = barsShownAt(
+  const { shown } = barsWithGroupsAt(
     analysis,
     eventIndex,
     interpretationFollowed(analysis, eventIndex, chosenId)?.memberIds,

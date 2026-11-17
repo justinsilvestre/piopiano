@@ -1446,3 +1446,100 @@ button.analysis-lane-name:hover {
   outline: 2px solid var(--color-text);
   outline-offset: 1px;
 }
+
+/* A group of rival readings of the same notes: one quiet bar on the chords row, which opens a list of the readings beneath the row. */
+
+.analysis-group-bar {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  height: 16px;
+  padding: 0 6px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: 0.72rem;
+  line-height: 14px;
+  white-space: nowrap;
+  overflow: clip;
+  cursor: pointer;
+  transition:
+    left 0.2s ease,
+    width 0.2s ease,
+    top 0.2s ease;
+}
+
+.analysis-group-bar::before {
+  content: "▸";
+  flex: none;
+  font-size: 0.62rem;
+}
+
+.analysis-group-bar.open::before {
+  content: "▾";
+}
+
+.analysis-group-bar:hover,
+.analysis-group-bar.open {
+  border-color: var(--color-primary);
+  color: var(--color-text);
+}
+
+.analysis-chord-group {
+  padding: 4px 8px 8px max(8px, min(var(--group-left), 100% - 32rem));
+  border-top: 1px solid var(--color-hairline);
+  background: var(--color-surface);
+}
+
+.analysis-chord-group ul {
+  display: grid;
+  gap: 2px;
+  max-width: 34rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.analysis-chord-group li button {
+  display: grid;
+  grid-template-columns: minmax(4.5rem, max-content) 1fr;
+  gap: 10px;
+  width: 100%;
+  padding: 3px 6px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.analysis-chord-group li button:hover,
+.analysis-chord-group li button[aria-pressed="true"] {
+  border-color: var(--color-primary);
+}
+
+.analysis-group-reading {
+  font-weight: 600;
+}
+
+.analysis-group-reading.set-aside {
+  color: var(--color-muted);
+  font-weight: 400;
+  text-decoration: line-through;
+}
+
+.analysis-group-difference {
+  color: var(--color-muted);
+}
+
+.analysis-group-show-all {
+  margin-top: 4px;
+  font-size: 0.8rem;
+}
