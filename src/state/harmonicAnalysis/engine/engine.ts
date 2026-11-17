@@ -286,6 +286,7 @@ export function revised(
             rankings.Chord?.best ?? [],
             memory.bestKeyIds,
             memory.bestPhraseIds,
+            before,
           )
         : undefined,
       isWeighedWhole(kind)

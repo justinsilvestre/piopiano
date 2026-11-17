@@ -15,7 +15,10 @@ import {
   isLive,
   type KeyHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { isAwaitingProof } from "#state/harmonicAnalysis/engine/keyGoingOn.ts";
+import {
+  changesGoneOnFrom,
+  isAwaitingProof,
+} from "#state/harmonicAnalysis/engine/keyGoingOn.ts";
 import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import {
@@ -65,7 +68,13 @@ export function keyEvidenceOf(
   bestChords: readonly Segment[],
   keysBefore: ReadonlySet<string>,
   phrasesBefore: ReadonlySet<string> = new Set(),
+  hypothesesBefore: ReadonlyMap<string, Hypothesis> = hypotheses,
 ): KeyEvidence {
+  const opening = [...keysBefore].flatMap((id) => {
+    const each = hypotheses.get(id) ?? hypothesesBefore.get(id);
+    return each?.kind === "Key" && each.start === 0 ? [keyId(each.key)] : [];
+  });
+  const homeKey = opening[0];
   const closed = [...phrasesBefore].flatMap((id) => {
     const phrase = hypotheses.get(id);
     if (phrase?.kind !== "Phrase" || phrase.cadenceIds.length === 0) return [];
@@ -165,7 +174,16 @@ export function keyEvidenceOf(
       const previous = hypotheses.get(previousId);
       return previous?.kind === "Key" && keyId(previous.key) === keyId(key.key);
     },
-    isAwaitingProof: (key) => isAwaitingProof(hypotheses, phrasesBefore, key),
+    // What the old key awaits is judged on the hypotheses as the event before left them as well,
+    // so that a change re-derived within the event does not lapse while it is being worked out.
+    // Variant: the key the piece began in, heard going on, is never set aside; other keys are regions within it.
+    isAwaitingProof: (key) =>
+      (homeKey !== undefined &&
+        keyId(key.key) === homeKey &&
+        (changesGoneOnFrom(hypotheses, key).length > 0 ||
+          changesGoneOnFrom(hypothesesBefore, key).length > 0)) ||
+      isAwaitingProof(heard, hypotheses, phrasesBefore, key) ||
+      isAwaitingProof(heard, hypothesesBefore, phrasesBefore, key),
   };
 }
 

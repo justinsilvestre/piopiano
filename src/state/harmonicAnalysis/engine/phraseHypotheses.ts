@@ -39,7 +39,10 @@ import {
   type Heard,
   topAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
-import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
+import {
+  beatLengthOf,
+  metricWeight,
+} from "#state/harmonicAnalysis/observations/metricWeight.ts";
 import {
   phrase,
   phraseBegun,
@@ -362,13 +365,10 @@ function pausesBefore(heard: Heard, end: number): boolean | undefined {
   );
 }
 
-/** The metric weight of a downbeat, the strongest a moment can have. */
-const STRONGEST = 5;
-
 /** A phrase costs this much for each measure it falls short of or goes beyond four or eight measures (Burstein & Straus, p. 488). */
 const PER_MEASURE_FROM_TYPICAL = 1.5;
 
-/** A phrase costs this much for each level its goal falls below the downbeat (Kostka, Payne & Almén, p. 149). */
+/** A phrase costs this much for each level its goal falls below the downbeat of its own meter, the strongest moment of any measure (Kostka, Payne & Almén, p. 149). */
 const PER_WEAKER_GOAL = 0.5;
 
 /**
@@ -384,10 +384,11 @@ export function typicalityCost(
   const fromTypical = Math.min(
     ...[4, 8].map((typical) => Math.abs(measures - typical)),
   );
-  const weight = heard.events[goalStart]?.metricWeight ?? STRONGEST;
+  const goal = heard.events[goalStart];
+  const downbeat = goal === undefined ? 0 : metricWeight(0, goal.timeSignature);
   return (
     fromTypical * PER_MEASURE_FROM_TYPICAL +
-    (STRONGEST - weight) * PER_WEAKER_GOAL
+    (downbeat - (goal?.metricWeight ?? downbeat)) * PER_WEAKER_GOAL
   );
 }
 
