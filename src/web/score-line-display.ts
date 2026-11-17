@@ -80,6 +80,20 @@ export class ScoreLineDisplay extends OpenSheetMusicDisplay {
     return removed.length > 0 || added.length > 0;
   }
 
+  /** The extent of the stretches drawn, in pixels from the left of the image, or undefined when none is drawn. */
+  drawnExtent(): Readonly<{ left: number; right: number }> | undefined {
+    const drawn = [...this.drawn.keys()].flatMap((index) => {
+      const chunk = this.chunks[index];
+      return chunk ? [chunk] : [];
+    });
+    if (drawn.length === 0) return undefined;
+    const scale = PIXELS_PER_UNIT * this.Zoom;
+    return {
+      left: Math.min(...drawn.map((chunk) => chunk.left)) * scale,
+      right: Math.max(...drawn.map((chunk) => chunk.right)) * scale,
+    };
+  }
+
   protected override createOrRefreshRenderBackend(pageWidth?: number) {
     super.createOrRefreshRenderBackend(pageWidth);
     // An empty set of windows makes `render` draw no system at all.
