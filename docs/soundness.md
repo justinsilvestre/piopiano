@@ -9,6 +9,7 @@ These are the qualities that make the features feel right, beyond doing what the
 - [ ] Changing tempo or hands during playback does not cause a skipped or doubled note.
 - [ ] Rendering a typical piece (up to about 200 measures) completes within two seconds on a mid-range laptop; longer pieces show a loading indicator rather than a frozen screen.
 - [ ] Scrolling and zooming the score stay smooth while a piece is playing.
+- [ ] Working out a piece's harmonic analysis takes about as long per beat late in the piece as early on, so a movement of 2,000 notes is analysed in about a minute on a mid-range laptop. The analysis follows each note as it is played, but weighs keys, phrases, and how likely each reading is once a beat, or once every half beat where the beats are slow. Temperley's key-finding program likewise judges the key once per strong beat, not once per note (_The Cognition of Basic Musical Structures_, 2001, p. 214). **(technical)**
 
 ## Correctness of the step model
 
