@@ -75,13 +75,14 @@ export function pathShortfalls(
 
 /**
  * Where tables that begin at the given event start from, as these tables have it: for each stage active there, the least cost of a path
- * up to where it begins; the gap's cost there; and the costs of passing to a hypothesis at each event up to it, those before these tables'
- * first event as the start they began from had them.
+ * up to where it begins, or, where the start keeps own costs, up to the event before; the gap's cost there; and the costs of passing to
+ * a hypothesis at each event up to it, those before these tables' first event as the start they began from had them.
  */
 export function pathStartAt(
   tables: PathTables,
   event: number,
   before?: PathStart,
+  keepsOwnCosts = false,
 ): PathStart {
   const { stages, spans, forwardAt, costAt, first } = tables;
   const enteringCosts = [...(before?.enteringCosts ?? [])];
@@ -105,10 +106,13 @@ export function pathStartAt(
         const stage = stageAt(stages, index);
         return [
           stage.id,
-          forwardAt(event, index) - stage.entryCost - ownCostUpTo(index),
+          keepsOwnCosts
+            ? forwardAt(event, index) - costAt(index, event)
+            : forwardAt(event, index) - stage.entryCost - ownCostUpTo(index),
         ];
       }),
     ),
+    keepsOwnCosts,
     gapCost: forwardAt(event, stages.length),
     enteringCosts,
   };

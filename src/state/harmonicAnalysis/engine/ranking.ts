@@ -11,7 +11,6 @@ import type {
   Segment,
   ShortfallRun,
 } from "#state/harmonicAnalysis/analysis.ts";
-import { detourOf } from "#state/harmonicAnalysis/detour.ts";
 import {
   basslessCostAt,
   bassStage,
@@ -52,7 +51,16 @@ import {
 import { resolutionCostAfter } from "#state/harmonicAnalysis/engine/resolutionCosts.ts";
 import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
+  joinedKeyPlaces,
+  noSettledKeyPlaces,
+  type SettledKeyPlaces,
+  settledKeyPlacesBefore,
+  settledLeastShortfall,
+  settledShortfallAt,
+} from "#state/harmonicAnalysis/engine/settledKeyPlaces.ts";
+import {
   clippedBefore,
+  detourAfter,
   joinedPaths,
 } from "#state/harmonicAnalysis/engine/settledPath.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
@@ -99,6 +107,8 @@ const OUTRANKING: ReadonlySet<string> = new Set(
 export type RankingStart = Readonly<{
   path: PathStart;
   settledBest: readonly Segment[];
+  /** How the keys stood before the start, as they did when the music passed the horizon. */
+  settledKeyPlaces?: SettledKeyPlaces;
 }>;
 
 /** How far back the ranking weighs the music: where it starts from, if anywhere but the first event, and the start of the hindsight now. */
@@ -135,11 +145,16 @@ export function rankLayer(
     (each) => isRanked(each, kind) && isLive(each),
   );
   const live = ranked.filter((each) => !isBeyondHindsight(each, first));
-  const settledIds = new Set(
-    ranked
-      .filter((each) => isBeyondHindsight(each, first))
-      .map((each) => each.id),
-  );
+  // A hypothesis that ended before the start is no longer ranked, whether or not the engine still lists it.
+  const isSettled = (id: string) => {
+    const each = hypotheses.get(id);
+    return (
+      each !== undefined &&
+      isRanked(each, kind) &&
+      isLive(each) &&
+      isBeyondHindsight(each, first)
+    );
+  };
   const decorations = decorationsByChord(hypotheses);
   const context = { decorations, hypotheses, keyEvidence };
   const tables = pathTables(
@@ -151,14 +166,19 @@ export function rankLayer(
     start?.path,
   );
   const settledBest = start?.settledBest ?? [];
-  const best = joinedPaths(settledBest, bestPath(tables));
+  const windowBest = bestPath(tables);
+  const best = joinedPaths(settledBest, windowBest);
   const onBest = new Set(best.map((step) => step.id));
   // A hypothesis the best path takes in, before the start or after it, falls behind it by nothing.
   const windowShortfalls = shortfallsOf(tables);
+  const settledKeys = start?.settledKeyPlaces ?? noSettledKeyPlaces;
+  // A key is measured by the best path through it anywhere in its span, as it stood where the span lies before the start.
   const shortfalls = new Map(
     [...windowShortfalls].map(([id, shortfall]) => [
       id,
-      onBest.has(id) ? 0 : shortfall,
+      onBest.has(id)
+        ? 0
+        : Math.min(shortfall, settledLeastShortfall(settledKeys, id)),
     ]),
   );
   const isWithin = (each: Hypothesis) => !isBeyondHindsight(each, horizon);
@@ -177,20 +197,51 @@ export function rankLayer(
   const settledSegments = segmentsById(settledBest);
   const indexOf = new Map(live.map((each, index) => [each.id, index]));
   const least = leastOf(tables);
-  const held =
-    kind === "Key" ? heldKeysByPlace(best, hypotheses, live) : new Map();
+  const keyPlaces =
+    kind === "Key"
+      ? joinedKeyPlaces(
+          settledKeys,
+          {
+            runs: runsOf(live, tables, least),
+            held: heldKeysByPlace(best, hypotheses, live),
+          },
+          first,
+        )
+      : undefined;
   // A hypothesis no longer ranked is taken as likely wherever it is asked about, as it was when the music passed the horizon,
-  // and so is one where the best path before the start takes it in.
+  // and so is one where the best path before the start takes it in. A key stands before the start as it stood then.
   const shortfallAt = (id: string, event: number) => {
-    if (settledIds.has(id)) return 0;
     const taken = settledSegments.get(id) ?? [];
     if (taken.some((each) => each.from <= event && event < each.to)) return 0;
+    if (kind === "Key" && (event < first || isSettled(id)))
+      return settledShortfallAt(settledKeys, id, event) ?? 0;
+    if (isSettled(id)) return 0;
     const index = indexOf.get(id) ?? -1;
     const at = Math.max(event, first);
     return tables.forwardAt(at, index) + tables.backwardAt(at, index) - least;
   };
   const isLikelyAt = (id: string, event: number) =>
     shortfallAt(id, event) <= MARGINS[kind] + TOLERANCE;
+  const alternatives = [
+    // A key that ended before the start of the hindsight stays among the alternatives as it ranked when the music passed the horizon.
+    ...live
+      .filter(
+        (each) =>
+          (kind === "Key" || isWithin(each)) &&
+          !isUnlikely(each) &&
+          !onBest.has(each.id),
+      )
+      .map((each) => ({
+        id: each.id,
+        shortfall: shortfalls.get(each.id) ?? 0,
+        detour: detourAfter(
+          settledBest,
+          windowBest,
+          pathThrough(tables, each.id),
+        ),
+      })),
+    ...settledKeys.alternatives.filter((each) => isSettled(each.id)),
+  ].sort((one, other) => one.shortfall - other.shortfall);
   return {
     isLikelyAt,
     shortfallAt,
@@ -199,31 +250,34 @@ export function rankLayer(
       .map((each) => ({ ...each, status: "Unlikely", reasons: [reason] })),
     ranking: {
       best,
-      alternatives: live
-        .filter(
-          (each) => isWithin(each) && !isUnlikely(each) && !onBest.has(each.id),
-        )
-        .map((each) => ({
-          id: each.id,
-          shortfall: shortfalls.get(each.id) ?? 0,
-          detour: detourOf(
-            best,
-            joinedPaths(settledBest, pathThrough(tables, each.id)),
-          ),
-        }))
-        .sort((one, other) => one.shortfall - other.shortfall),
+      alternatives,
       margin: MARGINS[kind],
-      ...(kind === "Key"
-        ? { shortfallsByPlace: runsOf(live, tables, least) }
+      ...(keyPlaces !== undefined ? { shortfallsByPlace: keyPlaces.runs } : {}),
+      ...(keyPlaces !== undefined && keyPlaces.held.size > 0
+        ? { heldByPlace: keyPlaces.held }
         : {}),
-      ...(held.size > 0 ? { heldByPlace: held } : {}),
     },
     startAfter:
       horizon <= first
         ? start
         : {
-            path: pathStartAt(tables, horizon, start?.path),
+            path: pathStartAt(tables, horizon, start?.path, kind === "Key"),
             settledBest: clippedBefore(best, horizon),
+            ...(keyPlaces !== undefined
+              ? {
+                  settledKeyPlaces: settledKeyPlacesBefore(
+                    keyPlaces,
+                    alternatives,
+                    (id) => {
+                      const each = hypotheses.get(id);
+                      return (
+                        each !== undefined && isBeyondHindsight(each, horizon)
+                      );
+                    },
+                    horizon,
+                  ),
+                }
+              : {}),
           },
   };
 }

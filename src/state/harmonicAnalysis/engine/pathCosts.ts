@@ -24,11 +24,16 @@ type Table = (event: number, state: number) => number;
  * Where tables begin when they do not begin at the first event: that event; for each stage then active, by its id,
  * the least cost of a path up to where the stage begins, passing to it there; and the least cost of a path up to the event in the gap.
  * These stand as they did when the music passed the horizon. What a stage itself costs is worked out afresh from where it begins,
- * so that what was learned since about the music it spans is counted.
+ * so that what was learned since about the music it spans is counted, unless the start keeps it.
  */
 export type PathStart = Readonly<{
   event: number;
   costsBefore: ReadonlyMap<string, number>;
+  /**
+   * Whether `costsBefore` also holds what each stage cost from where it begins up to the event before the start, as it stood when the music passed the horizon,
+   * so that the stage's cost there is not worked out again.
+   */
+  keepsOwnCosts: boolean;
   gapCost: number;
   /**
    * By event, up to the start's, the least a path up to the event before cost where it could pass to a hypothesis beginning at the event,
@@ -138,16 +143,14 @@ function setStartRow(
 ): void {
   for (const index of spans.active[start.event] ?? []) {
     const stage = stageAt(stages, index);
-    set(
-      start.event,
-      index,
-      (start.costsBefore.get(stage.id) ??
-        start.enteringCosts[stage.start] ??
-        0) +
-        stage.entryCost +
-        ownCostsBefore(stage, start.event) +
-        costAt(index, start.event),
-    );
+    const kept = start.costsBefore.get(stage.id);
+    const before =
+      start.keepsOwnCosts && kept !== undefined
+        ? kept
+        : (kept ?? start.enteringCosts[stage.start] ?? 0) +
+          stage.entryCost +
+          ownCostsBefore(stage, start.event);
+    set(start.event, index, before + costAt(index, start.event));
   }
   set(start.event, stages.length, start.gapCost);
 }

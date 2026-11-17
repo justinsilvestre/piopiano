@@ -43,7 +43,8 @@ export function isBeyondHindsight(
 
 /**
  * Whether the hypothesis with the given id, as the engine held it, is settled: it ended before the start of the hindsight,
- * and so did everything it rests on. A reading that rests on one still revisable, such as a Roman numeral in a key still open, follows it.
+ * and so did everything it rests on, apart from keys. How a key stands at a place before the start of the hindsight is final (see `settledKeyPlaces.ts`),
+ * so a reading built on a key over music before it, such as a Roman numeral, settles there although the key is still open.
  */
 export function settledFinder(
   hypotheses: ReadonlyMap<string, Hypothesis>,
@@ -59,9 +60,10 @@ export function settledFinder(
     const settled =
       hypothesis !== undefined &&
       isBeyondHindsight(hypothesis, start) &&
-      hypothesis.restsOn.every(
-        (ground) => !hypotheses.has(ground) || isSettled(ground),
-      );
+      hypothesis.restsOn.every((ground) => {
+        const each = hypotheses.get(ground);
+        return each === undefined || each.kind === "Key" || isSettled(ground);
+      });
     known.set(id, settled);
     return settled;
   };
@@ -71,11 +73,10 @@ export function settledFinder(
 /**
  * Whether a ranked layer is weighed over the whole passage rather than from the start of the hindsight.
  * A phrase is found only once its cadence is heard, often long after it began, and how it ranks changes with the phrases found after it.
- * A key spans much of a piece, and how a path of keys ranks changes as later cadences confirm or deny a change of key:
- * weighed from the horizon, the keys of Mozart's K. 282 first movement differed for 39% of the music.
+ * Keys are weighed from the start of the hindsight, with how they stood before it kept (see `settledKeyPlaces.ts`).
  */
 export function isWeighedWhole(kind: RankedKind): boolean {
-  return kind === "Key" || kind === "Phrase";
+  return kind === "Phrase";
 }
 
 /**

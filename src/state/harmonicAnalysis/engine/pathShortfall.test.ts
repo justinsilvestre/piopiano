@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  type PathTables,
   pathShortfalls,
   pathStartAt,
   pathTables,
@@ -193,4 +194,47 @@ describe("pathTables from a start", () => {
       });
     }
   });
+});
+
+describe("pathTables from a start that keeps own costs", () => {
+  const LATEST = 15;
+  const FIRST = 6;
+  const gapCostAt = (event: number) => 2 + (event % 3);
+  /** The stages with every cost before the start raised, as if what was learned since had changed them. */
+  const raisedBefore = (stages: readonly Stage[]) =>
+    stages.map((each) => ({
+      ...each,
+      costAt: (event: number) => each.costAt(event) + (event < FIRST ? 5 : 0),
+    }));
+  const fromFirst = (tables: PathTables) =>
+    bestPath(tables)
+      .filter((segment) => segment.to > FIRST)
+      .map((segment) => ({ ...segment, from: Math.max(segment.from, FIRST) }));
+
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    const stages = stagesFrom(seed);
+    const whole = pathTables(stages, LATEST, gapCostAt);
+    const start = pathStartAt(whole, FIRST, undefined, true);
+
+    it(`gives the best path from the start as the whole tables do (seed ${seed})`, () => {
+      expect(bestPath(pathTables(stages, LATEST, gapCostAt, start))).toEqual(
+        fromFirst(whole),
+      );
+    });
+
+    it(`does not weigh again what a hypothesis cost before the start (seed ${seed})`, () => {
+      expect(
+        bestPath(pathTables(raisedBefore(stages), LATEST, gapCostAt, start)),
+      ).toEqual(fromFirst(whole));
+    });
+
+    it(`gives a hypothesis that begins after the start the same shortfall (seed ${seed})`, () => {
+      const later = stages.filter((each) => each.start > FIRST);
+      const shortfalls = (tables: PathTables) =>
+        later.map((each) => shortfallsOf(tables).get(each.id));
+      expect(
+        shortfalls(pathTables(raisedBefore(stages), LATEST, gapCostAt, start)),
+      ).toEqual(shortfalls(whole));
+    });
+  }
 });

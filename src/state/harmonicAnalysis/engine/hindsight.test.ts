@@ -106,10 +106,22 @@ describe("settledFinder", () => {
     expect(isSettledAmong(keyForTest("key", [0, 4]))("chord")).toBe(true);
   });
 
-  it("does not settle a hypothesis resting on one still open", () => {
+  it("settles a hypothesis resting on a key still open, since how the key stands there is final", () => {
     expect(isSettledAmong(keyForTest("key", [0, undefined]))("chord")).toBe(
-      false,
+      true,
     );
+  });
+
+  it("does not settle a hypothesis resting on another still open", () => {
+    expect(
+      settledFinder(
+        new Map<string, Hypothesis>([
+          ["open", chordForTest("open", [0, undefined])],
+          ["chord", chordForTest("chord", [0, 3], ["open"])],
+        ]),
+        5,
+      )("chord"),
+    ).toBe(false);
   });
 
   it("does not settle a hypothesis it does not know", () => {

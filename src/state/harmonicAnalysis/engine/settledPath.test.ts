@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Segment } from "#state/harmonicAnalysis/analysis.ts";
+import { detourOf } from "#state/harmonicAnalysis/detour.ts";
 import {
   clippedBefore,
+  detourAfter,
   joinedPaths,
 } from "#state/harmonicAnalysis/engine/settledPath.ts";
 
@@ -45,5 +47,17 @@ describe("joinedPaths", () => {
 
   it("gives the later path alone after nothing", () => {
     expect(joinedPaths([], [segment("c", 5, 9)])).toEqual([segment("c", 5, 9)]);
+  });
+});
+
+describe("detourAfter", () => {
+  const settled = [segment("a", 0, 3), segment("b", 3, 5)];
+  const best = [segment("b", 5, 7), segment("c", 7, 9), segment("d", 9, 12)];
+  const path = [segment("b", 5, 7), segment("e", 7, 9), segment("d", 9, 12)];
+
+  it("gives the detour the whole paths give", () => {
+    expect(detourAfter(settled, best, path)).toEqual(
+      detourOf(joinedPaths(settled, best), joinedPaths(settled, path)),
+    );
   });
 });
