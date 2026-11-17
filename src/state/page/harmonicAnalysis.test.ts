@@ -76,6 +76,19 @@ describe("harmonicAnalysis update", () => {
     expect(analysis.events[model.eventIndex]?.onset).toBe(2);
   });
 
+  it("moves to the first event when a measure before the passage is chosen", () => {
+    const [model] = update(actions.harmonicAnalysisMeasureChosen(0), {
+      ...init,
+      eventIndex: 5,
+    });
+    expect(model.eventIndex).toBe(0);
+  });
+
+  it("moves to the last event when a measure after the passage is chosen", () => {
+    const [model] = update(actions.harmonicAnalysisMeasureChosen(10_000), init);
+    expect(model.eventIndex).toBe(lastEvent);
+  });
+
   it("chooses a hypothesis", () => {
     const [model] = update(
       actions.harmonicAnalysisHypothesisChosen("key-C"),

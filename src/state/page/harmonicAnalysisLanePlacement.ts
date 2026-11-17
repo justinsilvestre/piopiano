@@ -16,6 +16,7 @@ import {
 import type { Shown } from "#state/page/harmonicAnalysisBarsShown.ts";
 import { barsWithGroupsAt } from "#state/page/harmonicAnalysisChordGroupsShown.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
+import { onsetsOf } from "#state/page/harmonicAnalysisOnsets.ts";
 import { rowsOf } from "#state/page/harmonicAnalysisRows.ts";
 import { type Voice, voiceOf } from "#state/page/harmonicAnalysisVoices.ts";
 
@@ -154,13 +155,3 @@ function voiceOrderOf({ hypothesis }: Belief): number {
 }
 
 const VOICE_ORDER: readonly Voice[] = ["Melody", "Inner", "Bass"];
-
-const onsetsByAnalysis = new WeakMap<Analysis, readonly number[]>();
-
-function onsetsOf(analysis: Analysis): readonly number[] {
-  const known = onsetsByAnalysis.get(analysis);
-  if (known) return known;
-  const onsets = analysis.events.map((event) => event.onset);
-  onsetsByAnalysis.set(analysis, onsets);
-  return onsets;
-}

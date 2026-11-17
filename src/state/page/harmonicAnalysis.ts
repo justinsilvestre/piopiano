@@ -29,6 +29,10 @@ import {
 import { measureOf, timeOf } from "#state/harmonicAnalysis/position.ts";
 import type { Explanation } from "#state/page/harmonicAnalysisExplanation.ts";
 import {
+  firstEventFrom,
+  onsetsOf,
+} from "#state/page/harmonicAnalysisOnsets.ts";
+import {
   type OpenChordGroup,
   toggledGroup,
 } from "#state/page/harmonicAnalysisOpenChordGroup.ts";
@@ -583,10 +587,12 @@ function atEvent(eventIndex: number, model: Model): Model {
 /** The first event of the measure, or, for a measure after all the events worked out so far, the last of them. */
 function firstEventOfMeasure(measureNumber: number, model: Model): number {
   const analysis = analysisOf(model);
-  const measures = analysis.events.map((event) =>
-    measureOf(analysis, event.onset),
-  );
-  const found = measures.indexOf(measureNumber);
-  if (found !== -1) return found;
-  return measureNumber > (measures.at(-1) ?? 0) ? measures.length - 1 : 0;
+  const onsets = onsetsOf(analysis);
+  const found = firstEventFrom(onsets, timeOf(analysis, measureNumber, 1));
+  const onset = onsets[found];
+  if (onset !== undefined && measureOf(analysis, onset) === measureNumber)
+    return found;
+  const last = onsets.at(-1);
+  const lastMeasure = last === undefined ? 0 : measureOf(analysis, last);
+  return measureNumber > lastMeasure ? onsets.length - 1 : 0;
 }
