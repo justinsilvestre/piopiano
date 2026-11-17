@@ -9,7 +9,7 @@ import type {
 } from "#state/harmonicAnalysis/analysis.ts";
 import {
   type Belief,
-  beliefsAt,
+  beliefIn,
   compareByLikelihood,
   heardUntil,
   spanUntil,
@@ -24,6 +24,7 @@ import {
   chordGroupsOf,
   type Sonority,
 } from "#state/page/harmonicAnalysisChordGroups.ts";
+import type { Stretch } from "#state/page/harmonicAnalysisStretch.ts";
 
 /** Rival readings of the same notes, from the likeliest down, each with how it differs from the chords heard. */
 export type ChordGroup = Readonly<{
@@ -32,7 +33,8 @@ export type ChordGroup = Readonly<{
 }>;
 
 /**
- * The hypotheses with bars at an event (see `barsShownAt`), with the chords row's rivals of the same notes gathered into groups.
+ * The hypotheses with bars at an event (see `barsShownAt`), over the stretch where one is given,
+ * with the chords row's rivals of the same notes gathered into groups.
  * The chosen reading keeps its own bar, and the chords heard are those of the given way of hearing.
  */
 export function barsWithGroupsAt(
@@ -40,11 +42,12 @@ export function barsWithGroupsAt(
   eventIndex: number,
   memberIds: ReadonlySet<string> | undefined,
   chosenId: string | undefined,
+  stretch?: Stretch,
 ): Readonly<{
   shown: readonly Shown[];
   groups: ReadonlyMap<string, ChordGroup>;
 }> {
-  const shown = barsShownAt(analysis, eventIndex, memberIds, chosenId);
+  const shown = barsShownAt(analysis, eventIndex, memberIds, chosenId, stretch);
   const isChosen = ({ belief }: Shown) => belief.hypothesis.id === chosenId;
   const isHeard = (id: string) =>
     id === chosenId || (memberIds?.has(id) ?? false);
@@ -122,12 +125,6 @@ export function withChordGroups(
 function sonorityFinder(analysis: Analysis, eventIndex: number) {
   const until = heardUntil(analysis, eventIndex);
   const notes = notesById(analysis);
-  const beliefs = new Map(
-    beliefsAt(analysis, eventIndex).map((belief) => [
-      belief.hypothesis.id,
-      belief,
-    ]),
-  );
   const chordOf = (
     hypothesis: Hypothesis,
     span: Readonly<{ start: number; end: number }>,
@@ -152,7 +149,7 @@ function sonorityFinder(analysis: Analysis, eventIndex: number) {
     const { hypothesis } = belief;
     if (hypothesis.noteIds !== undefined) return chordOf(hypothesis, span);
     const parts = (hypothesis.dependsOn ?? []).flatMap((id) => {
-      const part = beliefs.get(id);
+      const part = beliefIn(analysis, id, eventIndex);
       return part?.hypothesis.noteIds === undefined
         ? []
         : [chordOf(part.hypothesis, spanUntil(part.span, until))];

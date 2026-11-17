@@ -8,9 +8,11 @@ import {
 } from "#state/harmonicAnalysis/analysis.ts";
 import {
   type Belief,
-  beliefsAt,
+  beliefsOver,
   compareByLikelihood,
+  standingIn,
 } from "#state/harmonicAnalysis/belief.ts";
+import type { Stretch } from "#state/page/harmonicAnalysisStretch.ts";
 
 /** A hypothesis with a bar. */
 export type Shown = Readonly<{
@@ -31,8 +33,9 @@ export function barsShownAt(
   eventIndex: number,
   memberIds: ReadonlySet<string> | undefined,
   chosenId: string | undefined,
+  stretch?: Stretch,
 ): readonly Shown[] {
-  const alongside = shownAt(analysis, eventIndex).filter(
+  const alongside = shownAt(analysis, eventIndex, stretch).filter(
     alongsideFilter(analysis, eventIndex, memberIds, chosenId),
   );
   const isTaken = (belief: Belief) =>
@@ -113,25 +116,21 @@ function withoutLookAlikes(
 }
 
 /**
- * The hypotheses that have bars at an event: those the notes have not ruled out, leaving out any that had already been set aside
- * at the event before, so that a hypothesis is struck through for one event before it goes.
+ * The hypotheses that have bars at an event, over the stretch where one is given: those the notes have not ruled out,
+ * leaving out any that had already been set aside at the event before, so that a hypothesis is struck through for one event before it goes.
  */
 export function shownAt(
   analysis: Analysis,
   eventIndex: number,
+  stretch?: Stretch,
 ): readonly Belief[] {
-  const setAsideBefore = new Set(
-    eventIndex === 0
-      ? []
-      : beliefsAt(analysis, eventIndex - 1)
-          .filter((belief) => belief.standing !== "Live")
-          .map((belief) => belief.hypothesis.id),
-  );
-  return beliefsAt(analysis, eventIndex).filter(
+  const wasSetAside = (id: string) =>
+    eventIndex > 0 &&
+    (standingIn(analysis, id, eventIndex - 1) ?? "Live") !== "Live";
+  return beliefsOver(analysis, eventIndex, stretch).filter(
     (belief) =>
       belief.standing === "Live" ||
-      (belief.standing === "SetAside" &&
-        !setAsideBefore.has(belief.hypothesis.id)),
+      (belief.standing === "SetAside" && !wasSetAside(belief.hypothesis.id)),
   );
 }
 

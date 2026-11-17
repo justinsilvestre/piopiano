@@ -38,6 +38,11 @@ import type { OpenChordGroup } from "#state/page/harmonicAnalysisOpenChordGroup.
 import { unworkedLeft } from "#state/page/harmonicAnalysisProgress.ts";
 import { scoreStepOf } from "#state/page/harmonicAnalysisScoreSteps.ts";
 import {
+  eventsIn,
+  type Stretch,
+  stretchInView,
+} from "#state/page/harmonicAnalysisStretch.ts";
+import {
   type Bar,
   blocksOf,
   type Lane,
@@ -139,6 +144,7 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
     () => placement && positionsOf(analysis, placement),
     [analysis, placement],
   );
+  const stretch = stretchInView(model);
   const box = useRefittedPassage(model.passageZoom !== undefined);
   return (
     <section
@@ -186,6 +192,16 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
                     ),
                   );
               },
+              "stretch-drawn": (event) => {
+                const drawn = parse(stretchDrawnSchema, event.detail);
+                if (drawn.ok)
+                  dispatch(
+                    actions.harmonicAnalysisStretchDrawn(
+                      drawn.value.left,
+                      drawn.value.right,
+                    ),
+                  );
+              },
               "measure-selected": (event) => {
                 const selected = parse(measureSchema, event.detail);
                 if (selected.ok)
@@ -214,10 +230,11 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
         </div>
         {placement && positions && (
           <>
-            <TensionRow model={model} positions={positions} />
+            <TensionRow model={model} positions={positions} stretch={stretch} />
             <EventRow
               analysis={analysis}
               placement={placement}
+              stretch={stretch}
               eventIndex={eventIndex}
               counts={changeCounts(analysis, chosenId, eventIndex)}
             />
@@ -228,34 +245,38 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
                 inspected={model.inspected}
               />
             )}
-            {lanes(analysis, eventIndex, chosenId, model.rowsKept.lanes).map(
-              (lane) => (
-                <Fragment key={lane.layer}>
-                  <LaneRow
-                    lane={lane}
+            {lanes(
+              analysis,
+              eventIndex,
+              chosenId,
+              model.rowsKept.lanes,
+              stretch,
+            ).map((lane) => (
+              <Fragment key={lane.layer}>
+                <LaneRow
+                  lane={lane}
+                  positions={positions}
+                  passageEnd={analysis.length}
+                  expectations={onRows.get(lane.layer)}
+                  inspectedId={inspectedId}
+                  openGroup={model.openChordGroup}
+                />
+                <ChordGroupList
+                  positions={positions}
+                  bars={lane.bars}
+                  open={model.openChordGroup}
+                  chosenId={chosenId}
+                />
+                {expertRowsAfter(lane.layer).map((row) => (
+                  <ExpertRowView
+                    key={row.name}
                     positions={positions}
-                    passageEnd={analysis.length}
-                    expectations={onRows.get(lane.layer)}
-                    inspectedId={inspectedId}
-                    openGroup={model.openChordGroup}
+                    row={row}
+                    inspected={model.inspected}
                   />
-                  <ChordGroupList
-                    positions={positions}
-                    bars={lane.bars}
-                    open={model.openChordGroup}
-                    chosenId={chosenId}
-                  />
-                  {expertRowsAfter(lane.layer).map((row) => (
-                    <ExpertRowView
-                      key={row.name}
-                      positions={positions}
-                      row={row}
-                      inspected={model.inspected}
-                    />
-                  ))}
-                </Fragment>
-              ),
-            )}
+                ))}
+              </Fragment>
+            ))}
           </>
         )}
       </div>
@@ -289,45 +310,54 @@ const placementSchema = z.object({
   lefts: z.array(z.number()),
   width: z.number(),
 });
+const stretchDrawnSchema = z.object({ left: z.number(), right: z.number() });
 const measureSchema = z.object({ measureNumber: z.number() });
 
 /** A note that changed at least this many readings in the way of hearing followed has a larger dot. */
 const BUSY_FROM = 5;
 
-/** One dot for each note, larger where a note heard so far changed more in the way of hearing followed, and small where it changed nothing. Choosing a dot moves to its note. */
+/**
+ * One dot for each note in the stretch drawn, larger where a note heard so far changed more in the way of hearing followed,
+ * and small where it changed nothing. Choosing a dot moves to its note.
+ */
 function EventRow({
   analysis,
   placement,
+  stretch,
   eventIndex,
   counts,
 }: {
   analysis: Analysis;
   placement: Placement;
+  stretch: Stretch | undefined;
   eventIndex: number;
   counts: readonly (number | undefined)[];
 }) {
   const dispatch = useAppDispatch();
+  const { from, to } = eventsIn(analysis, stretch);
   return (
     <div className="analysis-lane analysis-events">
       <span className="analysis-lane-name">Changes</span>
-      {analysis.events.map((event, index) => (
-        <button
-          type="button"
-          // biome-ignore lint/suspicious/noArrayIndexKey: the events never change order.
-          key={index}
-          className={clsx(
-            "analysis-event",
-            index === eventIndex && "current",
-            index > eventIndex && "unheard",
-            counts[index] === 0 && "quiet",
-            (counts[index] ?? 0) >= BUSY_FROM && "busy",
-          )}
-          style={{ left: placement.lefts[scoreStepOf(analysis, index)] }}
-          aria-label={eventLabel(analysis, event.onset, counts[index])}
-          aria-current={index === eventIndex ? "step" : undefined}
-          onClick={() => dispatch(actions.harmonicAnalysisEventChosen(index))}
-        />
-      ))}
+      {analysis.events.slice(from, to).map((event, offset) => {
+        const index = from + offset;
+        return (
+          <button
+            type="button"
+            key={index}
+            className={clsx(
+              "analysis-event",
+              index === eventIndex && "current",
+              index > eventIndex && "unheard",
+              counts[index] === 0 && "quiet",
+              (counts[index] ?? 0) >= BUSY_FROM && "busy",
+            )}
+            style={{ left: placement.lefts[scoreStepOf(analysis, index)] }}
+            aria-label={eventLabel(analysis, event.onset, counts[index])}
+            aria-current={index === eventIndex ? "step" : undefined}
+            onClick={() => dispatch(actions.harmonicAnalysisEventChosen(index))}
+          />
+        );
+      })}
     </div>
   );
 }

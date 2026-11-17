@@ -3,9 +3,9 @@ import {
   type Analysis,
   likelihoodsAt,
   rankingsAt,
-  rivalIdsOf,
+  rivalIdsBy,
 } from "#state/harmonicAnalysis/analysis.ts";
-import { type Belief, beliefsAt } from "#state/harmonicAnalysis/belief.ts";
+import { type Belief, beliefIn } from "#state/harmonicAnalysis/belief.ts";
 import { likelihoodBehind } from "#state/harmonicAnalysis/engine/likelihood.ts";
 import { interpretationsAt } from "#state/harmonicAnalysis/interpretation.ts";
 import {
@@ -108,13 +108,9 @@ function liveRivalFinder(
   analysis: Analysis,
   eventIndex: number,
 ): (belief: Belief) => readonly Belief[] {
-  const liveById = new Map(
-    beliefsAt(analysis, eventIndex)
-      .filter((belief) => belief.standing === "Live")
-      .map((belief) => [belief.hypothesis.id, belief]),
-  );
   return (belief) =>
-    rivalIdsOf(analysis, belief.hypothesis.id).flatMap(
-      (rival) => liveById.get(rival) ?? [],
-    );
+    rivalIdsBy(analysis, belief.hypothesis.id, eventIndex).flatMap((id) => {
+      const rival = beliefIn(analysis, id, eventIndex);
+      return rival?.standing === "Live" ? [rival] : [];
+    });
 }

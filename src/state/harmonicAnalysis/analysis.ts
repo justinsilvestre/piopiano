@@ -355,6 +355,20 @@ export function rivalIdsOf(analysis: Analysis, id: string): readonly string[] {
   return rivalIndexOf(analysis).get(id) ?? [];
 }
 
+/**
+ * The ids of the hypotheses found competing with the given one by the given event, where the analysis says when each was found,
+ * and otherwise all of them, as `rivalIdsOf` gives them.
+ */
+export function rivalIdsBy(
+  analysis: Analysis,
+  id: string,
+  eventIndex: number,
+): readonly string[] {
+  const { record } = analysis;
+  if (record === undefined) return rivalIdsOf(analysis, id);
+  return record.rivalIdsBy(id, Math.min(eventIndex, lastEventOf(analysis)));
+}
+
 const rivalIndexes = new WeakMap<
   Analysis,
   ReadonlyMap<string, readonly string[]>

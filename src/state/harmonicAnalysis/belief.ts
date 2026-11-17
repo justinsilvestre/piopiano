@@ -9,9 +9,11 @@ import type {
 } from "#state/harmonicAnalysis/analysis.ts";
 import {
   beliefAfter,
+  beliefsWithin,
   changesAfter,
   changesOfUpTo,
   likelihoodAfter,
+  standingAfter,
   stepAt,
 } from "#state/harmonicAnalysis/beliefSteps.ts";
 
@@ -49,6 +51,29 @@ export function beliefsAt(
   eventIndex: number,
 ): readonly Belief[] {
   return stepAt(analysis, eventIndex).beliefs;
+}
+
+/**
+ * The hypotheses proposed up to and including the given event whose spans reach into the stretch, in whole notes, in the order they were proposed,
+ * or all of them where no stretch is given.
+ */
+export function beliefsOver(
+  analysis: Analysis,
+  eventIndex: number,
+  stretch: Readonly<{ start: number; end: number }> | undefined,
+): readonly Belief[] {
+  return stretch === undefined
+    ? beliefsAt(analysis, eventIndex)
+    : beliefsWithin(analysis, eventIndex, stretch);
+}
+
+/** The standing of one hypothesis after the given event, if it has been proposed by then. */
+export function standingIn(
+  analysis: Analysis,
+  hypothesisId: string,
+  eventIndex: number,
+): Standing | undefined {
+  return standingAfter(analysis, hypothesisId, eventIndex);
 }
 
 /** The hypotheses live after the given event, from the likeliest down. */

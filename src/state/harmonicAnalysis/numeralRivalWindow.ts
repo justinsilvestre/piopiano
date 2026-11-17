@@ -23,18 +23,20 @@ export class RivalWindow {
   readonly #changes = new Map<string, readonly number[]>();
   readonly #grounds = new Map<string, ReadonlySet<string>>();
   readonly #regroundings = new Map<string, readonly number[]>();
-  readonly #rivalries = new Map<number, Rivalry>();
+  readonly #rivalries: Map<number, Rivalry>;
 
-  /** A window over the events from `from` to `to`, both included. */
+  /** A window over the events from `from` to `to`, both included, keeping what rivals are found among after each event in `rivalries`. */
   constructor(
     hypotheses: VersionedMap<Hypothesis>,
     groundings: Groundings,
     [from, to]: readonly [number, number],
+    rivalries: Map<number, Rivalry>,
   ) {
     this.#hypotheses = hypotheses;
     this.#groundings = groundings;
     this.from = from;
     this.to = to;
+    this.#rivalries = rivalries;
   }
 
   /**

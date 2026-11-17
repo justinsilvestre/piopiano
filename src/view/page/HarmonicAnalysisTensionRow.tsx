@@ -5,6 +5,7 @@ import { heardUntil } from "#state/harmonicAnalysis/belief.ts";
 import type { TensionColumn } from "#state/harmonicAnalysis/hearing.ts";
 import * as Position from "#state/harmonicAnalysis/position.ts";
 import { analysisOf, type Model } from "#state/page/harmonicAnalysis.ts";
+import { eventsIn, type Stretch } from "#state/page/harmonicAnalysisStretch.ts";
 import { tensionRow } from "#state/page/harmonicAnalysisTension.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { TermButton } from "#view/page/HarmonicAnalysisTerms.tsx";
@@ -25,15 +26,17 @@ const BAND_NAMES = {
 } as const;
 
 /**
- * The "Tension" row: for each note up to the cursor, a column of three bands stacked from the bottom, the key's distance from the home key,
+ * The "Tension" row: for each note up to the cursor within the stretch drawn, a column of three bands stacked from the bottom, the key's distance from the home key,
  * the chord's from the tonic, and the how the notes sit in the chord. While a rival reading is followed, the most likely way of hearing is outlined behind.
  */
 export function TensionRow({
   model,
   positions,
+  stretch,
 }: {
   model: Model;
   positions: Positions;
+  stretch: Stretch | undefined;
 }) {
   const analysis = analysisOf(model);
   if (!hasSnapshots(analysis)) return null;
@@ -41,6 +44,7 @@ export function TensionRow({
   const row = tensionRow(analysis, eventIndex, chosenId);
   const chosenEvent =
     inspected?.kind === "Tension" ? inspected.eventIndex : undefined;
+  const { from, to } = eventsIn(analysis, stretch);
   return (
     <div
       className="analysis-lane analysis-tension"
@@ -58,12 +62,12 @@ export function TensionRow({
           ))}
         </ul>
       </div>
-      {row.columns.map((column, index) => {
+      {row.columns.slice(from, to).map((column, offset) => {
+        const index = from + offset;
         const onset = analysis.events[index]?.onset ?? 0;
         const left = positions.leftAt(onset);
         return (
           <TensionColumnButton
-            // biome-ignore lint/suspicious/noArrayIndexKey: the columns never change order.
             key={index}
             index={index}
             place={Position.label(analysis, onset)}

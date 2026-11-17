@@ -12,7 +12,7 @@ import {
   hypothesisOf,
   type Ranking,
   rankingsAt,
-  rivalIdsOf,
+  rivalIdsBy,
   type Segment,
   type Span,
 } from "#state/harmonicAnalysis/analysis.ts";
@@ -37,7 +37,6 @@ export function rankedInterpretationsAt(
   const candidates = live.filter(
     (belief) => !rankedIds.has(belief.hypothesis.id),
   );
-  const groundsOf = (id: string) => groundIdsAt(analysis, eventIndex, id);
   const grown = (segments: readonly Segment[]) =>
     new Set(
       closure(
@@ -48,7 +47,7 @@ export function rankedInterpretationsAt(
           eventIndex,
           segments.filter((each) => byId.has(each.id)),
         ),
-        groundsOf,
+        eventIndex,
       ).keys(),
     );
   const alternatives = ranked.flatMap((ranking) =>
@@ -109,14 +108,14 @@ function membersOf(
 
 /**
  * The given members, with every candidate whose dependence they meet, the likeliest first, and none that is a rival of a member.
- * The candidates are the live hypotheses that are not themselves ranked, each resting on the hypotheses `groundsOf` gives.
+ * The candidates are the live hypotheses that are not themselves ranked, each resting on what it rests on after the event, with the rivals found by then.
  * Adding one can meet another's dependence, so the search repeats.
  */
 function closure(
   analysis: Analysis,
   candidates: readonly Belief[],
   members: Members,
-  groundsOf: (id: string) => readonly string[],
+  eventIndex: number,
 ): Members {
   const found = new Map(members);
   let isGrowing = true;
@@ -124,7 +123,7 @@ function closure(
     isGrowing = false;
     for (const belief of candidates) {
       const { id } = belief.hypothesis;
-      if (!found.has(id) && fits(analysis, found, belief, groundsOf(id))) {
+      if (!found.has(id) && fits(analysis, eventIndex, found, belief)) {
         found.set(id, belief.span);
         isGrowing = true;
       }
@@ -135,15 +134,16 @@ function closure(
 
 function fits(
   analysis: Analysis,
+  eventIndex: number,
   members: Members,
   belief: Belief,
-  grounds: readonly string[],
 ): boolean {
   const { id } = belief.hypothesis;
   const hypothesis = hypothesisOf(analysis, id);
   if (hypothesis === undefined) return false;
-  if (rivalIdsOf(analysis, id).some((rival) => members.has(rival)))
+  if (rivalIdsBy(analysis, id, eventIndex).some((rival) => members.has(rival)))
     return false;
+  const grounds = groundIdsAt(analysis, eventIndex, id);
   const layerOf = (ground: string) => hypothesisOf(analysis, ground)?.layer;
   const holds = (ground: string): boolean => {
     const span = members.get(ground);

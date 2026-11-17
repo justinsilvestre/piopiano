@@ -229,6 +229,33 @@ describe("harmonicAnalysis update when the other analysis is chosen", () => {
 const placed = (width: number) =>
   update(actions.harmonicAnalysisStepsPlaced([0, 10], width), init)[0];
 
+describe("harmonicAnalysis update of the part of the score drawn", () => {
+  const drawn = update(
+    actions.harmonicAnalysisStretchDrawn(100, 900),
+    placed(1400),
+  )[0];
+
+  it("keeps what the score drew", () => {
+    expect(drawn.drawn).toEqual({ left: 100, right: 900 });
+  });
+
+  it("forgets it when the score places its steps again", () => {
+    const [model] = update(
+      actions.harmonicAnalysisStepsPlaced([0, 10], 1400),
+      drawn,
+    );
+    expect(model.drawn).toBeUndefined();
+  });
+
+  it("forgets it when the zoom changes", () => {
+    const [model] = update(
+      actions.harmonicAnalysisWholePassageSet(true, 700),
+      drawn,
+    );
+    expect(model.drawn).toBeUndefined();
+  });
+});
+
 describe("harmonicAnalysis update of the whole passage", () => {
   it("fits a passage wider than its box", () => {
     const [model] = update(

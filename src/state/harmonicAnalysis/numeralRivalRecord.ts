@@ -10,12 +10,20 @@ import {
   type Hypothesis,
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { isRivalOf } from "#state/harmonicAnalysis/engine/rivalIndex.ts";
+import {
+  isRivalOf,
+  type Rivalry,
+} from "#state/harmonicAnalysis/engine/rivalIndex.ts";
 import type { VersionedMap } from "#state/harmonicAnalysis/engine/versionedMap.ts";
 import { RivalWindow } from "#state/harmonicAnalysis/numeralRivalWindow.ts";
 
 /** How many events each part of the index covers. */
 const PART_LENGTH = 16;
+/** How many events the search for rivals takes at a time. */
+const BLOCK_LENGTH = 64;
+/** How many windows, and how many events' rivalries, are kept once worked out, enough for the blocks near where the work has got to. */
+const WINDOWS_KEPT = 8;
+const RIVALRIES_KEPT = 4 * BLOCK_LENGTH;
 
 /** For one hypothesis, the event each rival was first found competing at, among the events up to `upTo`. */
 type Found = { upTo: number; rivals: Map<string, number> };
@@ -30,7 +38,9 @@ export class NumeralRivalRecord {
   readonly #regroundings = new Map<string, number[]>();
   readonly #groundsEver = new Map<string, Set<string>>();
   readonly #found = new Map<string, Found>();
-  #window: RivalWindow | undefined;
+  /** The windows made most recently, by the first event of their block, the latest last. */
+  readonly #windows = new Map<number, RivalWindow>();
+  readonly #rivalries = new Map<number, Rivalry>();
 
   /** Reads the engine's hypotheses from the given map, which records each event before this record does. */
   constructor(hypotheses: VersionedMap<Hypothesis>) {
@@ -103,33 +113,59 @@ export class NumeralRivalRecord {
     return this.#hypotheses.valueAt(id, first)?.layer === UNSENT_RIVALS_LAYER;
   }
 
-  /** What was found for the hypothesis, extended to the events up to the one given. */
+  /** What was found for the hypothesis, extended to the events up to the one given, a block of events at a time. */
   #foundUpTo(id: string, event: number): Found {
-    const found = this.#found.get(id) ?? { upTo: -1, rivals: new Map() };
+    const found = this.#found.get(id) ?? {
+      upTo: (this.#hypotheses.eventsSet(id)[0] ?? 0) - 1,
+      rivals: new Map(),
+    };
     this.#found.set(id, found);
-    if (found.upTo >= event) return found;
-    const window = this.#windowOver(found.upTo + 1, event);
+    while (found.upTo < event) {
+      const window = this.#windowOver(found.upTo + 1, event);
+      this.#search(id, found, window);
+      found.upTo = window.to;
+    }
+    return found;
+  }
+
+  /** Adds to what was found for the hypothesis the rivals first found competing with it at the events of the window after those searched. */
+  #search(id: string, found: Found, window: RivalWindow): void {
     for (const other of this.#candidatesOf(id, window)) {
       if (other === id || found.rivals.has(other)) continue;
       const at = window
         .eventsBearingOn(id, other)
-        .find((each) => this.#competeAt(id, other, each, window));
+        .find(
+          (each) =>
+            each > found.upTo && this.#competeAt(id, other, each, window),
+        );
       if (at !== undefined) found.rivals.set(other, at);
     }
-    found.upTo = event;
-    return found;
   }
 
-  /** The window over the events, kept while the hypotheses asked about are asked about over the same events, as they mostly are. */
+  /**
+   * The window over the block of events holding the first given, up to the second at most.
+   * Every hypothesis asked about over the same block shares the window, and what rivals are found among after each event is kept for all of them.
+   */
   #windowOver(from: number, to: number): RivalWindow {
-    const known = this.#window;
-    if (known?.from === from && known.to === to) return known;
+    const start = from - (from % BLOCK_LENGTH);
+    const end = Math.min(start + BLOCK_LENGTH - 1, to);
+    const known = this.#windows.get(start);
+    if (known?.to === end) return known;
     const groundings = {
       regroundings: this.#regroundings,
       groundsEver: this.#groundsEver,
     };
-    this.#window = new RivalWindow(this.#hypotheses, groundings, [from, to]);
-    return this.#window;
+    const window = new RivalWindow(
+      this.#hypotheses,
+      groundings,
+      [start, end],
+      this.#rivalries,
+    );
+    this.#windows.delete(start);
+    this.#windows.set(start, window);
+    forgetOldest(this.#windows, WINDOWS_KEPT);
+    forgetOldest(this.#rivalries, RIVALRIES_KEPT);
+    return window;
   }
 
   /**
@@ -189,4 +225,12 @@ function listIn(lists: Map<string, number[]>, key: string): number[] {
   const created: number[] = [];
   lists.set(key, created);
   return created;
+}
+
+/** Forgets the entries first set until the map holds no more than the number given. */
+function forgetOldest<K, V>(map: Map<K, V>, most: number): void {
+  for (const key of map.keys()) {
+    if (map.size <= most) return;
+    map.delete(key);
+  }
 }

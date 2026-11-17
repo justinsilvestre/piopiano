@@ -40,6 +40,7 @@ import {
 } from "#state/page/harmonicAnalysisRowsKept.ts";
 import { scoreStepOf } from "#state/page/harmonicAnalysisScoreSteps.ts";
 import { notesStruckAt } from "#state/page/harmonicAnalysisSound.ts";
+import { stretchInView } from "#state/page/harmonicAnalysisStretch.ts";
 import type { PassagePlace } from "#state/route.ts";
 import type { ScheduledNote } from "#state/score/schedule.ts";
 import type { SoundOutput } from "#state/settings.ts";
@@ -126,6 +127,8 @@ export type Model = Readonly<{
   chosenId: string | undefined;
   /** Where the score drew its steps, once it has. */
   placement: Placement | undefined;
+  /** The part of the score drawn, in pixels from its left, once the score has said. */
+  drawn: Drawn | undefined;
   /** The zoom at which the whole passage fits its box while the user asks to see it whole, and undefined at the usual zoom. */
   passageZoom: number | undefined;
   /** The width of the box the passage is to fit, in pixels, while the user asks to see it whole. */
@@ -162,12 +165,16 @@ export type Inspected =
 /** The horizontal position of each step of the score and the score's width, in pixels. */
 export type Placement = Readonly<{ lefts: readonly number[]; width: number }>;
 
+/** A horizontal extent of the score, in pixels from its left. */
+export type Drawn = Readonly<{ left: number; right: number }>;
+
 export const init: Model = {
   source: "HandWritten",
   eventIndex: 0,
   rowsKept: noRowsKept,
   chosenId: undefined,
   placement: undefined,
+  drawn: undefined,
   passageZoom: undefined,
   passageBoxWidth: undefined,
   notesStruck: [],
@@ -328,6 +335,14 @@ export function update(
         withPassageFitted("ShrinkOnly", {
           ...model,
           placement: { lefts: action.lefts, width: action.width },
+          drawn: undefined,
+        }),
+      );
+    case ActionType.HARMONIC_ANALYSIS_STRETCH_DRAWN:
+      return updated(
+        atEvent(model.eventIndex, {
+          ...model,
+          drawn: { left: action.left, right: action.right },
         }),
       );
     case ActionType.HARMONIC_ANALYSIS_SCORE_LOADED:
@@ -391,6 +406,7 @@ function withChosen(chosenId: string | undefined, model: Model): Model {
       model.eventIndex,
       chosenId,
       noRowsKept,
+      stretchInView(model),
     ),
   };
 }
@@ -438,7 +454,7 @@ function withSource(source: Source, model: Model): Model {
 /**
  * The page with the score zoomed to fit the box the passage is to fit, or back at the usual zoom when there is none.
  * It waits until the score has reported its width. A score that has only just been drawn is shrunk if it came out wider than its box,
- * but not enlarged, so that it settles. Where the steps were placed is forgotten if the zoom changes, since the score is then drawn again.
+ * but not enlarged, so that it settles. Where the steps were placed, and what of the score was drawn, are forgotten if the zoom changes, since the score is then drawn again.
  */
 function withPassageFitted(how: "Freely" | "ShrinkOnly", model: Model): Model {
   const { passageBoxWidth: boxWidth, placement } = model;
@@ -448,10 +464,12 @@ function withPassageFitted(how: "Freely" | "ShrinkOnly", model: Model): Model {
   const highest = how === "Freely" ? USUAL_ZOOM : zoom;
   const passageZoom =
     boxWidth === undefined ? undefined : clamp(SMALLEST_ZOOM, highest, fitted);
+  const isRedrawn = (passageZoom ?? USUAL_ZOOM) !== zoom;
   return {
     ...model,
     passageZoom,
-    placement: (passageZoom ?? USUAL_ZOOM) === zoom ? placement : undefined,
+    placement: isRedrawn ? undefined : placement,
+    drawn: isRedrawn ? undefined : model.drawn,
   };
 }
 
@@ -525,12 +543,17 @@ function analysed(
 
 /**
  * The page showing more of the analysis than before. The cursor goes where the passage opens while the analysis shown before had not reached it,
- * and otherwise stays where it was. Where the score drew its steps is forgotten when none of the analysis was shown before, since the score is then drawn.
+ * and otherwise stays where it was. Where the score drew its steps, and what of it was drawn, are forgotten when none of the analysis was shown before, since the score is then drawn.
  */
 function shownMore(before: Model, after: Model): Model {
   const shown = analysisOf(before).events;
   if (shown.length === 0)
-    return atOpening({ ...after, placement: undefined, rowsKept: noRowsKept });
+    return atOpening({
+      ...after,
+      placement: undefined,
+      drawn: undefined,
+      rowsKept: noRowsKept,
+    });
   const latest = shown.at(-1)?.onset ?? 0;
   return latest < openingTimeOf(before) - TOLERANCE
     ? atOpening(after)
@@ -568,7 +591,13 @@ function atEvent(eventIndex: number, model: Model): Model {
     showsAllChanges: false,
     inspected: isUnheard ? undefined : inspected,
     eventIndex: at,
-    rowsKept: rowsKeptAt(analysisOf(model), at, model.chosenId, model.rowsKept),
+    rowsKept: rowsKeptAt(
+      analysisOf(model),
+      at,
+      model.chosenId,
+      model.rowsKept,
+      stretchInView(model),
+    ),
   };
 }
 
