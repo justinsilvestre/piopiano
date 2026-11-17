@@ -105,6 +105,18 @@ export type Ranking = Readonly<{
   alternatives: readonly Alternative[];
   /** How far behind the best path a hypothesis may fall before the analysis sets it aside, in the units of a shortfall. */
   margin: number;
+  /**
+   * How far behind the best path each hypothesis falls at each place in its span, by id, where the layer's hypotheses may be left anywhere in their spans, as keys may.
+   * Elsewhere a hypothesis falls behind by its single shortfall wherever it lies. Read it through `shortfallByPlace.ts`.
+   */
+  shortfallsByPlace?: ReadonlyMap<string, readonly ShortfallRun[]>;
+}>;
+
+/** A stretch of events, from `from` up to `to`, over which a hypothesis falls behind the best path by the same shortfall. */
+export type ShortfallRun = Readonly<{
+  from: number;
+  to: number;
+  shortfall: number;
 }>;
 
 /**

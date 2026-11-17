@@ -318,6 +318,38 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
     });
   });
 
+  describe("weighing keys by place", () => {
+    const ranking = snapshots[eventAt(7, 4.5)]?.rankings.Key;
+    const runsOf = (id: string) => ranking?.shortfallsByPlace?.get(id);
+
+    it("finds C major behind by nothing where the best path takes it, and behind after G major takes over at the F♯", () => {
+      expect(
+        runsOf("key:0:C")?.map((each) => [each.from, each.shortfall]),
+      ).toEqual([
+        [0, 0],
+        [F_SHARP, 2.25],
+      ]);
+    });
+
+    it("gives each key its single shortfall as the least of its shortfalls by place, at every event", () => {
+      const differing = snapshots.flatMap((snapshot, eventIndex) => {
+        const key = snapshot.rankings.Key;
+        const singles = [
+          ...(key?.best ?? []).map(({ id }) => [id, 0] as const),
+          ...(key?.alternatives ?? []).map(
+            ({ id, shortfall }) => [id, shortfall] as const,
+          ),
+        ];
+        return singles.flatMap(([id, single]) => {
+          const runs = key?.shortfallsByPlace?.get(id) ?? [];
+          const least = Math.min(...runs.map((each) => each.shortfall));
+          return Math.abs(least - single) > 1e-9 ? [[eventIndex, id]] : [];
+        });
+      });
+      expect(differing).toEqual([]);
+    });
+  });
+
   describe("finding hypotheses unlikely that rivals account for much better", () => {
     it("finds A minor less likely at each note of measure 1 before that", () => {
       expect(

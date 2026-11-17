@@ -6,7 +6,11 @@
  * A phrase is the exception: it opens with its cadence already heard, and is found unlikely at once if it is.
  */
 
-import type { Ranking, Segment } from "#state/harmonicAnalysis/analysis.ts";
+import type {
+  Ranking,
+  Segment,
+  ShortfallRun,
+} from "#state/harmonicAnalysis/analysis.ts";
 import { detourOf } from "#state/harmonicAnalysis/detour.ts";
 import {
   basslessCostAt,
@@ -34,6 +38,7 @@ import {
 import type { PathStart } from "#state/harmonicAnalysis/engine/pathCosts.ts";
 import {
   leastOf,
+  type PathTables,
   pathStartAt,
   pathTables,
   shortfallsOf,
@@ -205,6 +210,9 @@ export function rankLayer(
         }))
         .sort((one, other) => one.shortfall - other.shortfall),
       margin: MARGINS[kind],
+      ...(kind === "Key"
+        ? { shortfallsByPlace: runsOf(live, tables, least) }
+        : {}),
     },
     startAfter:
       horizon <= first
@@ -214,6 +222,46 @@ export function rankLayer(
             settledBest: clippedBefore(best, horizon),
           },
   };
+}
+
+/**
+ * Each hypothesis's shortfall at each event of its span within the tables, as runs of equal shortfall.
+ * Only keys are given runs: a path may leave a key, or the bass, anywhere in its span, but takes a chord or a phrase whole, so their shortfall is the same throughout.
+ */
+function runsOf(
+  live: readonly Hypothesis[],
+  tables: PathTables,
+  least: number,
+): ReadonlyMap<string, readonly ShortfallRun[]> {
+  return new Map(
+    live.map((each, index) => [each.id, runsAt(tables, index, least)]),
+  );
+}
+
+function runsAt(
+  { first, spans, stages, forwardAt, backwardAt }: PathTables,
+  index: number,
+  least: number,
+): readonly ShortfallRun[] {
+  const runs: { from: number; to: number; shortfall: number }[] = [];
+  const last = spans.lasts[index] ?? -1;
+  for (
+    let event = Math.max(stages[index]?.start ?? 0, first);
+    event <= last;
+    event++
+  ) {
+    const shortfall =
+      forwardAt(event, index) + backwardAt(event, index) - least;
+    const previous = runs.at(-1);
+    if (
+      previous !== undefined &&
+      Math.abs(previous.shortfall - shortfall) <= TOLERANCE
+    ) {
+      previous.to = event + 1;
+      previous.shortfall = Math.min(previous.shortfall, shortfall);
+    } else runs.push({ from: event, to: event + 1, shortfall });
+  }
+  return runs;
 }
 
 /** The segments of the path, by the id of the hypothesis each takes in. */

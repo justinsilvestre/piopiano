@@ -129,19 +129,24 @@ function hashOf({ heard: _, reaches: __, ...snapshot }: Snapshot): string {
   return createHash("sha256").update(canonicalText(content)).digest("hex");
 }
 
-/** The rankings with each alternative's whole path, as the snapshots held them when the digests were first recorded. */
+/**
+ * The rankings with each alternative's whole path, as the snapshots held them when the digests were first recorded.
+ * Shortfalls by place are left out, as they add no conclusion: the least of them is each hypothesis's single shortfall, which is kept.
+ */
 function withPaths(rankings: Snapshot["rankings"]) {
   return Object.fromEntries(
-    Object.entries(rankings).map(([kind, { alternatives, ...ranking }]) => [
-      kind,
-      {
-        ...ranking,
-        alternatives: alternatives.map(({ detour, ...alternative }) => ({
-          ...alternative,
-          path: pathWithDetour(ranking.best, detour),
-        })),
-      },
-    ]),
+    Object.entries(rankings).map(
+      ([kind, { alternatives, shortfallsByPlace: _, ...ranking }]) => [
+        kind,
+        {
+          ...ranking,
+          alternatives: alternatives.map(({ detour, ...alternative }) => ({
+            ...alternative,
+            path: pathWithDetour(ranking.best, detour),
+          })),
+        },
+      ],
+    ),
   );
 }
 
