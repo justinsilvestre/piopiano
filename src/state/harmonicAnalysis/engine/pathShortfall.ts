@@ -9,13 +9,18 @@
 import {
   backwardCosts,
   forwardCosts,
+  ownCostsBefore,
+  type PathStart,
   stateCostsOf,
 } from "#state/harmonicAnalysis/engine/pathCosts.ts";
 import {
   type PathSpans,
   pathSpansOf,
 } from "#state/harmonicAnalysis/engine/pathSpans.ts";
-import type { Stage } from "#state/harmonicAnalysis/engine/pathStage.ts";
+import {
+  type Stage,
+  stageAt,
+} from "#state/harmonicAnalysis/engine/pathStage.ts";
 
 /**
  * The cheapest cost of a path up to each event in each state, and from each event in each state to the latest event.
@@ -23,6 +28,8 @@ import type { Stage } from "#state/harmonicAnalysis/engine/pathStage.ts";
  */
 export type PathTables = Readonly<{
   stages: readonly Stage[];
+  /** The first event the tables cover: the start's, or the first event of the passage. */
+  first: number;
   latest: number;
   spans: PathSpans;
   /** What the state costs a path at the event. */
@@ -37,16 +44,19 @@ export function pathTables(
   stages: readonly Stage[],
   latest: number,
   gapCostAt: (event: number) => number,
+  start?: PathStart,
 ): PathTables {
-  const spans = pathSpansOf(stages, latest);
+  const first = start?.event ?? 0;
+  const spans = pathSpansOf(stages, latest, first);
   const costAt = stateCostsOf(stages, spans, latest, gapCostAt);
   const states = { stages, spans, costAt };
   return {
     stages,
+    first,
     latest,
     spans,
     costAt,
-    forwardAt: forwardCosts(states, latest),
+    forwardAt: forwardCosts(states, latest, start),
     backwardAt: backwardCosts(states, latest),
   };
 }
@@ -61,6 +71,47 @@ export function pathShortfalls(
   gapCostAt: (event: number) => number,
 ): ReadonlyMap<string, number> {
   return shortfallsOf(pathTables(stages, latest, gapCostAt));
+}
+
+/**
+ * Where tables that begin at the given event start from, as these tables have it: for each stage active there, the least cost of a path
+ * up to where it begins; the gap's cost there; and the costs of passing to a hypothesis at each event up to it, those before these tables'
+ * first event as the start they began from had them.
+ */
+export function pathStartAt(
+  tables: PathTables,
+  event: number,
+  before?: PathStart,
+): PathStart {
+  const { stages, spans, forwardAt, costAt, first } = tables;
+  const enteringCosts = [...(before?.enteringCosts ?? [])];
+  for (let at = first + 1; at <= event; at++)
+    enteringCosts[at] = Math.min(
+      forwardAt(at - 1, stages.length),
+      ...(spans.leaving[at] ?? []).map((index) => forwardAt(at - 1, index)),
+    );
+  /** What the stage costs a path from where it begins up to the event, as these tables have it. */
+  const ownCostUpTo = (index: number) => {
+    const stage = stageAt(stages, index);
+    let cost = ownCostsBefore(stage, first);
+    for (let at = Math.max(stage.start, first); at <= event; at++)
+      cost += costAt(index, at);
+    return cost;
+  };
+  return {
+    event,
+    costsBefore: new Map(
+      (spans.active[event] ?? []).map((index) => {
+        const stage = stageAt(stages, index);
+        return [
+          stage.id,
+          forwardAt(event, index) - stage.entryCost - ownCostUpTo(index),
+        ];
+      }),
+    ),
+    gapCost: forwardAt(event, stages.length),
+    enteringCosts,
+  };
 }
 
 /** For each hypothesis in the tables, how much more the best path through it costs than the best path of all. */
@@ -90,13 +141,14 @@ export function leastOf({
 
 /** The event at which the best path through the hypothesis costs least to reach and go on from, and that cost. */
 export function bestMeetingOf(
-  { stages, latest, spans, forwardAt, backwardAt }: PathTables,
+  { stages, first, latest, spans, forwardAt, backwardAt }: PathTables,
   index: number,
 ): Readonly<{ event: number; cost: number }> | undefined {
   const stage = stages[index];
   if (stage === undefined) return undefined;
   let found: { event: number; cost: number } | undefined;
-  for (let event = stage.start; event <= (spans.lasts[index] ?? -1); event++) {
+  const from = Math.max(stage.start, first);
+  for (let event = from; event <= (spans.lasts[index] ?? -1); event++) {
     const cost = forwardAt(event, index) + backwardAt(event, index);
     if (found === undefined || cost < found.cost) found = { event, cost };
   }

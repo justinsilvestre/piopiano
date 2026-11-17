@@ -6,12 +6,13 @@
  * A phrase is the exception: it opens with its cadence already heard, and is found unlikely at once if it is.
  */
 
-import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
+import type { Ranking, Segment } from "#state/harmonicAnalysis/analysis.ts";
 import { detourOf } from "#state/harmonicAnalysis/detour.ts";
 import {
   basslessCostAt,
   bassStage,
 } from "#state/harmonicAnalysis/engine/bassCosts.ts";
+import { isBeyondHindsight } from "#state/harmonicAnalysis/engine/hindsight.ts";
 import {
   type ChordHypothesis,
   type Hypothesis,
@@ -30,8 +31,10 @@ import {
   type KeyEvidence,
   noKeyEvidence,
 } from "#state/harmonicAnalysis/engine/keyEvidence.ts";
+import type { PathStart } from "#state/harmonicAnalysis/engine/pathCosts.ts";
 import {
   leastOf,
+  pathStartAt,
   pathTables,
   shortfallsOf,
 } from "#state/harmonicAnalysis/engine/pathShortfall.ts";
@@ -41,6 +44,10 @@ import {
   pathThrough,
 } from "#state/harmonicAnalysis/engine/pathTrace.ts";
 import { resolutionCostAfter } from "#state/harmonicAnalysis/engine/resolutionCosts.ts";
+import {
+  clippedBefore,
+  joinedPaths,
+} from "#state/harmonicAnalysis/engine/settledPath.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
 import {
@@ -75,13 +82,34 @@ export function isOutranked(hypothesis: Hypothesis): boolean {
   );
 }
 
-/** The chord, key, or phrase hypotheses that become unlikely at the latest event, and how the likely ones rank. */
+/**
+ * Where a layer's ranking starts from at an event: the least cost of a path up to the start of the engine's hindsight in each state,
+ * and the best path before it, as they stood when the music passed the horizon.
+ */
+export type RankingStart = Readonly<{
+  path: PathStart;
+  settledBest: readonly Segment[];
+}>;
+
+/** How far back the ranking weighs the music: where it starts from, if anywhere but the first event, and the start of the hindsight now. */
+export type Hindsight = Readonly<{
+  start: RankingStart | undefined;
+  horizon: number;
+}>;
+
+const WHOLE_PASSAGE: Hindsight = { start: undefined, horizon: 0 };
+
+/**
+ * The chord, key, or phrase hypotheses that become unlikely at the latest event, and how the likely ones rank.
+ * The paths are weighed from the start of the engine's hindsight; a hypothesis that ended before it is no longer ranked, and keeps its likelihood.
+ */
 export function rankLayer(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
   before: ReadonlyMap<string, Hypothesis>,
   kind: RankedKind,
   keyEvidence: KeyEvidence = noKeyEvidence,
+  { start, horizon }: Hindsight = WHOLE_PASSAGE,
 ): Readonly<{
   unlikely: readonly Hypothesis[];
   ranking: Ranking;
@@ -89,9 +117,18 @@ export function rankLayer(
   isLikelyAt: (id: string, event: number) => boolean;
   /** How far the best path that takes the hypothesis in at the event falls behind the best path of all; infinitely far where it cannot. */
   shortfallAt: (id: string, event: number) => number;
+  /** Where the ranking starts from at the next event. */
+  startAfter: RankingStart | undefined;
 }> {
-  const live = [...hypotheses.values()].filter(
+  const first = start?.path.event ?? 0;
+  const ranked = [...hypotheses.values()].filter(
     (each) => isRanked(each, kind) && isLive(each),
+  );
+  const live = ranked.filter((each) => !isBeyondHindsight(each, first));
+  const settledIds = new Set(
+    ranked
+      .filter((each) => isBeyondHindsight(each, first))
+      .map((each) => each.id),
   );
   const decorations = decorationsByChord(hypotheses);
   const context = { decorations, hypotheses, keyEvidence };
@@ -101,10 +138,23 @@ export function rankLayer(
     (event) =>
       gapCostAt(heard, event, kind) +
       (kind === "Key" ? keyEvidence.keylessChordCostAt(event) : 0),
+    start?.path,
   );
-  const shortfalls = shortfallsOf(tables);
+  const settledBest = start?.settledBest ?? [];
+  const best = joinedPaths(settledBest, bestPath(tables));
+  const onBest = new Set(best.map((step) => step.id));
+  // A hypothesis the best path takes in, before the start or after it, falls behind it by nothing.
+  const windowShortfalls = shortfallsOf(tables);
+  const shortfalls = new Map(
+    [...windowShortfalls].map(([id, shortfall]) => [
+      id,
+      onBest.has(id) ? 0 : shortfall,
+    ]),
+  );
+  const isWithin = (each: Hypothesis) => !isBeyondHindsight(each, horizon);
   // A phrase opens only once its cadence is heard, so it is weighed at once; any other hypothesis waits for the notes after it opens.
   const isUnlikely = (each: Hypothesis) =>
+    isWithin(each) &&
     (shortfalls.get(each.id) ?? 0) > MARGINS[kind] + TOLERANCE &&
     !(each.kind === "Key" && keyEvidence.isAwaitingProof(each)) &&
     (kind === "Phrase" || (before.has(each.id) && !isYoung(heard, each)));
@@ -114,14 +164,18 @@ export function rankLayer(
     isFinding: true,
     noteIds: [],
   };
-  const best = bestPath(tables);
+  const settledSegments = segmentsById(settledBest);
   const indexOf = new Map(live.map((each, index) => [each.id, index]));
   const least = leastOf(tables);
+  // A hypothesis no longer ranked is taken as likely wherever it is asked about, as it was when the music passed the horizon,
+  // and so is one where the best path before the start takes it in.
   const shortfallAt = (id: string, event: number) => {
+    if (settledIds.has(id)) return 0;
+    const taken = settledSegments.get(id) ?? [];
+    if (taken.some((each) => each.from <= event && event < each.to)) return 0;
     const index = indexOf.get(id) ?? -1;
-    const through =
-      tables.forwardAt(event, index) + tables.backwardAt(event, index);
-    return through - least;
+    const at = Math.max(event, first);
+    return tables.forwardAt(at, index) + tables.backwardAt(at, index) - least;
   };
   const isLikelyAt = (id: string, event: number) =>
     shortfallAt(id, event) <= MARGINS[kind] + TOLERANCE;
@@ -135,18 +189,37 @@ export function rankLayer(
       best,
       alternatives: live
         .filter(
-          (each) =>
-            !isUnlikely(each) && !best.some((step) => step.id === each.id),
+          (each) => isWithin(each) && !isUnlikely(each) && !onBest.has(each.id),
         )
         .map((each) => ({
           id: each.id,
           shortfall: shortfalls.get(each.id) ?? 0,
-          detour: detourOf(best, pathThrough(tables, each.id)),
+          detour: detourOf(
+            best,
+            joinedPaths(settledBest, pathThrough(tables, each.id)),
+          ),
         }))
-        .sort((first, second) => first.shortfall - second.shortfall),
+        .sort((one, other) => one.shortfall - other.shortfall),
       margin: MARGINS[kind],
     },
+    startAfter:
+      horizon <= first
+        ? start
+        : {
+            path: pathStartAt(tables, horizon, start?.path),
+            settledBest: clippedBefore(best, horizon),
+          },
   };
+}
+
+/** The segments of the path, by the id of the hypothesis each takes in. */
+function segmentsById(
+  path: readonly Segment[],
+): ReadonlyMap<string, readonly Segment[]> {
+  const found = new Map<string, Segment[]>();
+  for (const segment of path)
+    found.set(segment.id, [...(found.get(segment.id) ?? []), segment]);
+  return found;
 }
 
 /** Phrases are ranked as single phrases, heard to their cadence or under way: pairs, periods, and their parts are built from the phrases kept. */

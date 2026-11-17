@@ -49,8 +49,10 @@ import {
 } from "#state/harmonicAnalysis/engine/expectations.ts";
 import { derivedFigures } from "#state/harmonicAnalysis/engine/figureHypotheses.ts";
 import {
+  endedBeforeFinder,
   hindsightStart,
-  likelihoodsWithSettledKept,
+  isWeighedWhole,
+  likelihoodsKept,
   settledFinder,
 } from "#state/harmonicAnalysis/engine/hindsight.ts";
 import {
@@ -85,6 +87,7 @@ import {
   chordsOverUnlikelyBasses,
   isOutranked,
   type RankedKind,
+  type RankingStart,
   rankLayer,
 } from "#state/harmonicAnalysis/engine/ranking.ts";
 import {
@@ -133,7 +136,11 @@ export type Memory = Readonly<{
   unseen: Unseen;
   bestKeyIds: ReadonlySet<string>;
   bestPhraseIds: ReadonlySet<string>;
+  /** Where each ranked layer's paths are weighed from at the next event. */
+  rankingStarts: RankingStarts;
 }>;
+
+type RankingStarts = Readonly<Partial<Record<RankedKind, RankingStart>>>;
 
 export type Rankings = Readonly<Partial<Record<RankedKind, Ranking>>>;
 
@@ -154,6 +161,7 @@ export function* snapshotsOf(
     unseen: new Map(),
     bestKeyIds: new Set(),
     bestPhraseIds: new Set(),
+    rankingStarts: {},
   };
   let likelihoodsBefore: ReadonlyMap<string, number> = new Map();
   let expectationsBefore: Expectations = new Map();
@@ -171,11 +179,15 @@ export function* snapshotsOf(
     const revision = revised(heard, hypotheses, keyHeard, memory);
     const { rankings } = revision;
     const ranked = Object.values(rankings);
-    const likelihoods = likelihoodsWithSettledKept(
-      likelihoodsAmong(revision.hypotheses, ranked, revision.keyShortfallAt),
-      likelihoodsBefore,
+    const likelihoods = likelihoodsAmong(
       revision.hypotheses,
-      settledFinder(revision.hypotheses, hindsightStart(heard)),
+      ranked,
+      revision.keyShortfallAt,
+      likelihoodsKept(
+        likelihoodsBefore,
+        revision.hypotheses,
+        endedBeforeFinder(revision.hypotheses, hindsightStart(heard)),
+      ),
     );
     const expectations = expectationsAfter(
       heard,
@@ -242,7 +254,9 @@ export function revised(
   const found = new Revision(before);
   const log = new BuilderLog(found, memory.unseen);
   const rankings: Partial<Record<RankedKind, Ranking>> = {};
-  const isSettled = settledFinder(before, hindsightStart(heard));
+  const horizon = hindsightStart(heard);
+  const isSettled = settledFinder(before, horizon);
+  const rankingStarts: Partial<Record<RankedKind, RankingStart>> = {};
   // A hypothesis outranked stays unlikely, even where the hypotheses it was built from would give it again, until one of its conditions for reevaluation is met.
   // One unlikely only through what it rests on comes back wherever its layer finds it again. A settled hypothesis stays as it is.
   const add = (hypotheses: Iterable<Hypothesis>) => {
@@ -274,8 +288,12 @@ export function revised(
             memory.bestPhraseIds,
           )
         : undefined,
+      isWeighedWhole(kind)
+        ? { start: undefined, horizon: 0 }
+        : { start: memory.rankingStarts[kind], horizon },
     );
     rankings[kind] = ranked.ranking;
+    rankingStarts[kind] = ranked.startAfter;
     if (kind === "Key") keyShortfallAt = ranked.shortfallAt;
     add(
       ranked.unlikely.map((each) => ({
@@ -423,6 +441,7 @@ export function revised(
       bestPhraseIds: new Set(
         (rankings.Phrase?.best ?? []).map((each) => each.id),
       ),
+      rankingStarts,
     },
   };
 }

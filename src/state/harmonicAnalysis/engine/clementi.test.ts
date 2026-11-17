@@ -498,6 +498,7 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
           bestPhraseIds: new Set(
             (before?.rankings.Phrase?.best ?? []).map((each) => each.id),
           ),
+          rankingStarts: {},
         },
       );
       return equals(new Map(rebuilt.hypotheses), new Map(snapshot.hypotheses))

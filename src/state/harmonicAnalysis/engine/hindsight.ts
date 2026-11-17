@@ -7,6 +7,7 @@ import {
   type Hypothesis,
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import type { RankedKind } from "#state/harmonicAnalysis/engine/ranking.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
 
@@ -67,14 +68,44 @@ export function settledFinder(
   return isSettled;
 }
 
-/** The likelihoods after the latest event, with each live hypothesis settled by then keeping the likelihood it had before it. */
-export function likelihoodsWithSettledKept(
-  after: ReadonlyMap<string, number>,
+/**
+ * Whether a ranked layer is weighed over the whole passage rather than from the start of the hindsight.
+ * A phrase is found only once its cadence is heard, often long after it began, and how it ranks changes with the phrases found after it.
+ * A key spans much of a piece, and how a path of keys ranks changes as later cadences confirm or deny a change of key:
+ * weighed from the horizon, the keys of Mozart's K. 282 first movement differed for 39% of the music.
+ */
+export function isWeighedWhole(kind: RankedKind): boolean {
+  return kind === "Key" || kind === "Phrase";
+}
+
+/**
+ * Whether the likelihood of the hypothesis with the given id is no longer worked out, since it ended before the start of the hindsight
+ * and the paths of its layer are weighed only from that start. Keys and phrases are weighed over the whole passage, and a cadence is as likely
+ * as the phrases it ends, so their likelihoods are always worked out.
+ */
+export function endedBeforeFinder(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  start: number,
+): (id: string) => boolean {
+  return (id) => {
+    const hypothesis = hypotheses.get(id);
+    return (
+      hypothesis !== undefined &&
+      hypothesis.kind !== "Key" &&
+      hypothesis.kind !== "Phrase" &&
+      hypothesis.kind !== "Cadence" &&
+      isBeyondHindsight(hypothesis, start)
+    );
+  };
+}
+
+/** The likelihoods each live hypothesis settled by now had before the latest event, which it keeps. */
+export function likelihoodsKept(
   before: ReadonlyMap<string, number>,
   hypotheses: ReadonlyMap<string, Hypothesis>,
   isSettled: (id: string) => boolean,
 ): ReadonlyMap<string, number> {
-  const kept = new Map(after);
+  const kept = new Map<string, number>();
   for (const [id, likelihood] of before) {
     const hypothesis = hypotheses.get(id);
     if (hypothesis !== undefined && isLive(hypothesis) && isSettled(id))

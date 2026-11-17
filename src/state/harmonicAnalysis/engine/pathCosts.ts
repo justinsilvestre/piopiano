@@ -1,6 +1,7 @@
 /**
- * The tables of `pathShortfall.ts`: the least a path costs up to each event in each state, and from each event in each state on to the latest event.
- * States are the stages, by index, and then the gap. A path can be in a stage only within its span, so only those entries are kept.
+ * The tables of `pathShortfall.ts`: the least a path costs up to each event in each state, and from each event in each state on to the latest event,
+ * over the events from the first the tables cover. States are the stages, by index, and then the gap.
+ * A path can be in a stage only within its span, so only those entries are kept.
  */
 import type { PathSpans } from "#state/harmonicAnalysis/engine/pathSpans.ts";
 import {
@@ -19,6 +20,23 @@ type States = Readonly<{
 
 type Table = (event: number, state: number) => number;
 
+/**
+ * Where tables begin when they do not begin at the first event: that event; for each stage then active, by its id,
+ * the least cost of a path up to where the stage begins, passing to it there; and the least cost of a path up to the event in the gap.
+ * These stand as they did when the music passed the horizon. What a stage itself costs is worked out afresh from where it begins,
+ * so that what was learned since about the music it spans is counted.
+ */
+export type PathStart = Readonly<{
+  event: number;
+  costsBefore: ReadonlyMap<string, number>;
+  gapCost: number;
+  /**
+   * By event, up to the start's, the least a path up to the event before cost where it could pass to a hypothesis beginning at the event,
+   * as the tables had it when the music passed the horizon. A hypothesis opened since, beginning before the start, is taken up from there.
+   */
+  enteringCosts: readonly number[];
+}>;
+
 /** What each state costs a path at each event, worked out once for every event of each span. */
 export function stateCostsOf(
   stages: readonly Stage[],
@@ -26,12 +44,14 @@ export function stateCostsOf(
   latest: number,
   gapCostAt: (event: number) => number,
 ): (state: number, event: number) => number {
-  const gaps = Array.from({ length: latest + 1 }, (_, event) =>
-    gapCostAt(event),
-  );
+  const { first } = spans;
+  const gaps: number[] = [];
+  for (let event = first; event <= latest; event++)
+    gaps[event] = gapCostAt(event);
   const costs = stages.map((stage, index) => {
     const found: number[] = [];
-    for (let event = stage.start; event <= (spans.lasts[index] ?? -1); event++)
+    const from = Math.max(stage.start, first);
+    for (let event = from; event <= (spans.lasts[index] ?? -1); event++)
       found.push(stage.costAt(event));
     return found;
   });
@@ -39,18 +59,20 @@ export function stateCostsOf(
     const cost =
       state === stages.length
         ? gaps[event]
-        : costs[state]?.[event - stageAt(stages, state).start];
+        : costs[state]?.[event - Math.max(stageAt(stages, state).start, first)];
     if (cost === undefined)
       throw new Error(`No cost for state ${state} at event ${event}.`);
     return cost;
   };
 }
 
-/** A table kept by stage from its start, with the gap, the last state, kept from the first event. Entries not set cost infinitely much. */
-function spanTable(stages: readonly Stage[]) {
+/** A table kept by stage from its start or the first event covered, with the gap, the last state, kept from the first event covered. Entries not set cost infinitely much. */
+function spanTable(stages: readonly Stage[], first: number) {
   const rows = [...stages.map((): number[] => []), []];
   const offsetOf = (state: number) =>
-    state === stages.length ? 0 : (stages[state]?.start ?? 0);
+    state === stages.length
+      ? first
+      : Math.max(stages[state]?.start ?? 0, first);
   const at: Table = (event, state) =>
     rows[state]?.[event - offsetOf(state)] ?? Infinity;
   const set = (event: number, state: number, cost: number) => {
@@ -64,10 +86,13 @@ function spanTable(stages: readonly Stage[]) {
 export function forwardCosts(
   { stages, spans, costAt }: States,
   latest: number,
+  start?: PathStart,
 ): Table {
-  const { at, set } = spanTable(stages);
+  const { at, set } = spanTable(stages, spans.first);
   const gap = stages.length;
-  for (let event = 0; event <= latest; event += 1) {
+  if (start !== undefined) setStartRow({ stages, spans, costAt }, start, set);
+  const from = start === undefined ? 0 : start.event + 1;
+  for (let event = from; event <= latest; event += 1) {
     const isFirst = event === 0;
     const fromGap = isFirst ? 0 : at(event - 1, gap);
     const leaving = spans.leaving[event] ?? [];
@@ -102,11 +127,43 @@ export function forwardCosts(
   return at;
 }
 
+/**
+ * Sets the costs up to the first event covered: for each stage, the cost of the path up to where it begins, as the start gives it,
+ * and what the stage costs from there. A stage the start does not know, opened since, is taken up after the cheapest path that could pass to it.
+ */
+function setStartRow(
+  { stages, spans, costAt }: States,
+  start: PathStart,
+  set: (event: number, state: number, cost: number) => void,
+): void {
+  for (const index of spans.active[start.event] ?? []) {
+    const stage = stageAt(stages, index);
+    set(
+      start.event,
+      index,
+      (start.costsBefore.get(stage.id) ??
+        start.enteringCosts[stage.start] ??
+        0) +
+        stage.entryCost +
+        ownCostsBefore(stage, start.event) +
+        costAt(index, start.event),
+    );
+  }
+  set(start.event, stages.length, start.gapCost);
+}
+
+/** What the stage costs a path from where it begins up to the event before the given one. */
+export function ownCostsBefore(stage: Stage, event: number): number {
+  let cost = 0;
+  for (let at = stage.start; at < event; at++) cost += stage.costAt(at);
+  return cost;
+}
+
 export function backwardCosts(
   { stages, spans, costAt }: States,
   latest: number,
 ): Table {
-  const { at: before, set } = spanTable(stages);
+  const { at: before, set } = spanTable(stages, spans.first);
   const gap = stages.length;
   // Nothing comes after the latest event, so the rest of a path from there costs nothing.
   const at: Table = (event, state) =>
@@ -115,7 +172,7 @@ export function backwardCosts(
         ? 0
         : Infinity
       : before(event, state);
-  for (let event = latest - 1; event >= 0; event -= 1) {
+  for (let event = latest - 1; event >= spans.first; event -= 1) {
     const next = event + 1;
     const toGap = at(next, gap) + costAt(gap, next);
     const starting = (spans.starting[next] ?? []).map((index) => {

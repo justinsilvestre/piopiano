@@ -60,7 +60,7 @@ function tracedBack(
 ): readonly number[] {
   const states = [state];
   let current = state;
-  for (let at = event; at > 0; at -= 1) {
+  for (let at = event; at > tables.first; at -= 1) {
     current = previousState(tables, at, current);
     states.unshift(current);
   }
@@ -148,13 +148,14 @@ function isSame(first: number, second: number): boolean {
   );
 }
 
-/** The hypotheses the states take in, one after another, leaving out the gap. The states are those of events 0 on. */
+/** The hypotheses the states take in, one after another, leaving out the gap. The states are those of the events from the first the tables cover. */
 function segmentsOf(
-  { stages }: PathTables,
+  { stages, first }: PathTables,
   states: readonly number[],
 ): readonly Segment[] {
   const segments: Segment[] = [];
-  states.forEach((state, event) => {
+  states.forEach((state, index) => {
+    const event = first + index;
     const id = stages[state]?.id;
     const last = segments.at(-1);
     if (id === undefined) return;

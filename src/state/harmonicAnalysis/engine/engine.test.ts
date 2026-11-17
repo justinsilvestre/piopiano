@@ -200,6 +200,7 @@ function chordAfterUnlikelyBass(): Hypothesis | undefined {
       unseen: new Map(BUILDERS.map((name) => [name, new Map(before)])),
       bestKeyIds: new Set(),
       bestPhraseIds: new Set(),
+      rankingStarts: {},
     },
   );
   return hypotheses.get(chord.id);

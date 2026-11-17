@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   hindsightStart,
   isBeyondHindsight,
-  likelihoodsWithSettledKept,
+  likelihoodsKept,
   MEASURES_OF_HINDSIGHT,
   settledFinder,
 } from "#state/harmonicAnalysis/engine/hindsight.ts";
@@ -67,7 +67,7 @@ describe("isBeyondHindsight", () => {
   });
 });
 
-describe("likelihoodsWithSettledKept", () => {
+describe("likelihoodsKept", () => {
   const hypotheses = new Map([
     ["early", chordForTest("early", [0, 3])],
     ["late", chordForTest("late", [3, 9])],
@@ -76,25 +76,19 @@ describe("likelihoodsWithSettledKept", () => {
     ["early", 0.5],
     ["late", 0.5],
   ]);
-  const after = new Map([
-    ["early", 0.25],
-    ["late", 0.25],
-  ]);
+  const isSettled = (id: string) =>
+    isBeyondHindsight(hypotheses.get(id) ?? chordForTest(id, [0, 9]), 5);
 
   it("keeps the likelihood a settled hypothesis had", () => {
-    expect(
-      likelihoodsWithSettledKept(after, before, hypotheses, (id) =>
-        isBeyondHindsight(hypotheses.get(id) ?? chordForTest(id, [0, 9]), 5),
-      ).get("early"),
-    ).toBe(0.5);
+    expect(likelihoodsKept(before, hypotheses, isSettled).get("early")).toBe(
+      0.5,
+    );
   });
 
-  it("gives a hypothesis within hindsight its new likelihood", () => {
-    expect(
-      likelihoodsWithSettledKept(after, before, hypotheses, (id) =>
-        isBeyondHindsight(hypotheses.get(id) ?? chordForTest(id, [0, 9]), 5),
-      ).get("late"),
-    ).toBe(0.25);
+  it("keeps nothing for a hypothesis within hindsight", () => {
+    expect(likelihoodsKept(before, hypotheses, isSettled).has("late")).toBe(
+      false,
+    );
   });
 });
 

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { pathShortfalls } from "#state/harmonicAnalysis/engine/pathShortfall.ts";
+import {
+  pathShortfalls,
+  pathStartAt,
+  pathTables,
+  shortfallsOf,
+} from "#state/harmonicAnalysis/engine/pathShortfall.ts";
 import type { Stage } from "#state/harmonicAnalysis/engine/pathStage.ts";
+import { bestPath } from "#state/harmonicAnalysis/engine/pathTrace.ts";
 
 function stage(
   id: string,
@@ -104,5 +110,87 @@ describe("pathShortfalls", () => {
       () => 2,
     );
     expect(shortfalls.get("late")).toBe(0);
+  });
+});
+
+/** A few stages with costs from a fixed sequence of numbers, so that every run checks the same ones. */
+function stagesFrom(seed: number): readonly Stage[] {
+  let next = seed;
+  const draw = (below: number) => {
+    next = (next * 1103515245 + 12345) % 2147483648;
+    return next % below;
+  };
+  return Array.from({ length: 8 }, (_, index) => {
+    const start = draw(10);
+    const length = 1 + draw(6);
+    const costs = Object.fromEntries(
+      Array.from({ length: 16 }, (_, event) => [event, draw(4)]),
+    );
+    return stage(
+      `stage ${index}`,
+      start,
+      length === 6 ? undefined : start + length,
+      costs,
+      draw(2) === 1,
+    );
+  });
+}
+
+describe("pathTables from a start", () => {
+  const LATEST = 15;
+  const FIRST = 6;
+  const gapCostAt = (event: number) => 2 + (event % 3);
+
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    const stages = stagesFrom(seed);
+    const whole = pathTables(stages, LATEST, gapCostAt);
+    const fromStart = pathTables(
+      stages,
+      LATEST,
+      gapCostAt,
+      pathStartAt(whole, FIRST),
+    );
+
+    it(`gives the best path from the start as the whole tables do (seed ${seed})`, () => {
+      const clipped = bestPath(whole)
+        .filter((segment) => segment.to > FIRST)
+        .map((segment) => ({
+          ...segment,
+          from: Math.max(segment.from, FIRST),
+        }));
+      expect(bestPath(fromStart)).toEqual(clipped);
+    });
+
+    it(`gives a hypothesis that begins after the start the same shortfall (seed ${seed})`, () => {
+      const later = stages.filter((each) => each.start > FIRST);
+      const shortfalls = (tables: typeof whole) =>
+        later.map((each) => shortfallsOf(tables).get(each.id));
+      expect(shortfalls(fromStart)).toEqual(shortfalls(whole));
+    });
+  }
+
+  describe("given a hypothesis opened after the start was taken, beginning before it", () => {
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      const stages = stagesFrom(seed);
+      const late = stages.find(
+        (each) =>
+          !each.isLeftAnywhere &&
+          each.start < FIRST &&
+          (each.end === undefined || each.end > FIRST + 1),
+      );
+      if (late === undefined) continue;
+      const others = stages.filter((each) => each !== late);
+      const start = pathStartAt(pathTables(others, LATEST, gapCostAt), FIRST);
+      it(`gives it the shortfall the whole tables give it (seed ${seed})`, () => {
+        expect(
+          shortfallsOf(pathTables(stages, LATEST, gapCostAt, start)).get(
+            late.id,
+          ),
+        ).toBeCloseTo(
+          shortfallsOf(pathTables(stages, LATEST, gapCostAt)).get(late.id) ??
+            Number.NaN,
+        );
+      });
+    }
   });
 });

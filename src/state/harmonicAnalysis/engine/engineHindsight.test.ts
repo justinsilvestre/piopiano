@@ -20,6 +20,7 @@ const memory = {
   unseen: new Map(),
   bestKeyIds: new Set<string>(),
   bestPhraseIds: new Set<string>(),
+  rankingStarts: {},
 };
 
 /** A chord over the first two events that no note supports, as the engine had it before the given event. */

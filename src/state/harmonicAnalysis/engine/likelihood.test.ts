@@ -157,3 +157,21 @@ describe("likelihoodBehind", () => {
     ).toEqual([1, 0.5, 0, 0]);
   });
 });
+
+describe("likelihoodsAmong, given likelihoods kept", () => {
+  const hypotheses = new Map<string, Hypothesis>([
+    ["key-best", keyForTest("key-best", [0, undefined])],
+    ["kept", keyForTest("kept", [0, 4])],
+    ["resting", needingAll("resting", ["kept"])],
+  ]);
+  const kept = new Map([["kept", 0.3]]);
+  const likelihoods = likelihoodsAmong(hypotheses, [keys], undefined, kept);
+
+  it("gives a kept hypothesis its kept likelihood", () => {
+    expect(likelihoods.get("kept")).toBe(0.3);
+  });
+
+  it("gives a hypothesis resting on it no more", () => {
+    expect(likelihoods.get("resting")).toBe(0.3);
+  });
+});

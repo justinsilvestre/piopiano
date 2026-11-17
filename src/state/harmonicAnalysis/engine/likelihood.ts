@@ -14,15 +14,20 @@ import {
   supportsAmong,
 } from "#state/harmonicAnalysis/engine/dependence.ts";
 import {
+  covers,
   type Hypothesis,
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 
-/** The likelihood of each live hypothesis, by id, given how the ranked layers rank. */
+/**
+ * The likelihood of each live hypothesis, by id, given how the ranked layers rank.
+ * A hypothesis among those kept has the likelihood given there, and is as likely as that wherever a hypothesis rests on it.
+ */
 export function likelihoodsAmong(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   rankings: readonly Ranking[],
   keyShortfallAt?: (id: string, event: number) => number,
+  kept: ReadonlyMap<string, number> = new Map(),
 ): ReadonlyMap<string, number> {
   const ranked = rankedLikelihoods(rankings);
   const keyMargin = rankings.find((each) =>
@@ -35,7 +40,11 @@ export function likelihoodsAmong(
     (hypothesis: Hypothesis) =>
     (ground: Hypothesis): number => {
       const global = likelihoodOf(ground);
+      // A key kept as it was is as likely as that where it is heard, and where it is not heard, not at all, as for a key still weighed.
+      if (kept.has(ground.id) && ground.kind === "Key")
+        return covers(ground, hypothesis.start) ? global : 0;
       if (
+        kept.has(ground.id) ||
         ground.kind !== "Key" ||
         keyShortfallAt === undefined ||
         keyMargin === undefined ||
@@ -58,6 +67,11 @@ export function likelihoodsAmong(
       : 1;
   const likelihoodOf = (hypothesis: Hypothesis): number => {
     if (!isLive(hypothesis)) return 0;
+    const fixed = kept.get(hypothesis.id);
+    if (fixed !== undefined) {
+      found.set(hypothesis.id, fixed);
+      return fixed;
+    }
     const known = found.get(hypothesis.id);
     if (known !== undefined) return known;
     // A hypothesis counts as likely while what it rests on is followed, so that hypotheses resting on each other cannot be followed for ever.
