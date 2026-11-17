@@ -6,6 +6,7 @@ import {
 } from "opensheetmusicdisplay";
 import { equals } from "#core/equals.ts";
 import { type CursorPlace, followsOn } from "#web/score-cursor-path.ts";
+import { ScoreLineDisplay } from "#web/score-line-display.ts";
 import { extractMeasures } from "#web/score-measures.ts";
 import { type Extent, scrollDistance } from "#web/score-scroll.ts";
 import { extractSteps, firstStaffIndexOf, midiOf } from "#web/score-steps.ts";
@@ -52,6 +53,7 @@ type Ghost = {
  * When the range changes, the page is scrolled so that the cursor's line is in view.
  * Elements marked `data-sticky-header` or `data-sticky-footer` are treated as covering the top or bottom of the window.
  * A score on a single line is instead scrolled sideways, within the nearest element marked `data-score-scroller`, to keep the cursor in view.
+ * Only the music in and near the visible part of a single line is drawn, so that a long score stays quick to draw.
  */
 export class ScoreSheet extends HTMLElement {
   static observedAttributes = [
@@ -83,8 +85,13 @@ export class ScoreSheet extends HTMLElement {
   private places: CursorPlace[] = [];
   /** The first cursor index the cursor reached by a jump, such as at a repeat sign, since the last render. */
   private firstJumpIndex = Number.POSITIVE_INFINITY;
-  /** The note heads at each cursor index the cursor has visited since the last render, by key. */
+  /** The notes at each cursor index the cursor has visited since the last render. */
+  private notesByIndex = new Map<number, GraphicalNote[]>();
+  /** The note heads drawn for the notes at each cursor index, by key, as far as they have been looked up since the music drawn last changed. */
   private headsByIndex = new Map<number, [number, Element][]>();
+  /** The element whose sideways scrolling decides which part of a single line is drawn. */
+  private watchedScroller: EventTarget | null = null;
+  private drawFrame = 0;
   /** The vertical extent of each line of music, in pixels from the top of the element. */
   private systemBoxes: Extent[] = [];
   private isRevealPending = false;
@@ -121,10 +128,15 @@ export class ScoreSheet extends HTMLElement {
       this.append(this.container, this.overlay, this.ghostLayer);
       new ResizeObserver(() => {
         // A single line is as wide as its music, whatever the width of the element.
-        if (!this.isSingleLine()) this.scheduleRerender();
+        if (this.isSingleLine()) this.scheduleDrawing();
+        else this.scheduleRerender();
       }).observe(this);
     }
     if (this.xmlValue) this.load();
+  }
+
+  disconnectedCallback() {
+    this.unwatchScroller();
   }
 
   attributeChangedCallback(name: string) {
@@ -163,7 +175,7 @@ export class ScoreSheet extends HTMLElement {
       try {
         this.osmd?.clear();
         this.container.replaceChildren();
-        const osmd = new OpenSheetMusicDisplay(this.container, {
+        const options = {
           autoResize: false,
           backend: "svg",
           drawTitle: false,
@@ -172,7 +184,6 @@ export class ScoreSheet extends HTMLElement {
           drawMeasureNumbers: true,
           drawMeasureNumbersOnlyAtSystemStart: true,
           followCursor: false,
-          renderSingleHorizontalStaffline: this.isSingleLine(),
           cursorsOptions: [
             {
               type: 0,
@@ -181,7 +192,10 @@ export class ScoreSheet extends HTMLElement {
               follow: true,
             },
           ],
-        });
+        };
+        const osmd = this.isSingleLine()
+          ? new ScoreLineDisplay(this.container, options)
+          : new OpenSheetMusicDisplay(this.container, options);
         await osmd.load(xml);
         if (xml !== this.xmlValue) return;
         this.osmd = osmd;
@@ -221,16 +235,74 @@ export class ScoreSheet extends HTMLElement {
     if (!osmd) return;
     osmd.Zoom = this.integerAttribute("zoom", 100) / 100;
     osmd.render();
+    this.notesByIndex.clear();
     this.headsByIndex.clear();
     this.places = [];
     this.firstJumpIndex = Number.POSITIVE_INFINITY;
     this.cursorIndex = 0;
+    // The cursor stops at every step `extractSteps` lists, so that a cursor index is a step's index.
+    // By default it passes over steps whose notes are all hidden, such as a trill written out for playback.
+    osmd.cursor.SkipInvisibleNotes = false;
     osmd.cursor.show();
     osmd.cursor.reset();
     if (this.isSingleLine()) this.reportSteps(osmd.cursor);
     this.moveCursor(this.integerAttribute("cursor-index", 0));
     this.buildOverlay();
     this.paintCursorState();
+    if (osmd instanceof ScoreLineDisplay) {
+      this.watchScroller();
+      this.drawVisibleMusic();
+    }
+  }
+
+  /** Draws the music of a single line again as it is scrolled sideways or its visible part is resized. */
+  private watchScroller() {
+    const scroller = this.closest("[data-score-scroller]") ?? window;
+    if (scroller === this.watchedScroller) return;
+    this.unwatchScroller();
+    this.watchedScroller = scroller;
+    scroller.addEventListener("scroll", this.scheduleDrawing, {
+      passive: true,
+    });
+    window.addEventListener("resize", this.scheduleDrawing);
+  }
+
+  private unwatchScroller() {
+    this.watchedScroller?.removeEventListener("scroll", this.scheduleDrawing);
+    window.removeEventListener("resize", this.scheduleDrawing);
+    this.watchedScroller = null;
+  }
+
+  private scheduleDrawing = () => {
+    if (this.drawFrame) return;
+    this.drawFrame = window.requestAnimationFrame(() => {
+      this.drawFrame = 0;
+      this.drawVisibleMusic();
+    });
+  };
+
+  /**
+   * Draws the music of a single line in its visible part and as far again on either side, and removes the rest.
+   * The note heads drawn anew are then marked and given their ghosts.
+   */
+  private drawVisibleMusic() {
+    const osmd = this.osmd;
+    if (!(osmd instanceof ScoreLineDisplay)) return;
+    const scroller = this.closest("[data-score-scroller]");
+    const visible = scroller?.getBoundingClientRect() ?? {
+      left: 0,
+      right: window.innerWidth,
+      width: window.innerWidth,
+    };
+    const origin = this.getBoundingClientRect().left;
+    const isChanged = osmd.showOnly({
+      left: visible.left - origin - visible.width,
+      right: visible.right - origin + visible.width,
+    });
+    if (!isChanged) return;
+    this.headsByIndex.clear();
+    this.paintMarks();
+    this.drawGhosts();
   }
 
   private scheduleRerender() {
@@ -498,15 +570,22 @@ export class ScoreSheet extends HTMLElement {
   }
 
   private rememberHeads(cursor: Cursor) {
-    if (this.headsByIndex.has(this.cursorIndex)) return;
+    if (this.notesByIndex.has(this.cursorIndex)) return;
     try {
-      this.headsByIndex.set(
-        this.cursorIndex,
-        noteheadsByMidi(cursor.GNotesUnderCursor()),
-      );
+      this.notesByIndex.set(this.cursorIndex, cursor.GNotesUnderCursor());
     } catch {
       // A position without notes the renderer can report has nothing to mark.
     }
+  }
+
+  /** The note heads drawn for the notes at a cursor index, by key. */
+  private headsAt(index: number): [number, Element][] {
+    const known = this.headsByIndex.get(index);
+    const notes = this.notesByIndex.get(index);
+    if (known || !notes) return known ?? [];
+    const heads = noteheadsByMidi(notes);
+    this.headsByIndex.set(index, heads);
+    return heads;
   }
 
   /**
@@ -516,15 +595,15 @@ export class ScoreSheet extends HTMLElement {
   private paintMarks() {
     for (const [element, fill] of this.painted) restoreFill(element, fill);
     this.painted.clear();
+    // Every head is looked up before any is painted, since the lookup measures where heads are drawn.
+    const fills: [Element, string][] = [];
     for (const { index, midi, fill } of this.noteFillsValue)
-      for (const [key, head] of this.headsByIndex.get(index) ?? [])
-        if (key === midi) this.paint(head, fill);
+      for (const [key, head] of this.headsAt(index))
+        if (key === midi) fills.push([head, fill]);
     for (const earlier of this.marksValue.earlier ?? [])
-      this.paintStep(this.headsByIndex.get(earlier.index) ?? [], earlier);
-    this.paintStep(
-      this.headsByIndex.get(this.cursorIndex) ?? [],
-      this.marksValue,
-    );
+      fills.push(...stepFills(this.headsAt(earlier.index), earlier));
+    fills.push(...stepFills(this.headsAt(this.cursorIndex), this.marksValue));
+    for (const [head, fill] of fills) this.paint(head, fill);
   }
 
   /** Draws each ghost the size of the head it is measured from, half a staff space higher for each letter name above it. */
@@ -536,9 +615,9 @@ export class ScoreSheet extends HTMLElement {
     const halfSpace = (PIXELS_PER_UNIT * osmd.Zoom) / 2;
     const top = this.getBoundingClientRect().top;
     for (const ghost of this.ghostsValue) {
-      const head = this.headsByIndex
-        .get(ghost.index)
-        ?.find(([midi]) => midi === ghost.midi)?.[1];
+      const head = this.headsAt(ghost.index).find(
+        ([midi]) => midi === ghost.midi,
+      )?.[1];
       const left = this.stepLefts[ghost.atIndex];
       if (!head || left === undefined) continue;
       const rect = head.getBoundingClientRect();
@@ -556,16 +635,6 @@ export class ScoreSheet extends HTMLElement {
         element.append(accidental);
       }
       this.ghostLayer.append(element);
-    }
-  }
-
-  private paintStep(heads: [number, Element][], marks: StepMarks) {
-    for (const [midi, head] of heads) {
-      if (marks.correct.includes(midi))
-        this.paint(head, "var(--color-correct)");
-      else if (marks.missed.includes(midi))
-        this.paint(head, "var(--color-missed)");
-      else if (marks.wrong.length > 0) this.paint(head, "var(--color-wrong)");
     }
   }
 
@@ -602,9 +671,15 @@ function visibleArea(): Extent {
   };
 }
 
-/** The middle of the cursor, in pixels from the left of the element it is placed in, as OSMD set it on the cursor's image. */
+/**
+ * The middle of the cursor, in pixels from the left of the element it is placed in, as OSMD set it on the cursor's image.
+ * The width is read from the attribute OSMD sets, since reading the image's drawn width would make the browser lay out the page for every step.
+ */
 function cursorCenterOf(cursor: HTMLImageElement): number {
-  return Number.parseFloat(cursor.style.left) + cursor.width / 2;
+  return (
+    Number.parseFloat(cursor.style.left) +
+    Number(cursor.getAttribute("width")) / 2
+  );
 }
 
 function placeOf(cursor: Cursor): CursorPlace {
@@ -612,6 +687,19 @@ function placeOf(cursor: Cursor): CursorPlace {
     time: cursor.iterator.currentTimeStamp.RealValue,
     measureIndex: cursor.iterator.CurrentMeasureIndex,
   };
+}
+
+/** The colors for one step's note heads: those whose keys were played correctly, those that were missed, and on a wrong note the rest. */
+function stepFills(
+  heads: [number, Element][],
+  marks: StepMarks,
+): [Element, string][] {
+  return heads.flatMap(([midi, head]): [Element, string][] => {
+    if (marks.correct.includes(midi)) return [[head, "var(--color-correct)"]];
+    if (marks.missed.includes(midi)) return [[head, "var(--color-missed)"]];
+    if (marks.wrong.length > 0) return [[head, "var(--color-wrong)"]];
+    return [];
+  });
 }
 
 function restoreFill(element: Element, style: string | null) {
@@ -630,7 +718,7 @@ type HeadedNote = GraphicalNote & {
 };
 
 /**
- * Pairs each sounding note with its note head. The renderer draws a chord as one group of heads,
+ * Pairs each sounding note that is drawn with its note head. The renderer draws a chord as one group of heads,
  * so heads are matched to notes by height: the lowest head belongs to the lowest pitch.
  */
 function noteheadsByMidi(notes: GraphicalNote[]): [number, Element][] {
@@ -638,7 +726,7 @@ function noteheadsByMidi(notes: GraphicalNote[]): [number, Element][] {
   for (const note of notes as HeadedNote[]) {
     const midi = midiOf(note.sourceNote);
     const chord = safely(() => note.getVFNoteSVG?.());
-    if (midi === null || !chord) continue;
+    if (midi === null || !chord?.isConnected) continue;
     byChord.set(chord, [...(byChord.get(chord) ?? []), { midi, note }]);
   }
   const pairs: [number, Element][] = [];
