@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { chordForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
+import {
+  chordForTest,
+  keyForTest,
+} from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { key } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
 import type { AgreedStretch } from "./agreed-readings";
 import { chordOfNumeral } from "./chord-of-numeral";
 import { offerTimingsOf, summedTimings } from "./offer-timing";
+import { keyLeftAt } from "./rankings-for-test";
 
 const EVENTS = {
   onsets: [0, 0.25, 0.5, 0.75],
@@ -29,7 +33,10 @@ function snapshotsOfferingFrom(first: number | undefined) {
       first !== undefined && index >= first
         ? [chordForTest("c", [0, undefined])]
         : [];
-    return { hypotheses: new Map(hypotheses.map((each) => [each.id, each])) };
+    return {
+      hypotheses: new Map(hypotheses.map((each) => [each.id, each])),
+      rankings: {},
+    };
   });
 }
 
@@ -69,6 +76,20 @@ describe("offerTimingsOf", () => {
     expect(
       offerTimingsOf([stretch], snapshotsOfferingFrom(0), EVENTS).chord.time,
     ).toBe(0);
+  });
+
+  it("counts a key that falls beyond its margin over the whole stretch as never offered", () => {
+    const stretch: AgreedStretch = {
+      onset: 0.5,
+      end: 1,
+      target: { layer: "Key", key: key("C"), chord: undefined },
+      reading: "C major",
+    };
+    const snapshots = EVENTS.onsets.map(() => ({
+      hypotheses: new Map([["k", keyForTest("k", [0, undefined])]]),
+      rankings: keyLeftAt("k", 2),
+    }));
+    expect(offerTimingsOf([stretch], snapshots, EVENTS).key.Never).toBe(0.5);
   });
 });
 

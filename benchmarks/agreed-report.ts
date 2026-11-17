@@ -4,7 +4,7 @@ import type { PlacedDivergence } from "./piece-readings.ts";
 
 /** Says in sentences what the table's figures are. */
 export const AGREED_EXPLANATION =
-  "Of the time during which the two experts name the same key, or the same chord by root and triad quality (a cadential six-four counting the same in either reading), the share during which the engine offers that reading among its live hypotheses, at the time and in hindsight, then the share during which it prefers it, and the greatest likelihood of a hypothesis holding it, averaged over the time. Of the time it does not prefer it, the shares during which the reading is kept behind another, set aside (closed or unlikely), or never opened. For a kind with one expert, the expert's own readings stand in for the shared ones. Figures at the time come from the snapshot at the last event of each stretch; hindsight figures from the last snapshot.";
+  "Of the time during which the two experts name the same key, or the same chord by root and triad quality (a cadential six-four counting the same in either reading), the share during which the engine offers that reading, as the analysis screen shows it at each place, at the time and in hindsight, then the share during which it prefers it, and the greatest likelihood of a hypothesis holding it, averaged over the time. Of the time it does not prefer it, the shares during which the reading is kept behind another, set aside (closed, unlikely, or beyond its margin there), or never opened. For a kind with one expert, the expert's own readings stand in for the shared ones. Figures at the time come from the snapshot at the last event of each stretch; hindsight figures from the last snapshot.";
 
 const WORDS = {
   RankedBehind: (likelihood: number) =>

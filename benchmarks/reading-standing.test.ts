@@ -6,6 +6,7 @@ import {
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { chord, key } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
 import { chordOfNumeral } from "./chord-of-numeral";
+import { keyLeftAt } from "./rankings-for-test";
 import { readingAt, standingOf } from "./reading-standing";
 
 /** C major throughout; a G-major triad preferred, an E-minor triad live behind it, and an F-major triad set aside, all from event 0. */
@@ -75,5 +76,26 @@ describe("standingOf", () => {
         chord: undefined,
       }).standing,
     ).toBe("Preferred");
+  });
+
+  describe("when the key falls beyond its margin at the event", () => {
+    const leftAt = (event: number) =>
+      standingOf(
+        readingAt({
+          hypotheses: new Map([["k", keyForTest("k", [0, undefined])]]),
+          likelihoods: new Map([["k", 1]]),
+          rankings: keyLeftAt("k", 2),
+        }),
+        event,
+        { layer: "Key", key: key("C"), chord: undefined },
+      );
+
+    it("finds it set aside there", () => {
+      expect(leftAt(3).standing).toBe("SetAside");
+    });
+
+    it("gives it no likelihood there", () => {
+      expect(leftAt(3).likelihood).toBe(0);
+    });
   });
 });

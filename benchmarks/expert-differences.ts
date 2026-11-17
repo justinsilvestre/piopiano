@@ -1,15 +1,13 @@
 /**
- * Where two experts read a stretch differently, whether the analysis keeps both of their readings among its live hypotheses, one, or neither.
+ * Where two experts read a stretch differently, whether the analysis keeps both of their readings among the hypotheses the screen shows, one, or neither.
  * A cadential six-four written as a tonic six-four by one expert and as the dominant by the other is not a difference.
  */
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
-import {
-  covers,
-  type Hypothesis,
-} from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import type { ComparedSpan } from "./analyst-comparison.ts";
 import type { TimedLabel } from "./roman-text-timeline.ts";
 import { isSameKey, readsChordAs } from "./same-reading.ts";
+import { isShownAt } from "./shown-at.ts";
 import { stretchesOf } from "./time-agreement.ts";
 
 /** Time in whole notes over which the experts differ, and how much of it the analysis keeps both readings, one, or neither. */
@@ -32,7 +30,7 @@ export type Differences = Readonly<{
   atTheTime: LayerDifferences;
 }>;
 
-type Reading = Pick<Snapshot, "hypotheses">;
+type Reading = Pick<Snapshot, "hypotheses" | "rankings">;
 type Layer = keyof LayerDifferences;
 
 const NOTHING: DifferenceTally = { time: 0, both: 0, one: 0, neither: 0 };
@@ -93,7 +91,9 @@ function tallyOf(
   const live = [...(reading?.hypotheses.values() ?? [])];
   let tally = NOTHING;
   for (const { event, length } of stretches) {
-    const covering = live.filter((each) => covers(each, event));
+    const covering = live.filter(
+      (each) => reading !== undefined && isShownAt(reading, each, event),
+    );
     const kept = [span.first, span.second].filter((label) =>
       covering.some((each) => readsAs(each, label, layer)),
     ).length;

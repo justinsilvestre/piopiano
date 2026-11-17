@@ -3,19 +3,17 @@
  * and how many rival readings it keeps alongside, for the key and for the chord.
  */
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
-import {
-  covers,
-  type Hypothesis,
-} from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import type { PlacedLabel } from "./place-labels.ts";
 import { isSameKey, readsChordAs } from "./same-reading.ts";
+import { isShownAt, likelihoodAt } from "./shown-at.ts";
 import { stretchesOf } from "./time-agreement.ts";
 
 /**
  * For one layer, each figure summed over the label's events and weighted by each event's time in whole notes:
- * the time during which a live hypothesis reads the music as the expert does, the greatest likelihood of such a hypothesis,
- * and the number of distinct readings among the live hypotheses. Dividing by the label's time gives the share or the average.
+ * the time during which a hypothesis the screen shows reads the music as the expert does, the greatest likelihood there of such a hypothesis,
+ * and the number of distinct readings among the hypotheses shown. Dividing by the label's time gives the share or the average.
  */
 export type LayerRetention = Readonly<{
   kept: number;
@@ -36,7 +34,7 @@ export type Retentions = Readonly<{
   atTheTime: Retention;
 }>;
 
-type Reading = Pick<Snapshot, "hypotheses" | "likelihoods">;
+type Reading = Pick<Snapshot, "hypotheses" | "likelihoods" | "rankings">;
 
 type Layer = Readonly<{
   kind: "Key" | "Chord";
@@ -95,10 +93,12 @@ function layerRetention(
   let likelihood = 0;
   let readings = 0;
   for (const { event, length } of stretches) {
-    const covering = ofLayer.filter((each) => covers(each, event));
+    const covering = ofLayer.filter(
+      (each) => reading !== undefined && isShownAt(reading, each, event),
+    );
     const asExpert = covering.filter(layer.readsAsExpert);
-    const likelihoods = asExpert.map(
-      (each) => reading?.likelihoods.get(each.id) ?? 0,
+    const likelihoods = asExpert.map((each) =>
+      reading === undefined ? 0 : likelihoodAt(reading, each, event),
     );
     if (asExpert.length > 0) kept += length;
     likelihood += Math.max(0, ...likelihoods) * length;

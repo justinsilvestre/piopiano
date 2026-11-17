@@ -27,9 +27,9 @@ const TITLES = [
 
 /** Says in a sentence each what the figures of the table are. */
 export const RETENTION_EXPLANATION = [
-  "Key offered, Chord offered: the share of the labels' time during which at least one live hypothesis covering the event reads the key, or the root and triad quality, as the expert does (a cadential six-four counts in either reading).",
+  "Key offered, Chord offered: the share of the labels' time during which at least one hypothesis the screen shows at the event reads the key, or the root and triad quality, as the expert does (a cadential six-four counts in either reading).",
   "Key likelihood, Chord likelihood: the greatest likelihood among those hypotheses at each event, 0 where there is none, averaged over the labels' time.",
-  "Keys offered per moment, Chords offered per moment: the number of distinct keys, or chords by root and quality, among the live hypotheses covering each event, averaged over the labels' time.",
+  "Keys offered per moment, Chords offered per moment: the number of distinct keys, or chords by root and quality, among the hypotheses the screen shows at each event, averaged over the labels' time.",
   "Figures at the time come from the snapshot at the last event that begins within each label's span; hindsight figures come from the passage's last snapshot.",
 ].join(" ");
 

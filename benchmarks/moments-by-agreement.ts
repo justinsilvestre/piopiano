@@ -68,7 +68,7 @@ export function placesOfLabels(
 
 export function momentFiguresOf(
   places: readonly AgreementPlace[],
-  snapshots: readonly Pick<Snapshot, "hypotheses">[],
+  snapshots: readonly Pick<Snapshot, "hypotheses" | "rankings">[],
   eventOnsets: readonly number[],
 ): MomentFigures {
   let atTheTime = NOTHING;

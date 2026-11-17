@@ -1,6 +1,7 @@
 /**
  * Where an expert's reading of a moment stands among the engine's hypotheses in one snapshot: taken by the likeliest way of hearing,
- * held by a live hypothesis ranked behind, held only by a hypothesis set aside (closed or unlikely), or never opened.
+ * held by a live hypothesis ranked behind, held only by a hypothesis set aside (closed or unlikely, or beyond its margin at the moment), or never opened.
+ * A reading counts as offered where the analysis screen shows it at the moment.
  */
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import {
@@ -15,6 +16,7 @@ import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 import type { ExpertChord } from "./chord-of-numeral.ts";
 import { type Heard, heardAt } from "./heard-at.ts";
 import { isSameKey, readsChordAs } from "./same-reading.ts";
+import { isOutrankedThere, likelihoodAt } from "./shown-at.ts";
 
 export type Standing =
   | "Preferred"
@@ -30,10 +32,13 @@ export type Target = Readonly<{
 }>;
 
 /** A snapshot with its likeliest way of hearing worked out. */
-export type ReadingAt = Pick<Snapshot, "hypotheses" | "likelihoods"> &
+export type ReadingAt = Pick<
+  Snapshot,
+  "hypotheses" | "likelihoods" | "rankings"
+> &
   Readonly<{ way: WayOfHearing }>;
 
-/** Where the reading stands, the greatest likelihood of a live hypothesis holding it (0 where none does), and what the likeliest way takes. */
+/** Where the reading stands, the greatest likelihood at the moment of a hypothesis offering it (0 where none does), and what the likeliest way takes. */
 export type StandingAt = Readonly<{
   standing: Standing;
   likelihood: number;
@@ -67,14 +72,15 @@ export function standingOf(
   const holding = [...reading.hypotheses.values()].filter(
     (each) => spans(each, event) && holds(each, target),
   );
-  const live = holding.filter(isLive);
+  const isShown = (each: Hypothesis) => !isOutrankedThere(reading, each, event);
+  const live = holding.filter((each) => isLive(each) && isShown(each));
   const likelihood = Math.max(
     0,
-    ...live.map((each) => reading.likelihoods.get(each.id) ?? 0),
+    ...live.map((each) => likelihoodAt(reading, each, event)),
   );
   const standing = isPreferred(heard, target)
     ? "Preferred"
-    : holding.some(offering.isOffered)
+    : holding.some((each) => offering.isOffered(each) && isShown(each))
       ? "RankedBehind"
       : holding.some((each) => offering.hasReached(each, event))
         ? "SetAside"

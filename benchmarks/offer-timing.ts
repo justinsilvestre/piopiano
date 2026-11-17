@@ -1,15 +1,13 @@
 /**
- * How soon the engine comes to offer the reading of a stretch the experts share: the first event after whose snapshot a live hypothesis holding
- * the reading covers part of the stretch heard so far. The stretch's whole time counts as offered by its own first event, within one beat after it,
+ * How soon the engine comes to offer the reading of a stretch the experts share: the first event after whose snapshot the screen shows a hypothesis holding
+ * the reading over part of the stretch heard so far. The stretch's whole time counts as offered by its own first event, within one beat after it,
  * by the stretch's end, later than that, or never.
  */
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
-import {
-  type Hypothesis,
-  isLive,
-} from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import type { AgreedStretch } from "./agreed-readings.ts";
 import { holds, type Target } from "./reading-standing.ts";
+import { isShownAt } from "./shown-at.ts";
 import { stretchesOf } from "./time-agreement.ts";
 
 export type Timing =
@@ -29,7 +27,7 @@ export type EventTimes = Readonly<{
   beats: readonly number[];
 }>;
 
-type Reading = Pick<Snapshot, "hypotheses">;
+type Reading = Pick<Snapshot, "hypotheses" | "rankings">;
 
 const NOTHING: TimingTally = {
   time: 0,
@@ -62,7 +60,7 @@ export function offerTimingsOf(
   return tallies;
 }
 
-/** The first event at whose snapshot a live hypothesis holding the target covers an event of the stretch heard by then. */
+/** The first event at whose snapshot the screen shows a hypothesis holding the target at an event of the stretch heard by then. */
 function firstOfferedAt(
   snapshots: readonly Reading[],
   target: Target,
@@ -78,8 +76,14 @@ function firstOfferedAt(
       at < (found ?? snapshots.length);
       at++
     ) {
-      const then = snapshots[at]?.hypotheses.get(id);
-      if (then && isOfferedFor(then, target, Math.min(last, at), first)) {
+      const snapshot = snapshots[at];
+      const then = snapshot?.hypotheses.get(id);
+      if (
+        snapshot &&
+        then &&
+        holds(then, target) &&
+        isShownWithin(snapshot, then, { first, last: Math.min(last, at) })
+      ) {
         found = at;
         break;
       }
@@ -87,19 +91,15 @@ function firstOfferedAt(
   return found;
 }
 
-/** Whether the hypothesis is live, holds the target, and covers an event from `first` to `upTo`. */
-function isOfferedFor(
+/** Whether the snapshot shows the hypothesis at an event from `first` to `last`. */
+function isShownWithin(
+  snapshot: Reading,
   hypothesis: Hypothesis,
-  target: Target,
-  upTo: number,
-  first: number,
+  { first, last }: Readonly<{ first: number; last: number }>,
 ): boolean {
-  return (
-    isLive(hypothesis) &&
-    holds(hypothesis, target) &&
-    hypothesis.start <= upTo &&
-    (hypothesis.end === undefined || hypothesis.end > first)
-  );
+  for (let event = Math.max(first, hypothesis.start); event <= last; event++)
+    if (isShownAt(snapshot, hypothesis, event)) return true;
+  return false;
 }
 
 function timingOf(

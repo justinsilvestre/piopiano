@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Rankings } from "#state/harmonicAnalysis/engine/engine.ts";
 import {
   chordForTest,
   keyForTest,
@@ -7,6 +8,7 @@ import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { chord, key } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
 import { chordOfNumeral } from "./chord-of-numeral";
 import type { PlacedLabel } from "./place-labels";
+import { keyLeftAt } from "./rankings-for-test";
 import {
   retentionOf,
   retentionsOf,
@@ -19,9 +21,10 @@ const EVENT_ONSETS = [0, 0.25, 0.5, 0.75];
  * C major throughout with likelihood 1; on events 2 and 3 a G-major triad on the best path, an E-minor triad as a live rival with likelihood 0.5,
  * a second E-minor triad with likelihood 0.25, and an F-major triad set aside as unlikely.
  */
-function reading(): Readonly<{
+function reading(rankings: Rankings = {}): Readonly<{
   hypotheses: ReadonlyMap<string, Hypothesis>;
   likelihoods: ReadonlyMap<string, number>;
+  rankings: Rankings;
 }> {
   const hypotheses: Hypothesis[] = [
     keyForTest("k", [0, undefined]),
@@ -42,6 +45,7 @@ function reading(): Readonly<{
       ["e", 0.5],
       ["e2", 0.25],
     ]),
+    rankings,
   };
 }
 
@@ -110,12 +114,19 @@ describe("retentionOf", () => {
       retentionOf(label("V"), reading(), EVENT_ONSETS).key.likelihood,
     ).toBe(0.5);
   });
+
+  it("does not keep a key where it falls beyond its margin", () => {
+    expect(
+      retentionOf(label("V"), reading(keyLeftAt("k", 2)), EVENT_ONSETS).key
+        .kept,
+    ).toBe(0);
+  });
 });
 
 describe("retentionsOf", () => {
   /** Snapshots after events 0 to 3, where only the snapshot after event 1 keeps the G-major triad. */
   const snapshots = [0, 1, 2, 3].map((event) => {
-    const { hypotheses, likelihoods } = reading();
+    const { hypotheses, likelihoods, rankings } = reading();
     const g = hypotheses.get("g");
     const kept = g && {
       ...g,
@@ -125,6 +136,7 @@ describe("retentionsOf", () => {
     return {
       hypotheses: new Map([...hypotheses, ["g", kept as Hypothesis]]),
       likelihoods,
+      rankings,
     };
   });
 

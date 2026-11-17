@@ -30,6 +30,7 @@ const placesOfTwo = (one: string, other: string) =>
 /** A live C-major chord over both measures. */
 const SNAPSHOT = {
   hypotheses: new Map([["c", chordForTest("c", [0, undefined])]]),
+  rankings: {},
 };
 
 const figuresOf = (places: ReturnType<typeof placesOfSpans>) =>

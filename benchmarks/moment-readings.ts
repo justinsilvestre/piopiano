@@ -1,14 +1,12 @@
 /** How many readings the engine offers at each moment of the music, and how much of the music it leaves without any chord. */
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
-import {
-  covers,
-  type Hypothesis,
-} from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
+import { isShownAt } from "./shown-at.ts";
 
 /**
  * Over some events, the time in whole notes, and summed over the events and weighted by each one's time: the number of distinct keys,
- * of distinct chords by root and quality, and of distinct chord roots among the live hypotheses covering the event, and the time with no live chord.
+ * of distinct chords by root and quality, and of distinct chord roots among the hypotheses the screen shows at the event, and the time with no chord shown.
  */
 export type MomentTally = Readonly<{
   time: number;
@@ -18,7 +16,7 @@ export type MomentTally = Readonly<{
   blank: number;
 }>;
 
-type Reading = Pick<Snapshot, "hypotheses">;
+type Reading = Pick<Snapshot, "hypotheses" | "rankings">;
 
 type TimedEvent = Readonly<{ event: number; length: number }>;
 
@@ -39,7 +37,13 @@ export function momentTallyOf(
   const chords = all.filter((each) => each.kind === "Chord");
   return events.reduce((tally, { event, length }) => {
     const distinct = (among: readonly Hypothesis[], nameOf: Naming) =>
-      new Set(among.filter((each) => covers(each, event)).map(nameOf)).size;
+      new Set(
+        among
+          .filter(
+            (each) => reading !== undefined && isShownAt(reading, each, event),
+          )
+          .map(nameOf),
+      ).size;
     const chordCount = distinct(chords, chordName);
     return {
       time: tally.time + length,

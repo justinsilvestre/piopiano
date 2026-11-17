@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Rankings } from "#state/harmonicAnalysis/engine/engine.ts";
 import {
   chordForTest,
   keyForTest,
@@ -9,13 +10,14 @@ import { comparedSpansOf } from "./analyst-comparison";
 import { differencesOf, summedDifferences } from "./expert-differences";
 import { expertTimelineOf } from "./expert-timeline";
 import { type MeasureSpan, placeLabels } from "./place-labels";
+import { keyLeftAt } from "./rankings-for-test";
 import { readRomanText } from "./read-roman-text";
 
 const EVENT_ONSETS = [0, 0.25, 0.5, 0.75];
 const SPANS = new Map<number, MeasureSpan>([[1, { start: 0, length: 1 }]]);
 
 /** C major throughout, with a G-major and an E-minor triad as live rivals over the whole measure. */
-function reading() {
+function reading(rankings: Rankings = {}) {
   const hypotheses: Hypothesis[] = [
     keyForTest("k", [0, undefined]),
     { ...chordForTest("g", [0, undefined]), chord: chord("G") },
@@ -24,6 +26,7 @@ function reading() {
   return {
     hypotheses: new Map(hypotheses.map((each) => [each.id, each])),
     likelihoods: new Map<string, number>(),
+    rankings,
   };
 }
 
@@ -62,6 +65,17 @@ describe("differencesOf", () => {
 
   it("takes a cadential six-four written as I and as V for the same chord", () => {
     expect(differences("m1 C: I64", "m1 C: V").chord.time).toBe(0);
+  });
+
+  it("does not count a key as kept where it falls beyond its margin", () => {
+    const outranked = reading(keyLeftAt("k", 0));
+    expect(
+      differencesOf(
+        comparedSpansOf(timelineOf("m1 C: V"), timelineOf("m1 G: I")),
+        [outranked, outranked, outranked, outranked],
+        EVENT_ONSETS,
+      ).hindsight.key.neither,
+    ).toBe(1);
   });
 });
 

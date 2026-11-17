@@ -6,9 +6,11 @@ import {
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { chord } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
 import { momentTallyOf, musicBlanksOf, summedMoments } from "./moment-readings";
+import { keyLeftAt } from "./rankings-for-test";
 
 const readingOf = (hypotheses: readonly Hypothesis[]) => ({
   hypotheses: new Map(hypotheses.map((each) => [each.id, each])),
+  rankings: {},
 });
 
 /** C major, with a C-major triad, a C dominant seventh, and an A-minor triad live over the first event, and a set-aside D-minor triad. */
@@ -40,6 +42,14 @@ describe("momentTallyOf", () => {
 
   it("counts the distinct live keys", () => {
     expect(momentTallyOf(EVENTS, READING).keys).toBe(2);
+  });
+
+  it("leaves out a key where it falls beyond its margin", () => {
+    const reading = {
+      hypotheses: new Map([["k", keyForTest("k", [0, undefined])]]),
+      rankings: keyLeftAt("k", 2),
+    };
+    expect(momentTallyOf([{ event: 3, length: 1 }], reading).keys).toBe(0);
   });
 
   it("counts the time with no live chord as blank", () => {
