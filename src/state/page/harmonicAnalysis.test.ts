@@ -11,10 +11,7 @@ import { note, step } from "#state/fixtures.ts";
 import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSonatina.ts";
 import { steps as clementiSteps } from "#state/harmonicAnalysis/clementiSonatinaSteps.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
-import {
-  MOST_EVENTS_HEARD,
-  piecePassageOf,
-} from "#state/harmonicAnalysis/piecePassage.ts";
+import { piecePassageOf } from "#state/harmonicAnalysis/piecePassage.ts";
 import { bar, measuresOf } from "#state/measureFixtures.ts";
 import {
   analysisOf,
@@ -559,9 +556,7 @@ describe("harmonicAnalysis update of a piece from the library", () => {
       actions.harmonicAnalysisPieceScoreRead("sonatina", score),
       opened(),
     );
-    expect(effects).toEqual([
-      analysePassage(piecePassageOf(piece, score, MOST_EVENTS_HEARD).passage),
-    ]);
+    expect(effects).toEqual([analysePassage(piecePassageOf(piece, score))]);
   });
 
   it("shows the analysis worked out so far", () => {

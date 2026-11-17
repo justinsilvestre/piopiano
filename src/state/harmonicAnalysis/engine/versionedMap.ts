@@ -68,6 +68,11 @@ export class VersionedMap<V> {
     return low === 0 ? undefined : values[low - 1];
   }
 
+  /** The events at which the key's value was set, changed, or removed, in order. */
+  eventsSet(key: string): readonly number[] {
+    return this.#versions.get(key)?.events ?? [];
+  }
+
   /** The size after the event: that of the latest event recorded by then. */
   sizeAt(event: number): number {
     return this.#sizes[event] ?? 0;

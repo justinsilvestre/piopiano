@@ -11,6 +11,7 @@ import {
   beliefAfter,
   changesAfter,
   changesOfUpTo,
+  likelihoodAfter,
   stepAt,
 } from "#state/harmonicAnalysis/beliefSteps.ts";
 
@@ -85,6 +86,15 @@ export function beliefIn(
   eventIndex: number,
 ): Belief | undefined {
   return beliefAfter(analysis, hypothesisId, eventIndex);
+}
+
+/** How likely one hypothesis is after the given event, as `beliefIn` gives it, without working out the rest of its belief. */
+export function likelihoodIn(
+  analysis: Analysis,
+  hypothesisId: string,
+  eventIndex: number,
+): number | undefined {
+  return likelihoodAfter(analysis, hypothesisId, eventIndex);
 }
 
 /** The revisions made at the given event, in order. */

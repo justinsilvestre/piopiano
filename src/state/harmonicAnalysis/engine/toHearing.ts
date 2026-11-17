@@ -19,7 +19,10 @@ import type {
  * The way of hearing is the likeliest, or, given a hypothesis the snapshot ranks, the likeliest that takes it.
  */
 export function expectationsOf(
-  snapshot: Snapshot,
+  snapshot: Pick<
+    Snapshot,
+    "heard" | "hypotheses" | "expectations" | "rankings"
+  >,
   throughId?: string,
 ): readonly ExpectationShown[] {
   const { heard, hypotheses, expectations } = snapshot;
@@ -36,7 +39,7 @@ export function expectationsOf(
 
 /** How far each event heard so far lies from rest under the way of hearing, as it is heard after the snapshot's event. */
 export function tensionOf(
-  snapshot: Snapshot,
+  snapshot: Pick<Snapshot, "heard" | "hypotheses" | "rankings">,
   throughId?: string,
 ): readonly TensionColumn[] {
   const way = wayOf(snapshot, throughId);
@@ -45,7 +48,7 @@ export function tensionOf(
 
 /** A hypothesis the snapshot does not rank leaves the likeliest way of hearing. */
 function wayOf(
-  snapshot: Snapshot,
+  snapshot: Pick<Snapshot, "rankings">,
   throughId: string | undefined,
 ): WayOfHearing {
   const through =

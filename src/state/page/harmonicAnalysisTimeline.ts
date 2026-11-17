@@ -12,7 +12,6 @@ import {
   type RevisionKind,
   rivalIdsOf,
 } from "#state/harmonicAnalysis/analysis.ts";
-import { numberingOf } from "#state/harmonicAnalysis/analysisNumbering.ts";
 import {
   type Belief,
   beliefsAt,
@@ -231,22 +230,14 @@ function leaderFinder(
   analysis: Analysis,
   beliefs: readonly Belief[],
 ): (belief: Belief) => boolean {
-  const numbering = numberingOf(analysis);
   const proposed = new Map(
-    beliefs.map((belief) => [
-      numbering.numberOf.get(belief.hypothesis.id),
-      belief,
-    ]),
+    beliefs.map((belief) => [belief.hypothesis.id, belief]),
   );
-  return (belief) => {
-    const number = numbering.numberOf.get(belief.hypothesis.id) ?? -1;
-    for (const rivalNumber of numbering.rivals[number] ?? []) {
-      const rival = proposed.get(rivalNumber);
-      if (rival !== undefined && compareByLikelihood(rival, belief) < 0)
-        return false;
-    }
-    return true;
-  };
+  return (belief) =>
+    rivalIdsOf(analysis, belief.hypothesis.id).every((id) => {
+      const rival = proposed.get(id);
+      return rival === undefined || compareByLikelihood(rival, belief) >= 0;
+    });
 }
 
 /** How each bar relates to the chosen hypothesis, or nothing if none is chosen or the chosen one is not proposed yet. */

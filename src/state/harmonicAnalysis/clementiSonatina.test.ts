@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { hypothesesOf } from "#state/harmonicAnalysis/analysis.ts";
 import { beliefsAt } from "#state/harmonicAnalysis/belief.ts";
 import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSonatina.ts";
 
 const lastEvent = analysis.events.length - 1;
-const ids = new Set(analysis.hypotheses.map((hypothesis) => hypothesis.id));
+const ids = new Set(hypothesesOf(analysis).map((hypothesis) => hypothesis.id));
 const revisions = analysis.events.flatMap((event, eventIndex) =>
   event.revisions.map((revision) => ({ eventIndex, revision })),
 );
@@ -46,7 +47,7 @@ describe("clementiSonatina", () => {
 
   it("refers only to hypotheses it defines", () => {
     expect(
-      analysis.hypotheses
+      hypothesesOf(analysis)
         .flatMap((hypothesis) => [
           ...(hypothesis.dependsOn ?? []),
           ...(hypothesis.rivals ?? []),
@@ -60,13 +61,13 @@ describe("clementiSonatina", () => {
 
   it("proposes every hypothesis by the end", () => {
     expect(beliefsAt(analysis, lastEvent)).toHaveLength(
-      analysis.hypotheses.length,
+      hypothesesOf(analysis).length,
     );
   });
 
   it("gives every hypothesis a span when it is proposed", () => {
     expect(
-      analysis.hypotheses
+      hypothesesOf(analysis)
         .filter(
           (hypothesis) =>
             hypothesis.sharesSpanWith === undefined &&
@@ -80,7 +81,7 @@ describe("clementiSonatina", () => {
     const emergedAt = (id: string) =>
       firstRevisionOf(id)?.eventIndex ?? Number.POSITIVE_INFINITY;
     expect(
-      analysis.hypotheses
+      hypothesesOf(analysis)
         .filter((hypothesis) =>
           [
             ...(hypothesis.dependsOn ?? []),

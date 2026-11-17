@@ -11,6 +11,7 @@ import {
   groundIdsAt,
   hypothesisOf,
   type Ranking,
+  rankingsAt,
   rivalIdsOf,
   type Segment,
   type Span,
@@ -27,7 +28,7 @@ export function rankedInterpretationsAt(
   analysis: Analysis,
   eventIndex: number,
 ): readonly Interpretation[] | undefined {
-  const rankings = analysis.events[eventIndex]?.rankings;
+  const rankings = rankingsAt(analysis, eventIndex);
   if (rankings === undefined) return undefined;
   const live = liveBeliefsAt(analysis, eventIndex);
   const byId = new Map(live.map((belief) => [belief.hypothesis.id, belief]));

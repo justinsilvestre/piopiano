@@ -22,10 +22,7 @@ import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
 import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import type { PieceScore } from "#state/harmonicAnalysis/piecePassage.ts";
-import {
-  MOST_EVENTS_HEARD,
-  piecePassageOf,
-} from "#state/harmonicAnalysis/piecePassage.ts";
+import { piecePassageOf } from "#state/harmonicAnalysis/piecePassage.ts";
 import { measureOf, timeOf } from "#state/harmonicAnalysis/position.ts";
 import type { Explanation } from "#state/page/harmonicAnalysisExplanation.ts";
 import {
@@ -66,8 +63,7 @@ export type PieceShown = Readonly<{
 
 /**
  * A passage analysed on the device, from the moment it is asked for until its analysis is worked out.
- * While the analysis is worked out, the part worked out so far can be shown. `events` is the number of events the passage has,
- * and `lastMeasureOfPiece` the number of a piece's last measure, which lies beyond the passage when the piece is too long to analyse whole.
+ * While the analysis is worked out, the part worked out so far can be shown. `events` is the number of events the passage has.
  */
 export type Prepared =
   | Readonly<{ kind: "Loading"; opened: Opened }>
@@ -75,14 +71,12 @@ export type Prepared =
       kind: "Analysing";
       opened: Opened;
       events: number;
-      lastMeasureOfPiece: number | undefined;
       soFar: Analysis | undefined;
     }>
   | Readonly<{
       kind: "Ready";
       opened: Opened;
       analysis: Analysis;
-      lastMeasureOfPiece: number | undefined;
       /** How long the analysis took to work out, in seconds. */
       seconds: number;
     }>
@@ -461,7 +455,7 @@ function withPassageFitted(how: "Freely" | "ShrinkOnly", model: Model): Model {
   };
 }
 
-/** The page working out the analysis of the piece whose score was read, as the piece is written, up to the limit. */
+/** The page working out the analysis of the piece whose score was read, as the piece is written. */
 function pieceScoreRead(
   pieceId: string,
   score: PieceScore,
@@ -474,11 +468,7 @@ function pieceScoreRead(
     prepared.opened.piece.id !== pieceId
   )
     return updated(model);
-  const { passage, lastMeasureOfPiece } = piecePassageOf(
-    prepared.opened.piece,
-    score,
-    MOST_EVENTS_HEARD,
-  );
+  const passage = piecePassageOf(prepared.opened.piece, score);
   return updated(
     {
       ...model,
@@ -486,7 +476,6 @@ function pieceScoreRead(
         kind: "Analysing",
         opened: prepared.opened,
         events: passage.steps.length,
-        lastMeasureOfPiece,
         soFar: undefined,
       },
     },
@@ -501,7 +490,6 @@ function analysing(opened: Opened, events: number, model: Model): Model {
       kind: "Analysing",
       opened,
       events,
-      lastMeasureOfPiece: undefined,
       soFar: undefined,
     },
   };
@@ -528,10 +516,10 @@ function analysed(
   const { prepared } = model;
   if (prepared?.kind !== "Analysing" || nameOf(prepared.opened) !== name)
     return model;
-  const { opened, lastMeasureOfPiece } = prepared;
+  const { opened } = prepared;
   return shownMore(model, {
     ...model,
-    prepared: { kind: "Ready", opened, analysis, lastMeasureOfPiece, seconds },
+    prepared: { kind: "Ready", opened, analysis, seconds },
   });
 }
 

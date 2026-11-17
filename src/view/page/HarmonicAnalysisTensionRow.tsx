@@ -1,5 +1,6 @@
 import clsx from "clsx";
 import { actions } from "#state/app/appAction.ts";
+import { hasSnapshots } from "#state/harmonicAnalysis/analysis.ts";
 import { heardUntil } from "#state/harmonicAnalysis/belief.ts";
 import type { TensionColumn } from "#state/harmonicAnalysis/hearing.ts";
 import * as Position from "#state/harmonicAnalysis/position.ts";
@@ -35,7 +36,7 @@ export function TensionRow({
   positions: Positions;
 }) {
   const analysis = analysisOf(model);
-  if (analysis.snapshots === undefined) return null;
+  if (!hasSnapshots(analysis)) return null;
   const { eventIndex, chosenId, inspected } = model;
   const row = tensionRow(analysis, eventIndex, chosenId);
   const chosenEvent =

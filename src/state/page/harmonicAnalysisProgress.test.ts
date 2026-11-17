@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import { analysisOf, init, type Model } from "#state/page/harmonicAnalysis.ts";
 import {
-  coverageLine,
   eventCount,
   progressLine,
   unworkedLeft,
@@ -18,23 +17,20 @@ const soFar = {
   events: engineClementiSonatina().events.filter((event) => event.onset < 2),
 };
 
-const analysing = (lastMeasureOfPiece: number | undefined): Model => ({
+const analysing: Model = {
   ...init,
   source: "Passage",
   prepared: {
     kind: "Analysing",
     opened,
     events: 60,
-    lastMeasureOfPiece,
     soFar,
   },
-});
+};
 
 describe("progressLine", () => {
   it("says how far the analysis has come while it is worked out", () => {
-    expect(progressLine(analysing(undefined))).toBe(
-      "Worked out up to measure 2 of 8.",
-    );
+    expect(progressLine(analysing)).toBe("Worked out up to measure 2 of 8.");
   });
 
   it("says nothing once the analysis is worked out", () => {
@@ -42,21 +38,9 @@ describe("progressLine", () => {
   });
 });
 
-describe("coverageLine", () => {
-  it("says which measures the analysis covers when the piece is longer", () => {
-    expect(coverageLine(analysing(48))).toBe(
-      "For now the analysis covers measures 1 to 8 of this piece.",
-    );
-  });
-
-  it("says nothing when the analysis covers the whole piece", () => {
-    expect(coverageLine(analysing(8))).toBeUndefined();
-  });
-});
-
 describe("eventCount", () => {
   it("counts every event of the passage while its analysis is worked out", () => {
-    expect(eventCount(analysing(undefined))).toBe(60);
+    expect(eventCount(analysing)).toBe(60);
   });
 
   it("counts the events of the analysis shown otherwise", () => {
@@ -75,7 +59,6 @@ describe("waitingLine", () => {
         kind: "Analysing",
         opened,
         events: 60,
-        lastMeasureOfPiece: 8,
         soFar: undefined,
       }),
     ).toBe("Working out the harmonies of the first measures…");
@@ -96,12 +79,11 @@ describe("unworkedLeft", () => {
     scoreSteps: [1, 3, 5, 7],
   };
   const model: Model = {
-    ...analysing(undefined),
+    ...analysing,
     prepared: {
       kind: "Analysing",
       opened,
       events: 4,
-      lastMeasureOfPiece: undefined,
       soFar: twoEvents,
     },
   };

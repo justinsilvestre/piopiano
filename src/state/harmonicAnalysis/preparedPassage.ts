@@ -3,17 +3,11 @@
  * where each is drawn on the score, the score itself, the measures, and each expert's labels, and the analysis the engine works out from it.
  */
 import { z } from "zod";
-import { finished, type Steps } from "#core/steps.ts";
 import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
-import {
-  type Snapshot,
-  snapshotsOf,
-} from "#state/harmonicAnalysis/engine/engine.ts";
-import { toAnalysisInSteps } from "#state/harmonicAnalysis/engine/toAnalysis.ts";
-import {
-  type Observations,
-  observe,
-} from "#state/harmonicAnalysis/observations/observations.ts";
+import { analysisOfRecord } from "#state/harmonicAnalysis/analysisOfRecord.ts";
+import { AnalysisRecord } from "#state/harmonicAnalysis/analysisRecord.ts";
+import { analysisDeltasOf } from "#state/harmonicAnalysis/engine/analysisDeltas.ts";
+import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 import type { Step } from "#state/score/step.ts";
 
 const labelSchema = z.object({
@@ -47,85 +41,38 @@ export const preparedPassageSchema = z.object({
 
 export type PreparedPassage = z.infer<typeof preparedPassageSchema>;
 
-/** How far the analysis has come: how many events have been heard, and, now and then, the analysis of the events heard so far. */
-export type Progress = Readonly<{ heard: number; soFar: Analysis | undefined }>;
+/** A record of the passage's analysis, empty until the work on it adds its events (see `analysisDelta.ts`). */
+export function passageRecordOf(passage: PreparedPassage): AnalysisRecord {
+  return new AnalysisRecord(observe(passage.steps));
+}
 
-/**
- * How much longer the music heard must have grown before the analysis so far is worked out again.
- * Working it out takes longer the more has been heard, so growing by half each time keeps the extra work to a fraction of the whole.
- */
-const GROWTH_BEFORE_SHOWING = 1.5;
+/** The analysis of the passage as far as the record goes, with where each event is drawn, the measures, and the experts' labels. */
+export function recordedAnalysisOf(
+  passage: PreparedPassage,
+  record: AnalysisRecord,
+): Analysis {
+  const { title, composer, excerpt, musicXml, measures } = passage;
+  return analysisOfRecord(
+    {
+      title,
+      composer,
+      excerpt,
+      musicXml,
+      ...(measures[0] === undefined
+        ? {}
+        : { firstMeasureNumber: measures[0].number }),
+      measures,
+      scoreSteps: passage.scoreSteps,
+      experts: passage.experts,
+    },
+    record,
+  );
+}
 
-/** The analysis of the passage, as the engine works it out, with where each event is drawn, the measures, and the experts' labels. */
+/** The whole analysis of the passage, as the engine works it out, worked out at once. */
 export function analysisOfPrepared(passage: PreparedPassage): Analysis {
-  return finished(analysisInSteps(passage));
-}
-
-/**
- * The same analysis worked out in small steps, so that a long passage can be analysed in turns between other work.
- * At the end of a measure it now and then works out the analysis so far, so that the music already heard can be shown meanwhile.
- */
-export function* analysisInSteps(
-  passage: PreparedPassage,
-): Steps<Analysis, Progress> {
-  const observations = observe(passage.steps);
-  const snapshots: Snapshot[] = [];
-  let shownUpTo = 0;
-  for (const snapshot of snapshotsOf(observations)) {
-    snapshots.push(snapshot);
-    const heard = snapshots.length;
-    yield { heard, soFar: undefined };
-    if (isWorthShowing(passage, heard, shownUpTo)) {
-      const soFar = yield* paced(
-        heard,
-        analysisOf(passage, observations, [...snapshots]),
-      );
-      shownUpTo = heard;
-      yield { heard, soFar };
-    }
-  }
-  return yield* paced(
-    snapshots.length,
-    analysisOf(passage, observations, snapshots),
-  );
-}
-
-/** Whether the analysis so far is to be worked out after the given number of events: at the end of a measure before the last, once enough more has been heard. */
-function isWorthShowing(
-  passage: PreparedPassage,
-  heard: number,
-  shownUpTo: number,
-): boolean {
-  const last = passage.steps[heard - 1];
-  const next = passage.steps[heard];
-  return (
-    next !== undefined &&
-    next.measureIndex !== last?.measureIndex &&
-    heard >= shownUpTo * GROWTH_BEFORE_SHOWING
-  );
-}
-
-/** The steps of other work, each told as progress at the number of events heard. */
-function* paced<T>(heard: number, steps: Steps<T>): Steps<T, Progress> {
-  for (;;) {
-    const next = steps.next();
-    if (next.done === true) return next.value;
-    yield { heard, soFar: undefined };
-  }
-}
-
-function* analysisOf(
-  passage: PreparedPassage,
-  observations: Observations,
-  snapshots: readonly Snapshot[],
-): Steps<Analysis> {
-  const analysis = yield* toAnalysisInSteps(passage, observations, snapshots);
-  return {
-    ...analysis,
-    firstMeasureNumber:
-      passage.measures[0]?.number ?? analysis.firstMeasureNumber,
-    measures: passage.measures,
-    scoreSteps: passage.scoreSteps,
-    experts: passage.experts,
-  };
+  const record = passageRecordOf(passage);
+  for (const delta of analysisDeltasOf(record.observations))
+    record.append(delta);
+  return recordedAnalysisOf(passage, record);
 }

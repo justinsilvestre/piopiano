@@ -2,7 +2,7 @@
  * What the closer look shows besides a reading's own story: how far a chosen note lies from rest, one thing expected,
  * and, for the chosen reading, what it holds at rest and what it leaves open. All of it follows the way of hearing the page follows.
  */
-import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
+import { type Analysis, snapshotAt } from "#state/harmonicAnalysis/analysis.ts";
 import { restOf } from "#state/harmonicAnalysis/engine/toRest.ts";
 import type {
   ExpectationShown,
@@ -72,7 +72,7 @@ export function readingHeldAt(
   eventIndex: number,
   chosenId: string,
 ): ReadingHeld | undefined {
-  const snapshot = analysis.snapshots?.[eventIndex];
+  const snapshot = snapshotAt(analysis, eventIndex);
   if (snapshot === undefined) return undefined;
   const rootId = rootFollowed(analysis, eventIndex, chosenId);
   const isOwn = (item: TensionItem) => item.readingId === chosenId;

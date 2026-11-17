@@ -2,8 +2,8 @@
  * What the way of hearing the passage that the page follows holds at the cursor: what it expects, and how far each note lies from rest.
  * It is read from what the engine held after the cursor's note alone. A hand-written analysis has no engine snapshots, and so holds nothing here.
  */
-import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
-import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
+import { type Analysis, snapshotAt } from "#state/harmonicAnalysis/analysis.ts";
+import type { EventSnapshot } from "#state/harmonicAnalysis/analysisRecord.ts";
 import {
   expectationsOf,
   tensionOf,
@@ -53,7 +53,8 @@ type Asked = Readonly<{
   throughId: string | undefined;
 }>;
 
-type Kept<Value> = WeakMap<Analysis, Map<string, Value>>;
+/** By the record the analysis is read from, which holds the same at an event however far it has grown, or else by the analysis. */
+type Kept<Value> = WeakMap<object, Map<string, Value>>;
 
 const expectationsKept: Kept<readonly ExpectationShown[]> = new WeakMap();
 const tensionKept: Kept<readonly TensionColumn[]> = new WeakMap();
@@ -62,12 +63,13 @@ const tensionKept: Kept<readonly TensionColumn[]> = new WeakMap();
 function remembered<Value>(
   kept: Kept<Value>,
   { analysis, eventIndex, throughId }: Asked,
-  workOut: (snapshot: Snapshot, throughId?: string) => Value,
+  workOut: (snapshot: EventSnapshot, throughId?: string) => Value,
 ): Value | undefined {
-  const snapshot = analysis.snapshots?.[eventIndex];
+  const snapshot = snapshotAt(analysis, eventIndex);
   if (snapshot === undefined) return undefined;
-  const known = kept.get(analysis) ?? new Map<string, Value>();
-  kept.set(analysis, known);
+  const source = analysis.record ?? analysis;
+  const known = kept.get(source) ?? new Map<string, Value>();
+  kept.set(source, known);
   const key = `${eventIndex} ${throughId ?? ""}`;
   const found = known.get(key) ?? workOut(snapshot, throughId);
   known.set(key, found);

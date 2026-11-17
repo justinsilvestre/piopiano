@@ -4,6 +4,7 @@
  */
 import {
   type Analysis,
+  hypothesesOf,
   type Layer,
   layers,
 } from "#state/harmonicAnalysis/analysis.ts";
@@ -95,7 +96,7 @@ function voiceRowsOf(
   beliefs: readonly Belief[],
   spans: readonly DefiniteSpan[],
 ): readonly number[] {
-  const hasInnerVoice = analysis.hypotheses.some(
+  const hasInnerVoice = hypothesesOf(analysis).some(
     (hypothesis) => voiceOf(hypothesis) === "Inner",
   );
   const homeRows = [0, 1, hasInnerVoice ? 2 : 1];

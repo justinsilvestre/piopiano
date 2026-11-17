@@ -10,10 +10,11 @@ import {
 import { z } from "zod";
 import { parse } from "#core/schema.ts";
 import { actions } from "#state/app/appAction.ts";
-import type {
-  Analysis,
-  Hypothesis,
-  Standing,
+import {
+  type Analysis,
+  type Hypothesis,
+  hasSnapshots,
+  type Standing,
 } from "#state/harmonicAnalysis/analysis.ts";
 import { heardUntil } from "#state/harmonicAnalysis/belief.ts";
 import { layerTerm } from "#state/harmonicAnalysis/glossary.ts";
@@ -220,7 +221,7 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
               eventIndex={eventIndex}
               counts={changeCounts(analysis, chosenId, eventIndex)}
             />
-            {analysis.snapshots !== undefined && (
+            {hasSnapshots(analysis) && (
               <ExpectedRow
                 positions={positions}
                 row={expected}

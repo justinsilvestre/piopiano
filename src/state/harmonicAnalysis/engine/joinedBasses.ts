@@ -10,10 +10,10 @@ import type { Change } from "#state/harmonicAnalysis/engine/changes.ts";
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import {
   type BassHypothesis,
-  type Hypothesis,
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { JoinedBassRecord } from "#state/harmonicAnalysis/engine/joinedBassRecord.ts";
+import { keysChanged } from "#state/harmonicAnalysis/engine/mapAsOf.ts";
 import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
 import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 
@@ -40,47 +40,153 @@ export function* joinedBassesInSteps(
   observations: Observations,
   snapshots: readonly Snapshot[],
 ): Steps<JoinedBasses> {
-  const before = yield* predecessors(observations, snapshots);
-  const headOf = (id: string): string => {
-    const earlier = before.get(id);
-    return earlier === undefined ? id : headOf(earlier);
-  };
-  const continued = new Set(before.values());
-  const all = snapshots.at(-1)?.hypotheses ?? new Map<string, Hypothesis>();
-  const noteIdsOf = new Map<string, number[]>();
-  for (const each of all.values())
-    if (each.kind === "Bass")
-      noteIdsOf.set(headOf(each.id), [
-        ...(noteIdsOf.get(headOf(each.id)) ?? []),
-        each.noteId,
-      ]);
-  const record = new JoinedBassRecord({
-    headOf,
-    membersOf: membersFinder(before, headOf),
-  });
+  const joiner = new BassJoiner(observations);
   const joined: Snapshot[] = [];
-  for (const [index, snapshot] of snapshots.entries()) {
-    joined.push({
+  for (const snapshot of snapshots) {
+    joined.push(joiner.joined(snapshot));
+    yield;
+  }
+  return { snapshots: joined, noteIdsOf: joiner.noteIdsByHead() };
+}
+
+/**
+ * Joins the snapshots of a passage one at a time, in order from the first event, using only what has been heard by each.
+ * A reading is joined to the one it continues at the event where it begins.
+ */
+export class BassJoiner {
+  readonly #observations: Observations;
+  /** The reading each reading continues, by id, and the readings continued. */
+  readonly #continued = new Map<string, string>();
+  readonly #continuedIds = new Set<string>();
+  readonly #members = new Map<string, string[]>();
+  readonly #noteIds = new Map<string, number[]>();
+  /** The readings of the bass by the event at which they end. */
+  readonly #endingAt = new Map<number, Set<string>>();
+  readonly #order = new Map<string, number>();
+  readonly #record: JoinedBassRecord;
+  #before: Snapshot | undefined;
+
+  constructor(observations: Observations) {
+    this.#observations = observations;
+    this.#record = new JoinedBassRecord({
+      headOf: (id) => this.headOf(id),
+      membersOf: (head) => this.#members.get(head) ?? [head],
+    });
+  }
+
+  /** The snapshot after the next event, joined. */
+  joined(snapshot: Snapshot): Snapshot {
+    const event = snapshot.heard.eventIndex;
+    const changed = [
+      ...keysChanged(this.#before?.hypotheses, snapshot.hypotheses),
+    ];
+    for (const id of changed) this.#index(snapshot, id);
+    for (const id of changed) this.#admit(snapshot, id);
+    const joined = this.#record.joinedAfter(event, snapshot);
+    this.#before = snapshot;
+    return {
       ...snapshot,
-      ...record.joinedAfter(index, snapshot),
-      changes: snapshot.changes.flatMap((change) => {
-        const isJoin =
-          (change.kind === "Opened" && before.has(change.hypothesisId)) ||
-          (change.kind === "Bounded" &&
-            continued.has(change.hypothesisId) &&
-            all.get(change.hypothesisId)?.end === index);
-        return isJoin ? [] : [changeJoined(change, headOf)];
-      }),
+      ...joined,
+      changes: snapshot.changes.flatMap((change) =>
+        this.#isJoin(snapshot, change)
+          ? []
+          : [changeJoined(change, (id) => this.headOf(id))],
+      ),
       rankings: Object.fromEntries(
         Object.entries(snapshot.rankings).map(([kind, ranking]) => [
           kind,
-          rankingJoined(ranking, headOf),
+          rankingJoined(ranking, (id) => this.headOf(id)),
         ]),
       ),
-    });
-    yield;
+    };
   }
-  return { snapshots: joined, noteIdsOf };
+
+  /** The first reading of the run the reading belongs to, or the reading itself. */
+  headOf(id: string): string {
+    const earlier = this.#continued.get(id);
+    return earlier === undefined ? id : this.headOf(earlier);
+  }
+
+  /** For each reading of the bass that continues another so far, by id, the id of the reading it continues. */
+  readingsContinued(): ReadonlyMap<string, string> {
+    return this.#continued;
+  }
+
+  /** The notes of the joined reading, as heard so far. */
+  noteIdsOf(head: string): readonly number[] | undefined {
+    return this.#noteIds.get(head);
+  }
+
+  /** The notes of each joined reading, by the id of its first reading. */
+  noteIdsByHead(): ReadonlyMap<string, readonly number[]> {
+    return this.#noteIds;
+  }
+
+  /** Whether the change only marks a reading joined to the one before it or to the one after it. */
+  #isJoin(snapshot: Snapshot, change: Change): boolean {
+    const id = change.hypothesisId;
+    if (change.kind === "Opened") return this.#continued.has(id);
+    return (
+      change.kind === "Bounded" &&
+      this.#continuedIds.has(id) &&
+      snapshot.hypotheses.get(id)?.end === snapshot.heard.eventIndex
+    );
+  }
+
+  /** Keeps the readings of the bass indexed by where they end, and in the order they appeared. */
+  #index(snapshot: Snapshot, id: string): void {
+    const bass = snapshot.hypotheses.get(id);
+    const before = this.#before?.hypotheses.get(id);
+    if (before?.kind === "Bass" && before.end !== undefined)
+      this.#endingAt.get(before.end)?.delete(id);
+    if (bass?.kind !== "Bass") return;
+    if (!this.#order.has(id)) this.#order.set(id, this.#order.size);
+    if (bass.end !== undefined) setIn(this.#endingAt, bass.end).add(id);
+  }
+
+  /** Takes in a reading of the bass the event set, joining it to the reading it continues if it begins at the event. */
+  #admit(snapshot: Snapshot, id: string): void {
+    const bass = snapshot.hypotheses.get(id);
+    if (bass?.kind !== "Bass" || this.#before?.hypotheses.has(id)) return;
+    if (bass.start === snapshot.heard.eventIndex) this.#join(snapshot, bass);
+    const head = this.headOf(id);
+    this.#noteIds.set(head, [...(this.#noteIds.get(head) ?? []), bass.noteId]);
+  }
+
+  /** Joins the reading to the first live reading, in the order they appeared, that ends where it begins on a note of the same name. */
+  #join(snapshot: Snapshot, bass: BassHypothesis): void {
+    const name = this.#nameOfNote(bass);
+    const earlier = [...(this.#endingAt.get(bass.start) ?? [])]
+      .sort((a, b) => (this.#order.get(a) ?? 0) - (this.#order.get(b) ?? 0))
+      .flatMap((id) => {
+        const other = snapshot.hypotheses.get(id);
+        return other?.kind === "Bass" ? [other] : [];
+      })
+      .find(
+        (other) =>
+          isLive(other) &&
+          other.end === bass.start &&
+          this.#nameOfNote(other) === name,
+      );
+    if (earlier === undefined) return;
+    this.#continued.set(bass.id, earlier.id);
+    this.#continuedIds.add(earlier.id);
+    const head = this.headOf(earlier.id);
+    this.#members.set(head, [...(this.#members.get(head) ?? [head]), bass.id]);
+  }
+
+  #nameOfNote(bass: BassHypothesis): string | undefined {
+    const note = this.#observations.notes[bass.noteId];
+    return note === undefined ? undefined : nameOf(note.spelling);
+  }
+}
+
+function setIn<K>(sets: Map<K, Set<string>>, key: K): Set<string> {
+  const found = sets.get(key);
+  if (found !== undefined) return found;
+  const created = new Set<string>();
+  sets.set(key, created);
+  return created;
 }
 
 function changeJoined(change: Change, headOf: (id: string) => string): Change {
@@ -100,50 +206,9 @@ export function readingsContinued(
   observations: Observations,
   snapshots: readonly Snapshot[],
 ): ReadonlyMap<string, string> {
-  return finished(predecessors(observations, snapshots));
-}
-
-/** The same readings found one snapshot at a time. */
-function* predecessors(
-  observations: Observations,
-  snapshots: readonly Snapshot[],
-): Steps<ReadonlyMap<string, string>> {
-  const nameOfNote = (bass: BassHypothesis) => {
-    const note = observations.notes[bass.noteId];
-    return note === undefined ? undefined : nameOf(note.spelling);
-  };
-  const found = new Map<string, string>();
-  for (const snapshot of snapshots) {
-    const basses = [...snapshot.hypotheses.values()].filter(
-      (each) => each.kind === "Bass",
-    );
-    for (const bass of basses) {
-      if (found.has(bass.id) || bass.start !== snapshot.heard.eventIndex)
-        continue;
-      const earlier = basses.find(
-        (other) =>
-          isLive(other) &&
-          other.end === bass.start &&
-          nameOfNote(other) === nameOfNote(bass),
-      );
-      if (earlier !== undefined) found.set(bass.id, earlier.id);
-    }
-    yield;
-  }
-  return found;
-}
-
-/** The readings joined into each, the first one first, given the reading each continues. */
-function membersFinder(
-  before: ReadonlyMap<string, string>,
-  headOf: (id: string) => string,
-): (head: string) => readonly string[] {
-  const members = new Map<string, string[]>();
-  for (const id of before.keys()) {
-    const head = headOf(id);
-    members.set(head, [...(members.get(head) ?? [head]), id]);
-  }
-  return (head) => members.get(head) ?? [head];
+  const joiner = new BassJoiner(observations);
+  for (const snapshot of snapshots) joiner.joined(snapshot);
+  return joiner.readingsContinued();
 }
 
 /** The ranking with joined readings: a path passes through one once for each unbroken stretch, and a reading on the best path is no alternative to it. */

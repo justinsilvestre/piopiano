@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { snapshotAt } from "#state/harmonicAnalysis/analysis.ts";
 import { restOf } from "#state/harmonicAnalysis/engine/toRest.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 
-const last = engineClementiSonatina().snapshots?.at(-1);
+const analysis = engineClementiSonatina();
+const last = snapshotAt(analysis, analysis.events.length - 1);
 
 describe("restOf", () => {
   it("puts a key's rest on its tonic chord", () => {

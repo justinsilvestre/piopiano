@@ -4,9 +4,11 @@ import type {
   BassHypothesis,
   ChordHypothesis,
   KeyHypothesis,
+  NumeralHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { entryOf } from "#state/harmonicAnalysis/patterns/chord.ts";
 import { chord } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
+import { tonicFunction } from "#state/harmonicAnalysis/patterns/harmonicFunction.ts";
 import { majorKey } from "#state/harmonicAnalysis/patterns/key.ts";
 import { bass } from "#state/harmonicAnalysis/patterns/voice.ts";
 
@@ -31,6 +33,32 @@ export function keyForTest(
     reasons: [],
     key: { tonic: { letter: "C", alter: 0 }, mode: "Major" },
     confirmedBy: undefined,
+  };
+}
+
+/** A hypothesis that a chord is I in C major, with the given id and span, resting on the given ids. */
+export function numeralForTest(
+  id: string,
+  [start, end]: readonly [number, number | undefined],
+  restsOn: readonly string[] = [],
+): NumeralHypothesis {
+  return {
+    kind: "Numeral",
+    id,
+    layer: "Function",
+    label: "I",
+    claim: "The chord is I in C major.",
+    pattern: tonicFunction,
+    start,
+    end,
+    status: end === undefined ? "Open" : "Ended",
+    fit: 1,
+    restsOn,
+    reasons: [],
+    numeral: { kind: "Diatonic", degree: 1, text: "I" },
+    key: { tonic: { letter: "C", alter: 0 }, mode: "Major" },
+    chordId: restsOn[0] ?? "",
+    harmonicFunction: "Tonic",
   };
 }
 

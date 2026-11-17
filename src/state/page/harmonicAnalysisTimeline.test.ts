@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
+import {
+  type Hypothesis,
+  rankingsAt,
+} from "#state/harmonicAnalysis/analysis.ts";
 import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSonatina.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import { allRowsOf } from "#state/page/harmonicAnalysisRowsForTest.ts";
@@ -153,8 +156,7 @@ describe("lanes", () => {
 describe("lanes, for an analysis that ranks its hypotheses", () => {
   const ranked = engineClementiSonatina();
   const last = ranked.events.length - 1;
-  const firstOnBestPath =
-    ranked.events[last]?.rankings?.Harmony?.best[0]?.id ?? "";
+  const firstOnBestPath = rankingsAt(ranked, last)?.Harmony?.best[0]?.id ?? "";
   const rankedBar = (id: string) =>
     lanes(ranked, last, undefined, allRowsOf(ranked, undefined).lanes)
       .flatMap((lane) => lane.bars)

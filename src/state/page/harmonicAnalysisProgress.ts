@@ -1,4 +1,4 @@
-/** What the analysis page says about a passage analysed on the device: how far the work has come, how much of the piece it covers, and what it is waiting for. */
+/** What the analysis page says about a passage analysed on the device: how far the work has come, and what it is waiting for. */
 import { measureOf } from "#state/harmonicAnalysis/position.ts";
 import {
   analysisOf,
@@ -17,22 +17,6 @@ export function progressLine(model: Model): string | undefined {
   const latest = analysis.events.at(-1);
   if (latest === undefined) return undefined;
   return `Worked out up to measure ${measureOf(analysis, latest.onset)} of ${lastMeasureOf(model)}.`;
-}
-
-/** Which measures the analysis covers, where it stops before the end of the piece. */
-export function coverageLine(model: Model): string | undefined {
-  const { prepared } = model;
-  if (prepared?.kind !== "Analysing" && prepared?.kind !== "Ready")
-    return undefined;
-  const last = lastMeasureOf(model);
-  if (prepared.lastMeasureOfPiece === undefined) return undefined;
-  if (prepared.lastMeasureOfPiece <= last) return undefined;
-  const analysis = analysisOf(model);
-  const first = Math.max(
-    1,
-    analysis.measures?.[0]?.number ?? analysis.firstMeasureNumber,
-  );
-  return `For now the analysis covers measures ${first} to ${last} of this piece.`;
 }
 
 /** How many notes and chords the passage has, including those not worked out yet. */

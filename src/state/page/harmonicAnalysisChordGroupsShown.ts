@@ -169,15 +169,17 @@ function sonorityFinder(analysis: Analysis, eventIndex: number) {
   };
 }
 
+/** By the record the analysis is read from, whose notes are the same however far it has grown, or else by the analysis. */
 const notesByAnalysis = new WeakMap<
-  Analysis,
+  object,
   ReadonlyMap<number, AnalysisNote>
 >();
 
 function notesById(analysis: Analysis): ReadonlyMap<number, AnalysisNote> {
-  const known = notesByAnalysis.get(analysis);
+  const source = analysis.record ?? analysis;
+  const known = notesByAnalysis.get(source);
   if (known) return known;
   const notes = new Map((analysis.notes ?? []).map((note) => [note.id, note]));
-  notesByAnalysis.set(analysis, notes);
+  notesByAnalysis.set(source, notes);
   return notes;
 }

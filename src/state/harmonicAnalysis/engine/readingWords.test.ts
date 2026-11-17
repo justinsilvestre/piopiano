@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { snapshotAt } from "#state/harmonicAnalysis/analysis.ts";
 import {
   heardAsOf,
   readingNameOf,
 } from "#state/harmonicAnalysis/engine/readingWords.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 
-const hypotheses = engineClementiSonatina().snapshots?.at(-1)?.hypotheses;
+const analysis = engineClementiSonatina();
+const hypotheses = snapshotAt(analysis, analysis.events.length - 1)?.hypotheses;
 const passingTone = [...(hypotheses?.values() ?? [])].find(
   (each) => each.kind === "Embellishment" && each.label === "P",
 );

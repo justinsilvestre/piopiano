@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { hypothesesOf } from "#state/harmonicAnalysis/analysis.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import { barsWithGroupsAt } from "#state/page/harmonicAnalysisChordGroupsShown.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
@@ -43,7 +44,7 @@ describe("barsWithGroupsAt", () => {
   });
 
   it("keeps a bar for the chosen reading", () => {
-    const chosen = analysis.hypotheses.find(
+    const chosen = hypothesesOf(analysis).find(
       (each) => each.id === "chord:36:F♯°",
     );
     const { shown } = barsWithGroupsAt(
