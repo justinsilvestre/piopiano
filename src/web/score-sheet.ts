@@ -4,6 +4,8 @@ import {
   type GraphicalNote,
   OpenSheetMusicDisplay,
 } from "opensheetmusicdisplay";
+import { equals } from "#core/equals.ts";
+import { type CursorPlace, followsOn } from "#web/score-cursor-path.ts";
 import { extractMeasures } from "#web/score-measures.ts";
 import { type Extent, scrollDistance } from "#web/score-scroll.ts";
 import { extractSteps, firstStaffIndexOf, midiOf } from "#web/score-steps.ts";
@@ -77,6 +79,10 @@ export class ScoreSheet extends HTMLElement {
   private cursorIndex = 0;
   private resizeTimer = 0;
   private painted = new Map<Element, string | null>();
+  /** Where each step the cursor has visited since the last render lies in the score, by cursor index. */
+  private places: CursorPlace[] = [];
+  /** The first cursor index the cursor reached by a jump, such as at a repeat sign, since the last render. */
+  private firstJumpIndex = Number.POSITIVE_INFINITY;
   /** The note heads at each cursor index the cursor has visited since the last render, by key. */
   private headsByIndex = new Map<number, [number, Element][]>();
   /** The vertical extent of each line of music, in pixels from the top of the element. */
@@ -216,6 +222,8 @@ export class ScoreSheet extends HTMLElement {
     osmd.Zoom = this.integerAttribute("zoom", 100) / 100;
     osmd.render();
     this.headsByIndex.clear();
+    this.places = [];
+    this.firstJumpIndex = Number.POSITIVE_INFINITY;
     this.cursorIndex = 0;
     osmd.cursor.show();
     osmd.cursor.reset();
@@ -231,13 +239,21 @@ export class ScoreSheet extends HTMLElement {
     this.resizeTimer = window.setTimeout(() => this.render(), 120);
   }
 
-  /** Walks the cursor over every step to report where each one was drawn, then puts it back at the start. */
+  /**
+   * Walks the cursor over every step to report where each one was drawn, then puts it back at the start.
+   * The page's layout is read only at the first step: the others are placed by how far the cursor moved from it.
+   */
   private reportSteps(cursor: Cursor) {
-    const origin = this.getBoundingClientRect().left;
+    const element = cursor.cursorElement;
+    const first = element.getBoundingClientRect();
+    const shift =
+      first.left +
+      first.width / 2 -
+      this.getBoundingClientRect().left -
+      cursorCenterOf(element);
     const lefts: number[] = [];
     while (!cursor.iterator.EndReached) {
-      const rect = cursor.cursorElement.getBoundingClientRect();
-      lefts.push(rect.left + rect.width / 2 - origin);
+      lefts.push(cursorCenterOf(element) + shift);
       cursor.next();
     }
     cursor.reset();
@@ -252,14 +268,16 @@ export class ScoreSheet extends HTMLElement {
   private moveCursor(index: number) {
     const cursor = this.osmd?.cursor;
     if (!cursor) return;
-    if (index < this.cursorIndex) {
+    if (index < this.cursorIndex && !this.stepBack(cursor, index)) {
       cursor.reset();
       this.cursorIndex = 0;
     }
+    this.rememberPlace(cursor);
     this.rememberHeads(cursor);
     while (this.cursorIndex < index && !cursor.iterator.EndReached) {
       cursor.next();
       this.cursorIndex += 1;
+      this.rememberPlace(cursor);
       this.rememberHeads(cursor);
     }
     cursor.update();
@@ -268,6 +286,33 @@ export class ScoreSheet extends HTMLElement {
     this.reportCursor(cursor);
     this.scrollAhead();
     if (this.isSingleLine()) this.scrollAlong(cursor);
+  }
+
+  /**
+   * Moves the cursor back to an earlier step one step at a time, when that is shorter than walking from the start
+   * and the steps up to the cursor followed on from one another, so that going back retraces them. Returns whether it did.
+   */
+  private stepBack(cursor: Cursor, index: number): boolean {
+    const distance = this.cursorIndex - index;
+    if (
+      distance > index ||
+      this.cursorIndex >= this.firstJumpIndex ||
+      cursor.iterator.EndReached
+    )
+      return false;
+    for (let step = 0; step < distance; step++)
+      cursor.iterator.moveToPreviousVisibleVoiceEntry(false);
+    if (!equals(placeOf(cursor), this.places[index])) return false;
+    this.cursorIndex = index;
+    return true;
+  }
+
+  private rememberPlace(cursor: Cursor) {
+    const place = placeOf(cursor);
+    const before = this.places[this.cursorIndex - 1];
+    if (before && !followsOn(before, place))
+      this.firstJumpIndex = Math.min(this.firstJumpIndex, this.cursorIndex);
+    this.places[this.cursorIndex] = place;
   }
 
   /** Scrolls a single line sideways when the cursor comes near either edge of the visible part. */
@@ -554,6 +599,18 @@ function visibleArea(): Extent {
   return {
     top: header?.getBoundingClientRect().bottom ?? 0,
     bottom: footer?.getBoundingClientRect().top ?? window.innerHeight,
+  };
+}
+
+/** The middle of the cursor, in pixels from the left of the element it is placed in, as OSMD set it on the cursor's image. */
+function cursorCenterOf(cursor: HTMLImageElement): number {
+  return Number.parseFloat(cursor.style.left) + cursor.width / 2;
+}
+
+function placeOf(cursor: Cursor): CursorPlace {
+  return {
+    time: cursor.iterator.currentTimeStamp.RealValue,
+    measureIndex: cursor.iterator.CurrentMeasureIndex,
   };
 }
 
