@@ -1,9 +1,9 @@
 /**
  * How the keys stood at the places the music has left behind the start of the engine's hindsight, kept as they stood when the music passed the horizon.
  * A key's standing at such a place is final: its shortfall there, the stretches over which it was held offered, and, for a key that ended there, how it ranked.
- * Keys are judged by how long the music stays in them and by the cadences that confirm them (Kostka, Payne & Almén, p. 299; Burstein & Straus, p. 248),
- * so a cadence heard later can still confirm a change of key that began within the hindsight, but no longer one that began before it.
- * A change of key left unconfirmed for as long as the hindsight reaches has been heard as a tonicization, and stays so.
+ * Keys are judged by how long the music stays in them and by the cadences that confirm them (Kostka, Payne & Almén, p. 299; Burstein & Straus, p. 248).
+ * Neither book sets a limit on how long after a change of key its cadence may come. The limit here is the engine's hindsight, which applies to every layer:
+ * a cadence heard later can still confirm a change of key that began within the hindsight, but no longer one that began before it.
  */
 import type {
   Alternative,
