@@ -72,6 +72,7 @@ import {
 import { keyEvidenceOf } from "#state/harmonicAnalysis/engine/keyEvidence.ts";
 import {
   isIncompleteTriad,
+  isLeftBy,
   keepsKeyOpen,
   openedKeys,
   updatedKey,
@@ -148,6 +149,8 @@ export type Memory = Readonly<{
   bestPhraseIds: ReadonlySet<string>;
   /** Where each ranked layer's paths are weighed from at the next event. */
   rankingStarts: RankingStarts;
+  /** How the keys ranked after the event. */
+  keyRanking: Ranking | undefined;
   /** How late each note that waits for its resolution may be answered, as heard by the event. */
   reaches: Reaches;
 }>;
@@ -174,6 +177,7 @@ export function* snapshotsOf(
     bestKeyIds: new Set(),
     bestPhraseIds: new Set(),
     rankingStarts: {},
+    keyRanking: undefined,
     reaches: noReaches(),
   };
   let likelihoodsBefore: ReadonlyMap<string, number> = new Map();
@@ -413,10 +417,8 @@ export function revised(
         (each) => isOverObservedBass(heard, each),
       ),
       found,
-      keepsKeyOpen(
-        heard,
-        before,
-        (id) => memory.bestKeyIds.has(id) && id !== keyHeard,
+      keepsKeyOpen(heard, before, (id) =>
+        isLeftBy(memory.keyRanking, id, heard.eventIndex - 1),
       ),
     ),
   ];
@@ -466,6 +468,7 @@ export function revised(
         (rankings.Phrase?.best ?? []).map((each) => each.id),
       ),
       rankingStarts,
+      keyRanking: rankings.Key,
       reaches: reachesAfter(
         memory.reaches,
         heard,

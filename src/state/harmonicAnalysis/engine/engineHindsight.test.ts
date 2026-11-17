@@ -22,6 +22,7 @@ const memory = {
   bestKeyIds: new Set<string>(),
   bestPhraseIds: new Set<string>(),
   rankingStarts: {},
+  keyRanking: undefined,
   reaches: noReaches(),
 };
 

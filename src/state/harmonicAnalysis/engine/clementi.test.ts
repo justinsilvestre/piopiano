@@ -533,6 +533,7 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
             (before?.rankings.Phrase?.best ?? []).map((each) => each.id),
           ),
           rankingStarts: {},
+          keyRanking: undefined,
           reaches: noReaches(),
         },
       );

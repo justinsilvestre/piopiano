@@ -9,8 +9,11 @@
  * a passage is read in the home key where the music goes on and cadences there (Kostka, Payne & Almén, p. 256),
  * a listener does not lose the tonic so quickly (p. 288), and every key of a piece is heard against the main key it comes back to
  * (Burstein & Straus, p. 271).
+ * For the same reason, a hypothesis of a key that has fallen beyond the margin of keys where the music now is says nothing for its key there,
+ * even where the best path never took it in, so that a key heard early in a piece can be heard again on the music's return to it.
  */
 
+import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
 import { struckAt } from "#state/harmonicAnalysis/engine/chordJudge.ts";
 import type {
   ChordHypothesis,
@@ -38,6 +41,7 @@ import {
   minorKey,
 } from "#state/harmonicAnalysis/patterns/key.ts";
 import { isTonicOrDominant } from "#state/harmonicAnalysis/patterns/numeral.ts";
+import { isOutrankedAt } from "#state/harmonicAnalysis/shortfallByPlace.ts";
 
 export function openedKeys(
   heard: Heard,
@@ -113,6 +117,22 @@ export function keepsKeyOpen(
     !isReturnHeard(heard, before, open) &&
     (before.get(open.id)?.status === "Open" ||
       fitOf(heard, open.key, open.start) === 1);
+}
+
+/**
+ * Whether a key hypothesis no longer speaks for its key after the event, as the ranking of keys stood then:
+ * the best path of keys took it in and has moved on to another, or it falls beyond the margin of keys at the event.
+ */
+export function isLeftBy(
+  ranking: Ranking | undefined,
+  id: string,
+  event: number,
+): boolean {
+  if (ranking === undefined) return false;
+  const isPassed =
+    ranking.best.some((each) => each.id === id) &&
+    ranking.best.at(-1)?.id !== id;
+  return isPassed || isOutrankedAt(ranking, id, event);
 }
 
 /** Whether every note of the chord heard so far belongs to the key's scale. */

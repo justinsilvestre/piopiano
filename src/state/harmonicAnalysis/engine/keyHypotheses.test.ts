@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
+import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
 import {
   chordForTest,
   keyForTest,
 } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import {
+  isLeftBy,
   keepsKeyOpen,
   openedKeys,
 } from "#state/harmonicAnalysis/engine/keyHypotheses.ts";
@@ -42,5 +44,52 @@ describe("openedKeys", () => {
 
   it("opens the key again where the best path has left it", () => {
     expect(keysOpenedAgain((id) => id === "key:0:C")).toContain("key:2:C");
+  });
+});
+
+const noDetour = { keptBefore: 0, own: [], rejoinsAt: 0 };
+
+/** Keys after event 7: the best path takes "home" up to event 4 and "away" after it; "early" falls far behind from event 3, and "near" stays close. */
+const keyRanking: Ranking = {
+  best: [
+    { id: "home", from: 0, to: 4 },
+    { id: "away", from: 4, to: 8 },
+  ],
+  alternatives: [
+    { id: "early", shortfall: 0, detour: noDetour },
+    { id: "near", shortfall: 1, detour: noDetour },
+  ],
+  margin: 6,
+  shortfallsByPlace: new Map([
+    [
+      "early",
+      [
+        { from: 0, to: 3, shortfall: 0 },
+        { from: 3, to: 8, shortfall: 20 },
+      ],
+    ],
+    ["near", [{ from: 0, to: 8, shortfall: 1 }]],
+  ]),
+};
+
+describe("isLeftBy", () => {
+  it("finds a key left where the best path has moved on from it", () => {
+    expect(isLeftBy(keyRanking, "home", 7)).toBe(true);
+  });
+
+  it("finds the key the best path is in not left", () => {
+    expect(isLeftBy(keyRanking, "away", 7)).toBe(false);
+  });
+
+  it("finds a key left where it falls beyond the margin at the event", () => {
+    expect(isLeftBy(keyRanking, "early", 7)).toBe(true);
+  });
+
+  it("finds a key not left where it is within the margin at the event", () => {
+    expect(isLeftBy(keyRanking, "near", 7)).toBe(false);
+  });
+
+  it("finds no key left before any ranking of keys", () => {
+    expect(isLeftBy(undefined, "home", 7)).toBe(false);
   });
 });

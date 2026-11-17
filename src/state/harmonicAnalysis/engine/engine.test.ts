@@ -202,6 +202,7 @@ function chordAfterUnlikelyBass(): Hypothesis | undefined {
       bestKeyIds: new Set(),
       bestPhraseIds: new Set(),
       rankingStarts: {},
+      keyRanking: undefined,
       reaches: noReaches(),
     },
   );
