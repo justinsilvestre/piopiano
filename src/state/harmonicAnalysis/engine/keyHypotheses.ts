@@ -41,7 +41,7 @@ import {
   minorKey,
 } from "#state/harmonicAnalysis/patterns/key.ts";
 import { isTonicOrDominant } from "#state/harmonicAnalysis/patterns/numeral.ts";
-import { isOutrankedAt } from "#state/harmonicAnalysis/shortfallByPlace.ts";
+import { isBeyondMarginAt } from "#state/harmonicAnalysis/shortfallByPlace.ts";
 
 export function openedKeys(
   heard: Heard,
@@ -132,7 +132,7 @@ export function isLeftBy(
   const isPassed =
     ranking.best.some((each) => each.id === id) &&
     ranking.best.at(-1)?.id !== id;
-  return isPassed || isOutrankedAt(ranking, id, event);
+  return isPassed || isBeyondMarginAt(ranking, id, event);
 }
 
 /** Whether every note of the chord heard so far belongs to the key's scale. */

@@ -89,6 +89,14 @@ describe("isLeftBy", () => {
     expect(isLeftBy(keyRanking, "near", 7)).toBe(false);
   });
 
+  it("finds a key left where it falls beyond the margin, though it is held offered there", () => {
+    const held: Ranking = {
+      ...keyRanking,
+      heldByPlace: new Map([["early", [{ from: 3, to: 8 }]]]),
+    };
+    expect(isLeftBy(held, "early", 7)).toBe(true);
+  });
+
   it("finds no key left before any ranking of keys", () => {
     expect(isLeftBy(undefined, "home", 7)).toBe(false);
   });

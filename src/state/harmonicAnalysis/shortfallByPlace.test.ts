@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
 import {
+  isBeyondMarginAt,
   isOutrankedAt,
   placesOf,
   shortfallAt,
@@ -36,6 +37,12 @@ const ranking: Ranking = {
     ],
     ["held", [{ from: 0, to: 8, shortfall: 9 }]],
   ]),
+};
+
+/** The same keys, with "home" held offered from event 4 up to event 6, while the best path is in "away". */
+const withHome: Ranking = {
+  ...ranking,
+  heldByPlace: new Map([["home", [{ from: 4, to: 6 }]]]),
 };
 
 describe("shortfallAt", () => {
@@ -86,9 +93,41 @@ describe("isOutrankedAt", () => {
   it("finds a hypothesis the ranking does not hold outranked nowhere", () => {
     expect(isOutrankedAt(ranking, "gone", 5)).toBe(false);
   });
+
+  describe("when a key is held offered", () => {
+    it("finds it not outranked where it is held", () => {
+      expect(isOutrankedAt(withHome, "home", 5)).toBe(false);
+    });
+
+    it("finds it outranked past the stretch it is held over", () => {
+      expect(isOutrankedAt(withHome, "home", 7)).toBe(true);
+    });
+  });
+});
+
+describe("isBeyondMarginAt", () => {
+  it("finds a hypothesis beyond the margin where it is held offered", () => {
+    expect(isBeyondMarginAt(withHome, "home", 5)).toBe(true);
+  });
+
+  it("finds a hypothesis within the margin not beyond it", () => {
+    expect(isBeyondMarginAt(withHome, "away", 3)).toBe(false);
+  });
+
+  it("finds a hypothesis kept beyond the margin everywhere not beyond it", () => {
+    expect(isBeyondMarginAt(withHome, "held", 5)).toBe(false);
+  });
 });
 
 describe("placesOf", () => {
+  it("divides a hypothesis's span where it is held offered", () => {
+    expect(placesOf(withHome, "home")).toEqual([
+      { from: 0, to: 4, shortfall: 0, isTaken: true, isOutranked: false },
+      { from: 4, to: 6, shortfall: 10, isTaken: false, isOutranked: false },
+      { from: 6, to: 8, shortfall: 10, isTaken: false, isOutranked: true },
+    ]);
+  });
+
   it("divides a hypothesis's span where the best path takes it up or leaves it and where its shortfall changes", () => {
     expect(placesOf(ranking, "home")).toEqual([
       { from: 0, to: 4, shortfall: 0, isTaken: true, isOutranked: false },

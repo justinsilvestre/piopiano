@@ -40,7 +40,7 @@ export type Place = Readonly<{
 }>;
 
 /**
- * The places of the hypothesis's span, divided where the best path takes it up or leaves it and where its shortfall changes,
+ * The places of the hypothesis's span, divided where the best path takes it up or leaves it, where its shortfall changes, and where it is held offered,
  * where the ranking keeps its shortfall by place.
  */
 export function placesOf(
@@ -50,8 +50,11 @@ export function placesOf(
   const runs = ranking.shortfallsByPlace?.get(id);
   if (runs === undefined || runs.length === 0) return undefined;
   const taken = ranking.best.filter((each) => each.id === id);
+  const held = ranking.heldByPlace?.get(id) ?? [];
   const bounds = [
-    ...new Set([...runs, ...taken].flatMap((each) => [each.from, each.to])),
+    ...new Set(
+      [...runs, ...taken, ...held].flatMap((each) => [each.from, each.to]),
+    ),
   ].sort((a, b) => a - b);
   return bounds.slice(1).map((to, index) => {
     const from = bounds[index] as number;
@@ -66,11 +69,26 @@ export function placesOf(
 }
 
 /**
- * Whether the hypothesis falls beyond its layer's margin at the event.
- * A hypothesis the ranking keeps although it is beyond the margin over its whole span is held there by one of the engine's own rules,
- * such as the old key going on after a change of key until the change is confirmed, and is outranked nowhere.
+ * Whether the hypothesis is set aside at the event: beyond its layer's margin there, and not held offered there.
+ * A key is held offered over the stretches its ranking gives, while the music is away from it by a change of key no cadence has confirmed.
  */
 export function isOutrankedAt(
+  ranking: Ranking,
+  id: string,
+  event: number,
+): boolean {
+  const isHeld = (ranking.heldByPlace?.get(id) ?? []).some(
+    (each) => each.from <= event && event < each.to,
+  );
+  return !isHeld && isBeyondMarginAt(ranking, id, event);
+}
+
+/**
+ * Whether the hypothesis falls beyond its layer's margin at the event, whether or not it is held offered there.
+ * A hypothesis the ranking keeps although it is beyond the margin over its whole span is held there by one of the engine's own rules,
+ * such as the old key going on after a change of key until the change is confirmed, and is beyond the margin nowhere.
+ */
+export function isBeyondMarginAt(
   ranking: Ranking,
   id: string,
   event: number,

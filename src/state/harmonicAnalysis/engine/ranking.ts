@@ -16,6 +16,7 @@ import {
   basslessCostAt,
   bassStage,
 } from "#state/harmonicAnalysis/engine/bassCosts.ts";
+import { heldKeysByPlace } from "#state/harmonicAnalysis/engine/heldKeysByPlace.ts";
 import { isBeyondHindsight } from "#state/harmonicAnalysis/engine/hindsight.ts";
 import {
   type ChordHypothesis,
@@ -176,6 +177,8 @@ export function rankLayer(
   const settledSegments = segmentsById(settledBest);
   const indexOf = new Map(live.map((each, index) => [each.id, index]));
   const least = leastOf(tables);
+  const held =
+    kind === "Key" ? heldKeysByPlace(best, hypotheses, live) : new Map();
   // A hypothesis no longer ranked is taken as likely wherever it is asked about, as it was when the music passed the horizon,
   // and so is one where the best path before the start takes it in.
   const shortfallAt = (id: string, event: number) => {
@@ -213,6 +216,7 @@ export function rankLayer(
       ...(kind === "Key"
         ? { shortfallsByPlace: runsOf(live, tables, least) }
         : {}),
+      ...(held.size > 0 ? { heldByPlace: held } : {}),
     },
     startAfter:
       horizon <= first
