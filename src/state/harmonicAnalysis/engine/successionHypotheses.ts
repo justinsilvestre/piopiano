@@ -1,6 +1,6 @@
 /**
  * Patterns of one chord following another, span to span. A deceptive progression opens where a dominant of a key the analysis holds
- * through both chords is followed by a chord other than the tonic triad and not by more dominant harmony; a mediant relationship where two chords whose roots are a third apart follow one another,
+ * through both chords, and hears where each begins (see `keyStanding.ts`), is followed by a chord other than the tonic triad and not by more dominant harmony; a mediant relationship where two chords whose roots are a third apart follow one another,
  * and a mediant chain where the same chromatic mediant relationship follows again. A dominant with a substituted sixth is heard
  * where a iii⁶ in major, or III⁺⁶ in minor, over the fifth degree goes to I. Each closes once the chords it rests on no longer allow it.
  */
@@ -14,9 +14,14 @@ import type {
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
+  type KeyStanding,
+  keysByStatus,
+} from "#state/harmonicAnalysis/engine/keyStanding.ts";
+import {
   anchorsNear,
   changedRanges,
   rebuiltFrom,
+  withRanges,
 } from "#state/harmonicAnalysis/engine/rebuilding.ts";
 import {
   type Changes,
@@ -68,6 +73,7 @@ export function derivedSuccessions(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   changes: Changes,
   latest: number,
+  standing: KeyStanding = keysByStatus,
 ): readonly SuccessionHypothesis[] {
   const all = ofKinds(hypotheses, ["Chord", "Key", "Numeral", "Succession"]);
   const numerals = all.flatMap((each) =>
@@ -79,18 +85,24 @@ export function derivedSuccessions(
   const near = anchorsNear(
     [...numerals, ...chords],
     changes,
-    changedRanges(
-      changes,
-      hypotheses,
-      (each) =>
-        each.kind === "Numeral" || each.kind === "Chord" || each.kind === "Key",
-      latest,
+    withRanges(
+      changedRanges(
+        changes,
+        hypotheses,
+        (each) =>
+          each.kind === "Numeral" ||
+          each.kind === "Chord" ||
+          each.kind === "Key",
+        latest,
+      ),
+      standing.movedRanges,
     ),
   );
   const found = new Map<string, SuccessionHypothesis>();
   const add = (hypothesis: SuccessionHypothesis) =>
     found.set(hypothesis.id, hypothesis);
-  for (const each of numeralSuccessions(hypotheses, numerals, near)) add(each);
+  for (const each of numeralSuccessions(hypotheses, numerals, near, standing))
+    add(each);
   const pairs = mediantPairs(chords, near);
   for (const each of mediantRelations(pairs)) add(each);
   const kept = rebuiltFrom(
@@ -110,6 +122,7 @@ function numeralSuccessions(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   numerals: readonly NumeralHypothesis[],
   near: ReadonlySet<string>,
+  standing: KeyStanding,
 ): readonly SuccessionHypothesis[] {
   const startingAt = groupedBy(
     numerals,
@@ -126,7 +139,9 @@ function numeralSuccessions(
       (key) =>
         keyId(key.key) === keyId(first.key) &&
         key.start <= first.start &&
-        (key.end === undefined || key.end > second.start),
+        (key.end === undefined || key.end > second.start) &&
+        standing.isHeardAt(key, first.start) &&
+        standing.isHeardAt(key, second.start),
     );
   return numerals.flatMap((first) => {
     if (first.end === undefined || !near.has(first.id)) return [];

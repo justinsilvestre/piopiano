@@ -29,6 +29,26 @@ describe("withoutSupport", () => {
     expect(fallenIdsWithUnlikely("key:0:C")).toContain("numeral:chord:0:C:C");
   });
 
+  describe("for a key live but not heard where its numeral begins", () => {
+    /** The ids that fall once the key moved so that it is heard only from the given event. */
+    function fallenIdsWithKeyHeardFrom(event: number): readonly string[] {
+      const key = latest.get("key:0:C");
+      return withoutSupport(
+        new Revision(latest),
+        new Map([["key:0:C", key]]),
+        (built) => built.start >= event,
+      ).map((each) => each.id);
+    }
+
+    it("makes the numeral unlikely", () => {
+      expect(fallenIdsWithKeyHeardFrom(1)).toContain("numeral:chord:0:C:C");
+    });
+
+    it("keeps the numeral where the key is heard", () => {
+      expect(fallenIdsWithKeyHeardFrom(0)).toEqual([]);
+    });
+  });
+
   it("keeps a key whose suggesting chord is unlikely", () => {
     expect(fallenIdsWithUnlikely("chord:0:C")).not.toContain("key:0:C");
   });

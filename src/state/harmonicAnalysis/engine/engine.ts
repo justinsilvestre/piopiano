@@ -77,6 +77,11 @@ import {
   openedKeys,
   updatedKey,
 } from "#state/harmonicAnalysis/engine/keyHypotheses.ts";
+import {
+  type KeyStanding,
+  keyStandingOf,
+  keysByStatus,
+} from "#state/harmonicAnalysis/engine/keyStanding.ts";
 import { likelihoodsAmong } from "#state/harmonicAnalysis/engine/likelihood.ts";
 import { likelihoodChanges } from "#state/harmonicAnalysis/engine/likelihoodChanges.ts";
 import {
@@ -287,8 +292,11 @@ export function revised(
         found.set(hypothesis.id, hypothesis);
     }
   };
+  // Until the keys are ranked at this event, what is built on a key reads its status.
+  let keyStanding = keysByStatus;
+  let keyRankingBefore = memory.keyRanking;
   const derive: Derive = (name, build) => {
-    add(build(withoutSettled(log.take(name), isSettled)));
+    add(build(withoutSettled(log.take(name), isSettled), keyStanding));
     log.seeOwn(name);
   };
   let isBassLikelyAt = (_id: string, _event: number) => true;
@@ -315,13 +323,17 @@ export function revised(
     );
     rankings[kind] = ranked.ranking;
     rankingStarts[kind] = ranked.startAfter;
-    if (kind === "Key") keyShortfallAt = ranked.shortfallAt;
     add(
       ranked.unlikely.map((each) => ({
         ...each,
         reasons: [...each.reasons, ...toldBy(heard, found, rankings, each)],
       })),
     );
+    if (kind === "Key") {
+      keyShortfallAt = ranked.shortfallAt;
+      keyStanding = keyStandingOf(keyRankingBefore, ranked.ranking, found);
+      keyRankingBefore = ranked.ranking;
+    }
     if (kind === "Bass") {
       isBassLikelyAt = ranked.isLikelyAt;
       add(chordsOverUnlikelyBasses(found, isBassLikelyAt));
@@ -329,7 +341,14 @@ export function revised(
         if (!equals(found.get(line.id), line)) found.set(line.id, line);
     }
     if (kind === "Phrase") add(cadencesFollowingPhrases(found));
-    derive("support", (changes) => withoutSupport(found, changes));
+    // A dependant of a key whose standing moved is weighed again where it begins.
+    derive("support", (changes, standing) =>
+      withoutSupport(
+        found,
+        kind === "Key" ? joined(changes, standing.moved) : changes,
+        standing.supports,
+      ),
+    );
   };
   const reconsidered = reconsideredByNotes(
     heard,
@@ -426,15 +445,13 @@ export function revised(
   let keysHeard = memory.bestKeyIds;
   const built = () => {
     rank("Key");
-    const bestKeyIds = new Set(
-      (rankings.Key?.best ?? []).map((each) => each.id),
-    );
-    derive("numerals", (changes) =>
+    const { bestKeyIds } = keyStanding;
+    derive("numerals", (changes, standing) =>
       derivedNumerals(
         found,
-        bestKeyIds,
         withKeysJoiningOrLeaving(changes, keysHeard, bestKeyIds, found),
         heard.eventIndex,
+        standing,
       ),
     );
     keysHeard = bestKeyIds;
@@ -603,10 +620,10 @@ function keepAsBefore(
   if (!isHeard && !isConfirmed) found.set(id, earlier);
 }
 
-/** Adds the hypotheses a builder of a derived layer gives from what changed since it last ran. */
+/** Adds the hypotheses a builder of a derived layer gives from what changed since it last ran, and from how the keys stand. */
 type Derive = (
   name: (typeof BUILDERS)[number],
-  build: (changes: Changes) => Iterable<Hypothesis>,
+  build: (changes: Changes, standing: KeyStanding) => Iterable<Hypothesis>,
 ) => void;
 
 /** The builders of derived layers, each of which keeps track of what it has worked from. */
@@ -657,8 +674,8 @@ function buildOnNumerals(
   );
   derive("sequences", (changes) => derivedSequences(found, changes));
   derive("progressions", (changes) => derivedProgressions(found, changes));
-  derive("successions", (changes) =>
-    derivedSuccessions(found, changes, heard.eventIndex),
+  derive("successions", (changes, standing) =>
+    derivedSuccessions(found, changes, heard.eventIndex, standing),
   );
   derive("figures", (changes) => derivedFigures(heard, found, changes));
   derive("phrases", (changes) =>
@@ -666,7 +683,9 @@ function buildOnNumerals(
   );
   rank("Phrase");
   // A cadence confirms a change of key only as the goal of a likely phrase, so modulations are worked out once the phrases are ranked.
-  derive("modulations", (changes) => derivedModulations(heard, found, changes));
+  derive("modulations", (changes, standing) =>
+    derivedModulations(heard, found, changes, standing),
+  );
   derive("modulationTechniques", (changes) =>
     derivedModulationTechniques(heard, found, changes),
   );
@@ -677,5 +696,7 @@ function buildOnNumerals(
   derive("phraseGroups", (changes) =>
     derivedPhraseGroups(heard, found, changes),
   );
-  derive("support", (changes) => withoutSupport(found, changes));
+  derive("support", (changes, standing) =>
+    withoutSupport(found, changes, standing.supports),
+  );
 }

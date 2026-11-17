@@ -34,6 +34,12 @@ export function changedRanges(
   return { merged: mergedRanges(ranges) };
 }
 
+/** The ranges with more ranges added. */
+export function withRanges(ranges: Ranges, more: readonly Range[]): Ranges {
+  if (more.length === 0) return ranges;
+  return { merged: mergedRanges([...ranges.merged, ...more]) };
+}
+
 /** The spans, with those that share an event joined into one, in order. */
 export function mergedRanges(ranges: readonly Range[]): readonly Range[] {
   const sorted = [...ranges].sort(([one], [other]) => one - other);

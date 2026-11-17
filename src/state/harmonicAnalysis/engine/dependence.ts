@@ -4,6 +4,7 @@
  * a chord at least one reading of the bass that names its inversion, and a phrase at least one of the cadences heard at its goal. A key only names the chord that suggested it, and outlives that chord.
  * A chord heard again over the same chord still sounding also needs at least one of the other chords that end where it begins,
  * since without one it only repeats the chord already sounding.
+ * A key supports what rests on it only where it is heard at the place that asks about it (see `keyStanding.ts`).
  */
 
 import type { Dependence } from "#state/harmonicAnalysis/analysis.ts";
@@ -14,6 +15,10 @@ import {
   isLive,
   type Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  type KeyStanding,
+  keysByStatus,
+} from "#state/harmonicAnalysis/engine/keyStanding.ts";
 import type {
   Changes,
   Revision,
@@ -39,13 +44,46 @@ export const dependenceConditions = {
 } as const;
 
 /**
- * The live hypotheses that have lost what they rest on, unlikely where what they lost is unlikely and closed otherwise.
+ * The hypothesis set aside because a key it rests on is not heard where it begins, as `withoutSupport` sets it aside,
+ * for a builder that finds it again there.
+ */
+export function setAsideWithKey<Built extends Hypothesis>(
+  hypothesis: Built,
+): Built {
+  return {
+    ...hypothesis,
+    status: "Unlikely",
+    reasons: [lossOf("Unlikely")],
+  };
+}
+
+/** Whether the hypothesis with the id is known and live. */
+export function isKnownLive(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  id: string,
+): boolean {
+  const known = hypotheses.get(id);
+  return known !== undefined && isLive(known);
+}
+
+function lossOf(status: keyof typeof dependenceConditions): Reason {
+  return {
+    condition: dependenceConditions[status],
+    isMet: false,
+    isFinding: true,
+    noteIds: [],
+  };
+}
+
+/**
+ * The live hypotheses that have lost what they rest on, unlikely where what they lost is unlikely or a key set aside where they begin, and closed otherwise.
  * Only the hypotheses that changed and those resting on them are looked at, on the understanding that before they changed,
  * nothing live had lost what it rests on. A hypothesis that falls this way can take others down with it, so the search follows it to them.
  */
 export function withoutSupport(
   hypotheses: Revision,
   changes: Changes,
+  isKeySupporting: KeyStanding["supports"] = keysByStatus.supports,
 ): readonly Hypothesis[] {
   const current = new Map<string, Hypothesis>();
   const get = (id: string) => current.get(id) ?? hypotheses.get(id);
@@ -62,15 +100,14 @@ export function withoutSupport(
     waiting.delete(id);
     const hypothesis = get(id);
     if (hypothesis === undefined) continue;
-    const status = statusAfterLoss(get, hypotheses, hypothesis);
+    const status = statusAfterLoss(
+      get,
+      hypotheses,
+      hypothesis,
+      isKeySupporting,
+    );
     if (status === undefined) continue;
-    const reason: Reason = {
-      condition: dependenceConditions[status],
-      isMet: false,
-      isFinding: true,
-      noteIds: [],
-    };
-    const after = { ...hypothesis, status, reasons: [reason] };
+    const after = { ...hypothesis, status, reasons: [lossOf(status)] };
     current.set(id, after);
     fallen.push(after);
     wake(id);
@@ -103,6 +140,7 @@ function statusAfterLoss(
   get: (id: string) => Hypothesis | undefined,
   hypotheses: Revision,
   hypothesis: Hypothesis,
+  isKeySupporting: KeyStanding["supports"],
 ): "Unlikely" | "Closed" | undefined {
   const dependence = dependenceOf(hypothesis);
   if (!isLive(hypothesis) || dependence === "Suggested") return undefined;
@@ -113,7 +151,10 @@ function statusAfterLoss(
   );
   // A cadence set aside for want of a likely phrase still stands under its phrases, which decide whether it comes back.
   const stands = (each: Hypothesis) =>
-    isLive(each) || (hypothesis.kind === "Phrase" && isWaitingForPhrase(each));
+    each.kind === "Key"
+      ? isKeySupporting(hypothesis, each)
+      : isLive(each) ||
+        (hypothesis.kind === "Phrase" && isWaitingForPhrase(each));
   const lost = supports.filter((each) => !stands(each));
   const isLost =
     dependence === "All"
@@ -122,7 +163,7 @@ function statusAfterLoss(
           supports.every((each) => each.kind !== kind || !stands(each)),
         );
   if (!isLost) return undefined;
-  return lost.some((each) => each.status === "Unlikely")
+  return lost.some((each) => each.status === "Unlikely" || isLive(each))
     ? "Unlikely"
     : "Closed";
 }

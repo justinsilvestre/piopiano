@@ -1,9 +1,14 @@
 /**
- * Roman numerals. A chord and a key whose spans overlap give a numeral wherever the chord has one in the key.
+ * Roman numerals. A chord and a key whose spans overlap give a numeral wherever the chord has one in the key and the key is heard where the numeral begins (see `keyStanding.ts`).
  * The numeral lasts as long as both, and follows its chord when the chord's span changes.
+ * A numeral already given whose key is no longer heard where it begins is set aside, and is given again once the key is heard there again.
  */
 
 import { functionName } from "#state/harmonicAnalysis/engine/claimWords.ts";
+import {
+  isKnownLive,
+  setAsideWithKey,
+} from "#state/harmonicAnalysis/engine/dependence.ts";
 import type {
   ChordHypothesis,
   KeyHypothesis,
@@ -11,10 +16,12 @@ import type {
   Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import type { KeyStanding } from "#state/harmonicAnalysis/engine/keyStanding.ts";
 import {
   anchorsNear,
   changedRanges,
   rebuiltFrom,
+  withRanges,
 } from "#state/harmonicAnalysis/engine/rebuilding.ts";
 import type {
   Changes,
@@ -47,10 +54,11 @@ import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
  */
 export function derivedNumerals(
   hypotheses: Revision,
-  bestKeyIds: ReadonlySet<string>,
   changes: Changes,
   latest: number,
+  standing: KeyStanding,
 ): readonly NumeralHypothesis[] {
+  const { bestKeyIds } = standing;
   const chords = hypotheses.ofKind("Chord").filter(isLive);
   const keys = hypotheses
     .ofKind("Key")
@@ -59,18 +67,24 @@ export function derivedNumerals(
       (first, second) =>
         Number(bestKeyIds.has(first.id)) - Number(bestKeyIds.has(second.id)),
     );
-  const ranges = changedRanges(
-    changes,
-    hypotheses,
-    (each) => each.kind === "Chord" || each.kind === "Key",
-    latest,
+  const ranges = withRanges(
+    changedRanges(
+      changes,
+      hypotheses,
+      (each) => each.kind === "Chord" || each.kind === "Key",
+      latest,
+    ),
+    standing.movedRanges,
   );
   const near = anchorsNear(chords, changes, ranges);
   const found = new Map<string, NumeralHypothesis>();
   for (const chord of chords.filter((each) => near.has(each.id)))
     for (const key of keys) {
       const numeral = numeralFor(chord, key);
-      if (numeral !== undefined) found.set(numeral.id, numeral);
+      if (numeral === undefined) continue;
+      if (standing.supports(numeral, key)) found.set(numeral.id, numeral);
+      else if (!found.has(numeral.id) && isKnownLive(hypotheses, numeral.id))
+        found.set(numeral.id, setAsideWithKey(numeral));
     }
   return rebuiltFrom(
     found,

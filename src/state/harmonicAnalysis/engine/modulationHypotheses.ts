@@ -4,9 +4,13 @@
  * Walking back from the cadence through chords, each beginning where the one before ends and heard within the new key's scale,
  * the first of them with a note heard that is foreign to the old key marks where the change of key happens: the old key ends there,
  * and the chord before it, if diatonic in both keys, is the pivot chord. If the cadence is later ruled out, so is the modulation,
- * and the old key goes on again.
+ * and the old key goes on again. A modulation is heard only from a key heard just before the change, to a key heard where it begins (see `keyStanding.ts`).
  */
 
+import {
+  isKnownLive,
+  setAsideWithKey,
+} from "#state/harmonicAnalysis/engine/dependence.ts";
 import type {
   CadenceHypothesis,
   ChordHypothesis,
@@ -20,6 +24,10 @@ import {
   continuedKey,
   fitOf,
 } from "#state/harmonicAnalysis/engine/keyHypotheses.ts";
+import {
+  type KeyStanding,
+  keysByStatus,
+} from "#state/harmonicAnalysis/engine/keyStanding.ts";
 import {
   changedRanges,
   changedVersions,
@@ -57,6 +65,7 @@ export function derivedModulations(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
   changes: Changes,
+  standing: KeyStanding = keysByStatus,
 ): readonly Hypothesis[] {
   const isHeardIn = (chord: ChordHypothesis, key: Key) =>
     chord.memberIds.every((id) => {
@@ -128,15 +137,14 @@ export function derivedModulations(
       (each): each is CadenceHypothesis => each.kind === "Cadence",
     ).map((each) => keyId(each.key)),
     ...cadences
-      .filter((each) => keysChanged.length > 0 || isNear(each))
+      .filter(
+        (each) =>
+          keysChanged.length > 0 || standing.moved.size > 0 || isNear(each),
+      )
       .map((each) => keyId(each.key)),
   ]);
   // A change of key is a modulation once a cadence that ends a phrase has confirmed the new key (Burstein & Straus, p. 374).
-  const confirmed = new Set(
-    keys
-      .filter((each) => each.confirmedBy !== undefined)
-      .map((each) => keyId(each.key)),
-  );
+  const confirmed = confirmedKeys(keys, standing);
   const found = new Map<string, ModulationHypothesis>();
   for (const cadence of cadences) {
     if (!nearKeys.has(keyId(cadence.key))) continue;
@@ -150,7 +158,11 @@ export function derivedModulations(
       // A key heard going on beside a change of key is the reading in which no change happens, so none starts from it.
       if (old.reasons.some((each) => each.condition === keyConditions.stays))
         continue;
-      const hypothesis = modulationOf(old, cadence, chain, isHeardIn, endingAt);
+      const hypothesis = heardFrom(
+        hypotheses,
+        modulationOf(old, cadence, chain, isHeardIn, endingAt),
+        (modulation) => standing.supports(modulation, old),
+      );
       const known = found.get(hypothesis?.id ?? "");
       if (
         hypothesis !== undefined &&
@@ -172,9 +184,38 @@ export function derivedModulations(
     ...keysGivingWay(
       heard,
       all.flatMap((each) => (each.kind === "Key" ? [each] : [])),
-      [...kept, ...found.values()],
+      [...kept, ...found.values()].filter(isLive),
+      standing,
     ),
   ];
+}
+
+/** The keys a cadence has confirmed, of the hypotheses heard where they begin. */
+function confirmedKeys(
+  keys: readonly KeyHypothesis[],
+  standing: KeyStanding,
+): ReadonlySet<string> {
+  return new Set(
+    keys
+      .filter(
+        (each) =>
+          each.confirmedBy !== undefined &&
+          standing.isHeardAt(each, each.start),
+      )
+      .map((each) => keyId(each.key)),
+  );
+}
+
+/** The modulation where its old key is heard just before the change; otherwise, set aside where it was given before, and none where it was not. */
+function heardFrom(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  modulation: ModulationHypothesis | undefined,
+  isOldKeyHeard: (modulation: ModulationHypothesis) => boolean,
+): ModulationHypothesis | undefined {
+  if (modulation === undefined || isOldKeyHeard(modulation)) return modulation;
+  return isKnownLive(hypotheses, modulation.id)
+    ? setAsideWithKey(modulation)
+    : undefined;
 }
 
 function confirmationOf(hypothesis: Hypothesis): string | undefined {
@@ -298,12 +339,9 @@ function keysGivingWay(
   heard: Heard,
   keys: readonly KeyHypothesis[],
   modulations: readonly ModulationHypothesis[],
+  standing: KeyStanding,
 ): readonly KeyHypothesis[] {
-  const confirmed = new Set(
-    keys
-      .filter((each) => isLive(each) && each.confirmedBy !== undefined)
-      .map((each) => keyId(each.key)),
-  );
+  const confirmed = confirmedKeys(keys, standing);
   return keys.flatMap((key): readonly KeyHypothesis[] => {
     if (!isLive(key)) return [];
     const points = modulations
