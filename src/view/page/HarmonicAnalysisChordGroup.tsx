@@ -1,8 +1,6 @@
 import clsx from "clsx";
 import type { CSSProperties } from "react";
 import { actions } from "#state/app/appAction.ts";
-import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
-import type { Placement } from "#state/page/harmonicAnalysis.ts";
 import {
   idsOf,
   isOpen,
@@ -13,33 +11,31 @@ import {
   type Bar,
   type GroupShown,
   groupLabelFor,
-  leftOf,
 } from "#state/page/harmonicAnalysisTimeline.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
-import { GAP, LEAD_IN, ROW_HEIGHT } from "#view/page/harmonicAnalysisLayout.ts";
+import { GAP, ROW_HEIGHT } from "#view/page/harmonicAnalysisLayout.ts";
+import type { Positions } from "#view/page/harmonicAnalysisPositions.ts";
 
 /** The room the opener's arrow takes on a group's bar, in pixels. */
 const GROUP_OPENER_WIDTH = 10;
 
 /** The one bar that stands for a group of rival readings of the same notes, which opens the list of them. */
 export function ChordGroupBar({
-  analysis,
-  placement,
+  positions,
   bar,
   group,
   row,
   open,
 }: {
-  analysis: Analysis;
-  placement: Placement;
+  positions: Positions;
   bar: Bar;
   group: GroupShown;
   row: number;
   open: OpenChordGroup | undefined;
 }) {
   const dispatch = useAppDispatch();
-  const left = leftOf(analysis, placement, bar.start) - LEAD_IN;
-  const right = leftOf(analysis, placement, bar.end) - LEAD_IN - GAP;
+  const left = positions.leftAt(bar.start);
+  const right = positions.leftAt(bar.end) - GAP;
   const width = Math.max(right - left, 14);
   const ids = idsOf(group.readings);
   const isExpanded = isOpen(open, ids);
@@ -61,14 +57,12 @@ export function ChordGroupBar({
 
 /** The readings of the open group, each with how it differs from the chords heard. Choosing one follows it, as choosing its bar would. */
 export function ChordGroupList({
-  analysis,
-  placement,
+  positions,
   bars,
   open,
   chosenId,
 }: {
-  analysis: Analysis;
-  placement: Placement;
+  positions: Positions;
   bars: readonly Bar[];
   open: OpenChordGroup | undefined;
   chosenId: string | undefined;
@@ -77,7 +71,7 @@ export function ChordGroupList({
   const found = openGroupIn(bars, open);
   if (found === undefined) return null;
   const { bar, listed, hidden } = found;
-  const left = leftOf(analysis, placement, bar.start) - LEAD_IN;
+  const left = positions.leftAt(bar.start);
   return (
     <div
       className="analysis-chord-group"

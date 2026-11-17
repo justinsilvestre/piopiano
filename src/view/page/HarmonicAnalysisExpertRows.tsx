@@ -1,30 +1,26 @@
 import clsx from "clsx";
 import { actions } from "#state/app/appAction.ts";
-import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
-import type { Inspected, Placement } from "#state/page/harmonicAnalysis.ts";
+import type { Inspected } from "#state/page/harmonicAnalysis.ts";
 import type {
   ExpertBar,
   ExpertRow,
 } from "#state/page/harmonicAnalysisExpertRows.ts";
-import { leftOf } from "#state/page/harmonicAnalysisTimeline.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { TermButton } from "#view/page/HarmonicAnalysisTerms.tsx";
 import {
   GAP,
   LANE_PADDING,
-  LEAD_IN,
   ROW_HEIGHT,
 } from "#view/page/harmonicAnalysisLayout.ts";
+import type { Positions } from "#view/page/harmonicAnalysisPositions.ts";
 
 /** One row of an expert's analysis, shown whole: a bar for each of the expert's chords, or for each stretch in one key. */
 export function ExpertRowView({
-  analysis,
-  placement,
+  positions,
   row,
   inspected,
 }: {
-  analysis: Analysis;
-  placement: Placement;
+  positions: Positions;
   row: ExpertRow;
   inspected: Inspected | undefined;
 }) {
@@ -44,9 +40,8 @@ export function ExpertRowView({
       </TermButton>
       {row.bars.map((bar) => (
         <ExpertBarButton
-          key={bar.start}
-          analysis={analysis}
-          placement={placement}
+          key={`${bar.start} ${bar.first.key} ${bar.label}`}
+          positions={positions}
           row={row}
           bar={bar}
           isChosen={bar.start === chosenStart}
@@ -57,21 +52,19 @@ export function ExpertRowView({
 }
 
 function ExpertBarButton({
-  analysis,
-  placement,
+  positions,
   row,
   bar,
   isChosen,
 }: {
-  analysis: Analysis;
-  placement: Placement;
+  positions: Positions;
   row: ExpertRow;
   bar: ExpertBar;
   isChosen: boolean;
 }) {
   const dispatch = useAppDispatch();
-  const left = leftOf(analysis, placement, bar.start) - LEAD_IN;
-  const right = leftOf(analysis, placement, bar.end) - LEAD_IN - GAP;
+  const left = positions.leftAt(bar.start);
+  const right = positions.leftAt(bar.end) - GAP;
   return (
     <button
       type="button"

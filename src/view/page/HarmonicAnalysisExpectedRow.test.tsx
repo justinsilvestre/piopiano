@@ -4,14 +4,14 @@ import { render } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import { expectedRow } from "#state/page/harmonicAnalysisExpected.ts";
-import { allRowsOf } from "#state/page/harmonicAnalysisRowsForTest.ts";
 import { ExpectedRow } from "#view/page/HarmonicAnalysisExpectedRow.tsx";
+import { positionsOf } from "#view/page/harmonicAnalysisPositions.ts";
 
 const analysis = engineClementiSonatina();
-const placement = {
+const positions = positionsOf(analysis, {
   lefts: analysis.events.map((_, index) => index * 30),
   width: analysis.events.length * 30,
-};
+});
 
 /** The row at the downbeat of measure 5, where the dominant of measure 4 has gone on to C. */
 function renderedAt(eventIndex: number) {
@@ -19,14 +19,13 @@ function renderedAt(eventIndex: number) {
   return render(
     <Provider store={store}>
       <ExpectedRow
-        analysis={analysis}
         row={expectedRow(
           analysis,
           eventIndex,
           undefined,
           analysis.events.length - 1,
         )}
-        placement={placement}
+        positions={positions}
         inspected={undefined}
       />
     </Provider>,

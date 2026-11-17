@@ -1,33 +1,29 @@
 import clsx from "clsx";
 import type { CSSProperties } from "react";
 import { actions } from "#state/app/appAction.ts";
-import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
 import { outcomeWords } from "#state/harmonicAnalysis/wording.ts";
-import type { Inspected, Placement } from "#state/page/harmonicAnalysis.ts";
+import type { Inspected } from "#state/page/harmonicAnalysis.ts";
 import type {
   ExpectedBar,
   ExpectedRow as Row,
 } from "#state/page/harmonicAnalysisExpected.ts";
-import { leftOf } from "#state/page/harmonicAnalysisTimeline.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { TermButton } from "#view/page/HarmonicAnalysisTerms.tsx";
 import {
   GAP,
   LANE_PADDING,
-  LEAD_IN,
   ROW_HEIGHT,
 } from "#view/page/harmonicAnalysisLayout.ts";
+import type { Positions } from "#view/page/harmonicAnalysisPositions.ts";
 
 /** The "Next note" row: a bar from each note that raises an expectation to the note that answers it, or on past the cursor while it waits. */
 export function ExpectedRow({
-  analysis,
+  positions,
   row,
-  placement,
   inspected,
 }: {
-  analysis: Analysis;
+  positions: Positions;
   row: Row;
-  placement: Placement;
   inspected: Inspected | undefined;
 }) {
   const chosenId =
@@ -43,8 +39,7 @@ export function ExpectedRow({
       {row.bars.map((bar) => (
         <ExpectedBarButton
           key={`${bar.expectation.id} ${bar.start}`}
-          analysis={analysis}
-          placement={placement}
+          positions={positions}
           bar={bar}
           isChosen={bar.expectation.id === chosenId}
         />
@@ -54,19 +49,17 @@ export function ExpectedRow({
 }
 
 function ExpectedBarButton({
-  analysis,
-  placement,
+  positions,
   bar,
   isChosen,
 }: {
-  analysis: Analysis;
-  placement: Placement;
+  positions: Positions;
   bar: ExpectedBar;
   isChosen: boolean;
 }) {
   const dispatch = useAppDispatch();
   const { expectation } = bar;
-  const at = (time: number) => leftOf(analysis, placement, time) - LEAD_IN;
+  const at = positions.leftAt;
   const left = at(bar.start);
   const width = Math.max(at(bar.end) - GAP - left, 14);
   return (

@@ -1,19 +1,14 @@
 import clsx from "clsx";
 import { actions } from "#state/app/appAction.ts";
-import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
 import { heardUntil } from "#state/harmonicAnalysis/belief.ts";
 import type { TensionColumn } from "#state/harmonicAnalysis/hearing.ts";
 import * as Position from "#state/harmonicAnalysis/position.ts";
-import {
-  analysisOf,
-  type Model,
-  type Placement,
-} from "#state/page/harmonicAnalysis.ts";
+import { analysisOf, type Model } from "#state/page/harmonicAnalysis.ts";
 import { tensionRow } from "#state/page/harmonicAnalysisTension.ts";
-import { leftOf } from "#state/page/harmonicAnalysisTimeline.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { TermButton } from "#view/page/HarmonicAnalysisTerms.tsx";
-import { GAP, LEAD_IN } from "#view/page/harmonicAnalysisLayout.ts";
+import { GAP } from "#view/page/harmonicAnalysisLayout.ts";
+import type { Positions } from "#view/page/harmonicAnalysisPositions.ts";
 
 /** How tall one unit of tension is drawn, and the most the row shows, in pixels. A taller column is cut off at the top. */
 const UNIT = 2;
@@ -34,10 +29,10 @@ const BAND_NAMES = {
  */
 export function TensionRow({
   model,
-  placement,
+  positions,
 }: {
   model: Model;
-  placement: Placement;
+  positions: Positions;
 }) {
   const analysis = analysisOf(model);
   if (analysis.snapshots === undefined) return null;
@@ -62,42 +57,49 @@ export function TensionRow({
           ))}
         </ul>
       </div>
-      {row.columns.map((column, index) => (
-        <TensionColumnButton
-          // biome-ignore lint/suspicious/noArrayIndexKey: the columns never change order.
-          key={index}
-          analysis={analysis}
-          placement={placement}
-          index={index}
-          column={column}
-          behind={row.behind?.[index]}
-          isChosen={index === chosenEvent}
-        />
-      ))}
+      {row.columns.map((column, index) => {
+        const onset = analysis.events[index]?.onset ?? 0;
+        const left = positions.leftAt(onset);
+        return (
+          <TensionColumnButton
+            // biome-ignore lint/suspicious/noArrayIndexKey: the columns never change order.
+            key={index}
+            index={index}
+            place={Position.label(analysis, onset)}
+            left={left}
+            width={Math.max(
+              positions.leftAt(heardUntil(analysis, index)) - GAP - left,
+              4,
+            )}
+            column={column}
+            behind={row.behind?.[index]}
+            isChosen={index === chosenEvent}
+          />
+        );
+      })}
     </div>
   );
 }
 
 function TensionColumnButton({
-  analysis,
-  placement,
   index,
+  place,
+  left,
+  width,
   column,
   behind,
   isChosen,
 }: {
-  analysis: Analysis;
-  placement: Placement;
   index: number;
+  /** Where the column's note is, in words, such as "Measure 4, beat 1". */
+  place: string;
+  left: number;
+  width: number;
   column: TensionColumn;
   behind: TensionColumn | undefined;
   isChosen: boolean;
 }) {
   const dispatch = useAppDispatch();
-  const at = (time: number) => leftOf(analysis, placement, time) - LEAD_IN;
-  const left = at(analysis.events[index]?.onset ?? 0);
-  const width = Math.max(at(heardUntil(analysis, index)) - GAP - left, 4);
-  const place = Position.label(analysis, analysis.events[index]?.onset ?? 0);
   return (
     <button
       type="button"

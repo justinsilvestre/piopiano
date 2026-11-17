@@ -1,21 +1,18 @@
 import clsx from "clsx";
 import { actions } from "#state/app/appAction.ts";
-import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
 import { outcomeWords } from "#state/harmonicAnalysis/wording.ts";
-import type { Placement } from "#state/page/harmonicAnalysis.ts";
 import type {
   AnswerMark,
   OpenBar,
   RowExpectations,
 } from "#state/page/harmonicAnalysisExpectedOnRows.ts";
-import { leftOf } from "#state/page/harmonicAnalysisTimeline.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import {
   GAP,
   LANE_PADDING,
-  LEAD_IN,
   ROW_HEIGHT,
 } from "#view/page/harmonicAnalysisLayout.ts";
+import type { Positions } from "#view/page/harmonicAnalysisPositions.ts";
 
 /** How far apart marks on the same note are set, in pixels. */
 const MARK_SPACING = 11;
@@ -28,13 +25,14 @@ const NARROWEST_OPEN = 28;
  * a dashed bar just past the cursor for each still open, and a small mark where each answered one was answered.
  */
 export function RowExpectationsView({
-  analysis,
-  placement,
+  positions,
+  passageEnd,
   row,
   chosenId,
 }: {
-  analysis: Analysis;
-  placement: Placement;
+  positions: Positions;
+  /** The end of the passage, in whole notes. */
+  passageEnd: number;
   row: RowExpectations;
   chosenId: string | undefined;
 }) {
@@ -43,8 +41,7 @@ export function RowExpectationsView({
       {row.marks.map((mark) => (
         <AnswerMarkButton
           key={mark.expectation.id}
-          analysis={analysis}
-          placement={placement}
+          positions={positions}
           mark={mark}
           isChosen={mark.expectation.id === chosenId}
         />
@@ -52,10 +49,10 @@ export function RowExpectationsView({
       {row.open.map((bar, stack) => (
         <OpenBarButton
           key={bar.expectation.id}
-          analysis={analysis}
-          placement={placement}
+          positions={positions}
           bar={bar}
           stack={stack}
+          isAtEnd={bar.end >= passageEnd}
           isChosen={bar.expectation.id === chosenId}
         />
       ))}
@@ -64,26 +61,25 @@ export function RowExpectationsView({
 }
 
 function OpenBarButton({
-  analysis,
-  placement,
+  positions,
   bar,
   stack,
+  isAtEnd,
   isChosen,
 }: {
-  analysis: Analysis;
-  placement: Placement;
+  positions: Positions;
   bar: OpenBar;
   stack: number;
+  isAtEnd: boolean;
   isChosen: boolean;
 }) {
   const dispatch = useAppDispatch();
   const { expectation } = bar;
-  const left = leftOf(analysis, placement, bar.start) - LEAD_IN;
-  const right = leftOf(analysis, placement, bar.end) - LEAD_IN - GAP;
+  const left = positions.leftAt(bar.start);
+  const right = positions.leftAt(bar.end) - GAP;
   const width = Math.max(right - left, NARROWEST_OPEN);
   const top = stack * ROW_HEIGHT + LANE_PADDING;
   // At the end of the passage there is no room to the right, so the bar keeps its right edge and grows to the left to fit its label.
-  const isAtEnd = bar.end >= analysis.length;
   return (
     <button
       type="button"
@@ -91,7 +87,7 @@ function OpenBarButton({
       style={
         isAtEnd
           ? {
-              right: Math.max(0, placement.width - left - width),
+              right: Math.max(0, positions.width - left - width),
               minWidth: width,
               top,
             }
@@ -110,13 +106,11 @@ function OpenBarButton({
 }
 
 function AnswerMarkButton({
-  analysis,
-  placement,
+  positions,
   mark,
   isChosen,
 }: {
-  analysis: Analysis;
-  placement: Placement;
+  positions: Positions;
   mark: AnswerMark;
   isChosen: boolean;
 }) {
@@ -132,11 +126,7 @@ function AnswerMarkButton({
         isChosen && "chosen",
       )}
       style={{
-        left:
-          leftOf(analysis, placement, mark.at) -
-          LEAD_IN -
-          2 +
-          mark.besideOthers * MARK_SPACING,
+        left: positions.leftAt(mark.at) - 2 + mark.besideOthers * MARK_SPACING,
       }}
       title={words}
       aria-label={`Expected ${words}`}

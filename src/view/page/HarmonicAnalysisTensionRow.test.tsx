@@ -5,12 +5,13 @@ import { Provider } from "react-redux";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import { init } from "#state/page/harmonicAnalysis.ts";
 import { TensionRow } from "#view/page/HarmonicAnalysisTensionRow.tsx";
+import { positionsOf } from "#view/page/harmonicAnalysisPositions.ts";
 
 const analysis = engineClementiSonatina();
-const placement = {
+const positions = positionsOf(analysis, {
   lefts: analysis.events.map((_, index) => index * 30),
   width: analysis.events.length * 30,
-};
+});
 
 function renderedAt(eventIndex: number) {
   const store = configureStore({ reducer: (state = null) => state });
@@ -18,7 +19,7 @@ function renderedAt(eventIndex: number) {
     <Provider store={store}>
       <TensionRow
         model={{ ...init, source: "Engine", eventIndex }}
-        placement={placement}
+        positions={positions}
       />
     </Provider>,
   ).container;

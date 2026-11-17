@@ -69,6 +69,10 @@ import {
   LEAD_IN,
   ROW_HEIGHT,
 } from "#view/page/harmonicAnalysisLayout.ts";
+import {
+  type Positions,
+  positionsOf,
+} from "#view/page/harmonicAnalysisPositions.ts";
 
 /** The color of the note heads of each voice. */
 const VOICE_FILLS: Readonly<Record<Voice, string>> = {
@@ -115,7 +119,10 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
     () => expectationsOnRows(analysis, eventIndex, chosenId),
     [analysis, eventIndex, chosenId],
   );
-  const expertRows = (analysis.experts ?? []).flatMap(expertRowsOf);
+  const expertRows = useMemo(
+    () => (analysis.experts ?? []).flatMap(expertRowsOf),
+    [analysis.experts],
+  );
   /** The experts' chords rows go beneath the app's chords, and their key rows beneath its keys. */
   const expertRowsAfter = (layer: string) =>
     expertRows.filter(
@@ -127,6 +134,10 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
     model.inspected?.kind === "Expectation"
       ? model.inspected.expectationId
       : undefined;
+  const positions = useMemo(
+    () => placement && positionsOf(analysis, placement),
+    [analysis, placement],
+  );
   const box = useRefittedPassage(model.passageZoom !== undefined);
   return (
     <section
@@ -200,9 +211,9 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
           )}
           {placement && <UnworkedVeil model={model} placement={placement} />}
         </div>
-        {placement && (
+        {placement && positions && (
           <>
-            <TensionRow model={model} placement={placement} />
+            <TensionRow model={model} positions={positions} />
             <EventRow
               analysis={analysis}
               placement={placement}
@@ -211,9 +222,8 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
             />
             {analysis.snapshots !== undefined && (
               <ExpectedRow
-                analysis={analysis}
+                positions={positions}
                 row={expected}
-                placement={placement}
                 inspected={model.inspected}
               />
             )}
@@ -221,16 +231,15 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
               (lane) => (
                 <Fragment key={lane.layer}>
                   <LaneRow
-                    analysis={analysis}
                     lane={lane}
-                    placement={placement}
+                    positions={positions}
+                    passageEnd={analysis.length}
                     expectations={onRows.get(lane.layer)}
                     inspectedId={inspectedId}
                     openGroup={model.openChordGroup}
                   />
                   <ChordGroupList
-                    analysis={analysis}
-                    placement={placement}
+                    positions={positions}
                     bars={lane.bars}
                     open={model.openChordGroup}
                     chosenId={chosenId}
@@ -238,8 +247,7 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
                   {expertRowsAfter(lane.layer).map((row) => (
                     <ExpertRowView
                       key={row.name}
-                      analysis={analysis}
-                      placement={placement}
+                      positions={positions}
                       row={row}
                       inspected={model.inspected}
                     />
@@ -336,16 +344,17 @@ function eventLabel(
 }
 
 function LaneRow({
-  analysis,
   lane,
-  placement,
+  positions,
+  passageEnd,
   expectations,
   inspectedId,
   openGroup,
 }: {
-  analysis: Analysis;
   lane: Lane;
-  placement: Placement;
+  positions: Positions;
+  /** The end of the passage, in whole notes. */
+  passageEnd: number;
   expectations: RowExpectations | undefined;
   inspectedId: string | undefined;
   openGroup: OpenChordGroup | undefined;
@@ -375,8 +384,7 @@ function LaneRow({
             bar.group ? (
               <ChordGroupBar
                 key={bar.belief.hypothesis.id}
-                analysis={analysis}
-                placement={placement}
+                positions={positions}
                 bar={bar}
                 group={bar.group}
                 row={bar.row % ROWS_PER_BLOCK}
@@ -385,8 +393,7 @@ function LaneRow({
             ) : (
               <BarButton
                 key={bar.belief.hypothesis.id}
-                analysis={analysis}
-                placement={placement}
+                positions={positions}
                 hypothesis={bar.belief.hypothesis}
                 standing={bar.belief.standing}
                 likelihood={bar.belief.likelihood}
@@ -407,8 +414,8 @@ function LaneRow({
       ))}
       {expectations && (
         <RowExpectationsView
-          analysis={analysis}
-          placement={placement}
+          positions={positions}
+          passageEnd={passageEnd}
           row={expectations}
           chosenId={inspectedId}
         />
@@ -419,8 +426,7 @@ function LaneRow({
 
 /** A bar, drawn again only when what it shows changes, since a step changes few of the many bars. */
 const BarButton = memo(function BarButton({
-  analysis,
-  placement,
+  positions,
   hypothesis,
   standing,
   likelihood,
@@ -435,8 +441,7 @@ const BarButton = memo(function BarButton({
   change,
   emphasis,
 }: {
-  analysis: Analysis;
-  placement: Placement;
+  positions: Positions;
   hypothesis: Hypothesis;
   standing: Standing;
   likelihood: number;
@@ -452,13 +457,10 @@ const BarButton = memo(function BarButton({
   emphasis: Bar["emphasis"];
 }) {
   const dispatch = useAppDispatch();
-  const left = leftOf(analysis, placement, start) - LEAD_IN;
-  const right = leftOf(analysis, placement, end) - LEAD_IN - GAP;
+  const left = positions.leftAt(start);
+  const right = positions.leftAt(end) - GAP;
   const width = Math.max(right - left, 14);
-  const room = Math.max(
-    width,
-    leftOf(analysis, placement, roomEnd) - LEAD_IN - GAP - left,
-  );
+  const room = Math.max(width, positions.leftAt(roomEnd) - GAP - left);
   const voice = voiceOf(hypothesis);
   return (
     <button
@@ -500,8 +502,8 @@ const BarButton = memo(function BarButton({
         <BarPieceView
           key={piece.start}
           piece={piece}
-          left={leftOf(analysis, placement, piece.start) - LEAD_IN - left}
-          right={leftOf(analysis, placement, piece.end) - LEAD_IN - left}
+          left={positions.leftAt(piece.start) - left}
+          right={positions.leftAt(piece.end) - left}
         />
       ))}
       <span className="analysis-bar-label">{labelFor(hypothesis, room)}</span>

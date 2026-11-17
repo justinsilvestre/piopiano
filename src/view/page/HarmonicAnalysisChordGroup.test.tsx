@@ -11,6 +11,7 @@ import {
   ChordGroupBar,
   ChordGroupList,
 } from "#view/page/HarmonicAnalysisChordGroup.tsx";
+import { positionsOf } from "#view/page/harmonicAnalysisPositions.ts";
 
 const analysis = {
   title: "",
@@ -29,7 +30,10 @@ const analysis = {
   hypotheses: [],
 } satisfies Analysis;
 
-const placement = { lefts: [0, 100, 200, 300], width: 400 };
+const positions = positionsOf(analysis, {
+  lefts: [0, 100, 200, 300],
+  width: 400,
+});
 
 function belief(label: string, standing: Belief["standing"]): Belief {
   return {
@@ -84,8 +88,7 @@ function rendered(element: ReactNode) {
 function listOf(open: OpenChordGroup | undefined) {
   return rendered(
     <ChordGroupList
-      analysis={analysis}
-      placement={placement}
+      positions={positions}
       bars={[bar]}
       open={open}
       chosenId={undefined}
@@ -98,8 +101,7 @@ describe("Page.ChordGroupBar", () => {
     expect(
       rendered(
         <ChordGroupBar
-          analysis={analysis}
-          placement={placement}
+          positions={positions}
           bar={bar}
           group={group}
           row={1}
