@@ -85,6 +85,21 @@ describe("bass hypotheses heard by the engine", () => {
     expect(d2?.end).toBe(1);
   });
 
+  it("let a bass that has stopped sounding go where its hand strikes a note of another line on a beat as strong as its own", () => {
+    const events: readonly TestEvent[] = [
+      {
+        at: 0.5,
+        notes: [left("D3", 1 / 4), left("B3", 1 / 4), right("A4", 1 / 4)],
+      },
+      { at: 1, notes: [left("G3", 1 / 4), right("B4", 1 / 4)] },
+    ];
+    const snapshot = snapshotsOf(events).at(-1) as Snapshot;
+    const d3 = [...snapshot.hypotheses.values()].find(
+      (each) => each.kind === "Bass" && each.label === "D3",
+    );
+    expect(d3?.end).toBe(1);
+  });
+
   it("hear each note of a bass walking in quarter notes as the bass", () => {
     const walking = ["C3", "D3", "E3", "F3"].map((name, index) => ({
       at: index / 4,

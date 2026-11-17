@@ -7,6 +7,7 @@
  */
 
 import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
+import { detourOf } from "#state/harmonicAnalysis/detour.ts";
 import {
   basslessCostAt,
   bassStage,
@@ -30,10 +31,11 @@ import {
   noKeyEvidence,
 } from "#state/harmonicAnalysis/engine/keyEvidence.ts";
 import {
+  leastOf,
   pathTables,
-  type Stage,
   shortfallsOf,
 } from "#state/harmonicAnalysis/engine/pathShortfall.ts";
+import type { Stage } from "#state/harmonicAnalysis/engine/pathStage.ts";
 import {
   bestPath,
   pathThrough,
@@ -104,6 +106,7 @@ export function rankLayer(
   // A phrase opens only once its cadence is heard, so it is weighed at once; any other hypothesis waits for the notes after it opens.
   const isUnlikely = (each: Hypothesis) =>
     (shortfalls.get(each.id) ?? 0) > MARGINS[kind] + TOLERANCE &&
+    !(each.kind === "Key" && keyEvidence.isAwaitingProof(each)) &&
     (kind === "Phrase" || (before.has(each.id) && !isYoung(heard, each)));
   const reason: Reason = {
     condition: unlikelyConditions[kind],
@@ -113,12 +116,11 @@ export function rankLayer(
   };
   const best = bestPath(tables);
   const indexOf = new Map(live.map((each, index) => [each.id, index]));
-  const least = Math.min(...(tables.forward[tables.latest] ?? [Infinity]));
+  const least = leastOf(tables);
   const shortfallAt = (id: string, event: number) => {
     const index = indexOf.get(id) ?? -1;
     const through =
-      (tables.forward[event]?.[index] ?? Infinity) +
-      (tables.backward[event]?.[index] ?? Infinity);
+      tables.forwardAt(event, index) + tables.backwardAt(event, index);
     return through - least;
   };
   const isLikelyAt = (id: string, event: number) =>
@@ -139,7 +141,7 @@ export function rankLayer(
         .map((each) => ({
           id: each.id,
           shortfall: shortfalls.get(each.id) ?? 0,
-          path: pathThrough(tables, each.id),
+          detour: detourOf(best, pathThrough(tables, each.id)),
         }))
         .sort((first, second) => first.shortfall - second.shortfall),
       margin: MARGINS[kind],

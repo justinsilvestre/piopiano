@@ -23,10 +23,8 @@ import { type Rank, rankFinder } from "#state/harmonicAnalysis/beliefRank.ts";
 import type { Placement } from "#state/page/harmonicAnalysis.ts";
 import { barsShownAt } from "#state/page/harmonicAnalysisBarsShown.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
-import {
-  placedInLane,
-  rowCountsOf,
-} from "#state/page/harmonicAnalysisLanePlacement.ts";
+import { placedInLane } from "#state/page/harmonicAnalysisLanePlacement.ts";
+import { scoreStepOf } from "#state/page/harmonicAnalysisScoreSteps.ts";
 
 export type Lane = Readonly<{
   layer: Layer;
@@ -68,11 +66,12 @@ export function lanes(
   analysis: Analysis,
   eventIndex: number,
   chosenId: string | undefined,
+  rowsKept: ReadonlyMap<Layer, number>,
 ): readonly Lane[] {
-  const key = [analysis, eventIndex, chosenId] as const;
+  const key = [analysis, eventIndex, chosenId, rowsKept] as const;
   if (latest?.key.every((each, index) => each === key[index]))
     return latest.lanes;
-  const found = lanesWorkedOut(analysis, eventIndex, chosenId);
+  const found = lanesWorkedOut(analysis, eventIndex, chosenId, rowsKept);
   latest = { key, lanes: found };
   return found;
 }
@@ -86,6 +85,7 @@ function lanesWorkedOut(
   analysis: Analysis,
   eventIndex: number,
   chosenId: string | undefined,
+  rowsKept: ReadonlyMap<Layer, number>,
 ): readonly Lane[] {
   const beliefs = beliefsAt(analysis, eventIndex);
   const changes = new Map(
@@ -103,7 +103,6 @@ function lanesWorkedOut(
     interpretationFollowed(analysis, eventIndex, chosenId)?.memberIds,
     chosenId,
   );
-  const rowCounts = rowCountsOf(analysis, chosenId);
   return layers.map((layer) => {
     const placed = placedInLane(
       analysis,
@@ -113,7 +112,7 @@ function lanesWorkedOut(
     return {
       layer,
       rowCount: Math.max(
-        rowCounts.get(layer) ?? 1,
+        rowsKept.get(layer) ?? 1,
         ...placed.map((bar) => bar.row + 1),
       ),
       bars: placed.map((bar) => ({
@@ -157,16 +156,24 @@ const CHARACTER_WIDTH = 6.4;
 const LABEL_PADDING = 6;
 const SLIM_CHARACTERS = /[iIl:.,/ °\u2070-\u209f]/g;
 
-/** The horizontal position of a time on the score, in pixels: that of the first step at or after it, or the score's right edge. */
+/**
+ * The horizontal position of a time on the score, in pixels: that of the first event at or after it.
+ * A time after the last event takes the position of the score's step after the last event's, or the score's right edge.
+ */
 export function leftOf(
   analysis: Analysis,
   placement: Placement,
   time: number,
 ): number {
-  const step = analysis.events.findIndex(
-    (event) => event.onset >= time - TOLERANCE,
+  const event = analysis.events.findIndex(
+    (each) => each.onset >= time - TOLERANCE,
   );
-  return placement.lefts[step] ?? placement.width;
+  if (event >= 0)
+    return placement.lefts[scoreStepOf(analysis, event)] ?? placement.width;
+  const last = scoreStepOf(analysis, analysis.events.length - 1);
+  const lastLeft = placement.lefts[last] ?? 0;
+  const after = placement.lefts[last + 1];
+  return after !== undefined && after > lastLeft ? after : placement.width;
 }
 
 const TOLERANCE = 1 / 1024;

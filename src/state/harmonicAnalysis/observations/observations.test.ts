@@ -25,6 +25,10 @@ describe("observe", () => {
     expect(passage.events[1]?.struckIds).toEqual([2]);
   });
 
+  it("keeps the notes struck at each event", () => {
+    expect(passage.struckByEvent[0]?.map((note) => note.id)).toEqual([0, 1]);
+  });
+
   it("counts a held note among those sounding", () => {
     expect(passage.events[1]?.soundingIds).toEqual([2, 1]);
   });

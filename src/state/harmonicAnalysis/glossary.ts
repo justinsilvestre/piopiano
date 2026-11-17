@@ -33,7 +33,10 @@ export type Term =
   | "HalfCadence"
   | "PerfectAuthenticCadence"
   | "Phrase"
-  | "ParallelPeriod";
+  | "ParallelPeriod"
+  | "Expectation"
+  | "Tension"
+  | "ExpertReading";
 
 export type Entry = Readonly<{
   term: Term;
@@ -241,6 +244,27 @@ export const entries: readonly Entry[] = [
     explanation:
       "A musical thought that ends with a cadence, much as a sentence ends with punctuation. Phrases are often four measures long.",
     phrases: ["phrase", "phrases"],
+  },
+  {
+    term: "Expectation",
+    name: "Next note",
+    explanation:
+      "Some notes lead the ear to expect a particular next note, as the leading tone tends to rise to the tonic and the seventh of a chord tends to fall by step. Each bar in this row runs from such a note to the note that answers it: it ends solid where the music met it, struck through where the music went another way, and dashed past the cursor while it still waits. What a chord, a phrase, or a key leads the ear to expect is drawn on its own row instead, as a dashed bar just past the cursor while it waits and a small mark where the answer came.",
+    phrases: [],
+  },
+  {
+    term: "Tension",
+    name: "Tension",
+    explanation:
+      "How far a moment lies from rest, as the music is heard: each column adds up how far the key is from the home key, how far the chord is from the tonic chord of its key, and how the notes sit in the chord: a note outside it, its seventh, or a top note or bass on its third or fifth rather than its root. The distances are counted as Lerdahl and Krumhansl count them, so that a dominant chord is 5 away from its tonic and the key a fifth higher is 7 away from home. The heights are only a guide; choose a column to see what each part counts.",
+    phrases: ["tension"],
+  },
+  {
+    term: "ExpertReading",
+    name: "An expert's reading",
+    explanation:
+      "An expert's Roman-numeral analysis of the passage, from a published collection of analyses, shown to compare with the app's readings. Unlike the other rows, it shows the whole passage from the start, since the expert wrote it knowing all of the music rather than hearing it note by note. Each bar gives the expert's own figure, such as V6 or Cad64, in the key of the row beneath.",
+    phrases: [],
   },
   {
     term: "ParallelPeriod",

@@ -117,13 +117,16 @@ function updateWithoutExpiry(action: AppAction, model: AppState): Next {
 
     case ActionType.APP_URL_CHANGED: {
       const route = Route.fromUrl(new URL(action.url));
-      return enterRoute(route, {
+      const [harmonicAnalysis, leaving] = analysisLeft(route, model);
+      const [entered, effects] = enterRoute(route, {
         ...model,
         piece: undefined,
         exercise: undefined,
         scalesExercise: undefined,
+        harmonicAnalysis,
         notice: noticeAfterRouteChange(model.route, route, model.notice),
       });
+      return updated(entered, ...leaving, ...effects);
     }
 
     case ActionType.APP_OUTSIDE_DATA_UNDECODABLE:
@@ -791,6 +794,26 @@ function enterRoute(route: Route.Route, model: AppState): Next {
           );
     }
 
+    case "HarmonicAnalysisRoute":
+      return analysisEntered(route, model);
+
+    case "PieceAnalysisRoute": {
+      if (!ready) break;
+      const piece = Session.findPiece(route.value, model.session);
+      if (piece === undefined)
+        return updated({ ...model, route: { kind: "NotFoundRoute" } });
+      const [harmonicAnalysis, effects] = HarmonicAnalysis.openPiece(
+        piece,
+        ScoreEffect.scoreOf(piece),
+        model.harmonicAnalysis,
+      );
+      return updated(
+        { ...model, route, harmonicAnalysis },
+        SoundEffect.stopPlayback(),
+        ...effects,
+      );
+    }
+
     case "ScalesSamplesRoute":
       return model.isDev
         ? updated({ ...model, route }, SoundEffect.stopPlayback())
@@ -800,6 +823,55 @@ function enterRoute(route: Route.Route, model: AppState): Next {
       break;
   }
   return updated({ ...model, route }, SoundEffect.stopPlayback());
+}
+
+/**
+ * Opens the analysis screen: the prepared example, or, in development, a prepared passage of the benchmark's reference set.
+ * Outside development a prepared passage is not found.
+ */
+function analysisEntered(
+  route: Extract<Route.Route, { kind: "HarmonicAnalysisRoute" }>,
+  model: AppState,
+): Next {
+  if (route.passage === undefined) {
+    const isOnPassage = model.harmonicAnalysis.source === "Passage";
+    const harmonicAnalysis = isOnPassage
+      ? HarmonicAnalysis.init
+      : model.harmonicAnalysis;
+    return updated(
+      { ...model, route, harmonicAnalysis },
+      SoundEffect.stopPlayback(),
+    );
+  }
+  if (!model.isDev)
+    return updated({ ...model, route: { kind: "NotFoundRoute" } });
+  const [harmonicAnalysis, effects] = HarmonicAnalysis.openPassage(
+    route.passage,
+    model.harmonicAnalysis,
+  );
+  return updated(
+    { ...model, route, harmonicAnalysis },
+    SoundEffect.stopPlayback(),
+    ...effects,
+  );
+}
+
+/** The analysis screen once its address gives way to another, which stops any work on a piece's analysis and lets go of it. */
+function analysisLeft(
+  route: Route.Route,
+  model: AppState,
+): Update<HarmonicAnalysis.Model> {
+  return analysedOn(route) === analysedOn(model.route)
+    ? updated(model.harmonicAnalysis)
+    : HarmonicAnalysis.left(model.harmonicAnalysis);
+}
+
+/** What the analysis screen at the route analyses on the device, by the name its work goes by, if anything. */
+function analysedOn(route: Route.Route): string | undefined {
+  if (route.kind === "PieceAnalysisRoute") return `piece ${route.value}`;
+  if (route.kind === "HarmonicAnalysisRoute" && route.passage !== undefined)
+    return `passage ${route.passage.name}`;
+  return undefined;
 }
 
 /**

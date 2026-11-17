@@ -76,44 +76,53 @@ describe("noteTendencyExpectations", () => {
       expect(outcomesOf(events, "fourth-degree-falls", "F5")).toContain("Met");
     });
 
-    it("expects the fourth degree in the bass to fall to the third, and finds it gone against", () => {
-      expect(outcomesOf(events, "fourth-degree-falls", "F3")).toContain(
-        "GoneAgainst",
-      );
+    it("expects nothing of the fourth degree in the bass", () => {
+      expect(outcomesOf(events, "fourth-degree-falls", "F3")).toEqual([]);
     });
   });
 
-  describe("when V⁷ holds the fourth degree as its seventh", () => {
+  describe("in a minor key whose sixth degree is the root of VI", () => {
     const events = chords(
-      cMajorTonic,
-      ["G2", "D4", "F4", "B4"],
-      ["C3", "E4", "G4", "C5"],
+      cMinorTonic,
+      ["Ab3", "Eb4", "Ab4", "C5"],
+      ["G2", "D4", "G4", "B4"],
+      cMinorTonic,
     );
 
-    it("leaves the seventh to the rule about sevenths", () => {
-      expect(outcomesOf(events, "fourth-degree-falls", "F4")).toEqual([]);
+    it("expects nothing of the sixth degree", () => {
+      expect(outcomesOf(events, "minor-sixth-falls", "Ab4")).toEqual([]);
     });
   });
+});
 
-  describe("at a cadence through the cadential six-four", () => {
-    const events = chords(
-      cMajorTonic,
-      ["F3", "F4", "A4", "D5"],
-      ["G2", "E4", "G4", "C5"],
-      dominant,
-      cMajorTonic,
-    );
+describe("noteTendencyExpectations of a cadential six-four", () => {
+  const events = chords(
+    cMajorTonic,
+    ["F3", "F4", "A4", "C5"],
+    ["G2", "C4", "E4", "G4"],
+    ["G2", "B3", "D4", "G4"],
+    cMajorTonic,
+  );
 
-    it("expects the sixth above the bass to fall by step, and finds it met", () => {
-      expect(
-        outcomesOf(events, "cadential-six-four-upper-notes-fall", "C5"),
-      ).toContain("Met");
-    });
+  /** The note each expectation of the rule about the third above the bass expects first, by its MIDI number. */
+  function firstExpectedOf(noteMidi: number): readonly number[] {
+    const snapshot = snapshotsOf(events).at(-1);
+    if (snapshot === undefined) return [];
+    return noteTendencyExpectations(snapshot.heard, snapshot.hypotheses)
+      .filter(
+        (each) =>
+          each.ground.kind === "Tendency" &&
+          each.ground.rule.id === "cadential-six-four-upper-notes-fall" &&
+          each.about.kind === "Note" &&
+          snapshot.heard.notes[each.about.noteId]?.midi === noteMidi,
+      )
+      .flatMap((each) => {
+        const first = each.projected[0];
+        return first?.kind === "Note" ? [first.midi] : [];
+      });
+  }
 
-    it("expects the fourth above the bass to fall by step, and finds it met", () => {
-      expect(
-        outcomesOf(events, "cadential-six-four-upper-notes-fall", "E4"),
-      ).toContain("Met");
-    });
+  it("expects the E above the bass first to fall to the D of the key's scale", () => {
+    expect(firstExpectedOf(64)).toEqual([62]);
   });
 });

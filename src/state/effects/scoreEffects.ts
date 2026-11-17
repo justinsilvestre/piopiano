@@ -66,7 +66,7 @@ export const buildExcerpt = (
   }) as const satisfies ScoreEffect;
 
 /** The stored MusicXML of a piece of the user's own, or the file of a built-in one. */
-function scoreOf(piece: Piece.Piece): ScoreSource {
+export function scoreOf(piece: Piece.Piece): ScoreSource {
   return piece.edition !== undefined
     ? { kind: "BuiltInFile", file: piece.edition.file }
     : { kind: "Text", musicXml: piece.musicXml };

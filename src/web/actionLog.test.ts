@@ -1,5 +1,6 @@
 import { actions } from "#state/app/appAction.ts";
-import { isWorthRecording } from "#web/actionLog.ts";
+import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
+import { isWorthRecording, recordedPart } from "#web/actionLog.ts";
 
 describe("isWorthRecording", () => {
   it("keeps the app's own actions", () => {
@@ -20,5 +21,22 @@ describe("isWorthRecording", () => {
 
   it("leaves out the playback's progress", () => {
     expect(isWorthRecording(actions.playbackStepReached(3))).toBe(false);
+  });
+});
+
+describe("recordedPart", () => {
+  it("keeps an action whole", () => {
+    expect(recordedPart(actions.homeMenuClosed())).toEqual(
+      actions.homeMenuClosed(),
+    );
+  });
+
+  it("keeps only the type and the passage of an analysis worked out on the device, which is too large to write out", () => {
+    const analysis = engineClementiSonatina();
+    expect(
+      recordedPart(
+        actions.harmonicAnalysisPassageAnalysed("minuet", analysis, 2),
+      ),
+    ).toEqual({ type: "harmonicAnalysis/passageAnalysed", name: "minuet" });
   });
 });

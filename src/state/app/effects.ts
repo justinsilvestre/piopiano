@@ -1,4 +1,5 @@
 import type { Zone } from "#core/time.ts";
+import type { AnalysisPassageEffects } from "#state/effects/analysisPassageEffects.ts";
 import type { AssistantEffects } from "#state/effects/assistantEffects.ts";
 import type { BuiltInEffects } from "#state/effects/builtInEffects.ts";
 import type { FileEffects } from "#state/effects/fileEffects.ts";
@@ -15,7 +16,8 @@ export type KeyPress = {
 
 /** Every side effect the app can perform, and every outside event it can listen to. Each platform implements it. */
 export interface Effects
-  extends AssistantEffects,
+  extends AnalysisPassageEffects,
+    AssistantEffects,
     BuiltInEffects,
     FileEffects,
     MidiEffects,

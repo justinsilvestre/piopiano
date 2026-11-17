@@ -19,8 +19,9 @@ function chords(
 const I = ["C3", "E4", "G4", "C5"];
 const IV = ["F3", "F4", "A4", "C5"];
 const V = ["G2", "D4", "G4", "B4"];
+const I64 = ["G2", "C4", "E4", "G4"];
 
-/** The progressions in C major after the whole passage, as "label: fit, status". */
+/** The progressions in C major after the whole passage, as "label: fit, status", the fit rounded to two places. */
 function progressionsIn(events: readonly TestEvent[]): readonly string[] {
   const snapshot = snapshotsOf(events).at(-1);
   return [...(snapshot?.hypotheses.values() ?? [])]
@@ -28,7 +29,10 @@ function progressionsIn(events: readonly TestEvent[]): readonly string[] {
       (each): each is ProgressionHypothesis =>
         each.kind === "Progression" && each.label.endsWith("in C major"),
     )
-    .map((each) => `${each.label}: ${each.fit}, ${each.status}`);
+    .map(
+      (each) =>
+        `${each.label}: ${Math.round(each.fit * 100) / 100}, ${each.status}`,
+    );
 }
 
 /** Whether the tonic–subdominant–dominant–tonic progression in C major still waits for the rest of its functions, once the passage is heard. */
@@ -79,5 +83,29 @@ describe("progressions heard by the engine", () => {
     expect(
       progressionsIn(chords(I, IV, ["D3", "F4", "A4", "D5"], V, I)),
     ).toContain("T–S–D–T in C major: 1, Open");
+  });
+
+  it("closes tonic–subdominant–dominant–tonic once the subdominant goes back to the tonic", () => {
+    expect(progressionsIn(chords(I, IV, I))).toContain(
+      "T–S–D–T in C major: 0.5, Closed",
+    );
+  });
+
+  it("closes tonic–subdominant–tonic once the subdominant goes on to the dominant", () => {
+    expect(progressionsIn(chords(I, IV, V))).toContain(
+      "T–S–T in C major: 0.67, Closed",
+    );
+  });
+
+  it("hears a cadential six-four and its V as one dominant step", () => {
+    expect(progressionsIn(chords(I, IV, I64, V, I))).toContain(
+      "T–S–D–T in C major: 1, Open",
+    );
+  });
+
+  it("hears a cadential six-four as dominant before its V comes", () => {
+    expect(progressionsIn(chords(I, IV, I64))).toContain(
+      "T–S–D–T in C major: 0.75, Open",
+    );
   });
 });

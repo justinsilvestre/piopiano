@@ -27,7 +27,8 @@ export type Held = Pick<Snapshot, "hypotheses" | "changes" | "likelihoods">;
 
 /**
  * The revisions of the event that `after` follows, among the hypotheses shown, given what was held before the event.
- * A change of fit too small to tell a user about is left out, and so are the answers to expectations, which the screen does not list.
+ * A change of fit too small to tell a user about is left out, and so are the answers to expectations,
+ * which the screen lists apart, from the way of hearing it follows (see `toHearing.ts`).
  */
 export function revisionsOf(
   after: Held,

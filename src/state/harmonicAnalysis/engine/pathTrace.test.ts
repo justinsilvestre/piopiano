@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Segment } from "#state/harmonicAnalysis/analysis.ts";
-import {
-  pathTables,
-  type Stage,
-} from "#state/harmonicAnalysis/engine/pathShortfall.ts";
+import { pathTables } from "#state/harmonicAnalysis/engine/pathShortfall.ts";
+import type { Stage } from "#state/harmonicAnalysis/engine/pathStage.ts";
 import {
   bestPath,
   pathThrough,

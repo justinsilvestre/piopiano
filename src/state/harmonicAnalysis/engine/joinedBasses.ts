@@ -3,7 +3,9 @@
  * The engine opens a reading of the bass each time the bass note is struck, so a bass that stays on a note for three measures
  * comes as several readings end to end. A listener hears one bass note, so the screen shows one.
  */
+import { finished, type Steps } from "#core/steps.ts";
 import type { Ranking, Segment } from "#state/harmonicAnalysis/analysis.ts";
+import { detourOf, pathWithDetour } from "#state/harmonicAnalysis/detour.ts";
 import type { Change } from "#state/harmonicAnalysis/engine/changes.ts";
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import {
@@ -11,6 +13,7 @@ import {
   type Hypothesis,
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { JoinedBassRecord } from "#state/harmonicAnalysis/engine/joinedBassRecord.ts";
 import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
 import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 
@@ -29,7 +32,15 @@ export function joinedBasses(
   observations: Observations,
   snapshots: readonly Snapshot[],
 ): JoinedBasses {
-  const before = predecessors(observations, snapshots);
+  return finished(joinedBassesInSteps(observations, snapshots));
+}
+
+/** The same snapshots joined one at a time. */
+export function* joinedBassesInSteps(
+  observations: Observations,
+  snapshots: readonly Snapshot[],
+): Steps<JoinedBasses> {
+  const before = yield* predecessors(observations, snapshots);
   const headOf = (id: string): string => {
     const earlier = before.get(id);
     return earlier === undefined ? id : headOf(earlier);
@@ -43,10 +54,15 @@ export function joinedBasses(
         ...(noteIdsOf.get(headOf(each.id)) ?? []),
         each.noteId,
       ]);
-  return {
-    snapshots: snapshots.map((snapshot, index) => ({
+  const record = new JoinedBassRecord({
+    headOf,
+    membersOf: membersFinder(before, headOf),
+  });
+  const joined: Snapshot[] = [];
+  for (const [index, snapshot] of snapshots.entries()) {
+    joined.push({
       ...snapshot,
-      hypotheses: hypothesesJoined(snapshot.hypotheses, headOf),
+      ...record.joinedAfter(index, snapshot),
       changes: snapshot.changes.flatMap((change) => {
         const isJoin =
           (change.kind === "Opened" && before.has(change.hypothesisId)) ||
@@ -55,16 +71,16 @@ export function joinedBasses(
             all.get(change.hypothesisId)?.end === index);
         return isJoin ? [] : [changeJoined(change, headOf)];
       }),
-      likelihoods: likelihoodsJoined(snapshot, headOf),
       rankings: Object.fromEntries(
         Object.entries(snapshot.rankings).map(([kind, ranking]) => [
           kind,
           rankingJoined(ranking, headOf),
         ]),
       ),
-    })),
-    noteIdsOf,
-  };
+    });
+    yield;
+  }
+  return { snapshots: joined, noteIdsOf };
 }
 
 function changeJoined(change: Change, headOf: (id: string) => string): Change {
@@ -80,10 +96,18 @@ function changeJoined(change: Change, headOf: (id: string) => string): Change {
 }
 
 /** For each reading of the bass that continues another, by id, the id of the reading it continues. */
-function predecessors(
+export function readingsContinued(
   observations: Observations,
   snapshots: readonly Snapshot[],
 ): ReadonlyMap<string, string> {
+  return finished(predecessors(observations, snapshots));
+}
+
+/** The same readings found one snapshot at a time. */
+function* predecessors(
+  observations: Observations,
+  snapshots: readonly Snapshot[],
+): Steps<ReadonlyMap<string, string>> {
   const nameOfNote = (bass: BassHypothesis) => {
     const note = observations.notes[bass.noteId];
     return note === undefined ? undefined : nameOf(note.spelling);
@@ -104,36 +128,22 @@ function predecessors(
       );
       if (earlier !== undefined) found.set(bass.id, earlier.id);
     }
+    yield;
   }
   return found;
 }
 
-/** The hypotheses with each run of readings of the bass as one, and with what the others rest on named by the joined readings. */
-function hypothesesJoined(
-  hypotheses: ReadonlyMap<string, Hypothesis>,
+/** The readings joined into each, the first one first, given the reading each continues. */
+function membersFinder(
+  before: ReadonlyMap<string, string>,
   headOf: (id: string) => string,
-): ReadonlyMap<string, Hypothesis> {
-  const joined = new Map<string, Hypothesis>();
-  for (const each of hypotheses.values()) {
-    const head = hypotheses.get(headOf(each.id)) ?? each;
-    const restsOn = [...new Set(each.restsOn.map(headOf))];
-    joined.set(head.id, { ...each, id: head.id, start: head.start, restsOn });
+): (head: string) => readonly string[] {
+  const members = new Map<string, string[]>();
+  for (const id of before.keys()) {
+    const head = headOf(id);
+    members.set(head, [...(members.get(head) ?? [head]), id]);
   }
-  return joined;
-}
-
-/** How likely each hypothesis is, a joined reading being as likely as the latest reading in it. */
-function likelihoodsJoined(
-  snapshot: Snapshot,
-  headOf: (id: string) => string,
-): ReadonlyMap<string, number> {
-  const joined = new Map<string, number>();
-  for (const id of snapshot.hypotheses.keys()) {
-    const likelihood = snapshot.likelihoods.get(id);
-    if (likelihood === undefined) joined.delete(headOf(id));
-    else joined.set(headOf(id), likelihood);
-  }
-  return joined;
+  return (head) => members.get(head) ?? [head];
 }
 
 /** The ranking with joined readings: a path passes through one once for each unbroken stretch, and a reading on the best path is no alternative to it. */
@@ -148,7 +158,8 @@ function rankingJoined(
     const id = headOf(each.id);
     if (taken.has(id)) return [];
     taken.add(id);
-    return [{ ...each, id, path: pathJoined(each.path, headOf) }];
+    const path = pathJoined(pathWithDetour(ranking.best, each.detour), headOf);
+    return [{ ...each, id, detour: detourOf(best, path) }];
   });
   return { ...ranking, best, alternatives };
 }

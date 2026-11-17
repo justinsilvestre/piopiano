@@ -208,7 +208,8 @@ export function competitorsOf(
   );
 }
 
-function overlaps(first: Hypothesis, second: Hypothesis): boolean {
+/** Whether the spans of two hypotheses share any music. */
+export function overlaps(first: Hypothesis, second: Hypothesis): boolean {
   const endsAfter = (span: Hypothesis, event: number) =>
     span.end === undefined || span.end > event;
   return endsAfter(first, second.start) && endsAfter(second, first.start);

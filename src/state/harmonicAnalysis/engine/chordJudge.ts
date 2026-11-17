@@ -214,9 +214,9 @@ export function struckAt(
   heard: Heard,
   eventIndex: number,
 ): readonly ObservedNote[] {
-  return (heard.events[eventIndex]?.struckIds ?? []).flatMap(
-    (id) => noteOf(heard, id) ?? [],
-  );
+  return heard.events[eventIndex] === undefined
+    ? []
+    : (heard.observations.struckByEvent[eventIndex] ?? []);
 }
 
 function fitOf(

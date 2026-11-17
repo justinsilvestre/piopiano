@@ -55,4 +55,40 @@ describe("openedChords", () => {
       ).toBeUndefined();
     });
   });
+
+  describe("from a major triad's seventh struck without its root", () => {
+    /** A D major triad over a D3 struck for a beat, then the given left-hand notes on the second beat. */
+    const thenOnBeatTwo = (
+      ...left: readonly string[]
+    ): readonly TestEvent[] => [
+      {
+        at: 0,
+        notes: [
+          { name: "D3", length: 0.25, hand: "LeftHand" },
+          { name: "F#4", length: 0.5 },
+          { name: "A4", length: 0.5 },
+        ],
+      },
+      {
+        at: 0.25,
+        notes: left.map((name) => ({
+          name,
+          length: 0.25,
+          hand: "LeftHand" as const,
+        })),
+      },
+    ];
+
+    it("opens the dominant seventh chord from where the triad began, while its root is the bass", () => {
+      expect(
+        hypothesisAt(snapshotsOf(thenOnBeatTwo("C4")), 1, "chord:0:D7"),
+      ).toBeDefined();
+    });
+
+    it("opens none from where the triad began where the root is struck again with the seventh", () => {
+      expect(
+        hypothesisAt(snapshotsOf(thenOnBeatTwo("D3", "C4")), 1, "chord:0:D7"),
+      ).toBeUndefined();
+    });
+  });
 });

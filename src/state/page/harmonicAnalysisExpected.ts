@@ -1,13 +1,45 @@
-/** What the way of hearing the passage that is followed leads a listener to expect just past the cursor, for the score and the chords row to show. */
+/**
+ * The row of note-to-note expectations under the score: a bar for each note the way of hearing the passage that is followed expects to move on,
+ * from the note that raises the expectation to the note that answers it, and the faint note heads past the cursor for notes still expected.
+ * Expectations of chords, phrases, and keys are drawn on their own rows (see `harmonicAnalysisExpectedOnRows.ts`).
+ */
 import type {
   Analysis,
   AnalysisNote,
-  Projection,
 } from "#state/harmonicAnalysis/analysis.ts";
 import { heardUntil } from "#state/harmonicAnalysis/belief.ts";
-import { analysisOf, type Model } from "#state/page/harmonicAnalysis.ts";
-import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
-import { writtenAccidental } from "#state/score/writtenAccidental.ts";
+import type {
+  ExpectationShown,
+  ExpectedNote,
+} from "#state/harmonicAnalysis/hearing.ts";
+import { accidentalAt } from "#state/page/harmonicAnalysisAccidental.ts";
+import {
+  expectationsAt,
+  rootFollowed,
+} from "#state/page/harmonicAnalysisHearing.ts";
+import { rowsOf } from "#state/page/harmonicAnalysisRows.ts";
+
+export type ExpectedRow = Readonly<{
+  bars: readonly ExpectedBar[];
+  /** How many rows the row keeps: the same at every note, unless the bars shown need more. */
+  rowCount: number;
+  ghosts: readonly Ghost[];
+}>;
+
+/**
+ * A bar of the row, over the stretch of the passage in whole notes. A bar answered ends where the note that answered it begins.
+ * A bar still open runs a beat past what has been heard, which it reaches at `heardEnd`.
+ */
+export type ExpectedBar = Readonly<{
+  expectation: ExpectationShown;
+  start: number;
+  end: number;
+  heardEnd: number;
+  /** The time up to which the bar's row holds no other bar, so that its label may run on past a bar one note long. */
+  roomEnd: number;
+  /** Rows are counted from the top. */
+  row: number;
+}>;
 
 /**
  * A note head to draw faintly past the cursor: the note that raises the expectation, by the event it begins at and its key,
@@ -21,88 +53,120 @@ export type Ghost = Readonly<{
   atIndex: number;
 }>;
 
-/** A chord expected past the cursor, as its symbol and the stretch it is drawn over, in whole notes from the start of the passage. */
-export type ExpectedChord = Readonly<{
-  label: string;
-  start: number;
-  end: number;
-}>;
-
-export type Expected = Readonly<{
-  ghosts: readonly Ghost[];
-  chords: readonly ExpectedChord[];
-}>;
-
-const NOTHING: Expected = { ghosts: [], chords: [] };
-
-/** What is expected just past the cursor, as the way of hearing the passage that is followed hears it. */
-export function expectedShown(model: Model): Expected {
-  const analysis = analysisOf(model);
-  const interpretation = interpretationFollowed(
-    analysis,
-    model.eventIndex,
-    model.chosenId,
-  );
-  return interpretation === undefined
-    ? NOTHING
-    : expectedAt(analysis, model.eventIndex, interpretation.memberIds);
-}
-
-/** What the hypotheses with the given ids lead a listener to expect at the event and have not yet had answered. Nothing is expected past the last event. */
-export function expectedAt(
+/** The row after the event, as the way of hearing followed hears it: the most likely, or the likeliest that takes the chosen reading. */
+export function expectedRow(
   analysis: Analysis,
   eventIndex: number,
-  memberIds: ReadonlySet<string>,
-): Expected {
-  if (eventIndex >= analysis.events.length - 1) return NOTHING;
-  const pending = analysis.hypotheses
-    .filter((hypothesis) => memberIds.has(hypothesis.id))
-    .flatMap((hypothesis) => hypothesis.projections ?? [])
-    .filter((projection) => isPendingAt(projection, eventIndex));
-  const start = heardUntil(analysis, eventIndex);
-  const notes = new Map((analysis.notes ?? []).map((note) => [note.id, note]));
-  const ghosts = new Map<number, Ghost>();
-  const chords = new Map<string, ExpectedChord>();
-  for (const projection of pending)
-    if (projection.kind === "Chord")
-      chords.set(projection.label, {
-        label: projection.label,
-        start,
-        end: start + analysis.beatLength,
-      });
-    else {
-      const note = notes.get(projection.noteId);
-      if (note !== undefined)
-        ghosts.set(note.id, {
-          index: note.eventIndex,
-          midi: note.midi,
-          letterSteps: projection.letterSteps,
-          accidental: writtenAccidental(
-            projection,
-            analysis.keySignatureFifths ?? 0,
-            earlierInMeasure(analysis, start),
-          ),
-          atIndex: eventIndex + 1,
-        });
-    }
-  return { ghosts: [...ghosts.values()], chords: [...chords.values()] };
+  chosenId: string | undefined,
+  rowsKept: number,
+): ExpectedRow {
+  const rootId = rootFollowed(analysis, eventIndex, chosenId);
+  const bars = barsOf(analysis, eventIndex, rootId);
+  return {
+    bars,
+    rowCount: Math.max(rowsKept, ...bars.map((bar) => bar.row + 1)),
+    ghosts: ghostsOf(analysis, eventIndex, bars),
+  };
 }
 
-/** The notes of the measure the time falls in that begin before it. */
-function earlierInMeasure(
+function barsOf(
+  analysis: Analysis,
+  eventIndex: number,
+  rootId: string | undefined,
+): readonly ExpectedBar[] {
+  const until = heardUntil(analysis, eventIndex);
+  const pastCursor = Math.min(analysis.length, until + analysis.beatLength);
+  const onsetOf = (event: number) => analysis.events[event]?.onset ?? until;
+  const spans = expectationsAt(analysis, eventIndex, rootId)
+    .filter((expectation) => expectation.shownIn === "NoteMotion")
+    .map((expectation) => ({
+      expectation,
+      start: onsetOf(expectation.from),
+      end:
+        expectation.answeredAt === undefined
+          ? pastCursor
+          : onsetOf(expectation.answeredAt),
+      heardEnd:
+        expectation.answeredAt === undefined
+          ? until
+          : onsetOf(expectation.answeredAt),
+    }));
+  const withRoom = spans.map((span) => ({
+    ...span,
+    roomEnd: Math.max(span.end, span.start + analysis.beatLength),
+  }));
+  const rows = rowsOf(
+    onsetsOf(analysis),
+    withRoom.map((span) => ({ start: span.start, end: span.roomEnd })),
+  );
+  return withRoom.map((span, index) => ({ ...span, row: rows[index] ?? 0 }));
+}
+
+/** How many rows the most likely way of hearing needs at the note. */
+export function usualRowsNeededAt(
+  analysis: Analysis,
+  eventIndex: number,
+): number {
+  return Math.max(
+    1,
+    ...barsOf(analysis, eventIndex, undefined).map((bar) => bar.row + 1),
+  );
+}
+
+function onsetsOf(analysis: Analysis): readonly number[] {
+  return analysis.events.map((event) => event.onset);
+}
+
+/** The notes still expected at the event, each drawn at the next event. Nothing is expected past the last event. */
+function ghostsOf(
+  analysis: Analysis,
+  eventIndex: number,
+  bars: readonly ExpectedBar[],
+): readonly Ghost[] {
+  if (eventIndex >= analysis.events.length - 1) return [];
+  const notes = new Map((analysis.notes ?? []).map((note) => [note.id, note]));
+  const ghosts = new Map<string, Ghost>();
+  for (const { expectation } of bars) {
+    const expected = expectation.expectedNote;
+    const note = expected && notes.get(expected.noteId);
+    if (expectation.outcome !== "Open" || note === undefined) continue;
+    const time = heardUntil(analysis, eventIndex);
+    const ghost = ghostOf(analysis, time, note, expected as ExpectedNote);
+    ghosts.set(JSON.stringify([note.id, ghost.midi]), {
+      ...ghost,
+      atIndex: eventIndex + 1,
+    });
+  }
+  return [...ghosts.values()];
+}
+
+/** The note head for the first of the notes expected, which is the one the staff writes most plainly (see `asWritten`). */
+function ghostOf(
   analysis: Analysis,
   time: number,
-): readonly AnalysisNote[] {
-  const measureStart =
-    Math.floor(time / analysis.measureLength) * analysis.measureLength;
-  return (analysis.notes ?? []).filter(
-    (note) => note.onset >= measureStart && note.onset < time,
-  );
+  note: AnalysisNote,
+  expected: ExpectedNote,
+): Omit<Ghost, "atIndex"> {
+  const option = expected.options[0] ?? note;
+  return {
+    index: note.eventIndex,
+    midi: note.midi,
+    letterSteps: letterStepsBetween(note, option),
+    accidental: accidentalAt(analysis, time, option),
+  };
 }
 
-function isPendingAt(projection: Projection, eventIndex: number): boolean {
-  return (
-    projection.from <= eventIndex &&
-    (projection.until === undefined || eventIndex < projection.until)
-  );
+const LETTERS = "CDEFGAB";
+
+/** How many letter names the second note is written above the first, or below it where negative, for a step or a repeated note. */
+function letterStepsBetween(
+  from: Pick<AnalysisNote, "midi" | "spelling">,
+  to: Pick<AnalysisNote, "midi" | "spelling">,
+): number {
+  const up =
+    (LETTERS.indexOf(to.spelling.letter) -
+      LETTERS.indexOf(from.spelling.letter) +
+      7) %
+    7;
+  return to.midi < from.midi && up !== 0 ? up - 7 : up;
 }

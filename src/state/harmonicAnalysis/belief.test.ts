@@ -269,7 +269,13 @@ describe("in an analysis that works out likelihoods at each event", () => {
       rankings: {
         Harmony: {
           best: [],
-          alternatives: [{ id: "chord", shortfall: index, path: [] }],
+          alternatives: [
+            {
+              id: "chord",
+              shortfall: index,
+              detour: { keptBefore: 0, own: [], rejoinsAt: 0 },
+            },
+          ],
           margin: 2,
         },
       },

@@ -35,6 +35,12 @@ export function pageTitle(model: AppState): string {
       return "Example exercises · piopiano";
     case "HarmonicAnalysisRoute":
       return "Harmonic analysis · piopiano";
+    case "PieceAnalysisRoute": {
+      const opened = model.harmonicAnalysis.prepared?.opened;
+      return opened?.kind === "Piece"
+        ? `Harmonic analysis of ${opened.piece.title} · piopiano`
+        : "Harmonic analysis · piopiano";
+    }
     case "NotFoundRoute":
       return "piopiano";
   }

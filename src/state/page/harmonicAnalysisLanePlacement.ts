@@ -123,48 +123,30 @@ function voiceRowsOf(
 }
 
 /**
- * How many rows each lane keeps while the given hypothesis is chosen, or none is: as many as it needs at its fullest event.
- * The Roman numerals and chords lanes are counted for the interpretation they follow at each event, since they show only what goes with it.
+ * How many rows each lane needs at the event while the given hypothesis is chosen, or none is.
+ * The Roman numerals and chords lanes are counted for the interpretation they follow, since they show only what goes with it.
  */
-export function rowCountsOf(
+export function rowsNeededAt(
   analysis: Analysis,
+  eventIndex: number,
   chosenId: string | undefined,
 ): ReadonlyMap<Layer, number> {
-  const known = rowCountsByAnalysis.get(analysis) ?? new Map();
-  rowCountsByAnalysis.set(analysis, known);
-  const counted = known.get(chosenId) ?? rowCountsWorkedOut(analysis, chosenId);
-  known.set(chosenId, counted);
-  return counted;
-}
-
-const rowCountsByAnalysis = new WeakMap<
-  Analysis,
-  Map<string | undefined, ReadonlyMap<Layer, number>>
->();
-
-function rowCountsWorkedOut(
-  analysis: Analysis,
-  chosenId: string | undefined,
-): ReadonlyMap<Layer, number> {
-  const rowCounts = new Map<Layer, number>(layers.map((layer) => [layer, 1]));
-  analysis.events.forEach((_, eventIndex) => {
-    const shown = barsShownAt(
-      analysis,
-      eventIndex,
-      interpretationFollowed(analysis, eventIndex, chosenId)?.memberIds,
-      undefined,
-    );
-    for (const layer of layers) {
+  const shown = barsShownAt(
+    analysis,
+    eventIndex,
+    interpretationFollowed(analysis, eventIndex, chosenId)?.memberIds,
+    undefined,
+  );
+  return new Map(
+    layers.map((layer) => {
       const placed = placedInLane(
         analysis,
         eventIndex,
         shown.filter(({ belief }) => belief.hypothesis.layer === layer),
       );
-      const needed = Math.max(1, ...placed.map((bar) => bar.row + 1));
-      rowCounts.set(layer, Math.max(rowCounts.get(layer) ?? 1, needed));
-    }
-  });
-  return rowCounts;
+      return [layer, Math.max(1, ...placed.map((bar) => bar.row + 1))];
+    }),
+  );
 }
 
 /** Where a reading of a voice comes among the voices, from the top of the score down; other readings come first. */

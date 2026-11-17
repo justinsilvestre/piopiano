@@ -5,23 +5,37 @@
 import type { Segment } from "#state/harmonicAnalysis/analysis.ts";
 import {
   bestMeetingOf,
-  isActive,
-  isLeftAt,
-  linkCostOf,
+  leastOf,
   type PathTables,
 } from "#state/harmonicAnalysis/engine/pathShortfall.ts";
+import {
+  isActive,
+  linkCostOf,
+  stageAt,
+} from "#state/harmonicAnalysis/engine/pathStage.ts";
 
 /** Costs this close are the same cost, since sums of fractions may differ in their last digits. */
 const TOLERANCE = 1e-9;
 
 /** The hypotheses on the best path of all, in order. */
 export function bestPath(tables: PathTables): readonly Segment[] {
-  const last = tables.forward[tables.latest] ?? [];
-  const least = Math.min(...last);
-  const state = last.findIndex((cost) => cost <= least + TOLERANCE);
+  const state = firstBestState(tables);
   return state < 0
     ? []
     : segmentsOf(tables, tracedBack(tables, tables.latest, state));
+}
+
+/** The first state, in order, in which a path to the latest event costs as little as the best path of all. */
+function firstBestState(tables: PathTables): number {
+  const { stages, latest, spans, forwardAt } = tables;
+  const least = leastOf(tables);
+  // Where no path reaches the latest event at a finite cost, every state is as good as the best, so the first is taken.
+  if (least === Infinity) return 0;
+  const isBest = (state: number) =>
+    forwardAt(latest, state) <= least + TOLERANCE;
+  const found = (spans.active[latest] ?? []).find(isBest);
+  if (found !== undefined) return found;
+  return isBest(stages.length) ? stages.length : -1;
 }
 
 /** The hypotheses on the best path through the given hypothesis, in order. */
@@ -54,36 +68,34 @@ function tracedBack(
 }
 
 function previousState(
-  { stages, gapCostAt, forward }: PathTables,
+  { stages, spans, costAt, forwardAt }: PathTables,
   event: number,
   state: number,
 ): number {
-  const before = forward[event - 1] ?? [];
-  const reached = forward[event]?.[state] ?? Infinity;
+  const reached = forwardAt(event, state);
   const stage = stages[state];
-  const local = stage === undefined ? gapCostAt(event) : stage.costAt(event);
+  const local = costAt(state, event);
   if (
     stage !== undefined &&
     isActive(stage, event - 1) &&
-    isSame((before[state] ?? Infinity) + local, reached)
+    isSame(forwardAt(event - 1, state) + local, reached)
   )
     return state;
   const entry = stage === undefined ? 0 : stage.entryCost;
   const target = reached - local - entry;
   const gap = stages.length;
-  if (isSame(before[gap] ?? Infinity, target)) return gap;
-  const left = stages.findIndex(
-    (each, index) =>
-      isLeftAt(each, event) &&
-      isSame(
-        (before[index] ?? Infinity) +
-          (stage === undefined
-            ? (each.gapCostAfter ?? 0)
-            : linkCostOf(stage, each)),
-        target,
-      ),
-  );
-  return left < 0 ? gap : left;
+  if (isSame(forwardAt(event - 1, gap), target)) return gap;
+  const left = (spans.leaving[event] ?? []).find((index) => {
+    const each = stageAt(stages, index);
+    return isSame(
+      forwardAt(event - 1, index) +
+        (stage === undefined
+          ? (each.gapCostAfter ?? 0)
+          : linkCostOf(stage, each)),
+      target,
+    );
+  });
+  return left ?? gap;
 }
 
 /** The state at each event from the given one on, on the cheapest way on from the given state. */
@@ -102,33 +114,31 @@ function tracedOn(
 }
 
 function nextState(
-  { stages, backward }: PathTables,
+  { stages, spans, costAt, backwardAt }: PathTables,
   event: number,
   state: number,
 ): number {
   const next = event + 1;
-  const after = backward[next] ?? [];
-  const rest = backward[event]?.[state] ?? Infinity;
+  const rest = backwardAt(event, state);
   const stage = stages[state];
   const gap = stages.length;
   if (
     stage !== undefined &&
     isActive(stage, next) &&
-    isSame(stage.costAt(next) + (after[state] ?? Infinity), rest)
+    isSame(costAt(state, next) + backwardAt(next, state), rest)
   )
     return state;
-  const entered = stages.findIndex(
-    (each, index) =>
-      each.start === next &&
-      isSame(
-        each.entryCost +
-          linkCostOf(each, stage) +
-          each.costAt(next) +
-          (after[index] ?? Infinity),
-        rest,
-      ),
-  );
-  return entered < 0 ? gap : entered;
+  const entered = (spans.starting[next] ?? []).find((index) => {
+    const each = stageAt(stages, index);
+    return isSame(
+      each.entryCost +
+        linkCostOf(each, stage) +
+        costAt(index, next) +
+        backwardAt(next, index),
+      rest,
+    );
+  });
+  return entered ?? gap;
 }
 
 function isSame(first: number, second: number): boolean {

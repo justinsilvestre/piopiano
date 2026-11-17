@@ -7,6 +7,7 @@ import {
   stepsOf,
 } from "#state/harmonicAnalysis/observations/passageForTest.ts";
 import { detailsOf } from "#state/page/harmonicAnalysisDetails.ts";
+import { allRowsOf } from "#state/page/harmonicAnalysisRowsForTest.ts";
 import { lanes } from "#state/page/harmonicAnalysisTimeline.ts";
 
 /** C E D G: the G, a leap after the D, rules out the D as a passing tone and confirms it as an incomplete neighbor. */
@@ -19,7 +20,12 @@ const analysis = toAnalysis(
 
 describe("a hypothesis the notes rule out", () => {
   it("gets no bar on its lane", () => {
-    const ids = lanes(analysis, 3, undefined)
+    const ids = lanes(
+      analysis,
+      3,
+      undefined,
+      allRowsOf(analysis, undefined).lanes,
+    )
       .flatMap((lane) => lane.bars)
       .map((bar) => bar.belief.hypothesis.id);
     expect(ids).not.toContain("melody:2:Passing");
@@ -35,7 +41,12 @@ describe("a hypothesis the notes rule out", () => {
   });
 
   it("keeps its bar while it is still possible", () => {
-    const ids = lanes(analysis, 2, undefined)
+    const ids = lanes(
+      analysis,
+      2,
+      undefined,
+      allRowsOf(analysis, undefined).lanes,
+    )
       .flatMap((lane) => lane.bars)
       .map((bar) => bar.belief.hypothesis.id);
     expect(ids).toContain("melody:2:Passing");

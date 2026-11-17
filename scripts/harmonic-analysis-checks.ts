@@ -1,5 +1,6 @@
 /**
- * Runs the harmonic analysis engine on passages and reports the checks that need no expert analysis to compare against:
+ * Runs the harmonic analysis engine on passages and reports the keys and chords of the likeliest way of hearing,
+ * and the checks that need no expert analysis to compare against:
  * how the music answered what the likeliest way of hearing expects, rule by rule, with each place a rule worded "almost always" was gone against;
  * whether each cadence brings the music to rest; the notes outside their chords that were not left by step; the events with no chord or key;
  * and how the rival ways of hearing compare by expectations met.
@@ -9,7 +10,7 @@
  * `:measures` keeps only that many measures from the start. Without arguments the script reads the opening of Clementi's Sonatina, Op. 36 No. 1.
  * Each report is printed and written to `.cache/harmonic-analysis-checks/<name>.md`.
  */
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { steps as clementiSteps } from "#state/harmonicAnalysis/clementiSonatinaSteps.ts";
 import {
@@ -32,13 +33,16 @@ import {
   type Snapshot,
 } from "#state/harmonicAnalysis/engine/engine.ts";
 import { expectationsHeard } from "#state/harmonicAnalysis/engine/expectationsHeard.ts";
-import { likeliestWayOfHearing } from "#state/harmonicAnalysis/engine/wayOfHearing.ts";
+import {
+  likeliestWayOfHearing,
+  takesAt,
+} from "#state/harmonicAnalysis/engine/wayOfHearing.ts";
 import {
   type Observations,
   observe,
 } from "#state/harmonicAnalysis/observations/observations.ts";
 import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
-import type { Step } from "#state/score/step.ts";
+import { type Passage, passageFrom } from "./passage-from-spec.ts";
 
 const OUTPUT = path.join(
   import.meta.dirname,
@@ -46,8 +50,6 @@ const OUTPUT = path.join(
   ".cache",
   "harmonic-analysis-checks",
 );
-
-type Passage = Readonly<{ name: string; steps: readonly Step[] }>;
 
 function main(specs: readonly string[]): void {
   const passages =
@@ -62,35 +64,6 @@ function main(specs: readonly string[]): void {
   }
 }
 
-/** Reads the steps a `file[:measures]` argument names, up to the first repeat and to the number of measures given. */
-function passageFrom(spec: string): Passage {
-  const [, file = spec, limit] = /^(.*?)(?::(\d+))?$/.exec(spec) ?? [];
-  const parsed = withoutNulls(JSON.parse(readFileSync(file, "utf8")));
-  const all = (
-    Array.isArray(parsed) ? parsed : (parsed as { steps: unknown }).steps
-  ) as readonly Step[];
-  const repeat = all.findIndex(
-    (step, index) =>
-      index > 0 && step.measureNumber < (all[index - 1]?.measureNumber ?? 0),
-  );
-  const measures = limit === undefined ? Infinity : Number(limit);
-  const steps = all
-    .slice(0, repeat < 0 ? all.length : repeat)
-    .filter((step) => step.measureIndex < measures)
-    .map((step, index) => ({ ...step, index }));
-  return { name: path.basename(file).replace(/\.json$/, ""), steps };
-}
-
-/** The value with every JSON `null` read as an absent value, as the app's types have it. */
-function withoutNulls(value: unknown): unknown {
-  if (value === null) return undefined;
-  if (Array.isArray(value)) return value.map(withoutNulls);
-  if (typeof value !== "object") return value;
-  return Object.fromEntries(
-    Object.entries(value).map(([key, each]) => [key, withoutNulls(each)]),
-  );
-}
-
 function reportOf({ name, steps }: Passage): string {
   const observations = observe(steps);
   const started = performance.now();
@@ -102,6 +75,7 @@ function reportOf({ name, steps }: Passage): string {
   return [
     `# ${name}`,
     `${snapshots.length} events, analysed in ${seconds} s. Everything below is read off the likeliest way of hearing at the last event.`,
+    ...readingSections(observations, last),
     ...expectationSections(observations, last),
     ...instabilitySections(observations, last),
     "## Rival ways of hearing, by expectations",
@@ -113,6 +87,38 @@ function reportOf({ name, steps }: Passage): string {
     ),
     "",
   ].join("\n\n");
+}
+
+/** The keys and chords of the likeliest way of hearing, each chord with the Roman numeral it has in the key heard where it begins. */
+function readingSections(
+  observations: Observations,
+  last: Snapshot,
+): readonly string[] {
+  const way = likeliestWayOfHearing(last.rankings);
+  const at = (event: number) => placeOf(observations, event);
+  const labelOf = (id: string) => last.hypotheses.get(id)?.label ?? id;
+  const numeralOf = (chordId: string, event: number) =>
+    [...last.hypotheses.values()].find(
+      (each) =>
+        each.kind === "Numeral" &&
+        each.chordId === chordId &&
+        takesAt(way, last.hypotheses, each.id, event),
+    )?.label;
+  return [
+    "## Keys",
+    (way.Key ?? [])
+      .map(
+        (each) => `- ${at(each.from)} to ${at(each.to)}: ${labelOf(each.id)}`,
+      )
+      .join("\n"),
+    "## Chords",
+    (way.Chord ?? [])
+      .map(
+        (each) =>
+          `- ${at(each.from)} to ${at(each.to)}: ${labelOf(each.id)} (${numeralOf(each.id, each.from) ?? "no numeral"})`,
+      )
+      .join("\n"),
+  ];
 }
 
 function expectationSections(

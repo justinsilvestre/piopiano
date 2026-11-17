@@ -5,7 +5,7 @@
  * The numbers are a measure for comparing rival hypotheses, never shown to the user.
  */
 import type { BassHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import type { Stage } from "#state/harmonicAnalysis/engine/pathShortfall.ts";
+import type { Stage } from "#state/harmonicAnalysis/engine/pathStage.ts";
 import {
   eventOf,
   type Heard,

@@ -4,6 +4,7 @@
  */
 
 import { equals } from "#core/equals.ts";
+import { finished, type Steps } from "#core/steps.ts";
 import type {
   Analysis,
   AnalysisNote,
@@ -12,6 +13,7 @@ import type {
   MusicalEvent,
   Ranking,
 } from "#state/harmonicAnalysis/analysis.ts";
+import { detourOf, pathWithDetour } from "#state/harmonicAnalysis/detour.ts";
 import type { ChangeKind } from "#state/harmonicAnalysis/engine/changes.ts";
 import {
   dependenceOf,
@@ -24,9 +26,8 @@ import {
   type Hypothesis as EngineHypothesis,
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { joinedBasses } from "#state/harmonicAnalysis/engine/joinedBasses.ts";
-import { projectionsOf } from "#state/harmonicAnalysis/engine/projections.ts";
-import { rivalIndexOf } from "#state/harmonicAnalysis/engine/rivalIndex.ts";
+import { joinedBassesInSteps } from "#state/harmonicAnalysis/engine/joinedBasses.ts";
+import { rivalIndexInSteps } from "#state/harmonicAnalysis/engine/rivalIndex.ts";
 import { revisionsOf } from "#state/harmonicAnalysis/engine/toRevisions.ts";
 import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
 import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
@@ -44,33 +45,57 @@ export function toAnalysis(
   observations: Observations,
   engineSnapshots: readonly Snapshot[],
 ): Analysis {
-  const { snapshots, noteIdsOf } = joinedBasses(observations, engineSnapshots);
+  return finished(toAnalysisInSteps(passage, observations, engineSnapshots));
+}
+
+/** The same analysis worked out a snapshot at a time, so that a long passage's analysis can be built in turns between other work. */
+export function* toAnalysisInSteps(
+  passage: Passage,
+  observations: Observations,
+  engineSnapshots: readonly Snapshot[],
+): Steps<Analysis> {
+  const { snapshots, noteIdsOf } = yield* joinedBassesInSteps(
+    observations,
+    engineSnapshots,
+  );
   const first = observations.events[0];
   const length = Math.max(0, ...observations.notes.map((note) => note.end));
   const onsetOf = (eventIndex: number) =>
     observations.events[eventIndex]?.onset ?? length;
   const shownIds = new Set<string>();
-  const events = snapshots.map((snapshot, index): MusicalEvent => {
+  const events: MusicalEvent[] = [];
+  for (const [index, snapshot] of snapshots.entries()) {
     for (const change of snapshot.changes)
       if (isOpening(change.kind) && isShown(snapshot, change.hypothesisId))
         shownIds.add(change.hypothesisId);
-    return {
+    events.push({
       onset: onsetOf(index),
       heard: heardInWords(observations, index),
       revisions: revisionsOf(snapshot, snapshots[index - 1], shownIds, onsetOf),
       rankings: rankingsOf(snapshot, shownIds),
       likelihoods: snapshot.likelihoods,
-    };
+    });
+    yield;
+  }
+  const hypotheses = (yield* hypothesesOf(
+    observations,
+    snapshots,
+    shownIds,
+  )).map((each) => {
+    const noteIds = noteIdsOf.get(each.id);
+    return noteIds === undefined ? each : { ...each, noteIds };
   });
-  const hypotheses = hypothesesOf(observations, snapshots, shownIds).map(
-    (each) => {
-      const noteIds = noteIdsOf.get(each.id);
-      return noteIds === undefined ? each : { ...each, noteIds };
-    },
-  );
   const restingAtEnd = new Map(
     hypotheses.map((each) => [each.id, each.dependsOn ?? []]),
   );
+  const eventsResting: MusicalEvent[] = [];
+  for (const [index, event] of events.entries()) {
+    eventsResting.push({
+      ...event,
+      dependsOn: restingOtherwise(snapshots[index], restingAtEnd),
+    });
+    yield;
+  }
   return {
     ...passage,
     firstMeasureNumber: first?.measureNumber ?? 1,
@@ -78,12 +103,10 @@ export function toAnalysis(
     beatLength: beatLengthOf(first?.timeSignature ?? { beats: 4, beatType: 4 }),
     length,
     keySignatureFifths: first?.keySignature.fifths ?? 0,
-    events: events.map((event, index) => ({
-      ...event,
-      dependsOn: restingOtherwise(snapshots[index], restingAtEnd),
-    })),
+    events: eventsResting,
     hypotheses,
     notes: notesOf(observations),
+    snapshots,
   };
 }
 
@@ -148,14 +171,14 @@ function restingOtherwise(
   );
 }
 
-function hypothesesOf(
+function* hypothesesOf(
   observations: Observations,
   snapshots: readonly Snapshot[],
   shownIds: ReadonlySet<string>,
-): readonly Hypothesis[] {
+): Steps<readonly Hypothesis[]> {
   const all =
     snapshots.at(-1)?.hypotheses ?? new Map<string, EngineHypothesis>();
-  const rivalIndex = rivalIndexOf(
+  const rivalIndex = yield* rivalIndexInSteps(
     snapshots.map((snapshot) => snapshot.hypotheses),
     shownIds,
   );
@@ -168,7 +191,6 @@ function hypothesesOf(
     const dependence = dependenceOf(hypothesis);
     const rivals = rivalIndex.get(id) ?? [];
     const noteIds = noteIdsOf(hypothesis);
-    const projections = projectionsOf(observations, all, hypothesis);
     return [
       {
         id,
@@ -181,7 +203,6 @@ function hypothesesOf(
         ...(dependence === "All" ? {} : { dependence }),
         ...(rivals.length > 0 ? { rivals } : {}),
         ...(noteIds.length > 0 ? { noteIds } : {}),
-        ...(projections.length > 0 ? { projections } : {}),
       },
     ];
   });
@@ -266,18 +287,29 @@ function rankingsOf(
         : [
             [
               LAYERS_RANKED[kind as keyof typeof LAYERS_RANKED],
-              {
-                ...ranking,
-                best: ranking.best.filter((step) => isShown(step.id)),
-                alternatives: ranking.alternatives
-                  .filter((each) => isShown(each.id))
-                  .map((each) => ({
-                    ...each,
-                    path: each.path.filter((step) => isShown(step.id)),
-                  })),
-              },
+              shownOf(ranking, isShown),
             ],
           ],
     ),
   );
+}
+
+/** The ranking with only the hypotheses shown, on the best path and off it. */
+function shownOf(ranking: Ranking, isShown: (id: string) => boolean): Ranking {
+  const best = ranking.best.filter((step) => isShown(step.id));
+  return {
+    ...ranking,
+    best,
+    alternatives: ranking.alternatives
+      .filter((each) => isShown(each.id))
+      .map((each) => ({
+        ...each,
+        detour: detourOf(
+          best,
+          pathWithDetour(ranking.best, each.detour).filter((step) =>
+            isShown(step.id),
+          ),
+        ),
+      })),
+  };
 }

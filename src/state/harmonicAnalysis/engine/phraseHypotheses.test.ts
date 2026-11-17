@@ -202,4 +202,26 @@ describe("phrases weighed by the engine", () => {
   it("finds that the period's consequent does not begin again inside", () => {
     expect(isMetAtGoal("phrase:8:14")).toBe(true);
   });
+
+  it("hears a phrase beginning where an unlikely phrase ends", () => {
+    // The phrase from the start to the consequent's first chord ends at event 9 and is unlikely once the next chord is heard.
+    expect(
+      hypothesisAt(
+        snapshotsOf(chords(...antecedent, ...consequent)),
+        14,
+        "phrase:9:14",
+      ),
+    ).toBeDefined();
+  });
+
+  it("hears a phrase under way after a phrase that is ranked behind at its goal but not unlikely", () => {
+    // The phrase from the start to the consequent's first chord ends at event 9, ranked behind the antecedent.
+    expect(
+      hypothesisAt(
+        snapshotsOf(chords(...antecedent, ...consequent)),
+        9,
+        "phrase-begun:9",
+      )?.status,
+    ).toBe("Open");
+  });
 });

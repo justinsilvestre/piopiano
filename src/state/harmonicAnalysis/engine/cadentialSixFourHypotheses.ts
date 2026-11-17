@@ -110,6 +110,11 @@ export function derivedCadentialSixFours(
   );
 }
 
+/** The id of the reading of the tonic six-four with the given Roman numeral as a cadential six-four. */
+export function cadentialSixFourId(numeralId: string): string {
+  return `embellishing:${numeralId}:Cadential`;
+}
+
 /** The six-four as heard so far: before its resolution, only the sonority's condition is known. */
 function opened(
   sixFour: NumeralHypothesis,
@@ -144,7 +149,7 @@ function opened(
   const key = keyName(sixFour.key);
   return {
     kind: "EmbellishingChord",
-    id: `embellishing:${sixFour.id}:Cadential`,
+    id: cadentialSixFourId(sixFour.id),
     layer: "Function",
     label: "Cad⁶₄",
     claim: `In ${key}, the six-four embellishes the V that follows it: its sixth and fourth are accented notes that resolve down to V's third and fifth.`,

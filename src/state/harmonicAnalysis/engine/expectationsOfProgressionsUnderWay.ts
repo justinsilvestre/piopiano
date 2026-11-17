@@ -17,7 +17,11 @@ import {
   type Hypotheses,
   type Raiser,
 } from "#state/harmonicAnalysis/engine/expectationRaising.ts";
-import type { ProgressionHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { functionInProgression } from "#state/harmonicAnalysis/engine/functionInProgression.ts";
+import type {
+  NumeralHypothesis,
+  ProgressionHypothesis,
+} from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   entryOfShape,
   progressionConditions,
@@ -60,9 +64,10 @@ function answersTo(
   });
   const last = numerals.at(-1);
   if (last === undefined) return [];
+  const functionOf = (each: NumeralHypothesis | undefined) =>
+    each && functionInProgression(hypotheses, each);
   const steps = numerals.filter(
-    (each, index) =>
-      each.harmonicFunction !== numerals[index - 1]?.harmonicFunction,
+    (each, index) => functionOf(each) !== functionOf(numerals[index - 1]),
   );
   const arrival = steps.at(-1);
   if (steps.length === functionsInAll && arrival !== undefined)

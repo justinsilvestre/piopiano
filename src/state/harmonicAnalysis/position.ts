@@ -4,6 +4,15 @@ export type Meter = Readonly<{
   firstMeasureNumber: number;
   measureLength: number;
   beatLength: number;
+  /** The measures, in order, where they are not all `measureLength` long from the start, as when the passage begins with a pickup. */
+  measures?: readonly MeasurePlace[];
+}>;
+
+/** A measure's number, where it begins, and how long it is, in whole notes from the start of the passage. */
+export type MeasurePlace = Readonly<{
+  number: number;
+  start: number;
+  length: number;
 }>;
 
 /** A time as "Measure 3, beat 2". */
@@ -13,7 +22,46 @@ export function label(meter: Meter, time: number): string {
 
 /** The number of the measure a time falls in. */
 export function measureOf(meter: Meter, time: number): number {
-  return meter.firstMeasureNumber + Math.floor(time / meter.measureLength);
+  return measureAt(meter, time).number;
+}
+
+/** The time of a beat of a measure, counted from 1, in whole notes from the start of the passage. */
+export function timeOf(meter: Meter, measure: number, beat: number): number {
+  const listed = meter.measures?.find((each) => each.number === measure);
+  const downbeat =
+    listed === undefined
+      ? (measure - meter.firstMeasureNumber) * meter.measureLength
+      : downbeatOf(meter, listed);
+  return downbeat + (beat - 1) * meter.beatLength;
+}
+
+/**
+ * The measure a time falls in, by its number and the time its first beat falls on.
+ * A first measure shorter than the others is a pickup, whose beats are counted back from the barline after it, so its first beat falls before the passage begins.
+ */
+function measureAt(
+  meter: Meter,
+  time: number,
+): Readonly<{ number: number; downbeat: number }> {
+  const listed = meter.measures
+    ?.filter((each) => each.start <= time + TOLERANCE)
+    .at(-1);
+  if (listed !== undefined)
+    return { number: listed.number, downbeat: downbeatOf(meter, listed) };
+  const count = Math.floor(time / meter.measureLength);
+  return {
+    number: meter.firstMeasureNumber + count,
+    downbeat: count * meter.measureLength,
+  };
+}
+
+function downbeatOf(meter: Meter, measure: MeasurePlace): number {
+  const isPickup =
+    measure === meter.measures?.[0] &&
+    measure.length < meter.measureLength - TOLERANCE;
+  return isPickup
+    ? measure.start + measure.length - meter.measureLength
+    : measure.start;
 }
 
 /** A span as the measures it covers, or as the beats it covers when it is not made of whole measures. */
@@ -66,9 +114,7 @@ function beatsText(
 
 /** The beat a time falls on, counted from 1, with a fraction for a time between beats. */
 function beatOf(meter: Meter, time: number): number {
-  const intoMeasure =
-    time - Math.floor(time / meter.measureLength) * meter.measureLength;
-  return 1 + intoMeasure / meter.beatLength;
+  return 1 + (time - measureAt(meter, time).downbeat) / meter.beatLength;
 }
 
 function isOnBarline(meter: Meter, time: number): boolean {

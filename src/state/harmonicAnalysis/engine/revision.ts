@@ -5,7 +5,10 @@
  */
 
 import { equals } from "#core/equals.ts";
-import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  type Hypothesis,
+  isLive,
+} from "#state/harmonicAnalysis/engine/hypothesis.ts";
 
 /** The hypotheses that changed, by id, each with the version seen before the change, or `undefined` for one that is new. */
 export type Changes = ReadonlyMap<string, Hypothesis | undefined>;
@@ -17,6 +20,7 @@ export class Revision extends Map<string, Hypothesis> {
   readonly #dependents: Map<string, readonly string[]>;
   readonly #kinds: Map<Hypothesis["kind"], Map<string, Hypothesis>>;
   readonly #lists = new Map<Hypothesis["kind"], readonly Hypothesis[]>();
+  readonly #liveLists = new Map<Hypothesis["kind"], readonly Hypothesis[]>();
 
   /** The hypotheses before the event. A revision given keeps its own indexes, and this one starts from copies of them. */
   constructor(before: ReadonlyMap<string, Hypothesis>) {
@@ -64,6 +68,15 @@ export class Revision extends Map<string, Hypothesis> {
     return list as readonly Extract<Hypothesis, { kind: Kind }>[];
   }
 
+  /** The live hypotheses of a kind, in the order they were first set. */
+  liveOfKind<Kind extends Hypothesis["kind"]>(
+    kind: Kind,
+  ): readonly Extract<Hypothesis, { kind: Kind }>[] {
+    const list = this.#liveLists.get(kind) ?? this.ofKind(kind).filter(isLive);
+    this.#liveLists.set(kind, list);
+    return list as readonly Extract<Hypothesis, { kind: Kind }>[];
+  }
+
   #index(hypothesis: Hypothesis): void {
     for (const support of hypothesis.restsOn) {
       const dependents = this.#dependents.get(support) ?? [];
@@ -74,6 +87,7 @@ export class Revision extends Map<string, Hypothesis> {
     ofKind.set(hypothesis.id, hypothesis);
     this.#kinds.set(hypothesis.kind, ofKind);
     this.#lists.delete(hypothesis.kind);
+    this.#liveLists.delete(hypothesis.kind);
   }
 
   /** A place in the log, from which `changesSince` lists what changed. */

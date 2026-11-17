@@ -53,6 +53,8 @@ export type Observations = Readonly<{
   previousInLine: ReadonlyMap<number, number>;
   /** For each note, by id, the note after it in its melodic line. */
   nextInLine: ReadonlyMap<number, number>;
+  /** For each event, the notes struck there, from the highest down. */
+  struckByEvent: readonly (readonly ObservedNote[])[];
   /** For each event, the notes sounding there, from the highest down. */
   soundingByEvent: readonly (readonly ObservedNote[])[];
   /** For each event, the id of the note in the bass there, and in the top voice (see `outerVoices.ts`). */
@@ -86,6 +88,9 @@ export function observe(steps: readonly Step[]): Observations {
   return {
     notes: identified,
     events,
+    struckByEvent: events.map((event) =>
+      event.struckIds.flatMap((id) => identified[id] ?? []),
+    ),
     soundingByEvent: events.map((event) =>
       event.soundingIds.flatMap((id) => identified[id] ?? []),
     ),

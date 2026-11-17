@@ -1,14 +1,32 @@
 import { describe, expect, it } from "vitest";
 import { actions } from "#state/app/appAction.ts";
+import {
+  analysePassage,
+  loadAnalysisPassage,
+  readAnalysisScore,
+  stopAnalysis,
+} from "#state/effects/analysisPassageEffects.ts";
 import * as SoundEffect from "#state/effects/soundEffects.ts";
 import { note, step } from "#state/fixtures.ts";
 import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSonatina.ts";
+import { steps as clementiSteps } from "#state/harmonicAnalysis/clementiSonatinaSteps.ts";
+import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import {
+  MOST_EVENTS_HEARD,
+  piecePassageOf,
+} from "#state/harmonicAnalysis/piecePassage.ts";
+import { bar, measuresOf } from "#state/measureFixtures.ts";
+import {
+  analysisOf,
   init,
+  left,
   type Model,
+  openPassage,
+  openPiece,
   USUAL_ZOOM,
   update as updateWith,
 } from "#state/page/harmonicAnalysis.ts";
+import { rowsKeptAt } from "#state/page/harmonicAnalysisRowsKept.ts";
 import type { SoundOutput } from "#state/settings.ts";
 
 const output: SoundOutput = { kind: "BuiltInSynth" };
@@ -30,6 +48,14 @@ describe("harmonicAnalysis update", () => {
   it("moves to the next event when stepped forward", () => {
     const [model] = update(actions.harmonicAnalysisSteppedForward(), init);
     expect(model.eventIndex).toBe(1);
+  });
+
+  it("keeps the rows a note the cursor stood on needs when the cursor moves on", () => {
+    const [far] = update(actions.harmonicAnalysisEventChosen(40), init);
+    const [model] = update(actions.harmonicAnalysisEventChosen(2), far);
+    expect(model.rowsKept).toEqual(
+      rowsKeptAt(analysis, 2, undefined, far.rowsKept),
+    );
   });
 
   it("stays on the first event when stepped back from it", () => {
@@ -298,5 +324,273 @@ describe("harmonicAnalysis update of the whole passage", () => {
       );
       expect(model.passageZoom).toBe(32);
     });
+  });
+});
+
+describe("harmonicAnalysis update of what the closer look shows", () => {
+  const atNote = (eventIndex: number) => ({ ...init, eventIndex });
+
+  it("shows the tension of a chosen note", () => {
+    const [model] = update(actions.harmonicAnalysisTensionChosen(3), atNote(5));
+    expect(model.inspected).toEqual({ kind: "Tension", eventIndex: 3 });
+  });
+
+  it("lets go of the tension of a note chosen again", () => {
+    const [chosen] = update(
+      actions.harmonicAnalysisTensionChosen(3),
+      atNote(5),
+    );
+    const [model] = update(actions.harmonicAnalysisTensionChosen(3), chosen);
+    expect(model.inspected).toBeUndefined();
+  });
+
+  it("shows a chosen expectation", () => {
+    const [model] = update(
+      actions.harmonicAnalysisExpectationChosen("leading-tone:17"),
+      atNote(5),
+    );
+    expect(model.inspected).toEqual({
+      kind: "Expectation",
+      expectationId: "leading-tone:17",
+    });
+  });
+
+  it("goes back to the reading when a reading is chosen", () => {
+    const [chosen] = update(
+      actions.harmonicAnalysisTensionChosen(3),
+      atNote(5),
+    );
+    const [model] = update(
+      actions.harmonicAnalysisHypothesisChosen("key-C"),
+      chosen,
+    );
+    expect(model.inspected).toBeUndefined();
+  });
+
+  it("keeps the tension of a note the cursor has passed", () => {
+    const [chosen] = update(
+      actions.harmonicAnalysisTensionChosen(3),
+      atNote(5),
+    );
+    const [model] = update(actions.harmonicAnalysisSteppedForward(), chosen);
+    expect(model.inspected).toEqual({ kind: "Tension", eventIndex: 3 });
+  });
+
+  it("lets go of the tension of a note the cursor steps back before", () => {
+    const [chosen] = update(
+      actions.harmonicAnalysisTensionChosen(3),
+      atNote(3),
+    );
+    const [model] = update(actions.harmonicAnalysisSteppedBack(), chosen);
+    expect(model.inspected).toBeUndefined();
+  });
+});
+
+describe("harmonicAnalysis update of a prepared passage", () => {
+  const place = { name: "clementi", measure: 2, beat: 1 };
+  const passage = {
+    name: "clementi",
+    title: "Sonatina",
+    composer: "",
+    excerpt: "",
+    musicXml: "",
+    steps: [],
+    scoreSteps: [],
+    measures: [],
+    experts: [],
+  };
+
+  it("asks for the passage when it is opened", () => {
+    const [, effects] = openPassage(place, init);
+    expect(effects).toEqual([loadAnalysisPassage("clementi")]);
+  });
+
+  it("asks for the passage's analysis once it is read", () => {
+    const [opened] = openPassage(place, init);
+    const [, effects] = update(
+      actions.harmonicAnalysisPassageLoaded(passage),
+      opened,
+    );
+    expect(effects).toEqual([analysePassage(passage)]);
+  });
+
+  /** The page once the passage is read and its analysis is being worked out. */
+  const analysing = () =>
+    update(
+      actions.harmonicAnalysisPassageLoaded(passage),
+      openPassage(place, init)[0],
+    )[0];
+
+  it("puts the cursor at the measure and beat asked for once the analysis is worked out", () => {
+    const [model] = update(
+      actions.harmonicAnalysisPassageAnalysed(
+        "clementi",
+        engineClementiSonatina(),
+        1,
+      ),
+      analysing(),
+    );
+    expect(engineClementiSonatina().events[model.eventIndex]?.onset).toBe(1);
+  });
+
+  it("puts the cursor at the measure and beat asked for once the analysis worked out so far reaches it", () => {
+    const whole = engineClementiSonatina();
+    const firstMeasure = {
+      ...whole,
+      events: whole.events.filter((event) => event.onset < 1),
+    };
+    const [early] = update(
+      actions.harmonicAnalysisPassageProgressed("clementi", firstMeasure),
+      analysing(),
+    );
+    const [model] = update(
+      actions.harmonicAnalysisPassageProgressed("clementi", whole),
+      early,
+    );
+    expect(whole.events[model.eventIndex]?.onset).toBe(1);
+  });
+
+  it("shows the analysis worked out", () => {
+    const analysis = engineClementiSonatina();
+    const [model] = update(
+      actions.harmonicAnalysisPassageAnalysed("clementi", analysis, 1),
+      analysing(),
+    );
+    expect(analysisOf(model)).toBe(analysis);
+  });
+
+  it("says why a passage could not be opened", () => {
+    const [opened] = openPassage(place, init);
+    const [model] = update(
+      actions.harmonicAnalysisPassageFailed("clementi", "No such passage."),
+      opened,
+    );
+    expect(model.prepared).toEqual({
+      kind: "Failed",
+      opened: { kind: "Passage", place },
+      reason: "No such passage.",
+    });
+  });
+});
+
+describe("harmonicAnalysis update of an expert's label", () => {
+  it("shows a chosen expert's label in the closer look", () => {
+    const [model] = update(
+      actions.harmonicAnalysisExpertLabelChosen("DCML", "Chords", 2),
+      init,
+    );
+    expect(model.inspected).toEqual({
+      kind: "Expert",
+      expert: "DCML",
+      row: "Chords",
+      start: 2,
+    });
+  });
+});
+
+describe("harmonicAnalysis update of a piece from the library", () => {
+  const piece = { id: "sonatina", title: "Sonatina", composer: "Clementi" };
+  const source = { kind: "Text", musicXml: "<score-partwise/>" } as const;
+  const twoMeasures = clementiSteps.filter((each) => each.measureNumber <= 2);
+  const score = {
+    musicXml: "<score-partwise/>",
+    steps: twoMeasures,
+    measures: measuresOf([bar([[0, [60]]]), bar([[0, [60]]])]),
+  };
+  const opened = () => openPiece(piece, source, init)[0];
+  const analysing = () =>
+    update(
+      actions.harmonicAnalysisPieceScoreRead("sonatina", score),
+      opened(),
+    )[0];
+  const soFar = engineClementiSonatina();
+  const progressed = () =>
+    update(
+      actions.harmonicAnalysisPassageProgressed("sonatina", soFar),
+      analysing(),
+    )[0];
+
+  it("asks for the piece's score when it is opened", () => {
+    expect(openPiece(piece, source, init)[1]).toEqual([
+      readAnalysisScore("sonatina", source),
+    ]);
+  });
+
+  it("starts working out the analysis of the piece as written once its score is read", () => {
+    const [, effects] = update(
+      actions.harmonicAnalysisPieceScoreRead("sonatina", score),
+      opened(),
+    );
+    expect(effects).toEqual([
+      analysePassage(piecePassageOf(piece, score, MOST_EVENTS_HEARD).passage),
+    ]);
+  });
+
+  it("shows the analysis worked out so far", () => {
+    expect(analysisOf(progressed())).toBe(soFar);
+  });
+
+  it("keeps the cursor where it was when more of the analysis is worked out", () => {
+    const [stepped] = update(
+      actions.harmonicAnalysisEventChosen(5),
+      progressed(),
+    );
+    const [model] = update(
+      actions.harmonicAnalysisPassageProgressed(
+        "sonatina",
+        engineClementiSonatina(),
+      ),
+      stepped,
+    );
+    expect(model.eventIndex).toBe(5);
+  });
+
+  it("keeps the cursor within the part worked out so far", () => {
+    const [model] = update(
+      actions.harmonicAnalysisEventChosen(10_000),
+      progressed(),
+    );
+    expect(model.eventIndex).toBe(soFar.events.length - 1);
+  });
+
+  it("keeps the cursor within the part worked out so far when a later measure is chosen", () => {
+    const [model] = update(
+      actions.harmonicAnalysisMeasureChosen(400),
+      progressed(),
+    );
+    expect(model.eventIndex).toBe(soFar.events.length - 1);
+  });
+
+  it("ignores news of a passage it no longer shows", () => {
+    const [model] = update(
+      actions.harmonicAnalysisPassageProgressed("another", soFar),
+      analysing(),
+    );
+    expect(analysisOf(model)).not.toBe(soFar);
+  });
+
+  it("shows the whole analysis once it is worked out", () => {
+    const whole = engineClementiSonatina();
+    const [model] = update(
+      actions.harmonicAnalysisPassageAnalysed("sonatina", whole, 3),
+      progressed(),
+    );
+    expect(analysisOf(model)).toBe(whole);
+  });
+
+  it("says when the analysis could not be worked out", () => {
+    const [model] = update(
+      actions.harmonicAnalysisPassageFailed("sonatina", "Out of notes."),
+      analysing(),
+    );
+    expect(model.prepared?.kind).toBe("Failed");
+  });
+
+  it("stops the work when the screen is left while it is under way", () => {
+    expect(left(progressed())[1]).toEqual([stopAnalysis()]);
+  });
+
+  it("lets go of the analysis when the screen is left", () => {
+    expect(left(progressed())[0].prepared).toBeUndefined();
   });
 });

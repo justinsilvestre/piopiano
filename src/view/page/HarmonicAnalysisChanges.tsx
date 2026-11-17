@@ -13,12 +13,13 @@ import {
 } from "#state/page/harmonicAnalysisChanges.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { EvidenceList } from "#view/page/HarmonicAnalysisEvidence.tsx";
+import { AnswerList } from "#view/page/HarmonicAnalysisExpectations.tsx";
 import { TermText } from "#view/page/HarmonicAnalysisTerms.tsx";
 import { LikelihoodMeter } from "#view/ui/LikelihoodMeter.tsx";
 
 /**
  * What the current note changed: first the changes to the way of hearing the passage that is followed, each with the evidence for it,
- * then the changes to the other readings that have some likelihood, and the rest once they are asked for.
+ * then what the note answered of what that way of hearing expected, then the changes to the other readings that have some likelihood, and the rest once they are asked for.
  */
 export function HarmonicAnalysisChanges({ model }: { model: Model }) {
   const dispatch = useAppDispatch();
@@ -35,6 +36,7 @@ export function HarmonicAnalysisChanges({ model }: { model: Model }) {
       ) : (
         <ChangeItems groups={list.main} chosenId={model.chosenId} />
       )}
+      <AnswerList answers={list.answers} />
       {others.length > 0 && (
         <>
           <h3 className="analysis-changes-others">In other readings</h3>

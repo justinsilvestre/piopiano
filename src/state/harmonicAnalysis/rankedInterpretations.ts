@@ -16,6 +16,7 @@ import {
   type Span,
 } from "#state/harmonicAnalysis/analysis.ts";
 import { type Belief, liveBeliefsAt } from "#state/harmonicAnalysis/belief.ts";
+import { pathWithDetour } from "#state/harmonicAnalysis/detour.ts";
 import type { Interpretation } from "#state/harmonicAnalysis/interpretation.ts";
 
 /** The members of an interpretation being built, each with the stretch of the passage it holds for. */
@@ -60,7 +61,10 @@ export function rankedInterpretationsAt(
         : [
             {
               interpretation: {
-                memberIds: grown([...others, ...alternative.path]),
+                memberIds: grown([
+                  ...others,
+                  ...pathWithDetour(ranking.best, alternative.detour),
+                ]),
                 root,
               },
               shortfall: alternative.shortfall,

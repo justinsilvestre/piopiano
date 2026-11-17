@@ -1,6 +1,7 @@
 /**
- * The expectations raised by scale degrees that tend to fall. A key leads a listener to expect its sixth degree, a minor sixth above the tonic,
- * to fall to the fifth, and a chord heard in a key expects the key's fourth degree to fall to the third.
+ * The expectations raised by scale degrees that tend to fall. A major key leads a listener to expect a sixth degree lowered by an accidental
+ * to fall to the fifth, and so does a subdominant chord of a minor key of the sixth degree it holds.
+ * A chord heard in a key expects the key's fourth degree above the bass to fall to the third.
  * A cadential six-four expects the first and third degrees above its bass to fall by step as it moves to V.
  * A note struck again in its line passes its expectation on to the repetition, which raises it anew.
  */
@@ -20,7 +21,10 @@ import type {
   ChordHypothesis,
   NumeralHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
+import {
+  bassAt,
+  type Heard,
+} from "#state/harmonicAnalysis/observations/heard.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
 import {
   familyOf,
@@ -28,7 +32,6 @@ import {
 } from "#state/harmonicAnalysis/patterns/chord.ts";
 import { isTonicSixFour } from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
 import type { GeneralRule } from "#state/harmonicAnalysis/patterns/generalRule.ts";
-import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 import { minorSixthFalls } from "#state/harmonicAnalysis/patterns/keyRules.ts";
 import {
   fourthDegreeFalls,
@@ -45,17 +48,25 @@ const SEVENTH = 3;
 const FALL_BY_STEP = [-1, -2];
 
 export const noteTendencyExpectations: Raiser = (heard, hypotheses) => [
-  ...liveOfKind(hypotheses, "Key").flatMap((key) =>
-    notesWithin(heard, key)
-      .filter((note) => isMinorSixthDegree(key.key, note.spelling))
-      .map((note) =>
-        expectationOfNote(heard, key.id, note, sixthFalls(key.key, note)),
-      ),
-  ),
+  ...liveOfKind(hypotheses, "Key")
+    .filter((key) => key.key.mode === "Major")
+    .flatMap((key) =>
+      notesWithin(heard, key)
+        .filter((note) => isMinorSixthDegree(key.key, note.spelling))
+        .map((note) =>
+          expectationOfNote(
+            heard,
+            key.id,
+            note,
+            stepTendency(loweredSixthFallsInMajor, note, [-1]),
+          ),
+        ),
+    ),
   ...liveOfKind(hypotheses, "Numeral").flatMap((numeral) => {
     const chord = hypotheses.get(numeral.chordId);
     return chord?.kind === "Chord"
       ? [
+          ...minorSixthsOf(heard, numeral, chord),
           ...fourthsOf(heard, numeral, chord),
           ...sixFourUpperNotesOf(heard, numeral, chord),
         ]
@@ -89,13 +100,31 @@ export function stepTendency(
   };
 }
 
-function sixthFalls(key: Key, note: ObservedNote): NoteTendency {
-  const rule =
-    key.mode === "Major" ? loweredSixthFallsInMajor : minorSixthFalls;
-  return stepTendency(rule, note, [-1]);
+/** The expectations a subdominant chord of a minor key raises of its members on the key's sixth degree, a minor sixth above the tonic. */
+function minorSixthsOf(
+  heard: Heard,
+  numeral: NumeralHypothesis,
+  chord: ChordHypothesis,
+): readonly Expectation[] {
+  const isSubdominantInMinor =
+    numeral.key.mode === "Minor" && numeral.harmonicFunction === "Subdominant";
+  if (!isSubdominantInMinor) return [];
+  return membersOf(heard, chord)
+    .filter((note) => isMinorSixthDegree(numeral.key, note.spelling))
+    .map((note) =>
+      expectationOfNote(
+        heard,
+        numeral.id,
+        note,
+        stepTendency(minorSixthFalls, note, [-1]),
+      ),
+    );
 }
 
-/** The expectations a chord heard in a key raises of the key's fourth degree struck in its span, unless the note is the chord's seventh. */
+/**
+ * The expectations a chord heard in a key raises of the key's fourth degree struck in its span above the bass, unless the note is the chord's seventh.
+ * The rule is one of melody writing, and a bass on the fourth degree as often rises to the fifth under a dominant.
+ */
 function fourthsOf(
   heard: Heard,
   numeral: NumeralHypothesis,
@@ -108,6 +137,7 @@ function fourthsOf(
       (note) =>
         scaleDegreeOf(key, note.spelling) === 4 &&
         alterationOf(key, note.spelling) === 0 &&
+        bassAt(heard, note.eventIndex)?.id !== note.id &&
         !isSeventhOf(chord, note),
     )
     .map((note) =>
@@ -141,11 +171,9 @@ function sixFourUpperNotesOf(
       [1, 3].includes(scaleDegreeOf(numeral.key, note.spelling)),
     )
     .map((note) =>
-      expectationOfNote(
-        heard,
-        numeral.id,
-        note,
-        stepTendency(sixFourUpperNotesFall, note, FALL_BY_STEP),
-      ),
+      expectationOfNote(heard, numeral.id, note, {
+        ...stepTendency(sixFourUpperNotesFall, note, FALL_BY_STEP),
+        inKey: numeral.key,
+      }),
     );
 }

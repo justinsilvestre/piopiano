@@ -26,6 +26,7 @@ import {
   topAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
+import { isStep } from "#state/harmonicAnalysis/observations/pitch.ts";
 import {
   familyOf,
   memberIndexOf,
@@ -62,7 +63,7 @@ export const tendencyToneExpectations: Raiser = (heard, hypotheses) => [
 
 /**
  * What the rule expects of the note, if the note is the key's leading tone: the tonic a half step above.
- * A line falling by step from the tonic through the leading tone releases it.
+ * A line falling by step from the tonic through the leading tone releases it, and so does any other motion of a leading tone in an inner voice.
  */
 function risingOf(
   heard: Heard,
@@ -75,14 +76,29 @@ function risingOf(
     before: previousInLine(heard, note)?.midi,
     note: note.midi,
   });
+  const isHeldToIt =
+    rule === outerLeadingToneRises || isInOuterVoice(heard, note);
   return (
     tendency && {
       ground: { kind: "Tendency", rule },
       groundId: rule.id,
       steps: [{ letters: 1, semitones: 1 }],
-      verdictOn: unlessRepeated(note, tendency.isMetBy),
+      verdictOn: unlessRepeated(
+        note,
+        isHeldToIt ? tendency.isMetBy : unlessGoneAgainst(tendency.isMetBy),
+      ),
     }
   );
+}
+
+/**
+ * The verdict, except that going against the expectation releases it. A leading tone in an inner voice need not rise
+ * (Burstein & Straus, pp. 157, 164): it may leap down to the fifth of the tonic chord or up to its third (Kostka, Payne & Almén, pp. 83–84, 222).
+ */
+function unlessGoneAgainst(
+  verdictOn: (nextMidi: number) => Verdict,
+): (nextMidi: number) => Verdict {
+  return (next) => (verdictOn(next) === false ? undefined : verdictOn(next));
 }
 
 /** The expectations a dominant chord of a key raises of its leading tones struck in the highest or the lowest voice. */
@@ -131,9 +147,28 @@ function seventhsOf(
           { letters: -1, semitones: -2 },
         ],
         inWords: "down by step",
-        verdictOn: unlessRepeated(note, seventhExpectation(note.midi).isMetBy),
+        verdictOn: unlessRepeated(note, seventhVerdict(chord, note)),
       }),
     );
+}
+
+const FIFTH = 2;
+
+/**
+ * What the next note in the seventh's voice does with its expectation. The seventh of V⁴₃ may rise by step as the chord moves to I⁶,
+ * the one common exception both books give (Kostka, Payne & Almén, pp. 231, 235; Burstein & Straus, pp. 204, 208), which releases it.
+ */
+function seventhVerdict(
+  chord: ChordHypothesis,
+  note: ObservedNote,
+): (nextMidi: number) => Verdict {
+  const mayRise =
+    chord.chord.quality === "DominantSeventh" && chord.bassMember === FIFTH;
+  const { isMetBy } = seventhExpectation(note.midi);
+  return (next) =>
+    mayRise && isStep(note.midi, next) && next > note.midi
+      ? undefined
+      : isMetBy(next);
 }
 
 /** The verdict, except that the same note struck again releases the expectation, since the repetition raises it anew. */

@@ -155,6 +155,7 @@ function Page({ model }: { model: AppState }) {
     case "ScalesSamplesRoute":
       return <ScalesSamplesView model={model.scalesSamples} />;
     case "HarmonicAnalysisRoute":
+    case "PieceAnalysisRoute":
       return <HarmonicAnalysisView model={model.harmonicAnalysis} />;
     case "NotFoundRoute":
       return <NotFound />;

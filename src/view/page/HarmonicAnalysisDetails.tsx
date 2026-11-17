@@ -11,20 +11,38 @@ import {
   layerName,
   likelihoodWord,
 } from "#state/harmonicAnalysis/wording.ts";
-import { analysisOf, type Model } from "#state/page/harmonicAnalysis.ts";
+import {
+  analysisOf,
+  type Inspected,
+  type Model,
+} from "#state/page/harmonicAnalysis.ts";
 import {
   detailsOf,
   type Held,
   likelihoodCurve,
 } from "#state/page/harmonicAnalysisDetails.ts";
+import { expectationsOnRows } from "#state/page/harmonicAnalysisExpectedOnRows.ts";
+import { expertRowsOf } from "#state/page/harmonicAnalysisExpertRows.ts";
+import {
+  expectationLookAt,
+  readingHeldAt,
+  tensionLookAt,
+} from "#state/page/harmonicAnalysisInspected.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { EvidenceList } from "#view/page/HarmonicAnalysisEvidence.tsx";
-import { TermText } from "#view/page/HarmonicAnalysisTerms.tsx";
+import { ExpectationDetails } from "#view/page/HarmonicAnalysisExpectations.tsx";
+import {
+  ItemLine,
+  TensionDetails,
+} from "#view/page/HarmonicAnalysisTensionDetails.tsx";
+import { TermButton, TermText } from "#view/page/HarmonicAnalysisTerms.tsx";
 import { LikelihoodMeter } from "#view/ui/LikelihoodMeter.tsx";
 
 /** The chosen hypothesis: what it claims, what it rests on and competes with, and how likely it has been note by note. */
 export function HarmonicAnalysisDetails({ model }: { model: Model }) {
   const analysis = analysisOf(model);
+  const inspected = inspectedOf(analysis, model);
+  if (inspected !== undefined) return inspected;
   const details = detailsOf(analysis, model.eventIndex, model.chosenId);
   if (details === undefined)
     return (
@@ -36,7 +54,8 @@ export function HarmonicAnalysisDetails({ model }: { model: Model }) {
         </p>
         <p className="analysis-empty">
           Choose a bar under the score, or a change in the list, to see what it
-          claims, what it rests on, and how likely it has been.
+          claims, what it rests on, and how likely it has been. Choose a column
+          of the tension row to see what puts that note away from rest.
         </p>
         <p className="analysis-empty">
           Choose any underlined word to see what it means.
@@ -71,6 +90,82 @@ export function HarmonicAnalysisDetails({ model }: { model: Model }) {
           eventIndex={model.eventIndex}
         />
       )}
+    </section>
+  );
+}
+
+/** The closer look at a note's tension or at one thing expected, where one is chosen and still on the screen. */
+function inspectedOf(analysis: Analysis, model: Model) {
+  const { inspected, eventIndex, chosenId } = model;
+  if (inspected?.kind === "Tension") {
+    const look = tensionLookAt(
+      analysis,
+      eventIndex,
+      chosenId,
+      inspected.eventIndex,
+    );
+    return look && <TensionDetails look={look} />;
+  }
+  if (inspected?.kind === "Expert")
+    return <ExpertLabelDetails analysis={analysis} inspected={inspected} />;
+  if (inspected?.kind !== "Expectation") return undefined;
+  const expectation = expectationLookAt(
+    analysis,
+    eventIndex,
+    chosenId,
+    inspected.expectationId,
+  );
+  const row =
+    expectation === undefined || expectation.shownIn === "NoteMotion"
+      ? undefined
+      : expectationsOnRows(analysis, eventIndex, chosenId).get(
+          expectation.shownIn,
+        );
+  return (
+    expectation && (
+      <ExpectationDetails
+        analysis={analysis}
+        expectation={expectation}
+        undrawn={row?.undrawn ?? []}
+      />
+    )
+  );
+}
+
+/** The closer look at a bar of an expert's row: the expert's label, its key, and where it begins. */
+function ExpertLabelDetails({
+  analysis,
+  inspected,
+}: {
+  analysis: Analysis;
+  inspected: Extract<Inspected, { kind: "Expert" }>;
+}) {
+  const reading = analysis.experts?.find(
+    (each) => each.name === inspected.expert,
+  );
+  const row =
+    reading &&
+    expertRowsOf(reading).find((each) => each.kind === inspected.row);
+  const bar = row?.bars.find((each) => each.start === inspected.start);
+  if (row === undefined || bar === undefined) return null;
+  const { first } = bar;
+  return (
+    <section className="analysis-panel analysis-details">
+      <h2>
+        <TermButton term="ExpertReading" className="analysis-change-layer">
+          {row.name}
+        </TermButton>{" "}
+        {bar.label}
+      </h2>
+      <p className="analysis-claim">
+        {inspected.row === "Chords"
+          ? `${inspected.expert} labels this ${first.numeral} in ${first.key}, from measure ${first.measure}, beat ${first.beat}.`
+          : `${inspected.expert} hears ${first.key} from measure ${first.measure}, beat ${first.beat}.`}
+      </p>
+      <p className="analysis-empty">
+        The expert wrote this knowing the whole passage, so it is shown from the
+        start rather than as the music is heard.
+      </p>
     </section>
   );
 }
@@ -116,6 +211,11 @@ function HeldDetails({
         analysis={analysis}
         hypothesisId={held.belief.hypothesis.id}
         eventIndex={eventIndex}
+      />
+      <RestAndOpen
+        analysis={analysis}
+        eventIndex={eventIndex}
+        readingId={held.belief.hypothesis.id}
       />
       <Related title="Rests on" beliefs={held.restsOn} />
       <Related title="Competes with" beliefs={held.rivals} />
@@ -163,6 +263,66 @@ function LikelihoodChart({
       <line className="analysis-chart-base" x1="0" y1="1" x2={width} y2="1" />
       <path className="analysis-chart-line" d={path} />
     </svg>
+  );
+}
+
+/** What the reading holds at rest, how far from it the reading stands at its latest note, and what it still expects. */
+function RestAndOpen({
+  analysis,
+  eventIndex,
+  readingId,
+}: {
+  analysis: Analysis;
+  eventIndex: number;
+  readingId: string;
+}) {
+  const dispatch = useAppDispatch();
+  const held = readingHeldAt(analysis, eventIndex, readingId);
+  if (held === undefined) return null;
+  const hasRest = held.rest !== undefined || held.distance.length > 0;
+  return (
+    <>
+      {hasRest && (
+        <div className="analysis-related">
+          <h3>At rest</h3>
+          {held.rest !== undefined && (
+            <p className="analysis-rest">
+              <TermText text={held.rest} />
+            </p>
+          )}
+          {held.distance.length > 0 && (
+            <ul className="analysis-evidence">
+              {held.distance.map((item) => (
+                <ItemLine key={item.text} item={item} />
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {held.open.length > 0 && (
+        <div className="analysis-related">
+          <h3>Left open</h3>
+          <ul>
+            {held.open.map((expectation) => (
+              <li key={expectation.id}>
+                <button
+                  type="button"
+                  className="analysis-related-button"
+                  onClick={() =>
+                    dispatch(
+                      actions.harmonicAnalysisExpectationChosen(expectation.id),
+                    )
+                  }
+                >
+                  <span className="analysis-change-layer">Expected</span>{" "}
+                  <strong>{expectation.label}</strong>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
   );
 }
 

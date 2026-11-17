@@ -4,6 +4,7 @@
  * Tension and expectation are always worked out under a way of hearing, never for the passage as such.
  */
 import type { Ranking, Segment } from "#state/harmonicAnalysis/analysis.ts";
+import { pathWithDetour } from "#state/harmonicAnalysis/detour.ts";
 import { dependenceOf } from "#state/harmonicAnalysis/engine/dependence.ts";
 import {
   type EmbellishmentHypothesis,
@@ -49,7 +50,11 @@ export function wayOfHearingThrough(
   for (const kind of RANKED_KINDS) {
     if (likeliest[kind]?.some((each) => each.id === id)) return likeliest;
     const rival = rankings[kind]?.alternatives.find((each) => each.id === id);
-    if (rival !== undefined) return { ...likeliest, [kind]: rival.path };
+    if (rival !== undefined)
+      return {
+        ...likeliest,
+        [kind]: pathWithDetour(likeliest[kind] ?? [], rival.detour),
+      };
   }
   return undefined;
 }
@@ -91,9 +96,8 @@ export function takesAt(
 }
 
 /**
- * Whether the way of hearing takes the hypothesis anywhere. A hypothesis that is not ranked is taken while it is live and the way of hearing takes
- * what it rests on: all of it, or any of it for a hypothesis that needs only one of its grounds.
- * An embellishing tone is taken where the chord taken at its note is one it decorates, whichever ending that chord is read with.
+ * Whether the way of hearing takes the hypothesis anywhere.
+ * A hypothesis that is not ranked is taken while it is live and the way of hearing takes what it rests on.
  */
 export function takes(
   way: WayOfHearing,
@@ -107,6 +111,19 @@ export function takes(
   if (!isLive(hypothesis)) return false;
   if (hypothesis.kind === "Numeral")
     return takesAt(way, hypotheses, id, hypothesis.start);
+  return takesGroundsOf(way, hypotheses, hypothesis);
+}
+
+/**
+ * Whether the way of hearing takes what a hypothesis that is not ranked rests on, whether or not the hypothesis is still live:
+ * all of it, or any of it for a hypothesis that needs only one of its grounds.
+ * An embellishing tone needs the chord taken at its note to be one it decorates, whichever ending that chord is read with.
+ */
+export function takesGroundsOf(
+  way: WayOfHearing,
+  hypotheses: Hypotheses,
+  hypothesis: Hypothesis,
+): boolean {
   if (hypothesis.kind === "Embellishment")
     return decoratesChordTaken(way, hypotheses, hypothesis);
   const grounds = hypothesis.restsOn.filter((each) => hypotheses.has(each));

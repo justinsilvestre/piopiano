@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { keyForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
+import {
+  chordForTest,
+  keyForTest,
+} from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import {
   BuilderLog,
   Revision,
@@ -59,6 +62,22 @@ describe("Revision", () => {
     revision.ofKind("Key");
     revision.set(first.id, weaker);
     expect(revision.ofKind("Key")).toEqual([weaker]);
+  });
+
+  describe("listing the live hypotheses of a kind", () => {
+    it("drops a hypothesis of the kind once it is set as no longer live", () => {
+      const revision = revisionOf(first);
+      revision.liveOfKind("Key");
+      revision.set(first.id, { ...first, status: "Unlikely" });
+      expect(revision.liveOfKind("Key")).toEqual([]);
+    });
+
+    it("keeps the list it gave when a hypothesis of another kind changes", () => {
+      const revision = revisionOf(first);
+      const live = revision.liveOfKind("Key");
+      revision.set("chord", chordForTest("chord", [0, undefined]));
+      expect(revision.liveOfKind("Key")).toBe(live);
+    });
   });
 
   it("starts from a revision before it without changing that one", () => {

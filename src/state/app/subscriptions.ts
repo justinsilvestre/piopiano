@@ -17,7 +17,8 @@ export function subscriptions(model: AppState): readonly Subscription[] {
     ...Home.subscriptions(model.home),
     ...Library.subscriptions(model.library),
     ...Collection.subscriptions(model.collection),
-    ...(model.route.kind === "HarmonicAnalysisRoute"
+    ...(model.route.kind === "HarmonicAnalysisRoute" ||
+    model.route.kind === "PieceAnalysisRoute"
       ? HarmonicAnalysis.subscriptions
       : []),
     ...(model.instrumentBadge.open ? badgeSubscriptions : []),

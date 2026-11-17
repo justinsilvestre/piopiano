@@ -4,6 +4,9 @@
  * outlasting the notes around it (Kostka, Payne & Almén, pp. 115, 134). In a keyboard texture whose bass strikes a note and rests,
  * the right hand's notes above the rest do not become the bass, so a bass note is kept while its line rests, for a time the analysis assumes.
  * The same holds for the melody resting above an accompaniment, whose notes do not become the melody.
+ * A bass note that has stopped sounding gives way to the next note its own hand strikes on a beat at least as strong as its own,
+ * whichever line that note continues: the bass is the lowest part of the texture, and in a broken figure its lowest note (pp. 115, 134),
+ * and the chord a cadence arrives at usually falls on the stronger beat (p. 149).
  */
 import { assumptions } from "#state/harmonicAnalysis/engine/assumptions.ts";
 import type {
@@ -16,7 +19,7 @@ export type Side = "Bass" | "Top";
 
 /**
  * For each event, the id of the note in the given outer voice there, if any. Each event's note depends only on the notes heard by then.
- * A note stays in the voice while its line rests, until a note beyond it on that side sounds.
+ * A note stays in the voice while its line rests, until a note beyond it on that side sounds or, in the bass, its own hand takes over.
  */
 export function outerVoiceByEvent(
   events: readonly ObservedEvent[],
@@ -28,10 +31,10 @@ export function outerVoiceByEvent(
   let latest: ObservedNote | undefined;
   for (const event of events) {
     const sounding = event.soundingIds.flatMap((id) => notes[id] ?? []);
-    const held =
-      latest !== undefined && isHeldInTheEar(latest, event, notes, nextInLine)
-        ? [latest]
-        : [];
+    const isHeld = (note: ObservedNote) =>
+      isHeldInTheEar(note, event, notes, nextInLine) &&
+      !(side === "Bass" && isTakenOverByItsHand(note, event, events, notes));
+    const held = latest !== undefined && isHeld(latest) ? [latest] : [];
     latest = outermostOf([...sounding, ...held], side);
     found.push(latest?.id);
   }
@@ -53,6 +56,20 @@ function isHeldInTheEar(
       note.onset +
         event.measureLength *
           assumptions.measuresAnOuterVoiceIsHeardThroughRests
+  );
+}
+
+/** Whether the hand that played the note strikes a note at the event, on a beat at least as strong as the note's own. */
+function isTakenOverByItsHand(
+  note: ObservedNote,
+  event: ObservedEvent,
+  events: readonly ObservedEvent[],
+  notes: readonly ObservedNote[],
+): boolean {
+  const isAsStrong =
+    event.metricWeight >= (events[note.eventIndex]?.metricWeight ?? 0);
+  return (
+    isAsStrong && event.struckIds.some((id) => notes[id]?.hand === note.hand)
   );
 }
 

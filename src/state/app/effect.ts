@@ -1,4 +1,5 @@
 import type { AppAction } from "#state/app/appAction.ts";
+import type { AnalysisPassageEffect } from "#state/effects/analysisPassageEffects.ts";
 import type { AssistantEffect } from "#state/effects/assistantEffects.ts";
 import type { BuiltInEffect } from "#state/effects/builtInEffects.ts";
 import type { FileEffect } from "#state/effects/fileEffects.ts";
@@ -13,6 +14,7 @@ import type { StorageEffect } from "#state/effects/storageEffects.ts";
  */
 export type Effect =
   | AppEffect
+  | AnalysisPassageEffect
   | AssistantEffect
   | BuiltInEffect
   | FileEffect

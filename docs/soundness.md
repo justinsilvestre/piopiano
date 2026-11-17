@@ -303,6 +303,39 @@ Speeds, in notes per second:
 | 7       | 5.3                                                          | 3.7                                                   | 4.0                             | 3.1                        | —                          |
 | 8       | 5.9                                                          | 4.4                                                   | 4.0                             | 3.5                        | 3.6                        |
 
+## Harmonic analysis
+
+The analysis listens to a piece note by note and offers one or more readings of each passage, a reading being one way of hearing it: which key it is in and which chord is sounding. It says which readings seem more likely, and it changes its mind as the music goes on.
+
+**Harmonic analysis has no answer key.** Trained musicians often hear the same passage differently, and a listener's understanding of a passage changes as more of the piece is heard. The analysis is built to work the same way. So success is not matching one expert's labels, because an expert's analysis is one trained musician's reading. Success is that a trained musician would find the analysis's readings reasonable, that it offers them at the point where a listener could hear them, and that it neither hides a reasonable reading nor buries it among far-fetched ones.
+
+The checks below are evidence to be weighed together, with a person's judgement. No figure is a score to push up, and the checks will change as we learn what they show and what they miss. How far two experts agree with each other is the most we can expect the analysis's preferred reading to agree with either of them. Nobody has published that figure for this kind of music, so we measure it ourselves. In November 2026, two experts named the same chord for 84 to 96 percent of the music, depending on the kind of piece, and agreed on the key less often than that in Beethoven and Chopin.
+
+**What a good analysis does**
+
+When the analysis parts ways with two experts who agree about a passage, it matters how. Most serious is when it offered their reading while the passage was being played and later dropped it, so that after hearing the whole piece it no longer offers a reading that two trained musicians share: it has become sure of something they do not hear. Less serious is when it never offers their reading at all. Mildest is when it offers their reading but prefers another, because the user can still see it. A change that turns either of the first two into the third is an improvement, even if the analysis's preferred reading agrees with experts no more often than before.
+
+- [x] It never uses notes that have not been played yet. **(technical)**
+- [ ] Where experts agree about a passage, the analysis usually comes to prefer their reading once it has heard enough of the piece. Where it prefers another, we look at the passage, because its reading may still be a reasonable one.
+- [ ] Where experts hear a passage differently, the analysis goes on offering each of their readings after it has heard the whole piece. It may prefer any of them. Even two experts who both know the whole piece name different chords for about a tenth of a Mozart movement, so the analysis should be unsure in the same places they are.
+- [ ] It offers the reading experts give a passage as soon as the notes that support that reading have been heard. An expert writes knowing the whole piece, so an expert's reading sometimes rests on music that comes later: a change of key, for example, is marked from a chord that only the following measures show to belong to the new key. So we do not ask for the expert's reading the moment the passage sounds. We ask how soon the analysis comes to offer it: once the supporting notes have been heard, some beats after that, or never.
+- [ ] It rarely ends up preferring a reading that it did not offer when the passage was first played. Some late changes of mind are real, as when a later cadence shows that a chord already belonged to a new key, so this should be rare rather than never. It can be checked on any piece, with or without an expert's analysis.
+- [ ] It offers more readings where experts differ than where they agree, and changes its mind about which it prefers only a few times. Offering a single reading where trained musicians differ is too few, and offering many where they agree is too many: every possible reading would satisfy the items above but tell the listener nothing. This is checked by comparing the two kinds of place with each other, with no target number.
+- [ ] Where experts name a chord, the analysis offers one too, instead of leaving a blank for the learner. How much of the music it leaves blank is reported on its own, apart from whether its readings match the experts'.
+- [ ] Each idea the analysis names, such as a cadential six-four (the chord that leans on the dominant just before a cadence), a chord borrowed from the minor mode, or a change of key, is offered at the places where experts mark that idea in the test pieces, above all where two experts mark it. For each idea we first say whether the analysis knows it at all, since it cannot offer what it has no name for. Most ideas are rare, so these places are counted and looked at one by one, not turned into percentages.
+- [ ] Each idea the analysis names is also recognized in a textbook's own example of that idea, wherever the example's notes come from a source we can trust.
+
+**How we check it**
+
+- [x] When the analysis is compared with an expert, all the readings it offers count, not only the one it prefers: whether the expert's reading is among them, and how likely the analysis thinks it is. Reports give what the analysis offers first, and what it prefers after. **(technical)**
+- [ ] A reading counts as offered when the analysis screen shows it to the user. A reading the analysis holds without showing it, or shows only as one it has set aside, is counted as that and not as offered.
+- [x] A piece is analysed from beginning to end before any part of it is compared, because later music changes how earlier music is heard. **(technical)**
+- [ ] The test pieces are the kinds piano learners actually practice: mostly short pieces with a tune and an accompaniment, such as themes, sonatinas, sonata movements, and character pieces. Bach preludes and other pieces in running figuration or counterpoint are one kind among them, not most of them. Results are reported separately for each kind.
+- [x] Wherever possible, the test pieces are ones that two or more experts analysed independently, and how far those experts agree with each other is measured in the same way as the analysis. Every figure for the analysis is shown beside theirs. We set no target percentages: each figure is read beside the experts' agreement on the same kind of piece.
+- [x] Two labels that mean the same notes in the same key count as the same, even when they follow different conventions. For example, some books write a cadential six-four as a I chord and others as a V chord.
+- [ ] The notes of each test example come from a source we can trust: a score that already exists in digital form, or a transcription of the printed page that was checked independently before use.
+- [ ] A change to how the analysis works is judged on all of these together, and by looking at what it changed in actual passages. It is not kept because one number went up, and a gain with one expert that comes from dropping another expert's reading is not a gain. **(technical)**
+
 ## Engineering
 
 - [x] All TypeScript type-checks with no errors. **(technical)**

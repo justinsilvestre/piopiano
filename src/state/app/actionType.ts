@@ -1,5 +1,6 @@
 import { appActionTypes } from "#state/app/appActionTypes.ts";
 import type { Merged } from "#state/app/merged.ts";
+import { analysisPassageActionTypes } from "#state/effects/analysisPassageActionTypes.ts";
 import { assistantActionTypes } from "#state/effects/assistantActionTypes.ts";
 import { builtInActionTypes } from "#state/effects/builtInActionTypes.ts";
 import { fileActionTypes } from "#state/effects/fileActionTypes.ts";
@@ -29,6 +30,7 @@ import { instrumentBadgeActionTypes } from "#state/ui/instrumentBadgeActionTypes
 /** Each feature's part of `ActionType`, for the test that checks no name or value is declared twice. */
 export const featureActionTypes = [
   appActionTypes,
+  analysisPassageActionTypes,
   assistantActionTypes,
   builtInActionTypes,
   fileActionTypes,

@@ -1,5 +1,12 @@
 import clsx from "clsx";
-import { type CSSProperties, memo, useEffect, useMemo, useRef } from "react";
+import {
+  type CSSProperties,
+  Fragment,
+  memo,
+  useEffect,
+  useMemo,
+  useRef,
+} from "react";
 import { z } from "zod";
 import { parse } from "#core/schema.ts";
 import { actions } from "#state/app/appAction.ts";
@@ -19,10 +26,14 @@ import {
   USUAL_ZOOM,
 } from "#state/page/harmonicAnalysis.ts";
 import { changeCounts } from "#state/page/harmonicAnalysisChanges.ts";
+import { expectedRow } from "#state/page/harmonicAnalysisExpected.ts";
 import {
-  type ExpectedChord,
-  expectedShown,
-} from "#state/page/harmonicAnalysisExpected.ts";
+  expectationsOnRows,
+  type RowExpectations,
+} from "#state/page/harmonicAnalysisExpectedOnRows.ts";
+import { expertRowsOf } from "#state/page/harmonicAnalysisExpertRows.ts";
+import { unworkedLeft } from "#state/page/harmonicAnalysisProgress.ts";
+import { scoreStepOf } from "#state/page/harmonicAnalysisScoreSteps.ts";
 import {
   type Bar,
   blocksOf,
@@ -41,7 +52,17 @@ import {
 import type { ScoreInfo } from "#state/page/piece.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { ScoreSheet } from "#view/app/ScoreSheet.tsx";
+import { ExpectedRow } from "#view/page/HarmonicAnalysisExpectedRow.tsx";
+import { ExpertRowView } from "#view/page/HarmonicAnalysisExpertRows.tsx";
+import { RowExpectationsView } from "#view/page/HarmonicAnalysisRowExpectations.tsx";
+import { TensionRow } from "#view/page/HarmonicAnalysisTensionRow.tsx";
 import { TermButton } from "#view/page/HarmonicAnalysisTerms.tsx";
+import {
+  GAP,
+  LANE_PADDING,
+  LEAD_IN,
+  ROW_HEIGHT,
+} from "#view/page/harmonicAnalysisLayout.ts";
 
 /** The color of the note heads of each voice. */
 const VOICE_FILLS: Readonly<Record<Voice, string>> = {
@@ -50,12 +71,6 @@ const VOICE_FILLS: Readonly<Record<Voice, string>> = {
   Bass: "var(--analysis-voice-bass)",
 };
 
-/** How far a bar starts to the left of the note it begins on, and the gap it leaves before the next bar, in pixels. */
-const LEAD_IN = 9;
-const GAP = 3;
-/** The height of each row of bars, and the room left above and below a lane's rows, in pixels. */
-const ROW_HEIGHT = 19;
-const LANE_PADDING = 2;
 /**
  * How much of the blank margin above and below the score is cut away, in pixels for each percent of zoom.
  * The score is drawn with a margin of half a pixel per percent of zoom on each side, beyond the highest and lowest note.
@@ -80,17 +95,32 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
   const noteFills = useMemo(
     () =>
       noteVoicesShown(model).map(({ eventIndex, midi, voice }) => ({
-        index: eventIndex,
+        index: scoreStepOf(analysis, eventIndex),
         midi,
         fill: VOICE_FILLS[voice],
       })),
-    [source, eventIndex, chosenId],
+    [analysis, source, eventIndex, chosenId],
   );
-  // biome-ignore lint/correctness/useExhaustiveDependencies: what is expected depends only on these parts of the model.
   const expected = useMemo(
-    () => expectedShown(model),
-    [source, eventIndex, chosenId],
+    () => expectedRow(analysis, eventIndex, chosenId, model.rowsKept.expected),
+    [analysis, eventIndex, chosenId, model.rowsKept.expected],
   );
+  const onRows = useMemo(
+    () => expectationsOnRows(analysis, eventIndex, chosenId),
+    [analysis, eventIndex, chosenId],
+  );
+  const expertRows = (analysis.experts ?? []).flatMap(expertRowsOf);
+  /** The experts' chords rows go beneath the app's chords, and their key rows beneath its keys. */
+  const expertRowsAfter = (layer: string) =>
+    expertRows.filter(
+      (row) =>
+        (layer === "Harmony" && row.kind === "Chords") ||
+        (layer === "Key" && row.kind === "Key"),
+    );
+  const inspectedId =
+    model.inspected?.kind === "Expectation"
+      ? model.inspected.expectationId
+      : undefined;
   const box = useRefittedPassage(model.passageZoom !== undefined);
   return (
     <section
@@ -112,12 +142,16 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
             properties={{
               xml: analysis.musicXml,
               noteFills,
-              ghosts: expected.ghosts,
+              ghosts: expected.ghosts.map((ghost) => ({
+                ...ghost,
+                index: scoreStepOf(analysis, ghost.index),
+                atIndex: scoreStepOf(analysis, ghost.atIndex),
+              })),
             }}
             attributes={{
               "single-line": "",
               zoom: String(zoom),
-              "cursor-index": String(eventIndex),
+              "cursor-index": String(scoreStepOf(analysis, eventIndex)),
             }}
             events={{
               "score-loaded": (event) => {
@@ -158,24 +192,47 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
               }}
             />
           )}
+          {placement && <UnworkedVeil model={model} placement={placement} />}
         </div>
         {placement && (
           <>
+            <TensionRow model={model} placement={placement} />
             <EventRow
               analysis={analysis}
               placement={placement}
               eventIndex={eventIndex}
-              counts={changeCounts(analysis, chosenId)}
+              counts={changeCounts(analysis, chosenId, eventIndex)}
             />
-            {lanes(analysis, eventIndex, chosenId).map((lane) => (
-              <LaneRow
-                key={lane.layer}
+            {analysis.snapshots !== undefined && (
+              <ExpectedRow
                 analysis={analysis}
-                lane={lane}
+                row={expected}
                 placement={placement}
-                expectedChords={lane.layer === "Harmony" ? expected.chords : []}
+                inspected={model.inspected}
               />
-            ))}
+            )}
+            {lanes(analysis, eventIndex, chosenId, model.rowsKept.lanes).map(
+              (lane) => (
+                <Fragment key={lane.layer}>
+                  <LaneRow
+                    analysis={analysis}
+                    lane={lane}
+                    placement={placement}
+                    expectations={onRows.get(lane.layer)}
+                    inspectedId={inspectedId}
+                  />
+                  {expertRowsAfter(lane.layer).map((row) => (
+                    <ExpertRowView
+                      key={row.name}
+                      analysis={analysis}
+                      placement={placement}
+                      row={row}
+                      inspected={model.inspected}
+                    />
+                  ))}
+                </Fragment>
+              ),
+            )}
           </>
         )}
       </div>
@@ -214,7 +271,7 @@ const measureSchema = z.object({ measureNumber: z.number() });
 /** A note that changed at least this many readings in the way of hearing followed has a larger dot. */
 const BUSY_FROM = 5;
 
-/** One dot for each note, larger where the note changed more in the way of hearing followed, and small where it changed nothing. Choosing a dot moves to its note. */
+/** One dot for each note, larger where a note heard so far changed more in the way of hearing followed, and small where it changed nothing. Choosing a dot moves to its note. */
 function EventRow({
   analysis,
   placement,
@@ -224,7 +281,7 @@ function EventRow({
   analysis: Analysis;
   placement: Placement;
   eventIndex: number;
-  counts: readonly number[];
+  counts: readonly (number | undefined)[];
 }) {
   const dispatch = useAppDispatch();
   return (
@@ -242,8 +299,8 @@ function EventRow({
             counts[index] === 0 && "quiet",
             (counts[index] ?? 0) >= BUSY_FROM && "busy",
           )}
-          style={{ left: placement.lefts[index] }}
-          aria-label={`${Position.label(analysis, event.onset)}: ${changeCount(counts[index] ?? 0)}`}
+          style={{ left: placement.lefts[scoreStepOf(analysis, index)] }}
+          aria-label={eventLabel(analysis, event.onset, counts[index])}
           aria-current={index === eventIndex ? "step" : undefined}
           onClick={() => dispatch(actions.harmonicAnalysisEventChosen(index))}
         />
@@ -252,21 +309,30 @@ function EventRow({
   );
 }
 
-function changeCount(count: number): string {
-  if (count === 0) return "no changes";
-  return count === 1 ? "1 change" : `${count} changes`;
+/** The place of a note, with how much it changed where that has been worked out. */
+function eventLabel(
+  analysis: Analysis,
+  onset: number,
+  count: number | undefined,
+): string {
+  const place = Position.label(analysis, onset);
+  if (count === undefined) return place;
+  if (count === 0) return `${place}: no changes`;
+  return count === 1 ? `${place}: 1 change` : `${place}: ${count} changes`;
 }
 
 function LaneRow({
   analysis,
   lane,
   placement,
-  expectedChords,
+  expectations,
+  inspectedId,
 }: {
   analysis: Analysis;
   lane: Lane;
   placement: Placement;
-  expectedChords: readonly ExpectedChord[];
+  expectations: RowExpectations | undefined;
+  inspectedId: string | undefined;
 }) {
   return (
     <div
@@ -310,45 +376,15 @@ function LaneRow({
           ))}
         </div>
       ))}
-      {expectedChords.map((chord, row) => (
-        <ExpectedChordBar
-          key={chord.label}
+      {expectations && (
+        <RowExpectationsView
           analysis={analysis}
           placement={placement}
-          chord={chord}
-          row={row}
+          row={expectations}
+          chosenId={inspectedId}
         />
-      ))}
+      )}
     </div>
-  );
-}
-
-/** A dashed bar just past the cursor naming a chord that the music heard so far leads a listener to expect. */
-function ExpectedChordBar({
-  analysis,
-  placement,
-  chord,
-  row,
-}: {
-  analysis: Analysis;
-  placement: Placement;
-  chord: ExpectedChord;
-  row: number;
-}) {
-  const left = leftOf(analysis, placement, chord.start) - LEAD_IN;
-  const right = leftOf(analysis, placement, chord.end) - LEAD_IN - GAP;
-  return (
-    <span
-      className="analysis-expected-chord"
-      style={{
-        left,
-        width: Math.max(right - left, 28),
-        top: row * ROW_HEIGHT + LANE_PADDING,
-      }}
-      title={`${chord.label} is expected next.`}
-    >
-      → {chord.label}
-    </span>
   );
 }
 
@@ -432,3 +468,22 @@ const BarButton = memo(function BarButton({
     </button>
   );
 });
+
+/** Covers the music that the analysis has not been worked out for yet. */
+function UnworkedVeil({
+  model,
+  placement,
+}: {
+  model: Model;
+  placement: Placement;
+}) {
+  const left = unworkedLeft(model, placement);
+  if (left === undefined) return null;
+  return (
+    <div
+      className="analysis-unworked"
+      style={{ left: left - LEAD_IN }}
+      title="Not worked out yet"
+    />
+  );
+}

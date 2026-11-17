@@ -1,14 +1,19 @@
 /**
- * Chords that only repeat part of a chord heard in full. Notes that all belong to a chord still open, with all its members heard, open no other chord.
+ * Chords that only repeat part of a chord heard in full. Notes that all belong to a chord still open, with all its members heard, open no other chord,
+ * unless a new bass note is struck with them on the beat: harmony changes most often on the beat, the bass a chord stands on is judged by its metric placement
+ * (Kostka, Payne & Almén, pp. 134, 149), and a cadential six-four goes on to a root-position dominant over the same bass (Burstein & Straus, pp. 224–25).
  * A chord heard with a member missing is closed once a chord heard in full begins where it does, lasts as long, and holds each of its notes.
  * Schultz et al. (2018) drop such a dyad where a chord beside it contains it.
  */
 import type { ChordHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
+  bassAt,
   type Heard,
   noteOf,
 } from "#state/harmonicAnalysis/observations/heard.ts";
+import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
+import type { ObservedEvent } from "#state/harmonicAnalysis/observations/observations.ts";
 import {
   chordId,
   pitchClassesOf,
@@ -57,7 +62,10 @@ export function isAbsorbedBy(
   );
 }
 
-/** Whether the first chord would be heard only from notes of the second, a chord still open with all its members heard. */
+/**
+ * Whether the first chord would be heard only from notes of the second, a chord still open with all its members heard,
+ * and does not begin with a new bass note struck on the beat.
+ */
 export function repeatsPartOf(
   heard: Heard,
   chord: ChordHypothesis,
@@ -66,8 +74,32 @@ export function repeatsPartOf(
   return (
     open.status === "Open" &&
     open.start <= chord.start &&
+    !isNewBassOnBeat(heard, chord.start, open.start) &&
     holdsNotesOf(heard, chord, open)
   );
+}
+
+/** Whether a bass note struck at the event, on a beat, differs in pitch class from the bass where the open chord began. */
+function isNewBassOnBeat(
+  heard: Heard,
+  eventIndex: number,
+  openStart: number,
+): boolean {
+  const bass = bassAt(heard, eventIndex);
+  const event = heard.events[eventIndex];
+  return (
+    bass !== undefined &&
+    event !== undefined &&
+    bass.eventIndex === eventIndex &&
+    isOnBeat(event) &&
+    bass.pitchClass !== bassAt(heard, openStart)?.pitchClass
+  );
+}
+
+function isOnBeat(event: ObservedEvent): boolean {
+  const beats =
+    (event.onset - event.measureStart) / beatLengthOf(event.timeSignature);
+  return Math.abs(beats - Math.round(beats)) < 1e-6;
 }
 
 function holdsNotesOf(

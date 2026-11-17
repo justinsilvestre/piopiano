@@ -14,6 +14,7 @@ import {
 } from "#state/harmonicAnalysis/engine/expectationRaising.ts";
 import { phraseExpectations } from "#state/harmonicAnalysis/engine/expectationsOfPhrases.ts";
 import type { KeyHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { changesGoneOnFrom } from "#state/harmonicAnalysis/engine/keyGoingOn.ts";
 import {
   newKeyConfirmedByCadence,
   returnToMainKey,
@@ -51,6 +52,7 @@ function confirmationExpectation(
 /**
  * For each key the passage may have begun in other than this one, taking that key for granted, the expectation of a return to it:
  * met by a later key in it, beginning after this one began. Nothing goes against it, since the return may come at any later point.
+ * The key heard going on from a change of key away from it is the reading in which the music never left it, so it is no return.
  */
 function returnExpectations(
   hypotheses: Hypotheses,
@@ -68,7 +70,9 @@ function returnExpectations(
         keys
           .filter(
             (each) =>
-              keyId(each.key) === keyId(home.key) && each.start > key.start,
+              keyId(each.key) === keyId(home.key) &&
+              each.start > key.start &&
+              changesGoneOnFrom(hypotheses, each).length === 0,
           )
           .map((each) => answerBy("Met", each, each.start)),
       ),

@@ -16,6 +16,7 @@ import {
   weaker,
 } from "#state/harmonicAnalysis/authoring.ts";
 import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina.ts";
+import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import {
   type ChangeGroup,
   changeCounts,
@@ -108,7 +109,7 @@ describe("changeList", () => {
     });
 
     it("counts, for each note, the readings changed in that way of hearing", () => {
-      expect(changeCounts(analysisOf(opening), "away")).toEqual([2]);
+      expect(changeCounts(analysisOf(opening), "away", 0)).toEqual([2]);
     });
   });
 
@@ -278,12 +279,72 @@ describe("changeList", () => {
         main: [],
         others: [],
         othersListedAtFirst: 0,
+        answers: [],
         followsAlternative: false,
       });
     });
 
     it("counts no change at a note that changes nothing in the most likely way of hearing", () => {
-      expect(changeCounts(clementiSonatina, undefined)[2]).toBe(0);
+      expect(changeCounts(clementiSonatina, undefined, 2)[2]).toBe(0);
     });
+  });
+});
+
+describe("changeCounts", () => {
+  /** A copy of the analysis, whose changes nothing has worked out yet. */
+  const fresh = () => ({ ...clementiSonatina });
+
+  it("leaves out the notes after the cursor, which have not been heard", () => {
+    expect(changeCounts(fresh(), undefined, 2)[3]).toBeUndefined();
+  });
+
+  it("leaves out a note heard before whose changes have not been worked out yet, since working them all out can take long", () => {
+    expect(changeCounts(fresh(), undefined, 2)[1]).toBeUndefined();
+  });
+
+  it("counts a note heard before once its changes have been worked out", () => {
+    const analysis = fresh();
+    changeList(analysis, 1);
+    expect(changeCounts(analysis, undefined, 2)[1]).toBeDefined();
+  });
+});
+
+/** Event 26 is the downbeat of measure 5, where the dominant of measure 4 goes on to C; event 49 the D of measure 8, where a C rose instead of falling. */
+describe("changeList's answers to expectations on Clementi's Sonatina", () => {
+  const engine = engineClementiSonatina();
+  const answerLabelled = (eventIndex: number, label: string) =>
+    changeList(engine, eventIndex).answers.find(
+      (answer) => answer.label === label,
+    );
+
+  it("lists the dominant going on to its tonic as met", () => {
+    expect(answerLabelled(26, "G to C")?.outcome).toBe("Met");
+  });
+
+  it("lists the fourth degree's weaker pull to B, which the C did not follow, under the passing tone's", () => {
+    const passing = changeList(engine, 49).answers.find(
+      (answer) => answer.from === 48,
+    );
+    expect(
+      passing?.reasons.find((reason) => reason.label === "C to B")?.outcome,
+    ).toBe("GoneAgainst");
+  });
+
+  it("lists nothing else for the C of measure 8", () => {
+    expect(
+      changeList(engine, 49).answers.filter((answer) => answer.from === 48),
+    ).toHaveLength(1);
+  });
+
+  it("lists only what the note answered", () => {
+    expect(
+      changeList(engine, 26).answers.every(
+        (answer) => answer.answeredAt === 26,
+      ),
+    ).toBe(true);
+  });
+
+  it("lists no answers for an analysis written by hand", () => {
+    expect(changeList(clementiSonatina, 5).answers).toEqual([]);
   });
 });

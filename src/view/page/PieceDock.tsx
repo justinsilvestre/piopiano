@@ -3,6 +3,7 @@ import { actions } from "#state/app/appAction.ts";
 import type { Mode, Model } from "#state/page/piece.ts";
 import * as Piece from "#state/page/piece.ts";
 import { isLoaded, isOneHanded } from "#state/page/pieceDock.ts";
+import * as Route from "#state/route.ts";
 import type { Hands } from "#state/score/hand.ts";
 import * as Aria from "#state/ui/aria.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
@@ -256,7 +257,7 @@ function TempoControl({ model }: { model: Model }) {
   );
 }
 
-/** Settings changed now and then: the on-screen keyboard and the zoom, with a way to the sound settings. */
+/** Settings changed now and then: the on-screen keyboard and the zoom, with a way to the sound settings, and, for a piece from the library, the way to its harmonic analysis. */
 function MoreMenu({ model }: { model: Model }) {
   const dispatch = useAppDispatch();
   return (
@@ -270,6 +271,18 @@ function MoreMenu({ model }: { model: Model }) {
       </button>
       {model.openMenu === "MoreMenu" ? (
         <div className="popover popover-up popover-end more-menu">
+          {model.origin === "FromLibrary" ? (
+            <a
+              className="menu-row"
+              href={Route.toPath({
+                kind: "PieceAnalysisRoute",
+                value: model.piece.id,
+              })}
+            >
+              <span className="menu-row-label">Harmonic analysis</span>
+              <span className="menu-row-note">›</span>
+            </a>
+          ) : null}
           <button
             className="menu-row"
             // biome-ignore lint/a11y/useAriaPropsForRole: Aria.checked supplies aria-checked

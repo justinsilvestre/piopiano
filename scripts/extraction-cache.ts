@@ -2,6 +2,8 @@
  * Keeps the steps and measures extracted from each score, so that a score is read again only when it,
  * or the code that reads it, changes.
  */
+
+import { isExtraction } from "./extracted-score.ts";
 import {
   type ExtractionBundle,
   startExtractionThreads,
@@ -26,16 +28,34 @@ export function openExtractionCache(
   bundle: ExtractionBundle,
 ): ExtractionCache {
   let threads: ThreadPool<string> | undefined;
-  const extracted = async (name: string, file: string, scoreHash: string) => {
-    const stamp = extractionStamp(scoreHash, bundle.codeHash);
-    const kept = readStamped(folder, name, stamp);
-    if (kept !== undefined) return kept;
-    threads ??= startExtractionThreads(bundle);
-    const text = await threads.ask({ file });
-    writeStamped(folder, name, stamp, text);
-    return text;
-  };
+  const extracted = (name: string, file: string, scoreHash: string) =>
+    keptOrExtracted(
+      folder,
+      name,
+      extractionStamp(scoreHash, bundle.codeHash),
+      () => {
+        threads ??= startExtractionThreads(bundle);
+        return threads.ask({ file });
+      },
+    );
   return { extracted, stop: async () => threads?.stop() };
+}
+
+/**
+ * The extraction kept under the name, where it was made with the stamp and is in the shape the app reads today;
+ * otherwise the score extracted again, which is then kept in its place.
+ */
+export async function keptOrExtracted(
+  folder: string,
+  name: string,
+  stamp: string,
+  extract: () => Promise<string>,
+): Promise<string> {
+  const kept = readStamped(folder, name, stamp);
+  if (kept !== undefined && isExtraction(kept)) return kept;
+  const text = await extract();
+  writeStamped(folder, name, stamp, text);
+  return text;
 }
 
 /** What a score's extraction is made from: the score, and the code that reads it. */

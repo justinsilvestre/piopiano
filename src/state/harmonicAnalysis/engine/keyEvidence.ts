@@ -15,6 +15,7 @@ import {
   isLive,
   type KeyHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { isAwaitingProof } from "#state/harmonicAnalysis/engine/keyGoingOn.ts";
 import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import {
@@ -50,6 +51,8 @@ export type KeyEvidence = Readonly<{
   opensOffTonic: (key: KeyHypothesis) => boolean;
   /** Whether the hypothesis with the given id is of the same key, so that passing from it to this one is no change of key. */
   continues: (previousId: string, key: KeyHypothesis) => boolean;
+  /** Whether the key is the old key heard going on after a confirmed change of key, while what follows has yet to show the change lasts (see `keyGoingOn.ts`). */
+  isAwaitingProof: (key: KeyHypothesis) => boolean;
 }>;
 
 /**
@@ -162,6 +165,7 @@ export function keyEvidenceOf(
       const previous = hypotheses.get(previousId);
       return previous?.kind === "Key" && keyId(previous.key) === keyId(key.key);
     },
+    isAwaitingProof: (key) => isAwaitingProof(hypotheses, phrasesBefore, key),
   };
 }
 
@@ -173,4 +177,5 @@ export const noKeyEvidence: KeyEvidence = {
   beginsWithinPhraseOfAnotherKey: () => false,
   opensOffTonic: () => false,
   continues: () => false,
+  isAwaitingProof: () => false,
 };

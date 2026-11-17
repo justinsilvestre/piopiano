@@ -1,0 +1,49 @@
+// @vitest-environment jsdom
+import { configureStore } from "@reduxjs/toolkit";
+import { render } from "@testing-library/react";
+import { Provider } from "react-redux";
+import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
+import { init } from "#state/page/harmonicAnalysis.ts";
+import { TensionRow } from "#view/page/HarmonicAnalysisTensionRow.tsx";
+
+const analysis = engineClementiSonatina();
+const placement = {
+  lefts: analysis.events.map((_, index) => index * 30),
+  width: analysis.events.length * 30,
+};
+
+function renderedAt(eventIndex: number) {
+  const store = configureStore({ reducer: (state = null) => state });
+  return render(
+    <Provider store={store}>
+      <TensionRow
+        model={{ ...init, source: "Engine", eventIndex }}
+        placement={placement}
+      />
+    </Provider>,
+  ).container;
+}
+
+describe("Page.TensionRow", () => {
+  it("draws a column for each note up to the cursor", () => {
+    expect(
+      renderedAt(10).querySelectorAll(".analysis-tension-column"),
+    ).toHaveLength(11);
+  });
+
+  it("says each column's bands in words", () => {
+    expect(
+      renderedAt(18)
+        .querySelectorAll(".analysis-tension-column")[18]
+        ?.getAttribute("aria-label"),
+    ).toBe(
+      "Tension at measure 4, beat 1: key from home 0, chord from tonic 5, how the notes sit in the chord 1",
+    );
+  });
+
+  it("names the three bands in its legend", () => {
+    expect(
+      renderedAt(0).querySelector(".analysis-tension-legend")?.textContent,
+    ).toBe("Key from homeChord from tonicHow the notes sit in the chord");
+  });
+});

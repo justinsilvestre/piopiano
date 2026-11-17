@@ -93,6 +93,7 @@ export function openedChords(
     ...[...boundaries]
       .filter((boundary) => boundary < heard.eventIndex)
       .flatMap((boundary) => openedAtBoundary(heard, context, boundary)),
+    ...seventhsAdded(heard, context),
   ];
   for (const judged of opened)
     if (!hypotheses.has(judged.hypothesis.id))
@@ -190,6 +191,52 @@ function boundariesPlaced(
         : [],
     ),
   );
+}
+
+/**
+ * The dominant seventh chords heard where a major triad's seventh is struck without its root while the root is still heard as the bass,
+ * each from where the triad began. The seventh of V⁷ is often reached by a passing, neighbouring or other figure (Kostka, Payne & Almén, p. 236),
+ * and the notes an accompaniment figure plays above its bass fill in the chord (p. 115).
+ * Where the root is struck again with the seventh, the seventh chord opens there by the other rules.
+ */
+function seventhsAdded(heard: Heard, context: Context): readonly Judgement[] {
+  return context.chords
+    .filter((triad) => isTakingSeventh(heard, context, triad))
+    .flatMap((triad) => withSeventhAdded(heard, context, triad));
+}
+
+/** Whether the major triad lasts from before the latest event to it, and the latest event strikes its seventh without its root, over its root in the bass. */
+function isTakingSeventh(
+  heard: Heard,
+  context: Context,
+  triad: ChordHypothesis,
+): boolean {
+  const latest = heard.eventIndex;
+  const [root = -1] = pitchClassesOf(triad.chord);
+  const struck = struckAt(heard, latest).map((note) => note.pitchClass);
+  return (
+    triad.chord.quality === "Major" &&
+    triad.start < latest &&
+    (triad.status === "Open" ||
+      (triad.status === "Ended" && triad.end === latest)) &&
+    struck.includes((root + 10) % 12) &&
+    !struck.includes(root) &&
+    context.basses(latest).some(({ note }) => note?.pitchClass === root)
+  );
+}
+
+function withSeventhAdded(
+  heard: Heard,
+  context: Context,
+  triad: ChordHypothesis,
+): readonly Judgement[] {
+  const chord: Chord = { root: triad.chord.root, quality: "DominantSeventh" };
+  const notes = membersAmong(
+    chord,
+    heard.notes.filter((note) => note.eventIndex >= triad.start),
+  );
+  const candidate = { chord, notes, isThirdless: lacksThird(chord, notes) };
+  return heldFrom(heard, candidate, triad.start, context.basses);
 }
 
 /**

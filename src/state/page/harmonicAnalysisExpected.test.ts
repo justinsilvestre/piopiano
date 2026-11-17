@@ -1,48 +1,126 @@
 import { describe, expect, it } from "vitest";
+import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
-import { interpretationsAt } from "#state/harmonicAnalysis/interpretation.ts";
-import { expectedAt } from "#state/page/harmonicAnalysisExpected.ts";
+import { expectedRow } from "#state/page/harmonicAnalysisExpected.ts";
+import { allRowsOf } from "#state/page/harmonicAnalysisRowsForTest.ts";
 
 const analysis = engineClementiSonatina();
 
-/** What the most likely way of hearing the passage expects at the event. */
-const expected = (eventIndex: number) =>
-  expectedAt(
+const row = (eventIndex: number) =>
+  expectedRow(
     analysis,
     eventIndex,
-    interpretationsAt(analysis, eventIndex)[0]?.memberIds ?? new Set(),
+    undefined,
+    allRowsOf(analysis, undefined).expected,
   );
 
-/** Event 20 is the B on the third beat of measure 4, over the G-major chord; event 26 the downbeat of measure 5; event 35 the F♯ of measure 6. */
-describe("expectedAt on Clementi's Sonatina", () => {
-  describe("over the G-major chord of measure 4", () => {
-    it("expects the C-major chord it leads to as the dominant", () => {
-      expect(expected(20).chords.map((chord) => chord.label)).toEqual(["C"]);
+const barLabelled = (eventIndex: number, label: string, from: number) =>
+  row(eventIndex).bars.find(
+    (bar) => bar.expectation.label === label && bar.expectation.from === from,
+  );
+
+const onsetOf = (eventIndex: number) => analysis.events[eventIndex]?.onset;
+
+/**
+ * Event 14 is the B of measure 2, a neighbor tone that returns to C at event 15; event 20 the B on the third beat of measure 4, which falls to A at event 21;
+ * event 35 the F♯ half-diminished chord of measure 6; event 48 the C of measure 8, a passing tone that goes on up to D.
+ */
+describe("expectedRow on Clementi's Sonatina", () => {
+  describe("at the B of measure 4", () => {
+    it("shows the leading tone's pull to C as a bar still open", () => {
+      expect(barLabelled(20, "B to C", 20)?.expectation.outcome).toBe("Open");
     });
 
-    it("draws the expected chord over the beat after the cursor", () => {
-      expect(expected(20).chords[0]?.start).toBe(analysis.events[21]?.onset);
+    it("runs a bar still open past the cursor", () => {
+      expect(barLabelled(20, "B to C", 20)?.end).toBeGreaterThan(
+        onsetOf(21) ?? 0,
+      );
+    });
+
+    it("draws the open bar solid up to what has been heard", () => {
+      expect(barLabelled(20, "B to C", 20)?.heardEnd).toBe(onsetOf(21));
+    });
+
+    it("shows the leading tone's pull to C once, though several readings expect it", () => {
+      expect(
+        row(20).bars.filter((bar) => bar.expectation.from === 20),
+      ).toHaveLength(1);
     });
 
     it("expects the leading tone B to rise a letter name, drawn at the next note", () => {
-      expect(expected(20).ghosts).toEqual([
-        { index: 20, midi: 71, letterSteps: 1, atIndex: 21 },
-      ]);
+      expect(row(20).ghosts).toContainEqual({
+        index: 20,
+        midi: 71,
+        letterSteps: 1,
+        accidental: undefined,
+        atIndex: 21,
+      });
     });
   });
 
-  it("expects nothing more of the G-major chord once the chord after it is heard", () => {
-    expect(expected(26).chords).toEqual([]);
+  it("ends a bar at the note that answered it", () => {
+    expect(barLabelled(15, "B to C", 14)?.end).toBe(onsetOf(15));
   });
 
-  it("expects the seventh of the F♯ half-diminished chord to fall a letter name", () => {
-    expect(expected(35).ghosts.map((ghost) => ghost.letterSteps)).toEqual([-1]);
+  it("marks a bar met once the note it expected is heard", () => {
+    expect(barLabelled(15, "B to C", 14)?.expectation.outcome).toBe("Met");
   });
 
-  it("expects nothing at the last note, since nothing comes after it", () => {
-    expect(expected(analysis.events.length - 1)).toEqual({
-      ghosts: [],
-      chords: [],
+  it("leaves the dominant's expected chord to the chords row", () => {
+    expect(row(20).bars.some((bar) => bar.expectation.label === "G to C")).toBe(
+      false,
+    );
+  });
+
+  describe("at the C of measure 8, a passing tone in a rising line", () => {
+    const fromC = () =>
+      row(analysis.events.length - 1).bars.filter(
+        (bar) => bar.expectation.from === 48,
+      );
+
+    it("shows one bar", () => {
+      expect(fromC()).toHaveLength(1);
     });
+
+    it("shows the passing tone's expectation, which the D met", () => {
+      expect(fromC()[0]?.expectation.outcome).toBe("Met");
+    });
+
+    it("keeps the fourth degree's weaker pull to B among its reasons", () => {
+      expect(
+        fromC()[0]?.expectation.reasons.map((each) => each.label),
+      ).toContain("C to B");
+    });
+  });
+
+  it("draws the seventh's step down in the key the music is heard in, though its chord has no key", () => {
+    expect(row(35).ghosts.map((ghost) => ghost.letterSteps)).toContain(-1);
+  });
+
+  it("names a passing tone's step by the key the music is heard in", () => {
+    expect(
+      row(analysis.events.length - 1).bars.find(
+        (bar) => bar.expectation.from === 51,
+      )?.expectation.label,
+    ).toBe("F♯ to G");
+  });
+
+  it("expects nothing past the last note, since nothing comes after it", () => {
+    expect(row(analysis.events.length - 1).ghosts).toEqual([]);
+  });
+
+  it("keeps the same number of rows from note to note", () => {
+    expect(row(10).rowCount).toBe(row(40).rowCount);
+  });
+
+  it("shows nothing for an analysis written by hand", () => {
+    expect(
+      expectedRow(
+        clementiSonatina,
+        5,
+        undefined,
+        clementiSonatina.events.length - 1,
+      ).bars,
+    ).toEqual([]);
   });
 });

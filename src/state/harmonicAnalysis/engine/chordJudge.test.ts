@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
+import { struckAt } from "#state/harmonicAnalysis/engine/chordJudge.ts";
 import {
   hypothesisAt,
   snapshotsOf,
 } from "#state/harmonicAnalysis/engine/engineForTest.ts";
-import { melody } from "#state/harmonicAnalysis/observations/passageForTest.ts";
+import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
+import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
+import {
+  melody,
+  stepsOf,
+} from "#state/harmonicAnalysis/observations/passageForTest.ts";
 
 /** The C-major chord heard from the start, after the whole melody. */
 const cChordAfter = (...names: readonly string[]) =>
@@ -38,5 +44,19 @@ describe("judgeEvent", () => {
 
   it("raises its fit as more of its members are heard", () => {
     expect(cChordAfter("C5", "E5", "G5")?.fit).toBe(1);
+  });
+});
+
+describe("struckAt", () => {
+  const passage = observe(stepsOf(melody("C5", "E5", "G5")));
+
+  it("gives the notes struck at an event heard", () => {
+    expect(struckAt(heardUpTo(passage, 1), 1).map((note) => note.id)).toEqual([
+      1,
+    ]);
+  });
+
+  it("gives nothing for an event not yet heard", () => {
+    expect(struckAt(heardUpTo(passage, 1), 2)).toEqual([]);
   });
 });

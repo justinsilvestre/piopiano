@@ -195,6 +195,27 @@ describe("Route", () => {
     it("reads the harmonic analysis", () => {
       expect(routeOf("/analysis")).toEqual({ kind: "HarmonicAnalysisRoute" });
     });
+
+    it("reads a prepared passage of the harmonic analysis, with the place to open it at", () => {
+      expect(routeOf("/analysis?passage=WoO_64&measure=2&beat=1.5")).toEqual({
+        kind: "HarmonicAnalysisRoute",
+        passage: { name: "WoO_64", measure: 2, beat: 1.5 },
+      });
+    });
+
+    it("reads the harmonic analysis of a piece", () => {
+      expect(routeOf("/piece/abc/analysis")).toEqual({
+        kind: "PieceAnalysisRoute",
+        value: "abc",
+      });
+    });
+
+    it("reads a prepared passage without a place", () => {
+      expect(routeOf("/analysis?passage=WoO_64")).toEqual({
+        kind: "HarmonicAnalysisRoute",
+        passage: { name: "WoO_64", measure: undefined, beat: undefined },
+      });
+    });
   });
 
   describe("when building a path", () => {
@@ -242,9 +263,24 @@ describe("Route", () => {
       });
     });
 
+    it("leads back to a prepared passage of the harmonic analysis", () => {
+      const route = {
+        kind: "HarmonicAnalysisRoute",
+        passage: { name: "WoO_64", measure: 2, beat: 1 },
+      } as const;
+      expect(roundTrip(route)).toEqual(route);
+    });
+
     it("leads back to the harmonic analysis", () => {
       expect(roundTrip({ kind: "HarmonicAnalysisRoute" })).toEqual({
         kind: "HarmonicAnalysisRoute",
+      });
+    });
+
+    it("leads back to the harmonic analysis of a piece", () => {
+      expect(roundTrip({ kind: "PieceAnalysisRoute", value: "abc" })).toEqual({
+        kind: "PieceAnalysisRoute",
+        value: "abc",
       });
     });
 

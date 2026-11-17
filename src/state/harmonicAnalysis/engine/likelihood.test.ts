@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
+import type { Detour } from "#state/harmonicAnalysis/detour.ts";
 import {
   bassForTest,
   chordForTest,
@@ -14,6 +15,8 @@ import {
   likelihoodsAmong,
 } from "#state/harmonicAnalysis/engine/likelihood.ts";
 import { majorKey } from "#state/harmonicAnalysis/patterns/key.ts";
+
+const noDetour: Detour = { keptBefore: 0, own: [], rejoinsAt: 0 };
 
 /** A hypothesis of a layer that is not ranked, which needs everything it rests on. */
 const needingAll = (
@@ -38,15 +41,15 @@ const needingAll = (
 const keys: Ranking = {
   best: [{ id: "key-best", from: 0, to: 1 }],
   alternatives: [
-    { id: "key-behind", shortfall: 3, path: [] },
-    { id: "key-far-behind", shortfall: 9, path: [] },
+    { id: "key-behind", shortfall: 3, detour: noDetour },
+    { id: "key-far-behind", shortfall: 9, detour: noDetour },
   ],
   margin: 6,
 };
 
 const basses: Ranking = {
   best: [{ id: "bass-best", from: 0, to: 1 }],
-  alternatives: [{ id: "bass-behind", shortfall: 1, path: [] }],
+  alternatives: [{ id: "bass-behind", shortfall: 1, detour: noDetour }],
   margin: 2,
 };
 

@@ -193,6 +193,22 @@ score-sheet[single-line] .score-sheet-canvas {
   transition: left 0.2s ease;
 }
 
+/* The music the analysis has not been worked out for yet, while it is still being worked out. */
+.analysis-unworked {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--color-bg) 92%, transparent) 0 8px,
+    color-mix(in srgb, var(--color-border) 70%, transparent) 8px 10px
+  );
+  border-left: 2px solid var(--color-border);
+  pointer-events: none;
+  transition: left 0.3s ease;
+}
+
 .analysis-lane {
   position: relative;
   min-height: 23px;
@@ -288,7 +304,7 @@ score-sheet[single-line] .score-sheet-canvas {
   display: flex;
   align-items: center;
   box-sizing: border-box;
-  height: 17px;
+  height: 16px;
   padding: 0 6px;
   border: 1px solid
     color-mix(
@@ -305,7 +321,7 @@ score-sheet[single-line] .score-sheet-canvas {
   color: var(--color-text);
   font: inherit;
   font-size: 0.76rem;
-  line-height: 15px;
+  line-height: 14px;
   white-space: nowrap;
   /* Clipping, unlike hiding, lets the label stay in view while a long bar is scrolled. */
   overflow: clip;
@@ -323,6 +339,13 @@ score-sheet[single-line] .score-sheet-canvas {
   --analysis-voice-melody: #534ab7;
   --analysis-voice-inner: #d85a30;
   --analysis-voice-bass: #0f6e56;
+}
+
+/* The three bands of the tension row, from the bottom: the key, the chord, and the notes. */
+.analysis-timeline {
+  --analysis-tension-key: #4a63b5;
+  --analysis-tension-chord: #d9822b;
+  --analysis-tension-notes: #e3c35a;
 }
 
 .analysis-bar.voice-melody {
@@ -355,22 +378,6 @@ score-sheet[single-line] .score-sheet-canvas {
 /* A reading that is still going on has nothing to its right yet, so its label may take the room it needs. */
 .analysis-bar.ongoing {
   min-width: max-content;
-}
-
-/* A chord expected next, past the cursor: outlined only, since nothing has been heard of it. */
-.analysis-expected-chord {
-  position: absolute;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  box-sizing: border-box;
-  height: 17px;
-  padding: 0 6px;
-  border: 1.5px dashed var(--color-accent);
-  border-radius: 5px;
-  color: var(--color-accent);
-  font-size: 0.76rem;
-  white-space: nowrap;
 }
 
 /* A note's role is a letter or two under a single note, so it is shown whole even where the note is narrower. */
@@ -1033,7 +1040,8 @@ button.analysis-lane-name:hover {
 
 /* The list of what a note changes: the other readings, set off from the changes to the way of hearing the passage that is followed */
 
-.analysis-panel .analysis-changes-others {
+.analysis-panel .analysis-changes-others,
+.analysis-panel .analysis-answers {
   margin-top: 16px;
   padding-top: 12px;
   border-top: 1px solid var(--color-border);
@@ -1109,4 +1117,288 @@ button.analysis-lane-name:hover {
   position: static;
   flex: none;
   overflow: visible;
+}
+
+/* The tension row: one column for each note heard, its bands stacked from the bottom. */
+
+.analysis-tension-key {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  display: inline-flex;
+  align-items: baseline;
+  background: color-mix(in srgb, var(--color-surface) 85%, transparent);
+  border-radius: 0 0 6px 0;
+}
+
+.analysis-tension-legend {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 0 8px 0 0;
+  list-style: none;
+  font-size: 0.64rem;
+  line-height: 1.15;
+  color: var(--color-muted);
+}
+
+.analysis-tension-legend li::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 4px;
+  border-radius: 2px;
+  background: var(--band-color);
+}
+
+.band-key {
+  --band-color: var(--analysis-tension-key);
+}
+
+.band-chord {
+  --band-color: var(--analysis-tension-chord);
+}
+
+.band-notes {
+  --band-color: var(--analysis-tension-notes);
+}
+
+.analysis-tension-column {
+  position: absolute;
+  bottom: 3px;
+  display: flex;
+  flex-direction: column-reverse;
+  padding: 0;
+  border: none;
+  border-radius: 2px 2px 0 0;
+  background: transparent;
+  cursor: pointer;
+  transition:
+    left 0.2s ease,
+    width 0.2s ease;
+}
+
+.analysis-tension-column:hover,
+.analysis-tension-column:focus-visible {
+  background: var(--color-primary-soft);
+  outline: none;
+}
+
+.analysis-tension-column.chosen {
+  outline: 2px solid var(--color-text);
+  outline-offset: 1px;
+}
+
+.analysis-tension-band {
+  flex: none;
+  width: 100%;
+  background: var(--band-color);
+  transition: height 0.2s ease;
+}
+
+/* The most likely way of hearing, outlined behind a rival reading's columns. */
+.analysis-tension-behind {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  border: 1.5px dashed var(--color-muted);
+  border-bottom: none;
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* The expected row: each bar ends solid where the music met it, struck through where it went another way, and dashed while it waits. */
+
+.analysis-expected {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 16px;
+  padding: 0 3px;
+  border: 1px solid var(--color-accent);
+  border-right-width: 3px;
+  border-radius: 5px 2px 2px 5px;
+  background: color-mix(in srgb, var(--color-accent) 18%, var(--color-surface));
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.72rem;
+  letter-spacing: -0.01em;
+  line-height: 14px;
+  white-space: nowrap;
+  overflow: visible;
+  cursor: pointer;
+  transition:
+    left 0.2s ease,
+    width 0.2s ease,
+    top 0.2s ease;
+}
+
+/* A bar one note long is too narrow for its label, which runs on past it as far as its row is free. */
+.analysis-expected-label {
+  flex: none;
+  max-width: calc(var(--room) - 4px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.analysis-expected.outcome-open {
+  border-style: dashed;
+  border-right-width: 1px;
+  border-radius: 5px;
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--color-accent) 18%, var(--color-surface))
+      var(--heard),
+    transparent var(--heard)
+  );
+}
+
+.analysis-expected.outcome-goneagainst {
+  border-color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 10%, var(--color-surface));
+}
+
+.analysis-expected.outcome-goneagainst .analysis-expected-label {
+  text-decoration: line-through;
+  text-decoration-color: var(--color-danger);
+}
+
+.analysis-expected.outcome-released {
+  border-color: var(--color-border-strong);
+  border-right-style: dotted;
+  background: var(--color-surface);
+  color: var(--color-muted);
+}
+
+.analysis-expected:hover {
+  filter: brightness(1.08);
+}
+
+.analysis-expected.chosen {
+  outline: 2px solid var(--color-text);
+  outline-offset: 1px;
+  font-weight: 600;
+}
+
+/* The reading a reason or a part of a note's tension comes from, which opens the closer look at that reading. */
+.analysis-reading-link {
+  display: inline;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.analysis-strength {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.analysis-rest {
+  margin: 0 0 6px;
+}
+
+/* A weaker expectation of the same note, settled by the same answer: a lesser line under the answer. */
+.analysis-weaker {
+  color: var(--color-muted);
+  font-size: 0.82rem;
+}
+
+/* What a chord, a phrase, or a key leads the ear to expect, on its own row: dashed just past the cursor while it waits. */
+.analysis-expected-next {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 16px;
+  padding: 0 6px;
+  border: 1.5px dashed var(--color-accent);
+  border-radius: 5px;
+  background: var(--color-surface);
+  color: var(--color-accent);
+  font: inherit;
+  font-size: 0.74rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.analysis-expected-next.chosen,
+.analysis-answer-mark.chosen {
+  outline: 2px solid var(--color-text);
+  outline-offset: 1px;
+}
+
+/* Where something a chord, a phrase, or a key led the ear to expect was answered: plain where met, struck through where the music went another way. */
+.analysis-answer-mark {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  border: 1.5px solid var(--color-accent);
+  border-radius: 50%;
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.analysis-answer-mark.outcome-goneagainst {
+  border-color: var(--color-danger);
+  background: linear-gradient(
+    to top right,
+    transparent calc(50% - 1px),
+    var(--color-danger) calc(50% - 1px),
+    var(--color-danger) calc(50% + 1px),
+    transparent calc(50% + 1px)
+  );
+}
+
+.analysis-answer-mark.outcome-released {
+  border-style: dotted;
+  border-color: var(--color-border-strong);
+}
+
+/* What the page says while a passage prepared in development is read and analysed. */
+.analysis-progress {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  margin: 2px 0 0;
+  color: var(--color-muted);
+}
+
+.analysis-progress-working {
+  color: var(--color-text);
+}
+
+.analysis-waiting {
+  margin: 24px 0;
+  color: var(--color-muted);
+}
+
+/* An expert's reading of a prepared passage, shown whole beside the app's readings. */
+.analysis-lane-expert {
+  background: color-mix(in srgb, var(--color-accent) 5%, transparent);
+}
+
+.analysis-expert-bar {
+  --likelihood: 0.5;
+  --color-primary: var(--color-accent);
+}
+
+.analysis-expert-bar.chosen {
+  outline: 2px solid var(--color-text);
+  outline-offset: 1px;
 }

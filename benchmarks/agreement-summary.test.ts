@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import { summedAgreedFigures } from "./agreed-readings";
+import {
+  isCounted,
+  type PieceResult,
+  summaryMarkdown,
+} from "./agreement-summary";
+import { summed } from "./agreement-totals";
+import { summedMusicBlanks } from "./moment-readings";
+import { summedMomentFigures } from "./moments-by-agreement";
+import { summedTimings } from "./offer-timing";
+import { summedRetentions } from "./reading-retention";
+
+const figures = (expert: string, fit: number) => ({
+  expert,
+  labels: 1,
+  totals: summed([]),
+  retentions: summedRetentions([]),
+  alignment: { fit, shifted: 0.1 },
+});
+
+const piece = (name: string, fit = 0.4): PieceResult => ({
+  name,
+  kind: "Sonatas",
+  events: 10,
+  lastMeasure: undefined,
+  experts: [figures("A", fit), figures("B", 0.4)],
+  between: undefined,
+  differences: undefined,
+  agreed: summedAgreedFigures([]),
+  followed: summedAgreedFigures([]),
+  timings: { key: summedTimings([]), chord: summedTimings([]) },
+  moments: summedMomentFigures([]),
+  blanks: summedMusicBlanks([]),
+  divergences: [],
+  ideas: [],
+});
+
+describe("isCounted", () => {
+  it("counts a piece whose analyses line up with the score", () => {
+    expect(isCounted(piece("one"))).toBe(true);
+  });
+
+  it("leaves out a piece with an analysis that does not", () => {
+    expect(isCounted(piece("one", 0.1))).toBe(false);
+  });
+});
+
+describe("summaryMarkdown", () => {
+  it("gives each expert of a kind a row", () => {
+    expect(summaryMarkdown("Title", [piece("one")], [])).toContain(
+      "| Sonatas · B |",
+    );
+  });
+
+  it("asks whether the experts' reading is offered before giving the preferred reading", () => {
+    const summary = summaryMarkdown("Title", [piece("one")], []);
+    expect(
+      summary.indexOf("among those the engine offers") <
+        summary.indexOf("The preferred reading, one of those offered"),
+    ).toBe(true);
+  });
+
+  it("lists a piece left out of the totals with why", () => {
+    expect(
+      summaryMarkdown("Title", [], [{ name: "two", reason: "no score" }]),
+    ).toContain("- two: no score");
+  });
+
+  it("lists a piece whose analysis does not line up", () => {
+    expect(summaryMarkdown("Title", [piece("one", 0.1)], [])).toContain(
+      "- one: an analysis does not clearly line up",
+    );
+  });
+});

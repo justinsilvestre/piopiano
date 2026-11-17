@@ -5,6 +5,10 @@
  * or a note heard in the chord lies outside the scales of the keys being heard, since such notes are what tell a listener of a move to any other key (p. 299).
  * A key opening after the start may become a change of key, once a cadence confirms it. A key can open again from a later chord once notes outside its scale have been heard,
  * so that where a change of key begins stays open to revision. Notes of its scale keep its fit, and notes outside it lower it without closing it.
+ * A key the best path of keys has left can open again from a later chord, so that the music can be heard returning to it:
+ * a passage is read in the home key where the music goes on and cadences there (Kostka, Payne & Almén, p. 256),
+ * a listener does not lose the tonic so quickly (p. 288), and every key of a piece is heard against the main key it comes back to
+ * (Burstein & Straus, p. 271).
  */
 
 import { struckAt } from "#state/harmonicAnalysis/engine/chordJudge.ts";
@@ -15,6 +19,7 @@ import type {
   Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { covers } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { isReturnHeard } from "#state/harmonicAnalysis/engine/keyGoingOn.ts";
 import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
@@ -37,10 +42,12 @@ export function openedKeys(
   heard: Heard,
   chords: readonly ChordHypothesis[],
   hypotheses: ReadonlyMap<string, Hypothesis>,
-  before: ReadonlyMap<string, Hypothesis> = hypotheses,
+  keeps: (open: KeyHypothesis) => boolean = keepsKeyOpen(
+    heard,
+    hypotheses,
+    () => false,
+  ),
 ): readonly KeyHypothesis[] {
-  // A key already heard from no later says all that the same key from here would, where it was likely before these notes,
-  // or where every note since is in its scale and it only waits to be weighed again.
   const openKeys = ofKinds(hypotheses, ["Key"]).flatMap((each) =>
     each.kind === "Key" &&
     each.end === undefined &&
@@ -53,9 +60,7 @@ export function openedKeys(
       (each) =>
         keyId(each.key) === keyId(key) &&
         each.start <= start &&
-        (each.start === start ||
-          before.get(each.id)?.status === "Open" ||
-          fitOf(heard, each.key, each.start) === 1),
+        (each.start === start || keeps(each)),
     );
   const found = new Map<string, KeyHypothesis>();
   const signature = heard.events[0]?.keySignature;
@@ -89,6 +94,24 @@ export function openedKeys(
     }
   }
   return [...found.values()];
+}
+
+/**
+ * Whether an open hypothesis of a key keeps the same key from opening again from a later chord.
+ * A key already heard from no later says all that the same key from here would, where it was likely before these notes,
+ * or where every note since is in its scale and it only waits to be weighed again; but not once the best path of keys has left it,
+ * nor where it is heard going on from a change of key and a note since has shown a return to it (see `keyGoingOn.ts`).
+ */
+export function keepsKeyOpen(
+  heard: Heard,
+  before: ReadonlyMap<string, Hypothesis>,
+  isLeft: (id: string) => boolean,
+): (open: KeyHypothesis) => boolean {
+  return (open) =>
+    !isLeft(open.id) &&
+    !isReturnHeard(heard, before, open) &&
+    (before.get(open.id)?.status === "Open" ||
+      fitOf(heard, open.key, open.start) === 1);
 }
 
 /** Whether every note of the chord heard so far belongs to the key's scale. */

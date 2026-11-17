@@ -55,6 +55,35 @@ describe("observe, for the bass", () => {
     expect(bassMidiAt(lower, 3)).toBe(45);
   });
 
+  describe("when the bass's hand strikes a note joined to another line", () => {
+    /** A D3 and B3 struck on the third beat, then a G3 on the downbeat that continues the B3's line, the nearer in pitch. */
+    const leapToTonic = (at: number): readonly TestEvent[] => [
+      {
+        at: 0.5,
+        notes: [
+          { name: "F#4", length: 0.25 },
+          { name: "B3", length: 0.25, hand: "LeftHand" },
+          { name: "D3", length: 0.25, hand: "LeftHand" },
+        ],
+      },
+      {
+        at,
+        notes: [
+          { name: "G4", length: 0.25 },
+          { name: "G3", length: 0.25, hand: "LeftHand" },
+        ],
+      },
+    ];
+
+    it("gives way to it on a beat as strong as its own", () => {
+      expect(bassMidiAt(leapToTonic(1), 1)).toBe(55);
+    });
+
+    it("keeps the bass note through it on a weaker beat", () => {
+      expect(bassMidiAt(leapToTonic(0.75), 1)).toBe(50);
+    });
+  });
+
   it("lets a resting bass go a measure after it was struck", () => {
     const later: readonly TestEvent[] = [
       ...restingBass,

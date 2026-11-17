@@ -9,6 +9,8 @@ import {
   totalOf,
 } from "#state/harmonicAnalysis/engine/checksOfExpectations.ts";
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
+import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
+import { chordsOf } from "#state/harmonicAnalysis/engine/expectationsForTest.ts";
 import { expectationsHeard } from "#state/harmonicAnalysis/engine/expectationsHeard.ts";
 import { likeliestWayOfHearing } from "#state/harmonicAnalysis/engine/wayOfHearing.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
@@ -69,10 +71,26 @@ describe("totalAtStrength", () => {
 });
 
 describe("goneAgainstStrongly", () => {
+  /** C major, G⁷ with its seventh on top, and C major with the melody rising from that seventh. */
+  const seventhRising = snapshotsOf(
+    chordsOf([
+      ["E5", "G4", "C3"],
+      ["F5", "B4", "G2"],
+      ["G5", "C5", "C3"],
+    ]),
+  ).at(-1);
+
   it("lists the expectations gone against whose rule is worded as almost always", () => {
-    expect(goneAgainstStrongly(held).map((each) => each.label)).toEqual([
-      "E down by step",
-    ]);
+    const heldThere =
+      seventhRising &&
+      expectationsHeard(
+        seventhRising.expectations,
+        seventhRising.hypotheses,
+        likeliestWayOfHearing(seventhRising.rankings),
+      );
+    expect(
+      goneAgainstStrongly(heldThere ?? []).map((each) => each.label),
+    ).toContain("F down by step");
   });
 });
 

@@ -19,7 +19,7 @@ import {
   type KeyEvidence,
   noKeyEvidence,
 } from "#state/harmonicAnalysis/engine/keyEvidence.ts";
-import type { Stage } from "#state/harmonicAnalysis/engine/pathShortfall.ts";
+import type { Stage } from "#state/harmonicAnalysis/engine/pathStage.ts";
 import {
   phraseConditions,
   typicalityCost,

@@ -40,6 +40,14 @@ export const dominantFunction: Pattern = {
       text: "Kostka counts vii° in any position, and its seventh chords, as dominant function too, since they share the leading tone and the fourth degree with V⁷, and moving between them and V is not a change of function.",
       citation: kostka(102),
     },
+    {
+      text: "Burstein counts a cadential six-four as dominant too: it embellishes the V that follows it, a dominant harmony and not a tonic one.",
+      citation: burstein(224),
+    },
+    {
+      text: "Kostka says the cadential I⁶₄ does not stand for a tonic triad; the six-four and the V it leads to together have a dominant function.",
+      citation: kostka(135),
+    },
   ],
   presupposes: ["diatonic-chord"],
 };
@@ -70,6 +78,7 @@ export const functionPatterns: readonly Pattern[] = [
  * The function of a chord with the numeral in its key, if the catalog yet gives it one. Following Kostka's variant, vii° counts as dominant in any position.
  * A seventh chord takes the function of its triad, except on the tonic; a borrowed chord that of the diatonic chord on its degree.
  * The Neapolitan is subdominant, and V with its fifth raised is dominant, following Kostka's augmented dominant.
+ * A tonic six-four has no function of its own here: only one heard as cadential is dominant, which depends on the chords around it.
  */
 export function functionOf(
   numeral: Numeral,

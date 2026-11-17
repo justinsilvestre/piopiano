@@ -30,6 +30,30 @@ export const harmonicAnalysisActions = {
       type: ActionType.HARMONIC_ANALYSIS_HYPOTHESIS_CHOSEN,
       hypothesisId,
     }) as const,
+  /** Choosing the note whose tension is already shown lets go of it. */
+  harmonicAnalysisTensionChosen: (eventIndex: number) =>
+    ({
+      type: ActionType.HARMONIC_ANALYSIS_TENSION_CHOSEN,
+      eventIndex,
+    }) as const,
+  /** Choosing the expectation that is already shown lets go of it. */
+  harmonicAnalysisExpectationChosen: (expectationId: string) =>
+    ({
+      type: ActionType.HARMONIC_ANALYSIS_EXPECTATION_CHOSEN,
+      expectationId,
+    }) as const,
+  /** Chooses the bar of an expert's row that begins at `start`; choosing the bar already shown lets go of it. */
+  harmonicAnalysisExpertLabelChosen: (
+    expert: string,
+    row: "Chords" | "Key",
+    start: number,
+  ) =>
+    ({
+      type: ActionType.HARMONIC_ANALYSIS_EXPERT_LABEL_CHOSEN,
+      expert,
+      row,
+      start,
+    }) as const,
   harmonicAnalysisStepsPlaced: (lefts: readonly number[], width: number) =>
     ({
       type: ActionType.HARMONIC_ANALYSIS_STEPS_PLACED,

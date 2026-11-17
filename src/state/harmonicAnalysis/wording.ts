@@ -6,6 +6,8 @@ import type {
   Standing,
 } from "#state/harmonicAnalysis/analysis.ts";
 import type { Rank } from "#state/harmonicAnalysis/beliefRank.ts";
+import type { Outcome } from "#state/harmonicAnalysis/hearing.ts";
+import type { Strength } from "#state/harmonicAnalysis/patterns/generalRule.ts";
 
 export function layerName(layer: Layer): string {
   switch (layer) {
@@ -125,4 +127,43 @@ export function likelihoodChangeText(
 
 function outOf100(likelihood: number): number {
   return Math.round(likelihood * 100);
+}
+
+/** What the music has done with something expected, in a few words. */
+export function outcomeWords(outcome: Outcome): string {
+  switch (outcome) {
+    case "Open":
+      return "still waiting";
+    case "Met":
+      return "met";
+    case "GoneAgainst":
+      return "the music went another way";
+    case "Released":
+      return "the music went another way, as the rule allows";
+  }
+}
+
+/** How strongly a source words a rule, or that a condition is part of a definition. */
+export function strengthWords(strength: Strength | undefined): string {
+  switch (strength) {
+    case "AlmostAlways":
+      return "Almost always";
+    case "Usually":
+      return "Usually";
+    case "Often":
+      return "Often";
+    case undefined:
+      return "By definition";
+  }
+}
+
+/** The badge of an answer to something expected. */
+export function answerName(outcome: Outcome): string {
+  return outcome === "Met" ? "Resolved" : "Went another way";
+}
+
+/** What became of a weaker expectation of a note whose stronger expectation the same answer settled, as "A weaker expectation, C to B, was not followed." */
+export function weakerAnswerText(label: string, outcome: Outcome): string {
+  const what = outcome === "Met" ? "was met" : "was not followed";
+  return `A weaker expectation, ${label}, ${what}.`;
 }

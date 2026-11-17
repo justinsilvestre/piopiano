@@ -3,7 +3,10 @@
  * and how each event revises the hypotheses about everything heard so far.
  * What was believed after any event is worked out from the revisions up to it, in `belief.ts`.
  */
+import type { Detour } from "#state/harmonicAnalysis/detour.ts";
+import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
+import type { MeasurePlace } from "#state/harmonicAnalysis/position.ts";
 import type { Rule } from "#state/harmonicAnalysis/rule.ts";
 import type { Spelling } from "#state/score/notation.ts";
 
@@ -26,6 +29,36 @@ export type Analysis = Readonly<{
   hypotheses: readonly Hypothesis[];
   /** The notes of the passage in the order they begin, where the analysis was worked out from them. */
   notes?: readonly AnalysisNote[];
+  /**
+   * What the engine held after each event, where the analysis was worked out by it.
+   * The screen reads what a way of hearing expects, and how far each event lies from rest, from the snapshot at the cursor (see `toHearing.ts`).
+   */
+  snapshots?: readonly Snapshot[];
+  /** The measures, where they are not all `measureLength` long from the start, as when the passage begins with a pickup. */
+  measures?: readonly MeasurePlace[];
+  /**
+   * The step of the score drawn on the screen at which each event is written, by event, where it is not the event's own index,
+   * as when the score repeats music that the passage takes once.
+   */
+  scoreSteps?: readonly number[];
+  /** Experts' analyses of the whole passage, for comparing with the readings, where the passage comes with them. */
+  experts?: readonly ExpertReading[];
+}>;
+
+/** One expert's Roman numerals for the passage, each over the stretch it labels, in whole notes from the start of the passage. */
+export type ExpertReading = Readonly<{
+  name: string;
+  labels: readonly ExpertLabel[];
+}>;
+
+/** A label as the expert wrote it, such as "V6", with the key it is in, its measure and beat as the expert numbers them, and its stretch. */
+export type ExpertLabel = Readonly<{
+  numeral: string;
+  key: string;
+  measure: number;
+  beat: number;
+  start: number;
+  end: number;
 }>;
 
 /** A note of the passage. Times are in whole notes from the start of the passage. */
@@ -74,11 +107,14 @@ export type Ranking = Readonly<{
   margin: number;
 }>;
 
-/** A hypothesis off the best path, with the best path through it and how far that path falls behind the best one. */
+/**
+ * A hypothesis off the best path, with how far the best path through it falls behind the best one,
+ * and that path as where it parts from the best path (see `pathWithDetour`).
+ */
 export type Alternative = Readonly<{
   id: string;
   shortfall: number;
-  path: readonly Segment[];
+  detour: Detour;
 }>;
 
 /** A hypothesis as a path takes it in: from one event up to another, which may come before the hypothesis's own span ends, as when a key gives way to another. */
@@ -132,33 +168,7 @@ export type Hypothesis = Readonly<{
   pattern?: Pattern;
   /** The notes the hypothesis is about, by id: a chord's members, an embellishing tone's note, or the note in the bass. */
   noteIds?: readonly number[];
-  /** What the hypothesis leads a listener to expect next, such as the tonic after a leading tone in its key. */
-  projections?: readonly Projection[];
 }>;
-
-/**
- * Something a hypothesis leads a listener to expect, from the event that raises it up to the event that answers it, if the passage has one.
- * A note is expected to follow a note in its line, a given number of letter names above or below it; a chord is expected to follow the chord.
- */
-export type Projection =
-  | Readonly<{
-      kind: "Note";
-      /** The note that raises the expectation. */
-      noteId: number;
-      /** The note expected. */
-      midi: number;
-      spelling: Spelling;
-      letterSteps: number;
-      from: number;
-      until: number | undefined;
-    }>
-  | Readonly<{
-      kind: "Chord";
-      /** The chord expected, as a chord symbol. */
-      label: string;
-      from: number;
-      until: number | undefined;
-    }>;
 
 /**
  * Where a hypothesis stands in the analysis. It is `Live` while it takes part.

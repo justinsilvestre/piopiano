@@ -1,5 +1,5 @@
 /**
- * The parts shared by everything that raises expectations: an expectation about a note, answered by the next note in its line,
+ * The parts shared by everything that raises expectations: an expectation about a note, answered by the note that follows it in its voice,
  * and an expectation about a chord, answered by each chord hypothesis that begins where it ends.
  * Both read the music through `Heard`, so an expectation is answered only by what has been heard.
  */
@@ -15,13 +15,18 @@ import {
   type Hypothesis,
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
+import { ofKinds, Revision } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
   type Heard,
   nextInLine,
 } from "#state/harmonicAnalysis/observations/heard.ts";
+import {
+  type Continuation,
+  continuationInVoice,
+} from "#state/harmonicAnalysis/observations/impliedVoice.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
 import {
+  modulo,
   nameOf,
   transposed,
 } from "#state/harmonicAnalysis/observations/pitch.ts";
@@ -29,6 +34,7 @@ import {
   type Chord,
   symbolOf,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
+import { isInScale, type Key } from "#state/harmonicAnalysis/patterns/key.ts";
 
 export type Hypotheses = ReadonlyMap<string, Hypothesis>;
 
@@ -46,11 +52,12 @@ export function outcomeOf(verdict: Verdict): Outcome {
   return verdict ? "Met" : "GoneAgainst";
 }
 
-/** The live hypotheses of a kind. */
+/** The live hypotheses of a kind, in the order they were first set. */
 export function liveOfKind<Kind extends Hypothesis["kind"]>(
   hypotheses: Hypotheses,
   kind: Kind,
 ): readonly Extract<Hypothesis, { kind: Kind }>[] {
+  if (hypotheses instanceof Revision) return hypotheses.liveOfKind(kind);
   return ofKinds(hypotheses, [kind]).filter(
     (each): each is Extract<Hypothesis, { kind: Kind }> =>
       each.kind === kind && isLive(each),
@@ -66,23 +73,35 @@ export type NoteTendency = Readonly<{
   steps: readonly Readonly<{ letters: number; semitones: number }>[];
   /** What is expected of the note, in words that follow its name, where no note can be named beforehand. */
   inWords?: string;
+  /**
+   * The key the reading hears the note in, where it has one. Of the notes that would meet the expectation, those of the key's scale
+   * are then expected first, since a step is heard as a step of the scale unless the music says otherwise.
+   */
+  inKey?: Key;
   /** What the next note in the line, by its MIDI number, does with the expectation. */
   verdictOn: (nextMidi: number) => Verdict;
 }>;
 
-/** The expectation the reading raises about the note, answered by the next note in its line once that is heard. */
+/**
+ * The expectation the reading raises about the note. A tendency is answered by the note that carries on the note's voice, which in a broken-chord
+ * texture need not be the next note of its line (see `impliedVoice.ts`). A condition of a definition is about the line itself,
+ * and is answered by the next note in it.
+ */
 export function expectationOfNote(
   heard: Heard,
   raisedBy: string,
   note: ObservedNote,
   tendency: NoteTendency,
 ): Expectation {
-  const after = nextInLine(heard, note);
-  const projected = tendency.steps.map(({ letters, semitones }) => ({
-    kind: "Note" as const,
-    midi: note.midi + semitones,
-    spelling: transposed(note.spelling, letters, semitones),
-  }));
+  const after = followerOf(heard, note, tendency.ground);
+  const projected = scaleStepsFirst(
+    tendency.steps.map(({ letters, semitones }) => ({
+      kind: "Note" as const,
+      midi: note.midi + semitones,
+      spelling: transposed(note.spelling, letters, semitones),
+    })),
+    tendency.inKey,
+  );
   return {
     id: `${tendency.groundId}:${raisedBy}:${note.id}`,
     raisedBy,
@@ -97,13 +116,36 @@ export function expectationOfNote(
         ? []
         : [
             {
-              outcome: outcomeOf(tendency.verdictOn(after.midi)),
-              at: after.eventIndex,
-              by: { kind: "Note", noteId: after.id },
+              outcome: outcomeOf(tendency.verdictOn(after.note.midi)),
+              at: after.at,
+              by: { kind: "Note", noteId: after.note.id },
             },
           ],
     droppedAt: undefined,
   };
+}
+
+/** The notes in the order given, with those of the key's scale moved ahead of the others. */
+function scaleStepsFirst<Note extends Readonly<{ midi: number }>>(
+  notes: readonly Note[],
+  key: Key | undefined,
+): readonly Note[] {
+  if (key === undefined) return notes;
+  const isOfScale = (note: Note) => isInScale(key, modulo(note.midi, 12));
+  return [
+    ...notes.filter(isOfScale),
+    ...notes.filter((each) => !isOfScale(each)),
+  ];
+}
+
+function followerOf(
+  heard: Heard,
+  note: ObservedNote,
+  ground: Ground,
+): Continuation | undefined {
+  if (ground.kind === "Tendency") return continuationInVoice(heard, note);
+  const next = nextInLine(heard, note);
+  return next && { note: next, at: next.eventIndex };
 }
 
 /** What a reading expects of the chord that follows a chord. */

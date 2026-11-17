@@ -7,13 +7,13 @@ import {
 } from "#state/harmonicAnalysis/engine/engine.ts";
 import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
 import { progressionExpectations } from "#state/harmonicAnalysis/engine/expectationsOfProgressions.ts";
-import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 
 const I = ["C3", "E4", "G4", "C5"];
 const ii6 = ["F3", "F4", "A4", "D5"];
 const IV = ["F3", "F4", "A4", "C5"];
 const V = ["G2", "D4", "G4", "B4"];
+const I64 = ["G2", "C4", "E4", "G4"];
 
 /** The snapshot after the last of the half-note chords, each written from the bass up. */
 const heardAfter = (...rows: readonly (readonly string[])[]) =>
@@ -101,21 +101,22 @@ describe("progressionExpectations", () => {
       ).toEqual([]);
     });
 
-    // The engine keeps a progression that a chord of another function follows open, so a closed one is written out here.
-    it("is gone against by the chord that follows once it is closed", () => {
-      const snapshot = heardAfter(I, V, IV);
-      const id = "progression:TonicDominantTonic:numeral:chord:0-1:C:C";
-      const progression = snapshot.hypotheses.get(id) as Hypothesis;
-      const closed: Snapshot = {
-        ...snapshot,
-        hypotheses: new Map([
-          ...snapshot.hypotheses,
-          [id, { ...progression, status: "Closed" }],
-        ]),
-      };
-      expect(outcomesOf(closed, `tonic-dominant-tonic:${id}`)).toEqual([
-        "GoneAgainst",
-      ]);
+    it("is gone against by the chord that breaks it off", () => {
+      expect(
+        outcomesOf(
+          heardAfter(I, IV, I),
+          "tonic-subdominant-dominant-tonic:progression:TonicSubdominantDominantTonic:numeral:chord:0:C:C",
+        ),
+      ).toEqual(["GoneAgainst"]);
+    });
+
+    it("is met by the tonic after a cadential six-four and its V", () => {
+      expect(
+        outcomesOf(
+          heardAfter(I, IV, I64, V, I),
+          "tonic-subdominant-dominant-tonic:progression:TonicSubdominantDominantTonic:numeral:chord:0:C:C",
+        ),
+      ).toEqual(["Met"]);
     });
   });
 });

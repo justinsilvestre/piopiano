@@ -43,6 +43,7 @@ A user,
   - [x] finds the metronome as an icon joined to the tempo control, visible during a run too.
 - when they open the More menu,
   - [x] finds the on-screen keyboard, zoom, and a way to the sound settings: whether to hear the notes they play, and the playback sound.
+  - [x] finds, for a piece from the library, a way to its [harmonic analysis](harmonic-analysis.md).
 
 ## The score
 

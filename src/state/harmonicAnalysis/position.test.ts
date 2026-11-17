@@ -3,6 +3,7 @@ import {
   label,
   measuresLabel,
   spanLabel,
+  timeOf,
 } from "#state/harmonicAnalysis/position.ts";
 
 const meter = { firstMeasureNumber: 1, measureLength: 1, beatLength: 0.25 };
@@ -56,5 +57,45 @@ describe("measuresLabel", () => {
 
   it("names the first and last measures of a longer span", () => {
     expect(measuresLabel(meter, { start: 5.75, end: 8 })).toBe("mm. 6–8");
+  });
+});
+
+describe("label, in a passage whose measures are listed", () => {
+  /** A measure 0 of one beat before the first full measure, as a pickup is numbered. */
+  const withPickup = {
+    ...meter,
+    firstMeasureNumber: 0,
+    measures: [
+      { number: 0, start: 0, length: 0.25 },
+      { number: 1, start: 0.25, length: 1 },
+      { number: 2, start: 1.25, length: 1 },
+    ],
+  };
+
+  it("counts a pickup's beats back from the barline after it", () => {
+    expect(label(withPickup, 0)).toBe("Measure 0, beat 4");
+  });
+
+  it("finds a full measure by where it starts", () => {
+    expect(label(withPickup, 1.5)).toBe("Measure 2, beat 2");
+  });
+});
+
+describe("timeOf", () => {
+  const withPickup = {
+    ...meter,
+    firstMeasureNumber: 0,
+    measures: [
+      { number: 0, start: 0, length: 0.25 },
+      { number: 1, start: 0.25, length: 1 },
+    ],
+  };
+
+  it("finds the time of a measure and beat", () => {
+    expect(timeOf(withPickup, 1, 3)).toBe(0.75);
+  });
+
+  it("finds the time of a measure and beat where the measures are all alike", () => {
+    expect(timeOf(meter, 2, 1)).toBe(1);
   });
 });

@@ -1,0 +1,138 @@
+/**
+ * The pieces the engine is measured on, each with its kind, where its score is, and where each expert's analysis of it is.
+ * Paths are relative to one of three roots: the When in Rome `Corpus` folder, the folder of TAVERN scores converted to MusicXML,
+ * and this folder's `reference-scores`.
+ */
+import path from "node:path";
+
+export type Kind =
+  | "Mozart sonata movements"
+  | "Variation themes"
+  | "Bach preludes, one expert"
+  | "Chopin prelude, one expert";
+
+export type Root = "Corpus" | "Tavern" | "Local";
+
+/** An expert's analysis: a short name for the expert, used to total each expert's figures over a kind, and its file beside the score. */
+export type Expert = Readonly<{ name: string; file: string }>;
+
+/**
+ * A piece of the set. `folder` is the piece's folder under both of its roots. `ends` says whether the piece is analysed to its end,
+ * or to the end of its theme, as the "Form:" lines of its first analysis mark it. `isCore` puts it in the quick `core` set.
+ */
+export type ReferencePiece = Readonly<{
+  name: string;
+  kind: Kind;
+  folder: string;
+  score: Readonly<{ root: Root; file: string }>;
+  analyses: Readonly<{ root: Root; experts: readonly Expert[] }>;
+  ends: "Piece" | "Theme";
+  isCore: boolean;
+}>;
+
+export type SetName = "core" | "full";
+
+/** The pieces of the set, in the order they are declared. */
+export function piecesOf(set: SetName): readonly ReferencePiece[] {
+  return REFERENCE_SET.filter((piece) => set === "full" || piece.isCore);
+}
+
+/** The piece's score and its experts' analyses, given where each root is. */
+export function pathsOf(
+  piece: ReferencePiece,
+  roots: Readonly<Record<Root, string>>,
+) {
+  const inRoot = (root: Root, file: string) =>
+    path.join(roots[root], piece.folder, file);
+  return {
+    score: inRoot(piece.score.root, piece.score.file),
+    analyses: piece.analyses.experts.map((each) =>
+      inRoot(piece.analyses.root, each.file),
+    ),
+  };
+}
+
+/**
+ * The 49 Mozart movements whose two independent analyses the analyst benchmark finds aligned and that have a score in the corpus.
+ * The first six are in the core set: of the first movements, of the slow movements, and of the finales, the two with the fewest events
+ * in written order (K282/1 605 and K283/1 986; K330/2 467 and K280/2 526; K545/3 478 and K282/3 623). The minuets of K282 and K331,
+ * which stand second, are not counted as slow movements.
+ */
+const MOZART_MOVEMENTS = [
+  ...["K282/1", "K283/1", "K330/2", "K280/2", "K545/3", "K282/3"],
+  ...["K279/1", "K279/2", "K279/3", "K280/1", "K280/3", "K281/1", "K281/2"],
+  ...["K282/2", "K283/2", "K283/3", "K284/1", "K284/2", "K309/1", "K309/2"],
+  ...["K309/3", "K310/1", "K310/2", "K310/3", "K311/1", "K311/2", "K311/3"],
+  ...["K330/1", "K330/3", "K331/1", "K331/2", "K331/3", "K332/1", "K332/2"],
+  ...["K332/3", "K333/1", "K333/2", "K333/3", "K457/1", "K457/2", "K457/3"],
+  ...["K545/1", "K545/2", "K570/1", "K570/2", "K570/3", "K576/1", "K576/2"],
+  "K576/3",
+];
+const MOZART_CORE = 6;
+
+/** The 27 sets of variations that the TAVERN project's two encoders analysed. */
+const VARIATION_SETS = [
+  ...["Op34", "Op76", "WoO_63", "WoO_64", "WoO_65", "WoO_66", "WoO_68"],
+  ...["WoO_69", "WoO_70", "WoO_71", "WoO_72", "WoO_73", "WoO_75", "WoO_76"],
+  ...["WoO_77", "WoO_78", "WoO_80"],
+].map((set) => `Beethoven,_Ludwig_van/_/${set}`);
+const MOZART_VARIATION_SETS = [
+  ...["K025", "K179", "K265", "K353", "K354", "K398", "K455", "K501"],
+  ...["K573", "K613"],
+].map((set) => `Mozart,_Wolfgang_Amadeus/_/${set}`);
+
+const GOTHAM: readonly Expert[] = [{ name: "Gotham", file: "analysis.txt" }];
+
+const REFERENCE_SET: readonly ReferencePiece[] = [
+  ...MOZART_MOVEMENTS.map((movement, index) => ({
+    name: `Mozart ${movement}`,
+    kind: "Mozart sonata movements" as const,
+    folder: `Piano_Sonatas/Mozart,_Wolfgang_Amadeus/${movement}`,
+    score: { root: "Corpus" as const, file: "score.mxl" },
+    analyses: {
+      root: "Corpus" as const,
+      experts: [
+        { name: "DCML", file: "analysis.txt" },
+        { name: "DT", file: "analysis_DT.txt" },
+      ],
+    },
+    ends: "Piece" as const,
+    isCore: index < MOZART_CORE,
+  })),
+  ...[...VARIATION_SETS, ...MOZART_VARIATION_SETS].map((set) => ({
+    name: `${set.split(",")[0]} ${set.split("/").at(-1)} theme`,
+    kind: "Variation themes" as const,
+    folder: `Variations_and_Grounds/${set}`,
+    score: { root: "Tavern" as const, file: "score.musicxml" },
+    analyses: {
+      root: "Corpus" as const,
+      experts: [
+        { name: "TAVERN a", file: "analysis.txt" },
+        { name: "TAVERN b", file: "analysis_B.txt" },
+      ],
+    },
+    ends: "Theme" as const,
+    isCore: true,
+  })),
+  {
+    name: "Chopin Op. 28 No. 20",
+    kind: "Chopin prelude, one expert",
+    folder: "chopin-op28-20",
+    score: { root: "Local", file: "score.mxl" },
+    analyses: { root: "Local", experts: GOTHAM },
+    ends: "Piece",
+    isCore: true,
+  },
+  ...Array.from({ length: 24 }, (_, index) => {
+    const number = String(index + 1).padStart(2, "0");
+    return {
+      name: `Bach WTC I prelude ${number}`,
+      kind: "Bach preludes, one expert" as const,
+      folder: `bach-wtc1-prelude-${number}`,
+      score: { root: "Local" as const, file: "score.mxl" },
+      analyses: { root: "Local" as const, experts: GOTHAM },
+      ends: "Piece" as const,
+      isCore: index === 0,
+    };
+  }),
+];

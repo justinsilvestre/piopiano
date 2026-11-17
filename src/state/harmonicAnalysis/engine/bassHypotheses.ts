@@ -4,6 +4,7 @@
  * The notes of another line struck above a bass that rests do not become the bass (see `outerVoices.ts`), so they open none.
  * A bass note goes on being the bass through its rests and through the higher notes of its line, which may only fill in the chord (p. 115),
  * until a lower note sounds, the same note is struck again, its line strikes a note on as strong a beat as its own,
+ * its hand strikes a note of any line on as strong a beat once it has stopped sounding, since the bass is the texture's lowest part (pp. 115, 134),
  * its line moves on by step once it has stopped sounding, which the analysis hears as the bass part carrying a melodic line (p. 134),
  * or it has been silent for as long as the analysis assumes a bass is heard through rests.
  * Which of the rival readings holds is the ranking's to say, from the note's metric placement, duration, and register (p. 134).
@@ -35,7 +36,7 @@ import {
 
 /**
  * The bass hypotheses the latest event changes or opens. A bass gives way where a lower note sounds, its note is struck again,
- * its line steps on after it has stopped, or it has been silent too long.
+ * its line steps on or its hand strikes again on as strong a beat after it has stopped, or it has been silent too long.
  * Where the note observed in the bass is not the note of a bass going on, it opens a bass hypothesis.
  * A bass still going on is a rival to it from there, as the same bass heard on.
  */
@@ -89,9 +90,27 @@ function givenUpAt(heard: Heard, note: ObservedNote): number | undefined {
   const isMovedOn =
     next?.eventIndex === heard.eventIndex &&
     event.metricWeight >= (eventOf(heard, note.eventIndex)?.metricWeight ?? 0);
-  if (isLowerSounding || isStruckAgain || isSilentTooLong || isMovedOn)
+  if (
+    isLowerSounding ||
+    isStruckAgain ||
+    isSilentTooLong ||
+    isMovedOn ||
+    isTakenOverByItsHand(heard, note)
+  )
     return heard.eventIndex;
   return note.end <= event.onset ? steppedOnFrom(heard, note) : undefined;
+}
+
+/** Whether, once the note has stopped sounding, its hand strikes a note at the latest event on a beat at least as strong as the note's own. */
+function isTakenOverByItsHand(heard: Heard, note: ObservedNote): boolean {
+  const event = eventOf(heard, heard.eventIndex);
+  return (
+    event !== undefined &&
+    note.end <= event.onset &&
+    event.metricWeight >=
+      (eventOf(heard, note.eventIndex)?.metricWeight ?? 0) &&
+    struckAt(heard, heard.eventIndex).some((each) => each.hand === note.hand)
+  );
 }
 
 /**

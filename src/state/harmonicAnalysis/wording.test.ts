@@ -2,10 +2,14 @@ import { describe, expect, it } from "vitest";
 import type { Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
 import { passingTone } from "#state/harmonicAnalysis/patterns/embellishment.ts";
 import {
+  answerName,
   kindName,
   likelihoodChangeText,
   likelihoodWord,
+  outcomeWords,
   readingName,
+  strengthWords,
+  weakerAnswerText,
 } from "#state/harmonicAnalysis/wording.ts";
 
 const reading = (links: Partial<Hypothesis>): Hypothesis => ({
@@ -102,6 +106,36 @@ describe("likelihoodChangeText", () => {
   it("says a reading stayed as likely when the change rounds away", () => {
     expect(likelihoodChangeText(0.501, 0.499)).toBe(
       "Likelihood 50 out of 100, unchanged by this note",
+    );
+  });
+});
+
+describe("outcomeWords", () => {
+  it("says that an expectation not yet answered is still waiting", () => {
+    expect(outcomeWords("Open")).toBe("still waiting");
+  });
+});
+
+describe("strengthWords", () => {
+  it("says that a condition of a definition holds by definition", () => {
+    expect(strengthWords(undefined)).toBe("By definition");
+  });
+});
+
+describe("answerName", () => {
+  it("names an expectation met as resolved", () => {
+    expect(answerName("Met")).toBe("Resolved");
+  });
+
+  it("names an expectation gone against as going another way", () => {
+    expect(answerName("GoneAgainst")).toBe("Went another way");
+  });
+});
+
+describe("weakerAnswerText", () => {
+  it("says that a weaker expectation the music went against was not followed", () => {
+    expect(weakerAnswerText("C to B", "GoneAgainst")).toBe(
+      "A weaker expectation, C to B, was not followed.",
     );
   });
 });

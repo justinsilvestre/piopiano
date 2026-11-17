@@ -312,7 +312,9 @@ function keysGivingWay(
       .filter(
         (each) => each.restsOn[0] === key.id && confirmed.has(keyId(each.to)),
       )
-      .map((each) => each.point);
+      .map((each) => each.point)
+      // The key heard going on from a change of key begins at that change, so the change does not end it again.
+      .filter((point) => point > key.start);
     const end = points.length === 0 ? undefined : Math.min(...points);
     const wasEndedHere = key.reasons.some(
       (each) => each.condition === keyConditions.leaves,

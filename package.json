@@ -24,7 +24,11 @@
     "typecheck": "tsc --noEmit",
     "analyse:built-ins": "node scripts/build-built-in-analyses.ts",
     "check:built-ins": "node scripts/build-built-in-analyses.ts --check",
+    "check:analysis-digests": "node scripts/harmonic-analysis-digests.ts check",
     "bench:references": "node benchmarks/run-references.ts",
+    "bench:analysis": "node benchmarks/run-analysis-agreement.ts",
+    "bench:analysts": "node benchmarks/run-analyst-agreement.ts",
+    "analysis:passage": "node scripts/harmonic-analysis-passage.ts",
     "prepare": "lefthook install"
   },
   "dependencies": {

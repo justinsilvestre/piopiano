@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
+import type { Detour } from "#state/harmonicAnalysis/detour.ts";
 import {
   chordForTest,
   keyForTest,
@@ -8,6 +9,8 @@ import {
   likelihoodChanges,
   likelihoodConditions,
 } from "#state/harmonicAnalysis/engine/likelihoodChanges.ts";
+
+const noDetour: Detour = { keptBefore: 0, own: [], rejoinsAt: 0 };
 
 /** A key, ranked, and a chord that rests on it. Chords are not ranked here, so the chord follows the key. */
 const hypotheses = new Map(
@@ -18,7 +21,7 @@ const hypotheses = new Map(
 );
 const keys: Ranking = {
   best: [],
-  alternatives: [{ id: "key", shortfall: 1, path: [] }],
+  alternatives: [{ id: "key", shortfall: 1, detour: noDetour }],
   margin: 6,
 };
 

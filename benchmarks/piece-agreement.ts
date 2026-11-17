@@ -1,0 +1,146 @@
+/**
+ * Measures one piece: the engine's readings against each expert's analysis, and, where there are two experts,
+ * the experts against each other over the same measures and what the engine offers where they differ and where they agree,
+ * and at the moments the experts label single ideas.
+ */
+import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
+import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
+import type { Measure } from "#state/score/measure.ts";
+import type { Step } from "#state/score/step.ts";
+import { type Totals, totalsOf } from "./agreement-totals.ts";
+import { comparedSpansOf } from "./analyst-comparison.ts";
+import { type PairTotals, pairTotalsOf } from "./analyst-totals.ts";
+import { type Differences, differencesOf } from "./expert-differences.ts";
+import { expertTimelineOf } from "./expert-timeline.ts";
+import { type LabelAgreement, labelAgreementsOf } from "./label-agreement.ts";
+import { type Alignment, alignmentOf } from "./label-fit.ts";
+import { type PieceReadings, pieceReadingsOf } from "./piece-readings.ts";
+import { type PlacedLabel, placeLabels } from "./place-labels.ts";
+import { type RomanText, readRomanText } from "./read-roman-text.ts";
+import {
+  type Retentions,
+  retentionsOf,
+  summedRetentions,
+} from "./reading-retention.ts";
+import { type Passage, passageOf } from "./reference-passage.ts";
+import { themeEndOf as themeEndIn } from "./theme-end.ts";
+
+/**
+ * What to measure: the piece's score as the extraction gives it, each expert's analysis in RomanText,
+ * whether it runs to its end or to the end of its theme, and the number of measures to stop after, if any.
+ */
+export type PieceJob = Readonly<{
+  score: Readonly<{ steps: readonly Step[]; measures: readonly Measure[] }>;
+  experts: readonly Readonly<{ name: string; text: string }>[];
+  ends: "Piece" | "Theme";
+  measures: number | undefined;
+}>;
+
+/** The figures for one expert: labels counted, the preferred reading's totals, the retention of the expert's readings, and how the analysis lines up with the score. */
+export type ExpertFigures = Readonly<{
+  expert: string;
+  labels: number;
+  totals: Totals;
+  retentions: Retentions;
+  alignment: Alignment;
+}>;
+
+/** One expert's labels, compared label by label, for the piece's own report. */
+export type ExpertDetail = Readonly<{
+  expert: string;
+  agreements: readonly LabelAgreement[];
+  retentions: readonly Retentions[];
+}>;
+
+export type PieceMeasurement = Readonly<{
+  events: number;
+  lastMeasure: number | undefined;
+  experts: readonly ExpertFigures[];
+  between: PairTotals | undefined;
+  differences: Differences | undefined;
+  details: readonly ExpertDetail[];
+}> &
+  PieceReadings;
+
+export function measurePiece(job: PieceJob): PieceMeasurement {
+  const romanTexts = job.experts.map((each) =>
+    readRomanText(each.text, "Last"),
+  );
+  const passage = passageOf(job.score, {
+    last: themeEndOf(job),
+    count: job.measures,
+    hasMeasureZero: romanTexts.some((each) =>
+      each.labels.some((label) => label.measure === 0),
+    ),
+  });
+  const snapshots = analyse(observe(passage.steps));
+  const onsets = passage.steps.map((step) => step.timestamp);
+  const placed = romanTexts.map((each) => placeLabels(each, passage.spans));
+  const details = job.experts.map((each, index) => {
+    const labels = placed[index] ?? [];
+    const last = snapshots.at(-1);
+    return {
+      expert: each.name,
+      agreements:
+        last === undefined ? [] : labelAgreementsOf(labels, last, onsets),
+      retentions: retentionsOf(labels, snapshots, onsets),
+    };
+  });
+  const [one, other] = placed;
+  const spans =
+    one && other ? comparedSpansOfPlaced(one, other, passage) : undefined;
+  return {
+    events: passage.steps.length,
+    lastMeasure: passage.lastMeasure,
+    experts: details.map((detail, index) =>
+      figuresOf(detail, romanTexts[index], passage),
+    ),
+    between: spans && pairTotalsOf(spans),
+    differences: spans && differencesOf(spans, snapshots, onsets),
+    details,
+    ...pieceReadingsOf(
+      job.experts.map((each, index) => ({
+        name: each.name,
+        labels: placed[index] ?? [],
+      })),
+      spans,
+      { snapshots, passage },
+    ),
+  };
+}
+
+/** The last measure of the theme, where the piece is analysed to its theme's end, as the first analysis marks it. Throws where it does not. */
+function themeEndOf(job: PieceJob): number | undefined {
+  if (job.ends === "Piece") return undefined;
+  const end = themeEndIn(job.experts[0]?.text ?? "");
+  if (end === undefined)
+    throw new Error("the first analysis does not mark where the theme ends");
+  return end;
+}
+
+function comparedSpansOfPlaced(
+  one: readonly PlacedLabel[],
+  other: readonly PlacedLabel[],
+  passage: Passage,
+) {
+  return comparedSpansOf(
+    expertTimelineOf(one, passage.spans),
+    expertTimelineOf(other, passage.spans),
+  );
+}
+
+function figuresOf(
+  detail: ExpertDetail,
+  romanText: RomanText | undefined,
+  passage: Passage,
+): ExpertFigures {
+  return {
+    expert: detail.expert,
+    labels: detail.agreements.length,
+    totals: totalsOf(detail.agreements),
+    retentions: summedRetentions(detail.retentions),
+    alignment: romanText
+      ? alignmentOf(romanText, passage.spans, passage.steps)
+      : { fit: 0, shifted: 0 },
+  };
+}

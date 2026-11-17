@@ -7,7 +7,10 @@ import * as Sort from "#state/library/sort.ts";
 import type { Request as ScalesRequest } from "#state/scales/request.ts";
 import * as PieceGrade from "#state/sightReading/pieceGrade.ts";
 
-/** `ScalesExerciseRoute` plays scales and arpeggios from memory; `ScaleItemRoute` opens one, named by its id, with its score. */
+/**
+ * `ScalesExerciseRoute` plays scales and arpeggios from memory; `ScaleItemRoute` opens one, named by its id, with its score.
+ * `HarmonicAnalysisRoute` shows the prepared example of the analysis screen, and `PieceAnalysisRoute` the analysis of a piece, named by its id.
+ */
 export type Route =
   | { kind: "HomeRoute" }
   | ({ kind: "LibraryRoute" } & LibraryQuery)
@@ -21,8 +24,16 @@ export type Route =
   | { kind: "ScalesExerciseRoute"; value: ScalesRequest }
   | { kind: "ScaleItemRoute"; value: string }
   | { kind: "ScalesSamplesRoute" }
-  | { kind: "HarmonicAnalysisRoute" }
+  | { kind: "HarmonicAnalysisRoute"; passage?: PassagePlace }
+  | { kind: "PieceAnalysisRoute"; value: string }
   | { kind: "NotFoundRoute" };
+
+/** A passage prepared for the analysis screen in development, by its name, and the measure and beat to open it at, if given. */
+export type PassagePlace = Readonly<{
+  name: string;
+  measure: number | undefined;
+  beat: number | undefined;
+}>;
 
 /**
  * What the library shows: the chosen chips and search, the sort, and whether the list shows collections or pieces.
@@ -80,7 +91,9 @@ export function toPath(route: Route): string {
     case "ScalesSamplesRoute":
       return "/dev/scales";
     case "HarmonicAnalysisRoute":
-      return "/analysis";
+      return `/analysis${toQuery(passageParameters(route.passage))}`;
+    case "PieceAnalysisRoute":
+      return `/piece/${route.value}/analysis`;
     case "NotFoundRoute":
       return "/not-found";
   }
@@ -129,7 +142,7 @@ function oneSegmentRoute(first: string, params: Parameters): Route | undefined {
     case "scales":
       return { kind: "ScalesRoute" };
     case "analysis":
-      return { kind: "HarmonicAnalysisRoute" };
+      return analysisRouteOf(params);
     default:
       return undefined;
   }
@@ -159,6 +172,8 @@ function threeSegmentRoute(
   second: string | undefined,
   third: string,
 ): Route | undefined {
+  if (first === "piece" && second !== undefined && third === "analysis")
+    return { kind: "PieceAnalysisRoute", value: second };
   if (first !== "scales") return undefined;
   const itemId = percentDecode(third);
   if (itemId === undefined) return undefined;
@@ -208,6 +223,33 @@ function percentDecode(text: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+function analysisRouteOf(params: Parameters): Route {
+  const name = onlyValue(params, "passage");
+  if (name === undefined) return { kind: "HarmonicAnalysisRoute" };
+  const numberOf = (key: string) => {
+    const value = Number(onlyValue(params, key));
+    return Number.isFinite(value) && onlyValue(params, key) !== undefined
+      ? value
+      : undefined;
+  };
+  return {
+    kind: "HarmonicAnalysisRoute",
+    passage: { name, measure: numberOf("measure"), beat: numberOf("beat") },
+  };
+}
+
+function passageParameters(
+  passage: PassagePlace | undefined,
+): readonly QueryParameter[] {
+  if (passage === undefined) return [];
+  const { name, measure, beat } = passage;
+  return [
+    ["passage", name] as const,
+    ...(measure === undefined ? [] : [["measure", String(measure)] as const]),
+    ...(beat === undefined ? [] : [["beat", String(beat)] as const]),
+  ];
 }
 
 function onlyValue(params: Parameters, name: string): string | undefined {

@@ -112,6 +112,38 @@ describe("update", () => {
     });
   });
 
+  describe("when the analysis of a piece is opened", () => {
+    const opened = () => readyAt("/piece/waltz/analysis", [piece("Waltz")]);
+
+    it("reads the piece's score to work out its analysis", () => {
+      expect(
+        apply(
+          readyAt("/", [piece("Waltz")]),
+          actions.appUrlChanged("https://piopiano.test/piece/waltz/analysis"),
+        )[1],
+      ).toContainEqual({
+        type: "readAnalysisScore",
+        pieceId: "waltz",
+        score: { kind: "Text", musicXml: "" },
+      });
+    });
+
+    it("shows Not found for a piece that does not exist", () => {
+      expect(readyAt("/piece/missing/analysis").route).toEqual({
+        kind: "NotFoundRoute",
+      });
+    });
+
+    it("stops the work on the analysis when the user goes back to the piece", () => {
+      expect(
+        apply(
+          opened(),
+          actions.appUrlChanged("https://piopiano.test/piece/waltz"),
+        )[1],
+      ).toContainEqual({ type: "stopAnalysis" });
+    });
+  });
+
   describe("when data read from outside the app cannot be read", () => {
     it("shows the problem until it is dismissed", () => {
       expect(
@@ -205,5 +237,27 @@ describe("update", () => {
         ).session.data.settings.preferredInputs,
       ).toEqual(["Piano"]);
     });
+  });
+});
+
+describe("update, opening a passage prepared for the analysis screen", () => {
+  const address =
+    "https://piopiano.test/analysis?passage=WoO_64&measure=2&beat=1";
+
+  it("asks for the passage in development", () => {
+    const model = init(
+      { ...flags, isDev: true },
+      new URL("https://piopiano.test/"),
+    )[0];
+    const [, effects] = update(model, actions.appUrlChanged(address));
+    expect(effects).toContainEqual({
+      type: "loadAnalysisPassage",
+      name: "WoO_64",
+    });
+  });
+
+  it("is not found outside development", () => {
+    const [model] = update(start("/"), actions.appUrlChanged(address));
+    expect(model.route).toEqual({ kind: "NotFoundRoute" });
   });
 });

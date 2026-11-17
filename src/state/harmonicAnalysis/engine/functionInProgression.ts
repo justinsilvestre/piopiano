@@ -1,0 +1,60 @@
+/**
+ * The harmonic function a Roman numeral has where progressions are heard.
+ * A tonic six-four heard as cadential embellishes the V after it, so it is dominant in function, as both books say
+ * (Kostka, Payne & Almén, p. 135; Burstein & Straus, pp. 224 and 235); a tonic six-four heard otherwise has no function.
+ */
+import { cadentialSixFourId } from "#state/harmonicAnalysis/engine/cadentialSixFourHypotheses.ts";
+import {
+  type EmbellishingChordHypothesis,
+  type Hypothesis,
+  isLive,
+  type NumeralHypothesis,
+} from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { changedVersions } from "#state/harmonicAnalysis/engine/rebuilding.ts";
+import {
+  type Changes,
+  ofKinds,
+} from "#state/harmonicAnalysis/engine/revision.ts";
+import type { HarmonicFunction } from "#state/harmonicAnalysis/patterns/harmonicFunction.ts";
+
+/** The numeral's own function, or dominant for a tonic six-four that a live reading hears as cadential. */
+export function functionInProgression(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  numeral: NumeralHypothesis,
+): HarmonicFunction | undefined {
+  if (numeral.harmonicFunction !== undefined) return numeral.harmonicFunction;
+  const cadential = hypotheses.get(cadentialSixFourId(numeral.id));
+  return cadential !== undefined && isLive(cadential) ? "Dominant" : undefined;
+}
+
+/**
+ * The live numerals that have a function where progressions are heard, each holding that function.
+ * A tonic six-four heard as cadential holds the dominant function it has there.
+ */
+export function numeralsWithFunctions(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+): readonly NumeralHypothesis[] {
+  return ofKinds(hypotheses, ["Numeral"]).flatMap((each) => {
+    if (each.kind !== "Numeral" || !isLive(each)) return [];
+    const harmonicFunction = functionInProgression(hypotheses, each);
+    return harmonicFunction === undefined
+      ? []
+      : [{ ...each, harmonicFunction }];
+  });
+}
+
+/** The tonic six-fours whose cadential readings changed, since that changes the function they have in a progression. */
+export function changedSixFours(
+  changes: Changes,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+): readonly NumeralHypothesis[] {
+  return changedVersions(
+    changes,
+    hypotheses,
+    (each): each is EmbellishingChordHypothesis =>
+      each.kind === "EmbellishingChord" && each.role === "Cadential",
+  ).flatMap((each) => {
+    const numeral = hypotheses.get(each.restsOn[0] ?? "");
+    return numeral?.kind === "Numeral" ? [numeral] : [];
+  });
+}

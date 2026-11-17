@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { steps } from "#state/harmonicAnalysis/clementiSonatinaSteps.ts";
+import { pathWithDetour } from "#state/harmonicAnalysis/detour.ts";
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
 import {
   likeliestWayOfHearing,
@@ -41,7 +42,11 @@ describe("likeliestWayOfHearing", () => {
 
 describe("wayOfHearingThrough", () => {
   it("takes the best path through a hypothesis off the best path, in its own layer", () => {
-    expect(rival.Key).toBe(rankings.Key?.alternatives[0]?.path);
+    const alternative = rankings.Key?.alternatives[0];
+    expect(rival.Key).toEqual(
+      alternative &&
+        pathWithDetour(rankings.Key?.best ?? [], alternative.detour),
+    );
   });
 
   it("takes the best path of every other layer", () => {

@@ -1,12 +1,22 @@
 import { describe, expect, it } from "vitest";
+import { BUILDERS, revised } from "#state/harmonicAnalysis/engine/engine.ts";
 import {
   changesAt,
   hypothesisAt,
   snapshotsOf,
   summaryOf,
 } from "#state/harmonicAnalysis/engine/engineForTest.ts";
-import { competitorsOf } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import type { TestEvent } from "#state/harmonicAnalysis/observations/passageForTest.ts";
+import {
+  competitorsOf,
+  type Hypothesis,
+} from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { unlikelyBassCondition } from "#state/harmonicAnalysis/engine/ranking.ts";
+import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
+import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
+import {
+  stepsOf,
+  type TestEvent,
+} from "#state/harmonicAnalysis/observations/passageForTest.ts";
 
 /** C D E F G in quarter notes over a C held in the bass. The D is note 2: the C above and the bass are notes 0 and 1. */
 const scaleOverC: readonly TestEvent[] = ["C5", "D5", "E5", "F5", "G5"].map(
@@ -159,5 +169,50 @@ describe("analyse", () => {
         : [cut],
     );
     expect(changed).toEqual([]);
+  });
+});
+
+/**
+ * The phrase's first event revised again after its C-major chord was found unlikely because the note it takes for its bass is unlikely,
+ * and the chord as the second event leaves it.
+ */
+function chordAfterUnlikelyBass(): Hypothesis | undefined {
+  const before = new Map(phrase[0]?.hypotheses);
+  const chord = before.get("chord:0:C");
+  if (chord === undefined) return undefined;
+  before.set(chord.id, {
+    ...chord,
+    status: "Unlikely",
+    reasons: [
+      {
+        condition: unlikelyBassCondition,
+        isMet: false,
+        isFinding: true,
+        noteIds: [],
+      },
+    ],
+  });
+  const { hypotheses } = revised(
+    heardUpTo(observe(stepsOf(toTheDominant)), 1),
+    before,
+    phrase[0]?.rankings.Key?.best.at(-1)?.id,
+    {
+      unseen: new Map(BUILDERS.map((name) => [name, new Map(before)])),
+      bestKeyIds: new Set(),
+      bestPhraseIds: new Set(),
+    },
+  );
+  return hypotheses.get(chord.id);
+}
+
+describe("revised", () => {
+  describe("with a chord still sounding that is unlikely because of its bass", () => {
+    it("ends the chord where notes outside it are struck", () => {
+      expect(chordAfterUnlikelyBass()?.end).toBe(1);
+    });
+
+    it("keeps the chord unlikely", () => {
+      expect(chordAfterUnlikelyBass()?.status).toBe("Unlikely");
+    });
   });
 });

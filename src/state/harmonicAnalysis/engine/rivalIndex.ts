@@ -4,10 +4,11 @@
  * A hypothesis never competes with one it rests on, directly or through others, as a cadential six-four rests on the chords it joins.
  * A cadence competes with every phrase that divides the music otherwise than the phrases it ends.
  */
+import { finished, type Steps } from "#core/steps.ts";
 import {
-  competitorsOf,
   type Hypothesis,
   isLive,
+  overlaps,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 
 /** The rivals of each shown hypothesis, given the hypotheses after each event, leaving out those not shown. */
@@ -15,9 +16,18 @@ export function rivalIndexOf(
   hypothesesByEvent: readonly ReadonlyMap<string, Hypothesis>[],
   shownIds: ReadonlySet<string>,
 ): ReadonlyMap<string, readonly string[]> {
+  return finished(rivalIndexInSteps(hypothesesByEvent, shownIds));
+}
+
+/** The same rivals worked out one event at a time. */
+export function* rivalIndexInSteps(
+  hypothesesByEvent: readonly ReadonlyMap<string, Hypothesis>[],
+  shownIds: ReadonlySet<string>,
+): Steps<ReadonlyMap<string, readonly string[]>> {
   const index = new Map([...shownIds].map((id) => [id, new Set<string>()]));
   for (const hypotheses of hypothesesByEvent) {
     const restsOn = groundsFinder(hypotheses);
+    const sorted = sortedOf(hypotheses);
     const phrases = [...hypotheses.values()].filter(
       (each) => isBarePhrase(each) && isLive(each),
     );
@@ -25,7 +35,7 @@ export function rivalIndexOf(
       const rivals = index.get(hypothesis.id);
       if (rivals === undefined || !isLive(hypothesis)) continue;
       const found = [
-        ...rivalsOf(hypotheses, hypothesis),
+        ...rivalsOf(sorted, hypothesis),
         ...phrasesAgainst(phrases, hypothesis),
       ];
       for (const rival of found)
@@ -36,8 +46,44 @@ export function rivalIndexOf(
         )
           rivals.add(rival);
     }
+    yield;
   }
   return new Map([...index].map(([id, rivals]) => [id, [...rivals]]));
+}
+
+/**
+ * The hypotheses after one event, sorted for finding rivals: the live ones by layer and every embellishing tone by its note,
+ * each list in the order of the hypotheses themselves.
+ */
+type Sorted = Readonly<{
+  liveByLayer: ReadonlyMap<string, readonly Hypothesis[]>;
+  embellishmentsByNote: ReadonlyMap<number, readonly Hypothesis[]>;
+}>;
+
+function sortedOf(hypotheses: ReadonlyMap<string, Hypothesis>): Sorted {
+  const liveByLayer = new Map<string, Hypothesis[]>();
+  const embellishmentsByNote = new Map<number, Hypothesis[]>();
+  for (const each of hypotheses.values()) {
+    if (isLive(each)) listIn(liveByLayer, each.layer).push(each);
+    if (each.kind === "Embellishment")
+      listIn(embellishmentsByNote, each.noteId).push(each);
+  }
+  return { liveByLayer, embellishmentsByNote };
+}
+
+function listIn<K>(lists: Map<K, Hypothesis[]>, key: K): Hypothesis[] {
+  const found = lists.get(key);
+  if (found !== undefined) return found;
+  const created: Hypothesis[] = [];
+  lists.set(key, created);
+  return created;
+}
+
+/** The live hypotheses of the same layer over the same music. */
+function competitorsOf(sorted: Sorted, hypothesis: Hypothesis): Hypothesis[] {
+  return (sorted.liveByLayer.get(hypothesis.layer) ?? []).filter(
+    (other) => other.id !== hypothesis.id && overlaps(other, hypothesis),
+  );
 }
 
 /** For a hypothesis by id, the ids of all it rests on, directly or through others, each worked out once. */
@@ -90,27 +136,19 @@ function overlap(first: Hypothesis, second: Hypothesis): boolean {
  * The hypotheses that compete with this one: those of its layer over the same music, leaving out hypotheses that combine others,
  * and for an embellishing tone, the other roles of its note, including those its next note ruled out.
  */
-function rivalsOf(
-  all: ReadonlyMap<string, Hypothesis>,
-  hypothesis: Hypothesis,
-): readonly string[] {
+function rivalsOf(sorted: Sorted, hypothesis: Hypothesis): readonly string[] {
   if (isCombined(hypothesis))
     return isBarePhrase(hypothesis)
-      ? competitorsOf(all, hypothesis)
+      ? competitorsOf(sorted, hypothesis)
           .filter(isBarePhrase)
           .map((other) => other.id)
       : [];
   if (hypothesis.kind !== "Embellishment")
-    return competitorsOf(all, hypothesis)
+    return competitorsOf(sorted, hypothesis)
       .filter((other) => !isCombined(other))
       .map((other) => other.id);
-  return [...all.values()]
-    .filter(
-      (other) =>
-        other.kind === "Embellishment" &&
-        other.noteId === hypothesis.noteId &&
-        other.id !== hypothesis.id,
-    )
+  return (sorted.embellishmentsByNote.get(hypothesis.noteId) ?? [])
+    .filter((other) => other.id !== hypothesis.id)
     .map((other) => other.id);
 }
 

@@ -10,9 +10,11 @@ import {
 } from "#state/harmonicAnalysis/engine/expectation.ts";
 import type { Expectations } from "#state/harmonicAnalysis/engine/expectations.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
   takes,
   takesAt,
+  takesGroundsOf,
   type WayOfHearing,
 } from "#state/harmonicAnalysis/engine/wayOfHearing.ts";
 
@@ -22,7 +24,11 @@ export type HeardExpectation = Readonly<{
   answer: Answer | undefined;
 }>;
 
-/** The expectations the way of hearing holds, in the order they were raised. */
+/**
+ * The expectations the way of hearing holds, in the order they were raised.
+ * It also holds, gone against, what a reading closed by going against its own definition expected,
+ * where it takes what that reading rested on and no other reading of the same note.
+ */
 export function expectationsHeard(
   expectations: Expectations,
   hypotheses: ReadonlyMap<string, Hypothesis>,
@@ -34,13 +40,17 @@ export function expectationsHeard(
     .filter(
       (each) =>
         each.droppedAt === undefined &&
-        isTakenAt(each.raisedBy, each.from) &&
         each.presumes.every((id) => takes(way, hypotheses, id)),
     )
     .map((expectation) => ({
       expectation,
       answer: answerUnder(expectation, isTakenAt),
     }))
+    .filter(
+      (held) =>
+        isTakenAt(held.expectation.raisedBy, held.expectation.from) ||
+        isHeardGoingAgainst(held, hypotheses, way),
+    )
     .sort((first, second) => first.expectation.from - second.expectation.from);
 }
 
@@ -55,4 +65,35 @@ export function isLeftOpenAt(held: HeardExpectation, event: number): boolean {
 /** Whether the event answers the expectation. */
 export function isAnsweredAt(held: HeardExpectation, event: number): boolean {
   return held.answer?.at === event;
+}
+
+/** Whether the way of hearing heard the reading that raised the expectation closed by going against the definition it rests on. */
+function isHeardGoingAgainst(
+  { expectation, answer }: HeardExpectation,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  way: WayOfHearing,
+): boolean {
+  const reading = hypotheses.get(expectation.raisedBy);
+  return (
+    expectation.ground.kind === "Definition" &&
+    answer?.outcome === "GoneAgainst" &&
+    reading?.status === "Closed" &&
+    takesGroundsOf(way, hypotheses, reading) &&
+    !takesAnotherReadingOfItsNote(way, hypotheses, reading)
+  );
+}
+
+function takesAnotherReadingOfItsNote(
+  way: WayOfHearing,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  reading: Hypothesis,
+): boolean {
+  if (reading.kind !== "Embellishment") return false;
+  return ofKinds(hypotheses, ["Embellishment"]).some(
+    (each) =>
+      each.kind === "Embellishment" &&
+      each.noteId === reading.noteId &&
+      each.id !== reading.id &&
+      takes(way, hypotheses, each.id),
+  );
 }

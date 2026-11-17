@@ -5,6 +5,7 @@ import type {
   EffectRunner,
   EffectRunners,
 } from "#state/app/effectRunner.ts";
+import { analysisPassageEffectRunners } from "#state/effects/analysisPassageEffectRunners.ts";
 import { assistantEffectRunners } from "#state/effects/assistantEffectRunners.ts";
 import { builtInEffectRunners } from "#state/effects/builtInEffectRunners.ts";
 import { fileEffectRunners } from "#state/effects/fileEffectRunners.ts";
@@ -36,6 +37,7 @@ const appEffectRunners = {
 
 const runners = {
   ...appEffectRunners,
+  ...analysisPassageEffectRunners,
   ...assistantEffectRunners,
   ...builtInEffectRunners,
   ...fileEffectRunners,

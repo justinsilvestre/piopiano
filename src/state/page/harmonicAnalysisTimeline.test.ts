@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
 import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSonatina.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
+import { allRowsOf } from "#state/page/harmonicAnalysisRowsForTest.ts";
 import {
   type Bar,
   labelFor,
@@ -17,7 +18,12 @@ function bar(
   id: string,
   chosenId?: string,
 ): Bar | undefined {
-  return lanes(analysis, eventIndex, chosenId)
+  return lanes(
+    analysis,
+    eventIndex,
+    chosenId,
+    allRowsOf(analysis, chosenId).lanes,
+  )
     .flatMap((lane) => lane.bars)
     .find((each) => each.belief.hypothesis.id === id);
 }
@@ -63,13 +69,23 @@ describe("lanes", () => {
 
   it("gives each lane the same number of rows at every event", () => {
     const rowCounts = (eventIndex: number) =>
-      lanes(analysis, eventIndex, undefined).map((lane) => lane.rowCount);
+      lanes(
+        analysis,
+        eventIndex,
+        undefined,
+        allRowsOf(analysis, undefined).lanes,
+      ).map((lane) => lane.rowCount);
     expect(rowCounts(0)).toEqual(rowCounts(lastEvent));
   });
 
   it("gives each lane the same number of rows at every event while a reading is chosen", () => {
     const rowCounts = (eventIndex: number) =>
-      lanes(analysis, eventIndex, "key-C-on").map((lane) => lane.rowCount);
+      lanes(
+        analysis,
+        eventIndex,
+        "key-C-on",
+        allRowsOf(analysis, "key-C-on").lanes,
+      ).map((lane) => lane.rowCount);
     expect(rowCounts(0)).toEqual(rowCounts(lastEvent));
   });
 
@@ -116,7 +132,12 @@ describe("lanes", () => {
 
     it("leaves every bar plain with no hypothesis chosen", () => {
       expect(
-        lanes(analysis, lastEvent, undefined)
+        lanes(
+          analysis,
+          lastEvent,
+          undefined,
+          allRowsOf(analysis, undefined).lanes,
+        )
           .flatMap((lane) => lane.bars)
           .every((each) => each.emphasis === "Plain"),
       ).toBe(true);
@@ -134,14 +155,17 @@ describe("lanes, for an analysis that ranks its hypotheses", () => {
   const firstOnBestPath =
     ranked.events[last]?.rankings?.Harmony?.best[0]?.id ?? "";
   const rankedBar = (id: string) =>
-    lanes(ranked, last, undefined)
+    lanes(ranked, last, undefined, allRowsOf(ranked, undefined).lanes)
       .flatMap((lane) => lane.bars)
       .find((each) => each.belief.hypothesis.id === id);
 
   it("puts the melody in the top row of the voices, as on the score", () => {
-    const voices = lanes(ranked, last, undefined).find(
-      (lane) => lane.layer === "Voice",
-    );
+    const voices = lanes(
+      ranked,
+      last,
+      undefined,
+      allRowsOf(ranked, undefined).lanes,
+    ).find((lane) => lane.layer === "Voice");
     expect(
       voices?.bars.find((bar) => bar.belief.hypothesis.label === "Melody")?.row,
     ).toBe(0);
@@ -153,7 +177,7 @@ describe("lanes, for an analysis that ranks its hypotheses", () => {
 
   it("lets only one of two rivals that fit their patterns equally well lead", () => {
     const leadsAt1 = (id: string) =>
-      lanes(ranked, 1, undefined)
+      lanes(ranked, 1, undefined, allRowsOf(ranked, undefined).lanes)
         .flatMap((lane) => lane.bars)
         .find((each) => each.belief.hypothesis.id === id)?.leads;
     expect([leadsAt1("key:0:C"), leadsAt1("key:0:Am")]).toContain(false);
@@ -161,9 +185,12 @@ describe("lanes, for an analysis that ranks its hypotheses", () => {
 
   it("gives the Roman numerals lane only the rows its bars ever need", () => {
     const numeralsAt = (eventIndex: number) =>
-      lanes(ranked, eventIndex, undefined).find(
-        (lane) => lane.layer === "Function",
-      );
+      lanes(
+        ranked,
+        eventIndex,
+        undefined,
+        allRowsOf(ranked, undefined).lanes,
+      ).find((lane) => lane.layer === "Function");
     const needed = Math.max(
       ...ranked.events.map((_, eventIndex) =>
         Math.max(

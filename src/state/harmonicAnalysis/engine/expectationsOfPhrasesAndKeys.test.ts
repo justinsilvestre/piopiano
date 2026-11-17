@@ -59,15 +59,16 @@ describe("phraseAndKeyExpectations", () => {
       ).toEqual([]);
     });
 
-    it("is met by a later key in the key the passage began in", () => {
+    // C major is heard going on beside the confirmed G major, so it opens anew only where the F♮ of the V⁷, outside G's scale, shows the return.
+    it("is met by a later key in the key the passage began in, from where a note shows the return", () => {
       const snapshot = snapshotsOf(chords(...thereAndBack)).at(-1) as Snapshot;
       expect(
         raised(snapshot, "return-to-main-key:key:2:G:key:0:C")?.answers,
       ).toEqual([
         {
           outcome: "Met",
-          at: 10,
-          by: { kind: "Reading", hypothesisId: "key:10:C" },
+          at: 13,
+          by: { kind: "Reading", hypothesisId: "key:13:C" },
         },
       ]);
     });

@@ -27,6 +27,7 @@ import {
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
 import { transposed } from "#state/harmonicAnalysis/observations/pitch.ts";
 import { memberIndexOf } from "#state/harmonicAnalysis/patterns/chord.ts";
+import { measuredAs } from "#state/harmonicAnalysis/patterns/distanceFromTonic.ts";
 import { type Key, keyId } from "#state/harmonicAnalysis/patterns/key.ts";
 import { appliedTarget } from "#state/harmonicAnalysis/patterns/numeral.ts";
 import {
@@ -43,7 +44,8 @@ type Amount = Readonly<{ amount: number; readingId: string }>;
 export type KeyItem = Amount & Readonly<{ kind: "KeyAwayFromHome" }>;
 
 /**
- * A chord away from the tonic of its key; an applied chord away from the chord it is applied to, and that chord away from the tonic;
+ * A chord away from the tonic of its key, a leading-tone chord being measured as the dominant (see `distanceFromTonic.ts`);
+ * an applied chord away from the chord it is applied to, and that chord away from the tonic;
  * or an embellishing chord away from the chord it embellishes, and that chord away from the tonic.
  */
 export type ChordItem = Amount &
@@ -149,7 +151,10 @@ function governingOf(
     items: [
       {
         kind: "ChordAwayFromTonic",
-        amount: chordDistance(tonicTriadOf(key), chord),
+        amount: chordDistance(tonicTriadOf(key), {
+          chord: measuredAs(chord.chord, key),
+          key,
+        }),
         readingId,
       },
     ],
@@ -235,7 +240,7 @@ function asApplied(
       {
         kind: "ChordAwayFromTarget",
         amount: chordDistance(tonicTriadOf(local), {
-          chord: chord.chord,
+          chord: measuredAs(chord.chord, local),
           key: local,
         }),
         readingId: numeral.id,

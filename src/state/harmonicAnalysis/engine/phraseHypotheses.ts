@@ -1,5 +1,5 @@
 /**
- * Phrases. A phrase opens at the start of the passage, or where a phrase before it that is not unlikely ended, and ends with a cadence:
+ * Phrases. A phrase opens at the start of the passage, or where any phrase found before it ended, and ends with a cadence:
  * one phrase is heard for each cadence goal that begins after it starts, at least the assumed fewest measures later.
  * Since both books define a phrase by its cadence, every cadence other than an evaded one may end one; the phrase ends with the cadence's goal chord.
  * Its fit is a quarter for each condition it meets: ending with a cadence, holding no other cadence that ends inside it,
@@ -31,7 +31,6 @@ import {
   measuresBetween,
 } from "#state/harmonicAnalysis/engine/phraseLength.ts";
 import { changedVersions } from "#state/harmonicAnalysis/engine/rebuilding.ts";
-import { reevaluationConditions } from "#state/harmonicAnalysis/engine/reevaluationConditions.ts";
 import {
   type Changes,
   ofKinds,
@@ -101,17 +100,14 @@ export function derivedPhrases(
         continue;
       const hypothesis = phraseOf(heard, start, ending, cadences);
       found.set(hypothesis.id, hypothesis);
-      // The next phrase begins where one that is not unlikely, nor only being weighed again, ends.
-      if (hypothesis.end !== undefined && !isInDoubt(hypotheses, hypothesis))
-        starts.add(hypothesis.end);
+      // Both books define a phrase by its cadence, so whether the phrase before was heard as likely does not decide where the next may begin
+      // (Kostka, Payne & Almén, p. 150; Burstein & Straus, p. 112).
+      if (hypothesis.end !== undefined) starts.add(hypothesis.end);
     }
   }
-  // A phrase is under way from the start of the passage, and from where a phrase on the best path at the event before ends.
-  // One already heard stays while a phrase that ends where it begins is not unlikely.
+  // A phrase is under way from the start of the passage, and from where each phrase ends that is on the best path at the event before or not unlikely.
   const isFollowed = (each: PhraseHypothesis) =>
-    bestBefore.has(each.id) ||
-    (hypotheses.has(underWayId(each.end ?? -1)) &&
-      hypotheses.get(each.id)?.status !== "Unlikely");
+    bestBefore.has(each.id) || hypotheses.get(each.id)?.status !== "Unlikely";
   const endsToFollow = new Set(
     [...found.values()].flatMap((each) =>
       each.end !== undefined && isFollowed(each) ? [each.end] : [],
@@ -317,20 +313,6 @@ function phraseUnderWay(
     // A phrase under way has no goal yet; its start stands in for one.
     goal: start,
   };
-}
-
-/** Whether the phrase as held so far is unlikely, or was unlikely and has only been brought back to be weighed again. */
-function isInDoubt(
-  hypotheses: ReadonlyMap<string, Hypothesis>,
-  found: PhraseHypothesis,
-): boolean {
-  const known = hypotheses.get(found.id);
-  return (
-    known?.status === "Unlikely" ||
-    known?.reasons.some(
-      (each) => each.condition === reevaluationConditions.phrasePairing,
-    ) === true
-  );
 }
 
 /** Whether a phrase on the best path at the event before has ended with no phrase under way heard from its end yet. */

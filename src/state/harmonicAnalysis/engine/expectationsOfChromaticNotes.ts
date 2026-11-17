@@ -62,12 +62,10 @@ function alteredNotesOf(
     if (alteration === 0 || isCoveredElsewhere) return [];
     const direction = Math.sign(alteration);
     return [
-      expectationOfNote(
-        heard,
-        key.id,
-        note,
-        stepTendency(alteredNoteGoesOn, note, [direction, 2 * direction]),
-      ),
+      expectationOfNote(heard, key.id, note, {
+        ...stepTendency(alteredNoteGoesOn, note, [direction, 2 * direction]),
+        inKey: key.key,
+      }),
     ];
   });
 }

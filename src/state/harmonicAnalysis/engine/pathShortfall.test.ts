@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  pathShortfalls,
-  type Stage,
-} from "#state/harmonicAnalysis/engine/pathShortfall.ts";
+import { pathShortfalls } from "#state/harmonicAnalysis/engine/pathShortfall.ts";
+import type { Stage } from "#state/harmonicAnalysis/engine/pathStage.ts";
 
 function stage(
   id: string,

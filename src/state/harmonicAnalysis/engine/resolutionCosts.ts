@@ -8,8 +8,10 @@ import {
   type ChordHypothesis,
   covers,
   type Hypothesis,
+  type KeyHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { CHORD_CHANGE } from "#state/harmonicAnalysis/engine/hypothesisCosts.ts";
+import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
   type Chord,
   familyOf,
@@ -32,18 +34,40 @@ export function resolutionCostAfter(
   chord: ChordHypothesis,
   entryCost: number,
 ): (previousId: string) => number {
+  const keys = keysAmong(hypotheses);
+  const known = new Map<string, number>();
   return (previousId) => {
-    const previous = hypotheses.get(previousId);
-    if (previous?.kind !== "Chord") return 0;
-    // The dominant after a cadential six-four is expected, and expected on a weaker beat, so taking it up costs nothing.
-    if (resolvesSixFour(previous, chord)) return -entryCost;
-    const isResolution = dominantExpectationsOf(
-      hypotheses,
-      previous,
-      chord.start,
-    ).some((expectation) => expectation.isMetBy(chord.chord) === true);
-    return isResolution ? RESOLUTION : 0;
+    const cost =
+      known.get(previousId) ??
+      linkCost(hypotheses.get(previousId), chord, entryCost, keys);
+    known.set(previousId, cost);
+    return cost;
   };
+}
+
+function linkCost(
+  previous: Hypothesis | undefined,
+  chord: ChordHypothesis,
+  entryCost: number,
+  keys: readonly KeyHypothesis[],
+): number {
+  if (previous?.kind !== "Chord") return 0;
+  // The dominant after a cadential six-four is expected, and expected on a weaker beat, so taking it up costs nothing.
+  if (resolvesSixFour(previous, chord)) return -entryCost;
+  const isResolution = dominantExpectationsAmong(
+    keys,
+    previous,
+    chord.start,
+  ).some((expectation) => expectation.isMetBy(chord.chord) === true);
+  return isResolution ? RESOLUTION : 0;
+}
+
+function keysAmong(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+): readonly KeyHypothesis[] {
+  return ofKinds(hypotheses, ["Key"]).filter(
+    (each): each is KeyHypothesis => each.kind === "Key",
+  );
 }
 
 /** Whether the second chord is a major triad or dominant seventh in root position on the bass note of the first, a triad in second inversion. */
@@ -73,8 +97,16 @@ export function dominantExpectationsOf(
   dominant: ChordHypothesis,
   event: number,
 ): readonly Tendency<Chord>[] {
-  return [...hypotheses.values()].flatMap((each) => {
-    if (each.kind !== "Key" || each.start >= dominant.start) return [];
+  return dominantExpectationsAmong(keysAmong(hypotheses), dominant, event);
+}
+
+function dominantExpectationsAmong(
+  keys: readonly KeyHypothesis[],
+  dominant: ChordHypothesis,
+  event: number,
+): readonly Tendency<Chord>[] {
+  return keys.flatMap((each) => {
+    if (each.start >= dominant.start) return [];
     if (!covers(each, event)) return [];
     return dominantExpectation(dominant.chord, each.key) ?? [];
   });

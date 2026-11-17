@@ -1,0 +1,47 @@
+/** A hypothesis as a path through one layer can take it in, for the path tables of `pathShortfall.ts`. */
+
+export type Stage = Readonly<{
+  id: string;
+  start: number;
+  /** The event the next hypothesis begins at, or none while the hypothesis may still continue. */
+  end: number | undefined;
+  /** Whether a path may leave the hypothesis at any event, as for a key, rather than only where its span ends. */
+  isLeftAnywhere: boolean;
+  /** What the hypothesis costs the path at an event of its span. */
+  costAt: (event: number) => number;
+  /** What a path pays to take the hypothesis up at its first event. */
+  entryCost: number;
+  /**
+   * What a path pays on top of the entry cost to take the hypothesis up straight after the hypothesis with the given id.
+   * It is less than nothing where the hypothesis meets what that one leads a listener to expect. None means nothing, after any hypothesis.
+   */
+  linkCostAfter?: (previousId: string) => number;
+  /** What a path pays to pass from the hypothesis to no hypothesis at all, rather than straight on to another. None means nothing. */
+  gapCostAfter?: number;
+}>;
+
+/** The stage at the index, which the caller knows to be among the stages. */
+export function stageAt(stages: readonly Stage[], index: number): Stage {
+  const stage = stages[index];
+  if (stage === undefined) throw new Error(`No stage at ${index}.`);
+  return stage;
+}
+
+/** What a path pays on top of the entry cost to take the stage up straight after the other one, or after none. */
+export function linkCostOf(stage: Stage, previous: Stage | undefined): number {
+  return previous === undefined || stage.linkCostAfter === undefined
+    ? 0
+    : stage.linkCostAfter(previous.id);
+}
+
+export function isActive(stage: Stage, event: number): boolean {
+  return stage.start <= event && (stage.end === undefined || event < stage.end);
+}
+
+/** Whether a path through the hypothesis at the event before may pass to another at this event. */
+export function isLeftAt(stage: Stage, event: number): boolean {
+  return (
+    stage.end === event ||
+    (stage.isLeftAnywhere && isActive(stage, event - 1) && stage.start < event)
+  );
+}

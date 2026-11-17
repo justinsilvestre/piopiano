@@ -40,6 +40,27 @@ const seventhFalling = snapshotsOf(
   ]),
 );
 
+/** C major, G major, and C major, with the leading tone in the middle voice leaping down to the fifth of the tonic chord. The B is note 4. */
+const leapingInTheMiddle = snapshotsOf(
+  chordsOf([
+    ["E5", "C4", "C3"],
+    ["D5", "B3", "G2"],
+    ["E5", "G3", "C3"],
+    ["F5", "A3", "F2"],
+  ]),
+);
+/**
+ * C major, G⁷ over D with its seventh on top, and C major over E, with the seventh rising from F to G. The F is note 3.
+ * The G⁷ chord that ends where C major begins is `chord:1-2:G7`.
+ */
+const seventhRisingFromFourThree = snapshotsOf(
+  chordsOf([
+    ["E5", "G4", "C3"],
+    ["F5", "B4", "G4", "D3"],
+    ["G5", "C5", "G4", "E3"],
+  ]),
+);
+
 describe("tendencyToneExpectations", () => {
   describe("for a leading tone in a key", () => {
     it("expects the tonic a half step above", () => {
@@ -60,6 +81,12 @@ describe("tendencyToneExpectations", () => {
       expect(
         outcomesAt(inTheMiddle, 2, "leading-tone-rises:key:0:C:4"),
       ).toEqual(["Met"]);
+    });
+
+    it("is released where a leading tone in a middle voice goes another way", () => {
+      expect(
+        outcomesAt(leapingInTheMiddle, 3, "leading-tone-rises:key:0:C:4"),
+      ).toEqual(["Released"]);
     });
 
     it("is released by a line falling by step from the tonic", () => {
@@ -99,6 +126,16 @@ describe("tendencyToneExpectations", () => {
       expect(
         outcomesAt(seventhFalling, 2, "chordal-seventh-falls:chord:1:G7:4"),
       ).toEqual(["Met"]);
+    });
+
+    it("is released when the seventh of a dominant seventh chord over its fifth rises by step", () => {
+      expect(
+        outcomesAt(
+          seventhRisingFromFourThree,
+          2,
+          "chordal-seventh-falls:chord:1-2:G7:3",
+        ),
+      ).toEqual(["Released"]);
     });
   });
 });

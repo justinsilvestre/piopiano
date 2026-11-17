@@ -1,4 +1,6 @@
 import type { Effects, KeyPress } from "#state/app/effects.ts";
+import type { AnalysisPassageEffects } from "#state/effects/analysisPassageEffects.ts";
+import { createAnalysisWork } from "#web/effects/analysis-work.ts";
 import { createAssistantEffects } from "#web/effects/assistant.ts";
 import { createBuiltInEffects } from "#web/effects/built-in.ts";
 import { createExcerptEffects } from "#web/effects/excerpt.ts";
@@ -41,6 +43,7 @@ export function createWebEffects(
     ...createExtractionEffects(),
     ...createExcerptEffects(),
     ...createBuiltInEffects(),
+    ...analysisPassageEffects,
     ...createAssistantEffects(),
   };
   return {
@@ -159,3 +162,17 @@ function isInside(target: EventTarget | null, elementId: string): boolean {
   }
   return false;
 }
+
+/**
+ * The analysis screen's work: reading a piece's score and working out its analysis, and, in development only, reading prepared passages.
+ * The module that reads prepared passages is loaded only in development, so that a production build does not include it.
+ */
+const analysisPassageEffects: AnalysisPassageEffects = {
+  ...createAnalysisWork(),
+  loadAnalysisPassage: async (name) => {
+    if (!import.meta.env.DEV)
+      throw new Error("Prepared passages open only in development.");
+    const module = await import("#web/effects/analysis-passages.ts");
+    return module.loadAnalysisPassage(name);
+  },
+};

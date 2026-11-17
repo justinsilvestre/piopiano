@@ -41,12 +41,18 @@ import {
   settledPedal,
   type Toleration,
 } from "#state/harmonicAnalysis/engine/embellishmentHypotheses.ts";
+import type { Expectation } from "#state/harmonicAnalysis/engine/expectation.ts";
 import {
   type Expectations,
   expectationChanges,
   expectationsAfter,
 } from "#state/harmonicAnalysis/engine/expectations.ts";
 import { derivedFigures } from "#state/harmonicAnalysis/engine/figureHypotheses.ts";
+import {
+  hindsightStart,
+  likelihoodsWithSettledKept,
+  settledFinder,
+} from "#state/harmonicAnalysis/engine/hindsight.ts";
 import {
   type ChordHypothesis,
   type Hypothesis,
@@ -56,6 +62,7 @@ import {
 import { keyEvidenceOf } from "#state/harmonicAnalysis/engine/keyEvidence.ts";
 import {
   isIncompleteTriad,
+  keepsKeyOpen,
   openedKeys,
   updatedKey,
 } from "#state/harmonicAnalysis/engine/keyHypotheses.ts";
@@ -98,13 +105,17 @@ import {
 import { derivedSequences } from "#state/harmonicAnalysis/engine/sequenceHypotheses.ts";
 import { derivedSuccessions } from "#state/harmonicAnalysis/engine/successionHypotheses.ts";
 import { derivedTonicizations } from "#state/harmonicAnalysis/engine/tonicizationHypotheses.ts";
+import { VersionedMap } from "#state/harmonicAnalysis/engine/versionedMap.ts";
 import {
   type Heard,
   heardUpTo,
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
 
-/** What the engine holds after an event: every hypothesis so far, by id, and what the event changed. */
+/**
+ * What the engine holds after an event: every hypothesis so far, by id, and what the event changed.
+ * The maps of the snapshots of one passage are views of one record kept event by event, so that a snapshot holds no copy of what came before.
+ */
 export type Snapshot = Readonly<{
   heard: Heard;
   hypotheses: ReadonlyMap<string, Hypothesis>;
@@ -130,6 +141,13 @@ type KeyShortfallAt = (id: string, event: number) => number;
 
 /** The engine's snapshot after each event of the passage, in order. */
 export function analyse(observations: Observations): readonly Snapshot[] {
+  return [...snapshotsOf(observations)];
+}
+
+/** The engine's snapshots one event at a time, so that a long passage can be analysed in turns between other work. */
+export function* snapshotsOf(
+  observations: Observations,
+): Generator<Snapshot, void, undefined> {
   let hypotheses: ReadonlyMap<string, Hypothesis> = new Map();
   let keyHeard: string | undefined;
   let memory: Memory = {
@@ -139,15 +157,25 @@ export function analyse(observations: Observations): readonly Snapshot[] {
   };
   let likelihoodsBefore: ReadonlyMap<string, number> = new Map();
   let expectationsBefore: Expectations = new Map();
-  return observations.events.map((_, eventIndex) => {
+  const record = {
+    hypotheses: new VersionedMap<Hypothesis>(),
+    likelihoods: new VersionedMap<number>(),
+    expectations: new VersionedMap<Expectation>(),
+  };
+  for (
+    let eventIndex = 0;
+    eventIndex < observations.events.length;
+    eventIndex++
+  ) {
     const heard = heardUpTo(observations, eventIndex);
     const revision = revised(heard, hypotheses, keyHeard, memory);
     const { rankings } = revision;
     const ranked = Object.values(rankings);
-    const likelihoods = likelihoodsAmong(
+    const likelihoods = likelihoodsWithSettledKept(
+      likelihoodsAmong(revision.hypotheses, ranked, revision.keyShortfallAt),
+      likelihoodsBefore,
       revision.hypotheses,
-      ranked,
-      revision.keyShortfallAt,
+      settledFinder(revision.hypotheses, hindsightStart(heard)),
     );
     const expectations = expectationsAfter(
       heard,
@@ -177,15 +205,22 @@ export function analyse(observations: Observations): readonly Snapshot[] {
     likelihoodsBefore = likelihoods;
     expectationsBefore = expectations;
     keyHeard = rankings.Key?.best.at(-1)?.id;
-    return {
+    record.hypotheses.recordMap(
+      eventIndex,
+      revision.hypotheses,
+      revision.hypotheses.changesSince(0).keys(),
+    );
+    record.likelihoods.recordMap(eventIndex, likelihoods);
+    record.expectations.recordMap(eventIndex, expectations);
+    yield {
       heard,
-      hypotheses,
+      hypotheses: record.hypotheses.asOf(eventIndex),
       changes,
       rankings,
-      likelihoods,
-      expectations,
+      likelihoods: record.likelihoods.asOf(eventIndex),
+      expectations: record.expectations.asOf(eventIndex),
     };
-  });
+  }
 }
 
 /**
@@ -198,7 +233,7 @@ export function revised(
   keyHeard: string | undefined,
   memory: Memory,
 ): Readonly<{
-  hypotheses: ReadonlyMap<string, Hypothesis>;
+  hypotheses: Revision;
   rankings: Rankings;
   /** How far the best path that hears a key at an event falls behind the best path of keys. */
   keyShortfallAt: KeyShortfallAt;
@@ -207,17 +242,19 @@ export function revised(
   const found = new Revision(before);
   const log = new BuilderLog(found, memory.unseen);
   const rankings: Partial<Record<RankedKind, Ranking>> = {};
+  const isSettled = settledFinder(before, hindsightStart(heard));
   // A hypothesis outranked stays unlikely, even where the hypotheses it was built from would give it again, until one of its conditions for reevaluation is met.
-  // One unlikely only through what it rests on comes back wherever its layer finds it again.
+  // One unlikely only through what it rests on comes back wherever its layer finds it again. A settled hypothesis stays as it is.
   const add = (hypotheses: Iterable<Hypothesis>) => {
     for (const hypothesis of hypotheses) {
       const known = found.get(hypothesis.id);
+      if (isSettled(hypothesis.id)) continue;
       if (known === undefined || !isOutranked(known))
         found.set(hypothesis.id, hypothesis);
     }
   };
   const derive: Derive = (name, build) => {
-    add(build(log.take(name)));
+    add(build(withoutSettled(log.take(name), isSettled)));
     log.seeOwn(name);
   };
   let isBassLikelyAt = (_id: string, _event: number) => true;
@@ -255,7 +292,9 @@ export function revised(
     if (kind === "Phrase") add(cadencesFollowingPhrases(found));
     derive("support", (changes) => withoutSupport(found, changes));
   };
-  const reconsidered = reconsideredByNotes(heard, before, keyHeard);
+  const reconsidered = reconsideredByNotes(heard, before, keyHeard).filter(
+    (each) => !isSettled(each.id),
+  );
   for (const hypothesis of reconsidered) found.set(hypothesis.id, hypothesis);
   const tolerations: Toleration[] = [];
   const resolutions: Resolution[] = [];
@@ -332,7 +371,11 @@ export function revised(
         (each) => isOverObservedBass(heard, each),
       ),
       found,
-      before,
+      keepsKeyOpen(
+        heard,
+        before,
+        (id) => memory.bestKeyIds.has(id) && id !== keyHeard,
+      ),
     ),
   ];
   add(opened);
@@ -359,7 +402,7 @@ export function revised(
     found,
     before,
     rankings.Phrase?.best ?? [],
-  );
+  ).filter((each) => !isSettled(each.id));
   for (const hypothesis of atCadence) found.set(hypothesis.id, hypothesis);
   if (atCadence.length > 0) {
     add(cadencesFollowingPhrases(found));
@@ -367,6 +410,9 @@ export function revised(
   }
   for (const hypothesis of [...reconsidered, ...atCadence])
     keepAsBefore(found, before, hypothesis.id);
+  // Whatever else this event did to a settled hypothesis is undone.
+  for (const id of found.changesSince(0).keys())
+    if (isSettled(id)) found.set(id, before.get(id) as Hypothesis);
   return {
     hypotheses: found,
     rankings,
@@ -423,6 +469,14 @@ function linesAfter(
   return withLinesReplaced(hypotheses, voiceLines(heard, bassNoteIds));
 }
 
+/** The changes without those of settled hypotheses, which the builders of derived layers no longer work from. */
+function withoutSettled(
+  changes: Changes,
+  isSettled: (id: string) => boolean,
+): Changes {
+  return new Map([...changes].filter(([id]) => !isSettled(id)));
+}
+
 /** The changes, with the keys that joined or left the best path of keys counted among them. */
 function withKeysJoiningOrLeaving(
   changes: Changes,
@@ -436,12 +490,16 @@ function withKeysJoiningOrLeaving(
   return joined(changes, new Map(moved.map((id) => [id, hypotheses.get(id)])));
 }
 
+/**
+ * Whether the chord is unlikely and its span has not ended, whether rivals outranked it or what it rests on became unlikely.
+ * An unlikely hypothesis is kept up to date so that it can be weighed again as it stands, so such a chord goes on being followed.
+ */
 function isUnlikelyAndSounding(chord: ChordHypothesis): boolean {
-  return chord.end === undefined && isOutranked(chord);
+  return chord.end === undefined && chord.status === "Unlikely";
 }
 
 /**
- * An unlikely chord still sounding, with its span kept up to date by the notes just heard, so that it can be weighed again as it stands.
+ * An unlikely chord still sounding, with its span kept up to date by the notes just heard.
  * It stays unlikely meanwhile, and nothing opens from it.
  */
 function followedUnlikely(

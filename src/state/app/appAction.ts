@@ -3,6 +3,10 @@ import { ActionType } from "#state/app/actionType.ts";
 import { type AppOwnAction, appActions } from "#state/app/appActions.ts";
 import type { Merged } from "#state/app/merged.ts";
 import {
+  type AnalysisPassageAction,
+  analysisPassageActions,
+} from "#state/effects/analysisPassageActions.ts";
+import {
   type AssistantAction,
   assistantActions,
 } from "#state/effects/assistantActions.ts";
@@ -81,6 +85,7 @@ import {
 
 const featureActionCreators = [
   appActions,
+  analysisPassageActions,
   assistantActions,
   builtInActions,
   fileActions,
@@ -115,6 +120,7 @@ export const actions = Object.assign({}, ...featureActionCreators) as Merged<
 
 export type AppAction =
   | AppOwnAction
+  | AnalysisPassageAction
   | AssistantAction
   | BuiltInAction
   | FileAction

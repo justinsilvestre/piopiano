@@ -62,7 +62,7 @@ test("choosing a reading's bar follows the likeliest way of hearing the passage 
 }) => {
   await openAnalysis(page);
   await page.getByRole("button", { name: "Worked out by the app" }).click();
-  await page.getByRole("button", { name: /^Measure 6, beat 4:/ }).click();
+  await page.getByRole("button", { name: /^Measure 6, beat 4(:|$)/ }).click();
   const numeral = page.getByRole("button", { name: /^Numerals: G: viiø⁷\./ });
   await expect(numeral).toHaveCount(0);
   await page.getByRole("button", { name: /^Key: G major\./ }).click();
