@@ -21,9 +21,10 @@ export function equals(a: unknown, b: unknown): boolean {
 }
 
 function arraysEqual(a: readonly unknown[], b: readonly unknown[]) {
-  return (
-    a.length === b.length && a.every((item, index) => equals(item, b[index]))
-  );
+  if (a.length !== b.length) return false;
+  for (let index = 0; index < a.length; index++)
+    if (!equals(a[index], b[index])) return false;
+  return true;
 }
 
 function mapsEqual(
@@ -44,7 +45,8 @@ function setsEqual(a: ReadonlySet<unknown>, b: ReadonlySet<unknown>) {
 
 /** Fields whose value is `undefined` count as absent, as a field that is missing would. */
 function objectsEqual(a: Record<string, unknown>, b: Record<string, unknown>) {
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-  for (const key of keys) if (!equals(a[key], b[key])) return false;
+  for (const key of Object.keys(a)) if (!equals(a[key], b[key])) return false;
+  for (const key of Object.keys(b))
+    if (!Object.hasOwn(a, key) && !equals(a[key], b[key])) return false;
   return true;
 }

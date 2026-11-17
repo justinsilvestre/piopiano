@@ -7,7 +7,9 @@ import * as Sort from "#state/library/sort.ts";
 import type { Request as ScalesRequest } from "#state/scales/request.ts";
 import * as PieceGrade from "#state/sightReading/pieceGrade.ts";
 
-/** `ScalesExerciseRoute` plays scales and arpeggios from memory; `ScaleItemRoute` opens one, named by its id, with its score. */
+/**
+ * `ScalesExerciseRoute` plays scales and arpeggios from memory; `ScaleItemRoute` opens one, named by its id, with its score.
+ */
 export type Route =
   | { kind: "HomeRoute" }
   | ({ kind: "LibraryRoute" } & LibraryQuery)

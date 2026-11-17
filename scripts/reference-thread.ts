@@ -11,14 +11,12 @@ import { z } from "zod";
 import { parse } from "#core/schema.ts";
 import * as Key from "#state/score/key.ts";
 import * as KeyFinding from "#state/score/keyFinding.ts";
-import type { Measure } from "#state/score/measure.ts";
-import type { Step } from "#state/score/step.ts";
 import * as Suggestions from "#state/score/suggestions.ts";
-import { extractedList } from "./extracted-score.ts";
+import { extractedMeasures, extractedSteps } from "./extracted-score.ts";
 
 const requestSchema = z.object({
-  measures: extractedList<Measure>(),
-  steps: extractedList<Step>(),
+  measures: extractedMeasures(),
+  steps: extractedSteps(),
 });
 
 parentPort?.on("message", (request: unknown) => {
