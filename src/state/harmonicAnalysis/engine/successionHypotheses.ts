@@ -17,6 +17,7 @@ import {
   type KeyStanding,
   keysByStatus,
 } from "#state/harmonicAnalysis/engine/keyStanding.ts";
+import { startingAtFinder } from "#state/harmonicAnalysis/engine/placeLookup.ts";
 import {
   anchorsNear,
   changedRanges,
@@ -25,6 +26,9 @@ import {
 } from "#state/harmonicAnalysis/engine/rebuilding.ts";
 import {
   type Changes,
+  dependentsOf,
+  inFirstSetOrder,
+  meeting,
   ofKinds,
 } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
@@ -34,7 +38,11 @@ import {
 import { deceptiveProgression } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { familyOf, symbolOf } from "#state/harmonicAnalysis/patterns/chord.ts";
 import { dominantWithSubstitutedSixth } from "#state/harmonicAnalysis/patterns/dominantWithSubstitutedSixth.ts";
-import { keyId, keyName } from "#state/harmonicAnalysis/patterns/key.ts";
+import {
+  type Key,
+  keyId,
+  keyName,
+} from "#state/harmonicAnalysis/patterns/key.ts";
 import {
   chromaticMediant,
   mediantChain,
@@ -57,6 +65,9 @@ export const successionConditions = {
   substitutedSixth:
     "A triad on the third degree over the fifth goes to I, so that its root is the sixth above a dominant whose fifth it replaces.",
 } as const;
+
+/** The most chords after the first that a chain of chromatic mediants is followed through. */
+const LONGEST_CHAIN = 12;
 
 /** The patterns heard here, as against the other successions heard elsewhere. */
 const OWN_PATTERNS: readonly Pattern[] = [
@@ -103,7 +114,11 @@ export function derivedSuccessions(
     found.set(hypothesis.id, hypothesis);
   for (const each of numeralSuccessions(hypotheses, numerals, near, standing))
     add(each);
-  const pairs = mediantPairs(chords, near);
+  const pairs = mediantPairs(
+    chords,
+    near,
+    startingAtFinder(hypotheses, "Chord"),
+  );
   for (const each of mediantRelations(pairs)) add(each);
   const kept = rebuiltFrom(
     found,
@@ -124,19 +139,15 @@ function numeralSuccessions(
   near: ReadonlySet<string>,
   standing: KeyStanding,
 ): readonly SuccessionHypothesis[] {
-  const startingAt = groupedBy(
-    numerals,
-    (each) => `${keyId(each.key)}@${each.start}`,
-  );
-  const keys = ofKinds(hypotheses, [
-    "Chord",
-    "Key",
-    "Numeral",
-    "Succession",
-  ]).flatMap((each) => (each.kind === "Key" && isLive(each) ? [each] : []));
+  // The numeral after one and the keys that hold both may have settled, so they are looked up by place.
+  const numeralsStartingAt = startingAtFinder(hypotheses, "Numeral");
+  const startingAt = (key: Key, event: number) =>
+    numeralsStartingAt(event).filter((each) => keyId(each.key) === keyId(key));
   const isHeld = (first: NumeralHypothesis, second: NumeralHypothesis) =>
-    keys.some(
+    meeting(hypotheses, ["Key"], first.start, second.start).some(
       (key) =>
+        key.kind === "Key" &&
+        isLive(key) &&
         keyId(key.key) === keyId(first.key) &&
         key.start <= first.start &&
         (key.end === undefined || key.end > second.start) &&
@@ -145,7 +156,7 @@ function numeralSuccessions(
     );
   return numerals.flatMap((first) => {
     if (first.end === undefined || !near.has(first.id)) return [];
-    const next = startingAt.get(`${keyId(first.key)}@${first.end}`) ?? [];
+    const next = startingAt(first.key, first.end);
     return next.flatMap((second) => [
       ...(isDeceptive(hypotheses, first, second) && isHeld(first, second)
         ? [deceptive(first, second)]
@@ -231,12 +242,12 @@ function substitutedSixth(
 function mediantPairs(
   chords: readonly ChordHypothesis[],
   near: ReadonlySet<string>,
+  startingAt: (event: number) => readonly ChordHypothesis[],
 ): readonly Pair[] {
-  const startingAt = groupedBy(chords, (each) => String(each.start));
   return chords.flatMap((first) =>
     first.end === undefined || !near.has(first.id)
       ? []
-      : (startingAt.get(String(first.end)) ?? []).flatMap((second) => {
+      : startingAt(first.end).flatMap((second) => {
           const pattern = mediantRelationOf(first.chord, second.chord);
           return pattern === undefined ? [] : [{ first, second, pattern }];
         }),
@@ -256,14 +267,39 @@ function mediantRelations(
   );
 }
 
-/** The chromatic mediant relationships heard, from those just found and those kept from before, in the order of their first chords. */
+/**
+ * The chromatic mediant relationships heard, from those just found and those kept from before, in the order of their first chords.
+ * Those that have settled are found by going back from the others through the chords that both rest on, as far as a chain can reach.
+ */
 function chromaticPairs(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   successions: readonly SuccessionHypothesis[],
 ): readonly Pair[] {
+  const isChromatic = (each: Hypothesis | undefined) =>
+    each?.kind === "Succession" && each.pattern === chromaticMediant;
+  const listed = ofKinds(hypotheses, ["Succession"]).filter(isChromatic);
+  const known = new Map(listed.map((each) => [each.id, each] as const));
+  let current = [...listed, ...successions.filter(isChromatic)];
+  for (let step = 0; step < LONGEST_CHAIN && current.length > 0; step++) {
+    current = current.flatMap((each) =>
+      dependentsOf(hypotheses, each.restsOn[0] ?? "").flatMap((id) => {
+        const before = hypotheses.get(id);
+        return before !== undefined &&
+          isChromatic(before) &&
+          before.restsOn[1] === each.restsOn[0] &&
+          !known.has(id)
+          ? [before]
+          : [];
+      }),
+    );
+    for (const each of current) known.set(each.id, each);
+  }
   const latest = new Map(
-    [...hypotheses.values(), ...successions].flatMap((each) =>
-      each.kind === "Succession" && each.pattern === chromaticMediant
+    [
+      ...inFirstSetOrder(hypotheses, [...known.values()]),
+      ...successions,
+    ].flatMap((each) =>
+      isChromatic(each) && each.kind === "Succession"
         ? [[each.id, each] as const]
         : [],
     ),
@@ -305,7 +341,7 @@ function mediantChains(
       const next = (after.get(last.second.id) ?? []).find((each) =>
         isSameStep(each, last),
       );
-      if (next === undefined || chain.length > 12) break;
+      if (next === undefined || chain.length > LONGEST_CHAIN) break;
       chain.push(next.second);
       last = next;
     }

@@ -9,6 +9,7 @@
 import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
 import { phrasesEndingFinder } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
 import {
+  chordsBeginningWith,
   type Dependence,
   dependenceOf,
   supportsAmong,
@@ -58,9 +59,6 @@ export function likelihoodsAmong(
         "Key",
       );
     };
-  const chords = [...hypotheses.values()].filter(
-    (each) => each.kind === "Chord",
-  );
   const found = new Map<string, number>();
   const phrasesEnding = phrasesEndingFinder(hypotheses);
   const likelihoodAsGoal = (hypothesis: Hypothesis): number =>
@@ -85,7 +83,7 @@ export function likelihoodsAmong(
           dependenceOf(hypothesis),
           supportsAmong(
             (id) => hypotheses.get(id),
-            () => chords,
+            () => chordsBeginningWith(hypotheses, hypothesis),
             hypothesis,
           ),
           likelihoodUnder(hypothesis),

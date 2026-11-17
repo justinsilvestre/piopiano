@@ -3,6 +3,7 @@ import {
   chordForTest,
   keyForTest,
 } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
+import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   BuilderLog,
   Revision,
@@ -11,7 +12,7 @@ import {
 const first = keyForTest("first", [0, undefined]);
 const second = keyForTest("second", [2, undefined], ["first"]);
 
-function revisionOf(...hypotheses: readonly ReturnType<typeof keyForTest>[]) {
+function revisionOf(...hypotheses: readonly Hypothesis[]) {
   return new Revision(new Map(hypotheses.map((each) => [each.id, each])));
 }
 
@@ -77,6 +78,46 @@ describe("Revision", () => {
       const live = revision.liveOfKind("Key");
       revision.set("chord", chordForTest("chord", [0, undefined]));
       expect(revision.liveOfKind("Key")).toBe(live);
+    });
+  });
+
+  describe("when a hypothesis is settled", () => {
+    const early = chordForTest("early", [0, 4]);
+    const late = chordForTest("late", [4, undefined]);
+    const settledOne = () => {
+      const revision = revisionOf(early, late);
+      revision.settle([early.id]);
+      return new Revision(revision);
+    };
+
+    it("no longer lists it", () => {
+      expect(settledOne().ofKind("Chord")).toEqual([late]);
+    });
+
+    it("still finds it by its id", () => {
+      expect(settledOne().get(early.id)).toBe(early);
+    });
+
+    it("finds it by place", () => {
+      expect(settledOne().meeting(["Chord"], 2, 3)).toEqual([early]);
+    });
+
+    it("finds it by place among the listed ones, in the order they were first set", () => {
+      expect(settledOne().meeting(["Chord"], 4, 4)).toEqual([early, late]);
+    });
+
+    it("finds it near a range", () => {
+      expect(settledOne().near(["Chord"], [[5, 6]], 1)).toEqual([early, late]);
+    });
+
+    it("leaves it out of what is near a range it does not reach", () => {
+      expect(settledOne().near(["Chord"], [[6, 7]], 1)).toEqual([late]);
+    });
+
+    it("finds a settled key by the name of its key", () => {
+      const revision = revisionOf(keyForTest("old", [0, 2]));
+      revision.settle(["old"]);
+      expect(revision.keysNamed("C").map((each) => each.id)).toEqual(["old"]);
     });
   });
 

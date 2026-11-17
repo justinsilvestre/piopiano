@@ -12,6 +12,7 @@ import type {
   NumeralHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { numeralsOverChordsMeeting } from "#state/harmonicAnalysis/engine/placeLookup.ts";
 import {
   anchorsNear,
   changedRanges,
@@ -19,6 +20,7 @@ import {
 } from "#state/harmonicAnalysis/engine/rebuilding.ts";
 import {
   type Changes,
+  near,
   ofKinds,
 } from "#state/harmonicAnalysis/engine/revision.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
@@ -38,9 +40,14 @@ export function derivedEmbellishingChords(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   changes: Changes,
 ): readonly EmbellishingChordHypothesis[] {
-  const all = ofKinds(hypotheses, ["Chord", "EmbellishingChord", "Numeral"]);
-  const numerals = all.flatMap((each) =>
-    each.kind === "Numeral" && isLive(each) ? [each] : [],
+  const ranges = changedRanges(
+    changes,
+    hypotheses,
+    (each) => each.kind === "Numeral" || each.kind === "Chord",
+    heard.eventIndex,
+  );
+  const numerals = near(hypotheses, ["Numeral"], ranges.merged, 1).flatMap(
+    (each) => (each.kind === "Numeral" && isLive(each) ? [each] : []),
   );
   const chordOf = (numeral: NumeralHypothesis) => {
     const chord = hypotheses.get(numeral.chordId);
@@ -50,33 +57,27 @@ export function derivedEmbellishingChords(
   };
   const bassMidiOf = (chord: ChordHypothesis) =>
     bassNoteOf(heard, hypotheses, chord)?.midi;
-  const tonics = numerals.filter((each) => each.harmonicFunction === "Tonic");
-  const near = anchorsNear(
-    numerals,
-    changes,
-    changedRanges(
-      changes,
-      hypotheses,
-      (each) => each.kind === "Numeral" || each.kind === "Chord",
-      heard.eventIndex,
-    ),
-  );
+  // The tonics around an embellishing chord may have settled, so they are looked up by place.
+  const tonicsMeeting = (from: number, to: number, key: NumeralHypothesis) =>
+    numeralsOverChordsMeeting(hypotheses, from, to).filter(
+      (each) =>
+        each.harmonicFunction === "Tonic" && keyId(each.key) === keyId(key.key),
+    );
+  const isNear = anchorsNear(numerals, changes, ranges);
   const found = new Map<string, EmbellishingChordHypothesis>();
   for (const middle of numerals) {
-    if (!near.has(middle.id)) continue;
+    if (!isNear.has(middle.id)) continue;
     const chord = chordOf(middle);
     if (
       !isDominantOverSecondDegree(chord.chord, middle.numeral, chord.bassMember)
     )
       continue;
-    const sameKey = tonics.filter(
-      (each) => keyId(each.key) === keyId(middle.key),
-    );
-    for (const before of sameKey.filter((each) =>
-      reachesTo(chordOf(each), chord.start),
+    const afterEnd = (chord.end ?? chord.start) + 1;
+    for (const before of tonicsMeeting(chord.start, chord.start, middle).filter(
+      (each) => reachesTo(chordOf(each), chord.start),
     ))
-      for (const after of sameKey.filter((each) =>
-        isAfter(chordOf(each), chord),
+      for (const after of tonicsMeeting(afterEnd - 1, afterEnd, middle).filter(
+        (each) => isAfter(chordOf(each), chord),
       )) {
         const role = roleOf(
           [
@@ -97,7 +98,7 @@ export function derivedEmbellishingChords(
   }
   return rebuiltFrom(
     found,
-    all.flatMap((each) =>
+    ofKinds(hypotheses, ["EmbellishingChord"]).flatMap((each) =>
       each.kind === "EmbellishingChord" &&
       (each.pattern === passingDominantChord ||
         each.pattern === neighborDominantChord)
@@ -105,7 +106,7 @@ export function derivedEmbellishingChords(
         : [],
     ),
     (each) => each.restsOn[1],
-    near,
+    isNear,
   );
 }
 

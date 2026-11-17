@@ -14,6 +14,7 @@ import type {
   Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { numeralsOverChordsMeeting } from "#state/harmonicAnalysis/engine/placeLookup.ts";
 import {
   anchorsNear,
   changedRanges,
@@ -21,6 +22,7 @@ import {
 } from "#state/harmonicAnalysis/engine/rebuilding.ts";
 import {
   type Changes,
+  near,
   ofKinds,
 } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
@@ -40,9 +42,14 @@ export function derivedCadentialSixFours(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   changes: Changes,
 ): readonly EmbellishingChordHypothesis[] {
-  const all = ofKinds(hypotheses, ["Chord", "EmbellishingChord", "Numeral"]);
-  const numerals = all.flatMap((each) =>
-    each.kind === "Numeral" && isLive(each) ? [each] : [],
+  const ranges = changedRanges(
+    changes,
+    hypotheses,
+    (each) => each.kind === "Numeral" || each.kind === "Chord",
+    heard.eventIndex,
+  );
+  const numerals = near(hypotheses, ["Numeral"], ranges.merged, 1).flatMap(
+    (each) => (each.kind === "Numeral" && isLive(each) ? [each] : []),
   );
   const chordOf = (numeral: NumeralHypothesis) =>
     hypotheses.get(numeral.chordId) as ChordHypothesis;
@@ -50,19 +57,10 @@ export function derivedCadentialSixFours(
     bassNoteOf(heard, hypotheses, chord)?.pitchClass;
   const weightAt = (eventIndex: number) =>
     eventOf(heard, eventIndex)?.metricWeight ?? 0;
-  const near = anchorsNear(
-    numerals,
-    changes,
-    changedRanges(
-      changes,
-      hypotheses,
-      (each) => each.kind === "Numeral" || each.kind === "Chord",
-      heard.eventIndex,
-    ),
-  );
+  const isNear = anchorsNear(numerals, changes, ranges);
   const found = new Map<string, EmbellishingChordHypothesis>();
   for (const sixFour of numerals) {
-    if (!near.has(sixFour.id)) continue;
+    if (!isNear.has(sixFour.id)) continue;
     const chord = chordOf(sixFour);
     if (!isTonicSixFour(chord.chord, sixFour.numeral, chord.bassMember))
       continue;
@@ -72,15 +70,18 @@ export function derivedCadentialSixFours(
       found.set(hypothesis.id, hypothesis);
       continue;
     }
-    const resolutions = numerals.filter((each) => {
-      const next = chordOf(each);
-      return (
-        keyId(each.key) === keyId(sixFour.key) &&
-        next.start === end &&
-        isRootPositionDominant(next.chord, each.numeral, next.bassMember) &&
-        bassOf(next) === bassOf(chord)
-      );
-    });
+    // The dominant after it may have settled, so it is looked up by place.
+    const resolutions = numeralsOverChordsMeeting(hypotheses, end, end).filter(
+      (each) => {
+        const next = chordOf(each);
+        return (
+          keyId(each.key) === keyId(sixFour.key) &&
+          next.start === end &&
+          isRootPositionDominant(next.chord, each.numeral, next.bassMember) &&
+          bassOf(next) === bassOf(chord)
+        );
+      },
+    );
     if (resolutions.length === 0) continue;
     const confirmed = opened(
       sixFour,
@@ -100,13 +101,13 @@ export function derivedCadentialSixFours(
   }
   return rebuiltFrom(
     found,
-    all.flatMap((each) =>
+    ofKinds(hypotheses, ["EmbellishingChord"]).flatMap((each) =>
       each.kind === "EmbellishingChord" && each.role === "Cadential"
         ? [each]
         : [],
     ),
     (each) => each.restsOn[0],
-    near,
+    isNear,
   );
 }
 

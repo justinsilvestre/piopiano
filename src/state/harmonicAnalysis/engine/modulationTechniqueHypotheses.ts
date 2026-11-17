@@ -19,6 +19,7 @@ import {
 } from "#state/harmonicAnalysis/engine/rebuilding.ts";
 import {
   type Changes,
+  meeting,
   ofKinds,
 } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
@@ -53,9 +54,6 @@ export function derivedModulationTechniques(
   const modulations = all.flatMap((each) =>
     each.kind === "Modulation" && isLive(each) ? [each] : [],
   );
-  const sequences = all.flatMap((each) =>
-    each.kind === "Sequence" && isLive(each) ? [each] : [],
-  );
   const near = anchorsNear(
     modulations,
     changes,
@@ -76,8 +74,11 @@ export function derivedModulationTechniques(
     const sequence =
       point === undefined
         ? undefined
-        : sequences.find(
+        : // The sequence through the point may have settled, so it is looked up by place.
+          meeting(hypotheses, ["Sequence"], point.start, point.start).find(
             (one) =>
+              one.kind === "Sequence" &&
+              isLive(one) &&
               one.start < point.start &&
               (one.end === undefined || one.end > point.start),
           );

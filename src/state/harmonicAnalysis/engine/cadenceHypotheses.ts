@@ -26,6 +26,7 @@ import type {
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLongEnoughForPhrase } from "#state/harmonicAnalysis/engine/phraseLength.ts";
+import { numeralsOverChordsMeeting } from "#state/harmonicAnalysis/engine/placeLookup.ts";
 import {
   anchorsNear,
   changedRanges,
@@ -33,6 +34,7 @@ import {
 } from "#state/harmonicAnalysis/engine/rebuilding.ts";
 import {
   type Changes,
+  near,
   ofKinds,
 } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
@@ -77,29 +79,23 @@ export function derivedCadences(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   changes: Changes,
 ): readonly CadenceHypothesis[] {
-  const all = ofKinds(hypotheses, ["Cadence", "Chord", "Numeral"]);
-  const numerals = all.flatMap((each) =>
-    each.kind === "Numeral" && isLive(each) ? [each] : [],
+  const ranges = changedRanges(
+    changes,
+    hypotheses,
+    (each) => each.kind === "Numeral" || each.kind === "Chord",
+    heard.eventIndex,
+  );
+  const numerals = near(hypotheses, ["Numeral"], ranges.merged, 1).flatMap(
+    (each) => (each.kind === "Numeral" && isLive(each) ? [each] : []),
   );
   const chordOf = (numeral: NumeralHypothesis) =>
     chordHypothesisOf(hypotheses, numeral.chordId);
-  const endingAt = new Map<string, NumeralHypothesis[]>();
-  for (const numeral of numerals) {
-    const end = chordOf(numeral).end;
-    if (end === undefined) continue;
-    const place = placeOf(numeral.key, end);
-    endingAt.set(place, [...(endingAt.get(place) ?? []), numeral]);
-  }
-  const near = anchorsNear(
-    numerals,
-    changes,
-    changedRanges(
-      changes,
-      hypotheses,
-      (each) => each.kind === "Numeral" || each.kind === "Chord",
-      heard.eventIndex,
-    ),
-  );
+  // The chord before a cadence's goal may have settled, so it is looked up by place.
+  const endingAt = (key: Key, event: number) =>
+    numeralsOverChordsMeeting(hypotheses, event, event).filter(
+      (each) => keyId(each.key) === keyId(key) && chordOf(each).end === event,
+    );
+  const isNear = anchorsNear(numerals, changes, ranges);
   const found = new Map<string, CadenceHypothesis>();
   const add = (
     goal: NumeralHypothesis,
@@ -119,7 +115,7 @@ export function derivedCadences(
     found.set(cadence.id, cadence);
   };
   for (const goal of numerals) {
-    if (!near.has(goal.id)) continue;
+    if (!isNear.has(goal.id)) continue;
     const goalChord = chordOf(goal);
     if (
       goalChord.bassMember === SIX_FOUR &&
@@ -130,7 +126,7 @@ export function derivedCadences(
     // A cadence is the goal of a passage in its key, so the key is heard before the goal arrives.
     if ((hypotheses.get(goal.restsOn[1] ?? "")?.start ?? 0) >= goalChord.start)
       continue;
-    const before = endingAt.get(placeOf(goal.key, goalChord.start)) ?? [];
+    const before = endingAt(goal.key, goalChord.start);
     const bassOf = (approach: NumeralHypothesis) =>
       chordOf(approach).bassMember;
     if (isHalfCadenceGoal(goalChord.chord, goal.numeral)) {
@@ -205,12 +201,12 @@ export function derivedCadences(
       });
     });
   }
-  const earlier = all.flatMap((each) =>
+  const earlier = ofKinds(hypotheses, ["Cadence"]).flatMap((each) =>
     each.kind === "Cadence" ? [each] : [],
   );
   const lost = earlier.filter(
     (each) =>
-      near.has(each.restsOn.at(-1) ?? "") &&
+      isNear.has(each.restsOn.at(-1) ?? "") &&
       !found.has(each.id) &&
       (isLive(each) || isWaitingForPhrase(each)),
   );
@@ -259,11 +255,6 @@ function imperfectKindOf(
   return approachBassMember !== 0 || goalBassMember !== 0
     ? invertedImperfectAuthenticCadence
     : imperfectAuthenticCadence;
-}
-
-/** A key and an event, as one key for looking up the numerals of that key whose chords end at that event. */
-function placeOf(key: Key, eventIndex: number): string {
-  return `${keyId(key)}@${eventIndex}`;
 }
 
 function chordHypothesisOf(

@@ -59,6 +59,7 @@ import { derivedFigures } from "#state/harmonicAnalysis/engine/figureHypotheses.
 import {
   endedBeforeFinder,
   hindsightStart,
+  isBeyondHindsight,
   isWeighedWhole,
   likelihoodsKept,
   settledFinder,
@@ -88,6 +89,7 @@ import {
   voiceLines,
   withLinesReplaced,
 } from "#state/harmonicAnalysis/engine/lineHypotheses.ts";
+import { MapWithFallback } from "#state/harmonicAnalysis/engine/mapWithFallback.ts";
 import { derivedModulations } from "#state/harmonicAnalysis/engine/modulationHypotheses.ts";
 import { derivedModulationTechniques } from "#state/harmonicAnalysis/engine/modulationTechniqueHypotheses.ts";
 import { derivedNumerals } from "#state/harmonicAnalysis/engine/numeralHypotheses.ts";
@@ -187,6 +189,7 @@ export function* snapshotsOf(
   };
   let likelihoodsBefore: ReadonlyMap<string, number> = new Map();
   let expectationsBefore: Expectations = new Map();
+  const settledLikelihoods = new Map<string, number>();
   const record = {
     hypotheses: new VersionedMap<Hypothesis>(),
     likelihoods: new VersionedMap<number>(),
@@ -205,10 +208,13 @@ export function* snapshotsOf(
       revision.hypotheses,
       rankings,
       revision.keyShortfallAt,
-      likelihoodsKept(
-        likelihoodsBefore,
-        revision.hypotheses,
-        endedBeforeFinder(revision.hypotheses, hindsightStart(heard)),
+      new MapWithFallback(
+        likelihoodsKept(
+          likelihoodsBefore,
+          revision.hypotheses,
+          endedBeforeFinder(revision.hypotheses, hindsightStart(heard)),
+        ),
+        settledLikelihoods,
       ),
     );
     const expectations = expectationsAfter(
@@ -236,18 +242,30 @@ export function* snapshotsOf(
       ...expectationChanges(expectationsBefore, expectations, eventIndex),
     ];
     const { reaches } = memory;
-    hypotheses = revision.hypotheses;
-    memory = revision.memory;
-    likelihoodsBefore = likelihoods;
-    expectationsBefore = expectations;
     keyHeard = rankings.Key?.best.at(-1)?.id;
     record.hypotheses.recordMap(
       eventIndex,
       revision.hypotheses,
       revision.hypotheses.changesSince(0).keys(),
     );
-    record.likelihoods.recordMap(eventIndex, likelihoods);
-    record.expectations.recordMap(eventIndex, expectations);
+    record.likelihoods.recordMap(eventIndex, likelihoods, [
+      ...likelihoods.keys(),
+      ...[...likelihoodsBefore.keys()].filter((id) => !likelihoods.has(id)),
+    ]);
+    record.expectations.recordMap(eventIndex, expectations, [
+      ...expectations.keys(),
+      ...[...expectationsBefore.keys()].filter((id) => !expectations.has(id)),
+    ]);
+    const settling = settledAfter(revision.hypotheses, hindsightStart(heard));
+    revision.hypotheses.settle(settling);
+    for (const id of settling) {
+      const likelihood = likelihoods.get(id);
+      if (likelihood !== undefined) settledLikelihoods.set(id, likelihood);
+    }
+    hypotheses = revision.hypotheses;
+    memory = revision.memory;
+    likelihoodsBefore = withoutKeys(likelihoods, settling);
+    expectationsBefore = withoutRaisedBy(expectations, settling);
     yield {
       heard,
       hypotheses: record.hypotheses.asOf(eventIndex),
@@ -258,6 +276,62 @@ export function* snapshotsOf(
       reaches,
     };
   }
+}
+
+/**
+ * The ids of the listed hypotheses that are settled once the event is heard, which later events no longer work through.
+ * Their likelihoods and the expectations they raised stay as they stood.
+ * Cadences and phrases stay listed although settled, since phrases are found from every cadence and weighed over the whole passage,
+ * and so does whatever a listed hypothesis rests on, which the builders read when they work that one out again.
+ */
+function settledAfter(
+  hypotheses: Revision,
+  horizon: number,
+): ReadonlySet<string> {
+  const isSettled = settledFinder(hypotheses, horizon);
+  const settling = new Set(
+    [...hypotheses.keys()].filter((id) => {
+      const hypothesis = hypotheses.get(id);
+      return (
+        hypothesis !== undefined &&
+        hypothesis.kind !== "Cadence" &&
+        hypothesis.kind !== "Phrase" &&
+        isBeyondHindsight(hypothesis, horizon) &&
+        isSettled(id)
+      );
+    }),
+  );
+  const isHeldByListed = (id: string) =>
+    hypotheses
+      .dependentsOf(id)
+      .some(
+        (each) =>
+          !settling.has(each) && Map.prototype.has.call(hypotheses, each),
+      );
+  let kept = [...settling].filter(isHeldByListed);
+  while (kept.length > 0) {
+    for (const id of kept) settling.delete(id);
+    kept = [...settling].filter(isHeldByListed);
+  }
+  return settling;
+}
+
+function withoutKeys<V>(
+  map: ReadonlyMap<string, V>,
+  keys: ReadonlySet<string>,
+): ReadonlyMap<string, V> {
+  return keys.size === 0
+    ? map
+    : new Map([...map].filter(([key]) => !keys.has(key)));
+}
+
+function withoutRaisedBy(
+  expectations: Expectations,
+  ids: ReadonlySet<string>,
+): Expectations {
+  return ids.size === 0
+    ? expectations
+    : new Map([...expectations].filter(([, each]) => !ids.has(each.raisedBy)));
 }
 
 /**

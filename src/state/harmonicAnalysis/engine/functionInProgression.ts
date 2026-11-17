@@ -11,10 +11,7 @@ import {
   type NumeralHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { changedVersions } from "#state/harmonicAnalysis/engine/rebuilding.ts";
-import {
-  type Changes,
-  ofKinds,
-} from "#state/harmonicAnalysis/engine/revision.ts";
+import type { Changes } from "#state/harmonicAnalysis/engine/revision.ts";
 import type { HarmonicFunction } from "#state/harmonicAnalysis/patterns/harmonicFunction.ts";
 
 /** The numeral's own function, or dominant for a tonic six-four that a live reading hears as cadential. */
@@ -28,14 +25,15 @@ export function functionInProgression(
 }
 
 /**
- * The live numerals that have a function where progressions are heard, each holding that function.
+ * The live numerals of those given that have a function where progressions are heard, each holding that function.
  * A tonic six-four heard as cadential holds the dominant function it has there.
  */
-export function numeralsWithFunctions(
+export function withFunctions(
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  numerals: readonly NumeralHypothesis[],
 ): readonly NumeralHypothesis[] {
-  return ofKinds(hypotheses, ["Numeral"]).flatMap((each) => {
-    if (each.kind !== "Numeral" || !isLive(each)) return [];
+  return numerals.flatMap((each) => {
+    if (!isLive(each)) return [];
     const harmonicFunction = functionInProgression(hypotheses, each);
     return harmonicFunction === undefined
       ? []

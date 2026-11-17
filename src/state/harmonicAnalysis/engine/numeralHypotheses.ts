@@ -11,6 +11,7 @@ import {
 } from "#state/harmonicAnalysis/engine/dependence.ts";
 import type {
   ChordHypothesis,
+  Hypothesis,
   KeyHypothesis,
   NumeralHypothesis,
   Reason,
@@ -59,14 +60,6 @@ export function derivedNumerals(
   standing: KeyStanding,
 ): readonly NumeralHypothesis[] {
   const { bestKeyIds } = standing;
-  const chords = hypotheses.ofKind("Chord").filter(isLive);
-  const keys = hypotheses
-    .ofKind("Key")
-    .filter(isLive)
-    .sort(
-      (first, second) =>
-        Number(bestKeyIds.has(first.id)) - Number(bestKeyIds.has(second.id)),
-    );
   const ranges = withRanges(
     changedRanges(
       changes,
@@ -76,16 +69,46 @@ export function derivedNumerals(
     ),
     standing.movedRanges,
   );
-  const near = anchorsNear(chords, changes, ranges);
+  // A settled chord is worked from again only where a chord, or the span or standing of a key, changed around it.
+  const settledRanges = withRanges(
+    changedRanges(
+      spanChanges(changes, hypotheses),
+      hypotheses,
+      (each) => each.kind === "Chord" || each.kind === "Key",
+      latest,
+    ),
+    standing.movedRanges,
+  );
+  const chords = hypotheses.inFirstSetOrder([
+    ...hypotheses.ofKind("Chord"),
+    ...settledRanges.merged.flatMap(([low, high]) =>
+      hypotheses.settledMeeting("Chord", low - 1, high + 1),
+    ),
+  ]);
+  const near = anchorsNear(
+    [...new Set(chords)].filter(isLive),
+    changes,
+    ranges,
+  );
+  const isBest = (key: Hypothesis) => Number(bestKeyIds.has(key.id));
+  // The keys over a chord may have settled, so they are looked up by place.
+  const keysOver = (chord: ChordHypothesis) =>
+    hypotheses
+      .meeting(["Key"], chord.start, chord.end ?? latest)
+      .flatMap((each) => (each.kind === "Key" && isLive(each) ? [each] : []))
+      .sort((first, second) => isBest(first) - isBest(second));
   const found = new Map<string, NumeralHypothesis>();
-  for (const chord of chords.filter((each) => near.has(each.id)))
-    for (const key of keys) {
-      const numeral = numeralFor(chord, key);
-      if (numeral === undefined) continue;
-      if (standing.supports(numeral, key)) found.set(numeral.id, numeral);
-      else if (!found.has(numeral.id) && isKnownLive(hypotheses, numeral.id))
-        found.set(numeral.id, setAsideWithKey(numeral));
-    }
+  for (const chord of [...new Set(chords)].filter(
+    (each) => isLive(each) && near.has(each.id),
+  ))
+    if (chord.kind === "Chord")
+      for (const key of keysOver(chord)) {
+        const numeral = numeralFor(chord, key);
+        if (numeral === undefined) continue;
+        if (standing.supports(numeral, key)) found.set(numeral.id, numeral);
+        else if (!found.has(numeral.id) && isKnownLive(hypotheses, numeral.id))
+          found.set(numeral.id, setAsideWithKey(numeral));
+      }
   return rebuiltFrom(
     found,
     hypotheses.ofKind("Numeral"),
@@ -95,6 +118,23 @@ export function derivedNumerals(
     each.status === "Closed" && !found.has(each.id)
       ? { ...each, reasons: [closedReasonOf(hypotheses, each)] }
       : each,
+  );
+}
+
+/** The changes of chords, and of keys only where a key's span or whether it is live changed: what a numeral reads of its key. */
+function spanChanges(changes: Changes, hypotheses: Revision): Changes {
+  return new Map(
+    [...changes].filter(([id, earlier]) => {
+      const now = hypotheses.get(id);
+      return (
+        (earlier ?? now)?.kind !== "Key" ||
+        earlier === undefined ||
+        now === undefined ||
+        earlier.start !== now.start ||
+        earlier.end !== now.end ||
+        isLive(earlier) !== isLive(now)
+      );
+    }),
   );
 }
 

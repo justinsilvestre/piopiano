@@ -15,7 +15,7 @@ import {
   type KeyHypothesis,
   type ModulationHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
+import { keysNamed, meeting } from "#state/harmonicAnalysis/engine/revision.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import {
   isInScale,
@@ -30,12 +30,13 @@ export function changesGoneOnFrom(
   hypotheses: Hypotheses,
   key: KeyHypothesis,
 ): readonly ModulationHypothesis[] {
-  return ofKinds(hypotheses, ["Modulation"]).flatMap((each) =>
-    each.kind === "Modulation" &&
-    each.point === key.start &&
-    keyId(each.from) === keyId(key.key)
-      ? [each]
-      : [],
+  return meeting(hypotheses, ["Modulation"], key.start, key.start).flatMap(
+    (each) =>
+      each.kind === "Modulation" &&
+      each.point === key.start &&
+      keyId(each.from) === keyId(key.key)
+        ? [each]
+        : [],
   );
 }
 
@@ -87,9 +88,7 @@ function confirmationsOf(
   hypotheses: Hypotheses,
   change: ModulationHypothesis,
 ): readonly Confirmation[] {
-  return ofKinds(hypotheses, ["Key"]).flatMap((other) => {
-    if (other.kind !== "Key" || keyId(other.key) !== keyId(change.to))
-      return [];
+  return keysNamed(hypotheses, keyId(change.to)).flatMap((other) => {
     const phrase = hypotheses.get(other.confirmedBy ?? "");
     return phrase?.kind === "Phrase"
       ? [{ since: phrase.goal, key: keyId(change.to), to: change.to }]

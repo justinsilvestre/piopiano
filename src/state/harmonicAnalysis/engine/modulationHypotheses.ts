@@ -28,6 +28,7 @@ import {
   type KeyStanding,
   keysByStatus,
 } from "#state/harmonicAnalysis/engine/keyStanding.ts";
+import { endingAtFinder } from "#state/harmonicAnalysis/engine/placeLookup.ts";
 import {
   changedRanges,
   changedVersions,
@@ -36,6 +37,9 @@ import {
 } from "#state/harmonicAnalysis/engine/rebuilding.ts";
 import {
   type Changes,
+  dependentsOf,
+  keysNamed,
+  meeting,
   ofKinds,
 } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
@@ -72,24 +76,10 @@ export function derivedModulations(
       const note = noteOf(heard, id);
       return note === undefined || isInScale(key, note.pitchClass);
     });
-  const all = ofKinds(hypotheses, [
-    "Cadence",
-    "Chord",
-    "Key",
-    "Modulation",
-    "Numeral",
-  ]);
-  const chords = all.flatMap((each) =>
-    each.kind === "Chord" && isLive(each) ? [each] : [],
-  );
-  const endingAt = new Map<number, ChordHypothesis[]>();
-  for (const chord of chords)
-    if (chord.end !== undefined)
-      endingAt.set(chord.end, [...(endingAt.get(chord.end) ?? []), chord]);
-  const keys = all.flatMap((each) =>
-    each.kind === "Key" && isLive(each) ? [each] : [],
-  );
-  const cadences = all.flatMap((each) =>
+  const listed = ofKinds(hypotheses, ["Cadence", "Key", "Modulation"]);
+  // The chords and keys a modulation reads may have settled, so they are looked up by place.
+  const endingAt = endingAtFinder(hypotheses, "Chord");
+  const cadences = listed.flatMap((each) =>
     each.kind === "Cadence" && each.cadence === "Authentic" && isLive(each)
       ? [each]
       : [],
@@ -144,15 +134,15 @@ export function derivedModulations(
       .map((each) => keyId(each.key)),
   ]);
   // A change of key is a modulation once a cadence that ends a phrase has confirmed the new key (Burstein & Straus, p. 374).
-  const confirmed = confirmedKeys(keys, standing);
+  const isConfirmed = confirmedFinder(hypotheses, standing);
   const found = new Map<string, ModulationHypothesis>();
   for (const cadence of cadences) {
     if (!nearKeys.has(keyId(cadence.key))) continue;
-    if (!confirmed.has(keyId(cadence.key))) continue;
+    if (!isConfirmed(keyId(cadence.key))) continue;
     const approach = chordOfNumeral(hypotheses, cadence.restsOn[0]);
     const chain = chainOf(cadence);
     if (approach === undefined || chain === undefined) continue;
-    for (const old of keys) {
+    for (const old of oldKeysBefore(hypotheses, approach.start)) {
       if (keyId(old.key) === keyId(cadence.key) || old.start >= approach.start)
         continue;
       // A key heard going on beside a change of key is the reading in which no change happens, so none starts from it.
@@ -173,36 +163,62 @@ export function derivedModulations(
         found.set(hypothesis.id, hypothesis);
     }
   }
-  const earlier = all.flatMap((each) =>
+  const earlier = listed.flatMap((each) =>
     each.kind === "Modulation" ? [each] : [],
   );
   const isRebuilt = (each: ModulationHypothesis) =>
     nearKeys.has(keyId(each.to));
-  const kept = earlier.filter((each) => !isRebuilt(each) && isLive(each));
+  // The modulations from a key, settled or not, are those resting on it: the ones not worked out again, and those just found.
+  const modulationsFrom = (key: KeyHypothesis) =>
+    [
+      ...dependentsOf(hypotheses, key.id).flatMap((id) => {
+        const each = hypotheses.get(id);
+        return each?.kind === "Modulation" && !isRebuilt(each) ? [each] : [];
+      }),
+      ...found.values(),
+    ].filter((each) => each.restsOn[0] === key.id && isLive(each));
   return [
     ...rebuiltFrom(found, earlier, (each) => keyId(each.to), nearKeys),
     ...keysGivingWay(
       heard,
-      all.flatMap((each) => (each.kind === "Key" ? [each] : [])),
-      [...kept, ...found.values()].filter(isLive),
-      standing,
+      hypotheses,
+      listed.flatMap((each) => (each.kind === "Key" ? [each] : [])),
+      modulationsFrom,
+      isConfirmed,
     ),
   ];
 }
 
-/** The keys a cadence has confirmed, of the hypotheses heard where they begin. */
-function confirmedKeys(
-  keys: readonly KeyHypothesis[],
+/** Finds whether a cadence has confirmed a key, as one of its hypotheses heard where it begins. */
+function confirmedFinder(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
   standing: KeyStanding,
-): ReadonlySet<string> {
-  return new Set(
-    keys
-      .filter(
+): (name: string) => boolean {
+  const known = new Map<string, boolean>();
+  return (name) => {
+    const found =
+      known.get(name) ??
+      keysNamed(hypotheses, name).some(
         (each) =>
+          isLive(each) &&
           each.confirmedBy !== undefined &&
           standing.isHeardAt(each, each.start),
-      )
-      .map((each) => keyId(each.key)),
+      );
+    known.set(name, found);
+    return found;
+  };
+}
+
+/**
+ * The live keys, settled or not, that begin before the given event: those a change of key there can leave.
+ * A key that ended before the chords walked back through is among them, since the rule asks only where a key begins.
+ */
+function oldKeysBefore(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  event: number,
+): readonly KeyHypothesis[] {
+  return meeting(hypotheses, ["Key"], 0, event - 1).flatMap((each) =>
+    each.kind === "Key" && isLive(each) ? [each] : [],
   );
 }
 
@@ -226,15 +242,13 @@ function confirmationOf(hypothesis: Hypothesis): string | undefined {
 function walkBack(
   last: ChordHypothesis,
   key: Key,
-  endingAt: ReadonlyMap<number, readonly ChordHypothesis[]>,
+  endingAt: (event: number) => readonly ChordHypothesis[],
   isHeardIn: (chord: ChordHypothesis, key: Key) => boolean,
 ): readonly ChordHypothesis[] {
   const chain = [last];
   let current = last;
   while (chain.length < LONGEST_WALK) {
-    const before = (endingAt.get(current.start) ?? []).find((each) =>
-      isHeardIn(each, key),
-    );
+    const before = endingAt(current.start).find((each) => isHeardIn(each, key));
     if (before === undefined) break;
     chain.unshift(before);
     current = before;
@@ -247,7 +261,7 @@ function modulationOf(
   cadence: CadenceHypothesis,
   chain: readonly ChordHypothesis[],
   isHeardIn: (chord: ChordHypothesis, key: Key) => boolean,
-  endingAt: ReadonlyMap<number, readonly ChordHypothesis[]>,
+  endingAt: (event: number) => readonly ChordHypothesis[],
 ): ModulationHypothesis | undefined {
   const inOldKey = chain.filter((each) => each.start >= old.start);
   const pointIndex = inOldKey.findIndex((each) => !isHeardIn(each, old.key));
@@ -258,9 +272,7 @@ function modulationOf(
   const before =
     pointIndex > 0
       ? inOldKey[pointIndex - 1]
-      : (endingAt.get(point.start) ?? []).find((each) =>
-          isHeardIn(each, old.key),
-        );
+      : endingAt(point.start).find((each) => isHeardIn(each, old.key));
   const pivot =
     before !== undefined &&
     isDiatonic(before.chord, old.key) &&
@@ -337,17 +349,15 @@ function techniqueOf(
  */
 function keysGivingWay(
   heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
   keys: readonly KeyHypothesis[],
-  modulations: readonly ModulationHypothesis[],
-  standing: KeyStanding,
+  modulationsFrom: (key: KeyHypothesis) => readonly ModulationHypothesis[],
+  isConfirmed: (name: string) => boolean,
 ): readonly KeyHypothesis[] {
-  const confirmed = confirmedKeys(keys, standing);
   return keys.flatMap((key): readonly KeyHypothesis[] => {
     if (!isLive(key)) return [];
-    const points = modulations
-      .filter(
-        (each) => each.restsOn[0] === key.id && confirmed.has(keyId(each.to)),
-      )
+    const points = modulationsFrom(key)
+      .filter((each) => isConfirmed(keyId(each.to)))
       .map((each) => each.point)
       // The key heard going on from a change of key begins at that change, so the change does not end it again.
       .filter((point) => point > key.start);
@@ -358,11 +368,14 @@ function keysGivingWay(
     if (end === undefined) {
       if (!wasEndedHere || key.status !== "Ended" || key.end === undefined)
         return [];
-      const goingOn = keys.find(
-        (each) =>
-          each.id === continuedKey(heard, key, key.end ?? 0).id &&
-          each.reasons.some((one) => one.condition === keyConditions.stays),
+      const continued = hypotheses.get(
+        continuedKey(heard, key, key.end ?? 0).id,
       );
+      const goingOn =
+        continued?.kind === "Key" &&
+        continued.reasons.some((one) => one.condition === keyConditions.stays)
+          ? continued
+          : undefined;
       return [
         { ...key, end: undefined, status: "Open" as const, reasons: [] },
         ...(goingOn === undefined
@@ -387,7 +400,7 @@ function keysGivingWay(
           },
         ],
       },
-      ...(keys.some((each) => each.id === goingOn.id) ? [] : [goingOn]),
+      ...(hypotheses.has(goingOn.id) ? [] : [goingOn]),
     ];
   });
 }

@@ -11,12 +11,17 @@ import type {
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
+  endingAtFinder,
+  startingAtFinder,
+} from "#state/harmonicAnalysis/engine/placeLookup.ts";
+import {
   chainStartsNear,
   changedVersions,
   rebuiltFrom,
 } from "#state/harmonicAnalysis/engine/rebuilding.ts";
 import {
   type Changes,
+  inFirstSetOrder,
   ofKinds,
 } from "#state/harmonicAnalysis/engine/revision.ts";
 import { chordId } from "#state/harmonicAnalysis/patterns/chord.ts";
@@ -39,12 +44,9 @@ export function derivedSequences(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   changes: Changes,
 ): readonly SequenceHypothesis[] {
-  const all = ofKinds(hypotheses, ["Chord", "Sequence"]);
-  const chords = all.flatMap((each) =>
-    each.kind === "Chord" && isLive(each) ? [each] : [],
-  );
-  const startingAt = groupedByEvent(chords, (each) => each.start);
-  const endingAt = groupedByEvent(chords, (each) => each.end);
+  // A run may reach chords that have settled, so the chords around one are looked up by place.
+  const startingAt = startingAtFinder(hypotheses, "Chord");
+  const endingAt = endingAtFinder(hypotheses, "Chord");
   const near = chainStartsNear(
     changedVersions(
       changes,
@@ -52,16 +54,23 @@ export function derivedSequences(
       (each): each is ChordHypothesis => each.kind === "Chord",
     ),
     (link) =>
-      (endingAt.get(link.start) ?? []).filter((each) =>
+      endingAt(link.start).filter((each) =>
         sequenceTypes.some((entry) => isStepOf(entry, each, link)),
       ),
     changes,
-    chords.length,
+    Number.POSITIVE_INFINITY,
+  );
+  const anchors = inFirstSetOrder(
+    hypotheses,
+    [...near].flatMap((id) => {
+      const each = hypotheses.get(id);
+      return each?.kind === "Chord" && isLive(each) ? [each] : [];
+    }),
   );
   const found = new Map<string, SequenceHypothesis>();
   for (const entry of sequenceTypes) {
     const longest = longestRuns(entry, startingAt);
-    for (const chord of chords.filter((each) => near.has(each.id)))
+    for (const chord of anchors)
       for (let phase = 0; phase < entry.rootSteps.length; phase++) {
         const run = longest(chord, phase);
         if (run.length < FEWEST_CHORDS) continue;
@@ -83,7 +92,9 @@ export function derivedSequences(
   }
   return rebuiltFrom(
     found,
-    all.flatMap((each) => (each.kind === "Sequence" ? [each] : [])),
+    ofKinds(hypotheses, ["Sequence"]).flatMap((each) =>
+      each.kind === "Sequence" ? [each] : [],
+    ),
     (each) => each.restsOn[0],
     near,
   );
@@ -105,23 +116,10 @@ function isStepOf(
   );
 }
 
-function groupedByEvent(
-  chords: readonly ChordHypothesis[],
-  eventOf: (chord: ChordHypothesis) => number | undefined,
-): ReadonlyMap<number, readonly ChordHypothesis[]> {
-  const groups = new Map<number, ChordHypothesis[]>();
-  for (const chord of chords) {
-    const event = eventOf(chord);
-    if (event !== undefined)
-      groups.set(event, [...(groups.get(event) ?? []), chord]);
-  }
-  return groups;
-}
-
 /** The longest run of chords from a given chord that keeps to the type's root motion, starting at a given place in its cycle. */
 function longestRuns(
   entry: Entry,
-  startingAt: ReadonlyMap<number, readonly ChordHypothesis[]>,
+  startingAt: (event: number) => readonly ChordHypothesis[],
 ): (chord: ChordHypothesis, phase: number) => readonly ChordHypothesis[] {
   const known = new Map<string, readonly ChordHypothesis[]>();
   const isAdmitted = (chord: ChordHypothesis) =>
@@ -135,7 +133,7 @@ function longestRuns(
     if (memo !== undefined) return memo;
     let best: readonly ChordHypothesis[] = [chord];
     if (isAdmitted(chord) && chord.end !== undefined)
-      for (const next of startingAt.get(chord.end) ?? []) {
+      for (const next of startingAt(chord.end)) {
         if (
           !isAdmitted(next) ||
           chordId(next.chord) === chordId(chord.chord) ||

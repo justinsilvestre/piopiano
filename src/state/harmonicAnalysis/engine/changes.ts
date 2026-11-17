@@ -3,11 +3,13 @@
  * made unlikely, or recovered, with the conditions that did it. Changes of likelihood are found in `likelihoodChanges.ts`,
  * and answers to what the hypotheses lead a listener to expect in `expectations.ts`.
  */
+
 import {
   type Hypothesis,
   isLive,
   type Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { dependentsOf } from "#state/harmonicAnalysis/engine/revision.ts";
 
 /**
  * `Bounded` gives an end to a span that had none, and `Resegmented` moves an end already given.
@@ -108,8 +110,9 @@ function isRecontextualized(
   return (
     chord !== undefined &&
     chord.start < eventIndex &&
-    [...before.values()].some(
-      (each) => each.kind === "Numeral" && each.chordId === chordId,
-    )
+    dependentsOf(before, chordId).some((id) => {
+      const each = before.get(id);
+      return each?.kind === "Numeral" && each.chordId === chordId;
+    })
   );
 }

@@ -19,6 +19,7 @@ import {
   similarityOf,
 } from "#state/harmonicAnalysis/engine/melodicMatch.ts";
 import { areComparableInLength } from "#state/harmonicAnalysis/engine/phraseHypotheses.ts";
+import { startingAtFinder } from "#state/harmonicAnalysis/engine/placeLookup.ts";
 import {
   changedRanges,
   changedVersions,
@@ -27,6 +28,8 @@ import {
 } from "#state/harmonicAnalysis/engine/rebuilding.ts";
 import {
   type Changes,
+  dependentsOf,
+  keysNamed,
   ofKinds,
 } from "#state/harmonicAnalysis/engine/revision.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
@@ -89,12 +92,12 @@ export function derivedPhrasePairs(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   changes: Changes,
 ): readonly PhraseHypothesis[] {
-  const all = ofKinds(hypotheses, ["Cadence", "Chord", "Modulation", "Phrase"]);
+  const all = ofKinds(hypotheses, ["Phrase"]);
   const phrases = phrasesIn(all);
   const startingAt = new Map<number, PhraseHypothesis[]>();
   for (const each of phrases)
     startingAt.set(each.start, [...(startingAt.get(each.start) ?? []), each]);
-  const isJoined = joinedKeys(all);
+  const isJoined = joinedKeys(hypotheses);
   const ranges = changedRanges(
     changes,
     hypotheses,
@@ -149,18 +152,32 @@ export function phrasesIn(
   );
 }
 
-/** Whether two keys are the same, or a modulation leads from the first to the second. */
-function joinedKeys(all: readonly Hypothesis[]) {
-  const modulations = new Set(
-    all.flatMap((each) =>
-      each.kind === "Modulation" && isLive(each)
-        ? [`${keyId(each.from)}>${keyId(each.to)}`]
-        : [],
-    ),
-  );
-  return (first: CadenceHypothesis, second: CadenceHypothesis) =>
-    keyId(first.key) === keyId(second.key) ||
-    modulations.has(`${keyId(first.key)}>${keyId(second.key)}`);
+/**
+ * Whether two keys are the same, or a live modulation leads from the first to the second.
+ * The modulations may have settled, so they are found through the keys of the first key that they rest on.
+ */
+function joinedKeys(hypotheses: ReadonlyMap<string, Hypothesis>) {
+  const known = new Map<string, boolean>();
+  const isModulated = (from: string, to: string) =>
+    keysNamed(hypotheses, from).some((key) =>
+      dependentsOf(hypotheses, key.id).some((id) => {
+        const each = hypotheses.get(id);
+        return (
+          each?.kind === "Modulation" &&
+          isLive(each) &&
+          each.restsOn[0] === key.id &&
+          keyId(each.to) === to
+        );
+      }),
+    );
+  return (first: CadenceHypothesis, second: CadenceHypothesis) => {
+    const [from, to] = [keyId(first.key), keyId(second.key)];
+    if (from === to) return true;
+    const pair = `${from}>${to}`;
+    const found = known.get(pair) ?? isModulated(from, to);
+    known.set(pair, found);
+    return found;
+  };
 }
 
 /** The phrase ending a cadence gives, by its pattern. */
@@ -336,15 +353,9 @@ function hasSameHarmony(
   one: number,
   other: number,
 ): boolean {
+  const startingAt = startingAtFinder(hypotheses, "Chord");
   const chordsAt = (event: number) =>
-    new Set(
-      ofKinds(hypotheses, ["Cadence", "Chord", "Modulation", "Phrase"]).flatMap(
-        (each) =>
-          each.kind === "Chord" && isLive(each) && each.start === event
-            ? [each.label]
-            : [],
-      ),
-    );
+    new Set(startingAt(event).map((each) => each.label));
   const atOther = chordsAt(other);
   return [...chordsAt(one)].some((each) => atOther.has(each));
 }

@@ -11,6 +11,7 @@ import type { Segment } from "#state/harmonicAnalysis/analysis.ts";
 import { struckAt } from "#state/harmonicAnalysis/engine/chordJudge.ts";
 import {
   type ChordHypothesis,
+  type EmbellishingChordHypothesis,
   type Hypothesis,
   isLive,
   type KeyHypothesis,
@@ -19,7 +20,7 @@ import {
   changesGoneOnFrom,
   isAwaitingProof,
 } from "#state/harmonicAnalysis/engine/keyGoingOn.ts";
-import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
+import { ofKinds, Revision } from "#state/harmonicAnalysis/engine/revision.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import {
   collectionOf,
@@ -99,17 +100,22 @@ export function keyEvidenceOf(
   };
   const sixFourKeys = new Map<string, number>();
   for (const each of ofKinds(hypotheses, ["EmbellishingChord"]))
-    if (
-      each.kind === "EmbellishingChord" &&
-      each.role === "Cadential" &&
-      each.key !== undefined &&
-      isLive(each) &&
-      each.restsOn.length > 1
-    )
+    if (each.kind === "EmbellishingChord" && isConfirmedCadentialSixFour(each))
       sixFourKeys.set(
         keyId(each.key),
         Math.max(each.start, sixFourKeys.get(keyId(each.key)) ?? 0),
       );
+  // A cadential six-four that has settled still counts, so those of a key are also looked up by its name.
+  const latestSixFourIn = (name: string) =>
+    Math.max(
+      sixFourKeys.get(name) ?? -1,
+      ...(hypotheses instanceof Revision
+        ? hypotheses
+            .settledInKeyNamed("EmbellishingChord", name)
+            .filter(isConfirmedCadentialSixFour)
+            .map((each) => each.start)
+        : []),
+    );
   const before = [...keysBefore].flatMap((id) => {
     const key = hypotheses.get(id);
     return key?.kind === "Key" ? [key] : [];
@@ -146,7 +152,7 @@ export function keyEvidenceOf(
       const isPivot =
         pivot !== undefined &&
         numeralIn(pivot.chord, key.key)?.kind === "Diatonic";
-      const hasSixFour = (sixFourKeys.get(keyId(key.key)) ?? -1) >= key.start;
+      const hasSixFour = latestSixFourIn(keyId(key.key)) >= key.start;
       return [
         ...(isPivot ? (["Pivot"] as const) : []),
         ...(hasSixFour ? (["CadentialSixFour"] as const) : []),
@@ -197,3 +203,15 @@ export const noKeyEvidence: KeyEvidence = {
   continues: () => false,
   isAwaitingProof: () => false,
 };
+
+/** Whether the embellishing chord is a live cadential six-four whose resolution has been heard. */
+function isConfirmedCadentialSixFour(
+  chord: EmbellishingChordHypothesis,
+): chord is EmbellishingChordHypothesis & { key: Key } {
+  return (
+    chord.role === "Cadential" &&
+    chord.key !== undefined &&
+    isLive(chord) &&
+    chord.restsOn.length > 1
+  );
+}

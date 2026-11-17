@@ -49,7 +49,11 @@ import {
   pathThrough,
 } from "#state/harmonicAnalysis/engine/pathTrace.ts";
 import { resolutionCostAfter } from "#state/harmonicAnalysis/engine/resolutionCosts.ts";
-import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
+import {
+  dependentsOf,
+  meeting,
+  ofKinds,
+} from "#state/harmonicAnalysis/engine/revision.ts";
 import {
   joinedKeyPlaces,
   noSettledKeyPlaces,
@@ -155,7 +159,7 @@ export function rankLayer(
       isBeyondHindsight(each, first)
     );
   };
-  const decorations = decorationsByChord(hypotheses);
+  const decorations = decorationsFinder(hypotheses);
   const context = { decorations, hypotheses, keyEvidence };
   const tables = pathTables(
     live.map((each) => stageOf(heard, each, context)),
@@ -344,7 +348,7 @@ export function isRanked(hypothesis: Hypothesis, kind: RankedKind): boolean {
 
 /** What the stages of a layer are worked out from besides the hypotheses of the layer themselves. */
 type StageContext = Readonly<{
-  decorations: ReadonlyMap<string, ReadonlySet<number>>;
+  decorations: (chord: ChordHypothesis) => ReadonlySet<number>;
   hypotheses: ReadonlyMap<string, Hypothesis>;
   keyEvidence: KeyEvidence;
 }>;
@@ -355,11 +359,7 @@ function stageOf(
   { decorations, hypotheses, keyEvidence }: StageContext,
 ): Stage {
   if (hypothesis.kind === "Chord") {
-    const stage = chordStage(
-      heard,
-      hypothesis,
-      decorations.get(familyKey(hypothesis)) ?? new Set(),
-    );
+    const stage = chordStage(heard, hypothesis, decorations(hypothesis));
     return {
       ...stage,
       linkCostAfter: resolutionCostAfter(
@@ -390,24 +390,36 @@ function isYoung(heard: Heard, hypothesis: Hypothesis): boolean {
 }
 
 /**
- * The notes confirmed as embellishing tones, by the chord they rest on. A chord read with another ending decorates the same notes,
- * so the notes are kept by the chord and the event it begins at.
+ * Finds the notes confirmed as embellishing tones of a chord. A chord read with another ending decorates the same notes,
+ * so the notes are those of every chord that begins where it does with the same chord. Some of them may have settled,
+ * so they are found through the chords they rest on.
  */
-function decorationsByChord(
+function decorationsFinder(
   hypotheses: ReadonlyMap<string, Hypothesis>,
-): ReadonlyMap<string, ReadonlySet<number>> {
-  const found = new Map<string, Set<number>>();
-  for (const each of ofKinds(hypotheses, ["Embellishment"])) {
-    if (each.kind !== "Embellishment" || each.status !== "Ended") continue;
-    for (const id of each.restsOn) {
-      const chord = hypotheses.get(id);
-      if (chord?.kind !== "Chord") continue;
-      const key = familyKey(chord);
-      const notes = found.get(key) ?? new Set();
-      found.set(key, notes.add(each.noteId));
-    }
-  }
-  return found;
+): (chord: ChordHypothesis) => ReadonlySet<number> {
+  const known = new Map<string, ReadonlySet<number>>();
+  return (chord) => {
+    const key = familyKey(chord);
+    const found =
+      known.get(key) ??
+      new Set(
+        meeting(hypotheses, ["Chord"], chord.start, chord.start)
+          .filter(
+            (each) =>
+              each.kind === "Chord" && familyKey(each) === familyKey(chord),
+          )
+          .flatMap((each) =>
+            dependentsOf(hypotheses, each.id).flatMap((id) => {
+              const tone = hypotheses.get(id);
+              return tone?.kind === "Embellishment" && tone.status === "Ended"
+                ? [tone.noteId]
+                : [];
+            }),
+          ),
+      );
+    known.set(key, found);
+    return found;
+  };
 }
 
 function familyKey(chord: ChordHypothesis): string {

@@ -8,7 +8,7 @@
 import { type Comparable, compare } from "#core/compare.ts";
 import {
   changedSixFours,
-  numeralsWithFunctions,
+  withFunctions,
 } from "#state/harmonicAnalysis/engine/functionInProgression.ts";
 import type {
   Hypothesis,
@@ -20,7 +20,11 @@ import {
   chainStartsNear,
   changedVersions,
 } from "#state/harmonicAnalysis/engine/rebuilding.ts";
-import type { Changes } from "#state/harmonicAnalysis/engine/revision.ts";
+import {
+  type Changes,
+  inFirstSetOrder,
+  meeting,
+} from "#state/harmonicAnalysis/engine/revision.ts";
 import type { HarmonicFunction } from "#state/harmonicAnalysis/patterns/harmonicFunction.ts";
 import {
   type Key,
@@ -54,20 +58,22 @@ export function derivedProgressions(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   changes: Changes,
 ): readonly ProgressionHypothesis[] {
-  const numerals = numeralsWithFunctions(hypotheses);
-  const startingAt = new Map<string, NumeralHypothesis[]>();
-  const endingAt = new Map<string, NumeralHypothesis[]>();
-  for (const numeral of numerals) {
-    const place = placeOf(numeral.key, numeral.start);
-    startingAt.set(place, [...(startingAt.get(place) ?? []), numeral]);
-    if (numeral.end === undefined) continue;
-    const end = placeOf(numeral.key, numeral.end);
-    endingAt.set(end, [...(endingAt.get(end) ?? []), numeral]);
-  }
-  const next = (numeral: NumeralHypothesis) =>
-    numeral.end === undefined
+  // A chain may reach numerals that have settled, so the numerals around one are looked up by place.
+  const numeralsAround = numeralsAroundFinder(hypotheses);
+  const numeralsAt = (
+    key: Key,
+    event: number,
+    isAt: (each: NumeralHypothesis) => boolean,
+  ) =>
+    numeralsAround(event).filter(
+      (each) => keyId(each.key) === keyId(key) && isAt(each),
+    );
+  const next = (numeral: NumeralHypothesis) => {
+    const { end } = numeral;
+    return end === undefined
       ? []
-      : (startingAt.get(placeOf(numeral.key, numeral.end)) ?? []);
+      : numeralsAt(numeral.key, end, (each) => each.start === end);
+  };
   const near = chainStartsNear(
     [
       ...changedVersions(
@@ -77,18 +83,48 @@ export function derivedProgressions(
       ),
       ...changedSixFours(changes, hypotheses),
     ],
-    (link) => endingAt.get(placeOf(link.key, link.start)) ?? [],
+    (link) =>
+      numeralsAt(link.key, link.start, (each) => each.end === link.start),
     changes,
     LONGEST_CHAIN,
   );
-  return numerals
-    .filter((first) => first.harmonicFunction === "Tonic" && near.has(first.id))
+  const firsts = withFunctions(
+    hypotheses,
+    inFirstSetOrder(
+      hypotheses,
+      [...near].flatMap((id) => {
+        const each = hypotheses.get(id);
+        return each?.kind === "Numeral" ? [each] : [];
+      }),
+    ),
+  );
+  return firsts
+    .filter((first) => first.harmonicFunction === "Tonic")
     .flatMap((first) =>
       progressionEntries.flatMap(({ shape }) => {
         const best = bestChain(shape, first, next);
         return best === undefined ? [] : [opened(shape, best)];
       }),
     );
+}
+
+/** Finds the live numerals, settled or not, whose spans meet an event, each holding its function in a progression. */
+function numeralsAroundFinder(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+): (event: number) => readonly NumeralHypothesis[] {
+  const known = new Map<number, readonly NumeralHypothesis[]>();
+  return (event) => {
+    const found =
+      known.get(event) ??
+      withFunctions(
+        hypotheses,
+        meeting(hypotheses, ["Numeral"], event, event).flatMap((each) =>
+          each.kind === "Numeral" ? [each] : [],
+        ),
+      );
+    known.set(event, found);
+    return found;
+  };
 }
 
 /**
@@ -194,8 +230,4 @@ function opened(shape: Shape, chain: Chain): ProgressionHypothesis {
     shape,
     key: first.key,
   };
-}
-
-function placeOf(key: Key, eventIndex: number): string {
-  return `${keyId(key)}@${eventIndex}`;
 }

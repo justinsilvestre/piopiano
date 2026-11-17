@@ -1,16 +1,19 @@
 /**
  * Live hypotheses looked up by what they are about, rather than by reading every live hypothesis of their kind.
  * Each index is built once for a list of live hypotheses and kept while that list is, so that the many lookups of one event share it.
+ * Settled hypotheses, which a revision no longer lists, are looked up by place or by what rests on them.
  */
 
 import {
   type Hypotheses,
   liveOfKind,
 } from "#state/harmonicAnalysis/engine/expectationRaising.ts";
-import type {
-  ChordHypothesis,
-  NumeralHypothesis,
+import {
+  type ChordHypothesis,
+  isLive,
+  type NumeralHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { Revision } from "#state/harmonicAnalysis/engine/revision.ts";
 
 /** The live chord hypotheses that begin at the event, in the order they were first set. */
 export function liveChordsStartingAt(
@@ -18,7 +21,19 @@ export function liveChordsStartingAt(
   event: number,
 ): readonly ChordHypothesis[] {
   const chords = liveOfKind(hypotheses, "Chord");
-  return indexOf(chords, chordsByStart, (each) => each.start).get(event) ?? [];
+  const listed =
+    indexOf(chords, chordsByStart, (each) => each.start).get(event) ?? [];
+  if (!(hypotheses instanceof Revision)) return listed;
+  const settled = hypotheses
+    .settledMeeting("Chord", event, event)
+    .flatMap((each) =>
+      each.kind === "Chord" && isLive(each) && each.start === event
+        ? [each]
+        : [],
+    );
+  return settled.length === 0
+    ? listed
+    : hypotheses.inFirstSetOrder([...listed, ...settled]);
 }
 
 /** The live Roman numerals that read the chord hypothesis with the given id, in the order they were first set. */
@@ -27,10 +42,22 @@ export function liveNumeralsOfChord(
   chordId: string,
 ): readonly NumeralHypothesis[] {
   const numerals = liveOfKind(hypotheses, "Numeral");
-  return (
+  const listed =
     indexOf(numerals, numeralsByChord, (each) => each.chordId).get(chordId) ??
-    []
-  );
+    [];
+  if (!(hypotheses instanceof Revision)) return listed;
+  const settled = hypotheses.dependentsOf(chordId).flatMap((id) => {
+    const each = hypotheses.get(id);
+    return each?.kind === "Numeral" &&
+      isLive(each) &&
+      each.chordId === chordId &&
+      !listed.includes(each)
+      ? [each]
+      : [];
+  });
+  return settled.length === 0
+    ? listed
+    : hypotheses.inFirstSetOrder([...listed, ...settled]);
 }
 
 type Index<Key, Item> = WeakMap<

@@ -1,0 +1,98 @@
+/**
+ * Lookups by place for builders that read hypotheses around another one, such as the chord that ends where a chord begins.
+ * They find settled hypotheses as well as listed ones, in the order the hypotheses were first set.
+ */
+import {
+  type Hypothesis,
+  isLive,
+  type NumeralHypothesis,
+} from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  dependentsOf,
+  inFirstSetOrder,
+  meeting,
+  ofKinds,
+  Revision,
+} from "#state/harmonicAnalysis/engine/revision.ts";
+
+type OfKind<Kind extends Hypothesis["kind"]> = Extract<
+  Hypothesis,
+  { kind: Kind }
+>;
+
+/** Finds the live hypotheses of the kind, settled or not, that begin at an event. */
+export function startingAtFinder<Kind extends Hypothesis["kind"]>(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  kind: Kind,
+): (event: number) => readonly OfKind<Kind>[] {
+  return finderAt(hypotheses, kind, (each) => each.start);
+}
+
+/** Finds the live hypotheses of the kind, settled or not, that end at an event. */
+export function endingAtFinder<Kind extends Hypothesis["kind"]>(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  kind: Kind,
+): (event: number) => readonly OfKind<Kind>[] {
+  return finderAt(hypotheses, kind, (each) => each.end);
+}
+
+/** Finds the live hypotheses of the kind at an event: the listed ones grouped once by their place, and the settled ones looked up by it. */
+function finderAt<Kind extends Hypothesis["kind"]>(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  kind: Kind,
+  placeOf: (hypothesis: Hypothesis) => number | undefined,
+): (event: number) => readonly OfKind<Kind>[] {
+  const isWanted = (each: Hypothesis): each is OfKind<Kind> =>
+    each.kind === kind && isLive(each);
+  const listed = new Map<number, OfKind<Kind>[]>();
+  for (const each of ofKinds(hypotheses, [kind])) {
+    const place = placeOf(each);
+    if (place === undefined || !isWanted(each)) continue;
+    const group = listed.get(place);
+    if (group === undefined) listed.set(place, [each]);
+    else group.push(each);
+  }
+  const known = new Map<number, readonly OfKind<Kind>[]>();
+  return (event) => {
+    const found = known.get(event);
+    if (found !== undefined) return found;
+    const own = listed.get(event) ?? [];
+    const settled =
+      hypotheses instanceof Revision
+        ? hypotheses
+            .settledMeeting(kind, event, event)
+            .filter(
+              (each): each is OfKind<Kind> =>
+                isWanted(each) && placeOf(each) === event,
+            )
+        : [];
+    const all =
+      settled.length === 0
+        ? own
+        : inFirstSetOrder(hypotheses, [...own, ...settled]);
+    known.set(event, all);
+    return all;
+  };
+}
+
+/** The live numerals, settled or not, of the chords whose spans meet the events from `from` to `to`, both included. */
+export function numeralsOverChordsMeeting(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  from: number,
+  to: number,
+): readonly NumeralHypothesis[] {
+  const chords = meeting(hypotheses, ["Chord"], from, to);
+  return inFirstSetOrder(
+    hypotheses,
+    chords.flatMap((chord) =>
+      dependentsOf(hypotheses, chord.id).flatMap((id) => {
+        const each = hypotheses.get(id);
+        return each?.kind === "Numeral" &&
+          isLive(each) &&
+          each.chordId === chord.id
+          ? [each]
+          : [];
+      }),
+    ),
+  );
+}

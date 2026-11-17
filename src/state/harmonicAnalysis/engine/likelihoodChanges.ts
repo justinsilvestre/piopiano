@@ -2,7 +2,10 @@
 import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
 import { phrasesEndingFinder } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
 import type { Change } from "#state/harmonicAnalysis/engine/changes.ts";
-import { supportsAmong } from "#state/harmonicAnalysis/engine/dependence.ts";
+import {
+  chordsBeginningWith,
+  supportsAmong,
+} from "#state/harmonicAnalysis/engine/dependence.ts";
 import type {
   Hypothesis,
   Reason,
@@ -39,9 +42,6 @@ export function likelihoodChanges(
       [...best, ...alternatives].map((each) => each.id),
     ),
   );
-  const chords = [...hypotheses.values()].filter(
-    (each) => each.kind === "Chord",
-  );
   const hasRisen = (id: string): boolean | undefined => {
     const earlier = before.get(id);
     const now = after.get(id);
@@ -54,7 +54,7 @@ export function likelihoodChanges(
     [
       ...supportsAmong(
         (id) => hypotheses.get(id),
-        () => chords,
+        () => chordsBeginningWith(hypotheses, hypothesis),
         hypothesis,
       ),
       ...phrasesEnding(hypothesis.id),

@@ -11,6 +11,7 @@ import type {
   TonicizationHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { numeralsOverChordsMeeting } from "#state/harmonicAnalysis/engine/placeLookup.ts";
 import {
   anchorsNear,
   changedRanges,
@@ -18,6 +19,7 @@ import {
 } from "#state/harmonicAnalysis/engine/rebuilding.ts";
 import {
   type Changes,
+  near,
   ofKinds,
 } from "#state/harmonicAnalysis/engine/revision.ts";
 import { keyId, keyName } from "#state/harmonicAnalysis/patterns/key.ts";
@@ -31,30 +33,27 @@ export function derivedTonicizations(
   changes: Changes,
   latest: number,
 ): readonly TonicizationHypothesis[] {
-  const all = ofKinds(hypotheses, ["Chord", "Numeral", "Tonicization"]);
-  const numerals = all.flatMap((each) =>
-    each.kind === "Numeral" && isLive(each) ? [each] : [],
+  const ranges = changedRanges(
+    changes,
+    hypotheses,
+    (each) => each.kind === "Numeral" || each.kind === "Chord",
+    latest,
+  );
+  const numerals = near(hypotheses, ["Numeral"], ranges.merged, 1).flatMap(
+    (each) => (each.kind === "Numeral" && isLive(each) ? [each] : []),
   );
   const chordOf = (numeral: NumeralHypothesis) =>
     hypotheses.get(numeral.chordId) as ChordHypothesis;
-  const near = anchorsNear(
-    numerals,
-    changes,
-    changedRanges(
-      changes,
-      hypotheses,
-      (each) => each.kind === "Numeral" || each.kind === "Chord",
-      latest,
-    ),
-  );
+  const isNear = anchorsNear(numerals, changes, ranges);
   const found = new Map<string, TonicizationHypothesis>();
   for (const applied of numerals) {
-    if (applied.numeral.kind !== "Applied" || !near.has(applied.id)) continue;
+    if (applied.numeral.kind !== "Applied" || !isNear.has(applied.id)) continue;
     const end = chordOf(applied).end;
     const goals =
       end === undefined
         ? []
-        : numerals.filter(
+        : // The goal may have settled, so it is looked up by place.
+          numeralsOverChordsMeeting(hypotheses, end, end).filter(
             (each) =>
               keyId(each.key) === keyId(applied.key) &&
               each.numeral.kind === "Diatonic" &&
@@ -68,9 +67,11 @@ export function derivedTonicizations(
   }
   return rebuiltFrom(
     found,
-    all.flatMap((each) => (each.kind === "Tonicization" ? [each] : [])),
+    ofKinds(hypotheses, ["Tonicization"]).flatMap((each) =>
+      each.kind === "Tonicization" ? [each] : [],
+    ),
     (each) => each.restsOn[0],
-    near,
+    isNear,
   );
 }
 

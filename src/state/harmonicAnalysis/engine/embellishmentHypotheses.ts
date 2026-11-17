@@ -21,6 +21,7 @@ import {
   type Hypothesis,
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { meeting } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
   type Heard,
   hasEnded,
@@ -134,10 +135,11 @@ export function openedHeldOver(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   reaches: Reaches,
 ): readonly EmbellishmentHypothesis[] {
-  const all = [...hypotheses.values()].filter((each) => each.kind === "Chord");
+  // A note held over may have begun under a chord that has settled, so the chords are looked up by place.
   const wasMember = (note: ObservedNote) =>
-    all.some(
+    meeting(hypotheses, ["Chord"], note.eventIndex, note.eventIndex).some(
       (each) =>
+        each.kind === "Chord" &&
         covers(each, note.eventIndex) &&
         pitchClassesOf(each.chord).includes(note.pitchClass),
     );
@@ -194,7 +196,12 @@ export function settledPedal(
 ): EmbellishmentHypothesis {
   const note = noteOf(heard, hypothesis.noteId);
   if (hypothesis.status !== "Open" || note === undefined) return hypothesis;
-  const returning = [...hypotheses.values()].find(
+  const returning = meeting(
+    hypotheses,
+    ["Chord"],
+    hypothesis.start + 1,
+    heard.eventIndex,
+  ).find(
     (each) =>
       each.kind === "Chord" &&
       isLive(each) &&

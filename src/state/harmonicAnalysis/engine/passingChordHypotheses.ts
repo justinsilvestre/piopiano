@@ -11,12 +11,18 @@ import type {
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
+  endingAtFinder,
+  startingAtFinder,
+} from "#state/harmonicAnalysis/engine/placeLookup.ts";
+import {
   anchorsNear,
   changedRanges,
   rebuiltFrom,
 } from "#state/harmonicAnalysis/engine/rebuilding.ts";
 import {
   type Changes,
+  meeting,
+  near,
   ofKinds,
 } from "#state/harmonicAnalysis/engine/revision.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
@@ -35,43 +41,33 @@ export function derivedPassingChords(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   changes: Changes,
 ): readonly EmbellishingChordHypothesis[] {
-  const all = ofKinds(hypotheses, ["Chord", "EmbellishingChord"]);
-  const chords = all.flatMap((each) =>
-    each.kind === "Chord" && isLive(each) ? [each] : [],
+  const ranges = changedRanges(
+    changes,
+    hypotheses,
+    (each) => each.kind === "Chord",
+    heard.eventIndex,
   );
-  const startingAt = new Map<number, ChordHypothesis[]>();
-  for (const chord of chords)
-    startingAt.set(chord.start, [
-      ...(startingAt.get(chord.start) ?? []),
-      chord,
-    ]);
+  // The chords around a chord near a change may have settled, so they are looked up by place.
+  const chords = near(hypotheses, ["Chord"], ranges.merged, 1).flatMap(
+    (each) => (each.kind === "Chord" && isLive(each) ? [each] : []),
+  );
+  const startingAt = startingAtFinder(hypotheses, "Chord");
+  const endingAt = endingAtFinder(hypotheses, "Chord");
   const bassMidiOf = (chord: ChordHypothesis | undefined) =>
     chord === undefined
       ? undefined
       : bassNoteOf(heard, hypotheses, chord)?.midi;
-  const near = anchorsNear(
-    chords,
-    changes,
-    changedRanges(
-      changes,
-      hypotheses,
-      (each) => each.kind === "Chord",
-      heard.eventIndex,
-    ),
-  );
+  const isNear = anchorsNear(chords, changes, ranges);
   const found = new Map<string, EmbellishingChordHypothesis>();
   for (const middle of chords) {
     if (middle.end === undefined || middle.start === 0) continue;
-    if (!near.has(middle.id)) continue;
+    if (!isNear.has(middle.id)) continue;
     const differs = (other: ChordHypothesis) =>
       chordId(other.chord) !== chordId(middle.chord);
-    const before = chords.find(
-      (each) =>
-        differs(each) &&
-        each.start < middle.start &&
-        (each.end === undefined || each.end >= middle.start),
-    );
-    const after = (startingAt.get(middle.end) ?? []).find(differs);
+    const before = meeting(hypotheses, ["Chord"], middle.start, middle.start)
+      .flatMap((each) => (each.kind === "Chord" && isLive(each) ? [each] : []))
+      .find((each) => differs(each) && each.start < middle.start);
+    const after = startingAt(middle.end).find(differs);
     const [beforeBass, bass, afterBass] = [
       bassMidiOf(before),
       bassMidiOf(middle),
@@ -89,11 +85,10 @@ export function derivedPassingChords(
       beforeBass === bass &&
       afterBass === bass &&
       middle.bassMember === 2 &&
-      chords.some(
-        (each) =>
-          differs(each) && each.end === middle.start && each.bassMember === 0,
+      endingAt(middle.start).some(
+        (each) => differs(each) && each.bassMember === 0,
       ) &&
-      (startingAt.get(middle.end) ?? []).some(
+      startingAt(middle.end).some(
         (each) => differs(each) && each.bassMember === 0,
       );
     const role = isPedal ? "Pedal" : roleOfBass(beforeBass, bass, afterBass);
@@ -103,7 +98,7 @@ export function derivedPassingChords(
   }
   return rebuiltFrom(
     found,
-    all.flatMap((each) =>
+    ofKinds(hypotheses, ["EmbellishingChord"]).flatMap((each) =>
       each.kind === "EmbellishingChord" &&
       [passingChord, neighborChord, passingSixFour, pedalSixFour].includes(
         each.pattern,
@@ -112,7 +107,7 @@ export function derivedPassingChords(
         : [],
     ),
     (each) => each.restsOn[1],
-    near,
+    isNear,
   );
 }
 

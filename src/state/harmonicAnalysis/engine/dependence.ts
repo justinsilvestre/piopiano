@@ -19,9 +19,10 @@ import {
   type KeyStanding,
   keysByStatus,
 } from "#state/harmonicAnalysis/engine/keyStanding.ts";
-import type {
-  Changes,
-  Revision,
+import {
+  type Changes,
+  meeting,
+  type Revision,
 } from "#state/harmonicAnalysis/engine/revision.ts";
 import { beginningAtAny } from "#state/harmonicAnalysis/engine/startIndex.ts";
 import { phrase } from "#state/harmonicAnalysis/patterns/cadence.ts";
@@ -128,7 +129,12 @@ function dependentsOf(
   if (chord?.kind !== "Chord") return named;
   return [
     ...named,
-    ...familyOf(hypotheses.ofKind("Chord"), chord).flatMap((each) =>
+    ...familyOf(
+      meeting(hypotheses, ["Chord"], chord.start, chord.start).flatMap(
+        (each) => (each.kind === "Chord" ? [each] : []),
+      ),
+      chord,
+    ).flatMap((each) =>
       [...hypotheses.dependentsOf(each.id)].filter(
         (dependent) => hypotheses.get(dependent)?.kind === "Embellishment",
       ),
@@ -146,7 +152,10 @@ function statusAfterLoss(
   if (!isLive(hypothesis) || dependence === "Suggested") return undefined;
   const supports = supportsAmong(
     get,
-    () => hypotheses.ofKind("Chord").map((each) => get(each.id) ?? each),
+    () =>
+      chordsBeginningWith(hypotheses, hypothesis).map(
+        (each) => get(each.id) ?? each,
+      ),
     hypothesis,
   );
   // A cadence set aside for want of a likely phrase still stands under its phrases, which decide whether it comes back.
@@ -178,11 +187,26 @@ export function supportsOf(
 ): readonly Hypothesis[] {
   return supportsAmong(
     (id) => hypotheses.get(id),
-    () =>
-      [...hypotheses.values()].flatMap((each) =>
-        each.kind === "Chord" ? [each] : [],
-      ),
+    () => chordsBeginningWith(hypotheses, hypothesis),
     hypothesis,
+  );
+}
+
+/** The chords, settled or not, whose spans meet the beginnings of the chords the hypothesis rests on: those `supportsAmong` reads. */
+export function chordsBeginningWith(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  hypothesis: Hypothesis,
+): readonly Hypothesis[] {
+  const starts = hypothesis.restsOn.flatMap((id) => {
+    const each = hypotheses.get(id);
+    return each?.kind === "Chord" ? [each.start] : [];
+  });
+  if (starts.length === 0) return [];
+  return meeting(
+    hypotheses,
+    ["Chord"],
+    Math.min(...starts),
+    Math.max(...starts),
   );
 }
 

@@ -12,6 +12,7 @@ import {
   type PhraseHypothesis,
   type Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { meeting } from "#state/harmonicAnalysis/engine/revision.ts";
 import { isAuthenticArrival } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { familyOf } from "#state/harmonicAnalysis/patterns/chord.ts";
 import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
@@ -51,7 +52,8 @@ function authenticApproachesTo(
   key: Key,
   goal: number,
 ): readonly ChordHypothesis[] {
-  const chords = [...hypotheses.values()].flatMap((each) =>
+  // The chords around the goal may have settled, so they are looked up by place.
+  const chords = meeting(hypotheses, ["Chord"], goal, goal).flatMap((each) =>
     each.kind === "Chord" && isLive(each) ? [each] : [],
   );
   const numeral = (chord: ChordHypothesis) =>
