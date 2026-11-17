@@ -53,7 +53,13 @@ describe("totalOf", () => {
 });
 
 describe("totalAtStrength", () => {
-  const counts = { Met: 0, GoneAgainst: 0, Released: 0, Open: 0 };
+  const counts = {
+    Met: 0,
+    GoneAgainst: 0,
+    Released: 0,
+    Lapsed: 0,
+    Open: 0,
+  };
   const lines = [
     { groundId: "a", strength: "Usually", counts: { ...counts, Met: 2 } },
     { groundId: "b", strength: "Often", counts: { ...counts, Met: 5 } },

@@ -7,6 +7,10 @@
  */
 
 import {
+  type Reaches,
+  reachOf,
+} from "#state/harmonicAnalysis/engine/answerReach.ts";
+import {
   type Pending,
   rolesOf,
 } from "#state/harmonicAnalysis/engine/decoration.ts";
@@ -20,11 +24,11 @@ import {
 import {
   type Heard,
   hasEnded,
-  nextInLine,
   noteOf,
   previousInLine,
   soundingAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
+import { nextInLineWithin } from "#state/harmonicAnalysis/observations/impliedVoice.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
 import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import { noteAt } from "#state/harmonicAnalysis/observations/place.ts";
@@ -49,6 +53,7 @@ export function openedEmbellishments(
   heard: Heard,
   tolerations: readonly Toleration[],
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  reaches: Reaches,
 ): readonly EmbellishmentHypothesis[] {
   const byNote = new Map<number, Toleration[]>();
   for (const each of tolerations)
@@ -67,7 +72,7 @@ export function openedEmbellishments(
         opened(heard, note, { role, before, start: note.eventIndex, restsOn }),
       )
       .filter((hypothesis) => !hypotheses.has(hypothesis.id))
-      .map((hypothesis) => settled(heard, hypothesis));
+      .map((hypothesis) => settled(heard, hypothesis, reaches));
   });
 }
 
@@ -92,6 +97,7 @@ export function resolvedEmbellishments(
   heard: Heard,
   resolutions: readonly Resolution[],
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  reaches: Reaches,
 ): readonly EmbellishmentHypothesis[] {
   const found = new Map<string, EmbellishmentHypothesis>();
   for (const { pending, role, chordId } of resolutions) {
@@ -111,6 +117,7 @@ export function resolvedEmbellishments(
       settled(
         heard,
         opened(heard, note, { role, before, start, restsOn: [chordId] }),
+        reaches,
       ),
     );
   }
@@ -125,6 +132,7 @@ export function openedHeldOver(
   heard: Heard,
   chords: readonly ChordHypothesis[],
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  reaches: Reaches,
 ): readonly EmbellishmentHypothesis[] {
   const all = [...hypotheses.values()].filter((each) => each.kind === "Chord");
   const wasMember = (note: ObservedNote) =>
@@ -172,7 +180,7 @@ export function openedHeldOver(
         : { ...known, restsOn: [...known.restsOn, ...each.restsOn] },
     );
   }
-  return [...merged.values()].map((each) => settled(heard, each));
+  return [...merged.values()].map((each) => settled(heard, each, reaches));
 }
 
 /**
@@ -214,20 +222,27 @@ export function settledPedal(
   };
 }
 
-/** The hypothesis once the next note in its line has been heard: confirmed if it leaves the note as its role requires, closed if not. */
+/**
+ * The hypothesis once the next note in its line has been heard within the note's reach: confirmed if it leaves the note as its role requires, closed if not.
+ * Where the reach passes first, the hypothesis lapses: it stays unconfirmed, and its span ends where the reach does.
+ */
 export function settled(
   heard: Heard,
   hypothesis: EmbellishmentHypothesis,
+  reaches: Reaches,
 ): EmbellishmentHypothesis {
   const note = noteOf(heard, hypothesis.noteId);
-  const after = note === undefined ? undefined : nextInLine(heard, note);
   if (
     hypothesis.role === "Pedal" ||
     hypothesis.status !== "Open" ||
-    note === undefined ||
-    after === undefined
+    hypothesis.end !== undefined ||
+    note === undefined
   )
     return hypothesis;
+  const found = nextInLineWithin(heard, note, reachOf(reaches, note.id));
+  if (found === undefined) return hypothesis;
+  if (found.kind === "Lapse") return { ...hypothesis, end: found.at };
+  const after = found.note;
   const isConfirmed =
     roleInLine(hypothesis.beforeMidi, note.midi, after.midi) ===
     hypothesis.role;

@@ -6,6 +6,7 @@ import {
   type Snapshot,
 } from "#state/harmonicAnalysis/engine/engine.ts";
 import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
+import { reachesAt } from "#state/harmonicAnalysis/engine/expectationsForTest.ts";
 import { phraseExpectations } from "#state/harmonicAnalysis/engine/expectationsOfPhrases.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 
@@ -18,9 +19,11 @@ const V = ["G2", "D4", "G4", "B4"];
 const toHalfCadence = [I, ii6, V, I, ["A2", "E4", "A4", "E5"], ii, V, V];
 
 const raised = (snapshot: Snapshot, id: string) =>
-  phraseExpectations(snapshot.heard, snapshot.hypotheses).find(
-    (each) => each.id === id,
-  );
+  phraseExpectations(
+    snapshot.heard,
+    snapshot.hypotheses,
+    reachesAt(snapshot),
+  ).find((each) => each.id === id);
 
 const clementi = analyse(observe(steps)).at(-1) as Snapshot;
 

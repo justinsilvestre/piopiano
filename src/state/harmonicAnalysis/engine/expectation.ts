@@ -30,11 +30,13 @@ export type Projected =
 /**
  * What the music did with an expectation. `Released` says that what followed is an exception its rule itself allows,
  * or that the expectation passed on to what followed, as a dominant's does to the dominant seventh after it.
+ * `Lapsed` says that nothing answered it while it could still be answered, as a resolution that is not employed (Kostka, Payne & Almén, p. 253).
  */
-export type Outcome = "Met" | "GoneAgainst" | "Released";
+export type Outcome = "Met" | "GoneAgainst" | "Released" | "Lapsed";
 
 /**
- * An answer to an expectation, at the event that gave it. An expectation about a note is answered by the next note in its line.
+ * An answer to an expectation, at the event that gave it. An expectation about a note is answered by the next note in its line,
+ * or by the note itself where it lapses.
  * One about a chord, a phrase, or a key is answered by a hypothesis about what follows, so that rival hypotheses may answer it differently:
  * each answer then holds only in the ways of hearing that take the hypothesis that gives it.
  */

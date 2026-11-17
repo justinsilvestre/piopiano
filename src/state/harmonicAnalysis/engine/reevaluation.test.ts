@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { steps } from "#state/harmonicAnalysis/clementiSonatinaSteps.ts";
+import {
+  type Harmony,
+  noReaches,
+  type Reaches,
+  reachesAfter,
+} from "#state/harmonicAnalysis/engine/answerReach.ts";
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
 import {
   chordForTest,
@@ -30,13 +36,14 @@ function eventAt(measure: number, beat: number): number {
   );
 }
 
-/** The ids of the unlikely hypotheses that the notes of the event bear on, given the hypotheses before it. */
+/** The ids of the unlikely hypotheses that the notes of the event bear on, given the hypotheses and reaches before it. */
 function reconsideredIdsAt(eventIndex: number): readonly string[] {
   const before = snapshots[eventIndex - 1];
   return reconsideredByNotes(
     heardUpTo(observations, eventIndex),
     before?.hypotheses ?? new Map(),
     before?.rankings.Key?.best.at(-1)?.id,
+    snapshots[eventIndex]?.reaches ?? noReaches(),
   ).map((each) => each.id);
 }
 
@@ -82,6 +89,7 @@ describe("reconsideredByNotes on an unlikely dominant", () => {
       heardUpTo(observe(stepsOf(events)), 2),
       hypotheses,
       "key",
+      noReaches(),
     ).map((each) => each.id);
   }
 
@@ -91,6 +99,80 @@ describe("reconsideredByNotes on an unlikely dominant", () => {
 
   it("leaves the dominant as it was when anything else is struck", () => {
     expect(reconsideredWith("A3")).toEqual([]);
+  });
+});
+
+describe("reconsideredByNotes on an unlikely seventh chord whose seventh waits in its line", () => {
+  /**
+   * C⁷ found unlikely over measure 3, with its seventh B♭ on top, heard as F major in measures 4 and 5 and G major from measure 6, one event a measure.
+   * The B♭'s line goes on with an A in the given measure.
+   */
+  function reconsideredWithAIn(measure: number): readonly string[] {
+    const events: readonly TestEvent[] = Array.from(
+      { length: measure },
+      (_, index) => ({
+        at: index,
+        notes: [
+          ...(index === 2 ? [{ name: "Bb4", length: 1 }] : []),
+          ...(index === measure - 1 ? [{ name: "A4", length: 1 }] : []),
+          { name: "C3", length: 1, hand: "LeftHand" as const },
+        ],
+      }),
+    );
+    const seventhChord: Hypothesis = {
+      ...chordForTest("chord:2:C7", [2, 3]),
+      chord: chord("C", "DominantSeventh"),
+      status: "Unlikely",
+      reasons: [
+        { condition: unlikelyConditions.Chord, isMet: false, noteIds: [] },
+      ],
+    };
+    const observed = observe(stepsOf(events));
+    let reaches: Reaches = noReaches();
+    for (let event = 0; event < measure - 1; event++)
+      reaches = reachesAfter(
+        reaches,
+        heardUpTo(observed, event),
+        harmoniesHeardBy(event),
+      );
+    return reconsideredByNotes(
+      heardUpTo(observed, measure - 1),
+      new Map([[seventhChord.id, seventhChord]]),
+      undefined,
+      reaches,
+    ).map((each) => each.id);
+  }
+
+  /** C⁷ from event 2, F from event 3, and G from event 5, as heard by the event. */
+  function harmoniesHeardBy(event: number): readonly Harmony[] {
+    const harmonies: readonly Harmony[] = [
+      { chord: chord("C", "DominantSeventh"), from: 2, to: 3 },
+      { chord: chord("F"), from: 3, to: 5 },
+      { chord: chord("G"), from: 5, to: undefined },
+    ];
+    return harmonies
+      .filter((each) => each.from <= event)
+      .map((each) =>
+        each.to !== undefined && each.to <= event
+          ? each
+          : { ...each, to: undefined },
+      );
+  }
+
+  it("weighs the chord again when the seventh is followed under the harmony that follows", () => {
+    expect(reconsideredWithAIn(4)).toEqual(["chord:2:C7"]);
+  });
+
+  it("weighs the chord again when the seventh is followed as the harmony after that begins", () => {
+    expect(reconsideredWithAIn(6)).toEqual(["chord:2:C7"]);
+  });
+
+  it("leaves the chord as it was when the seventh is followed after the harmony that begins after the next", () => {
+    expect(reconsideredWithAIn(7)).toEqual([]);
+  });
+
+  it("leaves the chord as it was when its seventh in measure 3 is followed only in measure 25, as in K280/2", () => {
+    expect(reconsideredWithAIn(25)).toEqual([]);
   });
 });
 

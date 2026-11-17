@@ -10,6 +10,13 @@
 
 import { equals } from "#core/equals.ts";
 import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
+import {
+  harmoniesOf,
+  noReaches,
+  type Reaches,
+  reachesAfter,
+  reachOf,
+} from "#state/harmonicAnalysis/engine/answerReach.ts";
 import { revisedBasses } from "#state/harmonicAnalysis/engine/bassHypotheses.ts";
 import { derivedCadences } from "#state/harmonicAnalysis/engine/cadenceHypotheses.ts";
 import { cadencesFollowingPhrases } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
@@ -30,6 +37,7 @@ import {
   withPredecessors,
 } from "#state/harmonicAnalysis/engine/chordOpening.ts";
 import { derivedChromaticChords } from "#state/harmonicAnalysis/engine/chromaticChordHypotheses.ts";
+import { pendingWithinReach } from "#state/harmonicAnalysis/engine/decoration.ts";
 import { withoutSupport } from "#state/harmonicAnalysis/engine/dependence.ts";
 import { derivedEmbellishingChords } from "#state/harmonicAnalysis/engine/embellishingChordHypotheses.ts";
 import {
@@ -129,6 +137,8 @@ export type Snapshot = Readonly<{
   likelihoods: ReadonlyMap<string, number>;
   /** Everything the hypotheses have led a listener to expect so far, by id, with what the music did with each. */
   expectations: Expectations;
+  /** How late each note may be answered, as the expectations after the event were worked out with. */
+  reaches: Reaches;
 }>;
 
 /** What the engine keeps from one event to the next besides the hypotheses: what each builder has yet to work from, and the best paths of keys and of phrases. */
@@ -138,6 +148,8 @@ export type Memory = Readonly<{
   bestPhraseIds: ReadonlySet<string>;
   /** Where each ranked layer's paths are weighed from at the next event. */
   rankingStarts: RankingStarts;
+  /** How late each note that waits for its resolution may be answered, as heard by the event. */
+  reaches: Reaches;
 }>;
 
 type RankingStarts = Readonly<Partial<Record<RankedKind, RankingStart>>>;
@@ -162,6 +174,7 @@ export function* snapshotsOf(
     bestKeyIds: new Set(),
     bestPhraseIds: new Set(),
     rankingStarts: {},
+    reaches: noReaches(),
   };
   let likelihoodsBefore: ReadonlyMap<string, number> = new Map();
   let expectationsBefore: Expectations = new Map();
@@ -193,6 +206,7 @@ export function* snapshotsOf(
       heard,
       revision.hypotheses,
       expectationsBefore,
+      memory.reaches,
     );
     const changes = [
       ...changesBetween(hypotheses, revision.hypotheses, eventIndex),
@@ -212,6 +226,7 @@ export function* snapshotsOf(
       ),
       ...expectationChanges(expectationsBefore, expectations, eventIndex),
     ];
+    const { reaches } = memory;
     hypotheses = revision.hypotheses;
     memory = revision.memory;
     likelihoodsBefore = likelihoods;
@@ -231,6 +246,7 @@ export function* snapshotsOf(
       rankings,
       likelihoods: record.likelihoods.asOf(eventIndex),
       expectations: record.expectations.asOf(eventIndex),
+      reaches,
     };
   }
 }
@@ -311,9 +327,12 @@ export function revised(
     if (kind === "Phrase") add(cadencesFollowingPhrases(found));
     derive("support", (changes) => withoutSupport(found, changes));
   };
-  const reconsidered = reconsideredByNotes(heard, before, keyHeard).filter(
-    (each) => !isSettled(each.id),
-  );
+  const reconsidered = reconsideredByNotes(
+    heard,
+    before,
+    keyHeard,
+    memory.reaches,
+  ).filter((each) => !isSettled(each.id));
   for (const hypothesis of reconsidered) found.set(hypothesis.id, hypothesis);
   const tolerations: Toleration[] = [];
   const resolutions: Resolution[] = [];
@@ -322,16 +341,18 @@ export function revised(
       tolerations.push({ pending, chordId });
     for (const each of judged.resolved) resolutions.push({ ...each, chordId });
   };
+  const inReach = (chord: ChordHypothesis) =>
+    withPendingInReach(chord, memory.reaches, heard.eventIndex);
   for (const hypothesis of [...found.values()])
     if (hypothesis.kind === "Chord" && isUnlikelyAndSounding(hypothesis))
-      found.set(hypothesis.id, followedUnlikely(heard, hypothesis));
+      found.set(hypothesis.id, followedUnlikely(heard, inReach(hypothesis)));
     else if (!isLive(hypothesis)) continue;
     else if (hypothesis.kind === "Chord") {
-      const judged = judgeEvent(heard, hypothesis, heard.eventIndex);
+      const judged = judgeEvent(heard, inReach(hypothesis), heard.eventIndex);
       found.set(hypothesis.id, judged.hypothesis);
       tolerate(hypothesis.id, judged);
     } else if (hypothesis.kind === "Embellishment")
-      found.set(hypothesis.id, settled(heard, hypothesis));
+      found.set(hypothesis.id, settled(heard, hypothesis, memory.reaches));
     else if (hypothesis.kind === "Key")
       found.set(hypothesis.id, updatedKey(heard, hypothesis));
   for (const hypothesis of revisedBasses(heard, found))
@@ -372,6 +393,7 @@ export function revised(
       heard,
       tolerations.filter((each) => isKept(each.chordId)),
       found,
+      memory.reaches,
     ),
   );
   add(
@@ -379,10 +401,11 @@ export function revised(
       heard,
       resolutions.filter((each) => isKept(each.chordId)),
       found,
+      memory.reaches,
     ),
   );
   const opened = [
-    ...openedHeldOver(heard, openedChordsKept, found),
+    ...openedHeldOver(heard, openedChordsKept, found, memory.reaches),
     // A key outlives the chord that suggested it, so only a chord over the observed bass suggests one, not a chord whose bass is still in doubt.
     ...openedKeys(
       heard,
@@ -443,8 +466,28 @@ export function revised(
         (rankings.Phrase?.best ?? []).map((each) => each.id),
       ),
       rankingStarts,
+      reaches: reachesAfter(
+        memory.reaches,
+        heard,
+        harmoniesOf(rankings.Chord?.best ?? [], found),
+      ),
     },
   };
+}
+
+/** The chord without the notes pending over it whose reach has passed: they lapse. */
+function withPendingInReach(
+  chord: ChordHypothesis,
+  reaches: Reaches,
+  event: number,
+): ChordHypothesis {
+  if (chord.pending.length === 0) return chord;
+  const pending = pendingWithinReach(
+    chord.pending,
+    (noteId) => reachOf(reaches, noteId),
+    event,
+  );
+  return pending === chord.pending ? chord : { ...chord, pending };
 }
 
 /** The live triads whose last member is heard at the latest event: from then on they can suggest a key. */

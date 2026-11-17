@@ -1,7 +1,7 @@
 /** The conditions that bring an unlikely chord, key, or phrase back to be weighed again (see `reevaluation.ts`). */
 export const reevaluationConditions = {
   chordResolution:
-    "A note of its span that waits to resolve, an embellishing tone or a chordal seventh, is followed in its line.",
+    "A note of its span that waits to resolve, an embellishing tone or a chordal seventh, is followed in its line within its reach.",
   keyAccidental:
     "A note outside the key heard until now belongs to its scale, as an accidental that sets the key apart.",
   dominantResolution:

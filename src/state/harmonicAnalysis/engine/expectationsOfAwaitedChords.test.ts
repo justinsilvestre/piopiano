@@ -6,6 +6,7 @@ import {
   type Snapshot,
 } from "#state/harmonicAnalysis/engine/engine.ts";
 import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
+import { reachesAt } from "#state/harmonicAnalysis/engine/expectationsForTest.ts";
 import { awaitedChordExpectations } from "#state/harmonicAnalysis/engine/expectationsOfAwaitedChords.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 
@@ -21,9 +22,11 @@ const heardAfter = (...rows: readonly (readonly string[])[]) =>
   snapshotsOf(chords(...rows)).at(-1) as Snapshot;
 
 const raised = (snapshot: Snapshot, id: string) =>
-  awaitedChordExpectations(snapshot.heard, snapshot.hypotheses).find(
-    (each) => each.id === id,
-  );
+  awaitedChordExpectations(
+    snapshot.heard,
+    snapshot.hypotheses,
+    reachesAt(snapshot),
+  ).find((each) => each.id === id);
 
 const outcomesOf = (snapshot: Snapshot, id: string) =>
   raised(snapshot, id)?.answers.map((each) => each.outcome);

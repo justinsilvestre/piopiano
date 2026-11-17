@@ -4,6 +4,7 @@
  * and a seventh chord expects its seventh to fall by step. See `patterns/tendency.ts` for the rules.
  * A note struck again in its line passes its expectation on to the repetition, which raises it anew.
  */
+import type { Reaches } from "#state/harmonicAnalysis/engine/answerReach.ts";
 import type { Expectation } from "#state/harmonicAnalysis/engine/expectation.ts";
 import {
   expectationOfNote,
@@ -51,13 +52,17 @@ const keptOfKeys = new ExpectationRuns();
 const keptOfNumerals = new ExpectationsKept();
 const keptOfChords = new ExpectationsKept();
 
-export const tendencyToneExpectations: Raiser = (heard, hypotheses) => [
+export const tendencyToneExpectations: Raiser = (
+  heard,
+  hypotheses,
+  reaches,
+) => [
   ...liveOfKind(hypotheses, "Key").flatMap((key) =>
     keptOfKeys.of(heard, key.id, notesWithin(heard, key), (note) => {
       const tendency = risingOf(heard, key.key, note, leadingToneRises);
       return tendency === undefined
         ? []
-        : [expectationOfNote(heard, key.id, note, tendency)];
+        : [expectationOfNote(heard, key.id, note, tendency, reaches)];
     }),
   ),
   ...liveOfKind(hypotheses, "Numeral").flatMap((numeral) =>
@@ -65,11 +70,13 @@ export const tendencyToneExpectations: Raiser = (heard, hypotheses) => [
       heard,
       [numeral, hypotheses.get(numeral.chordId)],
       true,
-      () => outerLeadingTonesOf(heard, hypotheses, numeral),
+      () => outerLeadingTonesOf(heard, hypotheses, numeral, reaches),
     ),
   ),
   ...liveOfKind(hypotheses, "Chord").flatMap((chord) =>
-    keptOfChords.of(heard, [chord], true, () => seventhsOf(heard, chord)),
+    keptOfChords.of(heard, [chord], true, () =>
+      seventhsOf(heard, chord, reaches),
+    ),
   ),
 ];
 
@@ -118,6 +125,7 @@ function outerLeadingTonesOf(
   heard: Heard,
   hypotheses: Hypotheses,
   numeral: NumeralHypothesis,
+  reaches: Reaches,
 ): readonly Expectation[] {
   const chord = hypotheses.get(numeral.chordId);
   const isDominantOfKey =
@@ -138,29 +146,36 @@ function outerLeadingTonesOf(
       );
       return tendency === undefined
         ? []
-        : [expectationOfNote(heard, numeral.id, note, tendency)];
+        : [expectationOfNote(heard, numeral.id, note, tendency, reaches)];
     });
 }
 
 function seventhsOf(
   heard: Heard,
   chord: ChordHypothesis,
+  reaches: Reaches,
 ): readonly Expectation[] {
   const family = familyOf(chord.chord);
   if (family !== "Seventh" && family !== "Ninth") return [];
   return membersOf(heard, chord)
     .filter((note) => memberIndexOf(chord.chord, note.pitchClass) === SEVENTH)
     .map((note) =>
-      expectationOfNote(heard, chord.id, note, {
-        ground: { kind: "Tendency", rule: chordalSeventhFalls },
-        groundId: chordalSeventhFalls.id,
-        steps: [
-          { letters: -1, semitones: -1 },
-          { letters: -1, semitones: -2 },
-        ],
-        inWords: "down by step",
-        verdictOn: unlessRepeated(note, seventhVerdict(chord, note)),
-      }),
+      expectationOfNote(
+        heard,
+        chord.id,
+        note,
+        {
+          ground: { kind: "Tendency", rule: chordalSeventhFalls },
+          groundId: chordalSeventhFalls.id,
+          steps: [
+            { letters: -1, semitones: -1 },
+            { letters: -1, semitones: -2 },
+          ],
+          inWords: "down by step",
+          verdictOn: unlessRepeated(note, seventhVerdict(chord, note)),
+        },
+        reaches,
+      ),
     );
 }
 

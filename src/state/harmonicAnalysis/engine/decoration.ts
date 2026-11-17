@@ -1,13 +1,18 @@
 /**
  * Whether a note outside a chord can decorate it as an embellishing tone.
  * Such a note is checked against the note before it in its line as it is struck,
- * and stays pending until the next note in its line shows how it is left.
+ * and stays pending until the next note in its line shows how it is left, since an embellishing tone is defined by how it is approached and left
+ * (Kostka, Payne & Almén, p. 186). It waits only within its reach (see `answerReach.ts`); past that it lapses, and neither decorates the chord nor ends it.
  */
 import { assumptions } from "#state/harmonicAnalysis/engine/assumptions.ts";
 import {
   type Heard,
   previousInLine,
 } from "#state/harmonicAnalysis/observations/heard.ts";
+import {
+  isWithinReach,
+  type Reach,
+} from "#state/harmonicAnalysis/observations/impliedVoice.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
 import type { PitchClass } from "#state/harmonicAnalysis/observations/pitch.ts";
 import {
@@ -100,6 +105,18 @@ function isNeighborGroupSecond(
       Math.abs(distance) <= 2
     );
   });
+}
+
+/** The pending notes whose line may still answer them at the event, given the reach of each. The same list when none has lapsed. */
+export function pendingWithinReach(
+  pending: readonly Pending[],
+  reachOfNote: (noteId: number) => Reach,
+  event: number,
+): readonly Pending[] {
+  const kept = pending.filter((each) =>
+    isWithinReach(reachOfNote(each.noteId), event),
+  );
+  return kept.length === pending.length ? pending : kept;
 }
 
 /** The roles the pending note can still take. A note reached from a passing tone can only be a second passing tone. */

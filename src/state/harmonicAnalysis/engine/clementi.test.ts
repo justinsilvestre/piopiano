@@ -2,9 +2,11 @@
  * The engine on the opening of Clementi's Sonatina, Op. 36 No. 1, checked against the revisions the hand-written analysis shows
  * at the points the brief describes.
  */
+
 import { describe, expect, it } from "vitest";
 import { equals } from "#core/equals.ts";
 import { steps } from "#state/harmonicAnalysis/clementiSonatinaSteps.ts";
+import { noReaches } from "#state/harmonicAnalysis/engine/answerReach.ts";
 import {
   analyse,
   BUILDERS,
@@ -499,6 +501,7 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
             (before?.rankings.Phrase?.best ?? []).map((each) => each.id),
           ),
           rankingStarts: {},
+          reaches: noReaches(),
         },
       );
       return equals(new Map(rebuilt.hypotheses), new Map(snapshot.hypotheses))

@@ -123,7 +123,8 @@ function hashesOf(source: Source): readonly string[] {
   return snapshots.map(hashOf);
 }
 
-function hashOf({ heard: _, ...snapshot }: Snapshot): string {
+/** The hash of what the snapshot says, leaving out what the engine read it from: the music heard and how late each note may be answered. */
+function hashOf({ heard: _, reaches: __, ...snapshot }: Snapshot): string {
   const content = { ...snapshot, rankings: withPaths(snapshot.rankings) };
   return createHash("sha256").update(canonicalText(content)).digest("hex");
 }

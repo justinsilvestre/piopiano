@@ -3,56 +3,91 @@
  * in turn, and its voice leading is read as if the notes of each chord sounded together (Kostka, Payne & Almén, pp. 115–116; Burstein & Straus, p. 125),
  * so a note left by leap goes on, as a voice, in the next note of the line that lies in its own register.
  * Kostka reads the sixth and seventh degrees of a minor scale in the same way: one left by leap is judged by the note it reaches by step in the end (pp. 55–56).
- * The sources give no limit to how long a note waits. Here it waits until its line moves on by step somewhere else, and to the end of the next measure at most.
+ * A note waits for its voice only within its reach (see `Reach`), and until its line moves on by step somewhere else. Past its reach, it lapses unanswered.
  */
 import {
   type Heard,
   nextInLine,
 } from "#state/harmonicAnalysis/observations/heard.ts";
-import { firstEventFrom } from "#state/harmonicAnalysis/observations/heardBetween.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
 import { isStep } from "#state/harmonicAnalysis/observations/pitch.ts";
 
-/** The note that follows a note in its voice, and the event at which the music heard shows it to be that note. */
-export type Continuation = Readonly<{ note: ObservedNote; at: number }>;
+/** How long a note that waits for its resolution may wait: the first event past its reach, undefined until the reach is heard to pass. */
+export type Reach = Readonly<{ end: number | undefined }>;
+
+/** The reach of a note while it has not passed. */
+export const OPEN_REACH: Reach = { end: undefined };
+
+/**
+ * What the note's voice did with it, once the music heard shows it: the note that carries the voice on, and the event that shows it to be that note,
+ * or the event at which the note lapsed, its reach over with no note of its voice to answer it.
+ */
+export type Continuation =
+  | Readonly<{ kind: "Note"; note: ObservedNote; at: number }>
+  | Readonly<{ kind: "Lapse"; at: number }>;
+
+/** Whether the event lies within the reach. */
+export function isWithinReach(reach: Reach, event: number): boolean {
+  return reach.end === undefined || event < reach.end;
+}
 
 /**
  * The note that carries on the note's voice, once the music heard shows which it is. Where the next note of the line is a step away or the same note,
- * it is that one. Where the line leaps, it is the first later note of the line a step away or the same, heard before the end of the measure after the note's
- * and before the line moves on by step elsewhere. Failing that, the voice is taken to have leapt with the line.
+ * it is that one. Where the line leaps, it is the first later note of the line a step away or the same, heard before the line moves on by step elsewhere.
+ * Failing that, by the end of the reach, the voice is taken to have leapt with the line. Where the line has no note within the reach, the note lapses.
  */
 export function continuationInVoice(
   heard: Heard,
   note: ObservedNote,
+  reach: Reach,
 ): Continuation | undefined {
   const next = nextInLine(heard, note);
-  if (next === undefined) return undefined;
-  if (isInRegisterOf(note, next)) return { note: next, at: next.eventIndex };
-  const deadline = endOfNextMeasure(heard, note);
+  if (next === undefined || !isWithinReach(reach, next.eventIndex))
+    return lapseOf(heard, reach);
+  if (isInRegisterOf(note, next)) return answered(next, next.eventIndex);
   let previous = next;
   for (
     let later = nextInLine(heard, previous);
-    later !== undefined && later.onset < deadline;
+    later !== undefined && isWithinReach(reach, later.eventIndex);
     later = nextInLine(heard, later)
   ) {
-    if (isInRegisterOf(note, later))
-      return { note: later, at: later.eventIndex };
+    if (isInRegisterOf(note, later)) return answered(later, later.eventIndex);
     if (isStep(previous.midi, later.midi))
-      return { note: next, at: later.eventIndex };
+      return answered(next, later.eventIndex);
     previous = later;
   }
-  const expiry = heard.events[firstEventFrom(heard, deadline)];
-  return expiry && { note: next, at: expiry.index };
+  return isReachOver(heard, reach) && reach.end !== undefined
+    ? answered(next, reach.end)
+    : undefined;
+}
+
+/** The next note of the line, where it comes within the reach, or the event at which the note lapses where it does not. */
+export function nextInLineWithin(
+  heard: Heard,
+  note: ObservedNote,
+  reach: Reach,
+): Continuation | undefined {
+  const next = nextInLine(heard, note);
+  return next !== undefined && isWithinReach(reach, next.eventIndex)
+    ? answered(next, next.eventIndex)
+    : lapseOf(heard, reach);
+}
+
+function answered(note: ObservedNote, at: number): Continuation {
+  return { kind: "Note", note, at };
+}
+
+function lapseOf(heard: Heard, reach: Reach): Continuation | undefined {
+  return isReachOver(heard, reach) && reach.end !== undefined
+    ? { kind: "Lapse", at: reach.end }
+    : undefined;
+}
+
+/** Whether every note that could answer within the reach has been heard. */
+function isReachOver(heard: Heard, reach: Reach): boolean {
+  return reach.end !== undefined && heard.eventIndex >= reach.end;
 }
 
 function isInRegisterOf(note: ObservedNote, other: ObservedNote): boolean {
   return Math.abs(note.midi - other.midi) <= 2;
-}
-
-/** When the measure after the note's own ends, taking it to be as long as the note's. */
-function endOfNextMeasure(heard: Heard, note: ObservedNote): number {
-  const event = heard.events[note.eventIndex];
-  return event === undefined
-    ? note.onset
-    : event.measureStart + 2 * event.measureLength;
 }

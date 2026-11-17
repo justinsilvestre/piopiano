@@ -1,4 +1,5 @@
 /** Short passages and lookups for tests of what the engine's hypotheses lead a listener to expect. */
+import type { Reaches } from "#state/harmonicAnalysis/engine/answerReach.ts";
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import type {
   Expectation,
@@ -21,6 +22,11 @@ export function chordsOf(
       hand: voice === names.length - 1 ? ("LeftHand" as const) : undefined,
     })),
   }));
+}
+
+/** How late each note may be answered, as the expectations after the snapshot's event were worked out with. */
+export function reachesAt(snapshot: Snapshot): Reaches {
+  return snapshot.reaches;
 }
 
 export function expectationAt(

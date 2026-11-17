@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
 import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
 import {
   chordsOf,
@@ -6,6 +7,11 @@ import {
   outcomesAt,
 } from "#state/harmonicAnalysis/engine/expectationsForTest.ts";
 import { unlessRepeated } from "#state/harmonicAnalysis/engine/expectationsOfTendencyTones.ts";
+import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
+import {
+  stepsOf,
+  type TestEvent,
+} from "#state/harmonicAnalysis/observations/passageForTest.ts";
 
 /** C major, G major with its leading tone on top, and C major again. The B is note 3. */
 const onTop = snapshotsOf(
@@ -150,5 +156,110 @@ describe("unlessRepeated", () => {
 
   it("gives the verdict on any other note", () => {
     expect(verdictOn(64)).toBe(true);
+  });
+});
+
+describe("tendencyToneExpectations for a seventh whose voice is silent until much later, as in K280/2", () => {
+  /** Triads in the left hand under a melody in the right, one chord a measure. */
+  const triads: Readonly<Record<string, readonly string[]>> = {
+    C: ["C3", "E3", "G3"],
+    F: ["F2", "A2", "C3"],
+    G: ["G2", "B2", "D3"],
+  };
+  const measure = (
+    at: number,
+    right: readonly string[],
+    left: readonly string[],
+  ): TestEvent => ({
+    at,
+    notes: [
+      ...right.map((name) => ({ name, length: 1 })),
+      ...left.map((name) => ({ name, length: 1, hand: "LeftHand" as const })),
+    ],
+  });
+  /**
+   * C major in measures 1 and 2 with E in an inner voice, G⁷ in measure 3 with that voice on its seventh F, then a melody alone above
+   * C, F, and G major until measure 25, where the inner voice comes back on E.
+   */
+  const events: readonly TestEvent[] = [
+    measure(0, ["C5", "E4"], triads.C ?? []),
+    measure(1, ["C5", "E4"], triads.C ?? []),
+    measure(2, ["B4", "F4"], ["G2", "D3"]),
+    ...Array.from({ length: 21 }, (_, index) =>
+      measure(
+        3 + index,
+        ["C5"],
+        triads[["C", "F", "G"][index % 3] ?? "C"] ?? [],
+      ),
+    ),
+    measure(24, ["C5", "E4"], triads.C ?? []),
+  ];
+  const observations = observe(stepsOf(events));
+  const snapshots = analyse(observations);
+  const seventh = observations.notes.find(
+    (note) => note.eventIndex === 2 && note.midi === 65,
+  );
+  const outcomes = [...(snapshots.at(-1)?.expectations.values() ?? [])]
+    .filter(
+      (each) =>
+        each.ground.kind === "Tendency" &&
+        each.ground.rule.id === "chordal-seventh-falls" &&
+        each.about.kind === "Note" &&
+        each.about.noteId === seventh?.id,
+    )
+    .flatMap((each) => each.answers.map((answer) => answer.outcome));
+
+  it("lets the seventh of measure 3 lapse, unanswered by the E of measure 25", () => {
+    expect(new Set(outcomes)).toEqual(new Set(["Lapsed"]));
+  });
+});
+
+describe("tendencyToneExpectations for a seventh in a broken-chord measure, as in Bach's C-major prelude", () => {
+  /** A half measure of the prelude's figure: a held bass in the left hand, then a held note and a figure of three notes played twice in sixteenths above it. */
+  const halfMeasure = (
+    at: number,
+    [low, middle, ...figure]: readonly string[],
+  ): readonly TestEvent[] => [
+    {
+      at,
+      notes: [{ name: low ?? "C4", length: 0.5, hand: "LeftHand" as const }],
+    },
+    {
+      at: at + 1 / 16,
+      notes: [{ name: middle ?? "E4", length: 7 / 16 }],
+    },
+    ...[...figure, ...figure].map((name, index) => ({
+      at: at + (index + 2) / 16,
+      notes: [{ name, length: 1 / 16 }],
+    })),
+  ];
+  /** C major in measure 1, D minor seventh over C in measure 2, G⁷ over B in measure 3, and C major again in measure 4. */
+  const measures: readonly (readonly string[])[] = [
+    ["C4", "E4", "G4", "C5", "E5"],
+    ["C4", "D4", "A4", "D5", "F5"],
+    ["B3", "D4", "G4", "D5", "F5"],
+    ["C4", "E4", "G4", "C5", "E5"],
+  ];
+  const events = measures.flatMap((notes, index) => [
+    ...halfMeasure(index, notes),
+    ...halfMeasure(index + 0.5, notes),
+  ]);
+  const observations = observe(stepsOf(events));
+  const snapshots = analyse(observations);
+  const seventh = observations.notes.find(
+    (note) => note.midi === 60 && note.onset === 1.5,
+  );
+  const outcomes = [...(snapshots.at(-1)?.expectations.values() ?? [])]
+    .filter(
+      (each) =>
+        each.ground.kind === "Tendency" &&
+        each.ground.rule.id === "chordal-seventh-falls" &&
+        each.about.kind === "Note" &&
+        each.about.noteId === seventh?.id,
+    )
+    .flatMap((each) => each.answers.map((answer) => answer.outcome));
+
+  it("meets the seventh C of measure 2 with the B on the next downbeat", () => {
+    expect(new Set(outcomes)).toEqual(new Set(["Met"]));
   });
 });

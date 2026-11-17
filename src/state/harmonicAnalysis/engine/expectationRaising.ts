@@ -2,7 +2,12 @@
  * The parts shared by everything that raises expectations: an expectation about a note, answered by the note that follows it in its voice,
  * and an expectation about a chord, answered by each chord hypothesis that begins where it ends.
  * Both read the music through `Heard`, so an expectation is answered only by what has been heard.
+ * A note waits for its answer only within its reach, and lapses past it (see `answerReach.ts`).
  */
+import {
+  type Reaches,
+  reachOf,
+} from "#state/harmonicAnalysis/engine/answerReach.ts";
 import type {
   Answer,
   Expectation,
@@ -17,13 +22,10 @@ import {
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { liveChordsStartingAt } from "#state/harmonicAnalysis/engine/liveIndex.ts";
 import { ofKinds, Revision } from "#state/harmonicAnalysis/engine/revision.ts";
+import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import {
-  type Heard,
-  nextInLine,
-} from "#state/harmonicAnalysis/observations/heard.ts";
-import {
-  type Continuation,
   continuationInVoice,
+  nextInLineWithin,
 } from "#state/harmonicAnalysis/observations/impliedVoice.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
 import {
@@ -39,10 +41,11 @@ import { isInScale, type Key } from "#state/harmonicAnalysis/patterns/key.ts";
 
 export type Hypotheses = ReadonlyMap<string, Hypothesis>;
 
-/** Works out the expectations some kind of reading raises, with the answers heard so far. */
+/** Works out the expectations some kind of reading raises, with the answers heard so far, given how late each note may be answered. */
 export type Raiser = (
   heard: Heard,
   hypotheses: Hypotheses,
+  reaches: Reaches,
 ) => readonly Expectation[];
 
 /** Whether what followed met the expectation, or undefined where it releases it. */
@@ -85,16 +88,17 @@ export type NoteTendency = Readonly<{
 
 /**
  * The expectation the reading raises about the note. A tendency is answered by the note that carries on the note's voice, which in a broken-chord
- * texture need not be the next note of its line (see `impliedVoice.ts`). A condition of a definition is about the line itself,
- * and is answered by the next note in it.
+ * texture need not be the next note of its line (see `impliedVoice.ts`), and lapses where its voice gives no answer within its reach.
+ * A condition of a definition is about the line itself, and is answered by the next note in it.
  */
 export function expectationOfNote(
   heard: Heard,
   raisedBy: string,
   note: ObservedNote,
   tendency: NoteTendency,
+  reaches: Reaches,
 ): Expectation {
-  const after = followerOf(heard, note, tendency.ground);
+  const answer = answerOf(heard, note, tendency, reaches);
   const projected = scaleStepsFirst(
     tendency.steps.map(({ letters, semitones }) => ({
       kind: "Note" as const,
@@ -112,16 +116,7 @@ export function expectationOfNote(
     from: note.eventIndex,
     label: `${nameOf(note.spelling)} ${tendency.inWords ?? `to ${namesOf(projected)}`}`,
     projected,
-    answers:
-      after === undefined
-        ? []
-        : [
-            {
-              outcome: outcomeOf(tendency.verdictOn(after.note.midi)),
-              at: after.at,
-              by: { kind: "Note", noteId: after.note.id },
-            },
-          ],
+    answers: answer === undefined ? [] : [answer],
     droppedAt: undefined,
   };
 }
@@ -139,14 +134,37 @@ function scaleStepsFirst<Note extends Readonly<{ midi: number }>>(
   ];
 }
 
-function followerOf(
+/** The answer the music heard gives to what the reading expects of the note, if it has given one. A lapse is told by the note itself. */
+function answerOf(
   heard: Heard,
   note: ObservedNote,
-  ground: Ground,
-): Continuation | undefined {
-  if (ground.kind === "Tendency") return continuationInVoice(heard, note);
-  const next = nextInLine(heard, note);
-  return next && { note: next, at: next.eventIndex };
+  tendency: NoteTendency,
+  reaches: Reaches,
+): Answer | undefined {
+  const reach = reachOf(reaches, note.id);
+  const found =
+    tendency.ground.kind === "Tendency"
+      ? continuationInVoice(heard, note, reach)
+      : nextInLineWithin(heard, note, reach);
+  if (found?.kind !== "Lapse")
+    return found && answerBy(tendency, found.note, found.at);
+  return {
+    outcome: "Lapsed",
+    at: found.at,
+    by: { kind: "Note", noteId: note.id },
+  };
+}
+
+function answerBy(
+  tendency: NoteTendency,
+  note: ObservedNote,
+  at: number,
+): Answer {
+  return {
+    outcome: outcomeOf(tendency.verdictOn(note.midi)),
+    at,
+    by: { kind: "Note", noteId: note.id },
+  };
 }
 
 /** What a reading expects of the chord that follows a chord. */

@@ -4,6 +4,7 @@
  * A note that goes another way no longer fits the definition, and the reading is closed.
  * A pedal point expects no particular note, and raises nothing here.
  */
+import type { Reaches } from "#state/harmonicAnalysis/engine/answerReach.ts";
 import type { Expectation } from "#state/harmonicAnalysis/engine/expectation.ts";
 import {
   expectationOfNote,
@@ -30,10 +31,14 @@ type Steps = NoteTendency["steps"];
 
 const kept = new ExpectationsKept();
 
-export const embellishingToneExpectations: Raiser = (heard, hypotheses) =>
+export const embellishingToneExpectations: Raiser = (
+  heard,
+  hypotheses,
+  reaches,
+) =>
   ofKinds(hypotheses, ["Embellishment"]).flatMap((each) =>
     each.kind === "Embellishment"
-      ? kept.of(heard, [each], true, () => leftOf(heard, each))
+      ? kept.of(heard, [each], true, () => leftOf(heard, each, reaches))
       : [],
   );
 
@@ -41,19 +46,26 @@ export const embellishingToneExpectations: Raiser = (heard, hypotheses) =>
 function leftOf(
   heard: Heard,
   each: EmbellishmentHypothesis,
+  reaches: Reaches,
 ): readonly Expectation[] {
   if (!isStillSaid(each)) return [];
   const note = noteOf(heard, each.noteId);
   if (note === undefined) return [];
   const condition = embellishmentConditions.left[each.role];
-  const expectation = expectationOfNote(heard, each.id, note, {
-    ground: { kind: "Definition", pattern: each.pattern, condition },
-    groundId: "left",
-    steps: stepsExpected(each, note.midi),
-    ...inWordsOf(each, note.midi),
-    verdictOn: (next) =>
-      roleInLine(each.beforeMidi, note.midi, next) === each.role,
-  });
+  const expectation = expectationOfNote(
+    heard,
+    each.id,
+    note,
+    {
+      ground: { kind: "Definition", pattern: each.pattern, condition },
+      groundId: "left",
+      steps: stepsExpected(each, note.midi),
+      ...inWordsOf(each, note.midi),
+      verdictOn: (next) =>
+        roleInLine(each.beforeMidi, note.midi, next) === each.role,
+    },
+    reaches,
+  );
   return [{ ...expectation, from: each.start }];
 }
 

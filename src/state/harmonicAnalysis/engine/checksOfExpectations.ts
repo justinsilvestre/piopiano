@@ -22,7 +22,7 @@ import {
 } from "#state/harmonicAnalysis/engine/wayOfHearing.ts";
 import type { Strength } from "#state/harmonicAnalysis/patterns/generalRule.ts";
 
-/** How often the music met, went against, released, or has yet to answer the expectations that rest on one rule or one condition of a definition. */
+/** How often the music met, went against, released, left to lapse, or has yet to answer the expectations that rest on one rule or one condition of a definition. */
 export type ScoreLine = Readonly<{
   /** The id of the general rule, or of the pattern whose definition holds the condition. */
   groundId: string;
@@ -33,7 +33,13 @@ export type ScoreLine = Readonly<{
 
 export type Counts = Readonly<Record<Outcome | "Open", number>>;
 
-const NONE: Counts = { Met: 0, GoneAgainst: 0, Released: 0, Open: 0 };
+const NONE: Counts = {
+  Met: 0,
+  GoneAgainst: 0,
+  Released: 0,
+  Lapsed: 0,
+  Open: 0,
+};
 
 /** The expectations a way of hearing holds, counted by what they rest on, in the order each ground first appears. */
 export function scorecardOf(
@@ -68,6 +74,7 @@ export function totalOf(lines: readonly ScoreLine[]): Counts {
       Met: sum.Met + counts.Met,
       GoneAgainst: sum.GoneAgainst + counts.GoneAgainst,
       Released: sum.Released + counts.Released,
+      Lapsed: sum.Lapsed + counts.Lapsed,
       Open: sum.Open + counts.Open,
     }),
     NONE,

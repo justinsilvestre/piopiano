@@ -1,8 +1,9 @@
 /**
  * Conditions for reevaluation: what brings an unlikely chord, key, or phrase back to be weighed again, so that narrowing the analysis is never for good.
  * Each condition is new evidence that bears on the hypothesis. Until one is met, an unlikely hypothesis stays as it was last weighed.
- * - A chord is weighed again when a note of its span that waits to resolve, an embellishing tone or a chordal seventh, is followed in its line,
- *   since an embellishing tone is defined by how it is left (Kostka, Payne & Almén, p. 186) and a seventh tends to fall (p. 237).
+ * - A chord is weighed again when a note of its span that waits to resolve, an embellishing tone or a chordal seventh, is followed in its line
+ *   within its reach (see `answerReach.ts`), since an embellishing tone is defined by how it is left (Kostka, Payne & Almén, p. 186)
+ *   and a seventh tends to fall (p. 219).
  *   Meanwhile a chord still sounding keeps its span up to date, so that it is weighed again as it stands.
  * - A dominant chord is weighed again when the root of the chord it leads to is struck as it ends or while it sounds,
  *   since a dominant tends to resolve to its tonic (Burstein & Straus, p. 163).
@@ -15,6 +16,10 @@
  */
 
 import type { Segment } from "#state/harmonicAnalysis/analysis.ts";
+import {
+  type Reaches,
+  reachOf,
+} from "#state/harmonicAnalysis/engine/answerReach.ts";
 import { struckAt } from "#state/harmonicAnalysis/engine/chordJudge.ts";
 import {
   type ChordHypothesis,
@@ -32,6 +37,7 @@ import {
   type Heard,
   previousInLine,
 } from "#state/harmonicAnalysis/observations/heard.ts";
+import { isWithinReach } from "#state/harmonicAnalysis/observations/impliedVoice.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
 import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import { phrase } from "#state/harmonicAnalysis/patterns/cadence.ts";
@@ -43,11 +49,13 @@ const SEVENTH = 3;
 /**
  * The unlikely chords and keys that the notes of the latest event bear on, made likely again so that they can be weighed.
  * A note bears on a key when it lies outside the key the best path heard at the event before, which is what an accidental shows.
+ * The reaches are those heard by the event before.
  */
 export function reconsideredByNotes(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
   keyHeard: string | undefined,
+  reaches: Reaches,
 ): readonly Hypothesis[] {
   const settled = settledBefore(hypotheses);
   const struck = struckAt(heard, heard.eventIndex);
@@ -62,6 +70,7 @@ export function reconsideredByNotes(
     if (each.kind === "Chord") {
       const waiting = continued.filter(
         (note) =>
+          isWithinReach(reachOf(reaches, note.id), heard.eventIndex) &&
           note.eventIndex >= each.start &&
           note.eventIndex < (each.end ?? Infinity) &&
           [undefined, SEVENTH].includes(

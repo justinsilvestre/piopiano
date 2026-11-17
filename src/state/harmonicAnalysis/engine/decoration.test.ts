@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   approachOver,
   isLeftWell,
+  pendingWithinReach,
 } from "#state/harmonicAnalysis/engine/decoration.ts";
 import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
@@ -96,5 +97,25 @@ describe("isLeftWell", () => {
 
   it("rejects a repeated note at the chord's start resolving by step to a note outside the chord", () => {
     expect(isSecondLeftWell(["A5", "A5", "B5"], true)).toBe(false);
+  });
+});
+
+describe("pendingWithinReach", () => {
+  const pending = approachOfLast(["C5", "D5"]);
+  const waiting = pending === undefined ? [] : [pending];
+  const reachEndingAt = (end: number | undefined) => () => ({ end });
+
+  it("keeps the notes pending while their reach has not passed", () => {
+    expect(pendingWithinReach(waiting, reachEndingAt(undefined), 5)).toBe(
+      waiting,
+    );
+  });
+
+  it("keeps the notes pending at the events before their reach's end", () => {
+    expect(pendingWithinReach(waiting, reachEndingAt(5), 4)).toBe(waiting);
+  });
+
+  it("lets the notes pending lapse at the end of their reach", () => {
+    expect(pendingWithinReach(waiting, reachEndingAt(5), 5)).toEqual([]);
   });
 });

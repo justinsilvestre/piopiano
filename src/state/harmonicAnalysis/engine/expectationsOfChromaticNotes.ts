@@ -4,6 +4,7 @@
  * to move apart by half step onto the fifth degree.
  * A note struck again in its line passes its expectation on to the repetition, which raises it anew.
  */
+import type { Reaches } from "#state/harmonicAnalysis/engine/answerReach.ts";
 import type { Expectation } from "#state/harmonicAnalysis/engine/expectation.ts";
 import {
   expectationOfNote,
@@ -45,8 +46,14 @@ const AUGMENTED_SIXTH_NOTES: ReadonlyMap<number, number> = new Map([
 const keptOfKeys = new ExpectationRuns();
 const keptOfNumerals = new ExpectationsKept();
 
-export const chromaticNoteExpectations: Raiser = (heard, hypotheses) => [
-  ...liveOfKind(hypotheses, "Key").flatMap((key) => alteredNotesOf(heard, key)),
+export const chromaticNoteExpectations: Raiser = (
+  heard,
+  hypotheses,
+  reaches,
+) => [
+  ...liveOfKind(hypotheses, "Key").flatMap((key) =>
+    alteredNotesOf(heard, key, reaches),
+  ),
   ...liveOfKind(hypotheses, "Numeral")
     .filter((numeral) => numeral.numeral.kind === "AugmentedSixth")
     .flatMap((numeral) =>
@@ -54,7 +61,7 @@ export const chromaticNoteExpectations: Raiser = (heard, hypotheses) => [
         heard,
         [numeral, hypotheses.get(numeral.chordId)],
         true,
-        () => augmentedSixthOf(heard, hypotheses, numeral),
+        () => augmentedSixthOf(heard, hypotheses, numeral, reaches),
       ),
     ),
 ];
@@ -66,9 +73,10 @@ export const chromaticNoteExpectations: Raiser = (heard, hypotheses) => [
 function alteredNotesOf(
   heard: Heard,
   key: KeyHypothesis,
+  reaches: Reaches,
 ): readonly Expectation[] {
   return keptOfKeys.of(heard, key.id, notesWithin(heard, key), (note) =>
-    alteredNoteOf(heard, key, note),
+    alteredNoteOf(heard, key, note, reaches),
   );
 }
 
@@ -77,6 +85,7 @@ function alteredNoteOf(
   heard: Heard,
   key: KeyHypothesis,
   note: ObservedNote,
+  reaches: Reaches,
 ): readonly Expectation[] {
   const alteration = alterationOf(key.key, note.spelling);
   const isCoveredElsewhere =
@@ -85,10 +94,16 @@ function alteredNoteOf(
   if (alteration === 0 || isCoveredElsewhere) return [];
   const direction = Math.sign(alteration);
   return [
-    expectationOfNote(heard, key.id, note, {
-      ...stepTendency(alteredNoteGoesOn, note, [direction, 2 * direction]),
-      inKey: key.key,
-    }),
+    expectationOfNote(
+      heard,
+      key.id,
+      note,
+      {
+        ...stepTendency(alteredNoteGoesOn, note, [direction, 2 * direction]),
+        inKey: key.key,
+      },
+      reaches,
+    ),
   ];
 }
 
@@ -97,6 +112,7 @@ function augmentedSixthOf(
   heard: Heard,
   hypotheses: Hypotheses,
   numeral: NumeralHypothesis,
+  reaches: Reaches,
 ): readonly Expectation[] {
   const chord = hypotheses.get(numeral.chordId);
   if (chord?.kind !== "Chord") return [];
@@ -111,6 +127,7 @@ function augmentedSixthOf(
             numeral.id,
             note,
             stepTendency(augmentedSixthResolvesOutward, note, [step]),
+            reaches,
           ),
         ];
   });

@@ -4,6 +4,7 @@
  * An expectation whose reading is set aside while it is open is dropped, and comes back if the reading does.
  */
 import { equals } from "#core/equals.ts";
+import type { Reaches } from "#state/harmonicAnalysis/engine/answerReach.ts";
 import type { ExpectationChange } from "#state/harmonicAnalysis/engine/changes.ts";
 import {
   type Answer,
@@ -38,14 +39,15 @@ const RAISERS: readonly Raiser[] = [
   embellishingToneExpectations,
 ];
 
-/** The expectations after the latest event heard, from those after the event before it. */
+/** The expectations after the latest event heard, from those after the event before it, given the harmonies of the best path of chords. */
 export function expectationsAfter(
   heard: Heard,
   hypotheses: Hypotheses,
   before: Expectations,
+  reaches: Reaches,
 ): Expectations {
   const raised = new Map(
-    RAISERS.flatMap((raise) => raise(heard, hypotheses)).map(
+    RAISERS.flatMap((raise) => raise(heard, hypotheses, reaches)).map(
       (each) => [each.id, each] as const,
     ),
   );
@@ -87,6 +89,7 @@ export function expectationChanges(
         (answer) =>
           answer.at === eventIndex &&
           answer.outcome !== "Released" &&
+          answer.outcome !== "Lapsed" &&
           !known.some((each) => equals(each, answer)),
       )
       .map((answer) => changeOf(expectation, answer));

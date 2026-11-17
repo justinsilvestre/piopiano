@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { chords } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
 import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
+import { reachesAt } from "#state/harmonicAnalysis/engine/expectationsForTest.ts";
 import { noteTendencyExpectations } from "#state/harmonicAnalysis/engine/expectationsOfScaleDegrees.ts";
 import type { TestEvent } from "#state/harmonicAnalysis/observations/passageForTest.ts";
 import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
@@ -13,7 +14,11 @@ function outcomesOf(
 ): readonly string[] {
   const snapshot = snapshotsOf(events).at(-1);
   if (snapshot === undefined) return [];
-  return noteTendencyExpectations(snapshot.heard, snapshot.hypotheses)
+  return noteTendencyExpectations(
+    snapshot.heard,
+    snapshot.hypotheses,
+    reachesAt(snapshot),
+  )
     .filter((each) => {
       const note =
         each.about.kind === "Note"
@@ -108,7 +113,11 @@ describe("noteTendencyExpectations of a cadential six-four", () => {
   function firstExpectedOf(noteMidi: number): readonly number[] {
     const snapshot = snapshotsOf(events).at(-1);
     if (snapshot === undefined) return [];
-    return noteTendencyExpectations(snapshot.heard, snapshot.hypotheses)
+    return noteTendencyExpectations(
+      snapshot.heard,
+      snapshot.hypotheses,
+      reachesAt(snapshot),
+    )
       .filter(
         (each) =>
           each.ground.kind === "Tendency" &&

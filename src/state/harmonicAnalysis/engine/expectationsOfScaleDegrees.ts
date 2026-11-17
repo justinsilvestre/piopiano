@@ -5,6 +5,7 @@
  * A cadential six-four expects the first and third degrees above its bass to fall by step as it moves to V.
  * A note struck again in its line passes its expectation on to the repetition, which raises it anew.
  */
+import type { Reaches } from "#state/harmonicAnalysis/engine/answerReach.ts";
 import type { Expectation } from "#state/harmonicAnalysis/engine/expectation.ts";
 import {
   expectationOfNote,
@@ -55,7 +56,11 @@ const FALL_BY_STEP = [-1, -2];
 const keptOfKeys = new ExpectationRuns();
 const keptOfNumerals = new ExpectationsKept();
 
-export const noteTendencyExpectations: Raiser = (heard, hypotheses) => [
+export const noteTendencyExpectations: Raiser = (
+  heard,
+  hypotheses,
+  reaches,
+) => [
   ...liveOfKind(hypotheses, "Key")
     .filter((key) => key.key.mode === "Major")
     .flatMap((key) =>
@@ -67,6 +72,7 @@ export const noteTendencyExpectations: Raiser = (heard, hypotheses) => [
                 key.id,
                 note,
                 stepTendency(loweredSixthFallsInMajor, note, [-1]),
+                reaches,
               ),
             ]
           : [],
@@ -80,9 +86,9 @@ export const noteTendencyExpectations: Raiser = (heard, hypotheses) => [
           [numeral, chord],
           isSpanHeard(heard, numeral),
           () => [
-            ...minorSixthsOf(heard, numeral, chord),
-            ...fourthsOf(heard, numeral, chord),
-            ...sixFourUpperNotesOf(heard, numeral, chord),
+            ...minorSixthsOf(heard, numeral, chord, reaches),
+            ...fourthsOf(heard, numeral, chord, reaches),
+            ...sixFourUpperNotesOf(heard, numeral, chord, reaches),
           ],
         )
       : [];
@@ -120,6 +126,7 @@ function minorSixthsOf(
   heard: Heard,
   numeral: NumeralHypothesis,
   chord: ChordHypothesis,
+  reaches: Reaches,
 ): readonly Expectation[] {
   const isSubdominantInMinor =
     numeral.key.mode === "Minor" && numeral.harmonicFunction === "Subdominant";
@@ -132,6 +139,7 @@ function minorSixthsOf(
         numeral.id,
         note,
         stepTendency(minorSixthFalls, note, [-1]),
+        reaches,
       ),
     );
 }
@@ -144,6 +152,7 @@ function fourthsOf(
   heard: Heard,
   numeral: NumeralHypothesis,
   chord: ChordHypothesis,
+  reaches: Reaches,
 ): readonly Expectation[] {
   const key = numeral.key;
   const toThird = key.mode === "Major" ? -1 : -2;
@@ -161,6 +170,7 @@ function fourthsOf(
         numeral.id,
         note,
         stepTendency(fourthDegreeFalls, note, [toThird]),
+        reaches,
       ),
     );
 }
@@ -178,6 +188,7 @@ function sixFourUpperNotesOf(
   heard: Heard,
   numeral: NumeralHypothesis,
   chord: ChordHypothesis,
+  reaches: Reaches,
 ): readonly Expectation[] {
   if (!isTonicSixFour(chord.chord, numeral.numeral, chord.bassMember))
     return [];
@@ -186,9 +197,15 @@ function sixFourUpperNotesOf(
       [1, 3].includes(scaleDegreeOf(numeral.key, note.spelling)),
     )
     .map((note) =>
-      expectationOfNote(heard, numeral.id, note, {
-        ...stepTendency(sixFourUpperNotesFall, note, FALL_BY_STEP),
-        inKey: numeral.key,
-      }),
+      expectationOfNote(
+        heard,
+        numeral.id,
+        note,
+        {
+          ...stepTendency(sixFourUpperNotesFall, note, FALL_BY_STEP),
+          inKey: numeral.key,
+        },
+        reaches,
+      ),
     );
 }

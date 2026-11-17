@@ -140,6 +140,8 @@ export function outcomeWords(outcome: Outcome): string {
       return "the music went another way";
     case "Released":
       return "the music went another way, as the rule allows";
+    case "Lapsed":
+      return "left unanswered";
   }
 }
 
@@ -159,11 +161,17 @@ export function strengthWords(strength: Strength | undefined): string {
 
 /** The badge of an answer to something expected. */
 export function answerName(outcome: Outcome): string {
+  if (outcome === "Lapsed") return "Left unanswered";
   return outcome === "Met" ? "Resolved" : "Went another way";
 }
 
 /** What became of a weaker expectation of a note whose stronger expectation the same answer settled, as "A weaker expectation, C to B, was not followed." */
 export function weakerAnswerText(label: string, outcome: Outcome): string {
-  const what = outcome === "Met" ? "was met" : "was not followed";
+  const what =
+    outcome === "Met"
+      ? "was met"
+      : outcome === "Lapsed"
+        ? "was left unanswered"
+        : "was not followed";
   return `A weaker expectation, ${label}, ${what}.`;
 }

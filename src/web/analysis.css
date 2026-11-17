@@ -1266,7 +1266,8 @@ button.analysis-lane-name:hover {
   text-decoration-color: var(--color-danger);
 }
 
-.analysis-expected.outcome-released {
+.analysis-expected.outcome-released,
+.analysis-expected.outcome-lapsed {
   border-color: var(--color-border-strong);
   border-right-style: dotted;
   background: var(--color-surface);
@@ -1364,7 +1365,8 @@ button.analysis-lane-name:hover {
   );
 }
 
-.analysis-answer-mark.outcome-released {
+.analysis-answer-mark.outcome-released,
+.analysis-answer-mark.outcome-lapsed {
   border-style: dotted;
   border-color: var(--color-border-strong);
 }

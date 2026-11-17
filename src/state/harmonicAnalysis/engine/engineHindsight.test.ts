@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { noReaches } from "#state/harmonicAnalysis/engine/answerReach.ts";
 import { revised } from "#state/harmonicAnalysis/engine/engine.ts";
 import { MEASURES_OF_HINDSIGHT } from "#state/harmonicAnalysis/engine/hindsight.ts";
 import { chordForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
@@ -21,6 +22,7 @@ const memory = {
   bestKeyIds: new Set<string>(),
   bestPhraseIds: new Set<string>(),
   rankingStarts: {},
+  reaches: noReaches(),
 };
 
 /** A chord over the first two events that no note supports, as the engine had it before the given event. */

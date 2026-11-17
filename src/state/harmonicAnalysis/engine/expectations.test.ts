@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { equals } from "#core/equals.ts";
+import { noReaches } from "#state/harmonicAnalysis/engine/answerReach.ts";
 import {
   changesAt,
   snapshotsOf,
@@ -129,6 +130,7 @@ describe("expectationsAfter", () => {
       [open.id, open],
       [met.id, met],
     ]),
+    noReaches(),
   );
 
   it("drops an open expectation that no hypothesis raises any longer, at the latest event", () => {

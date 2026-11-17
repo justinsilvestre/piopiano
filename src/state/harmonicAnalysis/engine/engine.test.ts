@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { noReaches } from "#state/harmonicAnalysis/engine/answerReach.ts";
 import { BUILDERS, revised } from "#state/harmonicAnalysis/engine/engine.ts";
 import {
   changesAt,
@@ -201,6 +202,7 @@ function chordAfterUnlikelyBass(): Hypothesis | undefined {
       bestKeyIds: new Set(),
       bestPhraseIds: new Set(),
       rankingStarts: {},
+      reaches: noReaches(),
     },
   );
   return hypotheses.get(chord.id);

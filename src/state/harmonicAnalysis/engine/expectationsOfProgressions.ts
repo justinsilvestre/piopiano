@@ -25,11 +25,11 @@ import { isTonicSixFour } from "#state/harmonicAnalysis/patterns/embellishingCho
 import { predominantLeadsToDominant } from "#state/harmonicAnalysis/patterns/functionRules.ts";
 import { type Key, keyId } from "#state/harmonicAnalysis/patterns/key.ts";
 
-export const progressionExpectations: Raiser = (heard, hypotheses) => [
-  ...predominantExpectations(heard, hypotheses),
-  ...awaitedChordExpectations(heard, hypotheses),
-  ...sequenceExpectations(heard, hypotheses),
-  ...progressionUnderWayExpectations(heard, hypotheses),
+export const progressionExpectations: Raiser = (heard, hypotheses, reaches) => [
+  ...predominantExpectations(heard, hypotheses, reaches),
+  ...awaitedChordExpectations(heard, hypotheses, reaches),
+  ...sequenceExpectations(heard, hypotheses, reaches),
+  ...progressionUnderWayExpectations(heard, hypotheses, reaches),
 ];
 
 /**

@@ -6,6 +6,7 @@ import {
   type Snapshot,
 } from "#state/harmonicAnalysis/engine/engine.ts";
 import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
+import { reachesAt } from "#state/harmonicAnalysis/engine/expectationsForTest.ts";
 import { phraseAndKeyExpectations } from "#state/harmonicAnalysis/engine/expectationsOfPhrasesAndKeys.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 
@@ -21,9 +22,11 @@ const I6 = ["E3", "E4", "G4", "C5"];
 const thereAndBack = [I, IV, V, I, vi, D7, V, V, I6, D7, V, V, IV, V7, I, I];
 
 const raised = (snapshot: Snapshot, id: string) =>
-  phraseAndKeyExpectations(snapshot.heard, snapshot.hypotheses).find(
-    (each) => each.id === id,
-  );
+  phraseAndKeyExpectations(
+    snapshot.heard,
+    snapshot.hypotheses,
+    reachesAt(snapshot),
+  ).find((each) => each.id === id);
 
 const clementi = analyse(observe(steps)).at(-1) as Snapshot;
 

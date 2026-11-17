@@ -29,6 +29,8 @@ export function answerSentence(heard: Heard, answered: Answered): string {
       : undefined;
   const to =
     answer.by.kind === "Note" ? noteOf(heard, answer.by.noteId) : undefined;
+  if (answer.outcome === "Lapsed")
+    return `Nothing in ${from === undefined ? "its voice" : `the ${nameOf(from.spelling)}'s voice`} answered it before the next chord was over.`;
   if (from !== undefined && to !== undefined)
     return noteAnswer(answer, from, to);
   return readingAnswer(answer, label);
@@ -47,6 +49,8 @@ function noteAnswer(
       return `${motion} instead.`;
     case "Released":
       return `${motion}, which is one of the exceptions the rule allows.`;
+    case "Lapsed":
+      return `${motion} only after the next chord was over.`;
   }
 }
 
@@ -63,5 +67,7 @@ function readingAnswer(answer: Answer, label: string): string {
       return `Not as expected: the music went another way.`;
     case "Released":
       return "The music went another way, which is one of the exceptions the rule allows.";
+    case "Lapsed":
+      return "Nothing answered it before the next chord was over.";
   }
 }

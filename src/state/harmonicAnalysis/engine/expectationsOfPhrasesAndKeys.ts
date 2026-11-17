@@ -21,8 +21,12 @@ import {
 } from "#state/harmonicAnalysis/patterns/functionRules.ts";
 import { keyId, keyName } from "#state/harmonicAnalysis/patterns/key.ts";
 
-export const phraseAndKeyExpectations: Raiser = (heard, hypotheses) => [
-  ...phraseExpectations(heard, hypotheses),
+export const phraseAndKeyExpectations: Raiser = (
+  heard,
+  hypotheses,
+  reaches,
+) => [
+  ...phraseExpectations(heard, hypotheses, reaches),
   ...liveOfKind(hypotheses, "Key").flatMap((key) =>
     key.start > 0
       ? [

@@ -131,11 +131,11 @@ function expectationSections(
   return [
     "## Expectations by rule",
     [
-      "| Rule or definition | Strength | Met | Gone against | Released | Open |",
-      "|---|---|---|---|---|---|",
+      "| Rule or definition | Strength | Met | Gone against | Released | Lapsed | Open |",
+      "|---|---|---|---|---|---|---|",
       ...scorecardOf(held).map(
         ({ groundId, strength, counts }) =>
-          `| ${groundId} | ${strength ?? ""} | ${counts.Met} | ${counts.GoneAgainst} | ${counts.Released} | ${counts.Open} |`,
+          `| ${groundId} | ${strength ?? ""} | ${counts.Met} | ${counts.GoneAgainst} | ${counts.Released} | ${counts.Lapsed} | ${counts.Open} |`,
       ),
     ].join("\n"),
     '## "Almost always" rules gone against',

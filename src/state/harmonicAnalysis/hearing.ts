@@ -7,8 +7,11 @@ import type { Layer } from "#state/harmonicAnalysis/analysis.ts";
 import type { Strength } from "#state/harmonicAnalysis/patterns/generalRule.ts";
 import type { Spelling } from "#state/score/notation.ts";
 
-/** What the music did with an expectation so far. `Released` says that it went elsewhere in a way its rule allows. */
-export type Outcome = "Open" | "Met" | "GoneAgainst" | "Released";
+/**
+ * What the music did with an expectation so far. `Released` says that it went elsewhere in a way its rule allows,
+ * and `Lapsed` that nothing answered it while it could still be answered.
+ */
+export type Outcome = "Open" | "Met" | "GoneAgainst" | "Released" | "Lapsed";
 
 /** Where an expectation is drawn: the row of a single note's motions, or the row of what it expects, such as the chords or the key. */
 export type ShownIn = "NoteMotion" | Layer;
