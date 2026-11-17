@@ -13,6 +13,8 @@ import {
   type Raiser,
   type Verdict,
 } from "#state/harmonicAnalysis/engine/expectationRaising.ts";
+import { ExpectationRuns } from "#state/harmonicAnalysis/engine/expectationRuns.ts";
+import { ExpectationsKept } from "#state/harmonicAnalysis/engine/expectationsKept.ts";
 import type {
   ChordHypothesis,
   Hypothesis,
@@ -25,6 +27,7 @@ import {
   previousInLine,
   topAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
+import { notesStruckBetween } from "#state/harmonicAnalysis/observations/heardBetween.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
 import { isStep } from "#state/harmonicAnalysis/observations/pitch.ts";
 import {
@@ -44,9 +47,13 @@ import {
 
 const SEVENTH = 3;
 
+const keptOfKeys = new ExpectationRuns();
+const keptOfNumerals = new ExpectationsKept();
+const keptOfChords = new ExpectationsKept();
+
 export const tendencyToneExpectations: Raiser = (heard, hypotheses) => [
   ...liveOfKind(hypotheses, "Key").flatMap((key) =>
-    notesWithin(heard, key).flatMap((note) => {
+    keptOfKeys.of(heard, key.id, notesWithin(heard, key), (note) => {
       const tendency = risingOf(heard, key.key, note, leadingToneRises);
       return tendency === undefined
         ? []
@@ -54,10 +61,15 @@ export const tendencyToneExpectations: Raiser = (heard, hypotheses) => [
     }),
   ),
   ...liveOfKind(hypotheses, "Numeral").flatMap((numeral) =>
-    outerLeadingTonesOf(heard, hypotheses, numeral),
+    keptOfNumerals.of(
+      heard,
+      [numeral, hypotheses.get(numeral.chordId)],
+      true,
+      () => outerLeadingTonesOf(heard, hypotheses, numeral),
+    ),
   ),
   ...liveOfKind(hypotheses, "Chord").flatMap((chord) =>
-    seventhsOf(heard, chord),
+    keptOfChords.of(heard, [chord], true, () => seventhsOf(heard, chord)),
   ),
 ];
 
@@ -200,7 +212,11 @@ export function notesWithin(
   heard: Heard,
   hypothesis: Hypothesis,
 ): readonly ObservedNote[] {
-  return heard.notes.filter((note) => isWithin(hypothesis, note.eventIndex));
+  return notesStruckBetween(
+    heard,
+    hypothesis.start,
+    hypothesis.end ?? heard.eventIndex + 1,
+  );
 }
 
 function isWithin(hypothesis: Hypothesis, event: number): boolean {

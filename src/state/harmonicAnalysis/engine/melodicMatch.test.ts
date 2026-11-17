@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   isTransposed,
+  melodyFrom,
   similarityOf,
 } from "#state/harmonicAnalysis/engine/melodicMatch.ts";
+import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
+import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
+import {
+  melody as quarterNotes,
+  stepsOf,
+} from "#state/harmonicAnalysis/observations/passageForTest.ts";
 
 const melody = (...notes: readonly (readonly [number, number])[]) =>
   notes.map(([midi, at]) => ({ midi, at }));
@@ -40,5 +47,25 @@ describe("similarityOf", () => {
 describe("isTransposed", () => {
   it("finds a melody beginning on another pitch transposed", () => {
     expect(isTransposed(opening, melody([62, 0], [66, 0.25]))).toBe(true);
+  });
+});
+
+describe("melodyFrom", () => {
+  const passage = observe(stepsOf(quarterNotes("C5", "D5", "E5", "F5", "G5")));
+
+  it("gives the top notes struck in the stretch, timed from its start", () => {
+    expect(melodyFrom(heardUpTo(passage, 4), 0.25, 0.5)).toEqual([
+      { midi: 74, at: 0 },
+      { midi: 76, at: 0.25 },
+    ]);
+  });
+
+  it("gives only what has been heard of a stretch not yet heard to its end", () => {
+    expect(melodyFrom(heardUpTo(passage, 1), 0, 1)).toHaveLength(2);
+  });
+
+  it("gives the whole stretch once it is heard, after it was asked for in part", () => {
+    melodyFrom(heardUpTo(passage, 2), 0, 1);
+    expect(melodyFrom(heardUpTo(passage, 4), 0, 1)).toHaveLength(4);
   });
 });

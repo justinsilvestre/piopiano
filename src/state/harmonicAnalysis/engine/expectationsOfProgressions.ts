@@ -20,6 +20,7 @@ import {
   type ChordHypothesis,
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { liveNumeralsOfChord } from "#state/harmonicAnalysis/engine/liveIndex.ts";
 import { isTonicSixFour } from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
 import { predominantLeadsToDominant } from "#state/harmonicAnalysis/patterns/functionRules.ts";
 import { type Key, keyId } from "#state/harmonicAnalysis/patterns/key.ts";
@@ -56,8 +57,8 @@ function verdictAfterPredominant(
   key: Key,
   next: ChordHypothesis,
 ): Verdict {
-  const numeral = liveOfKind(hypotheses, "Numeral").find(
-    (each) => each.chordId === next.id && keyId(each.key) === keyId(key),
+  const numeral = liveNumeralsOfChord(hypotheses, next.id).find(
+    (each) => keyId(each.key) === keyId(key),
   );
   if (numeral === undefined) return false;
   const { harmonicFunction } = numeral;

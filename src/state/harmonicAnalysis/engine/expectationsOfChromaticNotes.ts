@@ -11,6 +11,8 @@ import {
   liveOfKind,
   type Raiser,
 } from "#state/harmonicAnalysis/engine/expectationRaising.ts";
+import { ExpectationRuns } from "#state/harmonicAnalysis/engine/expectationRuns.ts";
+import { ExpectationsKept } from "#state/harmonicAnalysis/engine/expectationsKept.ts";
 import { stepTendency } from "#state/harmonicAnalysis/engine/expectationsOfScaleDegrees.ts";
 import {
   membersOf,
@@ -21,6 +23,7 @@ import type {
   NumeralHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
+import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
 import {
   modulo,
   pitchClassOf,
@@ -39,11 +42,21 @@ const AUGMENTED_SIXTH_NOTES: ReadonlyMap<number, number> = new Map([
   [6, 1],
 ]);
 
+const keptOfKeys = new ExpectationRuns();
+const keptOfNumerals = new ExpectationsKept();
+
 export const chromaticNoteExpectations: Raiser = (heard, hypotheses) => [
   ...liveOfKind(hypotheses, "Key").flatMap((key) => alteredNotesOf(heard, key)),
   ...liveOfKind(hypotheses, "Numeral")
     .filter((numeral) => numeral.numeral.kind === "AugmentedSixth")
-    .flatMap((numeral) => augmentedSixthOf(heard, hypotheses, numeral)),
+    .flatMap((numeral) =>
+      keptOfNumerals.of(
+        heard,
+        [numeral, hypotheses.get(numeral.chordId)],
+        true,
+        () => augmentedSixthOf(heard, hypotheses, numeral),
+      ),
+    ),
 ];
 
 /**
@@ -54,20 +67,29 @@ function alteredNotesOf(
   heard: Heard,
   key: KeyHypothesis,
 ): readonly Expectation[] {
-  return notesWithin(heard, key).flatMap((note) => {
-    const alteration = alterationOf(key.key, note.spelling);
-    const isCoveredElsewhere =
-      isMinorSixthDegree(key.key, note.spelling) ||
-      note.pitchClass === leadingToneOf(key.key);
-    if (alteration === 0 || isCoveredElsewhere) return [];
-    const direction = Math.sign(alteration);
-    return [
-      expectationOfNote(heard, key.id, note, {
-        ...stepTendency(alteredNoteGoesOn, note, [direction, 2 * direction]),
-        inKey: key.key,
-      }),
-    ];
-  });
+  return keptOfKeys.of(heard, key.id, notesWithin(heard, key), (note) =>
+    alteredNoteOf(heard, key, note),
+  );
+}
+
+/** The expectation a key raises of the note, if the note is spelled outside its scale. */
+function alteredNoteOf(
+  heard: Heard,
+  key: KeyHypothesis,
+  note: ObservedNote,
+): readonly Expectation[] {
+  const alteration = alterationOf(key.key, note.spelling);
+  const isCoveredElsewhere =
+    isMinorSixthDegree(key.key, note.spelling) ||
+    note.pitchClass === leadingToneOf(key.key);
+  if (alteration === 0 || isCoveredElsewhere) return [];
+  const direction = Math.sign(alteration);
+  return [
+    expectationOfNote(heard, key.id, note, {
+      ...stepTendency(alteredNoteGoesOn, note, [direction, 2 * direction]),
+      inKey: key.key,
+    }),
+  ];
 }
 
 /** The expectations an augmented sixth chord raises of its members on the lowered sixth and raised fourth degrees. */

@@ -12,6 +12,11 @@ import {
   type NoteTendency,
   type Raiser,
 } from "#state/harmonicAnalysis/engine/expectationRaising.ts";
+import { ExpectationRuns } from "#state/harmonicAnalysis/engine/expectationRuns.ts";
+import {
+  ExpectationsKept,
+  isSpanHeard,
+} from "#state/harmonicAnalysis/engine/expectationsKept.ts";
 import {
   membersOf,
   notesWithin,
@@ -47,29 +52,39 @@ import {
 const SEVENTH = 3;
 const FALL_BY_STEP = [-1, -2];
 
+const keptOfKeys = new ExpectationRuns();
+const keptOfNumerals = new ExpectationsKept();
+
 export const noteTendencyExpectations: Raiser = (heard, hypotheses) => [
   ...liveOfKind(hypotheses, "Key")
     .filter((key) => key.key.mode === "Major")
     .flatMap((key) =>
-      notesWithin(heard, key)
-        .filter((note) => isMinorSixthDegree(key.key, note.spelling))
-        .map((note) =>
-          expectationOfNote(
-            heard,
-            key.id,
-            note,
-            stepTendency(loweredSixthFallsInMajor, note, [-1]),
-          ),
-        ),
+      keptOfKeys.of(heard, key.id, notesWithin(heard, key), (note) =>
+        isMinorSixthDegree(key.key, note.spelling)
+          ? [
+              expectationOfNote(
+                heard,
+                key.id,
+                note,
+                stepTendency(loweredSixthFallsInMajor, note, [-1]),
+              ),
+            ]
+          : [],
+      ),
     ),
   ...liveOfKind(hypotheses, "Numeral").flatMap((numeral) => {
     const chord = hypotheses.get(numeral.chordId);
     return chord?.kind === "Chord"
-      ? [
-          ...minorSixthsOf(heard, numeral, chord),
-          ...fourthsOf(heard, numeral, chord),
-          ...sixFourUpperNotesOf(heard, numeral, chord),
-        ]
+      ? keptOfNumerals.of(
+          heard,
+          [numeral, chord],
+          isSpanHeard(heard, numeral),
+          () => [
+            ...minorSixthsOf(heard, numeral, chord),
+            ...fourthsOf(heard, numeral, chord),
+            ...sixFourUpperNotesOf(heard, numeral, chord),
+          ],
+        )
       : [];
   }),
 ];

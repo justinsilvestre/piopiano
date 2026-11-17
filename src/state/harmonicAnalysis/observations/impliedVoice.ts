@@ -9,6 +9,7 @@ import {
   type Heard,
   nextInLine,
 } from "#state/harmonicAnalysis/observations/heard.ts";
+import { firstEventFrom } from "#state/harmonicAnalysis/observations/heardBetween.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
 import { isStep } from "#state/harmonicAnalysis/observations/pitch.ts";
 
@@ -40,7 +41,7 @@ export function continuationInVoice(
       return { note: next, at: later.eventIndex };
     previous = later;
   }
-  const expiry = heard.events.find((event) => event.onset >= deadline);
+  const expiry = heard.events[firstEventFrom(heard, deadline)];
   return expiry && { note: next, at: expiry.index };
 }
 

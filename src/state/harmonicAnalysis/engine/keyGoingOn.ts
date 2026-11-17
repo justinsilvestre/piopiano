@@ -46,6 +46,7 @@ export function isReturnHeard(
   key: KeyHypothesis,
 ): boolean {
   const newKeys = changesGoneOnFrom(hypotheses, key).map((each) => each.to);
+  if (newKeys.length === 0) return false;
   for (let event = key.start; event <= heard.eventIndex; event++)
     if (
       struckAt(heard, event).some(

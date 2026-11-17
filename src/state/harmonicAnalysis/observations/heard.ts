@@ -2,6 +2,8 @@
  * The music heard up to an event: observations as a listener has them at that moment.
  * Everything the analysis reads about the passage goes through here, so no part of it can depend on music not yet heard.
  */
+
+import { firstNoteAt } from "#state/harmonicAnalysis/observations/heardBetween.ts";
 import type {
   Observations,
   ObservedEvent,
@@ -29,7 +31,10 @@ export function heardUpTo(
     observations,
     eventIndex,
     time: events.at(-1)?.onset ?? 0,
-    notes: observations.notes.filter((note) => note.eventIndex <= eventIndex),
+    notes: observations.notes.slice(
+      0,
+      firstNoteAt(observations.notes, eventIndex + 1),
+    ),
     events,
   };
 }

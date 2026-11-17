@@ -52,7 +52,7 @@ export function expectationsAfter(
   const after = new Map<string, Expectation>();
   for (const [id, earlier] of before) {
     const now = raised.get(id);
-    if (now !== undefined) after.set(id, equals(now, earlier) ? earlier : now);
+    if (now !== undefined) after.set(id, earlierIfSame(now, earlier));
     else
       after.set(
         id,
@@ -61,6 +61,17 @@ export function expectationsAfter(
   }
   for (const [id, each] of raised) if (!after.has(id)) after.set(id, each);
   return after;
+}
+
+/** Each expectation raised that was found the same as one kept before, with that one, so that one raised again need not be compared again. */
+const foundSame = new WeakMap<Expectation, Expectation>();
+
+/** The earlier expectation where the one raised now says the same, so that what did not change stays the same object. */
+function earlierIfSame(now: Expectation, earlier: Expectation): Expectation {
+  if (foundSame.get(now) === earlier) return earlier;
+  if (!equals(now, earlier)) return now;
+  foundSame.set(now, earlier);
+  return earlier;
 }
 
 /** What the event did with the expectations: each answer it gave that meets one or goes against it, told of the hypothesis that raised it. */

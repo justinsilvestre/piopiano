@@ -4,17 +4,22 @@
  * A note that goes another way no longer fits the definition, and the reading is closed.
  * A pedal point expects no particular note, and raises nothing here.
  */
+import type { Expectation } from "#state/harmonicAnalysis/engine/expectation.ts";
 import {
   expectationOfNote,
   type NoteTendency,
   type Raiser,
 } from "#state/harmonicAnalysis/engine/expectationRaising.ts";
+import { ExpectationsKept } from "#state/harmonicAnalysis/engine/expectationsKept.ts";
 import {
   type EmbellishmentHypothesis,
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
-import { noteOf } from "#state/harmonicAnalysis/observations/heard.ts";
+import {
+  type Heard,
+  noteOf,
+} from "#state/harmonicAnalysis/observations/heard.ts";
 import {
   embellishmentConditions,
   type Role,
@@ -23,22 +28,34 @@ import {
 
 type Steps = NoteTendency["steps"];
 
+const kept = new ExpectationsKept();
+
 export const embellishingToneExpectations: Raiser = (heard, hypotheses) =>
-  ofKinds(hypotheses, ["Embellishment"]).flatMap((each) => {
-    if (each.kind !== "Embellishment" || !isStillSaid(each)) return [];
-    const note = noteOf(heard, each.noteId);
-    if (note === undefined) return [];
-    const condition = embellishmentConditions.left[each.role];
-    const expectation = expectationOfNote(heard, each.id, note, {
-      ground: { kind: "Definition", pattern: each.pattern, condition },
-      groundId: "left",
-      steps: stepsExpected(each, note.midi),
-      ...inWordsOf(each, note.midi),
-      verdictOn: (next) =>
-        roleInLine(each.beforeMidi, note.midi, next) === each.role,
-    });
-    return [{ ...expectation, from: each.start }];
+  ofKinds(hypotheses, ["Embellishment"]).flatMap((each) =>
+    each.kind === "Embellishment"
+      ? kept.of(heard, [each], true, () => leftOf(heard, each))
+      : [],
+  );
+
+/** The expectation an embellishing tone raises of how its line leaves it, while the reading still says it. */
+function leftOf(
+  heard: Heard,
+  each: EmbellishmentHypothesis,
+): readonly Expectation[] {
+  if (!isStillSaid(each)) return [];
+  const note = noteOf(heard, each.noteId);
+  if (note === undefined) return [];
+  const condition = embellishmentConditions.left[each.role];
+  const expectation = expectationOfNote(heard, each.id, note, {
+    ground: { kind: "Definition", pattern: each.pattern, condition },
+    groundId: "left",
+    steps: stepsExpected(each, note.midi),
+    ...inWordsOf(each, note.midi),
+    verdictOn: (next) =>
+      roleInLine(each.beforeMidi, note.midi, next) === each.role,
   });
+  return [{ ...expectation, from: each.start }];
+}
 
 /**
  * Whether the reading still says what it expected: while it takes part in the analysis,

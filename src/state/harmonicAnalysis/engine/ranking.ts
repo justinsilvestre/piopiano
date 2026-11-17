@@ -44,6 +44,7 @@ import {
   pathThrough,
 } from "#state/harmonicAnalysis/engine/pathTrace.ts";
 import { resolutionCostAfter } from "#state/harmonicAnalysis/engine/resolutionCosts.ts";
+import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
   clippedBefore,
   joinedPaths,
@@ -75,12 +76,15 @@ export type RankedKind = keyof typeof MARGINS;
 
 /** Whether the hypothesis is unlikely because rival hypotheses account for the music much better, rather than through what it rests on. */
 export function isOutranked(hypothesis: Hypothesis): boolean {
-  const conditions: readonly string[] = Object.values(unlikelyConditions);
   return (
     hypothesis.status === "Unlikely" &&
-    hypothesis.reasons.some((each) => conditions.includes(each.condition))
+    hypothesis.reasons.some((each) => OUTRANKING.has(each.condition))
   );
 }
+
+const OUTRANKING: ReadonlySet<string> = new Set(
+  Object.values(unlikelyConditions),
+);
 
 /**
  * Where a layer's ranking starts from at an event: the least cost of a path up to the start of the engine's hindsight in each state,
@@ -121,7 +125,7 @@ export function rankLayer(
   startAfter: RankingStart | undefined;
 }> {
   const first = start?.path.event ?? 0;
-  const ranked = [...hypotheses.values()].filter(
+  const ranked = ofKinds(hypotheses, [kind]).filter(
     (each) => isRanked(each, kind) && isLive(each),
   );
   const live = ranked.filter((each) => !isBeyondHindsight(each, first));
@@ -287,13 +291,14 @@ function decorationsByChord(
   hypotheses: ReadonlyMap<string, Hypothesis>,
 ): ReadonlyMap<string, ReadonlySet<number>> {
   const found = new Map<string, Set<number>>();
-  for (const each of hypotheses.values()) {
+  for (const each of ofKinds(hypotheses, ["Embellishment"])) {
     if (each.kind !== "Embellishment" || each.status !== "Ended") continue;
     for (const id of each.restsOn) {
       const chord = hypotheses.get(id);
       if (chord?.kind !== "Chord") continue;
       const key = familyKey(chord);
-      found.set(key, new Set([...(found.get(key) ?? []), each.noteId]));
+      const notes = found.get(key) ?? new Set();
+      found.set(key, notes.add(each.noteId));
     }
   }
   return found;
@@ -320,7 +325,7 @@ export function chordsOverUnlikelyBasses(
     isFinding: true,
     noteIds: [],
   };
-  return [...hypotheses.values()].flatMap((each) => {
+  return ofKinds(hypotheses, ["Chord"]).flatMap((each) => {
     if (each.kind !== "Chord" || !isLive(each)) return [];
     const basses = each.restsOn.filter(
       (id) => hypotheses.get(id)?.kind === "Bass",

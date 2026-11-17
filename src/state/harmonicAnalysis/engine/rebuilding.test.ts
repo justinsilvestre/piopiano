@@ -4,6 +4,8 @@ import {
   anchorsNear,
   chainStartsNear,
   changedRanges,
+  meetsAny,
+  mergedRanges,
   rebuiltFrom,
 } from "#state/harmonicAnalysis/engine/rebuilding.ts";
 
@@ -72,5 +74,54 @@ describe("chainStartsNear", () => {
     expect(
       chainStartsNear([changed], leadingTo, changes, 1).has(early.id),
     ).toBe(false);
+  });
+});
+
+describe("mergedRanges", () => {
+  it("joins spans that share an event, in order", () => {
+    expect(
+      mergedRanges([
+        [8, 9],
+        [0, 3],
+        [3, 5],
+      ]),
+    ).toEqual([
+      [0, 5],
+      [8, 9],
+    ]);
+  });
+
+  it("keeps a span with no end open to the end", () => {
+    expect(
+      mergedRanges([
+        [4, Number.POSITIVE_INFINITY],
+        [6, 7],
+      ]),
+    ).toEqual([[4, Number.POSITIVE_INFINITY]]);
+  });
+});
+
+describe("meetsAny", () => {
+  const ranges = {
+    merged: mergedRanges([
+      [2, 4],
+      [10, 12],
+    ]),
+  };
+
+  it("is true of a span overlapping one of the ranges", () => {
+    expect(meetsAny(ranges, [4, 6])).toBe(true);
+  });
+
+  it("is false of a span between the ranges", () => {
+    expect(meetsAny(ranges, [5, 9])).toBe(false);
+  });
+
+  it("is false of a span after every range", () => {
+    expect(meetsAny(ranges, [13, 20])).toBe(false);
+  });
+
+  it("is true of a span covering a whole range", () => {
+    expect(meetsAny(ranges, [0, 20])).toBe(true);
   });
 });

@@ -18,6 +18,7 @@ import type {
   Changes,
   Revision,
 } from "#state/harmonicAnalysis/engine/revision.ts";
+import { beginningAtAny } from "#state/harmonicAnalysis/engine/startIndex.ts";
 import { phrase } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { chordId } from "#state/harmonicAnalysis/patterns/chord.ts";
 
@@ -158,7 +159,10 @@ export function supportsAmong(
     chord.end === undefined || chord.end > hypothesis.start;
   return [
     ...named,
-    ...chordsOf().filter(
+    ...beginningAtAny(
+      chordsOf(),
+      own.map((chord) => chord.start),
+    ).filter(
       (each) =>
         each.kind === "Chord" &&
         !hypothesis.restsOn.includes(each.id) &&

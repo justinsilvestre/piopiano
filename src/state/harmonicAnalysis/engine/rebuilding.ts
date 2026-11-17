@@ -16,19 +16,35 @@ import type { Changes } from "#state/harmonicAnalysis/engine/revision.ts";
 /** The first and last events of a span, both included. */
 export type Range = readonly [number, number];
 
+/** Spans of events, merged where they overlap and in order of where they begin, so that whether a span meets one of them is found by halving. */
+export type Ranges = Readonly<{ merged: readonly Range[] }>;
+
 /** The spans of the builder's inputs that changed, before and after, and the latest event. */
 export function changedRanges(
   changes: Changes,
   hypotheses: ReadonlyMap<string, Hypothesis>,
   isInput: (hypothesis: Hypothesis) => boolean,
   latest: number,
-): readonly Range[] {
+): Ranges {
   const ranges: Range[] = [[latest, latest]];
   for (const [id, earlier] of changes)
     for (const version of [earlier, hypotheses.get(id)])
       if (version !== undefined && isInput(version))
         ranges.push(rangeOf(version, 0));
-  return ranges;
+  return { merged: mergedRanges(ranges) };
+}
+
+/** The spans, with those that share an event joined into one, in order. */
+export function mergedRanges(ranges: readonly Range[]): readonly Range[] {
+  const sorted = [...ranges].sort(([one], [other]) => one - other);
+  const merged: [number, number][] = [];
+  for (const [start, end] of sorted) {
+    const last = merged.at(-1);
+    if (last !== undefined && start <= last[1])
+      last[1] = Math.max(last[1], end);
+    else merged.push([start, end]);
+  }
+  return merged;
 }
 
 /**
@@ -38,7 +54,7 @@ export function changedRanges(
 export function anchorsNear(
   anchors: readonly Hypothesis[],
   changes: Changes,
-  ranges: readonly Range[],
+  ranges: Ranges,
 ): ReadonlySet<string> {
   const near = new Set(changes.keys());
   for (const anchor of anchors)
@@ -47,11 +63,16 @@ export function anchorsNear(
 }
 
 /** Whether any of the ranges shares an event with the given one. */
-export function meetsAny(
-  ranges: readonly Range[],
-  [low, high]: Range,
-): boolean {
-  return ranges.some(([start, end]) => start <= high && low <= end);
+export function meetsAny({ merged }: Ranges, [low, high]: Range): boolean {
+  let first = 0;
+  let last = merged.length;
+  while (first < last) {
+    const middle = (first + last) >> 1;
+    if ((merged[middle] as Range)[1] < low) first = middle + 1;
+    else last = middle;
+  }
+  const reached = merged[first];
+  return reached !== undefined && reached[0] <= high;
 }
 
 /**

@@ -23,6 +23,7 @@ import {
 import {
   changedRanges,
   changedVersions,
+  meetsAny,
   rebuiltFrom,
 } from "#state/harmonicAnalysis/engine/rebuilding.ts";
 import {
@@ -117,10 +118,7 @@ export function derivedModulations(
       (first?.start ?? cadence.start) - 1,
       (cadence.goalEnd ?? Number.POSITIVE_INFINITY) + 1,
     ];
-    return (
-      changes.has(cadence.id) ||
-      ranges.some(([start, end]) => start <= high && low <= end)
-    );
+    return changes.has(cadence.id) || meetsAny(ranges, [low, high]);
   };
   // Every cadence in a key gives the same modulations, so a key's cadences are worked from again together.
   const nearKeys = new Set([

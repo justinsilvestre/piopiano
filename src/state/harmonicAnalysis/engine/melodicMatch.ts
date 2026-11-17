@@ -7,6 +7,8 @@ import {
   type Heard,
   topAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
+import { firstEventFrom } from "#state/harmonicAnalysis/observations/heardBetween.ts";
+import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
 
 /** A note of the melody: its pitch, and when it begins relative to the stretch it belongs to. */
 export type MelodyNote = Readonly<{ midi: number; at: number }>;
@@ -17,14 +19,41 @@ export const SAME_IDEA = 5 / 6;
 /** How little two stretches may match and still count as different ideas. */
 export const DIFFERENT_IDEA = 1 / 2;
 
-/** The note struck in the top voice at each event from the given time, for the given length of time, in whole notes. */
+const melodiesByPassage = new WeakMap<
+  Observations,
+  Map<string, readonly MelodyNote[]>
+>();
+
+/**
+ * The note struck in the top voice at each event from the given time, for the given length of time, in whole notes.
+ * A stretch heard to its end is kept for the passage, since nothing heard later changes it.
+ */
 export function melodyFrom(
   heard: Heard,
   from: number,
   length: number,
 ): readonly MelodyNote[] {
-  return heard.events.flatMap((event) => {
-    if (event.onset < from || event.onset >= from + length) return [];
+  if (from + length > heard.time) return melodyHeard(heard, from, length);
+  const kept = melodiesByPassage.get(heard.observations) ?? new Map();
+  melodiesByPassage.set(heard.observations, kept);
+  const key = `${from}:${length}`;
+  const known = kept.get(key);
+  if (known !== undefined) return known;
+  const melody = melodyHeard(heard, from, length);
+  kept.set(key, melody);
+  return melody;
+}
+
+function melodyHeard(
+  heard: Heard,
+  from: number,
+  length: number,
+): readonly MelodyNote[] {
+  const events = heard.events.slice(
+    firstEventFrom(heard, from),
+    firstEventFrom(heard, from + length),
+  );
+  return events.flatMap((event) => {
     const top = topAt(heard, event.index);
     return top !== undefined && top.eventIndex === event.index
       ? [{ midi: top.midi, at: event.onset - from }]

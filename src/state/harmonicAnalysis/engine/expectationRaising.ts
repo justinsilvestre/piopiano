@@ -15,6 +15,7 @@ import {
   type Hypothesis,
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { liveChordsStartingAt } from "#state/harmonicAnalysis/engine/liveIndex.ts";
 import { ofKinds, Revision } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
   type Heard,
@@ -199,8 +200,8 @@ export function chordsAfter(
 ): readonly ChordHypothesis[] {
   return chord.end === undefined
     ? []
-    : liveOfKind(hypotheses, "Chord").filter(
-        (each) => each.start === chord.end && each.id !== chord.id,
+    : liveChordsStartingAt(hypotheses, chord.end).filter(
+        (each) => each.id !== chord.id,
       );
 }
 

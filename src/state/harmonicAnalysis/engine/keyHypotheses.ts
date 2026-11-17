@@ -23,6 +23,7 @@ import { isReturnHeard } from "#state/harmonicAnalysis/engine/keyGoingOn.ts";
 import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
+import { pitchClassesStruckBetween } from "#state/harmonicAnalysis/observations/pitchClassesHeard.ts";
 import {
   allKeys,
   closelyRelated,
@@ -248,10 +249,8 @@ export function fitOf(
 ): number {
   return keyFit(
     key,
-    heard.notes.filter(
-      (note) =>
-        note.eventIndex >= start &&
-        (end === undefined || note.eventIndex < end),
-    ),
+    pitchClassesStruckBetween(heard, start, end).map((pitchClass) => ({
+      pitchClass,
+    })),
   );
 }
