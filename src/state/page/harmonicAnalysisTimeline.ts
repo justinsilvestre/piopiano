@@ -21,6 +21,10 @@ import {
 } from "#state/harmonicAnalysis/belief.ts";
 import { type Rank, rankFinder } from "#state/harmonicAnalysis/beliefRank.ts";
 import type { Placement } from "#state/page/harmonicAnalysis.ts";
+import {
+  type BarPiece,
+  barPiecesOf,
+} from "#state/page/harmonicAnalysisBarPieces.ts";
 import { barsShownAt } from "#state/page/harmonicAnalysisBarsShown.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
 import { placedInLane } from "#state/page/harmonicAnalysisLanePlacement.ts";
@@ -44,8 +48,10 @@ export type Bar = Readonly<{
   roomEnd: number;
   /** Whether none of its rivals is likelier, or is as likely and fits its pattern better. */
   leads: boolean;
-  /** How the hypothesis stands next to the others, for the word that says how likely it is. */
+  /** How the hypothesis stands next to the others where it was last heard, for the word that says how likely it is. */
   rank: Rank;
+  /** The pieces the bar is drawn in where its hypothesis stands differently along it, as a key may; otherwise the bar is drawn whole. */
+  pieces: readonly BarPiece[] | undefined;
   /** What the current event did to the hypothesis, if anything. */
   change: RevisionKind | undefined;
   emphasis: Emphasis;
@@ -125,6 +131,7 @@ function lanesWorkedOut(
         ),
         leads: isLeading(bar.belief),
         rank: rankOf(bar.belief),
+        pieces: barPiecesOf(analysis, eventIndex, bar.belief, bar),
         change: changes.get(bar.belief.hypothesis.id),
         emphasis: emphasisOf?.(bar.belief.hypothesis.id) ?? "Plain",
       })),

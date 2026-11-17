@@ -29,6 +29,42 @@ export function shortfallAt(
   return ranking.alternatives.find((each) => each.id === id)?.shortfall;
 }
 
+/** A stretch of a hypothesis's span, from event `from` up to event `to`, over which it stands the same next to the best path of its layer. */
+export type Place = Readonly<{
+  from: number;
+  to: number;
+  shortfall: number;
+  /** Whether the best path takes the hypothesis in here. */
+  isTaken: boolean;
+  isOutranked: boolean;
+}>;
+
+/**
+ * The places of the hypothesis's span, divided where the best path takes it up or leaves it and where its shortfall changes,
+ * where the ranking keeps its shortfall by place.
+ */
+export function placesOf(
+  ranking: Ranking,
+  id: string,
+): readonly Place[] | undefined {
+  const runs = ranking.shortfallsByPlace?.get(id);
+  if (runs === undefined || runs.length === 0) return undefined;
+  const taken = ranking.best.filter((each) => each.id === id);
+  const bounds = [
+    ...new Set([...runs, ...taken].flatMap((each) => [each.from, each.to])),
+  ].sort((a, b) => a - b);
+  return bounds.slice(1).map((to, index) => {
+    const from = bounds[index] as number;
+    return {
+      from,
+      to,
+      shortfall: shortfallAt(ranking, id, from) ?? 0,
+      isTaken: taken.some((each) => each.from <= from && from < each.to),
+      isOutranked: isOutrankedAt(ranking, id, from),
+    };
+  });
+}
+
 /**
  * Whether the hypothesis falls beyond its layer's margin at the event.
  * A hypothesis the ranking keeps although it is beyond the margin over its whole span is held there by one of the engine's own rules,

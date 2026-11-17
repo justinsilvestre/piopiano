@@ -402,6 +402,48 @@ score-sheet[single-line] .score-sheet-canvas {
   border-color: var(--color-primary);
 }
 
+/* A key may stand differently along its bar: the bar is then drawn in pieces, each as full as the key is likely there. */
+.analysis-bar.pieced,
+.analysis-bar.pieced.set-aside {
+  border-color: transparent;
+  background: transparent;
+  text-decoration: none;
+}
+
+.analysis-bar-piece {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  box-sizing: border-box;
+  border: 1px solid
+    color-mix(
+      in srgb,
+      var(--color-primary) calc(var(--likelihood) * 80%),
+      var(--color-border)
+    );
+  border-radius: 5px;
+  background: color-mix(
+    in srgb,
+    var(--color-primary) calc(var(--likelihood) * 36%),
+    var(--color-surface)
+  );
+}
+
+.analysis-bar:not(.leads) .analysis-bar-piece:not(.most-likely) {
+  border-style: dashed;
+}
+
+/* Where a key falls too far behind, its piece is struck through by a line along its middle. */
+.analysis-bar-piece.set-aside {
+  border-style: dotted;
+  background: linear-gradient(
+    transparent calc(50% - 0.5px),
+    var(--color-muted) calc(50% - 0.5px),
+    var(--color-muted) calc(50% + 0.5px),
+    transparent calc(50% + 0.5px)
+  );
+}
+
 /* What the current note did to a reading */
 
 .analysis-bar.changed {

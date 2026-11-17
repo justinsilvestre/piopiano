@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
 import {
   isOutrankedAt,
+  placesOf,
   shortfallAt,
 } from "#state/harmonicAnalysis/shortfallByPlace.ts";
 
@@ -84,5 +85,24 @@ describe("isOutrankedAt", () => {
 
   it("finds a hypothesis the ranking does not hold outranked nowhere", () => {
     expect(isOutrankedAt(ranking, "gone", 5)).toBe(false);
+  });
+});
+
+describe("placesOf", () => {
+  it("divides a hypothesis's span where the best path takes it up or leaves it and where its shortfall changes", () => {
+    expect(placesOf(ranking, "home")).toEqual([
+      { from: 0, to: 4, shortfall: 0, isTaken: true, isOutranked: false },
+      { from: 4, to: 8, shortfall: 10, isTaken: false, isOutranked: true },
+    ]);
+  });
+
+  it("finds a hypothesis held beyond the margin outranked at no place", () => {
+    expect(placesOf(ranking, "held")).toEqual([
+      { from: 0, to: 8, shortfall: 9, isTaken: false, isOutranked: false },
+    ]);
+  });
+
+  it("gives no places for a hypothesis without runs", () => {
+    expect(placesOf(ranking, "near")).toBeUndefined();
   });
 });

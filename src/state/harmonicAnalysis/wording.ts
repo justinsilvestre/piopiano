@@ -94,6 +94,7 @@ const RANK_WORDS = {
   Close: "Nearly as likely",
   Behind: "Less likely",
   FarBehind: "Far less likely",
+  SetAside: "Set aside",
 } satisfies Record<Rank, string>;
 
 /** Whether a note made a reading likelier, less likely, or left it as likely as it was, to the nearest hundredth. */

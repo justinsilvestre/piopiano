@@ -118,4 +118,76 @@ describe("rankFinder", () => {
       expect(rankOf(analysis, "numeral")).toBe("Behind");
     });
   });
+
+  describe("where keys are weighed by place", () => {
+    /** Four events: the best path takes "home" over the first two and "away" over the last two. */
+    const analysis: Analysis = {
+      ...passage,
+      events: [0, 0.25, 0.5, 0.75].map((onset, index) => ({
+        ...heard(
+          onset,
+          "",
+          ...(index === 0
+            ? ["home", "away"].map((id) => ({
+                ...emerged(id, from(1, 1)),
+                standing: "Live" as const,
+              }))
+            : []),
+        ),
+        likelihoods: new Map([
+          ["home", 1],
+          ["away", 1],
+        ]),
+        rankings: {
+          Key: {
+            best: [
+              { id: "home", from: 0, to: 2 },
+              { id: "away", from: 2, to: 4 },
+            ],
+            alternatives: [],
+            margin: 6,
+            shortfallsByPlace: new Map([
+              [
+                "home",
+                [
+                  { from: 0, to: 2, shortfall: 0 },
+                  { from: 2, to: 4, shortfall: 10 },
+                ],
+              ],
+              [
+                "away",
+                [
+                  { from: 0, to: 2, shortfall: 3 },
+                  { from: 2, to: 4, shortfall: 0 },
+                ],
+              ],
+            ]),
+          },
+        },
+      })),
+      hypotheses: [key("home", ["away"]), key("away", ["home"])],
+    };
+    const rankAt = (id: string, place?: number) => {
+      const belief = beliefsAt(analysis, 3).find(
+        (each) => each.hypothesis.id === id,
+      );
+      return belief && rankFinder(analysis, 3)(belief, place);
+    };
+
+    it("finds a key the most likely where the best path takes it", () => {
+      expect(rankAt("home", 1)).toBe("MostLikely");
+    });
+
+    it("finds a key set aside where it falls beyond the margin, though the best path takes it elsewhere", () => {
+      expect(rankAt("home", 3)).toBe("SetAside");
+    });
+
+    it("measures a key by its likelihood at the place", () => {
+      expect(rankAt("away", 1)).toBe("Behind");
+    });
+
+    it("weighs a key at the latest place heard unless told another", () => {
+      expect(rankAt("away")).toBe("MostLikely");
+    });
+  });
 });

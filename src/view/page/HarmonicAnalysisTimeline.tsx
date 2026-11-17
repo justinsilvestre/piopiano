@@ -25,6 +25,7 @@ import {
   type Placement,
   USUAL_ZOOM,
 } from "#state/page/harmonicAnalysis.ts";
+import type { BarPiece } from "#state/page/harmonicAnalysisBarPieces.ts";
 import { changeCounts } from "#state/page/harmonicAnalysisChanges.ts";
 import { expectedRow } from "#state/page/harmonicAnalysisExpected.ts";
 import {
@@ -364,6 +365,7 @@ function LaneRow({
               standing={bar.belief.standing}
               likelihood={bar.belief.likelihood}
               rank={bar.rank}
+              pieces={bar.pieces}
               isOngoing={bar.belief.span.end === undefined}
               start={bar.start}
               end={bar.end}
@@ -396,6 +398,7 @@ const BarButton = memo(function BarButton({
   standing,
   likelihood,
   rank,
+  pieces,
   isOngoing,
   start,
   end,
@@ -411,6 +414,7 @@ const BarButton = memo(function BarButton({
   standing: Standing;
   likelihood: number;
   rank: Bar["rank"];
+  pieces: Bar["pieces"];
   isOngoing: boolean;
   start: number;
   end: number;
@@ -435,7 +439,8 @@ const BarButton = memo(function BarButton({
       className={clsx(
         "analysis-bar",
         leads && "leads",
-        standing !== "Live" && "set-aside",
+        (standing !== "Live" || rank === "SetAside") && "set-aside",
+        pieces && "pieced",
         isOngoing && "ongoing",
         width < NARROW_BELOW && "narrow",
         width < TIGHT_BELOW && "tight",
@@ -464,10 +469,46 @@ const BarButton = memo(function BarButton({
         dispatch(actions.harmonicAnalysisHypothesisChosen(hypothesis.id))
       }
     >
+      {pieces?.map((piece) => (
+        <BarPieceView
+          key={piece.start}
+          piece={piece}
+          left={leftOf(analysis, placement, piece.start) - LEAD_IN - left}
+          right={leftOf(analysis, placement, piece.end) - LEAD_IN - left}
+        />
+      ))}
       <span className="analysis-bar-label">{labelFor(hypothesis, room)}</span>
     </button>
   );
 });
+
+/** A stretch of a bar drawn as its hypothesis stands there: fuller the likelier it is, and struck through where it is set aside. */
+function BarPieceView({
+  piece,
+  left,
+  right,
+}: {
+  piece: BarPiece;
+  left: number;
+  right: number;
+}) {
+  return (
+    <span
+      className={clsx(
+        "analysis-bar-piece",
+        piece.rank === "MostLikely" && "most-likely",
+        piece.rank === "SetAside" && "set-aside",
+      )}
+      style={
+        {
+          left,
+          width: Math.max(right - left, 0),
+          "--likelihood": piece.likelihood,
+        } as CSSProperties
+      }
+    />
+  );
+}
 
 /** Covers the music that the analysis has not been worked out for yet. */
 function UnworkedVeil({
