@@ -53,4 +53,17 @@ describe("preparedPassageOf", () => {
   it("names each label's key", () => {
     expect(prepared().experts[0]?.labels[0]?.key).toBe("C major");
   });
+
+  it("cuts the score drawn after the passage's last measure, keeping both its endings", () => {
+    const score = `<score-partwise><part id="P1">${'<measure number="1"><note/></measure>'.repeat(4)}</part></score-partwise>`;
+    const passage = preparedPassageOf({
+      name: "test",
+      title: "Test",
+      musicXml: score,
+      score: { steps: played(), measures: measuresOf(bars) },
+      experts: [],
+      last: 2,
+    });
+    expect(passage.musicXml.match(/<measure\b/g)?.length).toBe(3);
+  });
 });

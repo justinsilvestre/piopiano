@@ -1,11 +1,12 @@
 /**
  * Prepares a passage of a reference piece for the analysis screen: the passage the benchmark analyses, as written,
- * with each step's place on the score the screen draws, the experts' measures, and each expert's labels placed as the benchmark places them.
+ * with the score cut to the passage's measures, each step's place on that score, the experts' measures, and each expert's labels placed as the benchmark places them.
  */
 import { keyName } from "#state/harmonicAnalysis/patterns/key.ts";
 import type { PreparedPassage } from "#state/harmonicAnalysis/preparedPassage.ts";
 import type { Measure } from "#state/score/measure.ts";
 import type { Step } from "#state/score/step.ts";
+import { firstMeasuresOf } from "./first-measures.ts";
 import { placeLabels } from "./place-labels.ts";
 import { readRomanText } from "./read-roman-text.ts";
 import { passageOf } from "./reference-passage.ts";
@@ -48,7 +49,10 @@ export function preparedPassageOf(request: PassageRequest): PreparedPassage {
     title: request.title,
     composer: "",
     excerpt: `Measures ${Math.min(...numbers)} to ${passage.lastMeasure ?? Math.max(...numbers)}`,
-    musicXml: request.musicXml,
+    musicXml: firstMeasuresOf(
+      request.musicXml,
+      measureCountOf(request.score.steps, passage.steps),
+    ),
     steps: [...passage.steps],
     scoreSteps: passage.steps.map((step) => (step as Tagged).scoreStep),
     measures: [...passage.spans]
@@ -72,6 +76,20 @@ export function preparedPassageOf(request: PassageRequest): PreparedPassage {
       ),
     })),
   };
+}
+
+/**
+ * How many of the score's measures, from its first, the passage reaches into.
+ * The passage starts at the score's first measure, so cutting the measures after it leaves the steps of the score before it in place.
+ */
+function measureCountOf(
+  scoreSteps: readonly Step[],
+  passageSteps: readonly Step[],
+): number {
+  const reached = passageSteps.map(
+    (step) => scoreSteps[(step as Tagged).scoreStep]?.measureIndex ?? 0,
+  );
+  return Math.max(-1, ...reached) + 1;
 }
 
 const EMPTY = { beatLength: 0.25, meters: [], labels: [] };
