@@ -48,6 +48,14 @@ const last = layers.at(-1) as KeyLayer;
 
 describe("steppedKeyLayer", () => {
   describe("giving key hypotheses", () => {
+    it("offers no key before any note sounds", () => {
+      const restFirst = layersOf([
+        { at: 0, notes: [] },
+        ...chords(I, V).map((each) => ({ ...each, at: each.at + 0.5 })),
+      ]);
+      expect(restFirst[0]?.hypotheses).toEqual([]);
+    });
+
     it("names a hypothesis by the first event of its run and its key", () => {
       expect(given(9, "key:8:D")?.label).toBe("D major");
     });

@@ -26,6 +26,7 @@ import {
 } from "#state/harmonicAnalysis/engine/keyRanking.ts";
 import { keyReasonFinder } from "#state/harmonicAnalysis/engine/keyReasons.ts";
 import {
+  KEY_MARGIN,
   type KeyRun,
   keyRunsOf,
   type SegmentPlaces,
@@ -87,6 +88,8 @@ export function steppedKeyLayer(
   held: ReadonlyMap<string, Hypothesis>,
   state: KeyLayerState,
 ): KeyLayer {
+  // Before any note sounds, every key fits equally, which says nothing about any of them.
+  if (!isAnyNoteHeard(heard)) return silentLayer(state);
   const segmentation = keySegmentationOf(heard.observations);
   const { segmentOfEvent } = segmentation;
   const search = searchKeys(
@@ -285,4 +288,21 @@ function closed(
       ? [{ ...each, status: "Closed" as const }]
       : [],
   );
+}
+
+/** Whether a note has begun by the latest event. */
+function isAnyNoteHeard(heard: Heard): boolean {
+  const first = heard.observations.notes[0];
+  return first !== undefined && first.eventIndex <= heard.eventIndex;
+}
+
+/** The layer while nothing has sounded: no key offered, and nothing carried on. */
+function silentLayer(state: KeyLayerState): KeyLayer {
+  return {
+    state,
+    hypotheses: [],
+    ranking: { best: [], alternatives: [], margin: KEY_MARGIN },
+    shortfallAt: () => Number.POSITIVE_INFINITY,
+    windowStart: 0,
+  };
 }
