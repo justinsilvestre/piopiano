@@ -75,6 +75,18 @@ export type ChordHypothesis = Base &
     doubts: readonly number[];
   }>;
 
+/**
+ * One harmony held across a passage whose chords on the surface embellish it, offered beside those chords as the harmony beneath them.
+ * Its span runs from the chord of that harmony to where the harmony returns or the dominant it leads to begins.
+ */
+export type HeldChordHypothesis = Base &
+  Readonly<{
+    kind: "HeldChord";
+    chord: Chord;
+    /** Which member of the chord is lowest where the span begins, from 0 for the root. */
+    bassMember: number;
+  }>;
+
 export type EmbellishmentHypothesis = Base &
   Readonly<{
     kind: "Embellishment";
@@ -172,6 +184,7 @@ export type Hypothesis =
   | BassHypothesis
   | LineHypothesis
   | ChordHypothesis
+  | HeldChordHypothesis
   | SuccessionHypothesis
   | FigureHypothesis
   | PhraseHypothesis
@@ -184,6 +197,13 @@ export type Hypothesis =
   | KeyHypothesis
   | NumeralHypothesis
   | CadenceHypothesis;
+
+/** Whether the hypothesis names a chord sounding over its span: a chord on the surface, or a harmony held beneath such chords. */
+export function isChordReading(
+  hypothesis: Hypothesis,
+): hypothesis is ChordHypothesis | HeldChordHypothesis {
+  return hypothesis.kind === "Chord" || hypothesis.kind === "HeldChord";
+}
 
 /** Whether the hypothesis takes part in the analysis now: neither closed nor unlikely. */
 export function isLive(hypothesis: Hypothesis): boolean {

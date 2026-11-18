@@ -97,6 +97,22 @@ export const cadentialSixFour: Pattern = {
   presupposes: ["dominant-function", "suspension"],
 };
 
+export const heldHarmony: Pattern = {
+  id: "held-harmony",
+  name: "Held harmony",
+  layer: "Harmony",
+  definition:
+    "The harmony beneath passing and neighbor chords: where such chords lie between two chords of one harmony, an analysis may name only that harmony across the passage, as it may name every chord, depending on the level of detail wanted.",
+  citation: burstein(228),
+  variants: [
+    {
+      text: "Kostka calls expanding the domain of a chord through subsidiary chords prolongation, as when a weak V⁶₅ prolongs the tonic up to the root-position V of a larger I–V progression.",
+      citation: kostka(99),
+    },
+  ],
+  presupposes: ["passing-chord", "neighbor-chord"],
+};
+
 export const embellishingChordPatterns: readonly Pattern[] = [
   passingChord,
   neighborChord,
@@ -105,6 +121,7 @@ export const embellishingChordPatterns: readonly Pattern[] = [
   passingDominantChord,
   neighborDominantChord,
   cadentialSixFour,
+  heldHarmony,
 ];
 
 export const embellishingChordConditions = {
@@ -120,6 +137,7 @@ export const embellishingChordConditions = {
     "The notes of the tonic triad sound over the fifth degree in the bass.",
   sixFourResolves:
     "V or V⁷ in root position follows over the same bass, taking the sixth and fourth down by step.",
+  held: "From it, the bass of each chord moves only by step or stays, up to its harmony again or to a dominant in root position a fifth above it.",
   sixFourAccented:
     "It is metrically accented, falling on a stronger beat than the V it resolves to.",
 } as const;

@@ -6,6 +6,7 @@
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import {
   type Hypothesis,
+  isChordReading,
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
@@ -100,7 +101,7 @@ export function holds(hypothesis: Hypothesis, target: Target): boolean {
   if (target.layer === "Key")
     return hypothesis.kind === "Key" && isSameKey(hypothesis.key, target.key);
   return (
-    hypothesis.kind === "Chord" &&
+    isChordReading(hypothesis) &&
     readsChordAs(hypothesis.chord, hypothesis.bassMember, target)
   );
 }
