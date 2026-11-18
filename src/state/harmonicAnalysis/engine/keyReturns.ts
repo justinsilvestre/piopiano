@@ -1,11 +1,13 @@
 /**
- * How far behind the best labelling a key falls at a segment when the labelling goes to the key and comes back to the key it left
- * while that key is still remembered, counting the return as no change of key.
- * The key established persists while a close new key rises (Krumhansl and Kessler, "Tracing the Dynamic Changes in Perceived Tonal Organization",
- * Psychological Review 89/4, 1982, p. 358), and listeners still hold a key they have left for about 20 seconds
+ * How far behind the best labelling a key falls at a segment when the music goes to the key and returns to the key it left.
+ * Returning to the key the music left, within the key hindsight, costs nothing, since the listener still holds that key:
+ * the established key persists while a close new key rises (Krumhansl and Kessler, "Tracing the Dynamic Changes in Perceived Tonal Organization",
+ * Psychological Review 89/4, 1982, p. 358), and listeners still sense a key they have left for about 20 seconds
  * (Farbood, "Memory of a Tonal Center after Modulation", Music Perception 34/1, 2016, pp. 71, 89).
- * A passage in another key that returns before the old key is lost is a tonicization (Kostka, Payne and Almén, Tonal Harmony, 8th ed., pp. 298–299, 312),
- * so the return to the old key is not heard as a new change of key.
+ * A passage in another key that returns before the old key is lost is a tonicization (Kostka, Payne and Almén, Tonal Harmony, 8th ed., pp. 298–299, 312).
+ * The key left is the established key: the key of the best labelling where the music leaves it and where it returns.
+ * The passage away must consistently sound notes of the new key's scale that are not in the old key's,
+ * since the consistent use of accidentals that distinguish the second key from the first is one of the things that convince a listener of a change of key (p. 299).
  */
 import { SECONDS_OF_KEY_HINDSIGHT } from "#state/harmonicAnalysis/engine/hindsight.ts";
 import { KEY_COUNT } from "#state/harmonicAnalysis/engine/keyProfiles.ts";
@@ -18,8 +20,9 @@ export type WeighedWindow = Readonly<{
   from: number;
   /** For each complete segment, the best score of a labelling ending there in each key. */
   forwardRows: readonly Float64Array[];
-  /** For each complete segment, its score for every key. */
+  /** For each complete segment, its score for every key, and the pitch classes sounding in it as a 12-bit mask. */
   scoreRows: readonly Float64Array[];
+  pitchClassRows: readonly number[];
   /** For each segment from the earliest remembered, its score for every key as heard now, and the best score of the rest of the passage after it in each key. */
   scores: readonly Float64Array[];
   backward: readonly Float64Array[];
@@ -29,6 +32,29 @@ export type WeighedWindow = Readonly<{
   shortfalls: Float32Array;
   secondsAt: (segment: number) => number;
 }>;
+
+/**
+ * The pitch classes of each key's scale, above its tonic. A major scale has seven (Kostka, Payne and Almén, pp. 6–7).
+ * The minor mode is one scale whose sixth and seventh degrees each come in two versions, unaltered and raised,
+ * both diatonic to the key (pp. 10–11, 55).
+ */
+const MAJOR_DEGREES = [0, 2, 4, 5, 7, 9, 11];
+const MINOR_DEGREES = [0, 2, 3, 5, 7, 8, 9, 10, 11];
+
+/** For each key index, its scale's pitch classes as a 12-bit mask. */
+const SCALES = Array.from({ length: KEY_COUNT }, (_, key) =>
+  (key < 12 ? MAJOR_DEGREES : MINOR_DEGREES).reduce(
+    (mask, degree) => mask | (1 << ((key + degree) % 12)),
+    0,
+  ),
+);
+
+/**
+ * How many of an excursion's segments with notes in them must sound a note of the new key's scale that is not in the old key's.
+ * Kostka, Payne and Almén ask for the consistent use of such accidentals (p. 299); half of the segments is taken as consistent,
+ * since the new key's own tonic chord often holds none of them.
+ */
+const SHARE_MARKED = 0.5;
 
 /** A shortfall or a span of time this little past its limit is at the limit, since shortfalls are kept to single precision and times are sums of fractions. */
 const TOLERANCE = 1e-4;
@@ -46,7 +72,7 @@ export function earliestRemembered(
 
 /**
  * The shortfalls of the segments weighed, where the labelling through a key may leave another key for it and return to the key it left
- * within the memory of a key left, charged one change of key, as may the best labelling it is measured against.
+ * within the key hindsight with the return costing nothing, as may the best labelling it is measured against.
  * A key's shortfall changes only where this brings it within the margin, and never rises.
  */
 export function shortfallsWithReturns(
@@ -55,7 +81,7 @@ export function shortfallsWithReturns(
   penalty: number,
 ): Float32Array {
   const { shortfalls, best } = window;
-  const credited = bestWithReturns(window, margin + penalty, penalty);
+  const credited = bestWithReturns(window, margin, penalty);
   let bestCredited = best;
   for (const each of credited.through)
     bestCredited = Math.max(bestCredited, each);
@@ -87,13 +113,14 @@ type Credited = {
 };
 
 /**
- * The best scores of labellings that leave a key, stay in another, and return to the key they left within its memory, charged one change of key.
- * A labelling within the margin of the best once one change is forgiven falls behind it by no more than the margin and one change,
+ * The best scores of labellings that leave a key, stay in another, and return to the key they left within the key hindsight, the return costing nothing.
+ * The key left must be the one the listener holds: the key of the best labelling, with every change charged, where the labelling leaves it and where it returns.
+ * A labelling within the margin of the best once its return is free falls behind it by no more than the margin and one change,
  * so it holds only keys that fall that little behind with every change charged, and no other key is followed.
  */
 function bestWithReturns(
   window: WeighedWindow,
-  reach: number,
+  margin: number,
   penalty: number,
 ): Credited {
   const { remembered, scores } = window;
@@ -101,18 +128,19 @@ function bestWithReturns(
     through: new Float64Array(window.shortfalls.length).fill(-Infinity),
     before: -Infinity,
   };
-  const isWithinReach = reachFinder(window, reach);
+  const isWithinReach = reachFinder(window, margin + penalty);
+  const isHeld = reachFinder(window, 0);
   const last = remembered + scores.length - 1;
   for (let back = remembered + 1; back <= last; back++)
     for (let key = 0; key < KEY_COUNT; key++) {
       if (!isWithinReach(back - 1, key)) continue;
       for (let left = 0; left < KEY_COUNT; left++)
-        if (left !== key && isWithinReach(back, left))
+        if (left !== key && isHeld(back, left))
           creditExcursions(window, credited, {
             key,
             left,
             back,
-            reach: { isWithinReach, penalty },
+            reach: { isWithinReach, isHeld, penalty },
           });
     }
   return credited;
@@ -141,12 +169,13 @@ type Excursion = Readonly<{
   back: number;
   reach: Readonly<{
     isWithinReach: (segment: number, key: number) => boolean;
+    isHeld: (segment: number, key: number) => boolean;
     penalty: number;
   }>;
 }>;
 
 /**
- * Raises the credited scores by the excursions to the key that end at `back`,
+ * Raises the credited scores by the excursions to the key that end at `back` and consistently sound notes of its scale that are not in the key left,
  * trying each segment an excursion may begin at, from the latest back to the earliest still within the memory of the key left.
  */
 function creditExcursions(
@@ -159,15 +188,19 @@ function creditExcursions(
     from,
     forwardRows,
     scoreRows,
+    pitchClassRows,
     scores,
     backward,
     secondsAt,
   } = window;
+  const distinguishing = (SCALES[key] ?? 0) & ~(SCALES[left] ?? 0);
   const returned =
     (scores[back - remembered]?.[left] ?? 0) +
     (backward[back - remembered]?.[left] ?? 0);
   const values: number[] = [];
   let stay = 0;
+  let marked = 0;
+  let sounding = 0;
   let start = back;
   while (
     start > 1 &&
@@ -176,11 +209,18 @@ function creditExcursions(
   ) {
     start--;
     stay += scoreRows[start]?.[key] ?? 0;
+    const pitchClasses = pitchClassRows[start] ?? 0;
+    if (pitchClasses !== 0) sounding++;
+    if ((pitchClasses & distinguishing) !== 0) marked++;
     values.push(
-      (forwardRows[start - 1]?.[left] ?? -Infinity) +
-        stay +
-        returned -
-        reach.penalty,
+      marked > 0 &&
+        marked >= sounding * SHARE_MARKED &&
+        reach.isHeld(start - 1, left)
+        ? (forwardRows[start - 1]?.[left] ?? -Infinity) +
+            stay +
+            returned -
+            reach.penalty
+        : -Infinity,
     );
   }
   let bestSoFar = -Infinity;

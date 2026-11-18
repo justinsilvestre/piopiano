@@ -53,6 +53,7 @@ function segmentsOf(scores: readonly Float64Array[]): SegmentScores {
     count: scores.length,
     scoreOf: (segment) => scores[segment] ?? new Float64Array(KEY_COUNT),
     secondsAt: (segment) => segment * SECONDS_APART,
+    pitchClassesOf: () => 0,
   };
 }
 

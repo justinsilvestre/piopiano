@@ -6,7 +6,7 @@
  * A segment is complete once an event in a later segment is heard, and these rows never change after that.
  * At each event only the segments from the window's first to the latest are weighed again, so the work per event does not grow with the piece.
  * A segment the window has passed keeps the preferred key and shortfalls it had when the window left it.
- * A key's shortfall counts the return from a short excursion to it as no change of key (see `keyReturns.ts`), where that brings the key within the margin.
+ * Where it brings a key within the margin, its shortfall lets the music return free of cost to a key it left and still holds (see `keyReturns.ts`).
  */
 import { KEY_COUNT } from "#state/harmonicAnalysis/engine/keyProfiles.ts";
 import {
@@ -25,6 +25,8 @@ export type SegmentScores = Readonly<{
   count: number;
   scoreOf: (segment: number) => Float64Array;
   secondsAt: (segment: number) => number;
+  /** The pitch classes sounding in a complete segment, as a 12-bit mask. */
+  pitchClassesOf: (segment: number) => number;
 }>;
 
 /**
@@ -35,6 +37,7 @@ export type KeySearchState = Readonly<{
   forwardRows: Float64Array[];
   fromRows: Int8Array[];
   scoreRows: Float64Array[];
+  pitchClassRows: number[];
   completeCount: number;
   frozenPreferred: number[];
   frozenShortfalls: Float32Array[];
@@ -61,6 +64,7 @@ export function newKeySearch(): KeySearchState {
     forwardRows: [],
     fromRows: [],
     scoreRows: [],
+    pitchClassRows: [],
     completeCount: 0,
     frozenPreferred: [],
     frozenShortfalls: [],
@@ -125,8 +129,10 @@ export function searchKeys(
   const scores = Array.from({ length: last - from + 1 }, (_, at) =>
     segments.scoreOf(from + at),
   );
-  for (let segment = state.completeCount; segment < last; segment++)
+  for (let segment = state.completeCount; segment < last; segment++) {
     keepForward(state, segment, scores[segment - from], penalty);
+    state.pitchClassRows[segment] = segments.pitchClassesOf(segment);
+  }
   const latest = forwardOf(state, last, scores.at(-1), penalty);
   const remembered = earliestRemembered(segments.secondsAt, from);
   const reaching = [...state.scoreRows.slice(remembered, from), ...scores];
@@ -141,6 +147,7 @@ export function searchKeys(
         from,
         forwardRows: state.forwardRows,
         scoreRows: state.scoreRows,
+        pitchClassRows: state.pitchClassRows,
         scores: reaching,
         backward: backward.rows,
         best: Math.max(...latest.row),

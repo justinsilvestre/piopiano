@@ -74,7 +74,7 @@ describe("phraseExpectations", () => {
           snapshot,
           "unstable-ending-answered-by-stronger:phrase:0:6:cadence:numeral:chord:6:G:C:Half",
         )?.answers.map((each) => each.outcome),
-      ).toContain("GoneAgainst");
+      ).toEqual(["GoneAgainst"]);
     });
   });
 });

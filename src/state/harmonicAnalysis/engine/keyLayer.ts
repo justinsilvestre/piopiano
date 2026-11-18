@@ -98,6 +98,7 @@ export function steppedKeyLayer(
       count: (segmentOfEvent[heard.eventIndex] ?? 0) + 1,
       scoreOf: (segment) => keyScoresOf(heardSegmentOf(heard, segment)),
       secondsAt: (segment) => (starts[segment] ?? end) * secondsPerWhole,
+      pitchClassesOf: (segment) => heardSegmentOf(heard, segment).pitchClasses,
     },
     segmentOfEvent[keyHindsightStart(heard)] ?? 0,
   );
