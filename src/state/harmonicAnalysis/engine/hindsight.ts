@@ -4,12 +4,17 @@
  * A hypothesis still open, such as the home key or a phrase under way, stays revisable however long ago it began.
  */
 import {
+  type CadenceHypothesis,
   type Hypothesis,
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import type { RankedKind } from "#state/harmonicAnalysis/engine/ranking.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
+import {
+  phrase,
+  phraseBegun,
+} from "#state/harmonicAnalysis/patterns/cadence.ts";
 
 /**
  * How many measures back from the latest event the engine's hindsight reaches.
@@ -42,20 +47,47 @@ export function isBeyondHindsight(
 }
 
 /**
- * Where the hypothesis's span ends, as far as settling goes. An unlikely Roman numeral stays as it was last weighed, with no end
- * if it became unlikely while its chord was sounding, but it is a reading of that chord, so it ends where the chord does.
+ * Where the hypothesis's span ends, as far as settling goes. A hypothesis set aside stays as it was last weighed,
+ * with no end if it was set aside while the music it reads was sounding, but some such hypotheses still end with that music:
+ * - an unlikely Roman numeral is a reading of its chord, so it ends where the chord does;
+ * - a cadence, unlikely or closed, ends where its goal chord does;
+ * - a phrase heard to its cadences, unlikely or closed, ends where the last of their goal chords does;
+ * - a phrase under way, unlikely or closed, is weighed only where it begins, so it ends right after that.
  */
 export function settlingEndOf(
   hypothesis: Hypothesis,
   hypotheses: ReadonlyMap<string, Hypothesis>,
 ): number | undefined {
-  if (
-    hypothesis.end !== undefined ||
-    hypothesis.kind !== "Numeral" ||
-    hypothesis.status !== "Unlikely"
-  )
-    return hypothesis.end;
-  return hypotheses.get(hypothesis.chordId)?.end;
+  if (hypothesis.end !== undefined || isLive(hypothesis)) return hypothesis.end;
+  if (hypothesis.kind === "Numeral")
+    return hypothesis.status === "Unlikely"
+      ? hypotheses.get(hypothesis.chordId)?.end
+      : undefined;
+  if (hypothesis.kind === "Cadence")
+    return goalChordEndOf(hypothesis, hypotheses);
+  if (hypothesis.kind !== "Phrase") return undefined;
+  if (hypothesis.pattern === phraseBegun) return hypothesis.start + 1;
+  if (hypothesis.pattern !== phrase) return undefined;
+  const ends = hypothesis.cadenceIds.map((id) => {
+    const cadence = hypotheses.get(id);
+    return cadence?.kind === "Cadence"
+      ? goalChordEndOf(cadence, hypotheses)
+      : undefined;
+  });
+  return ends.length === 0 || ends.includes(undefined)
+    ? undefined
+    : Math.max(...(ends as number[]));
+}
+
+/** Where the cadence's goal chord ends, once it has: the chord its last numeral, the goal, reads. */
+function goalChordEndOf(
+  cadence: CadenceHypothesis,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+): number | undefined {
+  if (cadence.goalEnd !== undefined) return cadence.goalEnd;
+  const goal = hypotheses.get(cadence.restsOn.at(-1) ?? "");
+  if (goal?.kind !== "Numeral") return undefined;
+  return goal.end ?? hypotheses.get(goal.chordId)?.end;
 }
 
 /** Whether the hypothesis's span, as far as settling goes, ended before the start of the hindsight. */

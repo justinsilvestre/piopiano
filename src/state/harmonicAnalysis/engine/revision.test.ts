@@ -6,6 +6,7 @@ import {
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   BuilderLog,
+  everyOfKind,
   Revision,
 } from "#state/harmonicAnalysis/engine/revision.ts";
 
@@ -112,6 +113,10 @@ describe("Revision", () => {
 
     it("leaves it out of what is near a range it does not reach", () => {
       expect(settledOne().near(["Chord"], [[6, 7]], 1)).toEqual([late]);
+    });
+
+    it("lists it among every hypothesis of its kind, in the order they were first set", () => {
+      expect(everyOfKind(settledOne(), "Chord")).toEqual([early, late]);
     });
 
     it("finds a settled key by the name of its key", () => {

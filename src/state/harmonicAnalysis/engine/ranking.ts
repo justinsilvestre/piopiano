@@ -16,7 +16,10 @@ import {
   bassStage,
 } from "#state/harmonicAnalysis/engine/bassCosts.ts";
 import { heldKeysByPlace } from "#state/harmonicAnalysis/engine/heldKeysByPlace.ts";
-import { isBeyondHindsight } from "#state/harmonicAnalysis/engine/hindsight.ts";
+import {
+  isBeyondHindsight,
+  isWeighedWhole,
+} from "#state/harmonicAnalysis/engine/hindsight.ts";
 import {
   type ChordHypothesis,
   type Hypothesis,
@@ -51,6 +54,7 @@ import {
 import { resolutionCostAfter } from "#state/harmonicAnalysis/engine/resolutionCosts.ts";
 import {
   dependentsOf,
+  everyOfKind,
   meeting,
   ofKinds,
 } from "#state/harmonicAnalysis/engine/revision.ts";
@@ -145,9 +149,12 @@ export function rankLayer(
   startAfter: RankingStart | undefined;
 }> {
   const first = start?.path.event ?? 0;
-  const ranked = ofKinds(hypotheses, [kind]).filter(
-    (each) => isRanked(each, kind) && isLive(each),
-  );
+  // A layer weighed over the whole passage reads its settled hypotheses too.
+  const ranked = (
+    isWeighedWhole(kind)
+      ? everyOfKind(hypotheses, kind)
+      : ofKinds(hypotheses, [kind])
+  ).filter((each) => isRanked(each, kind) && isLive(each));
   const live = ranked.filter((each) => !isBeyondHindsight(each, first));
   // A hypothesis that ended before the start is no longer ranked, whether or not the engine still lists it.
   const isSettled = (id: string) => {

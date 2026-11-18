@@ -25,8 +25,12 @@ export type Changes = ReadonlyMap<string, Hypothesis | undefined>;
 
 type Entry = Readonly<{ id: string; earlier: Hypothesis | undefined }>;
 
-/** What every revision made from one another shares: the settled hypotheses, and the order in which each id was first set. */
-type Shared = { settled: PlacedHypotheses; order: Map<string, number> };
+/** What every revision made from one another shares: the settled hypotheses, the order in which each id was first set, and the settled hypotheses of each kind in that order. */
+type Shared = {
+  settled: PlacedHypotheses;
+  order: Map<string, number>;
+  settledInOrder: Map<Hypothesis["kind"], readonly Hypothesis[]>;
+};
 
 export class Revision extends Map<string, Hypothesis> {
   readonly #log: Entry[] = [];
@@ -49,7 +53,11 @@ export class Revision extends Map<string, Hypothesis> {
       );
       return;
     }
-    this.#shared = { settled: new PlacedHypotheses(), order: new Map() };
+    this.#shared = {
+      settled: new PlacedHypotheses(),
+      order: new Map(),
+      settledInOrder: new Map(),
+    };
     this.#dependents = new Map();
     this.#kinds = new Map();
     for (const hypothesis of before.values()) this.#index(hypothesis);
@@ -61,6 +69,11 @@ export class Revision extends Map<string, Hypothesis> {
 
   override has(id: string): boolean {
     return super.has(id) || this.#shared.settled.has(id);
+  }
+
+  /** Whether the hypothesis with the given id is listed: set and not settled. */
+  isListed(id: string): boolean {
+    return super.has(id);
   }
 
   /** Stops listing the hypotheses with the given ids, which can still be looked up, by place up to where each one's span ends. */
@@ -168,6 +181,22 @@ export class Revision extends Map<string, Hypothesis> {
       .filter((each) => !super.has(each.id));
   }
 
+  /** Every settled hypothesis of the kind not listed again, in the order they were first set. */
+  settledOfKind<Kind extends Hypothesis["kind"]>(
+    kind: Kind,
+  ): readonly Extract<Hypothesis, { kind: Kind }>[] {
+    const { settled, settledInOrder } = this.#shared;
+    const all = settled.ofKind(kind);
+    const known = settledInOrder.get(kind) ?? [];
+    const ordered =
+      known.length === all.length ? known : this.inFirstSetOrder(all);
+    settledInOrder.set(kind, ordered);
+    return ordered.filter(
+      (each): each is Extract<Hypothesis, { kind: Kind }> =>
+        each.kind === kind && !super.has(each.id),
+    );
+  }
+
   /** The settled hypotheses of the kind about the key with the given id, unless listed again. */
   settledInKeyNamed<Kind extends Hypothesis["kind"]>(
     kind: Kind,
@@ -188,6 +217,23 @@ export class Revision extends Map<string, Hypothesis> {
       .map((each) => [order.get(each.id) ?? 0, each] as const)
       .sort(([one], [other]) => one - other)
       .map(([, each]) => each);
+  }
+
+  /** The hypotheses of both lists, each already in the order they were first set, in that order. */
+  mergedInFirstSetOrder<Item extends Hypothesis>(
+    one: readonly Item[],
+    other: readonly Item[],
+  ): readonly Item[] {
+    const { order } = this.#shared;
+    const rankOf = (item: Item | undefined) =>
+      item === undefined ? Infinity : (order.get(item.id) ?? 0);
+    const merged: Item[] = [];
+    let [first, second] = [0, 0];
+    while (first < one.length || second < other.length)
+      if (rankOf(one[first]) <= rankOf(other[second]))
+        merged.push(one[first++] as Item);
+      else merged.push(other[second++] as Item);
+    return merged;
   }
 
   /** The key hypotheses, settled or not, of the key with the given id, in the order they were first set. */
@@ -288,6 +334,35 @@ export function ofKinds(
   if (hypotheses instanceof Revision)
     return kinds.flatMap((kind) => hypotheses.ofKind(kind));
   return [...hypotheses.values()].filter((each) => kinds.includes(each.kind));
+}
+
+/** Whether the hypothesis with the given id is listed, rather than settled or unknown. */
+export function isListed(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  id: string,
+): boolean {
+  return hypotheses instanceof Revision
+    ? hypotheses.isListed(id)
+    : hypotheses.has(id);
+}
+
+/** The hypotheses of the kind, settled or not, in the order they were first set. */
+export function everyOfKind<Kind extends Hypothesis["kind"]>(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  kind: Kind,
+): readonly Extract<Hypothesis, { kind: Kind }>[] {
+  const listed = ofKinds(hypotheses, [kind]) as readonly Extract<
+    Hypothesis,
+    { kind: Kind }
+  >[];
+  if (!(hypotheses instanceof Revision)) return listed;
+  const settled = hypotheses.settledOfKind(kind);
+  return settled.length === 0
+    ? listed
+    : hypotheses.mergedInFirstSetOrder(
+        hypotheses.inFirstSetOrder(listed),
+        settled,
+      );
 }
 
 /** The hypotheses of the kinds, settled or not, whose span meets the events from `from` to `to`, both included. */

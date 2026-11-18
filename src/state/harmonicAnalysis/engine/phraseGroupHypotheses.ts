@@ -19,6 +19,7 @@ import {
   cadencesOf,
   endingOf,
   phrasesIn,
+  phrasesLeadingTo,
 } from "#state/harmonicAnalysis/engine/phrasePairHypotheses.ts";
 import {
   chainStartsNear,
@@ -73,7 +74,7 @@ export function derivedPhraseGroups(
   changes: Changes,
 ): readonly PhraseHypothesis[] {
   const all = ofKinds(hypotheses, ["Phrase"]);
-  const phrases = phrasesIn(all);
+  const phrases = phrasesLeadingTo(hypotheses, phrasesIn(all), 3);
   const startingAt = new Map<number, PhraseHypothesis[]>();
   const endingAt = new Map<number, PhraseHypothesis[]>();
   for (const each of phrases) {

@@ -11,7 +11,10 @@ import {
   isLive,
   type Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
+import {
+  dependentsOf,
+  ofKinds,
+} from "#state/harmonicAnalysis/engine/revision.ts";
 import {
   cadenceConditions,
   cadenceFit,
@@ -46,55 +49,55 @@ export function isKnownAsGoal(hypothesis: Hypothesis): boolean {
 export function cadencesFollowingPhrases(
   hypotheses: ReadonlyMap<string, Hypothesis>,
 ): readonly CadenceHypothesis[] {
-  const all = ofKinds(hypotheses, ["Cadence", "Phrase"]);
-  const ended = new Set(
-    all.flatMap((each) =>
-      each.kind === "Phrase" && each.pattern === phrase && isLive(each)
-        ? each.cadenceIds
-        : [],
-    ),
-  );
-  return all.flatMap((each): readonly CadenceHypothesis[] => {
-    if (each.kind !== "Cadence" || each.cadence === "Evaded") return [];
-    const others = each.reasons.filter(
-      (one) => one.condition !== cadenceConditions.endsPhrase,
-    );
-    if (isLive(each) && !ended.has(each.id))
-      return [
-        {
-          ...each,
-          status: "Unlikely",
-          fit: cadenceFit(each.cadence),
-          reasons: [...others, reason(false)],
-        },
-      ];
-    if (!ended.has(each.id) || isKnownAsGoal(each)) return [];
-    return isLive(each) || isWaitingForPhrase(each)
-      ? [
+  const phrasesEnding = phrasesEndingFinder(hypotheses);
+  return ofKinds(hypotheses, ["Cadence"]).flatMap(
+    (each): readonly CadenceHypothesis[] => {
+      if (each.kind !== "Cadence" || each.cadence === "Evaded") return [];
+      const isEnded = phrasesEnding(each.id).length > 0;
+      const others = each.reasons.filter(
+        (one) => one.condition !== cadenceConditions.endsPhrase,
+      );
+      if (isLive(each) && !isEnded)
+        return [
           {
             ...each,
-            status: each.end === undefined ? "Open" : "Ended",
-            fit: 1,
-            reasons: [...others, reason(true)],
+            status: "Unlikely",
+            fit: cadenceFit(each.cadence),
+            reasons: [...others, reason(false)],
           },
-        ]
-      : [];
-  });
+        ];
+      if (!isEnded || isKnownAsGoal(each)) return [];
+      return isLive(each) || isWaitingForPhrase(each)
+        ? [
+            {
+              ...each,
+              status: each.end === undefined ? "Open" : "Ended",
+              fit: 1,
+              reasons: [...others, reason(true)],
+            },
+          ]
+        : [];
+    },
+  );
 }
 
 /**
- * For a cadence by id, the live phrases that end with it. A cadence is as likely as the likeliest of them,
+ * For a cadence by id, the live phrases, settled or not, that end with it. A cadence is as likely as the likeliest of them,
  * however likely its chords are.
  */
 export function phrasesEndingFinder(
   hypotheses: ReadonlyMap<string, Hypothesis>,
 ): (cadenceId: string) => readonly Hypothesis[] {
-  const byCadence = new Map<string, Hypothesis[]>();
-  for (const each of ofKinds(hypotheses, ["Phrase"]))
-    if (each.kind === "Phrase" && each.pattern === phrase && isLive(each))
-      for (const id of each.cadenceIds)
-        byCadence.set(id, [...(byCadence.get(id) ?? []), each]);
-  return (cadenceId) => byCadence.get(cadenceId) ?? [];
+  return (cadenceId) =>
+    dependentsOf(hypotheses, cadenceId).flatMap((id) => {
+      const each = hypotheses.get(id);
+      return each?.kind === "Phrase" &&
+        each.pattern === phrase &&
+        isLive(each) &&
+        each.cadenceIds.includes(cadenceId)
+        ? [each]
+        : [];
+    });
 }
 
 function reason(isMet: boolean): Reason {

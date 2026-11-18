@@ -36,6 +36,7 @@ export class PlacedHypotheses {
   readonly #byId = new Map<string, Hypothesis>();
   readonly #byKind = new Map<Hypothesis["kind"], Kept>();
   readonly #byKeyName = new Map<string, Hypothesis[]>();
+  readonly #all = new Map<Hypothesis["kind"], Hypothesis[]>();
 
   get(id: string): Hypothesis | undefined {
     return this.#byId.get(id);
@@ -48,6 +49,9 @@ export class PlacedHypotheses {
   /** Keeps the hypothesis, found by place as far as the given end, which is its own unless said otherwise. */
   add(hypothesis: Hypothesis, end = hypothesis.end): void {
     this.#byId.set(hypothesis.id, hypothesis);
+    const ofKind = this.#all.get(hypothesis.kind) ?? [];
+    ofKind.push(hypothesis);
+    this.#all.set(hypothesis.kind, ofKind);
     if ("key" in hypothesis && hypothesis.key !== undefined) {
       const named = `${hypothesis.kind}:${keyId(hypothesis.key)}`;
       this.#byKeyName.set(named, [
@@ -65,6 +69,11 @@ export class PlacedHypotheses {
     }
     const ordered = kept.tiers[tier] as Placed[];
     ordered.splice(firstStartingFrom(ordered, hypothesis.start + 1), 0, placed);
+  }
+
+  /** Every hypothesis of the kind kept, in the order they were kept. The list grows as more are kept. */
+  ofKind(kind: Hypothesis["kind"]): readonly Hypothesis[] {
+    return this.#all.get(kind) ?? [];
   }
 
   /** The hypotheses of the kind whose span meets the events from `from` to `to`, both included. */

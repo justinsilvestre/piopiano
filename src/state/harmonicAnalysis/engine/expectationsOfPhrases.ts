@@ -19,6 +19,7 @@ import {
   cadencesOf,
   endingOf,
 } from "#state/harmonicAnalysis/engine/phrasePairHypotheses.ts";
+import { startingAtFinder } from "#state/harmonicAnalysis/engine/placeLookup.ts";
 import {
   phrase,
   phraseBegun,
@@ -35,7 +36,7 @@ export const phraseExpectations: Raiser = (_heard, hypotheses) => [
  * It is raised while the phrase under way is unlikely too, since a phrase heard to its cadence soon outranks it.
  */
 function cadenceExpectations(hypotheses: Hypotheses): readonly Expectation[] {
-  const ended = phrasesOf(hypotheses);
+  const startingAt = phrasesStartingAtFinder(hypotheses);
   return allOfKind(hypotheses, "Phrase").flatMap((underWay) =>
     underWay.pattern === phraseBegun && underWay.status !== "Closed"
       ? [
@@ -47,9 +48,9 @@ function cadenceExpectations(hypotheses: Hypotheses): readonly Expectation[] {
               condition: phraseConditions.cadence,
             },
             "a cadence",
-            ended
-              .filter((each) => each.start === underWay.start)
-              .map((each) => answerBy("Met", each, each.goal)),
+            startingAt(underWay.start).map((each) =>
+              answerBy("Met", each, each.goal),
+            ),
           ),
         ]
       : [],
@@ -63,12 +64,11 @@ function cadenceExpectations(hypotheses: Hypotheses): readonly Expectation[] {
 function strongerCadenceExpectations(
   hypotheses: Hypotheses,
 ): readonly Expectation[] {
-  const ended = phrasesOf(hypotheses);
+  const startingAt = phrasesStartingAtFinder(hypotheses);
   const rule = unstableEndingAnsweredByStronger;
-  return ended.flatMap((first) => {
-    const answers = ended
-      .filter((each) => first.end !== undefined && each.start === first.end)
-      .map((second) =>
+  return phrasesOf(hypotheses).flatMap((first) => {
+    const answers = (first.end === undefined ? [] : startingAt(first.end)).map(
+      (second) =>
         answerBy(
           cadencesOf(hypotheses, second).some(
             (each) => endingOf(each) === "PerfectAuthentic",
@@ -78,7 +78,7 @@ function strongerCadenceExpectations(
           second,
           second.goal,
         ),
-      );
+    );
     return cadencesOf(hypotheses, first)
       .filter((each) => ["Half", "ImperfectAuthentic"].includes(endingOf(each)))
       .map((cadence) => ({
@@ -93,6 +93,14 @@ function strongerCadenceExpectations(
         from: first.goal,
       }));
   });
+}
+
+/** Finds the live phrases heard to their cadences, settled or not, that begin at an event. */
+function phrasesStartingAtFinder(
+  hypotheses: Hypotheses,
+): (event: number) => readonly PhraseHypothesis[] {
+  const startingAt = startingAtFinder(hypotheses, "Phrase");
+  return (event) => startingAt(event).filter((each) => each.pattern === phrase);
 }
 
 /** The live phrases heard to their cadences. */

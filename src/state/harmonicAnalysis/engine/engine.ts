@@ -284,8 +284,8 @@ export function* snapshotsOf(
 /**
  * The ids of the listed hypotheses that are settled once the event is heard, which later events no longer work through.
  * Their likelihoods and the expectations they raised stay as they stood.
- * Cadences and phrases stay listed although settled, since phrases are found from every cadence and weighed over the whole passage,
- * and so does whatever a listed hypothesis rests on, which the builders read when they work that one out again.
+ * Whatever a listed hypothesis rests on stays listed, since the builders read it when they work that one out again:
+ * a cadence, for one, stays listed while a phrase ending with it does.
  */
 function settledAfter(
   hypotheses: Revision,
@@ -297,8 +297,6 @@ function settledAfter(
       const hypothesis = hypotheses.get(id);
       return (
         hypothesis !== undefined &&
-        hypothesis.kind !== "Cadence" &&
-        hypothesis.kind !== "Phrase" &&
         isSettledSpan(hypothesis, hypotheses, horizon) &&
         isSettled(id)
       );

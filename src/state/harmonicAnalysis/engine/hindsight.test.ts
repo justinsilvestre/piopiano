@@ -14,6 +14,10 @@ import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 import { stepsOf } from "#state/harmonicAnalysis/observations/passageForTest.ts";
+import {
+  phrase,
+  phraseBegun,
+} from "#state/harmonicAnalysis/patterns/cadence.ts";
 
 /** Two half notes in each measure of 4/4, for the given number of measures: event 2m is the downbeat of measure m + 1. */
 function halvesFor(measures: number) {
@@ -117,6 +121,68 @@ describe("settledFinder", () => {
 
     it("does not settle it while its chord sounds", () => {
       expect(numeralOver(undefined)).toBe(false);
+    });
+  });
+
+  describe("for an unlikely phrase with no end", () => {
+    const phraseTo = (goalEnd: number | undefined) =>
+      settledFinder(
+        new Map<string, Hypothesis>([
+          [
+            "cadence",
+            {
+              ...chordForTest("cadence", [0, goalEnd]),
+              kind: "Cadence",
+              goalStart: 2,
+              goalEnd,
+            } as unknown as Hypothesis,
+          ],
+          [
+            "phrase",
+            {
+              ...chordForTest("phrase", [0, undefined], ["cadence"]),
+              kind: "Phrase",
+              pattern: phrase,
+              status: "Unlikely",
+              cadenceIds: ["cadence"],
+            } as unknown as Hypothesis,
+          ],
+        ]),
+        5,
+      )("phrase");
+
+    it("settles it where its goal chord ended before the start", () => {
+      expect(phraseTo(3)).toBe(true);
+    });
+
+    it("does not settle it while its goal chord sounds", () => {
+      expect(phraseTo(undefined)).toBe(false);
+    });
+  });
+
+  describe("for an unlikely phrase under way", () => {
+    const begunAt = (start: number) =>
+      settledFinder(
+        new Map<string, Hypothesis>([
+          [
+            "begun",
+            {
+              ...chordForTest("begun", [start, undefined]),
+              kind: "Phrase",
+              pattern: phraseBegun,
+              status: "Unlikely",
+            } as unknown as Hypothesis,
+          ],
+        ]),
+        5,
+      )("begun");
+
+    it("settles it where it began before the start", () => {
+      expect(begunAt(4)).toBe(true);
+    });
+
+    it("does not settle it where it began at the start", () => {
+      expect(begunAt(5)).toBe(false);
     });
   });
 

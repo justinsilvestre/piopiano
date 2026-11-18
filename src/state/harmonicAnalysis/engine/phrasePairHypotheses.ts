@@ -31,6 +31,7 @@ import {
   dependentsOf,
   keysNamed,
   ofKinds,
+  Revision,
 } from "#state/harmonicAnalysis/engine/revision.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import {
@@ -93,7 +94,7 @@ export function derivedPhrasePairs(
   changes: Changes,
 ): readonly PhraseHypothesis[] {
   const all = ofKinds(hypotheses, ["Phrase"]);
-  const phrases = phrasesIn(all);
+  const phrases = phrasesLeadingTo(hypotheses, phrasesIn(all), 1);
   const startingAt = new Map<number, PhraseHypothesis[]>();
   for (const each of phrases)
     startingAt.set(each.start, [...(startingAt.get(each.start) ?? []), each]);
@@ -140,6 +141,31 @@ export function derivedPhrasePairs(
     return pair !== undefined && isOwn(pair) ? pair.restsOn[0] : id;
   };
   return rebuiltFrom(found, all.filter(isOwn), firstOf, near);
+}
+
+/**
+ * The phrases given, with the live phrases heard to their cadences, settled or not, that end where one of them begins,
+ * and so on back for the given number of steps: the phrases a chain of phrases ending with one of those given may pass through.
+ */
+export function phrasesLeadingTo(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  phrases: readonly PhraseHypothesis[],
+  steps: number,
+): readonly PhraseHypothesis[] {
+  if (!(hypotheses instanceof Revision)) return phrases;
+  const settled = new Map<string, PhraseHypothesis>();
+  let reached = phrases;
+  for (let step = 0; step < steps; step++) {
+    reached = [...new Set(reached.map((each) => each.start))].flatMap((start) =>
+      phrasesIn(hypotheses.settledMeeting("Phrase", start, start)).filter(
+        (each) => each.end === start && !settled.has(each.id),
+      ),
+    );
+    for (const each of reached) settled.set(each.id, each);
+  }
+  return settled.size === 0
+    ? phrases
+    : hypotheses.inFirstSetOrder([...phrases, ...settled.values()]);
 }
 
 export function phrasesIn(

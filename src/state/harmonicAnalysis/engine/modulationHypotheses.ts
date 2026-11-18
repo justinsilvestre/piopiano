@@ -38,6 +38,7 @@ import {
 import {
   type Changes,
   dependentsOf,
+  everyOfKind,
   keysNamed,
   meeting,
   ofKinds,
@@ -76,13 +77,12 @@ export function derivedModulations(
       const note = noteOf(heard, id);
       return note === undefined || isInScale(key, note.pitchClass);
     });
-  const listed = ofKinds(hypotheses, ["Cadence", "Key", "Modulation"]);
+  const listed = ofKinds(hypotheses, ["Key", "Modulation"]);
   // The chords and keys a modulation reads may have settled, so they are looked up by place.
   const endingAt = endingAtFinder(hypotheses, "Chord");
-  const cadences = listed.flatMap((each) =>
-    each.kind === "Cadence" && each.cadence === "Authentic" && isLive(each)
-      ? [each]
-      : [],
+  // A key's modulations are worked out from all its cadences, settled or not, so that the earliest cadence in the key still gives them.
+  const cadences = everyOfKind(hypotheses, "Cadence").filter(
+    (each) => each.cadence === "Authentic" && isLive(each),
   );
   // A modulation reads of a key only where it begins and whether it takes part, not how well the notes fit it.
   const keysChanged = [...changes].filter(([id, earlier]) => {

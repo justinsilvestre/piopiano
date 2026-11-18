@@ -34,9 +34,16 @@ import {
   innerCadencesFinder,
   phraseKeptOr,
 } from "#state/harmonicAnalysis/engine/phraseReuse.ts";
+import {
+  endsFollowedBeyond,
+  type Goals,
+  phraseStarts,
+} from "#state/harmonicAnalysis/engine/phraseStarts.ts";
 import { changedVersions } from "#state/harmonicAnalysis/engine/rebuilding.ts";
 import {
   type Changes,
+  everyOfKind,
+  isListed,
   ofKinds,
 } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
@@ -72,7 +79,8 @@ export const phraseConditions = {
 
 /**
  * The phrases the cadences give, once a cadence or a phrase has changed, and every earlier one they no longer give, closed.
- * A phrase's fit depends on every cadence inside it and where it may begin on the phrases before, so all are worked out again together.
+ * A phrase's fit depends on every cadence inside it and where it may begin on the phrases before, so the phrases to each goal are worked out again together,
+ * for every goal with a cadence still listed. Once every cadence at a goal has settled, so have the phrases to it, and they stay as they are.
  * A cadence set aside for want of a likely phrase still gives its phrases, so that they can be weighed again.
  */
 export function derivedPhrases(
@@ -91,40 +99,46 @@ export function derivedPhrases(
     !isFollowedByNothing(hypotheses, bestBefore)
   )
     return [];
-  const cadences = ofKinds(hypotheses, ["Cadence", "Phrase"]).flatMap((each) =>
-    each.kind === "Cadence" &&
-    (isLive(each) || isWaitingForPhrase(each)) &&
-    each.cadence !== "Evaded"
-      ? [each]
-      : [],
+  const cadences = everyOfKind(hypotheses, "Cadence").filter(
+    (each) =>
+      (isLive(each) || isWaitingForPhrase(each)) && each.cadence !== "Evaded",
   );
   const goals = groupedByGoal(cadences);
-  const ends = [
-    ...new Set(cadences.flatMap((each) => each.goalEnd ?? [])),
-  ].sort((a, b) => a - b);
+  const starts = phraseStarts(heard, goals);
+  const isWorked = (ending: readonly CadenceHypothesis[]) =>
+    ending.some((each) => isListed(hypotheses, each.id));
   const inner = innerCadencesFinder(cadences);
   const found = new Map<string, PhraseHypothesis>();
-  const starts = new Set([0]);
-  for (const start of [0, ...ends]) {
-    if (!starts.has(start)) continue;
-    for (const [goalStart, ending] of goals) {
+  // A phrase is under way from the start of the passage, and from where each phrase ends that is on the best path at the event before or not unlikely.
+  const isFollowed = (each: PhraseHypothesis) =>
+    bestBefore.has(each.id) || hypotheses.get(each.id)?.status !== "Unlikely";
+  const followed = new Map(
+    endsFollowedBeyond(heard, hypotheses, bestBefore, {
+      starts,
+      goals,
+      isWorked,
+    }),
+  );
+  const worked = [...goals]
+    .map(([goalStart, ending], goalIndex) => ({ goalStart, ending, goalIndex }))
+    .filter(({ ending }) => isWorked(ending));
+  starts.forEach((start, startIndex) => {
+    for (const { goalStart, ending, goalIndex } of worked) {
       if (goalStart <= start || !isLongEnoughForPhrase(heard, start, goalStart))
         continue;
       const hypothesis = phraseOf(heard, start, ending, inner);
       found.set(hypothesis.id, hypothesis);
-      // Both books define a phrase by its cadence, so whether the phrase before was heard as likely does not decide where the next may begin
-      // (Kostka, Payne & Almén, p. 150; Burstein & Straus, p. 112).
-      if (hypothesis.end !== undefined) starts.add(hypothesis.end);
+      const rank = startIndex * goals.size + goalIndex;
+      if (hypothesis.end !== undefined && isFollowed(hypothesis))
+        followed.set(
+          hypothesis.end,
+          Math.min(rank, followed.get(hypothesis.end) ?? rank),
+        );
     }
-  }
-  // A phrase is under way from the start of the passage, and from where each phrase ends that is on the best path at the event before or not unlikely.
-  const isFollowed = (each: PhraseHypothesis) =>
-    bestBefore.has(each.id) || hypotheses.get(each.id)?.status !== "Unlikely";
-  const endsToFollow = new Set(
-    [...found.values()].flatMap((each) =>
-      each.end !== undefined && isFollowed(each) ? [each.end] : [],
-    ),
-  );
+  });
+  const endsToFollow = [...followed]
+    .sort(([, one], [, other]) => one - other)
+    .map(([end]) => end);
   for (const start of [0, ...endsToFollow]) {
     if (start > heard.eventIndex) continue;
     const hypothesis = phraseUnderWay(heard, start, cadences);
@@ -180,9 +194,7 @@ export function areComparableInLength(
 }
 
 /** The cadences by the event their goal chord begins at. */
-function groupedByGoal(
-  cadences: readonly CadenceHypothesis[],
-): ReadonlyMap<number, readonly CadenceHypothesis[]> {
+function groupedByGoal(cadences: readonly CadenceHypothesis[]): Goals {
   const groups = new Map<number, CadenceHypothesis[]>();
   for (const each of cadences)
     groups.set(each.goalStart, [...(groups.get(each.goalStart) ?? []), each]);
