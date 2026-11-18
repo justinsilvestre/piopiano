@@ -3,7 +3,10 @@
  * and how many rival readings it keeps alongside, for the key and for the chord.
  */
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
-import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  type Hypothesis,
+  isChordReading,
+} from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import type { PlacedLabel } from "./place-labels.ts";
 import { isSameKey, readsChordAs } from "./same-reading.ts";
@@ -121,10 +124,10 @@ function layersOf(label: PlacedLabel): Readonly<Record<Layer["kind"], Layer>> {
     Chord: {
       kind: "Chord",
       readsAsExpert: (each) =>
-        each.kind === "Chord" &&
+        isChordReading(each) &&
         readsChordAs(each.chord, each.bassMember, label),
       readingOf: (each) =>
-        each.kind === "Chord"
+        isChordReading(each)
           ? `${pitchClassOf(each.chord.root)} ${each.chord.quality}`
           : "",
     },

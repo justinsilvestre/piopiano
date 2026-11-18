@@ -57,6 +57,7 @@ import {
   RAISERS,
 } from "#state/harmonicAnalysis/engine/expectations.ts";
 import { derivedFigures } from "#state/harmonicAnalysis/engine/figureHypotheses.ts";
+import { heldChords } from "#state/harmonicAnalysis/engine/heldChordHypotheses.ts";
 import {
   endedBeforeFinder,
   hindsightStart,
@@ -531,6 +532,7 @@ export function revised(
     add(cadencesFollowingPhrases(found));
     built();
   }
+  add(heldChords(heard, found, rankings, horizon));
   for (const hypothesis of [...reconsidered, ...followed, ...atCadence])
     keepAsBefore(found, before, hypothesis.id);
   // Whatever else this event did to a settled hypothesis is undone.

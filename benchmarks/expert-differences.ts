@@ -3,7 +3,10 @@
  * A cadential six-four written as a tonic six-four by one expert and as the dominant by the other is not a difference.
  */
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
-import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  type Hypothesis,
+  isChordReading,
+} from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import type { ComparedSpan } from "./analyst-comparison.ts";
 import type { TimedLabel } from "./roman-text-timeline.ts";
 import { isSameKey, readsChordAs } from "./same-reading.ts";
@@ -111,7 +114,7 @@ function readsAs(hypothesis: Hypothesis, label: TimedLabel, layer: Layer) {
   if (layer === "key")
     return hypothesis.kind === "Key" && isSameKey(hypothesis.key, label.key);
   return (
-    hypothesis.kind === "Chord" &&
+    isChordReading(hypothesis) &&
     readsChordAs(hypothesis.chord, hypothesis.bassMember, label)
   );
 }

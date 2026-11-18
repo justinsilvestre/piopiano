@@ -216,6 +216,35 @@ describe("openedChords", () => {
     expect(hypothesisAt(snapshotsOf(events), 1, "chord:1:Em")).toBeUndefined();
   });
 
+  describe("from a beat of one pitch class after a note outside the chord before has ended it", () => {
+    /** A C major triad for a beat, a F♯5 alone on the second beat, and the given note alone on the third. */
+    const thenAlone = (name: string): readonly TestEvent[] => [
+      {
+        at: 0,
+        notes: [
+          { name: "C4", length: 1 / 4 },
+          { name: "E4", length: 1 / 4 },
+          { name: "G4", length: 1 / 4 },
+          { name: "C3", length: 1 / 4, hand: "LeftHand" },
+        ],
+      },
+      { at: 1 / 4, notes: [{ name: "F#5", length: 1 / 4 }] },
+      { at: 1 / 2, notes: [{ name, length: 1 / 4 }] },
+    ];
+
+    it("hears the chord before again where the pitch class is its member", () => {
+      expect(
+        chordAt(snapshotsOf(thenAlone("E5")), 2, "chord:2:C"),
+      ).toBeDefined();
+    });
+
+    it("hears no chord where the pitch class is not its member", () => {
+      expect(
+        chordAt(snapshotsOf(thenAlone("F5")), 2, "chord:2:C"),
+      ).toBeUndefined();
+    });
+  });
+
   it("opens a chord struck with an accented note outside it before that note resolves", () => {
     const events: readonly TestEvent[] = [
       {

@@ -1,8 +1,9 @@
 /** How many readings the engine offers at each moment of the music, and how much of the music it leaves without any chord. */
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
-import type {
-  ChordHypothesis,
-  Hypothesis,
+import {
+  type ChordHypothesis,
+  type Hypothesis,
+  isChordReading,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import { chordGroupIdsOf } from "./chord-group-ids.ts";
@@ -41,7 +42,7 @@ export function momentTallyOf(
 ): MomentTally {
   const all = [...(reading?.hypotheses.values() ?? [])];
   const keys = all.filter((each) => each.kind === "Key");
-  const chords = all.filter((each) => each.kind === "Chord");
+  const chords = all.filter(isChordReading);
   return events.reduce((tally, { event, length }) => {
     const distinct = (among: readonly Hypothesis[], nameOf: Naming) =>
       new Set(
@@ -75,10 +76,12 @@ function groupedChordCount(
 ): number {
   if (reading === undefined) return 0;
   const shown = chords.filter(
-    (each): each is ChordHypothesis =>
-      each.kind === "Chord" && isShownAt(reading, each, event),
+    (each) => isChordReading(each) && isShownAt(reading, each, event),
   );
-  const groups = chordGroupIdsOf(reading, shown);
+  const groups = chordGroupIdsOf(
+    reading,
+    shown.filter((each): each is ChordHypothesis => each.kind === "Chord"),
+  );
   const inGroup = new Set(groups.flat());
   const alone = shown.filter((each) => !inGroup.has(each.id));
   return groups.length + new Set(alone.map(chordName)).size;
@@ -90,12 +93,12 @@ const keyName: Naming = (each) =>
   each.kind === "Key" ? `${pitchClassOf(each.key.tonic)} ${each.key.mode}` : "";
 
 const chordName: Naming = (each) =>
-  each.kind === "Chord"
+  isChordReading(each)
     ? `${pitchClassOf(each.chord.root)} ${each.chord.quality}`
     : "";
 
 const rootName: Naming = (each) =>
-  each.kind === "Chord" ? String(pitchClassOf(each.chord.root)) : "";
+  isChordReading(each) ? String(pitchClassOf(each.chord.root)) : "";
 
 export function summedMoments(all: readonly MomentTally[]): MomentTally {
   return all.reduce(
