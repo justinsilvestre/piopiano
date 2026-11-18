@@ -32,7 +32,7 @@ export type Pending = Readonly<{
   /** Whether the line reached the note moving up (1), down (-1), or neither (0). */
   direction: number;
   beforeMidi: number;
-  /** Whether the note before it is a member of the chord, rather than a first passing tone. */
+  /** Whether the note is reached from a member of the chord, directly or through a chromatic passing tone, rather than from a first passing tone. */
   isFromMember: boolean;
   /** Whether the note sounds as the chord arrives, which makes it accented. */
   isAtChordStart: boolean;
@@ -41,6 +41,7 @@ export type Pending = Readonly<{
 /**
  * How the note outside the chord is reached, or undefined when it cannot begin an embellishing tone over it.
  * By step, it must come from a member, or go onward from a passing tone that came from one, as two passing tones fill a fourth.
+ * A note that a chromatic passing tone arrives at counts as reached from the member the passing tone left.
  * By common tone, it must sound as the chord arrives, as a suspension or retardation does.
  * By leap, it must sound as the chord arrives, as an accented appoggiatura does, while the analysis assumes that leaps decorate only where chords begin,
  * unless it is the second tone of a neighbor group.
@@ -56,14 +57,18 @@ export function approachOver(
   if (before === undefined) return undefined;
   const approach = motionBetween(before.midi, note.midi);
   const direction = Math.sign(note.midi - before.midi);
-  const isFromMember = members.includes(before.pitchClass);
-  const isSecondPassing = pending.some(
+  const passingFrom = pending.find(
     (each) =>
       each.noteId === before.id &&
       each.approach === "Step" &&
       each.isFromMember &&
       each.direction === direction,
   );
+  const isFromMember =
+    members.includes(before.pitchClass) ||
+    (passingFrom !== undefined &&
+      isChromaticArrival(heard, before, note, passingFrom));
+  const isSecondPassing = passingFrom !== undefined;
   const isAllowed =
     approach === "CommonTone"
       ? isAtChordStart
@@ -83,6 +88,25 @@ export function approachOver(
     isFromMember,
     isAtChordStart,
   };
+}
+
+/**
+ * Whether the passing tone before the note is chromatic, a half step from the note before it with the same letter, and the note completes the whole step it fills.
+ * A chromatic passing tone connects two tones a whole step apart, as G♯ connects G and A (Kostka, Payne & Almén, p. 187),
+ * and the diatonic tone it leads to passes on from the tone before it, as F does after E♭ and E♮ (p. 212).
+ */
+function isChromaticArrival(
+  heard: Heard,
+  passing: ObservedNote,
+  note: ObservedNote,
+  { beforeMidi, direction }: Pending,
+): boolean {
+  const left = previousInLine(heard, passing);
+  return (
+    left !== undefined &&
+    left.spelling.letter === passing.spelling.letter &&
+    note.midi - beforeMidi === 2 * direction
+  );
 }
 
 /**
