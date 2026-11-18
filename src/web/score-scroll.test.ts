@@ -46,6 +46,14 @@ describe("sidewaysScroll", () => {
     );
   });
 
+  it("glides to a cursor just past the edge", () => {
+    expect(sidewaysScroll({ left: 590, right: 592 }, view).isJump).toBe(false);
+  });
+
+  it("jumps to a cursor more than a view away", () => {
+    expect(sidewaysScroll({ left: 2000, right: 2002 }, view).isJump).toBe(true);
+  });
+
   it("finds a cursor it can bring into view within reach", () => {
     expect(sidewaysScroll({ left: 2000, right: 2002 }, view).isReachable).toBe(
       true,
