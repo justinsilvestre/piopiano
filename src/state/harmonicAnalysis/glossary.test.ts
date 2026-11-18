@@ -47,6 +47,27 @@ describe("piecesOf", () => {
     expect(termsOf("The subdominants and supertonics")).toEqual([]);
   });
 
+  it("marks the dominant key as a key rather than as a chord", () => {
+    expect(termsOf("G major is the dominant key.")).toEqual(["DominantKey"]);
+  });
+
+  it("marks the relative minor of the dominant as two terms", () => {
+    expect(termsOf("the relative minor of the dominant")).toEqual([
+      "RelativeKey",
+      "Dominant",
+    ]);
+  });
+
+  it("marks keys that are closely related", () => {
+    expect(termsOf("the two keys are closely related")).toEqual([
+      "CloselyRelatedKeys",
+    ]);
+  });
+
+  it("marks the home key", () => {
+    expect(termsOf("In C major, the home key, A minor")).toEqual(["HomeKey"]);
+  });
+
   it("finds a numeral written with a figure", () => {
     expect(termsOf("ii⁶, V, I: the cadence")).toEqual([
       "RomanNumeral",

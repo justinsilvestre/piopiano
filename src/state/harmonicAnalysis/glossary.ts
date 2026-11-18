@@ -29,6 +29,11 @@ export type Term =
   | "CadentialSixFour"
   | "Key"
   | "KeySignature"
+  | "HomeKey"
+  | "DominantKey"
+  | "RelativeKey"
+  | "ParallelKey"
+  | "CloselyRelatedKeys"
   | "Cadence"
   | "HalfCadence"
   | "PerfectAuthenticCadence"
@@ -216,6 +221,51 @@ export const entries: readonly Entry[] = [
     explanation:
       "The sharps or flats written at the start of each line of music, which apply to every note of that name that follows, in any octave. Each key signature belongs to one major key and one minor key: C major and A minor share the one with no sharps or flats.",
     phrases: ["key signature"],
+  },
+  {
+    term: "HomeKey",
+    name: "Home key",
+    explanation:
+      "The key a piece begins in, and usually ends in, against which every other key in it is measured. Here it is the key the music is first heard in, as the way of hearing that the screen follows hears it, so it can change when later music changes how the opening is heard.",
+    phrases: ["home key"],
+  },
+  {
+    term: "DominantKey",
+    name: "Dominant key",
+    explanation:
+      "The key built on the dominant, the fifth note of the home key's scale: G major in a piece in C major, or E minor in a piece in A minor. A piece in a major key most often changes key to it first. The subdominant key is the one built on the fourth note, such as F major in C major.",
+    phrases: ["dominant key", "subdominant key"],
+  },
+  {
+    term: "RelativeKey",
+    name: "Relative keys",
+    explanation:
+      "A major key and a minor key that share a key signature, such as C major and A minor. The minor key's tonic is the sixth note of the major key's scale.",
+    phrases: [
+      "relative minor",
+      "relative major",
+      "relative key",
+      "relative keys",
+    ],
+  },
+  {
+    term: "ParallelKey",
+    name: "Parallel keys",
+    explanation:
+      "A major key and a minor key with the same tonic, such as C major and C minor. Moving from one to the other changes the mode, major or minor, and keeps the same home note.",
+    phrases: [
+      "parallel minor",
+      "parallel major",
+      "parallel key",
+      "parallel keys",
+    ],
+  },
+  {
+    term: "CloselyRelatedKeys",
+    name: "Closely related keys",
+    explanation:
+      "Two keys whose key signatures differ by at most one sharp or flat: the keys closely related to C major are G major, F major, A minor, E minor, and D minor. Any other two keys are distantly related. Music most often changes key to a closely related one.",
+    phrases: ["closely related", "distantly related"],
   },
   {
     term: "Cadence",

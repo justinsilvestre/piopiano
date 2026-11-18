@@ -1,4 +1,5 @@
 import { actions } from "#state/app/appAction.ts";
+import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 import {
   kindName,
   layerName,
@@ -11,6 +12,8 @@ import {
   type ChangeList,
   changeList,
 } from "#state/page/harmonicAnalysisChanges.ts";
+import { homeKeyAt } from "#state/page/harmonicAnalysisHomeKey.ts";
+import { keyReadingNamed } from "#state/page/harmonicAnalysisKeyNames.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { EvidenceList } from "#view/page/HarmonicAnalysisEvidence.tsx";
 import { AnswerList } from "#view/page/HarmonicAnalysisExpectations.tsx";
@@ -23,7 +26,9 @@ import { LikelihoodMeter } from "#view/ui/LikelihoodMeter.tsx";
  */
 export function HarmonicAnalysisChanges({ model }: { model: Model }) {
   const dispatch = useAppDispatch();
-  const list = changeList(analysisOf(model), model.eventIndex, model.chosenId);
+  const analysis = analysisOf(model);
+  const list = changeList(analysis, model.eventIndex, model.chosenId);
+  const home = homeKeyAt(analysis, model.eventIndex, model.chosenId);
   const others = model.showsAllChanges
     ? list.others
     : list.others.slice(0, list.othersListedAtFirst);
@@ -34,13 +39,13 @@ export function HarmonicAnalysisChanges({ model }: { model: Model }) {
       {list.main.length === 0 ? (
         <p className="analysis-empty">{nothingText(list)}</p>
       ) : (
-        <ChangeItems groups={list.main} chosenId={model.chosenId} />
+        <ChangeItems groups={list.main} chosenId={model.chosenId} home={home} />
       )}
       <AnswerList answers={list.answers} />
       {others.length > 0 && (
         <>
           <h3 className="analysis-changes-others">In other readings</h3>
-          <ChangeItems groups={others} chosenId={model.chosenId} />
+          <ChangeItems groups={others} chosenId={model.chosenId} home={home} />
         </>
       )}
       {unlisted > 0 && (
@@ -78,9 +83,11 @@ function unlistedText(count: number, followsOthers: boolean): string {
 function ChangeItems({
   groups,
   chosenId,
+  home,
 }: {
   groups: readonly ChangeGroup[];
   chosenId: string | undefined;
+  home: Key | undefined;
 }) {
   return (
     <ol className="analysis-change-list">
@@ -89,6 +96,7 @@ function ChangeItems({
           key={group.line.hypothesis.id}
           group={group}
           chosenId={chosenId}
+          home={home}
         />
       ))}
     </ol>
@@ -98,15 +106,18 @@ function ChangeItems({
 function ChangeItem({
   group,
   chosenId,
+  home,
 }: {
   group: ChangeGroup;
   chosenId: string | undefined;
+  home: Key | undefined;
 }) {
-  const { hypothesis, kind, evidence } = group.line;
+  const { kind, evidence } = group.line;
+  const hypothesis = keyReadingNamed(group.line.hypothesis, home);
   const onlyEnds = kind === "Boundary";
   return (
     <li className="analysis-change">
-      <ChangeHead line={group.line} chosenId={chosenId} />
+      <ChangeHead line={group.line} chosenId={chosenId} home={home} />
       {!onlyEnds && (
         <p className="analysis-claim">
           <TermText text={hypothesis.claim} />
@@ -119,7 +130,7 @@ function ChangeItem({
           <ul>
             {group.followers.map((follower) => (
               <li key={follower.hypothesis.id}>
-                <ChangeHead line={follower} chosenId={chosenId} />
+                <ChangeHead line={follower} chosenId={chosenId} home={home} />
               </li>
             ))}
           </ul>
@@ -133,12 +144,15 @@ function ChangeItem({
 function ChangeHead({
   line,
   chosenId,
+  home,
 }: {
   line: ChangeLine;
   chosenId: string | undefined;
+  home: Key | undefined;
 }) {
   const dispatch = useAppDispatch();
-  const { hypothesis, kind, before, after } = line;
+  const { kind, before, after } = line;
+  const hypothesis = keyReadingNamed(line.hypothesis, home);
   return (
     <button
       type="button"
