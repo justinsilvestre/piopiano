@@ -43,13 +43,30 @@ export function pathThrough(
   tables: PathTables,
   id: string,
 ): readonly Segment[] {
-  const index = tables.stages.findIndex((stage) => stage.id === id);
+  const index = indexesOf(tables.stages).get(id) ?? -1;
   const meeting = bestMeetingOf(tables, index);
   if (meeting === undefined || meeting.cost === Infinity) return [];
   return segmentsOf(tables, [
     ...tracedBack(tables, meeting.event, index),
     ...tracedOn(tables, meeting.event, index).slice(1),
   ]);
+}
+
+const indexesByStages = new WeakMap<
+  PathTables["stages"],
+  ReadonlyMap<string, number>
+>();
+
+/** The index of the first stage with each id. */
+function indexesOf(stages: PathTables["stages"]): ReadonlyMap<string, number> {
+  const known = indexesByStages.get(stages);
+  if (known !== undefined) return known;
+  const found = new Map<string, number>();
+  stages.forEach((stage, index) => {
+    if (!found.has(stage.id)) found.set(stage.id, index);
+  });
+  indexesByStages.set(stages, found);
+  return found;
 }
 
 /** The state at each event up to the given one, on the cheapest path that ends there in the given state. */
@@ -62,9 +79,9 @@ function tracedBack(
   let current = state;
   for (let at = event; at > tables.first; at -= 1) {
     current = previousState(tables, at, current);
-    states.unshift(current);
+    states.push(current);
   }
-  return states;
+  return states.reverse();
 }
 
 function previousState(

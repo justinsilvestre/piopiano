@@ -27,11 +27,21 @@ export function absorbedChords(
   heard: Heard,
   chords: readonly ChordHypothesis[],
 ): readonly ChordHypothesis[] {
-  const full = chords.filter((each) => isLive(each) && each.fit === 1);
+  // Only a chord heard in full that begins where a chord does can absorb it.
+  const fullByStart = new Map<number, ChordHypothesis[]>();
+  for (const each of chords)
+    if (isLive(each) && each.fit === 1)
+      fullByStart.set(each.start, [
+        ...(fullByStart.get(each.start) ?? []),
+        each,
+      ]);
   return chords
     .filter(
       (each) =>
-        isLive(each) && full.some((other) => isAbsorbedBy(heard, each, other)),
+        isLive(each) &&
+        (fullByStart.get(each.start) ?? []).some((other) =>
+          isAbsorbedBy(heard, each, other),
+        ),
     )
     .map((each) => ({
       ...each,
