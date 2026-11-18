@@ -6,15 +6,18 @@ import type { TensionColumn } from "#state/harmonicAnalysis/hearing.ts";
 import * as Position from "#state/harmonicAnalysis/position.ts";
 import { analysisOf, type Model } from "#state/page/harmonicAnalysis.ts";
 import { eventsIn, type Stretch } from "#state/page/harmonicAnalysisStretch.ts";
-import { tensionRow } from "#state/page/harmonicAnalysisTension.ts";
+import {
+  tensionRow,
+  tensionUnitOver,
+  totalOf,
+} from "#state/page/harmonicAnalysisTension.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { TermButton } from "#view/page/HarmonicAnalysisTerms.tsx";
 import { GAP } from "#view/page/harmonicAnalysisLayout.ts";
 import type { Positions } from "#view/page/harmonicAnalysisPositions.ts";
 
-/** How tall one unit of tension is drawn, and the most the row shows, in pixels. A taller column is cut off at the top. */
-const UNIT = 2;
-const ROW_HEIGHT = 40;
+/** How tall the row is, and one unit of tension where every column shown fits it, in pixels. */
+const SCALE = { rowHeight: 40, usualUnit: 2 };
 
 const BANDS = ["key", "chord", "notes"] as const;
 
@@ -27,7 +30,8 @@ const BAND_NAMES = {
 
 /**
  * The "Tension" row: for each note up to the cursor within the stretch drawn, a column of three bands stacked from the bottom, the key's distance from the home key,
- * the chord's from the tonic, and the how the notes sit in the chord. While a rival reading is followed, the most likely way of hearing is outlined behind.
+ * the chord's from the tonic, and how the notes sit in the chord. While a rival reading is followed, the most likely way of hearing is outlined behind.
+ * The columns are drawn to a common scale that fits the tallest of them in the row.
  */
 export function TensionRow({
   model,
@@ -45,10 +49,12 @@ export function TensionRow({
   const chosenEvent =
     inspected?.kind === "Tension" ? inspected.eventIndex : undefined;
   const { from, to } = eventsIn(analysis, stretch);
+  const heard = { from, to: Math.min(to, eventIndex + 1) };
+  const unit = tensionUnitOver(row, heard, SCALE);
   return (
     <div
       className="analysis-lane analysis-tension"
-      style={{ height: ROW_HEIGHT + 16 }}
+      style={{ height: SCALE.rowHeight + 16 }}
     >
       <div className="analysis-tension-key">
         <TermButton term="Tension" className="analysis-lane-name">
@@ -62,7 +68,7 @@ export function TensionRow({
           ))}
         </ul>
       </div>
-      {indicesFrom(from, Math.min(to, eventIndex + 1)).map((index) => {
+      {indicesFrom(heard.from, heard.to).map((index) => {
         const column = row.columnAt(index);
         if (column === undefined) return null;
         const onset = analysis.events[index]?.onset ?? 0;
@@ -79,6 +85,7 @@ export function TensionRow({
             )}
             column={column}
             behind={row.behindAt?.(index)}
+            unit={unit}
             isChosen={index === chosenEvent}
           />
         );
@@ -94,6 +101,7 @@ function TensionColumnButton({
   width,
   column,
   behind,
+  unit,
   isChosen,
 }: {
   index: number;
@@ -103,6 +111,8 @@ function TensionColumnButton({
   width: number;
   column: TensionColumn;
   behind: TensionColumn | undefined;
+  /** The pixels a unit of tension takes in the row. */
+  unit: number;
   isChosen: boolean;
 }) {
   const dispatch = useAppDispatch();
@@ -110,7 +120,7 @@ function TensionColumnButton({
     <button
       type="button"
       className={clsx("analysis-tension-column", isChosen && "chosen")}
-      style={{ left, width, height: ROW_HEIGHT }}
+      style={{ left, width, height: SCALE.rowHeight }}
       aria-label={`Tension at ${place.toLowerCase()}: ${descriptionOf(column)}`}
       aria-pressed={isChosen}
       onClick={() => dispatch(actions.harmonicAnalysisTensionChosen(index))}
@@ -118,26 +128,18 @@ function TensionColumnButton({
       {behind !== undefined && (
         <span
           className="analysis-tension-behind"
-          style={{ height: heightOf(totalOf(behind)) }}
+          style={{ height: totalOf(behind) * unit }}
         />
       )}
       {BANDS.map((band) => (
         <span
           key={band}
           className={`analysis-tension-band band-${band}`}
-          style={{ height: heightOf(column[band]?.sum ?? 0) }}
+          style={{ height: (column[band]?.sum ?? 0) * unit }}
         />
       ))}
     </button>
   );
-}
-
-function heightOf(amount: number): number {
-  return Math.min(ROW_HEIGHT, amount * UNIT);
-}
-
-function totalOf(column: TensionColumn): number {
-  return BANDS.reduce((sum, band) => sum + (column[band]?.sum ?? 0), 0);
 }
 
 /** The column in words: each band's amount, and a band with nothing to measure from said to be absent. */
