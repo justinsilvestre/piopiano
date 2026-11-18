@@ -189,7 +189,7 @@ export class Revision extends Map<string, Hypothesis> {
     const all = settled.ofKind(kind);
     const known = settledInOrder.get(kind) ?? [];
     const ordered =
-      known.length === all.length ? known : this.inFirstSetOrder(all);
+      known.length === all.length ? known : this.inFirstSetOrder([...all]);
     settledInOrder.set(kind, ordered);
     return ordered.filter(
       (each): each is Extract<Hypothesis, { kind: Kind }> =>
@@ -207,16 +207,18 @@ export class Revision extends Map<string, Hypothesis> {
       .filter((each) => !super.has(each.id));
   }
 
-  /** The hypotheses given, in the order they were first set. */
+  /** The hypotheses given, in the order they were first set: the list itself where it is in that order already. */
   inFirstSetOrder<Item extends Hypothesis>(
     hypotheses: readonly Item[],
   ): readonly Item[] {
     if (hypotheses.length < 2) return hypotheses;
     const { order } = this.#shared;
-    return hypotheses
-      .map((each) => [order.get(each.id) ?? 0, each] as const)
-      .sort(([one], [other]) => one - other)
-      .map(([, each]) => each);
+    const ranked = hypotheses.map(
+      (each) => [order.get(each.id) ?? 0, each] as const,
+    );
+    if (ranked.every(([rank], index) => rank >= (ranked[index - 1]?.[0] ?? 0)))
+      return hypotheses;
+    return ranked.sort(([one], [other]) => one - other).map(([, each]) => each);
   }
 
   /** The hypotheses of both lists, each already in the order they were first set, in that order. */

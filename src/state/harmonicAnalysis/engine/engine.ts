@@ -293,16 +293,10 @@ function settledAfter(
   horizon: number,
 ): ReadonlySet<string> {
   const isSettled = settledFinder(hypotheses, horizon);
-  const settling = new Set(
-    [...hypotheses.keys()].filter((id) => {
-      const hypothesis = hypotheses.get(id);
-      return (
-        hypothesis !== undefined &&
-        isSettledSpan(hypothesis, hypotheses, horizon) &&
-        isSettled(id)
-      );
-    }),
-  );
+  const settling = new Set<string>();
+  for (const [id, hypothesis] of hypotheses)
+    if (isSettledSpan(hypothesis, hypotheses, horizon) && isSettled(id))
+      settling.add(id);
   const isHeldByListed = (id: string) =>
     hypotheses
       .dependentsOf(id)
@@ -310,10 +304,12 @@ function settledAfter(
         (each) =>
           !settling.has(each) && Map.prototype.has.call(hypotheses, each),
       );
-  let kept = [...settling].filter(isHeldByListed);
-  while (kept.length > 0) {
-    for (const id of kept) settling.delete(id);
-    kept = [...settling].filter(isHeldByListed);
+  // A hypothesis kept listed holds what it rests on in turn.
+  const kept = [...settling].filter(isHeldByListed);
+  for (let id = kept.pop(); id !== undefined; id = kept.pop()) {
+    if (!settling.delete(id)) continue;
+    for (const ground of hypotheses.get(id)?.restsOn ?? [])
+      if (settling.has(ground)) kept.push(ground);
   }
   return settling;
 }
