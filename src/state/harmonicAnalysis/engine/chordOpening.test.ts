@@ -269,6 +269,28 @@ describe("openedChords", () => {
     expect(hypothesisAt(snapshotsOf(events), 1, "chord:1:C")).toBeDefined();
   });
 
+  it("opens a chord heard without its third over a pedal point outside it with no doubts about its third", () => {
+    const events: readonly TestEvent[] = [
+      {
+        at: 0,
+        notes: [
+          { name: "Bb2", length: 1 / 2, hand: "LeftHand" },
+          { name: "D4", length: 1 / 8 },
+          { name: "F4", length: 1 / 8 },
+        ],
+      },
+      {
+        at: 1 / 8,
+        notes: [
+          { name: "A4", length: 1 / 8 },
+          { name: "Eb5", length: 1 / 8 },
+          { name: "Gb5", length: 1 / 8 },
+        ],
+      },
+    ];
+    expect(chordAt(snapshotsOf(events), 1, "chord:1:A°7")?.doubts).toEqual([]);
+  });
+
   describe("from a major triad's seventh struck without its root", () => {
     /** A D major triad over a D3 struck for a beat, then the given left-hand notes on the second beat. */
     const thenOnBeatTwo = (

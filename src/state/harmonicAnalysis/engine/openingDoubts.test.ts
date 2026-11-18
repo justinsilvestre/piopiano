@@ -100,6 +100,18 @@ describe("bassDoubtsOf", () => {
     expect(bassDoubtsOf(chord("C"), notes, notes[0], false)).toEqual([]);
   });
 
+  it("does not doubt a chord heard without its third over a bass outside it, as over a pedal point", () => {
+    const [bass, ...upper] = struck("Bb2", "A4", "Eb5", "Gb5");
+    expect(
+      bassDoubtsOf(chord("A", "DiminishedSeventh"), upper, bass, false),
+    ).toEqual([]);
+  });
+
+  it("doubts a triad heard without its third from two notes over a bass outside it", () => {
+    const [bass, ...upper] = struck("Eb3", "Db4", "Ab4");
+    expect(bassDoubtsOf(chord("Db"), upper, bass, false)).toEqual([1, 1]);
+  });
+
   it("does not doubt a triad whose third is the bass", () => {
     const notes = struck("E3", "G3");
     expect(bassDoubtsOf(chord("C"), notes.slice(1), notes[0], true)).toEqual(
