@@ -23,6 +23,7 @@ import {
   likelihoodCurve,
 } from "#state/page/harmonicAnalysisDetails.ts";
 import { expectationsOnRows } from "#state/page/harmonicAnalysisExpectedOnRows.ts";
+import { changesInWords } from "#state/page/harmonicAnalysisExpertNumeral.ts";
 import { expertRowsOf } from "#state/page/harmonicAnalysisExpertRows.ts";
 import {
   expectationLookAt,
@@ -160,6 +161,8 @@ function ExpertLabelDetails({
   const bar = row?.bars.find((each) => each.start === inspected.start);
   if (row === undefined || bar === undefined) return null;
   const { first } = bar;
+  const words =
+    inspected.row === "Chords" ? changesInWords(bar.label) : undefined;
   return (
     <section className="analysis-panel analysis-details">
       <h2>
@@ -173,6 +176,9 @@ function ExpertLabelDetails({
           ? `${inspected.expert} labels this ${first.numeral} in ${first.key}, from measure ${first.measure}, beat ${first.beat}.`
           : `${inspected.expert} hears ${first.key} from measure ${first.measure}, beat ${first.beat}.`}
       </p>
+      {words !== undefined && (
+        <p className="analysis-claim">That is, {words}.</p>
+      )}
       <p className="analysis-empty">
         The expert wrote this knowing the whole passage, so it is shown from the
         start rather than as the music is heard.
