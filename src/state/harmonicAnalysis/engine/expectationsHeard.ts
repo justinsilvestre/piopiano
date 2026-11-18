@@ -37,6 +37,7 @@ export function expectationsHeard(
 ): readonly HeardExpectation[] {
   const isTakenAt = (id: string, event: number) =>
     takesAt(way, hypotheses, id, event);
+  const readingsOfNote = embellishmentsByNote(hypotheses);
   // A key's span covers every place its key is offered, so a way of hearing may take it only after its start.
   const isRaisedUnder = ({ raisedBy, from }: Expectation) =>
     hypotheses.get(raisedBy)?.kind === "Key"
@@ -55,7 +56,7 @@ export function expectationsHeard(
     .filter(
       (held) =>
         isRaisedUnder(held.expectation) ||
-        isHeardGoingAgainst(held, hypotheses, way),
+        isHeardGoingAgainst(held, hypotheses, way, readingsOfNote),
     )
     .sort((first, second) => first.expectation.from - second.expectation.from);
 }
@@ -78,6 +79,7 @@ function isHeardGoingAgainst(
   { expectation, answer }: HeardExpectation,
   hypotheses: ReadonlyMap<string, Hypothesis>,
   way: WayOfHearing,
+  readingsOfNote: (noteId: number) => readonly Hypothesis[],
 ): boolean {
   const reading = hypotheses.get(expectation.raisedBy);
   return (
@@ -85,7 +87,7 @@ function isHeardGoingAgainst(
     answer?.outcome === "GoneAgainst" &&
     reading?.status === "Closed" &&
     takesGroundsOf(way, hypotheses, reading) &&
-    !takesAnotherReadingOfItsNote(way, hypotheses, reading)
+    !takesAnotherReadingOfItsNote(way, hypotheses, reading, readingsOfNote)
   );
 }
 
@@ -93,13 +95,26 @@ function takesAnotherReadingOfItsNote(
   way: WayOfHearing,
   hypotheses: ReadonlyMap<string, Hypothesis>,
   reading: Hypothesis,
+  readingsOfNote: (noteId: number) => readonly Hypothesis[],
 ): boolean {
   if (reading.kind !== "Embellishment") return false;
-  return ofKinds(hypotheses, ["Embellishment"]).some(
-    (each) =>
-      each.kind === "Embellishment" &&
-      each.noteId === reading.noteId &&
-      each.id !== reading.id &&
-      takes(way, hypotheses, each.id),
+  return readingsOfNote(reading.noteId).some(
+    (each) => each.id !== reading.id && takes(way, hypotheses, each.id),
   );
+}
+
+/** Finds the embellishments of a note among the hypotheses, which are looked through once, when first asked. */
+function embellishmentsByNote(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+): (noteId: number) => readonly Hypothesis[] {
+  let byNote: Map<number, Hypothesis[]> | undefined;
+  return (noteId) => {
+    if (byNote === undefined) {
+      byNote = new Map();
+      for (const each of ofKinds(hypotheses, ["Embellishment"]))
+        if (each.kind === "Embellishment")
+          byNote.set(each.noteId, [...(byNote.get(each.noteId) ?? []), each]);
+    }
+    return byNote.get(noteId) ?? [];
+  };
 }
