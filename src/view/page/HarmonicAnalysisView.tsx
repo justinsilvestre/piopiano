@@ -11,7 +11,6 @@ import {
 } from "#state/page/harmonicAnalysis.ts";
 import { prepareEvent } from "#state/page/harmonicAnalysisPreparation.ts";
 import {
-  coverageLine,
   eventCount,
   progressLine,
   waitingLine,
@@ -111,19 +110,13 @@ function BackLink({ opened }: { opened: Opened | undefined }) {
   );
 }
 
-/** How far the analysis has come while it is worked out, and which measures it covers when it stops before the end of the piece. */
+/** How far the analysis has come while it is worked out. */
 function Progress({ model }: { model: Model }) {
   const progress = progressLine(model);
-  const coverage = coverageLine(model);
-  if (progress === undefined && coverage === undefined) return null;
+  if (progress === undefined) return null;
   return (
     <p className="analysis-progress" aria-live="polite">
-      {progress !== undefined && (
-        <span className="analysis-progress-working">{progress}</span>
-      )}
-      {coverage !== undefined && (
-        <span className="analysis-progress-coverage">{coverage}</span>
-      )}
+      <span className="analysis-progress-working">{progress}</span>
     </p>
   );
 }

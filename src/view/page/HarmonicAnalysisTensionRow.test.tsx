@@ -4,6 +4,7 @@ import { render } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import { init } from "#state/page/harmonicAnalysis.ts";
+import type { Stretch } from "#state/page/harmonicAnalysisStretch.ts";
 import { TensionRow } from "#view/page/HarmonicAnalysisTensionRow.tsx";
 import { positionsOf } from "#view/page/harmonicAnalysisPositions.ts";
 
@@ -13,13 +14,14 @@ const positions = positionsOf(analysis, {
   width: analysis.events.length * 30,
 });
 
-function renderedAt(eventIndex: number) {
+function renderedAt(eventIndex: number, stretch?: Stretch) {
   const store = configureStore({ reducer: (state = null) => state });
   return render(
     <Provider store={store}>
       <TensionRow
         model={{ ...init, source: "Engine", eventIndex }}
         positions={positions}
+        stretch={stretch}
       />
     </Provider>,
   ).container;
@@ -30,6 +32,14 @@ describe("Page.TensionRow", () => {
     expect(
       renderedAt(10).querySelectorAll(".analysis-tension-column"),
     ).toHaveLength(11);
+  });
+
+  it("draws only the columns of the notes in the stretch drawn", () => {
+    const onsets = analysis.events.map((event) => event.onset);
+    const stretch = { start: onsets[3] ?? 0, end: onsets[6] ?? 0 };
+    expect(
+      renderedAt(10, stretch).querySelectorAll(".analysis-tension-column"),
+    ).toHaveLength(3);
   });
 
   it("says each column's bands in words", () => {

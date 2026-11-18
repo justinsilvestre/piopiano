@@ -2,24 +2,27 @@
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import { expectationsHeard } from "#state/harmonicAnalysis/engine/expectationsHeard.ts";
 import { expectationsShown } from "#state/harmonicAnalysis/engine/toExpectationsShown.ts";
-import { tensionColumns } from "#state/harmonicAnalysis/engine/toTension.ts";
+import {
+  type TensionColumnFinder,
+  tensionColumnFinder,
+} from "#state/harmonicAnalysis/engine/toTension.ts";
 import {
   likeliestWayOfHearing,
   segmentAt,
   type WayOfHearing,
   wayOfHearingThrough,
 } from "#state/harmonicAnalysis/engine/wayOfHearing.ts";
-import type {
-  ExpectationShown,
-  TensionColumn,
-} from "#state/harmonicAnalysis/hearing.ts";
+import type { ExpectationShown } from "#state/harmonicAnalysis/hearing.ts";
 
 /**
  * What the way of hearing expects after the snapshot's event, and how the music has answered so far.
  * The way of hearing is the likeliest, or, given a hypothesis the snapshot ranks, the likeliest that takes it.
  */
 export function expectationsOf(
-  snapshot: Snapshot,
+  snapshot: Pick<
+    Snapshot,
+    "heard" | "hypotheses" | "expectations" | "rankings"
+  >,
   throughId?: string,
 ): readonly ExpectationShown[] {
   const { heard, hypotheses, expectations } = snapshot;
@@ -36,16 +39,16 @@ export function expectationsOf(
 
 /** How far each event heard so far lies from rest under the way of hearing, as it is heard after the snapshot's event. */
 export function tensionOf(
-  snapshot: Snapshot,
+  snapshot: Pick<Snapshot, "heard" | "hypotheses" | "rankings">,
   throughId?: string,
-): readonly TensionColumn[] {
+): TensionColumnFinder {
   const way = wayOf(snapshot, throughId);
-  return tensionColumns(snapshot.heard, snapshot.hypotheses, way);
+  return tensionColumnFinder(snapshot.heard, snapshot.hypotheses, way);
 }
 
 /** A hypothesis the snapshot does not rank leaves the likeliest way of hearing. */
 function wayOf(
-  snapshot: Snapshot,
+  snapshot: Pick<Snapshot, "rankings">,
   throughId: string | undefined,
 ): WayOfHearing {
   const through =

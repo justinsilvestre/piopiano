@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { hypothesesOf } from "#state/harmonicAnalysis/analysis.ts";
 import { beliefIn, beliefsAt } from "#state/harmonicAnalysis/belief.ts";
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
 import { toAnalysis } from "#state/harmonicAnalysis/engine/toAnalysis.ts";
@@ -77,21 +78,21 @@ describe("toAnalysis", () => {
   });
 
   it("names a reading of the bass as the bass, after its note", () => {
-    const labels = analysisOf("C5", "E5")
-      .hypotheses.filter((each) => each.pattern?.id === "bass")
+    const labels = hypothesesOf(analysisOf("C5", "E5"))
+      .filter((each) => each.pattern?.id === "bass")
       .map((each) => each.label);
     expect(labels).toContain("Bass: C");
   });
 
   it("gives a Roman numeral its numeral without the key as a label for a narrow bar", () => {
-    const numeral = analysisOf("C5", "E5").hypotheses.find(
+    const numeral = hypothesesOf(analysisOf("C5", "E5")).find(
       (each) => each.label === "C: I",
     );
     expect(numeral?.shortLabel).toBe("I");
   });
 
   it("names the pattern each hypothesis is an instance of", () => {
-    const hypothesis = analysisOf("C5", "E5").hypotheses.find(
+    const hypothesis = hypothesesOf(analysisOf("C5", "E5")).find(
       (each) => each.id === "chord:0:C",
     );
     expect(hypothesis?.pattern?.id).toBe("triad-Major");
@@ -100,8 +101,8 @@ describe("toAnalysis", () => {
 
 describe("toAnalysis, on the opening of Clementi's Sonatina", () => {
   it("shows a progression of harmonic functions in the row of the Roman numerals", () => {
-    const layers = engineClementiSonatina()
-      .hypotheses.filter((each) => each.pattern?.id.startsWith("tonic-"))
+    const layers = hypothesesOf(engineClementiSonatina())
+      .filter((each) => each.pattern?.id.startsWith("tonic-"))
       .map((each) => each.layer);
     expect(new Set(layers)).toEqual(new Set(["Function"]));
   });
@@ -147,7 +148,7 @@ describe("toAnalysis, where the bass stays on a note", () => {
     ),
   );
   const analysis = toAnalysis(passage, observations, analyse(observations));
-  const basses = analysis.hypotheses.filter(
+  const basses = hypothesesOf(analysis).filter(
     (each) => each.pattern?.id === "bass",
   );
   const [onC] = basses;

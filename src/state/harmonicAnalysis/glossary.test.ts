@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { layers } from "#state/harmonicAnalysis/analysis.ts";
+import { hypothesesOf, layers } from "#state/harmonicAnalysis/analysis.ts";
 import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina.ts";
 import {
   entries,
@@ -79,7 +79,7 @@ describe("the glossary", () => {
   });
 
   it("explains the terms of the Clementi analysis's cadences", () => {
-    const claims = clementiSonatina.hypotheses
+    const claims = hypothesesOf(clementiSonatina)
       .filter((hypothesis) => hypothesis.layer === "Cadence")
       .flatMap((hypothesis) => termsOf(hypothesis.claim));
     expect(new Set(claims)).toEqual(

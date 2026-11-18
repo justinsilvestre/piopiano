@@ -11,10 +11,7 @@ import { note, step } from "#state/fixtures.ts";
 import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSonatina.ts";
 import { steps as clementiSteps } from "#state/harmonicAnalysis/clementiSonatinaSteps.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
-import {
-  MOST_EVENTS_HEARD,
-  piecePassageOf,
-} from "#state/harmonicAnalysis/piecePassage.ts";
+import { piecePassageOf } from "#state/harmonicAnalysis/piecePassage.ts";
 import { bar, measuresOf } from "#state/measureFixtures.ts";
 import {
   analysisOf,
@@ -26,7 +23,10 @@ import {
   USUAL_ZOOM,
   update as updateWith,
 } from "#state/page/harmonicAnalysis.ts";
-import { rowsKeptAt } from "#state/page/harmonicAnalysisRowsKept.ts";
+import {
+  noRowsKept,
+  rowsKeptAt,
+} from "#state/page/harmonicAnalysisRowsKept.ts";
 import type { SoundOutput } from "#state/settings.ts";
 
 const output: SoundOutput = { kind: "BuiltInSynth" };
@@ -231,6 +231,54 @@ describe("harmonicAnalysis update when the other analysis is chosen", () => {
 
 const placed = (width: number) =>
   update(actions.harmonicAnalysisStepsPlaced([0, 10], width), init)[0];
+
+describe("harmonicAnalysis update of the part of the score drawn", () => {
+  const drawn = update(
+    actions.harmonicAnalysisStretchDrawn(100, 900),
+    placed(1400),
+  )[0];
+
+  it("keeps what the score drew", () => {
+    expect(drawn.drawn).toEqual({ left: 100, right: 900 });
+  });
+
+  it("forgets it when the score places its steps again", () => {
+    const [model] = update(
+      actions.harmonicAnalysisStepsPlaced([0, 10], 1400),
+      drawn,
+    );
+    expect(model.drawn).toBeUndefined();
+  });
+
+  it("forgets it when the zoom changes", () => {
+    const [model] = update(
+      actions.harmonicAnalysisWholePassageSet(true, 700),
+      drawn,
+    );
+    expect(model.drawn).toBeUndefined();
+  });
+});
+
+describe("harmonicAnalysis update of the rows kept, with part of the score drawn", () => {
+  const lefts = analysis.events.map((_, index) => index * 10);
+  const busy = {
+    ...update(
+      actions.harmonicAnalysisStretchDrawn(0, 100),
+      update(actions.harmonicAnalysisStepsPlaced(lefts, 1000), init)[0],
+    )[0],
+    rowsKept: { lanes: new Map([["Key", 9] as const]), expected: 9 },
+  };
+
+  it("keeps the rows when the cursor moves within the part drawn", () => {
+    const [model] = update(actions.harmonicAnalysisEventChosen(5), busy);
+    expect(model.rowsKept.expected).toBe(9);
+  });
+
+  it("starts the rows afresh when the cursor moves outside the part drawn", () => {
+    const [model] = update(actions.harmonicAnalysisEventChosen(40), busy);
+    expect(model.rowsKept).toEqual(noRowsKept);
+  });
+});
 
 describe("harmonicAnalysis update of the whole passage", () => {
   it("fits a passage wider than its box", () => {
@@ -559,9 +607,7 @@ describe("harmonicAnalysis update of a piece from the library", () => {
       actions.harmonicAnalysisPieceScoreRead("sonatina", score),
       opened(),
     );
-    expect(effects).toEqual([
-      analysePassage(piecePassageOf(piece, score, MOST_EVENTS_HEARD).passage),
-    ]);
+    expect(effects).toEqual([analysePassage(piecePassageOf(piece, score))]);
   });
 
   it("shows the analysis worked out so far", () => {

@@ -2,7 +2,7 @@
  * What the closer look shows besides a reading's own story: how far a chosen note lies from rest, one thing expected,
  * and, for the chosen reading, what it holds at rest and what it leaves open. All of it follows the way of hearing the page follows.
  */
-import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
+import { type Analysis, snapshotAt } from "#state/harmonicAnalysis/analysis.ts";
 import { restOf } from "#state/harmonicAnalysis/engine/toRest.ts";
 import type {
   ExpectationShown,
@@ -31,13 +31,13 @@ export function tensionLookAt(
   noteEvent: number,
 ): TensionLook | undefined {
   const row = tensionRow(analysis, eventIndex, chosenId);
-  const column = row.columns[noteEvent];
+  const column = row.columnAt(noteEvent);
   const onset = analysis.events[noteEvent]?.onset ?? 0;
   return (
     column && {
       place: Position.label(analysis, onset),
       column,
-      behind: row.behind?.[noteEvent],
+      behind: row.behindAt?.(noteEvent),
     }
   );
 }
@@ -72,14 +72,14 @@ export function readingHeldAt(
   eventIndex: number,
   chosenId: string,
 ): ReadingHeld | undefined {
-  const snapshot = analysis.snapshots?.[eventIndex];
+  const snapshot = snapshotAt(analysis, eventIndex);
   if (snapshot === undefined) return undefined;
   const rootId = rootFollowed(analysis, eventIndex, chosenId);
   const isOwn = (item: TensionItem) => item.readingId === chosenId;
-  const columns = tensionRow(analysis, eventIndex, chosenId).columns;
-  const latest = [...columns]
-    .reverse()
-    .find((column) => itemsOf(column).some(isOwn));
+  const { columnAt } = tensionRow(analysis, eventIndex, chosenId);
+  const latest = latestColumn(eventIndex, columnAt, (column) =>
+    itemsOf(column).some(isOwn),
+  );
   return {
     rest: restOf(snapshot.hypotheses.get(chosenId)),
     distance: latest === undefined ? [] : itemsOf(latest).filter(isOwn),
@@ -89,6 +89,19 @@ export function readingHeldAt(
         each.reasons.some((reason) => reason.readingId === chosenId),
     ),
   };
+}
+
+/** The column of the latest event up to the given one that passes the test, looking back from that event. */
+function latestColumn(
+  eventIndex: number,
+  columnAt: (event: number) => TensionColumn | undefined,
+  passes: (column: TensionColumn) => boolean,
+): TensionColumn | undefined {
+  for (let event = eventIndex; event >= 0; event--) {
+    const column = columnAt(event);
+    if (column !== undefined && passes(column)) return column;
+  }
+  return undefined;
 }
 
 function itemsOf(column: TensionColumn): readonly TensionItem[] {

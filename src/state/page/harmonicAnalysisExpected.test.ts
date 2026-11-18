@@ -130,3 +130,16 @@ describe("expectedRow on Clementi's Sonatina", () => {
     ).toEqual([]);
   });
 });
+
+describe("expectedRow on Clementi's Sonatina, over a stretch of it", () => {
+  const stretch = { start: onsetOf(30) ?? 0, end: onsetOf(40) ?? 0 };
+  const inStretch = expectedRow(analysis, 40, undefined, 1, stretch);
+
+  it("leaves out the bars that end before the stretch", () => {
+    expect(inStretch.bars.some((bar) => bar.end <= stretch.start)).toBe(false);
+  });
+
+  it("places the bars it keeps from the top row", () => {
+    expect(Math.min(...inStretch.bars.map((bar) => bar.row))).toBe(0);
+  });
+});

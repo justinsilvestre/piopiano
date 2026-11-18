@@ -5,6 +5,7 @@
 import type { Analysis, Layer } from "#state/harmonicAnalysis/analysis.ts";
 import { usualRowsNeededAt } from "#state/page/harmonicAnalysisExpected.ts";
 import { rowsNeededAt } from "#state/page/harmonicAnalysisLanePlacement.ts";
+import type { Stretch } from "#state/page/harmonicAnalysisStretch.ts";
 
 /** The rows kept in each lane of readings, and in the row of what notes lead the ear to expect. */
 export type RowsKept = Readonly<{
@@ -14,19 +15,31 @@ export type RowsKept = Readonly<{
 
 export const noRowsKept: RowsKept = { lanes: new Map(), expected: 1 };
 
-/** The rows kept once the cursor stands on the event, given those kept before, while the given reading is chosen, or none is. */
+/**
+ * The rows kept once the cursor stands on the event, given those kept before, while the given reading is chosen, or none is.
+ * Where a stretch is given, only the bars over it are counted, so the rows kept are those needed by what has been in view.
+ */
 export function rowsKeptAt(
   analysis: Analysis,
   eventIndex: number,
   chosenId: string | undefined,
   kept: RowsKept,
+  stretch?: Stretch,
 ): RowsKept {
   if (eventIndex < 0 || eventIndex >= analysis.events.length) return kept;
   const lanes = new Map(kept.lanes);
-  for (const [layer, rows] of rowsNeededAt(analysis, eventIndex, chosenId))
+  for (const [layer, rows] of rowsNeededAt(
+    analysis,
+    eventIndex,
+    chosenId,
+    stretch,
+  ))
     lanes.set(layer, Math.max(lanes.get(layer) ?? 1, rows));
   return {
     lanes,
-    expected: Math.max(kept.expected, usualRowsNeededAt(analysis, eventIndex)),
+    expected: Math.max(
+      kept.expected,
+      usualRowsNeededAt(analysis, eventIndex, stretch),
+    ),
   };
 }

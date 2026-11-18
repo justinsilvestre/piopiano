@@ -47,7 +47,8 @@ type Ghost = {
  * and `single-line`, which, when present as the score loads, lays the whole score out on one line of music, as wide as it needs.
  * Events: `score-loaded`, `score-error`, `measure-selected` with the measure's number and box in pixels,
  * `cursor-placed` with the cursor's position in pixels, and, on a single line, `steps-placed` after every rendering,
- * with the horizontal position of each step and the score's width in pixels.
+ * with the horizontal position of each step and the score's width in pixels, and `stretch-drawn` whenever the part of the line drawn changes,
+ * with its `left` and `right` in pixels, measured as the steps are.
  *
  * While playing or practicing, the page is scrolled so that the line after the cursor's is in view.
  * When the range changes, the page is scrolled so that the cursor's line is in view.
@@ -283,7 +284,7 @@ export class ScoreSheet extends HTMLElement {
 
   /**
    * Draws the music of a single line in its visible part and as far again on either side, and removes the rest.
-   * The note heads drawn anew are then marked and given their ghosts.
+   * The note heads drawn anew are then marked and given their ghosts, and the part drawn is reported.
    */
   private drawVisibleMusic() {
     const osmd = this.osmd;
@@ -303,6 +304,9 @@ export class ScoreSheet extends HTMLElement {
     this.headsByIndex.clear();
     this.paintMarks();
     this.drawGhosts();
+    const extent = osmd.drawnExtent();
+    if (extent)
+      this.dispatchEvent(new CustomEvent("stretch-drawn", { detail: extent }));
   }
 
   private scheduleRerender() {

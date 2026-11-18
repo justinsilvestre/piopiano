@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { likelihoodsAt, snapshotAt } from "#state/harmonicAnalysis/analysis.ts";
 import { steps } from "#state/harmonicAnalysis/clementiSonatinaSteps.ts";
+import { analysisDeltasOf } from "#state/harmonicAnalysis/engine/analysisDeltas.ts";
 import {
-  analysisInSteps,
   analysisOfPrepared,
   type PreparedPassage,
+  passageRecordOf,
+  recordedAnalysisOf,
 } from "#state/harmonicAnalysis/preparedPassage.ts";
 
 /** The first two measures of Clementi's Sonatina, drawn on a score that is taken to start one step earlier, with one expert's two labels. */
@@ -50,39 +53,25 @@ describe("analysisOfPrepared", () => {
   });
 });
 
-describe("analysisInSteps", () => {
-  const progress = [...analysisInSteps(prepared)];
-  const shown = progress.flatMap((each) =>
-    each.soFar === undefined ? [] : [each.soFar],
-  );
+describe("recordedAnalysisOf", () => {
+  const record = passageRecordOf(prepared);
+  const deltas = [...analysisDeltasOf(record.observations)];
+  for (const delta of deltas.slice(0, 5)) record.append(delta);
+  const soFar = recordedAnalysisOf(prepared, record);
+  for (const delta of deltas.slice(5)) record.append(delta);
 
-  it("tells after each event how many events have been heard", () => {
-    expect(new Set(progress.map((each) => each.heard)).size).toBe(
-      prepared.steps.length,
-    );
+  it("holds the events recorded when it was read", () => {
+    expect(soFar.events).toHaveLength(5);
   });
 
-  it("shows the analysis so far at the end of the first measure", () => {
-    expect(shown[0]?.events).toHaveLength(
-      prepared.steps.filter((step) => step.measureNumber === 1).length,
-    );
-  });
-
-  it("shows the analysis so far only at the end of a measure", () => {
-    expect(
-      shown.every((analysis) => {
-        const next = prepared.steps[analysis.events.length];
-        const last = prepared.steps[analysis.events.length - 1];
-        return next?.measureIndex !== last?.measureIndex;
-      }),
-    ).toBe(true);
-  });
-
-  it("shows the same readings so far as the whole analysis holds at that event", () => {
+  it("holds the same likelihoods so far as the whole analysis at that event", () => {
     const whole = analysisOfPrepared(prepared);
-    const first = shown[0];
-    expect(first?.events.at(-1)?.likelihoods).toEqual(
-      whole.events[(first?.events.length ?? 0) - 1]?.likelihoods,
-    );
+    expect([...(likelihoodsAt(soFar, 4) ?? [])]).toEqual([
+      ...(likelihoodsAt(whole, 4) ?? []),
+    ]);
+  });
+
+  it("does not see what the record gained after it was read", () => {
+    expect(snapshotAt(soFar, 5)).toBeUndefined();
   });
 });

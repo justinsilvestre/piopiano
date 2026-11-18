@@ -26,25 +26,12 @@ export function* rivalIndexInSteps(
 ): Steps<ReadonlyMap<string, readonly string[]>> {
   const index = new Map([...shownIds].map((id) => [id, new Set<string>()]));
   for (const hypotheses of hypothesesByEvent) {
-    const restsOn = groundsFinder(hypotheses);
-    const sorted = sortedOf(hypotheses);
-    const phrases = [...hypotheses.values()].filter(
-      (each) => isBarePhrase(each) && isLive(each),
-    );
+    const among = rivalryAmong(hypotheses, sortedOf(hypotheses));
     for (const hypothesis of hypotheses.values()) {
       const rivals = index.get(hypothesis.id);
       if (rivals === undefined || !isLive(hypothesis)) continue;
-      const found = [
-        ...rivalsOf(sorted, hypothesis),
-        ...phrasesAgainst(phrases, hypothesis),
-      ];
-      for (const rival of found)
-        if (
-          shownIds.has(rival) &&
-          !restsOn(hypothesis.id).has(rival) &&
-          !restsOn(rival).has(hypothesis.id)
-        )
-          rivals.add(rival);
+      for (const rival of rivalIdsOf(among, hypothesis))
+        if (shownIds.has(rival)) rivals.add(rival);
     }
     yield;
   }
@@ -55,10 +42,55 @@ export function* rivalIndexInSteps(
  * The hypotheses after one event, sorted for finding rivals: the live ones by layer and every embellishing tone by its note,
  * each list in the order of the hypotheses themselves.
  */
-type Sorted = Readonly<{
+export type Sorted = Readonly<{
   liveByLayer: ReadonlyMap<string, readonly Hypothesis[]>;
-  embellishmentsByNote: ReadonlyMap<number, readonly Hypothesis[]>;
+  embellishmentsOf: (noteId: number) => readonly Hypothesis[];
 }>;
+
+/** What the rivals of a hypothesis after one event are found among. */
+export type Rivalry = Readonly<{
+  sorted: Sorted;
+  /** The live phrases that only group the music, as cadences are weighed against. */
+  phrases: readonly Hypothesis[];
+  groundsOf: (id: string) => ReadonlySet<string>;
+}>;
+
+/** What the rivals are found among, given the hypotheses after the event and those hypotheses sorted. */
+export function rivalryAmong(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  sorted: Sorted,
+): Rivalry {
+  const phrases = (sorted.liveByLayer.get("Phrase") ?? []).filter(isBarePhrase);
+  return { sorted, phrases, groundsOf: groundsFinder(hypotheses) };
+}
+
+/** The ids of the hypotheses that compete with the live one given after the event, leaving out those it rests on or that rest on it. */
+export function rivalIdsOf(
+  rivalry: Rivalry,
+  hypothesis: Hypothesis,
+): readonly string[] {
+  return [
+    ...rivalsOf(rivalry.sorted, hypothesis),
+    ...phrasesAgainst(rivalry.phrases, hypothesis),
+  ].filter((rival) => !isEitherGround(rivalry, hypothesis.id, rival));
+}
+
+/** Whether `rivalIdsOf` finds the other hypothesis among the rivals of the live one given, without finding all of them. */
+export function isRivalOf(
+  rivalry: Rivalry,
+  hypothesis: Hypothesis,
+  other: Hypothesis,
+): boolean {
+  const isFound =
+    competes(hypothesis, other) ||
+    phrasesAgainst(rivalry.phrases, hypothesis).includes(other.id);
+  return isFound && !isEitherGround(rivalry, hypothesis.id, other.id);
+}
+
+function isEitherGround(rivalry: Rivalry, id: string, other: string) {
+  const { groundsOf } = rivalry;
+  return groundsOf(id).has(other) || groundsOf(other).has(id);
+}
 
 function sortedOf(hypotheses: ReadonlyMap<string, Hypothesis>): Sorted {
   const liveByLayer = new Map<string, Hypothesis[]>();
@@ -68,22 +100,18 @@ function sortedOf(hypotheses: ReadonlyMap<string, Hypothesis>): Sorted {
     if (each.kind === "Embellishment")
       listIn(embellishmentsByNote, each.noteId).push(each);
   }
-  return { liveByLayer, embellishmentsByNote };
+  return {
+    liveByLayer,
+    embellishmentsOf: (noteId) => embellishmentsByNote.get(noteId) ?? [],
+  };
 }
 
-function listIn<K>(lists: Map<K, Hypothesis[]>, key: K): Hypothesis[] {
+export function listIn<K>(lists: Map<K, Hypothesis[]>, key: K): Hypothesis[] {
   const found = lists.get(key);
   if (found !== undefined) return found;
   const created: Hypothesis[] = [];
   lists.set(key, created);
   return created;
-}
-
-/** The live hypotheses of the same layer over the same music. */
-function competitorsOf(sorted: Sorted, hypothesis: Hypothesis): Hypothesis[] {
-  return (sorted.liveByLayer.get(hypothesis.layer) ?? []).filter(
-    (other) => other.id !== hypothesis.id && overlaps(other, hypothesis),
-  );
 }
 
 /** For a hypothesis by id, the ids of all it rests on, directly or through others, each worked out once. */
@@ -137,19 +165,28 @@ function overlap(first: Hypothesis, second: Hypothesis): boolean {
  * and for an embellishing tone, the other roles of its note, including those its next note ruled out.
  */
 function rivalsOf(sorted: Sorted, hypothesis: Hypothesis): readonly string[] {
-  if (isCombined(hypothesis))
-    return isBarePhrase(hypothesis)
-      ? competitorsOf(sorted, hypothesis)
-          .filter(isBarePhrase)
-          .map((other) => other.id)
-      : [];
-  if (hypothesis.kind !== "Embellishment")
-    return competitorsOf(sorted, hypothesis)
-      .filter((other) => !isCombined(other))
-      .map((other) => other.id);
-  return (sorted.embellishmentsByNote.get(hypothesis.noteId) ?? [])
-    .filter((other) => other.id !== hypothesis.id)
+  const candidates =
+    hypothesis.kind === "Embellishment"
+      ? sorted.embellishmentsOf(hypothesis.noteId)
+      : (sorted.liveByLayer.get(hypothesis.layer) ?? []);
+  return candidates
+    .filter((other) => competes(hypothesis, other))
     .map((other) => other.id);
+}
+
+/** Whether the other hypothesis is among those that compete with this one, as `rivalsOf` finds them. */
+function competes(hypothesis: Hypothesis, other: Hypothesis): boolean {
+  if (other.id === hypothesis.id) return false;
+  if (hypothesis.kind === "Embellishment")
+    return other.kind === "Embellishment" && other.noteId === hypothesis.noteId;
+  const isOverSameMusic =
+    isLive(other) &&
+    other.layer === hypothesis.layer &&
+    overlaps(other, hypothesis);
+  if (!isOverSameMusic) return false;
+  if (isCombined(hypothesis))
+    return isBarePhrase(hypothesis) && isBarePhrase(other);
+  return !isCombined(other);
 }
 
 /**
@@ -160,7 +197,7 @@ function isCombined(hypothesis: Hypothesis): boolean {
   return ["Succession", "Figure", "Phrase", "Line"].includes(hypothesis.kind);
 }
 
-function isBarePhrase(hypothesis: Hypothesis): boolean {
+export function isBarePhrase(hypothesis: Hypothesis): boolean {
   return (
     hypothesis.kind === "Phrase" &&
     ["phrase", "phrase-begun"].includes(hypothesis.pattern.id)

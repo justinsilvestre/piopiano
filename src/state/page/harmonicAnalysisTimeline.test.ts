@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
+import {
+  type Hypothesis,
+  rankingsAt,
+} from "#state/harmonicAnalysis/analysis.ts";
 import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSonatina.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import { allRowsOf } from "#state/page/harmonicAnalysisRowsForTest.ts";
@@ -153,8 +156,7 @@ describe("lanes", () => {
 describe("lanes, for an analysis that ranks its hypotheses", () => {
   const ranked = engineClementiSonatina();
   const last = ranked.events.length - 1;
-  const firstOnBestPath =
-    ranked.events[last]?.rankings?.Harmony?.best[0]?.id ?? "";
+  const firstOnBestPath = rankingsAt(ranked, last)?.Harmony?.best[0]?.id ?? "";
   const rankedBar = (id: string) =>
     lanes(ranked, last, undefined, allRowsOf(ranked, undefined).lanes)
       .flatMap((lane) => lane.bars)
@@ -184,6 +186,7 @@ describe("lanes, for an analysis that ranks its hypotheses", () => {
     expect([leadsAt1("key:0:C"), leadsAt1("key:0:Am")]).toContain(false);
   });
 
+  // This works out the lanes at every event of the passage twice, which takes a few seconds under the load of the whole run.
   it("gives the Roman numerals lane only the rows its bars ever need", () => {
     const numeralsAt = (eventIndex: number) =>
       lanes(
@@ -201,7 +204,7 @@ describe("lanes, for an analysis that ranks its hypotheses", () => {
       ),
     );
     expect(numeralsAt(0)?.rowCount).toBe(needed);
-  });
+  }, 20_000);
 });
 
 describe("groupLabelFor", () => {

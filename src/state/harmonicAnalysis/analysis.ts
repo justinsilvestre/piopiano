@@ -3,6 +3,10 @@
  * and how each event revises the hypotheses about everything heard so far.
  * What was believed after any event is worked out from the revisions up to it, in `belief.ts`.
  */
+import type {
+  AnalysisRecord,
+  EventSnapshot,
+} from "#state/harmonicAnalysis/analysisRecord.ts";
 import type { Detour } from "#state/harmonicAnalysis/detour.ts";
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
@@ -26,11 +30,17 @@ export type Analysis = Readonly<{
   keySignatureFifths?: number;
   /** The events in the order they are heard. Event `n` is step `n` of the score. */
   events: readonly MusicalEvent[];
-  hypotheses: readonly Hypothesis[];
+  /**
+   * The record the analysis is read from, where the work on the passage reports it event by event (see `analysisRecord.ts`).
+   * The analysis reads only what was set by its last event. Read the hypotheses, rankings, likelihoods and snapshots through the functions below.
+   */
+  record?: AnalysisRecord;
+  /** The hypotheses, where the analysis is written out rather than read from a record. Read them through `hypothesesOf`. */
+  hypotheses?: readonly Hypothesis[];
   /** The notes of the passage in the order they begin, where the analysis was worked out from them. */
   notes?: readonly AnalysisNote[];
   /**
-   * What the engine held after each event, where the analysis was worked out by it.
+   * What the engine held after each event, where the analysis was worked out by it and is not read from a record. Read them through `snapshotAt`.
    * The screen reads what a way of hearing expects, and how far each event lies from rest, from the snapshot at the cursor (see `toHearing.ts`).
    */
   snapshots?: readonly Snapshot[];
@@ -261,34 +271,102 @@ export type Finding = Readonly<{
   via?: string;
 }>;
 
+/** The hypotheses shown, in the order they were proposed, each as described after the analysis's last event. */
+export function hypothesesOf(analysis: Analysis): readonly Hypothesis[] {
+  const { record } = analysis;
+  if (record === undefined) return analysis.hypotheses ?? [];
+  const known = hypothesisLists.get(analysis);
+  if (known !== undefined) return known;
+  const found = [...record.idsShownBy(lastEventOf(analysis))].flatMap(
+    (id) => hypothesisOf(analysis, id) ?? [],
+  );
+  hypothesisLists.set(analysis, found);
+  return found;
+}
+
+const hypothesisLists = new WeakMap<Analysis, readonly Hypothesis[]>();
+
+/** The hypothesis as described after the analysis's last event, with what it rests on then. */
 export function hypothesisOf(
   analysis: Analysis,
   id: string,
 ): Hypothesis | undefined {
-  return hypothesisIndexOf(analysis).get(id);
+  const index = hypothesisIndexOf(analysis);
+  if (index.has(id) || analysis.record === undefined) return index.get(id);
+  const found = recordedHypothesisOf(
+    analysis.record,
+    lastEventOf(analysis),
+    id,
+  );
+  if (found !== undefined) index.set(id, found);
+  return found;
 }
 
-const hypothesisIndexes = new WeakMap<
-  Analysis,
-  ReadonlyMap<string, Hypothesis>
->();
+/** The analysis's hypotheses by id: all of them for a written analysis, and those asked for so far for one read from a record. */
+const hypothesisIndexes = new WeakMap<Analysis, Map<string, Hypothesis>>();
 
-/** The analysis's hypotheses by id, worked out once for the analysis. */
-function hypothesisIndexOf(
-  analysis: Analysis,
-): ReadonlyMap<string, Hypothesis> {
+function hypothesisIndexOf(analysis: Analysis): Map<string, Hypothesis> {
   const known = hypothesisIndexes.get(analysis);
   if (known !== undefined) return known;
   const found = new Map(
-    analysis.hypotheses.map((hypothesis) => [hypothesis.id, hypothesis]),
+    (analysis.hypotheses ?? []).map((hypothesis) => [
+      hypothesis.id,
+      hypothesis,
+    ]),
   );
   hypothesisIndexes.set(analysis, found);
   return found;
 }
 
-/** The ids of the hypotheses that cannot hold together with the given one. */
+/**
+ * The hypothesis as described after the given event, where the analysis is read from a record, with what it rests on then.
+ * A written analysis describes each hypothesis once, as `hypothesisOf` gives it.
+ */
+export function hypothesisAt(
+  analysis: Analysis,
+  eventIndex: number,
+  id: string,
+): Hypothesis | undefined {
+  const { record } = analysis;
+  if (record === undefined) return hypothesisOf(analysis, id);
+  return recordedHypothesisOf(
+    record,
+    Math.min(eventIndex, lastEventOf(analysis)),
+    id,
+  );
+}
+
+function recordedHypothesisOf(
+  record: AnalysisRecord,
+  eventIndex: number,
+  id: string,
+): Hypothesis | undefined {
+  const described = record.describedAt(id, eventIndex);
+  const dependsOn = record.groundIdsAt(id, eventIndex);
+  return described && dependsOn.length > 0
+    ? { ...described, dependsOn }
+    : described;
+}
+
+/** The ids of the hypotheses that cannot hold together with the given one, as found by the analysis's last event. */
 export function rivalIdsOf(analysis: Analysis, id: string): readonly string[] {
+  const { record } = analysis;
+  if (record !== undefined) return record.rivalIdsBy(id, lastEventOf(analysis));
   return rivalIndexOf(analysis).get(id) ?? [];
+}
+
+/**
+ * The ids of the hypotheses found competing with the given one by the given event, where the analysis says when each was found,
+ * and otherwise all of them, as `rivalIdsOf` gives them.
+ */
+export function rivalIdsBy(
+  analysis: Analysis,
+  id: string,
+  eventIndex: number,
+): readonly string[] {
+  const { record } = analysis;
+  if (record === undefined) return rivalIdsOf(analysis, id);
+  return record.rivalIdsBy(id, Math.min(eventIndex, lastEventOf(analysis)));
 }
 
 const rivalIndexes = new WeakMap<
@@ -296,7 +374,7 @@ const rivalIndexes = new WeakMap<
   ReadonlyMap<string, readonly string[]>
 >();
 
-/** Every hypothesis's rivals, both those it lists and those that list it, worked out once for the analysis. */
+/** Every hypothesis's rivals in a written analysis, both those it lists and those that list it, worked out once for the analysis. */
 function rivalIndexOf(
   analysis: Analysis,
 ): ReadonlyMap<string, readonly string[]> {
@@ -305,7 +383,7 @@ function rivalIndexOf(
   const index = new Map<string, Set<string>>();
   const add = (from: string, to: string) =>
     index.set(from, (index.get(from) ?? new Set()).add(to));
-  for (const hypothesis of analysis.hypotheses)
+  for (const hypothesis of analysis.hypotheses ?? [])
     for (const rival of hypothesis.rivals ?? []) {
       add(hypothesis.id, rival);
       add(rival, hypothesis.id);
@@ -315,12 +393,18 @@ function rivalIndexOf(
   return found;
 }
 
-/** The ids of the hypotheses that the given one takes for granted after the given event. */
+/**
+ * The ids of the hypotheses that the given one takes for granted after the given event, or after the analysis's last event if it ends sooner.
+ * In an analysis read from a record, a hypothesis takes nothing for granted before it is proposed.
+ */
 export function groundIdsAt(
   analysis: Analysis,
   eventIndex: number,
   id: string,
 ): readonly string[] {
+  const { record } = analysis;
+  if (record !== undefined)
+    return record.groundIdsAt(id, Math.min(eventIndex, lastEventOf(analysis)));
   return (
     analysis.events[eventIndex]?.dependsOn?.get(id) ??
     hypothesisOf(analysis, id)?.dependsOn ??
@@ -328,13 +412,67 @@ export function groundIdsAt(
   );
 }
 
-/** The ids of the hypotheses that take the given one for granted after the given event. */
+/**
+ * The ids of the hypotheses that take the given one for granted after the given event, in the order they were proposed.
+ * In an analysis read from a record, these are only hypotheses proposed by then.
+ */
 export function dependentIdsAt(
   analysis: Analysis,
   eventIndex: number,
   id: string,
 ): readonly string[] {
-  return analysis.hypotheses
+  const { record } = analysis;
+  if (record !== undefined)
+    return record.dependentIdsAt(
+      id,
+      Math.min(eventIndex, lastEventOf(analysis)),
+    );
+  return hypothesesOf(analysis)
     .map((hypothesis) => hypothesis.id)
     .filter((each) => groundIdsAt(analysis, eventIndex, each).includes(id));
+}
+
+/** How the hypotheses of each ranked layer rank after the event, among the hypotheses shown by then, where the analysis ranks them. */
+export function rankingsAt(
+  analysis: Analysis,
+  eventIndex: number,
+): Readonly<Partial<Record<Layer, Ranking>>> | undefined {
+  const { record } = analysis;
+  if (record === undefined) return analysis.events[eventIndex]?.rankings;
+  return isHeard(analysis, eventIndex)
+    ? record.rankingsAt(eventIndex)
+    : undefined;
+}
+
+/** How likely each live hypothesis is next to its rivals after the event, by id, where the analysis works it out. */
+export function likelihoodsAt(
+  analysis: Analysis,
+  eventIndex: number,
+): ReadonlyMap<string, number> | undefined {
+  return analysis.events[eventIndex]?.likelihoods;
+}
+
+/** What the engine held after the event, where the analysis was worked out by it. */
+export function snapshotAt(
+  analysis: Analysis,
+  eventIndex: number,
+): EventSnapshot | undefined {
+  const { record } = analysis;
+  if (record === undefined) return analysis.snapshots?.[eventIndex];
+  return isHeard(analysis, eventIndex)
+    ? record.snapshotAt(eventIndex)
+    : undefined;
+}
+
+/** Whether the analysis was worked out by the engine, and so holds what it held after each event. */
+export function hasSnapshots(analysis: Analysis): boolean {
+  return analysis.record !== undefined || analysis.snapshots !== undefined;
+}
+
+function lastEventOf(analysis: Analysis): number {
+  return analysis.events.length - 1;
+}
+
+function isHeard(analysis: Analysis, eventIndex: number): boolean {
+  return eventIndex >= 0 && eventIndex <= lastEventOf(analysis);
 }

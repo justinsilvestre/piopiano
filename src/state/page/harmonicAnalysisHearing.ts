@@ -2,16 +2,15 @@
  * What the way of hearing the passage that the page follows holds at the cursor: what it expects, and how far each note lies from rest.
  * It is read from what the engine held after the cursor's note alone. A hand-written analysis has no engine snapshots, and so holds nothing here.
  */
-import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
-import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
+import { keptRecently } from "#core/keptRecently.ts";
+import { type Analysis, snapshotAt } from "#state/harmonicAnalysis/analysis.ts";
+import type { EventSnapshot } from "#state/harmonicAnalysis/analysisRecord.ts";
 import {
   expectationsOf,
   tensionOf,
 } from "#state/harmonicAnalysis/engine/toHearing.ts";
-import type {
-  ExpectationShown,
-  TensionColumn,
-} from "#state/harmonicAnalysis/hearing.ts";
+import type { TensionColumnFinder } from "#state/harmonicAnalysis/engine/toTension.ts";
+import type { ExpectationShown } from "#state/harmonicAnalysis/hearing.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
 
 /**
@@ -37,15 +36,17 @@ export function expectationsAt(
   return remembered(expectationsKept, asked, expectationsOf) ?? [];
 }
 
-/** How far each event up to the given one lies from rest, as the most likely way of hearing, or the likeliest that takes the reading given, hears it then. */
+/** Finds how far each event up to the given one lies from rest, as the most likely way of hearing, or the likeliest that takes the reading given, hears it then. */
 export function tensionAt(
   analysis: Analysis,
   eventIndex: number,
   throughId?: string,
-): readonly TensionColumn[] {
+): TensionColumnFinder {
   const asked = { analysis, eventIndex, throughId };
-  return remembered(tensionKept, asked, tensionOf) ?? [];
+  return remembered(tensionKept, asked, tensionOf) ?? noColumns;
 }
+
+const noColumns: TensionColumnFinder = () => undefined;
 
 type Asked = Readonly<{
   analysis: Analysis;
@@ -53,23 +54,27 @@ type Asked = Readonly<{
   throughId: string | undefined;
 }>;
 
-type Kept<Value> = WeakMap<Analysis, Map<string, Value>>;
+/** By the record the analysis is read from, which holds the same at an event however far it has grown, or else by the analysis. */
+type Kept<Value> = WeakMap<object, Map<string, Value>>;
 
 const expectationsKept: Kept<readonly ExpectationShown[]> = new WeakMap();
-const tensionKept: Kept<readonly TensionColumn[]> = new WeakMap();
+/** How many events' values are kept, enough for the events around the cursor. */
+const VALUES_KEPT = 16;
+const tensionKept: Kept<TensionColumnFinder> = new WeakMap();
 
-/** Works out a value from the snapshot after the event once, and keeps it, since the page asks for it again at every redraw. */
+/** Works out a value from the snapshot after the event once, and keeps it while the event is among those most recently asked about, since the page asks for it again at every redraw. */
 function remembered<Value>(
   kept: Kept<Value>,
   { analysis, eventIndex, throughId }: Asked,
-  workOut: (snapshot: Snapshot, throughId?: string) => Value,
+  workOut: (snapshot: EventSnapshot, throughId?: string) => Value,
 ): Value | undefined {
-  const snapshot = analysis.snapshots?.[eventIndex];
+  const snapshot = snapshotAt(analysis, eventIndex);
   if (snapshot === undefined) return undefined;
-  const known = kept.get(analysis) ?? new Map<string, Value>();
-  kept.set(analysis, known);
+  const source = analysis.record ?? analysis;
+  const known = kept.get(source) ?? new Map<string, Value>();
+  kept.set(source, known);
   const key = `${eventIndex} ${throughId ?? ""}`;
-  const found = known.get(key) ?? workOut(snapshot, throughId);
-  known.set(key, found);
-  return found;
+  return keptRecently(known, key, VALUES_KEPT, () =>
+    workOut(snapshot, throughId),
+  );
 }

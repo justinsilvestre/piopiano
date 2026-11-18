@@ -209,8 +209,10 @@ score-sheet[single-line] .score-sheet-canvas {
   transition: left 0.3s ease;
 }
 
+/* Each lane stacks its own contents, so that its name stays above its bars and marks while the score above stays above them all. */
 .analysis-lane {
   position: relative;
+  isolation: isolate;
   min-height: 23px;
   border-top: 1px solid var(--color-hairline);
 }
@@ -218,7 +220,7 @@ score-sheet[single-line] .score-sheet-canvas {
 .analysis-lane-name {
   position: sticky;
   left: 0;
-  z-index: 1;
+  z-index: 2;
   display: inline-block;
   padding: 3px 8px;
   font-size: 0.68rem;
@@ -1166,7 +1168,7 @@ button.analysis-lane-name:hover {
 .analysis-tension-key {
   position: sticky;
   left: 0;
-  z-index: 1;
+  z-index: 2;
   display: inline-flex;
   align-items: baseline;
   background: color-mix(in srgb, var(--color-surface) 85%, transparent);
@@ -1280,6 +1282,8 @@ button.analysis-lane-name:hover {
 
 /* A bar one note long is too narrow for its label, which runs on past it as far as its row is free. */
 .analysis-expected-label {
+  position: sticky;
+  left: 92px;
   flex: none;
   max-width: calc(var(--room) - 4px);
   overflow: hidden;

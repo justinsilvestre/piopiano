@@ -22,10 +22,7 @@ import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
 import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import type { PieceScore } from "#state/harmonicAnalysis/piecePassage.ts";
-import {
-  MOST_EVENTS_HEARD,
-  piecePassageOf,
-} from "#state/harmonicAnalysis/piecePassage.ts";
+import { piecePassageOf } from "#state/harmonicAnalysis/piecePassage.ts";
 import { measureOf, timeOf } from "#state/harmonicAnalysis/position.ts";
 import type { Explanation } from "#state/page/harmonicAnalysisExplanation.ts";
 import {
@@ -43,6 +40,10 @@ import {
 } from "#state/page/harmonicAnalysisRowsKept.ts";
 import { scoreStepOf } from "#state/page/harmonicAnalysisScoreSteps.ts";
 import { notesStruckAt } from "#state/page/harmonicAnalysisSound.ts";
+import {
+  eventsIn,
+  stretchInView,
+} from "#state/page/harmonicAnalysisStretch.ts";
 import type { PassagePlace } from "#state/route.ts";
 import type { ScheduledNote } from "#state/score/schedule.ts";
 import type { SoundOutput } from "#state/settings.ts";
@@ -66,8 +67,7 @@ export type PieceShown = Readonly<{
 
 /**
  * A passage analysed on the device, from the moment it is asked for until its analysis is worked out.
- * While the analysis is worked out, the part worked out so far can be shown. `events` is the number of events the passage has,
- * and `lastMeasureOfPiece` the number of a piece's last measure, which lies beyond the passage when the piece is too long to analyse whole.
+ * While the analysis is worked out, the part worked out so far can be shown. `events` is the number of events the passage has.
  */
 export type Prepared =
   | Readonly<{ kind: "Loading"; opened: Opened }>
@@ -75,14 +75,12 @@ export type Prepared =
       kind: "Analysing";
       opened: Opened;
       events: number;
-      lastMeasureOfPiece: number | undefined;
       soFar: Analysis | undefined;
     }>
   | Readonly<{
       kind: "Ready";
       opened: Opened;
       analysis: Analysis;
-      lastMeasureOfPiece: number | undefined;
       /** How long the analysis took to work out, in seconds. */
       seconds: number;
     }>
@@ -132,6 +130,8 @@ export type Model = Readonly<{
   chosenId: string | undefined;
   /** Where the score drew its steps, once it has. */
   placement: Placement | undefined;
+  /** The part of the score drawn, in pixels from its left, once the score has said. */
+  drawn: Drawn | undefined;
   /** The zoom at which the whole passage fits its box while the user asks to see it whole, and undefined at the usual zoom. */
   passageZoom: number | undefined;
   /** The width of the box the passage is to fit, in pixels, while the user asks to see it whole. */
@@ -168,12 +168,16 @@ export type Inspected =
 /** The horizontal position of each step of the score and the score's width, in pixels. */
 export type Placement = Readonly<{ lefts: readonly number[]; width: number }>;
 
+/** A horizontal extent of the score, in pixels from its left. */
+export type Drawn = Readonly<{ left: number; right: number }>;
+
 export const init: Model = {
   source: "HandWritten",
   eventIndex: 0,
   rowsKept: noRowsKept,
   chosenId: undefined,
   placement: undefined,
+  drawn: undefined,
   passageZoom: undefined,
   passageBoxWidth: undefined,
   notesStruck: [],
@@ -334,6 +338,14 @@ export function update(
         withPassageFitted("ShrinkOnly", {
           ...model,
           placement: { lefts: action.lefts, width: action.width },
+          drawn: undefined,
+        }),
+      );
+    case ActionType.HARMONIC_ANALYSIS_STRETCH_DRAWN:
+      return updated(
+        atEvent(model.eventIndex, {
+          ...model,
+          drawn: { left: action.left, right: action.right },
         }),
       );
     case ActionType.HARMONIC_ANALYSIS_SCORE_LOADED:
@@ -397,6 +409,7 @@ function withChosen(chosenId: string | undefined, model: Model): Model {
       model.eventIndex,
       chosenId,
       noRowsKept,
+      stretchInView(model),
     ),
   };
 }
@@ -444,7 +457,7 @@ function withSource(source: Source, model: Model): Model {
 /**
  * The page with the score zoomed to fit the box the passage is to fit, or back at the usual zoom when there is none.
  * It waits until the score has reported its width. A score that has only just been drawn is shrunk if it came out wider than its box,
- * but not enlarged, so that it settles. Where the steps were placed is forgotten if the zoom changes, since the score is then drawn again.
+ * but not enlarged, so that it settles. Where the steps were placed, and what of the score was drawn, are forgotten if the zoom changes, since the score is then drawn again.
  */
 function withPassageFitted(how: "Freely" | "ShrinkOnly", model: Model): Model {
   const { passageBoxWidth: boxWidth, placement } = model;
@@ -454,14 +467,16 @@ function withPassageFitted(how: "Freely" | "ShrinkOnly", model: Model): Model {
   const highest = how === "Freely" ? USUAL_ZOOM : zoom;
   const passageZoom =
     boxWidth === undefined ? undefined : clamp(SMALLEST_ZOOM, highest, fitted);
+  const isRedrawn = (passageZoom ?? USUAL_ZOOM) !== zoom;
   return {
     ...model,
     passageZoom,
-    placement: (passageZoom ?? USUAL_ZOOM) === zoom ? placement : undefined,
+    placement: isRedrawn ? undefined : placement,
+    drawn: isRedrawn ? undefined : model.drawn,
   };
 }
 
-/** The page working out the analysis of the piece whose score was read, as the piece is written, up to the limit. */
+/** The page working out the analysis of the piece whose score was read, as the piece is written. */
 function pieceScoreRead(
   pieceId: string,
   score: PieceScore,
@@ -474,11 +489,7 @@ function pieceScoreRead(
     prepared.opened.piece.id !== pieceId
   )
     return updated(model);
-  const { passage, lastMeasureOfPiece } = piecePassageOf(
-    prepared.opened.piece,
-    score,
-    MOST_EVENTS_HEARD,
-  );
+  const passage = piecePassageOf(prepared.opened.piece, score);
   return updated(
     {
       ...model,
@@ -486,7 +497,6 @@ function pieceScoreRead(
         kind: "Analysing",
         opened: prepared.opened,
         events: passage.steps.length,
-        lastMeasureOfPiece,
         soFar: undefined,
       },
     },
@@ -501,7 +511,6 @@ function analysing(opened: Opened, events: number, model: Model): Model {
       kind: "Analysing",
       opened,
       events,
-      lastMeasureOfPiece: undefined,
       soFar: undefined,
     },
   };
@@ -528,21 +537,26 @@ function analysed(
   const { prepared } = model;
   if (prepared?.kind !== "Analysing" || nameOf(prepared.opened) !== name)
     return model;
-  const { opened, lastMeasureOfPiece } = prepared;
+  const { opened } = prepared;
   return shownMore(model, {
     ...model,
-    prepared: { kind: "Ready", opened, analysis, lastMeasureOfPiece, seconds },
+    prepared: { kind: "Ready", opened, analysis, seconds },
   });
 }
 
 /**
  * The page showing more of the analysis than before. The cursor goes where the passage opens while the analysis shown before had not reached it,
- * and otherwise stays where it was. Where the score drew its steps is forgotten when none of the analysis was shown before, since the score is then drawn.
+ * and otherwise stays where it was. Where the score drew its steps, and what of it was drawn, are forgotten when none of the analysis was shown before, since the score is then drawn.
  */
 function shownMore(before: Model, after: Model): Model {
   const shown = analysisOf(before).events;
   if (shown.length === 0)
-    return atOpening({ ...after, placement: undefined, rowsKept: noRowsKept });
+    return atOpening({
+      ...after,
+      placement: undefined,
+      drawn: undefined,
+      rowsKept: noRowsKept,
+    });
   const latest = shown.at(-1)?.onset ?? 0;
   return latest < openingTimeOf(before) - TOLERANCE
     ? atOpening(after)
@@ -580,8 +594,28 @@ function atEvent(eventIndex: number, model: Model): Model {
     showsAllChanges: false,
     inspected: isUnheard ? undefined : inspected,
     eventIndex: at,
-    rowsKept: rowsKeptAt(analysisOf(model), at, model.chosenId, model.rowsKept),
+    rowsKept: isInView(at, model)
+      ? rowsKeptAt(
+          analysisOf(model),
+          at,
+          model.chosenId,
+          model.rowsKept,
+          stretchInView(model),
+        )
+      : noRowsKept,
   };
+}
+
+/**
+ * Whether the event lies in the part of the score drawn, or the page does not know that part yet.
+ * The rows keep their height while the cursor moves within that part. When it moves elsewhere they start afresh,
+ * so that a busy place visited earlier does not push the rows of the others out of view, and they are counted again once the score says what it drew there.
+ */
+function isInView(eventIndex: number, model: Model): boolean {
+  const stretch = stretchInView(model);
+  if (stretch === undefined) return true;
+  const { from, to } = eventsIn(analysisOf(model), stretch);
+  return from <= eventIndex && eventIndex < to;
 }
 
 /** The first event of the measure, or, for a measure after all the events worked out so far, the last of them. */

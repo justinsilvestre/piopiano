@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { Analysis, Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
+import {
+  type Analysis,
+  type Hypothesis,
+  hypothesesOf,
+} from "#state/harmonicAnalysis/analysis.ts";
 import { because, emerged, heard } from "#state/harmonicAnalysis/authoring.ts";
 import type { Belief } from "#state/harmonicAnalysis/belief.ts";
 import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
@@ -45,7 +49,7 @@ function rowsOf(
     Record<string, readonly [start: number, end: number, likelihood?: number]>
   >,
 ): Readonly<Record<string, number>> {
-  const shown = analysis.hypotheses.flatMap((hypothesis) => {
+  const shown = hypothesesOf(analysis).flatMap((hypothesis) => {
     const [start, end, likelihood = 1] = spans[hypothesis.id] ?? [];
     if (start === undefined) return [];
     const belief: Belief = {

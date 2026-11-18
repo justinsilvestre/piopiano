@@ -1,9 +1,13 @@
 /** How each reading stands next to the others after an event, for the word the screen puts on it. */
-import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
-import { numberingOf } from "#state/harmonicAnalysis/analysisNumbering.ts";
-import { type Belief, beliefsAt } from "#state/harmonicAnalysis/belief.ts";
+import {
+  type Analysis,
+  likelihoodsAt,
+  rankingsAt,
+  rivalIdsBy,
+} from "#state/harmonicAnalysis/analysis.ts";
+import { type Belief, beliefIn } from "#state/harmonicAnalysis/belief.ts";
 import { likelihoodBehind } from "#state/harmonicAnalysis/engine/likelihood.ts";
-import { interpretationsAt } from "#state/harmonicAnalysis/interpretation.ts";
+import { mostLikelyInterpretationAt } from "#state/harmonicAnalysis/interpretation.ts";
 import {
   type Band,
   bandOfShare,
@@ -28,9 +32,11 @@ export function rankFinder(
   analysis: Analysis,
   eventIndex: number,
 ): (belief: Belief, place?: number) => Rank {
-  const mostLikelyIds = interpretationsAt(analysis, eventIndex)[0]?.memberIds;
-  const worksOutLikelihoods =
-    analysis.events[eventIndex]?.likelihoods !== undefined;
+  const mostLikelyIds = mostLikelyInterpretationAt(
+    analysis,
+    eventIndex,
+  )?.memberIds;
+  const worksOutLikelihoods = likelihoodsAt(analysis, eventIndex) !== undefined;
   const rivalsOf = liveRivalFinder(analysis, eventIndex);
   const placeFinder = keyPlaceFinder(analysis, eventIndex);
   return (belief, place) => {
@@ -59,7 +65,7 @@ export function keyRanksByPlace(
   eventIndex: number,
   id: string,
 ): readonly RankAtPlace[] | undefined {
-  const ranking = analysis.events[eventIndex]?.rankings?.Key;
+  const ranking = rankingsAt(analysis, eventIndex)?.Key;
   const places = ranking && placesOf(ranking, id);
   return places?.map((place) => {
     const likelihood = place.isTaken
@@ -105,16 +111,9 @@ function liveRivalFinder(
   analysis: Analysis,
   eventIndex: number,
 ): (belief: Belief) => readonly Belief[] {
-  const numbering = numberingOf(analysis);
-  const liveByNumber = new Map(
-    beliefsAt(analysis, eventIndex)
-      .filter((belief) => belief.standing === "Live")
-      .map((belief) => [numbering.numberOf.get(belief.hypothesis.id), belief]),
-  );
-  return (belief) => {
-    const number = numbering.numberOf.get(belief.hypothesis.id) ?? -1;
-    return [...(numbering.rivals[number] ?? [])].flatMap(
-      (rival) => liveByNumber.get(rival) ?? [],
-    );
-  };
+  return (belief) =>
+    rivalIdsBy(analysis, belief.hypothesis.id, eventIndex).flatMap((id) => {
+      const rival = beliefIn(analysis, id, eventIndex);
+      return rival?.standing === "Live" ? [rival] : [];
+    });
 }

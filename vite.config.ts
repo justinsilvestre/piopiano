@@ -18,6 +18,7 @@ export default defineConfig(({ mode }) => {
         : undefined,
     },
     build: { target: "es2022" },
+    worker: { format: "es" },
     test: {
       include: [
         "src/**/*.test.ts",

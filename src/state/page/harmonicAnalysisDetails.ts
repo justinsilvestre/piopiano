@@ -10,11 +10,11 @@ import {
 } from "#state/harmonicAnalysis/analysis.ts";
 import {
   type Belief,
-  beliefIn,
   beliefsAt,
   type Change,
   heardUntil,
   historyOf,
+  likelihoodIn,
   spanUntil,
 } from "#state/harmonicAnalysis/belief.ts";
 import { type Rank, rankFinder } from "#state/harmonicAnalysis/beliefRank.ts";
@@ -106,7 +106,7 @@ export function likelihoodCurve(
 ): readonly (readonly [eventIndex: number, likelihood: number])[] {
   const points: (readonly [number, number])[] = [];
   for (let index = 0; index <= eventIndex; index++) {
-    const likelihood = beliefIn(analysis, hypothesisId, index)?.likelihood;
+    const likelihood = likelihoodIn(analysis, hypothesisId, index);
     if (likelihood !== undefined && likelihood !== points.at(-1)?.[1])
       points.push([index, likelihood]);
   }

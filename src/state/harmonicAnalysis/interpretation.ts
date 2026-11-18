@@ -3,16 +3,21 @@
  * no two of them are rivals, and each has everything it depends on.
  * Interpretations are worked out from the hypotheses' links, so an analysis does not list them.
  */
+import { keptRecently } from "#core/keptRecently.ts";
 import {
   type Analysis,
   hypothesisOf,
+  rankingsAt,
 } from "#state/harmonicAnalysis/analysis.ts";
 import {
   type Numbering,
   numberingOf,
 } from "#state/harmonicAnalysis/analysisNumbering.ts";
 import { type Belief, liveBeliefsAt } from "#state/harmonicAnalysis/belief.ts";
-import { rankedInterpretationsAt } from "#state/harmonicAnalysis/rankedInterpretations.ts";
+import {
+  alternativesRankedAt,
+  mostLikelyRankedAt,
+} from "#state/harmonicAnalysis/rankedInterpretations.ts";
 
 export type Interpretation = Readonly<{
   memberIds: ReadonlySet<string>;
@@ -36,20 +41,46 @@ export function interpretationsAt(
   analysis: Analysis,
   eventIndex: number,
 ): readonly Interpretation[] {
-  const known = interpretationsByAnalysis.get(analysis) ?? new Map();
-  interpretationsByAnalysis.set(analysis, known);
-  const found =
-    known.get(eventIndex) ??
-    rankedInterpretationsAt(analysis, eventIndex) ??
-    interpretationsWorkedOut(analysis, eventIndex);
-  known.set(eventIndex, found);
-  return found;
+  return kept(allKept, analysis, eventIndex, () => {
+    const alternatives = alternativesRankedAt(analysis, eventIndex);
+    if (alternatives === undefined)
+      return interpretationsWorkedOut(analysis, eventIndex);
+    const mostLikely = mostLikelyInterpretationAt(analysis, eventIndex);
+    return mostLikely === undefined
+      ? alternatives
+      : [mostLikely, ...alternatives];
+  });
 }
 
-const interpretationsByAnalysis = new WeakMap<
-  Analysis,
-  Map<number, readonly Interpretation[]>
->();
+/** The most likely interpretation after the event, the first of `interpretationsAt`, worked out without the alternatives where the analysis ranks its hypotheses. */
+export function mostLikelyInterpretationAt(
+  analysis: Analysis,
+  eventIndex: number,
+): Interpretation | undefined {
+  return kept(mostLikelyKept, analysis, eventIndex, () =>
+    rankingsAt(analysis, eventIndex) === undefined
+      ? interpretationsAt(analysis, eventIndex)[0]
+      : mostLikelyRankedAt(analysis, eventIndex),
+  );
+}
+
+type Kept<Value> = WeakMap<Analysis, Map<number, Value>>;
+
+/** How many events' interpretations are kept, enough for the events around the cursor. */
+const INTERPRETATIONS_KEPT = 16;
+const allKept: Kept<readonly Interpretation[]> = new WeakMap();
+const mostLikelyKept: Kept<Interpretation | undefined> = new WeakMap();
+
+function kept<Value>(
+  values: Kept<Value>,
+  analysis: Analysis,
+  eventIndex: number,
+  workOut: () => Value,
+): Value {
+  const known = values.get(analysis) ?? new Map<number, Value>();
+  values.set(analysis, known);
+  return keptRecently(known, eventIndex, INTERPRETATIONS_KEPT, workOut);
+}
 
 function interpretationsWorkedOut(
   analysis: Analysis,

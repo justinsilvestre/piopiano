@@ -4,6 +4,7 @@
  */
 import {
   type Analysis,
+  hypothesesOf,
   type Layer,
   layers,
 } from "#state/harmonicAnalysis/analysis.ts";
@@ -18,6 +19,7 @@ import { barsWithGroupsAt } from "#state/page/harmonicAnalysisChordGroupsShown.t
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
 import { onsetsOf } from "#state/page/harmonicAnalysisOnsets.ts";
 import { rowsOf } from "#state/page/harmonicAnalysisRows.ts";
+import type { Stretch } from "#state/page/harmonicAnalysisStretch.ts";
 import { type Voice, voiceOf } from "#state/page/harmonicAnalysisVoices.ts";
 
 export type Placed = Readonly<{
@@ -95,7 +97,7 @@ function voiceRowsOf(
   beliefs: readonly Belief[],
   spans: readonly DefiniteSpan[],
 ): readonly number[] {
-  const hasInnerVoice = analysis.hypotheses.some(
+  const hasInnerVoice = hypothesesOf(analysis).some(
     (hypothesis) => voiceOf(hypothesis) === "Inner",
   );
   const homeRows = [0, 1, hasInnerVoice ? 2 : 1];
@@ -122,19 +124,21 @@ function voiceRowsOf(
 }
 
 /**
- * How many rows each lane needs at the event while the given hypothesis is chosen, or none is.
+ * How many rows each lane needs at the event while the given hypothesis is chosen, or none is, for the bars over the stretch where one is given.
  * The Roman numerals and chords lanes are counted for the interpretation they follow, since they show only what goes with it.
  */
 export function rowsNeededAt(
   analysis: Analysis,
   eventIndex: number,
   chosenId: string | undefined,
+  stretch?: Stretch,
 ): ReadonlyMap<Layer, number> {
   const { shown } = barsWithGroupsAt(
     analysis,
     eventIndex,
     interpretationFollowed(analysis, eventIndex, chosenId)?.memberIds,
     undefined,
+    stretch,
   );
   return new Map(
     layers.map((layer) => {

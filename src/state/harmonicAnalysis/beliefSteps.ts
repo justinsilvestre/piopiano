@@ -8,13 +8,22 @@ import { clamp } from "#core/basics.ts";
 import {
   type Analysis,
   type Hypothesis,
+  hypothesisAt,
   hypothesisOf,
-  type MusicalEvent,
+  likelihoodsAt,
   type Revision,
+  rankingsAt,
   type Span,
   type Standing,
 } from "#state/harmonicAnalysis/analysis.ts";
 import type { Belief, Change } from "#state/harmonicAnalysis/belief.ts";
+import {
+  emptyPlaces,
+  idsPlacedWithin,
+  type Places,
+  placed,
+  placedUpTo,
+} from "#state/harmonicAnalysis/beliefPlaces.ts";
 
 /** What the analysis holds after one event. */
 export type Step = Readonly<{
@@ -34,7 +43,10 @@ type Held = Readonly<{
 /** What a hypothesis held after each event that revised it, oldest first. */
 type History = { eventIndex: number; held: Held }[];
 
-/** What has been worked out of one analysis so far, up to and including `builtUpTo`. */
+/**
+ * What has been worked out of one analysis so far, up to and including `builtUpTo`.
+ * It holds nothing that depends on how far the analysis goes, so one index serves every analysis read from the same record.
+ */
 type Index = {
   builtUpTo: number;
   latest: Map<string, Held>;
@@ -44,9 +56,11 @@ type Index = {
   emergedAt: number[];
   changes: (readonly Change[])[];
   changesOf: Map<string, Change[]>;
-  /** The steps put together most recently, latest last. */
-  recent: (readonly [number, Step])[];
+  places: Places;
 };
+
+/** The steps put together most recently, latest last. Each analysis keeps its own, as its steps describe each hypothesis as it stands after its last event. */
+type Recent = (readonly [number, Step])[];
 
 /** In an analysis that leaves standing to the weights of the evidence, a hypothesis whose weights add up to less than this is set aside. */
 const SET_ASIDE_BELOW = 0.15;
@@ -56,18 +70,25 @@ const STEPS_KEPT = 4;
 
 const NOTHING_HELD: Step = { beliefs: [], beliefOf: new Map() };
 
-const indexes = new WeakMap<Analysis, Index>();
+/** By the record the analysis is read from, or else by the analysis. */
+const indexes = new WeakMap<object, Index>();
+const recentSteps = new WeakMap<Analysis, Recent>();
+const recentShortfalls = new WeakMap<
+  object,
+  (readonly [number, ReadonlyMap<string, number>])[]
+>();
 
 /** What the analysis holds after the given event, or after the last event if the passage ends sooner, or nothing before the first. */
 export function stepAt(analysis: Analysis, eventIndex: number): Step {
   const at = Math.min(eventIndex, analysis.events.length - 1);
   if (at < 0) return NOTHING_HELD;
   const index = indexUpTo(analysis, at);
-  const kept = index.recent.find(([each]) => each === at)?.[1];
+  const recent = recentOf(analysis);
+  const kept = recent.find(([each]) => each === at)?.[1];
   if (kept !== undefined) return kept;
   const step = stepPutTogether(analysis, index, at);
-  index.recent.push([at, step]);
-  if (index.recent.length > STEPS_KEPT) index.recent.shift();
+  recent.push([at, step]);
+  if (recent.length > STEPS_KEPT) recent.shift();
   return step;
 }
 
@@ -80,11 +101,74 @@ export function beliefAfter(
   const at = Math.min(eventIndex, analysis.events.length - 1);
   if (at < 0) return undefined;
   const index = indexUpTo(analysis, at);
-  const kept = index.recent.find(([each]) => each === at)?.[1];
+  const kept = recentOf(analysis).find(([each]) => each === at)?.[1];
   if (kept !== undefined) return kept.beliefOf.get(hypothesisId);
   const hypothesis = hypothesisOf(analysis, hypothesisId);
-  const shortfall = (id: string) => shortfallAt(analysis, id, at);
+  const shortfalls = shortfallsKeptAfter(analysis, at);
+  const shortfall = (id: string) => shortfalls.get(id);
   return hypothesis && beliefFinder(analysis, index, at, shortfall)(hypothesis);
+}
+
+/** How likely one hypothesis is after the given event, as its belief gives it, if it has been proposed by then. */
+export function likelihoodAfter(
+  analysis: Analysis,
+  hypothesisId: string,
+  eventIndex: number,
+): number | undefined {
+  const at = Math.min(eventIndex, analysis.events.length - 1);
+  if (at < 0) return undefined;
+  const held = heldAt(indexUpTo(analysis, at), hypothesisId, at);
+  return held && likelihoodOf(analysis, hypothesisId, held, at);
+}
+
+/**
+ * The beliefs after the given event in the hypotheses proposed by then whose spans reach into the stretch, in the order they were proposed.
+ * A span still going on reaches as far as the passage has been heard.
+ */
+export function beliefsWithin(
+  analysis: Analysis,
+  eventIndex: number,
+  stretch: Readonly<{ start: number; end: number }>,
+): readonly Belief[] {
+  const at = Math.min(eventIndex, analysis.events.length - 1);
+  if (at < 0) return [];
+  const index = indexUpTo(analysis, at);
+  const until = analysis.events[at + 1]?.onset ?? analysis.length;
+  const end = Math.min(stretch.end, until);
+  const onset = analysis.events[at]?.onset ?? 0;
+  const ids = idsPlacedWithin(
+    index.places,
+    Math.min(stretch.start, onset),
+    end,
+  );
+  const shortfalls = shortfallsKeptAfter(analysis, at);
+  const beliefOf = beliefFinder(analysis, index, at, (id) =>
+    shortfalls.get(id),
+  );
+  return [...ids]
+    .sort(
+      (first, second) =>
+        (index.places.orderOf.get(first) ?? 0) -
+        (index.places.orderOf.get(second) ?? 0),
+    )
+    .flatMap((id) => {
+      const hypothesis = hypothesisOf(analysis, id);
+      const belief = hypothesis && beliefOf(hypothesis);
+      if (belief === undefined) return [];
+      const reach = belief.span.end ?? until;
+      return belief.span.start <= end && reach >= stretch.start ? [belief] : [];
+    });
+}
+
+/** The standing of one hypothesis after the given event, if it has been proposed by then. */
+export function standingAfter(
+  analysis: Analysis,
+  hypothesisId: string,
+  eventIndex: number,
+): Standing | undefined {
+  const at = Math.min(eventIndex, analysis.events.length - 1);
+  if (at < 0) return undefined;
+  return heldAt(indexUpTo(analysis, at), hypothesisId, at)?.standing;
 }
 
 /** The revisions made at the given event, in order. */
@@ -109,8 +193,9 @@ export function changesOfUpTo(
 }
 
 function indexUpTo(analysis: Analysis, eventIndex: number): Index {
-  const index = indexes.get(analysis) ?? emptyIndex();
-  indexes.set(analysis, index);
+  const source = analysis.record ?? analysis;
+  const index = indexes.get(source) ?? emptyIndex();
+  indexes.set(source, index);
   while (index.builtUpTo < eventIndex) built(analysis, index);
   return index;
 }
@@ -124,8 +209,16 @@ function emptyIndex(): Index {
     emergedAt: [],
     changes: [],
     changesOf: new Map(),
-    recent: [],
+    places: emptyPlaces(),
   };
+}
+
+function recentOf(analysis: Analysis): Recent {
+  const known = recentSteps.get(analysis);
+  if (known !== undefined) return known;
+  const recent: Recent = [];
+  recentSteps.set(analysis, recent);
+  return recent;
 }
 
 /** The index with the next event's revisions made. */
@@ -140,7 +233,7 @@ function built(analysis: Analysis, index: Index): void {
   const changes = revised.map(({ ownSpan, ...change }) => ({
     ...change,
     // Where the analysis works out likelihoods, a hypothesis's likelihood follows from the whole event rather than from each revision.
-    ...(event.likelihoods === undefined
+    ...(likelihoodsAt(analysis, eventIndex) === undefined
       ? {}
       : {
           before: likelihoodAt(
@@ -159,6 +252,7 @@ function built(analysis: Analysis, index: Index): void {
     span: spanOf(index, change.hypothesis, ownSpan, eventIndex),
   }));
   index.changes[eventIndex] = changes;
+  placedUpTo(index.places, event.onset);
   for (const change of changes) {
     const earlier = index.changesOf.get(change.hypothesis.id) ?? [];
     earlier.push(change);
@@ -176,7 +270,7 @@ function applied(
   eventIndex: number,
   revision: Revision,
 ): readonly Revised[] {
-  const hypothesis = hypothesisOf(analysis, revision.hypothesisId);
+  const hypothesis = hypothesisAt(analysis, eventIndex, revision.hypothesisId);
   if (hypothesis === undefined) return [];
   const earlier = index.latest.get(hypothesis.id);
   const before = earlier?.weighed ?? 0;
@@ -190,6 +284,12 @@ function applied(
     emergedAt: earlier?.emergedAt ?? eventIndex,
   };
   recorded(index, hypothesis.id, eventIndex, held);
+  placed(
+    index.places,
+    hypothesis,
+    ownSpan,
+    analysis.events[eventIndex]?.onset ?? 0,
+  );
   return [{ eventIndex, revision, hypothesis, before, after, ownSpan }];
 }
 
@@ -218,7 +318,7 @@ function stepPutTogether(
   eventIndex: number,
 ): Step {
   const proposed = countUpTo(index.emergedAt, (each) => each, eventIndex);
-  const shortfalls = shortfallsAfter(analysis.events[eventIndex]);
+  const shortfalls = shortfallsAfter(analysis, eventIndex);
   const beliefOf = beliefFinder(analysis, index, eventIndex, (id) =>
     shortfalls.get(id),
   );
@@ -300,7 +400,7 @@ function likelihoodOf(
   held: Held,
   eventIndex: number,
 ): number {
-  const likelihoods = analysis.events[eventIndex]?.likelihoods;
+  const likelihoods = likelihoodsAt(analysis, eventIndex);
   return likelihoods === undefined ? held.weighed : (likelihoods.get(id) ?? 0);
 }
 
@@ -325,9 +425,10 @@ function spanOf(
 
 /** How far each ranked hypothesis falls behind the best path of its layer after the event: nothing on the path, its shortfall off it. */
 function shortfallsAfter(
-  event: MusicalEvent | undefined,
+  analysis: Analysis,
+  eventIndex: number,
 ): ReadonlyMap<string, number> {
-  const rankings = Object.values(event?.rankings ?? {});
+  const rankings = Object.values(rankingsAt(analysis, eventIndex) ?? {});
   return new Map([
     ...rankings.flatMap(({ alternatives }) =>
       alternatives.map(({ id, shortfall }) => [id, shortfall] as const),
@@ -336,19 +437,20 @@ function shortfallsAfter(
   ]);
 }
 
-/** How far one ranked hypothesis falls behind the best path of its layer after the event, as `shortfallsAfter` gives it. */
-function shortfallAt(
+/** How far each ranked hypothesis falls behind after the event, as `shortfallsAfter` gives it, kept for the latest events asked about. */
+function shortfallsKeptAfter(
   analysis: Analysis,
-  id: string,
   eventIndex: number,
-): number | undefined {
-  const rankings = Object.values(analysis.events[eventIndex]?.rankings ?? {});
-  if (rankings.some(({ best }) => best.some((each) => each.id === id)))
-    return 0;
-  return rankings
-    .flatMap(({ alternatives }) => alternatives)
-    .filter((each) => each.id === id)
-    .at(-1)?.shortfall;
+): ReadonlyMap<string, number> {
+  const source = analysis.record ?? analysis;
+  const recent = recentShortfalls.get(source) ?? [];
+  recentShortfalls.set(source, recent);
+  const kept = recent.find(([each]) => each === eventIndex)?.[1];
+  if (kept !== undefined) return kept;
+  const shortfalls = shortfallsAfter(analysis, eventIndex);
+  recent.push([eventIndex, shortfalls]);
+  if (recent.length > STEPS_KEPT) recent.shift();
+  return shortfalls;
 }
 
 function weighedAfter(before: number, revision: Revision): number {

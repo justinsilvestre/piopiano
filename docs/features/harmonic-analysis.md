@@ -6,7 +6,7 @@ The screen opens for any piece in the library, from the piece's page. The app wo
 
 ## Opening the analysis of a piece
 
-The analysis hears a piece as it is written, from its first measure: each measure once, without the repeats, and only the last of the endings of a repeated passage. A long piece is analysed from its beginning up to a limit, since the work grows quickly with the length of the music: about 500 notes and chords, which the app works out in half a minute or less.
+The analysis hears a piece as it is written, from its first measure to its last: each measure once, without the repeats, and only the last of the endings of a repeated passage. A long piece can take many minutes to work out, and the screen can be used all the while.
 
 A user,
 
@@ -18,8 +18,6 @@ A user,
   - [x] sees how far it has come, as in "Worked out up to measure 12 of 48."
   - [x] can step through the part already worked out, and sees the music after it covered with stripes.
   - [x] finds the cursor stop at the last note worked out, until more of the analysis is ready.
-- when the piece is longer than the analysis can cover,
-  - [x] sees the analysis of its opening, up to the last whole measure within the limit, and a sentence saying how far it goes, as in "For now the analysis covers measures 1 to 24 of this piece."
 - when the app cannot work out the analysis of a piece,
   - [x] sees a plain message saying so, with a way back to the piece.
 - when they choose the way back, at the top of the screen,

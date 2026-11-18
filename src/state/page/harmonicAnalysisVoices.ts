@@ -1,8 +1,12 @@
 /** Which voice each note heard belongs to, as the way of hearing the passage that is followed hears it, for coloring the notes on the score. */
 import type { Analysis, Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
-import { beliefsAt, heardUntil } from "#state/harmonicAnalysis/belief.ts";
+import { beliefsOver, heardUntil } from "#state/harmonicAnalysis/belief.ts";
 import { analysisOf, type Model } from "#state/page/harmonicAnalysis.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
+import {
+  type Stretch,
+  stretchInView,
+} from "#state/page/harmonicAnalysisStretch.ts";
 
 export type Voice = "Melody" | "Inner" | "Bass";
 
@@ -23,18 +27,31 @@ export function noteVoicesShown(model: Model): readonly NoteVoice[] {
   );
   return interpretation === undefined
     ? []
-    : noteVoicesAt(analysis, model.eventIndex, interpretation.memberIds);
+    : noteVoicesAt(
+        analysis,
+        model.eventIndex,
+        interpretation.memberIds,
+        stretchInView(model),
+      );
 }
 
-/** The voice of each note heard by the event that the interpretation with the given members places in a voice. A note in the bass is in the bass, whatever line it belongs to. */
+/**
+ * The voice of each note heard by the event, within the stretch where one is given, that the interpretation with the given members places in a voice.
+ * A note in the bass is in the bass, whatever line it belongs to.
+ */
 export function noteVoicesAt(
   analysis: Analysis,
   eventIndex: number,
   memberIds: ReadonlySet<string>,
+  stretch?: Stretch,
 ): readonly NoteVoice[] {
-  const until = heardUntil(analysis, eventIndex);
+  const until = Math.min(
+    heardUntil(analysis, eventIndex),
+    stretch?.end ?? Number.POSITIVE_INFINITY,
+  );
+  const from = stretch?.start ?? Number.NEGATIVE_INFINITY;
   const voices = new Map<number, Voice>();
-  for (const { hypothesis } of beliefsAt(analysis, eventIndex))
+  for (const { hypothesis } of beliefsOver(analysis, eventIndex, stretch))
     if (memberIds.has(hypothesis.id)) {
       const voice = voiceOf(hypothesis);
       for (const id of hypothesis.noteIds ?? [])
@@ -43,7 +60,7 @@ export function noteVoicesAt(
     }
   return (analysis.notes ?? []).flatMap((note) => {
     const voice = voices.get(note.id);
-    return voice === undefined || note.onset >= until
+    return voice === undefined || note.onset >= until || note.onset < from
       ? []
       : [{ eventIndex: note.eventIndex, midi: note.midi, voice }];
   });

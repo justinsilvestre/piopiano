@@ -68,6 +68,13 @@ export const harmonicAnalysisActions = {
       lefts,
       width,
     }) as const,
+  /** `left` and `right` bound the part of the score drawn, in pixels from its left, as the steps are placed. */
+  harmonicAnalysisStretchDrawn: (left: number, right: number) =>
+    ({
+      type: ActionType.HARMONIC_ANALYSIS_STRETCH_DRAWN,
+      left,
+      right,
+    }) as const,
   harmonicAnalysisScoreLoaded: (steps: readonly Step[]) =>
     ({ type: ActionType.HARMONIC_ANALYSIS_SCORE_LOADED, steps }) as const,
   harmonicAnalysisSoundSet: (isOn: boolean) =>

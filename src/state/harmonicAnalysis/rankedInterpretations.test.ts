@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type {
-  Analysis,
-  Hypothesis,
-  Layer,
-  Segment,
-  Span,
+import {
+  type Analysis,
+  type Hypothesis,
+  type Layer,
+  rankingsAt,
+  type Segment,
+  type Span,
 } from "#state/harmonicAnalysis/analysis.ts";
 import { emerged, heard } from "#state/harmonicAnalysis/authoring.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
@@ -52,7 +53,7 @@ describe("rankedInterpretationsAt on the opening of Clementi's Sonatina", () => 
 
   it("lists the alternatives least far behind first", () => {
     const shortfalls = (
-      analysis.events[52]?.rankings?.Harmony?.alternatives ?? []
+      rankingsAt(analysis, 52)?.Harmony?.alternatives ?? []
     ).map((each) => each.shortfall);
     expect(shortfalls).toEqual([...shortfalls].sort((a, b) => a - b));
   });
@@ -60,7 +61,11 @@ describe("rankedInterpretationsAt on the opening of Clementi's Sonatina", () => 
   it("gives nothing for an analysis without rankings", () => {
     expect(
       rankedInterpretationsAt(
-        { ...analysis, events: [{ onset: 0, heard: "", revisions: [] }] },
+        {
+          ...analysis,
+          record: undefined,
+          events: [{ onset: 0, heard: "", revisions: [] }],
+        },
         0,
       ),
     ).toBeUndefined();

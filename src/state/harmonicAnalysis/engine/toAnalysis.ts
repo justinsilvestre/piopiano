@@ -135,12 +135,12 @@ function noteIdsOf(hypothesis: EngineHypothesis): readonly number[] {
   return [];
 }
 
-function isOpening(kind: ChangeKind): boolean {
+export function isOpening(kind: ChangeKind): boolean {
   return kind === "Opened" || kind === "Recontextualized";
 }
 
 /** Whether the hypothesis is still possible after the event. One that opens already ruled out is never shown. */
-function isShown(snapshot: Snapshot, id: string): boolean {
+export function isShown(snapshot: Snapshot, id: string): boolean {
   const hypothesis = snapshot.hypotheses.get(id);
   return hypothesis !== undefined && isLive(hypothesis);
 }
@@ -188,24 +188,40 @@ function* hypothesesOf(
     const dependsOn = supportsOf(all, hypothesis)
       .map((each) => each.id)
       .filter((each) => shownIds.has(each));
-    const dependence = dependenceOf(hypothesis);
     const rivals = rivalIndex.get(id) ?? [];
-    const noteIds = noteIdsOf(hypothesis);
+    const { dependence, noteIds, ...named } = describedOf(
+      observations,
+      hypothesis,
+    );
     return [
       {
-        id,
-        layer: layerOf(hypothesis),
-        label: labelOf(observations, hypothesis),
-        ...shortLabelOf(observations, hypothesis),
-        claim: claimOf(observations, hypothesis),
-        pattern: hypothesis.pattern,
+        ...named,
         ...(dependsOn.length > 0 ? { dependsOn } : {}),
-        ...(dependence === "All" ? {} : { dependence }),
+        ...(dependence === undefined ? {} : { dependence }),
         ...(rivals.length > 0 ? { rivals } : {}),
-        ...(noteIds.length > 0 ? { noteIds } : {}),
+        ...(noteIds === undefined ? {} : { noteIds }),
       },
     ];
   });
+}
+
+/** The hypothesis as the screen describes it, apart from what it rests on and competes with. */
+export function describedOf(
+  observations: Observations,
+  hypothesis: EngineHypothesis,
+  noteIds: readonly number[] = noteIdsOf(hypothesis),
+): Omit<Hypothesis, "dependsOn" | "rivals"> {
+  const dependence = dependenceOf(hypothesis);
+  return {
+    id: hypothesis.id,
+    layer: layerOf(hypothesis),
+    label: labelOf(observations, hypothesis),
+    ...shortLabelOf(observations, hypothesis),
+    claim: claimOf(observations, hypothesis),
+    pattern: hypothesis.pattern,
+    ...(dependence === "All" ? {} : { dependence }),
+    ...(noteIds.length > 0 ? { noteIds } : {}),
+  };
 }
 
 /**

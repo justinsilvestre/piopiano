@@ -10,12 +10,11 @@ import {
   type Layer,
   layers,
   type RevisionKind,
-  rivalIdsOf,
+  rivalIdsBy,
 } from "#state/harmonicAnalysis/analysis.ts";
-import { numberingOf } from "#state/harmonicAnalysis/analysisNumbering.ts";
 import {
   type Belief,
-  beliefsAt,
+  beliefIn,
   changesAt,
   compareByLikelihood,
 } from "#state/harmonicAnalysis/belief.ts";
@@ -36,6 +35,7 @@ import {
   onsetsOf,
 } from "#state/page/harmonicAnalysisOnsets.ts";
 import { scoreStepOf } from "#state/page/harmonicAnalysisScoreSteps.ts";
+import type { Stretch } from "#state/page/harmonicAnalysisStretch.ts";
 
 export type Lane = Readonly<{
   layer: Layer;
@@ -84,7 +84,7 @@ export type GroupShown = Readonly<{
 export type Emphasis = "Plain" | "Chosen" | "Supporting" | "Rival" | "Aside";
 
 /**
- * The lanes after the given event. The Roman numerals and chords lanes show the numerals and chords of the interpretation followed
+ * The lanes after the given event, with the bars that reach into the stretch where one is given. The Roman numerals and chords lanes show the numerals and chords of the interpretation followed
  * (see `interpretationFollowed`). With a hypothesis chosen, every bar says how it relates to that one,
  * and the chosen one is shown whatever its key and chord.
  */
@@ -93,11 +93,18 @@ export function lanes(
   eventIndex: number,
   chosenId: string | undefined,
   rowsKept: ReadonlyMap<Layer, number>,
+  stretch?: Stretch,
 ): readonly Lane[] {
-  const key = [analysis, eventIndex, chosenId, rowsKept] as const;
+  const key = [analysis, eventIndex, chosenId, rowsKept, stretch] as const;
   if (latest?.key.every((each, index) => each === key[index]))
     return latest.lanes;
-  const found = lanesWorkedOut(analysis, eventIndex, chosenId, rowsKept);
+  const found = lanesWorkedOut(
+    analysis,
+    eventIndex,
+    chosenId,
+    rowsKept,
+    stretch,
+  );
   latest = { key, lanes: found };
   return found;
 }
@@ -112,22 +119,23 @@ function lanesWorkedOut(
   eventIndex: number,
   chosenId: string | undefined,
   rowsKept: ReadonlyMap<Layer, number>,
+  stretch: Stretch | undefined,
 ): readonly Lane[] {
-  const beliefs = beliefsAt(analysis, eventIndex);
   const changes = new Map(
     changesAt(analysis, eventIndex).map((change) => [
       change.hypothesis.id,
       change.revision.kind,
     ]),
   );
-  const emphasisOf = emphasis(analysis, eventIndex, beliefs, chosenId);
-  const isLeading = leaderFinder(analysis, beliefs);
+  const emphasisOf = emphasis(analysis, eventIndex, chosenId);
+  const isLeading = leaderFinder(analysis, eventIndex);
   const rankOf = rankFinder(analysis, eventIndex);
   const { shown, groups } = barsWithGroupsAt(
     analysis,
     eventIndex,
     interpretationFollowed(analysis, eventIndex, chosenId)?.memberIds,
     chosenId,
+    stretch,
   );
   return layers.map((layer) => {
     const placed = placedInLane(
@@ -226,45 +234,31 @@ export function leftOf(
   return after !== undefined && after > lastLeft ? after : placement.width;
 }
 
-/** Whether a bar's hypothesis has no rival ahead of it among the hypotheses proposed so far: none likelier, and none as likely that fits its pattern better. */
+/** Whether a bar's hypothesis has no rival ahead of it among the hypotheses proposed by the event: none likelier, and none as likely that fits its pattern better. */
 function leaderFinder(
   analysis: Analysis,
-  beliefs: readonly Belief[],
+  eventIndex: number,
 ): (belief: Belief) => boolean {
-  const numbering = numberingOf(analysis);
-  const proposed = new Map(
-    beliefs.map((belief) => [
-      numbering.numberOf.get(belief.hypothesis.id),
-      belief,
-    ]),
-  );
-  return (belief) => {
-    const number = numbering.numberOf.get(belief.hypothesis.id) ?? -1;
-    for (const rivalNumber of numbering.rivals[number] ?? []) {
-      const rival = proposed.get(rivalNumber);
-      if (rival !== undefined && compareByLikelihood(rival, belief) < 0)
-        return false;
-    }
-    return true;
-  };
+  return (belief) =>
+    rivalIdsBy(analysis, belief.hypothesis.id, eventIndex).every((id) => {
+      const rival = beliefIn(analysis, id, eventIndex);
+      return rival === undefined || compareByLikelihood(rival, belief) >= 0;
+    });
 }
 
 /** How each bar relates to the chosen hypothesis, or nothing if none is chosen or the chosen one is not proposed yet. */
 function emphasis(
   analysis: Analysis,
   eventIndex: number,
-  beliefs: readonly Belief[],
   chosenId: string | undefined,
 ): ((id: string) => Emphasis) | undefined {
-  const isProposed = beliefs.some(
-    (belief) => belief.hypothesis.id === chosenId,
-  );
-  if (chosenId === undefined || !isProposed) return undefined;
+  if (chosenId === undefined) return undefined;
+  if (beliefIn(analysis, chosenId, eventIndex) === undefined) return undefined;
   const supporting = new Set([
     ...groundsOf(analysis, eventIndex, chosenId),
     ...dependentIdsAt(analysis, eventIndex, chosenId),
   ]);
-  const rivals = new Set(rivalIdsOf(analysis, chosenId));
+  const rivals = new Set(rivalIdsBy(analysis, chosenId, eventIndex));
   return (id) => {
     if (id === chosenId) return "Chosen";
     if (supporting.has(id)) return "Supporting";
