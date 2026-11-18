@@ -13,6 +13,10 @@ import {
   noteOf,
   soundingAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
+import {
+  firstEventFrom,
+  notesStruckBetween,
+} from "#state/harmonicAnalysis/observations/heardBetween.ts";
 import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
 
@@ -82,13 +86,9 @@ function octavesAboveBefore(
 ): number {
   const at = eventOf(heard, start);
   if (at === undefined) return 0;
+  const measureBefore = firstEventFrom(heard, at.onset - at.measureLength);
   const lowest = Math.min(
-    ...heard.notes
-      .filter(
-        (each) =>
-          each.onset < at.onset && each.onset >= at.onset - at.measureLength,
-      )
-      .map((each) => each.midi),
+    ...notesStruckBetween(heard, measureBefore, start).map((each) => each.midi),
   );
   return Number.isFinite(lowest) ? Math.max(0, (note.midi - lowest) / 12) : 0;
 }
