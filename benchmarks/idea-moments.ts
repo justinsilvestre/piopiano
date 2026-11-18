@@ -75,7 +75,9 @@ export type IdeaResult = Readonly<{
 }>;
 
 type Expert = Readonly<{ name: string; labels: readonly PlacedLabel[] }>;
-type Reading = Pick<Snapshot, "hypotheses" | "likelihoods" | "rankings">;
+/** A snapshot, with whether the screen draws a hypothesis there where that is known (see `screen-shown.ts`). */
+type Reading = Pick<Snapshot, "hypotheses" | "likelihoods" | "rankings"> &
+  Readonly<{ shows?: (id: string) => boolean }>;
 
 /** Every expert's moments, each moment that both experts name alike counted once, under the first expert. */
 export function ideaMomentsOf(

@@ -30,7 +30,8 @@ export type PedalFigures = Readonly<{
   falseInHindsight: readonly string[];
 }>;
 
-type Reading = Pick<Snapshot, "hypotheses" | "likelihoods" | "rankings">;
+type Reading = Pick<Snapshot, "hypotheses" | "likelihoods"> &
+  Readonly<{ shows?: (id: string) => boolean }>;
 type Expert = Readonly<{ name: string; pedals: readonly MarkedPedal[] }>;
 type Score = Readonly<{
   spans: ReadonlyMap<number, MeasureSpan>;

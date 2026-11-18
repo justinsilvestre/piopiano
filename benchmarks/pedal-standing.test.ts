@@ -45,7 +45,6 @@ const heldOn = (root: string): HeldChordHypothesis => ({
 const readingOf = (hypotheses: readonly Hypothesis[]) => ({
   hypotheses: new Map(hypotheses.map((each) => [each.id, each])),
   likelihoods: new Map<string, number>(),
-  rankings: {},
 });
 
 describe("pedalStandingOf", () => {
@@ -91,10 +90,7 @@ describe("pedalStandingOf", () => {
     expect(
       pedalStandingOf(
         ON_G,
-        readingOf([
-          chordForTest("c", [4, 8]),
-          { ...heldOn("G"), restsOn: ["c"] },
-        ]),
+        { ...readingOf([heldOn("G")]), shows: () => false },
         ONSETS,
       ),
     ).toBe("NeverNamed");

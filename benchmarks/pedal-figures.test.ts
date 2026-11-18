@@ -30,7 +30,6 @@ const tone: EmbellishmentHypothesis = {
 const snapshots = ONSETS.map((_, event) => ({
   hypotheses: new Map(event < 9 ? [] : [["pedal", tone] as const]),
   likelihoods: new Map<string, number>(),
-  rankings: {},
 }));
 
 const ON_G = { pitchClass: 7, start: 1, end: 2, measure: 2 };
