@@ -37,6 +37,9 @@ export function rowsKeptAt(
     lanes.set(layer, Math.max(lanes.get(layer) ?? 1, rows));
   return {
     lanes,
-    expected: Math.max(kept.expected, usualRowsNeededAt(analysis, eventIndex)),
+    expected: Math.max(
+      kept.expected,
+      usualRowsNeededAt(analysis, eventIndex, stretch),
+    ),
   };
 }

@@ -3,6 +3,7 @@
  * from the note that raises the expectation to the note that answers it, and the faint note heads past the cursor for notes still expected.
  * Expectations of chords, phrases, and keys are drawn on their own rows (see `harmonicAnalysisExpectedOnRows.ts`).
  */
+
 import type {
   Analysis,
   AnalysisNote,
@@ -19,6 +20,7 @@ import {
 } from "#state/page/harmonicAnalysisHearing.ts";
 import { onsetsOf } from "#state/page/harmonicAnalysisOnsets.ts";
 import { rowsOf } from "#state/page/harmonicAnalysisRows.ts";
+import type { Stretch } from "#state/page/harmonicAnalysisStretch.ts";
 
 export type ExpectedRow = Readonly<{
   bars: readonly ExpectedBar[];
@@ -54,15 +56,19 @@ export type Ghost = Readonly<{
   atIndex: number;
 }>;
 
-/** The row after the event, as the way of hearing followed hears it: the most likely, or the likeliest that takes the chosen reading. */
+/**
+ * The row after the event, as the way of hearing followed hears it: the most likely, or the likeliest that takes the chosen reading.
+ * Where a stretch is given, only the bars that reach into it are placed.
+ */
 export function expectedRow(
   analysis: Analysis,
   eventIndex: number,
   chosenId: string | undefined,
   rowsKept: number,
+  stretch?: Stretch,
 ): ExpectedRow {
   const rootId = rootFollowed(analysis, eventIndex, chosenId);
-  const bars = barsOf(analysis, eventIndex, rootId);
+  const bars = barsOf(analysis, eventIndex, rootId, stretch);
   return {
     bars,
     rowCount: Math.max(rowsKept, ...bars.map((bar) => bar.row + 1)),
@@ -74,6 +80,7 @@ function barsOf(
   analysis: Analysis,
   eventIndex: number,
   rootId: string | undefined,
+  stretch: Stretch | undefined,
 ): readonly ExpectedBar[] {
   const until = heardUntil(analysis, eventIndex);
   const pastCursor = Math.min(analysis.length, until + analysis.beatLength);
@@ -92,10 +99,16 @@ function barsOf(
           ? until
           : onsetOf(expectation.answeredAt),
     }));
-  const withRoom = spans.map((span) => ({
-    ...span,
-    roomEnd: Math.max(span.end, span.start + analysis.beatLength),
-  }));
+  const withRoom = spans
+    .map((span) => ({
+      ...span,
+      roomEnd: Math.max(span.end, span.start + analysis.beatLength),
+    }))
+    .filter(
+      (span) =>
+        stretch === undefined ||
+        (span.roomEnd > stretch.start && span.start < stretch.end),
+    );
   const rows = rowsOf(
     onsetsOf(analysis),
     withRoom.map((span) => ({ start: span.start, end: span.roomEnd })),
@@ -103,14 +116,17 @@ function barsOf(
   return withRoom.map((span, index) => ({ ...span, row: rows[index] ?? 0 }));
 }
 
-/** How many rows the most likely way of hearing needs at the note. */
+/** How many rows the most likely way of hearing needs at the note, over the stretch where one is given. */
 export function usualRowsNeededAt(
   analysis: Analysis,
   eventIndex: number,
+  stretch?: Stretch,
 ): number {
   return Math.max(
     1,
-    ...barsOf(analysis, eventIndex, undefined).map((bar) => bar.row + 1),
+    ...barsOf(analysis, eventIndex, undefined, stretch).map(
+      (bar) => bar.row + 1,
+    ),
   );
 }
 

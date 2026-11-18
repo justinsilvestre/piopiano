@@ -117,9 +117,24 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
       })),
     [analysis, source, eventIndex, chosenId],
   );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the stretch in view depends only on what the score drew and where it placed its steps.
   const expected = useMemo(
-    () => expectedRow(analysis, eventIndex, chosenId, model.rowsKept.expected),
-    [analysis, eventIndex, chosenId, model.rowsKept.expected],
+    () =>
+      expectedRow(
+        analysis,
+        eventIndex,
+        chosenId,
+        model.rowsKept.expected,
+        stretchInView(model),
+      ),
+    [
+      analysis,
+      eventIndex,
+      chosenId,
+      model.rowsKept.expected,
+      model.drawn,
+      model.placement,
+    ],
   );
   const onRows = useMemo(
     () => expectationsOnRows(analysis, eventIndex, chosenId),
