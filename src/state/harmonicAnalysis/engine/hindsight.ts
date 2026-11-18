@@ -70,7 +70,7 @@ export function isBeyondHindsight(
  * - a reading of chords or numerals heard together, such as a succession, a tonicization, a progression, a sequence, an embellishing chord
  *   or an embellishing tone, unlikely or closed, ends where the last of the chords or numerals it rests on does;
  * - a cadence, unlikely or closed, ends where its goal chord does;
- * - a phrase, unlikely or closed, ends right after it begins, so that it settles once the music it began with lies behind the hindsight.
+ * - a phrase or a melodic line, unlikely or closed, ends right after it begins, so that it settles once the music it began with lies behind the hindsight.
  */
 export function settlingEndOf(
   hypothesis: Hypothesis,
@@ -83,7 +83,8 @@ export function settlingEndOf(
     return latestEndOf(hypothesis.restsOn, hypotheses);
   if (hypothesis.kind === "Cadence")
     return goalChordEndOf(hypothesis, hypotheses);
-  if (hypothesis.kind === "Phrase") return hypothesis.start + 1;
+  if (hypothesis.kind === "Phrase" || hypothesis.kind === "Line")
+    return hypothesis.start + 1;
   return undefined;
 }
 
