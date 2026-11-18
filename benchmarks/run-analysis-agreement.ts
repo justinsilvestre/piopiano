@@ -2,16 +2,18 @@
  * Measures how far the harmonic analysis agrees with experts' Roman-numeral analyses over whole pieces of a reference set,
  * beside how far the experts agree with each other on the same music.
  *
- * Usage: node benchmarks/run-analysis-agreement.ts <corpus folder> [--set core|full] [--measures N] [--tavern folder] [--scores folder] [--threads N] [--only text]
+ * Usage: node benchmarks/run-analysis-agreement.ts <corpus folder> [--set core|full|held-out] [--measures N] [--tavern folder] [--beethoven folder] [--scores folder] [--threads N] [--only text]
  *
  * The pieces are declared in `reference-set.ts`; `core`, the default, is a quick subset. The corpus folder is the When in Rome `Corpus` folder,
- * read in place. Variation themes take their scores from the TAVERN scores converted to MusicXML, in `.cache/tavern-scores` unless given.
+ * read in place. Variation themes take their scores from the TAVERN scores converted to MusicXML, in `.cache/tavern-scores` unless given,
+ * and Beethoven sonata movements from DCML's scores converted to MusicXML by `convert-beethoven-scores.ts`, in `.cache/beethoven-scores` unless given.
  * The other scores are read from `benchmarks/reference-scores` unless `--scores` gives another folder, such as the main checkout's from a worktree;
  * what is extracted from them is always kept in this checkout's own `benchmarks/reference-scores/.extracted`.
  * Each piece runs from its first measure to its end, or its theme's end, as written; `--measures N` stops after N measures, and `--only` keeps
  * the pieces whose name holds the text. Pieces are measured on several threads at once. A report per piece, `summary.md`, and `summary.json`
  * are written to `.cache/harmonic-analysis-agreement/`; they hold no timings, so that two runs on the same code give the same files.
  * `summary.json` holds every figure of the summary under `figures`, which `compare-summaries.ts` compares between two runs.
+ * For the `held-out` set, only the totals by kind are written: no report per piece, and no figures by piece.
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -26,6 +28,7 @@ import {
   type PieceResult,
   READING_THE_FIGURES,
   summaryMarkdown,
+  totalsMarkdown,
 } from "./agreement-summary.ts";
 import type { PieceRequest } from "./analysis-agreement-thread.ts";
 import { correctedAnalysis } from "./analysis-errata.ts";
@@ -69,11 +72,16 @@ async function main(options: Options) {
   );
   const failed = measured.flatMap((each) => ("reason" in each ? [each] : []));
   const title = `Agreement with experts, ${options.set} set${options.measures === undefined ? "" : `, first ${options.measures} measures`}`;
-  const summary = summaryMarkdown(title, results, [...leftOut, ...failed]);
+  const isHeldOut = options.set === "held-out";
+  const summary = (isHeldOut ? totalsMarkdown : summaryMarkdown)(
+    title,
+    results,
+    [...leftOut, ...failed],
+  );
   fs.writeFileSync(path.join(outputFolder, "summary.md"), summary);
   fs.writeFileSync(
     path.join(outputFolder, "summary.json"),
-    `${JSON.stringify({ set: options.set, measures: options.measures, figures: figuresOfSummary(summary), pieces: results, leftOut: [...leftOut, ...failed] }, rounded, 1)}\n`,
+    `${JSON.stringify({ set: options.set, measures: options.measures, figures: figuresOfSummary(summary), pieces: isHeldOut ? undefined : results, leftOut: [...leftOut, ...failed] }, rounded, 1)}\n`,
   );
   console.log(
     `\n${byKindOf(summary)}\n\n${READING_THE_FIGURES}\n\nReports in ${outputFolder}.`,
@@ -97,6 +105,8 @@ function optionsOf(args: readonly string[]) {
     set: (flagValue("--set") ?? "core") as SetName,
     measures: measures === undefined ? undefined : Number(measures),
     tavern: flagValue("--tavern") ?? path.join(root, ".cache", "tavern-scores"),
+    beethoven:
+      flagValue("--beethoven") ?? path.join(root, ".cache", "beethoven-scores"),
     scores: flagValue("--scores") ?? scoresFolder,
     threads:
       threads === undefined
@@ -113,6 +123,7 @@ function plan(options: Options) {
   const roots = {
     Corpus: options.corpus,
     Tavern: options.tavern,
+    Beethoven: options.beethoven,
     Local: options.scores,
   };
   const manifest = path.join(options.tavern, "manifest.tsv");
@@ -178,6 +189,7 @@ async function measureAll(
       measureOne(
         pool.ask,
         requestOf(piece, paths, extractions[index] ?? "", options.measures),
+        options.set !== "held-out",
       ),
     );
   }
@@ -196,13 +208,15 @@ async function measureAll(
 async function measureOne(
   ask: (request: object) => Promise<Answer>,
   request: PieceRequest,
+  writesReport: boolean,
 ): Promise<{ result: PieceResult } | LeftOut> {
   try {
     const { result, report, seconds } = await ask(request);
-    fs.writeFileSync(
-      path.join(outputFolder, `${fileNameOf(request.name)}.md`),
-      report,
-    );
+    if (writesReport)
+      fs.writeFileSync(
+        path.join(outputFolder, `${fileNameOf(request.name)}.md`),
+        report,
+      );
     console.log(
       `${request.name}: ${result.events} events, ${seconds.toFixed(1)} s`,
     );
@@ -248,7 +262,10 @@ const fileNameOf = (name: string) => name.replaceAll(/[^\w.-]+/g, "_");
 
 /** The summary's section by kind, for the console. */
 const byKindOf = (summary: string) =>
-  summary.slice(summary.indexOf("## By kind"), summary.indexOf("## By piece"));
+  summary.slice(
+    summary.indexOf("## By kind"),
+    summary.indexOf("## Single ideas at the moments"),
+  );
 
 /** Rounds lengths in whole notes, so that the JSON does not change with the order in which they were added. */
 function rounded(_key: string, value: unknown): unknown {

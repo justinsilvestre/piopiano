@@ -6,10 +6,31 @@ import type { Standing } from "./reading-standing.ts";
 
 export type Parting = "Dropped" | "NeverOffered" | "NotPreferred" | "Preferred";
 
-/** Time in whole notes in each parting, the time in all, and the time offered in hindsight though not at the time. */
+/** The partings in which the engine does not prefer the experts' reading in hindsight, most serious first. */
+export const PARTED = ["Dropped", "NeverOffered", "NotPreferred"] as const;
+
+export type Parted = (typeof PARTED)[number];
+
+/** How many places, each an unbroken stretch of the piece, are in each parting other than preferred. */
+export type PlaceCounts = Readonly<Record<Parted, number>>;
+
+/**
+ * Time in whole notes in each parting, the time in all, the time offered in hindsight though not at the time,
+ * and the places in each parting other than preferred.
+ */
 export type PartingTally = Readonly<
-  Record<Parting, number> & { time: number; OfferedOnlyInHindsight: number }
+  Record<Parting, number> & {
+    time: number;
+    OfferedOnlyInHindsight: number;
+    places: PlaceCounts;
+  }
 >;
+
+export const NO_PLACES: PlaceCounts = {
+  Dropped: 0,
+  NeverOffered: 0,
+  NotPreferred: 0,
+};
 
 export const NO_PARTINGS: PartingTally = {
   time: 0,
@@ -18,6 +39,7 @@ export const NO_PARTINGS: PartingTally = {
   NotPreferred: 0,
   Preferred: 0,
   OfferedOnlyInHindsight: 0,
+  places: NO_PLACES,
 };
 
 const isOffered = (standing: Standing) =>
@@ -57,6 +79,11 @@ export function summedPartings(all: readonly PartingTally[]): PartingTally {
       Preferred: sum.Preferred + each.Preferred,
       OfferedOnlyInHindsight:
         sum.OfferedOnlyInHindsight + each.OfferedOnlyInHindsight,
+      places: {
+        Dropped: sum.places.Dropped + each.places.Dropped,
+        NeverOffered: sum.places.NeverOffered + each.places.NeverOffered,
+        NotPreferred: sum.places.NotPreferred + each.places.NotPreferred,
+      },
     }),
     NO_PARTINGS,
   );

@@ -29,6 +29,7 @@
     "bench:analysis": "node benchmarks/run-analysis-agreement.ts",
     "bench:analysts": "node benchmarks/run-analyst-agreement.ts",
     "analysis:passage": "node scripts/harmonic-analysis-passage.ts",
+    "check:label-free": "node scripts/run-label-free-checks.ts",
     "prepare": "lefthook install"
   },
   "dependencies": {

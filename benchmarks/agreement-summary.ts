@@ -16,10 +16,25 @@ export const READING_THE_FIGURES =
 export const isCounted = (piece: PieceResult) =>
   piece.experts.every((each) => isClearlyAligned(each.alignment));
 
-export function summaryMarkdown(
+/** The summary of a run, by kind of piece and by piece. */
+export const summaryMarkdown = (
   title: string,
   pieces: readonly PieceResult[],
   leftOut: readonly LeftOut[],
+) => markdownOf(title, pieces, leftOut, true);
+
+/** The summary of a run by kind of piece alone, for a set whose passages are not to be looked at. */
+export const totalsMarkdown = (
+  title: string,
+  pieces: readonly PieceResult[],
+  leftOut: readonly LeftOut[],
+) => markdownOf(title, pieces, leftOut, false);
+
+function markdownOf(
+  title: string,
+  pieces: readonly PieceResult[],
+  leftOut: readonly LeftOut[],
+  showsPieces: boolean,
 ): string {
   const counted = pieces.filter(isCounted);
   const kinds = [...new Set(counted.map((piece) => piece.kind))];
@@ -36,7 +51,7 @@ export function summaryMarkdown(
     READING_THE_FIGURES,
     "Each piece is analysed from its first measure to its end (a theme to its last measure), as written: each measure once, the last of each set of endings, no repeats. Labels are placed by the measures' positions in the score, numbered as the experts number them.",
     "## By kind",
-    ...sections(byKind),
+    ...sections(byKind, showsPieces ? "withPieceNames" : "withoutPieceNames"),
     "## Single ideas at the moments experts label them",
     IDEA_EXPLANATION,
     ideaTable(
@@ -45,8 +60,7 @@ export function summaryMarkdown(
         results: pieces.flatMap((piece) => piece.ideas),
       })),
     ),
-    "## By piece",
-    ...sections(byPiece),
+    ...(showsPieces ? ["## By piece", ...sections(byPiece, "none")] : []),
     "## How each analysis lines up with its score",
     alignmentTable(pieces),
     "## Left out of the totals",

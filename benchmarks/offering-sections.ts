@@ -1,7 +1,8 @@
 /**
  * The summary's sections on what the engine offers beyond whether the experts' reading is among its readings: how it parts from the experts
- * where they agree, how soon it offers their reading, "offered" counted as a user would see it, readings per moment, and music left without a chord.
+ * where they agree and in how many places, how soon it offers their reading, "offered" counted as a user would see it, readings per moment, and music left without a chord.
  */
+import { PARTED } from "./agreed-partings.ts";
 import { summedAgreedFigures } from "./agreed-readings.ts";
 import { summedMusicBlanks } from "./moment-readings.ts";
 import {
@@ -20,14 +21,27 @@ import {
   TIMING_EXPLANATION,
   timingTable,
 } from "./offering-report.ts";
+import { partingSpreadOf } from "./parting-spread.ts";
+import {
+  type PlaceRow,
+  placesExplanation,
+  placesTable,
+} from "./place-report.ts";
 import type { Group } from "./summary-sections.ts";
 
-export function agreedSections(groups: readonly Group[]): readonly string[] {
+/** Whether the summary counts places by piece, and whether it may name the piece contributing the most. */
+export type PlaceTable = "withPieceNames" | "withoutPieceNames" | "none";
+
+export function agreedSections(
+  groups: readonly Group[],
+  placeTable: PlaceTable,
+): readonly string[] {
   const rows = groups.map(offeringRowOf);
   return [
     "### Where the experts agree, how the engine parts from their reading",
     PARTING_EXPLANATION,
     partingTable(rows),
+    ...placeSections(groups, placeTable),
     "### How soon the experts' reading is offered",
     TIMING_EXPLANATION,
     timingTable(rows),
@@ -35,6 +49,35 @@ export function agreedSections(groups: readonly Group[]): readonly string[] {
     CORRECTED_EXPLANATION,
     correctedTable(rows),
   ];
+}
+
+function placeSections(
+  groups: readonly Group[],
+  placeTable: PlaceTable,
+): readonly string[] {
+  if (placeTable === "none") return [];
+  const namesPieces = placeTable === "withPieceNames";
+  return [
+    "### Where the experts agree, the places where the engine parts from their reading",
+    placesExplanation(namesPieces),
+    placesTable(groups.flatMap(placeRowsOf), namesPieces),
+  ];
+}
+
+function placeRowsOf(group: Group): readonly PlaceRow[] {
+  const name = markedName(group);
+  return (["Key", "Chord"] as const).flatMap((layer) => {
+    const tallies = group.pieces.map((piece) => ({
+      name: piece.name,
+      tally: piece.agreed.partings[layer === "Key" ? "key" : "chord"],
+    }));
+    return PARTED.map((parting) => ({
+      name,
+      layer,
+      parting,
+      spread: partingSpreadOf(tallies, parting),
+    }));
+  });
 }
 
 export function momentSections(groups: readonly Group[]): readonly string[] {

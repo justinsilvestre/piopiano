@@ -1,24 +1,26 @@
 /**
  * The pieces the engine is measured on, each with its kind, where its score is, and where each expert's analysis of it is.
- * Paths are relative to one of three roots: the When in Rome `Corpus` folder, the folder of TAVERN scores converted to MusicXML,
- * and this folder's `reference-scores`.
+ * Paths are relative to one of four roots: the When in Rome `Corpus` folder, the folder of TAVERN scores converted to MusicXML,
+ * the folder of DCML's Beethoven scores converted to MusicXML, and this folder's `reference-scores`.
  */
 import path from "node:path";
 
 export type Kind =
   | "Mozart sonata movements"
+  | "Beethoven sonata movements"
   | "Variation themes"
   | "Bach preludes, one expert"
   | "Chopin prelude, one expert";
 
-export type Root = "Corpus" | "Tavern" | "Local";
+export type Root = "Corpus" | "Tavern" | "Beethoven" | "Local";
 
 /** An expert's analysis: a short name for the expert, used to total each expert's figures over a kind, and its file beside the score. */
 export type Expert = Readonly<{ name: string; file: string }>;
 
 /**
  * A piece of the set. `folder` is the piece's folder under both of its roots. `ends` says whether the piece is analysed to its end,
- * or to the end of its theme, as the "Form:" lines of its first analysis mark it. `isCore` puts it in the quick `core` set.
+ * or to the end of its theme, as the "Form:" lines of its first analysis mark it. `isCore` puts it in the quick `core` set,
+ * and `isHeldOut` keeps it out of both other sets for the `held-out` set.
  */
 export type ReferencePiece = Readonly<{
   name: string;
@@ -28,13 +30,22 @@ export type ReferencePiece = Readonly<{
   analyses: Readonly<{ root: Root; experts: readonly Expert[] }>;
   ends: "Piece" | "Theme";
   isCore: boolean;
+  isHeldOut: boolean;
 }>;
 
-export type SetName = "core" | "full";
+/**
+ * `core` is measured on every change, and `full` at the end of each stage of work. `held-out` is measured only at the end of a stage,
+ * and only its totals are read, so that it shows whether a change helps music it was not shaped on.
+ */
+export type SetName = "core" | "full" | "held-out";
 
 /** The pieces of the set, in the order they are declared. */
 export function piecesOf(set: SetName): readonly ReferencePiece[] {
-  return REFERENCE_SET.filter((piece) => set === "full" || piece.isCore);
+  return REFERENCE_SET.filter((piece) =>
+    set === "held-out"
+      ? piece.isHeldOut
+      : !piece.isHeldOut && (set === "full" || piece.isCore),
+  );
 }
 
 /** The piece's score and its experts' analyses, given where each root is. */
@@ -70,6 +81,69 @@ const MOZART_MOVEMENTS = [
 ];
 const MOZART_CORE = 6;
 
+/**
+ * Whole sonatas held out: of the movements outside the core set, those of the five sonatas that no working note or engine comment had named
+ * when they were chosen on 2026-11-18, a third of the 43.
+ */
+const MOZART_HELD_OUT_SONATAS = ["K279", "K281", "K331", "K333", "K576"];
+const isHeldOutMovement = (movement: string) =>
+  MOZART_HELD_OUT_SONATAS.includes(movement.split("/")[0] ?? "");
+
+/**
+ * The 35 Beethoven movements with two independent analyses that the analyst benchmark finds aligned, all held out, by the pair of experts compared.
+ * Where three experts' analyses are aligned, DCML and DT are compared, as for Mozart. BPS is the dataset of Tsung-Ping Chen and Li Su.
+ */
+const BEETHOVEN_MOVEMENTS_BY_EXPERTS: readonly Readonly<{
+  experts: readonly Expert[];
+  movements: readonly string[];
+}>[] = [
+  {
+    experts: [
+      { name: "DCML", file: "analysis_DCML.txt" },
+      { name: "DT", file: "analysis_DT.txt" },
+    ],
+    movements: [
+      ...["Op002_No1/1", "Op002_No1/2", "Op002_No1/3", "Op002_No1/4"],
+      ...["Op031_No1/2", "Op031_No1/3", "Op031_No2/1", "Op031_No2/2"],
+      ...["Op031_No2/3", "Op031_No3/1", "Op031_No3/2", "Op031_No3/3"],
+      ...["Op031_No3/4", "Op049_No1/1", "Op049_No1/2", "Op049_No2/1"],
+      ...["Op049_No2/2", "Op053/1", "Op053/2"],
+    ],
+  },
+  {
+    experts: [
+      { name: "DCML", file: "analysis_DCML.txt" },
+      { name: "BPS", file: "analysis.txt" },
+    ],
+    movements: [
+      ...["Op002_No2/1", "Op002_No3/1", "Op010_No2/1", "Op010_No3/1"],
+      ...["Op014_No1/1", "Op014_No2/1", "Op031_No1/1"],
+      ...["Op057(Appassionata)/1", "Op110/1"],
+    ],
+  },
+  {
+    experts: [
+      { name: "DCML", file: "analysis_DCML.txt" },
+      { name: "BPS", file: "analysis_BPS.txt" },
+    ],
+    movements: ["Op010_No1/1", "Op013(Pathetique)/1", "Op078/1"],
+  },
+  {
+    experts: [
+      { name: "DT", file: "analysis_DT.txt" },
+      { name: "BPS", file: "analysis.txt" },
+    ],
+    movements: ["Op027_No2(Moonlight)/1", "Op028(Pastorale)/1"],
+  },
+  {
+    experts: [
+      { name: "DT", file: "analysis_DT.txt" },
+      { name: "BPS", file: "analysis_BPS.txt" },
+    ],
+    movements: ["Op026/1", "Op027_No1/1"],
+  },
+];
+
 /** The 27 sets of variations that the TAVERN project's two encoders analysed. */
 const VARIATION_SETS = [
   ...["Op34", "Op76", "WoO_63", "WoO_64", "WoO_65", "WoO_66", "WoO_68"],
@@ -98,7 +172,20 @@ const REFERENCE_SET: readonly ReferencePiece[] = [
     },
     ends: "Piece" as const,
     isCore: index < MOZART_CORE,
+    isHeldOut: isHeldOutMovement(movement),
   })),
+  ...BEETHOVEN_MOVEMENTS_BY_EXPERTS.flatMap(({ experts, movements }) =>
+    movements.map((movement) => ({
+      name: `Beethoven ${movement}`,
+      kind: "Beethoven sonata movements" as const,
+      folder: `Piano_Sonatas/Beethoven,_Ludwig_van/${movement}`,
+      score: { root: "Beethoven" as const, file: "score.mxl" },
+      analyses: { root: "Corpus" as const, experts },
+      ends: "Piece" as const,
+      isCore: false,
+      isHeldOut: true,
+    })),
+  ),
   ...[...VARIATION_SETS, ...MOZART_VARIATION_SETS].map((set) => ({
     name: `${set.split(",")[0]} ${set.split("/").at(-1)} theme`,
     kind: "Variation themes" as const,
@@ -113,6 +200,7 @@ const REFERENCE_SET: readonly ReferencePiece[] = [
     },
     ends: "Theme" as const,
     isCore: true,
+    isHeldOut: false,
   })),
   {
     name: "Chopin Op. 28 No. 20",
@@ -122,6 +210,7 @@ const REFERENCE_SET: readonly ReferencePiece[] = [
     analyses: { root: "Local", experts: GOTHAM },
     ends: "Piece",
     isCore: true,
+    isHeldOut: false,
   },
   ...Array.from({ length: 24 }, (_, index) => {
     const number = String(index + 1).padStart(2, "0");
@@ -133,6 +222,7 @@ const REFERENCE_SET: readonly ReferencePiece[] = [
       analyses: { root: "Local" as const, experts: GOTHAM },
       ends: "Piece" as const,
       isCore: index === 0,
+      isHeldOut: false,
     };
   }),
 ];

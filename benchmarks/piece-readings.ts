@@ -3,12 +3,12 @@
  * the figures for the summary, and the places a person will look at first.
  */
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
+import { PARTED } from "./agreed-partings.ts";
 import {
   type AgreedFigures,
   agreedReadingsOf,
   agreedStretchesOfLabels,
   agreedStretchesOfSpans,
-  type Divergence,
 } from "./agreed-readings.ts";
 import type { ComparedSpan } from "./analyst-comparison.ts";
 import { followedOffering } from "./followed-offering.ts";
@@ -25,12 +25,13 @@ import {
   placesOfSpans,
 } from "./moments-by-agreement.ts";
 import { type LayerTimings, offerTimingsOf } from "./offer-timing.ts";
+import type { PartingPlace } from "./parting-places.ts";
 import type { PlacedLabel } from "./place-labels.ts";
 import type { Passage } from "./reference-passage.ts";
 import { placeOf } from "./time-place.ts";
 
-/** A stretch where the engine prefers another reading than the experts', with its place in the score. */
-export type PlacedDivergence = Divergence & Readonly<{ place: string }>;
+/** A place where the engine prefers another reading than the experts', with where it starts in the score. */
+export type PlacedPartingPlace = PartingPlace & Readonly<{ where: string }>;
 
 /**
  * `agreed` counts the hypotheses as the engine holds them, and `followed` the same with unlikely chords still followed counted as offered
@@ -42,15 +43,9 @@ export type PieceReadings = Readonly<{
   timings: LayerTimings;
   moments: MomentFigures;
   blanks: MusicBlanks;
-  divergences: readonly PlacedDivergence[];
+  partingPlaces: readonly PlacedPartingPlace[];
   ideas: readonly IdeaResult[];
 }>;
-
-/** The most stretches of each layer a piece's report lists. */
-const LISTED = { Chord: 10, Key: 5 } as const;
-
-/** Readings the user is never shown come first: never opened, then set aside, then kept behind another. */
-const ORDER = { NeverOpened: 0, SetAside: 1, RankedBehind: 2, Preferred: 3 };
 
 export function pieceReadingsOf(
   experts: readonly Readonly<{
@@ -74,7 +69,7 @@ export function pieceReadingsOf(
     spans === undefined
       ? agreedStretchesOfLabels(experts[0]?.labels ?? [])
       : agreedStretchesOfSpans(spans);
-  const { figures, divergences } = agreedReadingsOf(
+  const { figures, places: partingPlaces } = agreedReadingsOf(
     stretches,
     snapshots,
     onsets,
@@ -97,12 +92,12 @@ export function pieceReadingsOf(
     }),
     moments: momentFiguresOf(places, snapshots, onsets),
     blanks: musicBlanksOf(snapshots, onsets, endOf(passage)),
-    divergences: listed(divergences).map((each) => ({
+    partingPlaces: inListingOrder(partingPlaces).map((each) => ({
       ...each,
-      place: placeOf(
+      where: placeOf(
         each.onset,
         passage.spans,
-        passage.steps[each.event]?.beatLength ?? 0.25,
+        passage.steps[each.parts[0]?.event ?? 0]?.beatLength ?? 0.25,
       ),
     })),
     ideas: ideaResultsOf(ideaMomentsOf(experts), snapshots, onsets),
@@ -116,14 +111,16 @@ const endOf = (passage: Passage) =>
     ...[...passage.spans.values()].map((span) => span.start + span.length),
   );
 
-/** The stretches to list: per layer, the readings never shown first, then the longest. */
-function listed(divergences: readonly Divergence[]): readonly Divergence[] {
-  const ranked = [...divergences].sort(
+/** Every place in the order to list them: chords, then keys, and within each the most serious parting first, then the longest. */
+export function inListingOrder(
+  places: readonly PartingPlace[],
+): readonly PartingPlace[] {
+  const ranked = [...places].sort(
     (one, other) =>
-      ORDER[one.standing] - ORDER[other.standing] ||
+      PARTED.indexOf(one.parting) - PARTED.indexOf(other.parting) ||
       other.end - other.onset - (one.end - one.onset),
   );
   return (["Chord", "Key"] as const).flatMap((layer) =>
-    ranked.filter((each) => each.layer === layer).slice(0, LISTED[layer]),
+    ranked.filter((each) => each.layer === layer),
   );
 }

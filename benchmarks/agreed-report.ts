@@ -1,6 +1,11 @@
-/** Writes as Markdown what the engine does where the experts name the same reading: a table of shares of time, and a line per stretch to look at. */
-import type { AgreedFigures, StandingTally } from "./agreed-readings.ts";
-import type { PlacedDivergence } from "./piece-readings.ts";
+/** Writes as Markdown what the engine does where the experts name the same reading: a table of shares of time, and a line per place to look at. */
+import { PARTED, type Parted, type PlaceCounts } from "./agreed-partings.ts";
+import type {
+  AgreedFigures,
+  Divergence,
+  StandingTally,
+} from "./agreed-readings.ts";
+import type { PlacedPartingPlace } from "./piece-readings.ts";
 
 /** Says in sentences what the table's figures are. */
 export const AGREED_EXPLANATION =
@@ -12,6 +17,12 @@ const WORDS = {
   SetAside: () => "their reading is set aside (closed or unlikely)",
   NeverOpened: () => "their reading is never opened",
   Preferred: () => "their reading is preferred",
+};
+
+const PARTING_WORDS: Record<Parted, string> = {
+  Dropped: "dropped",
+  NeverOffered: "never offered",
+  NotPreferred: "offered but not preferred",
 };
 
 export function agreedTable(
@@ -43,10 +54,45 @@ function cellsOf(then: StandingTally, now: StandingTally): string {
   ].join(" | ");
 }
 
-/** One stretch as a readable line, given who names the reading ("both experts name", "the expert names"). */
-export function divergenceLine(each: PlacedDivergence, naming: string): string {
-  const length = Number((each.end - each.onset).toFixed(2));
-  return `- ${each.place}, ${length} whole notes: ${naming} ${each.reading}; the engine prefers ${each.heard}; ${WORDS[each.standing](each.likelihood)}.`;
+/** One place as a readable line, given who names the reading ("both experts name", "the expert names"). */
+export function placeLine(place: PlacedPartingPlace, naming: string): string {
+  const length = Number((place.end - place.onset).toFixed(2));
+  const readings = runsOf(place.parts).map(runWords).join("; then ");
+  return `- ${place.where}, ${length} whole notes, ${PARTING_WORDS[place.parting]}: ${naming} ${readings}.`;
+}
+
+/** Splits the parts into runs over which the engine prefers the same reading and theirs stands the same. */
+function runsOf(parts: readonly Divergence[]): readonly Divergence[][] {
+  const runs: Divergence[][] = [];
+  for (const part of parts) {
+    const last = runs.at(-1)?.at(-1);
+    const isSame =
+      last !== undefined &&
+      last.heard === part.heard &&
+      WORDS[last.standing](last.likelihood) ===
+        WORDS[part.standing](part.likelihood);
+    if (isSame) runs.at(-1)?.push(part);
+    else runs.push([part]);
+  }
+  return runs;
+}
+
+function runWords(run: readonly Divergence[]): string {
+  const readings = run
+    .map((part) => part.reading)
+    .filter((reading, index, all) => reading !== all[index - 1]);
+  const [first] = run;
+  return first === undefined
+    ? ""
+    : `${readings.join(", then ")}, where the engine prefers ${first.heard} and ${WORDS[first.standing](first.likelihood)}`;
+}
+
+/** Says how many places a layer has in each parting. */
+export function placeCountWords(counts: PlaceCounts): string {
+  const parts = PARTED.map(
+    (parting) => `${counts[parting]} ${PARTING_WORDS[parting]}`,
+  );
+  return `Places: ${parts.join(", ")}.`;
 }
 
 const offered = (tally: StandingTally) => tally.Preferred + tally.RankedBehind;

@@ -83,14 +83,20 @@ describe("agreedReadingsOf", () => {
     ).toBe(0.5);
   });
 
-  it("joins the events of one stretch the engine does not prefer into one", () => {
-    expect(ofTwo("m1 C: ii", "m1 C: ii").divergences).toHaveLength(1);
+  it("joins the events of one stretch the engine does not prefer into one place", () => {
+    expect(ofTwo("m1 C: ii", "m1 C: ii").places).toHaveLength(1);
   });
 
   it("says what the engine prefers where it prefers another reading", () => {
-    expect(ofTwo("m1 C: ii", "m1 C: ii").divergences[0]?.heard).toBe(
+    expect(ofTwo("m1 C: ii", "m1 C: ii").places[0]?.parts[0]?.heard).toBe(
       "G Major (–) in C major",
     );
+  });
+
+  it("counts the places where it never offers their shared chord", () => {
+    expect(
+      ofTwo("m1 C: ii", "m1 C: ii").figures.partings.chord.places.NeverOffered,
+    ).toBe(1);
   });
 
   it("counts the time their shared chord is offered behind another in hindsight as not preferred", () => {
