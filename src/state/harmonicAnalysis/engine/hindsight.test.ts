@@ -159,6 +159,40 @@ describe("settledFinder", () => {
     });
   });
 
+  describe("for a numeral with no end, on a chord closed with no end", () => {
+    const numeralFrom = (start: number) =>
+      settledFinder(
+        new Map<string, Hypothesis>([
+          [
+            "chord",
+            { ...chordForTest("chord", [start, undefined]), status: "Closed" },
+          ],
+          [
+            "numeral",
+            {
+              ...chordForTest("numeral", [start, undefined], ["chord"]),
+              kind: "Numeral",
+              status: "Closed",
+              chordId: "chord",
+            } as unknown as Hypothesis,
+          ],
+        ]),
+        5,
+      );
+
+    it("settles the chord where it began before the start", () => {
+      expect(numeralFrom(4)("chord")).toBe(true);
+    });
+
+    it("settles the numeral where its chord began before the start", () => {
+      expect(numeralFrom(4)("numeral")).toBe(true);
+    });
+
+    it("does not settle the chord where it began at the start", () => {
+      expect(numeralFrom(5)("chord")).toBe(false);
+    });
+  });
+
   describe("for a succession set aside with no end", () => {
     const successionOver = (
       status: "Unlikely" | "Open",

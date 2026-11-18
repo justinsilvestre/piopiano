@@ -66,12 +66,12 @@ export function isBeyondHindsight(
 /**
  * Where the hypothesis's span ends, as far as settling goes. A hypothesis set aside stays as it was last weighed,
  * with no end if it was set aside while the music it reads was sounding, but some such hypotheses still end with that music:
- * - a Roman numeral, unlikely or closed, is a reading of its chord, so it ends where the chord does;
+ * - a Roman numeral, unlikely or closed, is a reading of its chord, so it ends where the chord does, as far as settling goes;
  * - a reading of chords or numerals heard together, such as a succession, a tonicization, a progression, a sequence, an embellishing chord
  *   or an embellishing tone, unlikely or closed, ends where the last of the chords or numerals it rests on does;
  * - a cadence, unlikely or closed, ends where its goal chord does;
  * - a progression still open ends where the last of its numerals does once that has ended, since no chord can extend it after music already settled;
- * - a phrase or a melodic line, unlikely or closed, ends right after it begins, so that it settles once the music it began with lies behind the hindsight.
+ * - a chord, a phrase or a melodic line, unlikely or closed, ends right after it begins, so that it settles once the music it began with lies behind the hindsight.
  */
 export function settlingEndOf(
   hypothesis: Hypothesis,
@@ -81,16 +81,24 @@ export function settlingEndOf(
   if (hypothesis.kind === "Progression")
     return latestEndOf(hypothesis.restsOn, hypotheses);
   if (isLive(hypothesis)) return undefined;
-  if (hypothesis.kind === "Numeral")
-    return hypotheses.get(hypothesis.chordId)?.end;
+  if (hypothesis.kind === "Numeral") {
+    const chord = hypotheses.get(hypothesis.chordId);
+    return chord && settlingEndOf(chord, hypotheses);
+  }
   if (COVERING_KINDS.has(hypothesis.kind))
     return latestEndOf(hypothesis.restsOn, hypotheses);
   if (hypothesis.kind === "Cadence")
     return goalChordEndOf(hypothesis, hypotheses);
-  if (hypothesis.kind === "Phrase" || hypothesis.kind === "Line")
-    return hypothesis.start + 1;
+  if (READ_FROM_START_KINDS.has(hypothesis.kind)) return hypothesis.start + 1;
   return undefined;
 }
+
+/** The kinds of hypothesis that, set aside with no end, settle once they began before the start of the hindsight. */
+const READ_FROM_START_KINDS: ReadonlySet<Hypothesis["kind"]> = new Set([
+  "Chord",
+  "Phrase",
+  "Line",
+]);
 
 /** The kinds of hypothesis that read only the chords or numerals they rest on, besides a key. */
 const COVERING_KINDS: ReadonlySet<Hypothesis["kind"]> = new Set([
