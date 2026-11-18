@@ -43,6 +43,12 @@ const piece = (name: string, fit = 0.4): PieceResult => ({
     falseInHindsight: [],
     derivations: [],
   },
+  phrases: {
+    expert: undefined,
+    minutes: 1,
+    references: [],
+    falseInHindsight: [],
+  },
 });
 
 describe("isCounted", () => {
@@ -56,6 +62,12 @@ describe("isCounted", () => {
 });
 
 describe("summaryMarkdown", () => {
+  it("gives the experts' phrases a section of their own", () => {
+    expect(summaryMarkdown("Title", [piece("one")], [])).toContain(
+      "## Phrases",
+    );
+  });
+
   it("gives each expert of a kind a row", () => {
     expect(summaryMarkdown("Title", [piece("one")], [])).toContain(
       "| Sonatas · B |",

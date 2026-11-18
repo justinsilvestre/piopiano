@@ -17,7 +17,9 @@ import { type Differences, differencesOf } from "./expert-differences.ts";
 import { expertTimelineOf } from "./expert-timeline.ts";
 import { type LabelAgreement, labelAgreementsOf } from "./label-agreement.ts";
 import { type Alignment, alignmentOf } from "./label-fit.ts";
+import { type PhraseFigures, phraseFiguresOf } from "./phrase-figures.ts";
 import { phraseMarksOf } from "./phrase-marks.ts";
+import { dcmlPhrasesOf, markedPhrasesOf } from "./phrase-references.ts";
 import { type PieceReadings, pieceReadingsOf } from "./piece-readings.ts";
 import { type PlacedLabel, placeLabels } from "./place-labels.ts";
 import { type RomanText, readRomanText } from "./read-roman-text.ts";
@@ -71,6 +73,7 @@ export type PieceMeasurement = Readonly<{
   between: PairTotals | undefined;
   differences: Differences | undefined;
   cadences: CadenceFigures;
+  phrases: PhraseFigures;
   details: readonly ExpertDetail[];
 }> &
   PieceReadings;
@@ -111,6 +114,7 @@ export function measurePiece(job: PieceJob): PieceMeasurement {
     between: spans && pairTotalsOf(spans),
     differences: spans && differencesOf(spans, snapshots, onsets),
     cadences: cadencesOf(job, { placed, romanTexts, snapshots, passage }),
+    phrases: phrasesOf(job, { placed, romanTexts, snapshots, passage }),
     details,
     ...pieceReadingsOf(
       job.experts.map((each, index) => ({
@@ -161,6 +165,32 @@ function cadencesOf(
       minutes: minutesOf(passage),
     },
     score,
+  );
+}
+
+/** What the engine does with the phrases of the first expert who marks them: DCML's in its harmonies table, or those of an expert who marks phrase ends. */
+function phrasesOf(
+  job: PieceJob,
+  { placed, romanTexts, snapshots, passage }: Parameters<typeof cadencesOf>[1],
+): PhraseFigures {
+  const index = job.experts.findIndex(
+    (each) => each.cadenceTable !== undefined || each.marksPhraseEnds,
+  );
+  const expert = job.experts[index];
+  const phrases =
+    expert === undefined
+      ? []
+      : expert.cadenceTable !== undefined
+        ? dcmlPhrasesOf(expert.cadenceTable, passage.spans)
+        : markedPhrasesOf(expert.text, placed[index] ?? []);
+  return phraseFiguresOf(
+    { expert: expert?.name, phrases },
+    snapshots,
+    {
+      onsets: passage.steps.map((step) => step.timestamp),
+      minutes: minutesOf(passage),
+    },
+    scoreFactsOf(passage, romanTexts[0] ?? { beatLength: 0.25, meters: [] }),
   );
 }
 

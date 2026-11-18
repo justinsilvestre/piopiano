@@ -12,6 +12,7 @@ import { ideaPatternLine, isPatternUnnamed } from "./idea-pattern-report.ts";
 import { ideaLine, isUnseen } from "./idea-report.ts";
 import { type Alignment, isClearlyAligned } from "./label-fit.ts";
 import { momentTable } from "./moment-report.ts";
+import { phraseLines } from "./phrase-report.ts";
 import type {
   ExpertDetail,
   ExpertFigures,
@@ -47,6 +48,8 @@ export function pieceReport(
     lines(piece.ideas.filter(isPatternUnnamed).map(ideaPatternLine)),
     "## Cadences",
     ...cadenceLines(piece.cadences),
+    "## Phrases",
+    ...phraseLines(piece.phrases),
     ...piece.experts.flatMap((figures, index) =>
       expertSection(name, piece.events, figures, piece.details[index]),
     ),
