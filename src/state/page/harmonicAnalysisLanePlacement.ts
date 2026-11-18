@@ -24,7 +24,7 @@ import { barsWithGroupsAt } from "#state/page/harmonicAnalysisChordGroupsShown.t
 import { withDroppedKeys } from "#state/page/harmonicAnalysisDroppedKeys.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
 import { onsetsOf } from "#state/page/harmonicAnalysisOnsets.ts";
-import { rowsOf } from "#state/page/harmonicAnalysisRows.ts";
+import { rowsOf, stackedRowsOf } from "#state/page/harmonicAnalysisRows.ts";
 import type { Stretch } from "#state/page/harmonicAnalysisStretch.ts";
 import { type Voice, voiceOf } from "#state/page/harmonicAnalysisVoices.ts";
 
@@ -38,7 +38,7 @@ export type Placed = Readonly<{
 }>;
 
 /**
- * The bars of one lane at an event, each in the highest row where it overlaps none above it. Voices come in their order on the score, the melody first.
+ * The bars of one lane at an event, each in the highest row where it overlaps none above it, or in the key row beneath every likelier bar it overlaps. Voices come in their order on the score, the melody first.
  * Within a voice, and in the other lanes, readings come from the likeliest down, keys as `keyRankFinder` ranks them,
  * so that the key preferred at the latest note lies on top even where another began earlier. Of readings equally likely, those that stand on their own
  * come before those that rest on a reading of the same lane, so that a phrase lies above its parts, and a key above the change of key that explains it.
@@ -64,12 +64,14 @@ export function placedInLane(
   const spans = ranked.map((belief) => spanUntil(belief.span, until));
   const rows = ranked.some((belief) => voiceOf(belief.hypothesis))
     ? voiceRowsOf(analysis, ranked, spans)
-    : rowsOf(
-        onsetsOf(analysis),
-        ranked.map((belief, index) =>
-          withRoomForName(analysis, belief, spans[index] ?? NO_SPAN),
-        ),
-      );
+    : ranked.some((belief) => belief.hypothesis.layer === "Key")
+      ? stackedRowsOf(spans)
+      : rowsOf(
+          onsetsOf(analysis),
+          ranked.map((belief, index) =>
+            withRoomForName(analysis, belief, spans[index] ?? NO_SPAN),
+          ),
+        );
   const placed = ranked.map((belief, index) => ({
     belief,
     ...(spans[index] ?? NO_SPAN),
