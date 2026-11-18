@@ -5,6 +5,9 @@ import { readRomanText } from "./read-roman-text.ts";
 const K330_2_DT =
   "/corpus/Piano_Sonatas/Mozart,_Wolfgang_Amadeus/K330/2/analysis_DT.txt";
 
+const K310_3_DT =
+  "/corpus/Piano_Sonatas/Mozart,_Wolfgang_Amadeus/K310/3/analysis_DT.txt";
+
 /** The shape of the error: a copy of the opening placed after a passage in the parallel minor, with no key restated. */
 const copiedAfterMinor = [
   "m0 F: I",
@@ -25,6 +28,15 @@ describe("correctedAnalysis", () => {
       correctedAnalysis(K330_2_DT, "m0 F: I\nm1 I\nm2 f: i\nm41-60 = m1-20"),
     );
     expect(read.labels.find((each) => each.measure === 41)?.key.mode).toBe(
+      "Major",
+    );
+  });
+
+  it("writes A major where DT's K310/3 starts its A-major theme without a key", () => {
+    const read = readRomanText(
+      correctedAnalysis(K310_3_DT, "m1 a: i\nm2 V\nm143 I\nm144 ii"),
+    );
+    expect(read.labels.find((each) => each.measure === 143)?.key.mode).toBe(
       "Major",
     );
   });
