@@ -86,10 +86,6 @@ import {
 } from "#state/harmonicAnalysis/engine/keyStanding.ts";
 import { likelihoodsAmong } from "#state/harmonicAnalysis/engine/likelihood.ts";
 import { likelihoodChanges } from "#state/harmonicAnalysis/engine/likelihoodChanges.ts";
-import {
-  voiceLines,
-  withLinesReplaced,
-} from "#state/harmonicAnalysis/engine/lineHypotheses.ts";
 import { MapWithFallback } from "#state/harmonicAnalysis/engine/mapWithFallback.ts";
 import { derivedModulations } from "#state/harmonicAnalysis/engine/modulationHypotheses.ts";
 import { derivedModulationTechniques } from "#state/harmonicAnalysis/engine/modulationTechniqueHypotheses.ts";
@@ -127,6 +123,10 @@ import { derivedSuccessions } from "#state/harmonicAnalysis/engine/successionHyp
 import { derivedTonicizations } from "#state/harmonicAnalysis/engine/tonicizationHypotheses.ts";
 import { VersionedMap } from "#state/harmonicAnalysis/engine/versionedMap.ts";
 import {
+  type VoicesHeard,
+  voicesRevised,
+} from "#state/harmonicAnalysis/engine/voicesHeard.ts";
+import {
   type Heard,
   heardUpTo,
 } from "#state/harmonicAnalysis/observations/heard.ts";
@@ -161,6 +161,8 @@ export type Memory = Readonly<{
   keyRanking: Ranking | undefined;
   /** How late each note that waits for its resolution may be answered, as heard by the event. */
   reaches: Reaches;
+  /** The melody and inner-voice hypotheses as heard by the event. */
+  voices: VoicesHeard | undefined;
 }>;
 
 type RankingStarts = Readonly<Partial<Record<RankedKind, RankingStart>>>;
@@ -187,6 +189,7 @@ export function* snapshotsOf(
     rankingStarts: {},
     keyRanking: undefined,
     reaches: noReaches(),
+    voices: undefined,
   };
   let likelihoodsBefore: ReadonlyMap<string, number> = new Map();
   const expectations = new ExpectationBook(RAISERS);
@@ -362,6 +365,7 @@ export function revised(
     add(build(withoutSettled(log.take(name), isSettled), keyStanding));
     log.seeOwn(name);
   };
+  let voices = memory.voices;
   let isBassLikelyAt = (_id: string, _event: number) => true;
   let keyShortfallAt: KeyShortfallAt = () => 0;
   const rank = (kind: RankedKind) => {
@@ -398,7 +402,9 @@ export function revised(
     if (kind === "Bass") {
       isBassLikelyAt = ranked.isLikelyAt;
       add(chordsOverUnlikelyBasses(found, isBassLikelyAt));
-      for (const line of linesAfter(heard, found, ranked.ranking))
+      const lines = linesAfter(heard, found, ranked.ranking, memory.voices);
+      voices = lines.voices;
+      for (const line of lines.lines)
         if (!equals(found.get(line.id), line)) found.set(line.id, line);
     }
     if (kind === "Phrase") add(cadencesFollowingPhrases(found));
@@ -553,6 +559,7 @@ export function revised(
         heard,
         harmoniesOf(rankings.Chord?.best ?? [], found),
       ),
+      voices,
     },
   };
 }
@@ -599,19 +606,23 @@ function toldBy(
   return told.condition === rankedFindings.fallen ? [] : [told];
 }
 
-/** The melody and inner-voice hypotheses as the best path of bass hypotheses leaves them, with those it no longer gives closed. */
+/**
+ * The melody and inner-voice hypotheses as the best path of bass hypotheses leaves them, with those it no longer gives closed,
+ * leaving out those heard as before, and the voices as now heard.
+ */
 function linesAfter(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
   basses: Ranking,
-): readonly Hypothesis[] {
+  before: VoicesHeard | undefined,
+): ReturnType<typeof voicesRevised> {
   const bassNoteIds = new Set(
     basses.best.flatMap((step) => {
       const bass = hypotheses.get(step.id);
       return bass?.kind === "Bass" ? [bass.noteId] : [];
     }),
   );
-  return withLinesReplaced(hypotheses, voiceLines(heard, bassNoteIds));
+  return voicesRevised(heard, hypotheses, bassNoteIds, before);
 }
 
 /** The changes without those of settled hypotheses, which the builders of derived layers no longer work from. */

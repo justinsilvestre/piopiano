@@ -39,8 +39,24 @@ export function voiceLines(
   const lines = new Map<number, ObservedNote[]>();
   for (const note of heard.notes) {
     const root = lineOf(heard.observations, note.id);
-    lines.set(root, [...(lines.get(root) ?? []), note]);
+    const notes = lines.get(root);
+    if (notes === undefined) lines.set(root, [note]);
+    else notes.push(note);
   }
+  return [...lines.values()].flatMap((notes) =>
+    linesAmong(heard, notes, bassNoteIds),
+  );
+}
+
+/**
+ * The melody and inner-voice hypotheses of a run of one line's notes, in order, given the notes heard as the bass.
+ * The run begins with the line's first note or with the note after the end of one of its hypotheses.
+ */
+export function linesAmong(
+  heard: Heard,
+  notes: readonly ObservedNote[],
+  bassNoteIds: ReadonlySet<number>,
+): readonly LineHypothesis[] {
   const roleOf = (note: ObservedNote): Role | undefined => {
     if (bassNoteIds.has(note.id)) return undefined;
     const top = topAt(heard, note.eventIndex);
@@ -49,9 +65,7 @@ export function voiceLines(
       ? "Melody"
       : "Inner";
   };
-  return [...lines.values()].flatMap((notes) =>
-    stretchesOf(notes, roleOf).map(lineHypothesis),
-  );
+  return stretchesOf(notes, roleOf).map(lineHypothesis);
 }
 
 /** The given line hypotheses, with any earlier one still live that they no longer include closed. */
@@ -128,7 +142,7 @@ function lineHypothesis({ role, notes, next }: Stretch): LineHypothesis {
 }
 
 /** The id of the first note of the note's melodic line, which names the line. */
-function lineOf(observations: Observations, id: number): number {
+export function lineOf(observations: Observations, id: number): number {
   const known = rootsByObservations.get(observations) ?? new Map();
   rootsByObservations.set(observations, known);
   const found = known.get(id);

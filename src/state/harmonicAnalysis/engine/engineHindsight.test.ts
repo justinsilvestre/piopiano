@@ -24,6 +24,7 @@ const memory = {
   rankingStarts: {},
   keyRanking: undefined,
   reaches: noReaches(),
+  voices: undefined,
 };
 
 /** A chord over the first two events that no note supports, as the engine had it before the given event. */
