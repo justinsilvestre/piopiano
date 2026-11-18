@@ -12,6 +12,7 @@ import {
   isLive,
   type KeyHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { LayeredMap } from "#state/harmonicAnalysis/engine/layeredMap.ts";
 import {
   meetingAmong,
   meets,
@@ -36,7 +37,7 @@ export class Revision extends Map<string, Hypothesis> {
   readonly #log: Entry[] = [];
   /** Shared by every revision made from this one and added to as the music goes on. */
   readonly #shared: Shared;
-  readonly #dependents: Map<string, readonly string[]>;
+  readonly #dependents: LayeredMap<readonly string[]>;
   /** The listed hypotheses of each kind. A kind's map may be shared with the revision this one was made from, or with one made from it, until either changes that kind. */
   readonly #kinds: Map<Hypothesis["kind"], Map<string, Hypothesis>>;
   readonly #ownKinds = new Set<Hypothesis["kind"]>();
@@ -49,7 +50,7 @@ export class Revision extends Map<string, Hypothesis> {
     for (const [id, hypothesis] of before) super.set(id, hypothesis);
     if (before instanceof Revision) {
       this.#shared = before.#shared;
-      this.#dependents = new Map(before.#dependents);
+      this.#dependents = new LayeredMap(before.#dependents);
       this.#kinds = new Map(before.#kinds);
       before.#ownKinds.clear();
       return;
@@ -59,7 +60,7 @@ export class Revision extends Map<string, Hypothesis> {
       order: new Map(),
       settledInOrder: new Map(),
     };
-    this.#dependents = new Map();
+    this.#dependents = new LayeredMap();
     this.#kinds = new Map();
     for (const hypothesis of before.values()) this.#index(hypothesis);
   }
