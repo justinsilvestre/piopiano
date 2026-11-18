@@ -5,6 +5,7 @@
  * Any other note sounding within the chord's span must be one of its members, a bass held into it aside,
  * and no note heard with it may be spelled as another chord's note with a member's sound.
  * A chord already open opens again only once another chord has begun since, or where a span ends with another of its members in the bass.
+ * A beat whose notes are all one pitch class, which the chord sounding has as a member, opens no chord: that chord runs through it.
  * Two pitch classes are enough to open a triad, whichever members they are, since context decides which chord a few notes belong to (Temperley, pp. 140, 148).
  * A seventh chord needs three members, its seventh among them and sounding within its span; a ninth chord four, with its seventh and ninth;
  * and an augmented sixth chord three, with its bass and the augmented sixth above it.
@@ -313,6 +314,7 @@ function openedAtLatest(
   const latest = heard.eventIndex;
   const counts = (note: ObservedNote) => !isPossibleOrnament(heard, note);
   const beat = notesOfBeat(heard);
+  if (isCarriedThrough(beat.notes, context.chords)) return [];
   const lowest = lowestOf(beat.notes);
   const first = Math.max(beat.start, lowest?.eventIndex ?? latest);
   const rootBelow =
@@ -372,6 +374,36 @@ function openedAtLatest(
       return withinChangeOfCheapest(heard, found, notes, context.chords);
   }
   return [];
+}
+
+/**
+ * Whether the notes of the beat are all one pitch class, which every chord heard sounding has as a member.
+ * A lone line or octave is heard within the harmony around it rather than as a chord of its own (Temperley, 2001, pp. 158–59),
+ * and naming a harmony from it alone is largely arbitrary (Kostka, Payne & Almén, p. 213), so it opens none and the chord sounding runs through it.
+ * A chord still open from before another chord began is not the chord sounding before, so it carries nothing through.
+ */
+function isCarriedThrough(
+  notes: readonly ObservedNote[],
+  chords: readonly ChordHypothesis[],
+): boolean {
+  const pitchClasses = new Set(notes.map((note) => note.pitchClass));
+  const [only] = pitchClasses;
+  const live = chords.filter(isLive);
+  const sounding = live.filter(
+    (each) =>
+      each.status === "Open" &&
+      !live.some(
+        (other) =>
+          other.start > each.start &&
+          chordId(other.chord) !== chordId(each.chord),
+      ),
+  );
+  return (
+    pitchClasses.size === 1 &&
+    only !== undefined &&
+    sounding.length > 0 &&
+    sounding.every((each) => pitchClassesOf(each.chord).includes(only))
+  );
 }
 
 /**

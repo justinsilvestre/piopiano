@@ -185,6 +185,27 @@ describe("openedChords", () => {
     expect(hypothesisAt(snapshotsOf(events), 3, "chord:1:G")).toBeUndefined();
   });
 
+  it("opens no chord from a beat of one pitch class that the chord sounding has as a member", () => {
+    const events: readonly TestEvent[] = [
+      {
+        at: 0,
+        notes: [
+          { name: "E4", length: 1 / 4 },
+          { name: "G4", length: 1 / 4 },
+          { name: "C3", length: 1 / 4, hand: "LeftHand" },
+        ],
+      },
+      {
+        at: 1 / 4,
+        notes: [
+          { name: "E5", length: 1 / 4 },
+          { name: "E4", length: 1 / 4, hand: "LeftHand" },
+        ],
+      },
+    ];
+    expect(hypothesisAt(snapshotsOf(events), 1, "chord:1:Em")).toBeUndefined();
+  });
+
   describe("from a major triad's seventh struck without its root", () => {
     /** A D major triad over a D3 struck for a beat, then the given left-hand notes on the second beat. */
     const thenOnBeatTwo = (
