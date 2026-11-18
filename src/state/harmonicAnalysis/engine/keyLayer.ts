@@ -122,11 +122,10 @@ export function steppedKeyLayer(
     },
     hypotheses: [
       ...given.filter((each) => each !== held.get(each.id)),
-      ...closed(
-        held,
-        new Set(named.map((each) => each.id)),
-        places.firstEventOf(search.tracedFrom),
-      ),
+      ...closed(held, new Set(named.map((each) => each.id)), {
+        weighedFrom: places.firstEventOf(search.tracedFrom),
+        latestEvent: heard.eventIndex,
+      }),
     ],
     ranking,
     windowStart: places.firstEventOf(window),
@@ -274,18 +273,24 @@ function confirmationHeld(
   return confirmations[0];
 }
 
-/** The live key hypotheses held whose span reaches the segments weighed again, and which are no longer given, closed. */
+/**
+ * The live key hypotheses held whose span reaches the segments weighed again, and which are no longer given, closed.
+ * One that was open ends at the latest event, so that it can settle once the hindsight has passed it.
+ */
 function closed(
   held: ReadonlyMap<string, Hypothesis>,
   given: ReadonlySet<string>,
-  weighedFrom: number,
+  {
+    weighedFrom,
+    latestEvent,
+  }: Readonly<{ weighedFrom: number; latestEvent: number }>,
 ): readonly KeyHypothesis[] {
   return ofKinds(held, ["Key"]).flatMap((each) =>
     each.kind === "Key" &&
     isLive(each) &&
     (each.end === undefined || each.end > weighedFrom) &&
     !given.has(each.id)
-      ? [{ ...each, status: "Closed" as const }]
+      ? [{ ...each, status: "Closed" as const, end: each.end ?? latestEvent }]
       : [],
   );
 }

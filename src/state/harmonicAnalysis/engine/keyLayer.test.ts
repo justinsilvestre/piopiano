@@ -74,6 +74,10 @@ describe("steppedKeyLayer", () => {
       expect(given(10, "key:9:A")?.status).toBe("Closed");
     });
 
+    it("ends an open hypothesis it closes at the latest event", () => {
+      expect(given(10, "key:9:A")?.end).toBe(10);
+    });
+
     it("opens the same hypothesis again when its run comes back", () => {
       expect([
         given(11, "key:8:D")?.status,
