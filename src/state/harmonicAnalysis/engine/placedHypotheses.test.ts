@@ -37,4 +37,14 @@ describe("meetingAmong", () => {
     const open = chordForTest("open", [5, undefined]);
     expect(meetingAmong([short, open], 300, 300)).toEqual([open]);
   });
+
+  it("finds hypotheses in order of rank, given their ranks", () => {
+    const ranks = new Map([
+      [long.id, 1],
+      [short.id, 0],
+    ]);
+    expect(
+      meetingAmong([short, long], 11, 11, (each) => ranks.get(each.id) ?? 0),
+    ).toEqual([short, long]);
+  });
 });

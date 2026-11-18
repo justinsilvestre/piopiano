@@ -84,7 +84,11 @@ export class Revision extends Map<string, Hypothesis> {
     for (const id of ids) {
       const hypothesis = super.get(id);
       if (hypothesis === undefined) continue;
-      this.#shared.settled.add(hypothesis, endOf(hypothesis));
+      this.#shared.settled.add(
+        hypothesis,
+        endOf(hypothesis),
+        this.#shared.order.get(id) ?? 0,
+      );
       super.delete(id);
       this.#kinds.get(hypothesis.kind)?.delete(id);
       this.#lists.delete(hypothesis.kind);
@@ -140,12 +144,17 @@ export class Revision extends Map<string, Hypothesis> {
     from: number,
     to: number,
   ): readonly Hypothesis[] {
-    return kinds.flatMap((kind) =>
-      this.inFirstSetOrder([
-        ...meetingAmong(this.ofKind(kind), from, to),
-        ...this.settledMeeting(kind, from, to),
-      ]),
-    );
+    const { order } = this.#shared;
+    const rankOf = (each: Hypothesis) => order.get(each.id) ?? 0;
+    return kinds.flatMap((kind) => {
+      const listed = meetingAmong(this.ofKind(kind), from, to, rankOf);
+      const settled = this.#shared.settled
+        .meetingInRankOrder(kind, from, to)
+        .filter((each) => !super.has(each.id));
+      return settled.length === 0
+        ? listed
+        : this.mergedInFirstSetOrder(listed, settled);
+    });
   }
 
   /**

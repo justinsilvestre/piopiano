@@ -11,25 +11,47 @@ import { keyId } from "#state/harmonicAnalysis/patterns/key.ts";
  */
 const TIERS = [4, 16, 64] as const;
 
-/** A hypothesis with the event its span is taken to end at, which a settled hypothesis may give although it names no end. */
-type Placed = Readonly<{ hypothesis: Hypothesis; end: number | undefined }>;
+/**
+ * A hypothesis with the event its span is taken to end at, which a settled hypothesis may give although it names no end,
+ * and its rank in the order the caller lists hypotheses in.
+ */
+type Placed = Readonly<{
+  hypothesis: Hypothesis;
+  end: number | undefined;
+  rank: number;
+}>;
 
 /** The hypotheses of each tier, ordered by where they begin, and those with long or open spans. */
 type Kept = { tiers: Placed[][]; long: Placed[] };
 
 const keptByList = new WeakMap<readonly Hypothesis[], Kept>();
+const rankedByList = new WeakMap<readonly Hypothesis[], Kept>();
 
-/** The hypotheses of the list whose span meets the events from `from` to `to`, both included, through an index kept while the list is. */
+/**
+ * The hypotheses of the list whose span meets the events from `from` to `to`, both included, through an index kept while the list is.
+ * Given each hypothesis's rank, they come in order of rank, those of the same rank as the index finds them.
+ */
 export function meetingAmong(
   list: readonly Hypothesis[],
   from: number,
   to: number,
+  rankOf?: (hypothesis: Hypothesis) => number,
 ): readonly Hypothesis[] {
+  const byList = rankOf === undefined ? keptByList : rankedByList;
   const kept =
-    keptByList.get(list) ??
-    keptOf(list.map((hypothesis) => ({ hypothesis, end: hypothesis.end })));
-  keptByList.set(list, kept);
-  return meetingIn(kept, from, to);
+    byList.get(list) ??
+    keptOf(
+      list.map((hypothesis) => ({
+        hypothesis,
+        end: hypothesis.end,
+        rank: rankOf?.(hypothesis) ?? 0,
+      })),
+    );
+  byList.set(list, kept);
+  const found = placedMeeting(kept, from, to);
+  return (rankOf === undefined ? found : inRankOrder(found)).map(
+    (each) => each.hypothesis,
+  );
 }
 
 export class PlacedHypotheses {
@@ -47,8 +69,8 @@ export class PlacedHypotheses {
     return this.#byId.has(id);
   }
 
-  /** Keeps the hypothesis, found by place as far as the given end, which is its own unless said otherwise. */
-  add(hypothesis: Hypothesis, end = hypothesis.end): void {
+  /** Keeps the hypothesis, found by place as far as the given end, which is its own unless said otherwise, with its rank among the hypotheses kept. */
+  add(hypothesis: Hypothesis, end = hypothesis.end, rank = 0): void {
     this.#byId.set(hypothesis.id, hypothesis);
     const ofKind = this.#all.get(hypothesis.kind) ?? [];
     ofKind.push(hypothesis);
@@ -66,7 +88,7 @@ export class PlacedHypotheses {
     }
     const kept = this.#byKind.get(hypothesis.kind) ?? keptOf([]);
     this.#byKind.set(hypothesis.kind, kept);
-    const placed = { hypothesis, end };
+    const placed = { hypothesis, end, rank };
     const tier = tierOf(placed);
     if (tier === undefined) {
       kept.long.push(placed);
@@ -88,7 +110,23 @@ export class PlacedHypotheses {
     to: number,
   ): readonly Hypothesis[] {
     const kept = this.#byKind.get(kind);
-    return kept === undefined ? [] : meetingIn(kept, from, to);
+    return kept === undefined
+      ? []
+      : placedMeeting(kept, from, to).map((each) => each.hypothesis);
+  }
+
+  /** The hypotheses of the kind whose span meets the events from `from` to `to`, both included, in order of rank. */
+  meetingInRankOrder(
+    kind: Hypothesis["kind"],
+    from: number,
+    to: number,
+  ): readonly Hypothesis[] {
+    const kept = this.#byKind.get(kind);
+    return kept === undefined
+      ? []
+      : inRankOrder(placedMeeting(kept, from, to)).map(
+          (each) => each.hypothesis,
+        );
   }
 
   /** The hypotheses of the kind whose own span ends at the event, in the order they were kept. */
@@ -128,10 +166,17 @@ function keptOf(list: readonly Placed[]): Kept {
   return kept;
 }
 
-function meetingIn(kept: Kept, from: number, to: number): Hypothesis[] {
+/** The placed hypotheses in order of rank, those of the same rank in the order given. */
+function inRankOrder(placed: Placed[]): readonly Placed[] {
+  return placed.length < 2
+    ? placed
+    : placed.sort((one, other) => one.rank - other.rank);
+}
+
+function placedMeeting(kept: Kept, from: number, to: number): Placed[] {
   const isMeeting = ({ hypothesis, end }: Placed) =>
     hypothesis.start <= to && (end ?? Infinity) >= from;
-  const found = kept.long.filter(isMeeting).map((each) => each.hypothesis);
+  const found = kept.long.filter(isMeeting);
   kept.tiers.forEach((ordered, tier) => {
     for (
       let index = firstStartingFrom(ordered, from - (TIERS[tier] ?? 0));
@@ -140,7 +185,7 @@ function meetingIn(kept: Kept, from: number, to: number): Hypothesis[] {
       index++
     ) {
       const each = ordered[index] as Placed;
-      if (isMeeting(each)) found.push(each.hypothesis);
+      if (isMeeting(each)) found.push(each);
     }
   });
   return found;
