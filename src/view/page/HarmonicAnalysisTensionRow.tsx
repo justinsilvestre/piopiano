@@ -62,8 +62,9 @@ export function TensionRow({
           ))}
         </ul>
       </div>
-      {row.columns.slice(from, to).map((column, offset) => {
-        const index = from + offset;
+      {indicesFrom(from, Math.min(to, eventIndex + 1)).map((index) => {
+        const column = row.columnAt(index);
+        if (column === undefined) return null;
         const onset = analysis.events[index]?.onset ?? 0;
         const left = positions.leftAt(onset);
         return (
@@ -77,7 +78,7 @@ export function TensionRow({
               4,
             )}
             column={column}
-            behind={row.behind?.[index]}
+            behind={row.behindAt?.(index)}
             isChosen={index === chosenEvent}
           />
         );
@@ -145,4 +146,11 @@ function descriptionOf(column: TensionColumn): string {
     const sum = column[band]?.sum;
     return `${BAND_NAMES[band].toLowerCase()} ${sum ?? "not measured"}`;
   }).join(", ");
+}
+
+function indicesFrom(from: number, to: number): readonly number[] {
+  return Array.from(
+    { length: Math.max(0, to - from) },
+    (_, offset) => from + offset,
+  );
 }

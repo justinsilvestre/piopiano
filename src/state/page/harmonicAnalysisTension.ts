@@ -4,17 +4,17 @@
  * the most likely way is kept behind it to compare.
  */
 import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
-import type { TensionColumn } from "#state/harmonicAnalysis/hearing.ts";
+import type { TensionColumnFinder } from "#state/harmonicAnalysis/engine/toTension.ts";
 import {
   rootFollowed,
   tensionAt,
 } from "#state/page/harmonicAnalysisHearing.ts";
 
 export type TensionRow = Readonly<{
-  /** By event, from the first to the cursor. */
-  columns: readonly TensionColumn[];
-  /** The most likely way of hearing's columns, while the row follows another. */
-  behind: readonly TensionColumn[] | undefined;
+  /** Finds the column of an event up to the cursor. */
+  columnAt: TensionColumnFinder;
+  /** Finds the most likely way of hearing's column, while the row follows another. */
+  behindAt: TensionColumnFinder | undefined;
 }>;
 
 export function tensionRow(
@@ -24,7 +24,8 @@ export function tensionRow(
 ): TensionRow {
   const rootId = rootFollowed(analysis, eventIndex, chosenId);
   return {
-    columns: tensionAt(analysis, eventIndex, rootId),
-    behind: rootId === undefined ? undefined : tensionAt(analysis, eventIndex),
+    columnAt: tensionAt(analysis, eventIndex, rootId),
+    behindAt:
+      rootId === undefined ? undefined : tensionAt(analysis, eventIndex),
   };
 }

@@ -7,7 +7,7 @@ import {
 } from "#state/harmonicAnalysis/analysis.ts";
 import { type Belief, beliefIn } from "#state/harmonicAnalysis/belief.ts";
 import { likelihoodBehind } from "#state/harmonicAnalysis/engine/likelihood.ts";
-import { interpretationsAt } from "#state/harmonicAnalysis/interpretation.ts";
+import { mostLikelyInterpretationAt } from "#state/harmonicAnalysis/interpretation.ts";
 import {
   type Band,
   bandOfShare,
@@ -32,7 +32,10 @@ export function rankFinder(
   analysis: Analysis,
   eventIndex: number,
 ): (belief: Belief, place?: number) => Rank {
-  const mostLikelyIds = interpretationsAt(analysis, eventIndex)[0]?.memberIds;
+  const mostLikelyIds = mostLikelyInterpretationAt(
+    analysis,
+    eventIndex,
+  )?.memberIds;
   const worksOutLikelihoods = likelihoodsAt(analysis, eventIndex) !== undefined;
   const rivalsOf = liveRivalFinder(analysis, eventIndex);
   const placeFinder = keyPlaceFinder(analysis, eventIndex);

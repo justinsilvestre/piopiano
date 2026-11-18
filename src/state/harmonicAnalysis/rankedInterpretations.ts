@@ -28,28 +28,33 @@ export function rankedInterpretationsAt(
   analysis: Analysis,
   eventIndex: number,
 ): readonly Interpretation[] | undefined {
-  const rankings = rankingsAt(analysis, eventIndex);
-  if (rankings === undefined) return undefined;
-  const live = liveBeliefsAt(analysis, eventIndex);
-  const byId = new Map(live.map((belief) => [belief.hypothesis.id, belief]));
-  const ranked = Object.values(rankings);
-  const rankedIds = new Set(ranked.flatMap(idsRanked));
-  const candidates = live.filter(
-    (belief) => !rankedIds.has(belief.hypothesis.id),
+  const mostLikely = mostLikelyRankedAt(analysis, eventIndex);
+  const alternatives = alternativesRankedAt(analysis, eventIndex);
+  return mostLikely && alternatives && [mostLikely, ...alternatives];
+}
+
+/** The most likely interpretation after the event, from the best path of each ranked layer; undefined without rankings. */
+export function mostLikelyRankedAt(
+  analysis: Analysis,
+  eventIndex: number,
+): Interpretation | undefined {
+  const grower = growerAt(analysis, eventIndex);
+  return (
+    grower && {
+      memberIds: grower.grown(grower.ranked.flatMap((ranking) => ranking.best)),
+      root: undefined,
+    }
   );
-  const grown = (segments: readonly Segment[]) =>
-    new Set(
-      closure(
-        analysis,
-        candidates,
-        membersOf(
-          analysis,
-          eventIndex,
-          segments.filter((each) => byId.has(each.id)),
-        ),
-        eventIndex,
-      ).keys(),
-    );
+}
+
+/** The alternative interpretations after the event, one for each alternative of a ranked layer, least far behind first; undefined without rankings. */
+export function alternativesRankedAt(
+  analysis: Analysis,
+  eventIndex: number,
+): readonly Interpretation[] | undefined {
+  const grower = growerAt(analysis, eventIndex);
+  if (grower === undefined) return undefined;
+  const { ranked, byId, grown } = grower;
   const alternatives = ranked.flatMap((ranking) =>
     ranking.alternatives.flatMap((alternative) => {
       const root = byId.get(alternative.id);
@@ -72,15 +77,36 @@ export function rankedInterpretationsAt(
           ];
     }),
   );
-  return [
-    {
-      memberIds: grown(ranked.flatMap((ranking) => ranking.best)),
-      root: undefined,
-    },
-    ...alternatives
-      .sort((first, second) => first.shortfall - second.shortfall)
-      .map((each) => each.interpretation),
-  ];
+  return alternatives
+    .sort((first, second) => first.shortfall - second.shortfall)
+    .map((each) => each.interpretation);
+}
+
+/** The rankings after the event, the live beliefs by id, and a way to grow the segments of paths into an interpretation's members. */
+function growerAt(analysis: Analysis, eventIndex: number) {
+  const rankings = rankingsAt(analysis, eventIndex);
+  if (rankings === undefined) return undefined;
+  const live = liveBeliefsAt(analysis, eventIndex);
+  const byId = new Map(live.map((belief) => [belief.hypothesis.id, belief]));
+  const ranked = Object.values(rankings);
+  const rankedIds = new Set(ranked.flatMap(idsRanked));
+  const candidates = live.filter(
+    (belief) => !rankedIds.has(belief.hypothesis.id),
+  );
+  const grown = (segments: readonly Segment[]) =>
+    new Set(
+      closure(
+        analysis,
+        candidates,
+        membersOf(
+          analysis,
+          eventIndex,
+          segments.filter((each) => byId.has(each.id)),
+        ),
+        eventIndex,
+      ).keys(),
+    );
+  return { ranked, byId, grown };
 }
 
 function idsRanked(ranking: Ranking): readonly string[] {

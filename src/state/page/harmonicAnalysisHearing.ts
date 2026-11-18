@@ -8,10 +8,8 @@ import {
   expectationsOf,
   tensionOf,
 } from "#state/harmonicAnalysis/engine/toHearing.ts";
-import type {
-  ExpectationShown,
-  TensionColumn,
-} from "#state/harmonicAnalysis/hearing.ts";
+import type { TensionColumnFinder } from "#state/harmonicAnalysis/engine/toTension.ts";
+import type { ExpectationShown } from "#state/harmonicAnalysis/hearing.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
 
 /**
@@ -37,15 +35,17 @@ export function expectationsAt(
   return remembered(expectationsKept, asked, expectationsOf) ?? [];
 }
 
-/** How far each event up to the given one lies from rest, as the most likely way of hearing, or the likeliest that takes the reading given, hears it then. */
+/** Finds how far each event up to the given one lies from rest, as the most likely way of hearing, or the likeliest that takes the reading given, hears it then. */
 export function tensionAt(
   analysis: Analysis,
   eventIndex: number,
   throughId?: string,
-): readonly TensionColumn[] {
+): TensionColumnFinder {
   const asked = { analysis, eventIndex, throughId };
-  return remembered(tensionKept, asked, tensionOf) ?? [];
+  return remembered(tensionKept, asked, tensionOf) ?? noColumns;
 }
+
+const noColumns: TensionColumnFinder = () => undefined;
 
 type Asked = Readonly<{
   analysis: Analysis;
@@ -57,7 +57,7 @@ type Asked = Readonly<{
 type Kept<Value> = WeakMap<object, Map<string, Value>>;
 
 const expectationsKept: Kept<readonly ExpectationShown[]> = new WeakMap();
-const tensionKept: Kept<readonly TensionColumn[]> = new WeakMap();
+const tensionKept: Kept<TensionColumnFinder> = new WeakMap();
 
 /** Works out a value from the snapshot after the event once, and keeps it, since the page asks for it again at every redraw. */
 function remembered<Value>(

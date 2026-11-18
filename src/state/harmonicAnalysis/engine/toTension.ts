@@ -29,16 +29,29 @@ type Hypotheses = ReadonlyMap<string, Hypothesis>;
 
 type Item = KeyItem | ChordItem | NoteItem;
 
-/** The tension of every event heard so far, by event. */
-export function tensionColumns(
+/** Finds the tension of an event heard so far, or undefined for one not heard yet. Each column is worked out once, when first asked for. */
+export type TensionColumnFinder = (event: number) => TensionColumn | undefined;
+
+/**
+ * Finds the tension of each event heard so far, by event.
+ * The hypotheses are copied into a plain map once, since working out a column looks through all of them.
+ */
+export function tensionColumnFinder(
   heard: Heard,
   hypotheses: Hypotheses,
   way: WayOfHearing,
-): readonly TensionColumn[] {
-  const describe = describer(heard, hypotheses, way);
-  return Array.from({ length: heard.eventIndex + 1 }, (_, event) =>
-    columnOf(instabilityAt(heard, hypotheses, way, event), describe),
-  );
+): TensionColumnFinder {
+  const copied = new Map(hypotheses);
+  const describe = describer(heard, copied, way);
+  const found = new Map<number, TensionColumn>();
+  return (event) => {
+    if (event < 0 || event > heard.eventIndex) return undefined;
+    const known = found.get(event);
+    if (known !== undefined) return known;
+    const column = columnOf(instabilityAt(heard, copied, way, event), describe);
+    found.set(event, column);
+    return column;
+  };
 }
 
 function columnOf(

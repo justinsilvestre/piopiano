@@ -18,7 +18,7 @@ import {
   spanUntil,
 } from "#state/harmonicAnalysis/belief.ts";
 import type { ExpectationShown } from "#state/harmonicAnalysis/hearing.ts";
-import { interpretationsAt } from "#state/harmonicAnalysis/interpretation.ts";
+import { mostLikelyInterpretationAt } from "#state/harmonicAnalysis/interpretation.ts";
 import { spanLabel } from "#state/harmonicAnalysis/position.ts";
 import { grouped } from "#state/page/harmonicAnalysisChangeGroups.ts";
 import {
@@ -139,7 +139,7 @@ function listWorkedOut(
     answers: answersAt(analysis, eventIndex, chosenId),
     followsAlternative:
       interpretationFollowed(analysis, eventIndex, chosenId) !==
-      interpretationsAt(analysis, eventIndex)[0],
+      mostLikelyInterpretationAt(analysis, eventIndex),
   };
 }
 

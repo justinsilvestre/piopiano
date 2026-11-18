@@ -3,6 +3,7 @@ import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
 import {
   type Interpretation,
   interpretationsAt,
+  mostLikelyInterpretationAt,
 } from "#state/harmonicAnalysis/interpretation.ts";
 
 /**
@@ -14,8 +15,9 @@ export function interpretationFollowed(
   eventIndex: number,
   chosenId: string | undefined,
 ): Interpretation | undefined {
+  const mostLikely = mostLikelyInterpretationAt(analysis, eventIndex);
+  if (chosenId === undefined || mostLikely?.memberIds.has(chosenId))
+    return mostLikely;
   const all = interpretationsAt(analysis, eventIndex);
-  const mostLikely = all[0];
-  if (chosenId === undefined) return mostLikely;
   return all.find((each) => each.memberIds.has(chosenId)) ?? mostLikely;
 }
