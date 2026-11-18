@@ -109,7 +109,7 @@ function membersOf(
 /**
  * The given members, with every candidate whose dependence they meet, the likeliest first, and none that is a rival of a member.
  * The candidates are the live hypotheses that are not themselves ranked, each resting on what it rests on after the event, with the rivals found by then.
- * Adding one can meet another's dependence, so the search repeats.
+ * Adding one can meet another's dependence, so the search repeats. Rivalry goes both ways, so the rivals of the members are the candidates ruled out.
  */
 function closure(
   analysis: Analysis,
@@ -118,20 +118,28 @@ function closure(
   eventIndex: number,
 ): Members {
   const found = new Map(members);
+  const ruledOut = new Set<string>();
+  const admit = (id: string) => {
+    for (const rival of rivalIdsBy(analysis, id, eventIndex))
+      ruledOut.add(rival);
+  };
+  for (const id of members.keys()) admit(id);
   let isGrowing = true;
   while (isGrowing) {
     isGrowing = false;
     for (const belief of candidates) {
       const { id } = belief.hypothesis;
-      if (!found.has(id) && fits(analysis, eventIndex, found, belief)) {
-        found.set(id, belief.span);
-        isGrowing = true;
-      }
+      if (found.has(id) || ruledOut.has(id)) continue;
+      if (!fits(analysis, eventIndex, found, belief)) continue;
+      found.set(id, belief.span);
+      admit(id);
+      isGrowing = true;
     }
   }
   return found;
 }
 
+/** Whether the members meet the dependence of a hypothesis that no member rules out. */
 function fits(
   analysis: Analysis,
   eventIndex: number,
@@ -141,8 +149,6 @@ function fits(
   const { id } = belief.hypothesis;
   const hypothesis = hypothesisOf(analysis, id);
   if (hypothesis === undefined) return false;
-  if (rivalIdsBy(analysis, id, eventIndex).some((rival) => members.has(rival)))
-    return false;
   const grounds = groundIdsAt(analysis, eventIndex, id);
   const layerOf = (ground: string) => hypothesisOf(analysis, ground)?.layer;
   const holds = (ground: string): boolean => {

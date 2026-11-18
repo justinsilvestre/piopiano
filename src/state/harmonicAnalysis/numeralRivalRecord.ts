@@ -41,6 +41,7 @@ export class NumeralRivalRecord {
   /** The windows made most recently, by the first event of their block, the latest last. */
   readonly #windows = new Map<number, RivalWindow>();
   readonly #rivalries = new Map<number, Rivalry>();
+  #lastRecorded = -1;
 
   /** Reads the engine's hypotheses from the given map, which records each event before this record does. */
   constructor(hypotheses: VersionedMap<Hypothesis>) {
@@ -49,6 +50,7 @@ export class NumeralRivalRecord {
 
   /** Indexes the hypotheses the event changed. Events are recorded in order from the first. */
   record(event: number): void {
+    this.#lastRecorded = event;
     for (const id of this.#hypotheses.changedAt(event)) {
       const after = this.#hypotheses.valueAt(id, event);
       this.#noteGrounds(id, event, after);
@@ -113,15 +115,19 @@ export class NumeralRivalRecord {
     return this.#hypotheses.valueAt(id, first)?.layer === UNSENT_RIVALS_LAYER;
   }
 
-  /** What was found for the hypothesis, extended to the events up to the one given, a block of events at a time. */
+  /**
+   * What was found for the hypothesis, extended a block of events at a time to the end of the block holding the event given, or to the last event recorded,
+   * so that asking again within the block finds nothing more to search.
+   */
   #foundUpTo(id: string, event: number): Found {
     const found = this.#found.get(id) ?? {
       upTo: (this.#hypotheses.eventsSet(id)[0] ?? 0) - 1,
       rivals: new Map(),
     };
     this.#found.set(id, found);
-    while (found.upTo < event) {
-      const window = this.#windowOver(found.upTo + 1, event);
+    const to = Math.min(blockEndOf(event), this.#lastRecorded);
+    while (found.upTo < to) {
+      const window = this.#windowOver(found.upTo + 1, to);
       this.#search(id, found, window);
       found.upTo = window.to;
     }
@@ -213,6 +219,10 @@ function reachOf(
   const { start, end } = hypothesis;
   const reach = end ?? Math.max(event, start) + 1;
   return [start, Math.max(reach, start + 1)];
+}
+
+function blockEndOf(event: number): number {
+  return event - (event % BLOCK_LENGTH) + BLOCK_LENGTH - 1;
 }
 
 function partOf(event: number): number {

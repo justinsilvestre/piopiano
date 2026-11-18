@@ -33,7 +33,7 @@ export type EventSnapshot = Pick<
 
 type RankingsShown = Readonly<Partial<Record<Layer, Ranking>>>;
 
-/** How many events' snapshots and rankings shown are kept once put together, enough for the events around the cursor. */
+/** How many events' snapshots, rankings shown and rivals found are kept once put together, enough for the events around the cursor. */
 const KEPT = 8;
 
 export class AnalysisRecord {
@@ -54,6 +54,7 @@ export class AnalysisRecord {
   readonly #numeralRivals = new NumeralRivalRecord(this.#hypotheses);
   readonly #rankingsShown = new Map<number, RankingsShown>();
   readonly #snapshots = new Map<number, EventSnapshot>();
+  readonly #rivalsFound = new Map<number, Map<string, readonly string[]>>();
 
   constructor(observations: Observations) {
     this.observations = observations;
@@ -112,11 +113,16 @@ export class AnalysisRecord {
    * the pairs sent, then the rivals of the layer whose pairs are worked out here.
    */
   rivalIdsBy(id: string, event: number): readonly string[] {
+    const found = kept(this.#rivalsFound, event, () => new Map());
+    const known = found.get(id);
+    if (known !== undefined) return known;
     const isShownBy = (each: string, by: number) => this.isShownBy(each, by);
-    return [
+    const rivals = [
       ...this.#rivals.idsBy(id, event),
       ...this.#numeralRivals.rivalIdsBy(id, event, isShownBy),
     ];
+    found.set(id, rivals);
+    return rivals;
   }
 
   /** The engine's rankings after the event. */
