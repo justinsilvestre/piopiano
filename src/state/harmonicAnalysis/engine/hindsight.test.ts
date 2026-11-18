@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   hindsightStart,
   isBeyondHindsight,
+  keyHindsightStart,
   likelihoodsKept,
-  MEASURES_OF_HINDSIGHT,
   settledFinder,
 } from "#state/harmonicAnalysis/engine/hindsight.ts";
 import {
@@ -32,25 +32,33 @@ function halvesFor(measures: number) {
 }
 
 const observations = halvesFor(40);
-const downbeatOf = (measure: number) => 2 * (measure - 1);
 
+/** At the test passages' 100 quarter notes a minute, a half note lasts 1.2 seconds, so the 30 seconds of hindsight span 25 events and the 20 of the key's span 16⅔. */
 describe("hindsightStart", () => {
-  it("is the first event while less music than the horizon has been heard", () => {
-    expect(hindsightStart(heardUpTo(observations, downbeatOf(10)))).toBe(0);
+  it("is the first event while less than 30 seconds have been heard", () => {
+    expect(hindsightStart(heardUpTo(observations, 20))).toBe(0);
   });
 
-  it("is the event the horizon's length before the latest", () => {
-    const latest = downbeatOf(30);
-    expect(hindsightStart(heardUpTo(observations, latest))).toBe(
-      downbeatOf(30 - MEASURES_OF_HINDSIGHT),
-    );
+  it("is the first event less than 30 seconds before the latest", () => {
+    expect(hindsightStart(heardUpTo(observations, 60))).toBe(35);
   });
 
-  it("counts the part of the latest measure already heard", () => {
-    const latest = downbeatOf(30) + 1;
-    expect(hindsightStart(heardUpTo(observations, latest))).toBe(
-      downbeatOf(30 - MEASURES_OF_HINDSIGHT) + 1,
+  it("counts the time between measures across a repeat", () => {
+    const repeated = observe(
+      stepsOf(
+        Array.from({ length: 60 }, (_, index) => ({
+          at: (index % 30) / 2,
+          notes: [{ name: "C4", length: 0.5 }],
+        })),
+      ),
     );
+    expect(hindsightStart(heardUpTo(repeated, 50))).toBe(25);
+  });
+});
+
+describe("keyHindsightStart", () => {
+  it("is the first event less than 20 seconds before the latest", () => {
+    expect(keyHindsightStart(heardUpTo(observations, 60))).toBe(44);
   });
 });
 

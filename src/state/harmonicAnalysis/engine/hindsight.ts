@@ -9,33 +9,55 @@ import {
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
-import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
+import type {
+  Observations,
+  ObservedEvent,
+} from "#state/harmonicAnalysis/observations/observations.ts";
 import {
   phrase,
   phraseBegun,
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
 
 /**
- * How many measures back from the latest event the engine's hindsight reaches.
- * Measured on twelve whole pieces (Mozart, Beethoven, Chopin, Bach) with hindsight unlimited, no preferred reading of key or chord
- * changed more than 16 measures after the music it reads, apart from one note's resolution heard 21 measures later,
- * and 0.2% of events changed what is offered that far back. With 8 measures the preferred key of 0.7% of the music would have differed.
+ * How many seconds of music back from the latest event the engine's hindsight reaches.
+ * Listeners follow the structure of music in detail over about 30 seconds, and larger spans have only weak effects on what they hear
+ * (Tillmann and Bigand, Journal of Aesthetics and Art Criticism 62/2, 2004, p. 218).
  */
-export const MEASURES_OF_HINDSIGHT = 16;
+export const SECONDS_OF_HINDSIGHT = 30;
 
-/** The first event within the hindsight of the latest event heard: the earliest that lies less than the horizon's length before it, in measures. */
+/**
+ * How many seconds of music back from the latest event the key of the music is weighed again.
+ * Listeners still sense a key they have left for up to about 20 seconds, and for less time once a cadence confirms the new key
+ * (Farbood, "Memory of a Tonal Center after Modulation", Music Perception 34/1, 2016, pp. 71, 83–84, 89).
+ */
+export const SECONDS_OF_KEY_HINDSIGHT = 20;
+
+/** The first event within the hindsight of the latest event heard: the earliest that began less than the hindsight's length before it. */
 export function hindsightStart(heard: Heard): number {
-  const positions = positionsUpTo(heard);
-  const reach = (positions[heard.eventIndex] ?? 0) - MEASURES_OF_HINDSIGHT;
+  return firstEventWithin(heard, SECONDS_OF_HINDSIGHT);
+}
+
+/** The first event within the key's hindsight of the latest event heard. */
+export function keyHindsightStart(heard: Heard): number {
+  return firstEventWithin(heard, SECONDS_OF_KEY_HINDSIGHT);
+}
+
+/** The earliest event heard that began less than the given number of seconds before the latest event. */
+function firstEventWithin(heard: Heard, seconds: number): number {
+  const times = timesUpTo(heard);
+  const reach = (times[heard.eventIndex] ?? 0) - seconds - TOLERANCE;
   let low = 0;
   let high = heard.eventIndex;
   while (low < high) {
     const middle = (low + high) >> 1;
-    if ((positions[middle] ?? 0) < reach) low = middle + 1;
+    if ((times[middle] ?? 0) < reach) low = middle + 1;
     else high = middle;
   }
   return low;
 }
+
+/** A time this much short of the reach counts as reaching it, since the times are sums of fractions. */
+const TOLERANCE = 1e-9;
 
 /** Whether the hypothesis's span ended before the start of the hindsight, so that it is settled. */
 export function isBeyondHindsight(
@@ -192,32 +214,37 @@ export function likelihoodsKept(
   return kept;
 }
 
-type Positions = { measuresBefore: number[]; positions: number[] };
-
-const positionsByPassage = new WeakMap<Observations, Positions>();
+const timesByPassage = new WeakMap<Observations, number[]>();
 
 /**
- * Where each event heard so far lies, in measures from the start: how many measures began before its own, and how far into its measure it falls.
- * The positions are kept for the passage and extended as events are heard; each depends only on the events up to its own.
+ * When each event heard so far begins, in seconds from the start at the score's tempo, the music played in the order heard.
+ * Across a jump in the written score, as at a repeat, the time between two events runs to the end of the earlier one's measure and on from the start of the later one's.
+ * The times are kept for the passage and extended as events are heard; each depends only on the events up to its own.
  */
-function positionsUpTo(heard: Heard): readonly number[] {
-  const kept = positionsByPassage.get(heard.observations) ?? {
-    measuresBefore: [],
-    positions: [],
-  };
-  positionsByPassage.set(heard.observations, kept);
-  const { measuresBefore, positions } = kept;
-  for (let index = positions.length; index <= heard.eventIndex; index++) {
+function timesUpTo(heard: Heard): readonly number[] {
+  const times = timesByPassage.get(heard.observations) ?? [];
+  timesByPassage.set(heard.observations, times);
+  for (let index = times.length; index <= heard.eventIndex; index++) {
     const event = heard.events[index];
     const before = heard.events[index - 1];
     if (event === undefined) break;
-    const isNewMeasure =
-      before !== undefined && event.measureStart !== before.measureStart;
-    const count = (measuresBefore[index - 1] ?? 0) + (isNewMeasure ? 1 : 0);
-    measuresBefore.push(count);
-    positions.push(
-      count + (event.onset - event.measureStart) / event.measureLength,
+    times.push(
+      before === undefined
+        ? 0
+        : (times[index - 1] ?? 0) + secondsBetween(before, event),
     );
   }
-  return positions;
+  return times;
+}
+
+/** How many seconds pass from one event to the next, at the earlier one's tempo in quarter notes a minute. */
+function secondsBetween(before: ObservedEvent, event: ObservedEvent): number {
+  const wholeNotes =
+    event.measureStart === before.measureStart
+      ? event.onset - before.onset
+      : before.measureStart +
+        before.measureLength -
+        before.onset +
+        (event.onset - event.measureStart);
+  return (Math.max(0, wholeNotes) * 240) / (before.bpm > 0 ? before.bpm : 120);
 }

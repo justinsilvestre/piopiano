@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { noReaches } from "#state/harmonicAnalysis/engine/answerReach.ts";
 import { revised } from "#state/harmonicAnalysis/engine/engine.ts";
-import { MEASURES_OF_HINDSIGHT } from "#state/harmonicAnalysis/engine/hindsight.ts";
 import { chordForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import { newKeyLayer } from "#state/harmonicAnalysis/engine/keyLayer.ts";
 import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
@@ -47,9 +46,10 @@ describe("revised", () => {
     });
   });
 
+  // Event 40 comes 48 seconds in, at 1.2 seconds a half note: the chord over the first two events ended more than 30 seconds before.
   describe("for a hypothesis that ended before the engine's hindsight", () => {
     it("leaves it as it was", () => {
-      expect(revisedAt(2 * (MEASURES_OF_HINDSIGHT + 2))).toBe(unsupported);
+      expect(revisedAt(40)).toBe(unsupported);
     });
   });
 });

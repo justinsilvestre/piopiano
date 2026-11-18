@@ -5,7 +5,7 @@
  * Only the runs that reach the window are worked out again; those that ended before it stay as they were given.
  */
 import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
-import { hindsightStart } from "#state/harmonicAnalysis/engine/hindsight.ts";
+import { keyHindsightStart } from "#state/harmonicAnalysis/engine/hindsight.ts";
 import {
   covers,
   type Hypothesis,
@@ -98,7 +98,7 @@ export function steppedKeyLayer(
       count: (segmentOfEvent[heard.eventIndex] ?? 0) + 1,
       scoreOf: (segment) => keyScoresOf(heardSegmentOf(heard, segment)),
     },
-    segmentOfEvent[hindsightStart(heard)] ?? 0,
+    segmentOfEvent[keyHindsightStart(heard)] ?? 0,
   );
   const places = segmentPlacesOf(segmentation, heard.eventIndex);
   const { runs, crossing } = keyRunsOf(search, state.crossing, places);
