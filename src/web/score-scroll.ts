@@ -36,19 +36,24 @@ type SidewaysView = Readonly<{
 const SIDE_MARGIN_SHARE = 0.12;
 
 /**
- * How far to scroll a single line sideways to bring the cursor a third of the way across the view, or zero while it is well inside it,
+ * How far to scroll a single line sideways to bring the cursor a third of the way across the view, or zero while it is well inside it;
+ * whether to jump there rather than glide, since gliding past more than a view of music only delays the reader;
  * and whether the line is yet wide enough to scroll that far.
  */
 export function sidewaysScroll(
   cursor: CursorExtent,
   view: SidewaysView,
-): Readonly<{ distance: number; isReachable: boolean }> {
+): Readonly<{ distance: number; isJump: boolean; isReachable: boolean }> {
   const margin = view.width * SIDE_MARGIN_SHARE;
   const isComfortable =
     cursor.left >= view.left + margin &&
     cursor.right <= view.left + view.width - margin;
-  if (isComfortable) return { distance: 0, isReachable: true };
+  if (isComfortable) return { distance: 0, isJump: false, isReachable: true };
   const distance = cursor.left - view.left - view.width / 3;
   const target = view.scrollLeft + distance;
-  return { distance, isReachable: target <= view.scrollWidth - view.width };
+  return {
+    distance,
+    isJump: Math.abs(distance) > view.width,
+    isReachable: target <= view.scrollWidth - view.width,
+  };
 }

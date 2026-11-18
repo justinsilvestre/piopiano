@@ -409,7 +409,7 @@ export class ScoreSheet extends HTMLElement {
     const rect = cursor.cursorElement?.getBoundingClientRect();
     if (!scroller || !rect || rect.height === 0) return;
     const visible = scroller.getBoundingClientRect();
-    const { distance, isReachable } = sidewaysScroll(rect, {
+    const { distance, isJump, isReachable } = sidewaysScroll(rect, {
       left: visible.left,
       width: visible.width,
       scrollLeft: scroller.scrollLeft,
@@ -417,7 +417,10 @@ export class ScoreSheet extends HTMLElement {
     });
     this.isScrollAlongPending = !isReachable;
     if (distance !== 0)
-      scroller.scrollBy({ left: distance, behavior: "smooth" });
+      scroller.scrollBy({
+        left: distance,
+        behavior: isJump ? "instant" : "smooth",
+      });
   }
 
   private reportCursor(cursor: Cursor) {
