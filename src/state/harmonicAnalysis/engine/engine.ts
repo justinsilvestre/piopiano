@@ -100,6 +100,7 @@ import { derivedProgressions } from "#state/harmonicAnalysis/engine/progressionH
 import {
   chordsOverUnlikelyBasses,
   isOutranked,
+  type PathRankedKind,
   type RankedKind,
   type RankingStart,
   rankLayer,
@@ -377,7 +378,7 @@ export function revised(
   };
   let isBassLikelyAt = (_id: string, _event: number) => true;
   let keyShortfallAt: KeyShortfallAt = () => 0;
-  const rank = (kind: RankedKind) => {
+  const rank = (kind: PathRankedKind) => {
     const ranked = rankLayer(
       heard,
       found,
@@ -695,7 +696,7 @@ function buildOnNumerals(
   found: Revision,
   bestPhraseIds: ReadonlySet<string>,
   derive: Derive,
-  rank: (kind: RankedKind) => void,
+  rank: (kind: PathRankedKind) => void,
 ): void {
   derive("cadences", (changes) => derivedCadences(heard, found, changes));
   derive("embellishingChords", (changes) =>

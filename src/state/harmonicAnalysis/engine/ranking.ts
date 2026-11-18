@@ -27,7 +27,6 @@ import {
   phraselessCostAt,
   phraseStage,
 } from "#state/harmonicAnalysis/engine/hypothesisCosts.ts";
-import { KEY_MARGIN } from "#state/harmonicAnalysis/engine/keyRuns.ts";
 import type { PathStart } from "#state/harmonicAnalysis/engine/pathCosts.ts";
 import {
   leastOf,
@@ -60,11 +59,8 @@ import {
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { chordId } from "#state/harmonicAnalysis/patterns/chord.ts";
 
-/**
- * How far behind the best path the best path through a hypothesis may fall before it becomes unlikely, in the units of `hypothesisCosts.ts`.
- * Keys are ranked by the key layer (see `keyLayer.ts`), with a margin of their own.
- */
-const MARGINS = { Bass: 2, Chord: 2, Key: KEY_MARGIN, Phrase: 2 } as const;
+/** How far behind the best path the best path through a hypothesis may fall before it becomes unlikely, in the units of `hypothesisCosts.ts`. */
+const MARGINS = { Bass: 2, Chord: 2, Phrase: 2 } as const;
 
 /** A shortfall this little past the margin is at the margin, since sums of fractions may differ in their last digits. */
 const TOLERANCE = 1e-9;
@@ -73,12 +69,15 @@ export const unlikelyConditions = {
   Bass: "Another note suits the bass better here: one on a stronger beat, one lower, or one still sounding.",
   Chord:
     "Another way of dividing the music into chords leaves fewer notes outside its chords, changes chord on stronger beats, or lets a dominant go on to its tonic.",
-  Key: "Another key, or another place to change key, suits the notes heard so far much better.",
   Phrase:
     "Another way of dividing the music into phrases gives phrases nearer four or eight measures long, with cadences on stronger beats, and starts a new phrase where the opening comes back after a cadence.",
 } as const;
 
-export type RankedKind = keyof typeof MARGINS;
+/** The layers ranked here. */
+export type PathRankedKind = keyof typeof MARGINS;
+
+/** The layers whose hypotheses are ranked: those ranked here, and keys, which the key layer ranks (see `keyLayer.ts`). */
+export type RankedKind = PathRankedKind | "Key";
 
 /** Whether the hypothesis is unlikely because rival hypotheses account for the music much better, rather than through what it rests on. */
 export function isOutranked(hypothesis: Hypothesis): boolean {
@@ -117,7 +116,7 @@ export function rankLayer(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
   before: ReadonlyMap<string, Hypothesis>,
-  kind: RankedKind,
+  kind: PathRankedKind,
   { start, horizon }: Hindsight = WHOLE_PASSAGE,
 ): Readonly<{
   unlikely: readonly Hypothesis[];
@@ -275,7 +274,7 @@ function stageOf(
   throw new Error(`No ranking for ${hypothesis.kind}.`);
 }
 
-function gapCostAt(heard: Heard, event: number, kind: RankedKind): number {
+function gapCostAt(heard: Heard, event: number, kind: PathRankedKind): number {
   if (kind === "Bass") return basslessCostAt(heard, event);
   if (kind === "Chord") return chordlessCostAt(heard, event);
   return phraselessCostAt();

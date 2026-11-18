@@ -1,7 +1,7 @@
 /**
  * Ranks rival hypotheses of one layer as paths through the music heard so far.
  * A path gives every event exactly one hypothesis or none: it follows a hypothesis through its span and passes to another
- * only where one begins, so that the hypotheses it takes in follow one another as chords or keys do.
+ * only where one begins, so that the hypotheses it takes in follow one another as chords do.
  * Passing straight from one hypothesis to the next may cost more or less than taking the next up after any other.
  * Each hypothesis is then measured by the best path that takes it in, against the best path of all.
  */

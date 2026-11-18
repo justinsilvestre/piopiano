@@ -110,14 +110,6 @@ export type Ranking = Readonly<{
    * Elsewhere a hypothesis falls behind by its single shortfall wherever it lies. Read it through `shortfallByPlace.ts`.
    */
   shortfallsByPlace?: ReadonlyMap<string, readonly ShortfallRun[]>;
-  /**
-   * The stretches of events over which a key is offered however far behind it falls, by id: while the best path is in a key it moved to from this one by a change no cadence has confirmed.
-   * Read it through `shortfallByPlace.ts`.
-   */
-  heldByPlace?: ReadonlyMap<
-    string,
-    readonly Readonly<{ from: number; to: number }>[]
-  >;
 }>;
 
 /** A stretch of events, from `from` up to `to`, over which a hypothesis falls behind the best path by the same shortfall. */

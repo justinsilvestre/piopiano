@@ -7,6 +7,7 @@
 import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
 import { hindsightStart } from "#state/harmonicAnalysis/engine/hindsight.ts";
 import {
+  covers,
   type Hypothesis,
   isLive,
   type KeyHypothesis,
@@ -42,6 +43,8 @@ import {
 import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import {
+  allKeys,
+  hasSignature,
   type Key,
   keyConditions,
   keyId,
@@ -131,6 +134,24 @@ export function steppedKeyLayer(
         ),
       ),
   };
+}
+
+/**
+ * The keys the analysis takes part of the music at the latest event to be in: those of the live key hypotheses that include it,
+ * or the keys of the written signature before any does.
+ */
+export function keysHeard(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+): readonly Key[] {
+  const live = ofKinds(hypotheses, ["Key"]).flatMap((each) =>
+    each.kind === "Key" && covers(each, heard.eventIndex) ? [each.key] : [],
+  );
+  if (live.length > 0) return live;
+  const signature = heard.events[0]?.keySignature;
+  return signature === undefined
+    ? []
+    : allKeys().filter((each) => hasSignature(each, signature));
 }
 
 const reason: Reason = {

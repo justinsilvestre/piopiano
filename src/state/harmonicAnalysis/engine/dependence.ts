@@ -1,7 +1,7 @@
 /**
  * How a hypothesis depends on the hypotheses it rests on, and what becomes of it when they fall.
  * A Roman numeral needs both its chord and its key. An embellishing tone needs at least one chord that it decorates,
- * a chord at least one reading of the bass that names its inversion, and a phrase at least one of the cadences heard at its goal. A key only names the chord that suggested it, and outlives that chord.
+ * a chord at least one reading of the bass that names its inversion, and a phrase at least one of the cadences heard at its goal. A key comes from the notes alone and rests on no other hypothesis.
  * A chord heard again over the same chord still sounding also needs at least one of the other chords that end where it begins,
  * since without one it only repeats the chord already sounding.
  * A key supports what rests on it only where it is heard at the place that asks about it (see `keyStanding.ts`).
