@@ -26,6 +26,7 @@ import {
   endingOf,
 } from "#state/harmonicAnalysis/engine/phrasePairHypotheses.ts";
 import { startingAtFinder } from "#state/harmonicAnalysis/engine/placeLookup.ts";
+import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import {
   phrase,
   phraseBegun,
@@ -33,8 +34,8 @@ import {
 import { unstableEndingAnsweredByStronger } from "#state/harmonicAnalysis/patterns/phraseRules.ts";
 
 export const phraseRaisers: readonly RaiserBySource[] = [
-  (_heard, hypotheses) => {
-    const startingAt = lazyPhrasesStartingAt(hypotheses);
+  (heard, hypotheses) => {
+    const startingAt = lazyPhrasesStartingAt(heard, hypotheses);
     return raisingOf({
       sources: allOfKind(hypotheses, "Phrase").filter(
         (each) => each.pattern === phraseBegun && each.status !== "Closed",
@@ -43,8 +44,8 @@ export const phraseRaisers: readonly RaiserBySource[] = [
       readsOf: (underWay) => [phrasesStartingAt(underWay.start)],
     });
   },
-  (_heard, hypotheses) => {
-    const startingAt = lazyPhrasesStartingAt(hypotheses);
+  (heard, hypotheses) => {
+    const startingAt = lazyPhrasesStartingAt(heard, hypotheses);
     return raisingOf({
       sources: phrasesOf(hypotheses),
       raise: (first) =>
@@ -123,13 +124,28 @@ function strongerCadenceExpectations(
     }));
 }
 
-/** Finds the live phrases heard to their cadences that begin at an event, grouping the phrases only once something is looked up. */
-function lazyPhrasesStartingAt(hypotheses: Hypotheses): StartingAt {
-  let startingAt: StartingAt | undefined;
-  return (event) => {
-    startingAt ??= phrasesStartingAtFinder(hypotheses);
-    return startingAt(event);
+const lookupsByHypotheses = new WeakMap<
+  Hypotheses,
+  Readonly<{ heard: Heard; startingAt: StartingAt }>
+>();
+
+/**
+ * Finds the live phrases heard to their cadences that begin at an event, grouping the phrases only once something is looked up.
+ * Both ways phrases raise expectations at an event share the lookup.
+ */
+function lazyPhrasesStartingAt(
+  heard: Heard,
+  hypotheses: Hypotheses,
+): StartingAt {
+  const known = lookupsByHypotheses.get(hypotheses);
+  if (known?.heard === heard) return known.startingAt;
+  let found: StartingAt | undefined;
+  const startingAt: StartingAt = (event) => {
+    found ??= phrasesStartingAtFinder(hypotheses);
+    return found(event);
   };
+  lookupsByHypotheses.set(hypotheses, { heard, startingAt });
+  return startingAt;
 }
 
 /** Finds the live phrases heard to their cadences, settled or not, that begin at an event. */
