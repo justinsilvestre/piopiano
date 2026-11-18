@@ -69,19 +69,58 @@ function indexesOf(stages: PathTables["stages"]): ReadonlyMap<string, number> {
   return found;
 }
 
+/**
+ * The traces already made through the tables, by the event and state each passes through: those traced back, from the first event covered,
+ * and those traced on, with the event each begins at. Each step of a trace depends only on the event and state it is taken from,
+ * so a trace that reaches a point another one passed through goes on as that one did, and the tracing of many hypotheses shares its work.
+ */
+type Traces = Readonly<{
+  back: Map<number, readonly number[]>;
+  on: Map<number, Readonly<{ states: readonly number[]; from: number }>>;
+}>;
+
+const tracesByTables = new WeakMap<PathTables, Traces>();
+
+function tracesOf(tables: PathTables): Traces {
+  const known = tracesByTables.get(tables);
+  if (known !== undefined) return known;
+  const traces: Traces = { back: new Map(), on: new Map() };
+  tracesByTables.set(tables, traces);
+  return traces;
+}
+
+/** A number for the state at the event, unique within the tables. */
+function pointOf(tables: PathTables, event: number, state: number): number {
+  return event * (tables.stages.length + 1) + state;
+}
+
 /** The state at each event up to the given one, on the cheapest path that ends there in the given state. */
 function tracedBack(
   tables: PathTables,
   event: number,
   state: number,
 ): readonly number[] {
-  const states = [state];
+  const { back } = tracesOf(tables);
+  const walked = [state];
   let current = state;
-  for (let at = event; at > tables.first; at -= 1) {
+  let at = event;
+  let known = back.get(pointOf(tables, at, current));
+  while (known === undefined && at > tables.first) {
     current = previousState(tables, at, current);
-    states.push(current);
+    at -= 1;
+    walked.push(current);
+    known = back.get(pointOf(tables, at, current));
   }
-  return states.reverse();
+  const states = [
+    ...(known?.slice(0, at - tables.first) ?? []),
+    ...walked.reverse(),
+  ];
+  for (let step = at; step <= event; step++)
+    back.set(
+      pointOf(tables, step, states[step - tables.first] as number),
+      states,
+    );
+  return states;
 }
 
 function previousState(
@@ -121,12 +160,26 @@ function tracedOn(
   event: number,
   state: number,
 ): readonly number[] {
-  const states = [state];
+  const { on } = tracesOf(tables);
+  const walked = [state];
   let current = state;
-  for (let at = event; at < tables.latest; at += 1) {
+  let at = event;
+  let known = on.get(pointOf(tables, at, current));
+  while (known === undefined && at < tables.latest) {
     current = nextState(tables, at, current);
-    states.push(current);
+    at += 1;
+    walked.push(current);
+    known = on.get(pointOf(tables, at, current));
   }
+  const states = [
+    ...walked.slice(0, -1),
+    ...(known?.states.slice(at - known.from) ?? walked.slice(-1)),
+  ];
+  for (let step = event; step <= at; step++)
+    on.set(pointOf(tables, step, states[step - event] as number), {
+      states,
+      from: event,
+    });
   return states;
 }
 
