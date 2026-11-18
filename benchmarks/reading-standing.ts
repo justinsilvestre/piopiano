@@ -15,6 +15,7 @@ import {
 import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 import type { ExpertChord } from "./chord-of-numeral.ts";
 import { type Heard, heardAt } from "./heard-at.ts";
+import { ofKindAt } from "./hypothesis-index.ts";
 import { isSameKey, readsChordAs } from "./same-reading.ts";
 import { isOutrankedThere, likelihoodAt } from "./shown-at.ts";
 
@@ -69,8 +70,8 @@ export function standingOf(
   offering: Offering = AS_HELD,
 ): StandingAt {
   const heard = heardAt(reading.hypotheses, reading.way, event);
-  const holding = [...reading.hypotheses.values()].filter(
-    (each) => spans(each, event) && holds(each, target),
+  const holding = ofKindAt(reading.hypotheses, target.layer, event).filter(
+    (each) => holds(each, target),
   );
   const isShown = (each: Hypothesis) => !isOutrankedThere(reading, each, event);
   const live = holding.filter((each) => isLive(each) && isShown(each));
@@ -104,8 +105,3 @@ export function holds(hypothesis: Hypothesis, target: Target): boolean {
     readsChordAs(hypothesis.chord, hypothesis.bassMember, target)
   );
 }
-
-/** Whether the hypothesis's span includes the event, whatever its status. */
-export const spans = (hypothesis: Hypothesis, event: number) =>
-  hypothesis.start <= event &&
-  (hypothesis.end === undefined || event < hypothesis.end);

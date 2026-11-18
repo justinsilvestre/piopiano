@@ -6,6 +6,7 @@
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import type { AgreedStretch } from "./agreed-readings.ts";
+import { ofKind } from "./hypothesis-index.ts";
 import { holds, type Target } from "./reading-standing.ts";
 import { isShownAt } from "./shown-at.ts";
 import { stretchesOf } from "./time-agreement.ts";
@@ -66,7 +67,8 @@ function firstOfferedAt(
   target: Target,
   { first, last }: Readonly<{ first: number; last: number }>,
 ): number | undefined {
-  const candidates = [...(snapshots.at(-1)?.hypotheses.values() ?? [])].filter(
+  const final = snapshots.at(-1)?.hypotheses;
+  const candidates = (final ? ofKind(final, target.layer) : []).filter(
     (each) => each.start <= last && holds(each, target),
   );
   let found: number | undefined;

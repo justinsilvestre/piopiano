@@ -5,6 +5,7 @@
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
+import { ofKindAt } from "./hypothesis-index.ts";
 import type { PlacedLabel } from "./place-labels.ts";
 import { isSameKey, readsChordAs } from "./same-reading.ts";
 import { isShownAt, likelihoodAt } from "./shown-at.ts";
@@ -66,9 +67,8 @@ export function retentionOf(
   eventOnsets: readonly number[],
 ): Retention {
   const stretches = stretchesOf(label, eventOnsets);
-  const all = [...(reading?.hypotheses.values() ?? [])];
   const layer = (kind: Layer["kind"]) =>
-    layerRetention(layersOf(label)[kind], { all, reading, stretches });
+    layerRetention(layersOf(label)[kind], { reading, stretches });
   return {
     time: label.end - label.onset,
     key: layer("Key"),
@@ -79,21 +79,20 @@ export function retentionOf(
 function layerRetention(
   layer: Layer,
   {
-    all,
     reading,
     stretches,
   }: Readonly<{
-    all: readonly Hypothesis[];
     reading: Reading | undefined;
     stretches: ReturnType<typeof stretchesOf>;
   }>,
 ): LayerRetention {
-  const ofLayer = all.filter((each) => each.kind === layer.kind);
   let kept = 0;
   let likelihood = 0;
   let readings = 0;
   for (const { event, length } of stretches) {
-    const covering = ofLayer.filter(
+    const covering = (
+      reading ? ofKindAt(reading.hypotheses, layer.kind, event) : []
+    ).filter(
       (each) => reading !== undefined && isShownAt(reading, each, event),
     );
     const asExpert = covering.filter(layer.readsAsExpert);

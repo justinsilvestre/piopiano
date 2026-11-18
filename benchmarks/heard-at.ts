@@ -7,6 +7,7 @@ import {
 } from "#state/harmonicAnalysis/engine/wayOfHearing.ts";
 import type { Chord } from "#state/harmonicAnalysis/patterns/chord.ts";
 import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
+import { numeralsOf } from "./hypothesis-index.ts";
 
 /** What the likeliest way of hearing takes at an event. `inversion` is the chord member in the bass where the chord's span begins. */
 export type Heard = Readonly<{
@@ -48,12 +49,7 @@ function numeralAt(
   chordId: string,
   event: number,
 ): string | undefined {
-  for (const each of hypotheses.values())
-    if (
-      each.kind === "Numeral" &&
-      each.chordId === chordId &&
-      takesAt(way, hypotheses, each.id, event)
-    )
-      return each.numeral.text;
+  for (const each of numeralsOf(hypotheses, chordId))
+    if (takesAt(way, hypotheses, each.id, event)) return each.numeral.text;
   return undefined;
 }
