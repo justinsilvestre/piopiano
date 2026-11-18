@@ -17,6 +17,8 @@ import { type Differences, differencesOf } from "./expert-differences.ts";
 import { expertTimelineOf } from "./expert-timeline.ts";
 import { type LabelAgreement, labelAgreementsOf } from "./label-agreement.ts";
 import { type Alignment, alignmentOf } from "./label-fit.ts";
+import { type PedalFigures, pedalFiguresOf } from "./pedal-figures.ts";
+import { dcmlPedalsOf, romanTextPedalsOf } from "./pedal-references.ts";
 import { type PhraseFigures, phraseFiguresOf } from "./phrase-figures.ts";
 import { phraseMarksOf } from "./phrase-marks.ts";
 import { dcmlPhrasesOf, markedPhrasesOf } from "./phrase-references.ts";
@@ -74,6 +76,7 @@ export type PieceMeasurement = Readonly<{
   differences: Differences | undefined;
   cadences: CadenceFigures;
   phrases: PhraseFigures;
+  pedals: PedalFigures;
   details: readonly ExpertDetail[];
 }> &
   PieceReadings;
@@ -115,6 +118,7 @@ export function measurePiece(job: PieceJob): PieceMeasurement {
     differences: spans && differencesOf(spans, snapshots, onsets),
     cadences: cadencesOf(job, { placed, romanTexts, snapshots, passage }),
     phrases: phrasesOf(job, { placed, romanTexts, snapshots, passage }),
+    pedals: pedalsOf(job, { placed, romanTexts, snapshots, passage }),
     details,
     ...pieceReadingsOf(
       job.experts.map((each, index) => ({
@@ -191,6 +195,32 @@ function phrasesOf(
       minutes: minutesOf(passage),
     },
     scoreFactsOf(passage, romanTexts[0] ?? { beatLength: 0.25, meters: [] }),
+  );
+}
+
+/** What the engine does with the pedal points each expert marks: DCML's in its harmonies table, and the others' in their analyses' `Pedal:` lines. */
+function pedalsOf(
+  job: PieceJob,
+  { romanTexts, snapshots, passage }: Parameters<typeof cadencesOf>[1],
+): PedalFigures {
+  const score = scoreFactsOf(
+    passage,
+    romanTexts[0] ?? { beatLength: 0.25, meters: [] },
+  );
+  return pedalFiguresOf(
+    job.experts.map((each) => ({
+      name: each.name,
+      pedals:
+        each.cadenceTable === undefined
+          ? romanTextPedalsOf(each.text, score)
+          : dcmlPedalsOf(each.cadenceTable, passage.spans),
+    })),
+    snapshots,
+    {
+      onsets: passage.steps.map((step) => step.timestamp),
+      minutes: minutesOf(passage),
+    },
+    score,
   );
 }
 

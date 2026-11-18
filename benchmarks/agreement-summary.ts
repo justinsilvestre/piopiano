@@ -6,6 +6,7 @@ import {
 } from "./idea-pattern-report.ts";
 import { IDEA_EXPLANATION, ideaTable } from "./idea-report.ts";
 import { isClearlyAligned } from "./label-fit.ts";
+import { pedalSection } from "./pedal-report.ts";
 import { phraseSection } from "./phrase-report.ts";
 import { type PieceResult, sections } from "./summary-sections.ts";
 
@@ -78,6 +79,12 @@ function markdownOf(
       byKind.map(({ name, pieces }) => ({
         kind: name,
         figures: pieces.map((piece) => piece.phrases),
+      })),
+    ),
+    ...pedalSection(
+      byKind.map(({ name, pieces }) => ({
+        kind: name,
+        figures: pieces.map((piece) => piece.pedals),
       })),
     ),
     ...(showsPieces ? ["## By piece", ...sections(byPiece, "none")] : []),
