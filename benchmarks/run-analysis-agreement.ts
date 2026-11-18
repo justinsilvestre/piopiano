@@ -2,10 +2,12 @@
  * Measures how far the harmonic analysis agrees with experts' Roman-numeral analyses over whole pieces of a reference set,
  * beside how far the experts agree with each other on the same music.
  *
- * Usage: node benchmarks/run-analysis-agreement.ts <corpus folder> [--set core|full] [--measures N] [--tavern folder] [--threads N] [--only text]
+ * Usage: node benchmarks/run-analysis-agreement.ts <corpus folder> [--set core|full] [--measures N] [--tavern folder] [--scores folder] [--threads N] [--only text]
  *
  * The pieces are declared in `reference-set.ts`; `core`, the default, is a quick subset. The corpus folder is the When in Rome `Corpus` folder,
  * read in place. Variation themes take their scores from the TAVERN scores converted to MusicXML, in `.cache/tavern-scores` unless given.
+ * The other scores are read from `benchmarks/reference-scores` unless `--scores` gives another folder, such as the main checkout's from a worktree;
+ * what is extracted from them is always kept in this checkout's own `benchmarks/reference-scores/.extracted`.
  * Each piece runs from its first measure to its end, or its theme's end, as written; `--measures N` stops after N measures, and `--only` keeps
  * the pieces whose name holds the text. Pieces are measured on several threads at once. A report per piece, `summary.md`, and `summary.json`
  * are written to `.cache/harmonic-analysis-agreement/`; they hold no timings, so that two runs on the same code give the same files.
@@ -94,6 +96,7 @@ function optionsOf(args: readonly string[]) {
     set: (flagValue("--set") ?? "core") as SetName,
     measures: measures === undefined ? undefined : Number(measures),
     tavern: flagValue("--tavern") ?? path.join(root, ".cache", "tavern-scores"),
+    scores: flagValue("--scores") ?? scoresFolder,
     threads:
       threads === undefined
         ? Math.max(1, Math.min(4, Math.floor(os.availableParallelism() / 4)))
@@ -109,7 +112,7 @@ function plan(options: Options) {
   const roots = {
     Corpus: options.corpus,
     Tavern: options.tavern,
-    Local: scoresFolder,
+    Local: options.scores,
   };
   const manifest = path.join(options.tavern, "manifest.tsv");
   const notUsable = fs.existsSync(manifest)
