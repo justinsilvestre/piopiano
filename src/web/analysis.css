@@ -181,6 +181,23 @@ score-sheet[single-line] .score-sheet-canvas {
   width: max-content;
 }
 
+/* The number of each measure, along the bottom of the score, where its first note is written. */
+.analysis-measure-numbers {
+  position: relative;
+  height: 16px;
+}
+
+.analysis-measure-number {
+  position: absolute;
+  bottom: 2px;
+  padding-left: 4px;
+  border-left: 1px solid #c9c4ba;
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: #6b665d;
+}
+
 /* Covers the music that has not been heard yet. The score beneath is always white. */
 .analysis-veil {
   position: absolute;
@@ -419,6 +436,27 @@ score-sheet[single-line] .score-sheet-canvas {
 
 .analysis-bar.analysis-dropped-key:hover {
   border-color: var(--color-muted);
+}
+
+/* Music on the chords row where no chord is heard, hatched so that it does not read as the chord before going on. */
+.analysis-no-chord {
+  position: absolute;
+  box-sizing: border-box;
+  height: 16px;
+  padding: 0 4px;
+  overflow: hidden;
+  border: 1px dashed color-mix(in srgb, var(--color-muted) 55%, transparent);
+  border-radius: 5px;
+  background: repeating-linear-gradient(
+    -45deg,
+    transparent 0 4px,
+    color-mix(in srgb, var(--color-muted) 18%, transparent) 4px 5px
+  );
+  color: var(--color-muted);
+  font-size: 0.7rem;
+  font-style: italic;
+  line-height: 14px;
+  white-space: nowrap;
 }
 
 /* A key may stand differently along its bar: the bar is then drawn in pieces, each as full as the key is likely there. */

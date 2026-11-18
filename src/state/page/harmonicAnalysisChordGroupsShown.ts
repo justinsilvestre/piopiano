@@ -15,6 +15,7 @@ import {
   spanUntil,
 } from "#state/harmonicAnalysis/belief.ts";
 import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
+import { labelShown } from "#state/harmonicAnalysis/wording.ts";
 import {
   barsShownAt,
   type Shown,
@@ -137,7 +138,7 @@ function sonorityFinder(analysis: Analysis, eventIndex: number) {
     );
     return {
       id: hypothesis.id,
-      label: hypothesis.label,
+      label: labelShown(hypothesis),
       ...span,
       pitchClasses: [...pitchNames.keys()],
       pitchNames,
@@ -157,7 +158,7 @@ function sonorityFinder(analysis: Analysis, eventIndex: number) {
     const pitchNames = new Map(parts.flatMap((part) => [...part.pitchNames]));
     return {
       id: hypothesis.id,
-      label: hypothesis.label,
+      label: labelShown(hypothesis),
       ...span,
       pitchClasses: [...pitchNames.keys()],
       pitchNames,

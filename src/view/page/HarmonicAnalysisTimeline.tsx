@@ -12,7 +12,11 @@ import {
 import { heardUntil } from "#state/harmonicAnalysis/belief.ts";
 import { layerTerm } from "#state/harmonicAnalysis/glossary.ts";
 import * as Position from "#state/harmonicAnalysis/position.ts";
-import { layerName, likelihoodWord } from "#state/harmonicAnalysis/wording.ts";
+import {
+  labelShown,
+  layerName,
+  likelihoodWord,
+} from "#state/harmonicAnalysis/wording.ts";
 import {
   analysisOf,
   type Model,
@@ -46,6 +50,7 @@ import {
   leftOf,
   ROWS_PER_BLOCK,
 } from "#state/page/harmonicAnalysisTimeline.ts";
+import type { TimeSpan } from "#state/page/harmonicAnalysisTimeSpans.ts";
 import {
   noteVoicesShown,
   type Voice,
@@ -60,6 +65,7 @@ import {
 } from "#view/page/HarmonicAnalysisChordGroup.tsx";
 import { ExpectedRow } from "#view/page/HarmonicAnalysisExpectedRow.tsx";
 import { ExpertRowView } from "#view/page/HarmonicAnalysisExpertRows.tsx";
+import { MeasureNumbers } from "#view/page/HarmonicAnalysisMeasureNumbers.tsx";
 import { RowExpectationsView } from "#view/page/HarmonicAnalysisRowExpectations.tsx";
 import { TensionRow } from "#view/page/HarmonicAnalysisTensionRow.tsx";
 import { TermButton } from "#view/page/HarmonicAnalysisTerms.tsx";
@@ -230,6 +236,13 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
                     heardUntil(analysis, eventIndex),
                   ) - LEAD_IN,
               }}
+            />
+          )}
+          {positions && (
+            <MeasureNumbers
+              analysis={analysis}
+              positions={positions}
+              stretch={stretch}
             />
           )}
           {placement && <UnworkedVeil model={model} placement={placement} />}
@@ -435,6 +448,9 @@ function LaneRow({
           )}
         </div>
       ))}
+      {lane.chordless.map((span) => (
+        <NoChordMark key={span.start} positions={positions} span={span} />
+      ))}
       {expectations && (
         <RowExpectationsView
           positions={positions}
@@ -444,6 +460,31 @@ function LaneRow({
         />
       )}
     </div>
+  );
+}
+
+const NO_CHORD = "No chord";
+
+/** A mark on the top row of the chords lane over music where no chord is heard, so that the gap does not read as the chord before going on. */
+function NoChordMark({
+  positions,
+  span,
+}: {
+  positions: Positions;
+  span: TimeSpan;
+}) {
+  const left = positions.leftAt(span.start);
+  const width = Math.max(positions.leftAt(span.end) - GAP - left, 6);
+  return (
+    <span
+      className="analysis-no-chord"
+      style={{ left, width, top: LANE_PADDING }}
+      title="No chord is heard here."
+      role="img"
+      aria-label="No chord is heard here."
+    >
+      {labelWidthOf(NO_CHORD) <= width && NO_CHORD}
+    </span>
   );
 }
 
@@ -515,7 +556,7 @@ const BarButton = memo(function BarButton({
         } as CSSProperties
       }
       title={hypothesis.claim}
-      aria-label={`${layerName(hypothesis.layer)}: ${hypothesis.label}. ${hypothesis.claim} ${likelihoodWord(standing, rank)}.`}
+      aria-label={`${layerName(hypothesis.layer)}: ${labelShown(hypothesis)}. ${hypothesis.claim} ${likelihoodWord(standing, rank)}.`}
       aria-pressed={emphasis === "Chosen"}
       onClick={() =>
         dispatch(actions.harmonicAnalysisHypothesisChosen(hypothesis.id))

@@ -8,6 +8,7 @@ import type {
 import * as Position from "#state/harmonicAnalysis/position.ts";
 import {
   kindName,
+  labelShown,
   layerName,
   likelihoodWord,
 } from "#state/harmonicAnalysis/wording.ts";
@@ -22,6 +23,7 @@ import {
   likelihoodCurve,
 } from "#state/page/harmonicAnalysisDetails.ts";
 import { expectationsOnRows } from "#state/page/harmonicAnalysisExpectedOnRows.ts";
+import { changesInWords } from "#state/page/harmonicAnalysisExpertNumeral.ts";
 import { expertRowsOf } from "#state/page/harmonicAnalysisExpertRows.ts";
 import {
   expectationLookAt,
@@ -70,7 +72,7 @@ export function HarmonicAnalysisDetails({ model }: { model: Model }) {
         <span className="analysis-change-layer">
           {layerName(hypothesis.layer)}
         </span>{" "}
-        {hypothesis.label}
+        {labelShown(hypothesis)}
       </h2>
       <p className="analysis-claim">
         <TermText text={hypothesis.claim} />
@@ -159,6 +161,8 @@ function ExpertLabelDetails({
   const bar = row?.bars.find((each) => each.start === inspected.start);
   if (row === undefined || bar === undefined) return null;
   const { first } = bar;
+  const words =
+    inspected.row === "Chords" ? changesInWords(bar.label) : undefined;
   return (
     <section className="analysis-panel analysis-details">
       <h2>
@@ -172,6 +176,9 @@ function ExpertLabelDetails({
           ? `${inspected.expert} labels this ${first.numeral} in ${first.key}, from measure ${first.measure}, beat ${first.beat}.`
           : `${inspected.expert} hears ${first.key} from measure ${first.measure}, beat ${first.beat}.`}
       </p>
+      {words !== undefined && (
+        <p className="analysis-claim">That is, {words}.</p>
+      )}
       <p className="analysis-empty">
         The expert wrote this knowing the whole passage, so it is shown from the
         start rather than as the music is heard.
@@ -364,7 +371,7 @@ function Related({
               <span className="analysis-change-layer">
                 {layerName(hypothesis.layer)}
               </span>{" "}
-              <strong>{hypothesis.label}</strong>
+              <strong>{labelShown(hypothesis)}</strong>
               <LikelihoodMeter likelihood={likelihood} />
             </button>
           </li>

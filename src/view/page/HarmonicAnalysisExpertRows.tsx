@@ -1,6 +1,10 @@
 import clsx from "clsx";
 import { actions } from "#state/app/appAction.ts";
 import type { Inspected } from "#state/page/harmonicAnalysis.ts";
+import {
+  changesInWords,
+  expertLabelFor,
+} from "#state/page/harmonicAnalysisExpertNumeral.ts";
 import type {
   ExpertBar,
   ExpertRow,
@@ -65,13 +69,17 @@ function ExpertBarButton({
   const dispatch = useAppDispatch();
   const left = positions.leftAt(bar.start);
   const right = positions.leftAt(bar.end) - GAP;
+  const width = Math.max(right - left, 14);
+  const words = changesInWords(bar.label);
+  const named =
+    words === undefined ? bar.label : `${bar.label}, that is, ${words}`;
   return (
     <button
       type="button"
       className={clsx("analysis-bar analysis-expert-bar", isChosen && "chosen")}
-      style={{ left, width: Math.max(right - left, 14), top: LANE_PADDING }}
-      title={`${row.name}: ${bar.label}`}
-      aria-label={`${row.name}: ${bar.label}, from measure ${bar.first.measure}, beat ${bar.first.beat}`}
+      style={{ left, width, top: LANE_PADDING }}
+      title={`${row.name}: ${named}`}
+      aria-label={`${row.name}: ${named}, from measure ${bar.first.measure}, beat ${bar.first.beat}`}
       aria-pressed={isChosen}
       onClick={() =>
         dispatch(
@@ -83,7 +91,9 @@ function ExpertBarButton({
         )
       }
     >
-      <span className="analysis-bar-label">{bar.label}</span>
+      <span className="analysis-bar-label">
+        {expertLabelFor(bar.label, width)}
+      </span>
     </button>
   );
 }

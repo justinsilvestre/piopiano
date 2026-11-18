@@ -204,7 +204,7 @@ function shownOf(analysis: Analysis, eventIndex: number, trace: Trace): Shown {
   };
 }
 
-/** Why the key was offered, where that was within the trace, or else where it was offered and that it was still heard there. */
+/** Why the key was offered and where, looking back where that was after the trace, or else where it was offered and that it was still heard there. */
 function offeredSentence(analysis: Analysis, trace: Trace): string | undefined {
   const { offered } = trace;
   if (offered === undefined) return undefined;
@@ -212,10 +212,13 @@ function offeredSentence(analysis: Analysis, trace: Trace): string | undefined {
   const onset = analysis.events[offered.eventIndex]?.onset ?? 0;
   if (onset < trace.span.start)
     return `${trace.belief.hypothesis.label} was offered at ${place} and was still heard here at the time.`;
+  // A key offered after the music of its trace was offered looking back, and its finding speaks of that music as "here".
+  const when =
+    onset >= trace.span.end
+      ? `Offered at ${place}, looking back on this music`
+      : `Offered at ${place}`;
   const finding = findingOf(offered.revision.evidence);
-  return finding === undefined
-    ? `Offered at ${place}.`
-    : `Offered at ${place}: ${lowerFirst(finding)}`;
+  return finding === undefined ? `${when}.` : `${when}: ${lowerFirst(finding)}`;
 }
 
 function findingOf(evidence: readonly Evidence[]): string | undefined {

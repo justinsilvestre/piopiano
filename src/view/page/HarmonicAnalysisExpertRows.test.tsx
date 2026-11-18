@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { configureStore } from "@reduxjs/toolkit";
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { Provider } from "react-redux";
 import type { ExpertLabel } from "#state/harmonicAnalysis/analysis.ts";
 import { expertRowsOf } from "#state/page/harmonicAnalysisExpertRows.ts";
@@ -47,7 +47,32 @@ function warningsDrawing(labels: readonly ExpertLabel[]): readonly string[] {
   return warnings;
 }
 
+/** Draws the expert's chords row. */
+function drawn(labels: readonly ExpertLabel[]): void {
+  const [chords] = expertRowsOf({ name: "DCML", labels });
+  const store = configureStore({ reducer: (state = null) => state });
+  if (chords !== undefined)
+    render(
+      <Provider store={store}>
+        <ExpertRowView
+          positions={positions}
+          row={chords}
+          inspected={undefined}
+        />
+      </Provider>,
+    );
+}
+
 describe("Page.ExpertRowView", () => {
+  describe("when an expert's label has notes left out or added", () => {
+    it("says the whole label in words when pointed at", () => {
+      drawn([label("V[no3][add4]", "F major", 0, 0.1)]);
+      expect(screen.getByRole("button", { pressed: false }).title).toBe(
+        "DCML: chords: V[no3][add4], that is, V without its third, with a fourth above its root",
+      );
+    });
+  });
+
   describe("when an expert reads a pivot chord in two keys", () => {
     it("gives each bar a key of its own", () => {
       expect(

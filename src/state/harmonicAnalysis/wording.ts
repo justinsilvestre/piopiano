@@ -29,11 +29,27 @@ export function layerName(layer: Layer): string {
 }
 
 /**
+ * The label drawn for a reading. A dominant minor ninth chord is written as a dominant seventh chord with a lowered ninth, as in "F7♭9",
+ * since the analysis's own symbol for it, as in "F♭9", reads as a ninth chord on a flat root.
+ */
+export function labelShown(hypothesis: Hypothesis): string {
+  const { label, pattern } = hypothesis;
+  return pattern?.id === MINOR_NINTH_ID
+    ? label.replace(MINOR_NINTH_SYMBOL, "$17♭9")
+    : label;
+}
+
+const MINOR_NINTH_ID = "ninth-DominantMinorNinth";
+/** The root's letter and accidentals, then the flat of the ninth. The root takes as few accidentals as leave "♭9" after it. */
+const MINOR_NINTH_SYMBOL = /^([A-G][♯♭𝄪𝄫]*?)♭9/u;
+
+/**
  * A reading's name where there is room for words. A bar of the notes row is one note wide, so its label abbreviates the note's role;
  * the name spells the role out and gives the abbreviation after it, as in "Passing tone (P)". Any other reading's name is its label.
  */
 export function readingName(hypothesis: Hypothesis): string {
-  const { layer, label, pattern } = hypothesis;
+  const { layer, pattern } = hypothesis;
+  const label = labelShown(hypothesis);
   const role =
     layer === "Melody" ? (pattern?.name ?? NOTE_ROLES[label]) : label;
   return role === undefined || role === label ? label : `${role} (${label})`;

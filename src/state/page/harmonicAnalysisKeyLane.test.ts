@@ -118,6 +118,33 @@ describe("lanes, for keys weighed by place", () => {
     });
   });
 
+  describe("where a key was offered looking back on music heard before", () => {
+    const offeredLate: Analysis = {
+      ...keysByPlace,
+      events: keysByPlace.events.map((event, index) =>
+        index === 2 || index === 4
+          ? {
+              ...event,
+              revisions: event.revisions.map((revision) => ({
+                ...revision,
+                span: between(0, 0.5),
+              })),
+            }
+          : event,
+      ),
+    };
+    const traceOfAside = () =>
+      lanes(offeredLate, LAST, undefined, new Map())
+        .find((lane) => lane.layer === "Key")
+        ?.bars.find((bar) => bar.dropped !== undefined);
+
+    it("says it was offered later, looking back on the music of the trace", () => {
+      expect(traceOfAside()?.dropped?.reason).toMatch(
+        /^Offered at measure 2, beat 1, looking back on this music: the notes heard here fit A minor/,
+      );
+    });
+  });
+
   describe("while the key is still offered", () => {
     it("draws no trace", () => {
       expect(droppedBar(3)).toBeUndefined();
@@ -166,5 +193,41 @@ describe("keyRankFinder", () => {
 
   it("ranks a key that has ended as it stands where it stands best", () => {
     expect(rankOfHome(homeEnded)).toBe("MostLikely");
+  });
+
+  describe("for the words that say how likely a key is, where it ended after it fell behind", () => {
+    const homeEndedBehind: Analysis = {
+      ...keysByPlace,
+      events: keysByPlace.events.map((event, index) =>
+        index === 6
+          ? {
+              ...event,
+              revisions: [
+                ...event.revisions,
+                {
+                  ...ended("home", between(0, 1.5)),
+                  standing: "Live" as const,
+                },
+              ],
+            }
+          : event,
+      ),
+    };
+
+    it("ranks its bar as it stands where it stands best", () => {
+      const bar = lanes(homeEndedBehind, LAST, undefined, new Map())
+        .find((lane) => lane.layer === "Key")
+        ?.bars.find(
+          (each) =>
+            each.dropped === undefined && each.belief.hypothesis.id === "home",
+        );
+      expect(bar?.rank).toBe("MostLikely");
+    });
+
+    it("ranks it in the closer look as it stands where it stands best", () => {
+      expect(detailsOf(homeEndedBehind, LAST, "home")?.held?.rank).toBe(
+        "MostLikely",
+      );
+    });
   });
 });

@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import type { CSSProperties } from "react";
 import { actions } from "#state/app/appAction.ts";
+import { labelShown } from "#state/harmonicAnalysis/wording.ts";
 import {
   idsOf,
   isOpen,
@@ -100,7 +101,7 @@ export function ChordGroupList({
                   isSetAside && "set-aside",
                 )}
               >
-                {belief.hypothesis.label}
+                {labelShown(belief.hypothesis)}
               </span>
               <span className="analysis-group-difference">{difference}</span>
             </button>

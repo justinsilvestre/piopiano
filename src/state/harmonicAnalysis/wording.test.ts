@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
+import { entryOf } from "#state/harmonicAnalysis/patterns/chord.ts";
 import { passingTone } from "#state/harmonicAnalysis/patterns/embellishment.ts";
 import {
   answerName,
   kindName,
+  labelShown,
   likelihoodChangeText,
   likelihoodWord,
   outcomeWords,
@@ -35,10 +37,62 @@ describe("readingName", () => {
     expect(readingName(reading({ label: "2–3" }))).toBe("2–3");
   });
 
+  it("names a dominant minor ninth chord as it is shown", () => {
+    expect(
+      readingName(
+        reading({
+          layer: "Harmony",
+          label: "F♭9",
+          pattern: entryOf("DominantMinorNinth"),
+        }),
+      ),
+    ).toBe("F7♭9");
+  });
+
   it("names a reading of any other row by its label", () => {
     expect(readingName(reading({ layer: "Harmony", label: "C/G" }))).toBe(
       "C/G",
     );
+  });
+});
+
+describe("labelShown", () => {
+  const minorNinth = entryOf("DominantMinorNinth");
+
+  it("writes a dominant minor ninth chord as a seventh chord with a lowered ninth", () => {
+    expect(
+      labelShown(
+        reading({ layer: "Harmony", label: "F♭9", pattern: minorNinth }),
+      ),
+    ).toBe("F7♭9");
+  });
+
+  it("keeps the flat of a root spelled with one", () => {
+    expect(
+      labelShown(
+        reading({ layer: "Harmony", label: "B♭♭9", pattern: minorNinth }),
+      ),
+    ).toBe("B♭7♭9");
+  });
+
+  it("keeps the bass after the symbol", () => {
+    expect(
+      labelShown(
+        reading({ layer: "Harmony", label: "F♭9/A", pattern: minorNinth }),
+      ),
+    ).toBe("F7♭9/A");
+  });
+
+  it("keeps the label of a dominant ninth chord on a flat root", () => {
+    expect(
+      labelShown(
+        reading({
+          layer: "Harmony",
+          label: "F♭9",
+          pattern: entryOf("DominantNinth"),
+        }),
+      ),
+    ).toBe("F♭9");
   });
 });
 
