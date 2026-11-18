@@ -37,7 +37,9 @@ export class Revision extends Map<string, Hypothesis> {
   /** Shared by every revision made from this one and added to as the music goes on. */
   readonly #shared: Shared;
   readonly #dependents: Map<string, readonly string[]>;
+  /** The listed hypotheses of each kind. A kind's map may be shared with the revision this one was made from, or with one made from it, until either changes that kind. */
   readonly #kinds: Map<Hypothesis["kind"], Map<string, Hypothesis>>;
+  readonly #ownKinds = new Set<Hypothesis["kind"]>();
   readonly #lists = new Map<Hypothesis["kind"], readonly Hypothesis[]>();
   readonly #liveLists = new Map<Hypothesis["kind"], readonly Hypothesis[]>();
 
@@ -48,9 +50,8 @@ export class Revision extends Map<string, Hypothesis> {
     if (before instanceof Revision) {
       this.#shared = before.#shared;
       this.#dependents = new Map(before.#dependents);
-      this.#kinds = new Map(
-        [...before.#kinds].map(([kind, each]) => [kind, new Map(each)]),
-      );
+      this.#kinds = new Map(before.#kinds);
+      before.#ownKinds.clear();
       return;
     }
     this.#shared = {
@@ -90,7 +91,7 @@ export class Revision extends Map<string, Hypothesis> {
         this.#shared.order.get(id) ?? 0,
       );
       super.delete(id);
-      this.#kinds.get(hypothesis.kind)?.delete(id);
+      this.#ownKind(hypothesis.kind).delete(id);
       this.#lists.delete(hypothesis.kind);
       this.#liveLists.delete(hypothesis.kind);
     }
@@ -274,11 +275,19 @@ export class Revision extends Map<string, Hypothesis> {
       if (!dependents.includes(hypothesis.id))
         this.#dependents.set(support, [...dependents, hypothesis.id]);
     }
-    const ofKind = this.#kinds.get(hypothesis.kind) ?? new Map();
-    ofKind.set(hypothesis.id, hypothesis);
-    this.#kinds.set(hypothesis.kind, ofKind);
+    this.#ownKind(hypothesis.kind).set(hypothesis.id, hypothesis);
     this.#lists.delete(hypothesis.kind);
     this.#liveLists.delete(hypothesis.kind);
+  }
+
+  /** The map of the kind's listed hypotheses, copied first if it is shared. */
+  #ownKind(kind: Hypothesis["kind"]): Map<string, Hypothesis> {
+    const shared = this.#kinds.get(kind);
+    if (shared !== undefined && this.#ownKinds.has(kind)) return shared;
+    const own = new Map(shared);
+    this.#kinds.set(kind, own);
+    this.#ownKinds.add(kind);
+    return own;
   }
 
   /** A place in the log, from which `changesSince` lists what changed. */
