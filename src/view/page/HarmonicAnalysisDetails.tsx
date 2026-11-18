@@ -8,6 +8,7 @@ import type {
 import * as Position from "#state/harmonicAnalysis/position.ts";
 import {
   kindName,
+  labelShown,
   layerName,
   likelihoodWord,
 } from "#state/harmonicAnalysis/wording.ts";
@@ -70,7 +71,7 @@ export function HarmonicAnalysisDetails({ model }: { model: Model }) {
         <span className="analysis-change-layer">
           {layerName(hypothesis.layer)}
         </span>{" "}
-        {hypothesis.label}
+        {labelShown(hypothesis)}
       </h2>
       <p className="analysis-claim">
         <TermText text={hypothesis.claim} />
@@ -364,7 +365,7 @@ function Related({
               <span className="analysis-change-layer">
                 {layerName(hypothesis.layer)}
               </span>{" "}
-              <strong>{hypothesis.label}</strong>
+              <strong>{labelShown(hypothesis)}</strong>
               <LikelihoodMeter likelihood={likelihood} />
             </button>
           </li>

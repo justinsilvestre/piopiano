@@ -19,6 +19,7 @@ import {
   compareByLikelihood,
 } from "#state/harmonicAnalysis/belief.ts";
 import { type Rank, rankFinder } from "#state/harmonicAnalysis/beliefRank.ts";
+import { labelShown } from "#state/harmonicAnalysis/wording.ts";
 import type { Placement } from "#state/page/harmonicAnalysis.ts";
 import {
   type BarPiece,
@@ -219,7 +220,8 @@ function groupShown(
  * and the full label would not fit. Widths are estimated from the number of characters.
  */
 export function labelFor(hypothesis: Hypothesis, room: number): string {
-  const { label, shortLabel } = hypothesis;
+  const { shortLabel } = hypothesis;
+  const label = labelShown(hypothesis);
   return labelWidthOf(label) <= room ? label : (shortLabel ?? label);
 }
 

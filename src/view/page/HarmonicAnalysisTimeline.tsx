@@ -12,7 +12,11 @@ import {
 import { heardUntil } from "#state/harmonicAnalysis/belief.ts";
 import { layerTerm } from "#state/harmonicAnalysis/glossary.ts";
 import * as Position from "#state/harmonicAnalysis/position.ts";
-import { layerName, likelihoodWord } from "#state/harmonicAnalysis/wording.ts";
+import {
+  labelShown,
+  layerName,
+  likelihoodWord,
+} from "#state/harmonicAnalysis/wording.ts";
 import {
   analysisOf,
   type Model,
@@ -515,7 +519,7 @@ const BarButton = memo(function BarButton({
         } as CSSProperties
       }
       title={hypothesis.claim}
-      aria-label={`${layerName(hypothesis.layer)}: ${hypothesis.label}. ${hypothesis.claim} ${likelihoodWord(standing, rank)}.`}
+      aria-label={`${layerName(hypothesis.layer)}: ${labelShown(hypothesis)}. ${hypothesis.claim} ${likelihoodWord(standing, rank)}.`}
       aria-pressed={emphasis === "Chosen"}
       onClick={() =>
         dispatch(actions.harmonicAnalysisHypothesisChosen(hypothesis.id))
