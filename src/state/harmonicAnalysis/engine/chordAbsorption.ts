@@ -3,7 +3,9 @@
  * unless a new bass note is struck with them on the beat: harmony changes most often on the beat, the bass a chord stands on is judged by its metric placement
  * (Kostka, Payne & Almén, pp. 134, 149), and a cadential six-four goes on to a root-position dominant over the same bass (Burstein & Straus, pp. 224–25).
  * A chord heard with a member missing is closed once a chord heard in full begins where it does, lasts as long, and holds each of its notes.
- * Schultz et al. (2018) drop such a dyad where a chord beside it contains it.
+ * Schultz et al. (2018) drop such a dyad where a chord beside it contains it. A triad heard with its root is not closed so
+ * by a chord whose root is not among its notes: an incomplete triad almost always leaves out its fifth rather than its root,
+ * and notes without the other chord's root are heard as the root-position triad they form (Kostka, Payne & Almén, p. 121).
  */
 import type { ChordHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
@@ -68,7 +70,23 @@ export function isAbsorbedBy(
     full.start === chord.start &&
     (full.end === undefined ||
       (chord.end !== undefined && full.end >= chord.end)) &&
-    holdsNotesOf(heard, chord, full)
+    holdsNotesOf(heard, chord, full) &&
+    !isHeardWithOwnRootOnly(heard, chord, full)
+  );
+}
+
+/** Whether the chord's notes hold its own root but not the root of the other chord. */
+function isHeardWithOwnRootOnly(
+  heard: Heard,
+  chord: ChordHypothesis,
+  other: ChordHypothesis,
+): boolean {
+  const pitchClasses = chord.memberIds.map(
+    (id) => noteOf(heard, id)?.pitchClass,
+  );
+  return (
+    pitchClasses.includes(pitchClassesOf(chord.chord)[0]) &&
+    !pitchClasses.includes(pitchClassesOf(other.chord)[0])
   );
 }
 

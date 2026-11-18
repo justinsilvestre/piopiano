@@ -1,6 +1,8 @@
 /**
  * How the notes of one event bear on a chord hypothesis: it absorbs its members, tolerates notes that can decorate it as embellishing tones,
- * and is contradicted by any other note, which ends its span there, as do two or more notes outside it struck together with none of its members sounding.
+ * and is contradicted by any other note, which ends its span there. Each note outside the chord is judged by its own line,
+ * so that two voices moving together by step decorate it as one would, except where three or more notes outside it are struck together
+ * with none of its members sounding, which are heard as a harmony of their own (Temperley, 2001, p. 160).
  * A decoration that the next note in its line fails to complete ends the span before the decoration, even after the span has ended.
  */
 
@@ -39,10 +41,13 @@ const endings = {
     const distinct = [...new Set(names)];
     const listed = distinct.map((name) => `the ${name}`).join(" and ");
     return distinct.length === 1
-      ? `It ends where ${listed} begins in two voices at once, outside it, with none of its notes sounding.`
+      ? `It ends where ${listed} begins in several voices at once, outside it, with none of its notes sounding.`
       : `It ends where ${listed} begin together, outside it, with none of its notes sounding.`;
   },
 } as const;
+
+/** How many notes outside a chord, struck together, tend to be heard as a harmony rather than as its ornaments (Temperley, 2001, p. 160). */
+const HARMONY_OF_ORNAMENTS = 3;
 
 function nameOfNote(heard: Heard, id: number): string {
   const note = noteOf(heard, id);
@@ -100,11 +105,11 @@ export function judgeEvent(
   }));
   const tolerated: Pending[] = [];
   const struck = struckAt(heard, eventIndex);
-  // Notes outside a chord decorate it while it sounds or one voice at a time. Where two or more voices move at once
-  // to notes outside it and none of its members sounds with them, nothing of the chord is left to decorate.
+  // Each note outside the chord would cost it little as an ornament, but the costs of several add up, and notes just struck count
+  // for little before their length is known; so three or more struck together with none of its members sounding end it here.
   const isLeftBehind =
     eventIndex > hypothesis.start &&
-    struck.length > 1 &&
+    struck.length >= HARMONY_OF_ORNAMENTS &&
     !soundingAt(heard, eventIndex).some(isMember);
   if (end > eventIndex && isLeftBehind) {
     end = eventIndex;

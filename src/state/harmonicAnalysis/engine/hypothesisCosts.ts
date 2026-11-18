@@ -14,6 +14,7 @@ import type {
   ChordHypothesis,
   PhraseHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { standingDoubts } from "#state/harmonicAnalysis/engine/openingDoubts.ts";
 import type { Stage } from "#state/harmonicAnalysis/engine/pathStage.ts";
 import {
   phraseConditions,
@@ -31,7 +32,11 @@ import {
 import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
 import { phraseBegun } from "#state/harmonicAnalysis/patterns/cadence.ts";
-import { memberIndexOf } from "#state/harmonicAnalysis/patterns/chord.ts";
+import {
+  type Chord,
+  entryOf,
+  memberIndexOf,
+} from "#state/harmonicAnalysis/patterns/chord.ts";
 import {
   seventhExpectation,
   type Tendency,
@@ -50,6 +55,7 @@ const PER_WEAKER_LEVEL = 1;
  */
 const MEMBER_COSTS = [0, 1, 0.5, 2, 2.5] as const;
 const SEVENTH = 3;
+const MAJOR_SEVENTH = 11;
 
 /** A beat of a note outside the chord costs this much, and more the stronger the beat it falls on (Temperley's ornamental dissonance rule). */
 const DECORATION = 1;
@@ -101,38 +107,82 @@ const UNDER_WAY_PER_MEASURE = 0.2;
 /** An event that no phrase accounts for costs this much, so that a phrase is worth taking up for the music it accounts for. */
 const PHRASELESS = 0.1;
 
-/** A chord hypothesis as a path takes it in. */
+/** A chord hypothesis as a path takes it in. Its standing doubts (see `openingDoubts.ts`) cost it where it begins. */
 export function chordStage(
   heard: Heard,
   chord: ChordHypothesis,
   decorationIds: ReadonlySet<number>,
 ): Stage {
-  const costOf = (note: ObservedNote) => {
-    const member = memberIndexOf(chord.chord, note.pitchClass);
-    if (member === undefined)
-      return (
-        (DECORATION + weightAt(heard, note.eventIndex)) *
-        beatsOf(heard, note) *
-        (note.eventIndex === chord.start && decorationIds.has(note.id)
-          ? CONFIRMED_DECORATION
-          : 1)
-      );
-    const unmet =
-      member === SEVENTH && isUnmet(heard, note, seventhExpectation(note.midi))
-        ? UNMET_SEVENTH
-        : 0;
-    return (MEMBER_COSTS[member] ?? DECORATION) * beatsOf(heard, note) + unmet;
-  };
+  const costOf = (note: ObservedNote) =>
+    noteCostOf(heard, chord.chord, note) *
+    (note.eventIndex === chord.start &&
+    decorationIds.has(note.id) &&
+    memberIndexOf(chord.chord, note.pitchClass) === undefined
+      ? CONFIRMED_DECORATION
+      : 1);
+  const doubts = doubtCostOf(heard, chord);
   return {
     id: chord.id,
     start: chord.start,
     end: chord.end,
     isLeftAnywhere: false,
-    costAt: (event) => sumOver(struckAt(heard, event), costOf),
-    entryCost:
-      CHORD_CHANGE +
-      (STRONGEST - weightAt(heard, chord.start)) * PER_WEAKER_LEVEL,
+    costAt: (event) =>
+      sumOver(struckAt(heard, event), costOf) +
+      (event === chord.start ? doubts : 0),
+    entryCost: changeCostAt(heard, chord.start),
   };
+}
+
+/** What a path pays to change chord at the event (Temperley's strong beat rule). */
+export function changeCostAt(heard: Heard, event: number): number {
+  return CHORD_CHANGE + (STRONGEST - weightAt(heard, event)) * PER_WEAKER_LEVEL;
+}
+
+/**
+ * What a chord's standing doubts cost it (see `openingDoubts.ts`). Each costs as much as one more change of chord where the chord begins,
+ * so that a reading going against a usual way of hearing a chord is taken only where it accounts for the notes better by that much,
+ * as if the music had changed chord once more to give it.
+ */
+export function doubtCostOf(heard: Heard, chord: ChordHypothesis): number {
+  return standingDoubts(heard, chord).length * changeCostAt(heard, chord.start);
+}
+
+/**
+ * What a note costs a chord it sounds in, by its place in the chord (Temperley's compatibility rule) or, outside it, by the beat it falls on
+ * (his ornamental dissonance rule), before any of it is confirmed as an embellishing tone.
+ * A major seventh costs as a note outside the chord does, and a seventh of any kind costs more where it does not fall.
+ */
+export function noteCostOf(
+  heard: Heard,
+  chord: Chord,
+  note: ObservedNote,
+): number {
+  const member = memberIndexOf(chord, note.pitchClass);
+  if (member === undefined) return outsideCostOf(heard, note);
+  const unmet =
+    member === SEVENTH && isUnmet(heard, note, seventhExpectation(note.midi))
+      ? UNMET_SEVENTH
+      : 0;
+  const cost = isMajorSeventh(chord, member)
+    ? outsideCostOf(heard, note)
+    : (MEMBER_COSTS[member] ?? DECORATION) * beatsOf(heard, note);
+  return cost + unmet;
+}
+
+/** What a note outside the chord costs it, by the beat it falls on (Temperley's ornamental dissonance rule). */
+function outsideCostOf(heard: Heard, note: ObservedNote): number {
+  return (DECORATION + weightAt(heard, note.eventIndex)) * beatsOf(heard, note);
+}
+
+/**
+ * Whether the member is a major seventh above the root. Temperley's compatibility rule lists no major seventh among the chord tones,
+ * so a note a major seventh above the root counts as ornamental (2001, pp. 148, 162).
+ */
+function isMajorSeventh(chord: Chord, member: number): boolean {
+  return (
+    member === SEVENTH &&
+    entryOf(chord.quality).members[member]?.semitones === MAJOR_SEVENTH
+  );
 }
 
 /**

@@ -16,6 +16,7 @@ import { unlikelyConditions } from "#state/harmonicAnalysis/engine/ranking.ts";
 import {
   reconsideredAtCadence,
   reconsideredByNotes,
+  reconsideredByOpening,
 } from "#state/harmonicAnalysis/engine/reevaluation.ts";
 import {
   everyOfKind,
@@ -235,5 +236,34 @@ describe("reconsideredAtCadence on an outranked phrase", () => {
 
   it("leaves the phrase as it was once its goal lies before the hindsight", () => {
     expect(reconsideredIdsWithHindsightFrom(9)).toEqual([]);
+  });
+});
+
+describe("reconsideredByOpening", () => {
+  /** A D-minor chord read as ending at the fourth event and found unlikely, with a chord of the given root opened at the given event. */
+  function reconsideredWith(root: string, start: number): readonly string[] {
+    const ending: Hypothesis = {
+      ...chordForTest("chord:0-4:Dm", [0, 4]),
+      chord: chord("D", "Minor"),
+      status: "Unlikely",
+      reasons: [
+        { condition: unlikelyConditions.Chord, isMet: false, noteIds: [] },
+      ],
+    };
+    const opened = {
+      ...chordForTest(`chord:${start}:${root}`, [start, undefined]),
+      chord: chord(root),
+    };
+    return reconsideredByOpening(new Map([[ending.id, ending]]), [opened]).map(
+      (each) => each.id,
+    );
+  }
+
+  it("weighs the chord again when another chord opens where it ends", () => {
+    expect(reconsideredWith("C", 4)).toEqual(["chord:0-4:Dm"]);
+  });
+
+  it("leaves the chord as it was when the chord opened begins elsewhere", () => {
+    expect(reconsideredWith("C", 5)).toEqual([]);
   });
 });

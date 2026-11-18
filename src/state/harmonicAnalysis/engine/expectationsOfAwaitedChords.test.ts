@@ -85,7 +85,7 @@ describe("awaitedChordExpectations", () => {
   describe("of a tonicization", () => {
     it("is met by the dominant that the applied chord of measure 6 of the Clementi leads to", () => {
       expect(
-        raised(clementi, "tonicization:tonicization:numeral:chord:35:F♯ø7:C")
+        raised(clementi, "tonicization:tonicization:numeral:chord:35-37:F♯ø7:C")
           ?.answers,
       ).toEqual([
         {
@@ -98,7 +98,7 @@ describe("awaitedChordExpectations", () => {
 
     it("names the applied chord and its goal", () => {
       expect(
-        raised(clementi, "tonicization:tonicization:numeral:chord:35:F♯ø7:C")
+        raised(clementi, "tonicization:tonicization:numeral:chord:35-37:F♯ø7:C")
           ?.label,
       ).toBe("viiø⁷/V to V");
     });

@@ -42,6 +42,20 @@ describe("judgeEvent", () => {
     expect(cChordAfter("C5", "E5", "F5", "D#5")?.end).toBe(2);
   });
 
+  it("keeps a chord open where two voices move together by step to notes outside it and on to its members", () => {
+    const thirds = [
+      ["C4", "E4"],
+      ["D4", "F4"],
+      ["E4", "G4"],
+    ].map((names, index) => ({
+      at: index / 4,
+      notes: names.map((name) => ({ name, length: 1 / 4 })),
+    }));
+    expect(hypothesisAt(snapshotsOf(thirds), 2, "chord:0:C")?.status).toBe(
+      "Open",
+    );
+  });
+
   it("raises its fit as more of its members are heard", () => {
     expect(cChordAfter("C5", "E5", "G5")?.fit).toBe(1);
   });

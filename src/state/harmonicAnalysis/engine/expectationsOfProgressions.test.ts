@@ -38,15 +38,19 @@ describe("progressionExpectations", () => {
   describe("of a predominant", () => {
     it("names its chord and the dominant it expects", () => {
       expect(
-        raised(clementi, "predominant-leads-to-dominant:numeral:chord:39:Am:G")
-          ?.label,
+        raised(
+          clementi,
+          "predominant-leads-to-dominant:numeral:chord:39-41:Am:G",
+        )?.label,
       ).toBe("ii⁶ to V");
     });
 
     it("is met by the tonic six-four before the cadence in measure 7 of the Clementi", () => {
       expect(
-        raised(clementi, "predominant-leads-to-dominant:numeral:chord:39:Am:G")
-          ?.answers,
+        raised(
+          clementi,
+          "predominant-leads-to-dominant:numeral:chord:39-41:Am:G",
+        )?.answers,
       ).toEqual([
         {
           outcome: "Met",
