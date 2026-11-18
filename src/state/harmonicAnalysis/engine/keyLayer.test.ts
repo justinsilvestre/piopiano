@@ -100,7 +100,7 @@ describe("steppedKeyLayer", () => {
       expect([
         given(11, "key:8:D")?.status,
         given(12, "key:8:D")?.status,
-      ]).toEqual(["Ended", "Open"]);
+      ]).toEqual(["Closed", "Open"]);
     });
 
     it("gives nothing where every hypothesis says what the one held says", () => {
