@@ -124,6 +124,110 @@ describe("settledFinder", () => {
     });
   });
 
+  describe("for a closed numeral with no end", () => {
+    const closedOver = (chordEnd: number | undefined) =>
+      settledFinder(
+        new Map<string, Hypothesis>([
+          ["chord", chordForTest("chord", [0, chordEnd])],
+          [
+            "numeral",
+            {
+              ...chordForTest("numeral", [0, undefined], ["chord"]),
+              kind: "Numeral",
+              status: "Closed",
+              chordId: "chord",
+            } as unknown as Hypothesis,
+          ],
+        ]),
+        5,
+      )("numeral");
+
+    it("settles it where its chord ended before the start", () => {
+      expect(closedOver(3)).toBe(true);
+    });
+
+    it("does not settle it while its chord sounds", () => {
+      expect(closedOver(undefined)).toBe(false);
+    });
+  });
+
+  describe("for a succession set aside with no end", () => {
+    const successionOver = (
+      status: "Unlikely" | "Open",
+      laterChordEnd: number | undefined,
+    ) =>
+      settledFinder(
+        new Map<string, Hypothesis>([
+          ["first", chordForTest("first", [0, 2])],
+          ["second", chordForTest("second", [2, laterChordEnd])],
+          [
+            "succession",
+            {
+              ...chordForTest(
+                "succession",
+                [0, undefined],
+                ["first", "second"],
+              ),
+              kind: "Succession",
+              status,
+            } as unknown as Hypothesis,
+          ],
+        ]),
+        5,
+      )("succession");
+
+    it("settles it where the last of its chords ended before the start", () => {
+      expect(successionOver("Unlikely", 4)).toBe(true);
+    });
+
+    it("does not settle it while one of its chords sounds", () => {
+      expect(successionOver("Unlikely", undefined)).toBe(false);
+    });
+
+    it("does not settle it where the last of its chords ends after the start", () => {
+      expect(successionOver("Unlikely", 6)).toBe(false);
+    });
+
+    it("does not settle it while it is open", () => {
+      expect(successionOver("Open", 4)).toBe(false);
+    });
+  });
+
+  describe("for an unlikely tonicization with no end, on an unlikely numeral with no end", () => {
+    const tonicizationOver = (chordEnd: number | undefined) =>
+      settledFinder(
+        new Map<string, Hypothesis>([
+          ["chord", chordForTest("chord", [0, chordEnd])],
+          [
+            "numeral",
+            {
+              ...chordForTest("numeral", [0, undefined], ["chord"]),
+              kind: "Numeral",
+              status: "Unlikely",
+              chordId: "chord",
+            } as unknown as Hypothesis,
+          ],
+          [
+            "tonicization",
+            {
+              ...chordForTest("tonicization", [0, undefined], ["numeral"]),
+              kind: "Tonicization",
+              status: "Unlikely",
+            } as unknown as Hypothesis,
+          ],
+        ]),
+        5,
+      )("tonicization");
+
+    it("settles it where the numeral's chord ended before the start", () => {
+      expect(tonicizationOver(3)).toBe(true);
+    });
+
+    it("does not settle it while the numeral's chord sounds", () => {
+      expect(tonicizationOver(undefined)).toBe(false);
+    });
+  });
+
   describe("for an unlikely phrase with no end", () => {
     const phraseTo = (goalEnd: number | undefined) =>
       settledFinder(

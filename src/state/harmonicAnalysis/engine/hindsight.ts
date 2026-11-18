@@ -48,7 +48,9 @@ export function isBeyondHindsight(
 /**
  * Where the hypothesis's span ends, as far as settling goes. A hypothesis set aside stays as it was last weighed,
  * with no end if it was set aside while the music it reads was sounding, but some such hypotheses still end with that music:
- * - an unlikely Roman numeral is a reading of its chord, so it ends where the chord does;
+ * - a Roman numeral, unlikely or closed, is a reading of its chord, so it ends where the chord does;
+ * - a reading of chords or numerals heard together, such as a succession, a tonicization, a progression, a sequence, an embellishing chord
+ *   or an embellishing tone, unlikely or closed, ends where the last of the chords or numerals it rests on does;
  * - a cadence, unlikely or closed, ends where its goal chord does;
  * - a phrase heard to its cadences, unlikely or closed, ends where the last of their goal chords does;
  * - a phrase under way, unlikely or closed, is weighed only where it begins, so it ends right after that.
@@ -59,9 +61,9 @@ export function settlingEndOf(
 ): number | undefined {
   if (hypothesis.end !== undefined || isLive(hypothesis)) return hypothesis.end;
   if (hypothesis.kind === "Numeral")
-    return hypothesis.status === "Unlikely"
-      ? hypotheses.get(hypothesis.chordId)?.end
-      : undefined;
+    return hypotheses.get(hypothesis.chordId)?.end;
+  if (COVERING_KINDS.has(hypothesis.kind))
+    return latestEndOf(hypothesis.restsOn, hypotheses);
   if (hypothesis.kind === "Cadence")
     return goalChordEndOf(hypothesis, hypotheses);
   if (hypothesis.kind !== "Phrase") return undefined;
@@ -76,6 +78,33 @@ export function settlingEndOf(
   return ends.length === 0 || ends.includes(undefined)
     ? undefined
     : Math.max(...(ends as number[]));
+}
+
+/** The kinds of hypothesis that read only the chords or numerals they rest on, besides a key. */
+const COVERING_KINDS: ReadonlySet<Hypothesis["kind"]> = new Set([
+  "Succession",
+  "Tonicization",
+  "Progression",
+  "Sequence",
+  "EmbellishingChord",
+  "Embellishment",
+]);
+
+/** Where the last of the chords or numerals with the given ids ends, as far as settling goes, once each has. Keys are left out. */
+function latestEndOf(
+  ids: readonly string[],
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+): number | undefined {
+  let latest: number | undefined;
+  for (const id of ids) {
+    const ground = hypotheses.get(id);
+    if (ground?.kind === "Key") continue;
+    const isCovered = ground?.kind === "Chord" || ground?.kind === "Numeral";
+    const end = isCovered ? settlingEndOf(ground, hypotheses) : undefined;
+    if (end === undefined) return undefined;
+    latest = Math.max(latest ?? end, end);
+  }
+  return latest;
 }
 
 /** Where the cadence's goal chord ends, once it has: the chord its last numeral, the goal, reads. */
