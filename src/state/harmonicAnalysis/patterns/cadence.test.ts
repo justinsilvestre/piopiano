@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
   cadenceFit,
+  halfCadence,
+  imperfectAuthenticCadence,
+  invertedImperfectAuthenticCadence,
   isAuthenticArrival,
   isEvasion,
   isHalfCadenceGoal,
   isPerfect,
+  isStructuralCadence,
+  leadingToneImperfectAuthenticCadence,
+  perfectAuthenticCadence,
+  plagalCadence,
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { chord, key } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
 import { numeralOf } from "#state/harmonicAnalysis/patterns/numeral.ts";
@@ -71,5 +78,55 @@ describe("cadenceFit", () => {
 
   it("counts a half cadence's goal chord as one of its two conditions", () => {
     expect(cadenceFit("Half")).toBe(1 / 2);
+  });
+});
+
+describe("isStructuralCadence", () => {
+  it("holds for a perfect authentic cadence", () => {
+    expect(
+      isStructuralCadence({
+        cadence: "Authentic",
+        pattern: perfectAuthenticCadence,
+      }),
+    ).toBe(true);
+  });
+
+  it("holds for an imperfect authentic cadence in root position", () => {
+    expect(
+      isStructuralCadence({
+        cadence: "Authentic",
+        pattern: imperfectAuthenticCadence,
+      }),
+    ).toBe(true);
+  });
+
+  it("holds for a half cadence", () => {
+    expect(isStructuralCadence({ cadence: "Half", pattern: halfCadence })).toBe(
+      true,
+    );
+  });
+
+  it("does not hold for an inverted imperfect authentic cadence", () => {
+    expect(
+      isStructuralCadence({
+        cadence: "Authentic",
+        pattern: invertedImperfectAuthenticCadence,
+      }),
+    ).toBe(false);
+  });
+
+  it("does not hold for a leading-tone imperfect authentic cadence", () => {
+    expect(
+      isStructuralCadence({
+        cadence: "Authentic",
+        pattern: leadingToneImperfectAuthenticCadence,
+      }),
+    ).toBe(false);
+  });
+
+  it("does not hold for a plagal cadence", () => {
+    expect(
+      isStructuralCadence({ cadence: "Plagal", pattern: plagalCadence }),
+    ).toBe(false);
   });
 });

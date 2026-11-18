@@ -7,7 +7,10 @@ import {
   phraselessCostAt,
   phraseStage,
 } from "#state/harmonicAnalysis/engine/hypothesisCosts.ts";
-import { typicalityCost } from "#state/harmonicAnalysis/engine/phraseHypotheses.ts";
+import {
+  phraseConditions,
+  typicalityCost,
+} from "#state/harmonicAnalysis/engine/phraseHypotheses.ts";
 import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 import {
@@ -83,6 +86,17 @@ describe("phraseStage", () => {
       0,
     );
     expect(measure).toBeLessThan(4 * phraselessCostAt());
+  });
+
+  it("costs a phrase ending only with an interior cadence as much more as a phrase holding another cadence inside it", () => {
+    const failing = (condition: string) =>
+      phraseStage(heard, {
+        ...phraseTo(4),
+        reasons: [{ condition, isMet: false, noteIds: [] }],
+      }).entryCost;
+    expect(failing(phraseConditions.structuralGoal)).toBe(
+      failing(phraseConditions.noCadenceInside),
+    );
   });
 
   describe("once the goal's chord has ended", () => {

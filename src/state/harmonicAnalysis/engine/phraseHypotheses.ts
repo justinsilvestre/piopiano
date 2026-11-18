@@ -2,8 +2,9 @@
  * Phrases. A phrase opens at the start of the passage, or where any phrase found before it ended, and ends with a cadence:
  * one phrase is heard for each cadence goal that begins after it starts, at least the assumed fewest measures later.
  * Since both books define a phrase by its cadence, every cadence other than an evaded one may end one; the phrase ends with the cadence's goal chord.
- * Its fit is a quarter for each condition it meets: ending with a cadence, holding no other cadence that ends inside it,
- * not beginning again as it began right after a cadence inside it, and not beginning again as it began at its own goal.
+ * Its fit is the share of its conditions it meets: ending with a cadence, holding no other cadence that ends inside it,
+ * not beginning again as it began right after a cadence inside it, not beginning again as it began at its own goal,
+ * the melody pausing where it ends, and ending with a structural cadence rather than only an interior one (Kostka, Payne & Almén, pp. 147–148).
  * Such a return of the opening marks the start of the second phrase of a parallel period (Kostka, Payne & Almén, p. 164),
  * by far the most common kind of period (Burstein & Straus, p. 484), and only sometimes does a phrase's last note begin the next (Kostka, p. 152).
  * A cadence inside counts against a phrase only where its goal begins after the phrase does, and where a phrase ending with it
@@ -59,6 +60,7 @@ import type {
   ObservedNote,
 } from "#state/harmonicAnalysis/observations/observations.ts";
 import {
+  isStructuralCadence,
   phrase,
   phraseBegun,
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
@@ -72,6 +74,8 @@ export const phraseConditions = {
     "The music at its goal does not begin again as the phrase began, as the next phrase would.",
   pause:
     "The melody pauses where it ends, on a note at least a beat long and no shorter than the one before.",
+  structuralGoal:
+    "It ends with a perfect authentic cadence, an imperfect authentic one in root position, or a half cadence, rather than only with a weaker cadence of the kinds heard inside phrases.",
   begun: "It begins where the passage does, or where a phrase before it ends.",
   noCadenceYet:
     "The music has not gone on past a cadence that would close a phrase of typical length from here.",
@@ -254,12 +258,14 @@ function phraseWorkedOut(
     goal !== undefined &&
     goal.onset + goal.measureLength <= heard.time &&
     (end === undefined || pauses !== undefined);
+  const isStructural = cadences.some(isStructuralCadence);
   const met =
     1 +
     (inside.length === 0 ? 1 : 0) +
     (isReturnedInside ? 0 : 1) +
     (isReturnedAtGoal ? 0 : 1) +
-    (pauses === true ? 1 : 0);
+    (pauses === true ? 1 : 0) +
+    (isStructural ? 1 : 0);
   const hypothesis = {
     kind: "Phrase",
     id: phraseId(start, goalStart),
@@ -270,7 +276,7 @@ function phraseWorkedOut(
     start,
     end,
     status: isOpen ? "Open" : "Ended",
-    fit: met / 5,
+    fit: met / 6,
     restsOn: cadences.map((each) => each.id),
     reasons: [
       { condition: phraseConditions.cadence, isMet: true, noteIds: [] },
@@ -293,6 +299,11 @@ function phraseWorkedOut(
         condition: phraseConditions.pause,
         isMet: pauses === true,
         ...(pauses === undefined ? { isPending: true } : {}),
+        noteIds: [],
+      },
+      {
+        condition: phraseConditions.structuralGoal,
+        isMet: isStructural,
         noteIds: [],
       },
     ],

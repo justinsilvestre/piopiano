@@ -4,6 +4,7 @@
  * Phrases follow two general rules of the catalog's sources: phrases are typically four or eight measures long (Burstein & Straus, p. 488),
  * and the goal of a cadence usually falls on a stronger beat than the chord before it (Kostka, Payne & Almén, p. 149).
  * A phrase under way that has gone on past eight measures pays for each measure more as a phrase that long does, since it will be at least that long when it ends.
+ * A phrase ending only with a weaker cadence, of the kinds heard as interior goals, costs as much more as one holding a cadence inside it (Kostka, Payne & Almén, pp. 147–148).
  * A phrase also costs more where it holds another cadence, or begins again as it began right after one, as the second phrase of a parallel period would.
  * A phrase accounts for the music up to its goal, and for the rest of its goal's chord where the next phrase follows straight on.
  * Otherwise each event after the goal costs a path as an event outside any phrase does,
@@ -96,6 +97,12 @@ const RETURN_INSIDE = 3;
  * begun after the one before has ended, as in a parallel period (Kostka, Payne & Almén, p. 164); only sometimes does the last note of a phrase begin the next (p. 152).
  */
 const RETURN_AT_GOAL = 1.5;
+
+/**
+ * A phrase costs this much when it ends only with a cadence of the kinds heard as interior goals, such as an inverted imperfect authentic cadence
+ * (Kostka, Payne & Almén, pp. 147–148). Such a goal is better heard inside a longer phrase, so ending there costs as much as holding a cadence inside does.
+ */
+const INTERIOR_GOAL = CADENCE_INSIDE;
 
 /** A phrase costs this much when the melody does not pause where it ends (Temperley's gap rule for phrases, chapter 3). */
 const NO_PAUSE = 1;
@@ -267,7 +274,10 @@ export function phraseStage(heard: Heard, phrase: PhraseHypothesis): Stage {
       (failsCondition(phrase, phraseConditions.noReturnInside)
         ? RETURN_INSIDE
         : 0) +
-      (failsCondition(phrase, phraseConditions.pause) ? NO_PAUSE : 0),
+      (failsCondition(phrase, phraseConditions.pause) ? NO_PAUSE : 0) +
+      (failsCondition(phrase, phraseConditions.structuralGoal)
+        ? INTERIOR_GOAL
+        : 0),
   };
 }
 
