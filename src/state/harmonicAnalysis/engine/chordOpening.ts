@@ -40,6 +40,7 @@ import {
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { keysHeard } from "#state/harmonicAnalysis/engine/keyHypotheses.ts";
+import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
   bassAt,
   type Heard,
@@ -76,7 +77,7 @@ export function openedChords(
   keyHeard?: string,
 ): readonly Judgement[] {
   const likeliest = hypotheses.get(keyHeard ?? "");
-  const chords = [...hypotheses.values()].filter(
+  const chords = ofKinds(hypotheses, ["Chord"]).filter(
     (each) => each.kind === "Chord",
   );
   const boundaries = boundariesPlaced(chords, before, heard.eventIndex);
@@ -322,17 +323,17 @@ function chordsFrom(
         pitchClassesOf(each.chord).includes(note.pitchClass),
     );
   const bass = boundary === undefined ? undefined : bassAt(heard, boundary);
+  const live = chords.filter(isLive);
+  const open = chords.filter((each) => each.status === "Open");
   const hasRivalSince = (instance: ChordHypothesis) =>
-    chords.some(
+    live.some(
       (other) =>
-        isLive(other) &&
         other.start > instance.start &&
         chordId(other.chord) !== chordId(instance.chord),
     );
   const isOpen = (chord: Chord) =>
-    chords.some(
+    open.some(
       (each) =>
-        each.status === "Open" &&
         chordId(each.chord) === chordId(chord) &&
         isOverObservedBass(heard, each) &&
         !hasRivalSince(each) &&
