@@ -2,8 +2,10 @@
  * Chords that only repeat part of a chord heard in full. Notes that all belong to a chord still open, with all its members heard, open no other chord,
  * unless a new bass note is struck with them on the beat: harmony changes most often on the beat, the bass a chord stands on is judged by its metric placement
  * (Kostka, Payne & Almén, pp. 134, 149), and a cadential six-four goes on to a root-position dominant over the same bass (Burstein & Straus, pp. 224–25).
- * A chord heard with a member missing is closed once a chord heard in full begins where it does, lasts as long, and holds each of its notes.
- * Schultz et al. (2018) drop such a dyad where a chord beside it contains it. A triad heard with its root is not closed so
+ * A chord heard with a member missing is closed once a chord heard in full begins where it does, lasts as long, and holds each of its notes,
+ * where that chord's members are all heard within its first beat. Schultz et al. (2018) drop such a dyad where a chord beside it contains it.
+ * A member heard only later leaves both readings to the ranking, where a chord heard in part is weighed by how near its root lies
+ * to the chord before (Temperley, 2001, p. 151). A triad heard with its root is not closed so
  * by a chord whose root is not among its notes: an incomplete triad almost always leaves out its fifth rather than its root,
  * and notes without the other chord's root are heard as the root-position triad they form (Kostka, Payne & Almén, p. 121).
  */
@@ -71,9 +73,30 @@ export function isAbsorbedBy(
     (full.end === undefined ||
       (chord.end !== undefined && full.end >= chord.end)) &&
     holdsNotesOf(heard, chord, full) &&
+    isHeardInFullWithinFirstBeat(heard, full) &&
     !isHeardWithOwnRootOnly(heard, chord, full)
   );
 }
+
+/** Whether each member of the chord is among the notes it is heard from that begin within a beat of where it begins. */
+function isHeardInFullWithinFirstBeat(
+  heard: Heard,
+  chord: ChordHypothesis,
+): boolean {
+  const start = heard.events[chord.start];
+  if (start === undefined) return false;
+  const until = start.onset + beatLengthOf(start.timeSignature) - TOLERANCE;
+  const early = new Set(
+    chord.memberIds.flatMap((id) => {
+      const note = noteOf(heard, id);
+      return note !== undefined && note.onset < until ? [note.pitchClass] : [];
+    }),
+  );
+  return pitchClassesOf(chord.chord).every((each) => early.has(each));
+}
+
+/** A difference in time this small, in whole notes, is no difference. */
+const TOLERANCE = 1e-9;
 
 /** Whether the chord's notes hold its own root but not the root of the other chord. */
 function isHeardWithOwnRootOnly(

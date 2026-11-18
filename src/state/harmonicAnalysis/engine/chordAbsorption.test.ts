@@ -52,4 +52,33 @@ describe("a chord heard with a member missing", () => {
     const snapshot = snapshotsOf(rootArrivesAbove).at(-1) as Snapshot;
     expect(snapshot.hypotheses.get("chord:0:C")?.status).not.toBe("Closed");
   });
+
+  /**
+   * I and V in B♭ major, then D3 for a beat with F5 and E♭5 above it, heard as I⁶ without its root among other readings,
+   * and a B4 only on the beat's last eighth, which makes the notes a B-diminished triad in full.
+   */
+  const memberArrivesLate: readonly TestEvent[] = [
+    {
+      at: 0,
+      notes: [
+        left("Bb2", 0.25),
+        right("D4", 0.25),
+        right("F4", 0.25),
+        right("Bb4", 0.25),
+      ],
+    },
+    {
+      at: 0.25,
+      notes: [left("F3", 0.25), right("A4", 0.25), right("C5", 0.25)],
+    },
+    { at: 0.5, notes: [left("D3", 0.25)] },
+    { at: 0.625, notes: [right("F5", 0.125)] },
+    { at: 0.75, notes: [right("Eb5", 0.125)] },
+    { at: 0.875, notes: [right("D5", 0.125), right("B4", 0.125)] },
+  ];
+
+  it("is not closed by a chord whose missing member is heard only after the chords' first beat", () => {
+    const snapshot = snapshotsOf(memberArrivesLate).at(-1) as Snapshot;
+    expect(snapshot.hypotheses.get("chord:2:B♭")?.status).not.toBe("Closed");
+  });
 });
