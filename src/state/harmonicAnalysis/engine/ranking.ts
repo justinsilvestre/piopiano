@@ -11,6 +11,7 @@ import {
   basslessCostAt,
   bassStage,
 } from "#state/harmonicAnalysis/engine/bassCosts.ts";
+import { varianceCostsAmong } from "#state/harmonicAnalysis/engine/harmonicVariance.ts";
 import { isBeyondHindsight } from "#state/harmonicAnalysis/engine/hindsight.ts";
 import {
   type ChordHypothesis,
@@ -143,6 +144,7 @@ export function rankLayer(
   const context = {
     decorations,
     resolutionCostAfter: resolutionCostsAmong(hypotheses),
+    varianceCostAfter: varianceCostsAmong(heard, hypotheses),
   };
   const tables = pathTables(
     live.map((each) => stageOf(heard, each, context)),
@@ -253,18 +255,22 @@ type StageContext = Readonly<{
     chord: ChordHypothesis,
     entryCost: number,
   ) => (previousId: string) => number;
+  varianceCostAfter: (chord: ChordHypothesis) => (previousId: string) => number;
 }>;
 
 function stageOf(
   heard: Heard,
   hypothesis: Hypothesis,
-  { decorations, resolutionCostAfter }: StageContext,
+  { decorations, resolutionCostAfter, varianceCostAfter }: StageContext,
 ): Stage {
   if (hypothesis.kind === "Chord") {
     const stage = chordStage(heard, hypothesis, decorations(hypothesis));
+    const resolution = resolutionCostAfter(hypothesis, stage.entryCost);
+    const variance = varianceCostAfter(hypothesis);
     return {
       ...stage,
-      linkCostAfter: resolutionCostAfter(hypothesis, stage.entryCost),
+      linkCostAfter: (previousId) =>
+        resolution(previousId) + variance(previousId),
     };
   }
   if (hypothesis.kind === "Bass") return bassStage(heard, hypothesis);
