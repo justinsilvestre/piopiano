@@ -18,8 +18,15 @@ export type PhraseStanding =
   | "SetAside"
   | "NeverNamed";
 
-/** An expert's phrase by where it begins, where the expert says so, and where its goal arrives, in whole notes. */
-export type PhraseBounds = Readonly<{ start: number | undefined; end: number }>;
+/**
+ * An expert's phrase by where it begins, where the expert says so, and where its goal arrives, in whole notes,
+ * with whether the expert gives a cadence at its end, where the expert labels cadences.
+ */
+export type PhraseBounds = Readonly<{
+  start: number | undefined;
+  end: number;
+  cadence?: boolean;
+}>;
 
 type Reading = Pick<Snapshot, "hypotheses" | "likelihoods">;
 
@@ -49,6 +56,17 @@ export function phraseStandingOf(
   if (phrases.some((each) => isLive(each) && isSharing(each)))
     return "OtherBounds";
   return same.length > 0 ? "SetAside" : "NeverNamed";
+}
+
+/** Whether a live phrase, wherever it begins, has its goal within a beat of the expert's, since a phrase is defined by the cadence that ends it. */
+export function isGoalNamed(
+  bounds: PhraseBounds,
+  reading: Reading,
+  look: PhraseLook,
+): boolean {
+  return phrasesOf(reading).some(
+    (each) => isLive(each) && isNear(look.onsets[each.goal], bounds.end, look),
+  );
 }
 
 /** Where the goals arrive, in whole notes, of the live phrases whose goal is not within a beat of any of the experts' phrase ends. */

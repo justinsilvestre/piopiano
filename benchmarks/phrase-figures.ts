@@ -5,6 +5,7 @@
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import {
   falsePhrasesOf,
+  isGoalNamed,
   type PhraseBounds,
   type PhraseLook,
   type PhraseStanding,
@@ -13,10 +14,15 @@ import {
 import type { MeasureSpan } from "./place-labels.ts";
 import { placeOf } from "./time-place.ts";
 
+/** One of the expert's phrases: where it lies, whether the expert gives a cadence at its end (where the expert labels cadences), and what the engine names there. */
 export type PhraseResult = Readonly<{
   where: string;
+  cadence: boolean | undefined;
   atTheTime: PhraseStanding;
   hindsight: PhraseStanding;
+  /** Whether a live phrase has its goal within a beat of the expert's, wherever it begins. */
+  goalAtTheTime: boolean;
+  goalInHindsight: boolean;
 }>;
 
 /** The expert whose phrases are read, each of them and its standing, the music's length in minutes, and where phrases no expert ends end. */
@@ -57,14 +63,20 @@ export function phraseFiguresOf(
   return {
     expert: reference.expert,
     minutes: passage.minutes,
-    references: reference.phrases.map((bounds) => ({
-      where: `${bounds.start === undefined ? "?" : where(bounds.start)} to ${where(bounds.end)}`,
-      atTheTime: standingIn(
-        snapshots[eventAMeasureAfter(bounds.end, passage.onsets, score)],
-        bounds,
-      ),
-      hindsight: standingIn(last, bounds),
-    })),
+    references: reference.phrases.map((bounds) => {
+      const then =
+        snapshots[eventAMeasureAfter(bounds.end, passage.onsets, score)];
+      const goalIn = (reading: Reading | undefined) =>
+        reading !== undefined && isGoalNamed(bounds, reading, look);
+      return {
+        where: `${bounds.start === undefined ? "?" : where(bounds.start)} to ${where(bounds.end)}`,
+        cadence: bounds.cadence,
+        atTheTime: standingIn(then, bounds),
+        hindsight: standingIn(last, bounds),
+        goalAtTheTime: goalIn(then),
+        goalInHindsight: goalIn(last),
+      };
+    }),
     falseInHindsight:
       last === undefined || reference.expert === undefined
         ? []

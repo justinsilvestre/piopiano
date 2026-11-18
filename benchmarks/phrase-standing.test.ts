@@ -8,7 +8,11 @@ import {
   phrase,
   phraseBegun,
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
-import { falsePhrasesOf, phraseStandingOf } from "./phrase-standing";
+import {
+  falsePhrasesOf,
+  isGoalNamed,
+  phraseStandingOf,
+} from "./phrase-standing";
 
 /** Events a quarter note apart, in measures of a whole note. */
 const ONSETS = Array.from({ length: 33 }, (_, index) => index / 4);
@@ -104,6 +108,20 @@ describe("phraseStandingOf", () => {
         LOOK,
       ),
     ).toBe("Named");
+  });
+});
+
+describe("isGoalNamed", () => {
+  it("finds the goal named by a live phrase that begins elsewhere", () => {
+    expect(
+      isGoalNamed(FOUR_MEASURES, readingOf([phraseFrom(4, 12)]), LOOK),
+    ).toBe(true);
+  });
+
+  it("finds no goal named where a live phrase ends elsewhere", () => {
+    expect(
+      isGoalNamed(FOUR_MEASURES, readingOf([phraseFrom(0, 20)]), LOOK),
+    ).toBe(false);
   });
 });
 

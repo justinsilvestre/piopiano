@@ -9,33 +9,54 @@ import type { PhraseBounds } from "./phrase-standing.ts";
 import { fraction, parseTable } from "./phrase-starts.ts";
 import type { MeasureSpan, PlacedLabel } from "./place-labels.ts";
 
-/** The phrases of a DCML harmonies table, in order. Of a measure written with several endings, the last ending's marks are read. */
+/**
+ * The phrases of a DCML harmonies table, in order. Of a measure written with several endings, the last ending's marks are read.
+ * Where the goal chord arrives decorated, as V with a six-four over it, DCML marks the end on that chord and the cadence on its resolution,
+ * so a phrase whose end bears no cadence label ends where a cadence labelled within a measure after it arrives, and with that cadence.
+ */
 export function dcmlPhrasesOf(
   table: string,
   spans: ReadonlyMap<number, MeasureSpan>,
 ): readonly PhraseBounds[] {
-  const rows = parseTable(table);
+  const rows = lastEndingsOf(parseTable(table)).flatMap((row) => {
+    const span = spans.get(Number(row.mn));
+    return span === undefined
+      ? []
+      : [{ row, onset: span.start + fraction(row.mn_onset), span }];
+  });
+  const phrases: PhraseBounds[] = [];
+  let start: number | undefined;
+  rows.forEach(({ row, onset, span }, index) => {
+    const mark = row.phraseend ?? "";
+    if (mark.includes("}")) {
+      const cadence = rows
+        .slice(index)
+        .find(
+          (each) =>
+            each.row.cadence !== "" &&
+            each.row.cadence !== undefined &&
+            each.onset < onset + span.length - 1e-6,
+        );
+      phrases.push({
+        start,
+        end: cadence?.onset ?? onset,
+        cadence: cadence !== undefined,
+      });
+      start = undefined;
+    }
+    if (mark.includes("{")) start = onset;
+  });
+  return phrases;
+}
+
+function lastEndingsOf(rows: ReturnType<typeof parseTable>) {
   const lastColumn = new Map<string, number>();
   for (const row of rows)
     lastColumn.set(
       row.mn ?? "",
       Math.max(lastColumn.get(row.mn ?? "") ?? 0, Number(row.mc)),
     );
-  const phrases: PhraseBounds[] = [];
-  let start: number | undefined;
-  for (const row of rows) {
-    const mark = row.phraseend ?? "";
-    const span = spans.get(Number(row.mn));
-    if (lastColumn.get(row.mn ?? "") !== Number(row.mc) || span === undefined)
-      continue;
-    const onset = span.start + fraction(row.mn_onset);
-    if (mark.includes("}")) {
-      phrases.push({ start, end: onset });
-      start = undefined;
-    }
-    if (mark.includes("{")) start = onset;
-  }
-  return phrases;
+  return rows.filter((row) => lastColumn.get(row.mn ?? "") === Number(row.mc));
 }
 
 /** The phrases an expert who marks phrase ends with `||` gives, from the expert's analysis and its labels placed in time. */
