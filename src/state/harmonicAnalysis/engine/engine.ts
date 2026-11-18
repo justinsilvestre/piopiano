@@ -108,6 +108,7 @@ import {
 import {
   reconsideredAtCadence,
   reconsideredByNotes,
+  reconsideredByOpening,
 } from "#state/harmonicAnalysis/engine/reevaluation.ts";
 import {
   BuilderLog,
@@ -450,6 +451,11 @@ export function revised(
     chords.map((each) => each.hypothesis),
   );
   add(bounded);
+  const followed = reconsideredByOpening(
+    found,
+    chords.map((each) => each.hypothesis),
+  ).filter((each) => !isSettled(each.id));
+  for (const hypothesis of followed) found.set(hypothesis.id, hypothesis);
   add(
     withPredecessors(
       found,
@@ -520,7 +526,7 @@ export function revised(
     add(cadencesFollowingPhrases(found));
     built();
   }
-  for (const hypothesis of [...reconsidered, ...atCadence])
+  for (const hypothesis of [...reconsidered, ...followed, ...atCadence])
     keepAsBefore(found, before, hypothesis.id);
   // Whatever else this event did to a settled hypothesis is undone.
   for (const id of found.changesSince(0).keys())

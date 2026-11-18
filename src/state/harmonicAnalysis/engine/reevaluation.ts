@@ -7,6 +7,9 @@
  *   Meanwhile a chord still sounding keeps its span up to date, so that it is weighed again as it stands.
  * - A dominant chord is weighed again when the root of the chord it leads to is struck as it ends or while it sounds,
  *   since a dominant tends to resolve to its tonic (Burstein & Straus, p. 163).
+ * - A chord read as ending at an event is weighed again when a chord is first heard beginning there, since that chord gives the music
+ *   a way to go on from it. A chord often opens only once the notes after its first beat tell it, as a cadential six-four does once its appoggiatura resolves,
+ *   and the reading that ends the chord before it there may have been found unlikely meanwhile (Temperley, 2001, pp. 150, 206–07, 220–21).
  * - A phrase is weighed again when a later phrase is heard to its cadence, since whether two phrases make a period depends on how their cadences compare
  *   (Burstein & Straus, p. 482; Kostka, Payne & Almén, p. 155).
  * Keys are never unlikely: a cadence that confirms a change of key only marks the new key as confirmed (see `keyConfirmation.ts`).
@@ -41,7 +44,10 @@ import { isWithinReach } from "#state/harmonicAnalysis/observations/impliedVoice
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
 import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import { phrase } from "#state/harmonicAnalysis/patterns/cadence.ts";
-import { memberIndexOf } from "#state/harmonicAnalysis/patterns/chord.ts";
+import {
+  chordId,
+  memberIndexOf,
+} from "#state/harmonicAnalysis/patterns/chord.ts";
 
 const SEVENTH = 3;
 
@@ -87,6 +93,26 @@ export function reconsideredByNotes(
             roots.map((note) => note.id),
           ),
         ];
+  });
+}
+
+/** The unlikely chords that end where one of the newly opened chords begins, made likely again so that they can be weighed. */
+export function reconsideredByOpening(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  opened: readonly ChordHypothesis[],
+): readonly Hypothesis[] {
+  const settled = settledBefore(hypotheses);
+  return [...hypotheses.values()].flatMap((each): readonly Hypothesis[] => {
+    if (each.kind !== "Chord" || !isOutranked(each) || isSettled(each, settled))
+      return [];
+    const following = opened.filter(
+      (chord) =>
+        chord.start === each.end &&
+        chordId(chord.chord) !== chordId(each.chord),
+    );
+    return following.length === 0
+      ? []
+      : [likelyAgain(each, reevaluationConditions.chordFollowing, [])];
   });
 }
 
