@@ -118,6 +118,38 @@ describe("ExpectationBook", () => {
     expect(advance(book, 1, [KEY])).toEqual([]);
   });
 
+  describe("when the hypothesis that raised an expectation settles", () => {
+    const ended = keyForTest("key", [0, 2]);
+
+    function settledAt(event: number) {
+      const { book } = bookRaising([open, met]);
+      advance(book, 0, [ended]);
+      const updates = book.withLapses(
+        [],
+        new Set([ended.id]),
+        new Map([[ended.id, ended]]),
+        heardUpTo(observations, event),
+      );
+      return { book, updates };
+    }
+
+    it("lets an expectation still waiting lapse where the hypothesis ended", () => {
+      expect(settledAt(2).book.get(open.id)?.answers).toEqual([
+        { outcome: "Lapsed", at: 2, by: open.about },
+      ]);
+    });
+
+    it("tells of the lapse among the event's updates", () => {
+      expect(settledAt(2).updates.map((each) => each.after.id)).toEqual([
+        open.id,
+      ]);
+    });
+
+    it("keeps an expectation a note answered as it was", () => {
+      expect(settledAt(2).book.get(met.id)).toBe(met);
+    });
+  });
+
   it("lets go of the expectations of a hypothesis once it has settled", () => {
     const { book } = bookRaising([met]);
     advance(book, 0, [KEY]);

@@ -30,7 +30,8 @@ export type Projected =
 /**
  * What the music did with an expectation. `Released` says that what followed is an exception its rule itself allows,
  * or that the expectation passed on to what followed, as a dominant's does to the dominant seventh after it.
- * `Lapsed` says that nothing answered it while it could still be answered, as a resolution that is not employed (Kostka, Payne & Almén, p. 253).
+ * `Lapsed` says that nothing answered it while it could still be answered, as a resolution that is not employed (Kostka, Payne & Almén, p. 253),
+ * or, of an expectation about a reading, that nothing answered it by the time that reading had settled.
  */
 export type Outcome = "Met" | "GoneAgainst" | "Released" | "Lapsed";
 
@@ -71,7 +72,7 @@ export function strengthOf(expectation: Expectation): Strength | undefined {
 
 /**
  * The answer that holds in a way of hearing, given whether that way takes a hypothesis at an event:
- * the first answer given by a note, or by a hypothesis the way of hearing takes.
+ * the first answer given by a note, or by a hypothesis the way of hearing takes, or a lapse, which holds in every way of hearing.
  */
 export function answerUnder(
   expectation: Expectation,
@@ -79,7 +80,9 @@ export function answerUnder(
 ): Answer | undefined {
   return expectation.answers.find(
     (answer) =>
-      answer.by.kind === "Note" || isTakenAt(answer.by.hypothesisId, answer.at),
+      answer.by.kind === "Note" ||
+      answer.outcome === "Lapsed" ||
+      isTakenAt(answer.by.hypothesisId, answer.at),
   );
 }
 

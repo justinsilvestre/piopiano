@@ -3,11 +3,12 @@
  * has changed: the hypothesis itself, another hypothesis or a place they read (see `expectationSources.ts`), or the music, while one of them still waits for a note.
  * Every other expectation is carried over as it stood, the same object, and so is every expectation no hypothesis raises any longer.
  * An expectation about a note struck before the hindsight stays as it stood, as a settled hypothesis does.
- * The expectations of a settled hypothesis leave the book, and stay in the analysis as they stood.
+ * The expectations of a settled hypothesis leave the book, and stay in the analysis as they stood, those still waiting for an answer lapsed.
  */
 import { equals } from "#core/equals.ts";
 import type { Reaches } from "#state/harmonicAnalysis/engine/answerReach.ts";
 import {
+  type Answer,
   type Expectation,
   isOpen,
 } from "#state/harmonicAnalysis/engine/expectation.ts";
@@ -18,7 +19,10 @@ import {
   readsTouchedBy,
 } from "#state/harmonicAnalysis/engine/expectationSources.ts";
 import { isSpanHeard } from "#state/harmonicAnalysis/engine/expectationsKept.ts";
-import { hindsightStart } from "#state/harmonicAnalysis/engine/hindsight.ts";
+import {
+  hindsightStart,
+  settlingEndOf,
+} from "#state/harmonicAnalysis/engine/hindsight.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import type { Changes } from "#state/harmonicAnalysis/engine/revision.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
@@ -129,6 +133,32 @@ export class ExpectationBook {
     };
   }
 
+  /**
+   * Adds to the event's updates the lapse of each expectation that a hypothesis settling at the event raised and that has not been answered
+   * in every way of hearing, since nothing weighs that hypothesis again. It lapses where its hypothesis ended, as far as settling goes.
+   */
+  withLapses(
+    updates: readonly ExpectationUpdate[],
+    settling: ReadonlySet<string>,
+    hypotheses: Hypotheses,
+    heard: Heard,
+  ): readonly ExpectationUpdate[] {
+    const all = new Map(updates.map((each) => [each.after.id, each]));
+    for (const raiserId of settling) {
+      const raiser = hypotheses.get(raiserId);
+      const end = raiser && settlingEndOf(raiser, hypotheses);
+      for (const id of this.#idsByRaiser.get(raiserId) ?? []) {
+        const earlier = this.#kept.get(id);
+        if (earlier === undefined || !isAwaitingAnswer(earlier)) continue;
+        const after = lapsed(earlier, end ?? heard.eventIndex);
+        this.#kept.set(id, after);
+        const before = all.has(id) ? all.get(id)?.before : earlier;
+        all.set(id, { before, after });
+      }
+    }
+    return this.#inOrder(all);
+  }
+
   /** Lets go of the expectations the hypotheses with the given ids raised, once they have settled. */
   settle(ids: ReadonlySet<string>, hypotheses: Hypotheses): void {
     this.#settledReads = new Set();
@@ -214,6 +244,26 @@ function readsChangedBy(
       for (const each of version ? readsTouchedBy(version) : [id])
         touched.add(each);
   return touched;
+}
+
+/** Whether some way of hearing that takes the expectation's reading still waits for its answer: no note has answered it, and it has not lapsed. */
+function isAwaitingAnswer(expectation: Expectation): boolean {
+  return (
+    expectation.droppedAt === undefined &&
+    !expectation.answers.some(
+      (answer) => answer.by.kind === "Note" || answer.outcome === "Lapsed",
+    )
+  );
+}
+
+/** The expectation lapsed at the event, or where it was raised if that is later. */
+function lapsed(expectation: Expectation, at: number): Expectation {
+  const lapse: Answer = {
+    outcome: "Lapsed",
+    at: Math.max(expectation.from, at),
+    by: expectation.about,
+  };
+  return { ...expectation, answers: [...expectation.answers, lapse] };
 }
 
 /** Whether the expectation is about a note that has not been answered yet. */
