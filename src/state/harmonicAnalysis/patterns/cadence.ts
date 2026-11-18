@@ -308,3 +308,20 @@ export type CadenceKind =
   | "Plagal"
   | "Deceptive"
   | "Phrygian";
+
+/**
+ * Whether a cadence is of the strongest kinds, the structural cadences that end important formal units: a perfect authentic cadence,
+ * an imperfect authentic one in root position, or a half cadence (Kostka, Payne & Almén, p. 148).
+ * The inverted and leading-tone imperfect authentic cadences are limited almost exclusively to less important interior cadences (p. 147),
+ * and phrases almost always end with root-position V or V⁷ moving to root-position I, or with root-position V (Burstein & Straus, p. 112).
+ */
+export function isStructuralCadence(
+  cadence: Readonly<{ cadence: CadenceKind; pattern: Pattern }>,
+): boolean {
+  if (cadence.cadence === "Half" || cadence.cadence === "Phrygian") return true;
+  return (
+    cadence.cadence === "Authentic" &&
+    (cadence.pattern === perfectAuthenticCadence ||
+      cadence.pattern === imperfectAuthenticCadence)
+  );
+}

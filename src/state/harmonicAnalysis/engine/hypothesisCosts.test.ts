@@ -7,6 +7,10 @@ import {
   phraselessCostAt,
   phraseStage,
 } from "#state/harmonicAnalysis/engine/hypothesisCosts.ts";
+import {
+  phraseConditions,
+  typicalityCost,
+} from "#state/harmonicAnalysis/engine/phraseHypotheses.ts";
 import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 import {
@@ -84,6 +88,17 @@ describe("phraseStage", () => {
     expect(measure).toBeLessThan(4 * phraselessCostAt());
   });
 
+  it("costs a phrase ending only with an interior cadence as much more as a phrase holding another cadence inside it", () => {
+    const failing = (condition: string) =>
+      phraseStage(heard, {
+        ...phraseTo(4),
+        reasons: [{ condition, isMet: false, noteIds: [] }],
+      }).entryCost;
+    expect(failing(phraseConditions.structuralGoal)).toBe(
+      failing(phraseConditions.noCadenceInside),
+    );
+  });
+
   describe("once the goal's chord has ended", () => {
     /** The phrase's goal is the downbeat of the second measure, and its chord ends two beats later. */
     const ended = phraseStage(heard, {
@@ -99,6 +114,36 @@ describe("phraseStage", () => {
     it("costs a path that goes on to no other phrase as much as the event after the goal costs outside any phrase", () => {
       expect(ended.gapCostAfter).toBeCloseTo(phraselessCostAt());
     });
+  });
+});
+
+describe("phraseStage of a phrase under way", () => {
+  /** A C repeated in quarter notes for ten measures of 4/4 and the downbeat after them. */
+  const heard = heardAll(
+    Array.from({ length: 41 }, (_, index) => ({
+      at: index / 4,
+      notes: [{ name: "C5", length: 1 / 4 }],
+    })),
+  );
+  const underWay = phraseStage(heard, {
+    ...phraseTo(0),
+    id: "phrase-begun:0",
+    pattern: phraseBegun,
+  });
+  /** The downbeat of the ninth measure, the first event of the phrase beyond eight measures. */
+  const ninth = 32;
+
+  it("costs a path for going on into a ninth measure as much more as a phrase of nine measures costs for its length", () => {
+    expect(underWay.costAt(ninth)).toBeCloseTo(
+      underWay.costAt(ninth - 1) + typicalityCost(heard, 0, ninth),
+    );
+  });
+
+  it("costs a path up to an event as much as at each event after its start before it", () => {
+    const added = Array.from({ length: 39 }, (_, index) =>
+      underWay.costAt(index + 1),
+    ).reduce((sum, cost) => sum + cost, 0);
+    expect(underWay.costBefore?.(40)).toBeCloseTo(added);
   });
 });
 
