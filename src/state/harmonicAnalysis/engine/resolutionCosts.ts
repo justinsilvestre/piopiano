@@ -11,7 +11,7 @@ import {
   type KeyHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { CHORD_CHANGE } from "#state/harmonicAnalysis/engine/hypothesisCosts.ts";
-import { meeting } from "#state/harmonicAnalysis/engine/revision.ts";
+import { meeting, Revision } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
   type Chord,
   familyOf,
@@ -51,11 +51,12 @@ export function resolutionCostsAmong(
     number,
     (previous: ChordHypothesis) => readonly Tendency<Chord>[]
   >();
+  const keysAt = keysCoveringFinder(hypotheses);
   const expectationsAt = (start: number) => {
     const known = expectationsByStart.get(start);
     if (known !== undefined) return known;
     // Every link into a chord asks about the keys that cover where it begins.
-    const keys = keysCovering(hypotheses, start);
+    const keys = keysAt(start);
     const byPrevious = new Map<string, readonly Tendency<Chord>[]>();
     const found = (previous: ChordHypothesis) => {
       const expectations =
@@ -108,6 +109,28 @@ function keysCovering(
   return meeting(hypotheses, ["Key"], event, event).filter(
     (each): each is KeyHypothesis => each.kind === "Key" && covers(each, event),
   );
+}
+
+/**
+ * The key hypotheses, settled or not, whose spans cover an event, as `keysCovering` finds them,
+ * with the listed keys put in first-set order once for every event asked about.
+ */
+function keysCoveringFinder(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+): (event: number) => readonly KeyHypothesis[] {
+  if (!(hypotheses instanceof Revision))
+    return (event) => keysCovering(hypotheses, event);
+  const listed = hypotheses.inFirstSetOrder(hypotheses.ofKind("Key"));
+  return (event) => {
+    const isCovering = (each: Hypothesis): each is KeyHypothesis =>
+      each.kind === "Key" && covers(each, event);
+    return hypotheses.mergedInFirstSetOrder(
+      listed.filter(isCovering),
+      hypotheses
+        .inFirstSetOrder(hypotheses.settledMeeting("Key", event, event))
+        .filter(isCovering),
+    );
+  };
 }
 
 /** Whether the second chord is a major triad or dominant seventh in root position on the bass note of the first, a triad in second inversion. */
