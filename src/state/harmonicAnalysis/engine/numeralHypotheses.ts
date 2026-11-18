@@ -91,12 +91,19 @@ export function derivedNumerals(
     ranges,
   );
   const isBest = (key: Hypothesis) => Number(bestKeyIds.has(key.id));
-  // The keys over a chord may have settled, so they are looked up by place.
-  const keysOver = (chord: ChordHypothesis) =>
-    hypotheses
+  // The keys over a chord may have settled, so they are looked up by place, once for the chords that span the same events.
+  const keysBySpan = new Map<string, readonly KeyHypothesis[]>();
+  const keysOver = (chord: ChordHypothesis) => {
+    const span = `${chord.start}:${chord.end ?? latest}`;
+    const known = keysBySpan.get(span);
+    if (known !== undefined) return known;
+    const keys = hypotheses
       .meeting(["Key"], chord.start, chord.end ?? latest)
       .flatMap((each) => (each.kind === "Key" && isLive(each) ? [each] : []))
       .sort((first, second) => isBest(first) - isBest(second));
+    keysBySpan.set(span, keys);
+    return keys;
+  };
   const found = new Map<string, NumeralHypothesis>();
   for (const chord of [...new Set(chords)].filter(
     (each) => isLive(each) && near.has(each.id),
