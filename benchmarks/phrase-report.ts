@@ -6,6 +6,10 @@ import type { PhraseStanding } from "./phrase-standing.ts";
 export const PHRASE_EXPLANATION =
   "A phrase is a fairly independent musical idea that ends with a cadence (Kostka, Payne & Almén, p. 150), so it ends where its cadence's goal chord arrives. DCML's annotators mark where each phrase begins (`{`, on its first harmony label) and ends (`}`) in their own harmonies tables; where the goal arrives decorated, as V under a six-four, they mark the end on that chord and the cadence on its resolution, so the phrase is taken to end where a cadence labelled within a measure after the mark arrives. About a fifth of DCML's phrases end with no cadence labelled there, as closing passages do; the engine's phrases always end with a cadence, so those are counted in rows of their own. DCML's phrases also sometimes hold cadences of their own inside them. The TAVERN encoders mark only where each phrase ends (`||`), so each of their phrases is taken to begin with the label after the mark before. Named: a live phrase that has reached its cadence begins within a beat of the expert's phrase, where the expert says where it begins, and its goal arrives within a beat of the expert's, as the analysis screen shows it; most likely: one of them is most likely; goal named: a live phrase has its goal within a beat of the expert's, wherever it begins; other bounds: the engine names a phrase that shares only the expert's beginning or only the goal; set aside: a phrase with the same bounds is unlikely or closed; never named: none has. At the time is a measure after the goal arrives, in hindsight after the whole piece.";
 
+/** Said first, since these figures cannot be read beside the experts' agreement as the others are. */
+const ONE_EXPERT =
+  "**These are one expert's phrases.** In each piece only one expert marks phrases (DCML in the Mozart sonatas; in the variation themes the two TAVERN encoders mark the same places, so only the first is read), so how far experts agree on phrases is not measured, and no figure here has the experts' agreement beside it. Read each as how far the engine agrees with that one reading.";
+
 const FALSE_EXPLANATION =
   "Places where a live phrase's goal arrives, in hindsight, and the expert ends no phrase within a beat, counted per minute of the music at its written tempo, beside the expert's own phrases per minute.";
 
@@ -20,7 +24,8 @@ const ENDINGS = [
 /** The summary's section on phrases, by kind of piece and the expert whose phrases are read. */
 export function phraseSection(kinds: readonly Kind[]): readonly string[] {
   return [
-    "## Phrases",
+    "## Phrases, as one expert marks them",
+    ONE_EXPERT,
     PHRASE_EXPLANATION,
     referenceTable(kinds),
     "### Phrase ends no expert gives",

@@ -71,7 +71,7 @@ describe("summaryMarkdown", () => {
 
   it("gives the experts' phrases a section of their own", () => {
     expect(summaryMarkdown("Title", [piece("one")], [])).toContain(
-      "## Phrases",
+      "## Phrases, as one expert marks them",
     );
   });
 

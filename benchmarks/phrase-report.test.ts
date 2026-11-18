@@ -32,23 +32,27 @@ const section = () => phraseSection([{ kind: "Sonatas", figures: [figures] }]);
 
 describe("phraseSection", () => {
   it("gives a row to each kind, expert, and way of ending", () => {
-    expect(section()[2]?.split("\n")).toHaveLength(4);
+    expect(section()[3]?.split("\n")).toHaveLength(4);
   });
 
   it("writes the phrases named before those most likely", () => {
-    expect(section()[2]).toContain(
+    expect(section()[3]).toContain(
       "| Sonatas | DCML | with the expert's cadence | 2 | 1 (50%) | 1 (50%) | 0 (0%) | 1 (50%) |",
     );
   });
 
   it("writes the goals named at the time and in hindsight", () => {
-    expect(section()[2]).toContain("| 2 (100%) / 1 (50%) |");
+    expect(section()[3]).toContain("| 2 (100%) / 1 (50%) |");
   });
 
   it("counts the phrase ends no expert gives per minute beside the expert's phrases", () => {
-    expect(section()[5]).toContain(
+    expect(section()[6]).toContain(
       "| Sonatas | DCML | 2.0 | 1.50 | 1 | 0.50 |",
     );
+  });
+
+  it("says first that the phrases are one expert's", () => {
+    expect(section()[1]).toContain("one expert's phrases");
   });
 });
 
