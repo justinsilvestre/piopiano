@@ -3,8 +3,12 @@
  * Passing and neighbor chords are formed by passing and neighbor tones in the bass (Burstein & Straus, p. 227), and an analysis may name
  * every chord of such a passage or only the harmony beneath them, depending on the level of detail wanted (p. 228).
  * So where the chords on the best path, from a tonic of the key heard there on, have basses that move only by step or stay, in that key, the tonic is held
- * until it returns, or until a dominant in root position arrives a fifth above it. A weak dominant or other subsidiary chord prolongs the tonic,
- * while the root-position V is the important dominant (Kostka, Payne & Almén, pp. 99, 230); vi⁶ also prolongs the tonic between I and ii (p. 117).
+ * until it returns, or until the dominant arrives: V or V⁷ in root position a fifth above it, or the cadential six-four before such a V.
+ * A weak dominant or other subsidiary chord prolongs the tonic, while the root-position V is the important dominant (Kostka, Payne & Almén, pp. 99, 230);
+ * vi⁶ also prolongs the tonic between I and ii (p. 117). The cadential six-four is no tonic but the start of the dominant: it groups with the V
+ * that follows it, the two having a dominant function (p. 135), and its sixth and fourth are accented embellishing tones above the bass of V
+ * (Burstein & Straus, p. 146). A dominant over the tonic held as a pedal in the bass does not end the hold, since the pedal stands for the tonic
+ * beneath the harmonies above it (Kostka, Payne & Almén, p. 210).
  * Only the longest such spans are kept, since a harmony held within another's span is part of the same passage.
  * A held chord stays off the paths the chords are ranked on, so the chords on the surface stay preferred.
  * It is as likely as what it rests on: the chords it spans from and to, and the numeral that hears the first as the tonic.
@@ -23,8 +27,10 @@ import { noLongerGiven } from "#state/harmonicAnalysis/engine/rebuilding.ts";
 import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
   bassAt,
+  eventOf,
   type Heard,
 } from "#state/harmonicAnalysis/observations/heard.ts";
+import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
 import {
   type Chord,
   pitchClassesOf,
@@ -46,8 +52,17 @@ type Span = Readonly<{
 /** A span held from a tonic, with the numeral that hears its first chord as the tonic. */
 type TonicSpan = Span & Readonly<{ tonic: NumeralHypothesis }>;
 
-/** A chord the best path takes in, from one event up to another. */
-type Placed = Readonly<{ chord: ChordHypothesis; from: number; to: number }>;
+/**
+ * A chord the best path takes in, from one event up to another, with the pitch classes of its bass as heard within its first beat
+ * and of the lowest note in the bass anywhere in its span.
+ */
+type Placed = Readonly<{
+  chord: ChordHypothesis;
+  from: number;
+  to: number;
+  bass: number | undefined;
+  lowest: number | undefined;
+}>;
 
 /**
  * The held chords the best paths give now, from the chords that end after the hindsight's start, or after the start of a held chord not yet settled,
@@ -70,7 +85,18 @@ export function heldChords(
   const placed = (rankings.Chord?.best ?? []).flatMap((segment) => {
     const chord = hypotheses.get(segment.id);
     return chord?.kind === "Chord" && segment.to > after
-      ? [{ chord, from: segment.from, to: segment.to }]
+      ? [
+          {
+            chord,
+            from: segment.from,
+            to: segment.to,
+            bass:
+              lowestBassOf(heard, segment, beatEndOf(heard, segment.from)) ??
+              memberInBassOf(chord),
+            lowest:
+              lowestBassOf(heard, segment, Infinity) ?? memberInBassOf(chord),
+          },
+        ]
       : [];
   });
   const keyAt = keyFinder(hypotheses, rankings.Key?.best ?? []);
@@ -124,9 +150,35 @@ function keyFinder(
 }
 
 /**
+ * The pitch class of the lowest note in the bass from the chord's first event up to its end or to the given time, whichever comes first.
+ * Where the bass arpeggiates, the note heard as the real bass depends on metric placement, duration, and register (Kostka, Payne & Almén, p. 134),
+ * so a bass that falls to a lower note of the chord, as from the root to the fifth beneath it, is heard over that lower note.
+ */
+function lowestBassOf(
+  heard: Heard,
+  { from, to }: Readonly<{ from: number; to: number }>,
+  until: number,
+): number | undefined {
+  let lowest: ObservedNote | undefined;
+  for (let index = from; index < to; index++) {
+    const event = eventOf(heard, index);
+    if (event === undefined || event.onset >= until) break;
+    const bass = bassAt(heard, index);
+    if (bass !== undefined && (lowest === undefined || bass.midi < lowest.midi))
+      lowest = bass;
+  }
+  return lowest?.pitchClass;
+}
+
+function beatEndOf(heard: Heard, eventIndex: number): number {
+  const event = eventOf(heard, eventIndex);
+  return event === undefined ? 0 : event.onset + event.beatLength;
+}
+
+/**
  * Finds the numeral that hears a chord on the path as the tonic of the key heard where the chord begins, in root position or first inversion, if one does.
  * The sources' held harmonies are tonics prolonged up to the dominant or to their own return (Kostka, Payne & Almén, pp. 99, 117, 230),
- * so only a tonic is held. A tonic six-four is left out: over the dominant in the bass it embellishes V (Burstein & Straus, p. 224).
+ * so only a tonic is held. A tonic six-four is left out: over the dominant in the bass it embellishes V (Burstein & Straus, p. 146).
  */
 function tonicFinder(
   hypotheses: ReadonlyMap<string, Hypothesis>,
@@ -136,9 +188,9 @@ function tonicFinder(
   for (const each of ofKinds(hypotheses, ["Numeral"]))
     if (each.kind === "Numeral" && isLive(each))
       numerals.set(each.chordId, [...(numerals.get(each.chordId) ?? []), each]);
-  return ({ chord, from }) => {
+  return ({ chord, from, bass }) => {
     const key = keyAt(from);
-    return chord.bassMember === 2 || key === undefined
+    return bass === pitchClassesOf(chord.chord)[2] || key === undefined
       ? undefined
       : (numerals.get(chord.id) ?? []).find(
           (each) =>
@@ -152,7 +204,7 @@ function tonicFinder(
 /**
  * The longest span held from the chord at the index: through the chords after it while each bass moves by step or stays, from chord to chord
  * and through any events between them that no chord on the path takes in, and while the key heard stays the tonic's,
- * to the last return of its harmony, or to the first dominant in root position a fifth above it, if a chord of another harmony comes between.
+ * to the last return of its harmony, or to the first arrival of the dominant, if a chord of another harmony comes between.
  */
 function spanFrom(
   heard: Heard,
@@ -168,7 +220,7 @@ function spanFrom(
     const after = placed[next] as Placed;
     if (!isInKey(after) || !isStepwise(bassesBetween(heard, before, after)))
       break;
-    if (isDominantOf(first.chord, after.chord)) {
+    if (isDominantArriving(first, after, placed[next + 1])) {
       if (hasOther) end = after;
       break;
     }
@@ -189,12 +241,12 @@ function bassesBetween(
     { length: Math.max(0, after.from - before.to) },
     (_, offset) => bassAt(heard, before.to + offset)?.pitchClass,
   );
-  return [bassOf(before.chord), ...between, bassOf(after.chord)].flatMap(
-    (each) => (each === undefined ? [] : [each]),
+  return [before.bass, ...between, after.bass].flatMap((each) =>
+    each === undefined ? [] : [each],
   );
 }
 
-function bassOf(chord: ChordHypothesis): number | undefined {
+function memberInBassOf(chord: ChordHypothesis): number | undefined {
   return pitchClassesOf(chord.chord)[chord.bassMember];
 }
 
@@ -215,15 +267,39 @@ function isSameHarmony(one: Chord, other: Chord): boolean {
   return triad(one) === triad(other);
 }
 
-/** Whether the later chord is a major triad or dominant seventh chord in root position whose root lies a fifth above the major or minor triad's. */
-function isDominantOf(tonic: ChordHypothesis, chord: ChordHypothesis): boolean {
-  const [root = 0] = pitchClassesOf(tonic.chord);
-  const [dominant] = pitchClassesOf(chord.chord);
+/**
+ * Whether the dominant of the tonic arrives with the chord: V or V⁷ in root position, or a cadential six-four,
+ * the tonic's triad over its fifth followed directly by such a V over the same bass.
+ */
+function isDominantArriving(
+  tonic: Placed,
+  chord: Placed,
+  next: Placed | undefined,
+): boolean {
+  const fifth = pitchClassesOf(tonic.chord.chord)[2];
   return (
-    (tonic.chord.quality === "Major" || tonic.chord.quality === "Minor") &&
-    (chord.chord.quality === "Major" ||
-      chord.chord.quality === "DominantSeventh") &&
-    chord.bassMember === 0 &&
+    isDominantOf(tonic, chord) ||
+    (next !== undefined &&
+      isSameHarmony(tonic.chord.chord, chord.chord.chord) &&
+      chord.bass === fifth &&
+      next.bass === fifth &&
+      isDominantOf(tonic, next))
+  );
+}
+
+/**
+ * Whether the later chord is a major triad or dominant seventh chord a fifth above the root of the major or minor triad, with its own root in the bass
+ * as the lowest note there in its span, so that a dominant whose bass reaches its root under a held tonic is heard in root position from where it begins.
+ */
+function isDominantOf(tonic: Placed, chord: Placed): boolean {
+  const [root = 0] = pitchClassesOf(tonic.chord.chord);
+  const [dominant] = pitchClassesOf(chord.chord.chord);
+  const { quality } = chord.chord.chord;
+  return (
+    (tonic.chord.chord.quality === "Major" ||
+      tonic.chord.chord.quality === "Minor") &&
+    (quality === "Major" || quality === "DominantSeventh") &&
+    chord.lowest === dominant &&
     dominant === (root + 7) % 12
   );
 }
