@@ -9,6 +9,8 @@ export type Stage = Readonly<{
   isLeftAnywhere: boolean;
   /** What the hypothesis costs the path at an event of its span. */
   costAt: (event: number) => number;
+  /** What the hypothesis costs the path from where it begins up to the event before the given one, where it can say so without adding up each event's cost. */
+  costBefore?: (event: number) => number;
   /** What a path pays to take the hypothesis up at its first event. */
   entryCost: number;
   /**

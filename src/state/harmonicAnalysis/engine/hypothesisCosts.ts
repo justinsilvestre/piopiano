@@ -25,6 +25,10 @@ import {
   typicalityCost,
 } from "#state/harmonicAnalysis/engine/phraseHypotheses.ts";
 import {
+  measuresUpTo,
+  underWayCostBetween,
+} from "#state/harmonicAnalysis/engine/underWayCosts.ts";
+import {
   type Heard,
   heardLength,
   nextInLine,
@@ -306,6 +310,15 @@ export function phraseStage(heard: Heard, phrase: PhraseHypothesis): Stage {
       phrase.end === undefined && event > phrase.goal
         ? measuresUpTo(heard, event) * UNDER_WAY_PER_MEASURE
         : 0,
+    costBefore: (event) =>
+      phrase.end === undefined
+        ? underWayCostBetween(
+            heard,
+            Math.max(phrase.goal, phrase.start - 1),
+            event,
+            UNDER_WAY_PER_MEASURE,
+          )
+        : 0,
     // The event at which the goal's chord ends is the first that the path gives no phrase, and costs it as such.
     gapCostAfter:
       phrase.end === undefined
@@ -337,6 +350,8 @@ function underWayStage(heard: Heard, phrase: PhraseHypothesis): Stage {
       event > phrase.start
         ? measuresUpTo(heard, event) * UNDER_WAY_PER_MEASURE
         : 0,
+    costBefore: (event) =>
+      underWayCostBetween(heard, phrase.start, event, UNDER_WAY_PER_MEASURE),
     entryCost:
       (failsCondition(phrase, phraseConditions.noCadenceYet)
         ? CADENCE_INSIDE
@@ -345,15 +360,6 @@ function underWayStage(heard: Heard, phrase: PhraseHypothesis): Stage {
         ? RETURN_INSIDE
         : 0),
   };
-}
-
-/** How long the stretch from the event before to the given one lasts, in measures. */
-function measuresUpTo(heard: Heard, event: number): number {
-  const at = heard.events[event];
-  const before = heard.events[event - 1];
-  return at === undefined || before === undefined
-    ? 0
-    : (at.onset - before.onset) / at.measureLength;
 }
 
 function failsCondition(phrase: PhraseHypothesis, condition: string): boolean {

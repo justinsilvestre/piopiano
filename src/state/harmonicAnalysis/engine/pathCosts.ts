@@ -157,6 +157,7 @@ function setStartRow(
 
 /** What the stage costs a path from where it begins up to the event before the given one. */
 export function ownCostsBefore(stage: Stage, event: number): number {
+  if (stage.costBefore !== undefined) return stage.costBefore(event);
   let cost = 0;
   for (let at = stage.start; at < event; at++) cost += stage.costAt(at);
   return cost;
