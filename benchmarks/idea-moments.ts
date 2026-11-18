@@ -14,8 +14,9 @@ import {
   type Idea,
   ideasOf,
 } from "./idea-of-label.ts";
+import { type PatternStanding, patternStandingOf } from "./idea-pattern.ts";
 import { eventOf } from "./label-agreement.ts";
-import type { PlacedLabel } from "./place-labels.ts";
+import type { MeasureSpan, PlacedLabel } from "./place-labels.ts";
 import {
   readingAt,
   type Standing,
@@ -64,6 +65,13 @@ export type IdeaResult = Readonly<{
   key: Key;
   atTheTime: StandingThen;
   hindsight: StandingThen;
+  /**
+   * Where the idea's own pattern stands, for an idea the engine has one for: at the time, a measure after the label ends,
+   * since the pattern rests on the chord that follows; and in hindsight.
+   */
+  pattern:
+    | Readonly<{ atTheTime: PatternStanding; hindsight: PatternStanding }>
+    | undefined;
 }>;
 
 type Expert = Readonly<{ name: string; labels: readonly PlacedLabel[] }>;
@@ -143,11 +151,12 @@ const neighboursIn = (labels: readonly PlacedLabel[], position: number) => ({
   next: labels[position + 1],
 });
 
-/** What the engine does at each moment, given every snapshot of the passage, one per event, and each event's onset. */
+/** What the engine does at each moment, given every snapshot of the passage, one per event, each event's onset, and the measures' spans. */
 export function ideaResultsOf(
   moments: readonly IdeaMoment[],
   snapshots: readonly Reading[],
   eventOnsets: readonly number[],
+  spans: ReadonlyMap<number, MeasureSpan> = new Map(),
 ): readonly IdeaResult[] {
   const last = snapshots.at(-1);
   return moments.flatMap((moment) => {
@@ -168,9 +177,39 @@ export function ideaResultsOf(
         key: label.key,
         atTheTime: standingThen(moment, atTheTime, event),
         hindsight: standingThen(moment, last, event),
+        pattern: patternThen(moment, event, {
+          atTheTime: snapshots[eventAMeasureAfter(label, eventOnsets, spans)],
+          hindsight: last,
+        }),
       },
     ];
   });
+}
+
+function patternThen(
+  { idea, label }: IdeaMoment,
+  event: number,
+  readings: Readonly<{ atTheTime: Reading | undefined; hindsight: Reading }>,
+): IdeaResult["pattern"] {
+  const standingIn = (reading: Reading | undefined) =>
+    reading === undefined
+      ? undefined
+      : patternStandingOf(idea, label, reading, event);
+  const atTheTime = standingIn(readings.atTheTime);
+  const hindsight = standingIn(readings.hindsight);
+  return atTheTime === undefined || hindsight === undefined
+    ? undefined
+    : { atTheTime, hindsight };
+}
+
+/** The last event before a measure (the label's own measure's length) has passed since the label ends, or the passage's last event. */
+function eventAMeasureAfter(
+  label: PlacedLabel,
+  onsets: readonly number[],
+  spans: ReadonlyMap<number, MeasureSpan>,
+): number {
+  const until = label.end + (spans.get(label.measure)?.length ?? 0);
+  return Math.max(0, onsets.filter((each) => each < until - 1e-9).length - 1);
 }
 
 function standingThen(

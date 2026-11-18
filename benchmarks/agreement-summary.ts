@@ -1,5 +1,9 @@
 /** Writes the summary of a run as Markdown: by kind of piece and by piece, what the engine offers and prefers beside the experts' readings. */
 import { cadenceSections } from "./cadence-report.ts";
+import {
+  IDEA_PATTERN_EXPLANATION,
+  ideaPatternTable,
+} from "./idea-pattern-report.ts";
 import { IDEA_EXPLANATION, ideaTable } from "./idea-report.ts";
 import { isClearlyAligned } from "./label-fit.ts";
 import { type PieceResult, sections } from "./summary-sections.ts";
@@ -43,6 +47,10 @@ function markdownOf(
     name: kind,
     pieces: counted.filter((piece) => piece.kind === kind),
   }));
+  const ideasByKind = byKind.map(({ name, pieces }) => ({
+    kind: name,
+    results: pieces.flatMap((piece) => piece.ideas),
+  }));
   const byPiece = counted.map((piece) => ({
     name: piece.name,
     pieces: [piece],
@@ -55,12 +63,10 @@ function markdownOf(
     ...sections(byKind, showsPieces ? "withPieceNames" : "withoutPieceNames"),
     "## Single ideas at the moments experts label them",
     IDEA_EXPLANATION,
-    ideaTable(
-      byKind.map(({ name, pieces }) => ({
-        kind: name,
-        results: pieces.flatMap((piece) => piece.ideas),
-      })),
-    ),
+    ideaTable(ideasByKind),
+    "### The ideas named as patterns, not only as chords",
+    IDEA_PATTERN_EXPLANATION,
+    ideaPatternTable(ideasByKind),
     ...cadenceSections(
       byKind.map(({ name, pieces }) => ({
         kind: name,

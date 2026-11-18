@@ -16,6 +16,7 @@ const result = (
   key: key("C"),
   atTheTime: { standing: atTheTime, likelihood: 0, appliedKeyHeard: "Home" },
   hindsight: { standing: hindsight, likelihood: 0, appliedKeyHeard: "Other" },
+  pattern: undefined,
 });
 
 const rows = [

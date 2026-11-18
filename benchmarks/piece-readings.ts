@@ -100,7 +100,12 @@ export function pieceReadingsOf(
         passage.steps[each.parts[0]?.event ?? 0]?.beatLength ?? 0.25,
       ),
     })),
-    ideas: ideaResultsOf(ideaMomentsOf(experts), snapshots, onsets),
+    ideas: ideaResultsOf(
+      ideaMomentsOf(experts),
+      snapshots,
+      onsets,
+      passage.spans,
+    ),
   };
 }
 

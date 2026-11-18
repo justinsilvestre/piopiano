@@ -106,4 +106,12 @@ describe("ideaResultsOf", () => {
       "NeverOpened",
     );
   });
+
+  it("finds the pattern of an applied chord never named where no tonicization is held", () => {
+    expect(resultOf("m1 C: I\nm2 V/V")?.pattern?.hindsight).toBe("NeverNamed");
+  });
+
+  it("gives no pattern standing for a change of key", () => {
+    expect(resultOf("m1 C: I\nm2 G: I")?.pattern).toBeUndefined();
+  });
 });
