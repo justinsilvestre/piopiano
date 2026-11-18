@@ -2,6 +2,7 @@
  * The expectations kept from one event to the next. The expectations of a hypothesis are worked out again only where something they were worked out from
  * has changed: the hypothesis itself, another hypothesis or a place they read (see `expectationSources.ts`), or the music, while one of them still waits for a note.
  * Every other expectation is carried over as it stood, the same object, and so is every expectation no hypothesis raises any longer.
+ * An expectation about a note struck before the hindsight stays as it stood, as a settled hypothesis does.
  * The expectations of a settled hypothesis leave the book, and stay in the analysis as they stood.
  */
 import { equals } from "#core/equals.ts";
@@ -17,6 +18,7 @@ import {
   readsTouchedBy,
 } from "#state/harmonicAnalysis/engine/expectationSources.ts";
 import { isSpanHeard } from "#state/harmonicAnalysis/engine/expectationsKept.ts";
+import { hindsightStart } from "#state/harmonicAnalysis/engine/hindsight.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import type { Changes } from "#state/harmonicAnalysis/engine/revision.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
@@ -30,6 +32,8 @@ export type ExpectationUpdate = Readonly<{
 /** The event being worked through: what was heard, the ids and places that changed at it, and the expectations it has changed so far. */
 type EventAt = Readonly<{
   heard: Heard;
+  /** The first event within the hindsight. */
+  horizon: number;
   touched: ReadonlySet<string>;
   updates: Map<string, ExpectationUpdate>;
 }>;
@@ -53,8 +57,6 @@ export class ExpectationBook {
   readonly #idsByRaiser = new Map<string, Set<string>>();
   /** What changed when the latest event settled hypotheses, which the next event reads as changed. */
   #settledReads = new Set<string>();
-  /** How many expectations the latest event worked out. */
-  workedOut = 0;
 
   constructor(raisers: readonly RaiserBySource[]) {
     this.#raisers = raisers;
@@ -74,10 +76,10 @@ export class ExpectationBook {
   ): readonly ExpectationUpdate[] {
     const event: EventAt = {
       heard,
+      horizon: hindsightStart(heard),
       touched: readsChangedBy(hypotheses, changes, this.#settledReads),
       updates: new Map(),
     };
-    this.workedOut = 0;
     this.#raisers.forEach((raiser, index) => {
       const raising = raiser(heard, hypotheses, reaches);
       this.#advanceRaising(raising, this.#raised[index] ?? new Map(), event);
@@ -113,7 +115,6 @@ export class ExpectationBook {
     event: EventAt,
   ): Raised {
     const expectations = raising.raise(source);
-    this.workedOut += expectations.length;
     const ids = expectations.map((each) => this.#put(each, event));
     const isStillRaised = new Set(ids);
     for (const id of earlier?.ids ?? [])
@@ -162,10 +163,14 @@ export class ExpectationBook {
     return id;
   }
 
-  /** Marks the expectation dropped at the event if it was still open, since nothing raises it any longer. */
-  #drop(id: string, { heard, updates }: EventAt): void {
+  /**
+   * Marks the expectation dropped at the event if it was still open, since nothing raises it any longer.
+   * One about a note struck before the hindsight stays as it stood, since nothing that far back is weighed again.
+   */
+  #drop(id: string, { heard, horizon, updates }: EventAt): void {
     const earlier = this.#kept.get(id);
     if (earlier === undefined || !isOpen(earlier)) return;
+    if (earlier.about.kind === "Note" && earlier.from < horizon) return;
     const after = { ...earlier, droppedAt: heard.eventIndex };
     this.#kept.set(id, after);
     updates.set(id, { before: updates.get(id)?.before ?? earlier, after });

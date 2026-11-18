@@ -21,9 +21,11 @@ import {
   raisingOf,
 } from "#state/harmonicAnalysis/engine/expectationSources.ts";
 import { ExpectationsKept } from "#state/harmonicAnalysis/engine/expectationsKept.ts";
+import { hindsightStart } from "#state/harmonicAnalysis/engine/hindsight.ts";
 import type {
   ChordHypothesis,
   Hypothesis,
+  KeyHypothesis,
   NumeralHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
@@ -62,12 +64,17 @@ export const tendencyToneRaisers: readonly RaiserBySource[] = [
     raisingOf({
       sources: liveOfKind(hypotheses, "Key"),
       raise: (key) =>
-        keptOfKeys.of(heard, key.id, notesWithin(heard, key), (note) => {
-          const tendency = risingOf(heard, key.key, note, leadingToneRises);
-          return tendency === undefined
-            ? []
-            : [expectationOfNote(heard, key.id, note, tendency, reaches)];
-        }),
+        keptOfKeys.of(
+          heard,
+          key.id,
+          notesWithinHindsight(heard, key),
+          (note) => {
+            const tendency = risingOf(heard, key.key, note, leadingToneRises);
+            return tendency === undefined
+              ? []
+              : [expectationOfNote(heard, key.id, note, tendency, reaches)];
+          },
+        ),
       readsSpan: true,
     }),
   (heard, hypotheses, reaches) =>
@@ -234,6 +241,21 @@ export function membersOf(
   chord: ChordHypothesis,
 ): readonly ObservedNote[] {
   return chord.memberIds.flatMap((id) => noteOf(heard, id) ?? []);
+}
+
+/**
+ * The notes that begin within the key's span and within the hindsight. An expectation about a note struck before the hindsight
+ * stays as it stood, as a settled hypothesis does.
+ */
+export function notesWithinHindsight(
+  heard: Heard,
+  key: KeyHypothesis,
+): readonly ObservedNote[] {
+  return notesStruckBetween(
+    heard,
+    Math.max(key.start, hindsightStart(heard)),
+    key.end ?? heard.eventIndex + 1,
+  );
 }
 
 /** The notes that begin within the hypothesis's span. */

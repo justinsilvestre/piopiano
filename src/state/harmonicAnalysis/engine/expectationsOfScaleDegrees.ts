@@ -26,6 +26,7 @@ import {
 import {
   membersOf,
   notesWithin,
+  notesWithinHindsight,
   unlessRepeated,
 } from "#state/harmonicAnalysis/engine/expectationsOfTendencyTones.ts";
 import type {
@@ -68,18 +69,22 @@ export const noteTendencyRaisers: readonly RaiserBySource[] = [
         (key) => key.key.mode === "Major",
       ),
       raise: (key) =>
-        keptOfKeys.of(heard, key.id, notesWithin(heard, key), (note) =>
-          isMinorSixthDegree(key.key, note.spelling)
-            ? [
-                expectationOfNote(
-                  heard,
-                  key.id,
-                  note,
-                  stepTendency(loweredSixthFallsInMajor, note, [-1]),
-                  reaches,
-                ),
-              ]
-            : [],
+        keptOfKeys.of(
+          heard,
+          key.id,
+          notesWithinHindsight(heard, key),
+          (note) =>
+            isMinorSixthDegree(key.key, note.spelling)
+              ? [
+                  expectationOfNote(
+                    heard,
+                    key.id,
+                    note,
+                    stepTendency(loweredSixthFallsInMajor, note, [-1]),
+                    reaches,
+                  ),
+                ]
+              : [],
         ),
       readsSpan: true,
     }),

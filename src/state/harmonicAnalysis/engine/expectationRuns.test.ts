@@ -82,7 +82,7 @@ describe("ExpectationRuns", () => {
     ).toEqual(["about:0", "about:1", "about:2", "about:3", "about:4"]);
   });
 
-  it("works through every note again for notes that do not begin with the run", () => {
+  it("takes the run up from a note within it", () => {
     const runs = new ExpectationRuns();
     const heard = heardUpTo(passage, 4);
     runs.of(heard, "key", heard.notes, (note) => [expectationOf(note, 4)]);
@@ -91,6 +91,18 @@ describe("ExpectationRuns", () => {
       raised.push(note.id);
       return [];
     });
-    expect(raised).toEqual([1, 2, 3, 4]);
+    expect(raised).toEqual([4]);
+  });
+
+  it("works through every note again for notes that begin outside the run", () => {
+    const runs = new ExpectationRuns();
+    const heard = heardUpTo(passage, 4);
+    runs.of(heard, "key", heard.notes, (note) => [expectationOf(note, 2)]);
+    const raised: number[] = [];
+    runs.of(heard, "key", heard.notes.slice(3), (note) => {
+      raised.push(note.id);
+      return [];
+    });
+    expect(raised).toEqual([3, 4]);
   });
 });

@@ -22,7 +22,7 @@ import { ExpectationsKept } from "#state/harmonicAnalysis/engine/expectationsKep
 import { stepTendency } from "#state/harmonicAnalysis/engine/expectationsOfScaleDegrees.ts";
 import {
   membersOf,
-  notesWithin,
+  notesWithinHindsight,
 } from "#state/harmonicAnalysis/engine/expectationsOfTendencyTones.ts";
 import type {
   KeyHypothesis,
@@ -85,8 +85,11 @@ function alteredNotesOf(
   key: KeyHypothesis,
   reaches: Reaches,
 ): readonly Expectation[] {
-  return keptOfKeys.of(heard, key.id, notesWithin(heard, key), (note) =>
-    alteredNoteOf(heard, key, note, reaches),
+  return keptOfKeys.of(
+    heard,
+    key.id,
+    notesWithinHindsight(heard, key),
+    (note) => alteredNoteOf(heard, key, note, reaches),
   );
 }
 
