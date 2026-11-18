@@ -1,17 +1,18 @@
 /**
  * The pieces the engine is measured on, each with its kind, where its score is, and where each expert's analysis of it is.
- * Paths are relative to one of three roots: the When in Rome `Corpus` folder, the folder of TAVERN scores converted to MusicXML,
- * and this folder's `reference-scores`.
+ * Paths are relative to one of four roots: the When in Rome `Corpus` folder, the folder of TAVERN scores converted to MusicXML,
+ * the folder of DCML's Beethoven scores converted to MusicXML, and this folder's `reference-scores`.
  */
 import path from "node:path";
 
 export type Kind =
   | "Mozart sonata movements"
+  | "Beethoven sonata movements"
   | "Variation themes"
   | "Bach preludes, one expert"
   | "Chopin prelude, one expert";
 
-export type Root = "Corpus" | "Tavern" | "Local";
+export type Root = "Corpus" | "Tavern" | "Beethoven" | "Local";
 
 /** An expert's analysis: a short name for the expert, used to total each expert's figures over a kind, and its file beside the score. */
 export type Expert = Readonly<{ name: string; file: string }>;
@@ -88,6 +89,61 @@ const MOZART_HELD_OUT_SONATAS = ["K279", "K281", "K331", "K333", "K576"];
 const isHeldOutMovement = (movement: string) =>
   MOZART_HELD_OUT_SONATAS.includes(movement.split("/")[0] ?? "");
 
+/**
+ * The 35 Beethoven movements with two independent analyses that the analyst benchmark finds aligned, all held out, by the pair of experts compared.
+ * Where three experts' analyses are aligned, DCML and DT are compared, as for Mozart. BPS is the dataset of Tsung-Ping Chen and Li Su.
+ */
+const BEETHOVEN_MOVEMENTS_BY_EXPERTS: readonly Readonly<{
+  experts: readonly Expert[];
+  movements: readonly string[];
+}>[] = [
+  {
+    experts: [
+      { name: "DCML", file: "analysis_DCML.txt" },
+      { name: "DT", file: "analysis_DT.txt" },
+    ],
+    movements: [
+      ...["Op002_No1/1", "Op002_No1/2", "Op002_No1/3", "Op002_No1/4"],
+      ...["Op031_No1/2", "Op031_No1/3", "Op031_No2/1", "Op031_No2/2"],
+      ...["Op031_No2/3", "Op031_No3/1", "Op031_No3/2", "Op031_No3/3"],
+      ...["Op031_No3/4", "Op049_No1/1", "Op049_No1/2", "Op049_No2/1"],
+      ...["Op049_No2/2", "Op053/1", "Op053/2"],
+    ],
+  },
+  {
+    experts: [
+      { name: "DCML", file: "analysis_DCML.txt" },
+      { name: "BPS", file: "analysis.txt" },
+    ],
+    movements: [
+      ...["Op002_No2/1", "Op002_No3/1", "Op010_No2/1", "Op010_No3/1"],
+      ...["Op014_No1/1", "Op014_No2/1", "Op031_No1/1"],
+      ...["Op057(Appassionata)/1", "Op110/1"],
+    ],
+  },
+  {
+    experts: [
+      { name: "DCML", file: "analysis_DCML.txt" },
+      { name: "BPS", file: "analysis_BPS.txt" },
+    ],
+    movements: ["Op010_No1/1", "Op013(Pathetique)/1", "Op078/1"],
+  },
+  {
+    experts: [
+      { name: "DT", file: "analysis_DT.txt" },
+      { name: "BPS", file: "analysis.txt" },
+    ],
+    movements: ["Op027_No2(Moonlight)/1", "Op028(Pastorale)/1"],
+  },
+  {
+    experts: [
+      { name: "DT", file: "analysis_DT.txt" },
+      { name: "BPS", file: "analysis_BPS.txt" },
+    ],
+    movements: ["Op026/1", "Op027_No1/1"],
+  },
+];
+
 /** The 27 sets of variations that the TAVERN project's two encoders analysed. */
 const VARIATION_SETS = [
   ...["Op34", "Op76", "WoO_63", "WoO_64", "WoO_65", "WoO_66", "WoO_68"],
@@ -118,6 +174,18 @@ const REFERENCE_SET: readonly ReferencePiece[] = [
     isCore: index < MOZART_CORE,
     isHeldOut: isHeldOutMovement(movement),
   })),
+  ...BEETHOVEN_MOVEMENTS_BY_EXPERTS.flatMap(({ experts, movements }) =>
+    movements.map((movement) => ({
+      name: `Beethoven ${movement}`,
+      kind: "Beethoven sonata movements" as const,
+      folder: `Piano_Sonatas/Beethoven,_Ludwig_van/${movement}`,
+      score: { root: "Beethoven" as const, file: "score.mxl" },
+      analyses: { root: "Corpus" as const, experts },
+      ends: "Piece" as const,
+      isCore: false,
+      isHeldOut: true,
+    })),
+  ),
   ...[...VARIATION_SETS, ...MOZART_VARIATION_SETS].map((set) => ({
     name: `${set.split(",")[0]} ${set.split("/").at(-1)} theme`,
     kind: "Variation themes" as const,

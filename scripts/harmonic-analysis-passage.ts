@@ -1,7 +1,7 @@
 /**
  * Prepares a passage of a reference piece for the analysis screen, for looking at a place in development.
  *
- * Usage: node scripts/harmonic-analysis-passage.ts <Corpus folder> <piece> [--until <measure>] [--tavern <folder>]
+ * Usage: node scripts/harmonic-analysis-passage.ts <Corpus folder> <piece> [--until <measure>] [--tavern <folder>] [--beethoven <folder>]
  * The piece is named as in `benchmarks/reference-set.ts`, such as "Mozart K545/1" or "Beethoven WoO_64 theme". The passage runs from its first measure
  * to the given one in the experts' numbering, or as far as the benchmark analyses the piece. It is written to `.cache/analysis-passages/<name>.json`,
  * which the development server serves, and the script prints the address that opens it.
@@ -48,6 +48,9 @@ async function main(args: readonly string[]): Promise<void> {
     Corpus: corpus,
     Tavern:
       flagValue(args, "--tavern") ?? path.join(ROOT, ".cache", "tavern-scores"),
+    Beethoven:
+      flagValue(args, "--beethoven") ??
+      path.join(ROOT, ".cache", "beethoven-scores"),
     Local: path.join(ROOT, "benchmarks", "reference-scores"),
   });
   const experts = piece.analyses.experts.map((each, index) => ({

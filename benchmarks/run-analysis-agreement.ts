@@ -2,10 +2,11 @@
  * Measures how far the harmonic analysis agrees with experts' Roman-numeral analyses over whole pieces of a reference set,
  * beside how far the experts agree with each other on the same music.
  *
- * Usage: node benchmarks/run-analysis-agreement.ts <corpus folder> [--set core|full|held-out] [--measures N] [--tavern folder] [--scores folder] [--threads N] [--only text]
+ * Usage: node benchmarks/run-analysis-agreement.ts <corpus folder> [--set core|full|held-out] [--measures N] [--tavern folder] [--beethoven folder] [--scores folder] [--threads N] [--only text]
  *
  * The pieces are declared in `reference-set.ts`; `core`, the default, is a quick subset. The corpus folder is the When in Rome `Corpus` folder,
- * read in place. Variation themes take their scores from the TAVERN scores converted to MusicXML, in `.cache/tavern-scores` unless given.
+ * read in place. Variation themes take their scores from the TAVERN scores converted to MusicXML, in `.cache/tavern-scores` unless given,
+ * and Beethoven sonata movements from DCML's scores converted to MusicXML by `convert-beethoven-scores.ts`, in `.cache/beethoven-scores` unless given.
  * The other scores are read from `benchmarks/reference-scores` unless `--scores` gives another folder, such as the main checkout's from a worktree;
  * what is extracted from them is always kept in this checkout's own `benchmarks/reference-scores/.extracted`.
  * Each piece runs from its first measure to its end, or its theme's end, as written; `--measures N` stops after N measures, and `--only` keeps
@@ -104,6 +105,8 @@ function optionsOf(args: readonly string[]) {
     set: (flagValue("--set") ?? "core") as SetName,
     measures: measures === undefined ? undefined : Number(measures),
     tavern: flagValue("--tavern") ?? path.join(root, ".cache", "tavern-scores"),
+    beethoven:
+      flagValue("--beethoven") ?? path.join(root, ".cache", "beethoven-scores"),
     scores: flagValue("--scores") ?? scoresFolder,
     threads:
       threads === undefined
@@ -120,6 +123,7 @@ function plan(options: Options) {
   const roots = {
     Corpus: options.corpus,
     Tavern: options.tavern,
+    Beethoven: options.beethoven,
     Local: options.scores,
   };
   const manifest = path.join(options.tavern, "manifest.tsv");
