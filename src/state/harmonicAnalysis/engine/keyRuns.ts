@@ -14,6 +14,14 @@ import {
 /** How far behind the best labelling a key may fall at a segment and still be offered there. It matches the number of keys the engine held at a time before. */
 export const KEY_MARGIN = 8;
 
+/**
+ * How many keys are offered at a segment at most, besides the key the best labelling held at the segment before, and those tied with the last.
+ * Listeners in Krumhansl and Kessler's study of modulation held three things at once: the key established, which persists;
+ * a close new key, which rises as soon as a chord unique to it sounds; and the latest chord's own pull toward a key
+ * (Krumhansl and Kessler, "Tracing the Dynamic Changes in Perceived Tonal Organization", Psychological Review 89/4, 1982, pp. 357–359, 365–366).
+ */
+export const KEYS_HELD_AT_ONCE = 3;
+
 /** A shortfall this little past the margin is at the margin, since the shortfalls are kept to single precision. */
 const TOLERANCE = 1e-4;
 
@@ -61,8 +69,9 @@ export function keyRunsOf(
   crossingBefore: readonly (KeyRun | undefined)[],
   places: SegmentPlaces,
 ): KeyRuns {
+  const isOffered = offeredFinder(search);
   const ofKeys = Array.from({ length: KEY_COUNT }, (_, key) =>
-    runsOfKey(search, key, crossingBefore[key], places),
+    runsOfKey(search, key, crossingBefore[key], { places, isOffered }),
   );
   return {
     runs: ofKeys.flatMap((each) => each.runs),
@@ -70,11 +79,50 @@ export function keyRunsOf(
   };
 }
 
+/**
+ * Whether a key is offered at a segment weighed at this step: it falls behind the best labelling by no more than the margin,
+ * and at the latest segment, it is also among the keys that fall least behind there, or the key the best labelling held at the segment before.
+ * The latest segment is the one no later music bears on yet, where nearly every key that fits its few notes would otherwise be offered.
+ */
+function offeredFinder(
+  search: KeySearch,
+): (segment: number, key: number) => boolean {
+  const cutoffs = new Map<number, number>();
+  const cutoffAt = (segment: number) => {
+    const known = cutoffs.get(segment);
+    if (known !== undefined) return known;
+    const shortfalls = Array.from({ length: KEY_COUNT }, (_, key) =>
+      shortfallOf(search, segment, key),
+    ).sort((a, b) => a - b);
+    const cutoff = Math.min(
+      KEY_MARGIN + TOLERANCE,
+      (shortfalls[KEYS_HELD_AT_ONCE - 1] ?? Infinity) + TOLERANCE,
+    );
+    cutoffs.set(segment, cutoff);
+    return cutoff;
+  };
+  return (segment, key) => {
+    const shortfall = shortfallOf(search, segment, key);
+    if (shortfall > KEY_MARGIN + TOLERANCE) return false;
+    if (segment < search.segmentCount - 1) return true;
+    return (
+      shortfall <= cutoffAt(segment) ||
+      (segment > 0 && preferredKeyAt(search, segment - 1) === key)
+    );
+  };
+}
+
 function runsOfKey(
   search: KeySearch,
   key: number,
   before: KeyRun | undefined,
-  places: SegmentPlaces,
+  {
+    places,
+    isOffered,
+  }: Readonly<{
+    places: SegmentPlaces;
+    isOffered: (segment: number, key: number) => boolean;
+  }>,
 ): Readonly<{ runs: readonly KeyRun[]; crossing: KeyRun | undefined }> {
   const window = search.state.frozenCount;
   const runs: KeyRun[] = [];
@@ -85,7 +133,7 @@ function runsOfKey(
     segment < search.segmentCount;
     segment++
   ) {
-    if (shortfallOf(search, segment, key) <= KEY_MARGIN + TOLERANCE) {
+    if (isOffered(segment, key)) {
       run ??= started(key, segment);
       extended(run, search, segment, places);
     } else if (run !== undefined) {

@@ -7,7 +7,10 @@ import {
   newKeyLayer,
   steppedKeyLayer,
 } from "#state/harmonicAnalysis/engine/keyLayer.ts";
-import { KEY_MARGIN } from "#state/harmonicAnalysis/engine/keyRuns.ts";
+import {
+  KEY_MARGIN,
+  KEYS_HELD_AT_ONCE,
+} from "#state/harmonicAnalysis/engine/keyRuns.ts";
 import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 import {
@@ -70,12 +73,29 @@ describe("steppedKeyLayer", () => {
       );
     });
 
+    it("offers no more keys at once than those that fall least behind and the key held before", () => {
+      const E = ["E3", "E4", "G#4", "B4"];
+      const A = ["A2", "E4", "A4", "C#5"];
+      const Bb = ["Bb2", "D4", "F4", "Bb4"];
+      const Eb = ["Eb3", "Eb4", "G4", "Bb4"];
+      const sequence = layersOf(chords(I, V, E, A, D, V, I, Bb, Eb, Bb, IV, I));
+      const held = new Map<string, Hypothesis>();
+      const openCounts = sequence.map((layer) => {
+        for (const each of layer.hypotheses) held.set(each.id, each);
+        return [...held.values()].filter((each) => each.status === "Open")
+          .length;
+      });
+      expect(Math.max(...openCounts)).toBeLessThanOrEqual(
+        KEYS_HELD_AT_ONCE + 1,
+      );
+    });
+
     it("closes a hypothesis it no longer gives", () => {
-      expect(given(10, "key:9:A")?.status).toBe("Closed");
+      expect(given(3, "key:0:Am")?.status).toBe("Closed");
     });
 
     it("ends an open hypothesis it closes at the latest event", () => {
-      expect(given(10, "key:9:A")?.end).toBe(10);
+      expect(given(4, "key:0:F")?.end).toBe(4);
     });
 
     it("opens the same hypothesis again when its run comes back", () => {
@@ -102,9 +122,9 @@ describe("steppedKeyLayer", () => {
       );
       const moved = {
         ...(first.hypotheses.find(
-          (each) => each.id === "key:0:G",
+          (each) => each.id === "key:0:C",
         ) as Hypothesis),
-        id: "key:1:G",
+        id: "key:1:C",
         start: 1,
         confirmedBy: "phrase:0:1",
       };
@@ -114,7 +134,7 @@ describe("steppedKeyLayer", () => {
         first.state,
       );
       expect(
-        again.hypotheses.find((each) => each.id === "key:0:G")?.confirmedBy,
+        again.hypotheses.find((each) => each.id === "key:0:C")?.confirmedBy,
       ).toBe("phrase:0:1");
     });
   });
