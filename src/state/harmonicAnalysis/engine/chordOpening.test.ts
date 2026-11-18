@@ -127,6 +127,16 @@ describe("openedChords", () => {
         )?.bassMember,
       ).toBe(1);
     });
+
+    it("opens the chord whose root comes later in the beat as its lowest note from where the beat begins", () => {
+      expect(
+        hypothesisAt(
+          snapshotsOf(brokenChord("F3L", "A4", "C5", "A4", "Bb4", "D5", "G3L")),
+          6,
+          "chord:4:Gm",
+        ),
+      ).toBeDefined();
+    });
   });
 
   it("opens no chord from a line moving by step over a held bass", () => {
@@ -209,5 +219,17 @@ describe("openedChords", () => {
         hypothesisAt(snapshotsOf(thenOnBeatTwo("D3", "C4")), 1, "chord:0:D7"),
       ).toBeUndefined();
     });
+  });
+});
+
+describe("boundedRivals", () => {
+  it("ends a chord that has ended since the beat began where a chord opened from the beat's start begins", () => {
+    expect(
+      hypothesisAt(
+        snapshotsOf(brokenChord("F3L", "A4", "C5", "A4", "F4", "D5", "Bb3L")),
+        6,
+        "chord:0-4:F",
+      ),
+    ).toBeDefined();
   });
 });

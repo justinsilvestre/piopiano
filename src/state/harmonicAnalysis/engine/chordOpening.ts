@@ -11,7 +11,7 @@
  * How usual a reading of its notes a chord is, such as a triad without its root or a six-four without its third, is a price in the ranking (`openingDoubts.ts`),
  * and only the chords whose price over the notes comes within one more change of chord of the cheapest reading's open (p. 158).
  * Where the third then heard of a triad opened without it is the other one, the triad with that third is heard from where the first began.
- * The span begins where the beat does, or where the beat's lowest note is struck if that comes later,
+ * The span begins where the beat does, or where the beat's lowest note is struck if that comes later and is not the chord's root,
  * and reaches back before the beat to the earliest of its notes that no chord has as a member, as far as the notes since then let the chord hold.
  * A note of a chord whose members have all sounded is accounted for, so no later chord reaches back to it.
  * A chord missing a member opens only where no chord with all its members heard holds every note it would be heard from,
@@ -137,22 +137,26 @@ export function openedChords(
 }
 
 /**
- * The open chords read as ending where a newly opened chord begins: each keeps its own hypothesis, in which the new chord's notes decorate it,
+ * The chords sounding where a newly opened chord begins, read as ending there: each keeps its own hypothesis, in which the new chord's notes decorate it,
  * and gains a rival that stops there, so that the two chords can follow one another.
+ * A chord that has ended since counts too, since a chord may open from where its beat began, before the latest event.
  */
 export function boundedRivals(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
   opened: readonly ChordHypothesis[],
 ): readonly ChordHypothesis[] {
-  const open = [...hypotheses.values()].flatMap((each) =>
-    each.kind === "Chord" && each.status === "Open" ? [each] : [],
+  const chords = [...hypotheses.values()].flatMap((each) =>
+    each.kind === "Chord" && (each.status === "Open" || each.status === "Ended")
+      ? [each]
+      : [],
   );
   return opened.flatMap((chord) =>
-    open
+    chords
       .filter(
         (each) =>
           each.start < chord.start &&
+          (each.end ?? Number.POSITIVE_INFINITY) > chord.start &&
           chordId(each.chord) !== chordId(chord.chord),
       )
       .map((each) => boundedAt(heard, each, chord.start))
@@ -295,7 +299,8 @@ function respelledByThird(
  * The chords that open at the latest event, from the closest group of notes at hand to the widest, looking no further than the first group that opens a chord.
  * The first group is the notes of the beat, which a chord is heard from as a whole. It begins where the beat begins,
  * or where the beat's lowest note is struck if that comes later, since the bass of a broken figure is chosen by its metric placement and register
- * (Kostka, Payne & Almén, p. 134). Next come the notes just before the struck notes in their lines, and then, while no chord is open,
+ * (Kostka, Payne & Almén, p. 134). Where that lowest note is the chord's root, the chord begins where the beat does:
+ * the root arriving below makes the notes heard before it in the beat one harmony with it (Temperley, 2001, pp. 212–13). Next come the notes just before the struck notes in their lines, and then, while no chord is open,
  * every note since the last chord ended, from the first of them that the chord holds.
  * A note that a step soon follows in its line does not count toward any group, though the chord it sounds in may still take it as a member.
  * A chord that cannot begin where its group does begins at the latest event.
@@ -308,10 +313,14 @@ function openedAtLatest(
   const latest = heard.eventIndex;
   const counts = (note: ObservedNote) => !isPossibleOrnament(heard, note);
   const beat = notesOfBeat(heard);
-  const first = Math.max(
-    beat.start,
-    lowestOf(beat.notes)?.eventIndex ?? latest,
-  );
+  const lowest = lowestOf(beat.notes);
+  const first = Math.max(beat.start, lowest?.eventIndex ?? latest);
+  const rootBelow =
+    lowest?.eventIndex === latest && latest > beat.start ? lowest : undefined;
+  const firstOf = (chord: Chord) =>
+    rootBelow !== undefined && pitchClassesOf(chord)[0] === rootBelow.pitchClass
+      ? beat.start
+      : first;
   const struck = struckAt(heard, latest);
   const lined = struck.flatMap((note) => previousInLine(heard, note) ?? []);
   const since = unexplainedSince(context.chords);
@@ -335,11 +344,12 @@ function openedAtLatest(
     notesFrom: (start) => notes.filter((note) => isHeardFrom(note, start)),
     startsOf: (chord) => [
       Math.min(
-        first,
+        firstOf(chord),
         ...membersAmong(chord, notes)
           .filter((note) => note.eventIndex < beat.start && !isClaimed(note))
           .map((note) => note.eventIndex),
       ),
+      firstOf(chord),
       first,
       latest,
     ],
