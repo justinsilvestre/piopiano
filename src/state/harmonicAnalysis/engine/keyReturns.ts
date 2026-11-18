@@ -6,6 +6,7 @@
  * (Farbood, "Memory of a Tonal Center after Modulation", Music Perception 34/1, 2016, pp. 71, 89).
  * A passage in another key that returns before the old key is lost is a tonicization (Kostka, Payne and Almén, Tonal Harmony, 8th ed., pp. 298–299, 312).
  * The key left is the established key: the key of the best labelling where the music leaves it and where it returns.
+ * The new key is closely related to the key left, as the keys a passage tonicizes are, or is its parallel key.
  * The passage away must consistently sound notes of the new key's scale that are not in the old key's,
  * since the consistent use of accidentals that distinguish the second key from the first is one of the things that convince a listener of a change of key (p. 299).
  */
@@ -45,6 +46,38 @@ const MINOR_DEGREES = [0, 2, 3, 5, 7, 8, 9, 10, 11];
 const SCALES = Array.from({ length: KEY_COUNT }, (_, key) =>
   (key < 12 ? MAJOR_DEGREES : MINOR_DEGREES).reduce(
     (mask, degree) => mask | (1 << ((key + degree) % 12)),
+    0,
+  ),
+);
+
+/**
+ * For each key index, the keys a passage may visit and leave while the listener holds the key, as a 24-bit mask.
+ * They are the closely related keys: the keys of its diatonic major and minor triads other than its tonic, taken from the natural minor scale
+ * in a minor key, which are the triads a secondary dominant can tonicize (Kostka, Payne and Almén, pp. 257, 300–301).
+ * Listeners hold such keys beside the established key and move to one as soon as a chord unique to it sounds,
+ * while a remote key rises only later and the first key is not kept through the move (Krumhansl and Kessler, pp. 358–360).
+ * They also include the parallel key, since moving to it changes the mode and keeps the tonic (Kostka, Payne and Almén, p. 300).
+ */
+const MAJOR_VISITED = [
+  [0, "Minor"],
+  [5, "Major"],
+  [7, "Major"],
+  [2, "Minor"],
+  [4, "Minor"],
+  [9, "Minor"],
+] as const;
+const MINOR_VISITED = [
+  [0, "Major"],
+  [3, "Major"],
+  [8, "Major"],
+  [10, "Major"],
+  [5, "Minor"],
+  [7, "Minor"],
+] as const;
+const KEYS_VISITED = Array.from({ length: KEY_COUNT }, (_, key) =>
+  (key < 12 ? MAJOR_VISITED : MINOR_VISITED).reduce(
+    (mask, [step, mode]) =>
+      mask | (1 << (((key + step) % 12) + (mode === "Minor" ? 12 : 0))),
     0,
   ),
 );
@@ -95,6 +128,10 @@ export function shortfallsWithReturns(
   return result;
 }
 
+function isVisited(key: number, left: number): boolean {
+  return ((KEYS_VISITED[left] ?? 0) & (1 << key)) !== 0;
+}
+
 function isRemembered(
   secondsAt: (segment: number) => number,
   left: number,
@@ -135,7 +172,7 @@ function bestWithReturns(
     for (let key = 0; key < KEY_COUNT; key++) {
       if (!isWithinReach(back - 1, key)) continue;
       for (let left = 0; left < KEY_COUNT; left++)
-        if (left !== key && isHeld(back, left))
+        if (isVisited(key, left) && isHeld(back, left))
           creditExcursions(window, credited, {
             key,
             left,

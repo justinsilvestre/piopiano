@@ -15,6 +15,8 @@ const SEGMENT_COUNT = 12;
 /** The pitch classes of a C major triad, and of a D major triad, whose F♯ belongs to G major and not to C major. */
 const C_TRIAD = (1 << 0) | (1 << 4) | (1 << 7);
 const D_TRIAD = (1 << 2) | (1 << 6) | (1 << 9);
+/** The pitch classes of a C minor triad, whose E♭ belongs to C minor and not to C major. */
+const C_MINOR_TRIAD = (1 << 0) | (1 << 3) | (1 << 7);
 
 type Passage = Readonly<{
   scores: readonly Float64Array[];
@@ -23,7 +25,8 @@ type Passage = Readonly<{
 
 /**
  * A passage in which every segment fits the home key, and the segments from the third to the sixth fit the key away from home by `gain` in all.
- * Every other key fits nothing. The first `marked` segments away sound an F♯; every other segment sounds a C major triad.
+ * The key away is G major unless `away` gives another. Every other key fits nothing.
+ * The first `marked` segments away sound `marking`, by default a D major triad, whose F♯ is not in C major; every other segment sounds a C major triad.
  */
 function passageWithExcursion(
   gain: number,
@@ -31,18 +34,26 @@ function passageWithExcursion(
     first = 3,
     last = 6,
     marked = 2,
-  }: Readonly<{ first?: number; last?: number; marked?: number }> = {},
+    away = AWAY,
+    marking = D_TRIAD,
+  }: Readonly<{
+    first?: number;
+    last?: number;
+    marked?: number;
+    away?: number;
+    marking?: number;
+  }> = {},
 ): Passage {
   return {
     scores: Array.from({ length: SEGMENT_COUNT }, (_, segment) => {
       const row = new Float64Array(KEY_COUNT).fill(-10);
       row[HOME] = 0;
       if (segment >= first && segment <= last)
-        row[AWAY] = gain / (last - first + 1);
+        row[away] = gain / (last - first + 1);
       return row;
     }),
     pitchClasses: Array.from({ length: SEGMENT_COUNT }, (_, segment) =>
-      segment >= first && segment < first + marked ? D_TRIAD : C_TRIAD,
+      segment >= first && segment < first + marked ? marking : C_TRIAD,
     ),
   };
 }
@@ -140,6 +151,31 @@ describe("searchKeys", () => {
           AWAY,
         ),
       ).toBeCloseTo(16, 4);
+    });
+  });
+
+  describe("when the music goes to the parallel key and returns", () => {
+    it("lets the return cost nothing", () => {
+      const C_MINOR = 12;
+      const passage = passageWithExcursion(8, {
+        away: C_MINOR,
+        marking: C_MINOR_TRIAD,
+      });
+      expect(shortfallAt(searchOneByOne(passage, 1), 4, C_MINOR)).toBeCloseTo(
+        4,
+        4,
+      );
+    });
+  });
+
+  describe("when the key the music goes to is not closely related to the key it left", () => {
+    it("charges the return", () => {
+      const E_MAJOR = 4;
+      const passage = passageWithExcursion(8, { away: E_MAJOR });
+      expect(shortfallAt(searchOneByOne(passage, 1), 4, E_MAJOR)).toBeCloseTo(
+        16,
+        4,
+      );
     });
   });
 
