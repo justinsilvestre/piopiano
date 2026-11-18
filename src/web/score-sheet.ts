@@ -8,6 +8,7 @@ import { equals } from "#core/equals.ts";
 import { type CursorPlace, followsOn } from "#web/score-cursor-path.ts";
 import { ScoreLineDisplay } from "#web/score-line-display.ts";
 import { extractMeasures } from "#web/score-measures.ts";
+import { withoutNoChordSymbols } from "#web/score-no-chord-symbols.ts";
 import { type Extent, scrollDistance } from "#web/score-scroll.ts";
 import { extractSteps, firstStaffIndexOf, midiOf } from "#web/score-steps.ts";
 
@@ -197,7 +198,7 @@ export class ScoreSheet extends HTMLElement {
         const osmd = this.isSingleLine()
           ? new ScoreLineDisplay(this.container, options)
           : new OpenSheetMusicDisplay(this.container, options);
-        await osmd.load(xml);
+        await osmd.load(withoutNoChordSymbols(xml));
         if (xml !== this.xmlValue) return;
         this.osmd = osmd;
         this.render();
