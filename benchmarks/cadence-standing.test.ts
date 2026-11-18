@@ -177,6 +177,34 @@ describe("cadenceFiguresOf", () => {
       ).toEqual(["m2 b1"]);
     });
 
+    it("finds a cadence opened after its beat is over, within a measure", () => {
+      const snapshots = ONSETS.map((_, event) =>
+        reading(event >= 6 && event < 8 ? [cadence(4)] : []),
+      );
+      expect(
+        cadenceFiguresOf(
+          reference(CADENCE),
+          snapshots,
+          { onsets: ONSETS, minutes: 1 },
+          SCORE,
+        ).falseAtTheTime.map((each) => each.where),
+      ).toEqual(["m2 b1"]);
+    });
+
+    it("leaves out a cadence opened more than a measure after it arrives", () => {
+      const snapshots = ONSETS.map((_, event) =>
+        reading(event >= 10 ? [cadence(4)] : []),
+      );
+      expect(
+        cadenceFiguresOf(
+          reference(CADENCE),
+          snapshots,
+          { onsets: ONSETS, minutes: 1 },
+          SCORE,
+        ).falseAtTheTime,
+      ).toEqual([]);
+    });
+
     it("says which are most likely", () => {
       expect(
         figures(CADENCE, [cadence(4)], [cadence(4).id]).falseInHindsight[0]

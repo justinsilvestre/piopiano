@@ -247,11 +247,21 @@ function shownIn(reading: Reading, from: number, to: number): readonly Shown[] {
     }));
 }
 
-/** Every cadence shown while the music is at it: live in the snapshot of an event its span covers, most likely if it is so at any of them. */
-function shownAtTheTime({ snapshots }: Look): readonly Shown[] {
+/**
+ * Every cadence shown at the time: live in the snapshot of an event no more than a measure after it arrives, most likely if it is so at any of them.
+ * A half cadence is opened only once the melody has rested, which may be after the beat it is heard for.
+ */
+function shownAtTheTime({ snapshots, onsets, score }: Look): readonly Shown[] {
   const found = new Map<string, Shown>();
+  let from = 0;
   snapshots.forEach((reading, event) => {
-    for (const each of shownIn(reading, event, event)) {
+    const now = onsets[event] ?? 0;
+    const since = now - (spanAt(now, score)?.length ?? 0);
+    while ((onsets[from] ?? now) < since - TOLERANCE) from++;
+    const recent = shownIn(reading, from, event).filter((each) =>
+      arrivals(each.cadence, onsets).some((time) => time >= since - TOLERANCE),
+    );
+    for (const each of recent) {
       const known = found.get(each.cadence.id);
       found.set(each.cadence.id, {
         cadence: known?.cadence ?? each.cadence,
@@ -303,12 +313,19 @@ function falsePlacesOf(
 
 /** The length of a beat at a time, in the measure that holds it. */
 function beatAt(onset: number, score: ScoreFacts): number {
-  const found = [...score.spans].find(
+  return score.beatLengthAt(measureAt(onset, score)?.[0] ?? 0);
+}
+
+/** The span of the measure that holds the time. */
+const spanAt = (onset: number, score: ScoreFacts) =>
+  measureAt(onset, score)?.[1];
+
+function measureAt(onset: number, score: ScoreFacts) {
+  return [...score.spans].find(
     ([, span]) =>
       span.start <= onset + TOLERANCE &&
       onset < span.start + span.length - TOLERANCE,
   );
-  return score.beatLengthAt(found?.[0] ?? 0);
 }
 
 /** The places where the experts give different families of cadence, each once, with the families given there. */
