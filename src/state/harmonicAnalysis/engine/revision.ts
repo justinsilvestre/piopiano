@@ -181,6 +181,16 @@ export class Revision extends Map<string, Hypothesis> {
       .filter((each) => !super.has(each.id));
   }
 
+  /** The settled hypotheses of the kind whose own span ends at the event, unless listed again. */
+  settledEndingAt(
+    kind: Hypothesis["kind"],
+    event: number,
+  ): readonly Hypothesis[] {
+    return this.#shared.settled
+      .endingAt(kind, event)
+      .filter((each) => !super.has(each.id));
+  }
+
   /** Every settled hypothesis of the kind not listed again, in the order they were first set. */
   settledOfKind<Kind extends Hypothesis["kind"]>(
     kind: Kind,

@@ -157,8 +157,8 @@ export function phrasesLeadingTo(
   let reached = phrases;
   for (let step = 0; step < steps; step++) {
     reached = [...new Set(reached.map((each) => each.start))].flatMap((start) =>
-      phrasesIn(hypotheses.settledMeeting("Phrase", start, start)).filter(
-        (each) => each.end === start && !settled.has(each.id),
+      phrasesIn(hypotheses.settledEndingAt("Phrase", start)).filter(
+        (each) => !settled.has(each.id),
       ),
     );
     for (const each of reached) settled.set(each.id, each);

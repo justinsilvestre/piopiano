@@ -37,6 +37,7 @@ export class PlacedHypotheses {
   readonly #byKind = new Map<Hypothesis["kind"], Kept>();
   readonly #byKeyName = new Map<string, Hypothesis[]>();
   readonly #all = new Map<Hypothesis["kind"], Hypothesis[]>();
+  readonly #byEnd = new Map<string, Hypothesis[]>();
 
   get(id: string): Hypothesis | undefined {
     return this.#byId.get(id);
@@ -52,6 +53,10 @@ export class PlacedHypotheses {
     const ofKind = this.#all.get(hypothesis.kind) ?? [];
     ofKind.push(hypothesis);
     this.#all.set(hypothesis.kind, ofKind);
+    if (hypothesis.end !== undefined) {
+      const ending = `${hypothesis.kind}:${hypothesis.end}`;
+      this.#byEnd.set(ending, [...(this.#byEnd.get(ending) ?? []), hypothesis]);
+    }
     if ("key" in hypothesis && hypothesis.key !== undefined) {
       const named = `${hypothesis.kind}:${keyId(hypothesis.key)}`;
       this.#byKeyName.set(named, [
@@ -84,6 +89,11 @@ export class PlacedHypotheses {
   ): readonly Hypothesis[] {
     const kept = this.#byKind.get(kind);
     return kept === undefined ? [] : meetingIn(kept, from, to);
+  }
+
+  /** The hypotheses of the kind whose own span ends at the event, in the order they were kept. */
+  endingAt(kind: Hypothesis["kind"], event: number): readonly Hypothesis[] {
+    return this.#byEnd.get(`${kind}:${event}`) ?? [];
   }
 
   /** The hypotheses of the kind about the key with the given id: the key hypotheses of that key, or the numerals, cadences and other readings in it. */
