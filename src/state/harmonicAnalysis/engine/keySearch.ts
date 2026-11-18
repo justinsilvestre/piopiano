@@ -6,8 +6,10 @@
  * A segment is complete once an event in a later segment is heard, and these rows never change after that.
  * At each event only the segments from the window's first to the latest are weighed again, so the work per event does not grow with the piece.
  * A segment the window has passed keeps the preferred key and shortfalls it had when the window left it.
- * Where it brings a key within the margin, its shortfall lets the music return free of cost to a key it left and still holds (see `keyReturns.ts`).
+ * Where it brings a key within the margin, its shortfall lets the music return free of cost to a key it left and still holds (see `keyReturns.ts`),
+ * and the other mode of a key the best labelling holds stays offered near where the best labelling takes it (see `keyParallelModes.ts`).
  */
+import { shortfallsWithParallelModes } from "#state/harmonicAnalysis/engine/keyParallelModes.ts";
 import { KEY_COUNT } from "#state/harmonicAnalysis/engine/keyProfiles.ts";
 import {
   earliestRemembered,
@@ -139,7 +141,7 @@ export function searchKeys(
   const backward = backwardRows(reaching, penalty);
   const offset = from - remembered;
   const normal = weighedFrom(state, from, backward.rows.slice(offset), latest);
-  const weighed = {
+  const withReturns = {
     ...normal,
     shortfalls: shortfallsWithReturns(
       {
@@ -156,6 +158,22 @@ export function searchKeys(
       },
       KEY_MARGIN,
       penalty,
+    ),
+  };
+  const weighed = {
+    ...withReturns,
+    shortfalls: shortfallsWithParallelModes(
+      withReturns.shortfalls,
+      {
+        from,
+        count: segments.count,
+        preferredAt: (segment) =>
+          segment < from
+            ? (state.frozenPreferred[segment] ?? 0)
+            : (normal.preferred[segment - from] ?? 0),
+        secondsAt: segments.secondsAt,
+      },
+      KEY_MARGIN,
     ),
   };
   const frozenCount = Math.max(from, Math.min(windowStart, last));
