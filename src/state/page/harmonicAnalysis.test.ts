@@ -23,7 +23,10 @@ import {
   USUAL_ZOOM,
   update as updateWith,
 } from "#state/page/harmonicAnalysis.ts";
-import { rowsKeptAt } from "#state/page/harmonicAnalysisRowsKept.ts";
+import {
+  noRowsKept,
+  rowsKeptAt,
+} from "#state/page/harmonicAnalysisRowsKept.ts";
 import type { SoundOutput } from "#state/settings.ts";
 
 const output: SoundOutput = { kind: "BuiltInSynth" };
@@ -273,7 +276,7 @@ describe("harmonicAnalysis update of the rows kept, with part of the score drawn
 
   it("starts the rows afresh when the cursor moves outside the part drawn", () => {
     const [model] = update(actions.harmonicAnalysisEventChosen(40), busy);
-    expect(model.rowsKept.expected).not.toBe(9);
+    expect(model.rowsKept).toEqual(noRowsKept);
   });
 });
 

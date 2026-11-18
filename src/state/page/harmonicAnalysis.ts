@@ -594,20 +594,22 @@ function atEvent(eventIndex: number, model: Model): Model {
     showsAllChanges: false,
     inspected: isUnheard ? undefined : inspected,
     eventIndex: at,
-    rowsKept: rowsKeptAt(
-      analysisOf(model),
-      at,
-      model.chosenId,
-      isInView(at, model) ? model.rowsKept : noRowsKept,
-      stretchInView(model),
-    ),
+    rowsKept: isInView(at, model)
+      ? rowsKeptAt(
+          analysisOf(model),
+          at,
+          model.chosenId,
+          model.rowsKept,
+          stretchInView(model),
+        )
+      : noRowsKept,
   };
 }
 
 /**
  * Whether the event lies in the part of the score drawn, or the page does not know that part yet.
- * The rows keep their height while the cursor moves within that part, and start afresh when it moves elsewhere,
- * so that a busy place visited earlier does not push the rows of the others out of view.
+ * The rows keep their height while the cursor moves within that part. When it moves elsewhere they start afresh,
+ * so that a busy place visited earlier does not push the rows of the others out of view, and they are counted again once the score says what it drew there.
  */
 function isInView(eventIndex: number, model: Model): boolean {
   const stretch = stretchInView(model);
