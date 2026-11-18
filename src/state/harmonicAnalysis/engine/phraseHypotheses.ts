@@ -465,7 +465,7 @@ function typicalityWorkedOut(
 ): number {
   const measures = measuresBetween(heard, start, goalStart);
   const fromTypical = Math.min(
-    ...[4, 8].map((typical) => Math.abs(measures - typical)),
+    ...[4, LONGEST_TYPICAL].map((typical) => Math.abs(measures - typical)),
   );
   const goal = heard.events[goalStart];
   const downbeat = goal === undefined ? 0 : metricWeight(0, goal.timeSignature);
@@ -474,6 +474,22 @@ function typicalityWorkedOut(
     (downbeat - (goal?.metricWeight ?? downbeat)) * PER_WEAKER_GOAL
   );
 }
+
+/**
+ * What a phrase from one event costs for going on past eight measures by the time of another, as a phrase ending there would for its length:
+ * a phrase under way that has lasted that long will be at least that long when it ends.
+ */
+export function overlengthCost(
+  heard: Heard,
+  start: number,
+  event: number,
+): number {
+  const beyond = measuresBetween(heard, start, event) - LONGEST_TYPICAL;
+  return Math.max(0, beyond) * PER_MEASURE_FROM_TYPICAL;
+}
+
+/** The longer of the two typical lengths of a phrase, in measures (Burstein & Straus, p. 488). */
+const LONGEST_TYPICAL = 8;
 
 /**
  * Whether the measure of melody from the event begins as the phrase did, at the same place in the measure.
