@@ -22,6 +22,7 @@ import {
   agreedSections,
   markedName,
   momentSections,
+  type PlaceTable,
 } from "./offering-sections.ts";
 import type { PieceMeasurement } from "./piece-agreement.ts";
 import { summedRetentions } from "./reading-retention.ts";
@@ -39,7 +40,10 @@ const PREFERRED_EXPLANATION =
 const BETWEEN_EXPLANATION =
   "The two experts' analyses compared span by span over the same measures, with the comparison of `npm run bench:analysts`, as shares of the time compared. Here both analyses are placed on the score's own time (a pickup at its real length, second endings read, the last label running to the end of the passage), so a figure can differ slightly from that benchmark's for the same piece.";
 
-export function sections(groups: readonly Group[]): readonly string[] {
+export function sections(
+  groups: readonly Group[],
+  placeTable: PlaceTable,
+): readonly string[] {
   const experts = groups.flatMap(expertRowsOf);
   const pairs = groups.flatMap(pairRowOf);
   return [
@@ -52,7 +56,7 @@ export function sections(groups: readonly Group[]): readonly string[] {
     "### Where the experts agree",
     AGREED_EXPLANATION,
     agreedTable(groups.map(agreedRowOf)),
-    ...agreedSections(groups),
+    ...agreedSections(groups, placeTable),
     ...(pairs.length === 0 ? [] : differenceSections(groups)),
     ...momentSections(groups),
     ...(pairs.length === 0 ? [] : betweenSections(pairs)),

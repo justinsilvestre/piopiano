@@ -33,7 +33,7 @@ const piece = (name: string, fit = 0.4): PieceResult => ({
   timings: { key: summedTimings([]), chord: summedTimings([]) },
   moments: summedMomentFigures([]),
   blanks: summedMusicBlanks([]),
-  divergences: [],
+  partingPlaces: [],
   ideas: [],
 });
 
@@ -62,6 +62,12 @@ describe("summaryMarkdown", () => {
     ).toBe(true);
   });
 
+  it("names the piece contributing the most to each parting by kind", () => {
+    expect(summaryMarkdown("Title", [piece("one")], [])).toContain(
+      "Most from one piece",
+    );
+  });
+
   it("lists a piece left out of the totals with why", () => {
     expect(
       summaryMarkdown("Title", [], [{ name: "two", reason: "no score" }]),
@@ -85,6 +91,18 @@ describe("totalsMarkdown", () => {
   it("gives no figures by piece", () => {
     expect(totalsMarkdown("Title", [piece("one")], [])).not.toContain(
       "## By piece",
+    );
+  });
+
+  it("counts the places where the engine parts from the experts' reading", () => {
+    expect(totalsMarkdown("Title", [piece("one")], [])).toContain(
+      "| Sonatas | Chord | Dropped |",
+    );
+  });
+
+  it("names no piece contributing the most to a parting", () => {
+    expect(totalsMarkdown("Title", [piece("one")], [])).not.toContain(
+      "Most from one piece",
     );
   });
 });

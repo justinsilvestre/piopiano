@@ -1,9 +1,9 @@
 /**
- * Writes one piece's measurement as Markdown, in the order a reader should take it: the places where the experts' shared reading is not preferred,
+ * Writes one piece's measurement as Markdown, in the order a reader should take it: every place where the experts' shared reading is not preferred,
  * what the engine offers where the experts differ, the single ideas it leaves unseen, and then each expert label by label.
  */
 
-import { divergenceLine } from "./agreed-report.ts";
+import { placeCountWords, placeLine } from "./agreed-report.ts";
 import { pieceTable, summaryTable } from "./agreement-report.ts";
 import { agreementTable, disagreementTable } from "./analyst-report.ts";
 import { differenceTable } from "./difference-report.ts";
@@ -34,12 +34,9 @@ export function pieceReport(
     `# ${name}`,
     `${passageWords(piece.lastMeasure)} ${piece.events} events.`,
     "## Where the experts agree and the engine prefers another reading",
-    `In hindsight, the longest such stretches, up to ten for chords and five for keys, those whose shared reading the engine never opens or sets aside first. ${screenSentenceOf(screen)}`,
-    lines(
-      piece.divergences.map(
-        (each) =>
-          divergenceLine(each, naming) + screenSuffixOf(screen, each.place),
-      ),
+    `Every place where, in hindsight, the engine does not prefer the experts' shared reading. A place is an unbroken stretch in one parting, and it may cover several of the experts' readings. Within chords and within keys, the places it dropped come first, then those it never offered, then those it offers but does not prefer, and the longest first within each. ${screenSentenceOf(screen)}`,
+    ...(["Chord", "Key"] as const).flatMap((layer) =>
+      layerPlaces(piece, layer, naming, screen),
     ),
     ...(piece.between === undefined ? [] : betweenSections(name, piece)),
     "## Single ideas the engine sets aside or never opens",
@@ -49,6 +46,25 @@ export function pieceReport(
     ),
     "",
   ].join("\n\n");
+}
+
+function layerPlaces(
+  piece: PieceMeasurement,
+  layer: "Chord" | "Key",
+  naming: string,
+  screen: ScreenLink,
+): readonly string[] {
+  const places = piece.partingPlaces.filter((each) => each.layer === layer);
+  const counts = piece.agreed.partings[layer === "Key" ? "key" : "chord"];
+  return [
+    `### ${layer === "Key" ? "Keys" : "Chords"}`,
+    placeCountWords(counts.places),
+    lines(
+      places.map(
+        (each) => placeLine(each, naming) + screenSuffixOf(screen, each.where),
+      ),
+    ),
+  ];
 }
 
 function betweenSections(name: string, piece: PieceMeasurement) {

@@ -9,11 +9,18 @@ import { keyName } from "#state/harmonicAnalysis/patterns/key.ts";
 import {
   addedParting,
   NO_PARTINGS,
+  type Parted,
   type PartingTally,
+  partingOf,
   summedPartings,
 } from "./agreed-partings.ts";
 import type { ComparedSpan } from "./analyst-comparison.ts";
 import type { Heard } from "./heard-at.ts";
+import {
+  type PartingPlace,
+  partingPlacesOf,
+  placeCountsOf,
+} from "./parting-places.ts";
 import type { PlacedLabel } from "./place-labels.ts";
 import {
   AS_HELD,
@@ -51,7 +58,7 @@ export type AgreedFigures = Readonly<{
   partings: Readonly<{ key: PartingTally; chord: PartingTally }>;
 }>;
 
-/** A stretch, in hindsight, where the engine prefers another reading than the experts' shared one. */
+/** A stretch, in hindsight, where the engine prefers another reading than the experts' shared one, with how it parts from theirs. */
 export type Divergence = Readonly<{
   layer: Target["layer"];
   onset: number;
@@ -60,6 +67,7 @@ export type Divergence = Readonly<{
   reading: string;
   heard: string;
   standing: Standing;
+  parting: Parted;
   likelihood: number;
 }>;
 
@@ -139,13 +147,16 @@ function stretchOf(
   };
 }
 
-/** The figures over the stretches, given every snapshot of the passage, one per event, each event's onset, and which hypotheses count as offered. */
+/**
+ * The figures over the stretches, and the places where the engine does not prefer the reading in hindsight,
+ * given every snapshot of the passage, one per event, each event's onset, and which hypotheses count as offered.
+ */
 export function agreedReadingsOf(
   stretches: readonly AgreedStretch[],
   snapshots: readonly Reading[],
   eventOnsets: readonly number[],
   offering: Offering = AS_HELD,
-): Readonly<{ figures: AgreedFigures; divergences: readonly Divergence[] }> {
+): Readonly<{ figures: AgreedFigures; places: readonly PartingPlace[] }> {
   const readings = new Map<number, ReadingAt>();
   const readingOf = (index: number) => {
     const snapshot = snapshots[index];
@@ -158,7 +169,7 @@ export function agreedReadingsOf(
     hindsight: { key: NOTHING, chord: NOTHING },
     partings: { key: NO_PARTINGS, chord: NO_PARTINGS },
   };
-  const divergences: Divergence[] = [];
+  const divergences = { Key: [] as Divergence[], Chord: [] as Divergence[] };
   for (const stretch of stretches) {
     const events = stretchesOf(stretch, eventOnsets);
     const atTheTime = readingOf(events.at(-1)?.event ?? -1);
@@ -169,6 +180,7 @@ export function agreedReadingsOf(
         atTheTime && standingOf(atTheTime, event, stretch.target, offering);
       const now =
         hindsight && standingOf(hindsight, event, stretch.target, offering);
+      const parting = then && now && partingOf(then.standing, now.standing);
       if (then && now)
         tallies.partings[layer] = addedParting(
           tallies.partings[layer],
@@ -184,8 +196,8 @@ export function agreedReadingsOf(
         );
       if (now === undefined) continue;
       tallies.hindsight[layer] = added(tallies.hindsight[layer], now, length);
-      if (now.standing !== "Preferred")
-        joinInto(divergences, {
+      if (parting !== undefined && parting !== "Preferred")
+        joinInto(divergences[stretch.target.layer], {
           layer: stretch.target.layer,
           onset: Math.max(stretch.onset, eventOnsets[event] ?? 0),
           end: Math.min(stretch.end, eventOnsets[event + 1] ?? stretch.end),
@@ -193,11 +205,27 @@ export function agreedReadingsOf(
           reading: stretch.reading,
           heard: heardWords(now.heard, stretch.target.layer),
           standing: now.standing,
+          parting,
           likelihood: now.likelihood,
         });
     }
   }
-  return { figures: tallies, divergences };
+  const places = partingPlacesOf([...divergences.Chord, ...divergences.Key]);
+  return { figures: withPlaces(tallies, places), places };
+}
+
+function withPlaces(
+  figures: AgreedFigures,
+  places: readonly PartingPlace[],
+): AgreedFigures {
+  const { key, chord } = figures.partings;
+  return {
+    ...figures,
+    partings: {
+      key: { ...key, places: placeCountsOf(places, "Key") },
+      chord: { ...chord, places: placeCountsOf(places, "Chord") },
+    },
+  };
 }
 
 function added(
@@ -216,13 +244,13 @@ function added(
   };
 }
 
-/** Adds the divergence, joined to the last one where it carries straight on from it with the same readings and standing. */
+/** Adds the divergence, joined to the last one of its layer where it carries straight on from it with the same readings, standing, and parting. */
 function joinInto(divergences: Divergence[], next: Divergence) {
   const last = divergences.at(-1);
   const isSame =
     last !== undefined &&
     Math.abs(last.end - next.onset) < TOLERANCE &&
-    last.layer === next.layer &&
+    last.parting === next.parting &&
     last.reading === next.reading &&
     last.heard === next.heard &&
     last.standing === next.standing;

@@ -52,4 +52,12 @@ describe("summedPartings", () => {
     const one = addedParting(NO_PARTINGS, "RankedBehind", "SetAside", 1);
     expect(summedPartings([one, one]).Dropped).toBe(2);
   });
+
+  it("adds the places", () => {
+    const one = {
+      ...NO_PARTINGS,
+      places: { ...NO_PARTINGS.places, NeverOffered: 2 },
+    };
+    expect(summedPartings([one, one]).places.NeverOffered).toBe(4);
+  });
 });
