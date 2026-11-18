@@ -30,13 +30,18 @@ export type ObservedNote = Readonly<{
   eventIndex: number;
 }>;
 
-/** A moment at which at least one note begins. Event `n` is step `n` of the score. */
+/**
+ * A moment at which at least one note begins. Event `n` is step `n` of the score.
+ * `beatLength` is the length of one beat in whole notes, and `bpm` the tempo in quarter notes per minute.
+ */
 export type ObservedEvent = Readonly<{
   index: number;
   onset: number;
   measureNumber: number;
   measureStart: number;
   measureLength: number;
+  beatLength: number;
+  bpm: number;
   metricWeight: number;
   keySignature: KeySignature;
   timeSignature: TimeSignature;
@@ -114,6 +119,8 @@ function eventOf(
     measureNumber: step.measureNumber,
     measureStart: step.measureStart - start,
     measureLength: step.timeSignature.beats / step.timeSignature.beatType,
+    beatLength: step.beatLength,
+    bpm: step.bpm,
     metricWeight: metricWeight(
       step.timestamp - step.measureStart,
       step.timeSignature,
