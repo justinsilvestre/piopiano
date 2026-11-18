@@ -320,8 +320,11 @@ function openedAtLatest(
   const first = Math.max(beat.start, lowest?.eventIndex ?? latest);
   const rootBelow =
     lowest?.eventIndex === latest && latest > beat.start ? lowest : undefined;
-  const firstOf = (chord: Chord) =>
-    rootBelow !== undefined && pitchClassesOf(chord)[0] === rootBelow.pitchClass
+  const before = beat.notes.filter((note) => note.eventIndex < first);
+  const firstOf = (chord: Chord, isOnBeat: boolean) =>
+    (rootBelow !== undefined &&
+      pitchClassesOf(chord)[0] === rootBelow.pitchClass) ||
+    (isOnBeat && isHeardBeforeItsBass(heard, chord, before))
       ? beat.start
       : first;
   const struck = struckAt(heard, latest);
@@ -343,20 +346,25 @@ function openedAtLatest(
     note.eventIndex >= Math.min(start, beat.start) ||
     note.end > (heard.events[start]?.onset ?? heard.time) + TOLERANCE ||
     lined.includes(note);
-  const groupOf = (notes: readonly ObservedNote[]): Group => ({
+  const groupOf = (
+    notes: readonly ObservedNote[],
+    isOnBeat: boolean,
+  ): Group => ({
     notesFrom: (start) => notes.filter((note) => isHeardFrom(note, start)),
     startsOf: (chord) => [
       Math.min(
-        firstOf(chord),
+        firstOf(chord, isOnBeat),
         ...membersAmong(chord, notes)
           .filter((note) => note.eventIndex < beat.start && !isClaimed(note))
           .map((note) => note.eventIndex),
       ),
-      firstOf(chord),
+      firstOf(chord, isOnBeat),
       first,
       latest,
     ],
   });
+  // Where the beat's lowest note comes later, a chord whose notes before it are its own is heard both from the beat and from that note.
+  const placings = before.length > 0 ? [true, false] : [false];
   const withLined = [...new Set([...beat.notes, ...lined])];
   const groups = [
     beat.notes,
@@ -367,14 +375,45 @@ function openedAtLatest(
   ];
   const boundary = isAtBoundary ? latest : undefined;
   for (const notes of groups) {
-    const group = groupOf(notes.filter(counts));
-    const found = struck.flatMap((trigger) =>
-      chordsFrom(heard, trigger, group, context, boundary),
-    );
-    if (found.length > 0)
-      return withinChangeOfCheapest(heard, found, notes, context.chords);
+    // Each placing is pruned on its own, so that a chord heard from its bass is not pruned for beginning on a weaker beat than itself heard from the beat.
+    const found = placings.map((isOnBeat) => {
+      const group = groupOf(notes.filter(counts), isOnBeat);
+      return struck.flatMap((trigger) =>
+        chordsFrom(heard, trigger, group, context, boundary),
+      );
+    });
+    if (found.some((each) => each.length > 0))
+      return uniqueById(
+        found.flatMap((each) =>
+          each.length === 0
+            ? []
+            : withinChangeOfCheapest(heard, each, notes, context.chords),
+        ),
+      );
   }
   return [];
+}
+
+function uniqueById(found: readonly Judgement[]): readonly Judgement[] {
+  return [...new Map(found.map((each) => [each.hypothesis.id, each])).values()];
+}
+
+/**
+ * Whether the notes of the beat sounding before its lowest note are the chord's own: members, at least one of them, and possible ornaments.
+ * The chord may then begin where the beat does as well as at that note, since a change of chord is preferred on the stronger beat (Temperley, 2001, p. 150),
+ * as a cadential six-four falls on the stronger beat before the V it delays (Kostka, Payne & Almén, pp. 143–44). The ranking weighs the two.
+ */
+function isHeardBeforeItsBass(
+  heard: Heard,
+  chord: Chord,
+  notes: readonly ObservedNote[],
+): boolean {
+  const isMember = (note: ObservedNote) =>
+    memberIndexOf(chord, note.pitchClass) !== undefined;
+  return (
+    notes.some(isMember) &&
+    notes.every((note) => isMember(note) || isPossibleOrnament(heard, note))
+  );
 }
 
 /**

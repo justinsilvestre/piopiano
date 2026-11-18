@@ -128,6 +128,16 @@ describe("openedChords", () => {
       ).toBe(1);
     });
 
+    it("also begins it where the beat begins when the notes before its lowest note are its own", () => {
+      expect(
+        hypothesisAt(
+          snapshotsOf(brokenChord("F3L", "A4", "C5", "A4", "G4", "C5", "E3L")),
+          6,
+          "chord:4:C",
+        ),
+      ).toBeDefined();
+    });
+
     it("opens the chord whose root comes later in the beat as its lowest note from where the beat begins", () => {
       expect(
         hypothesisAt(
