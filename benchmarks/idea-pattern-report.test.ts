@@ -59,7 +59,7 @@ describe("ideaPatternTable", () => {
 
   it("counts the moments whose chord is offered while the idea is not named", () => {
     expect(ideaPatternTable(rows)).toContain(
-      "| 0 (0%) | 1 (33%) | 0 (0%) / 1 (33%) |",
+      "| 0 (0%) | 1 (33%) | 0 (0%) / 0 (0%) |",
     );
   });
 

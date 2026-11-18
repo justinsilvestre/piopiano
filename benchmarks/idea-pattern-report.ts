@@ -6,7 +6,7 @@ import type { PatternStanding } from "./idea-pattern.ts";
 
 /** Says in sentences what the table's figures are. */
 export const IDEA_PATTERN_EXPLANATION =
-  "For the ideas the engine has a pattern of its own for, whether it names that pattern at the expert's moment, beyond the chord: at a cadential six-four, its own cadential six-four in the expert's key, the tonic six-four that embellishes the dominant after it (Burstein & Straus, p. 224; Kostka, Payne & Almén, p. 135); at an applied chord, the tonicization of the chord it applies to, in the expert's key (Burstein & Straus, p. 341; Kostka, Payne & Almén, p. 256). Named: a live hypothesis of the pattern spans the moment, as the analysis screen shows it; most likely: its likelihood is the greatest. At the time is a measure after the label ends, since the pattern rests on the chord that follows. Chord without the idea: in hindsight the engine offers the expert's chord but does not name the idea. Experts are as in the table above. Applied chords are counted only where the label names the chord applied to: a label whose slash belongs to a figure, as V4/3 for V⁴₃, is an inverted chord, though the table above counts it as an applied chord.";
+  "For the ideas the engine has a pattern of its own for, whether it names that pattern at the expert's moment, beyond the chord: at a cadential six-four, its own cadential six-four in the expert's key, the tonic six-four that embellishes the dominant after it (Burstein & Straus, p. 224; Kostka, Payne & Almén, p. 135); at an applied chord, the tonicization of the chord it applies to, in the expert's key (Burstein & Straus, p. 341; Kostka, Payne & Almén, p. 256). Named: a live hypothesis of the pattern spans the moment and the analysis screen shows it; most likely: its likelihood is the greatest; held but not shown: it is live, but the screen leaves it out, as its row of numerals and functions shows only what the likeliest way of hearing takes (a tonicization, in the row of keys, is shown wherever it is live). At the time is a measure after the label ends, since the pattern rests on the chord that follows. Chord without the idea: in hindsight the engine offers the expert's chord but does not name the idea. Experts are as in the table above. Applied chords are counted only where the label names the chord applied to: a label whose slash belongs to a figure, as V4/3 for V⁴₃, is an inverted chord, though the table above counts it as an applied chord.";
 
 const IDEAS: Partial<Record<Idea, string>> = {
   CadentialSixFour: "cadential six-four",
@@ -43,8 +43,8 @@ export function ideaPatternTable(
     ),
   );
   return [
-    "| Idea | Kind | Experts | Moments | Named at the time | Named in hindsight | Most likely at the time | Most likely in hindsight | Chord without the idea, in hindsight | Set aside, at the time / in hindsight | Never named, at the time / in hindsight |",
-    "|---|---|---|---|---|---|---|---|---|---|---|",
+    "| Idea | Kind | Experts | Moments | Named at the time | Named in hindsight | Most likely at the time | Most likely in hindsight | Chord without the idea, in hindsight | Held but not shown, at the time / in hindsight | Set aside, at the time / in hindsight | Never named, at the time / in hindsight |",
+    "|---|---|---|---|---|---|---|---|---|---|---|---|",
     ...rows,
   ].join("\n");
 }
@@ -70,6 +70,7 @@ function cellsOf(moments: readonly IdeaResult[]): string {
     share(
       (each) => isChordOffered(each.hindsight) && !at("hindsight", NAMED)(each),
     ),
+    both("Hidden"),
     both("SetAside"),
     both("NeverNamed"),
   ].join(" | ");
@@ -86,6 +87,7 @@ const countShare = (part: number, whole: number) =>
 const STANDINGS: Readonly<Record<PatternStanding, string>> = {
   MostLikely: "named, most likely",
   Named: "named",
+  Hidden: "held but not shown",
   SetAside: "set aside",
   NeverNamed: "never named",
 };

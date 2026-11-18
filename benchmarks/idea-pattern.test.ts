@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { keyForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
+import {
+  chordForTest,
+  keyForTest,
+} from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import type {
   EmbellishingChordHypothesis,
   Hypothesis,
@@ -58,6 +61,7 @@ const readingOf = (
 ) => ({
   hypotheses: new Map(hypotheses.map((each) => [each.id, each])),
   likelihoods: new Map(Object.entries(likelihoods)),
+  rankings: {},
 });
 
 const CADENTIAL = "m1 C: IV\nm2 Cad64 b3 V";
@@ -74,6 +78,17 @@ describe("patternStandingOf", () => {
           1,
         ),
       ).toBe("Named");
+    });
+
+    it("finds one resting on a chord the likeliest way does not take held but not shown", () => {
+      expect(
+        patternStandingOf(
+          "CadentialSixFour",
+          labelOf(CADENTIAL),
+          readingOf([chordForTest("c", [1, 3]), sixFour({ restsOn: ["c"] })]),
+          1,
+        ),
+      ).toBe("Hidden");
     });
 
     it("finds it most likely where its likelihood is the greatest", () => {

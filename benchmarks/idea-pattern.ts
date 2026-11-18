@@ -2,13 +2,19 @@
  * Whether the engine names an idea an expert labels as the idea itself, through a hypothesis of its own pattern, rather than only through its chord:
  * a cadential six-four as the six-four that embellishes the dominant (Burstein & Straus, p. 224; Kostka, Payne & Almén, p. 135),
  * and an applied chord as the tonicization of the chord it applies to (Burstein & Straus, p. 341; Kostka, Payne & Almén, p. 256).
- * A pattern counts as named while its hypothesis is live, as the analysis screen shows it, and as most likely where its likelihood is the greatest.
+ * A pattern counts as named where the analysis screen shows it, and as most likely where its likelihood is the greatest.
+ * The screen shows a live hypothesis of the Key layer, such as a tonicization, wherever it holds; in the row of Roman numerals and functions,
+ * where the cadential six-four is, it shows only what the likeliest way of hearing takes, and the others are held but not shown.
  */
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import {
   type Hypothesis,
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  likeliestWayOfHearing,
+  takes,
+} from "#state/harmonicAnalysis/engine/wayOfHearing.ts";
 import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 import { ofKindAt } from "./hypothesis-index.ts";
 import { appliedKeyOf, type Idea } from "./idea-of-label.ts";
@@ -18,10 +24,11 @@ import { isSameKey } from "./same-reading.ts";
 export type PatternStanding =
   | "MostLikely"
   | "Named"
+  | "Hidden"
   | "SetAside"
   | "NeverNamed";
 
-type Reading = Pick<Snapshot, "hypotheses" | "likelihoods">;
+type Reading = Pick<Snapshot, "hypotheses" | "likelihoods" | "rankings">;
 
 /** Where the idea's own pattern stands at the event, or nothing for an idea the engine names only through its chord. */
 export function patternStandingOf(
@@ -38,10 +45,20 @@ export function patternStandingOf(
     event,
   ).filter(isInstance);
   const live = found.filter(isLive);
-  if (live.some((each) => (reading.likelihoods.get(each.id) ?? 0) >= 1 - 1e-6))
+  const shown = live.filter(isShownTest(reading));
+  if (shown.some((each) => (reading.likelihoods.get(each.id) ?? 0) >= 1 - 1e-6))
     return "MostLikely";
-  if (live.length > 0) return "Named";
+  if (shown.length > 0) return "Named";
+  if (live.length > 0) return "Hidden";
   return found.length > 0 ? "SetAside" : "NeverNamed";
+}
+
+/** Whether the screen shows a live hypothesis: in the row of functions, only where the likeliest way of hearing takes it. */
+function isShownTest(reading: Reading) {
+  const way = likeliestWayOfHearing(reading.rankings);
+  return (hypothesis: Hypothesis) =>
+    hypothesis.layer !== "Function" ||
+    takes(way, reading.hypotheses, hypothesis.id);
 }
 
 const KINDS: Partial<Record<Idea, Hypothesis["kind"]>> = {
