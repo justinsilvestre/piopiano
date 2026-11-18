@@ -18,8 +18,12 @@ import {
   raisingOf,
 } from "#state/harmonicAnalysis/engine/expectationSources.ts";
 import { phraseRaisers } from "#state/harmonicAnalysis/engine/expectationsOfPhrases.ts";
-import type { KeyHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  isLive,
+  type KeyHypothesis,
+} from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { changesGoneOnFrom } from "#state/harmonicAnalysis/engine/keyGoingOn.ts";
+import { everyOfKind } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
   newKeyConfirmedByCadence,
   returnToMainKey,
@@ -62,15 +66,15 @@ function confirmationExpectation(
 
 /**
  * For each key the passage may have begun in other than this one, taking that key for granted, the expectation of a return to it:
- * met by a later key in it, beginning after this one began. Nothing goes against it, since the return may come at any later point.
+ * met by a later key in it, beginning after this one began. Keys that have settled count as well. Nothing goes against it, since the return may come at any later point.
  * The key heard going on from a change of key away from it is the reading in which the music never left it, so it is no return.
  */
 function returnExpectations(
   hypotheses: Hypotheses,
   key: KeyHypothesis,
 ): readonly Expectation[] {
-  const keys = liveOfKind(hypotheses, "Key");
   const rule = returnToMainKey;
+  const keys = everyOfKind(hypotheses, "Key").filter(isLive);
   return keys
     .filter((home) => home.start === 0 && keyId(home.key) !== keyId(key.key))
     .map((home) => ({
