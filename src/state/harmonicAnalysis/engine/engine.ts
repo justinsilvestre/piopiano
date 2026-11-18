@@ -222,11 +222,17 @@ export function* snapshotsOf(
       ),
     );
     const hypothesisChanges = revision.hypotheses.changesSince(0);
-    const expectationUpdates = expectations.advance(
-      heard,
+    const settling = settledAfter(revision.hypotheses, hindsightStart(heard));
+    const expectationUpdates = expectations.withLapses(
+      expectations.advance(
+        heard,
+        revision.hypotheses,
+        memory.reaches,
+        hypothesisChanges,
+      ),
+      settling,
       revision.hypotheses,
-      memory.reaches,
-      hypothesisChanges,
+      heard,
     );
     const changes = [
       ...changesBetween(hypotheses, revision.hypotheses, eventIndex),
@@ -261,7 +267,6 @@ export function* snapshotsOf(
       eventIndex,
       expectationUpdates.map(({ after }) => [after.id, after]),
     );
-    const settling = settledAfter(revision.hypotheses, hindsightStart(heard));
     revision.hypotheses.settle(settling, (each) =>
       settlingEndOf(each, revision.hypotheses),
     );
@@ -287,7 +292,7 @@ export function* snapshotsOf(
 
 /**
  * The ids of the listed hypotheses that are settled once the event is heard, which later events no longer work through.
- * Their likelihoods and the expectations they raised stay as they stood.
+ * Their likelihoods stay as they stood, and so do the expectations they raised, with any still waiting for an answer lapsed.
  * Whatever a listed hypothesis rests on stays listed, since the builders read it when they work that one out again:
  * a cadence, for one, stays listed while a phrase ending with it does.
  */

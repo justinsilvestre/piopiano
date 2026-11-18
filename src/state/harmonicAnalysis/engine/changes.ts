@@ -88,8 +88,10 @@ function kindsOf(
   if (later.fit > earlier.fit) kinds.push("FitRaised");
   if (later.fit < earlier.fit) kinds.push("FitLowered");
   const isClosing = later.status === "Closed" && earlier.status !== "Closed";
-  // An embellishment's span is its note, so only its fit and status say anything new.
-  const isSpanNews = later.kind !== "Embellishment" && !isClosing;
+  // An embellishment's span usually ends where the next note settles its fit, which says it already.
+  // It may also end with its fit unchanged, as when its reach passes with no answer or a pedal point stops.
+  const isSpanNews =
+    !isClosing && (later.kind !== "Embellishment" || later.fit === earlier.fit);
   if (isSpanNews && later.end !== earlier.end)
     kinds.push(earlier.end === undefined ? "Bounded" : "Resegmented");
   if (isClosing) kinds.push("Closed");

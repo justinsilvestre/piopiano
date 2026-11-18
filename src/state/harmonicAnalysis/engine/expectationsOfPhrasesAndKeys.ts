@@ -66,6 +66,8 @@ function confirmationExpectation(
 /**
  * For each key the passage may have begun in other than this one, taking that key for granted, the expectation of a return to it:
  * met by a later key in it, beginning after this one began. Keys that have settled count as well. Nothing goes against it, since the return may come at any later point.
+ * A later key in another key takes the expectation over, raising its own, since a first change of key is normally followed by changes to other keys
+ * before the return (Burstein & Straus, p. 387).
  */
 function returnExpectations(
   hypotheses: Hypotheses,
@@ -81,11 +83,15 @@ function returnExpectations(
         { kind: "Tendency", rule },
         `a return to ${keyName(home.key)}`,
         keys
-          .filter(
-            (each) =>
-              keyId(each.key) === keyId(home.key) && each.start > key.start,
+          .filter((each) => each.start > key.start)
+          .map((each) =>
+            answerBy(
+              keyId(each.key) === keyId(home.key) ? "Met" : "Released",
+              each,
+              each.start,
+            ),
           )
-          .map((each) => answerBy("Met", each, each.start)),
+          .sort((one, other) => one.at - other.at),
       ),
       id: `${rule.id}:${key.id}:${home.id}`,
       presumes: [home.id],

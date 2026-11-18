@@ -63,22 +63,33 @@ describe("phraseAndKeyExpectations", () => {
       ).toEqual(["key:0:C"]);
     });
 
-    it("leaves the return open while the music stays away", () => {
+    it("is not met while the music stays away", () => {
       expect(
-        raised(atCadenceAway, `return-to-main-key:${AWAY}:key:0:C`)?.answers,
-      ).toEqual([]);
+        raised(
+          atCadenceAway,
+          `return-to-main-key:${AWAY}:key:0:C`,
+        )?.answers.some((each) => each.outcome === "Met"),
+      ).toBe(false);
     });
 
     it("is met by a later key in the key the passage began in, from where the return begins", () => {
       expect(
         raised(last, `return-to-main-key:${AWAY}:key:0:C`)?.answers,
-      ).toEqual([
-        {
-          outcome: "Met",
-          at: 16,
-          by: { kind: "Reading", hypothesisId: "key:16:C" },
-        },
-      ]);
+      ).toContainEqual({
+        outcome: "Met",
+        at: 16,
+        by: { kind: "Reading", hypothesisId: "key:16:C" },
+      });
+    });
+
+    it("is taken over by a later key in another key", () => {
+      expect(
+        raised(last, `return-to-main-key:${AWAY}:key:0:C`)?.answers,
+      ).toContainEqual({
+        outcome: "Released",
+        at: 16,
+        by: { kind: "Reading", hypothesisId: "key:16:Cm" },
+      });
     });
   });
 });
