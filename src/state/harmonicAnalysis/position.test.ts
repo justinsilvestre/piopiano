@@ -16,6 +16,23 @@ describe("label", () => {
   it("writes a time halfway through a beat with a half", () => {
     expect(label(meter, 0.375)).toBe("Measure 1, beat 2½");
   });
+
+  it("writes a time a quarter of the way through a beat with a quarter", () => {
+    expect(label(meter, 0.0625)).toBe("Measure 1, beat 1¼");
+  });
+
+  it("writes a time three quarters of the way through a beat with three quarters", () => {
+    expect(label(meter, 0.1875)).toBe("Measure 1, beat 1¾");
+  });
+
+  it("writes a time two thirds of the way through a dotted beat with two thirds", () => {
+    const compound = {
+      firstMeasureNumber: 1,
+      measureLength: 1.5,
+      beatLength: 0.375,
+    };
+    expect(label(compound, 0.25)).toBe("Measure 1, beat 1⅔");
+  });
 });
 
 describe("spanLabel", () => {

@@ -138,7 +138,19 @@ function beatText(beat: number): string {
   const whole = Math.floor(beat + TOLERANCE);
   const fraction = beat - whole;
   if (fraction < TOLERANCE) return String(whole);
-  return Math.abs(fraction - 0.5) < TOLERANCE
-    ? `${whole}½`
-    : beat.toFixed(2).replace(/0+$/, "");
+  const written = FRACTIONS.find(
+    ([value]) => Math.abs(fraction - value) < TOLERANCE,
+  );
+  return written === undefined
+    ? beat.toFixed(2).replace(/0+$/, "")
+    : `${whole}${written[1]}`;
 }
+
+/** The parts of a beat written as fractions: halves and quarters of a plain beat, and thirds of a dotted one. */
+const FRACTIONS: readonly (readonly [number, string])[] = [
+  [1 / 4, "¼"],
+  [1 / 3, "⅓"],
+  [1 / 2, "½"],
+  [2 / 3, "⅔"],
+  [3 / 4, "¾"],
+];
