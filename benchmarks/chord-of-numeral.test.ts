@@ -41,6 +41,18 @@ describe("chordOfNumeral", () => {
       expect(rootOf("#ivø7", cMinor)).toBe(6);
     });
 
+    it("reads a sharp in front of the seventh degree in minor as the leading tone", () => {
+      expect(rootOf("#viio7", cMinor)).toBe(11);
+    });
+
+    it("reads a sharp in front of the sixth degree in minor as the raised sixth degree", () => {
+      expect(rootOf("#vio", cMinor)).toBe(9);
+    });
+
+    it("reads a sharp in front of the seventh degree of a minor key applied to as its leading tone", () => {
+      expect(rootOf("#viio7/v", cMinor)).toBe(6);
+    });
+
     it("reads an applied chord in the key of the chord after the slash", () => {
       expect(rootOf("V7/iv", cMinor)).toBe(0);
     });

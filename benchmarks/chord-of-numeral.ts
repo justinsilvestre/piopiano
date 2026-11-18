@@ -94,8 +94,10 @@ function chordInKey(numeral: string, key: Key): ExpertChord | undefined {
 
 /**
  * Semitones from the tonic to the degree's root, from 0 for the first degree.
- * In minor, a lowercase sixth or seventh degree is raised and an uppercase one is not; a flat or sharp in front alters the degree
- * of the major scale, so that "bVI" in a minor key is the ordinary sixth degree, as music21 reads RomanText.
+ * In minor, a lowercase sixth or seventh degree is raised and an uppercase one is not.
+ * A flat or sharp in front of the sixth or seventh degree in minor picks the ordinary or the raised degree,
+ * so that "bVI" is the ordinary sixth degree and "#viio" is built on the leading tone, as music21 reads RomanText.
+ * Elsewhere it alters the degree of the major scale.
  */
 function semitonesOf(
   degree: number,
@@ -103,6 +105,8 @@ function semitonesOf(
   numeral: Readonly<{ accidental: string; isLower: boolean }>,
 ): number {
   const major = MAJOR_SCALE[degree] ?? 0;
+  if (numeral.accidental === "#" && key.mode === "Minor" && degree >= 5)
+    return major;
   if (numeral.accidental !== "")
     return major + (numeral.accidental === "#" ? 1 : -1);
   if (key.mode === "Major" || (degree >= 5 && numeral.isLower)) return major;
