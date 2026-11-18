@@ -28,6 +28,7 @@ import {
   summaryMarkdown,
 } from "./agreement-summary.ts";
 import type { PieceRequest } from "./analysis-agreement-thread.ts";
+import { correctedAnalysis } from "./analysis-errata.ts";
 import { problemOf } from "./reference-problems.ts";
 import {
   pathsOf,
@@ -227,7 +228,10 @@ function requestOf(
     extraction,
     experts: piece.analyses.experts.map((each, index) => ({
       name: each.name,
-      text: fs.readFileSync(paths.analyses[index] ?? "", "utf8"),
+      text: correctedAnalysis(
+        paths.analyses[index] ?? "",
+        fs.readFileSync(paths.analyses[index] ?? "", "utf8"),
+      ),
     })),
     ends: piece.ends,
     measures,

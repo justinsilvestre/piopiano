@@ -1,6 +1,7 @@
 /** Reads one piece of the corpus: its analyses, where each comes from, and the comparison of every independent pair. */
 import fs from "node:fs";
 import path from "node:path";
+import { correctedAnalysis } from "./analysis-errata.ts";
 import { dependenceOf, type Source, sourceOf } from "./analysis-sources.ts";
 import { type ComparedSpan, comparedSpansOf } from "./analyst-comparison.ts";
 import { misalignmentOf } from "./analyst-misalignment.ts";
@@ -46,7 +47,13 @@ export function readPiece(corpus: string, folder: string): Piece {
     .filter((file) => /^analysis(_[A-Z]+)?\.txt$/.test(file))
     .sort()
     .map((file) =>
-      analysisOf(file, fs.readFileSync(path.join(folder, file), "utf8")),
+      analysisOf(
+        file,
+        correctedAnalysis(
+          path.join(folder, file),
+          fs.readFileSync(path.join(folder, file), "utf8"),
+        ),
+      ),
     );
   const { kept, leftOut } = independentOf(analyses);
   const first = analyses[0];
