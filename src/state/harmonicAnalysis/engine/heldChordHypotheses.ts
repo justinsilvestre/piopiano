@@ -8,10 +8,11 @@
  * vi⁶ also prolongs the tonic between I and ii (p. 117). The cadential six-four is no tonic but the start of the dominant: it groups with the V
  * that follows it, the two having a dominant function (p. 135), and its sixth and fourth are accented embellishing tones above the bass of V
  * (Burstein & Straus, p. 146). A dominant over the tonic held as a pedal in the bass does not end the hold, since the pedal stands for the tonic
- * beneath the harmonies above it (Kostka, Payne & Almén, p. 210).
+ * beneath the harmonies above it (Kostka, Payne & Almén, p. 210). A pedal point embellishes the tonic or the dominant chord heard where it begins and ends
+ * (Burstein & Straus, p. 198), so a dominant in root position is held as well, over its root held in the bass beneath the chords above it, until it returns.
  * Only the longest such spans are kept, since a harmony held within another's span is part of the same passage.
  * A held chord stays off the paths the chords are ranked on, so the chords on the surface stay preferred.
- * It is as likely as what it rests on: the chords it spans from and to, and the numeral that hears the first as the tonic.
+ * It is as likely as what it rests on: the chords it spans from and to, and the numeral that hears the first as the tonic or the dominant.
  */
 
 import type { Ranking, Segment } from "#state/harmonicAnalysis/analysis.ts";
@@ -49,8 +50,8 @@ type Span = Readonly<{
   to: Placed;
 }>;
 
-/** A span held from a tonic, with the numeral that hears its first chord as the tonic. */
-type TonicSpan = Span & Readonly<{ tonic: NumeralHypothesis }>;
+/** A span held from a tonic, or from a dominant over its pedal, with the numeral that hears its first chord so. */
+type HeldSpan = Span & Readonly<{ numeral: NumeralHypothesis }>;
 
 /**
  * A chord the best path takes in, from one event up to another, with the pitch classes of its bass as heard within its first beat
@@ -100,24 +101,20 @@ export function heldChords(
       : [];
   });
   const keyAt = keyFinder(hypotheses, rankings.Key?.best ?? []);
-  const tonicOf = tonicFinder(hypotheses, keyAt);
-  const spans = placed.flatMap((each, index) => {
-    const tonic = tonicOf(each);
-    const isInKey = (other: Placed) => {
-      const key = keyAt(other.from);
-      return (
-        key !== undefined &&
-        tonic !== undefined &&
-        keyId(key) === keyId(tonic.key)
-      );
-    };
-    return tonic === undefined
-      ? []
-      : spanFrom(heard, placed, index, isInKey).map((span) => ({
-          ...span,
-          tonic,
-        }));
-  });
+  const numeralsOf = numeralsFinder(hypotheses, keyAt);
+  const spans = placed.flatMap((each, index) =>
+    numeralsOf(each).flatMap((numeral) => {
+      const isInKey = (other: Placed) => {
+        const key = keyAt(other.from);
+        return key !== undefined && keyId(key) === keyId(numeral.key);
+      };
+      const found =
+        numeral.numeral.kind === "Diatonic" && numeral.numeral.degree === 5
+          ? pedalSpanFrom(placed, index, isInKey)
+          : spanFrom(heard, placed, index, isInKey);
+      return found.map((span) => ({ ...span, numeral }));
+    }),
+  );
   const found = new Map(
     outermost(spans)
       .map(opened)
@@ -176,28 +173,35 @@ function beatEndOf(heard: Heard, eventIndex: number): number {
 }
 
 /**
- * Finds the numeral that hears a chord on the path as the tonic of the key heard where the chord begins, in root position or first inversion, if one does.
+ * Finds the numerals that hear a chord on the path as a harmony that may be held, in the key heard where the chord begins.
  * The sources' held harmonies are tonics prolonged up to the dominant or to their own return (Kostka, Payne & Almén, pp. 99, 117, 230),
- * so only a tonic is held. A tonic six-four is left out: over the dominant in the bass it embellishes V (Burstein & Straus, p. 146).
+ * so a tonic is held, in root position or first inversion. A tonic six-four is left out: over the dominant in the bass it embellishes V (Burstein & Straus, p. 146).
+ * A pedal point embellishes the tonic or the dominant chord heard where it begins and ends (Burstein & Straus, p. 198), and a tonic over its pedal is
+ * held as any tonic is, so a dominant in root position is held too, over its own pedal.
  */
-function tonicFinder(
+function numeralsFinder(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   keyAt: (event: number) => Key | undefined,
-): (placed: Placed) => NumeralHypothesis | undefined {
+): (placed: Placed) => readonly NumeralHypothesis[] {
   const numerals = new Map<string, NumeralHypothesis[]>();
   for (const each of ofKinds(hypotheses, ["Numeral"]))
     if (each.kind === "Numeral" && isLive(each))
       numerals.set(each.chordId, [...(numerals.get(each.chordId) ?? []), each]);
   return ({ chord, from, bass }) => {
     const key = keyAt(from);
-    return bass === pitchClassesOf(chord.chord)[2] || key === undefined
-      ? undefined
-      : (numerals.get(chord.id) ?? []).find(
-          (each) =>
-            keyId(each.key) === keyId(key) &&
-            each.numeral.kind === "Diatonic" &&
-            each.numeral.degree === 1,
-        );
+    const [root, , fifth] = pitchClassesOf(chord.chord);
+    if (key === undefined || bass === fifth) return [];
+    const degreeOf = (each: NumeralHypothesis) =>
+      each.numeral.kind === "Diatonic" ? each.numeral.degree : undefined;
+    const inKey = (numerals.get(chord.id) ?? []).filter(
+      (each) => keyId(each.key) === keyId(key),
+    );
+    return [
+      ...inKey.filter((each) => degreeOf(each) === 1).slice(0, 1),
+      ...(bass === root
+        ? inKey.filter((each) => degreeOf(each) === 5).slice(0, 1)
+        : []),
+    ];
   };
 }
 
@@ -229,6 +233,37 @@ function spanFrom(
     } else hasOther = true;
   }
   return end === undefined ? [] : [{ from: first, to: end }];
+}
+
+/**
+ * The span held from the dominant at the index over its pedal: through the chords after it while the bass stays on its root,
+ * from chord to chord and through any events between them, and while the key heard stays the dominant's, to the last return of its harmony,
+ * if a chord of another harmony comes between. The pedal begins as a member of the chord, becomes a note outside the harmonies above it,
+ * and is a member again once the harmony agrees with it (Kostka, Payne & Almén, p. 210).
+ */
+function pedalSpanFrom(
+  placed: readonly Placed[],
+  index: number,
+  isInKey: (placed: Placed) => boolean,
+): readonly Span[] {
+  const first = placed[index] as Placed;
+  const [root] = pitchClassesOf(first.chord.chord);
+  const isOverPedal = (each: Placed) =>
+    each.bass === root && each.lowest === root;
+  let end: Placed | undefined;
+  let hasOther = false;
+  for (let next = index + 1; next < placed.length; next++) {
+    const before = placed[next - 1] as Placed;
+    const after = placed[next] as Placed;
+    if (!isInKey(after) || after.from !== before.to || !isOverPedal(after))
+      break;
+    if (isSameHarmony(first.chord.chord, after.chord.chord)) {
+      if (hasOther) end = after;
+    } else hasOther = true;
+  }
+  return end === undefined || !isOverPedal(first)
+    ? []
+    : [{ from: first, to: end }];
 }
 
 /** The pitch classes of the bass from one chord on the path to the next: the first one's bass, the bass of each event between, and the next one's bass. */
@@ -305,15 +340,15 @@ function isDominantOf(tonic: Placed, chord: Placed): boolean {
 }
 
 /** The spans not lying within another, which a harmony held over a longer passage takes in. */
-function outermost(spans: readonly TonicSpan[]): readonly TonicSpan[] {
-  const within = (span: TonicSpan, other: TonicSpan) =>
+function outermost(spans: readonly HeldSpan[]): readonly HeldSpan[] {
+  const within = (span: HeldSpan, other: HeldSpan) =>
     span !== other &&
     other.from.from <= span.from.from &&
     span.to.from <= other.to.from;
   return spans.filter((span) => !spans.some((other) => within(span, other)));
 }
 
-function opened({ from, to, tonic }: TonicSpan): HeldChordHypothesis {
+function opened({ from, to, numeral }: HeldSpan): HeldChordHypothesis {
   const { chord, bassMember } = from.chord;
   return {
     kind: "HeldChord",
@@ -326,7 +361,7 @@ function opened({ from, to, tonic }: TonicSpan): HeldChordHypothesis {
     end: to.from,
     status: "Ended",
     fit: 1,
-    restsOn: [from.chord.id, tonic.id, to.chord.id],
+    restsOn: [from.chord.id, numeral.id, to.chord.id],
     reasons: [
       {
         condition: embellishingChordConditions.held,

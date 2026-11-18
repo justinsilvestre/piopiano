@@ -12,9 +12,11 @@
  *   of a major or minor triad is taken as heard if any key being heard holds it, and the fifth of a diminished or augmented triad is not.
  * - Leaving out the third gives a hollow sonority that part writing avoids (Burstein & Straus, p. 167). A chord heard without its third
  *   is the less usual reading where its third is outside the scale of every key being heard, and where a note outside it sounds as it begins.
+ *   A pedal point beneath the chord (see `isOverPedal`) is not such a note, since the chords above a pedal decorate it (Kostka, Payne & Almén, p. 210).
  * - A six-four chord does not stand in for a root-position triad (Kostka, Payne & Almén, p. 133), so a chord heard without its third over another member
  *   than its root is the less usual reading, and more so over a bass that is not newly placed in the beat, held or struck again from before it,
  *   since a six-four's bass is judged by its metric placement (p. 134), and a bass note repeated across the beat weakens the sense of a change (pp. 172–73).
+ *   A chord over a pedal point stands on no inversion, so this does not apply to it.
  */
 import type { ChordHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
@@ -32,6 +34,9 @@ import { isInScale, type Key } from "#state/harmonicAnalysis/patterns/key.ts";
 const ROOT = 0;
 const THIRD = 1;
 const FIFTH = 2;
+
+/** How many pitch classes above a bass outside them make a harmony of their own (Temperley, 2001, p. 160). */
+const HARMONY_ABOVE_PEDAL = 3;
 
 /** The keys being heard where a chord opens, the likeliest of them if one is known, and the notes sounding there. */
 export type OpeningSetting = Readonly<{
@@ -83,7 +88,7 @@ export function bassDoubtsOf(
   const heard = new Set(
     [...notes, ...(bass ? [bass] : [])].map((note) => note.pitchClass),
   );
-  if (!lacksThird(chord, heard)) return [];
+  if (!lacksThird(chord, heard) || isOverPedal(chord, notes, bass)) return [];
   const lowest =
     bass ??
     notes.reduce<ObservedNote | undefined>(
@@ -93,6 +98,30 @@ export function bassDoubtsOf(
   if (lowest === undefined || lowest.pitchClass === pitchClassesOf(chord)[0])
     return [];
   return isNewBass ? [THIRD] : [THIRD, THIRD];
+}
+
+/**
+ * Whether the chord is heard over a pedal point: a bass outside it, beneath at least three of its pitch classes.
+ * Three notes outside a chord sounding together are heard as a harmony of their own (Temperley, 2001, p. 160),
+ * so they make a chord above the pedal, which the chords above it decorate (Kostka, Payne & Almén, p. 210).
+ * Such a chord stands on no inversion (p. 210), so it is no six-four. Fewer notes over a bass outside them are more often part of a chord on that bass.
+ */
+export function isOverPedal(
+  chord: Chord,
+  notes: readonly ObservedNote[],
+  bass: ObservedNote | undefined,
+): boolean {
+  const members = pitchClassesOf(chord);
+  const heard = new Set(
+    notes
+      .map((note) => note.pitchClass)
+      .filter((pitchClass) => members.includes(pitchClass)),
+  );
+  return (
+    bass !== undefined &&
+    !members.includes(bass.pitchClass) &&
+    heard.size >= HARMONY_ABOVE_PEDAL
+  );
 }
 
 /** The chord's doubts still standing: those whose member is not yet among the notes it has been heard from. */

@@ -55,6 +55,7 @@ import {
 import {
   bassDoubtsOf,
   doubtsOf,
+  isOverPedal,
 } from "#state/harmonicAnalysis/engine/openingDoubts.ts";
 import { isPossibleOrnament } from "#state/harmonicAnalysis/engine/possibleOrnament.ts";
 import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
@@ -668,10 +669,14 @@ function openedFrom(
 ): readonly Judgement[] {
   if (!isEnough(chord, notes) || !hasSeventhWithin(heard, chord, notes, start))
     return [];
+  const bass = bassAt(heard, start);
+  const pedal = isOverPedal(chord, notes, bass) ? bass : undefined;
   const doubts = doubtsOf(chord, notes, {
     keys: context.keys,
     likeliestKey: context.likeliestKey,
-    sounding: soundingAt(heard, boundary ?? heard.eventIndex),
+    sounding: soundingAt(heard, boundary ?? heard.eventIndex).filter(
+      (note) => note !== pedal,
+    ),
   });
   return judgedOver(heard, { chord, notes, doubts }, start, context);
 }
