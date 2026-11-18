@@ -15,6 +15,11 @@ import {
 } from "#state/harmonicAnalysis/engine/expectationRaising.ts";
 import { ExpectationRuns } from "#state/harmonicAnalysis/engine/expectationRuns.ts";
 import {
+  type RaiserBySource,
+  raiserOf,
+  raisingOf,
+} from "#state/harmonicAnalysis/engine/expectationSources.ts";
+import {
   ExpectationsKept,
   isSpanHeard,
 } from "#state/harmonicAnalysis/engine/expectationsKept.ts";
@@ -56,44 +61,52 @@ const FALL_BY_STEP = [-1, -2];
 const keptOfKeys = new ExpectationRuns();
 const keptOfNumerals = new ExpectationsKept();
 
-export const noteTendencyExpectations: Raiser = (
-  heard,
-  hypotheses,
-  reaches,
-) => [
-  ...liveOfKind(hypotheses, "Key")
-    .filter((key) => key.key.mode === "Major")
-    .flatMap((key) =>
-      keptOfKeys.of(heard, key.id, notesWithin(heard, key), (note) =>
-        isMinorSixthDegree(key.key, note.spelling)
-          ? [
-              expectationOfNote(
-                heard,
-                key.id,
-                note,
-                stepTendency(loweredSixthFallsInMajor, note, [-1]),
-                reaches,
-              ),
-            ]
-          : [],
+export const noteTendencyRaisers: readonly RaiserBySource[] = [
+  (heard, hypotheses, reaches) =>
+    raisingOf({
+      sources: liveOfKind(hypotheses, "Key").filter(
+        (key) => key.key.mode === "Major",
       ),
-    ),
-  ...liveOfKind(hypotheses, "Numeral").flatMap((numeral) => {
-    const chord = hypotheses.get(numeral.chordId);
-    return chord?.kind === "Chord"
-      ? keptOfNumerals.of(
-          heard,
-          [numeral, chord],
-          isSpanHeard(heard, numeral),
-          () => [
-            ...minorSixthsOf(heard, numeral, chord, reaches),
-            ...fourthsOf(heard, numeral, chord, reaches),
-            ...sixFourUpperNotesOf(heard, numeral, chord, reaches),
-          ],
-        )
-      : [];
-  }),
+      raise: (key) =>
+        keptOfKeys.of(heard, key.id, notesWithin(heard, key), (note) =>
+          isMinorSixthDegree(key.key, note.spelling)
+            ? [
+                expectationOfNote(
+                  heard,
+                  key.id,
+                  note,
+                  stepTendency(loweredSixthFallsInMajor, note, [-1]),
+                  reaches,
+                ),
+              ]
+            : [],
+        ),
+      readsSpan: true,
+    }),
+  (heard, hypotheses, reaches) =>
+    raisingOf({
+      sources: liveOfKind(hypotheses, "Numeral"),
+      raise: (numeral) => {
+        const chord = hypotheses.get(numeral.chordId);
+        return chord?.kind === "Chord"
+          ? keptOfNumerals.of(
+              heard,
+              [numeral, chord],
+              isSpanHeard(heard, numeral),
+              () => [
+                ...minorSixthsOf(heard, numeral, chord, reaches),
+                ...fourthsOf(heard, numeral, chord, reaches),
+                ...sixFourUpperNotesOf(heard, numeral, chord, reaches),
+              ],
+            )
+          : [];
+      },
+      readsOf: (numeral) => [numeral.chordId],
+      readsSpan: true,
+    }),
 ];
+
+export const noteTendencyExpectations: Raiser = raiserOf(noteTendencyRaisers);
 
 /**
  * What the rule expects of the note: that the next note in its line moves by one of the given numbers of half steps, the most expected first,

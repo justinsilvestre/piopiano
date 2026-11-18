@@ -15,6 +15,11 @@ import {
   type Verdict,
 } from "#state/harmonicAnalysis/engine/expectationRaising.ts";
 import { ExpectationRuns } from "#state/harmonicAnalysis/engine/expectationRuns.ts";
+import {
+  type RaiserBySource,
+  raiserOf,
+  raisingOf,
+} from "#state/harmonicAnalysis/engine/expectationSources.ts";
 import { ExpectationsKept } from "#state/harmonicAnalysis/engine/expectationsKept.ts";
 import type {
   ChordHypothesis,
@@ -52,33 +57,42 @@ const keptOfKeys = new ExpectationRuns();
 const keptOfNumerals = new ExpectationsKept();
 const keptOfChords = new ExpectationsKept();
 
-export const tendencyToneExpectations: Raiser = (
-  heard,
-  hypotheses,
-  reaches,
-) => [
-  ...liveOfKind(hypotheses, "Key").flatMap((key) =>
-    keptOfKeys.of(heard, key.id, notesWithin(heard, key), (note) => {
-      const tendency = risingOf(heard, key.key, note, leadingToneRises);
-      return tendency === undefined
-        ? []
-        : [expectationOfNote(heard, key.id, note, tendency, reaches)];
+export const tendencyToneRaisers: readonly RaiserBySource[] = [
+  (heard, hypotheses, reaches) =>
+    raisingOf({
+      sources: liveOfKind(hypotheses, "Key"),
+      raise: (key) =>
+        keptOfKeys.of(heard, key.id, notesWithin(heard, key), (note) => {
+          const tendency = risingOf(heard, key.key, note, leadingToneRises);
+          return tendency === undefined
+            ? []
+            : [expectationOfNote(heard, key.id, note, tendency, reaches)];
+        }),
+      readsSpan: true,
     }),
-  ),
-  ...liveOfKind(hypotheses, "Numeral").flatMap((numeral) =>
-    keptOfNumerals.of(
-      heard,
-      [numeral, hypotheses.get(numeral.chordId)],
-      true,
-      () => outerLeadingTonesOf(heard, hypotheses, numeral, reaches),
-    ),
-  ),
-  ...liveOfKind(hypotheses, "Chord").flatMap((chord) =>
-    keptOfChords.of(heard, [chord], true, () =>
-      seventhsOf(heard, chord, reaches),
-    ),
-  ),
+  (heard, hypotheses, reaches) =>
+    raisingOf({
+      sources: liveOfKind(hypotheses, "Numeral"),
+      raise: (numeral) =>
+        keptOfNumerals.of(
+          heard,
+          [numeral, hypotheses.get(numeral.chordId)],
+          true,
+          () => outerLeadingTonesOf(heard, hypotheses, numeral, reaches),
+        ),
+      readsOf: (numeral) => [numeral.chordId],
+    }),
+  (heard, hypotheses, reaches) =>
+    raisingOf({
+      sources: liveOfKind(hypotheses, "Chord"),
+      raise: (chord) =>
+        keptOfChords.of(heard, [chord], true, () =>
+          seventhsOf(heard, chord, reaches),
+        ),
+    }),
 ];
+
+export const tendencyToneExpectations: Raiser = raiserOf(tendencyToneRaisers);
 
 /**
  * What the rule expects of the note, if the note is the key's leading tone: the tonic a half step above.

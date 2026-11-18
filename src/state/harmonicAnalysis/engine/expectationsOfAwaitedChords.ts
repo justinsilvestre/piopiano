@@ -14,6 +14,12 @@ import {
   type Raiser,
 } from "#state/harmonicAnalysis/engine/expectationRaising.ts";
 import {
+  chordsAfterReads,
+  type RaiserBySource,
+  raiserOf,
+  raisingOf,
+} from "#state/harmonicAnalysis/engine/expectationSources.ts";
+import {
   type Hypothesis,
   isLive,
   type NumeralHypothesis,
@@ -31,33 +37,45 @@ import {
   tonicization,
 } from "#state/harmonicAnalysis/patterns/numeral.ts";
 
-export const awaitedChordExpectations: Raiser = (_heard, hypotheses) => [
-  ...allOfKind(hypotheses, "EmbellishingChord").flatMap((sixFour) =>
-    sixFour.role === "Cadential"
-      ? awaitedAfter(hypotheses, sixFour, {
-          ground: {
-            kind: "Definition",
-            pattern: cadentialSixFour,
-            condition: embellishingChordConditions.sixFourResolves,
-          },
-          goalOf: (numeral) => dominantOf(numeral.key),
-          labelOf: (numeral) => `${numeral.numeral.text} to V`,
-        })
-      : [],
-  ),
-  ...allOfKind(hypotheses, "Tonicization").flatMap((each) =>
-    awaitedAfter(hypotheses, each, {
-      ground: {
-        kind: "Definition",
-        pattern: tonicization,
-        condition: numeralConditions.tonicized,
-      },
-      goalOf: (numeral, chord) => appliedTarget(chord, numeral.key),
-      labelOf: ({ numeral }) =>
-        `${numeral.text} to ${numeral.text.split("/")[1] ?? ""}`,
+const sixFourAwaiting: Awaiting = {
+  ground: {
+    kind: "Definition",
+    pattern: cadentialSixFour,
+    condition: embellishingChordConditions.sixFourResolves,
+  },
+  goalOf: (numeral) => dominantOf(numeral.key),
+  labelOf: (numeral) => `${numeral.numeral.text} to V`,
+};
+
+const tonicizationAwaiting: Awaiting = {
+  ground: {
+    kind: "Definition",
+    pattern: tonicization,
+    condition: numeralConditions.tonicized,
+  },
+  goalOf: (numeral, chord) => appliedTarget(chord, numeral.key),
+  labelOf: ({ numeral }) =>
+    `${numeral.text} to ${numeral.text.split("/")[1] ?? ""}`,
+};
+
+export const awaitedChordRaisers: readonly RaiserBySource[] = [
+  (_heard, hypotheses) =>
+    raisingOf({
+      sources: allOfKind(hypotheses, "EmbellishingChord").filter(
+        (each) => each.role === "Cadential",
+      ),
+      raise: (sixFour) => awaitedAfter(hypotheses, sixFour, sixFourAwaiting),
+      readsOf: (sixFour) => awaitedReads(hypotheses, sixFour),
     }),
-  ),
+  (_heard, hypotheses) =>
+    raisingOf({
+      sources: allOfKind(hypotheses, "Tonicization"),
+      raise: (each) => awaitedAfter(hypotheses, each, tonicizationAwaiting),
+      readsOf: (each) => awaitedReads(hypotheses, each),
+    }),
 ];
+
+export const awaitedChordExpectations: Raiser = raiserOf(awaitedChordRaisers);
 
 /** The root-position triad on the key's fifth degree. */
 export function dominantOf(key: Key): Chord {
@@ -69,6 +87,20 @@ type Awaiting = Readonly<{
   goalOf: (numeral: NumeralHypothesis, chord: Chord) => Chord | undefined;
   labelOf: (numeral: NumeralHypothesis) => string;
 }>;
+
+/** What the reading's expectation reads: the numerals it rests on, the chord it opens on, and the chords after that one. */
+function awaitedReads(
+  hypotheses: Hypotheses,
+  reading: Hypothesis,
+): readonly string[] {
+  const numeral = hypotheses.get(reading.restsOn[0] ?? "");
+  if (numeral?.kind !== "Numeral") return reading.restsOn;
+  return [
+    ...reading.restsOn,
+    numeral.chordId,
+    ...chordsAfterReads(hypotheses.get(numeral.chordId)),
+  ];
+}
 
 /**
  * The expectation of a reading that rests first on the numeral of the chord it opens on, then on the numerals of the chords that met it.

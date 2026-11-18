@@ -13,6 +13,11 @@ import {
   type Raiser,
 } from "#state/harmonicAnalysis/engine/expectationRaising.ts";
 import { ExpectationRuns } from "#state/harmonicAnalysis/engine/expectationRuns.ts";
+import {
+  type RaiserBySource,
+  raiserOf,
+  raisingOf,
+} from "#state/harmonicAnalysis/engine/expectationSources.ts";
 import { ExpectationsKept } from "#state/harmonicAnalysis/engine/expectationsKept.ts";
 import { stepTendency } from "#state/harmonicAnalysis/engine/expectationsOfScaleDegrees.ts";
 import {
@@ -46,25 +51,30 @@ const AUGMENTED_SIXTH_NOTES: ReadonlyMap<number, number> = new Map([
 const keptOfKeys = new ExpectationRuns();
 const keptOfNumerals = new ExpectationsKept();
 
-export const chromaticNoteExpectations: Raiser = (
-  heard,
-  hypotheses,
-  reaches,
-) => [
-  ...liveOfKind(hypotheses, "Key").flatMap((key) =>
-    alteredNotesOf(heard, key, reaches),
-  ),
-  ...liveOfKind(hypotheses, "Numeral")
-    .filter((numeral) => numeral.numeral.kind === "AugmentedSixth")
-    .flatMap((numeral) =>
-      keptOfNumerals.of(
-        heard,
-        [numeral, hypotheses.get(numeral.chordId)],
-        true,
-        () => augmentedSixthOf(heard, hypotheses, numeral, reaches),
+export const chromaticNoteRaisers: readonly RaiserBySource[] = [
+  (heard, hypotheses, reaches) =>
+    raisingOf({
+      sources: liveOfKind(hypotheses, "Key"),
+      raise: (key) => alteredNotesOf(heard, key, reaches),
+      readsSpan: true,
+    }),
+  (heard, hypotheses, reaches) =>
+    raisingOf({
+      sources: liveOfKind(hypotheses, "Numeral").filter(
+        (numeral) => numeral.numeral.kind === "AugmentedSixth",
       ),
-    ),
+      raise: (numeral) =>
+        keptOfNumerals.of(
+          heard,
+          [numeral, hypotheses.get(numeral.chordId)],
+          true,
+          () => augmentedSixthOf(heard, hypotheses, numeral, reaches),
+        ),
+      readsOf: (numeral) => [numeral.chordId],
+    }),
 ];
+
+export const chromaticNoteExpectations: Raiser = raiserOf(chromaticNoteRaisers);
 
 /**
  * The expectations a key raises of the notes in its span spelled outside its scale.

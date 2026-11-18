@@ -1,23 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { equals } from "#core/equals.ts";
-import { noReaches } from "#state/harmonicAnalysis/engine/answerReach.ts";
 import {
   changesAt,
   snapshotsOf,
 } from "#state/harmonicAnalysis/engine/engineForTest.ts";
 import type { Expectation } from "#state/harmonicAnalysis/engine/expectation.ts";
-import {
-  expectationChanges,
-  expectationsAfter,
-} from "#state/harmonicAnalysis/engine/expectations.ts";
+import { expectationChanges } from "#state/harmonicAnalysis/engine/expectations.ts";
 import {
   chordsOf,
   expectationAt,
   outcomesAt,
 } from "#state/harmonicAnalysis/engine/expectationsForTest.ts";
-import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
-import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
-import { stepsOf } from "#state/harmonicAnalysis/observations/passageForTest.ts";
 import { leadingToneRises } from "#state/harmonicAnalysis/patterns/tendency.ts";
 
 /** C major, G⁷ with its leading tone on top and its seventh in the middle, and C major again. The B is note 3, the F note 4. */
@@ -58,7 +51,6 @@ const met: Expectation = {
   id: "met",
   answers: [{ outcome: "Met", at: 1, by: { kind: "Note", noteId: 1 } }],
 };
-const heardAtSecondChord = heardUpTo(observe(stepsOf(resolving)), 1);
 
 describe("analyse", () => {
   describe("on a dominant seventh that resolves", () => {
@@ -122,29 +114,9 @@ describe("analyse", () => {
   });
 });
 
-describe("expectationsAfter", () => {
-  const after = expectationsAfter(
-    heardAtSecondChord,
-    new Map(),
-    new Map([
-      [open.id, open],
-      [met.id, met],
-    ]),
-    noReaches(),
-  );
-
-  it("drops an open expectation that no hypothesis raises any longer, at the latest event", () => {
-    expect(after.get(open.id)?.droppedAt).toBe(1);
-  });
-
-  it("keeps an answered expectation that no hypothesis raises any longer as it was", () => {
-    expect(after.get(met.id)).toBe(met);
-  });
-});
-
 describe("expectationChanges", () => {
   const changesAtEvent = (eventIndex: number) =>
-    expectationChanges(new Map(), new Map([[met.id, met]]), eventIndex);
+    expectationChanges([{ before: undefined, after: met }], eventIndex);
 
   it("tells of an answer at the event that gave it", () => {
     expect(changesAtEvent(1).map((change) => change.kind)).toEqual([
@@ -157,8 +129,6 @@ describe("expectationChanges", () => {
   });
 
   it("tells nothing of an answer already known", () => {
-    expect(
-      expectationChanges(new Map([[met.id, met]]), new Map([[met.id, met]]), 1),
-    ).toEqual([]);
+    expect(expectationChanges([{ before: met, after: met }], 1)).toEqual([]);
   });
 });

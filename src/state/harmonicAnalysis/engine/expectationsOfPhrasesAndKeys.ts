@@ -12,7 +12,12 @@ import {
   liveOfKind,
   type Raiser,
 } from "#state/harmonicAnalysis/engine/expectationRaising.ts";
-import { phraseExpectations } from "#state/harmonicAnalysis/engine/expectationsOfPhrases.ts";
+import {
+  type RaiserBySource,
+  raiserOf,
+  raisingOf,
+} from "#state/harmonicAnalysis/engine/expectationSources.ts";
+import { phraseRaisers } from "#state/harmonicAnalysis/engine/expectationsOfPhrases.ts";
 import type { KeyHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { changesGoneOnFrom } from "#state/harmonicAnalysis/engine/keyGoingOn.ts";
 import {
@@ -21,21 +26,23 @@ import {
 } from "#state/harmonicAnalysis/patterns/functionRules.ts";
 import { keyId, keyName } from "#state/harmonicAnalysis/patterns/key.ts";
 
-export const phraseAndKeyExpectations: Raiser = (
-  heard,
-  hypotheses,
-  reaches,
-) => [
-  ...phraseExpectations(heard, hypotheses, reaches),
-  ...liveOfKind(hypotheses, "Key").flatMap((key) =>
-    key.start > 0
-      ? [
-          confirmationExpectation(hypotheses, key),
-          ...returnExpectations(hypotheses, key),
-        ]
-      : [],
-  ),
+export const phraseAndKeyRaisers: readonly RaiserBySource[] = [
+  ...phraseRaisers,
+  (_heard, hypotheses) =>
+    raisingOf({
+      sources: liveOfKind(hypotheses, "Key"),
+      raise: (key) =>
+        key.start > 0
+          ? [
+              confirmationExpectation(hypotheses, key),
+              ...returnExpectations(hypotheses, key),
+            ]
+          : [],
+      readsOf: () => undefined,
+    }),
 ];
+
+export const phraseAndKeyExpectations: Raiser = raiserOf(phraseAndKeyRaisers);
 
 /** The key expects a cadence in it, met at the goal of the phrase whose cadence confirms it, by that phrase. */
 function confirmationExpectation(

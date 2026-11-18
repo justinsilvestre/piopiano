@@ -13,6 +13,12 @@ import {
   liveOfKind,
   type Raiser,
 } from "#state/harmonicAnalysis/engine/expectationRaising.ts";
+import {
+  phrasesStartingAt,
+  type RaiserBySource,
+  raiserOf,
+  raisingOf,
+} from "#state/harmonicAnalysis/engine/expectationSources.ts";
 import type { PhraseHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { phraseConditions } from "#state/harmonicAnalysis/engine/phraseHypotheses.ts";
 import {
@@ -26,73 +32,104 @@ import {
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { unstableEndingAnsweredByStronger } from "#state/harmonicAnalysis/patterns/phraseRules.ts";
 
-export const phraseExpectations: Raiser = (_heard, hypotheses) => [
-  ...cadenceExpectations(hypotheses),
-  ...strongerCadenceExpectations(hypotheses),
+export const phraseRaisers: readonly RaiserBySource[] = [
+  (_heard, hypotheses) => {
+    const startingAt = lazyPhrasesStartingAt(hypotheses);
+    return raisingOf({
+      sources: allOfKind(hypotheses, "Phrase").filter(
+        (each) => each.pattern === phraseBegun && each.status !== "Closed",
+      ),
+      raise: (underWay) => [cadenceExpectation(startingAt, underWay)],
+      readsOf: (underWay) => [phrasesStartingAt(underWay.start)],
+    });
+  },
+  (_heard, hypotheses) => {
+    const startingAt = lazyPhrasesStartingAt(hypotheses);
+    return raisingOf({
+      sources: phrasesOf(hypotheses),
+      raise: (first) =>
+        strongerCadenceExpectations(hypotheses, startingAt, first),
+      readsOf: (first) => [
+        ...first.cadenceIds,
+        ...(first.end === undefined
+          ? []
+          : [
+              phrasesStartingAt(first.end),
+              ...startingAt(first.end).flatMap((second) => second.cadenceIds),
+            ]),
+      ],
+    });
+  },
 ];
+
+export const phraseExpectations: Raiser = raiserOf(phraseRaisers);
+
+type StartingAt = (event: number) => readonly PhraseHypothesis[];
 
 /**
  * A phrase under way, while it is not closed, expects a cadence: each phrase from the same start heard to its cadence meets it, at its goal.
  * It is raised while the phrase under way is unlikely too, since a phrase heard to its cadence soon outranks it.
  */
-function cadenceExpectations(hypotheses: Hypotheses): readonly Expectation[] {
-  const startingAt = phrasesStartingAtFinder(hypotheses);
-  return allOfKind(hypotheses, "Phrase").flatMap((underWay) =>
-    underWay.pattern === phraseBegun && underWay.status !== "Closed"
-      ? [
-          expectationOfReading(
-            underWay,
-            {
-              kind: "Definition",
-              pattern: phrase,
-              condition: phraseConditions.cadence,
-            },
-            "a cadence",
-            startingAt(underWay.start).map((each) =>
-              answerBy("Met", each, each.goal),
-            ),
-          ),
-        ]
-      : [],
+function cadenceExpectation(
+  startingAt: StartingAt,
+  underWay: PhraseHypothesis,
+): Expectation {
+  return expectationOfReading(
+    underWay,
+    {
+      kind: "Definition",
+      pattern: phrase,
+      condition: phraseConditions.cadence,
+    },
+    "a cadence",
+    startingAt(underWay.start).map((each) => answerBy("Met", each, each.goal)),
   );
 }
 
 /**
- * For each half or imperfect authentic cadence that ends a phrase, taking that cadence for granted, the expectation of a stronger one:
+ * For each half or imperfect authentic cadence that ends the phrase, taking that cadence for granted, the expectation of a stronger one:
  * the phrase that follows meets it if it ends with a perfect authentic cadence, and goes against it otherwise.
  */
 function strongerCadenceExpectations(
   hypotheses: Hypotheses,
+  startingAt: StartingAt,
+  first: PhraseHypothesis,
 ): readonly Expectation[] {
-  const startingAt = phrasesStartingAtFinder(hypotheses);
   const rule = unstableEndingAnsweredByStronger;
-  return phrasesOf(hypotheses).flatMap((first) => {
-    const answers = (first.end === undefined ? [] : startingAt(first.end)).map(
-      (second) =>
-        answerBy(
-          cadencesOf(hypotheses, second).some(
-            (each) => endingOf(each) === "PerfectAuthentic",
-          )
-            ? "Met"
-            : "GoneAgainst",
-          second,
-          second.goal,
-        ),
-    );
-    return cadencesOf(hypotheses, first)
-      .filter((each) => ["Half", "ImperfectAuthentic"].includes(endingOf(each)))
-      .map((cadence) => ({
-        ...expectationOfReading(
-          first,
-          { kind: "Tendency", rule },
-          "a stronger cadence",
-          answers,
-        ),
-        id: `${rule.id}:${first.id}:${cadence.id}`,
-        presumes: [cadence.id],
-        from: first.goal,
-      }));
-  });
+  const answers = (first.end === undefined ? [] : startingAt(first.end)).map(
+    (second) =>
+      answerBy(
+        cadencesOf(hypotheses, second).some(
+          (each) => endingOf(each) === "PerfectAuthentic",
+        )
+          ? "Met"
+          : "GoneAgainst",
+        second,
+        second.goal,
+      ),
+  );
+  return cadencesOf(hypotheses, first)
+    .filter((each) => ["Half", "ImperfectAuthentic"].includes(endingOf(each)))
+    .map((cadence) => ({
+      ...expectationOfReading(
+        first,
+        { kind: "Tendency", rule },
+        "a stronger cadence",
+        answers,
+      ),
+      id: `${rule.id}:${first.id}:${cadence.id}`,
+      presumes: [cadence.id],
+      from: first.goal,
+    }));
+}
+
+/** Finds the live phrases heard to their cadences that begin at an event, grouping the phrases only once something is looked up. */
+function lazyPhrasesStartingAt(hypotheses: Hypotheses): StartingAt {
+  let startingAt: StartingAt | undefined;
+  return (event) => {
+    startingAt ??= phrasesStartingAtFinder(hypotheses);
+    return startingAt(event);
+  };
 }
 
 /** Finds the live phrases heard to their cadences, settled or not, that begin at an event. */

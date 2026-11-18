@@ -9,6 +9,12 @@ import {
   liveOfKind,
   type Raiser,
 } from "#state/harmonicAnalysis/engine/expectationRaising.ts";
+import {
+  chordsAfterReads,
+  type RaiserBySource,
+  raiserOf,
+  raisingOf,
+} from "#state/harmonicAnalysis/engine/expectationSources.ts";
 import type {
   ChordHypothesis,
   SequenceHypothesis,
@@ -23,27 +29,55 @@ import {
 
 type Entry = (typeof sequenceTypes)[number];
 
-export const sequenceExpectations: Raiser = (_heard, hypotheses) =>
-  liveOfKind(hypotheses, "Sequence").flatMap((sequence) => {
-    const entry = sequenceTypes.find((each) => each.id === sequence.sequenceId);
-    if (entry === undefined) return [];
-    const run = sequence.restsOn.flatMap((id) => {
-      const chord = hypotheses.get(id);
-      return chord?.kind === "Chord" ? [chord] : [];
-    });
-    return run.flatMap((chord, index) => {
-      // The pattern repeats, so the step expected after a chord is the step taken one cycle earlier.
-      const earlier = run[index - entry.rootSteps.length];
-      const following = run[index - entry.rootSteps.length + 1];
-      if (index < FEWEST_CHORDS - 1 || !earlier || !following) return [];
-      const step = rootStep(earlier.chord, following.chord);
-      return [
-        expectationAfter(hypotheses, sequence, chord, (next) =>
-          continues(entry, chord, next, step),
-        ),
-      ];
-    });
+export const sequenceRaisers: readonly RaiserBySource[] = [
+  (_heard, hypotheses) =>
+    raisingOf({
+      sources: liveOfKind(hypotheses, "Sequence"),
+      raise: (sequence) => expectationsOfSequence(hypotheses, sequence),
+      readsOf: (sequence) => [
+        ...sequence.restsOn,
+        ...runOf(hypotheses, sequence).flatMap(chordsAfterReads),
+      ],
+    }),
+];
+
+export const sequenceExpectations: Raiser = raiserOf(sequenceRaisers);
+
+/** What each chord of the sequence, from the one that completes its first repetition, expects of the chord after it. */
+function expectationsOfSequence(
+  hypotheses: Hypotheses,
+  sequence: SequenceHypothesis,
+): readonly Expectation[] {
+  const entry = sequenceTypes.find((each) => each.id === sequence.sequenceId);
+  if (entry === undefined) return [];
+  const run = sequence.restsOn.flatMap((id) => {
+    const chord = hypotheses.get(id);
+    return chord?.kind === "Chord" ? [chord] : [];
   });
+  return run.flatMap((chord, index) => {
+    // The pattern repeats, so the step expected after a chord is the step taken one cycle earlier.
+    const earlier = run[index - entry.rootSteps.length];
+    const following = run[index - entry.rootSteps.length + 1];
+    if (index < FEWEST_CHORDS - 1 || !earlier || !following) return [];
+    const step = rootStep(earlier.chord, following.chord);
+    return [
+      expectationAfter(hypotheses, sequence, chord, (next) =>
+        continues(entry, chord, next, step),
+      ),
+    ];
+  });
+}
+
+/** The chords the sequence is heard over. */
+function runOf(
+  hypotheses: Hypotheses,
+  sequence: SequenceHypothesis,
+): readonly ChordHypothesis[] {
+  return sequence.restsOn.flatMap((id) => {
+    const chord = hypotheses.get(id);
+    return chord?.kind === "Chord" ? [chord] : [];
+  });
+}
 
 function expectationAfter(
   hypotheses: Hypotheses,

@@ -11,6 +11,11 @@ import {
   type NoteTendency,
   type Raiser,
 } from "#state/harmonicAnalysis/engine/expectationRaising.ts";
+import {
+  type RaiserBySource,
+  raiserOf,
+  raisingOf,
+} from "#state/harmonicAnalysis/engine/expectationSources.ts";
 import { ExpectationsKept } from "#state/harmonicAnalysis/engine/expectationsKept.ts";
 import {
   type EmbellishmentHypothesis,
@@ -31,16 +36,20 @@ type Steps = NoteTendency["steps"];
 
 const kept = new ExpectationsKept();
 
-export const embellishingToneExpectations: Raiser = (
-  heard,
-  hypotheses,
-  reaches,
-) =>
-  ofKinds(hypotheses, ["Embellishment"]).flatMap((each) =>
-    each.kind === "Embellishment"
-      ? kept.of(heard, [each], true, () => leftOf(heard, each, reaches))
-      : [],
-  );
+export const embellishingToneRaisers: readonly RaiserBySource[] = [
+  (heard, hypotheses, reaches) =>
+    raisingOf({
+      sources: ofKinds(hypotheses, ["Embellishment"]).filter(
+        (each) => each.kind === "Embellishment",
+      ),
+      raise: (each) =>
+        kept.of(heard, [each], true, () => leftOf(heard, each, reaches)),
+    }),
+];
+
+export const embellishingToneExpectations: Raiser = raiserOf(
+  embellishingToneRaisers,
+);
 
 /** The expectation an embellishing tone raises of how its line leaves it, while the reading still says it. */
 function leftOf(

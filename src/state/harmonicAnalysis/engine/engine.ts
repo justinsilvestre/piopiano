@@ -50,10 +50,11 @@ import {
   type Toleration,
 } from "#state/harmonicAnalysis/engine/embellishmentHypotheses.ts";
 import type { Expectation } from "#state/harmonicAnalysis/engine/expectation.ts";
+import { ExpectationBook } from "#state/harmonicAnalysis/engine/expectationBook.ts";
 import {
   type Expectations,
   expectationChanges,
-  expectationsAfter,
+  RAISERS,
 } from "#state/harmonicAnalysis/engine/expectations.ts";
 import { derivedFigures } from "#state/harmonicAnalysis/engine/figureHypotheses.ts";
 import {
@@ -188,7 +189,7 @@ export function* snapshotsOf(
     reaches: noReaches(),
   };
   let likelihoodsBefore: ReadonlyMap<string, number> = new Map();
-  let expectationsBefore: Expectations = new Map();
+  const expectations = new ExpectationBook(RAISERS);
   const settledLikelihoods = new Map<string, number>();
   const record = {
     hypotheses: new VersionedMap<Hypothesis>(),
@@ -217,11 +218,12 @@ export function* snapshotsOf(
         settledLikelihoods,
       ),
     );
-    const expectations = expectationsAfter(
+    const hypothesisChanges = revision.hypotheses.changesSince(0);
+    const expectationUpdates = expectations.advance(
       heard,
       revision.hypotheses,
-      expectationsBefore,
       memory.reaches,
+      hypothesisChanges,
     );
     const changes = [
       ...changesBetween(hypotheses, revision.hypotheses, eventIndex),
@@ -239,23 +241,23 @@ export function* snapshotsOf(
             risen,
           ),
       ),
-      ...expectationChanges(expectationsBefore, expectations, eventIndex),
+      ...expectationChanges(expectationUpdates, eventIndex),
     ];
     const { reaches } = memory;
     keyHeard = rankings.Key?.best.at(-1)?.id;
     record.hypotheses.recordMap(
       eventIndex,
       revision.hypotheses,
-      revision.hypotheses.changesSince(0).keys(),
+      hypothesisChanges.keys(),
     );
     record.likelihoods.recordMap(eventIndex, likelihoods, [
       ...likelihoods.keys(),
       ...[...likelihoodsBefore.keys()].filter((id) => !likelihoods.has(id)),
     ]);
-    record.expectations.recordMap(eventIndex, expectations, [
-      ...expectations.keys(),
-      ...[...expectationsBefore.keys()].filter((id) => !expectations.has(id)),
-    ]);
+    record.expectations.record(
+      eventIndex,
+      expectationUpdates.map(({ after }) => [after.id, after]),
+    );
     const settling = settledAfter(revision.hypotheses, hindsightStart(heard));
     revision.hypotheses.settle(settling, (each) =>
       settlingEndOf(each, revision.hypotheses),
@@ -267,7 +269,7 @@ export function* snapshotsOf(
     hypotheses = revision.hypotheses;
     memory = revision.memory;
     likelihoodsBefore = withoutKeys(likelihoods, settling);
-    expectationsBefore = withoutRaisedBy(expectations, settling);
+    expectations.settle(settling, revision.hypotheses);
     yield {
       heard,
       hypotheses: record.hypotheses.asOf(eventIndex),
@@ -323,15 +325,6 @@ function withoutKeys<V>(
   return keys.size === 0
     ? map
     : new Map([...map].filter(([key]) => !keys.has(key)));
-}
-
-function withoutRaisedBy(
-  expectations: Expectations,
-  ids: ReadonlySet<string>,
-): Expectations {
-  return ids.size === 0
-    ? expectations
-    : new Map([...expectations].filter(([, each]) => !ids.has(each.raisedBy)));
 }
 
 /**
