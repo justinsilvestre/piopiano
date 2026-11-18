@@ -7,10 +7,8 @@ import {
   newKeyLayer,
   steppedKeyLayer,
 } from "#state/harmonicAnalysis/engine/keyLayer.ts";
-import {
-  KEY_MARGIN,
-  KEYS_HELD_AT_ONCE,
-} from "#state/harmonicAnalysis/engine/keyRuns.ts";
+import { KEYS_HELD_AT_ONCE } from "#state/harmonicAnalysis/engine/keyRuns.ts";
+import { KEY_MARGIN } from "#state/harmonicAnalysis/engine/keySearch.ts";
 import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 import {
@@ -102,7 +100,7 @@ describe("steppedKeyLayer", () => {
       expect([
         given(11, "key:8:D")?.status,
         given(12, "key:8:D")?.status,
-      ]).toEqual(["Closed", "Open"]);
+      ]).toEqual(["Ended", "Open"]);
     });
 
     it("gives nothing where every hypothesis says what the one held says", () => {

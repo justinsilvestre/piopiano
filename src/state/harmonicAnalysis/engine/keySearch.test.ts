@@ -18,6 +18,9 @@ import {
 const maskOf = (...pitchClasses: readonly number[]) =>
   pitchClasses.reduce((mask, pitchClass) => mask | (1 << pitchClass), 0);
 
+/** Seconds between the starts of segments, far enough apart that no key is still remembered at a return to it. */
+const SECONDS_APART = 100;
+
 /** Segments in C major, then G major, then A minor and back, each heard over two events: its first half, then all of it. */
 const SEGMENT_MASKS = [
   [maskOf(0, 4), maskOf(0, 4, 7)],
@@ -49,6 +52,8 @@ function segmentsOf(scores: readonly Float64Array[]): SegmentScores {
   return {
     count: scores.length,
     scoreOf: (segment) => scores[segment] ?? new Float64Array(KEY_COUNT),
+    secondsAt: (segment) => segment * SECONDS_APART,
+    pitchClassesOf: () => 0,
   };
 }
 
@@ -132,7 +137,7 @@ describe("searchKeys", () => {
         const search = searchKeys(
           state,
           {
-            count: segments.count,
+            ...segments,
             scoreOf: (segment) => {
               visited++;
               return segments.scoreOf(segment);

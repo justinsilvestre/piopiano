@@ -6,16 +6,27 @@
  * A segment is complete once an event in a later segment is heard, and these rows never change after that.
  * At each event only the segments from the window's first to the latest are weighed again, so the work per event does not grow with the piece.
  * A segment the window has passed keeps the preferred key and shortfalls it had when the window left it.
+ * Where it brings a key within the margin, its shortfall lets the music return free of cost to a key it left and still holds (see `keyReturns.ts`).
  */
 import { KEY_COUNT } from "#state/harmonicAnalysis/engine/keyProfiles.ts";
+import {
+  earliestRemembered,
+  shortfallsWithReturns,
+} from "#state/harmonicAnalysis/engine/keyReturns.ts";
 
 /** Temperley's cost of a change of key between segments, for the Kostka–Payne excerpts (KPR 2, p. 187; pp. 190–191). */
 export const CHANGE_PENALTY = 12;
 
-/** The segments heard so far: how many there are, and each one's score for every key as heard now. */
+/** How far behind the best labelling a key may fall at a segment and still be offered there. It matches the number of keys the engine held at a time before. */
+export const KEY_MARGIN = 8;
+
+/** The segments heard so far: how many there are, each one's score for every key as heard now, and when each begins, in seconds. */
 export type SegmentScores = Readonly<{
   count: number;
   scoreOf: (segment: number) => Float64Array;
+  secondsAt: (segment: number) => number;
+  /** The pitch classes sounding in a complete segment, as a 12-bit mask. */
+  pitchClassesOf: (segment: number) => number;
 }>;
 
 /**
@@ -25,6 +36,8 @@ export type SegmentScores = Readonly<{
 export type KeySearchState = Readonly<{
   forwardRows: Float64Array[];
   fromRows: Int8Array[];
+  scoreRows: Float64Array[];
+  pitchClassRows: number[];
   completeCount: number;
   frozenPreferred: number[];
   frozenShortfalls: Float32Array[];
@@ -50,6 +63,8 @@ export function newKeySearch(): KeySearchState {
   return {
     forwardRows: [],
     fromRows: [],
+    scoreRows: [],
+    pitchClassRows: [],
     completeCount: 0,
     frozenPreferred: [],
     frozenShortfalls: [],
@@ -114,11 +129,35 @@ export function searchKeys(
   const scores = Array.from({ length: last - from + 1 }, (_, at) =>
     segments.scoreOf(from + at),
   );
-  for (let segment = state.completeCount; segment < last; segment++)
+  for (let segment = state.completeCount; segment < last; segment++) {
     keepForward(state, segment, scores[segment - from], penalty);
+    state.pitchClassRows[segment] = segments.pitchClassesOf(segment);
+  }
   const latest = forwardOf(state, last, scores.at(-1), penalty);
-  const backward = backwardRows(scores, penalty);
-  const weighed = weighedFrom(state, from, backward.rows, latest);
+  const remembered = earliestRemembered(segments.secondsAt, from);
+  const reaching = [...state.scoreRows.slice(remembered, from), ...scores];
+  const backward = backwardRows(reaching, penalty);
+  const offset = from - remembered;
+  const normal = weighedFrom(state, from, backward.rows.slice(offset), latest);
+  const weighed = {
+    ...normal,
+    shortfalls: shortfallsWithReturns(
+      {
+        remembered,
+        from,
+        forwardRows: state.forwardRows,
+        scoreRows: state.scoreRows,
+        pitchClassRows: state.pitchClassRows,
+        scores: reaching,
+        backward: backward.rows,
+        best: Math.max(...latest.row),
+        shortfalls: normal.shortfalls,
+        secondsAt: segments.secondsAt,
+      },
+      KEY_MARGIN,
+      penalty,
+    ),
+  };
   const frozenCount = Math.max(from, Math.min(windowStart, last));
   freeze(state, weighed, from, frozenCount);
   return {
@@ -130,7 +169,7 @@ export function searchKeys(
     ),
     tracedFrom: from,
     cameFrom: weighed.cameFrom,
-    goesTo: backward.goesTo,
+    goesTo: backward.goesTo.slice(offset * KEY_COUNT),
   };
 }
 
@@ -168,6 +207,7 @@ function keepForward(
   const { row, from } = forwardOf(state, segment, score, penalty);
   state.forwardRows[segment] = row;
   state.fromRows[segment] = from;
+  if (score !== undefined) state.scoreRows[segment] = score;
 }
 
 /** The best score of a labelling ending at the segment in each key, and the key at the segment before that it came from. */
