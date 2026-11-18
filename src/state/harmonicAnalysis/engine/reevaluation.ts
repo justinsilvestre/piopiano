@@ -131,12 +131,14 @@ function resolvingRoots(
 
 /**
  * The hypotheses that a phrase on the best path, heard to its cadence at the latest event, bears on:
- * the changes of key it confirms, whether likely or not, and the unlikely phrases before it.
+ * the changes of key it confirms, whether likely or not, and the unlikely phrases before it whose goal lies within the hindsight, which starts at `horizon`.
+ * A phrase whose goal lies before it can no longer be weighed.
  */
 export function reconsideredAtCadence(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   before: ReadonlyMap<string, Hypothesis>,
   bestPhrases: readonly Segment[],
+  horizon: number,
 ): readonly Hypothesis[] {
   const ending = bestPhrases.flatMap((segment) => {
     const found = hypotheses.get(segment.id);
@@ -152,7 +154,7 @@ export function reconsideredAtCadence(
     if (isSettled(each, settled)) return [];
     if (each.kind === "Key") return confirmed(hypotheses, ending, each);
     if (each.kind !== "Phrase" || !isOutranked(each)) return [];
-    if (each.pattern !== phrase) return [];
+    if (each.pattern !== phrase || each.goal < horizon) return [];
     const isEarlier = ending.some((later) => later.goal > each.goal);
     return isEarlier
       ? [likelyAgain(each, reevaluationConditions.phrasePairing, [])]

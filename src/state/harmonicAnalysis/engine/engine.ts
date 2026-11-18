@@ -60,7 +60,6 @@ import {
   endedBeforeFinder,
   hindsightStart,
   isSettledSpan,
-  isWeighedWhole,
   likelihoodsKept,
   settledFinder,
   settlingEndOf,
@@ -392,9 +391,7 @@ export function revised(
             before,
           )
         : undefined,
-      isWeighedWhole(kind)
-        ? { start: undefined, horizon: 0 }
-        : { start: memory.rankingStarts[kind], horizon },
+      { start: memory.rankingStarts[kind], horizon },
     );
     rankings[kind] = ranked.ranking;
     rankingStarts[kind] = ranked.startAfter;
@@ -538,6 +535,7 @@ export function revised(
     found,
     before,
     rankings.Phrase?.best ?? [],
+    horizon,
   ).filter((each) => !isSettled(each.id));
   for (const hypothesis of atCadence) found.set(hypothesis.id, hypothesis);
   if (atCadence.length > 0) {

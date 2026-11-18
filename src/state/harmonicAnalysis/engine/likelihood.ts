@@ -101,13 +101,14 @@ function rankedLikelihoods(
   rankings: Readonly<Partial<Record<RankedKind, Ranking>>>,
 ): ReadonlyMap<string, number> {
   const ranked = Object.entries(rankings) as [RankedKind, Ranking][];
+  // A phrase the best path took in before the start of the hindsight but leaves after it is also an alternative, and is as likely as that.
   return new Map([
+    ...ranked.flatMap(([, { best }]) => best.map(({ id }) => [id, 1] as const)),
     ...ranked.flatMap(([kind, { alternatives }]) =>
       alternatives.map(
         ({ id, shortfall }) => [id, likelihoodBehind(shortfall, kind)] as const,
       ),
     ),
-    ...ranked.flatMap(([, { best }]) => best.map(({ id }) => [id, 1] as const)),
   ]);
 }
 

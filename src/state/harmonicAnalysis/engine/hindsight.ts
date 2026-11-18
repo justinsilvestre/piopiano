@@ -8,7 +8,6 @@ import {
   type Hypothesis,
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import type { RankedKind } from "#state/harmonicAnalysis/engine/ranking.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
 import {
@@ -130,17 +129,8 @@ export function settledFinder(
 }
 
 /**
- * Whether a ranked layer is weighed over the whole passage rather than from the start of the hindsight.
- * A phrase is found only once its cadence is heard, often long after it began, and how it ranks changes with the phrases found after it.
- * Keys are weighed from the start of the hindsight, with how they stood before it kept (see `settledKeyPlaces.ts`).
- */
-export function isWeighedWhole(kind: RankedKind): boolean {
-  return kind === "Phrase";
-}
-
-/**
  * Whether the likelihood of the hypothesis with the given id is no longer worked out, since it ended before the start of the hindsight
- * and the paths of its layer are weighed only from that start. Keys and phrases are weighed over the whole passage, and a cadence is as likely
+ * and the paths of its layer are weighed only from that start. Keys are weighed over the whole passage, and a cadence is as likely
  * as the phrases it ends, so their likelihoods are always worked out.
  */
 export function endedBeforeFinder(
@@ -152,7 +142,6 @@ export function endedBeforeFinder(
     return (
       hypothesis !== undefined &&
       hypothesis.kind !== "Key" &&
-      hypothesis.kind !== "Phrase" &&
       hypothesis.kind !== "Cadence" &&
       isBeyondHindsight(hypothesis, start)
     );

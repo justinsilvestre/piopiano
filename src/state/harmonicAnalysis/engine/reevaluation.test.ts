@@ -14,6 +14,7 @@ import {
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { unlikelyConditions } from "#state/harmonicAnalysis/engine/ranking.ts";
 import {
+  reconsideredAtCadence,
   reconsideredByNotes,
   settledBefore,
 } from "#state/harmonicAnalysis/engine/reevaluation.ts";
@@ -23,6 +24,7 @@ import {
   stepsOf,
   type TestEvent,
 } from "#state/harmonicAnalysis/observations/passageForTest.ts";
+import { phrase } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { chord } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
 
 const observations = observe(steps);
@@ -187,5 +189,52 @@ describe("settledBefore", () => {
     expect(settledBefore(snapshots.at(-1)?.hypotheses ?? new Map())).toBe(
       eventAt(5, 1),
     );
+  });
+});
+
+describe("reconsideredAtCadence on an outranked phrase", () => {
+  /** A phrase from event 0 to a goal chord at event 8, outranked, and a later phrase heard to its cadence at the latest event. */
+  const reconsideredIdsWithHindsightFrom = (horizon: number) => {
+    const earlier = {
+      ...chordForTest("phrase:0:8", [0, undefined], ["cadence:8"]),
+      kind: "Phrase",
+      pattern: phrase,
+      goal: 8,
+      status: "Unlikely",
+      reasons: [
+        {
+          condition: unlikelyConditions.Phrase,
+          isMet: false,
+          isFinding: true,
+          noteIds: [],
+        },
+      ],
+      cadenceIds: ["cadence:8"],
+    } as unknown as Hypothesis;
+    const later = {
+      ...chordForTest("phrase:10:30", [10, 32]),
+      kind: "Phrase",
+      pattern: phrase,
+      goal: 30,
+      cadenceIds: [],
+    } as unknown as Hypothesis;
+    const hypotheses = new Map<string, Hypothesis>([
+      [earlier.id, earlier],
+      [later.id, later],
+    ]);
+    return reconsideredAtCadence(
+      hypotheses,
+      new Map(),
+      [{ id: later.id, from: 10, to: 32 }],
+      horizon,
+    ).map((each) => each.id);
+  };
+
+  it("weighs the phrase again while its goal lies within the hindsight", () => {
+    expect(reconsideredIdsWithHindsightFrom(8)).toEqual(["phrase:0:8"]);
+  });
+
+  it("leaves the phrase as it was once its goal lies before the hindsight", () => {
+    expect(reconsideredIdsWithHindsightFrom(9)).toEqual([]);
   });
 });

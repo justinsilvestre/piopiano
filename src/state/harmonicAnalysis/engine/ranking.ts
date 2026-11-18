@@ -16,10 +16,7 @@ import {
   bassStage,
 } from "#state/harmonicAnalysis/engine/bassCosts.ts";
 import { heldKeysByPlace } from "#state/harmonicAnalysis/engine/heldKeysByPlace.ts";
-import {
-  isBeyondHindsight,
-  isWeighedWhole,
-} from "#state/harmonicAnalysis/engine/hindsight.ts";
+import { isBeyondHindsight } from "#state/harmonicAnalysis/engine/hindsight.ts";
 import {
   type ChordHypothesis,
   type Hypothesis,
@@ -54,7 +51,6 @@ import {
 import { resolutionCostAfter } from "#state/harmonicAnalysis/engine/resolutionCosts.ts";
 import {
   dependentsOf,
-  everyOfKind,
   meeting,
   ofKinds,
 } from "#state/harmonicAnalysis/engine/revision.ts";
@@ -149,12 +145,9 @@ export function rankLayer(
   startAfter: RankingStart | undefined;
 }> {
   const first = start?.path.event ?? 0;
-  // A layer weighed over the whole passage reads its settled hypotheses too.
-  const ranked = (
-    isWeighedWhole(kind)
-      ? everyOfKind(hypotheses, kind)
-      : ofKinds(hypotheses, [kind])
-  ).filter((each) => isRanked(each, kind) && isLive(each));
+  const ranked = ofKinds(hypotheses, [kind]).filter(
+    (each) => isRanked(each, kind) && isLive(each),
+  );
   const live = ranked.filter((each) => !isBeyondHindsight(each, first));
   // A hypothesis that ended before the start is no longer ranked, whether or not the engine still lists it.
   const isSettled = (id: string) => {
@@ -179,8 +172,11 @@ export function rankLayer(
   const settledBest = start?.settledBest ?? [];
   const windowBest = bestPath(tables);
   const best = joinedPaths(settledBest, windowBest);
-  const onBest = new Set(best.map((step) => step.id));
-  // A hypothesis the best path takes in, before the start or after it, falls behind it by nothing.
+  // A hypothesis the best path takes in, before the start or after it, falls behind it by nothing. A phrase is taken whole,
+  // so one that the best path took in before the start is measured, from the start on, by the best path through it.
+  const onBest = new Set(
+    (kind === "Phrase" ? windowBest : best).map((step) => step.id),
+  );
   const windowShortfalls = shortfallsOf(tables);
   const settledKeys = start?.settledKeyPlaces ?? noSettledKeyPlaces;
   // A key is measured by the best path through it anywhere in its span, as it stood where the span lies before the start.
