@@ -10,6 +10,25 @@ type Span = Readonly<{ start: number; end: number }>;
 
 const BITS = 32;
 
+/**
+ * The row of each span, in the order given, from 0 for the top row, with each span beneath every span before it that it overlaps,
+ * so that the order given holds wherever spans overlap, even where a higher row is free over a later span's length.
+ */
+export function stackedRowsOf(spans: readonly Span[]): number[] {
+  const rows: number[] = [];
+  spans.forEach((span, index) => {
+    const above = spans
+      .slice(0, index)
+      .flatMap((other, otherIndex) =>
+        other.start < span.end && span.start < other.end
+          ? [rows[otherIndex] ?? 0]
+          : [],
+      );
+    rows.push(above.length === 0 ? 0 : Math.max(...above) + 1);
+  });
+  return rows;
+}
+
 /** The row of each span, in the order given, from 0 for the top row. */
 export function rowsOf(
   onsets: readonly number[],

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { scrollDistance } from "#web/score-scroll.ts";
+import { scrollDistance, sidewaysScroll } from "#web/score-scroll.ts";
 
 const visible = { top: 100, bottom: 700 };
 
@@ -30,5 +30,40 @@ describe("scrollDistance", () => {
 
   it("is zero when there is no line", () => {
     expect(scrollDistance([], visible)).toBe(0);
+  });
+});
+
+describe("sidewaysScroll", () => {
+  const view = { left: 0, width: 600, scrollLeft: 0, scrollWidth: 6000 };
+
+  it("leaves the line where it is while the cursor is well inside the view", () => {
+    expect(sidewaysScroll({ left: 300, right: 302 }, view).distance).toBe(0);
+  });
+
+  it("brings a cursor beyond the right edge to a third of the way across", () => {
+    expect(sidewaysScroll({ left: 2000, right: 2002 }, view).distance).toBe(
+      1800,
+    );
+  });
+
+  it("glides to a cursor just past the edge", () => {
+    expect(sidewaysScroll({ left: 590, right: 592 }, view).isJump).toBe(false);
+  });
+
+  it("jumps to a cursor more than a view away", () => {
+    expect(sidewaysScroll({ left: 2000, right: 2002 }, view).isJump).toBe(true);
+  });
+
+  it("finds a cursor it can bring into view within reach", () => {
+    expect(sidewaysScroll({ left: 2000, right: 2002 }, view).isReachable).toBe(
+      true,
+    );
+  });
+
+  it("finds a cursor beyond the line's width so far out of reach", () => {
+    expect(
+      sidewaysScroll({ left: 2000, right: 2002 }, { ...view, scrollWidth: 600 })
+        .isReachable,
+    ).toBe(false);
   });
 });

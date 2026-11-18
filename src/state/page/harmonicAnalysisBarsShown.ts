@@ -12,6 +12,7 @@ import {
   compareByLikelihood,
   standingIn,
 } from "#state/harmonicAnalysis/belief.ts";
+import type { DroppedKey } from "#state/page/harmonicAnalysisDroppedKeys.ts";
 import type { Stretch } from "#state/page/harmonicAnalysisStretch.ts";
 
 /** A hypothesis with a bar. */
@@ -19,6 +20,8 @@ export type Shown = Readonly<{
   belief: Belief;
   /** Whether the hypothesis rests on another of its lane, and so lies beneath equally likely hypotheses that stand on their own. */
   isDerived: boolean;
+  /** Where the bar is only a trace of a key offered earlier and dropped since, what the trace says. */
+  dropped?: DroppedKey;
 }>;
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rowsOf } from "#state/page/harmonicAnalysisRows.ts";
+import { rowsOf, stackedRowsOf } from "#state/page/harmonicAnalysisRows.ts";
 
 const onsets = [0, 1, 2, 3];
 
@@ -36,5 +36,26 @@ describe("rowsOf", () => {
   it("finds rows past the first thirty-two", () => {
     const spans = Array.from({ length: 40 }, () => ({ start: 0, end: 4 }));
     expect(rowsOf([...onsets, 4], spans).at(-1)).toBe(39);
+  });
+});
+
+describe("stackedRowsOf", () => {
+  it("puts spans that do not overlap in the top row", () => {
+    expect(
+      stackedRowsOf([
+        { start: 0, end: 1 },
+        { start: 1, end: 3 },
+      ]),
+    ).toEqual([0, 0]);
+  });
+
+  it("keeps a later span beneath an earlier one it overlaps, though a row above is free over its length", () => {
+    expect(
+      stackedRowsOf([
+        { start: 0, end: 1 },
+        { start: 0, end: 3 },
+        { start: 2, end: 3 },
+      ]),
+    ).toEqual([0, 1, 2]);
   });
 });

@@ -62,7 +62,7 @@ export function HarmonicAnalysisDetails({ model }: { model: Model }) {
         </p>
       </section>
     );
-  const { hypothesis, held } = details;
+  const { hypothesis, held, dropped } = details;
   return (
     // Keyed by the hypothesis so that a newly chosen one is shown from the top.
     <section key={hypothesis.id} className="analysis-panel analysis-details">
@@ -77,6 +77,16 @@ export function HarmonicAnalysisDetails({ model }: { model: Model }) {
       </p>
       {hypothesis.pattern !== undefined && (
         <PatternDefinition pattern={hypothesis.pattern} />
+      )}
+      {dropped.length > 0 && (
+        <div className="analysis-dropped">
+          <h3>Offered at first, dropped since</h3>
+          {dropped.map(({ place, reason }) => (
+            <p key={place}>
+              <strong>{place}.</strong> {reason}
+            </p>
+          ))}
+        </div>
       )}
       {held === undefined ? (
         <p className="analysis-empty">

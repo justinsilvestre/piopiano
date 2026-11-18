@@ -14,11 +14,17 @@ import {
   heardUntil,
   spanUntil,
 } from "#state/harmonicAnalysis/belief.ts";
+import {
+  keyRanksByPlace,
+  type Rank,
+  rankFinder,
+} from "#state/harmonicAnalysis/beliefRank.ts";
 import type { Shown } from "#state/page/harmonicAnalysisBarsShown.ts";
 import { barsWithGroupsAt } from "#state/page/harmonicAnalysisChordGroupsShown.ts";
+import { withDroppedKeys } from "#state/page/harmonicAnalysisDroppedKeys.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
 import { onsetsOf } from "#state/page/harmonicAnalysisOnsets.ts";
-import { rowsOf } from "#state/page/harmonicAnalysisRows.ts";
+import { rowsOf, stackedRowsOf } from "#state/page/harmonicAnalysisRows.ts";
 import type { Stretch } from "#state/page/harmonicAnalysisStretch.ts";
 import { type Voice, voiceOf } from "#state/page/harmonicAnalysisVoices.ts";
 
@@ -32,9 +38,11 @@ export type Placed = Readonly<{
 }>;
 
 /**
- * The bars of one lane at an event, each in the highest row where it overlaps none above it. Voices come in their order on the score, the melody first.
- * Within a voice, and in the other lanes, readings come from the likeliest down. Of readings equally likely, those that stand on their own
+ * The bars of one lane at an event, each in the highest row where it overlaps none above it, or in the key row beneath every likelier bar it overlaps. Voices come in their order on the score, the melody first.
+ * Within a voice, and in the other lanes, readings come from the likeliest down, keys as `keyRankFinder` ranks them,
+ * so that the key preferred at the latest note lies on top even where another began earlier. Of readings equally likely, those that stand on their own
  * come before those that rest on a reading of the same lane, so that a phrase lies above its parts, and a key above the change of key that explains it.
+ * Traces of dropped keys lie in rows of their own beneath the rest.
  */
 export function placedInLane(
   analysis: Analysis,
@@ -42,10 +50,13 @@ export function placedInLane(
   shown: readonly Shown[],
 ): readonly Placed[] {
   const until = heardUntil(analysis, eventIndex);
-  const ranked = [...shown]
+  const keyOrderOf = keyOrderFinder(analysis, eventIndex);
+  const ranked = shown
+    .filter((each) => each.dropped === undefined)
     .sort(
       (a, b) =>
         voiceOrderOf(a.belief) - voiceOrderOf(b.belief) ||
+        keyOrderOf(a.belief) - keyOrderOf(b.belief) ||
         compareByLikelihood(a.belief, b.belief) ||
         Number(a.isDerived) - Number(b.isDerived),
     )
@@ -53,16 +64,44 @@ export function placedInLane(
   const spans = ranked.map((belief) => spanUntil(belief.span, until));
   const rows = ranked.some((belief) => voiceOf(belief.hypothesis))
     ? voiceRowsOf(analysis, ranked, spans)
-    : rowsOf(
-        onsetsOf(analysis),
-        ranked.map((belief, index) =>
-          withRoomForName(analysis, belief, spans[index] ?? NO_SPAN),
-        ),
-      );
-  return ranked.map((belief, index) => ({
+    : ranked.some((belief) => belief.hypothesis.layer === "Key")
+      ? stackedRowsOf(spans)
+      : rowsOf(
+          onsetsOf(analysis),
+          ranked.map((belief, index) =>
+            withRoomForName(analysis, belief, spans[index] ?? NO_SPAN),
+          ),
+        );
+  const placed = ranked.map((belief, index) => ({
     belief,
     ...(spans[index] ?? NO_SPAN),
     row: rows[index] ?? 0,
+  }));
+  return [
+    ...placed,
+    ...tracesBeneath(
+      analysis,
+      shown.flatMap((each) => (each.dropped ? [each.belief] : [])),
+      Math.max(0, ...placed.map((bar) => bar.row + 1)),
+    ),
+  ];
+}
+
+/** The traces of dropped keys, in rows of their own beneath the given one, so that none lies above a key still held. */
+function tracesBeneath(
+  analysis: Analysis,
+  traces: readonly Belief[],
+  firstRow: number,
+): readonly Placed[] {
+  const spans = traces.map(({ span }) => ({
+    start: span.start,
+    end: span.end ?? span.start,
+  }));
+  const rows = rowsOf(onsetsOf(analysis), spans);
+  return traces.map((belief, index) => ({
+    belief,
+    ...(spans[index] ?? NO_SPAN),
+    row: firstRow + (rows[index] ?? 0),
   }));
 }
 
@@ -142,15 +181,59 @@ export function rowsNeededAt(
   );
   return new Map(
     layers.map((layer) => {
+      const inLane = shown.filter(
+        ({ belief }) => belief.hypothesis.layer === layer,
+      );
       const placed = placedInLane(
         analysis,
         eventIndex,
-        shown.filter(({ belief }) => belief.hypothesis.layer === layer),
+        layer === "Key"
+          ? withDroppedKeys(analysis, eventIndex, inLane, stretch)
+          : inLane,
       );
       return [layer, Math.max(1, ...placed.map((bar) => bar.row + 1))];
     }),
   );
 }
+
+/** Finds where a key comes by its rank at the latest note it covers: the most likely first. Readings of other lanes all come alike. */
+function keyOrderFinder(
+  analysis: Analysis,
+  eventIndex: number,
+): (belief: Belief) => number {
+  const rankOf = rankFinder(analysis, eventIndex);
+  const keyRankOf = keyRankFinder(analysis, eventIndex);
+  return (belief) =>
+    belief.hypothesis.layer === "Key"
+      ? RANK_ORDER.indexOf(keyRankOf(belief) ?? rankOf(belief))
+      : 0;
+}
+
+/**
+ * Finds how a key weighed by place stands, for the order of the key row and for which key leads: a key still going on stands as it does
+ * at the latest note heard, and a key that has ended as it does where it stands best, since that is where it was heard.
+ * Gives nothing for a reading the analysis does not weigh by place.
+ */
+export function keyRankFinder(
+  analysis: Analysis,
+  eventIndex: number,
+): (belief: Belief) => Rank | undefined {
+  const rankOf = rankFinder(analysis, eventIndex);
+  return (belief) => {
+    const ranks = keyRanksByPlace(analysis, eventIndex, belief.hypothesis.id);
+    if (ranks === undefined) return undefined;
+    if (belief.span.end === undefined) return rankOf(belief);
+    return RANK_ORDER.find((rank) => ranks.some((each) => each.rank === rank));
+  };
+}
+
+const RANK_ORDER: readonly Rank[] = [
+  "MostLikely",
+  "Close",
+  "Behind",
+  "FarBehind",
+  "SetAside",
+];
 
 /** Where a reading of a voice comes among the voices, from the top of the score down; other readings come first. */
 function voiceOrderOf({ hypothesis }: Belief): number {

@@ -28,8 +28,15 @@ import {
   barsWithGroupsAt,
   type ChordGroup,
 } from "#state/page/harmonicAnalysisChordGroupsShown.ts";
+import {
+  type DroppedKey,
+  withDroppedKeys,
+} from "#state/page/harmonicAnalysisDroppedKeys.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
-import { placedInLane } from "#state/page/harmonicAnalysisLanePlacement.ts";
+import {
+  keyRankFinder,
+  placedInLane,
+} from "#state/page/harmonicAnalysisLanePlacement.ts";
 import {
   firstEventFrom,
   onsetsOf,
@@ -53,7 +60,10 @@ export type Bar = Readonly<{
   row: number;
   /** The time up to which the bar's row holds no other bar, so that a label too long for the bar may run on that far. */
   roomEnd: number;
-  /** Whether none of its rivals is likelier, or is as likely and fits its pattern better. */
+  /**
+   * Whether none of its rivals is likelier, or is as likely and fits its pattern better.
+   * A key weighed by place leads where `keyRankFinder` ranks it most likely.
+   */
   leads: boolean;
   /** How the hypothesis stands next to the others where it was last heard, for the word that says how likely it is. */
   rank: Rank;
@@ -64,6 +74,8 @@ export type Bar = Readonly<{
   emphasis: Emphasis;
   /** The rival readings of the same notes the bar stands for, where it stands for a group of them rather than one reading. */
   group: GroupShown | undefined;
+  /** Where the bar is only a trace of a key offered earlier and dropped since, what the trace says. */
+  dropped: DroppedKey | undefined;
 }>;
 
 /** A group of rival readings of the same notes, from the likeliest down, each with how it differs from the chords heard. */
@@ -130,6 +142,11 @@ function lanesWorkedOut(
   const emphasisOf = emphasis(analysis, eventIndex, chosenId);
   const isLeading = leaderFinder(analysis, eventIndex);
   const rankOf = rankFinder(analysis, eventIndex);
+  const keyRankOf = keyRankFinder(analysis, eventIndex);
+  const isKeyLeading = (belief: Belief) => {
+    const rank = keyRankOf(belief);
+    return rank === undefined ? undefined : rank === "MostLikely";
+  };
   const { shown, groups } = barsWithGroupsAt(
     analysis,
     eventIndex,
@@ -137,11 +154,22 @@ function lanesWorkedOut(
     chosenId,
     stretch,
   );
+  const keys = withDroppedKeys(
+    analysis,
+    eventIndex,
+    shown.filter(({ belief }) => belief.hypothesis.layer === "Key"),
+    stretch,
+  );
+  const droppedOf = new Map(
+    keys.flatMap(({ belief, dropped }) => (dropped ? [[belief, dropped]] : [])),
+  );
   return layers.map((layer) => {
     const placed = placedInLane(
       analysis,
       eventIndex,
-      shown.filter(({ belief }) => belief.hypothesis.layer === layer),
+      layer === "Key"
+        ? keys
+        : shown.filter(({ belief }) => belief.hypothesis.layer === layer),
     );
     return {
       layer,
@@ -157,12 +185,13 @@ function lanesWorkedOut(
             .filter((other) => other.row === bar.row && other.start >= bar.end)
             .map((other) => other.start),
         ),
-        leads: isLeading(bar.belief),
+        leads: isKeyLeading(bar.belief) ?? isLeading(bar.belief),
         rank: rankOf(bar.belief),
         pieces: barPiecesOf(analysis, eventIndex, bar.belief, bar),
         change: changes.get(bar.belief.hypothesis.id),
         emphasis: emphasisOf?.(bar.belief.hypothesis.id) ?? "Plain",
         group: groupShown(groups.get(bar.belief.hypothesis.id), rankOf),
+        dropped: droppedOf.get(bar.belief),
       })),
     };
   });
