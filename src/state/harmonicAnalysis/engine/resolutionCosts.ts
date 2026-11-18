@@ -34,15 +34,54 @@ export function resolutionCostAfter(
   chord: ChordHypothesis,
   entryCost: number,
 ): (previousId: string) => number {
-  // Every link into the chord asks about the keys that cover where it begins.
-  const keys = keysCovering(hypotheses, chord.start);
-  const known = new Map<string, number>();
-  return (previousId) => {
-    const cost =
-      known.get(previousId) ??
-      linkCost(hypotheses.get(previousId), chord, entryCost, keys);
-    known.set(previousId, cost);
-    return cost;
+  return resolutionCostsAmong(hypotheses)(chord, entryCost);
+}
+
+/**
+ * What a path pays on top of each chord's entry cost to take it up straight after another chord, for chords ranked together among the hypotheses.
+ * Chords that begin at the same event share the keys that cover it and what each chord before them leads a listener to expect there.
+ */
+export function resolutionCostsAmong(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+): (
+  chord: ChordHypothesis,
+  entryCost: number,
+) => (previousId: string) => number {
+  const expectationsByStart = new Map<
+    number,
+    (previous: ChordHypothesis) => readonly Tendency<Chord>[]
+  >();
+  const expectationsAt = (start: number) => {
+    const known = expectationsByStart.get(start);
+    if (known !== undefined) return known;
+    // Every link into a chord asks about the keys that cover where it begins.
+    const keys = keysCovering(hypotheses, start);
+    const byPrevious = new Map<string, readonly Tendency<Chord>[]>();
+    const found = (previous: ChordHypothesis) => {
+      const expectations =
+        byPrevious.get(previous.id) ??
+        dominantExpectationsAmong(keys, previous);
+      byPrevious.set(previous.id, expectations);
+      return expectations;
+    };
+    expectationsByStart.set(start, found);
+    return found;
+  };
+  return (chord, entryCost) => {
+    const expectationsAfter = expectationsAt(chord.start);
+    const known = new Map<string, number>();
+    return (previousId) => {
+      const cost =
+        known.get(previousId) ??
+        linkCost(
+          hypotheses.get(previousId),
+          chord,
+          entryCost,
+          expectationsAfter,
+        );
+      known.set(previousId, cost);
+      return cost;
+    };
   };
 }
 
@@ -50,12 +89,12 @@ function linkCost(
   previous: Hypothesis | undefined,
   chord: ChordHypothesis,
   entryCost: number,
-  keys: readonly KeyHypothesis[],
+  expectationsAfter: (previous: ChordHypothesis) => readonly Tendency<Chord>[],
 ): number {
   if (previous?.kind !== "Chord") return 0;
   // The dominant after a cadential six-four is expected, and expected on a weaker beat, so taking it up costs nothing.
   if (resolvesSixFour(previous, chord)) return -entryCost;
-  const isResolution = dominantExpectationsAmong(keys, previous).some(
+  const isResolution = expectationsAfter(previous).some(
     (expectation) => expectation.isMetBy(chord.chord) === true,
   );
   return isResolution ? RESOLUTION : 0;

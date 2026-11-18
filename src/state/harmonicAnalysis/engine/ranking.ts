@@ -48,7 +48,7 @@ import {
   bestPath,
   pathThrough,
 } from "#state/harmonicAnalysis/engine/pathTrace.ts";
-import { resolutionCostAfter } from "#state/harmonicAnalysis/engine/resolutionCosts.ts";
+import { resolutionCostsAmong } from "#state/harmonicAnalysis/engine/resolutionCosts.ts";
 import {
   dependentsOf,
   meeting,
@@ -160,7 +160,11 @@ export function rankLayer(
     );
   };
   const decorations = decorationsFinder(hypotheses);
-  const context = { decorations, hypotheses, keyEvidence };
+  const context = {
+    decorations,
+    keyEvidence,
+    resolutionCostAfter: resolutionCostsAmong(hypotheses),
+  };
   const tables = pathTables(
     live.map((each) => stageOf(heard, each, context)),
     heard.eventIndex,
@@ -352,24 +356,23 @@ export function isRanked(hypothesis: Hypothesis, kind: RankedKind): boolean {
 /** What the stages of a layer are worked out from besides the hypotheses of the layer themselves. */
 type StageContext = Readonly<{
   decorations: (chord: ChordHypothesis) => ReadonlySet<number>;
-  hypotheses: ReadonlyMap<string, Hypothesis>;
   keyEvidence: KeyEvidence;
+  resolutionCostAfter: (
+    chord: ChordHypothesis,
+    entryCost: number,
+  ) => (previousId: string) => number;
 }>;
 
 function stageOf(
   heard: Heard,
   hypothesis: Hypothesis,
-  { decorations, hypotheses, keyEvidence }: StageContext,
+  { decorations, keyEvidence, resolutionCostAfter }: StageContext,
 ): Stage {
   if (hypothesis.kind === "Chord") {
     const stage = chordStage(heard, hypothesis, decorations(hypothesis));
     return {
       ...stage,
-      linkCostAfter: resolutionCostAfter(
-        hypotheses,
-        hypothesis,
-        stage.entryCost,
-      ),
+      linkCostAfter: resolutionCostAfter(hypothesis, stage.entryCost),
     };
   }
   if (hypothesis.kind === "Bass") return bassStage(heard, hypothesis);
