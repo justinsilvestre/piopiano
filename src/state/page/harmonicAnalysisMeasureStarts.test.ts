@@ -36,6 +36,18 @@ describe("measureStartsIn", () => {
     ]);
   });
 
+  it("places a pickup listed from its downbeat where the passage begins", () => {
+    expect(
+      measureStartsIn(
+        {
+          ...pickupMeter,
+          measures: [{ number: 0, start: -0.75, length: 1 }],
+        },
+        undefined,
+      ),
+    ).toEqual([{ number: 0, start: 0 }]);
+  });
+
   it("keeps only the measures that begin within the stretch drawn", () => {
     expect(measureStartsIn(evenMeter, { start: 0.5, end: 2 })).toEqual([
       { number: 2, start: 1 },
