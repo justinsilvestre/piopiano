@@ -7,6 +7,8 @@
  * A bass note that has stopped sounding gives way to the next note its own hand strikes on a beat at least as strong as its own,
  * whichever line that note continues: the bass is the lowest part of the texture, and in a broken figure its lowest note (pp. 115, 134),
  * and the chord a cadence arrives at usually falls on the stronger beat (p. 149).
+ * It also gives way to a note its hand struck since that is still sounding once it has sounded as long as the bass note did,
+ * since the real bass is told by its duration as well as by its metric placement and register (p. 134).
  */
 import { assumptions } from "#state/harmonicAnalysis/engine/assumptions.ts";
 import type {
@@ -33,7 +35,11 @@ export function outerVoiceByEvent(
     const sounding = event.soundingIds.flatMap((id) => notes[id] ?? []);
     const isHeld = (note: ObservedNote) =>
       isHeldInTheEar(note, event, notes, nextInLine) &&
-      !(side === "Bass" && isTakenOverByItsHand(note, event, events, notes));
+      !(
+        side === "Bass" &&
+        (isTakenOverByItsHand(note, event, events, notes) ||
+          isOutlastedByItsHand(note, event, sounding))
+      );
     const held = latest !== undefined && isHeld(latest) ? [latest] : [];
     latest = outermostOf([...sounding, ...held], side);
     found.push(latest?.id);
@@ -72,6 +78,30 @@ function isTakenOverByItsHand(
     isAsStrong && event.struckIds.some((id) => notes[id]?.hand === note.hand)
   );
 }
+
+/**
+ * Whether a note that has stopped sounding is matched in length by a note its hand struck after it, still sounding at the event:
+ * one that has sounded by then at least as long as the note did.
+ */
+function isOutlastedByItsHand(
+  note: ObservedNote,
+  event: ObservedEvent,
+  sounding: readonly ObservedNote[],
+): boolean {
+  const length = note.end - note.onset;
+  return (
+    note.end <= event.onset &&
+    sounding.some(
+      (each) =>
+        each.hand === note.hand &&
+        each.onset > note.onset &&
+        event.onset - each.onset >= length - TOLERANCE,
+    )
+  );
+}
+
+/** A difference in time this small, in whole notes, is no difference: sums of fractions may differ in their last digits. */
+const TOLERANCE = 1e-9;
 
 function outermostOf(
   notes: readonly ObservedNote[],

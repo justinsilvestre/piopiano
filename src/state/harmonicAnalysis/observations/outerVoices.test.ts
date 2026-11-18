@@ -84,6 +84,36 @@ describe("observe, for the bass", () => {
     });
   });
 
+  describe("when the bass's hand strikes a longer note on a weaker beat, joined to another line", () => {
+    /** G3 and B3 for a beat on the downbeat, then an A3 for two beats on beat 2, continuing the B3's line, with the melody going on above. */
+    const longerAbove: readonly TestEvent[] = [
+      {
+        at: 0,
+        notes: [
+          { name: "B4", length: 0.25 },
+          { name: "B3", length: 0.25, hand: "LeftHand" },
+          { name: "G3", length: 0.25, hand: "LeftHand" },
+        ],
+      },
+      {
+        at: 0.25,
+        notes: [
+          { name: "A4", length: 0.25 },
+          { name: "A3", length: 0.5, hand: "LeftHand" },
+        ],
+      },
+      { at: 0.5, notes: [{ name: "G4", length: 0.25 }] },
+    ];
+
+    it("keeps the bass note while the longer note has sounded for less than it did", () => {
+      expect(bassMidiAt(longerAbove, 1)).toBe(55);
+    });
+
+    it("gives way to the longer note once it has sounded as long as the bass note did", () => {
+      expect(bassMidiAt(longerAbove, 2)).toBe(57);
+    });
+  });
+
   it("lets a resting bass go a measure after it was struck", () => {
     const later: readonly TestEvent[] = [
       ...restingBass,
