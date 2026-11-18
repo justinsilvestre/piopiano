@@ -1,0 +1,239 @@
+/** Writes as Markdown what the engine does with cadences: tables by kind of piece for the summary, and a line per place for a piece's report. */
+import { CADENCE_KINDS, type CadenceKind } from "./cadence-labels.ts";
+import type {
+  CadenceFigures,
+  CadenceResult,
+  CadenceStanding,
+  DifferPlace,
+  FalsePlace,
+} from "./cadence-standing.ts";
+import type { CadenceAgreement } from "./reference-cadences.ts";
+
+/** Says in sentences where the experts' cadences come from and what the tables count. */
+export const CADENCE_EXPLANATION =
+  "**The experts' cadences.** DCML's annotators label cadences (PAC, IAC, HC, DC, EC, PC) in their own harmonies tables; the When in Rome copies of their analyses leave the labels out, so they are read from DCML's tables. The TAVERN encoders mark the end of each phrase with `||`; their cadences are **derived from those marks**, one at each mark where the chords up to it make a cadence. No other expert labels cadences or marks phrase ends, so theirs are **derived, not labelled**: from the expert's numerals by the chords of Kostka, Payne, and Almén (authentic, perfect and imperfect, pp. 145–147; half, p. 147; deceptive, V–vi or V–VI, pp. 88–89 and 147; plagal, p. 148; the cadential six-four standing for its V, p. 135), where the progression also shows three signs of ending a phrase: its chords are in root position (Burstein and Straus, p. 112), its goal falls on a stronger beat than the chord before it, or both fall on downbeats, or it is the expert's last chord (KPA pp. 145, 149), and it ends a passage of at least two measures since the expert's last cadence (KPA p. 147). A perfect authentic cadence has V and I in root position and the tonic as the highest note sounding at the goal. Both experts: the other expert's numerals give a cadence of the same family (authentic, half, deceptive, evaded, plagal) within a beat, as a cadence of their own, or by the chords alone where that expert neither labels cadences nor marks phrase ends; other kind: they give another family there; one expert: they give none; only expert: the piece has one analysis. Named: a live cadence of the same family within a beat of the arrival, which the analysis screen shows; preferred: one of them is most likely; another kind only: the engine names a cadence there, of another family; set aside: its cadence of the family there is unlikely or closed; never named: it has none there. At the time is a measure after the arrival, in hindsight after the whole piece. Dropped: named at the time and not in hindsight. Shares are of the cadences in the row.";
+
+const FALSE_EXPLANATION =
+  "Places where the engine shows a cadence and no expert gives one, labelled or derived, within a beat: at the time, shown within a measure after it arrives; in hindsight, live after the whole piece. Per minute counts places for each minute of the music at its written tempo (120 quarter notes a minute where none is written). Most likely: places where such a cadence is most likely; on the experts' chords: places where an expert's numerals give the same family by the chords alone, though no sign of a phrase's end does.";
+
+const DIFFER_EXPLANATION =
+  "Places where the experts give different families of cadence, and how many of them the engine names: both (all of them), one, or neither.";
+
+const DERIVATION_EXPLANATION =
+  "A check of the derivation: for each expert who labels cadences, the cadences derived from the same expert's numerals beside the labelled ones, matched by family within a beat. The derived share says how many derived cadences the expert labels, the labelled share how many labelled cadences the derivation finds.";
+
+const AGREEMENTS: Readonly<Record<CadenceAgreement, string>> = {
+  Both: "both experts",
+  OtherKind: "other kind",
+  OneExpert: "one expert",
+  OnlyExpert: "only expert",
+};
+
+const SOURCES: Readonly<Record<CadenceResult["source"], string>> = {
+  Labelled: "labelled",
+  Marked: "at a phrase mark",
+  Derived: "derived",
+};
+
+const STANDINGS: Readonly<Record<CadenceStanding, string>> = {
+  Preferred: "preferred",
+  Named: "named, not preferred",
+  OtherKind: "another kind only",
+  SetAside: "set aside",
+  NeverNamed: "never named",
+};
+
+type Kind = Readonly<{ kind: string; figures: readonly CadenceFigures[] }>;
+
+/** The summary's sections on cadences, by kind of piece. */
+export function cadenceSections(kinds: readonly Kind[]): readonly string[] {
+  const hasDerivations = kinds.some(({ figures }) =>
+    figures.some((each) => each.derivations.length > 0),
+  );
+  return [
+    "## Cadences",
+    CADENCE_EXPLANATION,
+    "### At the experts' cadences",
+    referenceTable(kinds),
+    "### Where the experts differ on a cadence",
+    DIFFER_EXPLANATION,
+    differTable(kinds),
+    "### Cadences no expert gives",
+    FALSE_EXPLANATION,
+    falseTable(kinds),
+    ...(hasDerivations
+      ? [
+          "### Derived cadences beside labelled ones",
+          DERIVATION_EXPLANATION,
+          derivationTable(kinds),
+        ]
+      : []),
+  ];
+}
+
+function referenceTable(kinds: readonly Kind[]): string {
+  const rows = kinds.flatMap(({ kind, figures }) => {
+    const results = figures.flatMap((each) => each.references);
+    return (Object.keys(AGREEMENTS) as CadenceAgreement[]).flatMap(
+      (agreement) =>
+        CADENCE_KINDS.flatMap((cadence) => {
+          const row = results.filter(
+            (each) => each.agreement === agreement && each.kind === cadence,
+          );
+          return row.length === 0
+            ? []
+            : [
+                `| ${kind} | ${AGREEMENTS[agreement]} | ${cadence} | ${referenceCells(row)} |`,
+              ];
+        }),
+    );
+  });
+  return [
+    "| Kind | Experts | Cadence | Cadences | Named at the time | Named in hindsight | Preferred at the time | Preferred in hindsight | Dropped | Another kind only, at the time / in hindsight | Set aside, at the time / in hindsight | Never named, at the time / in hindsight |",
+    "|---|---|---|---|---|---|---|---|---|---|---|---|",
+    ...rows,
+  ].join("\n");
+}
+
+function referenceCells(results: readonly CadenceResult[]): string {
+  const share = (isMet: (each: CadenceResult) => boolean) =>
+    countShare(results.filter(isMet).length, results.length);
+  const at =
+    (moment: "atTheTime" | "hindsight", ...standings: CadenceStanding[]) =>
+    (each: CadenceResult) =>
+      standings.includes(each[moment]);
+  const both = (standing: CadenceStanding) =>
+    `${share(at("atTheTime", standing))} / ${share(at("hindsight", standing))}`;
+  return [
+    results.length,
+    share(at("atTheTime", "Preferred", "Named")),
+    share(at("hindsight", "Preferred", "Named")),
+    share(at("atTheTime", "Preferred")),
+    share(at("hindsight", "Preferred")),
+    share(
+      (each) =>
+        at("atTheTime", "Preferred", "Named")(each) &&
+        !at("hindsight", "Preferred", "Named")(each),
+    ),
+    both("OtherKind"),
+    both("SetAside"),
+    both("NeverNamed"),
+  ].join(" | ");
+}
+
+function differTable(kinds: readonly Kind[]): string {
+  const rows = kinds.flatMap(({ kind, figures }) => {
+    const places = figures.flatMap((each) => each.differences);
+    if (places.length === 0) return [];
+    const named = (isMet: (count: number, all: number) => boolean) =>
+      (["atTheTime", "hindsight"] as const)
+        .map((moment) =>
+          countShare(
+            places.filter((each) => isMet(each[moment], each.families.length))
+              .length,
+            places.length,
+          ),
+        )
+        .join(" / ");
+    return [
+      `| ${kind} | ${places.length} | ${named((count, all) => count === all)} | ${named((count, all) => count > 0 && count < all)} | ${named((count) => count === 0)} |`,
+    ];
+  });
+  return [
+    "| Kind | Places | Both named, at the time / in hindsight | One named, at the time / in hindsight | Neither named, at the time / in hindsight |",
+    "|---|---|---|---|---|",
+    ...rows,
+  ].join("\n");
+}
+
+function falseTable(kinds: readonly Kind[]): string {
+  const rows = kinds.flatMap(({ kind, figures }) => {
+    const minutes = figures.reduce((sum, each) => sum + each.minutes, 0);
+    const at = figures.flatMap((each) => each.falseAtTheTime);
+    const after = figures.flatMap((each) => each.falseInHindsight);
+    return [undefined, ...CADENCE_KINDS].flatMap((cadence) => {
+      const has =
+        (kindsOf: (place: FalsePlace) => readonly CadenceKind[]) =>
+        (place: FalsePlace) =>
+          cadence === undefined
+            ? kindsOf(place).length > 0
+            : kindsOf(place).includes(cadence);
+      const [then, now] = [
+        at.filter(has((each) => each.kinds)),
+        after.filter(has((each) => each.kinds)),
+      ];
+      if (cadence !== undefined && then.length + now.length === 0) return [];
+      const perMinute = (count: number) =>
+        minutes === 0 ? "–" : (count / minutes).toFixed(2);
+      const pair = (kindsOf: (place: FalsePlace) => readonly CadenceKind[]) =>
+        `${then.filter(has(kindsOf)).length} / ${now.filter(has(kindsOf)).length}`;
+      return [
+        `| ${kind} | ${cadence ?? "any"} | ${minutes.toFixed(1)} | ${then.length} | ${perMinute(then.length)} | ${now.length} | ${perMinute(now.length)} | ${pair((each) => each.mostLikely)} | ${pair((each) => each.onExpertChords)} |`,
+      ];
+    });
+  });
+  return [
+    "| Kind | Cadence | Minutes | Places at the time | Per minute at the time | Places in hindsight | Per minute in hindsight | Most likely, at the time / in hindsight | On the experts' chords, at the time / in hindsight |",
+    "|---|---|---|---|---|---|---|---|---|",
+    ...rows,
+  ].join("\n");
+}
+
+function derivationTable(kinds: readonly Kind[]): string {
+  const rows = kinds.flatMap(({ kind, figures }) => {
+    const all = figures.flatMap((each) => each.derivations);
+    const experts = [...new Set(all.map((each) => each.expert))];
+    return experts.map((expert) => {
+      const mine = all.filter((each) => each.expert === expert);
+      const sum = (
+        field: "labelled" | "derived" | "derivedLabelled" | "labelledDerived",
+      ) => mine.reduce((total, each) => total + each[field], 0);
+      return `| ${kind} | ${expert} | ${sum("labelled")} | ${sum("derived")} | ${countShare(sum("derivedLabelled"), sum("derived"))} | ${countShare(sum("labelledDerived"), sum("labelled"))} |`;
+    });
+  });
+  return [
+    "| Kind | Expert | Labelled | Derived | Derived at a labelled cadence | Labelled cadences derived |",
+    "|---|---|---|---|---|---|",
+    ...rows,
+  ].join("\n");
+}
+
+/** A piece's cadences as lines: each expert's cadence, then the places the experts differ, then the cadences no expert gives. */
+export function cadenceLines(figures: CadenceFigures): readonly string[] {
+  return [
+    "### At the experts' cadences",
+    lines(figures.references.map(referenceLine)),
+    "### Where the experts differ on a cadence",
+    lines(figures.differences.map(differLine)),
+    "### Cadences no expert gives, in hindsight",
+    lines(figures.falseInHindsight.map(falseLine)),
+    "### Cadences no expert gives, at the time",
+    lines(figures.falseAtTheTime.map(falseLine)),
+  ];
+}
+
+function referenceLine(result: CadenceResult): string {
+  return `- ${result.where}: ${result.kind} in ${result.key} (${result.expert}, ${SOURCES[result.source]}; ${AGREEMENTS[result.agreement]}): at the time ${STANDINGS[result.atTheTime]}; in hindsight ${STANDINGS[result.hindsight]}.`;
+}
+
+function differLine(place: DifferPlace): string {
+  return `- ${place.where}: ${place.families.join(" or ").toLowerCase()}; named at the time ${place.atTheTime} of ${place.families.length}, in hindsight ${place.hindsight}.`;
+}
+
+function falseLine(place: FalsePlace): string {
+  const extra = [
+    place.mostLikely.length > 0
+      ? `most likely ${place.mostLikely.join(", ")}`
+      : "",
+    place.onExpertChords.length > 0
+      ? `on the experts' chords ${place.onExpertChords.join(", ")}`
+      : "",
+  ].filter(Boolean);
+  return `- ${place.where}: ${place.kinds.join(", ")}${extra.length > 0 ? ` (${extra.join("; ")})` : ""}.`;
+}
+
+const lines = (all: readonly string[]) =>
+  all.length === 0 ? "None." : all.join("\n");
+
+const countShare = (part: number, whole: number) =>
+  `${part} (${whole === 0 ? 0 : Math.round((part / whole) * 100)}%)`;

@@ -6,6 +6,7 @@
 import { placeCountWords, placeLine } from "./agreed-report.ts";
 import { pieceTable, summaryTable } from "./agreement-report.ts";
 import { agreementTable, disagreementTable } from "./analyst-report.ts";
+import { cadenceLines } from "./cadence-report.ts";
 import { differenceTable } from "./difference-report.ts";
 import { ideaLine, isUnseen } from "./idea-report.ts";
 import { type Alignment, isClearlyAligned } from "./label-fit.ts";
@@ -41,6 +42,8 @@ export function pieceReport(
     ...(piece.between === undefined ? [] : betweenSections(name, piece)),
     "## Single ideas the engine sets aside or never opens",
     lines(unseen.map(ideaLine)),
+    "## Cadences",
+    ...cadenceLines(piece.cadences),
     ...piece.experts.flatMap((figures, index) =>
       expertSection(name, piece.events, figures, piece.details[index]),
     ),

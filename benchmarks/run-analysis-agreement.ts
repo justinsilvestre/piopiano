@@ -2,13 +2,15 @@
  * Measures how far the harmonic analysis agrees with experts' Roman-numeral analyses over whole pieces of a reference set,
  * beside how far the experts agree with each other on the same music.
  *
- * Usage: node benchmarks/run-analysis-agreement.ts <corpus folder> [--set core|full|held-out] [--measures N] [--tavern folder] [--beethoven folder] [--scores folder] [--threads N] [--only text]
+ * Usage: node benchmarks/run-analysis-agreement.ts <corpus folder> [--set core|full|held-out] [--measures N] [--tavern folder] [--beethoven folder] [--scores folder] [--dcml folder] [--threads N] [--only text]
  *
  * The pieces are declared in `reference-set.ts`; `core`, the default, is a quick subset. The corpus folder is the When in Rome `Corpus` folder,
  * read in place. Variation themes take their scores from the TAVERN scores converted to MusicXML, in `.cache/tavern-scores` unless given,
  * and Beethoven sonata movements from DCML's scores converted to MusicXML by `convert-beethoven-scores.ts`, in `.cache/beethoven-scores` unless given.
  * The other scores are read from `benchmarks/reference-scores` unless `--scores` gives another folder, such as the main checkout's from a worktree;
  * what is extracted from them is always kept in this checkout's own `benchmarks/reference-scores/.extracted`.
+ * DCML's cadence labels, which the When in Rome copies of its analyses leave out, are read from the harmonies tables of DCML's corpora,
+ * in `dcml` two folders above the corpus folder unless `--dcml` gives another; where a table is missing, DCML's cadences are derived from its numerals.
  * Each piece runs from its first measure to its end, or its theme's end, as written; `--measures N` stops after N measures, and `--only` keeps
  * the pieces whose name holds the text. Pieces are measured on several threads at once. A report per piece, `summary.md`, and `summary.json`
  * are written to `.cache/harmonic-analysis-agreement/`; they hold no timings, so that two runs on the same code give the same files.
@@ -32,6 +34,7 @@ import {
 } from "./agreement-summary.ts";
 import type { PieceRequest } from "./analysis-agreement-thread.ts";
 import { correctedAnalysis } from "./analysis-errata.ts";
+import { dcmlHarmoniesFileOf } from "./cadence-labels.ts";
 import { problemOf } from "./reference-problems.ts";
 import {
   pathsOf,
@@ -108,6 +111,7 @@ function optionsOf(args: readonly string[]) {
     beethoven:
       flagValue("--beethoven") ?? path.join(root, ".cache", "beethoven-scores"),
     scores: flagValue("--scores") ?? scoresFolder,
+    dcml: flagValue("--dcml"),
     threads:
       threads === undefined
         ? Math.max(1, Math.min(4, Math.floor(os.availableParallelism() / 4)))
@@ -188,7 +192,7 @@ async function measureAll(
       index,
       measureOne(
         pool.ask,
-        requestOf(piece, paths, extractions[index] ?? "", options.measures),
+        requestOf(piece, paths, extractions[index] ?? "", options),
         options.set !== "held-out",
       ),
     );
@@ -234,22 +238,41 @@ function requestOf(
   piece: ReferencePiece,
   paths: Planned["paths"],
   extraction: string,
-  measures: number | undefined,
+  options: Options,
 ): PieceRequest {
   return {
     name: piece.name,
     kind: piece.kind,
     extraction,
-    experts: piece.analyses.experts.map((each, index) => ({
-      name: each.name,
-      text: correctedAnalysis(
-        paths.analyses[index] ?? "",
-        fs.readFileSync(paths.analyses[index] ?? "", "utf8"),
-      ),
-    })),
+    experts: piece.analyses.experts.map((each, index) => {
+      const file = paths.analyses[index] ?? "";
+      return {
+        name: each.name,
+        text: correctedAnalysis(file, fs.readFileSync(file, "utf8")),
+        cadenceTable:
+          each.name === "DCML" ? cadenceTableOf(file, options) : undefined,
+        marksPhraseEnds: each.marksPhraseEnds ?? false,
+      };
+    }),
     ends: piece.ends,
-    measures,
+    measures: options.measures,
   };
+}
+
+/** DCML's harmonies table for the movement whose analysis is the file, named by the movement's `remote.json`, if both are there. */
+function cadenceTableOf(
+  analysis: string,
+  options: Options,
+): string | undefined {
+  const remote = path.join(path.dirname(analysis), "remote.json");
+  const folder =
+    options.dcml ?? path.join(options.corpus ?? "", "..", "..", "dcml");
+  if (!fs.existsSync(remote)) return undefined;
+  const file = dcmlHarmoniesFileOf(fs.readFileSync(remote, "utf8"));
+  const table = file === undefined ? undefined : path.join(folder, file);
+  return table !== undefined && fs.existsSync(table)
+    ? fs.readFileSync(table, "utf8")
+    : undefined;
 }
 
 /** The name a piece's extraction is kept under: its folder for this folder's own scores, as before, and its root and folder otherwise. */
