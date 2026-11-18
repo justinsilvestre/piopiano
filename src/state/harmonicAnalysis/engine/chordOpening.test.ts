@@ -72,6 +72,41 @@ describe("openedChords", () => {
     });
   });
 
+  describe("from a root and third a minor third apart, after a C-major chord", () => {
+    const afterCMajor: readonly TestEvent[] = [
+      {
+        at: 0,
+        notes: [
+          { name: "C3", length: 1 / 2, hand: "LeftHand" },
+          { name: "E5", length: 1 / 2 },
+          { name: "G5", length: 1 / 2 },
+        ],
+      },
+      {
+        at: 1 / 2,
+        notes: [
+          { name: "B2", length: 1 / 2, hand: "LeftHand" },
+          { name: "D5", length: 1 / 2 },
+        ],
+      },
+    ];
+    const snapshots = snapshotsOf(afterCMajor);
+
+    it("opens the diminished triad whose fifth the key holds", () => {
+      expect(hypothesisAt(snapshots, 1, "chord:1:B°")).toBeDefined();
+    });
+
+    it("opens no minor triad whose fifth the key leaves out, since the diminished triad accounts for the notes as well", () => {
+      expect(hypothesisAt(snapshots, 1, "chord:1:Bm")).toBeUndefined();
+    });
+  });
+
+  it("opens no augmented triad from a major triad's root and third, which the major triad accounts for as well", () => {
+    expect(
+      hypothesisAt(snapshotsOf(dyad("C3", "E5")), 0, "chord:0:C+"),
+    ).toBeUndefined();
+  });
+
   describe("from the notes of a beat heard one at a time, while the chord of the beat before is open", () => {
     it("opens the chord they spell from where the beat begins", () => {
       expect(

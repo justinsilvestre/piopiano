@@ -1,0 +1,130 @@
+import { describe, expect, it } from "vitest";
+import { chordForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
+import {
+  bassDoubtsOf,
+  doubtsOf,
+  standingDoubts,
+} from "#state/harmonicAnalysis/engine/openingDoubts.ts";
+import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
+import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
+import { stepsOf } from "#state/harmonicAnalysis/observations/passageForTest.ts";
+import { chord, key } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
+
+/** The notes of a passage that strikes the named notes together, the first in the left hand, from the lowest up. */
+function struck(...names: readonly string[]) {
+  return [...observedStruck(names).notes].sort(
+    (one, other) => one.midi - other.midi,
+  );
+}
+
+function observedStruck(names: readonly string[]) {
+  return observe(
+    stepsOf([
+      {
+        at: 0,
+        notes: names.map((name, index) => ({
+          name,
+          length: 1 / 4,
+          hand: index === 0 ? ("LeftHand" as const) : undefined,
+        })),
+      },
+    ]),
+  );
+}
+
+const inC = { keys: [key("C")], likeliestKey: key("C"), sounding: [] };
+
+describe("doubtsOf", () => {
+  it("doubts a triad heard without its root", () => {
+    expect(doubtsOf(chord("A", "Minor"), struck("C4", "E4"), inC)).toEqual([0]);
+  });
+
+  it("does not doubt a diminished triad heard from its root and third where the key holds its fifth", () => {
+    expect(
+      doubtsOf(chord("B", "Diminished"), struck("B3", "D4"), {
+        ...inC,
+        likeliestKey: key("A", "Minor"),
+      }),
+    ).toEqual([]);
+  });
+
+  it("doubts a minor triad heard from its root and third where the key leaves out its fifth", () => {
+    expect(doubtsOf(chord("B", "Minor"), struck("B3", "D4"), inC)).toEqual([2]);
+  });
+
+  it("doubts a triad heard without its third where no key being heard holds it", () => {
+    expect(doubtsOf(chord("E"), struck("E3", "B3"), inC)).toEqual([1]);
+  });
+
+  it("doubts a triad heard without its third where a note outside it sounds", () => {
+    const notes = struck("C3", "G3", "F4");
+    expect(
+      doubtsOf(chord("C"), notes.slice(0, 2), { ...inC, sounding: notes }),
+    ).toEqual([1]);
+  });
+
+  it("doubts a seventh chord heard only from the notes of a triad, by the member it leaves out", () => {
+    expect(
+      doubtsOf(chord("D", "MinorSeventh"), struck("F3", "A3", "C4"), inC),
+    ).toEqual([0]);
+  });
+});
+
+describe("bassDoubtsOf", () => {
+  const [g, c] = struck("G2", "C4");
+
+  it("doubts a triad heard without its third over its fifth newly placed in the beat once", () => {
+    expect(
+      bassDoubtsOf(
+        chord("C"),
+        [g, c].flatMap((each) => each ?? []),
+        g,
+        true,
+      ),
+    ).toEqual([1]);
+  });
+
+  it("doubts it twice over a fifth held or struck again from before the beat", () => {
+    expect(
+      bassDoubtsOf(
+        chord("C"),
+        [g, c].flatMap((each) => each ?? []),
+        g,
+        false,
+      ),
+    ).toEqual([1, 1]);
+  });
+
+  it("does not doubt it over its root", () => {
+    const notes = struck("C3", "G3");
+    expect(bassDoubtsOf(chord("C"), notes, notes[0], false)).toEqual([]);
+  });
+
+  it("does not doubt a triad whose third is the bass", () => {
+    const notes = struck("E3", "G3");
+    expect(bassDoubtsOf(chord("C"), notes.slice(1), notes[0], true)).toEqual(
+      [],
+    );
+  });
+});
+
+describe("standingDoubts", () => {
+  const observations = observedStruck(["C3", "E3", "G3"]);
+  const heard = heardUpTo(observations, 0);
+  const notes = struck("C3", "E3", "G3");
+  const doubted = (memberIds: readonly number[]) => ({
+    ...chordForTest("chord:0:C", [0, undefined]),
+    doubts: [1, 2],
+    memberIds,
+  });
+
+  it("keeps a doubt whose member has not been heard", () => {
+    expect(standingDoubts(heard, doubted([notes[0]?.id ?? -1]))).toEqual([
+      1, 2,
+    ]);
+  });
+
+  it("lifts a doubt once its member is heard", () => {
+    expect(standingDoubts(heard, doubted([notes[1]?.id ?? -1]))).toEqual([2]);
+  });
+});

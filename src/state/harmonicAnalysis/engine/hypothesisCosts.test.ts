@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { chordForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import type { PhraseHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
+  chordStage,
   phraselessCostAt,
   phraseStage,
 } from "#state/harmonicAnalysis/engine/hypothesisCosts.ts";
@@ -95,5 +97,19 @@ describe("phraseStage", () => {
     it("costs a path that goes on to no other phrase as much as the event after the goal costs outside any phrase", () => {
       expect(ended.gapCostAfter).toBeCloseTo(phraselessCostAt());
     });
+  });
+});
+
+describe("chordStage", () => {
+  const heard = heardAll(quarters);
+  const doubted = (doubts: readonly number[]) => ({
+    ...chordForTest("chord:0:C", [0, undefined]),
+    doubts,
+  });
+  const costAtStart = (doubts: readonly number[]) =>
+    chordStage(heard, doubted(doubts), new Set()).costAt(0);
+
+  it("charges a chord one change of chord on its downbeat for each doubt standing as it begins", () => {
+    expect(costAtStart([1, 2]) - costAtStart([])).toBe(2);
   });
 });

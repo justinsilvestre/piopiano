@@ -1,0 +1,156 @@
+/**
+ * The usual ways of hearing a chord from some of its members, which a chord's opening may go against.
+ * Each is a price the chord pays in the ranking, not a bar to opening it, since context decides which chord a few notes belong to
+ * and every root competes (Temperley, 2001, pp. 140, 148). Each is set right once the member it concerns is heard.
+ *
+ * - An incomplete triad almost never leaves out its root (Kostka, Payne & Almén, p. 121; Burstein & Straus, pp. 165–66).
+ * - Notes that are all members of one major or minor triad are named as that triad, as stacking them in thirds shows (Kostka, Payne & Almén, pp. 49–50),
+ *   so a seventh, ninth or augmented sixth chord heard only from them is the less usual reading.
+ * - The member an incomplete triad leaves out is usually its fifth (pp. 82, 121), so the key supplies it. A triad heard without its fifth
+ *   whose fifth is outside the scale of the key heard as likeliest is the less usual reading: two notes a minor third apart over the root
+ *   belong to a minor or a diminished triad, and only the fifth or the key tells which. Before any key is likeliest, the perfect fifth
+ *   of a major or minor triad is taken as heard if any key being heard holds it, and the fifth of a diminished or augmented triad is not.
+ * - Leaving out the third gives a hollow sonority that part writing avoids (Burstein & Straus, p. 167). A chord heard without its third
+ *   is the less usual reading where its third is outside the scale of every key being heard, and where a note outside it sounds as it begins.
+ * - A six-four chord does not stand in for a root-position triad (Kostka, Payne & Almén, p. 133), so a chord heard without its third over another member
+ *   than its root is the less usual reading, and more so over a bass that is not newly placed in the beat, held or struck again from before it,
+ *   since a six-four's bass is judged by its metric placement (p. 134), and a bass note repeated across the beat weakens the sense of a change (pp. 172–73).
+ */
+import type { ChordHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  type Heard,
+  noteOf,
+} from "#state/harmonicAnalysis/observations/heard.ts";
+import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
+import {
+  type Chord,
+  familyOf,
+  pitchClassesOf,
+} from "#state/harmonicAnalysis/patterns/chord.ts";
+import { isInScale, type Key } from "#state/harmonicAnalysis/patterns/key.ts";
+
+const ROOT = 0;
+const THIRD = 1;
+const FIFTH = 2;
+
+/** The keys being heard where a chord opens, the likeliest of them if one is known, and the notes sounding there. */
+export type OpeningSetting = Readonly<{
+  keys: readonly Key[];
+  likeliestKey: Key | undefined;
+  sounding: readonly ObservedNote[];
+}>;
+
+/** The doubts about a chord heard from the given notes, apart from those that depend on its bass. */
+export function doubtsOf(
+  chord: Chord,
+  notes: readonly ObservedNote[],
+  setting: OpeningSetting,
+): readonly number[] {
+  const { keys, sounding } = setting;
+  const heard = new Set(notes.map((note) => note.pitchClass));
+  const members = pitchClassesOf(chord);
+  const isTriad = familyOf(chord) === "Triad";
+  const isThirdless = lacksThird(chord, heard);
+  const missing = members.findIndex((each) => !heard.has(each));
+  return [
+    ...(isTriad && !heard.has(members[ROOT] as number) ? [ROOT] : []),
+    ...(!isTriad && missing !== -1 && isWithinMajorOrMinorTriad(heard)
+      ? [missing]
+      : []),
+    ...(isTriad &&
+    !heard.has(members[FIFTH] as number) &&
+    !isMemberInAScale(chord, FIFTH, keysVouchingForFifth(chord, setting))
+      ? [FIFTH]
+      : []),
+    ...(isThirdless && !isMemberInAScale(chord, THIRD, keys) ? [THIRD] : []),
+    ...(isThirdless &&
+    sounding.some((note) => !members.includes(note.pitchClass))
+      ? [THIRD]
+      : []),
+  ];
+}
+
+/**
+ * The doubts about a chord heard without its third over the given bass, or over the lowest of its notes where no bass is known,
+ * given whether that bass is newly placed in the beat. A bass that is the chord's third gives it its third.
+ */
+export function bassDoubtsOf(
+  chord: Chord,
+  notes: readonly ObservedNote[],
+  bass: ObservedNote | undefined,
+  isNewBass: boolean,
+): readonly number[] {
+  const heard = new Set(
+    [...notes, ...(bass ? [bass] : [])].map((note) => note.pitchClass),
+  );
+  if (!lacksThird(chord, heard)) return [];
+  const lowest =
+    bass ??
+    notes.reduce<ObservedNote | undefined>(
+      (low, note) => (low === undefined || note.midi < low.midi ? note : low),
+      undefined,
+    );
+  if (lowest === undefined || lowest.pitchClass === pitchClassesOf(chord)[0])
+    return [];
+  return isNewBass ? [THIRD] : [THIRD, THIRD];
+}
+
+/** The chord's doubts still standing: those whose member is not yet among the notes it has been heard from. */
+export function standingDoubts(
+  heard: Heard,
+  chord: ChordHypothesis,
+): readonly number[] {
+  if (chord.doubts.length === 0) return chord.doubts;
+  const heardPitchClasses = new Set(
+    chord.memberIds.map((id) => noteOf(heard, id)?.pitchClass),
+  );
+  const members = pitchClassesOf(chord.chord);
+  return chord.doubts.filter(
+    (member) => !heardPitchClasses.has(members[member]),
+  );
+}
+
+/** The keys whose scales may supply the triad's fifth where it is not heard. */
+function keysVouchingForFifth(
+  chord: Chord,
+  { keys, likeliestKey }: OpeningSetting,
+): readonly Key[] {
+  if (likeliestKey !== undefined) return [likeliestKey];
+  return chord.quality === "Major" || chord.quality === "Minor" ? keys : [];
+}
+
+/** Whether the chord is a triad or seventh chord whose third is not among the pitch classes. */
+function lacksThird(chord: Chord, heard: ReadonlySet<number>): boolean {
+  const family = familyOf(chord);
+  return (
+    (chord.quality === "Major" ||
+      chord.quality === "Minor" ||
+      family === "Seventh") &&
+    !heard.has(pitchClassesOf(chord)[THIRD] as number)
+  );
+}
+
+/** Whether the chord's member, counted from the root as 0, belongs to the scale of one of the keys. */
+function isMemberInAScale(
+  chord: Chord,
+  member: number,
+  keys: readonly Key[],
+): boolean {
+  const pitchClass = pitchClassesOf(chord)[member];
+  return (
+    pitchClass !== undefined && keys.some((key) => isInScale(key, pitchClass))
+  );
+}
+
+/** Whether the pitch classes are all notes of a single major or minor triad. */
+function isWithinMajorOrMinorTriad(pitchClasses: ReadonlySet<number>): boolean {
+  return Array.from({ length: 12 }, (_, root) => [
+    [root, root + 4, root + 7],
+    [root, root + 3, root + 7],
+  ])
+    .flat()
+    .some((triad) => {
+      const members = triad.map((each) => each % 12);
+      return [...pitchClasses].every((each) => members.includes(each));
+    });
+}

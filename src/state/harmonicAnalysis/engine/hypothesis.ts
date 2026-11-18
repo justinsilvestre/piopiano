@@ -68,6 +68,11 @@ export type ChordHypothesis = Base &
     memberIds: readonly number[];
     /** The notes outside the chord that wait for the next note in their line to show whether they decorate it. */
     pending: readonly Pending[];
+    /**
+     * For each usual way of hearing a chord that its opening went against, the member whose hearing would set that right, from 0 for the root.
+     * Each costs the chord in the ranking until that member is heard (see `openingDoubts.ts`).
+     */
+    doubts: readonly number[];
   }>;
 
 export type EmbellishmentHypothesis = Base &

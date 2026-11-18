@@ -57,6 +57,7 @@ export function chordForTest(
     bassMember: 0,
     memberIds: [],
     pending: [],
+    doubts: [],
   };
 }
 

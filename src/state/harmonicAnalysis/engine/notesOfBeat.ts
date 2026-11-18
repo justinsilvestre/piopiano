@@ -19,15 +19,21 @@ export type NotesOfBeat = Readonly<{
 /** The notes of the beat the latest event falls in, as a beat of the time signature counts it (a dotted beat in compound meter). */
 export function notesOfBeat(heard: Heard): NotesOfBeat {
   const time = beatStartOf(heard);
-  const start = heard.events.findIndex(
-    (event) => event.onset > time - TOLERANCE,
-  );
   return {
-    start: start === -1 ? heard.eventIndex : start,
+    start: firstEventOfBeat(heard),
     notes: heard.notes.filter(
       (note) => note.onset > time - TOLERANCE || note.end > time + TOLERANCE,
     ),
   };
+}
+
+/** The first event of the beat the latest event falls in. */
+export function firstEventOfBeat(heard: Heard): number {
+  const time = beatStartOf(heard);
+  const start = heard.events.findIndex(
+    (event) => event.onset > time - TOLERANCE,
+  );
+  return start === -1 ? heard.eventIndex : start;
 }
 
 /** When the beat of the latest event begins, in whole notes from the start of the passage. Without a usable beat, the latest event's onset. */
