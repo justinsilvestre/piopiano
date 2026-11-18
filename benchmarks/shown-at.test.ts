@@ -81,7 +81,7 @@ describe("likelihoodAt", () => {
   });
 
   it("gives a key the likelihood of its shortfall at the place", () => {
-    expect(likelihoodAt(reading, keyForTest("home", [0, 8]), 5)).toBe(0.1);
+    expect(likelihoodAt(reading, keyForTest("home", [0, 8]), 5)).toBe(0.18);
   });
 
   it("gives a chord its single likelihood", () => {

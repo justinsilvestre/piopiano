@@ -1,7 +1,7 @@
 /**
  * Kostka's ways of modulating that rest on more than the chords at the change of key. A sequential modulation is heard
  * where a sequence runs through the point of modulation; a monophonic one where a single line, with nothing sounding beside it,
- * carries the music from the start of the modulation to the cadence that confirms it. Each lasts as long as the modulation.
+ * carries the music through the change of key. Each lasts as long as the modulation.
  * The pivot chord a modulation turns on is heard over that chord's span.
  */
 
@@ -36,8 +36,7 @@ import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
 export const techniqueConditions = {
   pivot: "The chord before the point of modulation is diatonic in both keys.",
   sequential: "A sequence runs through the point of modulation.",
-  monophonic:
-    "A single line sounds alone from the start of the modulation to its cadence.",
+  monophonic: "A single line sounds alone through the change of key.",
 } as const;
 
 export function derivedModulationTechniques(

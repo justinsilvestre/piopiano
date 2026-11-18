@@ -86,9 +86,15 @@ describe("expectedRow on Clementi's Sonatina", () => {
       expect(fromC()[0]?.expectation.outcome).toBe("Met");
     });
 
-    it("keeps the fourth degree's weaker pull to B among its reasons", () => {
+    it("keeps the fourth degree's weaker pull to B among its reasons, where G major is heard", () => {
+      const inGMajor = expectedRow(
+        analysis,
+        analysis.events.length - 1,
+        "key:0:G",
+        allRowsOf(analysis, "key:0:G").expected,
+      ).bars.filter((bar) => bar.expectation.from === 48);
       expect(
-        fromC()[0]?.expectation.reasons.map((each) => each.label),
+        inGMajor[0]?.expectation.reasons.map((each) => each.label),
       ).toContain("C to B");
     });
   });

@@ -6,7 +6,7 @@ const last = engineClementiSonatina().snapshots?.at(-1);
 
 describe("restOf", () => {
   it("puts a key's rest on its tonic chord", () => {
-    expect(restOf(last?.hypotheses.get("key:35:G"))).toContain(
+    expect(restOf(last?.hypotheses.get("key:0:G"))).toContain(
       "at rest on the tonic chord, a G-major triad",
     );
   });

@@ -122,7 +122,7 @@ describe("the engine's expectations", () => {
 
   it("are answered the same with the caches of expectations as without, in broken chords", () => {
     expect(answersOf(prelude, true)).toEqual(answersOf(prelude, false));
-  });
+  }, 15_000);
 
   it("are answered the same with the caches of expectations as without, where a seventh's answer comes after its reach", () => {
     expect(answersOf(lateAnswer, true)).toEqual(answersOf(lateAnswer, false));

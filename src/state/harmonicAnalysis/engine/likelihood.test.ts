@@ -37,14 +37,14 @@ const needingAll = (
   reasons: [],
 });
 
-/** Keys ranked with one on the best path, one 3 behind it, and one 9 behind it, where a key may fall 6 behind. */
+/** Keys ranked with one on the best path, one 4 behind it, and one 12 behind it, where a key may fall 8 behind. */
 const keys: Ranking = {
   best: [{ id: "key-best", from: 0, to: 1 }],
   alternatives: [
-    { id: "key-behind", shortfall: 3, detour: noDetour },
-    { id: "key-far-behind", shortfall: 9, detour: noDetour },
+    { id: "key-behind", shortfall: 4, detour: noDetour },
+    { id: "key-far-behind", shortfall: 12, detour: noDetour },
   ],
-  margin: 6,
+  margin: 8,
 };
 
 const basses: Ranking = {
@@ -73,11 +73,11 @@ describe("likelihoodsAmong", () => {
     expect(likelihoodOf("key-best")).toBe(1);
   });
 
-  it("finds a key three behind half as likely", () => {
+  it("finds a key four behind half as likely", () => {
     expect(likelihoodOf("key-behind")).toBe(0.5);
   });
 
-  it("finds a key nine behind, past its margin, an eighth as likely", () => {
+  it("finds a key twelve behind, past its margin, an eighth as likely", () => {
     expect(likelihoodOf("key-far-behind")).toBe(0.13);
   });
 
@@ -148,7 +148,7 @@ describe("likelihoodsAmong", () => {
 
 describe("likelihoodBehind", () => {
   it("gives a likelihood in hundredths", () => {
-    expect(likelihoodBehind(1, "Key")).toBe(0.79);
+    expect(likelihoodBehind(1, "Key")).toBe(0.84);
   });
 
   it("halves a chord's likelihood with each step it falls behind", () => {
@@ -157,9 +157,9 @@ describe("likelihoodBehind", () => {
     ).toEqual([1, 0.5, 0.25, 0.13]);
   });
 
-  it("halves a key's likelihood with each three it falls behind", () => {
+  it("halves a key's likelihood with each four it falls behind", () => {
     expect(
-      [0, 3, 6].map((shortfall) => likelihoodBehind(shortfall, "Key")),
+      [0, 4, 8].map((shortfall) => likelihoodBehind(shortfall, "Key")),
     ).toEqual([1, 0.5, 0.25]);
   });
 
@@ -171,11 +171,9 @@ describe("likelihoodBehind", () => {
     ).toEqual([0.71, 0.68, 0.41, 0.38]);
   });
 
-  it("keeps a key nearly as likely up to 1.5 behind, and less likely up to 3.9 behind, as the screen's words had it", () => {
+  it("keeps a key nearly as likely up to 2 behind, and less likely up to 5.2 behind, as the screen's words have it", () => {
     expect(
-      [1.5, 1.8, 3.9, 4.1].map((shortfall) =>
-        likelihoodBehind(shortfall, "Key"),
-      ),
+      [2, 2.4, 5.2, 5.5].map((shortfall) => likelihoodBehind(shortfall, "Key")),
     ).toEqual([0.71, 0.66, 0.41, 0.39]);
   });
 });

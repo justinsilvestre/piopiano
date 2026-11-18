@@ -34,8 +34,8 @@ const last = snapshots.at(-1) ?? snapshots[0];
 if (last === undefined) throw new Error("The passage has no events.");
 const { expectations, hypotheses, rankings } = last;
 const likeliest = likeliestWayOfHearing(rankings);
-const rivalKey = rankings.Key?.alternatives[0]?.id ?? "";
-const inCMajorThroughout = wayOfHearingThrough(rankings, rivalKey) ?? likeliest;
+/** The way of hearing that takes G major, which is offered beside C major. */
+const inGMajor = wayOfHearingThrough(rankings, "key:0:G") ?? likeliest;
 
 const heardIn = (way: typeof likeliest) =>
   expectationsHeard(expectations, hypotheses, way);
@@ -51,11 +51,11 @@ const M8 = eventAt(8, 1);
 
 describe("expectationsHeard", () => {
   it("holds what a Roman numeral of the way of hearing leads a listener to expect", () => {
-    expect(find(heardIn(likeliest), DOMINANT)?.answer?.outcome).toBe("Met");
+    expect(find(heardIn(inGMajor), DOMINANT)?.answer?.outcome).toBe("Met");
   });
 
   it("leaves out what a Roman numeral in another key than the one taken expects", () => {
-    expect(find(heardIn(inCMajorThroughout), DOMINANT)).toBeUndefined();
+    expect(find(heardIn(likeliest), DOMINANT)).toBeUndefined();
   });
 
   it("leaves out the expectations of readings that were ruled out", () => {
@@ -138,7 +138,7 @@ describe("expectationsHeard of a reading closed by going against its own definit
 });
 
 describe("isLeftOpenAt", () => {
-  const dominant = find(heardIn(likeliest), DOMINANT);
+  const dominant = find(heardIn(inGMajor), DOMINANT);
 
   it("holds from the event that raises the expectation", () => {
     expect(dominant && isLeftOpenAt(dominant, M7_DOMINANT)).toBe(true);
@@ -151,7 +151,7 @@ describe("isLeftOpenAt", () => {
 
 describe("isAnsweredAt", () => {
   it("holds at the event that answers the expectation", () => {
-    const dominant = find(heardIn(likeliest), DOMINANT);
+    const dominant = find(heardIn(inGMajor), DOMINANT);
     expect(dominant && isAnsweredAt(dominant, M8)).toBe(true);
   });
 });

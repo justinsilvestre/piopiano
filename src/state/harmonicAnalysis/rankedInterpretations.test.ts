@@ -29,21 +29,21 @@ describe("rankedInterpretationsAt on the opening of Clementi's Sonatina", () => 
   });
 
   it("takes a numeral whose chord and key are on the best paths where it lies", () => {
-    expect(mostLikely(52).has("numeral:chord:41-43:G:G")).toBe(true);
+    expect(mostLikely(52).has("numeral:chord:41-43:G:C")).toBe(true);
   });
 
   it("takes a numeral into the alternative of the key it rests on at that note, though it comes to rest on a later one", () => {
     expect(alternative(4, "key:0:F").has("numeral:chord:0:C:F")).toBe(true);
   });
 
-  it("leaves out a numeral in a key the best path has already left", () => {
-    expect(mostLikely(52).has("numeral:chord:41-43:G:C")).toBe(false);
+  it("leaves out a numeral in a key off the best path of keys", () => {
+    expect(mostLikely(52).has("numeral:chord:41-43:G:G")).toBe(false);
   });
 
-  it("takes the perfect authentic cadence in G major, whose dominant leads into its tonic", () => {
-    expect(mostLikely(52).has("cadence:numeral:chord:45:G:G:Authentic")).toBe(
-      true,
-    );
+  it("takes the perfect authentic cadence in G major, whose dominant leads into its tonic, into the alternative of G major", () => {
+    expect(
+      alternative(52, "key:0:G").has("cadence:numeral:chord:45:G:G:Authentic"),
+    ).toBe(true);
   });
 
   it("takes a passing tone that rests on a chord of the best path", () => {

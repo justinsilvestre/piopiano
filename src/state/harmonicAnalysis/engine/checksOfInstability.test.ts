@@ -8,14 +8,18 @@ import {
   withinKey,
 } from "#state/harmonicAnalysis/engine/checksOfInstability.ts";
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
-import { likeliestWayOfHearing } from "#state/harmonicAnalysis/engine/wayOfHearing.ts";
+import { wayOfHearingThrough } from "#state/harmonicAnalysis/engine/wayOfHearing.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 
-/** The opening of Clementi's Sonatina as heard at its last note: a half cadence in measure 4 and a perfect authentic cadence in G major in measure 8. */
+/**
+ * The opening of Clementi's Sonatina as heard at its last note, in the way of hearing that takes G major, which is offered beside C major:
+ * a half cadence in C major in measure 4 and a perfect authentic cadence in G major in measure 8.
+ */
 const observations = observe(steps);
 const last = analyse(observations).at(-1);
 if (last === undefined) throw new Error("The passage has no events.");
-const way = likeliestWayOfHearing(last.rankings);
+const way = wayOfHearingThrough(last.rankings, "key:0:G");
+if (way === undefined) throw new Error("G major is not offered.");
 const falls = cadenceFallsOf(last, way);
 const [half, authentic] = falls;
 

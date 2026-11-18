@@ -7,7 +7,10 @@ import {
   type Instability,
   instabilityAt,
 } from "#state/harmonicAnalysis/engine/instability.ts";
-import { likeliestWayOfHearing } from "#state/harmonicAnalysis/engine/wayOfHearing.ts";
+import {
+  likeliestWayOfHearing,
+  wayOfHearingThrough,
+} from "#state/harmonicAnalysis/engine/wayOfHearing.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 import type { TestEvent } from "#state/harmonicAnalysis/observations/passageForTest.ts";
 
@@ -137,32 +140,33 @@ describe("instabilityAt on the opening of Clementi's Sonatina", () => {
       measures.includes(event.measureNumber) ? [index] : [],
     );
 
-  describe("as the whole passage leaves it", () => {
+  describe("as the whole passage leaves it, in the way of hearing that takes the G major offered beside C major", () => {
+    const last = snapshots.at(-1);
+    const way = last && wayOfHearingThrough(last.rankings, "key:0:G");
+    const inGMajor = (event: number) =>
+      last && way && instabilityAt(last.heard, last.hypotheses, way, event);
+
     it("puts the goal of the cadence in measure 8 7 away from the home key", () => {
-      expect(instabilityOn(snapshots, eventAt(8, 1))?.key?.sum).toBe(7);
+      expect(inGMajor(eventAt(8, 1))?.key?.sum).toBe(7);
     });
 
     it("puts the goal of the cadence in measure 8 at rest in its key", () => {
-      expect(instabilityOn(snapshots, eventAt(8, 1))?.chord?.sum).toBe(0);
+      expect(inGMajor(eventAt(8, 1))?.chord?.sum).toBe(0);
     });
 
     it("puts the dominant of measure 7 5 away from its tonic", () => {
-      expect(instabilityOn(snapshots, eventAt(7, 4))?.chord?.sum).toBe(5);
+      expect(inGMajor(eventAt(7, 4))?.chord?.sum).toBe(5);
     });
 
     it("measures the cadential six-four of measure 7 as the dominant it embellishes", () => {
       expect(
-        instabilityOn(snapshots, eventAt(7, 3))?.chord?.items.map(
-          (each) => each.kind,
-        ),
+        inGMajor(eventAt(7, 3))?.chord?.items.map((each) => each.kind),
       ).toEqual(["EmbellishedAwayFromTonic"]);
     });
 
     it("stands the cadential six-four of measure 7 level with or above the dominant after it", () => {
-      expect(
-        instabilityOn(snapshots, eventAt(7, 3))?.total,
-      ).toBeGreaterThanOrEqual(
-        instabilityOn(snapshots, eventAt(7, 4))?.total ?? Infinity,
+      expect(inGMajor(eventAt(7, 3))?.total).toBeGreaterThanOrEqual(
+        inGMajor(eventAt(7, 4))?.total ?? Infinity,
       );
     });
   });

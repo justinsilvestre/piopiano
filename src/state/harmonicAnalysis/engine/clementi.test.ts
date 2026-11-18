@@ -22,6 +22,7 @@ import {
   type Hypothesis,
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { newKeyLayer } from "#state/harmonicAnalysis/engine/keyLayer.ts";
 import { rivalIndexOf } from "#state/harmonicAnalysis/engine/rivalIndex.ts";
 import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
@@ -154,28 +155,13 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
           ),
       ).toEqual(["G2", "G3", "F3", "E3", "D3"]);
     });
-
-    it("considers G major only once the B of measure 4 gives the G-major chord its third", () => {
-      expect([
-        at(4, 1.5, `key:${M4}:G`),
-        changedAt(4, 2, `key:${M4}:G`),
-      ]).toEqual([undefined, ["Opened"]]);
-    });
   });
 
   describe("at the F♯ in measure 6", () => {
-    it("finds that C major fits worse, while it stays the likeliest key", () => {
-      expect(changedAt(6, 4, "key:0:C")).toEqual(["FitLowered"]);
-    });
-
     it("hears the F♯ as part of a chord that leads to V in C major", () => {
       expect(at(6, 4, `numeral:chord:${F_SHARP}:F♯ø7:C`)?.label).toBe(
         "C: viiø⁷/V",
       );
-    });
-
-    it("considers G major beginning there", () => {
-      expect(at(6, 4, `key:${F_SHARP}:G`)?.status).toBe("Open");
     });
   });
 
@@ -245,92 +231,22 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
         `chord:${M8}:G`,
       ]);
     });
-
-    it("keeps G major from the F♯ to the end", () => {
-      expect(at(8, 1, `key:${F_SHARP}:G`)?.status).toBe("Open");
-    });
   });
 
-  describe("weighing a change of key again once a cadence confirms it", () => {
-    it("finds G major from measure 4 unlikely within the measure, since the half cadence there is in C major", () => {
-      expect(changedAt(4, 2.5, `key:${M4}:G`)).toEqual(["Outranked"]);
+  describe("weighing G major against C major", () => {
+    it("keeps C major the likeliest key at the cadence, since two measures of G major do not pay for a change of key", () => {
+      const best = snapshots[M8]?.rankings.Key?.best.at(-1)?.id ?? "";
+      expect(snapshots[M8]?.hypotheses.get(best)?.label).toBe("C major");
     });
 
-    it("keeps G major from the F♯ as a rival of C major through measure 7", () => {
-      const likelihoods = [1, 1.5, 2, 2.5, 3, 3.5, 4].map(
-        (beat) =>
-          snapshots[eventAt(7, beat)]?.likelihoods.get(`key:${F_SHARP}:G`) ?? 0,
-      );
-      expect(likelihoods.every((each) => each > 0 && each < 1)).toBe(true);
-    });
-
-    it("finds G major likelier at the six-four over D and again at the dominant that follows it", () => {
-      expect([
-        changedAt(7, 3.5, `key:${F_SHARP}:G`),
-        changedAt(7, 4, `key:${F_SHARP}:G`),
-      ]).toEqual([["Strengthened"], ["Strengthened"]]);
-    });
-
-    it("hears G major as the likeliest key once the F♯ returns in the D-major chord, before the cadence", () => {
+    it("offers G major beside C major at the cadence", () => {
       expect(
-        snapshots[eventAt(7, 4.5)]?.rankings.Key?.best.map((each) => each.id),
-      ).toEqual(["key:0:C", `key:${F_SHARP}:G`]);
-    });
-
-    it("keeps C major heard on from the F♯ as a rival once the cadence confirms G major", () => {
-      const rival = snapshots.at(-1)?.likelihoods.get(`key:${F_SHARP}:C`) ?? 0;
-      expect(rival > 0 && rival < 0.5).toBe(true);
-    });
-
-    it("takes the change of key and its pivot chord into the span of the cadence that confirms it", () => {
-      const change = at(8, 4.5, "modulation:key:0:C:G");
-      expect([change?.start, change?.end]).toEqual([
-        eventAt(5, 1),
-        eventAt(8, 2),
-      ]);
-    });
-
-    it("confirms G major from the F♯ by the cadence in measure 8", () => {
-      const key = at(8, 1, `key:${F_SHARP}:G`);
-      expect(key?.kind === "Key" ? key.confirmedBy : undefined).toMatch(
-        /^phrase:/,
-      );
-    });
-
-    it("hears G major from the F♯ as the most likely key at the cadence", () => {
-      expect(snapshots[M8]?.rankings.Key?.best.map((each) => each.id)).toEqual([
-        "key:0:C",
-        `key:${F_SHARP}:G`,
-      ]);
-    });
-
-    it("finds the numeral of a chord in G major likelier with its key", () => {
-      const change = snapshots[eventAt(7, 4.5)]?.changes.find(
-        (each) =>
-          each.hypothesisId === "numeral:chord:41-43:G:G" &&
-          each.kind === "Strengthened",
-      );
-      expect(change?.reasons[0]?.via).toBe(`key:${F_SHARP}:G`);
-    });
-
-    it("leaves G major from measure 4 unlikely at the cadence, since the antecedent it begins in is settled", () => {
-      expect(at(8, 1, `key:${M4}:G`)?.status).toBe("Unlikely");
+        snapshots[M8]?.rankings.Key?.alternatives.map((each) => each.id),
+      ).toContain("key:0:G");
     });
   });
 
   describe("weighing keys by place", () => {
-    const ranking = snapshots[eventAt(7, 4.5)]?.rankings.Key;
-    const runsOf = (id: string) => ranking?.shortfallsByPlace?.get(id);
-
-    it("finds C major behind by nothing where the best path takes it, and behind after G major takes over at the F♯", () => {
-      expect(
-        runsOf("key:0:C")?.map((each) => [each.from, each.shortfall]),
-      ).toEqual([
-        [0, 0],
-        [F_SHARP, 2.25],
-      ]);
-    });
-
     it("gives each key its single shortfall as the least of its shortfalls by place, at every event", () => {
       const differing = snapshots.flatMap((snapshot, eventIndex) => {
         const key = snapshot.rankings.Key;
@@ -351,39 +267,14 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
   });
 
   describe("finding hypotheses unlikely that rivals account for much better", () => {
-    it("finds A minor less likely where it falls from nearly as likely to less likely before that, and records no change while it stays less likely", () => {
-      expect(
-        [1, 2, 3].map((event) => changesAt(snapshots, event, "key:0:Am")),
-      ).toEqual([["Weakened"], [], []]);
-    });
-
-    it("finds A minor unlikely once the G of measure 1 is heard again, natural", () => {
-      expect(changedAt(1, 4, "key:0:Am")).toEqual(["Outranked"]);
-    });
-
-    it("opens F major, with the C-major chord as its dominant, only once that chord is heard in full", () => {
-      expect([at(1, 2.5, "key:0:F"), changedAt(1, 3, "key:0:F")]).toEqual([
-        undefined,
-        ["Opened"],
-      ]);
-    });
-
-    it("finds F major far less likely than C major from the first, since the passage begins on the C-major chord", () => {
-      expect(snapshots[eventAt(1, 3)]?.likelihoods.get("key:0:F")).toBeLessThan(
-        0.4,
-      );
-    });
-
-    it("finds F major unlikely once measure 2 begins on the C-major chord again", () => {
-      expect(changedAt(2, 1, "key:0:F")).toEqual(["Outranked"]);
-    });
-
     it("finds one C-major chord through measure 6 unlikely partway through the G-major chord of measure 4", () => {
       expect(changedAt(4, 2.5, "chord:0:C")).toEqual(["Outranked"]);
     });
 
-    it("hears a single key through measures 1 to 3", () => {
-      expect(liveCovering(eventAt(3, 4.5), "Key")).toEqual(["key:0:C"]);
+    it("hears C major on the best path through measures 1 to 3", () => {
+      expect(
+        snapshots[eventAt(3, 4.5)]?.rankings.Key?.best.map((each) => each.id),
+      ).toEqual(["key:0:C"]);
     });
 
     it("hears measure 4 as a single G-major chord on the best path", () => {
@@ -432,12 +323,13 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
       ).toEqual([]);
     });
 
-    it("keeps only the half cadence of measure 4 and the cadences of measure 8 at the end", () => {
+    it("keeps only the cadences of measure 4, in C major and in the G major offered beside it, and the cadence of measure 8 at the end", () => {
       expect(
         [...(snapshots.at(-1)?.hypotheses.values() ?? [])]
           .filter((each) => each.kind === "Cadence" && isLive(each))
           .map((each) => each.label),
       ).toEqual([
+        "Plagal cadence in G major",
         "Half cadence in C major",
         "Perfect authentic cadence in G major",
       ]);
@@ -462,11 +354,16 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
       );
     });
 
-    it("hears the passage as a parallel period of two four-measure phrases", () => {
+    it("hears the passage as a pair of two four-measure phrases", () => {
+      expect(at(8, 1, "phrase-pair:phrase:0:18>phrase:26:45")?.status).toBe(
+        "Open",
+      );
+    });
+
+    it("hears no period, since no change of key joins the half cadence in C major to the authentic cadence in G major", () => {
       expect(
-        at(8, 1, "parallel-period:phrase-pair:phrase:0:18>phrase:26:45")
-          ?.status,
-      ).toBe("Open");
+        at(8, 1, "period:phrase-pair:phrase:0:18>phrase:26:45"),
+      ).toBeUndefined();
     });
   });
 
@@ -533,6 +430,7 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
             (before?.rankings.Phrase?.best ?? []).map((each) => each.id),
           ),
           rankingStarts: {},
+          keyLayer: newKeyLayer(),
           keyRanking: undefined,
           reaches: noReaches(),
         },

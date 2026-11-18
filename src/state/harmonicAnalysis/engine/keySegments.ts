@@ -23,7 +23,7 @@ type Measure = Readonly<{ start: number; length: number }>;
 
 type Kept = Readonly<{
   segmentation: KeySegmentation;
-  /** When each event ends: when the next one begins, or for the last event when its latest note ends. */
+  /** When each event ends, as heard at that event. */
   eventEnds: readonly number[];
   /** For each segment, the notes that sound in it, by id. */
   notesBySegment: readonly (readonly number[])[];
@@ -218,10 +218,21 @@ function segmentsOfEvents(
   });
 }
 
+/**
+ * When each event ends as heard at that event: when the shortest of the notes begun at it ends.
+ * Only the event's own notes are read, so that a passage cut short after the event gives the same end.
+ */
 function eventEndsOf(observations: Observations): readonly number[] {
-  const latestEnd = Math.max(0, ...observations.notes.map((note) => note.end));
-  const { events } = observations;
-  return events.map((_, index) => events[index + 1]?.onset ?? latestEnd);
+  const ends = observations.events.map((event) => event.onset);
+  const isSet = observations.events.map(() => false);
+  for (const note of observations.notes) {
+    const known = ends[note.eventIndex] ?? note.end;
+    ends[note.eventIndex] = isSet[note.eventIndex]
+      ? Math.min(known, note.end)
+      : note.end;
+    isSet[note.eventIndex] = true;
+  }
+  return ends;
 }
 
 /** Lists each note, with a length, under every segment it sounds in. */

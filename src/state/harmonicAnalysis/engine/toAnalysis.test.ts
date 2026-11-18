@@ -52,7 +52,7 @@ describe("toAnalysis", () => {
   it("says how far behind the best path a hypothesis of a ranked layer may fall", () => {
     expect(
       analysisOf("C5", "E5", "D5", "C5").events[3]?.rankings?.Key?.margin,
-    ).toBe(6);
+    ).toBe(8);
   });
 
   it("says that a condition still waiting to be met is not met yet", () => {

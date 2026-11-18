@@ -38,6 +38,12 @@ export type KeySearch = Readonly<{
   /** The preferred key and the 24 shortfalls of each segment from the window's first on. */
   windowPreferred: Int8Array;
   windowShortfalls: Float32Array;
+  /** The first segment weighed at this step, from which the best labelling through a key at a segment can be traced (see `keysThrough`). */
+  tracedFrom: number;
+  /** For each segment weighed and each key, the key at the segment before on the best labelling with that key there. */
+  cameFrom: Int8Array;
+  /** For each segment weighed and each key, the key at the segment after on the best labelling with that key there. */
+  goesTo: Int8Array;
 }>;
 
 export function newKeySearch(): KeySearchState {
@@ -73,6 +79,26 @@ export function shortfallAt(
 }
 
 /**
+ * The keys of the segments from `tracedFrom` to the latest on the best labelling that has the key at the segment,
+ * which must lie from `tracedFrom` on.
+ */
+export function keysThrough(
+  search: KeySearch,
+  segment: number,
+  key: number,
+): Int8Array {
+  const { tracedFrom, cameFrom, goesTo } = search;
+  const keys = new Int8Array(search.segmentCount - tracedFrom);
+  const at = segment - tracedFrom;
+  keys[at] = key;
+  for (let each = at; each > 0; each--)
+    keys[each - 1] = cameFrom[each * KEY_COUNT + (keys[each] ?? 0)] ?? 0;
+  for (let each = at; each < keys.length - 1; each++)
+    keys[each + 1] = goesTo[each * KEY_COUNT + (keys[each] ?? 0)] ?? 0;
+  return keys;
+}
+
+/**
  * Weighs the segments heard so far, from the window's first segment to the latest. The forward scores cover the whole passage,
  * so the shortfalls within the window are those of a search over every segment. Segments the window has passed since the last step are frozen.
  */
@@ -91,12 +117,8 @@ export function searchKeys(
   for (let segment = state.completeCount; segment < last; segment++)
     keepForward(state, segment, scores[segment - from], penalty);
   const latest = forwardOf(state, last, scores.at(-1), penalty);
-  const weighed = weighedFrom(
-    state,
-    from,
-    backwardRows(scores, penalty),
-    latest,
-  );
+  const backward = backwardRows(scores, penalty);
+  const weighed = weighedFrom(state, from, backward.rows, latest);
   const frozenCount = Math.max(from, Math.min(windowStart, last));
   freeze(state, weighed, from, frozenCount);
   return {
@@ -106,12 +128,24 @@ export function searchKeys(
     windowShortfalls: weighed.shortfalls.slice(
       (frozenCount - from) * KEY_COUNT,
     ),
+    tracedFrom: from,
+    cameFrom: weighed.cameFrom,
+    goesTo: backward.goesTo,
   };
 }
 
 type Forward = Readonly<{ row: Float64Array; from: Int8Array }>;
 
-type Weighed = Readonly<{ preferred: Int8Array; shortfalls: Float32Array }>;
+type Weighed = Readonly<{
+  preferred: Int8Array;
+  shortfalls: Float32Array;
+  cameFrom: Int8Array;
+}>;
+
+type Backward = Readonly<{
+  rows: readonly Float64Array[];
+  goesTo: Int8Array;
+}>;
 
 function emptySearch(state: KeySearchState): KeySearch {
   return {
@@ -119,6 +153,9 @@ function emptySearch(state: KeySearchState): KeySearch {
     segmentCount: 0,
     windowPreferred: new Int8Array(0),
     windowShortfalls: new Float32Array(0),
+    tracedFrom: 0,
+    cameFrom: new Int8Array(0),
+    goesTo: new Int8Array(0),
   };
 }
 
@@ -175,6 +212,7 @@ function weighedFrom(
       : { row: state.forwardRows[from + at], from: state.fromRows[from + at] };
   const preferred = new Int8Array(count);
   const shortfalls = new Float32Array(count * KEY_COUNT);
+  const cameFrom = new Int8Array(count * KEY_COUNT);
   let key = argmax(latest.row);
   const best = latest.row[key] ?? 0;
   for (let at = count - 1; at >= 0; at--) {
@@ -182,34 +220,46 @@ function weighedFrom(
     key = forwardAt(at).from?.[key] ?? key;
   }
   for (let at = 0; at < count; at++) {
-    const forward = forwardAt(at).row;
+    const forward = forwardAt(at);
     const after = backward[at];
-    for (let each = 0; each < KEY_COUNT; each++)
+    for (let each = 0; each < KEY_COUNT; each++) {
       shortfalls[at * KEY_COUNT + each] =
-        best - ((forward?.[each] ?? 0) + (after?.[each] ?? 0));
+        best - ((forward.row?.[each] ?? 0) + (after?.[each] ?? 0));
+      cameFrom[at * KEY_COUNT + each] = forward.from?.[each] ?? each;
+    }
   }
-  return { preferred, shortfalls };
+  return { preferred, shortfalls, cameFrom };
 }
 
+/** The best score of the rest of the passage after each segment in each key, and the key the next segment takes on that labelling. */
 function backwardRows(
   scores: readonly Float64Array[],
   penalty: number,
-): readonly Float64Array[] {
+): Backward {
   const rows = scores.map(() => new Float64Array(KEY_COUNT));
+  const goesTo = new Int8Array(scores.length * KEY_COUNT);
+  for (let key = 0; key < KEY_COUNT; key++)
+    goesTo[(scores.length - 1) * KEY_COUNT + key] = key;
   for (let at = scores.length - 2; at >= 0; at--) {
     const after = rows[at + 1] as Float64Array;
     const next = scores[at + 1] as Float64Array;
     const here = rows[at] as Float64Array;
-    let bestNext = -Infinity;
-    for (let key = 0; key < KEY_COUNT; key++)
-      bestNext = Math.max(bestNext, (next[key] ?? 0) + (after[key] ?? 0));
-    for (let key = 0; key < KEY_COUNT; key++)
-      here[key] = Math.max(
-        (next[key] ?? 0) + (after[key] ?? 0),
-        bestNext - penalty,
-      );
+    let bestNext = 0;
+    for (let key = 1; key < KEY_COUNT; key++)
+      if (
+        (next[key] ?? 0) + (after[key] ?? 0) >
+        (next[bestNext] ?? 0) + (after[bestNext] ?? 0)
+      )
+        bestNext = key;
+    const switched = (next[bestNext] ?? 0) + (after[bestNext] ?? 0) - penalty;
+    for (let key = 0; key < KEY_COUNT; key++) {
+      const stay = (next[key] ?? 0) + (after[key] ?? 0);
+      const isStay = stay >= switched;
+      here[key] = isStay ? stay : switched;
+      goesTo[at * KEY_COUNT + key] = isStay ? key : bestNext;
+    }
   }
-  return rows;
+  return { rows, goesTo };
 }
 
 function freeze(

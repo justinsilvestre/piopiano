@@ -1,12 +1,7 @@
 /**
  * Whether a key supports what is built on it at one place: Roman numerals, changes of key, successions, and whatever depends on a key.
  * A Roman numeral names a chord's function in the key the music is heard in at that chord, so a key supports what is built at an event
- * where it is not set aside there (see `isOutrankedAt`): within the margin of keys at that event, or held offered there.
- * A key is held offered while it awaits proof, as the old key does after a change of key until a cadence confirms the change,
- * and while the music is away from it by a change of key that no cadence has confirmed.
- * Such a key stays one the music can be heard in: a change of key without a cadence that confirms it is a tonicization (Burstein & Straus, pp. 374, 386),
- * a passage that goes on to cadence in the home key is heard in that key (Kostka, Payne & Almén, p. 256),
- * and even cadences in other keys can be heard as embellishing chords of the home key, which the ear does not lose track of (p. 154).
+ * where it is not set aside there (see `isOutrankedAt`): where it is offered, within the margin of keys at that event.
  * Once the music has left a key, so that the key falls beyond the margin at a place, nothing new is built in it there.
  * What is built on a key asks about it where it begins, except a change of key, which asks about the key it leaves just before the change:
  * just before it begins, or, where the music is already heard in the new key there, just before the music came to the new key.

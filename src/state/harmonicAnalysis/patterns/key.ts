@@ -150,6 +150,9 @@ export const keyConditions = {
   signature: "The written key signature is the key's.",
   center: "A chord that could be its tonic or its dominant sounds.",
   scale: "Its notes belong to its scale.",
+  heard: "The notes heard here fit this key.",
+  change:
+    "The notes from here fit the new key well enough to outweigh the cost of a change of key.",
   confirmed: "An authentic cadence confirms the new key.",
   foreign:
     "Notes foreign to the old key lead to the cadence, unless the old key is minor and the new one its relative major.",

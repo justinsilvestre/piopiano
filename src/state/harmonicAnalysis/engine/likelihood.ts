@@ -26,7 +26,7 @@ import type { RankedKind } from "#state/harmonicAnalysis/engine/ranking.ts";
  * These are constants for showing likelihoods, with no source. They were set to half of each layer's margin when they were chosen,
  * so that the screen's words for likelihood fell about where they did before; the margins may change without them.
  */
-const HALVING_SHORTFALLS = { Bass: 1, Chord: 1, Key: 3, Phrase: 1 } as const;
+const HALVING_SHORTFALLS = { Bass: 1, Chord: 1, Key: 4, Phrase: 1 } as const;
 
 /**
  * The likelihood of each live hypothesis, by id, given how the ranked layers rank.

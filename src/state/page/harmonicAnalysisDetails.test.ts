@@ -45,8 +45,8 @@ describe("detailsOf in an analysis worked out from the notes", () => {
       detailsOf(engineClementiSonatina(), 5, "numeral:chord:0:C:F")?.held
         ?.restsOn ?? [];
     expect(restsOn.map((each) => each.hypothesis.id)).toEqual([
-      "chord:0:C",
       "key:0:F",
+      "chord:0:C",
     ]);
   });
 });

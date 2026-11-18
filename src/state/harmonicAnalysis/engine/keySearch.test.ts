@@ -7,6 +7,7 @@ import {
 import {
   CHANGE_PENALTY,
   type KeySearch,
+  keysThrough,
   newKeySearch,
   preferredKeyAt,
   type SegmentScores,
@@ -161,5 +162,45 @@ describe("searchKeys", () => {
 
   it("gives nothing before any segment is heard", () => {
     expect(searchKeys(newKeySearch(), segmentsOf([]), 0).segmentCount).toBe(0);
+  });
+});
+
+/** The score of a labelling of the segments, less the cost of its changes of key. */
+function scoreOfLabelling(
+  scores: readonly Float64Array[],
+  keys: Int8Array,
+): number {
+  let total = 0;
+  keys.forEach((key, segment) => {
+    total += scores[segment]?.[key] ?? 0;
+    if (segment > 0 && keys[segment - 1] !== key) total -= CHANGE_PENALTY;
+  });
+  return total;
+}
+
+describe("keysThrough", () => {
+  const scores = scoresByEvent.at(-1) ?? [];
+  const search = searchKeys(newKeySearch(), segmentsOf(scores), 0);
+  const best = scoreOfLabelling(
+    scores,
+    keysThrough(search, 0, preferredKeyAt(search, 0)),
+  );
+
+  it("gives a labelling with the key at the segment", () => {
+    expect(keysThrough(search, 6, 21)[6]).toBe(21);
+  });
+
+  it("gives a labelling that falls behind the best by the key's shortfall there", () => {
+    const keys = keysThrough(search, 6, 21);
+    expect(best - scoreOfLabelling(scores, keys)).toBeCloseTo(
+      shortfallAt(search, 6, 21),
+      3,
+    );
+  });
+
+  it("gives the best labelling through the preferred key", () => {
+    expect(
+      Array.from(keysThrough(search, 3, preferredKeyAt(search, 3))),
+    ).toEqual(preferredOf(search));
   });
 });

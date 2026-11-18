@@ -18,7 +18,7 @@ describe("readingNameOf", () => {
 
 describe("heardAsOf", () => {
   it("hears music in a key", () => {
-    expect(heardAsOf(hypotheses?.get("key:35:G"))).toBe("in G major");
+    expect(heardAsOf(hypotheses?.get("key:0:G"))).toBe("in G major");
   });
 
   it("hears a note as its role, with an article", () => {

@@ -73,7 +73,7 @@ describe("heardSegmentOf", () => {
       expect(heardSegmentOf(heardUpTo(passage, 0), 0).seconds).toBeCloseTo(0.6);
     });
 
-    it("ends the last event with its latest note", () => {
+    it("ends the latest event with the shortest note begun at it", () => {
       expect(heardSegmentOf(heardUpTo(passage, 3), 5).seconds).toBeCloseTo(0.6);
     });
   });
