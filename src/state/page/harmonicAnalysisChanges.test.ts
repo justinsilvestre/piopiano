@@ -321,8 +321,8 @@ describe("changeList's answers to expectations on Clementi's Sonatina", () => {
     expect(answerLabelled(26, "G to C")?.outcome).toBe("Met");
   });
 
-  it("lists the fourth degree's weaker pull to B, which the C did not follow, under the passing tone's", () => {
-    const passing = changeList(engine, 49).answers.find(
+  it("lists the fourth degree's weaker pull to B in G major, which the C did not follow, under the passing tone's", () => {
+    const passing = changeList(engine, 49, "key:0:G").answers.find(
       (answer) => answer.from === 48,
     );
     expect(

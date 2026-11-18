@@ -1,6 +1,6 @@
 /**
- * What each chord, key, and phrase hypothesis costs a path through the music. Chords and keys follow the preference rules of Temperley's
- * The Cognition of Basic Musical Structures (2001): chapter 6 for harmony and chapter 7 for key.
+ * What each chord and phrase hypothesis costs a path through the music. Chords follow the preference rules of Temperley's
+ * The Cognition of Basic Musical Structures (2001), chapter 6.
  * Phrases follow two general rules of the catalog's sources: phrases are typically four or eight measures long (Burstein & Straus, p. 488),
  * and the goal of a cadence usually falls on a stronger beat than the chord before it (Kostka, Payne & Almén, p. 149).
  * A phrase also costs more where it holds another cadence, or begins again as it began right after one, as the second phrase of a parallel period would.
@@ -12,13 +12,8 @@
 import { struckAt } from "#state/harmonicAnalysis/engine/chordJudge.ts";
 import type {
   ChordHypothesis,
-  KeyHypothesis,
   PhraseHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import {
-  type KeyEvidence,
-  noKeyEvidence,
-} from "#state/harmonicAnalysis/engine/keyEvidence.ts";
 import type { Stage } from "#state/harmonicAnalysis/engine/pathStage.ts";
 import {
   phraseConditions,
@@ -32,20 +27,12 @@ import {
   type Heard,
   heardLength,
   nextInLine,
-  previousInLine,
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
-import {
-  modulo,
-  pitchClassOf,
-} from "#state/harmonicAnalysis/observations/pitch.ts";
 import { phraseBegun } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { memberIndexOf } from "#state/harmonicAnalysis/patterns/chord.ts";
-import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 import {
-  leadingToneExpectation,
-  leadingToneOf,
   seventhExpectation,
   type Tendency,
 } from "#state/harmonicAnalysis/patterns/tendency.ts";
@@ -68,9 +55,8 @@ const SEVENTH = 3;
 const DECORATION = 1;
 
 /**
- * A tendency tone that does not go where it tends to costs the hypothesis that gives it the tendency this much.
+ * A seventh that does not fall costs the chord that makes it a seventh this much.
  * A chord's seventh almost always falls (Kostka, Payne & Almén, p. 237), so a seventh that does not suggests that the note was no seventh.
- * The leading tone's tendency is strong too (p. 67), but inner voices often leave it.
  */
 const UNMET_SEVENTH = 3;
 
@@ -80,37 +66,12 @@ const UNMET_SEVENTH = 3;
  * (after Temperley's ornamental dissonance rule). Notes later in the span get no such share, so that a long chord decorated by passing tones stays costly.
  */
 const CONFIRMED_DECORATION = 0.5;
-const UNMET_LEADING_TONE = 1;
 
 /** A note no chord hypothesis accounts for costs more than any decoration. */
 const UNEXPLAINED_NOTE = DECORATION + STRONGEST + 1;
 
 /** The shortest a note counts for, in beats, so that a note just struck has a say before its length is known. */
 const SHORTEST = 0.25;
-
-/** Changing key costs this much (Temperley's modulation rule). */
-const MODULATION = 6;
-
-/**
- * A change of key that no cadence has confirmed yet costs this much more, since it may be heard as a tonicization instead
- * (Burstein & Straus, p. 374; Kostka, Payne & Almén, p. 299).
- */
-const UNCONFIRMED_MODULATION = 3;
-
-/**
- * A change of key that begins within a phrase whose cadence is in another key costs this much more:
- * a few chords of a new key in mid-phrase are a tonicization (Burstein & Straus, p. 374).
- */
-const CHANGE_WITHIN_PHRASE = 3;
-
-/** Each sign of a modulation heard for a change of key takes this much off what it costs while unconfirmed (see `keyEvidence.ts`). */
-const MODULATION_CUE = 1;
-
-/**
- * A key of the opening costs this much where the passage's first chord is not its tonic triad,
- * since phrases most often begin with a root-position tonic (Burstein & Straus, p. 122).
- */
-const OPENING_OFF_TONIC = 2;
 
 /** A phrase costs this much when another cadence ends inside it, so that it falls short of its definition. */
 const CADENCE_INSIDE = 2;
@@ -139,15 +100,6 @@ const UNDER_WAY_PER_MEASURE = 0.2;
 
 /** An event that no phrase accounts for costs this much, so that a phrase is worth taking up for the music it accounts for. */
 const PHRASELESS = 0.1;
-
-/**
- * Temperley's key profiles: how typical each scale degree is in a key, by semitones above the tonic.
- * A note costs a key as much as it falls short of the tonic's value.
- */
-const PROFILES = {
-  Major: [5, 2, 3.5, 2, 4.5, 4, 2, 4.5, 2, 3.5, 1.5, 4],
-  Minor: [5, 2, 3.5, 4.5, 2, 4, 2, 4.5, 3.5, 2, 1.5, 4],
-} as const;
 
 /** A chord hypothesis as a path takes it in. */
 export function chordStage(
@@ -195,78 +147,6 @@ export function chordlessCostAt(heard: Heard, event: number): number {
     dearestChange +
     sumOver(notes, (note) => UNEXPLAINED_NOTE * beatsOf(heard, note))
   );
-}
-
-/** What an event costs a path that gives it no key: as much as if every note were the least typical of its key. */
-export function keylessCostAt(heard: Heard, event: number): number {
-  return sumOver(struckAt(heard, event), (note) => 5 * beatsOf(heard, note));
-}
-
-/**
- * A key hypothesis as a path takes it in. It costs by its notes and by the place its chords have in it.
- * A key of the opening costs nothing to take up, unless the passage begins on another chord than its tonic.
- * A key taken up later costs a change of key, and more until a cadence confirms it, less each sign of a modulation heard for it.
- * Passing to it from a hypothesis of the same key is no change of key, and costs nothing.
- */
-export function keyStage(
-  heard: Heard,
-  key: KeyHypothesis,
-  evidence: KeyEvidence = noKeyEvidence,
-): Stage {
-  const unconfirmed =
-    key.confirmedBy === undefined
-      ? Math.max(
-          0,
-          UNCONFIRMED_MODULATION -
-            evidence.cuesFor(key).length * MODULATION_CUE,
-        )
-      : 0;
-  const entryCost =
-    key.start === 0
-      ? evidence.opensOffTonic(key)
-        ? OPENING_OFF_TONIC
-        : 0
-      : MODULATION +
-        unconfirmed +
-        (evidence.beginsWithinPhraseOfAnotherKey(key)
-          ? CHANGE_WITHIN_PHRASE
-          : 0);
-  return {
-    id: key.id,
-    start: key.start,
-    end: key.end,
-    isLeftAnywhere: true,
-    costAt: (event) =>
-      sumOver(
-        struckAt(heard, event),
-        (note) =>
-          profileShortfall(key.key, note.pitchClass) * beatsOf(heard, note) +
-          (isUnmetLeadingTone(heard, key.key, note) ? UNMET_LEADING_TONE : 0),
-      ) + evidence.chordCostAt(key, event),
-    entryCost,
-    linkCostAfter: (previousId) =>
-      evidence.continues(previousId, key) ? -entryCost : 0,
-  };
-}
-
-function profileShortfall(key: Key, pitchClass: number): number {
-  const degree = modulo(pitchClass - pitchClassOf(key.tonic), 12);
-  return 5 - (PROFILES[key.mode][degree] ?? 0);
-}
-
-/** Whether the note in the key's leading tone has been followed in its line by anything but the tonic it tends to. */
-function isUnmetLeadingTone(
-  heard: Heard,
-  key: Key,
-  note: ObservedNote,
-): boolean {
-  if (note.pitchClass !== leadingToneOf(key)) return false;
-  const before = previousInLine(heard, note);
-  const expectation = leadingToneExpectation(key, {
-    before: before?.midi,
-    note: note.midi,
-  });
-  return expectation !== undefined && isUnmet(heard, note, expectation);
 }
 
 /** Whether the note has been followed in its line by a note that does not meet what it leads a listener to expect. */

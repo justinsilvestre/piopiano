@@ -22,12 +22,12 @@ function eventAt(measure: number, beat: number): number {
   );
 }
 
-/** The whole passage as heard at its last note: C major, then G major from the F♯ of measure 6. */
+/** The whole passage as heard at its last note: C major throughout, with G major offered beside it. */
 const last = snapshots.at(-1) ?? snapshots[0];
 if (last === undefined) throw new Error("The passage has no events.");
 const { hypotheses, rankings } = last;
 const likeliest = likeliestWayOfHearing(rankings);
-/** The one rival key at the end: C major throughout. */
+/** The one rival key at the end: G major, taken from measure 6. */
 const rivalId = rankings.Key?.alternatives[0]?.id ?? "";
 const rival = wayOfHearingThrough(rankings, rivalId) ?? likeliest;
 
@@ -66,23 +66,21 @@ describe("wayOfHearingThrough", () => {
 
 describe("segmentAt", () => {
   it("gives the hypothesis a layer's path takes at the event", () => {
-    expect(segmentAt(likeliest, "Key", M7_DOMINANT)?.id).toBe("key:35:G");
+    expect(segmentAt(likeliest, "Key", M7_DOMINANT)?.id).toBe("key:0:C");
   });
 });
 
 describe("takesAt", () => {
   it("holds for a ranked hypothesis where its layer's path takes it", () => {
-    expect(takesAt(likeliest, hypotheses, "key:35:G", M7_DOMINANT)).toBe(true);
+    expect(takesAt(rival, hypotheses, "key:0:G", M7_DOMINANT)).toBe(true);
   });
 
   it("fails for a ranked hypothesis at an event where the path takes another", () => {
-    expect(takesAt(likeliest, hypotheses, "key:35:G", 0)).toBe(false);
+    expect(takesAt(rival, hypotheses, "key:0:G", 0)).toBe(false);
   });
 
   it("holds for a Roman numeral where its chord is taken and the key taken there is its key", () => {
-    expect(takesAt(likeliest, hypotheses, DOMINANT_IN_G, M7_DOMINANT)).toBe(
-      true,
-    );
+    expect(takesAt(rival, hypotheses, DOMINANT_IN_G, M7_DOMINANT)).toBe(true);
   });
 
   it("holds for a phrase under way where the path takes the same phrase heard to its cadence", () => {
@@ -95,7 +93,9 @@ describe("takesAt", () => {
   });
 
   it("fails for a Roman numeral under a way of hearing that takes another key there", () => {
-    expect(takesAt(rival, hypotheses, DOMINANT_IN_G, M7_DOMINANT)).toBe(false);
+    expect(takesAt(likeliest, hypotheses, DOMINANT_IN_G, M7_DOMINANT)).toBe(
+      false,
+    );
   });
 });
 

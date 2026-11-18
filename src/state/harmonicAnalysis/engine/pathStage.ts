@@ -5,7 +5,7 @@ export type Stage = Readonly<{
   start: number;
   /** The event the next hypothesis begins at, or none while the hypothesis may still continue. */
   end: number | undefined;
-  /** Whether a path may leave the hypothesis at any event, as for a key, rather than only where its span ends. */
+  /** Whether a path may leave the hypothesis at any event, as for a bass heard on through a rest, rather than only where its span ends. */
   isLeftAnywhere: boolean;
   /** What the hypothesis costs the path at an event of its span. */
   costAt: (event: number) => number;

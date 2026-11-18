@@ -39,7 +39,7 @@ import {
   type Hypothesis,
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { keysHeard } from "#state/harmonicAnalysis/engine/keyHypotheses.ts";
+import { keysHeard } from "#state/harmonicAnalysis/engine/keyLayer.ts";
 import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
   bassAt,

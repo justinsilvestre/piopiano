@@ -130,7 +130,7 @@ export function isSettledSpan(
 
 /**
  * Whether the hypothesis with the given id, as the engine held it, is settled: it ended before the start of the hindsight,
- * and so did everything it rests on, apart from keys. How a key stands at a place before the start of the hindsight is final (see `settledKeyPlaces.ts`),
+ * and so did everything it rests on, apart from keys. How a key stands at a place before the start of the hindsight is final (see `keyLayer.ts`),
  * so a reading built on a key over music before it, such as a Roman numeral, settles there although the key is still open.
  */
 export function settledFinder(

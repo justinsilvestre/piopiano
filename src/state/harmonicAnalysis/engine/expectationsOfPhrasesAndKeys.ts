@@ -22,7 +22,6 @@ import {
   isLive,
   type KeyHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { changesGoneOnFrom } from "#state/harmonicAnalysis/engine/keyGoingOn.ts";
 import { everyOfKind } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
   newKeyConfirmedByCadence,
@@ -67,7 +66,6 @@ function confirmationExpectation(
 /**
  * For each key the passage may have begun in other than this one, taking that key for granted, the expectation of a return to it:
  * met by a later key in it, beginning after this one began. Keys that have settled count as well. Nothing goes against it, since the return may come at any later point.
- * The key heard going on from a change of key away from it is the reading in which the music never left it, so it is no return.
  */
 function returnExpectations(
   hypotheses: Hypotheses,
@@ -85,9 +83,7 @@ function returnExpectations(
         keys
           .filter(
             (each) =>
-              keyId(each.key) === keyId(home.key) &&
-              each.start > key.start &&
-              changesGoneOnFrom(hypotheses, each).length === 0,
+              keyId(each.key) === keyId(home.key) && each.start > key.start,
           )
           .map((each) => answerBy("Met", each, each.start)),
       ),

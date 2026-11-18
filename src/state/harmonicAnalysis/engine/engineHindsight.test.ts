@@ -3,6 +3,7 @@ import { noReaches } from "#state/harmonicAnalysis/engine/answerReach.ts";
 import { revised } from "#state/harmonicAnalysis/engine/engine.ts";
 import { MEASURES_OF_HINDSIGHT } from "#state/harmonicAnalysis/engine/hindsight.ts";
 import { chordForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
+import { newKeyLayer } from "#state/harmonicAnalysis/engine/keyLayer.ts";
 import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 import { stepsOf } from "#state/harmonicAnalysis/observations/passageForTest.ts";
@@ -22,6 +23,7 @@ const memory = {
   bestKeyIds: new Set<string>(),
   bestPhraseIds: new Set<string>(),
   rankingStarts: {},
+  keyLayer: newKeyLayer(),
   keyRanking: undefined,
   reaches: noReaches(),
   voices: undefined,

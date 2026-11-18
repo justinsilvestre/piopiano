@@ -101,10 +101,10 @@ describe("evidenceOf", () => {
     it("states why its rivals outrank it", () => {
       const outranked = change(
         "Outranked",
-        finding(unlikelyConditions.Key, false),
+        finding(unlikelyConditions.Chord, false),
       );
       expect(evidenceOf(outranked, [])).toEqual([
-        { kind: "Finding", finding: unlikelyConditions.Key },
+        { kind: "Finding", finding: unlikelyConditions.Chord },
       ]);
     });
   });

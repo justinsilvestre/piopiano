@@ -48,24 +48,11 @@ function reconsideredIdsAt(eventIndex: number): readonly string[] {
   return reconsideredByNotes(
     heardUpTo(observations, eventIndex),
     before?.hypotheses ?? new Map(),
-    before?.rankings.Key?.best.at(-1)?.id,
     snapshots[eventIndex]?.reaches ?? noReaches(),
   ).map((each) => each.id);
 }
 
-const M4 = eventAt(4, 1);
-
 describe("reconsideredByNotes on the opening of Clementi's Sonatina", () => {
-  it("weighs G major from measure 4 again when the F♯ of measure 6 is heard", () => {
-    expect(reconsideredIdsAt(eventAt(6, 4))).toContain(`key:${M4}:G`);
-  });
-
-  it("weighs no key again while every note belongs to the key heard until now", () => {
-    expect(
-      reconsideredIdsAt(eventAt(5, 2)).filter((id) => id.startsWith("key:")),
-    ).toEqual([]);
-  });
-
   it("weighs the C-major chord through measure 4 again once the B of the G-major chord moves on in its line", () => {
     expect(reconsideredIdsAt(eventAt(5, 1))).toContain("chord:0:C");
   });
@@ -94,7 +81,6 @@ describe("reconsideredByNotes on an unlikely dominant", () => {
     return reconsideredByNotes(
       heardUpTo(observe(stepsOf(events)), 2),
       hypotheses,
-      "key",
       noReaches(),
     ).map((each) => each.id);
   }
@@ -144,7 +130,6 @@ describe("reconsideredByNotes on an unlikely seventh chord whose seventh waits i
     return reconsideredByNotes(
       heardUpTo(observed, measure - 1),
       new Map([[seventhChord.id, seventhChord]]),
-      undefined,
       reaches,
     ).map((each) => each.id);
   }

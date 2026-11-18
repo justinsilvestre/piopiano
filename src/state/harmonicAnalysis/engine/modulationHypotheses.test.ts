@@ -1,23 +1,21 @@
 import { describe, expect, it } from "vitest";
+import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
 import {
   chords,
   chordsToMeasureFour,
 } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
+import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
 import {
-  hypothesisAt,
-  snapshotsOf,
-} from "#state/harmonicAnalysis/engine/engineForTest.ts";
-import { keyForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
+  chordForTest,
+  keyForTest,
+} from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import type {
   Hypothesis,
-  ModulationHypothesis,
+  KeyHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { derivedModulations } from "#state/harmonicAnalysis/engine/modulationHypotheses.ts";
-import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
-import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 import type { TestEvent } from "#state/harmonicAnalysis/observations/passageForTest.ts";
-import { stepsOf } from "#state/harmonicAnalysis/observations/passageForTest.ts";
-import { modulation } from "#state/harmonicAnalysis/patterns/key.ts";
+import { chord } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
 
 /** The pattern of each modulation the engine has not ruled out once the passage is heard, as "label: pattern id". */
 function modulationsIn(events: readonly TestEvent[]): readonly string[] {
@@ -28,6 +26,13 @@ function modulationsIn(events: readonly TestEvent[]): readonly string[] {
       : [],
   );
 }
+
+const I = ["C3", "E4", "G4", "C5"];
+const IV = ["F3", "F4", "A4", "C5"];
+const V = ["G2", "D4", "G4", "B4"];
+const vi = ["A2", "E4", "A4", "C5"];
+const D = ["D3", "D4", "F#4", "A4"];
+const Em = ["E3", "E4", "G4", "B4"];
 
 describe("modulations heard by the engine", () => {
   it("hears C major moving to A♭ major through the shared C as a common-tone modulation", () => {
@@ -43,11 +48,9 @@ describe("modulations heard by the engine", () => {
   });
 
   it("hears C major moving to G major through a chord of both keys as a pivot-chord modulation", () => {
-    const events = chordsToMeasureFour(
-      ["C3", "E4", "G4", "C5"],
-      ["A2", "E4", "A4", "C5"],
-      ["D3", "D4", "F#4", "A4"],
-      ["G2", "D4", "G4", "B4"],
+    const events = chords(
+      ...[I, IV, V, I, I, IV, V, I],
+      ...[vi, D, V, D, V, I, D, V, Em, D, V],
     );
     expect(modulationsIn(events)).toContain("C major → G major: modulation");
   });
@@ -66,63 +69,98 @@ describe("modulations heard by the engine", () => {
   });
 });
 
-describe("the key a confirmed change of key leaves", () => {
-  const I = ["C3", "E4", "G4", "C5"];
-  const IV = ["F3", "F4", "A4", "C5"];
-  const V = ["G2", "D4", "G4", "B4"];
-  const V7 = ["G2", "F4", "G4", "B4"];
-  const vi = ["A2", "E4", "A4", "C5"];
-  const D7 = ["D3", "C4", "F#4", "A4"];
-  const I6 = ["E3", "E4", "G4", "C5"];
-  /** A phrase that moves from C major to a cadence in G major, then one that returns to C major, whose F♮ first sounds at event 12. */
-  const thereAndBack = chords(
-    ...[I, IV, V, I, vi, D7, V, V, I6, D7, V, V, IV, V7, I, I],
-  );
+const G_MAJOR = { tonic: { letter: "G", alter: 0 }, mode: "Major" } as const;
 
-  it("stays offered, heard going on, while no later phrase has closed in the new key", () => {
-    expect(hypothesisAt(snapshotsOf(thereAndBack), 10, "key:5:C")?.status).toBe(
-      "Open",
-    );
-  });
+/** C major over events 0 to 4 and G major from event 4, as the best path of keys takes them. */
+const home = keyForTest("key:0:C", [0, undefined]);
+const away: KeyHypothesis = {
+  ...keyForTest("key:4:G", [4, undefined]),
+  key: G_MAJOR,
+};
+const keys: Ranking = {
+  best: [
+    { id: home.id, from: 0, to: 4 },
+    { id: away.id, from: 4, to: 8 },
+  ],
+  alternatives: [],
+  margin: 8,
+};
 
-  it("opens anew no sooner than a note of its scale outside the new key's sounds", () => {
-    expect(snapshotsOf(thereAndBack).at(-1)?.hypotheses.has("key:10:C")).toBe(
-      false,
-    );
-  });
-});
+/** The chords of the best path of chords: C over events 0 to 2, the given chord over 2 to 4, and G from 4. */
+function hypothesesWith(
+  before: ReturnType<typeof chord>,
+): ReadonlyMap<string, Hypothesis> {
+  return new Map<string, Hypothesis>([
+    [home.id, home],
+    [away.id, away],
+    ["chord:0:C", chordForTest("chord:0:C", [0, 2])],
+    ["chord:2", { ...chordForTest("chord:2", [2, 4]), chord: before }],
+    ["chord:4:G", { ...chordForTest("chord:4:G", [4, 8]), chord: chord("G") }],
+  ]);
+}
+
+const chordPath = [
+  { id: "chord:0:C", from: 0, to: 2 },
+  { id: "chord:2", from: 2, to: 4 },
+  { id: "chord:4:G", from: 4, to: 8 },
+];
 
 describe("derivedModulations", () => {
-  /** C major heard from event 5, where a change of key from C major to a G major a phrase has confirmed happens. */
-  function keysAfterChangeAtStart(): readonly Hypothesis[] {
-    const heard = heardUpTo(
-      observe(stepsOf(chords(...Array(8).fill(["C3", "E4", "G4", "C5"])))),
-      7,
-    );
-    const g = {
-      ...keyForTest("key:2:G", [2, undefined]),
-      key: { tonic: { letter: "G", alter: 0 }, mode: "Major" as const },
-      confirmedBy: "phrase:0:5",
-    };
-    const change: ModulationHypothesis = {
-      ...keyForTest("modulation:key:5:C:G", [4, 7], ["key:5:C", "key:2:G"]),
-      kind: "Modulation",
-      pattern: modulation,
-      from: keyForTest("key:5:C", [5, undefined]).key,
-      to: g.key,
-      point: 5,
-    };
-    const hypotheses = new Map<string, Hypothesis>([
-      ["key:2:G", g],
-      ["key:5:C", keyForTest("key:5:C", [5, undefined])],
-      [change.id, change],
-    ]);
-    return derivedModulations(heard, hypotheses, new Map());
-  }
+  const withPivot = derivedModulations(
+    hypothesesWith(chord("A", "Minor")),
+    keys,
+    chordPath,
+    0,
+  );
 
-  it("does not end a key at a change of key happening where it begins", () => {
-    expect(keysAfterChangeAtStart().map((each) => each.id)).not.toContain(
-      "key:5:C",
-    );
+  it("gives one change of key for each change on the best path of keys", () => {
+    expect(withPivot.map((each) => each.label)).toEqual(["C major → G major"]);
+  });
+
+  it("puts the change where the best path takes the new key", () => {
+    expect(withPivot[0]?.point).toBe(4);
+  });
+
+  it("begins the change at a chord diatonic in both keys that ends where the new key begins", () => {
+    expect(withPivot[0]?.start).toBe(2);
+  });
+
+  it("rests on both keys, the pivot chord, and the chord at the change", () => {
+    expect(withPivot[0]?.restsOn).toEqual([
+      "key:0:C",
+      "key:4:G",
+      "chord:2",
+      "chord:4:G",
+    ]);
+  });
+
+  it("takes no pivot chord where the chord before the change lies outside the old key", () => {
+    expect(
+      derivedModulations(hypothesesWith(chord("D")), keys, chordPath, 0)[0]
+        ?.start,
+    ).toBe(4);
+  });
+
+  it("closes a change of key the best path no longer takes", () => {
+    const earlier = withPivot[0];
+    const hypotheses = new Map(hypothesesWith(chord("A", "Minor")));
+    if (earlier !== undefined) hypotheses.set(earlier.id, earlier);
+    const stays = { ...keys, best: [{ id: home.id, from: 0, to: 8 }] };
+    expect(
+      derivedModulations(hypotheses, stays, chordPath, 0).map(
+        (each) => each.status,
+      ),
+    ).toEqual(["Closed"]);
+  });
+
+  it("works out no change of key before the given event", () => {
+    expect(
+      derivedModulations(
+        hypothesesWith(chord("A", "Minor")),
+        keys,
+        chordPath,
+        5,
+      ),
+    ).toEqual([]);
   });
 });

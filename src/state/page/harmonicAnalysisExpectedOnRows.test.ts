@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { chords } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
+import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
+import { toAnalysis } from "#state/harmonicAnalysis/engine/toAnalysis.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
+import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
+import { stepsOf } from "#state/harmonicAnalysis/observations/passageForTest.ts";
 import { expectationsOnRows } from "#state/page/harmonicAnalysisExpectedOnRows.ts";
 
 const analysis = engineClementiSonatina();
-const last = analysis.events.length - 1;
 const onRow = (
   eventIndex: number,
   row: Parameters<Map<string, unknown>["get"]>[0],
@@ -29,12 +33,6 @@ describe("expectationsOnRows on Clementi's Sonatina", () => {
     ]);
   });
 
-  it("draws the return to the home key on the key row, still open at the end", () => {
-    expect(
-      onRow(last, "Key")?.open.map((bar) => bar.expectation.label),
-    ).toEqual(["a return to C major"]);
-  });
-
   it("draws at most two open expectations on a row", () => {
     expect(
       [...expectationsOnRows(analysis, 30, undefined).values()].every(
@@ -44,13 +42,53 @@ describe("expectationsOnRows on Clementi's Sonatina", () => {
   });
 });
 
+const I = ["C3", "E4", "G4", "C5"];
+const IV = ["F3", "F4", "A4", "C5"];
+const V7 = ["G2", "F4", "G4", "B4"];
+const ii = ["D3", "F4", "A4", "D5"];
+const i = ["C3", "Eb4", "G4", "C5"];
+const iv = ["F3", "F4", "Ab4", "C5"];
+const VI = ["Ab2", "Eb4", "Ab4", "C5"];
+const Bb7 = ["Bb2", "F4", "Ab4", "D5"];
+const Eb = ["Eb3", "G4", "Bb4", "Eb5"];
+
+/**
+ * Chords in half notes: two phrases in C major, then one that moves through C minor to a cadence in E♭ major at event 15,
+ * then one that returns to C major from event 16.
+ */
+const thereAndBackObserved = observe(
+  stepsOf(
+    chords(
+      ...[I, IV, V7, I, I, IV, V7, I],
+      ...[I, IV, i, iv, Bb7, Eb, Bb7, Eb],
+      ...[VI, iv, ii, V7, I, IV, V7, I],
+    ),
+  ),
+);
+const thereAndBack = toAnalysis(
+  { title: "", composer: "", excerpt: "", musicXml: "" },
+  thereAndBackObserved,
+  analyse(thereAndBackObserved),
+);
+
+describe("expectationsOnRows on a passage that moves to E♭ major and back", () => {
+  it("draws the return to the home key on the key row, still open at the cadence in E♭ major", () => {
+    expect(
+      expectationsOnRows(thereAndBack, 15, undefined)
+        .get("Key")
+        ?.open.map((bar) => bar.expectation.label),
+    ).toEqual(["a return to C major"]);
+  });
+});
+
 describe("expectationsOnRows's marks", () => {
   it("sets marks that fall on the same note side by side", () => {
     const marks =
-      expectationsOnRows(analysis, last, undefined).get("Cadence")?.marks ?? [];
-    const atCadence = marks.filter(
-      (mark) => mark.at === analysis.events[45]?.onset,
+      expectationsOnRows(thereAndBack, 15, undefined).get("Function")?.marks ??
+      [];
+    const atDominant = marks.filter(
+      (mark) => mark.at === thereAndBack.events[2]?.onset,
     );
-    expect(atCadence.map((mark) => mark.besideOthers)).toEqual([0, 1]);
+    expect(atDominant.map((mark) => mark.besideOthers)).toEqual([0, 1]);
   });
 });

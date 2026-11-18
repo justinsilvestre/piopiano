@@ -1,4 +1,4 @@
-/** Keys: their scales, their signatures, and which keys lie close to each other. */
+/** Keys: their scales and their signatures. */
 import {
   fifthsOf,
   modulo,
@@ -145,18 +145,10 @@ export const monophonicModulation: Pattern = {
   presupposes: ["modulation"],
 };
 
-/** The conditions of a key's definition, and the evidence that opens one, as the analysis checks them. */
+/** The conditions a change of key is checked against. */
 export const keyConditions = {
-  signature: "The written key signature is the key's.",
-  center: "A chord that could be its tonic or its dominant sounds.",
-  scale: "Its notes belong to its scale.",
-  confirmed: "An authentic cadence confirms the new key.",
-  foreign:
-    "Notes foreign to the old key lead to the cadence, unless the old key is minor and the new one its relative major.",
-  leaves:
-    "A cadence in another key confirms a change of key, which this key gives way to.",
-  stays:
-    "The key heard until here goes on, and the notes outside it only decorate it.",
+  change:
+    "The notes from here fit the new key well enough to outweigh the cost of a change of key.",
 } as const;
 
 /** Whether the second key is the relative major of the first. */
@@ -206,21 +198,6 @@ export function hasSignature(key: Key, signature: KeySignature): boolean {
   return signatureFifthsOf(key) === signature.fifths;
 }
 
-/** Keys whose signatures differ by at most one sharp or flat, in both modes, other than the key itself. */
-export function closelyRelated(key: Key): readonly Key[] {
-  const known = relatedByKey.get(keyId(key));
-  if (known !== undefined) return known;
-  const related = allKeys().filter(
-    (other) =>
-      Math.abs(signatureFifthsOf(other) - signatureFifthsOf(key)) <= 1 &&
-      keyId(other) !== keyId(key),
-  );
-  relatedByKey.set(keyId(key), related);
-  return related;
-}
-
-const relatedByKey = new Map<string, readonly Key[]>();
-
 /** Every key whose signature has at most seven sharps or flats. */
 export function allKeys(): readonly Key[] {
   return everyKey;
@@ -250,19 +227,3 @@ const everyKey: readonly Key[] = Array.from(
   { tonic: spellingAtFifths(count), mode: "Major" as const },
   { tonic: spellingAtFifths(count + 3), mode: "Minor" as const },
 ]);
-
-/**
- * How well the notes fit the key: the share of their pitch classes that belong to its scale, or 1 when there are none.
- * A scale is a set of pitch classes, so a note heard again says nothing new about it.
- */
-export function keyFit(
-  key: Key,
-  notes: readonly { pitchClass: PitchClass }[],
-): number {
-  const heard = [...new Set(notes.map((note) => note.pitchClass))];
-  if (heard.length === 0) return 1;
-  return (
-    heard.filter((pitchClass) => isInScale(key, pitchClass)).length /
-    heard.length
-  );
-}

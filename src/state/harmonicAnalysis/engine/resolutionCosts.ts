@@ -153,7 +153,7 @@ const FIFTH = 2;
 
 /**
  * What the chord leads a listener to expect of the chord that follows it at the event, as a dominant in each likely key that covers the event.
- * Only keys already heard as the chord begins count: a key that the chord, or the one after it, first suggested is no ground for the expectation.
+ * Only keys that begin before the chord does count: a key that begins with the chord, or after it, is no ground for the expectation.
  */
 export function dominantExpectationsOf(
   hypotheses: ReadonlyMap<string, Hypothesis>,

@@ -15,7 +15,7 @@ import { expectationsHeard } from "#state/harmonicAnalysis/engine/expectationsHe
 import { likeliestWayOfHearing } from "#state/harmonicAnalysis/engine/wayOfHearing.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 
-/** The opening of Clementi's Sonatina as heard at its last note: C major, then G major from the F♯ of measure 6. */
+/** The opening of Clementi's Sonatina as heard at its last note: C major throughout, with G major offered beside it. */
 const last = analyse(observe(steps)).at(-1);
 if (last === undefined) throw new Error("The passage has no events.");
 const held = expectationsHeard(
@@ -29,7 +29,7 @@ const lineOf = (groundId: string) =>
 
 describe("scorecardOf", () => {
   it("counts the expectations met for each rule", () => {
-    expect(lineOf("dominant-resolves")?.counts.Met).toBe(2);
+    expect(lineOf("dominant-resolves")?.counts.Met).toBe(3);
   });
 
   it("counts the expectations that rest on a pattern's definition by the pattern", () => {
@@ -101,11 +101,11 @@ describe("goneAgainstStrongly", () => {
 });
 
 describe("rivalScoresOf", () => {
-  /** The one rival key at the end: C major throughout, in which the F♯ and its chords are heard differently. */
+  /** The one rival key at the end: G major, in which the F♯ and its chords are heard differently. */
   const rival = rivalScoresOf(last).find((each) => each.kind === "Key");
 
   it("names the hypothesis off the best path that the rival way of hearing takes", () => {
-    expect(rival?.hypothesisId).toBe("key:35:C");
+    expect(rival?.hypothesisId).toBe("key:0:G");
   });
 
   it("counts how the music answered what the rival way of hearing expects", () => {

@@ -2,7 +2,8 @@
  * The analysis engine. At each event it brings every hypothesis up to date with the notes just heard,
  * opens the hypotheses that the notes and the hypotheses just opened or changed point to,
  * and records what changed, in the hypotheses themselves, in how likely each is, and in what they lead a listener to expect. Hypotheses that end or close are kept, as statements about the music before.
- * Chord, key, and phrase hypotheses that rivals account for much better become unlikely before anything is built on them,
+ * The keys come from the notes alone (see `keyLayer.ts`), before anything is built on them.
+ * Chord and phrase hypotheses that rivals account for much better become unlikely before anything is built on them,
  * and are weighed again only when one of their conditions for reevaluation is met.
  * Each layer built on others is worked out again only where what it rests on changed since it was last built (see `rebuilding.ts`),
  * so that an event's work follows what changed at it rather than everything heard so far.
@@ -32,7 +33,6 @@ import {
 } from "#state/harmonicAnalysis/engine/chordJudge.ts";
 import {
   boundedRivals,
-  isOverObservedBass,
   openedChords,
   withPredecessors,
 } from "#state/harmonicAnalysis/engine/chordOpening.ts";
@@ -71,14 +71,11 @@ import {
   isLive,
   type Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { keyEvidenceOf } from "#state/harmonicAnalysis/engine/keyEvidence.ts";
 import {
-  isIncompleteTriad,
-  isLeftBy,
-  keepsKeyOpen,
-  openedKeys,
-  updatedKey,
-} from "#state/harmonicAnalysis/engine/keyHypotheses.ts";
+  type KeyLayerState,
+  newKeyLayer,
+  steppedKeyLayer,
+} from "#state/harmonicAnalysis/engine/keyLayer.ts";
 import {
   type KeyStanding,
   keyStandingOf,
@@ -99,6 +96,7 @@ import { derivedProgressions } from "#state/harmonicAnalysis/engine/progressionH
 import {
   chordsOverUnlikelyBasses,
   isOutranked,
+  type PathRankedKind,
   type RankedKind,
   type RankingStart,
   rankLayer,
@@ -150,9 +148,10 @@ export type Snapshot = Readonly<{
   reaches: Reaches;
 }>;
 
-/** What the engine keeps from one event to the next besides the hypotheses: what each builder has yet to work from, and the best paths of keys and of phrases. */
+/** What the engine keeps from one event to the next besides the hypotheses: what each builder has yet to work from, the key layer, and the best paths of keys and of phrases. */
 export type Memory = Readonly<{
   unseen: Unseen;
+  keyLayer: KeyLayerState;
   bestKeyIds: ReadonlySet<string>;
   bestPhraseIds: ReadonlySet<string>;
   /** Where each ranked layer's paths are weighed from at the next event. */
@@ -184,6 +183,7 @@ export function* snapshotsOf(
   let keyHeard: string | undefined;
   let memory: Memory = {
     unseen: new Map(),
+    keyLayer: newKeyLayer(),
     bestKeyIds: new Set(),
     bestPhraseIds: new Set(),
     rankingStarts: {},
@@ -358,6 +358,8 @@ export function revised(
         found.set(hypothesis.id, hypothesis);
     }
   };
+  const keys = steppedKeyLayer(heard, before, memory.keyLayer);
+  add(keys.hypotheses);
   // Until the keys are ranked at this event, what is built on a key reads its status.
   let keyStanding = keysByStatus;
   let keyRankingBefore = memory.keyRanking;
@@ -368,24 +370,11 @@ export function revised(
   let voices = memory.voices;
   let isBassLikelyAt = (_id: string, _event: number) => true;
   let keyShortfallAt: KeyShortfallAt = () => 0;
-  const rank = (kind: RankedKind) => {
-    const ranked = rankLayer(
-      heard,
-      found,
-      before,
-      kind,
-      kind === "Key"
-        ? keyEvidenceOf(
-            heard,
-            found,
-            rankings.Chord?.best ?? [],
-            memory.bestKeyIds,
-            memory.bestPhraseIds,
-            before,
-          )
-        : undefined,
-      { start: memory.rankingStarts[kind], horizon },
-    );
+  const rank = (kind: PathRankedKind) => {
+    const ranked = rankLayer(heard, found, before, kind, {
+      start: memory.rankingStarts[kind],
+      horizon,
+    });
     rankings[kind] = ranked.ranking;
     rankingStarts[kind] = ranked.startAfter;
     add(
@@ -394,11 +383,6 @@ export function revised(
         reasons: [...each.reasons, ...toldBy(heard, found, rankings, each)],
       })),
     );
-    if (kind === "Key") {
-      keyShortfallAt = ranked.shortfallAt;
-      keyStanding = keyStandingOf(keyRankingBefore, ranked.ranking, found);
-      keyRankingBefore = ranked.ranking;
-    }
     if (kind === "Bass") {
       isBassLikelyAt = ranked.isLikelyAt;
       add(chordsOverUnlikelyBasses(found, isBassLikelyAt));
@@ -408,19 +392,26 @@ export function revised(
         if (!equals(found.get(line.id), line)) found.set(line.id, line);
     }
     if (kind === "Phrase") add(cadencesFollowingPhrases(found));
+    derive("support", (changes, standing) =>
+      withoutSupport(found, changes, standing.supports),
+    );
+  };
+  const applyKeyRanking = () => {
+    rankings.Key = keys.ranking;
+    keyShortfallAt = (id, event) => {
+      const key = found.get(id);
+      return key?.kind === "Key" ? keys.shortfallAt(key.key, event) : Infinity;
+    };
+    keyStanding = keyStandingOf(keyRankingBefore, keys.ranking, found);
+    keyRankingBefore = keys.ranking;
     // A dependant of a key whose standing moved is weighed again where it begins.
     derive("support", (changes, standing) =>
-      withoutSupport(
-        found,
-        kind === "Key" ? joined(changes, standing.moved) : changes,
-        standing.supports,
-      ),
+      withoutSupport(found, joined(changes, standing.moved), standing.supports),
     );
   };
   const reconsidered = reconsideredByNotes(
     heard,
     before,
-    keyHeard,
     memory.reaches,
   ).filter((each) => !isSettled(each.id));
   for (const hypothesis of reconsidered) found.set(hypothesis.id, hypothesis);
@@ -443,8 +434,6 @@ export function revised(
       tolerate(hypothesis.id, judged);
     } else if (hypothesis.kind === "Embellishment")
       found.set(hypothesis.id, settled(heard, hypothesis, memory.reaches));
-    else if (hypothesis.kind === "Key")
-      found.set(hypothesis.id, updatedKey(heard, hypothesis));
   for (const hypothesis of revisedBasses(heard, found))
     found.set(hypothesis.id, hypothesis);
   rank("Bass");
@@ -494,24 +483,10 @@ export function revised(
       memory.reaches,
     ),
   );
-  const opened = [
-    ...openedHeldOver(heard, openedChordsKept, found, memory.reaches),
-    // A key outlives the chord that suggested it, so only a chord over the observed bass suggests one, not a chord whose bass is still in doubt.
-    ...openedKeys(
-      heard,
-      [...openedChordsKept, ...chordsHeardInFull(found, before)].filter(
-        (each) => isOverObservedBass(heard, each),
-      ),
-      found,
-      keepsKeyOpen(heard, before, (id) =>
-        isLeftBy(memory.keyRanking, id, heard.eventIndex - 1),
-      ),
-    ),
-  ];
-  add(opened);
+  add(openedHeldOver(heard, openedChordsKept, found, memory.reaches));
   let keysHeard = memory.bestKeyIds;
   const built = () => {
-    rank("Key");
+    applyKeyRanking();
     const { bestKeyIds } = keyStanding;
     derive("numerals", (changes, standing) =>
       derivedNumerals(
@@ -522,6 +497,14 @@ export function revised(
       ),
     );
     keysHeard = bestKeyIds;
+    derive("modulations", () =>
+      derivedModulations(
+        found,
+        keys.ranking,
+        rankings.Chord?.best ?? [],
+        keys.windowStart,
+      ),
+    );
     buildOnNumerals(heard, found, memory.bestPhraseIds, derive, rank);
   };
   built();
@@ -548,6 +531,7 @@ export function revised(
     keyShortfallAt,
     memory: {
       unseen: log.unseenAfter(BUILDERS),
+      keyLayer: keys.state,
       bestKeyIds: keysHeard,
       bestPhraseIds: new Set(
         (rankings.Phrase?.best ?? []).map((each) => each.id),
@@ -577,22 +561,6 @@ function withPendingInReach(
     event,
   );
   return pending === chord.pending ? chord : { ...chord, pending };
-}
-
-/** The live triads whose last member is heard at the latest event: from then on they can suggest a key. */
-function chordsHeardInFull(
-  hypotheses: Revision,
-  before: ReadonlyMap<string, Hypothesis>,
-): readonly ChordHypothesis[] {
-  return hypotheses.ofKind("Chord").filter((each) => {
-    const earlier = before.get(each.id);
-    return (
-      isLive(each) &&
-      earlier?.kind === "Chord" &&
-      isIncompleteTriad(earlier) &&
-      !isIncompleteTriad(each)
-    );
-  });
 }
 
 /** The note or chord of the latest event that told against a hypothesis as it became unlikely, where one did. */
@@ -673,8 +641,8 @@ function followedUnlikely(
 }
 
 /**
- * An unlikely hypothesis weighed again and still unlikely stays as it was last weighed, unless it went on being heard, as an open chord does,
- * or a cadence confirmed it. One that became unlikely only at this event was last weighed now, and stays as it is.
+ * An unlikely hypothesis weighed again and still unlikely stays as it was last weighed, unless it went on being heard, as an open chord does.
+ * One that became unlikely only at this event was last weighed now, and stays as it is.
  */
 function keepAsBefore(
   found: Map<string, Hypothesis>,
@@ -686,11 +654,7 @@ function keepAsBefore(
   if (now === undefined || earlier === undefined) return;
   if (!isOutranked(now) || !isOutranked(earlier)) return;
   const isHeard = earlier.kind === "Chord" && earlier.end === undefined;
-  const isConfirmed =
-    now.kind === "Key" &&
-    earlier.kind === "Key" &&
-    now.confirmedBy !== earlier.confirmedBy;
-  if (!isHeard && !isConfirmed) found.set(id, earlier);
+  if (!isHeard) found.set(id, earlier);
 }
 
 /** Adds the hypotheses a builder of a derived layer gives from what changed since it last ran, and from how the keys stand. */
@@ -727,7 +691,7 @@ function buildOnNumerals(
   found: Revision,
   bestPhraseIds: ReadonlySet<string>,
   derive: Derive,
-  rank: (kind: RankedKind) => void,
+  rank: (kind: PathRankedKind) => void,
 ): void {
   derive("cadences", (changes) => derivedCadences(heard, found, changes));
   derive("embellishingChords", (changes) =>
@@ -755,10 +719,6 @@ function buildOnNumerals(
     derivedPhrases(heard, found, changes, bestPhraseIds),
   );
   rank("Phrase");
-  // A cadence confirms a change of key only as the goal of a likely phrase, so modulations are worked out once the phrases are ranked.
-  derive("modulations", (changes, standing) =>
-    derivedModulations(heard, found, changes, standing),
-  );
   derive("modulationTechniques", (changes) =>
     derivedModulationTechniques(heard, found, changes),
   );

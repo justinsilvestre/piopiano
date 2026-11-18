@@ -61,7 +61,7 @@ const analysis: Analysis = {
           [
             "away",
             [
-              { from: 0, to: 2, shortfall: 3 },
+              { from: 0, to: 2, shortfall: 4 },
               { from: 2, to: 8, shortfall: 0 },
             ],
           ],
@@ -113,23 +113,22 @@ describe("barPiecesOf", () => {
 
   describe("in the engine's analysis of Clementi's Sonatina", () => {
     const clementi = engineClementiSonatina();
-    /** The F♯ of measure 6, from which the engine hears G major. */
-    const fSharp = 35;
+    const ranksOfG = (eventIndex: number) => [
+      ...new Set(
+        piecesAt(clementi, eventIndex, "key:0:G")?.map(({ rank }) => rank),
+      ),
+    ];
 
-    it("draws C major as most likely up to the F♯ and less likely after it, before the cadence", () => {
-      expect(
-        piecesAt(clementi, 44, "key:0:C")?.map(({ start, rank }) => [
-          start,
-          rank,
-        ]),
-      ).toEqual([
-        [0, "MostLikely"],
-        [clementi.events[fSharp]?.onset, "Behind"],
-      ]);
+    it("draws G major, which the best path never takes, far behind C major before the cadence", () => {
+      expect(ranksOfG(44)).toEqual(["FarBehind"]);
+    });
+
+    it("draws G major nearer to C major once the cadence is heard", () => {
+      expect(ranksOfG(clementi.events.length - 1)).toEqual(["Behind"]);
     });
 
     it("draws a key the best path takes over its whole bar in one piece", () => {
-      expect(piecesAt(clementi, 44, "key:35:G")).toBeUndefined();
+      expect(piecesAt(clementi, 44, "key:0:C")).toBeUndefined();
     });
   });
 });

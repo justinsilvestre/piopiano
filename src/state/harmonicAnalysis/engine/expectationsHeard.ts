@@ -1,6 +1,7 @@
 /**
  * What a way of hearing leaves open and what the music has answered, read off the expectations the engine keeps.
  * An expectation belongs to a way of hearing that takes the reading that raises it, where it raises it, with everything it presumes.
+ * A key raises its expectations from its start, and they belong to a way of hearing that takes the key anywhere in its span.
  * Its answer there is the one a note gave, or a reading that the way of hearing also takes.
  */
 import {
@@ -36,6 +37,11 @@ export function expectationsHeard(
 ): readonly HeardExpectation[] {
   const isTakenAt = (id: string, event: number) =>
     takesAt(way, hypotheses, id, event);
+  // A key's span covers every place its key is offered, so a way of hearing may take it only after its start.
+  const isRaisedUnder = ({ raisedBy, from }: Expectation) =>
+    hypotheses.get(raisedBy)?.kind === "Key"
+      ? takes(way, hypotheses, raisedBy)
+      : isTakenAt(raisedBy, from);
   return [...expectations.values()]
     .filter(
       (each) =>
@@ -48,7 +54,7 @@ export function expectationsHeard(
     }))
     .filter(
       (held) =>
-        isTakenAt(held.expectation.raisedBy, held.expectation.from) ||
+        isRaisedUnder(held.expectation) ||
         isHeardGoingAgainst(held, hypotheses, way),
     )
     .sort((first, second) => first.expectation.from - second.expectation.from);
