@@ -51,15 +51,31 @@ describe("ideaPatternTable", () => {
     expect(ideaPatternTable(rows).split("\n")).toHaveLength(3);
   });
 
-  it("writes the moments named before those most likely", () => {
+  it("writes no share most likely for the cadential six-four, which the screen draws only where the likeliest reading takes it", () => {
     expect(ideaPatternTable(rows)).toContain(
-      "| 3 | 2 (67%) | 1 (33%) | 1 (33%) | 0 (0%) |",
+      "| 3 | 2 (67%) | 1 (33%) | – | – |",
     );
+  });
+
+  it("writes the share most likely for an applied chord", () => {
+    expect(
+      ideaPatternTable([
+        {
+          kind: "Sonatas",
+          results: [
+            {
+              ...result("Preferred", ["MostLikely", "Named"]),
+              idea: "Applied",
+            },
+          ],
+        },
+      ]),
+    ).toContain("| 1 | 1 (100%) | 1 (100%) | 1 (100%) | 0 (0%) |");
   });
 
   it("counts the moments whose chord is offered while the idea is not named", () => {
     expect(ideaPatternTable(rows)).toContain(
-      "| 0 (0%) | 1 (33%) | 0 (0%) / 0 (0%) |",
+      "| – | 1 (33%) | 0 (0%) / 0 (0%) |",
     );
   });
 
