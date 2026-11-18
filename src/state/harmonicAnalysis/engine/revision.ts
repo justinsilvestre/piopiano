@@ -19,6 +19,7 @@ import {
   PlacedHypotheses,
 } from "#state/harmonicAnalysis/engine/placedHypotheses.ts";
 import type { Range } from "#state/harmonicAnalysis/engine/rebuilding.ts";
+import { beginningAtAny } from "#state/harmonicAnalysis/engine/startIndex.ts";
 import { keyId } from "#state/harmonicAnalysis/patterns/key.ts";
 
 /** The hypotheses that changed, by id, each with the version seen before the change, or `undefined` for one that is new. */
@@ -157,6 +158,22 @@ export class Revision extends Map<string, Hypothesis> {
         ? listed
         : this.mergedInFirstSetOrder(listed, settled);
     });
+  }
+
+  /** The hypotheses of the kind, settled or not, that begin at one of the events, in the order they were first set. */
+  beginningAt(
+    kind: Hypothesis["kind"],
+    starts: readonly number[],
+  ): readonly Hypothesis[] {
+    const listed = this.inFirstSetOrder(
+      beginningAtAny(this.ofKind(kind), starts),
+    );
+    const settled = this.#shared.settled
+      .beginningAtInRankOrder(kind, starts)
+      .filter((each) => !super.has(each.id));
+    return settled.length === 0
+      ? listed
+      : this.mergedInFirstSetOrder(listed, settled);
   }
 
   /**
@@ -406,6 +423,19 @@ export function meeting(
   if (hypotheses instanceof Revision)
     return hypotheses.meeting(kinds, from, to);
   return ofKinds(hypotheses, kinds).filter((each) => meets(each, from, to));
+}
+
+/** The hypotheses of the kind, settled or not, that begin at one of the events. */
+export function beginningAt(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  kind: Hypothesis["kind"],
+  starts: readonly number[],
+): readonly Hypothesis[] {
+  if (hypotheses instanceof Revision)
+    return hypotheses.beginningAt(kind, starts);
+  return ofKinds(hypotheses, [kind]).filter((each) =>
+    starts.includes(each.start),
+  );
 }
 
 /** The key hypotheses, settled or not, of the key with the given id. */

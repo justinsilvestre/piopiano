@@ -20,8 +20,8 @@ import {
   keysByStatus,
 } from "#state/harmonicAnalysis/engine/keyStanding.ts";
 import {
+  beginningAt,
   type Changes,
-  meeting,
   type Revision,
 } from "#state/harmonicAnalysis/engine/revision.ts";
 import { beginningAtAny } from "#state/harmonicAnalysis/engine/startIndex.ts";
@@ -130,8 +130,8 @@ function dependentsOf(
   return [
     ...named,
     ...familyOf(
-      meeting(hypotheses, ["Chord"], chord.start, chord.start).flatMap(
-        (each) => (each.kind === "Chord" ? [each] : []),
+      beginningAt(hypotheses, "Chord", [chord.start]).flatMap((each) =>
+        each.kind === "Chord" ? [each] : [],
       ),
       chord,
     ).flatMap((each) =>
@@ -192,7 +192,7 @@ export function supportsOf(
   );
 }
 
-/** The chords, settled or not, whose spans meet the beginnings of the chords the hypothesis rests on: those `supportsAmong` reads. */
+/** The chords, settled or not, that begin where the chords the hypothesis rests on do: those `supportsAmong` reads. */
 export function chordsBeginningWith(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   hypothesis: Hypothesis,
@@ -201,13 +201,7 @@ export function chordsBeginningWith(
     const each = hypotheses.get(id);
     return each?.kind === "Chord" ? [each.start] : [];
   });
-  if (starts.length === 0) return [];
-  return meeting(
-    hypotheses,
-    ["Chord"],
-    Math.min(...starts),
-    Math.max(...starts),
-  );
+  return starts.length === 0 ? [] : beginningAt(hypotheses, "Chord", starts);
 }
 
 /** The hypotheses the given one rests on, as `supportsOf` gives them, looked up by id and among the chords given. */

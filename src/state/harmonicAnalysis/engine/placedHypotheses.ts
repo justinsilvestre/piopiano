@@ -60,6 +60,7 @@ export class PlacedHypotheses {
   readonly #byKeyName = new Map<string, Hypothesis[]>();
   readonly #all = new Map<Hypothesis["kind"], Hypothesis[]>();
   readonly #byEnd = new Map<string, Hypothesis[]>();
+  readonly #byStart = new Map<string, Placed[]>();
 
   get(id: string): Hypothesis | undefined {
     return this.#byId.get(id);
@@ -89,6 +90,11 @@ export class PlacedHypotheses {
     const kept = this.#byKind.get(hypothesis.kind) ?? keptOf([]);
     this.#byKind.set(hypothesis.kind, kept);
     const placed = { hypothesis, end, rank };
+    const beginning = `${hypothesis.kind}:${hypothesis.start}`;
+    this.#byStart.set(beginning, [
+      ...(this.#byStart.get(beginning) ?? []),
+      placed,
+    ]);
     const tier = tierOf(placed);
     if (tier === undefined) {
       kept.long.push(placed);
@@ -127,6 +133,17 @@ export class PlacedHypotheses {
       : inRankOrder(placedMeeting(kept, from, to)).map(
           (each) => each.hypothesis,
         );
+  }
+
+  /** The hypotheses of the kind that begin at one of the events, in order of rank. */
+  beginningAtInRankOrder(
+    kind: Hypothesis["kind"],
+    starts: Iterable<number>,
+  ): readonly Hypothesis[] {
+    const found = [...new Set(starts)].flatMap(
+      (start) => this.#byStart.get(`${kind}:${start}`) ?? [],
+    );
+    return inRankOrder(found).map((each) => each.hypothesis);
   }
 
   /** The hypotheses of the kind whose own span ends at the event, in the order they were kept. */

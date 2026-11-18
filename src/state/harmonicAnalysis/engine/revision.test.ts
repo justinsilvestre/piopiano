@@ -107,6 +107,14 @@ describe("Revision", () => {
       expect(settledOne().meeting(["Chord"], 4, 4)).toEqual([early, late]);
     });
 
+    it("finds it by where it begins, with the listed ones beginning there", () => {
+      const revision = revisionOf(early, chordForTest("also", [0, 2]));
+      revision.settle([early.id]);
+      expect(revision.beginningAt("Chord", [0]).map((each) => each.id)).toEqual(
+        ["early", "also"],
+      );
+    });
+
     it("finds it near a range", () => {
       expect(settledOne().near(["Chord"], [[5, 6]], 1)).toEqual([early, late]);
     });

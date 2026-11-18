@@ -27,6 +27,10 @@ describe("PlacedHypotheses", () => {
     expect(placed().meeting("Chord", 150, 151)).toEqual([long]);
   });
 
+  it("finds a hypothesis by where it begins", () => {
+    expect(placed().beginningAtInRankOrder("Chord", [10])).toEqual([short]);
+  });
+
   it("counts the event a span ends at as one it meets", () => {
     expect(placed().meeting("Chord", 12, 12)).toContain(short);
   });

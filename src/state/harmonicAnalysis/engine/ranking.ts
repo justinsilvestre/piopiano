@@ -50,8 +50,8 @@ import {
 } from "#state/harmonicAnalysis/engine/pathTrace.ts";
 import { resolutionCostsAmong } from "#state/harmonicAnalysis/engine/resolutionCosts.ts";
 import {
+  beginningAt,
   dependentsOf,
-  meeting,
   ofKinds,
 } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
@@ -409,11 +409,8 @@ function decorationsFinder(
     const found =
       known.get(key) ??
       new Set(
-        meeting(hypotheses, ["Chord"], chord.start, chord.start)
-          .filter(
-            (each) =>
-              each.kind === "Chord" && familyKey(each) === familyKey(chord),
-          )
+        beginningAt(hypotheses, "Chord", [chord.start])
+          .filter((each) => each.kind === "Chord" && familyKey(each) === key)
           .flatMap((each) =>
             dependentsOf(hypotheses, each.id).flatMap((id) => {
               const tone = hypotheses.get(id);
