@@ -79,13 +79,6 @@ export const harmonicAnalysisActions = {
     ({ type: ActionType.HARMONIC_ANALYSIS_SCORE_LOADED, steps }) as const,
   harmonicAnalysisSoundSet: (isOn: boolean) =>
     ({ type: ActionType.HARMONIC_ANALYSIS_SOUND_SET, isOn }) as const,
-  /** `boxWidth` is the width in pixels of the box the score scrolls in. */
-  harmonicAnalysisWholePassageSet: (isOn: boolean, boxWidth: number) =>
-    ({
-      type: ActionType.HARMONIC_ANALYSIS_WHOLE_PASSAGE_SET,
-      isOn,
-      boxWidth,
-    }) as const,
   /** Choosing again the element whose explanation is open closes it. */
   harmonicAnalysisExplanationChosen: (
     topic: Topic,

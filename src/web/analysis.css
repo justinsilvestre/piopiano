@@ -1096,12 +1096,7 @@ button.analysis-lane-name:hover {
   margin-top: 10px;
 }
 
-.analysis-whole-passage {
-  flex: none;
-  font-size: 0.9rem;
-}
-
-/* Fitting the score and the rows in their box: the blank margin above and below the score is cut away. */
+/* The blank margin above and below the score is cut away. */
 
 .analysis-score {
   /* A flow root keeps the score's negative margins inside the box, where they cut the score, instead of moving the box. */

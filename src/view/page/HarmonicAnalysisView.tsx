@@ -48,7 +48,6 @@ export function HarmonicAnalysisView({ model }: { model: Model }) {
         eventIndex={model.eventIndex}
         eventCount={eventCount(model)}
         playsNotes={model.playsNotes}
-        showsWholePassage={model.passageZoom !== undefined}
       />
       <div className="analysis-workspace">
         <HarmonicAnalysisTimeline model={model} />
@@ -178,13 +177,11 @@ function Transport({
   eventIndex,
   eventCount,
   playsNotes,
-  showsWholePassage,
 }: {
   analysis: Analysis;
   eventIndex: number;
   eventCount: number;
   playsNotes: boolean;
-  showsWholePassage: boolean;
 }) {
   const dispatch = useAppDispatch();
   const lastEvent = analysis.events.length - 1;
@@ -237,21 +234,6 @@ function Transport({
         />
         Play each note
       </label>
-      <label className="checkbox analysis-whole-passage">
-        <input
-          type="checkbox"
-          checked={showsWholePassage}
-          onChange={(event) =>
-            dispatch(
-              actions.harmonicAnalysisWholePassageSet(
-                event.target.checked,
-                scoreBoxWidth(),
-              ),
-            )
-          }
-        />
-        Show the whole passage
-      </label>
       <p className="analysis-position" aria-live="polite">
         <strong>{Position.label(analysis, event?.onset ?? 0)}</strong>
         <span className="analysis-position-count">
@@ -263,9 +245,4 @@ function Transport({
       </p>
     </section>
   );
-}
-
-/** The width in pixels of the box the score scrolls in, or 0 when it is not on the page. */
-function scoreBoxWidth(): number {
-  return document.querySelector("[data-score-scroller]")?.clientWidth ?? 0;
 }

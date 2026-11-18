@@ -1,12 +1,5 @@
 import clsx from "clsx";
-import {
-  type CSSProperties,
-  Fragment,
-  memo,
-  useEffect,
-  useMemo,
-  useRef,
-} from "react";
+import { type CSSProperties, Fragment, memo, useMemo } from "react";
 import { z } from "zod";
 import { parse } from "#core/schema.ts";
 import { actions } from "#state/app/appAction.ts";
@@ -24,7 +17,7 @@ import {
   analysisOf,
   type Model,
   type Placement,
-  USUAL_ZOOM,
+  SCORE_ZOOM,
 } from "#state/page/harmonicAnalysis.ts";
 import type { BarPiece } from "#state/page/harmonicAnalysisBarPieces.ts";
 import { changeCounts } from "#state/page/harmonicAnalysisChanges.ts";
@@ -94,7 +87,7 @@ const VOICE_FILLS: Readonly<Record<Voice, string>> = {
 const SCORE_TRIM_PER_ZOOM = 0.3;
 /** A bar narrower than this has no room for the mark of what changed beside its label. */
 const NARROW_BELOW = 64;
-/** A bar narrower than this, such as a one-beat chord when the whole passage is shown, has no room for padding either. */
+/** A bar narrower than this, such as one under a single short note, has no room for padding either. */
 const TIGHT_BELOW = 34;
 
 /**
@@ -106,7 +99,6 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
   const { placement, eventIndex } = model;
   const analysis = analysisOf(model);
   const { source, chosenId } = model;
-  const zoom = model.passageZoom ?? USUAL_ZOOM;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the voices depend only on these parts of the model.
   const noteFills = useMemo(
     () =>
@@ -160,10 +152,8 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
     [analysis, placement],
   );
   const stretch = stretchInView(model);
-  const box = useRefittedPassage(model.passageZoom !== undefined);
   return (
     <section
-      ref={box}
       className="analysis-timeline"
       aria-label="Score and analysis"
       data-score-scroller
@@ -173,7 +163,7 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
           className="analysis-score"
           style={
             {
-              "--score-trim": `${Math.round(zoom * SCORE_TRIM_PER_ZOOM)}px`,
+              "--score-trim": `${Math.round(SCORE_ZOOM * SCORE_TRIM_PER_ZOOM)}px`,
             } as CSSProperties
           }
         >
@@ -189,7 +179,7 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
             }}
             attributes={{
               "single-line": "",
-              zoom: String(zoom),
+              zoom: String(SCORE_ZOOM),
               "cursor-index": String(scoreStepOf(analysis, eventIndex)),
             }}
             events={{
@@ -297,28 +287,6 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
       </div>
     </section>
   );
-}
-
-/**
- * A reference for the box the score scrolls in. While the whole passage is shown, the passage is fitted again
- * whenever the box changes width, as it does when the window is resized.
- */
-function useRefittedPassage(isFitted: boolean) {
-  const dispatch = useAppDispatch();
-  const box = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const element = box.current;
-    if (!isFitted || element === null || !("ResizeObserver" in window)) return;
-    let width = element.clientWidth;
-    const observer = new ResizeObserver(() => {
-      if (element.clientWidth === width) return;
-      width = element.clientWidth;
-      dispatch(actions.harmonicAnalysisWholePassageSet(true, width));
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [isFitted, dispatch]);
-  return box;
 }
 
 const placementSchema = z.object({

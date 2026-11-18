@@ -151,20 +151,6 @@ test("choosing a reading's bar shows a closer look in view", async ({
   ).toBeInViewport();
 });
 
-test("showing the whole passage fits the score in its box", async ({
-  page,
-}) => {
-  await openAnalysis(page);
-  await page.getByLabel("Show the whole passage").check();
-  await expect
-    .poll(() =>
-      page
-        .locator(".analysis-timeline")
-        .evaluate((box) => box.scrollWidth <= box.clientWidth),
-    )
-    .toBe(true);
-});
-
 test("a cadence's name is shown whole in its bar", async ({ page }) => {
   await openAnalysis(page);
   await page.getByRole("button", { name: "End", exact: true }).click();

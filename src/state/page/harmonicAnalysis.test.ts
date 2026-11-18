@@ -20,7 +20,6 @@ import {
   type Model,
   openPassage,
   openPiece,
-  USUAL_ZOOM,
   update as updateWith,
 } from "#state/page/harmonicAnalysis.ts";
 import {
@@ -249,14 +248,6 @@ describe("harmonicAnalysis update of the part of the score drawn", () => {
     );
     expect(model.drawn).toBeUndefined();
   });
-
-  it("forgets it when the zoom changes", () => {
-    const [model] = update(
-      actions.harmonicAnalysisWholePassageSet(true, 700),
-      drawn,
-    );
-    expect(model.drawn).toBeUndefined();
-  });
 });
 
 describe("harmonicAnalysis update of the rows kept, with part of the score drawn", () => {
@@ -277,114 +268,6 @@ describe("harmonicAnalysis update of the rows kept, with part of the score drawn
   it("starts the rows afresh when the cursor moves outside the part drawn", () => {
     const [model] = update(actions.harmonicAnalysisEventChosen(40), busy);
     expect(model.rowsKept).toEqual(noRowsKept);
-  });
-});
-
-describe("harmonicAnalysis update of the whole passage", () => {
-  it("fits a passage wider than its box", () => {
-    const [model] = update(
-      actions.harmonicAnalysisWholePassageSet(true, 700),
-      placed(1400),
-    );
-    expect(model.passageZoom).toBe(35);
-  });
-
-  it("never enlarges the score past the usual zoom", () => {
-    const [model] = update(
-      actions.harmonicAnalysisWholePassageSet(true, 2000),
-      placed(1400),
-    );
-    expect(model.passageZoom).toBe(USUAL_ZOOM);
-  });
-
-  it("never shrinks the score below the smallest zoom", () => {
-    const [model] = update(
-      actions.harmonicAnalysisWholePassageSet(true, 100),
-      placed(1400),
-    );
-    expect(model.passageZoom).toBe(30);
-  });
-
-  it("forgets where the steps were placed when the zoom changes", () => {
-    const [model] = update(
-      actions.harmonicAnalysisWholePassageSet(true, 700),
-      placed(1400),
-    );
-    expect(model.placement).toBeUndefined();
-  });
-
-  it("keeps where the steps were placed when the passage already fits at the usual zoom", () => {
-    const [model] = update(
-      actions.harmonicAnalysisWholePassageSet(true, 2000),
-      placed(1400),
-    );
-    expect(model.placement).toBeDefined();
-  });
-
-  it("returns to the usual zoom when turned off", () => {
-    const [fitted] = update(
-      actions.harmonicAnalysisWholePassageSet(true, 700),
-      placed(1400),
-    );
-    const [model] = update(
-      actions.harmonicAnalysisWholePassageSet(false, 700),
-      fitted,
-    );
-    expect(model.passageZoom).toBeUndefined();
-  });
-
-  describe("before the score has reported its positions", () => {
-    const [waiting] = update(
-      actions.harmonicAnalysisWholePassageSet(true, 700),
-      init,
-    );
-
-    it("leaves the zoom as it is", () => {
-      expect(waiting.passageZoom).toBeUndefined();
-    });
-
-    it("fits the passage once the positions arrive", () => {
-      const [model] = update(
-        actions.harmonicAnalysisStepsPlaced([0, 10], 1400),
-        waiting,
-      );
-      expect(model.passageZoom).toBe(35);
-    });
-  });
-
-  describe("once the fitted score has been drawn", () => {
-    const [fitted] = update(
-      actions.harmonicAnalysisWholePassageSet(true, 700),
-      placed(1400),
-    );
-
-    it("shrinks the score again if it came out wider than its box", () => {
-      const [model] = update(
-        actions.harmonicAnalysisStepsPlaced([0, 10], 720),
-        fitted,
-      );
-      expect(model.passageZoom).toBe(34);
-    });
-
-    it("leaves a score that fits as it is, with its positions", () => {
-      const [model] = update(
-        actions.harmonicAnalysisStepsPlaced([0, 10], 690),
-        fitted,
-      );
-      expect([model.passageZoom, model.placement?.width]).toEqual([35, 690]);
-    });
-
-    it("fits the passage again when its box changes width", () => {
-      const [drawn] = update(
-        actions.harmonicAnalysisStepsPlaced([0, 10], 700),
-        fitted,
-      );
-      const [model] = update(
-        actions.harmonicAnalysisWholePassageSet(true, 650),
-        drawn,
-      );
-      expect(model.passageZoom).toBe(32);
-    });
   });
 });
 
