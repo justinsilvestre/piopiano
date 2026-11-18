@@ -99,6 +99,25 @@ describe("retentionOf", () => {
     });
   });
 
+  describe("for a reading held beneath the chords on the surface", () => {
+    it("keeps it", () => {
+      const base = reading();
+      const held = {
+        ...chordForTest("h", [2, undefined]),
+        kind: "HeldChord",
+        chord: chord("A", "Minor"),
+      } as unknown as Hypothesis;
+      const withHeld = {
+        ...base,
+        hypotheses: new Map([...base.hypotheses, ["h", held]]),
+        likelihoods: new Map([...base.likelihoods, ["h", 0.5]]),
+      };
+      expect(retentionOf(label("vi"), withHeld, EVENT_ONSETS).chord.kept).toBe(
+        0.5,
+      );
+    });
+  });
+
   describe("for a reading never opened", () => {
     it("does not keep it", () => {
       expect(chordOf("ii").kept).toBe(0);

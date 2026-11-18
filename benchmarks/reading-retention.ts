@@ -8,7 +8,7 @@ import {
   isChordReading,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
-import { ofKindAt } from "./hypothesis-index.ts";
+import { ofKindAt, readingKindOf } from "./hypothesis-index.ts";
 import type { PlacedLabel } from "./place-labels.ts";
 import { isSameKey, readsChordAs } from "./same-reading.ts";
 import { isShownAt, likelihoodAt } from "./shown-at.ts";
@@ -94,7 +94,9 @@ function layerRetention(
   let readings = 0;
   for (const { event, length } of stretches) {
     const covering = (
-      reading ? ofKindAt(reading.hypotheses, layer.kind, event) : []
+      reading
+        ? ofKindAt(reading.hypotheses, readingKindOf(layer.kind), event)
+        : []
     ).filter(
       (each) => reading !== undefined && isShownAt(reading, each, event),
     );
