@@ -30,6 +30,10 @@ import {
   isLongEnoughForPhrase,
   measuresBetween,
 } from "#state/harmonicAnalysis/engine/phraseLength.ts";
+import {
+  innerCadencesFinder,
+  phraseKeptOr,
+} from "#state/harmonicAnalysis/engine/phraseReuse.ts";
 import { changedVersions } from "#state/harmonicAnalysis/engine/rebuilding.ts";
 import {
   type Changes,
@@ -43,7 +47,10 @@ import {
   beatLengthOf,
   metricWeight,
 } from "#state/harmonicAnalysis/observations/metricWeight.ts";
-import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
+import type {
+  Observations,
+  ObservedNote,
+} from "#state/harmonicAnalysis/observations/observations.ts";
 import {
   phrase,
   phraseBegun,
@@ -95,6 +102,7 @@ export function derivedPhrases(
   const ends = [
     ...new Set(cadences.flatMap((each) => each.goalEnd ?? [])),
   ].sort((a, b) => a - b);
+  const inner = innerCadencesFinder(cadences);
   const found = new Map<string, PhraseHypothesis>();
   const starts = new Set([0]);
   for (const start of [0, ...ends]) {
@@ -102,7 +110,7 @@ export function derivedPhrases(
     for (const [goalStart, ending] of goals) {
       if (goalStart <= start || !isLongEnoughForPhrase(heard, start, goalStart))
         continue;
-      const hypothesis = phraseOf(heard, start, ending, cadences);
+      const hypothesis = phraseOf(heard, start, ending, inner);
       found.set(hypothesis.id, hypothesis);
       // Both books define a phrase by its cadence, so whether the phrase before was heard as likely does not decide where the next may begin
       // (Kostka, Payne & Almén, p. 150; Burstein & Straus, p. 112).
@@ -181,12 +189,30 @@ function groupedByGoal(
   return groups;
 }
 
+/** The phrase from the event to the goal of the cadences, as kept from the event before where nothing it is worked out from has changed. */
 function phraseOf(
   heard: Heard,
   start: number,
   cadences: readonly CadenceHypothesis[],
-  all: readonly CadenceHypothesis[],
+  inner: (after: number, before: number) => readonly CadenceHypothesis[],
 ): PhraseHypothesis {
+  const { goalStart } = cadences[0] as CadenceHypothesis;
+  const within = inner(start, goalStart);
+  return phraseKeptOr(heard, phraseId(start, goalStart), cadences, within, () =>
+    phraseWorkedOut(heard, start, cadences, within),
+  );
+}
+
+/**
+ * The phrase from the event to the goal of the cadences, given the cadences that end inside it,
+ * and whether it is final: whether nothing heard later can change it while those cadences stay as they are.
+ */
+function phraseWorkedOut(
+  heard: Heard,
+  start: number,
+  cadences: readonly CadenceHypothesis[],
+  within: readonly CadenceHypothesis[],
+): Readonly<{ phrase: PhraseHypothesis; isFinal: boolean }> {
   const { goalStart } = cadences[0] as CadenceHypothesis;
   const isOpen = cadences.some((each) => each.goalEnd === undefined);
   const end = isOpen
@@ -195,15 +221,8 @@ function phraseOf(
   const own = typicalityCost(heard, start, goalStart);
   const inside = [
     ...new Set(
-      all
-        .filter(
-          (each) =>
-            isLive(each) &&
-            each.goalStart > start &&
-            each.goalEnd !== undefined &&
-            each.goalEnd < goalStart &&
-            typicalityCost(heard, start, each.goalStart) <= own,
-        )
+      within
+        .filter((each) => typicalityCost(heard, start, each.goalStart) <= own)
         .flatMap((each) => each.goalEnd ?? []),
     ),
   ];
@@ -218,15 +237,20 @@ function phraseOf(
     heard.time,
   );
   const pauses = end === undefined ? undefined : pausesBefore(heard, end);
+  const goal = heard.events[goalStart];
+  const isFinal =
+    goal !== undefined &&
+    goal.onset + goal.measureLength <= heard.time &&
+    (end === undefined || pauses !== undefined);
   const met =
     1 +
     (inside.length === 0 ? 1 : 0) +
     (isReturnedInside ? 0 : 1) +
     (isReturnedAtGoal ? 0 : 1) +
     (pauses === true ? 1 : 0);
-  return {
+  const hypothesis = {
     kind: "Phrase",
-    id: `phrase:${start}:${goalStart}`,
+    id: phraseId(start, goalStart),
     layer: "Phrase",
     label: "Phrase",
     claim: `A phrase, ending with ${cadences.length === 1 ? "a cadence" : "one of the cadences"} heard at its goal.`,
@@ -262,7 +286,12 @@ function phraseOf(
     ],
     cadenceIds: cadences.map((each) => each.id),
     goal: goalStart,
-  };
+  } satisfies PhraseHypothesis;
+  return { phrase: hypothesis, isFinal };
+}
+
+function phraseId(start: number, goalStart: number): string {
+  return `phrase:${start}:${goalStart}`;
 }
 
 /**
@@ -398,6 +427,26 @@ const PER_WEAKER_GOAL = 0.5;
  * The number is a measure for comparing rival hypotheses, never shown to the user.
  */
 export function typicalityCost(
+  heard: Heard,
+  start: number,
+  goalStart: number,
+): number {
+  if (goalStart > heard.eventIndex)
+    return typicalityWorkedOut(heard, start, goalStart);
+  const kept = typicalitiesByPassage.get(heard.observations) ?? new Map();
+  typicalitiesByPassage.set(heard.observations, kept);
+  const key = `${start}:${goalStart}`;
+  const known = kept.get(key);
+  if (known !== undefined) return known;
+  const cost = typicalityWorkedOut(heard, start, goalStart);
+  kept.set(key, cost);
+  return cost;
+}
+
+/** The typicality costs of the phrases of a passage by start and goal, which nothing heard after the goal changes. */
+const typicalitiesByPassage = new WeakMap<Observations, Map<string, number>>();
+
+function typicalityWorkedOut(
   heard: Heard,
   start: number,
   goalStart: number,
