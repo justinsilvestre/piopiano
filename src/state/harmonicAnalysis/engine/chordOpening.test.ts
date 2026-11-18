@@ -326,6 +326,51 @@ describe("openedChords", () => {
       ).toBeUndefined();
     });
   });
+
+  describe("where a six-four resolves", () => {
+    const left = (name: string, length: number) => ({
+      name,
+      length,
+      hand: "LeftHand" as const,
+    });
+    const right = (name: string, length: number) => ({ name, length });
+    /**
+     * ii⁶ in B♭ major, then a six-four over F3 whose sixth, D4 in the left hand, and fourth, B♭4, fall to C4 and A4 half a beat later,
+     * which are struck again over F3 on the next beat, then I.
+     */
+    const sixFourOverF: readonly TestEvent[] = [
+      {
+        at: 0,
+        notes: [
+          left("Eb3", 0.25),
+          right("Eb4", 0.25),
+          right("G4", 0.25),
+          right("C5", 0.25),
+        ],
+      },
+      {
+        at: 0.25,
+        notes: [left("F3", 0.5), left("D4", 0.125), right("Bb4", 0.125)],
+      },
+      { at: 0.375, notes: [left("C4", 0.125), right("A4", 0.125)] },
+      { at: 0.5, notes: [left("C4", 0.25), right("A4", 0.25)] },
+      {
+        at: 0.75,
+        notes: [
+          left("Bb2", 0.25),
+          right("D4", 0.25),
+          right("F4", 0.25),
+          right("Bb4", 0.25),
+        ],
+      },
+    ];
+
+    it("opens the chord on the six-four's bass from where its fourth and sixth resolve", () => {
+      expect(
+        hypothesisAt(snapshotsOf(sixFourOverF), 3, "chord:2:F"),
+      ).toBeDefined();
+    });
+  });
 });
 
 describe("boundedRivals", () => {

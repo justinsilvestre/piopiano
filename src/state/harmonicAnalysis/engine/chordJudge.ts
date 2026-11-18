@@ -4,6 +4,10 @@
  * so that two voices moving together by step decorate it as one would, except where three or more notes outside it are struck together
  * with none of its members sounding, which are heard as a harmony of their own (Temperley, 2001, p. 160).
  * A decoration that the next note in its line fails to complete ends the span before the decoration, even after the span has ended.
+ * A six-four chord ends where the third or fifth above its bass sounds over that bass once its sixth and fourth have stopped sounding,
+ * unless the next notes struck pass on down by step from it over the same bass, as a passing tone would. The sixth and fourth are embellishing tones that fall by step to the fifth and third
+ * above the same bass, so the chord on that bass sounds from there, as V does after a cadential six-four and I after a pedal six-four
+ * (Burstein & Straus, p. 146; Kostka, Payne & Almén, pp. 135, 139).
  */
 
 import {
@@ -17,6 +21,7 @@ import type {
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
+  bassAt,
   type Heard,
   nextInLine,
   noteOf,
@@ -25,8 +30,10 @@ import {
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
 import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import {
+  type Chord,
   chordConditions,
   chordFit,
+  familyOf,
   pitchClassesOf,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
 import type { Role } from "#state/harmonicAnalysis/patterns/embellishment.ts";
@@ -37,6 +44,8 @@ const endings = {
     `It ends where the ${name} begins, which is neither one of its notes nor a note that can decorate it.`,
   undecorated: (name: string) =>
     `It ends before the ${name}, which did not go on as a note that decorates it would.`,
+  sixFourResolved: (name: string) =>
+    `It ends where the ${name} sounds over its bass in place of its sixth and fourth, ${SIX_FOUR_RESOLVED}`,
   leftBehind: (names: readonly string[]) => {
     const distinct = [...new Set(names)];
     const listed = distinct.map((name) => `the ${name}`).join(" and ");
@@ -45,6 +54,16 @@ const endings = {
       : `It ends where ${listed} begin together, outside it, with none of its notes sounding.`;
   },
 } as const;
+
+const SIX_FOUR_RESOLVED =
+  "which resolve down by step into the chord on that bass.";
+
+/** Whether the chord is a six-four whose span ended where its sixth and fourth resolved into the chord on its bass. */
+export function endsWhereSixFourResolves(hypothesis: ChordHypothesis): boolean {
+  return hypothesis.reasons.some(
+    (each) => !each.isMet && each.condition.endsWith(SIX_FOUR_RESOLVED),
+  );
+}
 
 /** How many notes outside a chord, struck together, tend to be heard as a harmony rather than as its ornaments (Temperley, 2001, p. 160). */
 const HARMONY_OF_ORNAMENTS = 3;
@@ -77,28 +96,38 @@ export function judgeEvent(
     const after = note === undefined ? undefined : nextInLine(heard, note);
     return after?.eventIndex === eventIndex ? after : undefined;
   };
-  const roleLeft = (pending: Pending) => {
+  // A note in place of a six-four's sixth and fourth is answered by the next notes struck, whatever line they join.
+  const isAnswered = (pending: Pending) =>
+    pending.isSixFourResolution
+      ? pending.eventIndex < eventIndex
+      : leaving(pending) !== undefined;
+  const roleLeft = (pending: Pending): Role | undefined => {
+    if (pending.isSixFourResolution)
+      return passesOverBass(heard, hypothesis, pending, eventIndex)
+        ? "Passing"
+        : undefined;
     const after = leaving(pending);
     return after === undefined
       ? undefined
       : roleLeftAs(pending, after, isMember(after));
   };
   const failed = hypothesis.pending.filter(
-    (pending) =>
-      leaving(pending) !== undefined && roleLeft(pending) === undefined,
+    (pending) => isAnswered(pending) && roleLeft(pending) === undefined,
   );
   const resolved = hypothesis.pending.flatMap((pending) => {
-    const role = roleLeft(pending);
+    const role = isAnswered(pending) ? roleLeft(pending) : undefined;
     return role === undefined ? [] : [{ pending, role }];
   });
-  let pending = hypothesis.pending.filter((each) => !leaving(each));
+  let pending = hypothesis.pending.filter((each) => !isAnswered(each));
   let memberIds = hypothesis.memberIds;
   let end = Math.min(
     hypothesis.end ?? Number.POSITIVE_INFINITY,
     ...failed.map((each) => each.eventIndex),
   );
   const reasons: Reason[] = failed.map((each) => ({
-    condition: endings.undecorated(nameOfNote(heard, each.noteId)),
+    condition: (each.isSixFourResolution
+      ? endings.sixFourResolved
+      : endings.undecorated)(nameOfNote(heard, each.noteId)),
     isMet: false,
     isFinding: true,
     noteIds: [each.noteId],
@@ -128,6 +157,7 @@ export function judgeEvent(
         memberIds = [...memberIds, note.id];
         continue;
       }
+      const isResolution = resolvesSixFour(heard, hypothesis, note);
       const approach = approachOver(
         heard,
         note,
@@ -136,13 +166,16 @@ export function judgeEvent(
         eventIndex === hypothesis.start,
       );
       if (approach !== undefined) {
-        pending = [...pending, approach];
-        tolerated.push(approach);
+        const waiting = { ...approach, isSixFourResolution: isResolution };
+        pending = [...pending, waiting];
+        tolerated.push(waiting);
         continue;
       }
       end = eventIndex;
       reasons.push({
-        condition: endings.other(nameOf(note.spelling)),
+        condition: (isResolution ? endings.sixFourResolved : endings.other)(
+          nameOf(note.spelling),
+        ),
         isMet: false,
         isFinding: true,
         noteIds: [note.id],
@@ -189,6 +222,96 @@ export function judgeEvent(
   };
 }
 
+/** The semitones above the bass of the notes that a six-four chord's sixth and fourth resolve to: a minor or major third, and a perfect fifth. */
+const FIVE_THREE = [3, 4, 7] as const;
+
+const FIFTH = 2;
+
+/**
+ * Whether the note, struck over the bass of a major or minor triad in second inversion heard with all its members, is the third or fifth above that bass,
+ * with neither the triad's root nor its third, its fourth and sixth above the bass, still sounding.
+ */
+function resolvesSixFour(
+  heard: Heard,
+  hypothesis: ChordHypothesis,
+  note: ObservedNote,
+): boolean {
+  if (
+    hypothesis.bassMember !== FIFTH ||
+    hypothesis.fit < 1 ||
+    !isMajorOrMinor(hypothesis.chord)
+  )
+    return false;
+  const [root, third, fifth] = pitchClassesOf(hypothesis.chord);
+  if (fifth === undefined || !isOverBassOf(heard, hypothesis, note.eventIndex))
+    return false;
+  const above = (note.pitchClass - fifth + 12) % 12;
+  return (
+    FIVE_THREE.some((each) => each === above) &&
+    !soundingAt(heard, note.eventIndex).some(
+      (each) => each.pitchClass === root || each.pitchClass === third,
+    )
+  );
+}
+
+/** Whether a note a step below the pending note is struck at the event, over the bass the chord stands on. */
+function passesOverBass(
+  heard: Heard,
+  hypothesis: ChordHypothesis,
+  pending: Pending,
+  eventIndex: number,
+): boolean {
+  return (
+    isOverBassOf(heard, hypothesis, eventIndex) &&
+    struckAt(heard, eventIndex).some((note) => {
+      const step = pending.midi - note.midi;
+      return step === 1 || step === 2;
+    })
+  );
+}
+
+/** Whether the bass at the event is the note the chord stands on where it begins, by pitch class. */
+function isOverBassOf(
+  heard: Heard,
+  hypothesis: ChordHypothesis,
+  eventIndex: number,
+): boolean {
+  const bass = pitchClassesOf(hypothesis.chord)[hypothesis.bassMember];
+  return bass !== undefined && bassAt(heard, eventIndex)?.pitchClass === bass;
+}
+
+function isMajorOrMinor(chord: Chord): boolean {
+  return (
+    familyOf(chord) === "Triad" &&
+    (chord.quality === "Major" || chord.quality === "Minor")
+  );
+}
+
+/** The id of the chord read as ending at the given event. */
+function boundedIdOf(hypothesis: ChordHypothesis, end: number): string {
+  return hypothesis.id.replace(
+    /^chord:\d+:/,
+    `chord:${hypothesis.start}-${end}:`,
+  );
+}
+
+/**
+ * The six-four judged, closed where its span ended where its sixth and fourth resolved, at an event where the reading of it that stops there is already heard.
+ * That reading says the same, so it takes the six-four's place.
+ */
+export function withoutRepeatedEnding(
+  hypotheses: ReadonlyMap<string, unknown>,
+  judged: ChordHypothesis,
+): ChordHypothesis {
+  return judged.status === "Ended" &&
+    judged.end !== undefined &&
+    endsWhereSixFourResolves(judged) &&
+    judged.id !== boundedIdOf(judged, judged.end) &&
+    hypotheses.has(boundedIdOf(judged, judged.end))
+    ? { ...judged, status: "Closed" }
+    : judged;
+}
+
 /** The chord read as ending at the given event, with what it heard before then: the rival of a hypothesis that goes on. */
 export function boundedAt(
   heard: Heard,
@@ -200,10 +323,7 @@ export function boundedAt(
   );
   return {
     ...hypothesis,
-    id: hypothesis.id.replace(
-      /^chord:\d+:/,
-      `chord:${hypothesis.start}-${end}:`,
-    ),
+    id: boundedIdOf(hypothesis, end),
     end,
     status: "Ended",
     memberIds,

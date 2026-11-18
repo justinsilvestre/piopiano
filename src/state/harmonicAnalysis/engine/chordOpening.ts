@@ -22,6 +22,8 @@
  * Where a chord's span ends, every note struck there can open chords, even one already open over a longer span with another member in the bass,
  * so that I–V–I⁶ is heard as three chords as well as one tonic decorated by the notes of V.
  * This holds too where a span's end is moved back, once a decoration in it turns out to be none.
+ * Where a six-four ends because its sixth and fourth resolve, the root-position chord on its bass opens there, even where a chord still open would take its notes:
+ * the six-four embellishes that chord, which sounds from where they resolve (Burstein & Straus, p. 146; Kostka, Payne & Almén, pp. 135, 139).
  */
 
 import { assumptions } from "#state/harmonicAnalysis/engine/assumptions.ts";
@@ -31,6 +33,7 @@ import {
 } from "#state/harmonicAnalysis/engine/chordAbsorption.ts";
 import {
   boundedAt,
+  endsWhereSixFourResolves,
   type Judgement,
   judgeEvent,
   struckAt,
@@ -107,6 +110,7 @@ export function openedChords(
     beatStart: firstEventOfBeat(heard),
   };
   const found = new Map<string, Judgement>();
+  const resolutions = resolvedSixFours(heard, context, before);
   const opened = [
     ...respelledByThird(heard, context),
     ...openedAtLatest(heard, context, boundaries.has(heard.eventIndex)),
@@ -114,6 +118,7 @@ export function openedChords(
       .filter((boundary) => boundary < heard.eventIndex)
       .flatMap((boundary) => openedAtBoundary(heard, context, boundary)),
     ...seventhsAdded(heard, context),
+    ...resolutions,
   ];
   for (const judged of opened)
     if (!hypotheses.has(judged.hypothesis.id))
@@ -130,14 +135,16 @@ export function openedChords(
         other.bassMember === hypothesis.bassMember &&
         chordId(other.chord) === chordId(hypothesis.chord),
     );
+  const resolving = new Set(resolutions.map((each) => each.hypothesis.id));
   return [...found.values()].filter(
     ({ hypothesis }) =>
-      !isOpenedEarlier(hypothesis) &&
-      !others.some(
-        (other) =>
-          repeatsPartOf(heard, hypothesis, other) ||
-          isAbsorbedBy(heard, hypothesis, other),
-      ),
+      resolving.has(hypothesis.id) ||
+      (!isOpenedEarlier(hypothesis) &&
+        !others.some(
+          (other) =>
+            repeatsPartOf(heard, hypothesis, other) ||
+            isAbsorbedBy(heard, hypothesis, other),
+        )),
   );
 }
 
@@ -261,6 +268,43 @@ function withSeventhAdded(
   );
   const candidate = { chord, notes, doubts: [] };
   return heldFrom(heard, candidate, triad.start, context);
+}
+
+/** The chords a six-four's sixth and fourth may resolve into over its bass. */
+const RESOLUTIONS = ["Major", "Minor", "DominantSeventh"] as const;
+
+/**
+ * The chords on the bass of each six-four whose span this event ended, or moved back, where its sixth and fourth resolved,
+ * heard from there from the notes sounding, each note struck there among their members, whether or not they have ended since.
+ */
+function resolvedSixFours(
+  heard: Heard,
+  context: Context,
+  before: ReadonlyMap<string, Hypothesis>,
+): readonly Judgement[] {
+  return context.chords
+    .filter(
+      (each) =>
+        each.end !== undefined &&
+        (each.end === heard.eventIndex ||
+          before.get(each.id)?.end !== each.end) &&
+        endsWhereSixFourResolves(each),
+    )
+    .flatMap((sixFour) => {
+      const bass = spelledMembers(sixFour.chord)[2];
+      const at = sixFour.end ?? heard.eventIndex;
+      if (bass === undefined) return [];
+      const sounding = soundingAt(heard, at);
+      const struck = struckAt(heard, at);
+      return RESOLUTIONS.flatMap((quality) => {
+        const chord: Chord = { root: bass, quality };
+        const notes = membersAmong(chord, sounding);
+        return isEnough(chord, notes) &&
+          struck.every((note) => notes.includes(note))
+          ? judgedOver(heard, { chord, notes, doubts: [] }, at, context, true)
+          : [];
+      });
+    });
 }
 
 /**
@@ -903,14 +947,15 @@ function heldFrom(
 }
 
 /**
- * The chord judged through every event from the given one to the latest, over each reading of the bass there, where it is still open,
- * with the doubts its notes raise over that bass.
+ * The chord judged through every event from the given one to the latest, over each reading of the bass there, where it is still open
+ * or, when asked, where its span has ended since, with the doubts its notes raise over that bass.
  */
 function judgedOver(
   heard: Heard,
   { chord, notes, doubts }: Candidate,
   from: number,
   { basses, beatStart }: Context,
+  isEndedKept = false,
 ): readonly Judgement[] {
   return basses(from)
     .filter(({ note }) => hasMemberInBass(chord, note, from))
@@ -929,8 +974,10 @@ function judgedOver(
         },
         from,
       );
-      return judged.hypothesis.status === "Open"
-        ? [{ ...judged, hypothesis: opened(judged.hypothesis) }]
+      if (judged.hypothesis.status === "Open")
+        return [{ ...judged, hypothesis: opened(judged.hypothesis) }];
+      return isEndedKept && judged.hypothesis.status === "Ended"
+        ? [judged]
         : [];
     });
 }

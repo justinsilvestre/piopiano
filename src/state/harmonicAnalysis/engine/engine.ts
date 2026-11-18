@@ -30,6 +30,7 @@ import { absorbedChords } from "#state/harmonicAnalysis/engine/chordAbsorption.t
 import {
   type Judgement,
   judgeEvent,
+  withoutRepeatedEnding,
 } from "#state/harmonicAnalysis/engine/chordJudge.ts";
 import {
   boundedRivals,
@@ -437,7 +438,7 @@ export function revised(
     else if (!isLive(hypothesis)) continue;
     else if (hypothesis.kind === "Chord") {
       const judged = judgeEvent(heard, inReach(hypothesis), heard.eventIndex);
-      found.set(hypothesis.id, judged.hypothesis);
+      found.set(hypothesis.id, withoutRepeatedEnding(found, judged.hypothesis));
       tolerate(hypothesis.id, judged);
     } else if (hypothesis.kind === "Embellishment")
       found.set(hypothesis.id, settled(heard, hypothesis, memory.reaches));
