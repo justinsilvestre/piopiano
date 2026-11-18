@@ -7,6 +7,7 @@ import {
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import { chordGroupIdsOf } from "./chord-group-ids.ts";
+import { ofKindAt } from "./hypothesis-index.ts";
 import { isShownAt } from "./shown-at.ts";
 
 /**
@@ -40,10 +41,10 @@ export function momentTallyOf(
   events: readonly TimedEvent[],
   reading: Reading | undefined,
 ): MomentTally {
-  const all = [...(reading?.hypotheses.values() ?? [])];
-  const keys = all.filter((each) => each.kind === "Key");
-  const chords = all.filter(isChordReading);
+  const hypotheses = reading?.hypotheses ?? new Map();
   return events.reduce((tally, { event, length }) => {
+    const keys = ofKindAt(hypotheses, "Key", event);
+    const chords = ofKindAt(hypotheses, "ChordReading", event);
     const distinct = (among: readonly Hypothesis[], nameOf: Naming) =>
       new Set(
         among
