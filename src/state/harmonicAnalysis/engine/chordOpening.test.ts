@@ -109,6 +109,37 @@ describe("openedChords", () => {
     expect(hypothesisAt(snapshotsOf(events), 2, "chord:0:Am7")).toBeUndefined();
   });
 
+  it("opens no chord from notes of the beat where one sounding with them is spelled for another chord", () => {
+    const events: readonly TestEvent[] = [
+      {
+        at: 0,
+        notes: [
+          { name: "D4", length: 0.25, hand: "LeftHand" },
+          { name: "Cb5", length: 0.25 },
+        ],
+      },
+      { at: 1 / 16, notes: [{ name: "F4", length: 1 / 16 }] },
+      { at: 2 / 16, notes: [{ name: "Ab4", length: 1 / 16 }] },
+    ];
+    expect(hypothesisAt(snapshotsOf(events), 2, "chord:0:B°7")).toBeUndefined();
+  });
+
+  it("opens no chord over a note held into the beat outside it", () => {
+    const events: readonly TestEvent[] = [
+      {
+        at: 0,
+        notes: [
+          { name: "C3", length: 0.25, hand: "LeftHand" },
+          { name: "E5", length: 0.5 },
+        ],
+      },
+      { at: 0.25, notes: [{ name: "G3", length: 1 / 16, hand: "LeftHand" }] },
+      { at: 5 / 16, notes: [{ name: "B3", length: 1 / 16, hand: "LeftHand" }] },
+      { at: 6 / 16, notes: [{ name: "D4", length: 1 / 16, hand: "LeftHand" }] },
+    ];
+    expect(hypothesisAt(snapshotsOf(events), 3, "chord:1:G")).toBeUndefined();
+  });
+
   describe("from a major triad's seventh struck without its root", () => {
     /** A D major triad over a D3 struck for a beat, then the given left-hand notes on the second beat. */
     const thenOnBeatTwo = (

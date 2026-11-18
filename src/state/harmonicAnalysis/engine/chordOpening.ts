@@ -2,6 +2,7 @@
  * Opening chord hypotheses. A struck note opens the chords it shares two members with among the notes of its beat,
  * even where an open chord could take it as a member or a decoration: hearing a new chord and hearing the old one decorated are rival hypotheses.
  * A note that a step soon follows in its line may be an ornament, so it does not count toward the members a chord needs to open (Temperley, 2001, pp. 151–52).
+ * Any other note held into a chord's start above the bass must be one of its members, and no note heard with it may be spelled as another chord's note with a member's sound.
  * A chord already open opens again only once another chord has begun since, or where a span ends with another of its members in the bass.
  * A major or minor triad heard from two notes needs its root among them, since an incomplete triad almost never leaves out its root (Kostka, Payne & Almén, p. 121).
  * The member an incomplete triad leaves out is usually its fifth (pp. 82, 121), and leaving out the third gives a hollow sonority that part writing avoids
@@ -317,8 +318,12 @@ function openedAtLatest(
         covers(each, note.eventIndex) &&
         pitchClassesOf(each.chord).includes(note.pitchClass),
     );
+  const isHeardFrom = (note: ObservedNote, start: number) =>
+    note.eventIndex >= Math.min(start, beat.start) ||
+    note.end > (heard.events[start]?.onset ?? heard.time) + TOLERANCE ||
+    lined.includes(note);
   const groupOf = (notes: readonly ObservedNote[]): Group => ({
-    notes,
+    notesFrom: (start) => notes.filter((note) => isHeardFrom(note, start)),
     startsOf: (chord) => [
       Math.min(
         first,
@@ -348,11 +353,14 @@ function openedAtLatest(
   return [];
 }
 
-/** A group of notes chords may open from, and the events each chord may begin at, earliest first. */
+/** A group of notes chords may open from: the notes a chord beginning at each event is heard from, and the events each chord may begin at, earliest first. */
 type Group = Readonly<{
-  notes: readonly ObservedNote[];
+  notesFrom: (start: number) => readonly ObservedNote[];
   startsOf: (chord: Chord) => readonly number[];
 }>;
+
+/** Times closer than this are the same time. */
+const TOLERANCE = 1 / 1024;
 
 function lowestOf(notes: readonly ObservedNote[]): ObservedNote | undefined {
   return notes.reduce<ObservedNote | undefined>(
@@ -383,7 +391,10 @@ function openedAtBoundary(
     chordsFrom(
       heard,
       trigger,
-      { notes: around, startsOf: () => [boundary, heard.eventIndex] },
+      {
+        notesFrom: () => around,
+        startsOf: () => [boundary, heard.eventIndex],
+      },
       context,
       boundary,
     ),
@@ -397,7 +408,7 @@ function openedAtBoundary(
 function chordsFrom(
   heard: Heard,
   trigger: ObservedNote,
-  { notes: group, startsOf }: Group,
+  { notesFrom, startsOf }: Group,
   context: Context,
   boundary: number | undefined,
 ): readonly Judgement[] {
@@ -422,8 +433,14 @@ function chordsFrom(
     );
   return chordsContaining(trigger.spelling).flatMap((chord) => {
     if (isOpen(chord)) return [];
-    const notes = membersAmong(chord, [...new Set([trigger, ...group])]);
     for (const start of new Set(startsOf(chord))) {
+      const heardFrom = [...new Set([trigger, ...notesFrom(start)])];
+      const notes = membersAmong(chord, heardFrom);
+      if (
+        isMisspelled(chord, heardFrom, notes) ||
+        isHeldOutside(heard, chord, heardFrom, start)
+      )
+        continue;
       const found = openedFrom(
         heard,
         { chord, notes },
@@ -593,6 +610,41 @@ function bassChoicesFinder(
     }
     return [...choices.values()];
   };
+}
+
+/**
+ * Whether a note held into the chord's start from before it lies outside the chord, though it has not shown itself to be an ornament.
+ * Notes struck within the span are judged as members or decorations as they come; a note held into it is not, so it must be a member.
+ * The bass is left to the rule on basses, since chords are heard over a pedal point outside them (Kostka, Payne & Almén, p. 210).
+ */
+function isHeldOutside(
+  heard: Heard,
+  chord: Chord,
+  notes: readonly ObservedNote[],
+  start: number,
+): boolean {
+  const onset = heard.events[start]?.onset ?? heard.time;
+  const pitchClasses = pitchClassesOf(chord);
+  const bass = bassAt(heard, start);
+  return notes.some(
+    (note) =>
+      note !== bass &&
+      note.eventIndex < start &&
+      note.end > onset + TOLERANCE &&
+      !pitchClasses.includes(note.pitchClass),
+  );
+}
+
+/** Whether a note has the pitch class of one of the chord's members but is spelled as another chord's note. */
+function isMisspelled(
+  chord: Chord,
+  notes: readonly ObservedNote[],
+  members: readonly ObservedNote[],
+): boolean {
+  const pitchClasses = pitchClassesOf(chord);
+  return notes.some(
+    (note) => pitchClasses.includes(note.pitchClass) && !members.includes(note),
+  );
 }
 
 /** The notes spelled as members of the chord, so that a diminished seventh chord, say, is not heard from notes spelled for another. */
