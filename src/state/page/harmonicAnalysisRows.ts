@@ -4,10 +4,11 @@
  * as bits, and the free row for a span is the first bit clear across the events it covers.
  */
 
+import { firstEventFrom } from "#state/page/harmonicAnalysisOnsets.ts";
+
 type Span = Readonly<{ start: number; end: number }>;
 
 const BITS = 32;
-const TOLERANCE = 1 / 1024;
 
 /** The row of each span, in the order given, from 0 for the top row. */
 export function rowsOf(
@@ -16,8 +17,8 @@ export function rowsOf(
 ): number[] {
   const occupied: number[][] = onsets.map(() => []);
   return spans.map((span) => {
-    const first = slotAt(onsets, span.start);
-    const last = slotAt(onsets, span.end);
+    const first = firstEventFrom(onsets, span.start);
+    const last = firstEventFrom(onsets, span.end);
     const taken: number[] = [];
     for (let slot = first; slot < last; slot++)
       (occupied[slot] ?? []).forEach((word, index) => {
@@ -31,18 +32,6 @@ export function rowsOf(
     }
     return row;
   });
-}
-
-/** The index of the first event beginning at or after the time, or the number of events if none does. */
-function slotAt(onsets: readonly number[], time: number): number {
-  let low = 0;
-  let high = onsets.length;
-  while (low < high) {
-    const middle = (low + high) >> 1;
-    if ((onsets[middle] ?? 0) < time - TOLERANCE) low = middle + 1;
-    else high = middle;
-  }
-  return low;
 }
 
 function firstClear(words: readonly number[]): number {

@@ -31,6 +31,10 @@ import {
 } from "#state/page/harmonicAnalysisChordGroupsShown.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
 import { placedInLane } from "#state/page/harmonicAnalysisLanePlacement.ts";
+import {
+  firstEventFrom,
+  onsetsOf,
+} from "#state/page/harmonicAnalysisOnsets.ts";
 import { scoreStepOf } from "#state/page/harmonicAnalysisScoreSteps.ts";
 
 export type Lane = Readonly<{
@@ -212,18 +216,15 @@ export function leftOf(
   placement: Placement,
   time: number,
 ): number {
-  const event = analysis.events.findIndex(
-    (each) => each.onset >= time - TOLERANCE,
-  );
-  if (event >= 0)
+  const onsets = onsetsOf(analysis);
+  const event = firstEventFrom(onsets, time);
+  if (event < onsets.length)
     return placement.lefts[scoreStepOf(analysis, event)] ?? placement.width;
-  const last = scoreStepOf(analysis, analysis.events.length - 1);
+  const last = scoreStepOf(analysis, onsets.length - 1);
   const lastLeft = placement.lefts[last] ?? 0;
   const after = placement.lefts[last + 1];
   return after !== undefined && after > lastLeft ? after : placement.width;
 }
-
-const TOLERANCE = 1 / 1024;
 
 /** Whether a bar's hypothesis has no rival ahead of it among the hypotheses proposed so far: none likelier, and none as likely that fits its pattern better. */
 function leaderFinder(

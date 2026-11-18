@@ -99,3 +99,28 @@ describe("timeOf", () => {
     expect(timeOf(meter, 2, 1)).toBe(1);
   });
 });
+
+describe("label, in a passage of many listed measures", () => {
+  const many = {
+    ...meter,
+    measures: Array.from({ length: 900 }, (_, index) => ({
+      number: index + 1,
+      start: index * 0.75,
+      length: 0.75,
+    })),
+  };
+
+  it("finds a measure far into the passage by where it starts", () => {
+    expect(label(many, 600 * 0.75 + 0.25)).toBe("Measure 601, beat 2");
+  });
+
+  it("finds the last measure", () => {
+    expect(label(many, 899 * 0.75)).toBe("Measure 900, beat 1");
+  });
+
+  it("counts a time a hair before a barline as on it", () => {
+    expect(
+      measuresLabel(many, { start: 3 * 0.75 - 1 / 2048, end: 3 * 0.75 + 0.25 }),
+    ).toBe("m. 4");
+  });
+});

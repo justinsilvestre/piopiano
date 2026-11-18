@@ -7,7 +7,12 @@ import type {
   Span,
   Standing,
 } from "#state/harmonicAnalysis/analysis.ts";
-import { stepAt, stepsUpTo } from "#state/harmonicAnalysis/beliefSteps.ts";
+import {
+  beliefAfter,
+  changesAfter,
+  changesOfUpTo,
+  stepAt,
+} from "#state/harmonicAnalysis/beliefSteps.ts";
 
 export type Belief = Readonly<{
   hypothesis: Hypothesis;
@@ -79,7 +84,7 @@ export function beliefIn(
   hypothesisId: string,
   eventIndex: number,
 ): Belief | undefined {
-  return stepAt(analysis, eventIndex).beliefOf.get(hypothesisId);
+  return beliefAfter(analysis, hypothesisId, eventIndex);
 }
 
 /** The revisions made at the given event, in order. */
@@ -87,9 +92,7 @@ export function changesAt(
   analysis: Analysis,
   eventIndex: number,
 ): readonly Change[] {
-  return eventIndex < analysis.events.length
-    ? stepAt(analysis, eventIndex).changes
-    : [];
+  return changesAfter(analysis, eventIndex);
 }
 
 /** Every revision of one hypothesis up to and including the given event, oldest first. */
@@ -98,9 +101,7 @@ export function historyOf(
   hypothesisId: string,
   eventIndex: number,
 ): readonly Change[] {
-  return stepsUpTo(analysis, eventIndex)
-    .flatMap((step) => step.changes)
-    .filter((change) => change.hypothesis.id === hypothesisId);
+  return changesOfUpTo(analysis, hypothesisId, eventIndex);
 }
 
 /** The time up to which the passage has been heard at an event: the onset of the next event, or the end of the passage. */

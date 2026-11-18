@@ -1,4 +1,5 @@
 import { type CSSProperties, useEffect, useRef } from "react";
+import { equals } from "#core/equals.ts";
 
 type Props = {
   /** Values set as properties of the element, such as `xml` and `marks`. */
@@ -26,13 +27,21 @@ export function ScoreSheet({
   const ref = useRef<HTMLElement>(null);
   const latestEvents = useRef(events);
   latestEvents.current = events;
+  // The element's properties can only be set, not read back, so the values last set are kept here to compare with.
+  const propertiesSet = useRef(new Map<string, unknown>());
 
   useEffect(() => {
     const element = ref.current;
     if (!element) return;
-    for (const [name, value] of Object.entries(properties))
-      if ((element as unknown as Record<string, unknown>)[name] !== value)
-        (element as unknown as Record<string, unknown>)[name] = value;
+    for (const [name, value] of Object.entries(properties)) {
+      if (
+        propertiesSet.current.has(name) &&
+        equals(propertiesSet.current.get(name), value)
+      )
+        continue;
+      propertiesSet.current.set(name, value);
+      (element as unknown as Record<string, unknown>)[name] = value;
+    }
   });
 
   const eventNames = Object.keys(events).sort().join(" ");

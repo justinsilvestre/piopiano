@@ -17,6 +17,7 @@ import {
   expectationsAt,
   rootFollowed,
 } from "#state/page/harmonicAnalysisHearing.ts";
+import { onsetsOf } from "#state/page/harmonicAnalysisOnsets.ts";
 import { rowsOf } from "#state/page/harmonicAnalysisRows.ts";
 
 export type ExpectedRow = Readonly<{
@@ -111,10 +112,6 @@ export function usualRowsNeededAt(
     1,
     ...barsOf(analysis, eventIndex, undefined).map((bar) => bar.row + 1),
   );
-}
-
-function onsetsOf(analysis: Analysis): readonly number[] {
-  return analysis.events.map((event) => event.onset);
 }
 
 /** The notes still expected at the event, each drawn at the next event. Nothing is expected past the last event. */

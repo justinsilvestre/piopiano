@@ -43,9 +43,7 @@ function measureAt(
   meter: Meter,
   time: number,
 ): Readonly<{ number: number; downbeat: number }> {
-  const listed = meter.measures
-    ?.filter((each) => each.start <= time + TOLERANCE)
-    .at(-1);
+  const listed = lastMeasureFrom(meter.measures ?? [], time);
   if (listed !== undefined)
     return { number: listed.number, downbeat: downbeatOf(meter, listed) };
   const count = Math.floor(time / meter.measureLength);
@@ -53,6 +51,21 @@ function measureAt(
     number: meter.firstMeasureNumber + count,
     downbeat: count * meter.measureLength,
   };
+}
+
+/** The last of the measures, listed in order, that begins at or before the time. */
+function lastMeasureFrom(
+  measures: readonly MeasurePlace[],
+  time: number,
+): MeasurePlace | undefined {
+  let low = 0;
+  let high = measures.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if ((measures[middle]?.start ?? 0) <= time + TOLERANCE) low = middle + 1;
+    else high = middle;
+  }
+  return measures[low - 1];
 }
 
 function downbeatOf(meter: Meter, measure: MeasurePlace): number {
