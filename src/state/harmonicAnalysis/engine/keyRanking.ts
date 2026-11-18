@@ -11,12 +11,12 @@ import type {
 } from "#state/harmonicAnalysis/analysis.ts";
 import type { Detour } from "#state/harmonicAnalysis/detour.ts";
 import { KEY_COUNT } from "#state/harmonicAnalysis/engine/keyProfiles.ts";
-import {
-  KEY_MARGIN,
-  type KeyRun,
-  type SegmentPlaces,
+import type {
+  KeyRun,
+  SegmentPlaces,
 } from "#state/harmonicAnalysis/engine/keyRuns.ts";
 import {
+  KEY_MARGIN,
   type KeySearch,
   keysThrough,
   preferredKeyAt,

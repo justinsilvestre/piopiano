@@ -6,13 +6,11 @@
 import type { ShortfallRun } from "#state/harmonicAnalysis/analysis.ts";
 import { KEY_COUNT } from "#state/harmonicAnalysis/engine/keyProfiles.ts";
 import {
+  KEY_MARGIN,
   type KeySearch,
   preferredKeyAt,
   shortfallAt,
 } from "#state/harmonicAnalysis/engine/keySearch.ts";
-
-/** How far behind the best labelling a key may fall at a segment and still be offered there. It matches the number of keys the engine held at a time before. */
-export const KEY_MARGIN = 8;
 
 /**
  * How many keys are offered at a segment at most, besides the key the best labelling held at the segment before, and those tied with the last.

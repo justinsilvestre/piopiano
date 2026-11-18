@@ -26,12 +26,12 @@ import {
 } from "#state/harmonicAnalysis/engine/keyRanking.ts";
 import { keyReasonFinder } from "#state/harmonicAnalysis/engine/keyReasons.ts";
 import {
-  KEY_MARGIN,
   type KeyRun,
   keyRunsOf,
   type SegmentPlaces,
 } from "#state/harmonicAnalysis/engine/keyRuns.ts";
 import {
+  KEY_MARGIN,
   type KeySearchState,
   newKeySearch,
   searchKeys,
@@ -91,12 +91,13 @@ export function steppedKeyLayer(
   // Before any note sounds, every key fits equally, which says nothing about any of them.
   if (!isAnyNoteHeard(heard)) return silentLayer(state);
   const segmentation = keySegmentationOf(heard.observations);
-  const { segmentOfEvent } = segmentation;
+  const { segmentOfEvent, starts, end, secondsPerWhole } = segmentation;
   const search = searchKeys(
     state.search,
     {
       count: (segmentOfEvent[heard.eventIndex] ?? 0) + 1,
       scoreOf: (segment) => keyScoresOf(heardSegmentOf(heard, segment)),
+      secondsAt: (segment) => (starts[segment] ?? end) * secondsPerWhole,
     },
     segmentOfEvent[keyHindsightStart(heard)] ?? 0,
   );
