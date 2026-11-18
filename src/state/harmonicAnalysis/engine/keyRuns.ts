@@ -35,6 +35,11 @@ export type KeyRun = Readonly<{
   leastWeighed: number | undefined;
   /** Whether the best labelling takes the key at a segment of the run that holds an event. */
   isTaken: boolean;
+  /**
+   * Where the best labelling first takes the key in the run: "Start" at the passage's first segment,
+   * otherwise the key it takes at the segment before. Undefined while it has not taken the key.
+   */
+  enteredFrom: number | "Start" | undefined;
   /** The run's shortfall at its events, equal neighbours merged. */
   places: readonly ShortfallRun[];
 }>;
@@ -105,6 +110,7 @@ function started(key: number, segment: number): Building {
     leastWeighed: undefined,
     leastWeighedShortfall: Infinity,
     isTaken: false,
+    enteredFrom: undefined,
     places: [],
   };
 }
@@ -132,6 +138,7 @@ function extended(
   places: SegmentPlaces,
 ): void {
   run.last = segment;
+  run.enteredFrom ??= entryAt(search, segment, run.key);
   const from = places.firstEventOf(segment);
   const to = Math.min(places.firstEventOf(segment + 1), places.latestEvent + 1);
   if (from >= to) return;
@@ -150,4 +157,14 @@ function extended(
   )
     run.places[run.places.length - 1] = { ...previous, to };
   else run.places.push({ from, to, shortfall });
+}
+
+/** Where the best labelling enters the key at the segment, if it takes the key there. */
+function entryAt(
+  search: KeySearch,
+  segment: number,
+  key: number,
+): number | "Start" | undefined {
+  if (preferredKeyAt(search, segment) !== key) return undefined;
+  return segment === 0 ? "Start" : preferredKeyAt(search, segment - 1);
 }

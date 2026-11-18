@@ -24,6 +24,7 @@ import {
   type NamedRun,
   noKeyRanking,
 } from "#state/harmonicAnalysis/engine/keyRanking.ts";
+import { keyReasonFinder } from "#state/harmonicAnalysis/engine/keyReasons.ts";
 import {
   type KeyRun,
   keyRunsOf,
@@ -46,7 +47,6 @@ import {
   allKeys,
   hasSignature,
   type Key,
-  keyConditions,
   keyId,
   keyName,
   majorKey,
@@ -106,7 +106,10 @@ export function steppedKeyLayer(
     return id === undefined ? [] : [{ id, run }];
   });
   const { ranking, kept } = keyRankingOf(search, named, state.ranking, places);
-  const given = named.map((each) => hypothesisOf(each, spell, places, held));
+  const reasonOf = keyReasonFinder(heard, search, spell);
+  const given = named.map((each) =>
+    hypothesisOf(each, { spell, reasonOf, places }, held),
+  );
   const window = search.state.frozenCount;
   return {
     state: {
@@ -154,11 +157,12 @@ export function keysHeard(
     : allKeys().filter((each) => hasSignature(each, signature));
 }
 
-const reason: Reason = {
-  condition: keyConditions.heard,
-  isMet: true,
-  noteIds: [],
-};
+/** How a run's key hypothesis is written: its key's spelling, its reason, and where its segments lie. */
+type Writing = Readonly<{
+  spell: (index: number) => Key;
+  reasonOf: (run: KeyRun) => Reason;
+  places: SegmentPlaces;
+}>;
 
 /** Where each segment's events lie, the first event at or after its start found by a binary search. */
 function segmentPlacesOf(
@@ -207,12 +211,12 @@ function spanOf(
 /** The key hypothesis the run gives, or the one held where it says the same. */
 function hypothesisOf(
   { id, run }: NamedRun,
-  spell: (index: number) => Key,
-  places: SegmentPlaces,
+  { spell, reasonOf, places }: Writing,
   held: ReadonlyMap<string, Hypothesis>,
 ): KeyHypothesis {
   const { start, end } = spanOf(run, places);
   const status = end === undefined ? "Open" : "Ended";
+  const reason = reasonOf(run);
   const known = held.get(id);
   if (
     known?.kind === "Key" &&

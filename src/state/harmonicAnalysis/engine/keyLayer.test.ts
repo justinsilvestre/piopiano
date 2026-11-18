@@ -19,6 +19,7 @@ const I = ["C3", "E4", "G4", "C5"];
 const IV = ["F3", "F4", "A4", "C5"];
 const V = ["G2", "D4", "G4", "B4"];
 const D = ["D3", "D4", "F#4", "A4"];
+const Gmaj7 = ["G3", "B3", "D4", "F#4"];
 
 /** Half-note chords, each a segment of its own: a cadence in C major twice, then G major with its F♯. */
 const toG = chords(I, IV, V, I, I, IV, V, I, V, D, V, I, D, V, D, V, D, V);
@@ -76,7 +77,7 @@ describe("steppedKeyLayer", () => {
       expect(layers[14]?.hypotheses).toEqual([]);
     });
 
-    it("says that the notes heard fit the key", () => {
+    it("claims the music is in its key", () => {
       expect(given(9, "key:8:D")?.claim).toBe("The music is in D major.");
     });
 
@@ -103,6 +104,61 @@ describe("steppedKeyLayer", () => {
       expect(
         again.hypotheses.find((each) => each.id === "key:0:G")?.confirmedBy,
       ).toBe("phrase:0:1");
+    });
+  });
+
+  describe("giving the reason for a key", () => {
+    const reasonOf = (event: number, id: string) =>
+      given(event, id)?.reasons[0]?.condition;
+
+    it("says the notes fit best a key the best path takes from the start", () => {
+      expect(reasonOf(0, "key:0:C")).toBe(
+        "The notes heard here fit C major best.",
+      );
+    });
+
+    it("says the notes fit almost as well a key the best path never takes, naming the key it takes", () => {
+      expect(reasonOf(0, "key:0:G")).toBe(
+        "The notes heard here fit G major almost as well as C major.",
+      );
+    });
+
+    it("says nothing of a single chord of another key", () => {
+      const heldAt1 = layers
+        .slice(0, 2)
+        .flatMap((layer) => layer.hypotheses)
+        .filter((each) => each.id === "key:0:C")
+        .at(-1);
+      expect(heldAt1?.reasons[0]?.condition).toBe(
+        "The notes heard here fit C major best.",
+      );
+    });
+
+    it("names the key whose notes lead over a stretch where the best path stays in its key", () => {
+      const throughF = layersOf(chords(I, V, I, V, IV, IV, IV, IV, I, V, I));
+      expect(
+        throughF
+          .flatMap((layer) => layer.hypotheses)
+          .filter((each) => each.id === "key:0:C")
+          .at(-1)?.reasons[0]?.condition,
+      ).toBe(
+        "The notes here fit F major slightly better, but not by enough to change key, so C major goes on.",
+      );
+    });
+
+    it("says the music changes into a key the best path enters from another", () => {
+      const toGWithoutC = layersOf(
+        chords(
+          ...Array.from({ length: 6 }, () => [I, V, I, IV]).flat(),
+          ...Array.from({ length: 8 }, () => Gmaj7),
+        ),
+      );
+      expect(
+        toGWithoutC[26]?.hypotheses.find((each) => each.id === "key:20:G")
+          ?.reasons[0]?.condition,
+      ).toBe(
+        "From here the notes fit G major so much better that the music changes key.",
+      );
     });
   });
 

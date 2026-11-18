@@ -145,9 +145,8 @@ export const monophonicModulation: Pattern = {
   presupposes: ["modulation"],
 };
 
-/** The conditions a key hypothesis and a change of key are checked against. */
+/** The conditions a change of key is checked against. */
 export const keyConditions = {
-  heard: "The notes heard here fit this key.",
   change:
     "The notes from here fit the new key well enough to outweigh the cost of a change of key.",
 } as const;
