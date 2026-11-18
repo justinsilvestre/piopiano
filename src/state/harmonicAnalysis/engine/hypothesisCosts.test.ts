@@ -3,6 +3,7 @@ import { chordForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.t
 import type { PhraseHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   chordStage,
+  noteCostOf,
   phraselessCostAt,
   phraseStage,
 } from "#state/harmonicAnalysis/engine/hypothesisCosts.ts";
@@ -16,6 +17,7 @@ import {
   phrase,
   phraseBegun,
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
+import { chord } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
 
 /** A C repeated in quarter notes for two measures of 4/4 and the downbeat after them. */
 const quarters: readonly TestEvent[] = Array.from(
@@ -111,5 +113,21 @@ describe("chordStage", () => {
 
   it("charges a chord one change of chord on its downbeat for each doubt standing as it begins", () => {
     expect(costAtStart([1, 2]) - costAtStart([])).toBe(2);
+  });
+});
+
+describe("noteCostOf", () => {
+  /** A B falling to A in quarter notes, heard to the A. */
+  const heard = heardAll([
+    { at: 0, notes: [{ name: "B4", length: 1 / 4 }] },
+    { at: 1 / 4, notes: [{ name: "A4", length: 1 / 4 }] },
+  ]);
+  const [b] = heard.notes;
+
+  it("charges a major seventh as much as a note outside the chord", () => {
+    if (b === undefined) throw new Error("No B heard.");
+    expect(noteCostOf(heard, chord("C", "MajorSeventh"), b)).toBe(
+      noteCostOf(heard, chord("C"), b),
+    );
   });
 });
