@@ -1,4 +1,5 @@
 /** Writes the summary of a run as Markdown: by kind of piece and by piece, what the engine offers and prefers beside the experts' readings. */
+import { cadenceSections } from "./cadence-report.ts";
 import { IDEA_EXPLANATION, ideaTable } from "./idea-report.ts";
 import { isClearlyAligned } from "./label-fit.ts";
 import { type PieceResult, sections } from "./summary-sections.ts";
@@ -58,6 +59,12 @@ function markdownOf(
       byKind.map(({ name, pieces }) => ({
         kind: name,
         results: pieces.flatMap((piece) => piece.ideas),
+      })),
+    ),
+    ...cadenceSections(
+      byKind.map(({ name, pieces }) => ({
+        kind: name,
+        figures: pieces.map((piece) => piece.cadences),
       })),
     ),
     ...(showsPieces ? ["## By piece", ...sections(byPiece, "none")] : []),

@@ -10,10 +10,14 @@ import type { Step } from "#state/score/step.ts";
 import { type Totals, totalsOf } from "./agreement-totals.ts";
 import { comparedSpansOf } from "./analyst-comparison.ts";
 import { type PairTotals, pairTotalsOf } from "./analyst-totals.ts";
+import { labelledCadencesOf } from "./cadence-labels.ts";
+import { minutesOf, scoreFactsOf } from "./cadence-score.ts";
+import { type CadenceFigures, cadenceFiguresOf } from "./cadence-standing.ts";
 import { type Differences, differencesOf } from "./expert-differences.ts";
 import { expertTimelineOf } from "./expert-timeline.ts";
 import { type LabelAgreement, labelAgreementsOf } from "./label-agreement.ts";
 import { type Alignment, alignmentOf } from "./label-fit.ts";
+import { phraseMarksOf } from "./phrase-marks.ts";
 import { type PieceReadings, pieceReadingsOf } from "./piece-readings.ts";
 import { type PlacedLabel, placeLabels } from "./place-labels.ts";
 import { type RomanText, readRomanText } from "./read-roman-text.ts";
@@ -22,16 +26,24 @@ import {
   retentionsOf,
   summedRetentions,
 } from "./reading-retention.ts";
+import { referenceCadencesOf } from "./reference-cadences.ts";
 import { type Passage, passageOf } from "./reference-passage.ts";
 import { themeEndOf as themeEndIn } from "./theme-end.ts";
 
 /**
  * What to measure: the piece's score as the extraction gives it, each expert's analysis in RomanText,
+ * with the table of the expert's cadence labels where the expert labels cadences (DCML's harmonies table)
+ * and whether the expert marks phrase ends with "||",
  * whether it runs to its end or to the end of its theme, and the number of measures to stop after, if any.
  */
 export type PieceJob = Readonly<{
   score: Readonly<{ steps: readonly Step[]; measures: readonly Measure[] }>;
-  experts: readonly Readonly<{ name: string; text: string }>[];
+  experts: readonly Readonly<{
+    name: string;
+    text: string;
+    cadenceTable: string | undefined;
+    marksPhraseEnds: boolean;
+  }>[];
   ends: "Piece" | "Theme";
   measures: number | undefined;
 }>;
@@ -58,6 +70,7 @@ export type PieceMeasurement = Readonly<{
   experts: readonly ExpertFigures[];
   between: PairTotals | undefined;
   differences: Differences | undefined;
+  cadences: CadenceFigures;
   details: readonly ExpertDetail[];
 }> &
   PieceReadings;
@@ -97,6 +110,7 @@ export function measurePiece(job: PieceJob): PieceMeasurement {
     ),
     between: spans && pairTotalsOf(spans),
     differences: spans && differencesOf(spans, snapshots, onsets),
+    cadences: cadencesOf(job, { placed, romanTexts, snapshots, passage }),
     details,
     ...pieceReadingsOf(
       job.experts.map((each, index) => ({
@@ -107,6 +121,47 @@ export function measurePiece(job: PieceJob): PieceMeasurement {
       { snapshots, passage },
     ),
   };
+}
+
+function cadencesOf(
+  job: PieceJob,
+  {
+    placed,
+    romanTexts,
+    snapshots,
+    passage,
+  }: Readonly<{
+    placed: readonly (readonly PlacedLabel[])[];
+    romanTexts: readonly RomanText[];
+    snapshots: ReturnType<typeof analyse>;
+    passage: Passage;
+  }>,
+): CadenceFigures {
+  const score = scoreFactsOf(
+    passage,
+    romanTexts[0] ?? { beatLength: 0.25, meters: [] },
+  );
+  const reference = referenceCadencesOf(
+    job.experts.map((each, index) => ({
+      name: each.name,
+      labels: placed[index] ?? [],
+      labelled:
+        each.cadenceTable === undefined
+          ? undefined
+          : labelledCadencesOf(each.cadenceTable),
+      phraseMarks: each.marksPhraseEnds ? phraseMarksOf(each.text) : undefined,
+    })),
+    score,
+  );
+  return cadenceFiguresOf(
+    reference,
+    snapshots,
+    {
+      onsets: passage.steps.map((step) => step.timestamp),
+      minutes: minutesOf(passage),
+    },
+    score,
+  );
 }
 
 /** The last measure of the theme, where the piece is analysed to its theme's end, as the first analysis marks it. Throws where it does not. */

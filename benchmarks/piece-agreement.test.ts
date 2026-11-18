@@ -9,7 +9,12 @@ const bars = [tonic, dominant, tonic];
 const job = (texts: readonly string[], ends: PieceJob["ends"] = "Piece") =>
   measurePiece({
     score: { steps: stepsOf(bars), measures: measuresOf(bars) },
-    experts: texts.map((text, index) => ({ name: `expert ${index}`, text })),
+    experts: texts.map((text, index) => ({
+      name: `expert ${index}`,
+      text,
+      cadenceTable: undefined,
+      marksPhraseEnds: false,
+    })),
     ends,
     measures: undefined,
   });

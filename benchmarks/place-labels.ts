@@ -14,8 +14,7 @@ export function placeLabels(
   measures: ReadonlyMap<number, MeasureSpan>,
 ): readonly PlacedLabel[] {
   const beatAt = (measure: number) =>
-    meters.filter((meter) => meter.fromMeasure <= measure).at(-1)?.beatLength ??
-    beatLength;
+    beatLengthAt({ beatLength, meters }, measure);
   const onsets = labels.flatMap((label) => {
     const measure = measures.get(label.measure);
     return measure === undefined
@@ -35,4 +34,15 @@ export function placeLabels(
     onset,
     end: onsets[index + 1]?.onset ?? passageEnd,
   }));
+}
+
+/** The length of a beat in the measure, in whole notes, in the time signature the analysis gives it. */
+export function beatLengthAt(
+  { beatLength, meters }: Pick<RomanText, "beatLength" | "meters">,
+  measure: number,
+): number {
+  return (
+    meters.filter((meter) => meter.fromMeasure <= measure).at(-1)?.beatLength ??
+    beatLength
+  );
 }

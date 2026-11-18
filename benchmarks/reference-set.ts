@@ -14,8 +14,15 @@ export type Kind =
 
 export type Root = "Corpus" | "Tavern" | "Beethoven" | "Local";
 
-/** An expert's analysis: a short name for the expert, used to total each expert's figures over a kind, and its file beside the score. */
-export type Expert = Readonly<{ name: string; file: string }>;
+/**
+ * An expert's analysis: a short name for the expert, used to total each expert's figures over a kind, and its file beside the score.
+ * `marksPhraseEnds` says that the analysis writes "||" after the last label of each phrase, as the TAVERN encoders do.
+ */
+export type Expert = Readonly<{
+  name: string;
+  file: string;
+  marksPhraseEnds?: boolean;
+}>;
 
 /**
  * A piece of the set. `folder` is the piece's folder under both of its roots. `ends` says whether the piece is analysed to its end,
@@ -194,8 +201,8 @@ const REFERENCE_SET: readonly ReferencePiece[] = [
     analyses: {
       root: "Corpus" as const,
       experts: [
-        { name: "TAVERN a", file: "analysis.txt" },
-        { name: "TAVERN b", file: "analysis_B.txt" },
+        { name: "TAVERN a", file: "analysis.txt", marksPhraseEnds: true },
+        { name: "TAVERN b", file: "analysis_B.txt", marksPhraseEnds: true },
       ],
     },
     ends: "Theme" as const,

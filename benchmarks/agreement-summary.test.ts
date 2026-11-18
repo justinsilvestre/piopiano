@@ -35,6 +35,14 @@ const piece = (name: string, fit = 0.4): PieceResult => ({
   blanks: summedMusicBlanks([]),
   partingPlaces: [],
   ideas: [],
+  cadences: {
+    minutes: 1,
+    references: [],
+    differences: [],
+    falseAtTheTime: [],
+    falseInHindsight: [],
+    derivations: [],
+  },
 });
 
 describe("isCounted", () => {
