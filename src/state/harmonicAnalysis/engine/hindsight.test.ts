@@ -236,26 +236,26 @@ describe("settledFinder", () => {
     });
   });
 
-  describe("for an unlikely phrase with no end", () => {
-    const phraseTo = (goalEnd: number | undefined) =>
+  describe("for a phrase with no end, resting on a cadence whose goal still sounds", () => {
+    const phraseFrom = (start: number, status: string) =>
       settledFinder(
         new Map<string, Hypothesis>([
           [
             "cadence",
             {
-              ...chordForTest("cadence", [0, goalEnd]),
+              ...chordForTest("cadence", [start, undefined]),
               kind: "Cadence",
-              goalStart: 2,
-              goalEnd,
+              goalStart: 8,
+              goalEnd: undefined,
             } as unknown as Hypothesis,
           ],
           [
             "phrase",
             {
-              ...chordForTest("phrase", [0, undefined], ["cadence"]),
+              ...chordForTest("phrase", [start, undefined], ["cadence"]),
               kind: "Phrase",
               pattern: phrase,
-              status: "Unlikely",
+              status,
               cadenceIds: ["cadence"],
             } as unknown as Hypothesis,
           ],
@@ -263,12 +263,20 @@ describe("settledFinder", () => {
         5,
       )("phrase");
 
-    it("settles it where its goal chord ended before the start", () => {
-      expect(phraseTo(3)).toBe(true);
+    it("settles it where it is unlikely and began before the start", () => {
+      expect(phraseFrom(4, "Unlikely")).toBe(true);
     });
 
-    it("does not settle it while its goal chord sounds", () => {
-      expect(phraseTo(undefined)).toBe(false);
+    it("settles it where it is closed and began before the start", () => {
+      expect(phraseFrom(4, "Closed")).toBe(true);
+    });
+
+    it("does not settle it where it began at the start", () => {
+      expect(phraseFrom(5, "Unlikely")).toBe(false);
+    });
+
+    it("does not settle it while it is open", () => {
+      expect(phraseFrom(4, "Open")).toBe(false);
     });
   });
 

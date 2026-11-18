@@ -13,10 +13,6 @@ import type {
   Observations,
   ObservedEvent,
 } from "#state/harmonicAnalysis/observations/observations.ts";
-import {
-  phrase,
-  phraseBegun,
-} from "#state/harmonicAnalysis/patterns/cadence.ts";
 
 /**
  * How many seconds of music back from the latest event the engine's hindsight reaches.
@@ -74,8 +70,7 @@ export function isBeyondHindsight(
  * - a reading of chords or numerals heard together, such as a succession, a tonicization, a progression, a sequence, an embellishing chord
  *   or an embellishing tone, unlikely or closed, ends where the last of the chords or numerals it rests on does;
  * - a cadence, unlikely or closed, ends where its goal chord does;
- * - a phrase heard to its cadences, unlikely or closed, ends where the last of their goal chords does;
- * - a phrase under way, unlikely or closed, is weighed only where it begins, so it ends right after that.
+ * - a phrase, unlikely or closed, ends right after it begins, so that it settles once the music it began with lies behind the hindsight.
  */
 export function settlingEndOf(
   hypothesis: Hypothesis,
@@ -88,18 +83,8 @@ export function settlingEndOf(
     return latestEndOf(hypothesis.restsOn, hypotheses);
   if (hypothesis.kind === "Cadence")
     return goalChordEndOf(hypothesis, hypotheses);
-  if (hypothesis.kind !== "Phrase") return undefined;
-  if (hypothesis.pattern === phraseBegun) return hypothesis.start + 1;
-  if (hypothesis.pattern !== phrase) return undefined;
-  const ends = hypothesis.cadenceIds.map((id) => {
-    const cadence = hypotheses.get(id);
-    return cadence?.kind === "Cadence"
-      ? goalChordEndOf(cadence, hypotheses)
-      : undefined;
-  });
-  return ends.length === 0 || ends.includes(undefined)
-    ? undefined
-    : Math.max(...(ends as number[]));
+  if (hypothesis.kind === "Phrase") return hypothesis.start + 1;
+  return undefined;
 }
 
 /** The kinds of hypothesis that read only the chords or numerals they rest on, besides a key. */
@@ -154,6 +139,8 @@ export function isSettledSpan(
  * Whether the hypothesis with the given id, as the engine held it, is settled: it ended before the start of the hindsight,
  * and so did everything it rests on, apart from keys. How a key stands at a place before the start of the hindsight is final (see `keyLayer.ts`),
  * so a reading built on a key over music before it, such as a Roman numeral, settles there although the key is still open.
+ * A phrase set aside with no end settles once it began before the start of the hindsight, whatever it rests on,
+ * since the music it would be heard from again is music the listener has left behind.
  */
 export function settledFinder(
   hypotheses: ReadonlyMap<string, Hypothesis>,
@@ -169,14 +156,23 @@ export function settledFinder(
     const settled =
       hypothesis !== undefined &&
       isSettledSpan(hypothesis, hypotheses, start) &&
-      hypothesis.restsOn.every((ground) => {
-        const each = hypotheses.get(ground);
-        return each === undefined || each.kind === "Key" || isSettled(ground);
-      });
+      (isSetAsidePhrase(hypothesis) ||
+        hypothesis.restsOn.every((ground) => {
+          const each = hypotheses.get(ground);
+          return each === undefined || each.kind === "Key" || isSettled(ground);
+        }));
     known.set(id, settled);
     return settled;
   };
   return isSettled;
+}
+
+function isSetAsidePhrase(hypothesis: Hypothesis): boolean {
+  return (
+    hypothesis.kind === "Phrase" &&
+    hypothesis.end === undefined &&
+    !isLive(hypothesis)
+  );
 }
 
 /**
