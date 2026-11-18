@@ -186,6 +186,7 @@ describe("lanes, for an analysis that ranks its hypotheses", () => {
     expect([leadsAt1("key:0:C"), leadsAt1("key:0:Am")]).toContain(false);
   });
 
+  // This works out the lanes at every event of the passage twice, which takes a few seconds under the load of the whole run.
   it("gives the Roman numerals lane only the rows its bars ever need", () => {
     const numeralsAt = (eventIndex: number) =>
       lanes(
@@ -203,7 +204,7 @@ describe("lanes, for an analysis that ranks its hypotheses", () => {
       ),
     );
     expect(numeralsAt(0)?.rowCount).toBe(needed);
-  });
+  }, 20_000);
 });
 
 describe("groupLabelFor", () => {

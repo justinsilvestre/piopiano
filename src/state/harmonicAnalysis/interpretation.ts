@@ -3,6 +3,7 @@
  * no two of them are rivals, and each has everything it depends on.
  * Interpretations are worked out from the hypotheses' links, so an analysis does not list them.
  */
+import { keptRecently } from "#core/keptRecently.ts";
 import {
   type Analysis,
   hypothesisOf,
@@ -65,6 +66,8 @@ export function mostLikelyInterpretationAt(
 
 type Kept<Value> = WeakMap<Analysis, Map<number, Value>>;
 
+/** How many events' interpretations are kept, enough for the events around the cursor. */
+const INTERPRETATIONS_KEPT = 16;
 const allKept: Kept<readonly Interpretation[]> = new WeakMap();
 const mostLikelyKept: Kept<Interpretation | undefined> = new WeakMap();
 
@@ -76,10 +79,7 @@ function kept<Value>(
 ): Value {
   const known = values.get(analysis) ?? new Map<number, Value>();
   values.set(analysis, known);
-  if (known.has(eventIndex)) return known.get(eventIndex) as Value;
-  const found = workOut();
-  known.set(eventIndex, found);
-  return found;
+  return keptRecently(known, eventIndex, INTERPRETATIONS_KEPT, workOut);
 }
 
 function interpretationsWorkedOut(

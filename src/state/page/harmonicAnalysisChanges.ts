@@ -3,8 +3,10 @@
  * which are the event's main news, and then the changes to the other readings, with what the note answered of what that way of hearing expected. The way of hearing followed is the most likely one
  * that takes the chosen reading, if one is chosen (see `interpretationFollowed`).
  */
+
 import { sortBy } from "#core/compare.ts";
 import { equals } from "#core/equals.ts";
+import { keptRecently } from "#core/keptRecently.ts";
 import type {
   Analysis,
   Evidence,
@@ -71,11 +73,12 @@ export function changeList(
   eventIndex: number,
   chosenId?: string,
 ): ChangeList {
-  const known = listsOf(analysis);
   const key = keyOf(eventIndex, chosenId);
-  const found = known.get(key) ?? listWorkedOut(analysis, eventIndex, chosenId);
-  known.set(key, found);
-  return found;
+  return keptRecently(listsOf(analysis), key, LISTS_KEPT, () => {
+    const list = listWorkedOut(analysis, eventIndex, chosenId);
+    countsOf(analysis).set(key, countOf(list));
+    return list;
+  });
 }
 
 /**
@@ -88,19 +91,18 @@ export function changeCounts(
   chosenId: string | undefined,
   eventIndex: number,
 ): readonly (number | undefined)[] {
-  const known = listsOf(analysis);
-  return analysis.events.map((_, index) => {
-    const list =
-      index === eventIndex
-        ? changeList(analysis, index, chosenId)
-        : index < eventIndex
-          ? known.get(keyOf(index, chosenId))
-          : undefined;
-    return list?.main.reduce(
-      (count, group) => count + 1 + group.followers.length,
-      0,
-    );
-  });
+  changeList(analysis, eventIndex, chosenId);
+  const known = countsOf(analysis);
+  return analysis.events.map((_, index) =>
+    index <= eventIndex ? known.get(keyOf(index, chosenId)) : undefined,
+  );
+}
+
+function countOf(list: ChangeList): number {
+  return list.main.reduce(
+    (count, group) => count + 1 + group.followers.length,
+    0,
+  );
 }
 
 function listsOf(analysis: Analysis): Map<string, ChangeList> {
@@ -109,11 +111,20 @@ function listsOf(analysis: Analysis): Map<string, ChangeList> {
   return known;
 }
 
+function countsOf(analysis: Analysis): Map<string, number> {
+  const known = countsByAnalysis.get(analysis) ?? new Map<string, number>();
+  countsByAnalysis.set(analysis, known);
+  return known;
+}
+
 function keyOf(eventIndex: number, chosenId: string | undefined): string {
   return JSON.stringify([eventIndex, chosenId]);
 }
 
+/** The change lists most recently worked out, and the count of changes of every list worked out so far, which the dots under the score show. */
 const listsByAnalysis = new WeakMap<Analysis, Map<string, ChangeList>>();
+const countsByAnalysis = new WeakMap<Analysis, Map<string, number>>();
+const LISTS_KEPT = 16;
 
 /** How many changes to other readings are listed until all are asked for, since a busy event can change dozens. */
 const OTHERS_LISTED_AT_FIRST = 5;

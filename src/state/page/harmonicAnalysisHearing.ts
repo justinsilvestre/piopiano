@@ -2,6 +2,7 @@
  * What the way of hearing the passage that the page follows holds at the cursor: what it expects, and how far each note lies from rest.
  * It is read from what the engine held after the cursor's note alone. A hand-written analysis has no engine snapshots, and so holds nothing here.
  */
+import { keptRecently } from "#core/keptRecently.ts";
 import { type Analysis, snapshotAt } from "#state/harmonicAnalysis/analysis.ts";
 import type { EventSnapshot } from "#state/harmonicAnalysis/analysisRecord.ts";
 import {
@@ -57,9 +58,11 @@ type Asked = Readonly<{
 type Kept<Value> = WeakMap<object, Map<string, Value>>;
 
 const expectationsKept: Kept<readonly ExpectationShown[]> = new WeakMap();
+/** How many events' values are kept, enough for the events around the cursor. */
+const VALUES_KEPT = 16;
 const tensionKept: Kept<TensionColumnFinder> = new WeakMap();
 
-/** Works out a value from the snapshot after the event once, and keeps it, since the page asks for it again at every redraw. */
+/** Works out a value from the snapshot after the event once, and keeps it while the event is among those most recently asked about, since the page asks for it again at every redraw. */
 function remembered<Value>(
   kept: Kept<Value>,
   { analysis, eventIndex, throughId }: Asked,
@@ -71,7 +74,7 @@ function remembered<Value>(
   const known = kept.get(source) ?? new Map<string, Value>();
   kept.set(source, known);
   const key = `${eventIndex} ${throughId ?? ""}`;
-  const found = known.get(key) ?? workOut(snapshot, throughId);
-  known.set(key, found);
-  return found;
+  return keptRecently(known, key, VALUES_KEPT, () =>
+    workOut(snapshot, throughId),
+  );
 }
