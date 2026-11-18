@@ -1,6 +1,7 @@
 /**
- * Opening chord hypotheses. A struck note opens the chords it shares two members with among the notes around it,
+ * Opening chord hypotheses. A struck note opens the chords it shares two members with among the notes of its beat,
  * even where an open chord could take it as a member or a decoration: hearing a new chord and hearing the old one decorated are rival hypotheses.
+ * A note that a step soon follows in its line may be an ornament, so it does not count toward the members a chord needs to open (Temperley, 2001, pp. 151–52).
  * A chord already open opens again only once another chord has begun since, or where a span ends with another of its members in the bass.
  * A major or minor triad heard from two notes needs its root among them, since an incomplete triad almost never leaves out its root (Kostka, Payne & Almén, p. 121).
  * The member an incomplete triad leaves out is usually its fifth (pp. 82, 121), and leaving out the third gives a hollow sonority that part writing avoids
@@ -13,7 +14,8 @@
  * Any other chord opens only from notes that are not all notes of one major or minor triad, which would point to that triad instead,
  * A seventh chord needs three members, its seventh among them and sounding within its span; a ninth chord four, with its seventh and ninth;
  * and an augmented sixth chord three, with its bass and the augmented sixth above it.
- * The span reaches back to the earliest of those notes that no chord has as a member, as far as the notes since then let the chord hold.
+ * The span begins where the beat does, or where the beat's lowest note is struck if that comes later,
+ * and reaches back before the beat to the earliest of its notes that no chord has as a member, as far as the notes since then let the chord hold.
  * A note of a chord whose members have all sounded is accounted for, so no later chord reaches back to it.
  * A chord missing a member opens only where no chord with all its members heard holds every note it would be heard from,
  * since those notes would only repeat part of that chord (after Schultz et al., 2018, who drop a dyad that a chord beside it contains).
@@ -40,6 +42,8 @@ import {
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { keysHeard } from "#state/harmonicAnalysis/engine/keyLayer.ts";
+import { notesOfBeat } from "#state/harmonicAnalysis/engine/notesOfBeat.ts";
+import { isPossibleOrnament } from "#state/harmonicAnalysis/engine/possibleOrnament.ts";
 import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
   bassAt,
@@ -277,22 +281,93 @@ function respelledByThird(
     });
 }
 
+/**
+ * The chords that open at the latest event, from the closest group of notes at hand to the widest, looking no further than the first group that opens a chord.
+ * The first group is the notes of the beat, which a chord is heard from as a whole. It begins where the beat begins,
+ * or where the beat's lowest note is struck if that comes later, since the bass of a broken figure is chosen by its metric placement and register
+ * (Kostka, Payne & Almén, p. 134). Next come the notes just before the struck notes in their lines, and then, while no chord is open,
+ * every note since the last chord ended, from the first of them that the chord holds.
+ * A note that a step soon follows in its line does not count toward any group, though the chord it sounds in may still take it as a member.
+ * A chord that cannot begin where its group does begins at the latest event.
+ */
 function openedAtLatest(
   heard: Heard,
   context: Context,
   isAtBoundary: boolean,
 ): readonly Judgement[] {
-  const { chords } = context;
-  const open = chords.filter((each) => each.status === "Open");
-  const triggers = struckAt(heard, heard.eventIndex);
-  const boundary = isAtBoundary ? heard.eventIndex : undefined;
-  for (const around of stretchesAround(heard, chords, open.length === 0)) {
-    const found = triggers.flatMap((trigger) =>
-      chordsFrom(heard, trigger, around, context, boundary),
+  const latest = heard.eventIndex;
+  const counts = (note: ObservedNote) => !isPossibleOrnament(heard, note);
+  const beat = notesOfBeat(heard);
+  const first = Math.max(
+    beat.start,
+    lowestOf(beat.notes)?.eventIndex ?? latest,
+  );
+  const struck = struckAt(heard, latest);
+  const lined = struck.flatMap((note) => previousInLine(heard, note) ?? []);
+  const since = unexplainedSince(context.chords);
+  const unexplained =
+    since === undefined
+      ? []
+      : heard.notes.filter((note) => note.eventIndex >= since);
+  const isClaimed = (note: ObservedNote) =>
+    context.chords.some(
+      (each) =>
+        (each.start < note.eventIndex ||
+          (each.start === note.eventIndex && each.fit === 1)) &&
+        covers(each, note.eventIndex) &&
+        pitchClassesOf(each.chord).includes(note.pitchClass),
+    );
+  const groupOf = (notes: readonly ObservedNote[]): Group => ({
+    notes,
+    startsOf: (chord) => [
+      Math.min(
+        first,
+        ...membersAmong(chord, notes)
+          .filter((note) => note.eventIndex < beat.start && !isClaimed(note))
+          .map((note) => note.eventIndex),
+      ),
+      first,
+      latest,
+    ],
+  });
+  const withLined = [...new Set([...beat.notes, ...lined])];
+  const groups = [
+    beat.notes,
+    withLined,
+    ...(since === undefined
+      ? []
+      : [[...new Set([...withLined, ...unexplained])]]),
+  ].map((notes) => groupOf(notes.filter(counts)));
+  const boundary = isAtBoundary ? latest : undefined;
+  for (const group of groups) {
+    const found = struck.flatMap((trigger) =>
+      chordsFrom(heard, trigger, group, context, boundary),
     );
     if (found.length > 0) return found;
   }
   return [];
+}
+
+/** A group of notes chords may open from, and the events each chord may begin at, earliest first. */
+type Group = Readonly<{
+  notes: readonly ObservedNote[];
+  startsOf: (chord: Chord) => readonly number[];
+}>;
+
+function lowestOf(notes: readonly ObservedNote[]): ObservedNote | undefined {
+  return notes.reduce<ObservedNote | undefined>(
+    (low, note) => (low === undefined || note.midi < low.midi ? note : low),
+    undefined,
+  );
+}
+
+/** Where the last chord ended, while no chord is open. */
+function unexplainedSince(
+  chords: readonly ChordHypothesis[],
+): number | undefined {
+  return chords.some((each) => each.status === "Open")
+    ? undefined
+    : Math.max(0, ...chords.map((each) => each.end ?? 0));
 }
 
 /** The chords that open from the notes struck where an earlier span now ends, as if a chord began there. */
@@ -301,27 +376,32 @@ function openedAtBoundary(
   context: Context,
   boundary: number,
 ): readonly Judgement[] {
-  const around = soundingAt(heard, boundary);
+  const around = soundingAt(heard, boundary).filter(
+    (note) => !isPossibleOrnament(heard, note),
+  );
   return struckAt(heard, boundary).flatMap((trigger) =>
-    chordsFrom(heard, trigger, around, context, boundary),
+    chordsFrom(
+      heard,
+      trigger,
+      { notes: around, startsOf: () => [boundary, heard.eventIndex] },
+      context,
+      boundary,
+    ),
   );
 }
 
+/**
+ * The chords containing the struck note that open from the first of the given events where one can, each heard from the notes it is given there.
+ * The struck note always counts, since its line has not gone on yet.
+ */
 function chordsFrom(
   heard: Heard,
   trigger: ObservedNote,
-  around: readonly ObservedNote[],
-  { chords, basses, keys, likeliestKey }: Context,
+  { notes: group, startsOf }: Group,
+  context: Context,
   boundary: number | undefined,
 ): readonly Judgement[] {
-  const isClaimed = (note: ObservedNote) =>
-    chords.some(
-      (each) =>
-        (each.start < note.eventIndex ||
-          (each.start === note.eventIndex && each.fit === 1)) &&
-        covers(each, note.eventIndex) &&
-        pitchClassesOf(each.chord).includes(note.pitchClass),
-    );
+  const { chords } = context;
   const bass = boundary === undefined ? undefined : bassAt(heard, boundary);
   const live = chords.filter(isLive);
   const open = chords.filter((each) => each.status === "Open");
@@ -341,27 +421,43 @@ function chordsFrom(
           memberIndexOf(chord, bass.pitchClass) === each.bassMember),
     );
   return chordsContaining(trigger.spelling).flatMap((chord) => {
-    const notes = membersAmong(chord, [trigger, ...around]);
-    if (isOpen(chord) || !isEnough(chord, notes)) return [];
-    const isThirdless = lacksThird(chord, notes);
-    if (isThirdless && !isMemberInAScale(chord, THIRD, keys)) return [];
-    if (
-      lacksFifthOfMinor(chord, notes) &&
-      !isMemberInAScale(chord, FIFTH, likeliestKey ? [likeliestKey] : keys)
-    )
-      return [];
-    const sounding = soundingAt(heard, boundary ?? heard.eventIndex);
-    if (isThirdless && membersAmong(chord, sounding).length < sounding.length)
-      return [];
-    const start = Math.min(
-      boundary ?? heard.eventIndex,
-      ...notes
-        .filter((note) => !isClaimed(note))
-        .map((note) => note.eventIndex),
-    );
-    if (!hasSeventhWithin(heard, chord, notes, start)) return [];
-    return heldFrom(heard, { chord, notes, isThirdless }, start, basses);
+    if (isOpen(chord)) return [];
+    const notes = membersAmong(chord, [...new Set([trigger, ...group])]);
+    for (const start of new Set(startsOf(chord))) {
+      const found = openedFrom(
+        heard,
+        { chord, notes },
+        start,
+        context,
+        boundary,
+      );
+      if (found.length > 0) return found;
+    }
+    return [];
   });
+}
+
+/** The chord opened from the given event, if its notes there are enough to tell it and every condition on its opening holds. */
+function openedFrom(
+  heard: Heard,
+  { chord, notes }: Omit<Candidate, "isThirdless">,
+  start: number,
+  { basses, keys, likeliestKey }: Context,
+  boundary: number | undefined,
+): readonly Judgement[] {
+  if (!isEnough(chord, notes)) return [];
+  const isThirdless = lacksThird(chord, notes);
+  if (isThirdless && !isMemberInAScale(chord, THIRD, keys)) return [];
+  if (
+    lacksFifthOfMinor(chord, notes) &&
+    !isMemberInAScale(chord, FIFTH, likeliestKey ? [likeliestKey] : keys)
+  )
+    return [];
+  const sounding = soundingAt(heard, boundary ?? heard.eventIndex);
+  if (isThirdless && membersAmong(chord, sounding).length < sounding.length)
+    return [];
+  if (!hasSeventhWithin(heard, chord, notes, start)) return [];
+  return judgedOver(heard, { chord, notes, isThirdless }, start, basses);
 }
 
 /**
@@ -499,29 +595,6 @@ function bassChoicesFinder(
   };
 }
 
-/**
- * The notes a struck note can open chords with, from the closest at hand to the widest: those sounding,
- * then also those just before the struck notes in their lines, then, while no chord is open, every note since the last chord ended.
- * The engine looks no further than the first that opens a chord.
- */
-function stretchesAround(
-  heard: Heard,
-  chords: readonly ChordHypothesis[],
-  isNoChordOpen: boolean,
-): readonly (readonly ObservedNote[])[] {
-  const latest = heard.eventIndex;
-  const sounding = soundingAt(heard, latest);
-  const before = struckAt(heard, latest).flatMap(
-    (note) => previousInLine(heard, note) ?? [],
-  );
-  const since = Math.max(0, ...chords.map((each) => each.end ?? 0));
-  const unexplained = heard.notes.filter((note) => note.eventIndex >= since);
-  const lined = [...new Set([...sounding, ...before])];
-  return isNoChordOpen
-    ? [sounding, lined, [...new Set([...lined, ...unexplained])]]
-    : [sounding, lined];
-}
-
 /** The notes spelled as members of the chord, so that a diminished seventh chord, say, is not heard from notes spelled for another. */
 function membersAmong(
   chord: Chord,
@@ -571,8 +644,22 @@ function isWithinMajorOrMinorTriad(pitchClasses: ReadonlySet<number>): boolean {
  */
 function heldFrom(
   heard: Heard,
-  { chord, notes, isThirdless }: Candidate,
+  candidate: Candidate,
   start: number,
+  basses: BassChoices,
+): readonly Judgement[] {
+  for (const from of new Set([start, heard.eventIndex])) {
+    const found = judgedOver(heard, candidate, from, basses);
+    if (found.length > 0) return found;
+  }
+  return [];
+}
+
+/** The chord judged through every event from the given one to the latest, over each reading of the bass there, where it is still open. */
+function judgedOver(
+  heard: Heard,
+  { chord, notes, isThirdless }: Candidate,
+  from: number,
   basses: BassChoices,
 ): readonly Judgement[] {
   const root = pitchClassesOf(chord)[0];
@@ -580,26 +667,22 @@ function heldFrom(
   const isOverRoot = (bass: ObservedNote | undefined) =>
     (bass ?? notes.find((note) => note.midi === lowestHeard))?.pitchClass ===
     root;
-  for (const from of new Set([start, heard.eventIndex])) {
-    const found = basses(from)
-      .filter(
-        ({ note }) =>
-          hasMemberInBass(chord, note, from) &&
-          (!isThirdless || isOverRoot(note)),
-      )
-      .flatMap((choice) => {
-        const judged = judgedFrom(
-          heard,
-          initial(heard, chord, notes, from, choice),
-          from,
-        );
-        return judged.hypothesis.status === "Open"
-          ? [{ ...judged, hypothesis: opened(judged.hypothesis) }]
-          : [];
-      });
-    if (found.length > 0) return found;
-  }
-  return [];
+  return basses(from)
+    .filter(
+      ({ note }) =>
+        hasMemberInBass(chord, note, from) &&
+        (!isThirdless || isOverRoot(note)),
+    )
+    .flatMap((choice) => {
+      const judged = judgedFrom(
+        heard,
+        initial(heard, chord, notes, from, choice),
+        from,
+      );
+      return judged.hypothesis.status === "Open"
+        ? [{ ...judged, hypothesis: opened(judged.hypothesis) }]
+        : [];
+    });
 }
 
 /** The chord judged through every event from the given one to the latest. */

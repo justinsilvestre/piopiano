@@ -5,6 +5,22 @@ import {
 } from "#state/harmonicAnalysis/engine/engineForTest.ts";
 import type { TestEvent } from "#state/harmonicAnalysis/observations/passageForTest.ts";
 
+const chordAt = (...args: Parameters<typeof hypothesisAt>) => {
+  const hypothesis = hypothesisAt(...args);
+  return hypothesis?.kind === "Chord" ? hypothesis : undefined;
+};
+
+/** Sixteenth notes in turn, nothing held, each in the right hand unless its name ends in "L". */
+const brokenChord = (...names: readonly string[]): readonly TestEvent[] =>
+  names.map((name, index) => ({
+    at: index / 16,
+    notes: [
+      name.endsWith("L")
+        ? { name: name.slice(0, -1), length: 1 / 16, hand: "LeftHand" }
+        : { name, length: 1 / 16 },
+    ],
+  }));
+
 /** C, E, and G struck over the given bass. */
 const triadOver = (bass: string): readonly TestEvent[] => [
   {
@@ -54,6 +70,43 @@ describe("openedChords", () => {
         hypothesisAt(snapshotsOf(dyad("C3", "E5")), 0, "chord:0:Am"),
       ).toBeUndefined();
     });
+  });
+
+  describe("from the notes of a beat heard one at a time, while the chord of the beat before is open", () => {
+    it("opens the chord they spell from where the beat begins", () => {
+      expect(
+        hypothesisAt(
+          snapshotsOf(brokenChord("F3L", "A4", "C5", "A4", "G3L", "D5", "B4")),
+          6,
+          "chord:4:G",
+        ),
+      ).toBeDefined();
+    });
+
+    it("begins it at its lowest note when that note comes later in the beat", () => {
+      expect(
+        chordAt(
+          snapshotsOf(brokenChord("F3L", "A4", "C5", "A4", "G4", "C5", "E3L")),
+          6,
+          "chord:6:C",
+        )?.bassMember,
+      ).toBe(1);
+    });
+  });
+
+  it("opens no chord from a line moving by step over a held bass", () => {
+    const events: readonly TestEvent[] = [
+      {
+        at: 0,
+        notes: [
+          { name: "G3", length: 0.5, hand: "LeftHand" },
+          { name: "C5", length: 1 / 16 },
+        ],
+      },
+      { at: 1 / 16, notes: [{ name: "B4", length: 1 / 16 }] },
+      { at: 2 / 16, notes: [{ name: "A4", length: 1 / 16 }] },
+    ];
+    expect(hypothesisAt(snapshotsOf(events), 2, "chord:0:Am7")).toBeUndefined();
   });
 
   describe("from a major triad's seventh struck without its root", () => {
