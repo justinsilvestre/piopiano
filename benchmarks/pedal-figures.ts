@@ -4,13 +4,16 @@
  * and where it names pedal tones that no expert marks.
  */
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
+import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
+import { expertChordOf } from "./idea-of-label.ts";
 import type { MarkedPedal } from "./pedal-references.ts";
 import {
   falsePedalsOf,
   type PedalStanding,
   pedalStandingOf,
+  type Stretch,
 } from "./pedal-standing.ts";
-import type { MeasureSpan } from "./place-labels.ts";
+import type { MeasureSpan, PlacedLabel } from "./place-labels.ts";
 import { placeOf } from "./time-place.ts";
 
 /** Whether the other expert marks a pedal on the same pitch class over part of the same music, marks none there, or there is no other expert. */
@@ -32,7 +35,11 @@ export type PedalFigures = Readonly<{
 
 type Reading = Pick<Snapshot, "hypotheses" | "likelihoods"> &
   Readonly<{ shows?: (id: string) => boolean }>;
-type Expert = Readonly<{ name: string; pedals: readonly MarkedPedal[] }>;
+type Expert = Readonly<{
+  name: string;
+  pedals: readonly MarkedPedal[];
+  labels: readonly PlacedLabel[];
+}>;
 type Score = Readonly<{
   spans: ReadonlyMap<number, MeasureSpan>;
   beatLengthAt: (measure: number) => number;
@@ -50,10 +57,19 @@ export function pedalFiguresOf(
   const last = snapshots.at(-1);
   const where = (onset: number, measure: number) =>
     placeOf(onset, score.spans, score.beatLengthAt(measure));
-  const standingIn = (reading: Reading | undefined, pedal: MarkedPedal) =>
+  const standingIn = (
+    reading: Reading | undefined,
+    pedal: MarkedPedal,
+    labels: readonly PlacedLabel[],
+  ) =>
     reading === undefined
       ? "NeverNamed"
-      : pedalStandingOf(pedal, reading, passage.onsets);
+      : pedalStandingOf(
+          pedal,
+          reading,
+          passage.onsets,
+          decoratedStretchesOf(pedal, labels),
+        );
   const references = experts.flatMap((expert, index) => {
     const other = experts[index === 0 ? 1 : 0];
     return expert.pedals.flatMap((pedal) => {
@@ -66,8 +82,8 @@ export function pedalFiguresOf(
           expert: expert.name,
           agreement,
           where: `${where(pedal.start, pedal.measure)} on ${NAMES[pedal.pitchClass]}`,
-          atTheTime: standingIn(atTheTime, pedal),
-          hindsight: standingIn(last, pedal),
+          atTheTime: standingIn(atTheTime, pedal, expert.labels),
+          hindsight: standingIn(last, pedal, expert.labels),
         },
       ];
     });
@@ -87,6 +103,32 @@ export function pedalFiguresOf(
             ),
           ),
   };
+}
+
+/** Half steps above the root of the members of each quality of triad. */
+const TRIADS: Readonly<Record<string, readonly number[]>> = {
+  Major: [0, 4, 7],
+  Minor: [0, 3, 7],
+  Diminished: [0, 3, 6],
+  Augmented: [0, 4, 8],
+};
+
+/** The stretches of the pedal over which the expert's chords, read as triads, leave its pitch class out. */
+function decoratedStretchesOf(
+  pedal: MarkedPedal,
+  labels: readonly PlacedLabel[],
+): readonly Stretch[] {
+  return labels.flatMap((label) => {
+    const from = Math.max(label.onset, pedal.start);
+    const to = Math.min(label.end, pedal.end);
+    const chord = expertChordOf(label);
+    if (to <= from + 1e-6 || chord === undefined) return [];
+    const root = pitchClassOf(chord.root);
+    const holds = (TRIADS[chord.quality] ?? []).some(
+      (step) => (root + step) % 12 === pedal.pitchClass,
+    );
+    return holds ? [] : [[from, to] as const];
+  });
 }
 
 function agreementOf(

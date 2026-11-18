@@ -8,7 +8,7 @@ import type { PedalStanding } from "./pedal-standing.ts";
 
 /** Says in sentences where the experts' pedals come from and what the tables count. */
 export const PEDAL_EXPLANATION =
-  "A pedal point is a single tone held while the chords around it change, itself decorated by the chords above it (Burstein & Straus, p. 286); it may be struck again (Kostka, Payne & Almén, p. 210). DT and Gotham mark pedals with `Pedal:` lines in their analyses, and DCML's annotators in the `pedal` column of their own harmonies tables, which give the pedal's numeral in the local key. Both experts: the other expert marks a pedal on the same pitch class over part of the same music, counted once; one expert: the other marks none there; only expert: the piece has one analysis. Named: a live pedal tone on the pedal's pitch class sounds within the pedal, as the analysis screen shows it; held only: no such pedal tone, but a harmony held there, which the screen shows (in its row of chords, only what the likeliest way of hearing takes), has the pedal's pitch class as its root; set aside: such a pedal tone is unlikely or closed; never named: neither. At the time is a measure after the pedal ends, in hindsight after the whole piece. Shares are of the pedals in the row.";
+  "A pedal point is a single tone held while the chords around it change, itself decorated by the chords above it (Burstein & Straus, p. 286); it may be struck again (Kostka, Payne & Almén, p. 210). DT and Gotham mark pedals with `Pedal:` lines in their analyses, and DCML's annotators in the `pedal` column of their own harmonies tables, which give the pedal's numeral in the local key. Both experts: the other expert marks a pedal on the same pitch class over part of the same music, counted once; one expert: the other marks none there; only expert: the piece has one analysis. Named: live pedal tones on the pedal's pitch class sound over more than half of the music the pedal decorates, as the analysis screen shows them. The engine names a pedal tone only where the chord above leaves it out (Kostka, Payne & Almén, p. 210), and a pedal begins and ends within the tonic or dominant chord (Burstein & Straus, p. 286), so the music it decorates is where the expert's own chords, read as triads, leave its pitch class out, or the whole pedal where they never do; more of it than not is asked. In part: live pedal tones sound within the pedal over half of that music or less; held only: no such pedal tone, but a harmony held there, which the screen shows (in its row of chords, only what the likeliest way of hearing takes), has the pedal's pitch class as its root; set aside: such a pedal tone is unlikely or closed; never named: neither. At the time is a measure after the pedal ends, in hindsight after the whole piece. Shares are of the pedals in the row.";
 
 const FALSE_EXPLANATION =
   "Places where a live pedal tone begins, in hindsight, on a pitch class no expert holds as a pedal over that music, counted per minute of the music at its written tempo.";
@@ -21,6 +21,7 @@ const AGREEMENTS: Readonly<Record<PedalAgreement, string>> = {
 
 const STANDINGS: Readonly<Record<PedalStanding, string>> = {
   Named: "named",
+  Partly: "named over half or less of it",
   HeldOnly: "held harmony only",
   SetAside: "set aside",
   NeverNamed: "never named",
@@ -52,8 +53,8 @@ function referenceTable(kinds: readonly Kind[]): string {
     }),
   );
   return [
-    "| Kind | Experts | Pedals | Named at the time | Named in hindsight | Held harmony only, at the time / in hindsight | Set aside, at the time / in hindsight | Never named, at the time / in hindsight |",
-    "|---|---|---|---|---|---|---|---|",
+    "| Kind | Experts | Pedals | Named at the time | Named in hindsight | Named in part, at the time / in hindsight | Held harmony only, at the time / in hindsight | Set aside, at the time / in hindsight | Never named, at the time / in hindsight |",
+    "|---|---|---|---|---|---|---|---|---|",
     ...rows,
   ].join("\n");
 }
@@ -70,6 +71,7 @@ function cellsOf(pedals: readonly PedalResult[]): string {
     pedals.length,
     share("atTheTime", "Named"),
     share("hindsight", "Named"),
+    both("Partly"),
     both("HeldOnly"),
     both("SetAside"),
     both("NeverNamed"),

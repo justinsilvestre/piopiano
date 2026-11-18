@@ -3,6 +3,8 @@ import { keyForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts"
 import type { EmbellishmentHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { pedalPoint } from "#state/harmonicAnalysis/patterns/embellishment.ts";
 import { pedalFiguresOf } from "./pedal-figures";
+import { placeLabels } from "./place-labels";
+import { readRomanText } from "./read-roman-text";
 
 /** Events a quarter note apart over four measures of a whole note each. */
 const ONSETS = Array.from({ length: 16 }, (_, index) => index / 4);
@@ -32,13 +34,16 @@ const snapshots = ONSETS.map((_, event) => ({
   likelihoods: new Map<string, number>(),
 }));
 
+const labelsOf = (text: string) =>
+  placeLabels(readRomanText(text), SCORE.spans);
+
 const ON_G = { pitchClass: 7, start: 1, end: 2, measure: 2 };
 
 const figures = (others: readonly (typeof ON_G)[]) =>
   pedalFiguresOf(
     [
-      { name: "DT", pedals: [ON_G] },
-      { name: "DCML", pedals: others },
+      { name: "DT", pedals: [ON_G], labels: [] },
+      { name: "DCML", pedals: others, labels: [] },
     ],
     snapshots,
     { onsets: ONSETS, minutes: 0.5 },
@@ -62,6 +67,23 @@ describe("pedalFiguresOf", () => {
 
   it("says where the pedal begins and on which pitch", () => {
     expect(figures([]).references[0]?.where).toBe("m2 b1 on G");
+  });
+
+  it("measures the pedal tone against the stretch where the expert's chords leave the pedal out", () => {
+    expect(
+      pedalFiguresOf(
+        [
+          {
+            name: "DT",
+            pedals: [{ ...ON_G, start: 0 }],
+            labels: labelsOf("m1 C: I\nm2 ii"),
+          },
+        ],
+        snapshots,
+        { onsets: ONSETS, minutes: 0.5 },
+        SCORE,
+      ).references[0]?.hindsight,
+    ).toBe("Named");
   });
 
   it("lists no pedal tone where an expert marks the pedal", () => {

@@ -32,7 +32,7 @@ describe("pedalSection", () => {
 
   it("writes the pedals named before those held only", () => {
     expect(section()[2]).toContain(
-      "| Sonatas | both experts | 2 | 1 (50%) | 0 (0%) | 0 (0%) / 1 (50%) |",
+      "| Sonatas | both experts | 2 | 1 (50%) | 0 (0%) | 0 (0%) / 0 (0%) | 0 (0%) / 1 (50%) |",
     );
   });
 

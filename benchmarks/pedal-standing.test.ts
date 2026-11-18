@@ -103,6 +103,26 @@ describe("pedalStandingOf", () => {
   });
 });
 
+describe("pedalStandingOf over the music the pedal decorates", () => {
+  it("finds a pedal tone over less than half of it named in part only", () => {
+    expect(pedalStandingOf(ON_G, readingOf([pedalTone([4, 5])]), ONSETS)).toBe(
+      "Partly",
+    );
+  });
+
+  it("finds a pedal tone over all of the stretch where the expert's chords leave the pedal out named", () => {
+    expect(
+      pedalStandingOf(ON_G, readingOf([pedalTone([6, 8])]), ONSETS, [[1.5, 2]]),
+    ).toBe("Named");
+  });
+
+  it("finds one over less than half of that stretch named in part only", () => {
+    expect(
+      pedalStandingOf(ON_G, readingOf([pedalTone([4, 6])]), ONSETS, [[1.5, 2]]),
+    ).toBe("Partly");
+  });
+});
+
 describe("falsePedalsOf", () => {
   it("gives the onsets of live pedal points on pitches no expert holds there", () => {
     expect(

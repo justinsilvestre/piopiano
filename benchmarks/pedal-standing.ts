@@ -16,25 +16,52 @@ import { ofKind } from "./hypothesis-index.ts";
 import type { MarkedPedal } from "./pedal-references.ts";
 
 /**
- * Named: a pedal tone on the pedal's pitch class within its span; held only: no pedal tone, but a harmony held there, shown, whose root is the pedal's pitch class;
- * set aside: a pedal tone there that is unlikely or closed; never named: neither.
+ * Named: live pedal tones on the pedal's pitch class sound over more than half of the music the pedal decorates;
+ * partly: they sound within the pedal, but over half of that music or less; held only: no pedal tone, but a harmony held there, shown,
+ * whose root is the pedal's pitch class; set aside: a pedal tone there that is unlikely or closed; never named: neither.
  */
-export type PedalStanding = "Named" | "HeldOnly" | "SetAside" | "NeverNamed";
+export type PedalStanding =
+  | "Named"
+  | "Partly"
+  | "HeldOnly"
+  | "SetAside"
+  | "NeverNamed";
+
+/** A stretch of the music, from its start to its end in whole notes. */
+export type Stretch = readonly [number, number];
 
 /** A snapshot, with whether the screen draws a hypothesis there where that is known; otherwise every live hypothesis counts as drawn. */
 type Reading = Pick<Snapshot, "hypotheses" | "likelihoods"> &
   Readonly<{ shows?: (id: string) => boolean }>;
 
+/** A share the pedal tones must pass: more of the music the pedal decorates than not. */
+const SHARE_NAMED = 1 / 2;
+
+/**
+ * Where the engine leaves the pedal. A pedal tone is named only where the chord above does not hold it (Kostka, Payne & Almén, p. 210),
+ * and a pedal begins and ends as a member of the tonic or dominant chord (Burstein & Straus, p. 286), so the pedal tones are measured against
+ * `decorated`, the stretches where the expert's own chords leave the pedal's pitch class out, or the whole pedal where there are none.
+ */
 export function pedalStandingOf(
   pedal: MarkedPedal,
   reading: Reading,
   onsets: readonly number[],
+  decorated: readonly Stretch[] = [],
 ): PedalStanding {
   const isWithin = withinTestOf(pedal, onsets);
   const tones = pedalTonesOf(reading).filter(
     (each) => isWithin(each) && each.beforeMidi % 12 === pedal.pitchClass,
   );
-  if (tones.some(isLive)) return "Named";
+  const live = tones.filter(isLive);
+  if (live.length > 0) {
+    const target =
+      decorated.length > 0 ? decorated : [[pedal.start, pedal.end] as const];
+    const covered = coveredLength(
+      live.map((each) => stretchOf(each, onsets)),
+      target,
+    );
+    return covered > lengthOf(target) * SHARE_NAMED + 1e-6 ? "Named" : "Partly";
+  }
   const isHeld = ofKind(reading.hypotheses, "HeldChord").some(
     (each) =>
       each.kind === "HeldChord" &&
@@ -46,6 +73,44 @@ export function pedalStandingOf(
   if (isHeld) return "HeldOnly";
   return tones.length > 0 ? "SetAside" : "NeverNamed";
 }
+
+/** The stretch a hypothesis spans, from its first event's onset to the onset of the event its span ends at, or past the last event. */
+function stretchOf(hypothesis: Hypothesis, onsets: readonly number[]): Stretch {
+  const start = onsets[hypothesis.start] ?? 0;
+  const end =
+    hypothesis.end === undefined
+      ? Number.POSITIVE_INFINITY
+      : (onsets[hypothesis.end] ?? Number.POSITIVE_INFINITY);
+  return [start, end];
+}
+
+/** How much of the target stretches the stretches cover together, each part counted once. */
+function coveredLength(
+  stretches: readonly Stretch[],
+  targets: readonly Stretch[],
+): number {
+  const sorted = [...stretches].sort((one, other) => one[0] - other[0]);
+  const merged: [number, number][] = [];
+  for (const [start, end] of sorted) {
+    const last = merged.at(-1);
+    if (last !== undefined && start <= last[1])
+      last[1] = Math.max(last[1], end);
+    else merged.push([start, end]);
+  }
+  return targets.reduce(
+    (sum, [from, to]) =>
+      sum +
+      merged.reduce(
+        (part, [start, end]) =>
+          part + Math.max(0, Math.min(end, to) - Math.max(start, from)),
+        0,
+      ),
+    0,
+  );
+}
+
+const lengthOf = (stretches: readonly Stretch[]) =>
+  stretches.reduce((sum, [from, to]) => sum + (to - from), 0);
 
 /** Where the live pedal tones begin, in whole notes, whose span meets no expert's pedal on the same pitch class. */
 export function falsePedalsOf(

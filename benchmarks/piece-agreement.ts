@@ -205,15 +205,16 @@ function phrasesOf(
 /** What the engine does with the pedal points each expert marks: DCML's in its harmonies table, and the others' in their analyses' `Pedal:` lines. */
 function pedalsOf(
   job: PieceJob,
-  { romanTexts, snapshots, passage }: Parameters<typeof cadencesOf>[1],
+  { placed, romanTexts, snapshots, passage }: Parameters<typeof cadencesOf>[1],
 ): PedalFigures {
   const score = scoreFactsOf(
     passage,
     romanTexts[0] ?? { beatLength: 0.25, meters: [] },
   );
   return pedalFiguresOf(
-    job.experts.map((each) => ({
+    job.experts.map((each, index) => ({
       name: each.name,
+      labels: placed[index] ?? [],
       pedals:
         each.cadenceTable === undefined
           ? romanTextPedalsOf(each.text, score)
