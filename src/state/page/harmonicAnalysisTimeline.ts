@@ -18,7 +18,7 @@ import {
   changesAt,
   compareByLikelihood,
 } from "#state/harmonicAnalysis/belief.ts";
-import { type Rank, rankFinder } from "#state/harmonicAnalysis/beliefRank.ts";
+import type { Rank } from "#state/harmonicAnalysis/beliefRank.ts";
 import { labelShown } from "#state/harmonicAnalysis/wording.ts";
 import type { Placement } from "#state/page/harmonicAnalysis.ts";
 import {
@@ -37,6 +37,7 @@ import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretati
 import {
   keyRankFinder,
   placedInLane,
+  rankShownFinder,
 } from "#state/page/harmonicAnalysisLanePlacement.ts";
 import {
   firstEventFrom,
@@ -142,7 +143,7 @@ function lanesWorkedOut(
   );
   const emphasisOf = emphasis(analysis, eventIndex, chosenId);
   const isLeading = leaderFinder(analysis, eventIndex);
-  const rankOf = rankFinder(analysis, eventIndex);
+  const rankOf = rankShownFinder(analysis, eventIndex);
   const keyRankOf = keyRankFinder(analysis, eventIndex);
   const isKeyLeading = (belief: Belief) => {
     const rank = keyRankOf(belief);

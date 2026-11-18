@@ -194,4 +194,40 @@ describe("keyRankFinder", () => {
   it("ranks a key that has ended as it stands where it stands best", () => {
     expect(rankOfHome(homeEnded)).toBe("MostLikely");
   });
+
+  describe("for the words that say how likely a key is, where it ended after it fell behind", () => {
+    const homeEndedBehind: Analysis = {
+      ...keysByPlace,
+      events: keysByPlace.events.map((event, index) =>
+        index === 6
+          ? {
+              ...event,
+              revisions: [
+                ...event.revisions,
+                {
+                  ...ended("home", between(0, 1.5)),
+                  standing: "Live" as const,
+                },
+              ],
+            }
+          : event,
+      ),
+    };
+
+    it("ranks its bar as it stands where it stands best", () => {
+      const bar = lanes(homeEndedBehind, LAST, undefined, new Map())
+        .find((lane) => lane.layer === "Key")
+        ?.bars.find(
+          (each) =>
+            each.dropped === undefined && each.belief.hypothesis.id === "home",
+        );
+      expect(bar?.rank).toBe("MostLikely");
+    });
+
+    it("ranks it in the closer look as it stands where it stands best", () => {
+      expect(detailsOf(homeEndedBehind, LAST, "home")?.held?.rank).toBe(
+        "MostLikely",
+      );
+    });
+  });
 });

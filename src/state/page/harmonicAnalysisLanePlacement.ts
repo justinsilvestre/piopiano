@@ -196,17 +196,29 @@ export function rowsNeededAt(
   );
 }
 
-/** Finds where a key comes by its rank at the latest note it covers: the most likely first. Readings of other lanes all come alike. */
+/** Finds where a key comes by the rank it is shown with: the most likely first. Readings of other lanes all come alike. */
 function keyOrderFinder(
   analysis: Analysis,
   eventIndex: number,
 ): (belief: Belief) => number {
-  const rankOf = rankFinder(analysis, eventIndex);
-  const keyRankOf = keyRankFinder(analysis, eventIndex);
+  const rankShownOf = rankShownFinder(analysis, eventIndex);
   return (belief) =>
     belief.hypothesis.layer === "Key"
-      ? RANK_ORDER.indexOf(keyRankOf(belief) ?? rankOf(belief))
+      ? RANK_ORDER.indexOf(rankShownOf(belief))
       : 0;
+}
+
+/**
+ * Finds the rank a reading is shown with, in the order of its row, its type, and the word that says how likely it is:
+ * that of `keyRankFinder` for a key weighed by place, and that of `rankFinder` for any other reading.
+ */
+export function rankShownFinder(
+  analysis: Analysis,
+  eventIndex: number,
+): (belief: Belief) => Rank {
+  const rankOf = rankFinder(analysis, eventIndex);
+  const keyRankOf = keyRankFinder(analysis, eventIndex);
+  return (belief) => keyRankOf(belief) ?? rankOf(belief);
 }
 
 /**
