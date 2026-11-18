@@ -206,6 +206,30 @@ describe("openedChords", () => {
     expect(hypothesisAt(snapshotsOf(events), 1, "chord:1:Em")).toBeUndefined();
   });
 
+  it("opens a chord struck with an accented note outside it before that note resolves", () => {
+    const events: readonly TestEvent[] = [
+      {
+        at: 0,
+        notes: [
+          { name: "F3", length: 1 / 4, hand: "LeftHand" },
+          { name: "A4", length: 1 / 4 },
+          { name: "C5", length: 1 / 4 },
+        ],
+      },
+      {
+        at: 1 / 4,
+        notes: [
+          { name: "C3", length: 1 / 4, hand: "LeftHand" },
+          { name: "E4", length: 1 / 4 },
+          { name: "G4", length: 1 / 4 },
+          { name: "D5", length: 1 / 8 },
+        ],
+      },
+      { at: 3 / 8, notes: [{ name: "C5", length: 1 / 8 }] },
+    ];
+    expect(hypothesisAt(snapshotsOf(events), 1, "chord:1:C")).toBeDefined();
+  });
+
   describe("from a major triad's seventh struck without its root", () => {
     /** A D major triad over a D3 struck for a beat, then the given left-hand notes on the second beat. */
     const thenOnBeatTwo = (

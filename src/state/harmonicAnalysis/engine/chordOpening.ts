@@ -2,8 +2,9 @@
  * Opening chord hypotheses. A struck note opens every chord it shares two members with among the notes of its beat,
  * even where an open chord could take it as a member or a decoration: hearing a new chord and hearing the old one decorated are rival hypotheses.
  * A note that a step soon follows in its line may be an ornament, so it does not count toward the members a chord needs to open (Temperley, 2001, pp. 151–52).
- * Any other note sounding within the chord's span must be one of its members, a bass held into it aside,
- * and no note heard with it may be spelled as another chord's note with a member's sound.
+ * Any other note sounding within the chord's span must be one of its members, except a bass held into it
+ * and a note struck with three of its members as the chord begins, which may be an accented dissonance yet to resolve.
+ * No note heard with it may be spelled as another chord's note with a member's sound.
  * A chord already open opens again only once another chord has begun since, or where a span ends with another of its members in the bass.
  * A beat whose notes are all one pitch class, which the chord sounding has as a member, opens no chord: that chord runs through it.
  * Two pitch classes are enough to open a triad, whichever members they are, since context decides which chord a few notes belong to (Temperley, pp. 140, 148).
@@ -665,6 +666,9 @@ function bassChoicesFinder(
  * Whether a note the chord would be heard from lies outside it, though it sounds within the chord's span. Every such note that has not shown itself
  * to be a possible ornament must be a member, since it is no embellishing tone (Temperley, 2001, pp. 151–52; Kostka, Payne & Almén, p. 186).
  * A bass held into the chord's start is left to the rule on basses, since chords are heard over a pedal point outside them (Kostka, Payne & Almén, p. 210).
+ * Notes of one pitch class struck just now with at least three of the chord's members, above its bass, are let through:
+ * an accented dissonance, such as a suspension or appoggiatura, sounds as its chord arrives and delays the chord's full arrival until it resolves
+ * (Kostka, Payne & Almén, pp. 195, 205; Burstein & Straus, p. 197), and whether it resolves shows only once its line goes on.
  */
 function hasNoteOutside(
   heard: Heard,
@@ -675,11 +679,37 @@ function hasNoteOutside(
   const pitchClasses = pitchClassesOf(chord);
   const bass = bassAt(heard, start);
   const onset = heard.events[start]?.onset ?? heard.time;
-  return notes.some(
+  const outside = notes.filter(
     (note) =>
       !pitchClasses.includes(note.pitchClass) &&
       (note.eventIndex >= start ||
         (note !== bass && note.end > onset + TOLERANCE)),
+  );
+  return (
+    outside.length > 0 && !isAccentedDissonance(heard, notes, outside, start)
+  );
+}
+
+/** Whether the notes outside a chord are of one pitch class, struck above the bass at the latest event where the chord begins, with at least three of its members. */
+function isAccentedDissonance(
+  heard: Heard,
+  notes: readonly ObservedNote[],
+  outside: readonly ObservedNote[],
+  start: number,
+): boolean {
+  const struck = notes.filter((note) => note.eventIndex === start);
+  const members = new Set(
+    struck
+      .filter((note) => !outside.includes(note))
+      .map((note) => note.pitchClass),
+  );
+  return (
+    start === heard.eventIndex &&
+    new Set(outside.map((note) => note.pitchClass)).size === 1 &&
+    outside.every(
+      (note) => struck.includes(note) && note !== bassAt(heard, start),
+    ) &&
+    members.size >= 3
   );
 }
 
