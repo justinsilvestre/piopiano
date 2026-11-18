@@ -118,6 +118,33 @@ describe("lanes, for keys weighed by place", () => {
     });
   });
 
+  describe("where a key was offered looking back on music heard before", () => {
+    const offeredLate: Analysis = {
+      ...keysByPlace,
+      events: keysByPlace.events.map((event, index) =>
+        index === 2 || index === 4
+          ? {
+              ...event,
+              revisions: event.revisions.map((revision) => ({
+                ...revision,
+                span: between(0, 0.5),
+              })),
+            }
+          : event,
+      ),
+    };
+    const traceOfAside = () =>
+      lanes(offeredLate, LAST, undefined, new Map())
+        .find((lane) => lane.layer === "Key")
+        ?.bars.find((bar) => bar.dropped !== undefined);
+
+    it("says it was offered later, looking back on the music of the trace", () => {
+      expect(traceOfAside()?.dropped?.reason).toMatch(
+        /^Offered at measure 2, beat 1, looking back on this music: the notes heard here fit A minor/,
+      );
+    });
+  });
+
   describe("while the key is still offered", () => {
     it("draws no trace", () => {
       expect(droppedBar(3)).toBeUndefined();
