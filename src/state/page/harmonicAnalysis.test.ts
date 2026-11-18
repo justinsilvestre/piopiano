@@ -256,6 +256,27 @@ describe("harmonicAnalysis update of the part of the score drawn", () => {
   });
 });
 
+describe("harmonicAnalysis update of the rows kept, with part of the score drawn", () => {
+  const lefts = analysis.events.map((_, index) => index * 10);
+  const busy = {
+    ...update(
+      actions.harmonicAnalysisStretchDrawn(0, 100),
+      update(actions.harmonicAnalysisStepsPlaced(lefts, 1000), init)[0],
+    )[0],
+    rowsKept: { lanes: new Map([["Key", 9] as const]), expected: 9 },
+  };
+
+  it("keeps the rows when the cursor moves within the part drawn", () => {
+    const [model] = update(actions.harmonicAnalysisEventChosen(5), busy);
+    expect(model.rowsKept.expected).toBe(9);
+  });
+
+  it("starts the rows afresh when the cursor moves outside the part drawn", () => {
+    const [model] = update(actions.harmonicAnalysisEventChosen(40), busy);
+    expect(model.rowsKept.expected).not.toBe(9);
+  });
+});
+
 describe("harmonicAnalysis update of the whole passage", () => {
   it("fits a passage wider than its box", () => {
     const [model] = update(

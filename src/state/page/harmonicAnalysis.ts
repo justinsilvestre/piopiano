@@ -40,7 +40,10 @@ import {
 } from "#state/page/harmonicAnalysisRowsKept.ts";
 import { scoreStepOf } from "#state/page/harmonicAnalysisScoreSteps.ts";
 import { notesStruckAt } from "#state/page/harmonicAnalysisSound.ts";
-import { stretchInView } from "#state/page/harmonicAnalysisStretch.ts";
+import {
+  eventsIn,
+  stretchInView,
+} from "#state/page/harmonicAnalysisStretch.ts";
 import type { PassagePlace } from "#state/route.ts";
 import type { ScheduledNote } from "#state/score/schedule.ts";
 import type { SoundOutput } from "#state/settings.ts";
@@ -595,10 +598,22 @@ function atEvent(eventIndex: number, model: Model): Model {
       analysisOf(model),
       at,
       model.chosenId,
-      model.rowsKept,
+      isInView(at, model) ? model.rowsKept : noRowsKept,
       stretchInView(model),
     ),
   };
+}
+
+/**
+ * Whether the event lies in the part of the score drawn, or the page does not know that part yet.
+ * The rows keep their height while the cursor moves within that part, and start afresh when it moves elsewhere,
+ * so that a busy place visited earlier does not push the rows of the others out of view.
+ */
+function isInView(eventIndex: number, model: Model): boolean {
+  const stretch = stretchInView(model);
+  if (stretch === undefined) return true;
+  const { from, to } = eventsIn(analysisOf(model), stretch);
+  return from <= eventIndex && eventIndex < to;
 }
 
 /** The first event of the measure, or, for a measure after all the events worked out so far, the last of them. */
