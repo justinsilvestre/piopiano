@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { pathsOf, piecesOf } from "./reference-set";
+import { pathsOf, piecesOf, type SetName } from "./reference-set";
 
 const ROOTS = { Corpus: "/corpus", Tavern: "/tavern", Local: "/local" };
 
-const countOf = (set: "core" | "full", kind: string) =>
+const countOf = (set: SetName, kind: string) =>
   piecesOf(set).filter((piece) => piece.kind === kind).length;
 
 describe("piecesOf", () => {
@@ -26,12 +26,28 @@ describe("piecesOf", () => {
   });
 
   describe("for the full set", () => {
-    it("holds the 49 Mozart sonata movements with two aligned analyses", () => {
-      expect(countOf("full", "Mozart sonata movements")).toBe(49);
+    it("holds the 35 Mozart sonata movements not held out", () => {
+      expect(countOf("full", "Mozart sonata movements")).toBe(35);
     });
 
     it("holds the 24 Bach preludes", () => {
       expect(countOf("full", "Bach preludes, one expert")).toBe(24);
+    });
+  });
+
+  describe("for the held-out set", () => {
+    const namesOf = (set: SetName) =>
+      new Set(piecesOf(set).map((piece) => piece.name));
+
+    it("holds the 14 movements of five Mozart sonatas", () => {
+      expect(countOf("held-out", "Mozart sonata movements")).toBe(14);
+    });
+
+    it("shares no piece with the full set", () => {
+      const full = namesOf("full");
+      expect([...namesOf("held-out")].filter((name) => full.has(name))).toEqual(
+        [],
+      );
     });
   });
 });

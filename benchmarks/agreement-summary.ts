@@ -16,10 +16,25 @@ export const READING_THE_FIGURES =
 export const isCounted = (piece: PieceResult) =>
   piece.experts.every((each) => isClearlyAligned(each.alignment));
 
-export function summaryMarkdown(
+/** The summary of a run, by kind of piece and by piece. */
+export const summaryMarkdown = (
   title: string,
   pieces: readonly PieceResult[],
   leftOut: readonly LeftOut[],
+) => markdownOf(title, pieces, leftOut, true);
+
+/** The summary of a run by kind of piece alone, for a set whose passages are not to be looked at. */
+export const totalsMarkdown = (
+  title: string,
+  pieces: readonly PieceResult[],
+  leftOut: readonly LeftOut[],
+) => markdownOf(title, pieces, leftOut, false);
+
+function markdownOf(
+  title: string,
+  pieces: readonly PieceResult[],
+  leftOut: readonly LeftOut[],
+  showsPieces: boolean,
 ): string {
   const counted = pieces.filter(isCounted);
   const kinds = [...new Set(counted.map((piece) => piece.kind))];
@@ -45,8 +60,7 @@ export function summaryMarkdown(
         results: pieces.flatMap((piece) => piece.ideas),
       })),
     ),
-    "## By piece",
-    ...sections(byPiece),
+    ...(showsPieces ? ["## By piece", ...sections(byPiece)] : []),
     "## How each analysis lines up with its score",
     alignmentTable(pieces),
     "## Left out of the totals",

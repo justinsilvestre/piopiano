@@ -4,6 +4,7 @@ import {
   isCounted,
   type PieceResult,
   summaryMarkdown,
+  totalsMarkdown,
 } from "./agreement-summary";
 import { summed } from "./agreement-totals";
 import { summedMusicBlanks } from "./moment-readings";
@@ -70,6 +71,20 @@ describe("summaryMarkdown", () => {
   it("lists a piece whose analysis does not line up", () => {
     expect(summaryMarkdown("Title", [piece("one", 0.1)], [])).toContain(
       "- one: an analysis does not clearly line up",
+    );
+  });
+});
+
+describe("totalsMarkdown", () => {
+  it("gives the totals by kind", () => {
+    expect(totalsMarkdown("Title", [piece("one")], [])).toContain(
+      "| Sonatas · B |",
+    );
+  });
+
+  it("gives no figures by piece", () => {
+    expect(totalsMarkdown("Title", [piece("one")], [])).not.toContain(
+      "## By piece",
     );
   });
 });
