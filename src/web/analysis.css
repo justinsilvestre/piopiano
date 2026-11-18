@@ -181,6 +181,23 @@ score-sheet[single-line] .score-sheet-canvas {
   width: max-content;
 }
 
+/* The number of each measure, along the bottom of the score, where its first note is written. */
+.analysis-measure-numbers {
+  position: relative;
+  height: 16px;
+}
+
+.analysis-measure-number {
+  position: absolute;
+  bottom: 2px;
+  padding-left: 4px;
+  border-left: 1px solid #c9c4ba;
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: #6b665d;
+}
+
 /* Covers the music that has not been heard yet. The score beneath is always white. */
 .analysis-veil {
   position: absolute;

@@ -64,6 +64,7 @@ import {
 } from "#view/page/HarmonicAnalysisChordGroup.tsx";
 import { ExpectedRow } from "#view/page/HarmonicAnalysisExpectedRow.tsx";
 import { ExpertRowView } from "#view/page/HarmonicAnalysisExpertRows.tsx";
+import { MeasureNumbers } from "#view/page/HarmonicAnalysisMeasureNumbers.tsx";
 import { RowExpectationsView } from "#view/page/HarmonicAnalysisRowExpectations.tsx";
 import { TensionRow } from "#view/page/HarmonicAnalysisTensionRow.tsx";
 import { TermButton } from "#view/page/HarmonicAnalysisTerms.tsx";
@@ -234,6 +235,13 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
                     heardUntil(analysis, eventIndex),
                   ) - LEAD_IN,
               }}
+            />
+          )}
+          {positions && (
+            <MeasureNumbers
+              analysis={analysis}
+              positions={positions}
+              stretch={stretch}
             />
           )}
           {placement && <UnworkedVeil model={model} placement={placement} />}
