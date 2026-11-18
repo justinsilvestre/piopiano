@@ -7,6 +7,7 @@
  * No note heard with it may be spelled as another chord's note with a member's sound.
  * A chord already open opens again only once another chord has begun since, or where a span ends with another of its members in the bass.
  * A beat whose notes are all one pitch class, which the chord sounding has as a member, opens no chord: that chord runs through it.
+ * Where no chord sounds, because a note outside it ended the chord heard last, such a beat hears that chord again, where the pitch class is one of its members.
  * Two pitch classes are enough to open a triad, whichever members they are, since context decides which chord a few notes belong to (Temperley, pp. 140, 148).
  * A seventh chord needs three members, its seventh among them and sounding within its span; a ninth chord four, with its seventh and ninth;
  * and an augmented sixth chord three, with its bass and the augmented sixth above it.
@@ -48,6 +49,7 @@ import {
 import { keysHeard } from "#state/harmonicAnalysis/engine/keyLayer.ts";
 import {
   firstEventOfBeat,
+  type NotesOfBeat,
   notesOfBeat,
 } from "#state/harmonicAnalysis/engine/notesOfBeat.ts";
 import {
@@ -306,16 +308,30 @@ function respelledByThird(
  * every note since the last chord ended, from the first of them that the chord holds.
  * A note that a step soon follows in its line does not count toward any group, though the chord it sounds in may still take it as a member.
  * A chord that cannot begin where its group does begins at the latest event.
+ * A beat of one pitch class opens nothing while the chord sounding has it as a member, and carries on the chord heard last where none sounds.
  */
 function openedAtLatest(
   heard: Heard,
   context: Context,
   isAtBoundary: boolean,
 ): readonly Judgement[] {
-  const latest = heard.eventIndex;
-  const counts = (note: ObservedNote) => !isPossibleOrnament(heard, note);
   const beat = notesOfBeat(heard);
   if (isCarriedThrough(beat.notes, context.chords)) return [];
+  return uniqueById([
+    ...carriedOn(heard, beat, context),
+    ...openedFromGroups(heard, context, isAtBoundary, beat),
+  ]);
+}
+
+/** The chords that open at the latest event from the groups of notes at hand, as described for `openedAtLatest`. */
+function openedFromGroups(
+  heard: Heard,
+  context: Context,
+  isAtBoundary: boolean,
+  beat: NotesOfBeat,
+): readonly Judgement[] {
+  const latest = heard.eventIndex;
+  const counts = (note: ObservedNote) => !isPossibleOrnament(heard, note);
   const lowest = lowestOf(beat.notes);
   const first = Math.max(beat.start, lowest?.eventIndex ?? latest);
   const rootBelow =
@@ -420,29 +436,82 @@ function isHeardBeforeItsBass(
  * Whether the notes of the beat are all one pitch class, which every chord heard sounding has as a member.
  * A lone line or octave is heard within the harmony around it rather than as a chord of its own (Temperley, 2001, pp. 158–59),
  * and naming a harmony from it alone is largely arbitrary (Kostka, Payne & Almén, p. 213), so it opens none and the chord sounding runs through it.
- * A chord still open from before another chord began is not the chord sounding before, so it carries nothing through.
  */
 function isCarriedThrough(
   notes: readonly ObservedNote[],
   chords: readonly ChordHypothesis[],
 ): boolean {
+  const only = lonePitchClassOf(notes);
+  const sounding = lastHeard(chords).filter((each) => each.status === "Open");
+  return (
+    only !== undefined &&
+    sounding.length > 0 &&
+    sounding.every((each) => pitchClassesOf(each.chord).includes(only))
+  );
+}
+
+/**
+ * Where no chord sounds, because a note outside it ended the chord heard last, the chords that a beat of one of its pitch classes carries on.
+ * The line goes on implying the harmony heard last, as an unaccompanied melody implies the harmony nearest the one before on the line of fifths
+ * while the strong beat rule keeps the harmonic rhythm slow (Temperley, 2001, pp. 151, 159–60). So that chord is heard again from the beat.
+ */
+function carriedOn(
+  heard: Heard,
+  beat: NotesOfBeat,
+  context: Context,
+): readonly Judgement[] {
+  const only = lonePitchClassOf(beat.notes);
+  const since = unexplainedSince(context.chords);
+  if (only === undefined || since === undefined) return [];
+  return lastHeard(context.chords)
+    .filter(
+      (each) => each.end === since && pitchClassesOf(each.chord).includes(only),
+    )
+    .flatMap((each) => heardAgain(heard, each, beat, context));
+}
+
+/** The pitch class of the notes, where they are all of one. */
+function lonePitchClassOf(notes: readonly ObservedNote[]): number | undefined {
   const pitchClasses = new Set(notes.map((note) => note.pitchClass));
   const [only] = pitchClasses;
+  return pitchClasses.size === 1 ? only : undefined;
+}
+
+/** The live chords with no other chord begun since they began: a chord still open from before another chord began is not the chord heard last. */
+function lastHeard(
+  chords: readonly ChordHypothesis[],
+): readonly ChordHypothesis[] {
   const live = chords.filter(isLive);
-  const sounding = live.filter(
+  return live.filter(
     (each) =>
-      each.status === "Open" &&
       !live.some(
         (other) =>
           other.start > each.start &&
           chordId(other.chord) !== chordId(each.chord),
       ),
   );
-  return (
-    pitchClasses.size === 1 &&
-    only !== undefined &&
-    sounding.length > 0 &&
-    sounding.every((each) => pitchClassesOf(each.chord).includes(only))
+}
+
+/** The chord heard last, heard again from the beat through the notes of the beat. */
+function heardAgain(
+  heard: Heard,
+  chord: ChordHypothesis,
+  beat: NotesOfBeat,
+  context: Context,
+): readonly Judgement[] {
+  const before = chord.memberIds.flatMap((id) => noteOf(heard, id) ?? []);
+  const notes = membersAmong(chord.chord, beat.notes);
+  // The chord's members heard before it ended tell it as fully as they did then, but it holds none of them, so that it repeats no chord heard since.
+  const doubts = doubtsOf(chord.chord, [...before, ...notes], {
+    keys: context.keys,
+    likeliestKey: context.likeliestKey,
+    sounding: soundingAt(heard, heard.eventIndex),
+  });
+  return judgedOver(
+    heard,
+    { chord: chord.chord, notes, doubts },
+    beat.start,
+    context,
   );
 }
 
