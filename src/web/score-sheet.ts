@@ -9,7 +9,11 @@ import { type CursorPlace, followsOn } from "#web/score-cursor-path.ts";
 import { ScoreLineDisplay } from "#web/score-line-display.ts";
 import { extractMeasures } from "#web/score-measures.ts";
 import { withoutNoChordSymbols } from "#web/score-no-chord-symbols.ts";
-import { type Extent, scrollDistance } from "#web/score-scroll.ts";
+import {
+  type Extent,
+  scrollDistance,
+  sidewaysScroll,
+} from "#web/score-scroll.ts";
 import { extractSteps, firstStaffIndexOf, midiOf } from "#web/score-steps.ts";
 
 /** OSMD lays out in its own units; the SVG drawer uses ten pixels per unit before zoom. */
@@ -97,6 +101,8 @@ export class ScoreSheet extends HTMLElement {
   /** The vertical extent of each line of music, in pixels from the top of the element. */
   private systemBoxes: Extent[] = [];
   private isRevealPending = false;
+  /** Whether a single line was too narrow to scroll the cursor into view when it last tried. */
+  private isScrollAlongPending = false;
 
   set xml(value: string) {
     if (value === this.xmlValue) return;
@@ -130,8 +136,10 @@ export class ScoreSheet extends HTMLElement {
       this.append(this.container, this.overlay, this.ghostLayer);
       new ResizeObserver(() => {
         // A single line is as wide as its music, whatever the width of the element.
-        if (this.isSingleLine()) this.scheduleDrawing();
-        else this.scheduleRerender();
+        if (!this.isSingleLine()) this.scheduleRerender();
+        else if (this.isScrollAlongPending && this.osmd)
+          this.scrollAlong(this.osmd.cursor);
+        else this.scheduleDrawing();
       }).observe(this);
     }
     if (this.xmlValue) this.load();
@@ -392,19 +400,24 @@ export class ScoreSheet extends HTMLElement {
     this.places[this.cursorIndex] = place;
   }
 
-  /** Scrolls a single line sideways when the cursor comes near either edge of the visible part. */
+  /**
+   * Scrolls a single line sideways when the cursor comes near either edge of the visible part.
+   * Where the line is not yet laid out wide enough to reach the cursor, as when the page opens at a later note, it scrolls again once it is.
+   */
   private scrollAlong(cursor: Cursor) {
     const scroller = this.closest("[data-score-scroller]");
     const rect = cursor.cursorElement?.getBoundingClientRect();
     if (!scroller || !rect || rect.height === 0) return;
     const visible = scroller.getBoundingClientRect();
-    const margin = visible.width * SIDE_MARGIN_SHARE;
-    const isComfortable =
-      rect.left >= visible.left + margin &&
-      rect.right <= visible.right - margin;
-    if (isComfortable) return;
-    const distance = rect.left - visible.left - visible.width / 3;
-    scroller.scrollBy({ left: distance, behavior: "smooth" });
+    const { distance, isReachable } = sidewaysScroll(rect, {
+      left: visible.left,
+      width: visible.width,
+      scrollLeft: scroller.scrollLeft,
+      scrollWidth: scroller.scrollWidth,
+    });
+    this.isScrollAlongPending = !isReachable;
+    if (distance !== 0)
+      scroller.scrollBy({ left: distance, behavior: "smooth" });
   }
 
   private reportCursor(cursor: Cursor) {
@@ -661,8 +674,6 @@ export function parseSuggestionStarts(text: string): Map<number, string> {
   return labels;
 }
 
-/** How close to either edge of the visible part of a single line the cursor may come before the line is scrolled, as a share of its width. */
-const SIDE_MARGIN_SHARE = 0.12;
 /** How far above the top staff and below the bottom staff the measure boxes reach, in OSMD units. */
 const STAFF_PADDING_UNITS = 2;
 
