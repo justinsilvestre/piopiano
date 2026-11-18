@@ -201,6 +201,37 @@ describe("settledFinder", () => {
     });
   });
 
+  describe("for a progression still open", () => {
+    const progressionOver = (lastChordEnd: number | undefined) =>
+      settledFinder(
+        new Map<string, Hypothesis>([
+          ["first", chordForTest("first", [0, 2])],
+          ["last", chordForTest("last", [2, lastChordEnd])],
+          [
+            "progression",
+            {
+              ...chordForTest("progression", [0, undefined], ["first", "last"]),
+              kind: "Progression",
+              status: "Open",
+            } as unknown as Hypothesis,
+          ],
+        ]),
+        5,
+      )("progression");
+
+    it("settles it where its last chord ended before the start", () => {
+      expect(progressionOver(4)).toBe(true);
+    });
+
+    it("does not settle it while its last chord sounds", () => {
+      expect(progressionOver(undefined)).toBe(false);
+    });
+
+    it("does not settle it where its last chord ends after the start", () => {
+      expect(progressionOver(6)).toBe(false);
+    });
+  });
+
   describe("for an unlikely tonicization with no end, on an unlikely numeral with no end", () => {
     const tonicizationOver = (chordEnd: number | undefined) =>
       settledFinder(

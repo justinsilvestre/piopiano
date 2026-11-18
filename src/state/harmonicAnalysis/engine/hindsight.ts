@@ -70,13 +70,17 @@ export function isBeyondHindsight(
  * - a reading of chords or numerals heard together, such as a succession, a tonicization, a progression, a sequence, an embellishing chord
  *   or an embellishing tone, unlikely or closed, ends where the last of the chords or numerals it rests on does;
  * - a cadence, unlikely or closed, ends where its goal chord does;
+ * - a progression still open ends where the last of its numerals does once that has ended, since no chord can extend it after music already settled;
  * - a phrase or a melodic line, unlikely or closed, ends right after it begins, so that it settles once the music it began with lies behind the hindsight.
  */
 export function settlingEndOf(
   hypothesis: Hypothesis,
   hypotheses: ReadonlyMap<string, Hypothesis>,
 ): number | undefined {
-  if (hypothesis.end !== undefined || isLive(hypothesis)) return hypothesis.end;
+  if (hypothesis.end !== undefined) return hypothesis.end;
+  if (hypothesis.kind === "Progression")
+    return latestEndOf(hypothesis.restsOn, hypotheses);
+  if (isLive(hypothesis)) return undefined;
   if (hypothesis.kind === "Numeral")
     return hypotheses.get(hypothesis.chordId)?.end;
   if (COVERING_KINDS.has(hypothesis.kind))
