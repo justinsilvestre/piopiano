@@ -50,6 +50,7 @@ import {
   leftOf,
   ROWS_PER_BLOCK,
 } from "#state/page/harmonicAnalysisTimeline.ts";
+import type { TimeSpan } from "#state/page/harmonicAnalysisTimeSpans.ts";
 import {
   noteVoicesShown,
   type Voice,
@@ -447,6 +448,9 @@ function LaneRow({
           )}
         </div>
       ))}
+      {lane.chordless.map((span) => (
+        <NoChordMark key={span.start} positions={positions} span={span} />
+      ))}
       {expectations && (
         <RowExpectationsView
           positions={positions}
@@ -456,6 +460,31 @@ function LaneRow({
         />
       )}
     </div>
+  );
+}
+
+const NO_CHORD = "No chord";
+
+/** A mark on the top row of the chords lane over music where no chord is heard, so that the gap does not read as the chord before going on. */
+function NoChordMark({
+  positions,
+  span,
+}: {
+  positions: Positions;
+  span: TimeSpan;
+}) {
+  const left = positions.leftAt(span.start);
+  const width = Math.max(positions.leftAt(span.end) - GAP - left, 6);
+  return (
+    <span
+      className="analysis-no-chord"
+      style={{ left, width, top: LANE_PADDING }}
+      title="No chord is heard here."
+      role="img"
+      aria-label="No chord is heard here."
+    >
+      {labelWidthOf(NO_CHORD) <= width && NO_CHORD}
+    </span>
   );
 }
 

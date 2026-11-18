@@ -17,6 +17,7 @@ import {
   beliefIn,
   changesAt,
   compareByLikelihood,
+  heardUntil,
 } from "#state/harmonicAnalysis/belief.ts";
 import type { Rank } from "#state/harmonicAnalysis/beliefRank.ts";
 import { labelShown } from "#state/harmonicAnalysis/wording.ts";
@@ -29,6 +30,7 @@ import {
   barsWithGroupsAt,
   type ChordGroup,
 } from "#state/page/harmonicAnalysisChordGroupsShown.ts";
+import { chordlessSpans } from "#state/page/harmonicAnalysisChordless.ts";
 import {
   type DroppedKey,
   withDroppedKeys,
@@ -45,12 +47,15 @@ import {
 } from "#state/page/harmonicAnalysisOnsets.ts";
 import { scoreStepOf } from "#state/page/harmonicAnalysisScoreSteps.ts";
 import type { Stretch } from "#state/page/harmonicAnalysisStretch.ts";
+import type { TimeSpan } from "#state/page/harmonicAnalysisTimeSpans.ts";
 
 export type Lane = Readonly<{
   layer: Layer;
   /** How many rows the lane keeps, the same at every event unless the bars shown need more. */
   rowCount: number;
   bars: readonly Bar[];
+  /** The stretches of the music heard where the chords lane has no chord at all, in whole notes. Other lanes have none. */
+  chordless: readonly TimeSpan[];
 }>;
 
 export type Bar = Readonly<{
@@ -165,6 +170,13 @@ function lanesWorkedOut(
   const droppedOf = new Map(
     keys.flatMap(({ belief, dropped }) => (dropped ? [[belief, dropped]] : [])),
   );
+  const heard = {
+    start: stretch?.start ?? 0,
+    end: Math.min(
+      heardUntil(analysis, eventIndex),
+      stretch?.end ?? Number.POSITIVE_INFINITY,
+    ),
+  };
   return layers.map((layer) => {
     const placed = placedInLane(
       analysis,
@@ -195,6 +207,7 @@ function lanesWorkedOut(
         group: groupShown(groups.get(bar.belief.hypothesis.id), rankOf),
         dropped: droppedOf.get(bar.belief),
       })),
+      chordless: layer === "Harmony" ? chordlessSpans(placed, heard) : [],
     };
   });
 }

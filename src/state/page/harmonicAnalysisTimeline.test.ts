@@ -32,6 +32,23 @@ function bar(
     .find((each) => each.belief.hypothesis.id === id);
 }
 
+/** Where the chords lane has no chord at all after the event. */
+function chordlessAt(eventIndex: number) {
+  return lanes(analysis, eventIndex, undefined, new Map()).find(
+    (lane) => lane.layer === "Harmony",
+  )?.chordless;
+}
+
+describe("lanes, for music where no chord is heard", () => {
+  it("marks the first note before any chord is heard", () => {
+    expect(chordlessAt(0)).toEqual([{ start: 0, end: 0.25 }]);
+  });
+
+  it("marks nothing once a chord covers the music heard", () => {
+    expect(chordlessAt(1)).toEqual([]);
+  });
+});
+
 describe("lanes", () => {
   it("ends a bar that is still going on where the music heard so far ends", () => {
     expect(bar(1, "chord-C-1")?.end).toBe(0.375);
