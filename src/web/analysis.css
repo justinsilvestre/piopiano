@@ -404,6 +404,23 @@ score-sheet[single-line] .score-sheet-canvas {
   border-color: var(--color-primary);
 }
 
+/* The key preferred at the latest note it covers is named in heavier type than the keys behind it. */
+.analysis-lane-key .analysis-bar.leads {
+  font-weight: 600;
+}
+
+/* A key offered earlier and dropped since leaves a light trace over the music it was offered for. */
+.analysis-bar.analysis-dropped-key {
+  border: 1px dotted color-mix(in srgb, var(--color-muted) 60%, transparent);
+  background: transparent;
+  color: var(--color-muted);
+  font-style: italic;
+}
+
+.analysis-bar.analysis-dropped-key:hover {
+  border-color: var(--color-muted);
+}
+
 /* A key may stand differently along its bar: the bar is then drawn in pieces, each as full as the key is likely there. */
 .analysis-bar.pieced,
 .analysis-bar.pieced.set-aside {

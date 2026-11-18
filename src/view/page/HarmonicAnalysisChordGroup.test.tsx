@@ -73,6 +73,7 @@ const bar: Bar = {
   change: undefined,
   emphasis: "Plain",
   group,
+  dropped: undefined,
 };
 
 const opened: OpenChordGroup = {

@@ -19,11 +19,14 @@ import {
 } from "#state/harmonicAnalysis/belief.ts";
 import { type Rank, rankFinder } from "#state/harmonicAnalysis/beliefRank.ts";
 import { spanLabel } from "#state/harmonicAnalysis/position.ts";
+import { droppedStretchesOf } from "#state/page/harmonicAnalysisDroppedKeys.ts";
 
 export type Details = Readonly<{
   hypothesis: Hypothesis;
   /** Absent while the hypothesis has not been proposed yet at the current event. */
   held: Held | undefined;
+  /** For a key, the music it was offered for at first and has been dropped from since, with why it was offered and where it was dropped. */
+  dropped: readonly Readonly<{ place: string; reason: string }>[];
 }>;
 
 export type Held = Readonly<{
@@ -55,6 +58,7 @@ export function detailsOf(
     namedOnce(beliefs.filter((each) => ids.includes(each.hypothesis.id)));
   return {
     hypothesis,
+    dropped: droppedStretchesOf(analysis, eventIndex, hypothesis.id),
     held: belief && {
       belief,
       rank: rankFinder(analysis, eventIndex)(belief),

@@ -21,6 +21,7 @@ import {
 } from "#state/page/harmonicAnalysis.ts";
 import type { BarPiece } from "#state/page/harmonicAnalysisBarPieces.ts";
 import { changeCounts } from "#state/page/harmonicAnalysisChanges.ts";
+import type { DroppedKey } from "#state/page/harmonicAnalysisDroppedKeys.ts";
 import { expectedRow } from "#state/page/harmonicAnalysisExpected.ts";
 import {
   expectationsOnRows,
@@ -395,7 +396,15 @@ function LaneRow({
           }}
         >
           {block.bars.map((bar) =>
-            bar.group ? (
+            bar.dropped ? (
+              <DroppedKeyBar
+                key={`dropped:${bar.belief.hypothesis.id}:${bar.start}`}
+                positions={positions}
+                bar={bar}
+                dropped={bar.dropped}
+                row={bar.row % ROWS_PER_BLOCK}
+              />
+            ) : bar.group ? (
               <ChordGroupBar
                 key={bar.belief.hypothesis.id}
                 positions={positions}
@@ -524,6 +533,42 @@ const BarButton = memo(function BarButton({
     </button>
   );
 });
+
+/**
+ * A light trace of a key offered earlier and dropped since, over the music it was offered for, saying why when pointed at.
+ * Choosing it gives a closer look at the key.
+ */
+function DroppedKeyBar({
+  positions,
+  bar,
+  dropped,
+  row,
+}: {
+  positions: Positions;
+  bar: Bar;
+  dropped: DroppedKey;
+  row: number;
+}) {
+  const dispatch = useAppDispatch();
+  const left = positions.leftAt(bar.start);
+  const width = Math.max(positions.leftAt(bar.end) - GAP - left, 14);
+  return (
+    <button
+      type="button"
+      className="analysis-bar analysis-dropped-key"
+      style={{ left, width, top: row * ROW_HEIGHT }}
+      title={dropped.reason}
+      aria-label={`Key: ${dropped.label}. ${dropped.reason}`}
+      onClick={() =>
+        dispatch(
+          actions.harmonicAnalysisHypothesisChosen(bar.belief.hypothesis.id),
+        )
+      }
+    >
+      <span className="analysis-bar-label">{dropped.label}</span>
+    </button>
+  );
+}
 
 /** A stretch of a bar drawn as its hypothesis stands there: fuller the likelier it is, and struck through where it is set aside. */
 function BarPieceView({
