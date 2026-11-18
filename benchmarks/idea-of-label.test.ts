@@ -29,6 +29,18 @@ describe("ideasOf", () => {
       expect(ideas("viio65/ii")).toEqual(["Applied"]);
     });
 
+    it("leaves out an inverted dominant whose figure is written with a slash", () => {
+      expect(ideas("V4/3")).toEqual([]);
+    });
+
+    it("leaves out a half-diminished seventh written with a slash", () => {
+      expect(ideas("vii/o7")).toEqual([]);
+    });
+
+    it("finds an applied dominant whose figure is written with a slash", () => {
+      expect(ideas("V6/5/IV")).toEqual(["Applied"]);
+    });
+
     it("leaves out a chord applied that is not a dominant or leading-tone chord", () => {
       expect(ideas("IV/IV")).toEqual([]);
     });
@@ -107,5 +119,9 @@ describe("expertChordOf", () => {
 describe("appliedKeyOf", () => {
   it("gives the key an applied chord points to", () => {
     expect(appliedKeyOf(label("V7/ii"))).toEqual(key("D", "Minor"));
+  });
+
+  it("reads the key applied to after a figure written with a slash", () => {
+    expect(appliedKeyOf(label("V4/3/IV"))).toEqual(key("F"));
   });
 });

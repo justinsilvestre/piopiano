@@ -47,7 +47,9 @@ function chordIdeaOf(
   label: ExpertLabel,
   next: ExpertLabel | undefined,
 ): Idea | undefined {
-  const [base = "", ...applied] = withoutBrackets(label.numeral).split("/");
+  const [base = "", ...applied] = withoutBrackets(
+    withoutFigureSlashes(label.numeral),
+  ).split("/");
   const [, accidental = "", roman = "", quality = "", figure = ""] =
     NUMERAL.exec(base) ?? [];
   if (["It", "Fr", "Ger"].includes(roman)) return "AugmentedSixth";
@@ -113,14 +115,22 @@ export function expertChordOf(label: ExpertLabel): ExpertChord | undefined {
 
 /** The key an applied chord points to: the key of the chord named after the slash, major or minor as that chord is. */
 export function appliedKeyOf(label: ExpertLabel): Key | undefined {
-  const slash = label.numeral.indexOf("/");
+  const numeral = withoutFigureSlashes(label.numeral);
+  const slash = numeral.indexOf("/");
   if (slash < 0) return undefined;
-  const target = chordOfNumeral(label.numeral.slice(slash + 1), label.key);
+  const target = chordOfNumeral(numeral.slice(slash + 1), label.key);
   if (target === undefined) return undefined;
   return {
     tonic: target.root,
     mode: target.quality === "Minor" ? "Minor" : "Major",
   };
 }
+
+/**
+ * The numeral with the slashes RomanText also writes inside a figure, as in V4/3 for V⁴₃ and vii/o7 for viiø⁷, written without them,
+ * so that a slash is left only before the chord an applied chord points to.
+ */
+export const withoutFigureSlashes = (numeral: string) =>
+  numeral.replace(/(\d)\/(\d)/g, "$1$2").replace(/\/o/g, "ø");
 
 const withoutBrackets = (numeral: string) => numeral.replace(/\[[^\]]*\]/g, "");

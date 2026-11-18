@@ -78,10 +78,7 @@ function instanceTestOf(
         each.key !== undefined &&
         isSameKey(each.key, label.key);
     case "Applied": {
-      const target = appliedKeyOf({
-        ...label,
-        numeral: withFiguresJoined(label.numeral),
-      });
+      const target = appliedKeyOf(label);
       return target === undefined
         ? undefined
         : (each) =>
@@ -93,10 +90,6 @@ function instanceTestOf(
       return undefined;
   }
 }
-
-/** The numeral with a figure written with a slash, as the 4/3 of V4/3, written without it, so that a slash names only a chord applied to. */
-const withFiguresJoined = (numeral: string) =>
-  numeral.replace(/(\d)\/(\d)/g, "$1$2");
 
 const LETTERS = ["C", "D", "E", "F", "G", "A", "B"];
 
