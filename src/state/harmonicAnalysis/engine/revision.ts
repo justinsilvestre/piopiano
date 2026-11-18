@@ -219,6 +219,11 @@ export class Revision extends Map<string, Hypothesis> {
       .filter((each) => !super.has(each.id));
   }
 
+  /** Every hypothesis of the kind ever settled, listed again or not, in the order they were settled. The list grows as more are settled. */
+  everSettledOfKind(kind: Hypothesis["kind"]): readonly Hypothesis[] {
+    return this.#shared.settled.ofKind(kind);
+  }
+
   /** Every settled hypothesis of the kind not listed again, in the order they were first set. */
   settledOfKind<Kind extends Hypothesis["kind"]>(
     kind: Kind,

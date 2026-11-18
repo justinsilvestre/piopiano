@@ -16,8 +16,12 @@ import { unlikelyConditions } from "#state/harmonicAnalysis/engine/ranking.ts";
 import {
   reconsideredAtCadence,
   reconsideredByNotes,
-  settledBefore,
 } from "#state/harmonicAnalysis/engine/reevaluation.ts";
+import {
+  everyOfKind,
+  Revision,
+} from "#state/harmonicAnalysis/engine/revision.ts";
+import { settledBefore } from "#state/harmonicAnalysis/engine/settledBefore.ts";
 import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 import {
@@ -189,6 +193,16 @@ describe("settledBefore", () => {
     expect(settledBefore(snapshots.at(-1)?.hypotheses ?? new Map())).toBe(
       eventAt(5, 1),
     );
+  });
+
+  it("finds the phrases of the latest cadence among those settled", () => {
+    const revision = new Revision(snapshots.at(-1)?.hypotheses ?? new Map());
+    revision.settle(
+      everyOfKind(revision, "Phrase")
+        .filter((each) => each.end !== undefined)
+        .map((each) => each.id),
+    );
+    expect(settledBefore(new Revision(revision))).toBe(eventAt(5, 1));
   });
 });
 

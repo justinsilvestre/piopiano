@@ -33,7 +33,7 @@ import { confirmationBy } from "#state/harmonicAnalysis/engine/keyConfirmation.t
 import { isOutranked } from "#state/harmonicAnalysis/engine/ranking.ts";
 import { reevaluationConditions } from "#state/harmonicAnalysis/engine/reevaluationConditions.ts";
 import { dominantExpectationsOf } from "#state/harmonicAnalysis/engine/resolutionCosts.ts";
-import { everyOfKind } from "#state/harmonicAnalysis/engine/revision.ts";
+import { settledBefore } from "#state/harmonicAnalysis/engine/settledBefore.ts";
 import {
   type Heard,
   previousInLine,
@@ -160,25 +160,6 @@ export function reconsideredAtCadence(
       ? [likelyAgain(each, reevaluationConditions.phrasePairing, [])]
       : [];
   });
-}
-
-/**
- * The event before which the music is settled: the earliest start among the likely phrases, settled or not, that end at the latest cadence heard.
- * Before any phrase is heard to its cadence, nothing is settled.
- */
-export function settledBefore(
-  hypotheses: ReadonlyMap<string, Hypothesis>,
-): number {
-  const phrases = everyOfKind(hypotheses, "Phrase").filter(
-    (each) => each.pattern === phrase && isLive(each),
-  );
-  if (phrases.length === 0) return 0;
-  const latestGoal = Math.max(...phrases.map((each) => each.goal));
-  return Math.min(
-    ...phrases
-      .filter((each) => each.goal === latestGoal)
-      .map((each) => each.start),
-  );
 }
 
 /** A change of key not yet confirmed that one of the phrases confirms, marked confirmed, and made likely again if it was not. */
