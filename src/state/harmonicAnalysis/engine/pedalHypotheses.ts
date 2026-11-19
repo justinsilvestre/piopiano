@@ -21,6 +21,7 @@ import {
   type PedalHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { noLongerGiven } from "#state/harmonicAnalysis/engine/rebuilding.ts";
+import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
   type Heard,
   noteOf,
@@ -72,17 +73,23 @@ export function pedalsHeard(
   rankings: Readonly<{ Chord?: Ranking; Bass?: Ranking; Key?: Ranking }>,
   horizon: number,
 ): readonly PedalHypothesis[] {
+  const known = ofKinds(hypotheses, ["Pedal"]);
   const after = Math.min(
     horizon,
-    ...[...hypotheses.values()].flatMap((each) =>
-      each.kind === "Pedal" && isLive(each) && (each.end ?? Infinity) > horizon
-        ? [each.start]
-        : [],
+    ...known.flatMap((each) =>
+      isLive(each) && (each.end ?? Infinity) > horizon ? [each.start] : [],
     ),
   );
+  const basses = bassesFrom(
+    heard,
+    hypotheses,
+    rankings.Bass?.best ?? [],
+    after,
+  );
+  const from = basses[0]?.from ?? after;
   const paths: PedalPaths = {
-    chords: rankings.Chord?.best ?? [],
-    basses: rankings.Bass?.best ?? [],
+    chords: (rankings.Chord?.best ?? []).filter((each) => each.to > from),
+    basses,
     keys: rankings.Key?.best ?? [],
     otherKeyIds: [...(rankings.Key?.alternatives ?? [])]
       .sort((one, other) => one.shortfall - other.shortfall)
@@ -94,7 +101,7 @@ export function pedalsHeard(
       .flatMap((run) => pedalOf(heard, hypotheses, paths, run) ?? [])
       .map((each) => [each.id, each] as const),
   );
-  const lost = [...hypotheses.values()].flatMap((each) =>
+  const lost = known.flatMap((each) =>
     each.kind === "Pedal" &&
     isLive(each) &&
     !found.has(each.id) &&
@@ -103,6 +110,30 @@ export function pedalsHeard(
       : [],
   );
   return [...found.values(), ...lost];
+}
+
+/**
+ * The part of the bass path a pedal ending after the given event may lie in: from the first reading that ends after it,
+ * and back through the readings before it on the same pitch class.
+ */
+function bassesFrom(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  basses: readonly Segment[],
+  after: number,
+): readonly Segment[] {
+  const pitchClassOfStep = (segment: Segment | undefined) => {
+    const bass = hypotheses.get(segment?.id ?? "");
+    return bass?.kind === "Bass"
+      ? noteOf(heard, bass.noteId)?.pitchClass
+      : undefined;
+  };
+  let first = basses.findIndex((each) => each.to > after);
+  if (first < 0) return [];
+  const pitchClass = pitchClassOfStep(basses[first]);
+  while (first > 0 && pitchClassOfStep(basses[first - 1]) === pitchClass)
+    first--;
+  return basses.slice(first);
 }
 
 /**
