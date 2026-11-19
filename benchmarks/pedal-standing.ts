@@ -3,14 +3,18 @@
  * itself decorated by the chords above it (Burstein & Straus, p. 286; Kostka, Payne & Almén, p. 210, who allow it to be struck again).
  * The engine names a pedal point as a pedal tone under each chord it does not belong to, and may hear a harmony held over the pedal,
  * its root on the pedal tone, as a pedal embellishes the tonic or the dominant heard where it begins and ends (Burstein & Straus, p. 286).
- * A hypothesis counts where the analysis screen draws it (see `screen-shown.ts`): a pedal tone wherever it is live, and a held harmony,
- * in the row of chords, only over a bass the interpretation the screen follows takes.
+ * A hypothesis counts where the analysis screen shows it: a pedal tone wherever it is live, and a held harmony,
+ * in the row of chords, only where the likeliest way of hearing takes it.
  */
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import {
   type Hypothesis,
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  likeliestWayOfHearing,
+  takes,
+} from "#state/harmonicAnalysis/engine/wayOfHearing.ts";
 import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import { ofKind } from "./hypothesis-index.ts";
 import type { MarkedPedal } from "./pedal-references.ts";
@@ -30,9 +34,7 @@ export type PedalStanding =
 /** A stretch of the music, from its start to its end in whole notes. */
 export type Stretch = readonly [number, number];
 
-/** A snapshot, with whether the screen draws a hypothesis there where that is known; otherwise every live hypothesis counts as drawn. */
-type Reading = Pick<Snapshot, "hypotheses" | "likelihoods"> &
-  Readonly<{ shows?: (id: string) => boolean }>;
+type Reading = Pick<Snapshot, "hypotheses" | "likelihoods" | "rankings">;
 
 /** A share the pedal tones must pass: more of the music the pedal decorates than not. */
 const SHARE_NAMED = 1 / 2;
@@ -62,13 +64,14 @@ export function pedalStandingOf(
     );
     return covered > lengthOf(target) * SHARE_NAMED + 1e-6 ? "Named" : "Partly";
   }
+  const way = likeliestWayOfHearing(reading.rankings);
   const isHeld = ofKind(reading.hypotheses, "HeldChord").some(
     (each) =>
       each.kind === "HeldChord" &&
       isLive(each) &&
       isWithin(each) &&
       pitchClassOf(each.chord.root) === pedal.pitchClass &&
-      (reading.shows?.(each.id) ?? true),
+      takes(way, reading.hypotheses, each.id),
   );
   if (isHeld) return "HeldOnly";
   return tones.length > 0 ? "SetAside" : "NeverNamed";

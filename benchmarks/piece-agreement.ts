@@ -4,7 +4,6 @@
  * and at the moments the experts label single ideas.
  */
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
-import { toAnalysis } from "#state/harmonicAnalysis/engine/toAnalysis.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 import type { Measure } from "#state/score/measure.ts";
 import type { Step } from "#state/score/step.ts";
@@ -33,7 +32,6 @@ import {
 } from "./reading-retention.ts";
 import { referenceCadencesOf } from "./reference-cadences.ts";
 import { type Passage, passageOf } from "./reference-passage.ts";
-import { screenShowsAt } from "./screen-shown.ts";
 import { themeEndOf as themeEndIn } from "./theme-end.ts";
 
 /**
@@ -94,9 +92,7 @@ export function measurePiece(job: PieceJob): PieceMeasurement {
       each.labels.some((label) => label.measure === 0),
     ),
   });
-  const observations = observe(passage.steps);
-  const engineSnapshots = analyse(observations);
-  const snapshots = withScreen(engineSnapshots, observations);
+  const snapshots = analyse(observe(passage.steps));
   const onsets = passage.steps.map((step) => step.timestamp);
   const placed = romanTexts.map((each) => placeLabels(each, passage.spans));
   const details = job.experts.map((each, index) => {
@@ -227,22 +223,6 @@ function pedalsOf(
     },
     score,
   );
-}
-
-/** Each snapshot with whether the analysis screen, its cursor at that event, draws a hypothesis. */
-function withScreen(
-  snapshots: ReturnType<typeof analyse>,
-  observations: ReturnType<typeof observe>,
-) {
-  const analysis = toAnalysis(
-    { title: "", composer: "", excerpt: "", musicXml: "" },
-    observations,
-    snapshots,
-  );
-  return snapshots.map((each, event) => ({
-    ...each,
-    shows: screenShowsAt(analysis, event),
-  }));
 }
 
 /** The last measure of the theme, where the piece is analysed to its theme's end, as the first analysis marks it. Throws where it does not. */
