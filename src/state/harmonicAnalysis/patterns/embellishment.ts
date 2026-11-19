@@ -170,8 +170,7 @@ export const embellishmentConditions = {
 export const pedalConditions = {
   begins:
     "It begins in the chord on its own root, the tonic or the dominant of the key.",
-  leftOut:
-    "It goes on beneath a chord that leaves it out, or that holds it as its fifth.",
+  leftOut: "It goes on beneath a chord that leaves it out.",
 } as const;
 
 export function motionBetween(midi: number, nextMidi: number): Motion {

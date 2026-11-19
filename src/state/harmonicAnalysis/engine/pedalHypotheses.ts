@@ -3,11 +3,11 @@
  * A pedal point begins as a chord tone, becomes a tone outside the harmonies as they change around it, and ends as a chord tone
  * once the harmony agrees with it again; it may be struck again, and it is most often the tonic or the dominant (Kostka, Payne & Almén, p. 210).
  * It usually lies in the bass and embellishes a tonic or dominant chord heard where it begins and ends (Burstein & Straus, p. 286).
- * The triad on the fourth above the pedal is often heard above it, as a pedal six-four chord (p. 210).
+ * The triad on the fourth above the pedal is often heard above it (p. 210), but there the pedal is that triad's fifth, a chord tone,
+ * and a lone I–(IV⁶₄)–I or V–(I⁶₄)–V over a held bass is the pedal six-four, a pattern of its own (pp. 139–140).
  * So a pedal is heard where the bass the best path takes stays on one pitch class, held or struck again, from a chord on that root,
  * the tonic or the dominant of a key that may be heard there, the one the best path of keys takes if it can, on beneath a chord of the best path
- * that leaves it out or holds it as its fifth. A single six-four of this kind is also the pedal six-four, an embellishing chord of its own
- * (Burstein & Straus, p. 321), and the two readings stand side by side. It is confirmed once a chord on its root begins over it again, and is no pedal if the bass leaves it before then.
+ * that leaves it out. Six-fours over it may come between. It is confirmed once a chord on its root begins over it again, and is no pedal if the bass leaves it before then.
  * A pedal is one reading over its whole span, given again at each event from the best paths, as a held harmony is (see `heldChordHypotheses.ts`).
  * It rests on the chord it begins in, the first chord above it, the chord on its root that it returns to, and the key, and is as likely as they are.
  */
@@ -191,11 +191,8 @@ function pedalOf(
   });
   const isOnRoot = ({ chord }: Placed) =>
     pitchClassesOf(chord.chord)[0] === run.pitchClass;
-  // A chord above the pedal leaves it out, or holds it as its fifth, as the six-four on the fourth above it does.
-  const isAbove = ({ chord }: Placed) => {
-    const members = pitchClassesOf(chord.chord);
-    return !members.includes(run.pitchClass) || members[2] === run.pitchClass;
-  };
+  const leavesOut = ({ chord }: Placed) =>
+    !pitchClassesOf(chord.chord).includes(run.pitchClass);
   const firstIndex = over.findIndex(
     (each) =>
       isOnRoot(each) &&
@@ -205,7 +202,7 @@ function pedalOf(
   const first = over[firstIndex];
   if (first === undefined) return undefined;
   const above = over.slice(firstIndex + 1);
-  const leavingIndex = above.findIndex(isAbove);
+  const leavingIndex = above.findIndex(leavesOut);
   const leaving = above[leavingIndex];
   if (leaving === undefined) return undefined;
   const returning = above.slice(leavingIndex + 1).find(isOnRoot);

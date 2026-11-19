@@ -80,17 +80,30 @@ describe("pedal points heard by the engine", () => {
     });
   });
 
-  it("hears a pedal struck again beneath six-fours above it", () => {
-    const events = chords(
-      ["C2", "E4", "G4", "C5"],
-      ["C2", "F4", "A4", "C5"],
-      ["C2", "E4", "G4", "C5"],
-      ["C2", "F4", "A4", "C5"],
-      ["C2", "E4", "G4", "C5"],
-      ["G2", "B4", "D5", "G5"],
-    );
+  it("hears a pedal struck again beneath a six-four and a chord that leaves it out", () => {
+    const upper = (at: number, names: readonly string[]) => ({
+      at,
+      notes: names.map((name) => ({ name, length: 0.5 })),
+    });
+    const events: readonly TestEvent[] = [
+      ...chords(
+        ["C2", "E4", "G4", "C5"],
+        ["C2", "F4", "A4", "C5"],
+        ["C2", "E4", "G4", "C5"],
+      ),
+      {
+        at: 1.5,
+        notes: [
+          { name: "C2", length: 1.5, hand: "LeftHand" as const },
+          ...["E4", "G4", "C5"].map((name) => ({ name, length: 0.5 })),
+        ],
+      },
+      upper(2, ["F4", "G4", "B4", "D5"]),
+      upper(2.5, ["E4", "G4", "C5"]),
+      ...chords(["G2", "B4", "D5", "G5"]).map((each) => ({ ...each, at: 3 })),
+    ];
     expect(pedalsIn(events).map((each) => [each.start, each.end])).toEqual([
-      [0, 5],
+      [0, 6],
     ]);
   });
 
@@ -109,7 +122,7 @@ describe("pedal points heard by the engine", () => {
     expect(pedalsIn(events)).toEqual([]);
   });
 
-  it("hears a pedal beneath the six-four on the fourth above it", () => {
+  it("hears no pedal beneath a lone six-four on the fourth above it, which is a pedal six-four", () => {
     const events: readonly TestEvent[] = [
       {
         at: 0,
@@ -127,7 +140,7 @@ describe("pedal points heard by the engine", () => {
         notes: ["E4", "G4", "C5"].map((name) => ({ name, length: 0.5 })),
       },
     ];
-    expect(pedalsIn(events).map((each) => each.pitchClass)).toEqual([0]);
+    expect(pedalsIn(events)).toEqual([]);
   });
 
   it("hears no pedal beneath chords that all hold it", () => {
