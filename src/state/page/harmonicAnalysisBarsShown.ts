@@ -8,10 +8,16 @@ import {
 } from "#state/harmonicAnalysis/analysis.ts";
 import {
   type Belief,
+  beliefIn,
   beliefsOver,
   compareByLikelihood,
   standingIn,
 } from "#state/harmonicAnalysis/belief.ts";
+import {
+  cadentialSixFour,
+  neighborDominantChord,
+  passingDominantChord,
+} from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
 import type { DroppedKey } from "#state/page/harmonicAnalysisDroppedKeys.ts";
 import type { Stretch } from "#state/page/harmonicAnalysisStretch.ts";
 
@@ -140,6 +146,7 @@ export function shownAt(
 /**
  * Whether a hypothesis is shown alongside the given interpretation: any outside the Roman numerals and chords lanes, the chosen one,
  * the numerals the interpretation takes, so that each chord has its numeral in the one key heard there,
+ * a reading of a chord's numeral as an embellishing chord, such as a cadential six-four, where the interpretation takes that numeral,
  * and the chords over a reading of the bass that the interpretation takes. With no interpretation given, every hypothesis is shown.
  * What a hypothesis rests on is what it rests on after the given event.
  */
@@ -156,12 +163,35 @@ export function alongsideFilter(
       .filter((ground) => ground.layer === "Voice");
     return basses.length === 0 || basses.some((bass) => memberIds.has(bass.id));
   };
-  return ({ hypothesis }) =>
-    hypothesis.id === chosenId ||
-    (hypothesis.layer === "Function" && memberIds.has(hypothesis.id)) ||
-    (hypothesis.layer === "Harmony" && isOverBassTaken(hypothesis)) ||
-    !FILTERED_LAYERS.includes(hypothesis.layer);
+  const readsNumeralTaken = (belief: Belief) =>
+    READINGS_OF_A_NUMERAL.includes(belief.hypothesis.pattern?.id ?? "") &&
+    groundIdsAt(analysis, eventIndex, belief.hypothesis.id).some(
+      (id) =>
+        memberIds.has(id) &&
+        hypothesisOf(analysis, id)?.layer === "Function" &&
+        beliefIn(analysis, id, eventIndex)?.span.start === belief.span.start,
+    );
+  return (belief) => {
+    const { hypothesis } = belief;
+    return (
+      hypothesis.id === chosenId ||
+      (hypothesis.layer === "Function" &&
+        (memberIds.has(hypothesis.id) || readsNumeralTaken(belief))) ||
+      (hypothesis.layer === "Harmony" && isOverBassTaken(hypothesis)) ||
+      !FILTERED_LAYERS.includes(hypothesis.layer)
+    );
+  };
 }
+
+/**
+ * The patterns that read the chord of one Roman numeral as embellishing a harmony in the numeral's key, and so are a reading of that chord beside its numeral.
+ * They are shown wherever the interpretation takes the numeral, likely or not, since the interpretation would otherwise hide them behind the bare numeral.
+ */
+const READINGS_OF_A_NUMERAL: readonly string[] = [
+  cadentialSixFour.id,
+  passingDominantChord.id,
+  neighborDominantChord.id,
+];
 
 /** The lanes that show only what goes with the interpretation followed, since they would otherwise repeat each chord or numeral once for each reading under it. */
 const FILTERED_LAYERS: readonly Layer[] = ["Function", "Harmony"];

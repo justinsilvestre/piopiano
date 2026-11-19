@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Analysis, Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
 import { because, emerged, heard } from "#state/harmonicAnalysis/authoring.ts";
-import type { Belief } from "#state/harmonicAnalysis/belief.ts";
+import { type Belief, beliefIn } from "#state/harmonicAnalysis/belief.ts";
+import { deceptiveProgression } from "#state/harmonicAnalysis/patterns/cadence.ts";
+import {
+  cadentialSixFour,
+  passingDominantChord,
+} from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
 import {
   alongsideFilter,
   barsShownAt,
@@ -90,6 +95,99 @@ describe("alongsideFilter", () => {
 
   it("shows the chosen hypothesis whatever the interpretation takes", () => {
     expect(isAlongside(beliefOf("bass-G"))).toBe(true);
+  });
+});
+
+/**
+ * A cadence in C major: I⁶₄, then V. The cadential six-four over them, and the same six-four read in G major as IV⁶₄.
+ * Before the cadence, V⁴₃ passing between I and I⁶ in G major, its tonic before it in C major too.
+ */
+describe("alongsideFilter with patterns over Roman numerals", () => {
+  const numeral = (id: string, key: string): Hypothesis => ({
+    id,
+    layer: "Function",
+    label: id,
+    claim: "",
+    dependsOn: [key],
+  });
+  const over = (
+    id: string,
+    pattern: Hypothesis["pattern"],
+    dependsOn: readonly string[],
+  ): Hypothesis => ({
+    id,
+    layer: "Function",
+    label: id,
+    claim: "",
+    pattern,
+    dependsOn,
+  });
+  const proposed = (id: string, start: number, end?: number) =>
+    emerged(id, { start, end }, because("Continuity", 0.5, ""));
+  const passage: Analysis = {
+    ...analysis,
+    length: 2,
+    hypotheses: [
+      { id: "key-C", layer: "Key", label: "C major", claim: "" },
+      { id: "key-G", layer: "Key", label: "G major", claim: "" },
+      numeral("C: I", "key-C"),
+      numeral("G: I", "key-G"),
+      numeral("G: V⁴₃", "key-G"),
+      numeral("G: I⁶", "key-G"),
+      numeral("C: I⁶₄", "key-C"),
+      numeral("G: IV⁶₄", "key-G"),
+      numeral("C: V", "key-C"),
+      over("C: Cad⁶₄", cadentialSixFour, ["C: I⁶₄", "C: V"]),
+      over("G: Cad⁶₄", cadentialSixFour, ["G: IV⁶₄"]),
+      over("G: V⁴₃ passing", passingDominantChord, ["G: I", "G: V⁴₃", "G: I⁶"]),
+      over("C: I⁶₄–V deceptive", deceptiveProgression, ["C: I⁶₄", "G: I"]),
+    ],
+    events: [
+      heard(
+        0,
+        "",
+        proposed("key-C", 0),
+        proposed("key-G", 0),
+        proposed("C: I", 0, 0.25),
+        proposed("G: I", 0, 0.25),
+        proposed("G: V⁴₃", 0.25, 0.5),
+        proposed("G: I⁶", 0.5, 1),
+        proposed("C: I⁶₄", 1, 1.5),
+        proposed("G: IV⁶₄", 1, 1.5),
+        proposed("C: V", 1.5),
+        proposed("C: Cad⁶₄", 1),
+        proposed("G: Cad⁶₄", 1, 1.5),
+        proposed("G: V⁴₃ passing", 0.25, 0.5),
+        proposed("C: I⁶₄–V deceptive", 1),
+      ),
+    ],
+  };
+  const isAlongside = (id: string, memberIds: readonly string[]) =>
+    alongsideFilter(
+      passage,
+      0,
+      new Set(["key-C", ...memberIds]),
+      undefined,
+    )(beliefIn(passage, id, 0) as Belief);
+
+  it("shows a cadential six-four over the six-four the interpretation takes", () => {
+    expect(isAlongside("C: Cad⁶₄", ["C: I⁶₄", "C: V"])).toBe(true);
+  });
+
+  it("leaves out a cadential six-four over a six-four the interpretation reads in another key", () => {
+    expect(isAlongside("G: Cad⁶₄", ["C: I⁶₄", "C: V"])).toBe(false);
+  });
+
+  it("shows a passing dominant chord over the chord the interpretation takes", () => {
+    expect(isAlongside("G: V⁴₃ passing", ["G: I", "G: V⁴₃"])).toBe(true);
+  });
+
+  it("leaves out a passing dominant chord where the interpretation takes only the tonic before it", () => {
+    expect(isAlongside("G: V⁴₃ passing", ["G: I", "C: I"])).toBe(false);
+  });
+
+  it("leaves out a succession whose first numeral the interpretation takes", () => {
+    expect(isAlongside("C: I⁶₄–V deceptive", ["C: I⁶₄", "C: V"])).toBe(false);
   });
 });
 
