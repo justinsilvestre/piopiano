@@ -218,6 +218,143 @@ describe("bassesUnder", () => {
       ).toBe(2);
     });
 
+    describe("when the dominant on the chord's fifth follows", () => {
+      /** E3, G3 and C4 on beats 1–3, then G2, B2 and C3 on the beats after: notes 0–5. */
+      const cadence = heardUpTo(
+        observe(
+          stepsOf([
+            { at: 0, notes: [left("E3", 0.25)] },
+            { at: 0.25, notes: [left("G3", 0.25)] },
+            { at: 0.5, notes: [left("C4", 0.25)] },
+            { at: 0.75, notes: [left("G2", 0.25)] },
+            { at: 1, notes: [left("B2", 0.25)] },
+            { at: 1.25, notes: [left("C3", 0.25)] },
+          ]),
+        ),
+        5,
+      );
+      const sixFour = [
+        { from: 0, noteId: 0 },
+        { from: 1, noteId: 1 },
+      ];
+      const dominant = { from: 3, noteId: 3 };
+
+      it("hears the fifth above the bass as the bass of a six-four that the dominant resolves over it", () => {
+        expect(
+          bassesUnder(cadence, chord("C"), sixFour, dominant).at(-1)?.member,
+        ).toBe(2);
+      });
+
+      it("hears the six-four's bass from where it is struck, where the path gives it in two stretches", () => {
+        expect(
+          bassesUnder(
+            cadence,
+            chord("C"),
+            [...sixFour, { from: 2, noteId: 1 }],
+            dominant,
+          ).map((each) => each.member),
+        ).toEqual([1, 2]);
+      });
+
+      it("names the six-four's bass as the real bass", () => {
+        expect(
+          bassesUnder(cadence, chord("C"), sixFour, dominant).at(-1)
+            ?.realNoteId,
+        ).toBe(1);
+      });
+
+      it("keeps the higher notes after the six-four's bass as inner voices", () => {
+        expect(
+          bassesUnder(
+            cadence,
+            chord("C"),
+            [...sixFour, { from: 2, noteId: 2 }],
+            dominant,
+          ).at(-1)?.member,
+        ).toBe(2);
+      });
+
+      it("leaves the member standing where the dominant follows over another bass", () => {
+        expect(
+          bassesUnder(cadence, chord("C"), sixFour, { from: 4, noteId: 4 }).at(
+            -1,
+          )?.member,
+        ).toBe(1);
+      });
+
+      it("leaves the member standing where the fifth stops before the dominant begins", () => {
+        const gap = heardUpTo(
+          observe(
+            stepsOf([
+              { at: 0, notes: [left("E3", 0.25)] },
+              { at: 0.5, notes: [left("G3", 0.125)] },
+              { at: 0.75, notes: [right("D4", 0.25)] },
+            ]),
+          ),
+          2,
+        );
+        expect(
+          bassesUnder(gap, chord("C"), sixFour, { from: 2, noteId: 1 }).at(-1)
+            ?.member,
+        ).toBe(1);
+      });
+
+      it("leaves the member standing where the fifth falls on a weaker beat than the dominant", () => {
+        const upbeat = heardUpTo(
+          observe(
+            stepsOf([
+              { at: 0, notes: [left("E3", 0.25)] },
+              { at: 0.75, notes: [left("G3", 0.25)] },
+              { at: 1, notes: [left("G2", 0.25)] },
+            ]),
+          ),
+          2,
+        );
+        expect(
+          bassesUnder(upbeat, chord("C"), sixFour, { from: 2, noteId: 2 }).at(
+            -1,
+          )?.member,
+        ).toBe(1);
+      });
+
+      it("leaves the member standing where the fifth lies in another voice than the dominant's bass", () => {
+        const melody = heardUpTo(
+          observe(
+            stepsOf([
+              { at: 0, notes: [left("E3", 0.25)] },
+              { at: 0.25, notes: [right("G4", 0.25)] },
+              { at: 0.5, notes: [left("G2", 0.25), right("F4", 0.25)] },
+            ]),
+          ),
+          2,
+        );
+        const idOf = (midi: number) =>
+          melody.observations.notes.find((note) => note.midi === midi)?.id;
+        expect(
+          bassesUnder(
+            melody,
+            chord("C"),
+            [
+              { from: 0, noteId: idOf(52) },
+              { from: 1, noteId: idOf(67) },
+            ],
+            { from: 2, noteId: idOf(43) ?? -1 },
+          ).at(-1)?.member,
+        ).toBe(1);
+      });
+
+      it("leaves the member standing where a lower bass comes before the dominant", () => {
+        expect(
+          bassesUnder(
+            cadence,
+            chord("C"),
+            [...sixFour, { from: 2, noteId: 5 }],
+            dominant,
+          ).map((each) => each.member),
+        ).toEqual([1, 1, 0]);
+      });
+    });
+
     it("gives a new member where the bass moves down to the root", () => {
       expect(
         bassesUnder(figure, chord("C"), [

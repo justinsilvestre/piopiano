@@ -24,6 +24,7 @@ import { isStep, nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import {
   type Chord,
   memberIndexOf,
+  pitchClassesOf,
   symbolOf,
   wordsWithArticle,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
@@ -37,13 +38,76 @@ import {
  * A bass held over from before the chord began, or struck between beats, gives the chord its member until the real bass arrives.
  * A higher bass struck on a downbeat takes the place of a real bass struck off one, as the primary bass note of its measure (pp. 115, 134):
  * so a cadential six-four on the downbeat after a tonic in first inversion is heard over its own bass.
+ * A higher bass on the chord's fifth is the real bass, too, where the chord that follows is the root-position dominant over that fifth,
+ * sounding in the same voice as the dominant begins, with no lower bass between them, and the fifth falls on a beat at least as strong as the dominant's.
+ * The six-four then resolves over its bass as a cadential six-four does, on a stronger beat than the V,
+ * or on the weak second beat of a triple measure before a V on the third (pp. 135–136).
+ * A bass arpeggiation that reaches the fifth on a weaker beat than the V, or falls silent before it, leaves the chord as it was (p. 134).
  */
 
-/** The bass under the chord from each event where the note in the bass changes, with the member each gives the chord. */
+/** The dominant that follows a chord: the event it begins at, and the note in the bass there. */
+type Dominant = Readonly<{ from: number; noteId: number }>;
+
+/**
+ * The bass under the chord from each event where the note in the bass changes, with the member each gives the chord.
+ * `dominant` is the chord that follows it, once heard, where that chord is the dominant that would resolve this one as a six-four.
+ */
 export function bassesUnder(
   heard: Heard,
   chord: Chord,
-  stretches: readonly Readonly<{ from: number; noteId: number | undefined }>[],
+  stretches: readonly BassStretch[],
+  dominant?: Dominant,
+): readonly BassUnder[] {
+  const byRegister = bassesHeard(heard, chord, stretches, undefined);
+  const sixFour =
+    dominant === undefined ? undefined : sixFourBassOf(heard, chord, stretches);
+  if (
+    sixFour === undefined ||
+    dominant === undefined ||
+    !isResolvedOver(heard, chord, sixFour, dominant)
+  )
+    return byRegister;
+  const resolved = bassesHeard(heard, chord, stretches, sixFour);
+  return resolved.at(-1)?.member === FIFTH ? resolved : byRegister;
+}
+
+const FIFTH = 2;
+
+/**
+ * Whether the dominant begins over the chord's fifth, sounding in the six-four bass's voice as it begins,
+ * on a beat no stronger than the one the six-four's bass was struck on.
+ */
+function isResolvedOver(
+  heard: Heard,
+  chord: Chord,
+  sixFourBass: number,
+  dominant: Dominant,
+): boolean {
+  const bass = noteOf(heard, sixFourBass);
+  const under = noteOf(heard, dominant.noteId);
+  return (
+    bass !== undefined &&
+    under !== undefined &&
+    under.pitchClass === pitchClassesOf(chord)[FIFTH] &&
+    under.hand === bass.hand &&
+    under.voice === bass.voice &&
+    under.end >= (eventOf(heard, dominant.from)?.onset ?? under.end) &&
+    weightAt(heard, bass.eventIndex) >= weightAt(heard, dominant.from)
+  );
+}
+
+function weightAt(heard: Heard, event: number): number {
+  return eventOf(heard, event)?.metricWeight ?? 0;
+}
+
+type BassStretch = Readonly<{ from: number; noteId: number | undefined }>;
+
+/** The bass under the chord at each change, heard by register, except that the six-four's bass, if given, is a real bass whatever its register. */
+function bassesHeard(
+  heard: Heard,
+  chord: Chord,
+  stretches: readonly BassStretch[],
+  sixFourNoteId: number | undefined,
 ): readonly BassUnder[] {
   const found: BassUnder[] = [];
   const start = stretches[0]?.from ?? 0;
@@ -54,7 +118,9 @@ export function bassesUnder(
     const note = noteId === undefined ? undefined : noteOf(heard, noteId);
     const own =
       note !== undefined &&
-      (last === undefined || isHeardOver(heard, from, note, real))
+      (last === undefined ||
+        noteId === sixFourNoteId ||
+        isHeardOver(heard, from, note, real))
         ? memberIndexOf(chord, note.pitchClass)
         : undefined;
     if (own !== undefined) giver = note;
@@ -132,6 +198,27 @@ export function innerNoteIdsOf(
         : [noteId],
     ),
   );
+}
+
+/** The latest note in the bass on the chord's fifth that was struck on a beat within the chord's span, if there is one. */
+function sixFourBassOf(
+  heard: Heard,
+  chord: Chord,
+  stretches: readonly BassStretch[],
+): number | undefined {
+  const start = stretches[0]?.from ?? 0;
+  const fifth = pitchClassesOf(chord)[FIFTH];
+  let found: number | undefined;
+  for (const { noteId } of stretches) {
+    const note = noteId === undefined ? undefined : noteOf(heard, noteId);
+    if (
+      note !== undefined &&
+      note.pitchClass === fifth &&
+      isRealBass(heard, note, start)
+    )
+      found = noteId;
+  }
+  return found;
 }
 
 /** Whether a bass struck later within a chord gives it a new member, over the real bass heard under it so far. */
