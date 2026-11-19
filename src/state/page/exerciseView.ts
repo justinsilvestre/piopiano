@@ -176,11 +176,9 @@ export function sourceLine(
   run: ExerciseRun.Run,
 ): string {
   const source = Summary.sourceText(Session.pieces(session), run.exercise);
-  const { adaptations, patternIds } = run.exercise;
+  const { adaptations } = run.exercise;
   if (adaptations.length === 0) return source;
-  const texts = adaptations.map((each) =>
-    Summary.adaptationText(patternIds, each),
-  );
+  const texts = adaptations.map(Summary.adaptationText);
   return `${source} (${texts.join(", ")})`;
 }
 

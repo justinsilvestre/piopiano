@@ -1,9 +1,10 @@
 import { allDifferent, member } from "#core/list.ts";
 import { inTime, step, valued } from "#state/fixtures.ts";
 import * as PartFixtures from "#state/partFixtures.ts";
+import type { Letter } from "#state/score/key.ts";
 import * as Key from "#state/score/key.ts";
 import type { Mode } from "#state/score/keySignature.ts";
-import type { Step } from "#state/score/step.ts";
+import type { Note, Step } from "#state/score/step.ts";
 import * as Level from "#state/sightReading/level.ts";
 import * as Pattern from "#state/sightReading/pattern.ts";
 
@@ -150,14 +151,30 @@ describe("SightReading.Pattern", () => {
   });
 
   describe("covers", () => {
-    it("covers every struck note of a tune with the key pattern of its key", () => {
-      expect(Pattern.covers("key-g-minor", gMinorTune).length).toEqual(8);
+    it("covers the notes of a tune that its key signature makes flat, with the key pattern of its key", () => {
+      expect(Pattern.covers("key-g-minor", gMinorTune)).toEqual([
+        { stepIndex: 1, midi: 70 },
+      ]);
     });
 
-    it("covers every struck note of the G-minor piece that the pattern finders are compared on", () => {
+    it("covers the B flats of the G-minor piece that the pattern finders are compared on", () => {
       expect(
         Pattern.covers("key-g-minor", PartFixtures.inGMinor).length,
-      ).toEqual(16);
+      ).toEqual(2);
+    });
+
+    it("covers the F sharps of a tune in G major", () => {
+      expect(Pattern.covers("key-g-major", gMajorScale)).toEqual([
+        { stepIndex: 6, midi: 78 },
+      ]);
+    });
+
+    it("covers nothing of a tune in G major without an F sharp", () => {
+      expect(Pattern.covers("key-g-major", gMajorWithoutFSharp)).toEqual([]);
+    });
+
+    it("covers every struck note of a tune in C major", () => {
+      expect(Pattern.covers("key-c-major", cMajorScale).length).toEqual(8);
     });
 
     it("covers nothing of a tune with the key pattern of the other key of its key signature", () => {
@@ -177,6 +194,22 @@ describe("SightReading.Pattern", () => {
         "time-3-4",
         "dotted-quarter-eighth",
       ]);
+    });
+
+    describe("for a tune in G major", () => {
+      it("names G major when the tune strikes an F sharp", () => {
+        expect(Pattern.present(gMajorScale)).toContain("key-g-major");
+      });
+
+      it("leaves out G major when the tune strikes no F sharp", () => {
+        expect(Pattern.present(gMajorWithoutFSharp)).not.toContain(
+          "key-g-major",
+        );
+      });
+    });
+
+    it("names C major for a tune in C major", () => {
+      expect(Pattern.present(cMajorScale)).toContain("key-c-major");
     });
   });
 
@@ -218,7 +251,7 @@ const gMinorTune: readonly Step[] = [
     valued("Half", 0, "RightHand", 67),
     valued("Whole", 0, "LeftHand", 43),
   ]),
-  step(1, 0.5, [valued("Quarter", 0, "RightHand", 70)]),
+  step(1, 0.5, [flat(valued("Quarter", 0, "RightHand", 70))]),
   step(2, 0.75, [valued("Quarter", 0, "RightHand", 74)]),
   step(3, 1, [
     valued("Quarter", 0, "RightHand", 66),
@@ -230,6 +263,32 @@ const gMinorTune: readonly Step[] = [
   ...given,
   keySignature: { fifths: -2, mode: undefined },
 }));
+
+/** The scale of G major, rising in quarter notes from G to G in the right hand, written with one sharp. */
+const gMajorScale: readonly Step[] = [67, 69, 71, 72, 74, 76, 78, 79].map(
+  (midi, index) =>
+    inG(step(index, index * 0.25, [valued("Quarter", 0, "RightHand", midi)])),
+);
+
+/** G, B, D, and G again, up and down in quarter notes in the right hand, written with one sharp. */
+const gMajorWithoutFSharp: readonly Step[] = [
+  67, 71, 74, 79, 74, 71, 72, 69, 67,
+].map((midi, index) =>
+  inG(step(index, index * 0.25, [valued("Quarter", 0, "RightHand", midi)])),
+);
+
+/** The scale of C major, rising in quarter notes from C to C in the right hand. */
+const cMajorScale: readonly Step[] = [60, 62, 64, 65, 67, 69, 71, 72].map(
+  (midi, index) =>
+    step(index, index * 0.25, [valued("Quarter", 0, "RightHand", midi)]),
+);
+
+/** The note spelled as the flat of the letter above, as B flat rather than A sharp. */
+function flat(given: Note): Note {
+  const letters = "CDEFGABC";
+  const letter = letters[letters.indexOf(given.spelling.letter) + 1] as Letter;
+  return { ...given, spelling: { letter, alter: -1 } };
+}
 
 function inG(given: Step): Step {
   return { ...given, keySignature: { fifths: 1, mode: undefined } };

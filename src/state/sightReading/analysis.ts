@@ -8,6 +8,7 @@ import { filterMap, member, sum } from "#core/list.ts";
 import { float, missingAsUndefined, nullable } from "#core/schema.ts";
 import type { Key } from "#state/score/key.ts";
 import * as KeyModule from "#state/score/key.ts";
+import * as KeySignature from "#state/score/keySignature.ts";
 import type { TimeSignature } from "#state/score/measure.ts";
 import * as Measure from "#state/score/measure.ts";
 import type { Step } from "#state/score/step.ts";
@@ -34,7 +35,8 @@ export type Analysis = Readonly<{
  * `key` is the key worked out from its notes, if one stands out,
  * and `maxNotesRight` and `maxNotesLeft` the most notes each hand holds down at once, counting notes still sounding from earlier steps.
  * `rightHand` and `leftHand` measure each hand's part, and are nothing for a hand that does not play.
- * `handPatternIds` are the ids of the patterns in each hand's part alone, worked out only for candidates
+ * `pitchClasses` are the pitch classes both hands strike, as a bit set with bit 0 for C, which tell whether the excerpt contains a key's pattern once transposed.
+ * `handParts` describe each hand's part alone, worked out only for candidates
  * that both hands play and that are short enough to be read with one hand at Level 2 and below.
  * `busiestHalfNote` is the most times both hands strike within any half note's length, each hand's strike counting once,
  * and `fingerprint` identifies its music whatever its key, so that a passage the piece repeats is offered once.
@@ -50,7 +52,8 @@ export type Candidate = Readonly<{
   maxNotesRight: number;
   maxNotesLeft: number;
   tempoBpm: number;
-  handPatternIds: HandPatternIds | undefined;
+  pitchClasses: number;
+  handParts: HandParts | undefined;
   rightHand: HandFit | undefined;
   leftHand: HandFit | undefined;
   busiestHalfNote: number;
@@ -80,13 +83,15 @@ function isReworking(adaptation: Adaptation): boolean {
   return adaptation.kind !== "Transposed" && adaptation.kind !== "OneHand";
 }
 
-export type HandPatternIds = Measured.HandPatternIds;
+export type HandParts = Measured.HandParts;
+
+export type HandPart = Measured.HandPart;
 
 /**
  * Increase this whenever segmentation, pattern detection, the candidate's measurements, or their stored form change, so that analyses are redone.
  * What is worked out from the candidates has a version of its own, in `pieceIndex.ts`.
  */
-export const version = 20;
+export const version = 21;
 
 /** Every excerpt length, in measures, that any level allows. */
 const lengths = [4, 6, 8, 12, 16, 20, 24, 32];
@@ -301,7 +306,8 @@ function describeCandidate(
     maxNotesRight: Measured.mostHeld("RightHand", measured),
     maxNotesLeft: Measured.mostHeld("LeftHand", measured),
     tempoBpm: first === undefined ? 0 : Math.round(first.bpm),
-    handPatternIds: undefined,
+    pitchClasses: Measured.pitchClasses(measured),
+    handParts: undefined,
     rightHand: Measured.handFit(segment, key, "RightHand", measured),
     leftHand: Measured.handFit(segment, key, "LeftHand", measured),
     busiestHalfNote: Measured.busiestHalfNote(measured),
@@ -322,8 +328,8 @@ function describeCandidate(
   return [
     {
       ...candidate,
-      handPatternIds: Level.fitsShape(oneHandLevel, fit(candidate))
-        ? Measured.handPatternIds(measured)
+      handParts: Level.fitsShape(oneHandLevel, fit(candidate))
+        ? Measured.handParts(measured)
         : undefined,
       variants,
     },
@@ -358,10 +364,11 @@ function encodeCandidate(candidate: Candidate): Json {
     maxNotesRight: candidate.maxNotesRight,
     maxNotesLeft: candidate.maxNotesLeft,
     tempoBpm: candidate.tempoBpm,
-    handPatternIds:
-      candidate.handPatternIds === undefined
+    pitchClasses: candidate.pitchClasses,
+    handParts:
+      candidate.handParts === undefined
         ? null
-        : encodeHandPatternIds(candidate.handPatternIds),
+        : encodeHandParts(candidate.handParts),
     rightHand: encodeHand(candidate.rightHand),
     leftHand: encodeHand(candidate.leftHand),
     busiestHalfNote: candidate.busiestHalfNote,
@@ -375,10 +382,11 @@ function encodeVariant(variant: Variant): Json {
   return {
     adaptations: AdaptationCode.fromAdaptations(variant.adaptations),
     patternIds: [...variant.patternIds],
-    handPatternIds:
-      variant.handPatternIds === undefined
+    pitchClasses: variant.pitchClasses,
+    handParts:
+      variant.handParts === undefined
         ? null
-        : encodeHandPatternIds(variant.handPatternIds),
+        : encodeHandParts(variant.handParts),
     maxNotesRight: variant.maxNotesRight,
     maxNotesLeft: variant.maxNotesLeft,
     rightHand: encodeHand(variant.rightHand),
@@ -395,8 +403,19 @@ function encodeHand(hand: HandFit | undefined): Json {
   return hand === undefined ? null : HandMeasurement.encode(hand);
 }
 
-function encodeHandPatternIds(ids: HandPatternIds): Json {
-  return { right: [...ids.right], left: [...ids.left] };
+function encodeHandParts(parts: HandParts): Json {
+  return {
+    right: encodeHandPart(parts.right),
+    left: encodeHandPart(parts.left),
+  };
+}
+
+function encodeHandPart(part: HandPart): Json {
+  return {
+    patternIds: [...part.patternIds],
+    mode: part.mode === undefined ? null : KeySignature.modeToString(part.mode),
+    pitchClasses: part.pitchClasses,
+  };
 }
 
 /** Candidates stored by earlier versions lack some measurements. They decode with defaults, and their analysis is redone because its version is not current. */
@@ -413,7 +432,8 @@ function candidateSchema() {
     maxNotesRight: z.int().default(0),
     maxNotesLeft: z.int().default(0),
     tempoBpm: z.int().default(0),
-    handPatternIds: missingAsUndefined(nullable(handPatternIdsSchema)),
+    pitchClasses: z.int().default(0),
+    handParts: missingAsUndefined(nullable(handPartsSchema)),
     rightHand: missingAsUndefined(nullable(HandMeasurement.schema)),
     leftHand: missingAsUndefined(nullable(HandMeasurement.schema)),
     busiestHalfNote: z.int().default(0),
@@ -429,7 +449,8 @@ function variantSchema() {
   return z.object({
     adaptations: z.int().transform(AdaptationCode.toAdaptations),
     patternIds: z.array(z.string()),
-    handPatternIds: nullable(handPatternIdsSchema),
+    pitchClasses: z.int(),
+    handParts: nullable(handPartsSchema),
     maxNotesRight: z.int(),
     maxNotesLeft: z.int(),
     rightHand: nullable(HandMeasurement.schema),
@@ -442,10 +463,16 @@ function variantSchema() {
   }) satisfies z.ZodType<Variant>;
 }
 
-const handPatternIdsSchema = z.object({
-  right: z.array(z.string()),
-  left: z.array(z.string()),
-}) satisfies z.ZodType<HandPatternIds>;
+const handPartSchema = z.object({
+  patternIds: z.array(z.string()),
+  mode: nullable(KeySignature.modeSchema),
+  pitchClasses: z.int(),
+}) satisfies z.ZodType<HandPart>;
+
+const handPartsSchema = z.object({
+  right: handPartSchema,
+  left: handPartSchema,
+}) satisfies z.ZodType<HandParts>;
 
 const keySchema = nullable(KeyModule.chosenSchema).transform((chosen) => {
   if (chosen === undefined || chosen.kind !== "ChoseKey") return undefined;

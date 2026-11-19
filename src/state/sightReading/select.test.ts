@@ -3,6 +3,7 @@ import * as Random from "#core/random.ts";
 import type { Posix } from "#core/time.ts";
 import { utc } from "#core/time.ts";
 import * as Fixtures from "#state/fixtures.ts";
+import { handPart } from "#state/fixtures.ts";
 import * as Key from "#state/score/key.ts";
 import type { Candidate } from "#state/sightReading/analysis.ts";
 import * as Analysis from "#state/sightReading/analysis.ts";
@@ -61,7 +62,8 @@ function source(
       maxNotesRight: 1,
       maxNotesLeft: 0,
       tempoBpm: 100,
-      handPatternIds: undefined,
+      pitchClasses: 0xfff,
+      handParts: undefined,
       rightHand: Fixtures.handFit,
       leftHand: undefined,
       busiestHalfNote: 2,
@@ -123,7 +125,7 @@ function withHands(
     candidate: {
       ...candidate,
       segment: { ...candidate.segment, rightRange: right, leftRange: left },
-      handPatternIds: { right: eachHand, left: eachHand },
+      handParts: { right: handPart(eachHand), left: handPart(eachHand) },
       leftHand:
         candidate.rightHand === undefined
           ? undefined
@@ -345,7 +347,9 @@ describe("SightReading.Select", () => {
         extra(
           contextOf([source("a", "x", 4, ["key-e-major", "time-4-4"], [0, 3])]),
         )?.adaptations,
-      ).toEqual([{ kind: "Transposed", semitones: 1, targetFifths: -1 }]);
+      ).toEqual([
+        { kind: "Transposed", semitones: 1, targetFifths: -1, mode: "Major" },
+      ]);
     });
 
     it("swaps the key pattern for the target key's", () => {
@@ -363,7 +367,9 @@ describe("SightReading.Select", () => {
             inMinor(source("a", "x", 1, ["key-e-minor", "time-4-4"], [0, 3])),
           ]),
         )?.adaptations,
-      ).toEqual([{ kind: "Transposed", semitones: -2, targetFifths: -1 }]);
+      ).toEqual([
+        { kind: "Transposed", semitones: -2, targetFifths: -1, mode: "Minor" },
+      ]);
     });
 
     it("keeps one hand at Level 1 when the hands play together", () => {
@@ -410,7 +416,7 @@ describe("SightReading.Select", () => {
           ]),
         )?.adaptations,
       ).toEqual([
-        { kind: "Transposed", semitones: -2, targetFifths: 0 },
+        { kind: "Transposed", semitones: -2, targetFifths: 0, mode: "Major" },
         { kind: "OneHand", value: "RightHand" },
       ]);
     });
@@ -481,7 +487,14 @@ describe("SightReading.Select", () => {
               exerciseOf(
                 "e",
                 transposable,
-                [{ kind: "Transposed", semitones: 5, targetFifths: 1 }],
+                [
+                  {
+                    kind: "Transposed",
+                    semitones: 5,
+                    targetFifths: 1,
+                    mode: "Major",
+                  },
+                ],
                 1,
               ),
             ],

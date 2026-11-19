@@ -2,7 +2,7 @@
  * A number that stands for the adaptations fitting a candidate to a level, so that the exercise index can store them compactly.
  * It covers what adaptation to a level produces: an optional augmentation, an optional reduction of the right hand to its top voice,
  * optional removal of ornaments, optional thinning of chords, an optional octave shift of one hand,
- * an optional transposition, and an optional choice of one hand, in that order.
+ * an optional transposition with its mode, and an optional choice of one hand, in that order.
  */
 import { idiv, modBy } from "#core/basics.ts";
 import { equals } from "#core/equals.ts";
@@ -31,7 +31,9 @@ function addCode(adaptation: Adaptation, code: number): number {
         code +
         3 *
           (1 +
-            offset(semitoneRange, adaptation.semitones) * width(fifthsRange) +
+            (modeCode(adaptation.mode) * width(semitoneRange) +
+              offset(semitoneRange, adaptation.semitones)) *
+              width(fifthsRange) +
             offset(fifthsRange, adaptation.targetFifths))
       );
     case "OneHand":
@@ -68,7 +70,11 @@ const flags = [
 ] satisfies Adaptation[];
 
 /** The smallest code above every code of a transposition and one hand. */
-const flagUnit = 3 * (1 + width(semitoneRange) * width(fifthsRange));
+const flagUnit = 3 * (1 + 2 * width(semitoneRange) * width(fifthsRange));
+
+function modeCode(mode: "Major" | "Minor"): number {
+  return mode === "Minor" ? 1 : 0;
+}
 
 function flagged(
   bit: number,
@@ -80,12 +86,14 @@ function flagged(
 
 function transpositionOf(transposition: number): Adaptation[] {
   if (transposition === 0) return [];
+  const moves = idiv(transposition - 1, width(fifthsRange));
   return [
     {
       kind: "Transposed",
-      semitones: semitoneRange[0] + idiv(transposition - 1, width(fifthsRange)),
+      semitones: semitoneRange[0] + modBy(width(semitoneRange), moves),
       targetFifths:
         fifthsRange[0] + modBy(width(fifthsRange), transposition - 1),
+      mode: idiv(moves, width(semitoneRange)) === 1 ? "Minor" : "Major",
     },
   ];
 }

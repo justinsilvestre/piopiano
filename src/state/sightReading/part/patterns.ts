@@ -38,12 +38,14 @@ export type Patterns = Readonly<{
 /**
  * One hand's share of a measure. `struckBits` has a bit for each pattern tested on each struck note, set when one of the hand's notes passes the test
  * in the hand's part alone, without the other hand's notes.
- * `accidentals` are its struck notes with an accidental, the only ones that the patterns depending on the key can cover.
+ * `accidentals` are its struck notes with an accidental, the only ones that the patterns depending on the key can cover besides the key patterns,
+ * and `pitchClasses` the pitch classes of its struck notes as a bit set, which the key patterns need.
  * `soundsUntil` is when its last note or rest ends, and `latestStruck` the highest index of a step at which it strikes a note.
  */
 export type Side = Readonly<{
   struckBits: readonly number[];
   accidentals: readonly Struck[];
+  pitchClasses: number;
   hand: HandPatterns.HandPatterns;
   soundsUntil: number;
   latestStruck: number | undefined;
@@ -101,6 +103,7 @@ function sideOf(
       clearBit(fourPartPosition, position, word),
     ),
     accidentals: struck.filter(DetectPitch.hasAccidental),
+    pitchClasses: DetectPitch.pitchClassesOf(struck),
     hand: HandPatterns.ofSteps(hand, steps),
     soundsUntil: steps.reduce(
       (until, step) => Math.max(until, step.timestamp + longest(hand, step)),
@@ -199,11 +202,12 @@ export type Run = Readonly<{
 
 /**
  * One hand's share of a run: the bits of the patterns found on its struck notes, its struck notes with accidentals, measure by measure, latest first,
- * what its strikes one after another hold, and the latest step at which it strikes.
+ * the pitch classes of its struck notes as a bit set, what its strikes one after another hold, and the latest step at which it strikes.
  */
 export type SideRun = Readonly<{
   bits: readonly number[];
   accidentals: readonly (readonly Struck[])[];
+  pitchClasses: number;
   hand: HandPatterns.Run;
   latestStruck: number | undefined;
 }>;
@@ -211,6 +215,7 @@ export type SideRun = Readonly<{
 const startSide = {
   bits: new Array<number>(wordCount).fill(0),
   accidentals: [],
+  pitchClasses: 0,
   hand: HandPatterns.start,
   latestStruck: undefined,
 } satisfies SideRun;
@@ -263,6 +268,7 @@ function addSide(side: Side, run: SideRun): SideRun {
       side.accidentals.length === 0
         ? run.accidentals
         : [side.accidentals, ...run.accidentals],
+    pitchClasses: side.pitchClasses | run.pitchClasses,
     hand: HandPatterns.add(side.hand, run.hand),
     latestStruck: orElseMaybe(run.latestStruck, side.latestStruck),
   };
@@ -326,6 +332,18 @@ export function present(
   return ids;
 }
 
+/** The pitch classes struck by the given hands in a run, as a bit set with bit 0 for C. */
+export function pitchClasses(hands: readonly Hand[], run: Run): number {
+  return hands.reduce(
+    (bits, hand) => bits | sideRunIn(hand, run).pitchClasses,
+    0,
+  );
+}
+
+function pitchClassesIn(combined: Combined): number {
+  return combined.sides.reduce((bits, side) => bits | side.pitchClasses, 0);
+}
+
 function sideIn(hand: Hand, part: Patterns): Side {
   return hand === "RightHand" ? part.right : part.left;
 }
@@ -384,7 +402,11 @@ function find(
         counts,
       ];
     case "InKey":
-      return [equals(combined.excerptKey, detector.value), counts];
+      return [
+        equals(combined.excerptKey, detector.value) &&
+          Pattern.hasKeyNotes(detector.value[0], pitchClassesIn(combined)),
+        counts,
+      ];
     case "AfterRests":
       return [
         combined.hands.some((hand) =>

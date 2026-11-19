@@ -253,9 +253,7 @@ function EntryRow({
   );
   const notes = [
     ...kindNote(attempt.kind),
-    ...exercise.adaptations.map((adaptation) =>
-      Summary.adaptationText(exercise.patternIds, adaptation),
-    ),
+    ...exercise.adaptations.map(Summary.adaptationText),
   ];
   return (
     <li>

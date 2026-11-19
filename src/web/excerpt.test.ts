@@ -274,7 +274,7 @@ describe("buildExcerpt", () => {
 
   describe("with a transposition up two semitones from G to A major", () => {
     const transposeUp: Adaptation[] = [
-      { kind: "Transposed", semitones: 2, targetFifths: 3 },
+      { kind: "Transposed", semitones: 2, targetFifths: 3, mode: "Major" },
     ];
 
     it("rewrites the key signature", () => {
@@ -314,7 +314,7 @@ describe("buildExcerpt", () => {
   describe("with a transposition down two semitones from C to B-flat major", () => {
     it("spells the notes with flats, crossing the octave below", () => {
       const root = excerptOf("little-study", 0, 0, [
-        { kind: "Transposed", semitones: -2, targetFifths: -2 },
+        { kind: "Transposed", semitones: -2, targetFifths: -2, mode: "Major" },
       ]);
       expect(spellings(root, 0)).toEqual(["Bb3", "C4", "D4", "Eb4", "Bb2"]);
     });
@@ -449,7 +449,7 @@ describe("buildExcerpt", () => {
 
     it("transposes both hands", () => {
       const root = excerptOf("split-piano", 1, 1, [
-        { kind: "Transposed", semitones: 2, targetFifths: 3 },
+        { kind: "Transposed", semitones: 2, targetFifths: 3, mode: "Major" },
       ]);
       expect(spellings(root, 0)).toEqual(["A4", "A2"]);
     });
@@ -477,7 +477,7 @@ describe("buildExcerpt", () => {
         firstMeasure: 0,
         lastMeasure: 3,
         adaptations: [
-          { kind: "Transposed", semitones: 2, targetFifths: 3 },
+          { kind: "Transposed", semitones: 2, targetFifths: 3, mode: "Major" },
           { kind: "OneHand", value: "RightHand" },
           { kind: "OctaveShift", hand: "RightHand", octaves: -1 },
           { kind: "ThinnedChords" },

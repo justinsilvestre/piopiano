@@ -5,6 +5,7 @@
  */
 import { idiv, modBy } from "#core/basics.ts";
 import type { Hand } from "#state/score/hand.ts";
+import type { Mode } from "#state/score/keySignature.ts";
 import * as KeySignature from "#state/score/keySignature.ts";
 import type {
   Articulation,
@@ -12,6 +13,7 @@ import type {
   Spelling,
 } from "#state/score/notation.ts";
 import type { Note, Rest, Step } from "#state/score/step.ts";
+import type { HandPart } from "#state/sightReading/analysis.ts";
 import type { HandFit } from "#state/sightReading/level.ts";
 
 /** The measurements of a hand that plays a plain tune of quarter notes within a fifth, sounding on every downbeat and ending on a note of the key. */
@@ -215,4 +217,12 @@ function baseWholeNotes(value: NoteValue): number {
     case "OtherValue":
       return 0.25;
   }
+}
+
+/** One hand's part of a candidate with the given patterns, in the given mode, striking every pitch class. */
+export function handPart(
+  patternIds: readonly string[],
+  mode: Mode | undefined = "Major",
+): HandPart {
+  return { patternIds, mode, pitchClasses: 0xfff };
 }
