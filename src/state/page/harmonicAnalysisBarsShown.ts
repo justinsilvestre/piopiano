@@ -9,6 +9,7 @@ import {
 import {
   type Belief,
   beliefIn,
+  beliefsAt,
   beliefsOver,
   compareByLikelihood,
   standingIn,
@@ -146,7 +147,7 @@ export function shownAt(
 /**
  * Whether a hypothesis is shown alongside the given interpretation: any outside the Roman numerals and chords lanes, the chosen one,
  * the numerals the interpretation takes, so that each chord has its numeral in the one key heard there,
- * a reading of a chord's numeral as an embellishing chord, such as a cadential six-four, where the interpretation takes that numeral,
+ * a reading of a chord as an embellishing chord, such as a cadential six-four, beside a numeral the interpretation takes (see `besideNumeralTakenFilter`),
  * and the chords over a reading of the bass that the interpretation takes. With no interpretation given, every hypothesis is shown.
  * What a hypothesis rests on is what it rests on after the given event.
  */
@@ -163,20 +164,17 @@ export function alongsideFilter(
       .filter((ground) => ground.layer === "Voice");
     return basses.length === 0 || basses.some((bass) => memberIds.has(bass.id));
   };
-  const readsNumeralTaken = (belief: Belief) =>
-    READINGS_OF_A_NUMERAL.includes(belief.hypothesis.pattern?.id ?? "") &&
-    groundIdsAt(analysis, eventIndex, belief.hypothesis.id).some(
-      (id) =>
-        memberIds.has(id) &&
-        hypothesisOf(analysis, id)?.layer === "Function" &&
-        beliefIn(analysis, id, eventIndex)?.span.start === belief.span.start,
-    );
+  const isBesideNumeralTaken = besideNumeralTakenFilter(
+    analysis,
+    eventIndex,
+    memberIds,
+  );
   return (belief) => {
     const { hypothesis } = belief;
     return (
       hypothesis.id === chosenId ||
       (hypothesis.layer === "Function" &&
-        (memberIds.has(hypothesis.id) || readsNumeralTaken(belief))) ||
+        (memberIds.has(hypothesis.id) || isBesideNumeralTaken(belief))) ||
       (hypothesis.layer === "Harmony" && isOverBassTaken(hypothesis)) ||
       !FILTERED_LAYERS.includes(hypothesis.layer)
     );
@@ -184,10 +182,45 @@ export function alongsideFilter(
 }
 
 /**
- * The patterns that read the chord of one Roman numeral as embellishing a harmony in the numeral's key, and so are a reading of that chord beside its numeral.
- * They are shown wherever the interpretation takes the numeral, likely or not, since the interpretation would otherwise hide them behind the bare numeral.
+ * Whether a reading of a chord as an embellishing chord lies beside a numeral the interpretation takes where the reading begins:
+ * one over the same chord, or in the same key. Such a reading is another way of hearing the numeral's chord, so it is shown, likely or not,
+ * while numerals in keys the interpretation does not take there stay hidden. A triad is a tonic six-four in one key only,
+ * so a chord has at most one cadential six-four beside it.
  */
-const READINGS_OF_A_NUMERAL: readonly string[] = [
+function besideNumeralTakenFilter(
+  analysis: Analysis,
+  eventIndex: number,
+  memberIds: ReadonlySet<string>,
+): (belief: Belief) => boolean {
+  const groundsOf = (id: string) => groundIdsAt(analysis, eventIndex, id);
+  const isAt = (time: number, belief: Belief | undefined) =>
+    belief !== undefined &&
+    belief.span.start <= time &&
+    (belief.span.end === undefined || belief.span.end > time);
+  const numeralsTakenAt = (time: number) =>
+    beliefsAt(analysis, eventIndex).filter(
+      (each) =>
+        each.hypothesis.layer === "Function" &&
+        memberIds.has(each.hypothesis.id) &&
+        isAt(time, each),
+    );
+  return ({ hypothesis, span }) => {
+    if (!READINGS_BESIDE_A_NUMERAL.includes(hypothesis.pattern?.id ?? ""))
+      return false;
+    const read = groundsOf(hypothesis.id).filter(
+      (id) =>
+        hypothesisOf(analysis, id)?.layer === "Function" &&
+        beliefIn(analysis, id, eventIndex)?.span.start === span.start,
+    );
+    const chordsAndKeys = new Set(read.flatMap(groundsOf));
+    return numeralsTakenAt(span.start).some((numeral) =>
+      groundsOf(numeral.hypothesis.id).some((id) => chordsAndKeys.has(id)),
+    );
+  };
+}
+
+/** The patterns that read the chord of one Roman numeral as embellishing a harmony in the numeral's key. */
+const READINGS_BESIDE_A_NUMERAL: readonly string[] = [
   cadentialSixFour.id,
   passingDominantChord.id,
   neighborDominantChord.id,
