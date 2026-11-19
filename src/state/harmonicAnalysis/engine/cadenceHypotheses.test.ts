@@ -4,6 +4,9 @@ import {
   chordsToMeasureFour,
   labelsOf,
 } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
+import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
+import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import type { TestEvent } from "#state/harmonicAnalysis/observations/passageForTest.ts";
 
 const tonic = ["C3", "E4", "G4", "C5"];
 
@@ -93,4 +96,31 @@ describe("cadences heard by the engine", () => {
       "Evaded cadence in B♭ major",
     );
   });
+
+  it("ends a cadence's goal where the goal chord ends, though its bass moves to another member first", () => {
+    const events = chords(
+      ...Array.from({ length: 5 }, () => tonic),
+      ["G2", "D4", "F4", "B4"],
+      tonic,
+      ["E3", "C4", "G4", "C5"],
+      ["F2", "C4", "F4", "A4"],
+      ["F2", "C4", "F4", "A4"],
+    );
+    expect(goalEndsOf(events, "Perfect authentic cadence in C major")).toEqual([
+      events.length - 2,
+    ]);
+  });
 });
+
+/** Where the goals of the live cadences with the label end, once the whole passage is heard. */
+function goalEndsOf(
+  events: readonly TestEvent[],
+  label: string,
+): readonly (number | undefined)[] {
+  const snapshot = snapshotsOf(events).at(-1);
+  return [...(snapshot?.hypotheses.values() ?? [])].flatMap((each) =>
+    each.kind === "Cadence" && isLive(each) && each.label === label
+      ? [each.goalEnd]
+      : [],
+  );
+}

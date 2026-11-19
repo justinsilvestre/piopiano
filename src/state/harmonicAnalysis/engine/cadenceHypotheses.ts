@@ -117,7 +117,8 @@ export function derivedCadences(
       ? restStartWithin(heard, goal.start, goal.end)
       : goal.start;
     if (start === undefined) return;
-    const cadence = cadenceOf(heard, goal, kind, start, [
+    const goalEnd = chordOf(goal).end;
+    const cadence = cadenceOf(heard, goal, kind, { start, goalEnd }, [
       ...approaches.map((each) => each.id),
       goal.id,
     ]);
@@ -189,7 +190,8 @@ export function derivedCadences(
       approaches.some((each) => kindOf(each) === kind),
     );
     kinds.forEach((kind, index) => {
-      const authentic = cadenceOf(heard, goal, "Authentic", goal.start, [
+      const place = { start: goal.start, goalEnd: goalChord.end };
+      const authentic = cadenceOf(heard, goal, "Authentic", place, [
         ...approaches
           .filter((each) => kindOf(each) === kind)
           .map((each) => each.id),
@@ -371,11 +373,15 @@ function isRootHeard(heard: Heard, chord: ChordHypothesis): boolean {
   return chord.memberIds.some((id) => noteOf(heard, id)?.pitchClass === root);
 }
 
+/**
+ * A cadence to the goal numeral, heard from `start` for a beat at most, and no longer than the numeral.
+ * The phrase it closes ends with the whole goal chord, which may go on over another bass after the numeral, so `goalEnd` is where that chord ends.
+ */
 function cadenceOf(
   heard: Heard,
   goal: NumeralHypothesis,
   cadence: CadenceKind,
-  start: number,
+  { start, goalEnd }: Readonly<{ start: number; goalEnd: number | undefined }>,
   restsOn: readonly string[],
 ): CadenceHypothesis {
   const end = arrivalEnd(heard, start, goal.end);
@@ -401,6 +407,6 @@ function cadenceOf(
     cadence,
     key: goal.key,
     goalStart: goal.start,
-    goalEnd: goal.end,
+    goalEnd,
   };
 }
