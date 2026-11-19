@@ -4,7 +4,9 @@
  * and a seventh chord expects its seventh to fall by step. See `patterns/tendency.ts` for the rules.
  * A note struck again in its line passes its expectation on to the repetition, which raises it anew.
  */
+
 import type { Reaches } from "#state/harmonicAnalysis/engine/answerReach.ts";
+import { memberInBassAt } from "#state/harmonicAnalysis/engine/bassUnder.ts";
 import type { Expectation } from "#state/harmonicAnalysis/engine/expectation.ts";
 import {
   expectationOfNote,
@@ -211,7 +213,8 @@ function seventhVerdict(
   note: ObservedNote,
 ): (nextMidi: number) => Verdict {
   const mayRise =
-    chord.chord.quality === "DominantSeventh" && chord.bassMember === FIFTH;
+    chord.chord.quality === "DominantSeventh" &&
+    memberInBassAt(chord, note.eventIndex) === FIFTH;
   const { isMetBy } = seventhExpectation(note.midi);
   return (next) =>
     mayRise && isStep(note.midi, next) && next > note.midi

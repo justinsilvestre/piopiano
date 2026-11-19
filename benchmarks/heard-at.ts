@@ -1,4 +1,5 @@
 /** Reads off a way of hearing what it takes at an event: the key, the chord, and the chord's Roman numeral. */
+import { memberInBassAt } from "#state/harmonicAnalysis/engine/bassUnder.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   segmentAt,
@@ -9,7 +10,7 @@ import type { Chord } from "#state/harmonicAnalysis/patterns/chord.ts";
 import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 import { numeralsOf } from "./hypothesis-index.ts";
 
-/** What the likeliest way of hearing takes at an event. `inversion` is the chord member in the bass where the chord's span begins. */
+/** What the likeliest way of hearing takes at an event. `inversion` is the chord member in the bass at the event, as the joint path heard the bass under the chord. */
 export type Heard = Readonly<{
   key: Key | undefined;
   chord: Chord | undefined;
@@ -35,7 +36,9 @@ export function heardAt(
   return {
     key: key?.kind === "Key" ? key.key : undefined,
     chord: isChord ? chord.chord : undefined,
-    inversion: isChord ? chord.bassMember : undefined,
+    inversion: isChord
+      ? memberInBassAt(chord, event ?? chord.start)
+      : undefined,
     numeral: isChord
       ? numeralAt(hypotheses, way, chord.id, event ?? 0)
       : undefined,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { noReaches } from "#state/harmonicAnalysis/engine/answerReach.ts";
+import { dependenceConditions } from "#state/harmonicAnalysis/engine/dependence.ts";
 import { BUILDERS, revised } from "#state/harmonicAnalysis/engine/engine.ts";
 import {
   changesAt,
@@ -12,7 +13,6 @@ import {
   type Hypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { newKeyLayer } from "#state/harmonicAnalysis/engine/keyLayer.ts";
-import { unlikelyBassCondition } from "#state/harmonicAnalysis/engine/ranking.ts";
 import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 import {
@@ -171,7 +171,7 @@ function chordAfterUnlikelyBass(): Hypothesis | undefined {
     status: "Unlikely",
     reasons: [
       {
-        condition: unlikelyBassCondition,
+        condition: dependenceConditions.Unlikely,
         isMet: false,
         isFinding: true,
         noteIds: [],

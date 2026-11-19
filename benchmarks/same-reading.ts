@@ -2,6 +2,15 @@
  * Whether what the analysis hears matches an expert's key or chord, judged by pitch classes rather than spelling.
  * A cadential six-four counts as the same chord whether it is read as a tonic six-four or as the dominant, as in the experts' comparison.
  */
+import {
+  inversionStretchesOf,
+  memberInBassAt,
+} from "#state/harmonicAnalysis/engine/bassUnder.ts";
+import type {
+  ChordHypothesis,
+  HeldChordHypothesis,
+  PedalHypothesis,
+} from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import type { Chord, Quality } from "#state/harmonicAnalysis/patterns/chord.ts";
 import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
@@ -86,5 +95,27 @@ export function readsChordAs(
     (isHeardSixFour &&
       expert.chord.quality === "Major" &&
       expertRoot === dominant)
+  );
+}
+
+/**
+ * Whether a reading of a chord reads the music as the expert does at the event, with the member its bass gives the chord there.
+ * Where no event is given, any member its bass gives the chord within its span counts.
+ */
+export function readsChordReadingAs(
+  hypothesis: ChordHypothesis | HeldChordHypothesis | PedalHypothesis,
+  expert: Pick<ExpertLabel, "key" | "chord">,
+  event?: number,
+): boolean {
+  const members =
+    hypothesis.kind === "Pedal"
+      ? [0]
+      : hypothesis.kind === "HeldChord"
+        ? [hypothesis.bassMember]
+        : event !== undefined
+          ? [memberInBassAt(hypothesis, event)]
+          : inversionStretchesOf(hypothesis).map((each) => each.member);
+  return members.some((member) =>
+    readsChordAs(hypothesis.chord, member, expert),
   );
 }

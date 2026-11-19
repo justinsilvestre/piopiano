@@ -4,7 +4,7 @@ import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 /** The reading's name: the pattern of a note's role, such as "Passing tone", and the label of anything else, such as "C: V". */
 export function readingNameOf(hypothesis: Hypothesis | undefined): string {
   if (hypothesis === undefined) return "";
-  return hypothesis.kind === "Embellishment"
+  return hypothesis.kind === "Embellishment" || hypothesis.kind === "Pedal"
     ? hypothesis.pattern.name
     : hypothesis.label;
 }
@@ -20,6 +20,7 @@ export function heardAsOf(hypothesis: Hypothesis | undefined): string {
 
 const NAMED_BY_PATTERN: readonly Hypothesis["kind"][] = [
   "Embellishment",
+  "Pedal",
   "Phrase",
   "Cadence",
   "EmbellishingChord",

@@ -1,7 +1,7 @@
 /**
  * Embellishing tones. Once some chord tolerates a note as a possible decoration, the note opens in the roles a listener expects from its approach:
  * a note reached by step as a passing tone and a neighbor tone, since most embellishing tones are left by step (Kostka, Payne & Almén, p. 205).
- * A note held over from a chord into the next one, outside it, opens as a suspension, a retardation, and a pedal point.
+ * A note held over from a chord into the next one, outside it, opens as a suspension and a retardation. Pedal points are read from the bass as a whole (see `pedalHypotheses.ts`).
  * The next note in its line settles which role it has, or that it has none, and opens the role it shows if that was not expected,
  * as when a note reached by step is left by leap or struck again.
  */
@@ -19,12 +19,10 @@ import {
   covers,
   type EmbellishmentHypothesis,
   type Hypothesis,
-  isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { meeting } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
   type Heard,
-  hasEnded,
   noteOf,
   previousInLine,
   soundingAt,
@@ -152,7 +150,7 @@ export function openedHeldOver(
           wasMember(note),
       )
       .flatMap((note) =>
-        (["Suspension", "Retardation", "Pedal"] as const).map((role) =>
+        (["Suspension", "Retardation"] as const).map((role) =>
           opened(heard, note, {
             role,
             before: note,
@@ -186,50 +184,6 @@ export function openedHeldOver(
 }
 
 /**
- * A pedal point as the chords above it go on: confirmed once a chord it belongs to begins while it is still held,
- * ended when it stops sounding after that, and closed if it stops sounding before.
- */
-export function settledPedal(
-  heard: Heard,
-  hypothesis: EmbellishmentHypothesis,
-  hypotheses: ReadonlyMap<string, Hypothesis>,
-): EmbellishmentHypothesis {
-  const note = noteOf(heard, hypothesis.noteId);
-  if (hypothesis.status !== "Open" || note === undefined) return hypothesis;
-  const returning = meeting(
-    hypotheses,
-    ["Chord"],
-    hypothesis.start + 1,
-    heard.eventIndex,
-  ).find(
-    (each) =>
-      each.kind === "Chord" &&
-      isLive(each) &&
-      each.start > hypothesis.start &&
-      (heard.events[each.start]?.onset ?? Number.POSITIVE_INFINITY) <
-        note.end &&
-      pitchClassesOf(each.chord).includes(note.pitchClass),
-  );
-  const isConfirmed = returning !== undefined || hypothesis.fit === 1;
-  const hasStopped = hasEnded(heard, note);
-  if (!hasStopped && (!isConfirmed || hypothesis.fit === 1)) return hypothesis;
-  return {
-    ...hypothesis,
-    end: hasStopped ? heard.eventIndex : hypothesis.end,
-    status: hasStopped ? (isConfirmed ? "Ended" : "Closed") : "Open",
-    fit: isConfirmed ? 1 : hypothesis.fit,
-    reasons: [
-      {
-        condition: embellishmentConditions.left.Pedal,
-        isMet: isConfirmed,
-        noteIds: [],
-        ...(returning === undefined ? {} : { via: returning.id }),
-      },
-    ],
-  };
-}
-
-/**
  * The hypothesis once the next note in its line has been heard within the note's reach: confirmed if it leaves the note as its role requires, closed if not.
  * Where the reach passes first, the hypothesis lapses: it stays unconfirmed, and its span ends where the reach does.
  */
@@ -240,7 +194,6 @@ export function settled(
 ): EmbellishmentHypothesis {
   const note = noteOf(heard, hypothesis.noteId);
   if (
-    hypothesis.role === "Pedal" ||
     hypothesis.status !== "Open" ||
     hypothesis.end !== undefined ||
     note === undefined

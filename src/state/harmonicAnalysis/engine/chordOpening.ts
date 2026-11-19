@@ -5,7 +5,8 @@
  * Any other note sounding within the chord's span must be one of its members, except a bass held into it
  * and a note struck with three of its members as the chord begins, which may be an accented dissonance yet to resolve.
  * No note heard with it may be spelled as another chord's note with a member's sound.
- * A chord already open opens again only once another chord has begun since, or where a span ends with another of its members in the bass.
+ * A chord already open opens again only once another chord has begun since. A new bass under it is a change of bass on the joint path of chords and the bass,
+ * which gives the chord its inversion at each place (see `chordBassStages.ts`), not a new chord.
  * A beat whose notes are all one pitch class, which the chord sounding has as a member, opens no chord: that chord runs through it.
  * Where no chord sounds, because a note outside it ended the chord heard last, such a beat hears that chord again, where the pitch class is one of its members.
  * Two pitch classes are enough to open a triad, whichever members they are, since context decides which chord a few notes belong to (Temperley, pp. 140, 148).
@@ -19,7 +20,8 @@
  * A note of a chord whose members have all sounded is accounted for, so no later chord reaches back to it.
  * A chord missing a member opens only where no chord with all its members heard holds every note it would be heard from,
  * since those notes would only repeat part of that chord (after Schultz et al., 2018, who drop a dyad that a chord beside it contains).
- * Where a chord's span ends, every note struck there can open chords, even one already open over a longer span with another member in the bass,
+ * Such a chord is held back until the ranking has weighed the chords at the event, and opens if the ranking keeps none of the chords it repeats.
+ * Where a chord's span ends, every note struck there can open chords, even one already open over a longer span,
  * so that I–V–I⁶ is heard as three chords as well as one tonic decorated by the notes of V.
  * This holds too where a span's end is moved back, once a decoration in it turns out to be none.
  * Where a six-four ends because its sixth and fourth resolve, the root-position chord on its bass opens there, even where a chord still open would take its notes:
@@ -27,6 +29,11 @@
  */
 
 import { assumptions } from "#state/harmonicAnalysis/engine/assumptions.ts";
+import {
+  firstMemberInBass,
+  openingBassUnder,
+  withBassesUnder,
+} from "#state/harmonicAnalysis/engine/bassUnder.ts";
 import {
   isAbsorbedBy,
   repeatsPartOf,
@@ -84,13 +91,13 @@ import {
   pitchClassesOf,
   spelledMembers,
   symbolOf,
-  wordsWithArticle,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
 import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 
 /**
  * The chords that open at the latest event, each as judged through the notes of its span so far,
  * and the chords that open where a span's end was placed or moved back at this event.
+ * Those that only repeat part of a chord still open are held back, with the ids of the chords they repeat.
  */
 export function openedChords(
   heard: Heard,
@@ -98,7 +105,13 @@ export function openedChords(
   before: ReadonlyMap<string, Hypothesis>,
   isBassLikelyAt: (id: string, event: number) => boolean,
   keyHeard?: string,
-): readonly Judgement[] {
+): Readonly<{
+  opened: readonly Judgement[];
+  heldBack: readonly Readonly<{
+    judged: Judgement;
+    repeatedIds: readonly string[];
+  }>[];
+}> {
   const likeliest = hypotheses.get(keyHeard ?? "");
   const chords = ofKinds(hypotheses, ["Chord"]).filter(
     (each) => each.kind === "Chord",
@@ -130,25 +143,37 @@ export function openedChords(
     ...chords,
     ...[...found.values()].map((each) => each.hypothesis),
   ];
-  // A chord that opens over a longer span says all that the same chord opening later within it would.
+  // A chord that opens over a longer span says all that the same chord opening later within it would, over the same bass.
+  // One opening later at the beat's lowest note is the other placing of the chord, which the ranking weighs against it.
   const isOpenedEarlier = (hypothesis: ChordHypothesis) =>
     [...found.values()].some(
       ({ hypothesis: other }) =>
         other.start < hypothesis.start &&
-        other.bassMember === hypothesis.bassMember &&
+        firstMemberInBass(other) === firstMemberInBass(hypothesis) &&
         chordId(other.chord) === chordId(hypothesis.chord),
     );
   const resolving = new Set(resolutions.map((each) => each.hypothesis.id));
-  return [...found.values()].filter(
+  const repeatedBy = (hypothesis: ChordHypothesis) =>
+    resolving.has(hypothesis.id)
+      ? []
+      : others
+          .filter((other) => repeatsPartOf(heard, hypothesis, other))
+          .map((other) => other.id);
+  const kept = [...found.values()].filter(
     ({ hypothesis }) =>
       resolving.has(hypothesis.id) ||
       (!isOpenedEarlier(hypothesis) &&
-        !others.some(
-          (other) =>
-            repeatsPartOf(heard, hypothesis, other) ||
-            isAbsorbedBy(heard, hypothesis, other),
-        )),
+        !others.some((other) => isAbsorbedBy(heard, hypothesis, other))),
   );
+  return {
+    opened: kept.filter(
+      ({ hypothesis }) => repeatedBy(hypothesis).length === 0,
+    ),
+    heldBack: kept.flatMap((judged) => {
+      const repeatedIds = repeatedBy(judged.hypothesis);
+      return repeatedIds.length === 0 ? [] : [{ judged, repeatedIds }];
+    }),
+  };
 }
 
 /**
@@ -570,6 +595,8 @@ function heardAgain(
  * A chord opening is priced with the least the ranking would charge to reach it from a chord before it, so that the tonic a dominant resolves to,
  * heard without its root, is weighed as the ranking would weigh it.
  * A chord with doubts (see `openingDoubts.ts`) is weighed against the open chords going on through the same notes as well as the chords opening with it.
+ * The doubts that depend on the bass are those of the chord over the reading of the bass where it begins that raises the fewest,
+ * since the joint path pairs each chord with the bass it fits best.
  * A chord without doubts is weighed only against the chords opening with it, since notes just struck, whose length is not yet known,
  * say little yet against the chord going on; the ranking weighs the two as the notes go on.
  */
@@ -577,10 +604,26 @@ function withinChangeOfCheapest(
   heard: Heard,
   found: readonly Judgement[],
   notes: readonly ObservedNote[],
-  { chords, linkCostOf }: Context,
+  { chords, linkCostOf, basses, beatStart }: Context,
 ): readonly Judgement[] {
+  const bassDoubtsOver = (chord: ChordHypothesis) => {
+    const members = chord.memberIds.flatMap((id) => noteOf(heard, id) ?? []);
+    const counts = basses(chord.start)
+      .filter(({ note }) => hasMemberInBass(chord.chord, note, chord.start))
+      .map(
+        ({ note }) =>
+          bassDoubtsOf(
+            chord.chord,
+            members,
+            note,
+            isNewBass(heard, note, beatStart),
+          ).length,
+      );
+    return counts.length === 0 ? 0 : Math.min(...counts);
+  };
   const costOver = (chord: ChordHypothesis) =>
     doubtCostOf(heard, chord) +
+    bassDoubtsOver(chord) * changeCostAt(heard, chord.start) +
     notes.reduce((sum, note) => sum + noteCostOf(heard, chord.chord, note), 0);
   const opening = found.map(({ hypothesis }) => ({
     start: hypothesis.start,
@@ -603,7 +646,9 @@ function withinChangeOfCheapest(
   return found.filter(
     ({ hypothesis }, index) =>
       (opening[index]?.cost ?? Infinity) <
-      (hypothesis.doubts.length === 0 ? reach : doubtedReach),
+      (hypothesis.doubts.length === 0 && bassDoubtsOver(hypothesis) === 0
+        ? reach
+        : doubtedReach),
   );
 }
 
@@ -670,7 +715,6 @@ function chordsFrom(
   boundary: number | undefined,
 ): readonly Judgement[] {
   const { chords } = context;
-  const bass = boundary === undefined ? undefined : bassAt(heard, boundary);
   const live = chords.filter(isLive);
   const open = chords.filter((each) => each.status === "Open");
   const hasRivalSince = (instance: ChordHypothesis) =>
@@ -681,12 +725,7 @@ function chordsFrom(
     );
   const isOpen = (chord: Chord) =>
     open.some(
-      (each) =>
-        chordId(each.chord) === chordId(chord) &&
-        isOverObservedBass(heard, each) &&
-        !hasRivalSince(each) &&
-        (bass === undefined ||
-          memberIndexOf(chord, bass.pitchClass) === each.bassMember),
+      (each) => chordId(each.chord) === chordId(chord) && !hasRivalSince(each),
     );
   return chordsContaining(trigger.spelling).flatMap((chord) => {
     if (isOpen(chord)) return [];
@@ -756,19 +795,6 @@ function hasSeventhWithin(
   );
 }
 
-/** Whether the chord was opened over the observed bass, rather than over another reading of the bass that only rivals it. */
-export function isOverObservedBass(
-  heard: Heard,
-  chord: ChordHypothesis,
-): boolean {
-  const bass = bassAt(heard, chord.start);
-  const member =
-    bass === undefined
-      ? undefined
-      : memberIndexOf(chord.chord, bass.pitchClass);
-  return (member ?? 0) === chord.bassMember;
-}
-
 /** What chords open among: the chords so far, the readings of the bass at each event, and the keys being heard. */
 type Context = Readonly<{
   chords: readonly ChordHypothesis[];
@@ -810,18 +836,15 @@ function linkCostFinder(
   };
 }
 
-/** A chord about to open: the notes it is heard from, and its doubts apart from those that depend on its bass (see `openingDoubts.ts`). */
+/** A chord about to open: the notes it is heard from, and its doubts apart from those that depend on its bass, which the joint path prices (see `openingDoubts.ts`). */
 type Candidate = Readonly<{
   chord: Chord;
   notes: readonly ObservedNote[];
   doubts: readonly number[];
 }>;
 
-/** A note that may be heard as the bass where a chord begins, and the bass hypotheses that hear it so. */
-type BassChoice = Readonly<{
-  note: ObservedNote | undefined;
-  bassIds: readonly string[];
-}>;
+/** A note that may be heard as the bass where a chord begins. */
+type BassChoice = Readonly<{ note: ObservedNote | undefined }>;
 
 type BassChoices = (event: number) => readonly BassChoice[];
 
@@ -840,18 +863,15 @@ function bassChoicesFinder(
   return (event) => {
     const observed = bassAt(heard, event);
     const choices = new Map<number | undefined, BassChoice>([
-      [observed?.pitchClass, { note: observed, bassIds: [] }],
+      [observed?.pitchClass, { note: observed }],
     ]);
     const likely = basses.filter(
       (each) => covers(each, event) && isBassLikelyAt(each.id, event),
     );
     for (const bass of likely) {
       const note = noteOf(heard, bass.noteId);
-      const known = choices.get(note?.pitchClass);
-      choices.set(note?.pitchClass, {
-        note: known?.note ?? note,
-        bassIds: [...(known?.bassIds ?? []), bass.id],
-      });
+      if (!choices.has(note?.pitchClass))
+        choices.set(note?.pitchClass, { note });
     }
     return [...choices.values()];
   };
@@ -985,39 +1005,27 @@ function heldFrom(
 }
 
 /**
- * The chord judged through every event from the given one to the latest, over each reading of the bass there, where it is still open
- * or, when asked, where its span has ended since, with the doubts its notes raise over that bass.
+ * The chord judged through every event from the given one to the latest, where some reading of the bass there may stand under it,
+ * and where it is still open or, when asked, where its span has ended since, with the doubts its notes raise.
  */
 function judgedOver(
   heard: Heard,
   { chord, notes, doubts }: Candidate,
   from: number,
-  { basses, beatStart }: Context,
+  { basses }: Context,
   isEndedKept = false,
 ): readonly Judgement[] {
-  return basses(from)
-    .filter(({ note }) => hasMemberInBass(chord, note, from))
-    .flatMap((choice) => {
-      const bassDoubts = bassDoubtsOf(
-        chord,
-        notes,
-        choice.note,
-        isNewBass(heard, choice.note, beatStart),
-      );
-      const judged = judgedFrom(
-        heard,
-        {
-          ...initial(heard, chord, notes, from, choice),
-          doubts: [...doubts, ...bassDoubts],
-        },
-        from,
-      );
-      if (judged.hypothesis.status === "Open")
-        return [{ ...judged, hypothesis: opened(judged.hypothesis) }];
-      return isEndedKept && judged.hypothesis.status === "Ended"
-        ? [judged]
-        : [];
-    });
+  if (!basses(from).some(({ note }) => hasMemberInBass(chord, note, from)))
+    return [];
+  const bassNotes = basses(from).map(({ note }) => note);
+  const judged = judgedFrom(
+    heard,
+    { ...initial(heard, { chord, notes }, from, bassNotes), doubts },
+    from,
+  );
+  if (judged.hypothesis.status === "Open")
+    return [{ ...judged, hypothesis: opened(judged.hypothesis) }];
+  return isEndedKept && judged.hypothesis.status === "Ended" ? [judged] : [];
 }
 
 /** The chord judged through every event from the given one to the latest. */
@@ -1063,57 +1071,39 @@ function hasMemberInBass(
   );
 }
 
-/**
- * A chord as it opens over one reading of the bass. The chord over the observed bass keeps the plain id,
- * and a chord over another reading adds the bass note to it, so that both can be held at once.
- */
+/** A chord as it opens, named over the likely reading of the bass that is its member, until the joint path of chords and the bass hears the bass under it. */
 function initial(
   heard: Heard,
-  chord: Chord,
-  notes: readonly ObservedNote[],
+  { chord, notes }: Omit<Candidate, "doubts">,
   start: number,
-  { note: lowest, bassIds }: BassChoice,
+  bassNotes: readonly (ObservedNote | undefined)[],
 ): ChordHypothesis {
-  const observed = bassAt(heard, start);
-  const variant =
-    lowest === undefined || lowest.pitchClass === observed?.pitchClass
-      ? ""
-      : `/${nameOf(lowest.spelling)}`;
-  const memberInBass =
-    lowest === undefined ? undefined : memberIndexOf(chord, lowest.pitchClass);
-  // Over a held bass outside it, as over a pedal point, a chord is named without an inversion.
-  const bass = memberInBass === undefined ? undefined : lowest;
-  const bassMember = memberInBass ?? 0;
-  const label = symbolOf(chord, bass?.spelling);
-  const inversion =
-    lowest === undefined
-      ? ""
-      : bass === undefined
-        ? `, over a held ${nameOf(lowest.spelling)}`
-        : label === symbolOf(chord)
-          ? ""
-          : `, with ${nameOf(bass.spelling)} in the bass`;
-  return {
+  const hypothesis: ChordHypothesis = {
     kind: "Chord",
-    id: `chord:${start}:${chordId(chord)}${variant}`,
+    id: `chord:${start}:${chordId(chord)}`,
     layer: "Harmony",
-    label,
-    claim: `The notes here form ${wordsWithArticle(chord)}${inversion}.`,
+    label: symbolOf(chord),
+    claim: "",
     pattern: entryOf(chord.quality),
     start,
     end: undefined,
     status: "Open",
     fit: 0,
-    restsOn: bassIds,
+    restsOn: [],
     reasons: [],
     chord,
-    bassMember,
+    basses: [],
     memberIds: notes
       .filter((note) => note.eventIndex < start)
       .map((note) => note.id),
     pending: [],
     doubts: [],
   };
+  return withBassesUnder(
+    heard,
+    hypothesis,
+    openingBassUnder(heard, chord, start, bassNotes),
+  );
 }
 
 function opened(hypothesis: ChordHypothesis): ChordHypothesis {

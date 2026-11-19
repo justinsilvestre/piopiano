@@ -17,7 +17,11 @@ import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 import type { ExpertChord } from "./chord-of-numeral.ts";
 import { type Heard, heardAt } from "./heard-at.ts";
 import { ofKindAt, readingKindOf } from "./hypothesis-index.ts";
-import { isSameKey, readsChordAs } from "./same-reading.ts";
+import {
+  isSameKey,
+  readsChordAs,
+  readsChordReadingAs,
+} from "./same-reading.ts";
 import { isOutrankedThere, likelihoodAt } from "./shown-at.ts";
 
 export type Standing =
@@ -75,7 +79,7 @@ export function standingOf(
     reading.hypotheses,
     readingKindOf(target.layer),
     event,
-  ).filter((each) => holds(each, target));
+  ).filter((each) => holds(each, target, event));
   const isShown = (each: Hypothesis) => !isOutrankedThere(reading, each, event);
   const live = holding.filter((each) => isLive(each) && isShown(each));
   const likelihood = Math.max(
@@ -100,11 +104,14 @@ export function isPreferred(heard: Heard, target: Target): boolean {
 }
 
 /** Whether the hypothesis reads the music as the target does. */
-export function holds(hypothesis: Hypothesis, target: Target): boolean {
+export function holds(
+  hypothesis: Hypothesis,
+  target: Target,
+  event?: number,
+): boolean {
   if (target.layer === "Key")
     return hypothesis.kind === "Key" && isSameKey(hypothesis.key, target.key);
   return (
-    isChordReading(hypothesis) &&
-    readsChordAs(hypothesis.chord, hypothesis.bassMember, target)
+    isChordReading(hypothesis) && readsChordReadingAs(hypothesis, target, event)
   );
 }

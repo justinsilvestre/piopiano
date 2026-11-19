@@ -10,7 +10,7 @@ import {
 import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import { ofKindAt, readingKindOf } from "./hypothesis-index.ts";
 import type { PlacedLabel } from "./place-labels.ts";
-import { isSameKey, readsChordAs } from "./same-reading.ts";
+import { isSameKey, readsChordReadingAs } from "./same-reading.ts";
 import { isShownAt, likelihoodAt } from "./shown-at.ts";
 import { stretchesOf } from "./time-agreement.ts";
 
@@ -42,7 +42,7 @@ type Reading = Pick<Snapshot, "hypotheses" | "likelihoods" | "rankings">;
 
 type Layer = Readonly<{
   kind: "Key" | "Chord";
-  readsAsExpert: (hypothesis: Hypothesis) => boolean;
+  readsAsExpert: (hypothesis: Hypothesis, event: number) => boolean;
   readingOf: (hypothesis: Hypothesis) => string;
 }>;
 
@@ -100,7 +100,9 @@ function layerRetention(
     ).filter(
       (each) => reading !== undefined && isShownAt(reading, each, event),
     );
-    const asExpert = covering.filter(layer.readsAsExpert);
+    const asExpert = covering.filter((each) =>
+      layer.readsAsExpert(each, event),
+    );
     const likelihoods = asExpert.map((each) =>
       reading === undefined ? 0 : likelihoodAt(reading, each, event),
     );
@@ -124,9 +126,8 @@ function layersOf(label: PlacedLabel): Readonly<Record<Layer["kind"], Layer>> {
     },
     Chord: {
       kind: "Chord",
-      readsAsExpert: (each) =>
-        isChordReading(each) &&
-        readsChordAs(each.chord, each.bassMember, label),
+      readsAsExpert: (each, event) =>
+        isChordReading(each) && readsChordReadingAs(each, label, event),
       readingOf: (each) =>
         isChordReading(each)
           ? `${pitchClassOf(each.chord.root)} ${each.chord.quality}`

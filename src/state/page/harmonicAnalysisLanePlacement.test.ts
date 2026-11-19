@@ -108,6 +108,50 @@ describe("placedInLane, in the voices lane", () => {
     expect(rows.low).toBe(1);
   });
 
+  it("draws a reading of the bass only over the stretch the best path of the bass takes it", () => {
+    const passage: Analysis = {
+      ...analysisOf(top, low, lowRival),
+      events: analysisOf().events.map((event, index) =>
+        index === 3
+          ? {
+              ...event,
+              rankings: {
+                Voice: {
+                  best: [
+                    { id: "low", from: 0, to: 1 },
+                    { id: "lowRival", from: 1, to: 4 },
+                  ],
+                  alternatives: [],
+                  margin: 2,
+                },
+              },
+            }
+          : event,
+      ),
+    };
+    const shown = [
+      { id: "low", span: [0, 1] },
+      { id: "lowRival", span: [0.25, 1] },
+    ].map(({ id, span: [start, end] }) => ({
+      belief: {
+        hypothesis: hypothesesOf(passage).find(
+          (each) => each.id === id,
+        ) as Hypothesis,
+        span: { start: start as number, end: end as number },
+        standing: "Live" as const,
+        likelihood: 1,
+        shortfall: undefined,
+        fit: undefined,
+        emergedAt: 0,
+      },
+      isDerived: false,
+    }));
+    const placed = placedInLane(passage, 3, shown).find(
+      (bar) => bar.belief.hypothesis.id === "low",
+    );
+    expect(placed?.end).toBe(0.25);
+  });
+
   it("puts a rival reading of the bass beneath the bass", () => {
     const rows = rowsOf(analysisOf(top, middle, low, lowRival), {
       top: [0, 1],

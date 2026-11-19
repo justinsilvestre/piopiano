@@ -5,6 +5,10 @@
  */
 
 import {
+  firstMemberInBass,
+  lastMemberInBass,
+} from "#state/harmonicAnalysis/engine/bassUnder.ts";
+import {
   type ChordHypothesis,
   type Hypothesis,
   isLive,
@@ -56,8 +60,8 @@ function authenticApproachesTo(
   const chords = meeting(hypotheses, ["Chord"], goal, goal).flatMap((each) =>
     each.kind === "Chord" && isLive(each) ? [each] : [],
   );
-  const numeral = (chord: ChordHypothesis) =>
-    numeralOf(chord.chord, key, chord.bassMember);
+  const numeral = (chord: ChordHypothesis, member: number) =>
+    numeralOf(chord.chord, key, member);
   const tonics = chords.filter(
     (each) => each.start === goal && familyOf(each.chord) === "Triad",
   );
@@ -65,7 +69,10 @@ function authenticApproachesTo(
     (approach) =>
       approach.end === goal &&
       tonics.some((tonic) =>
-        isAuthenticArrival(numeral(approach), numeral(tonic)),
+        isAuthenticArrival(
+          numeral(approach, lastMemberInBass(approach)),
+          numeral(tonic, firstMemberInBass(tonic)),
+        ),
       ),
   );
 }

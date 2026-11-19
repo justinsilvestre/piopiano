@@ -131,7 +131,8 @@ function noteIdsOf(hypothesis: EngineHypothesis): readonly number[] {
   if (hypothesis.kind === "Chord") return hypothesis.memberIds;
   if (hypothesis.kind === "Embellishment" || hypothesis.kind === "Bass")
     return [hypothesis.noteId];
-  if (hypothesis.kind === "Line") return hypothesis.noteIds;
+  if (hypothesis.kind === "Line" || hypothesis.kind === "Pedal")
+    return hypothesis.noteIds;
   return [];
 }
 

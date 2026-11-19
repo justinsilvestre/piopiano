@@ -63,6 +63,7 @@ export function numeralForTest(
     numeral: { kind: "Diatonic", degree: 1, text: "I" },
     key: { tonic: { letter: "C", alter: 0 }, mode: "Major" },
     chordId: restsOn[0] ?? "",
+    bassMember: 0,
     harmonicFunction: "Tonic",
   };
 }
@@ -111,7 +112,7 @@ export function chordForTest(
     restsOn,
     reasons: [],
     chord: chord("C"),
-    bassMember: 0,
+    basses: [{ from: start, noteId: undefined, member: 0 }],
     memberIds: [],
     pending: [],
     doubts: [],

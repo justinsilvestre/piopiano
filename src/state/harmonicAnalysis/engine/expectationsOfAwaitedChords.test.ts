@@ -77,7 +77,7 @@ describe("awaitedChordExpectations", () => {
           heardAfter(I, ii6, sixFour, IV),
           "cadential-six-four:embellishing:six-four:2:C:Cadential",
         ),
-      ).toEqual(["GoneAgainst", "GoneAgainst"]);
+      ).toEqual(["GoneAgainst"]);
     });
   });
 

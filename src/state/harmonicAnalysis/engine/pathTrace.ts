@@ -9,6 +9,7 @@ import {
   type PathTables,
 } from "#state/harmonicAnalysis/engine/pathShortfall.ts";
 import {
+  gapCostOf,
   isActive,
   linkCostOf,
   stageAt,
@@ -146,7 +147,7 @@ function previousState(
     return isSame(
       forwardAt(event - 1, index) +
         (stage === undefined
-          ? (each.gapCostAfter ?? 0)
+          ? gapCostOf(each, event)
           : linkCostOf(stage, each)),
       target,
     );

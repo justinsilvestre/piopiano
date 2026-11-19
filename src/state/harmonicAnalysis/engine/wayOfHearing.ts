@@ -71,7 +71,7 @@ export function segmentAt(
 /**
  * Whether the way of hearing takes the hypothesis at the event. A ranked hypothesis is taken where its layer's path holds it,
  * and a phrase under way also where the path holds the same phrase heard to its cadence.
- * A Roman numeral is taken where its chord is and the key taken there is its key.
+ * A Roman numeral is taken within its span, over the stretch of its chord with its inversion, where its chord is and the key taken there is its key.
  * Any other hypothesis is taken wherever the way of hearing takes what it rests on (see `takes`).
  */
 export function takesAt(
@@ -89,6 +89,8 @@ export function takesAt(
   if (hypothesis.kind !== "Numeral") return takes(way, hypotheses, id);
   const key = hypotheses.get(segmentAt(way, "Key", event)?.id ?? "");
   return (
+    hypothesis.start <= event &&
+    (hypothesis.end === undefined || event < hypothesis.end) &&
     takesAt(way, hypotheses, hypothesis.chordId, event) &&
     key?.kind === "Key" &&
     keyId(key.key) === keyId(hypothesis.key)

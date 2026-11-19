@@ -68,11 +68,20 @@ export function derivedProgressions(
     numeralsAround(event).filter(
       (each) => keyId(each.key) === keyId(key) && isAt(each),
     );
-  const next = (numeral: NumeralHypothesis) => {
+  // A numeral of the same chord over a new bass goes on with that chord, so the chain passes over it to the chord that follows.
+  // Any other numeral follows only where its chord begins.
+  const next = (numeral: NumeralHypothesis): readonly NumeralHypothesis[] => {
     const { end } = numeral;
-    return end === undefined
-      ? []
-      : numeralsAt(numeral.key, end, (each) => each.start === end);
+    if (end === undefined) return [];
+    const following = numeralsAt(
+      numeral.key,
+      end,
+      (each) => each.start === end,
+    );
+    const within = following.filter((each) => each.chordId === numeral.chordId);
+    return within.length > 0
+      ? within.flatMap(next)
+      : following.filter((each) => hypotheses.get(each.chordId)?.start === end);
   };
   const near = chainStartsNear(
     [

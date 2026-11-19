@@ -5,6 +5,7 @@
  */
 import type { PathSpans } from "#state/harmonicAnalysis/engine/pathSpans.ts";
 import {
+  gapCostOf,
   isActive,
   isLeftAt,
   linkCostOf,
@@ -112,7 +113,7 @@ export function forwardCosts(
               return (
                 at(event - 1, index) +
                 (next === undefined
-                  ? (stage.gapCostAfter ?? 0)
+                  ? gapCostOf(stage, event)
                   : linkCostOf(next, stage))
               );
             }),
@@ -189,7 +190,7 @@ export function backwardCosts(
     /** The least the rest of a path costs after leaving the stage, or the gap, at the event. */
     const switchedFrom = (previous: Stage | undefined) =>
       Math.min(
-        toGap + (previous?.gapCostAfter ?? 0),
+        toGap + (previous === undefined ? 0 : gapCostOf(previous, next)),
         ...starting.map(
           ({ stage, cost }) => cost + linkCostOf(stage, previous),
         ),

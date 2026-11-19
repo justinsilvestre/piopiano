@@ -2,7 +2,8 @@
  * Bass hypotheses: which note is the bass, the lowest voice of the texture (Kostka, Payne & Almén, p. 21).
  * Wherever the note observed in the bass is not the note of a bass hypothesis already open, it opens one.
  * The notes of another line struck above a bass that rests do not become the bass (see `outerVoices.ts`), so they open none,
- * but where the resting bass's own hand strikes a chord it is no member of, the chord's lowest note opens a rival bass hypothesis as it is struck.
+ * but where the resting bass's own hand strikes on a beat, the lowest note it strikes opens a rival bass hypothesis as it is struck,
+ * and so does a note that goes on by step from a reading of the bass that has stopped sounding.
  * A bass note goes on being the bass through its rests and through the higher notes of its line, which may only fill in the chord (p. 115),
  * until a lower note sounds, the same note is struck again, its line strikes a note on as strong a beat as its own,
  * its hand strikes a note of any line on as strong a beat once it has stopped sounding, since the bass is the texture's lowest part (pp. 115, 134),
@@ -15,7 +16,6 @@ import { assumptions } from "#state/harmonicAnalysis/engine/assumptions.ts";
 import { struckAt } from "#state/harmonicAnalysis/engine/chordJudge.ts";
 import type {
   BassHypothesis,
-  ChordHypothesis,
   Hypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
@@ -28,12 +28,9 @@ import {
   previousInLine,
   soundingAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
+import { BEAT_WEIGHT } from "#state/harmonicAnalysis/observations/metricWeight.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
 import { isStep, nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
-import {
-  chordsContaining,
-  pitchClassesOf,
-} from "#state/harmonicAnalysis/patterns/chord.ts";
 import {
   bass,
   bassConditions,
@@ -44,7 +41,8 @@ import {
  * its line steps on or its hand strikes again on as strong a beat after it has stopped, or it has been silent too long.
  * Where the note observed in the bass is not the note of a bass going on, it opens a bass hypothesis.
  * A bass still going on is a rival to it from there, as the same bass heard on.
- * Where the bass heard through its rest is no member of a chord its hand strikes, the chord's lowest note opens a bass hypothesis as a rival to it.
+ * Where the bass heard through its rest has stopped sounding and its hand strikes on a beat, the lowest note struck opens a bass hypothesis as a rival to it,
+ * and a note going on by step from a reading of the bass that has stopped sounding opens one too, where no note sounds below either.
  */
 export function revisedBasses(
   heard: Heard,
@@ -58,40 +56,72 @@ export function revisedBasses(
     updated.some((each) => each.end === undefined && each.noteId === note.id);
   const lowest = bassAt(heard, heard.eventIndex);
   const rival =
-    lowest === undefined
-      ? undefined
-      : lowestOfChordStruckOverHeldBass(heard, lowest);
-  const opening = [lowest, rival].filter(
+    lowest === undefined ? undefined : lowestStruckOverHeldBass(heard, lowest);
+  const opening = [
+    lowest,
+    ...[rival, ...stepsOnFrom(heard, going)].filter(
+      (note) => note !== undefined && isLowestSounding(heard, note),
+    ),
+  ].filter(
     (note): note is ObservedNote => note !== undefined && !isGoingOn(note),
   );
   return [...updated, ...opening.map((note) => opened(heard, note))];
 }
 
 /**
- * The lowest of the notes the held bass's hand strikes together at the latest event, where the bass has stopped sounding
- * and those notes sound a chord the held bass is not a member of.
+ * The lowest of the notes the held bass's hand strikes at the latest event, where the bass has stopped sounding and the event falls on a beat.
+ * A bass heard on through its rest is the likelier reading while the notes over it only fill in its chord, but it is a reading, not a fact:
  * Kostka tells the real bass by its metric placement, duration, and register (Kostka, Payne & Almén, p. 134),
- * and the notes an accompaniment plays one at a time within a chord only fill it in, creating no inversion (p. 115);
- * notes struck together as a chord of their own are no such filling, so their lowest note rivals the held bass from the moment it is struck.
+ * so a note its own hand strikes on a beat rivals it from the moment it is struck, and the ranking weighs the two by those cues (see `bassCosts.ts`).
+ * A note struck between beats belongs to the figure that fills in the chord, creating no inversion (p. 115), unless it carries on a bass line by step.
  */
-function lowestOfChordStruckOverHeldBass(
+function lowestStruckOverHeldBass(
   heard: Heard,
   held: ObservedNote,
 ): ObservedNote | undefined {
   const event = eventOf(heard, heard.eventIndex);
-  if (event === undefined || held.end > event.onset) return undefined;
-  const struck = struckAt(heard, heard.eventIndex).filter(
-    (each) => each.hand === held.hand,
+  if (
+    event === undefined ||
+    held.end > event.onset ||
+    event.metricWeight < BEAT_WEIGHT
+  )
+    return undefined;
+  return struckAt(heard, heard.eventIndex)
+    .filter((each) => each.hand === held.hand)
+    .reduce<ObservedNote | undefined>(
+      (lowest, each) =>
+        lowest === undefined || each.midi < lowest.midi ? each : lowest,
+      undefined,
+    );
+}
+
+/** Whether no note sounding at the latest event lies below the note, as the bass is the lowest part of the texture (Kostka, Payne & Almén, p. 21). */
+function isLowestSounding(heard: Heard, note: ObservedNote): boolean {
+  return soundingAt(heard, heard.eventIndex).every(
+    (each) => each.midi >= note.midi,
   );
-  const lowest = struck.at(-1);
-  if (struck.length < 2 || lowest === undefined) return undefined;
-  const chords = chordsContaining(lowest.spelling).filter((chord) =>
-    struck.every((each) => pitchClassesOf(chord).includes(each.pitchClass)),
-  );
-  return chords.length > 0 &&
-    !chords.some((chord) => pitchClassesOf(chord).includes(held.pitchClass))
-    ? lowest
-    : undefined;
+}
+
+/**
+ * The notes struck at the latest event that go on by step from the note of a bass going on, once that note has stopped sounding:
+ * the bass part carrying a melodic line (Kostka, Payne & Almén, p. 134), which goes on being a reading of the bass wherever its line moves.
+ */
+function stepsOnFrom(
+  heard: Heard,
+  going: readonly BassHypothesis[],
+): readonly ObservedNote[] {
+  const event = eventOf(heard, heard.eventIndex);
+  if (event === undefined) return [];
+  const noteIds = new Set(going.map((each) => each.noteId));
+  return struckAt(heard, heard.eventIndex).filter((note) => {
+    const before = previousInLine(heard, note);
+    return (
+      before !== undefined &&
+      noteIds.has(before.id) &&
+      before.end <= event.onset &&
+      isStep(before.midi, note.midi)
+    );
+  });
 }
 
 function updatedBass(heard: Heard, hypothesis: BassHypothesis): BassHypothesis {
@@ -195,20 +225,4 @@ function opened(heard: Heard, note: ObservedNote): BassHypothesis {
     ],
     noteId: note.id,
   };
-}
-
-/**
- * The note in the bass of a chord hypothesis: the note of the bass reading it stands on,
- * or the observed bass where it begins if it stands on none.
- */
-export function bassNoteOf(
-  heard: Heard,
-  hypotheses: ReadonlyMap<string, Hypothesis>,
-  chord: ChordHypothesis,
-): ObservedNote | undefined {
-  for (const id of chord.restsOn) {
-    const reading = hypotheses.get(id);
-    if (reading?.kind === "Bass") return noteOf(heard, reading.noteId);
-  }
-  return bassAt(heard, chord.start);
 }

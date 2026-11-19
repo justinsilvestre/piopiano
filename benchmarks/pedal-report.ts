@@ -8,10 +8,10 @@ import type { PedalStanding } from "./pedal-standing.ts";
 
 /** Says in sentences where the experts' pedals come from and what the tables count. */
 export const PEDAL_EXPLANATION =
-  "A pedal point is a single tone held while the chords around it change, itself decorated by the chords above it (Burstein & Straus, p. 286); it may be struck again (Kostka, Payne & Almén, p. 210). DT and Gotham mark pedals with `Pedal:` lines in their analyses, and DCML's annotators in the `pedal` column of their own harmonies tables, which give the pedal's numeral in the local key. Both experts: the other expert marks a pedal on the same pitch class over part of the same music, counted once; one expert: the other marks none there; only expert: the piece has one analysis. Named: live pedal tones on the pedal's pitch class sound over more than half of the music the pedal decorates. The engine names a pedal tone only where the chord above leaves it out (Kostka, Payne & Almén, p. 210), and a pedal begins and ends within the tonic or dominant chord (Burstein & Straus, p. 286), so the music it decorates is where the expert's own chords, read as triads, leave its pitch class out, or the whole pedal where they never do; more of it than not is asked. In part: live pedal tones sound within the pedal over half of that music or less; held harmony: no such pedal tone, but a live harmony held there has the pedal's pitch class as its root, preferred where the engine's likeliest way of hearing takes it; set aside: such a pedal tone is unlikely or closed; never named: neither. At the time is a measure after the pedal ends, in hindsight after the whole piece. Shares are of the pedals in the row.";
+  "A pedal point is a single tone held while the chords around it change, itself decorated by the chords above it (Burstein & Straus, p. 286); it may be struck again (Kostka, Payne & Almén, p. 210). DT and Gotham mark pedals with `Pedal:` lines in their analyses, and DCML's annotators in the `pedal` column of their own harmonies tables, which give the pedal's numeral in the local key. Both experts: the other expert marks a pedal on the same pitch class over part of the same music, counted once; one expert: the other marks none there; only expert: the piece has one analysis. Named: live pedals the engine names on the pedal's pitch class sound over more than half of the music the pedal decorates. A pedal tone is a tone outside the chords above it (Kostka, Payne & Almén, p. 210), and a pedal begins and ends within the tonic or dominant chord (Burstein & Straus, p. 286), so the music it decorates is where the expert's own chords, read as triads, leave its pitch class out, or the whole pedal where they never do; more of it than not is asked. In part: live pedals sound within the pedal over half of that music or less; held harmony: no such pedal, but a live harmony held there has the pedal's pitch class as its root, preferred where the engine's likeliest way of hearing takes it; set aside: such a pedal is unlikely or closed; never named: neither. At the time is a measure after the pedal ends, in hindsight after the whole piece. Shares are of the pedals in the row. Held throughout: the expert's own chords, read as triads, hold the pedal's pitch class over the whole pedal, so by Kostka, Payne & Almén's definition it never becomes a tone outside the harmony and is a pedal six-four or a chord held over its bass rather than a pedal point (pp. 139–140, 210); the engine names a pedal point only where a chord leaves the pedal out, so not naming these is a difference of convention, and they are still counted in the other columns.";
 
 const FALSE_EXPLANATION =
-  "Places where a live pedal tone begins, in hindsight, on a pitch class no expert holds as a pedal over that music, counted per minute of the music at its written tempo.";
+  "Places where a live pedal begins, in hindsight, on a pitch class no expert holds as a pedal over that music, counted per minute of the music at its written tempo.";
 
 const AGREEMENTS: Readonly<Record<PedalAgreement, string>> = {
   Both: "both experts",
@@ -36,7 +36,7 @@ export function pedalSection(kinds: readonly Kind[]): readonly string[] {
     "## Pedal points",
     PEDAL_EXPLANATION,
     referenceTable(kinds),
-    "### Pedal tones no expert marks",
+    "### Pedals no expert marks",
     FALSE_EXPLANATION,
     falseTable(kinds),
   ];
@@ -54,8 +54,8 @@ function referenceTable(kinds: readonly Kind[]): string {
     }),
   );
   return [
-    "| Kind | Experts | Pedals | Named at the time | Named in hindsight | Named in part, at the time / in hindsight | Held harmony preferred, at the time / in hindsight | Held harmony offered, not preferred, at the time / in hindsight | Set aside, at the time / in hindsight | Never named, at the time / in hindsight |",
-    "|---|---|---|---|---|---|---|---|---|---|",
+    "| Kind | Experts | Pedals | Named at the time | Named in hindsight | Named in part, at the time / in hindsight | Held harmony preferred, at the time / in hindsight | Held harmony offered, not preferred, at the time / in hindsight | Set aside, at the time / in hindsight | Never named, at the time / in hindsight | Held throughout by the expert's chords | Of those, not named in hindsight |",
+    "|---|---|---|---|---|---|---|---|---|---|---|---|",
     ...rows,
   ].join("\n");
 }
@@ -77,6 +77,12 @@ function cellsOf(pedals: readonly PedalResult[]): string {
     both("HeldOffered"),
     both("SetAside"),
     both("NeverNamed"),
+    countShare(
+      pedals.filter((each) => each.isHeldThroughout).length,
+      pedals.length,
+    ),
+    pedals.filter((each) => each.isHeldThroughout && each.hindsight !== "Named")
+      .length,
   ].join(" | ");
 }
 
@@ -97,7 +103,7 @@ function falseTable(kinds: readonly Kind[]): string {
   ].join("\n");
 }
 
-/** A piece's pedals as lines: each expert's pedal, then where the engine names pedal tones no expert marks. */
+/** A piece's pedals as lines: each expert's pedal, then where the engine names pedals no expert marks. */
 export function pedalLines(figures: PedalFigures): readonly string[] {
   return [
     figures.references.length === 0
@@ -105,10 +111,10 @@ export function pedalLines(figures: PedalFigures): readonly string[] {
       : figures.references
           .map(
             (each) =>
-              `- ${each.where} (${each.expert}; ${AGREEMENTS[each.agreement]}): at the time ${STANDINGS[each.atTheTime]}; in hindsight ${STANDINGS[each.hindsight]}.`,
+              `- ${each.where} (${each.expert}; ${AGREEMENTS[each.agreement]}${each.isHeldThroughout ? "; held throughout by the expert's chords" : ""}): at the time ${STANDINGS[each.atTheTime]}; in hindsight ${STANDINGS[each.hindsight]}.`,
           )
           .join("\n"),
-    `Pedal tones no expert marks, in hindsight: ${figures.falseInHindsight.length === 0 ? "none" : figures.falseInHindsight.join(", ")}.`,
+    `Pedals no expert marks, in hindsight: ${figures.falseInHindsight.length === 0 ? "none" : figures.falseInHindsight.join(", ")}.`,
   ];
 }
 

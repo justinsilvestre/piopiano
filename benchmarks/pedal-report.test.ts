@@ -11,6 +11,7 @@ const figures: PedalFigures = {
       where: "m8 b1 on G",
       atTheTime: "Named",
       hindsight: "HeldPreferred",
+      isHeldThroughout: false,
     },
     {
       expert: "DT",
@@ -18,6 +19,7 @@ const figures: PedalFigures = {
       where: "m20 b1 on C",
       atTheTime: "NeverNamed",
       hindsight: "NeverNamed",
+      isHeldThroughout: true,
     },
   ],
   falseInHindsight: ["m30 b1"],
@@ -34,6 +36,10 @@ describe("pedalSection", () => {
     expect(section()[2]).toContain(
       "| Sonatas | both experts | 2 | 1 (50%) | 0 (0%) | 0 (0%) / 0 (0%) | 0 (0%) / 1 (50%) | 0 (0%) / 0 (0%) |",
     );
+  });
+
+  it("counts the pedals the expert's chords hold throughout, and those of them not named", () => {
+    expect(section()[2]).toContain("| 1 (50%) | 1 |");
   });
 
   it("counts the pedal tones no expert marks per minute", () => {

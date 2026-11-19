@@ -127,8 +127,8 @@ function bassPairOf(
     voice:
       bass?.kind === "Bass" ? pitchClassOfNote.get(bass.noteId) : undefined,
     numeral:
-      chord !== undefined && isChordReading(chord)
-        ? pitchClassesOf(chord.chord)[chord.bassMember]
+      chord !== undefined && isChordReading(chord) && numeral !== undefined
+        ? pitchClassesOf(chord.chord)[numeral.bassMember]
         : undefined,
   };
 }

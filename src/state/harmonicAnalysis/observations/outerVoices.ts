@@ -3,6 +3,8 @@
  * Kostka finds the "real" bass by its metric placement, duration, and register, and the primary bass note of a measure
  * outlasting the notes around it (Kostka, Payne & Almén, pp. 115, 134). In a keyboard texture whose bass strikes a note and rests,
  * the right hand's notes above the rest do not become the bass, so a bass note is kept while its line rests, for a time the analysis assumes.
+ * This is the bass observed before the analysis weighs it: the bass layer also hears a note the resting bass's own hand strikes on a beat
+ * as a rival reading of the bass, and ranks the two (see `bassHypotheses.ts`).
  * The same holds for the melody resting above an accompaniment, whose notes do not become the melody.
  * A bass note that has stopped sounding gives way to the next note its own hand strikes on a beat at least as strong as its own,
  * whichever line that note continues: the bass is the lowest part of the texture, and in a broken figure its lowest note (pp. 115, 134),

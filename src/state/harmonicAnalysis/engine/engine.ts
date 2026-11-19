@@ -19,6 +19,10 @@ import {
   reachOf,
 } from "#state/harmonicAnalysis/engine/answerReach.ts";
 import { revisedBasses } from "#state/harmonicAnalysis/engine/bassHypotheses.ts";
+import {
+  bassesUnder,
+  withBassesUnder,
+} from "#state/harmonicAnalysis/engine/bassUnder.ts";
 import { derivedCadences } from "#state/harmonicAnalysis/engine/cadenceHypotheses.ts";
 import { cadencesFollowingPhrases } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
 import { derivedCadentialSixFours } from "#state/harmonicAnalysis/engine/cadentialSixFourHypotheses.ts";
@@ -27,6 +31,11 @@ import {
   changesBetween,
 } from "#state/harmonicAnalysis/engine/changes.ts";
 import { absorbedChords } from "#state/harmonicAnalysis/engine/chordAbsorption.ts";
+import {
+  type BassStretch,
+  type JointStart,
+  rankChordsAndBasses,
+} from "#state/harmonicAnalysis/engine/chordBassRanking.ts";
 import {
   type Judgement,
   judgeEvent,
@@ -47,7 +56,6 @@ import {
   type Resolution,
   resolvedEmbellishments,
   settled,
-  settledPedal,
   type Toleration,
 } from "#state/harmonicAnalysis/engine/embellishmentHypotheses.ts";
 import type { Expectation } from "#state/harmonicAnalysis/engine/expectation.ts";
@@ -90,15 +98,17 @@ import { derivedModulations } from "#state/harmonicAnalysis/engine/modulationHyp
 import { derivedModulationTechniques } from "#state/harmonicAnalysis/engine/modulationTechniqueHypotheses.ts";
 import { derivedNumerals } from "#state/harmonicAnalysis/engine/numeralHypotheses.ts";
 import { derivedPassingChords } from "#state/harmonicAnalysis/engine/passingChordHypotheses.ts";
+import {
+  pedalNotesFinder,
+  pedalsHeard,
+} from "#state/harmonicAnalysis/engine/pedalHypotheses.ts";
 import { derivedPhraseGroups } from "#state/harmonicAnalysis/engine/phraseGroupHypotheses.ts";
 import { derivedPhrases } from "#state/harmonicAnalysis/engine/phraseHypotheses.ts";
 import { derivedPhraseLayouts } from "#state/harmonicAnalysis/engine/phraseLayoutHypotheses.ts";
 import { derivedPhrasePairs } from "#state/harmonicAnalysis/engine/phrasePairHypotheses.ts";
 import { derivedProgressions } from "#state/harmonicAnalysis/engine/progressionHypotheses.ts";
 import {
-  chordsOverUnlikelyBasses,
   isOutranked,
-  type PathRankedKind,
   type RankedKind,
   type RankingStart,
   rankLayer,
@@ -167,7 +177,12 @@ export type Memory = Readonly<{
   voices: VoicesHeard | undefined;
 }>;
 
-type RankingStarts = Readonly<Partial<Record<RankedKind, RankingStart>>>;
+/** Where each ranked layer's paths are weighed from: the chords' and the basses' are one joint path (see `chordBassRanking.ts`). */
+type RankingStarts = Readonly<
+  Partial<Record<Exclude<RankedKind, "Chord" | "Bass">, RankingStart>> & {
+    Chord?: JointStart;
+  }
+>;
 
 export type Rankings = Readonly<Partial<Record<RankedKind, Ranking>>>;
 
@@ -355,7 +370,9 @@ export function revised(
   const rankings: Partial<Record<RankedKind, Ranking>> = {};
   const horizon = hindsightStart(heard);
   const isSettled = settledFinder(before, horizon);
-  const rankingStarts: Partial<Record<RankedKind, RankingStart>> = {};
+  const rankingStarts: {
+    -readonly [kind in keyof RankingStarts]: RankingStarts[kind];
+  } = {};
   // A hypothesis outranked stays unlikely, even where the hypotheses it was built from would give it again, until one of its conditions for reevaluation is met.
   // One unlikely only through what it rests on comes back wherever its layer finds it again. A settled hypothesis stays as it is.
   const add = (hypotheses: Iterable<Hypothesis>) => {
@@ -376,9 +393,57 @@ export function revised(
     log.seeOwn(name);
   };
   let voices = memory.voices;
-  let isBassLikelyAt = (_id: string, _event: number) => true;
+  // A reading of the bass stays a choice for the chords that open over it until the joint ranking of chords and the bass sets it aside.
+  const isBassLikelyAt = (id: string, _event: number) => {
+    const bass = found.get(id);
+    return bass !== undefined && isLive(bass);
+  };
   let keyShortfallAt: KeyShortfallAt = () => 0;
-  const rank = (kind: PathRankedKind) => {
+  const rankChordsWithBass = () => {
+    const ranked = rankChordsAndBasses(heard, found, before, {
+      start: memory.rankingStarts.Chord,
+      horizon,
+    });
+    rankings.Chord = ranked.rankings.Chord;
+    rankings.Bass = ranked.rankings.Bass;
+    rankingStarts.Chord = ranked.startAfter;
+    add(
+      ranked.unlikely.map((each) => ({
+        ...each,
+        reasons: [...each.reasons, ...toldBy(heard, found, rankings, each)],
+      })),
+    );
+    add(
+      pedalsHeard(
+        heard,
+        found,
+        { ...ranked.rankings, Key: keys.ranking },
+        horizon,
+      ),
+    );
+    const pedalNotesAbove = pedalNotesFinder(found.ofKind("Pedal"));
+    for (const [id, stretches] of ranked.bassesUnderChords) {
+      const chord = found.get(id);
+      if (chord?.kind !== "Chord" || !isLive(chord)) continue;
+      const pedalNoteIds = pedalNotesAbove(chord);
+      const basses = bassesUnder(
+        heard,
+        chord.chord,
+        withBassesBefore(chord, stretches),
+      );
+      const named = withBassesUnder(heard, chord, basses, pedalNoteIds);
+      if (!equals(basses, chord.basses) || named.claim !== chord.claim)
+        found.set(id, named);
+    }
+    const lines = linesAfter(heard, found, ranked.rankings.Bass, memory.voices);
+    voices = lines.voices;
+    for (const line of lines.lines)
+      if (!equals(found.get(line.id), line)) found.set(line.id, line);
+    derive("support", (changes, standing) =>
+      withoutSupport(found, changes, standing.supports),
+    );
+  };
+  const rank = (kind: "Phrase") => {
     const ranked = rankLayer(heard, found, before, kind, {
       start: memory.rankingStarts[kind],
       horizon,
@@ -391,14 +456,6 @@ export function revised(
         reasons: [...each.reasons, ...toldBy(heard, found, rankings, each)],
       })),
     );
-    if (kind === "Bass") {
-      isBassLikelyAt = ranked.isLikelyAt;
-      add(chordsOverUnlikelyBasses(found, isBassLikelyAt));
-      const lines = linesAfter(heard, found, ranked.ranking, memory.voices);
-      voices = lines.voices;
-      for (const line of lines.lines)
-        if (!equals(found.get(line.id), line)) found.set(line.id, line);
-    }
     if (kind === "Phrase") add(cadencesFollowingPhrases(found));
     derive("support", (changes, standing) =>
       withoutSupport(found, changes, standing.supports),
@@ -444,39 +501,41 @@ export function revised(
       found.set(hypothesis.id, settled(heard, hypothesis, memory.reaches));
   for (const hypothesis of revisedBasses(heard, found))
     found.set(hypothesis.id, hypothesis);
-  rank("Bass");
-  const chords = openedChords(heard, found, before, isBassLikelyAt, keyHeard);
-  for (const judged of chords) {
-    found.set(judged.hypothesis.id, judged.hypothesis);
-    tolerate(judged.hypothesis.id, judged);
-  }
-  for (const hypothesis of absorbedChords(heard, found.ofKind("Chord")))
-    found.set(hypothesis.id, hypothesis);
-  const bounded = boundedRivals(
+  const { opened, heldBack } = openedChords(
     heard,
     found,
-    chords.map((each) => each.hypothesis),
+    before,
+    isBassLikelyAt,
+    keyHeard,
   );
-  add(bounded);
-  const followed = reconsideredByOpening(
-    found,
-    chords.map((each) => each.hypothesis),
-  ).filter((each) => !isSettled(each.id));
-  for (const hypothesis of followed) found.set(hypothesis.id, hypothesis);
-  add(
-    withPredecessors(
-      found,
-      chords.map((each) => each.hypothesis),
-    ),
-  );
-  for (const hypothesis of found.values())
-    if (hypothesis.kind === "Embellishment" && hypothesis.role === "Pedal")
-      found.set(hypothesis.id, settledPedal(heard, hypothesis, found));
-  rank("Chord");
+  const openChords = (judgements: readonly Judgement[]) => {
+    for (const judged of judgements) {
+      found.set(judged.hypothesis.id, judged.hypothesis);
+      tolerate(judged.hypothesis.id, judged);
+    }
+    for (const hypothesis of absorbedChords(heard, found.ofKind("Chord")))
+      found.set(hypothesis.id, hypothesis);
+    const hypotheses = judgements.map((each) => each.hypothesis);
+    add(boundedRivals(heard, found, hypotheses));
+    const followed = reconsideredByOpening(found, hypotheses).filter(
+      (each) => !isSettled(each.id),
+    );
+    for (const hypothesis of followed) found.set(hypothesis.id, hypothesis);
+    add(withPredecessors(found, hypotheses));
+    return followed;
+  };
+  const followed = [...openChords(opened)];
+  rankChordsWithBass();
   const isKept = (id: string) => {
     const hypothesis = found.get(id);
     return hypothesis !== undefined && isLive(hypothesis);
   };
+  // A chord that only repeats part of another stands once the ranking keeps none of the chords it repeats; the ranking weighs it from the next event.
+  const released = heldBack
+    .filter(({ repeatedIds }) => !repeatedIds.some(isKept))
+    .map((each) => each.judged);
+  if (released.length > 0) followed.push(...openChords(released));
+  const chords = [...opened, ...released];
   const openedChordsKept = chords
     .map((each) => each.hypothesis)
     .filter((each) => isKept(each.id));
@@ -560,6 +619,20 @@ export function revised(
       voices,
     },
   };
+}
+
+/**
+ * The bass the joint path holds under a chord, after the bass the chord was last heard over before the stretch the path takes in:
+ * a chord that began before the music the ranking still weighs keeps the bass it was heard over there.
+ */
+function withBassesBefore(
+  chord: ChordHypothesis,
+  stretches: readonly BassStretch[],
+): readonly BassStretch[] {
+  const from = stretches[0]?.from ?? chord.start;
+  return from <= chord.start
+    ? stretches
+    : [...chord.basses.filter((each) => each.from < from), ...stretches];
 }
 
 /** The chord without the notes pending over it whose reach has passed: they lapse. */
@@ -705,7 +778,7 @@ function buildOnNumerals(
   found: Revision,
   bestPhraseIds: ReadonlySet<string>,
   derive: Derive,
-  rank: (kind: PathRankedKind) => void,
+  rank: (kind: "Phrase") => void,
 ): void {
   derive("cadences", (changes) => derivedCadences(heard, found, changes));
   derive("embellishingChords", (changes) =>

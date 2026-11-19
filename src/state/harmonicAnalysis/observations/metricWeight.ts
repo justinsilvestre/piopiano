@@ -1,6 +1,9 @@
 /** How strongly the meter accents a moment of a measure. */
 import type { TimeSignature } from "#state/score/measure.ts";
 
+/** The weight of a moment on a beat: a pulse at the level of the beat and at both its subdivisions. */
+export const BEAT_WEIGHT = 3;
+
 /** Times closer than this are the same time. */
 const TOLERANCE = 1 / 1024;
 

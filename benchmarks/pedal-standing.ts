@@ -1,7 +1,7 @@
 /**
  * What the engine does with the pedal points experts mark: a single tone held while the chords around it change,
  * itself decorated by the chords above it (Burstein & Straus, p. 286; Kostka, Payne & Almén, p. 210, who allow it to be struck again).
- * The engine names a pedal point as a pedal tone under each chord it does not belong to, and may hear a harmony held over the pedal,
+ * The engine names a pedal point as one reading of the bass over the whole pedal, and may hear a harmony held over the pedal,
  * its root on the pedal tone, as a pedal embellishes the tonic or the dominant heard where it begins and ends (Burstein & Straus, p. 286).
  * Each is scored as an engine hypothesis: offered while it is live, and a held harmony preferred where the engine's likeliest way of hearing takes it.
  */
@@ -19,9 +19,9 @@ import { ofKind } from "./hypothesis-index.ts";
 import type { MarkedPedal } from "./pedal-references.ts";
 
 /**
- * Named: live pedal tones on the pedal's pitch class sound over more than half of the music the pedal decorates;
- * partly: they sound within the pedal, but over half of that music or less; held, preferred or offered: no pedal tone, but a live harmony held there
- * whose root is the pedal's pitch class, which the likeliest way of hearing takes or does not; set aside: a pedal tone there that is unlikely or closed;
+ * Named: live pedals on the pedal's pitch class sound over more than half of the music the pedal decorates;
+ * partly: they sound within the pedal, but over half of that music or less; held, preferred or offered: no pedal, but a live harmony held there
+ * whose root is the pedal's pitch class, which the likeliest way of hearing takes or does not; set aside: a pedal there that is unlikely or closed;
  * never named: none of these.
  */
 export type PedalStanding =
@@ -37,7 +37,7 @@ export type Stretch = readonly [number, number];
 
 type Reading = Pick<Snapshot, "hypotheses" | "likelihoods" | "rankings">;
 
-/** A share the pedal tones must pass: more of the music the pedal decorates than not. */
+/** A share the pedals must pass: more of the music the pedal decorates than not. */
 const SHARE_NAMED = 1 / 2;
 
 /**
@@ -52,8 +52,8 @@ export function pedalStandingOf(
   decorated: readonly Stretch[] = [],
 ): PedalStanding {
   const isWithin = withinTestOf(pedal, onsets);
-  const tones = pedalTonesOf(reading).filter(
-    (each) => isWithin(each) && each.beforeMidi % 12 === pedal.pitchClass,
+  const tones = pedalsOf(reading).filter(
+    (each) => isWithin(each) && each.pitchClass === pedal.pitchClass,
   );
   const live = tones.filter(isLive);
   if (live.length > 0) {
@@ -117,29 +117,29 @@ function coveredLength(
 const lengthOf = (stretches: readonly Stretch[]) =>
   stretches.reduce((sum, [from, to]) => sum + (to - from), 0);
 
-/** Where the live pedal tones begin, in whole notes, whose span meets no expert's pedal on the same pitch class. */
+/** Where the live pedals begin, in whole notes, whose span meets no expert's pedal on the same pitch class. */
 export function falsePedalsOf(
   pedals: readonly MarkedPedal[],
   reading: Reading,
   onsets: readonly number[],
 ): readonly number[] {
-  const starts = pedalTonesOf(reading)
+  const starts = pedalsOf(reading)
     .filter(isLive)
     .filter(
-      (tone) =>
+      (named) =>
         !pedals.some(
           (pedal) =>
-            tone.beforeMidi % 12 === pedal.pitchClass &&
-            withinTestOf(pedal, onsets)(tone),
+            named.pitchClass === pedal.pitchClass &&
+            withinTestOf(pedal, onsets)(named),
         ),
     )
     .flatMap((each) => onsets[each.start] ?? []);
   return [...new Set(starts)].sort((one, other) => one - other);
 }
 
-const pedalTonesOf = (reading: Reading) =>
-  ofKind(reading.hypotheses, "Embellishment").flatMap((each) =>
-    each.kind === "Embellishment" && each.role === "Pedal" ? [each] : [],
+const pedalsOf = (reading: Reading) =>
+  ofKind(reading.hypotheses, "Pedal").flatMap((each) =>
+    each.kind === "Pedal" ? [each] : [],
   );
 
 /** Whether a hypothesis's span meets the events that sound within the pedal. */

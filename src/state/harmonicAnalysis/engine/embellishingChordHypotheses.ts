@@ -4,7 +4,7 @@
  * The tonic on either side may end or begin at it or go on through it, since the embellishing chord prolongs the tonic harmony.
  */
 
-import { bassNoteOf } from "#state/harmonicAnalysis/engine/bassHypotheses.ts";
+import { bassNoteOf } from "#state/harmonicAnalysis/engine/bassUnder.ts";
 import type {
   ChordHypothesis,
   EmbellishingChordHypothesis,
@@ -55,8 +55,8 @@ export function derivedEmbellishingChords(
       throw new Error(`No chord hypothesis ${numeral.chordId}`);
     return chord;
   };
-  const bassMidiOf = (chord: ChordHypothesis) =>
-    bassNoteOf(heard, hypotheses, chord)?.midi;
+  const bassMidiOf = (numeral: NumeralHypothesis, event: number) =>
+    bassNoteOf(heard, chordOf(numeral), event)?.midi;
   // The tonics around an embellishing chord may have settled, so they are looked up by place.
   const tonicsMeeting = (from: number, to: number, key: NumeralHypothesis) =>
     numeralsOverChordsMeeting(hypotheses, from, to).filter(
@@ -69,23 +69,29 @@ export function derivedEmbellishingChords(
     if (!isNear.has(middle.id)) continue;
     const chord = chordOf(middle);
     if (
-      !isDominantOverSecondDegree(chord.chord, middle.numeral, chord.bassMember)
+      middle.start > chord.start ||
+      middle.end !== chord.end ||
+      !isDominantOverSecondDegree(
+        chord.chord,
+        middle.numeral,
+        middle.bassMember,
+      )
     )
       continue;
     const afterEnd = (chord.end ?? chord.start) + 1;
     for (const before of tonicsMeeting(chord.start, chord.start, middle).filter(
-      (each) => reachesTo(chordOf(each), chord.start),
+      (each) => reachesTo(each, chord.start),
     ))
       for (const after of tonicsMeeting(afterEnd - 1, afterEnd, middle).filter(
-        (each) => isAfter(chordOf(each), chord),
+        (each) => isAfter(each, chord),
       )) {
         const role = roleOf(
           [
-            bassMidiOf(chordOf(before)),
-            bassMidiOf(chord),
-            bassMidiOf(chordOf(after)),
+            bassMidiOf(before, chord.start - 1),
+            bassMidiOf(middle, chord.start),
+            bassMidiOf(after, Math.max(after.start, chord.end ?? chord.start)),
           ],
-          chordOf(before).bassMember + chordOf(after).bassMember,
+          before.bassMember + after.bassMember,
         );
         if (role === undefined) continue;
         const hypothesis = opened(middle, role, [
@@ -110,16 +116,19 @@ export function derivedEmbellishingChords(
   );
 }
 
+/** A stretch of the music a hypothesis spans. */
+type Span = Readonly<{ start: number; end: number | undefined }>;
+
 /** Whether the tonic begins where the embellishing chord ends, or is the tonic before it going on through it. */
-function isAfter(tonic: ChordHypothesis, chord: ChordHypothesis): boolean {
+function isAfter(tonic: Span, chord: ChordHypothesis): boolean {
   return (
     chord.end !== undefined &&
     (tonic.start === chord.end || reachesTo(tonic, chord.end + 1))
   );
 }
 
-/** Whether the chord's span begins before the given event and reaches it, ending there or going on through it. */
-function reachesTo(chord: ChordHypothesis, eventIndex: number): boolean {
+/** Whether the span begins before the given event and reaches it, ending there or going on through it. */
+function reachesTo(chord: Span, eventIndex: number): boolean {
   return (
     chord.start < eventIndex &&
     (chord.end === undefined || chord.end >= eventIndex)

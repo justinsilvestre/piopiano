@@ -1,16 +1,12 @@
 /**
- * Ranking the bass, chord, and phrase hypotheses taking part in the analysis, and finding those that rivals account for so much better
- * that they become unlikely. The layers built on them, such as Roman numerals, cadences, and periods, are built only from likely hypotheses.
+ * Ranking the phrase hypotheses taking part in the analysis, and finding those that rivals account for so much better
+ * that they become unlikely, with what the joint ranking of chords and the bass shares with it (see `chordBassRanking.ts`). The layers built on them, such as Roman numerals, cadences, and periods, are built only from likely hypotheses.
  * An unlikely hypothesis is ranked again only once one of its conditions for reevaluation is met (see `reevaluation.ts`).
  * A hypothesis stays likely at the event it opens at, and while its span began less than a beat ago, so that its next notes have a say.
  * A phrase is the exception: it opens with its cadence already heard, and is found unlikely at once if it is.
  */
 
 import type { Ranking, Segment } from "#state/harmonicAnalysis/analysis.ts";
-import {
-  basslessCostAt,
-  bassStage,
-} from "#state/harmonicAnalysis/engine/bassCosts.ts";
 import { varianceCostsAmong } from "#state/harmonicAnalysis/engine/harmonicVariance.ts";
 import { isBeyondHindsight } from "#state/harmonicAnalysis/engine/hindsight.ts";
 import {
@@ -57,10 +53,10 @@ import {
 import { chordId } from "#state/harmonicAnalysis/patterns/chord.ts";
 
 /** How far behind the best path the best path through a hypothesis may fall before it becomes unlikely, in the units of `hypothesisCosts.ts`. */
-const MARGINS = { Bass: 2, Chord: 2, Phrase: 2 } as const;
+export const MARGINS = { Bass: 2, Chord: 2, Phrase: 2 } as const;
 
 /** A shortfall this little past the margin is at the margin, since sums of fractions may differ in their last digits. */
-const TOLERANCE = 1e-9;
+export const TOLERANCE = 1e-9;
 
 export const unlikelyConditions = {
   Bass: "Another note suits the bass better here: one on a stronger beat, one lower, or one still sounding.",
@@ -249,7 +245,7 @@ export function isRanked(hypothesis: Hypothesis, kind: RankedKind): boolean {
 }
 
 /** What the stages of a layer are worked out from besides the hypotheses of the layer themselves. */
-type StageContext = Readonly<{
+export type StageContext = Readonly<{
   decorations: (chord: ChordHypothesis) => ReadonlySet<number>;
   resolutionCostAfter: (
     chord: ChordHypothesis,
@@ -258,7 +254,7 @@ type StageContext = Readonly<{
   varianceCostAfter: (chord: ChordHypothesis) => (previousId: string) => number;
 }>;
 
-function stageOf(
+export function stageOf(
   heard: Heard,
   hypothesis: Hypothesis,
   { decorations, resolutionCostAfter, varianceCostAfter }: StageContext,
@@ -273,18 +269,16 @@ function stageOf(
         resolution(previousId) + variance(previousId),
     };
   }
-  if (hypothesis.kind === "Bass") return bassStage(heard, hypothesis);
   if (hypothesis.kind === "Phrase") return phraseStage(heard, hypothesis);
   throw new Error(`No ranking for ${hypothesis.kind}.`);
 }
 
 function gapCostAt(heard: Heard, event: number, kind: PathRankedKind): number {
-  if (kind === "Bass") return basslessCostAt(heard, event);
   if (kind === "Chord") return chordlessCostAt(heard, event);
   return phraselessCostAt();
 }
 
-function isYoung(heard: Heard, hypothesis: Hypothesis): boolean {
+export function isYoung(heard: Heard, hypothesis: Hypothesis): boolean {
   const start = heard.events[hypothesis.start];
   if (start === undefined) return true;
   return heard.time - start.onset < beatLengthOf(start.timeSignature);
@@ -295,7 +289,7 @@ function isYoung(heard: Heard, hypothesis: Hypothesis): boolean {
  * so the notes are those of every chord that begins where it does with the same chord. Some of them may have settled,
  * so they are found through the chords they rest on.
  */
-function decorationsFinder(
+export function decorationsFinder(
   hypotheses: ReadonlyMap<string, Hypothesis>,
 ): (chord: ChordHypothesis) => ReadonlySet<number> {
   const known = new Map<string, ReadonlySet<number>>();
@@ -322,33 +316,4 @@ function decorationsFinder(
 
 function familyKey(chord: ChordHypothesis): string {
   return `${chord.start}:${chordId(chord.chord)}`;
-}
-
-export const unlikelyBassCondition =
-  "The note it takes for its bass is unlikely to be heard as the bass where it begins.";
-
-/**
- * The live chords standing on readings of the bass that are all unlikely where the chord begins, made unlikely with them.
- * A bass reading may be likely at one event and not at a later one, as a bass heard on through a rest is, so each chord is weighed at its own start.
- */
-export function chordsOverUnlikelyBasses(
-  hypotheses: ReadonlyMap<string, Hypothesis>,
-  isBassLikelyAt: (id: string, event: number) => boolean,
-): readonly Hypothesis[] {
-  const reason: Reason = {
-    condition: unlikelyBassCondition,
-    isMet: false,
-    isFinding: true,
-    noteIds: [],
-  };
-  return ofKinds(hypotheses, ["Chord"]).flatMap((each) => {
-    if (each.kind !== "Chord" || !isLive(each)) return [];
-    const basses = each.restsOn.filter(
-      (id) => hypotheses.get(id)?.kind === "Bass",
-    );
-    return basses.length > 0 &&
-      !basses.some((id) => isBassLikelyAt(id, each.start))
-      ? [{ ...each, status: "Unlikely", reasons: [reason] }]
-      : [];
-  });
 }

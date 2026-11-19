@@ -62,8 +62,11 @@ export type ChordHypothesis = Base &
   Readonly<{
     kind: "Chord";
     chord: Chord;
-    /** Which member of the chord is lowest where the span begins, from 0 for the root. */
-    bassMember: number;
+    /**
+     * The bass under the chord as the likeliest path through it hears it, from where the chord begins and from each event where the bass changes.
+     * It is read off the joint path of chords and the bass, so it gives the chord's inversion at each place without being part of the chord.
+     */
+    basses: readonly BassUnder[];
     /** The members heard: the notes the chord was opened from and the notes in its span, by id. */
     memberIds: readonly number[];
     /** The notes outside the chord that wait for the next note in their line to show whether they decorate it. */
@@ -74,6 +77,14 @@ export type ChordHypothesis = Base &
      */
     doubts: readonly number[];
   }>;
+
+/** The bass under a chord from an event on: the note heard as the bass, if one is, and the member of the chord it gives the chord in the bass, from 0 for the root. */
+export type BassUnder = Readonly<{
+  from: number;
+  noteId: number | undefined;
+  /** A bass outside the chord, or none, leaves the member before it standing, and gives the root where the chord begins over it. */
+  member: number;
+}>;
 
 /**
  * One harmony held across a passage whose chords on the surface embellish it, offered beside those chords as the harmony beneath them.
@@ -96,6 +107,22 @@ export type EmbellishmentHypothesis = Base &
     beforeMidi: number;
   }>;
 
+/**
+ * A pedal point: one pitch class held or struck again in the bass from the chord on its root, on beneath other chords, which decorate it.
+ * Its span is the whole of the pedal, from the chord it begins in. The pedal stands for that chord's harmony beneath the chords above it.
+ */
+export type PedalHypothesis = Base &
+  Readonly<{
+    kind: "Pedal";
+    /** The chord the pedal begins in and embellishes, whose harmony it stands for. */
+    chord: Chord;
+    pitchClass: number;
+    /** The notes of the pedal, the first struck and each time it is struck again, by id. */
+    noteIds: readonly number[];
+    /** The key whose tonic or dominant the pedal is. */
+    key: Key;
+  }>;
+
 export type KeyHypothesis = Base &
   Readonly<{
     kind: "Key";
@@ -110,6 +137,8 @@ export type NumeralHypothesis = Base &
     numeral: Numeral;
     key: Key;
     chordId: string;
+    /** Which member of the chord is in the bass over the numeral's span, from 0 for the root: the numeral's inversion. */
+    bassMember: number;
     /** The chord's function in the key, where the catalog gives it one. */
     harmonicFunction: HarmonicFunction | undefined;
   }>;
@@ -194,15 +223,23 @@ export type Hypothesis =
   | ProgressionHypothesis
   | EmbellishingChordHypothesis
   | EmbellishmentHypothesis
+  | PedalHypothesis
   | KeyHypothesis
   | NumeralHypothesis
   | CadenceHypothesis;
 
-/** Whether the hypothesis names a chord sounding over its span: a chord on the surface, or a harmony held beneath such chords. */
+/**
+ * Whether the hypothesis names a chord sounding over its span: a chord on the surface, or a harmony held beneath such chords,
+ * by its chords or by a pedal point, which stands for the harmony it embellishes (Kostka, Payne & Almén, p. 210; Burstein & Straus, p. 286).
+ */
 export function isChordReading(
   hypothesis: Hypothesis,
-): hypothesis is ChordHypothesis | HeldChordHypothesis {
-  return hypothesis.kind === "Chord" || hypothesis.kind === "HeldChord";
+): hypothesis is ChordHypothesis | HeldChordHypothesis | PedalHypothesis {
+  return (
+    hypothesis.kind === "Chord" ||
+    hypothesis.kind === "HeldChord" ||
+    hypothesis.kind === "Pedal"
+  );
 }
 
 /** Whether the hypothesis takes part in the analysis now: neither closed nor unlikely. */

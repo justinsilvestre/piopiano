@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { keyForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
-import type { EmbellishmentHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import type { PedalHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { chord } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
 import { pedalPoint } from "#state/harmonicAnalysis/patterns/embellishment.ts";
 import { pedalFiguresOf } from "./pedal-figures";
 import { placeLabels } from "./place-labels";
@@ -18,14 +19,14 @@ const SCORE = {
   beatLengthAt: () => 0.25,
 };
 
-const tone: EmbellishmentHypothesis = {
+const tone: PedalHypothesis = {
   ...keyForTest("pedal", [4, 8]),
-  kind: "Embellishment",
+  kind: "Pedal",
   layer: "Melody",
   pattern: pedalPoint,
-  noteId: 1,
-  role: "Pedal",
-  beforeMidi: 43,
+  noteIds: [1],
+  chord: chord("G"),
+  pitchClass: 7,
 };
 
 /** The pedal tone is heard only once the third measure has begun. */
