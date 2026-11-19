@@ -14,7 +14,7 @@ A user,
   - [x] sees a header with the exercise's place in the set, the pattern it focuses on, its key, its time signature, and its tempo.
   - [x] sees a countdown of 30 seconds for looking the music over.
 - when the exercise introduces a pattern they have not met,
-  - [x] sees the pattern's card before the countdown starts.
+  - [x] sees the pattern's card before the countdown starts, and nothing of the music until they go on.
   - [x] sees the measures containing the pattern lightly highlighted while looking the music over.
 - when they open the first exercise of a set,
   - [x] sees an invitation to play any key on their keyboard to begin, and nothing of the music yet.
