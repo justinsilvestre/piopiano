@@ -1083,6 +1083,22 @@ score-sheet[single-line] .score-sheet-canvas {
   border-color: var(--color-primary);
 }
 
+/* The rest of a long list of related readings, behind a line that opens it. */
+.analysis-related-rest {
+  margin-top: 6px;
+}
+
+.analysis-related-rest summary {
+  width: max-content;
+  color: var(--color-primary);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.analysis-related-rest[open] summary {
+  margin-bottom: 6px;
+}
+
 .analysis-history-item {
   display: flex;
   flex-wrap: wrap;

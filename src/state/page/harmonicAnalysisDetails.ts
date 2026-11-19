@@ -22,6 +22,11 @@ import { spanLabel } from "#state/harmonicAnalysis/position.ts";
 import { droppedStretchesOf } from "#state/page/harmonicAnalysisDroppedKeys.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
 import { rankShownFinder } from "#state/page/harmonicAnalysisLanePlacement.ts";
+import {
+  lastHeardFirst,
+  lastRuledOutFirst,
+  nearestFirst,
+} from "#state/page/harmonicAnalysisRelated.ts";
 
 export type Details = Readonly<{
   hypothesis: Hypothesis;
@@ -38,11 +43,14 @@ export type Held = Readonly<{
   place: string;
   /** Its revisions so far, oldest first. */
   history: readonly Change[];
-  /** The hypotheses proposed so far that it takes for granted, that take it for granted, and that it competes with. */
+  /**
+   * The hypotheses proposed so far that it takes for granted, that take it for granted, those over the music heard last first,
+   * and that it competes with, each name once and the likeliest first.
+   */
   restsOn: readonly Belief[];
   carries: readonly Belief[];
   rivals: readonly Belief[];
-  /** The rivals the notes have ruled out. */
+  /** The rivals the notes have ruled out, each name once and those ruled out last first. */
   ruledOut: readonly Belief[];
 }>;
 
@@ -74,12 +82,20 @@ export function detailsOf(
       ),
       history: historyOf(analysis, hypothesis.id, eventIndex),
       restsOn: among(groundIdsAt(analysis, eventIndex, hypothesis.id)),
-      carries: among(dependentIdsAt(analysis, eventIndex, hypothesis.id)),
-      rivals: among(rivalIdsOf(analysis, hypothesis.id)).filter(
-        (each) => each.standing !== "RuledOut",
+      carries: lastHeardFirst(
+        among(dependentIdsAt(analysis, eventIndex, hypothesis.id)),
       ),
-      ruledOut: among(rivalIdsOf(analysis, hypothesis.id)).filter(
-        (each) => each.standing === "RuledOut",
+      rivals: nearestFirst(
+        among(rivalIdsOf(analysis, hypothesis.id)).filter(
+          (each) => each.standing !== "RuledOut",
+        ),
+      ),
+      ruledOut: lastRuledOutFirst(
+        analysis,
+        eventIndex,
+        among(rivalIdsOf(analysis, hypothesis.id)).filter(
+          (each) => each.standing === "RuledOut",
+        ),
       ),
     },
   };
