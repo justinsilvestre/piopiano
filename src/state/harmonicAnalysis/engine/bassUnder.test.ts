@@ -90,6 +90,93 @@ describe("bassesUnder", () => {
     ).toBe(0);
   });
 
+  describe("when the left hand breaks the chord into a figure", () => {
+    /** C3, then E3 on beat 2, then C3 on beat 3, then E2 on beat 4: notes 0–3. */
+    const figure = heardUpTo(
+      observe(
+        stepsOf([
+          { at: 0, notes: [left("C3", 0.25)] },
+          { at: 0.25, notes: [left("E3", 0.25)] },
+          { at: 0.5, notes: [left("C3", 0.25)] },
+          { at: 0.75, notes: [left("E2", 0.25)] },
+        ]),
+      ),
+      3,
+    );
+    const stretches = [0, 1, 2, 3].map((noteId) => ({ from: noteId, noteId }));
+
+    it("leaves the member standing under a member struck on a beat above the bass", () => {
+      expect(
+        bassesUnder(figure, chord("C"), stretches.slice(0, 2)).at(-1)?.member,
+      ).toBe(0);
+    });
+
+    it("gives a new member to a member struck on a beat below the bass", () => {
+      expect(bassesUnder(figure, chord("C"), stretches).at(-1)?.member).toBe(1);
+    });
+
+    it("gives a new member to a member above a bass held over from before the chord", () => {
+      const held = heardUpTo(
+        observe(
+          stepsOf([
+            { at: 0, notes: [left("E2", 0.5)] },
+            { at: 0.25, notes: [right("G4", 0.25)] },
+            { at: 0.5, notes: [left("C3", 0.25)] },
+          ]),
+        ),
+        2,
+      );
+      expect(
+        bassesUnder(held, chord("C"), [
+          { from: 1, noteId: 0 },
+          { from: 2, noteId: 2 },
+        ]).at(-1)?.member,
+      ).toBe(0);
+    });
+
+    describe("across a bar line", () => {
+      /** E3 on beat 2, G3 on the next downbeat, then E3 on the downbeat after: notes 0–2. */
+      const bars = heardUpTo(
+        observe(
+          stepsOf([
+            { at: 0.25, notes: [left("E3", 0.25)] },
+            { at: 1, notes: [left("G3", 0.25)] },
+            { at: 2, notes: [left("C4", 0.25)] },
+          ]),
+        ),
+        2,
+      );
+
+      it("gives a new member to a member above the bass struck on a downbeat, where the bass was struck off one", () => {
+        expect(
+          bassesUnder(bars, chord("C"), [
+            { from: 0, noteId: 0 },
+            { from: 1, noteId: 1 },
+          ]).at(-1)?.member,
+        ).toBe(2);
+      });
+
+      it("leaves the member standing under a member above the bass struck on a downbeat, where the bass was struck on one", () => {
+        expect(
+          bassesUnder(bars, chord("C"), [
+            { from: 0, noteId: 0 },
+            { from: 1, noteId: 1 },
+            { from: 2, noteId: 2 },
+          ]).at(-1)?.member,
+        ).toBe(2);
+      });
+    });
+
+    it("gives a new member where the bass moves down to the root", () => {
+      expect(
+        bassesUnder(figure, chord("C"), [
+          { from: 0, noteId: 1 },
+          { from: 2, noteId: 2 },
+        ]).at(-1)?.member,
+      ).toBe(0);
+    });
+  });
+
   it("gives the root under a bass outside the chord where it begins", () => {
     expect(
       bassesUnder(heard, chord("C"), [{ from: 0, noteId: F2 }])[0]?.member,
