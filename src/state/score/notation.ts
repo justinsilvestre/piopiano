@@ -18,7 +18,15 @@ export type NoteValue =
 
 export type Articulation = "Staccato" | "Tenuto" | "Accent" | "Fermata";
 
-/** An ornament on a note. `GraceNotes` marks a note that is preceded by grace notes. */
-export type Ornament = "Trill" | "Mordent" | "Turn" | "GraceNotes";
+/**
+ * An ornament on a note. A lower mordent dips to the note below and back; an upper mordent rises to the note above and back.
+ * `GraceNotes` marks a note that is preceded by grace notes.
+ */
+export type Ornament =
+  | "Trill"
+  | "LowerMordent"
+  | "UpperMordent"
+  | "Turn"
+  | "GraceNotes";
 
 export type Clef = "Treble" | "Bass" | "OtherClef";
