@@ -2,8 +2,13 @@
 import type { Hand } from "#state/score/hand.ts";
 import type { Note, Step } from "#state/score/step.ts";
 
-/** A note as "C5", "F#4", or "Bb3", lasting `length` whole notes, in the right hand unless given. */
-export type TestNote = Readonly<{ name: string; length: number; hand?: Hand }>;
+/** A note as "C5", "F#4", or "Bb3", lasting `length` whole notes, in the right hand unless given, in the hand's first notated voice unless given. */
+export type TestNote = Readonly<{
+  name: string;
+  length: number;
+  hand?: Hand;
+  voice?: number;
+}>;
 
 /** A moment of the passage: its time in whole notes from the start, and the notes that begin there. */
 export type TestEvent = Readonly<{ at: number; notes: readonly TestNote[] }>;
@@ -45,7 +50,7 @@ const LETTER_SEMITONES: Readonly<Record<string, number>> = {
   B: 11,
 };
 
-function noteOf({ name, length, hand }: TestNote): Note {
+function noteOf({ name, length, hand, voice }: TestNote): Note {
   const [, letter = "C", accidental = "", octave = "4"] =
     /^([A-G])(#|b)?(-?\d)$/.exec(name) ?? [];
   const alter = accidental === "#" ? 1 : accidental === "b" ? -1 : 0;
@@ -55,7 +60,7 @@ function noteOf({ name, length, hand }: TestNote): Note {
     durationWholeNotes: length,
     tiedFromPrevious: false,
     spelling: { letter, alter },
-    voice: hand === "LeftHand" ? 5 : 1,
+    voice: voice ?? (hand === "LeftHand" ? 5 : 1),
     value: "Quarter",
     dots: 0,
     tuplet: undefined,

@@ -154,6 +154,52 @@ describe("bass hypotheses heard by the engine", () => {
     );
     expect(g2?.end).toBe(1);
   });
+
+  describe("when the bass has stopped and its hand strikes a chord on a weaker beat", () => {
+    /**
+     * As at Mozart K. 283/1 m. 37: a G under IV⁶ on the downbeat, then the left hand's D chord over A on beat 2,
+     * with the A in the notated voice of the chord before and the D and F♯ in another.
+     */
+    const blockChord: readonly TestEvent[] = [
+      {
+        at: 0,
+        notes: [
+          { ...left("G3", 0.25), voice: 6 },
+          { ...left("B3", 0.25), voice: 6 },
+          { ...left("E4", 0.25), voice: 6 },
+        ],
+      },
+      {
+        at: 0.25,
+        notes: [
+          { ...left("A3", 0.5), voice: 6 },
+          left("D4", 0.25),
+          left("F#4", 0.25),
+        ],
+      },
+    ];
+
+    it("opens the chord over the lowest of its notes as it is struck", () => {
+      const snapshot = snapshotsOf(blockChord).at(-1) as Snapshot;
+      expect(snapshot.hypotheses.get("chord:1:D/A")).toMatchObject({
+        bassMember: 2,
+      });
+    });
+
+    it("keeps the bass heard through its rest as a rival", () => {
+      const snapshot = snapshotsOf(blockChord).at(-1) as Snapshot;
+      expect(bassLabels(snapshot)).toEqual(["G3", "A3"]);
+    });
+
+    it("opens no bass from a note struck alone, as in an Alberti figure", () => {
+      const events: readonly TestEvent[] = [
+        blockChord[0] as TestEvent,
+        { at: 0.25, notes: [left("F#4", 0.25)] },
+      ];
+      const snapshot = snapshotsOf(events).at(-1) as Snapshot;
+      expect(bassLabels(snapshot)).toEqual(["G3"]);
+    });
+  });
 });
 
 describe("bassNoteOf", () => {
