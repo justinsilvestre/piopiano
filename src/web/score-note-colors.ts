@@ -24,7 +24,7 @@ const LETTERS: readonly Letter[] = ["C", "D", "E", "F", "G", "A", "B"];
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 /**
  * How wide the outlines drawn inside note heads are, in the units of VexFlow's drawing, which has ten to a staff space.
- * The plain outline is thinner than the colored one, which marks a note the key signature alters.
+ * The plain outline is thinner than the colored one, which marks a raised or lowered note.
  */
 const PLAIN_OUTLINE_WIDTH = 0.8;
 const COLORED_OUTLINE_WIDTH = 1.25;

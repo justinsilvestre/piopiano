@@ -484,19 +484,4 @@ describe("Piece.update", () => {
       ).toEqual([true]);
     });
   });
-
-  describe("when a palette is chosen from the More menu", () => {
-    it("saves the settings with that palette chosen", () => {
-      expect(
-        requestsAfter(
-          [actions.pieceNotePaletteChosen("bright")],
-          loaded(Piece.init),
-        ).map((request) =>
-          request.kind === "SaveSettings"
-            ? request.settings.noteColors.paletteId
-            : undefined,
-        ),
-      ).toEqual(["bright"]);
-    });
-  });
 });

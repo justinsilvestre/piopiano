@@ -24,24 +24,18 @@ function moreMenuOf(
   return container;
 }
 
-/** The names of the palettes the More menu offers. */
-const palettesOffered = (noteColors: NoteColors.NoteColors) =>
-  [
-    ...moreMenuOf(Piece.init(piece("Waltz")), noteColors).querySelectorAll(
-      ".menu-palette .menu-row-label",
-    ),
-  ].map((label) => label.textContent);
+/** The name of the palette the More menu shows the colors of. */
+const paletteShown = (noteColors: NoteColors.NoteColors) =>
+  moreMenuOf(Piece.init(piece("Waltz")), noteColors)
+    .querySelector('[role="switch"] .palette-swatches')
+    ?.getAttribute("aria-label");
 
 describe("Page.PieceDock", () => {
   describe("with the More menu open", () => {
-    it("offers no palettes while note colors are off", () => {
-      expect(palettesOffered(NoteColors.default_)).toEqual([]);
-    });
-
-    it("offers every palette while note colors are on", () => {
+    it("shows the colors of the chosen palette", () => {
       expect(
-        palettesOffered({ ...NoteColors.default_, enabled: true }),
-      ).toEqual(["Spectrum", "Tonic triad", "Bright"]);
+        paletteShown({ ...NoteColors.default_, paletteId: "bright" }),
+      ).toBe("Bright palette");
     });
   });
 });

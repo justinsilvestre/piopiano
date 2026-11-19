@@ -67,9 +67,9 @@ describe("NoteColors", () => {
       );
     });
 
-    it("copies the basis of the given palette", () => {
+    it("counts the new palette with fixed do", () => {
       expect(
-        NoteColors.addCustomPalette(NoteColors.default_, NoteColors.bright)
+        NoteColors.addCustomPalette(NoteColors.default_, NoteColors.spectrum)
           .customPalettes[0]?.basis,
       ).toEqual("FixedDo");
     });
@@ -145,6 +145,30 @@ describe("NoteColors", () => {
   });
 
   describe("setPaletteBasis", () => {
+    it("switches a built-in palette to fixed do", () => {
+      const switched = NoteColors.setPaletteBasis(
+        NoteColors.default_,
+        NoteColors.spectrum.id,
+        "FixedDo",
+      );
+      expect(NoteColors.chosenPalette(switched).basis).toEqual("FixedDo");
+    });
+
+    it("forgets the choice when a built-in palette is switched back", () => {
+      const switched = NoteColors.setPaletteBasis(
+        NoteColors.default_,
+        NoteColors.spectrum.id,
+        "FixedDo",
+      );
+      expect(
+        NoteColors.setPaletteBasis(
+          switched,
+          NoteColors.spectrum.id,
+          "ScaleDegree",
+        ).builtInBases,
+      ).toEqual({});
+    });
+
     it("changes what a custom palette's colors stand for", () => {
       expect(
         NoteColors.setPaletteBasis(withCustom, customId, "FixedDo")
@@ -158,6 +182,15 @@ describe("NoteColors", () => {
       const noteColors = NoteColors.setPaletteBasis(
         { ...withCustom, enabled: true },
         customId,
+        "FixedDo",
+      );
+      expect(read(NoteColors.encode(noteColors))).toEqual(ok(noteColors));
+    });
+
+    it("reads back the basis chosen for a built-in palette", () => {
+      const noteColors = NoteColors.setPaletteBasis(
+        NoteColors.default_,
+        NoteColors.tonicTriad.id,
         "FixedDo",
       );
       expect(read(NoteColors.encode(noteColors))).toEqual(ok(noteColors));
