@@ -99,7 +99,44 @@ function numeralsTakenAt(
   );
 }
 
+/** An eighth note in the left hand, or a sixteenth in the right. */
+const eighth = (name: string): TestNote => ({
+  name,
+  length: 1 / 8,
+  hand: "LeftHand",
+});
+const sixteenth = (name: string): TestNote => ({ name, length: 1 / 16 });
+
+/**
+ * I, then IV, ii and V in C major over a bass of eighths, F on the off-beat, D on beat 2 and G on the off-beat after it, then I:
+ * the D may be heard on under the G, which falls between beats, as at Mozart K. 282/3 m. 100.
+ */
+const bassOfEighths: readonly TestEvent[] = [
+  { at: 0, notes: [eighth("C3"), right("E4", 1 / 8), right("G4", 1 / 8)] },
+  { at: 0.125, notes: [eighth("F3"), sixteenth("F4")] },
+  { at: 0.1875, notes: [sixteenth("D4")] },
+  { at: 0.25, notes: [eighth("D3"), sixteenth("E4")] },
+  { at: 0.3125, notes: [sixteenth("F4")] },
+  { at: 0.375, notes: [eighth("G3"), sixteenth("D4")] },
+  { at: 0.4375, notes: [sixteenth("B3")] },
+  { at: 0.5, notes: [low("C3"), right("C4", 0.25)] },
+  { at: 0.75, notes: [low("C3"), right("E4", 0.25)] },
+];
+
+const statusOf = (events: readonly TestEvent[], id: string) =>
+  (snapshotsOf(events).at(-1) as Snapshot).hypotheses.get(id)?.status;
+
 describe("rankChordsAndBasses", () => {
+  describe("when a rival reading of the bass takes chords of its own", () => {
+    it("keeps the chord heard over the bass struck on the beat", () => {
+      expect(statusOf(bassOfEighths, "chord:2:Dm")).toBe("Ended");
+    });
+
+    it("keeps the root-position chord over the bass struck between beats", () => {
+      expect(statusOf(bassOfEighths, "chord:5:G")).toBe("Ended");
+    });
+  });
+
   it("hears each chord on the best path over the bass it names", () => {
     expect(contradictionsOf(sixFourOverStoppedBass)).toEqual([]);
   });

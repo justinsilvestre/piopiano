@@ -2,8 +2,11 @@
  * Ranking chords and the bass together, as one path whose every step pairs a chord with a reading of the bass under it (see `chordBassStages.ts`).
  * The chord ranking and the bass ranking the rest of the engine reads are this one path seen from each side: the chords it takes and the basses it takes,
  * so that the bass heard and the chord's inversion come from the same reading of the music.
- * A chord or a bass is measured by the best joint path that takes it in, against the best joint path of all, and becomes unlikely by the layer's margin,
+ * A bass is measured by the best joint path that takes it in, against the best joint path of all, and becomes unlikely by the layer's margin,
  * which prunes the joint search as Temperley prunes his joint search of pitch spelling and roots (2001, p. 158).
+ * A chord is measured the same way, less what the bass its path takes falls behind, up to the bass's own margin:
+ * each system keeps its own rules in Temperley's joint ranking (pp. 157–158), so a rival reading of the bass brings its own chords,
+ * which are as likely as they are over that bass, while the bass row says how likely the bass is.
  * The bass that the best joint path through a chord holds under it is the chord's bass, which gives its inversion at each place.
  */
 import type { Ranking, Segment } from "#state/harmonicAnalysis/analysis.ts";
@@ -134,6 +137,21 @@ export function rankChordsAndBasses(
   const sides = { Chord: chords, Bass: basses } as const;
   const unlikely: Hypothesis[] = [];
   const throughChords = new Map<string, readonly Segment[]>();
+  const bassSideOf = sideFinder(pairs, "Bass", hypotheses);
+  const bassShortfallOf = ownShortfallFinder(
+    pairs,
+    pairShortfalls,
+    bassSideOf(bestPairs),
+  );
+  // How far the bass a path takes falls behind: that of its least likely reading of the bass, up to the margin beyond which that bass is set aside.
+  const bassLineShortfallOf = (through: readonly Segment[]) =>
+    Math.min(
+      MARGINS.Bass,
+      Math.max(
+        0,
+        ...bassSideOf(through).map((step) => bassShortfallOf(step.id)),
+      ),
+    );
   const rankings = Object.fromEntries(
     SIDES.map((side) => {
       const sideOf = sideFinder(pairs, side, hypotheses);
@@ -142,8 +160,22 @@ export function rankChordsAndBasses(
       const windowSide = sideOf(windowPairs);
       const onBest = new Set(best.map((step) => step.id));
       const leastPairs = leastPairsOf(pairs, pairShortfalls, side);
-      const shortfallOf = (id: string) =>
+      const ownShortfallOf = (id: string) =>
         onBest.has(id) ? 0 : (leastPairs.get(id)?.shortfall ?? Infinity);
+      const knownShortfalls = new Map<string, number>();
+      const shortfallOf = (id: string) => {
+        const joint = ownShortfallOf(id);
+        if (side === "Bass" || joint === 0 || joint === Infinity) return joint;
+        const known = knownShortfalls.get(id);
+        if (known !== undefined) return known;
+        const through =
+          throughChords.get(id) ??
+          throughPair(tables, leastPairs.get(id)?.pairId);
+        throughChords.set(id, through);
+        const found = Math.max(0, joint - bassLineShortfallOf(through));
+        knownShortfalls.set(id, found);
+        return found;
+      };
       const isUnlikely = (each: Hypothesis) =>
         isWithin(each) &&
         shortfallOf(each.id) > MARGINS[side] + TOLERANCE &&
@@ -162,7 +194,9 @@ export function rankChordsAndBasses(
           (each) => isWithin(each) && !isUnlikely(each) && !onBest.has(each.id),
         )
         .map((each) => {
-          const through = throughPair(tables, leastPairs.get(each.id)?.pairId);
+          const through =
+            throughChords.get(each.id) ??
+            throughPair(tables, leastPairs.get(each.id)?.pairId);
           if (side === "Chord") throughChords.set(each.id, through);
           return {
             id: each.id,
@@ -230,6 +264,17 @@ function bassesUnderFinder(
     }
     return found;
   };
+}
+
+/** Finds each bass's own shortfall: none on the best path, and otherwise that of the pair that takes it in with the least. */
+function ownShortfallFinder(
+  pairs: ReadonlyMap<string, ChordBassPair>,
+  shortfalls: ReadonlyMap<string, number>,
+  best: readonly Segment[],
+): (id: string) => number {
+  const onBest = new Set(best.map((step) => step.id));
+  const least = leastPairsOf(pairs, shortfalls, "Bass");
+  return (id) => (onBest.has(id) ? 0 : (least.get(id)?.shortfall ?? 0));
 }
 
 /** For each chord or bass, the pair that takes it in with the least shortfall, and that shortfall. */
