@@ -31,6 +31,7 @@ import * as NoteColoring from "#state/score/noteColoring.ts";
 import * as Schedule from "#state/score/schedule.ts";
 import * as Step from "#state/score/step.ts";
 import * as Session from "#state/session.ts";
+import type { Settings } from "#state/settings.ts";
 
 /** How long, in milliseconds, without any key pressed before practice hints are put away. */
 const hintIdleMillis = 5000;
@@ -215,7 +216,7 @@ type AttemptBuilder = (sectionId: string) => WithoutId<Attempt.Attempt>;
 
 /**
  * What the piece page asks of the app: to store attempts, sections, and the piece, to sound the on-screen keys,
- * to remember the mode, and to report a run through the whole piece.
+ * to remember the mode, to save the note color settings, and to report a run through the whole piece.
  * The app gives the attempts and new sections their ids.
  */
 export type AppRequest =
@@ -237,6 +238,7 @@ export type AppRequest =
   | { readonly kind: "KeyPressed"; readonly midi: number }
   | { readonly kind: "KeyReleased"; readonly midi: number }
   | { readonly kind: "ModeRemembered"; readonly mode: Mode }
+  | { readonly kind: "SaveSettings"; readonly settings: Settings }
   | {
       readonly kind: "WholeRunFinished";
       readonly attempt: WithoutId<Attempt.Attempt>;
@@ -389,6 +391,25 @@ function firstStepOfMeasure(
 /** The key shown for the piece: the user's choice, if any, or else the key the app worked out. */
 export function pieceKey(model: Model): Key.Key | undefined {
   return Key.shown(model.piece.chosenKey, PieceKeys.ofPiece(model.keys));
+}
+
+/** Saves a change to the note color settings made from the More menu. */
+function noteColorsChanged(
+  session: Session.Session,
+  model: Model,
+  change: (noteColors: NoteColors.NoteColors) => NoteColors.NoteColors,
+): Next {
+  const { settings } = session.data;
+  return pageUpdated(
+    model,
+    [],
+    [
+      {
+        kind: "SaveSettings",
+        settings: { ...settings, noteColors: change(settings.noteColors) },
+      },
+    ],
+  );
 }
 
 /** The colors the piece's notes are drawn in, counted from the piece's key, or undefined when note colors are off. */
@@ -810,6 +831,16 @@ function respond(
         : pageUpdated(model);
     case ActionType.PIECE_KEYBOARD_TOGGLED:
       return pageUpdated({ ...model, keyboardShown: !model.keyboardShown });
+    case ActionType.PIECE_NOTE_COLORS_TOGGLED:
+      return noteColorsChanged(session, model, (noteColors) => ({
+        ...noteColors,
+        enabled: !noteColors.enabled,
+      }));
+    case ActionType.PIECE_NOTE_PALETTE_CHOSEN:
+      return noteColorsChanged(session, model, (noteColors) => ({
+        ...noteColors,
+        paletteId: action.paletteId,
+      }));
     case ActionType.PIECE_SCREEN_KEY_PRESSED:
       return pageUpdated(
         model,

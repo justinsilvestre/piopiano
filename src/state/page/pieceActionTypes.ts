@@ -47,6 +47,8 @@ export const pieceActionTypes = {
   PIECE_SUMMARY_DISMISSED: "piece/summaryDismissed",
   PIECE_SHORTCUT_PRESSED: "piece/shortcutPressed",
   PIECE_KEYBOARD_TOGGLED: "piece/keyboardToggled",
+  PIECE_NOTE_COLORS_TOGGLED: "piece/noteColorsToggled",
+  PIECE_NOTE_PALETTE_CHOSEN: "piece/notePaletteChosen",
   PIECE_SCREEN_KEY_PRESSED: "piece/screenKeyPressed",
   PIECE_SCREEN_KEY_RELEASED: "piece/screenKeyReleased",
   PIECE_CURSOR_PLACED: "piece/cursorPlaced",

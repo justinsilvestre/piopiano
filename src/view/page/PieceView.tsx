@@ -54,7 +54,10 @@ export function PieceView({
       </div>
       <div className="piece-dock-area" data-sticky-footer="">
         <KeyboardPanel session={session} model={model} />
-        <PieceDock model={model} />
+        <PieceDock
+          model={model}
+          noteColors={session.data.settings.noteColors}
+        />
       </div>
     </main>
   );

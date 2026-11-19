@@ -16,7 +16,13 @@ import {
   type Notice,
   queryOf,
 } from "#state/app/appState.ts";
-import { delay, type Effect, pushUrl, replaceUrl } from "#state/app/effect.ts";
+import {
+  delay,
+  type Effect,
+  focus,
+  pushUrl,
+  replaceUrl,
+} from "#state/app/effect.ts";
 import type { PageUpdate } from "#state/app/pageUpdate.ts";
 import { type Update, updated } from "#state/app/updated.ts";
 import * as Fill from "#state/assistant/fill.ts";
@@ -114,14 +120,16 @@ function updateWithoutExpiry(action: AppAction, model: AppState): Next {
       return updated(model, pushUrl(action.url));
 
     case ActionType.APP_URL_CHANGED: {
-      const route = Route.fromUrl(new URL(action.url));
-      return enterRoute(route, {
+      const url = new URL(action.url);
+      const route = Route.fromUrl(url);
+      const [entered, effects] = enterRoute(route, {
         ...model,
         piece: undefined,
         exercise: undefined,
         scalesExercise: undefined,
         notice: noticeAfterRouteChange(model.route, route, model.notice),
       });
+      return updated(entered, ...effects, ...sectionFocus(url.hash));
     }
 
     case ActionType.APP_OUTSIDE_DATA_UNDECODABLE:
@@ -512,6 +520,9 @@ function applyPieceRequest(
   model: AppState,
 ): Next {
   switch (request.kind) {
+    case "SaveSettings":
+      return saveSettings(request.settings, model);
+
     case "RecordAttempt": {
       const [id, seeded] = freshId(model);
       const attempt = { id, ...request.attempt };
@@ -1876,4 +1887,10 @@ function isSameNotice(before: Notice | undefined, after: Notice): boolean {
     before.text === after.text &&
     before.isProblem === after.isProblem
   );
+}
+
+/** For an address that names a part of its page, such as `/settings#note-colors`, focuses that part, which brings it into view. */
+function sectionFocus(hash: string): Effect[] {
+  const elementId = hash.slice(1);
+  return elementId === "" ? [] : [focus(elementId)];
 }

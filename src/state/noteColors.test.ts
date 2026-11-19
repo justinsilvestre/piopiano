@@ -15,10 +15,6 @@ describe("NoteColors", () => {
       expect(NoteColors.default_.enabled).toEqual(false);
     });
 
-    it("chooses scale degrees", () => {
-      expect(NoteColors.default_.basis).toEqual("ScaleDegree");
-    });
-
     it("chooses Spectrum", () => {
       expect(NoteColors.chosenPalette(NoteColors.default_)).toEqual(
         NoteColors.spectrum,
@@ -30,7 +26,7 @@ describe("NoteColors", () => {
     it("each have seven colors", () => {
       expect(
         NoteColors.builtInPalettes.map(({ colors }) => colors.length),
-      ).toEqual([7, 7]);
+      ).toEqual([7, 7, 7]);
     });
   });
 
@@ -39,14 +35,18 @@ describe("NoteColors", () => {
       expect(NoteColors.coloringToDraw(NoteColors.default_)).toEqual(undefined);
     });
 
-    it("gives the chosen palette's colors and the basis when on", () => {
+    it("gives the chosen palette's colors and basis when on", () => {
       expect(
         NoteColors.coloringToDraw({
-          ...withCustom,
+          ...NoteColors.default_,
           enabled: true,
-          basis: "FixedDo",
+          paletteId: NoteColors.bright.id,
         }),
-      ).toEqual({ colors: NoteColors.tonicTriad.colors, basis: "FixedDo" });
+      ).toEqual({
+        colors: NoteColors.bright.colors,
+        basis: "FixedDo",
+        staves: "BothStaves",
+      });
     });
 
     it("falls back to Spectrum when the chosen palette no longer exists", () => {
@@ -65,6 +65,13 @@ describe("NoteColors", () => {
       expect(withCustom.customPalettes[0]?.colors).toEqual(
         NoteColors.tonicTriad.colors,
       );
+    });
+
+    it("copies the basis of the given palette", () => {
+      expect(
+        NoteColors.addCustomPalette(NoteColors.default_, NoteColors.bright)
+          .customPalettes[0]?.basis,
+      ).toEqual("FixedDo");
     });
 
     it("names the first one Custom", () => {
@@ -86,7 +93,7 @@ describe("NoteColors", () => {
       );
       expect(
         new Set(NoteColors.allPalettes(twice).map(({ id }) => id)).size,
-      ).toEqual(4);
+      ).toEqual(NoteColors.builtInPalettes.length + 2);
     });
 
     it("chooses the new palette", () => {
@@ -137,12 +144,29 @@ describe("NoteColors", () => {
     });
   });
 
+  describe("setPaletteBasis", () => {
+    it("changes what a custom palette's colors stand for", () => {
+      expect(
+        NoteColors.setPaletteBasis(withCustom, customId, "FixedDo")
+          .customPalettes[0]?.basis,
+      ).toEqual("FixedDo");
+    });
+  });
+
   describe("schema", () => {
     it("reads back what encode wrote", () => {
+      const noteColors = NoteColors.setPaletteBasis(
+        { ...withCustom, enabled: true },
+        customId,
+        "FixedDo",
+      );
+      expect(read(NoteColors.encode(noteColors))).toEqual(ok(noteColors));
+    });
+
+    it("reads back a choice of the lower staff only", () => {
       const noteColors = {
-        ...withCustom,
-        enabled: true,
-        basis: "FixedDo",
+        ...NoteColors.default_,
+        staves: "LowerStaff",
       } as const;
       expect(read(NoteColors.encode(noteColors))).toEqual(ok(noteColors));
     });
@@ -163,8 +187,26 @@ describe("NoteColors", () => {
       expect(read(stored)).toEqual(ok({ ...withCustom, customPalettes: [] }));
     });
 
-    it("reads an unknown basis as scale degree", () => {
-      expect(read({ basis: "solfège" })).toEqual(ok(NoteColors.default_));
+    it("gives a palette stored without a basis the one stored for all palettes", () => {
+      const stored = {
+        basis: "fixed do",
+        customPalettes: [
+          { id: "custom-1", name: "Mine", colors: NoteColors.spectrum.colors },
+        ],
+      };
+      expect(read(stored)).toEqual(
+        ok({
+          ...NoteColors.default_,
+          customPalettes: [
+            {
+              id: "custom-1",
+              name: "Mine",
+              basis: "FixedDo",
+              colors: NoteColors.spectrum.colors,
+            },
+          ],
+        }),
+      );
     });
   });
 });

@@ -3,7 +3,9 @@ import type {
   MusicSheet,
   OpenSheetMusicDisplay,
   SourceMeasure,
+  Staff,
 } from "opensheetmusicdisplay";
+import type { Staves } from "#state/noteColors.ts";
 import type { Letter } from "#state/score/key.ts";
 import type { KeySignature } from "#state/score/keySignature.ts";
 import * as KeySignatureModule from "#state/score/keySignature.ts";
@@ -68,7 +70,8 @@ export function colorNotes(
   const signatures = signaturesOf(osmd.Sheet);
   for (const row of osmd.GraphicSheet.MeasureList)
     for (const measure of row) {
-      if (!measure) continue;
+      if (!measure || !isColoredStaff(measure.ParentStaff, coloring.staves))
+        continue;
       const here =
         signatures.get(measure.parentSourceMeasure)?.[
           osmd.Sheet.Staves.indexOf(measure.ParentStaff)
@@ -77,6 +80,19 @@ export function colorNotes(
         colorChord(chord, coloring, here);
       colorSignature(measure as { stave?: unknown }, coloring, here);
     }
+}
+
+/** Whether a staff is colored: in a part of several staves, the upper staff is its first and the lower its last. */
+function isColoredStaff(staff: Staff, staves: Staves): boolean {
+  const own = staff.ParentInstrument.Staves;
+  switch (staves) {
+    case "BothStaves":
+      return true;
+    case "UpperStaff":
+      return own[0] === staff;
+    case "LowerStaff":
+      return own.length > 1 && own[own.length - 1] === staff;
+  }
 }
 
 /** The key signature in effect in each measure, by staff. */

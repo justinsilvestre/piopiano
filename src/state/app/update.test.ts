@@ -110,6 +110,19 @@ describe("update", () => {
         ).route,
       ).toEqual({ kind: "SettingsRoute" });
     });
+
+    it("focuses the part of the page the address names", () => {
+      expect(
+        apply(
+          readyAt("/"),
+          actions.appUrlChanged("https://piopiano.test/settings#note-colors"),
+        )[1],
+      ).toContainEqual({
+        type: "focus",
+        elementId: "note-colors",
+        action: undefined,
+      });
+    });
   });
 
   describe("when data read from outside the app cannot be read", () => {

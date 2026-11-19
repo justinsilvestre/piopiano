@@ -1,4 +1,4 @@
-/** Color-coding of the notes in the score: a palette of seven colors, and what the colors stand for. */
+/** Color-coding of the notes in the score: palettes of seven colors, each saying what its colors stand for. */
 import { z } from "zod";
 import type { Json } from "#core/json.ts";
 
@@ -6,28 +6,37 @@ import type { Json } from "#core/json.ts";
 export type Basis = "ScaleDegree" | "FixedDo";
 
 /**
- * Seven `#rrggbb` colors. In scale-degree mode they are degrees 1 to 7;
- * in fixed do they are C, D, E, F, G, A, B.
+ * Seven `#rrggbb` colors. By scale degree they are degrees 1 to 7;
+ * with fixed do they are C, D, E, F, G, A, B.
  */
 export type Palette = Readonly<{
   id: string;
   name: string;
+  basis: Basis;
   colors: readonly string[];
 }>;
 
+/** Which staves of a piano score are colored. */
+export type Staves = "BothStaves" | "UpperStaff" | "LowerStaff";
+
 export type NoteColors = Readonly<{
   enabled: boolean;
-  basis: Basis;
+  staves: Staves;
   paletteId: string;
   customPalettes: readonly Palette[];
 }>;
 
 /** What the score is drawn with. */
-export type Coloring = Readonly<{ colors: readonly string[]; basis: Basis }>;
+export type Coloring = Readonly<{
+  colors: readonly string[];
+  basis: Basis;
+  staves: Staves;
+}>;
 
 export const spectrum = {
   id: "spectrum",
   name: "Spectrum",
+  basis: "ScaleDegree",
   colors: [
     "#d62828",
     "#f07f00",
@@ -42,6 +51,7 @@ export const spectrum = {
 export const tonicTriad = {
   id: "tonic-triad",
   name: "Tonic triad",
+  basis: "ScaleDegree",
   colors: [
     "#c0392b",
     "#9aa3b5",
@@ -53,11 +63,26 @@ export const tonicTriad = {
   ],
 } as const satisfies Palette;
 
-export const builtInPalettes = [spectrum, tonicTriad] as const;
+export const bright = {
+  id: "bright",
+  name: "Bright",
+  basis: "FixedDo",
+  colors: [
+    "#006bbd",
+    "#ffdd00",
+    "#1ba300",
+    "#34eabc",
+    "#a37fe6",
+    "#f40101",
+    "#bd7800",
+  ],
+} as const satisfies Palette;
+
+export const builtInPalettes = [spectrum, tonicTriad, bright] as const;
 
 export const default_: NoteColors = {
   enabled: false,
-  basis: "ScaleDegree",
+  staves: "BothStaves",
   paletteId: spectrum.id,
   customPalettes: [],
 };
@@ -82,7 +107,11 @@ export function isBuiltIn(palette: Palette): boolean {
 /** The colors and basis to draw with, or `undefined` when note colors are off. */
 export function coloringToDraw(noteColors: NoteColors): Coloring | undefined {
   return noteColors.enabled
-    ? { colors: chosenPalette(noteColors).colors, basis: noteColors.basis }
+    ? {
+        colors: chosenPalette(noteColors).colors,
+        basis: chosenPalette(noteColors).basis,
+        staves: noteColors.staves,
+      }
     : undefined;
 }
 
@@ -101,6 +130,7 @@ export function addCustomPalette(
       (n) => (n === 1 ? "Custom" : `Custom ${n}`),
       existing.map(({ name }) => name),
     ),
+    basis: source.basis,
     colors: source.colors,
   } satisfies Palette;
   return {
@@ -118,6 +148,18 @@ export function renamePalette(
   return changeCustomPalette(noteColors, id, (palette) => ({
     ...palette,
     name,
+  }));
+}
+
+/** Sets whether a custom palette's colors stand for scale degrees or letter names. */
+export function setPaletteBasis(
+  noteColors: NoteColors,
+  id: string,
+  basis: Basis,
+): NoteColors {
+  return changeCustomPalette(noteColors, id, (palette) => ({
+    ...palette,
+    basis,
   }));
 }
 
@@ -171,46 +213,80 @@ function firstUnused(
 export function encode(noteColors: NoteColors): Json {
   return {
     enabled: noteColors.enabled,
-    basis: noteColors.basis === "FixedDo" ? "fixed do" : "scale degree",
+    staves: encodeStaves(noteColors.staves),
     paletteId: noteColors.paletteId,
     customPalettes: noteColors.customPalettes.map((palette) => ({
       id: palette.id,
       name: palette.name,
+      basis: encodeBasis(palette.basis),
       colors: [...palette.colors],
     })),
   };
 }
+
+function encodeStaves(staves: Staves): string {
+  switch (staves) {
+    case "BothStaves":
+      return "both";
+    case "UpperStaff":
+      return "upper";
+    case "LowerStaff":
+      return "lower";
+  }
+}
+
+const stavesSchema = z.string().transform((value): Staves => {
+  if (value === "upper") return "UpperStaff";
+  if (value === "lower") return "LowerStaff";
+  return "BothStaves";
+});
+
+function encodeBasis(basis: Basis): string {
+  return basis === "FixedDo" ? "fixed do" : "scale degree";
+}
+
+const basisSchema = z
+  .string()
+  .transform(
+    (value): Basis => (value === "fixed do" ? "FixedDo" : "ScaleDegree"),
+  );
 
 const colorSchema = z
   .string()
   .regex(/^#[0-9a-fA-F]{6}$/)
   .transform((color) => color.toLowerCase());
 
-const paletteSchema = z.object({
+/** A palette stored before palettes had a basis of their own has none: it takes the one stored for all palettes then. */
+const storedPaletteSchema = z.object({
   id: z.string(),
   name: z.string(),
+  basis: basisSchema.optional(),
   colors: z.array(colorSchema).length(7),
-}) satisfies z.ZodType<Palette>;
+});
 
-/** A stored palette that is malformed, including one with an invalid color, is left out. */
-const customPalettesSchema = z.array(z.unknown()).transform((stored) =>
-  stored.flatMap((item) => {
-    const result = paletteSchema.safeParse(item);
-    return result.success ? [result.data] : [];
-  }),
-);
-
-/** Anything missing or malformed reads as its default. */
+/**
+ * Anything missing or malformed reads as its default, and a stored palette that is malformed, including one with an invalid color, is left out.
+ * Settings stored before palettes had a basis of their own hold one basis for all of them.
+ */
 export const schema: z.ZodType<NoteColors> = z
   .object({
     enabled: z.boolean().catch(default_.enabled),
-    basis: z
-      .string()
-      .transform(
-        (value): Basis => (value === "fixed do" ? "FixedDo" : "ScaleDegree"),
-      )
-      .catch(default_.basis),
+    staves: stavesSchema.catch(default_.staves),
+    basis: basisSchema.catch("ScaleDegree"),
     paletteId: z.string().catch(default_.paletteId),
-    customPalettes: customPalettesSchema.catch([]),
+    customPalettes: z.array(z.unknown()).catch([]),
   })
+  .transform(
+    ({ enabled, staves, basis, paletteId, customPalettes }): NoteColors => ({
+      enabled,
+      staves,
+      paletteId,
+      customPalettes: customPalettes.flatMap((stored) => {
+        const result = storedPaletteSchema.safeParse(stored);
+        return result.success
+          ? [{ ...result.data, basis: result.data.basis ?? basis }]
+          : [];
+      }),
+    }),
+  )
   .catch(() => ({ ...default_, customPalettes: [] }));

@@ -27,7 +27,10 @@ function coloringIn(
   fifths: number,
   basis: Basis = "ScaleDegree",
 ): NoteColoring {
-  return forPiece({ colors: COLORS, basis }, key, { fifths, mode: undefined });
+  return forPiece({ colors: COLORS, basis, staves: "BothStaves" }, key, {
+    fifths,
+    mode: undefined,
+  });
 }
 
 function sig(fifths: number, mode?: Mode): KeySignature {

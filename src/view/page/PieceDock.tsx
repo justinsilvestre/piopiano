@@ -1,14 +1,22 @@
 import clsx from "clsx";
 import { actions } from "#state/app/appAction.ts";
+import type { NoteColors } from "#state/noteColors.ts";
 import type { Mode, Model } from "#state/page/piece.ts";
 import * as Piece from "#state/page/piece.ts";
 import { isLoaded, isOneHanded } from "#state/page/pieceDock.ts";
 import type { Hands } from "#state/score/hand.ts";
 import * as Aria from "#state/ui/aria.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
+import { PieceDockNoteColors } from "#view/page/PieceDockNoteColors.tsx";
 
 /** The controls docked at the bottom of the score view: the transport joined with the current mode, the hands, the tempo with the metronome, and a menu of less-used settings. */
-export function PieceDock({ model }: { model: Model }) {
+export function PieceDock({
+  model,
+  noteColors,
+}: {
+  model: Model;
+  noteColors: NoteColors;
+}) {
   return (
     <div className="piece-dock" role="toolbar" aria-label="Playback">
       <div className="dock-transport">
@@ -17,7 +25,7 @@ export function PieceDock({ model }: { model: Model }) {
       </div>
       {isOneHanded(model.score) ? null : <HandsControl model={model} />}
       <TempoControl model={model} />
-      <MoreMenu model={model} />
+      <MoreMenu model={model} noteColors={noteColors} />
     </div>
   );
 }
@@ -256,8 +264,14 @@ function TempoControl({ model }: { model: Model }) {
   );
 }
 
-/** Settings changed now and then: the on-screen keyboard and the zoom, with a way to the sound settings. */
-function MoreMenu({ model }: { model: Model }) {
+/** Settings changed now and then: the on-screen keyboard, the zoom, and the note colors, with a way to the sound settings. */
+function MoreMenu({
+  model,
+  noteColors,
+}: {
+  model: Model;
+  noteColors: NoteColors;
+}) {
   const dispatch = useAppDispatch();
   return (
     <div className="menu-anchor dock-more" id={Piece.menuElementId("MoreMenu")}>
@@ -284,6 +298,7 @@ function MoreMenu({ model }: { model: Model }) {
             />
           </button>
           <ZoomRow model={model} />
+          <PieceDockNoteColors noteColors={noteColors} />
           <a className="menu-row" href="/settings">
             <span className="menu-row-label">Sound settings</span>
             <span className="menu-row-note">›</span>
