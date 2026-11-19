@@ -4,6 +4,8 @@
  */
 import type { SummaryFigures } from "../benchmarks/summary-figures.ts";
 import type { LayerFigures, PassageFigures } from "./label-free-figures.ts";
+import type { ScreenFigures } from "./label-free-screen.ts";
+import type { ScreenPlaces } from "./label-free-screen-places.ts";
 
 /** One piece's figures, with its measures counted and the places, by measure and beat, where a reading was preferred late. */
 export type SpreadResult = Readonly<{
@@ -12,9 +14,15 @@ export type SpreadResult = Readonly<{
   measures: number;
   figures: PassageFigures;
   latePlaces: Readonly<{ chord: readonly string[]; key: readonly string[] }>;
+  screen: ScreenFigures;
+  screenPlaces: ScreenPlaces;
 }>;
 
-type Totals = Readonly<{ measures: number; figures: PassageFigures }>;
+type Totals = Readonly<{
+  measures: number;
+  figures: PassageFigures;
+  screen: ScreenFigures;
+}>;
 
 type Column = Readonly<{ name: string; valueOf: (totals: Totals) => number }>;
 
@@ -22,6 +30,9 @@ type Section = Readonly<{ title: string; columns: readonly Column[] }>;
 
 /** The most places of late readings listed for each piece and layer. */
 const LISTED = 8;
+
+/** The most places of a fault of the screen listed for each piece and check. */
+const SCREEN_LISTED = 3;
 
 const layers = [
   ["chord", "Chord"],
@@ -63,6 +74,65 @@ const SECTIONS: readonly Section[] = [
     columns: layers.flatMap(([layer, name]) =>
       stretchColumns(`${name} preferred late`, (each) => each.late, layer),
     ),
+  },
+  {
+    title: "Numerals row: bars of several chords hidden and shown again",
+    columns: [
+      { name: "Bar-events", valueOf: (t) => t.screen.barEvents },
+      { name: "Hidings", valueOf: (t) => t.screen.hidings.length },
+      {
+        name: "Hidden for one event",
+        valueOf: (t) =>
+          t.screen.hidings.filter((each) => each.isShownNext).length,
+      },
+      {
+        name: "Shown again later",
+        valueOf: (t) =>
+          t.screen.hidings.filter((each) => each.isShownLater).length,
+      },
+    ],
+  },
+  {
+    title: "Numerals row: bars that change row",
+    columns: [
+      {
+        name: "Moves of readings of one chord",
+        valueOf: (t) =>
+          t.screen.rowMoves.filter((each) => !each.isOfSeveralChords).length,
+      },
+      {
+        name: "Moves of readings of several chords",
+        valueOf: (t) =>
+          t.screen.rowMoves.filter((each) => each.isOfSeveralChords).length,
+      },
+    ],
+  },
+  {
+    title: "Rows that contradict each other",
+    columns: [
+      ...(["bassDisagreements", "keyDisagreements"] as const).flatMap(
+        (check) => {
+          const name =
+            check === "bassDisagreements"
+              ? "Bass of Voices row differs from the numeral's"
+              : "Key of the numeral differs from the Keys row's";
+          return [
+            {
+              name: `${name}, % of time`,
+              valueOf: (t: Totals) =>
+                share(
+                  t.screen[check].reduce((sum, run) => sum + run.time, 0),
+                  t,
+                ),
+            },
+            {
+              name: `${name}, places`,
+              valueOf: (t: Totals) => t.screen[check].length,
+            },
+          ];
+        },
+      ),
+    ],
   },
   {
     title: "Readings offered at each moment, in hindsight",
@@ -139,6 +209,8 @@ export function spreadSummaryMarkdown(
     ]),
     "## Places of readings preferred late",
     results.map(latePlacesLine).join("\n"),
+    "## Places of the screen's faults, the worst first",
+    results.map(screenPlacesLine).join("\n"),
     "",
   ].join("\n\n");
 }
@@ -160,6 +232,17 @@ function latePlacesLine({ id, latePlaces }: SpreadResult): string {
       ? "none"
       : `${places.slice(0, LISTED).join(", ")}${places.length > LISTED ? `, and ${places.length - LISTED} more` : ""}`;
   return `- **${id}**: chords ${listed(latePlaces.chord)}; keys ${listed(latePlaces.key)}`;
+}
+
+function screenPlacesLine({ id, screenPlaces }: SpreadResult): string {
+  const listed = (places: ScreenPlaces[keyof ScreenPlaces]) =>
+    places.length === 0
+      ? "none"
+      : places
+          .slice(0, SCREEN_LISTED)
+          .map((each) => each.place)
+          .join(", ");
+  return `- **${id}**: hidden and shown again ${listed(screenPlaces.hidings)}; bars that change row ${listed(screenPlaces.rowMoves)}; bass differs ${listed(screenPlaces.bassDisagreements)}; key differs ${listed(screenPlaces.keyDisagreements)}`;
 }
 
 function summed(results: readonly Totals[]): Totals {
@@ -189,6 +272,15 @@ function summed(results: readonly Totals[]): Totals {
       key: layer("key"),
       keys: of((each) => each.keys),
       chords: of((each) => each.chords),
+    },
+    screen: {
+      barEvents: total(results.map((each) => each.screen.barEvents)),
+      hidings: results.flatMap((each) => each.screen.hidings),
+      rowMoves: results.flatMap((each) => each.screen.rowMoves),
+      bassDisagreements: results.flatMap(
+        (each) => each.screen.bassDisagreements,
+      ),
+      keyDisagreements: results.flatMap((each) => each.screen.keyDisagreements),
     },
   };
 }
