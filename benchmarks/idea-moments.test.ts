@@ -3,11 +3,17 @@ import {
   chordForTest,
   keyForTest,
 } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
-import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import type {
+  Hypothesis,
+  TonicizationHypothesis,
+} from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { chord } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
+import { tonicization } from "#state/harmonicAnalysis/patterns/numeral.ts";
 import { ideaMomentsOf, ideaResultsOf } from "./idea-moments";
 import { type MeasureSpan, placeLabels } from "./place-labels";
 import { readRomanText } from "./read-roman-text";
+
+const C_MAJOR = { tonic: { letter: "C", alter: 0 }, mode: "Major" } as const;
 
 const SPANS = new Map<number, MeasureSpan>([
   [1, { start: 0, length: 1 }],
@@ -111,6 +117,29 @@ describe("ideaResultsOf", () => {
     expect(resultOf("m1 C: I\nm2 V/V")?.pattern?.hindsight).toBe(
       "NeverOffered",
     );
+  });
+
+  it("finds the pattern of an applied chord never offered where a tonicization dropped while open was never followed", () => {
+    const dropped = {
+      ...keyForTest("t", [0, undefined]),
+      kind: "Tonicization",
+      pattern: tonicization,
+      key: C_MAJOR,
+      degree: 5,
+      status: "Unlikely",
+    } satisfies TonicizationHypothesis;
+    const later = snapshot();
+    const withDropped = {
+      ...later,
+      hypotheses: new Map([...later.hypotheses, [dropped.id, dropped]]),
+    };
+    expect(
+      ideaResultsOf(
+        ideaMomentsOf([expert("e", "m1 C: I\nm2 V/V")]),
+        [snapshot(), withDropped],
+        [0, 1],
+      )[0]?.pattern?.hindsight,
+    ).toBe("NeverOffered");
   });
 
   it("gives no pattern standing for a change of key", () => {

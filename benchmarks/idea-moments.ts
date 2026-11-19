@@ -8,13 +8,18 @@ import {
   isCadentialSixFourAgainstDominant,
   isSameTriad,
 } from "./analyst-comparison.ts";
+import { wasFollowedAt } from "./followed-offering.ts";
 import {
   appliedKeyOf,
   expertChordOf,
   type Idea,
   ideasOf,
 } from "./idea-of-label.ts";
-import { type PatternStanding, patternStandingOf } from "./idea-pattern.ts";
+import {
+  type PatternReading,
+  type PatternStanding,
+  patternStandingOf,
+} from "./idea-pattern.ts";
 import { eventOf } from "./label-agreement.ts";
 import type { MeasureSpan, PlacedLabel } from "./place-labels.ts";
 import {
@@ -166,6 +171,8 @@ export function ideaResultsOf(
     if (event === undefined || atTheTime === undefined || last === undefined)
       return [];
     const { label } = moment;
+    const after = eventAMeasureAfter(label, eventOnsets, spans);
+    const aMeasureAfter = snapshots[after];
     return [
       {
         idea: moment.idea,
@@ -178,8 +185,14 @@ export function ideaResultsOf(
         atTheTime: standingThen(moment, atTheTime, event),
         hindsight: standingThen(moment, last, event),
         pattern: patternThen(moment, event, {
-          atTheTime: snapshots[eventAMeasureAfter(label, eventOnsets, spans)],
-          hindsight: last,
+          atTheTime: aMeasureAfter && {
+            ...aMeasureAfter,
+            hasReached: wasFollowedAt(snapshots, after),
+          },
+          hindsight: {
+            ...last,
+            hasReached: wasFollowedAt(snapshots, snapshots.length - 1),
+          },
         }),
       },
     ];
@@ -189,9 +202,12 @@ export function ideaResultsOf(
 function patternThen(
   { idea, label }: IdeaMoment,
   event: number,
-  readings: Readonly<{ atTheTime: Reading | undefined; hindsight: Reading }>,
+  readings: Readonly<{
+    atTheTime: PatternReading | undefined;
+    hindsight: PatternReading;
+  }>,
 ): IdeaResult["pattern"] {
-  const standingIn = (reading: Reading | undefined) =>
+  const standingIn = (reading: PatternReading | undefined) =>
     reading === undefined
       ? undefined
       : patternStandingOf(idea, label, reading, event);
