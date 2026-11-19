@@ -1,6 +1,6 @@
 import { actions } from "#state/app/appAction.ts";
 import type { Analysis, Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
-import type { Belief, Change } from "#state/harmonicAnalysis/belief.ts";
+import type { Change } from "#state/harmonicAnalysis/belief.ts";
 import {
   type Citation,
   kostka,
@@ -39,6 +39,7 @@ import {
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { EvidenceList } from "#view/page/HarmonicAnalysisEvidence.tsx";
 import { ExpectationDetails } from "#view/page/HarmonicAnalysisExpectations.tsx";
+import { Related } from "#view/page/HarmonicAnalysisRelated.tsx";
 import {
   ItemLine,
   TensionDetails,
@@ -379,60 +380,6 @@ function RestAndOpen({
         </div>
       )}
     </>
-  );
-}
-
-function Related({
-  title,
-  beliefs,
-  named,
-}: {
-  title: string;
-  beliefs: readonly Belief[];
-  named: (hypothesis: Hypothesis) => Hypothesis;
-}) {
-  if (beliefs.length === 0) return null;
-  return (
-    <div className="analysis-related">
-      <h3>{title}</h3>
-      <ul>
-        {beliefs.map((belief) => (
-          <RelatedItem
-            key={belief.hypothesis.id}
-            hypothesis={named(belief.hypothesis)}
-            likelihood={belief.likelihood}
-          />
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function RelatedItem({
-  hypothesis,
-  likelihood,
-}: {
-  hypothesis: Hypothesis;
-  likelihood: number;
-}) {
-  const dispatch = useAppDispatch();
-  return (
-    <li>
-      <button
-        type="button"
-        className="analysis-related-button"
-        title={hypothesis.claim}
-        onClick={() =>
-          dispatch(actions.harmonicAnalysisHypothesisChosen(hypothesis.id))
-        }
-      >
-        <span className="analysis-change-layer">
-          {layerName(hypothesis.layer)}
-        </span>{" "}
-        <strong>{labelShown(hypothesis)}</strong>
-        <LikelihoodMeter likelihood={likelihood} />
-      </button>
-    </li>
   );
 }
 

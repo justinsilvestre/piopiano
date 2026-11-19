@@ -14,11 +14,15 @@ import {
   groupLabelFor,
 } from "#state/page/harmonicAnalysisTimeline.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
-import { GAP, ROW_HEIGHT } from "#view/page/harmonicAnalysisLayout.ts";
+import {
+  GAP,
+  plainLabelRoomOf,
+  ROW_HEIGHT,
+} from "#view/page/harmonicAnalysisLayout.ts";
 import type { Positions } from "#view/page/harmonicAnalysisPositions.ts";
 
-/** The room the opener's arrow takes on a group's bar, in pixels. */
-const GROUP_OPENER_WIDTH = 10;
+/** The room the opener's arrow and the gap after it take on a group's bar, in pixels. */
+const GROUP_OPENER_WIDTH = 14;
 
 /** The one bar that stands for a group of rival readings of the same notes, which opens the list of them. */
 export function ChordGroupBar({
@@ -44,13 +48,23 @@ export function ChordGroupBar({
     <button
       type="button"
       className={clsx("analysis-group-bar", isExpanded && "open")}
-      style={{ left, width, top: row * ROW_HEIGHT }}
+      style={
+        {
+          left,
+          width,
+          top: row * ROW_HEIGHT,
+          "--bar-left": left,
+        } as CSSProperties
+      }
       aria-expanded={isExpanded}
       aria-controls={`chord-group-${group.id}`}
       onClick={() => dispatch(actions.harmonicAnalysisChordGroupToggled(ids))}
     >
       <span className="analysis-bar-label">
-        {groupLabelFor(group.readings.length, width - GROUP_OPENER_WIDTH)}
+        {groupLabelFor(
+          group.readings.length,
+          plainLabelRoomOf(width) - GROUP_OPENER_WIDTH,
+        )}
       </span>
     </button>
   );

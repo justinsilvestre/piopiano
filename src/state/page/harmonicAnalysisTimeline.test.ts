@@ -9,7 +9,7 @@ import { allRowsOf } from "#state/page/harmonicAnalysisRowsForTest.ts";
 import {
   type Bar,
   groupLabelFor,
-  labelFor,
+  labelFormsFor,
   labelWidthOf,
   lanes,
   leftOf,
@@ -229,12 +229,16 @@ describe("groupLabelFor", () => {
     expect(groupLabelFor(6, 400)).toBe("6 other readings of these notes");
   });
 
-  it("gives the number of readings alone where room is tight", () => {
+  it("gives a shorter form where room is tight", () => {
     expect(groupLabelFor(6, 60)).toBe("6 others");
+  });
+
+  it("gives the number of readings alone where room is tighter still", () => {
+    expect(groupLabelFor(6, 20)).toBe("6");
   });
 });
 
-describe("labelFor", () => {
+describe("labelFormsFor", () => {
   const onF: Hypothesis = {
     id: "",
     layer: "Voice",
@@ -243,16 +247,30 @@ describe("labelFor", () => {
     claim: "",
   };
 
-  it("gives the full label where there is room for it", () => {
-    expect(labelFor(onF, 60)).toBe("Bass: F");
+  it("gives every form that fits, the longest first", () => {
+    expect(labelFormsFor(onF, 60)).toEqual(["Bass: F", "F"]);
   });
 
-  it("gives the short label where the full one would not fit", () => {
-    expect(labelFor(onF, 20)).toBe("F");
+  it("gives only the shorter forms where the full label would not fit", () => {
+    expect(labelFormsFor(onF, 20)).toEqual(["F"]);
   });
 
-  it("keeps the full label of a hypothesis that has no short one", () => {
-    expect(labelFor({ ...onF, shortLabel: undefined }, 20)).toBe("Bass: F");
+  it("gives no form where none fits", () => {
+    expect(labelFormsFor({ ...onF, shortLabel: undefined }, 20)).toEqual([]);
+  });
+
+  it("gives a note's role its shortest form even where none fits", () => {
+    expect(
+      labelFormsFor(
+        {
+          ...onF,
+          layer: "Melody",
+          label: "Sus (consonant)",
+          shortLabel: undefined,
+        },
+        4,
+      ),
+    ).toEqual(["Sus"]);
   });
 });
 
@@ -265,6 +283,10 @@ describe("labelWidthOf", () => {
     expect(labelWidthOf("Half cadence in C major")).toBeGreaterThan(
       labelWidthOf("Half cadence"),
     );
+  });
+
+  it("allows more room for broad letters than for as many narrow ones", () => {
+    expect(labelWidthOf("Cm")).toBeGreaterThan(labelWidthOf("cn"));
   });
 });
 

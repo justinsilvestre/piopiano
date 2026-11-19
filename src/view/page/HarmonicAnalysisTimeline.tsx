@@ -46,7 +46,6 @@ import {
   type Bar,
   blocksOf,
   type Lane,
-  labelFor,
   labelWidthOf,
   lanes,
   leftOf,
@@ -67,6 +66,11 @@ import {
 } from "#view/page/HarmonicAnalysisChordGroup.tsx";
 import { ExpectedRow } from "#view/page/HarmonicAnalysisExpectedRow.tsx";
 import { ExpertRowView } from "#view/page/HarmonicAnalysisExpertRows.tsx";
+import {
+  CadenceForms,
+  isLyingBack,
+  LabelForms,
+} from "#view/page/HarmonicAnalysisLabelForms.tsx";
 import { MeasureNumbers } from "#view/page/HarmonicAnalysisMeasureNumbers.tsx";
 import { RowExpectationsView } from "#view/page/HarmonicAnalysisRowExpectations.tsx";
 import { TensionRow } from "#view/page/HarmonicAnalysisTensionRow.tsx";
@@ -75,7 +79,10 @@ import {
   GAP,
   LANE_PADDING,
   LEAD_IN,
+  labelRoomOf,
+  NARROW_BELOW,
   ROW_HEIGHT,
+  TIGHT_BELOW,
 } from "#view/page/harmonicAnalysisLayout.ts";
 import {
   type Positions,
@@ -94,10 +101,6 @@ const VOICE_FILLS: Readonly<Record<Voice, string>> = {
  * The score is drawn with a margin of half a pixel per percent of zoom on each side, beyond the highest and lowest note.
  */
 const SCORE_TRIM_PER_ZOOM = 0.3;
-/** A bar narrower than this has no room for the mark of what changed beside its label. */
-const NARROW_BELOW = 64;
-/** A bar narrower than this, such as one under a single short note, has no room for padding either. */
-const TIGHT_BELOW = 34;
 
 /**
  * The score on a single line, with the events and the lanes of hypotheses beneath it, each bar under the music it is about.
@@ -541,6 +544,8 @@ const BarButton = memo(function BarButton({
   const width = Math.max(right - left, 14);
   const room = Math.max(width, positions.leftAt(roomEnd) - GAP - left);
   const voice = voiceOf(hypothesis);
+  const liesBack = isLyingBack(hypothesis, right);
+  const labelRoom = labelRoomOf(width, room, change !== undefined);
   return (
     <button
       type="button"
@@ -553,9 +558,7 @@ const BarButton = memo(function BarButton({
         width < NARROW_BELOW && "narrow",
         width < TIGHT_BELOW && "tight",
         width < NARROW_BELOW && room > width && "spills",
-        hypothesis.layer === "Cadence" &&
-          right >= labelWidthOf(hypothesis.label) &&
-          "lies-back",
+        liesBack && "lies-back",
         change && `changed changed-${change.toLowerCase()}`,
         `emphasis-${emphasis.toLowerCase()}`,
         voice && `voice voice-${voice.toLowerCase()}`,
@@ -568,6 +571,8 @@ const BarButton = memo(function BarButton({
           "--likelihood": likelihood,
           "--bar-width": `${width}px`,
           "--room": `${room}px`,
+          "--bar-left": left,
+          "--label-room": labelRoom,
         } as CSSProperties
       }
       title={hypothesis.claim}
@@ -585,7 +590,13 @@ const BarButton = memo(function BarButton({
           right={positions.leftAt(piece.end) - left}
         />
       ))}
-      <span className="analysis-bar-label">{labelFor(hypothesis, room)}</span>
+      <span className="analysis-bar-label">
+        {liesBack ? (
+          <CadenceForms hypothesis={hypothesis} right={right} />
+        ) : (
+          <LabelForms hypothesis={hypothesis} room={labelRoom} />
+        )}
+      </span>
     </button>
   );
 });
@@ -612,7 +623,14 @@ function DroppedKeyBar({
     <button
       type="button"
       className="analysis-bar analysis-dropped-key"
-      style={{ left, width, top: row * ROW_HEIGHT }}
+      style={
+        {
+          left,
+          width,
+          top: row * ROW_HEIGHT,
+          "--bar-left": left,
+        } as CSSProperties
+      }
       title={dropped.reason}
       aria-label={`Key: ${dropped.label}. ${dropped.reason}`}
       onClick={() =>

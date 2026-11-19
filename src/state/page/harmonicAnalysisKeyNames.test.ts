@@ -6,6 +6,7 @@ import {
   cadentialSixFour,
   passingDominantChord,
 } from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
+import { phrasePairNotPeriod } from "#state/harmonicAnalysis/patterns/period.ts";
 import {
   keyReadingNamed,
   keyRelationOf,
@@ -95,6 +96,13 @@ describe("readingNamed", () => {
     over("V43", "G: V⁴₃", ["chord-Am/E", "key-G"]),
     over("passing", "V⁴₃ passing", ["V43"], passingDominantChord),
     over("picardy", "Picardy third", ["six-four"], picardyThird),
+    {
+      id: "pair",
+      layer: "Phrase",
+      label: phrasePairNotPeriod.name,
+      claim: "",
+      pattern: phrasePairNotPeriod,
+    },
   ];
   const analysis = {
     title: "",
@@ -133,6 +141,10 @@ describe("readingNamed", () => {
 
   it("names a key by its relation to the home key", () => {
     expect(named("key-G").label).toBe("G major, the dominant key");
+  });
+
+  it("names a form of phrase as the textbook does", () => {
+    expect(named("pair").label).toBe("Phrase group");
   });
 
   it("gives the same reading back each time", () => {

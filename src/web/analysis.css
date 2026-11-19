@@ -324,7 +324,7 @@ score-sheet[single-line] .score-sheet-canvas {
   align-items: center;
   box-sizing: border-box;
   height: 16px;
-  padding: 0 6px;
+  padding: 0 4px;
   border: 1px solid
     color-mix(
       in srgb,
@@ -379,10 +379,36 @@ score-sheet[single-line] .score-sheet-canvas {
   --color-primary: var(--analysis-voice-bass);
 }
 
+/*
+ * The names of the rows cover the left edge of the strip, so labels begin to their right.
+ * Widths here are plain numbers of pixels, for the sideways scrolling (`--scroll-left`) and each bar's left edge (`--bar-left`) to be compared with.
+ */
+.analysis-timeline {
+  --scroller-inset: 92;
+  --labels-from: var(--scroller-inset);
+}
+
+.analysis-lane-expert {
+  --labels-from: 114;
+}
+
+/* A label in a bar scrolled partly out of view moves along to stay beside the row names, and is cut short at its end as the bar's end comes near. */
 .analysis-bar-label {
-  position: sticky;
-  left: 92px;
+  /* Positioned, so that the label is drawn over the pieces of its bar. */
+  position: relative;
   min-width: 0;
+  margin-left: max(
+    0px,
+    calc(
+      (
+        var(--scroll-left, 0) +
+        var(--labels-from) -
+        var(--bar-left, 1000000) -
+        7
+      ) *
+      1px
+    )
+  );
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -403,6 +429,29 @@ score-sheet[single-line] .score-sheet-canvas {
 .analysis-lane-melody .analysis-bar,
 .analysis-lane-melody .analysis-bar-label {
   overflow: visible;
+}
+
+/*
+ * A label that runs past its bar, or is centered over it, stays where it is,
+ * and is hidden once its start would pass under the row names or out of view.
+ */
+.analysis-bar.spills .analysis-bar-label,
+.analysis-bar.tight .analysis-bar-label,
+.analysis-lane-melody .analysis-bar .analysis-bar-label,
+.analysis-lane-cadence .analysis-bar .analysis-bar-label {
+  --label-shown: clamp(
+    0,
+    calc(
+      var(--label-left, var(--bar-left, 1000000)) -
+      var(--scroll-left, 0) -
+      var(--labels-from) +
+      1
+    ),
+    1
+  );
+  margin-left: 0;
+  opacity: var(--label-shown);
+  max-width: calc(var(--label-shown) * 100vw);
 }
 
 .analysis-bar:not(.leads) {
@@ -1034,6 +1083,22 @@ score-sheet[single-line] .score-sheet-canvas {
   border-color: var(--color-primary);
 }
 
+/* The rest of a long list of related readings, behind a line that opens it. */
+.analysis-related-rest {
+  margin-top: 6px;
+}
+
+.analysis-related-rest summary {
+  width: max-content;
+  color: var(--color-primary);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.analysis-related-rest[open] summary {
+  margin-bottom: 6px;
+}
+
 .analysis-history-item {
   display: flex;
   flex-wrap: wrap;
@@ -1171,9 +1236,8 @@ button.analysis-lane-name:hover {
 }
 
 .analysis-bar.spills .analysis-bar-label {
-  position: static;
   flex: none;
-  max-width: calc(var(--room) - 6px);
+  max-width: calc(var(--label-shown) * (var(--room) - 6px));
 }
 
 /*
@@ -1190,11 +1254,6 @@ button.analysis-lane-name:hover {
   transform: translateX(min(0px, calc(var(--bar-width) - 100%)));
 }
 
-.analysis-lane-cadence .analysis-bar .analysis-bar-label {
-  position: static;
-  max-width: none;
-}
-
 /* A bar barely wider than its short name centers the name and lets it reach the bar's edges, and a hair past them, instead of cutting it. */
 
 .analysis-bar.tight {
@@ -1208,9 +1267,76 @@ button.analysis-lane-name:hover {
 }
 
 .analysis-bar.tight .analysis-bar-label {
-  position: static;
   flex: none;
   overflow: visible;
+}
+
+/*
+ * A cadence lying back shows the longest form of its name, such as "Perfect authentic cadence in G major", "PAC in G major" or "PAC",
+ * that begins in view beside the row names, or none, and its bar narrows to fit.
+ */
+.analysis-lane-cadence .analysis-bar.lies-back .analysis-bar-label {
+  --label-shown: 1;
+  max-width: none;
+}
+
+/*
+ * A bar's label shows the longest of the forms that fit on the bar, such as "C: V⁶₅/V" or "V⁶₅/V",
+ * that still fits once the label has moved along beside the row names, or none.
+ */
+.analysis-label-form {
+  --shift: max(
+    0,
+    var(--scroll-left, 0) +
+    var(--labels-from) -
+    var(--bar-left, 1000000) -
+    7
+  );
+  --fits: clamp(
+    0,
+    calc(var(--label-room) - var(--shift) - var(--form-width) + 1),
+    1
+  );
+  --longer-fits: clamp(
+    0,
+    calc(var(--label-room) - var(--shift) - var(--longer-form-width) + 1),
+    1
+  );
+  --form-shown: calc(var(--fits) - var(--longer-fits));
+}
+
+.analysis-label-form,
+.analysis-cadence-form {
+  display: inline-block;
+  overflow: hidden;
+  max-width: calc(var(--form-shown) * 100vw);
+  opacity: var(--form-shown);
+  vertical-align: top;
+}
+
+.analysis-bar.spills .analysis-label-form,
+.analysis-bar.tight .analysis-label-form,
+.analysis-lane-melody .analysis-bar .analysis-label-form {
+  --shift: 0;
+}
+
+.analysis-cadence-form {
+  --fits: clamp(
+    0,
+    calc(var(--form-left) - var(--scroll-left, 0) - var(--labels-from) + 1),
+    1
+  );
+  --longer-fits: clamp(
+    0,
+    calc(
+      var(--longer-form-left) -
+      var(--scroll-left, 0) -
+      var(--labels-from) +
+      1
+    ),
+    1
+  );
+  --form-shown: calc(var(--fits) - var(--longer-fits));
 }
 
 /* The tension row: one column for each note heard, its bands stacked from the bottom. */
@@ -1510,7 +1636,7 @@ button.analysis-lane-name:hover {
   gap: 4px;
   box-sizing: border-box;
   height: 16px;
-  padding: 0 6px;
+  padding: 0 4px;
   border: 1px dashed var(--color-border-strong);
   border-radius: 5px;
   background: transparent;

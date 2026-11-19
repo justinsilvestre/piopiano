@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import type { CSSProperties } from "react";
 import { actions } from "#state/app/appAction.ts";
 import type { Inspected } from "#state/page/harmonicAnalysis.ts";
 import {
@@ -14,6 +15,7 @@ import { TermButton } from "#view/page/HarmonicAnalysisTerms.tsx";
 import {
   GAP,
   LANE_PADDING,
+  plainLabelRoomOf,
   ROW_HEIGHT,
 } from "#view/page/harmonicAnalysisLayout.ts";
 import type { Positions } from "#view/page/harmonicAnalysisPositions.ts";
@@ -77,7 +79,14 @@ function ExpertBarButton({
     <button
       type="button"
       className={clsx("analysis-bar analysis-expert-bar", isChosen && "chosen")}
-      style={{ left, width, top: LANE_PADDING }}
+      style={
+        {
+          left,
+          width,
+          top: LANE_PADDING,
+          "--bar-left": left,
+        } as CSSProperties
+      }
       title={`${row.name}: ${named}`}
       aria-label={`${row.name}: ${named}, from measure ${bar.first.measure}, beat ${bar.first.beat}`}
       aria-pressed={isChosen}
@@ -92,7 +101,7 @@ function ExpertBarButton({
       }
     >
       <span className="analysis-bar-label">
-        {expertLabelFor(bar.label, width)}
+        {expertLabelFor(bar.label, plainLabelRoomOf(width))}
       </span>
     </button>
   );

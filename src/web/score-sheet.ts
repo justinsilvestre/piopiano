@@ -60,7 +60,9 @@ type Ghost = {
  * While playing or practicing, the page is scrolled so that the line after the cursor's is in view.
  * When the range changes, the page is scrolled so that the cursor's line is in view.
  * Elements marked `data-sticky-header` or `data-sticky-footer` are treated as covering the top or bottom of the window.
- * A score on a single line is instead scrolled sideways, within the nearest element marked `data-score-scroller`, to keep the cursor in view.
+ * A score on a single line is instead scrolled sideways, within the nearest element marked `data-score-scroller`, to keep the cursor in view,
+ * clear of the width in pixels at the scroller's left edge that its `--scroller-inset` custom property gives, which something drawn over it covers.
+ * The scroller's `--scroll-left` custom property follows how far it is scrolled sideways, in pixels, so that its contents can be styled by it.
  * Only the music in and near the visible part of a single line is drawn, so that a long score stays quick to draw.
  */
 export class ScoreSheet extends HTMLElement {
@@ -275,7 +277,10 @@ export class ScoreSheet extends HTMLElement {
     }
   }
 
-  /** Draws the music of a single line again as it is scrolled sideways or its visible part is resized. */
+  /**
+   * Draws the music of a single line again as it is scrolled sideways or its visible part is resized,
+   * and keeps the scroller's `--scroll-left` up to date.
+   */
   private watchScroller() {
     const scroller = this.closest("[data-score-scroller]") ?? window;
     if (scroller === this.watchedScroller) return;
@@ -284,14 +289,22 @@ export class ScoreSheet extends HTMLElement {
     scroller.addEventListener("scroll", this.scheduleDrawing, {
       passive: true,
     });
+    scroller.addEventListener("scroll", this.followScroll, { passive: true });
     window.addEventListener("resize", this.scheduleDrawing);
   }
 
   private unwatchScroller() {
     this.watchedScroller?.removeEventListener("scroll", this.scheduleDrawing);
+    this.watchedScroller?.removeEventListener("scroll", this.followScroll);
     window.removeEventListener("resize", this.scheduleDrawing);
     this.watchedScroller = null;
   }
+
+  private followScroll = () => {
+    const scroller = this.watchedScroller;
+    if (scroller instanceof HTMLElement)
+      scroller.style.setProperty("--scroll-left", String(scroller.scrollLeft));
+  };
 
   private scheduleDrawing = () => {
     if (this.drawFrame) return;
@@ -425,9 +438,13 @@ export class ScoreSheet extends HTMLElement {
     const rect = cursor.cursorElement?.getBoundingClientRect();
     if (!scroller || !rect || rect.height === 0) return;
     const visible = scroller.getBoundingClientRect();
+    const inset = Number.parseFloat(
+      getComputedStyle(scroller).getPropertyValue("--scroller-inset"),
+    );
     const { distance, isJump, isReachable } = sidewaysScroll(rect, {
       left: visible.left,
       width: visible.width,
+      inset: Number.isNaN(inset) ? 0 : inset,
       scrollLeft: scroller.scrollLeft,
       scrollWidth: scroller.scrollWidth,
     });
