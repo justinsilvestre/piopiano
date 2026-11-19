@@ -6,6 +6,7 @@ import {
 } from "#state/harmonicAnalysis/analysis.ts";
 import { because, emerged, heard } from "#state/harmonicAnalysis/authoring.ts";
 import type { Belief } from "#state/harmonicAnalysis/belief.ts";
+import { cadentialSixFour } from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
 import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
 import {
   bass,
@@ -199,5 +200,54 @@ describe("placedInLane, under different interpretations highlighted", () => {
     expect(idsFromTheTop(new Set(["unlikely"]))).toEqual(
       idsFromTheTop(new Set(["likely"])),
     );
+  });
+});
+
+/** Over a chord heard as C: I⁶₄ in the first half, a cadential six-four reading that chord, and two progressions over the whole. */
+describe("placedInLane, in the numerals lane", () => {
+  const reading = (
+    id: string,
+    layer: Hypothesis["layer"],
+    dependsOn: readonly string[] = [],
+    pattern?: Pattern,
+  ): Hypothesis => ({
+    id,
+    layer,
+    label: id,
+    claim: "",
+    dependsOn,
+    ...(pattern === undefined ? {} : { pattern }),
+  });
+  const passage = analysisOf(
+    reading("chord", "Harmony"),
+    reading("numeral", "Function", ["chord"]),
+    reading("cad", "Function", ["numeral"], cadentialSixFour),
+    reading("progression", "Function", ["numeral"]),
+    reading("other progression", "Function", ["numeral"]),
+  );
+
+  it("puts a reading of one chord beside its numeral, above a likelier reading of several chords", () => {
+    const rows = rowsOf(passage, {
+      numeral: [0, 0.5],
+      cad: [0, 0.5, 0.3],
+      progression: [0, 1],
+    });
+    expect(rows.cad).toBe(1);
+  });
+
+  it("puts a likelier reading of one chord above the numeral it competes with", () => {
+    const rows = rowsOf(passage, {
+      numeral: [0, 0.5, 0.4],
+      cad: [0, 0.5, 1],
+    });
+    expect(rows.cad).toBe(0);
+  });
+
+  it("puts the likelier of two readings of several chords on top", () => {
+    const rows = rowsOf(passage, {
+      progression: [0, 1, 0.4],
+      "other progression": [0, 1, 0.8],
+    });
+    expect(rows["other progression"]).toBe(0);
   });
 });

@@ -4,7 +4,9 @@
  */
 import {
   type Analysis,
+  groundIdsAt,
   hypothesesOf,
+  hypothesisOf,
   type Layer,
   layers,
 } from "#state/harmonicAnalysis/analysis.ts";
@@ -19,7 +21,10 @@ import {
   type Rank,
   rankFinder,
 } from "#state/harmonicAnalysis/beliefRank.ts";
-import type { Shown } from "#state/page/harmonicAnalysisBarsShown.ts";
+import {
+  READINGS_BESIDE_A_NUMERAL,
+  type Shown,
+} from "#state/page/harmonicAnalysisBarsShown.ts";
 import { barsWithGroupsAt } from "#state/page/harmonicAnalysisChordGroupsShown.ts";
 import { withDroppedKeys } from "#state/page/harmonicAnalysisDroppedKeys.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
@@ -40,7 +45,8 @@ export type Placed = Readonly<{
 /**
  * The bars of one lane at an event, each in the highest row where it overlaps none above it, or in the key row beneath every likelier bar it overlaps. Voices come in their order on the score, the melody first.
  * Within a voice, and in the other lanes, readings come from the likeliest down, keys as `keyRankFinder` ranks them,
- * so that the key preferred at the latest note lies on top even where another began earlier. Of readings equally likely, those that stand on their own
+ * so that the key preferred at the latest note lies on top even where another began earlier. In the numerals lane, readings of one chord come before readings
+ * of several (see `groupOrderFinder`), so that a second reading of a chord lies next to its numeral. Of readings equally likely, those that stand on their own
  * come before those that rest on a reading of the same lane, so that a phrase lies above its parts, and a key above the change of key that explains it.
  * Traces of dropped keys lie in rows of their own beneath the rest.
  */
@@ -51,12 +57,14 @@ export function placedInLane(
 ): readonly Placed[] {
   const until = heardUntil(analysis, eventIndex);
   const keyOrderOf = keyOrderFinder(analysis, eventIndex);
+  const groupOrderOf = groupOrderFinder(analysis, eventIndex);
   const ranked = shown
     .filter((each) => each.dropped === undefined)
     .sort(
       (a, b) =>
         voiceOrderOf(a.belief) - voiceOrderOf(b.belief) ||
         keyOrderOf(a.belief) - keyOrderOf(b.belief) ||
+        groupOrderOf(a.belief) - groupOrderOf(b.belief) ||
         compareByLikelihood(a.belief, b.belief) ||
         Number(a.isDerived) - Number(b.isDerived),
     )
@@ -246,6 +254,26 @@ const RANK_ORDER: readonly Rank[] = [
   "FarBehind",
   "SetAside",
 ];
+
+/**
+ * Finds where a reading of the numerals lane comes: a reading of one chord, which is a numeral or a reading of a numeral's chord
+ * such as a cadential six-four, before a reading that groups several numerals, such as a progression. Readings of other lanes all come alike.
+ */
+function groupOrderFinder(
+  analysis: Analysis,
+  eventIndex: number,
+): (belief: Belief) => number {
+  const isOverChord = (id: string) =>
+    groundIdsAt(analysis, eventIndex, id).some(
+      (ground) => hypothesisOf(analysis, ground)?.layer === "Harmony",
+    );
+  return ({ hypothesis }) =>
+    hypothesis.layer !== "Function" ||
+    isOverChord(hypothesis.id) ||
+    READINGS_BESIDE_A_NUMERAL.includes(hypothesis.pattern?.id ?? "")
+      ? 0
+      : 1;
+}
 
 /** Where a reading of a voice comes among the voices, from the top of the score down; other readings come first. */
 function voiceOrderOf({ hypothesis }: Belief): number {
