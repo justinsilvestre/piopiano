@@ -43,6 +43,7 @@ A user,
   - [x] finds the metronome as an icon joined to the tempo control, visible during a run too.
 - when they open the More menu,
   - [x] finds the on-screen keyboard, zoom, and a way to the sound settings: whether to hear the notes they play, and the playback sound.
+  - [x] finds a switch for [note colors](note-colors.md), the palettes to choose from, and a way to the note color settings.
 
 ## The score
 

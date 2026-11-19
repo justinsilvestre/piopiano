@@ -1,6 +1,6 @@
 # Note colors
 
-Note colors help the user tell notes apart at a glance. Each of the seven notes of the scale has a color of its own, taken from a **palette** of seven colors. With **scale degrees**, the colors count from the tonic of the piece's key, so the tonic always has the first color. With **fixed do**, each letter name keeps its color in every key, C (do) taking the first. Two palettes come with the app, _Spectrum_ and _Tonic triad_, and the user can make their own.
+Note colors help the user tell notes apart at a glance. Each of the seven notes of the scale has a color of its own, taken from a **palette** of seven colors. Each palette counts its colors one of two ways. By **scale degree**, the colors count from the tonic of the piece's key, so the tonic always has the first color. With **fixed do**, each letter name keeps its color in every key, C (do) taking the first. Three palettes come with the app: _Spectrum_ and _Tonic triad_, by scale degree, and _Bright_, with fixed do. The user can also make their own.
 
 A sharp leans up toward the next note of the scale and a flat leans down toward the one below, so the colors of accidentals follow the note they lean toward.
 
@@ -10,16 +10,29 @@ A user, in [settings](settings.md),
 
 - when they turn on "Color the notes in the score",
   - [x] sees the notes of every score colored from then on.
-- when they choose Scale degree or Fixed do,
-  - [x] sees the colors count from the piece's tonic or from C.
+- when they choose Both staves, Upper staff, or Lower staff,
+  - [x] sees colors on those staves only, and the notes of the others in black.
 - when they choose a palette,
-  - [x] sees each palette offered with a row of its seven colors.
+  - [x] sees each palette offered with a row of its seven colors and whether it counts by scale degree or with fixed do.
+  - [x] sees a short passage in G major drawn in its colors.
 - when they make a new palette from the one chosen,
   - [x] gets a copy of it to change, named "Custom", "Custom 2", and so on.
 - when a palette of their own is chosen,
-  - [x] can rename it, change any of its seven colors, or delete it.
+  - [x] can rename it, choose Scale degree or Fixed do for it, change any of its seven colors, or delete it.
+  - [x] sees the passage redrawn as they change it, above the colors, so that a color picker opened below them leaves it in view.
 - when they delete the palette chosen,
   - [x] finds Spectrum chosen in its place.
+
+## The More menu
+
+A user, in the score view's More menu,
+
+- when they turn Note colors on or off,
+  - [x] sees the score colored or plain at once.
+- when note colors are on,
+  - [x] can choose any palette from the menu, each shown with its colors.
+- when they choose Note color settings,
+  - [x] goes to the note colors part of the settings.
 
 ## The colored score
 
