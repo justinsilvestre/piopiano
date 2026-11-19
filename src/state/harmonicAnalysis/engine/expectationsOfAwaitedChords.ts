@@ -2,7 +2,10 @@
  * The expectations of readings whose definitions wait for the chord after the one they open on.
  * A cadential six-four is one only if V or V⁷ in root position follows it over the same bass, and a tonicization only if the triad its applied chord leads to follows.
  * Each opens on its first chord and settles once the chord after it begins: met by the chords it then rests on, gone against by any other.
+ * A tonicization that reaches V through a cadential six-four rests on that six-four, which then meets it.
  */
+
+import { sixFourReadingIds } from "#state/harmonicAnalysis/engine/cadentialSixFourHypotheses.ts";
 import type {
   Expectation,
   Ground,
@@ -119,10 +122,7 @@ function awaitedAfter(
     reading.status === "Closed" && chord.end !== undefined;
   if (!isLive(reading) && !isClosedByWhatFollowed) return [];
   const metBy = new Set(
-    reading.restsOn.slice(1).flatMap((id) => {
-      const each = hypotheses.get(id);
-      return each?.kind === "Numeral" ? [each.chordId] : [];
-    }),
+    reading.restsOn.slice(1).flatMap((id) => chordIdsMeeting(hypotheses, id)),
   );
   const goal = goalOf(numeral, chord.chord);
   const expectation = expectationOfChord(hypotheses, reading, chord, {
@@ -132,4 +132,17 @@ function awaitedAfter(
     verdictOn: (next) => metBy.has(next.id),
   });
   return [{ ...expectation, label: labelOf(numeral) }];
+}
+
+/** The chords a ground of an awaited reading names: a numeral's chord, or the chords of a cadential six-four's readings of its six-four. */
+function chordIdsMeeting(
+  hypotheses: Hypotheses,
+  id: string,
+): readonly string[] {
+  const ground = hypotheses.get(id);
+  if (ground?.kind === "Numeral") return [ground.chordId];
+  if (ground?.kind !== "EmbellishingChord") return [];
+  return sixFourReadingIds(hypotheses, ground).flatMap((each) =>
+    chordIdsMeeting(hypotheses, each),
+  );
 }
