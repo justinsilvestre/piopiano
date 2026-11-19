@@ -4,7 +4,7 @@ import { expect, type Page, test } from "./without-built-ins";
 async function openAnalysis(page: Page) {
   await page.goto("/analysis");
   await expect(
-    page.getByRole("button", { name: /^Key: C major\./ }).first(),
+    page.getByRole("button", { name: /^Key: C major, the home key\./ }).first(),
   ).toBeVisible();
 }
 
@@ -50,7 +50,9 @@ test("choosing a reading shows the readings it competes with", async ({
   await openAnalysis(page);
   await page.getByRole("button", { name: "End", exact: true }).click();
   await page
-    .getByRole("button", { name: /^Key: G major\. The music changes key/ })
+    .getByRole("button", {
+      name: /^Key: G major, the dominant key\. The music changes key/,
+    })
     .click();
   await expect(
     page.locator(".analysis-related", { hasText: "Competes with" }),
@@ -65,7 +67,9 @@ test("choosing a reading's bar follows the likeliest way of hearing the passage 
   await page.getByRole("button", { name: "End", exact: true }).click();
   const numeral = page.getByRole("button", { name: /^Numerals: G: viiø⁷\./ });
   await expect(numeral).toHaveCount(0);
-  await page.getByRole("button", { name: /^Key: G major\./ }).click();
+  await page
+    .getByRole("button", { name: /^Key: G major, the dominant key\./ })
+    .click();
   await expect(numeral).toBeVisible();
 });
 
@@ -73,7 +77,7 @@ test("choosing the chosen bar again lets go of it", async ({ page }) => {
   await openAnalysis(page);
   await page.getByRole("button", { name: "End", exact: true }).click();
   const key = page.getByRole("button", {
-    name: /^Key: G major\. The music changes key/,
+    name: /^Key: G major, the dominant key\. The music changes key/,
   });
   await key.click();
   await key.click();
@@ -144,7 +148,9 @@ test("choosing a reading's bar shows a closer look in view", async ({
   await openAnalysis(page);
   await page.getByRole("button", { name: "End", exact: true }).click();
   await page
-    .getByRole("button", { name: /^Key: G major\. The music changes key/ })
+    .getByRole("button", {
+      name: /^Key: G major, the dominant key\. The music changes key/,
+    })
     .click();
   await expect(
     page.locator(".analysis-details", { hasText: "Competes with" }),

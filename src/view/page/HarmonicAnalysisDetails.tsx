@@ -1,9 +1,11 @@
 import { actions } from "#state/app/appAction.ts";
-import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
+import type { Analysis, Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
 import type { Belief, Change } from "#state/harmonicAnalysis/belief.ts";
-import type {
-  Citation,
-  Pattern,
+import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
+import {
+  type Citation,
+  kostka,
+  type Pattern,
 } from "#state/harmonicAnalysis/patterns/pattern.ts";
 import * as Position from "#state/harmonicAnalysis/position.ts";
 import {
@@ -25,11 +27,16 @@ import {
 import { expectationsOnRows } from "#state/page/harmonicAnalysisExpectedOnRows.ts";
 import { changesInWords } from "#state/page/harmonicAnalysisExpertNumeral.ts";
 import { expertRowsOf } from "#state/page/harmonicAnalysisExpertRows.ts";
+import { homeKeyAt } from "#state/page/harmonicAnalysisHomeKey.ts";
 import {
   expectationLookAt,
   readingHeldAt,
   tensionLookAt,
 } from "#state/page/harmonicAnalysisInspected.ts";
+import {
+  keyReadingNamed,
+  keyRelationOf,
+} from "#state/page/harmonicAnalysisKeyNames.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { EvidenceList } from "#view/page/HarmonicAnalysisEvidence.tsx";
 import { ExpectationDetails } from "#view/page/HarmonicAnalysisExpectations.tsx";
@@ -64,7 +71,9 @@ export function HarmonicAnalysisDetails({ model }: { model: Model }) {
         </p>
       </section>
     );
-  const { hypothesis, held, dropped } = details;
+  const { held, dropped } = details;
+  const home = homeKeyAt(analysis, model.eventIndex, model.chosenId);
+  const hypothesis = keyReadingNamed(details.hypothesis, home);
   return (
     // Keyed by the hypothesis so that a newly chosen one is shown from the top.
     <section key={hypothesis.id} className="analysis-panel analysis-details">
@@ -77,6 +86,7 @@ export function HarmonicAnalysisDetails({ model }: { model: Model }) {
       <p className="analysis-claim">
         <TermText text={hypothesis.claim} />
       </p>
+      <KeyRelation sentences={keyRelationOf(details.hypothesis, home)} />
       {hypothesis.pattern !== undefined && (
         <PatternDefinition pattern={hypothesis.pattern} />
       )}
@@ -100,6 +110,7 @@ export function HarmonicAnalysisDetails({ model }: { model: Model }) {
           analysis={analysis}
           held={held}
           eventIndex={model.eventIndex}
+          home={home}
         />
       )}
     </section>
@@ -187,6 +198,26 @@ function ExpertLabelDetails({
   );
 }
 
+/** How a key relates to the home key, and whether the two are closely related, with the textbook page that defines the relations. */
+function KeyRelation({ sentences }: { sentences: readonly string[] }) {
+  if (sentences.length === 0) return null;
+  return (
+    <div className="analysis-related">
+      <h3>How it relates to the home key</h3>
+      {sentences.map((sentence) => (
+        <p key={sentence} className="analysis-rest">
+          <TermText text={sentence} />
+        </p>
+      ))}
+      <p>
+        <cite>{citationText(KEY_RELATIONS_CITATION)}</cite>
+      </p>
+    </div>
+  );
+}
+
+const KEY_RELATIONS_CITATION = kostka(300);
+
 /** What the textbooks call the pattern the hypothesis is an instance of, and where each says so. */
 function PatternDefinition({ pattern }: { pattern: Pattern }) {
   return (
@@ -212,10 +243,12 @@ function HeldDetails({
   analysis,
   held,
   eventIndex,
+  home,
 }: {
   analysis: Analysis;
   held: Held;
   eventIndex: number;
+  home: Key | undefined;
 }) {
   return (
     <>
@@ -234,10 +267,14 @@ function HeldDetails({
         eventIndex={eventIndex}
         readingId={held.belief.hypothesis.id}
       />
-      <Related title="Rests on" beliefs={held.restsOn} />
-      <Related title="Competes with" beliefs={held.rivals} />
-      <Related title="Ruled out by the notes" beliefs={held.ruledOut} />
-      <Related title="Carries" beliefs={held.carries} />
+      <Related title="Rests on" beliefs={held.restsOn} home={home} />
+      <Related title="Competes with" beliefs={held.rivals} home={home} />
+      <Related
+        title="Ruled out by the notes"
+        beliefs={held.ruledOut}
+        home={home}
+      />
+      <Related title="Carries" beliefs={held.carries} home={home} />
       <h3>How it got here</h3>
       <ol className="analysis-history">
         {held.history.map((change) => (
@@ -346,38 +383,54 @@ function RestAndOpen({
 function Related({
   title,
   beliefs,
+  home,
 }: {
   title: string;
   beliefs: readonly Belief[];
+  home: Key | undefined;
 }) {
-  const dispatch = useAppDispatch();
   if (beliefs.length === 0) return null;
   return (
     <div className="analysis-related">
       <h3>{title}</h3>
       <ul>
-        {beliefs.map(({ hypothesis, likelihood }) => (
-          <li key={hypothesis.id}>
-            <button
-              type="button"
-              className="analysis-related-button"
-              title={hypothesis.claim}
-              onClick={() =>
-                dispatch(
-                  actions.harmonicAnalysisHypothesisChosen(hypothesis.id),
-                )
-              }
-            >
-              <span className="analysis-change-layer">
-                {layerName(hypothesis.layer)}
-              </span>{" "}
-              <strong>{labelShown(hypothesis)}</strong>
-              <LikelihoodMeter likelihood={likelihood} />
-            </button>
-          </li>
+        {beliefs.map((belief) => (
+          <RelatedItem
+            key={belief.hypothesis.id}
+            hypothesis={keyReadingNamed(belief.hypothesis, home)}
+            likelihood={belief.likelihood}
+          />
         ))}
       </ul>
     </div>
+  );
+}
+
+function RelatedItem({
+  hypothesis,
+  likelihood,
+}: {
+  hypothesis: Hypothesis;
+  likelihood: number;
+}) {
+  const dispatch = useAppDispatch();
+  return (
+    <li>
+      <button
+        type="button"
+        className="analysis-related-button"
+        title={hypothesis.claim}
+        onClick={() =>
+          dispatch(actions.harmonicAnalysisHypothesisChosen(hypothesis.id))
+        }
+      >
+        <span className="analysis-change-layer">
+          {layerName(hypothesis.layer)}
+        </span>{" "}
+        <strong>{labelShown(hypothesis)}</strong>
+        <LikelihoodMeter likelihood={likelihood} />
+      </button>
+    </li>
   );
 }
 
