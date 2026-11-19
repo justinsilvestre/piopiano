@@ -22,6 +22,7 @@ import {
   rankFinder,
 } from "#state/harmonicAnalysis/beliefRank.ts";
 import {
+  FILTERED_LAYERS,
   READINGS_BESIDE_A_NUMERAL,
   type Shown,
 } from "#state/page/harmonicAnalysisBarsShown.ts";
@@ -209,7 +210,7 @@ function keyOrderFinder(
   analysis: Analysis,
   eventIndex: number,
 ): (belief: Belief) => number {
-  const rankShownOf = rankShownFinder(analysis, eventIndex);
+  const rankShownOf = rankShownFinder(analysis, eventIndex, undefined);
   return (belief) =>
     belief.hypothesis.layer === "Key"
       ? RANK_ORDER.indexOf(rankShownOf(belief))
@@ -219,14 +220,24 @@ function keyOrderFinder(
 /**
  * Finds the rank a reading is shown with, in the order of its row, its type, and the word that says how likely it is:
  * that of `keyRankFinder` for a key weighed by place, and that of `rankFinder` for any other reading.
+ * In the lanes that show only what goes with the interpretation followed, given by its members, a reading it does not take is close at best,
+ * so that a bar drawn beside the followed reading of a chord is never called the most likely.
  */
 export function rankShownFinder(
   analysis: Analysis,
   eventIndex: number,
+  memberIds: ReadonlySet<string> | undefined,
 ): (belief: Belief) => Rank {
   const rankOf = rankFinder(analysis, eventIndex);
   const keyRankOf = keyRankFinder(analysis, eventIndex);
-  return (belief) => keyRankOf(belief) ?? rankOf(belief);
+  const isBeside = ({ hypothesis }: Belief) =>
+    memberIds !== undefined &&
+    FILTERED_LAYERS.includes(hypothesis.layer) &&
+    !memberIds.has(hypothesis.id);
+  return (belief) => {
+    const rank = keyRankOf(belief) ?? rankOf(belief);
+    return rank === "MostLikely" && isBeside(belief) ? "Close" : rank;
+  };
 }
 
 /**
