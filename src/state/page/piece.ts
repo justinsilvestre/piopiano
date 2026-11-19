@@ -14,6 +14,7 @@ import * as SoundEffect from "#state/effects/soundEffects.ts";
 import type { Piece } from "#state/library/piece.ts";
 import * as Section from "#state/library/section.ts";
 import * as SectionOutline from "#state/library/sectionOutline.ts";
+import * as NoteColors from "#state/noteColors.ts";
 import * as PieceKeys from "#state/page/pieceKeys.ts";
 import * as PiecePlay from "#state/page/piecePlay.ts";
 import * as SectionSuggestions from "#state/page/sectionSuggestions.ts";
@@ -24,7 +25,9 @@ import * as Attempt from "#state/progress/attempt.ts";
 import * as Score from "#state/progress/score.ts";
 import * as Hand from "#state/score/hand.ts";
 import * as Key from "#state/score/key.ts";
+import * as KeySignature from "#state/score/keySignature.ts";
 import type { Measure } from "#state/score/measure.ts";
+import * as NoteColoring from "#state/score/noteColoring.ts";
 import * as Schedule from "#state/score/schedule.ts";
 import * as Step from "#state/score/step.ts";
 import * as Session from "#state/session.ts";
@@ -386,6 +389,20 @@ function firstStepOfMeasure(
 /** The key shown for the piece: the user's choice, if any, or else the key the app worked out. */
 export function pieceKey(model: Model): Key.Key | undefined {
   return Key.shown(model.piece.chosenKey, PieceKeys.ofPiece(model.keys));
+}
+
+/** The colors the piece's notes are drawn in, counted from the piece's key, or undefined when note colors are off. */
+export function noteColoring(
+  noteColors: NoteColors.NoteColors,
+  model: Model,
+): NoteColoring.NoteColoring | undefined {
+  const coloring = NoteColors.coloringToDraw(noteColors);
+  if (coloring === undefined) return undefined;
+  const firstSignature =
+    model.score.kind === "Loaded"
+      ? (model.score.steps[0]?.keySignature ?? KeySignature.none)
+      : KeySignature.none;
+  return NoteColoring.forPiece(coloring, pieceKey(model), firstSignature);
 }
 
 /** The key the app works out for an inclusive range of measures. */

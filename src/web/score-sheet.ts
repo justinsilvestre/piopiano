@@ -5,10 +5,12 @@ import {
   OpenSheetMusicDisplay,
 } from "opensheetmusicdisplay";
 import { equals } from "#core/equals.ts";
+import type { NoteColoring } from "#state/score/noteColoring.ts";
 import { type CursorPlace, followsOn } from "#web/score-cursor-path.ts";
 import { ScoreLineDisplay } from "#web/score-line-display.ts";
 import { extractMeasures } from "#web/score-measures.ts";
 import { withoutNoChordSymbols } from "#web/score-no-chord-symbols.ts";
+import { colorNotes } from "#web/score-note-colors.ts";
 import {
   type Extent,
   scrollDistance,
@@ -45,7 +47,7 @@ type Ghost = {
 
 /**
  * `<score-sheet>` renders a MusicXML string with OpenSheetMusicDisplay and exposes the step model.
- * Properties: `xml`, `marks`, `noteFills`, colors for single note heads of the steps the cursor has reached, and `ghosts`, faint note heads drawn beside them. Attributes: `cursor-index`, `zoom`, `range-start`, `range-end`, `cursor-state`,
+ * Properties: `xml`, `marks`, `noteColoring`, the colors notes are drawn in when note colors are on, `noteFills`, colors for single note heads of the steps the cursor has reached, and `ghosts`, faint note heads drawn beside them. Attributes: `cursor-index`, `zoom`, `range-start`, `range-end`, `cursor-state`,
  * `divisions` (comma-separated measure numbers to mark as the start of a new section),
  * `suggestion-starts` (comma-separated `number=label` pairs marking where suggested sections begin, such as `9=B`),
  * `highlight-measures` (comma-separated measure numbers to highlight lightly), `tapped-measure` (a measure to outline),
@@ -77,6 +79,7 @@ export class ScoreSheet extends HTMLElement {
   private xmlValue = "";
   private marksValue: Marks = { correct: [], wrong: [], missed: [] };
   private noteFillsValue: readonly NoteFill[] = [];
+  private noteColoringValue: NoteColoring | undefined;
   private ghostsValue: readonly Ghost[] = [];
   private ghostLayer!: HTMLDivElement;
   /** Where each step was drawn, in pixels from the left of the element, on a single line. */
@@ -113,6 +116,12 @@ export class ScoreSheet extends HTMLElement {
   set marks(value: Marks) {
     this.marksValue = value;
     this.paintMarks();
+  }
+
+  set noteColoring(value: NoteColoring | undefined) {
+    if (equals(value, this.noteColoringValue)) return;
+    this.noteColoringValue = value;
+    if (this.osmd) this.render();
   }
 
   set noteFills(value: readonly NoteFill[]) {
@@ -245,6 +254,7 @@ export class ScoreSheet extends HTMLElement {
     if (!osmd) return;
     osmd.Zoom = this.integerAttribute("zoom", 100) / 100;
     osmd.render();
+    this.colorNotes();
     this.notesByIndex.clear();
     this.headsByIndex.clear();
     this.places = [];
@@ -310,12 +320,18 @@ export class ScoreSheet extends HTMLElement {
       right: visible.right - origin + visible.width,
     });
     if (!isChanged) return;
+    this.colorNotes();
     this.headsByIndex.clear();
     this.paintMarks();
     this.drawGhosts();
     const extent = osmd.drawnExtent();
     if (extent)
       this.dispatchEvent(new CustomEvent("stretch-drawn", { detail: extent }));
+  }
+
+  private colorNotes() {
+    if (this.osmd && this.noteColoringValue)
+      colorNotes(this.osmd, this.noteColoringValue);
   }
 
   private scheduleRerender() {

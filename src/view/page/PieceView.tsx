@@ -189,7 +189,14 @@ function PieceScoreSheet({
   const range = Piece.shownRange(session, model);
   return (
     <ScoreSheet
-      properties={{ xml: model.piece.musicXml, marks: encodeMarks(model) }}
+      properties={{
+        xml: model.piece.musicXml,
+        marks: encodeMarks(model),
+        noteColoring: Piece.noteColoring(
+          session.data.settings.noteColors,
+          model,
+        ),
+      }}
       attributes={{
         "cursor-index": String(model.cursor),
         zoom: String(model.zoomPercent),

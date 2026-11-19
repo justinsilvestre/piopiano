@@ -3,12 +3,13 @@ import type { ScoreInfo } from "#state/page/piece.ts";
 import * as PiecePlay from "#state/page/piecePlay.ts";
 import type { Model, Verdict } from "#state/page/scalesExercise.ts";
 import type { Phase, Run } from "#state/page/scalesExerciseRun.ts";
-import { tempoBpm } from "#state/page/scalesExerciseRun.ts";
+import { noteColoring, tempoBpm } from "#state/page/scalesExerciseRun.ts";
 import type { Marks } from "#state/play/engine.ts";
 import * as Item from "#state/scales/item.ts";
 import * as Level from "#state/scales/level.ts";
 import type { Request } from "#state/scales/request.ts";
 import * as Requirements from "#state/scales/requirements.ts";
+import type * as NoteColoring from "#state/score/noteColoring.ts";
 import type { Session } from "#state/session.ts";
 import { percentOrDash } from "#state/ui/format.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
@@ -43,7 +44,14 @@ function Contents({ session, model }: { session: Session; model: Model }) {
         <Header model={model} run={model.run} />
         <NoticeLine notice={model.notice} />
         <PhaseControls run={model.run} />
-        <Notation model={model} run={model.run} />
+        <Notation
+          model={model}
+          run={model.run}
+          noteColoring={noteColoring(
+            session.data.settings.noteColors,
+            model.run,
+          )}
+        />
         <Results model={model} run={model.run} />
       </>
     );
@@ -219,7 +227,15 @@ function tempoText(run: Run): string {
  * While hidden it takes no height, so that the page cannot be scrolled to an empty area.
  * It is keyed by the item's position, so that each item gets a fresh score.
  */
-function Notation({ model, run }: { model: Model; run: Run }) {
+function Notation({
+  model,
+  run,
+  noteColoring,
+}: {
+  model: Model;
+  run: Run;
+  noteColoring: NoteColoring.NoteColoring | undefined;
+}) {
   const dispatch = useAppDispatch();
   const isShown = run.phase.kind === "Finished";
   return (
@@ -234,7 +250,11 @@ function Notation({ model, run }: { model: Model; run: Run }) {
     >
       <ScoreSheet
         key={model.position}
-        properties={{ xml: run.musicXml, marks: encodeMarks(run.phase) }}
+        properties={{
+          xml: run.musicXml,
+          marks: encodeMarks(run.phase),
+          noteColoring,
+        }}
         attributes={{
           zoom: String(zoomPercent),
           "cursor-index": String(cursorOf(run.phase)),

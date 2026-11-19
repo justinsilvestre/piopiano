@@ -7,7 +7,7 @@ import { compare, sort } from "#core/compare.ts";
 import { unique } from "#core/list.ts";
 import type { Zone } from "#core/time.ts";
 import { type Day, dayKey } from "#state/calendar.ts";
-import type { Attempt } from "#state/scales/attempt.ts";
+import type { Attempt, Kind } from "#state/scales/attempt.ts";
 import type { Item as ItemType } from "#state/scales/item.ts";
 import * as Item from "#state/scales/item.ts";
 
@@ -118,7 +118,12 @@ function countedAttempts(
 }
 
 function isCounted(attempt: Attempt): boolean {
-  switch (attempt.kind) {
+  return isCountedKind(attempt.kind);
+}
+
+/** Whether attempts of a kind count toward an item's standing. Playing an item again or from its score does not. */
+export function isCountedKind(kind: Kind): boolean {
+  switch (kind) {
     case "Daily":
       return true;
     case "LevelCheck":

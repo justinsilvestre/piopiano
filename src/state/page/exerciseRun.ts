@@ -5,9 +5,11 @@
 import { idiv } from "#core/basics.ts";
 import type { Posix } from "#core/time.ts";
 import type { Update } from "#state/app/updated.ts";
+import type * as NoteColors from "#state/noteColors.ts";
 import * as PiecePlay from "#state/page/piecePlay.ts";
 import type * as Engine from "#state/play/engine.ts";
 import type { Timing } from "#state/practice/engine.ts";
+import * as NoteColoring from "#state/score/noteColoring.ts";
 import type { Step } from "#state/score/step.ts";
 import type { Session } from "#state/session.ts";
 import type { Exercise } from "#state/sightReading/exercise.ts";
@@ -83,6 +85,16 @@ export function fresh(
     steps: [],
     phase: { kind: "Building" },
   };
+}
+
+/** The colors a run's notes are drawn in. Only an exercise read again, which leaves the user's standing as it is, is drawn with them. */
+export function noteColoring(
+  noteColors: NoteColors.NoteColors,
+  run: Run,
+): NoteColoring.NoteColoring | undefined {
+  return run.kind === "Repeat"
+    ? NoteColoring.inSignatureKeys(noteColors)
+    : undefined;
 }
 
 /** A stored exercise to read again. */
