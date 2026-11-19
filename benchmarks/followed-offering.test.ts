@@ -9,7 +9,11 @@ import type {
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { key } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
 import { chordOfNumeral } from "./chord-of-numeral";
-import { followedOffering, isFollowed } from "./followed-offering";
+import {
+  followedOffering,
+  isFollowed,
+  wasFollowedAt,
+} from "./followed-offering";
 import { readingAt, standingOf } from "./reading-standing";
 
 const unlikely = (chord: ChordHypothesis): ChordHypothesis => ({
@@ -80,5 +84,26 @@ describe("standingOf, counting followed chords as offered", () => {
 
   it("finds a reading held only by a span never brought up to date never opened", () => {
     expect(standingAtOne(closed(open), closed(open))).toBe("NeverOpened");
+  });
+});
+
+describe("wasFollowedAt", () => {
+  const sounding = chordForTest("c", [0, undefined]);
+  const snapshots = [
+    snapshotWith(sounding),
+    snapshotWith(sounding),
+    snapshotWith(unlikely(sounding)),
+  ];
+
+  it("finds a hypothesis dropped while open followed up to the last event at which it was live", () => {
+    expect(wasFollowedAt(snapshots, 2)(unlikely(sounding), 1)).toBe(true);
+  });
+
+  it("finds it not followed after the last event at which it was live", () => {
+    expect(wasFollowedAt(snapshots, 2)(unlikely(sounding), 2)).toBe(false);
+  });
+
+  it("reads no snapshot after the one given", () => {
+    expect(wasFollowedAt(snapshots, 0)(unlikely(sounding), 1)).toBe(false);
   });
 });

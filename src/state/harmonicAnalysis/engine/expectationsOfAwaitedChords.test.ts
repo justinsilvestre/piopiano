@@ -110,5 +110,14 @@ describe("awaitedChordExpectations", () => {
         ),
       ).toEqual(["GoneAgainst"]);
     });
+
+    it("is met by a cadential six-four that delays the V the applied chord leads to", () => {
+      expect(
+        outcomesOf(
+          heardAfter(I, VofV, sixFour, V),
+          "tonicization:tonicization:numeral:chord:1:D:C",
+        ),
+      ).toEqual(["Met"]);
+    });
   });
 });

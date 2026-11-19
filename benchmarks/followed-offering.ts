@@ -38,3 +38,20 @@ export function followedOffering(
       }),
   };
 }
+
+/**
+ * Whether a hypothesis that is no longer live was still followed at the event: whether it was live there or later, in a snapshot up to the one read.
+ * A hypothesis dropped while still open has no end, so this bounds its span at the last event at which it was live.
+ */
+export function wasFollowedAt(
+  snapshots: readonly Pick<Snapshot, "hypotheses">[],
+  upTo: number,
+): Offering["hasReached"] {
+  return (hypothesis, event) => {
+    for (let at = Math.min(upTo, snapshots.length - 1); at >= event; at--) {
+      const then = snapshots[at]?.hypotheses.get(hypothesis.id);
+      if (then !== undefined && isLive(then)) return true;
+    }
+    return false;
+  };
+}

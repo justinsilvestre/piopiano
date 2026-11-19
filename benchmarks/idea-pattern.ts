@@ -4,6 +4,7 @@
  * and an applied chord as the tonicization of the chord it applies to (Burstein & Straus, p. 341; Kostka, Payne & Almén, p. 256).
  * The pattern is scored as an engine hypothesis, as chords and cadences are: offered while a hypothesis of it spans the moment and is live,
  * preferred where the engine's likeliest way of hearing takes it, set aside where only an unlikely or closed one spans the moment, and never offered.
+ * A hypothesis dropped while still open has no end, so it spans the moment only if the engine followed it that far (`hasReached`).
  */
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import {
@@ -18,6 +19,7 @@ import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 import { ofKindAt } from "./hypothesis-index.ts";
 import { appliedKeyOf, type Idea } from "./idea-of-label.ts";
 import type { PlacedLabel } from "./place-labels.ts";
+import type { Offering } from "./reading-standing.ts";
 import { isSameKey } from "./same-reading.ts";
 
 export type PatternStanding =
@@ -26,13 +28,18 @@ export type PatternStanding =
   | "SetAside"
   | "NeverOffered";
 
-type Reading = Pick<Snapshot, "hypotheses" | "likelihoods" | "rankings">;
+/** A snapshot, with the events up to which each hypothesis that is no longer live was followed. */
+export type PatternReading = Pick<
+  Snapshot,
+  "hypotheses" | "likelihoods" | "rankings"
+> &
+  Readonly<{ hasReached?: Offering["hasReached"] }>;
 
 /** Where the idea's own pattern stands at the event, or nothing for an idea the engine names only through its chord. */
 export function patternStandingOf(
   idea: Idea,
   label: PlacedLabel,
-  reading: Reading,
+  reading: PatternReading,
   event: number,
 ): PatternStanding | undefined {
   const isInstance = instanceTestOf(idea, label);
@@ -41,7 +48,13 @@ export function patternStandingOf(
     reading.hypotheses,
     KINDS[idea] ?? "Key",
     event,
-  ).filter(isInstance);
+  ).filter(
+    (each) =>
+      isInstance(each) &&
+      (isLive(each) ||
+        each.end !== undefined ||
+        (reading.hasReached?.(each, event) ?? true)),
+  );
   const live = found.filter(isLive);
   const way = likeliestWayOfHearing(reading.rankings);
   if (live.some((each) => takes(way, reading.hypotheses, each.id)))

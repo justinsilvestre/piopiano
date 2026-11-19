@@ -1,8 +1,15 @@
 /**
- * Tonicizations. One opens on an applied dominant or leading-tone chord, and is confirmed once the triad it leads to follows in the same key.
+ * Tonicizations. One opens on an applied dominant or leading-tone chord, and is confirmed once the triad it leads to follows in the same key,
+ * with or without a seventh.
  * It closes if a chord other than that triad follows.
+ * An applied chord of V may reach V through a cadential six-four, since the six-four and the V after it together stand for V
+ * (Kostka, Payne & Almén, pp. 261, 276 and 286; Burstein & Straus, p. 351). Until V arrives, such a tonicization waits on the six-four.
  */
 
+import {
+  cadentialSixFourId,
+  sixFourReadingIds,
+} from "#state/harmonicAnalysis/engine/cadentialSixFourHypotheses.ts";
 import type {
   ChordHypothesis,
   Hypothesis,
@@ -22,11 +29,24 @@ import {
   near,
   ofKinds,
 } from "#state/harmonicAnalysis/engine/revision.ts";
+import type { Quality } from "#state/harmonicAnalysis/patterns/chord.ts";
 import { keyId, keyName } from "#state/harmonicAnalysis/patterns/key.ts";
 import {
   numeralConditions,
   tonicization,
 } from "#state/harmonicAnalysis/patterns/numeral.ts";
+
+/**
+ * The chords a tonicization may reach: a major or minor triad, or that triad with a seventh added,
+ * as an applied dominant may lead to V⁷ instead of V (Burstein & Straus, p. 351).
+ */
+const GOAL_QUALITIES: readonly Quality[] = [
+  "Major",
+  "Minor",
+  "MajorSeventh",
+  "DominantSeventh",
+  "MinorSeventh",
+];
 
 export function derivedTonicizations(
   hypotheses: ReadonlyMap<string, Hypothesis>,
@@ -36,7 +56,10 @@ export function derivedTonicizations(
   const ranges = changedRanges(
     changes,
     hypotheses,
-    (each) => each.kind === "Numeral" || each.kind === "Chord",
+    (each) =>
+      each.kind === "Numeral" ||
+      each.kind === "Chord" ||
+      each.kind === "EmbellishingChord",
     latest,
   );
   const numerals = near(hypotheses, ["Numeral"], ranges.merged, 1).flatMap(
@@ -59,10 +82,20 @@ export function derivedTonicizations(
               each.numeral.kind === "Diatonic" &&
               each.numeral.degree === applied.numeral.degree &&
               chordOf(each).start === end &&
-              ["Major", "Minor"].includes(chordOf(each).chord.quality),
+              GOAL_QUALITIES.includes(chordOf(each).chord.quality),
           );
-    if (end !== undefined && goals.length === 0) continue;
-    const hypothesis = opened(applied, goals);
+    const sixFour =
+      end === undefined ? undefined : delayingSixFour(hypotheses, applied, end);
+    const isResolved =
+      sixFour !== undefined &&
+      sixFourReadingIds(hypotheses, sixFour).length < sixFour.restsOn.length;
+    if (end !== undefined && goals.length === 0 && sixFour === undefined)
+      continue;
+    const hypothesis = opened(
+      applied,
+      isResolved ? [...goals, sixFour] : goals,
+      isResolved || sixFour === undefined ? [] : [sixFour],
+    );
     found.set(hypothesis.id, hypothesis);
   }
   return rebuiltFrom(
@@ -75,9 +108,22 @@ export function derivedTonicizations(
   );
 }
 
+/** The live cadential six-four, in the applied chord's key, that begins where an applied chord of V ends. */
+function delayingSixFour(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  applied: NumeralHypothesis,
+  end: number,
+): Hypothesis | undefined {
+  if (applied.numeral.degree !== 5) return undefined;
+  const found = hypotheses.get(cadentialSixFourId(end, applied.key));
+  return found !== undefined && isLive(found) ? found : undefined;
+}
+
+/** The tonicization reached from the applied chord, confirmed by its goals, or awaiting them, resting on what it awaits. */
 function opened(
   applied: NumeralHypothesis,
-  goals: readonly NumeralHypothesis[],
+  goals: readonly Hypothesis[],
+  awaited: readonly Hypothesis[] = [],
 ): TonicizationHypothesis {
   const [goal] = goals;
   const target = applied.numeral.text.split("/")[1] ?? "";
@@ -106,7 +152,7 @@ function opened(
     end: goal?.end,
     status: goal === undefined ? "Open" : goal.status,
     fit: goal === undefined ? 1 / 2 : 1,
-    restsOn: [applied.id, ...goals.map((each) => each.id)],
+    restsOn: [applied.id, ...[...goals, ...awaited].map((each) => each.id)],
     reasons,
     key: applied.key,
     degree: applied.numeral.degree,

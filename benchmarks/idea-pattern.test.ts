@@ -152,6 +152,34 @@ describe("patternStandingOf", () => {
       ).toBe("Preferred");
     });
 
+    it("finds one dropped while open set aside where it was followed", () => {
+      expect(
+        patternStandingOf(
+          "Applied",
+          labelOf(APPLIED),
+          {
+            ...readingOf([tonicized({ status: "Unlikely", end: undefined })]),
+            hasReached: (_, event) => event <= 1,
+          },
+          1,
+        ),
+      ).toBe("SetAside");
+    });
+
+    it("finds one dropped while open never offered after it was last followed", () => {
+      expect(
+        patternStandingOf(
+          "Applied",
+          labelOf(APPLIED),
+          {
+            ...readingOf([tonicized({ status: "Unlikely", end: undefined })]),
+            hasReached: (_, event) => event < 1,
+          },
+          1,
+        ),
+      ).toBe("NeverOffered");
+    });
+
     it("finds a tonicization of another degree never offered", () => {
       expect(
         patternStandingOf(
