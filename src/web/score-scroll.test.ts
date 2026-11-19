@@ -34,16 +34,26 @@ describe("scrollDistance", () => {
 });
 
 describe("sidewaysScroll", () => {
-  const view = { left: 0, width: 600, scrollLeft: 0, scrollWidth: 6000 };
+  const view = {
+    left: 0,
+    width: 600,
+    inset: 100,
+    scrollLeft: 0,
+    scrollWidth: 6000,
+  };
 
   it("leaves the line where it is while the cursor is well inside the view", () => {
-    expect(sidewaysScroll({ left: 300, right: 302 }, view).distance).toBe(0);
+    expect(sidewaysScroll({ left: 400, right: 402 }, view).distance).toBe(0);
   });
 
-  it("brings a cursor beyond the right edge to a third of the way across", () => {
+  it("brings a cursor beyond the right edge to where the music just heard stays in view before it", () => {
     expect(sidewaysScroll({ left: 2000, right: 2002 }, view).distance).toBe(
-      1800,
+      1675,
     );
+  });
+
+  it("brings a cursor too near the covered left edge back to the same place", () => {
+    expect(sidewaysScroll({ left: 150, right: 152 }, view).distance).toBe(-175);
   });
 
   it("glides to a cursor just past the edge", () => {

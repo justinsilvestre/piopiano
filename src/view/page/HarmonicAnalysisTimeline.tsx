@@ -541,6 +541,8 @@ const BarButton = memo(function BarButton({
   const width = Math.max(right - left, 14);
   const room = Math.max(width, positions.leftAt(roomEnd) - GAP - left);
   const voice = voiceOf(hypothesis);
+  const liesBack =
+    hypothesis.layer === "Cadence" && right >= labelWidthOf(hypothesis.label);
   return (
     <button
       type="button"
@@ -553,9 +555,7 @@ const BarButton = memo(function BarButton({
         width < NARROW_BELOW && "narrow",
         width < TIGHT_BELOW && "tight",
         width < NARROW_BELOW && room > width && "spills",
-        hypothesis.layer === "Cadence" &&
-          right >= labelWidthOf(hypothesis.label) &&
-          "lies-back",
+        liesBack && "lies-back",
         change && `changed changed-${change.toLowerCase()}`,
         `emphasis-${emphasis.toLowerCase()}`,
         voice && `voice voice-${voice.toLowerCase()}`,
@@ -568,6 +568,10 @@ const BarButton = memo(function BarButton({
           "--likelihood": likelihood,
           "--bar-width": `${width}px`,
           "--room": `${room}px`,
+          "--bar-left": left,
+          "--label-left": liesBack
+            ? right - labelWidthOf(hypothesis.label)
+            : left,
         } as CSSProperties
       }
       title={hypothesis.claim}
@@ -612,7 +616,14 @@ function DroppedKeyBar({
     <button
       type="button"
       className="analysis-bar analysis-dropped-key"
-      style={{ left, width, top: row * ROW_HEIGHT }}
+      style={
+        {
+          left,
+          width,
+          top: row * ROW_HEIGHT,
+          "--bar-left": left,
+        } as CSSProperties
+      }
       title={dropped.reason}
       aria-label={`Key: ${dropped.label}. ${dropped.reason}`}
       onClick={() =>

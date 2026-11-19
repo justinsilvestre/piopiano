@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import type { CSSProperties } from "react";
 import { actions } from "#state/app/appAction.ts";
 import type { Inspected } from "#state/page/harmonicAnalysis.ts";
 import {
@@ -77,7 +78,14 @@ function ExpertBarButton({
     <button
       type="button"
       className={clsx("analysis-bar analysis-expert-bar", isChosen && "chosen")}
-      style={{ left, width, top: LANE_PADDING }}
+      style={
+        {
+          left,
+          width,
+          top: LANE_PADDING,
+          "--bar-left": left,
+        } as CSSProperties
+      }
       title={`${row.name}: ${named}`}
       aria-label={`${row.name}: ${named}, from measure ${bar.first.measure}, beat ${bar.first.beat}`}
       aria-pressed={isChosen}

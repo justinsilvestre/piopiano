@@ -44,7 +44,14 @@ export function ChordGroupBar({
     <button
       type="button"
       className={clsx("analysis-group-bar", isExpanded && "open")}
-      style={{ left, width, top: row * ROW_HEIGHT }}
+      style={
+        {
+          left,
+          width,
+          top: row * ROW_HEIGHT,
+          "--bar-left": left,
+        } as CSSProperties
+      }
       aria-expanded={isExpanded}
       aria-controls={`chord-group-${group.id}`}
       onClick={() => dispatch(actions.harmonicAnalysisChordGroupToggled(ids))}
