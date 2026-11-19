@@ -9,7 +9,11 @@ import {
 } from "#state/harmonicAnalysis/analysis.ts";
 import { emerged, heard } from "#state/harmonicAnalysis/authoring.ts";
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
-import { cadentialSixFourPassageForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
+import {
+  cadentialSixFourPassageForTest,
+  numeralForTest,
+  progressionForTest,
+} from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import { rankedInterpretationsAt } from "#state/harmonicAnalysis/rankedInterpretations.ts";
 
@@ -311,5 +315,140 @@ describe("rankedInterpretationsAt for a cadential six-four with rival resolution
 
   it("takes the six-four with the one resolution the interpretation takes", () => {
     expect(members.has("cadential")).toBe(true);
+  });
+});
+
+/** The analysis with the fits given set on the revisions of its last event. */
+function withFits(
+  analysis: Analysis,
+  fits: Readonly<Record<string, number>>,
+): Analysis {
+  const events = analysis.events.map((event, index) =>
+    index < analysis.events.length - 1
+      ? event
+      : {
+          ...event,
+          revisions: event.revisions.map((revision) => ({
+            ...revision,
+            fit: fits[revision.hypothesisId],
+          })),
+        },
+  );
+  return { ...analysis, events };
+}
+
+/**
+ * Two rival groupings of the music, equally likely. The one that fits its pattern better rests on a numeral of the second chord,
+ * which the interpretation takes only through what it rests on, and the other rests on the second chord alone.
+ */
+describe("rankedInterpretationsAt with a rival whose ground is taken late", () => {
+  const whole: Span = { start: 0, end: undefined };
+  const analysis = withFits(
+    twoChordPassage(
+      [
+        readingOf("early", "Harmony"),
+        readingOf("late", "Harmony"),
+        numeralOf("late numeral", "late"),
+        readingOf("better", "Phrase", {
+          dependsOn: ["late numeral"],
+          rivals: ["worse"],
+        }),
+        readingOf("worse", "Phrase", { dependsOn: ["late"] }),
+      ],
+      { early, late, "late numeral": late, better: whole, worse: whole },
+      {},
+      ["early", "late"],
+    ),
+    { better: 1, worse: 0.5 },
+  );
+  const members =
+    rankedInterpretationsAt(analysis, 1)?.[0]?.memberIds ?? new Set();
+
+  it("takes the reading that fits better", () => {
+    expect(members.has("better")).toBe(true);
+  });
+});
+
+/**
+ * A tonic and a dominant over the first chord, then the second chord, which the best path takes, and a rival reading of it as a tonic,
+ * which it does not. The engine heard a progression from the tonic through the dominant to that tonic, proposed with it at the second event.
+ */
+describe("rankedInterpretationsAt for a progression whose newest numeral is not taken yet", () => {
+  const firstHalf: Span = { start: 0, end: 0.25 };
+  const secondHalf: Span = { start: 0.25, end: 0.5 };
+  const held = [
+    numeralForTest("tonic", [0, 1]),
+    { ...numeralForTest("dominant", [1, 2]), harmonicFunction: "Dominant" },
+    numeralForTest("arrival", [2, undefined]),
+    progressionForTest(
+      "progression",
+      [0, undefined],
+      ["tonic", "dominant", "arrival"],
+    ),
+  ] as const;
+  const snapshot = {
+    hypotheses: new Map(held.map((each) => [each.id, each])),
+  } as unknown as Snapshot;
+  const analysis: Analysis = {
+    ...twoChordPassage(
+      [
+        readingOf("early", "Harmony"),
+        readingOf("late", "Harmony"),
+        readingOf("late other", "Harmony", { rivals: ["late"] }),
+        numeralOf("tonic", "early"),
+        numeralOf("dominant", "early"),
+        numeralOf("arrival", "late other"),
+        readingOf("progression", "Phrase", {
+          dependsOn: ["tonic", "dominant", "arrival"],
+        }),
+      ],
+      {
+        early,
+        late,
+        "late other": late,
+        tonic: firstHalf,
+        dominant: secondHalf,
+        arrival: late,
+        progression: { start: 0, end: undefined },
+      },
+      {},
+      ["early", "late"],
+    ),
+    snapshots: [snapshot, snapshot],
+  };
+  const members =
+    rankedInterpretationsAt(analysis, 1)?.[0]?.memberIds ?? new Set();
+
+  it("takes the progression as heard up to its dominant", () => {
+    expect(members.has("progression")).toBe(true);
+  });
+});
+
+/** Two rival groupings of the music, equally likely and fitting alike, one begun at each chord, the later one proposed first. */
+describe("rankedInterpretationsAt with equally likely rivals", () => {
+  const analysis = twoChordPassage(
+    [
+      readingOf("early", "Harmony"),
+      readingOf("late", "Harmony"),
+      readingOf("from late", "Phrase", {
+        dependsOn: ["late"],
+        rivals: ["from early"],
+      }),
+      readingOf("from early", "Phrase", { dependsOn: ["early"] }),
+    ],
+    {
+      early,
+      late,
+      "from late": late,
+      "from early": { start: 0, end: undefined },
+    },
+    {},
+    ["early", "late"],
+  );
+  const members =
+    rankedInterpretationsAt(analysis, 1)?.[0]?.memberIds ?? new Set();
+
+  it("takes the one begun first", () => {
+    expect(members.has("from early")).toBe(true);
   });
 });

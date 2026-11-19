@@ -7,12 +7,14 @@ import type {
   Hypothesis,
   KeyHypothesis,
   NumeralHypothesis,
+  ProgressionHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { entryOf } from "#state/harmonicAnalysis/patterns/chord.ts";
 import { chord } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
 import { cadentialSixFour } from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
 import { tonicFunction } from "#state/harmonicAnalysis/patterns/harmonicFunction.ts";
 import { majorKey } from "#state/harmonicAnalysis/patterns/key.ts";
+import { entryOfShape } from "#state/harmonicAnalysis/patterns/progression.ts";
 import { bass } from "#state/harmonicAnalysis/patterns/voice.ts";
 
 /** A hypothesis of C major with the given id and span, resting on the given ids. */
@@ -62,6 +64,30 @@ export function numeralForTest(
     key: { tonic: { letter: "C", alter: 0 }, mode: "Major" },
     chordId: restsOn[0] ?? "",
     harmonicFunction: "Tonic",
+  };
+}
+
+/** A tonic–dominant–tonic progression in C major with the given id and span, resting on the given numerals in order. */
+export function progressionForTest(
+  id: string,
+  [start, end]: readonly [number, number | undefined],
+  restsOn: readonly string[],
+): ProgressionHypothesis {
+  return {
+    kind: "Progression",
+    id,
+    layer: "Phrase",
+    label: "T–D–T in C major",
+    claim: "In C major, the chords move tonic, then dominant, then tonic.",
+    pattern: entryOfShape("TonicDominantTonic"),
+    start,
+    end,
+    status: end === undefined ? "Open" : "Ended",
+    fit: 1,
+    restsOn,
+    reasons: [],
+    shape: "TonicDominantTonic",
+    key: { tonic: { letter: "C", alter: 0 }, mode: "Major" },
   };
 }
 
