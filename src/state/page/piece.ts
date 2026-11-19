@@ -836,11 +836,6 @@ function respond(
         ...noteColors,
         enabled: !noteColors.enabled,
       }));
-    case ActionType.PIECE_NOTE_PALETTE_CHOSEN:
-      return noteColorsChanged(session, model, (noteColors) => ({
-        ...noteColors,
-        paletteId: action.paletteId,
-      }));
     case ActionType.PIECE_SCREEN_KEY_PRESSED:
       return pageUpdated(
         model,

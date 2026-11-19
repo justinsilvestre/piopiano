@@ -132,6 +132,14 @@ describe("noteLook", () => {
     });
   });
 
+  describe("when a written accidental alters the note", () => {
+    it("outlines a sharpened note in the color of the degree above", () => {
+      expect(
+        noteLook(coloringIn(G_MAJOR, 1), note("C", 1), "Sharp", sig(1)).outline,
+      ).toBe(COLORS[4]);
+    });
+  });
+
   describe("when an accidental cancels the key signature", () => {
     it("draws the plain outline", () => {
       expect(
@@ -174,25 +182,25 @@ describe("noteLook", () => {
 });
 
 describe("signatureFills", () => {
-  it("fills each sharp with the lightened color of the degree above its letter", () => {
+  it("fills each sharp with the lightened color of the note it raises", () => {
     const eMajor: Key = {
       tonic: { letter: "E", alteration: 0 },
       mode: "Major",
     };
     expect(signatureFills(coloringIn(eMajor, 4), sig(4))).toEqual(
-      [COLORS[2], COLORS[6], COLORS[3], COLORS[0]].map((color) =>
+      [COLORS[1], COLORS[5], COLORS[2], COLORS[6]].map((color) =>
         lightened(color ?? ""),
       ),
     );
   });
 
-  it("fills each flat with the lightened color of the degree below its letter", () => {
+  it("fills each flat with the lightened color of the note it lowers", () => {
     const bFlatMajor: Key = {
       tonic: { letter: "B", alteration: -1 },
       mode: "Major",
     };
     expect(signatureFills(coloringIn(bFlatMajor, -2), sig(-2))).toEqual(
-      [COLORS[6], COLORS[2]].map((color) => lightened(color ?? "")),
+      [COLORS[0], COLORS[3]].map((color) => lightened(color ?? "")),
     );
   });
 });

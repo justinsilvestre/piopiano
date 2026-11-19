@@ -1,9 +1,10 @@
 /**
  * The colors a score's notes are drawn in when note colors are on.
  * Each note head takes the color of its scale degree, or with fixed do of its letter name.
- * A sharp leans toward the degree above and a flat toward the degree below, so a sharp sign is filled with the next degree's color and a flat sign with the previous one's.
+ * A sharp leans toward the degree above and a flat toward the degree below, so a sharp sign written before a note is filled with the next degree's color and a flat sign with the previous one's.
+ * Each sign of a key signature is filled with the color of the note it raises or lowers.
  * A natural sign is filled with its note's own color.
- * Every note head has a thin black outline, except a note that the key signature raises or lowers, which is outlined in the color of the degree it leans toward.
+ * Every note head has a thin black outline, except a raised or lowered note, whether by the key signature or a written accidental, which is outlined in the color of the degree it leans toward.
  */
 
 import { modBy } from "#core/basics.ts";
@@ -43,7 +44,7 @@ export type NoteLook = Readonly<{
   accidentalFill: string | undefined;
 }>;
 
-/** The outline of a note that the key signature leaves as it is. */
+/** The outline of a note that is neither raised nor lowered. */
 export const PLAIN_OUTLINE = "#000000";
 
 const LETTERS = ["C", "D", "E", "F", "G", "A", "B"] as const;
@@ -83,14 +84,12 @@ export function noteLook(
   signature: KeySignature,
 ): NoteLook {
   const slot = slotOf(coloring, spelling.letter, signature);
-  const fromSignature = signatureAlteration(spelling.letter, signature.fifths);
-  const isAlteredBySignature =
-    fromSignature !== 0 && spelling.alteration === fromSignature;
   return {
     head: colorAt(coloring, slot),
-    outline: isAlteredBySignature
-      ? colorAt(coloring, slot + Math.sign(fromSignature))
-      : PLAIN_OUTLINE,
+    outline:
+      spelling.alteration === 0
+        ? PLAIN_OUTLINE
+        : colorAt(coloring, slot + Math.sign(spelling.alteration)),
     accidentalFill:
       written === undefined
         ? undefined
@@ -108,20 +107,8 @@ export function signatureFills(
   return letters
     .slice(0, Math.abs(fifths))
     .map((letter) =>
-      lightened(
-        colorAt(
-          coloring,
-          slotOf(coloring, letter, signature) + Math.sign(fifths),
-        ),
-      ),
+      lightened(colorAt(coloring, slotOf(coloring, letter, signature))),
     );
-}
-
-/** How many semitones a key signature raises (positive) or lowers (negative) a letter. */
-export function signatureAlteration(letter: Letter, fifths: number): number {
-  if (fifths > 0) return SHARPS_ORDER.indexOf(letter) < fifths ? 1 : 0;
-  if (fifths < 0) return FLATS_ORDER.indexOf(letter) < -fifths ? -1 : 0;
-  return 0;
 }
 
 /** The position of a letter's color among the seven, under a key signature. */

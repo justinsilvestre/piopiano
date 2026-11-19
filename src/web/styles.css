@@ -3302,15 +3302,6 @@ div.menu-row:hover {
   border-radius: 8px;
 }
 
-.menu-palettes {
-  display: grid;
-  padding-left: 12px;
-}
-
-.menu-palette-chosen .menu-row-label {
-  font-weight: 600;
-}
-
 .palette-swatch-small {
   width: 10px;
   height: 10px;

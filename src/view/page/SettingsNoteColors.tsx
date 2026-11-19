@@ -9,8 +9,8 @@ import { useAppDispatch } from "#view/app/hooks.ts";
 import { ScoreSheet } from "#view/app/ScoreSheet.tsx";
 
 const bases = [
-  ["ScaleDegree", "Scale degree"],
   ["FixedDo", "Fixed do"],
+  ["ScaleDegree", "Scale degree"],
 ] as const satisfies readonly (readonly [NoteColors.Basis, string])[];
 
 const staffChoices = [
@@ -80,7 +80,11 @@ function Options({
       <div className="palette-details">
         {NoteColors.isBuiltIn(chosen) ? (
           <>
-            <p>{basisDescription(chosen.basis)}</p>
+            <BasisChoice
+              noteColors={noteColors}
+              palette={chosen}
+              change={change}
+            />
             <Preview palette={chosen} />
           </>
         ) : (
@@ -209,25 +213,7 @@ function PaletteEditor({
           }
         />
       </label>
-      {/* biome-ignore lint/a11y/useSemanticElements: the buttons are a group, not form controls */}
-      <div className="segmented" role="group" aria-label="Colors follow">
-        {bases.map(([basis, label]) => (
-          <button
-            key={basis}
-            type="button"
-            className={clsx("button", {
-              "button-selected": palette.basis === basis,
-            })}
-            {...Aria.pressed(palette.basis === basis)}
-            onClick={() =>
-              change(NoteColors.setPaletteBasis(noteColors, palette.id, basis))
-            }
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      <p>{basisDescription(palette.basis)}</p>
+      <BasisChoice noteColors={noteColors} palette={palette} change={change} />
       {/* The preview comes before the pickers, since a browser opens its color picker below the one chosen. */}
       <Preview palette={palette} />
       <div className="palette-pickers">
@@ -262,6 +248,41 @@ function PaletteEditor({
           Delete this palette
         </button>
       </div>
+    </>
+  );
+}
+
+/** Whether a palette's colors count by scale degree or with fixed do, with a sentence on what that means. */
+function BasisChoice({
+  noteColors,
+  palette,
+  change,
+}: {
+  noteColors: NoteColors.NoteColors;
+  palette: NoteColors.Palette;
+  change: Change;
+}) {
+  return (
+    <>
+      {/* biome-ignore lint/a11y/useSemanticElements: the buttons are a group, not form controls */}
+      <div className="segmented" role="group" aria-label="Colors follow">
+        {bases.map(([basis, label]) => (
+          <button
+            key={basis}
+            type="button"
+            className={clsx("button", {
+              "button-selected": palette.basis === basis,
+            })}
+            {...Aria.pressed(palette.basis === basis)}
+            onClick={() =>
+              change(NoteColors.setPaletteBasis(noteColors, palette.id, basis))
+            }
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <p>{basisDescription(palette.basis)}</p>
     </>
   );
 }
