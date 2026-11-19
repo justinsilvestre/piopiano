@@ -130,10 +130,13 @@ export function chainStartsNear<Link extends Hypothesis>(
   const near = new Set([...changes.keys(), ...links.map((each) => each.id)]);
   let current = links;
   for (let step = 0; step < longest && current.length > 0; step++) {
-    const next = current
-      .flatMap(leadingTo)
-      .filter((each) => !near.has(each.id));
-    for (const each of next) near.add(each.id);
+    // Several links may lead to the same one, which is followed back only once.
+    const next: Link[] = [];
+    for (const each of current.flatMap(leadingTo))
+      if (!near.has(each.id)) {
+        near.add(each.id);
+        next.push(each);
+      }
     current = next;
   }
   return near;

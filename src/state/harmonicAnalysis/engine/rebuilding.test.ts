@@ -75,6 +75,25 @@ describe("chainStartsNear", () => {
       chainStartsNear([changed], leadingTo, changes, 1).has(early.id),
     ).toBe(false);
   });
+
+  describe("when several links lead to each one", () => {
+    const layers = [0, 1, 2, 3].map((layer) =>
+      ["a", "b", "c"].map((name) =>
+        keyForTest(`${name}${layer}`, [layer * 2, layer * 2 + 2]),
+      ),
+    );
+    const all = layers.flat();
+
+    it("goes back from each link once", () => {
+      let followed = 0;
+      const leadingToAll = (link: (typeof all)[number]) => {
+        followed += 1;
+        return all.filter((each) => each.end === link.start);
+      };
+      chainStartsNear(layers[3] ?? [], leadingToAll, new Map(), 12);
+      expect(followed).toBe(all.length);
+    });
+  });
 });
 
 describe("mergedRanges", () => {

@@ -293,18 +293,21 @@ function chromaticPairs(
   const known = new Map(listed.map((each) => [each.id, each] as const));
   let current = [...listed, ...successions.filter(isChromatic)];
   for (let step = 0; step < LONGEST_CHAIN && current.length > 0; step++) {
+    // Several relationships may go back to the same one, which is followed back only once.
     current = current.flatMap((each) =>
       dependentsOf(hypotheses, each.restsOn[0] ?? "").flatMap((id) => {
         const before = hypotheses.get(id);
-        return before !== undefined &&
-          isChromatic(before) &&
-          before.restsOn[1] === each.restsOn[0] &&
-          !known.has(id)
-          ? [before]
-          : [];
+        if (
+          before === undefined ||
+          !isChromatic(before) ||
+          before.restsOn[1] !== each.restsOn[0] ||
+          known.has(id)
+        )
+          return [];
+        known.set(id, before);
+        return [before];
       }),
     );
-    for (const each of current) known.set(each.id, each);
   }
   const latest = new Map(
     [
