@@ -1,14 +1,13 @@
 /**
  * Interpretations of the whole passage worked out from the analysis's rankings, where it has them.
  * An interpretation takes the best path in each ranked layer, or for an alternative the best path through its root in the root's layer,
- * and then every other hypothesis whose dependence those meet: all of what it rests on, any one of it, or none where it was only suggested.
+ * and then every other hypothesis whose dependence those meet: one of each group of what it rests on (see `groundGroups.ts`).
  * What a hypothesis rests on must hold where the hypothesis does: a numeral needs its key there, not only somewhere in the interpretation.
  * A ground may also lead straight into another of its layer that holds there, as the dominant of a cadence leads into the tonic
  * the cadence begins on. A key that ends where a chord begins does not hold for that chord's numeral.
  */
 import {
   type Analysis,
-  groundIdsAt,
   hypothesisOf,
   type Ranking,
   rankingsAt,
@@ -18,6 +17,7 @@ import {
 } from "#state/harmonicAnalysis/analysis.ts";
 import { type Belief, liveBeliefsAt } from "#state/harmonicAnalysis/belief.ts";
 import { pathWithDetour } from "#state/harmonicAnalysis/detour.ts";
+import { groundGroupsAt } from "#state/harmonicAnalysis/groundGroups.ts";
 import type { Interpretation } from "#state/harmonicAnalysis/interpretation.ts";
 
 /** The members of an interpretation being built, each with the stretch of the passage it holds for. */
@@ -133,9 +133,9 @@ function membersOf(
 }
 
 /**
- * The given members, with every candidate whose dependence they meet, the likeliest first, and none that is a rival of a member.
+ * The given members, with every candidate whose dependence they meet, the likeliest first, and none that competes with a member over the same music.
  * The candidates are the live hypotheses that are not themselves ranked, each resting on what it rests on after the event, with the rivals found by then.
- * Adding one can meet another's dependence, so the search repeats. Rivalry goes both ways, so the rivals of the members are the candidates ruled out.
+ * Adding one can meet another's dependence, so the search repeats.
  */
 function closure(
   analysis: Analysis,
@@ -144,28 +144,41 @@ function closure(
   eventIndex: number,
 ): Members {
   const found = new Map(members);
-  const ruledOut = new Set<string>();
-  const admit = (id: string) => {
-    for (const rival of rivalIdsBy(analysis, id, eventIndex))
-      ruledOut.add(rival);
-  };
-  for (const id of members.keys()) admit(id);
   let isGrowing = true;
   while (isGrowing) {
     isGrowing = false;
     for (const belief of candidates) {
       const { id } = belief.hypothesis;
-      if (found.has(id) || ruledOut.has(id)) continue;
+      if (found.has(id)) continue;
+      if (isRuledOut(analysis, eventIndex, found, belief)) continue;
       if (!fits(analysis, eventIndex, found, belief)) continue;
       found.set(id, belief.span);
-      admit(id);
       isGrowing = true;
     }
   }
   return found;
 }
 
-/** Whether the members meet the dependence of a hypothesis that no member rules out. */
+/**
+ * Whether a member is a rival of the hypothesis where the two hold together.
+ * Two hypotheses found competing once stay rivals, though their spans may since have come apart, as when a chord is heard to end sooner.
+ * Such a member leaves the hypothesis out only where it still holds over some of the same music.
+ */
+function isRuledOut(
+  analysis: Analysis,
+  eventIndex: number,
+  members: Members,
+  belief: Belief,
+): boolean {
+  return rivalIdsBy(analysis, belief.hypothesis.id, eventIndex).some(
+    (rival) => {
+      const span = members.get(rival);
+      return span !== undefined && overlaps(span, belief.span);
+    },
+  );
+}
+
+/** Whether the members hold at least one ground of each group the hypothesis needs, where the hypothesis holds. */
 function fits(
   analysis: Analysis,
   eventIndex: number,
@@ -173,9 +186,9 @@ function fits(
   belief: Belief,
 ): boolean {
   const { id } = belief.hypothesis;
-  const hypothesis = hypothesisOf(analysis, id);
-  if (hypothesis === undefined) return false;
-  const grounds = groundIdsAt(analysis, eventIndex, id);
+  if (hypothesisOf(analysis, id) === undefined) return false;
+  const groups = groundGroupsAt(analysis, eventIndex, id);
+  const grounds = groups.flat();
   const layerOf = (ground: string) => hypothesisOf(analysis, ground)?.layer;
   const holds = (ground: string): boolean => {
     const span = members.get(ground);
@@ -190,14 +203,7 @@ function fits(
         holds(next),
     );
   };
-  switch (hypothesis.dependence ?? "All") {
-    case "All":
-      return grounds.every(holds);
-    case "Any":
-      return grounds.length === 0 || grounds.some(holds);
-    case "Suggested":
-      return true;
-  }
+  return groups.every((group) => group.some(holds));
 }
 
 function overlaps(first: Span, second: Span): boolean {

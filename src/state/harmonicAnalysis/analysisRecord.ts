@@ -125,6 +125,11 @@ export class AnalysisRecord {
     return rivals;
   }
 
+  /** The hypothesis as the engine held it after the event. */
+  engineHypothesisAt(id: string, event: number): EngineHypothesis | undefined {
+    return this.#hypotheses.valueAt(id, event);
+  }
+
   /** The engine's rankings after the event. */
   engineRankingsAt(event: number): Snapshot["rankings"] {
     return this.#rankings.rankingsAt(event);
