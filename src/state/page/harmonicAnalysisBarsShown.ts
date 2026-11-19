@@ -220,7 +220,7 @@ function besideNumeralTakenFilter(
 }
 
 /** The patterns that read the chord of one Roman numeral as embellishing a harmony in the numeral's key. */
-const READINGS_BESIDE_A_NUMERAL: readonly string[] = [
+export const READINGS_BESIDE_A_NUMERAL: readonly string[] = [
   cadentialSixFour.id,
   passingDominantChord.id,
   neighborDominantChord.id,

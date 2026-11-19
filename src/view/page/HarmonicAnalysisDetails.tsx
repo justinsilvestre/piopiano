@@ -1,7 +1,6 @@
 import { actions } from "#state/app/appAction.ts";
 import type { Analysis, Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
 import type { Belief, Change } from "#state/harmonicAnalysis/belief.ts";
-import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 import {
   type Citation,
   kostka,
@@ -34,8 +33,8 @@ import {
   tensionLookAt,
 } from "#state/page/harmonicAnalysisInspected.ts";
 import {
-  keyReadingNamed,
   keyRelationOf,
+  readingNamed,
 } from "#state/page/harmonicAnalysisKeyNames.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { EvidenceList } from "#view/page/HarmonicAnalysisEvidence.tsx";
@@ -73,7 +72,9 @@ export function HarmonicAnalysisDetails({ model }: { model: Model }) {
     );
   const { held, dropped } = details;
   const home = homeKeyAt(analysis, model.eventIndex, model.chosenId);
-  const hypothesis = keyReadingNamed(details.hypothesis, home);
+  const named = (hypothesis: Hypothesis) =>
+    readingNamed(analysis, hypothesis, home);
+  const hypothesis = named(details.hypothesis);
   return (
     // Keyed by the hypothesis so that a newly chosen one is shown from the top.
     <section key={hypothesis.id} className="analysis-panel analysis-details">
@@ -110,7 +111,7 @@ export function HarmonicAnalysisDetails({ model }: { model: Model }) {
           analysis={analysis}
           held={held}
           eventIndex={model.eventIndex}
-          home={home}
+          named={named}
         />
       )}
     </section>
@@ -243,12 +244,12 @@ function HeldDetails({
   analysis,
   held,
   eventIndex,
-  home,
+  named,
 }: {
   analysis: Analysis;
   held: Held;
   eventIndex: number;
-  home: Key | undefined;
+  named: (hypothesis: Hypothesis) => Hypothesis;
 }) {
   return (
     <>
@@ -267,14 +268,14 @@ function HeldDetails({
         eventIndex={eventIndex}
         readingId={held.belief.hypothesis.id}
       />
-      <Related title="Rests on" beliefs={held.restsOn} home={home} />
-      <Related title="Competes with" beliefs={held.rivals} home={home} />
+      <Related title="Rests on" beliefs={held.restsOn} named={named} />
+      <Related title="Competes with" beliefs={held.rivals} named={named} />
       <Related
         title="Ruled out by the notes"
         beliefs={held.ruledOut}
-        home={home}
+        named={named}
       />
-      <Related title="Carries" beliefs={held.carries} home={home} />
+      <Related title="Carries" beliefs={held.carries} named={named} />
       <h3>How it got here</h3>
       <ol className="analysis-history">
         {held.history.map((change) => (
@@ -383,11 +384,11 @@ function RestAndOpen({
 function Related({
   title,
   beliefs,
-  home,
+  named,
 }: {
   title: string;
   beliefs: readonly Belief[];
-  home: Key | undefined;
+  named: (hypothesis: Hypothesis) => Hypothesis;
 }) {
   if (beliefs.length === 0) return null;
   return (
@@ -397,7 +398,7 @@ function Related({
         {beliefs.map((belief) => (
           <RelatedItem
             key={belief.hypothesis.id}
-            hypothesis={keyReadingNamed(belief.hypothesis, home)}
+            hypothesis={named(belief.hypothesis)}
             likelihood={belief.likelihood}
           />
         ))}
