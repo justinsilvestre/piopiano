@@ -87,6 +87,8 @@ These are the qualities that make the features feel right, beyond doing what the
 - [x] A score shows a dash rather than a percentage until there is something to score: accuracy before the first note is played, and timing when no note was right. Averages over several attempts leave such attempts out.
 - [x] Measures outside the selected range are dimmed with rectangles of the same height across each line of music, aligned with the staves rather than with each measure's contents.
 - [x] The view scrolls only when the line after the cursor's is not fully in view, and then brings the cursor's line to the top, so that it does not jump at every line when several fit on the screen.
+- [x] A chord symbol is drawn over the score only where the score names a chord.
+- [x] A score on a single line glides sideways to a cursor nearby, and jumps to one more than a screen away.
 
 ## Piece page
 
