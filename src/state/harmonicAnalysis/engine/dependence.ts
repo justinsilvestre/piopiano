@@ -32,8 +32,8 @@ import { chordId } from "#state/harmonicAnalysis/patterns/chord.ts";
 export type { Dependence } from "#state/harmonicAnalysis/analysis.ts";
 
 /**
- * How the hypothesis depends on its grounds, as the screen is told it. A cadential six-four is said to need all of them,
- * since it always needs its six-four, though one of its dominants is enough (see `groundGroupsOf`).
+ * How the hypothesis depends on its grounds, as the screen describes it. A cadential six-four is said to need all of them,
+ * since it always needs its six-four, though one of its dominants is enough (see `groundGroupsOf`, which the screen also reads).
  */
 export function dependenceOf(hypothesis: Hypothesis): Dependence {
   if (hypothesis.kind === "Key") return "Suggested";

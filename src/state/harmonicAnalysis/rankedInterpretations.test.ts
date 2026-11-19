@@ -8,6 +8,8 @@ import {
   type Span,
 } from "#state/harmonicAnalysis/analysis.ts";
 import { emerged, heard } from "#state/harmonicAnalysis/authoring.ts";
+import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
+import { cadentialSixFourPassageForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import { rankedInterpretationsAt } from "#state/harmonicAnalysis/rankedInterpretations.ts";
 
@@ -265,5 +267,49 @@ describe("rankedInterpretationsAt with rivals whose spans have come apart", () =
 
   it("leaves out a rival of a member over the same music", () => {
     expect(members.has("late other")).toBe(false);
+  });
+});
+
+/**
+ * A cadential six-four over the first chord, resolved over the second by a V and a V⁷, which are rival readings of it.
+ * The best path of chords takes the V's chord, and the engine held the hypotheses of `cadentialSixFourPassageForTest`.
+ */
+describe("rankedInterpretationsAt for a cadential six-four with rival resolutions", () => {
+  const held = new Map(
+    cadentialSixFourPassageForTest().map((each) => [each.id, each]),
+  );
+  const snapshot = { hypotheses: held } as unknown as Snapshot;
+  const analysis: Analysis = {
+    ...twoChordPassage(
+      [
+        readingOf("six-four-chord", "Harmony"),
+        readingOf("dominant-chord", "Harmony"),
+        readingOf("dominant-seventh-chord", "Harmony"),
+        numeralOf("six-four", "six-four-chord"),
+        numeralOf("dominant", "dominant-chord", ["dominant-seventh"]),
+        numeralOf("dominant-seventh", "dominant-seventh-chord"),
+        readingOf("cadential", "Function", {
+          dependsOn: ["six-four", "dominant", "dominant-seventh"],
+        }),
+      ],
+      {
+        "six-four-chord": early,
+        "dominant-chord": late,
+        "dominant-seventh-chord": late,
+        "six-four": early,
+        dominant: late,
+        "dominant-seventh": late,
+        cadential: { start: 0, end: undefined },
+      },
+      {},
+      ["six-four-chord", "dominant-chord"],
+    ),
+    snapshots: [snapshot, snapshot],
+  };
+  const members =
+    rankedInterpretationsAt(analysis, 1)?.[0]?.memberIds ?? new Set();
+
+  it("takes the six-four with the one resolution the interpretation takes", () => {
+    expect(members.has("cadential")).toBe(true);
   });
 });

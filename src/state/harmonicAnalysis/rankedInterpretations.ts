@@ -1,14 +1,13 @@
 /**
  * Interpretations of the whole passage worked out from the analysis's rankings, where it has them.
  * An interpretation takes the best path in each ranked layer, or for an alternative the best path through its root in the root's layer,
- * and then every other hypothesis whose dependence those meet: all of what it rests on, any one of it, or none where it was only suggested.
+ * and then every other hypothesis whose dependence those meet: one of each group of what it rests on (see `groundGroups.ts`).
  * What a hypothesis rests on must hold where the hypothesis does: a numeral needs its key there, not only somewhere in the interpretation.
  * A ground may also lead straight into another of its layer that holds there, as the dominant of a cadence leads into the tonic
  * the cadence begins on. A key that ends where a chord begins does not hold for that chord's numeral.
  */
 import {
   type Analysis,
-  groundIdsAt,
   hypothesisOf,
   type Ranking,
   rankingsAt,
@@ -18,6 +17,7 @@ import {
 } from "#state/harmonicAnalysis/analysis.ts";
 import { type Belief, liveBeliefsAt } from "#state/harmonicAnalysis/belief.ts";
 import { pathWithDetour } from "#state/harmonicAnalysis/detour.ts";
+import { groundGroupsAt } from "#state/harmonicAnalysis/groundGroups.ts";
 import type { Interpretation } from "#state/harmonicAnalysis/interpretation.ts";
 
 /** The members of an interpretation being built, each with the stretch of the passage it holds for. */
@@ -178,7 +178,7 @@ function isRuledOut(
   );
 }
 
-/** Whether the members meet the dependence of a hypothesis that no member rules out. */
+/** Whether the members hold at least one ground of each group the hypothesis needs, where the hypothesis holds. */
 function fits(
   analysis: Analysis,
   eventIndex: number,
@@ -186,9 +186,9 @@ function fits(
   belief: Belief,
 ): boolean {
   const { id } = belief.hypothesis;
-  const hypothesis = hypothesisOf(analysis, id);
-  if (hypothesis === undefined) return false;
-  const grounds = groundIdsAt(analysis, eventIndex, id);
+  if (hypothesisOf(analysis, id) === undefined) return false;
+  const groups = groundGroupsAt(analysis, eventIndex, id);
+  const grounds = groups.flat();
   const layerOf = (ground: string) => hypothesisOf(analysis, ground)?.layer;
   const holds = (ground: string): boolean => {
     const span = members.get(ground);
@@ -203,14 +203,7 @@ function fits(
         holds(next),
     );
   };
-  switch (hypothesis.dependence ?? "All") {
-    case "All":
-      return grounds.every(holds);
-    case "Any":
-      return grounds.length === 0 || grounds.some(holds);
-    case "Suggested":
-      return true;
-  }
+  return groups.every((group) => group.some(holds));
 }
 
 function overlaps(first: Span, second: Span): boolean {
