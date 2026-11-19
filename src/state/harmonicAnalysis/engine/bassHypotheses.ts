@@ -1,7 +1,8 @@
 /**
  * Bass hypotheses: which note is the bass, the lowest voice of the texture (Kostka, Payne & Almén, p. 21).
  * Wherever the note observed in the bass is not the note of a bass hypothesis already open, it opens one.
- * The notes of another line struck above a bass that rests do not become the bass (see `outerVoices.ts`), so they open none.
+ * The notes of another line struck above a bass that rests do not become the bass (see `outerVoices.ts`), so they open none,
+ * but where the resting bass's own hand strikes a chord it is no member of, the chord's lowest note opens a rival bass hypothesis as it is struck.
  * A bass note goes on being the bass through its rests and through the higher notes of its line, which may only fill in the chord (p. 115),
  * until a lower note sounds, the same note is struck again, its line strikes a note on as strong a beat as its own,
  * its hand strikes a note of any line on as strong a beat once it has stopped sounding, since the bass is the texture's lowest part (pp. 115, 134),
@@ -30,6 +31,10 @@ import {
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
 import { isStep, nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import {
+  chordsContaining,
+  pitchClassesOf,
+} from "#state/harmonicAnalysis/patterns/chord.ts";
+import {
   bass,
   bassConditions,
 } from "#state/harmonicAnalysis/patterns/voice.ts";
@@ -39,6 +44,7 @@ import {
  * its line steps on or its hand strikes again on as strong a beat after it has stopped, or it has been silent too long.
  * Where the note observed in the bass is not the note of a bass going on, it opens a bass hypothesis.
  * A bass still going on is a rival to it from there, as the same bass heard on.
+ * Where the bass heard through its rest is no member of a chord its hand strikes, the chord's lowest note opens a bass hypothesis as a rival to it.
  */
 export function revisedBasses(
   heard: Heard,
@@ -48,13 +54,44 @@ export function revisedBasses(
     each.kind === "Bass" && each.end === undefined ? [each] : [],
   );
   const updated = going.map((each) => updatedBass(heard, each));
+  const isGoingOn = (note: ObservedNote) =>
+    updated.some((each) => each.end === undefined && each.noteId === note.id);
   const lowest = bassAt(heard, heard.eventIndex);
-  const isGoingOn = updated.some(
-    (each) => each.end === undefined && each.noteId === lowest?.id,
+  const rival =
+    lowest === undefined
+      ? undefined
+      : lowestOfChordStruckOverHeldBass(heard, lowest);
+  const opening = [lowest, rival].filter(
+    (note): note is ObservedNote => note !== undefined && !isGoingOn(note),
   );
-  return lowest === undefined || isGoingOn
-    ? updated
-    : [...updated, opened(heard, lowest)];
+  return [...updated, ...opening.map((note) => opened(heard, note))];
+}
+
+/**
+ * The lowest of the notes the held bass's hand strikes together at the latest event, where the bass has stopped sounding
+ * and those notes sound a chord the held bass is not a member of.
+ * Kostka tells the real bass by its metric placement, duration, and register (Kostka, Payne & Almén, p. 134),
+ * and the notes an accompaniment plays one at a time within a chord only fill it in, creating no inversion (p. 115);
+ * notes struck together as a chord of their own are no such filling, so their lowest note rivals the held bass from the moment it is struck.
+ */
+function lowestOfChordStruckOverHeldBass(
+  heard: Heard,
+  held: ObservedNote,
+): ObservedNote | undefined {
+  const event = eventOf(heard, heard.eventIndex);
+  if (event === undefined || held.end > event.onset) return undefined;
+  const struck = struckAt(heard, heard.eventIndex).filter(
+    (each) => each.hand === held.hand,
+  );
+  const lowest = struck.at(-1);
+  if (struck.length < 2 || lowest === undefined) return undefined;
+  const chords = chordsContaining(lowest.spelling).filter((chord) =>
+    struck.every((each) => pitchClassesOf(chord).includes(each.pitchClass)),
+  );
+  return chords.length > 0 &&
+    !chords.some((chord) => pitchClassesOf(chord).includes(held.pitchClass))
+    ? lowest
+    : undefined;
 }
 
 function updatedBass(heard: Heard, hypothesis: BassHypothesis): BassHypothesis {

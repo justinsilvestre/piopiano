@@ -1,6 +1,7 @@
 /**
  * What a path through the chord hypotheses pays to pass from one chord straight to the next, by whether the next meets what the first leads a listener to expect.
  * A dominant tends to resolve to its tonic (Burstein & Straus, p. 163), and an applied dominant to the triad it is applied to (Kostka, Payne & Almén, p. 256).
+ * A leading-tone chord has a dominant function too and resolves to its tonic (Kostka, pp. 102, 242), and an applied one to the triad it is applied to (p. 276).
  * A six-four chord over a bass note resolves to the root-position dominant on that note, which falls on the weaker beat or part of the beat (Kostka, p. 135).
  */
 
@@ -12,11 +13,18 @@ import {
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { CHORD_CHANGE } from "#state/harmonicAnalysis/engine/hypothesisCosts.ts";
 import { meeting, Revision } from "#state/harmonicAnalysis/engine/revision.ts";
+import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import {
   type Chord,
   familyOf,
   pitchClassesOf,
+  type Quality,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
+import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
+import {
+  appliedTarget,
+  numeralOf,
+} from "#state/harmonicAnalysis/patterns/numeral.ts";
 import {
   dominantExpectation,
   type Tendency,
@@ -47,39 +55,33 @@ export function resolutionCostsAmong(
   chord: ChordHypothesis,
   entryCost: number,
 ) => (previousId: string) => number {
-  const expectationsByStart = new Map<
+  const resolutionsByStart = new Map<
     number,
-    (previous: ChordHypothesis) => readonly Tendency<Chord>[]
+    (previous: ChordHypothesis) => (next: Chord) => boolean
   >();
   const keysAt = keysCoveringFinder(hypotheses);
-  const expectationsAt = (start: number) => {
-    const known = expectationsByStart.get(start);
+  const resolutionsAt = (start: number) => {
+    const known = resolutionsByStart.get(start);
     if (known !== undefined) return known;
     // Every link into a chord asks about the keys that cover where it begins.
     const keys = keysAt(start);
-    const byPrevious = new Map<string, readonly Tendency<Chord>[]>();
+    const byPrevious = new Map<string, (next: Chord) => boolean>();
     const found = (previous: ChordHypothesis) => {
-      const expectations =
-        byPrevious.get(previous.id) ??
-        dominantExpectationsAmong(keys, previous);
-      byPrevious.set(previous.id, expectations);
-      return expectations;
+      const resolves =
+        byPrevious.get(previous.id) ?? resolutionsAmong(keys, previous);
+      byPrevious.set(previous.id, resolves);
+      return resolves;
     };
-    expectationsByStart.set(start, found);
+    resolutionsByStart.set(start, found);
     return found;
   };
   return (chord, entryCost) => {
-    const expectationsAfter = expectationsAt(chord.start);
+    const resolvesAfter = resolutionsAt(chord.start);
     const known = new Map<string, number>();
     return (previousId) => {
       const cost =
         known.get(previousId) ??
-        linkCost(
-          hypotheses.get(previousId),
-          chord,
-          entryCost,
-          expectationsAfter,
-        );
+        linkCost(hypotheses.get(previousId), chord, entryCost, resolvesAfter);
       known.set(previousId, cost);
       return cost;
     };
@@ -90,15 +92,50 @@ function linkCost(
   previous: Hypothesis | undefined,
   chord: ChordHypothesis,
   entryCost: number,
-  expectationsAfter: (previous: ChordHypothesis) => readonly Tendency<Chord>[],
+  resolvesAfter: (previous: ChordHypothesis) => (next: Chord) => boolean,
 ): number {
   if (previous?.kind !== "Chord") return 0;
   // The dominant after a cadential six-four is expected, and expected on a weaker beat, so taking it up costs nothing.
   if (resolvesSixFour(previous, chord)) return -entryCost;
-  const isResolution = expectationsAfter(previous).some(
-    (expectation) => expectation.isMetBy(chord.chord) === true,
+  return resolvesAfter(previous)(chord.chord) ? RESOLUTION : 0;
+}
+
+/** Whether the next chord resolves the given one in a key given, as a dominant or as a leading-tone chord. */
+function resolutionsAmong(
+  keys: readonly KeyHypothesis[],
+  previous: ChordHypothesis,
+): (next: Chord) => boolean {
+  const expectations = dominantExpectationsAmong(keys, previous);
+  const goals = keys.flatMap((each) =>
+    each.start >= previous.start
+      ? []
+      : (leadingToneGoalOf(previous.chord, each.key) ?? []),
   );
-  return isResolution ? RESOLUTION : 0;
+  return (next) =>
+    expectations.some((expectation) => expectation.isMetBy(next) === true) ||
+    goals.includes(pitchClassOf(next.root));
+}
+
+const LEADING_TONE_QUALITIES: readonly Quality[] = [
+  "Diminished",
+  "HalfDiminishedSeventh",
+  "DiminishedSeventh",
+];
+
+/**
+ * The pitch class of the root a leading-tone chord resolves to in the key: the tonic after vii°, viiø⁷, or vii°⁷,
+ * or the root of the triad an applied leading-tone chord is applied to. Undefined for any other chord.
+ */
+function leadingToneGoalOf(chord: Chord, key: Key): number | undefined {
+  if (!LEADING_TONE_QUALITIES.includes(chord.quality)) return undefined;
+  const numeral = numeralOf(chord, key, 0);
+  const goal =
+    numeral?.kind === "Diatonic" && numeral.degree === 7
+      ? key.tonic
+      : numeral?.kind === "Applied"
+        ? appliedTarget(chord, key)?.root
+        : undefined;
+  return goal === undefined ? undefined : pitchClassOf(goal);
 }
 
 /** The key hypotheses, settled or not, whose spans cover the event, looked up by place. */
