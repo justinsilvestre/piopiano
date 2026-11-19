@@ -3,6 +3,7 @@
  * The key is measured against the home key, the chord against what governs it in the reading, and the notes against the chord.
  * Each band lists what it counts, every item naming the reading it comes from, and is absent where there is nothing to measure from.
  */
+import { sixFourReadingIds } from "#state/harmonicAnalysis/engine/cadentialSixFourHypotheses.ts";
 import type {
   ChordHypothesis,
   EmbellishingChordHypothesis,
@@ -365,7 +366,9 @@ function embellishingAt(
       each.kind === "EmbellishingChord" &&
       ROLES_MEASURED.includes(each.role) &&
       covers(each, event) &&
-      chordOfReading(hypotheses, middleOf(each))?.id === taken.chord.id &&
+      middlesOf(hypotheses, each).some(
+        (id) => chordOfReading(hypotheses, id)?.id === taken.chord.id,
+      ) &&
       (each.key === undefined || keyId(each.key) === keyId(taken.key.key)) &&
       takes(way, hypotheses, each.id)
     )
@@ -380,13 +383,14 @@ const ROLES_MEASURED: readonly EmbellishingChordHypothesis["role"][] = [
   "Cadential",
 ];
 
-/** The id of the reading of the embellishing chord itself: a cadential six-four's first ground, and the middle one of a passing or neighbor chord's. */
-function middleOf(embellishing: EmbellishingChordHypothesis): string {
-  return (
-    (embellishing.role === "Cadential"
-      ? embellishing.restsOn[0]
-      : embellishing.restsOn[1]) ?? ""
-  );
+/** The ids of the readings of the embellishing chord itself: a cadential six-four's readings of its six-four, and the middle ground of a passing or neighbor chord. */
+function middlesOf(
+  hypotheses: Hypotheses,
+  embellishing: EmbellishingChordHypothesis,
+): readonly string[] {
+  return embellishing.role === "Cadential"
+    ? sixFourReadingIds(hypotheses, embellishing)
+    : [embellishing.restsOn[1] ?? ""];
 }
 
 /** The chord hypothesis a ground names, directly or through its Roman numeral. */

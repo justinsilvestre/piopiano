@@ -185,8 +185,11 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
     });
 
     it("hears the six-four on beat 3 and the dominant on beat 4 as a cadential six-four", () => {
-      const sixFour = `numeral:chord:${eventAt(7, 3)}-${eventAt(7, 4)}:G:G`;
-      const cadential = at(8, 1, `embellishing:${sixFour}:Cadential`);
+      const cadential = at(
+        8,
+        1,
+        `embellishing:six-four:${eventAt(7, 3)}:G:Cadential`,
+      );
       expect([cadential?.start, cadential?.end, cadential?.fit]).toEqual([
         eventAt(7, 3),
         M8,
@@ -391,7 +394,7 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
       const sixFour = `numeral:chord:${eventAt(7, 3)}-${eventAt(7, 4)}:G:G`;
       expect(
         rivals
-          .get(`embellishing:${sixFour}:Cadential`)
+          .get(`embellishing:six-four:${eventAt(7, 3)}:G:Cadential`)
           ?.filter((id) =>
             [sixFour, `numeral:chord:${eventAt(7, 4)}:D:G`].includes(id),
           ),

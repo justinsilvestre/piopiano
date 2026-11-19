@@ -82,7 +82,7 @@ function progressionReads(
   const last = numerals.at(-1);
   return [
     ...progression.restsOn,
-    ...numerals.map((each) => cadentialSixFourId(each.id)),
+    ...numerals.map((each) => cadentialSixFourId(each.start, each.key)),
     ...(last === undefined
       ? []
       : [last.chordId, ...chordsAfterReads(hypotheses.get(last.chordId))]),

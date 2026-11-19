@@ -3,7 +3,10 @@
  * A tonic six-four heard as cadential embellishes the V after it, so it is dominant in function, as both books say
  * (Kostka, Payne & Almén, p. 135; Burstein & Straus, pp. 224 and 235); a tonic six-four heard otherwise has no function.
  */
-import { cadentialSixFourId } from "#state/harmonicAnalysis/engine/cadentialSixFourHypotheses.ts";
+import {
+  cadentialSixFourId,
+  sixFourReadingIds,
+} from "#state/harmonicAnalysis/engine/cadentialSixFourHypotheses.ts";
 import {
   type EmbellishingChordHypothesis,
   type Hypothesis,
@@ -20,8 +23,14 @@ export function functionInProgression(
   numeral: NumeralHypothesis,
 ): HarmonicFunction | undefined {
   if (numeral.harmonicFunction !== undefined) return numeral.harmonicFunction;
-  const cadential = hypotheses.get(cadentialSixFourId(numeral.id));
-  return cadential !== undefined && isLive(cadential) ? "Dominant" : undefined;
+  const cadential = hypotheses.get(
+    cadentialSixFourId(numeral.start, numeral.key),
+  );
+  return cadential !== undefined &&
+    isLive(cadential) &&
+    cadential.restsOn.includes(numeral.id)
+    ? "Dominant"
+    : undefined;
 }
 
 /**
@@ -51,8 +60,10 @@ export function changedSixFours(
     hypotheses,
     (each): each is EmbellishingChordHypothesis =>
       each.kind === "EmbellishingChord" && each.role === "Cadential",
-  ).flatMap((each) => {
-    const numeral = hypotheses.get(each.restsOn[0] ?? "");
-    return numeral?.kind === "Numeral" ? [numeral] : [];
-  });
+  ).flatMap((each) =>
+    sixFourReadingIds(hypotheses, each).flatMap((id) => {
+      const numeral = hypotheses.get(id);
+      return numeral?.kind === "Numeral" ? [numeral] : [];
+    }),
+  );
 }

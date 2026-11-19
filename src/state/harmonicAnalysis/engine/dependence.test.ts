@@ -6,6 +6,7 @@ import {
   bassForTest,
   cadentialSixFourPassageForTest,
   chordForTest,
+  sixFourReadingsPassageForTest,
 } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { Revision } from "#state/harmonicAnalysis/engine/revision.ts";
@@ -117,6 +118,37 @@ describe("withoutSupport", () => {
       expect(fallenIdsWithUnlikelyInPassage(["six-four"])).toContain(
         "cadential",
       );
+    });
+  });
+
+  describe("for a cadential six-four over two readings of its six-four", () => {
+    /** The hypotheses that fall once the given readings of the six-four close. */
+    function fallenWithClosed(ids: readonly string[]): readonly Hypothesis[] {
+      const passage = new Map(
+        sixFourReadingsPassageForTest().map((each) => [each.id, each]),
+      );
+      const hypotheses = new Revision(passage);
+      for (const id of ids) {
+        const hypothesis = passage.get(id);
+        if (hypothesis !== undefined)
+          hypotheses.set(id, { ...hypothesis, status: "Closed" });
+      }
+      return withoutSupport(
+        hypotheses,
+        new Map(ids.map((id) => [id, passage.get(id)])),
+      );
+    }
+
+    it("keeps it while one reading is live", () => {
+      expect(fallenWithClosed(["six-four"]).map((each) => each.id)).toEqual([]);
+    });
+
+    it("closes it once every reading closes", () => {
+      expect(
+        fallenWithClosed(["six-four", "six-four-other"]).find(
+          (each) => each.id === "cadential",
+        )?.status,
+      ).toBe("Closed");
     });
   });
 });

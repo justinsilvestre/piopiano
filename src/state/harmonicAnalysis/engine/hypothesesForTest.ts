@@ -162,3 +162,26 @@ export function cadentialSixFourPassageForTest(): readonly Hypothesis[] {
     ),
   ];
 }
+
+/**
+ * A cadential six-four, "cadential", from event 0 and not yet resolved, over two readings of its six-four that differ only in where they end:
+ * the numerals "six-four" over "six-four-chord" and "six-four-other" over "six-four-other-chord", in the key "key".
+ */
+export function sixFourReadingsPassageForTest(): readonly Hypothesis[] {
+  return [
+    keyForTest("key", [0, undefined]),
+    chordForTest("six-four-chord", [0, undefined]),
+    chordForTest("six-four-other-chord", [0, undefined]),
+    numeralForTest("six-four", [0, undefined], ["six-four-chord", "key"]),
+    numeralForTest(
+      "six-four-other",
+      [0, undefined],
+      ["six-four-other-chord", "key"],
+    ),
+    cadentialSixFourForTest(
+      "cadential",
+      [0, undefined],
+      ["six-four", "six-four-other"],
+    ),
+  ];
+}

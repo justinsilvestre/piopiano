@@ -35,8 +35,7 @@ const clementi = analyse(observe(steps)).at(-1) as Snapshot;
 
 describe("awaitedChordExpectations", () => {
   describe("of a cadential six-four", () => {
-    const OPENED =
-      "cadential-six-four:embellishing:numeral:chord:2:C:C:Cadential";
+    const OPENED = "cadential-six-four:embellishing:six-four:2:C:Cadential";
 
     it("expects V while the six-four sounds", () => {
       expect(raised(heardAfter(I, ii6, sixFour), OPENED)?.label).toBe(
@@ -52,7 +51,7 @@ describe("awaitedChordExpectations", () => {
       expect(
         raised(
           clementi,
-          "cadential-six-four:embellishing:numeral:chord:41-43:G:G:Cadential",
+          "cadential-six-four:embellishing:six-four:41:G:Cadential",
         )?.answers,
       ).toEqual([
         {
@@ -67,7 +66,7 @@ describe("awaitedChordExpectations", () => {
       expect(
         outcomesOf(
           heardAfter(I, ii6, sixFour, V),
-          "cadential-six-four:embellishing:numeral:chord:2-3:C:C:Cadential",
+          "cadential-six-four:embellishing:six-four:2:C:Cadential",
         ),
       ).toEqual(["Met"]);
     });
@@ -76,7 +75,7 @@ describe("awaitedChordExpectations", () => {
       expect(
         outcomesOf(
           heardAfter(I, ii6, sixFour, IV),
-          "cadential-six-four:embellishing:numeral:chord:2:C:C:Cadential",
+          "cadential-six-four:embellishing:six-four:2:C:Cadential",
         ),
       ).toEqual(["GoneAgainst", "GoneAgainst"]);
     });

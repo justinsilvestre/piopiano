@@ -3,6 +3,9 @@
  * over the same bass note, in any octave, its fit then also saying whether the six-four fell on the stronger beat.
  * Once confirmed it lasts through that dominant, since the two chords together have a dominant function (Kostka, Payne & Almén, p. 135).
  * It closes if anything else follows.
+ *
+ * A cadential six-four is one event in the music, so there is one for each tonic six-four, by where it begins and its key.
+ * It rests on whichever readings of that chord, differing only in where they end, a dominant resolves, or before then on those still sounding.
  */
 
 import { bassNoteOf } from "#state/harmonicAnalysis/engine/bassHypotheses.ts";
@@ -35,7 +38,11 @@ import {
   isRootPositionDominant,
   isTonicSixFour,
 } from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
-import { keyId, keyName } from "#state/harmonicAnalysis/patterns/key.ts";
+import {
+  type Key,
+  keyId,
+  keyName,
+} from "#state/harmonicAnalysis/patterns/key.ts";
 
 export function derivedCadentialSixFours(
   heard: Heard,
@@ -51,53 +58,17 @@ export function derivedCadentialSixFours(
   const numerals = near(hypotheses, ["Numeral"], ranges.merged, 1).flatMap(
     (each) => (each.kind === "Numeral" && isLive(each) ? [each] : []),
   );
-  const chordOf = (numeral: NumeralHypothesis) =>
-    hypotheses.get(numeral.chordId) as ChordHypothesis;
-  const bassOf = (chord: ChordHypothesis) =>
-    bassNoteOf(heard, hypotheses, chord)?.pitchClass;
-  const weightAt = (eventIndex: number) =>
-    eventOf(heard, eventIndex)?.metricWeight ?? 0;
   const isNear = anchorsNear(numerals, changes, ranges);
+  const sixFours = sixFourReader(heard, hypotheses);
+  const worked = new Set<string>();
   const found = new Map<string, EmbellishingChordHypothesis>();
-  for (const sixFour of numerals) {
-    if (!isNear.has(sixFour.id)) continue;
-    const chord = chordOf(sixFour);
-    if (!isTonicSixFour(chord.chord, sixFour.numeral, chord.bassMember))
-      continue;
-    const end = chord.end;
-    if (end === undefined) {
-      const hypothesis = opened(sixFour, chord, []);
-      found.set(hypothesis.id, hypothesis);
-      continue;
-    }
-    // The dominant after it may have settled, so it is looked up by place.
-    const resolutions = numeralsOverChordsMeeting(hypotheses, end, end).filter(
-      (each) => {
-        const next = chordOf(each);
-        return (
-          keyId(each.key) === keyId(sixFour.key) &&
-          next.start === end &&
-          isRootPositionDominant(next.chord, each.numeral, next.bassMember) &&
-          bassOf(next) === bassOf(chord)
-        );
-      },
-    );
-    if (resolutions.length === 0) continue;
-    const confirmed = opened(
-      sixFour,
-      chord,
-      resolutions.map((each) => each.id),
-      weightAt(chord.start) > weightAt(end),
-    );
-    const dominants = resolutions.map(chordOf);
-    const isGoingOn = dominants.some((each) => each.end === undefined);
-    found.set(confirmed.id, {
-      ...confirmed,
-      end: isGoingOn
-        ? undefined
-        : Math.max(...dominants.map((each) => each.end ?? end)),
-      status: isGoingOn ? "Open" : "Ended",
-    });
+  for (const numeral of numerals) {
+    if (!isNear.has(numeral.id) || !sixFours.isSixFour(numeral)) continue;
+    const id = cadentialSixFourId(numeral.start, numeral.key);
+    if (worked.has(id)) continue;
+    worked.add(id);
+    const hypothesis = sixFours.cadentialSixFourOf(numeral);
+    if (hypothesis !== undefined) found.set(id, hypothesis);
   }
   return rebuiltFrom(
     found,
@@ -106,23 +77,122 @@ export function derivedCadentialSixFours(
         ? [each]
         : [],
     ),
-    (each) => each.restsOn[0],
-    isNear,
+    (each) =>
+      worked.has(each.id)
+        ? each.id
+        : each.restsOn.find(
+            (ground) =>
+              isNear.has(ground) &&
+              (hypotheses.get(ground)?.start ?? each.start) === each.start,
+          ),
+    new Set([...isNear, ...worked]),
   );
 }
 
-/** The id of the reading of the tonic six-four with the given Roman numeral as a cadential six-four. */
-export function cadentialSixFourId(numeralId: string): string {
-  return `embellishing:${numeralId}:Cadential`;
+/**
+ * The id of the reading, as a cadential six-four, of the tonic six-four whose numeral begins at the event in the key.
+ * It is one reading however many readings of the chord there are that differ only in where they end.
+ */
+export function cadentialSixFourId(start: number, key: Key): string {
+  return `embellishing:six-four:${start}:${keyId(key)}:Cadential`;
+}
+
+/** The ids of the numerals a cadential six-four rests on that read its six-four, as against the dominants that resolve it. */
+export function sixFourReadingIds(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  cadential: Hypothesis,
+): readonly string[] {
+  return cadential.restsOn.filter(
+    (id) => hypotheses.get(id)?.start === cadential.start,
+  );
+}
+
+/** A dominant that resolves one reading of the six-four, beginning where that reading ends. */
+type Resolution = Readonly<{
+  sixFour: NumeralHypothesis;
+  dominant: NumeralHypothesis;
+}>;
+
+/**
+ * Whether a numeral reads a tonic six-four, and the cadential six-four over every reading of that six-four:
+ * the live tonic six-fours that begin at the same event in the same key, wherever each is read as ending.
+ */
+function sixFourReader(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+) {
+  const chordOf = (numeral: NumeralHypothesis) =>
+    hypotheses.get(numeral.chordId) as ChordHypothesis;
+  const bassOf = (chord: ChordHypothesis) =>
+    bassNoteOf(heard, hypotheses, chord)?.pitchClass;
+  const weightAt = (eventIndex: number) =>
+    eventOf(heard, eventIndex)?.metricWeight ?? 0;
+  const isSixFour = (numeral: NumeralHypothesis) => {
+    const chord = chordOf(numeral);
+    return isTonicSixFour(chord.chord, numeral.numeral, chord.bassMember);
+  };
+  const readingsOf = (sixFour: NumeralHypothesis) =>
+    numeralsOverChordsMeeting(hypotheses, sixFour.start, sixFour.start).filter(
+      (each) =>
+        each.start === sixFour.start &&
+        keyId(each.key) === keyId(sixFour.key) &&
+        isSixFour(each),
+    );
+  // The dominant after a reading may have settled, so it is looked up by place.
+  const resolutionsOf = (sixFour: NumeralHypothesis): readonly Resolution[] => {
+    const chord = chordOf(sixFour);
+    const end = chord.end;
+    if (end === undefined) return [];
+    return numeralsOverChordsMeeting(hypotheses, end, end).flatMap((each) => {
+      const next = chordOf(each);
+      return keyId(each.key) === keyId(sixFour.key) &&
+        next.start === end &&
+        isRootPositionDominant(next.chord, each.numeral, next.bassMember) &&
+        bassOf(next) === bassOf(chord)
+        ? [{ sixFour, dominant: each }]
+        : [];
+    });
+  };
+  const isAccented = (sixFour: NumeralHypothesis) => {
+    const chord = chordOf(sixFour);
+    return weightAt(chord.start) > weightAt(chord.end ?? chord.start);
+  };
+  const confirmed = (
+    resolutions: readonly Resolution[],
+  ): EmbellishingChordHypothesis => {
+    const sixFours = [...new Set(resolutions.map((each) => each.sixFour))];
+    const dominants = resolutions.map((each) => chordOf(each.dominant));
+    const isGoingOn = dominants.some((each) => each.end === undefined);
+    return {
+      ...opened(
+        sixFours,
+        resolutions.map((each) => each.dominant.id),
+        sixFours.some(isAccented),
+      ),
+      end: isGoingOn
+        ? undefined
+        : Math.max(...dominants.map((each) => each.end ?? 0)),
+      status: isGoingOn ? "Open" : "Ended",
+    };
+  };
+  /** The cadential six-four over the readings a dominant resolves, if any, or else over those still sounding. */
+  const cadentialSixFourOf = (sixFour: NumeralHypothesis) => {
+    const readings = readingsOf(sixFour);
+    const resolutions = readings.flatMap(resolutionsOf);
+    if (resolutions.length > 0) return confirmed(resolutions);
+    const sounding = readings.filter((each) => chordOf(each).end === undefined);
+    return sounding.length === 0 ? undefined : opened(sounding, []);
+  };
+  return { isSixFour, cadentialSixFourOf };
 }
 
 /** The six-four as heard so far: before its resolution, only the sonority's condition is known. */
 function opened(
-  sixFour: NumeralHypothesis,
-  chord: ChordHypothesis,
+  sixFours: readonly NumeralHypothesis[],
   resolutionIds: readonly string[],
   isAccented?: boolean,
 ): EmbellishingChordHypothesis {
+  const [sixFour] = sixFours as readonly [NumeralHypothesis];
   const isResolved = resolutionIds.length > 0;
   const reasons: readonly Reason[] = [
     {
@@ -150,16 +220,16 @@ function opened(
   const key = keyName(sixFour.key);
   return {
     kind: "EmbellishingChord",
-    id: cadentialSixFourId(sixFour.id),
+    id: cadentialSixFourId(sixFour.start, sixFour.key),
     layer: "Function",
     label: "Cad⁶₄",
     claim: `In ${key}, the six-four embellishes the V that follows it: its sixth and fourth are accented notes that resolve down to V's third and fifth.`,
     pattern: cadentialSixFour,
-    start: chord.start,
-    end: chord.end,
-    status: !isLive(chord) ? "Closed" : chord.status,
+    start: sixFour.start,
+    end: undefined,
+    status: "Open",
     fit: met / 3,
-    restsOn: [sixFour.id, ...resolutionIds],
+    restsOn: [...sixFours.map((each) => each.id), ...new Set(resolutionIds)],
     reasons,
     role: "Cadential",
     key: sixFour.key,
