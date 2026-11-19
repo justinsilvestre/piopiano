@@ -47,6 +47,11 @@ const pedalsIn = (events: readonly TestEvent[]) =>
     (each): each is PedalHypothesis => each.kind === "Pedal" && isLive(each),
   );
 
+const chordClaimsIn = (events: readonly TestEvent[]) =>
+  [...(snapshotsOf(events).at(-1)?.hypotheses.values() ?? [])].flatMap(
+    (each) => (each.kind === "Chord" && isLive(each) ? [each.claim] : []),
+  );
+
 const labelsOfKind = (events: readonly TestEvent[], kind: Hypothesis["kind"]) =>
   [...(snapshotsOf(events).at(-1)?.hypotheses.values() ?? [])].flatMap(
     (each) => (each.kind === kind && isLive(each) ? [each.label] : []),
@@ -135,6 +140,24 @@ describe("pedal points heard by the engine", () => {
       expect(pedalsIn(overTonicPedal).map((each) => each.status)).toEqual([
         "Open",
       ]);
+    });
+
+    it("names the dominant seventh above the pedal", () => {
+      expect(
+        chordClaimsIn(overTonicPedal).some(
+          (claim) =>
+            claim.includes("seventh chord on G") &&
+            claim.includes("above a pedal on C"),
+        ),
+      ).toBe(true);
+    });
+
+    it("does not name the returning tonic above the pedal", () => {
+      expect(
+        chordClaimsIn(overTonicPedal).filter((claim) =>
+          claim.includes("above a pedal"),
+        ),
+      ).toHaveLength(1);
     });
 
     it("confirms it once the tonic returns over it", () => {

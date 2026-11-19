@@ -281,7 +281,10 @@ function opened(
   };
 }
 
-/** Finds the notes of the live pedals a chord sounds above: those of pedals that begin before it and go on where it begins. */
+/**
+ * Finds the notes of the live pedals a chord sounds above: those of pedals that begin before it and go on where it begins.
+ * A chord on the pedal's own root agrees with the pedal rather than sounding above it.
+ */
 export function pedalNotesFinder(
   hypotheses: Iterable<Hypothesis>,
 ): (chord: ChordHypothesis) => ReadonlySet<number> {
@@ -292,7 +295,8 @@ export function pedalNotesFinder(
     new Set(
       pedals.flatMap((pedal) =>
         pedal.start < chord.start &&
-        (pedal.end === undefined || chord.start < pedal.end)
+        (pedal.end === undefined || chord.start < pedal.end) &&
+        pitchClassesOf(chord.chord)[0] !== pedal.pitchClass
           ? pedal.noteIds
           : [],
       ),
