@@ -84,6 +84,11 @@ export type BassUnder = Readonly<{
   noteId: number | undefined;
   /** A bass outside the chord, or none, leaves the member before it standing, and gives the root where the chord begins over it. */
   member: number;
+  /**
+   * The chord's real bass there: the note in the bass, or the bass that gave the chord its member,
+   * where the note in the bass lies above it and only fills in the chord as an inner voice (Kostka, Payne & Almén, p. 115).
+   */
+  realNoteId: number | undefined;
 }>;
 
 /**

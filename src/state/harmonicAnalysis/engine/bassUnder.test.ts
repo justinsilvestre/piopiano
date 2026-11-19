@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   bassesUnder,
   bassNoteOf,
+  innerNoteIdsOf,
   inversionStretchesOf,
   memberInBassAt,
   openingBassUnder,
@@ -167,6 +168,56 @@ describe("bassesUnder", () => {
       });
     });
 
+    it("names the real bass under a member struck above it, which fills in the chord", () => {
+      expect(
+        bassesUnder(figure, chord("C"), stretches.slice(0, 2)).at(-1)
+          ?.realNoteId,
+      ).toBe(0);
+    });
+
+    it("names the real bass struck again an octave higher as the real bass", () => {
+      const octave = heardUpTo(
+        observe(
+          stepsOf([
+            { at: 0, notes: [left("C3", 0.5)] },
+            { at: 0.5, notes: [left("C4", 0.5)] },
+          ]),
+        ),
+        1,
+      );
+      expect(
+        bassesUnder(octave, chord("C"), [
+          { from: 0, noteId: 0 },
+          { from: 1, noteId: 1 },
+        ]).at(-1)?.realNoteId,
+      ).toBe(1);
+    });
+
+    it("names a member struck below the real bass as the real bass", () => {
+      expect(
+        bassesUnder(figure, chord("C"), stretches).at(-1)?.realNoteId,
+      ).toBe(3);
+    });
+
+    it("names a member above a bass held over from before the chord as the real bass, once it gives the chord its member", () => {
+      const held = heardUpTo(
+        observe(
+          stepsOf([
+            { at: 0, notes: [left("E2", 0.5)] },
+            { at: 0.25, notes: [right("G4", 0.25)] },
+            { at: 0.5, notes: [left("C3", 0.25)] },
+          ]),
+        ),
+        2,
+      );
+      expect(
+        bassesUnder(held, chord("C"), [
+          { from: 1, noteId: 0 },
+          { from: 2, noteId: 2 },
+        ]).at(-1)?.realNoteId,
+      ).toBe(2);
+    });
+
     it("gives a new member where the bass moves down to the root", () => {
       expect(
         bassesUnder(figure, chord("C"), [
@@ -177,10 +228,107 @@ describe("bassesUnder", () => {
     });
   });
 
+  it("names a bass struck between beats below the real bass as the real bass", () => {
+    const offBeat = heardUpTo(
+      observe(
+        stepsOf([
+          { at: 0, notes: [right("E4", 1), left("C3", 0.125)] },
+          { at: 0.125, notes: [left("G2", 0.125)] },
+        ]),
+      ),
+      1,
+    );
+    expect(
+      bassesUnder(offBeat, chord("C"), [
+        { from: 0, noteId: 1 },
+        { from: 1, noteId: 2 },
+      ]).at(-1)?.realNoteId,
+    ).toBe(2);
+  });
+
+  describe("when the bass carries a line down by step above its first note", () => {
+    /** G2, then G3 on beat 3, F3 between beats, and E3 on beat 4: notes 0–3. */
+    const line = heardUpTo(
+      observe(
+        stepsOf([
+          { at: 0, notes: [left("G2", 0.5)] },
+          { at: 0.5, notes: [left("G3", 0.125)] },
+          { at: 0.625, notes: [left("F3", 0.125)] },
+          { at: 0.75, notes: [left("E3", 0.25)] },
+        ]),
+      ),
+      3,
+    );
+    const stretches = [0, 1, 2, 3].map((noteId) => ({ from: noteId, noteId }));
+
+    it("names a note the line passes through as the real bass", () => {
+      expect(bassesUnder(line, chord("G"), stretches)[2]?.realNoteId).toBe(2);
+    });
+
+    it("names the note the line passes from as the real bass", () => {
+      expect(bassesUnder(line, chord("G"), stretches)[1]?.realNoteId).toBe(1);
+    });
+
+    it("leaves the member of the first note standing", () => {
+      expect(bassesUnder(line, chord("G"), stretches).at(-1)?.member).toBe(0);
+    });
+  });
+
+  it("names a bass outside the chord below the real bass as the real bass", () => {
+    expect(
+      bassesUnder(heard, chord("C"), [
+        { from: 0, noteId: G2 },
+        { from: 2, noteId: F2 },
+      ]).at(-1)?.realNoteId,
+    ).toBe(F2);
+  });
+
   it("gives the root under a bass outside the chord where it begins", () => {
     expect(
       bassesUnder(heard, chord("C"), [{ from: 0, noteId: F2 }])[0]?.member,
     ).toBe(0);
+  });
+});
+
+describe("innerNoteIdsOf", () => {
+  /** C3, then E3 on beat 2: notes 0 and 1. */
+  const figure = heardUpTo(
+    observe(
+      stepsOf([
+        { at: 0, notes: [left("C3", 0.25)] },
+        { at: 0.25, notes: [left("E3", 0.25)] },
+      ]),
+    ),
+    1,
+  );
+  const tonicOver = (
+    stretches: readonly { from: number; noteId: number }[],
+  ) => ({
+    ...chordForTest("C", [0, 2]),
+    basses: bassesUnder(figure, chord("C"), stretches),
+  });
+
+  it("gives the notes in the bass above the real bass", () => {
+    expect([
+      ...innerNoteIdsOf([
+        tonicOver([
+          { from: 0, noteId: 0 },
+          { from: 1, noteId: 1 },
+        ]),
+      ]),
+    ]).toEqual([1]);
+  });
+
+  it("leaves out a note another chord hears as its real bass", () => {
+    expect([
+      ...innerNoteIdsOf([
+        tonicOver([
+          { from: 0, noteId: 0 },
+          { from: 1, noteId: 1 },
+        ]),
+        tonicOver([{ from: 1, noteId: 1 }]),
+      ]),
+    ]).toEqual([]);
   });
 });
 

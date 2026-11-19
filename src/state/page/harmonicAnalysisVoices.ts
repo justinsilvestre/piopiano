@@ -37,7 +37,8 @@ export function noteVoicesShown(model: Model): readonly NoteVoice[] {
 
 /**
  * The voice of each note heard by the event, within the stretch where one is given, that the interpretation with the given members places in a voice.
- * A note in the bass is in the bass, whatever line it belongs to.
+ * A note in the bass is in the bass, whatever line it belongs to, unless the interpretation also hears it in a voice above the bass,
+ * where it only fills in the chord above the real bass (Kostka, Payne & Almén, p. 115).
  */
 export function noteVoicesAt(
   analysis: Analysis,
@@ -55,7 +56,7 @@ export function noteVoicesAt(
     if (memberIds.has(hypothesis.id)) {
       const voice = voiceOf(hypothesis);
       for (const id of hypothesis.noteIds ?? [])
-        if (voice !== undefined && voices.get(id) !== "Bass")
+        if (voice !== undefined && (voice !== "Bass" || !voices.has(id)))
           voices.set(id, voice);
     }
   return (analysis.notes ?? []).flatMap((note) => {

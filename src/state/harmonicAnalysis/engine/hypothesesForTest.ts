@@ -112,7 +112,9 @@ export function chordForTest(
     restsOn,
     reasons: [],
     chord: chord("C"),
-    basses: [{ from: start, noteId: undefined, member: 0 }],
+    basses: [
+      { from: start, noteId: undefined, member: 0, realNoteId: undefined },
+    ],
     memberIds: [],
     pending: [],
     doubts: [],
