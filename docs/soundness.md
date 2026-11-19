@@ -14,6 +14,7 @@ These are the qualities that make the features feel right, beyond doing what the
 
 - [x] Every note in the rendered score belongs to exactly one step, and the cursor position shown always matches the step the practice and playback logic consider current. **(technical)**
 - [ ] Repeats, voltas, and jumps in the score are followed in listening and practicing in the order a performer would play them.
+- [x] At a repeat sign or another jump, the music goes back or on only once the measure before it has lasted its full length, so the note held there is not cut short.
 - [x] A section is played once, as one continuous stretch of the performance. When repeats bring a section's measures round more than once, the stretch kept is the one that reaches the section's last measure, covering the most measures. It runs to the end of the piece when the performance never leaves the section, and otherwise ends after the last time the section's last measure is played. So a section inside a repeated passage is played once, a section holding a whole repeated passage follows its repeat, and a section that crosses the end of a repeat without its start skips the first ending.
 - [ ] Grace notes do not form steps of their own; they are attached to the step they ornament.
 - [ ] Tied notes sound once for their combined duration and are required once in practice.
@@ -113,6 +114,12 @@ These are the qualities that make the features feel right, beyond doing what the
 - [x] Perfect is earned only by a run with no wrong or missed notes, and in Perform every note in time at full tempo or faster; a score that rounds to 100% is not enough.
 - [x] Scores are rounded down for display, so a medal is never shown beside a score that seems to fall short of it, or missing beside one that seems to reach it.
 - [x] Attempts recorded before medals existed keep counting towards the scores, with no change to what is stored. **(technical)**
+- [ ] A section's first run is never celebrated as a new best, since there was nothing to beat; it earns its medal as usual.
+- [ ] A celebration lasts about a second, never covers or delays "Go again", and is kept still when the device asks for reduced motion.
+- [ ] Improvements are measured against earlier runs of the same section in the same mode and with the same hands, so a run with both hands is never praised for beating a run with one.
+- [ ] A section contained in a run is scored once, from the stretch of the run that the section itself would play, so a section inside a repeated passage takes the pass that reaches its last measure.
+- [ ] A score taken for a contained section adds nothing to the piece's practice time, which the run already counts.
+- [ ] Contained sections are scored only from runs recorded after the feature arrives, since earlier attempts keep no record of each note. **(technical)**
 
 ## Practice hints
 
