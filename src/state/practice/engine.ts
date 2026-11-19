@@ -215,12 +215,9 @@ function isSoundingFromEarlierStep(midi: number, state: State): boolean {
   const current = state.steps[state.position];
   if (current === undefined) return false;
 
-  // An earlier step in performance order can lie later in the score after a repeat,
-  // so the note must also begin before the current step in score time.
   const lastsIntoCurrent = (step: Step.Step, note: Step.Note) =>
     note.midi === midi &&
-    step.timestamp < current.timestamp &&
-    step.timestamp + note.durationWholeNotes > current.timestamp + 1.0e-6;
+    step.performedAt + note.durationWholeNotes > current.performedAt + 1.0e-6;
 
   return state.steps
     .slice(0, state.position)

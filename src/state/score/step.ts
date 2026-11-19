@@ -26,7 +26,8 @@ import type {
  * A moment in the score. `measureIndex` is the position of its measure in the score as written, from 0,
  * and `measureNumber` the number printed for that measure.
  * Positions and lengths are in whole notes: `timestamp` is where the step
- * begins, `measureStart` where its measure begins, and `beatLength` the length of one beat in that
+ * begins in the score as written, `measureStart` where its measure begins, `performedAt` where the step comes in the performance,
+ * counted from the start of the score with repeats and jumps followed, and `beatLength` the length of one beat in that
  * measure's time signature. `keySignature`, `timeSignature`, and `clefs` are those in effect at the step.
  * `notes` are the notes that begin or are held over here, and `rests` the rests that begin here, at most one per hand.
  * `marksTempoChange` is true when words that change the tempo without naming a speed, such as rit. or a tempo, are written at the step.
@@ -39,6 +40,7 @@ export type Step = Readonly<{
   measureNumber: number;
   timestamp: number;
   measureStart: number;
+  performedAt: number;
   beatLength: number;
   bpm: number;
   keySignature: KeySignatureType;
