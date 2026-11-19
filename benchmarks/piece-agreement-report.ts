@@ -8,9 +8,12 @@ import { pieceTable, summaryTable } from "./agreement-report.ts";
 import { agreementTable, disagreementTable } from "./analyst-report.ts";
 import { cadenceLines } from "./cadence-report.ts";
 import { differenceTable } from "./difference-report.ts";
+import { ideaPatternLine, isPatternUnoffered } from "./idea-pattern-report.ts";
 import { ideaLine, isUnseen } from "./idea-report.ts";
 import { type Alignment, isClearlyAligned } from "./label-fit.ts";
 import { momentTable } from "./moment-report.ts";
+import { pedalLines } from "./pedal-report.ts";
+import { phraseLines } from "./phrase-report.ts";
 import type {
   ExpertDetail,
   ExpertFigures,
@@ -42,8 +45,14 @@ export function pieceReport(
     ...(piece.between === undefined ? [] : betweenSections(name, piece)),
     "## Single ideas the engine sets aside or never opens",
     lines(unseen.map(ideaLine)),
+    "## Single ideas whose own pattern the engine does not offer in hindsight",
+    lines(piece.ideas.filter(isPatternUnoffered).map(ideaPatternLine)),
     "## Cadences",
     ...cadenceLines(piece.cadences),
+    "## Phrases",
+    ...phraseLines(piece.phrases),
+    "## Pedal points",
+    ...pedalLines(piece.pedals),
     ...piece.experts.flatMap((figures, index) =>
       expertSection(name, piece.events, figures, piece.details[index]),
     ),
