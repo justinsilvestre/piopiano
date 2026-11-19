@@ -324,7 +324,7 @@ score-sheet[single-line] .score-sheet-canvas {
   align-items: center;
   box-sizing: border-box;
   height: 16px;
-  padding: 0 6px;
+  padding: 0 4px;
   border: 1px solid
     color-mix(
       in srgb,
@@ -1255,6 +1255,74 @@ button.analysis-lane-name:hover {
   overflow: visible;
 }
 
+/*
+ * A cadence lying back shows the longest form of its name, such as "Perfect authentic cadence in G major", "PAC in G major" or "PAC",
+ * that begins in view beside the row names, or none, and its bar narrows to fit.
+ */
+.analysis-lane-cadence .analysis-bar.lies-back .analysis-bar-label {
+  --label-shown: 1;
+  max-width: none;
+}
+
+/*
+ * A bar's label shows the longest of the forms that fit on the bar, such as "C: V⁶₅/V" or "V⁶₅/V",
+ * that still fits once the label has moved along beside the row names, or none.
+ */
+.analysis-label-form {
+  --shift: max(
+    0,
+    var(--scroll-left, 0) +
+    var(--labels-from) -
+    var(--bar-left, 1000000) -
+    7
+  );
+  --fits: clamp(
+    0,
+    calc(var(--label-room) - var(--shift) - var(--form-width) + 1),
+    1
+  );
+  --longer-fits: clamp(
+    0,
+    calc(var(--label-room) - var(--shift) - var(--longer-form-width) + 1),
+    1
+  );
+  --form-shown: calc(var(--fits) - var(--longer-fits));
+}
+
+.analysis-label-form,
+.analysis-cadence-form {
+  display: inline-block;
+  overflow: hidden;
+  max-width: calc(var(--form-shown) * 100vw);
+  opacity: var(--form-shown);
+  vertical-align: top;
+}
+
+.analysis-bar.spills .analysis-label-form,
+.analysis-bar.tight .analysis-label-form,
+.analysis-lane-melody .analysis-bar .analysis-label-form {
+  --shift: 0;
+}
+
+.analysis-cadence-form {
+  --fits: clamp(
+    0,
+    calc(var(--form-left) - var(--scroll-left, 0) - var(--labels-from) + 1),
+    1
+  );
+  --longer-fits: clamp(
+    0,
+    calc(
+      var(--longer-form-left) -
+      var(--scroll-left, 0) -
+      var(--labels-from) +
+      1
+    ),
+    1
+  );
+  --form-shown: calc(var(--fits) - var(--longer-fits));
+}
+
 /* The tension row: one column for each note heard, its bands stacked from the bottom. */
 
 .analysis-tension-key {
@@ -1552,7 +1620,7 @@ button.analysis-lane-name:hover {
   gap: 4px;
   box-sizing: border-box;
   height: 16px;
-  padding: 0 6px;
+  padding: 0 4px;
   border: 1px dashed var(--color-border-strong);
   border-radius: 5px;
   background: transparent;

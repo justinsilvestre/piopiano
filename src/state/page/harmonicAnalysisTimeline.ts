@@ -20,7 +20,6 @@ import {
   heardUntil,
 } from "#state/harmonicAnalysis/belief.ts";
 import type { Rank } from "#state/harmonicAnalysis/beliefRank.ts";
-import { labelShown } from "#state/harmonicAnalysis/wording.ts";
 import type { Placement } from "#state/page/harmonicAnalysis.ts";
 import {
   type BarPiece,
@@ -36,6 +35,7 @@ import {
   withDroppedKeys,
 } from "#state/page/harmonicAnalysisDroppedKeys.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
+import { labelFormsOf } from "#state/page/harmonicAnalysisLabelForms.ts";
 import {
   keyRankFinder,
   placedInLane,
@@ -235,35 +235,58 @@ function groupShown(
 }
 
 /**
- * The label to draw on a hypothesis's bar, given the room for it in pixels: the short label, where the hypothesis has one
- * and the full label would not fit. Widths are estimated from the number of characters.
+ * The forms of a hypothesis's label that fit on its bar, the longest first, given the room for them in pixels, or none.
+ * A note's role in the notes row is a letter or two under a single note, so it keeps its shortest form where none fits.
+ * Widths are estimated from the characters.
  */
-export function labelFor(hypothesis: Hypothesis, room: number): string {
-  const { shortLabel } = hypothesis;
-  const label = labelShown(hypothesis);
-  return labelWidthOf(label) <= room ? label : (shortLabel ?? label);
+export function labelFormsFor(
+  hypothesis: Hypothesis,
+  room: number,
+): readonly string[] {
+  const forms = labelFormsOf(hypothesis);
+  const fitting = forms.filter((form) => labelWidthOf(form) <= room);
+  const shortest = forms.at(-1);
+  return fitting.length === 0 &&
+    hypothesis.layer === "Melody" &&
+    shortest !== undefined
+    ? [shortest]
+    : fitting;
 }
 
-/** The label of a group's bar, given the number of readings it holds and the room for it in pixels. */
+/** The label of a group's bar, given the number of readings it holds and the room for it in pixels: the longest form that fits, or none. */
 export function groupLabelFor(count: number, room: number): string {
-  const label = `${count} other readings of these notes`;
-  return labelWidthOf(label) <= room ? label : `${count} others`;
+  const forms = [
+    `${count} other readings of these notes`,
+    `${count} others`,
+    String(count),
+  ];
+  return forms.find((form) => labelWidthOf(form) <= room) ?? "";
 }
 
 /**
- * The width a label takes on a narrow bar, in pixels, estimated from its characters: letters such as "i" and "l", punctuation,
- * spaces, and the small figures of a numeral take about half the room of the others.
+ * The width a label takes on a bar, in pixels, estimated from its characters: letters such as "i" and "l", punctuation and spaces
+ * take about half the room of a lowercase letter, the small figures of a numeral a little more than that,
+ * capitals a little more than a lowercase letter, and "m" and "w" more again.
  */
 export function labelWidthOf(label: string): number {
-  const slim = label.match(SLIM_CHARACTERS)?.length ?? 0;
-  const wide = [...label].length - slim;
-  return wide * CHARACTER_WIDTH + (slim * CHARACTER_WIDTH) / 2 + LABEL_PADDING;
+  const shares = [...label].map(
+    (character) =>
+      CHARACTER_SHARES.find(([pattern]) => pattern.test(character))?.[1] ?? 1,
+  );
+  const characters = shares.reduce((sum, share) => sum + share, 0);
+  return characters * CHARACTER_WIDTH + LABEL_MARGIN;
 }
 
-/** The width of a full-width character of a narrow bar's label, and the padding around the label, in pixels. */
-const CHARACTER_WIDTH = 6.4;
-const LABEL_PADDING = 6;
-const SLIM_CHARACTERS = /[iIl:.,/ °\u2070-\u209f]/g;
+/** The width of a lowercase letter of a bar's label, and a margin beside the label, in pixels, measured from the labels the analysis screen draws. */
+const CHARACTER_WIDTH = 6.8;
+const LABEL_MARGIN = 2;
+/** The share of a lowercase letter's width that other characters take. */
+const CHARACTER_SHARES: readonly (readonly [RegExp, number])[] = [
+  [/[iIl:.,/ °]/, 0.5],
+  [/[⁰-₟¹²³]/u, 0.7],
+  [/[mwMW]/, 1.4],
+  [/[A-Z]/, 1.15],
+];
 
 /**
  * The horizontal position of a time on the score, in pixels: that of the first event at or after it.

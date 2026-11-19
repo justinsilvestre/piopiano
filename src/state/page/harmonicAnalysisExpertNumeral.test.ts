@@ -51,4 +51,8 @@ describe("expertLabelFor", () => {
   it("shortens a label that does not fit to its numeral", () => {
     expect(expertLabelFor("V[no5][no3][add#7][addb6][add4]", 40)).toBe("V…");
   });
+
+  it("gives no label where even the numeral does not fit", () => {
+    expect(expertLabelFor("V43", 10)).toBe("");
+  });
 });

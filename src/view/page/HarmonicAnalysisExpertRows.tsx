@@ -15,6 +15,7 @@ import { TermButton } from "#view/page/HarmonicAnalysisTerms.tsx";
 import {
   GAP,
   LANE_PADDING,
+  plainLabelRoomOf,
   ROW_HEIGHT,
 } from "#view/page/harmonicAnalysisLayout.ts";
 import type { Positions } from "#view/page/harmonicAnalysisPositions.ts";
@@ -100,7 +101,7 @@ function ExpertBarButton({
       }
     >
       <span className="analysis-bar-label">
-        {expertLabelFor(bar.label, width)}
+        {expertLabelFor(bar.label, plainLabelRoomOf(width))}
       </span>
     </button>
   );

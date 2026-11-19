@@ -60,8 +60,12 @@ function listOf(names: readonly string[]): string {
     : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
-/** The label to draw on an expert's bar, given the room for it in pixels: the numeral without its changes, marked as shortened, where the whole label would not fit. */
+/**
+ * The label to draw on an expert's bar, given the room for it in pixels: the whole label, or else the numeral without its changes,
+ * marked as shortened, or else none.
+ */
 export function expertLabelFor(label: string, room: number): string {
   const short = numeralWithoutChanges(label);
-  return short === label || labelWidthOf(label) <= room ? label : `${short}…`;
+  const forms = short === label ? [label] : [label, `${short}…`];
+  return forms.find((form) => labelWidthOf(form) <= room) ?? "";
 }
