@@ -138,6 +138,8 @@ export function rankChordsAndBasses(
     SIDES.map((side) => {
       const sideOf = sideFinder(pairs, side, hypotheses);
       const best = sideOf(bestPairs);
+      const settledSide = sideOf(settledPairs);
+      const windowSide = sideOf(windowPairs);
       const onBest = new Set(best.map((step) => step.id));
       const leastPairs = leastPairsOf(pairs, pairShortfalls, side);
       const shortfallOf = (id: string) =>
@@ -165,11 +167,7 @@ export function rankChordsAndBasses(
           return {
             id: each.id,
             shortfall: shortfallOf(each.id),
-            detour: detourAfter(
-              sideOf(settledPairs),
-              sideOf(windowPairs),
-              sideOf(through),
-            ),
+            detour: detourAfter(settledSide, windowSide, sideOf(through)),
           };
         })
         .sort((one, other) => one.shortfall - other.shortfall);
@@ -182,7 +180,8 @@ export function rankChordsAndBasses(
   const under = bassesUnderFinder(pairs, hypotheses);
   for (const chord of chords) {
     if (isSetAside.has(chord.id)) continue;
-    const path = throughChords.get(chord.id) ?? bestPairs;
+    // A chord on the best path is heard over its bass there; the ranking weighs only the music since the settled part of the path.
+    const path = throughChords.get(chord.id) ?? windowPairs;
     const found = under(path, chord.id);
     if (found.length > 0) bassesUnderChords.set(chord.id, found);
   }
