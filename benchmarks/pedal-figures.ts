@@ -25,6 +25,11 @@ export type PedalResult = Readonly<{
   where: string;
   atTheTime: PedalStanding;
   hindsight: PedalStanding;
+  /**
+   * Whether the expert's own chords, read as triads, hold the pedal's pitch class throughout. By Kostka, Payne & Almén's definition such a pedal
+   * never becomes a tone outside the harmony, so it is no pedal point (p. 210) but a pedal six-four or a chord held over its bass (pp. 139–140).
+   */
+  isHeldThroughout: boolean;
 }>;
 
 export type PedalFigures = Readonly<{
@@ -83,6 +88,8 @@ export function pedalFiguresOf(
           where: `${where(pedal.start, pedal.measure)} on ${NAMES[pedal.pitchClass]}`,
           atTheTime: standingIn(atTheTime, pedal, expert.labels),
           hindsight: standingIn(last, pedal, expert.labels),
+          isHeldThroughout:
+            decoratedStretchesOf(pedal, expert.labels).length === 0,
         },
       ];
     });
