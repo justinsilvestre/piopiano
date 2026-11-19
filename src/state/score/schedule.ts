@@ -105,18 +105,38 @@ function startTimes(
 /**
  * The length of each step in whole notes: the distance to the next step, or for the last
  * step the length of its longest note.
+ * Where the run jumps, as at a repeat sign or past a first ending, a step lasts until the end of its measure.
  */
 function gapsBetween(steps: readonly StepType[]): readonly number[] {
   const gaps: number[] = [];
   for (const [position, step] of steps.entries()) {
     const next = steps[position + 1];
-    gaps.push(
-      next !== undefined
-        ? Math.max(0, next.timestamp - step.timestamp)
-        : longestNote(step),
-    );
+    if (next === undefined) gaps.push(longestNote(step));
+    else if (isJump(step, next)) gaps.push(untilMeasureEnd(steps, step));
+    else gaps.push(next.timestamp - step.timestamp);
   }
   return gaps;
+}
+
+/** Whether the next step is reached other than by reading on, as when a repeat sign sends the reader back. */
+function isJump(step: StepType, next: StepType): boolean {
+  return (
+    next.timestamp <= step.timestamp ||
+    next.measureIndex > step.measureIndex + 1
+  );
+}
+
+/**
+ * The distance from a step to the end of its measure: to where the measure written after it begins,
+ * or, when the run holds no step of that measure, to a full measure of the step's time signature.
+ */
+function untilMeasureEnd(steps: readonly StepType[], step: StepType): number {
+  const following = steps.find(
+    (each) => each.measureIndex === step.measureIndex + 1,
+  );
+  const { beats, beatType } = step.timeSignature;
+  const end = following?.measureStart ?? step.measureStart + beats / beatType;
+  return Math.max(0, end - step.timestamp);
 }
 
 function longestNote(step: StepType): number {
