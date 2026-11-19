@@ -10,6 +10,7 @@ import * as KeySignature from "#state/score/keySignature.ts";
 import type {
   Articulation,
   NoteValue,
+  Ornament,
   Spelling,
 } from "#state/score/notation.ts";
 import type { Note, Rest, Step } from "#state/score/step.ts";
@@ -141,6 +142,10 @@ export function articulated(
   midi: number,
 ): Note {
   return { ...note(hand, midi), articulations };
+}
+
+export function ornamented(ornament: Ornament, given: Note): Note {
+  return { ...given, ornament };
 }
 
 export function tied(hand: Hand, midi: number): Note {

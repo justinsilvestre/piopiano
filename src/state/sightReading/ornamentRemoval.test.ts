@@ -46,7 +46,7 @@ describe("SightReading.OrnamentRemoval", () => {
     it("refuses music with a tremolo between two notes, which has no plain reading", () => {
       expect(
         OrnamentRemoval.canRemove([
-          step(0, 0, [ornamented("Mordent"), withTremolo("Alternating")]),
+          step(0, 0, [ornamented("LowerMordent"), withTremolo("Alternating")]),
         ]),
       ).toEqual(false);
     });

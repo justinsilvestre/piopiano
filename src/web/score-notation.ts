@@ -43,8 +43,8 @@ const ORNAMENTS = new Map<OrnamentEnum, Ornament>([
   [OrnamentEnum.InvertedTurn, "Turn"],
   [OrnamentEnum.DelayedTurn, "Turn"],
   [OrnamentEnum.DelayedInvertedTurn, "Turn"],
-  [OrnamentEnum.Mordent, "Mordent"],
-  [OrnamentEnum.InvertedMordent, "Mordent"],
+  [OrnamentEnum.Mordent, "LowerMordent"],
+  [OrnamentEnum.InvertedMordent, "UpperMordent"],
 ]);
 
 export function noteValueOf(type: NoteType): NoteValue {
