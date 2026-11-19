@@ -350,6 +350,31 @@ describe("Play.Engine", () => {
         ]).toEqual([true, false]);
       });
 
+      it("times the note after a lower mordent by its own strike, when the mordent shares its key", () => {
+        const summary = summaryAfter(
+          [
+            [1.0, 60],
+            [1.06, 59],
+            [1.12, 60],
+            [1.85, 59],
+            [2.0, 59],
+          ],
+          [
+            [
+              step(0, 0, [
+                ornamented("LowerMordent", lasting(0.5, "RightHand", 60)),
+              ]),
+              1.0,
+            ],
+            [step(1, 0.5, [note("RightHand", 59)]), 2.0],
+          ],
+        );
+        expect([summary.perNote[1]?.inTime, summary.wrongCount]).toEqual([
+          true,
+          0,
+        ]);
+      });
+
       it("keeps the next note's strike in time when a trill key follows it", () => {
         const summary = summaryAfter(
           [

@@ -577,6 +577,17 @@ describe("Practice.Engine", () => {
       ).toEqual("Advanced");
     });
 
+    it("ignores the rest of a turn once its lower key has completed the next note", () => {
+      const steps = [
+        step(0, 0, [ornamented("Turn", note("RightHand", 60))]),
+        step(1, 0.25, [note("RightHand", 59)]),
+        step(2, 0.5, [note("RightHand", 64)]),
+      ];
+      expect(eventOf(untimed, 62, afterPresses([62, 60, 59], steps))).toEqual({
+        kind: "Ignored",
+      });
+    });
+
     it("counts the trill's keys as wrong again once another key is struck", () => {
       expect(
         eventOf(untimed, 60, afterPresses([62, 60, 62, 65], trillBetween(62))),
