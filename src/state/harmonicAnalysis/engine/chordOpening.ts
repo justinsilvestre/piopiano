@@ -30,7 +30,7 @@
 import { assumptions } from "#state/harmonicAnalysis/engine/assumptions.ts";
 import {
   firstMemberInBass,
-  observedBassUnder,
+  openingBassUnder,
   withBassesUnder,
 } from "#state/harmonicAnalysis/engine/bassUnder.ts";
 import {
@@ -998,9 +998,10 @@ function judgedOver(
 ): readonly Judgement[] {
   if (!basses(from).some(({ note }) => hasMemberInBass(chord, note, from)))
     return [];
+  const bassNotes = basses(from).map(({ note }) => note);
   const judged = judgedFrom(
     heard,
-    { ...initial(heard, chord, notes, from), doubts },
+    { ...initial(heard, { chord, notes }, from, bassNotes), doubts },
     from,
   );
   if (judged.hypothesis.status === "Open")
@@ -1051,12 +1052,12 @@ function hasMemberInBass(
   );
 }
 
-/** A chord as it opens, named over the observed bass until the joint path of chords and the bass hears the bass under it. */
+/** A chord as it opens, named over the likely reading of the bass that is its member, until the joint path of chords and the bass hears the bass under it. */
 function initial(
   heard: Heard,
-  chord: Chord,
-  notes: readonly ObservedNote[],
+  { chord, notes }: Omit<Candidate, "doubts">,
   start: number,
+  bassNotes: readonly (ObservedNote | undefined)[],
 ): ChordHypothesis {
   const hypothesis: ChordHypothesis = {
     kind: "Chord",
@@ -1082,7 +1083,7 @@ function initial(
   return withBassesUnder(
     heard,
     hypothesis,
-    observedBassUnder(heard, chord, start),
+    openingBassUnder(heard, chord, start, bassNotes),
   );
 }
 

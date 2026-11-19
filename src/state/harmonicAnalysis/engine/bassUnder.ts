@@ -14,6 +14,7 @@ import {
   type Heard,
   noteOf,
 } from "#state/harmonicAnalysis/observations/heard.ts";
+import { BEAT_WEIGHT } from "#state/harmonicAnalysis/observations/metricWeight.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
 import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import {
@@ -23,12 +24,10 @@ import {
   wordsWithArticle,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
 
-/**
- * The metric weight of a beat: a moment with a pulse at the level of the beat and both its subdivisions (see `metricWeight.ts`).
+/*
  * A bass struck later within a chord gives it a new inversion only on a beat. One struck between beats belongs to the figure
  * that fills in the chord, since the real bass of a broken figure is told by its metric placement (Kostka, Payne & Almén, pp. 115, 134).
  */
-const BEAT = 3;
 
 /** The bass under the chord from each event where the note in the bass changes, with the member each gives the chord. */
 export function bassesUnder(
@@ -42,7 +41,8 @@ export function bassesUnder(
     const pitchClass =
       noteId === undefined ? undefined : noteOf(heard, noteId)?.pitchClass;
     const isPlaced =
-      last === undefined || (eventOf(heard, from)?.metricWeight ?? 0) >= BEAT;
+      last === undefined ||
+      (eventOf(heard, from)?.metricWeight ?? 0) >= BEAT_WEIGHT;
     const own =
       pitchClass === undefined || !isPlaced
         ? undefined
@@ -54,15 +54,21 @@ export function bassesUnder(
   return found;
 }
 
-/** The bass under the chord as it begins over the observed bass, before any path has heard it. */
-export function observedBassUnder(
+/**
+ * The bass under the chord as it begins, before any path has heard it: the first of the given readings of the bass there that is one of its members,
+ * or none, so that a chord is not named over a held bass outside it before the joint path says the bass goes on under it.
+ */
+export function openingBassUnder(
   heard: Heard,
   chord: Chord,
   start: number,
+  basses: readonly (ObservedNote | undefined)[],
 ): readonly BassUnder[] {
-  return bassesUnder(heard, chord, [
-    { from: start, noteId: bassAt(heard, start)?.id },
-  ]);
+  const member = basses.find(
+    (note) =>
+      note !== undefined && memberIndexOf(chord, note.pitchClass) !== undefined,
+  );
+  return bassesUnder(heard, chord, [{ from: start, noteId: member?.id }]);
 }
 
 /** The bass under the chord at the event. */

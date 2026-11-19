@@ -152,7 +152,7 @@ describe("bass hypotheses heard by the engine", () => {
     expect(g2?.end).toBe(1);
   });
 
-  describe("when the bass has stopped and its hand strikes a chord on a weaker beat", () => {
+  describe("when the bass has stopped and its hand strikes on a weaker beat", () => {
     /**
      * As at Mozart K. 283/1 m. 37: a G under IV⁶ on the downbeat, then the left hand's D chord over A on beat 2,
      * with the A in the notated voice of the chord before and the D and F♯ in another.
@@ -187,13 +187,36 @@ describe("bass hypotheses heard by the engine", () => {
       expect(bassLabels(snapshot)).toEqual(["G3", "A3"]);
     });
 
-    it("opens no bass from a note struck alone, as in an Alberti figure", () => {
+    /** The G chord, then its hand's F♯ alone on beat 2, then the bass's line struck again on the downbeat. */
+    const loneNote = (at: number): readonly TestEvent[] => [
+      blockChord[0] as TestEvent,
+      { at, notes: [left("F#4", 0.25)] },
+      { at: 1, notes: [left("G3", 0.25)] },
+    ];
+
+    it("hears a note it strikes alone on a beat as a rival reading of the bass", () => {
+      const snapshot = snapshotsOf(loneNote(0.25)).at(-1) as Snapshot;
+      expect(bassLabels(snapshot)).toContain("F♯4");
+    });
+
+    it("keeps the bass heard through its rest ahead of a note struck alone far above it", () => {
+      expect(bestBasses(loneNote(0.25))).toEqual(["G3"]);
+    });
+
+    it("opens no bass from a note struck alone between beats, as in an Alberti figure", () => {
+      const snapshot = snapshotsOf(loneNote(0.125)).at(-1) as Snapshot;
+      expect(bassLabels(snapshot)).not.toContain("F♯4");
+    });
+
+    it("hears a note going on by step from that rival, between beats, as a reading of the bass", () => {
       const events: readonly TestEvent[] = [
         blockChord[0] as TestEvent,
-        { at: 0.25, notes: [left("F#4", 0.25)] },
+        { at: 0.25, notes: [{ ...left("C#4", 0.125), voice: 6 }] },
+        { at: 0.375, notes: [{ ...left("D4", 0.125), voice: 6 }] },
+        { at: 1, notes: [left("G3", 0.25)] },
       ];
       const snapshot = snapshotsOf(events).at(-1) as Snapshot;
-      expect(bassLabels(snapshot)).toEqual(["G3"]);
+      expect(bassLabels(snapshot)).toContain("D4");
     });
   });
 });

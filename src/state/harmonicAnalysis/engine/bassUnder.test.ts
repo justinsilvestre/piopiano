@@ -4,6 +4,7 @@ import {
   bassNoteOf,
   inversionStretchesOf,
   memberInBassAt,
+  openingBassUnder,
 } from "#state/harmonicAnalysis/engine/bassUnder.ts";
 import { chordForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
@@ -36,6 +37,21 @@ const heard = heardUpTo(
 const C3 = 2;
 const G2 = 3;
 const F2 = 4;
+
+describe("openingBassUnder", () => {
+  const notes = heard.notes;
+  it("hears the chord over the first of the bass notes given that is its member", () => {
+    expect(
+      openingBassUnder(heard, chord("C"), 2, [notes[F2], notes[G2]])[0]?.noteId,
+    ).toBe(G2);
+  });
+
+  it("names it over no bass where none of them is its member", () => {
+    expect(
+      openingBassUnder(heard, chord("C"), 2, [notes[F2]])[0]?.noteId,
+    ).toBeUndefined();
+  });
+});
 
 describe("bassesUnder", () => {
   it("gives each bass the member it is of the chord", () => {
