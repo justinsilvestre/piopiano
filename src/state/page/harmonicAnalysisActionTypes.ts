@@ -9,6 +9,8 @@ export const harmonicAnalysisActionTypes = {
   HARMONIC_ANALYSIS_STRETCH_DRAWN: "harmonicAnalysis/stretchDrawn",
   HARMONIC_ANALYSIS_SCORE_LOADED: "harmonicAnalysis/scoreLoaded",
   HARMONIC_ANALYSIS_SOUND_SET: "harmonicAnalysis/soundSet",
+  HARMONIC_ANALYSIS_TENSION_AND_NEXT_ROWS_SET:
+    "harmonicAnalysis/tensionAndNextRowsSet",
   HARMONIC_ANALYSIS_EXPLANATION_CHOSEN: "harmonicAnalysis/explanationChosen",
   HARMONIC_ANALYSIS_EXPLANATION_CLOSED: "harmonicAnalysis/explanationClosed",
   HARMONIC_ANALYSIS_ALL_CHANGES_SHOWN: "harmonicAnalysis/allChangesShown",

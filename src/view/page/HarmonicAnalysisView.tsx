@@ -48,6 +48,7 @@ export function HarmonicAnalysisView({ model }: { model: Model }) {
         eventIndex={model.eventIndex}
         eventCount={eventCount(model)}
         playsNotes={model.playsNotes}
+        showsTensionAndNextRows={model.showsTensionAndNextRows}
       />
       <div className="analysis-workspace">
         <HarmonicAnalysisTimeline model={model} />
@@ -177,11 +178,13 @@ function Transport({
   eventIndex,
   eventCount,
   playsNotes,
+  showsTensionAndNextRows,
 }: {
   analysis: Analysis;
   eventIndex: number;
   eventCount: number;
   playsNotes: boolean;
+  showsTensionAndNextRows: boolean;
 }) {
   const dispatch = useAppDispatch();
   const lastEvent = analysis.events.length - 1;
@@ -233,6 +236,20 @@ function Transport({
           }
         />
         Play each note
+      </label>
+      <label className="checkbox analysis-sound">
+        <input
+          type="checkbox"
+          checked={showsTensionAndNextRows}
+          onChange={(event) =>
+            dispatch(
+              actions.harmonicAnalysisTensionAndNextRowsSet(
+                event.target.checked,
+              ),
+            )
+          }
+        />
+        Show tension and next-note rows
       </label>
       <p className="analysis-position" aria-live="polite">
         <strong>{Position.label(analysis, event?.onset ?? 0)}</strong>

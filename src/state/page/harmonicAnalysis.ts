@@ -135,6 +135,8 @@ export type Model = Readonly<{
   notesStruck: readonly (readonly ScheduledNote[])[];
   /** Whether moving the cursor sounds the notes it lands on. */
   playsNotes: boolean;
+  /** Whether the "Tension" row and the "Next note" row are drawn under the score. */
+  showsTensionAndNextRows: boolean;
   /** The explanation open in a popover, which closes whenever the cursor moves or a hypothesis is chosen. */
   explanation: Explanation | undefined;
   /**
@@ -175,6 +177,7 @@ export const init: Model = {
   drawn: undefined,
   notesStruck: [],
   playsNotes: true,
+  showsTensionAndNextRows: false,
   explanation: undefined,
   inspected: undefined,
   prepared: undefined,
@@ -220,16 +223,24 @@ export function openPiece(
 export function left(model: Model): Update<Model> {
   const { prepared } = model;
   if (prepared === undefined) return updated(model);
-  const next = { ...init, playsNotes: model.playsNotes };
+  const next = { ...init, ...preferencesOf(model) };
   return prepared.kind === "Loading" || prepared.kind === "Analysing"
     ? updated(next, stopAnalysis())
     : updated(next);
 }
 
+/** What the user chose about how the page behaves and looks, which stays as another analysis is opened. */
+function preferencesOf(model: Model) {
+  return {
+    playsNotes: model.playsNotes,
+    showsTensionAndNextRows: model.showsTensionAndNextRows,
+  };
+}
+
 function loading(opened: Opened, model: Model): Model {
   return {
     ...init,
-    playsNotes: model.playsNotes,
+    ...preferencesOf(model),
     source: "Passage",
     prepared: { kind: "Loading", opened },
   };
@@ -343,6 +354,8 @@ export function update(
       return updated({ ...model, notesStruck: notesStruckAt(action.steps) });
     case ActionType.HARMONIC_ANALYSIS_SOUND_SET:
       return updated({ ...model, playsNotes: action.isOn });
+    case ActionType.HARMONIC_ANALYSIS_TENSION_AND_NEXT_ROWS_SET:
+      return updated(withTensionAndNextRows(action.isOn, model));
     case ActionType.HARMONIC_ANALYSIS_EXPLANATION_CHOSEN:
       return updated({ ...model, explanation: toggled(action, model) });
     case ActionType.HARMONIC_ANALYSIS_EXPLANATION_CLOSED:
@@ -405,6 +418,16 @@ function heardAt(output: SoundOutput, model: Model): Update<Model> {
   return model.playsNotes && notes.length > 0
     ? updated(model, SoundEffect.playNotes(output, notes))
     : updated(model);
+}
+
+/** The page with the tension and next note rows shown or hidden; a note's tension, which only the row leads to, leaves the closer look with it. */
+function withTensionAndNextRows(isOn: boolean, model: Model): Model {
+  const dropsTension = !isOn && model.inspected?.kind === "Tension";
+  return {
+    ...model,
+    showsTensionAndNextRows: isOn,
+    inspected: dropsTension ? undefined : model.inspected,
+  };
 }
 
 /** The page showing in the closer look what was chosen, unless it shows it already. */

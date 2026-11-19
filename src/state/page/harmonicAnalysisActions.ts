@@ -79,6 +79,11 @@ export const harmonicAnalysisActions = {
     ({ type: ActionType.HARMONIC_ANALYSIS_SCORE_LOADED, steps }) as const,
   harmonicAnalysisSoundSet: (isOn: boolean) =>
     ({ type: ActionType.HARMONIC_ANALYSIS_SOUND_SET, isOn }) as const,
+  harmonicAnalysisTensionAndNextRowsSet: (isOn: boolean) =>
+    ({
+      type: ActionType.HARMONIC_ANALYSIS_TENSION_AND_NEXT_ROWS_SET,
+      isOn,
+    }) as const,
   /** Choosing again the element whose explanation is open closes it. */
   harmonicAnalysisExplanationChosen: (
     topic: Topic,

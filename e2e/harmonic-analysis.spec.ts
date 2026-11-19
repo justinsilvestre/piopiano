@@ -157,6 +157,17 @@ test("choosing a reading's bar shows a closer look in view", async ({
   ).toBeInViewport();
 });
 
+test("the tension and next note rows stay hidden until asked for", async ({
+  page,
+}) => {
+  await openAnalysis(page);
+  await page.getByRole("button", { name: "Worked out by the app" }).click();
+  const columns = page.getByRole("button", { name: /^Tension at/ });
+  await expect(columns).toHaveCount(0);
+  await page.getByLabel("Show tension and next-note rows").check();
+  await expect(columns.first()).toBeVisible();
+});
+
 test("a cadence's name is shown whole in its bar", async ({ page }) => {
   await openAnalysis(page);
   await page.getByRole("button", { name: "End", exact: true }).click();
