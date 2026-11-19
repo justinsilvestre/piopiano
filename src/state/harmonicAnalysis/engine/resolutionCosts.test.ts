@@ -53,6 +53,24 @@ describe("resolutionCostAfter", () => {
     expect(costOf(chord("D"), chord("G"))).toBeLessThan(0);
   });
 
+  it("lowers the cost of passing from vii° to I", () => {
+    expect(costOf(chord("B", "Diminished"), chord("C"))).toBeLessThan(0);
+  });
+
+  it("lowers the cost of passing from vii°⁷ to I", () => {
+    expect(
+      costOf(chord("B", "HalfDiminishedSeventh"), chord("C")),
+    ).toBeLessThan(0);
+  });
+
+  it("lowers the cost of passing from an applied leading-tone chord to the triad it is applied to", () => {
+    expect(costOf(chord("F#", "Diminished"), chord("G"))).toBeLessThan(0);
+  });
+
+  it("leaves the cost of passing from vii° to vi as it is", () => {
+    expect(costOf(chord("B", "Diminished"), chord("A", "Minor"))).toBe(0);
+  });
+
   it("leaves the cost of passing from V to vi as it is", () => {
     expect(costOf(chord("G"), chord("A", "Minor"))).toBe(0);
   });
