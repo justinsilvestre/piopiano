@@ -14,6 +14,7 @@ import {
   headerParts,
   highlighted,
   isCheckingKeyboard,
+  isNotationHidden,
   isUnderWay,
   keyboardCheckText,
   sourceLine,
@@ -58,7 +59,7 @@ export function ExerciseView({
           />
           <ExerciseViewNotation
             run={run}
-            isHidden={isCheckingKeyboard(model.isKeyboardHeard, run.phase)}
+            isHidden={isNotationHidden(model.isKeyboardHeard, run.phase)}
           />
           <ExerciseViewResults session={session} run={run} />
         </>
