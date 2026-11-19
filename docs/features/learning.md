@@ -29,8 +29,8 @@ A user,
   - [x] does not see it counted as wrong.
   - [x] sees the cursor keep waiting for the notes of the current step.
 - when they play a note marked with a trill, mordent, or turn, with or without the ornament,
-  - [ ] sees the cursor move on once they play the marked note.
-  - [ ] does not see any of the ornament's notes counted as wrong.
+  - [x] sees the cursor move on once they play the marked note.
+  - [x] does not see any of the ornament's notes counted as wrong.
 - when the current step is a rest in the practiced hands,
   - [x] sees the cursor skip over it.
 - when they play in Learn mode with one hand only,
