@@ -12,10 +12,10 @@ A user,
 - when they play a note late, early, or wrong,
   - [x] sees it marked as missed or wrong.
 - when they play a note marked with a trill, mordent, or turn, with or without the ornament,
-  - [ ] sees the marked note marked as correct.
-  - [ ] does not see any of the ornament's notes marked as wrong.
+  - [x] sees the marked note marked as correct.
+  - [x] does not see any of the ornament's notes marked as wrong.
 - when they begin a trill on the note above, as is usual in Baroque and Classical music,
-  - [ ] sees the marked note counted as in time when they begin the trill in time.
+  - [x] sees the marked note counted as in time when they begin the trill in time.
 - when the cursor passes a step at which they played nothing,
   - [x] sees that step's notes marked as missed.
 - when they turn on the metronome, before or during a run,
