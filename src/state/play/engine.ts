@@ -12,6 +12,7 @@ import { sortBy } from "#core/compare.ts";
 import * as Dict from "#core/dict.ts";
 import * as SetOps from "#core/set.ts";
 import type { Hand, Hands } from "#state/score/hand.ts";
+import { isKeySoundingAt, ornamentKeysOf } from "#state/score/ornamentKeys.ts";
 import * as Step from "#state/score/step.ts";
 
 /**
@@ -38,12 +39,15 @@ type State = Readonly<{
 /**
  * A step with its due time, the notes it requires, and what was struck within its window.
  * `played` maps each correct key to how many seconds after the due time it was first struck.
+ * `provisional` holds the correct keys whose strike came before the due time while a note from an earlier step, such as a trill, could account for it.
+ * A later strike of such a key replaces it, so that the step's note is timed by its own strike.
  */
 type Slot = Readonly<{
   step: Step.Step;
   due: number;
   required: readonly Step.Note[];
   played: ReadonlyMap<number, number>;
+  provisional: ReadonlySet<number>;
   wrong: ReadonlySet<number>;
 }>;
 
@@ -204,6 +208,7 @@ function slotFor(
       (note) => !note.tiedFromPrevious,
     ),
     played: new Map(),
+    provisional: new Set(),
     wrong: new Set(),
   };
 }
@@ -258,11 +263,20 @@ function strikeAt(
   state: State,
 ): readonly [Engine, Event] {
   if (slot.required.some((note) => note.midi === midi)) {
-    if (slot.played.has(midi)) return [state, { kind: "Ignored" }];
+    if (slot.played.has(midi) && !slot.provisional.has(midi))
+      return [state, { kind: "Ignored" }];
+    const isProvisional =
+      seconds < slot.due && isSoundingAt(position, midi, state);
     return [
       setSlot(
         position,
-        { ...slot, played: Dict.insert(midi, seconds - slot.due, slot.played) },
+        {
+          ...slot,
+          played: Dict.insert(midi, seconds - slot.due, slot.played),
+          provisional: isProvisional
+            ? SetOps.insert(midi, slot.provisional)
+            : SetOps.remove(midi, slot.provisional),
+        },
         state,
       ),
       {
@@ -273,6 +287,12 @@ function strikeAt(
       },
     ];
   }
+  const ornamented = slot.required.find(
+    (note) =>
+      !slot.played.has(note.midi) && ornamentKeysOf(note).includes(midi),
+  );
+  if (ornamented !== undefined)
+    return strikeAt(position, slot, [seconds, ornamented.midi], state);
   if (slot.wrong.has(midi) || isSoundingAt(position, midi, state))
     return [state, { kind: "Ignored" }];
   return [
@@ -305,17 +325,12 @@ function strikeBetweenSteps(
 }
 
 /**
- * Whether a key belongs to a note of the chosen hands that began before the step at the given position
- * and still sounds there, such as a tied or held note.
+ * Whether a key belongs to a note of the chosen hands that still sounds at the step at the given position:
+ * a note that began earlier, such as a tied or held note, or an ornamented note at that step or earlier.
  */
 function isSoundingAt(position: number, midi: number, state: State): boolean {
   const current = state.slots[position];
   if (current === undefined) return false;
-
-  const lastsIntoCurrent = (step: Step.Step, note: Step.Note) =>
-    note.midi === midi &&
-    step.performedAt + note.durationWholeNotes >
-      current.step.performedAt + 1.0e-6;
 
   const isTiedHere = (note: Step.Note) =>
     note.midi === midi && note.tiedFromPrevious;
@@ -323,10 +338,10 @@ function isSoundingAt(position: number, midi: number, state: State): boolean {
   return (
     Step.notesFor(state.config.hands, current.step).some(isTiedHere) ||
     state.slots
-      .slice(0, position)
+      .slice(0, position + 1)
       .some((slot) =>
         Step.notesFor(state.config.hands, slot.step).some((note) =>
-          lastsIntoCurrent(slot.step, note),
+          isKeySoundingAt(current.step, midi, [slot.step, note]),
         ),
       )
   );
