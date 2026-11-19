@@ -254,7 +254,13 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
         </div>
         {placement && positions && (
           <>
-            <TensionRow model={model} positions={positions} stretch={stretch} />
+            {model.showsTensionAndNextRows && (
+              <TensionRow
+                model={model}
+                positions={positions}
+                stretch={stretch}
+              />
+            )}
             <EventRow
               analysis={analysis}
               placement={placement}
@@ -262,7 +268,7 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
               eventIndex={eventIndex}
               counts={changeCounts(analysis, chosenId, eventIndex)}
             />
-            {hasSnapshots(analysis) && (
+            {model.showsTensionAndNextRows && hasSnapshots(analysis) && (
               <ExpectedRow
                 positions={positions}
                 row={expected}

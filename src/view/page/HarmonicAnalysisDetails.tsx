@@ -62,8 +62,9 @@ export function HarmonicAnalysisDetails({ model }: { model: Model }) {
         </p>
         <p className="analysis-empty">
           Choose a bar under the score, or a change in the list, to see what it
-          claims, what it rests on, and how likely it has been. Choose a column
-          of the tension row to see what puts that note away from rest.
+          claims, what it rests on, and how likely it has been.
+          {model.showsTensionAndNextRows &&
+            " Choose a column of the tension row to see what puts that note away from rest."}
         </p>
         <p className="analysis-empty">
           Choose any underlined word to see what it means.

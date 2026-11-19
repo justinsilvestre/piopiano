@@ -42,4 +42,23 @@ describe("Page.HarmonicAnalysisView", () => {
       ).toBe("Back to the piece");
     });
   });
+
+  describe("for the analysis written by hand", () => {
+    const rowsCheckbox = (model: Model) =>
+      [...viewOf(model).querySelectorAll("label")]
+        .find(
+          (label) => label.textContent === "Show tension and next-note rows",
+        )
+        ?.querySelector("input");
+
+    it("leaves the tension and next note rows off at first", () => {
+      expect(rowsCheckbox(init)?.checked).toBe(false);
+    });
+
+    it("has them on once they are turned on", () => {
+      expect(
+        rowsCheckbox({ ...init, showsTensionAndNextRows: true })?.checked,
+      ).toBe(true);
+    });
+  });
 });

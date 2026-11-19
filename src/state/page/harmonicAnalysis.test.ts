@@ -133,6 +133,50 @@ describe("harmonicAnalysis update", () => {
   });
 });
 
+describe("harmonicAnalysis update of the tension and next note rows", () => {
+  const shown = () =>
+    update(actions.harmonicAnalysisTensionAndNextRowsSet(true), init)[0];
+
+  it("hides them at first", () => {
+    expect(init.showsTensionAndNextRows).toBe(false);
+  });
+
+  it("shows them when turned on", () => {
+    expect(shown().showsTensionAndNextRows).toBe(true);
+  });
+
+  it("hides them again when turned off", () => {
+    const [model] = update(
+      actions.harmonicAnalysisTensionAndNextRowsSet(false),
+      shown(),
+    );
+    expect(model.showsTensionAndNextRows).toBe(false);
+  });
+
+  it("lets go of a note's tension in the closer look when they are hidden", () => {
+    const [inspecting] = update(
+      actions.harmonicAnalysisTensionChosen(3),
+      shown(),
+    );
+    const [model] = update(
+      actions.harmonicAnalysisTensionAndNextRowsSet(false),
+      inspecting,
+    );
+    expect(model.inspected).toBeUndefined();
+  });
+
+  it("keeps them on when the screen is left", () => {
+    const [model] = left({
+      ...shown(),
+      prepared: {
+        kind: "Loading",
+        opened: { kind: "Passage", place: { name: "sonatina" } },
+      },
+    } as Model);
+    expect(model.showsTensionAndNextRows).toBe(true);
+  });
+});
+
 const triad = { kind: "Term", term: "Triad" } as const;
 const anchor = { left: 100, top: 200, right: 140, bottom: 220 };
 const elsewhere = { left: 300, top: 400, right: 340, bottom: 420 };
