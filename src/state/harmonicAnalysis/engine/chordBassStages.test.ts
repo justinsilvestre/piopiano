@@ -110,6 +110,28 @@ describe("chordBassStages", () => {
       ];
       expect(bassesOnBestPath(chords, basses, 3).at(-1)).toBe("struck E");
     });
+
+    it("hears it over the member held from before where the struck one costs more than a change of chord", () => {
+      const chords = [chord("C", [1, undefined], C_MAJOR)];
+      const basses = [
+        bass("held G", [0, undefined], G),
+        bass("struck E", [1, undefined], E, { entryCost: 3 }),
+      ];
+      expect(bassesOnBestPath(chords, basses, 3).at(-1)).toBe("held G");
+    });
+
+    it("prices the held member at one change of chord", () => {
+      const costUnder = (struckEntry: number) =>
+        bestCost(
+          [chord("C", [1, undefined], C_MAJOR)],
+          [
+            bass("held G", [0, undefined], G),
+            bass("struck E", [1, undefined], E, { entryCost: struckEntry }),
+          ],
+          3,
+        );
+      expect(costUnder(10) - costUnder(0)).toBe(2);
+    });
   });
 
   describe("when a weaker bass note comes later under the same chord", () => {

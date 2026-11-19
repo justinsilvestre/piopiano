@@ -7,6 +7,8 @@
  * - Where a bass is struck as the chord begins, the chord is heard over that note, or over one of its pitch class held from before:
  *   Mauch & Dixon take the bass played on a chord's first beat to be the chord's own bass far more often than not (eq. 17),
  *   and Kostka, Payne & Almén tell the real bass by its metric placement (p. 134). Which member it is gives the chord's inversion there.
+ *   Another member held from before may still be heard as the bass, as the less usual reading: it costs one change of chord where the chord begins,
+ *   as a doubt about a chord does (see `openingDoubts.ts`), so that the struck note is the strong side of a cost rather than a rule.
  * - A bass that arrives later within the chord counts only weakly (Mauch & Dixon, 2010, eq. 18): it costs what a new bass costs,
  *   and a member struck on a beat changes the chord's inversion (see `bassUnder.ts`). The notes an accompaniment plays within a chord fill it in
  *   (Kostka, Payne & Almén, p. 115), so a bass outside the chord costs nothing more.
@@ -60,7 +62,7 @@ type Costs = Readonly<{
 
 /**
  * The joint stages: each chord over each reading of the bass where it begins, other than one struck there outside it,
- * and over each reading of the bass that begins later within it.
+ * and over each reading of the bass that begins later within it. A held member where another is struck costs one change of chord.
  * A chord with no such reading of the bass where it begins is also heard without one, at the cost of an event without a bass.
  * A bass is also heard under no chord, from where it begins and from where each chord ends within it, at the cost of an event without a chord.
  */
@@ -89,22 +91,22 @@ export function chordBassStages(
         each.stage.start === chord.stage.start ? [each.pitchClass] : [],
       ),
     );
-    const under =
-      struckAtStart.size === 0
-        ? paired
-        : paired.filter(
-            (each) =>
-              each.stage.start > chord.stage.start ||
-              struckAtStart.has(each.pitchClass),
-          );
-    const hasBassAtStart = under.some(
+    // A bass held from before, where another member is struck as the chord begins, goes against the strong cue of the first beat.
+    const isAgainstStruck = (bass: BassPart) =>
+      struckAtStart.size > 0 &&
+      bass.stage.start < chord.stage.start &&
+      !struckAtStart.has(bass.pitchClass);
+    const hasBassAtStart = paired.some(
       (each) => each.stage.start <= chord.stage.start,
     );
-    for (const bass of [...under, ...(hasBassAtStart ? [] : [undefined])]) {
+    for (const bass of [...paired, ...(hasBassAtStart ? [] : [undefined])]) {
       const bassCostAt = bassCosts.get(bass?.stage.id ?? "");
       const start = Math.max(chord.stage.start, bass?.stage.start ?? 0);
       const fitCost =
-        bass === undefined ? 0 : (chord.bassDoubtCostOf?.(bass, start) ?? 0);
+        bass === undefined
+          ? 0
+          : (chord.bassDoubtCostOf?.(bass, start) ?? 0) +
+            (isAgainstStruck(bass) ? costs.changeCostAt(chord.stage.start) : 0);
       const stage = jointStage(
         chord,
         bass,
