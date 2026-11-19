@@ -11,7 +11,10 @@ import { filterMap, sum } from "#core/list.ts";
 import type { Posix, Zone } from "#core/time.ts";
 import { dayKey } from "#state/calendar.ts";
 import type { Exercise } from "#state/sightReading/exercise.ts";
-import type { ExerciseAttempt } from "#state/sightReading/exerciseAttempt.ts";
+import type {
+  ExerciseAttempt,
+  PatternResult,
+} from "#state/sightReading/exerciseAttempt.ts";
 
 const readWellShare = 0.9;
 
@@ -189,7 +192,7 @@ function patternShare(
   const result = attempt.patternResults.find(
     (each) => each.patternId === patternId && each.total > 0,
   );
-  return result === undefined ? undefined : result.correct / result.total;
+  return result === undefined ? undefined : shareOf(result);
 }
 
 function summedShare(
@@ -200,8 +203,35 @@ function summedShare(
     .flatMap((attempt) => attempt.patternResults)
     .filter((result) => result.patternId === patternId);
   const total = sum(results.map((result) => result.total));
-  if (total > 0) return sum(results.map((result) => result.correct)) / total;
-  return 1;
+  if (total === 0) return 1;
+  const signed = results.flatMap((result) =>
+    result.signatureNotes === undefined ? [] : [result.signatureNotes],
+  );
+  return shareOf({
+    patternId,
+    correct: sum(results.map((result) => result.correct)),
+    total,
+    signatureNotes:
+      signed.length === 0
+        ? undefined
+        : {
+            correct: sum(signed.map((count) => count.correct)),
+            total: sum(signed.map((count) => count.total)),
+          },
+  });
+}
+
+/**
+ * The share of a pattern's notes played correctly. For a key, the notes its signature alters count for half the share and its other notes for the other half,
+ * unless either group is empty.
+ */
+function shareOf(result: PatternResult): number {
+  const signature = result.signatureNotes;
+  const others = result.total - (signature?.total ?? 0);
+  if (signature === undefined || signature.total === 0 || others === 0)
+    return result.correct / result.total;
+  const othersCorrect = result.correct - signature.correct;
+  return (signature.correct / signature.total + othersCorrect / others) / 2;
 }
 
 function isCounted(attempt: ExerciseAttempt): boolean {

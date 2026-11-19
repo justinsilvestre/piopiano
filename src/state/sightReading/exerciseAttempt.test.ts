@@ -13,7 +13,14 @@ function attempt(kind: Kind): ExerciseAttempt.ExerciseAttempt {
     notes: 0.9,
     timing: 0.75,
     flow: 1,
-    patternResults: [{ patternId: "scale-run", correct: 7, total: 8 }],
+    patternResults: [
+      {
+        patternId: "scale-run",
+        correct: 7,
+        total: 8,
+        signatureNotes: undefined,
+      },
+    ],
     tempoBpm: 72,
     startedAt: 99,
     durationMs: 12000,
@@ -42,6 +49,25 @@ describe("ExerciseAttempt", () => {
           parse(ExerciseAttempt.schema, ExerciseAttempt.encode(attempt(kind))),
         ),
       ).toEqual(allKinds.map((kind) => ok(attempt(kind))));
+    });
+  });
+
+  describe("when encoded and decoded with a key's result", () => {
+    it("keeps the count of the notes its signature alters", () => {
+      const keyed = {
+        ...attempt("Daily"),
+        patternResults: [
+          {
+            patternId: "key-g-major",
+            correct: 7,
+            total: 8,
+            signatureNotes: { correct: 1, total: 2 },
+          },
+        ],
+      };
+      expect(
+        parse(ExerciseAttempt.schema, ExerciseAttempt.encode(keyed)),
+      ).toEqual(ok(keyed));
     });
   });
 

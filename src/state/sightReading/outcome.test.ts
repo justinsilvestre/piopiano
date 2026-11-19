@@ -21,6 +21,23 @@ const perNote = [
   { stepIndex: 3, midi: 65, hand: "RightHand", correct: true, inTime: true },
 ] satisfies NoteResult[];
 
+/** The scale of G major, rising in quarter notes from G to G in the right hand, written with one sharp. */
+const gMajorScale = [67, 69, 71, 72, 74, 76, 78, 79].map((midi, index) => ({
+  ...step(index, index * 0.25, [note("RightHand", midi)]),
+  keySignature: { fifths: 1, mode: undefined },
+})) satisfies Step[];
+
+/** Per-note results for the scale of G major: every note right but the F sharp. */
+const gMajorPerNote = gMajorScale.map(
+  (each, index): NoteResult => ({
+    stepIndex: index,
+    midi: each.notes[0]?.midi ?? 0,
+    hand: "RightHand",
+    correct: index !== 6,
+    inTime: true,
+  }),
+);
+
 function checkAttempt(score: number): ExerciseAttempt {
   return {
     id: "a",
@@ -52,6 +69,19 @@ describe("Outcome", () => {
       expect(Outcome.patternResults(steps, ["quarter-notes"], perNote)).toEqual(
         [{ patternId: "quarter-notes", correct: 2, total: 2 }],
       );
+    });
+
+    it("counts the right notes of a key's signature apart from the others", () => {
+      expect(
+        Outcome.patternResults(gMajorScale, ["key-g-major"], gMajorPerNote),
+      ).toEqual([
+        {
+          patternId: "key-g-major",
+          correct: 7,
+          total: 8,
+          signatureNotes: { correct: 0, total: 1 },
+        },
+      ]);
     });
 
     it("leaves out patterns that cover no scored note", () => {

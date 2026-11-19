@@ -405,7 +405,7 @@ function keyPatternAfter(
   mode: Mode | undefined,
   pitchClasses: number,
 ): string | undefined {
-  if (mode === undefined || !Pattern.hasKeyNotes(fifths, pitchClasses))
+  if (mode === undefined || !Pattern.hasKeyNotes([fifths, mode], pitchClasses))
     return undefined;
   return Pattern.keyPatternId([fifths, mode]);
 }

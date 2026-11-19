@@ -29,9 +29,19 @@ export type Kind =
   | "Placement"
   | "LevelCheck";
 
-/** How many of a pattern's notes were played correctly. */
+/**
+ * How many of a pattern's notes were played correctly.
+ * For a key, `signatureNotes` counts those among them that its key signature alters, such as the F sharps in G major, which weigh as much as all the others.
+ * It is `undefined` for other patterns and for keys that need no such note.
+ */
 export type PatternResult = Readonly<{
   patternId: string;
+  correct: number;
+  total: number;
+  signatureNotes: NoteCount | undefined;
+}>;
+
+export type NoteCount = Readonly<{
   correct: number;
   total: number;
 }>;
@@ -55,6 +65,7 @@ const patternResultSchema = z.object({
   patternId: z.string(),
   correct: z.int(),
   total: z.int(),
+  signatureNotes: maybe(z.object({ correct: z.int(), total: z.int() })),
 }) satisfies z.ZodType<PatternResult>;
 
 /**
@@ -92,6 +103,9 @@ function encodePatternResult(result: PatternResult): Json {
     patternId: result.patternId,
     correct: result.correct,
     total: result.total,
+    ...(result.signatureNotes === undefined
+      ? {}
+      : { signatureNotes: { ...result.signatureNotes } }),
   };
 }
 
