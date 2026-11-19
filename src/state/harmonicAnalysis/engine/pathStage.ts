@@ -7,6 +7,8 @@ export type Stage = Readonly<{
   end: number | undefined;
   /** Whether a path may leave the hypothesis at any event, as for a bass heard on through a rest, rather than only where its span ends. */
   isLeftAnywhere: boolean;
+  /** Where a path may leave a hypothesis that may be left anywhere, where only some events within its span can be places to leave it. None means every event. */
+  isLeftWithinAt?: (event: number) => boolean;
   /** What the hypothesis costs the path at an event of its span. */
   costAt: (event: number) => number;
   /** What the hypothesis costs the path from where it begins up to the event before the given one, where it can say so without adding up each event's cost. */
@@ -20,6 +22,8 @@ export type Stage = Readonly<{
   linkCostAfter?: (previousId: string) => number;
   /** What a path pays to pass from the hypothesis to no hypothesis at all, rather than straight on to another. None means nothing. */
   gapCostAfter?: number;
+  /** Whether a path may pass from the hypothesis to no hypothesis only where its span ends, though it may pass to another anywhere. */
+  isGapReachedOnlyAtEnd?: boolean;
 }>;
 
 /** The stage at the index, which the caller knows to be among the stages. */
@@ -36,6 +40,13 @@ export function linkCostOf(stage: Stage, previous: Stage | undefined): number {
     : stage.linkCostAfter(previous.id);
 }
 
+/** What a path pays to pass from the stage to no hypothesis at all at the event. */
+export function gapCostOf(stage: Stage, event: number): number {
+  return stage.isGapReachedOnlyAtEnd === true && stage.end !== event
+    ? Number.POSITIVE_INFINITY
+    : (stage.gapCostAfter ?? 0);
+}
+
 export function isActive(stage: Stage, event: number): boolean {
   return stage.start <= event && (stage.end === undefined || event < stage.end);
 }
@@ -44,6 +55,9 @@ export function isActive(stage: Stage, event: number): boolean {
 export function isLeftAt(stage: Stage, event: number): boolean {
   return (
     stage.end === event ||
-    (stage.isLeftAnywhere && isActive(stage, event - 1) && stage.start < event)
+    (stage.isLeftAnywhere &&
+      isActive(stage, event - 1) &&
+      stage.start < event &&
+      (stage.isLeftWithinAt?.(event) ?? true))
   );
 }

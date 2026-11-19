@@ -74,7 +74,7 @@ const UNMET_SEVENTH = 3;
  * Accented embellishing tones are the ones most easily heard as chord members instead; the step that resolves them is what tells them apart
  * (after Temperley's ornamental dissonance rule). Notes later in the span get no such share, so that a long chord decorated by passing tones stays costly.
  */
-const CONFIRMED_DECORATION = 0.5;
+export const CONFIRMED_DECORATION = 0.5;
 
 /** A note no chord hypothesis accounts for costs more than any decoration. */
 const UNEXPLAINED_NOTE = DECORATION + STRONGEST + 1;

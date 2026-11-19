@@ -27,6 +27,7 @@ import {
   changesBetween,
 } from "#state/harmonicAnalysis/engine/changes.ts";
 import { absorbedChords } from "#state/harmonicAnalysis/engine/chordAbsorption.ts";
+import { rankChordsAndBasses } from "#state/harmonicAnalysis/engine/chordBassRanking.ts";
 import {
   type Judgement,
   judgeEvent,
@@ -96,7 +97,6 @@ import { derivedPhraseLayouts } from "#state/harmonicAnalysis/engine/phraseLayou
 import { derivedPhrasePairs } from "#state/harmonicAnalysis/engine/phrasePairHypotheses.ts";
 import { derivedProgressions } from "#state/harmonicAnalysis/engine/progressionHypotheses.ts";
 import {
-  chordsOverUnlikelyBasses,
   isOutranked,
   type PathRankedKind,
   type RankedKind,
@@ -376,8 +376,34 @@ export function revised(
     log.seeOwn(name);
   };
   let voices = memory.voices;
-  let isBassLikelyAt = (_id: string, _event: number) => true;
+  // A reading of the bass stays a choice for the chords that open over it until the joint ranking of chords and the bass sets it aside.
+  const isBassLikelyAt = (id: string, _event: number) => {
+    const bass = found.get(id);
+    return bass !== undefined && isLive(bass);
+  };
   let keyShortfallAt: KeyShortfallAt = () => 0;
+  const rankChordsWithBass = () => {
+    const ranked = rankChordsAndBasses(heard, found, before, {
+      start: memory.rankingStarts.Chord,
+      horizon,
+    });
+    rankings.Chord = ranked.rankings.Chord;
+    rankings.Bass = ranked.rankings.Bass;
+    rankingStarts.Chord = ranked.startAfter;
+    add(
+      ranked.unlikely.map((each) => ({
+        ...each,
+        reasons: [...each.reasons, ...toldBy(heard, found, rankings, each)],
+      })),
+    );
+    const lines = linesAfter(heard, found, ranked.rankings.Bass, memory.voices);
+    voices = lines.voices;
+    for (const line of lines.lines)
+      if (!equals(found.get(line.id), line)) found.set(line.id, line);
+    derive("support", (changes, standing) =>
+      withoutSupport(found, changes, standing.supports),
+    );
+  };
   const rank = (kind: PathRankedKind) => {
     const ranked = rankLayer(heard, found, before, kind, {
       start: memory.rankingStarts[kind],
@@ -391,14 +417,6 @@ export function revised(
         reasons: [...each.reasons, ...toldBy(heard, found, rankings, each)],
       })),
     );
-    if (kind === "Bass") {
-      isBassLikelyAt = ranked.isLikelyAt;
-      add(chordsOverUnlikelyBasses(found, isBassLikelyAt));
-      const lines = linesAfter(heard, found, ranked.ranking, memory.voices);
-      voices = lines.voices;
-      for (const line of lines.lines)
-        if (!equals(found.get(line.id), line)) found.set(line.id, line);
-    }
     if (kind === "Phrase") add(cadencesFollowingPhrases(found));
     derive("support", (changes, standing) =>
       withoutSupport(found, changes, standing.supports),
@@ -444,7 +462,6 @@ export function revised(
       found.set(hypothesis.id, settled(heard, hypothesis, memory.reaches));
   for (const hypothesis of revisedBasses(heard, found))
     found.set(hypothesis.id, hypothesis);
-  rank("Bass");
   const chords = openedChords(heard, found, before, isBassLikelyAt, keyHeard);
   for (const judged of chords) {
     found.set(judged.hypothesis.id, judged.hypothesis);
@@ -472,7 +489,7 @@ export function revised(
   for (const hypothesis of found.values())
     if (hypothesis.kind === "Embellishment" && hypothesis.role === "Pedal")
       found.set(hypothesis.id, settledPedal(heard, hypothesis, found));
-  rank("Chord");
+  rankChordsWithBass();
   const isKept = (id: string) => {
     const hypothesis = found.get(id);
     return hypothesis !== undefined && isLive(hypothesis);
