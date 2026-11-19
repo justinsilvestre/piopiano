@@ -312,12 +312,10 @@ function isSoundingAt(position: number, midi: number, state: State): boolean {
   const current = state.slots[position];
   if (current === undefined) return false;
 
-  // An earlier step in performance order can lie later in the score after a repeat,
-  // so the note must also begin before the current step in score time.
   const lastsIntoCurrent = (step: Step.Step, note: Step.Note) =>
     note.midi === midi &&
-    step.timestamp < current.step.timestamp &&
-    step.timestamp + note.durationWholeNotes > current.step.timestamp + 1.0e-6;
+    step.performedAt + note.durationWholeNotes >
+      current.step.performedAt + 1.0e-6;
 
   const isTiedHere = (note: Step.Note) =>
     note.midi === midi && note.tiedFromPrevious;

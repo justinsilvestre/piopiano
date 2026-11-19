@@ -67,21 +67,21 @@ describe("Score.Schedule", () => {
       ).toEqual([0, 1, 2]);
     });
 
-    it("holds the last step before a repeat until its measure ends", () => {
+    it("times a step after a repeat sign by its place in the performance", () => {
       expect(
         Schedule.build({ hands: "Both", tempoPercent: 100 }, [
           step(0, 0, [note("RightHand", 60)]),
           step(1, 0.5, [note("RightHand", 62)]),
-          step(2, 0, [note("RightHand", 60)]),
+          { ...step(2, 0, [note("RightHand", 60)]), performedAt: 1 },
         ]).map((scheduled) => scheduled.atSeconds),
       ).toEqual([0, 1, 2]);
     });
 
-    it("leaves out the measures a jump skips, such as a first ending", () => {
+    it("times a step past a skipped first ending by its place in the performance", () => {
       expect(
         Schedule.build({ hands: "Both", tempoPercent: 100 }, [
           step(0, 0, [note("RightHand", 60)]),
-          { ...step(1, 2, [note("RightHand", 62)]), measureIndex: 2 },
+          { ...step(1, 2, [note("RightHand", 62)]), performedAt: 1 },
         ]).map((scheduled) => scheduled.atSeconds),
       ).toEqual([0, 2]);
     });

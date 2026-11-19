@@ -51,6 +51,7 @@ export function step(
     measureNumber: 1 + idiv(index, 4),
     timestamp,
     measureStart: Math.floor(timestamp),
+    performedAt: timestamp,
     beatLength: 0.25,
     bpm: 120,
     keySignature: KeySignature.none,

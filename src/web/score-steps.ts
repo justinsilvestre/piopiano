@@ -64,6 +64,7 @@ export function extractSteps(osmd: OpenSheetMusicDisplay): Step[] {
   let keySignature: KeySignature = { fifths: 0, mode: undefined };
   let previousMeasure: SourceMeasure | null = null;
   let previousTimestamp = 0;
+  let performedMeasureStart = 0;
   while (!iterator.EndReached) {
     const measure = iterator.CurrentMeasure;
     const entries = iterator.CurrentVoiceEntries;
@@ -71,6 +72,11 @@ export function extractSteps(osmd: OpenSheetMusicDisplay): Step[] {
     if (keyInstruction) keySignature = keySignatureOf(keyInstruction);
     const timestamp = iterator.currentTimeStamp.RealValue;
     const measureStart = measure.AbsoluteTimestamp.RealValue;
+    const isNewPass =
+      measure !== previousMeasure ||
+      timestamp < previousTimestamp - LENGTH_TOLERANCE;
+    if (previousMeasure !== null && isNewPass)
+      performedMeasureStart += previousMeasure.Duration.RealValue;
     const markedAfter =
       measure === previousMeasure
         ? previousTimestamp + LENGTH_TOLERANCE
@@ -85,6 +91,7 @@ export function extractSteps(osmd: OpenSheetMusicDisplay): Step[] {
       measureNumber: measure.MeasureNumber,
       timestamp,
       measureStart,
+      performedAt: performedMeasureStart + timestamp - measureStart,
       beatLength: countedBeatLength(
         signature?.Numerator || 4,
         signature?.Denominator || 4,

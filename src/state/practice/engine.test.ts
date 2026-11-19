@@ -414,7 +414,7 @@ describe("Practice.Engine", () => {
   });
 
   describe("when a note from an earlier step is still sounding", () => {
-    it("does not count a note from later in the score, reached again after a repeat", () => {
+    it("does not count a note that ended before a repeat sign sent the music back", () => {
       const engine = Engine.noteOn(
         untimed,
         64,
@@ -422,8 +422,8 @@ describe("Practice.Engine", () => {
           2,
           Engine.start("Both", [
             step(0, 0, [note("RightHand", 60)]),
-            step(1, 0.25, [lasting(1, "RightHand", 64)]),
-            step(2, 0, [note("LeftHand", 48)]),
+            step(1, 0.25, [lasting(0.75, "RightHand", 64)]),
+            { ...step(2, 0, [note("LeftHand", 48)]), performedAt: 1 },
           ]),
         ),
       );

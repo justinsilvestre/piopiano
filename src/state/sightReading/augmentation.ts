@@ -38,6 +38,7 @@ function step(given: Step): Step | undefined {
     ...given,
     timestamp: 2 * given.timestamp,
     measureStart: 2 * given.measureStart,
+    performedAt: 2 * given.performedAt,
     timeSignature: time,
     beatLength: 1 / time.beatType,
     notes,
