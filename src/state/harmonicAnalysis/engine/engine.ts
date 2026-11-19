@@ -123,6 +123,7 @@ import {
   reconsideredByNotes,
   reconsideredByOpening,
 } from "#state/harmonicAnalysis/engine/reevaluation.ts";
+import { resolvesSixFour } from "#state/harmonicAnalysis/engine/resolutionCosts.ts";
 import {
   BuilderLog,
   type Changes,
@@ -427,10 +428,17 @@ export function revised(
       const chord = found.get(id);
       if (chord?.kind !== "Chord" || !isLive(chord)) continue;
       const pedalNoteIds = pedalNotesAbove(chord);
+      const after = ranked.chordsAfter.get(id);
+      const next = after === undefined ? undefined : found.get(after.chordId);
       const basses = bassesUnder(
         heard,
         chord.chord,
         withBassesBefore(chord, stretches),
+        after?.noteId !== undefined &&
+          next?.kind === "Chord" &&
+          resolvesSixFour(chord.chord, next.chord)
+          ? { from: after.from, noteId: after.noteId }
+          : undefined,
       );
       const named = withBassesUnder(heard, chord, basses, pedalNoteIds);
       if (!equals(basses, chord.basses) || named.claim !== chord.claim)

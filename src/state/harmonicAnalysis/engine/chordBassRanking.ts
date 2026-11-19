@@ -88,6 +88,13 @@ export type BassStretch = Readonly<{
   noteId: number | undefined;
 }>;
 
+/** The chord a joint path takes right after another, the event it takes it from, and the note it holds in the bass there, or none. */
+export type ChordAfter = Readonly<{
+  chordId: string;
+  from: number;
+  noteId: number | undefined;
+}>;
+
 const SIDES: readonly Side[] = ["Chord", "Bass"];
 
 /** Where the joint ranking starts from: as a layer's ranking does, with the settled part of its best path seen from each side. */
@@ -111,6 +118,8 @@ export function rankChordsAndBasses(
   rankings: Readonly<Record<Side, Ranking>>;
   /** For each chord ranked and kept, the bass the best joint path through it holds under it, from where the chord begins and where the bass changes. */
   bassesUnderChords: ReadonlyMap<string, readonly BassStretch[]>;
+  /** For each of those chords that the same path has left, the chord it takes next and the bass it holds under that chord as it begins. */
+  chordsAfter: ReadonlyMap<string, ChordAfter>;
   /** Where the ranking starts from at the next event. */
   startAfter: JointStart | undefined;
 }> {
@@ -233,20 +242,28 @@ export function rankChordsAndBasses(
   ) as Record<Side, Ranking>;
   const isSetAside = new Set(unlikely.map((each) => each.id));
   const bassesUnderChords = new Map<string, readonly BassStretch[]>();
+  const chordsAfter = new Map<string, ChordAfter>();
   const under = bassesUnderFinder(pairs, hypotheses);
   const windowPairsByChord = stepsByChord(pairs, windowPairs);
+  const afterOnWindow = chordsAfterOn(pairs, hypotheses, windowPairs);
   for (const chord of chords) {
     if (isSetAside.has(chord.id)) continue;
     // A chord on the best path is heard over its bass there; the ranking weighs only the music since the settled part of the path.
-    const path =
-      throughChords.get(chord.id) ?? windowPairsByChord.get(chord.id) ?? [];
+    const through = throughChords.get(chord.id);
+    const path = through ?? windowPairsByChord.get(chord.id) ?? [];
     const found = under(path, chord.id);
     if (found.length > 0) bassesUnderChords.set(chord.id, found);
+    const after =
+      through === undefined
+        ? afterOnWindow.get(chord.id)
+        : chordsAfterOn(pairs, hypotheses, through).get(chord.id);
+    if (after !== undefined) chordsAfter.set(chord.id, after);
   }
   return {
     unlikely,
     rankings,
     bassesUnderChords,
+    chordsAfter,
     startAfter:
       horizon <= first
         ? start
@@ -308,6 +325,30 @@ function bassesUnderFinder(
     }
     return found;
   };
+}
+
+/** For each chord a joint path takes and then leaves for another, the chord it takes next and the note of the bass it holds there, if any. */
+function chordsAfterOn(
+  pairs: ReadonlyMap<string, ChordBassPair>,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  path: readonly Segment[],
+): ReadonlyMap<string, ChordAfter> {
+  const found = new Map<string, ChordAfter>();
+  path.forEach((step, index) => {
+    const following = path[index + 1];
+    if (following === undefined || following.from !== step.to) return;
+    const { chordId } = pairs.get(step.id) ?? pairOfId(step.id);
+    const next = pairs.get(following.id) ?? pairOfId(following.id);
+    if (chordId === undefined || next.chordId === undefined) return;
+    if (next.chordId === chordId) return;
+    const bass = hypotheses.get(next.bassId ?? "");
+    found.set(chordId, {
+      chordId: next.chordId,
+      from: following.from,
+      noteId: bass?.kind === "Bass" ? bass.noteId : undefined,
+    });
+  });
+  return found;
 }
 
 /** Finds each bass's own shortfall: none on the best path, and otherwise that of the pair that takes it in with the least. */
