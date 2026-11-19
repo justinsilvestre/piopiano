@@ -55,7 +55,12 @@ export function covers(id: string, steps: readonly Step[]): readonly NoteRef[] {
       if (
         equals(keyOfExcerpt(steps, KeyFinding.ofSteps(steps)), detector.value)
       )
-        return Detect.unique(Detect.struckWhere(() => true, steps));
+        return Detect.unique(
+          Detect.struckWhere(
+            (each) => isKeyNote(detector.value[0], each),
+            steps,
+          ),
+        );
       return [];
 
     case "AfterRests":
@@ -123,6 +128,23 @@ export function keyOfHand(
   if (first === undefined || own === undefined) return undefined;
   if (own === first.keySignature.fifths) return keyOfExcerpt(steps, handKey);
   return keyOfExcerpt(steps, excerptKey);
+}
+
+/**
+ * Whether a struck note is one that the key pattern of a key with the given key signature covers:
+ * a note the signature alters, or any note when the signature has no sharps or flats.
+ */
+function isKeyNote(fifths: number, each: Detect.Struck): boolean {
+  return fifths === 0 || DetectPitch.isAlteredBySignature(fifths, each);
+}
+
+/**
+ * Whether music in a key with the given key signature, striking the given pitch classes (a bit set with bit 0 for C), contains that key's pattern:
+ * it strikes a note the signature alters, or any note when the signature has no sharps or flats.
+ */
+export function hasKeyNotes(fifths: number, pitchClasses: number): boolean {
+  if (fifths === 0) return pitchClasses !== 0;
+  return (DetectPitch.alteredPitchClasses(fifths) & pitchClasses) !== 0;
 }
 
 export function detectorFor(id: string): Detector {
@@ -368,7 +390,7 @@ function isPresent(
 
     case "InKey":
       return (
-        struck.length > 0 &&
+        struck.some((each) => isKeyNote(detector.value[0], each)) &&
         equals(keyOfHand(steps, excerptKey, key), detector.value)
       );
 

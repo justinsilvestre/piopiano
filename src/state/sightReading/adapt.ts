@@ -14,7 +14,8 @@ import * as Key from "#state/score/key.ts";
 import type { Mode } from "#state/score/keySignature.ts";
 import type {
   Candidate,
-  HandPatternIds,
+  HandPart,
+  HandParts,
   Variant,
 } from "#state/sightReading/analysis.ts";
 import * as Analysis from "#state/sightReading/analysis.ts";
@@ -110,10 +111,11 @@ function withVariant(
         longestLeap: variant.longestLeap,
       },
       patternIds: variant.patternIds,
+      pitchClasses: variant.pitchClasses,
       timeSignature,
       maxNotesRight: variant.maxNotesRight,
       maxNotesLeft: variant.maxNotesLeft,
-      handPatternIds: variant.handPatternIds,
+      handParts: variant.handParts,
       rightHand: variant.rightHand,
       leftHand: variant.leftHand,
       busiestHalfNote: variant.busiestHalfNote,
@@ -187,8 +189,8 @@ function firstFitting(
         Level.fits(
           level,
           each.candidate.patternIds,
-          Analysis.fit(asRead(each)),
-        ) && isWithinGrade(level, asRead(each)),
+          Analysis.fit(each.candidate),
+        ) && isWithinGrade(level, each.candidate),
     );
   return found === undefined
     ? undefined
@@ -246,24 +248,8 @@ function isOfMode(mode: Mode, found: Mode | undefined): boolean {
   return found === undefined ? true : found === mode;
 }
 
-/**
- * The candidate as it is judged against a level and moved to other keys: with one hand only, in the mode of the hand's own key,
- * which can differ from the whole excerpt's. A hand without a key of its own is judged in the whole excerpt's mode.
- */
-function asRead(adapted: Adapted): Candidate {
-  const candidate = adapted.candidate;
-  const handMode = filterMap(
-    Pattern.keyOfPattern,
-    candidate.patternIds,
-  )[0]?.[1];
-  if (adapted.adaptations.some(isOneHand) && handMode !== undefined) {
-    return { ...candidate, key: Key.fromSignature(handMode, candidate.fifths) };
-  }
-  return candidate;
-}
-
 function readingMode(adapted: Adapted): Mode | undefined {
-  return asRead(adapted).key?.mode;
+  return adapted.candidate.key?.mode;
 }
 
 function isOneHand(adaptation: Adaptation): boolean {
@@ -284,7 +270,8 @@ function transpositions(level: number, adapted: Adapted): Adapted[] {
 }
 
 /**
- * The candidate moved into another key signature. Its pitch ranges move with it, and so do the leger lines of a hand in its usual clef, which are estimated again from the moved range.
+ * The candidate moved into another key signature. Its pitch ranges and pitch classes move with it, and so do the leger lines of a hand in its usual clef, which are estimated again from the moved range.
+ * It contains the key pattern of the key it is moved into only when its moved notes include one that the new signature alters.
  */
 function transposeTo(adapted: Adapted, target: number): Adapted {
   const candidate = adapted.candidate;
@@ -299,19 +286,25 @@ function transposeTo(adapted: Adapted, target: number): Adapted {
     segment.leftRange === undefined
       ? undefined
       : shiftRange(semitones, segment.leftRange);
-  const handPatternIds = candidate.handPatternIds;
+  const pitchClasses = DetectPitch.transposedPitchClasses(
+    semitones,
+    candidate.pitchClasses,
+  );
+  const handParts = candidate.handParts;
   return {
     candidate: {
       ...candidate,
       fifths: target,
-      patternIds: withKeyPattern(target, mode, candidate.patternIds),
-      handPatternIds:
-        handPatternIds === undefined
+      key: mode === undefined ? undefined : Key.fromSignature(mode, target),
+      pitchClasses,
+      patternIds: withKeyPattern(
+        keyPatternAfter(target, mode, pitchClasses),
+        candidate.patternIds,
+      ),
+      handParts:
+        handParts === undefined
           ? undefined
-          : {
-              right: withKeyPattern(target, mode, handPatternIds.right),
-              left: withKeyPattern(target, mode, handPatternIds.left),
-            },
+          : transposedHandParts(target, semitones, mode, handParts),
       segment: { ...segment, rightRange, leftRange },
       rightHand:
         candidate.rightHand === undefined
@@ -323,7 +316,12 @@ function transposeTo(adapted: Adapted, target: number): Adapted {
           : withLegerLinesIn("LeftHand", leftRange, candidate.leftHand),
     },
     adaptations: withTransposition(
-      { kind: "Transposed", semitones, targetFifths: target },
+      {
+        kind: "Transposed",
+        semitones,
+        targetFifths: target,
+        mode: mode === "Minor" ? "Minor" : "Major",
+      },
       adapted.adaptations,
     ),
   };
@@ -374,24 +372,52 @@ function semitonesBetween(from: number, to: number): number {
 }
 
 /**
- * Replaces the key pattern among the ids with that of the key with the given signature, in the mode of the key pattern it replaces.
- * Ids without a key pattern, such as those of a hand whose own key is not in the catalog, take the given mode, if any.
+ * Each hand's part moved into another key signature, each in the mode of its own key, or in the given mode when it has none.
  */
-function withKeyPattern(
+function transposedHandParts(
+  target: number,
+  semitones: number,
+  mode: Mode | undefined,
+  parts: HandParts,
+): HandParts {
+  const moved = (part: HandPart): HandPart => {
+    const pitchClasses = DetectPitch.transposedPitchClasses(
+      semitones,
+      part.pitchClasses,
+    );
+    return {
+      patternIds: withKeyPattern(
+        keyPatternAfter(target, part.mode ?? mode, pitchClasses),
+        part.patternIds,
+      ),
+      mode: part.mode,
+      pitchClasses,
+    };
+  };
+  return { right: moved(parts.right), left: moved(parts.left) };
+}
+
+/**
+ * The id of the key pattern that music in the given mode contains once moved into the given key signature, striking the given pitch classes, if any.
+ */
+function keyPatternAfter(
   fifths: number,
   mode: Mode | undefined,
+  pitchClasses: number,
+): string | undefined {
+  if (mode === undefined || !Pattern.hasKeyNotes(fifths, pitchClasses))
+    return undefined;
+  return Pattern.keyPatternId([fifths, mode]);
+}
+
+/** Replaces the key pattern among the ids with the given one, if any. */
+function withKeyPattern(
+  keyPatternId: string | undefined,
   ids: readonly string[],
 ): string[] {
-  const keyMode = [
-    ...filterMap(Pattern.keyOfPattern, ids).map(([, keyOfId]) => keyOfId),
-    ...(mode === undefined ? [] : [mode]),
-  ][0];
   return [
     ...ids.filter((id) => Pattern.keyOfPattern(id) === undefined),
-    ...filterMap(
-      (each: Mode) => Pattern.keyPatternId([fifths, each]),
-      keyMode === undefined ? [] : [keyMode],
-    ),
+    ...(keyPatternId === undefined ? [] : [keyPatternId]),
   ];
 }
 
@@ -420,14 +446,24 @@ function oneHand(level: number, adapted: Adapted): Adapted[] {
   return [];
 }
 
+/**
+ * The reading with one hand only, judged and moved in the mode of the hand's own key, which can differ from the whole excerpt's.
+ * A hand without a key of its own is judged in the whole excerpt's mode.
+ */
 function keepHand(hand: Hand, adapted: Adapted): Adapted | undefined {
   const candidate = adapted.candidate;
-  const ids = candidate.handPatternIds;
-  if (ids === undefined) return undefined;
+  const parts = candidate.handParts;
+  if (parts === undefined) return undefined;
+  const part = hand === "RightHand" ? parts.right : parts.left;
   return {
     candidate: keepNotesOf(hand, {
       ...candidate,
-      patternIds: idsOf(hand, ids),
+      key:
+        part.mode === undefined
+          ? candidate.key
+          : Key.fromSignature(part.mode, candidate.fifths),
+      patternIds: part.patternIds,
+      pitchClasses: part.pitchClasses,
     }),
     adaptations: [...adapted.adaptations, { kind: "OneHand", value: hand }],
   };
@@ -439,10 +475,6 @@ function withHandPace(hand: HandFit, segment: Segment): Segment {
     longestLeap: hand.longestLeap,
     notesPerMeasure: hand.notesPerMeasure,
   };
-}
-
-function idsOf(hand: Hand, ids: HandPatternIds): readonly string[] {
-  return hand === "RightHand" ? ids.right : ids.left;
 }
 
 /**

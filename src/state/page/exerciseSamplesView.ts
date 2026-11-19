@@ -18,14 +18,12 @@ export function caption(session: Session, entry: Entry): string[] {
     Pattern.byId,
     PatternSet.toIds(entry.patterns),
   ).map((pattern) => pattern.name);
-  const patternIds = PatternSet.toIds(entry.patterns);
   return [
     `${source}, measures ${entry.firstMeasure + 1}–${entry.lastMeasure + 1}, ♩ = ${entry.tempoBpm}`,
     entry.adaptations.length === 0
       ? "As written"
-      : entry.adaptations
-          .map((each) => Summary.adaptationText(patternIds, each))
-          .join(", ") + (entry.isAlternative ? " (alternative fit)" : ""),
+      : entry.adaptations.map(Summary.adaptationText).join(", ") +
+        (entry.isAlternative ? " (alternative fit)" : ""),
     `Patterns: ${patternNames.join(", ")}`,
   ];
 }

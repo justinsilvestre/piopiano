@@ -5,6 +5,7 @@
 import type { Hand } from "#state/score/hand.ts";
 import type { Key } from "#state/score/key.ts";
 import * as KeyFinding from "#state/score/keyFinding.ts";
+import type { Mode } from "#state/score/keySignature.ts";
 import type { Step } from "#state/score/step.ts";
 import * as Fingerprint from "#state/sightReading/fingerprint.ts";
 import type { HandFit } from "#state/sightReading/level.ts";
@@ -13,6 +14,7 @@ import * as Busiest from "#state/sightReading/part/busiest.ts";
 import * as HandFitRun from "#state/sightReading/part/handFit.ts";
 import * as Patterns from "#state/sightReading/part/patterns.ts";
 import type { Part } from "#state/sightReading/part.ts";
+import * as Pattern from "#state/sightReading/pattern.ts";
 import * as PhraseEdges from "#state/sightReading/phraseEdges.ts";
 import * as Phrasing from "#state/sightReading/phrasing.ts";
 import * as Reworking from "#state/sightReading/reworking.ts";
@@ -45,9 +47,19 @@ export type Measured = Readonly<{
 
 type Print = Readonly<{ reference: number | undefined; hash: number }>;
 
-export type HandPatternIds = Readonly<{
-  right: readonly string[];
-  left: readonly string[];
+/**
+ * One hand's part of the music alone: the ids of the patterns in it, the mode of its key as `SightReading.Pattern.keyOfHand` gives it,
+ * and the pitch classes it strikes as a bit set with bit 0 for C.
+ */
+export type HandPart = Readonly<{
+  patternIds: readonly string[];
+  mode: Mode | undefined;
+  pitchClasses: number;
+}>;
+
+export type HandParts = Readonly<{
+  right: HandPart;
+  left: HandPart;
 }>;
 
 export const start = {
@@ -158,23 +170,36 @@ export function patternIds(
   );
 }
 
-/** The ids of the patterns in each hand's part alone, each found with the key of that hand's notes, when both hands play. */
-export function handPatternIds(measured: Measured): HandPatternIds | undefined {
+/** The pitch classes that both hands strike, as a bit set with bit 0 for C. */
+export function pitchClasses(measured: Measured): number {
+  return Patterns.pitchClasses(["RightHand", "LeftHand"], measured.patterns);
+}
+
+/** Each hand's part alone, its patterns found with the key of that hand's notes, when both hands play. */
+export function handParts(measured: Measured): HandParts | undefined {
   if (measured.rightRange === undefined || measured.leftRange === undefined)
     return undefined;
   return {
-    right: Patterns.present(
+    right: handPart("RightHand", measured.rightTally, measured),
+    left: handPart("LeftHand", measured.leftTally, measured),
+  };
+}
+
+function handPart(
+  hand: Hand,
+  tally: KeyFinding.Tally,
+  measured: Measured,
+): HandPart {
+  const handKey = KeyFinding.ofTally(tally);
+  return {
+    patternIds: Patterns.present(
       key(measured),
-      KeyFinding.ofTally(measured.rightTally),
-      ["RightHand"],
+      handKey,
+      [hand],
       measured.patterns,
     ),
-    left: Patterns.present(
-      key(measured),
-      KeyFinding.ofTally(measured.leftTally),
-      ["LeftHand"],
-      measured.patterns,
-    ),
+    mode: Pattern.keyOfHand(measured.opening, key(measured), handKey)?.[1],
+    pitchClasses: Patterns.pitchClasses([hand], measured.patterns),
   };
 }
 

@@ -25,9 +25,9 @@ describe("SightReading.Measured", () => {
     (run) => Pattern.present(run.flat()),
   );
   eachPiece(
-    "handPatternIds",
+    "handParts",
     "finds the patterns of each hand's part alone",
-    (run) => Measured.handPatternIds(measuredOf(run)),
+    (run) => handPatternIdsIn(Measured.handParts(measuredOf(run))),
     handPatternIdsOf,
   );
   eachPiece(
@@ -111,9 +111,20 @@ function measuredOf(run: PartFixtures.Run): Measured.Measured {
   return Measured.ofParts(filterMap(Part.ofSteps, run));
 }
 
-function handPatternIdsOf(
-  run: PartFixtures.Run,
-): Measured.HandPatternIds | undefined {
+type HandPatternIds = Readonly<{
+  right: readonly string[];
+  left: readonly string[];
+}>;
+
+function handPatternIdsIn(
+  parts: Measured.HandParts | undefined,
+): HandPatternIds | undefined {
+  return parts === undefined
+    ? undefined
+    : { right: parts.right.patternIds, left: parts.left.patternIds };
+}
+
+function handPatternIdsOf(run: PartFixtures.Run): HandPatternIds | undefined {
   const steps = run.flat();
   if (
     DirectMeasurement.rangeOf("RightHand", steps) !== undefined &&

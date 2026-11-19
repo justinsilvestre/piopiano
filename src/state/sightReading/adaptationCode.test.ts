@@ -14,8 +14,22 @@ describe("SightReading.AdaptationCode", () => {
 
   it("keeps a transposition", () => {
     expect(
-      roundTrip([{ kind: "Transposed", semitones: -5, targetFifths: 7 }]),
-    ).toEqual([{ kind: "Transposed", semitones: -5, targetFifths: 7 }]);
+      roundTrip([
+        { kind: "Transposed", semitones: -5, targetFifths: 7, mode: "Major" },
+      ]),
+    ).toEqual([
+      { kind: "Transposed", semitones: -5, targetFifths: 7, mode: "Major" },
+    ]);
+  });
+
+  it("keeps the mode of a transposition of music in a minor key", () => {
+    expect(
+      roundTrip([
+        { kind: "Transposed", semitones: 3, targetFifths: -1, mode: "Minor" },
+      ]),
+    ).toEqual([
+      { kind: "Transposed", semitones: 3, targetFifths: -1, mode: "Minor" },
+    ]);
   });
 
   it("keeps one hand", () => {
@@ -27,11 +41,11 @@ describe("SightReading.AdaptationCode", () => {
   it("keeps a transposition followed by one hand", () => {
     expect(
       roundTrip([
-        { kind: "Transposed", semitones: 6, targetFifths: -7 },
+        { kind: "Transposed", semitones: 6, targetFifths: -7, mode: "Major" },
         { kind: "OneHand", value: "RightHand" },
       ]),
     ).toEqual([
-      { kind: "Transposed", semitones: 6, targetFifths: -7 },
+      { kind: "Transposed", semitones: 6, targetFifths: -7, mode: "Major" },
       { kind: "OneHand", value: "RightHand" },
     ]);
   });
@@ -40,7 +54,7 @@ describe("SightReading.AdaptationCode", () => {
     const adaptations = [
       { kind: "Augmented" },
       { kind: "TopVoiceOnly" },
-      { kind: "Transposed", semitones: 2, targetFifths: 2 },
+      { kind: "Transposed", semitones: 2, targetFifths: 2, mode: "Major" },
       { kind: "OneHand", value: "RightHand" },
     ] satisfies Adaptation[];
     expect(roundTrip(adaptations)).toEqual(adaptations);

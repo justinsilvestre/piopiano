@@ -28,6 +28,40 @@ export function hasAccidental(each: Struck): boolean {
   );
 }
 
+/**
+ * Whether a struck note sounds as one of the notes that a key signature with the given sharps (positive) or flats (negative) alters,
+ * such as F sharp under one sharp. A note is judged by its pitch class, so that a transposed excerpt can be judged without its notes.
+ */
+export function isAlteredBySignature(fifths: number, each: Struck): boolean {
+  return (alteredPitchClasses(fifths) & pitchClassesOf([each])) !== 0;
+}
+
+/** The pitch classes that a key signature with the given sharps or flats alters, as a bit set with bit 0 for C. */
+export function alteredPitchClasses(fifths: number): number {
+  const start = fifths > 0 ? 6 : 10;
+  const step = fifths > 0 ? 7 : 5;
+  let bits = 0;
+  for (let index = 0; index < Math.abs(fifths); index++)
+    bits |= 1 << modBy(12, start + step * index);
+  return bits;
+}
+
+/** The pitch classes of the struck notes, as a bit set with bit 0 for C. */
+export function pitchClassesOf(struck: readonly Struck[]): number {
+  let bits = 0;
+  for (const each of struck) bits |= 1 << modBy(12, each.note.midi);
+  return bits;
+}
+
+/** The pitch classes of a bit set with bit 0 for C, moved up by the given number of semitones. */
+export function transposedPitchClasses(
+  semitones: number,
+  pitchClasses: number,
+): number {
+  const shift = modBy(12, semitones);
+  return ((pitchClasses << shift) | (pitchClasses >>> (12 - shift))) & 0xfff;
+}
+
 /** The sharp (1), flat (-1), or neither (0) that a key signature with the given sharps or flats applies to a letter. */
 function keyAlter(count: number, letter: string): number {
   if (count > 0 && "FCGDAEB".slice(0, count).includes(letter)) return 1;
