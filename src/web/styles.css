@@ -3281,3 +3281,38 @@ div.menu-row:hover {
   justify-items: center;
   gap: 4px;
 }
+
+.palette-basis {
+  color: var(--color-muted);
+  font-size: 0.85em;
+}
+
+.palette-details {
+  display: grid;
+  gap: 12px;
+}
+
+/* The preview's passage and zoom are fixed, so its height leaves out the margin OSMD draws below the music. */
+.palette-preview {
+  display: block;
+  position: relative;
+  height: 140px;
+  overflow: hidden;
+  background: #ffffff;
+  border-radius: 8px;
+}
+
+.menu-palettes {
+  display: grid;
+  padding-left: 12px;
+}
+
+.menu-palette-chosen .menu-row-label {
+  font-weight: 600;
+}
+
+.palette-swatch-small {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}

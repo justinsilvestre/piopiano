@@ -83,7 +83,11 @@ describe("Settings", () => {
   it("reads back the note colors", () => {
     const settings: Settings.Settings = {
       ...Settings.default_,
-      noteColors: { ...NoteColors.default_, enabled: true, basis: "FixedDo" },
+      noteColors: {
+        ...NoteColors.default_,
+        enabled: true,
+        paletteId: NoteColors.bright.id,
+      },
     };
     expect(parse(Settings.schema, Settings.encode(settings))).toEqual(
       ok(settings),

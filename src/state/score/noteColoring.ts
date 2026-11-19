@@ -8,7 +8,7 @@
 
 import { modBy } from "#core/basics.ts";
 import { lightened } from "#core/color.ts";
-import type { Basis, Coloring } from "#state/noteColors.ts";
+import type { Basis, Coloring, Staves } from "#state/noteColors.ts";
 import * as NoteColors from "#state/noteColors.ts";
 import type { Key, Letter, Spelling } from "#state/score/key.ts";
 import * as KeyModule from "#state/score/key.ts";
@@ -16,13 +16,14 @@ import type { KeySignature, Mode } from "#state/score/keySignature.ts";
 import * as KeySignatureModule from "#state/score/keySignature.ts";
 
 /**
- * What decides a score's note colors: seven colors, by scale degree from the tonic or by letter name from C,
+ * What decides a score's note colors: seven colors, by scale degree from the tonic or by letter name from C, the staves they are drawn on,
  * and for scale degrees, the mode of the piece's key and how many fifths its tonic lies above the one its signature implies.
  * Without a mode, degrees count from the tonic each key signature implies in the mode it states, or else in major.
  */
 export type NoteColoring = Readonly<{
   colors: readonly string[];
   basis: Basis;
+  staves: Staves;
   mode: Mode | undefined;
   fifthsAboveSignature: number;
 }>;
@@ -51,7 +52,7 @@ const FLATS_ORDER = ["B", "E", "A", "D", "G", "C", "F"] as const;
 
 /** The coloring of a piece in its key, or, when it has none, in the keys its signatures imply. */
 export function forPiece(
-  { colors, basis }: Coloring,
+  { colors, basis, staves }: Coloring,
   key: Key | undefined,
   firstSignature: KeySignature,
 ): NoteColoring {
@@ -59,6 +60,7 @@ export function forPiece(
   return {
     colors,
     basis,
+    staves,
     mode: key?.mode,
     fifthsAboveSignature:
       keyFifths === undefined ? 0 : keyFifths - firstSignature.fifths,

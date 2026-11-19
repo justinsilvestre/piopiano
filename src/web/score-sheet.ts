@@ -51,7 +51,7 @@ type Ghost = {
  * `divisions` (comma-separated measure numbers to mark as the start of a new section),
  * `suggestion-starts` (comma-separated `number=label` pairs marking where suggested sections begin, such as `9=B`),
  * `highlight-measures` (comma-separated measure numbers to highlight lightly), `tapped-measure` (a measure to outline),
- * and `single-line`, which, when present as the score loads, lays the whole score out on one line of music, as wide as it needs.
+ * `no-cursor`, which, when present as the score is drawn, leaves the cursor out, and `single-line`, which, when present as the score loads, lays the whole score out on one line of music, as wide as it needs.
  * Events: `score-loaded`, `score-error`, `measure-selected` with the measure's number and box in pixels,
  * `cursor-placed` with the cursor's position in pixels, and, on a single line, `steps-placed` after every rendering,
  * with the horizontal position of each step and the score's width in pixels, and `stretch-drawn` whenever the part of the line drawn changes,
@@ -263,7 +263,7 @@ export class ScoreSheet extends HTMLElement {
     // The cursor stops at every step `extractSteps` lists, so that a cursor index is a step's index.
     // By default it passes over steps whose notes are all hidden, such as a trill written out for playback.
     osmd.cursor.SkipInvisibleNotes = false;
-    osmd.cursor.show();
+    if (!this.hasAttribute("no-cursor")) osmd.cursor.show();
     osmd.cursor.reset();
     if (this.isSingleLine()) this.reportSteps(osmd.cursor);
     this.moveCursor(this.integerAttribute("cursor-index", 0));
