@@ -91,6 +91,13 @@ These are the qualities that make the features feel right, beyond doing what the
 - [x] A chord symbol is drawn over the score only where the score names a chord.
 - [x] A score on a single line glides sideways to a cursor nearby, and jumps to one more than a screen away.
 
+## Note colors
+
+- [x] Accidental fills are worked out from the palette's own colors, as lighter shades of the same hue, so a palette of the user's own needs only its seven colors.
+- [x] An outline is drawn inside the edge of the note head, so an outlined note is the same size as the others. On a half or whole note, it runs around the outer edge only.
+- [x] Staff lines show through the filled inside of an accidental and through the open middle of a half or whole note.
+- [x] Changing the palette, the way colors are counted, or turning colors on or off redraws the score at once.
+
 ## Piece page
 
 - [x] Controls appear only when they can do something: pause only while listening, stop only during a run, and nothing to stop while nothing runs.

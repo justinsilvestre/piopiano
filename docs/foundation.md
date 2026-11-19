@@ -13,6 +13,7 @@ piopiano fills that gap:
 - **Break pieces down your way.** You decide how a piece is divided into sections for practice, from a single bar to a whole movement, and name those sections as you like.
 - **See your progress.** Every practice/performance session is recorded and scored. Each piece and each section earns a score and a medal for knowing the notes and another for performing them at tempo, so you know what to work on next, and a calendar shows the days you practiced and how many in a row.
 - **Learn to read.** A short daily set of sight-reading exercises, each cut from a real piece, your own pieces first, graded in nine levels that follow the ABRSM sight-reading grades, from Initial to Grade 8.
+- **See the notes in color.** If you like, each note of the scale can have a color of its own, counted from the piece's key or from C, from a built-in palette or one of your own.
 - **Practice your scales.** Work through the scales and arpeggios that ABRSM requires at each grade, from Initial to Grade 8. Learn each one with its score, then play it from memory, choosing each day from a few the app offers.
 - **Keep your data.** Everything lives on your device and can be exported as a single file and imported on another device. There is no account and no server of ours.
 - **Optional help from your own assistant.** If you run a language model server of your own, the app can use it to fill in a piece's details, such as its composer and genre. Nothing is sent anywhere unless you set this up, and the app works fully without it.

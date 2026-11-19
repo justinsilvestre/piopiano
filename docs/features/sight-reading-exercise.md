@@ -44,6 +44,7 @@ A user,
   - [x] goes on to the next exercise of the set, or back to the sight-reading home when the set is done.
 - when they choose Again,
   - [x] reads the same exercise again, and the result is recorded as a repeat that does not count towards how well they read its patterns.
+  - [x] sees its notes colored, when [note colors](note-colors.md) are on.
 - when they choose Learn slowly,
   - [ ] opens the excerpt in Learn mode, with the app waiting for the right notes.
 - when they are in a level check,
