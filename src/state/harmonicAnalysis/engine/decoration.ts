@@ -36,6 +36,8 @@ export type Pending = Readonly<{
   isFromMember: boolean;
   /** Whether the note sounds as the chord arrives, which makes it accented. */
   isAtChordStart: boolean;
+  /** Whether the note takes the place of a six-four chord's sixth and fourth over its bass, so that it decorates the chord only by passing on over that bass. */
+  isSixFourResolution: boolean;
 }>;
 
 /**
@@ -87,6 +89,7 @@ export function approachOver(
     beforeMidi: before.midi,
     isFromMember,
     isAtChordStart,
+    isSixFourResolution: false,
   };
 }
 

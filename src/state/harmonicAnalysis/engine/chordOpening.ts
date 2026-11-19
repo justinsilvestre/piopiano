@@ -22,6 +22,8 @@
  * Where a chord's span ends, every note struck there can open chords, even one already open over a longer span with another member in the bass,
  * so that I–V–I⁶ is heard as three chords as well as one tonic decorated by the notes of V.
  * This holds too where a span's end is moved back, once a decoration in it turns out to be none.
+ * Where a six-four ends because its sixth and fourth resolve, the root-position chord on its bass opens there, even where a chord still open would take its notes:
+ * the six-four embellishes that chord, which sounds from where they resolve (Burstein & Straus, p. 146; Kostka, Payne & Almén, pp. 135, 139).
  */
 
 import { assumptions } from "#state/harmonicAnalysis/engine/assumptions.ts";
@@ -31,10 +33,12 @@ import {
 } from "#state/harmonicAnalysis/engine/chordAbsorption.ts";
 import {
   boundedAt,
+  endsWhereSixFourResolves,
   type Judgement,
   judgeEvent,
   struckAt,
 } from "#state/harmonicAnalysis/engine/chordJudge.ts";
+import { varianceCostsAmong } from "#state/harmonicAnalysis/engine/harmonicVariance.ts";
 import {
   type ChordHypothesis,
   covers,
@@ -58,6 +62,7 @@ import {
   isOverPedal,
 } from "#state/harmonicAnalysis/engine/openingDoubts.ts";
 import { isPossibleOrnament } from "#state/harmonicAnalysis/engine/possibleOrnament.ts";
+import { resolutionCostsAmong } from "#state/harmonicAnalysis/engine/resolutionCosts.ts";
 import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
   bassAt,
@@ -105,8 +110,10 @@ export function openedChords(
     keys: keysHeard(heard, hypotheses),
     likeliestKey: likeliest?.kind === "Key" ? likeliest.key : undefined,
     beatStart: firstEventOfBeat(heard),
+    linkCostOf: linkCostFinder(heard, hypotheses, chords),
   };
   const found = new Map<string, Judgement>();
+  const resolutions = resolvedSixFours(heard, context, before);
   const opened = [
     ...respelledByThird(heard, context),
     ...openedAtLatest(heard, context, boundaries.has(heard.eventIndex)),
@@ -114,6 +121,7 @@ export function openedChords(
       .filter((boundary) => boundary < heard.eventIndex)
       .flatMap((boundary) => openedAtBoundary(heard, context, boundary)),
     ...seventhsAdded(heard, context),
+    ...resolutions,
   ];
   for (const judged of opened)
     if (!hypotheses.has(judged.hypothesis.id))
@@ -130,14 +138,16 @@ export function openedChords(
         other.bassMember === hypothesis.bassMember &&
         chordId(other.chord) === chordId(hypothesis.chord),
     );
+  const resolving = new Set(resolutions.map((each) => each.hypothesis.id));
   return [...found.values()].filter(
     ({ hypothesis }) =>
-      !isOpenedEarlier(hypothesis) &&
-      !others.some(
-        (other) =>
-          repeatsPartOf(heard, hypothesis, other) ||
-          isAbsorbedBy(heard, hypothesis, other),
-      ),
+      resolving.has(hypothesis.id) ||
+      (!isOpenedEarlier(hypothesis) &&
+        !others.some(
+          (other) =>
+            repeatsPartOf(heard, hypothesis, other) ||
+            isAbsorbedBy(heard, hypothesis, other),
+        )),
   );
 }
 
@@ -261,6 +271,43 @@ function withSeventhAdded(
   );
   const candidate = { chord, notes, doubts: [] };
   return heldFrom(heard, candidate, triad.start, context);
+}
+
+/** The chords a six-four's sixth and fourth may resolve into over its bass. */
+const RESOLUTIONS = ["Major", "Minor", "DominantSeventh"] as const;
+
+/**
+ * The chords on the bass of each six-four whose span this event ended, or moved back, where its sixth and fourth resolved,
+ * heard from there from the notes sounding, each note struck there among their members, whether or not they have ended since.
+ */
+function resolvedSixFours(
+  heard: Heard,
+  context: Context,
+  before: ReadonlyMap<string, Hypothesis>,
+): readonly Judgement[] {
+  return context.chords
+    .filter(
+      (each) =>
+        each.end !== undefined &&
+        (each.end === heard.eventIndex ||
+          before.get(each.id)?.end !== each.end) &&
+        endsWhereSixFourResolves(each),
+    )
+    .flatMap((sixFour) => {
+      const bass = spelledMembers(sixFour.chord)[2];
+      const at = sixFour.end ?? heard.eventIndex;
+      if (bass === undefined) return [];
+      const sounding = soundingAt(heard, at);
+      const struck = struckAt(heard, at);
+      return RESOLUTIONS.flatMap((quality) => {
+        const chord: Chord = { root: bass, quality };
+        const notes = membersAmong(chord, sounding);
+        return isEnough(chord, notes) &&
+          struck.every((note) => notes.includes(note))
+          ? judgedOver(heard, { chord, notes, doubts: [] }, at, context, true)
+          : [];
+      });
+    });
 }
 
 /**
@@ -404,7 +451,7 @@ function openedFromGroups(
         found.flatMap((each) =>
           each.length === 0
             ? []
-            : withinChangeOfCheapest(heard, each, notes, context.chords),
+            : withinChangeOfCheapest(heard, each, notes, context),
         ),
       );
   }
@@ -520,6 +567,8 @@ function heardAgain(
  * The chords that fall short of the cheapest reading of the notes they open from by less than one more change of chord where that reading begins.
  * Temperley prunes the analyses that fall more than a set value below the best (2001, p. 158),
  * and the price of a change of chord is what the ranking would weigh such a reading against.
+ * A chord opening is priced with the least the ranking would charge to reach it from a chord before it, so that the tonic a dominant resolves to,
+ * heard without its root, is weighed as the ranking would weigh it.
  * A chord with doubts (see `openingDoubts.ts`) is weighed against the open chords going on through the same notes as well as the chords opening with it.
  * A chord without doubts is weighed only against the chords opening with it, since notes just struck, whose length is not yet known,
  * say little yet against the chord going on; the ranking weighs the two as the notes go on.
@@ -528,14 +577,17 @@ function withinChangeOfCheapest(
   heard: Heard,
   found: readonly Judgement[],
   notes: readonly ObservedNote[],
-  chords: readonly ChordHypothesis[],
+  { chords, linkCostOf }: Context,
 ): readonly Judgement[] {
   const costOver = (chord: ChordHypothesis) =>
     doubtCostOf(heard, chord) +
     notes.reduce((sum, note) => sum + noteCostOf(heard, chord.chord, note), 0);
   const opening = found.map(({ hypothesis }) => ({
     start: hypothesis.start,
-    cost: changeCostAt(heard, hypothesis.start) + costOver(hypothesis),
+    cost:
+      changeCostAt(heard, hypothesis.start) +
+      costOver(hypothesis) +
+      linkCostOf(hypothesis),
   }));
   const going = chords
     .filter((each) => each.status === "Open" && isLive(each))
@@ -726,7 +778,37 @@ type Context = Readonly<{
   likeliestKey: Key | undefined;
   /** The first event of the latest event's beat. */
   beatStart: number;
+  /** What a path pays, at least, to take the chord up straight after a chord that may come before it (see `linkCostFinder`). */
+  linkCostOf: (chord: ChordHypothesis) => number;
 }>;
+
+/**
+ * What a path pays at least to pass to a chord from one of the chords that may come just before it, those ending where it begins or still open:
+ * the ranking's links of resolution and harmonic variance. A dominant tends to resolve to its tonic (Burstein & Straus, p. 163),
+ * and a chord heard in part is weighed by how near its root lies to the chord before (Temperley, 2001, p. 151).
+ */
+function linkCostFinder(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  chords: readonly ChordHypothesis[],
+): (chord: ChordHypothesis) => number {
+  const resolution = resolutionCostsAmong(hypotheses);
+  const variance = varianceCostsAmong(heard, hypotheses);
+  return (chord) => {
+    const before = chords.filter(
+      (each) =>
+        isLive(each) &&
+        each.start < chord.start &&
+        (each.end === undefined || each.end === chord.start),
+    );
+    if (before.length === 0) return 0;
+    const resolved = resolution(chord, changeCostAt(heard, chord.start));
+    const varied = variance(chord);
+    return Math.min(
+      ...before.map((each) => resolved(each.id) + varied(each.id)),
+    );
+  };
+}
 
 /** A chord about to open: the notes it is heard from, and its doubts apart from those that depend on its bass (see `openingDoubts.ts`). */
 type Candidate = Readonly<{
@@ -903,14 +985,15 @@ function heldFrom(
 }
 
 /**
- * The chord judged through every event from the given one to the latest, over each reading of the bass there, where it is still open,
- * with the doubts its notes raise over that bass.
+ * The chord judged through every event from the given one to the latest, over each reading of the bass there, where it is still open
+ * or, when asked, where its span has ended since, with the doubts its notes raise over that bass.
  */
 function judgedOver(
   heard: Heard,
   { chord, notes, doubts }: Candidate,
   from: number,
   { basses, beatStart }: Context,
+  isEndedKept = false,
 ): readonly Judgement[] {
   return basses(from)
     .filter(({ note }) => hasMemberInBass(chord, note, from))
@@ -929,8 +1012,10 @@ function judgedOver(
         },
         from,
       );
-      return judged.hypothesis.status === "Open"
-        ? [{ ...judged, hypothesis: opened(judged.hypothesis) }]
+      if (judged.hypothesis.status === "Open")
+        return [{ ...judged, hypothesis: opened(judged.hypothesis) }];
+      return isEndedKept && judged.hypothesis.status === "Ended"
+        ? [judged]
         : [];
     });
 }
