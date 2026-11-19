@@ -10,7 +10,7 @@ const figures: PedalFigures = {
       agreement: "Both",
       where: "m8 b1 on G",
       atTheTime: "Named",
-      hindsight: "HeldOnly",
+      hindsight: "HeldPreferred",
     },
     {
       expert: "DT",
@@ -30,9 +30,9 @@ describe("pedalSection", () => {
     expect(section()[2]?.split("\n")).toHaveLength(3);
   });
 
-  it("writes the pedals named before those held only", () => {
+  it("writes the pedals named before those heard as a held harmony", () => {
     expect(section()[2]).toContain(
-      "| Sonatas | both experts | 2 | 1 (50%) | 0 (0%) | 0 (0%) / 0 (0%) | 0 (0%) / 1 (50%) |",
+      "| Sonatas | both experts | 2 | 1 (50%) | 0 (0%) | 0 (0%) / 0 (0%) | 0 (0%) / 1 (50%) | 0 (0%) / 0 (0%) |",
     );
   });
 
@@ -44,7 +44,7 @@ describe("pedalSection", () => {
 describe("pedalLines", () => {
   it("says where the engine leaves each expert's pedal", () => {
     expect(pedalLines(figures)[0]?.split("\n")[0]).toBe(
-      "- m8 b1 on G (DT; both experts): at the time named; in hindsight held harmony only.",
+      "- m8 b1 on G (DT; both experts): at the time named; in hindsight held harmony preferred.",
     );
   });
 });

@@ -81,13 +81,13 @@ describe("pedalStandingOf", () => {
     ).toBe("SetAside");
   });
 
-  it("finds a harmony held on the pedal's pitch as held only", () => {
+  it("finds a harmony held on the pedal's pitch, taken by the likeliest way of hearing, preferred", () => {
     expect(pedalStandingOf(ON_G, readingOf([heldOn("G")]), ONSETS)).toBe(
-      "HeldOnly",
+      "HeldPreferred",
     );
   });
 
-  it("does not count a held harmony the screen leaves out", () => {
+  it("finds a held harmony the likeliest way does not take offered", () => {
     expect(
       pedalStandingOf(
         ON_G,
@@ -97,7 +97,7 @@ describe("pedalStandingOf", () => {
         ]),
         ONSETS,
       ),
-    ).toBe("NeverNamed");
+    ).toBe("HeldOffered");
   });
 
   it("does not count a harmony held on another root", () => {
