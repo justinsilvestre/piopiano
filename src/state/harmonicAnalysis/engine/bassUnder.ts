@@ -14,11 +14,13 @@ import {
   bassAt,
   eventOf,
   type Heard,
+  nextInLine,
   noteOf,
+  previousInLine,
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import { BEAT_WEIGHT } from "#state/harmonicAnalysis/observations/metricWeight.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
-import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
+import { isStep, nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import {
   type Chord,
   memberIndexOf,
@@ -46,6 +48,7 @@ export function bassesUnder(
   const found: BassUnder[] = [];
   const start = stretches[0]?.from ?? 0;
   let real: ObservedNote | undefined;
+  let giver: ObservedNote | undefined;
   for (const { from, noteId } of stretches) {
     const last = found.at(-1);
     const note = noteId === undefined ? undefined : noteOf(heard, noteId);
@@ -54,6 +57,7 @@ export function bassesUnder(
       (last === undefined || isHeardOver(heard, from, note, real))
         ? memberIndexOf(chord, note.pitchClass)
         : undefined;
+    if (own !== undefined) giver = note;
     if (
       own !== undefined &&
       note !== undefined &&
@@ -61,10 +65,73 @@ export function bassesUnder(
     )
       real = note;
     const member = own ?? last?.member ?? 0;
+    const realNoteId =
+      note === undefined ? undefined : realBassOf(heard, note, giver).id;
     if (last === undefined || last.noteId !== noteId || last.member !== member)
-      found.push({ from, noteId, member });
+      found.push({ from, noteId, member, realNoteId });
   }
   return found;
+}
+
+/**
+ * The real bass under a chord where the given note is in the bass, given the bass that gave the chord its member.
+ * A higher note only fills in the chord as an inner voice (Kostka, Payne & Almén, p. 115), unless it takes part in passing motion (p. 186):
+ * a bass part that carries a melodic line is still the bass, though its notes give no inversion (p. 134).
+ * A note of the same name as the bass carries the bass on an octave or more higher, and leaves the chord's inversion as it was.
+ */
+function realBassOf(
+  heard: Heard,
+  note: ObservedNote,
+  giver: ObservedNote | undefined,
+): ObservedNote {
+  return giver !== undefined &&
+    note.midi > giver.midi &&
+    note.pitchClass !== giver.pitchClass &&
+    !isInPassingMotion(heard, note)
+    ? giver
+    : note;
+}
+
+/** Whether the note passes by step between the notes on either side of it in its line, or is one of those notes. */
+function isInPassingMotion(heard: Heard, note: ObservedNote): boolean {
+  const before = previousInLine(heard, note);
+  const after = nextInLine(heard, note);
+  return (
+    isPassing(heard, note) ||
+    (before !== undefined && isPassing(heard, before)) ||
+    (after !== undefined && isPassing(heard, after))
+  );
+}
+
+/** Whether the note is approached by step and left by step in the same direction, as a passing tone is (Kostka, Payne & Almén, p. 186). */
+function isPassing(heard: Heard, note: ObservedNote): boolean {
+  const before = previousInLine(heard, note);
+  const after = nextInLine(heard, note);
+  return (
+    before !== undefined &&
+    after !== undefined &&
+    isStep(before.midi, note.midi) &&
+    isStep(note.midi, after.midi) &&
+    Math.sign(note.midi - before.midi) === Math.sign(after.midi - note.midi)
+  );
+}
+
+/**
+ * The notes the chords hear in the bass above their real bass, which only fill them in as inner voices (Kostka, Payne & Almén, p. 115),
+ * leaving out any that one of them hears as its real bass.
+ */
+export function innerNoteIdsOf(
+  chords: readonly ChordHypothesis[],
+): ReadonlySet<number> {
+  const basses = chords.flatMap((chord) => chord.basses);
+  const reals = new Set(basses.map((each) => each.realNoteId));
+  return new Set(
+    basses.flatMap(({ noteId, realNoteId }) =>
+      noteId === undefined || noteId === realNoteId || reals.has(noteId)
+        ? []
+        : [noteId],
+    ),
+  );
 }
 
 /** Whether a bass struck later within a chord gives it a new member, over the real bass heard under it so far. */

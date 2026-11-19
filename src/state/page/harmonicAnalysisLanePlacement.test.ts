@@ -4,7 +4,12 @@ import {
   type Hypothesis,
   hypothesesOf,
 } from "#state/harmonicAnalysis/analysis.ts";
-import { because, emerged, heard } from "#state/harmonicAnalysis/authoring.ts";
+import {
+  because,
+  between,
+  emerged,
+  heard,
+} from "#state/harmonicAnalysis/authoring.ts";
 import { type Belief, beliefsAt } from "#state/harmonicAnalysis/belief.ts";
 import { cadentialSixFour } from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
 import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
@@ -150,6 +155,77 @@ describe("placedInLane, in the voices lane", () => {
       (bar) => bar.belief.hypothesis.id === "low",
     );
     expect(placed?.end).toBe(0.25);
+  });
+
+  describe("where the best path of the bass takes a note of an inner voice", () => {
+    /** The bass on note 0 from the start, and the path's bass on note 1, which an inner voice holds, from the second event. */
+    const passage: Analysis = {
+      ...analysisOf(
+        top,
+        { ...middle, noteIds: [1] },
+        { ...low, noteIds: [0] },
+        { ...lowRival, noteIds: [1] },
+      ),
+      notes: [0, 1].map((id) => ({
+        id,
+        midi: 60 + id,
+        spelling: { letter: "C", alter: 0 },
+        onset: id / 4,
+        end: 1,
+        eventIndex: id,
+        lineId: 0,
+      })),
+      events: analysisOf().events.map((event, index) => ({
+        ...event,
+        revisions:
+          index === 0
+            ? [emerged("middle", between(0, 1), because("BassSupport", 1, ""))]
+            : [],
+        rankings:
+          index === 3
+            ? {
+                Voice: {
+                  best: [
+                    { id: "low", from: 0, to: 1 },
+                    { id: "lowRival", from: 1, to: 4 },
+                  ],
+                  alternatives: [],
+                  margin: 2,
+                },
+              }
+            : undefined,
+      })),
+    };
+    const placed = placedInLane(
+      passage,
+      3,
+      ["low", "lowRival"].map((id) => ({
+        belief: {
+          hypothesis: hypothesesOf(passage).find(
+            (each) => each.id === id,
+          ) as Hypothesis,
+          span: { start: 0, end: 1 },
+          standing: "Live" as const,
+          likelihood: 1,
+          shortfall: undefined,
+          fit: undefined,
+          emergedAt: 0,
+        },
+        isDerived: false,
+      })),
+    );
+
+    it("draws the bass before it on beneath it", () => {
+      expect(
+        placed.find((bar) => bar.belief.hypothesis.id === "low")?.end,
+      ).toBe(1);
+    });
+
+    it("draws no bar for the reading of the bass on that note", () => {
+      expect(
+        placed.some((bar) => bar.belief.hypothesis.id === "lowRival"),
+      ).toBe(false);
+    });
   });
 
   it("puts a rival reading of the bass beneath the bass", () => {

@@ -3,7 +3,7 @@
  * the bars of the Numerals row, the bass of the Voices row beside the bass the followed numeral implies,
  * and the key of the Keys row beside the key the followed numeral names.
  * "Followed" is the interpretation the page follows with nothing chosen (see `interpretationFollowed`): its numerals are the ones
- * whose ids it holds, the Voices row's bass and the Keys row's key are on the best path of their layers after the event.
+ * whose ids it holds, the Voices row's bass is the one it draws, and the Keys row's key is on the best path of its layer after the event.
  */
 import { type Analysis, rankingsAt } from "#state/harmonicAnalysis/analysis.ts";
 import { analysisOfRecord } from "#state/harmonicAnalysis/analysisOfRecord.ts";
@@ -20,6 +20,7 @@ import type { Observations } from "#state/harmonicAnalysis/observations/observat
 import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import { pitchClassesOf } from "#state/harmonicAnalysis/patterns/chord.ts";
 import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
+import { bassesDrawnAt } from "#state/page/harmonicAnalysisBassDrawn.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
 import { lanes } from "#state/page/harmonicAnalysisTimeline.ts";
 import type { BassPair, DrawnBar, KeyPair } from "./label-free-screen.ts";
@@ -82,20 +83,24 @@ function barsOf(analysis: Analysis, event: number): readonly DrawnBar[] {
 }
 
 type Followed = Readonly<{
-  bass: Hypothesis | undefined;
+  /** The note the Voices row draws as the bass at the event. */
+  bassNoteId: number | undefined;
   key: Hypothesis | undefined;
   numeral: NumeralHypothesis | undefined;
   isTonicizing: boolean;
 }>;
 
-/** The hypotheses the screen follows at the event: the bass and key on the best paths, and the latest numeral of the followed interpretation there. */
+/**
+ * What the screen follows at the event: the bass the Voices row draws there (see `bassesDrawnAt`), the key on the best path,
+ * and the latest numeral of the followed interpretation there.
+ */
 function followedAt(
   analysis: Analysis,
   snapshot: Snapshot,
   event: number,
 ): Followed {
   const rankings = rankingsAt(analysis, event);
-  const onPath = (layer: "Voice" | "Key") =>
+  const onPath = (layer: "Key") =>
     snapshot.hypotheses.get(
       rankings?.[layer]?.best.find(
         (segment) => segment.from <= event && event < segment.to,
@@ -111,7 +116,9 @@ function followedAt(
     each.kind === "Numeral" ? [each] : [],
   );
   return {
-    bass: onPath("Voice"),
+    bassNoteId: bassesDrawnAt(analysis, event).find(
+      (each) => each.from <= event && event < each.to,
+    )?.noteId,
     key: onPath("Key"),
     numeral: numerals.sort((one, other) => other.start - one.start)[0],
     isTonicizing: members.some((each) => each.kind === "Tonicization"),
@@ -119,13 +126,13 @@ function followedAt(
 }
 
 function bassPairOf(
-  { snapshot, bass, numeral }: Followed & { snapshot: Snapshot },
+  { snapshot, bassNoteId, numeral }: Followed & { snapshot: Snapshot },
   pitchClassOfNote: ReadonlyMap<number, number>,
 ): BassPair {
   const chord = snapshot.hypotheses.get(numeral?.chordId ?? "");
   return {
     voice:
-      bass?.kind === "Bass" ? pitchClassOfNote.get(bass.noteId) : undefined,
+      bassNoteId === undefined ? undefined : pitchClassOfNote.get(bassNoteId),
     numeral:
       chord !== undefined && isChordReading(chord) && numeral !== undefined
         ? pitchClassesOf(chord.chord)[numeral.bassMember]

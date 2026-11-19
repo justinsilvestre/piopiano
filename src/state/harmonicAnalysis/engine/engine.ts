@@ -21,6 +21,7 @@ import {
 import { revisedBasses } from "#state/harmonicAnalysis/engine/bassHypotheses.ts";
 import {
   bassesUnder,
+  innerNoteIdsOf,
   withBassesUnder,
 } from "#state/harmonicAnalysis/engine/bassUnder.ts";
 import { derivedCadences } from "#state/harmonicAnalysis/engine/cadenceHypotheses.ts";
@@ -435,7 +436,7 @@ export function revised(
       if (!equals(basses, chord.basses) || named.claim !== chord.claim)
         found.set(id, named);
     }
-    const lines = linesAfter(heard, found, ranked.rankings.Bass, memory.voices);
+    const lines = linesAfter(heard, found, ranked.rankings, memory.voices);
     voices = lines.voices;
     for (const line of lines.lines)
       if (!equals(found.get(line.id), line)) found.set(line.id, line);
@@ -662,19 +663,28 @@ function toldBy(
 }
 
 /**
- * The melody and inner-voice hypotheses as the best path of bass hypotheses leaves them, with those it no longer gives closed,
- * leaving out those heard as before, and the voices as now heard.
+ * The melody and inner-voice hypotheses as the best path of chords and the bass leaves them, with those it no longer gives closed,
+ * leaving out those heard as before, and the voices as now heard. A note the path takes as the bass above the real bass of its chord
+ * belongs to an inner voice, as the chord hears it.
  */
 function linesAfter(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
-  basses: Ranking,
+  { Chord, Bass }: Readonly<Record<"Chord" | "Bass", Ranking>>,
   before: VoicesHeard | undefined,
 ): ReturnType<typeof voicesRevised> {
+  const inner = innerNoteIdsOf(
+    Chord.best.flatMap((step) => {
+      const chord = hypotheses.get(step.id);
+      return chord?.kind === "Chord" ? [chord] : [];
+    }),
+  );
   const bassNoteIds = new Set(
-    basses.best.flatMap((step) => {
+    Bass.best.flatMap((step) => {
       const bass = hypotheses.get(step.id);
-      return bass?.kind === "Bass" ? [bass.noteId] : [];
+      return bass?.kind === "Bass" && !inner.has(bass.noteId)
+        ? [bass.noteId]
+        : [];
     }),
   );
   return voicesRevised(heard, hypotheses, bassNoteIds, before);

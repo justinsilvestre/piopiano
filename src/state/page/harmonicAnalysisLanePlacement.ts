@@ -27,6 +27,7 @@ import {
   READINGS_BESIDE_A_NUMERAL,
   type Shown,
 } from "#state/page/harmonicAnalysisBarsShown.ts";
+import { bassesDrawnAt } from "#state/page/harmonicAnalysisBassDrawn.ts";
 import { barsWithGroupsAt } from "#state/page/harmonicAnalysisChordGroupsShown.ts";
 import { withDroppedKeys } from "#state/page/harmonicAnalysisDroppedKeys.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
@@ -60,7 +61,8 @@ export function placedInLane(
   const until = heardUntil(analysis, eventIndex);
   const keyOrderOf = keyOrderFinder(analysis, eventIndex);
   const groupOrderOf = groupOrderFinder(analysis, eventIndex);
-  const ranked = shown
+  const takenSpanOf = takenSpanFinder(analysis, eventIndex, until);
+  const taken = shown
     .filter((each) => each.dropped === undefined)
     .sort(
       (a, b) =>
@@ -70,11 +72,12 @@ export function placedInLane(
         compareByLikelihood(a.belief, b.belief) ||
         Number(a.isDerived) - Number(b.isDerived),
     )
-    .map((each) => each.belief);
-  const takenSpanOf = takenSpanFinder(analysis, eventIndex);
-  const spans = ranked.map((belief) =>
-    takenSpanOf(belief, spanUntil(belief.span, until)),
-  );
+    .flatMap(({ belief }) => {
+      const span = takenSpanOf(belief, spanUntil(belief.span, until));
+      return span === undefined ? [] : [{ belief, span }];
+    });
+  const ranked = taken.map((each) => each.belief);
+  const spans = taken.map((each) => each.span);
   const rows = ranked.some((belief) => voiceOf(belief.hypothesis))
     ? voiceRowsOf(analysis, ranked, spans)
     : ranked.some((belief) => belief.hypothesis.layer === "Key")
@@ -121,25 +124,33 @@ function tracesBeneath(
 type DefiniteSpan = Readonly<{ start: number; end: number }>;
 
 /**
- * Finds the stretch a bar covers: for a reading of the bass on the best path of the bass, the stretch of its span the path takes it,
- * so that the Voices row draws the bass the analysis hears at each place, the one the Roman numerals take their inversion from.
+ * Finds the stretch a bar covers, heard by the given time: for a reading of the bass on the best path of the bass, the stretch over which the Voices row draws it
+ * (see `bassesDrawnAt`), so that the row draws the bass the analysis hears at each place, the one the Roman numerals take their inversion from.
+ * A reading on the path that the row draws nowhere, since each note it holds there lies in a voice above the bass, has no bar.
  * A rival reading off the path, and every other bar, covers its whole span.
  */
 function takenSpanFinder(
   analysis: Analysis,
   eventIndex: number,
-): (belief: Belief, span: DefiniteSpan) => DefiniteSpan {
-  const best = rankingsAt(analysis, eventIndex)?.Voice?.best ?? [];
+  until: number,
+): (belief: Belief, span: DefiniteSpan) => DefiniteSpan | undefined {
+  const onPath = new Set(
+    (rankingsAt(analysis, eventIndex)?.Voice?.best ?? []).map(
+      (each) => each.id,
+    ),
+  );
+  const drawn = bassesDrawnAt(analysis, eventIndex);
   const onsetOf = (event: number) =>
     analysis.events[event]?.onset ?? analysis.length;
   return (belief, span) => {
-    if (voiceOf(belief.hypothesis) !== "Bass") return span;
-    const taken = best.filter((each) => each.id === belief.hypothesis.id);
+    const { id } = belief.hypothesis;
+    if (voiceOf(belief.hypothesis) !== "Bass" || !onPath.has(id)) return span;
+    const taken = drawn.filter((each) => each.id === id);
     const [first] = taken;
     const last = taken.at(-1);
-    if (first === undefined || last === undefined) return span;
+    if (first === undefined || last === undefined) return undefined;
     const start = Math.max(span.start, onsetOf(first.from));
-    const end = Math.min(span.end, onsetOf(last.to));
+    const end = Math.min(until, onsetOf(last.to));
     return start < end ? { start, end } : span;
   };
 }
