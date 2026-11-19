@@ -3,11 +3,11 @@
  * A pedal point begins as a chord tone, becomes a tone outside the harmonies as they change around it, and ends as a chord tone
  * once the harmony agrees with it again; it may be struck again, and it is most often the tonic or the dominant (Kostka, Payne & Almén, p. 210).
  * It usually lies in the bass and embellishes a tonic or dominant chord heard where it begins and ends (Burstein & Straus, p. 286).
- * The triad on the fourth above the pedal is often heard above it (p. 210), but there the pedal is that triad's fifth, a chord tone,
- * and a lone I–(IV⁶₄)–I or V–(I⁶₄)–V over a held bass is the pedal six-four, a pattern of its own (pp. 139–140).
+ * The harmonies above a pedal seem to embellish it rather than it them, whether or not they hold its pitch class, as the IV above the tonic pedal
+ * in Example 13-9 does (p. 210). A lone I–(IV⁶₄)–I or V–(I⁶₄)–V over a held bass is the pedal six-four, a pattern of its own (pp. 139–140).
  * So a pedal is heard where the bass the best path takes stays on one pitch class, held or struck again, from a chord on that root,
- * the tonic or the dominant of a key that may be heard there, the one the best path of keys takes if it can, on beneath a chord of the best path
- * that leaves it out. Six-fours over it may come between. It is confirmed once a chord on its root begins over it again, and is no pedal if the bass leaves it before then.
+ * the tonic or the dominant of a key that may be heard there, the one the best path of keys takes if it can, on beneath chords of the best path
+ * on other roots, unless the only one is a six-four over it. It is confirmed once a chord on its root begins over it again, and is no pedal if the bass leaves it before then.
  * A pedal is one reading over its whole span, given again at each event from the best paths, as a held harmony is (see `heldChordHypotheses.ts`).
  * It rests on the chord it begins in, the first chord above it, the chord on its root that it returns to, and the key, and is as likely as they are.
  */
@@ -191,8 +191,8 @@ function pedalOf(
   });
   const isOnRoot = ({ chord }: Placed) =>
     pitchClassesOf(chord.chord)[0] === run.pitchClass;
-  const leavesOut = ({ chord }: Placed) =>
-    !pitchClassesOf(chord.chord).includes(run.pitchClass);
+  const isSixFourOver = ({ chord }: Placed) =>
+    pitchClassesOf(chord.chord)[2] === run.pitchClass;
   const firstIndex = over.findIndex(
     (each) =>
       isOnRoot(each) &&
@@ -202,9 +202,13 @@ function pedalOf(
   const first = over[firstIndex];
   if (first === undefined) return undefined;
   const above = over.slice(firstIndex + 1);
-  const leavingIndex = above.findIndex(leavesOut);
+  const leavingIndex = above.findIndex((each) => !isOnRoot(each));
   const leaving = above[leavingIndex];
-  if (leaving === undefined) return undefined;
+  const chordsAbove = above.filter((each) => !isOnRoot(each));
+  // A lone six-four over the bass between hearings of the chord on it is the pedal six-four, left to the embellishing chords.
+  const isPedalSixFour =
+    chordsAbove.length === 1 && leaving !== undefined && isSixFourOver(leaving);
+  if (leaving === undefined || isPedalSixFour) return undefined;
   const returning = above.slice(leavingIndex + 1).find(isOnRoot);
   if (returning === undefined && !run.isOngoing) return undefined;
   const start = startOf(first, run);

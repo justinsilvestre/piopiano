@@ -143,9 +143,30 @@ describe("pedal points heard by the engine", () => {
     expect(pedalsIn(events)).toEqual([]);
   });
 
-  it("hears no pedal beneath chords that all hold it", () => {
+  it("hears no pedal beneath chords that are all on its root", () => {
     const events = overDominantPedal(["G4", "B4", "D5", "F5"]);
     expect(pedalsIn(events)).toEqual([]);
+  });
+
+  it("hears a pedal beneath changing chords that all hold it", () => {
+    const events: readonly TestEvent[] = [
+      {
+        at: 0,
+        notes: [
+          { name: "C2", length: 2, hand: "LeftHand" as const },
+          ...["E4", "G4", "C5"].map((name) => ({ name, length: 0.5 })),
+        ],
+      },
+      ...[
+        ["E4", "A4", "C5"],
+        ["F4", "A4", "C5"],
+        ["E4", "G4", "C5"],
+      ].map((names, index) => ({
+        at: (index + 1) / 2,
+        notes: names.map((name) => ({ name, length: 0.5 })),
+      })),
+    ];
+    expect(pedalsIn(events).map((each) => each.pitchClass)).toEqual([0]);
   });
 
   describe("over a tonic held beneath a dominant seventh and still sounding", () => {
