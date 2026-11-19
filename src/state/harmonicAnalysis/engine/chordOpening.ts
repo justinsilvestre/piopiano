@@ -20,6 +20,7 @@
  * A note of a chord whose members have all sounded is accounted for, so no later chord reaches back to it.
  * A chord missing a member opens only where no chord with all its members heard holds every note it would be heard from,
  * since those notes would only repeat part of that chord (after Schultz et al., 2018, who drop a dyad that a chord beside it contains).
+ * Such a chord is held back until the ranking has weighed the chords at the event, and opens if the ranking keeps none of the chords it repeats.
  * Where a chord's span ends, every note struck there can open chords, even one already open over a longer span,
  * so that I–V–I⁶ is heard as three chords as well as one tonic decorated by the notes of V.
  * This holds too where a span's end is moved back, once a decoration in it turns out to be none.
@@ -96,6 +97,7 @@ import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 /**
  * The chords that open at the latest event, each as judged through the notes of its span so far,
  * and the chords that open where a span's end was placed or moved back at this event.
+ * Those that only repeat part of a chord still open are held back, with the ids of the chords they repeat.
  */
 export function openedChords(
   heard: Heard,
@@ -103,7 +105,13 @@ export function openedChords(
   before: ReadonlyMap<string, Hypothesis>,
   isBassLikelyAt: (id: string, event: number) => boolean,
   keyHeard?: string,
-): readonly Judgement[] {
+): Readonly<{
+  opened: readonly Judgement[];
+  heldBack: readonly Readonly<{
+    judged: Judgement;
+    repeatedIds: readonly string[];
+  }>[];
+}> {
   const likeliest = hypotheses.get(keyHeard ?? "");
   const chords = ofKinds(hypotheses, ["Chord"]).filter(
     (each) => each.kind === "Chord",
@@ -145,16 +153,27 @@ export function openedChords(
         chordId(other.chord) === chordId(hypothesis.chord),
     );
   const resolving = new Set(resolutions.map((each) => each.hypothesis.id));
-  return [...found.values()].filter(
+  const repeatedBy = (hypothesis: ChordHypothesis) =>
+    resolving.has(hypothesis.id)
+      ? []
+      : others
+          .filter((other) => repeatsPartOf(heard, hypothesis, other))
+          .map((other) => other.id);
+  const kept = [...found.values()].filter(
     ({ hypothesis }) =>
       resolving.has(hypothesis.id) ||
       (!isOpenedEarlier(hypothesis) &&
-        !others.some(
-          (other) =>
-            repeatsPartOf(heard, hypothesis, other) ||
-            isAbsorbedBy(heard, hypothesis, other),
-        )),
+        !others.some((other) => isAbsorbedBy(heard, hypothesis, other))),
   );
+  return {
+    opened: kept.filter(
+      ({ hypothesis }) => repeatedBy(hypothesis).length === 0,
+    ),
+    heldBack: kept.flatMap((judged) => {
+      const repeatedIds = repeatedBy(judged.hypothesis);
+      return repeatedIds.length === 0 ? [] : [{ judged, repeatedIds }];
+    }),
+  };
 }
 
 /**

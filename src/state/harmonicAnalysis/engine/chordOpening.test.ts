@@ -3,6 +3,7 @@ import {
   hypothesisAt,
   snapshotsOf,
 } from "#state/harmonicAnalysis/engine/engineForTest.ts";
+import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import type { TestEvent } from "#state/harmonicAnalysis/observations/passageForTest.ts";
 
 const chordAt = (...args: Parameters<typeof hypothesisAt>) => {
@@ -416,5 +417,54 @@ describe("boundedRivals", () => {
         "chord:0-4:F",
       ),
     ).toBeDefined();
+  });
+});
+
+describe("openedChords where a chord heard in full holds the notes struck", () => {
+  const right = (name: string, length: number) => ({ name, length });
+  const left = (name: string, length: number) => ({
+    name,
+    length,
+    hand: "LeftHand" as const,
+  });
+  /** C with a seventh, then G⁷, then C and E over C with no fifth, after Beethoven, WoO 75, theme, mm. 30–32. */
+  const toTonicWithoutFifth: readonly TestEvent[] = [
+    { at: 0, notes: [right("C5", 0.25), left("E3", 0.125), left("C3", 0.25)] },
+    { at: 0.125, notes: [left("G3", 0.125)] },
+    {
+      at: 0.25,
+      notes: [right("G5", 0.0625), left("E3", 0.125), left("C3", 0.25)],
+    },
+    { at: 0.3125, notes: [right("F5", 0.0625)] },
+    { at: 0.375, notes: [right("E5", 0.0625), left("G3", 0.125)] },
+    { at: 0.4375, notes: [right("D5", 0.0625)] },
+    {
+      at: 0.5,
+      notes: [right("C5", 0.0625), left("E3", 0.125), left("C3", 0.25)],
+    },
+    { at: 0.5625, notes: [right("B4", 0.0625)] },
+    { at: 0.625, notes: [right("C5", 0.0625), left("G3", 0.125)] },
+    { at: 0.6875, notes: [right("E5", 0.0625)] },
+    {
+      at: 0.75,
+      notes: [right("D5", 0.0625), left("F3", 0.125), left("G2", 0.25)],
+    },
+    { at: 0.8125, notes: [right("C5", 0.0625)] },
+    { at: 0.875, notes: [right("D5", 0.0625), left("G3", 0.125)] },
+    { at: 0.9375, notes: [right("B4", 0.0625)] },
+    {
+      at: 1,
+      notes: [right("C5", 0.125), left("E3", 0.125), left("C3", 0.125)],
+    },
+    { at: 1.25, notes: [right("A4", 0.25), right("C5", 0.25)] },
+  ];
+
+  it("opens a chord heard in part from its notes once the ranking sets that chord aside", () => {
+    const hypothesis = hypothesisAt(
+      snapshotsOf(toTonicWithoutFifth),
+      14,
+      "chord:14:C",
+    );
+    expect(hypothesis !== undefined && isLive(hypothesis)).toBe(true);
   });
 });

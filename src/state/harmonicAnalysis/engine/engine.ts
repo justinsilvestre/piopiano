@@ -501,35 +501,41 @@ export function revised(
       found.set(hypothesis.id, settled(heard, hypothesis, memory.reaches));
   for (const hypothesis of revisedBasses(heard, found))
     found.set(hypothesis.id, hypothesis);
-  const chords = openedChords(heard, found, before, isBassLikelyAt, keyHeard);
-  for (const judged of chords) {
-    found.set(judged.hypothesis.id, judged.hypothesis);
-    tolerate(judged.hypothesis.id, judged);
-  }
-  for (const hypothesis of absorbedChords(heard, found.ofKind("Chord")))
-    found.set(hypothesis.id, hypothesis);
-  const bounded = boundedRivals(
+  const { opened, heldBack } = openedChords(
     heard,
     found,
-    chords.map((each) => each.hypothesis),
+    before,
+    isBassLikelyAt,
+    keyHeard,
   );
-  add(bounded);
-  const followed = reconsideredByOpening(
-    found,
-    chords.map((each) => each.hypothesis),
-  ).filter((each) => !isSettled(each.id));
-  for (const hypothesis of followed) found.set(hypothesis.id, hypothesis);
-  add(
-    withPredecessors(
-      found,
-      chords.map((each) => each.hypothesis),
-    ),
-  );
+  const openChords = (judgements: readonly Judgement[]) => {
+    for (const judged of judgements) {
+      found.set(judged.hypothesis.id, judged.hypothesis);
+      tolerate(judged.hypothesis.id, judged);
+    }
+    for (const hypothesis of absorbedChords(heard, found.ofKind("Chord")))
+      found.set(hypothesis.id, hypothesis);
+    const hypotheses = judgements.map((each) => each.hypothesis);
+    add(boundedRivals(heard, found, hypotheses));
+    const followed = reconsideredByOpening(found, hypotheses).filter(
+      (each) => !isSettled(each.id),
+    );
+    for (const hypothesis of followed) found.set(hypothesis.id, hypothesis);
+    add(withPredecessors(found, hypotheses));
+    return followed;
+  };
+  const followed = [...openChords(opened)];
   rankChordsWithBass();
   const isKept = (id: string) => {
     const hypothesis = found.get(id);
     return hypothesis !== undefined && isLive(hypothesis);
   };
+  // A chord that only repeats part of another stands once the ranking keeps none of the chords it repeats; the ranking weighs it from the next event.
+  const released = heldBack
+    .filter(({ repeatedIds }) => !repeatedIds.some(isKept))
+    .map((each) => each.judged);
+  if (released.length > 0) followed.push(...openChords(released));
+  const chords = [...opened, ...released];
   const openedChordsKept = chords
     .map((each) => each.hypothesis)
     .filter((each) => isKept(each.id));
