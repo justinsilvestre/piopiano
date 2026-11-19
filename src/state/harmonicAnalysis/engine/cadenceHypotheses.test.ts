@@ -81,4 +81,16 @@ describe("cadences heard by the engine", () => {
       "Leading-tone imperfect authentic cadence in C major",
     );
   });
+
+  it("hears no cadence on a tonic heard without its root", () => {
+    const events = chords(
+      ["Bb2", "D4", "F4", "Bb4"],
+      ["Eb3", "G4", "C5"],
+      ["F3", "A4", "C5"],
+      ["D3", "F4", "D5"],
+    );
+    expect(labelsOf(events, "Cadence")).not.toContain(
+      "Evaded cadence in B♭ major",
+    );
+  });
 });

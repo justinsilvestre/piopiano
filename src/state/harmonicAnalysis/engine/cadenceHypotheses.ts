@@ -4,6 +4,8 @@
  * and a Phrygian one where iv⁶ comes before it in minor. Plagal and deceptive cadences open where I follows IV, and vi follows V, both in root position.
  * A progression is a cadence only as the goal of a longer passage, usually at least a few measures (Kostka, Payne & Almén, p. 147),
  * so none opens before the passage is as long as the shortest phrase the analysis assumes, or in a key first heard at its goal.
+ * Nor does one open on a goal chord heard without its root: such notes may be heard as the root-position triad they form instead
+ * (Kostka, Payne & Almén, p. 121), so they cannot by themselves bring a passage to rest on that chord.
  * Nor does one open on a six-four chord,
  * which does not stand in for a chord in root position or first inversion (p. 133): a cadential six-four belongs to the dominant it delays (p. 135).
  * Each is heard on the beat on which its goal chord arrives, and closes when the numerals it rests on no longer allow it.
@@ -39,6 +41,7 @@ import {
 } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
   type Heard,
+  noteOf,
   soundingAt,
   topAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
@@ -65,7 +68,10 @@ import {
   phrygianCadence,
   plagalCadence,
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
-import { familyOf } from "#state/harmonicAnalysis/patterns/chord.ts";
+import {
+  familyOf,
+  pitchClassesOf,
+} from "#state/harmonicAnalysis/patterns/chord.ts";
 import {
   type Key,
   keyId,
@@ -123,6 +129,7 @@ export function derivedCadences(
     )
       continue;
     if (!isLongEnoughForPhrase(heard, 0, goalChord.start)) continue;
+    if (!isRootHeard(heard, goalChord)) continue;
     // A cadence is the goal of a passage in its key, so the key is heard before the goal arrives.
     if ((hypotheses.get(goal.restsOn[1] ?? "")?.start ?? 0) >= goalChord.start)
       continue;
@@ -360,6 +367,12 @@ function restStartWithin(
       (before === undefined || lasted - note.onset >= note.onset - before.onset)
     );
   })?.eventIndex;
+}
+
+/** Whether the chord's root is among the notes it has been heard from. */
+function isRootHeard(heard: Heard, chord: ChordHypothesis): boolean {
+  const root = pitchClassesOf(chord.chord)[0];
+  return chord.memberIds.some((id) => noteOf(heard, id)?.pitchClass === root);
 }
 
 function cadenceOf(
