@@ -12,6 +12,8 @@ A user,
 
 - when they choose Harmonic analysis in the More menu of a piece's page,
   - [x] sees the analysis screen for that piece, at an address of its own that they can reload or share.
+- when they open an address that names a measure and beat,
+  - [x] sees the cursor on that note, with the score and its rows scrolled to show it.
 - when the analysis screen opens,
   - [x] sees the first measures as soon as they are worked out, while the rest of the piece is worked out in the background.
 - while the rest of the analysis is being worked out,
@@ -33,6 +35,7 @@ A user,
   - [x] sees the passage's notation on a single line, with the cursor on its first note.
   - [x] sees the music after the cursor dimmed, since it has not been heard yet.
   - [x] sees where the cursor is, as a measure and beat, with a plain description of what is heard there: which notes begin, and how each hand moves to them.
+  - [x] sees the number of each measure along the bottom of the score, where its first note is, in view however far down the rows they scroll.
   - [x] sees the list of what the note changed, and the closer look at one reading, beside the score and its rows.
 - when they choose Next or Previous, or press the right or left arrow key,
   - [x] moves the cursor one note forward or back.
@@ -49,8 +52,6 @@ A user,
   - [x] moves the cursor without a sound.
 - when the passage is wider than the screen,
   - [x] sees it scroll sideways to keep the cursor in view.
-- when they turn on Show the whole passage,
-  - [x] sees the score shrink until the whole passage fits across its box, with every row under it.
 
 ## Readings under the score
 
@@ -63,6 +64,9 @@ A user,
   - [x] sees only readings that the music up to the cursor suggests.
   - [x] sees Roman numerals only for the keys and chords of the way of hearing the passage that the screen follows.
   - [x] sees chords only over the bass of the way of hearing the passage that the screen follows.
+  - [x] sees each chord named by its chord symbol, such as Am, G7, or F7♭9 for a dominant seventh chord on F with a lowered ninth.
+  - [ ] sees a chord that sounds without one of its notes named with what it lacks, such as "C (no 3rd)" for C and G heard without E.
+  - [x] sees music where no chord is heard hatched on the chords row and marked "No chord" where there is room, so that it does not look like the chord before it going on.
   - [x] sees each note heard so far colored by its voice, the melody, an inner voice, or the bass, as the way of hearing the passage that the screen follows hears it.
   - [x] sees the bars of the voices row in the same colors, with the melody on top and the bass at the bottom, as on the score.
   - [x] sees one bar for the bass for as long as it stays on the same note, named after that note.
@@ -71,14 +75,48 @@ A user,
   - [x] sees each row keep its height as they move back and forth, growing only when a note needs more room than the notes they have already stopped on.
   - [x] sees a likelier reading in a fuller color.
   - [x] sees readings that compete for the same music stacked, with the likeliest on top.
+  - [x] sees a cadential six-four, or a dominant chord passing between two tonic chords, named with its key like the Roman numerals ("Am: Cad⁶₄") and stacked right under the Roman numeral of the chord it reads, above bars that group several chords, such as a progression.
+  - [x] sees a reading drawn beside the way of hearing the screen follows called "Nearly as likely" at most, never "Most likely".
+  - [x] sees the key preferred at the cursor above the keys behind it and named in heavier type, even when another key began earlier. A key that has ended is ranked where it was likeliest, and its likelihood word says the same.
+  - [x] sees each key named by how it relates to the home key as well, such as "G major, the dominant key" or "A minor, the relative minor" in a piece in C major, and a key with no such name by the Roman numeral of its tonic in the home key, such as "E♭ major (♭III)".
+  - [x] sees the home key itself named as such, as in "C major, the home key", and a key whose bar has no room for its relation named by its own name alone.
   - [x] sees a reading move up or down the stack as it becomes more or less likely than its neighbors.
   - [x] finds how likely each reading is said in words that compare it with the others: most likely, nearly as likely, less likely, or far less likely.
   - [x] sees a reading that has just been set aside, because others account for the music much better, struck through.
   - [x] sees a larger dot under a note heard so far that changed more in the way of hearing the passage that the screen follows, and a small dot under a note that changed nothing in it, once the cursor has stopped on that note.
 - when they move the cursor past the note where a reading was set aside,
   - [x] no longer sees that reading, unless the music brings it back.
+- when a key that was among the two likeliest earlier on has since been dropped from some of the music it was offered for,
+  - [x] sees a light trace of it on the key row, beneath the keys still held, over that music, named for the key as it was heard at first, such as "A minor at first".
+  - [x] finds why the key was offered, where it was dropped, and which key that music is heard in now, when they point at the trace or choose it, and, for a key offered only after that music, that it was offered looking back on it.
+- when two voices trade notes over a passage, as when the bass rises C–D–E while the melody falls E–D–C,
+  - [ ] sees a bar on the voices row over that passage, named "Voice exchange".
+  - [ ] sees, when they choose that bar, which two voices trade which notes, and the chord that the passage keeps sounding through the chords between.
+- when they choose a chord that sounds without one of its notes,
+  - [ ] sees, in the closer look, which note is missing, and, for a chord without its third, that the chord could be major or minor and that the key decides which it is heard as.
+- when they choose a key,
+  - [x] sees, in the closer look, how it relates to the home key, and whether it is closely related, its key signature differing from the home key's by at most one sharp or flat.
 - when the note under the cursor changed a reading,
   - [x] sees that reading's bar outlined, in a color that tells whether it is new, likelier, less likely, or heard differently.
+
+## Sections of the form
+
+The **Form** row, above the phrases, shows the larger sections a piece is built from and what part each plays in the whole: the two halves of a binary form, the return of the opening in a ternary or rounded binary form, the minuet and trio, the theme and each variation, the refrain and episodes of a rondo, and the exposition, development, and recapitulation of a sonata form, with the themes, transitions, closing sections, and coda within them. The analysis reads the form from the score's repeat signs and endings as well as from the music itself, so a section that the score repeats counts as repeated even though each measure is heard only once.
+
+A user,
+
+- when the cursor is on any note,
+  - [ ] sees a bar on the Form row for each section heard so far, named for its part in the form, such as "Exposition: second theme" or "Variation 3".
+  - [ ] sees the larger section above the sections within it, as the exposition above its first theme, transition, second theme, and closing section.
+  - [ ] sees a section named as soon as the music heard so far suggests it, and renamed where later music shows it differently, as when what sounded like a new theme turns out to be a transition.
+  - [ ] sees a section that brings back earlier music, such as a recapitulation or the return of a rondo's refrain, named for the music it brings back, such as "Refrain, second time".
+- when they choose a section,
+  - [ ] sees, in the closer look, where it begins and ends, the phrases and cadences it holds, and the key it is in, named by how it relates to the home key.
+  - [ ] sees what makes it that section, such as a second theme heard in the dominant key, each with the textbook and page behind it.
+  - [ ] sees the earlier section whose music it brings back, if any, and how its music differs from that section's, as when a recapitulation keeps the second theme in the home key.
+  - [ ] can move the cursor to the start of that section, or of the earlier section it brings back.
+- when the score repeats a section,
+  - [ ] sees the section marked as repeated on the Form row.
 
 ## What the music leads a listener to expect
 
@@ -111,7 +149,7 @@ A user,
 
 ## How far the music is from rest
 
-The **Tension** row, just under the score, shows how far each note heard so far lies from rest, as the way of hearing the passage that the screen follows hears it at the cursor. Each column adds up three things, after Lerdahl and Krumhansl: how far the key is from the home key, the key the passage began in; how far the chord is from the tonic chord of its key; and how the notes sit in the chord, where a note outside the chord, the chord's seventh, or a top note or bass on the chord's third or fifth rather than its root each add a little.
+The **Tension** row, just under the score, shows how far each note heard so far lies from rest, as the way of hearing the passage that the screen follows hears it at the cursor. Each column adds up three things, after Lerdahl and Krumhansl: how far the key is from the home key, the key the passage began in; how far the chord is from the tonic chord of its key; and how the notes sit in the chord, where a note outside the chord, the chord's seventh, or a top note or bass on the chord's third or fifth rather than its root each add a little. The columns in view share one scale, shrunk where needed to fit the tallest of them in the row, so that a passage in a distant key still shows which notes lie further from rest than others.
 
 A user,
 
