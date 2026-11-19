@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { derivedCadentialSixFours } from "#state/harmonicAnalysis/engine/cadentialSixFourHypotheses.ts";
 import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
+import {
+  type ChordHypothesis,
+  type Hypothesis,
+  isLive,
+} from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import type { TestEvent } from "#state/harmonicAnalysis/observations/passageForTest.ts";
 
 /** Chords written from the bass up, the bass in the left hand, each at its time in whole notes and lasting a quarter of a whole note. */
@@ -48,3 +54,60 @@ describe("cadential six-fours heard by the engine", () => {
     ).toBeCloseTo(2 / 3);
   });
 });
+
+describe("derivedCadentialSixFours", () => {
+  /**
+   * The live cadential six-fours found once ii⁶, I⁶₄ struck twice, and V⁷ in C major are heard with a second reading of the six-four,
+   * which ends at the given event, or is still sounding.
+   */
+  function withSecondReading(end: number | undefined) {
+    const snapshot = snapshotsOf(
+      chords([0.5, ii6], [1, sixFour], [1.25, sixFour], [1.5, V7]),
+    ).at(-1);
+    if (snapshot === undefined) throw new Error("No snapshot");
+    const hypotheses = new Map(snapshot.hypotheses);
+    const cadential = [...hypotheses.values()].find(isLiveCadential);
+    const numeral = hypotheses.get(cadential?.restsOn[0] ?? "");
+    if (numeral?.kind !== "Numeral") throw new Error("No six-four");
+    const chord = hypotheses.get(numeral.chordId) as ChordHypothesis;
+    const status = end === undefined ? "Open" : "Ended";
+    const other = { ...chord, id: `${chord.id}:other`, end, status } as const;
+    const otherNumeral = {
+      ...numeral,
+      id: `${numeral.id}:other`,
+      end,
+      status,
+      chordId: other.id,
+      restsOn: [other.id, ...numeral.restsOn.slice(1)],
+    } as const;
+    hypotheses.set(other.id, other);
+    hypotheses.set(otherNumeral.id, otherNumeral);
+    const changes = new Map([
+      [other.id, undefined],
+      [otherNumeral.id, undefined],
+    ]);
+    return derivedCadentialSixFours(snapshot.heard, hypotheses, changes).filter(
+      isLiveCadential,
+    );
+  }
+
+  it("finds one cadential six-four over two readings of the six-four", () => {
+    expect(withSecondReading(undefined)).toHaveLength(1);
+  });
+
+  it("confirms it by a resolution that begins where one reading ends", () => {
+    expect(withSecondReading(undefined)[0]?.fit).toBe(1);
+  });
+
+  it("stays confirmed when the other reading ends where nothing resolves it", () => {
+    expect(withSecondReading(2)[0]?.fit).toBe(1);
+  });
+});
+
+function isLiveCadential(each: Hypothesis): boolean {
+  return (
+    each.kind === "EmbellishingChord" &&
+    each.role === "Cadential" &&
+    isLive(each)
+  );
+}
