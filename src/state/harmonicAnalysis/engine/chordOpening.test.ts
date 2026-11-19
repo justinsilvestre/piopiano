@@ -371,6 +371,40 @@ describe("openedChords", () => {
       ).toBeDefined();
     });
   });
+
+  it("opens the tonic heard without its root where the dominant before resolves to it", () => {
+    /** I and V in B♭ major, then D and F over D3, which are I⁶ without its root or iii without its fifth. */
+    const afterDominant: readonly TestEvent[] = [
+      {
+        at: 0,
+        notes: [
+          { name: "Bb2", length: 0.25, hand: "LeftHand" },
+          { name: "D4", length: 0.25 },
+          { name: "F4", length: 0.25 },
+          { name: "Bb4", length: 0.25 },
+        ],
+      },
+      {
+        at: 0.25,
+        notes: [
+          { name: "F3", length: 0.25, hand: "LeftHand" },
+          { name: "A4", length: 0.25 },
+          { name: "C5", length: 0.25 },
+        ],
+      },
+      {
+        at: 0.5,
+        notes: [
+          { name: "D3", length: 0.5, hand: "LeftHand" },
+          { name: "F4", length: 0.25 },
+        ],
+      },
+      { at: 0.75, notes: [{ name: "D5", length: 0.125 }] },
+    ];
+    expect(
+      hypothesisAt(snapshotsOf(afterDominant), 3, "chord:2:B♭"),
+    ).toBeDefined();
+  });
 });
 
 describe("boundedRivals", () => {
