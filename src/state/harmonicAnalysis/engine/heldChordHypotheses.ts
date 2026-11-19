@@ -9,7 +9,7 @@
  * that follows it, the two having a dominant function (p. 135), and its sixth and fourth are accented embellishing tones above the bass of V
  * (Burstein & Straus, p. 146). A dominant over the tonic held as a pedal in the bass does not end the hold, since the pedal stands for the tonic
  * beneath the harmonies above it (Kostka, Payne & Almén, p. 210). A pedal point embellishes the tonic or the dominant chord heard where it begins and ends
- * (Burstein & Straus, p. 198), so a dominant in root position is held as well, over its root held in the bass beneath the chords above it, until it returns.
+ * (Burstein & Straus, p. 286), so a dominant in root position is held as well, over its root held in the bass beneath the chords above it, until it returns.
  * Only the longest such spans are kept, since a harmony held within another's span is part of the same passage.
  * A held chord stays off the paths the chords are ranked on, so the chords on the surface stay preferred.
  * It is as likely as what it rests on: the chords it spans from and to, and the numeral that hears the first as the tonic or the dominant.
@@ -176,7 +176,7 @@ function beatEndOf(heard: Heard, eventIndex: number): number {
  * Finds the numerals that hear a chord on the path as a harmony that may be held, in the key heard where the chord begins.
  * The sources' held harmonies are tonics prolonged up to the dominant or to their own return (Kostka, Payne & Almén, pp. 99, 117, 230),
  * so a tonic is held, in root position or first inversion. A tonic six-four is left out: over the dominant in the bass it embellishes V (Burstein & Straus, p. 146).
- * A pedal point embellishes the tonic or the dominant chord heard where it begins and ends (Burstein & Straus, p. 198), and a tonic over its pedal is
+ * A pedal point embellishes the tonic or the dominant chord heard where it begins and ends (Burstein & Straus, p. 286), and a tonic over its pedal is
  * held as any tonic is, so a dominant in root position is held too, over its own pedal.
  */
 function numeralsFinder(
