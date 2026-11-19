@@ -29,7 +29,8 @@ export function groundGroupsAt(
   );
 }
 
-function engineHypothesisAt(
+/** The hypothesis as the engine held it after the event, where the engine worked out the analysis. */
+export function engineHypothesisAt(
   analysis: Analysis,
   event: number,
   id: string,

@@ -8,20 +8,17 @@
  */
 import {
   type Analysis,
-  hypothesisOf,
   type Ranking,
   rankingsAt,
-  rivalIdsBy,
   type Segment,
-  type Span,
 } from "#state/harmonicAnalysis/analysis.ts";
-import { type Belief, liveBeliefsAt } from "#state/harmonicAnalysis/belief.ts";
+import { liveBeliefsAt } from "#state/harmonicAnalysis/belief.ts";
 import { pathWithDetour } from "#state/harmonicAnalysis/detour.ts";
-import { groundGroupsAt } from "#state/harmonicAnalysis/groundGroups.ts";
 import type { Interpretation } from "#state/harmonicAnalysis/interpretation.ts";
-
-/** The members of an interpretation being built, each with the stretch of the passage it holds for. */
-type Members = Map<string, Span>;
+import {
+  interpretationClosure,
+  type Members,
+} from "#state/harmonicAnalysis/interpretationClosure.ts";
 
 /** The interpretations after the event, the best first and then each alternative, least far behind first; undefined without rankings. */
 export function rankedInterpretationsAt(
@@ -95,15 +92,15 @@ function growerAt(analysis: Analysis, eventIndex: number) {
   );
   const grown = (segments: readonly Segment[]) =>
     new Set(
-      closure(
+      interpretationClosure(
         analysis,
+        eventIndex,
         candidates,
         membersOf(
           analysis,
           eventIndex,
           segments.filter((each) => byId.has(each.id)),
         ),
-        eventIndex,
       ).keys(),
     );
   return { ranked, byId, grown };
@@ -130,84 +127,4 @@ function membersOf(
       { start: onsetOf(each.from) ?? 0, end: onsetOf(each.to) },
     ]),
   );
-}
-
-/**
- * The given members, with every candidate whose dependence they meet, the likeliest first, and none that competes with a member over the same music.
- * The candidates are the live hypotheses that are not themselves ranked, each resting on what it rests on after the event, with the rivals found by then.
- * Adding one can meet another's dependence, so the search repeats.
- */
-function closure(
-  analysis: Analysis,
-  candidates: readonly Belief[],
-  members: Members,
-  eventIndex: number,
-): Members {
-  const found = new Map(members);
-  let isGrowing = true;
-  while (isGrowing) {
-    isGrowing = false;
-    for (const belief of candidates) {
-      const { id } = belief.hypothesis;
-      if (found.has(id)) continue;
-      if (isRuledOut(analysis, eventIndex, found, belief)) continue;
-      if (!fits(analysis, eventIndex, found, belief)) continue;
-      found.set(id, belief.span);
-      isGrowing = true;
-    }
-  }
-  return found;
-}
-
-/**
- * Whether a member is a rival of the hypothesis where the two hold together.
- * Two hypotheses found competing once stay rivals, though their spans may since have come apart, as when a chord is heard to end sooner.
- * Such a member leaves the hypothesis out only where it still holds over some of the same music.
- */
-function isRuledOut(
-  analysis: Analysis,
-  eventIndex: number,
-  members: Members,
-  belief: Belief,
-): boolean {
-  return rivalIdsBy(analysis, belief.hypothesis.id, eventIndex).some(
-    (rival) => {
-      const span = members.get(rival);
-      return span !== undefined && overlaps(span, belief.span);
-    },
-  );
-}
-
-/** Whether the members hold at least one ground of each group the hypothesis needs, where the hypothesis holds. */
-function fits(
-  analysis: Analysis,
-  eventIndex: number,
-  members: Members,
-  belief: Belief,
-): boolean {
-  const { id } = belief.hypothesis;
-  if (hypothesisOf(analysis, id) === undefined) return false;
-  const groups = groundGroupsAt(analysis, eventIndex, id);
-  const grounds = groups.flat();
-  const layerOf = (ground: string) => hypothesisOf(analysis, ground)?.layer;
-  const holds = (ground: string): boolean => {
-    const span = members.get(ground);
-    if (span === undefined) return false;
-    if (overlaps(span, belief.span)) return true;
-    return grounds.some(
-      (next) =>
-        next !== ground &&
-        span.end !== undefined &&
-        members.get(next)?.start === span.end &&
-        layerOf(next) === layerOf(ground) &&
-        holds(next),
-    );
-  };
-  return groups.every((group) => group.some(holds));
-}
-
-function overlaps(first: Span, second: Span): boolean {
-  const endsAfter = (span: Span, time: number) =>
-    span.end === undefined || span.end > time;
-  return endsAfter(first, second.start) && endsAfter(second, first.start);
 }
