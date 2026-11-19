@@ -11,6 +11,7 @@ const tonic = ["C3", "E4", "G4", "C5"];
 const dominantOfDominant = ["D3", "F#4", "A4", "D5"];
 const tonicSixFour = ["G2", "C4", "E4", "G4"];
 const dominant = ["G2", "B3", "D4", "G4"];
+const dominantSeventh = ["G2", "B3", "D4", "F4"];
 
 /** How the tonicization of V in C major stands on the condition that the triad it leads to follows, once the passage is heard. */
 function goalConditionAfter(events: readonly TestEvent[]) {
@@ -84,6 +85,24 @@ describe("tonicizations heard by the engine", () => {
         "A4",
       ]);
       expect(labelsOf(events, "Tonicization")).not.toContain("V tonicized");
+    });
+  });
+
+  describe("when V/V leads to V with its seventh", () => {
+    it("no longer waits once V⁷ follows", () => {
+      expect(
+        goalConditionAfter(chords(tonic, dominantOfDominant, dominantSeventh)),
+      ).toEqual({ isMet: true, isPending: false });
+    });
+
+    it("still hears V tonicized once V's seventh is added", () => {
+      const events = chords(
+        tonic,
+        dominantOfDominant,
+        dominant,
+        dominantSeventh,
+      );
+      expect(labelsOf(events, "Tonicization")).toContain("V tonicized");
     });
   });
 });

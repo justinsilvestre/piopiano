@@ -1,5 +1,6 @@
 /**
- * Tonicizations. One opens on an applied dominant or leading-tone chord, and is confirmed once the triad it leads to follows in the same key.
+ * Tonicizations. One opens on an applied dominant or leading-tone chord, and is confirmed once the triad it leads to follows in the same key,
+ * with or without a seventh.
  * It closes if a chord other than that triad follows.
  * An applied chord of V may reach V through a cadential six-four, since the six-four and the V after it together stand for V
  * (Kostka, Payne & Almén, pp. 261, 276 and 286; Burstein & Straus, p. 351). Until V arrives, such a tonicization waits on the six-four.
@@ -28,11 +29,24 @@ import {
   near,
   ofKinds,
 } from "#state/harmonicAnalysis/engine/revision.ts";
+import type { Quality } from "#state/harmonicAnalysis/patterns/chord.ts";
 import { keyId, keyName } from "#state/harmonicAnalysis/patterns/key.ts";
 import {
   numeralConditions,
   tonicization,
 } from "#state/harmonicAnalysis/patterns/numeral.ts";
+
+/**
+ * The chords a tonicization may reach: a major or minor triad, or that triad with a seventh added,
+ * as an applied dominant may lead to V⁷ instead of V (Burstein & Straus, p. 351).
+ */
+const GOAL_QUALITIES: readonly Quality[] = [
+  "Major",
+  "Minor",
+  "MajorSeventh",
+  "DominantSeventh",
+  "MinorSeventh",
+];
 
 export function derivedTonicizations(
   hypotheses: ReadonlyMap<string, Hypothesis>,
@@ -68,7 +82,7 @@ export function derivedTonicizations(
               each.numeral.kind === "Diatonic" &&
               each.numeral.degree === applied.numeral.degree &&
               chordOf(each).start === end &&
-              ["Major", "Minor"].includes(chordOf(each).chord.quality),
+              GOAL_QUALITIES.includes(chordOf(each).chord.quality),
           );
     const sixFour =
       end === undefined ? undefined : delayingSixFour(hypotheses, applied, end);
