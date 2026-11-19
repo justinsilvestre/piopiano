@@ -3240,3 +3240,70 @@ div.menu-row:hover {
     padding: 16px;
   }
 }
+
+/* Note colors in settings */
+
+.palette-choice {
+  display: grid;
+  gap: 6px;
+}
+
+.palette-option {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.palette-name {
+  flex: 1;
+  text-align: left;
+}
+
+.palette-swatches {
+  display: flex;
+  gap: 2px;
+}
+
+.palette-swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+}
+
+.palette-pickers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.palette-pickers label {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+
+.palette-basis {
+  color: var(--color-muted);
+  font-size: 0.85em;
+}
+
+.palette-details {
+  display: grid;
+  gap: 12px;
+}
+
+/* The preview's passage and zoom are fixed, so its height leaves out the margin OSMD draws below the music. */
+.palette-preview {
+  display: block;
+  position: relative;
+  height: 140px;
+  overflow: hidden;
+  background: #ffffff;
+  border-radius: 8px;
+}
+
+.palette-swatch-small {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}

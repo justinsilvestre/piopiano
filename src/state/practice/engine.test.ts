@@ -1,4 +1,12 @@
-import { chord, lasting, note, rest, step, tied } from "#state/fixtures.ts";
+import {
+  chord,
+  lasting,
+  note,
+  ornamented,
+  rest,
+  step,
+  tied,
+} from "#state/fixtures.ts";
 import * as Engine from "#state/practice/engine.ts";
 import type { Step } from "#state/score/step.ts";
 
@@ -414,7 +422,7 @@ describe("Practice.Engine", () => {
   });
 
   describe("when a note from an earlier step is still sounding", () => {
-    it("does not count a note from later in the score, reached again after a repeat", () => {
+    it("does not count a note that ended before a repeat sign sent the music back", () => {
       const engine = Engine.noteOn(
         untimed,
         64,
@@ -422,8 +430,8 @@ describe("Practice.Engine", () => {
           2,
           Engine.start("Both", [
             step(0, 0, [note("RightHand", 60)]),
-            step(1, 0.25, [lasting(1, "RightHand", 64)]),
-            step(2, 0, [note("LeftHand", 48)]),
+            step(1, 0.25, [lasting(0.75, "RightHand", 64)]),
+            { ...step(2, 0, [note("LeftHand", 48)]), performedAt: 1 },
           ]),
         ),
       );
@@ -469,6 +477,121 @@ describe("Practice.Engine", () => {
         stepsCompleted: 2,
         hands: "Both",
       });
+    });
+  });
+
+  describe("when a note is marked with an ornament", () => {
+    const trilled: readonly Step[] = [
+      step(0, 0, [ornamented("Trill", note("RightHand", 60))]),
+      step(1, 0.25, [note("RightHand", 64)]),
+    ];
+    const plain: readonly Step[] = [
+      step(0, 0, [note("RightHand", 60)]),
+      step(1, 0.25, [note("RightHand", 64)]),
+    ];
+
+    it("ignores its upper neighbor struck before the main note", () => {
+      expect(eventOf(untimed, 61, Engine.start("Both", trilled))).toEqual({
+        kind: "Ignored",
+      });
+    });
+
+    it("still completes the step with the main note after the upper neighbor", () => {
+      const engine = pressed(untimed, 61, Engine.start("Both", trilled));
+      expect(eventOf(untimed, 60, engine).kind).toEqual("Advanced");
+    });
+
+    it("ignores its ornament keys struck at the next step", () => {
+      const engine = pressed(untimed, 60, Engine.start("Both", trilled));
+      expect(eventOf(untimed, 62, engine)).toEqual({ kind: "Ignored" });
+    });
+
+    it("counts a key on the other side of the main note as wrong", () => {
+      expect(eventOf(untimed, 59, Engine.start("Both", trilled))).toEqual({
+        kind: "WrongNote",
+        value: 59,
+      });
+    });
+
+    it("counts a neighbor of a plain note at the next step as wrong", () => {
+      const engine = pressed(untimed, 60, Engine.start("Both", plain));
+      expect(eventOf(untimed, 61, engine)).toEqual({
+        kind: "WrongNote",
+        value: 61,
+      });
+    });
+  });
+
+  describe("when an ornament shares keys with the notes next to it", () => {
+    /** A D, a trilled C, the given note, an F, and a G, all quarter notes in the right hand. */
+    function trillBetween(next: number): readonly Step[] {
+      return [
+        step(0, 0, [note("RightHand", 62)]),
+        step(1, 0.25, [ornamented("Trill", note("RightHand", 60))]),
+        step(2, 0.5, [note("RightHand", next)]),
+        step(3, 0.75, [note("RightHand", 65)]),
+        step(4, 1, [note("RightHand", 67)]),
+      ];
+    }
+
+    function afterPresses(midis: readonly number[], steps: readonly Step[]) {
+      let engine = Engine.start("Both", steps);
+      for (const midi of midis) engine = pressed(untimed, midi, engine);
+      return engine;
+    }
+
+    it("ignores a trill begun on the note before's key", () => {
+      expect(
+        eventOf(untimed, 62, afterPresses([62], trillBetween(64))),
+      ).toEqual({ kind: "Ignored" });
+    });
+
+    it("takes the next note's key as that note even while the trill goes on", () => {
+      expect(
+        eventOf(untimed, 62, afterPresses([62, 60], trillBetween(62))).kind,
+      ).toEqual("Advanced");
+    });
+
+    it("ignores the rest of the trill once its key has completed the next note", () => {
+      expect(
+        eventOf(untimed, 60, afterPresses([62, 60, 62], trillBetween(62))),
+      ).toEqual({ kind: "Ignored" });
+    });
+
+    it("ignores the next note struck again after the trill", () => {
+      expect(
+        eventOf(untimed, 62, afterPresses([62, 60, 62, 60], trillBetween(62))),
+      ).toEqual({ kind: "Ignored" });
+    });
+
+    it("ignores the rest of the trill when the next note repeats the trilled note", () => {
+      expect(
+        eventOf(untimed, 62, afterPresses([62, 60, 62, 60], trillBetween(60))),
+      ).toEqual({ kind: "Ignored" });
+    });
+
+    it("still takes the note after the trill when the trill keys go on", () => {
+      expect(
+        eventOf(untimed, 65, afterPresses([62, 60, 62, 60], trillBetween(62)))
+          .kind,
+      ).toEqual("Advanced");
+    });
+
+    it("ignores the rest of a turn once its lower key has completed the next note", () => {
+      const steps = [
+        step(0, 0, [ornamented("Turn", note("RightHand", 60))]),
+        step(1, 0.25, [note("RightHand", 59)]),
+        step(2, 0.5, [note("RightHand", 64)]),
+      ];
+      expect(eventOf(untimed, 62, afterPresses([62, 60, 59], steps))).toEqual({
+        kind: "Ignored",
+      });
+    });
+
+    it("counts the trill's keys as wrong again once another key is struck", () => {
+      expect(
+        eventOf(untimed, 60, afterPresses([62, 60, 62, 65], trillBetween(62))),
+      ).toEqual({ kind: "WrongNote", value: 60 });
     });
   });
 

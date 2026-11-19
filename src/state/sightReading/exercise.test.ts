@@ -10,7 +10,7 @@ const exercise = {
   firstMeasure: 2,
   lastMeasure: 5,
   adaptations: [
-    { kind: "Transposed", semitones: -2, targetFifths: -1 },
+    { kind: "Transposed", semitones: -2, targetFifths: -1, mode: "Major" },
     { kind: "OneHand", value: "RightHand" },
     { kind: "OctaveShift", hand: "LeftHand", octaves: 1 },
     { kind: "ThinnedChords" },

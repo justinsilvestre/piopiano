@@ -20,6 +20,7 @@ export function stepsOf(events: readonly TestEvent[]): readonly Step[] {
     measureNumber: Math.floor(at) + 1,
     timestamp: at,
     measureStart: Math.floor(at),
+    performedAt: at,
     beatLength: 0.25,
     bpm: 100,
     keySignature: { fifths: 0, mode: undefined },

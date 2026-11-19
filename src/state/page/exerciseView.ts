@@ -97,6 +97,16 @@ export function isCheckingKeyboard(
   );
 }
 
+/** Whether the excerpt's notation is kept out of sight: before the keyboard is heard, and while a new pattern's card is shown, so that no time for looking the music over passes before the countdown. */
+export function isNotationHidden(
+  isKeyboardHeard: boolean,
+  phase: ExerciseRun.Phase,
+): boolean {
+  return (
+    phase.kind === "Introducing" || isCheckingKeyboard(isKeyboardHeard, phase)
+  );
+}
+
 export function keyboardCheckText(midi: Midi.State): string {
   return Midi.activeInput(midi) === undefined
     ? "No keyboard is connected yet. Plug yours in, then play any key to begin."
@@ -176,11 +186,9 @@ export function sourceLine(
   run: ExerciseRun.Run,
 ): string {
   const source = Summary.sourceText(Session.pieces(session), run.exercise);
-  const { adaptations, patternIds } = run.exercise;
+  const { adaptations } = run.exercise;
   if (adaptations.length === 0) return source;
-  const texts = adaptations.map((each) =>
-    Summary.adaptationText(patternIds, each),
-  );
+  const texts = adaptations.map(Summary.adaptationText);
   return `${source} (${texts.join(", ")})`;
 }
 

@@ -9,6 +9,7 @@ import * as Dict from "#core/dict.ts";
 import * as SetOps from "#core/set.ts";
 import type { Posix } from "#core/time.ts";
 import type { Hand, Hands } from "#state/score/hand.ts";
+import { isKeySoundingAt, ornamentKeysOf } from "#state/score/ornamentKeys.ts";
 import * as Step from "#state/score/step.ts";
 
 /**
@@ -22,12 +23,17 @@ const wrongNotesBeforeHint = 2;
 
 export type Engine = State;
 
+/**
+ * `ornamentKeys` holds the keys of ornamented notes the cursor has moved past while their ornament may still be going on.
+ * They stay neither wrong nor expected until a key outside them is struck.
+ */
 type State = Readonly<{
   steps: readonly Step.Step[];
   hands: Hands;
   position: number;
   required: ReadonlySet<number>;
   played: ReadonlyMap<number, Press>;
+  ornamentKeys: ReadonlySet<number>;
   wrongNear: Readonly<{ right: number; left: number }>;
   correctCount: number;
   wrongCount: number;
@@ -84,6 +90,7 @@ export function start(hands: Hands, steps: readonly Step.Step[]): Engine {
     position: 0,
     required: new Set(),
     played: new Map(),
+    ornamentKeys: new Set(),
     wrongNear: noWrongNotes,
     correctCount: 0,
     wrongCount: 0,
@@ -96,7 +103,10 @@ export function start(hands: Hands, steps: readonly Step.Step[]): Engine {
  * Progress so far is kept.
  */
 export function jumpTo(position: number, engine: Engine): Engine {
-  return at(firstRequiringFrom(engine.hands, position, engine.steps), engine);
+  return at(firstRequiringFrom(engine.hands, position, engine.steps), {
+    ...engine,
+    ornamentKeys: new Set(),
+  });
 }
 
 export function noteOn(
@@ -104,12 +114,13 @@ export function noteOn(
   midi: number,
   engine: Engine,
 ): readonly [Engine, Event] {
-  const state = engine;
-  if (isFinished(state)) return [state, { kind: "Ignored" }];
+  if (isFinished(engine)) return [engine, { kind: "Ignored" }];
+  const state = engine.ornamentKeys.has(midi)
+    ? engine
+    : { ...engine, ornamentKeys: new Set<number>() };
   if (state.required.has(midi))
     return acceptNote(timing, midi, expireBefore(timing, state));
-  if (isSoundingFromEarlierStep(midi, state))
-    return [state, { kind: "Ignored" }];
+  if (isKeyOfSoundingNote(midi, state)) return [state, { kind: "Ignored" }];
   return [countWrongNote(midi, state), { kind: "WrongNote", value: midi }];
 }
 
@@ -199,7 +210,7 @@ function countWrongNote(midi: number, state: State): State {
  * in pitch. Wrong notes are counted and held keys are shown by this one rule, so the two never disagree.
  */
 function handOf(midi: number, state: State): Hand | undefined {
-  if (!state.required.has(midi) && isSoundingFromEarlierStep(midi, state))
+  if (!state.required.has(midi) && isKeyOfSoundingNote(midi, state))
     return undefined;
   return sortBy(
     (note) => Math.abs(note.midi - midi),
@@ -208,32 +219,38 @@ function handOf(midi: number, state: State): Hand | undefined {
 }
 
 /**
- * Whether a key belongs to a note of the chosen hands that began at an earlier step and lasts
- * into the current one, such as a half note held while the other hand goes on.
+ * Whether a key belongs to a note that is sounding, and so is neither expected nor wrong.
+ * That is a note of the chosen hands that began at an earlier step and lasts into the current one,
+ * such as a half note held while the other hand goes on.
+ * A note marked with an ornament also owns the keys its ornament adds, until it ends, which may be
+ * exactly where the current step begins. The keys the ornament adds to a note the current step
+ * requires are likewise not wrong.
  */
-function isSoundingFromEarlierStep(midi: number, state: State): boolean {
+function isKeyOfSoundingNote(midi: number, state: State): boolean {
   const current = state.steps[state.position];
   if (current === undefined) return false;
-
-  // An earlier step in performance order can lie later in the score after a repeat,
-  // so the note must also begin before the current step in score time.
-  const lastsIntoCurrent = (step: Step.Step, note: Step.Note) =>
-    note.midi === midi &&
-    step.timestamp < current.timestamp &&
-    step.timestamp + note.durationWholeNotes > current.timestamp + 1.0e-6;
-
-  return state.steps
-    .slice(0, state.position)
-    .some((step) =>
-      Step.notesFor(state.hands, step).some((note) =>
-        lastsIntoCurrent(step, note),
-      ),
-    );
+  return (
+    state.ornamentKeys.has(midi) ||
+    currentRequiredNotes(state).some((note) =>
+      ornamentKeysOf(note).includes(midi),
+    ) ||
+    state.steps
+      .slice(0, state.position)
+      .some((step) =>
+        Step.notesFor(state.hands, step).some((note) =>
+          isKeySoundingAt(current, midi, [step, note]),
+        ),
+      )
+  );
 }
 
 function advance(state: State): readonly [Engine, Event] {
   const next = firstRequiringFrom(state.hands, state.position + 1, state.steps);
-  const advanced = at(next, { ...state, completed: state.completed + 1 });
+  const advanced = at(next, {
+    ...state,
+    completed: state.completed + 1,
+    ornamentKeys: SetOps.union(state.ornamentKeys, ornamentKeysSounding(state)),
+  });
   if (next >= state.steps.length)
     return [advanced, { kind: "Finished", ...summary(advanced) }];
   return [
@@ -245,6 +262,19 @@ function advance(state: State): readonly [Engine, Event] {
       passed: state.steps.slice(state.position, next),
     },
   ];
+}
+
+/** The keys, main and added, of the ornamented notes still sounding at the current step. */
+function ornamentKeysSounding(state: State): ReadonlySet<number> {
+  const current = state.steps[state.position];
+  if (current === undefined) return new Set();
+  const keys = state.steps.slice(0, state.position + 1).flatMap((step) =>
+    Step.notesFor(state.hands, step)
+      .filter((note) => ornamentKeysOf(note).length > 0)
+      .filter((note) => isKeySoundingAt(current, note.midi, [step, note]))
+      .flatMap((note) => [note.midi, ...ornamentKeysOf(note)]),
+  );
+  return new Set(keys);
 }
 
 function at(position: number, state: State): State {

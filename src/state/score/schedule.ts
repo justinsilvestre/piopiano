@@ -103,7 +103,7 @@ function startTimes(
 }
 
 /**
- * The length of each step in whole notes: the distance to the next step, or for the last
+ * The length of each step in whole notes: the distance to the next step in the performance, or for the last
  * step the length of its longest note.
  */
 function gapsBetween(steps: readonly StepType[]): readonly number[] {
@@ -112,7 +112,7 @@ function gapsBetween(steps: readonly StepType[]): readonly number[] {
     const next = steps[position + 1];
     gaps.push(
       next !== undefined
-        ? Math.max(0, next.timestamp - step.timestamp)
+        ? Math.max(0, next.performedAt - step.performedAt)
         : longestNote(step),
     );
   }

@@ -22,6 +22,9 @@ A user,
   - [x] sees no score for it yet, and the hand's best score on its own line.
 - when they have run the whole piece,
   - [x] sees the piece's own Learn and Perform scores, taken from runs over the whole piece only.
+- when they finish a run over a section that contains other saved sections,
+  - [ ] finds each contained section scored as if they had run it on its own, from the notes of that section within the run, at the run's mode, hands, and tempo.
+  - [ ] sees those scores count towards each contained section's best scores and medals.
 - when its Perform score is as high as its Learn score,
   - [x] sees the Perform score alone wherever scores are listed.
 - when they have not run a section at all,
@@ -41,6 +44,7 @@ A user,
   - [x] sees its scores with each hand and both hands, and when each was last practiced.
   - [x] sees the score needed for the next medal in each mode, put as a target, such as "Score 95% for Gold".
   - [x] sees each attempt with date, mode, hands, tempo, accuracy, and duration, most recent first.
+  - [ ] sees an attempt taken from a run over a larger section marked with that section's name, as in "Within Part A".
 - when they view a section they have not practiced,
   - [x] sees it marked as not yet practiced.
 
@@ -51,6 +55,14 @@ A user,
 - when a Learn or Perform run over a saved section ends,
   - [x] sees a summary leading with the run's score and medal, whether it is a new best or a new medal, and the score needed for the next medal.
   - [x] can go again at once with the same mode and hands, or return to the score.
+- when the run beats the section's best score in its mode and hands,
+  - [ ] sees a short celebration around the score, with "New best" and how far it rose, as in "New best: 88%, up from 81%".
+- when the run earns a medal the section did not have in that mode,
+  - [ ] sees the celebration name the medal, as in "Silver for the first time".
+- when the run beats no best score but does better than every earlier run in one measure,
+  - [ ] sees that measure named, as in "Your best timing here yet: 94% of notes in time", choosing the first that applies among notes played correctly, notes in time, and tempo.
+- when the run also set a new best on sections it contains,
+  - [ ] sees those sections listed under the summary with their new scores.
 - when the run scored Gold or better and another section follows,
   - [x] is offered the next section as the main action, beside "Go again": the next section at the same level of the section outline, or, after the last one at its level, the next section one level up.
 - when they choose the next section,

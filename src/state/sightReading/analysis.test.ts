@@ -41,18 +41,21 @@ function analyseTests() {
 
     it("finds the patterns of each hand's part alone for a short candidate both hands play", () => {
       expect(
-        analysed(fourMeasures).candidates.map((each) => each.handPatternIds),
+        analysed(fourMeasures).candidates.map((each) => [
+          each.handParts?.right.patternIds,
+          each.handParts?.left.patternIds,
+        ]),
       ).toEqual([
-        {
-          right: Pattern.presentWithin(
+        [
+          Pattern.presentWithin(
             KeyFinding.ofSteps(stepsOf(fourMeasures)),
             inHand("RightHand", stepsOf(fourMeasures)),
           ),
-          left: Pattern.presentWithin(
+          Pattern.presentWithin(
             KeyFinding.ofSteps(stepsOf(fourMeasures)),
             inHand("LeftHand", stepsOf(fourMeasures)),
           ),
-        },
+        ],
       ]);
     });
 

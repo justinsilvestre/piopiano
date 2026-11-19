@@ -2,6 +2,7 @@ import { step, valued } from "#state/fixtures.ts";
 import * as Midi from "#state/midi.ts";
 import {
   isCheckingKeyboard,
+  isNotationHidden,
   keyboardCheckText,
   keyText,
 } from "#state/page/exerciseView.ts";
@@ -60,6 +61,28 @@ describe("ExerciseView", () => {
 
     it("is false once a key has been heard", () => {
       expect(isCheckingKeyboard(true, { kind: "Building" })).toEqual(false);
+    });
+  });
+
+  describe("isNotationHidden", () => {
+    it("is true while a new pattern's card is shown", () => {
+      expect(
+        isNotationHidden(true, { kind: "Introducing", value: "half-notes" }),
+      ).toEqual(true);
+    });
+
+    it("is true while waiting for a first key", () => {
+      expect(isNotationHidden(false, { kind: "Checking" })).toEqual(true);
+    });
+
+    it("is false while the music is looked over", () => {
+      expect(
+        isNotationHidden(true, {
+          kind: "Looking",
+          startedAt: 0,
+          heard: undefined,
+        }),
+      ).toEqual(false);
     });
   });
 

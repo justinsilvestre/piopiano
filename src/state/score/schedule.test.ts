@@ -67,6 +67,25 @@ describe("Score.Schedule", () => {
       ).toEqual([0, 1, 2]);
     });
 
+    it("times a step after a repeat sign by its place in the performance", () => {
+      expect(
+        Schedule.build({ hands: "Both", tempoPercent: 100 }, [
+          step(0, 0, [note("RightHand", 60)]),
+          step(1, 0.5, [note("RightHand", 62)]),
+          { ...step(2, 0, [note("RightHand", 60)]), performedAt: 1 },
+        ]).map((scheduled) => scheduled.atSeconds),
+      ).toEqual([0, 1, 2]);
+    });
+
+    it("times a step past a skipped first ending by its place in the performance", () => {
+      expect(
+        Schedule.build({ hands: "Both", tempoPercent: 100 }, [
+          step(0, 0, [note("RightHand", 60)]),
+          { ...step(1, 2, [note("RightHand", 62)]), performedAt: 1 },
+        ]).map((scheduled) => scheduled.atSeconds),
+      ).toEqual([0, 2]);
+    });
+
     it("falls back to a default tempo when the score has none", () => {
       expect(
         Schedule.build({ hands: "Both", tempoPercent: 100 }, [

@@ -1,4 +1,12 @@
-import { chord, lasting, note, rest, step, tied } from "#state/fixtures.ts";
+import {
+  chord,
+  lasting,
+  note,
+  ornamented,
+  rest,
+  step,
+  tied,
+} from "#state/fixtures.ts";
 import * as Engine from "#state/play/engine.ts";
 import type { Hands } from "#state/score/hand.ts";
 import type { Step } from "#state/score/step.ts";
@@ -15,6 +23,22 @@ function config(hands: Hands) {
 const twoSteps = [
   [step(0, 0, [note("RightHand", 60)]), 1.0],
   [step(1, 0.25, [note("RightHand", 62)]), 1.5],
+] as const satisfies readonly (readonly [Step, number])[];
+
+/**
+ * A right-hand C trilled for a half note over two left-hand quarter notes, due at 1 and 1.5 seconds,
+ * and then a step in both hands due at 2 seconds, where the trilled note ends.
+ */
+const trilledHalfNote = [
+  [
+    step(0, 0, [
+      ornamented("Trill", lasting(0.5, "RightHand", 60)),
+      note("LeftHand", 48),
+    ]),
+    1.0,
+  ],
+  [step(1, 0.25, [note("LeftHand", 50)]), 1.5],
+  [step(2, 0.5, [note("RightHand", 64), note("LeftHand", 52)]), 2.0],
 ] as const satisfies readonly (readonly [Step, number])[];
 
 function startBoth(timedSteps: readonly (readonly [Step, number])[]) {
@@ -183,6 +207,196 @@ describe("Play.Engine", () => {
           ],
         ).notes,
       ).toEqual(1);
+    });
+  });
+
+  describe("when a note is marked with an ornament", () => {
+    it("counts its main note as correct", () => {
+      expect(eventOf(1.0, 60, startBoth(trilledHalfNote))).toEqual({
+        kind: "Correct",
+        step: 0,
+        midi: 60,
+        inTime: true,
+      });
+    });
+
+    it("counts the ornament's first key, struck in time, as the main note in time", () => {
+      expect(eventOf(1.0, 62, startBoth(trilledHalfNote))).toEqual({
+        kind: "Correct",
+        step: 0,
+        midi: 60,
+        inTime: true,
+      });
+    });
+
+    it("ignores the ornament's keys once the main note is struck", () => {
+      const engine = strike([[1.0, 60]], startBoth(trilledHalfNote));
+      expect(eventOf(1.05, 61, engine)).toEqual({ kind: "Ignored" });
+    });
+
+    it("ignores the ornament's keys while the other hand moves on", () => {
+      const engine = strike(
+        [
+          [1.0, 60],
+          [1.5, 50],
+        ],
+        startBoth(trilledHalfNote),
+      );
+      expect(eventOf(1.55, 62, engine)).toEqual({ kind: "Ignored" });
+    });
+
+    it("ignores the ornament's keys at the step where the note ends", () => {
+      const engine = strike(
+        [
+          [1.0, 60],
+          [1.5, 50],
+        ],
+        startBoth(trilledHalfNote),
+      );
+      expect(eventOf(1.9, 60, engine)).toEqual({ kind: "Ignored" });
+    });
+
+    it("counts a key on the other side of the ornament as wrong", () => {
+      const engine = strike([[1.0, 60]], startBoth(trilledHalfNote));
+      expect(stepOf(eventOf(1.05, 59, engine))).toEqual(0);
+    });
+
+    it("scores a whole trill begun on the note above as played without a wrong note", () => {
+      const summary = summaryAfter(
+        [
+          [1.0, 48],
+          [1.0, 62],
+          [1.06, 60],
+          [1.12, 62],
+          [1.5, 50],
+          [1.56, 60],
+          [1.62, 62],
+          [1.9, 60],
+          [2.0, 64],
+          [2.0, 52],
+        ],
+        trilledHalfNote,
+      );
+      expect([summary.notes, summary.timing, summary.wrongCount]).toEqual([
+        1, 1, 0,
+      ]);
+    });
+
+    describe("next to notes whose keys the ornament shares", () => {
+      /** A right-hand D due at 0.5 seconds, a C trilled for a half note due at 1, and the given note due at 2. */
+      function trillBetween(next: number) {
+        return [
+          [step(0, 0, [note("RightHand", 62)]), 0.5],
+          [
+            step(1, 0.25, [ornamented("Trill", lasting(0.5, "RightHand", 60))]),
+            1.0,
+          ],
+          [step(2, 0.75, [note("RightHand", next)]), 2.0],
+        ] as const satisfies readonly (readonly [Step, number])[];
+      }
+
+      it("scores the note before the trill, sharing its first key, and the trill as in time", () => {
+        const summary = summaryAfter(
+          [
+            [0.5, 62],
+            [1.0, 62],
+            [1.06, 60],
+          ],
+          trillBetween(64),
+        );
+        expect([
+          summary.perNote[0]?.inTime,
+          summary.perNote[1]?.inTime,
+        ]).toEqual([true, true]);
+      });
+
+      it("times the next note by its own strike, not by the trill's last strike of its key", () => {
+        const summary = summaryAfter(
+          [
+            [1.0, 60],
+            [1.82, 62],
+            [1.88, 60],
+            [2.0, 62],
+          ],
+          trillBetween(62),
+        );
+        expect(summary.perNote[2]?.inTime).toEqual(true);
+      });
+
+      it("times the next note by its own strike when it repeats the trilled note", () => {
+        const summary = summaryAfter(
+          [
+            [1.0, 60],
+            [1.82, 62],
+            [1.88, 60],
+            [2.0, 60],
+          ],
+          trillBetween(60),
+        );
+        expect(summary.perNote[2]?.inTime).toEqual(true);
+      });
+
+      it("counts the next note as played early when the trill's last strike of its key is all there is", () => {
+        const summary = summaryAfter(
+          [
+            [1.0, 60],
+            [1.82, 62],
+          ],
+          trillBetween(62),
+        );
+        expect([
+          summary.perNote[2]?.correct,
+          summary.perNote[2]?.inTime,
+        ]).toEqual([true, false]);
+      });
+
+      it("times the note after a lower mordent by its own strike, when the mordent shares its key", () => {
+        const summary = summaryAfter(
+          [
+            [1.0, 60],
+            [1.06, 59],
+            [1.12, 60],
+            [1.85, 59],
+            [2.0, 59],
+          ],
+          [
+            [
+              step(0, 0, [
+                ornamented("LowerMordent", lasting(0.5, "RightHand", 60)),
+              ]),
+              1.0,
+            ],
+            [step(1, 0.5, [note("RightHand", 59)]), 2.0],
+          ],
+        );
+        expect([summary.perNote[1]?.inTime, summary.wrongCount]).toEqual([
+          true,
+          0,
+        ]);
+      });
+
+      it("keeps the next note's strike in time when a trill key follows it", () => {
+        const summary = summaryAfter(
+          [
+            [1.0, 60],
+            [2.0, 62],
+            [2.08, 60],
+          ],
+          trillBetween(62),
+        );
+        expect([summary.perNote[2]?.inTime, summary.wrongCount]).toEqual([
+          true,
+          0,
+        ]);
+      });
+    });
+
+    it("still counts a plain note struck again at the step where it ends as wrong", () => {
+      const engine = startBoth([
+        [step(0, 0, [lasting(0.25, "RightHand", 60)]), 1.0],
+        [step(1, 0.25, [note("RightHand", 64)]), 1.5],
+      ]);
+      expect(eventOf(1.5, 60, engine).kind).toEqual("Wrong");
     });
   });
 

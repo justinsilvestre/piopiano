@@ -2,6 +2,7 @@
 import { z } from "zod";
 import type { Json } from "#core/json.ts";
 import * as HomeList from "#state/library/homeList.ts";
+import * as NoteColors from "#state/noteColors.ts";
 import * as Assistant from "#state/settings/assistant.ts";
 
 /** `homeList` is the list Home shows the user's pieces in, and `suggestionGrade` the grade of the pieces Home suggests. */
@@ -13,6 +14,7 @@ export type Settings = Readonly<{
   assistant: Assistant.Assistant;
   homeList: HomeList.HomeList;
   suggestionGrade: SuggestionGrade;
+  noteColors: NoteColors.NoteColors;
 }>;
 
 /** Either the grade the app works out from the user's progress, or one the user chose, from 0 (Initial) up. */
@@ -34,6 +36,7 @@ export const default_: Settings = {
   assistant: Assistant.default_,
   homeList: "RecentlyPracticed",
   suggestionGrade: { kind: "WorkedOut" },
+  noteColors: NoteColors.default_,
 };
 
 /** Puts an input first among the ones the user prefers. */
@@ -59,6 +62,7 @@ export function encode(settings: Settings): Json {
     assistant: Assistant.encode(settings.assistant),
     homeList: HomeList.encode(settings.homeList),
     suggestionGrade: encodeSuggestionGrade(settings.suggestionGrade),
+    noteColors: NoteColors.encode(settings.noteColors),
   };
 }
 
@@ -71,6 +75,7 @@ export const schema = z.object({
   assistant: Assistant.schema.catch(Assistant.default_),
   homeList: HomeList.schema.catch(default_.homeList),
   suggestionGrade: suggestionGradeSchema().catch({ kind: "WorkedOut" }),
+  noteColors: NoteColors.schema.catch(NoteColors.default_),
 }) satisfies z.ZodType<Settings>;
 
 /** A chosen grade is stored as its number, and the worked-out grade as "worked out". */

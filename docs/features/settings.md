@@ -9,6 +9,7 @@ A user,
   - [ ] sees the MIDI inputs they have chosen before, most recent first.
   - [ ] can forget any of those inputs.
   - [x] can choose light, dark, or system appearance.
+  - [x] can turn on [note colors](note-colors.md) and choose how they are counted and which palette they come from.
   - [x] can export, import, and delete their data.
 - when an input has been connected but never chosen,
   - [ ] does not find it among the remembered inputs.

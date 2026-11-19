@@ -15,12 +15,17 @@ These are the qualities that make the features feel right, beyond doing what the
 
 - [x] Every note in the rendered score belongs to exactly one step, and the cursor position shown always matches the step the practice and playback logic consider current. **(technical)**
 - [ ] Repeats, voltas, and jumps in the score are followed in listening and practicing in the order a performer would play them.
+- [x] At a repeat sign or another jump, the music goes back or on only once the measure before it has lasted its full length, so the note held there is not cut short.
 - [x] A section is played once, as one continuous stretch of the performance. When repeats bring a section's measures round more than once, the stretch kept is the one that reaches the section's last measure, covering the most measures. It runs to the end of the piece when the performance never leaves the section, and otherwise ends after the last time the section's last measure is played. So a section inside a repeated passage is played once, a section holding a whole repeated passage follows its repeat, and a section that crosses the end of a repeat without its start skips the first ending.
 - [ ] Grace notes do not form steps of their own; they are attached to the step they ornament.
 - [ ] Tied notes sound once for their combined duration and are required once in practice.
 - [x] Notes in the same hand that start at the same time are required together, in any order, in practice.
 - [x] The notes of a step, in both hands, count as played together when each one is still held down, or was let go no more than about 200 milliseconds before the last one was struck. This accepts a slightly spread chord and lets the user hold part of a chord while finding the rest, but striking the notes one by one and letting each go does not count. **(technical)**
 - [x] A wrong note is attributed to the hand whose expected notes at that step are nearest in pitch, so that hints target the hand that is actually struggling. The same rule decides which hand's hint shows a held key, so a key the step expects appears on its own hand's hint and any other held key on exactly one hint. A key whose note from an earlier step is still sounding belongs to no hand: striking it again is neither wrong nor expected, and it appears on no hint.
+- [x] A note marked with a trill, mordent, or turn is played by striking its main note, with or without the ornament. Through the step at which the note ends, striking the main note again, or a key a half step or a whole step from it on the ornament's side, is neither wrong nor expected, even once a step in the other hand has begun. The ornament's side is above for a trill and an upper mordent, below for a lower mordent, and both sides for a turn. **(technical)**
+- [x] In Perform mode, the first key struck of an ornament counts as the start of the marked note, so a trill begun on the note above is in time when that note is struck in time.
+- [x] A note next to an ornamented note is always taken by its own key, even when the ornament shares that key. In Perform mode, when the ornament could account for a strike of the next note's key before that note is due, a later strike of the key within the note's window takes its place, so the note is timed by its own strike.
+- [x] In Learn mode, the cursor moves on as soon as a step's keys are struck, so a trill may run on past its note, and its keys may complete the next note early. The ornament's keys then stay neither wrong nor expected until a key outside them is struck.
 - [x] Enharmonic spellings (for example F♯ and G♭) are treated as the same key.
 - [x] Octave-transposing instructions (8va, 8vb) are applied to the pitches expected.
 - [ ] In a score with several parts (for example piano and voice), the user can choose which part is the piano part to practice; by default it is the first part with two staves.
@@ -91,6 +96,13 @@ These are the qualities that make the features feel right, beyond doing what the
 - [x] A chord symbol is drawn over the score only where the score names a chord.
 - [x] A score on a single line glides sideways to a cursor nearby, and jumps to one more than a screen away.
 
+## Note colors
+
+- [x] Accidental fills are worked out from the palette's own colors, as lighter shades of the same hue, so a palette of the user's own needs only its seven colors.
+- [x] An outline is drawn inside the edge of the note head, so an outlined note is the same size as the others. On a half or whole note, it runs around the outer edge only.
+- [x] Staff lines show through the filled inside of an accidental and through the open middle of a half or whole note.
+- [x] Changing the palette, the way colors are counted, or turning colors on or off redraws the score at once.
+
 ## Piece page
 
 - [x] Controls appear only when they can do something: pause only while listening, stop only during a run, and nothing to stop while nothing runs.
@@ -114,6 +126,12 @@ These are the qualities that make the features feel right, beyond doing what the
 - [x] Perfect is earned only by a run with no wrong or missed notes, and in Perform every note in time at full tempo or faster; a score that rounds to 100% is not enough.
 - [x] Scores are rounded down for display, so a medal is never shown beside a score that seems to fall short of it, or missing beside one that seems to reach it.
 - [x] Attempts recorded before medals existed keep counting towards the scores, with no change to what is stored. **(technical)**
+- [ ] A section's first run is never celebrated as a new best, since there was nothing to beat; it earns its medal as usual.
+- [ ] A celebration lasts about a second, never covers or delays "Go again", and is kept still when the device asks for reduced motion.
+- [ ] Improvements are measured against earlier runs of the same section in the same mode and with the same hands, so a run with both hands is never praised for beating a run with one.
+- [ ] A section contained in a run is scored once, from the stretch of the run that the section itself would play, so a section inside a repeated passage takes the pass that reaches its last measure.
+- [ ] A score taken for a contained section adds nothing to the piece's practice time, which the run already counts.
+- [ ] Contained sections are scored only from runs recorded after the feature arrives, since earlier attempts keep no record of each note. **(technical)**
 
 ## Practice hints
 
@@ -176,7 +194,10 @@ These are the qualities that make the features feel right, beyond doing what the
 - [x] Placement exercises count towards how well each pattern is read, but not towards today's set, the streak, or the calendar of completed days.
 - [x] A pattern chip shows how well it is read by icon or text as well as colour.
 - [x] A pattern names a reading skill: something in the notation that the user learns to read, and that the app can tell they played as written. A condition that only makes an excerpt easier, such as a hand staying in one five-finger position, is not a pattern; the level's limits keep excerpts within it instead.
-- [x] Each key that ABRSM allows in sight-reading is a pattern of its own, named as the key, such as G minor, and introduced at the level that first allows it. It covers every note of an excerpt in that key. An excerpt whose notes do not show whether its key is major or minor has no key pattern. No pattern stands for a key signature, since most signatures are met at a level that allows only one of their two keys.
+- [x] Each key that ABRSM allows in sight-reading is a pattern of its own, named as the key, such as G minor, and introduced at the level that first allows it. An excerpt whose notes do not show whether its key is major or minor has no key pattern. No pattern stands for a key signature, since most signatures are met at a level that allows only one of their two keys.
+- [x] An excerpt counts as practice in a key only when it plays at least one note that the key signature makes sharp or flat, such as an F sharp in G major.
+- [x] How well a key is read counts the notes its key signature makes sharp or flat for half, and all its other notes for the other half.
+- [x] C major, A minor, and D minor count for every excerpt in the key, with all its notes weighed alike. C major and A minor have no sharps or flats in their key signature, and an Initial-level excerpt in D minor keeps to the five notes from D to A, so it never reaches the B flat.
 - [x] A pattern's name says exactly what is detected, in ABRSM's wording put into American terms: "Accidentals in minor keys" for the raised sixth and seventh, "Leaps beyond a fifth", "Dotted quarter and eighth", "Dotted eighth and sixteenth", "Leaving five-finger position", "Four-note chords between the hands", and "Runs of thirds or sixths". Eighth notes are two patterns, as ABRSM introduces them: "Eighth notes in pairs" at the Initial level, and "Eighth notes in fours", four or more in a row, at Level 1.
 - [ ] Every notation feature in the table below that the app can judge has a pattern in the catalog. Dynamics, hairpins, slurs, and legato have none, since how loudly and how smoothly notes are played is not judged. Pedal marks are left out of excerpts instead.
 - [x] Excerpts in 2/4 at Level 2 and below have four or eight measures rather than ABRSM's six, since music is seldom phrased in sixes and too few excerpts would fit.

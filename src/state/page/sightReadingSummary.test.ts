@@ -237,53 +237,46 @@ describe("SightReadingSummary", () => {
   describe("adaptationText", () => {
     it("names the source key of a transposition up a whole step to D major", () => {
       expect(
-        Summary.adaptationText(["key-d-major"], {
+        Summary.adaptationText({
           kind: "Transposed",
           semitones: 2,
           targetFifths: 2,
+          mode: "Major",
         }),
       ).toEqual("transposed from C major");
     });
 
     it("names the source key of a transposition down a fourth to F major", () => {
       expect(
-        Summary.adaptationText(["key-f-major"], {
+        Summary.adaptationText({
           kind: "Transposed",
           semitones: -5,
           targetFifths: -1,
+          mode: "Major",
         }),
       ).toEqual("transposed from B♭ major");
     });
 
-    it("names a minor source key when the exercise is in a minor key", () => {
+    it("names a minor source key for a transposition of music in a minor key", () => {
       expect(
-        Summary.adaptationText(["quarter-notes", "key-d-minor"], {
+        Summary.adaptationText({
           kind: "Transposed",
           semitones: 2,
           targetFifths: -1,
+          mode: "Minor",
         }),
       ).toEqual("transposed from C minor");
     });
 
-    it("names the major source key when the exercise has no key pattern", () => {
-      expect(
-        Summary.adaptationText(["quarter-notes"], {
-          kind: "Transposed",
-          semitones: 2,
-          targetFifths: -1,
-        }),
-      ).toEqual("transposed from E♭ major");
-    });
-
     it("describes one hand only", () => {
       expect(
-        Summary.adaptationText([], { kind: "OneHand", value: "RightHand" }),
+        Summary.adaptationText({ kind: "OneHand", value: "RightHand" }),
       ).toEqual("right hand only");
     });
 
     it("describes an octave shift down", () => {
       expect(
-        Summary.adaptationText([], {
+        Summary.adaptationText({
           kind: "OctaveShift",
           hand: "LeftHand",
           octaves: -1,
@@ -293,7 +286,7 @@ describe("SightReadingSummary", () => {
 
     it("describes a shift of two octaves up", () => {
       expect(
-        Summary.adaptationText([], {
+        Summary.adaptationText({
           kind: "OctaveShift",
           hand: "RightHand",
           octaves: 2,

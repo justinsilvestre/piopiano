@@ -9,6 +9,7 @@ import type { Step } from "#state/score/step.ts";
 import type {
   ExerciseAttempt,
   Kind,
+  NoteCount,
   PatternResult,
 } from "#state/sightReading/exerciseAttempt.ts";
 import * as Level from "#state/sightReading/level.ts";
@@ -57,8 +58,23 @@ function resultFor(
   );
   const judged = located.filter(([key]) => covered.has(key));
   if (judged.length === 0) return undefined;
+  const signature = new Set(
+    Pattern.signatureNotes(patternId, steps).map((ref) =>
+      noteKey(ref.stepIndex, ref.midi),
+    ),
+  );
   return {
     patternId,
+    ...countOf(judged),
+    signatureNotes:
+      signature.size === 0
+        ? undefined
+        : countOf(judged.filter(([key]) => signature.has(key))),
+  };
+}
+
+function countOf(judged: Located): NoteCount {
+  return {
     correct: judged.filter(([, correct]) => correct).length,
     total: judged.length,
   };
