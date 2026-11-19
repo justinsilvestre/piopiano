@@ -1,16 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { steps } from "#state/harmonicAnalysis/clementiSonatinaSteps.ts";
-import { withoutSupport } from "#state/harmonicAnalysis/engine/dependence.ts";
+import {
+  groundGroupsOf,
+  withoutSupport,
+} from "#state/harmonicAnalysis/engine/dependence.ts";
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
 import {
   bassForTest,
   cadentialSixFourPassageForTest,
   chordForTest,
+  numeralForTest,
   sixFourReadingsPassageForTest,
 } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
-import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import type {
+  Hypothesis,
+  TonicizationHypothesis,
+} from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { Revision } from "#state/harmonicAnalysis/engine/revision.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
+import { tonicization } from "#state/harmonicAnalysis/patterns/numeral.ts";
 
 const snapshots = analyse(observe(steps.slice(0, 13)));
 const latest = snapshots.at(-1)?.hypotheses ?? new Map<string, Hypothesis>();
@@ -150,5 +158,28 @@ describe("withoutSupport", () => {
         )?.status,
       ).toBe("Closed");
     });
+  });
+});
+
+describe("groundGroupsOf", () => {
+  it("lets a tonicization rest on any one of the rival readings of its goal", () => {
+    const grounds = [
+      numeralForTest("applied", [0, 2]),
+      numeralForTest("goal", [2, 3]),
+      numeralForTest("goal-other", [2, 4]),
+    ];
+    const tonicized: TonicizationHypothesis = {
+      ...numeralForTest("tonicization", [0, 3]),
+      kind: "Tonicization",
+      layer: "Key",
+      pattern: tonicization,
+      restsOn: grounds.map((each) => each.id),
+      degree: 1,
+    };
+    expect(
+      groundGroupsOf(tonicized, grounds).map((group) =>
+        group.map((each) => each.id),
+      ),
+    ).toEqual([["applied"], ["goal", "goal-other"]]);
   });
 });

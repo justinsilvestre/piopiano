@@ -4,7 +4,8 @@
  * a chord at least one reading of the bass that names its inversion, and a phrase at least one of the cadences heard at its goal. A key comes from the notes alone and rests on no other hypothesis.
  * A chord heard again over the same chord still sounding also needs at least one of the other chords that end where it begins,
  * since without one it only repeats the chord already sounding.
- * A cadential six-four needs at least one reading of its tonic six-four and at least one of the dominants that resolve it (see `groundGroupsOf`).
+ * A cadential six-four needs at least one reading of its tonic six-four and at least one of the dominants that resolve it,
+ * and a tonicization its applied chord and at least one reading of the goal it reaches (see `groundGroupsOf`).
  * A key supports what rests on it only where it is heard at the place that asks about it (see `keyStanding.ts`).
  */
 
@@ -32,8 +33,8 @@ import { chordId } from "#state/harmonicAnalysis/patterns/chord.ts";
 export type { Dependence } from "#state/harmonicAnalysis/analysis.ts";
 
 /**
- * How the hypothesis depends on its grounds, as the screen describes it. A cadential six-four is said to need all of them,
- * since it always needs its six-four, though one reading of the six-four and one of its dominants are enough (see `groundGroupsOf`, which the screen also reads).
+ * How the hypothesis depends on its grounds, as the screen describes it. A cadential six-four or a tonicization is said to need all of them,
+ * since it always needs its first chord, though one reading of each chord is enough (see `groundGroupsOf`, which the screen also reads).
  */
 export function dependenceOf(hypothesis: Hypothesis): Dependence {
   if (hypothesis.kind === "Key") return "Suggested";
@@ -50,6 +51,8 @@ export function dependenceOf(hypothesis: Hypothesis): Dependence {
  * and one that its grounds only suggested needs none of them.
  * A cadential six-four needs at least one reading of its tonic six-four, those beginning where it begins, and at least one of the dominants that resolve it,
  * since the six-four and the V after it together have a dominant function (Kostka, Payne & Almén, p. 135).
+ * A tonicization likewise needs its applied chord, which begins where it begins, and one reading of its goal,
+ * since one chord after the applied chord confirms it (Burstein & Straus, p. 341).
  * Either group may hold rival readings of one chord, such as a six-four read as ending in different places.
  */
 export function groundGroupsOf<Ground extends Hypothesis>(
@@ -58,7 +61,7 @@ export function groundGroupsOf<Ground extends Hypothesis>(
 ): readonly (readonly Ground[])[] {
   const dependence = dependenceOf(hypothesis);
   if (dependence === "Suggested") return [];
-  if (dependence === "All" && !isCadentialSixFour(hypothesis))
+  if (dependence === "All" && !isGroupedByStart(hypothesis))
     return grounds.map((each) => [each]);
   const groupOf = (ground: Ground) =>
     dependence === "Any" ? ground.kind : ground.start === hypothesis.start;
@@ -67,9 +70,12 @@ export function groundGroupsOf<Ground extends Hypothesis>(
   );
 }
 
-function isCadentialSixFour(hypothesis: Hypothesis): boolean {
+/** Whether the hypothesis needs one of the grounds that begin where it begins, and one of the rest: a cadential six-four or a tonicization. */
+function isGroupedByStart(hypothesis: Hypothesis): boolean {
   return (
-    hypothesis.kind === "EmbellishingChord" && hypothesis.role === "Cadential"
+    (hypothesis.kind === "EmbellishingChord" &&
+      hypothesis.role === "Cadential") ||
+    hypothesis.kind === "Tonicization"
   );
 }
 
