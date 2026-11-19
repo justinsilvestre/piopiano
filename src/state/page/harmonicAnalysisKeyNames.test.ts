@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
-import type { Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
+import type { Analysis, Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
 import { key } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
+import { picardyThird } from "#state/harmonicAnalysis/patterns/chromaticChord.ts";
+import {
+  cadentialSixFour,
+  passingDominantChord,
+} from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
 import {
   keyReadingNamed,
   keyRelationOf,
+  readingNamed,
 } from "#state/page/harmonicAnalysisKeyNames.ts";
 
 const reading = (label: string, claim = `The music is in ${label}.`) =>
@@ -62,5 +68,74 @@ describe("keyRelationOf", () => {
     expect(keyRelationOf(reading("C major → G major", ""), key("C"))).toEqual(
       [],
     );
+  });
+});
+
+/** A six-four over E heard in A minor, read as a cadential six-four there, and a dominant passing between two tonic chords in G major. */
+describe("readingNamed", () => {
+  const over = (
+    id: string,
+    label: string,
+    dependsOn: readonly string[],
+    pattern?: Hypothesis["pattern"],
+  ): Hypothesis => ({
+    id,
+    layer: "Function",
+    label,
+    claim: "",
+    dependsOn,
+    ...(pattern === undefined ? {} : { pattern }),
+  });
+  const hypotheses: readonly Hypothesis[] = [
+    reading("A minor"),
+    { ...reading("G major"), id: "key-G" },
+    { id: "chord-Am/E", layer: "Harmony", label: "Am/E", claim: "" },
+    over("six-four", "Am: i⁶₄", ["chord-Am/E", "key"]),
+    over("cad", "Cad⁶₄", ["six-four"], cadentialSixFour),
+    over("V43", "G: V⁴₃", ["chord-Am/E", "key-G"]),
+    over("passing", "V⁴₃ passing", ["V43"], passingDominantChord),
+    over("picardy", "Picardy third", ["six-four"], picardyThird),
+  ];
+  const analysis = {
+    title: "",
+    composer: "",
+    excerpt: "",
+    musicXml: "",
+    firstMeasureNumber: 1,
+    measureLength: 1,
+    beatLength: 0.25,
+    length: 1,
+    events: [],
+    hypotheses,
+  } satisfies Analysis;
+  const named = (id: string) =>
+    readingNamed(
+      analysis,
+      hypotheses.find((each) => each.id === id) as Hypothesis,
+      key("C"),
+    );
+
+  it("gives a cadential six-four the key of the numeral it reads", () => {
+    expect(named("cad").label).toBe("Am: Cad⁶₄");
+  });
+
+  it("gives a passing dominant chord the key of the numeral it reads", () => {
+    expect(named("passing").label).toBe("G: V⁴₃ passing");
+  });
+
+  it("keeps the label without its key for a narrow bar", () => {
+    expect(named("cad").shortLabel).toBe("Cad⁶₄");
+  });
+
+  it("leaves other readings over a numeral as they are", () => {
+    expect(named("picardy").label).toBe("Picardy third");
+  });
+
+  it("names a key by its relation to the home key", () => {
+    expect(named("key-G").label).toBe("G major, the dominant key");
+  });
+
+  it("gives the same reading back each time", () => {
+    expect(named("cad")).toBe(named("cad"));
   });
 });

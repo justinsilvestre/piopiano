@@ -5,7 +5,8 @@ import {
   hypothesesOf,
 } from "#state/harmonicAnalysis/analysis.ts";
 import { because, emerged, heard } from "#state/harmonicAnalysis/authoring.ts";
-import type { Belief } from "#state/harmonicAnalysis/belief.ts";
+import { type Belief, beliefsAt } from "#state/harmonicAnalysis/belief.ts";
+import { cadentialSixFour } from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
 import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
 import {
   bass,
@@ -13,7 +14,10 @@ import {
   melody,
 } from "#state/harmonicAnalysis/patterns/voice.ts";
 import { barsShownAt } from "#state/page/harmonicAnalysisBarsShown.ts";
-import { placedInLane } from "#state/page/harmonicAnalysisLanePlacement.ts";
+import {
+  placedInLane,
+  rankShownFinder,
+} from "#state/page/harmonicAnalysisLanePlacement.ts";
 
 const voice = (id: string, pattern: Pattern): Hypothesis => ({
   id,
@@ -199,5 +203,102 @@ describe("placedInLane, under different interpretations highlighted", () => {
     expect(idsFromTheTop(new Set(["unlikely"]))).toEqual(
       idsFromTheTop(new Set(["likely"])),
     );
+  });
+});
+
+/** A numeral and a cadential six-four over the same chord, neither a rival of the other, so that the most likely way of hearing takes both. */
+describe("rankShownFinder", () => {
+  const reading = (id: string, layer: Hypothesis["layer"]): Hypothesis => ({
+    id,
+    layer,
+    label: id,
+    claim: "",
+  });
+  const passage: Analysis = {
+    ...analysisOf(
+      reading("numeral", "Function"),
+      reading("cad", "Function"),
+      reading("key", "Key"),
+    ),
+    events: [
+      heard(
+        0,
+        "",
+        ...["numeral", "cad", "key"].map((id) =>
+          emerged(id, { start: 0, end: 1 }, because("Continuity", 1, "")),
+        ),
+      ),
+    ],
+  };
+  const rankOf = (id: string, memberIds: ReadonlySet<string> | undefined) =>
+    rankShownFinder(
+      passage,
+      0,
+      memberIds,
+    )(
+      beliefsAt(passage, 0).find((each) => each.hypothesis.id === id) as Belief,
+    );
+
+  it("finds a reading of the most likely way of hearing the most likely where the way followed takes it", () => {
+    expect(rankOf("cad", new Set(["numeral", "cad", "key"]))).toBe(
+      "MostLikely",
+    );
+  });
+
+  it("finds a reading of the numerals lane that the way followed does not take no more than close", () => {
+    expect(rankOf("cad", new Set(["numeral", "key"]))).toBe("Close");
+  });
+
+  it("finds a key the most likely whatever the way followed takes", () => {
+    expect(rankOf("key", new Set(["numeral"]))).toBe("MostLikely");
+  });
+});
+
+/** Over a chord heard as C: I⁶₄ in the first half, a cadential six-four reading that chord, and two progressions over the whole. */
+describe("placedInLane, in the numerals lane", () => {
+  const reading = (
+    id: string,
+    layer: Hypothesis["layer"],
+    dependsOn: readonly string[] = [],
+    pattern?: Pattern,
+  ): Hypothesis => ({
+    id,
+    layer,
+    label: id,
+    claim: "",
+    dependsOn,
+    ...(pattern === undefined ? {} : { pattern }),
+  });
+  const passage = analysisOf(
+    reading("chord", "Harmony"),
+    reading("numeral", "Function", ["chord"]),
+    reading("cad", "Function", ["numeral"], cadentialSixFour),
+    reading("progression", "Function", ["numeral"]),
+    reading("other progression", "Function", ["numeral"]),
+  );
+
+  it("puts a reading of one chord beside its numeral, above a likelier reading of several chords", () => {
+    const rows = rowsOf(passage, {
+      numeral: [0, 0.5],
+      cad: [0, 0.5, 0.3],
+      progression: [0, 1],
+    });
+    expect(rows.cad).toBe(1);
+  });
+
+  it("puts a likelier reading of one chord above the numeral it competes with", () => {
+    const rows = rowsOf(passage, {
+      numeral: [0, 0.5, 0.4],
+      cad: [0, 0.5, 1],
+    });
+    expect(rows.cad).toBe(0);
+  });
+
+  it("puts the likelier of two readings of several chords on top", () => {
+    const rows = rowsOf(passage, {
+      progression: [0, 1, 0.4],
+      "other progression": [0, 1, 0.8],
+    });
+    expect(rows["other progression"]).toBe(0);
   });
 });

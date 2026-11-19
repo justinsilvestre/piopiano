@@ -20,6 +20,7 @@ import {
 import type { Rank } from "#state/harmonicAnalysis/beliefRank.ts";
 import { spanLabel } from "#state/harmonicAnalysis/position.ts";
 import { droppedStretchesOf } from "#state/page/harmonicAnalysisDroppedKeys.ts";
+import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
 import { rankShownFinder } from "#state/page/harmonicAnalysisLanePlacement.ts";
 
 export type Details = Readonly<{
@@ -62,7 +63,11 @@ export function detailsOf(
     dropped: droppedStretchesOf(analysis, eventIndex, hypothesis.id),
     held: belief && {
       belief,
-      rank: rankShownFinder(analysis, eventIndex)(belief),
+      rank: rankShownFinder(
+        analysis,
+        eventIndex,
+        interpretationFollowed(analysis, eventIndex, chosenId)?.memberIds,
+      )(belief),
       place: spanLabel(
         analysis,
         spanUntil(belief.span, heardUntil(analysis, eventIndex)),

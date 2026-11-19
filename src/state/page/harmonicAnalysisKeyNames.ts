@@ -1,13 +1,67 @@
 /**
- * Keys named by how they relate to the home key (see `harmonicAnalysisHomeKey.ts`), wherever the analysis page shows them.
+ * Keys named by how they relate to the home key (see `harmonicAnalysisHomeKey.ts`), wherever the analysis page shows them,
+ * and readings of a Roman numeral's chord named with the numeral's key.
  */
-import type { Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
+import {
+  type Analysis,
+  type Hypothesis,
+  hypothesisOf,
+} from "#state/harmonicAnalysis/analysis.ts";
 import { keyOfName } from "#state/harmonicAnalysis/keyRelation.ts";
 import {
   keyNameBeside,
   keyRelationSentences,
 } from "#state/harmonicAnalysis/keyRelationWords.ts";
-import { type Key, keyName } from "#state/harmonicAnalysis/patterns/key.ts";
+import {
+  type Key,
+  keyId,
+  keyName,
+} from "#state/harmonicAnalysis/patterns/key.ts";
+import { READINGS_BESIDE_A_NUMERAL } from "#state/page/harmonicAnalysisBarsShown.ts";
+
+/**
+ * The reading as the page shows it: a key named as `keyReadingNamed` names it, and a reading of a Roman numeral's chord as an embellishing chord,
+ * such as a cadential six-four, with the numeral's key before it, as in "Am: Cad⁶₄", keeping its own label for a narrow bar.
+ */
+export function readingNamed(
+  analysis: Analysis,
+  hypothesis: Hypothesis,
+  home: Key | undefined,
+): Hypothesis {
+  if (!READINGS_BESIDE_A_NUMERAL.includes(hypothesis.pattern?.id ?? ""))
+    return keyReadingNamed(hypothesis, home);
+  const known = keyedKept.get(hypothesis);
+  if (known !== undefined) return known;
+  const key = numeralKeyOf(analysis, hypothesis);
+  const keyed =
+    key === undefined
+      ? hypothesis
+      : {
+          ...hypothesis,
+          label: `${keyId(key)}: ${hypothesis.label}`,
+          shortLabel: hypothesis.label,
+        };
+  keyedKept.set(hypothesis, keyed);
+  return keyed;
+}
+
+/** The readings given their numeral's key so far, so that a bar is drawn again only when its reading changes. */
+const keyedKept = new WeakMap<Hypothesis, Hypothesis>();
+
+/** The key of the first Roman numeral a reading rests on. */
+function numeralKeyOf(
+  analysis: Analysis,
+  hypothesis: Hypothesis,
+): Key | undefined {
+  const groundsOf = (each: Hypothesis) =>
+    (each.dependsOn ?? []).flatMap((id) => hypothesisOf(analysis, id) ?? []);
+  const numeral = groundsOf(hypothesis).find(
+    (ground) => ground.layer === "Function",
+  );
+  const key =
+    numeral && groundsOf(numeral).find((ground) => ground.layer === "Key");
+  return key && keyOfName(key.label);
+}
 
 /**
  * The reading as the page shows it: a key named by how it relates to the home key, with its own name for a narrow bar,

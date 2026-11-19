@@ -148,7 +148,12 @@ function lanesWorkedOut(
   );
   const emphasisOf = emphasis(analysis, eventIndex, chosenId);
   const isLeading = leaderFinder(analysis, eventIndex);
-  const rankOf = rankShownFinder(analysis, eventIndex);
+  const memberIds = interpretationFollowed(
+    analysis,
+    eventIndex,
+    chosenId,
+  )?.memberIds;
+  const rankOf = rankShownFinder(analysis, eventIndex, memberIds);
   const keyRankOf = keyRankFinder(analysis, eventIndex);
   const isKeyLeading = (belief: Belief) => {
     const rank = keyRankOf(belief);
@@ -157,7 +162,7 @@ function lanesWorkedOut(
   const { shown, groups } = barsWithGroupsAt(
     analysis,
     eventIndex,
-    interpretationFollowed(analysis, eventIndex, chosenId)?.memberIds,
+    memberIds,
     chosenId,
     stretch,
   );

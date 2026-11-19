@@ -11,7 +11,6 @@ import {
 } from "#state/harmonicAnalysis/analysis.ts";
 import { heardUntil } from "#state/harmonicAnalysis/belief.ts";
 import { layerTerm } from "#state/harmonicAnalysis/glossary.ts";
-import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 import * as Position from "#state/harmonicAnalysis/position.ts";
 import {
   labelShown,
@@ -34,7 +33,7 @@ import {
 } from "#state/page/harmonicAnalysisExpectedOnRows.ts";
 import { expertRowsOf } from "#state/page/harmonicAnalysisExpertRows.ts";
 import { homeKeyAt } from "#state/page/harmonicAnalysisHomeKey.ts";
-import { keyReadingNamed } from "#state/page/harmonicAnalysisKeyNames.ts";
+import { readingNamed } from "#state/page/harmonicAnalysisKeyNames.ts";
 import type { OpenChordGroup } from "#state/page/harmonicAnalysisOpenChordGroup.ts";
 import { unworkedLeft } from "#state/page/harmonicAnalysisProgress.ts";
 import { scoreStepOf } from "#state/page/harmonicAnalysisScoreSteps.ts";
@@ -163,6 +162,8 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
   );
   const stretch = stretchInView(model);
   const home = homeKeyAt(analysis, eventIndex, chosenId);
+  const named = (hypothesis: Hypothesis) =>
+    readingNamed(analysis, hypothesis, home);
   return (
     <section
       className="analysis-timeline"
@@ -283,7 +284,7 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
                   expectations={onRows.get(lane.layer)}
                   inspectedId={inspectedId}
                   openGroup={model.openChordGroup}
-                  home={home}
+                  named={named}
                 />
                 <ChordGroupList
                   positions={positions}
@@ -383,7 +384,7 @@ function LaneRow({
   expectations,
   inspectedId,
   openGroup,
-  home,
+  named,
 }: {
   lane: Lane;
   positions: Positions;
@@ -392,8 +393,8 @@ function LaneRow({
   expectations: RowExpectations | undefined;
   inspectedId: string | undefined;
   openGroup: OpenChordGroup | undefined;
-  /** The key the way of hearing followed begins in, which the key row names each key by. */
-  home: Key | undefined;
+  /** Names a reading as the page shows it, such as a key by how it relates to the home key. */
+  named: (hypothesis: Hypothesis) => Hypothesis;
 }) {
   return (
     <div
@@ -438,7 +439,7 @@ function LaneRow({
               <BarButton
                 key={bar.belief.hypothesis.id}
                 positions={positions}
-                hypothesis={keyReadingNamed(bar.belief.hypothesis, home)}
+                hypothesis={named(bar.belief.hypothesis)}
                 standing={bar.belief.standing}
                 likelihood={bar.belief.likelihood}
                 rank={bar.rank}

@@ -220,11 +220,11 @@ function besideNumeralTakenFilter(
 }
 
 /** The patterns that read the chord of one Roman numeral as embellishing a harmony in the numeral's key. */
-const READINGS_BESIDE_A_NUMERAL: readonly string[] = [
+export const READINGS_BESIDE_A_NUMERAL: readonly string[] = [
   cadentialSixFour.id,
   passingDominantChord.id,
   neighborDominantChord.id,
 ];
 
 /** The lanes that show only what goes with the interpretation followed, since they would otherwise repeat each chord or numeral once for each reading under it. */
-const FILTERED_LAYERS: readonly Layer[] = ["Function", "Harmony"];
+export const FILTERED_LAYERS: readonly Layer[] = ["Function", "Harmony"];
