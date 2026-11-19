@@ -1,0 +1,300 @@
+/**
+ * Pedal points, read from the joint path of chords and the bass (see `chordBassRanking.ts`).
+ * A pedal point begins as a chord tone, becomes a tone outside the harmonies as they change around it, and ends as a chord tone
+ * once the harmony agrees with it again; it may be struck again, and it is most often the tonic or the dominant (Kostka, Payne & Almén, p. 210).
+ * It usually lies in the bass and embellishes a tonic or dominant chord heard where it begins and ends (Burstein & Straus, p. 286).
+ * The triad on the fourth above the pedal is often heard above it, as a pedal six-four chord (p. 210).
+ * So a pedal is heard where the bass the best path takes stays on one pitch class, held or struck again, from a chord on that root,
+ * the tonic or the dominant of a key that may be heard there, the one the best path of keys takes if it can, on beneath a chord of the best path
+ * that leaves it out or holds it as its fifth. A single six-four of this kind is also the pedal six-four, an embellishing chord of its own
+ * (Burstein & Straus, p. 321), and the two readings stand side by side. It is confirmed once a chord on its root begins over it again, and is no pedal if the bass leaves it before then.
+ * A pedal is one reading over its whole span, given again at each event from the best paths, as a held harmony is (see `heldChordHypotheses.ts`).
+ * It rests on the chord it begins in, the first chord above it, the chord on its root that it returns to, and the key, and is as likely as they are.
+ */
+import type { Ranking, Segment } from "#state/harmonicAnalysis/analysis.ts";
+import {
+  type ChordHypothesis,
+  covers,
+  type Hypothesis,
+  isLive,
+  type KeyHypothesis,
+  type PedalHypothesis,
+} from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { noLongerGiven } from "#state/harmonicAnalysis/engine/rebuilding.ts";
+import {
+  type Heard,
+  noteOf,
+} from "#state/harmonicAnalysis/observations/heard.ts";
+import {
+  modulo,
+  nameOf,
+  pitchClassOf,
+} from "#state/harmonicAnalysis/observations/pitch.ts";
+import { pitchClassesOf } from "#state/harmonicAnalysis/patterns/chord.ts";
+import {
+  embellishmentConditions,
+  OPEN_EMBELLISHMENT_FIT,
+  pedalConditions,
+  pedalPoint,
+} from "#state/harmonicAnalysis/patterns/embellishment.ts";
+import { keyName } from "#state/harmonicAnalysis/patterns/key.ts";
+
+/** The dominant lies a perfect fifth, seven semitones, above the tonic. */
+const FIFTH = 7;
+
+/** The best paths a pedal is read from. */
+type PedalPaths = Readonly<{
+  chords: readonly Segment[];
+  basses: readonly Segment[];
+  keys: readonly Segment[];
+  /** The other keys kept, the likeliest first. */
+  otherKeyIds: readonly string[];
+}>;
+
+/** A stretch of the bass path on one pitch class, with the notes it takes and whether it still sounds at the latest event. */
+type Run = Readonly<{
+  pitchClass: number;
+  from: number;
+  to: number;
+  notes: readonly Readonly<{ id: number; from: number }>[];
+  isOngoing: boolean;
+}>;
+
+type Placed = Readonly<{ segment: Segment; chord: ChordHypothesis }>;
+
+/**
+ * The pedals the best paths give now, from the stretches of the bass that end after the hindsight's start, or after the start of a pedal not yet settled,
+ * and every earlier pedal within the hindsight that they no longer give, closed.
+ */
+export function pedalsHeard(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  rankings: Readonly<{ Chord?: Ranking; Bass?: Ranking; Key?: Ranking }>,
+  horizon: number,
+): readonly PedalHypothesis[] {
+  const after = Math.min(
+    horizon,
+    ...[...hypotheses.values()].flatMap((each) =>
+      each.kind === "Pedal" && isLive(each) && (each.end ?? Infinity) > horizon
+        ? [each.start]
+        : [],
+    ),
+  );
+  const paths: PedalPaths = {
+    chords: rankings.Chord?.best ?? [],
+    basses: rankings.Bass?.best ?? [],
+    keys: rankings.Key?.best ?? [],
+    otherKeyIds: [...(rankings.Key?.alternatives ?? [])]
+      .sort((one, other) => one.shortfall - other.shortfall)
+      .map((each) => each.id),
+  };
+  const found = new Map(
+    runsOf(heard, hypotheses, paths.basses)
+      .filter((run) => run.to > after)
+      .flatMap((run) => pedalOf(heard, hypotheses, paths, run) ?? [])
+      .map((each) => [each.id, each] as const),
+  );
+  const lost = [...hypotheses.values()].flatMap((each) =>
+    each.kind === "Pedal" &&
+    isLive(each) &&
+    !found.has(each.id) &&
+    (each.end ?? Infinity) > horizon
+      ? [{ ...each, status: "Closed" as const, reasons: [noLongerGiven] }]
+      : [],
+  );
+  return [...found.values(), ...lost];
+}
+
+/**
+ * The stretches of the bass path on one pitch class, held or struck again, across any rest where the path hears no bass,
+ * since a pedal may be struck again (Kostka, Payne & Almén, p. 210).
+ */
+function runsOf(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  basses: readonly Segment[],
+): readonly Run[] {
+  const runs: Run[] = [];
+  for (const segment of basses) {
+    const bass = hypotheses.get(segment.id);
+    const note = bass?.kind === "Bass" ? noteOf(heard, bass.noteId) : undefined;
+    if (bass === undefined || note === undefined) continue;
+    const last = runs.at(-1);
+    const isOngoing = bass.end === undefined && segment.to > heard.eventIndex;
+    const taken = { id: note.id, from: segment.from };
+    if (last?.pitchClass === note.pitchClass)
+      runs[runs.length - 1] = {
+        ...last,
+        to: segment.to,
+        notes: last.notes.some((each) => each.id === note.id)
+          ? last.notes
+          : [...last.notes, taken],
+        isOngoing,
+      };
+    else
+      runs.push({
+        pitchClass: note.pitchClass,
+        from: segment.from,
+        to: segment.to,
+        notes: [taken],
+        isOngoing,
+      });
+  }
+  return runs;
+}
+
+/** The pedal the stretch of the bass makes, if it makes one. */
+function pedalOf(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  paths: PedalPaths,
+  run: Run,
+): PedalHypothesis | undefined {
+  const over = paths.chords.flatMap((segment) => {
+    const chord = hypotheses.get(segment.id);
+    return chord?.kind === "Chord" &&
+      segment.from < run.to &&
+      segment.to > run.from
+      ? [{ segment, chord }]
+      : [];
+  });
+  const isOnRoot = ({ chord }: Placed) =>
+    pitchClassesOf(chord.chord)[0] === run.pitchClass;
+  // A chord above the pedal leaves it out, or holds it as its fifth, as the six-four on the fourth above it does.
+  const isAbove = ({ chord }: Placed) => {
+    const members = pitchClassesOf(chord.chord);
+    return !members.includes(run.pitchClass) || members[2] === run.pitchClass;
+  };
+  const firstIndex = over.findIndex(
+    (each) =>
+      isOnRoot(each) &&
+      keyOfPedalAt(hypotheses, paths, run.pitchClass, startOf(each, run)) !==
+        undefined,
+  );
+  const first = over[firstIndex];
+  if (first === undefined) return undefined;
+  const above = over.slice(firstIndex + 1);
+  const leavingIndex = above.findIndex(isAbove);
+  const leaving = above[leavingIndex];
+  if (leaving === undefined) return undefined;
+  const returning = above.slice(leavingIndex + 1).find(isOnRoot);
+  if (returning === undefined && !run.isOngoing) return undefined;
+  const start = startOf(first, run);
+  const key = keyOfPedalAt(hypotheses, paths, run.pitchClass, start);
+  if (key === undefined) return undefined;
+  const notes = run.notes.filter(
+    (each, index) =>
+      each.from >= start || (run.notes[index + 1]?.from ?? Infinity) > start,
+  );
+  return opened(heard, {
+    run,
+    start,
+    key,
+    noteIds: notes.map((each) => each.id),
+    grounds: [first, leaving, returning],
+  });
+}
+
+const startOf = ({ segment }: Placed, run: Run) =>
+  Math.max(segment.from, run.from);
+
+/**
+ * The key heard at the event whose tonic or dominant the pitch class is: the one the best path of keys takes there if it is such a key,
+ * or else the likeliest other key kept that covers the event.
+ */
+function keyOfPedalAt(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  { keys, otherKeyIds }: PedalPaths,
+  pitchClass: number,
+  event: number,
+): KeyHypothesis | undefined {
+  const taken = keys.find((each) => each.from <= event && event < each.to);
+  return [taken?.id, ...otherKeyIds]
+    .flatMap((id) => {
+      const key = hypotheses.get(id ?? "");
+      return key?.kind === "Key" && covers(key, event) ? [key] : [];
+    })
+    .find((key) => {
+      const tonic = pitchClassOf(key.key.tonic);
+      return pitchClass === tonic || pitchClass === modulo(tonic + FIFTH, 12);
+    });
+}
+
+type Opening = Readonly<{
+  run: Run;
+  start: number;
+  key: KeyHypothesis;
+  noteIds: readonly number[];
+  grounds: readonly [Placed, Placed, Placed | undefined];
+}>;
+
+function opened(
+  heard: Heard,
+  { run, start, key, noteIds, grounds: [first, leaving, returning] }: Opening,
+): PedalHypothesis {
+  const note = noteOf(heard, noteIds[0] ?? -1);
+  const name = note === undefined ? "" : nameOf(note.spelling);
+  const degree =
+    run.pitchClass === pitchClassOf(key.key.tonic) ? "tonic" : "dominant";
+  return {
+    kind: "Pedal",
+    id: `pedal:${run.pitchClass}:${start}`,
+    layer: "Melody",
+    label: "Ped",
+    claim: `${name} in the bass is a pedal point on the ${degree} of ${keyName(key.key)}, decorated by the chords above it.`,
+    pattern: pedalPoint,
+    start,
+    end: run.isOngoing ? undefined : run.to,
+    status: run.isOngoing ? "Open" : "Ended",
+    fit: returning === undefined ? OPEN_EMBELLISHMENT_FIT : 1,
+    restsOn: [
+      first.chord.id,
+      leaving.chord.id,
+      ...(returning === undefined ? [] : [returning.chord.id]),
+      key.id,
+    ],
+    reasons: [
+      {
+        condition: pedalConditions.begins,
+        isMet: true,
+        noteIds: noteIds.slice(0, 1),
+        via: first.chord.id,
+      },
+      {
+        condition: pedalConditions.leftOut,
+        isMet: true,
+        noteIds: [],
+        via: leaving.chord.id,
+      },
+      {
+        condition: embellishmentConditions.left.Pedal,
+        isMet: returning !== undefined,
+        ...(returning === undefined ? { isPending: true } : {}),
+        noteIds: [],
+        ...(returning === undefined ? {} : { via: returning.chord.id }),
+      },
+    ],
+    chord: first.chord.chord,
+    pitchClass: run.pitchClass,
+    noteIds,
+    key: key.key,
+  };
+}
+
+/** Finds the notes of the live pedals a chord sounds above: those of pedals that begin before it and go on where it begins. */
+export function pedalNotesFinder(
+  hypotheses: Iterable<Hypothesis>,
+): (chord: ChordHypothesis) => ReadonlySet<number> {
+  const pedals = [...hypotheses].flatMap((each) =>
+    each.kind === "Pedal" && isLive(each) ? [each] : [],
+  );
+  return (chord) =>
+    new Set(
+      pedals.flatMap((pedal) =>
+        pedal.start < chord.start &&
+        (pedal.end === undefined || chord.start < pedal.end)
+          ? pedal.noteIds
+          : [],
+      ),
+    );
+}

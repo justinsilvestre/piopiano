@@ -6,7 +6,10 @@
  * A numeral already given whose key is no longer heard where it begins is set aside, and is given again once the key is heard there again.
  */
 
-import { inversionStretchesOf } from "#state/harmonicAnalysis/engine/bassUnder.ts";
+import {
+  bassUnderAt,
+  inversionStretchesOf,
+} from "#state/harmonicAnalysis/engine/bassUnder.ts";
 import { functionName } from "#state/harmonicAnalysis/engine/claimWords.ts";
 import {
   isKnownLive,
@@ -21,6 +24,7 @@ import type {
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import type { KeyStanding } from "#state/harmonicAnalysis/engine/keyStanding.ts";
+import { pedalNotesFinder } from "#state/harmonicAnalysis/engine/pedalHypotheses.ts";
 import {
   anchorsNear,
   changedRanges,
@@ -107,13 +111,14 @@ export function derivedNumerals(
     keysBySpan.set(span, keys);
     return keys;
   };
+  const pedalNotesAbove = pedalNotesFinder(hypotheses.ofKind("Pedal"));
   const found = new Map<string, NumeralHypothesis>();
   for (const chord of [...new Set(chords)].filter(
     (each) => isLive(each) && near.has(each.id),
   ))
     if (chord.kind === "Chord")
       for (const key of keysOver(chord))
-        for (const numeral of numeralsFor(chord, key))
+        for (const numeral of numeralsFor(chord, key, pedalNotesAbove(chord)))
           if (standing.supports(numeral, key)) found.set(numeral.id, numeral);
           else if (
             !found.has(numeral.id) &&
@@ -189,6 +194,7 @@ function patternOfNumeral(numeral: Numeral): Pattern {
 function numeralsFor(
   chord: ChordHypothesis,
   key: KeyHypothesis,
+  pedalNoteIds: ReadonlySet<number>,
 ): readonly NumeralHypothesis[] {
   if (!isLive(chord)) return [];
   return inversionStretchesOf(chord).flatMap((stretch, index) => {
@@ -196,26 +202,42 @@ function numeralsFor(
       (stretch.to === undefined || stretch.to > key.start) &&
       (key.end === undefined || key.end > stretch.from);
     if (!overlaps) return [];
-    const numeral = numeralFor(chord, key, stretch, index === 0);
+    const noteId = bassUnderAt(chord, stretch.from)?.noteId;
+    const isAbovePedal = noteId !== undefined && pedalNoteIds.has(noteId);
+    const numeral = numeralFor(chord, key, stretch, {
+      isFirst: index === 0,
+      isAbovePedal,
+    });
     return numeral === undefined ? [] : [numeral];
   });
 }
 
+/**
+ * The chord's numeral in the key over one stretch of its span. Above a pedal it is named without an inversion (Kostka, Payne & Almén, p. 210),
+ * though it keeps the member in its bass, which what rests on it reads.
+ */
 function numeralFor(
   chord: ChordHypothesis,
   key: KeyHypothesis,
   stretch: Readonly<{ from: number; to: number | undefined; member: number }>,
-  isFirst: boolean,
+  {
+    isFirst,
+    isAbovePedal,
+  }: Readonly<{ isFirst: boolean; isAbovePedal: boolean }>,
 ): NumeralHypothesis | undefined {
   const numeral = numeralOf(chord.chord, key.key, stretch.member);
   if (numeral === undefined) return undefined;
   const place = isFirst ? "" : `@${stretch.from}`;
+  const text = isAbovePedal
+    ? (numeralOf(chord.chord, key.key, 0)?.text ?? numeral.text)
+    : numeral.text;
+  const abovePedal = isAbovePedal ? ", above a pedal" : "";
   return {
     kind: "Numeral",
     id: `numeral:${chord.id}${place}:${keyId(key.key)}`,
     layer: "Function",
-    label: `${nameOf(key.key.tonic)}${key.key.mode === "Minor" ? "m" : ""}: ${numeral.text}`,
-    claim: `In ${keyName(key.key)}, the ${wordsFor(chord.chord)} is ${numeral.text}, ${functionName(numeral)}.`,
+    label: `${nameOf(key.key.tonic)}${key.key.mode === "Minor" ? "m" : ""}: ${text}`,
+    claim: `In ${keyName(key.key)}, the ${wordsFor(chord.chord)} is ${text}, ${functionName(numeral)}${abovePedal}.`,
     pattern: patternOfNumeral(numeral),
     start: Math.max(stretch.from, key.start),
     end: stretch.to,

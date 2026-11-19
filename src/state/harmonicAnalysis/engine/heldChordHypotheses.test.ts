@@ -59,6 +59,30 @@ describe("held chords heard by the engine", () => {
     ]);
   });
 
+  it("holds the tonic where its bass rises by step within it to the next chord", () => {
+    const left = (name: string, at: number) => ({
+      at,
+      notes: [{ name, length: 0.25, hand: "LeftHand" as const }],
+    });
+    const events = [
+      {
+        at: 0,
+        notes: [
+          { name: "C3", length: 0.25, hand: "LeftHand" as const },
+          ...["E4", "G4", "C5"].map((name) => ({ name, length: 0.75 })),
+        ],
+      },
+      left("D3", 0.25),
+      left("E3", 0.5),
+      ...chords(["F3", "A4", "C5", "F5"], ["G3", "B4", "D5", "G5"]).map(
+        (each) => ({ ...each, at: each.at + 0.75 }),
+      ),
+    ];
+    expect(heldIn(events).map((each) => [each.start, each.end])).toEqual([
+      [0, 4],
+    ]);
+  });
+
   it("hears no chord held where the bass leaps", () => {
     const events = chords(
       ["C3", "E4", "G4", "C5"],
@@ -136,61 +160,6 @@ describe("held chords heard by the engine", () => {
     expect(heldIn(events).map((each) => [each.start, each.end])).toEqual([
       [0, 2],
     ]);
-  });
-
-  describe("over a dominant pedal beneath a chord of the upper voices", () => {
-    /** C and F, then G over a G2 held through the given chord above it and G again, then C. */
-    const overPedal = (upper: readonly string[]) => [
-      ...chords(["C3", "E4", "G4", "C5"], ["F3", "A4", "C5", "F5"]),
-      {
-        at: 1,
-        notes: [
-          { name: "G2", length: 1.5, hand: "LeftHand" as const },
-          ...["B4", "D5", "G5"].map((name) => ({ name, length: 0.5 })),
-        ],
-      },
-      {
-        at: 1.5,
-        notes: upper.map((name) => ({ name, length: 0.5 })),
-      },
-      {
-        at: 2,
-        notes: ["B4", "D5", "G5"].map((name) => ({ name, length: 0.5 })),
-      },
-      ...chords(["C3", "E4", "G4", "C5"]).map((each) => ({ ...each, at: 2.5 })),
-    ];
-
-    it("holds the dominant from where it begins up to its return", () => {
-      expect(
-        heldIn(overPedal(["F#4", "A4", "C5"])).map((each) => [
-          each.start,
-          each.end,
-        ]),
-      ).toEqual([[2, 4]]);
-    });
-
-    it("keeps the chord of the upper voices on the best path", () => {
-      expect(
-        snapshotsOf(overPedal(["F#4", "A4", "C5"]))
-          .at(-1)
-          ?.rankings.Chord?.best.some((segment) => segment.id.includes("F♯°")),
-      ).toBe(true);
-    });
-
-    it("holds no dominant where the bass moves beneath the chord between", () => {
-      const events = overPedal(["F#4", "A4", "C5"]).map((each) =>
-        each.at === 1.5
-          ? {
-              ...each,
-              notes: [
-                ...each.notes,
-                { name: "F#2", length: 0.5, hand: "LeftHand" as const },
-              ],
-            }
-          : each,
-      );
-      expect(heldIn(events).map((each) => each.label)).toEqual([]);
-    });
   });
 
   it("hears no tonic held where a dominant seventh begins over it in the bass and its root sounds there a beat later", () => {

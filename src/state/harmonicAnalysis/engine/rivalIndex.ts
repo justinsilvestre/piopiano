@@ -184,6 +184,9 @@ function competes(hypothesis: Hypothesis, other: Hypothesis): boolean {
     other.layer === hypothesis.layer &&
     overlaps(other, hypothesis);
   if (!isOverSameMusic) return false;
+  // A pedal point is a reading of the bass beneath the chords, so it competes only with other pedals, not with the embellishing tones above it.
+  if (hypothesis.kind === "Pedal" || other.kind === "Pedal")
+    return hypothesis.kind === other.kind;
   if (isCombined(hypothesis))
     return isBarePhrase(hypothesis) && isBarePhrase(other);
   return !isCombined(other);

@@ -4,9 +4,9 @@ import {
   keyForTest,
 } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import type {
-  EmbellishmentHypothesis,
   HeldChordHypothesis,
   Hypothesis,
+  PedalHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { chord } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
 import { heldHarmony } from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
@@ -21,16 +21,16 @@ const ON_G = { pitchClass: 7, start: 1, end: 2, measure: 2 };
 
 function pedalTone(
   [start, end]: readonly [number, number],
-  overrides: Partial<EmbellishmentHypothesis> = {},
-): EmbellishmentHypothesis {
+  overrides: Partial<PedalHypothesis> = {},
+): PedalHypothesis {
   return {
     ...keyForTest(`pedal:${start}`, [start, end]),
-    kind: "Embellishment",
+    kind: "Pedal",
     layer: "Melody",
     pattern: pedalPoint,
-    noteId: 1,
-    role: "Pedal",
-    beforeMidi: 43,
+    noteIds: [1],
+    chord: chord("G"),
+    pitchClass: 7,
     ...overrides,
   };
 }
@@ -60,7 +60,7 @@ describe("pedalStandingOf", () => {
     expect(
       pedalStandingOf(
         ON_G,
-        readingOf([pedalTone([5, 8], { beforeMidi: 48 })]),
+        readingOf([pedalTone([5, 8], { pitchClass: 0 })]),
         ONSETS,
       ),
     ).toBe("NeverNamed");

@@ -9,6 +9,7 @@ import {
 import type {
   ChordHypothesis,
   HeldChordHypothesis,
+  PedalHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import type { Chord, Quality } from "#state/harmonicAnalysis/patterns/chord.ts";
@@ -102,16 +103,18 @@ export function readsChordAs(
  * Where no event is given, any member its bass gives the chord within its span counts.
  */
 export function readsChordReadingAs(
-  hypothesis: ChordHypothesis | HeldChordHypothesis,
+  hypothesis: ChordHypothesis | HeldChordHypothesis | PedalHypothesis,
   expert: Pick<ExpertLabel, "key" | "chord">,
   event?: number,
 ): boolean {
   const members =
-    hypothesis.kind === "HeldChord"
-      ? [hypothesis.bassMember]
-      : event !== undefined
-        ? [memberInBassAt(hypothesis, event)]
-        : inversionStretchesOf(hypothesis).map((each) => each.member);
+    hypothesis.kind === "Pedal"
+      ? [0]
+      : hypothesis.kind === "HeldChord"
+        ? [hypothesis.bassMember]
+        : event !== undefined
+          ? [memberInBassAt(hypothesis, event)]
+          : inversionStretchesOf(hypothesis).map((each) => each.member);
   return members.some((member) =>
     readsChordAs(hypothesis.chord, member, expert),
   );

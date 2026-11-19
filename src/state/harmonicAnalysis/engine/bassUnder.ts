@@ -3,6 +3,8 @@
  * A bass outside the chord, or no bass, gives no inversion of its own: the member in the bass before it stands, as the notes an accompaniment plays
  * within a chord create no inversion (Kostka, Payne & Almén, p. 115), and a chord begun over a held bass outside it is named without one (p. 210).
  * Nor does a bass struck between beats, which belongs to such a figure.
+ * A chord above a pedal keeps the member the pedal gives it, so that what rests on its bass, such as a cadential six-four, still reads it;
+ * only its numeral is named without an inversion (p. 210).
  */
 import type {
   BassUnder,
@@ -137,15 +139,20 @@ export function inversionStretchesOf(
     : stretches;
 }
 
-/** The chord with the bass under it as given, named over the bass where it begins, such as "C/E" and "a C-major triad, with E in the bass". */
+/**
+ * The chord with the bass under it as given, named over the bass where it begins, such as "C/E" and "a C-major triad, with E in the bass".
+ * A chord above a pedal is said to be heard above it.
+ */
 export function withBassesUnder(
   heard: Heard,
   chord: ChordHypothesis,
   basses: readonly BassUnder[],
+  pedalNoteIds: ReadonlySet<number> = new Set(),
 ): ChordHypothesis {
   const first = basses[0];
   const lowest =
     first?.noteId === undefined ? undefined : noteOf(heard, first.noteId);
+  const isPedal = first?.noteId !== undefined && pedalNoteIds.has(first.noteId);
   const isMember =
     lowest !== undefined &&
     memberIndexOf(chord.chord, lowest.pitchClass) !== undefined;
@@ -153,11 +160,13 @@ export function withBassesUnder(
   const inversion =
     lowest === undefined
       ? ""
-      : !isMember
-        ? `, over a held ${nameOf(lowest.spelling)}`
-        : label === symbolOf(chord.chord)
-          ? ""
-          : `, with ${nameOf(lowest.spelling)} in the bass`;
+      : isPedal
+        ? `, above a pedal on ${nameOf(lowest.spelling)}`
+        : !isMember
+          ? `, over a held ${nameOf(lowest.spelling)}`
+          : label === symbolOf(chord.chord)
+            ? ""
+            : `, with ${nameOf(lowest.spelling)} in the bass`;
   return {
     ...chord,
     basses,

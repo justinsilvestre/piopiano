@@ -1,0 +1,172 @@
+import { describe, expect, it } from "vitest";
+import { chords } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
+import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
+import {
+  type Hypothesis,
+  isLive,
+  type PedalHypothesis,
+} from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import type { TestEvent } from "#state/harmonicAnalysis/observations/passageForTest.ts";
+
+/** C and F, then G over a G2 held through the given chord above it and G again, then C. */
+const overDominantPedal = (upper: readonly string[]): readonly TestEvent[] => [
+  ...chords(["C3", "E4", "G4", "C5"], ["F3", "A4", "C5", "F5"]),
+  {
+    at: 1,
+    notes: [
+      { name: "G2", length: 1.5, hand: "LeftHand" as const },
+      ...["B4", "D5", "G5"].map((name) => ({ name, length: 0.5 })),
+    ],
+  },
+  { at: 1.5, notes: upper.map((name) => ({ name, length: 0.5 })) },
+  {
+    at: 2,
+    notes: ["B4", "D5", "G5"].map((name) => ({ name, length: 0.5 })),
+  },
+  ...chords(["C3", "E4", "G4", "C5"]).map((each) => ({ ...each, at: 2.5 })),
+];
+
+/** C over a C2 held through G⁷ above it, then C again, and the C2 still sounding. */
+const overTonicPedal: readonly TestEvent[] = [
+  {
+    at: 0,
+    notes: [
+      { name: "C2", length: 2, hand: "LeftHand" as const },
+      ...["E4", "G4", "C5"].map((name) => ({ name, length: 0.5 })),
+    ],
+  },
+  {
+    at: 0.5,
+    notes: ["F4", "G4", "B4", "D5"].map((name) => ({ name, length: 0.5 })),
+  },
+  { at: 1, notes: ["E4", "G4", "C5"].map((name) => ({ name, length: 0.5 })) },
+];
+
+const pedalsIn = (events: readonly TestEvent[]) =>
+  [...(snapshotsOf(events).at(-1)?.hypotheses.values() ?? [])].filter(
+    (each): each is PedalHypothesis => each.kind === "Pedal" && isLive(each),
+  );
+
+const labelsOfKind = (events: readonly TestEvent[], kind: Hypothesis["kind"]) =>
+  [...(snapshotsOf(events).at(-1)?.hypotheses.values() ?? [])].flatMap(
+    (each) => (each.kind === kind && isLive(each) ? [each.label] : []),
+  );
+
+describe("pedal points heard by the engine", () => {
+  describe("over a dominant held beneath a chord that leaves it out", () => {
+    const events = overDominantPedal(["F#4", "A4", "C5"]);
+
+    it("hears one pedal on G", () => {
+      expect(pedalsIn(events).map((each) => each.pitchClass)).toEqual([7]);
+    });
+
+    it("spans it from the dominant it begins in to where the bass leaves it", () => {
+      expect(pedalsIn(events).map((each) => [each.start, each.end])).toEqual([
+        [2, 5],
+      ]);
+    });
+
+    it("confirms it, since the dominant returns over it", () => {
+      expect(pedalsIn(events).map((each) => each.status)).toEqual(["Ended"]);
+    });
+
+    it("holds no dominant as a harmony beneath the chords", () => {
+      expect(labelsOfKind(events, "HeldChord")).toEqual([]);
+    });
+  });
+
+  it("hears a pedal struck again beneath six-fours above it", () => {
+    const events = chords(
+      ["C2", "E4", "G4", "C5"],
+      ["C2", "F4", "A4", "C5"],
+      ["C2", "E4", "G4", "C5"],
+      ["C2", "F4", "A4", "C5"],
+      ["C2", "E4", "G4", "C5"],
+      ["G2", "B4", "D5", "G5"],
+    );
+    expect(pedalsIn(events).map((each) => [each.start, each.end])).toEqual([
+      [0, 5],
+    ]);
+  });
+
+  it("hears no pedal where the bass moves beneath the chord between", () => {
+    const events = overDominantPedal(["F#4", "A4", "C5"]).map((each) =>
+      each.at === 1.5
+        ? {
+            ...each,
+            notes: [
+              ...each.notes,
+              { name: "F#2", length: 0.5, hand: "LeftHand" as const },
+            ],
+          }
+        : each,
+    );
+    expect(pedalsIn(events)).toEqual([]);
+  });
+
+  it("hears a pedal beneath the six-four on the fourth above it", () => {
+    const events: readonly TestEvent[] = [
+      {
+        at: 0,
+        notes: [
+          { name: "C2", length: 1.5, hand: "LeftHand" as const },
+          ...["E4", "G4", "C5"].map((name) => ({ name, length: 0.5 })),
+        ],
+      },
+      {
+        at: 0.5,
+        notes: ["F4", "A4", "C5"].map((name) => ({ name, length: 0.5 })),
+      },
+      {
+        at: 1,
+        notes: ["E4", "G4", "C5"].map((name) => ({ name, length: 0.5 })),
+      },
+    ];
+    expect(pedalsIn(events).map((each) => each.pitchClass)).toEqual([0]);
+  });
+
+  it("hears no pedal beneath chords that all hold it", () => {
+    const events = overDominantPedal(["G4", "B4", "D5", "F5"]);
+    expect(pedalsIn(events)).toEqual([]);
+  });
+
+  describe("over a tonic held beneath a dominant seventh and still sounding", () => {
+    it("keeps the pedal open", () => {
+      expect(pedalsIn(overTonicPedal).map((each) => each.status)).toEqual([
+        "Open",
+      ]);
+    });
+
+    it("confirms it once the tonic returns over it", () => {
+      expect(pedalsIn(overTonicPedal).map((each) => each.fit)).toEqual([1]);
+    });
+  });
+
+  it("names the chords above the pedal without inversions", () => {
+    const events: readonly TestEvent[] = [
+      {
+        at: 0,
+        notes: [
+          { name: "C2", length: 2, hand: "LeftHand" as const },
+          ...["E4", "G4", "C5"].map((name) => ({ name, length: 0.5 })),
+        ],
+      },
+      {
+        at: 0.5,
+        notes: ["F4", "A4", "C5"].map((name) => ({ name, length: 0.5 })),
+      },
+      {
+        at: 1,
+        notes: ["F4", "G4", "B4", "D5"].map((name) => ({
+          name,
+          length: 0.5,
+        })),
+      },
+      {
+        at: 1.5,
+        notes: ["E4", "G4", "C5"].map((name) => ({ name, length: 0.5 })),
+      },
+    ];
+    expect(labelsOfKind(events, "Numeral")).toContain("C: IV");
+  });
+});

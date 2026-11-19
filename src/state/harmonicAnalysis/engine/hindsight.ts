@@ -71,7 +71,7 @@ export function isBeyondHindsight(
  *   or an embellishing tone, unlikely or closed, ends where the last of the chords or numerals it rests on does;
  * - a cadence, unlikely or closed, ends where its goal chord does;
  * - a progression still open ends where the last of its numerals does once that has ended, since no chord can extend it after music already settled;
- * - a chord, a phrase or a melodic line, unlikely or closed, ends right after it begins, so that it settles once the music it began with lies behind the hindsight.
+ * - a chord, a phrase, a melodic line or a pedal point, unlikely or closed, ends right after it begins, so that it settles once the music it began with lies behind the hindsight.
  */
 export function settlingEndOf(
   hypothesis: Hypothesis,
@@ -98,6 +98,7 @@ const READ_FROM_START_KINDS: ReadonlySet<Hypothesis["kind"]> = new Set([
   "Chord",
   "Phrase",
   "Line",
+  "Pedal",
 ]);
 
 /** The kinds of hypothesis that read only the chords or numerals they rest on, besides a key. */

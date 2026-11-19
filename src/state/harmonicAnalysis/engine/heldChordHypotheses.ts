@@ -7,9 +7,8 @@
  * A weak dominant or other subsidiary chord prolongs the tonic, while the root-position V is the important dominant (Kostka, Payne & Almén, pp. 99, 230);
  * vi⁶ also prolongs the tonic between I and ii (p. 117). The cadential six-four is no tonic but the start of the dominant: it groups with the V
  * that follows it, the two having a dominant function (p. 135), and its sixth and fourth are accented embellishing tones above the bass of V
- * (Burstein & Straus, p. 146). A dominant over the tonic held as a pedal in the bass does not end the hold, since the pedal stands for the tonic
- * beneath the harmonies above it (Kostka, Payne & Almén, p. 210). A pedal point embellishes the tonic or the dominant chord heard where it begins and ends
- * (Burstein & Straus, p. 286), so a dominant in root position is held as well, over its root held in the bass beneath the chords above it, until it returns.
+ * (Burstein & Straus, p. 146). A dominant over the tonic held in the bass is no root-position V, so it does not end the hold.
+ * A tonic or dominant held as a pedal beneath chords that leave it out is a pedal point, read from the bass (see `pedalHypotheses.ts`).
  * Only the longest such spans are kept, since a harmony held within another's span is part of the same passage.
  * A held chord stays off the paths the chords are ranked on, so the chords on the surface stay preferred.
  * It is as likely as what it rests on: the chords it spans from and to, and the numeral that hears the first as the tonic or the dominant.
@@ -31,6 +30,7 @@ import {
   bassAt,
   eventOf,
   type Heard,
+  noteOf,
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
 import {
@@ -51,12 +51,12 @@ type Span = Readonly<{
   to: Placed;
 }>;
 
-/** A span held from a tonic, or from a dominant over its pedal, with the numeral that hears its first chord so. */
+/** A span held from a tonic, with the numeral that hears its first chord so. */
 type HeldSpan = Span & Readonly<{ numeral: NumeralHypothesis }>;
 
 /**
- * A chord the best path takes in, from one event up to another, with the pitch classes of its bass as heard within its first beat
- * and of the lowest note in the bass anywhere in its span.
+ * A chord the best path takes in, from one event up to another, with the pitch classes of its bass as heard within its first beat,
+ * of the lowest note in the bass anywhere in its span, and of the bass the path holds under it where it ends.
  */
 type Placed = Readonly<{
   chord: ChordHypothesis;
@@ -64,6 +64,7 @@ type Placed = Readonly<{
   to: number;
   bass: number | undefined;
   lowest: number | undefined;
+  last: number | undefined;
 }>;
 
 /**
@@ -98,6 +99,7 @@ export function heldChords(
             lowest:
               lowestBassOf(heard, segment, Infinity) ??
               bassPitchClassOf(chord, segment.from),
+            last: lastBassOf(heard, chord, segment.to),
           },
         ]
       : [];
@@ -110,11 +112,10 @@ export function heldChords(
         const key = keyAt(other.from);
         return key !== undefined && keyId(key) === keyId(numeral.key);
       };
-      const found =
-        numeral.numeral.kind === "Diatonic" && numeral.numeral.degree === 5
-          ? pedalSpanFrom(placed, index, isInKey)
-          : spanFrom(heard, placed, index, isInKey);
-      return found.map((span) => ({ ...span, numeral }));
+      return spanFrom(heard, placed, index, isInKey).map((span) => ({
+        ...span,
+        numeral,
+      }));
     }),
   );
   const found = new Map(
@@ -178,8 +179,6 @@ function beatEndOf(heard: Heard, eventIndex: number): number {
  * Finds the numerals that hear a chord on the path as a harmony that may be held, in the key heard where the chord begins.
  * The sources' held harmonies are tonics prolonged up to the dominant or to their own return (Kostka, Payne & Almén, pp. 99, 117, 230),
  * so a tonic is held, in root position or first inversion. A tonic six-four is left out: over the dominant in the bass it embellishes V (Burstein & Straus, p. 146).
- * A pedal point embellishes the tonic or the dominant chord heard where it begins and ends (Burstein & Straus, p. 286), and a tonic over its pedal is
- * held as any tonic is, so a dominant in root position is held too, over its own pedal.
  */
 function numeralsFinder(
   hypotheses: ReadonlyMap<string, Hypothesis>,
@@ -191,19 +190,14 @@ function numeralsFinder(
       numerals.set(each.chordId, [...(numerals.get(each.chordId) ?? []), each]);
   return ({ chord, from, bass }) => {
     const key = keyAt(from);
-    const [root, , fifth] = pitchClassesOf(chord.chord);
+    const [, , fifth] = pitchClassesOf(chord.chord);
     if (key === undefined || bass === fifth) return [];
     const degreeOf = (each: NumeralHypothesis) =>
       each.numeral.kind === "Diatonic" ? each.numeral.degree : undefined;
     const inKey = (numerals.get(chord.id) ?? []).filter(
       (each) => keyId(each.key) === keyId(key),
     );
-    return [
-      ...inKey.filter((each) => degreeOf(each) === 1).slice(0, 1),
-      ...(bass === root
-        ? inKey.filter((each) => degreeOf(each) === 5).slice(0, 1)
-        : []),
-    ];
+    return inKey.filter((each) => degreeOf(each) === 1).slice(0, 1);
   };
 }
 
@@ -238,37 +232,9 @@ function spanFrom(
 }
 
 /**
- * The span held from the dominant at the index over its pedal: through the chords after it while the bass stays on its root,
- * from chord to chord and through any events between them, and while the key heard stays the dominant's, to the last return of its harmony,
- * if a chord of another harmony comes between. The pedal begins as a member of the chord, becomes a note outside the harmonies above it,
- * and is a member again once the harmony agrees with it (Kostka, Payne & Almén, p. 210).
+ * The pitch classes of the bass from one chord on the path to the next: the bass the first one ends over, the bass of each event between, and the next one's bass.
+ * A bass that moves within a chord, as one rising by step through it does, goes on to the next chord from where it has reached.
  */
-function pedalSpanFrom(
-  placed: readonly Placed[],
-  index: number,
-  isInKey: (placed: Placed) => boolean,
-): readonly Span[] {
-  const first = placed[index] as Placed;
-  const [root] = pitchClassesOf(first.chord.chord);
-  const isOverPedal = (each: Placed) =>
-    each.bass === root && each.lowest === root;
-  let end: Placed | undefined;
-  let hasOther = false;
-  for (let next = index + 1; next < placed.length; next++) {
-    const before = placed[next - 1] as Placed;
-    const after = placed[next] as Placed;
-    if (!isInKey(after) || after.from !== before.to || !isOverPedal(after))
-      break;
-    if (isSameHarmony(first.chord.chord, after.chord.chord)) {
-      if (hasOther) end = after;
-    } else hasOther = true;
-  }
-  return end === undefined || !isOverPedal(first)
-    ? []
-    : [{ from: first, to: end }];
-}
-
-/** The pitch classes of the bass from one chord on the path to the next: the first one's bass, the bass of each event between, and the next one's bass. */
 function bassesBetween(
   heard: Heard,
   before: Placed,
@@ -278,9 +244,19 @@ function bassesBetween(
     { length: Math.max(0, after.from - before.to) },
     (_, offset) => bassAt(heard, before.to + offset)?.pitchClass,
   );
-  return [before.bass, ...between, after.bass].flatMap((each) =>
+  return [before.last ?? before.bass, ...between, after.bass].flatMap((each) =>
     each === undefined ? [] : [each],
   );
+}
+
+/** The pitch class of the bass the path holds under the chord at its last event before the given one, where it holds one. */
+function lastBassOf(
+  heard: Heard,
+  chord: ChordHypothesis,
+  to: number,
+): number | undefined {
+  const noteId = chord.basses.filter((each) => each.from < to).at(-1)?.noteId;
+  return noteId === undefined ? undefined : noteOf(heard, noteId)?.pitchClass;
 }
 
 function bassPitchClassOf(

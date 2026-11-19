@@ -55,7 +55,6 @@ import {
   type Resolution,
   resolvedEmbellishments,
   settled,
-  settledPedal,
   type Toleration,
 } from "#state/harmonicAnalysis/engine/embellishmentHypotheses.ts";
 import type { Expectation } from "#state/harmonicAnalysis/engine/expectation.ts";
@@ -98,6 +97,10 @@ import { derivedModulations } from "#state/harmonicAnalysis/engine/modulationHyp
 import { derivedModulationTechniques } from "#state/harmonicAnalysis/engine/modulationTechniqueHypotheses.ts";
 import { derivedNumerals } from "#state/harmonicAnalysis/engine/numeralHypotheses.ts";
 import { derivedPassingChords } from "#state/harmonicAnalysis/engine/passingChordHypotheses.ts";
+import {
+  pedalNotesFinder,
+  pedalsHeard,
+} from "#state/harmonicAnalysis/engine/pedalHypotheses.ts";
 import { derivedPhraseGroups } from "#state/harmonicAnalysis/engine/phraseGroupHypotheses.ts";
 import { derivedPhrases } from "#state/harmonicAnalysis/engine/phraseHypotheses.ts";
 import { derivedPhraseLayouts } from "#state/harmonicAnalysis/engine/phraseLayoutHypotheses.ts";
@@ -403,16 +406,27 @@ export function revised(
         reasons: [...each.reasons, ...toldBy(heard, found, rankings, each)],
       })),
     );
+    add(
+      pedalsHeard(
+        heard,
+        found,
+        { ...ranked.rankings, Key: keys.ranking },
+        horizon,
+      ),
+    );
+    const pedalNotesAbove = pedalNotesFinder(found.ofKind("Pedal"));
     for (const [id, stretches] of ranked.bassesUnderChords) {
       const chord = found.get(id);
       if (chord?.kind !== "Chord" || !isLive(chord)) continue;
+      const pedalNoteIds = pedalNotesAbove(chord);
       const basses = bassesUnder(
         heard,
         chord.chord,
         withBassesBefore(chord, stretches),
       );
-      if (!equals(basses, chord.basses))
-        found.set(id, withBassesUnder(heard, chord, basses));
+      const named = withBassesUnder(heard, chord, basses, pedalNoteIds);
+      if (!equals(basses, chord.basses) || named.claim !== chord.claim)
+        found.set(id, named);
     }
     const lines = linesAfter(heard, found, ranked.rankings.Bass, memory.voices);
     voices = lines.voices;
@@ -504,9 +518,6 @@ export function revised(
       chords.map((each) => each.hypothesis),
     ),
   );
-  for (const hypothesis of found.values())
-    if (hypothesis.kind === "Embellishment" && hypothesis.role === "Pedal")
-      found.set(hypothesis.id, settledPedal(heard, hypothesis, found));
   rankChordsWithBass();
   const isKept = (id: string) => {
     const hypothesis = found.get(id);

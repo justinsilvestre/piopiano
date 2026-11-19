@@ -1,7 +1,7 @@
 /**
  * What the engine does with the experts' pedal points in a piece: at each of them, whether the other expert marks a pedal on the same pitch class over part of the same music,
  * and what the engine names there at the time (a measure after the pedal ends) and in hindsight (after the whole piece),
- * and where it names pedal tones that no expert marks.
+ * and where it names pedals that no expert marks.
  */
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";

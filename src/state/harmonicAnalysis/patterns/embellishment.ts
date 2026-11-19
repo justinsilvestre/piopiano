@@ -166,6 +166,14 @@ export const embellishmentConditions = {
   } satisfies Record<Role, string>,
 } as const;
 
+/** The conditions of a pedal point's definition besides its return to the harmony, as the analysis checks them (Kostka, Payne & Almén, p. 210; Burstein & Straus, p. 286). */
+export const pedalConditions = {
+  begins:
+    "It begins in the chord on its own root, the tonic or the dominant of the key.",
+  leftOut:
+    "It goes on beneath a chord that leaves it out, or that holds it as its fifth.",
+} as const;
+
 export function motionBetween(midi: number, nextMidi: number): Motion {
   if (midi === nextMidi) return "CommonTone";
   return isStep(midi, nextMidi) ? "Step" : "Leap";
