@@ -1,16 +1,23 @@
 /**
  * The stages of the joint path of chords and the bass: each pairs a chord with a reading of the bass under it, as Temperley ranks
  * two systems that need each other as one, each keeping its own rules, with one rule of how well they fit together (2001, pp. 157–158).
- * The rule of fit is the compatibility of a bass with its chord:
- * - Where a chord begins, it is heard over its own bass, the note it was opened over. Mauch & Dixon take the bass on a chord's first beat
- *   to be the chord's own bass far more often than not (2010, eq. 17), and Kostka, Payne & Almén tell the real bass by its metric placement (p. 134).
- * - A bass that arrives later within the chord counts only weakly (Mauch & Dixon, eq. 18): it costs what a new bass costs, and the chord keeps its inversion.
- *   The notes an accompaniment plays within a chord fill it in and create no inversion (Kostka, Payne & Almén, p. 115).
- * - A bass is a member of its chord (Schultz et al., 2018, fn. 5). A bass held on under a chord that does not hold it is a standing doubt about the chord,
- *   priced as the ranking prices a doubt, at one change of chord, unless it is a pedal: the tonic or dominant of a key that may be heard there,
- *   which began as a member of the chord before, or was already held under it, and goes on under the chords above it
- *   (Kostka, Payne & Almén, p. 210; Burstein & Straus, p. 286).
+ * A chord is a root, a quality and a span, and its inversion is the member the path's bass gives it at each place, so the inversion may change
+ * within the chord's span. The rule of fit is the compatibility of a bass with its chord:
+ * - A bass is a member of its chord (Schultz et al., 2018, fn. 5). Where a chord begins, a bass struck there, or taken up there, is one of its members.
+ * - Where a bass is struck as the chord begins, the chord is heard over that note, or over one of its pitch class held from before:
+ *   Mauch & Dixon take the bass played on a chord's first beat to be the chord's own bass far more often than not (eq. 17),
+ *   and Kostka, Payne & Almén tell the real bass by its metric placement (p. 134). Which member it is gives the chord's inversion there.
+ * - A bass that arrives later within the chord counts only weakly (Mauch & Dixon, 2010, eq. 18): it costs what a new bass costs,
+ *   and a member struck on a beat changes the chord's inversion (see `bassUnder.ts`). The notes an accompaniment plays within a chord fill it in
+ *   (Kostka, Payne & Almén, p. 115), so a bass outside the chord costs nothing more.
+ * - A chord heard without its third over another member than its root is the less usual reading (see `openingDoubts.ts`),
+ *   so the doubts that depend on the bass cost the pair where it begins.
+ * - A bass held on under a chord that does not hold it is a standing doubt about the chord, priced at one change of chord at the chord's start,
+ *   unless it is a pedal: the tonic or dominant of a key that may be heard there, which began as a member of the chord before,
+ *   or was already held under it, and goes on under the chords above it (Kostka, Payne & Almén, p. 210; Burstein & Straus, p. 286).
  *   A pedal is a non-chord tone that the music explains, so it costs the share of a doubt that a confirmed embellishing tone costs of a note outside the chord.
+ * - A six-four over a bass resolves to the root-position dominant on that bass, which falls on the weaker beat (Kostka, Payne & Almén, p. 135),
+ *   so the dominant after it is taken up for nothing where the path holds that bass under both.
  * The numbers are a measure for comparing rival hypotheses, never shown to the user.
  */
 import { CONFIRMED_DECORATION } from "#state/harmonicAnalysis/engine/hypothesisCosts.ts";
@@ -22,8 +29,10 @@ export type ChordPart = Readonly<{
   stage: Stage;
   /** The pitch classes of its members, the root first. */
   pitchClasses: readonly number[];
-  /** The pitch class of the bass it was opened over, if it was opened over one. */
-  bassPitchClass: number | undefined;
+  /** What the chord's doubts that depend on its bass cost where it is heard over the bass from the given event (see `openingDoubts.ts`). */
+  bassDoubtCostOf?: (bass: BassPart, from: number) => number;
+  /** Whether the chord, in root position, resolves a six-four over its root as a dominant does (see `resolutionCosts.ts`). */
+  resolvesSixFour?: (sixFour: ChordPart) => boolean;
 }>;
 
 /** A reading of the bass as the joint path takes it in. */
@@ -50,8 +59,9 @@ type Costs = Readonly<{
 }>;
 
 /**
- * The joint stages: each chord over each reading of its own bass where it begins, and over each reading of the bass that begins later within it.
- * A chord with no reading of its bass where it begins is also heard without one, at the cost of an event without a bass.
+ * The joint stages: each chord over each reading of the bass where it begins, other than one struck there outside it,
+ * and over each reading of the bass that begins later within it.
+ * A chord with no such reading of the bass where it begins is also heard without one, at the cost of an event without a bass.
  * A bass is also heard under no chord, from where it begins and from where each chord ends within it, at the cost of an event without a chord.
  */
 export function chordBassStages(
@@ -73,18 +83,35 @@ export function chordBassStages(
   );
   for (const chord of chords) {
     const chordCostAt = memoized(chord.stage.costAt);
-    const under = basses.filter((each) => isPaired(chord, each));
-    const hasOwnBass = under.some(
+    const paired = basses.filter((each) => isPaired(chord, each));
+    const struckAtStart = new Set(
+      paired.flatMap((each) =>
+        each.stage.start === chord.stage.start ? [each.pitchClass] : [],
+      ),
+    );
+    const under =
+      struckAtStart.size === 0
+        ? paired
+        : paired.filter(
+            (each) =>
+              each.stage.start > chord.stage.start ||
+              struckAtStart.has(each.pitchClass),
+          );
+    const hasBassAtStart = under.some(
       (each) => each.stage.start <= chord.stage.start,
     );
-    for (const bass of [...under, ...(hasOwnBass ? [] : [undefined])]) {
+    for (const bass of [...under, ...(hasBassAtStart ? [] : [undefined])]) {
       const bassCostAt = bassCosts.get(bass?.stage.id ?? "");
+      const start = Math.max(chord.stage.start, bass?.stage.start ?? 0);
+      const fitCost =
+        bass === undefined ? 0 : (chord.bassDoubtCostOf?.(bass, start) ?? 0);
       const stage = jointStage(
         chord,
         bass,
         context,
         (event) =>
           chordCostAt(event) +
+          (event === start ? fitCost : 0) +
           (bass !== undefined &&
           bassCostAt !== undefined &&
           (bass.stage.end === undefined || event < bass.stage.end)
@@ -123,15 +150,19 @@ type Context = Readonly<{
   bassStarts: ReadonlySet<number>;
 }>;
 
-/** Whether the bass sounds within the chord's span and, where it sounds as the chord begins, is the chord's own bass. */
+/** Whether the bass sounds within the chord's span and, where it is struck as the chord begins, is one of its members. */
 function isPaired(chord: ChordPart, bass: BassPart): boolean {
   const { start, end } = chord.stage;
   const isWithin =
     (end === undefined || bass.stage.start < end) &&
     (bass.stage.end === undefined || bass.stage.end > start);
+  return isWithin && (bass.stage.start !== start || isMember(chord, bass));
+}
+
+function isMember(chord: ChordPart, bass: BassPart): boolean {
   return (
-    isWithin &&
-    (bass.stage.start > start || bass.pitchClass === chord.bassPitchClass)
+    bass.pitchClass === undefined ||
+    chord.pitchClasses.includes(bass.pitchClass)
   );
 }
 
@@ -237,15 +268,38 @@ function linkCost(
     return isNewBass ? -chord.stage.entryCost : Number.POSITIVE_INFINITY;
   if (before.stage.end !== start || chord.stage.start !== start)
     return Number.POSITIVE_INFINITY;
+  const isRetaken = !isNewBass && !isSameBass && bass !== undefined;
+  // Only the bass going on may be held into the chord from outside it.
+  if (isRetaken && !isMember(chord, bass)) return Number.POSITIVE_INFINITY;
   // A bass that began before the chord, other than the one going on, is taken up again as the chord begins, as a new bass would be.
-  const retaken =
-    !isNewBass && !isSameBass && bass !== undefined ? bass.stage.entryCost : 0;
+  const retaken = isRetaken ? bass.stage.entryCost : 0;
+  const bassBefore = bassesById.get(previous.bassId ?? "");
   const chordLink =
-    retaken + (chord.stage.linkCostAfter?.(before.stage.id) ?? 0);
+    retaken +
+    (isSixFourResolved(before, bassBefore, chord, bass)
+      ? -chord.stage.entryCost
+      : (chord.stage.linkCostAfter?.(before.stage.id) ?? 0));
   const held = isSameBass ? bassesById.get(bass?.stage.id ?? "") : undefined;
   return (
     chordLink +
     (held === undefined ? 0 : heldBassCost(before, chord, held, start, costs))
+  );
+}
+
+/** Whether the chord before is a six-four over the path's bass, and the chord the root-position dominant on that bass that resolves it. */
+function isSixFourResolved(
+  before: ChordPart,
+  bassBefore: BassPart | undefined,
+  chord: ChordPart,
+  bass: BassPart | undefined,
+): boolean {
+  const fifth = before.pitchClasses[2];
+  return (
+    fifth !== undefined &&
+    bassBefore?.pitchClass === fifth &&
+    bass?.pitchClass === fifth &&
+    chord.pitchClasses[0] === fifth &&
+    (chord.resolvesSixFour?.(before) ?? false)
   );
 }
 

@@ -208,7 +208,7 @@ function sixFourUpperNotesOf(
   chord: ChordHypothesis,
   reaches: Reaches,
 ): readonly Expectation[] {
-  if (!isTonicSixFour(chord.chord, numeral.numeral, chord.bassMember))
+  if (!isTonicSixFour(chord.chord, numeral.numeral, numeral.bassMember))
     return [];
   return membersOf(heard, chord)
     .filter((note) =>

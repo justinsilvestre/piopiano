@@ -85,13 +85,13 @@ function verdictAfterPredominant(
   next: ChordHypothesis,
 ): Verdict {
   const numeral = liveNumeralsOfChord(hypotheses, next.id).find(
-    (each) => keyId(each.key) === keyId(key),
+    (each) => keyId(each.key) === keyId(key) && each.start <= next.start,
   );
   if (numeral === undefined) return false;
   const { harmonicFunction } = numeral;
   if (
     harmonicFunction === "Dominant" ||
-    isTonicSixFour(next.chord, numeral.numeral, next.bassMember)
+    isTonicSixFour(next.chord, numeral.numeral, numeral.bassMember)
   )
     return true;
   return harmonicFunction === "Subdominant" ? undefined : false;

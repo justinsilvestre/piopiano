@@ -16,6 +16,7 @@
  */
 
 import type { Ranking, Segment } from "#state/harmonicAnalysis/analysis.ts";
+import { memberInBassAt } from "#state/harmonicAnalysis/engine/bassUnder.ts";
 import {
   type ChordHypothesis,
   type HeldChordHypothesis,
@@ -93,9 +94,10 @@ export function heldChords(
             to: segment.to,
             bass:
               lowestBassOf(heard, segment, beatEndOf(heard, segment.from)) ??
-              memberInBassOf(chord),
+              bassPitchClassOf(chord, segment.from),
             lowest:
-              lowestBassOf(heard, segment, Infinity) ?? memberInBassOf(chord),
+              lowestBassOf(heard, segment, Infinity) ??
+              bassPitchClassOf(chord, segment.from),
           },
         ]
       : [];
@@ -281,8 +283,11 @@ function bassesBetween(
   );
 }
 
-function memberInBassOf(chord: ChordHypothesis): number | undefined {
-  return pitchClassesOf(chord.chord)[chord.bassMember];
+function bassPitchClassOf(
+  chord: ChordHypothesis,
+  event: number,
+): number | undefined {
+  return pitchClassesOf(chord.chord)[memberInBassAt(chord, event)];
 }
 
 /** Whether each pitch class lies a step or half step from the one before, in either direction and any octave, or repeats it. */
@@ -349,7 +354,8 @@ function outermost(spans: readonly HeldSpan[]): readonly HeldSpan[] {
 }
 
 function opened({ from, to, numeral }: HeldSpan): HeldChordHypothesis {
-  const { chord, bassMember } = from.chord;
+  const { chord } = from.chord;
+  const bassMember = memberInBassAt(from.chord, from.from);
   return {
     kind: "HeldChord",
     id: `held:${from.chord.id}:${to.from}`,

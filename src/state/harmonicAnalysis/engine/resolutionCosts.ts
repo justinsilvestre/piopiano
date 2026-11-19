@@ -3,6 +3,7 @@
  * A dominant tends to resolve to its tonic (Burstein & Straus, p. 163), and an applied dominant to the triad it is applied to (Kostka, Payne & Almén, p. 256).
  * A leading-tone chord has a dominant function too and resolves to its tonic (Kostka, pp. 102, 242), and an applied one to the triad it is applied to (p. 276).
  * A six-four chord over a bass note resolves to the root-position dominant on that note, which falls on the weaker beat or part of the beat (Kostka, p. 135).
+ * Which member each chord has in the bass is the joint path's to say, so that link is priced where chords and the bass are ranked together (`chordBassStages.ts`).
  */
 
 import {
@@ -91,12 +92,10 @@ export function resolutionCostsAmong(
 function linkCost(
   previous: Hypothesis | undefined,
   chord: ChordHypothesis,
-  entryCost: number,
+  _entryCost: number,
   resolvesAfter: (previous: ChordHypothesis) => (next: Chord) => boolean,
 ): number {
   if (previous?.kind !== "Chord") return 0;
-  // The dominant after a cadential six-four is expected, and expected on a weaker beat, so taking it up costs nothing.
-  if (resolvesSixFour(previous, chord)) return -entryCost;
   return resolvesAfter(previous)(chord.chord) ? RESOLUTION : 0;
 }
 
@@ -170,19 +169,16 @@ function keysCoveringFinder(
   };
 }
 
-/** Whether the second chord is a major triad or dominant seventh in root position on the bass note of the first, a triad in second inversion. */
-function resolvesSixFour(
-  sixFour: ChordHypothesis,
-  dominant: ChordHypothesis,
-): boolean {
-  const bass = pitchClassesOf(sixFour.chord)[FIFTH];
+/**
+ * Whether the second chord is a major triad or dominant seventh whose root is the fifth of the first, a major or minor triad:
+ * the dominant a six-four over that fifth resolves to, where both stand on it.
+ */
+export function resolvesSixFour(sixFour: Chord, dominant: Chord): boolean {
   return (
-    familyOf(sixFour.chord) === "Triad" &&
-    ["Major", "Minor"].includes(sixFour.chord.quality) &&
-    sixFour.bassMember === FIFTH &&
-    dominant.bassMember === 0 &&
-    ["Major", "DominantSeventh"].includes(dominant.chord.quality) &&
-    pitchClassesOf(dominant.chord)[0] === bass
+    familyOf(sixFour) === "Triad" &&
+    ["Major", "Minor"].includes(sixFour.quality) &&
+    ["Major", "DominantSeventh"].includes(dominant.quality) &&
+    pitchClassesOf(dominant)[0] === pitchClassesOf(sixFour)[FIFTH]
   );
 }
 

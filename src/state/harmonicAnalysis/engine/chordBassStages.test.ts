@@ -9,7 +9,9 @@ import type { Stage } from "#state/harmonicAnalysis/engine/pathStage.ts";
 import { bestPath } from "#state/harmonicAnalysis/engine/pathTrace.ts";
 
 const C = 0;
+const D = 2;
 const E = 4;
+const F = 5;
 const G = 7;
 const C_MAJOR = [C, E, G];
 const G_MAJOR = [G, 11, 2];
@@ -34,12 +36,12 @@ function chord(
   id: string,
   span: readonly [number, number | undefined],
   pitchClasses: readonly number[],
-  bassPitchClass: number,
+  parts: Partial<ChordPart> = {},
 ): ChordPart {
   return {
     stage: stage(id, span, { entryCost: 1 }),
     pitchClasses,
-    bassPitchClass,
+    ...parts,
   };
 }
 
@@ -88,23 +90,34 @@ function bestCost(
 }
 
 describe("chordBassStages", () => {
-  describe("when the chord's root is struck on its first strong beat over a bass held from before", () => {
-    it("takes the root as the bass, though the held bass alone would cost less", () => {
-      const chords = [chord("C", [0, undefined], C_MAJOR, C)];
+  describe("when a bass outside the chord is struck where it begins", () => {
+    it("hears the chord over a bass that is one of its members", () => {
+      const chords = [chord("C", [0, undefined], C_MAJOR)];
       const basses = [
-        bass("held E", [0, undefined], E),
-        bass("struck C", [0, undefined], C, { entryCost: 1 }),
+        bass("struck D", [0, undefined], D),
+        bass("struck C", [0, undefined], C, { entryCost: 3 }),
       ];
       expect(bassesOnBestPath(chords, basses, 3)).toEqual(["struck C"]);
     });
   });
 
+  describe("when a member is struck in the bass where the chord begins", () => {
+    it("hears the chord over it rather than over another member held from before", () => {
+      const chords = [chord("C", [1, undefined], C_MAJOR)];
+      const basses = [
+        bass("held G", [0, undefined], G),
+        bass("struck E", [1, undefined], E, { entryCost: 1 }),
+      ];
+      expect(bassesOnBestPath(chords, basses, 3).at(-1)).toBe("struck E");
+    });
+  });
+
   describe("when a weaker bass note comes later under the same chord", () => {
-    it("keeps the chord, heard over its first bass, rather than changing to the chord over the new bass", () => {
+    it("keeps the chord, changing only its bass", () => {
       const chords = [
-        chord("C", [0, undefined], C_MAJOR, C),
-        chord("C until G", [0, 2], C_MAJOR, C),
-        chord("C/G", [2, undefined], C_MAJOR, G),
+        chord("C", [0, undefined], C_MAJOR),
+        chord("C until G", [0, 2], C_MAJOR),
+        chord("G", [2, undefined], G_MAJOR),
       ];
       const basses = [
         bass("C", [0, 2], C),
@@ -118,14 +131,48 @@ describe("chordBassStages", () => {
     });
   });
 
-  describe("when the chord is heard over a reading of the bass that is not its own", () => {
-    it("pairs the chord only with readings of its own bass where it begins", () => {
-      const chords = [chord("C/G", [0, undefined], C_MAJOR, G)];
-      const basses = [
-        bass("held C", [0, undefined], C),
-        bass("struck G", [0, undefined], G, { entryCost: 3 }),
+  describe("when a bass outside the chord is struck later within it", () => {
+    const costOver = (pitchClass: number) =>
+      bestCost(
+        [chord("C", [0, undefined], C_MAJOR)],
+        [bass("C", [0, 2], C), bass("later", [2, undefined], pitchClass)],
+        3,
+      );
+
+    it("costs no more than a member would, as a note filling in the chord", () => {
+      expect(costOver(F)).toBe(costOver(G));
+    });
+  });
+
+  describe("when the chord's doubts depend on its bass", () => {
+    it("prices them where the chord is heard over that bass", () => {
+      const chords = [
+        chord("C", [0, undefined], C_MAJOR, {
+          bassDoubtCostOf: (each) => (each.pitchClass === G ? 5 : 0),
+        }),
       ];
-      expect(bassesOnBestPath(chords, basses, 3)).toEqual(["struck G"]);
+      const basses = [
+        bass("G", [0, undefined], G),
+        bass("C", [0, undefined], C, { entryCost: 1 }),
+      ];
+      expect(bassesOnBestPath(chords, basses, 3)).toEqual(["C"]);
+    });
+  });
+
+  describe("when a six-four is followed by the dominant on its bass", () => {
+    it("takes the dominant up for nothing where the path holds that bass under both", () => {
+      const costWith = (resolves: boolean) =>
+        bestCost(
+          [
+            chord("C", [0, 2], C_MAJOR),
+            chord("G", [2, undefined], G_MAJOR, {
+              resolvesSixFour: () => resolves,
+            }),
+          ],
+          [bass("G", [0, undefined], G)],
+          3,
+        );
+      expect(costWith(false) - costWith(true)).toBe(1);
     });
   });
 
@@ -133,10 +180,7 @@ describe("chordBassStages", () => {
     it("costs less when the held note is the tonic, as a pedal is", () => {
       const heldUnder = (pitchClass: number) =>
         bestCost(
-          [
-            chord("C", [0, 2], C_MAJOR, pitchClass),
-            chord("G", [2, undefined], G_MAJOR, pitchClass),
-          ],
+          [chord("C", [0, 2], C_MAJOR), chord("G", [2, undefined], G_MAJOR)],
           [bass("held", [0, undefined], pitchClass)],
           3,
         );

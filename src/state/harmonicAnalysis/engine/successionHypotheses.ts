@@ -154,9 +154,20 @@ function numeralSuccessions(
         standing.isHeardAt(key, first.start) &&
         standing.isHeardAt(key, second.start),
     );
+  // A numeral and the next follow one another where one chord ends and the next begins, not where the bass moves within a chord.
+  const chordStartOf = (numeral: NumeralHypothesis) =>
+    hypotheses.get(numeral.chordId)?.start;
   return numerals.flatMap((first) => {
-    if (first.end === undefined || !near.has(first.id)) return [];
-    const next = startingAt(first.key, first.end);
+    const { end } = first;
+    if (
+      end === undefined ||
+      !near.has(first.id) ||
+      hypotheses.get(first.chordId)?.end !== end
+    )
+      return [];
+    const next = startingAt(first.key, end).filter(
+      (each) => chordStartOf(each) === end,
+    );
     return next.flatMap((second) => [
       ...(isDeceptive(hypotheses, first, second) && isHeld(first, second)
         ? [deceptive(first, second)]
@@ -182,10 +193,11 @@ function isDeceptive(
   const chord = hypotheses.get(first.chordId);
   const isSixFour =
     chord?.kind === "Chord" &&
-    chord.bassMember === 2 &&
+    first.bassMember === 2 &&
     familyOf(chord.chord) === "Triad";
   const goal = hypotheses.get(second.chordId);
-  const isGoalInRootPosition = goal?.kind === "Chord" && goal.bassMember === 0;
+  const isGoalInRootPosition =
+    goal?.kind === "Chord" && second.bassMember === 0;
   return (
     isDominantOfKey(first.numeral) &&
     !isSixFour &&
@@ -207,7 +219,7 @@ function isSubstitutedSixth(
     first.numeral.degree === 3 &&
     ["Diatonic", "Augmented"].includes(first.numeral.kind) &&
     chord.chord.quality === quality &&
-    chord.bassMember === 1 &&
+    first.bassMember === 1 &&
     isTonic(second.numeral)
   );
 }

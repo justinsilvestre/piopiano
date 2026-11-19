@@ -2,6 +2,7 @@
  * The expectations a sequence raises. Once a sequence has started, a listener expects its pattern of root motion to go on (see `patterns/functionRules.ts`),
  * so each chord heard as part of it, from the one that completes its first repetition, expects the chord after it to move as the pattern does.
  */
+import { firstMemberInBass } from "#state/harmonicAnalysis/engine/bassUnder.ts";
 import type { Expectation } from "#state/harmonicAnalysis/engine/expectation.ts";
 import {
   expectationOfChord,
@@ -108,7 +109,7 @@ function continues(
   step: number,
 ): boolean {
   return (
-    (entry.admits?.(next.chord, next.bassMember) ?? true) &&
+    (entry.admits?.(next.chord, firstMemberInBass(next)) ?? true) &&
     chordId(next.chord) !== chordId(chord.chord) &&
     rootStep(chord.chord, next.chord) === step
   );

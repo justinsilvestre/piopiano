@@ -9,7 +9,7 @@ import {
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import type { ComparedSpan } from "./analyst-comparison.ts";
 import type { TimedLabel } from "./roman-text-timeline.ts";
-import { isSameKey, readsChordAs } from "./same-reading.ts";
+import { isSameKey, readsChordReadingAs } from "./same-reading.ts";
 import { isShownAt } from "./shown-at.ts";
 import { stretchesOf } from "./time-agreement.ts";
 
@@ -98,7 +98,7 @@ function tallyOf(
       (each) => reading !== undefined && isShownAt(reading, each, event),
     );
     const kept = [span.first, span.second].filter((label) =>
-      covering.some((each) => readsAs(each, label, layer)),
+      covering.some((each) => readsAs(each, label, layer, event)),
     ).length;
     tally = added(tally, {
       time: length,
@@ -110,12 +110,16 @@ function tallyOf(
   return tally;
 }
 
-function readsAs(hypothesis: Hypothesis, label: TimedLabel, layer: Layer) {
+function readsAs(
+  hypothesis: Hypothesis,
+  label: TimedLabel,
+  layer: Layer,
+  event: number,
+) {
   if (layer === "key")
     return hypothesis.kind === "Key" && isSameKey(hypothesis.key, label.key);
   return (
-    isChordReading(hypothesis) &&
-    readsChordAs(hypothesis.chord, hypothesis.bassMember, label)
+    isChordReading(hypothesis) && readsChordReadingAs(hypothesis, label, event)
   );
 }
 

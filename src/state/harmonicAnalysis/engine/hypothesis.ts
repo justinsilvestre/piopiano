@@ -62,8 +62,11 @@ export type ChordHypothesis = Base &
   Readonly<{
     kind: "Chord";
     chord: Chord;
-    /** Which member of the chord is lowest where the span begins, from 0 for the root. */
-    bassMember: number;
+    /**
+     * The bass under the chord as the likeliest path through it hears it, from where the chord begins and from each event where the bass changes.
+     * It is read off the joint path of chords and the bass, so it gives the chord's inversion at each place without being part of the chord.
+     */
+    basses: readonly BassUnder[];
     /** The members heard: the notes the chord was opened from and the notes in its span, by id. */
     memberIds: readonly number[];
     /** The notes outside the chord that wait for the next note in their line to show whether they decorate it. */
@@ -74,6 +77,14 @@ export type ChordHypothesis = Base &
      */
     doubts: readonly number[];
   }>;
+
+/** The bass under a chord from an event on: the note heard as the bass, if one is, and the member of the chord it gives the chord in the bass, from 0 for the root. */
+export type BassUnder = Readonly<{
+  from: number;
+  noteId: number | undefined;
+  /** A bass outside the chord, or none, leaves the member before it standing, and gives the root where the chord begins over it. */
+  member: number;
+}>;
 
 /**
  * One harmony held across a passage whose chords on the surface embellish it, offered beside those chords as the harmony beneath them.
@@ -110,6 +121,8 @@ export type NumeralHypothesis = Base &
     numeral: Numeral;
     key: Key;
     chordId: string;
+    /** Which member of the chord is in the bass over the numeral's span, from 0 for the root: the numeral's inversion. */
+    bassMember: number;
     /** The chord's function in the key, where the catalog gives it one. */
     harmonicFunction: HarmonicFunction | undefined;
   }>;

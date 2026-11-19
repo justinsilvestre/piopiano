@@ -10,6 +10,7 @@
  * (Burstein & Straus, p. 146; Kostka, Payne & Almén, pp. 135, 139).
  */
 
+import { memberInBassAt } from "#state/harmonicAnalysis/engine/bassUnder.ts";
 import {
   approachOver,
   type Pending,
@@ -237,7 +238,7 @@ function resolvesSixFour(
   note: ObservedNote,
 ): boolean {
   if (
-    hypothesis.bassMember !== FIFTH ||
+    memberInBassAt(hypothesis, note.eventIndex) !== FIFTH ||
     hypothesis.fit < 1 ||
     !isMajorOrMinor(hypothesis.chord)
   )
@@ -270,13 +271,15 @@ function passesOverBass(
   );
 }
 
-/** Whether the bass at the event is the note the chord stands on where it begins, by pitch class. */
+/** Whether the bass at the event is the note the chord stands on there, as the joint path last heard the bass under it, by pitch class. */
 function isOverBassOf(
   heard: Heard,
   hypothesis: ChordHypothesis,
   eventIndex: number,
 ): boolean {
-  const bass = pitchClassesOf(hypothesis.chord)[hypothesis.bassMember];
+  const bass = pitchClassesOf(hypothesis.chord)[
+    memberInBassAt(hypothesis, eventIndex)
+  ];
   return bass !== undefined && bassAt(heard, eventIndex)?.pitchClass === bass;
 }
 

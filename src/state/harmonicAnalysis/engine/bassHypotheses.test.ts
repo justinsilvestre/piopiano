@@ -1,19 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { bassNoteOf } from "#state/harmonicAnalysis/engine/bassHypotheses.ts";
+import { memberInBassAt } from "#state/harmonicAnalysis/engine/bassUnder.ts";
 import { chords } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
-import {
-  bassForTest,
-  chordForTest,
-} from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
-import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
-import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
-import {
-  stepsOf,
-  type TestEvent,
-  type TestNote,
+import type {
+  TestEvent,
+  TestNote,
 } from "#state/harmonicAnalysis/observations/passageForTest.ts";
 
 const right = (name: string, length: number): TestNote => ({ name, length });
@@ -118,7 +110,7 @@ describe("bass hypotheses heard by the engine", () => {
     ).toEqual(["G2", "C3"]);
   });
 
-  it("open a chord over a likely rival reading of the bass, resting on that reading", () => {
+  it("open one chord over the rival readings of the bass, resting on none of them", () => {
     const events: readonly TestEvent[] = [
       {
         at: 0,
@@ -127,10 +119,15 @@ describe("bass hypotheses heard by the engine", () => {
       { at: 0.25, notes: [left("E3", 0.25), right("A4", 0.25)] },
     ];
     const snapshot = snapshotsOf(events).at(-1) as Snapshot;
-    const overC = snapshot.hypotheses.get("chord:1:Am/C");
     expect(
-      overC?.restsOn.map((id) => snapshot.hypotheses.get(id)?.label),
-    ).toEqual(["C3"]);
+      [...snapshot.hypotheses.values()].flatMap((each) =>
+        each.kind === "Chord" &&
+        each.start === 1 &&
+        each.chord.root.letter === "A"
+          ? [[each.id, each.restsOn]]
+          : [],
+      ),
+    ).toEqual([["chord:1:Am", []]]);
   });
 
   it("open no bass from a melody note struck while the bass rests", () => {
@@ -181,9 +178,8 @@ describe("bass hypotheses heard by the engine", () => {
 
     it("opens the chord over the lowest of its notes as it is struck", () => {
       const snapshot = snapshotsOf(blockChord).at(-1) as Snapshot;
-      expect(snapshot.hypotheses.get("chord:1:D/A")).toMatchObject({
-        bassMember: 2,
-      });
+      const chord = snapshot.hypotheses.get("chord:1:D");
+      expect(chord?.kind === "Chord" && memberInBassAt(chord, 1)).toBe(2);
     });
 
     it("keeps the bass heard through its rest as a rival", () => {
@@ -199,25 +195,5 @@ describe("bass hypotheses heard by the engine", () => {
       const snapshot = snapshotsOf(events).at(-1) as Snapshot;
       expect(bassLabels(snapshot)).toEqual(["G3"]);
     });
-  });
-});
-
-describe("bassNoteOf", () => {
-  const heard = heardUpTo(
-    observe(stepsOf([{ at: 0, notes: [right("C4", 0.25), left("E3", 0.25)] }])),
-    0,
-  );
-  const hypotheses = new Map<string, Hypothesis>([
-    ["bass", { ...bassForTest("bass", [0, undefined]), noteId: 0 }],
-  ]);
-
-  it("gives the note of the bass reading the chord stands on", () => {
-    const chord = chordForTest("chord", [0, undefined], ["bass"]);
-    expect(bassNoteOf(heard, hypotheses, chord)?.midi).toBe(60);
-  });
-
-  it("gives the observed bass for a chord standing on no bass reading", () => {
-    const chord = chordForTest("chord", [0, undefined]);
-    expect(bassNoteOf(heard, hypotheses, chord)?.midi).toBe(52);
   });
 });

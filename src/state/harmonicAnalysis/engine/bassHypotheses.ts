@@ -15,7 +15,6 @@ import { assumptions } from "#state/harmonicAnalysis/engine/assumptions.ts";
 import { struckAt } from "#state/harmonicAnalysis/engine/chordJudge.ts";
 import type {
   BassHypothesis,
-  ChordHypothesis,
   Hypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
@@ -195,20 +194,4 @@ function opened(heard: Heard, note: ObservedNote): BassHypothesis {
     ],
     noteId: note.id,
   };
-}
-
-/**
- * The note in the bass of a chord hypothesis: the note of the bass reading it stands on,
- * or the observed bass where it begins if it stands on none.
- */
-export function bassNoteOf(
-  heard: Heard,
-  hypotheses: ReadonlyMap<string, Hypothesis>,
-  chord: ChordHypothesis,
-): ObservedNote | undefined {
-  for (const id of chord.restsOn) {
-    const reading = hypotheses.get(id);
-    if (reading?.kind === "Bass") return noteOf(heard, reading.noteId);
-  }
-  return bassAt(heard, chord.start);
 }

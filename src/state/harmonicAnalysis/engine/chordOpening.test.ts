@@ -124,7 +124,7 @@ describe("openedChords", () => {
           snapshotsOf(brokenChord("F3L", "A4", "C5", "A4", "G4", "C5", "E3L")),
           6,
           "chord:6:C",
-        )?.bassMember,
+        )?.basses[0]?.member,
       ).toBe(1);
     });
 

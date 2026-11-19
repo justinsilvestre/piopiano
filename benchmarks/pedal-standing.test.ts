@@ -40,6 +40,7 @@ const heldOn = (root: string): HeldChordHypothesis => ({
   kind: "HeldChord",
   pattern: heldHarmony,
   chord: chord(root),
+  bassMember: 0,
 });
 
 const readingOf = (hypotheses: readonly Hypothesis[]) => ({

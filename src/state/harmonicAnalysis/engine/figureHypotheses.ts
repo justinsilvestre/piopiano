@@ -6,7 +6,7 @@
  * Each lasts as long as the tones it is made of, and closes once they no longer have their roles.
  */
 
-import { bassNoteOf } from "#state/harmonicAnalysis/engine/bassHypotheses.ts";
+import { bassNoteOf } from "#state/harmonicAnalysis/engine/bassUnder.ts";
 import { statusAfter } from "#state/harmonicAnalysis/engine/derived.ts";
 import type {
   EmbellishmentHypothesis,
@@ -229,7 +229,7 @@ function bassOfDecorated(
     .map((id) => hypotheses.get(id))
     .find((each) => each?.kind === "Chord");
   return chord?.kind === "Chord"
-    ? bassNoteOf(heard, hypotheses, chord)
+    ? bassNoteOf(heard, chord, tone.start)
     : bassAt(heard, tone.start);
 }
 

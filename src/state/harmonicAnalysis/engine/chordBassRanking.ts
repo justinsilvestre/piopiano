@@ -4,13 +4,13 @@
  * so that the bass heard and the chord's inversion come from the same reading of the music.
  * A chord or a bass is measured by the best joint path that takes it in, against the best joint path of all, and becomes unlikely by the layer's margin,
  * which prunes the joint search as Temperley prunes his joint search of pitch spelling and roots (2001, p. 158).
+ * The bass that the best joint path through a chord holds under it is the chord's bass, which gives its inversion at each place.
  */
 import type { Ranking, Segment } from "#state/harmonicAnalysis/analysis.ts";
 import {
   basslessCostAt,
   bassStage,
 } from "#state/harmonicAnalysis/engine/bassCosts.ts";
-import { bassNoteOf } from "#state/harmonicAnalysis/engine/bassHypotheses.ts";
 import {
   type BassPart,
   type ChordBassPair,
@@ -31,6 +31,7 @@ import {
   changeCostAt,
   chordlessCostAt,
 } from "#state/harmonicAnalysis/engine/hypothesisCosts.ts";
+import { bassDoubtsOf } from "#state/harmonicAnalysis/engine/openingDoubts.ts";
 import {
   type PathTables,
   pathStartAt,
@@ -51,7 +52,10 @@ import {
   TOLERANCE,
   unlikelyConditions,
 } from "#state/harmonicAnalysis/engine/ranking.ts";
-import { resolutionCostsAmong } from "#state/harmonicAnalysis/engine/resolutionCosts.ts";
+import {
+  resolutionCostsAmong,
+  resolvesSixFour,
+} from "#state/harmonicAnalysis/engine/resolutionCosts.ts";
 import {
   clippedBefore,
   detourAfter,
@@ -60,17 +64,27 @@ import {
 import {
   type Heard,
   noteOf,
+  previousInLine,
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import {
   modulo,
   pitchClassOf,
 } from "#state/harmonicAnalysis/observations/pitch.ts";
-import { pitchClassesOf } from "#state/harmonicAnalysis/patterns/chord.ts";
+import {
+  type Chord,
+  pitchClassesOf,
+} from "#state/harmonicAnalysis/patterns/chord.ts";
 
 /** The dominant lies a perfect fifth, seven semitones, above the tonic. */
 const FIFTH = 7;
 
 type Side = "Chord" | "Bass";
+
+/** The note heard as the bass under a chord from an event on, or none. */
+export type BassStretch = Readonly<{
+  from: number;
+  noteId: number | undefined;
+}>;
 
 const SIDES: readonly Side[] = ["Chord", "Bass"];
 
@@ -83,6 +97,8 @@ export function rankChordsAndBasses(
 ): Readonly<{
   unlikely: readonly Hypothesis[];
   rankings: Readonly<Record<Side, Ranking>>;
+  /** For each chord ranked and kept, the bass the best joint path through it holds under it, from where the chord begins and where the bass changes. */
+  bassesUnderChords: ReadonlyMap<string, readonly BassStretch[]>;
   /** Where the ranking starts from at the next event. */
   startAfter: RankingStart | undefined;
 }> {
@@ -117,6 +133,7 @@ export function rankChordsAndBasses(
   const isWithin = (each: Hypothesis) => !isBeyondHindsight(each, horizon);
   const sides = { Chord: chords, Bass: basses } as const;
   const unlikely: Hypothesis[] = [];
+  const throughChords = new Map<string, readonly Segment[]>();
   const rankings = Object.fromEntries(
     SIDES.map((side) => {
       const sideOf = sideFinder(pairs, side, hypotheses);
@@ -142,23 +159,37 @@ export function rankChordsAndBasses(
         .filter(
           (each) => isWithin(each) && !isUnlikely(each) && !onBest.has(each.id),
         )
-        .map((each) => ({
-          id: each.id,
-          shortfall: shortfallOf(each.id),
-          detour: detourAfter(
-            sideOf(settledPairs),
-            sideOf(windowPairs),
-            sideOf(throughPair(tables, leastPairs.get(each.id)?.pairId)),
-          ),
-        }))
+        .map((each) => {
+          const through = throughPair(tables, leastPairs.get(each.id)?.pairId);
+          if (side === "Chord") throughChords.set(each.id, through);
+          return {
+            id: each.id,
+            shortfall: shortfallOf(each.id),
+            detour: detourAfter(
+              sideOf(settledPairs),
+              sideOf(windowPairs),
+              sideOf(through),
+            ),
+          };
+        })
         .sort((one, other) => one.shortfall - other.shortfall);
       const ranking: Ranking = { best, alternatives, margin: MARGINS[side] };
       return [side, ranking];
     }),
   ) as Record<Side, Ranking>;
+  const isSetAside = new Set(unlikely.map((each) => each.id));
+  const bassesUnderChords = new Map<string, readonly BassStretch[]>();
+  const under = bassesUnderFinder(pairs, hypotheses);
+  for (const chord of chords) {
+    if (isSetAside.has(chord.id)) continue;
+    const path = throughChords.get(chord.id) ?? bestPairs;
+    const found = under(path, chord.id);
+    if (found.length > 0) bassesUnderChords.set(chord.id, found);
+  }
   return {
     unlikely,
     rankings,
+    bassesUnderChords,
     startAfter:
       horizon <= first
         ? start
@@ -174,6 +205,32 @@ function throughPair(
   pairId: string | undefined,
 ): readonly Segment[] {
   return pairId === undefined ? [] : pathThrough(tables, pairId);
+}
+
+/** Finds the bass a joint path holds under a chord where it takes the chord: the note of each reading of the bass, and none past a reading's end. */
+function bassesUnderFinder(
+  pairs: ReadonlyMap<string, ChordBassPair>,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+): (path: readonly Segment[], chordId: string) => readonly BassStretch[] {
+  return (path, chordId) => {
+    const found: BassStretch[] = [];
+    const add = (from: number, noteId: number | undefined) => {
+      if (found.at(-1)?.noteId !== noteId) found.push({ from, noteId });
+    };
+    for (const step of path) {
+      const pair = pairs.get(step.id) ?? pairOfId(step.id);
+      if (pair.chordId !== chordId) continue;
+      const bass = hypotheses.get(pair.bassId ?? "");
+      if (bass?.kind !== "Bass") {
+        add(step.from, undefined);
+        continue;
+      }
+      add(step.from, bass.noteId);
+      if (bass.end !== undefined && bass.end < step.to)
+        add(bass.end, undefined);
+    }
+    return found;
+  };
 }
 
 /** For each chord or bass, the pair that takes it in with the least shortfall, and that shortfall. */
@@ -240,11 +297,41 @@ function chordParts(
     resolutionCostAfter: resolutionCostsAmong(hypotheses),
     varianceCostAfter: varianceCostsAmong(heard, hypotheses),
   };
+  const chordsById = new Map<string, Chord>(
+    chords.map((each) => [each.id, each.chord]),
+  );
   return chords.map((chord) => ({
     stage: stageOf(heard, chord, context),
     pitchClasses: pitchClassesOf(chord.chord),
-    bassPitchClass: bassNoteOf(heard, hypotheses, chord)?.pitchClass,
+    bassDoubtCostOf: bassDoubtCostFinder(heard, hypotheses, chord),
+    resolvesSixFour: (sixFour) => {
+      const before = chordsById.get(sixFour.stage.id);
+      return before !== undefined && resolvesSixFour(before, chord.chord);
+    },
   }));
+}
+
+/**
+ * What the chord's doubts that depend on its bass cost over each reading of the bass: each as much as one more change of chord where the chord begins,
+ * as its other doubts cost (see `doubtCostOf`). A bass is newly placed where it is struck within the chord, rather than held or struck again from before it.
+ */
+function bassDoubtCostFinder(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  chord: ChordHypothesis,
+): (bass: BassPart) => number {
+  const notes = chord.memberIds.flatMap((id) => noteOf(heard, id) ?? []);
+  const doubt = changeCostAt(heard, chord.start);
+  return (bass) => {
+    const reading = hypotheses.get(bass.stage.id);
+    const note =
+      reading?.kind === "Bass" ? noteOf(heard, reading.noteId) : undefined;
+    if (note === undefined) return 0;
+    const isNew =
+      note.eventIndex >= chord.start &&
+      previousInLine(heard, note)?.midi !== note.midi;
+    return bassDoubtsOf(chord.chord, notes, note, isNew).length * doubt;
+  };
 }
 
 function bassPart(heard: Heard, bass: BassHypothesis): BassPart {

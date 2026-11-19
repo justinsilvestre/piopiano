@@ -68,6 +68,7 @@ const numeralForTest: NumeralHypothesis = {
   numeral: { kind: "Diatonic", degree: 5, text: "V" },
   key: key("C"),
   chordId: "g",
+  bassMember: 0,
   harmonicFunction: undefined,
 };
 

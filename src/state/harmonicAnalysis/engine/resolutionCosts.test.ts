@@ -4,7 +4,10 @@ import {
   keyForTest,
 } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { resolutionCostAfter } from "#state/harmonicAnalysis/engine/resolutionCosts.ts";
+import {
+  resolutionCostAfter,
+  resolvesSixFour,
+} from "#state/harmonicAnalysis/engine/resolutionCosts.ts";
 import type { Chord } from "#state/harmonicAnalysis/patterns/chord.ts";
 import { chord } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
 
@@ -33,16 +36,6 @@ function costOf(first: Chord, second: Chord, keyStart = 0): number {
 
 /** What taking up the second chord costs a path in these tests. */
 const ENTRY_COST = 3;
-
-/** The cost of passing from a G-major chord over D to the given chord, in root position. */
-function costAfterSixFour(second: Chord): number {
-  const sixFour = { ...chordOver("first", [2, 4], chord("G")), bassMember: 2 };
-  const after = chordOver("second", [4, undefined], second);
-  const hypotheses = new Map<string, Hypothesis>(
-    [sixFour, after].map((each) => [each.id, each]),
-  );
-  return resolutionCostAfter(hypotheses, after, ENTRY_COST)("first");
-}
 
 describe("resolutionCostAfter", () => {
   it("lowers the cost of passing from V to I", () => {
@@ -79,15 +72,23 @@ describe("resolutionCostAfter", () => {
     expect(costOf(chord("C"), chord("F"))).toBe(0);
   });
 
-  it("takes away the whole cost of taking up the dominant on the bass of a six-four chord", () => {
-    expect(costAfterSixFour(chord("D"))).toBe(-ENTRY_COST);
-  });
-
-  it("leaves the cost of passing from a six-four chord to any other chord as it is", () => {
-    expect(costAfterSixFour(chord("C"))).toBe(0);
-  });
-
   it("leaves the cost as it is in a key that begins with the dominant", () => {
     expect(costOf(chord("G"), chord("C"), 2)).toBe(0);
+  });
+});
+
+describe("resolvesSixFour", () => {
+  it("holds for the major triad on the fifth of a triad", () => {
+    expect(resolvesSixFour(chord("G"), chord("D"))).toBe(true);
+  });
+
+  it("holds for the dominant seventh on the fifth of a triad", () => {
+    expect(resolvesSixFour(chord("C"), chord("G", "DominantSeventh"))).toBe(
+      true,
+    );
+  });
+
+  it("does not hold for a chord on another root", () => {
+    expect(resolvesSixFour(chord("G"), chord("C"))).toBe(false);
   });
 });

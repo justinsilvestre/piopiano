@@ -19,6 +19,10 @@ import {
   reachOf,
 } from "#state/harmonicAnalysis/engine/answerReach.ts";
 import { revisedBasses } from "#state/harmonicAnalysis/engine/bassHypotheses.ts";
+import {
+  bassesUnder,
+  withBassesUnder,
+} from "#state/harmonicAnalysis/engine/bassUnder.ts";
 import { derivedCadences } from "#state/harmonicAnalysis/engine/cadenceHypotheses.ts";
 import { cadencesFollowingPhrases } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
 import { derivedCadentialSixFours } from "#state/harmonicAnalysis/engine/cadentialSixFourHypotheses.ts";
@@ -27,7 +31,10 @@ import {
   changesBetween,
 } from "#state/harmonicAnalysis/engine/changes.ts";
 import { absorbedChords } from "#state/harmonicAnalysis/engine/chordAbsorption.ts";
-import { rankChordsAndBasses } from "#state/harmonicAnalysis/engine/chordBassRanking.ts";
+import {
+  type BassStretch,
+  rankChordsAndBasses,
+} from "#state/harmonicAnalysis/engine/chordBassRanking.ts";
 import {
   type Judgement,
   judgeEvent,
@@ -396,6 +403,17 @@ export function revised(
         reasons: [...each.reasons, ...toldBy(heard, found, rankings, each)],
       })),
     );
+    for (const [id, stretches] of ranked.bassesUnderChords) {
+      const chord = found.get(id);
+      if (chord?.kind !== "Chord" || !isLive(chord)) continue;
+      const basses = bassesUnder(
+        heard,
+        chord.chord,
+        withBassesBefore(chord, stretches),
+      );
+      if (!equals(basses, chord.basses))
+        found.set(id, withBassesUnder(heard, chord, basses));
+    }
     const lines = linesAfter(heard, found, ranked.rankings.Bass, memory.voices);
     voices = lines.voices;
     for (const line of lines.lines)
@@ -577,6 +595,20 @@ export function revised(
       voices,
     },
   };
+}
+
+/**
+ * The bass the joint path holds under a chord, after the bass the chord was last heard over before the stretch the path takes in:
+ * a chord that began before the music the ranking still weighs keeps the bass it was heard over there.
+ */
+function withBassesBefore(
+  chord: ChordHypothesis,
+  stretches: readonly BassStretch[],
+): readonly BassStretch[] {
+  const from = stretches[0]?.from ?? chord.start;
+  return from <= chord.start
+    ? stretches
+    : [...chord.basses.filter((each) => each.from < from), ...stretches];
 }
 
 /** The chord without the notes pending over it whose reach has passed: they lapse. */

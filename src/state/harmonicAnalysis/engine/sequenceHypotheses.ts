@@ -4,6 +4,7 @@
  * by working back from the latest chords, so the work grows with the number of chord successions, not with the number of paths through them.
  */
 
+import { firstMemberInBass } from "#state/harmonicAnalysis/engine/bassUnder.ts";
 import type {
   ChordHypothesis,
   Hypothesis,
@@ -107,7 +108,7 @@ function isStepOf(
   second: ChordHypothesis,
 ): boolean {
   const isAdmitted = (chord: ChordHypothesis) =>
-    entry.admits?.(chord.chord, chord.bassMember) ?? true;
+    entry.admits?.(chord.chord, firstMemberInBass(chord)) ?? true;
   return (
     isAdmitted(first) &&
     isAdmitted(second) &&
@@ -123,7 +124,7 @@ function longestRuns(
 ): (chord: ChordHypothesis, phase: number) => readonly ChordHypothesis[] {
   const known = new Map<string, readonly ChordHypothesis[]>();
   const isAdmitted = (chord: ChordHypothesis) =>
-    entry.admits?.(chord.chord, chord.bassMember) ?? true;
+    entry.admits?.(chord.chord, firstMemberInBass(chord)) ?? true;
   const longest = (
     chord: ChordHypothesis,
     phase: number,

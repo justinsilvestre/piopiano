@@ -3,7 +3,11 @@
  * One opens once the chord after it begins, and closes when the chords it rests on no longer allow it.
  */
 
-import { bassNoteOf } from "#state/harmonicAnalysis/engine/bassHypotheses.ts";
+import {
+  bassNoteOf,
+  firstMemberInBass,
+  memberInBassAt,
+} from "#state/harmonicAnalysis/engine/bassUnder.ts";
 import type {
   ChordHypothesis,
   EmbellishingChordHypothesis,
@@ -53,10 +57,9 @@ export function derivedPassingChords(
   );
   const startingAt = startingAtFinder(hypotheses, "Chord");
   const endingAt = endingAtFinder(hypotheses, "Chord");
-  const bassMidiOf = (chord: ChordHypothesis | undefined) =>
-    chord === undefined
-      ? undefined
-      : bassNoteOf(heard, hypotheses, chord)?.midi;
+  // The chord before is heard over its bass as the middle chord begins, and the others over their bass where they begin.
+  const bassMidiOf = (chord: ChordHypothesis | undefined, event?: number) =>
+    chord === undefined ? undefined : bassNoteOf(heard, chord, event)?.midi;
   const isNear = anchorsNear(chords, changes, ranges);
   const found = new Map<string, EmbellishingChordHypothesis>();
   for (const middle of chords) {
@@ -69,7 +72,7 @@ export function derivedPassingChords(
       .find((each) => differs(each) && each.start < middle.start);
     const after = startingAt(middle.end).find(differs);
     const [beforeBass, bass, afterBass] = [
-      bassMidiOf(before),
+      bassMidiOf(before, middle.start - 1),
       bassMidiOf(middle),
       bassMidiOf(after),
     ];
@@ -84,12 +87,12 @@ export function derivedPassingChords(
     const isPedal =
       beforeBass === bass &&
       afterBass === bass &&
-      middle.bassMember === 2 &&
+      firstMemberInBass(middle) === 2 &&
       endingAt(middle.start).some(
-        (each) => differs(each) && each.bassMember === 0,
+        (each) => differs(each) && memberInBassAt(each, middle.start - 1) === 0,
       ) &&
       startingAt(middle.end).some(
-        (each) => differs(each) && each.bassMember === 0,
+        (each) => differs(each) && firstMemberInBass(each) === 0,
       );
     const role = isPedal ? "Pedal" : roleOfBass(beforeBass, bass, afterBass);
     if (role === undefined) continue;
@@ -147,7 +150,7 @@ function opened(
         ? pedalSixFour
         : role === "Neighbor"
           ? neighborChord
-          : middle.bassMember === 2
+          : firstMemberInBass(middle) === 2
             ? passingSixFour
             : passingChord,
     start: middle.start,

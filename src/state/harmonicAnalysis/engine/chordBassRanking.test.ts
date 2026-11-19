@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bassNoteOf } from "#state/harmonicAnalysis/engine/bassHypotheses.ts";
+import { bassNoteOf } from "#state/harmonicAnalysis/engine/bassUnder.ts";
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
 import {
@@ -45,7 +45,7 @@ function contradictionsOf(events: readonly TestEvent[]): readonly number[] {
   return (snapshot.rankings.Chord?.best ?? []).flatMap((step) => {
     const chord = snapshot.hypotheses.get(step.id);
     if (chord?.kind !== "Chord") return [];
-    const own = bassNoteOf(heard, snapshot.hypotheses, chord);
+    const own = bassNoteOf(heard, chord, step.from);
     const taken = basses.find(
       (each) => each.from <= step.from && step.from < each.to,
     );
@@ -55,8 +55,58 @@ function contradictionsOf(events: readonly TestEvent[]): readonly number[] {
   });
 }
 
+const low = (name: string, length = 0.25): TestNote => ({
+  name,
+  length,
+  hand: "LeftHand",
+});
+
+/**
+ * V⁷–I in C major, the tonic held through the next downbeat while its bass falls to G there, then V⁷ and I:
+ * the bass reaching the tonic's fifth under it, as at Mozart K. 545/3 m. 69.
+ */
+const tonicOverNewBass: readonly TestEvent[] = [
+  { at: 0, notes: [low("G2"), right("B4", 0.25), right("F4", 0.25)] },
+  { at: 0.25, notes: [low("C3"), right("C5", 0.25), right("E4", 0.25)] },
+  { at: 0.5, notes: [low("C3"), right("G4", 0.25), right("E4", 0.25)] },
+  { at: 0.75, notes: [low("C3"), right("E5", 0.25), right("G4", 0.25)] },
+  { at: 1, notes: [low("G2"), right("E5", 0.25), right("C5", 0.25)] },
+  { at: 1.25, notes: [low("G2"), right("D5", 0.25), right("B4", 0.25)] },
+  { at: 1.5, notes: [low("G2"), right("F4", 0.25), right("B4", 0.25)] },
+  { at: 1.75, notes: [low("C3"), right("C5", 0.5), right("E4", 0.5)] },
+];
+
+/** The Roman numerals the best path takes at the event, in the key it takes there. */
+function numeralsTakenAt(
+  events: readonly TestEvent[],
+  event: number,
+): readonly string[] {
+  const snapshot = snapshotsOf(events).at(-1) as Snapshot;
+  const at = (kind: "Chord" | "Key") =>
+    snapshot.rankings[kind]?.best.find(
+      (each) => each.from <= event && event < each.to,
+    )?.id;
+  const key = snapshot.hypotheses.get(at("Key") ?? "");
+  return [...snapshot.hypotheses.values()].flatMap((each) =>
+    each.kind === "Numeral" &&
+    each.chordId === at("Chord") &&
+    key?.kind === "Key" &&
+    each.restsOn.includes(key.id) &&
+    each.start <= event &&
+    (each.end === undefined || event < each.end)
+      ? [each.numeral.text]
+      : [],
+  );
+}
+
 describe("rankChordsAndBasses", () => {
   it("hears each chord on the best path over the bass it names", () => {
     expect(contradictionsOf(sixFourOverStoppedBass)).toEqual([]);
+  });
+
+  describe("when the bass moves to another member under a chord", () => {
+    it("names the chord with the new inversion there", () => {
+      expect(numeralsTakenAt(tonicOverNewBass, 4)).toEqual(["I⁶₄"]);
+    });
   });
 });
