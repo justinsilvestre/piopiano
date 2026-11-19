@@ -10,8 +10,7 @@ import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
 import { phrasesEndingFinder } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
 import {
   chordsBeginningWith,
-  type Dependence,
-  dependenceOf,
+  groundGroupsOf,
   supportsAmong,
 } from "#state/harmonicAnalysis/engine/dependence.ts";
 import {
@@ -80,7 +79,7 @@ export function likelihoodsAmong(
       ranked.get(hypothesis.id) ??
       Math.min(
         likelihoodFromGrounds(
-          dependenceOf(hypothesis),
+          hypothesis,
           supportsAmong(
             (id) => hypotheses.get(id),
             () => chordsBeginningWith(hypotheses, hypothesis),
@@ -122,22 +121,18 @@ export function likelihoodBehind(shortfall: number, kind: RankedKind): number {
 }
 
 /**
- * The likelihood a hypothesis takes from the hypotheses it rests on. Where it needs them all, it is as likely as the least likely of them.
- * Where it needs any one of each kind, it is as likely as the likeliest of each kind, and as the least likely of those. Where they only suggested it, it has 1.
+ * The likelihood a hypothesis takes from the hypotheses it rests on: of the groups of grounds it needs one of (see `groundGroupsOf`),
+ * as likely as the likeliest of each group, and as the least likely of those. Where it needs none, it has 1.
  */
 function likelihoodFromGrounds(
-  dependence: Dependence,
+  hypothesis: Hypothesis,
   grounds: readonly Hypothesis[],
   likelihoodOf: (hypothesis: Hypothesis) => number,
 ): number {
-  if (dependence === "Suggested" || grounds.length === 0) return 1;
-  if (dependence === "All") return Math.min(...grounds.map(likelihoodOf));
-  const kinds = [...new Set(grounds.map((each) => each.kind))];
   return Math.min(
-    ...kinds.map((kind) =>
-      Math.max(
-        ...grounds.filter((each) => each.kind === kind).map(likelihoodOf),
-      ),
+    1,
+    ...groundGroupsOf(hypothesis, grounds).map((group) =>
+      Math.max(...group.map(likelihoodOf)),
     ),
   );
 }

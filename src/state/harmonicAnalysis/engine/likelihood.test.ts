@@ -3,6 +3,7 @@ import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
 import type { Detour } from "#state/harmonicAnalysis/detour.ts";
 import {
   bassForTest,
+  cadentialSixFourPassageForTest,
   chordForTest,
   keyForTest,
 } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
@@ -175,6 +176,32 @@ describe("likelihoodBehind", () => {
     expect(
       [2, 2.4, 5.2, 5.5].map((shortfall) => likelihoodBehind(shortfall, "Key")),
     ).toEqual([0.71, 0.66, 0.41, 0.39]);
+  });
+});
+
+describe("likelihoodsAmong, for a cadential six-four with two rival resolutions", () => {
+  const chords: Ranking = {
+    best: [
+      { id: "six-four-chord", from: 0, to: 2 },
+      { id: "dominant-chord", from: 2, to: 4 },
+    ],
+    alternatives: [
+      { id: "dominant-seventh-chord", shortfall: 1, detour: noDetour },
+    ],
+    margin: 2,
+  };
+  const passageKeys: Ranking = {
+    best: [{ id: "key", from: 0, to: 4 }],
+    alternatives: [],
+    margin: 8,
+  };
+  const likelihoods = likelihoodsAmong(
+    new Map(cadentialSixFourPassageForTest().map((each) => [each.id, each])),
+    { Chord: chords, Key: passageKeys },
+  );
+
+  it("finds it as likely as its likelier resolution", () => {
+    expect(likelihoods.get("cadential")).toBe(1);
   });
 });
 

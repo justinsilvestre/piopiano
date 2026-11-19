@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { steps } from "#state/harmonicAnalysis/clementiSonatinaSteps.ts";
 import { pathWithDetour } from "#state/harmonicAnalysis/detour.ts";
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
+import { cadentialSixFourPassageForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import {
   likeliestWayOfHearing,
   segmentAt,
@@ -106,5 +107,31 @@ describe("takes", () => {
 
   it("fails for a hypothesis that is ruled out", () => {
     expect(takes(likeliest, hypotheses, "melody:17:Passing")).toBe(false);
+  });
+
+  describe("for a cadential six-four with two rival resolutions", () => {
+    const passage = new Map(
+      cadentialSixFourPassageForTest().map((each) => [each.id, each]),
+    );
+    /** A way of hearing that takes the six-four and then the chord given. */
+    const wayResolvedBy = (dominantChordId: string) => ({
+      Key: [{ id: "key", from: 0, to: 4 }],
+      Chord: [
+        { id: "six-four-chord", from: 0, to: 2 },
+        { id: dominantChordId, from: 2, to: 4 },
+      ],
+    });
+
+    it("holds where the way of hearing takes the one resolution", () => {
+      expect(takes(wayResolvedBy("dominant-chord"), passage, "cadential")).toBe(
+        true,
+      );
+    });
+
+    it("holds where the way of hearing takes the other", () => {
+      expect(
+        takes(wayResolvedBy("dominant-seventh-chord"), passage, "cadential"),
+      ).toBe(true);
+    });
   });
 });
