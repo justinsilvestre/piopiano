@@ -51,17 +51,18 @@ export function covers(id: string, steps: readonly Step[]): readonly NoteRef[] {
       );
     }
 
-    case "InKey":
+    case "InKey": {
+      const struck = Detect.struck(steps);
       if (
-        equals(keyOfExcerpt(steps, KeyFinding.ofSteps(steps)), detector.value)
+        equals(
+          keyOfExcerpt(steps, KeyFinding.ofSteps(steps)),
+          detector.value,
+        ) &&
+        hasKeyNotes(detector.value, DetectPitch.pitchClassesOf(struck))
       )
-        return Detect.unique(
-          Detect.struckWhere(
-            (each) => isKeyNote(detector.value[0], each),
-            steps,
-          ),
-        );
+        return Detect.unique(Detect.refsOf(struck));
       return [];
+    }
 
     case "AfterRests":
       return DetectRhythm.rests(detector.value, steps);
@@ -131,20 +132,46 @@ export function keyOfHand(
 }
 
 /**
- * Whether a struck note is one that the key pattern of a key with the given key signature covers:
- * a note the signature alters, or any note when the signature has no sharps or flats.
+ * Whether music in a key, given as its key signature's sharps or flats and its mode, that strikes the given pitch classes (a bit set with bit 0 for C)
+ * contains the key's pattern: it strikes a note the signature alters, or any note for a key that needs none.
  */
-function isKeyNote(fifths: number, each: Detect.Struck): boolean {
-  return fifths === 0 || DetectPitch.isAlteredBySignature(fifths, each);
+export function hasKeyNotes(
+  key: readonly [number, Mode],
+  pitchClasses: number,
+): boolean {
+  if (pitchClasses === 0) return false;
+  if (!needsSignatureNote(key)) return true;
+  return (DetectPitch.alteredPitchClasses(key[0]) & pitchClasses) !== 0;
 }
 
 /**
- * Whether music in a key with the given key signature, striking the given pitch classes (a bit set with bit 0 for C), contains that key's pattern:
- * it strikes a note the signature alters, or any note when the signature has no sharps or flats.
+ * Whether a key's pattern needs a note that the key signature alters.
+ * A key whose signature has no sharps or flats needs none, and neither does a key that the Initial level introduces,
+ * since there each hand keeps to the five notes from the key note up, which include none of them.
  */
-export function hasKeyNotes(fifths: number, pitchClasses: number): boolean {
-  if (fifths === 0) return pitchClasses !== 0;
-  return (DetectPitch.alteredPitchClasses(fifths) & pitchClasses) !== 0;
+function needsSignatureNote(key: readonly [number, Mode]): boolean {
+  return (
+    key[0] !== 0 && keys.find((each) => equals(each.key, key))?.level !== 0
+  );
+}
+
+/**
+ * The notes of an excerpt that a key pattern covers and that its key signature alters, such as the F sharps of an excerpt in G major, in step order.
+ * They count for half of how well the key is read. A key that needs no such note has none.
+ */
+export function signatureNotes(
+  id: string,
+  steps: readonly Step[],
+): readonly NoteRef[] {
+  const key = keyOfPattern(id);
+  if (key === undefined || !needsSignatureNote(key)) return [];
+  if (covers(id, steps).length === 0) return [];
+  return Detect.unique(
+    Detect.struckWhere(
+      (each) => DetectPitch.isAlteredBySignature(key[0], each),
+      steps,
+    ),
+  );
 }
 
 export function detectorFor(id: string): Detector {
@@ -390,7 +417,7 @@ function isPresent(
 
     case "InKey":
       return (
-        struck.some((each) => isKeyNote(detector.value[0], each)) &&
+        hasKeyNotes(detector.value, DetectPitch.pitchClassesOf(struck)) &&
         equals(keyOfHand(steps, excerptKey, key), detector.value)
       );
 

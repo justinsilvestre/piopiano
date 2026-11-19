@@ -37,6 +37,7 @@ function attempt(
       patternId,
       correct: Math.round(share * 10),
       total: 10,
+      signatureNotes: undefined,
     })),
     tempoBpm: 80,
     startedAt: minute * 60000,
@@ -62,7 +63,27 @@ function scored(
       patternId,
       correct,
       total,
+      signatureNotes: undefined,
     })),
+  };
+}
+
+/** A daily attempt at the given minute with a result for G major: the notes right of all its notes, and of its F sharps. */
+function inGMajor(
+  minute: number,
+  [correct, total]: readonly [number, number],
+  [sharpsCorrect, sharps]: readonly [number, number],
+): ExerciseAttempt {
+  return {
+    ...attempt("LevelCheck", minute, []),
+    patternResults: [
+      {
+        patternId: "key-g-major",
+        correct,
+        total,
+        signatureNotes: { correct: sharpsCorrect, total: sharps },
+      },
+    ],
   };
 }
 
@@ -254,6 +275,17 @@ describe("Standing", () => {
     });
   });
 
+  describe("levelCheckVerdict, for a key", () => {
+    it("counts the notes its signature alters for half of its summed share", () => {
+      expect(
+        Standing.levelCheckVerdict([
+          inGMajor(0, [10, 10], [1, 1]),
+          inGMajor(1, [9, 10], [0, 1]),
+        ]).fellShort,
+      ).toEqual(["key-g-major"]);
+    });
+  });
+
   describe("countedAttempts", () => {
     it("leaves out attempts whose exercise is unknown", () => {
       expect(Standing.countedAttempts([], history([1]))).toEqual([]);
@@ -307,6 +339,17 @@ describe("Standing", () => {
   });
 
   describe("recentOutcomes", () => {
+    it("counts the notes a key signature alters for half of the key's share", () => {
+      expect(
+        Standing.recentOutcomes(
+          "key-g-major",
+          1,
+          [exercise],
+          [inGMajor(0, [29, 30], [0, 1])],
+        )[0]?.share,
+      ).toEqual(0.5);
+    });
+
     it("gives the last attempts' shares, most recent first", () => {
       expect(
         Standing.recentOutcomes(

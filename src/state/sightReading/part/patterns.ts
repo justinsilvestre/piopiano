@@ -404,7 +404,7 @@ function find(
     case "InKey":
       return [
         equals(combined.excerptKey, detector.value) &&
-          Pattern.hasKeyNotes(detector.value[0], pitchClassesIn(combined)),
+          Pattern.hasKeyNotes(detector.value, pitchClassesIn(combined)),
         counts,
       ];
     case "AfterRests":

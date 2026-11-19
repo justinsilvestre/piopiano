@@ -245,6 +245,7 @@ function attemptOn(
       patternId,
       correct: Math.round(share * 10),
       total: 10,
+      signatureNotes: undefined,
     })),
     tempoBpm: 72,
     startedAt: daysAgo(days),

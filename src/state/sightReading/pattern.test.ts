@@ -151,22 +151,18 @@ describe("SightReading.Pattern", () => {
   });
 
   describe("covers", () => {
-    it("covers the notes of a tune that its key signature makes flat, with the key pattern of its key", () => {
-      expect(Pattern.covers("key-g-minor", gMinorTune)).toEqual([
-        { stepIndex: 1, midi: 70 },
-      ]);
+    it("covers every struck note of a tune with the key pattern of its key", () => {
+      expect(Pattern.covers("key-g-minor", gMinorTune).length).toEqual(8);
     });
 
-    it("covers the B flats of the G-minor piece that the pattern finders are compared on", () => {
+    it("covers every struck note of the G-minor piece that the pattern finders are compared on", () => {
       expect(
         Pattern.covers("key-g-minor", PartFixtures.inGMinor).length,
-      ).toEqual(2);
+      ).toEqual(16);
     });
 
-    it("covers the F sharps of a tune in G major", () => {
-      expect(Pattern.covers("key-g-major", gMajorScale)).toEqual([
-        { stepIndex: 6, midi: 78 },
-      ]);
+    it("covers every struck note of a tune in G major", () => {
+      expect(Pattern.covers("key-g-major", gMajorScale).length).toEqual(8);
     });
 
     it("covers nothing of a tune in G major without an F sharp", () => {
@@ -210,6 +206,28 @@ describe("SightReading.Pattern", () => {
 
     it("names C major for a tune in C major", () => {
       expect(Pattern.present(cMajorScale)).toContain("key-c-major");
+    });
+
+    it("names D minor for a tune from D up to A, which strikes no B flat", () => {
+      expect(Pattern.present(dMinorFiveFingers)).toContain("key-d-minor");
+    });
+  });
+
+  describe("signatureNotes", () => {
+    it("gives the F sharps of a tune in G major", () => {
+      expect(Pattern.signatureNotes("key-g-major", gMajorScale)).toEqual([
+        { stepIndex: 6, midi: 78 },
+      ]);
+    });
+
+    it("gives nothing for a tune in C major", () => {
+      expect(Pattern.signatureNotes("key-c-major", cMajorScale)).toEqual([]);
+    });
+
+    it("gives nothing for D minor, which the Initial level introduces", () => {
+      expect(Pattern.signatureNotes("key-d-minor", dMinorWithBFlat)).toEqual(
+        [],
+      );
     });
   });
 
@@ -276,6 +294,29 @@ const gMajorWithoutFSharp: readonly Step[] = [
 ].map((midi, index) =>
   inG(step(index, index * 0.25, [valued("Quarter", 0, "RightHand", midi)])),
 );
+
+/** D, E, F, G, and A, up and back down in quarter notes in the right hand, written with one flat. */
+const dMinorFiveFingers: readonly Step[] = [
+  62, 64, 65, 67, 69, 67, 65, 64, 62,
+].map((midi, index) =>
+  withOneFlat(
+    step(index, index * 0.25, [valued("Quarter", 0, "RightHand", midi)]),
+  ),
+);
+
+/** The scale of D minor, rising in quarter notes from D to D in the right hand, written with one flat. */
+const dMinorWithBFlat: readonly Step[] = [62, 64, 65, 67, 69, 70, 72, 74].map(
+  (midi, index) => {
+    const struck = valued("Quarter", 0, "RightHand", midi);
+    return withOneFlat(
+      step(index, index * 0.25, [midi === 70 ? flat(struck) : struck]),
+    );
+  },
+);
+
+function withOneFlat(given: Step): Step {
+  return { ...given, keySignature: { fifths: -1, mode: undefined } };
+}
 
 /** The scale of C major, rising in quarter notes from C to C in the right hand. */
 const cMajorScale: readonly Step[] = [60, 62, 64, 65, 67, 69, 71, 72].map(
