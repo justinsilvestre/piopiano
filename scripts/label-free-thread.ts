@@ -12,6 +12,9 @@ import { extractedMeasures, extractedSteps } from "./extracted-score.ts";
 import { checksReportOf } from "./harmonic-analysis-report.ts";
 import type { Stretches } from "./label-free-figures.ts";
 import { labelFreeFiguresOf } from "./label-free-figures.ts";
+import { screenFiguresOf } from "./label-free-screen.ts";
+import { screenEventsOf } from "./label-free-screen-events.ts";
+import { screenPlacesOf } from "./label-free-screen-places.ts";
 import type { SpreadResult } from "./label-free-summary.ts";
 
 /** A piece to analyse, as the runner sends it. */
@@ -36,7 +39,12 @@ function answerTo({ id, kind, extraction, measures }: SpreadRequest) {
   const started = performance.now();
   const snapshots = analyse(observations);
   const seconds = (performance.now() - started) / 1000;
-  const figures = labelFreeFiguresOf(snapshots, lengthsOf(passage));
+  const lengths = lengthsOf(passage);
+  const figures = labelFreeFiguresOf(snapshots, lengths);
+  const screen = screenFiguresOf(
+    screenEventsOf(observations, snapshots),
+    lengths,
+  );
   const placesOf = (stretches: Stretches) =>
     stretches.starts.map((event) => placeOfEvent(passage, event));
   const result: SpreadResult = {
@@ -48,6 +56,10 @@ function answerTo({ id, kind, extraction, measures }: SpreadRequest) {
       chord: placesOf(figures.chord.late),
       key: placesOf(figures.key.late),
     },
+    screen,
+    screenPlaces: screenPlacesOf(screen, (event) =>
+      placeOfEvent(passage, event),
+    ),
   };
   return {
     result,
