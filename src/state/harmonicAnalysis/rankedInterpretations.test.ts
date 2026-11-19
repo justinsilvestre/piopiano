@@ -158,3 +158,112 @@ describe("rankedInterpretationsAt where the key changes at a chord", () => {
     expect(members.has("opening in old")).toBe(true);
   });
 });
+
+const early: Span = { start: 0, end: 0.5 };
+const late: Span = { start: 0.5, end: undefined };
+
+/**
+ * A written passage of the given readings, all live after its second event, at the second of two chords, "early" and "late".
+ * The key "key" holds throughout, and the best paths take the chords and readings given.
+ */
+function twoChordPassage(
+  hypotheses: readonly Hypothesis[],
+  spans: Readonly<Record<string, Span>>,
+  likelihoods: Readonly<Record<string, number>>,
+  chords: readonly [string, string],
+): Analysis {
+  const allSpans = { key: { start: 0, end: undefined }, ...spans };
+  return {
+    title: "",
+    composer: "",
+    excerpt: "",
+    musicXml: "",
+    firstMeasureNumber: 1,
+    measureLength: 1,
+    beatLength: 0.25,
+    length: 1,
+    hypotheses: [readingOf("key", "Key"), ...hypotheses],
+    events: [
+      heard(0, ""),
+      {
+        ...heard(
+          0.5,
+          "",
+          ...Object.entries(allSpans).map(([id, span]) => ({
+            ...emerged(id, span),
+            standing: "Live" as const,
+          })),
+        ),
+        likelihoods: new Map(
+          Object.keys(allSpans).map((id) => [id, likelihoods[id] ?? 1]),
+        ),
+        rankings: {
+          Key: {
+            best: [{ id: "key", from: 0, to: 2 }],
+            alternatives: [],
+            margin: 1,
+          },
+          Harmony: {
+            best: [
+              { id: chords[0], from: 0, to: 1 },
+              { id: chords[1], from: 1, to: 2 },
+            ],
+            alternatives: [],
+            margin: 1,
+          },
+        },
+      },
+    ],
+  };
+}
+
+function readingOf(
+  id: string,
+  layer: Layer,
+  links: Partial<Hypothesis> = {},
+): Hypothesis {
+  return { id, layer, label: id, claim: "", ...links };
+}
+
+function numeralOf(
+  id: string,
+  chord: string,
+  rivals: readonly string[] = [],
+): Hypothesis {
+  return readingOf(id, "Function", { dependsOn: [chord, "key"], rivals });
+}
+
+/**
+ * Two chords, each with a numeral in the key. The two numerals were found competing while the first chord's span still reached into the second,
+ * and another numeral of the second chord competes with its numeral over the same music.
+ */
+describe("rankedInterpretationsAt with rivals whose spans have come apart", () => {
+  const analysis = twoChordPassage(
+    [
+      readingOf("early", "Harmony"),
+      readingOf("late", "Harmony"),
+      numeralOf("early numeral", "early", ["late numeral"]),
+      numeralOf("late numeral", "late", ["late other"]),
+      numeralOf("late other", "late"),
+    ],
+    {
+      early,
+      late,
+      "early numeral": early,
+      "late numeral": late,
+      "late other": late,
+    },
+    { "late numeral": 0.9, "late other": 0.8 },
+    ["early", "late"],
+  );
+  const members =
+    rankedInterpretationsAt(analysis, 1)?.[0]?.memberIds ?? new Set();
+
+  it("takes a reading whose rival among the members no longer reaches it", () => {
+    expect(members.has("late numeral")).toBe(true);
+  });
+
+  it("leaves out a rival of a member over the same music", () => {
+    expect(members.has("late other")).toBe(false);
+  });
+});

@@ -133,9 +133,9 @@ function membersOf(
 }
 
 /**
- * The given members, with every candidate whose dependence they meet, the likeliest first, and none that is a rival of a member.
+ * The given members, with every candidate whose dependence they meet, the likeliest first, and none that competes with a member over the same music.
  * The candidates are the live hypotheses that are not themselves ranked, each resting on what it rests on after the event, with the rivals found by then.
- * Adding one can meet another's dependence, so the search repeats. Rivalry goes both ways, so the rivals of the members are the candidates ruled out.
+ * Adding one can meet another's dependence, so the search repeats.
  */
 function closure(
   analysis: Analysis,
@@ -144,25 +144,38 @@ function closure(
   eventIndex: number,
 ): Members {
   const found = new Map(members);
-  const ruledOut = new Set<string>();
-  const admit = (id: string) => {
-    for (const rival of rivalIdsBy(analysis, id, eventIndex))
-      ruledOut.add(rival);
-  };
-  for (const id of members.keys()) admit(id);
   let isGrowing = true;
   while (isGrowing) {
     isGrowing = false;
     for (const belief of candidates) {
       const { id } = belief.hypothesis;
-      if (found.has(id) || ruledOut.has(id)) continue;
+      if (found.has(id)) continue;
+      if (isRuledOut(analysis, eventIndex, found, belief)) continue;
       if (!fits(analysis, eventIndex, found, belief)) continue;
       found.set(id, belief.span);
-      admit(id);
       isGrowing = true;
     }
   }
   return found;
+}
+
+/**
+ * Whether a member is a rival of the hypothesis where the two hold together.
+ * Two hypotheses found competing once stay rivals, though their spans may since have come apart, as when a chord is heard to end sooner.
+ * Such a member leaves the hypothesis out only where it still holds over some of the same music.
+ */
+function isRuledOut(
+  analysis: Analysis,
+  eventIndex: number,
+  members: Members,
+  belief: Belief,
+): boolean {
+  return rivalIdsBy(analysis, belief.hypothesis.id, eventIndex).some(
+    (rival) => {
+      const span = members.get(rival);
+      return span !== undefined && overlaps(span, belief.span);
+    },
+  );
 }
 
 /** Whether the members meet the dependence of a hypothesis that no member rules out. */
