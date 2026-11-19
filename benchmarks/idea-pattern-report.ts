@@ -6,7 +6,7 @@ import type { PatternStanding } from "./idea-pattern.ts";
 
 /** Says in sentences what the table's figures are. */
 export const IDEA_PATTERN_EXPLANATION =
-  "For the ideas the engine has a pattern of its own for, whether it names that pattern at the expert's moment, beyond the chord: at a cadential six-four, its own cadential six-four in the expert's key, the tonic six-four that embellishes the dominant after it (Burstein & Straus, p. 224; Kostka, Payne & Almén, p. 135); at an applied chord, the tonicization of the chord it applies to, in the expert's key (Burstein & Straus, p. 341; Kostka, Payne & Almén, p. 256). Named: a live hypothesis of the pattern spans the moment and the analysis screen shows it; most likely: its likelihood is the greatest, given only for the tonicization, since the screen draws a cadential six-four only where the interpretation it follows takes it; held but not shown: it is live, but the screen leaves it out, as its row of numerals and functions shows only what the likeliest way of hearing takes (a tonicization, in the row of keys, is shown wherever it is live). At the time is a measure after the label ends, since the pattern rests on the chord that follows. Chord without the idea: in hindsight the engine offers the expert's chord but does not name the idea. Experts are as in the table above.";
+  "For the ideas the engine has a pattern of its own for, where the engine stands with that pattern at the expert's moment, beyond the chord: at a cadential six-four, its own cadential six-four in the expert's key, the tonic six-four that embellishes the dominant after it (Burstein & Straus, p. 224; Kostka, Payne & Almén, p. 135); at an applied chord, the tonicization of the chord it applies to, in the expert's key (Burstein & Straus, p. 341; Kostka, Payne & Almén, p. 256). The pattern is scored as an engine hypothesis, as chords are: offered, a live hypothesis of it spans the moment, preferred or not; preferred: the engine's likeliest way of hearing takes it; dropped: offered at the time and not in hindsight; set aside: only an unlikely or closed one spans the moment; never offered: none does. At the time is a measure after the label ends, since the pattern rests on the chord that follows. Chord without the idea: in hindsight the engine offers the expert's chord but does not offer the idea. Experts are as in the table above.";
 
 const IDEAS: Partial<Record<Idea, string>> = {
   CadentialSixFour: "cadential six-four",
@@ -43,7 +43,7 @@ export function ideaPatternTable(
     ),
   );
   return [
-    "| Idea | Kind | Experts | Moments | Named at the time | Named in hindsight | Most likely at the time | Most likely in hindsight | Chord without the idea, in hindsight | Held but not shown, at the time / in hindsight | Set aside, at the time / in hindsight | Never named, at the time / in hindsight |",
+    "| Idea | Kind | Experts | Moments | Offered at the time | Offered in hindsight | Preferred at the time | Preferred in hindsight | Dropped | Chord without the idea, in hindsight | Set aside, at the time / in hindsight | Never offered, at the time / in hindsight |",
     "|---|---|---|---|---|---|---|---|---|---|---|---|",
     ...rows,
   ].join("\n");
@@ -63,30 +63,24 @@ function cellsOf(moments: readonly IdeaResult[]): string {
     `${share(at("atTheTime", [standing]))} / ${share(at("hindsight", [standing]))}`;
   return [
     moments.length,
-    share(at("atTheTime", NAMED)),
-    share(at("hindsight", NAMED)),
-    ...(moments.some((each) => HAS_NO_RANKING.includes(each.idea))
-      ? ["–", "–"]
-      : [
-          share(at("atTheTime", ["MostLikely"])),
-          share(at("hindsight", ["MostLikely"])),
-        ]),
+    share(at("atTheTime", OFFERED)),
+    share(at("hindsight", OFFERED)),
+    share(at("atTheTime", ["Preferred"])),
+    share(at("hindsight", ["Preferred"])),
     share(
-      (each) => isChordOffered(each.hindsight) && !at("hindsight", NAMED)(each),
+      (each) =>
+        at("atTheTime", OFFERED)(each) && !at("hindsight", OFFERED)(each),
     ),
-    both("Hidden"),
+    share(
+      (each) =>
+        isChordOffered(each.hindsight) && !at("hindsight", OFFERED)(each),
+    ),
     both("SetAside"),
-    both("NeverNamed"),
+    both("NeverOffered"),
   ].join(" | ");
 }
 
-/**
- * The ideas whose pattern the screen draws only where the interpretation it follows takes it, so that one drawn is always the likeliest there
- * and a share most likely would say nothing more.
- */
-const HAS_NO_RANKING: readonly Idea[] = ["CadentialSixFour"];
-
-const NAMED: readonly PatternStanding[] = ["MostLikely", "Named"];
+const OFFERED: readonly PatternStanding[] = ["Preferred", "Offered"];
 
 const isChordOffered = (each: StandingThen) =>
   ["Preferred", "PreferredOtherKey", "RankedBehind"].includes(each.standing);
@@ -95,11 +89,10 @@ const countShare = (part: number, whole: number) =>
   `${part} (${whole === 0 ? 0 : Math.round((part / whole) * 100)}%)`;
 
 const STANDINGS: Readonly<Record<PatternStanding, string>> = {
-  MostLikely: "named, most likely",
-  Named: "named",
-  Hidden: "held but not shown",
+  Preferred: "preferred",
+  Offered: "offered, not preferred",
   SetAside: "set aside",
-  NeverNamed: "never named",
+  NeverOffered: "never offered",
 };
 
 /** One moment as a readable line, with where the idea's own pattern stands at the time and in hindsight. */
@@ -112,6 +105,6 @@ export function ideaPatternLine(result: IdeaResult): string {
   return `- m${result.measure} b${Number(result.beat.toFixed(2))}: ${IDEAS[result.idea] ?? result.idea} ${result.numeral} in ${keyName(result.key)} (${result.expert}; ${AGREEMENTS[result.agreement]}): ${standings}.`;
 }
 
-/** Whether the engine leaves the idea's own pattern unnamed in hindsight. */
-export const isPatternUnnamed = (result: IdeaResult) =>
-  result.pattern !== undefined && !NAMED.includes(result.pattern.hindsight);
+/** Whether the engine does not offer the idea's own pattern in hindsight. */
+export const isPatternUnoffered = (result: IdeaResult) =>
+  result.pattern !== undefined && !OFFERED.includes(result.pattern.hindsight);

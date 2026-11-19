@@ -5,7 +5,7 @@ import type { PatternStanding } from "./idea-pattern";
 import {
   ideaPatternLine,
   ideaPatternTable,
-  isPatternUnnamed,
+  isPatternUnoffered,
 } from "./idea-pattern-report";
 
 const result = (
@@ -39,9 +39,9 @@ const rows = [
   {
     kind: "Sonatas",
     results: [
-      result("Preferred", ["MostLikely", "Named"]),
-      result("Preferred", ["Named", "SetAside"]),
-      result("NeverOpened", ["NeverNamed", "NeverNamed"]),
+      result("Preferred", ["Preferred", "Offered"]),
+      result("Preferred", ["Offered", "SetAside"]),
+      result("NeverOpened", ["NeverOffered", "NeverOffered"]),
     ],
   },
 ];
@@ -51,31 +51,19 @@ describe("ideaPatternTable", () => {
     expect(ideaPatternTable(rows).split("\n")).toHaveLength(3);
   });
 
-  it("writes no share most likely for the cadential six-four, which the screen draws only where the likeliest reading takes it", () => {
+  it("writes the moments offered before those preferred", () => {
     expect(ideaPatternTable(rows)).toContain(
-      "| 3 | 2 (67%) | 1 (33%) | – | – |",
+      "| 3 | 2 (67%) | 1 (33%) | 1 (33%) | 0 (0%) |",
     );
   });
 
-  it("writes the share most likely for an applied chord", () => {
-    expect(
-      ideaPatternTable([
-        {
-          kind: "Sonatas",
-          results: [
-            {
-              ...result("Preferred", ["MostLikely", "Named"]),
-              idea: "Applied",
-            },
-          ],
-        },
-      ]),
-    ).toContain("| 1 | 1 (100%) | 1 (100%) | 1 (100%) | 0 (0%) |");
+  it("counts the moments offered at the time and dropped since", () => {
+    expect(ideaPatternTable(rows)).toContain("| 0 (0%) | 1 (33%) | 1 (33%) |");
   });
 
-  it("counts the moments whose chord is offered while the idea is not named", () => {
+  it("counts the moments whose chord is offered while the idea is not", () => {
     expect(ideaPatternTable(rows)).toContain(
-      "| – | 1 (33%) | 0 (0%) / 0 (0%) |",
+      "| 1 (33%) | 1 (33%) | 0 (0%) / 1 (33%) |",
     );
   });
 
@@ -90,16 +78,16 @@ describe("ideaPatternTable", () => {
 
 describe("ideaPatternLine", () => {
   it("says where the idea's own pattern stands at a moment", () => {
-    expect(ideaPatternLine(result("Preferred", ["Named", "SetAside"]))).toBe(
-      "- m7 b1: cadential six-four Cad64 in C major (DCML; both experts): at the time named; in hindsight set aside.",
+    expect(ideaPatternLine(result("Preferred", ["Offered", "SetAside"]))).toBe(
+      "- m7 b1: cadential six-four Cad64 in C major (DCML; both experts): at the time offered, not preferred; in hindsight set aside.",
     );
   });
 });
 
-describe("isPatternUnnamed", () => {
-  it("finds a pattern set aside in hindsight unnamed", () => {
-    expect(isPatternUnnamed(result("Preferred", ["Named", "SetAside"]))).toBe(
-      true,
-    );
+describe("isPatternUnoffered", () => {
+  it("finds a pattern set aside in hindsight not offered", () => {
+    expect(
+      isPatternUnoffered(result("Preferred", ["Offered", "SetAside"])),
+    ).toBe(true);
   });
 });

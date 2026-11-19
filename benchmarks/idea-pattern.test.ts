@@ -69,7 +69,7 @@ const APPLIED = "m1 C: I\nm2 V7/V b3 V";
 
 describe("patternStandingOf", () => {
   describe("at a cadential six-four", () => {
-    it("finds the engine's cadential six-four named", () => {
+    it("finds the engine's cadential six-four, taken by the likeliest way of hearing, preferred", () => {
       expect(
         patternStandingOf(
           "CadentialSixFour",
@@ -77,10 +77,10 @@ describe("patternStandingOf", () => {
           readingOf([sixFour()]),
           1,
         ),
-      ).toBe("Named");
+      ).toBe("Preferred");
     });
 
-    it("finds one resting on a chord the likeliest way does not take held but not shown", () => {
+    it("finds one resting on a chord the likeliest way does not take offered", () => {
       expect(
         patternStandingOf(
           "CadentialSixFour",
@@ -88,21 +88,10 @@ describe("patternStandingOf", () => {
           readingOf([chordForTest("c", [1, 3]), sixFour({ restsOn: ["c"] })]),
           1,
         ),
-      ).toBe("Hidden");
+      ).toBe("Offered");
     });
 
-    it("finds it most likely where its likelihood is the greatest", () => {
-      expect(
-        patternStandingOf(
-          "CadentialSixFour",
-          labelOf(CADENTIAL),
-          readingOf([sixFour()], { c64: 1 }),
-          1,
-        ),
-      ).toBe("MostLikely");
-    });
-
-    it("finds one in another key never named", () => {
+    it("finds one in another key never offered", () => {
       expect(
         patternStandingOf(
           "CadentialSixFour",
@@ -114,7 +103,7 @@ describe("patternStandingOf", () => {
           ]),
           1,
         ),
-      ).toBe("NeverNamed");
+      ).toBe("NeverOffered");
     });
 
     it("finds a passing six-four no cadential six-four", () => {
@@ -125,7 +114,7 @@ describe("patternStandingOf", () => {
           readingOf([sixFour({ role: "Passing" })]),
           1,
         ),
-      ).toBe("NeverNamed");
+      ).toBe("NeverOffered");
     });
 
     it("finds one that is closed set aside", () => {
@@ -139,7 +128,7 @@ describe("patternStandingOf", () => {
       ).toBe("SetAside");
     });
 
-    it("finds one whose span does not include the moment never named", () => {
+    it("finds one whose span does not include the moment never offered", () => {
       expect(
         patternStandingOf(
           "CadentialSixFour",
@@ -147,12 +136,12 @@ describe("patternStandingOf", () => {
           readingOf([sixFour({ start: 2 })]),
           1,
         ),
-      ).toBe("NeverNamed");
+      ).toBe("NeverOffered");
     });
   });
 
   describe("at an applied chord", () => {
-    it("finds the tonicization of the chord it applies to named", () => {
+    it("finds the tonicization of the chord it applies to preferred", () => {
       expect(
         patternStandingOf(
           "Applied",
@@ -160,10 +149,10 @@ describe("patternStandingOf", () => {
           readingOf([tonicized()]),
           1,
         ),
-      ).toBe("Named");
+      ).toBe("Preferred");
     });
 
-    it("finds a tonicization of another degree never named", () => {
+    it("finds a tonicization of another degree never offered", () => {
       expect(
         patternStandingOf(
           "Applied",
@@ -171,7 +160,7 @@ describe("patternStandingOf", () => {
           readingOf([tonicized({ degree: 2 })]),
           1,
         ),
-      ).toBe("NeverNamed");
+      ).toBe("NeverOffered");
     });
 
     it("reads the degree of a chain of applied chords from the chord at its end", () => {
@@ -182,7 +171,7 @@ describe("patternStandingOf", () => {
           readingOf([tonicized({ degree: 2 })]),
           1,
         ),
-      ).toBe("Named");
+      ).toBe("Preferred");
     });
   });
 
@@ -195,7 +184,7 @@ describe("patternStandingOf", () => {
           readingOf([tonicized({ degree: 4 })]),
           1,
         ),
-      ).toBe("Named");
+      ).toBe("Preferred");
     });
 
     it("gives an inverted dominant no standing as an applied chord", () => {
