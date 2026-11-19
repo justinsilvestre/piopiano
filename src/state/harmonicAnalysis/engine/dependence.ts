@@ -4,6 +4,7 @@
  * a chord at least one reading of the bass that names its inversion, and a phrase at least one of the cadences heard at its goal. A key comes from the notes alone and rests on no other hypothesis.
  * A chord heard again over the same chord still sounding also needs at least one of the other chords that end where it begins,
  * since without one it only repeats the chord already sounding.
+ * A cadential six-four needs its tonic six-four and at least one of the dominants that resolve it (see `groundGroupsOf`).
  * A key supports what rests on it only where it is heard at the place that asks about it (see `keyStanding.ts`).
  */
 
@@ -30,6 +31,10 @@ import { chordId } from "#state/harmonicAnalysis/patterns/chord.ts";
 
 export type { Dependence } from "#state/harmonicAnalysis/analysis.ts";
 
+/**
+ * How the hypothesis depends on its grounds, as the screen is told it. A cadential six-four is said to need all of them,
+ * since it always needs its six-four, though one of its dominants is enough (see `groundGroupsOf`).
+ */
 export function dependenceOf(hypothesis: Hypothesis): Dependence {
   if (hypothesis.kind === "Key") return "Suggested";
   if (hypothesis.kind === "Embellishment") return "Any";
@@ -37,6 +42,34 @@ export function dependenceOf(hypothesis: Hypothesis): Dependence {
   if (hypothesis.kind === "Phrase" && hypothesis.pattern === phrase)
     return "Any";
   return "All";
+}
+
+/**
+ * The grounds a hypothesis needs, in groups: it needs at least one ground of every group.
+ * One that needs all its grounds needs each of them on its own, one that needs any one of each kind needs a ground of each kind,
+ * and one that its grounds only suggested needs none of them.
+ * A cadential six-four needs its tonic six-four and at least one of the dominants that resolve it, which may be rival readings of one chord,
+ * since the six-four and the V after it together have a dominant function (Kostka, Payne & Almén, p. 135).
+ */
+export function groundGroupsOf<Ground extends Hypothesis>(
+  hypothesis: Hypothesis,
+  grounds: readonly Ground[],
+): readonly (readonly Ground[])[] {
+  const dependence = dependenceOf(hypothesis);
+  if (dependence === "Suggested") return [];
+  if (dependence === "All" && !isCadentialSixFour(hypothesis))
+    return grounds.map((each) => [each]);
+  const groupOf = (ground: Ground) =>
+    dependence === "Any" ? ground.kind : ground.id === hypothesis.restsOn[0];
+  return [...new Set(grounds.map(groupOf))].map((group) =>
+    grounds.filter((each) => groupOf(each) === group),
+  );
+}
+
+function isCadentialSixFour(hypothesis: Hypothesis): boolean {
+  return (
+    hypothesis.kind === "EmbellishingChord" && hypothesis.role === "Cadential"
+  );
 }
 
 export const dependenceConditions = {
@@ -164,14 +197,11 @@ function statusAfterLoss(
       ? isKeySupporting(hypothesis, each)
       : isLive(each) ||
         (hypothesis.kind === "Phrase" && isWaitingForPhrase(each));
-  const lost = supports.filter((each) => !stands(each));
-  const isLost =
-    dependence === "All"
-      ? lost.length > 0
-      : [...new Set(supports.map((each) => each.kind))].some((kind) =>
-          supports.every((each) => each.kind !== kind || !stands(each)),
-        );
+  const isLost = groundGroupsOf(hypothesis, supports).some((group) =>
+    group.every((each) => !stands(each)),
+  );
   if (!isLost) return undefined;
+  const lost = supports.filter((each) => !stands(each));
   return lost.some((each) => each.status === "Unlikely" || isLive(each))
     ? "Unlikely"
     : "Closed";

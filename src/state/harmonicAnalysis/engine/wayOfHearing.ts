@@ -5,7 +5,7 @@
  */
 import type { Ranking, Segment } from "#state/harmonicAnalysis/analysis.ts";
 import { pathWithDetour } from "#state/harmonicAnalysis/detour.ts";
-import { dependenceOf } from "#state/harmonicAnalysis/engine/dependence.ts";
+import { groundGroupsOf } from "#state/harmonicAnalysis/engine/dependence.ts";
 import {
   type EmbellishmentHypothesis,
   type Hypothesis,
@@ -116,7 +116,7 @@ export function takes(
 
 /**
  * Whether the way of hearing takes what a hypothesis that is not ranked rests on, whether or not the hypothesis is still live:
- * all of it, or any of it for a hypothesis that needs only one of its grounds.
+ * at least one ground of each group of grounds it needs one of (see `groundGroupsOf`).
  * An embellishing tone needs the chord taken at its note to be one it decorates, whichever ending that chord is read with.
  */
 export function takesGroundsOf(
@@ -126,11 +126,10 @@ export function takesGroundsOf(
 ): boolean {
   if (hypothesis.kind === "Embellishment")
     return decoratesChordTaken(way, hypotheses, hypothesis);
-  const grounds = hypothesis.restsOn.filter((each) => hypotheses.has(each));
-  const isTaken = (ground: string) => takes(way, hypotheses, ground);
-  return dependenceOf(hypothesis) === "All"
-    ? grounds.every(isTaken)
-    : grounds.length === 0 || grounds.some(isTaken);
+  const grounds = hypothesis.restsOn.flatMap((id) => hypotheses.get(id) ?? []);
+  return groundGroupsOf(hypothesis, grounds).every((group) =>
+    group.some((ground) => takes(way, hypotheses, ground.id)),
+  );
 }
 
 /** Whether the first hypothesis is a phrase under way and the second the same phrase, from the same start, heard to its cadence. */

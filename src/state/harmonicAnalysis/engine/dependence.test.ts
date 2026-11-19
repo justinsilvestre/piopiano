@@ -4,6 +4,7 @@ import { withoutSupport } from "#state/harmonicAnalysis/engine/dependence.ts";
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
 import {
   bassForTest,
+  cadentialSixFourPassageForTest,
   chordForTest,
 } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
@@ -77,6 +78,45 @@ describe("withoutSupport", () => {
 
     it("makes the chord unlikely once the chord before it is", () => {
       expect(fallenIdsWithPredecessorUnlikely()).toEqual(["after"]);
+    });
+  });
+
+  describe("for a cadential six-four with two rival resolutions", () => {
+    /** The ids that fall once the given hypotheses of the passage become unlikely. */
+    function fallenIdsWithUnlikelyInPassage(
+      ids: readonly string[],
+    ): readonly string[] {
+      const passage = new Map(
+        cadentialSixFourPassageForTest().map((each) => [each.id, each]),
+      );
+      const hypotheses = new Revision(passage);
+      for (const id of ids) {
+        const hypothesis = passage.get(id);
+        if (hypothesis !== undefined)
+          hypotheses.set(id, { ...hypothesis, status: "Unlikely" });
+      }
+      return withoutSupport(
+        hypotheses,
+        new Map(ids.map((id) => [id, passage.get(id)])),
+      ).map((each) => each.id);
+    }
+
+    it("keeps it once one resolution becomes unlikely", () => {
+      expect(fallenIdsWithUnlikelyInPassage(["dominant"])).not.toContain(
+        "cadential",
+      );
+    });
+
+    it("makes it unlikely once every resolution is", () => {
+      expect(
+        fallenIdsWithUnlikelyInPassage(["dominant", "dominant-seventh"]),
+      ).toContain("cadential");
+    });
+
+    it("makes it unlikely once its six-four is", () => {
+      expect(fallenIdsWithUnlikelyInPassage(["six-four"])).toContain(
+        "cadential",
+      );
     });
   });
 });
