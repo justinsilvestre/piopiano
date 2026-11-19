@@ -47,7 +47,6 @@ import {
 } from "#state/harmonicAnalysis/engine/pathTrace.ts";
 import {
   decorationsFinder,
-  type Hindsight,
   isYoung,
   MARGINS,
   type RankingStart,
@@ -91,19 +90,29 @@ export type BassStretch = Readonly<{
 
 const SIDES: readonly Side[] = ["Chord", "Bass"];
 
+/** Where the joint ranking starts from: as a layer's ranking does, with the settled part of its best path seen from each side. */
+export type JointStart = RankingStart &
+  Readonly<{ settledSides: Readonly<Record<Side, readonly Segment[]>> }>;
+
+/** How far back the joint ranking weighs the music. */
+export type JointHindsight = Readonly<{
+  start: JointStart | undefined;
+  horizon: number;
+}>;
+
 /** The chord and bass hypotheses that become unlikely at the latest event, and how the likely ones rank in each layer. */
 export function rankChordsAndBasses(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
   before: ReadonlyMap<string, Hypothesis>,
-  { start, horizon }: Hindsight,
+  { start, horizon }: JointHindsight,
 ): Readonly<{
   unlikely: readonly Hypothesis[];
   rankings: Readonly<Record<Side, Ranking>>;
   /** For each chord ranked and kept, the bass the best joint path through it holds under it, from where the chord begins and where the bass changes. */
   bassesUnderChords: ReadonlyMap<string, readonly BassStretch[]>;
   /** Where the ranking starts from at the next event. */
-  startAfter: RankingStart | undefined;
+  startAfter: JointStart | undefined;
 }> {
   const first = start?.path.event ?? 0;
   const ranked = (kind: Side) =>
@@ -132,6 +141,17 @@ export function rankChordsAndBasses(
   const settledPairs = start?.settledBest ?? [];
   const windowPairs = bestPath(tables);
   const bestPairs = joinedPaths(settledPairs, windowPairs);
+  // The settled part of the best path is seen from each side once, as the music passes the horizon, rather than again at every event.
+  const sidesOfBest = Object.fromEntries(
+    SIDES.map((side) => {
+      const settled = start?.settledSides[side] ?? [];
+      const window = sideFinder(pairs, side, hypotheses)(windowPairs);
+      return [side, { settled, window, best: joinedPaths(settled, window) }];
+    }),
+  ) as Record<
+    Side,
+    Readonly<Record<"settled" | "window" | "best", readonly Segment[]>>
+  >;
   const pairShortfalls = shortfallsOf(tables);
   const isWithin = (each: Hypothesis) => !isBeyondHindsight(each, horizon);
   const sides = { Chord: chords, Bass: basses } as const;
@@ -141,7 +161,7 @@ export function rankChordsAndBasses(
   const bassShortfallOf = ownShortfallFinder(
     pairs,
     pairShortfalls,
-    bassSideOf(bestPairs),
+    sidesOfBest.Bass.best,
   );
   // How far the bass a path takes falls behind: that of its least likely reading of the bass, up to the margin beyond which that bass is set aside.
   const bassLineShortfallOf = (through: readonly Segment[]) =>
@@ -155,9 +175,11 @@ export function rankChordsAndBasses(
   const rankings = Object.fromEntries(
     SIDES.map((side) => {
       const sideOf = sideFinder(pairs, side, hypotheses);
-      const best = sideOf(bestPairs);
-      const settledSide = sideOf(settledPairs);
-      const windowSide = sideOf(windowPairs);
+      const {
+        best,
+        settled: settledSide,
+        window: windowSide,
+      } = sidesOfBest[side];
       const onBest = new Set(best.map((step) => step.id));
       const leastPairs = leastPairsOf(pairs, pairShortfalls, side);
       const ownShortfallOf = (id: string) =>
@@ -212,10 +234,12 @@ export function rankChordsAndBasses(
   const isSetAside = new Set(unlikely.map((each) => each.id));
   const bassesUnderChords = new Map<string, readonly BassStretch[]>();
   const under = bassesUnderFinder(pairs, hypotheses);
+  const windowPairsByChord = stepsByChord(pairs, windowPairs);
   for (const chord of chords) {
     if (isSetAside.has(chord.id)) continue;
     // A chord on the best path is heard over its bass there; the ranking weighs only the music since the settled part of the path.
-    const path = throughChords.get(chord.id) ?? windowPairs;
+    const path =
+      throughChords.get(chord.id) ?? windowPairsByChord.get(chord.id) ?? [];
     const found = under(path, chord.id);
     if (found.length > 0) bassesUnderChords.set(chord.id, found);
   }
@@ -229,8 +253,28 @@ export function rankChordsAndBasses(
         : {
             path: pathStartAt(tables, horizon, start?.path),
             settledBest: clippedBefore(bestPairs, horizon),
+            settledSides: {
+              Chord: clippedBefore(sidesOfBest.Chord.best, horizon),
+              Bass: clippedBefore(sidesOfBest.Bass.best, horizon),
+            },
           },
   };
+}
+
+/** The steps of a joint path, by the chord each takes. */
+function stepsByChord(
+  pairs: ReadonlyMap<string, ChordBassPair>,
+  path: readonly Segment[],
+): ReadonlyMap<string, readonly Segment[]> {
+  const found = new Map<string, Segment[]>();
+  for (const step of path) {
+    const chordId = (pairs.get(step.id) ?? pairOfId(step.id)).chordId;
+    if (chordId === undefined) continue;
+    const steps = found.get(chordId) ?? [];
+    steps.push(step);
+    found.set(chordId, steps);
+  }
+  return found;
 }
 
 function throughPair(

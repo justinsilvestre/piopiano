@@ -33,6 +33,7 @@ import {
 import { absorbedChords } from "#state/harmonicAnalysis/engine/chordAbsorption.ts";
 import {
   type BassStretch,
+  type JointStart,
   rankChordsAndBasses,
 } from "#state/harmonicAnalysis/engine/chordBassRanking.ts";
 import {
@@ -108,7 +109,6 @@ import { derivedPhrasePairs } from "#state/harmonicAnalysis/engine/phrasePairHyp
 import { derivedProgressions } from "#state/harmonicAnalysis/engine/progressionHypotheses.ts";
 import {
   isOutranked,
-  type PathRankedKind,
   type RankedKind,
   type RankingStart,
   rankLayer,
@@ -177,7 +177,12 @@ export type Memory = Readonly<{
   voices: VoicesHeard | undefined;
 }>;
 
-type RankingStarts = Readonly<Partial<Record<RankedKind, RankingStart>>>;
+/** Where each ranked layer's paths are weighed from: the chords' and the basses' are one joint path (see `chordBassRanking.ts`). */
+type RankingStarts = Readonly<
+  Partial<Record<Exclude<RankedKind, "Chord" | "Bass">, RankingStart>> & {
+    Chord?: JointStart;
+  }
+>;
 
 export type Rankings = Readonly<Partial<Record<RankedKind, Ranking>>>;
 
@@ -365,7 +370,9 @@ export function revised(
   const rankings: Partial<Record<RankedKind, Ranking>> = {};
   const horizon = hindsightStart(heard);
   const isSettled = settledFinder(before, horizon);
-  const rankingStarts: Partial<Record<RankedKind, RankingStart>> = {};
+  const rankingStarts: {
+    -readonly [kind in keyof RankingStarts]: RankingStarts[kind];
+  } = {};
   // A hypothesis outranked stays unlikely, even where the hypotheses it was built from would give it again, until one of its conditions for reevaluation is met.
   // One unlikely only through what it rests on comes back wherever its layer finds it again. A settled hypothesis stays as it is.
   const add = (hypotheses: Iterable<Hypothesis>) => {
@@ -436,7 +443,7 @@ export function revised(
       withoutSupport(found, changes, standing.supports),
     );
   };
-  const rank = (kind: PathRankedKind) => {
+  const rank = (kind: "Phrase") => {
     const ranked = rankLayer(heard, found, before, kind, {
       start: memory.rankingStarts[kind],
       horizon,
@@ -765,7 +772,7 @@ function buildOnNumerals(
   found: Revision,
   bestPhraseIds: ReadonlySet<string>,
   derive: Derive,
-  rank: (kind: PathRankedKind) => void,
+  rank: (kind: "Phrase") => void,
 ): void {
   derive("cadences", (changes) => derivedCadences(heard, found, changes));
   derive("embellishingChords", (changes) =>
