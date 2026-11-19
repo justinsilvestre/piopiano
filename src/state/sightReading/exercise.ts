@@ -36,6 +36,8 @@ export function measuresDropped(exercise: Exercise): number {
 
 /**
  * A change made to the source music when the excerpt was built.
+ * `Transposed` moves the music by the given semitones into the key signature with `targetFifths` sharps (positive) or flats (negative),
+ * keeping its mode, which is major when no key stands out in its notes.
  * `OctaveShift` moves one hand's notes by the given number of octaves, up when positive.
  * `ThinnedChords` reduces each chord of three or more notes in one hand to its lowest and highest notes,
  * and `OrnamentsRemoved` takes away ornaments and grace notes, keeping the main notes.
@@ -43,7 +45,12 @@ export function measuresDropped(exercise: Exercise): number {
  * `TopVoiceOnly` keeps only the highest note at each moment of the right hand.
  */
 export type Adaptation =
-  | Readonly<{ kind: "Transposed"; semitones: number; targetFifths: number }>
+  | Readonly<{
+      kind: "Transposed";
+      semitones: number;
+      targetFifths: number;
+      mode: "Major" | "Minor";
+    }>
   | Readonly<{ kind: "OneHand"; value: Hand }>
   | Readonly<{ kind: "OctaveShift"; hand: Hand; octaves: number }>
   | Readonly<{ kind: "ThinnedChords" }>
@@ -90,6 +97,7 @@ export function encodeAdaptation(adaptation: Adaptation): Json {
         kind: "transpose",
         semitones: adaptation.semitones,
         targetFifths: adaptation.targetFifths,
+        mode: adaptation.mode === "Minor" ? "minor" : "major",
       };
     case "OneHand":
       return { kind: "oneHand", hand: encodeHand(adaptation.value) };
@@ -117,12 +125,14 @@ function adaptationSchema() {
         kind: z.literal("transpose"),
         semitones: z.int(),
         targetFifths: z.int(),
+        mode: z.enum(["major", "minor"]).default("major"),
       })
       .transform(
-        ({ semitones, targetFifths }): Adaptation => ({
+        ({ semitones, targetFifths, mode }): Adaptation => ({
           kind: "Transposed",
           semitones,
           targetFifths,
+          mode: mode === "minor" ? "Minor" : "Major",
         }),
       ),
     z

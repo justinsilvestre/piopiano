@@ -341,7 +341,11 @@ export const inGMinor = inMeasures([
     at(0.75, [note("RightHand", 66)]),
   ],
   [at(0, [lasting(1, "RightHand", 67), lasting(1, "LeftHand", 43)])],
-]).map((step) => ({ ...step, keySignature: { fifths: -2, mode: undefined } }));
+]).map((step) => ({
+  ...step,
+  notes: step.notes.map(spelledInFlats),
+  keySignature: { fifths: -2, mode: undefined },
+}));
 
 /** Each piece's name and steps. */
 export const pieces = [
@@ -353,6 +357,13 @@ export const pieces = [
   ["eighth-note runs", eighthRuns],
   ["G minor with two flats", inGMinor],
 ] satisfies (readonly [string, Step[]])[];
+
+/** The note with B flat spelled as such rather than as A sharp. */
+function spelledInFlats(note: Note): Note {
+  return note.spelling.letter === "A" && note.spelling.alter === 1
+    ? { ...note, spelling: { letter: "B", alter: -1 } }
+    : note;
+}
 
 /** An eighth note tied over into another eighth note. */
 function tiedOnEighth(hand: Hand, midi: number): Note {

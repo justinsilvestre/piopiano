@@ -17,7 +17,8 @@ import type { Segment } from "#state/sightReading/segment.ts";
 export type Variant = Readonly<{
   adaptations: readonly Adaptation[];
   patternIds: readonly string[];
-  handPatternIds: Measured.HandPatternIds | undefined;
+  pitchClasses: number;
+  handParts: Measured.HandParts | undefined;
   maxNotesRight: number;
   maxNotesLeft: number;
   rightHand: Level.HandFit | undefined;
@@ -178,9 +179,8 @@ function variantOf(
   return {
     adaptations,
     patternIds: Measured.patternIds(Measured.key(measured), measured),
-    handPatternIds: isShortEnough
-      ? Measured.handPatternIds(measured)
-      : undefined,
+    pitchClasses: Measured.pitchClasses(measured),
+    handParts: isShortEnough ? Measured.handParts(measured) : undefined,
     maxNotesRight: Measured.mostHeld("RightHand", measured),
     maxNotesLeft: Measured.mostHeld("LeftHand", measured),
     rightHand: Measured.handFit(adapted, written.key, "RightHand", measured),

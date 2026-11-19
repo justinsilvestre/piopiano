@@ -1,5 +1,5 @@
 import { filterMap } from "#core/list.ts";
-import { handFit } from "#state/fixtures.ts";
+import { handFit, handPart } from "#state/fixtures.ts";
 import * as Key from "#state/score/key.ts";
 import type { Mode } from "#state/score/keySignature.ts";
 import type { Fitted } from "#state/sightReading/adapt.ts";
@@ -42,7 +42,8 @@ function candidateIn(fifths: number, mode: Mode | undefined): Candidate {
     maxNotesRight: 1,
     maxNotesLeft: 0,
     tempoBpm: 100,
-    handPatternIds: undefined,
+    pitchClasses: 0xfff,
+    handParts: undefined,
     rightHand: handFit,
     leftHand: undefined,
     busiestHalfNote: 2,
@@ -97,7 +98,8 @@ const inTwoFourWithSixteenths: Candidate = (() => {
       {
         adaptations: [{ kind: "Augmented" }],
         patternIds: augmentedIds,
-        handPatternIds: undefined,
+        pitchClasses: 0xfff,
+        handParts: undefined,
         maxNotesRight: 1,
         maxNotesLeft: 0,
         rightHand: { ...hand, shortestValue: 0.125, busiestHalfNote: 4 },
@@ -122,7 +124,8 @@ function plainVariant(
   return {
     adaptations,
     patternIds: ["key-c-major", "time-4-4", "quarter-notes"],
-    handPatternIds: undefined,
+    pitchClasses: 0xfff,
+    handParts: undefined,
     maxNotesRight: 1,
     maxNotesLeft: 0,
     rightHand: candidate.rightHand,
@@ -203,7 +206,7 @@ function withHands(rightShare: number, leftShare: number): Candidate {
     segment: { ...candidate.segment, leftRange: [48, 55] },
     patternIds: [...candidate.patternIds, "hands-together"],
     maxNotesLeft: 1,
-    handPatternIds: { right: each, left: each },
+    handParts: { right: handPart(each), left: handPart(each) },
     rightHand:
       candidate.rightHand === undefined
         ? undefined
@@ -238,7 +241,10 @@ function withHandKey(
       "quarter-notes",
       "hands-together",
     ],
-    handPatternIds: { right: handIds, left: handIds },
+    handParts: {
+      right: handPart(handIds, handKey[1]),
+      left: handPart(handIds, handKey[1]),
+    },
   };
 }
 
@@ -247,6 +253,20 @@ function withoutHandsTogether(candidate: Candidate): Candidate {
     ...candidate,
     patternIds: candidate.patternIds.filter((id) => id !== "hands-together"),
   };
+}
+
+/** The pitch classes of the scale of A major, as a bit set with bit 0 for C. */
+const aMajorScale = [9, 11, 1, 2, 4, 6, 8].reduce(
+  (bits, pitchClass) => bits | (1 << pitchClass),
+  0,
+);
+
+/** The pitch classes of the scale of A major without its G sharp. */
+const aMajorWithoutGSharp = aMajorScale & ~(1 << 8);
+
+/** A candidate in A major striking the given pitch classes. */
+function inAMajor(pitchClasses: number): Candidate {
+  return { ...candidateIn(3, "Major"), pitchClasses };
 }
 
 describe("SightReading.Adapt", () => {
@@ -272,6 +292,29 @@ describe("SightReading.Adapt", () => {
     it("expects no key pattern when the excerpt's key is not found", () => {
       expect(
         mapFitted(Adapt.toLevel(2, candidateIn(-3, undefined)), keyPatternIds),
+      ).toEqual([]);
+    });
+  });
+
+  describe("toLevel, for an excerpt in A major at Level 1", () => {
+    it("transposes it into G major", () => {
+      expect(
+        mapFitted(Adapt.toLevel(1, inAMajor(aMajorScale)), targetFifths),
+      ).toEqual([1]);
+    });
+
+    it("expects the key pattern of G major when a G sharp becomes an F sharp", () => {
+      expect(
+        mapFitted(Adapt.toLevel(1, inAMajor(aMajorScale)), keyPatternIds),
+      ).toEqual(["key-g-major"]);
+    });
+
+    it("expects no key pattern when no note becomes an F sharp", () => {
+      expect(
+        mapFitted(
+          Adapt.toLevel(1, inAMajor(aMajorWithoutGSharp)),
+          keyPatternIds,
+        ),
       ).toEqual([]);
     });
   });
@@ -432,7 +475,7 @@ describe("SightReading.Adapt", () => {
         )?.adaptations,
       ).toEqual([
         { kind: "OctaveShift", hand: "RightHand", octaves: -1 },
-        { kind: "Transposed", semitones: 2, targetFifths: -1 },
+        { kind: "Transposed", semitones: 2, targetFifths: -1, mode: "Major" },
       ]);
     });
 
@@ -453,7 +496,7 @@ describe("SightReading.Adapt", () => {
           Adapt.toLevel(0, withHandKey(2, "Major", [2, "Minor"], [59, 66]))
             ?.adaptations,
         ).toEqual([
-          { kind: "Transposed", semitones: 3, targetFifths: -1 },
+          { kind: "Transposed", semitones: 3, targetFifths: -1, mode: "Minor" },
           { kind: "OneHand", value: "RightHand" },
         ]);
       });
@@ -474,7 +517,7 @@ describe("SightReading.Adapt", () => {
           Adapt.toLevel(0, withHandKey(2, "Minor", [2, "Major"], [62, 69]))
             ?.adaptations,
         ).toEqual([
-          { kind: "Transposed", semitones: -2, targetFifths: 0 },
+          { kind: "Transposed", semitones: -2, targetFifths: 0, mode: "Major" },
           { kind: "OneHand", value: "RightHand" },
         ]);
       });

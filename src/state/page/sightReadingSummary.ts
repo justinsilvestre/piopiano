@@ -9,10 +9,8 @@ import * as Calendar from "#state/calendar.ts";
 import type { Piece } from "#state/library/piece.ts";
 import type { Hand } from "#state/score/hand.ts";
 import * as Key from "#state/score/key.ts";
-import type { Mode } from "#state/score/keySignature.ts";
 import * as Exercise from "#state/sightReading/exercise.ts";
 import type { ExerciseAttempt } from "#state/sightReading/exerciseAttempt.ts";
-import * as Pattern from "#state/sightReading/pattern.ts";
 import * as Standing from "#state/sightReading/standing.ts";
 import * as Format from "#state/ui/format.ts";
 
@@ -156,16 +154,12 @@ export function sourceText(
 }
 
 /**
- * An adaptation of an exercise with the given pattern ids in words, such as "transposed from G minor" or "right hand only".
- * A transposition keeps the mode, so the source key is named in the mode of the exercise's key pattern, or as major when it has none.
+ * An adaptation of an exercise in words, such as "transposed from G minor" or "right hand only".
  */
-export function adaptationText(
-  patternIds: readonly string[],
-  adaptation: Exercise.Adaptation,
-): string {
+export function adaptationText(adaptation: Exercise.Adaptation): string {
   switch (adaptation.kind) {
     case "Transposed":
-      return `transposed from ${Key.name(Key.fromSignature(modeOf(patternIds), sourceFifths(adaptation.semitones, adaptation.targetFifths)))}`;
+      return `transposed from ${Key.name(Key.fromSignature(adaptation.mode, sourceFifths(adaptation.semitones, adaptation.targetFifths)))}`;
 
     case "OneHand":
       return `${handName(adaptation.value)} only`;
@@ -185,11 +179,6 @@ export function adaptationText(
     case "TopVoiceOnly":
       return "right hand's top line only";
   }
-}
-
-function modeOf(patternIds: readonly string[]): Mode {
-  const keys = filterMap(Pattern.keyOfPattern, patternIds);
-  return keys[0]?.[1] ?? "Major";
 }
 
 /** Moving music up by a semitone adds seven sharps to its key signature, counted around the circle of twelve keys. */

@@ -3,6 +3,7 @@ import type { Result } from "#core/result.ts";
 import { ok } from "#core/result.ts";
 import { parse } from "#core/schema.ts";
 import * as Fixtures from "#state/fixtures.ts";
+import { handPart } from "#state/fixtures.ts";
 import * as Key from "#state/score/key.ts";
 import type { Candidate } from "#state/sightReading/analysis.ts";
 import * as Analysis from "#state/sightReading/analysis.ts";
@@ -51,7 +52,8 @@ function candidate(
     maxNotesRight: notesPerHand,
     maxNotesLeft: 0,
     tempoBpm: 90,
-    handPatternIds: undefined,
+    pitchClasses: 0xfff,
+    handParts: undefined,
     rightHand: { ...handFit, measurePrints: [fifths, 1, 2, 3] },
     leftHand: undefined,
     busiestHalfNote: 2,
@@ -73,7 +75,7 @@ function bothHands(
     ...rightOnly,
     segment: { ...rightOnly.segment, leftRange: [48, 55] },
     maxNotesLeft: 1,
-    handPatternIds: { right, left },
+    handParts: { right: handPart(right), left: handPart(left) },
     leftHand: {
       ...handFit,
       stepwiseShare: 0,
@@ -362,7 +364,7 @@ describe("SightReading.PieceIndex", () => {
         firstFitAt(
           1,
           PieceIndex.ofAnalysis(
-            analysisOf([{ ...bothHands([], []), handPatternIds: undefined }]),
+            analysisOf([{ ...bothHands([], []), handParts: undefined }]),
           ),
         ),
       ).toBeUndefined();
@@ -371,7 +373,14 @@ describe("SightReading.PieceIndex", () => {
     it("also fits a candidate to a level transposed into a key the level adds", () => {
       expect(
         member(
-          [{ kind: "Transposed", semitones: 2, targetFifths: 2 }],
+          [
+            {
+              kind: "Transposed",
+              semitones: 2,
+              targetFifths: 2,
+              mode: "Major",
+            },
+          ],
           fitsAt(
             2,
             PieceIndex.ofAnalysis(analysisOf([candidate(0, 1, basics)])),
@@ -404,7 +413,9 @@ describe("SightReading.PieceIndex", () => {
             analysisOf([candidate(2, 1, ["key-d-major", "time-4-4"])]),
           ),
         )?.adaptations,
-      ).toEqual([{ kind: "Transposed", semitones: -2, targetFifths: 0 }]);
+      ).toEqual([
+        { kind: "Transposed", semitones: -2, targetFifths: 0, mode: "Major" },
+      ]);
     });
   });
 
