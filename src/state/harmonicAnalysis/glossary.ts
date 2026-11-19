@@ -156,7 +156,7 @@ export const entries: readonly Entry[] = [
     term: "RomanNumeral",
     name: "Roman numeral",
     explanation:
-      "A name for a chord by its place in the key: I is the chord on the first note of the key's scale, V the chord on the fifth. Capital numerals are major chords and small ones are minor, and a small numeral with ° or ø is a diminished or half-diminished chord. Small figures count up from the lowest note (⁷ marks a seventh chord, ⁶ a chord with its third lowest, ⁶₄ one with its fifth lowest), and a slash reads “of”, so V/V is the V of V.",
+      "A name for a chord by its place in the key: I is the chord on the first note of the key's scale and V the chord on the fifth, with capitals for major chords, small numerals for minor ones, and ° or ø after a small numeral for diminished or half-diminished ones. Small figures count up from the lowest note (⁷ marks a seventh chord, ⁶ a chord with its third lowest, ⁶₄ one with its fifth lowest), and a slash reads “of”, so V/V is the V of V. In the Numerals row, a chord can have a second bar, such as Cad⁶₄ for a cadential six-four: another way of hearing the same chord, with the likelier one on top.",
     phrases: ["roman numeral", "roman numerals", "ii⁶", "vi⁶"],
   },
   {
