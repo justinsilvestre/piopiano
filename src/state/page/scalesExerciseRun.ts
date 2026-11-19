@@ -5,6 +5,7 @@
 import type { Posix } from "#core/time.ts";
 import type { Update } from "#state/app/updated.ts";
 import { updated } from "#state/app/updated.ts";
+import type * as NoteColors from "#state/noteColors.ts";
 import * as PiecePlay from "#state/page/piecePlay.ts";
 import type * as Engine from "#state/play/engine.ts";
 import type { Timing } from "#state/practice/engine.ts";
@@ -13,6 +14,8 @@ import * as Item from "#state/scales/item.ts";
 import * as Notation from "#state/scales/notation.ts";
 import type { Request } from "#state/scales/request.ts";
 import * as Speed from "#state/scales/speed.ts";
+import * as Standing from "#state/scales/standing.ts";
+import * as NoteColoring from "#state/score/noteColoring.ts";
 import type { Step } from "#state/score/step.ts";
 import type { Session } from "#state/session.ts";
 
@@ -55,6 +58,16 @@ export function attemptKind(request: Request): Kind {
     case "Practice":
       return "Practice";
   }
+}
+
+/** The colors a run's notes are drawn in. A run that counts toward the item's standing is drawn without them. */
+export function noteColoring(
+  noteColors: NoteColors.NoteColors,
+  run: Run,
+): NoteColoring.NoteColoring | undefined {
+  return Standing.isCountedKind(run.kind)
+    ? undefined
+    : NoteColoring.inSignatureKeys(noteColors);
 }
 
 export function fresh(level: number, kind: Kind, item: Item.Item): Run {

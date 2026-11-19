@@ -468,3 +468,20 @@ describe("Piece", () => {
       });
   });
 });
+
+describe("Piece.update", () => {
+  describe("when note colors are toggled from the More menu", () => {
+    it("saves the settings with note colors turned on", () => {
+      expect(
+        requestsAfter(
+          [actions.pieceNoteColorsToggled()],
+          loaded(Piece.init),
+        ).map((request) =>
+          request.kind === "SaveSettings"
+            ? request.settings.noteColors.enabled
+            : undefined,
+        ),
+      ).toEqual([true]);
+    });
+  });
+});
