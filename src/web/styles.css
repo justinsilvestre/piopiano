@@ -3240,3 +3240,44 @@ div.menu-row:hover {
     padding: 16px;
   }
 }
+
+/* Note colors in settings */
+
+.palette-choice {
+  display: grid;
+  gap: 6px;
+}
+
+.palette-option {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.palette-name {
+  flex: 1;
+  text-align: left;
+}
+
+.palette-swatches {
+  display: flex;
+  gap: 2px;
+}
+
+.palette-swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+}
+
+.palette-pickers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.palette-pickers label {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}

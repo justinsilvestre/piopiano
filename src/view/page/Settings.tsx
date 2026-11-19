@@ -12,6 +12,7 @@ import type { Appearance, Settings as SettingsData } from "#state/settings.ts";
 import * as Aria from "#state/ui/aria.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { SettingsAssistant } from "#view/page/SettingsAssistant.tsx";
+import { SettingsNoteColors } from "#view/page/SettingsNoteColors.tsx";
 
 const appearances = [
   ["System", "System"],
@@ -61,6 +62,7 @@ export function Settings({
           ))}
         </div>
       </section>
+      <SettingsNoteColors settings={settings} />
       <SettingsAssistant
         password={session.assistantPassword}
         assistant={settings.assistant}

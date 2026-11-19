@@ -24,6 +24,7 @@ import {
 import type { ScoreInfo } from "#state/page/piece.ts";
 import * as PiecePlay from "#state/page/piecePlay.ts";
 import * as Summary from "#state/page/sightReadingSummary.ts";
+import type { NoteColoring } from "#state/score/noteColoring.ts";
 import * as Session from "#state/session.ts";
 import type { PatternResult } from "#state/sightReading/exerciseAttempt.ts";
 import * as Level from "#state/sightReading/level.ts";
@@ -59,6 +60,10 @@ export function ExerciseView({
           />
           <ExerciseViewNotation
             run={run}
+            noteColoring={ExerciseRun.noteColoring(
+              session.data.settings.noteColors,
+              run,
+            )}
             isHidden={isNotationHidden(model.isKeyboardHeard, run.phase)}
           />
           <ExerciseViewResults session={session} run={run} />
@@ -285,9 +290,11 @@ function ExerciseViewCountdown({
 /** The excerpt's notation. While hidden, it is still drawn, unseen, so that it is ready the moment it is shown. */
 function ExerciseViewNotation({
   run,
+  noteColoring,
   isHidden,
 }: {
   run: ExerciseRun.Run;
+  noteColoring: NoteColoring | undefined;
   isHidden: boolean;
 }) {
   const dispatch = useAppDispatch();
@@ -303,6 +310,7 @@ function ExerciseViewNotation({
         properties={{
           xml: run.exercise.musicXml,
           marks: encodeMarks(run.phase),
+          noteColoring,
         }}
         attributes={{
           zoom: String(zoomPercent),

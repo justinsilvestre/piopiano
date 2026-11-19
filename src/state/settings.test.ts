@@ -1,5 +1,6 @@
 import { ok } from "#core/result.ts";
 import { parse, parseJson } from "#core/schema.ts";
+import * as NoteColors from "#state/noteColors.ts";
 import * as Assistant from "#state/settings/assistant.ts";
 import * as Settings from "#state/settings.ts";
 
@@ -64,6 +65,25 @@ describe("Settings", () => {
       ...Settings.default_,
       homeList: "BestScores",
       suggestionGrade: { kind: "ChosenGrade", value: 4 },
+    };
+    expect(parse(Settings.schema, Settings.encode(settings))).toEqual(
+      ok(settings),
+    );
+  });
+
+  it("reads settings stored before note colors as having them off", () => {
+    expect(
+      parseJson(
+        Settings.schema.transform((settings) => settings.noteColors),
+        storedBeforeTheAssistant,
+      ),
+    ).toEqual(ok(NoteColors.default_));
+  });
+
+  it("reads back the note colors", () => {
+    const settings: Settings.Settings = {
+      ...Settings.default_,
+      noteColors: { ...NoteColors.default_, enabled: true, basis: "FixedDo" },
     };
     expect(parse(Settings.schema, Settings.encode(settings))).toEqual(
       ok(settings),
