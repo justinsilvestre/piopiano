@@ -2,13 +2,21 @@
  * Writes, as Markdown, how two runs of `bench:analysis` differ place by place: each changed reading by class and kind of piece,
  * where each change arose, the conditions lost cadences fail, and where earlier permitted losses stand.
  */
-import { layerGroundsOf, mergedRestsOn } from "./layer-grounds.ts";
-import { type Grounds, groundsOf } from "./loss-grounds.ts";
-import { type PermittedLoss, permittedLossOf } from "./permitted-losses.ts";
+import {
+  layerGroundsOf,
+  type MeasuredLayer,
+  mergedRestsOn,
+} from "./layer-grounds.ts";
+import { groundsOf } from "./loss-grounds.ts";
+import {
+  type GroundedPlace,
+  lossesToPermitSection,
+} from "./losses-to-permit.ts";
+import type { PermittedLoss } from "./permitted-losses.ts";
 import { permittedSection } from "./permitted-section.ts";
 import { countsTable } from "./place-change-counts.ts";
 import { placeLine } from "./place-change-lines.ts";
-import { type PlaceChange, placeChangesOf } from "./place-changes.ts";
+import { placeChangesOf } from "./place-changes.ts";
 import {
   gapsSection,
   restsOnSection,
@@ -25,16 +33,18 @@ const CLASSES = `**Classes.** Offered in hindsight means preferred, or offered a
 
 Lengths are in whole notes (wn). A cadence's music, for its grounds, runs from one measure before its arrival to one beat after it, a choice of this report.`;
 
-/** `permitted` is the list of losses accepted earlier, if given, and `lostIn` the commit the after run is of, if known. */
+/** `permitted` is the list of losses accepted earlier, if given, `lostIn` the commit the after run is of, if known, and `worksOn` the layer the change works on, if given. */
 export function placeChangesReport(
   before: Run,
   after: Run,
   {
     permitted,
     lostIn,
+    worksOn,
   }: Readonly<{
     permitted: readonly PermittedLoss[] | undefined;
     lostIn: string;
+    worksOn: MeasuredLayer | undefined;
   }>,
 ): string {
   const places = placeChangesOf(before.pieces, after.pieces);
@@ -69,15 +79,13 @@ export function placeChangesReport(
     ...(permitted === undefined
       ? []
       : [permittedSection(permitted, after.pieces)]),
-    newLossesSection(grounded, lostIn),
+    lossesToPermitSection(grounded, worksOn, lostIn),
   ].join("\n\n");
 }
 
-type Grounded = Readonly<{ place: PlaceChange; grounds: Grounds }>;
-
 function tierSection(
   title: string,
-  grounded: readonly Grounded[],
+  grounded: readonly GroundedPlace[],
   kinds: readonly string[],
 ): string {
   const lists = CHANGES.flatMap((change) => {
@@ -95,33 +103,5 @@ function tierSection(
       kinds,
     ),
     ...lists,
-  ].join("\n\n");
-}
-
-/**
- * The run's new losses whose grounds stand as before or better, as entries ready for the list of permitted losses.
- * Where the grounds cannot be told, every loss is given, with a note saying so.
- */
-function newLossesSection(
-  grounded: readonly Grounded[],
-  lostIn: string,
-): string {
-  const entries = grounded.flatMap(({ place, grounds }) =>
-    place.change !== "Lost" || grounds.kind === "Worse"
-      ? []
-      : [
-          {
-            ...permittedLossOf(place, lostIn),
-            note:
-              grounds.kind === "Unknown"
-                ? `Grounds unknown: ${grounds.why}.`
-                : "",
-          },
-        ],
-  );
-  return [
-    "## New losses to permit",
-    `Lost places whose grounds are unchanged or better, or cannot be told (their note says so), ${entries.length} in all, as entries for the list of permitted losses. Fill in \`note\`, and \`lostIn\` where it is empty:`,
-    `\`\`\`json\n${JSON.stringify(entries, undefined, 2)}\n\`\`\``,
   ].join("\n\n");
 }

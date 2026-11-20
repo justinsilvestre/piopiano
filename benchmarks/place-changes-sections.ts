@@ -7,7 +7,7 @@ import {
 import type { PlaceChange } from "./place-changes.ts";
 import type { Run, SummaryPiece } from "./summary-piece.ts";
 
-/** The merged table of which kinds rest on which, the measured layers' grounds, and any loop among kinds. */
+/** The merged table of which kinds rest on which, the measured layers' grounds, the kinds that rest on each other, and those that rest on their own kind. */
 export function restsOnSection(
   table: ReturnType<typeof mergedRestsOn> | undefined,
   pieces: number,
@@ -18,7 +18,11 @@ export function restsOnSection(
   const rows = Object.entries(table).map(
     ([kind, grounds]) => `| ${kind} | ${grounds.join(", ") || "–"} |`,
   );
-  const loops = kindLoopsOf(table).map((loop) => loop.join(" ↔ "));
+  const loops = kindLoopsOf(table);
+  const named = (these: typeof loops) =>
+    these.length === 0
+      ? "none"
+      : these.map((loop) => loop.join(" ↔ ")).join("; ");
   const measured = Object.entries(layers).map(
     ([layer, grounds]) =>
       `${layer} → ${grounds.join(", ") || "nothing measured"}`,
@@ -28,7 +32,8 @@ export function restsOnSection(
     `Which kinds of hypothesis rest on which, merged over the last snapshot of each piece in each run that records it (${pieces} in all):`,
     ["| Kind | Rests on |", "|---|---|", ...rows].join("\n"),
     `**The measured layers**, followed through the kinds not measured: ${measured.join("; ")}.`,
-    `**Loops among kinds:** ${loops.length === 0 ? "none" : loops.join("; ")}.`,
+    `**Kinds that rest on each other:** ${named(loops.filter((loop) => loop.length > 1))}.`,
+    `**Kinds that rest on their own kind:** ${named(loops.filter((loop) => loop.length === 1))}.`,
   ].join("\n\n");
 }
 

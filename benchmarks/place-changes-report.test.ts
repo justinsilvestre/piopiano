@@ -41,12 +41,20 @@ const droppedAfter = piece({
   },
 });
 
-const report = (before: SummaryPiece, after: SummaryPiece) =>
+const report = (
+  before: SummaryPiece,
+  after: SummaryPiece,
+  worksOn?: "Key" | "Chord" | "Cadence",
+) =>
   placeChangesReport(
     { name: "before.json", pieces: [before] },
     { name: "after.json", pieces: [after] },
-    { permitted: undefined, lostIn: "" },
+    { permitted: undefined, lostIn: "", worksOn },
   );
+
+const namedBefore = piece({
+  cadences: { references: [cadence({ hindsight: "Named" })] },
+});
 
 describe("placeChangesReport", () => {
   it("lists a cadence offered at the time only apart from the losses", () => {
@@ -75,10 +83,45 @@ describe("placeChangesReport", () => {
     );
   });
 
-  it("prints the loops among kinds", () => {
+  it("names the kinds that rest on each other", () => {
+    const looped = { Phrase: ["Cadence"], Cadence: ["Phrase"] };
+    expect(report(piece({ restsOn: looped }), droppedAfter)).toContain(
+      "**Kinds that rest on each other:** Cadence ↔ Phrase.",
+    );
+  });
+
+  it("names a kind that rests on its own kind apart from those", () => {
     expect(
       report(piece({ restsOn: { Phrase: ["Phrase"] } }), droppedAfter),
-    ).toContain("**Loops among kinds:** Phrase.");
+    ).toContain("**Kinds that rest on their own kind:** Phrase.");
+  });
+
+  it("offers for the permitted list a loss outside the layer the change works on whose grounds are unchanged", () => {
+    expect(report(namedBefore, droppedAfter, "Chord")).toContain(
+      '"where": "m8 b1"',
+    );
+  });
+
+  it("offers no loss in the layer the change works on", () => {
+    expect(report(namedBefore, droppedAfter, "Cadence")).toContain(
+      "```json\n[]\n```",
+    );
+  });
+
+  it("offers no loss whose grounds cannot be told", () => {
+    expect(
+      report(
+        { ...namedBefore, restsOn: undefined },
+        { ...droppedAfter, restsOn: undefined },
+        "Chord",
+      ),
+    ).toContain("```json\n[]\n```");
+  });
+
+  it("counts the shared losses in the layer the change works on", () => {
+    expect(report(namedBefore, droppedAfter, "Cadence")).toContain(
+      "- In the layer the change works on (cadence): 1",
+    );
   });
 
   it("says where a permitted loss stands in the after run", () => {
@@ -99,6 +142,7 @@ describe("placeChangesReport", () => {
             },
           ],
           lostIn: "",
+          worksOn: undefined,
         },
       ),
     ).toContain("still lost (offered at the time, set aside in hindsight)");
