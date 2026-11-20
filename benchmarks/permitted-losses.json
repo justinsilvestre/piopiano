@@ -25,5 +25,32 @@
     "lostIn": "223076b",
     "answerable": "Cadence",
     "note": "V7 at m123 is now V65 as DCML writes, so m124 is an inverted IAC. Phrases ending there pay INTERIOR_GOAL and are set aside, and the phrase m125-128 has no route within the margin by e1051 (phrase path, phraseStage)."
+  },
+  {
+    "piece": "Mozart K284/1",
+    "layer": "Cadence",
+    "where": "m116 b1",
+    "reading": "PAC",
+    "lostIn": "22d317e",
+    "answerable": "Cadence",
+    "note": "Weakened (preferred to named in hindsight) by the phrase path, with the PAC's own grounds unchanged (V7 to I). At m120 the vii° rival before the goal now gives a leading-tone IAC beside the PAC, and at m121 b3 (V6/5 to I for DCML, no cadence) the engine's vii° to I is a leading-tone IAC, which pays INTERIOR_GOAL. The phrases from m116 to m120 and m121 are set aside, the phrase m111-m120 then holds no cadence heard as a goal inside it (innerCadencesFinder reads isHeardAsGoal), and it wins over m111-m116 + m116-m120, so no likely phrase ends at m116."
+  },
+  {
+    "piece": "Mozart K330/3",
+    "layer": "Cadence",
+    "where": "m168 b1",
+    "reading": "PAC",
+    "lostIn": "22d317e",
+    "answerable": "Chord",
+    "note": "DT writes V7 at m167 b2, which the chord layer does not offer (it prefers I); the PAC there rested on a vii° reading, which KPA p. 147 makes a leading-tone IAC. The IAC ends no likely phrase and is named, not preferred."
+  },
+  {
+    "piece": "Mozart K332/3",
+    "layer": "Cadence",
+    "where": "m34 b1",
+    "reading": "PAC",
+    "lostIn": "22d317e",
+    "answerable": "Chord",
+    "note": "DT writes V7 at m33 b2 (DCML V43), which the chord layer does not offer (it prefers I); the PAC rested on a vii° reading, now a leading-tone IAC (KPA p. 147), named, not preferred."
   }
 ]
