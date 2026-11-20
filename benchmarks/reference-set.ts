@@ -43,6 +43,8 @@ export type ReferencePiece = Readonly<{
 /**
  * `core` is measured on every change, and `full` at the end of each stage of work. `held-out` is measured only at the end of a stage,
  * and only its totals are read, so that it shows whether a change helps music it was not shaped on.
+ * Its totals are read as the change over a stage, beside the change in `core` and `full`, never as levels,
+ * since most held-out pieces were measured in `core` or `full` before they were held out.
  */
 export type SetName = "core" | "full" | "held-out";
 
@@ -162,6 +164,28 @@ const MOZART_VARIATION_SETS = [
   ...["K573", "K613"],
 ].map((set) => `Mozart,_Wolfgang_Amadeus/_/${set}`);
 
+/**
+ * Sets held out, chosen on 2026-11-20 as those that the working notes had named at a place least often, before the phrase rules were redesigned.
+ * They are to be measured whole, theme and variations.
+ * That needs the measures of each score aligned with those of its analyses across changes of time signature, which is not built yet,
+ * so until it is, they are measured to the end of their theme, like the sets in sample, and their totals cover the themes only.
+ * WoO 63's first analysis does not mark where its theme ends, so it is left out until then.
+ */
+const HELD_OUT_VARIATION_SETS = [
+  "Op34",
+  "Op76",
+  "WoO_63",
+  "WoO_78",
+  "WoO_80",
+  "K025",
+  "K573",
+];
+const isHeldOutSet = (set: string) =>
+  HELD_OUT_VARIATION_SETS.includes(set.split("/").at(-1) ?? "");
+
+/** Preludes held out, chosen on 2026-11-20 as the five that no working note had named. */
+const HELD_OUT_PRELUDES = [3, 4, 7, 10, 24];
+
 const GOTHAM: readonly Expert[] = [{ name: "Gotham", file: "analysis.txt" }];
 
 const REFERENCE_SET: readonly ReferencePiece[] = [
@@ -207,7 +231,7 @@ const REFERENCE_SET: readonly ReferencePiece[] = [
     },
     ends: "Theme" as const,
     isCore: true,
-    isHeldOut: false,
+    isHeldOut: isHeldOutSet(set),
   })),
   {
     name: "Chopin Op. 28 No. 20",
@@ -229,7 +253,7 @@ const REFERENCE_SET: readonly ReferencePiece[] = [
       analyses: { root: "Local" as const, experts: GOTHAM },
       ends: "Piece" as const,
       isCore: index === 0,
-      isHeldOut: false,
+      isHeldOut: HELD_OUT_PRELUDES.includes(index + 1),
     };
   }),
 ];
