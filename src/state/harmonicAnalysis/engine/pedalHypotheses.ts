@@ -33,7 +33,10 @@ import {
   nameOf,
   pitchClassOf,
 } from "#state/harmonicAnalysis/observations/pitch.ts";
-import { pitchClassesOf } from "#state/harmonicAnalysis/patterns/chord.ts";
+import {
+  type Chord,
+  pitchClassesOf,
+} from "#state/harmonicAnalysis/patterns/chord.ts";
 import {
   embellishmentConditions,
   OPEN_EMBELLISHMENT_FIT,
@@ -339,7 +342,9 @@ export function pedalNotesFinder(
 
 /**
  * Finds whether a note strikes a live pedal again: a note of the pedal's pitch class, struck after the pedal begins and before it ends,
- * with no note sounding below it, in whatever octave. A pedal may be struck again rather than held (Kostka, Payne & Almén, p. 210).
+ * in whatever octave, beneath other notes sounding and with none below it. A pedal may be struck again rather than held, and the harmonies above it change (Kostka, Payne & Almén, p. 210).
+ * A restrike beneath only the notes of the chord the pedal began in is not one: there the harmony agrees with the pedal again, so the pedal is that chord's tone (p. 210),
+ * as the tonic is in the bass where the dominant's notes recur over it at a cadence (p. 211).
  */
 export function pedalRestrikeFinder(
   heard: Heard,
@@ -348,12 +353,26 @@ export function pedalRestrikeFinder(
   const pedals = [...hypotheses].flatMap((each) =>
     each.kind === "Pedal" && isLive(each) ? [each] : [],
   );
-  return (note) =>
-    pedals.some(
-      (pedal) =>
-        pedal.pitchClass === note.pitchClass &&
-        pedal.start < note.eventIndex &&
-        (pedal.end === undefined || note.eventIndex < pedal.end),
-    ) &&
-    soundingAt(heard, note.eventIndex).every((each) => each.midi >= note.midi);
+  return (note) => {
+    const sounding = soundingAt(heard, note.eventIndex);
+    const above = sounding.filter(
+      (each) => each.pitchClass !== note.pitchClass,
+    );
+    return (
+      above.length > 0 &&
+      sounding.every((each) => each.midi >= note.midi) &&
+      pedals.some(
+        (pedal) =>
+          pedal.pitchClass === note.pitchClass &&
+          pedal.start < note.eventIndex &&
+          (pedal.end === undefined || note.eventIndex < pedal.end) &&
+          !isWithin(pedal.chord, above),
+      )
+    );
+  };
+}
+
+function isWithin(chord: Chord, notes: readonly ObservedNote[]): boolean {
+  const members = pitchClassesOf(chord);
+  return notes.every((each) => members.includes(each.pitchClass));
 }
