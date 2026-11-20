@@ -76,13 +76,6 @@ export type ChordHypothesis = Base &
      * Each costs the chord in the ranking until that member is heard (see `openingDoubts.ts`).
      */
     doubts: readonly number[];
-    /**
-     * Whether the chord, heard over its root, goes against the usual way of hearing that bass, by the key heard as likeliest where it opened.
-     * It costs the chord where the joint path hears it over its root, until the chord after it sets it right (see `openingDoubts.ts`).
-     */
-    isDoubtedInRootPosition: boolean;
-    /** Whether the chord, heard over its third, is the usual reading of that bass, so that its bass sets right a doubt about its missing root (see `openingDoubts.ts`). */
-    isUsualOverThird: boolean;
   }>;
 
 /** The bass under a chord from an event on: the note heard as the bass, if one is, and the member of the chord it gives the chord in the bass, from 0 for the root. */

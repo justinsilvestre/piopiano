@@ -6,14 +6,16 @@
  * Which member each chord has in the bass is the joint path's to say, so that link is priced where chords and the bass are ranked together (`chordBassStages.ts`).
  */
 
-import {
-  type ChordHypothesis,
-  covers,
-  type Hypothesis,
-  type KeyHypothesis,
+import type {
+  ChordHypothesis,
+  Hypothesis,
+  KeyHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { CHORD_CHANGE } from "#state/harmonicAnalysis/engine/hypothesisCosts.ts";
-import { meeting, Revision } from "#state/harmonicAnalysis/engine/revision.ts";
+import {
+  keysCovering,
+  keysCoveringFinder,
+} from "#state/harmonicAnalysis/engine/keysCovering.ts";
 import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import {
   type Chord,
@@ -136,38 +138,6 @@ function leadingToneGoalOf(chord: Chord, key: Key): number | undefined {
         ? appliedTarget(chord, key)?.root
         : undefined;
   return goal === undefined ? undefined : pitchClassOf(goal);
-}
-
-/** The key hypotheses, settled or not, whose spans cover the event, looked up by place. */
-function keysCovering(
-  hypotheses: ReadonlyMap<string, Hypothesis>,
-  event: number,
-): readonly KeyHypothesis[] {
-  return meeting(hypotheses, ["Key"], event, event).filter(
-    (each): each is KeyHypothesis => each.kind === "Key" && covers(each, event),
-  );
-}
-
-/**
- * The key hypotheses, settled or not, whose spans cover an event, as `keysCovering` finds them,
- * with the listed keys put in first-set order once for every event asked about.
- */
-function keysCoveringFinder(
-  hypotheses: ReadonlyMap<string, Hypothesis>,
-): (event: number) => readonly KeyHypothesis[] {
-  if (!(hypotheses instanceof Revision))
-    return (event) => keysCovering(hypotheses, event);
-  const listed = hypotheses.inFirstSetOrder(hypotheses.ofKind("Key"));
-  return (event) => {
-    const isCovering = (each: Hypothesis): each is KeyHypothesis =>
-      each.kind === "Key" && covers(each, event);
-    return hypotheses.mergedInFirstSetOrder(
-      listed.filter(isCovering),
-      hypotheses
-        .inFirstSetOrder(hypotheses.settledMeeting("Key", event, event))
-        .filter(isCovering),
-    );
-  };
 }
 
 /**

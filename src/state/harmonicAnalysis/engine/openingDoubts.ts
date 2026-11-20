@@ -168,13 +168,17 @@ export function isUsualOverThird(
   );
 }
 
-/** How many of the chord's standing doubts the bass sets right: the missing root of the usual chord over its third, where that is its bass. */
+/**
+ * How many of the chord's standing doubts the bass sets right: the missing root of the usual chord over its third, where that is its bass,
+ * in the key given as likeliest.
+ */
 export function bassDoubtsSetRight(
   heard: Heard,
   chord: ChordHypothesis,
+  likeliestKey: Key | undefined,
   bassPitchClass: number,
 ): number {
-  return chord.isUsualOverThird &&
+  return isUsualOverThird(chord.chord, likeliestKey) &&
     bassPitchClass === pitchClassesOf(chord.chord)[THIRD] &&
     standingDoubts(heard, chord).includes(ROOT)
     ? 1

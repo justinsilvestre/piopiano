@@ -409,6 +409,7 @@ export function revised(
     const ranked = rankChordsAndBasses(heard, found, before, {
       start: memory.rankingStarts.Chord,
       horizon,
+      keyPath: keys.ranking.best,
     });
     rankings.Chord = ranked.rankings.Chord;
     rankings.Bass = ranked.rankings.Bass;

@@ -228,27 +228,26 @@ describe("isUsualOverThird", () => {
 describe("bassDoubtsSetRight", () => {
   const observations = observedStruck(["E3", "G3"]);
   const heard = heardUpTo(observations, 0);
-  const rootless = (isUsual: boolean) => ({
+  const rootless = {
     ...chordForTest("chord:0:C", [0, undefined]),
     doubts: [0],
-    isUsualOverThird: isUsual,
-  });
+  };
 
-  it("sets right the missing root of the usual chord over its third", () => {
-    expect(bassDoubtsSetRight(heard, rootless(true), 4)).toBe(1);
+  it("sets right the missing root of the tonic of the likeliest key over its third", () => {
+    expect(bassDoubtsSetRight(heard, rootless, key("C"), 4)).toBe(1);
   });
 
   it("sets nothing right over another member", () => {
-    expect(bassDoubtsSetRight(heard, rootless(true), 7)).toBe(0);
+    expect(bassDoubtsSetRight(heard, rootless, key("C"), 7)).toBe(0);
   });
 
-  it("sets nothing right for a chord that is not the usual one over its third", () => {
-    expect(bassDoubtsSetRight(heard, rootless(false), 4)).toBe(0);
+  it("sets nothing right where the chord is not the tonic of the likeliest key", () => {
+    expect(bassDoubtsSetRight(heard, rootless, key("G"), 4)).toBe(0);
   });
 
   it("sets nothing right once the root is heard", () => {
     expect(
-      bassDoubtsSetRight(heard, { ...rootless(true), doubts: [] }, 4),
+      bassDoubtsSetRight(heard, { ...rootless, doubts: [] }, key("C"), 4),
     ).toBe(0);
   });
 });

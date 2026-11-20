@@ -118,8 +118,6 @@ export function chordForTest(
     memberIds: [],
     pending: [],
     doubts: [],
-    isDoubtedInRootPosition: false,
-    isUsualOverThird: false,
   };
 }
 

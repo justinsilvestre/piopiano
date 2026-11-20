@@ -123,13 +123,12 @@ const bassOfEighths: readonly TestEvent[] = [
   { at: 0.75, notes: [low("C3"), right("E4", 0.25)] },
 ];
 
-/** I, IV, V⁷ and I in C major, then E minor over E in the bass. */
-const mediantAfterTonic: readonly TestEvent[] = [
+/** I, IV and V⁷ in C major, then E and G alone, with E in the bass. */
+const thirdOverMediant: readonly TestEvent[] = [
   { at: 0, notes: [low("C3"), right("E4", 0.25), right("G4", 0.25)] },
   { at: 0.25, notes: [low("F3"), right("F4", 0.25), right("A4", 0.25)] },
   { at: 0.5, notes: [low("G2"), right("F4", 0.25), right("B4", 0.25)] },
-  { at: 0.75, notes: [low("C3"), right("E4", 0.25), right("C5", 0.25)] },
-  { at: 1, notes: [low("E3"), right("G4", 0.25), right("B4", 0.25)] },
+  { at: 0.75, notes: [low("E3"), right("G4", 0.25)] },
 ];
 
 const statusOf = (events: readonly TestEvent[], id: string) =>
@@ -150,11 +149,9 @@ describe("rankChordsAndBasses", () => {
     expect(contradictionsOf(sixFourOverStoppedBass)).toEqual([]);
   });
 
-  describe("when the tonic of the likeliest major key opens", () => {
-    it("takes it as the usual reading over its third", () => {
-      const snapshot = snapshotsOf(mediantAfterTonic).at(-1) as Snapshot;
-      const tonic = snapshot.hypotheses.get("chord:3:C");
-      expect(tonic?.kind === "Chord" && tonic.isUsualOverThird).toBe(true);
+  describe("when the third degree of a major key sounds in the bass with only the note a third above it", () => {
+    it("hears the tonic in first inversion", () => {
+      expect(numeralsTakenAt(thirdOverMediant, 3)).toEqual(["I⁶"]);
     });
   });
 
