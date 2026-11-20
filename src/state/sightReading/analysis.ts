@@ -91,7 +91,7 @@ export type HandPart = Measured.HandPart;
  * Increase this whenever segmentation, pattern detection, the candidate's measurements, or their stored form change, so that analyses are redone.
  * What is worked out from the candidates has a version of its own, in `pieceIndex.ts`.
  */
-export const version = 22;
+export const version = 23;
 
 /** Every excerpt length, in measures, that any level allows. */
 const lengths = [4, 6, 8, 12, 16, 20, 24, 32];
