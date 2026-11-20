@@ -1,0 +1,22 @@
+{
+  "set": "core",
+  "table": {
+    "Bass": [],
+    "Cadence": ["Numeral", "Phrase"],
+    "Chord": ["Chord"],
+    "EmbellishingChord": ["Chord", "Key", "Numeral"],
+    "Embellishment": ["Chord"],
+    "Figure": ["Chord", "Embellishment"],
+    "HeldChord": ["Chord", "Numeral"],
+    "Key": [],
+    "Line": [],
+    "Modulation": ["Chord", "Key"],
+    "Numeral": ["Chord", "Key"],
+    "Pedal": ["Chord", "Key"],
+    "Phrase": ["Cadence", "Phrase"],
+    "Progression": ["Numeral"],
+    "Sequence": ["Chord"],
+    "Succession": ["Chord", "Modulation", "Numeral", "Sequence"],
+    "Tonicization": ["EmbellishingChord", "Numeral"]
+  }
+}
