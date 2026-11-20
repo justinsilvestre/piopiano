@@ -178,6 +178,25 @@ describe("an authentic cadence whose tonic arrives under 2̂", () => {
     );
   });
 
+  it("hears it as perfect where 2̂ resolves to 1̂ on a beat as strong as the tonic's arrival", () => {
+    const offBeat = [
+      ...chords(...Array.from({ length: 5 }, () => tonic)),
+      {
+        at: 2.5,
+        notes: dominant.map((name, index) => ({
+          name,
+          length: 0.625,
+          ...(index === 0 ? { hand: "LeftHand" as const } : {}),
+        })),
+      },
+      { ...tonicUnder("D5"), at: 3.125 },
+      { ...resolvedTo("C5"), at: 3.375 },
+    ];
+    expect(labelsOf(offBeat, "Cadence")).toContain(
+      "Perfect authentic cadence in C major",
+    );
+  });
+
   it("hears it as imperfect where 2̂ moves on by leap", () => {
     expect(
       labelsOf(

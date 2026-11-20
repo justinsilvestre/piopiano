@@ -346,7 +346,7 @@ function resolvedSixFours(
 }
 
 /**
- * The chords on a new bass that notes held over it from the chord before resolve into, as the next notes are struck within a beat on a weaker beat,
+ * The chords on a new bass that notes held over it from the chord before resolve into, as the next notes are struck within a beat on a beat no stronger,
  * each heard from where that bass arrived, with the held notes as its suspensions and retardations.
  * A suspension holds a tone of the chord before after the other parts, the bass among them, have moved on to the next chord (Kostka, Payne & Almén, p. 195),
  * prepared by a note of the chord before and resolving down by step, and a retardation resolves up by step (Burstein & Straus, pp. 130, 133).
@@ -369,7 +369,7 @@ function resolvedSuspensions(
     !isNewBassAt(heard, bass, arrival) ||
     bassAt(heard, latest)?.pitchClass !== bass.pitchClass ||
     !isWithinBeatOf(heard, arrival, latest) ||
-    !isStrongerThan(heard, arrival, latest) ||
+    !isNoWeakerThan(heard, arrival, latest) ||
     !isAfterDominantOf(context.chords, arrival, bass)
   )
     return [];
@@ -467,14 +467,19 @@ function isAfterDominantOf(
   });
 }
 
-/** Whether the first event falls on a stronger beat than the second, as a suspension falls on an accented beat or part of a beat (Kostka, Payne & Almén, p. 195). */
-export function isStrongerThan(
+/**
+ * Whether the first event falls on a beat no weaker than the second, as a suspension resolves.
+ * A suspension is defined by its preparation, the held note, and its resolution a step below (Kostka, Payne & Almén, p. 195);
+ * the same page says it almost always falls on an accented beat, which is how it usually sits rather than part of what it is.
+ * A note held over that resolves on a stronger beat is accented at its resolution instead, as an accented neighbour is by its stronger position (p. 195).
+ */
+export function isNoWeakerThan(
   heard: Heard,
   first: number,
   second: number,
 ): boolean {
   return (
-    (heard.events[first]?.metricWeight ?? 0) >
+    (heard.events[first]?.metricWeight ?? 0) >=
     (heard.events[second]?.metricWeight ?? 0)
   );
 }
