@@ -1,1 +1,29 @@
-[]
+[
+  {
+    "piece": "Mozart K545/1",
+    "layer": "Cadence",
+    "where": "m26 b1",
+    "reading": "PAC",
+    "lostIn": "223076b",
+    "answerable": "Cadence",
+    "note": "The HC rule names an HC on the V6 at m21 b1, which the chord layer now reads as both experts do (isHalfCadenceGoal accepts an inverted V; Caplin pp. 23, 102 and B&S p. 112 want root position). The phrase then runs m21 b3 to m28 (typicalityCost), and the PAC is not the goal of a likely phrase."
+  },
+  {
+    "piece": "Mozart K545/1",
+    "layer": "Cadence",
+    "where": "m71 b1",
+    "reading": "PAC",
+    "lostIn": "223076b",
+    "answerable": "Cadence",
+    "note": "As m26: an HC on the V6 at m66 b1 (isHalfCadenceGoal), then the phrase runs m66 b3 to m73."
+  },
+  {
+    "piece": "Mozart K309/3",
+    "layer": "Cadence",
+    "where": "m128 b1",
+    "reading": "PAC",
+    "lostIn": "223076b",
+    "answerable": "Cadence",
+    "note": "V7 at m123 is now V65 as DCML writes, so m124 is an inverted IAC. Phrases ending there pay INTERIOR_GOAL and are set aside, and the phrase m125-128 has no route within the margin by e1051 (phrase path, phraseStage)."
+  }
+]
