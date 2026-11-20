@@ -1,16 +1,36 @@
 /**
  * Runs on its own thread: measures one piece of the reference set at a time, so that several are measured at once.
- * It receives `{ name, kind, extraction, experts, ends, measures }`, with the score's extraction as JSON text,
+ * It receives `{ name, kind, extraction, experts, ends, measures, engineOutput }`, with the score's extraction as JSON text,
  * and answers `{ answer: { result, report, seconds } }` or `{ error }`.
+ * Where `engineOutput` asks, the engine's snapshots are saved to a folder once the piece is analysed, or read from it instead of running the engine.
  */
 import { parentPort } from "node:worker_threads";
+import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
+import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 import {
   extractedMeasures,
   extractedSteps,
 } from "../scripts/extracted-score.ts";
-import { measurePiece, type PieceJob } from "./piece-agreement.ts";
+import {
+  type PieceJob,
+  type PreparedPiece,
+  preparedPiece,
+  scoredPiece,
+} from "./piece-agreement.ts";
 import { pieceReport } from "./piece-agreement-report.ts";
+import {
+  loadedPiece,
+  type SavedLabel,
+  savePiece,
+} from "./saved-engine-output.ts";
 import { isPrepared, screenLinkOf } from "./screen-passage.ts";
+
+/** Where the engine's snapshots come from: the engine, saving them to the folder if one is given, or the folder they were saved to. */
+export type EngineOutput =
+  | Readonly<{ kind: "Analyse"; savedTo: SavedTo | undefined }>
+  | Readonly<{ kind: "Load"; folder: string }>;
+
+type SavedTo = Readonly<{ folder: string; engine: SavedLabel["engine"] }>;
 
 /** A piece to measure, as the runner sends it. */
 export type PieceRequest = Readonly<{
@@ -20,6 +40,7 @@ export type PieceRequest = Readonly<{
   experts: PieceJob["experts"];
   ends: PieceJob["ends"];
   measures: number | undefined;
+  engineOutput: EngineOutput;
 }>;
 
 parentPort?.on("message", (request: PieceRequest) => {
@@ -30,16 +51,28 @@ parentPort?.on("message", (request: PieceRequest) => {
   }
 });
 
-function answerTo({ name, kind, extraction, ...job }: PieceRequest) {
+function answerTo({
+  name,
+  kind,
+  extraction,
+  engineOutput,
+  ...rest
+}: PieceRequest) {
   const { steps, measures } = JSON.parse(extraction);
   const started = performance.now();
-  const measured = measurePiece({
-    ...job,
+  const job = {
+    ...rest,
     score: {
       steps: extractedSteps().parse(steps),
       measures: extractedMeasures().parse(measures),
     },
-  });
+  };
+  const prepared = preparedPiece(job);
+  const measured = scoredPiece(
+    job,
+    prepared,
+    snapshotsOf(name, prepared, { engineOutput, measures: job.measures }),
+  );
   const seconds = (performance.now() - started) / 1000;
   const { details: _, ...figures } = measured;
   return {
@@ -51,4 +84,33 @@ function answerTo({ name, kind, extraction, ...job }: PieceRequest) {
     ),
     seconds,
   };
+}
+
+function snapshotsOf(
+  piece: string,
+  { passage }: PreparedPiece,
+  { engineOutput, measures }: Pick<PieceRequest, "engineOutput" | "measures">,
+) {
+  if (engineOutput.kind === "Load") {
+    const loaded = loadedPiece(engineOutput.folder, piece);
+    if (loaded.length !== passage.steps.length)
+      throw new Error(
+        `the saved output has ${loaded.length} events, but the passage has ${passage.steps.length}`,
+      );
+    return loaded;
+  }
+  const snapshots = analyse(observe(passage.steps));
+  const { savedTo } = engineOutput;
+  if (savedTo !== undefined)
+    savePiece(
+      savedTo.folder,
+      {
+        piece,
+        engine: savedTo.engine,
+        measures,
+        events: snapshots.length,
+      },
+      snapshots,
+    );
+  return snapshots;
 }
