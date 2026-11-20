@@ -22,12 +22,14 @@ import {
 import type { ExpectationShown } from "#state/harmonicAnalysis/hearing.ts";
 import { mostLikelyInterpretationAt } from "#state/harmonicAnalysis/interpretation.ts";
 import { spanLabel } from "#state/harmonicAnalysis/position.ts";
+import { isAboveTheBassFinder } from "#state/page/harmonicAnalysisBassDrawn.ts";
 import { grouped } from "#state/page/harmonicAnalysisChangeGroups.ts";
 import {
   expectationsAt,
   rootFollowed,
 } from "#state/page/harmonicAnalysisHearing.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
+import { voiceOf } from "#state/page/harmonicAnalysisVoices.ts";
 
 export type ChangeList = Readonly<{
   /** The changes to the readings of the way of hearing the passage that is followed, as it was before the event or is after it. */
@@ -195,10 +197,28 @@ function linesAt(
       ...(changesOf.get(change.hypothesis.id) ?? []),
       change,
     ]);
-  const lines = [...changesOf.values()].map((changes) =>
-    lineOf(analysis, eventIndex, changes),
-  );
+  const isAbove = isAboveTheBassFinder(analysis, eventIndex);
+  const lines = [...changesOf.values()]
+    .filter(([first]) => !isOnlyAboveTheBass(first?.hypothesis, isAbove))
+    .map((changes) => lineOf(analysis, eventIndex, changes));
   return [...lines.filter(isNews), ...lines.filter(isEnding)];
+}
+
+/**
+ * Whether the hypothesis is a reading of the bass whose notes all lie in a voice above it, as the Voices row draws them:
+ * they only fill in the chord over its real bass (Kostka, Payne & Almén, p. 115), so the panel announces no bass for them.
+ */
+function isOnlyAboveTheBass(
+  hypothesis: Hypothesis | undefined,
+  isAbove: (noteId: number | undefined) => boolean,
+): boolean {
+  const noteIds = hypothesis?.noteIds ?? [];
+  return (
+    hypothesis !== undefined &&
+    voiceOf(hypothesis) === "Bass" &&
+    noteIds.length > 0 &&
+    noteIds.every(isAbove)
+  );
 }
 
 function lineOf(

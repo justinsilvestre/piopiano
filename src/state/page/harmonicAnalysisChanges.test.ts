@@ -17,6 +17,8 @@ import {
 } from "#state/harmonicAnalysis/authoring.ts";
 import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
+import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
+import { bass, innerVoice } from "#state/harmonicAnalysis/patterns/voice.ts";
 import {
   type ChangeGroup,
   changeCounts,
@@ -346,5 +348,53 @@ describe("changeList's answers to expectations on Clementi's Sonatina", () => {
 
   it("lists no answers for an analysis written by hand", () => {
     expect(changeList(clementiSonatina, 5).answers).toEqual([]);
+  });
+});
+
+describe("changeList at a note an accompaniment figure plays above its real bass", () => {
+  const voice = (id: string, pattern: Pattern): Hypothesis =>
+    hypothesis(id, { layer: "Voice", pattern, noteIds: [0] });
+  const note = {
+    id: 0,
+    midi: 60,
+    spelling: { letter: "C", alter: 0 },
+    onset: 0,
+    end: 0.25,
+    eventIndex: 0,
+    lineId: 0,
+  } as const;
+  const analysisWith = (...voices: readonly Hypothesis[]): Analysis => ({
+    ...analysisOf(
+      heard(
+        0,
+        "",
+        ...voices.map((each) => emerged(each.id, from(0, 1), found(0.5))),
+      ),
+    ),
+    hypotheses: voices,
+    notes: [note],
+  });
+  const listedIds = (analysis: Analysis) => {
+    const list = changeList(analysis, 0);
+    return [...list.main, ...list.others].flatMap((group) => [
+      group.line.hypothesis.id,
+      ...group.followers.map((line) => line.hypothesis.id),
+    ]);
+  };
+
+  it("lists no new bass for the note", () => {
+    expect(
+      listedIds(analysisWith(voice("bass", bass), voice("inner", innerVoice))),
+    ).not.toContain("bass");
+  });
+
+  it("still lists the inner voice that takes the note", () => {
+    expect(
+      listedIds(analysisWith(voice("bass", bass), voice("inner", innerVoice))),
+    ).toContain("inner");
+  });
+
+  it("lists a bass that no voice above it takes", () => {
+    expect(listedIds(analysisWith(voice("bass", bass)))).toContain("bass");
   });
 });
