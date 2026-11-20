@@ -11,6 +11,7 @@ import {
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { keyName } from "#state/harmonicAnalysis/patterns/key.ts";
+import { type FineCadenceKind, fineKindOf } from "./cadence-kind-split.ts";
 import type { CadenceKind } from "./cadence-labels.ts";
 import {
   type CadenceFamily,
@@ -45,12 +46,17 @@ export type CadenceResult = Readonly<{
   hindsight: CadenceStanding;
 }>;
 
-/** A place where the engine names cadences that no expert gives: the kinds named, those of them most likely, and those the experts' numerals give there. */
+/**
+ * A place where the engine names cadences that no expert gives: the kinds named, those of them most likely, and those the experts' numerals give there,
+ * and the same split into finer kinds (see `cadence-kind-split.ts`).
+ */
 export type FalsePlace = Readonly<{
   where: string;
   kinds: readonly CadenceKind[];
   mostLikely: readonly CadenceKind[];
   onExpertChords: readonly CadenceKind[];
+  fineKinds: readonly FineCadenceKind[];
+  mostLikelyFineKinds: readonly FineCadenceKind[];
 }>;
 
 /** A place where the experts give different families of cadence, with how many of them the engine names at the time and in hindsight. */
@@ -235,7 +241,12 @@ function cadencesMeeting(
   return all.flatMap((each) => (each.kind === "Cadence" ? [each] : []));
 }
 
-type Shown = Readonly<{ cadence: CadenceHypothesis; isMostLikely: boolean }>;
+/** A cadence shown, whether it is most likely, and the hypotheses of the snapshot it was first shown in, which its chords are read from. */
+type Shown = Readonly<{
+  cadence: CadenceHypothesis;
+  isMostLikely: boolean;
+  hypotheses: Reading["hypotheses"];
+}>;
 
 /** Each live cadence of the snapshot whose span meets the events, and whether it is most likely there. */
 function shownIn(reading: Reading, from: number, to: number): readonly Shown[] {
@@ -244,6 +255,7 @@ function shownIn(reading: Reading, from: number, to: number): readonly Shown[] {
     .map((cadence) => ({
       cadence,
       isMostLikely: isMostLikely(reading, cadence),
+      hypotheses: reading.hypotheses,
     }));
 }
 
@@ -266,6 +278,7 @@ function shownAtTheTime({ snapshots, onsets, score }: Look): readonly Shown[] {
       found.set(each.cadence.id, {
         cadence: known?.cadence ?? each.cadence,
         isMostLikely: (known?.isMostLikely ?? false) || each.isMostLikely,
+        hypotheses: known?.hypotheses ?? each.hypotheses,
       });
     }
   });
@@ -300,6 +313,14 @@ function falsePlacesOf(
         ),
       ];
       const onChords = experts.flatMap((expert) => expert.familiesAt(onset));
+      const before = cadenceBefore(experts, onset);
+      const fineKinds = (isMet: (each: Shown) => boolean) => [
+        ...new Set(
+          all
+            .filter(isMet)
+            .map((each) => fineKindOf(each.cadence, each.hypotheses, before)),
+        ),
+      ];
       return {
         where: placeOf(onset, look.score.spans, beatAt(onset, look.score)),
         kinds: kinds(() => true),
@@ -307,8 +328,22 @@ function falsePlacesOf(
         onExpertChords: kinds((each) =>
           onChords.includes(familyOfKind(kindOfCadence(each.cadence))),
         ),
+        fineKinds: fineKinds(() => true),
+        mostLikelyFineKinds: fineKinds((each) => each.isMostLikely),
       };
     });
+}
+
+/** The cadence any expert gives last before the time. */
+function cadenceBefore(
+  experts: ReferenceCadences["byExpert"],
+  onset: number,
+): ReferenceCadences["byExpert"][number]["cadences"][number] | undefined {
+  return experts
+    .flatMap((expert) => expert.cadences)
+    .filter((each) => each.onset < onset - TOLERANCE)
+    .sort((one, other) => one.onset - other.onset)
+    .at(-1);
 }
 
 /** The length of a beat at a time, in the measure that holds it. */

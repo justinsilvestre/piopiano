@@ -1,4 +1,9 @@
 /** Writes as Markdown what the engine does with cadences: tables by kind of piece for the summary, and a line per place for a piece's report. */
+import {
+  FINE_CADENCE_KINDS,
+  type FineCadenceKind,
+  KINDS_CAPLIN_LEAVES_OUT,
+} from "./cadence-kind-split.ts";
 import { CADENCE_KINDS, type CadenceKind } from "./cadence-labels.ts";
 import type {
   CadenceFigures,
@@ -15,6 +20,23 @@ export const CADENCE_EXPLANATION =
 
 const FALSE_EXPLANATION =
   "Places where the engine shows a cadence and no expert gives one, labelled or derived, within a beat: at the time, shown within a measure after it arrives; in hindsight, live after the whole piece. Per minute counts places for each minute of the music at its written tempo (120 quarter notes a minute where none is written). Most likely: places where such a cadence is most likely; on the experts' chords: places where an expert's numerals give the same family by the chords alone, though no sign of a phrase's end does.";
+
+const FINE_EXPLANATION =
+  "The same places, split by the engine's finer kind of cadence: a PAC; a codetta, an authentic cadence in root position after an expert's PAC in the same key with no other expert's cadence between; an IAC in root position, with V and I inverted, or from vii°; a plagal cadence; a half cadence on a V triad in root position, on V⁷, or on an inverted V; a deceptive and an evaded cadence. A place counts under each kind shown there. Caplin's definition leaves out the kinds marked ✱ (*Cadence*, 2024: plagal, p. 24; codettas, pp. 38–39; a half cadence needs a root-position V triad, p. 102, and V⁷ there makes a dominant arrival, p. 187; inverted and leading-tone progressions, pp. 142–143), and DCML labels by Caplin's definitions, so at such a place no expert's cadence may be a difference of convention, where only DCML says where cadences are and the experts' chords give the progression.";
+
+const FINE_NAMES: Readonly<Record<FineCadenceKind, string>> = {
+  PAC: "PAC",
+  Codetta: "codetta after a PAC",
+  RootIAC: "IAC in root position",
+  InvertedIAC: "IAC, V or I inverted",
+  LeadingToneIAC: "IAC from vii°",
+  Plagal: "plagal",
+  HalfOnTriad: "HC on a V triad",
+  HalfOnSeventh: "HC on V⁷",
+  HalfOnInverted: "HC on an inverted V",
+  Deceptive: "deceptive",
+  Evaded: "evaded",
+};
 
 const DIFFER_EXPLANATION =
   "Places where the experts give different families of cadence, and how many of them the engine names: both (all of them), one, or neither.";
@@ -61,6 +83,9 @@ export function cadenceSections(kinds: readonly Kind[]): readonly string[] {
     "### Cadences no expert gives",
     FALSE_EXPLANATION,
     falseTable(kinds),
+    "### Cadences no expert gives, by finer kind",
+    FINE_EXPLANATION,
+    fineTable(kinds),
     ...(hasDerivations
       ? [
           "### Derived cadences beside labelled ones",
@@ -175,6 +200,34 @@ function falseTable(kinds: readonly Kind[]): string {
   return [
     "| Kind | Cadence | Minutes | Places at the time | Per minute at the time | Places in hindsight | Per minute in hindsight | Most likely, at the time / in hindsight | On the experts' chords, at the time / in hindsight |",
     "|---|---|---|---|---|---|---|---|---|",
+    ...rows,
+  ].join("\n");
+}
+
+function fineTable(kinds: readonly Kind[]): string {
+  const rows = kinds.flatMap(({ kind, figures }) => {
+    const at = figures.flatMap((each) => each.falseAtTheTime);
+    const after = figures.flatMap((each) => each.falseInHindsight);
+    return FINE_CADENCE_KINDS.flatMap((fine) => {
+      const count = (
+        places: readonly FalsePlace[],
+        kindsOf: (place: FalsePlace) => readonly FineCadenceKind[],
+      ) => places.filter((place) => kindsOf(place).includes(fine)).length;
+      const cells = [
+        count(at, (each) => each.fineKinds),
+        count(after, (each) => each.fineKinds),
+        `${count(at, (each) => each.mostLikelyFineKinds)} / ${count(after, (each) => each.mostLikelyFineKinds)}`,
+      ];
+      if (cells[0] === 0 && cells[1] === 0) return [];
+      const mark = KINDS_CAPLIN_LEAVES_OUT.has(fine) ? " ✱" : "";
+      return [
+        `| ${kind} | ${FINE_NAMES[fine]}${mark} | ${cells.join(" | ")} |`,
+      ];
+    });
+  });
+  return [
+    "| Kind | Cadence | Places at the time | Places in hindsight | Most likely, at the time / in hindsight |",
+    "|---|---|---|---|---|",
     ...rows,
   ].join("\n");
 }
