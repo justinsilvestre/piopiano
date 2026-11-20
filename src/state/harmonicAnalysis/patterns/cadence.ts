@@ -276,18 +276,31 @@ export function isHalfCadenceGoal(
   );
 }
 
-/** Whether an authentic cadence is perfect: both chords in root position, and the tonic the highest note where the melody closes (see `cadenceSoprano.ts`). */
+/**
+ * Whether an authentic cadence is perfect: V or V⁷ moving to I, both in root position, with the tonic in the melody over the I
+ * (Kostka, Payne & Almén, p. 145). An authentic cadence from vii° is a leading-tone imperfect one, whatever its inversions (p. 147).
+ */
 export function isPerfect(
+  approach: Numeral | undefined,
   approachBassMember: number,
   goalBassMember: number,
+  hasTonicOnTop: boolean,
+): boolean {
+  return (
+    approach?.kind === "Diatonic" &&
+    approach.degree === 5 &&
+    approachBassMember === 0 &&
+    goalBassMember === 0 &&
+    hasTonicOnTop
+  );
+}
+
+/** Whether the highest note where the melody closes (see `cadenceSoprano.ts`) is the key's tonic. */
+export function isTonicOnTop(
   highest: PitchClass | undefined,
   key: Key,
 ): boolean {
-  return (
-    approachBassMember === 0 &&
-    goalBassMember === 0 &&
-    highest === pitchClassOf(key.tonic)
-  );
+  return highest === pitchClassOf(key.tonic);
 }
 
 /**

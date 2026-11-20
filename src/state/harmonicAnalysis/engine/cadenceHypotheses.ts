@@ -67,6 +67,7 @@ import {
   isPerfect,
   isPhrygianApproach,
   isPlagalArrival,
+  isTonicOnTop,
   leadingToneImperfectAuthenticCadence,
   perfectAuthenticCadence,
   phrygianCadence,
@@ -181,9 +182,17 @@ export function derivedCadences(
         isEvasion(each.numeral, bassOf(each), goal.numeral, goal.bassMember),
       ),
     );
-    const highest = cadenceSopranoOf(heard, goalChord);
+    const hasTonicOnTop = isTonicOnTop(
+      cadenceSopranoOf(heard, goalChord),
+      goal.key,
+    );
     const kindOf = (approach: NumeralHypothesis) =>
-      isPerfect(bassOf(approach), goal.bassMember, highest, goal.key)
+      isPerfect(
+        approach.numeral,
+        bassOf(approach),
+        goal.bassMember,
+        hasTonicOnTop,
+      )
         ? perfectAuthenticCadence
         : imperfectKindOf(
             approach.numeral.degree,
