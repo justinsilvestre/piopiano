@@ -7,11 +7,15 @@
  */
 
 import type { Ranking, Segment } from "#state/harmonicAnalysis/analysis.ts";
-import { levelOf } from "#state/harmonicAnalysis/engine/groupingLevels.ts";
+import {
+  isClosedUnit,
+  isUnderWay,
+} from "#state/harmonicAnalysis/engine/groupingLevels.ts";
 import { varianceCostsAmong } from "#state/harmonicAnalysis/engine/harmonicVariance.ts";
 import { isBeyondHindsight } from "#state/harmonicAnalysis/engine/hindsight.ts";
 import {
   type ChordHypothesis,
+  type GroupingHypothesis,
   type Hypothesis,
   isLive,
   type Reason,
@@ -147,6 +151,13 @@ export function rankLayer(
     decorations,
     resolutionCostAfter: resolutionCostsAmong(hypotheses),
     varianceCostAfter: varianceCostsAmong(heard, hypotheses),
+    cadenceIdsOf: (id: string) => {
+      const unit = hypotheses.get(id);
+      return unit?.kind === kind &&
+        (kind === "Phrase" || kind === "CadencedGroup")
+        ? (unit as GroupingHypothesis).cadenceIds
+        : [];
+    },
   };
   const tables = pathTables(
     live.map((each) => stageOf(heard, each, context)),
@@ -254,10 +265,7 @@ export function isRanked(hypothesis: Hypothesis, kind: RankedKind): boolean {
   if (hypothesis.kind !== kind) return false;
   if (hypothesis.kind !== "Phrase" && hypothesis.kind !== "CadencedGroup")
     return true;
-  const level = levelOf(hypothesis);
-  return (
-    hypothesis.pattern === level.closed || hypothesis.pattern === level.underWay
-  );
+  return isClosedUnit(hypothesis) || isUnderWay(hypothesis);
 }
 
 /** What the stages of a layer are worked out from besides the hypotheses of the layer themselves. */
@@ -268,12 +276,19 @@ export type StageContext = Readonly<{
     entryCost: number,
   ) => (previousId: string) => number;
   varianceCostAfter: (chord: ChordHypothesis) => (previousId: string) => number;
+  /** The cadences that end the unit of grouping with the given id, for the stages that may follow only certain units. None for the chords. */
+  cadenceIdsOf?: (unitId: string) => readonly string[];
 }>;
 
 export function stageOf(
   heard: Heard,
   hypothesis: Hypothesis,
-  { decorations, resolutionCostAfter, varianceCostAfter }: StageContext,
+  {
+    decorations,
+    resolutionCostAfter,
+    varianceCostAfter,
+    cadenceIdsOf,
+  }: StageContext,
 ): Stage {
   if (hypothesis.kind === "Chord") {
     const stage = chordStage(heard, hypothesis, decorations(hypothesis));
@@ -286,7 +301,7 @@ export function stageOf(
     };
   }
   if (hypothesis.kind === "Phrase" || hypothesis.kind === "CadencedGroup")
-    return phraseStage(heard, hypothesis);
+    return phraseStage(heard, hypothesis, cadenceIdsOf);
   throw new Error(`No ranking for ${hypothesis.kind}.`);
 }
 

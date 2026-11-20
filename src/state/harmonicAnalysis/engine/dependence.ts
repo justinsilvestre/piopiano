@@ -2,7 +2,9 @@
  * How a hypothesis depends on the hypotheses it rests on, and what becomes of it when they fall.
  * A Roman numeral needs both its chord and its key. An embellishing tone needs at least one chord that it decorates,
  * a chord at least one reading of the bass that names its inversion, and a phrase at least one of the cadences heard at its goal.
- * A cadenced group needs at least one of the structural cadences at its goal and at least one of the phrases that end there. A key comes from the notes alone and rests on no other hypothesis.
+ * A cadenced group needs at least one of the structural cadences at its goal and at least one of the phrases that end there.
+ * A closing section needs one of the cadences it rests on, those at its goal and the perfect authentic cadence before it, which it is found from again whenever that cadence changes.
+ * A key comes from the notes alone and rests on no other hypothesis.
  * A chord heard again over the same chord still sounding also needs at least one of the other chords that end where it begins,
  * since without one it only repeats the chord already sounding.
  * A cadential six-four needs at least one reading of its six-four and at least one of the dominants that resolve it,
@@ -30,6 +32,7 @@ import {
 import { beginningAtAny } from "#state/harmonicAnalysis/engine/startIndex.ts";
 import {
   cadencedGroup,
+  closingSection,
   phrase,
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { chordId } from "#state/harmonicAnalysis/patterns/chord.ts";
@@ -48,7 +51,8 @@ export function dependenceOf(hypothesis: Hypothesis): Dependence {
     return "Any";
   if (
     hypothesis.kind === "CadencedGroup" &&
-    hypothesis.pattern === cadencedGroup
+    (hypothesis.pattern === cadencedGroup ||
+      hypothesis.pattern === closingSection)
   )
     return "Any";
   return "All";

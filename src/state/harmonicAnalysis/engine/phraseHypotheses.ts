@@ -22,6 +22,7 @@
 import { equals } from "#core/equals.ts";
 import { assumptions } from "#state/harmonicAnalysis/engine/assumptions.ts";
 import { isHeardAsGoal } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
+import { closingSections } from "#state/harmonicAnalysis/engine/closingSections.ts";
 import { withLost } from "#state/harmonicAnalysis/engine/derived.ts";
 import {
   cadencedGroupLevel,
@@ -76,7 +77,10 @@ import type {
   Observations,
   ObservedNote,
 } from "#state/harmonicAnalysis/observations/observations.ts";
-import { isStructuralCadence } from "#state/harmonicAnalysis/patterns/cadence.ts";
+import {
+  closingSection,
+  isStructuralCadence,
+} from "#state/harmonicAnalysis/patterns/cadence.ts";
 
 export { phraseConditions } from "#state/harmonicAnalysis/engine/groupingLevels.ts";
 
@@ -198,6 +202,16 @@ function derivedUnits(
       }
     }
   });
+  if (level.kind === "CadencedGroup")
+    for (const section of closingSections(heard, hypotheses, cadences, goals)) {
+      found.set(section.id, section);
+      const rank = starts.length * goals.size;
+      if (section.end !== undefined && isFollowed(section))
+        followed.set(
+          section.end,
+          Math.min(rank, followed.get(section.end) ?? rank),
+        );
+    }
   const endsToFollow = [...followed]
     .sort(([, one], [, other]) => one - other)
     .map(([end]) => end);
@@ -211,7 +225,9 @@ function derivedUnits(
     found,
     (each): each is GroupingHypothesis =>
       each.kind === level.kind &&
-      (each.pattern === level.closed || each.pattern === level.underWay),
+      (each.pattern === level.closed ||
+        each.pattern === level.underWay ||
+        each.pattern === closingSection),
   );
 }
 
@@ -576,7 +592,7 @@ function topBefore(
  * the lengths Burstein & Straus give for each phrase of a period or phrase pair (p. 488). Applying them to every phrase is a choice of the analysis.
  * The size is also a choice, not from the source.
  */
-const PER_MEASURE_FROM_TYPICAL = 1.5;
+export const PER_MEASURE_FROM_TYPICAL = 1.5;
 
 /** A phrase costs this much for each level its goal falls below the downbeat of its own meter, the strongest moment of any measure (Kostka, Payne & Almén, p. 149). The size is a choice, not from the source. */
 const PER_WEAKER_GOAL = 0.5;

@@ -3,6 +3,7 @@ import { cadencedGroupConditions } from "#state/harmonicAnalysis/engine/grouping
 import { chordForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import type { PhraseHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
+  CLOSING_SECTION_ENTRY,
   chordStage,
   noteCostOf,
   phraselessCostAt,
@@ -20,6 +21,7 @@ import {
 } from "#state/harmonicAnalysis/observations/passageForTest.ts";
 import {
   cadencedGroup,
+  closingSection,
   phrase,
   phraseBegun,
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
@@ -178,6 +180,38 @@ describe("phraseStage of a cadenced group", () => {
     expect(groupTo(4, failing(phraseConditions.structuralGoal)).entryCost).toBe(
       typicalityCost(heard, 0, 4),
     );
+  });
+});
+
+describe("phraseStage of a closing section", () => {
+  const heard = heardAll(quarters);
+  const closing = phraseStage(
+    heard,
+    {
+      ...phraseTo(2),
+      kind: "CadencedGroup",
+      id: "closing-section:1:2",
+      pattern: closingSection,
+      start: 1,
+      follows: "perfect",
+    },
+    (id) => (id === "group" ? ["perfect"] : ["half"]),
+  );
+
+  it("costs a closing section its entry cost alone, whatever its length", () => {
+    expect(closing.entryCost).toBe(CLOSING_SECTION_ENTRY);
+  });
+
+  it("is taken up only straight after another unit", () => {
+    expect(closing.isTakenUpOnlyAfterAnother).toBe(true);
+  });
+
+  it("costs nothing to take up after a unit ending with the perfect authentic cadence it follows", () => {
+    expect(closing.linkCostAfter?.("group")).toBe(0);
+  });
+
+  it("cannot be taken up after a unit ending with another cadence", () => {
+    expect(closing.linkCostAfter?.("other")).toBe(Number.POSITIVE_INFINITY);
   });
 });
 

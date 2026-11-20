@@ -14,6 +14,7 @@ import type {
 import {
   cadencedGroup,
   cadencedGroupBegun,
+  closingSection,
   isStructuralCadence,
   phrase,
   phraseBegun,
@@ -125,3 +126,19 @@ export function levelOf(unit: GroupingHypothesis): GroupingLevel {
 export function isUnderWay(unit: GroupingHypothesis): boolean {
   return unit.pattern === levelOf(unit).underWay;
 }
+
+/** Whether the unit is one heard to its cadence: a phrase or cadenced group, or a closing section at the level of cadenced groups. */
+export function isClosedUnit(unit: GroupingHypothesis): boolean {
+  return (
+    unit.pattern === levelOf(unit).closed || unit.pattern === closingSection
+  );
+}
+
+export const closingSectionConditions = {
+  follows:
+    "It begins where a group ends with a perfect authentic cadence, and prolongs the tonic that cadence reached.",
+  cadence:
+    "It ends with an authentic cadence in the key of that perfect authentic cadence, within four measures of its start.",
+  noCadenceInside:
+    "No cadence in another key, and no half cadence, ends inside it.",
+} as const;

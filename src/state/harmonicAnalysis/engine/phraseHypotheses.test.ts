@@ -294,3 +294,31 @@ describe("cadenced groups heard by the engine", () => {
     expect(goalsOf(withInvertedCadence(), "CadencedGroup")).not.toContain(7);
   });
 });
+
+describe("closing sections heard by the engine", () => {
+  /** The period, its perfect authentic cadence restated at once as V⁷–I twice, then a held tonic. */
+  const restated = () =>
+    snapshotsOf(
+      chords(...antecedent, ...consequent.slice(0, -1), V7, I, V7, I, I),
+    );
+  const closingSectionsOf = (snapshots: ReturnType<typeof snapshotsOf>) =>
+    [...(snapshots.at(-1)?.hypotheses.values() ?? [])].flatMap((each) =>
+      each.kind === "CadencedGroup" &&
+      each.id.startsWith("closing-section:") &&
+      each.status !== "Closed"
+        ? [each.id]
+        : [],
+    );
+
+  it("hears a closing section from the end of a perfect authentic cadence to the authentic cadence that restates it", () => {
+    expect(closingSectionsOf(restated())).toContain("closing-section:15:16");
+  });
+
+  it("hears no closing section from where the antecedent's half cadence ends", () => {
+    expect(
+      closingSectionsOf(
+        snapshotsOf(chords(...antecedent, ...consequent)),
+      ).filter((id) => id.startsWith("closing-section:8:")),
+    ).toEqual([]);
+  });
+});

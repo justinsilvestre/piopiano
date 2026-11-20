@@ -105,9 +105,9 @@ export function forwardCosts(
     /** The least a path costs up to the event before, left there for the stage, or for the gap. */
     const leftFor = (next: Stage | undefined) =>
       isFirst
-        ? 0
+        ? fromNoneFor(next)
         : Math.min(
-            fromGap,
+            fromGap + fromNoneFor(next),
             ...leaving.map((index) => {
               const stage = stageAt(stages, index);
               return (
@@ -133,6 +133,11 @@ export function forwardCosts(
   return at;
 }
 
+/** What a path pays to take the stage up after no hypothesis, or nothing for the gap itself. */
+function fromNoneFor(next: Stage | undefined): number {
+  return next === undefined ? 0 : linkCostOf(next, undefined);
+}
+
 /**
  * Sets the costs up to the first event covered: for each stage, the cost of the path up to where it begins, as the start gives it,
  * and what the stage costs from there. A stage the start does not know, opened since, is taken up after the cheapest path that could pass to it.
@@ -145,10 +150,16 @@ function setStartRow(
   for (const index of spans.active[start.event] ?? []) {
     const stage = stageAt(stages, index);
     const kept = start.costsBefore.get(stage.id);
+    // A stage the start does not know is taken up after the cheapest path that could pass to it, which may be the gap,
+    // so one that must follow another is taken as out of reach.
+    const entering =
+      stage.isTakenUpOnlyAfterAnother === true
+        ? Number.POSITIVE_INFINITY
+        : (start.enteringCosts[stage.start] ?? 0);
     const before =
       start.keepsOwnCosts && kept !== undefined
         ? kept
-        : (kept ?? start.enteringCosts[stage.start] ?? 0) +
+        : (kept ?? entering) +
           stage.entryCost +
           ownCostsBefore(stage, start.event);
     set(start.event, index, before + costAt(index, start.event));

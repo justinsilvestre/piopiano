@@ -20,6 +20,8 @@ export type Stage = Readonly<{
    * It is less than nothing where the hypothesis meets what that one leads a listener to expect. None means nothing, after any hypothesis.
    */
   linkCostAfter?: (previousId: string) => number;
+  /** Whether a path may take the hypothesis up only straight after another, never after no hypothesis or at the first event. */
+  isTakenUpOnlyAfterAnother?: boolean;
   /** What a path pays to pass from the hypothesis to no hypothesis at all, rather than straight on to another. None means nothing. */
   gapCostAfter?: number;
   /** Whether a path may pass from the hypothesis to no hypothesis only where its span ends, though it may pass to another anywhere. */
@@ -35,7 +37,11 @@ export function stageAt(stages: readonly Stage[], index: number): Stage {
 
 /** What a path pays on top of the entry cost to take the stage up straight after the other one, or after none. */
 export function linkCostOf(stage: Stage, previous: Stage | undefined): number {
-  return previous === undefined || stage.linkCostAfter === undefined
+  if (previous === undefined)
+    return stage.isTakenUpOnlyAfterAnother === true
+      ? Number.POSITIVE_INFINITY
+      : 0;
+  return stage.linkCostAfter === undefined
     ? 0
     : stage.linkCostAfter(previous.id);
 }

@@ -203,6 +203,8 @@ type Grouping = Readonly<{
   shortfallSetAside?: number;
   /** For a unit beginning on the goal chord of the one before it, the event where that chord ends, which is where a path takes the unit up. */
   enteredAt?: number;
+  /** For a closing section, the perfect authentic cadence whose group it follows. */
+  follows?: string;
 }>;
 
 /** A phrase, or phrases heard together, such as a period, or part of a phrase, such as a sentence's presentation. */
