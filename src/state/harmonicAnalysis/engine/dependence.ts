@@ -10,7 +10,7 @@
  */
 
 import type { Dependence } from "#state/harmonicAnalysis/analysis.ts";
-import { isWaitingForPhrase } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
+import { phraseLabelOf } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
 import {
   type ChordHypothesis,
   type Hypothesis,
@@ -169,7 +169,13 @@ export function withoutSupport(
       isKeySupporting,
     );
     if (status === undefined) continue;
-    const after = { ...hypothesis, status, reasons: [lossOf(status)] };
+    // A cadence keeps the label the phrases gave it, so that it has it again if it comes back.
+    const label = phraseLabelOf(hypothesis);
+    const after = {
+      ...hypothesis,
+      status,
+      reasons: [lossOf(status), ...(label === undefined ? [] : [label])],
+    };
     current.set(id, after);
     fallen.push(after);
     wake(id);
@@ -219,12 +225,8 @@ function statusAfterLoss(
       ),
     hypothesis,
   );
-  // A cadence set aside for want of a likely phrase still stands under its phrases, which decide whether it comes back.
   const stands = (each: Hypothesis) =>
-    each.kind === "Key"
-      ? isKeySupporting(hypothesis, each)
-      : isLive(each) ||
-        (hypothesis.kind === "Phrase" && isWaitingForPhrase(each));
+    each.kind === "Key" ? isKeySupporting(hypothesis, each) : isLive(each);
   const isLost = groundGroupsOf(hypothesis, supports).some((group) =>
     group.every((each) => !stands(each)),
   );

@@ -25,7 +25,7 @@ import {
   withBassesUnder,
 } from "#state/harmonicAnalysis/engine/bassUnder.ts";
 import { derivedCadences } from "#state/harmonicAnalysis/engine/cadenceHypotheses.ts";
-import { cadencesFollowingPhrases } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
+import { cadencesLabelledByPhrases } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
 import { derivedCadentialSixFours } from "#state/harmonicAnalysis/engine/cadentialSixFourHypotheses.ts";
 import {
   type Change,
@@ -470,7 +470,7 @@ export function revised(
         reasons: [...each.reasons, ...toldBy(heard, found, rankings, each)],
       })),
     );
-    if (kind === "Phrase") add(cadencesFollowingPhrases(found));
+    if (kind === "Phrase") add(cadencesLabelledByPhrases(found));
     derive("support", (changes, standing) =>
       withoutSupport(found, changes, standing.supports),
     );
@@ -625,7 +625,7 @@ export function revised(
   ).filter((each) => !isSettled(each.id));
   for (const hypothesis of atCadence) found.set(hypothesis.id, hypothesis);
   if (atCadence.length > 0) {
-    add(cadencesFollowingPhrases(found));
+    add(cadencesLabelledByPhrases(found));
     built();
   }
   add(heldChords(heard, found, rankings, horizon));

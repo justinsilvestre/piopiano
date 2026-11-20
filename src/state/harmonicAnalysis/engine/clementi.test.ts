@@ -8,6 +8,10 @@ import { equals } from "#core/equals.ts";
 import { steps } from "#state/harmonicAnalysis/clementiSonatinaSteps.ts";
 import { noReaches } from "#state/harmonicAnalysis/engine/answerReach.ts";
 import {
+  cadenceLabels,
+  phraseLabelOf,
+} from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
+import {
   analyse,
   BUILDERS,
   revised,
@@ -23,6 +27,7 @@ import {
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { newKeyLayer } from "#state/harmonicAnalysis/engine/keyLayer.ts";
+import { likelihoodBehind } from "#state/harmonicAnalysis/engine/likelihood.ts";
 import { rivalIndexOf } from "#state/harmonicAnalysis/engine/rivalIndex.ts";
 import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
@@ -302,10 +307,20 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
       expect(changedAt(6, 1, "phrase:0:26")).toEqual(["Outranked"]);
     });
 
-    it("sets the authentic cadence on the downbeat of measure 5 aside with it", () => {
-      expect(at(6, 1, "cadence:numeral:chord:26:C:C:Authentic")?.status).toBe(
-        "Unlikely",
-      );
+    it("labels the authentic cadence on the downbeat of measure 5 as ending no likely phrase", () => {
+      expect(
+        phraseLabelOf(
+          at(6, 1, "cadence:numeral:chord:26:C:C:Authentic") as Hypothesis,
+        )?.condition,
+      ).toBe(cadenceLabels.unended);
+    });
+
+    it("keeps that cadence offered, behind every cadence a likely phrase ends with", () => {
+      expect(
+        snapshots[eventAt(6, 1)]?.likelihoods.get(
+          "cadence:numeral:chord:26:C:C:Authentic",
+        ),
+      ).toBe(likelihoodBehind(3, "Phrase"));
     });
 
     it("hears a phrase under way from measure 5 on the best path until its cadence", () => {
@@ -326,10 +341,15 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
       ).toEqual([]);
     });
 
-    it("keeps only the cadences of measure 4, in C major and in the G major offered beside it, and the cadence of measure 8 at the end", () => {
+    it("labels as ending a likely phrase only the cadences of measure 4, in C major and in the G major offered beside it, and the cadence of measure 8 at the end", () => {
       expect(
         [...(snapshots.at(-1)?.hypotheses.values() ?? [])]
-          .filter((each) => each.kind === "Cadence" && isLive(each))
+          .filter(
+            (each) =>
+              each.kind === "Cadence" &&
+              isLive(each) &&
+              phraseLabelOf(each)?.condition === cadenceLabels.ended,
+          )
           .map((each) => each.label),
       ).toEqual([
         "Plagal cadence in G major",

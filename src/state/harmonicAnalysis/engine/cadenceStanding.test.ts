@@ -1,19 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { cadencesFollowingPhrases } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
+import {
+  cadenceLabels,
+  cadencesLabelledByPhrases,
+} from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
 import { chordForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import type {
   Hypothesis,
+  Reason,
   Status,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import {
-  cadenceConditions,
-  phrase,
-} from "#state/harmonicAnalysis/patterns/cadence.ts";
+import { phrase } from "#state/harmonicAnalysis/patterns/cadence.ts";
 
-/** A perfect authentic cadence from event 4, of the given status, with the given reasons, and a phrase ending with it, of the given status. */
+const LABELS: ReadonlySet<string> = new Set(Object.values(cadenceLabels));
+
+/** A live authentic cadence from event 4 with the given reasons, and a phrase ending with it, of the given status. */
 function hypothesesWith(
-  cadenceStatus: Status,
-  isMet: boolean,
+  reasons: readonly Reason[],
   phraseStatus: Status,
 ): ReadonlyMap<string, Hypothesis> {
   return new Map<string, Hypothesis>([
@@ -23,10 +25,8 @@ function hypothesesWith(
         ...chordForTest("cadence", [4, undefined]),
         kind: "Cadence",
         cadence: "Authentic",
-        status: cadenceStatus,
-        reasons: [
-          { condition: cadenceConditions.endsPhrase, isMet, noteIds: [] },
-        ],
+        status: "Open",
+        reasons,
         goalStart: 6,
         goalEnd: undefined,
       } as unknown as Hypothesis,
@@ -45,28 +45,66 @@ function hypothesesWith(
   ]);
 }
 
-function phraseReasonOf(
+const unlabelled: readonly Reason[] = [];
+
+const labelledBy = (via: string): readonly Reason[] => [
+  {
+    condition: cadenceLabels.ended,
+    isMet: true,
+    isFinding: true,
+    noteIds: [],
+    via,
+  },
+];
+
+function labelOf(
   hypotheses: ReadonlyMap<string, Hypothesis>,
-): Hypothesis["reasons"][number] | undefined {
-  return cadencesFollowingPhrases(hypotheses)[0]?.reasons.find(
-    (each) => each.condition === cadenceConditions.endsPhrase,
+): Reason | undefined {
+  return cadencesLabelledByPhrases(hypotheses)[0]?.reasons.find((each) =>
+    LABELS.has(each.condition),
   );
 }
 
-describe("cadencesFollowingPhrases", () => {
-  describe("for a cadence set aside that a likely phrase now ends with", () => {
-    it("names that phrase as the ground of its phrase condition", () => {
-      expect(
-        phraseReasonOf(hypothesesWith("Unlikely", false, "Open"))?.via,
-      ).toBe("phrase");
+describe("cadencesLabelledByPhrases", () => {
+  describe("for a cadence that a likely phrase ends with", () => {
+    it("names that phrase", () => {
+      expect(labelOf(hypothesesWith(unlabelled, "Open"))?.via).toBe("phrase");
+    });
+
+    it("gives the label as a finding", () => {
+      expect(labelOf(hypothesesWith(unlabelled, "Open"))?.isFinding).toBe(true);
     });
   });
 
-  describe("for a likely cadence that no likely phrase ends with any more", () => {
-    it("names no ground for its phrase condition", () => {
+  describe("for a cadence that no likely phrase ends with any more", () => {
+    const hypotheses = hypothesesWith(labelledBy("phrase"), "Unlikely");
+
+    it("keeps the cadence live", () => {
+      expect(cadencesLabelledByPhrases(hypotheses)[0]?.status).toBe("Open");
+    });
+
+    it("says that no likely phrase ends with it", () => {
+      expect(labelOf(hypotheses)?.condition).toBe(cadenceLabels.unended);
+    });
+
+    it("names no phrase", () => {
+      expect(labelOf(hypotheses)?.via).toBeUndefined();
+    });
+  });
+
+  describe("for a cadence already labelled with the likely phrase that ends with it", () => {
+    it("changes nothing", () => {
       expect(
-        phraseReasonOf(hypothesesWith("Open", true, "Unlikely"))?.via,
-      ).toBeUndefined();
+        cadencesLabelledByPhrases(hypothesesWith(labelledBy("phrase"), "Open")),
+      ).toEqual([]);
+    });
+  });
+
+  describe("for a cadence labelled with a phrase that no longer ends with it, where another likely one does", () => {
+    it("names the other", () => {
+      expect(labelOf(hypothesesWith(labelledBy("gone"), "Open"))?.via).toBe(
+        "phrase",
+      );
     });
   });
 });

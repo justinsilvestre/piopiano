@@ -2,11 +2,12 @@
  * What finding phrases keeps from one event to the next, so that a phrase whose cadences have not changed is not worked out again,
  * and how the cadences inside a phrase are found without reading every cadence.
  */
+
+import { isHeardAsGoal } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
 import type {
   CadenceHypothesis,
   PhraseHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
 
@@ -56,14 +57,14 @@ export function phraseKeptOr(
 }
 
 /**
- * The live cadences, ended, whose goal begins after the event and that end before the other event, found by halving search
+ * The cadences heard as a phrase's goal, ended, whose goal begins after the event and that end before the other event, found by halving search
  * over the cadences ordered by where their goal begins.
  */
 export function innerCadencesFinder(
   cadences: readonly CadenceHypothesis[],
 ): (after: number, before: number) => readonly CadenceHypothesis[] {
   const ended = cadences
-    .filter((each) => isLive(each) && each.goalEnd !== undefined)
+    .filter((each) => isHeardAsGoal(each) && each.goalEnd !== undefined)
     .sort((one, other) => one.goalStart - other.goalStart);
   return (after, before) => {
     let low = 0;
