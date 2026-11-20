@@ -9,8 +9,12 @@
  * Nor does one open on a six-four chord,
  * which does not stand in for a chord in root position or first inversion (p. 133): a cadential six-four belongs to the dominant it delays (p. 135).
  * Each is heard on the beat on which its goal chord arrives, and closes when the numerals it rests on no longer allow it.
- * A half cadence is where a phrase comes to rest on V (Kostka, p. 147; Burstein & Straus, p. 167, calls it a resting point),
- * so it opens only once the melody has come to rest over the V: on a note at least a beat long and no shorter than the one before.
+ * A half cadence is a phrase ending on V (Kostka, p. 147); Burstein & Straus ask for a root-position V triad (p. 112)
+ * and find V better suited than V⁷ to be a half cadence's resting point (p. 170).
+ * It opens only once the melody has come to rest over the V: on a note at least a beat long and no shorter than the one before.
+ * That condition is a choice of the analysis, by analogy with Temperley's gap rule for phrase boundaries in a melody
+ * (*The Cognition of Basic Musical Structures*, p. 68); neither textbook asks for it,
+ * and Caplin argues that a cadence's formal end and a stop in the rhythm are different things (*Cadence*, p. 47).
  * It is heard from that note.
  * Whether a cadence is the goal of a phrase is the phrases' to say (see `cadenceStanding.ts`), and one set aside for want of a phrase stays so here.
  */
@@ -341,6 +345,7 @@ function arrivalEnd(
 /**
  * The event at which the melody comes to rest within the span: where the top voice strikes a note that lasts at least a beat
  * before its next note, and no less than the note before it did. Undefined while no such note has been heard to last that long.
+ * The beat and the comparison with the note before are choices of the analysis.
  */
 function restStartWithin(
   heard: Heard,
