@@ -18,6 +18,8 @@ export type Assumptions = Readonly<{
   /**
    * How long a note stays in an outer voice, the bass or the melody, while its line rests, in measures from when it was struck.
    * Kostka finds the real bass by its metric placement, duration, and register, without saying how long a rest it outlasts.
+   * Caplin hears a bass kept in the imagination for two or three bars while the upper voices go on sounding its harmony,
+   * until a new lowest note arrives (Cadence, p. 246); no source gives a length, so one measure is a choice.
    * Without a limit, a bass struck once would stay the bass through any stretch the right hand plays alone.
    */
   measuresAnOuterVoiceIsHeardThroughRests: number;
