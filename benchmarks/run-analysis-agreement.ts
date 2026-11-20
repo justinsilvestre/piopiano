@@ -2,7 +2,7 @@
  * Measures how far the harmonic analysis agrees with experts' Roman-numeral analyses over whole pieces of a reference set,
  * beside how far the experts agree with each other on the same music.
  *
- * Usage: node benchmarks/run-analysis-agreement.ts <corpus folder> [--set core|full|held-out] [--measures N] [--tavern folder] [--beethoven folder] [--scores folder] [--dcml folder] [--threads N] [--only text]
+ * Usage: node benchmarks/run-analysis-agreement.ts <corpus folder> [--set core|full|held-out] [--measures N] [--tavern folder] [--beethoven folder] [--scores folder] [--dcml folder] [--threads N] [--only text] [--save | --rescore [--engine commit]] [--saved folder]
  *
  * The pieces are declared in `reference-set.ts`; `core`, the default, is a quick subset. The corpus folder is the When in Rome `Corpus` folder,
  * read in place. Variation themes take their scores from the TAVERN scores converted to MusicXML, in `.cache/tavern-scores` unless given,
@@ -16,6 +16,11 @@
  * are written to `.cache/harmonic-analysis-agreement/`; they hold no timings, so that two runs on the same code give the same files.
  * `summary.json` holds every figure of the summary under `figures`, which `compare-summaries.ts` compares between two runs.
  * For the `held-out` set, only the totals by kind are written: no report per piece, and no figures by piece.
+ *
+ * `--save` keeps the engine's output for each piece as soon as it is analysed, labelled with the engine (the commit, and any uncommitted changes to `src/`),
+ * in `.cache/harmonic-analysis-engine-output` unless `--saved` gives another folder. `--rescore` scores that saved output again instead of running the engine,
+ * and writes the same reports as a run of the engine. It refuses when a piece's output is missing, was saved for another `--measures`,
+ * or was saved from another engine than the checkout's, or than the commit `--engine` names.
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -32,9 +37,17 @@ import {
   summaryMarkdown,
   totalsMarkdown,
 } from "./agreement-summary.ts";
-import type { PieceRequest } from "./analysis-agreement-thread.ts";
+import type {
+  EngineOutput,
+  PieceRequest,
+} from "./analysis-agreement-thread.ts";
 import { correctedAnalysis } from "./analysis-errata.ts";
 import { dcmlHarmoniesFileOf } from "./cadence-labels.ts";
+import {
+  checkedOutEngine,
+  committedEngine,
+  engineName,
+} from "./engine-version.ts";
 import { problemOf } from "./reference-problems.ts";
 import {
   pathsOf,
@@ -42,6 +55,7 @@ import {
   type ReferencePiece,
   type SetName,
 } from "./reference-set.ts";
+import { fileNameOf, problemsOfSaved } from "./saved-engine-output.ts";
 import { figuresOfSummary } from "./summary-figures.ts";
 import { themesNotUsable } from "./tavern-manifest.ts";
 
@@ -49,6 +63,13 @@ const root = path.join(import.meta.dirname, "..");
 const scoresFolder = path.join(import.meta.dirname, "reference-scores");
 const cacheFolder = path.join(scoresFolder, ".extracted");
 const outputFolder = path.join(root, ".cache", "harmonic-analysis-agreement");
+const savedFolder = path.join(
+  root,
+  ".cache",
+  "harmonic-analysis-engine-output",
+);
+/** The options that take no value. */
+const SWITCHES = ["--save", "--rescore"];
 const threadScript = new URL("./analysis-agreement-thread.ts", import.meta.url);
 /** Each thread may hold this much, since the engine keeps a snapshot of everything heard after every event. */
 const HEAP_PER_THREAD_MB = 12_000;
@@ -66,10 +87,17 @@ type Answer = Readonly<{
 
 async function main(options: Options) {
   const { runnable, leftOut } = plan(options);
+  const engineOutput = engineOutputOf(
+    options,
+    runnable.map(({ piece }) => piece.name),
+  );
   const extractions = await extractAll(runnable);
   fs.rmSync(outputFolder, { recursive: true, force: true });
   fs.mkdirSync(outputFolder, { recursive: true });
-  const measured = await measureAll(runnable, extractions, options);
+  const measured = await measureAll(runnable, extractions, {
+    ...options,
+    engineOutput,
+  });
   const results = measured.flatMap((each) =>
     "result" in each ? [each.result] : [],
   );
@@ -98,7 +126,11 @@ function optionsOf(args: readonly string[]) {
   };
   const flagged = new Set(
     args.flatMap((arg, index) =>
-      arg.startsWith("--") ? [index, index + 1] : [],
+      !arg.startsWith("--")
+        ? []
+        : SWITCHES.includes(arg)
+          ? [index]
+          : [index, index + 1],
     ),
   );
   const measures = flagValue("--measures");
@@ -117,7 +149,41 @@ function optionsOf(args: readonly string[]) {
         ? Math.max(1, Math.min(4, Math.floor(os.availableParallelism() / 4)))
         : Number(threads),
     only: flagValue("--only"),
+    save: args.includes("--save"),
+    rescore: args.includes("--rescore"),
+    saved: flagValue("--saved") ?? savedFolder,
+    engine: flagValue("--engine"),
   };
+}
+
+/** Where the pieces' snapshots come from. Throws, naming each piece, where the saved output cannot be scored as asked. */
+function engineOutputOf(
+  options: Options,
+  pieces: readonly string[],
+): EngineOutput {
+  if (options.save && options.rescore)
+    throw new Error("Give either --save or --rescore, not both.");
+  if (options.engine !== undefined && !options.rescore)
+    throw new Error("--engine names the engine to rescore; give --rescore.");
+  const engine =
+    options.engine === undefined
+      ? checkedOutEngine(root)
+      : committedEngine(root, options.engine);
+  if (!options.rescore)
+    return {
+      kind: "Analyse",
+      savedTo: options.save ? { folder: options.saved, engine } : undefined,
+    };
+  const problems = problemsOfSaved(options.saved, pieces, {
+    engine,
+    measures: options.measures,
+  });
+  if (problems.length > 0)
+    throw new Error(
+      `Cannot rescore from ${options.saved}:\n${problems.join("\n")}`,
+    );
+  console.log(`Rescoring the output of engine ${engineName(engine)}.`);
+  return { kind: "Load", folder: options.saved };
 }
 
 /** The pieces that can be measured, and the rest with why not, each announced in one line. */
@@ -172,7 +238,7 @@ async function extractAll(planned: readonly Planned[]): Promise<string[]> {
 async function measureAll(
   planned: readonly Planned[],
   extractions: readonly string[],
-  options: Options,
+  options: Options & Readonly<{ engineOutput: EngineOutput }>,
 ): Promise<readonly ({ result: PieceResult } | LeftOut)[]> {
   const pool = startThreadPool<Answer>(
     threadScript,
@@ -238,7 +304,7 @@ function requestOf(
   piece: ReferencePiece,
   paths: Planned["paths"],
   extraction: string,
-  options: Options,
+  options: Options & Readonly<{ engineOutput: EngineOutput }>,
 ): PieceRequest {
   return {
     name: piece.name,
@@ -256,6 +322,7 @@ function requestOf(
     }),
     ends: piece.ends,
     measures: options.measures,
+    engineOutput: options.engineOutput,
   };
 }
 
@@ -281,8 +348,6 @@ const cacheNameOf = (piece: ReferencePiece) =>
     ? piece.folder
     : fileNameOf(`${piece.score.root} ${piece.folder}`);
 
-const fileNameOf = (name: string) => name.replaceAll(/[^\w.-]+/g, "_");
-
 /** The summary's section by kind, for the console. */
 const byKindOf = (summary: string) =>
   summary.slice(
@@ -295,4 +360,9 @@ function rounded(_key: string, value: unknown): unknown {
   return typeof value === "number" ? Number(value.toFixed(6)) : value;
 }
 
-await main(optionsOf(process.argv.slice(2)));
+try {
+  await main(optionsOf(process.argv.slice(2)));
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exitCode = 1;
+}
