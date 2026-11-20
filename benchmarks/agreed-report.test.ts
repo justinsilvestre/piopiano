@@ -45,7 +45,6 @@ describe("placeLine", () => {
     standing: "NeverOpened",
     parting: "NeverOffered",
     likelihood: 0,
-    where: "m12 b3",
   } as const;
   const place = {
     layer: "Chord",

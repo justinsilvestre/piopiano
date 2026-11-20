@@ -52,6 +52,7 @@ const piece = (name: string, fit = 0.4): PieceResult => ({
   pedals: { minutes: 1, references: [], falseInHindsight: [] },
   segmentation: [],
   restsOn: {},
+  measures: [],
 });
 
 describe("isCounted", () => {
