@@ -101,6 +101,7 @@ import { derivedNumerals } from "#state/harmonicAnalysis/engine/numeralHypothese
 import { derivedPassingChords } from "#state/harmonicAnalysis/engine/passingChordHypotheses.ts";
 import {
   pedalNotesFinder,
+  pedalRestrikeFinder,
   pedalsHeard,
 } from "#state/harmonicAnalysis/engine/pedalHypotheses.ts";
 import { derivedPhraseGroups } from "#state/harmonicAnalysis/engine/phraseGroupHypotheses.ts";
@@ -143,7 +144,10 @@ import {
   type Heard,
   heardUpTo,
 } from "#state/harmonicAnalysis/observations/heard.ts";
-import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
+import type {
+  Observations,
+  ObservedNote,
+} from "#state/harmonicAnalysis/observations/observations.ts";
 
 /**
  * What the engine holds after an event: every hypothesis so far, by id, and what the event changed.
@@ -498,12 +502,21 @@ export function revised(
   };
   const inReach = (chord: ChordHypothesis) =>
     withPendingInReach(chord, memory.reaches, heard.eventIndex);
+  const isPedalRestrike = pedalRestrikeFinder(heard, found.ofKind("Pedal"));
   for (const hypothesis of [...found.values()])
     if (hypothesis.kind === "Chord" && isUnlikelyAndSounding(hypothesis))
-      found.set(hypothesis.id, followedUnlikely(heard, inReach(hypothesis)));
+      found.set(
+        hypothesis.id,
+        followedUnlikely(heard, inReach(hypothesis), isPedalRestrike),
+      );
     else if (!isLive(hypothesis)) continue;
     else if (hypothesis.kind === "Chord") {
-      const judged = judgeEvent(heard, inReach(hypothesis), heard.eventIndex);
+      const judged = judgeEvent(
+        heard,
+        inReach(hypothesis),
+        heard.eventIndex,
+        isPedalRestrike,
+      );
       found.set(hypothesis.id, withoutRepeatedEnding(found, judged.hypothesis));
       tolerate(hypothesis.id, judged);
     } else if (hypothesis.kind === "Embellishment")
@@ -747,11 +760,13 @@ function isUnlikelyAndSounding(chord: ChordHypothesis): boolean {
 function followedUnlikely(
   heard: Heard,
   chord: ChordHypothesis,
+  isPedalRestrike: (note: ObservedNote) => boolean,
 ): ChordHypothesis {
   const { hypothesis } = judgeEvent(
     heard,
     { ...chord, status: "Open" },
     heard.eventIndex,
+    isPedalRestrike,
   );
   return hypothesis.status === "Closed"
     ? hypothesis
