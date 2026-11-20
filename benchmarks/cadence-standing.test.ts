@@ -152,7 +152,14 @@ describe("cadenceFiguresOf", () => {
       expect(
         figures(CADENCE, [cadence(M4), cadence(4)]).falseInHindsight,
       ).toEqual([
-        { where: "m2 b1", kinds: ["PAC"], mostLikely: [], onExpertChords: [] },
+        {
+          where: "m2 b1",
+          kinds: ["PAC"],
+          mostLikely: [],
+          onExpertChords: [],
+          fineKinds: ["PAC"],
+          mostLikelyFineKinds: [],
+        },
       ]);
     });
 
@@ -242,6 +249,27 @@ describe("cadenceFiguresOf", () => {
         hindsight: 1,
       },
     ]);
+  });
+
+  describe("splitting the cadences no expert gives into finer kinds", () => {
+    it("names a PAC before the expert's first cadence a PAC", () => {
+      expect(
+        figures(CADENCE, [cadence(4)]).falseInHindsight[0]?.fineKinds,
+      ).toEqual(["PAC"]);
+    });
+
+    it("names a PAC after the expert's PAC in the same key a codetta", () => {
+      expect(
+        figures(CADENCE, [cadence(20)]).falseInHindsight[0]?.fineKinds,
+      ).toEqual(["Codetta"]);
+    });
+
+    it("says which finer kinds are most likely", () => {
+      expect(
+        figures(CADENCE, [cadence(20)], [cadence(20).id]).falseInHindsight[0]
+          ?.mostLikelyFineKinds,
+      ).toEqual(["Codetta"]);
+    });
   });
 
   it("names an imperfect authentic cadence by its pattern", () => {
