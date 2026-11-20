@@ -1,11 +1,42 @@
 import { describe, expect, it } from "vitest";
 import { restsOnTableOf } from "./rests-on";
 
+const metThrough = (via: string) => ({
+  condition: "It is the harmonic goal of a likely phrase.",
+  isMet: true,
+  noteIds: [],
+  via,
+});
+
 const hypotheses = new Map([
-  ["key", { kind: "Key", restsOn: [] }],
-  ["chord", { kind: "Chord", restsOn: [] }],
-  ["numeral", { kind: "Numeral", restsOn: ["key", "chord"] }],
-  ["cadence", { kind: "Cadence", restsOn: ["numeral", "gone"] }],
+  ["key", { kind: "Key", restsOn: [], reasons: [] }],
+  ["chord", { kind: "Chord", restsOn: [], reasons: [] }],
+  ["numeral", { kind: "Numeral", restsOn: ["key", "chord"], reasons: [] }],
+  [
+    "cadence",
+    {
+      kind: "Cadence",
+      restsOn: ["numeral"],
+      reasons: [metThrough("phrase")],
+    },
+  ],
+  ["phrase", { kind: "Phrase", restsOn: ["cadence", "gone"], reasons: [] }],
+  [
+    "progression",
+    {
+      kind: "Progression",
+      restsOn: [],
+      reasons: [{ ...metThrough("key"), isMet: false }],
+    },
+  ],
+  [
+    "tonicization",
+    {
+      kind: "Tonicization",
+      restsOn: [],
+      reasons: [{ ...metThrough("chord"), isFinding: true }],
+    },
+  ],
 ] as const);
 
 describe("restsOnTableOf", () => {
@@ -17,8 +48,20 @@ describe("restsOnTableOf", () => {
     expect(restsOnTableOf(hypotheses).Key).toEqual([]);
   });
 
+  it("counts the hypothesis a met condition is met through as a ground", () => {
+    expect(restsOnTableOf(hypotheses).Cadence).toEqual(["Numeral", "Phrase"]);
+  });
+
+  it("passes over the hypothesis named by a condition not met", () => {
+    expect(restsOnTableOf(hypotheses).Progression).toEqual([]);
+  });
+
+  it("passes over the hypothesis named by a finding", () => {
+    expect(restsOnTableOf(hypotheses).Tonicization).toEqual([]);
+  });
+
   it("passes over grounds the hypotheses do not hold", () => {
-    expect(restsOnTableOf(hypotheses).Cadence).toEqual(["Numeral"]);
+    expect(restsOnTableOf(hypotheses).Phrase).toEqual(["Cadence"]);
   });
 
   it("lists the kinds in alphabetical order", () => {
@@ -27,6 +70,9 @@ describe("restsOnTableOf", () => {
       "Chord",
       "Key",
       "Numeral",
+      "Phrase",
+      "Progression",
+      "Tonicization",
     ]);
   });
 });
