@@ -30,12 +30,12 @@ export function lossesToPermitSection(
   return [
     "## Where the shared losses arose",
     worksOn === undefined
-      ? "The layer the change works on was not given (`--works-on`), so none of these is counted as the change's own."
+      ? "The layer the change works on was not given (`--works-on`), so no loss is counted as being in it."
       : [],
     [
       worksOn === undefined
         ? []
-        : `- In the layer the change works on (${worksOn.toLowerCase()}): ${count("Own")}`,
+        : `- In the layer the change works on (${worksOn.toLowerCase()}), each to be traced to the rule that lost it: ${count("Own")}`,
       `- In another layer, where a reading it rests on was lost or weakened too: ${count("Follows")}`,
       `- In another layer, with its grounds unchanged or better: ${count("Elsewhere")}`,
       `- Grounds not known: ${count("Unknown")}`,

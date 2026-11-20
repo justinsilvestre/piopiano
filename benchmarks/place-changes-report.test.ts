@@ -120,7 +120,7 @@ describe("placeChangesReport", () => {
 
   it("counts the shared losses in the layer the change works on", () => {
     expect(report(namedBefore, droppedAfter, "Cadence")).toContain(
-      "- In the layer the change works on (cadence): 1",
+      "- In the layer the change works on (cadence), each to be traced to the rule that lost it: 1",
     );
   });
 
