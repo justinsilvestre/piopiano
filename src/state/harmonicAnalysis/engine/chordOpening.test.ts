@@ -477,6 +477,16 @@ describe("openedChords", () => {
         ),
       ).toBeUndefined();
     });
+
+    it("opens that chord where the bass arrives on a beat as strong as the resolution", () => {
+      expect(
+        hypothesisAt(
+          snapshotsOf(suspendedOverTonic("Bb2", 0.125)),
+          2,
+          "chord:1:E♭",
+        ),
+      ).toBeDefined();
+    });
   });
 
   it("opens the tonic heard without its root where the dominant before resolves to it", () => {

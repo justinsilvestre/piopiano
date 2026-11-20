@@ -1,7 +1,7 @@
 /**
  * The melody note that decides whether an authentic cadence is perfect: a PAC has 1̂ in the melody over the I (Kostka, Payne & Almén, p. 145).
  * It is the highest note sounding as the goal chord arrives, unless that note lies outside the chord and resolves into it by step
- * as the next notes are struck, within a beat and on a weaker beat, over the same bass: then it is the highest note sounding there.
+ * as the next notes are struck, within a beat and on a beat no stronger, over the same bass: then it is the highest note sounding there.
  * The I begins as soon as its bass arrives, and the dominant's notes held over it are its suspensions and retardations (pp. 198, 211);
  * an accented note that resolves by step into the chord is an appoggiatura (pp. 205–206).
  * Caplin places the cadence's arrival where the final harmony first appears, and finds that the melody often closes somewhat after it,
@@ -16,7 +16,7 @@ import {
   suspensionResolutionOf,
 } from "#state/harmonicAnalysis/engine/chordJudge.ts";
 import {
-  isStrongerThan,
+  isNoWeakerThan,
   isWithinBeatOf,
 } from "#state/harmonicAnalysis/engine/chordOpening.ts";
 import type { ChordHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
@@ -43,7 +43,7 @@ export function cadenceSopranoOf(
   const isResolved =
     resolution !== undefined &&
     isWithinBeatOf(heard, arrival, resolution) &&
-    isStrongerThan(heard, arrival, resolution) &&
+    isNoWeakerThan(heard, arrival, resolution) &&
     bassAt(heard, resolution)?.pitchClass ===
       bassAt(heard, arrival)?.pitchClass &&
     suspensionResolutionOf(
