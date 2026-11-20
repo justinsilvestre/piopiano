@@ -13,7 +13,7 @@ import {
   signatureFifthsOf,
 } from "#state/harmonicAnalysis/patterns/key.ts";
 
-/** Temperley's revised key profiles, by scale degree in semitones above the tonic (figure 7.5, pp. 178–179). */
+/** Temperley's revised key profiles, by scale degree in semitones above the tonic (figure 7.5, p. 180). */
 export const MAJOR_PROFILE = [5, 2, 3.5, 2, 4.5, 4, 2, 4.5, 2, 3.5, 1.5, 4];
 export const MINOR_PROFILE = [5, 2, 3.5, 4.5, 2, 4, 2, 4.5, 3.5, 2, 1.5, 4];
 

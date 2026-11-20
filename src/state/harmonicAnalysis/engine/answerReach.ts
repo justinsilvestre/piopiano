@@ -2,8 +2,8 @@
  * How late a note that waits for its resolution may be answered: a nonchord tone, a chordal seventh, or a tendency tone.
  * - Kostka, Payne & Almén define a nonchord tone by how it is approached and left (p. 186), and allow other tones between a suspension
  *   and its resolution only as embellishments of it (p. 196). A chordal seventh almost always resolves down by step (p. 219);
- *   its resolution is sometimes delayed, and only rarely not employed (p. 253).
- * - Burstein & Straus let a seventh's resolution wait while its chord is repeated, or pass to another voice, until a new harmony enters (pp. 104–105).
+ *   its resolution is sometimes delayed, and only rarely not employed (p. 254).
+ * - Burstein & Straus let a seventh's resolution wait while its chord is repeated, or pass to another voice, until a new harmony enters (p. 106).
  * So such a note is answered by its voice within a reach, and past it the expectation lapses unanswered. The reach ends at the later of two points:
  * the end of the first harmony that follows the note's own, and the end of the measure after the note's.
  * The harmonies are read from the best path of chords heard at the time. In a broken-chord texture one harmony as the books mean it unfolds

@@ -266,6 +266,7 @@ function opened(
     start: sixFour.start,
     end: undefined,
     status: "Open",
+    // A partly met definition is scored by the share of its conditions met, a choice of the analysis, not from a source.
     fit: met / 3,
     restsOn: [...new Set(grounds.map((each) => each.id))],
     reasons,

@@ -117,6 +117,7 @@ function picardyOf(
     start: chord.start,
     end: chord.end,
     status: chord.status,
+    // The half is a choice of the analysis, not from a source.
     fit: 1 / 2,
     restsOn: [chord.id, key.id],
     reasons: [

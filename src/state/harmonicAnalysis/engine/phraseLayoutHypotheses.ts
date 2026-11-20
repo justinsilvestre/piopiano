@@ -46,7 +46,7 @@ export const layoutConditions = {
   overlap: "The music at the cadence's goal begins as the phrase did.",
 } as const;
 
-/** The lengths of a basic idea to try, in measures, the usual one first. */
+/** The lengths of a basic idea to try, in measures, the usual one first (a basic idea is usually two measures: Burstein & Straus, p. 469; Kostka, Payne & Almén, p. 162 shows ideas of one measure). */
 const IDEA_LENGTHS = [2, 1];
 
 const OWN_PATTERNS: readonly Pattern[] = [

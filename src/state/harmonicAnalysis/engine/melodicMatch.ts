@@ -13,7 +13,7 @@ import type { Observations } from "#state/harmonicAnalysis/observations/observat
 /** A note of the melody: its pitch, and when it begins relative to the stretch it belongs to. */
 export type MelodyNote = Readonly<{ midi: number; at: number }>;
 
-/** How far two stretches must match to count as the same idea, exact or transposed: all but one of their comparisons. */
+/** How far two stretches must match to count as the same idea, exact or transposed: all but one of their comparisons. Both this share and the next are a choice, not from a source. */
 export const SAME_IDEA = 5 / 6;
 
 /** How little two stretches may match and still count as different ideas. */

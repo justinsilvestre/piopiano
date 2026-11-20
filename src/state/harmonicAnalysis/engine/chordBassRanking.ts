@@ -3,7 +3,7 @@
  * The chord ranking and the bass ranking the rest of the engine reads are this one path seen from each side: the chords it takes and the basses it takes,
  * so that the bass heard and the chord's inversion come from the same reading of the music.
  * A bass is measured by the best joint path that takes it in, against the best joint path of all, and becomes unlikely by the layer's margin,
- * which prunes the joint search as Temperley prunes his joint search of pitch spelling and roots (2001, p. 158).
+ * which prunes the joint search as Temperley prunes his joint search of pitch spelling and roots (2001, p. 159).
  * A chord is measured the same way, less what the bass its path takes falls behind, up to the bass's own margin:
  * each system keeps its own rules in Temperley's joint ranking (pp. 157–158), so a rival reading of the bass brings its own chords,
  * which are as likely as they are over that bass, while the bass row says how likely the bass is.

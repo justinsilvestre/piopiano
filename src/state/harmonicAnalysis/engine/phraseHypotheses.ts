@@ -276,6 +276,7 @@ function phraseWorkedOut(
     start,
     end,
     status: isOpen ? "Open" : "Ended",
+    // A partly met definition is scored by the share of its conditions met, a choice of the analysis, not from a source.
     fit: met / 6,
     restsOn: cadences.map((each) => each.id),
     reasons: [
@@ -350,6 +351,7 @@ function phraseUnderWay(
     start,
     end: undefined,
     status: "Open",
+    // A partly met definition is scored by the share of its conditions met, a choice of the analysis, not from a source.
     fit: (1 + (passed.length === 0 ? 1 : 0) + (isReturned ? 0 : 1)) / 3,
     restsOn: [],
     reasons: [
@@ -439,10 +441,14 @@ function topBefore(
   return undefined;
 }
 
-/** A phrase costs this much for each measure it falls short of or goes beyond four or eight measures (Burstein & Straus, p. 488). */
+/**
+ * A phrase costs this much for each measure it falls short of or goes beyond four or eight measures,
+ * the lengths Burstein & Straus give for each phrase of a period or phrase pair (p. 488). Applying them to every phrase is a choice of the analysis.
+ * The size is also a choice, not from the source.
+ */
 const PER_MEASURE_FROM_TYPICAL = 1.5;
 
-/** A phrase costs this much for each level its goal falls below the downbeat of its own meter, the strongest moment of any measure (Kostka, Payne & Almén, p. 149). */
+/** A phrase costs this much for each level its goal falls below the downbeat of its own meter, the strongest moment of any measure (Kostka, Payne & Almén, p. 149). The size is a choice, not from the source. */
 const PER_WEAKER_GOAL = 0.5;
 
 /**
@@ -499,7 +505,7 @@ export function overlengthCost(
   return Math.max(0, beyond) * PER_MEASURE_FROM_TYPICAL;
 }
 
-/** The longer of the two typical lengths of a phrase, in measures (Burstein & Straus, p. 488). */
+/** The longer of the two typical lengths of a phrase of a period or phrase pair, in measures (Burstein & Straus, p. 488). */
 const LONGEST_TYPICAL = 8;
 
 /**

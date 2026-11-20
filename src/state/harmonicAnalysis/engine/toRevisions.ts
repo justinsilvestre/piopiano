@@ -84,10 +84,10 @@ const STANDINGS = {
   Closed: "RuledOut",
 } satisfies Record<Status, Standing>;
 
-/** A fit that moves by less than this is the same fit to a user, as when one more note of a long key belongs to its scale. */
+/** A fit that moves by less than this is the same fit to a user, as when one more note of a long key belongs to its scale. The size is a choice for showing, not from a source. */
 const SLIGHT_FIT_CHANGE = 0.005;
 
-/** A likelihood that moves by this much changes which hypotheses a listener goes by. */
+/** A likelihood that moves by this much changes which hypotheses a listener goes by. The size is a choice for showing, not from a source. */
 const LARGE_LIKELIHOOD_CHANGE = 0.5;
 
 /** The layers in the order their news is told: a chord, a cadence, a key, a phrase, and then the finer and the plainer layers. */

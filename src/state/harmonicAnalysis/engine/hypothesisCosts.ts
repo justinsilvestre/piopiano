@@ -1,7 +1,7 @@
 /**
  * What each chord and phrase hypothesis costs a path through the music. Chords follow the preference rules of Temperley's
  * The Cognition of Basic Musical Structures (2001), chapter 6.
- * Phrases follow two general rules of the catalog's sources: phrases are typically four or eight measures long (Burstein & Straus, p. 488),
+ * Phrases follow two general rules of the catalog's sources: the two phrases of a period or phrase pair are about four or eight measures each (Burstein & Straus, p. 488; the analysis applies this to every phrase),
  * and the goal of a cadence usually falls on a stronger beat than the chord before it (Kostka, Payne & Almén, p. 149).
  * A phrase under way that has gone on past eight measures pays for each measure more as a phrase that long does, since it will be at least that long when it ends.
  * A phrase ending only with a weaker cadence, of the kinds heard as interior goals, costs as much more as one holding a cadence inside it (Kostka, Payne & Almén, pp. 147–148).
@@ -10,6 +10,7 @@
  * Otherwise each event after the goal costs a path as an event outside any phrase does,
  * so that between cadences every path's cost grows alike and the phrases rank as they did when the last cadence was heard.
  * The numbers are a measure for comparing rival hypotheses, never shown to the user.
+ * A cited rule gives only which of two things costs more. How much more is a choice of the analysis, not from a source, and each cost says so where it is declared.
  */
 import { struckAt } from "#state/harmonicAnalysis/engine/chordJudge.ts";
 import type {
@@ -48,24 +49,29 @@ import {
 /** The metric weight of a downbeat, the strongest a moment can have. */
 const STRONGEST = 5;
 
-/** Changing chord costs this much, and more the weaker the beat it changes on (Temperley's strong beat rule). */
+/**
+ * Changing chord costs this much, and more the weaker the beat it changes on, by the second amount for each level (Temperley's strong beat rule, p. 151).
+ * The rule gives only the direction. Both sizes are a choice, not from the source.
+ */
 export const CHORD_CHANGE = 1;
 const PER_WEAKER_LEVEL = 1;
 
 /**
  * What a beat of a note costs a chord it belongs to, by its place in the chord from the root up (Temperley's compatibility rule):
  * the root suits a chord best, then the fifth, the third, the seventh, and the ninth.
+ * Temperley gives that order and no values (p. 149), so the sizes are a choice, not from the source.
  */
 const MEMBER_COSTS = [0, 1, 0.5, 2, 2.5] as const;
 const SEVENTH = 3;
 const MAJOR_SEVENTH = 11;
 
-/** A beat of a note outside the chord costs this much, and more the stronger the beat it falls on (Temperley's ornamental dissonance rule). */
+/** A beat of a note outside the chord costs this much, and more the stronger the beat it falls on (Temperley's ornamental dissonance rule, pp. 153–154). The size is a choice, not from the source. */
 const DECORATION = 1;
 
 /**
  * A seventh that does not fall costs the chord that makes it a seventh this much.
- * A chord's seventh almost always falls (Kostka, Payne & Almén, p. 237), so a seventh that does not suggests that the note was no seventh.
+ * A chord's seventh almost always falls (Kostka, Payne & Almén, p. 254), so a seventh that does not suggests that the note was no seventh.
+ * The size is a choice, not from the source.
  */
 const UNMET_SEVENTH = 3;
 
@@ -73,47 +79,52 @@ const UNMET_SEVENTH = 3;
  * A note struck as the chord begins and confirmed as an embellishing tone of it, such as an appoggiatura, costs this share of what another note outside it would.
  * Accented embellishing tones are the ones most easily heard as chord members instead; the step that resolves them is what tells them apart
  * (after Temperley's ornamental dissonance rule). Notes later in the span get no such share, so that a long chord decorated by passing tones stays costly.
+ * The share is a choice, not from the source.
  */
 export const CONFIRMED_DECORATION = 0.5;
 
-/** A note no chord hypothesis accounts for costs more than any decoration. */
+/** A note no chord hypothesis accounts for costs more than any decoration. Its size is a choice, not from the source. */
 const UNEXPLAINED_NOTE = DECORATION + STRONGEST + 1;
 
-/** The shortest a note counts for, in beats, so that a note just struck has a say before its length is known. */
+/** The shortest a note counts for, in beats, so that a note just struck has a say before its length is known. The length is a choice, not from the source. */
 const SHORTEST = 0.25;
 
-/** A phrase costs this much when another cadence ends inside it, so that it falls short of its definition. */
+/** A phrase costs this much when another cadence ends inside it, so that it falls short of its definition. Its size is a choice, not from the source. */
 const CADENCE_INSIDE = 2;
 
 /**
  * A phrase costs this much more when it begins again as it began right after a cadence inside it.
  * That return is the first clue Kostka, Payne & Almén give for where the second phrase of a period begins (p. 164),
  * so it weighs more than the cadence inside alone.
+ * The size is a choice, not from the source; only that it is more than the cadence inside follows from the clue.
  */
 const RETURN_INSIDE = 3;
 
 /**
  * A phrase costs this much when the music at its goal begins again as the phrase began. That return points to a new phrase
  * begun after the one before has ended, as in a parallel period (Kostka, Payne & Almén, p. 164); only sometimes does the last note of a phrase begin the next (p. 152).
+ * Its size is a choice, not from the source.
  */
 const RETURN_AT_GOAL = 1.5;
 
 /**
  * A phrase costs this much when it ends only with a cadence of the kinds heard as interior goals, such as an inverted imperfect authentic cadence
  * (Kostka, Payne & Almén, pp. 147–148). Such a goal is better heard inside a longer phrase, so ending there costs as much as holding a cadence inside does.
+ * That it equals the cost of a cadence inside is a choice, not from the source.
  */
 const INTERIOR_GOAL = CADENCE_INSIDE;
 
-/** A phrase costs this much when the melody does not pause where it ends (Temperley's gap rule for phrases, chapter 3). */
+/** A phrase costs this much when the melody does not pause where it ends (Temperley's gap rule for phrases, chapter 3). Its size is a choice, not from the source. */
 const NO_PAUSE = 1;
 
 /**
  * A phrase under way costs this much for each measure it lasts, so that a phrase heard to its cadence accounts for the music better,
  * and less than a phrase that falls a measure short of typical, so that the music is heard going on rather than ending early.
+ * Its size is a choice, not from the source.
  */
 const UNDER_WAY_PER_MEASURE = 0.2;
 
-/** An event that no phrase accounts for costs this much, so that a phrase is worth taking up for the music it accounts for. */
+/** An event that no phrase accounts for costs this much, so that a phrase is worth taking up for the music it accounts for. Its size is a choice, not from the source. */
 const PHRASELESS = 0.1;
 
 /** A chord hypothesis as a path takes it in. Its standing doubts (see `openingDoubts.ts`) cost it where it begins. */
@@ -150,7 +161,7 @@ export function changeCostAt(heard: Heard, event: number): number {
 /**
  * What a chord's standing doubts cost it (see `openingDoubts.ts`). Each costs as much as one more change of chord where the chord begins,
  * so that a reading going against a usual way of hearing a chord is taken only where it accounts for the notes better by that much,
- * as if the music had changed chord once more to give it.
+ * as if the music had changed chord once more to give it. That one change is the price is a choice, not from a source.
  */
 export function doubtCostOf(heard: Heard, chord: ChordHypothesis): number {
   return standingDoubts(heard, chord).length * changeCostAt(heard, chord.start);
@@ -185,7 +196,7 @@ function outsideCostOf(heard: Heard, note: ObservedNote): number {
 
 /**
  * Whether the member is a major seventh above the root. Temperley's compatibility rule lists no major seventh among the chord tones,
- * so a note a major seventh above the root counts as ornamental (2001, pp. 148, 162).
+ * and counts any other relationship as ornamental (2001, p. 149; pp. 153–154), so a note a major seventh above the root counts as ornamental.
  */
 function isMajorSeventh(chord: Chord, member: number): boolean {
   return (

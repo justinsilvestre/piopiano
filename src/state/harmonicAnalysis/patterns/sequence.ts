@@ -142,5 +142,5 @@ export function isStrict(
   return shifts.every((each) => each !== undefined && each === shifts[0]);
 }
 
-/** The fewest chords that make a sequence: a two-chord segment and one transposed repetition of it. */
+/** The fewest chords that make a sequence: a two-chord segment and one transposed repetition of it (Burstein & Straus, p. 305). */
 export const FEWEST_CHORDS = 4;

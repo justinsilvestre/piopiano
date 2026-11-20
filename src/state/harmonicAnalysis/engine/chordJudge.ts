@@ -2,12 +2,12 @@
  * How the notes of one event bear on a chord hypothesis: it absorbs its members, tolerates notes that can decorate it as embellishing tones,
  * and is contradicted by any other note, which ends its span there. Each note outside the chord is judged by its own line,
  * so that two voices moving together by step decorate it as one would, except where three or more notes outside it are struck together
- * with none of its members sounding, which are heard as a harmony of their own (Temperley, 2001, p. 160).
+ * with none of its members sounding, which are heard as a harmony of their own (Temperley, 2001, p. 161).
  * A decoration that the next note in its line fails to complete ends the span before the decoration, even after the span has ended.
  * A six-four chord ends where the third or fifth above its bass sounds over that bass once its sixth and fourth have stopped sounding,
  * unless the next notes struck pass on down by step from it over the same bass, as a passing tone would. The sixth and fourth are embellishing tones that fall by step to the fifth and third
  * above the same bass, so the chord on that bass sounds from there, as V does after a cadential six-four and I after a pedal six-four
- * (Burstein & Straus, p. 146; Kostka, Payne & Almén, pp. 135, 139).
+ * (Burstein & Straus, pp. 224–25, 235; Kostka, Payne & Almén, pp. 135, 139).
  */
 
 import { memberInBassAt } from "#state/harmonicAnalysis/engine/bassUnder.ts";
@@ -66,7 +66,7 @@ export function endsWhereSixFourResolves(hypothesis: ChordHypothesis): boolean {
   );
 }
 
-/** How many notes outside a chord, struck together, tend to be heard as a harmony rather than as its ornaments (Temperley, 2001, p. 160). */
+/** How many notes outside a chord, struck together, tend to be heard as a harmony rather than as its ornaments (Temperley, 2001, p. 161). */
 const HARMONY_OF_ORNAMENTS = 3;
 
 function nameOfNote(heard: Heard, id: number): string {

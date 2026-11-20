@@ -5,7 +5,7 @@
 
 export type Band = "MostLikely" | "Close" | "Behind" | "FarBehind";
 
-/** A reading with at least this share of the likelihood it is up against is close, and one with at least the second share is behind. */
+/** A reading with at least this share of the likelihood it is up against is close, and one with at least the second share is behind. Both shares are a choice for showing, not from a source. */
 const CLOSE_FROM = 0.7;
 const BEHIND_FROM = 0.4;
 

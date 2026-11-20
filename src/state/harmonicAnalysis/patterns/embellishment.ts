@@ -147,6 +147,7 @@ export function patternOfRole(role: Role): Pattern {
 /**
  * How much of an embellishing tone's definition a note meets while the next note in its line is unknown:
  * lying outside the chord and being approached as the definition says, but not yet being left as it says.
+ * The share is a choice, not from a source.
  */
 export const OPEN_EMBELLISHMENT_FIT = 2 / 3;
 

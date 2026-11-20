@@ -228,6 +228,7 @@ function groupOf(
     start: first.start,
     end: last.end,
     status: last.status,
+    // A partly met definition is scored by the share of its conditions met, a choice of the analysis, not from a source.
     fit: met / conditions.length,
     restsOn: phrases.map((each) => each.id),
     reasons: conditions.map((each) => ({ ...each, noteIds: [] })),

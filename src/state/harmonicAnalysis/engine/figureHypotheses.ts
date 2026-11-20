@@ -58,7 +58,7 @@ export const figureConditions = {
     "A note reached and left by leap lies outside the chord still sounding around it and belongs to the chord that follows.",
 } as const;
 
-/** Semitones above the bass, within the octave, that make a consonance: thirds, the fifth, sixths and the octave. */
+/** Semitones above the bass, within the octave, that make a consonance: thirds, the fifth, sixths and the octave (Kostka, Payne & Almén, p. 21). */
 const CONSONANCES = [0, 3, 4, 7, 8, 9];
 
 /**
