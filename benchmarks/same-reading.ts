@@ -17,7 +17,7 @@ import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 import type { ExpertChord, TriadQuality } from "./chord-of-numeral.ts";
 import type { ExpertLabel } from "./read-roman-text.ts";
 
-const TRIAD_OF: Readonly<Record<Quality, TriadQuality>> = {
+export const TRIAD_OF: Readonly<Record<Quality, TriadQuality>> = {
   Major: "Major",
   Minor: "Minor",
   Diminished: "Diminished",

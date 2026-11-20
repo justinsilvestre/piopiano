@@ -110,7 +110,7 @@ export function pieceReadingsOf(
 }
 
 /** Where the passage's last measure ends, in whole notes. */
-const endOf = (passage: Passage) =>
+export const endOf = (passage: Passage) =>
   Math.max(
     0,
     ...[...passage.spans.values()].map((span) => span.start + span.length),

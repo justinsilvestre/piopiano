@@ -50,6 +50,7 @@ const piece = (name: string, fit = 0.4): PieceResult => ({
     falseInHindsight: [],
   },
   pedals: { minutes: 1, references: [], falseInHindsight: [] },
+  segmentation: [],
 });
 
 describe("isCounted", () => {
@@ -63,6 +64,12 @@ describe("isCounted", () => {
 });
 
 describe("summaryMarkdown", () => {
+  it("gives where the preferred chords change a section of its own", () => {
+    expect(summaryMarkdown("Title", [piece("one")], [])).toContain(
+      "### Where the preferred chords change, against each expert",
+    );
+  });
+
   it("gives the experts' pedal points a section of their own", () => {
     expect(summaryMarkdown("Title", [piece("one")], [])).toContain(
       "## Pedal points",

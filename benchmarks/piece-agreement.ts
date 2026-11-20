@@ -16,6 +16,11 @@ import { type PairTotals, pairTotalsOf } from "./analyst-totals.ts";
 import { labelledCadencesOf } from "./cadence-labels.ts";
 import { minutesOf, scoreFactsOf } from "./cadence-score.ts";
 import { type CadenceFigures, cadenceFiguresOf } from "./cadence-standing.ts";
+import {
+  chordSegmentationOf,
+  type ExpertSegmentation,
+  preferredChordsOf,
+} from "./chord-segmentation.ts";
 import { type Differences, differencesOf } from "./expert-differences.ts";
 import { expertTimelineOf } from "./expert-timeline.ts";
 import { type LabelAgreement, labelAgreementsOf } from "./label-agreement.ts";
@@ -25,7 +30,11 @@ import { dcmlPedalsOf, romanTextPedalsOf } from "./pedal-references.ts";
 import { type PhraseFigures, phraseFiguresOf } from "./phrase-figures.ts";
 import { phraseMarksOf } from "./phrase-marks.ts";
 import { dcmlPhrasesOf, markedPhrasesOf } from "./phrase-references.ts";
-import { type PieceReadings, pieceReadingsOf } from "./piece-readings.ts";
+import {
+  endOf,
+  type PieceReadings,
+  pieceReadingsOf,
+} from "./piece-readings.ts";
 import { type PlacedLabel, placeLabels } from "./place-labels.ts";
 import { type RomanText, readRomanText } from "./read-roman-text.ts";
 import {
@@ -80,6 +89,7 @@ export type PieceMeasurement = Readonly<{
   cadences: CadenceFigures;
   phrases: PhraseFigures;
   pedals: PedalFigures;
+  segmentation: readonly ExpertSegmentation[];
   details: readonly ExpertDetail[];
 }> &
   PieceReadings;
@@ -141,6 +151,13 @@ export function scoredPiece(
     cadences: cadencesOf(job, { placed, romanTexts, snapshots, passage }),
     phrases: phrasesOf(job, { placed, romanTexts, snapshots, passage }),
     pedals: pedalsOf(job, { placed, romanTexts, snapshots, passage }),
+    segmentation: chordSegmentationOf(
+      job.experts.map((each, index) => ({
+        name: each.name,
+        labels: placed[index] ?? [],
+      })),
+      preferredChordsOf(snapshots, onsets, endOf(passage)),
+    ),
     details,
     ...pieceReadingsOf(
       job.experts.map((each, index) => ({
