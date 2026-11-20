@@ -123,12 +123,13 @@ const bassOfEighths: readonly TestEvent[] = [
   { at: 0.75, notes: [low("C3"), right("E4", 0.25)] },
 ];
 
-/** I, V and I in C major, then E minor over E in the bass: iii of the key heard as likeliest, in root position. */
+/** I, IV, V⁷ and I in C major, then E minor over E in the bass. */
 const mediantAfterTonic: readonly TestEvent[] = [
   { at: 0, notes: [low("C3"), right("E4", 0.25), right("G4", 0.25)] },
-  { at: 0.25, notes: [low("G2"), right("D4", 0.25), right("B4", 0.25)] },
-  { at: 0.5, notes: [low("C3"), right("E4", 0.25), right("C5", 0.25)] },
-  { at: 0.75, notes: [low("E3"), right("G4", 0.25), right("B4", 0.25)] },
+  { at: 0.25, notes: [low("F3"), right("F4", 0.25), right("A4", 0.25)] },
+  { at: 0.5, notes: [low("G2"), right("F4", 0.25), right("B4", 0.25)] },
+  { at: 0.75, notes: [low("C3"), right("E4", 0.25), right("C5", 0.25)] },
+  { at: 1, notes: [low("E3"), right("G4", 0.25), right("B4", 0.25)] },
 ];
 
 const statusOf = (events: readonly TestEvent[], id: string) =>
@@ -149,13 +150,11 @@ describe("rankChordsAndBasses", () => {
     expect(contradictionsOf(sixFourOverStoppedBass)).toEqual([]);
   });
 
-  describe("when iii of a major key opens", () => {
-    it("doubts it in root position", () => {
+  describe("when the tonic of the likeliest major key opens", () => {
+    it("takes it as the usual reading over its third", () => {
       const snapshot = snapshotsOf(mediantAfterTonic).at(-1) as Snapshot;
-      const mediant = snapshot.hypotheses.get("chord:3:Em");
-      expect(mediant?.kind === "Chord" && mediant.isDoubtedInRootPosition).toBe(
-        true,
-      );
+      const tonic = snapshot.hypotheses.get("chord:3:C");
+      expect(tonic?.kind === "Chord" && tonic.isUsualOverThird).toBe(true);
     });
   });
 

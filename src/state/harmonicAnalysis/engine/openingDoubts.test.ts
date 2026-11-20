@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { chordForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import {
   bassDoubtsOf,
+  bassDoubtsSetRight,
   doubtsOf,
   isDoubtedInRootPosition,
   isRootPositionSetRightBy,
+  isUsualOverThird,
   standingDoubts,
 } from "#state/harmonicAnalysis/engine/openingDoubts.ts";
 import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
@@ -145,29 +147,100 @@ describe("standingDoubts", () => {
 
 describe("isDoubtedInRootPosition", () => {
   it("doubts iii of a major key", () => {
-    expect(isDoubtedInRootPosition(chord("E", "Minor"), key("C"))).toBe(true);
+    expect(isDoubtedInRootPosition(chord("E", "Minor"), [key("C")])).toBe(true);
   });
 
   it("doubts iii⁷ of a major key", () => {
-    expect(isDoubtedInRootPosition(chord("E", "MinorSeventh"), key("C"))).toBe(
-      true,
-    );
+    expect(
+      isDoubtedInRootPosition(chord("E", "MinorSeventh"), [key("C")]),
+    ).toBe(true);
   });
 
   it("does not doubt a major triad on the third degree of a major key", () => {
-    expect(isDoubtedInRootPosition(chord("E"), key("C"))).toBe(false);
+    expect(isDoubtedInRootPosition(chord("E"), [key("C")])).toBe(false);
   });
 
   it("does not doubt III of a minor key", () => {
-    expect(isDoubtedInRootPosition(chord("Eb"), key("C", "Minor"))).toBe(false);
+    expect(isDoubtedInRootPosition(chord("Eb"), [key("C", "Minor")])).toBe(
+      false,
+    );
   });
 
   it("does not doubt a chord on another degree", () => {
-    expect(isDoubtedInRootPosition(chord("A", "Minor"), key("C"))).toBe(false);
+    expect(isDoubtedInRootPosition(chord("A", "Minor"), [key("C")])).toBe(
+      false,
+    );
   });
 
-  it("does not doubt a chord before any key is likeliest", () => {
-    expect(isDoubtedInRootPosition(chord("E", "Minor"), undefined)).toBe(false);
+  it("does not doubt a chord that is not iii in another major key being heard", () => {
+    expect(
+      isDoubtedInRootPosition(chord("E", "Minor"), [key("C"), key("G")]),
+    ).toBe(false);
+  });
+
+  it("leaves minor keys being heard out of account", () => {
+    expect(
+      isDoubtedInRootPosition(chord("E", "Minor"), [
+        key("C"),
+        key("A", "Minor"),
+      ]),
+    ).toBe(true);
+  });
+
+  it("does not doubt a chord where no major key is being heard", () => {
+    expect(isDoubtedInRootPosition(chord("E", "Minor"), [])).toBe(false);
+  });
+});
+
+describe("isUsualOverThird", () => {
+  it("holds for the tonic triad of a major key", () => {
+    expect(isUsualOverThird(chord("C"), key("C"))).toBe(true);
+  });
+
+  it("does not hold for a triad on another degree", () => {
+    expect(isUsualOverThird(chord("G"), key("C"))).toBe(false);
+  });
+
+  it("does not hold for the tonic triad of a minor key", () => {
+    expect(isUsualOverThird(chord("C", "Minor"), key("C", "Minor"))).toBe(
+      false,
+    );
+  });
+
+  it("does not hold for a seventh chord on the tonic", () => {
+    expect(isUsualOverThird(chord("C", "MajorSeventh"), key("C"))).toBe(false);
+  });
+
+  it("does not hold before any key is likeliest", () => {
+    expect(isUsualOverThird(chord("C"), undefined)).toBe(false);
+  });
+});
+
+describe("bassDoubtsSetRight", () => {
+  const observations = observedStruck(["E3", "G3"]);
+  const heard = heardUpTo(observations, 0);
+  const rootless = (isUsual: boolean) => ({
+    ...chordForTest("chord:0:C", [0, undefined]),
+    doubts: [0],
+    isUsualOverThird: isUsual,
+  });
+
+  it("sets right the missing root of the usual chord over its third", () => {
+    expect(bassDoubtsSetRight(heard, rootless(true), 4)).toBe(1);
+  });
+
+  it("sets nothing right over another member", () => {
+    expect(bassDoubtsSetRight(heard, rootless(true), 7)).toBe(0);
+  });
+
+  it("sets nothing right for a chord that is not the usual one over its third", () => {
+    expect(bassDoubtsSetRight(heard, rootless(false), 4)).toBe(0);
+  });
+
+  it("sets nothing right once the root is heard", () => {
+    expect(
+      bassDoubtsSetRight(heard, { ...rootless(true), doubts: [] }, 4),
+    ).toBe(0);
   });
 });
 

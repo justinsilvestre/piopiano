@@ -17,10 +17,13 @@
  *   than its root is the less usual reading, and more so over a bass that is not newly placed in the beat, held or struck again from before it,
  *   since a six-four's bass is judged by its metric placement (p. 134), and a bass note repeated across the beat weakens the sense of a change (pp. 172–73).
  *   A chord over a pedal point stands on no inversion, so this does not apply to it.
- * - Over the third degree in the bass of a major key, the chord is almost always I⁶ rather than iii (Kostka, Payne & Almén, p. 101),
- *   and root-position iii is rare in simple diatonic settings (Burstein & Straus, pp. 294–295), so iii or iii⁷ of the key heard as likeliest,
- *   a major key, heard over its root is the less usual reading. No member heard sets this right. The chord after it does, where its root lies a fifth below,
- *   as iii goes to vi after a descending-fifths progression (Kostka, Payne & Almén, p. 101) and as the mediant mostly appears in sequences (Burstein & Straus, p. 295).
+ * - Over the third degree in the bass of a major key, the chord is almost always I⁶ rather than iii (Kostka, Payne & Almén, p. 101).
+ *   - So iii or iii⁷ heard over its root is the less usual reading, where it is iii in every major key being heard;
+ *     root-position iii is rare in simple diatonic settings (Burstein & Straus, pp. 294–295). No member heard sets this right.
+ *     The chord after it does, where its root lies a fifth below, as iii goes to vi after a descending-fifths progression (Kostka, Payne & Almén, p. 101)
+ *     and as the mediant mostly appears in sequences (Burstein & Straus, p. 295).
+ *   - And the tonic triad of the key heard as likeliest, a major key, heard over its third is the usual reading of that bass even without its root:
+ *     for this one bass, p. 101 outweighs the general rule that an incomplete triad almost never leaves out its root (p. 121), so its bass sets that doubt right.
  */
 import type { ChordHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
@@ -40,6 +43,7 @@ const ROOT = 0;
 const THIRD = 1;
 const FIFTH = 2;
 
+const TONIC = 1;
 /** The mediant is the third degree of the scale. */
 const MEDIANT = 3;
 
@@ -135,14 +139,47 @@ export function isOverPedal(
   );
 }
 
-/** Whether the chord, heard over its root, is the less usual reading of its bass: iii or iii⁷ of the key heard as likeliest, a major key. */
+/** Whether the chord, heard over its root, is the less usual reading of its bass: iii or iii⁷ in every major key being heard, of which there is at least one. */
 export function isDoubtedInRootPosition(
+  chord: Chord,
+  keys: readonly Key[],
+): boolean {
+  const majorKeys = keys.filter((each) => each.mode === "Major");
+  return (
+    majorKeys.length > 0 &&
+    majorKeys.every((each) => isOnDegree(chord, each, MEDIANT))
+  );
+}
+
+/** Whether the chord, heard over its third, is the usual reading of that bass: the tonic triad of the key heard as likeliest, a major key. */
+export function isUsualOverThird(
   chord: Chord,
   likeliestKey: Key | undefined,
 ): boolean {
-  if (likeliestKey?.mode !== "Major") return false;
-  const numeral = numeralOf(chord, likeliestKey, ROOT);
-  return numeral?.kind === "Diatonic" && numeral.degree === MEDIANT;
+  return (
+    likeliestKey?.mode === "Major" &&
+    familyOf(chord) === "Triad" &&
+    isOnDegree(chord, likeliestKey, TONIC)
+  );
+}
+
+/** How many of the chord's standing doubts the bass sets right: the missing root of the usual chord over its third, where that is its bass. */
+export function bassDoubtsSetRight(
+  heard: Heard,
+  chord: ChordHypothesis,
+  bassPitchClass: number,
+): number {
+  return chord.isUsualOverThird &&
+    bassPitchClass === pitchClassesOf(chord.chord)[THIRD] &&
+    standingDoubts(heard, chord).includes(ROOT)
+    ? 1
+    : 0;
+}
+
+/** Whether the chord is the diatonic chord on the scale degree of the key. */
+function isOnDegree(chord: Chord, key: Key, degree: number): boolean {
+  const numeral = numeralOf(chord, key, ROOT);
+  return numeral?.kind === "Diatonic" && numeral.degree === degree;
 }
 
 /** Whether the chord after one doubted in root position sets that doubt right: its root lies a fifth below. */

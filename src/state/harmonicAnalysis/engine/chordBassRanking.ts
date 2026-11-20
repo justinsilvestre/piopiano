@@ -36,6 +36,7 @@ import {
 } from "#state/harmonicAnalysis/engine/hypothesisCosts.ts";
 import {
   bassDoubtsOf,
+  bassDoubtsSetRight,
   isRootPositionSetRightBy,
 } from "#state/harmonicAnalysis/engine/openingDoubts.ts";
 import {
@@ -446,7 +447,7 @@ function chordParts(
 
 /**
  * What the chord's doubts that depend on its bass cost over each reading of the bass: each as much as one more change of chord where the chord begins,
- * as its other doubts cost (see `doubtCostOf`). A bass is newly placed where it is struck within the chord, rather than held or struck again from before it.
+ * as its other doubts cost (see `doubtCostOf`), less those of its doubts the bass sets right. A bass is newly placed where it is struck within the chord, rather than held or struck again from before it.
  */
 function bassDoubtCostFinder(
   heard: Heard,
@@ -465,7 +466,8 @@ function bassDoubtCostFinder(
       previousInLine(heard, note)?.midi !== note.midi;
     const doubts =
       bassDoubtsOf(chord.chord, notes, note, isNew).length +
-      (chord.isDoubtedInRootPosition && isOverRoot(chord, bass) ? 1 : 0);
+      (chord.isDoubtedInRootPosition && isOverRoot(chord, bass) ? 1 : 0) -
+      bassDoubtsSetRight(heard, chord, note.pitchClass);
     return doubts * doubt;
   };
 }

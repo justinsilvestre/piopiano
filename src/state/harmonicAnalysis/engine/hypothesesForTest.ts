@@ -119,6 +119,7 @@ export function chordForTest(
     pending: [],
     doubts: [],
     isDoubtedInRootPosition: false,
+    isUsualOverThird: false,
   };
 }
 
