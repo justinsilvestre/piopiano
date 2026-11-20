@@ -94,6 +94,7 @@ import {
 } from "#state/harmonicAnalysis/engine/keyStanding.ts";
 import { likelihoodsAmong } from "#state/harmonicAnalysis/engine/likelihood.ts";
 import { likelihoodChanges } from "#state/harmonicAnalysis/engine/likelihoodChanges.ts";
+import { likelihoodsCarried } from "#state/harmonicAnalysis/engine/likelihoodsCarried.ts";
 import { MapWithFallback } from "#state/harmonicAnalysis/engine/mapWithFallback.ts";
 import { derivedModulations } from "#state/harmonicAnalysis/engine/modulationHypotheses.ts";
 import { derivedModulationTechniques } from "#state/harmonicAnalysis/engine/modulationTechniqueHypotheses.ts";
@@ -306,7 +307,9 @@ export function* snapshotsOf(
     }
     hypotheses = revision.hypotheses;
     memory = revision.memory;
-    likelihoodsBefore = withoutKeys(likelihoods, settling);
+    likelihoodsBefore = likelihoodsCarried(likelihoods, (id) =>
+      revision.hypotheses.isListed(id),
+    );
     expectations.settle(settling, revision.hypotheses);
     yield {
       heard,
@@ -350,15 +353,6 @@ function settledAfter(
       if (settling.has(ground)) kept.push(ground);
   }
   return settling;
-}
-
-function withoutKeys<V>(
-  map: ReadonlyMap<string, V>,
-  keys: ReadonlySet<string>,
-): ReadonlyMap<string, V> {
-  return keys.size === 0
-    ? map
-    : new Map([...map].filter(([key]) => !keys.has(key)));
 }
 
 /**
