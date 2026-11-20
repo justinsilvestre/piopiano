@@ -352,7 +352,7 @@ function resolvedSixFours(
  * prepared by a note of the chord before and resolving down by step, and a retardation resolves up by step (Burstein & Straus, pp. 130, 133).
  * So the chord begins as soon as its bass arrives, as the tonic does under the dominant's notes at a cadence, rather than being heard as another chord over that bass (Kostka, Payne & Almén, p. 198).
  * A bass already sounding before is a pedal point, which starts as a member of the chords above it (p. 210), and a sixth and fourth together above the bass are a six-four (p. 135);
- * neither opens a chord here.
+ * neither opens a chord here, and nor does a bass that no dominant of it comes before.
  */
 function resolvedSuspensions(
   heard: Heard,
@@ -369,7 +369,8 @@ function resolvedSuspensions(
     !isNewBassAt(heard, bass, arrival) ||
     bassAt(heard, latest)?.pitchClass !== bass.pitchClass ||
     !isWithinBeatOf(heard, arrival, latest) ||
-    !isStrongerThan(heard, arrival, latest)
+    !isStrongerThan(heard, arrival, latest) ||
+    !isAfterDominantOf(context.chords, arrival, bass)
   )
     return [];
   const above = soundingAt(heard, arrival).filter(
@@ -427,6 +428,38 @@ function isWithinBeatOf(heard: Heard, from: number, to: number): boolean {
     end !== undefined &&
     end.onset - start.onset < start.beatLength + TOLERANCE
   );
+}
+
+/** The qualities a dominant of a root a fifth below has: V and V⁷. */
+const DOMINANTS = ["Major", "DominantSeventh", "DominantNinth"];
+
+/** The qualities a leading-tone chord of a root a half step above has: vii°, viiø⁷ and vii°⁷. */
+const LEADING_TONE_CHORDS = [
+  "Diminished",
+  "HalfDiminishedSeventh",
+  "DiminishedSeventh",
+];
+
+/**
+ * Whether a chord heard just before the event is a dominant of the bass: V or V⁷ on the fifth above it, or vii° on the half step below it,
+ * since the tonic arrives under the dominant's notes held over it at a cadence (Kostka, Payne & Almén, p. 198), and vii° shares the dominant's function (p. 102).
+ */
+function isAfterDominantOf(
+  chords: readonly ChordHypothesis[],
+  event: number,
+  bass: ObservedNote,
+): boolean {
+  return chords.some((each) => {
+    const above = (pitchClassesOf(each.chord)[0] ?? 0) - bass.pitchClass;
+    const interval = (above + 12) % 12;
+    return (
+      isLive(each) &&
+      each.start < event &&
+      (each.end === undefined || each.end >= event) &&
+      ((interval === 7 && DOMINANTS.includes(each.chord.quality)) ||
+        (interval === 11 && LEADING_TONE_CHORDS.includes(each.chord.quality)))
+    );
+  });
 }
 
 /** Whether the first event falls on a stronger beat than the second, as a suspension falls on an accented beat or part of a beat (Kostka, Payne & Almén, p. 195). */

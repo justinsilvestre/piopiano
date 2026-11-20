@@ -432,6 +432,42 @@ describe("openedChords", () => {
       ).toBeUndefined();
     });
 
+    it("does not open it where no dominant of the bass comes before", () => {
+      /** G major, then F2 arrives under G4, B4 and D5 struck again, which fall to F4, A4 and C5 a beat later. */
+      const afterSupertonic: readonly TestEvent[] = [
+        {
+          at: 0.25,
+          notes: [
+            left("G2", 0.25),
+            right("G4", 0.25),
+            right("B4", 0.25),
+            right("D5", 0.25),
+          ],
+        },
+        {
+          at: 0.5,
+          notes: [
+            left("F2", 0.25),
+            right("G4", 0.25),
+            right("B4", 0.25),
+            right("D5", 0.25),
+          ],
+        },
+        {
+          at: 0.75,
+          notes: [
+            left("F2", 0.25),
+            right("F4", 0.25),
+            right("A4", 0.25),
+            right("C5", 0.25),
+          ],
+        },
+      ];
+      expect(
+        hypothesisAt(snapshotsOf(afterSupertonic), 2, "chord:1:F"),
+      ).toBeUndefined();
+    });
+
     it("does not open it where the bass arrives on a weaker beat than the resolution", () => {
       expect(
         hypothesisAt(
