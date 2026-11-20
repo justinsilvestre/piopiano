@@ -7,6 +7,7 @@ import {
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
 import {
   bassForTest,
+  cadentialSixFourForTest,
   cadentialSixFourPassageForTest,
   chordForTest,
   numeralForTest,
@@ -181,5 +182,41 @@ describe("groundGroupsOf", () => {
         group.map((each) => each.id),
       ),
     ).toEqual([["applied"], ["goal", "goal-other"]]);
+  });
+
+  describe("for a cadential six-four", () => {
+    /** The groups of ids of a cadential six-four from event 0 over the given numerals. */
+    function groupIdsOver(grounds: readonly Hypothesis[]) {
+      const cadential = cadentialSixFourForTest(
+        "cadential",
+        [0, 4],
+        grounds.map((each) => each.id),
+      );
+      return groundGroupsOf(cadential, grounds).map((group) =>
+        group.map((each) => each.id),
+      );
+    }
+
+    const spanning = {
+      ...numeralForTest("spanning", [0, 4]),
+      numeral: { kind: "Diatonic", degree: 5, text: "V" },
+    } as const;
+
+    it("puts a dominant heard from the six-four on in both groups", () => {
+      expect(groupIdsOver([spanning])).toEqual([["spanning"], ["spanning"]]);
+    });
+
+    it("groups the readings of the six-four apart from the dominants that resolve it", () => {
+      expect(
+        groupIdsOver([
+          numeralForTest("six-four", [0, 2]),
+          numeralForTest("dominant", [2, 4]),
+          spanning,
+        ]),
+      ).toEqual([
+        ["six-four", "spanning"],
+        ["dominant", "spanning"],
+      ]);
+    });
   });
 });

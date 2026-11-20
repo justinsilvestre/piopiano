@@ -64,8 +64,11 @@ const tonicizationAwaiting: Awaiting = {
 export const awaitedChordRaisers: readonly RaiserBySource[] = [
   (_heard, hypotheses) =>
     raisingOf({
+      // A cadential six-four heard only as part of the V it embellishes awaits nothing, since that V is already heard.
       sources: allOfKind(hypotheses, "EmbellishingChord").filter(
-        (each) => each.role === "Cadential",
+        (each) =>
+          each.role === "Cadential" &&
+          sixFourReadingIds(hypotheses, each).length > 0,
       ),
       raise: (sixFour) => awaitedAfter(hypotheses, sixFour, sixFourAwaiting),
       readsOf: (sixFour) => awaitedReads(hypotheses, sixFour),
