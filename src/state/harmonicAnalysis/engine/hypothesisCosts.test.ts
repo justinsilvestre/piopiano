@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { cadencedGroupConditions } from "#state/harmonicAnalysis/engine/groupingLevels.ts";
 import { chordForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import type { PhraseHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
@@ -18,6 +19,7 @@ import {
   type TestEvent,
 } from "#state/harmonicAnalysis/observations/passageForTest.ts";
 import {
+  cadencedGroup,
   phrase,
   phraseBegun,
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
@@ -144,6 +146,38 @@ describe("phraseStage of a phrase under way", () => {
       underWay.costAt(index + 1),
     ).reduce((sum, cost) => sum + cost, 0);
     expect(underWay.costBefore?.(40)).toBeCloseTo(added);
+  });
+});
+
+describe("phraseStage of a cadenced group", () => {
+  const heard = heardAll(quarters);
+  const groupTo = (goal: number, reasons: PhraseHypothesis["reasons"]) =>
+    phraseStage(heard, {
+      ...phraseTo(goal),
+      kind: "CadencedGroup",
+      id: `cadenced-group:0:${goal}`,
+      pattern: cadencedGroup,
+      reasons,
+    });
+  const failing = (condition: string) => [
+    { condition, isMet: false, noteIds: [] },
+  ];
+
+  it("costs a group holding a structural cadence inside it as much more as a phrase holding a cadence inside it", () => {
+    expect(
+      groupTo(4, failing(cadencedGroupConditions.noCadenceInside)).entryCost,
+    ).toBe(
+      phraseStage(heard, {
+        ...phraseTo(4),
+        reasons: failing(phraseConditions.noCadenceInside),
+      }).entryCost,
+    );
+  });
+
+  it("charges a group nothing for the phrases' condition of a structural goal, since its goal is structural by definition", () => {
+    expect(groupTo(4, failing(phraseConditions.structuralGoal)).entryCost).toBe(
+      typicalityCost(heard, 0, 4),
+    );
   });
 });
 

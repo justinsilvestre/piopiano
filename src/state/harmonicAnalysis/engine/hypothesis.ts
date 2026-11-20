@@ -193,19 +193,32 @@ export type SuccessionHypothesis = Base & Readonly<{ kind: "Succession" }>;
 /** A melodic figure made of embellishing tones, such as a neighbor group or a chain of suspensions. */
 export type FigureHypothesis = Base & Readonly<{ kind: "Figure" }>;
 
+/** What a phrase and a cadenced group have in common: the cadences that end them and where their goal arrives. */
+type Grouping = Readonly<{
+  /** The cadence or cadences that end the unit or units, in order. */
+  cadenceIds: readonly string[];
+  /** The event where the goal of the last cadence begins. */
+  goal: number;
+  /** How far the best path through the unit fell behind the best path of all when the ranking last set the unit aside. */
+  shortfallSetAside?: number;
+  /** For a unit beginning on the goal chord of the one before it, the event where that chord ends, which is where a path takes the unit up. */
+  enteredAt?: number;
+}>;
+
 /** A phrase, or phrases heard together, such as a period, or part of a phrase, such as a sentence's presentation. */
-export type PhraseHypothesis = Base &
-  Readonly<{
-    kind: "Phrase";
-    /** The cadence or cadences that end the phrase or phrases, in order. */
-    cadenceIds: readonly string[];
-    /** The event where the goal of the last cadence begins. */
-    goal: number;
-    /** How far the best path through the phrase fell behind the best path of all when the ranking last set the phrase aside. */
-    shortfallSetAside?: number;
-    /** For a phrase beginning on the goal chord of the phrase before it, the event where that chord ends, which is where a path takes the phrase up. */
-    enteredAt?: number;
-  }>;
+export type PhraseHypothesis = Base & Grouping & Readonly<{ kind: "Phrase" }>;
+
+/**
+ * One or more consecutive phrases closed by a structural cadence, the higher of the analysis's two levels of grouping (see `groupingLevels.ts`).
+ * It is not Kostka's phrase group (see `phraseGroupHypotheses.ts`), three phrases that belong together by how they begin though their cadences make no period:
+ * a cadenced group is defined by the cadence that closes it, whatever its phrases are like, and may hold a single phrase.
+ */
+export type CadencedGroupHypothesis = Base &
+  Grouping &
+  Readonly<{ kind: "CadencedGroup" }>;
+
+/** A unit of either level of grouping. */
+export type GroupingHypothesis = PhraseHypothesis | CadencedGroupHypothesis;
 
 /** A note heard as the bass, the lowest voice of the texture, from where its span begins until a lower note takes over. */
 export type BassHypothesis = Base & Readonly<{ kind: "Bass"; noteId: number }>;
@@ -226,6 +239,7 @@ export type Hypothesis =
   | SuccessionHypothesis
   | FigureHypothesis
   | PhraseHypothesis
+  | CadencedGroupHypothesis
   | ModulationHypothesis
   | SequenceHypothesis
   | TonicizationHypothesis

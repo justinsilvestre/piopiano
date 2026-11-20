@@ -6,7 +6,7 @@
 import { isHeardAsGoal } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
 import type {
   CadenceHypothesis,
-  PhraseHypothesis,
+  GroupingHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
@@ -16,7 +16,7 @@ import type { Observations } from "#state/harmonicAnalysis/observations/observat
  * so long as the cadences it was worked out from stay the same.
  */
 type Kept = Readonly<{
-  phrase: PhraseHypothesis;
+  phrase: GroupingHypothesis;
   ending: readonly CadenceHypothesis[];
   inner: readonly CadenceHypothesis[];
   eventIndex: number;
@@ -33,8 +33,8 @@ export function phraseKeptOr(
   id: string,
   ending: readonly CadenceHypothesis[],
   inner: readonly CadenceHypothesis[],
-  workedOut: () => Readonly<{ phrase: PhraseHypothesis; isFinal: boolean }>,
-): PhraseHypothesis {
+  workedOut: () => Readonly<{ phrase: GroupingHypothesis; isFinal: boolean }>,
+): GroupingHypothesis {
   const passage = keptByPassage.get(heard.observations) ?? new Map();
   keptByPassage.set(heard.observations, passage);
   const known = passage.get(id);

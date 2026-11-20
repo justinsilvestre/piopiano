@@ -11,7 +11,7 @@
  *   a way to go on from it. A chord often opens only once the notes after its first beat tell it, as a cadential six-four does once its appoggiatura resolves,
  *   and the reading that ends the chord before it there may have been found unlikely meanwhile (Temperley, 2001, pp. 150, 206–07, 220–21).
  * - A phrase is weighed again when a later phrase is heard to its cadence, since whether two phrases make a period depends on how their cadences compare
- *   (Burstein & Straus, p. 482; Kostka, Payne & Almén, p. 155).
+ *   (Burstein & Straus, p. 482; Kostka, Payne & Almén, p. 155). A cadenced group is weighed again when a later group is heard to its cadence, for the same reason.
  * Keys are never unlikely: a cadence that confirms a change of key only marks the new key as confirmed (see `keyConfirmation.ts`).
  * The same conditions say when the music before is settled. A cadence confirms a key only within the phrase it ends, and only the phrase just before
  * a new one can pair with it, so nothing ending before the latest phrase heard to its cadence is weighed again.
@@ -35,6 +35,7 @@ import { confirmationBy } from "#state/harmonicAnalysis/engine/keyConfirmation.t
 import { isOutranked } from "#state/harmonicAnalysis/engine/ranking.ts";
 import { reevaluationConditions } from "#state/harmonicAnalysis/engine/reevaluationConditions.ts";
 import { dominantExpectationsOf } from "#state/harmonicAnalysis/engine/resolutionCosts.ts";
+import { everyOfKind } from "#state/harmonicAnalysis/engine/revision.ts";
 import { settledBefore } from "#state/harmonicAnalysis/engine/settledBefore.ts";
 import {
   type Heard,
@@ -43,7 +44,10 @@ import {
 import { isWithinReach } from "#state/harmonicAnalysis/observations/impliedVoice.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
 import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
-import { phrase } from "#state/harmonicAnalysis/patterns/cadence.ts";
+import {
+  cadencedGroup,
+  phrase,
+} from "#state/harmonicAnalysis/patterns/cadence.ts";
 import {
   chordId,
   memberIndexOf,
@@ -163,6 +167,41 @@ export function reconsideredAtCadence(
       ? [likelyAgain(each, reevaluationConditions.phrasePairing, [])]
       : [];
   });
+}
+
+/**
+ * The unlikely cadenced groups that a group on the best path, heard to its cadence at the latest event, bears on:
+ * those before it whose goal lies within the hindsight, which starts at `horizon`.
+ */
+export function reconsideredGroupsAtCadence(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  before: ReadonlyMap<string, Hypothesis>,
+  bestGroups: readonly Segment[],
+  horizon: number,
+): readonly Hypothesis[] {
+  const goals = bestGroups.flatMap((segment) => {
+    const found = hypotheses.get(segment.id);
+    const earlier = before.get(segment.id);
+    const isNew = earlier === undefined || !isLive(earlier);
+    return found?.kind === "CadencedGroup" &&
+      found.pattern === cadencedGroup &&
+      isNew
+      ? [found.goal]
+      : [];
+  });
+  if (goals.length === 0) return [];
+  const latest = Math.max(...goals);
+  const settled = settledBefore(hypotheses);
+  return everyOfKind(hypotheses, "CadencedGroup").flatMap(
+    (each): readonly Hypothesis[] =>
+      !isSettled(each, settled) &&
+      isOutranked(each) &&
+      each.pattern === cadencedGroup &&
+      each.goal >= horizon &&
+      each.goal < latest
+        ? [likelyAgain(each, reevaluationConditions.groupPairing, [])]
+        : [],
+  );
 }
 
 /** A change of key not yet confirmed that one of the phrases confirms, marked confirmed. */

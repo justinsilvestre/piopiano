@@ -15,7 +15,10 @@ import {
   likelihoodBehind,
   likelihoodsAmong,
 } from "#state/harmonicAnalysis/engine/likelihood.ts";
-import { phrase } from "#state/harmonicAnalysis/patterns/cadence.ts";
+import {
+  cadencedGroup,
+  phrase,
+} from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { majorKey } from "#state/harmonicAnalysis/patterns/key.ts";
 
 const noDetour: Detour = { keptBefore: 0, own: [], rejoinsAt: 0 };
@@ -256,6 +259,30 @@ describe("likelihoodsAmong, for an authentic cadence", () => {
 
   it("finds it as likely as the likeliest live phrase ending with it", () => {
     expect(cadenceLikelihoodWith(phraseEnding("Open"))).toBe(0.5);
+  });
+
+  it("finds it as likely as a likelier cadenced group closed by it", () => {
+    const group = {
+      ...needingAll("group", ["cadence", "phrase"]),
+      kind: "CadencedGroup",
+      pattern: cadencedGroup,
+      cadenceIds: ["cadence"],
+    } as unknown as Hypothesis;
+    expect(
+      likelihoodsAmong(
+        new Map(
+          [cadence, phraseEnding("Open"), group].map((each) => [each.id, each]),
+        ),
+        {
+          Phrase: phrases,
+          CadencedGroup: {
+            best: [{ id: "group", from: 0, to: 8 }],
+            alternatives: [],
+            margin: 2,
+          },
+        },
+      ).get("cadence"),
+    ).toBe(1);
   });
 
   it("finds it a halving less likely than the least likely phrase kept where no phrase the ranking set aside ends with it", () => {

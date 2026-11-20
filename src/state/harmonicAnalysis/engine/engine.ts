@@ -105,7 +105,10 @@ import {
   pedalsHeard,
 } from "#state/harmonicAnalysis/engine/pedalHypotheses.ts";
 import { derivedPhraseGroups } from "#state/harmonicAnalysis/engine/phraseGroupHypotheses.ts";
-import { derivedPhrases } from "#state/harmonicAnalysis/engine/phraseHypotheses.ts";
+import {
+  derivedCadencedGroups,
+  derivedPhrases,
+} from "#state/harmonicAnalysis/engine/phraseHypotheses.ts";
 import { derivedPhraseLayouts } from "#state/harmonicAnalysis/engine/phraseLayoutHypotheses.ts";
 import { derivedPhrasePairs } from "#state/harmonicAnalysis/engine/phrasePairHypotheses.ts";
 import { derivedProgressions } from "#state/harmonicAnalysis/engine/progressionHypotheses.ts";
@@ -123,6 +126,7 @@ import {
   reconsideredAtCadence,
   reconsideredByNotes,
   reconsideredByOpening,
+  reconsideredGroupsAtCadence,
 } from "#state/harmonicAnalysis/engine/reevaluation.ts";
 import { resolvesSixFour } from "#state/harmonicAnalysis/engine/resolutionCosts.ts";
 import {
@@ -167,12 +171,13 @@ export type Snapshot = Readonly<{
   reaches: Reaches;
 }>;
 
-/** What the engine keeps from one event to the next besides the hypotheses: what each builder has yet to work from, the key layer, and the best paths of keys and of phrases. */
+/** What the engine keeps from one event to the next besides the hypotheses: what each builder has yet to work from, the key layer, and the best paths of keys, phrases and cadenced groups. */
 export type Memory = Readonly<{
   unseen: Unseen;
   keyLayer: KeyLayerState;
   bestKeyIds: ReadonlySet<string>;
   bestPhraseIds: ReadonlySet<string>;
+  bestGroupIds: ReadonlySet<string>;
   /** Where each ranked layer's paths are weighed from at the next event. */
   rankingStarts: RankingStarts;
   /** How the keys ranked after the event. */
@@ -210,6 +215,7 @@ export function* snapshotsOf(
     keyLayer: newKeyLayer(),
     bestKeyIds: new Set(),
     bestPhraseIds: new Set(),
+    bestGroupIds: new Set(),
     rankingStarts: {},
     keyRanking: undefined,
     reaches: noReaches(),
@@ -457,7 +463,7 @@ export function revised(
       withoutSupport(found, changes, standing.supports),
     );
   };
-  const rank = (kind: "Phrase") => {
+  const rank = (kind: GroupingKind) => {
     const ranked = rankLayer(heard, found, before, kind, {
       start: memory.rankingStarts[kind],
       horizon,
@@ -470,7 +476,15 @@ export function revised(
         reasons: [...each.reasons, ...toldBy(heard, found, rankings, each)],
       })),
     );
-    if (kind === "Phrase") add(cadencesLabelledByPhrases(found));
+    if (kind === "CadencedGroup")
+      add(
+        cadencesLabelledByPhrases(
+          found,
+          [rankings.Phrase, rankings.CadencedGroup].flatMap(
+            (each) => each ?? [],
+          ),
+        ),
+      );
     derive("support", (changes, standing) =>
       withoutSupport(found, changes, standing.supports),
     );
@@ -613,19 +627,37 @@ export function revised(
         keys.windowStart,
       ),
     );
-    buildOnNumerals(heard, found, memory.bestPhraseIds, derive, rank);
+    buildOnNumerals(
+      heard,
+      found,
+      { Phrase: memory.bestPhraseIds, CadencedGroup: memory.bestGroupIds },
+      { derive, rank },
+    );
   };
   built();
   // What a cadence ending a phrase bears on is ranked again with everything else, and what rests on it is built again from it.
-  const atCadence = reconsideredAtCadence(
-    found,
-    before,
-    rankings.Phrase?.best ?? [],
-    horizon,
-  ).filter((each) => !isSettled(each.id));
+  const atCadence = [
+    ...reconsideredAtCadence(
+      found,
+      before,
+      rankings.Phrase?.best ?? [],
+      horizon,
+    ),
+    ...reconsideredGroupsAtCadence(
+      found,
+      before,
+      rankings.CadencedGroup?.best ?? [],
+      horizon,
+    ),
+  ].filter((each) => !isSettled(each.id));
   for (const hypothesis of atCadence) found.set(hypothesis.id, hypothesis);
   if (atCadence.length > 0) {
-    add(cadencesLabelledByPhrases(found));
+    add(
+      cadencesLabelledByPhrases(
+        found,
+        [rankings.Phrase, rankings.CadencedGroup].flatMap((each) => each ?? []),
+      ),
+    );
     built();
   }
   add(heldChords(heard, found, rankings, horizon));
@@ -644,6 +676,9 @@ export function revised(
       bestKeyIds: keysHeard,
       bestPhraseIds: new Set(
         (rankings.Phrase?.best ?? []).map((each) => each.id),
+      ),
+      bestGroupIds: new Set(
+        (rankings.CadencedGroup?.best ?? []).map((each) => each.id),
       ),
       rankingStarts,
       keyRanking: rankings.Key,
@@ -813,19 +848,28 @@ export const BUILDERS = [
   "figures",
   "modulationTechniques",
   "phrases",
+  "cadencedGroups",
   "phrasePairs",
   "phraseLayouts",
   "phraseGroups",
   "support",
 ] as const;
 
-/** The layers built on Roman numerals, from cadences to phrase groups, with single phrases ranked on the way. */
+/** The layers of grouping, each ranked as its own path. */
+type GroupingKind = "Phrase" | "CadencedGroup";
+
+/**
+ * The layers built on Roman numerals, from cadences to phrase groups, with single phrases and then cadenced groups ranked on the way,
+ * given the units of each level on the best path at the event before.
+ */
 function buildOnNumerals(
   heard: Heard,
   found: Revision,
-  bestPhraseIds: ReadonlySet<string>,
-  derive: Derive,
-  rank: (kind: "Phrase") => void,
+  bestBefore: Readonly<Record<GroupingKind, ReadonlySet<string>>>,
+  {
+    derive,
+    rank,
+  }: Readonly<{ derive: Derive; rank: (kind: GroupingKind) => void }>,
 ): void {
   derive("cadences", (changes) => derivedCadences(heard, found, changes));
   derive("embellishingChords", (changes) =>
@@ -850,9 +894,16 @@ function buildOnNumerals(
   );
   derive("figures", (changes) => derivedFigures(heard, found, changes));
   derive("phrases", (changes) =>
-    derivedPhrases(heard, found, changes, bestPhraseIds),
+    derivedPhrases(heard, found, changes, bestBefore.Phrase),
   );
   rank("Phrase");
+  derive("cadencedGroups", (changes) =>
+    derivedCadencedGroups(heard, found, changes, bestBefore.CadencedGroup),
+  );
+  derive("support", (changes, standing) =>
+    withoutSupport(found, changes, standing.supports),
+  );
+  rank("CadencedGroup");
   derive("modulationTechniques", (changes) =>
     derivedModulationTechniques(heard, found, changes),
   );

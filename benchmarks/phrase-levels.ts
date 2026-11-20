@@ -1,6 +1,7 @@
 /**
  * The levels of grouping the engine's phrase hypotheses stand at, so that the scorers can read each level apart.
- * Level 1 is the idea or subphrase (Kostka, Payne & Almén, p. 151), level 2 the phrase a cadence ends (p. 150).
+ * Level 1 is the engine's phrase, which any cadence may end, and level 2 its cadenced group, one or more phrases that a structural cadence closes
+ * (see `groupingLevels.ts`). One listener may hear as a phrase what another hears as a subphrase (Kostka, Payne & Almén, p. 151).
  * The scorers learn of a hypothesis's level only through `phraseUnitOf`.
  */
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
@@ -9,6 +10,8 @@ import {
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
+  cadencedGroup,
+  cadencedGroupBegun,
   phrase,
   phraseBegun,
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
@@ -18,8 +21,8 @@ export const PHRASE_LEVELS = [1, 2] as const;
 
 export type PhraseLevel = (typeof PHRASE_LEVELS)[number];
 
-/** The level of the phrase a cadence ends, against which the expert's phrases were read before the engine had levels. */
-export const CADENCE_LEVEL: PhraseLevel = 2;
+/** The level of the engine's phrases, against which the expert's phrases were read before the engine had levels, and which the existing figures still read. */
+export const CADENCE_LEVEL: PhraseLevel = 1;
 
 /** A hypothesis of one level of grouping, with the event its goal arrives at, or none while it is under way. */
 export type PhraseUnit = Readonly<{
@@ -29,15 +32,27 @@ export type PhraseUnit = Readonly<{
 }>;
 
 /** The kinds of hypothesis that may stand at a level of grouping. */
-const KINDS = ["Phrase"] as const;
+const KINDS = ["Phrase", "CadencedGroup"] as const;
+
+/** The level of each kind of unit, with the patterns of a unit heard to its cadence and of one under way. */
+const UNITS = {
+  Phrase: { level: 1, closed: phrase, underWay: phraseBegun },
+  CadencedGroup: {
+    level: 2,
+    closed: cadencedGroup,
+    underWay: cadencedGroupBegun,
+  },
+} as const;
 
 /** The hypothesis as a unit of grouping, or undefined where it stands at no level, as a period or a sentence's presentation does. */
 export function phraseUnitOf(hypothesis: Hypothesis): PhraseUnit | undefined {
-  if (hypothesis.kind !== "Phrase") return undefined;
-  if (hypothesis.pattern.id === phrase.id)
-    return { hypothesis, level: 2, goal: hypothesis.goal };
-  if (hypothesis.pattern.id === phraseBegun.id)
-    return { hypothesis, level: 2, goal: undefined };
+  if (hypothesis.kind !== "Phrase" && hypothesis.kind !== "CadencedGroup")
+    return undefined;
+  const { level, closed, underWay } = UNITS[hypothesis.kind];
+  if (hypothesis.pattern.id === closed.id)
+    return { hypothesis, level, goal: hypothesis.goal };
+  if (hypothesis.pattern.id === underWay.id)
+    return { hypothesis, level, goal: undefined };
   return undefined;
 }
 

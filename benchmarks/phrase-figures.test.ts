@@ -71,15 +71,15 @@ describe("phraseFiguresOf", () => {
 });
 
 describe("phraseFiguresOf by level", () => {
-  it("finds the expert's phrase never named at level 1", () => {
-    expect(figures().levels[0]?.references[0]?.hindsight).toBe("NeverNamed");
+  it("reads the engine's phrases at level 1", () => {
+    expect(figures().levels[0]?.references[0]?.hindsight).toBe("OtherBounds");
   });
 
-  it("reads the phrases cadences end at level 2", () => {
-    expect(figures().levels[1]?.references[0]?.hindsight).toBe("OtherBounds");
+  it("finds the expert's phrase never named at level 2 where no cadenced group is heard", () => {
+    expect(figures().levels[1]?.references[0]?.hindsight).toBe("NeverNamed");
   });
 
-  it("takes level 2 as the level that matches best while level 1 has no phrases", () => {
+  it("takes the higher level where neither level names the expert's phrase", () => {
     expect(figures().bestLevel).toBe(2);
   });
 

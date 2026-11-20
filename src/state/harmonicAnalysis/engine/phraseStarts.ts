@@ -12,15 +12,16 @@
  * The analysis does not hear hypermeter, so it takes a measure's downbeat for the hypermetrical one, which is a choice of its own.
  * So where a goal tonic arriving on a downbeat goes on, the next phrase may begin as it arrives or once it ends; arriving later in the measure, only once it ends.
  */
+import type { GroupingLevel } from "#state/harmonicAnalysis/engine/groupingLevels.ts";
 import type {
   CadenceHypothesis,
+  GroupingHypothesis,
   Hypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLongEnoughForPhrase } from "#state/harmonicAnalysis/engine/phraseLength.ts";
 import { dependentsOf } from "#state/harmonicAnalysis/engine/revision.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
-import { phrase } from "#state/harmonicAnalysis/patterns/cadence.ts";
 
 /** The cadences by the event their goal chord begins at. */
 export type Goals = ReadonlyMap<number, readonly CadenceHypothesis[]>;
@@ -81,28 +82,29 @@ export function endOf(
 }
 
 /**
- * The places phrases may begin at that a phrase to a goal no longer worked out is followed from, with its place in the order phrases are found:
- * a phrase on the best path at the event before, or one not unlikely, ending there. Those phrases have settled, so how each stood is kept by goal.
+ * The places units of the level may begin at that a unit to a goal no longer worked out is followed from, with its place in the order units are found:
+ * a unit on the best path at the event before, or one not unlikely, ending there. Those units have settled, so how each stood is kept by goal.
  */
 export function endsFollowedBeyond(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
   bestBefore: ReadonlySet<string>,
   order: Readonly<{
+    level: GroupingLevel;
     starts: readonly number[];
     goals: Goals;
     isWorked: (ending: readonly CadenceHypothesis[]) => boolean;
   }>,
 ): ReadonlyMap<number, number> {
-  const { starts, goals, isWorked } = order;
+  const { level, starts, goals, isWorked } = order;
   const startIndex = new Map(starts.map((start, index) => [start, index]));
-  const onBest = startsOnBest(hypotheses, bestBefore);
+  const onBest = startsOnBest(level, hypotheses, bestBefore);
   const followed = new Map<number, number>();
   [...goals].forEach(([goalStart, ending], goalIndex) => {
     const end = endOf(ending);
     if (end === undefined || isWorked(ending)) return;
     for (const start of [
-      ...startsNotUnlikely(hypotheses, ending),
+      ...startsNotUnlikely(level, hypotheses, ending),
       ...(onBest.get(goalStart) ?? []),
     ]) {
       const index = startIndex.get(start);
@@ -119,32 +121,39 @@ export function endsFollowedBeyond(
   return followed;
 }
 
-/** The starts of the phrases on the best path, by goal. */
+/** The starts of the units of the level on the best path, by goal. */
 function startsOnBest(
+  level: GroupingLevel,
   hypotheses: ReadonlyMap<string, Hypothesis>,
   bestBefore: ReadonlySet<string>,
 ): ReadonlyMap<number, readonly number[]> {
   const found = new Map<number, number[]>();
   for (const id of bestBefore) {
     const each = hypotheses.get(id);
-    if (each?.kind === "Phrase" && each.pattern === phrase)
+    if (isClosedUnitOf(level, each))
       found.set(each.goal, [...(found.get(each.goal) ?? []), each.start]);
   }
   return found;
 }
 
-const keptByCadence = new WeakMap<
+type KeptStarts = WeakMap<
   CadenceHypothesis,
   Readonly<{ cadences: number; starts: readonly number[] }>
->();
+>;
 
-/** Where the phrases ending with the cadences that are not unlikely begin. The cadences have settled, so the answer is kept for them. */
+const keptByLevel = new Map<GroupingLevel["kind"], KeptStarts>();
+
+/** Where the units of the level ending with the cadences that are not unlikely begin. The cadences have settled, so the answer is kept for them. */
 function startsNotUnlikely(
+  level: GroupingLevel,
   hypotheses: ReadonlyMap<string, Hypothesis>,
   ending: readonly CadenceHypothesis[],
 ): readonly number[] {
   const [first] = ending;
   if (first === undefined) return [];
+  const keptByCadence: KeptStarts =
+    keptByLevel.get(level.kind) ?? new WeakMap();
+  keptByLevel.set(level.kind, keptByCadence);
   const known = keptByCadence.get(first);
   if (known !== undefined && known.cadences === ending.length)
     return known.starts;
@@ -153,8 +162,7 @@ function startsNotUnlikely(
       ending.flatMap((cadence) =>
         dependentsOf(hypotheses, cadence.id).flatMap((id) => {
           const each = hypotheses.get(id);
-          return each?.kind === "Phrase" &&
-            each.pattern === phrase &&
+          return isClosedUnitOf(level, each) &&
             each.goal === cadence.goalStart &&
             each.status !== "Unlikely"
             ? [each.start]
@@ -165,4 +173,12 @@ function startsNotUnlikely(
   ];
   keptByCadence.set(first, { cadences: ending.length, starts });
   return starts;
+}
+
+/** Whether the hypothesis is a unit of the level heard to its cadence. */
+export function isClosedUnitOf(
+  level: GroupingLevel,
+  hypothesis: Hypothesis | undefined,
+): hypothesis is GroupingHypothesis {
+  return hypothesis?.kind === level.kind && hypothesis.pattern === level.closed;
 }

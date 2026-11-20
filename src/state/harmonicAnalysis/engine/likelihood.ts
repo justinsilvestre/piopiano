@@ -2,14 +2,14 @@
  * How likely each live hypothesis is next to its rivals, from 0 to 1. The number is a measure for comparing hypotheses, not a probability.
  * A hypothesis of a ranked layer has 1 where its best path is the best path of the layer, and its likelihood halves each time its best path
  * falls a further set amount behind, an amount set for each layer. Any other hypothesis is as likely as what it rests on.
- * A cadence that a likely phrase ends with is also no likelier than the likeliest such phrase. One that no likely phrase ends with
+ * A cadence that a likely phrase or cadenced group ends with is also no likelier than the likeliest such unit. One that no likely phrase ends with
  * stays offered (see `cadenceStanding.ts`), as likely as a phrase as far behind as the nearest phrase ending with it was when the ranking set it aside,
  * or, where no such phrase is known, behind every cadence a phrase kept ends with.
  * What rests on a key is as likely as the key is where it lies: a key may be the likeliest for one stretch of its span and not for another,
  * as the home key is before a change of key and after it.
  */
 import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
-import { phrasesEndingFinder } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
+import { unitsEndingFinder } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
 import {
   chordsBeginningWith,
   groundGroupsOf,
@@ -30,8 +30,15 @@ import { dependentsOf } from "#state/harmonicAnalysis/engine/revision.ts";
  * How far behind the best path a hypothesis of each layer falls for its likelihood to halve, in the units of a shortfall.
  * These are constants for showing likelihoods, with no source. They were set to half of each layer's margin when they were chosen,
  * so that the screen's words for likelihood fell about where they did before; the margins may change without them.
+ * Cadenced groups take the phrases' amount, which is a choice as well.
  */
-const HALVING_SHORTFALLS = { Bass: 1, Chord: 1, Key: 4, Phrase: 1 } as const;
+const HALVING_SHORTFALLS = {
+  Bass: 1,
+  Chord: 1,
+  Key: 4,
+  Phrase: 1,
+  CadencedGroup: 1,
+} as const;
 
 /**
  * The likelihood of a cadence that no likely phrase ends with, nor one the ranking set aside: one halving below the least likely phrase kept,
@@ -74,11 +81,11 @@ export function likelihoodsAmong(
       );
     };
   const found = new Map<string, number>();
-  const phrasesEnding = phrasesEndingFinder(hypotheses);
+  const unitsEnding = unitsEndingFinder(hypotheses);
   const likelihoodAsGoal = (hypothesis: Hypothesis): number => {
     if (hypothesis.kind !== "Cadence" || hypothesis.cadence === "Evaded")
       return 1;
-    const ending = phrasesEnding(hypothesis.id);
+    const ending = unitsEnding(hypothesis.id);
     if (ending.length > 0) return Math.max(0, ...ending.map(likelihoodOf));
     const nearest = nearestShortfallSetAside(hypotheses, hypothesis.id);
     return nearest === undefined
