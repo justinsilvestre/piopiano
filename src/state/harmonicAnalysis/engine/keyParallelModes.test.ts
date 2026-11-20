@@ -106,6 +106,7 @@ function searchMajorThenMinor(): KeySearch {
       {
         count,
         scoreOf: (segment) => scores[segment] ?? new Float64Array(KEY_COUNT),
+        stayingCreditOf: () => undefined,
         secondsAt: (segment) => segment,
         pitchClassesOf: () => 0,
       },

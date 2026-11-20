@@ -13,6 +13,7 @@ import {
   type KeyHypothesis,
   type Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { heldDominantCreditsOf } from "#state/harmonicAnalysis/engine/keyHeldDominants.ts";
 import {
   keyIndexOf,
   keyOfIndex,
@@ -38,6 +39,7 @@ import {
   shortfallAt,
 } from "#state/harmonicAnalysis/engine/keySearch.ts";
 import {
+  type HeardSegmentWithBass,
   heardSegmentOf,
   type KeySegmentation,
   keySegmentationOf,
@@ -92,13 +94,15 @@ export function steppedKeyLayer(
   if (!isAnyNoteHeard(heard)) return silentLayer(state);
   const segmentation = keySegmentationOf(heard.observations);
   const { segmentOfEvent, starts, end, secondsPerWhole } = segmentation;
+  const weighedAt = segmentWeigher(heard);
   const search = searchKeys(
     state.search,
     {
       count: (segmentOfEvent[heard.eventIndex] ?? 0) + 1,
-      scoreOf: (segment) => keyScoresOf(heardSegmentOf(heard, segment)),
+      scoreOf: (segment) => weighedAt(segment).scores,
+      stayingCreditOf: (segment) => weighedAt(segment).credits,
       secondsAt: (segment) => (starts[segment] ?? end) * secondsPerWhole,
-      pitchClassesOf: (segment) => heardSegmentOf(heard, segment).pitchClasses,
+      pitchClassesOf: (segment) => weighedAt(segment).heard.pitchClasses,
     },
     segmentOfEvent[keyHindsightStart(heard)] ?? 0,
   );
@@ -159,6 +163,31 @@ export function keysHeard(
   return signature === undefined
     ? []
     : allKeys().filter((each) => hasSignature(each, signature));
+}
+
+type WeighedSegment = Readonly<{
+  heard: HeardSegmentWithBass;
+  scores: Float64Array;
+  credits: Float64Array | undefined;
+}>;
+
+/** Weighs each segment as heard up to the latest event once: its notes, its score for every key, and the credits for staying in a key whose dominant it holds. */
+function segmentWeigher(heard: Heard): (segment: number) => WeighedSegment {
+  const weighed = new Map<number, WeighedSegment>();
+  return (segment) => {
+    const known = weighed.get(segment);
+    if (known !== undefined) return known;
+    const notes = heardSegmentOf(heard, segment);
+    const before = segment > 0 ? heardSegmentOf(heard, segment - 1) : undefined;
+    const scores = keyScoresOf(notes);
+    const result = {
+      heard: notes,
+      scores,
+      credits: heldDominantCreditsOf(notes, before, scores),
+    };
+    weighed.set(segment, result);
+    return result;
+  };
 }
 
 /** How a run's key hypothesis is written: its key's spelling, its reason, and where its segments lie. */

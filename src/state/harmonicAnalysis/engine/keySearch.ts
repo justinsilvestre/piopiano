@@ -8,6 +8,7 @@
  * A segment the window has passed keeps the preferred key and shortfalls it had when the window left it.
  * Where it brings a key within the margin, its shortfall lets the music return free of cost to a key it left and still holds (see `keyReturns.ts`),
  * and the other mode of a key the best labelling holds stays offered near where the best labelling takes it (see `keyParallelModes.ts`).
+ * A labelling that stays in a key from one segment to the next may earn a credit there beyond the segment's score, as where the segment holds the key's dominant (see `keyHeldDominants.ts`).
  */
 import { shortfallsWithParallelModes } from "#state/harmonicAnalysis/engine/keyParallelModes.ts";
 import { KEY_COUNT } from "#state/harmonicAnalysis/engine/keyProfiles.ts";
@@ -26,6 +27,8 @@ export const KEY_MARGIN = 8;
 export type SegmentScores = Readonly<{
   count: number;
   scoreOf: (segment: number) => Float64Array;
+  /** What a labelling that stays in each key from the segment before earns at the segment beyond its score, as heard now, or undefined where it earns nothing. */
+  stayingCreditOf: (segment: number) => Float64Array | undefined;
   secondsAt: (segment: number) => number;
   /** The pitch classes sounding in a complete segment, as a 12-bit mask. */
   pitchClassesOf: (segment: number) => number;
@@ -39,6 +42,7 @@ export type KeySearchState = Readonly<{
   forwardRows: Float64Array[];
   fromRows: Int8Array[];
   scoreRows: Float64Array[];
+  creditRows: (Float64Array | undefined)[];
   pitchClassRows: number[];
   completeCount: number;
   frozenPreferred: number[];
@@ -66,6 +70,7 @@ export function newKeySearch(): KeySearchState {
     forwardRows: [],
     fromRows: [],
     scoreRows: [],
+    creditRows: [],
     pitchClassRows: [],
     completeCount: 0,
     frozenPreferred: [],
@@ -131,14 +136,25 @@ export function searchKeys(
   const scores = Array.from({ length: last - from + 1 }, (_, at) =>
     segments.scoreOf(from + at),
   );
+  const credits = Array.from({ length: last - from + 1 }, (_, at) =>
+    segments.stayingCreditOf(from + at),
+  );
+  const weightsAt = (segment: number) => ({
+    score: scores[segment - from],
+    credit: credits[segment - from],
+  });
   for (let segment = state.completeCount; segment < last; segment++) {
-    keepForward(state, segment, scores[segment - from], penalty);
+    keepForward(state, segment, weightsAt(segment), penalty);
     state.pitchClassRows[segment] = segments.pitchClassesOf(segment);
   }
-  const latest = forwardOf(state, last, scores.at(-1), penalty);
+  const latest = forwardOf(state, last, weightsAt(last), penalty);
   const remembered = earliestRemembered(segments.secondsAt, from);
   const reaching = [...state.scoreRows.slice(remembered, from), ...scores];
-  const backward = backwardRows(reaching, penalty);
+  const backward = backwardRows(
+    reaching,
+    [...state.creditRows.slice(remembered, from), ...credits],
+    penalty,
+  );
   const offset = from - remembered;
   const normal = weighedFrom(state, from, backward.rows.slice(offset), latest);
   const withReturns = {
@@ -149,6 +165,7 @@ export function searchKeys(
         from,
         forwardRows: state.forwardRows,
         scoreRows: state.scoreRows,
+        creditRows: state.creditRows,
         pitchClassRows: state.pitchClassRows,
         scores: reaching,
         backward: backward.rows,
@@ -193,6 +210,12 @@ export function searchKeys(
 
 type Forward = Readonly<{ row: Float64Array; from: Int8Array }>;
 
+/** A segment's score for every key, and what a labelling that stays in each key from the segment before earns there beyond it. */
+type Weights = Readonly<{
+  score: Float64Array | undefined;
+  credit: Float64Array | undefined;
+}>;
+
 type Weighed = Readonly<{
   preferred: Int8Array;
   shortfalls: Float32Array;
@@ -219,20 +242,21 @@ function emptySearch(state: KeySearchState): KeySearch {
 function keepForward(
   state: KeySearchState,
   segment: number,
-  score: Float64Array | undefined,
+  weights: Weights,
   penalty: number,
 ): void {
-  const { row, from } = forwardOf(state, segment, score, penalty);
+  const { row, from } = forwardOf(state, segment, weights, penalty);
   state.forwardRows[segment] = row;
   state.fromRows[segment] = from;
-  if (score !== undefined) state.scoreRows[segment] = score;
+  if (weights.score !== undefined) state.scoreRows[segment] = weights.score;
+  state.creditRows[segment] = weights.credit;
 }
 
 /** The best score of a labelling ending at the segment in each key, and the key at the segment before that it came from. */
 function forwardOf(
   state: KeySearchState,
   segment: number,
-  score: Float64Array | undefined,
+  { score, credit }: Weights,
   penalty: number,
 ): Forward {
   const row =
@@ -245,7 +269,7 @@ function forwardOf(
   const bestBefore = argmax(before);
   const switched = (before[bestBefore] ?? 0) - penalty;
   for (let key = 0; key < KEY_COUNT; key++) {
-    const stay = before[key] ?? 0;
+    const stay = (before[key] ?? 0) + (credit?.[key] ?? 0);
     const isStay = stay >= switched;
     row[key] = (row[key] ?? 0) + (isStay ? stay : switched);
     from[key] = isStay ? key : bestBefore;
@@ -292,6 +316,7 @@ function weighedFrom(
 /** The best score of the rest of the passage after each segment in each key, and the key the next segment takes on that labelling. */
 function backwardRows(
   scores: readonly Float64Array[],
+  credits: readonly (Float64Array | undefined)[],
   penalty: number,
 ): Backward {
   const rows = scores.map(() => new Float64Array(KEY_COUNT));
@@ -310,8 +335,9 @@ function backwardRows(
       )
         bestNext = key;
     const switched = (next[bestNext] ?? 0) + (after[bestNext] ?? 0) - penalty;
+    const credit = credits[at + 1];
     for (let key = 0; key < KEY_COUNT; key++) {
-      const stay = (next[key] ?? 0) + (after[key] ?? 0);
+      const stay = (next[key] ?? 0) + (after[key] ?? 0) + (credit?.[key] ?? 0);
       const isStay = stay >= switched;
       here[key] = isStay ? stay : switched;
       goesTo[at * KEY_COUNT + key] = isStay ? key : bestNext;

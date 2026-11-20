@@ -24,6 +24,8 @@ export type WeighedWindow = Readonly<{
   /** For each complete segment, its score for every key, and the pitch classes sounding in it as a 12-bit mask. */
   scoreRows: readonly Float64Array[];
   pitchClassRows: readonly number[];
+  /** For each complete segment, what a labelling that stays in each key from the segment before earns there beyond its score, if anything. */
+  creditRows: readonly (Float64Array | undefined)[];
   /** For each segment from the earliest remembered, its score for every key as heard now, and the best score of the rest of the passage after it in each key. */
   scores: readonly Float64Array[];
   backward: readonly Float64Array[];
@@ -225,6 +227,7 @@ function creditExcursions(
     from,
     forwardRows,
     scoreRows,
+    creditRows,
     pitchClassRows,
     scores,
     backward,
@@ -244,6 +247,8 @@ function creditExcursions(
     isRemembered(secondsAt, start - 1, back) &&
     reach.isWithinReach(start - 1, key)
   ) {
+    // The excursion now stays in its key from the new start into the segment after it.
+    if (start < back) stay += creditRows[start]?.[key] ?? 0;
     start--;
     stay += scoreRows[start]?.[key] ?? 0;
     const pitchClasses = pitchClassRows[start] ?? 0;

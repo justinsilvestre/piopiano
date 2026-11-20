@@ -21,6 +21,8 @@ const C_MINOR_TRIAD = (1 << 0) | (1 << 3) | (1 << 7);
 type Passage = Readonly<{
   scores: readonly Float64Array[];
   pitchClasses: readonly number[];
+  /** What staying in each key earns at each segment, if anything. */
+  credits?: readonly (Float64Array | undefined)[];
 }>;
 
 /**
@@ -60,7 +62,7 @@ function passageWithExcursion(
 
 /** Searches the segments heard one by one, with the window starting `windowLength` segments before the latest. */
 function searchOneByOne(
-  { scores, pitchClasses }: Passage,
+  { scores, pitchClasses, credits = [] }: Passage,
   secondsApart: number,
   windowLength = SEGMENT_COUNT,
 ): KeySearch {
@@ -72,6 +74,7 @@ function searchOneByOne(
       {
         count,
         scoreOf: (segment) => scores[segment] ?? new Float64Array(KEY_COUNT),
+        stayingCreditOf: (segment) => credits[segment],
         secondsAt: (segment) => segment * secondsApart,
         pitchClassesOf: (segment) => pitchClasses[segment] ?? 0,
       },
@@ -88,6 +91,26 @@ describe("searchKeys", () => {
       expect(
         shortfallAt(searchOneByOne(passageWithExcursion(8), 1), 4, AWAY),
       ).toBeCloseTo(4, 4);
+    });
+
+    it("counts what staying in the key away earns within the excursion", () => {
+      const credit = new Float64Array(KEY_COUNT);
+      credit[AWAY] = 2;
+      const passage = {
+        ...passageWithExcursion(8),
+        credits: [
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          credit,
+        ],
+      };
+      expect(shortfallAt(searchOneByOne(passage, 1), 4, AWAY)).toBeCloseTo(
+        2,
+        4,
+      );
     });
 
     it("keeps the home key preferred", () => {

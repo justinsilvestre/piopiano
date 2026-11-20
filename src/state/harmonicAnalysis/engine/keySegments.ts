@@ -8,6 +8,7 @@ import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import type {
   Observations,
   ObservedEvent,
+  ObservedNote,
 } from "#state/harmonicAnalysis/observations/observations.ts";
 
 /** Where the segments lie. Positions are in whole notes from the start of the passage: segment `s` runs from `starts[s]` to the next start, or to `end`. */
@@ -37,35 +38,47 @@ export function keySegmentationOf(observations: Observations): KeySegmentation {
   return keptOf(observations).segmentation;
 }
 
+/** A segment as heard, with the pitch class of the lowest of its notes, if it has any. */
+export type HeardSegmentWithBass = HeardSegment &
+  Readonly<{ bassPitchClass: number | undefined }>;
+
 /**
- * The segment as heard up to the latest event: the pitch classes of the notes begun by then that sound in it, and its length in seconds,
+ * The segment as heard up to the latest event: the pitch classes of the notes begun by then that sound in it, the lowest of those notes, and its length in seconds,
  * with the latest event's segment cut at that event's end. A segment after the latest event's is empty.
  */
-export function heardSegmentOf(heard: Heard, segment: number): HeardSegment {
+export function heardSegmentOf(
+  heard: Heard,
+  segment: number,
+): HeardSegmentWithBass {
   const { segmentation, eventEnds, notesBySegment } = keptOf(
     heard.observations,
   );
   const { starts, end, secondsPerWhole, segmentOfEvent } = segmentation;
   const latest = segmentOfEvent[heard.eventIndex] ?? -1;
-  if (segment > latest) return { pitchClasses: 0, seconds: 0 };
+  if (segment > latest)
+    return { pitchClasses: 0, seconds: 0, bassPitchClass: undefined };
   const start = starts[segment] ?? end;
   const cut = Math.min(
     starts[segment + 1] ?? end,
     segment === latest ? (eventEnds[heard.eventIndex] ?? end) : Infinity,
   );
   let pitchClasses = 0;
+  let bass: ObservedNote | undefined;
   for (const id of notesBySegment[segment] ?? []) {
     const note = heard.observations.notes[id];
     if (
-      note !== undefined &&
-      note.eventIndex <= heard.eventIndex &&
-      note.onset < cut - TOLERANCE
+      note === undefined ||
+      note.eventIndex > heard.eventIndex ||
+      note.onset >= cut - TOLERANCE
     )
-      pitchClasses |= 1 << note.pitchClass;
+      continue;
+    pitchClasses |= 1 << note.pitchClass;
+    if (bass === undefined || note.midi < bass.midi) bass = note;
   }
   return {
     pitchClasses,
     seconds: Math.max(0, cut - start) * secondsPerWhole,
+    bassPitchClass: bass?.pitchClass,
   };
 }
 
