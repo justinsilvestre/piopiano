@@ -36,7 +36,6 @@ import type { ObservedNote } from "#state/harmonicAnalysis/observations/observat
 import {
   type Chord,
   pitchClassesOf,
-  symbolOf,
   wordsWithArticle,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
 import {
@@ -336,7 +335,7 @@ function opened({ from, to, numeral }: HeldSpan): HeldChordHypothesis {
     kind: "HeldChord",
     id: `held:${from.chord.id}:${to.from}`,
     layer: "Harmony",
-    label: `${symbolOf(chord)} held`,
+    label: `${numeral.label} held`,
     claim: `${capitalized(wordsWithArticle(chord))} is the harmony beneath the chords here, which embellish it.`,
     pattern: heldHarmony,
     start: from.from,
