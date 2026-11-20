@@ -142,6 +142,39 @@ describe("ideaResultsOf", () => {
     ).toBe("NeverOffered");
   });
 
+  describe("where a tonicization begins after the label's first event", () => {
+    const later = () => {
+      const tonicized = {
+        ...keyForTest("t", [2, undefined]),
+        kind: "Tonicization",
+        pattern: tonicization,
+        key: C_MAJOR,
+        degree: 5,
+      } satisfies TonicizationHypothesis;
+      const each = snapshot();
+      return {
+        ...each,
+        hypotheses: new Map([...each.hypotheses, [tonicized.id, tonicized]]),
+      };
+    };
+    const laterResultOf = () =>
+      ideaResultsOf(
+        ideaMomentsOf([expert("e", "m1 C: I\nm2 V/V")]),
+        [snapshot(), snapshot(), later()],
+        [0, 1, 1.5],
+      )[0];
+
+    it("finds the pattern offered within the label", () => {
+      expect(laterResultOf()?.pattern?.hindsight).toBe("Preferred");
+    });
+
+    it("finds the pattern never offered by the label's first event", () => {
+      expect(laterResultOf()?.pattern?.byFirstEvent.hindsight).toBe(
+        "NeverOffered",
+      );
+    });
+  });
+
   it("gives no pattern standing for a change of key", () => {
     expect(resultOf("m1 C: I\nm2 G: I")?.pattern).toBeUndefined();
   });

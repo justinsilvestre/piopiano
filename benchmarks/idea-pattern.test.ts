@@ -64,6 +64,10 @@ const readingOf = (
   rankings: {},
 });
 
+/** The label's first event alone, and the label's span of events. */
+const AT_FIRST = { first: 1, last: 1 };
+const OVER_LABEL = { first: 1, last: 2 };
+
 const CADENTIAL = "m1 C: IV\nm2 Cad64 b3 V";
 const APPLIED = "m1 C: I\nm2 V7/V b3 V";
 
@@ -75,7 +79,7 @@ describe("patternStandingOf", () => {
           "CadentialSixFour",
           labelOf(CADENTIAL),
           readingOf([sixFour()]),
-          1,
+          AT_FIRST,
         ),
       ).toBe("Preferred");
     });
@@ -86,7 +90,7 @@ describe("patternStandingOf", () => {
           "CadentialSixFour",
           labelOf(CADENTIAL),
           readingOf([chordForTest("c", [1, 3]), sixFour({ restsOn: ["c"] })]),
-          1,
+          AT_FIRST,
         ),
       ).toBe("Offered");
     });
@@ -101,7 +105,7 @@ describe("patternStandingOf", () => {
               key: { tonic: { letter: "G", alter: 0 }, mode: "Major" },
             }),
           ]),
-          1,
+          AT_FIRST,
         ),
       ).toBe("NeverOffered");
     });
@@ -112,7 +116,7 @@ describe("patternStandingOf", () => {
           "CadentialSixFour",
           labelOf(CADENTIAL),
           readingOf([sixFour({ role: "Passing" })]),
-          1,
+          AT_FIRST,
         ),
       ).toBe("NeverOffered");
     });
@@ -123,7 +127,7 @@ describe("patternStandingOf", () => {
           "CadentialSixFour",
           labelOf(CADENTIAL),
           readingOf([sixFour({ status: "Closed" })]),
-          1,
+          AT_FIRST,
         ),
       ).toBe("SetAside");
     });
@@ -133,10 +137,35 @@ describe("patternStandingOf", () => {
         patternStandingOf(
           "CadentialSixFour",
           labelOf(CADENTIAL),
-          readingOf([sixFour({ start: 2 })]),
-          1,
+          readingOf([sixFour({ start: 3 })]),
+          OVER_LABEL,
         ),
       ).toBe("NeverOffered");
+    });
+
+    it("finds one that begins after the label's first event, within the label, preferred", () => {
+      expect(
+        patternStandingOf(
+          "CadentialSixFour",
+          labelOf(CADENTIAL),
+          readingOf([sixFour({ start: 2 })]),
+          OVER_LABEL,
+        ),
+      ).toBe("Preferred");
+    });
+
+    it("finds one live within the label preferred over one closed at its first event", () => {
+      expect(
+        patternStandingOf(
+          "CadentialSixFour",
+          labelOf(CADENTIAL),
+          readingOf([
+            sixFour({ id: "closed", status: "Closed", end: 1 }),
+            sixFour({ start: 2 }),
+          ]),
+          OVER_LABEL,
+        ),
+      ).toBe("Preferred");
     });
   });
 
@@ -147,7 +176,7 @@ describe("patternStandingOf", () => {
           "Applied",
           labelOf(APPLIED),
           readingOf([tonicized()]),
-          1,
+          AT_FIRST,
         ),
       ).toBe("Preferred");
     });
@@ -161,7 +190,7 @@ describe("patternStandingOf", () => {
             ...readingOf([tonicized({ status: "Unlikely", end: undefined })]),
             hasReached: (_, event) => event <= 1,
           },
-          1,
+          AT_FIRST,
         ),
       ).toBe("SetAside");
     });
@@ -175,7 +204,7 @@ describe("patternStandingOf", () => {
             ...readingOf([tonicized({ status: "Unlikely", end: undefined })]),
             hasReached: (_, event) => event < 1,
           },
-          1,
+          AT_FIRST,
         ),
       ).toBe("NeverOffered");
     });
@@ -186,7 +215,7 @@ describe("patternStandingOf", () => {
           "Applied",
           labelOf(APPLIED),
           readingOf([tonicized({ degree: 2 })]),
-          1,
+          AT_FIRST,
         ),
       ).toBe("NeverOffered");
     });
@@ -197,7 +226,7 @@ describe("patternStandingOf", () => {
           "Applied",
           labelOf("m1 C: I\nm2 V7/V/V b3 V/V"),
           readingOf([tonicized({ degree: 2 })]),
-          1,
+          AT_FIRST,
         ),
       ).toBe("Preferred");
     });
@@ -210,7 +239,7 @@ describe("patternStandingOf", () => {
           "Applied",
           labelOf("m1 C: I\nm2 V4/3/IV b3 IV"),
           readingOf([tonicized({ degree: 4 })]),
-          1,
+          AT_FIRST,
         ),
       ).toBe("Preferred");
     });
@@ -221,7 +250,7 @@ describe("patternStandingOf", () => {
           "Applied",
           labelOf("m1 C: I\nm2 V4/3 b3 I6"),
           readingOf([tonicized()]),
-          1,
+          AT_FIRST,
         ),
       ).toBeUndefined();
     });
@@ -233,7 +262,7 @@ describe("patternStandingOf", () => {
         "Neapolitan",
         labelOf("m1 C: I\nm2 N6 b3 V"),
         readingOf([]),
-        1,
+        AT_FIRST,
       ),
     ).toBeUndefined();
   });

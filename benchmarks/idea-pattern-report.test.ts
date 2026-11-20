@@ -8,9 +8,12 @@ import {
   isPatternUnoffered,
 } from "./idea-pattern-report";
 
+type Standings = readonly [PatternStanding, PatternStanding];
+
 const result = (
   chordInHindsight: MomentStanding,
-  pattern: readonly [PatternStanding, PatternStanding] | undefined,
+  pattern: Standings | undefined,
+  byFirstEvent: Standings | undefined = pattern,
 ): IdeaResult => ({
   idea: "CadentialSixFour",
   agreement: "Both",
@@ -30,9 +33,16 @@ const result = (
     appliedKeyHeard: undefined,
   },
   pattern:
-    pattern === undefined
+    pattern === undefined || byFirstEvent === undefined
       ? undefined
-      : { atTheTime: pattern[0], hindsight: pattern[1] },
+      : {
+          atTheTime: pattern[0],
+          hindsight: pattern[1],
+          byFirstEvent: {
+            atTheTime: byFirstEvent[0],
+            hindsight: byFirstEvent[1],
+          },
+        },
 });
 
 const rows = [
@@ -65,6 +75,24 @@ describe("ideaPatternTable", () => {
     expect(ideaPatternTable(rows)).toContain(
       "| 1 (33%) | 1 (33%) | 0 (0%) / 1 (33%) |",
     );
+  });
+
+  it("counts the moments offered only after the label's first event", () => {
+    expect(
+      ideaPatternTable([
+        {
+          kind: "Sonatas",
+          results: [
+            result(
+              "Preferred",
+              ["Offered", "Offered"],
+              ["NeverOffered", "Offered"],
+            ),
+            result("Preferred", ["Offered", "Offered"]),
+          ],
+        },
+      ]),
+    ).toMatch(/\| 1 \(50%\) \/ 0 \(0%\) \|$/);
   });
 
   it("leaves out the moments of an idea with no pattern of its own", () => {
