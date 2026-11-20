@@ -5,6 +5,12 @@
  * where the last goal chord of the cadences at a goal ends, for a goal at least the assumed fewest measures from the start.
  * Both books define a phrase by its cadence, so whether the phrase before was heard as likely does not decide where the next may begin
  * (Kostka, Payne & Almén, p. 150; Burstein & Straus, p. 112).
+ * A phrase may also begin on such a goal chord itself, overlapping the phrase before, where the goal arrives at a measure's downbeat or within the beat after it.
+ * Rothstein calls this overlap very common: the last chord of one phrase is also the first of the next (Phrase Rhythm in Tonal Music, p. 44),
+ * most likely where the first phrase ends at or just after a hypermetrical downbeat (p. 48).
+ * Caplin's elided cadence likewise both ends one unit and begins the next (Cadence, glossary, p. 586).
+ * The analysis does not hear hypermeter, so it takes a measure's downbeat for the hypermetrical one, which is a choice of its own.
+ * So where a goal tonic arriving on a downbeat goes on, the next phrase may begin as it arrives or once it ends; arriving later in the measure, only once it ends.
  */
 import type {
   CadenceHypothesis,
@@ -13,6 +19,7 @@ import type {
 import { isLongEnoughForPhrase } from "#state/harmonicAnalysis/engine/phraseLength.ts";
 import { dependentsOf } from "#state/harmonicAnalysis/engine/revision.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
+import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
 import { phrase } from "#state/harmonicAnalysis/patterns/cadence.ts";
 
 /** The cadences by the event their goal chord begins at. */
@@ -31,6 +38,37 @@ export function phraseStarts(heard: Heard, goals: Goals): readonly number[] {
       starts.add(end);
   }
   return [...starts].sort((a, b) => a - b);
+}
+
+/**
+ * The goal chords a phrase may begin on, overlapping the phrase before, by the event each begins at, with the event it ends at:
+ * a path passes from the phrase before to the overlapping one where that phrase ends, so that the two follow one another as other phrases do.
+ */
+export function overlapStarts(
+  heard: Heard,
+  goals: Goals,
+): ReadonlyMap<number, number> {
+  const found = new Map<number, number>();
+  for (const [goalStart, ending] of goals) {
+    const end = endOf(ending);
+    if (
+      goalStart > 0 &&
+      end !== undefined &&
+      isLongEnoughForPhrase(heard, 0, goalStart) &&
+      isOverlapAllowedAt(heard, goalStart)
+    )
+      found.set(goalStart, end);
+  }
+  return found;
+}
+
+/** Whether the next phrase may begin on a goal chord beginning at the event: whether it begins at a measure's downbeat or within the beat after it. */
+export function isOverlapAllowedAt(heard: Heard, goalStart: number): boolean {
+  const goal = heard.events[goalStart];
+  return (
+    goal !== undefined &&
+    goal.onset - goal.measureStart < beatLengthOf(goal.timeSignature)
+  );
 }
 
 /** Where a phrase to the goal of the cadences ends: where the last of their goal chords ends, once all have ended. */

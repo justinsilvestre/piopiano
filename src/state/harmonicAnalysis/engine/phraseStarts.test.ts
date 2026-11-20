@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { chordForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import type { CadenceHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { phraseStarts } from "#state/harmonicAnalysis/engine/phraseStarts.ts";
+import {
+  overlapStarts,
+  phraseStarts,
+} from "#state/harmonicAnalysis/engine/phraseStarts.ts";
 import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 import { stepsOf } from "#state/harmonicAnalysis/observations/passageForTest.ts";
@@ -48,5 +51,43 @@ describe("phraseStarts", () => {
 
   it("begins none after a goal too near the start for a phrase", () => {
     expect(startsFor(cadenceTo(1, 2))).toEqual([0]);
+  });
+});
+
+const overlapsFor = (...cadences: readonly CadenceHypothesis[]) =>
+  overlapStarts(
+    heard,
+    new Map(cadences.map((each) => [each.goalStart, [each]] as const)),
+  );
+
+describe("overlapStarts", () => {
+  it("lets a phrase begin on a goal chord arriving at a measure's downbeat, entered where that chord ends", () => {
+    expect([...overlapsFor(cadenceTo(8, 10))]).toEqual([[8, 10]]);
+  });
+
+  it("lets a phrase begin on a goal chord arriving within the beat after a downbeat", () => {
+    const eighths = heardUpTo(
+      observe(
+        stepsOf(
+          Array.from({ length: 48 }, (_, index) => ({
+            at: index / 8,
+            notes: [{ name: "C4", length: 0.125 }],
+          })),
+        ),
+      ),
+      47,
+    );
+    const cadence = cadenceTo(9, 12);
+    expect([...overlapStarts(eighths, new Map([[9, [cadence]]]))]).toEqual([
+      [9, 12],
+    ]);
+  });
+
+  it("lets none begin on a goal chord arriving later in its measure", () => {
+    expect([...overlapsFor(cadenceTo(9, 10))]).toEqual([]);
+  });
+
+  it("lets none begin on a goal chord still sounding", () => {
+    expect([...overlapsFor(cadenceTo(8, undefined))]).toEqual([]);
   });
 });

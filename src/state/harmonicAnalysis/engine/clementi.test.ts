@@ -28,7 +28,6 @@ import {
   type PhraseHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { newKeyLayer } from "#state/harmonicAnalysis/engine/keyLayer.ts";
-import { likelihoodBehind } from "#state/harmonicAnalysis/engine/likelihood.ts";
 import { MARGINS } from "#state/harmonicAnalysis/engine/ranking.ts";
 import { rivalIndexOf } from "#state/harmonicAnalysis/engine/rivalIndex.ts";
 import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
@@ -305,30 +304,16 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
       expect(new Set(likelihoods).size).toBe(1);
     });
 
-    it("finds that phrase unlikely once measure 5 is heard to begin as measure 1 did", () => {
-      expect(changedAt(6, 1, "phrase:0:26")).toEqual(["Outranked"]);
+    it("ranks that phrase behind the phrase to the half cadence of measure 4, though the next phrase may begin on its goal at the downbeat of measure 5", () => {
+      expect(snapshots.at(-1)?.likelihoods.get("phrase:0:26")).toBeLessThan(1);
     });
 
-    it("labels the authentic cadence on the downbeat of measure 5 as ending no likely phrase", () => {
+    it("ranks the authentic cadence on the downbeat of measure 5 behind with that phrase", () => {
       expect(
-        phraseLabelOf(
-          at(6, 1, "cadence:numeral:chord:26:C:C:Authentic") as Hypothesis,
-        )?.condition,
-      ).toBe(cadenceLabels.unended);
-    });
-
-    it("keeps that cadence offered, behind every cadence a likely phrase ends with", () => {
-      expect(
-        snapshots[eventAt(6, 1)]?.likelihoods.get(
-          "cadence:numeral:chord:26:C:C:Authentic",
-        ),
-      ).toBeLessThan(likelihoodBehind(MARGINS.Phrase, "Phrase"));
-    });
-
-    it("records how far behind the best path the phrase was when it was set aside", () => {
-      expect(
-        (at(6, 1, "phrase:0:26") as PhraseHypothesis).shortfallSetAside,
-      ).toBeGreaterThan(MARGINS.Phrase);
+        snapshots
+          .at(-1)
+          ?.likelihoods.get("cadence:numeral:chord:26:C:C:Authentic"),
+      ).toBeLessThan(1);
     });
 
     it("hears a phrase under way from measure 5 on the best path until its cadence", () => {
@@ -349,7 +334,7 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
       ).toEqual([]);
     });
 
-    it("labels as ending a likely phrase only the cadences of measure 4, in C major and in the G major offered beside it, and the cadence of measure 8 at the end", () => {
+    it("labels as ending a likely phrase only the cadences of measure 4, in C major and in the G major offered beside it, the authentic cadence ranked behind on the downbeat of measure 5, and the cadence of measure 8 at the end", () => {
       expect(
         [...(snapshots.at(-1)?.hypotheses.values() ?? [])]
           .filter(
@@ -362,6 +347,7 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
       ).toEqual([
         "Plagal cadence in G major",
         "Half cadence in C major",
+        "Perfect authentic cadence in C major",
         "Perfect authentic cadence in G major",
       ]);
     });
@@ -383,6 +369,16 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
       expect(snapshots.at(-1)?.hypotheses.get("phrase:0:45")?.status).toBe(
         "Unlikely",
       );
+    });
+
+    it("records how far behind the best path that phrase was when it was set aside", () => {
+      expect(
+        (
+          snapshots.at(-1)?.hypotheses.get("phrase:0:45") as
+            | PhraseHypothesis
+            | undefined
+        )?.shortfallSetAside,
+      ).toBeGreaterThan(MARGINS.Phrase);
     });
 
     it("hears the passage as a pair of two four-measure phrases", () => {

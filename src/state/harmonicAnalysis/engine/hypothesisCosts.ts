@@ -103,6 +103,7 @@ const RETURN_INSIDE = 3;
 /**
  * A phrase costs this much when the music at its goal begins again as the phrase began. That return points to a new phrase
  * begun after the one before has ended, as in a parallel period (Kostka, Payne & Almén, p. 164); only sometimes does the last note of a phrase begin the next (p. 152).
+ * It is not charged where the goal arrives at a measure's downbeat or within the beat after it, where the next phrase may begin on the goal (`phraseStarts.ts`).
  * Its size is a choice, not from the source.
  */
 const RETURN_AT_GOAL = 1.5;
@@ -253,7 +254,7 @@ export function phraseStage(heard: Heard, phrase: PhraseHypothesis): Stage {
   if (phrase.pattern === phraseBegun) return underWayStage(heard, phrase);
   return {
     id: phrase.id,
-    start: phrase.start,
+    start: phrase.enteredAt ?? phrase.start,
     end: phrase.end,
     isLeftAnywhere: false,
     costAt: (event) =>
