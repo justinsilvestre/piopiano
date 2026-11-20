@@ -23,6 +23,7 @@ import {
   reachOf,
 } from "#state/harmonicAnalysis/engine/answerReach.ts";
 import { struckAt } from "#state/harmonicAnalysis/engine/chordJudge.ts";
+import { isClosedUnit } from "#state/harmonicAnalysis/engine/groupingLevels.ts";
 import {
   type ChordHypothesis,
   type Hypothesis,
@@ -44,10 +45,7 @@ import {
 import { isWithinReach } from "#state/harmonicAnalysis/observations/impliedVoice.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
 import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
-import {
-  cadencedGroup,
-  phrase,
-} from "#state/harmonicAnalysis/patterns/cadence.ts";
+import { phrase } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import {
   chordId,
   memberIndexOf,
@@ -183,9 +181,7 @@ export function reconsideredGroupsAtCadence(
     const found = hypotheses.get(segment.id);
     const earlier = before.get(segment.id);
     const isNew = earlier === undefined || !isLive(earlier);
-    return found?.kind === "CadencedGroup" &&
-      found.pattern === cadencedGroup &&
-      isNew
+    return found?.kind === "CadencedGroup" && isClosedUnit(found) && isNew
       ? [found.goal]
       : [];
   });
@@ -196,7 +192,7 @@ export function reconsideredGroupsAtCadence(
     (each): readonly Hypothesis[] =>
       !isSettled(each, settled) &&
       isOutranked(each) &&
-      each.pattern === cadencedGroup &&
+      isClosedUnit(each) &&
       each.goal >= horizon &&
       each.goal < latest
         ? [likelyAgain(each, reevaluationConditions.groupPairing, [])]

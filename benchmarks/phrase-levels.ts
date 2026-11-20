@@ -1,7 +1,7 @@
 /**
  * The levels of grouping the engine's phrase hypotheses stand at, so that the scorers can read each level apart.
  * Level 1 is the engine's phrase, which any cadence may end, and level 2 its cadenced group, one or more phrases that a structural cadence closes
- * (see `groupingLevels.ts`). One listener may hear as a phrase what another hears as a subphrase (Kostka, Payne & Almén, p. 151).
+ * (see `groupingLevels.ts`), with the closing sections that follow a group's perfect authentic cadence at that level. One listener may hear as a phrase what another hears as a subphrase (Kostka, Payne & Almén, p. 151).
  * The scorers learn of a hypothesis's level only through `phraseUnitOf`.
  */
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
@@ -12,6 +12,7 @@ import {
 import {
   cadencedGroup,
   cadencedGroupBegun,
+  closingSection,
   phrase,
   phraseBegun,
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
@@ -49,7 +50,10 @@ export function phraseUnitOf(hypothesis: Hypothesis): PhraseUnit | undefined {
   if (hypothesis.kind !== "Phrase" && hypothesis.kind !== "CadencedGroup")
     return undefined;
   const { level, closed, underWay } = UNITS[hypothesis.kind];
-  if (hypothesis.pattern.id === closed.id)
+  if (
+    hypothesis.pattern.id === closed.id ||
+    hypothesis.pattern.id === closingSection.id
+  )
     return { hypothesis, level, goal: hypothesis.goal };
   if (hypothesis.pattern.id === underWay.id)
     return { hypothesis, level, goal: undefined };

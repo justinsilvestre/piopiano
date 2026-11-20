@@ -12,6 +12,7 @@ import {
 } from "#state/harmonicAnalysis/patterns/numeral.ts";
 import {
   burstein,
+  caplin,
   kostka,
   type Pattern,
 } from "#state/harmonicAnalysis/patterns/pattern.ts";
@@ -208,6 +209,22 @@ export const cadencedGroupBegun: Pattern = {
     "One or more phrases in turn that have begun and not yet reached the structural cadence that would close them.",
   citation: kostka(151),
   presupposes: ["cadenced-group"],
+};
+
+/**
+ * The music after a perfect authentic cadence that prolongs the tonic it reached: a closing section of one or more codettas,
+ * each from a single chord to a four-measure phrase, whose cadential progressions close only within their own limited scope
+ * (Caplin, Cadence, pp. 38–39; glossary, p. 584). It stands at the level of cadenced groups, after the group the cadence closed.
+ * The analysis does not show it yet, so it is not in the catalog.
+ */
+export const closingSection: Pattern = {
+  id: "closing-section",
+  name: "Closing section",
+  layer: "Phrase",
+  definition:
+    "Music after a perfect authentic cadence that prolongs its tonic, made of one or more codettas, each from a single chord to a four-measure phrase.",
+  citation: caplin(38),
+  presupposes: ["perfect-authentic-cadence", "cadenced-group"],
 };
 
 /** The conditions of a cadence's definition, as the analysis checks them. */

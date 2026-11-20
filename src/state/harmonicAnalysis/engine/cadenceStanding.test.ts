@@ -12,6 +12,7 @@ import type {
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   cadencedGroup,
+  closingSection,
   phrase,
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
 
@@ -146,6 +147,43 @@ describe("cadencesLabelledByPhrases", () => {
 
     it("says that it closes a likely group of phrases", () => {
       expect(label()?.condition).toBe(cadenceLabels.closesGroup);
+    });
+  });
+
+  describe("for a cadence that a likelier closing section ends with", () => {
+    const hypotheses = new Map<string, Hypothesis>([
+      ...hypothesesWith(unlabelled, "Open"),
+      [
+        "closing",
+        {
+          ...chordForTest("closing", [2, undefined], ["cadence"]),
+          kind: "CadencedGroup",
+          pattern: closingSection,
+          status: "Open",
+          cadenceIds: ["cadence"],
+          goal: 6,
+        } as unknown as Hypothesis,
+      ],
+    ]);
+    const rankings: readonly Ranking[] = [
+      {
+        best: [],
+        alternatives: [{ id: "phrase", shortfall: 1, detour: [] }],
+        margin: 2,
+      } as unknown as Ranking,
+      {
+        best: [{ id: "closing", from: 2, to: 8 }],
+        alternatives: [],
+        margin: 2,
+      },
+    ];
+    const label = () =>
+      cadencesLabelledByPhrases(hypotheses, rankings)[0]?.reasons.find((each) =>
+        LABELS.has(each.condition),
+      );
+
+    it("says that it ends a codetta after the cadence that closed the group before", () => {
+      expect(label()?.condition).toBe(cadenceLabels.endsCodetta);
     });
   });
 });

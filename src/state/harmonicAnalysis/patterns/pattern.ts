@@ -8,7 +8,8 @@ export type Citation = Readonly<{ source: Source; page: number }>;
 
 export type Source =
   | "Burstein & Straus, Concise Introduction to Tonal Harmony (2014)"
-  | "Kostka, Payne & Almén, Tonal Harmony (2023)";
+  | "Kostka, Payne & Almén, Tonal Harmony (2023)"
+  | "Caplin, Cadence: A Study of Closure in Tonal Music (2024)";
 
 export const burstein = (page: number): Citation => ({
   source: "Burstein & Straus, Concise Introduction to Tonal Harmony (2014)",
@@ -17,6 +18,11 @@ export const burstein = (page: number): Citation => ({
 
 export const kostka = (page: number): Citation => ({
   source: "Kostka, Payne & Almén, Tonal Harmony (2023)",
+  page,
+});
+
+export const caplin = (page: number): Citation => ({
+  source: "Caplin, Cadence: A Study of Closure in Tonal Music (2024)",
   page,
 });
 

@@ -104,6 +104,34 @@ describe("pathShortfalls", () => {
     expect(shortfalls.get("ended")).toBe(3);
   });
 
+  describe("given a hypothesis taken up only straight after another", () => {
+    const after = (previousId: string) =>
+      previousId === "first" ? 0 : Number.POSITIVE_INFINITY;
+    const following = {
+      ...stage("following", 2, undefined),
+      isTakenUpOnlyAfterAnother: true,
+      linkCostAfter: after,
+    };
+
+    it("lets a path take it up after the hypothesis it may follow", () => {
+      const shortfalls = pathShortfalls(
+        [stage("first", 0, 2), following],
+        3,
+        NO_GAPS,
+      );
+      expect(shortfalls.get("following")).toBe(0);
+    });
+
+    it("lets no path take it up after no hypothesis", () => {
+      const shortfalls = pathShortfalls(
+        [stage("whole", 0, undefined, { 2: 5 }), following],
+        3,
+        () => 0,
+      );
+      expect(shortfalls.get("following")).toBe(Number.POSITIVE_INFINITY);
+    });
+  });
+
   it("charges a path for the events it gives no hypothesis", () => {
     const shortfalls = pathShortfalls(
       [stage("late", 1, undefined)],

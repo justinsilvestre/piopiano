@@ -5,6 +5,8 @@
  * Caplin separates a cadence's content from its function of ending a unit, which depends on where it falls in the form (*Cadence*, pp. 33–34),
  * and lets a cadence close a small unit with no effect on the larger one around it (pp. 36–37).
  * An evaded cadence ends no phrase, since the music goes on past it (Burstein & Straus, p. 176), so it has no label.
+ * A cadence that ends a closing section after a perfect authentic cadence keeps its standing: its content is cadential,
+ * though its function there is postcadential, ending a codetta after the end (Caplin, Cadence, pp. 38–39).
  */
 import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
 import {
@@ -21,6 +23,7 @@ import {
 import {
   cadencedGroup,
   cadenceFit,
+  closingSection,
   phrase,
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
 
@@ -28,6 +31,8 @@ import {
 export const cadenceLabels = {
   ended: "A likely phrase ends with it.",
   closesGroup: "It closes a likely group of phrases.",
+  endsCodetta:
+    "It ends a codetta after the cadence that closed the group before.",
   unended: "No likely phrase ends with it.",
 } as const;
 
@@ -102,7 +107,8 @@ export function unitsEndingFinder(
     dependentsOf(hypotheses, cadenceId).flatMap((id) => {
       const each = hypotheses.get(id);
       return (each?.kind === "Phrase" && each.pattern === phrase) ||
-        (each?.kind === "CadencedGroup" && each.pattern === cadencedGroup)
+        (each?.kind === "CadencedGroup" &&
+          (each.pattern === cadencedGroup || each.pattern === closingSection))
         ? isLive(each) && each.cadenceIds.includes(cadenceId)
           ? [each]
           : []
@@ -134,9 +140,11 @@ function labelNaming(unit: GroupingHypothesis | undefined): Reason {
     };
   return {
     condition:
-      unit.kind === "CadencedGroup"
-        ? cadenceLabels.closesGroup
-        : cadenceLabels.ended,
+      unit.pattern === closingSection
+        ? cadenceLabels.endsCodetta
+        : unit.kind === "CadencedGroup"
+          ? cadenceLabels.closesGroup
+          : cadenceLabels.ended,
     isMet: true,
     isFinding: true,
     noteIds: [],

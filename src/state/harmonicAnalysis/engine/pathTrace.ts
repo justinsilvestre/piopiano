@@ -141,7 +141,8 @@ function previousState(
   const entry = stage === undefined ? 0 : stage.entryCost;
   const target = reached - local - entry;
   const gap = stages.length;
-  if (isSame(forwardAt(event - 1, gap), target)) return gap;
+  const fromNone = stage === undefined ? 0 : linkCostOf(stage, undefined);
+  if (isSame(forwardAt(event - 1, gap) + fromNone, target)) return gap;
   const left = (spans.leaving[event] ?? []).find((index) => {
     const each = stageAt(stages, index);
     return isSame(
