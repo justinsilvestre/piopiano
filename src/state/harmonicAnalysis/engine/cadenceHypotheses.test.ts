@@ -68,6 +68,13 @@ describe("cadences heard by the engine", () => {
     );
   });
 
+  it("hears no half cadence on V reached from I after the downbeat of the phrase's fourth measure", () => {
+    const events = chords(...Array.from({ length: 7 }, () => tonic), dominant);
+    expect(labelsOf(events, "Cadence")).not.toContain(
+      "Half cadence in C major",
+    );
+  });
+
   it("hears a half cadence on V reached from IV⁶, the bass coming down from 6̂", () => {
     const events = chords(
       tonic,

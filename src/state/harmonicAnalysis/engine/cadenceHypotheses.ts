@@ -11,7 +11,10 @@
  * Each is heard on the beat on which its goal chord arrives, and closes when the numerals it rests on no longer allow it.
  * A half cadence is a phrase ending on V (Kostka, p. 147); Burstein & Straus ask for a root-position V triad (p. 112)
  * and find V better suited than V⁷ to be a half cadence's resting point (p. 170).
- * It opens only where V arrives with one of Caplin's cues for a half cadence (see `halfCadenceCues.ts`), and is heard from there.
+ * It opens where V arrives with one of Caplin's cues for a half cadence (see `halfCadenceCues.ts`), and is heard from there.
+ * Failing them, it opens once the melody has come to rest over the V, on a note at least a beat long and no shorter than the one before,
+ * and is heard from that note. That condition is a choice of the analysis, by analogy with Temperley's gap rule for phrase boundaries
+ * in a melody (*The Cognition of Basic Musical Structures*, p. 68).
  * Which phrase a cadence ends is the phrases' to say (see `cadenceStanding.ts`), and a cadence found again keeps the label they gave it.
  */
 

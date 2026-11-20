@@ -2,7 +2,7 @@
  * What lets a listener hear V as the goal of a half cadence rather than as the dominant of an authentic cadence still to come.
  * Caplin gives these as tendencies, neither necessary nor sufficient (*Cadence*, pp. 103–104), so V is heard as a half cadence's goal
  * where any one of them is met:
- * - it arrives in the fourth or eighth measure of the phrase under way, as in tight-knit themes (p. 103);
+ * - it arrives on the downbeat of the fourth or eighth measure of the phrase under way, as in tight-knit themes (p. 103);
  * - the bass comes down to 5̂ from 6̂ or ♭6̂, or the chord before is an augmented sixth, or V/V or vii°/V over ♯4̂ (pp. 103–104);
  * - a pre-dominant is held through the measure before, so that V lands on a downbeat (p. 104).
  * All three are known as V arrives, so the half cadence is heard there, where Caplin places it (p. 47).
@@ -76,20 +76,24 @@ function sixFoursBefore(arrival: HalfCadenceGoal): readonly HalfCadenceGoal[] {
 /** The chord member in the bass of a six-four chord: its fifth. */
 const SIX_FOUR = 2;
 
-/** The measures of a phrase in which a cadential V tends to be heard as ultimate, especially on their downbeats (Caplin, p. 103). */
+/**
+ * The measures of a phrase in which a cadential V tends to be heard as ultimate, especially on their downbeats (Caplin, p. 103).
+ * Only the downbeat counts: a V later in such a measure, with the tonic on the next downbeat, is where Caplin places
+ * the penultimate dominant of an authentic cadence, shifted back so that the tonic arrives on the downbeat (p. 104).
+ */
 const HALF_CADENCE_MEASURES = [4, 8];
 
 /** Positions in a measure closer than this are the same position, in whole notes. */
 const TOLERANCE = 1 / 1024;
 
-/** Whether the event falls in the fourth or eighth measure of a phrase under way, counted from its first downbeat. */
+/** Whether the event is the downbeat of the fourth or eighth measure of a phrase under way, counted from its first downbeat. */
 function isInTypicalPhraseMeasure(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
   event: number,
 ): boolean {
   const arrival = heard.events[event];
-  if (arrival === undefined) return false;
+  if (arrival === undefined || !isDownbeat(arrival)) return false;
   return everyOfKind(hypotheses, "Phrase").some(
     (each) =>
       each.pattern === phraseBegun &&
