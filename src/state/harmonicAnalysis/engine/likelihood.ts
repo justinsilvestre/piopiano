@@ -2,7 +2,9 @@
  * How likely each live hypothesis is next to its rivals, from 0 to 1. The number is a measure for comparing hypotheses, not a probability.
  * A hypothesis of a ranked layer has 1 where its best path is the best path of the layer, and its likelihood halves each time its best path
  * falls a further set amount behind, an amount set for each layer. Any other hypothesis is as likely as what it rests on.
- * A cadence, being the end of a phrase, is also no likelier than the likeliest phrase that ends with it.
+ * A cadence that a likely phrase ends with is also no likelier than the likeliest such phrase. One that no likely phrase ends with
+ * stays offered (see `cadenceStanding.ts`), as likely as a phrase as far behind as the nearest phrase ending with it was when the ranking set it aside,
+ * or, where no such phrase is known, behind every cadence a phrase kept ends with.
  * What rests on a key is as likely as the key is where it lies: a key may be the likeliest for one stretch of its span and not for another,
  * as the home key is before a change of key and after it.
  */
@@ -18,7 +20,11 @@ import {
   type Hypothesis,
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import type { RankedKind } from "#state/harmonicAnalysis/engine/ranking.ts";
+import {
+  MARGINS,
+  type RankedKind,
+} from "#state/harmonicAnalysis/engine/ranking.ts";
+import { dependentsOf } from "#state/harmonicAnalysis/engine/revision.ts";
 
 /**
  * How far behind the best path a hypothesis of each layer falls for its likelihood to halve, in the units of a shortfall.
@@ -26,6 +32,15 @@ import type { RankedKind } from "#state/harmonicAnalysis/engine/ranking.ts";
  * so that the screen's words for likelihood fell about where they did before; the margins may change without them.
  */
 const HALVING_SHORTFALLS = { Bass: 1, Chord: 1, Key: 4, Phrase: 1 } as const;
+
+/**
+ * The likelihood of a cadence that no likely phrase ends with, nor one the ranking set aside: one halving below the least likely phrase kept,
+ * so that it comes after every cadence a phrase kept ends with. The size is a choice, not from a source.
+ */
+const LONE_CADENCE = likelihoodBehind(
+  MARGINS.Phrase + HALVING_SHORTFALLS.Phrase,
+  "Phrase",
+);
 
 /**
  * The likelihood of each live hypothesis, by id, given how the ranked layers rank.
@@ -60,10 +75,16 @@ export function likelihoodsAmong(
     };
   const found = new Map<string, number>();
   const phrasesEnding = phrasesEndingFinder(hypotheses);
-  const likelihoodAsGoal = (hypothesis: Hypothesis): number =>
-    hypothesis.kind === "Cadence" && hypothesis.cadence !== "Evaded"
-      ? Math.max(0, ...phrasesEnding(hypothesis.id).map(likelihoodOf))
-      : 1;
+  const likelihoodAsGoal = (hypothesis: Hypothesis): number => {
+    if (hypothesis.kind !== "Cadence" || hypothesis.cadence === "Evaded")
+      return 1;
+    const ending = phrasesEnding(hypothesis.id);
+    if (ending.length > 0) return Math.max(0, ...ending.map(likelihoodOf));
+    const nearest = nearestShortfallSetAside(hypotheses, hypothesis.id);
+    return nearest === undefined
+      ? LONE_CADENCE
+      : likelihoodBehind(nearest, "Phrase");
+  };
   const likelihoodOf = (hypothesis: Hypothesis): number => {
     if (!isLive(hypothesis)) return 0;
     const fixed = kept.get(hypothesis.id);
@@ -135,4 +156,21 @@ function likelihoodFromGrounds(
       Math.max(...group.map(likelihoodOf)),
     ),
   );
+}
+
+/** The least shortfall at which the ranking set aside a phrase ending with the cadence, if it set any aside. */
+function nearestShortfallSetAside(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  cadenceId: string,
+): number | undefined {
+  const shortfalls = dependentsOf(hypotheses, cadenceId).flatMap((id) => {
+    const each = hypotheses.get(id);
+    return each?.kind === "Phrase" &&
+      each.status === "Unlikely" &&
+      each.cadenceIds.includes(cadenceId) &&
+      each.shortfallSetAside !== undefined
+      ? [each.shortfallSetAside]
+      : [];
+  });
+  return shortfalls.length === 0 ? undefined : Math.min(...shortfalls);
 }

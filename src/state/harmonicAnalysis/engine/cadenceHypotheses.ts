@@ -16,13 +16,13 @@
  * (*The Cognition of Basic Musical Structures*, p. 68); neither textbook asks for it,
  * and Caplin argues that a cadence's formal end and a stop in the rhythm are different things (*Cadence*, p. 47).
  * It is heard from that note.
- * Whether a cadence is the goal of a phrase is the phrases' to say (see `cadenceStanding.ts`), and one set aside for want of a phrase stays so here.
+ * Which phrase a cadence ends is the phrases' to say (see `cadenceStanding.ts`), and a cadence found again keeps the label they gave it.
  */
 
 import { cadenceSopranoOf } from "#state/harmonicAnalysis/engine/cadenceSoprano.ts";
 import {
-  isKnownAsGoal,
-  isWaitingForPhrase,
+  cadenceLabels,
+  phraseLabelOf,
 } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
 import type {
   CadenceHypothesis,
@@ -67,6 +67,7 @@ import {
   isPerfect,
   isPhrygianApproach,
   isPlagalArrival,
+  isTonicOnTop,
   leadingToneImperfectAuthenticCadence,
   perfectAuthenticCadence,
   phrygianCadence,
@@ -181,9 +182,17 @@ export function derivedCadences(
         isEvasion(each.numeral, bassOf(each), goal.numeral, goal.bassMember),
       ),
     );
-    const highest = cadenceSopranoOf(heard, goalChord);
+    const hasTonicOnTop = isTonicOnTop(
+      cadenceSopranoOf(heard, goalChord),
+      goal.key,
+    );
     const kindOf = (approach: NumeralHypothesis) =>
-      isPerfect(bassOf(approach), goal.bassMember, highest, goal.key)
+      isPerfect(
+        approach.numeral,
+        bassOf(approach),
+        goal.bassMember,
+        hasTonicOnTop,
+      )
         ? perfectAuthenticCadence
         : imperfectKindOf(
             approach.numeral.degree,
@@ -217,7 +226,7 @@ export function derivedCadences(
     (each) =>
       isNear.has(each.restsOn.at(-1) ?? "") &&
       !found.has(each.id) &&
-      (isLive(each) || isWaitingForPhrase(each)),
+      each.status !== "Closed",
   );
   return [
     ...[...found.values()].map((each) => standingAsBefore(hypotheses, each)),
@@ -232,17 +241,22 @@ export function derivedCadences(
 /** The chord member in the bass of a six-four chord: its fifth. */
 const SIX_FOUR = 2;
 
-/** The cadence as found now, standing with the phrases as it did before: set aside for want of a phrase, or known to be a phrase's goal. */
+/**
+ * The cadence as found now, with the label the phrases gave it before: while it was live, or, if it fell, while no likely phrase ended with it.
+ * One that comes back after falling while a phrase ended with it is labelled again once the phrases are ranked.
+ */
 function standingAsBefore(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   cadence: CadenceHypothesis,
 ): CadenceHypothesis {
   const known = hypotheses.get(cadence.id);
-  if (known === undefined) return cadence;
-  if (isWaitingForPhrase(known))
-    return { ...cadence, status: known.status, reasons: known.reasons };
-  return isLive(known) && isKnownAsGoal(known)
-    ? { ...cadence, fit: known.fit, reasons: known.reasons }
+  const label = known && phraseLabelOf(known);
+  const isKept =
+    known !== undefined &&
+    label !== undefined &&
+    (isLive(known) || label.condition === cadenceLabels.unended);
+  return isKept
+    ? { ...cadence, fit: known.fit, reasons: [...cadence.reasons, label] }
     : cadence;
 }
 
@@ -278,7 +292,6 @@ function chordHypothesisOf(
 const WORDS = {
   Plagal: {
     condition: cadenceConditions.plagalChords,
-    goal: cadenceConditions.endsPhrase,
     label: (key: string) => `Plagal cadence in ${key}`,
     claim: (key: string) =>
       `The phrase closes on the tonic of ${key}, reached from its subdominant.`,
@@ -286,7 +299,6 @@ const WORDS = {
   },
   Deceptive: {
     condition: cadenceConditions.deceptiveChords,
-    goal: cadenceConditions.endsPhrase,
     label: (key: string) => `Deceptive cadence in ${key}`,
     claim: (key: string) =>
       `The dominant of ${key} moves to the submediant where its tonic was expected.`,
@@ -294,7 +306,6 @@ const WORDS = {
   },
   Phrygian: {
     condition: cadenceConditions.phrygianChords,
-    goal: cadenceConditions.endsPhrase,
     label: (key: string) => `Phrygian half cadence in ${key}`,
     claim: (key: string) =>
       `The phrase comes to rest on the dominant of ${key}, reached from iv⁶.`,
@@ -302,7 +313,6 @@ const WORDS = {
   },
   Authentic: {
     condition: cadenceConditions.authenticChords,
-    goal: cadenceConditions.endsPhrase,
     label: (key: string) => `Authentic cadence in ${key}`,
     claim: (key: string) =>
       `The phrase closes on the tonic of ${key}, reached from its dominant.`,
@@ -310,7 +320,6 @@ const WORDS = {
   },
   Half: {
     condition: cadenceConditions.halfChord,
-    goal: cadenceConditions.endsPhrase,
     label: (key: string) => `Half cadence in ${key}`,
     claim: (key: string) =>
       `The phrase comes to rest on the dominant of ${key}.`,
@@ -394,7 +403,9 @@ function cadenceOf(
   const words = WORDS[cadence];
   const reasons: readonly Reason[] = [
     { condition: words.condition, isMet: true, noteIds: [], via: goal.id },
-    { condition: words.goal, isMet: false, isPending: true, noteIds: [] },
+    ...("goal" in words
+      ? [{ condition: words.goal, isMet: false, isPending: true, noteIds: [] }]
+      : []),
   ];
   return {
     kind: "Cadence",

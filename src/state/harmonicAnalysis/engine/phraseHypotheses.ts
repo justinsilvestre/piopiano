@@ -15,7 +15,7 @@
  */
 
 import { assumptions } from "#state/harmonicAnalysis/engine/assumptions.ts";
-import { isWaitingForPhrase } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
+import { isHeardAsGoal } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
 import { withLost } from "#state/harmonicAnalysis/engine/derived.ts";
 import type {
   CadenceHypothesis,
@@ -85,7 +85,6 @@ export const phraseConditions = {
  * The phrases the cadences give, once a cadence or a phrase has changed, and every earlier one they no longer give, closed.
  * A phrase's fit depends on every cadence inside it and where it may begin on the phrases before, so the phrases to each goal are worked out again together,
  * for every goal with a cadence still listed. Once every cadence at a goal has settled, so have the phrases to it, and they stay as they are.
- * A cadence set aside for want of a likely phrase still gives its phrases, so that they can be weighed again.
  */
 export function derivedPhrases(
   heard: Heard,
@@ -104,8 +103,7 @@ export function derivedPhrases(
   )
     return [];
   const cadences = everyOfKind(hypotheses, "Cadence").filter(
-    (each) =>
-      (isLive(each) || isWaitingForPhrase(each)) && each.cadence !== "Evaded",
+    (each) => isLive(each) && each.cadence !== "Evaded",
   );
   const goals = groupedByGoal(cadences);
   const starts = phraseStarts(heard, goals);
@@ -330,7 +328,7 @@ function phraseUnderWay(
 ): PhraseHypothesis {
   const passed = cadences.filter(
     (each) =>
-      isLive(each) &&
+      isHeardAsGoal(each) &&
       each.goalStart > start &&
       (each.goalEnd !== undefined || isConclusive(each)) &&
       isLongEnoughForPhrase(heard, start, each.goalStart) &&

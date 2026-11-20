@@ -207,9 +207,14 @@ export function rankLayer(
   return {
     isLikelyAt,
     shortfallAt,
-    unlikely: live
-      .filter(isUnlikely)
-      .map((each) => ({ ...each, status: "Unlikely", reasons: [reason] })),
+    unlikely: live.filter(isUnlikely).map((each) => ({
+      ...each,
+      status: "Unlikely",
+      reasons: [reason],
+      ...(each.kind === "Phrase"
+        ? { shortfallSetAside: shortfalls.get(each.id) }
+        : {}),
+    })),
     ranking: {
       best,
       alternatives,

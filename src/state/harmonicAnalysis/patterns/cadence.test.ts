@@ -9,6 +9,7 @@ import {
   isHalfCadenceGoal,
   isPerfect,
   isStructuralCadence,
+  isTonicOnTop,
   leadingToneImperfectAuthenticCadence,
   perfectAuthenticCadence,
   plagalCadence,
@@ -42,16 +43,22 @@ describe("isHalfCadenceGoal", () => {
 });
 
 describe("isPerfect", () => {
+  const leadingTone = numeralOf(chord("B", "Diminished"), inC, 0);
+
   it("holds for root-position chords with the tonic on top", () => {
-    expect(isPerfect(0, 0, 0, inC)).toBe(true);
+    expect(isPerfect(dominant, 0, 0, isTonicOnTop(0, inC))).toBe(true);
   });
 
   it("does not hold with the third of the tonic on top", () => {
-    expect(isPerfect(0, 0, 4, inC)).toBe(false);
+    expect(isPerfect(dominant, 0, 0, isTonicOnTop(4, inC))).toBe(false);
   });
 
   it("does not hold with the dominant inverted", () => {
-    expect(isPerfect(1, 0, 0, inC)).toBe(false);
+    expect(isPerfect(dominant, 1, 0, isTonicOnTop(0, inC))).toBe(false);
+  });
+
+  it("does not hold for vii° in root position", () => {
+    expect(isPerfect(leadingTone, 0, 0, isTonicOnTop(0, inC))).toBe(false);
   });
 });
 

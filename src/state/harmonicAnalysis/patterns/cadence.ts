@@ -190,7 +190,6 @@ export const cadenceConditions = {
   authenticChords:
     "A tonic triad follows some form of V or vii° in the same key.",
   halfChord: "The music arrives at V.",
-  endsPhrase: "It is the harmonic goal of a likely phrase.",
   evadedChords: "I⁶ follows V or V⁷ in root position in the same key.",
   evadedGoal:
     "I⁶ takes the place of the I that would end a phrase, which the analysis cannot tell yet.",
@@ -277,25 +276,39 @@ export function isHalfCadenceGoal(
   );
 }
 
-/** Whether an authentic cadence is perfect: both chords in root position, and the tonic the highest note where the melody closes (see `cadenceSoprano.ts`). */
+/**
+ * Whether an authentic cadence is perfect: V or V⁷ moving to I, both in root position, with the tonic in the melody over the I
+ * (Kostka, Payne & Almén, p. 145). An authentic cadence from vii° is a leading-tone imperfect one, whatever its inversions (p. 147).
+ */
 export function isPerfect(
+  approach: Numeral | undefined,
   approachBassMember: number,
   goalBassMember: number,
+  hasTonicOnTop: boolean,
+): boolean {
+  return (
+    approach?.kind === "Diatonic" &&
+    approach.degree === 5 &&
+    approachBassMember === 0 &&
+    goalBassMember === 0 &&
+    hasTonicOnTop
+  );
+}
+
+/** Whether the highest note where the melody closes (see `cadenceSoprano.ts`) is the key's tonic. */
+export function isTonicOnTop(
   highest: PitchClass | undefined,
   key: Key,
 ): boolean {
-  return (
-    approachBassMember === 0 &&
-    goalBassMember === 0 &&
-    highest === pitchClassOf(key.tonic)
-  );
+  return highest === pitchClassOf(key.tonic);
 }
 
 /**
  * How much of a cadence's definition the music is known to meet. An authentic cadence is a tonic triad after some form of V or vii°,
  * a half cadence ends on V, an evaded cadence reaches I⁶ from V, a plagal cadence I from IV, a deceptive cadence vi from V, and a Phrygian cadence V from iv⁶;
  * the chords' conditions are met wherever the cadence is proposed.
- * Each also has to fall where a phrase ends, which counts as unmet until a likely phrase ends with it.
+ * The definition also has a cadence end a phrase. Whether one does is a label the phrases give the cadence, not a condition of its standing:
+ * a cadence the label names a likely phrase for meets its whole definition, and one with no such phrase has the fit given here.
  */
 export function cadenceFit(kind: CadenceKind): number {
   return kind === "Authentic" ? 2 / 3 : 1 / 2;

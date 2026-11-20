@@ -15,6 +15,7 @@ import {
   likelihoodBehind,
   likelihoodsAmong,
 } from "#state/harmonicAnalysis/engine/likelihood.ts";
+import { phrase } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { majorKey } from "#state/harmonicAnalysis/patterns/key.ts";
 
 const noDetour: Detour = { keptBefore: 0, own: [], rejoinsAt: 0 };
@@ -225,5 +226,50 @@ describe("likelihoodsAmong, given likelihoods kept", () => {
 
   it("gives a hypothesis resting on it no more", () => {
     expect(likelihoods.get("resting")).toBe(0.3);
+  });
+});
+
+describe("likelihoodsAmong, for an authentic cadence", () => {
+  const cadence = {
+    ...needingAll("cadence", []),
+    kind: "Cadence",
+    cadence: "Authentic",
+  } as unknown as Hypothesis;
+  const phraseEnding = (status: Hypothesis["status"]) =>
+    ({
+      ...needingAll("phrase", ["cadence"]),
+      kind: "Phrase",
+      pattern: phrase,
+      status,
+      cadenceIds: ["cadence"],
+    }) as unknown as Hypothesis;
+  const phrases: Ranking = {
+    best: [],
+    alternatives: [{ id: "phrase", shortfall: 1, detour: noDetour }],
+    margin: 2,
+  };
+  const cadenceLikelihoodWith = (...others: readonly Hypothesis[]) =>
+    likelihoodsAmong(
+      new Map([cadence, ...others].map((each) => [each.id, each])),
+      { Phrase: phrases },
+    ).get("cadence");
+
+  it("finds it as likely as the likeliest live phrase ending with it", () => {
+    expect(cadenceLikelihoodWith(phraseEnding("Open"))).toBe(0.5);
+  });
+
+  it("finds it a halving less likely than the least likely phrase kept where no phrase the ranking set aside ends with it", () => {
+    expect(cadenceLikelihoodWith(phraseEnding("Unlikely"))).toBe(
+      likelihoodBehind(3, "Phrase"),
+    );
+  });
+
+  it("finds it as likely as a phrase as far behind as the nearest phrase ending with it was when the ranking set it aside", () => {
+    expect(
+      cadenceLikelihoodWith({
+        ...phraseEnding("Unlikely"),
+        shortfallSetAside: 2.5,
+      } as Hypothesis),
+    ).toBe(likelihoodBehind(2.5, "Phrase"));
   });
 });
