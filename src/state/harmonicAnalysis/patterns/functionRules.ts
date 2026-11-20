@@ -16,7 +16,7 @@ export const newKeyConfirmedByCadence: GeneralRule = {
   id: "new-key-confirmed-by-cadence",
   statement:
     "A change to a new key is confirmed by an authentic cadence in that key; a few chords in another key with no such cadence are heard as a tonicization.",
-  citation: burstein(380),
+  citation: burstein(374),
   patternIds: ["modulation", "authentic-cadence", "tonicization"],
   kind: "Succession",
   strength: "Usually",

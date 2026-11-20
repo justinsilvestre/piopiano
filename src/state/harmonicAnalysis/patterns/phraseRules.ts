@@ -62,7 +62,7 @@ export const phraseRules: readonly GeneralRule[] = [
     id: "sentence-length-changes",
     statement:
       "A sentence's proportions may be altered by compressing or expanding a segment, as by repeating a measure or inserting a melodic figure.",
-    citation: burstein(475),
+    citation: burstein(474),
     patternIds: ["sentence"],
     kind: "Placement",
   },

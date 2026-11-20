@@ -26,7 +26,7 @@ export const authenticCadence: Pattern = {
   variants: [
     {
       text: "Burstein requires both chords in root position: V or V⁷ moving to I. A phrase that reaches I⁶ instead is an evaded cadence, not an authentic one.",
-      citation: burstein(192),
+      citation: burstein(112),
     },
   ],
   presupposes: ["diatonic-chord", "phrase"],
@@ -67,7 +67,7 @@ export const halfCadence: Pattern = {
   variants: [
     {
       text: "Burstein requires the V to be a triad in root position: neither V⁷ nor an inversion of V ends a half cadence.",
-      citation: burstein(183),
+      citation: burstein(112),
     },
   ],
   presupposes: ["diatonic-chord", "phrase"],
