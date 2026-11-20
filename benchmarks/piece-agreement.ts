@@ -3,7 +3,10 @@
  * the experts against each other over the same measures and what the engine offers where they differ and where they agree,
  * and at the moments the experts label single ideas.
  */
-import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
+import {
+  analyse,
+  type Snapshot,
+} from "#state/harmonicAnalysis/engine/engine.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 import type { Measure } from "#state/score/measure.ts";
 import type { Step } from "#state/score/step.ts";
@@ -81,7 +84,18 @@ export type PieceMeasurement = Readonly<{
 }> &
   PieceReadings;
 
+/** What a piece is measured on besides the engine's snapshots: each expert's analysis as read, and the passage the engine hears. */
+export type PreparedPiece = Readonly<{
+  romanTexts: readonly RomanText[];
+  passage: Passage;
+}>;
+
 export function measurePiece(job: PieceJob): PieceMeasurement {
+  const prepared = preparedPiece(job);
+  return scoredPiece(job, prepared, analyse(observe(prepared.passage.steps)));
+}
+
+export function preparedPiece(job: PieceJob): PreparedPiece {
   const romanTexts = job.experts.map((each) =>
     readRomanText(each.text, "Last"),
   );
@@ -92,7 +106,15 @@ export function measurePiece(job: PieceJob): PieceMeasurement {
       each.labels.some((label) => label.measure === 0),
     ),
   });
-  const snapshots = analyse(observe(passage.steps));
+  return { romanTexts, passage };
+}
+
+/** Measures the engine's snapshots of the prepared piece, whether just made or kept from an earlier run. */
+export function scoredPiece(
+  job: PieceJob,
+  { romanTexts, passage }: PreparedPiece,
+  snapshots: readonly Snapshot[],
+): PieceMeasurement {
   const onsets = passage.steps.map((step) => step.timestamp);
   const placed = romanTexts.map((each) => placeLabels(each, passage.spans));
   const details = job.experts.map((each, index) => {
@@ -141,7 +163,7 @@ function cadencesOf(
   }: Readonly<{
     placed: readonly (readonly PlacedLabel[])[];
     romanTexts: readonly RomanText[];
-    snapshots: ReturnType<typeof analyse>;
+    snapshots: readonly Snapshot[];
     passage: Passage;
   }>,
 ): CadenceFigures {
