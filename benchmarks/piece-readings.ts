@@ -9,6 +9,7 @@ import {
   agreedReadingsOf,
   agreedStretchesOfLabels,
   agreedStretchesOfSpans,
+  type Divergence,
 } from "./agreed-readings.ts";
 import type { ComparedSpan } from "./analyst-comparison.ts";
 import { followedOffering } from "./followed-offering.ts";
@@ -30,8 +31,12 @@ import type { PlacedLabel } from "./place-labels.ts";
 import type { Passage } from "./reference-passage.ts";
 import { placeOf } from "./time-place.ts";
 
-/** A place where the engine prefers another reading than the experts', with where it starts in the score. */
-export type PlacedPartingPlace = PartingPlace & Readonly<{ where: string }>;
+/** A place where the engine prefers another reading than the experts', with where it and each of its stretches start in the score. */
+export type PlacedPartingPlace = PartingPlace &
+  Readonly<{
+    where: string;
+    parts: readonly (Divergence & Readonly<{ where: string }>)[];
+  }>;
 
 /**
  * `agreed` counts the hypotheses as the engine holds them, and `followed` the same with unlikely chords still followed counted as offered
@@ -94,11 +99,11 @@ export function pieceReadingsOf(
     blanks: musicBlanksOf(snapshots, onsets, endOf(passage)),
     partingPlaces: inListingOrder(partingPlaces).map((each) => ({
       ...each,
-      where: placeOf(
-        each.onset,
-        passage.spans,
-        passage.steps[each.parts[0]?.event ?? 0]?.beatLength ?? 0.25,
-      ),
+      where: whereIn(passage, each.onset, each.parts[0]?.event ?? 0),
+      parts: each.parts.map((part) => ({
+        ...part,
+        where: whereIn(passage, part.onset, part.event),
+      })),
     })),
     ideas: ideaResultsOf(
       ideaMomentsOf(experts),
@@ -108,6 +113,10 @@ export function pieceReadingsOf(
     ),
   };
 }
+
+/** Where a time is in the score, by measure and beat, with the beat of the event at it. */
+const whereIn = (passage: Passage, onset: number, event: number) =>
+  placeOf(onset, passage.spans, passage.steps[event]?.beatLength ?? 0.25);
 
 /** Where the passage's last measure ends, in whole notes. */
 export const endOf = (passage: Passage) =>

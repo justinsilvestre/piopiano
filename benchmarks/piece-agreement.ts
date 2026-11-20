@@ -44,6 +44,7 @@ import {
 } from "./reading-retention.ts";
 import { referenceCadencesOf } from "./reference-cadences.ts";
 import { type Passage, passageOf } from "./reference-passage.ts";
+import { type RestsOnTable, restsOnTableOf } from "./rests-on.ts";
 import { themeEndOf as themeEndIn } from "./theme-end.ts";
 
 /**
@@ -90,6 +91,8 @@ export type PieceMeasurement = Readonly<{
   phrases: PhraseFigures;
   pedals: PedalFigures;
   segmentation: readonly ExpertSegmentation[];
+  /** Which kinds of hypothesis rest on which, as the last snapshot shows it. */
+  restsOn: RestsOnTable;
   details: readonly ExpertDetail[];
 }> &
   PieceReadings;
@@ -158,6 +161,7 @@ export function scoredPiece(
       })),
       preferredChordsOf(snapshots, onsets, endOf(passage)),
     ),
+    restsOn: restsOnTableOf(snapshots.at(-1)?.hypotheses ?? new Map()),
     details,
     ...pieceReadingsOf(
       job.experts.map((each, index) => ({
