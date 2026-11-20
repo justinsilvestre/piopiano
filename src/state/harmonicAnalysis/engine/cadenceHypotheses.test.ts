@@ -112,6 +112,108 @@ describe("cadences heard by the engine", () => {
   });
 });
 
+describe("an authentic cadence whose tonic arrives under 2̂", () => {
+  const dominant = ["G2", "D4", "G4", "B4", "D5"];
+  /** Tonic chords, then the given chord on the last beats of the third measure. */
+  const leadingTo = (last: readonly string[]) =>
+    chords(...Array.from({ length: 5 }, () => tonic), last);
+  const tonicUnder = (top: string) => ({
+    at: 3,
+    notes: [
+      { name: "C3", length: 0.5, hand: "LeftHand" as const },
+      { name: "E4", length: 0.5 },
+      { name: "G4", length: 0.5 },
+      { name: top, length: 0.25 },
+    ],
+  });
+  const resolvedTo = (name: string) => ({
+    at: 3.25,
+    notes: [{ name, length: 0.25 }],
+  });
+  const struckOver = [
+    ...leadingTo(dominant),
+    tonicUnder("D5"),
+    resolvedTo("C5"),
+  ];
+  /** The event at which the tonic's bass arrives. */
+  const arrival = struckOver.length - 2;
+
+  it("hears it as perfect once 2̂ resolves to 1̂ within the beat", () => {
+    expect(labelsOf(struckOver, "Cadence")).toContain(
+      "Perfect authentic cadence in C major",
+    );
+  });
+
+  it("hears it as imperfect while 2̂ has not yet resolved", () => {
+    expect(labelsAt(struckOver, arrival)).toContain(
+      "Imperfect authentic cadence in C major",
+    );
+  });
+
+  it("places it where the tonic's bass arrives", () => {
+    expect(
+      startsOf(struckOver, "Perfect authentic cadence in C major"),
+    ).toEqual([arrival]);
+  });
+
+  it("hears it as perfect where 2̂ is held over the tonic's bass and resolves", () => {
+    const held = [
+      ...leadingTo(["G2", "D4", "G4", "B4"]),
+      {
+        at: 2.5,
+        notes: [{ name: "D5", length: 0.75 }],
+      },
+      {
+        at: 3,
+        notes: [
+          { name: "C3", length: 0.5, hand: "LeftHand" as const },
+          { name: "E4", length: 0.5 },
+          { name: "G4", length: 0.5 },
+        ],
+      },
+      resolvedTo("C5"),
+    ].sort((one, other) => one.at - other.at);
+    expect(labelsOf(mergedByTime(held), "Cadence")).toContain(
+      "Perfect authentic cadence in C major",
+    );
+  });
+
+  it("hears it as imperfect where 2̂ moves on by leap", () => {
+    expect(
+      labelsOf(
+        [...leadingTo(dominant), tonicUnder("D5"), resolvedTo("G5")],
+        "Cadence",
+      ),
+    ).not.toContain("Perfect authentic cadence in C major");
+  });
+});
+
+/** The events with those at the same time joined into one. */
+function mergedByTime(events: readonly TestEvent[]): readonly TestEvent[] {
+  const byTime = new Map<number, TestEvent["notes"][number][]>();
+  for (const each of events)
+    byTime.set(each.at, [...(byTime.get(each.at) ?? []), ...each.notes]);
+  return [...byTime].map(([at, notes]) => ({ at, notes }));
+}
+
+/** The labels of the live cadences at the event, as heard then. */
+function labelsAt(events: readonly TestEvent[], event: number) {
+  const snapshot = snapshotsOf(events)[event];
+  return [...(snapshot?.hypotheses.values() ?? [])].flatMap((each) =>
+    each.kind === "Cadence" && isLive(each) ? [each.label] : [],
+  );
+}
+
+/** Where the live cadences with the label are heard from, once the whole passage is heard. */
+function startsOf(events: readonly TestEvent[], label: string) {
+  const snapshot = snapshotsOf(events).at(-1);
+  return [...(snapshot?.hypotheses.values() ?? [])].flatMap((each) =>
+    each.kind === "Cadence" && isLive(each) && each.label === label
+      ? [each.start]
+      : [],
+  );
+}
+
 /** Where the goals of the live cadences with the label end, once the whole passage is heard. */
 function goalEndsOf(
   events: readonly TestEvent[],

@@ -19,6 +19,7 @@
  * Whether a cadence is the goal of a phrase is the phrases' to say (see `cadenceStanding.ts`), and one set aside for want of a phrase stays so here.
  */
 
+import { cadenceSopranoOf } from "#state/harmonicAnalysis/engine/cadenceSoprano.ts";
 import {
   isKnownAsGoal,
   isWaitingForPhrase,
@@ -46,7 +47,6 @@ import {
 import {
   type Heard,
   noteOf,
-  soundingAt,
   topAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
@@ -181,7 +181,7 @@ export function derivedCadences(
         isEvasion(each.numeral, bassOf(each), goal.numeral, goal.bassMember),
       ),
     );
-    const highest = soundingAt(heard, goalChord.start)[0]?.pitchClass;
+    const highest = cadenceSopranoOf(heard, goalChord);
     const kindOf = (approach: NumeralHypothesis) =>
       isPerfect(bassOf(approach), goal.bassMember, highest, goal.key)
         ? perfectAuthenticCadence

@@ -156,6 +156,34 @@ describe("cadenceFiguresOf", () => {
     });
   });
 
+  describe("at an expert's cadence, by kind", () => {
+    const imperfect = (goal: number) => ({
+      ...cadence(goal),
+      id: `imperfect:${goal}`,
+      pattern: authenticCadence,
+    });
+
+    it("says the engine prefers a most likely cadence of the expert's kind", () => {
+      expect(
+        figures(CADENCE, [cadence(M4)], [cadence(M4).id]).references[0]
+          ?.kindInHindsight,
+      ).toBe("Preferred");
+    });
+
+    it("says the engine names only another kind where it names an IAC at a PAC", () => {
+      expect(
+        figures(CADENCE, [imperfect(M4)]).references[0]?.kindInHindsight,
+      ).toBe("OtherKind");
+    });
+
+    it("says the engine names the expert's kind beside a likelier one of the family", () => {
+      expect(
+        figures(CADENCE, [cadence(M4), imperfect(M4)], [imperfect(M4).id])
+          .references[0]?.kindAtTheTime,
+      ).toBe("Named");
+    });
+  });
+
   describe("where its cadence is set aside in hindsight", () => {
     const setAside = (reasons: CadenceHypothesis["reasons"]) => ({
       ...cadence(M4, "Authentic", "Closed"),
