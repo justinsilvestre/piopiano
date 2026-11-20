@@ -36,6 +36,9 @@ import {
  * and an arpeggiation up from the primary bass note is shown with arabic numerals or not at all (p. 115).
  * Only a member struck on a beat within the chord's span sets that real bass.
  * A bass held over from before the chord began, or struck between beats, gives the chord its member until the real bass arrives.
+ * Where the chord begins over a bass the ear only carries through a rest, a member struck below it within the chord's first beat is the chord's real bass
+ * from where the chord begins, by register (p. 134): the arpeggiation rises from it, and the figure's higher notes are inner voices (p. 115).
+ * Once that member is heard, the chord is heard over it from where it begins.
  * A higher bass struck on a downbeat takes the place of a real bass struck off one, as the primary bass note of its measure (pp. 115, 134):
  * so a cadential six-four on the downbeat after a tonic in first inversion is heard over its own bass.
  * A higher bass on the chord's fifth is the real bass, too, where the chord that follows is the root-position dominant over that fifth,
@@ -111,18 +114,35 @@ function bassesHeard(
 ): readonly BassUnder[] {
   const found: BassUnder[] = [];
   const start = stretches[0]?.from ?? 0;
-  let real: ObservedNote | undefined;
+  const opening = heldOpeningOf(heard, stretches);
+  let real = openingRealBassOf(heard, stretches);
   let giver: ObservedNote | undefined;
   for (const { from, noteId } of stretches) {
-    const last = found.at(-1);
     const note = noteId === undefined ? undefined : noteOf(heard, noteId);
-    const own =
+    const fromStart =
       note !== undefined &&
+      found.length > 0 &&
+      isStruckUnderHeldOpening(note, opening, real)
+        ? memberIndexOf(chord, note.pitchClass)
+        : undefined;
+    if (fromStart !== undefined && note !== undefined) {
+      found.splice(0, found.length, {
+        from: start,
+        noteId: note.id,
+        member: fromStart,
+        realNoteId: note.id,
+      });
+      real = note;
+    }
+    const last = found.at(-1);
+    const own =
+      fromStart ??
+      (note !== undefined &&
       (last === undefined ||
         noteId === sixFourNoteId ||
         isHeardOver(heard, from, note, real))
         ? memberIndexOf(chord, note.pitchClass)
-        : undefined;
+        : undefined);
     if (own !== undefined) giver = note;
     if (
       own !== undefined &&
@@ -137,6 +157,72 @@ function bassesHeard(
       found.push({ from, noteId, member, realNoteId });
   }
   return found;
+}
+
+/** A bass held only in the ear under a chord as it begins, and the time at which the chord's first beat ends. */
+type HeldOpening = Readonly<{
+  held: ObservedNote;
+  start: number;
+  firstBeatEnd: number;
+}>;
+
+/**
+ * The bass under the chord as it begins, where it was struck before the chord and no longer sounds there:
+ * a figure's last note that the ear carries through a rest, which has the chord's metric placement but neither its duration nor its register.
+ */
+function heldOpeningOf(
+  heard: Heard,
+  stretches: readonly BassStretch[],
+): HeldOpening | undefined {
+  const first = stretches[0];
+  const held =
+    first?.noteId === undefined ? undefined : noteOf(heard, first.noteId);
+  const event = first === undefined ? undefined : eventOf(heard, first.from);
+  if (
+    first === undefined ||
+    held === undefined ||
+    event === undefined ||
+    held.eventIndex >= first.from ||
+    held.end > event.onset
+  )
+    return undefined;
+  return {
+    held,
+    start: first.from,
+    firstBeatEnd: event.onset + event.beatLength,
+  };
+}
+
+/**
+ * The real bass heard under the chord from where it begins, where an earlier hearing has already set it there:
+ * a first bass struck after the chord begins, which only a member struck below a bass held in the ear becomes.
+ */
+function openingRealBassOf(
+  heard: Heard,
+  stretches: readonly BassStretch[],
+): ObservedNote | undefined {
+  const first = stretches[0];
+  if (first?.noteId === undefined) return undefined;
+  const note = noteOf(heard, first.noteId);
+  return note !== undefined && note.eventIndex > first.from ? note : undefined;
+}
+
+/**
+ * Whether a note is struck within the chord's first beat below the bass held only in the ear as it begins, and below any real bass heard since:
+ * the lowest note of the chord's first beat, which is its real bass by register (Kostka, Payne & Almén, p. 134).
+ */
+function isStruckUnderHeldOpening(
+  note: ObservedNote,
+  opening: HeldOpening | undefined,
+  real: ObservedNote | undefined,
+): boolean {
+  return (
+    opening !== undefined &&
+    note.eventIndex >= opening.start &&
+    note.onset < opening.firstBeatEnd &&
+    note.midi <
+      Math.min(opening.held.midi, real?.midi ?? Number.POSITIVE_INFINITY)
+  );
 }
 
 /**

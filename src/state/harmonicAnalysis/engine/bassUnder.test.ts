@@ -420,6 +420,81 @@ describe("bassesUnder", () => {
     ).toBe(F2);
   });
 
+  describe("when the chord begins over a bass held only in the ear", () => {
+    /**
+     * G3 struck and released before the chord, then E5 as the chord begins on beat 2, a lower note within it or after it,
+     * and C4 on beat 4: notes 0–3.
+     */
+    const heldInEar = (lower: TestNote, at: number, heldLength = 0.125) =>
+      heardUpTo(
+        observe(
+          stepsOf([
+            { at: 0, notes: [left("G3", heldLength)] },
+            { at: 0.25, notes: [right("E5", 0.5)] },
+            { at, notes: [lower] },
+            { at: 0.75, notes: [left("C4", 0.25)] },
+          ]),
+        ),
+        3,
+      );
+    const stretches = [
+      { from: 1, noteId: 0 },
+      { from: 2, noteId: 2 },
+      { from: 3, noteId: 3 },
+    ];
+    const membersOf = (passage: ReturnType<typeof heldInEar>) =>
+      bassesUnder(passage, chord("C"), stretches).map((each) => each.member);
+
+    it("hears a member struck below it within the chord's first beat as the chord's bass from where it begins", () => {
+      expect(membersOf(heldInEar(left("E3", 0.0625), 0.3125))[0]).toBe(1);
+    });
+
+    it("hears the chord over that member from where it begins", () => {
+      expect(
+        bassesUnder(
+          heldInEar(left("E3", 0.0625), 0.3125),
+          chord("C"),
+          stretches,
+        )[0]?.noteId,
+      ).toBe(2);
+    });
+
+    it("keeps that member as the real bass where the chord's basses are given again from where it begins", () => {
+      expect(
+        bassesUnder(heldInEar(left("E3", 0.0625), 0.3125), chord("C"), [
+          { from: 1, noteId: 2 },
+          { from: 3, noteId: 3 },
+        ]).at(-1)?.member,
+      ).toBe(1);
+    });
+
+    it("names that member as the real bass from where the chord begins", () => {
+      expect(
+        bassesUnder(
+          heldInEar(left("E3", 0.0625), 0.3125),
+          chord("C"),
+          stretches,
+        )[0]?.realNoteId,
+      ).toBe(2);
+    });
+
+    it("keeps a higher member struck on a later beat as an inner voice", () => {
+      expect(membersOf(heldInEar(left("E3", 0.0625), 0.3125)).at(-1)).toBe(1);
+    });
+
+    it("leaves the held bass's member standing where the lower member comes after the first beat", () => {
+      expect(membersOf(heldInEar(left("E3", 0.0625), 0.5625))[0]).toBe(2);
+    });
+
+    it("leaves the held bass's member standing where the lower note is outside the chord", () => {
+      expect(membersOf(heldInEar(left("D3", 0.0625), 0.3125))[0]).toBe(2);
+    });
+
+    it("leaves the bass's member standing where the bass still sounds as the chord begins", () => {
+      expect(membersOf(heldInEar(left("E3", 0.0625), 0.3125, 0.5))[0]).toBe(2);
+    });
+  });
+
   it("gives the root under a bass outside the chord where it begins", () => {
     expect(
       bassesUnder(heard, chord("C"), [{ from: 0, noteId: F2 }])[0]?.member,
