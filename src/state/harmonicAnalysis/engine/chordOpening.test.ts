@@ -478,6 +478,38 @@ describe("openedChords", () => {
       ).toBeUndefined();
     });
 
+    it("opens that chord where the bass alone moves to another of its members before the held notes resolve", () => {
+      /** As above, with B♭2 struck alone under the held notes between E♭3's arrival and their resolution. */
+      const bassBetween: readonly TestEvent[] = [
+        {
+          at: 0.25,
+          notes: [
+            left("Bb2", 0.25),
+            left("Ab3", 0.25),
+            right("D4", 0.25),
+            right("F4", 0.25),
+          ],
+        },
+        {
+          at: 0.5,
+          notes: [
+            left("Eb3", 0.125),
+            left("Ab3", 0.25),
+            right("D4", 0.25),
+            right("F4", 0.25),
+          ],
+        },
+        { at: 0.625, notes: [left("Bb2", 0.125)] },
+        {
+          at: 0.75,
+          notes: [left("Eb3", 0.25), left("G3", 0.25), right("Eb4", 0.25)],
+        },
+      ];
+      expect(
+        hypothesisAt(snapshotsOf(bassBetween), 3, "chord:1:E♭"),
+      ).toBeDefined();
+    });
+
     it("opens that chord where the bass arrives on a beat as strong as the resolution", () => {
       expect(
         hypothesisAt(

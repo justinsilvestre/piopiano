@@ -113,7 +113,15 @@ export function judgeEvent(
       ? pending.eventIndex < eventIndex
       : pending.isSuspendedOverBass
         ? pending.eventIndex < eventIndex &&
-          struckAt(heard, eventIndex).length > 0
+          struckAt(heard, eventIndex).length > 0 &&
+          !isBassAloneUnder(
+            heard,
+            eventIndex,
+            hypothesis.chord,
+            [noteOf(heard, pending.noteId)].filter(
+              (note) => note !== undefined,
+            ),
+          )
         : leaving(pending) !== undefined;
   const roleLeft = (pending: Pending): Role | undefined => {
     if (pending.isSixFourResolution)
@@ -390,6 +398,29 @@ export function boundedAt(
       { condition: chordConditions.member, isMet: true, noteIds: memberIds },
     ],
   };
+}
+
+/**
+ * Whether the event strikes nothing or only its bass, on a member of the chord, while the notes held above still sound.
+ * The bass may move to another tone of the chord while a suspension resolves (Kostka, Payne & Almén, p. 196),
+ * and other tones, chord tones among them, may come between a suspension and its resolution (p. 197).
+ * Hearing a bass note struck alone between the held notes and their resolution as part of the same figure is the analysis's inference from these pages.
+ */
+export function isBassAloneUnder(
+  heard: Heard,
+  event: number,
+  chord: Chord,
+  held: readonly ObservedNote[],
+): boolean {
+  const [only, ...others] = struckAt(heard, event);
+  if (only === undefined) return true;
+  const sounding = soundingAt(heard, event);
+  return (
+    others.length === 0 &&
+    only.id === bassAt(heard, event)?.id &&
+    pitchClassesOf(chord).includes(only.pitchClass) &&
+    held.every((note) => sounding.some((each) => each.id === note.id))
+  );
 }
 
 export function struckAt(

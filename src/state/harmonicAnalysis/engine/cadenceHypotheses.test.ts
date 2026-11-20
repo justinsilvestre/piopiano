@@ -197,6 +197,43 @@ describe("an authentic cadence whose tonic arrives under 2̂", () => {
     );
   });
 
+  it("hears it as perfect where the bass alone moves to the tonic's fifth before 2̂ resolves to 1̂", () => {
+    const bassBetween = [
+      ...chords(...Array.from({ length: 5 }, () => tonic)),
+      {
+        at: 2.5,
+        notes: dominant.map((name, index) => ({
+          name,
+          length: 0.625,
+          ...(index === 0 ? { hand: "LeftHand" as const } : {}),
+        })),
+      },
+      {
+        at: 3.125,
+        notes: [
+          { name: "C3", length: 0.125, hand: "LeftHand" as const },
+          { name: "E4", length: 0.25 },
+          { name: "G4", length: 0.25 },
+          { name: "D5", length: 0.25 },
+        ],
+      },
+      {
+        at: 3.25,
+        notes: [{ name: "G2", length: 0.125, hand: "LeftHand" as const }],
+      },
+      {
+        at: 3.375,
+        notes: [
+          { name: "C3", length: 0.125, hand: "LeftHand" as const },
+          { name: "C5", length: 0.25 },
+        ],
+      },
+    ];
+    expect(labelsOf(bassBetween, "Cadence")).toContain(
+      "Perfect authentic cadence in C major",
+    );
+  });
+
   it("hears it as imperfect where 2̂ moves on by leap", () => {
     expect(
       labelsOf(
