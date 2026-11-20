@@ -45,7 +45,7 @@ export const chordalSeventhFalls: GeneralRule = {
   id: "chordal-seventh-falls",
   statement:
     "The seventh of a seventh chord almost always falls by step, or is repeated, as the chord moves on.",
-  citation: kostka(237),
+  citation: kostka(254),
   patternIds: chordEntries
     .filter((entry) => entry.family === "Seventh")
     .map((entry) => entry.id),

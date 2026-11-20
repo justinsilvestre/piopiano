@@ -103,7 +103,7 @@ export const heldHarmony: Pattern = {
   layer: "Harmony",
   definition:
     "The harmony beneath passing and neighbor chords: where such chords lie between two chords of one harmony, an analysis may name only that harmony across the passage, as it may name every chord, depending on the level of detail wanted.",
-  citation: burstein(228),
+  citation: burstein(331),
   variants: [
     {
       text: "Kostka calls expanding the domain of a chord through subsidiary chords prolongation, as when a weak V⁶₅ prolongs the tonic up to the root-position V of a larger I–V progression.",

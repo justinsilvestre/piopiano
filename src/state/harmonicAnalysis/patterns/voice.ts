@@ -29,7 +29,7 @@ export const melody: Pattern = {
   layer: "Voice",
   definition:
     "The voices of a texture are the melodic lines formed as each note of one chord moves to a note of the next. The melody is the highest of them.",
-  citation: burstein(97),
+  citation: burstein(98),
   presupposes: [],
 };
 

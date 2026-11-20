@@ -69,7 +69,7 @@ const kostkaVariants: Readonly<Record<string, Definition>> = {
   },
   "down-fourth-up-second-sequence": {
     text: "Kostka gives Pachelbel's Canon in D as its standard example.",
-    citation: kostka(106),
+    citation: kostka(107),
   },
   "parallel-sixth-chords-sequence": {
     text: "Kostka does not require the series to descend, and hears its chords as passing between the chords at either end rather than functioning as usual.",
