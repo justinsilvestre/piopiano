@@ -30,7 +30,7 @@ export type Projected =
 /**
  * What the music did with an expectation. `Released` says that what followed is an exception its rule itself allows,
  * or that the expectation passed on to what followed, as a dominant's does to the dominant seventh after it.
- * `Lapsed` says that nothing answered it while it could still be answered, as a resolution that is not employed (Kostka, Payne & Almén, p. 253),
+ * `Lapsed` says that nothing answered it while it could still be answered, as a resolution that is not employed (Kostka, Payne & Almén, p. 254),
  * or, of an expectation about a reading, that nothing answered it by the time that reading had settled.
  */
 export type Outcome = "Met" | "GoneAgainst" | "Released" | "Lapsed";

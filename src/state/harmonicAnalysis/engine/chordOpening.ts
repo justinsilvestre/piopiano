@@ -13,7 +13,7 @@
  * A seventh chord needs three members, its seventh among them and sounding within its span; a ninth chord four, with its seventh and ninth;
  * and an augmented sixth chord three, with its bass and the augmented sixth above it.
  * How usual a reading of its notes a chord is, such as a triad without its root or a six-four without its third, is a price in the ranking (`openingDoubts.ts`),
- * and only the chords whose price over the notes comes within one more change of chord of the cheapest reading's open (p. 158).
+ * and only the chords whose price over the notes comes within one more change of chord of the cheapest reading's open (p. 159).
  * Where the third then heard of a triad opened without it is the other one, the triad with that third is heard from where the first began.
  * The span begins where the beat does, or where the beat's lowest note is struck if that comes later and is not the chord's root,
  * and reaches back before the beat to the earliest of its notes that no chord has as a member, as far as the notes since then let the chord hold.
@@ -25,7 +25,7 @@
  * so that I–V–I⁶ is heard as three chords as well as one tonic decorated by the notes of V.
  * This holds too where a span's end is moved back, once a decoration in it turns out to be none.
  * Where a six-four ends because its sixth and fourth resolve, the root-position chord on its bass opens there, even where a chord still open would take its notes:
- * the six-four embellishes that chord, which sounds from where they resolve (Burstein & Straus, p. 146; Kostka, Payne & Almén, pp. 135, 139).
+ * the six-four embellishes that chord, which sounds from where they resolve (Burstein & Straus, pp. 224–25, 235; Kostka, Payne & Almén, pp. 135, 139).
  */
 
 import { assumptions } from "#state/harmonicAnalysis/engine/assumptions.ts";
@@ -377,7 +377,7 @@ function respelledByThird(
  * The first group is the notes of the beat, which a chord is heard from as a whole. It begins where the beat begins,
  * or where the beat's lowest note is struck if that comes later, since the bass of a broken figure is chosen by its metric placement and register
  * (Kostka, Payne & Almén, p. 134). Where that lowest note is the chord's root, the chord begins where the beat does:
- * the root arriving below makes the notes heard before it in the beat one harmony with it (Temperley, 2001, pp. 212–13). Next come the notes just before the struck notes in their lines, and then, while no chord is open,
+ * the root arriving below makes the notes heard before it in the beat one harmony with it, as when a bass descent to an F♯ makes the chords before it one F♯ minor harmony (after Temperley, 2001, p. 213). Next come the notes just before the struck notes in their lines, and then, while no chord is open,
  * every note since the last chord ended, from the first of them that the chord holds.
  * A note that a step soon follows in its line does not count toward any group, though the chord it sounds in may still take it as a member.
  * A chord that cannot begin where its group does begins at the latest event.
@@ -489,7 +489,7 @@ function uniqueById(found: readonly Judgement[]): readonly Judgement[] {
 
 /**
  * Whether the notes of the beat sounding before its lowest note are the chord's own: members, at least one of them, and possible ornaments.
- * The chord may then begin where the beat does as well as at that note, since a change of chord is preferred on the stronger beat (Temperley, 2001, p. 150),
+ * The chord may then begin where the beat does as well as at that note, since a change of chord is preferred on the stronger beat (Temperley, 2001, p. 151),
  * as a cadential six-four falls on the stronger beat before the V it delays (Kostka, Payne & Almén, pp. 143–44). The ranking weighs the two.
  */
 function isHeardBeforeItsBass(
@@ -507,7 +507,7 @@ function isHeardBeforeItsBass(
 
 /**
  * Whether the notes of the beat are all one pitch class, which every chord heard sounding has as a member.
- * A lone line or octave is heard within the harmony around it rather than as a chord of its own (Temperley, 2001, pp. 158–59),
+ * A lone line or octave is heard within the harmony around it rather than as a chord of its own (Temperley, 2001, p. 159),
  * and naming a harmony from it alone is largely arbitrary (Kostka, Payne & Almén, p. 213), so it opens none and the chord sounding runs through it.
  */
 function isCarriedThrough(
@@ -590,7 +590,7 @@ function heardAgain(
 
 /**
  * The chords that fall short of the cheapest reading of the notes they open from by less than one more change of chord where that reading begins.
- * Temperley prunes the analyses that fall more than a set value below the best (2001, p. 158),
+ * Temperley prunes the analyses that fall more than a set value below the best (2001, p. 159),
  * and the price of a change of chord is what the ranking would weigh such a reading against.
  * A chord opening is priced with the least the ranking would charge to reach it from a chord before it, so that the tonic a dominant resolves to,
  * heard without its root, is weighed as the ranking would weigh it.
@@ -774,7 +774,7 @@ function openedFrom(
 
 /**
  * Whether a chord with a seventh has it sounding within its span from the given event, rather than only in the note before in a line.
- * A seventh is a dissonance of its own chord, which resolves as the chord gives way (Kostka, Payne & Almén, p. 237),
+ * A seventh is a dissonance of its own chord, which resolves as the chord gives way (Kostka, Payne & Almén, p. 254),
  * so a note that has already moved on by then is no seventh of the chord that follows.
  */
 function hasSeventhWithin(
@@ -811,7 +811,7 @@ type Context = Readonly<{
 /**
  * What a path pays at least to pass to a chord from one of the chords that may come just before it, those ending where it begins or still open:
  * the ranking's links of resolution and harmonic variance. A dominant tends to resolve to its tonic (Burstein & Straus, p. 163),
- * and a chord heard in part is weighed by how near its root lies to the chord before (Temperley, 2001, p. 151).
+ * and a chord heard in part is weighed by how near its root lies to the chord before (Temperley, 2001, p. 152).
  */
 function linkCostFinder(
   heard: Heard,
@@ -964,8 +964,9 @@ function membersAmong(
 
 /**
  * Whether the notes are enough to tell the chord: two of its pitch classes, as for any triad (Temperley, 2001, p. 140; Schultz et al., 2018, p. 68);
- * three for a seventh chord, its seventh among them (Kostka, Payne & Almén, pp. 236–37); four for a ninth chord, with its seventh and ninth;
+ * three for a seventh chord, its seventh among them; four for a ninth chord, with its seventh and ninth;
  * and three for an augmented sixth chord, with its bass and the augmented sixth above it.
+ * The sources give no such counts, so these are choices of the analysis.
  * How usual a reading of the notes the chord is, is left to the ranking (see `openingDoubts.ts`).
  */
 function isEnough(chord: Chord, notes: readonly ObservedNote[]): boolean {

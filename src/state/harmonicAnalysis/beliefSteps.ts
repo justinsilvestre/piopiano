@@ -62,7 +62,7 @@ type Index = {
 /** The steps put together most recently, latest last. Each analysis keeps its own, as its steps describe each hypothesis as it stands after its last event. */
 type Recent = (readonly [number, Step])[];
 
-/** In an analysis that leaves standing to the weights of the evidence, a hypothesis whose weights add up to less than this is set aside. */
+/** In an analysis that leaves standing to the weights of the evidence, a hypothesis whose weights add up to less than this is set aside. The size is a choice, not from a source. */
 const SET_ASIDE_BELOW = 0.15;
 
 /** How many steps are kept once put together, enough for the events around the cursor. */

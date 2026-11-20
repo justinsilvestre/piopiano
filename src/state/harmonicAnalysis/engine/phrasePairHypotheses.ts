@@ -310,6 +310,7 @@ function pairOf(
     start: first.start,
     end: second.end,
     status: second.status,
+    // The half is a choice of the analysis, not from a source.
     fit: one === undefined ? 1 / 2 : 1,
     restsOn: [first.id, second.id, ...match.cadences.map((each) => each.id)],
     reasons: [

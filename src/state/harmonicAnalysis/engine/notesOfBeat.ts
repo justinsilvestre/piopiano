@@ -1,6 +1,6 @@
 /**
  * The notes of the beat heard so far, which a broken chord, an arpeggio or an accompaniment figure spreads out in time.
- * The notes of such a figure are understood as if they sounded at once (Burstein & Straus, p. 83; Kostka, Payne & Almén, pp. 115–16),
+ * The notes of such a figure are understood as if they sounded at once (Burstein & Straus, p. 125; Kostka, Payne & Almén, pp. 115–16),
  * and a chord is judged by every note of the beat-long stretch it sounds in, a note held into the stretch included (Temperley, 2001, pp. 146–48, 155).
  */
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";

@@ -16,10 +16,10 @@ import {
   shortfallsWithReturns,
 } from "#state/harmonicAnalysis/engine/keyReturns.ts";
 
-/** Temperley's cost of a change of key between segments, for the Kostka–Payne excerpts (KPR 2, p. 187; pp. 190–191). */
+/** Temperley's cost of a change of key between segments (KPR 2, p. 188), the value he used for the Kostka–Payne corpus (pp. 191–192). He set it anew for each corpus. */
 export const CHANGE_PENALTY = 12;
 
-/** How far behind the best labelling a key may fall at a segment and still be offered there. It matches the number of keys the engine held at a time before. */
+/** How far behind the best labelling a key may fall at a segment and still be offered there. Its size is a choice, not from a source. It matches the number of keys the engine held at a time before. */
 export const KEY_MARGIN = 8;
 
 /** The segments heard so far: how many there are, each one's score for every key as heard now, and when each begins, in seconds. */

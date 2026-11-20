@@ -5,7 +5,7 @@
  * A chord heard with a member missing is closed once a chord heard in full begins where it does, lasts as long, and holds each of its notes,
  * where that chord's members are all heard within its first beat. Schultz et al. (2018) drop such a dyad where a chord beside it contains it.
  * A member heard only later leaves both readings to the ranking, where a chord heard in part is weighed by how near its root lies
- * to the chord before (Temperley, 2001, p. 151). A triad heard with its root is not closed so
+ * to the chord before (Temperley, 2001, p. 152). A triad heard with its root is not closed so
  * by a chord whose root is not among its notes: an incomplete triad almost always leaves out its fifth rather than its root,
  * and notes without the other chord's root are heard as the root-position triad they form (Kostka, Payne & Almén, p. 121).
  */

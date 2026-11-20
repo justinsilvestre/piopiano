@@ -1,12 +1,12 @@
 /**
- * Temperley's harmonic variance rule: prefer roots close on the line of fifths to the roots heard just before (HPR 3, 2001, p. 151).
+ * Temperley's harmonic variance rule: prefer roots close on the line of fifths to the roots heard just before (HPR 3, 2001, p. 152).
  * He measures a root's distance from a centre of gravity of all earlier roots, weighted by their length and more by recent ones, and weights the cost
- * by the length of the chord (p. 156). The ranking finds its paths one chord after another, so here the centre is the root of the chord just before,
+ * by the length of the chord (p. 157). The ranking finds its paths one chord after another, so here the centre is the root of the chord just before,
  * the most recent of them. Keeping a centre of all earlier roots would need the path tables to hold one entry for each place the centre might lie,
- * as Temperley's own search does (p. 157).
+ * as Temperley's own search does (p. 158).
  * The rule weighs only a chord with a member not yet heard. Where every member sounds, the notes name the root,
  * and each of Temperley's cases of the rule at work is a chord heard in part: G and B, C and E, A and C♯, and the harmonies a melody implies
- * (pp. 151, 158–59, 212–13).
+ * (pp. 151–52, 159, 213).
  */
 import type {
   ChordHypothesis,
@@ -18,8 +18,8 @@ import { fifthsOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 
 /**
  * What each fifth between two roots costs the second chord for each beat it lasts.
- * Temperley gives no value (p. 156), so it is set between two cases, by the compatibility costs of `hypothesisCosts.ts` alone.
- * After a B-major chord, G and B heard together are better heard as E than as G (p. 151): E lies three fifths nearer B than G does,
+ * Temperley gives no value (p. 157), so it is set between two cases, by the compatibility costs of `hypothesisCosts.ts` alone.
+ * After a B-major chord, G and B heard together are better heard as E than as G (pp. 151–52): E lies three fifths nearer B than G does,
  * and G costs 0.5 less a beat, so a fifth must cost more than a sixth a beat. And F and A after a G-major chord
  * must still be heard as F major, not as D minor without its root, since a triad almost never leaves out its root (Kostka, Payne & Almén, p. 121):
  * D lies one fifth nearer G, and F costs 0.5 less a beat, so a fifth must cost less than 0.5 a beat. A quarter lies between the two.

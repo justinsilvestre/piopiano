@@ -35,7 +35,7 @@ const ROOT = 0;
 const THIRD = 1;
 const FIFTH = 2;
 
-/** How many pitch classes above a bass outside them make a harmony of their own (Temperley, 2001, p. 160). */
+/** How many pitch classes above a bass outside them make a harmony of their own (Temperley, 2001, p. 161). */
 const HARMONY_ABOVE_PEDAL = 3;
 
 /** The keys being heard where a chord opens, the likeliest of them if one is known, and the notes sounding there. */
@@ -102,7 +102,7 @@ export function bassDoubtsOf(
 
 /**
  * Whether the chord is heard over a pedal point: a bass outside it, beneath at least three of its pitch classes.
- * Three notes outside a chord sounding together are heard as a harmony of their own (Temperley, 2001, p. 160),
+ * Three notes outside a chord sounding together are heard as a harmony of their own (Temperley, 2001, p. 161),
  * so they make a chord above the pedal, which the chords above it decorate (Kostka, Payne & Almén, p. 210).
  * Such a chord stands on no inversion (p. 210), so it is no six-four. Fewer notes over a bass outside them are more often part of a chord on that bass.
  */

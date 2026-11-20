@@ -52,7 +52,8 @@ import {
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { chordId } from "#state/harmonicAnalysis/patterns/chord.ts";
 
-/** How far behind the best path the best path through a hypothesis may fall before it becomes unlikely, in the units of `hypothesisCosts.ts`. */
+/** How far behind the best path the best path through a hypothesis may fall before it becomes unlikely, in the units of `hypothesisCosts.ts`.
+ * The size of each margin is a choice, not from a source or from theory. It sets how many readings stay offered. */
 export const MARGINS = { Bass: 2, Chord: 2, Phrase: 2 } as const;
 
 /** A shortfall this little past the margin is at the margin, since sums of fractions may differ in their last digits. */

@@ -34,6 +34,7 @@ import {
 /**
  * A chord that a dominant resolves to is changed to for nothing:
  * the change was expected, so it costs nothing of what changing chord costs, though a change on a weak beat still costs more.
+ * That a resolution saves one whole chord change is a choice, not from the source.
  */
 const RESOLUTION = -CHORD_CHANGE;
 

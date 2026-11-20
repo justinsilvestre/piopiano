@@ -1,6 +1,6 @@
 /**
  * Melody and inner-voice hypotheses: which voice above the bass each melodic line's notes belong to.
- * The voices are the melodic lines (Burstein & Straus, p. 97). A line whose note is in the top voice where it begins is the melody there,
+ * The voices are the melodic lines (Burstein & Straus, p. 98). A line whose note is in the top voice where it begins is the melody there,
  * and any other line is an inner voice, as the notes an accompaniment figure plays above the bass are (Kostka, Payne & Almén, p. 115).
  * Notes heard as the bass on the best path of bass hypotheses belong to the bass, so a line that is sometimes the bass is split around them.
  * The hypotheses follow the bass hypotheses rather than competing with each other, and are worked out again whenever the best path of the bass changes.

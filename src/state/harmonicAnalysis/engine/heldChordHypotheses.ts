@@ -1,13 +1,13 @@
 /**
  * Held chords: one harmony heard across a passage whose chords on the surface embellish it, offered beside those chords.
- * Passing and neighbor chords are formed by passing and neighbor tones in the bass (Burstein & Straus, p. 227), and an analysis may name
- * every chord of such a passage or only the harmony beneath them, depending on the level of detail wanted (p. 228).
+ * Passing and neighbor chords are formed by passing and neighbor tones in the bass (Burstein & Straus, p. 330), and an analysis may name
+ * every chord of such a passage or only the harmony beneath them, depending on the level of detail desired (p. 331).
  * So where the chords on the best path, from a tonic of the key heard there on, have basses that move only by step or stay, in that key, the tonic is held
  * until it returns, or until the dominant arrives: V or V⁷ in root position a fifth above it, or the cadential six-four before such a V.
  * A weak dominant or other subsidiary chord prolongs the tonic, while the root-position V is the important dominant (Kostka, Payne & Almén, pp. 99, 230);
  * vi⁶ also prolongs the tonic between I and ii (p. 117). The cadential six-four is no tonic but the start of the dominant: it groups with the V
  * that follows it, the two having a dominant function (p. 135), and its sixth and fourth are accented embellishing tones above the bass of V
- * (Burstein & Straus, p. 146). A dominant over the tonic held in the bass is no root-position V, so it does not end the hold.
+ * (Burstein & Straus, pp. 224, 235). A dominant over the tonic held in the bass is no root-position V, so it does not end the hold.
  * A tonic or dominant held as a pedal beneath chords that leave it out is a pedal point, read from the bass (see `pedalHypotheses.ts`).
  * Only the longest such spans are kept, since a harmony held within another's span is part of the same passage.
  * A held chord stays off the paths the chords are ranked on, so the chords on the surface stay preferred.
@@ -178,7 +178,7 @@ function beatEndOf(heard: Heard, eventIndex: number): number {
 /**
  * Finds the numerals that hear a chord on the path as a harmony that may be held, in the key heard where the chord begins.
  * The sources' held harmonies are tonics prolonged up to the dominant or to their own return (Kostka, Payne & Almén, pp. 99, 117, 230),
- * so a tonic is held, in root position or first inversion. A tonic six-four is left out: over the dominant in the bass it embellishes V (Burstein & Straus, p. 146).
+ * so a tonic is held, in root position or first inversion. A tonic six-four is left out: over the dominant in the bass it embellishes V (Burstein & Straus, pp. 224, 235).
  */
 function numeralsFinder(
   hypotheses: ReadonlyMap<string, Hypothesis>,

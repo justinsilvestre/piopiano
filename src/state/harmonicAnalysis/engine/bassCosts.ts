@@ -3,6 +3,7 @@
  * metric placement, duration, and register (Kostka, Payne & Almén, p. 134).
  * A bass note arriving on a weak beat or far above the bass before it costs more, and so does a bass note heard on through silence, the more so once its line has moved on.
  * The numbers are a measure for comparing rival hypotheses, never shown to the user.
+ * Kostka gives the cues but no amounts, so the size of each cost below is a choice, not from the source.
  */
 import type { BassHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import type { Stage } from "#state/harmonicAnalysis/engine/pathStage.ts";
@@ -23,20 +24,20 @@ import type { ObservedNote } from "#state/harmonicAnalysis/observations/observat
 /** The metric weight of a downbeat, the strongest a moment can have. */
 const STRONGEST = 5;
 
-/** A new bass costs this much, and more the weaker the beat it arrives on. */
+/** A new bass costs this much, and more the weaker the beat it arrives on, by the second amount for each level. Both sizes are a choice, not from the source. */
 const BASS_CHANGE = 0.5;
 const PER_WEAKER_LEVEL = 0.25;
 
-/** A new bass costs this much for each octave it lies above the lowest note of the measure before it. */
+/** A new bass costs this much for each octave it lies above the lowest note of the measure before it. Its size is a choice, not from the source. */
 const PER_OCTAVE_HIGHER = 1;
 
-/** A bass note costs this much for each beat it is heard on after it stops sounding. */
+/** A bass note costs this much for each beat it is heard on after it stops sounding. Its size is a choice, not from the source. */
 const SILENT_PER_BEAT = 0.5;
 
-/** And this much more for each such beat after its line has moved on to another note, since the line may be carrying the bass with it. */
+/** And this much more for each such beat after its line has moved on to another note, since the line may be carrying the bass with it. Its size is a choice, not from the source. */
 const LINE_MOVED_PER_BEAT = 1.5;
 
-/** An event with notes sounding and no bass costs more than any bass would. */
+/** An event with notes sounding and no bass costs more than any bass would. Its size is a choice, not from the source. */
 const BASSLESS = 10;
 
 /** A bass hypothesis as a path takes it in. */
