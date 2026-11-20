@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { hypothesesOf } from "#state/harmonicAnalysis/analysis.ts";
 import { beliefIn, beliefsAt } from "#state/harmonicAnalysis/belief.ts";
+import { chords } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
 import { toAnalysis } from "#state/harmonicAnalysis/engine/toAnalysis.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
@@ -89,6 +90,24 @@ describe("toAnalysis", () => {
       (each) => each.label === "C: I",
     );
     expect(numeral?.shortLabel).toBe("I");
+  });
+
+  it("gives a held harmony its numeral without the key as a label for a narrow bar", () => {
+    const observations = observe(
+      stepsOf(
+        chords(
+          ["C3", "E4", "G4", "C5"],
+          ["D3", "F4", "A4", "D5"],
+          ["E3", "G4", "C5", "E5"],
+          ["F3", "A4", "C5", "F5"],
+          ["G3", "B4", "D5", "G5"],
+        ),
+      ),
+    );
+    const held = hypothesesOf(
+      toAnalysis(passage, observations, analyse(observations)),
+    ).find((each) => each.label === "C: I held");
+    expect(held?.shortLabel).toBe("I held");
   });
 
   it("names the pattern each hypothesis is an instance of", () => {

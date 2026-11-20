@@ -27,8 +27,8 @@ describe("held chords heard by the engine", () => {
   describe("over a bass rising by step from the tonic to the dominant in root position", () => {
     const events = risingFromTheTonicTo(["G3", "B4", "D5", "G5"]);
 
-    it("hears the tonic held", () => {
-      expect(labelsOf(events, "HeldChord")).toEqual(["C held"]);
+    it("hears the tonic held, named by its numeral in its key", () => {
+      expect(labelsOf(events, "HeldChord")).toEqual(["C: I held"]);
     });
 
     it("holds it from the tonic up to the dominant", () => {

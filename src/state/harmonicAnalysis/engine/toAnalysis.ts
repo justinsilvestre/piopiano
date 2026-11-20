@@ -247,9 +247,12 @@ function labelOf(
   return note === undefined ? hypothesis.label : `Bass: ${note}`;
 }
 
+/** The key a label begins with, as in "C: " or "Am: ". */
+const KEY_BEFORE_NUMERAL = /^[^:]+: /;
+
 /**
  * A shorter label for a bar no wider than a note or a beat: the note alone for a reading of the bass,
- * and the numeral without its key for a Roman numeral, whose key the key row shows.
+ * and the numeral without its key for a Roman numeral or a held harmony, whose key the key row shows.
  */
 function shortLabelOf(
   observations: Observations,
@@ -258,7 +261,9 @@ function shortLabelOf(
   const shortLabel =
     hypothesis.kind === "Numeral"
       ? hypothesis.numeral.text
-      : bassNoteNameOf(observations, hypothesis);
+      : hypothesis.kind === "HeldChord"
+        ? hypothesis.label.replace(KEY_BEFORE_NUMERAL, "")
+        : bassNoteNameOf(observations, hypothesis);
   return shortLabel === undefined ? {} : { shortLabel };
 }
 
