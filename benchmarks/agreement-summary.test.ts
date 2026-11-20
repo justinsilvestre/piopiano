@@ -50,6 +50,7 @@ const piece = (name: string, fit = 0.4): PieceResult => ({
     falseInHindsight: [],
   },
   pedals: { minutes: 1, references: [], falseInHindsight: [] },
+  segmentation: [],
 });
 
 describe("isCounted", () => {
