@@ -26,6 +26,8 @@
  * This holds too where a span's end is moved back, once a decoration in it turns out to be none.
  * Where a six-four ends because its sixth and fourth resolve, the root-position chord on its bass opens there, even where a chord still open would take its notes:
  * the six-four embellishes that chord, which sounds from where they resolve (Burstein & Straus, pp. 224–25, 235; Kostka, Payne & Almén, pp. 135, 139).
+ * Where notes held over a new bass from the chord before resolve by step into the chord on that bass, that chord opens from where the bass arrived,
+ * as the tonic does under the dominant's notes at a cadence (Kostka, Payne & Almén, pp. 195, 198).
  */
 
 import { assumptions } from "#state/harmonicAnalysis/engine/assumptions.ts";
@@ -44,6 +46,7 @@ import {
   type Judgement,
   judgeEvent,
   struckAt,
+  suspensionResolutionOf,
 } from "#state/harmonicAnalysis/engine/chordJudge.ts";
 import { varianceCostsAmong } from "#state/harmonicAnalysis/engine/harmonicVariance.ts";
 import {
@@ -127,7 +130,9 @@ export function openedChords(
   };
   const found = new Map<string, Judgement>();
   const resolutions = resolvedSixFours(heard, context, before);
+  const suspended = resolvedSuspensions(heard, context);
   const opened = [
+    ...suspended,
     ...respelledByThird(heard, context),
     ...openedAtLatest(heard, context, boundaries.has(heard.eventIndex)),
     ...[...boundaries]
@@ -144,15 +149,20 @@ export function openedChords(
     ...[...found.values()].map((each) => each.hypothesis),
   ];
   // A chord that opens over a longer span says all that the same chord opening later within it would, over the same bass.
-  // One opening later at the beat's lowest note is the other placing of the chord, which the ranking weighs against it.
+  // One opening later at the beat's lowest note is the other placing of the chord, which the ranking weighs against it,
+  // and so is one opening where notes held over its bass resolve, against the same chord heard from where that bass arrived.
+  const datedBack = new Set(suspended.map((each) => each.hypothesis.id));
   const isOpenedEarlier = (hypothesis: ChordHypothesis) =>
     [...found.values()].some(
       ({ hypothesis: other }) =>
+        !datedBack.has(other.id) &&
         other.start < hypothesis.start &&
         firstMemberInBass(other) === firstMemberInBass(hypothesis) &&
         chordId(other.chord) === chordId(hypothesis.chord),
     );
-  const resolving = new Set(resolutions.map((each) => each.hypothesis.id));
+  const resolving = new Set(
+    [...resolutions, ...suspended].map((each) => each.hypothesis.id),
+  );
   const repeatedBy = (hypothesis: ChordHypothesis) =>
     resolving.has(hypothesis.id)
       ? []
@@ -333,6 +343,168 @@ function resolvedSixFours(
           : [];
       });
     });
+}
+
+/**
+ * The chords on a new bass that notes held over it from the chord before resolve into, as the next notes are struck within a beat on a weaker beat,
+ * each heard from where that bass arrived, with the held notes as its suspensions and retardations.
+ * A suspension holds a tone of the chord before after the other parts, the bass among them, have moved on to the next chord (Kostka, Payne & Almén, p. 195),
+ * prepared by a note of the chord before and resolving down by step, and a retardation resolves up by step (Burstein & Straus, pp. 130, 133).
+ * So the chord begins as soon as its bass arrives, as the tonic does under the dominant's notes at a cadence, rather than being heard as another chord over that bass (Kostka, Payne & Almén, p. 198).
+ * A bass already sounding before is a pedal point, which starts as a member of the chords above it (p. 210), and a sixth and fourth together above the bass are a six-four (p. 135);
+ * neither opens a chord here.
+ */
+function resolvedSuspensions(
+  heard: Heard,
+  context: Context,
+): readonly Judgement[] {
+  const latest = heard.eventIndex;
+  const struck = struckAt(heard, latest);
+  const arrival = lastStruckBefore(heard, latest);
+  const bass = arrival === undefined ? undefined : bassAt(heard, arrival);
+  if (
+    arrival === undefined ||
+    bass === undefined ||
+    struck.length === 0 ||
+    !isNewBassAt(heard, bass, arrival) ||
+    bassAt(heard, latest)?.pitchClass !== bass.pitchClass ||
+    !isWithinBeatOf(heard, arrival, latest) ||
+    !isStrongerThan(heard, arrival, latest)
+  )
+    return [];
+  const above = soundingAt(heard, arrival).filter(
+    (note) => note.midi > bass.midi,
+  );
+  return RESOLUTIONS.flatMap((quality) => {
+    const chord: Chord = { root: bass.spelling, quality };
+    const members = pitchClassesOf(chord);
+    const notes = membersAmong(chord, [
+      ...new Set([...soundingAt(heard, arrival), ...soundingAt(heard, latest)]),
+    ]);
+    const held = above.filter((note) => !members.includes(note.pitchClass));
+    const isFigure =
+      held.length > 0 &&
+      !isSixFour(bass, held) &&
+      struck.every((note) => notes.includes(note)) &&
+      held.every(
+        (note) =>
+          isPrepared(heard, note, arrival) &&
+          suspensionResolutionOf(chord, note.midi, struck) !== undefined,
+      );
+    return isFigure && isEnough(chord, notes)
+      ? suspendedOver(
+          heard,
+          { chord, notes, doubts: [] },
+          arrival,
+          new Set(held.map((note) => note.id)),
+          context,
+        )
+      : [];
+  });
+}
+
+/** The last event before the given one at which a note is struck. */
+function lastStruckBefore(heard: Heard, event: number): number | undefined {
+  for (let index = event - 1; index >= 0; index--)
+    if (struckAt(heard, index).length > 0) return index;
+  return undefined;
+}
+
+/** Whether the bass is struck at the event on a pitch class that the bass just before did not have, so that it arrives there rather than going on as a pedal. */
+function isNewBassAt(heard: Heard, bass: ObservedNote, event: number): boolean {
+  const before = event > 0 ? bassAt(heard, event - 1) : undefined;
+  return (
+    bass.eventIndex === event &&
+    (before === undefined || before.pitchClass !== bass.pitchClass)
+  );
+}
+
+function isWithinBeatOf(heard: Heard, from: number, to: number): boolean {
+  const start = heard.events[from];
+  const end = heard.events[to];
+  return (
+    start !== undefined &&
+    end !== undefined &&
+    end.onset - start.onset < start.beatLength + TOLERANCE
+  );
+}
+
+/** Whether the first event falls on a stronger beat than the second, as a suspension falls on an accented beat or part of a beat (Kostka, Payne & Almén, p. 195). */
+function isStrongerThan(heard: Heard, first: number, second: number): boolean {
+  return (
+    (heard.events[first]?.metricWeight ?? 0) >
+    (heard.events[second]?.metricWeight ?? 0)
+  );
+}
+
+/** Whether the notes above the bass hold both its sixth and its fourth, as a six-four does. */
+function isSixFour(
+  bass: ObservedNote,
+  notes: readonly ObservedNote[],
+): boolean {
+  const intervals = notes.map(
+    (note) => (note.pitchClass - bass.pitchClass + 12) % 12,
+  );
+  return (
+    intervals.includes(5) && (intervals.includes(8) || intervals.includes(9))
+  );
+}
+
+/**
+ * Whether the note is held into the event from before, or the same pitch sounds within the beat before it,
+ * as a suspension is prepared by a note of the chord before, which a broken figure may have sounded early in that chord.
+ */
+function isPrepared(heard: Heard, note: ObservedNote, event: number): boolean {
+  const arrival = heard.events[event];
+  if (arrival === undefined) return false;
+  const from = arrival.onset - arrival.beatLength - TOLERANCE;
+  return (
+    note.eventIndex < event ||
+    heard.notes.some(
+      (each) =>
+        each.midi === note.midi && each.eventIndex < event && each.end > from,
+    )
+  );
+}
+
+/**
+ * The chord judged from where its bass arrived to the latest event, with the given notes held over that bass waiting to be answered by the next notes struck,
+ * where it is still open.
+ */
+function suspendedOver(
+  heard: Heard,
+  { chord, notes, doubts }: Candidate,
+  arrival: number,
+  heldIds: ReadonlySet<number>,
+  { basses }: Context,
+): readonly Judgement[] {
+  if (
+    !basses(arrival).some(({ note }) => hasMemberInBass(chord, note, arrival))
+  )
+    return [];
+  const bassNotes = basses(arrival).map(({ note }) => note);
+  const atArrival = judgeEvent(
+    heard,
+    { ...initial(heard, { chord, notes }, arrival, bassNotes), doubts },
+    arrival,
+  );
+  const pending = atArrival.hypothesis.pending.map((each) =>
+    heldIds.has(each.noteId) ? { ...each, isSuspendedOverBass: true } : each,
+  );
+  const judged = judgedFrom(
+    heard,
+    { ...atArrival.hypothesis, pending },
+    arrival + 1,
+  );
+  return judged.hypothesis.status === "Open"
+    ? [
+        {
+          hypothesis: opened(judged.hypothesis),
+          tolerated: judged.tolerated,
+          resolved: judged.resolved,
+        },
+      ]
+    : [];
 }
 
 /**
