@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
 import {
   cadenceLabels,
   cadencesLabelledByPhrases,
@@ -9,7 +10,10 @@ import type {
   Reason,
   Status,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { phrase } from "#state/harmonicAnalysis/patterns/cadence.ts";
+import {
+  cadencedGroup,
+  phrase,
+} from "#state/harmonicAnalysis/patterns/cadence.ts";
 
 const LABELS: ReadonlySet<string> = new Set(Object.values(cadenceLabels));
 
@@ -105,6 +109,43 @@ describe("cadencesLabelledByPhrases", () => {
       expect(labelOf(hypothesesWith(labelledBy("gone"), "Open"))?.via).toBe(
         "phrase",
       );
+    });
+  });
+
+  describe("for a cadence that a likely phrase ends with and a likelier cadenced group closes", () => {
+    const hypotheses = new Map<string, Hypothesis>([
+      ...hypothesesWith(unlabelled, "Open"),
+      [
+        "group",
+        {
+          ...chordForTest("group", [0, undefined], ["cadence", "phrase"]),
+          kind: "CadencedGroup",
+          pattern: cadencedGroup,
+          status: "Open",
+          cadenceIds: ["cadence"],
+          goal: 6,
+        } as unknown as Hypothesis,
+      ],
+    ]);
+    const rankings: readonly Ranking[] = [
+      {
+        best: [],
+        alternatives: [{ id: "phrase", shortfall: 1, detour: [] }],
+        margin: 2,
+      } as unknown as Ranking,
+      { best: [{ id: "group", from: 0, to: 8 }], alternatives: [], margin: 2 },
+    ];
+    const label = () =>
+      cadencesLabelledByPhrases(hypotheses, rankings)[0]?.reasons.find((each) =>
+        LABELS.has(each.condition),
+      );
+
+    it("names the group", () => {
+      expect(label()?.via).toBe("group");
+    });
+
+    it("says that it closes a likely group of phrases", () => {
+      expect(label()?.condition).toBe(cadenceLabels.closesGroup);
     });
   });
 });

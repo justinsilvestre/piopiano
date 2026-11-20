@@ -334,14 +334,15 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
       ).toEqual([]);
     });
 
-    it("labels as ending a likely phrase only the cadences of measure 4, in C major and in the G major offered beside it, the authentic cadence ranked behind on the downbeat of measure 5, and the cadence of measure 8 at the end", () => {
+    it("labels as ending a likely phrase or cadenced group only the cadences of measure 4, in C major and in the G major offered beside it, the authentic cadence ranked behind on the downbeat of measure 5, and the cadence of measure 8 at the end", () => {
       expect(
         [...(snapshots.at(-1)?.hypotheses.values() ?? [])]
           .filter(
             (each) =>
               each.kind === "Cadence" &&
               isLive(each) &&
-              phraseLabelOf(each)?.condition === cadenceLabels.ended,
+              phraseLabelOf(each) !== undefined &&
+              phraseLabelOf(each)?.condition !== cadenceLabels.unended,
           )
           .map((each) => each.label),
       ).toEqual([
@@ -455,6 +456,9 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
           bestKeyIds,
           bestPhraseIds: new Set(
             (before?.rankings.Phrase?.best ?? []).map((each) => each.id),
+          ),
+          bestGroupIds: new Set(
+            (before?.rankings.CadencedGroup?.best ?? []).map((each) => each.id),
           ),
           rankingStarts: {},
           keyLayer: newKeyLayer(),

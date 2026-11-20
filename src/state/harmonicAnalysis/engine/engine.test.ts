@@ -186,6 +186,7 @@ function chordAfterUnlikelyBass(): Hypothesis | undefined {
       unseen: new Map(BUILDERS.map((name) => [name, new Map(before)])),
       bestKeyIds: new Set(),
       bestPhraseIds: new Set(),
+      bestGroupIds: new Set(),
       rankingStarts: {},
       keyLayer: newKeyLayer(),
       keyRanking: undefined,

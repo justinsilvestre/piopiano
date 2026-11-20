@@ -140,10 +140,14 @@ export function isOpening(kind: ChangeKind): boolean {
   return kind === "Opened" || kind === "Recontextualized";
 }
 
-/** Whether the hypothesis is still possible after the event. One that opens already ruled out is never shown. */
+/** Whether the hypothesis is still possible after the event. One that opens already ruled out is never shown, and cadenced groups are not shown yet. */
 export function isShown(snapshot: Snapshot, id: string): boolean {
   const hypothesis = snapshot.hypotheses.get(id);
-  return hypothesis !== undefined && isLive(hypothesis);
+  return (
+    hypothesis !== undefined &&
+    isLive(hypothesis) &&
+    hypothesis.kind !== "CadencedGroup"
+  );
 }
 
 /**
@@ -304,7 +308,7 @@ function rankingsOf(
   const isShown = (id: string) => shownIds.has(id);
   return Object.fromEntries(
     Object.entries(snapshot.rankings).flatMap(([kind, ranking]) =>
-      ranking === undefined
+      ranking === undefined || !(kind in LAYERS_RANKED)
         ? []
         : [
             [

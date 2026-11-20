@@ -71,7 +71,7 @@ export function isBeyondHindsight(
  *   or an embellishing tone, unlikely or closed, ends where the last of the chords or numerals it rests on does;
  * - a cadence, unlikely or closed, ends where its goal chord does;
  * - a progression still open ends where the last of its numerals does once that has ended, since no chord can extend it after music already settled;
- * - a chord, a phrase, a melodic line or a pedal point, unlikely or closed, ends right after it begins, so that it settles once the music it began with lies behind the hindsight.
+ * - a chord, a phrase, a cadenced group, a melodic line or a pedal point, unlikely or closed, ends right after it begins, so that it settles once the music it began with lies behind the hindsight.
  */
 export function settlingEndOf(
   hypothesis: Hypothesis,
@@ -97,6 +97,7 @@ export function settlingEndOf(
 const READ_FROM_START_KINDS: ReadonlySet<Hypothesis["kind"]> = new Set([
   "Chord",
   "Phrase",
+  "CadencedGroup",
   "Line",
   "Pedal",
 ]);
@@ -153,7 +154,7 @@ export function isSettledSpan(
  * Whether the hypothesis with the given id, as the engine held it, is settled: it ended before the start of the hindsight,
  * and so did everything it rests on, apart from keys. How a key stands at a place before the start of the hindsight is final (see `keyLayer.ts`),
  * so a reading built on a key over music before it, such as a Roman numeral, settles there although the key is still open.
- * A phrase set aside with no end settles once it began before the start of the hindsight, whatever it rests on,
+ * A phrase or cadenced group set aside with no end settles once it began before the start of the hindsight, whatever it rests on,
  * since the music it would be heard from again is music the listener has left behind.
  */
 export function settledFinder(
@@ -183,7 +184,7 @@ export function settledFinder(
 
 function isSetAsidePhrase(hypothesis: Hypothesis): boolean {
   return (
-    hypothesis.kind === "Phrase" &&
+    (hypothesis.kind === "Phrase" || hypothesis.kind === "CadencedGroup") &&
     hypothesis.end === undefined &&
     !isLive(hypothesis)
   );

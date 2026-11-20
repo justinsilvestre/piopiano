@@ -21,6 +21,7 @@ const memory = {
   unseen: new Map(),
   bestKeyIds: new Set<string>(),
   bestPhraseIds: new Set<string>(),
+  bestGroupIds: new Set<string>(),
   rankingStarts: {},
   keyLayer: newKeyLayer(),
   keyRanking: undefined,

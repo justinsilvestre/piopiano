@@ -185,6 +185,31 @@ export const phraseBegun: Pattern = {
   presupposes: ["phrase"],
 };
 
+/**
+ * One or more consecutive phrases that a structural cadence closes, the larger unit within which a phrase may be heard as a subphrase
+ * (Kostka, Payne & Almén, p. 151). The analysis does not show it yet, so it is not in the catalog.
+ */
+export const cadencedGroup: Pattern = {
+  id: "cadenced-group",
+  name: "Cadenced group",
+  layer: "Phrase",
+  definition:
+    "One or more phrases in turn, closed by a perfect authentic cadence, an imperfect authentic one in root position, or a half cadence.",
+  citation: kostka(151),
+  presupposes: ["phrase"],
+};
+
+/** A cadenced group heard from its beginning before a structural cadence has closed it. */
+export const cadencedGroupBegun: Pattern = {
+  id: "cadenced-group-begun",
+  name: "Cadenced group under way",
+  layer: "Phrase",
+  definition:
+    "One or more phrases in turn that have begun and not yet reached the structural cadence that would close them.",
+  citation: kostka(151),
+  presupposes: ["cadenced-group"],
+};
+
 /** The conditions of a cadence's definition, as the analysis checks them. */
 export const cadenceConditions = {
   authenticChords:

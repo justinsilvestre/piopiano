@@ -15,15 +15,25 @@
  * A phrase also ends where the melody pauses: phrase boundaries are heard at long notes and rests
  * (the gap rule of Temperley, The Cognition of Basic Musical Structures, 2001, chapter 3).
  * From the start of the passage, and from where each phrase ends, a phrase under way is heard as well: one that has begun and not yet reached its cadence.
+ * Cadenced groups, the higher level of grouping (see `groupingLevels.ts`), are found in the same way from the structural cadences where a likely phrase ends,
+ * with only a structural cadence counting against one it ends inside, and with no condition on the kind of cadence at the goal, which is structural by definition.
  */
 
+import { equals } from "#core/equals.ts";
 import { assumptions } from "#state/harmonicAnalysis/engine/assumptions.ts";
 import { isHeardAsGoal } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
 import { withLost } from "#state/harmonicAnalysis/engine/derived.ts";
+import {
+  cadencedGroupLevel,
+  type GroupingLevel,
+  phraseLevel,
+} from "#state/harmonicAnalysis/engine/groupingLevels.ts";
 import type {
   CadenceHypothesis,
+  GroupingHypothesis,
   Hypothesis,
   PhraseHypothesis,
+  Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
@@ -41,6 +51,7 @@ import {
 import {
   endsFollowedBeyond,
   type Goals,
+  isClosedUnitOf,
   isOverlapAllowedAt,
   overlapStarts,
   phraseStarts,
@@ -48,6 +59,7 @@ import {
 import { changedVersions } from "#state/harmonicAnalysis/engine/rebuilding.ts";
 import {
   type Changes,
+  dependentsOf,
   everyOfKind,
   isListed,
   ofKinds,
@@ -64,87 +76,118 @@ import type {
   Observations,
   ObservedNote,
 } from "#state/harmonicAnalysis/observations/observations.ts";
-import {
-  isStructuralCadence,
-  phrase,
-  phraseBegun,
-} from "#state/harmonicAnalysis/patterns/cadence.ts";
+import { isStructuralCadence } from "#state/harmonicAnalysis/patterns/cadence.ts";
 
-export const phraseConditions = {
-  cadence: "It ends with a cadence.",
-  noCadenceInside: "No other cadence ends inside it.",
-  noReturnInside:
-    "It does not begin again as it began right after a cadence inside it, as the second phrase of a parallel period would.",
-  noReturnAtGoal:
-    "The music at its goal does not begin again as the phrase began, as the next phrase would, unless the goal comes at the start of a measure, where the next phrase may begin on it.",
-  pause:
-    "The melody pauses where it ends, on a note at least a beat long and no shorter than the one before.",
-  structuralGoal:
-    "It ends with a perfect authentic cadence, an imperfect authentic one in root position, or a half cadence, rather than only with a weaker cadence of the kinds heard inside phrases.",
-  begun: "It begins where the passage does, or where a phrase before it ends.",
-  noCadenceYet:
-    "The music has not gone on past a cadence that would close a phrase of typical length from here.",
-} as const;
+export { phraseConditions } from "#state/harmonicAnalysis/engine/groupingLevels.ts";
 
-/**
- * The phrases the cadences give, once a cadence or a phrase has changed, and every earlier one they no longer give, closed.
- * A phrase's fit depends on every cadence inside it and where it may begin on the phrases before, so the phrases to each goal are worked out again together,
- * for every goal with a cadence still listed. Once every cadence at a goal has settled, so have the phrases to it, and they stay as they are.
- */
+/** The phrases the cadences give, once a cadence or a phrase has changed, and every earlier one they no longer give, closed. */
 export function derivedPhrases(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
   changes: Changes,
   bestBefore: ReadonlySet<string>,
-): readonly PhraseHypothesis[] {
+): readonly GroupingHypothesis[] {
+  return derivedUnits(phraseLevel, heard, hypotheses, { changes, bestBefore });
+}
+
+/**
+ * The cadenced groups the structural cadences and the phrases ending with them give, once one of them or a group has changed,
+ * and every earlier one they no longer give, closed. A group rests on the live phrases that end at its goal as well as on its cadences,
+ * so a group whose goal ends no likely phrase falls with them.
+ */
+export function derivedCadencedGroups(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  changes: Changes,
+  bestBefore: ReadonlySet<string>,
+): readonly GroupingHypothesis[] {
+  return derivedUnits(cadencedGroupLevel, heard, hypotheses, {
+    changes,
+    bestBefore,
+  });
+}
+
+/** What a builder of units has to work from besides the hypotheses: what changed since it last ran, and the units on the best path at the event before. */
+type Since = Readonly<{ changes: Changes; bestBefore: ReadonlySet<string> }>;
+
+/**
+ * The units of the level the cadences give. A unit's fit depends on every cadence inside it and where it may begin on the units before,
+ * so the units to each goal are worked out again together, for every goal with a cadence, or for a cadenced group a phrase, still listed.
+ * Once every cadence at a goal has settled, so have the units to it, and they stay as they are.
+ * Units of either level begin where phrases may begin, so that a boundary of a cadenced group is always a boundary of a phrase.
+ */
+function derivedUnits(
+  level: GroupingLevel,
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  { changes, bestBefore }: Since,
+): readonly GroupingHypothesis[] {
   const isInput = (each: Hypothesis): each is Hypothesis =>
     each.kind === "Cadence" ||
-    (each.kind === "Phrase" && each.pattern === phrase);
+    isClosedUnitOf(phraseLevel, each) ||
+    isClosedUnitOf(level, each);
   if (
     changedVersions(changes, hypotheses, isInput).length === 0 &&
     !hasMeasureTurnedAfterCadence(heard, hypotheses) &&
-    hypotheses.has(underWayId(0)) &&
-    !isFollowedByNothing(hypotheses, bestBefore)
+    hypotheses.has(underWayId(level, 0)) &&
+    !isFollowedByNothing(level, hypotheses, bestBefore)
   )
     return [];
   const cadences = everyOfKind(hypotheses, "Cadence").filter(
     (each) => isLive(each) && each.cadence !== "Evaded",
   );
-  const goals = groupedByGoal(cadences);
-  const afterEnds = new Set(phraseStarts(heard, goals));
-  const overlaps = overlapStarts(heard, goals);
+  const phraseGoals = groupedByGoal(cadences);
+  const afterEnds = new Set(phraseStarts(heard, phraseGoals));
+  const overlaps = overlapStarts(heard, phraseGoals);
   const starts = [...new Set([...afterEnds, ...overlaps.keys()])].sort(
     (one, other) => one - other,
   );
+  const closing = cadences.filter(level.isClosing);
+  const goals = groupedByGoal(closing);
+  const groundsAt = groundsFinder(level, hypotheses);
+  const changedGoals = goalsOfChangedPhrases(level, hypotheses, changes);
   const isWorked = (ending: readonly CadenceHypothesis[]) =>
-    ending.some((each) => isListed(hypotheses, each.id));
-  const inner = innerCadencesFinder(cadences);
-  const found = new Map<string, PhraseHypothesis>();
-  // A phrase is under way from the start of the passage, and from where each phrase ends that is on the best path at the event before or not unlikely.
-  const isFollowed = (each: PhraseHypothesis) =>
+    ending.some((each) => isListed(hypotheses, each.id)) ||
+    changedGoals.has(ending[0]?.goalStart ?? -1);
+  const inner = innerCadencesFinder(closing);
+  const found = new Map<string, GroupingHypothesis>();
+  // A unit is under way from the start of the passage, and from where each unit ends that is on the best path at the event before or not unlikely.
+  const isFollowed = (each: GroupingHypothesis) =>
     bestBefore.has(each.id) || hypotheses.get(each.id)?.status !== "Unlikely";
   const followed = new Map(
     endsFollowedBeyond(heard, hypotheses, bestBefore, {
+      level,
       starts,
       goals,
       isWorked,
     }),
   );
   const worked = [...goals]
-    .map(([goalStart, ending], goalIndex) => ({ goalStart, ending, goalIndex }))
-    .filter(({ ending }) => isWorked(ending));
+    .map(([goalStart, ending], goalIndex) => ({
+      ending,
+      goalIndex,
+      goalStart,
+      grounds: isWorked(ending) ? groundsAt(goalStart, ending) : undefined,
+    }))
+    .flatMap(({ grounds, ...rest }) =>
+      grounds === undefined ? [] : [{ ...rest, grounds }],
+    );
   starts.forEach((start, startIndex) => {
     const enteredAt = overlaps.get(start);
     const beginnings = [
       ...(afterEnds.has(start) ? [{ start }] : []),
       ...(enteredAt === undefined ? [] : [{ start, enteredAt }]),
     ];
-    for (const { goalStart, ending, goalIndex } of worked) {
+    for (const { goalStart, ending, goalIndex, grounds } of worked) {
       if (goalStart <= start || !isLongEnoughForPhrase(heard, start, goalStart))
         continue;
       for (const beginning of beginnings) {
         if ((beginning.enteredAt ?? start) >= goalStart) continue;
-        const hypothesis = phraseOf(heard, beginning, ending, inner);
+        const hypothesis = phraseOf(heard, level, beginning, {
+          cadences: ending,
+          grounds,
+          inner,
+        });
         found.set(hypothesis.id, hypothesis);
         const rank = startIndex * goals.size + goalIndex;
         if (hypothesis.end !== undefined && isFollowed(hypothesis))
@@ -160,15 +203,58 @@ export function derivedPhrases(
     .map(([end]) => end);
   for (const start of [0, ...endsToFollow]) {
     if (start > heard.eventIndex) continue;
-    const hypothesis = phraseUnderWay(heard, start, cadences);
+    const hypothesis = phraseUnderWay(heard, level, start, closing);
     found.set(hypothesis.id, hypothesis);
   }
   return withLost(
     hypotheses,
     found,
-    (each): each is PhraseHypothesis =>
-      each.kind === "Phrase" &&
-      (each.pattern === phrase || each.pattern === phraseBegun),
+    (each): each is GroupingHypothesis =>
+      each.kind === level.kind &&
+      (each.pattern === level.closed || each.pattern === level.underWay),
+  );
+}
+
+/**
+ * For each goal, the hypotheses besides its cadences that a unit of the level ending there rests on, or undefined where a unit cannot end there.
+ * A phrase rests on its cadences alone. A cadenced group rests also on the live phrases ending at its goal, and ends only where one does.
+ */
+function groundsFinder(
+  level: GroupingLevel,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+): (
+  goalStart: number,
+  ending: readonly CadenceHypothesis[],
+) => readonly string[] | undefined {
+  if (level.kind === "Phrase") return () => [];
+  return (goalStart, ending) => {
+    const ids = new Set(
+      ending.flatMap((cadence) =>
+        dependentsOf(hypotheses, cadence.id).filter((id) => {
+          const each = hypotheses.get(id);
+          return (
+            isClosedUnitOf(phraseLevel, each) &&
+            isLive(each) &&
+            each.goal === goalStart
+          );
+        }),
+      ),
+    );
+    return ids.size === 0 ? undefined : [...ids].sort();
+  };
+}
+
+/** For a cadenced group, the goals of the phrases that changed, since the groups to those goals rest on them. */
+function goalsOfChangedPhrases(
+  level: GroupingLevel,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  changes: Changes,
+): ReadonlySet<number> {
+  if (level.kind === "Phrase") return new Set();
+  return new Set(
+    changedVersions(changes, hypotheses, (each): each is GroupingHypothesis =>
+      isClosedUnitOf(phraseLevel, each),
+    ).flatMap((each) => (each.kind === "Phrase" ? [each.goal] : [])),
   );
 }
 
@@ -220,38 +306,55 @@ function groupedByGoal(cadences: readonly CadenceHypothesis[]): Goals {
   return groups;
 }
 
-/** Where a phrase begins, and, for one beginning on the goal chord of the phrase before, where that chord ends. */
+/** Where a unit begins, and, for one beginning on the goal chord of the unit before, where that chord ends. */
 type Beginning = Readonly<{ start: number; enteredAt?: number }>;
 
-/** The phrase from its beginning to the goal of the cadences, as kept from the event before where nothing it is worked out from has changed. */
+/** What a unit to a goal is worked out from: the cadences at its goal, what else it rests on, and how to find the cadences inside it. */
+type Ending = Readonly<{
+  cadences: readonly CadenceHypothesis[];
+  grounds: readonly string[];
+  inner: (after: number, before: number) => readonly CadenceHypothesis[];
+}>;
+
+/** The unit from its beginning to the goal of the cadences, as kept from the event before where nothing it is worked out from has changed. */
 function phraseOf(
   heard: Heard,
+  level: GroupingLevel,
   beginning: Beginning,
-  cadences: readonly CadenceHypothesis[],
-  inner: (after: number, before: number) => readonly CadenceHypothesis[],
-): PhraseHypothesis {
-  const { goalStart } = cadences[0] as CadenceHypothesis;
-  const within = inner(beginning.start, goalStart);
-  return phraseKeptOr(
+  ending: Ending,
+): GroupingHypothesis {
+  const { goalStart } = ending.cadences[0] as CadenceHypothesis;
+  const within = ending.inner(beginning.start, goalStart);
+  const kept = phraseKeptOr(
     heard,
-    phraseId(beginning, goalStart),
-    cadences,
+    phraseId(level, beginning, goalStart),
+    ending.cadences,
     within,
-    () => phraseWorkedOut(heard, beginning, cadences, within),
+    () => phraseWorkedOut(heard, level, beginning, { ...ending, within }),
   );
+  const restsOn = [
+    ...ending.cadences.map((each) => each.id),
+    ...ending.grounds,
+  ];
+  return equals(kept.restsOn, restsOn) ? kept : { ...kept, restsOn };
 }
 
 /**
- * The phrase from the event to the goal of the cadences, given the cadences that end inside it,
+ * The unit from the event to the goal of the cadences, given the cadences that end inside it,
  * and whether it is final: whether nothing heard later can change it while those cadences stay as they are.
  */
 function phraseWorkedOut(
   heard: Heard,
+  level: GroupingLevel,
   { start, enteredAt }: Beginning,
-  cadences: readonly CadenceHypothesis[],
-  within: readonly CadenceHypothesis[],
-): Readonly<{ phrase: PhraseHypothesis; isFinal: boolean }> {
+  {
+    cadences,
+    grounds,
+    within,
+  }: Ending & Readonly<{ within: readonly CadenceHypothesis[] }>,
+): Readonly<{ phrase: GroupingHypothesis; isFinal: boolean }> {
   const { goalStart } = cadences[0] as CadenceHypothesis;
+  const { conditions } = level;
   const isOpen = cadences.some((each) => each.goalEnd === undefined);
   const end = isOpen
     ? undefined
@@ -277,79 +380,84 @@ function phraseWorkedOut(
     goal !== undefined &&
     goal.onset + goal.measureLength <= heard.time &&
     (end === undefined || pauses !== undefined);
-  const isStructural = cadences.some(isStructuralCadence);
-  const met =
-    1 +
-    (inside.length === 0 ? 1 : 0) +
-    (isReturnedInside ? 0 : 1) +
-    (isReturnedAtGoal ? 0 : 1) +
-    (pauses === true ? 1 : 0) +
-    (isStructural ? 1 : 0);
-  const hypothesis = {
-    kind: "Phrase",
-    id: phraseId({ start, enteredAt }, goalStart),
+  const structural =
+    conditions.structuralGoal === undefined
+      ? []
+      : [
+          {
+            condition: conditions.structuralGoal,
+            isMet: cadences.some(isStructuralCadence),
+            noteIds: [],
+          },
+        ];
+  const reasons: readonly Reason[] = [
+    { condition: conditions.cadence, isMet: true, noteIds: [] },
+    {
+      condition: conditions.noCadenceInside,
+      isMet: inside.length === 0,
+      noteIds: [],
+    },
+    {
+      condition: conditions.noReturnInside,
+      isMet: !isReturnedInside,
+      noteIds: [],
+    },
+    {
+      condition: conditions.noReturnAtGoal,
+      isMet: !isReturnedAtGoal,
+      noteIds: [],
+    },
+    {
+      condition: conditions.pause,
+      isMet: pauses === true,
+      ...(pauses === undefined ? { isPending: true } : {}),
+      noteIds: [],
+    },
+    ...structural,
+  ];
+  const hypothesis: GroupingHypothesis = {
+    kind: level.kind,
+    id: phraseId(level, { start, enteredAt }, goalStart),
     layer: "Phrase",
-    label: "Phrase",
-    claim: `A phrase, ending with ${cadences.length === 1 ? "a cadence" : "one of the cadences"} heard at its goal.`,
-    pattern: phrase,
+    label: level.label,
+    claim: cadences.length === 1 ? level.claims.one : level.claims.several,
+    pattern: level.closed,
     start,
     end,
     status: isOpen ? "Open" : "Ended",
     // A partly met definition is scored by the share of its conditions met, a choice of the analysis, not from a source.
-    fit: met / 6,
-    restsOn: cadences.map((each) => each.id),
-    reasons: [
-      { condition: phraseConditions.cadence, isMet: true, noteIds: [] },
-      {
-        condition: phraseConditions.noCadenceInside,
-        isMet: inside.length === 0,
-        noteIds: [],
-      },
-      {
-        condition: phraseConditions.noReturnInside,
-        isMet: !isReturnedInside,
-        noteIds: [],
-      },
-      {
-        condition: phraseConditions.noReturnAtGoal,
-        isMet: !isReturnedAtGoal,
-        noteIds: [],
-      },
-      {
-        condition: phraseConditions.pause,
-        isMet: pauses === true,
-        ...(pauses === undefined ? { isPending: true } : {}),
-        noteIds: [],
-      },
-      {
-        condition: phraseConditions.structuralGoal,
-        isMet: isStructural,
-        noteIds: [],
-      },
-    ],
+    fit: reasons.filter((each) => each.isMet).length / reasons.length,
+    restsOn: [...cadences.map((each) => each.id), ...grounds],
+    reasons,
     cadenceIds: cadences.map((each) => each.id),
     goal: goalStart,
     ...(enteredAt === undefined ? {} : { enteredAt }),
-  } satisfies PhraseHypothesis;
+  };
   return { phrase: hypothesis, isFinal };
 }
 
-function phraseId({ start, enteredAt }: Beginning, goalStart: number): string {
+function phraseId(
+  level: GroupingLevel,
+  { start, enteredAt }: Beginning,
+  goalStart: number,
+): string {
   return enteredAt === undefined
-    ? `phrase:${start}:${goalStart}`
-    : `phrase:${start}:${goalStart}:entered:${enteredAt}`;
+    ? `${level.idPrefix}:${start}:${goalStart}`
+    : `${level.idPrefix}:${start}:${goalStart}:entered:${enteredAt}`;
 }
 
 /**
- * The phrase under way from the event: begun there, with no cadence yet. Once the music goes on past the goal of a cadence that would close
- * a phrase of typical length from where it began, the phrase is better heard as closed there, and more so if the music then begins again as the phrase did.
+ * The unit under way from the event: begun there, with no cadence yet. Once the music goes on past the goal of a cadence that would close
+ * a unit of typical length from where it began, the unit is better heard as closed there, and more so if the music then begins again as the unit did.
  * A conclusive cadence, authentic or plagal (Kostka, Payne & Almén, p. 149), closes it as its tonic arrives; a progressive one only once its goal chord has ended.
  */
 function phraseUnderWay(
   heard: Heard,
+  level: GroupingLevel,
   start: number,
   cadences: readonly CadenceHypothesis[],
-): PhraseHypothesis {
+): GroupingHypothesis {
+  const { conditions } = level;
   const passed = cadences.filter(
     (each) =>
       isHeardAsGoal(each) &&
@@ -364,12 +472,12 @@ function phraseUnderWay(
       isOpeningReturnedAt(heard, start, each.goalEnd, heard.time),
   );
   return {
-    kind: "Phrase",
-    id: underWayId(start),
+    kind: level.kind,
+    id: underWayId(level, start),
     layer: "Phrase",
-    label: "Phrase",
-    claim: "A phrase begins here and has not reached its cadence yet.",
-    pattern: phraseBegun,
+    label: level.label,
+    claim: level.claims.underWay,
+    pattern: level.underWay,
     start,
     end: undefined,
     status: "Open",
@@ -377,36 +485,36 @@ function phraseUnderWay(
     fit: (1 + (passed.length === 0 ? 1 : 0) + (isReturned ? 0 : 1)) / 3,
     restsOn: [],
     reasons: [
-      { condition: phraseConditions.begun, isMet: true, noteIds: [] },
+      { condition: conditions.begun, isMet: true, noteIds: [] },
       {
-        condition: phraseConditions.noCadenceYet,
+        condition: conditions.noCadenceYet,
         isMet: passed.length === 0,
         noteIds: [],
       },
       {
-        condition: phraseConditions.noReturnInside,
+        condition: conditions.noReturnInside,
         isMet: !isReturned,
         noteIds: [],
       },
     ],
     cadenceIds: [],
-    // A phrase under way has no goal yet; its start stands in for one.
+    // A unit under way has no goal yet; its start stands in for one.
     goal: start,
   };
 }
 
-/** Whether a phrase on the best path at the event before has ended with no phrase under way heard from its end yet. */
+/** Whether a unit of the level on the best path at the event before has ended with no unit under way heard from its end yet. */
 function isFollowedByNothing(
+  level: GroupingLevel,
   hypotheses: ReadonlyMap<string, Hypothesis>,
   bestBefore: ReadonlySet<string>,
 ): boolean {
   return [...bestBefore].some((id) => {
     const best = hypotheses.get(id);
     return (
-      best?.kind === "Phrase" &&
-      best.pattern === phrase &&
+      isClosedUnitOf(level, best) &&
       best.end !== undefined &&
-      !hypotheses.has(underWayId(best.end))
+      !hypotheses.has(underWayId(level, best.end))
     );
   });
 }
@@ -415,8 +523,8 @@ function isConclusive(cadence: CadenceHypothesis): boolean {
   return cadence.cadence === "Authentic" || cadence.cadence === "Plagal";
 }
 
-function underWayId(start: number): string {
-  return `phrase-begun:${start}`;
+function underWayId(level: GroupingLevel, start: number): string {
+  return `${level.idPrefix}-begun:${start}`;
 }
 
 /**

@@ -3,7 +3,7 @@ import type { Layer, Ranking } from "#state/harmonicAnalysis/analysis.ts";
 import { detourOf, pathWithDetour } from "#state/harmonicAnalysis/detour.ts";
 import type { Rankings } from "#state/harmonicAnalysis/engine/engine.ts";
 
-/** The screen's layer for each kind of hypothesis the engine ranks. */
+/** The screen's layer for each kind of hypothesis the engine ranks and the screen shows: cadenced groups are not shown yet. */
 export const LAYERS_RANKED = {
   Bass: "Voice",
   Chord: "Harmony",
@@ -18,7 +18,7 @@ export function rankingsShownOf(
 ): Readonly<Partial<Record<Layer, Ranking>>> {
   return Object.fromEntries(
     Object.entries(rankings).flatMap(([kind, ranking]) =>
-      ranking === undefined
+      ranking === undefined || !(kind in LAYERS_RANKED)
         ? []
         : [
             [

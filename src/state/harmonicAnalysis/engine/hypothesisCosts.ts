@@ -5,6 +5,8 @@
  * and the goal of a cadence usually falls on a stronger beat than the chord before it (Kostka, Payne & Almén, p. 149).
  * A phrase under way that has gone on past eight measures pays for each measure more as a phrase that long does, since it will be at least that long when it ends.
  * A phrase ending only with a weaker cadence, of the kinds heard as interior goals, costs as much more as one holding a cadence inside it (Kostka, Payne & Almén, pp. 147–148).
+ * A cadenced group costs as a phrase does, except that its goal is structural by definition, and that only a structural cadence inside it counts against it:
+ * a cadence of limited scope ends a phrase within the group and does not close the group (Caplin, Cadence, pp. 36–37).
  * A phrase also costs more where it holds another cadence, or begins again as it began right after one, as the second phrase of a parallel period would.
  * A phrase accounts for the music up to its goal, and for the rest of its goal's chord where the next phrase follows straight on.
  * Otherwise each event after the goal costs a path as an event outside any phrase does,
@@ -13,15 +15,18 @@
  * A cited rule gives only which of two things costs more. How much more is a choice of the analysis, not from a source, and each cost says so where it is declared.
  */
 import { struckAt } from "#state/harmonicAnalysis/engine/chordJudge.ts";
+import {
+  isUnderWay,
+  levelOf,
+} from "#state/harmonicAnalysis/engine/groupingLevels.ts";
 import type {
   ChordHypothesis,
-  PhraseHypothesis,
+  GroupingHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { standingDoubts } from "#state/harmonicAnalysis/engine/openingDoubts.ts";
 import type { Stage } from "#state/harmonicAnalysis/engine/pathStage.ts";
 import {
   overlengthCost,
-  phraseConditions,
   typicalityCost,
 } from "#state/harmonicAnalysis/engine/phraseHypotheses.ts";
 import {
@@ -35,7 +40,6 @@ import {
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
-import { phraseBegun } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import {
   type Chord,
   entryOf,
@@ -246,12 +250,15 @@ function weightAt(heard: Heard, event: number): number {
 }
 
 /**
- * A phrase hypothesis as a path takes it in. What the phrase itself costs, it costs as it begins.
- * While its goal's chord still sounds, the music after its goal costs as a phrase under way does, so that the two rank as they did when the goal arrived.
- * Where the chord has ended and the path goes on to no other phrase, the events after the goal cost all at once as events outside any phrase do.
+ * A phrase or cadenced group hypothesis as a path takes it in. What the unit itself costs, it costs as it begins.
+ * While its goal's chord still sounds, the music after its goal costs as a unit under way does, so that the two rank as they did when the goal arrived.
+ * Where the chord has ended and the path goes on to no other unit, the events after the goal cost all at once as events outside any unit do.
  */
-export function phraseStage(heard: Heard, phrase: PhraseHypothesis): Stage {
-  if (phrase.pattern === phraseBegun) return underWayStage(heard, phrase);
+export function phraseStage(heard: Heard, phrase: GroupingHypothesis): Stage {
+  if (isUnderWay(phrase)) return underWayStage(heard, phrase);
+  const { conditions } = levelOf(phrase);
+  const costIf = (condition: string | undefined, cost: number) =>
+    condition !== undefined && failsCondition(phrase, condition) ? cost : 0;
   return {
     id: phrase.id,
     start: phrase.enteredAt ?? phrase.start,
@@ -270,34 +277,27 @@ export function phraseStage(heard: Heard, phrase: PhraseHypothesis): Stage {
             UNDER_WAY_PER_MEASURE,
           )
         : 0,
-    // The event at which the goal's chord ends is the first that the path gives no phrase, and costs it as such.
+    // The event at which the goal's chord ends is the first that the path gives no unit, and costs it as such.
     gapCostAfter:
       phrase.end === undefined
         ? 0
         : Math.max(0, phrase.end - 1 - phrase.goal) * PHRASELESS,
     entryCost:
       typicalityCost(heard, phrase.start, phrase.goal) +
-      (failsCondition(phrase, phraseConditions.noReturnAtGoal)
-        ? RETURN_AT_GOAL
-        : 0) +
-      (failsCondition(phrase, phraseConditions.noCadenceInside)
-        ? CADENCE_INSIDE
-        : 0) +
-      (failsCondition(phrase, phraseConditions.noReturnInside)
-        ? RETURN_INSIDE
-        : 0) +
-      (failsCondition(phrase, phraseConditions.pause) ? NO_PAUSE : 0) +
-      (failsCondition(phrase, phraseConditions.structuralGoal)
-        ? INTERIOR_GOAL
-        : 0),
+      costIf(conditions.noReturnAtGoal, RETURN_AT_GOAL) +
+      costIf(conditions.noCadenceInside, CADENCE_INSIDE) +
+      costIf(conditions.noReturnInside, RETURN_INSIDE) +
+      costIf(conditions.pause, NO_PAUSE) +
+      costIf(conditions.structuralGoal, INTERIOR_GOAL),
   };
 }
 
 /**
- * A phrase under way as a path takes it in: it costs by how long it lasts, for a cadence it is heard going on past,
- * and, once it has gone on past eight measures, for each measure more as a phrase of that length costs for it.
+ * A unit under way as a path takes it in: it costs by how long it lasts, for a cadence it is heard going on past,
+ * and, once it has gone on past eight measures, for each measure more as a unit of that length costs for it.
  */
-function underWayStage(heard: Heard, phrase: PhraseHypothesis): Stage {
+function underWayStage(heard: Heard, phrase: GroupingHypothesis): Stage {
+  const { conditions } = levelOf(phrase);
   const overlength = (event: number) =>
     overlengthCost(heard, phrase.start, event);
   return {
@@ -315,16 +315,15 @@ function underWayStage(heard: Heard, phrase: PhraseHypothesis): Stage {
       underWayCostBetween(heard, phrase.start, event, UNDER_WAY_PER_MEASURE) +
       overlength(Math.max(phrase.start, event - 1)),
     entryCost:
-      (failsCondition(phrase, phraseConditions.noCadenceYet)
-        ? CADENCE_INSIDE
-        : 0) +
-      (failsCondition(phrase, phraseConditions.noReturnInside)
-        ? RETURN_INSIDE
-        : 0),
+      (failsCondition(phrase, conditions.noCadenceYet) ? CADENCE_INSIDE : 0) +
+      (failsCondition(phrase, conditions.noReturnInside) ? RETURN_INSIDE : 0),
   };
 }
 
-function failsCondition(phrase: PhraseHypothesis, condition: string): boolean {
+function failsCondition(
+  phrase: GroupingHypothesis,
+  condition: string,
+): boolean {
   return phrase.reasons.some(
     (each) =>
       each.condition === condition && !each.isMet && each.isPending !== true,

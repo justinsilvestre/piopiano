@@ -7,7 +7,7 @@ import type { PhraseStanding } from "./phrase-standing.ts";
 type Kind = Readonly<{ kind: string; figures: readonly PhraseFigures[] }>;
 
 const LEVEL_EXPLANATION =
-  "The same figures against each level of the engine's grouping (level 1 the subphrase, level 2 the phrase a cadence ends), and against the level that matches the expert's phrases best in each piece: the one with the greater harmonic mean of the share of the expert's phrases with both bounds named and the share of its own goals at an expert's phrase end, in hindsight, the higher level where they tie (after Pearce, Müllensiefen & Wiggins 2010, §4.2).";
+  "The same figures against each level of the engine's grouping (level 1 the engine's phrase, which any cadence may end, level 2 its cadenced group, one or more phrases a structural cadence closes), and against the level that matches the expert's phrases best in each piece: the one with the greater harmonic mean of the share of the expert's phrases with both bounds named and the share of its own goals at an expert's phrase end, in hindsight, the higher level where they tie (after Pearce, Müllensiefen & Wiggins 2010, §4.2).";
 
 const LEVEL_FALSE_EXPLANATION =
   "Phrase ends no expert gives, in hindsight, at each level and at the best-matching one, with the number of pieces in which each level matches best.";

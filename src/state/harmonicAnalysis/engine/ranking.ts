@@ -7,6 +7,7 @@
  */
 
 import type { Ranking, Segment } from "#state/harmonicAnalysis/analysis.ts";
+import { levelOf } from "#state/harmonicAnalysis/engine/groupingLevels.ts";
 import { varianceCostsAmong } from "#state/harmonicAnalysis/engine/harmonicVariance.ts";
 import { isBeyondHindsight } from "#state/harmonicAnalysis/engine/hindsight.ts";
 import {
@@ -46,15 +47,17 @@ import {
 } from "#state/harmonicAnalysis/engine/settledPath.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
-import {
-  phrase,
-  phraseBegun,
-} from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { chordId } from "#state/harmonicAnalysis/patterns/chord.ts";
 
 /** How far behind the best path the best path through a hypothesis may fall before it becomes unlikely, in the units of `hypothesisCosts.ts`.
- * The size of each margin is a choice, not from a source or from theory. It sets how many readings stay offered. */
-export const MARGINS = { Bass: 2, Chord: 2, Phrase: 2 } as const;
+ * The size of each margin is a choice, not from a source or from theory. It sets how many readings stay offered.
+ * Cadenced groups are given the phrases' margin, which is a choice as well. */
+export const MARGINS = {
+  Bass: 2,
+  Chord: 2,
+  Phrase: 2,
+  CadencedGroup: 2,
+} as const;
 
 /** A shortfall this little past the margin is at the margin, since sums of fractions may differ in their last digits. */
 export const TOLERANCE = 1e-9;
@@ -65,6 +68,8 @@ export const unlikelyConditions = {
     "Another way of dividing the music into chords leaves fewer notes outside its chords, changes chord on stronger beats, or lets a dominant go on to its tonic.",
   Phrase:
     "Another way of dividing the music into phrases gives phrases nearer four or eight measures long, with cadences on stronger beats, and starts a new phrase where the opening comes back after a cadence.",
+  CadencedGroup:
+    "Another way of grouping the phrases under structural cadences gives groups nearer four or eight measures long, with cadences on stronger beats, and starts a new group where the opening comes back after such a cadence.",
 } as const;
 
 /** The layers ranked here. */
@@ -152,10 +157,11 @@ export function rankLayer(
   const settledBest = start?.settledBest ?? [];
   const windowBest = bestPath(tables);
   const best = joinedPaths(settledBest, windowBest);
-  // A hypothesis the best path takes in, before the start or after it, falls behind it by nothing. A phrase is taken whole,
+  // A hypothesis the best path takes in, before the start or after it, falls behind it by nothing. A unit of grouping is taken whole,
   // so one that the best path took in before the start is measured, from the start on, by the best path through it.
+  const isGrouping = kind === "Phrase" || kind === "CadencedGroup";
   const onBest = new Set(
-    (kind === "Phrase" ? windowBest : best).map((step) => step.id),
+    (isGrouping ? windowBest : best).map((step) => step.id),
   );
   const shortfalls = new Map(
     [...shortfallsOf(tables)].map(([id, shortfall]) => [
@@ -164,11 +170,11 @@ export function rankLayer(
     ]),
   );
   const isWithin = (each: Hypothesis) => !isBeyondHindsight(each, horizon);
-  // A phrase opens only once its cadence is heard, so it is weighed at once; any other hypothesis waits for the notes after it opens.
+  // A unit of grouping opens only once its cadence is heard, so it is weighed at once; any other hypothesis waits for the notes after it opens.
   const isUnlikely = (each: Hypothesis) =>
     isWithin(each) &&
     (shortfalls.get(each.id) ?? 0) > MARGINS[kind] + TOLERANCE &&
-    (kind === "Phrase" || (before.has(each.id) && !isYoung(heard, each)));
+    (isGrouping || (before.has(each.id) && !isYoung(heard, each)));
   const reason: Reason = {
     condition: unlikelyConditions[kind],
     isMet: false,
@@ -211,7 +217,7 @@ export function rankLayer(
       ...each,
       status: "Unlikely",
       reasons: [reason],
-      ...(each.kind === "Phrase"
+      ...(each.kind === "Phrase" || each.kind === "CadencedGroup"
         ? { shortfallSetAside: shortfalls.get(each.id) }
         : {}),
     })),
@@ -240,13 +246,17 @@ function segmentsById(
   return found;
 }
 
-/** Phrases are ranked as single phrases, heard to their cadence or under way: pairs, periods, and their parts are built from the phrases kept. */
+/**
+ * Phrases are ranked as single phrases, heard to their cadence or under way: pairs, periods, and their parts are built from the phrases kept.
+ * Cadenced groups are ranked likewise, heard to their cadence or under way.
+ */
 export function isRanked(hypothesis: Hypothesis, kind: RankedKind): boolean {
+  if (hypothesis.kind !== kind) return false;
+  if (hypothesis.kind !== "Phrase" && hypothesis.kind !== "CadencedGroup")
+    return true;
+  const level = levelOf(hypothesis);
   return (
-    hypothesis.kind === kind &&
-    (kind !== "Phrase" ||
-      hypothesis.pattern === phrase ||
-      hypothesis.pattern === phraseBegun)
+    hypothesis.pattern === level.closed || hypothesis.pattern === level.underWay
   );
 }
 
@@ -275,7 +285,8 @@ export function stageOf(
         resolution(previousId) + variance(previousId),
     };
   }
-  if (hypothesis.kind === "Phrase") return phraseStage(heard, hypothesis);
+  if (hypothesis.kind === "Phrase" || hypothesis.kind === "CadencedGroup")
+    return phraseStage(heard, hypothesis);
   throw new Error(`No ranking for ${hypothesis.kind}.`);
 }
 

@@ -257,3 +257,40 @@ describe("phrases weighed by the engine", () => {
     ).toBe("Open");
   });
 });
+
+describe("cadenced groups heard by the engine", () => {
+  const period = () => snapshotsOf(chords(...antecedent, ...consequent));
+  const V6 = ["B2", "D4", "G4", "D5"];
+  /** Seven measures whose fourth ends on an inverted imperfect authentic cadence (V⁶–I), followed by a half and a perfect authentic cadence. */
+  const withInvertedCadence = () =>
+    snapshotsOf(
+      chords(I, IV, I, IV, I, ii6, V6, I, IV, ii6, V, I, ii6, V7, I, I),
+    );
+  const goalsOf = (
+    snapshots: ReturnType<typeof snapshotsOf>,
+    kind: "Phrase" | "CadencedGroup",
+  ) =>
+    [...(snapshots.at(-1)?.hypotheses.values() ?? [])].flatMap((each) =>
+      each.kind === kind && each.cadenceIds.length > 0 ? [each.goal] : [],
+    );
+
+  it("hears a cadenced group closed by the antecedent's half cadence", () => {
+    expect(hypothesisAt(period(), 15, "cadenced-group:0:6")?.status).toBe(
+      "Ended",
+    );
+  });
+
+  it("rests a cadenced group on the phrases that end at its goal", () => {
+    expect(hypothesisAt(period(), 15, "cadenced-group:0:6")?.restsOn).toContain(
+      "phrase:0:6",
+    );
+  });
+
+  it("hears a phrase ending with an inverted imperfect authentic cadence", () => {
+    expect(goalsOf(withInvertedCadence(), "Phrase")).toContain(7);
+  });
+
+  it("closes no cadenced group with an inverted imperfect authentic cadence", () => {
+    expect(goalsOf(withInvertedCadence(), "CadencedGroup")).not.toContain(7);
+  });
+});

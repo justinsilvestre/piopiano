@@ -48,7 +48,7 @@ const FOUR_MEASURES = { start: 0, end: 3 };
 describe("phraseStandingOf", () => {
   it("finds a phrase with the same start and goal named", () => {
     expect(
-      phraseStandingOf(FOUR_MEASURES, readingOf([phraseFrom(0, 12)]), LOOK, 2),
+      phraseStandingOf(FOUR_MEASURES, readingOf([phraseFrom(0, 12)]), LOOK, 1),
     ).toBe("Named");
   });
 
@@ -58,26 +58,26 @@ describe("phraseStandingOf", () => {
         FOUR_MEASURES,
         readingOf([phraseFrom(0, 12)], { "phrase:0:12": 1 }),
         LOOK,
-        2,
+        1,
       ),
     ).toBe("MostLikely");
   });
 
   it("allows a beat's difference at either end", () => {
     expect(
-      phraseStandingOf(FOUR_MEASURES, readingOf([phraseFrom(1, 13)]), LOOK, 2),
+      phraseStandingOf(FOUR_MEASURES, readingOf([phraseFrom(1, 13)]), LOOK, 1),
     ).toBe("Named");
   });
 
   it("finds a live phrase that shares only its goal as other bounds", () => {
     expect(
-      phraseStandingOf(FOUR_MEASURES, readingOf([phraseFrom(4, 12)]), LOOK, 2),
+      phraseStandingOf(FOUR_MEASURES, readingOf([phraseFrom(4, 12)]), LOOK, 1),
     ).toBe("OtherBounds");
   });
 
   it("finds a live phrase that shares only its start as other bounds", () => {
     expect(
-      phraseStandingOf(FOUR_MEASURES, readingOf([phraseFrom(0, 20)]), LOOK, 2),
+      phraseStandingOf(FOUR_MEASURES, readingOf([phraseFrom(0, 20)]), LOOK, 1),
     ).toBe("OtherBounds");
   });
 
@@ -87,7 +87,7 @@ describe("phraseStandingOf", () => {
         FOUR_MEASURES,
         readingOf([phraseFrom(0, 12, { status: "Unlikely" })]),
         LOOK,
-        2,
+        1,
       ),
     ).toBe("SetAside");
   });
@@ -98,7 +98,7 @@ describe("phraseStandingOf", () => {
         FOUR_MEASURES,
         readingOf([phraseFrom(0, 12, { pattern: phraseBegun })]),
         LOOK,
-        2,
+        1,
       ),
     ).toBe("NeverNamed");
   });
@@ -109,7 +109,7 @@ describe("phraseStandingOf", () => {
         { start: undefined, end: 3 },
         readingOf([phraseFrom(4, 12)]),
         LOOK,
-        2,
+        1,
       ),
     ).toBe("Named");
   });
@@ -118,13 +118,13 @@ describe("phraseStandingOf", () => {
 describe("isGoalNamed", () => {
   it("finds the goal named by a live phrase that begins elsewhere", () => {
     expect(
-      isGoalNamed(FOUR_MEASURES, readingOf([phraseFrom(4, 12)]), LOOK, 2),
+      isGoalNamed(FOUR_MEASURES, readingOf([phraseFrom(4, 12)]), LOOK, 1),
     ).toBe(true);
   });
 
   it("finds no goal named where a live phrase ends elsewhere", () => {
     expect(
-      isGoalNamed(FOUR_MEASURES, readingOf([phraseFrom(0, 20)]), LOOK, 2),
+      isGoalNamed(FOUR_MEASURES, readingOf([phraseFrom(0, 20)]), LOOK, 1),
     ).toBe(false);
   });
 });
@@ -136,7 +136,7 @@ describe("falsePhrasesOf", () => {
         [FOUR_MEASURES],
         readingOf([phraseFrom(0, 12), phraseFrom(12, 28)]),
         LOOK,
-        2,
+        1,
       ),
     ).toEqual([7]);
   });
