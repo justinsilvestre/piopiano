@@ -9,7 +9,10 @@ const C_MAJOR = 0;
 const C_MINOR = 12;
 const G_MAJOR = 7;
 
-/** The credits of a segment of the pitch classes over the bass, lasting two seconds. */
+/** C major's dominant triad over its root. */
+const G_OVER_G = { pitchClasses: maskOf(7, 11, 2), bassPitchClass: 7 };
+
+/** The credits of a segment of the pitch classes over the bass, lasting two seconds, after a segment of C major's dominant triad over its root. */
 function creditsOf(
   bassPitchClass: number | undefined,
   ...pitchClasses: number[]
@@ -17,6 +20,7 @@ function creditsOf(
   const mask = maskOf(...pitchClasses);
   return heldDominantCreditsOf(
     { pitchClasses: mask, bassPitchClass },
+    G_OVER_G,
     keyScoresOf({ pitchClasses: mask, seconds: 2 }),
   );
 }
@@ -61,5 +65,32 @@ describe("heldDominantCreditsOf", () => {
 
   it("credits nothing in a segment with no note", () => {
     expect(creditsOf(undefined)).toBeUndefined();
+  });
+
+  describe("when the segment before does not sound the same dominant over its root", () => {
+    const creditsAfter = (
+      before: Parameters<typeof heldDominantCreditsOf>[1],
+    ) =>
+      heldDominantCreditsOf(
+        G_OVER_G,
+        before,
+        keyScoresOf({ pitchClasses: G_OVER_G.pitchClasses, seconds: 2 }),
+      );
+
+    it("credits nothing after a segment over another bass", () => {
+      expect(
+        creditsAfter({ pitchClasses: maskOf(7, 11, 2), bassPitchClass: 11 }),
+      ).toBeUndefined();
+    });
+
+    it("credits nothing after a segment with a note outside the dominant seventh", () => {
+      expect(
+        creditsAfter({ pitchClasses: maskOf(7, 0, 4), bassPitchClass: 7 }),
+      ).toBeUndefined();
+    });
+
+    it("credits nothing at the first segment", () => {
+      expect(creditsAfter(undefined)).toBeUndefined();
+    });
   });
 });

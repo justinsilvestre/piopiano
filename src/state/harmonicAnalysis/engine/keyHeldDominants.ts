@@ -24,15 +24,23 @@ export type SegmentSound = Readonly<{
  * or undefined where no key earns anything.
  * Where the segment holds a key's dominant over its root, staying in that key earns enough that the key scores no less there than the major key on its fifth degree,
  * whose tonic triad the dominant triad is: the held dominant counts for its key as fully as for that one, and no more.
- * A segment holds a key's dominant over its root when its lowest note is the key's fifth degree and every pitch class in it belongs to the key's dominant seventh chord.
+ * A segment sounds a key's dominant over its root when its lowest note is the key's fifth degree and every pitch class in it belongs to the key's dominant seventh chord.
+ * The dominant is held when the segment before sounds it over the same root as well, so that it is sustained across the two,
+ * as the dominant harmony a section goes on with is, and as the chord a pedal embellishes sounds at both its ends (Burstein and Straus, pp. 286, 493).
  * Both keys on the tonic a fifth below the bass qualify, the major and the minor.
  */
 export function heldDominantCreditsOf(
   sound: SegmentSound,
+  soundBefore: SegmentSound | undefined,
   scores: Float64Array,
 ): Float64Array | undefined {
   const { pitchClasses, bassPitchClass: root } = sound;
-  if (root === undefined || !isWithinDominantSeventh(pitchClasses, root))
+  if (
+    root === undefined ||
+    soundBefore?.bassPitchClass !== root ||
+    !isWithinDominantSeventh(pitchClasses, root) ||
+    !isWithinDominantSeventh(soundBefore.pitchClasses, root)
+  )
     return undefined;
   const tonic = (root + 5) % 12;
   const dominantKey = scores[root] ?? 0;

@@ -178,11 +178,12 @@ function segmentWeigher(heard: Heard): (segment: number) => WeighedSegment {
     const known = weighed.get(segment);
     if (known !== undefined) return known;
     const notes = heardSegmentOf(heard, segment);
+    const before = segment > 0 ? heardSegmentOf(heard, segment - 1) : undefined;
     const scores = keyScoresOf(notes);
     const result = {
       heard: notes,
       scores,
-      credits: heldDominantCreditsOf(notes, scores),
+      credits: heldDominantCreditsOf(notes, before, scores),
     };
     weighed.set(segment, result);
     return result;
