@@ -84,14 +84,24 @@ export type Judgement = Readonly<{
 
 export type Resolved = Readonly<{ pending: Pending; role: Role }>;
 
+/**
+ * The chord as the notes of the event bear on it. A known pedal struck again beneath it is neither a member nor a decoration of a chord that leaves it out:
+ * the pedal goes on beneath the chords above it, which decorate it rather than it them, and it may be struck again (Kostka, Payne & Almén, p. 210).
+ */
 export function judgeEvent(
   heard: Heard,
   hypothesis: ChordHypothesis,
   eventIndex: number,
+  isPedalRestrike: (note: ObservedNote) => boolean = () => false,
 ): Judgement {
   if (!isLive(hypothesis)) return { hypothesis, tolerated: [], resolved: [] };
   const members = pitchClassesOf(hypothesis.chord);
   const isMember = (note: ObservedNote) => members.includes(note.pitchClass);
+  const isPedalBelow = (note: ObservedNote | undefined) =>
+    note !== undefined && !isMember(note) && isPedalRestrike(note);
+  const pendingBefore = hypothesis.pending.filter(
+    (each) => !isPedalBelow(noteOf(heard, each.noteId)),
+  );
   const leaving = (pending: Pending) => {
     const note = noteOf(heard, pending.noteId);
     const after = note === undefined ? undefined : nextInLine(heard, note);
@@ -117,14 +127,14 @@ export function judgeEvent(
       ? undefined
       : roleLeftAs(pending, after, isMember(after));
   };
-  const failed = hypothesis.pending.filter(
+  const failed = pendingBefore.filter(
     (pending) => isAnswered(pending) && roleLeft(pending) === undefined,
   );
-  const resolved = hypothesis.pending.flatMap((pending) => {
+  const resolved = pendingBefore.flatMap((pending) => {
     const role = isAnswered(pending) ? roleLeft(pending) : undefined;
     return role === undefined ? [] : [{ pending, role }];
   });
-  let pending = hypothesis.pending.filter((each) => !isAnswered(each));
+  let pending = pendingBefore.filter((each) => !isAnswered(each));
   let memberIds = hypothesis.memberIds;
   let end = Math.min(
     hypothesis.end ?? Number.POSITIVE_INFINITY,
@@ -139,7 +149,9 @@ export function judgeEvent(
     noteIds: [each.noteId],
   }));
   const tolerated: Pending[] = [];
-  const struck = struckAt(heard, eventIndex);
+  const struck = struckAt(heard, eventIndex).filter(
+    (note) => !isPedalBelow(note),
+  );
   // Each note outside the chord would cost it little as an ornament, but the costs of several add up, and notes just struck count
   // for little before their length is known; so three or more struck together with none of its members sounding end it here.
   const isLeftBehind =
@@ -168,7 +180,7 @@ export function judgeEvent(
         heard,
         note,
         members,
-        [...hypothesis.pending, ...pending],
+        [...pendingBefore, ...pending],
         eventIndex === hypothesis.start,
       );
       if (approach !== undefined) {

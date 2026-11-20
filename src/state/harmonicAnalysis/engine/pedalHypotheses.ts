@@ -25,7 +25,9 @@ import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
   type Heard,
   noteOf,
+  soundingAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
+import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
 import {
   modulo,
   nameOf,
@@ -333,4 +335,25 @@ export function pedalNotesFinder(
           : [],
       ),
     );
+}
+
+/**
+ * Finds whether a note strikes a live pedal again: a note of the pedal's pitch class, struck after the pedal begins and before it ends,
+ * with no note sounding below it, in whatever octave. A pedal may be struck again rather than held (Kostka, Payne & Almén, p. 210).
+ */
+export function pedalRestrikeFinder(
+  heard: Heard,
+  hypotheses: Iterable<Hypothesis>,
+): (note: ObservedNote) => boolean {
+  const pedals = [...hypotheses].flatMap((each) =>
+    each.kind === "Pedal" && isLive(each) ? [each] : [],
+  );
+  return (note) =>
+    pedals.some(
+      (pedal) =>
+        pedal.pitchClass === note.pitchClass &&
+        pedal.start < note.eventIndex &&
+        (pedal.end === undefined || note.eventIndex < pedal.end),
+    ) &&
+    soundingAt(heard, note.eventIndex).every((each) => each.midi >= note.midi);
 }
