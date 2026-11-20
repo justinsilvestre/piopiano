@@ -145,6 +145,60 @@ describe("cadenceFiguresOf", () => {
         ).references[0]?.atTheTime,
       ).toBe("NeverNamed");
     });
+
+    it("gives where the cadence arrives in whole notes", () => {
+      expect(figures(CADENCE, []).references[0]?.onset).toBe(3);
+    });
+
+    it("gives the lengths of its measure and of a beat there", () => {
+      const [result] = figures(CADENCE, []).references;
+      expect([result?.measureLength, result?.beat]).toEqual([1, 0.25]);
+    });
+  });
+
+  describe("where its cadence is set aside in hindsight", () => {
+    const setAside = (reasons: CadenceHypothesis["reasons"]) => ({
+      ...cadence(M4, "Authentic", "Closed"),
+      reasons,
+    });
+    const reason = (condition: string, more: object = {}) => ({
+      condition,
+      isMet: false,
+      noteIds: [],
+      ...more,
+    });
+
+    it("gives the conditions of its definition that are not met", () => {
+      expect(
+        figures(CADENCE, [setAside([reason("It ends a phrase.")])])
+          .references[0]?.unmet,
+      ).toEqual(["It ends a phrase."]);
+    });
+
+    it("leaves out conditions that may still be met", () => {
+      expect(
+        figures(CADENCE, [
+          setAside([reason("It ends a phrase.", { isPending: true })]),
+        ]).references[0]?.unmet,
+      ).toEqual([]);
+    });
+
+    it("leaves out findings", () => {
+      expect(
+        figures(CADENCE, [
+          setAside([reason("A rival is likelier.", { isFinding: true })]),
+        ]).references[0]?.unmet,
+      ).toEqual([]);
+    });
+
+    it("gives none while a cadence of the family is live", () => {
+      expect(
+        figures(CADENCE, [
+          setAside([reason("It ends a phrase.")]),
+          { ...cadence(M4), id: "live" },
+        ]).references[0]?.unmet,
+      ).toEqual([]);
+    });
   });
 
   describe("where no expert gives a cadence", () => {

@@ -34,7 +34,12 @@ export type CadenceStanding =
   | "SetAside"
   | "NeverNamed";
 
-/** An expert's cadence, where it is, and what the engine names there at the time and in hindsight. */
+/**
+ * An expert's cadence, where it is, and what the engine names there at the time and in hindsight.
+ * `onset` is where it arrives in whole notes, and `measureLength` and `beat` are the lengths of its measure and of a beat there.
+ * Where the engine names no cadence of the family there in hindsight, `unmet` gives the conditions of the family's definition
+ * that its set-aside hypotheses there fail.
+ */
 export type CadenceResult = Readonly<{
   kind: CadenceKind;
   agreement: CadenceAgreement;
@@ -44,6 +49,10 @@ export type CadenceResult = Readonly<{
   key: string;
   atTheTime: CadenceStanding;
   hindsight: CadenceStanding;
+  onset: number;
+  measureLength: number;
+  beat: number;
+  unmet: readonly string[];
 }>;
 
 /**
@@ -113,6 +122,14 @@ export function cadenceFiguresOf(
       where: where(each.onset, each.measure),
       key: keyName(each.key),
       ...standingsOf(each.onset, each.measure, familyOfKind(each.kind)),
+      onset: each.onset,
+      measureLength: score.spans.get(each.measure)?.length ?? 0,
+      beat: score.beatLengthAt(each.measure),
+      unmet: unmetAt(look, last, {
+        onset: each.onset,
+        measure: each.measure,
+        family: familyOfKind(each.kind),
+      }),
     })),
     differences: differPlacesOf(reference.cadences, score).map((each) => {
       const offered = (moment: "atTheTime" | "hindsight") =>
@@ -168,6 +185,16 @@ function standingAt(
   target: Target,
 ): CadenceStanding {
   if (reading === undefined) return "NeverNamed";
+  const { near, same } = cadencesNear(look, reading, target);
+  const live = same.filter(isLive);
+  if (live.some((each) => isMostLikely(reading, each))) return "Preferred";
+  if (live.length > 0) return "Named";
+  if (near.some(isLive)) return "OtherKind";
+  return same.length > 0 ? "SetAside" : "NeverNamed";
+}
+
+/** The cadences, settled or not, arriving within a beat of the target, and those of them of its family. */
+function cadencesNear(look: Look, reading: Reading, target: Target) {
   const beat = look.score.beatLengthAt(target.measure);
   const [from, to] = eventsWithin(
     look.onsets,
@@ -182,11 +209,27 @@ function standingAt(
   const same = near.filter(
     (each) => familyOfKind(kindOfCadence(each)) === target.family,
   );
-  const live = same.filter(isLive);
-  if (live.some((each) => isMostLikely(reading, each))) return "Preferred";
-  if (live.length > 0) return "Named";
-  if (near.some(isLive)) return "OtherKind";
-  return same.length > 0 ? "SetAside" : "NeverNamed";
+  return { near, same };
+}
+
+/**
+ * Where no cadence of the target's family is live, the conditions of the family's definition that its hypotheses there fail, each once,
+ * leaving out findings and conditions that may still be met.
+ */
+function unmetAt(
+  look: Look,
+  reading: Reading | undefined,
+  target: Target,
+): readonly string[] {
+  if (reading === undefined) return [];
+  const { same } = cadencesNear(look, reading, target);
+  if (same.some(isLive)) return [];
+  const failed = same.flatMap((each) =>
+    each.reasons.filter(
+      (reason) => !reason.isMet && !reason.isFinding && !reason.isPending,
+    ),
+  );
+  return [...new Set(failed.map((reason) => reason.condition))].sort();
 }
 
 /** Where the cadence's goal chord begins, and where the cadence is heard from. */

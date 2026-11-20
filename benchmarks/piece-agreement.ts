@@ -25,6 +25,7 @@ import { type Differences, differencesOf } from "./expert-differences.ts";
 import { expertTimelineOf } from "./expert-timeline.ts";
 import { type LabelAgreement, labelAgreementsOf } from "./label-agreement.ts";
 import { type Alignment, alignmentOf } from "./label-fit.ts";
+import { type MeasureTable, measureTableOf } from "./measure-table.ts";
 import { type PedalFigures, pedalFiguresOf } from "./pedal-figures.ts";
 import { dcmlPedalsOf, romanTextPedalsOf } from "./pedal-references.ts";
 import { type PhraseFigures, phraseFiguresOf } from "./phrase-figures.ts";
@@ -44,6 +45,7 @@ import {
 } from "./reading-retention.ts";
 import { referenceCadencesOf } from "./reference-cadences.ts";
 import { type Passage, passageOf } from "./reference-passage.ts";
+import { type RestsOnTable, restsOnTableOf } from "./rests-on.ts";
 import { themeEndOf as themeEndIn } from "./theme-end.ts";
 
 /**
@@ -90,6 +92,9 @@ export type PieceMeasurement = Readonly<{
   phrases: PhraseFigures;
   pedals: PedalFigures;
   segmentation: readonly ExpertSegmentation[];
+  /** Which kinds of hypothesis rest on which, as the last snapshot shows it. */
+  restsOn: RestsOnTable;
+  measures: MeasureTable;
   details: readonly ExpertDetail[];
 }> &
   PieceReadings;
@@ -158,6 +163,8 @@ export function scoredPiece(
       })),
       preferredChordsOf(snapshots, onsets, endOf(passage)),
     ),
+    restsOn: restsOnTableOf(snapshots.at(-1)?.hypotheses ?? new Map()),
+    measures: measureTableOf(passage.spans, passage.steps),
     details,
     ...pieceReadingsOf(
       job.experts.map((each, index) => ({
