@@ -16,10 +16,12 @@ import {
   type TestEvent,
 } from "#state/harmonicAnalysis/observations/passageForTest.ts";
 
-const I = ["C3", "E4", "G4", "C5"];
-const IV = ["F3", "F4", "A4", "C5"];
-const V = ["G2", "D4", "G4", "B4"];
-const D = ["D3", "D4", "F#4", "A4"];
+/** Triads in first inversion, so that no segment holds a dominant over its root (see `keyHeldDominants.ts`), with C major's dominant also in root position. */
+const I = ["E3", "E4", "G4", "C5"];
+const IV = ["A3", "F4", "A4", "C5"];
+const V = ["B2", "D4", "G4", "B4"];
+const V_OVER_ROOT = ["G2", "D4", "G4", "B4"];
+const D = ["F#3", "D4", "F#4", "A4"];
 const Gmaj7 = ["G3", "B3", "D4", "F#4"];
 
 /** Half-note chords, each a segment of its own: a cadence in C major twice, then G major with its F♯. */
@@ -72,10 +74,10 @@ describe("steppedKeyLayer", () => {
     });
 
     it("offers no more keys at once than those that fall least behind and the key held before", () => {
-      const E = ["E3", "E4", "G#4", "B4"];
-      const A = ["A2", "E4", "A4", "C#5"];
-      const Bb = ["Bb2", "D4", "F4", "Bb4"];
-      const Eb = ["Eb3", "Eb4", "G4", "Bb4"];
+      const E = ["G#3", "E4", "G#4", "B4"];
+      const A = ["C#3", "E4", "A4", "C#5"];
+      const Bb = ["D3", "D4", "F4", "Bb4"];
+      const Eb = ["G3", "Eb4", "G4", "Bb4"];
       const sequence = layersOf(chords(I, V, E, A, D, V, I, Bb, Eb, Bb, IV, I));
       const held = new Map<string, Hypothesis>();
       const openCounts = sequence.map((layer) => {
@@ -235,6 +237,23 @@ describe("steppedKeyLayer", () => {
           0,
         ),
       ).toBeCloseTo(0.6);
+    });
+  });
+
+  describe("when the dominant is held after a cadence", () => {
+    const preferredAtEnd = (dominant: readonly string[]) => {
+      const end = layersOf(
+        chords(I, IV, V, I, ...Array.from({ length: 10 }, () => dominant)),
+      ).at(-1) as KeyLayer;
+      return end.ranking.best.at(-1)?.id;
+    };
+
+    it("keeps the key through its dominant held over its root", () => {
+      expect(preferredAtEnd(V_OVER_ROOT)).toBe("key:0:C");
+    });
+
+    it("moves to the dominant key where the dominant is held over another note", () => {
+      expect(preferredAtEnd(V)).toMatch(/:G$/);
     });
   });
 

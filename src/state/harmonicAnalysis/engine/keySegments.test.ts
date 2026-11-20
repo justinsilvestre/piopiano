@@ -92,6 +92,16 @@ describe("heardSegmentOf", () => {
     it("counts no pitch class once every note has ended", () => {
       expect(heardSegmentOf(heardUpTo(passage, 3), 3).pitchClasses).toBe(0);
     });
+
+    it("takes the lowest of its notes as its bass", () => {
+      expect(heardSegmentOf(heardUpTo(passage, 3), 0).bassPitchClass).toBe(0);
+    });
+
+    it("has no bass once every note has ended", () => {
+      expect(
+        heardSegmentOf(heardUpTo(passage, 3), 3).bassPitchClass,
+      ).toBeUndefined();
+    });
   });
 
   it("gives a segment after the latest event's nothing", () => {

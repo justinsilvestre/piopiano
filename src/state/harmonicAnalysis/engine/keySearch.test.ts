@@ -48,10 +48,22 @@ const scoresByEvent: readonly (readonly Float64Array[])[] =
     ]),
   );
 
-function segmentsOf(scores: readonly Float64Array[]): SegmentScores {
+/** Credits for staying in C major at the fourth segment and in A minor at the eighth, large enough to change the best labelling. */
+const CREDITS = Array.from({ length: SEGMENT_MASKS.length }, (_, segment) => {
+  if (segment !== 3 && segment !== 7) return undefined;
+  const row = new Float64Array(KEY_COUNT);
+  row[segment === 3 ? 0 : 21] = 20;
+  return row;
+});
+
+function segmentsOf(
+  scores: readonly Float64Array[],
+  credits: readonly (Float64Array | undefined)[] = [],
+): SegmentScores {
   return {
     count: scores.length,
     scoreOf: (segment) => scores[segment] ?? new Float64Array(KEY_COUNT),
+    stayingCreditOf: (segment) => credits[segment],
     secondsAt: (segment) => segment * SECONDS_APART,
     pitchClassesOf: () => 0,
   };
@@ -59,12 +71,13 @@ function segmentsOf(scores: readonly Float64Array[]): SegmentScores {
 
 function searchesWithWindow(
   windowStartOf: (latest: number) => number,
+  credits: readonly (Float64Array | undefined)[] = [],
 ): readonly KeySearch[] {
   let state = newKeySearch();
   return scoresByEvent.map((scores) => {
     const search = searchKeys(
       state,
-      segmentsOf(scores),
+      segmentsOf(scores, credits),
       windowStartOf(scores.length - 1),
     );
     state = search.state;
@@ -149,6 +162,61 @@ describe("searchKeys", () => {
         return visited;
       });
       expect(Math.max(...visitedByEvent)).toBe(4);
+    });
+  });
+
+  describe("when staying in a key earns a credit", () => {
+    const analysesWithCredits = scoresByEvent.map((scores) =>
+      analyseKeys(scores, CHANGE_PENALTY, CREDITS),
+    );
+
+    it("prefers the keys of a search over the whole passage with the credits at every event", () => {
+      expect(searchesWithWindow(() => 0, CREDITS).map(preferredOf)).toEqual(
+        analysesWithCredits.map((analysis) => Array.from(analysis.preferred)),
+      );
+    });
+
+    it("gives the shortfalls of a search over the whole passage with the credits at every event", () => {
+      expect(searchesWithWindow(() => 0, CREDITS).map(shortfallsOf)).toEqual(
+        analysesWithCredits.map((analysis) => Array.from(analysis.shortfall)),
+      );
+    });
+
+    it("gives the shortfalls of a whole-passage search with the credits within a moving window", () => {
+      const scores = scoresByEvent.at(-1) ?? [];
+      const analysis = analyseKeys(scores, CHANGE_PENALTY, CREDITS);
+      const first = scores.length - 3;
+      const searches = searchesWithWindow(
+        (latest) => Math.max(0, latest - 2),
+        CREDITS,
+      );
+      expect(
+        shortfallsOf(searches.at(-1) as KeySearch).slice(first * KEY_COUNT),
+      ).toEqual(Array.from(analysis.shortfall.slice(first * KEY_COUNT)));
+    });
+
+    it("changes the best labelling", () => {
+      expect(
+        preferredOf(searchesWithWindow(() => 0, CREDITS).at(-1) as KeySearch),
+      ).not.toEqual(
+        preferredOf(searchesWithWindow(() => 0).at(-1) as KeySearch),
+      );
+    });
+
+    it("does not credit a labelling that enters the key at the segment", () => {
+      const scores = [
+        new Float64Array(KEY_COUNT).fill(-20),
+        new Float64Array(KEY_COUNT),
+      ];
+      (scores[0] as Float64Array)[2] = 10;
+      const credit = new Float64Array(KEY_COUNT);
+      credit[0] = 10;
+      const search = searchKeys(
+        newKeySearch(),
+        segmentsOf(scores, [undefined, credit]),
+        0,
+      );
+      expect(shortfallAt(search, 1, 0)).toBeCloseTo(CHANGE_PENALTY);
     });
   });
 

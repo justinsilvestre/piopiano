@@ -7,10 +7,14 @@ export type KeyAnalysis = Readonly<{
   shortfall: Float32Array;
 }>;
 
-/** Labels every segment by dynamic programming over all of them, with a backward pass for the shortfalls. */
+/**
+ * Labels every segment by dynamic programming over all of them, with a backward pass for the shortfalls.
+ * A labelling that stays in a key from one segment to the next earns that segment's credit for the key, if it has one.
+ */
 export function analyseKeys(
   scores: readonly Float64Array[],
   penalty: number,
+  credits: readonly (Float64Array | undefined)[] = [],
 ): KeyAnalysis {
   const count = scores.length;
   const forward = scores.map(() => new Float64Array(KEY_COUNT));
@@ -26,7 +30,7 @@ export function analyseKeys(
     const bestBefore = argmax(before);
     const switched = (before[bestBefore] as number) - penalty;
     for (let key = 0; key < KEY_COUNT; key++) {
-      const stay = before[key] as number;
+      const stay = (before[key] as number) + (credits[s]?.[key] ?? 0);
       const isStay = stay >= switched;
       here[key] = (own[key] as number) + (isStay ? stay : switched);
       (from[s] as Int8Array)[key] = isStay ? key : bestBefore;
@@ -45,7 +49,9 @@ export function analyseKeys(
     const here = backward[s] as Float64Array;
     for (let key = 0; key < KEY_COUNT; key++)
       here[key] = Math.max(
-        (next[key] as number) + (after[key] as number),
+        (next[key] as number) +
+          (after[key] as number) +
+          (credits[s + 1]?.[key] ?? 0),
         bestNext - penalty,
       );
   }
