@@ -43,7 +43,7 @@ export function bassesDrawnAt(
 }
 
 /** Finds whether a note lies in a voice above the bass, as the readings of the voices live after the event hear it. */
-function isAboveTheBassFinder(
+export function isAboveTheBassFinder(
   analysis: Analysis,
   eventIndex: number,
 ): (noteId: number | undefined) => boolean {
