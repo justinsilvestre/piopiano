@@ -1,5 +1,7 @@
 /** Writes as Markdown what the engine does with the experts' phrases: tables by kind of piece for the summary, and a line per phrase for a piece's report. */
+import { lScoresOf } from "./l-measure.ts";
 import type { PhraseFigures, PhraseResult } from "./phrase-figures.ts";
+import { phraseLevelSections } from "./phrase-level-report.ts";
 import type { PhraseStanding } from "./phrase-standing.ts";
 
 /** Says in sentences where the experts' phrases come from and what the table counts. */
@@ -31,6 +33,7 @@ export function phraseSection(kinds: readonly Kind[]): readonly string[] {
     "### Phrase ends no expert gives",
     FALSE_EXPLANATION,
     falseTable(kinds),
+    ...phraseLevelSections(kinds),
   ];
 }
 
@@ -126,8 +129,17 @@ export function phraseLines(figures: PhraseFigures): readonly string[] {
       )
       .join("\n"),
     `Phrase ends no expert gives, in hindsight: ${figures.falseInHindsight.length === 0 ? "none" : figures.falseInHindsight.join(", ")}.`,
+    levelLine(figures),
   ];
 }
 
 const countShare = (part: number, whole: number) =>
   `${part} (${whole === 0 ? 0 : Math.round((part / whole) * 100)}%)`;
+
+/** The level that matches the expert's phrases best, and the L-measure against the engine's levels, in hindsight. */
+function levelLine(figures: PhraseFigures): string {
+  const level = `The level of the engine's grouping that matches best: ${figures.bestLevel}.`;
+  if (figures.triples === undefined) return level;
+  const { precision, recall, f } = lScoresOf(figures.triples);
+  return `${level} L-precision ${precision.toFixed(3)}, L-recall ${recall.toFixed(3)}, L-measure ${f.toFixed(3)}.`;
+}

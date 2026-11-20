@@ -214,6 +214,38 @@ describe("phrases weighed by the engine", () => {
     ).toBeDefined();
   });
 
+  /** Two phrases of three measures each, the second beginning on the goal chord of the first, at the downbeat of measure 4. */
+  const overlapping = chords(
+    I,
+    ii6,
+    vi,
+    IV,
+    ii,
+    V7,
+    I,
+    ii6,
+    vi,
+    IV,
+    ii,
+    V7,
+    I,
+    I,
+  );
+
+  it("finds a phrase beginning on the goal chord of the phrase before most likely, where that goal arrives at a downbeat", () => {
+    expect(
+      snapshotsOf(overlapping).at(-1)?.likelihoods.get("phrase:6:12:entered:7"),
+    ).toBe(1);
+  });
+
+  it("counts nothing against a phrase whose goal at a downbeat begins again as the phrase began", () => {
+    expect(
+      hypothesisAt(snapshotsOf(overlapping), 13, "phrase:0:6")?.reasons.find(
+        (each) => each.condition === phraseConditions.noReturnAtGoal,
+      )?.isMet,
+    ).toBe(true);
+  });
+
   it("hears a phrase under way after a phrase that is ranked behind at its goal but not unlikely", () => {
     // The phrase from the start to the consequent's first chord ends at event 9, ranked behind the antecedent.
     expect(

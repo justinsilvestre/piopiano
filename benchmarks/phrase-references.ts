@@ -13,6 +13,7 @@ import type { MeasureSpan, PlacedLabel } from "./place-labels.ts";
  * The phrases of a DCML harmonies table, in order. Of a measure written with several endings, the last ending's marks are read.
  * Where the goal chord arrives decorated, as V with a six-four over it, DCML marks the end on that chord and the cadence on its resolution,
  * so a phrase whose end bears no cadence label ends where a cadence labelled within a measure after it arrives, and with that cadence.
+ * A phrase begun by `}{` is marked as elided: it begins on the goal of the phrase before.
  */
 export function dcmlPhrasesOf(
   table: string,
@@ -26,6 +27,7 @@ export function dcmlPhrasesOf(
   });
   const phrases: PhraseBounds[] = [];
   let start: number | undefined;
+  let isElided = false;
   rows.forEach(({ row, onset, span }, index) => {
     const mark = row.phraseend ?? "";
     if (mark.includes("}")) {
@@ -41,10 +43,15 @@ export function dcmlPhrasesOf(
         start,
         end: cadence?.onset ?? onset,
         cadence: cadence !== undefined,
+        ...(isElided ? { elided: true } : {}),
       });
       start = undefined;
+      isElided = false;
     }
-    if (mark.includes("{")) start = onset;
+    if (mark.includes("{")) {
+      start = onset;
+      isElided = mark.includes("}{");
+    }
   });
   return phrases;
 }

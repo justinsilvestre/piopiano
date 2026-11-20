@@ -26,6 +26,9 @@ const figures: PhraseFigures = {
     phrase({ where: "m9 b1 to m12 b1", cadence: false }),
   ],
   falseInHindsight: ["m6 b1"],
+  levels: [],
+  bestLevel: 2,
+  triples: undefined,
 };
 
 const section = () => phraseSection([{ kind: "Sonatas", figures: [figures] }]);

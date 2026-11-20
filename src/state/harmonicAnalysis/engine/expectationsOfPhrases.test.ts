@@ -38,13 +38,13 @@ describe("phraseExpectations", () => {
     });
 
     it("is met at the half cadence of measure 4 of the Clementi by the phrase heard to it", () => {
-      expect(raised(clementi, "phrase:phrase-begun:0")?.answers).toEqual([
+      expect(raised(clementi, "phrase:phrase-begun:0")?.answers).toContainEqual(
         {
           outcome: "Met",
           at: 18,
           by: { kind: "Reading", hypothesisId: "phrase:0:18" },
         },
-      ]);
+      );
     });
   });
 
@@ -56,16 +56,14 @@ describe("phraseExpectations", () => {
     });
 
     it("is met by the perfect authentic cadence that ends the Clementi's second phrase", () => {
-      expect(raised(clementi, STRONGER_IN_CLEMENTI)?.answers).toEqual([
-        {
-          outcome: "Met",
-          at: 45,
-          by: { kind: "Reading", hypothesisId: "phrase:26:45" },
-        },
-      ]);
+      expect(raised(clementi, STRONGER_IN_CLEMENTI)?.answers).toContainEqual({
+        outcome: "Met",
+        at: 45,
+        by: { kind: "Reading", hypothesisId: "phrase:26:45" },
+      });
     });
 
-    it("is gone against by a second half cadence", () => {
+    it("is gone against by a second half cadence, whether the second phrase begins on the first one's goal or after it", () => {
       const snapshot = snapshotsOf(
         chords(...toHalfCadence, ...toHalfCadence),
       ).at(-1) as Snapshot;
@@ -74,7 +72,7 @@ describe("phraseExpectations", () => {
           snapshot,
           "unstable-ending-answered-by-stronger:phrase:0:6:cadence:numeral:chord:6:G:C:Half",
         )?.answers.map((each) => each.outcome),
-      ).toEqual(["GoneAgainst"]);
+      ).toEqual(["GoneAgainst", "GoneAgainst"]);
     });
   });
 });

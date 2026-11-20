@@ -203,6 +203,8 @@ export type PhraseHypothesis = Base &
     goal: number;
     /** How far the best path through the phrase fell behind the best path of all when the ranking last set the phrase aside. */
     shortfallSetAside?: number;
+    /** For a phrase beginning on the goal chord of the phrase before it, the event where that chord ends, which is where a path takes the phrase up. */
+    enteredAt?: number;
   }>;
 
 /** A note heard as the bass, the lowest voice of the texture, from where its span begins until a lower note takes over. */

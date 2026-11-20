@@ -1,5 +1,5 @@
 /**
- * Phrases. A phrase opens at the start of the passage, or where any phrase found before it ended, and ends with a cadence:
+ * Phrases. A phrase opens at the start of the passage, where any phrase found before it ended, or on that phrase's goal chord where the two may overlap, and ends with a cadence:
  * one phrase is heard for each cadence goal that begins after it starts, at least the assumed fewest measures later.
  * Since both books define a phrase by its cadence, every cadence other than an evaded one may end one; the phrase ends with the cadence's goal chord.
  * Its fit is the share of its conditions it meets: ending with a cadence, holding no other cadence that ends inside it,
@@ -7,6 +7,9 @@
  * the melody pausing where it ends, and ending with a structural cadence rather than only an interior one (Kostka, Payne & Almén, pp. 147–148).
  * Such a return of the opening marks the start of the second phrase of a parallel period (Kostka, Payne & Almén, p. 164),
  * by far the most common kind of period (Burstein & Straus, p. 484), and only sometimes does a phrase's last note begin the next (Kostka, p. 152).
+ * Where the goal arrives at a measure's downbeat or within the beat after it, though, the next phrase may begin on the goal chord itself
+ * (Rothstein, Phrase Rhythm in Tonal Music, pp. 44, 48; see `phraseStarts.ts`), so a return there counts nothing against the phrase.
+ * Overlapping phrases are common in transitions (Kostka, Payne & Almén, p. 347) and between a sonata's first theme and its transition (Burstein & Straus, p. 515).
  * A cadence inside counts against a phrase only where its goal begins after the phrase does, and where a phrase ending with it
  * would be no less typical in its length and its goal's beat than the phrase itself: otherwise the music is better heard going on past it.
  * A phrase also ends where the melody pauses: phrase boundaries are heard at long notes and rests
@@ -38,6 +41,8 @@ import {
 import {
   endsFollowedBeyond,
   type Goals,
+  isOverlapAllowedAt,
+  overlapStarts,
   phraseStarts,
 } from "#state/harmonicAnalysis/engine/phraseStarts.ts";
 import { changedVersions } from "#state/harmonicAnalysis/engine/rebuilding.ts";
@@ -71,7 +76,7 @@ export const phraseConditions = {
   noReturnInside:
     "It does not begin again as it began right after a cadence inside it, as the second phrase of a parallel period would.",
   noReturnAtGoal:
-    "The music at its goal does not begin again as the phrase began, as the next phrase would.",
+    "The music at its goal does not begin again as the phrase began, as the next phrase would, unless the goal comes at the start of a measure, where the next phrase may begin on it.",
   pause:
     "The melody pauses where it ends, on a note at least a beat long and no shorter than the one before.",
   structuralGoal:
@@ -106,7 +111,11 @@ export function derivedPhrases(
     (each) => isLive(each) && each.cadence !== "Evaded",
   );
   const goals = groupedByGoal(cadences);
-  const starts = phraseStarts(heard, goals);
+  const afterEnds = new Set(phraseStarts(heard, goals));
+  const overlaps = overlapStarts(heard, goals);
+  const starts = [...new Set([...afterEnds, ...overlaps.keys()])].sort(
+    (one, other) => one - other,
+  );
   const isWorked = (ending: readonly CadenceHypothesis[]) =>
     ending.some((each) => isListed(hypotheses, each.id));
   const inner = innerCadencesFinder(cadences);
@@ -125,17 +134,25 @@ export function derivedPhrases(
     .map(([goalStart, ending], goalIndex) => ({ goalStart, ending, goalIndex }))
     .filter(({ ending }) => isWorked(ending));
   starts.forEach((start, startIndex) => {
+    const enteredAt = overlaps.get(start);
+    const beginnings = [
+      ...(afterEnds.has(start) ? [{ start }] : []),
+      ...(enteredAt === undefined ? [] : [{ start, enteredAt }]),
+    ];
     for (const { goalStart, ending, goalIndex } of worked) {
       if (goalStart <= start || !isLongEnoughForPhrase(heard, start, goalStart))
         continue;
-      const hypothesis = phraseOf(heard, start, ending, inner);
-      found.set(hypothesis.id, hypothesis);
-      const rank = startIndex * goals.size + goalIndex;
-      if (hypothesis.end !== undefined && isFollowed(hypothesis))
-        followed.set(
-          hypothesis.end,
-          Math.min(rank, followed.get(hypothesis.end) ?? rank),
-        );
+      for (const beginning of beginnings) {
+        if ((beginning.enteredAt ?? start) >= goalStart) continue;
+        const hypothesis = phraseOf(heard, beginning, ending, inner);
+        found.set(hypothesis.id, hypothesis);
+        const rank = startIndex * goals.size + goalIndex;
+        if (hypothesis.end !== undefined && isFollowed(hypothesis))
+          followed.set(
+            hypothesis.end,
+            Math.min(rank, followed.get(hypothesis.end) ?? rank),
+          );
+      }
     }
   });
   const endsToFollow = [...followed]
@@ -203,17 +220,24 @@ function groupedByGoal(cadences: readonly CadenceHypothesis[]): Goals {
   return groups;
 }
 
-/** The phrase from the event to the goal of the cadences, as kept from the event before where nothing it is worked out from has changed. */
+/** Where a phrase begins, and, for one beginning on the goal chord of the phrase before, where that chord ends. */
+type Beginning = Readonly<{ start: number; enteredAt?: number }>;
+
+/** The phrase from its beginning to the goal of the cadences, as kept from the event before where nothing it is worked out from has changed. */
 function phraseOf(
   heard: Heard,
-  start: number,
+  beginning: Beginning,
   cadences: readonly CadenceHypothesis[],
   inner: (after: number, before: number) => readonly CadenceHypothesis[],
 ): PhraseHypothesis {
   const { goalStart } = cadences[0] as CadenceHypothesis;
-  const within = inner(start, goalStart);
-  return phraseKeptOr(heard, phraseId(start, goalStart), cadences, within, () =>
-    phraseWorkedOut(heard, start, cadences, within),
+  const within = inner(beginning.start, goalStart);
+  return phraseKeptOr(
+    heard,
+    phraseId(beginning, goalStart),
+    cadences,
+    within,
+    () => phraseWorkedOut(heard, beginning, cadences, within),
   );
 }
 
@@ -223,7 +247,7 @@ function phraseOf(
  */
 function phraseWorkedOut(
   heard: Heard,
-  start: number,
+  { start, enteredAt }: Beginning,
   cadences: readonly CadenceHypothesis[],
   within: readonly CadenceHypothesis[],
 ): Readonly<{ phrase: PhraseHypothesis; isFinal: boolean }> {
@@ -244,12 +268,9 @@ function phraseWorkedOut(
   const isReturnedInside = inside.some((each) =>
     isOpeningReturnedAt(heard, start, each, goalOnset),
   );
-  const isReturnedAtGoal = isOpeningReturnedAt(
-    heard,
-    start,
-    goalStart,
-    heard.time,
-  );
+  const isReturnedAtGoal =
+    !isOverlapAllowedAt(heard, goalStart) &&
+    isOpeningReturnedAt(heard, start, goalStart, heard.time);
   const pauses = end === undefined ? undefined : pausesBefore(heard, end);
   const goal = heard.events[goalStart];
   const isFinal =
@@ -266,7 +287,7 @@ function phraseWorkedOut(
     (isStructural ? 1 : 0);
   const hypothesis = {
     kind: "Phrase",
-    id: phraseId(start, goalStart),
+    id: phraseId({ start, enteredAt }, goalStart),
     layer: "Phrase",
     label: "Phrase",
     claim: `A phrase, ending with ${cadences.length === 1 ? "a cadence" : "one of the cadences"} heard at its goal.`,
@@ -308,12 +329,15 @@ function phraseWorkedOut(
     ],
     cadenceIds: cadences.map((each) => each.id),
     goal: goalStart,
+    ...(enteredAt === undefined ? {} : { enteredAt }),
   } satisfies PhraseHypothesis;
   return { phrase: hypothesis, isFinal };
 }
 
-function phraseId(start: number, goalStart: number): string {
-  return `phrase:${start}:${goalStart}`;
+function phraseId({ start, enteredAt }: Beginning, goalStart: number): string {
+  return enteredAt === undefined
+    ? `phrase:${start}:${goalStart}`
+    : `phrase:${start}:${goalStart}:entered:${enteredAt}`;
 }
 
 /**

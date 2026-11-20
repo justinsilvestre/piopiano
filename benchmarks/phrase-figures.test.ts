@@ -69,3 +69,45 @@ describe("phraseFiguresOf", () => {
     expect(figures().falseInHindsight).toEqual(["m8 b1"]);
   });
 });
+
+describe("phraseFiguresOf by level", () => {
+  it("finds the expert's phrase never named at level 1", () => {
+    expect(figures().levels[0]?.references[0]?.hindsight).toBe("NeverNamed");
+  });
+
+  it("reads the phrases cadences end at level 2", () => {
+    expect(figures().levels[1]?.references[0]?.hindsight).toBe("OtherBounds");
+  });
+
+  it("takes level 2 as the level that matches best while level 1 has no phrases", () => {
+    expect(figures().bestLevel).toBe(2);
+  });
+
+  it("counts the L-measure's triples in hindsight", () => {
+    expect(figures().triples?.reference).toBeGreaterThan(0);
+  });
+});
+
+describe("phraseFiguresOf at a phrase begun on the goal before", () => {
+  const elided = () =>
+    phraseFiguresOf(
+      {
+        expert: "DCML",
+        phrases: [
+          { start: 0, end: 3 },
+          { start: 3, end: 7, elided: true },
+        ],
+      },
+      snapshots,
+      { onsets: ONSETS, minutes: 0.5 },
+      SCORE,
+    );
+
+  it("reads what the engine begins there", () => {
+    expect(elided().references[1]?.overlap?.startInHindsight).toBe(false);
+  });
+
+  it("reads nothing of the kind at a phrase that is not elided", () => {
+    expect(elided().references[0]?.overlap).toBeUndefined();
+  });
+});
