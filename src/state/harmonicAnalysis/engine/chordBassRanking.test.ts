@@ -123,6 +123,14 @@ const bassOfEighths: readonly TestEvent[] = [
   { at: 0.75, notes: [low("C3"), right("E4", 0.25)] },
 ];
 
+/** I, IV and V⁷ in C major, then E and G alone, with E in the bass. */
+const thirdOverMediant: readonly TestEvent[] = [
+  { at: 0, notes: [low("C3"), right("E4", 0.25), right("G4", 0.25)] },
+  { at: 0.25, notes: [low("F3"), right("F4", 0.25), right("A4", 0.25)] },
+  { at: 0.5, notes: [low("G2"), right("F4", 0.25), right("B4", 0.25)] },
+  { at: 0.75, notes: [low("E3"), right("G4", 0.25)] },
+];
+
 const statusOf = (events: readonly TestEvent[], id: string) =>
   (snapshotsOf(events).at(-1) as Snapshot).hypotheses.get(id)?.status;
 
@@ -139,6 +147,12 @@ describe("rankChordsAndBasses", () => {
 
   it("hears each chord on the best path over the bass it names", () => {
     expect(contradictionsOf(sixFourOverStoppedBass)).toEqual([]);
+  });
+
+  describe("when the third degree of a major key sounds in the bass with only the note a third above it", () => {
+    it("hears the tonic in first inversion", () => {
+      expect(numeralsTakenAt(thirdOverMediant, 3)).toEqual(["I⁶"]);
+    });
   });
 
   describe("when the bass moves to another member under a chord", () => {

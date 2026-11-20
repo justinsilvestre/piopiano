@@ -198,6 +198,25 @@ describe("chordBassStages", () => {
     });
   });
 
+  describe("when the chord after one sets right a doubt about it over its bass", () => {
+    const costWith = (givenBack: number) =>
+      bestCost(
+        [
+          chord("C", [0, 2], C_MAJOR, {
+            doubtSetRightBy: (bass, next) =>
+              bass.pitchClass === C && next.stage.id === "G" ? givenBack : 0,
+          }),
+          chord("G", [2, undefined], G_MAJOR),
+        ],
+        [bass("C", [0, 2], C), bass("G", [2, undefined], G)],
+        3,
+      );
+
+    it("gives the doubt back to the path that takes that chord next", () => {
+      expect(costWith(0) - costWith(1.5)).toBe(1.5);
+    });
+  });
+
   describe("when a bass held from one chord goes on under another that does not hold it", () => {
     it("costs less when the held note is the tonic, as a pedal is", () => {
       const heldUnder = (pitchClass: number) =>

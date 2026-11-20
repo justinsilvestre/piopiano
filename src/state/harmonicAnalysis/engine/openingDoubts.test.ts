@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import { chordForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import {
   bassDoubtsOf,
+  bassDoubtsSetRight,
   doubtsOf,
+  isDoubtedInRootPosition,
+  isRootPositionSetRightBy,
+  isUsualOverThird,
   standingDoubts,
 } from "#state/harmonicAnalysis/engine/openingDoubts.ts";
 import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
@@ -138,5 +142,132 @@ describe("standingDoubts", () => {
 
   it("lifts a doubt once its member is heard", () => {
     expect(standingDoubts(heard, doubted([notes[1]?.id ?? -1]))).toEqual([2]);
+  });
+});
+
+describe("isDoubtedInRootPosition", () => {
+  it("doubts iii of a major key", () => {
+    expect(isDoubtedInRootPosition(chord("E", "Minor"), [key("C")])).toBe(true);
+  });
+
+  it("doubts iii⁷ of a major key", () => {
+    expect(
+      isDoubtedInRootPosition(chord("E", "MinorSeventh"), [key("C")]),
+    ).toBe(true);
+  });
+
+  it("does not doubt a major triad on the third degree of a major key", () => {
+    expect(isDoubtedInRootPosition(chord("E"), [key("C")])).toBe(false);
+  });
+
+  it("does not doubt III of a minor key", () => {
+    expect(isDoubtedInRootPosition(chord("Eb"), [key("C", "Minor")])).toBe(
+      false,
+    );
+  });
+
+  it("does not doubt a chord on another degree", () => {
+    expect(isDoubtedInRootPosition(chord("A", "Minor"), [key("C")])).toBe(
+      false,
+    );
+  });
+
+  it("does not doubt a chord that is not iii in another major key being heard", () => {
+    expect(
+      isDoubtedInRootPosition(chord("E", "Minor"), [key("C"), key("G")]),
+    ).toBe(false);
+  });
+
+  it("does not doubt a chord that is another degree in a minor key being heard", () => {
+    expect(
+      isDoubtedInRootPosition(chord("E", "Minor"), [
+        key("C"),
+        key("A", "Minor"),
+      ]),
+    ).toBe(false);
+  });
+
+  it("doubts it where a minor key being heard does not hold it", () => {
+    expect(
+      isDoubtedInRootPosition(chord("E", "Minor"), [
+        key("C"),
+        key("F", "Minor"),
+      ]),
+    ).toBe(true);
+  });
+
+  it("does not doubt a chord where no major key is being heard", () => {
+    expect(isDoubtedInRootPosition(chord("E", "Minor"), [])).toBe(false);
+  });
+});
+
+describe("isUsualOverThird", () => {
+  it("holds for the tonic triad of a major key", () => {
+    expect(isUsualOverThird(chord("C"), key("C"))).toBe(true);
+  });
+
+  it("does not hold for a triad on another degree", () => {
+    expect(isUsualOverThird(chord("G"), key("C"))).toBe(false);
+  });
+
+  it("does not hold for the tonic triad of a minor key", () => {
+    expect(isUsualOverThird(chord("C", "Minor"), key("C", "Minor"))).toBe(
+      false,
+    );
+  });
+
+  it("does not hold for a seventh chord on the tonic", () => {
+    expect(isUsualOverThird(chord("C", "MajorSeventh"), key("C"))).toBe(false);
+  });
+
+  it("does not hold before any key is likeliest", () => {
+    expect(isUsualOverThird(chord("C"), undefined)).toBe(false);
+  });
+});
+
+describe("bassDoubtsSetRight", () => {
+  const observations = observedStruck(["E3", "G3"]);
+  const heard = heardUpTo(observations, 0);
+  const rootless = {
+    ...chordForTest("chord:0:C", [0, undefined]),
+    doubts: [0],
+  };
+
+  it("sets right the missing root of the tonic of the likeliest key over its third", () => {
+    expect(bassDoubtsSetRight(heard, rootless, key("C"), 4)).toBe(1);
+  });
+
+  it("sets nothing right over another member", () => {
+    expect(bassDoubtsSetRight(heard, rootless, key("C"), 7)).toBe(0);
+  });
+
+  it("sets nothing right where the chord is not the tonic of the likeliest key", () => {
+    expect(bassDoubtsSetRight(heard, rootless, key("G"), 4)).toBe(0);
+  });
+
+  it("sets nothing right once the root is heard", () => {
+    expect(
+      bassDoubtsSetRight(heard, { ...rootless, doubts: [] }, key("C"), 4),
+    ).toBe(0);
+  });
+});
+
+describe("isRootPositionSetRightBy", () => {
+  it("is set right by a chord whose root lies a fifth below", () => {
+    expect(
+      isRootPositionSetRightBy(chord("E", "Minor"), chord("A", "Minor")),
+    ).toBe(true);
+  });
+
+  it("is set right by a major chord whose root lies a fifth below, as in a sequence", () => {
+    expect(isRootPositionSetRightBy(chord("E", "Minor"), chord("A"))).toBe(
+      true,
+    );
+  });
+
+  it("is not set right by a chord on another root", () => {
+    expect(isRootPositionSetRightBy(chord("E", "Minor"), chord("F"))).toBe(
+      false,
+    );
   });
 });

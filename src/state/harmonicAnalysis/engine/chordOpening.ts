@@ -68,6 +68,7 @@ import {
 } from "#state/harmonicAnalysis/engine/notesOfBeat.ts";
 import {
   bassDoubtsOf,
+  bassDoubtsSetRight,
   doubtsOf,
   isOverPedal,
 } from "#state/harmonicAnalysis/engine/openingDoubts.ts";
@@ -810,7 +811,9 @@ function heardAgain(
  * heard without its root, is weighed as the ranking would weigh it.
  * A chord with doubts (see `openingDoubts.ts`) is weighed against the open chords going on through the same notes as well as the chords opening with it.
  * The doubts that depend on the bass are those of the chord over the reading of the bass where it begins that raises the fewest,
- * since the joint path pairs each chord with the bass it fits best.
+ * since the joint path pairs each chord with the bass it fits best, less those that bass sets right in the key likeliest so far,
+ * as the opening cannot wait for the keys heard later. The doubt about a chord in root position is left out,
+ * since the chord after it may set it right, which cannot be heard yet as the chord opens.
  * A chord without doubts is weighed only against the chords opening with it, since notes just struck, whose length is not yet known,
  * say little yet against the chord going on; the ranking weighs the two as the notes go on.
  */
@@ -818,7 +821,7 @@ function withinChangeOfCheapest(
   heard: Heard,
   found: readonly Judgement[],
   notes: readonly ObservedNote[],
-  { chords, linkCostOf, basses, beatStart }: Context,
+  { chords, linkCostOf, basses, beatStart, likeliestKey }: Context,
 ): readonly Judgement[] {
   const bassDoubtsOver = (chord: ChordHypothesis) => {
     const members = chord.memberIds.flatMap((id) => noteOf(heard, id) ?? []);
@@ -831,7 +834,10 @@ function withinChangeOfCheapest(
             members,
             note,
             isNewBass(heard, note, beatStart),
-          ).length,
+          ).length -
+          (note === undefined
+            ? 0
+            : bassDoubtsSetRight(heard, chord, likeliestKey, note.pitchClass)),
       );
     return counts.length === 0 ? 0 : Math.min(...counts);
   };

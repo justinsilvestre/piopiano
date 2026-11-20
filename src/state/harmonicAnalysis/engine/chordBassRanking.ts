@@ -34,7 +34,16 @@ import {
   changeCostAt,
   chordlessCostAt,
 } from "#state/harmonicAnalysis/engine/hypothesisCosts.ts";
-import { bassDoubtsOf } from "#state/harmonicAnalysis/engine/openingDoubts.ts";
+import {
+  keyOnPathAt,
+  keysCoveringFinder,
+} from "#state/harmonicAnalysis/engine/keysCovering.ts";
+import {
+  bassDoubtsOf,
+  bassDoubtsSetRight,
+  isDoubtedInRootPosition,
+  isRootPositionSetRightBy,
+} from "#state/harmonicAnalysis/engine/openingDoubts.ts";
 import {
   type PathTables,
   pathStartAt,
@@ -76,6 +85,7 @@ import {
   type Chord,
   pitchClassesOf,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
+import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 
 /** The dominant lies a perfect fifth, seven semitones, above the tonic. */
 const FIFTH = 7;
@@ -101,10 +111,11 @@ const SIDES: readonly Side[] = ["Chord", "Bass"];
 export type JointStart = RankingStart &
   Readonly<{ settledSides: Readonly<Record<Side, readonly Segment[]>> }>;
 
-/** How far back the joint ranking weighs the music. */
-export type JointHindsight = Readonly<{
+/** How far back the joint ranking weighs the music, and the best path of keys as the key layer now ranks them. */
+export type JointSetting = Readonly<{
   start: JointStart | undefined;
   horizon: number;
+  keyPath: readonly Segment[];
 }>;
 
 /** The chord and bass hypotheses that become unlikely at the latest event, and how the likely ones rank in each layer. */
@@ -112,7 +123,7 @@ export function rankChordsAndBasses(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
   before: ReadonlyMap<string, Hypothesis>,
-  { start, horizon }: JointHindsight,
+  { start, horizon, keyPath }: JointSetting,
 ): Readonly<{
   unlikely: readonly Hypothesis[];
   rankings: Readonly<Record<Side, Ranking>>;
@@ -132,7 +143,7 @@ export function rankChordsAndBasses(
   const chords = ranked("Chord") as ChordHypothesis[];
   const basses = ranked("Bass") as BassHypothesis[];
   const { stages, pairs } = chordBassStages(
-    chordParts(heard, hypotheses, chords),
+    chordParts(heard, hypotheses, chords, keyPath),
     basses.map((each) => bassPart(heard, each)),
     {
       changeCostAt: (event) => changeCostAt(heard, event),
@@ -416,10 +427,15 @@ function pairOfId(id: string): ChordBassPair {
   };
 }
 
+/**
+ * The ranking's parts for the chords. The doubts that depend on the keys are judged against the keys the key layer now hears at the chord's start,
+ * as the resolution of a dominant is (see `resolutionCosts.ts`), so a key the key search dates back to the chord's start counts there.
+ */
 function chordParts(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
   chords: readonly ChordHypothesis[],
+  keyPath: readonly Segment[],
 ): readonly ChordPart[] {
   const context = {
     decorations: decorationsFinder(hypotheses),
@@ -429,28 +445,60 @@ function chordParts(
   const chordsById = new Map<string, Chord>(
     chords.map((each) => [each.id, each.chord]),
   );
-  return chords.map((chord) => ({
-    stage: stageOf(heard, chord, context),
-    pitchClasses: pitchClassesOf(chord.chord),
-    bassDoubtCostOf: bassDoubtCostFinder(heard, hypotheses, chord),
-    resolvesSixFour: (sixFour) => {
-      const before = chordsById.get(sixFour.stage.id);
-      return before !== undefined && resolvesSixFour(before, chord.chord);
-    },
-  }));
+  const keysAt = keysHeardAtFinder(hypotheses, keyPath);
+  return chords.map((chord) => {
+    const keys = keysAt(chord.start);
+    return {
+      stage: stageOf(heard, chord, context),
+      pitchClasses: pitchClassesOf(chord.chord),
+      bassDoubtCostOf: bassDoubtCostFinder(heard, hypotheses, chord, keys),
+      doubtSetRightBy: isDoubtedInRootPosition(chord.chord, keys.covering)
+        ? setRightFinder(heard, chord, chordsById)
+        : undefined,
+      resolvesSixFour: (sixFour) => {
+        const before = chordsById.get(sixFour.stage.id);
+        return before !== undefined && resolvesSixFour(before, chord.chord);
+      },
+    };
+  });
+}
+
+/** The keys heard at a chord's start: those whose spans cover it, and the likeliest, the one the best path of keys takes there. */
+type KeysHeardAt = Readonly<{
+  covering: readonly Key[];
+  likeliest: Key | undefined;
+}>;
+
+/** Finds the keys the key layer now hears at an event, once for each event asked about. */
+function keysHeardAtFinder(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  keyPath: readonly Segment[],
+): (event: number) => KeysHeardAt {
+  const coveringAt = keysCoveringFinder(hypotheses);
+  const known = new Map<number, KeysHeardAt>();
+  return (event) => {
+    const found = known.get(event) ?? {
+      covering: coveringAt(event).map((each) => each.key),
+      likeliest: keyOnPathAt(hypotheses, keyPath, event),
+    };
+    known.set(event, found);
+    return found;
+  };
 }
 
 /**
  * What the chord's doubts that depend on its bass cost over each reading of the bass: each as much as one more change of chord where the chord begins,
- * as its other doubts cost (see `doubtCostOf`). A bass is newly placed where it is struck within the chord, rather than held or struck again from before it.
+ * as its other doubts cost (see `doubtCostOf`), less those of its doubts the bass sets right. A bass is newly placed where it is struck within the chord, rather than held or struck again from before it.
  */
 function bassDoubtCostFinder(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
   chord: ChordHypothesis,
+  keys: KeysHeardAt,
 ): (bass: BassPart) => number {
   const notes = chord.memberIds.flatMap((id) => noteOf(heard, id) ?? []);
   const doubt = changeCostAt(heard, chord.start);
+  const isDoubted = isDoubtedInRootPosition(chord.chord, keys.covering);
   return (bass) => {
     const reading = hypotheses.get(bass.stage.id);
     const note =
@@ -459,8 +507,37 @@ function bassDoubtCostFinder(
     const isNew =
       note.eventIndex >= chord.start &&
       previousInLine(heard, note)?.midi !== note.midi;
-    return bassDoubtsOf(chord.chord, notes, note, isNew).length * doubt;
+    const doubts =
+      bassDoubtsOf(chord.chord, notes, note, isNew).length +
+      (isDoubted && isOverRoot(chord, bass) ? 1 : 0) -
+      bassDoubtsSetRight(heard, chord, keys.likeliest, note.pitchClass);
+    return doubts * doubt;
   };
+}
+
+/**
+ * Finds what of the chord's doubt in root position the chord after it gives back: all of it,
+ * where the path hears the chord over its root and the chord after it sets the doubt right.
+ */
+function setRightFinder(
+  heard: Heard,
+  chord: ChordHypothesis,
+  chordsById: ReadonlyMap<string, Chord>,
+): (bass: BassPart, next: ChordPart) => number {
+  const doubt = changeCostAt(heard, chord.start);
+  return (bass, next) => {
+    const following = chordsById.get(next.stage.id);
+    return isOverRoot(chord, bass) &&
+      following !== undefined &&
+      isRootPositionSetRightBy(chord.chord, following)
+      ? doubt
+      : 0;
+  };
+}
+
+/** Whether the reading of the bass is the chord's root. */
+function isOverRoot(chord: ChordHypothesis, bass: BassPart): boolean {
+  return bass.pitchClass === pitchClassesOf(chord.chord)[0];
 }
 
 function bassPart(heard: Heard, bass: BassHypothesis): BassPart {
