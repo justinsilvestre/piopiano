@@ -37,6 +37,7 @@ export type CadenceStanding =
 /**
  * An expert's cadence, where it is, and what the engine names there at the time and in hindsight.
  * `onset` is where it arrives in whole notes, and `measureLength` and `beat` are the lengths of its measure and of a beat there.
+ * `kindAtTheTime` and `kindInHindsight` say the same of cadences of the expert's own kind, so that a PAC counts as named only by a PAC.
  * Where the engine names no cadence of the family there in hindsight, `unmet` gives the conditions of the family's definition
  * that its set-aside hypotheses there fail.
  */
@@ -49,6 +50,8 @@ export type CadenceResult = Readonly<{
   key: string;
   atTheTime: CadenceStanding;
   hindsight: CadenceStanding;
+  kindAtTheTime: CadenceStanding;
+  kindInHindsight: CadenceStanding;
   onset: number;
   measureLength: number;
   beat: number;
@@ -102,14 +105,26 @@ export function cadenceFiguresOf(
   const last = snapshots.at(-1);
   const look = { snapshots, onsets: passage.onsets, score };
   const standingsOf = (onset: number, measure: number, family: CadenceFamily) =>
+    standingsAt({ onset, measure, family });
+  const standingsAt = (target: Target) =>
     ({
-      atTheTime: standingAt(look, atTheTimeOf(look, onset, measure), {
-        onset,
-        measure,
-        family,
-      }),
-      hindsight: standingAt(look, last, { onset, measure, family }),
+      atTheTime: standingAt(
+        look,
+        atTheTimeOf(look, target.onset, target.measure),
+        target,
+      ),
+      hindsight: standingAt(look, last, target),
     }) as const;
+  const kindStandingsOf = ({ onset, measure, kind }: ReferenceCadence) => {
+    const family = familyOfKind(kind);
+    const { atTheTime, hindsight } = standingsAt({
+      onset,
+      measure,
+      family,
+      kind,
+    });
+    return { kindAtTheTime: atTheTime, kindInHindsight: hindsight };
+  };
   const where = (onset: number, measure: number) =>
     placeOf(onset, score.spans, score.beatLengthAt(measure));
   return {
@@ -122,6 +137,7 @@ export function cadenceFiguresOf(
       where: where(each.onset, each.measure),
       key: keyName(each.key),
       ...standingsOf(each.onset, each.measure, familyOfKind(each.kind)),
+      ...kindStandingsOf(each),
       onset: each.onset,
       measureLength: score.spans.get(each.measure)?.length ?? 0,
       beat: score.beatLengthAt(each.measure),
@@ -162,10 +178,12 @@ type Look = Readonly<{
   score: ScoreFacts;
 }>;
 
+/** Where an expert's cadence arrives and its family, and its kind where cadences are to match it by kind rather than by family. */
 type Target = Readonly<{
   onset: number;
   measure: number;
   family: CadenceFamily;
+  kind?: CadenceKind;
 }>;
 
 /** The snapshot a measure after the arrival: at the last event before then, or the last event of the passage. */
@@ -193,7 +211,7 @@ function standingAt(
   return same.length > 0 ? "SetAside" : "NeverNamed";
 }
 
-/** The cadences, settled or not, arriving within a beat of the target, and those of them of its family. */
+/** The cadences, settled or not, arriving within a beat of the target, and those of them of its family, or of its kind where it has one. */
 function cadencesNear(look: Look, reading: Reading, target: Target) {
   const beat = look.score.beatLengthAt(target.measure);
   const [from, to] = eventsWithin(
@@ -206,8 +224,10 @@ function cadencesNear(look: Look, reading: Reading, target: Target) {
       isNear(onset, target, look.score),
     ),
   );
-  const same = near.filter(
-    (each) => familyOfKind(kindOfCadence(each)) === target.family,
+  const same = near.filter((each) =>
+    target.kind === undefined
+      ? familyOfKind(kindOfCadence(each)) === target.family
+      : kindOfCadence(each) === target.kind,
   );
   return { near, same };
 }

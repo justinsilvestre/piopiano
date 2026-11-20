@@ -25,11 +25,16 @@ export type SummaryPlace = Readonly<{
   parts: readonly SummaryPart[];
 }>;
 
-export type SummaryCadence = Omit<
-  CadenceResult,
-  "onset" | "measureLength" | "beat" | "unmet"
-> &
-  Partial<Pick<CadenceResult, "onset" | "measureLength" | "beat" | "unmet">>;
+type RecordedLater =
+  | "onset"
+  | "measureLength"
+  | "beat"
+  | "unmet"
+  | "kindAtTheTime"
+  | "kindInHindsight";
+
+export type SummaryCadence = Omit<CadenceResult, RecordedLater> &
+  Partial<Pick<CadenceResult, RecordedLater>>;
 
 export type SummaryPiece = Readonly<{
   name: string;
