@@ -18,7 +18,8 @@
  *   since a six-four's bass is judged by its metric placement (p. 134), and a bass note repeated across the beat weakens the sense of a change (pp. 172–73).
  *   A chord over a pedal point stands on no inversion, so this does not apply to it.
  * - Over the third degree in the bass of a major key, the chord is almost always I⁶ rather than iii (Kostka, Payne & Almén, p. 101).
- *   - So iii or iii⁷ heard over its root is the less usual reading, where it is iii in every major key being heard;
+ *   - So iii or iii⁷ heard over its root is the less usual reading, where it is iii in every major key being heard and no other degree in any key being heard;
+ *     the rule is about the major mode, so a minor key in which the chord is another degree, such as v, leaves it open.
  *     root-position iii is rare in simple diatonic settings (Burstein & Straus, pp. 294–295). No member heard sets this right.
  *     The chord after it does, where its root lies a fifth below, as iii goes to vi after a descending-fifths progression (Kostka, Payne & Almén, p. 101)
  *     and as the mediant mostly appears in sequences (Burstein & Straus, p. 295).
@@ -139,7 +140,10 @@ export function isOverPedal(
   );
 }
 
-/** Whether the chord, heard over its root, is the less usual reading of its bass: iii or iii⁷ in every major key being heard, of which there is at least one. */
+/**
+ * Whether the chord, heard over its root, is the less usual reading of its bass: iii or iii⁷ in every major key being heard, of which there is at least one,
+ * and no other degree in any key being heard, major or minor.
+ */
 export function isDoubtedInRootPosition(
   chord: Chord,
   keys: readonly Key[],
@@ -147,7 +151,8 @@ export function isDoubtedInRootPosition(
   const majorKeys = keys.filter((each) => each.mode === "Major");
   return (
     majorKeys.length > 0 &&
-    majorKeys.every((each) => isOnDegree(chord, each, MEDIANT))
+    majorKeys.every((each) => isOnDegree(chord, each, MEDIANT)) &&
+    !keys.some((each) => isOnOtherDegree(chord, each, MEDIANT))
   );
 }
 
@@ -174,6 +179,12 @@ export function bassDoubtsSetRight(
     standingDoubts(heard, chord).includes(ROOT)
     ? 1
     : 0;
+}
+
+/** Whether the chord is a diatonic chord of the key on another scale degree than the one given. */
+function isOnOtherDegree(chord: Chord, key: Key, degree: number): boolean {
+  const numeral = numeralOf(chord, key, ROOT);
+  return numeral?.kind === "Diatonic" && numeral.degree !== degree;
 }
 
 /** Whether the chord is the diatonic chord on the scale degree of the key. */

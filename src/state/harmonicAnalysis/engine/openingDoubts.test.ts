@@ -178,11 +178,20 @@ describe("isDoubtedInRootPosition", () => {
     ).toBe(false);
   });
 
-  it("leaves minor keys being heard out of account", () => {
+  it("does not doubt a chord that is another degree in a minor key being heard", () => {
     expect(
       isDoubtedInRootPosition(chord("E", "Minor"), [
         key("C"),
         key("A", "Minor"),
+      ]),
+    ).toBe(false);
+  });
+
+  it("doubts it where a minor key being heard does not hold it", () => {
+    expect(
+      isDoubtedInRootPosition(chord("E", "Minor"), [
+        key("C"),
+        key("F", "Minor"),
       ]),
     ).toBe(true);
   });
