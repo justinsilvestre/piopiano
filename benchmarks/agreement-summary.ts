@@ -8,6 +8,11 @@ import { IDEA_EXPLANATION, ideaTable } from "./idea-report.ts";
 import { isClearlyAligned } from "./label-fit.ts";
 import { pedalSection } from "./pedal-report.ts";
 import { phraseSection } from "./phrase-report.ts";
+import {
+  SEGMENTATION_EXPLANATION,
+  type SegmentationRow,
+  segmentationTable,
+} from "./segmentation-report.ts";
 import { type PieceResult, sections } from "./summary-sections.ts";
 
 export type { PieceResult } from "./summary-sections.ts";
@@ -63,6 +68,9 @@ function markdownOf(
     "Each piece is analysed from its first measure to its end (a theme to its last measure), as written: each measure once, the last of each set of endings, no repeats. Labels are placed by the measures' positions in the score, numbered as the experts number them.",
     "## By kind",
     ...sections(byKind, showsPieces ? "withPieceNames" : "withoutPieceNames"),
+    "### Where the preferred chords change, against each expert",
+    SEGMENTATION_EXPLANATION,
+    segmentationTable(byKind.flatMap(segmentationRowsOf)),
     "## Single ideas at the moments experts label them",
     IDEA_EXPLANATION,
     ideaTable(ideasByKind),
@@ -94,6 +102,22 @@ function markdownOf(
     leftOutList([...leftOut, ...misaligned(pieces)]),
     "",
   ].join("\n\n");
+}
+
+/** A row per expert of the kind, named after the kind and the expert. */
+function segmentationRowsOf({
+  name,
+  pieces,
+}: Readonly<{
+  name: string;
+  pieces: readonly PieceResult[];
+}>): readonly SegmentationRow[] {
+  const all = pieces.flatMap((piece) => piece.segmentation);
+  const experts = [...new Set(all.map((each) => each.expert))];
+  return experts.map((expert) => ({
+    name: `${name} · ${expert}`,
+    scores: all.filter((each) => each.expert === expert),
+  }));
 }
 
 function alignmentTable(pieces: readonly PieceResult[]): string {
