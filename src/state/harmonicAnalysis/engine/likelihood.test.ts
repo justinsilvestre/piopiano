@@ -258,9 +258,18 @@ describe("likelihoodsAmong, for an authentic cadence", () => {
     expect(cadenceLikelihoodWith(phraseEnding("Open"))).toBe(0.5);
   });
 
-  it("finds it a halving less likely than the least likely phrase kept where no live phrase ends with it", () => {
+  it("finds it a halving less likely than the least likely phrase kept where no phrase the ranking set aside ends with it", () => {
     expect(cadenceLikelihoodWith(phraseEnding("Unlikely"))).toBe(
       likelihoodBehind(3, "Phrase"),
     );
+  });
+
+  it("finds it as likely as a phrase as far behind as the nearest phrase ending with it was when the ranking set it aside", () => {
+    expect(
+      cadenceLikelihoodWith({
+        ...phraseEnding("Unlikely"),
+        shortfallSetAside: 2.5,
+      } as Hypothesis),
+    ).toBe(likelihoodBehind(2.5, "Phrase"));
   });
 });

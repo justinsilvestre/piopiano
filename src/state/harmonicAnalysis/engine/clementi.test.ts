@@ -25,9 +25,11 @@ import {
   covers,
   type Hypothesis,
   isLive,
+  type PhraseHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { newKeyLayer } from "#state/harmonicAnalysis/engine/keyLayer.ts";
 import { likelihoodBehind } from "#state/harmonicAnalysis/engine/likelihood.ts";
+import { MARGINS } from "#state/harmonicAnalysis/engine/ranking.ts";
 import { rivalIndexOf } from "#state/harmonicAnalysis/engine/rivalIndex.ts";
 import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
@@ -320,7 +322,13 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
         snapshots[eventAt(6, 1)]?.likelihoods.get(
           "cadence:numeral:chord:26:C:C:Authentic",
         ),
-      ).toBe(likelihoodBehind(3, "Phrase"));
+      ).toBeLessThan(likelihoodBehind(MARGINS.Phrase, "Phrase"));
+    });
+
+    it("records how far behind the best path the phrase was when it was set aside", () => {
+      expect(
+        (at(6, 1, "phrase:0:26") as PhraseHypothesis).shortfallSetAside,
+      ).toBeGreaterThan(MARGINS.Phrase);
     });
 
     it("hears a phrase under way from measure 5 on the best path until its cadence", () => {

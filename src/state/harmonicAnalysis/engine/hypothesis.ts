@@ -201,6 +201,8 @@ export type PhraseHypothesis = Base &
     cadenceIds: readonly string[];
     /** The event where the goal of the last cadence begins. */
     goal: number;
+    /** How far the best path through the phrase fell behind the best path of all when the ranking last set the phrase aside. */
+    shortfallSetAside?: number;
   }>;
 
 /** A note heard as the bass, the lowest voice of the texture, from where its span begins until a lower note takes over. */
