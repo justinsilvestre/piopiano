@@ -185,7 +185,7 @@ export function alongsideFilter(
  * Whether a reading of a chord as an embellishing chord lies beside a numeral the interpretation takes where the reading begins:
  * one over the same chord, or in the same key. Such a reading is another way of hearing the numeral's chord, so it is shown, likely or not,
  * while numerals in keys the interpretation does not take there stay hidden. A triad is a tonic six-four in one key only,
- * so a chord has at most one cadential six-four beside it.
+ * and a V heard as decorated by a cadential six-four needs that key's own third above its bass, so a chord has at most one cadential six-four beside it.
  */
 function besideNumeralTakenFilter(
   analysis: Analysis,

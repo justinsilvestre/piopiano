@@ -7,6 +7,7 @@ import {
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import type { TestEvent } from "#state/harmonicAnalysis/observations/passageForTest.ts";
+import { keyId } from "#state/harmonicAnalysis/patterns/key.ts";
 
 /** Chords written from the bass up, the bass in the left hand, each at its time in whole notes and lasting a quarter of a whole note. */
 function chords(
@@ -101,6 +102,88 @@ describe("derivedCadentialSixFours", () => {
 
   it("stays confirmed when the other reading ends where nothing resolves it", () => {
     expect(withSecondReading(2)[0]?.fit).toBe(1);
+  });
+});
+
+describe("cadential six-fours heard within a V", () => {
+  const left = "LeftHand" as const;
+  /** I, ii⁶, then over G2 the given upper notes for an eighth each, then I, in C major. */
+  function overDominantBass(
+    first: readonly string[],
+    second: readonly string[],
+  ): readonly TestEvent[] {
+    const eighths = (names: readonly string[]) =>
+      names.map((name) => ({ name, length: 0.125 }));
+    return [
+      { at: 0, notes: chords([0, ["C3", "E4", "G4", "C5"]])[0]?.notes ?? [] },
+      { at: 0.25, notes: chords([0, ii6])[0]?.notes ?? [] },
+      {
+        at: 0.5,
+        notes: [{ name: "G2", length: 0.25, hand: left }, ...eighths(first)],
+      },
+      { at: 0.625, notes: eighths(second) },
+      {
+        at: 0.75,
+        notes: chords([0, ["C3", "E4", "G4", "C5"]])[0]?.notes ?? [],
+      },
+    ];
+  }
+
+  /** The live cadential six-fours at the event once the passage is heard, with the hypotheses heard. */
+  function cadentialAt(events: readonly TestEvent[], event: number) {
+    const snapshot = snapshotsOf(events).at(-1);
+    if (snapshot === undefined) throw new Error("No snapshot");
+    const found = [...snapshot.hypotheses.values()].filter(
+      (each) => isLiveCadential(each) && each.start === event,
+    );
+    return { found, snapshot };
+  }
+
+  /** The numeral of V in C major that begins at the event, among the hypotheses. */
+  function dominantAt(
+    hypotheses: ReadonlyMap<string, Hypothesis>,
+    event: number,
+  ) {
+    return [...hypotheses.values()].find(
+      (each) =>
+        each.kind === "Numeral" &&
+        each.start === event &&
+        each.numeral.text === "V" &&
+        keyId(each.key) === "C",
+    );
+  }
+
+  const sixFourThenV = overDominantBass(["E5", "C5"], ["D5", "B4"]);
+
+  it("rests on the V heard from the six-four on, once its sixth and fourth step down", () => {
+    const { found, snapshot } = cadentialAt(sixFourThenV, 2);
+    expect(found[0]?.restsOn).toContain(dominantAt(snapshot.hypotheses, 2)?.id);
+  });
+
+  it("is found from that V alone where no reading of the six-four as I is live", () => {
+    const { snapshot } = cadentialAt(sixFourThenV, 2);
+    const hypotheses = new Map(snapshot.hypotheses);
+    const changes = new Map<string, Hypothesis | undefined>();
+    for (const each of hypotheses.values())
+      if (
+        each.kind === "Numeral" &&
+        each.start === 2 &&
+        each.label === "C: I⁶₄"
+      ) {
+        hypotheses.set(each.id, { ...each, status: "Closed" });
+        changes.set(each.id, each);
+      }
+    expect(
+      derivedCadentialSixFours(snapshot.heard, hypotheses, changes).filter(
+        (each) => isLiveCadential(each) && each.start === 2,
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("names none over a V whose fourth alone is an embellishing tone", () => {
+    expect(
+      cadentialAt(overDominantBass(["D5", "C5"], ["D5", "B4"]), 2).found,
+    ).toEqual([]);
   });
 });
 
