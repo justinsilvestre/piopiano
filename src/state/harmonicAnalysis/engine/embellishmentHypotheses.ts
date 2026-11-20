@@ -111,6 +111,11 @@ export function resolvedEmbellishments(
       continue;
     }
     const start = note.eventIndex;
+    if (pending.isSuspendedOverBass) {
+      const held = { role, before: note, start, restsOn: [chordId] };
+      found.set(id, answered(opened(heard, note, held), heard.eventIndex));
+      continue;
+    }
     found.set(
       id,
       settled(
@@ -121,6 +126,26 @@ export function resolvedEmbellishments(
     );
   }
   return [...found.values()];
+}
+
+/** The embellishing tone confirmed at the event, where the chord it rests on heard it answered by the next notes struck, whatever line they join. */
+function answered(
+  hypothesis: EmbellishmentHypothesis,
+  event: number,
+): EmbellishmentHypothesis {
+  return {
+    ...hypothesis,
+    end: event,
+    status: "Ended",
+    fit: 1,
+    reasons: [
+      {
+        condition: embellishmentConditions.left[hypothesis.role],
+        isMet: true,
+        noteIds: [],
+      },
+    ],
+  };
 }
 
 /**

@@ -38,6 +38,8 @@ export type Pending = Readonly<{
   isAtChordStart: boolean;
   /** Whether the note takes the place of a six-four chord's sixth and fourth over its bass, so that it decorates the chord only by passing on over that bass. */
   isSixFourResolution: boolean;
+  /** Whether the note is held over a new bass from the chord before, so that it decorates the chord on that bass only by resolving by step into it as the next notes are struck. */
+  isSuspendedOverBass: boolean;
 }>;
 
 /**
@@ -90,6 +92,7 @@ export function approachOver(
     isFromMember,
     isAtChordStart,
     isSixFourResolution: false,
+    isSuspendedOverBass: false,
   };
 }
 

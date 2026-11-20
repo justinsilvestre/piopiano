@@ -373,6 +373,112 @@ describe("openedChords", () => {
     });
   });
 
+  describe("where notes held over a new bass resolve into the chord on it", () => {
+    const left = (name: string, length: number) => ({
+      name,
+      length,
+      hand: "LeftHand" as const,
+    });
+    const right = (name: string, length: number) => ({ name, length });
+    /**
+     * V⁷ in E♭ major from the given time, then E♭3 arrives in the bass a beat later under A♭3, D4 and F4 struck again from it,
+     * which resolve another beat later to G3 and E♭4 over E♭3 struck again.
+     */
+    const suspendedOverTonic = (
+      bass: string,
+      at: number,
+    ): readonly TestEvent[] => [
+      {
+        at,
+        notes: [
+          left(bass, 0.25),
+          left("Ab3", 0.25),
+          right("D4", 0.25),
+          right("F4", 0.25),
+        ],
+      },
+      {
+        at: at + 0.25,
+        notes: [
+          left("Eb3", 0.25),
+          left("Ab3", 0.25),
+          right("D4", 0.25),
+          right("F4", 0.25),
+        ],
+      },
+      {
+        at: at + 0.5,
+        notes: [left("Eb3", 0.25), left("G3", 0.25), right("Eb4", 0.25)],
+      },
+    ];
+
+    it("opens that chord from where the bass arrived", () => {
+      expect(
+        hypothesisAt(
+          snapshotsOf(suspendedOverTonic("Bb2", 0.25)),
+          2,
+          "chord:1:E♭",
+        ),
+      ).toBeDefined();
+    });
+
+    it("does not open it where the bass was already sounding, as a pedal", () => {
+      expect(
+        hypothesisAt(
+          snapshotsOf(suspendedOverTonic("Eb2", 0.25)),
+          2,
+          "chord:1:E♭",
+        ),
+      ).toBeUndefined();
+    });
+
+    it("does not open it where no dominant of the bass comes before", () => {
+      /** G major, then F2 arrives under G4, B4 and D5 struck again, which fall to F4, A4 and C5 a beat later. */
+      const afterSupertonic: readonly TestEvent[] = [
+        {
+          at: 0.25,
+          notes: [
+            left("G2", 0.25),
+            right("G4", 0.25),
+            right("B4", 0.25),
+            right("D5", 0.25),
+          ],
+        },
+        {
+          at: 0.5,
+          notes: [
+            left("F2", 0.25),
+            right("G4", 0.25),
+            right("B4", 0.25),
+            right("D5", 0.25),
+          ],
+        },
+        {
+          at: 0.75,
+          notes: [
+            left("F2", 0.25),
+            right("F4", 0.25),
+            right("A4", 0.25),
+            right("C5", 0.25),
+          ],
+        },
+      ];
+      expect(
+        hypothesisAt(snapshotsOf(afterSupertonic), 2, "chord:1:F"),
+      ).toBeUndefined();
+    });
+
+    it("does not open it where the bass arrives on a weaker beat than the resolution", () => {
+      expect(
+        hypothesisAt(
+          snapshotsOf(suspendedOverTonic("Bb2", 0)),
+          2,
+          "chord:1:E♭",
+        ),
+      ).toBeUndefined();
+    });
+  });
+
   it("opens the tonic heard without its root where the dominant before resolves to it", () => {
     /** I and V in B♭ major, then D and F over D3, which are I⁶ without its root or iii without its fifth. */
     const afterDominant: readonly TestEvent[] = [

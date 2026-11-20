@@ -97,16 +97,21 @@ export function judgeEvent(
     const after = note === undefined ? undefined : nextInLine(heard, note);
     return after?.eventIndex === eventIndex ? after : undefined;
   };
-  // A note in place of a six-four's sixth and fourth is answered by the next notes struck, whatever line they join.
+  // A note in place of a six-four's sixth and fourth, or held over a new bass, is answered by the next notes struck, whatever line they join.
   const isAnswered = (pending: Pending) =>
     pending.isSixFourResolution
       ? pending.eventIndex < eventIndex
-      : leaving(pending) !== undefined;
+      : pending.isSuspendedOverBass
+        ? pending.eventIndex < eventIndex &&
+          struckAt(heard, eventIndex).length > 0
+        : leaving(pending) !== undefined;
   const roleLeft = (pending: Pending): Role | undefined => {
     if (pending.isSixFourResolution)
       return passesOverBass(heard, hypothesis, pending, eventIndex)
         ? "Passing"
         : undefined;
+    if (pending.isSuspendedOverBass)
+      return suspensionResolvedAt(heard, hypothesis, pending, eventIndex);
     const after = leaving(pending);
     return after === undefined
       ? undefined
@@ -269,6 +274,43 @@ function passesOverBass(
       return step === 1 || step === 2;
     })
   );
+}
+
+/** How a note held over a new bass resolves into the chord on it at the event, if it does so over that bass (see `suspensionResolutionOf`). */
+function suspensionResolvedAt(
+  heard: Heard,
+  hypothesis: ChordHypothesis,
+  pending: Pending,
+  eventIndex: number,
+): Role | undefined {
+  return isOverBassOf(heard, hypothesis, eventIndex)
+    ? suspensionResolutionOf(
+        hypothesis.chord,
+        pending.midi,
+        struckAt(heard, eventIndex),
+      )
+    : undefined;
+}
+
+/**
+ * How a note held over a chord's bass is resolved by the notes struck: as a suspension where a member a step below it is struck,
+ * and as a retardation where the chord's root is struck a half step above it, as 7̂ rises to 1̂ at a cadence
+ * (Burstein & Straus, pp. 130, 133; Kostka, Payne & Almén, pp. 195, 198).
+ */
+export function suspensionResolutionOf(
+  chord: Chord,
+  midi: number,
+  struck: readonly ObservedNote[],
+): Role | undefined {
+  const pitchClasses = pitchClassesOf(chord);
+  const isBelow = (note: ObservedNote) =>
+    (midi - note.midi === 1 || midi - note.midi === 2) &&
+    pitchClasses.includes(note.pitchClass);
+  const isRootAbove = (note: ObservedNote) =>
+    note.midi - midi === 1 && note.pitchClass === pitchClasses[0];
+  if (struck.some(isBelow)) return "Suspension";
+  if (struck.some(isRootAbove)) return "Retardation";
+  return undefined;
 }
 
 /** Whether the bass at the event is the note the chord stands on there, as the joint path last heard the bass under it, by pitch class. */

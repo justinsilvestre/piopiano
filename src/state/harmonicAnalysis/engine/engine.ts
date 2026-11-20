@@ -522,6 +522,19 @@ export function revised(
       found.set(judged.hypothesis.id, judged.hypothesis);
       tolerate(judged.hypothesis.id, judged);
     }
+    // Notes held over a chord's newly arrived bass that resolve as it opens are its confirmed decorations before it is weighed.
+    add(
+      resolvedEmbellishments(
+        heard,
+        judgements.flatMap((judged) =>
+          judged.resolved
+            .filter(({ pending }) => pending.isSuspendedOverBass)
+            .map((each) => ({ ...each, chordId: judged.hypothesis.id })),
+        ),
+        found,
+        memory.reaches,
+      ),
+    );
     for (const hypothesis of absorbedChords(heard, found.ofKind("Chord")))
       found.set(hypothesis.id, hypothesis);
     const hypotheses = judgements.map((each) => each.hypothesis);
