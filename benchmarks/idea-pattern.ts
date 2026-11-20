@@ -2,6 +2,7 @@
  * Whether the engine names an idea an expert labels as the idea itself, through a hypothesis of its own pattern, rather than only through its chord:
  * a cadential six-four as the six-four that embellishes the dominant (Burstein & Straus, p. 224; Kostka, Payne & Almén, p. 135),
  * and an applied chord as the tonicization of the chord it applies to (Burstein & Straus, p. 341; Kostka, Payne & Almén, p. 256).
+ * The moment is the expert's label as a whole, any of its events, as the rest of the benchmark reads an expert's span.
  * The pattern is scored as an engine hypothesis, as chords and cadences are: offered while a hypothesis of it spans the moment and is live,
  * preferred where the engine's likeliest way of hearing takes it, set aside where only an unlikely or closed one spans the moment, and never offered.
  * A hypothesis dropped while still open has no end, so it spans the moment only if the engine followed it that far (`hasReached`).
@@ -35,25 +36,23 @@ export type PatternReading = Pick<
 > &
   Readonly<{ hasReached?: Offering["hasReached"] }>;
 
-/** Where the idea's own pattern stands at the event, or nothing for an idea the engine names only through its chord. */
+/** The events from the first to the last of an expert's label. */
+export type LabelEvents = Readonly<{ first: number; last: number }>;
+
+/**
+ * Where the idea's own pattern stands over the label's events, or nothing for an idea the engine names only through its chord.
+ * A pattern that begins after the label's first event, while the label lasts, counts as much as one that spans the first event.
+ */
 export function patternStandingOf(
   idea: Idea,
   label: PlacedLabel,
   reading: PatternReading,
-  event: number,
+  events: LabelEvents,
 ): PatternStanding | undefined {
   const isInstance = instanceTestOf(idea, label);
   if (isInstance === undefined) return undefined;
-  const found = ofKindAt(
-    reading.hypotheses,
-    KINDS[idea] ?? "Key",
-    event,
-  ).filter(
-    (each) =>
-      isInstance(each) &&
-      (isLive(each) ||
-        each.end !== undefined ||
-        (reading.hasReached?.(each, event) ?? true)),
+  const found = followedOver(reading, KINDS[idea] ?? "Key", events).filter(
+    isInstance,
   );
   const live = found.filter(isLive);
   const way = likeliestWayOfHearing(reading.rankings);
@@ -61,6 +60,24 @@ export function patternStandingOf(
     return "Preferred";
   if (live.length > 0) return "Offered";
   return found.length > 0 ? "SetAside" : "NeverOffered";
+}
+
+/** The hypotheses of the kind that span one of the events, each counted at an event only if the engine followed it that far. */
+function followedOver(
+  reading: PatternReading,
+  kind: Hypothesis["kind"],
+  { first, last }: LabelEvents,
+): readonly Hypothesis[] {
+  const found = new Set<Hypothesis>();
+  for (let event = first; event <= last; event++)
+    for (const each of ofKindAt(reading.hypotheses, kind, event))
+      if (
+        isLive(each) ||
+        each.end !== undefined ||
+        (reading.hasReached?.(each, event) ?? true)
+      )
+        found.add(each);
+  return [...found];
 }
 
 const KINDS: Partial<Record<Idea, Hypothesis["kind"]>> = {

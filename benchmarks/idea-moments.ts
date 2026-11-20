@@ -16,6 +16,7 @@ import {
   ideasOf,
 } from "./idea-of-label.ts";
 import {
+  type LabelEvents,
   type PatternReading,
   type PatternStanding,
   patternStandingOf,
@@ -184,7 +185,7 @@ export function ideaResultsOf(
         key: label.key,
         atTheTime: standingThen(moment, atTheTime, event),
         hindsight: standingThen(moment, last, event),
-        pattern: patternThen(moment, event, {
+        pattern: patternThen(moment, labelEventsOf(label, eventOnsets, event), {
           atTheTime: aMeasureAfter && {
             ...aMeasureAfter,
             hasReached: wasFollowedAt(snapshots, after),
@@ -201,7 +202,7 @@ export function ideaResultsOf(
 
 function patternThen(
   { idea, label }: IdeaMoment,
-  event: number,
+  events: LabelEvents,
   readings: Readonly<{
     atTheTime: PatternReading | undefined;
     hindsight: PatternReading;
@@ -210,12 +211,25 @@ function patternThen(
   const standingIn = (reading: PatternReading | undefined) =>
     reading === undefined
       ? undefined
-      : patternStandingOf(idea, label, reading, event);
+      : patternStandingOf(idea, label, reading, events);
   const atTheTime = standingIn(readings.atTheTime);
   const hindsight = standingIn(readings.hindsight);
   return atTheTime === undefined || hindsight === undefined
     ? undefined
     : { atTheTime, hindsight };
+}
+
+/** The label's events as heard, from its first event (`eventOf`) or the event already sounding when it begins, to its last. */
+function labelEventsOf(
+  label: PlacedLabel,
+  onsets: readonly number[],
+  event: number,
+): LabelEvents {
+  const heard = stretchesOf(label, onsets);
+  return {
+    first: Math.min(event, heard[0]?.event ?? event),
+    last: Math.max(event, heard.at(-1)?.event ?? event),
+  };
 }
 
 /** The last event before a measure (the label's own measure's length) has passed since the label ends, or the passage's last event. */
