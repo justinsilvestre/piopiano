@@ -25,7 +25,7 @@ describe("dcmlPhrasesOf", () => {
       dcmlPhrasesOf(table("1\t0\t0\t{", "3\t2\t0\t}{", "4\t3\t1/2\t}"), SPANS),
     ).toEqual([
       { start: 0, end: 1.25, cadence: false },
-      { start: 1.25, end: 2.75, cadence: false },
+      { start: 1.25, end: 2.75, cadence: false, elided: true },
     ]);
   });
 
