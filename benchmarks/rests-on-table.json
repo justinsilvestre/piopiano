@@ -2,7 +2,8 @@
   "set": "core",
   "table": {
     "Bass": [],
-    "Cadence": ["Numeral", "Phrase"],
+    "Cadence": ["Numeral"],
+    "CadencedGroup": ["Cadence", "Phrase"],
     "Chord": ["Chord"],
     "EmbellishingChord": ["Chord", "Key", "Numeral"],
     "Embellishment": ["Chord"],
