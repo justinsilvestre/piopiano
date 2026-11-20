@@ -6,7 +6,7 @@ import type { PatternStanding } from "./idea-pattern.ts";
 
 /** Says in sentences what the table's figures are. */
 export const IDEA_PATTERN_EXPLANATION =
-  "For the ideas the engine has a pattern of its own for, where the engine stands with that pattern at the expert's moment, beyond the chord: at a cadential six-four, its own cadential six-four in the expert's key, the tonic six-four that embellishes the dominant after it (Burstein & Straus, p. 224; Kostka, Payne & Almén, p. 135); at an applied chord, the tonicization of the chord it applies to, in the expert's key (Burstein & Straus, p. 341; Kostka, Payne & Almén, p. 256). The moment is the expert's label as a whole: the pattern counts where it spans any event within the label. The pattern is scored as an engine hypothesis, as chords are: offered, a live hypothesis of it spans the moment, preferred or not; preferred: the engine's likeliest way of hearing takes it; dropped: offered at the time and not in hindsight; set aside: only an unlikely or closed one spans the moment; never offered: none does. At the time is a measure after the label ends, since the pattern rests on the chord that follows. Chord without the idea: in hindsight the engine offers the expert's chord but does not offer the idea. Experts are as in the table above.";
+  "For the ideas the engine has a pattern of its own for, where the engine stands with that pattern at the expert's moment, beyond the chord: at a cadential six-four, its own cadential six-four in the expert's key, the tonic six-four that embellishes the dominant after it (Burstein & Straus, p. 224; Kostka, Payne & Almén, p. 135); at an applied chord, the tonicization of the chord it applies to, in the expert's key (Burstein & Straus, p. 341; Kostka, Payne & Almén, p. 256). The moment is the expert's label as a whole: the pattern counts where it spans any event within the label. The pattern is scored as an engine hypothesis, as chords are: offered, a live hypothesis of it spans the moment, preferred or not; preferred: the engine's likeliest way of hearing takes it; dropped: offered at the time and not in hindsight; set aside: only an unlikely or closed one spans the moment; never offered: none does. At the time is a measure after the label ends, since the pattern rests on the chord that follows. Chord without the idea: in hindsight the engine offers the expert's chord but does not offer the idea. Offered only after the label's first event: offered within the label, but by no hypothesis that spans the label's first event. Experts are as in the table above.";
 
 const IDEAS: Partial<Record<Idea, string>> = {
   CadentialSixFour: "cadential six-four",
@@ -43,8 +43,8 @@ export function ideaPatternTable(
     ),
   );
   return [
-    "| Idea | Kind | Experts | Moments | Offered at the time | Offered in hindsight | Preferred at the time | Preferred in hindsight | Dropped | Chord without the idea, in hindsight | Set aside, at the time / in hindsight | Never offered, at the time / in hindsight |",
-    "|---|---|---|---|---|---|---|---|---|---|---|---|",
+    "| Idea | Kind | Experts | Moments | Offered at the time | Offered in hindsight | Preferred at the time | Preferred in hindsight | Dropped | Chord without the idea, in hindsight | Set aside, at the time / in hindsight | Never offered, at the time / in hindsight | Offered only after the label's first event, at the time / in hindsight |",
+    "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ...rows,
   ].join("\n");
 }
@@ -77,10 +77,18 @@ function cellsOf(moments: readonly IdeaResult[]): string {
     ),
     both("SetAside"),
     both("NeverOffered"),
+    `${share(isOfferedLate("atTheTime"))} / ${share(isOfferedLate("hindsight"))}`,
   ].join(" | ");
 }
 
 const OFFERED: readonly PatternStanding[] = ["Preferred", "Offered"];
+
+/** Whether the pattern is offered within the label but not by its first event. */
+const isOfferedLate =
+  (moment: "atTheTime" | "hindsight") => (each: IdeaResult) =>
+    each.pattern !== undefined &&
+    OFFERED.includes(each.pattern[moment]) &&
+    !OFFERED.includes(each.pattern.byFirstEvent[moment]);
 
 const isChordOffered = (each: StandingThen) =>
   ["Preferred", "PreferredOtherKey", "RankedBehind"].includes(each.standing);

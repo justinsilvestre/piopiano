@@ -73,11 +73,14 @@ export type IdeaResult = Readonly<{
   hindsight: StandingThen;
   /**
    * Where the idea's own pattern stands, for an idea the engine has one for: at the time, a measure after the label ends,
-   * since the pattern rests on the chord that follows; and in hindsight.
+   * since the pattern rests on the chord that follows; and in hindsight. Each over the label's whole span, and over its events up to its first alone.
    */
-  pattern:
-    | Readonly<{ atTheTime: PatternStanding; hindsight: PatternStanding }>
-    | undefined;
+  pattern: (PatternThen & Readonly<{ byFirstEvent: PatternThen }>) | undefined;
+}>;
+
+type PatternThen = Readonly<{
+  atTheTime: PatternStanding;
+  hindsight: PatternStanding;
 }>;
 
 type Expert = Readonly<{ name: string; labels: readonly PlacedLabel[] }>;
@@ -202,33 +205,37 @@ export function ideaResultsOf(
 
 function patternThen(
   { idea, label }: IdeaMoment,
-  events: LabelEvents,
+  events: ReturnType<typeof labelEventsOf>,
   readings: Readonly<{
     atTheTime: PatternReading | undefined;
     hindsight: PatternReading;
   }>,
 ): IdeaResult["pattern"] {
-  const standingIn = (reading: PatternReading | undefined) =>
-    reading === undefined
-      ? undefined
-      : patternStandingOf(idea, label, reading, events);
-  const atTheTime = standingIn(readings.atTheTime);
-  const hindsight = standingIn(readings.hindsight);
-  return atTheTime === undefined || hindsight === undefined
-    ? undefined
-    : { atTheTime, hindsight };
+  const over = (span: LabelEvents) => {
+    const standingIn = (reading: PatternReading | undefined) =>
+      reading && patternStandingOf(idea, label, reading, span);
+    const atTheTime = standingIn(readings.atTheTime);
+    const hindsight = standingIn(readings.hindsight);
+    return atTheTime && hindsight && { atTheTime, hindsight };
+  };
+  const whole = over(events.whole);
+  const byFirstEvent = over(events.byFirst);
+  return whole && byFirstEvent && { ...whole, byFirstEvent };
 }
 
-/** The label's events as heard, from its first event (`eventOf`) or the event already sounding when it begins, to its last. */
+/**
+ * The label's events as heard, from the event already sounding when it begins to its last, and the same up to its first event (`eventOf`).
+ */
 function labelEventsOf(
   label: PlacedLabel,
   onsets: readonly number[],
   event: number,
-): LabelEvents {
+): Readonly<{ whole: LabelEvents; byFirst: LabelEvents }> {
   const heard = stretchesOf(label, onsets);
+  const first = Math.min(event, heard[0]?.event ?? event);
   return {
-    first: Math.min(event, heard[0]?.event ?? event),
-    last: Math.max(event, heard.at(-1)?.event ?? event),
+    whole: { first, last: Math.max(event, heard.at(-1)?.event ?? event) },
+    byFirst: { first, last: event },
   };
 }
 
