@@ -41,7 +41,10 @@ import type {
   EngineOutput,
   PieceRequest,
 } from "./analysis-agreement-thread.ts";
-import { correctedAnalysis } from "./analysis-errata.ts";
+import {
+  correctedAnalysis,
+  correctedHarmoniesTable,
+} from "./analysis-errata.ts";
 import { dcmlHarmoniesFileOf } from "./cadence-labels.ts";
 import {
   checkedOutEngine,
@@ -338,7 +341,7 @@ function cadenceTableOf(
   const file = dcmlHarmoniesFileOf(fs.readFileSync(remote, "utf8"));
   const table = file === undefined ? undefined : path.join(folder, file);
   return table !== undefined && fs.existsSync(table)
-    ? fs.readFileSync(table, "utf8")
+    ? correctedHarmoniesTable(analysis, fs.readFileSync(table, "utf8"))
     : undefined;
 }
 
