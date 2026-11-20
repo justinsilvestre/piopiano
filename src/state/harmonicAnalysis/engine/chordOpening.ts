@@ -69,6 +69,7 @@ import {
 import {
   bassDoubtsOf,
   doubtsOf,
+  isDoubtedInRootPosition,
   isOverPedal,
 } from "#state/harmonicAnalysis/engine/openingDoubts.ts";
 import { isPossibleOrnament } from "#state/harmonicAnalysis/engine/possibleOrnament.ts";
@@ -801,7 +802,8 @@ function heardAgain(
  * heard without its root, is weighed as the ranking would weigh it.
  * A chord with doubts (see `openingDoubts.ts`) is weighed against the open chords going on through the same notes as well as the chords opening with it.
  * The doubts that depend on the bass are those of the chord over the reading of the bass where it begins that raises the fewest,
- * since the joint path pairs each chord with the bass it fits best.
+ * since the joint path pairs each chord with the bass it fits best. The doubt about a chord in root position is left out,
+ * since the chord after it may set it right, which cannot be heard yet as the chord opens.
  * A chord without doubts is weighed only against the chords opening with it, since notes just struck, whose length is not yet known,
  * say little yet against the chord going on; the ranking weighs the two as the notes go on.
  */
@@ -1218,7 +1220,7 @@ function judgedOver(
   heard: Heard,
   { chord, notes, doubts }: Candidate,
   from: number,
-  { basses }: Context,
+  { basses, likeliestKey }: Context,
   isEndedKept = false,
 ): readonly Judgement[] {
   if (!basses(from).some(({ note }) => hasMemberInBass(chord, note, from)))
@@ -1226,7 +1228,11 @@ function judgedOver(
   const bassNotes = basses(from).map(({ note }) => note);
   const judged = judgedFrom(
     heard,
-    { ...initial(heard, { chord, notes }, from, bassNotes), doubts },
+    {
+      ...initial(heard, { chord, notes }, from, bassNotes),
+      doubts,
+      isDoubtedInRootPosition: isDoubtedInRootPosition(chord, likeliestKey),
+    },
     from,
   );
   if (judged.hypothesis.status === "Open")
@@ -1304,6 +1310,7 @@ function initial(
       .map((note) => note.id),
     pending: [],
     doubts: [],
+    isDoubtedInRootPosition: false,
   };
   return withBassesUnder(
     heard,

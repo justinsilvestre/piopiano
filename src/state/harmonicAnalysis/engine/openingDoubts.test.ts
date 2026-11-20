@@ -3,6 +3,8 @@ import { chordForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.t
 import {
   bassDoubtsOf,
   doubtsOf,
+  isDoubtedInRootPosition,
+  isRootPositionSetRightBy,
   standingDoubts,
 } from "#state/harmonicAnalysis/engine/openingDoubts.ts";
 import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
@@ -138,5 +140,53 @@ describe("standingDoubts", () => {
 
   it("lifts a doubt once its member is heard", () => {
     expect(standingDoubts(heard, doubted([notes[1]?.id ?? -1]))).toEqual([2]);
+  });
+});
+
+describe("isDoubtedInRootPosition", () => {
+  it("doubts iii of a major key", () => {
+    expect(isDoubtedInRootPosition(chord("E", "Minor"), key("C"))).toBe(true);
+  });
+
+  it("doubts iii⁷ of a major key", () => {
+    expect(isDoubtedInRootPosition(chord("E", "MinorSeventh"), key("C"))).toBe(
+      true,
+    );
+  });
+
+  it("does not doubt a major triad on the third degree of a major key", () => {
+    expect(isDoubtedInRootPosition(chord("E"), key("C"))).toBe(false);
+  });
+
+  it("does not doubt III of a minor key", () => {
+    expect(isDoubtedInRootPosition(chord("Eb"), key("C", "Minor"))).toBe(false);
+  });
+
+  it("does not doubt a chord on another degree", () => {
+    expect(isDoubtedInRootPosition(chord("A", "Minor"), key("C"))).toBe(false);
+  });
+
+  it("does not doubt a chord before any key is likeliest", () => {
+    expect(isDoubtedInRootPosition(chord("E", "Minor"), undefined)).toBe(false);
+  });
+});
+
+describe("isRootPositionSetRightBy", () => {
+  it("is set right by a chord whose root lies a fifth below", () => {
+    expect(
+      isRootPositionSetRightBy(chord("E", "Minor"), chord("A", "Minor")),
+    ).toBe(true);
+  });
+
+  it("is set right by a major chord whose root lies a fifth below, as in a sequence", () => {
+    expect(isRootPositionSetRightBy(chord("E", "Minor"), chord("A"))).toBe(
+      true,
+    );
+  });
+
+  it("is not set right by a chord on another root", () => {
+    expect(isRootPositionSetRightBy(chord("E", "Minor"), chord("F"))).toBe(
+      false,
+    );
   });
 });

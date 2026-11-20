@@ -123,6 +123,14 @@ const bassOfEighths: readonly TestEvent[] = [
   { at: 0.75, notes: [low("C3"), right("E4", 0.25)] },
 ];
 
+/** I, V and I in C major, then E minor over E in the bass: iii of the key heard as likeliest, in root position. */
+const mediantAfterTonic: readonly TestEvent[] = [
+  { at: 0, notes: [low("C3"), right("E4", 0.25), right("G4", 0.25)] },
+  { at: 0.25, notes: [low("G2"), right("D4", 0.25), right("B4", 0.25)] },
+  { at: 0.5, notes: [low("C3"), right("E4", 0.25), right("C5", 0.25)] },
+  { at: 0.75, notes: [low("E3"), right("G4", 0.25), right("B4", 0.25)] },
+];
+
 const statusOf = (events: readonly TestEvent[], id: string) =>
   (snapshotsOf(events).at(-1) as Snapshot).hypotheses.get(id)?.status;
 
@@ -139,6 +147,16 @@ describe("rankChordsAndBasses", () => {
 
   it("hears each chord on the best path over the bass it names", () => {
     expect(contradictionsOf(sixFourOverStoppedBass)).toEqual([]);
+  });
+
+  describe("when iii of a major key opens", () => {
+    it("doubts it in root position", () => {
+      const snapshot = snapshotsOf(mediantAfterTonic).at(-1) as Snapshot;
+      const mediant = snapshot.hypotheses.get("chord:3:Em");
+      expect(mediant?.kind === "Chord" && mediant.isDoubtedInRootPosition).toBe(
+        true,
+      );
+    });
   });
 
   describe("when the bass moves to another member under a chord", () => {

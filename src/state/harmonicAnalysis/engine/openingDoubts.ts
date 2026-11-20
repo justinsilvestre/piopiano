@@ -17,6 +17,10 @@
  *   than its root is the less usual reading, and more so over a bass that is not newly placed in the beat, held or struck again from before it,
  *   since a six-four's bass is judged by its metric placement (p. 134), and a bass note repeated across the beat weakens the sense of a change (pp. 172–73).
  *   A chord over a pedal point stands on no inversion, so this does not apply to it.
+ * - Over the third degree in the bass of a major key, the chord is almost always I⁶ rather than iii (Kostka, Payne & Almén, p. 101),
+ *   and root-position iii is rare in simple diatonic settings (Burstein & Straus, pp. 294–295), so iii or iii⁷ of the key heard as likeliest,
+ *   a major key, heard over its root is the less usual reading. No member heard sets this right. The chord after it does, where its root lies a fifth below,
+ *   as iii goes to vi after a descending-fifths progression (Kostka, Payne & Almén, p. 101) and as the mediant mostly appears in sequences (Burstein & Straus, p. 295).
  */
 import type { ChordHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
@@ -30,10 +34,17 @@ import {
   pitchClassesOf,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
 import { isInScale, type Key } from "#state/harmonicAnalysis/patterns/key.ts";
+import { numeralOf } from "#state/harmonicAnalysis/patterns/numeral.ts";
 
 const ROOT = 0;
 const THIRD = 1;
 const FIFTH = 2;
+
+/** The mediant is the third degree of the scale. */
+const MEDIANT = 3;
+
+/** A perfect fifth below a root lies five semitones above it, counted in pitch classes. */
+const FIFTH_BELOW = 5;
 
 /** How many pitch classes above a bass outside them make a harmony of their own (Temperley, 2001, p. 161). */
 const HARMONY_ABOVE_PEDAL = 3;
@@ -122,6 +133,22 @@ export function isOverPedal(
     !members.includes(bass.pitchClass) &&
     heard.size >= HARMONY_ABOVE_PEDAL
   );
+}
+
+/** Whether the chord, heard over its root, is the less usual reading of its bass: iii or iii⁷ of the key heard as likeliest, a major key. */
+export function isDoubtedInRootPosition(
+  chord: Chord,
+  likeliestKey: Key | undefined,
+): boolean {
+  if (likeliestKey?.mode !== "Major") return false;
+  const numeral = numeralOf(chord, likeliestKey, ROOT);
+  return numeral?.kind === "Diatonic" && numeral.degree === MEDIANT;
+}
+
+/** Whether the chord after one doubted in root position sets that doubt right: its root lies a fifth below. */
+export function isRootPositionSetRightBy(chord: Chord, next: Chord): boolean {
+  const root = pitchClassesOf(chord)[ROOT] as number;
+  return pitchClassesOf(next)[ROOT] === (root + FIFTH_BELOW) % 12;
 }
 
 /** The chord's doubts still standing: those whose member is not yet among the notes it has been heard from. */

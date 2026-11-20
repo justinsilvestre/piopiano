@@ -34,7 +34,10 @@ import {
   changeCostAt,
   chordlessCostAt,
 } from "#state/harmonicAnalysis/engine/hypothesisCosts.ts";
-import { bassDoubtsOf } from "#state/harmonicAnalysis/engine/openingDoubts.ts";
+import {
+  bassDoubtsOf,
+  isRootPositionSetRightBy,
+} from "#state/harmonicAnalysis/engine/openingDoubts.ts";
 import {
   type PathTables,
   pathStartAt,
@@ -433,6 +436,7 @@ function chordParts(
     stage: stageOf(heard, chord, context),
     pitchClasses: pitchClassesOf(chord.chord),
     bassDoubtCostOf: bassDoubtCostFinder(heard, hypotheses, chord),
+    doubtSetRightBy: setRightFinder(heard, chord, chordsById),
     resolvesSixFour: (sixFour) => {
       const before = chordsById.get(sixFour.stage.id);
       return before !== undefined && resolvesSixFour(before, chord.chord);
@@ -459,8 +463,37 @@ function bassDoubtCostFinder(
     const isNew =
       note.eventIndex >= chord.start &&
       previousInLine(heard, note)?.midi !== note.midi;
-    return bassDoubtsOf(chord.chord, notes, note, isNew).length * doubt;
+    const doubts =
+      bassDoubtsOf(chord.chord, notes, note, isNew).length +
+      (chord.isDoubtedInRootPosition && isOverRoot(chord, bass) ? 1 : 0);
+    return doubts * doubt;
   };
+}
+
+/**
+ * Finds what of the chord's doubt in root position the chord after it gives back: all of it,
+ * where the path hears the chord over its root and the chord after it sets the doubt right.
+ */
+function setRightFinder(
+  heard: Heard,
+  chord: ChordHypothesis,
+  chordsById: ReadonlyMap<string, Chord>,
+): (bass: BassPart, next: ChordPart) => number {
+  if (!chord.isDoubtedInRootPosition) return () => 0;
+  const doubt = changeCostAt(heard, chord.start);
+  return (bass, next) => {
+    const following = chordsById.get(next.stage.id);
+    return isOverRoot(chord, bass) &&
+      following !== undefined &&
+      isRootPositionSetRightBy(chord.chord, following)
+      ? doubt
+      : 0;
+  };
+}
+
+/** Whether the reading of the bass is the chord's root. */
+function isOverRoot(chord: ChordHypothesis, bass: BassPart): boolean {
+  return bass.pitchClass === pitchClassesOf(chord.chord)[0];
 }
 
 function bassPart(heard: Heard, bass: BassHypothesis): BassPart {

@@ -14,6 +14,8 @@
  *   (Kostka, Payne & Almén, p. 115), so a bass outside the chord costs nothing more.
  * - A chord heard without its third over another member than its root is the less usual reading (see `openingDoubts.ts`),
  *   so the doubts that depend on the bass cost the pair where it begins.
+ *   A doubt that the chord after it sets right, such as root-position iii followed by vi, is given back to the path that takes that chord next,
+ *   so the doubt stands while the chord is the latest heard.
  * - A bass held on under a chord that does not hold it is a standing doubt about the chord, priced at one change of chord at the chord's start,
  *   unless it is a pedal: the tonic or dominant of a key that may be heard there, which began as a member of the chord before,
  *   or was already held under it, and goes on under the chords above it (Kostka, Payne & Almén, p. 210; Burstein & Straus, p. 286).
@@ -33,6 +35,8 @@ export type ChordPart = Readonly<{
   pitchClasses: readonly number[];
   /** What the chord's doubts that depend on its bass cost where it is heard over the bass from the given event (see `openingDoubts.ts`). */
   bassDoubtCostOf?: (bass: BassPart, from: number) => number;
+  /** What of the chord's doubts over the bass the given chord sets right, given back to a path that takes it straight after this pair (see `openingDoubts.ts`). */
+  doubtSetRightBy?: (bass: BassPart, next: ChordPart) => number;
   /** Whether the chord, in root position, resolves a six-four over its root as a dominant does (see `resolutionCosts.ts`). */
   resolvesSixFour?: (sixFour: ChordPart) => boolean;
 }>;
@@ -276,8 +280,13 @@ function linkCost(
   // A bass that began before the chord, other than the one going on, is taken up again as the chord begins, as a new bass would be.
   const retaken = isRetaken ? bass.stage.entryCost : 0;
   const bassBefore = bassesById.get(previous.bassId ?? "");
+  const setRight =
+    bassBefore === undefined
+      ? 0
+      : (before.doubtSetRightBy?.(bassBefore, chord) ?? 0);
   const chordLink =
-    retaken +
+    retaken -
+    setRight +
     (isSixFourResolved(before, bassBefore, chord, bass)
       ? -chord.stage.entryCost
       : (chord.stage.linkCostAfter?.(before.stage.id) ?? 0));
