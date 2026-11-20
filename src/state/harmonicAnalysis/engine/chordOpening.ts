@@ -420,7 +420,12 @@ function isNewBassAt(heard: Heard, bass: ObservedNote, event: number): boolean {
   );
 }
 
-function isWithinBeatOf(heard: Heard, from: number, to: number): boolean {
+/** Whether the second event begins less than a beat after the first. */
+export function isWithinBeatOf(
+  heard: Heard,
+  from: number,
+  to: number,
+): boolean {
   const start = heard.events[from];
   const end = heard.events[to];
   return (
@@ -463,7 +468,11 @@ function isAfterDominantOf(
 }
 
 /** Whether the first event falls on a stronger beat than the second, as a suspension falls on an accented beat or part of a beat (Kostka, Payne & Almén, p. 195). */
-function isStrongerThan(heard: Heard, first: number, second: number): boolean {
+export function isStrongerThan(
+  heard: Heard,
+  first: number,
+  second: number,
+): boolean {
   return (
     (heard.events[first]?.metricWeight ?? 0) >
     (heard.events[second]?.metricWeight ?? 0)

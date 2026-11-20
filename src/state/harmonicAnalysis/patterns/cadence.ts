@@ -277,7 +277,7 @@ export function isHalfCadenceGoal(
   );
 }
 
-/** Whether an authentic cadence is perfect: both chords in root position, and the tonic the highest note as the goal arrives. */
+/** Whether an authentic cadence is perfect: both chords in root position, and the tonic the highest note where the melody closes (see `cadenceSoprano.ts`). */
 export function isPerfect(
   approachBassMember: number,
   goalBassMember: number,
