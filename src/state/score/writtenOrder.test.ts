@@ -32,6 +32,14 @@ describe("writtenOrderOf", () => {
     ).toEqual([0, 1]);
   });
 
+  it("plays once a measure that is repeated on its own", () => {
+    expect(
+      writtenOf([plain, plain], [0, 0, 1]).steps.map(
+        (step) => step.measureIndex,
+      ),
+    ).toEqual([0, 1]);
+  });
+
   it("takes the last ending and leaves out the earlier ones", () => {
     expect(
       writtenOf(withEndings, [0, 1, 0, 2, 3]).steps.map(
