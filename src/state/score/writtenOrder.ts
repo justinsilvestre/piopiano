@@ -57,15 +57,19 @@ function movedTogether(measures: readonly Measure[]): readonly Measure[] {
   });
 }
 
-/** The steps of each measure's first visit, in the order they are played; later visits, as repeats make, are left out. */
-function firstVisitsOf(played: readonly Step[]): readonly Step[] {
+/**
+ * The steps of each measure's first visit, in the order they are played; later visits, as repeats make, are left out.
+ * A measure repeated on its own is visited again where the steps go back to its start.
+ */
+export function firstVisitsOf(played: readonly Step[]): readonly Step[] {
   const finished = new Set<number>();
-  let current: number | undefined;
+  let previous: Step | undefined;
   return played.filter((step) => {
-    if (step.measureIndex !== current) {
-      if (current !== undefined) finished.add(current);
-      current = step.measureIndex;
-    }
+    const startsVisit =
+      step.measureIndex !== previous?.measureIndex ||
+      step.timestamp <= previous.timestamp;
+    if (startsVisit && previous) finished.add(previous.measureIndex);
+    previous = step;
     return !finished.has(step.measureIndex);
   });
 }

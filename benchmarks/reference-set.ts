@@ -4,6 +4,13 @@
  * the folder of DCML's Beethoven scores converted to MusicXML, and this folder's `reference-scores`.
  */
 import path from "node:path";
+import type { PianoParts } from "#web/piano-staves.ts";
+
+/**
+ * Every part of a reference score is read as the piano's. The pieces are keyboard music throughout,
+ * and some scores write each hand, or each player of a piece for four hands, as a part of its own.
+ */
+export const REFERENCE_PIANO_PARTS = "EveryPart" satisfies PianoParts;
 
 export type Kind =
   | "Mozart sonata movements"
@@ -55,6 +62,13 @@ export function piecesOf(set: SetName): readonly ReferencePiece[] {
       ? piece.isHeldOut
       : !piece.isHeldOut && (set === "full" || piece.isCore),
   );
+}
+
+/** The name a piece's extraction is kept under: its folder for a score in this folder's `reference-scores`, and its root and folder otherwise. */
+export function extractionNameOf(piece: ReferencePiece): string {
+  return piece.score.root === "Local"
+    ? piece.folder
+    : `${piece.score.root} ${piece.folder}`.replaceAll(/[^\w.-]+/g, "_");
 }
 
 /** The piece's score and its experts' analyses, given where each root is. */

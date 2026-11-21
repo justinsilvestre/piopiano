@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { pathsOf, piecesOf, type SetName } from "./reference-set";
+import {
+  extractionNameOf,
+  pathsOf,
+  piecesOf,
+  type SetName,
+} from "./reference-set";
 
 const ROOTS = {
   Corpus: "/corpus",
@@ -92,6 +97,23 @@ describe("pathsOf", () => {
   it("finds a Beethoven movement's score among the converted scores", () => {
     expect(beethoven && pathsOf(beethoven, ROOTS).score).toBe(
       "/beethoven/Piano_Sonatas/Beethoven,_Ludwig_van/Op002_No1/1/score.mxl",
+    );
+  });
+});
+
+const pieceNamed = (name: string) =>
+  piecesOf("full").find((piece) => piece.name === name);
+
+describe("extractionNameOf", () => {
+  it("is the folder of a piece whose score is kept in this folder", () => {
+    const piece = pieceNamed("Chopin Op. 28 No. 20");
+    expect(piece && extractionNameOf(piece)).toBe("chopin-op28-20");
+  });
+
+  it("is the root and folder of any other piece, written as a file name", () => {
+    const piece = pieceNamed("Mozart K501 theme");
+    expect(piece && extractionNameOf(piece)).toBe(
+      "Tavern_Variations_and_Grounds_Mozart__Wolfgang_Amadeus___K501",
     );
   });
 });

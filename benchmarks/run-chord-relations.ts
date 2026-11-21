@@ -31,6 +31,7 @@ import { type PreparedPiece, preparedPiece } from "./piece-agreement.ts";
 import { placeLabels } from "./place-labels.ts";
 import { type ReadingAt, readingAt, standingOf } from "./reading-standing.ts";
 import {
+  extractionNameOf,
   pathsOf,
   piecesOf,
   type ReferencePiece,
@@ -73,7 +74,10 @@ function preparedOf(
   options: ReturnType<typeof optionsOf>,
 ): PreparedPiece | undefined {
   const paths = pathsOf(piece, options.roots);
-  const extraction = path.join(options.extracted, `${cacheNameOf(piece)}.json`);
+  const extraction = path.join(
+    options.extracted,
+    `${extractionNameOf(piece)}.json`,
+  );
   const files = [extraction, ...paths.analyses];
   if (!files.every((file) => fs.existsSync(file))) return undefined;
   const { steps, measures } = JSON.parse(fs.readFileSync(extraction, "utf8"));
@@ -252,11 +256,5 @@ function optionsOf(args: readonly string[]) {
       path.join(root, ".cache", "harmonic-analysis-engine-output"),
   };
 }
-
-/** The name the agreement benchmark keeps a piece's extraction under. */
-const cacheNameOf = (piece: ReferencePiece) =>
-  piece.score.root === "Local"
-    ? piece.folder
-    : fileNameOf(`${piece.score.root} ${piece.folder}`);
 
 main(optionsOf(process.argv.slice(2)));

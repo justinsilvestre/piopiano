@@ -26,6 +26,7 @@
     "check:built-ins": "node scripts/build-built-in-analyses.ts --check",
     "check:analysis-digests": "node scripts/harmonic-analysis-digests.ts check",
     "check:rests-on": "node benchmarks/check-rests-on.ts check",
+    "check:score-notes": "node benchmarks/check-score-notes.ts",
     "bench:references": "node benchmarks/run-references.ts",
     "bench:analysis": "node benchmarks/run-analysis-agreement.ts",
     "bench:analysts": "node benchmarks/run-analyst-agreement.ts",

@@ -20,6 +20,7 @@ import { startAppThreads, withScratch } from "../scripts/headless-app.ts";
 import { hashFile } from "../scripts/stamped-files.ts";
 import keyReferences from "./key-reference.json" with { type: "json" };
 import { keyShares, precision, recall } from "./reference-scoring.ts";
+import { REFERENCE_PIANO_PARTS } from "./reference-set.ts";
 
 const scoresFolder = path.join(import.meta.dirname, "reference-scores");
 const phrasesFolder = path.join(scoresFolder, "phrases");
@@ -44,6 +45,7 @@ async function main(scratch: string) {
   const extractions = openExtractionCache(
     cacheFolder,
     await buildExtractionBundle(scratch),
+    REFERENCE_PIANO_PARTS,
   );
   const workers = startAppThreads<Findings>("reference-thread.ts");
   const analyse = async (piece: Piece) =>
