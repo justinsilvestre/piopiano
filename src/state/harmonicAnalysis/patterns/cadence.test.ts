@@ -7,6 +7,7 @@ import {
   imperfectAuthenticCadence,
   invertedImperfectAuthenticCadence,
   isAuthenticArrival,
+  isCadentialApproach,
   isContrapuntalCadence,
   isEvasion,
   isHalfCadenceGoal,
@@ -17,6 +18,7 @@ import {
   perfectAuthenticCadence,
   plagalCadence,
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
+import type { Quality } from "#state/harmonicAnalysis/patterns/chord.ts";
 import { chord, key } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
 import { numeralOf } from "#state/harmonicAnalysis/patterns/numeral.ts";
 
@@ -221,5 +223,65 @@ describe("isContrapuntalCadence", () => {
         ROOT,
       ),
     ).toBe(false);
+  });
+});
+
+describe("isCadentialApproach", () => {
+  const approach = (root: string, quality: Quality, bassMember: number) => {
+    const chosen = chord(root, quality);
+    const numeral = numeralOf(chosen, inC, bassMember);
+    return (
+      numeral !== undefined && isCadentialApproach(chosen, numeral, bassMember)
+    );
+  };
+
+  it("holds for ii⁶", () => {
+    expect(approach("D", "Minor", 1)).toBe(true);
+  });
+
+  it("holds for IV", () => {
+    expect(approach("F", "Major", 0)).toBe(true);
+  });
+
+  it("holds for iv borrowed from the minor", () => {
+    expect(approach("F", "Minor", 0)).toBe(true);
+  });
+
+  it("holds for an applied dominant of V", () => {
+    expect(approach("F#", "DiminishedSeventh", 0)).toBe(true);
+  });
+
+  it("holds for the Neapolitan sixth", () => {
+    expect(approach("Db", "Major", 1)).toBe(true);
+  });
+
+  it("holds for an augmented sixth chord", () => {
+    expect(
+      isCadentialApproach(
+        chord("Ab", "GermanSixth"),
+        { kind: "AugmentedSixth", degree: 6, text: "Ger⁺⁶" },
+        0,
+      ),
+    ).toBe(true);
+  });
+
+  it("holds for the tonic six-four", () => {
+    expect(approach("C", "Major", 2)).toBe(true);
+  });
+
+  it("does not hold for I in root position", () => {
+    expect(approach("C", "Major", 0)).toBe(false);
+  });
+
+  it("does not hold for I⁶", () => {
+    expect(approach("C", "Major", 1)).toBe(false);
+  });
+
+  it("does not hold for vi", () => {
+    expect(approach("A", "Minor", 0)).toBe(false);
+  });
+
+  it("does not hold for an applied dominant of another degree", () => {
+    expect(approach("A", "Major", 0)).toBe(false);
   });
 });
