@@ -43,7 +43,7 @@ import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
 import {
   cadencedGroup,
-  closingSection,
+  isPostcadential,
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import {
   type Chord,
@@ -135,13 +135,14 @@ const NO_PAUSE = 1;
 const UNDER_WAY_PER_MEASURE = 0.2;
 
 /**
- * A closing section costs this much to take up, and nothing for its length: a codetta may be anything from a single chord to a four-measure phrase
- * (Caplin, Cadence, glossary, p. 584), so no length is typical of it.
+ * A postcadential unit, a closing section or a standing on the dominant, costs this much to take up, and nothing for its length:
+ * a codetta may be anything from a single chord to a four-measure phrase (Caplin, Cadence, glossary, p. 584), and the ideas of a standing on the dominant
+ * are comparable to codettas (p. 38), so no length is typical of either.
  * The size is a choice, not from the source. It is half of what a group costs for each measure it falls short of typical,
- * so that a restatement of the cadence a measure or more short of typical is heard as a codetta rather than as a group of its own,
+ * so that a restatement of the cadence a measure or more short of typical is heard as postcadential rather than as a group of its own,
  * while a group of typical length to the same cadence still costs less.
  */
-export const CLOSING_SECTION_ENTRY = PER_MEASURE_FROM_TYPICAL / 2;
+export const POSTCADENTIAL_ENTRY = PER_MEASURE_FROM_TYPICAL / 2;
 
 /** An event that no phrase accounts for costs this much, so that a phrase is worth taking up for the music it accounts for. Its size is a choice, not from the source. */
 const PHRASELESS = 0.1;
@@ -274,8 +275,8 @@ export function phraseStage(
   cadenceIdsOf: (unitId: string) => readonly string[] = () => [],
 ): Stage {
   if (isUnderWay(phrase)) return underWayStage(heard, phrase);
-  if (phrase.pattern === closingSection)
-    return closingSectionStage(heard, phrase, cadenceIdsOf);
+  if (isPostcadential(phrase.pattern))
+    return postcadentialStage(heard, phrase, cadenceIdsOf);
   const { conditions } = levelOf(phrase);
   const costIf = (condition: string | undefined, cost: number) =>
     condition !== undefined && failsCondition(phrase, condition) ? cost : 0;
@@ -313,11 +314,11 @@ export function phraseStage(
 }
 
 /**
- * A closing section as a path takes it in: it costs only its entry, and a path may take it up only straight after a unit
- * ending with the perfect authentic cadence it follows, since postcadential music comes only after such a cadence (Caplin, Cadence, pp. 38–39).
+ * A postcadential unit as a path takes it in: it costs only its entry, and a path may take it up only straight after a unit
+ * ending with the cadence it follows, since postcadential music comes only after the end (Caplin, Cadence, pp. 38–39).
  * After its goal it costs as any unit does.
  */
-function closingSectionStage(
+function postcadentialStage(
   heard: Heard,
   section: GroupingHypothesis,
   cadenceIdsOf: (unitId: string) => readonly string[],
@@ -325,7 +326,7 @@ function closingSectionStage(
   const stage = phraseStage(heard, { ...section, pattern: cadencedGroup });
   return {
     ...stage,
-    entryCost: CLOSING_SECTION_ENTRY,
+    entryCost: POSTCADENTIAL_ENTRY,
     isTakenUpOnlyAfterAnother: true,
     linkCostAfter: (previousId) =>
       section.follows !== undefined &&

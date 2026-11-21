@@ -15,6 +15,7 @@ import {
   closingSection,
   phrase,
   phraseBegun,
+  standingOnTheDominant,
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { ofKind } from "./hypothesis-index.ts";
 
@@ -52,7 +53,8 @@ export function phraseUnitOf(hypothesis: Hypothesis): PhraseUnit | undefined {
   const { level, closed, underWay } = UNITS[hypothesis.kind];
   if (
     hypothesis.pattern.id === closed.id ||
-    hypothesis.pattern.id === closingSection.id
+    hypothesis.pattern.id === closingSection.id ||
+    hypothesis.pattern.id === standingOnTheDominant.id
   )
     return { hypothesis, level, goal: hypothesis.goal };
   if (hypothesis.pattern.id === underWay.id)

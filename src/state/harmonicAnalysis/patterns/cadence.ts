@@ -227,6 +227,27 @@ export const closingSection: Pattern = {
   presupposes: ["perfect-authentic-cadence", "cadenced-group"],
 };
 
+/**
+ * The music after a half cadence that prolongs its dominant, made of one or more ideas supported by that dominant alone,
+ * comparable to the codettas of a closing section (Caplin, Cadence, p. 38; glossary, p. 590).
+ * Its restatements of the half cadence close only within its own limited scope. It stands at the level of cadenced groups, after the group the half cadence closed.
+ * The analysis does not show it yet, so it is not in the catalog.
+ */
+export const standingOnTheDominant: Pattern = {
+  id: "standing-on-the-dominant",
+  name: "Standing on the dominant",
+  layer: "Phrase",
+  definition:
+    "Music after a half cadence that prolongs its dominant, made of one or more ideas supported by that dominant alone.",
+  citation: caplin(38),
+  presupposes: ["half-cadence", "cadenced-group"],
+};
+
+/** Whether the pattern is a postcadential unit, which follows a cadence and prolongs the harmony it reached (Caplin, Cadence, pp. 38–39). */
+export function isPostcadential(pattern: Pattern): boolean {
+  return pattern === closingSection || pattern === standingOnTheDominant;
+}
+
 /** The conditions of a cadence's definition, as the analysis checks them. */
 export const cadenceConditions = {
   authenticChords:

@@ -32,7 +32,7 @@ import {
 import { beginningAtAny } from "#state/harmonicAnalysis/engine/startIndex.ts";
 import {
   cadencedGroup,
-  closingSection,
+  isPostcadential,
   phrase,
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { chordId } from "#state/harmonicAnalysis/patterns/chord.ts";
@@ -52,7 +52,7 @@ export function dependenceOf(hypothesis: Hypothesis): Dependence {
   if (
     hypothesis.kind === "CadencedGroup" &&
     (hypothesis.pattern === cadencedGroup ||
-      hypothesis.pattern === closingSection)
+      isPostcadential(hypothesis.pattern))
   )
     return "Any";
   return "All";
