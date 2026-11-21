@@ -380,3 +380,32 @@ export function isStructuralCadence(
       cadence.pattern === imperfectAuthenticCadence)
   );
 }
+
+/**
+ * Whether a cadence's content is contrapuntal, a progression Caplin hears as prolonging the tonic rather than confirming it:
+ * an authentic cadence whose V or I is inverted, or whose V is a leading-tone chord (Caplin, *Cadence*, pp. 142–143, the "contrapuntal cadence"),
+ * a half cadence whose V arrives inverted (p. 23), or a plagal cadence, which cannot confirm a key (p. 24).
+ * Kostka, Payne & Almén name each of these a cadence, but limit the inverted and leading-tone imperfect authentic cadences
+ * almost exclusively to less important interior cadences (p. 147) and find a plagal cadence usually a tag after a perfect authentic one (p. 148),
+ * and Burstein & Straus find that phrases almost always end with V in root position (p. 112).
+ * `goalBassMember` is the chord member in the bass where the goal chord arrives, from 0 for the root.
+ */
+export function isContrapuntalCadence(
+  cadence: Readonly<{ cadence: CadenceKind; pattern: Pattern }>,
+  goalBassMember: number,
+): boolean {
+  switch (cadence.cadence) {
+    case "Plagal":
+      return true;
+    case "Half":
+    case "Phrygian":
+      return goalBassMember !== 0;
+    case "Authentic":
+      return (
+        cadence.pattern === invertedImperfectAuthenticCadence ||
+        cadence.pattern === leadingToneImperfectAuthenticCadence
+      );
+    default:
+      return false;
+  }
+}

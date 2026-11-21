@@ -5,6 +5,7 @@
  * A cadence that a likely phrase or cadenced group ends with is also no likelier than the likeliest such unit. One that no likely phrase ends with
  * stays offered (see `cadenceStanding.ts`), as likely as a phrase as far behind as the nearest phrase ending with it was when the ranking set it aside,
  * or, where no such phrase is known, behind every cadence a phrase kept ends with.
+ * A cadence on contrapuntal content (see `isContrapuntalCadence`) is no likelier than `CONTRAPUNTAL_CADENCE` wherever it falls.
  * What rests on a key is as likely as the key is where it lies: a key may be the likeliest for one stretch of its span and not for another,
  * as the home key is before a change of key and after it.
  */
@@ -16,6 +17,7 @@ import {
   supportsAmong,
 } from "#state/harmonicAnalysis/engine/dependence.ts";
 import {
+  type CadenceHypothesis,
   covers,
   type Hypothesis,
   isLive,
@@ -25,6 +27,7 @@ import {
   type RankedKind,
 } from "#state/harmonicAnalysis/engine/ranking.ts";
 import { dependentsOf } from "#state/harmonicAnalysis/engine/revision.ts";
+import { isContrapuntalCadence } from "#state/harmonicAnalysis/patterns/cadence.ts";
 
 /**
  * How far behind the best path a hypothesis of each layer falls for its likelihood to halve, in the units of a shortfall.
@@ -48,6 +51,13 @@ const LONE_CADENCE = likelihoodBehind(
   MARGINS.Phrase + HALVING_SHORTFALLS.Phrase,
   "Phrase",
 );
+
+/**
+ * The highest likelihood of a cadence on contrapuntal content: a half, which the screen calls less likely.
+ * Kostka, Payne & Almén name such a cadence (pp. 147–148) and Caplin does not (*Cadence*, pp. 23–24, 142–143), so it stays offered
+ * without being preferred. The size is a choice, not from a source.
+ */
+const CONTRAPUNTAL_CADENCE = 0.5;
 
 /**
  * The likelihood of each live hypothesis, by id, given how the ranked layers rank.
@@ -85,12 +95,22 @@ export function likelihoodsAmong(
   const likelihoodAsGoal = (hypothesis: Hypothesis): number => {
     if (hypothesis.kind !== "Cadence" || hypothesis.cadence === "Evaded")
       return 1;
+    const ceiling = isContrapuntalCadence(
+      hypothesis,
+      goalBassMemberOf(hypotheses, hypothesis),
+    )
+      ? CONTRAPUNTAL_CADENCE
+      : 1;
     const ending = unitsEnding(hypothesis.id);
-    if (ending.length > 0) return Math.max(0, ...ending.map(likelihoodOf));
+    if (ending.length > 0)
+      return Math.min(ceiling, Math.max(0, ...ending.map(likelihoodOf)));
     const nearest = nearestShortfallSetAside(hypotheses, hypothesis.id);
-    return nearest === undefined
-      ? LONE_CADENCE
-      : likelihoodBehind(nearest, "Phrase");
+    return Math.min(
+      ceiling,
+      nearest === undefined
+        ? LONE_CADENCE
+        : likelihoodBehind(nearest, "Phrase"),
+    );
   };
   const likelihoodOf = (hypothesis: Hypothesis): number => {
     if (!isLive(hypothesis)) return 0;
@@ -180,4 +200,13 @@ function nearestShortfallSetAside(
       : [];
   });
   return shortfalls.length === 0 ? undefined : Math.min(...shortfalls);
+}
+
+/** The chord member in the bass of the numeral a cadence arrives at, the last one it rests on, or the root where that numeral is not known. */
+function goalBassMemberOf(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  cadence: CadenceHypothesis,
+): number {
+  const goal = hypotheses.get(cadence.restsOn.at(-1) ?? "");
+  return goal?.kind === "Numeral" ? goal.bassMember : 0;
 }
