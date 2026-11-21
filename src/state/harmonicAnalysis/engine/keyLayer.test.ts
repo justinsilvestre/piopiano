@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pathWithDetour } from "#state/harmonicAnalysis/detour.ts";
 import { chords } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
+import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   type KeyLayer,
@@ -194,6 +195,27 @@ describe("steppedKeyLayer", () => {
       ).toBe(
         "From here the notes fit G major so much better that the music changes key.",
       );
+    });
+  });
+
+  describe("resting the opening key on the opening chord", () => {
+    const I_OVER_ROOT = ["C3", "E4", "G4", "C5"];
+    const IV_OVER_ROOT = ["F3", "F4", "A4", "C5"];
+    const groundsOf = (events: readonly TestEvent[]) => {
+      const hypothesis = snapshotsOf(events).at(-1)?.hypotheses.get("key:0:C");
+      return (hypothesis?.reasons ?? []).flatMap((each) =>
+        each.isMet && each.via !== undefined ? [each.via] : [],
+      );
+    };
+
+    it("rests the key on the tonic triad the piece opens on over its root", () => {
+      expect(
+        groundsOf(chords(I_OVER_ROOT, IV_OVER_ROOT, V_OVER_ROOT, I, V)),
+      ).toEqual(["chord:0:C"]);
+    });
+
+    it("rests the key on no chord where the piece opens on another member in the bass", () => {
+      expect(groundsOf(chords(I, IV_OVER_ROOT, V_OVER_ROOT, I, V))).toEqual([]);
     });
   });
 

@@ -1,7 +1,8 @@
 /**
  * The key layer: Temperley's key model (see `keySearch.ts`) as key hypotheses and their ranking.
  * A key hypothesis is a maximal stretch of segments over which its key is offered (see `keyRuns.ts`).
- * Keys depend on the notes and on the chord path as it stood after the event before, so the layer is stepped once at each event, before anything is built on the keys.
+ * Keys depend on the notes and on the chord path as it stood after the event before: the dominants it holds (see `keyHeldDominantChords.ts`) and the chord the piece opens on (see `keyOpening.ts`).
+ * So the layer is stepped once at each event, before anything is built on the keys.
  * Only the runs that reach the window are worked out again; those that ended before it stay as they were given.
  */
 import { equals } from "#core/equals.ts";
@@ -24,6 +25,10 @@ import {
   heldDominantCreditsOf,
   heldDominantCreditsOn,
 } from "#state/harmonicAnalysis/engine/keyHeldDominants.ts";
+import {
+  type OpeningChord,
+  openingChordOf,
+} from "#state/harmonicAnalysis/engine/keyOpening.ts";
 import {
   KEY_COUNT,
   keyIndexOf,
@@ -142,10 +147,11 @@ export function steppedKeyLayer(
   });
   const { ranking, kept } = keyRankingOf(search, named, state.ranking, places);
   const reasonOf = keyReasonFinder(heard, search, spell);
+  const opening = openingChordOf(heard, held, chordPath);
   const given = named.map((each) =>
     hypothesisOf(
       each,
-      { spell, reasonOf, places, heldDominants: state.heldDominants },
+      { spell, reasonOf, places, heldDominants: state.heldDominants, opening },
       held,
     ),
   );
@@ -301,12 +307,13 @@ function heldDominantReasonsOf(
   }));
 }
 
-/** How a run's key hypothesis is written: its key's spelling, its reason, and where its segments lie. */
+/** How a run's key hypothesis is written: its key's spelling, its reason, where its segments lie, the dominants the chord path held, and the chord the piece opens on, if one is known. */
 type Writing = Readonly<{
   spell: (index: number) => Key;
   reasonOf: (run: KeyRun) => Reason;
   places: SegmentPlaces;
   heldDominants: readonly HeldDominant[][];
+  opening: OpeningChord | undefined;
 }>;
 
 /** Where each segment's events lie, the first event at or after its start found by a binary search. */
@@ -356,7 +363,7 @@ function spanOf(
 /** The key hypothesis the run gives, or the one held where it says the same. */
 function hypothesisOf(
   { id, run }: NamedRun,
-  { spell, reasonOf, places, heldDominants }: Writing,
+  { spell, reasonOf, places, heldDominants, opening }: Writing,
   held: ReadonlyMap<string, Hypothesis>,
 ): KeyHypothesis {
   const { start, end } = spanOf(run, places);
@@ -365,6 +372,7 @@ function hypothesisOf(
   const reasons = [
     reasonOf(run),
     ...heldDominantReasonsOf(run, heldDominants, keyName(key)),
+    ...openingReasonsOf(run, keyName(key), opening),
   ];
   const known = held.get(id);
   if (
@@ -391,6 +399,28 @@ function hypothesisOf(
     key,
     confirmedBy: confirmationHeld(held, id, key, { start, end }),
   };
+}
+
+/** That the piece opens on a triad over the key's tonic, for a run from the first segment, with the chord as the hypothesis through which it bears. */
+function openingReasonsOf(
+  run: KeyRun,
+  key: string,
+  opening: OpeningChord | undefined,
+): readonly Reason[] {
+  if (
+    opening === undefined ||
+    run.first !== 0 ||
+    run.key % 12 !== opening.tonic
+  )
+    return [];
+  return [
+    {
+      condition: `The piece opens on ${opening.label} over its root, the tonic of ${key}.`,
+      isMet: true,
+      noteIds: [opening.bassNoteId],
+      via: opening.chordId,
+    },
+  ];
 }
 
 /**

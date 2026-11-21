@@ -178,7 +178,7 @@ export type Memory = Readonly<{
   rankingStarts: RankingStarts;
   /** How the keys ranked after the event. */
   keyRanking: Ranking | undefined;
-  /** The best path of chords after the event, which the key layer reads at the next (see `keyHeldDominantChords.ts`). */
+  /** The best path of chords after the event, which the key layer reads at the next (see `keyHeldDominantChords.ts` and `keyOpening.ts`). */
   chordPath: readonly Segment[];
   /** How late each note that waits for its resolution may be answered, as heard by the event. */
   reaches: Reaches;
