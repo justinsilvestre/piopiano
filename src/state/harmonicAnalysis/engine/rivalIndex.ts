@@ -193,11 +193,11 @@ function competes(hypothesis: Hypothesis, other: Hypothesis): boolean {
 }
 
 /**
- * Whether the hypothesis combines others, as a succession, a figure or a phrase does, or groups notes into a voice beside the others, as a melody or inner voice does.
+ * Whether the hypothesis combines others, as a succession, a figure or a phrase does.
  * Such a hypothesis conflicts with others only through the hypotheses it rests on, except that phrases over the same music divide it differently and so compete.
  */
 function isCombined(hypothesis: Hypothesis): boolean {
-  return ["Succession", "Figure", "Phrase", "Line"].includes(hypothesis.kind);
+  return ["Succession", "Figure", "Phrase"].includes(hypothesis.kind);
 }
 
 export function isBarePhrase(hypothesis: Hypothesis): boolean {

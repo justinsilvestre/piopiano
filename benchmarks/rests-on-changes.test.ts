@@ -25,8 +25,8 @@ describe("restsOnChangesOf", () => {
   });
 
   it("gives a kind that appears, with its grounds", () => {
-    expect(restsOnChangesOf(saved, { ...saved, Line: ["Bass"] })).toEqual([
-      { kind: "Line", gained: ["Bass"], lost: [], presence: "Appeared" },
+    expect(restsOnChangesOf(saved, { ...saved, Pedal: ["Chord"] })).toEqual([
+      { kind: "Pedal", gained: ["Chord"], lost: [], presence: "Appeared" },
     ]);
   });
 
@@ -65,9 +65,9 @@ describe("restsOnChangeLines", () => {
   it("names a kind that appears resting on nothing", () => {
     expect(
       restsOnChangeLines([
-        { kind: "Line", gained: [], lost: [], presence: "Appeared" },
+        { kind: "Pedal", gained: [], lost: [], presence: "Appeared" },
       ]),
-    ).toEqual(["Line: appeared, resting on nothing"]);
+    ).toEqual(["Pedal: appeared, resting on nothing"]);
   });
 
   it("names a kind that disappears with what it rested on", () => {

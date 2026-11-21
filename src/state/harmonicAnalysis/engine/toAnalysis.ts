@@ -29,6 +29,7 @@ import {
 import { joinedBassesInSteps } from "#state/harmonicAnalysis/engine/joinedBasses.ts";
 import { rivalIndexInSteps } from "#state/harmonicAnalysis/engine/rivalIndex.ts";
 import { revisionsOf } from "#state/harmonicAnalysis/engine/toRevisions.ts";
+import { lineOf } from "#state/harmonicAnalysis/observations/lineOf.ts";
 import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
 import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
 import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
@@ -111,10 +112,6 @@ export function* toAnalysisInSteps(
 }
 
 function notesOf(observations: Observations): readonly AnalysisNote[] {
-  const lineOf = (id: number): number => {
-    const before = observations.previousInLine.get(id);
-    return before === undefined ? id : lineOf(before);
-  };
   return observations.notes.map((note) => ({
     id: note.id,
     midi: note.midi,
@@ -122,7 +119,7 @@ function notesOf(observations: Observations): readonly AnalysisNote[] {
     onset: note.onset,
     end: note.end,
     eventIndex: note.eventIndex,
-    lineId: lineOf(note.id),
+    lineId: lineOf(observations, note.id),
   }));
 }
 
@@ -131,8 +128,7 @@ function noteIdsOf(hypothesis: EngineHypothesis): readonly number[] {
   if (hypothesis.kind === "Chord") return hypothesis.memberIds;
   if (hypothesis.kind === "Embellishment" || hypothesis.kind === "Bass")
     return [hypothesis.noteId];
-  if (hypothesis.kind === "Line" || hypothesis.kind === "Pedal")
-    return hypothesis.noteIds;
+  if (hypothesis.kind === "Pedal") return hypothesis.noteIds;
   return [];
 }
 
@@ -240,8 +236,7 @@ function layerOf(hypothesis: EngineHypothesis): Layer {
 }
 
 /**
- * The label of the hypothesis's bar. A reading of the bass is named as the bass and after its note, as "Bass: C",
- * so that its bar reads like those of the melody and the inner voices.
+ * The label of the hypothesis's bar. A reading of the bass is named as the bass and after its note, as "Bass: C".
  */
 function labelOf(
   observations: Observations,

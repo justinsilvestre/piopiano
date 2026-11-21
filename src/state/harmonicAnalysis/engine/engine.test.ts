@@ -191,7 +191,6 @@ function chordAfterUnlikelyBass(): Hypothesis | undefined {
       keyLayer: newKeyLayer(),
       keyRanking: undefined,
       reaches: noReaches(),
-      voices: undefined,
     },
   );
   return hypotheses.get(chord.id);
