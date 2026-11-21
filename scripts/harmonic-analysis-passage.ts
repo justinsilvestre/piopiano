@@ -8,11 +8,12 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { strFromU8, unzipSync } from "fflate";
 import { preparedPassageOf } from "../benchmarks/prepared-passage.ts";
 import {
+  extractionNameOf,
   pathsOf,
   piecesOf,
+  REFERENCE_PIANO_PARTS,
   type ReferencePiece,
 } from "../benchmarks/reference-set.ts";
 import {
@@ -24,6 +25,7 @@ import { extractedMeasures, extractedSteps } from "./extracted-score.ts";
 import { buildExtractionBundle } from "./extraction-bundle.ts";
 import { openExtractionCache } from "./extraction-cache.ts";
 import { withScratch } from "./headless-app.ts";
+import { readMusicXmlFile } from "./music-xml-file.ts";
 import { hashFile } from "./stamped-files.ts";
 
 const ROOT = path.join(import.meta.dirname, "..");
@@ -70,7 +72,7 @@ async function main(args: readonly string[]): Promise<void> {
   const prepared = preparedPassageOf({
     name,
     title: piece.name,
-    musicXml: musicXmlOf(paths.score),
+    musicXml: readMusicXmlFile(paths.score),
     score: await extractionOf(piece, paths.score),
     experts,
     last,
@@ -94,28 +96,16 @@ function pieceNamed(name: string): ReferencePiece {
   return found;
 }
 
-/** The score's MusicXML, taken out of a compressed .mxl archive by the root file its container names. */
-function musicXmlOf(file: string): string {
-  if (!file.toLowerCase().endsWith(".mxl"))
-    return fs.readFileSync(file, "utf8");
-  const entries = unzipSync(new Uint8Array(fs.readFileSync(file)));
-  const container = entries["META-INF/container.xml"];
-  const root =
-    container && /full-path="([^"]+)"/.exec(strFromU8(container))?.[1];
-  const score = entries[root ?? ""];
-  if (score === undefined) throw new Error(`No score found in ${file}.`);
-  return strFromU8(score);
-}
-
 /** The score's steps and measures as the app extracts them, kept where the benchmark keeps its own. */
 async function extractionOf(piece: ReferencePiece, file: string) {
   const text = await withScratch(async (scratch) => {
     const cache = openExtractionCache(
       EXTRACTED,
       await buildExtractionBundle(scratch),
+      REFERENCE_PIANO_PARTS,
     );
     return cache
-      .extracted(cacheNameOf(piece), file, hashFile(file))
+      .extracted(extractionNameOf(piece), file, hashFile(file))
       .finally(cache.stop);
   });
   const { steps, measures } = JSON.parse(text);
@@ -124,12 +114,6 @@ async function extractionOf(piece: ReferencePiece, file: string) {
     measures: extractedMeasures().parse(measures),
   };
 }
-
-/** The name the benchmark keeps the piece's extraction under. */
-const cacheNameOf = (piece: ReferencePiece) =>
-  piece.score.root === "Local"
-    ? piece.folder
-    : `${piece.score.root} ${piece.folder}`.replaceAll(/[^\w.-]+/g, "_");
 
 function flagValue(args: readonly string[], flag: string): string | undefined {
   const index = args.indexOf(flag);

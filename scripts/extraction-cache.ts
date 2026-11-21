@@ -3,6 +3,7 @@
  * or the code that reads it, changes.
  */
 
+import type { PianoParts } from "#web/piano-staves.ts";
 import { isExtraction } from "./extracted-score.ts";
 import {
   type ExtractionBundle,
@@ -21,21 +22,22 @@ export type ExtractionCache = {
 
 /**
  * Opens the cache in `folder` for extractions with `bundle`. The extraction threads are started only once a score
- * needs extracting.
+ * needs extracting. The piano is found among each score's parts unless `parts` says that every part is the piano's.
  */
 export function openExtractionCache(
   folder: string,
   bundle: ExtractionBundle,
+  parts: PianoParts = "PianoOnly",
 ): ExtractionCache {
   let threads: ThreadPool<string> | undefined;
   const extracted = (name: string, file: string, scoreHash: string) =>
     keptOrExtracted(
       folder,
       name,
-      extractionStamp(scoreHash, bundle.codeHash),
+      extractionStamp(scoreHash, bundle.codeHash, parts),
       () => {
         threads ??= startExtractionThreads(bundle);
-        return threads.ask({ file });
+        return threads.ask({ file, parts });
       },
     );
   return { extracted, stop: async () => threads?.stop() };
@@ -58,7 +60,11 @@ export async function keptOrExtracted(
   return text;
 }
 
-/** What a score's extraction is made from: the score, and the code that reads it. */
-export function extractionStamp(scoreHash: string, codeHash: string): string {
-  return `${scoreHash} ${codeHash}`;
+/** What a score's extraction is made from: the score, the code that reads it, and which of its parts are read as the piano's. */
+export function extractionStamp(
+  scoreHash: string,
+  codeHash: string,
+  parts: PianoParts,
+): string {
+  return `${scoreHash} ${codeHash} ${parts}`;
 }

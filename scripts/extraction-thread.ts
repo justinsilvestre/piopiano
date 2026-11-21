@@ -1,11 +1,15 @@
 /**
  * Runs on its own thread: reads score files with the app's extraction bundle under a jsdom window of its own,
- * and answers each request `{ file }` with the score's steps and measures as JSON text, with null for each undefined value.
+ * and answers each request `{ file, parts }` with the score's steps and measures as JSON text, with null for each undefined value.
+ * `parts` says which of the score's parts are read as the piano's.
  */
 import fs from "node:fs";
 import path from "node:path";
 import { parentPort, workerData } from "node:worker_threads";
 import { JSDOM } from "jsdom";
+import type { PianoParts } from "#web/piano-staves.ts";
+
+type Request = { file: string; parts: PianoParts };
 
 installDom();
 const folder: string = workerData.folder;
@@ -17,14 +21,14 @@ const { unpackMxl }: typeof import("#web/effects/files.ts") = await import(
 
 // Scores are read one at a time, since they share the window, and answered in the order they were asked for.
 let queue = Promise.resolve();
-parentPort?.on("message", ({ file }: { file: string }) => {
-  queue = queue.then(() => extract(file));
+parentPort?.on("message", (request: Request) => {
+  queue = queue.then(() => extract(request));
 });
 
-async function extract(file: string) {
+async function extract({ file, parts }: Request) {
   try {
     const answer = JSON.stringify(
-      await extractFromXml(readXml(file)),
+      await extractFromXml(readXml(file), parts),
       undefinedAsNull,
     );
     parentPort?.postMessage({ answer });

@@ -5,14 +5,20 @@ import { extractionStamp } from "./extraction-cache.ts";
 
 describe("extractionStamp", () => {
   it("changes when the score changes", () => {
-    expect(extractionStamp("score-a", "code")).not.toBe(
-      extractionStamp("score-b", "code"),
+    expect(extractionStamp("score-a", "code", "PianoOnly")).not.toBe(
+      extractionStamp("score-b", "code", "PianoOnly"),
     );
   });
 
   it("changes when the extraction code changes", () => {
-    expect(extractionStamp("score", "code-a")).not.toBe(
-      extractionStamp("score", "code-b"),
+    expect(extractionStamp("score", "code-a", "PianoOnly")).not.toBe(
+      extractionStamp("score", "code-b", "PianoOnly"),
+    );
+  });
+
+  it("changes when other parts are read as the piano's", () => {
+    expect(extractionStamp("score", "code", "PianoOnly")).not.toBe(
+      extractionStamp("score", "code", "EveryPart"),
     );
   });
 });

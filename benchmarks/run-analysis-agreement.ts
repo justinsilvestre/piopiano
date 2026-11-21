@@ -8,6 +8,7 @@
  * read in place. Variation themes take their scores from the TAVERN scores converted to MusicXML, in `.cache/tavern-scores` unless given,
  * and Beethoven sonata movements from DCML's scores converted to MusicXML by `convert-beethoven-scores.ts`, in `.cache/beethoven-scores` unless given.
  * The other scores are read from `benchmarks/reference-scores` unless `--scores` gives another folder, such as the main checkout's from a worktree;
+ * every part of a score is read as the piano's, so that a piano written as a part for each hand, or a piece for four hands, is analysed whole;
  * what is extracted from them is always kept in this checkout's own `benchmarks/reference-scores/.extracted`.
  * DCML's cadence labels, which the When in Rome copies of its analyses leave out, are read from the harmonies tables of DCML's corpora,
  * in `dcml` two folders above the corpus folder unless `--dcml` gives another; where a table is missing, DCML's cadences are derived from its numerals.
@@ -51,16 +52,16 @@ import {
   committedEngine,
   engineName,
 } from "./engine-version.ts";
-import { problemOf } from "./reference-problems.ts";
+import { type Planned, plannedPieces } from "./planned-pieces.ts";
 import {
-  pathsOf,
+  extractionNameOf,
   piecesOf,
+  REFERENCE_PIANO_PARTS,
   type ReferencePiece,
   type SetName,
 } from "./reference-set.ts";
 import { fileNameOf, problemsOfSaved } from "./saved-engine-output.ts";
 import { figuresOfSummary } from "./summary-figures.ts";
-import { themesNotUsable } from "./tavern-manifest.ts";
 
 const root = path.join(import.meta.dirname, "..");
 const scoresFolder = path.join(import.meta.dirname, "reference-scores");
@@ -78,10 +79,6 @@ const threadScript = new URL("./analysis-agreement-thread.ts", import.meta.url);
 const HEAP_PER_THREAD_MB = 12_000;
 
 type Options = ReturnType<typeof optionsOf>;
-type Planned = Readonly<{
-  piece: ReferencePiece;
-  paths: ReturnType<typeof pathsOf>;
-}>;
 type Answer = Readonly<{
   result: PieceResult;
   report: string;
@@ -193,34 +190,20 @@ function engineOutputOf(
 function plan(options: Options) {
   if (options.corpus === undefined)
     throw new Error("Give the When in Rome Corpus folder as the argument.");
-  const roots = {
-    Corpus: options.corpus,
-    Tavern: options.tavern,
-    Beethoven: options.beethoven,
-    Local: options.scores,
-  };
-  const manifest = path.join(options.tavern, "manifest.tsv");
-  const notUsable = fs.existsSync(manifest)
-    ? themesNotUsable(fs.readFileSync(manifest, "utf8"))
-    : new Set<string>();
-  const runnable: Planned[] = [];
-  const leftOut: LeftOut[] = [];
-  for (const piece of piecesOf(options.set)) {
-    if (options.only !== undefined && !piece.name.includes(options.only))
-      continue;
-    const paths = pathsOf(piece, roots);
-    const reason = problemOf(piece, {
-      paths,
-      analysisFolder: path.join(roots[piece.analyses.root], piece.folder),
-      themesNotUsable: notUsable,
-    });
-    if (reason === undefined) runnable.push({ piece, paths });
-    else {
-      console.log(`${piece.name}: left out, ${reason}`);
-      leftOut.push({ name: piece.name, reason });
-    }
-  }
-  return { runnable, leftOut };
+  const planned = plannedPieces(
+    piecesOf(options.set).filter((piece) =>
+      piece.name.includes(options.only ?? ""),
+    ),
+    {
+      Corpus: options.corpus,
+      Tavern: options.tavern,
+      Beethoven: options.beethoven,
+      Local: options.scores,
+    },
+  );
+  for (const { name, reason } of planned.leftOut)
+    console.log(`${name}: left out, ${reason}`);
+  return planned;
 }
 
 async function extractAll(planned: readonly Planned[]): Promise<string[]> {
@@ -228,10 +211,15 @@ async function extractAll(planned: readonly Planned[]): Promise<string[]> {
     const cache = openExtractionCache(
       cacheFolder,
       await buildExtractionBundle(scratch),
+      REFERENCE_PIANO_PARTS,
     );
     return Promise.all(
       planned.map(({ piece, paths }) =>
-        cache.extracted(cacheNameOf(piece), paths.score, hashFile(paths.score)),
+        cache.extracted(
+          extractionNameOf(piece),
+          paths.score,
+          hashFile(paths.score),
+        ),
       ),
     ).finally(cache.stop);
   });
@@ -344,12 +332,6 @@ function cadenceTableOf(
     ? correctedHarmoniesTable(analysis, fs.readFileSync(table, "utf8"))
     : undefined;
 }
-
-/** The name a piece's extraction is kept under: its folder for this folder's own scores, as before, and its root and folder otherwise. */
-const cacheNameOf = (piece: ReferencePiece) =>
-  piece.score.root === "Local"
-    ? piece.folder
-    : fileNameOf(`${piece.score.root} ${piece.folder}`);
 
 /** The summary's section by kind, for the console. */
 const byKindOf = (summary: string) =>
