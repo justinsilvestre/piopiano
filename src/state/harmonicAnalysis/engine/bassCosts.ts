@@ -10,7 +10,7 @@ import type { Stage } from "#state/harmonicAnalysis/engine/pathStage.ts";
 import {
   eventOf,
   type Heard,
-  nextInLine,
+  nextInPart,
   noteOf,
   soundingAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
@@ -71,7 +71,7 @@ function heldCostAt(heard: Heard, note: ObservedNote, event: number): number {
   if (at === undefined) return 0;
   const until = eventOf(heard, event + 1)?.onset ?? heard.time;
   const silent = Math.max(0, until - Math.max(at.onset, note.end));
-  const next = nextInLine(heard, note);
+  const next = nextInPart(heard, note);
   const hasLineMoved = next !== undefined && next.onset <= at.onset;
   return (
     (silent / beatLengthOf(at.timeSignature)) *

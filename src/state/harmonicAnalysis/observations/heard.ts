@@ -63,6 +63,24 @@ export function nextInLine(
   return id === undefined ? undefined : noteOf(heard, id);
 }
 
+/** The note before the given one in its part, which a rest does not interrupt, once it has been heard. */
+export function previousInPart(
+  heard: Heard,
+  note: ObservedNote,
+): ObservedNote | undefined {
+  const id = heard.observations.previousInPart.get(note.id);
+  return id === undefined ? undefined : noteOf(heard, id);
+}
+
+/** The note after the given one in its part, once it has been heard. */
+export function nextInPart(
+  heard: Heard,
+  note: ObservedNote,
+): ObservedNote | undefined {
+  const id = heard.observations.nextInPart.get(note.id);
+  return id === undefined ? undefined : noteOf(heard, id);
+}
+
 /** Whether the note has stopped sounding by the latest event. Until then, how long it lasts is not yet known. */
 export function hasEnded(heard: Heard, note: ObservedNote): boolean {
   return note.end <= heard.time;

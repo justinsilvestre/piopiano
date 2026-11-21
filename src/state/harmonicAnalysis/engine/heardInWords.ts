@@ -120,7 +120,7 @@ function motionOf(
   observations: Observations,
   note: ObservedNote,
 ): string | undefined {
-  const beforeId = observations.previousInLine.get(note.id);
+  const beforeId = observations.previousInPart.get(note.id);
   const before =
     beforeId === undefined ? undefined : observations.notes[beforeId];
   if (!before) return undefined;
