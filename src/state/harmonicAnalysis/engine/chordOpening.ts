@@ -24,7 +24,8 @@
  * Where a chord's span ends, every note struck there can open chords, even one already open over a longer span,
  * so that I–V–I⁶ is heard as three chords as well as one tonic decorated by the notes of V.
  * This holds too where a span's end is moved back, once a decoration in it turns out to be none.
- * Where a six-four ends because its sixth and fourth resolve, the root-position chord on its bass opens there, even where a chord still open would take its notes:
+ * Where a six-four's sixth and fourth resolve, the root-position chord on its bass opens there, even where a chord still open would take its notes,
+ * and whether the six-four ends there or goes on because the resolving notes pass on down by step:
  * the six-four embellishes that chord, which sounds from where they resolve (Burstein & Straus, pp. 224–25, 235; Kostka, Payne & Almén, pp. 135, 139).
  * Where notes held over a new bass from the chord before resolve by step into the chord on that bass, that chord opens from where the bass arrived,
  * as the tonic does under the dominant's notes at a cadence (Kostka, Payne & Almén, pp. 195, 198).
@@ -323,37 +324,60 @@ function withSeventhAdded(
 const RESOLUTIONS = ["Major", "Minor", "DominantSeventh"] as const;
 
 /**
- * The chords on the bass of each six-four whose span this event ended, or moved back, where its sixth and fourth resolved,
- * heard from there from the notes sounding, each note struck there among their members, whether or not they have ended since.
+ * The chords on the bass of each six-four whose sixth and fourth resolved at an event this event settled:
+ * where this event ended its span there, or moved it back there, and where the six-four goes on because the notes struck now pass on down by step from the resolving notes.
+ * Each is heard from the resolution, from the notes sounding there, each note struck there among its members, whether or not it has ended since.
  */
 function resolvedSixFours(
   heard: Heard,
   context: Context,
   before: ReadonlyMap<string, Hypothesis>,
 ): readonly Judgement[] {
-  return context.chords
-    .filter(
-      (each) =>
-        each.end !== undefined &&
-        (each.end === heard.eventIndex ||
-          before.get(each.id)?.end !== each.end) &&
-        endsWhereSixFourResolves(each),
-    )
-    .flatMap((sixFour) => {
-      const bass = spelledMembers(sixFour.chord)[2];
-      const at = sixFour.end ?? heard.eventIndex;
-      if (bass === undefined) return [];
-      const sounding = soundingAt(heard, at);
-      const struck = struckAt(heard, at);
-      return RESOLUTIONS.flatMap((quality) => {
-        const chord: Chord = { root: bass, quality };
-        const notes = membersAmong(chord, sounding);
-        return isEnough(chord, notes) &&
-          struck.every((note) => notes.includes(note))
-          ? judgedOver(heard, { chord, notes, doubts: [] }, at, context, true)
-          : [];
-      });
+  const ended = context.chords.flatMap((each) =>
+    each.end !== undefined &&
+    (each.end === heard.eventIndex || before.get(each.id)?.end !== each.end) &&
+    endsWhereSixFourResolves(each)
+      ? [{ sixFour: each, at: each.end }]
+      : [],
+  );
+  const passedOn = context.chords.flatMap((each) => {
+    const at = resolutionPassedOn(each, before.get(each.id));
+    return at === undefined ? [] : [{ sixFour: each, at }];
+  });
+  return [...ended, ...passedOn].flatMap(({ sixFour, at }) => {
+    const bass = spelledMembers(sixFour.chord)[2];
+    if (bass === undefined) return [];
+    const sounding = soundingAt(heard, at);
+    const struck = struckAt(heard, at);
+    return RESOLUTIONS.flatMap((quality) => {
+      const chord: Chord = { root: bass, quality };
+      const notes = membersAmong(chord, sounding);
+      return isEnough(chord, notes) &&
+        struck.every((note) => notes.includes(note))
+        ? judgedOver(heard, { chord, notes, doubts: [] }, at, context, true)
+        : [];
     });
+  });
+}
+
+/**
+ * The event at which a six-four's sixth and fourth resolved, where this event let the resolving notes pass on and kept the six-four going past them.
+ * They still fall to the fifth and third above the bass there, so the chord on that bass sounds from there as well (Kostka, Payne & Almén, p. 139).
+ */
+function resolutionPassedOn(
+  sixFour: ChordHypothesis,
+  before: Hypothesis | undefined,
+): number | undefined {
+  if (before?.kind !== "Chord") return undefined;
+  const answered = before.pending.filter(
+    (each) =>
+      each.isSixFourResolution &&
+      !sixFour.pending.some((other) => other.noteId === each.noteId),
+  );
+  const at = answered[0]?.eventIndex;
+  return at !== undefined && (sixFour.end === undefined || sixFour.end > at)
+    ? at
+    : undefined;
 }
 
 /**
