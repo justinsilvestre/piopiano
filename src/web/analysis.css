@@ -353,10 +353,8 @@ score-sheet[single-line] .score-sheet-canvas {
     opacity 0.2s ease;
 }
 
-/* Each voice has its own color, on the note heads of the score and on the bars of its readings. The score is always white. */
+/* The bass has its own color, on its note heads in the score and on the bars of its readings. The score is always white. */
 .analysis-timeline {
-  --analysis-voice-melody: #534ab7;
-  --analysis-voice-inner: #d85a30;
   --analysis-voice-bass: #0f6e56;
 }
 
@@ -365,14 +363,6 @@ score-sheet[single-line] .score-sheet-canvas {
   --analysis-tension-key: #4a63b5;
   --analysis-tension-chord: #d9822b;
   --analysis-tension-notes: #e3c35a;
-}
-
-.analysis-bar.voice-melody {
-  --color-primary: var(--analysis-voice-melody);
-}
-
-.analysis-bar.voice-inner {
-  --color-primary: var(--analysis-voice-inner);
 }
 
 .analysis-bar.voice-bass {

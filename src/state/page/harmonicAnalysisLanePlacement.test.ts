@@ -4,32 +4,24 @@ import {
   type Hypothesis,
   hypothesesOf,
 } from "#state/harmonicAnalysis/analysis.ts";
-import {
-  because,
-  between,
-  emerged,
-  heard,
-} from "#state/harmonicAnalysis/authoring.ts";
+import { because, emerged, heard } from "#state/harmonicAnalysis/authoring.ts";
 import { type Belief, beliefsAt } from "#state/harmonicAnalysis/belief.ts";
 import { cadentialSixFour } from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
 import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
-import {
-  bass,
-  innerVoice,
-  melody,
-} from "#state/harmonicAnalysis/patterns/voice.ts";
+import { bass } from "#state/harmonicAnalysis/patterns/voice.ts";
 import { barsShownAt } from "#state/page/harmonicAnalysisBarsShown.ts";
 import {
   placedInLane,
   rankShownFinder,
 } from "#state/page/harmonicAnalysisLanePlacement.ts";
+import { withNotesAboveBass } from "#state/page/harmonicAnalysisNotesAboveBassForTest.ts";
 
-const voice = (id: string, pattern: Pattern): Hypothesis => ({
+const bassReading = (id: string): Hypothesis => ({
   id,
   layer: "Voice",
   label: id,
   claim: "",
-  pattern,
+  pattern: bass,
 });
 
 function analysisOf(...hypotheses: readonly Hypothesis[]): Analysis {
@@ -86,36 +78,17 @@ function rowsOf(
 }
 
 describe("placedInLane, in the voices lane", () => {
-  const top = voice("top", melody);
-  const middle = voice("middle", innerVoice);
-  const low = voice("low", bass);
-  const lowRival = voice("lowRival", bass);
+  const low = bassReading("low");
+  const lowRival = bassReading("lowRival");
 
-  it("keeps the bass in the third row where no inner voice sounds, in a passage that has one", () => {
-    const rows = rowsOf(analysisOf(top, middle, low), {
-      top: [0, 1],
-      low: [0, 0.5],
-    });
-    expect(rows.low).toBe(2);
-  });
-
-  it("puts an inner voice between the melody and the bass", () => {
-    const rows = rowsOf(analysisOf(top, middle, low), {
-      top: [0, 1],
-      middle: [0.5, 1],
-      low: [0, 1],
-    });
-    expect(rows.middle).toBe(1);
-  });
-
-  it("puts the bass in the second row in a passage with no inner voice", () => {
-    const rows = rowsOf(analysisOf(top, low), { top: [0, 1], low: [0, 1] });
-    expect(rows.low).toBe(1);
+  it("puts the bass in the top row", () => {
+    const rows = rowsOf(analysisOf(low), { low: [0, 1] });
+    expect(rows.low).toBe(0);
   });
 
   it("draws a reading of the bass only over the stretch the best path of the bass takes it", () => {
     const passage: Analysis = {
-      ...analysisOf(top, low, lowRival),
+      ...analysisOf(low, lowRival),
       events: analysisOf().events.map((event, index) =>
         index === 3
           ? {
@@ -157,15 +130,10 @@ describe("placedInLane, in the voices lane", () => {
     expect(placed?.end).toBe(0.25);
   });
 
-  describe("where the best path of the bass takes a note of an inner voice", () => {
-    /** The bass on note 0 from the start, and the path's bass on note 1, which an inner voice holds, from the second event. */
-    const passage: Analysis = {
-      ...analysisOf(
-        top,
-        { ...middle, noteIds: [1] },
-        { ...low, noteIds: [0] },
-        { ...lowRival, noteIds: [1] },
-      ),
+  describe("where the best path of the bass takes a note above the real bass of its chord", () => {
+    /** The bass on note 0 from the start, and the path's bass on note 1, which the chord hears above its real bass, from the second event. */
+    const written: Analysis = {
+      ...analysisOf({ ...low, noteIds: [0] }, { ...lowRival, noteIds: [1] }),
       notes: [0, 1].map((id) => ({
         id,
         midi: 60 + id,
@@ -177,10 +145,6 @@ describe("placedInLane, in the voices lane", () => {
       })),
       events: analysisOf().events.map((event, index) => ({
         ...event,
-        revisions:
-          index === 0
-            ? [emerged("middle", between(0, 1), because("BassSupport", 1, ""))]
-            : [],
         rankings:
           index === 3
             ? {
@@ -196,6 +160,7 @@ describe("placedInLane, in the voices lane", () => {
             : undefined,
       })),
     };
+    const passage = withNotesAboveBass(written, 3, [1]);
     const placed = placedInLane(
       passage,
       3,
@@ -229,12 +194,11 @@ describe("placedInLane, in the voices lane", () => {
   });
 
   it("puts a rival reading of the bass beneath the bass", () => {
-    const rows = rowsOf(analysisOf(top, middle, low, lowRival), {
-      top: [0, 1],
+    const rows = rowsOf(analysisOf(low, lowRival), {
       low: [0, 1],
       lowRival: [0.5, 1],
     });
-    expect(rows.lowRival).toBe(3);
+    expect(rows.lowRival).toBe(1);
   });
 });
 

@@ -24,6 +24,10 @@ import {
   SCORE_ZOOM,
 } from "#state/page/harmonicAnalysis.ts";
 import type { BarPiece } from "#state/page/harmonicAnalysisBarPieces.ts";
+import {
+  bassNotesShown,
+  isBassReading,
+} from "#state/page/harmonicAnalysisBassNotes.ts";
 import { changeCounts } from "#state/page/harmonicAnalysisChanges.ts";
 import type { DroppedKey } from "#state/page/harmonicAnalysisDroppedKeys.ts";
 import { expectedRow } from "#state/page/harmonicAnalysisExpected.ts";
@@ -52,11 +56,6 @@ import {
   ROWS_PER_BLOCK,
 } from "#state/page/harmonicAnalysisTimeline.ts";
 import type { TimeSpan } from "#state/page/harmonicAnalysisTimeSpans.ts";
-import {
-  noteVoicesShown,
-  type Voice,
-  voiceOf,
-} from "#state/page/harmonicAnalysisVoices.ts";
 import type { ScoreInfo } from "#state/page/piece.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { ScoreSheet } from "#view/app/ScoreSheet.tsx";
@@ -89,12 +88,8 @@ import {
   positionsOf,
 } from "#view/page/harmonicAnalysisPositions.ts";
 
-/** The color of the note heads of each voice. */
-const VOICE_FILLS: Readonly<Record<Voice, string>> = {
-  Melody: "var(--analysis-voice-melody)",
-  Inner: "var(--analysis-voice-inner)",
-  Bass: "var(--analysis-voice-bass)",
-};
+/** The color of the note heads of the bass. */
+const BASS_FILL = "var(--analysis-voice-bass)";
 
 /**
  * How much of the blank margin above and below the score is cut away, in pixels for each percent of zoom.
@@ -111,13 +106,13 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
   const { placement, eventIndex } = model;
   const analysis = analysisOf(model);
   const { source, chosenId } = model;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the voices depend only on these parts of the model.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the bass notes depend only on these parts of the model.
   const noteFills = useMemo(
     () =>
-      noteVoicesShown(model).map(({ eventIndex, midi, voice }) => ({
+      bassNotesShown(model).map(({ eventIndex, midi }) => ({
         index: scoreStepOf(analysis, eventIndex),
         midi,
-        fill: VOICE_FILLS[voice],
+        fill: BASS_FILL,
       })),
     [analysis, source, eventIndex, chosenId],
   );
@@ -543,7 +538,6 @@ const BarButton = memo(function BarButton({
   const right = positions.leftAt(end) - GAP;
   const width = Math.max(right - left, 14);
   const room = Math.max(width, positions.leftAt(roomEnd) - GAP - left);
-  const voice = voiceOf(hypothesis);
   const liesBack = isLyingBack(hypothesis, right);
   const labelRoom = labelRoomOf(width, room, change !== undefined);
   return (
@@ -561,7 +555,7 @@ const BarButton = memo(function BarButton({
         liesBack && "lies-back",
         change && `changed changed-${change.toLowerCase()}`,
         `emphasis-${emphasis.toLowerCase()}`,
-        voice && `voice voice-${voice.toLowerCase()}`,
+        isBassReading(hypothesis) && "voice voice-bass",
       )}
       style={
         {

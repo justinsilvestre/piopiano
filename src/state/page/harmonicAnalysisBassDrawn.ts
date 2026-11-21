@@ -1,6 +1,6 @@
 /**
  * The bass the Voices row draws: the readings of the bass on the best path of the bass, each where the path takes it,
- * except where the path takes a note the analysis hears in a voice above the bass. Such a note only fills in the chord over its real bass
+ * except where the path takes a note that lies above the real bass of its chord. Such a note only fills in the chord over its real bass
  * (Kostka, Payne & Almén, p. 115), which gives the Roman numeral its inversion, so the bass before it is drawn on beneath it.
  */
 import {
@@ -9,8 +9,7 @@ import {
   rankingsAt,
   type Segment,
 } from "#state/harmonicAnalysis/analysis.ts";
-import { beliefsAt } from "#state/harmonicAnalysis/belief.ts";
-import { voiceOf } from "#state/page/harmonicAnalysisVoices.ts";
+import { notesAboveBassAt } from "#state/page/harmonicAnalysisNotesAboveBass.ts";
 
 /** A reading of the bass drawn over the events from `from` up to `to`, with the note heard as the bass there. */
 export type DrawnBass = Readonly<{
@@ -42,18 +41,17 @@ export function bassesDrawnAt(
   return drawn;
 }
 
-/** Finds whether a note lies in a voice above the bass, as the readings of the voices live after the event hear it. */
+/** Finds whether a note lies above the real bass of its chord, as the chords on the best path of chords after the event hear it. */
 export function isAboveTheBassFinder(
   analysis: Analysis,
   eventIndex: number,
 ): (noteId: number | undefined) => boolean {
-  const above = new Set(
-    beliefsAt(analysis, eventIndex).flatMap(({ hypothesis, standing }) => {
-      const voice = voiceOf(hypothesis);
-      return standing === "Live" && voice !== undefined && voice !== "Bass"
-        ? (hypothesis.noteIds ?? [])
-        : [];
-    }),
+  const above = notesAboveBassAt(
+    analysis,
+    eventIndex,
+    (rankingsAt(analysis, eventIndex)?.Harmony?.best ?? []).map(
+      (segment) => segment.id,
+    ),
   );
   return (noteId) => noteId !== undefined && above.has(noteId);
 }
