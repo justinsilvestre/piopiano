@@ -166,13 +166,14 @@ const MOZART_VARIATION_SETS = [
 
 /**
  * Sets held out, chosen on 2026-11-20 as those that the working notes had named at a place least often, before the phrase rules were redesigned.
+ * Beethoven's Op. 34 was first among them and was returned to the measured sets on 2026-11-21,
+ * since the notes name places in it dozens of times (it had been studied).
  * They are to be measured whole, theme and variations.
  * That needs the measures of each score aligned with those of its analyses across changes of time signature, which is not built yet,
  * so until it is, they are measured to the end of their theme, like the sets in sample, and their totals cover the themes only.
  * WoO 63's first analysis does not mark where its theme ends, so it is left out until then.
  */
 const HELD_OUT_VARIATION_SETS = [
-  "Op34",
   "Op76",
   "WoO_63",
   "WoO_78",

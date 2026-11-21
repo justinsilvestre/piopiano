@@ -17,8 +17,8 @@ describe("piecesOf", () => {
       expect(countOf("core", "Mozart sonata movements")).toBe(6);
     });
 
-    it("holds the 20 variation themes not held out", () => {
-      expect(countOf("core", "Variation themes")).toBe(20);
+    it("holds the 21 variation themes not held out", () => {
+      expect(countOf("core", "Variation themes")).toBe(21);
     });
 
     it("holds one Bach prelude", () => {
@@ -56,8 +56,8 @@ describe("piecesOf", () => {
       expect(countOf("held-out", "Beethoven sonata movements")).toBe(35);
     });
 
-    it("holds the themes of seven variation sets", () => {
-      expect(countOf("held-out", "Variation themes")).toBe(7);
+    it("holds the themes of six variation sets", () => {
+      expect(countOf("held-out", "Variation themes")).toBe(6);
     });
 
     it("holds five Bach preludes", () => {
