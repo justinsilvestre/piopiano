@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { varianceCostsAmong } from "#state/harmonicAnalysis/engine/harmonicVariance.ts";
-import { chordForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
-import type { ChordHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  chordForTest,
+  keyForTest,
+} from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
+import type {
+  ChordHypothesis,
+  Hypothesis,
+} from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 import { stepsOf } from "#state/harmonicAnalysis/observations/passageForTest.ts";
@@ -20,30 +26,67 @@ const heard = heardUpTo(
   2,
 );
 
-const before: ChordHypothesis = {
-  ...chordForTest("chord:0:B", [0, 1]),
-  chord: chord("B"),
-};
-
-/** A chord on the given root lasting one beat from the second event, after the B-major chord, with the given share of its members heard. */
-function costAfterB(root: string, quality: Quality, fit: number): number {
+/** What a chord on the given root, lasting one beat from the second event with the given share of its members heard, costs after the given chord. */
+function costAfter(
+  before: ChordHypothesis,
+  [root, quality, fit]: readonly [string, Quality, number],
+  keys: readonly Hypothesis[] = [],
+): number {
   const after: ChordHypothesis = {
     ...chordForTest(`chord:1:${root}`, [1, 2]),
     chord: chord(root, quality),
     fit,
   };
-  const costs = varianceCostsAmong(heard, new Map([[before.id, before]]));
-  return costs(after)(before.id);
+  const hypotheses = new Map<string, Hypothesis>(
+    [...keys, before].map((each) => [each.id, each]),
+  );
+  return varianceCostsAmong(heard, hypotheses)(after)(before.id);
+}
+
+/** A chord on the given root over the first event. */
+function chordBefore(
+  root: string,
+  quality: Quality = "Major",
+): ChordHypothesis {
+  return {
+    ...chordForTest(`chord:0:${root}`, [0, 1]),
+    chord: chord(root, quality),
+  };
 }
 
 describe("varianceCostsAmong", () => {
   it("costs a chord heard in part more the farther its root lies from the root before on the line of fifths", () => {
     expect(
-      costAfterB("G", "Major", 2 / 3) - costAfterB("E", "Minor", 2 / 3),
+      costAfter(chordBefore("B"), ["G", "Major", 2 / 3]) -
+        costAfter(chordBefore("B"), ["F#", "Minor", 2 / 3]),
     ).toBe(0.75);
   });
 
   it("costs a chord heard in full nothing", () => {
-    expect(costAfterB("G", "Major", 1)).toBe(0);
+    expect(costAfter(chordBefore("B"), ["G", "Major", 1])).toBe(0);
+  });
+
+  describe("when the root falls a fifth from the root before", () => {
+    it("credits a perfect fifth below with one fifth's cost", () => {
+      expect(
+        costAfter(chordBefore("B"), ["F#", "Minor", 2 / 3]) -
+          costAfter(chordBefore("B"), ["E", "Minor", 2 / 3]),
+      ).toBe(0.25);
+    });
+
+    it("credits the scale's diminished fifth below in a key heard where the chord begins", () => {
+      expect(
+        costAfter(chordBefore("F"), ["B", "Diminished", 2 / 3]) -
+          costAfter(
+            chordBefore("F"),
+            ["B", "Diminished", 2 / 3],
+            [keyForTest("key", [0, undefined])],
+          ),
+      ).toBe(0.25);
+    });
+
+    it("does not credit a diminished fifth where no key heard holds both roots in its scale", () => {
+      expect(costAfter(chordBefore("F"), ["B", "Diminished", 2 / 3])).toBe(1.5);
+    });
   });
 });
