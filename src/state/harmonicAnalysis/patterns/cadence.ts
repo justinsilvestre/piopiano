@@ -4,6 +4,7 @@ import {
   pitchClassOf,
 } from "#state/harmonicAnalysis/observations/pitch.ts";
 import type { Chord } from "#state/harmonicAnalysis/patterns/chord.ts";
+import { isTonicSixFour } from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
 import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 import {
   isDominantOfKey,
@@ -405,6 +406,36 @@ export function isContrapuntalCadence(
         cadence.pattern === invertedImperfectAuthenticCadence ||
         cadence.pattern === leadingToneImperfectAuthenticCadence
       );
+    default:
+      return false;
+  }
+}
+
+/**
+ * Whether a chord just before V shows a cadential progression under way: a pre-dominant, or the tonic six-four of a cadential six-four.
+ * A pre-dominant is a chord whose principal function is to lead to the dominant (Caplin, *Cadence*, p. 23, n. 72):
+ * ii and IV, as triads or seventh chords and in their minor forms (Kostka, Payne & Almén, pp. 99, 103; Burstein & Straus, p. 259),
+ * the applied dominants of V, the augmented sixth chords, and the Neapolitan (Caplin, p. 23, n. 72).
+ * A cadential six-four embellishes the dominant proper of a cadential progression (Caplin, p. 23).
+ */
+export function isCadentialApproach(
+  chord: Chord,
+  numeral: Numeral,
+  bassMember: number,
+): boolean {
+  return isPreDominant(numeral) || isTonicSixFour(chord, numeral, bassMember);
+}
+
+function isPreDominant(numeral: Numeral): boolean {
+  switch (numeral.kind) {
+    case "Diatonic":
+    case "Borrowed":
+      return numeral.degree === 2 || numeral.degree === 4;
+    case "Applied":
+      return numeral.degree === 5;
+    case "Neapolitan":
+    case "AugmentedSixth":
+      return true;
     default:
       return false;
   }

@@ -3,6 +3,7 @@ import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
 import type { Detour } from "#state/harmonicAnalysis/detour.ts";
 import {
   bassForTest,
+  cadentialSixFourForTest,
   cadentialSixFourPassageForTest,
   chordForTest,
   keyForTest,
@@ -18,13 +19,16 @@ import {
 } from "#state/harmonicAnalysis/engine/likelihood.ts";
 import {
   cadencedGroup,
+  evadedCadence,
   halfCadence,
   invertedImperfectAuthenticCadence,
   perfectAuthenticCadence,
   phrase,
   plagalCadence,
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
+import { chord } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
 import { majorKey } from "#state/harmonicAnalysis/patterns/key.ts";
+import type { Numeral } from "#state/harmonicAnalysis/patterns/numeral.ts";
 
 const noDetour: Detour = { keptBefore: 0, own: [], rejoinsAt: 0 };
 
@@ -376,5 +380,103 @@ describe("likelihoodsAmong, for a cadence that closes a cadenced group on the be
     expect(
       likelihoodOfCadence({ cadence: "Half", pattern: halfCadence }, ROOT),
     ).toBe(1);
+  });
+});
+
+describe("likelihoodsAmong, for an evaded cadence", () => {
+  const TONIC: Numeral = { kind: "Diatonic", degree: 1, text: "I" };
+  const SUPERTONIC: Numeral = { kind: "Diatonic", degree: 2, text: "ii⁶" };
+  const DOMINANT: Numeral = { kind: "Diatonic", degree: 5, text: "V" };
+  type Before = Readonly<{ numeral: Numeral; bassMember: number }>;
+  /** A chord before V, two events long, ending at the given event. */
+  const chordBefore = ({ numeral, bassMember }: Before, end: number) => [
+    {
+      ...chordForTest(`chord-${end}`, [end - 2, end]),
+      chord: numeral.degree === 2 ? chord("D", "Minor") : chord("C"),
+    },
+    {
+      ...numeralForTest(
+        `numeral-${end}`,
+        [end - 2, end],
+        [`chord-${end}`, "key"],
+      ),
+      numeral,
+      bassMember,
+    },
+  ];
+  /** The passage: the chords given, two events each, then V from event 4 to 6, I⁶ from 6, and the evaded cadence from V to I⁶. */
+  const likelihoodOfEvasion = (
+    earlier: Before,
+    before: Before,
+    ...others: readonly Hypothesis[]
+  ) => {
+    const hypotheses: readonly Hypothesis[] = [
+      keyForTest("key", [0, undefined]),
+      ...chordBefore(earlier, 2),
+      ...chordBefore(before, 4),
+      { ...chordForTest("dominant-chord", [4, 6]), chord: chord("G") },
+      chordForTest("goal-chord", [6, undefined]),
+      {
+        ...numeralForTest("dominant", [4, 6], ["dominant-chord", "key"]),
+        numeral: DOMINANT,
+      },
+      {
+        ...numeralForTest("goal", [6, undefined], ["goal-chord", "key"]),
+        bassMember: 1,
+      },
+      {
+        ...needingAll("cadence", ["dominant", "goal"]),
+        kind: "Cadence",
+        cadence: "Evaded",
+        pattern: evadedCadence,
+      } as unknown as Hypothesis,
+      ...others,
+    ];
+    return likelihoodsAmong(
+      new Map(hypotheses.map((each) => [each.id, each])),
+      {},
+    ).get("cadence");
+  };
+  const tonic = { numeral: TONIC, bassMember: 0 };
+
+  it("finds it no likelier than a half where V follows the tonic", () => {
+    expect(likelihoodOfEvasion(tonic, tonic)).toBe(0.5);
+  });
+
+  it("finds it as likely as any where V follows a pre-dominant", () => {
+    expect(
+      likelihoodOfEvasion(tonic, { numeral: SUPERTONIC, bassMember: 1 }),
+    ).toBe(1);
+  });
+
+  it("finds it as likely as any where V follows the tonic six-four", () => {
+    expect(likelihoodOfEvasion(tonic, { numeral: TONIC, bassMember: 2 })).toBe(
+      1,
+    );
+  });
+
+  it("finds it as likely as any where a cadential six-four embellishes its V", () => {
+    expect(
+      likelihoodOfEvasion(
+        tonic,
+        tonic,
+        cadentialSixFourForTest("cadential", [4, 6], ["dominant"]),
+      ),
+    ).toBe(1);
+  });
+
+  it("finds it as likely as any where the dominant harmony began earlier, after a pre-dominant", () => {
+    expect(
+      likelihoodOfEvasion(
+        { numeral: SUPERTONIC, bassMember: 1 },
+        { numeral: DOMINANT, bassMember: 0 },
+      ),
+    ).toBe(1);
+  });
+
+  it("finds it no likelier than a half where the dominant harmony began earlier, after the tonic", () => {
+    expect(
+      likelihoodOfEvasion(tonic, { numeral: DOMINANT, bassMember: 0 }),
+    ).toBe(0.5);
   });
 });
