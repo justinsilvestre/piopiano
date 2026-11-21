@@ -49,7 +49,7 @@ describe("rankedInterpretationsAt on the opening of Clementi's Sonatina", () => 
 
   it("takes the perfect authentic cadence in G major, whose dominant leads into its tonic, into the alternative of G major", () => {
     expect(
-      alternative(52, "key:18:G").has("cadence:numeral:chord:45:G:G:Authentic"),
+      alternative(52, "key:0:G").has("cadence:numeral:chord:45:G:G:Authentic"),
     ).toBe(true);
   });
 

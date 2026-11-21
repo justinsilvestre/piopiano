@@ -105,7 +105,7 @@ describe("rivalScoresOf", () => {
   const rival = rivalScoresOf(last).find((each) => each.kind === "Key");
 
   it("names the hypothesis off the best path that the rival way of hearing takes", () => {
-    expect(rival?.hypothesisId).toBe("key:18:G");
+    expect(rival?.hypothesisId).toBe("key:0:G");
   });
 
   it("counts how the music answered what the rival way of hearing expects", () => {

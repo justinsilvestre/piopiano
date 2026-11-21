@@ -296,14 +296,17 @@ describe("searchKeys", () => {
       expect(preferredKeyAt(opened(0), 0)).toBe(0);
     });
 
-    it("gives the shortfalls of a search whose first segment is charged a change of key in every key on another tonic", () => {
+    it("gives each key the smaller of its shortfalls in the search with the charge and in the search without it", () => {
       const charged = scores.map((row, segment) =>
         row.map((score, key) =>
           segment === 0 && key % 12 !== 0 ? score - CHANGE_PENALTY : score,
         ),
       );
+      const plain = analyseKeys(scores, CHANGE_PENALTY).shortfall;
       expect(shortfallsOf(opened(0))).toEqual(
-        Array.from(analyseKeys(charged, CHANGE_PENALTY).shortfall),
+        Array.from(analyseKeys(charged, CHANGE_PENALTY).shortfall, (each, at) =>
+          Math.min(each, plain[at] ?? Infinity),
+        ),
       );
     });
 

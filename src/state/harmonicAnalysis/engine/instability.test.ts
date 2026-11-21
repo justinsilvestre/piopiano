@@ -142,7 +142,7 @@ describe("instabilityAt on the opening of Clementi's Sonatina", () => {
 
   describe("as the whole passage leaves it, in the way of hearing that takes the G major offered beside C major", () => {
     const last = snapshots.at(-1);
-    const way = last && wayOfHearingThrough(last.rankings, "key:18:G");
+    const way = last && wayOfHearingThrough(last.rankings, "key:0:G");
     const inGMajor = (event: number) =>
       last && way && instabilityAt(last.heard, last.hypotheses, way, event);
 

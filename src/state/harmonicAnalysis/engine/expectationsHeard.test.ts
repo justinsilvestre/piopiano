@@ -35,7 +35,7 @@ if (last === undefined) throw new Error("The passage has no events.");
 const { expectations, hypotheses, rankings } = last;
 const likeliest = likeliestWayOfHearing(rankings);
 /** The way of hearing that takes G major, which is offered beside C major. */
-const inGMajor = wayOfHearingThrough(rankings, "key:18:G") ?? likeliest;
+const inGMajor = wayOfHearingThrough(rankings, "key:0:G") ?? likeliest;
 
 const heardIn = (way: typeof likeliest) =>
   expectationsHeard(expectations, hypotheses, way);

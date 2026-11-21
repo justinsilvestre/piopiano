@@ -73,11 +73,11 @@ describe("segmentAt", () => {
 
 describe("takesAt", () => {
   it("holds for a ranked hypothesis where its layer's path takes it", () => {
-    expect(takesAt(rival, hypotheses, "key:18:G", M7_DOMINANT)).toBe(true);
+    expect(takesAt(rival, hypotheses, "key:0:G", M7_DOMINANT)).toBe(true);
   });
 
   it("fails for a ranked hypothesis at an event where the path takes another", () => {
-    expect(takesAt(rival, hypotheses, "key:18:G", 0)).toBe(false);
+    expect(takesAt(rival, hypotheses, "key:0:G", 0)).toBe(false);
   });
 
   it("holds for a Roman numeral where its chord is taken and the key taken there is its key", () => {

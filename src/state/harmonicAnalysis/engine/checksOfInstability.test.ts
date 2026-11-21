@@ -18,7 +18,7 @@ import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 const observations = observe(steps);
 const last = analyse(observations).at(-1);
 if (last === undefined) throw new Error("The passage has no events.");
-const way = wayOfHearingThrough(last.rankings, "key:18:G");
+const way = wayOfHearingThrough(last.rankings, "key:0:G");
 if (way === undefined) throw new Error("G major is not offered.");
 const falls = cadenceFallsOf(last, way);
 const [half, measureEight] = falls;
