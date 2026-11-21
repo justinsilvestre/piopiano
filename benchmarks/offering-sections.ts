@@ -4,6 +4,11 @@
  */
 import { PARTED } from "./agreed-partings.ts";
 import { summedAgreedFigures } from "./agreed-readings.ts";
+import { summedBassPartingFigures } from "./bass-parting-figures.ts";
+import {
+  BASS_PARTING_EXPLANATION,
+  bassPartingTable,
+} from "./bass-parting-summary.ts";
 import { summedMusicBlanks } from "./moment-readings.ts";
 import {
   BLANK_EXPLANATION,
@@ -42,6 +47,7 @@ export function agreedSections(
     PARTING_EXPLANATION,
     partingTable(rows),
     ...placeSections(groups, placeTable),
+    ...bassPartingSections(groups, placeTable),
     "### How soon the experts' reading is offered",
     TIMING_EXPLANATION,
     timingTable(rows),
@@ -61,6 +67,25 @@ function placeSections(
     "### Where the experts agree, the places where the engine parts from their reading",
     placesExplanation(namesPieces),
     placesTable(groups.flatMap(placeRowsOf), namesPieces),
+  ];
+}
+
+function bassPartingSections(
+  groups: readonly Group[],
+  placeTable: PlaceTable,
+): readonly string[] {
+  if (placeTable === "none") return [];
+  return [
+    "### Where the experts name a chord and its bass, the places where the engine prefers their chord over another bass",
+    BASS_PARTING_EXPLANATION,
+    bassPartingTable(
+      groups.map((group) => ({
+        name: markedName(group),
+        figures: summedBassPartingFigures(
+          group.pieces.map((piece) => piece.bassPartings),
+        ),
+      })),
+    ),
   ];
 }
 

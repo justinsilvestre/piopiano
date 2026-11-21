@@ -6,6 +6,7 @@
 import { placeCountWords, placeLine } from "./agreed-report.ts";
 import { pieceTable, summaryTable } from "./agreement-report.ts";
 import { agreementTable, disagreementTable } from "./analyst-report.ts";
+import { bassPartingSection } from "./bass-parting-report.ts";
 import { cadenceLines } from "./cadence-report.ts";
 import { differenceTable } from "./difference-report.ts";
 import { ideaPatternLine, isPatternUnoffered } from "./idea-pattern-report.ts";
@@ -42,6 +43,7 @@ export function pieceReport(
     ...(["Chord", "Key"] as const).flatMap((layer) =>
       layerPlaces(piece, layer, naming, screen),
     ),
+    ...bassPartingSection({ ...piece, experts: piece.experts.length }, screen),
     ...(piece.between === undefined ? [] : betweenSections(name, piece)),
     "## Single ideas the engine sets aside or never opens",
     lines(unseen.map(ideaLine)),

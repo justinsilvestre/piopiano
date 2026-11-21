@@ -6,7 +6,8 @@
  * and so does a note that goes on by step from a reading of the bass that has stopped sounding.
  * A bass note goes on being the bass through its rests and through the higher notes of its line, which may only fill in the chord (p. 115),
  * until a lower note sounds, the same note is struck again, its line strikes a note on as strong a beat as its own,
- * its hand strikes a note of any line on as strong a beat once it has stopped sounding, since the bass is the texture's lowest part (pp. 115, 134),
+ * its hand strikes a note of any line on as strong a beat once it has stopped sounding, since the bass is the texture's lowest part (pp. 115, 134)
+ * and the analysis takes the hand for that part, which Kostka does not say,
  * its line moves on by step once it has stopped sounding, which the analysis hears as the bass part carrying a melodic line (p. 134),
  * or it has been silent for as long as the analysis assumes a bass is heard through rests.
  * Which of the rival readings holds is the ranking's to say, from the note's metric placement, duration, and register (p. 134).

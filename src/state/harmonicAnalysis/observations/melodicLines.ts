@@ -2,6 +2,10 @@
  * Which note follows which in a melodic line. A notated voice is the starting point:
  * notes struck together in one voice are split into lines by register,
  * and a later note joins the line whose latest note is nearest in pitch, so a step continues a line rather than a leap.
+ * Temperley's model of how listeners separate a texture into lines holds one note at a time in a line, keeps lines from crossing,
+ * and prefers small intervals within a line (The Cognition of Basic Musical Structures, pp. 98–100).
+ * Starting from the notated voices and joining each note as it is heard are the analysis's choices: Temperley works from pitch and time alone,
+ * and weighs every line of a passage together (pp. 96–97, 104).
  */
 import type { Hand } from "#state/score/hand.ts";
 

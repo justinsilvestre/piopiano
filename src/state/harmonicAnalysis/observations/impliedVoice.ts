@@ -1,7 +1,9 @@
 /**
- * Which note carries on the voice of a note whose line leaps away from it. In an arpeggiated texture one line sounds the notes of several voices
- * in turn, and its voice leading is read as if the notes of each chord sounded together (Kostka, Payne & Almén, pp. 115–116; Burstein & Straus, p. 125),
- * so a note left by leap goes on, as a voice, in the next note of the line that lies in its own register.
+ * Which note carries on the voice of a note whose line leaps away from it. In an arpeggiated texture one line sounds the notes of several voices in turn.
+ * Kostka reduces such a texture to chords to make its voice leading easier to follow (Kostka, Payne & Almén, pp. 115–116),
+ * and Burstein finds its harmony by imagining the notes played together (Burstein & Straus, p. 125).
+ * Neither says where a note left by leap goes on. The analysis takes it to go on, as a voice, in the next note of the line a step away from it or on the same pitch,
+ * as it would in the reduction.
  * Kostka reads the sixth and seventh degrees of a minor scale in the same way: one left by leap is judged by the note it reaches by step in the end (pp. 55–56).
  * A note waits for its voice only within its reach (see `Reach`), and until its line moves on by step somewhere else. Past its reach, it lapses unanswered.
  */

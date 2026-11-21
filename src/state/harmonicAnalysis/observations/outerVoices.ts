@@ -1,7 +1,7 @@
 /**
  * The outer voices at each event: the bass, the note the harmony stands on, which is not always the lowest note sounding, and the top voice, the melody.
- * Kostka finds the "real" bass by its metric placement, duration, and register, and the primary bass note of a measure
- * outlasting the notes around it (Kostka, Payne & Almén, pp. 115, 134). In a keyboard texture whose bass strikes a note and rests,
+ * Kostka finds the "real" bass by its metric placement, duration, and register (Kostka, Payne & Almén, p. 134),
+ * and calls the note a broken figure rises from the primary bass note of its measure (p. 115). In a keyboard texture whose bass strikes a note and rests,
  * the right hand's notes above the rest do not become the bass, so a bass note is kept while its line rests, for a time the analysis assumes.
  * This is the bass observed before the analysis weighs it: the bass layer also hears a note the resting bass's own hand strikes on a beat
  * as a rival reading of the bass, and ranks the two (see `bassHypotheses.ts`).
@@ -11,6 +11,8 @@
  * and the chord a cadence arrives at usually falls on the stronger beat (p. 149).
  * It also gives way to a note its hand struck since that is still sounding once it has sounded as long as the bass note did,
  * since the real bass is told by its duration as well as by its metric placement and register (p. 134).
+ * Kostka names those three cues without saying how to weigh them, and speaks of the left hand only to describe his examples:
+ * taking the hand for the part that carries the bass, and comparing the two notes' lengths, are the analysis's own ways of applying the cues.
  */
 import { assumptions } from "#state/harmonicAnalysis/engine/assumptions.ts";
 import type {

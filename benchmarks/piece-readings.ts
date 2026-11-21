@@ -11,6 +11,9 @@ import {
   agreedStretchesOfSpans,
 } from "./agreed-readings.ts";
 import type { ComparedSpan } from "./analyst-comparison.ts";
+import type { BassPartingFigures } from "./bass-parting-figures.ts";
+import type { PlacedBassPartingPlace } from "./bass-parting-places.ts";
+import { bassPartingReadingsOf } from "./bass-parting-readings.ts";
 import { followedOffering } from "./followed-offering.ts";
 import {
   type IdeaResult,
@@ -44,6 +47,8 @@ export type PieceReadings = Readonly<{
   moments: MomentFigures;
   blanks: MusicBlanks;
   partingPlaces: readonly PlacedPartingPlace[];
+  bassPartings: BassPartingFigures;
+  bassPartingPlaces: readonly PlacedBassPartingPlace[];
   ideas: readonly IdeaResult[];
 }>;
 
@@ -100,6 +105,11 @@ export function pieceReadingsOf(
         passage.steps[each.parts[0]?.event ?? 0]?.beatLength ?? 0.25,
       ),
     })),
+    ...bassPartingReadingsOf(spans, experts[0]?.labels ?? [], snapshots, {
+      onsets,
+      beats: passage.steps.map((step) => step.beatLength),
+      spans: passage.spans,
+    }),
     ideas: ideaResultsOf(
       ideaMomentsOf(experts),
       snapshots,

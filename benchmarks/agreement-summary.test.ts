@@ -7,6 +7,7 @@ import {
   totalsMarkdown,
 } from "./agreement-summary";
 import { summed } from "./agreement-totals";
+import { NO_BASS_PARTINGS } from "./bass-parting-figures";
 import { summedMusicBlanks } from "./moment-readings";
 import { summedMomentFigures } from "./moments-by-agreement";
 import { summedTimings } from "./offer-timing";
@@ -34,6 +35,8 @@ const piece = (name: string, fit = 0.4): PieceResult => ({
   moments: summedMomentFigures([]),
   blanks: summedMusicBlanks([]),
   partingPlaces: [],
+  bassPartings: NO_BASS_PARTINGS,
+  bassPartingPlaces: [],
   ideas: [],
   cadences: {
     minutes: 1,
