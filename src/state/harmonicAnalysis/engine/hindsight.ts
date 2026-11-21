@@ -9,10 +9,8 @@ import {
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
-import type {
-  Observations,
-  ObservedEvent,
-} from "#state/harmonicAnalysis/observations/observations.ts";
+import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
+import { secondsBetween } from "#state/harmonicAnalysis/observations/secondsBetween.ts";
 
 /**
  * How many seconds of music back from the latest event the engine's hindsight reaches.
@@ -245,16 +243,4 @@ function timesUpTo(heard: Heard): readonly number[] {
     );
   }
   return times;
-}
-
-/** How many seconds pass from one event to the next, at the earlier one's tempo in quarter notes a minute. */
-function secondsBetween(before: ObservedEvent, event: ObservedEvent): number {
-  const wholeNotes =
-    event.measureStart === before.measureStart
-      ? event.onset - before.onset
-      : before.measureStart +
-        before.measureLength -
-        before.onset +
-        (event.onset - event.measureStart);
-  return (Math.max(0, wholeNotes) * 240) / (before.bpm > 0 ? before.bpm : 120);
 }

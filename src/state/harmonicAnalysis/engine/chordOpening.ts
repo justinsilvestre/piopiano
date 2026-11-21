@@ -82,6 +82,7 @@ import {
   type Heard,
   noteOf,
   previousInLine,
+  previousInPart,
   soundingAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
@@ -1369,7 +1370,7 @@ function isNewBass(
   return (
     bass !== undefined &&
     bass.eventIndex >= beatStart &&
-    previousInLine(heard, bass)?.midi !== bass.midi
+    previousInPart(heard, bass)?.midi !== bass.midi
   );
 }
 

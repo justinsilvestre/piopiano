@@ -3,13 +3,21 @@
  * Observations are worked out once for a passage and never revised. What has been heard by a given moment is in `heard.ts`.
  */
 
-import { previousInLine } from "#state/harmonicAnalysis/observations/melodicLines.ts";
+import {
+  type LineNote,
+  previousInLine,
+  previousInPart,
+} from "#state/harmonicAnalysis/observations/melodicLines.ts";
 import { metricWeight } from "#state/harmonicAnalysis/observations/metricWeight.ts";
 import { outerVoiceByEvent } from "#state/harmonicAnalysis/observations/outerVoices.ts";
 import {
   type PitchClass,
   pitchClassOf,
 } from "#state/harmonicAnalysis/observations/pitch.ts";
+import {
+  secondsBetween,
+  secondsOf,
+} from "#state/harmonicAnalysis/observations/secondsBetween.ts";
 import type { Hand } from "#state/score/hand.ts";
 import type { KeySignature } from "#state/score/keySignature.ts";
 import type { TimeSignature } from "#state/score/measure.ts";
@@ -58,6 +66,9 @@ export type Observations = Readonly<{
   previousInLine: ReadonlyMap<number, number>;
   /** For each note, by id, the note after it in its melodic line. */
   nextInLine: ReadonlyMap<number, number>;
+  /** For each note, by id, the note before it in its part, and after it, which a rest does not interrupt (see `melodicLines.ts`). */
+  previousInPart: ReadonlyMap<number, number>;
+  nextInPart: ReadonlyMap<number, number>;
   /** For each event, the notes struck there, from the highest down. */
   struckByEvent: readonly (readonly ObservedNote[])[];
   /** For each event, the notes sounding there, from the highest down. */
@@ -85,11 +96,13 @@ export function observe(steps: readonly Step[]): Observations {
       .sort((a, b) => b.midi - a.midi),
   );
   const identified = notes.map((note, id) => ({ id, ...note }));
-  const previous = previousInLine(identified);
   const events = steps.map((step, index) =>
     eventOf(step, index, start, identified),
   );
-  const next = new Map([...previous].map(([after, before]) => [before, after]));
+  const lineNotes = lineNotesOf(identified, events);
+  const previous = previousInLine(lineNotes);
+  const previousPart = previousInPart(lineNotes);
+  const nextPart = reversed(previousPart);
   return {
     notes: identified,
     events,
@@ -100,10 +113,45 @@ export function observe(steps: readonly Step[]): Observations {
       event.soundingIds.flatMap((id) => identified[id] ?? []),
     ),
     previousInLine: previous,
-    nextInLine: next,
-    bassByEvent: outerVoiceByEvent(events, identified, next, "Bass"),
-    topByEvent: outerVoiceByEvent(events, identified, next, "Top"),
+    nextInLine: reversed(previous),
+    previousInPart: previousPart,
+    nextInPart: nextPart,
+    bassByEvent: outerVoiceByEvent(events, identified, nextPart, "Bass"),
+    topByEvent: outerVoiceByEvent(events, identified, nextPart, "Top"),
   };
+}
+
+function reversed(links: ReadonlyMap<number, number>): Map<number, number> {
+  return new Map([...links].map(([after, before]) => [before, after]));
+}
+
+/** The notes with their start and end in seconds of the music as performed. */
+function lineNotesOf(
+  notes: readonly ObservedNote[],
+  events: readonly ObservedEvent[],
+): LineNote[] {
+  const times = eventTimes(events);
+  return notes.map((note) => {
+    const event = events[note.eventIndex];
+    const start = times[note.eventIndex] ?? 0;
+    const length =
+      event === undefined ? 0 : secondsOf(note.end - note.onset, event);
+    return { ...note, start, end: start + length };
+  });
+}
+
+/** When each event begins, in seconds from the first. */
+function eventTimes(events: readonly ObservedEvent[]): number[] {
+  const times: number[] = [];
+  events.forEach((event, index) => {
+    const before = events[index - 1];
+    times.push(
+      before === undefined
+        ? 0
+        : (times[index - 1] ?? 0) + secondsBetween(before, event),
+    );
+  });
+  return times;
 }
 
 function eventOf(

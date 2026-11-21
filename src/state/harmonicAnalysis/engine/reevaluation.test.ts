@@ -98,7 +98,8 @@ describe("reconsideredByNotes on an unlikely dominant", () => {
 describe("reconsideredByNotes on an unlikely seventh chord whose seventh waits in its line", () => {
   /**
    * C⁷ found unlikely over measure 3, with its seventh B♭ on top, heard as F major in measures 4 and 5 and G major from measure 6, one event a measure.
-   * The B♭'s line goes on with an A in the given measure.
+   * The B♭ is held until its line goes on with an A in the given measure, since a line is not kept across a long silence
+   * (Temperley, The Cognition of Basic Musical Structures, p. 101).
    */
   function reconsideredWithAIn(measure: number): readonly string[] {
     const events: readonly TestEvent[] = Array.from(
@@ -106,7 +107,7 @@ describe("reconsideredByNotes on an unlikely seventh chord whose seventh waits i
       (_, index) => ({
         at: index,
         notes: [
-          ...(index === 2 ? [{ name: "Bb4", length: 1 }] : []),
+          ...(index === 2 ? [{ name: "Bb4", length: measure - 3 }] : []),
           ...(index === measure - 1 ? [{ name: "A4", length: 1 }] : []),
           { name: "C3", length: 1, hand: "LeftHand" as const },
         ],

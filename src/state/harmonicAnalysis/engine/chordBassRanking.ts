@@ -75,7 +75,7 @@ import {
 import {
   type Heard,
   noteOf,
-  previousInLine,
+  previousInPart,
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import {
   modulo,
@@ -506,7 +506,7 @@ function bassDoubtCostFinder(
     if (note === undefined) return 0;
     const isNew =
       note.eventIndex >= chord.start &&
-      previousInLine(heard, note)?.midi !== note.midi;
+      previousInPart(heard, note)?.midi !== note.midi;
     const doubts =
       bassDoubtsOf(chord.chord, notes, note, isNew).length +
       (isDoubted && isOverRoot(chord, bass) ? 1 : 0) -

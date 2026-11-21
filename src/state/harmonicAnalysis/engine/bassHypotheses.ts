@@ -24,9 +24,9 @@ import {
   bassAt,
   eventOf,
   type Heard,
-  nextInLine,
+  nextInPart,
   noteOf,
-  previousInLine,
+  previousInPart,
   soundingAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import { BEAT_WEIGHT } from "#state/harmonicAnalysis/observations/metricWeight.ts";
@@ -115,7 +115,7 @@ function stepsOnFrom(
   if (event === undefined) return [];
   const noteIds = new Set(going.map((each) => each.noteId));
   return struckAt(heard, heard.eventIndex).filter((note) => {
-    const before = previousInLine(heard, note);
+    const before = previousInPart(heard, note);
     return (
       before !== undefined &&
       noteIds.has(before.id) &&
@@ -154,7 +154,7 @@ function givenUpAt(heard: Heard, note: ObservedNote): number | undefined {
         event.measureLength *
           assumptions.measuresAnOuterVoiceIsHeardThroughRests;
   // An accompaniment figure's notes above the bass fall on weaker beats; a note of the bass's own line on as strong a beat moves the bass on (Kostka, p. 134).
-  const next = nextInLine(heard, note);
+  const next = nextInPart(heard, note);
   const isMovedOn =
     next?.eventIndex === heard.eventIndex &&
     event.metricWeight >= (eventOf(heard, note.eventIndex)?.metricWeight ?? 0);
@@ -188,7 +188,7 @@ function isTakenOverByItsHand(heard: Heard, note: ObservedNote): boolean {
  */
 function steppedOnFrom(heard: Heard, note: ObservedNote): number | undefined {
   const isInLineAfter = (later: ObservedNote): boolean => {
-    const before = previousInLine(heard, later);
+    const before = previousInPart(heard, later);
     return (
       before !== undefined &&
       (before.id === note.id ||
@@ -196,7 +196,7 @@ function steppedOnFrom(heard: Heard, note: ObservedNote): number | undefined {
     );
   };
   for (const struck of struckAt(heard, heard.eventIndex)) {
-    const before = previousInLine(heard, struck);
+    const before = previousInPart(heard, struck);
     if (
       before !== undefined &&
       isStep(before.midi, struck.midi) &&
