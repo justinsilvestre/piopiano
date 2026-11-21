@@ -25,6 +25,14 @@ const I = ["C3", "E4", "G4", "C5"];
 const IV = ["F3", "F4", "A4", "C5"];
 const V = ["G2", "D4", "G4", "B4"];
 const II_SIX = ["F3", "D4", "A4", "D5"];
+const VI = ["A2", "C4", "E4", "A4"];
+
+/** The chords in half notes after a pickup of a half note: the first falls on beat 3, before the first downbeat. */
+function chordsAfterPickup(
+  ...voicings: readonly (readonly string[])[]
+): readonly TestEvent[] {
+  return chords(...voicings).map((event) => ({ ...event, at: event.at + 0.5 }));
+}
 
 /** Two notes in the right hand, a third apart, as a melody in thirds begins: A4 under F♯5, then on in D major. */
 const thirdsInD: readonly TestEvent[] = [
@@ -49,6 +57,26 @@ describe("openingChordOf", () => {
 
   it("gives nothing where two upper voices open the piece with no bass under them", () => {
     expect(openingChordAtEnd(thirdsInD)).toBeUndefined();
+  });
+
+  describe("after a pickup", () => {
+    it("gives the tonic of the triad at the downbeat where the pickup holds its dominant", () => {
+      expect(openingChordAtEnd(chordsAfterPickup(V, I, IV, V, I))?.tonic).toBe(
+        0,
+      );
+    });
+
+    it("gives the tonic of the triad at the downbeat where the pickup holds the same triad", () => {
+      expect(openingChordAtEnd(chordsAfterPickup(I, I, IV, V, I))?.tonic).toBe(
+        0,
+      );
+    });
+
+    it("gives nothing where the pickup holds another chord than the triad at the downbeat or its dominant", () => {
+      expect(
+        openingChordAtEnd(chordsAfterPickup(I, VI, IV, V, I)),
+      ).toBeUndefined();
+    });
   });
 
   it("gives nothing before the chord path holds the downbeat", () => {

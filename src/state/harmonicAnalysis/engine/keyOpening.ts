@@ -3,6 +3,8 @@
  * Phrases typically begin on a root-position tonic triad (Burstein and Straus, Concise Introduction to Tonal Harmony, pp. 112 and 122),
  * and a phrase that begins on the dominant does so as an upbeat, so that the tonic falls on the downbeat (Kostka, Payne and Almén, Tonal Harmony, 8th ed., pp. 171 and 180).
  * The first downbeat is the first beat of the first complete measure: a piece may begin with an anacrusis, an incomplete measure leading to it (Burstein and Straus, p. 37).
+ * The first chord is a tonic or a dominant triad, and a dominant triad comes before the downbeat (Kostka, Payne and Almén, p. 180),
+ * so where a chord sounds before the downbeat, the downbeat's triad is the opening tonic only where that first chord is the same triad or its dominant.
  * Its root is the tonic the opening suggests: a labelling of the keys that begins on another tonic, in either mode, pays one change of key (see `keySearch.ts`).
  * Temperley allows that a "primacy factor" may act at a piece's start, and notes that a first-note rule could be added to his model as a preference rule,
  * which he leaves aside (The Cognition of Basic Musical Structures, p. 193); the charge is the cost of a change of key (KPR 2, p. 188).
@@ -52,6 +54,9 @@ export function openingChordOf(
     bass?.noteId === undefined ||
     !isTriadOverRoot(chord, bass)
   )
+    return undefined;
+  const upbeat = upbeatChordOf(heard, held, chordPath, downbeat);
+  if (upbeat !== undefined && !isSameOrDominant(upbeat, chord))
     return undefined;
   return {
     chordId: chord.id,
@@ -104,6 +109,34 @@ function chordAt(
       return each;
   }
   return undefined;
+}
+
+/** The chord on the chord path at the first event before the downbeat where two notes or more sound, if there is one. */
+function upbeatChordOf(
+  heard: Heard,
+  held: ReadonlyMap<string, Hypothesis>,
+  chordPath: readonly Segment[],
+  downbeat: number,
+): ChordHypothesis | undefined {
+  for (let event = 0; event < downbeat; event++)
+    if (soundingAt(heard, event).length >= 2)
+      return chordAt(held, chordPath, event);
+  return undefined;
+}
+
+/** Whether the chord before the downbeat is the downbeat's triad, or the major triad or dominant seventh chord a fifth above its root (KPA pp. 62, 65). */
+function isSameOrDominant(
+  upbeat: ChordHypothesis,
+  downbeat: ChordHypothesis,
+): boolean {
+  const root = pitchClassOf(upbeat.chord.root);
+  const tonic = pitchClassOf(downbeat.chord.root);
+  if (root === tonic) return upbeat.chord.quality === downbeat.chord.quality;
+  return (
+    root === (tonic + 7) % 12 &&
+    (upbeat.chord.quality === "Major" ||
+      upbeat.chord.quality === "DominantSeventh")
+  );
 }
 
 function isTriadOverRoot(chord: ChordHypothesis, bass: BassUnder): boolean {
