@@ -5,7 +5,8 @@ import {
   numeralForTest,
 } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { numeralsOf, ofKind, ofKindAt } from "./hypothesis-index";
+import { VersionedMap } from "#state/harmonicAnalysis/engine/versionedMap.ts";
+import { numeralsOf, ofKind, ofKindAt, spanEndOf } from "./hypothesis-index";
 
 /** Chords "a" over events 0 to 2, "b" from event 1 on, "c" over event 3, a key from event 0 on, and numerals of "a" and "b". */
 function hypotheses() {
@@ -64,6 +65,52 @@ describe("ofKindAt", () => {
   it("reuses the index for the same map", () => {
     const map = hypotheses();
     expect(ofKindAt(map, "Chord", 1)).toBe(ofKindAt(map, "Chord", 1));
+  });
+});
+
+/** A record's view after event 3 of chord "p", open from event 0 and closed at event 2 with no end, and chord "q", open from event 3. */
+function recorded() {
+  const record = new VersionedMap<Hypothesis>();
+  const open = chordForTest("p", [0, undefined]);
+  record.record(0, [["p", open]]);
+  record.record(1, []);
+  record.record(2, [["p", { ...open, status: "Closed" }]]);
+  record.record(3, [["q", chordForTest("q", [3, undefined])]]);
+  return record.asOf(3);
+}
+
+const recordedIdsAt = (event: number) =>
+  ofKindAt(recorded(), "Chord", event).map((each) => each.id);
+
+describe("ofKindAt in a record's view", () => {
+  it("finds a hypothesis closed with no end at an event while it was live", () => {
+    expect(recordedIdsAt(1)).toEqual(["p"]);
+  });
+
+  it("leaves out a hypothesis closed with no end at a later event", () => {
+    expect(recordedIdsAt(3)).toEqual(["q"]);
+  });
+});
+
+describe("spanEndOf", () => {
+  it("ends a hypothesis closed with no end at the event it stopped being live", () => {
+    const hypotheses = recorded();
+    expect(spanEndOf(hypotheses, hypotheses.get("p") as Hypothesis)).toBe(2);
+  });
+
+  it("leaves an open hypothesis without an end", () => {
+    const hypotheses = recorded();
+    expect(spanEndOf(hypotheses, hypotheses.get("q") as Hypothesis)).toBe(
+      undefined,
+    );
+  });
+
+  it("leaves a closed hypothesis with no end open in a map without a record", () => {
+    const closed: Hypothesis = {
+      ...chordForTest("p", [0, undefined]),
+      status: "Closed",
+    };
+    expect(spanEndOf(new Map([["p", closed]]), closed)).toBe(undefined);
   });
 });
 

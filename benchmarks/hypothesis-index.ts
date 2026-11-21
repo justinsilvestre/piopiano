@@ -5,8 +5,10 @@
 import {
   type Hypothesis,
   isChordReading,
+  isLive,
   type NumeralHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { MapAsOf } from "#state/harmonicAnalysis/engine/mapAsOf.ts";
 
 type Hypotheses = ReadonlyMap<string, Hypothesis>;
 
@@ -36,7 +38,9 @@ export function ofKindAt(
   const { all, byEvent } = kindIndexOf(hypotheses, kind);
   if (Number.isInteger(event) && event >= 0 && event < byEvent.length)
     return byEvent[event] ?? NONE;
-  return all.filter((each) => spansEvent(each, event));
+  return all.filter((each) =>
+    spansEvent(each, spanEndOf(hypotheses, each), event),
+  );
 }
 
 /** The kind to index for the readings of a layer: a key, or any reading of a chord. */
@@ -66,22 +70,46 @@ function kindIndexOf(hypotheses: Hypotheses, kind: Kind): KindIndex {
   }
   let index = byKind.get(kind);
   if (index === undefined) {
-    index = builtKindIndex([...hypotheses.values()], kind);
+    index = builtKindIndex(hypotheses, kind);
     byKind.set(kind, index);
   }
   return index;
 }
 
+/**
+ * The event a hypothesis's span ends at. The engine closes some hypotheses that were still open without giving them an end;
+ * where the map is a view of the engine's record, such a span ends at the event at which the hypothesis stopped being live.
+ */
+export function spanEndOf(
+  hypotheses: Hypotheses,
+  hypothesis: Hypothesis,
+): number | undefined {
+  if (hypothesis.end !== undefined || hypothesis.status !== "Closed")
+    return hypothesis.end;
+  if (!(hypotheses instanceof MapAsOf)) return undefined;
+  const history = (hypotheses as MapAsOf<Hypothesis>).history(hypothesis.id);
+  let notLiveSince = history.length;
+  while (notLiveSince > 0 && !isLiveValue(history[notLiveSince - 1]?.[1]))
+    notLiveSince--;
+  return history[notLiveSince]?.[0];
+}
+
+const isLiveValue = (hypothesis: Hypothesis | undefined) =>
+  hypothesis !== undefined && isLive(hypothesis);
+
 /** Puts each hypothesis in the list of every event it spans; an open span runs to the last event the index covers. */
-function builtKindIndex(hypotheses: readonly Hypothesis[], kind: Kind) {
-  const all = hypotheses.filter((each) =>
+function builtKindIndex(hypotheses: Hypotheses, kind: Kind) {
+  const all = [...hypotheses.values()].filter((each) =>
     kind === "ChordReading" ? isChordReading(each) : each.kind === kind,
   );
-  const length = 1 + Math.max(-1, ...all.map((each) => each.end ?? each.start));
+  const ends = all.map((each) => spanEndOf(hypotheses, each));
+  const length =
+    1 + Math.max(-1, ...all.map((each, at) => ends[at] ?? each.start));
   const byEvent: Hypothesis[][] = Array.from({ length }, () => []);
-  for (const each of all)
-    for (let event = each.start; event < (each.end ?? length); event++)
+  all.forEach((each, at) => {
+    for (let event = each.start; event < (ends[at] ?? length); event++)
       byEvent[event]?.push(each);
+  });
   return { all, byEvent } satisfies KindIndex;
 }
 
@@ -96,6 +124,8 @@ function numeralIndexOf(hypotheses: Hypotheses) {
   return index;
 }
 
-const spansEvent = (hypothesis: Hypothesis, event: number) =>
-  hypothesis.start <= event &&
-  (hypothesis.end === undefined || event < hypothesis.end);
+const spansEvent = (
+  hypothesis: Hypothesis,
+  end: number | undefined,
+  event: number,
+) => hypothesis.start <= event && (end === undefined || event < end);

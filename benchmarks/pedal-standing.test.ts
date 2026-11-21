@@ -8,6 +8,7 @@ import type {
   Hypothesis,
   PedalHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { VersionedMap } from "#state/harmonicAnalysis/engine/versionedMap.ts";
 import { chord } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
 import { heldHarmony } from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
 import { pedalPoint } from "#state/harmonicAnalysis/patterns/embellishment.ts";
@@ -80,6 +81,16 @@ describe("pedalStandingOf", () => {
         ONSETS,
       ),
     ).toBe("SetAside");
+  });
+
+  it("does not count a pedal point closed with no end before the span", () => {
+    const record = new VersionedMap<Hypothesis>();
+    const open = pedalTone([0, 8], { end: undefined, status: "Open" });
+    record.record(0, [[open.id, open]]);
+    record.record(2, [[open.id, { ...open, status: "Closed" }]]);
+    record.record(8, []);
+    const reading = { ...readingOf([]), hypotheses: record.asOf(8) };
+    expect(pedalStandingOf(ON_G, reading, ONSETS)).toBe("NeverNamed");
   });
 
   it("finds a harmony held on the pedal's pitch, taken by the likeliest way of hearing, preferred", () => {
