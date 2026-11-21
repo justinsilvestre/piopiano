@@ -22,7 +22,6 @@
 import { equals } from "#core/equals.ts";
 import { assumptions } from "#state/harmonicAnalysis/engine/assumptions.ts";
 import { isHeardAsGoal } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
-import { closingSections } from "#state/harmonicAnalysis/engine/closingSections.ts";
 import { withLost } from "#state/harmonicAnalysis/engine/derived.ts";
 import {
   cadencedGroupLevel,
@@ -57,6 +56,7 @@ import {
   overlapStarts,
   phraseStarts,
 } from "#state/harmonicAnalysis/engine/phraseStarts.ts";
+import { postcadentialUnits } from "#state/harmonicAnalysis/engine/postcadentialUnits.ts";
 import { changedVersions } from "#state/harmonicAnalysis/engine/rebuilding.ts";
 import {
   type Changes,
@@ -78,7 +78,7 @@ import type {
   ObservedNote,
 } from "#state/harmonicAnalysis/observations/observations.ts";
 import {
-  closingSection,
+  isPostcadential,
   isStructuralCadence,
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
 
@@ -203,7 +203,12 @@ function derivedUnits(
     }
   });
   if (level.kind === "CadencedGroup")
-    for (const section of closingSections(heard, hypotheses, cadences, goals)) {
+    for (const section of postcadentialUnits(
+      heard,
+      hypotheses,
+      cadences,
+      goals,
+    )) {
       found.set(section.id, section);
       const rank = starts.length * goals.size;
       if (section.end !== undefined && isFollowed(section))
@@ -227,7 +232,7 @@ function derivedUnits(
       each.kind === level.kind &&
       (each.pattern === level.closed ||
         each.pattern === level.underWay ||
-        each.pattern === closingSection),
+        isPostcadential(each.pattern)),
   );
 }
 

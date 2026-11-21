@@ -3,9 +3,9 @@ import { cadencedGroupConditions } from "#state/harmonicAnalysis/engine/grouping
 import { chordForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import type { PhraseHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
-  CLOSING_SECTION_ENTRY,
   chordStage,
   noteCostOf,
+  POSTCADENTIAL_ENTRY,
   phraselessCostAt,
   phraseStage,
 } from "#state/harmonicAnalysis/engine/hypothesisCosts.ts";
@@ -24,6 +24,7 @@ import {
   closingSection,
   phrase,
   phraseBegun,
+  standingOnTheDominant,
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { chord } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
 
@@ -199,7 +200,7 @@ describe("phraseStage of a closing section", () => {
   );
 
   it("costs a closing section its entry cost alone, whatever its length", () => {
-    expect(closing.entryCost).toBe(CLOSING_SECTION_ENTRY);
+    expect(closing.entryCost).toBe(POSTCADENTIAL_ENTRY);
   });
 
   it("is taken up only straight after another unit", () => {
@@ -212,6 +213,34 @@ describe("phraseStage of a closing section", () => {
 
   it("cannot be taken up after a unit ending with another cadence", () => {
     expect(closing.linkCostAfter?.("other")).toBe(Number.POSITIVE_INFINITY);
+  });
+});
+
+describe("phraseStage of a standing on the dominant", () => {
+  const heard = heardAll(quarters);
+  const standing = phraseStage(
+    heard,
+    {
+      ...phraseTo(2),
+      kind: "CadencedGroup",
+      id: "standing-on-the-dominant:1:2",
+      pattern: standingOnTheDominant,
+      start: 1,
+      follows: "half",
+    },
+    (id) => (id === "group" ? ["half"] : ["perfect"]),
+  );
+
+  it("costs a standing on the dominant its entry cost alone, whatever its length", () => {
+    expect(standing.entryCost).toBe(POSTCADENTIAL_ENTRY);
+  });
+
+  it("costs nothing to take up after a unit ending with the half cadence it follows", () => {
+    expect(standing.linkCostAfter?.("group")).toBe(0);
+  });
+
+  it("cannot be taken up after a unit ending with another cadence", () => {
+    expect(standing.linkCostAfter?.("other")).toBe(Number.POSITIVE_INFINITY);
   });
 });
 

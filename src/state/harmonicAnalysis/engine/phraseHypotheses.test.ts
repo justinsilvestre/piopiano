@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  cadenceLabels,
+  phraseLabelOf,
+} from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
+import {
   chords,
   labelsOf,
 } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
@@ -324,5 +328,45 @@ describe("closing sections heard by the engine", () => {
         snapshotsOf(chords(...antecedent, ...consequent)),
       ).filter((id) => id.startsWith("closing-section:8:")),
     ).toEqual([]);
+  });
+});
+
+describe("standings on the dominant heard by the engine", () => {
+  const V65ofV = ["F#3", "A4", "C5", "D5"];
+  /** The antecedent's half cadence, its dominant then reached again from V⁶₅/V and held. */
+  const restated = () =>
+    snapshotsOf(chords(...antecedent, V65ofV, V, ["G2", "D4", "G4", "D5"]));
+  const standingsOf = (snapshots: ReturnType<typeof snapshotsOf>) =>
+    [...(snapshots.at(-1)?.hypotheses.values() ?? [])].flatMap((each) =>
+      each.kind === "CadencedGroup" &&
+      each.id.startsWith("standing-on-the-dominant:") &&
+      each.status !== "Closed"
+        ? [each.id]
+        : [],
+    );
+
+  it("hears a standing on the dominant from the end of a half cadence to the half cadence that restates its dominant", () => {
+    expect(standingsOf(restated())).toContain("standing-on-the-dominant:8:9");
+  });
+
+  it("hears no standing on the dominant where the consequent begins on the tonic", () => {
+    expect(
+      standingsOf(snapshotsOf(chords(...antecedent, ...consequent))),
+    ).toEqual([]);
+  });
+
+  it("labels the half cadence that restates the dominant as ending the standing on the dominant", () => {
+    const end = restated().at(-1);
+    const restatement = [...(end?.hypotheses.values() ?? [])].find(
+      (each) =>
+        each.kind === "Cadence" &&
+        each.cadence === "Half" &&
+        each.goalStart === 9,
+    );
+    expect(
+      restatement === undefined
+        ? undefined
+        : phraseLabelOf(restatement)?.condition,
+    ).toBe(cadenceLabels.endsStanding);
   });
 });

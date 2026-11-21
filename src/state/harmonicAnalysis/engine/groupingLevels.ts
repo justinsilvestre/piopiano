@@ -14,7 +14,7 @@ import type {
 import {
   cadencedGroup,
   cadencedGroupBegun,
-  closingSection,
+  isPostcadential,
   isStructuralCadence,
   phrase,
   phraseBegun,
@@ -127,11 +127,9 @@ export function isUnderWay(unit: GroupingHypothesis): boolean {
   return unit.pattern === levelOf(unit).underWay;
 }
 
-/** Whether the unit is one heard to its cadence: a phrase or cadenced group, or a closing section at the level of cadenced groups. */
+/** Whether the unit is one heard to its cadence: a phrase or cadenced group, or a postcadential unit at the level of cadenced groups. */
 export function isClosedUnit(unit: GroupingHypothesis): boolean {
-  return (
-    unit.pattern === levelOf(unit).closed || unit.pattern === closingSection
-  );
+  return unit.pattern === levelOf(unit).closed || isPostcadential(unit.pattern);
 }
 
 export const closingSectionConditions = {
@@ -141,4 +139,13 @@ export const closingSectionConditions = {
     "It ends with an authentic cadence in the key of that perfect authentic cadence, within four measures of its start.",
   noCadenceInside:
     "No cadence in another key, and no half cadence, ends inside it.",
+} as const;
+
+export const standingOnTheDominantConditions = {
+  follows:
+    "It begins where a group ends with a half cadence on V in root position, and prolongs that dominant.",
+  cadence:
+    "It ends with that dominant restated as a half cadence in the same key, within four measures of its start.",
+  noCadenceInside:
+    "No other cadence of that key ends inside it, so the dominant does not move on to the tonic.",
 } as const;

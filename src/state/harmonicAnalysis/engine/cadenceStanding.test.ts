@@ -14,6 +14,7 @@ import {
   cadencedGroup,
   closingSection,
   phrase,
+  standingOnTheDominant,
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
 
 const LABELS: ReadonlySet<string> = new Set(Object.values(cadenceLabels));
@@ -184,6 +185,43 @@ describe("cadencesLabelledByPhrases", () => {
 
     it("says that it ends a codetta after the cadence that closed the group before", () => {
       expect(label()?.condition).toBe(cadenceLabels.endsCodetta);
+    });
+  });
+
+  describe("for a cadence that a likelier standing on the dominant ends with", () => {
+    const hypotheses = new Map<string, Hypothesis>([
+      ...hypothesesWith(unlabelled, "Open"),
+      [
+        "standing",
+        {
+          ...chordForTest("standing", [2, undefined], ["cadence"]),
+          kind: "CadencedGroup",
+          pattern: standingOnTheDominant,
+          status: "Open",
+          cadenceIds: ["cadence"],
+          goal: 6,
+        } as unknown as Hypothesis,
+      ],
+    ]);
+    const rankings: readonly Ranking[] = [
+      {
+        best: [],
+        alternatives: [{ id: "phrase", shortfall: 1, detour: [] }],
+        margin: 2,
+      } as unknown as Ranking,
+      {
+        best: [{ id: "standing", from: 2, to: 8 }],
+        alternatives: [],
+        margin: 2,
+      },
+    ];
+    const label = () =>
+      cadencesLabelledByPhrases(hypotheses, rankings)[0]?.reasons.find((each) =>
+        LABELS.has(each.condition),
+      );
+
+    it("says that it restates the dominant of the half cadence that closed the group before", () => {
+      expect(label()?.condition).toBe(cadenceLabels.endsStanding);
     });
   });
 });
