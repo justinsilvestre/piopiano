@@ -2,6 +2,7 @@
  * The melody note that decides whether an authentic cadence is perfect: a PAC has 1̂ in the melody over the I (Kostka, Payne & Almén, p. 145).
  * It is the highest note sounding as the goal chord arrives, unless that note lies outside the chord and resolves into it by step
  * as the next notes are struck, within a beat and on a beat no stronger, over the same bass: then it is the highest note sounding there.
+ * A bass note struck alone on another member of the goal chord before then is passed over, as part of the same figure.
  * The I begins as soon as its bass arrives, and the dominant's notes held over it are its suspensions and retardations (pp. 198, 211);
  * an accented note that resolves by step into the chord is an appoggiatura (pp. 205–206).
  * Caplin places the cadence's arrival where the final harmony first appears, and finds that the melody often closes somewhat after it,
@@ -12,6 +13,7 @@
  */
 
 import {
+  isBassAloneUnder,
   struckAt,
   suspensionResolutionOf,
 } from "#state/harmonicAnalysis/engine/chordJudge.ts";
@@ -25,6 +27,7 @@ import {
   type Heard,
   soundingAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
+import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
 import type { PitchClass } from "#state/harmonicAnalysis/observations/pitch.ts";
 import { pitchClassesOf } from "#state/harmonicAnalysis/patterns/chord.ts";
 
@@ -39,7 +42,7 @@ export function cadenceSopranoOf(
     pitchClassesOf(goalChord.chord).includes(top.pitchClass)
   )
     return top?.pitchClass;
-  const resolution = nextStruckAfter(heard, arrival);
+  const resolution = resolutionAfter(heard, goalChord, top);
   const isResolved =
     resolution !== undefined &&
     isWithinBeatOf(heard, arrival, resolution) &&
@@ -56,9 +59,21 @@ export function cadenceSopranoOf(
     : top.pitchClass;
 }
 
-/** The first event after the given one at which a note is struck, once it has been heard. */
-function nextStruckAfter(heard: Heard, event: number): number | undefined {
-  for (let index = event + 1; index <= heard.eventIndex; index++)
-    if (struckAt(heard, index).length > 0) return index;
+/** The first event after the goal chord's arrival at which a note is struck, other than a bass note struck alone under the held note, once it has been heard. */
+function resolutionAfter(
+  heard: Heard,
+  goalChord: ChordHypothesis,
+  held: ObservedNote,
+): number | undefined {
+  let isPassedOver = false;
+  for (let index = goalChord.start + 1; index <= heard.eventIndex; index++) {
+    if (struckAt(heard, index).length === 0) continue;
+    if (
+      isPassedOver ||
+      !isBassAloneUnder(heard, index, goalChord.chord, [held])
+    )
+      return index;
+    isPassedOver = true;
+  }
   return undefined;
 }

@@ -43,6 +43,7 @@ import {
 import {
   boundedAt,
   endsWhereSixFourResolves,
+  isBassAloneUnder,
   type Judgement,
   judgeEvent,
   struckAt,
@@ -349,6 +350,7 @@ function resolvedSixFours(
 /**
  * The chords on a new bass that notes held over it from the chord before resolve into, as the next notes are struck within a beat on a beat no stronger,
  * each heard from where that bass arrived, with the held notes as its suspensions and retardations.
+ * A bass note struck alone on another member of the chord before the resolution is part of the figure (see `isBassAloneUnder`).
  * A suspension holds a tone of the chord before after the other parts, the bass among them, have moved on to the next chord (Kostka, Payne & Almén, p. 195),
  * prepared by a note of the chord before and resolving down by step, and a retardation resolves up by step (Burstein & Straus, pp. 130, 133).
  * So the chord begins as soon as its bass arrives, as the tonic does under the dominant's notes at a cadence, rather than being heard as another chord over that bass (Kostka, Payne & Almén, p. 198).
@@ -360,11 +362,32 @@ function resolvedSuspensions(
   context: Context,
 ): readonly Judgement[] {
   const latest = heard.eventIndex;
+  const nearest = lastStruckBefore(heard, latest);
+  const beforeBassAlone =
+    nearest === undefined || struckAt(heard, nearest).length !== 1
+      ? undefined
+      : lastStruckBefore(heard, nearest);
+  return [nearest, beforeBassAlone].flatMap((arrival) =>
+    arrival === undefined
+      ? []
+      : suspensionsResolvedFrom(heard, context, arrival),
+  );
+}
+
+/** The chords on a new bass arriving at the given event that notes held over it resolve into at the latest event. */
+function suspensionsResolvedFrom(
+  heard: Heard,
+  context: Context,
+  arrival: number,
+): readonly Judgement[] {
+  const latest = heard.eventIndex;
   const struck = struckAt(heard, latest);
-  const arrival = lastStruckBefore(heard, latest);
-  const bass = arrival === undefined ? undefined : bassAt(heard, arrival);
+  const bass = bassAt(heard, arrival);
+  const between = Array.from(
+    { length: latest - arrival - 1 },
+    (_, index) => arrival + 1 + index,
+  );
   if (
-    arrival === undefined ||
     bass === undefined ||
     struck.length === 0 ||
     !isNewBassAt(heard, bass, arrival) ||
@@ -387,6 +410,7 @@ function resolvedSuspensions(
     const isFigure =
       held.length > 0 &&
       !isSixFour(bass, held) &&
+      between.every((event) => isBassAloneUnder(heard, event, chord, held)) &&
       struck.every((note) => notes.includes(note)) &&
       held.every(
         (note) =>
