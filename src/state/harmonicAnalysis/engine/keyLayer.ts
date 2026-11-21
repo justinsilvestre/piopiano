@@ -118,15 +118,18 @@ export function steppedKeyLayer(
   const segmentation = keySegmentationOf(heard.observations);
   const { segmentOfEvent, starts, end, secondsPerWhole } = segmentation;
   const places = segmentPlacesOf(segmentation, heard.eventIndex);
-  const weighedAt = segmentWeigher(heard, () =>
-    pathChordsOf(
-      chordPath,
-      held,
-      heard.observations.events,
-      places.firstEventOf(Math.max(0, state.search.frozenCount - 1)),
-    ),
-  );
   const opening = openingChordOf(heard, held, chordPath);
+  const weighedAt = segmentWeigher(
+    heard,
+    () =>
+      pathChordsOf(
+        chordPath,
+        held,
+        heard.observations.events,
+        places.firstEventOf(Math.max(0, state.search.frozenCount - 1)),
+      ),
+    opening?.chordId,
+  );
   const search = searchKeys(
     state.search,
     {
@@ -215,10 +218,12 @@ type WeighedSegment = Readonly<{
  * Weighs each segment as heard up to the latest event once: its notes, its score for every key, and the credits for staying in a key whose dominant it holds.
  * A complete segment holds a dominant where the chord path holds one through it and the segment before, and otherwise where its notes do (see `keyHeldDominants.ts`).
  * The chord path has not yet reached the end of the latest segment, so there only the notes are read.
+ * The chord the piece opens on, where it is taken for the tonic, is not read as a dominant: the first chord is the tonic, or a dominant before the downbeat (Kostka, Payne and Almén, p. 180).
  */
 function segmentWeigher(
   heard: Heard,
   pathChords: () => readonly PathChord[],
+  openingChordId: string | undefined,
 ): (segment: number) => WeighedSegment {
   const weighed = new Map<number, WeighedSegment>();
   const { segmentOfEvent, starts, end } = keySegmentationOf(heard.observations);
@@ -233,7 +238,7 @@ function segmentWeigher(
     const notes = heardSegmentOf(heard, segment);
     const before = segment > 0 ? heardSegmentOf(heard, segment - 1) : undefined;
     const scores = keyScoresOf(notes);
-    const heldChord =
+    const pathHeld =
       segment > 0 && segment < latest
         ? heldDominantChordOf(
             pathChords(),
@@ -241,6 +246,7 @@ function segmentWeigher(
             spanOf(segment - 1),
           )
         : undefined;
+    const heldChord = pathHeld?.id === openingChordId ? undefined : pathHeld;
     const result = {
       heard: notes,
       scores,

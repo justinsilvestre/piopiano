@@ -163,7 +163,41 @@ function heldDominantAfterCadence(measures: number): readonly TestEvent[] {
   ];
 }
 
+/** The tonic triad of C major held over C from the first downbeat for some measures, the melody circling E with its upper and lower neighbours. */
+function heldOpeningTonic(measures: number): readonly TestEvent[] {
+  return Array.from({ length: measures }, (_, measure) => [
+    {
+      at: measure,
+      notes: [
+        { name: "C3", length: 1, hand: "LeftHand" as const },
+        { name: "G3", length: 1, hand: "LeftHand" as const },
+        { name: "C4", length: 1 },
+        { name: "E4", length: 0.25 },
+      ],
+    },
+    ...["F4", "E4", "D4"].map((name, beat) => ({
+      at: measure + (beat + 1) / 4,
+      notes: [{ name, length: 0.25 }],
+    })),
+  ]).flat();
+}
+
 describe("analyse", () => {
+  describe("when the piece opens on its tonic triad held over its root", () => {
+    it("reads it as the dominant of no key", () => {
+      const last = snapshotsOf(heldOpeningTonic(4)).at(-1);
+      expect(
+        [...(last?.hypotheses.values() ?? [])].flatMap((each) =>
+          each.kind === "Key"
+            ? each.reasons.filter((reason) =>
+                reason.condition.includes("as the dominant of"),
+              )
+            : [],
+        ),
+      ).toEqual([]);
+    });
+  });
+
   describe("when the dominant seventh is held over its root with neighbour notes after a cadence", () => {
     const last = snapshotsOf(heldDominantAfterCadence(6)).at(-1);
 
