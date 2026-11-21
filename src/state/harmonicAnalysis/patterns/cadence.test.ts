@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   cadenceFit,
+  deceptiveCadence,
+  evadedCadence,
   halfCadence,
   imperfectAuthenticCadence,
   invertedImperfectAuthenticCadence,
   isAuthenticArrival,
+  isContrapuntalCadence,
   isEvasion,
   isHalfCadenceGoal,
   isPerfect,
@@ -134,6 +137,89 @@ describe("isStructuralCadence", () => {
   it("does not hold for a plagal cadence", () => {
     expect(
       isStructuralCadence({ cadence: "Plagal", pattern: plagalCadence }),
+    ).toBe(false);
+  });
+});
+
+describe("isContrapuntalCadence", () => {
+  const ROOT = 0;
+  const FIRST_INVERSION = 1;
+
+  it("holds for an inverted imperfect authentic cadence", () => {
+    expect(
+      isContrapuntalCadence(
+        { cadence: "Authentic", pattern: invertedImperfectAuthenticCadence },
+        FIRST_INVERSION,
+      ),
+    ).toBe(true);
+  });
+
+  it("holds for a leading-tone imperfect authentic cadence", () => {
+    expect(
+      isContrapuntalCadence(
+        { cadence: "Authentic", pattern: leadingToneImperfectAuthenticCadence },
+        ROOT,
+      ),
+    ).toBe(true);
+  });
+
+  it("holds for a plagal cadence", () => {
+    expect(
+      isContrapuntalCadence(
+        { cadence: "Plagal", pattern: plagalCadence },
+        ROOT,
+      ),
+    ).toBe(true);
+  });
+
+  it("holds for a half cadence on an inverted V", () => {
+    expect(
+      isContrapuntalCadence(
+        { cadence: "Half", pattern: halfCadence },
+        FIRST_INVERSION,
+      ),
+    ).toBe(true);
+  });
+
+  it("does not hold for a half cadence on V in root position", () => {
+    expect(
+      isContrapuntalCadence({ cadence: "Half", pattern: halfCadence }, ROOT),
+    ).toBe(false);
+  });
+
+  it("does not hold for a perfect authentic cadence", () => {
+    expect(
+      isContrapuntalCadence(
+        { cadence: "Authentic", pattern: perfectAuthenticCadence },
+        ROOT,
+      ),
+    ).toBe(false);
+  });
+
+  it("does not hold for an imperfect authentic cadence in root position", () => {
+    expect(
+      isContrapuntalCadence(
+        { cadence: "Authentic", pattern: imperfectAuthenticCadence },
+        ROOT,
+      ),
+    ).toBe(false);
+  });
+
+  it("does not hold for an evaded cadence", () => {
+    expect(
+      isContrapuntalCadence(
+        { cadence: "Evaded", pattern: evadedCadence },
+        FIRST_INVERSION,
+      ),
+    ).toBe(false);
+  });
+
+  it("does not hold for a deceptive cadence", () => {
+    expect(
+      isContrapuntalCadence(
+        { cadence: "Deceptive", pattern: deceptiveCadence },
+        ROOT,
+      ),
     ).toBe(false);
   });
 });

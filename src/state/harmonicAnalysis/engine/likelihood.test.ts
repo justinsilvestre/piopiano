@@ -6,6 +6,7 @@ import {
   cadentialSixFourPassageForTest,
   chordForTest,
   keyForTest,
+  numeralForTest,
 } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import type {
   Hypothesis,
@@ -17,7 +18,11 @@ import {
 } from "#state/harmonicAnalysis/engine/likelihood.ts";
 import {
   cadencedGroup,
+  halfCadence,
+  invertedImperfectAuthenticCadence,
+  perfectAuthenticCadence,
   phrase,
+  plagalCadence,
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { majorKey } from "#state/harmonicAnalysis/patterns/key.ts";
 
@@ -298,5 +303,78 @@ describe("likelihoodsAmong, for an authentic cadence", () => {
         shortfallSetAside: 2.5,
       } as Hypothesis),
     ).toBe(likelihoodBehind(2.5, "Phrase"));
+  });
+});
+
+describe("likelihoodsAmong, for a cadence that closes a cadenced group on the best path", () => {
+  const ROOT = 0;
+  const FIRST_INVERSION = 1;
+  const groupsRanked: Ranking = {
+    best: [{ id: "group", from: 0, to: 8 }],
+    alternatives: [],
+    margin: 2,
+  };
+  const likelihoodOfCadence = (
+    kind: Readonly<{ cadence: string; pattern: Hypothesis["pattern"] }>,
+    goalBassMember: number,
+  ) => {
+    const goal = {
+      ...numeralForTest("goal", [4, undefined]),
+      bassMember: goalBassMember,
+    };
+    const cadence = {
+      ...needingAll("cadence", ["goal"]),
+      kind: "Cadence",
+      ...kind,
+    } as unknown as Hypothesis;
+    const group = {
+      ...needingAll("group", ["cadence"]),
+      kind: "CadencedGroup",
+      pattern: cadencedGroup,
+      cadenceIds: ["cadence"],
+    } as unknown as Hypothesis;
+    return likelihoodsAmong(
+      new Map([goal, cadence, group].map((each) => [each.id, each])),
+      { CadencedGroup: groupsRanked },
+    ).get("cadence");
+  };
+
+  it("finds a perfect authentic cadence as likely as any", () => {
+    expect(
+      likelihoodOfCadence(
+        { cadence: "Authentic", pattern: perfectAuthenticCadence },
+        ROOT,
+      ),
+    ).toBe(1);
+  });
+
+  it("finds an inverted imperfect authentic cadence no likelier than a half", () => {
+    expect(
+      likelihoodOfCadence(
+        { cadence: "Authentic", pattern: invertedImperfectAuthenticCadence },
+        FIRST_INVERSION,
+      ),
+    ).toBe(0.5);
+  });
+
+  it("finds a plagal cadence no likelier than a half", () => {
+    expect(
+      likelihoodOfCadence({ cadence: "Plagal", pattern: plagalCadence }, ROOT),
+    ).toBe(0.5);
+  });
+
+  it("finds a half cadence on an inverted V no likelier than a half", () => {
+    expect(
+      likelihoodOfCadence(
+        { cadence: "Half", pattern: halfCadence },
+        FIRST_INVERSION,
+      ),
+    ).toBe(0.5);
+  });
+
+  it("finds a half cadence on V in root position as likely as any", () => {
+    expect(
+      likelihoodOfCadence({ cadence: "Half", pattern: halfCadence }, ROOT),
+    ).toBe(1);
   });
 });
