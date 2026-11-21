@@ -69,15 +69,19 @@ function segmentsOf(
   };
 }
 
+/** The credits as heard once the given number of segments has been heard. */
+type CreditsHeard = (count: number) => readonly (Float64Array | undefined)[];
+
 function searchesWithWindow(
   windowStartOf: (latest: number) => number,
-  credits: readonly (Float64Array | undefined)[] = [],
+  credits: readonly (Float64Array | undefined)[] | CreditsHeard = [],
 ): readonly KeySearch[] {
   let state = newKeySearch();
+  const creditsAt = typeof credits === "function" ? credits : () => credits;
   return scoresByEvent.map((scores) => {
     const search = searchKeys(
       state,
-      segmentsOf(scores, credits),
+      segmentsOf(scores, creditsAt(scores.length)),
       windowStartOf(scores.length - 1),
     );
     state = search.state;
@@ -217,6 +221,46 @@ describe("searchKeys", () => {
         0,
       );
       expect(shortfallAt(search, 1, 0)).toBeCloseTo(CHANGE_PENALTY);
+    });
+  });
+
+  describe("when a credit is heard only after its segment is complete", () => {
+    /** Each credit is heard once the two segments after its own have begun. */
+    const lateCredits: CreditsHeard = (count) =>
+      CREDITS.map((each, segment) => (count > segment + 2 ? each : undefined));
+    const analysis = analyseKeys(
+      scoresByEvent.at(-1) ?? [],
+      CHANGE_PENALTY,
+      CREDITS,
+    );
+
+    it("gives the shortfalls of a search over the whole passage with the credits", () => {
+      expect(
+        shortfallsOf(
+          searchesWithWindow(() => 0, lateCredits).at(-1) as KeySearch,
+        ),
+      ).toEqual(Array.from(analysis.shortfall));
+    });
+
+    it("gives the same result from a later state after an earlier one is stepped again with other credits", () => {
+      const searches = searchesWithWindow(
+        (latest) => Math.max(0, latest - 2),
+        lateCredits,
+      );
+      const scores = scoresByEvent[16] ?? [];
+      searchKeys(
+        (searches[14] as KeySearch).state,
+        segmentsOf(scoresByEvent[15] ?? []),
+        (scoresByEvent[15]?.length ?? 0) - 3,
+      );
+      const again = searchKeys(
+        (searches[15] as KeySearch).state,
+        segmentsOf(scores, lateCredits(scores.length)),
+        scores.length - 3,
+      );
+      expect(shortfallsOf(again)).toEqual(
+        shortfallsOf(searches[16] as KeySearch),
+      );
     });
   });
 

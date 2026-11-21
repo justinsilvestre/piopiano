@@ -19,13 +19,13 @@ export type WeighedWindow = Readonly<{
   remembered: number;
   /** The first segment weighed. */
   from: number;
-  /** For each complete segment, the best score of a labelling ending there in each key. */
-  forwardRows: readonly Float64Array[];
+  /** The best score of a labelling ending at the segment in each key, for every segment the window has passed and every one weighed. */
+  forwardAt: (segment: number) => Float64Array | undefined;
   /** For each complete segment, its score for every key, and the pitch classes sounding in it as a 12-bit mask. */
   scoreRows: readonly Float64Array[];
   pitchClassRows: readonly number[];
-  /** For each complete segment, what a labelling that stays in each key from the segment before earns there beyond its score, if anything. */
-  creditRows: readonly (Float64Array | undefined)[];
+  /** What a labelling that stays in each key from the segment before earns at the segment beyond its score, if anything. */
+  creditAt: (segment: number) => Float64Array | undefined;
   /** For each segment from the earliest remembered, its score for every key as heard now, and the best score of the rest of the passage after it in each key. */
   scores: readonly Float64Array[];
   backward: readonly Float64Array[];
@@ -187,7 +187,7 @@ function bestWithReturns(
 
 /** Whether the key falls behind the best labelling by no more than the reach at the segment, with every change charged. */
 function reachFinder(
-  { remembered, from, forwardRows, backward, best, shortfalls }: WeighedWindow,
+  { remembered, from, forwardAt, backward, best, shortfalls }: WeighedWindow,
   reach: number,
 ): (segment: number, key: number) => boolean {
   return (segment, key) => {
@@ -195,7 +195,7 @@ function reachFinder(
       segment >= from
         ? (shortfalls[(segment - from) * KEY_COUNT + key] ?? Infinity)
         : best -
-          (forwardRows[segment]?.[key] ?? -Infinity) -
+          (forwardAt(segment)?.[key] ?? -Infinity) -
           (backward[segment - remembered]?.[key] ?? -Infinity);
     return shortfall <= reach + TOLERANCE;
   };
@@ -225,9 +225,9 @@ function creditExcursions(
   const {
     remembered,
     from,
-    forwardRows,
+    forwardAt,
     scoreRows,
-    creditRows,
+    creditAt,
     pitchClassRows,
     scores,
     backward,
@@ -248,7 +248,7 @@ function creditExcursions(
     reach.isWithinReach(start - 1, key)
   ) {
     // The excursion now stays in its key from the new start into the segment after it.
-    if (start < back) stay += creditRows[start]?.[key] ?? 0;
+    if (start < back) stay += creditAt(start)?.[key] ?? 0;
     start--;
     stay += scoreRows[start]?.[key] ?? 0;
     const pitchClasses = pitchClassRows[start] ?? 0;
@@ -258,7 +258,7 @@ function creditExcursions(
       marked > 0 &&
         marked >= sounding * SHARE_MARKED &&
         reach.isHeld(start - 1, left)
-        ? (forwardRows[start - 1]?.[left] ?? -Infinity) +
+        ? (forwardAt(start - 1)?.[left] ?? -Infinity) +
             stay +
             returned -
             reach.penalty
