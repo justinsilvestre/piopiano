@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { keysChanged } from "#state/harmonicAnalysis/engine/mapAsOf.ts";
+import {
+  keysChanged,
+  MapAsOf,
+} from "#state/harmonicAnalysis/engine/mapAsOf.ts";
 import { VersionedMap } from "#state/harmonicAnalysis/engine/versionedMap.ts";
 
 /** A versioned map that recorded the given maps, one per event from event 0, comparing every key. */
@@ -47,5 +50,15 @@ describe("keysChanged", () => {
 
   it("compares plain maps key by key", () => {
     expect([...keysChanged(first, third)]).toEqual(["c", "a", "b"]);
+  });
+});
+
+describe("MapAsOf", () => {
+  it("gives the values a key held up to its event, each with the event it was set at", () => {
+    const versioned = recordedFrom([first, second, third]);
+    expect(new MapAsOf(versioned, 1).history("a")).toEqual([
+      [0, "a0"],
+      [1, "a1"],
+    ]);
   });
 });

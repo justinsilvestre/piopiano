@@ -49,6 +49,14 @@ export class MapAsOf<V> extends Map<string, V> {
     return keysChangedBetween(earlier ?? new Map(), this);
   }
 
+  /** The values the key held up to this view's event, each with the event it was set at, in order; `undefined` where it was removed. */
+  history(key: string): readonly (readonly [number, V | undefined])[] {
+    return this.#versioned
+      .eventsSet(key)
+      .filter((event) => event <= this.#event)
+      .map((event) => [event, this.#versioned.valueAt(key, event)] as const);
+  }
+
   override get size(): number {
     return this.#versioned.sizeAt(this.#event);
   }

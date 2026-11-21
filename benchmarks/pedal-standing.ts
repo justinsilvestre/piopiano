@@ -15,7 +15,7 @@ import {
   takes,
 } from "#state/harmonicAnalysis/engine/wayOfHearing.ts";
 import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
-import { ofKind } from "./hypothesis-index.ts";
+import { ofKind, spanEndOf } from "./hypothesis-index.ts";
 import type { MarkedPedal } from "./pedal-references.ts";
 
 /**
@@ -51,7 +51,7 @@ export function pedalStandingOf(
   onsets: readonly number[],
   decorated: readonly Stretch[] = [],
 ): PedalStanding {
-  const isWithin = withinTestOf(pedal, onsets);
+  const isWithin = withinTestOf(pedal, onsets, reading.hypotheses);
   const tones = pedalsOf(reading).filter(
     (each) => isWithin(each) && each.pitchClass === pedal.pitchClass,
   );
@@ -130,7 +130,7 @@ export function falsePedalsOf(
         !pedals.some(
           (pedal) =>
             named.pitchClass === pedal.pitchClass &&
-            withinTestOf(pedal, onsets)(named),
+            withinTestOf(pedal, onsets, reading.hypotheses)(named),
         ),
     )
     .flatMap((each) => onsets[each.start] ?? []);
@@ -142,13 +142,21 @@ const pedalsOf = (reading: Reading) =>
     each.kind === "Pedal" ? [each] : [],
   );
 
-/** Whether a hypothesis's span meets the events that sound within the pedal. */
-function withinTestOf(pedal: MarkedPedal, onsets: readonly number[]) {
+/** Whether a hypothesis of the reading has a span that meets the events that sound within the pedal. */
+function withinTestOf(
+  pedal: MarkedPedal,
+  onsets: readonly number[],
+  hypotheses: Reading["hypotheses"],
+) {
   const first = onsets.findIndex((each) => each >= pedal.start - 1e-6);
   const last = onsets.filter((each) => each < pedal.end - 1e-6).length - 1;
-  return (hypothesis: Hypothesis) =>
-    first >= 0 &&
-    last >= first &&
-    hypothesis.start <= last &&
-    (hypothesis.end === undefined || hypothesis.end > first);
+  return (hypothesis: Hypothesis) => {
+    const end = spanEndOf(hypotheses, hypothesis);
+    return (
+      first >= 0 &&
+      last >= first &&
+      hypothesis.start <= last &&
+      (end === undefined || end > first)
+    );
+  };
 }
