@@ -11,8 +11,9 @@ import {
   emerged,
 } from "#state/harmonicAnalysis/authoring.ts";
 import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
-import { bass, innerVoice } from "#state/harmonicAnalysis/patterns/voice.ts";
+import { bass } from "#state/harmonicAnalysis/patterns/voice.ts";
 import { bassesDrawnAt } from "#state/page/harmonicAnalysisBassDrawn.ts";
+import { withNotesAboveBass } from "#state/page/harmonicAnalysisNotesAboveBassForTest.ts";
 
 /** A3 on beat 1, then D4, C4 and D4 on beats 2 to 4: notes 0–3. */
 const notes: readonly AnalysisNote[] = [57, 62, 60, 62].map((midi, id) => ({
@@ -91,9 +92,13 @@ describe("bassesDrawnAt", () => {
     ).toEqual(["a", "d", "c", "d2"]);
   });
 
-  it("draws the bass on under the notes the path takes that lie in a voice above it", () => {
-    const inner = voice("inner", innerVoice, [1, 2, 3]);
-    expect(bassesDrawnAt(analysisOf([...readings, inner], path), 3)).toEqual([
+  it("draws the bass on under the notes the path takes that lie above the real bass of their chord", () => {
+    const passage = withNotesAboveBass(
+      analysisOf(readings, path),
+      3,
+      [1, 2, 3],
+    );
+    expect(bassesDrawnAt(passage, 3)).toEqual([
       { id: "a", noteId: 0, from: 0, to: 4 },
     ]);
   });

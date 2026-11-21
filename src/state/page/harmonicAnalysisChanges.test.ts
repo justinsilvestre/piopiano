@@ -17,13 +17,13 @@ import {
 } from "#state/harmonicAnalysis/authoring.ts";
 import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
-import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
-import { bass, innerVoice } from "#state/harmonicAnalysis/patterns/voice.ts";
+import { bass } from "#state/harmonicAnalysis/patterns/voice.ts";
 import {
   type ChangeGroup,
   changeCounts,
   changeList,
 } from "#state/page/harmonicAnalysisChanges.ts";
+import { withNotesAboveBass } from "#state/page/harmonicAnalysisNotesAboveBassForTest.ts";
 
 const hypothesis = (
   id: string,
@@ -352,8 +352,11 @@ describe("changeList's answers to expectations on Clementi's Sonatina", () => {
 });
 
 describe("changeList at a note an accompaniment figure plays above its real bass", () => {
-  const voice = (id: string, pattern: Pattern): Hypothesis =>
-    hypothesis(id, { layer: "Voice", pattern, noteIds: [0] });
+  const reading = hypothesis("bass", {
+    layer: "Voice",
+    pattern: bass,
+    noteIds: [0],
+  });
   const note = {
     id: 0,
     midi: 60,
@@ -363,17 +366,11 @@ describe("changeList at a note an accompaniment figure plays above its real bass
     eventIndex: 0,
     lineId: 0,
   } as const;
-  const analysisWith = (...voices: readonly Hypothesis[]): Analysis => ({
-    ...analysisOf(
-      heard(
-        0,
-        "",
-        ...voices.map((each) => emerged(each.id, from(0, 1), found(0.5))),
-      ),
-    ),
-    hypotheses: voices,
+  const written: Analysis = {
+    ...analysisOf(heard(0, "", emerged(reading.id, from(0, 1), found(0.5)))),
+    hypotheses: [reading],
     notes: [note],
-  });
+  };
   const listedIds = (analysis: Analysis) => {
     const list = changeList(analysis, 0);
     return [...list.main, ...list.others].flatMap((group) => [
@@ -383,18 +380,12 @@ describe("changeList at a note an accompaniment figure plays above its real bass
   };
 
   it("lists no new bass for the note", () => {
-    expect(
-      listedIds(analysisWith(voice("bass", bass), voice("inner", innerVoice))),
-    ).not.toContain("bass");
+    expect(listedIds(withNotesAboveBass(written, 0, [0]))).not.toContain(
+      "bass",
+    );
   });
 
-  it("still lists the inner voice that takes the note", () => {
-    expect(
-      listedIds(analysisWith(voice("bass", bass), voice("inner", innerVoice))),
-    ).toContain("inner");
-  });
-
-  it("lists a bass that no voice above it takes", () => {
-    expect(listedIds(analysisWith(voice("bass", bass)))).toContain("bass");
+  it("lists a bass that no chord hears above its real bass", () => {
+    expect(listedIds(written)).toContain("bass");
   });
 });

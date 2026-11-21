@@ -4,6 +4,7 @@ import type {
   AnalysisNote,
 } from "#state/harmonicAnalysis/analysis.ts";
 import type { AnalysisRecord } from "#state/harmonicAnalysis/analysisRecord.ts";
+import { lineOf } from "#state/harmonicAnalysis/observations/lineOf.ts";
 import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
 import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
 
@@ -62,15 +63,6 @@ function fromNotesOf(record: AnalysisRecord): FromNotes {
 
 /** The notes as `engine/toAnalysis.ts` gives them, each with the first note of its line. */
 function notesOf(observations: Observations): readonly AnalysisNote[] {
-  const lines = new Map<number, number>();
-  const lineOf = (id: number): number => {
-    const known = lines.get(id);
-    if (known !== undefined) return known;
-    const before = observations.previousInLine.get(id);
-    const line = before === undefined ? id : lineOf(before);
-    lines.set(id, line);
-    return line;
-  };
   return observations.notes.map((note) => ({
     id: note.id,
     midi: note.midi,
@@ -78,6 +70,6 @@ function notesOf(observations: Observations): readonly AnalysisNote[] {
     onset: note.onset,
     end: note.end,
     eventIndex: note.eventIndex,
-    lineId: lineOf(note.id),
+    lineId: lineOf(observations, note.id),
   }));
 }

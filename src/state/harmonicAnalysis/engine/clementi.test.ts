@@ -461,7 +461,6 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
           keyLayer: newKeyLayer(),
           keyRanking: undefined,
           reaches: noReaches(),
-          voices: undefined,
         },
       );
       return equals(new Map(rebuilt.hypotheses), new Map(snapshot.hypotheses))

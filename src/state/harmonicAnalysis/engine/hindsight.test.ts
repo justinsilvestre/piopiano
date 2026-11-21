@@ -345,31 +345,6 @@ describe("settledFinder", () => {
     });
   });
 
-  describe("for a closed melodic line with no end", () => {
-    const lineFrom = (start: number) =>
-      settledFinder(
-        new Map<string, Hypothesis>([
-          [
-            "line",
-            {
-              ...chordForTest("line", [start, undefined]),
-              kind: "Line",
-              status: "Closed",
-            } as unknown as Hypothesis,
-          ],
-        ]),
-        5,
-      )("line");
-
-    it("settles it where it began before the start", () => {
-      expect(lineFrom(4)).toBe(true);
-    });
-
-    it("does not settle it where it began at the start", () => {
-      expect(lineFrom(5)).toBe(false);
-    });
-  });
-
   describe("for an unlikely phrase under way", () => {
     const begunAt = (start: number) =>
       settledFinder(

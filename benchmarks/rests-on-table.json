@@ -10,7 +10,6 @@
     "Figure": ["Chord", "Embellishment"],
     "HeldChord": ["Chord", "Numeral"],
     "Key": [],
-    "Line": [],
     "Modulation": ["Chord", "Key"],
     "Numeral": ["Chord", "Key"],
     "Pedal": ["Chord", "Key"],

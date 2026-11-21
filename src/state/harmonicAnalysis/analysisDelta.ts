@@ -25,7 +25,7 @@ export type EventDelta = Readonly<{
   /** The engine's rankings after the event, each with its best path given as the part it shares with the event before and the rest. */
   rankings: Readonly<Partial<Record<RankedKind, RankingDelta>>>;
   /**
-   * The hypotheses shown, as the screen describes them, that the event proposed or describes anew, as when a line takes in another note.
+   * The hypotheses shown, as the screen describes them, that the event proposed or describes anew, as when a reading of the bass takes in another note.
    * Their `rivals` and `dependsOn` are left out: they are given in `rivals` and `resting`.
    */
   described: readonly Hypothesis[];

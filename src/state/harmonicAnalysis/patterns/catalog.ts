@@ -61,16 +61,10 @@ import {
   strictChromaticSequence,
 } from "#state/harmonicAnalysis/patterns/sequence.ts";
 import { tendencyRules } from "#state/harmonicAnalysis/patterns/tendency.ts";
-import {
-  bass,
-  innerVoice,
-  melody,
-} from "#state/harmonicAnalysis/patterns/voice.ts";
+import { bass } from "#state/harmonicAnalysis/patterns/voice.ts";
 
 export const patterns: readonly Pattern[] = [
   bass,
-  melody,
-  innerVoice,
   majorKey,
   minorKey,
   keySignature,

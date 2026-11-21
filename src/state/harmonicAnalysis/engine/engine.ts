@@ -21,7 +21,6 @@ import {
 import { revisedBasses } from "#state/harmonicAnalysis/engine/bassHypotheses.ts";
 import {
   bassesUnder,
-  innerNoteIdsOf,
   withBassesUnder,
 } from "#state/harmonicAnalysis/engine/bassUnder.ts";
 import { derivedCadences } from "#state/harmonicAnalysis/engine/cadenceHypotheses.ts";
@@ -142,10 +141,6 @@ import { derivedSuccessions } from "#state/harmonicAnalysis/engine/successionHyp
 import { derivedTonicizations } from "#state/harmonicAnalysis/engine/tonicizationHypotheses.ts";
 import { VersionedMap } from "#state/harmonicAnalysis/engine/versionedMap.ts";
 import {
-  type VoicesHeard,
-  voicesRevised,
-} from "#state/harmonicAnalysis/engine/voicesHeard.ts";
-import {
   type Heard,
   heardUpTo,
 } from "#state/harmonicAnalysis/observations/heard.ts";
@@ -185,8 +180,6 @@ export type Memory = Readonly<{
   keyRanking: Ranking | undefined;
   /** How late each note that waits for its resolution may be answered, as heard by the event. */
   reaches: Reaches;
-  /** The melody and inner-voice hypotheses as heard by the event. */
-  voices: VoicesHeard | undefined;
 }>;
 
 /** Where each ranked layer's paths are weighed from: the chords' and the basses' are one joint path (see `chordBassRanking.ts`). */
@@ -220,7 +213,6 @@ export function* snapshotsOf(
     rankingStarts: {},
     keyRanking: undefined,
     reaches: noReaches(),
-    voices: undefined,
   };
   let likelihoodsBefore: ReadonlyMap<string, number> = new Map();
   const expectations = new ExpectationBook(RAISERS);
@@ -398,7 +390,6 @@ export function revised(
     add(build(withoutSettled(log.take(name), isSettled), keyStanding));
     log.seeOwn(name);
   };
-  let voices = memory.voices;
   // A reading of the bass stays a choice for the chords that open over it until the joint ranking of chords and the bass sets it aside.
   const isBassLikelyAt = (id: string, _event: number) => {
     const bass = found.get(id);
@@ -449,10 +440,6 @@ export function revised(
       if (!equals(basses, chord.basses) || named.claim !== chord.claim)
         found.set(id, named);
     }
-    const lines = linesAfter(heard, found, ranked.rankings, memory.voices);
-    voices = lines.voices;
-    for (const line of lines.lines)
-      if (!equals(found.get(line.id), line)) found.set(line.id, line);
     derive("support", (changes, standing) =>
       withoutSupport(found, changes, standing.supports),
     );
@@ -681,7 +668,6 @@ export function revised(
         heard,
         harmoniesOf(rankings.Chord?.best ?? [], found),
       ),
-      voices,
     },
   };
 }
@@ -724,34 +710,6 @@ function toldBy(
 ): readonly Reason[] {
   const told = rankedFinding(heard, hypotheses, rankings, hypothesis, false);
   return told.condition === rankedFindings.fallen ? [] : [told];
-}
-
-/**
- * The melody and inner-voice hypotheses as the best path of chords and the bass leaves them, with those it no longer gives closed,
- * leaving out those heard as before, and the voices as now heard. A note the path takes as the bass above the real bass of its chord
- * belongs to an inner voice, as the chord hears it.
- */
-function linesAfter(
-  heard: Heard,
-  hypotheses: ReadonlyMap<string, Hypothesis>,
-  { Chord, Bass }: Readonly<Record<"Chord" | "Bass", Ranking>>,
-  before: VoicesHeard | undefined,
-): ReturnType<typeof voicesRevised> {
-  const inner = innerNoteIdsOf(
-    Chord.best.flatMap((step) => {
-      const chord = hypotheses.get(step.id);
-      return chord?.kind === "Chord" ? [chord] : [];
-    }),
-  );
-  const bassNoteIds = new Set(
-    Bass.best.flatMap((step) => {
-      const bass = hypotheses.get(step.id);
-      return bass?.kind === "Bass" && !inner.has(bass.noteId)
-        ? [bass.noteId]
-        : [];
-    }),
-  );
-  return voicesRevised(heard, hypotheses, bassNoteIds, before);
 }
 
 /** The changes without those of settled hypotheses, which the builders of derived layers no longer work from. */
