@@ -291,7 +291,11 @@ describe("cadenced groups heard by the engine", () => {
   });
 
   it("closes no cadenced group with an inverted imperfect authentic cadence", () => {
-    expect(goalsOf(withInvertedCadence(), "CadencedGroup")).not.toContain(7);
+    expect(
+      [...(withInvertedCadence().at(-1)?.hypotheses.values() ?? [])].flatMap(
+        (each) => (each.kind === "CadencedGroup" ? each.cadenceIds : []),
+      ),
+    ).not.toContain("cadence:numeral:chord:7:C:C:Authentic");
   });
 });
 
