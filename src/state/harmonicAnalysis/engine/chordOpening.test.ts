@@ -246,6 +246,52 @@ describe("openedChords", () => {
     });
   });
 
+  describe("from its notes struck again on the next beat while it is still open", () => {
+    /** The given first beat, then C3, E♭4 and G4 struck on the second beat. */
+    const thenCMinor = (
+      ...firstBeat: readonly TestEvent[]
+    ): readonly TestEvent[] => [
+      ...firstBeat,
+      {
+        at: 1 / 4,
+        notes: [
+          { name: "C3", length: 1 / 4, hand: "LeftHand" },
+          { name: "Eb4", length: 1 / 4 },
+          { name: "G4", length: 1 / 4 },
+        ],
+      },
+    ];
+    const upper = (...names: readonly string[]): TestEvent => ({
+      at: 0,
+      notes: names.map((name) => ({ name, length: 1 / 4 })),
+    });
+    const bass = (name: string, at: number): TestEvent => ({
+      at,
+      notes: [{ name, length: 1 / 4 - at, hand: "LeftHand" }],
+    });
+
+    it("opens it again where a rival on another root began with it", () => {
+      const eFlatThenC = thenCMinor(upper("Eb4", "G4"), bass("C3", 1 / 8));
+      expect(
+        hypothesisAt(snapshotsOf(eFlatThenC), 2, "chord:2:Cm"),
+      ).toBeDefined();
+    });
+
+    it("opens it no more where only a rival on the same root began with it", () => {
+      const openFifth = thenCMinor(upper("C4", "G4"), bass("C3", 0));
+      expect(
+        hypothesisAt(snapshotsOf(openFifth), 1, "chord:1:Cm"),
+      ).toBeUndefined();
+    });
+
+    it("opens it no more where no rival began with it or since", () => {
+      const cMinor = thenCMinor(upper("Eb4", "G4"), bass("C3", 0));
+      expect(
+        hypothesisAt(snapshotsOf(cMinor), 1, "chord:1:Cm"),
+      ).toBeUndefined();
+    });
+  });
+
   it("opens a chord struck with an accented note outside it before that note resolves", () => {
     const events: readonly TestEvent[] = [
       {

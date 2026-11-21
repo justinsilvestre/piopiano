@@ -5,7 +5,7 @@
  * Any other note sounding within the chord's span must be one of its members, except a bass held into it
  * and a note struck with three of its members as the chord begins, which may be an accented dissonance yet to resolve.
  * No note heard with it may be spelled as another chord's note with a member's sound.
- * A chord already open opens again only once another chord has begun since. A new bass under it is a change of bass on the joint path of chords and the bass,
+ * A chord already open opens again only once another chord has begun since, or as it began on another root, and then only after its start. A new bass under it is a change of bass on the joint path of chords and the bass,
  * which gives the chord its inversion at each place (see `chordBassStages.ts`), not a new chord.
  * A beat whose notes are all one pitch class, which the chord sounding has as a member, opens no chord: that chord runs through it.
  * Where no chord sounds, because a note outside it ended the chord heard last, such a beat hears that chord again, where the pitch class is one of its members.
@@ -988,22 +988,11 @@ function chordsFrom(
   context: Context,
   boundary: number | undefined,
 ): readonly Judgement[] {
-  const { chords } = context;
-  const live = chords.filter(isLive);
-  const open = chords.filter((each) => each.status === "Open");
-  const hasRivalSince = (instance: ChordHypothesis) =>
-    live.some(
-      (other) =>
-        other.start > instance.start &&
-        chordId(other.chord) !== chordId(instance.chord),
-    );
-  const isOpen = (chord: Chord) =>
-    open.some(
-      (each) => chordId(each.chord) === chordId(chord) && !hasRivalSince(each),
-    );
   return chordsContaining(trigger.spelling).flatMap((chord) => {
-    if (isOpen(chord)) return [];
+    const earliest = earliestReopening(context.chords, chord);
+    if (earliest === undefined) return [];
     for (const start of new Set(startsOf(chord))) {
+      if (start < earliest) continue;
       const heardFrom = [...new Set([trigger, ...notesFrom(start)])];
       const notes = membersAmong(chord, heardFrom);
       if (
@@ -1024,6 +1013,42 @@ function chordsFrom(
     }
     return [];
   });
+}
+
+/**
+ * The earliest event from which the chord may open, or none while it is open with no other chord begun since it began, or as it began on another root.
+ * A chord begun after another, or beside one on another root at the same event, follows that chord on the hearing that takes it,
+ * since an analysis labels each segment with one root and reaches each segment's root from the best analysis ending in each root before it (Temperley, 2001, pp. 156–57).
+ * A rival on the same root begun with the chord labels its segments with the same root, so the hearing passes through no other root first.
+ * Beside a rival on another root begun with it, the chord opens again only after its own start, where it can follow that rival.
+ */
+function earliestReopening(
+  chords: readonly ChordHypothesis[],
+  chord: Chord,
+): number | undefined {
+  const live = chords.filter(isLive);
+  const rivalStarts = (instance: ChordHypothesis) =>
+    live
+      .filter(
+        (other) =>
+          chordId(other.chord) !== chordId(instance.chord) &&
+          (other.start > instance.start ||
+            nameOf(other.chord.root) !== nameOf(instance.chord.root)),
+      )
+      .map((other) => other.start);
+  return chords
+    .filter(
+      (each) =>
+        each.status === "Open" && chordId(each.chord) === chordId(chord),
+    )
+    .reduce<number | undefined>((earliest, instance) => {
+      const latestRival = Math.max(...rivalStarts(instance));
+      if (earliest === undefined || latestRival < instance.start)
+        return undefined;
+      return latestRival > instance.start
+        ? earliest
+        : Math.max(earliest, instance.start + 1);
+    }, 0);
 }
 
 /** The chord opened from the given event, if its notes there are enough to tell it and its seventh sounds within its span, with the doubts its notes raise. */
