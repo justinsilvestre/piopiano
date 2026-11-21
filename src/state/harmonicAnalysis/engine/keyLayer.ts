@@ -126,6 +126,7 @@ export function steppedKeyLayer(
       places.firstEventOf(Math.max(0, state.search.frozenCount - 1)),
     ),
   );
+  const opening = openingChordOf(heard, held, chordPath);
   const search = searchKeys(
     state.search,
     {
@@ -134,6 +135,7 @@ export function steppedKeyLayer(
       stayingCreditOf: (segment) => weighedAt(segment).credits,
       secondsAt: (segment) => (starts[segment] ?? end) * secondsPerWhole,
       pitchClassesOf: (segment) => weighedAt(segment).heard.pitchClasses,
+      openingTonic: opening?.tonic,
     },
     segmentOfEvent[keyHindsightStart(heard)] ?? 0,
   );
@@ -147,7 +149,6 @@ export function steppedKeyLayer(
   });
   const { ranking, kept } = keyRankingOf(search, named, state.ranking, places);
   const reasonOf = keyReasonFinder(heard, search, spell);
-  const opening = openingChordOf(heard, held, chordPath);
   const given = named.map((each) =>
     hypothesisOf(
       each,

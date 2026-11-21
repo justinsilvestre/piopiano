@@ -109,6 +109,7 @@ function searchMajorThenMinor(): KeySearch {
         stayingCreditOf: () => undefined,
         secondsAt: (segment) => segment,
         pitchClassesOf: () => 0,
+        openingTonic: undefined,
       },
       0,
     );

@@ -245,8 +245,10 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
 
     it("offers G major beside C major at the cadence", () => {
       expect(
-        snapshots[M8]?.rankings.Key?.alternatives.map((each) => each.id),
-      ).toContain("key:0:G");
+        snapshots[M8]?.rankings.Key?.alternatives.map(
+          (each) => snapshots[M8]?.hypotheses.get(each.id)?.label,
+        ),
+      ).toContain("G major");
     });
   });
 

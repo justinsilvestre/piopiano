@@ -59,9 +59,11 @@ const CREDITS = Array.from({ length: SEGMENT_MASKS.length }, (_, segment) => {
 function segmentsOf(
   scores: readonly Float64Array[],
   credits: readonly (Float64Array | undefined)[] = [],
+  openingTonic: number | undefined = undefined,
 ): SegmentScores {
   return {
     count: scores.length,
+    openingTonic,
     scoreOf: (segment) => scores[segment] ?? new Float64Array(KEY_COUNT),
     stayingCreditOf: (segment) => credits[segment],
     secondsAt: (segment) => segment * SECONDS_APART,
@@ -275,6 +277,66 @@ describe("searchKeys", () => {
     expect(shortfallsOf(again)).toEqual(
       shortfallsOf(searches[10] as KeySearch),
     );
+  });
+
+  describe("when the opening tonic is known", () => {
+    /** Two segments that favour G major, then C minor, over C major. */
+    const scores = [
+      Float64Array.from({ length: KEY_COUNT }, (_, key) =>
+        key === 7 ? 10 : key === 0 ? 5 : 0,
+      ),
+      Float64Array.from({ length: KEY_COUNT }, (_, key) =>
+        key === 12 ? 4 : 0,
+      ),
+    ];
+    const opened = (tonic: number | undefined) =>
+      searchKeys(newKeySearch(), segmentsOf(scores, [], tonic), 0);
+
+    it("charges a labelling that begins away from it one change of key", () => {
+      expect(preferredKeyAt(opened(0), 0)).toBe(0);
+    });
+
+    it("gives the shortfalls of a search whose first segment is charged a change of key in every key on another tonic", () => {
+      const charged = scores.map((row, segment) =>
+        row.map((score, key) =>
+          segment === 0 && key % 12 !== 0 ? score - CHANGE_PENALTY : score,
+        ),
+      );
+      expect(shortfallsOf(opened(0))).toEqual(
+        Array.from(analyseKeys(charged, CHANGE_PENALTY).shortfall),
+      );
+    });
+
+    it("weighs again the segments heard before it was known", () => {
+      const before = searchKeys(
+        newKeySearch(),
+        segmentsOf([...scores, new Float64Array(KEY_COUNT)]),
+        0,
+      );
+      const after = searchKeys(
+        before.state,
+        segmentsOf([...scores, new Float64Array(KEY_COUNT)], [], 0),
+        0,
+      );
+      expect(shortfallsOf(after)).toEqual(
+        shortfallsOf(
+          searchKeys(
+            newKeySearch(),
+            segmentsOf([...scores, new Float64Array(KEY_COUNT)], [], 0),
+            0,
+          ),
+        ),
+      );
+    });
+
+    it("leaves the state it was stepped from as it was", () => {
+      const all = [...scores, new Float64Array(KEY_COUNT)];
+      const before = searchKeys(newKeySearch(), segmentsOf(all), 0);
+      searchKeys(before.state, segmentsOf(all, [], 0), 0);
+      expect(
+        shortfallsOf(searchKeys(before.state, segmentsOf(all), 0)),
+      ).toEqual(shortfallsOf(before));
+    });
   });
 
   it("gives nothing before any segment is heard", () => {

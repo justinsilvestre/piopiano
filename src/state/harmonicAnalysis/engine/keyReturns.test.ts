@@ -77,6 +77,7 @@ function searchOneByOne(
         stayingCreditOf: (segment) => credits[segment],
         secondsAt: (segment) => segment * secondsApart,
         pitchClassesOf: (segment) => pitchClasses[segment] ?? 0,
+        openingTonic: undefined,
       },
       Math.max(0, count - 1 - windowLength),
     );

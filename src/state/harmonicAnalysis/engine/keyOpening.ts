@@ -3,6 +3,10 @@
  * Phrases typically begin on a root-position tonic triad (Burstein and Straus, Concise Introduction to Tonal Harmony, pp. 112 and 122),
  * and a phrase that begins on the dominant does so as an upbeat, so that the tonic falls on the downbeat (Kostka, Payne and Almén, Tonal Harmony, 8th ed., pp. 171 and 180).
  * The first downbeat is the first beat of the first complete measure: a piece may begin with an anacrusis, an incomplete measure leading to it (Burstein and Straus, p. 37).
+ * Its root is the tonic the opening suggests: a labelling of the keys that begins on another tonic, in either mode, pays one change of key (see `keySearch.ts`).
+ * Temperley allows that a "primacy factor" may act at a piece's start, and notes that a first-note rule could be added to his model as a preference rule,
+ * which he leaves aside (The Cognition of Basic Musical Structures, p. 193); the charge is the cost of a change of key (KPR 2, p. 188).
+ * A dominant triad at the downbeat suggests no key, since a phrase that begins on the dominant begins before the downbeat.
  * The chord is read from the chord path as held after the event before, by its symbol and its member in the bass only.
  * The bass is the lowest voice of the texture (Kostka, Payne and Almén, p. 21 and glossary, p. 655), so a note sounding alone is a melody with no bass under it.
  */

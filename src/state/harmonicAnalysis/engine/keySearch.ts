@@ -9,6 +9,7 @@
  * Where it brings a key within the margin, its shortfall lets the music return free of cost to a key it left and still holds (see `keyReturns.ts`),
  * and the other mode of a key the best labelling holds stays offered near where the best labelling takes it (see `keyParallelModes.ts`).
  * A labelling that stays in a key from one segment to the next may earn a credit there beyond the segment's score, as where the segment holds the key's dominant (see `keyHeldDominants.ts`).
+ * Once the key the opening assumes is known, a labelling that begins in a key on another tonic pays one change of key (see `keyOpening.ts`).
  */
 import { shortfallsWithParallelModes } from "#state/harmonicAnalysis/engine/keyParallelModes.ts";
 import { KEY_COUNT } from "#state/harmonicAnalysis/engine/keyProfiles.ts";
@@ -32,12 +33,15 @@ export type SegmentScores = Readonly<{
   secondsAt: (segment: number) => number;
   /** The pitch classes sounding in a complete segment, as a 12-bit mask. */
   pitchClassesOf: (segment: number) => number;
+  /** The pitch class of the tonic the opening assumes, or undefined while nothing is assumed. */
+  openingTonic: number | undefined;
 }>;
 
 /**
  * What the search carries from one event to the next. Its lists only grow: a step writes past the counts it was given and never changes what lies before them,
  * so carrying the state costs nothing, and stepping twice from one state gives the same result.
  * The forward rows and credits are kept for the segments the window has passed, the scores and pitch classes for every complete segment.
+ * Where the opening tonic changes, a step works out the kept forward rows again on a copy (see `withOpeningTonic`).
  */
 export type KeySearchState = Readonly<{
   forwardRows: Float64Array[];
@@ -45,6 +49,8 @@ export type KeySearchState = Readonly<{
   creditRows: (Float64Array | undefined)[];
   pitchClassRows: number[];
   completeCount: number;
+  /** The opening tonic the kept forward rows were worked out with. */
+  openingTonic: number | undefined;
   frozenPreferred: number[];
   frozenShortfalls: Float32Array[];
   frozenCount: number;
@@ -72,6 +78,7 @@ export function newKeySearch(): KeySearchState {
     creditRows: [],
     pitchClassRows: [],
     completeCount: 0,
+    openingTonic: undefined,
     frozenPreferred: [],
     frozenShortfalls: [],
     frozenCount: 0,
@@ -124,13 +131,15 @@ export function keysThrough(
  * so the shortfalls within the window are those of a search over every segment. Segments the window has passed since the last step are frozen.
  */
 export function searchKeys(
-  state: KeySearchState,
+  given: KeySearchState,
   segments: SegmentScores,
   windowStart: number,
   penalty = CHANGE_PENALTY,
 ): KeySearch {
   const last = segments.count - 1;
-  if (last < 0) return emptySearch(state);
+  if (last < 0) return emptySearch(given);
+  const state = withOpeningTonic(given, segments.openingTonic, penalty);
+  const openingTonic = state.openingTonic;
   const from = Math.min(state.frozenCount, last);
   const scores = Array.from({ length: last - from + 1 }, (_, at) =>
     segments.scoreOf(from + at),
@@ -147,6 +156,7 @@ export function searchKeys(
     scores,
     credits,
     penalty,
+    openingTonic,
   });
   const latest = forwards[forwards.length - 1] as Forward;
   const remembered = earliestRemembered(segments.secondsAt, from);
@@ -238,26 +248,71 @@ function emptySearch(state: KeySearchState): KeySearch {
   };
 }
 
-/** The segments weighed: each one's score for every key and its credits for staying in a key, from the first weighed on. */
+/**
+ * The state to step from: the one given, or, where the opening tonic has changed since its forward rows were worked out,
+ * a copy whose kept forward rows are worked out again from the first segment, since every labelling's score depends on the key it begins in.
+ * The preferred keys and shortfalls of segments already frozen stay as they were.
+ */
+function withOpeningTonic(
+  state: KeySearchState,
+  openingTonic: number | undefined,
+  penalty: number,
+): KeySearchState {
+  if (state.openingTonic === openingTonic) return state;
+  const kept = state.forwardRows.length;
+  const forwards = forwardsFrom(undefined, {
+    scores: state.scoreRows.slice(0, kept),
+    credits: state.creditRows.slice(0, kept),
+    penalty,
+    openingTonic,
+  });
+  return {
+    ...state,
+    forwardRows: forwards.map((each) => each.row),
+    scoreRows: [...state.scoreRows],
+    creditRows: [...state.creditRows],
+    pitchClassRows: [...state.pitchClassRows],
+    frozenPreferred: [...state.frozenPreferred],
+    frozenShortfalls: [...state.frozenShortfalls],
+    openingTonic,
+  };
+}
+
+/** The segments weighed: each one's score for every key and its credits for staying in a key, from the first weighed on, and the tonic the opening assumes. */
 type Weights = Readonly<{
   scores: readonly (Float64Array | undefined)[];
   credits: readonly (Float64Array | undefined)[];
   penalty: number;
+  openingTonic: number | undefined;
 }>;
 
-/** The forward rows of the segments weighed, from the row of the segment before the first, if there is one. */
+/**
+ * The forward rows of the segments weighed, from the row of the segment before the first, if there is one.
+ * Where there is none, the first is the passage's first segment, and a labelling that begins there on another tonic than the opening's pays one change of key.
+ */
 function forwardsFrom(
   before: Float64Array | undefined,
-  { scores, credits, penalty }: Weights,
+  { scores, credits, penalty, openingTonic }: Weights,
 ): readonly Forward[] {
   const forwards: Forward[] = [];
   let previous = before;
   for (let at = 0; at < scores.length; at++) {
     const forward = forwardOf(previous, scores[at], credits[at], penalty);
+    if (previous === undefined && openingTonic !== undefined)
+      chargeOtherTonics(forward.row, openingTonic, penalty);
     forwards.push(forward);
     previous = forward.row;
   }
   return forwards;
+}
+
+function chargeOtherTonics(
+  row: Float64Array,
+  tonic: number,
+  penalty: number,
+): void {
+  for (let key = 0; key < KEY_COUNT; key++)
+    if (key % 12 !== tonic) row[key] = (row[key] ?? 0) - penalty;
 }
 
 /** The best score of a labelling ending at the segment in each key, and the key at the segment before that it came from. */
