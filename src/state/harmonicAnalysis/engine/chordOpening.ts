@@ -73,6 +73,7 @@ import {
   doubtsOf,
   isOverPedal,
 } from "#state/harmonicAnalysis/engine/openingDoubts.ts";
+import { pedalRestrikeFinder } from "#state/harmonicAnalysis/engine/pedalHypotheses.ts";
 import { isPossibleOrnament } from "#state/harmonicAnalysis/engine/possibleOrnament.ts";
 import { resolutionCostsAmong } from "#state/harmonicAnalysis/engine/resolutionCosts.ts";
 import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
@@ -122,6 +123,10 @@ export function openedChords(
     (each) => each.kind === "Chord",
   );
   const boundaries = boundariesPlaced(chords, before, heard.eventIndex);
+  const isPedalBass = pedalRestrikeFinder(
+    heard,
+    ofKinds(hypotheses, ["Pedal"]),
+  );
   const context: Context = {
     chords,
     basses: bassChoicesFinder(heard, hypotheses, isBassLikelyAt),
@@ -129,6 +134,9 @@ export function openedChords(
     likeliestKey: likeliest?.kind === "Key" ? likeliest.key : undefined,
     beatStart: firstEventOfBeat(heard),
     linkCostOf: linkCostFinder(heard, hypotheses, chords),
+    isPedalBass,
+    isPedalUnder: (chord, note) =>
+      isPedalBass(note) && isSoundingAbove(heard, chord, note),
   };
   const found = new Map<string, Judgement>();
   const resolutions = resolvedSixFours(heard, context, before);
@@ -548,10 +556,14 @@ function suspendedOver(
   { chord, notes, doubts }: Candidate,
   arrival: number,
   heldIds: ReadonlySet<number>,
-  { basses }: Context,
+  { basses, isPedalBass, isPedalUnder }: Context,
 ): readonly Judgement[] {
   if (
-    !basses(arrival).some(({ note }) => hasMemberInBass(chord, note, arrival))
+    !basses(arrival).some(({ note }) =>
+      hasMemberInBass(chord, note, arrival, (bass) =>
+        isPedalUnder(chord, bass),
+      ),
+    )
   )
     return [];
   const bassNotes = basses(arrival).map(({ note }) => note);
@@ -559,6 +571,7 @@ function suspendedOver(
     heard,
     { ...initial(heard, { chord, notes }, arrival, bassNotes), doubts },
     arrival,
+    isPedalBass,
   );
   const pending = atArrival.hypothesis.pending.map((each) =>
     heldIds.has(each.noteId) ? { ...each, isSuspendedOverBass: true } : each,
@@ -567,6 +580,7 @@ function suspendedOver(
     heard,
     { ...atArrival.hypothesis, pending },
     arrival + 1,
+    isPedalBass,
   );
   return judged.hypothesis.status === "Open"
     ? [
@@ -850,12 +864,23 @@ function withinChangeOfCheapest(
   heard: Heard,
   found: readonly Judgement[],
   notes: readonly ObservedNote[],
-  { chords, linkCostOf, basses, beatStart, likeliestKey }: Context,
+  {
+    chords,
+    linkCostOf,
+    basses,
+    beatStart,
+    likeliestKey,
+    isPedalUnder,
+  }: Context,
 ): readonly Judgement[] {
   const bassDoubtsOver = (chord: ChordHypothesis) => {
     const members = chord.memberIds.flatMap((id) => noteOf(heard, id) ?? []);
     const counts = basses(chord.start)
-      .filter(({ note }) => hasMemberInBass(chord.chord, note, chord.start))
+      .filter(({ note }) =>
+        hasMemberInBass(chord.chord, note, chord.start, (bass) =>
+          isPedalUnder(chord.chord, bass),
+        ),
+      )
       .map(
         ({ note }) =>
           bassDoubtsOf(
@@ -983,7 +1008,9 @@ function chordsFrom(
       const notes = membersAmong(chord, heardFrom);
       if (
         isMisspelled(chord, heardFrom, notes) ||
-        hasNoteOutside(heard, chord, heardFrom, start)
+        hasNoteOutside(heard, chord, heardFrom, start, (note) =>
+          context.isPedalUnder(chord, note),
+        )
       )
         continue;
       const found = openedFrom(
@@ -1055,6 +1082,10 @@ type Context = Readonly<{
   beatStart: number;
   /** What a path pays, at least, to take the chord up straight after a chord that may come before it (see `linkCostFinder`). */
   linkCostOf: (chord: ChordHypothesis) => number;
+  /** Whether the note is struck in the bass on the pitch class of a pedal point heard beneath the chords above it. */
+  isPedalBass: (note: ObservedNote) => boolean;
+  /** Whether the note is such a pedal struck again with the chord sounding above it (see `isSoundingAbove`). */
+  isPedalUnder: (chord: Chord, note: ObservedNote) => boolean;
 }>;
 
 /**
@@ -1130,6 +1161,7 @@ function bassChoicesFinder(
  * Whether a note the chord would be heard from lies outside it, though it sounds within the chord's span. Every such note that has not shown itself
  * to be a possible ornament must be a member, since it is no embellishing tone (Temperley, 2001, pp. 151–52; Kostka, Payne & Almén, p. 186).
  * A bass held into the chord's start is left to the rule on basses, since chords are heard over a pedal point outside them (Kostka, Payne & Almén, p. 210).
+ * So is a pedal heard beneath the chords above it and struck again with the chord sounding above it: it may be restruck rather than held, and the chords above decorate it (p. 210; Burstein & Straus, p. 286).
  * Notes of one pitch class struck just now with at least three of the chord's members, above its bass, are let through:
  * an accented dissonance, such as a suspension or appoggiatura, sounds as its chord arrives and delays the chord's full arrival until it resolves
  * (Kostka, Payne & Almén, pp. 195, 205; Burstein & Straus, p. 197), and whether it resolves shows only once its line goes on.
@@ -1139,6 +1171,7 @@ function hasNoteOutside(
   chord: Chord,
   notes: readonly ObservedNote[],
   start: number,
+  isPedalBass: (note: ObservedNote) => boolean,
 ): boolean {
   const pitchClasses = pitchClassesOf(chord);
   const bass = bassAt(heard, start);
@@ -1146,6 +1179,7 @@ function hasNoteOutside(
   const outside = notes.filter(
     (note) =>
       !pitchClasses.includes(note.pitchClass) &&
+      !isPedalBass(note) &&
       (note.eventIndex >= start ||
         (note !== bass && note.end > onset + TOLERANCE)),
   );
@@ -1262,33 +1296,39 @@ function judgedOver(
   heard: Heard,
   { chord, notes, doubts }: Candidate,
   from: number,
-  { basses }: Context,
+  { basses, isPedalBass, isPedalUnder }: Context,
   isEndedKept = false,
 ): readonly Judgement[] {
-  if (!basses(from).some(({ note }) => hasMemberInBass(chord, note, from)))
+  if (
+    !basses(from).some(({ note }) =>
+      hasMemberInBass(chord, note, from, (bass) => isPedalUnder(chord, bass)),
+    )
+  )
     return [];
   const bassNotes = basses(from).map(({ note }) => note);
   const judged = judgedFrom(
     heard,
     { ...initial(heard, { chord, notes }, from, bassNotes), doubts },
     from,
+    isPedalBass,
   );
   if (judged.hypothesis.status === "Open")
     return [{ ...judged, hypothesis: opened(judged.hypothesis) }];
   return isEndedKept && judged.hypothesis.status === "Ended" ? [judged] : [];
 }
 
-/** The chord judged through every event from the given one to the latest. */
+/** The chord judged through every event from the given one to the latest, with a pedal point struck again beneath it left out. */
 function judgedFrom(
   heard: Heard,
   hypothesis: ChordHypothesis,
   from: number,
+  isPedalBass: (note: ObservedNote) => boolean,
 ): Judgement {
   let judged: Judgement = { hypothesis, tolerated: [], resolved: [] };
   const tolerated = [];
   const resolved = [];
   for (let event = from; event <= heard.eventIndex; event++) {
-    judged = judgeEvent(heard, judged.hypothesis, event);
+    judged = judgeEvent(heard, judged.hypothesis, event, isPedalBass);
     tolerated.push(...judged.tolerated);
     resolved.push(...judged.resolved);
   }
@@ -1308,16 +1348,39 @@ function isNewBass(
   );
 }
 
+/** Whether the bass may stand under the chord where it begins: a member, a bass held into it, or a pedal point heard beneath the chords above it, which decorate it (Kostka, Payne & Almén, p. 210; Burstein & Straus, p. 286). */
 function hasMemberInBass(
   chord: Chord,
   bass: ObservedNote | undefined,
   start: number,
+  isPedalBass: (note: ObservedNote) => boolean,
 ): boolean {
   return (
     !assumptions.isBassAChordMember ||
     bass === undefined ||
     bass.eventIndex < start ||
+    isPedalBass(bass) ||
     memberIndexOf(chord, bass.pitchClass) !== undefined
+  );
+}
+
+/**
+ * Whether the chord sounds above the note where it is struck: every other note sounding there is a member, and at least two of its pitch classes sound.
+ * A pedal point is decorated by the chords sounding above it (Burstein & Straus, p. 286), and is itself the tone outside them (Kostka, Payne & Almén, p. 210),
+ * while two pitch classes are the fewest that open a triad (Temperley, 2001, pp. 140, 148).
+ */
+function isSoundingAbove(
+  heard: Heard,
+  chord: Chord,
+  note: ObservedNote,
+): boolean {
+  const members = pitchClassesOf(chord);
+  const above = soundingAt(heard, note.eventIndex).filter(
+    (each) => each !== note,
+  );
+  return (
+    above.every((each) => members.includes(each.pitchClass)) &&
+    new Set(above.map((each) => each.pitchClass)).size >= 2
   );
 }
 
