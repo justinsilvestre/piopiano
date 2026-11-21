@@ -59,9 +59,11 @@ const CREDITS = Array.from({ length: SEGMENT_MASKS.length }, (_, segment) => {
 function segmentsOf(
   scores: readonly Float64Array[],
   credits: readonly (Float64Array | undefined)[] = [],
+  openingTonic: number | undefined = undefined,
 ): SegmentScores {
   return {
     count: scores.length,
+    openingTonic,
     scoreOf: (segment) => scores[segment] ?? new Float64Array(KEY_COUNT),
     stayingCreditOf: (segment) => credits[segment],
     secondsAt: (segment) => segment * SECONDS_APART,
@@ -69,15 +71,19 @@ function segmentsOf(
   };
 }
 
+/** The credits as heard once the given number of segments has been heard. */
+type CreditsHeard = (count: number) => readonly (Float64Array | undefined)[];
+
 function searchesWithWindow(
   windowStartOf: (latest: number) => number,
-  credits: readonly (Float64Array | undefined)[] = [],
+  credits: readonly (Float64Array | undefined)[] | CreditsHeard = [],
 ): readonly KeySearch[] {
   let state = newKeySearch();
+  const creditsAt = typeof credits === "function" ? credits : () => credits;
   return scoresByEvent.map((scores) => {
     const search = searchKeys(
       state,
-      segmentsOf(scores, credits),
+      segmentsOf(scores, creditsAt(scores.length)),
       windowStartOf(scores.length - 1),
     );
     state = search.state;
@@ -220,6 +226,46 @@ describe("searchKeys", () => {
     });
   });
 
+  describe("when a credit is heard only after its segment is complete", () => {
+    /** Each credit is heard once the two segments after its own have begun. */
+    const lateCredits: CreditsHeard = (count) =>
+      CREDITS.map((each, segment) => (count > segment + 2 ? each : undefined));
+    const analysis = analyseKeys(
+      scoresByEvent.at(-1) ?? [],
+      CHANGE_PENALTY,
+      CREDITS,
+    );
+
+    it("gives the shortfalls of a search over the whole passage with the credits", () => {
+      expect(
+        shortfallsOf(
+          searchesWithWindow(() => 0, lateCredits).at(-1) as KeySearch,
+        ),
+      ).toEqual(Array.from(analysis.shortfall));
+    });
+
+    it("gives the same result from a later state after an earlier one is stepped again with other credits", () => {
+      const searches = searchesWithWindow(
+        (latest) => Math.max(0, latest - 2),
+        lateCredits,
+      );
+      const scores = scoresByEvent[16] ?? [];
+      searchKeys(
+        (searches[14] as KeySearch).state,
+        segmentsOf(scoresByEvent[15] ?? []),
+        (scoresByEvent[15]?.length ?? 0) - 3,
+      );
+      const again = searchKeys(
+        (searches[15] as KeySearch).state,
+        segmentsOf(scores, lateCredits(scores.length)),
+        scores.length - 3,
+      );
+      expect(shortfallsOf(again)).toEqual(
+        shortfallsOf(searches[16] as KeySearch),
+      );
+    });
+  });
+
   it("gives the same result when stepped again from an earlier state", () => {
     const searches = searchesWithWindow((latest) => Math.max(0, latest - 2));
     const scores = scoresByEvent[10] ?? [];
@@ -231,6 +277,69 @@ describe("searchKeys", () => {
     expect(shortfallsOf(again)).toEqual(
       shortfallsOf(searches[10] as KeySearch),
     );
+  });
+
+  describe("when the opening tonic is known", () => {
+    /** Two segments that favour G major, then C minor, over C major. */
+    const scores = [
+      Float64Array.from({ length: KEY_COUNT }, (_, key) =>
+        key === 7 ? 10 : key === 0 ? 5 : 0,
+      ),
+      Float64Array.from({ length: KEY_COUNT }, (_, key) =>
+        key === 12 ? 4 : 0,
+      ),
+    ];
+    const opened = (tonic: number | undefined) =>
+      searchKeys(newKeySearch(), segmentsOf(scores, [], tonic), 0);
+
+    it("charges a labelling that begins away from it one change of key", () => {
+      expect(preferredKeyAt(opened(0), 0)).toBe(0);
+    });
+
+    it("gives each key the smaller of its shortfalls in the search with the charge and in the search without it", () => {
+      const charged = scores.map((row, segment) =>
+        row.map((score, key) =>
+          segment === 0 && key % 12 !== 0 ? score - CHANGE_PENALTY : score,
+        ),
+      );
+      const plain = analyseKeys(scores, CHANGE_PENALTY).shortfall;
+      expect(shortfallsOf(opened(0))).toEqual(
+        Array.from(analyseKeys(charged, CHANGE_PENALTY).shortfall, (each, at) =>
+          Math.min(each, plain[at] ?? Infinity),
+        ),
+      );
+    });
+
+    it("weighs again the segments heard before it was known", () => {
+      const before = searchKeys(
+        newKeySearch(),
+        segmentsOf([...scores, new Float64Array(KEY_COUNT)]),
+        0,
+      );
+      const after = searchKeys(
+        before.state,
+        segmentsOf([...scores, new Float64Array(KEY_COUNT)], [], 0),
+        0,
+      );
+      expect(shortfallsOf(after)).toEqual(
+        shortfallsOf(
+          searchKeys(
+            newKeySearch(),
+            segmentsOf([...scores, new Float64Array(KEY_COUNT)], [], 0),
+            0,
+          ),
+        ),
+      );
+    });
+
+    it("leaves the state it was stepped from as it was", () => {
+      const all = [...scores, new Float64Array(KEY_COUNT)];
+      const before = searchKeys(newKeySearch(), segmentsOf(all), 0);
+      searchKeys(before.state, segmentsOf(all, [], 0), 0);
+      expect(
+        shortfallsOf(searchKeys(before.state, segmentsOf(all), 0)),
+      ).toEqual(shortfallsOf(before));
+    });
   });
 
   it("gives nothing before any segment is heard", () => {

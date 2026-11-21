@@ -2,7 +2,7 @@
  * The analysis engine. At each event it brings every hypothesis up to date with the notes just heard,
  * opens the hypotheses that the notes and the hypotheses just opened or changed point to,
  * and records what changed, in the hypotheses themselves, in how likely each is, and in what they lead a listener to expect. Hypotheses that end or close are kept, as statements about the music before.
- * The keys come from the notes alone (see `keyLayer.ts`), before anything is built on them.
+ * The keys come from the notes and from the chord path as it stood after the event before (see `keyLayer.ts`), before anything is built on them at the event.
  * Chord and phrase hypotheses that rivals account for much better become unlikely before anything is built on them,
  * and are weighed again only when one of their conditions for reevaluation is met.
  * Each layer built on others is worked out again only where what it rests on changed since it was last built (see `rebuilding.ts`),
@@ -10,7 +10,7 @@
  */
 
 import { equals } from "#core/equals.ts";
-import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
+import type { Ranking, Segment } from "#state/harmonicAnalysis/analysis.ts";
 import {
   harmoniesOf,
   noReaches,
@@ -178,6 +178,8 @@ export type Memory = Readonly<{
   rankingStarts: RankingStarts;
   /** How the keys ranked after the event. */
   keyRanking: Ranking | undefined;
+  /** The best path of chords after the event, which the key layer reads at the next (see `keyHeldDominantChords.ts` and `keyOpening.ts`). */
+  chordPath: readonly Segment[];
   /** How late each note that waits for its resolution may be answered, as heard by the event. */
   reaches: Reaches;
 }>;
@@ -212,6 +214,7 @@ export function* snapshotsOf(
     bestGroupIds: new Set(),
     rankingStarts: {},
     keyRanking: undefined,
+    chordPath: [],
     reaches: noReaches(),
   };
   let likelihoodsBefore: ReadonlyMap<string, number> = new Map();
@@ -381,7 +384,12 @@ export function revised(
         found.set(hypothesis.id, hypothesis);
     }
   };
-  const keys = steppedKeyLayer(heard, before, memory.keyLayer);
+  const keys = steppedKeyLayer(
+    heard,
+    before,
+    memory.keyLayer,
+    memory.chordPath,
+  );
   add(keys.hypotheses);
   // Until the keys are ranked at this event, what is built on a key reads its status.
   let keyStanding = keysByStatus;
@@ -663,6 +671,7 @@ export function revised(
       ),
       rankingStarts,
       keyRanking: rankings.Key,
+      chordPath: rankings.Chord?.best ?? [],
       reaches: reachesAfter(
         memory.reaches,
         heard,
