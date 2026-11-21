@@ -10,8 +10,7 @@ import type { TestEvent } from "#state/harmonicAnalysis/observations/passageForT
 
 const tonic = ["C3", "E4", "G4", "C5"];
 
-/** A note at the end of the fourth measure, by which the chord that began the measure has lasted two beats. */
-const afterTheRest = { at: 3.5, notes: [{ name: "E5", length: 0.25 }] };
+const dominant = ["G2", "D4", "G4", "B4"];
 
 describe("cadences heard by the engine", () => {
   it("hears V in root position leading to I⁶ as an evaded cadence", () => {
@@ -52,23 +51,46 @@ describe("cadences heard by the engine", () => {
       ["F3", "D4", "A4", "D5"],
       ["E3", "E4", "G#4", "B4"],
     );
-    expect(labelsOf([...events, afterTheRest], "Cadence")).toContain(
+    expect(labelsOf(events, "Cadence")).toContain(
       "Phrygian half cadence in A minor",
     );
   });
 
-  it("hears no half cadence while the note the melody reaches over V has not lasted a beat", () => {
-    const events = chordsToMeasureFour(tonic, ["G2", "D4", "G4", "B4"]);
+  it("hears a half cadence on V arriving on the downbeat of the phrase's fourth measure", () => {
+    const events = chordsToMeasureFour(tonic, dominant);
+    expect(labelsOf(events, "Cadence")).toContain("Half cadence in C major");
+  });
+
+  it("hears no half cadence on V reached from I on a weak beat of the third measure", () => {
+    const events = chords(tonic, tonic, tonic, tonic, tonic, dominant);
     expect(labelsOf(events, "Cadence")).not.toContain(
       "Half cadence in C major",
     );
   });
 
-  it("hears a half cadence once the melody has come to rest over V", () => {
-    const events = chordsToMeasureFour(tonic, ["G2", "D4", "G4", "B4"]);
-    expect(labelsOf([...events, afterTheRest], "Cadence")).toContain(
+  it("hears no half cadence on V reached from I after the downbeat of the phrase's fourth measure", () => {
+    const events = chords(...Array.from({ length: 7 }, () => tonic), dominant);
+    expect(labelsOf(events, "Cadence")).not.toContain(
       "Half cadence in C major",
     );
+  });
+
+  it("hears a half cadence on V reached from IV⁶, the bass coming down from 6̂", () => {
+    const events = chords(
+      tonic,
+      tonic,
+      tonic,
+      tonic,
+      ["A2", "C4", "F4", "C5"],
+      dominant,
+    );
+    expect(labelsOf(events, "Cadence")).toContain("Half cadence in C major");
+  });
+
+  it("hears a half cadence on V landing on a downbeat after IV held through the measure before", () => {
+    const subdominant = ["F2", "C4", "F4", "A4"];
+    const events = chords(tonic, tonic, subdominant, subdominant, dominant);
+    expect(labelsOf(events, "Cadence")).toContain("Half cadence in C major");
   });
 
   it("hears V⁶ leading to I as an inverted imperfect authentic cadence", () => {

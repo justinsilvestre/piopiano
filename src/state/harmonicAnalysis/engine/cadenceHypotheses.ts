@@ -11,11 +11,10 @@
  * Each is heard on the beat on which its goal chord arrives, and closes when the numerals it rests on no longer allow it.
  * A half cadence is a phrase ending on V (Kostka, p. 147); Burstein & Straus ask for a root-position V triad (p. 112)
  * and find V better suited than V⁷ to be a half cadence's resting point (p. 170).
- * It opens only once the melody has come to rest over the V: on a note at least a beat long and no shorter than the one before.
- * That condition is a choice of the analysis, by analogy with Temperley's gap rule for phrase boundaries in a melody
- * (*The Cognition of Basic Musical Structures*, p. 68); neither textbook asks for it,
- * and Caplin argues that a cadence's formal end and a stop in the rhythm are different things (*Cadence*, p. 47).
- * It is heard from that note.
+ * It opens where V arrives with one of Caplin's cues for a half cadence (see `halfCadenceCues.ts`), and is heard from there.
+ * Failing them, it opens once the melody has come to rest over the V, on a note at least a beat long and no shorter than the one before,
+ * and is heard from that note. That condition is a choice of the analysis, by analogy with Temperley's gap rule for phrase boundaries
+ * in a melody (*The Cognition of Basic Musical Structures*, p. 68).
  * Which phrase a cadence ends is the phrases' to say (see `cadenceStanding.ts`), and a cadence found again keeps the label they gave it.
  */
 
@@ -24,6 +23,10 @@ import {
   cadenceLabels,
   phraseLabelOf,
 } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
+import {
+  type HalfCadenceGoal,
+  isHalfCadenceCued,
+} from "#state/harmonicAnalysis/engine/halfCadenceCues.ts";
 import type {
   CadenceHypothesis,
   ChordHypothesis,
@@ -115,13 +118,9 @@ export function derivedCadences(
     goal: NumeralHypothesis,
     kind: CadenceKind,
     approaches: readonly NumeralHypothesis[],
+    start = goal.start,
   ) => {
     if (approaches.length === 0) return;
-    const isRestNeeded = kind === "Half" || kind === "Phrygian";
-    const start = isRestNeeded
-      ? restStartWithin(heard, goal.start, goal.end)
-      : goal.start;
-    if (start === undefined) return;
     const goalEnd = chordOf(goal).end;
     const cadence = cadenceOf(heard, goal, kind, { start, goalEnd }, [
       ...approaches.map((each) => each.id),
@@ -143,14 +142,24 @@ export function derivedCadences(
       continue;
     const before = endingAt(goal.key, goalChord.start);
     const bassOf = (approach: NumeralHypothesis) => approach.bassMember;
-    if (isHalfCadenceGoal(goalChord.chord, goal.numeral)) {
-      add(goal, "Half", [goal]);
+    const halfStart = isHalfCadenceGoal(goalChord.chord, goal.numeral)
+      ? halfCadenceStart(heard, hypotheses, goal, (event) =>
+          endingAt(goal.key, event).map((numeral) => ({
+            numeral,
+            chord: chordOf(numeral).chord,
+            start: chordOf(numeral).start,
+          })),
+        )
+      : undefined;
+    if (halfStart !== undefined) {
+      add(goal, "Half", [goal], halfStart);
       add(
         goal,
         "Phrygian",
         before.filter((each) =>
           isPhrygianApproach(each.numeral, bassOf(each), goal.key),
         ),
+        halfStart,
       );
     }
     add(
@@ -349,6 +358,30 @@ function arrivalEnd(
   )?.index;
   if (after === undefined) return goalEnd;
   return goalEnd === undefined ? after : Math.min(after, goalEnd);
+}
+
+/**
+ * Where V is heard as a half cadence's goal, if it is: where it arrives, if it meets one of Caplin's cues as it arrives
+ * or was heard so before, since what comes later does not change how V arrived; otherwise where the melody comes to rest over it.
+ */
+function halfCadenceStart(
+  heard: Heard,
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  goal: NumeralHypothesis,
+  endingAt: HalfCadenceGoal["endingAt"],
+): number | undefined {
+  const known = hypotheses.get(`cadence:${goal.id}:Half`);
+  if (
+    known !== undefined &&
+    (isLive(known) || phraseLabelOf(known)?.condition === cadenceLabels.unended)
+  )
+    return known.start;
+  const isCued = isHalfCadenceCued(heard, hypotheses, {
+    goal,
+    arrival: chordHypothesisOf(hypotheses, goal.chordId).start,
+    endingAt,
+  });
+  return isCued ? goal.start : restStartWithin(heard, goal.start, goal.end);
 }
 
 /**

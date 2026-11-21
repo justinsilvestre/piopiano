@@ -149,7 +149,7 @@ export type NumeralHypothesis = Base &
   }>;
 
 /**
- * A cadence, heard for a beat: from where its goal chord arrives, or for a half cadence from where the melody comes to rest over that chord.
+ * A cadence, heard for a beat from where its goal chord arrives.
  * `goalStart` is the event at which the goal chord begins, the goal of the phrase the cadence closes,
  * and `goalEnd` the event at which that chord ends, if it has, which is where the phrase ends.
  */

@@ -13,7 +13,7 @@ import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 
 /**
  * The opening of Clementi's Sonatina as heard at its last note, in the way of hearing that takes G major, which is offered beside C major:
- * a half cadence in C major in measure 4 and a perfect authentic cadence in G major in measure 8.
+ * a half cadence in C major in measure 4, and in measure 8 a perfect authentic cadence in G major beside a half cadence in C major.
  */
 const observations = observe(steps);
 const last = analyse(observations).at(-1);
@@ -21,7 +21,15 @@ if (last === undefined) throw new Error("The passage has no events.");
 const way = wayOfHearingThrough(last.rankings, "key:0:G");
 if (way === undefined) throw new Error("G major is not offered.");
 const falls = cadenceFallsOf(last, way);
-const [half, authentic] = falls;
+const [half, measureEight] = falls;
+/** The fall at measure 8, taken at the perfect authentic cadence in G major that its phrase ends with beside the half cadence in C major. */
+const authenticInG = last.hypotheses.get(
+  "cadence:numeral:chord:45:G:G:Authentic",
+);
+const authentic =
+  measureEight !== undefined && authenticInG?.kind === "Cadence"
+    ? { ...measureEight, cadence: authenticInG }
+    : undefined;
 
 describe("withinKey", () => {
   it("adds the chord's distance to the notes', leaving out the key's", () => {
@@ -48,11 +56,8 @@ describe("withinKey", () => {
 });
 
 describe("cadenceFallsOf", () => {
-  it("lists the cadences that end the phrases of the way of hearing, in order", () => {
-    expect(falls.map((fall) => fall.cadence.cadence)).toEqual([
-      "Half",
-      "Authentic",
-    ]);
+  it("lists a cadence for each phrase of the way of hearing, in the order of their goals", () => {
+    expect(falls.map((fall) => fall.goal)).toEqual([18, 45]);
   });
 
   it("finds the music at rest within its key at the goal of the perfect authentic cadence", () => {
