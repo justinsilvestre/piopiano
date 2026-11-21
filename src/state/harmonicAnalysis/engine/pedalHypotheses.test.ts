@@ -251,6 +251,53 @@ describe("pedal points heard by the engine", () => {
     expect(spans).toContainEqual([1, 3]);
   });
 
+  it("opens a chord above a pedal where the pedal is struck again with it", () => {
+    const pedal = (length: number) => ({
+      name: "C2",
+      length,
+      hand: "LeftHand" as const,
+    });
+    const upper = (names: readonly string[]) =>
+      names.map((name) => ({ name, length: 0.5 }));
+    const events: readonly TestEvent[] = [
+      { at: 0, notes: [pedal(1), ...upper(["E4", "G4", "C5"])] },
+      { at: 0.5, notes: upper(["F4", "G4", "B4", "D5"]) },
+      { at: 1, notes: [pedal(0.5), ...upper(["E4", "G4", "C5"])] },
+      { at: 1.5, notes: [pedal(0.5), ...upper(["F4", "G4", "B4", "D5"])] },
+      { at: 2, notes: [pedal(0.5), ...upper(["E4", "G4", "C5"])] },
+    ];
+    const starts = [
+      ...(snapshotsOf(events).at(-1)?.hypotheses.values() ?? []),
+    ].flatMap((each) =>
+      each.kind === "Chord" && each.label === "G7" ? [each.start] : [],
+    );
+    expect(starts).toContain(3);
+  });
+
+  it("opens the chord above a pedal where its notes sound above it, not where a note outside it sounds above the pedal struck again", () => {
+    const pedal = (length: number) => ({
+      name: "C2",
+      length,
+      hand: "LeftHand" as const,
+    });
+    const upper = (names: readonly string[], length = 0.5) =>
+      names.map((name) => ({ name, length }));
+    const events: readonly TestEvent[] = [
+      { at: 0, notes: [pedal(1), ...upper(["E4", "G4", "C5"])] },
+      { at: 0.5, notes: upper(["F4", "G4", "B4", "D5"]) },
+      { at: 1, notes: [pedal(0.5), ...upper(["E4", "G4", "C5"])] },
+      { at: 1.5, notes: [pedal(0.5), ...upper(["C4", "F3", "D3"], 0.125)] },
+      { at: 1.625, notes: upper(["B3", "G3", "F3", "D3"], 0.375) },
+      { at: 2, notes: [pedal(0.5), ...upper(["E4", "G4", "C5"])] },
+    ];
+    const starts = [
+      ...(snapshotsOf(events).at(-1)?.hypotheses.values() ?? []),
+    ].flatMap((each) =>
+      each.kind === "Chord" && each.label === "G7" ? [each.start] : [],
+    );
+    expect(starts).toContain(4);
+  });
+
   it("ends the chord above a pedal where the pedal is struck again beneath its own chord", () => {
     const pedal = (length: number) => ({
       name: "C2",
