@@ -4,7 +4,8 @@
  *
  * Usage: node benchmarks/compare-places.ts <summary.json before> <summary.json after> [--works-on Key|Chord|Cadence] [--permitted file.json] [--commit hash]
  *
- * `--works-on` names the layer the change works on: keys, chords (with the bass), or cadences (with phrases).
+ * `--works-on` names the layer the change works on: keys, chords (with the bass), or cadences (with phrases and cadenced groups).
+ * A cadence stands on its own content, so a change to phrases can make it less likely but cannot leave it unnamed.
  * Losses in that layer are counted apart, each to be traced to the rule that lost it, and only losses in another layer are offered for the list of permitted losses.
  *
  * `--permitted` names a JSON list of losses accepted earlier (see `permitted-losses.ts`), and the report says where each stands in the after run.
