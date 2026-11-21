@@ -42,6 +42,17 @@ export function heldDominantCreditsOf(
     !isWithinDominantSeventh(soundBefore.pitchClasses, root)
   )
     return undefined;
+  return heldDominantCreditsOn(root, scores);
+}
+
+/**
+ * The credits for staying in each key whose dominant is held over the root, by key index, or undefined where no key earns anything:
+ * enough that the key scores no less at the segment than the major key on the root, and no more.
+ */
+export function heldDominantCreditsOn(
+  root: number,
+  scores: Float64Array,
+): Float64Array | undefined {
   const tonic = (root + 5) % 12;
   const dominantKey = scores[root] ?? 0;
   const credits = new Float64Array(KEY_COUNT);

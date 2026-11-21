@@ -37,6 +37,7 @@ function layersOf(events: readonly TestEvent[]): readonly KeyLayer[] {
       heardUpTo(observations, event),
       new Map(held),
       state,
+      [],
     );
     for (const each of layer.hypotheses) held.set(each.id, each);
     state = layer.state;
@@ -119,6 +120,7 @@ describe("steppedKeyLayer", () => {
         heardUpTo(observations, 0),
         new Map(),
         newKeyLayer(),
+        [],
       );
       const moved = {
         ...(first.hypotheses.find(
@@ -132,6 +134,7 @@ describe("steppedKeyLayer", () => {
         heardUpTo(observations, 1),
         new Map([[moved.id, moved]]),
         first.state,
+        [],
       );
       expect(
         again.hypotheses.find((each) => each.id === "key:0:C")?.confirmedBy,

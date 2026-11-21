@@ -190,6 +190,7 @@ function chordAfterUnlikelyBass(): Hypothesis | undefined {
       rankingStarts: {},
       keyLayer: newKeyLayer(),
       keyRanking: undefined,
+      chordPath: [],
       reaches: noReaches(),
     },
   );

@@ -435,6 +435,8 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
   }, 60_000);
 
   it("works from what changed: building every layer again from all it rests on gives the same hypotheses at every event", () => {
+    // The key layer reads the chord path as it stood when each segment was complete, so it carries its own state from event to event.
+    let keyLayer = newKeyLayer();
     const differing = snapshots.flatMap((snapshot, eventIndex) => {
       const before = snapshots[eventIndex - 1];
       const hypotheses = before?.hypotheses ?? new Map<string, Hypothesis>();
@@ -458,11 +460,13 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
             (before?.rankings.CadencedGroup?.best ?? []).map((each) => each.id),
           ),
           rankingStarts: {},
-          keyLayer: newKeyLayer(),
+          keyLayer,
           keyRanking: undefined,
+          chordPath: before?.rankings.Chord?.best ?? [],
           reaches: noReaches(),
         },
       );
+      keyLayer = rebuilt.memory.keyLayer;
       return equals(new Map(rebuilt.hypotheses), new Map(snapshot.hypotheses))
         ? []
         : [eventIndex];
