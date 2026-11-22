@@ -35,18 +35,22 @@ export type Coloring = Readonly<{
   staves: Staves;
 }>;
 
+/**
+ * Colors in rainbow order, spaced around the color wheel by the steps of the major scale,
+ * so that the notes a half step apart (mi and fa, ti and do) are closer in color than those a whole step apart.
+ */
 export const spectrum = {
   id: "spectrum",
   name: "Spectrum",
   basis: "ScaleDegree",
   colors: [
-    "#ff0000",
-    "#dd7a08",
-    "#ffbf00",
-    "#29db4a",
-    "#2d8ceb",
-    "#8969ce",
-    "#ff99da",
+    "#fe100d",
+    "#ffc90e",
+    "#0ad05c",
+    "#0bc6ac",
+    "#0589c7",
+    "#943cfa",
+    "#fe288f",
   ],
 } as const satisfies Palette;
 
