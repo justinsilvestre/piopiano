@@ -121,7 +121,12 @@ test("choosing the same term again closes its explanation", async ({
 test("pressing elsewhere closes an explanation", async ({ page }) => {
   await openAnalysis(page);
   await page.getByRole("button", { name: "Numerals: what it means" }).click();
-  await page.getByRole("heading", { name: "Harmonic analysis" }).click();
+  const popover = await page.getByRole("dialog").boundingBox();
+  const viewport = page.viewportSize();
+  await page.mouse.click(
+    ((popover?.x ?? 0) + (popover?.width ?? 0) + (viewport?.width ?? 0)) / 2,
+    popover?.y ?? 0,
+  );
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
