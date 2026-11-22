@@ -101,15 +101,6 @@
   {
     "piece": "Mozart K283/1",
     "layer": "Chord",
-    "where": "m98 b1",
-    "reading": "I in G major",
-    "lostIn": "1b878aa",
-    "answerable": "Chord",
-    "note": "Weakened when melodic lines went stale across silence (Temperley, Cognition pp. 100–102): only the notes' successors changed: a later note across a rest no longer continues them, and no embellishment reading changed; the tendency-tone and pending-note costs lost the far successor they saw before. Permitted under those rules (stale-lines-refresh.tmp.md, close-calls-decided.tmp.md)."
-  },
-  {
-    "piece": "Mozart K283/1",
-    "layer": "Chord",
     "where": "m115 b1.75",
     "reading": "vi6 in G major",
     "lostIn": "1b878aa",
@@ -803,15 +794,6 @@
   {
     "piece": "Mozart K284/1",
     "layer": "Chord",
-    "where": "m8 b1",
-    "reading": "V7 in D major",
-    "lostIn": "1b878aa",
-    "answerable": "Chord",
-    "note": "Lost when melodic lines went stale across silence (Temperley, Cognition pp. 100–102): a note after a rest of a second or more now starts a new line, and no embellishment reading changed; the tendency-tone and pending-note costs lost the far successor they saw before. Permitted under those rules (stale-lines-refresh.tmp.md, close-calls-decided.tmp.md)."
-  },
-  {
-    "piece": "Mozart K284/1",
-    "layer": "Chord",
     "where": "m18 b1",
     "reading": "V in D major",
     "lostIn": "1b878aa",
@@ -956,15 +938,6 @@
   {
     "piece": "Mozart K284/1",
     "layer": "Chord",
-    "where": "m79 b1",
-    "reading": "V7 in D major",
-    "lostIn": "1b878aa",
-    "answerable": "Chord",
-    "note": "Lost when melodic lines went stale across silence (Temperley, Cognition pp. 100–102): a note after a rest of a second or more now starts a new line, and no embellishment reading changed; the tendency-tone and pending-note costs lost the far successor they saw before. Permitted under those rules (stale-lines-refresh.tmp.md, close-calls-decided.tmp.md)."
-  },
-  {
-    "piece": "Mozart K284/1",
-    "layer": "Chord",
     "where": "m89 b1",
     "reading": "V in D major",
     "lostIn": "1b878aa",
@@ -1087,15 +1060,6 @@
     "lostIn": "1b878aa",
     "answerable": "Chord",
     "note": "Lost when melodic lines went stale across silence (Temperley, Cognition pp. 100–102): a note after a rest of a second or more now starts a new line, and the embellishment rules (passing, neighbour, incomplete neighbour, anticipation, suspension; KPA) read the relinked notes differently. Permitted under those rules (stale-lines-refresh.tmp.md, close-calls-decided.tmp.md)."
-  },
-  {
-    "piece": "Mozart K284/2",
-    "layer": "Chord",
-    "where": "m82 b1",
-    "reading": "I6 in A major",
-    "lostIn": "1b878aa",
-    "answerable": "Chord",
-    "note": "Lost when melodic lines went stale across silence (Temperley, Cognition pp. 100–102): a note after a rest of a second or more now starts a new line, and no embellishment reading changed; the tendency-tone and pending-note costs lost the far successor they saw before. Permitted under those rules (stale-lines-refresh.tmp.md, close-calls-decided.tmp.md)."
   },
   {
     "piece": "Mozart K284/2",
@@ -1357,15 +1321,6 @@
     "lostIn": "1b878aa",
     "answerable": "Chord",
     "note": "Weakened when melodic lines went stale across silence (Temperley, Cognition pp. 100–102): a note after a rest of a second or more now starts a new line, and the embellishment rules (passing, neighbour, incomplete neighbour, anticipation, suspension; KPA) read the relinked notes differently. Permitted under those rules (stale-lines-refresh.tmp.md, close-calls-decided.tmp.md)."
-  },
-  {
-    "piece": "Mozart K309/2",
-    "layer": "Chord",
-    "where": "m73 b3",
-    "reading": "V in F major",
-    "lostIn": "1b878aa",
-    "answerable": "Chord",
-    "note": "Lost when melodic lines went stale across silence (Temperley, Cognition pp. 100–102): a note after a rest of a second or more now starts a new line, and the embellishment rules (passing, neighbour, incomplete neighbour, anticipation, suspension; KPA) read the relinked notes differently. Permitted under those rules (stale-lines-refresh.tmp.md, close-calls-decided.tmp.md)."
   },
   {
     "piece": "Mozart K309/3",
@@ -1699,24 +1654,6 @@
     "lostIn": "1b878aa",
     "answerable": "Chord",
     "note": "Lost when melodic lines went stale across silence (Temperley, Cognition pp. 100–102): a note after a rest of a second or more now starts a new line, and the embellishment rules (passing, neighbour, incomplete neighbour, anticipation, suspension; KPA) read the relinked notes differently. Permitted under those rules (stale-lines-refresh.tmp.md, close-calls-decided.tmp.md)."
-  },
-  {
-    "piece": "Mozart K310/2",
-    "layer": "Chord",
-    "where": "m69 b3",
-    "reading": "V7 in F major",
-    "lostIn": "1b878aa",
-    "answerable": "Chord",
-    "note": "Lost when melodic lines went stale across silence (Temperley, Cognition pp. 100–102): a note after a rest of a second or more now starts a new line, and the embellishment rules (passing, neighbour, incomplete neighbour, anticipation, suspension; KPA) read the relinked notes differently. Permitted under those rules (stale-lines-refresh.tmp.md, close-calls-decided.tmp.md)."
-  },
-  {
-    "piece": "Mozart K310/2",
-    "layer": "Chord",
-    "where": "m70 b2.5",
-    "reading": "V2/IV / V2 in F major",
-    "lostIn": "1b878aa",
-    "answerable": "Chord",
-    "note": "Lost when melodic lines went stale across silence (Temperley, Cognition pp. 100–102): no line link changed within a beat; the cause lies farther back in a chord span, and no embellishment reading changed; the tendency-tone and pending-note costs lost the far successor they saw before. Permitted under those rules (stale-lines-refresh.tmp.md, close-calls-decided.tmp.md)."
   },
   {
     "piece": "Mozart K310/2",
@@ -2765,15 +2702,6 @@
   {
     "piece": "Mozart K457/2",
     "layer": "Chord",
-    "where": "m26 b4.75",
-    "reading": "I in A♭ major",
-    "lostIn": "1b878aa",
-    "answerable": "Chord",
-    "note": "Lost when melodic lines went stale across silence (Temperley, Cognition pp. 100–102): a note after a rest of a second or more now starts a new line, and no embellishment reading changed; the tendency-tone and pending-note costs lost the far successor they saw before. Permitted under those rules (stale-lines-refresh.tmp.md, close-calls-decided.tmp.md)."
-  },
-  {
-    "piece": "Mozart K457/2",
-    "layer": "Chord",
     "where": "m34 b4.75",
     "reading": "V in A♭ minor",
     "lostIn": "1b878aa",
@@ -2806,24 +2734,6 @@
     "lostIn": "1b878aa",
     "answerable": "Chord",
     "note": "Lost when melodic lines went stale across silence (Temperley, Cognition pp. 100–102): a note after a rest of a second or more now starts a new line, and the embellishment rules (passing, neighbour, incomplete neighbour, anticipation, suspension; KPA) read the relinked notes differently. Permitted under those rules (stale-lines-refresh.tmp.md, close-calls-decided.tmp.md)."
-  },
-  {
-    "piece": "Mozart K457/3",
-    "layer": "Chord",
-    "where": "m24 b1",
-    "reading": "V65 / V6/5 in C minor",
-    "lostIn": "1b878aa",
-    "answerable": "Chord",
-    "note": "Weakened when melodic lines went stale across silence (Temperley, Cognition pp. 100–102): a note after a rest of a second or more now starts a new line, and the embellishment rules (passing, neighbour, incomplete neighbour, anticipation, suspension; KPA) read the relinked notes differently. Permitted under those rules (stale-lines-refresh.tmp.md, close-calls-decided.tmp.md)."
-  },
-  {
-    "piece": "Mozart K457/3",
-    "layer": "Chord",
-    "where": "m38 b1",
-    "reading": "V65 / V6/5 in C minor",
-    "lostIn": "1b878aa",
-    "answerable": "Chord",
-    "note": "Weakened when melodic lines went stale across silence (Temperley, Cognition pp. 100–102): a note after a rest of a second or more now starts a new line, and the embellishment rules (passing, neighbour, incomplete neighbour, anticipation, suspension; KPA) read the relinked notes differently. Permitted under those rules (stale-lines-refresh.tmp.md, close-calls-decided.tmp.md)."
   },
   {
     "piece": "Mozart K457/3",
@@ -2869,15 +2779,6 @@
     "lostIn": "1b878aa",
     "answerable": "Chord",
     "note": "Lost when melodic lines went stale across silence (Temperley, Cognition pp. 100–102): a note after a rest of a second or more now starts a new line, and the embellishment rules (passing, neighbour, incomplete neighbour, anticipation, suspension; KPA) read the relinked notes differently. Permitted under those rules (stale-lines-refresh.tmp.md, close-calls-decided.tmp.md)."
-  },
-  {
-    "piece": "Mozart K457/3",
-    "layer": "Chord",
-    "where": "m127 b1",
-    "reading": "V65 / V6/5 in C minor",
-    "lostIn": "1b878aa",
-    "answerable": "Chord",
-    "note": "Weakened when melodic lines went stale across silence (Temperley, Cognition pp. 100–102): a note after a rest of a second or more now starts a new line, and the embellishment rules (passing, neighbour, incomplete neighbour, anticipation, suspension; KPA) read the relinked notes differently. Permitted under those rules (stale-lines-refresh.tmp.md, close-calls-decided.tmp.md)."
   },
   {
     "piece": "Mozart K457/3",
@@ -2941,15 +2842,6 @@
     "lostIn": "1b878aa",
     "answerable": "Chord",
     "note": "Lost when melodic lines went stale across silence (Temperley, Cognition pp. 100–102): a note after a rest of a second or more now starts a new line, and no embellishment reading changed; the tendency-tone and pending-note costs lost the far successor they saw before. Permitted under those rules (stale-lines-refresh.tmp.md, close-calls-decided.tmp.md)."
-  },
-  {
-    "piece": "Mozart K457/3",
-    "layer": "Chord",
-    "where": "m256 b1",
-    "reading": "V65 / V6/5 in C minor",
-    "lostIn": "1b878aa",
-    "answerable": "Chord",
-    "note": "Weakened when melodic lines went stale across silence (Temperley, Cognition pp. 100–102): a note after a rest of a second or more now starts a new line, and the embellishment rules (passing, neighbour, incomplete neighbour, anticipation, suspension; KPA) read the relinked notes differently. Permitted under those rules (stale-lines-refresh.tmp.md, close-calls-decided.tmp.md)."
   },
   {
     "piece": "Mozart K545/1",
@@ -3022,15 +2914,6 @@
     "lostIn": "1b878aa",
     "answerable": "Chord",
     "note": "Lost when melodic lines went stale across silence (Temperley, Cognition pp. 100–102): a note after a rest of a second or more now starts a new line, and the embellishment rules (passing, neighbour, incomplete neighbour, anticipation, suspension; KPA) read the relinked notes differently. Permitted under those rules (stale-lines-refresh.tmp.md, close-calls-decided.tmp.md)."
-  },
-  {
-    "piece": "Mozart K570/1",
-    "layer": "Chord",
-    "where": "m104 b3.5",
-    "reading": "V in C minor",
-    "lostIn": "1b878aa",
-    "answerable": "Chord",
-    "note": "Lost when melodic lines went stale across silence (Temperley, Cognition pp. 100–102): a note after a rest of a second or more now starts a new line, and no embellishment reading changed; the tendency-tone and pending-note costs lost the far successor they saw before. Permitted under those rules (stale-lines-refresh.tmp.md, close-calls-decided.tmp.md)."
   },
   {
     "piece": "Mozart K570/1",
@@ -3402,12 +3285,39 @@
     "note": "Weakened when melodic lines went stale across silence (Temperley, Cognition pp. 100–102): a note after a rest of a second or more now starts a new line, and the embellishment rules (passing, neighbour, incomplete neighbour, anticipation, suspension; KPA) read the relinked notes differently. Permitted under those rules (stale-lines-refresh.tmp.md, close-calls-decided.tmp.md)."
   },
   {
-    "piece": "Mozart K613 theme",
-    "layer": "Chord",
-    "where": "m32 b3.75",
-    "reading": "V in F major",
-    "lostIn": "1b878aa",
-    "answerable": "Chord",
-    "note": "Lost when melodic lines went stale across silence (Temperley, Cognition pp. 100–102): a note after a rest of a second or more now starts a new line, and no embellishment reading changed; the tendency-tone and pending-note costs lost the far successor they saw before. Permitted under those rules (stale-lines-refresh.tmp.md, close-calls-decided.tmp.md)."
+    "piece": "Mozart K311/3",
+    "layer": "Cadence",
+    "where": "m166 b1",
+    "reading": "PAC",
+    "lostIn": "20261122-0234-bass-opening",
+    "answerable": "Cadence",
+    "note": "Weakened (preferred to named) when the chord layer now hears I in root position at m154 (the bass G after a rest counts the bass before it when chords open), so both experts' PAC at m154 is named and preferred in hindsight, and the grouping moves its phrase ends to m154 and m164. The chords at mm. 157-172 are unchanged; the cadence is ranked by the likeliest phrase ending with it, and no likely phrase now ends there (chords-on-lines-bass-opening.tmp.md)."
+  },
+  {
+    "piece": "Mozart K311/3",
+    "layer": "Cadence",
+    "where": "m168 b1",
+    "reading": "PAC",
+    "lostIn": "20261122-0234-bass-opening",
+    "answerable": "Cadence",
+    "note": "Weakened (preferred to named in hindsight) when the chord layer now hears I in root position at m154 (the bass G after a rest counts the bass before it when chords open), so both experts' PAC at m154 is named and preferred in hindsight, and the grouping moves its phrase ends to m154 and m164. The chords at mm. 157-172 are unchanged; the cadence is ranked by the likeliest phrase ending with it, and no likely phrase now ends there (chords-on-lines-bass-opening.tmp.md)."
+  },
+  {
+    "piece": "Mozart K311/3",
+    "layer": "Cadence",
+    "where": "m171 b1",
+    "reading": "HC",
+    "lostIn": "20261122-0234-bass-opening",
+    "answerable": "Cadence",
+    "note": "Lost (named as another kind only) when the chord layer now hears I in root position at m154 (the bass G after a rest counts the bass before it when chords open), so both experts' PAC at m154 is named and preferred in hindsight, and the grouping moves its phrase ends to m154 and m164. The chords at mm. 157-172 are unchanged; the cadence is ranked by the likeliest phrase ending with it, and no likely phrase now ends there (chords-on-lines-bass-opening.tmp.md)."
+  },
+  {
+    "piece": "Mozart K310/2",
+    "layer": "Cadence",
+    "where": "m80 b1",
+    "reading": "PAC",
+    "lostIn": "20261122-0234-bass-opening",
+    "answerable": "Cadence",
+    "note": "Weakened (preferred to named in hindsight) when the chord layer opened the experts' V7 and V2/IV at mm. 69-70 (a bass after a rest counts the bass before it when chords open): the grouping now ends a phrase at m79, so the phrase m77-m80 is no longer the likeliest, and the PAC is ranked by it. The chords at mm. 77-80 are unchanged (chords-on-lines-bass-opening.tmp.md)."
   }
 ]
