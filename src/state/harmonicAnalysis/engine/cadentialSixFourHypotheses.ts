@@ -24,7 +24,10 @@ import type {
   Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { numeralsOverChordsMeeting } from "#state/harmonicAnalysis/engine/placeLookup.ts";
+import {
+  isOfChordFoundElsewhere,
+  numeralsOverChordsMeeting,
+} from "#state/harmonicAnalysis/engine/placeLookup.ts";
 import {
   anchorsNear,
   changedRanges,
@@ -70,7 +73,12 @@ export function derivedCadentialSixFours(
   const worked = new Set<string>();
   const found = new Map<string, EmbellishingChordHypothesis>();
   for (const numeral of numerals) {
-    if (!isNear.has(numeral.id) || !sixFours.isAnchor(numeral)) continue;
+    if (
+      !isNear.has(numeral.id) ||
+      isOfChordFoundElsewhere(hypotheses, numeral) ||
+      !sixFours.isAnchor(numeral)
+    )
+      continue;
     const id = cadentialSixFourId(numeral.start, numeral.key);
     if (worked.has(id)) continue;
     worked.add(id);
@@ -157,7 +165,10 @@ function sixFourReader(
     );
   const numeralsAt = (start: number, key: Key) =>
     numeralsOverChordsMeeting(hypotheses, start, start).filter(
-      (each) => each.start === start && keyId(each.key) === keyId(key),
+      (each) =>
+        each.start === start &&
+        keyId(each.key) === keyId(key) &&
+        !isOfChordFoundElsewhere(hypotheses, each),
     );
   // The dominant after a reading may have settled, so it is looked up by place.
   const resolutionsOf = (sixFour: NumeralHypothesis): readonly Resolution[] => {
