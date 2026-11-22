@@ -35,13 +35,15 @@ import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 export type BehindRule = Readonly<{
   name: string;
   /**
-   * The chord offered behind the leader, given the key heard likeliest after the event before, with the condition it meets, or none.
+   * The chord offered behind the leader, with the condition it meets, or none,
+   * given the key heard likeliest after the event before and the chord the best path takes just before the leader, where the path changes chord at the leader's start.
    * It begins where the leader begins, unless the rule gives an earlier event.
    */
   offerOf: (
     heard: Heard,
     leader: ChordHypothesis,
     key: Key | undefined,
+    before: ChordHypothesis | undefined,
   ) => Readonly<{ chord: Chord; reason: Reason; start?: number }> | undefined;
   /** The event at which the chord offered stops holding beside the leader, once heard. */
   endOf: (
@@ -49,6 +51,12 @@ export type BehindRule = Readonly<{
     leader: ChordHypothesis,
     chord: Chord,
   ) => number | undefined;
+  /** The notes the chord offered holds up to its end, where they are not its leader's. */
+  membersOf?: (
+    heard: Heard,
+    companion: ChordHypothesis,
+    end: number | undefined,
+  ) => readonly number[];
 }>;
 
 /** How far a chord offered behind its leader ranks behind it: one halving of likelihood. */
@@ -92,7 +100,12 @@ export function chordsBehind(
     .filter((leader) => isLive(leader) && shortfallOf(leader.id) === 0)
     .flatMap((leader) =>
       rules.flatMap((rule) => {
-        const offer = rule.offerOf(heard, leader, key);
+        const offer = rule.offerOf(
+          heard,
+          leader,
+          key,
+          chordBefore(hypotheses, ranking, leader),
+        );
         if (offer === undefined) return [];
         const start = offer.start ?? leader.start;
         const companion = newCompanion(heard, leader, rule.name, {
@@ -112,12 +125,14 @@ export function chordsBehind(
     .map((companion) => {
       const leader = hypotheses.get(companion.behind?.leaderId ?? "");
       const rule = rules.find((each) => each.name === companion.behind?.rule);
+      const end =
+        leader?.kind === "Chord" && rule !== undefined
+          ? rule.endOf(heard, leader, companion.chord)
+          : companion.start;
       return withBehindStanding(heard, companion, {
         leader: leader?.kind === "Chord" ? leader : undefined,
-        end:
-          leader?.kind === "Chord" && rule !== undefined
-            ? rule.endOf(heard, leader, companion.chord)
-            : companion.start,
+        end,
+        memberIds: rule?.membersOf?.(heard, companion, end),
         shortfall: leader === undefined ? undefined : shortfallOf(leader.id),
         hasOwnReading: isOwnReading(companion.start, companion.chord),
         margin: ranking.margin,
@@ -127,6 +142,21 @@ export function chordsBehind(
     chords,
     ranking: withCompanions(ranking, chords, hypotheses, shortfallOf),
   };
+}
+
+/** The chord the best path takes at the event before the leader begins, where the path changes chord at the leader's start. */
+function chordBefore(
+  hypotheses: Revision,
+  ranking: Ranking,
+  leader: ChordHypothesis,
+): ChordHypothesis | undefined {
+  const segment = ranking.best.find(
+    (each) => each.from < leader.start && leader.start <= each.to,
+  );
+  const chord = hypotheses.get(segment?.id ?? "");
+  return segment?.to === leader.start && chord?.kind === "Chord"
+    ? chord
+    : undefined;
 }
 
 /**

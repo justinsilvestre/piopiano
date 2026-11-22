@@ -26,6 +26,8 @@ import {
 export type BehindStanding = Readonly<{
   leader: ChordHypothesis | undefined;
   end: number | undefined;
+  /** The notes it holds, where its rule names them rather than taking its leader's. */
+  memberIds?: readonly number[];
   shortfall: number | undefined;
   /** Whether the same chord from the same start is now a chord of its own. */
   hasOwnReading: boolean;
@@ -53,10 +55,12 @@ export function withBehindStanding(
     (end !== undefined && end <= companion.start)
   )
     return withStatus(companion, "Closed", behindFindings.ended);
-  const memberIds = [
-    ...membersBefore(heard, companion, leader),
-    ...leader.memberIds,
-  ].filter(
+  const memberIds = (
+    standing.memberIds ?? [
+      ...membersBefore(heard, companion, leader),
+      ...leader.memberIds,
+    ]
+  ).filter(
     (id, index, all) =>
       all.indexOf(id) === index &&
       (end === undefined || (noteOf(heard, id)?.eventIndex ?? 0) < end),

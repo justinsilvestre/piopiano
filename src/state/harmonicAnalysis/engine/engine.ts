@@ -24,6 +24,7 @@ import {
   withBassesUnder,
 } from "#state/harmonicAnalysis/engine/bassUnder.ts";
 import { behindEarlierBeat } from "#state/harmonicAnalysis/engine/behindEarlierBeat.ts";
+import { behindOldChord } from "#state/harmonicAnalysis/engine/behindOldChord.ts";
 import { behindOneFunction } from "#state/harmonicAnalysis/engine/behindOneFunction.ts";
 import { derivedCadences } from "#state/harmonicAnalysis/engine/cadenceHypotheses.ts";
 import { cadencesLabelledByPhrases } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
@@ -698,6 +699,7 @@ export function revised(
 const BEHIND_RULES: readonly BehindRule[] = [
   behindOneFunction,
   behindEarlierBeat,
+  behindOldChord,
 ];
 
 /**
