@@ -12,6 +12,8 @@
  * Overlapping phrases are common in transitions (Kostka, Payne & Almén, p. 347) and between a sonata's first theme and its transition (Burstein & Straus, p. 515).
  * A cadence inside counts against a phrase only where its goal begins after the phrase does, and where a phrase ending with it
  * would be no less typical in its length and its goal's beat than the phrase itself: otherwise the music is better heard going on past it.
+ * Nor does a half cadence whose V goes straight on within its beat with no pause in the melody count inside a phrase, or as passed by one under way,
+ * since its V does not end a group (see `dominantGoingOn.ts`); a phrase may still end with it.
  * A phrase also ends where the melody pauses: phrase boundaries are heard at long notes and rests
  * (the gap rule of Temperley, The Cognition of Basic Musical Structures, 2001, chapter 3).
  * From the start of the passage, and from where each phrase ends, a phrase under way is heard as well: one that has begun and not yet reached its cadence.
@@ -23,6 +25,7 @@ import { equals } from "#core/equals.ts";
 import { assumptions } from "#state/harmonicAnalysis/engine/assumptions.ts";
 import { isHeardAsGoal } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
 import { withLost } from "#state/harmonicAnalysis/engine/derived.ts";
+import { isDominantGoingStraightOn } from "#state/harmonicAnalysis/engine/dominantGoingOn.ts";
 import {
   cadencedGroupLevel,
   type GroupingLevel,
@@ -40,6 +43,7 @@ import {
   isSameBeginning,
   openingAt,
 } from "#state/harmonicAnalysis/engine/melodicMatch.ts";
+import { pausesBefore } from "#state/harmonicAnalysis/engine/melodicPause.ts";
 import {
   isLongEnoughForPhrase,
   measuresBetween,
@@ -65,18 +69,9 @@ import {
   isListed,
   ofKinds,
 } from "#state/harmonicAnalysis/engine/revision.ts";
-import {
-  type Heard,
-  topAt,
-} from "#state/harmonicAnalysis/observations/heard.ts";
-import {
-  beatLengthOf,
-  metricWeight,
-} from "#state/harmonicAnalysis/observations/metricWeight.ts";
-import type {
-  Observations,
-  ObservedNote,
-} from "#state/harmonicAnalysis/observations/observations.ts";
+import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
+import { metricWeight } from "#state/harmonicAnalysis/observations/metricWeight.ts";
+import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
 import {
   isPostcadential,
   isStructuralCadence,
@@ -153,7 +148,10 @@ function derivedUnits(
   const isWorked = (ending: readonly CadenceHypothesis[]) =>
     ending.some((each) => isListed(hypotheses, each.id)) ||
     changedGoals.has(ending[0]?.goalStart ?? -1);
-  const inner = innerCadencesFinder(closing);
+  const goalsInside = closing.filter(
+    (each) => !isDominantGoingStraightOn(heard, each),
+  );
+  const inner = innerCadencesFinder(goalsInside);
   const found = new Map<string, GroupingHypothesis>();
   // A unit is under way from the start of the passage, and from where each unit ends that is on the best path at the event before or not unlikely.
   const isFollowed = (each: GroupingHypothesis) =>
@@ -222,7 +220,7 @@ function derivedUnits(
     .map(([end]) => end);
   for (const start of [0, ...endsToFollow]) {
     if (start > heard.eventIndex) continue;
-    const hypothesis = phraseUnderWay(heard, level, start, closing);
+    const hypothesis = phraseUnderWay(heard, level, start, goalsInside);
     found.set(hypothesis.id, hypothesis);
   }
   return withLost(
@@ -546,50 +544,6 @@ function isConclusive(cadence: CadenceHypothesis): boolean {
 
 function underWayId(level: GroupingLevel, start: number): string {
   return `${level.idPrefix}-begun:${start}`;
-}
-
-/**
- * Whether the melody pauses before the event: the last note of the top voice before it lasts at least a beat until the next begins,
- * and no less than the note before it did. Undefined while the next note of the top voice has not been heard.
- */
-function pausesBefore(heard: Heard, end: number): boolean | undefined {
-  const last = topAt(heard, end - 1);
-  const next = topAt(heard, nextTopChange(heard, end, last));
-  if (last === undefined || next === undefined) return undefined;
-  const before = topBefore(heard, end, last);
-  const beat = beatLengthOf(
-    heard.events[end - 1]?.timeSignature ?? { beats: 4, beatType: 4 },
-  );
-  const lasted = next.onset - last.onset;
-  return (
-    lasted >= beat &&
-    (before === undefined || lasted >= last.onset - before.onset)
-  );
-}
-
-/** The first event from the given one whose top voice is not the given note, or one past the latest event where there is none. */
-function nextTopChange(
-  heard: Heard,
-  from: number,
-  note: ObservedNote | undefined,
-): number {
-  let event = from;
-  while (event <= heard.eventIndex && topAt(heard, event)?.id === note?.id)
-    event++;
-  return event;
-}
-
-/** The latest note in the top voice before the event other than the given one. */
-function topBefore(
-  heard: Heard,
-  end: number,
-  note: ObservedNote,
-): ObservedNote | undefined {
-  for (let event = end - 1; event >= 0; event--) {
-    const top = topAt(heard, event);
-    if (top !== undefined && top.id !== note.id) return top;
-  }
-  return undefined;
 }
 
 /**
