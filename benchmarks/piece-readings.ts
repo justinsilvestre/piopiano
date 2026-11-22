@@ -27,6 +27,8 @@ import {
   placesOfLabels,
   placesOfSpans,
 } from "./moments-by-agreement.ts";
+import { neverOfferedSplitOf } from "./never-offered-readings.ts";
+import type { NeverOfferedSplit } from "./never-offered-split.ts";
 import { type LayerTimings, offerTimingsOf } from "./offer-timing.ts";
 import type { PartingPlace } from "./parting-places.ts";
 import type { PlacedLabel } from "./place-labels.ts";
@@ -39,6 +41,7 @@ export type PlacedPartingPlace = PartingPlace & Readonly<{ where: string }>;
 /**
  * `agreed` counts the hypotheses as the engine holds them, and `followed` the same with unlikely chords still followed counted as offered
  * and spans never brought up to date left out (see `followed-offering.ts`).
+ * `neverOffered` is a diagnostic that divides the chord time never offered by whether the experts' chord is offered nearby; it is not credit, and no other figure depends on it.
  */
 export type PieceReadings = Readonly<{
   agreed: AgreedFigures;
@@ -47,6 +50,7 @@ export type PieceReadings = Readonly<{
   moments: MomentFigures;
   blanks: MusicBlanks;
   partingPlaces: readonly PlacedPartingPlace[];
+  neverOffered: NeverOfferedSplit;
   bassPartings: BassPartingFigures;
   bassPartingPlaces: readonly PlacedBassPartingPlace[];
   ideas: readonly IdeaResult[];
@@ -97,6 +101,12 @@ export function pieceReadingsOf(
     }),
     moments: momentFiguresOf(places, snapshots, onsets),
     blanks: musicBlanksOf(snapshots, onsets, endOf(passage)),
+    neverOffered: neverOfferedSplitOf(
+      stretches,
+      snapshots,
+      { onsets, beats: passage.steps.map((step) => step.beatLength) },
+      partingPlaces,
+    ),
     partingPlaces: inListingOrder(partingPlaces).map((each) => ({
       ...each,
       where: placeOf(
