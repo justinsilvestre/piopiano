@@ -63,16 +63,41 @@ export function heldDominantChordOf(
     : undefined;
 }
 
-/** The stretches of the chord path from the first event given to the latest, with the chords they hold, as the hypotheses held say. */
+/**
+ * Whether the major triad the path holds is a tonic rather than a dominant: the chord before it on the path, past any on its own root, is a dominant over its root a fifth above.
+ * A chord that its own dominant precedes is tonicized, given the emphasis of a tonic (Kostka, Payne and Almén, p. 256).
+ * The dominant of the key a fifth below is the same triad as that key's tonic and sounds like it, so a composer who means it as that dominant most often adds its seventh (p. 257).
+ * A seventh or ninth chord is never read as a tonic here.
+ */
+export function isTonicizedTriad(
+  path: readonly PathChord[],
+  held: PathChord,
+): boolean {
+  if (held.chord.quality !== "Major") return false;
+  const root = rootOf(held);
+  const before = path
+    .slice(0, path.indexOf(held))
+    .reverse()
+    .find((each) => rootOf(each) !== root);
+  return (
+    before !== undefined &&
+    isDominantOverRoot(before) &&
+    rootOf(before) === (root + 7) % 12
+  );
+}
+
+/** The stretches of the chord path from the first event given to the latest, and the one before them, with the chords they hold, as the hypotheses held say. */
 export function pathChordsOf(
   path: readonly Segment[],
   hypotheses: ReadonlyMap<string, Hypothesis>,
   events: readonly ObservedEvent[],
   fromEvent: number,
 ): readonly PathChord[] {
-  return path.flatMap((each) => {
+  const first = path.findIndex((each) => each.to > fromEvent);
+  if (first === -1) return [];
+  return path.slice(Math.max(0, first - 1)).flatMap((each) => {
     const found = hypotheses.get(each.id);
-    if (each.to <= fromEvent || found?.kind !== "Chord") return [];
+    if (found?.kind !== "Chord") return [];
     const start = events[each.from]?.onset ?? 0;
     return [
       {

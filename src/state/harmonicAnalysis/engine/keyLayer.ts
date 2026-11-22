@@ -17,6 +17,7 @@ import {
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   heldDominantChordOf,
+  isTonicizedTriad,
   type PathChord,
   pathChordsOf,
   rootOf,
@@ -218,7 +219,8 @@ type WeighedSegment = Readonly<{
  * Weighs each segment as heard up to the latest event once: its notes, its score for every key, and the credits for staying in a key whose dominant it holds.
  * A complete segment holds a dominant where the chord path holds one through it and the segment before, and otherwise where its notes do (see `keyHeldDominants.ts`).
  * The chord path has not yet reached the end of the latest segment, so there only the notes are read.
- * The chord the piece opens on, where it is taken for the tonic, is not read as a dominant: the first chord is the tonic, or a dominant before the downbeat (Kostka, Payne and Almén, p. 180).
+ * Where the chord path holds a tonic instead, the segment earns no credit from either: the chord the piece opens on, where it is taken for the tonic,
+ * since the first chord is the tonic, or a dominant before the downbeat (Kostka, Payne and Almén, p. 180), and a major triad reached from its own dominant (see `isTonicizedTriad`).
  */
 function segmentWeigher(
   heard: Heard,
@@ -238,20 +240,22 @@ function segmentWeigher(
     const notes = heardSegmentOf(heard, segment);
     const before = segment > 0 ? heardSegmentOf(heard, segment - 1) : undefined;
     const scores = keyScoresOf(notes);
-    const pathHeld =
-      segment > 0 && segment < latest
-        ? heldDominantChordOf(
-            pathChords(),
-            spanOf(segment),
-            spanOf(segment - 1),
-          )
-        : undefined;
-    const heldChord = pathHeld?.id === openingChordId ? undefined : pathHeld;
+    const path = segment > 0 && segment < latest ? pathChords() : [];
+    const pathHeld = heldDominantChordOf(
+      path,
+      spanOf(segment),
+      spanOf(segment - 1),
+    );
+    const isTonicHeld =
+      pathHeld !== undefined &&
+      (pathHeld.id === openingChordId || isTonicizedTriad(path, pathHeld));
+    const heldChord = isTonicHeld ? undefined : pathHeld;
     const result = {
       heard: notes,
       scores,
-      credits:
-        heldChord === undefined
+      credits: isTonicHeld
+        ? undefined
+        : heldChord === undefined
           ? heldDominantCreditsOf(notes, before, scores)
           : heldDominantCreditsOn(rootOf(heldChord), scores),
       heldChord,
