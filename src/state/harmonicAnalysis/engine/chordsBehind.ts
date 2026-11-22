@@ -8,6 +8,8 @@
  */
 import type { Ranking, Segment } from "#state/harmonicAnalysis/analysis.ts";
 import { detourOf, pathWithDetour } from "#state/harmonicAnalysis/detour.ts";
+import { bassesUnder } from "#state/harmonicAnalysis/engine/bassUnder.ts";
+import type { BassStretch } from "#state/harmonicAnalysis/engine/chordBassRanking.ts";
 import { withBehindStanding } from "#state/harmonicAnalysis/engine/chordBehindStanding.ts";
 import {
   type ChordHypothesis,
@@ -17,7 +19,10 @@ import {
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { HALVING_SHORTFALLS } from "#state/harmonicAnalysis/engine/likelihood.ts";
 import type { Revision } from "#state/harmonicAnalysis/engine/revision.ts";
-import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
+import {
+  bassAt,
+  type Heard,
+} from "#state/harmonicAnalysis/observations/heard.ts";
 import {
   type Chord,
   chordId,
@@ -29,12 +34,15 @@ import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 /** A rule that offers a chord behind a leader, by name, and where the chord it offers stops holding beside the leader. */
 export type BehindRule = Readonly<{
   name: string;
-  /** The chord offered behind the leader, given the key heard likeliest after the event before, with the condition it meets, or none. */
+  /**
+   * The chord offered behind the leader, given the key heard likeliest after the event before, with the condition it meets, or none.
+   * It begins where the leader begins, unless the rule gives an earlier event.
+   */
   offerOf: (
     heard: Heard,
     leader: ChordHypothesis,
     key: Key | undefined,
-  ) => Readonly<{ chord: Chord; reason: Reason }> | undefined;
+  ) => Readonly<{ chord: Chord; reason: Reason; start?: number }> | undefined;
   /** The event at which the chord offered stops holding beside the leader, once heard. */
   endOf: (
     heard: Heard,
@@ -70,15 +78,31 @@ export function chordsBehind(
         each.start === start &&
         chordId(each.chord) === chordId(chord),
     );
+  const isPreferredAt = (start: number, chord: Chord) =>
+    ranking.best.some((segment) => {
+      const each = hypotheses.get(segment.id);
+      return (
+        each?.kind === "Chord" &&
+        segment.from <= start &&
+        start < segment.to &&
+        chordId(each.chord) === chordId(chord)
+      );
+    });
   const offered = leaders
     .filter((leader) => isLive(leader) && shortfallOf(leader.id) === 0)
     .flatMap((leader) =>
       rules.flatMap((rule) => {
         const offer = rule.offerOf(heard, leader, key);
         if (offer === undefined) return [];
-        const companion = newCompanion(leader, rule.name, offer);
+        const start = offer.start ?? leader.start;
+        const companion = newCompanion(heard, leader, rule.name, {
+          ...offer,
+          start,
+          before: bassesBefore(heard, hypotheses, ranking, leader, start),
+        });
         return hypotheses.has(companion.id) ||
-          isOwnReading(leader.start, offer.chord)
+          isOwnReading(start, offer.chord) ||
+          (start < leader.start && isPreferredAt(start, offer.chord))
           ? []
           : [companion];
       }),
@@ -99,18 +123,38 @@ export function chordsBehind(
         margin: ranking.margin,
       });
     });
-  return { chords, ranking: withCompanions(ranking, chords, shortfallOf) };
+  return {
+    chords,
+    ranking: withCompanions(ranking, chords, hypotheses, shortfallOf),
+  };
 }
 
-/** A chord offered behind the leader as the rule first offers it, before its standing is worked out. */
+/**
+ * A chord offered behind the leader as the rule first offers it, before its standing is worked out,
+ * with the bass the best path holds from its start up to the leader's, where it begins before the leader.
+ */
 function newCompanion(
+  heard: Heard,
   leader: ChordHypothesis,
   rule: string,
-  { chord, reason }: Readonly<{ chord: Chord; reason: Reason }>,
+  {
+    chord,
+    reason,
+    start,
+    before,
+  }: Readonly<{
+    chord: Chord;
+    reason: Reason;
+    start: number;
+    before: readonly BassStretch[];
+  }>,
 ): ChordHypothesis {
   return {
     ...leader,
     id: `${leader.id}:behind:${rule}:${chordId(chord)}`,
+    start,
+    basses:
+      before.length === 0 ? leader.basses : bassesUnder(heard, chord, before),
     label: symbolOf(chord),
     pattern: entryOf(chord.quality),
     chord,
@@ -120,6 +164,40 @@ function newCompanion(
     doubts: [],
     behind: { leaderId: leader.id, rule },
   };
+}
+
+/**
+ * The bass the best path holds from the start given up to the leader's start, from each event where the note in the bass changes:
+ * the bass of the chord the best path takes at each event, or where it takes none, the note in the bass there.
+ */
+function bassesBefore(
+  heard: Heard,
+  hypotheses: Revision,
+  ranking: Ranking,
+  leader: ChordHypothesis,
+  start: number,
+): readonly BassStretch[] {
+  const stretches: BassStretch[] = [];
+  for (let event = start; event < leader.start; event++) {
+    const noteId =
+      bassOnPathAt(hypotheses, ranking, event) ?? bassAt(heard, event)?.id;
+    if (event === start || stretches.at(-1)?.noteId !== noteId)
+      stretches.push({ from: event, noteId });
+  }
+  return stretches;
+}
+
+function bassOnPathAt(
+  hypotheses: Revision,
+  ranking: Ranking,
+  event: number,
+): number | undefined {
+  const segment = ranking.best.find(
+    (each) => each.from <= event && event < each.to,
+  );
+  const chord = hypotheses.get(segment?.id ?? "");
+  if (chord?.kind !== "Chord") return undefined;
+  return chord.basses.filter((each) => each.from <= event).at(-1)?.noteId;
 }
 
 /** Finds how far a chord falls behind the best path: nothing where the best path takes it, its shortfall as an alternative, or undefined where the ranking does not hold it. */
@@ -135,12 +213,19 @@ function shortfallFinder(ranking: Ranking): (id: string) => number | undefined {
 function withCompanions(
   ranking: Ranking,
   chords: readonly ChordHypothesis[],
+  hypotheses: Revision,
   shortfallOf: (id: string) => number | undefined,
 ): Ranking {
   const added = chords.flatMap((companion) => {
     const leaderId = companion.behind?.leaderId ?? "";
     const shortfall = shortfallOf(leaderId);
-    if (!isLive(companion) || shortfall === undefined) return [];
+    const leader = hypotheses.get(leaderId);
+    if (
+      !isLive(companion) ||
+      shortfall === undefined ||
+      leader?.kind !== "Chord"
+    )
+      return [];
     const alternative = ranking.alternatives.find(
       (each) => each.id === leaderId,
     );
@@ -148,9 +233,7 @@ function withCompanions(
       alternative === undefined
         ? ranking.best
         : pathWithDetour(ranking.best, alternative.detour);
-    const path = leaderPath.flatMap((segment) =>
-      segment.id === leaderId ? inLeadersPlace(segment, companion) : [segment],
-    );
+    const path = inLeadersPlace(leaderPath, companion, leader);
     return [
       {
         id: companion.id,
@@ -168,17 +251,29 @@ function withCompanions(
   };
 }
 
-/** The leader's segment of a path with the chord offered behind it in its place over the chord's span. */
+/**
+ * The leader's path with the chord offered behind it in the leader's place over the chord's span,
+ * and in the place of the chords the path takes before the leader, where it begins before the leader.
+ */
 function inLeadersPlace(
-  segment: Segment,
+  path: readonly Segment[],
   companion: ChordHypothesis,
+  { id: leaderId, start: leaderStart }: ChordHypothesis,
 ): readonly Segment[] {
-  const from = Math.max(segment.from, companion.start);
-  const to = Math.min(segment.to, companion.end ?? segment.to);
-  if (to <= from) return [segment];
-  return [
-    ...(segment.from < from ? [{ ...segment, to: from }] : []),
-    { id: companion.id, from, to },
-    ...(to < segment.to ? [{ ...segment, from: to }] : []),
-  ];
+  const leader = path.find((segment) => segment.id === leaderId);
+  if (leader === undefined) return path;
+  const from =
+    companion.start < leaderStart
+      ? companion.start
+      : Math.max(leader.from, companion.start);
+  const to = Math.min(leader.to, companion.end ?? leader.to);
+  if (to <= Math.max(from, leader.from)) return path;
+  return path.flatMap((segment) => {
+    if (segment.to <= from || to <= segment.from) return [segment];
+    return [
+      ...(segment.from < from ? [{ ...segment, to: from }] : []),
+      ...(segment.id === leaderId ? [{ id: companion.id, from, to }] : []),
+      ...(to < segment.to ? [{ ...segment, from: to }] : []),
+    ];
+  });
 }

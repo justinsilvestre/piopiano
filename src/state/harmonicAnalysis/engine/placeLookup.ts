@@ -14,6 +14,7 @@ import {
   ofKinds,
   Revision,
 } from "#state/harmonicAnalysis/engine/revision.ts";
+import { chordId } from "#state/harmonicAnalysis/patterns/chord.ts";
 import { keyId } from "#state/harmonicAnalysis/patterns/key.ts";
 
 type OfKind<Kind extends Hypothesis["kind"]> = Extract<
@@ -98,7 +99,7 @@ export function numeralsOverChordsMeeting(
   to: number,
 ): readonly NumeralHypothesis[] {
   const chords = meeting(hypotheses, ["Chord"], from, to);
-  return inFirstSetOrder(
+  const numerals = inFirstSetOrder(
     hypotheses,
     chords.flatMap((chord) =>
       dependentsOf(hypotheses, chord.id).flatMap((id) => {
@@ -110,5 +111,30 @@ export function numeralsOverChordsMeeting(
           : [];
       }),
     ),
+  );
+  return numerals.filter(
+    (each) => !isLeadersCopyAmong(hypotheses, each, numerals),
+  );
+}
+
+/**
+ * Whether the numeral is of a chord offered behind a leader of the same chord, heard from another start (see `chordsBehind.ts`),
+ * where the leader's numeral in the same key is among the numerals given: there it reads the same chord as its leader, so it adds nothing.
+ */
+function isLeadersCopyAmong(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  numeral: NumeralHypothesis,
+  numerals: readonly NumeralHypothesis[],
+): boolean {
+  const chord = hypotheses.get(numeral.chordId);
+  if (chord?.kind !== "Chord" || chord.behind === undefined) return false;
+  const leader = hypotheses.get(chord.behind.leaderId);
+  return (
+    leader?.kind === "Chord" &&
+    chordId(leader.chord) === chordId(chord.chord) &&
+    numerals.some(
+      (each) =>
+        each.chordId === leader.id && keyId(each.key) === keyId(numeral.key),
+    )
   );
 }
