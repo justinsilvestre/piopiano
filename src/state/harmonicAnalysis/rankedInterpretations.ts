@@ -11,6 +11,7 @@ import {
   type Ranking,
   rankingsAt,
   type Segment,
+  type Span,
 } from "#state/harmonicAnalysis/analysis.ts";
 import { liveBeliefsAt } from "#state/harmonicAnalysis/belief.ts";
 import { pathWithDetour } from "#state/harmonicAnalysis/detour.ts";
@@ -113,7 +114,10 @@ function idsRanked(ranking: Ranking): readonly string[] {
   ];
 }
 
-/** The segments of paths as members, each holding from the onset of its first event to the onset of the event after its last, if heard yet. */
+/**
+ * The segments of paths as members, each holding from the onset of its first event to the onset of the event after its last, if heard yet.
+ * A hypothesis a path takes more than once holds over each of its segments.
+ */
 function membersOf(
   analysis: Analysis,
   eventIndex: number,
@@ -121,10 +125,11 @@ function membersOf(
 ): Members {
   const onsetOf = (event: number) =>
     event > eventIndex ? undefined : analysis.events[event]?.onset;
-  return new Map(
-    segments.map((each) => [
-      each.id,
-      { start: onsetOf(each.from) ?? 0, end: onsetOf(each.to) },
-    ]),
-  );
+  const members = new Map<string, Span[]>();
+  for (const each of segments) {
+    const spans = members.get(each.id) ?? [];
+    spans.push({ start: onsetOf(each.from) ?? 0, end: onsetOf(each.to) });
+    members.set(each.id, spans);
+  }
+  return members;
 }

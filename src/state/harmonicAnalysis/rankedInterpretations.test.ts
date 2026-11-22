@@ -165,6 +165,93 @@ describe("rankedInterpretationsAt where the key changes at a chord", () => {
   });
 });
 
+/**
+ * A passage of three chords in which the key changes at the second chord and comes back at the third,
+ * so that the best path of keys takes the first key twice. Each chord has a numeral in the first key.
+ */
+describe("rankedInterpretationsAt where the key comes back", () => {
+  const reading = (
+    id: string,
+    layer: Layer,
+    links: Partial<Hypothesis> = {},
+  ): Hypothesis => ({ id, layer, label: id, claim: "", ...links });
+  const spans: Readonly<Record<string, Span>> = {
+    home: { start: 0, end: undefined },
+    away: { start: 0.25, end: 0.5 },
+    opening: { start: 0, end: 0.25 },
+    middle: { start: 0.25, end: 0.5 },
+    closing: { start: 0.5, end: undefined },
+    "opening in home": { start: 0, end: 0.25 },
+    "closing in home": { start: 0.5, end: undefined },
+  };
+  const analysis: Analysis = {
+    title: "",
+    composer: "",
+    excerpt: "",
+    musicXml: "",
+    firstMeasureNumber: 1,
+    measureLength: 1,
+    beatLength: 0.25,
+    length: 0.75,
+    hypotheses: [
+      reading("home", "Key"),
+      reading("away", "Key"),
+      reading("opening", "Harmony"),
+      reading("middle", "Harmony"),
+      reading("closing", "Harmony"),
+      reading("opening in home", "Function", {
+        dependsOn: ["opening", "home"],
+      }),
+      reading("closing in home", "Function", {
+        dependsOn: ["closing", "home"],
+      }),
+    ],
+    events: [
+      heard(0, ""),
+      heard(0.25, ""),
+      {
+        ...heard(
+          0.5,
+          "",
+          ...Object.entries(spans).map(([id, span]) => ({
+            ...emerged(id, span),
+            standing: "Live" as const,
+          })),
+        ),
+        likelihoods: new Map(Object.keys(spans).map((id) => [id, 1])),
+        rankings: {
+          Key: {
+            best: [
+              { id: "home", from: 0, to: 1 },
+              { id: "away", from: 1, to: 2 },
+              { id: "home", from: 2, to: 3 },
+            ],
+            alternatives: [],
+            margin: 1,
+          },
+          Harmony: {
+            best: [
+              { id: "opening", from: 0, to: 1 },
+              { id: "middle", from: 1, to: 2 },
+              { id: "closing", from: 2, to: 3 },
+            ],
+            alternatives: [],
+            margin: 1,
+          },
+        },
+      },
+    ],
+  };
+
+  it("takes the numeral of the first chord in the key the best path comes back to", () => {
+    expect(
+      rankedInterpretationsAt(analysis, 2)?.[0]?.memberIds.has(
+        "opening in home",
+      ),
+    ).toBe(true);
+  });
+});
+
 const early: Span = { start: 0, end: 0.5 };
 const late: Span = { start: 0.5, end: undefined };
 
