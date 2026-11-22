@@ -3337,5 +3337,23 @@
     "lostIn": "81c1b91",
     "answerable": "Chord",
     "note": "Weakened (preferred to offered) by the same cause as m26 b4: A♭m opens beside A♭ once E♭ minor is heard at the time, through the opening price of a chord's notes (openingDoubts.ts). The key there is unchanged (tonicized-triad.tmp.md)."
+  },
+  {
+    "piece": "Beethoven WoO_64 theme",
+    "layer": "Chord",
+    "where": "m7 b4",
+    "reading": "I6 in F major",
+    "lostIn": "480d15f",
+    "answerable": "Chord",
+    "note": "Weakened (preferred to offered behind A minor, iii) when the key layer now keeps C major offered behind the experts' F major over a held dominant, since the held-dominant credits decide only the preference (offered-without-credit.tmp.md). The chord-bass ranking's doubt of a root-position mediant (openingDoubts.ts isDoubtedInRootPosition, KPA p. 101) holds only where the chord is iii in every major key heard, and A minor is vi in C major, so the doubt is lifted and A minor is preferred. With C major withheld from that reader alone, the experts' reading is preferred again. The shared key is preferred as before. Answerable: the mediant doubt, judged against the likeliest key rather than every key heard."
+  },
+  {
+    "piece": "Mozart K311/3",
+    "layer": "Chord",
+    "where": "m173 b6",
+    "reading": "V / V7 in D major",
+    "lostIn": "480d15f",
+    "answerable": "Chord",
+    "note": "Weakened (preferred to offered behind F♯ minor, iii⁶) in the cadenza when the key layer now keeps A major offered a measure longer (to m174) behind the experts' D major over a held dominant, since the held-dominant credits decide only the preference (offered-without-credit.tmp.md). The chord-bass ranking's doubt of a root-position mediant (openingDoubts.ts isDoubtedInRootPosition, KPA p. 101) holds only where the chord is iii in every major key heard, and F♯ minor is vi in A major, so the doubt is lifted and F♯ minor is preferred. With A major withheld from that reader alone, the experts' reading is preferred again. The shared key is preferred as before. Answerable: the mediant doubt, judged against the likeliest key rather than every key heard."
   }
 ]

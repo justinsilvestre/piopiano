@@ -6,6 +6,7 @@ import {
 } from "#state/harmonicAnalysis/engine/keyProfiles.ts";
 import {
   CHANGE_PENALTY,
+  KEY_MARGIN,
   type KeySearch,
   keysThrough,
   newKeySearch,
@@ -96,6 +97,18 @@ const preferredOf = (search: KeySearch) =>
     preferredKeyAt(search, segment),
   );
 
+/** Each key's smaller shortfall in a search over the whole passage with the credits and in one without them. */
+const smallerShortfallsOf = (
+  scores: readonly Float64Array[],
+  credits: readonly (Float64Array | undefined)[],
+) => {
+  const plain = analyseKeys(scores, CHANGE_PENALTY).shortfall;
+  return Array.from(
+    analyseKeys(scores, CHANGE_PENALTY, credits).shortfall,
+    (each, at) => Math.min(each, plain[at] ?? Infinity),
+  );
+};
+
 const shortfallsOf = (search: KeySearch) =>
   Array.from({ length: search.segmentCount * KEY_COUNT }, (_, at) =>
     shortfallAt(search, Math.floor(at / KEY_COUNT), at % KEY_COUNT),
@@ -182,15 +195,14 @@ describe("searchKeys", () => {
       );
     });
 
-    it("gives the shortfalls of a search over the whole passage with the credits at every event", () => {
+    it("gives each key the smaller of its shortfalls in whole-passage searches with the credits and without them at every event", () => {
       expect(searchesWithWindow(() => 0, CREDITS).map(shortfallsOf)).toEqual(
-        analysesWithCredits.map((analysis) => Array.from(analysis.shortfall)),
+        scoresByEvent.map((scores) => smallerShortfallsOf(scores, CREDITS)),
       );
     });
 
-    it("gives the shortfalls of a whole-passage search with the credits within a moving window", () => {
+    it("gives each key the smaller of its shortfalls in whole-passage searches with the credits and without them within a moving window", () => {
       const scores = scoresByEvent.at(-1) ?? [];
-      const analysis = analyseKeys(scores, CHANGE_PENALTY, CREDITS);
       const first = scores.length - 3;
       const searches = searchesWithWindow(
         (latest) => Math.max(0, latest - 2),
@@ -198,7 +210,7 @@ describe("searchKeys", () => {
       );
       expect(
         shortfallsOf(searches.at(-1) as KeySearch).slice(first * KEY_COUNT),
-      ).toEqual(Array.from(analysis.shortfall.slice(first * KEY_COUNT)));
+      ).toEqual(smallerShortfallsOf(scores, CREDITS).slice(first * KEY_COUNT));
     });
 
     it("changes the best labelling", () => {
@@ -226,22 +238,37 @@ describe("searchKeys", () => {
     });
   });
 
+  describe("when a credit puts a key past the margin", () => {
+    /** Two segments that favour C major over C♯ major by 3 each, with a credit for staying in C major large enough to put C♯ major past the margin. */
+    const scores = [0, 1].map(() =>
+      Float64Array.from({ length: KEY_COUNT }, (_, key) =>
+        key === 0 ? 10 : key === 1 ? 7 : 0,
+      ),
+    );
+    const credit = new Float64Array(KEY_COUNT);
+    credit[0] = 3;
+
+    it("keeps the key within the margin it holds without the credit", () => {
+      const search = searchKeys(
+        newKeySearch(),
+        segmentsOf(scores, [undefined, credit]),
+        0,
+      );
+      expect(shortfallAt(search, 1, 1)).toBeLessThanOrEqual(KEY_MARGIN);
+    });
+  });
+
   describe("when a credit is heard only after its segment is complete", () => {
     /** Each credit is heard once the two segments after its own have begun. */
     const lateCredits: CreditsHeard = (count) =>
       CREDITS.map((each, segment) => (count > segment + 2 ? each : undefined));
-    const analysis = analyseKeys(
-      scoresByEvent.at(-1) ?? [],
-      CHANGE_PENALTY,
-      CREDITS,
-    );
 
-    it("gives the shortfalls of a search over the whole passage with the credits", () => {
+    it("gives each key the smaller of its shortfalls in whole-passage searches with the credits and without them", () => {
       expect(
         shortfallsOf(
           searchesWithWindow(() => 0, lateCredits).at(-1) as KeySearch,
         ),
-      ).toEqual(Array.from(analysis.shortfall));
+      ).toEqual(smallerShortfallsOf(scoresByEvent.at(-1) ?? [], CREDITS));
     });
 
     it("gives the same result from a later state after an earlier one is stepped again with other credits", () => {
