@@ -23,7 +23,7 @@ const STREAK_HALF_HEIGHT = 2.2;
 /** How far a space note's rim may reach past a side of its space with no line drawn. */
 const OPEN_REACH = 6;
 const OUTER_PALE_LINE = 2.8;
-const INNER_PALE_LINE = 1.5;
+const INNER_PALE_LINE = 1.7;
 /** A glow moved off its head is fainter, since no head covers its middle. */
 const MOVED_OPACITY = 0.6;
 const STEPS: Record<GlowPlace, number> = {
