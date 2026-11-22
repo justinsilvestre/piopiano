@@ -7,6 +7,7 @@ import {
 import { equals } from "#core/equals.ts";
 import type { NoteColoring } from "#state/score/noteColoring.ts";
 import { safely } from "#web/safely.ts";
+import { cursorLookOf } from "#web/score-cursor-look.ts";
 import { type CursorPlace, followsOn } from "#web/score-cursor-path.ts";
 import { showGlow } from "#web/score-glow-draw.ts";
 import { ScoreLineDisplay } from "#web/score-line-display.ts";
@@ -22,12 +23,6 @@ import { extractSteps, firstStaffIndexOf, midiOf } from "#web/score-steps.ts";
 
 /** OSMD lays out in its own units; the SVG drawer uses ten pixels per unit before zoom. */
 const PIXELS_PER_UNIT = 10;
-const CURSOR_COLORS: Record<string, string> = {
-  idle: "#2f6fcf",
-  waiting: "#2f6fcf",
-  playing: "#2f6fcf",
-  wrong: "#d13c3c",
-};
 
 /** The keys to mark on one step's note heads. Any wrong key marks every head not played correctly. */
 type StepMarks = { correct: number[]; wrong: number[]; missed: number[] };
@@ -210,8 +205,7 @@ export class ScoreSheet extends HTMLElement {
           cursorsOptions: [
             {
               type: 0,
-              color: CURSOR_COLORS.idle ?? "#2f6fcf",
-              alpha: 0.5,
+              ...cursorLookOf("idle", false),
               follow: true,
             },
           ],
@@ -620,8 +614,9 @@ export class ScoreSheet extends HTMLElement {
     const cursor = this.osmd?.cursor;
     if (!cursor) return;
     const state = this.getAttribute("cursor-state") ?? "idle";
-    cursor.CursorOptions.color =
-      CURSOR_COLORS[state] ?? CURSOR_COLORS.idle ?? "#2f6fcf";
+    const look = cursorLookOf(state, this.noteColoringValue !== undefined);
+    cursor.CursorOptions.color = look.color;
+    cursor.CursorOptions.alpha = look.alpha;
     cursor.update();
   }
 

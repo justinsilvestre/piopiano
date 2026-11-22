@@ -44,6 +44,8 @@ export type NoteLook = Readonly<{
   glowAt: GlowPlace;
   /** The color of the thin line between the head and its glow. */
   paleLine: string;
+  /** The color of the thin line drawn along the edge of the head itself. */
+  headOutline: string;
   /** What marks the note as raised or lowered a half step. */
   cue: Cue | undefined;
   /** The color filling the sign of the note's written accidental. */
@@ -57,6 +59,8 @@ export type Cue = Readonly<{ kind: "Sharp" | "Flat"; color: string }>;
 
 /** How far the pale line's color is mixed toward white. */
 const PALE_LINE_WHITE = 0.8;
+/** How far the head outline's color is mixed toward white. */
+const HEAD_OUTLINE_WHITE = 0.15;
 const LETTERS = ["C", "D", "E", "F", "G", "A", "B"] as const;
 const SHARPS_ORDER = ["F", "C", "G", "D", "A", "E", "B"] as const;
 const FLATS_ORDER = ["B", "E", "A", "D", "G", "C", "F"] as const;
@@ -101,6 +105,7 @@ export function noteLook(
     glow,
     glowAt: Math.abs(spelling.alteration) >= 2 ? placeOf(sounding) : "Head",
     paleLine: mixedWithWhite(glow, PALE_LINE_WHITE),
+    headOutline: mixedWithWhite(glow, HEAD_OUTLINE_WHITE),
     cue: sounding === 0 ? cueOf(coloring, slot, spelling) : undefined,
     accidentalFill: written === undefined ? undefined : lightened(own),
   };

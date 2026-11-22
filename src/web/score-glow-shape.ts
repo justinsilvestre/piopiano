@@ -4,7 +4,8 @@
  */
 
 /**
- * The groups the shapes are drawn into, beneath the notation and in this order.
+ * The groups the shapes are drawn into, beneath the notation and in this order,
+ * except for head outlines, which are drawn within the note itself, over the edge of the head.
  * Shapes in a blurred layer are blurred together, by the amount `blurOf` gives.
  */
 export type GlowLayer =
@@ -14,7 +15,8 @@ export type GlowLayer =
   | "CueBloom"
   | "CueSoft"
   | "CueBlur"
-  | "PaleLines";
+  | "PaleLines"
+  | "HeadOutlines";
 
 /**
  * How a shape is colored: in one color, fading out toward both ends sideways,
