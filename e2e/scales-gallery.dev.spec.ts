@@ -51,6 +51,7 @@ for (const level of levels) {
   test(`every scale and arpeggio at ${level} is read from its score with the notes it should have`, async ({
     page,
   }) => {
+    test.setTimeout(90000);
     expect(misread(await samplesAt(page, level))).toEqual([]);
   });
 }

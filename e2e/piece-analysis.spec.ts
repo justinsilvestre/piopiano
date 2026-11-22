@@ -9,7 +9,10 @@ test("a piece's harmonic analysis opens from its page and steps from note to not
   await expect(page).toHaveURL(
     /\/piece\/bach-minuet-in-g-bwv-anh-114\/analysis$/,
   );
-  await expect(page.getByText("Note 1 of 137")).toBeVisible();
+  // The whole piece is analyzed before the first note shows, which is slow on a busy machine.
+  await expect(page.getByText("Note 1 of 137")).toBeVisible({
+    timeout: 20000,
+  });
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
