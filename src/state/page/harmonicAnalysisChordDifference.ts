@@ -81,15 +81,14 @@ function stretchDifference(
   const startsElsewhere = Math.abs(reading.start - closest.start) > TOLERANCE;
   const endsSooner = reading.end < closest.end - TOLERANCE;
   if (startsElsewhere && endsSooner) {
-    const [from, until] = [reading.start, reading.end].map((time) =>
-      placeOf(meter, time),
-    );
+    const from = beginningOf(meter, reading.start);
+    const until = placeOf(meter, reading.end);
     const measure = ` of m. ${Position.measureOf(meter, reading.start)}`;
-    return from?.endsWith(measure) && until?.endsWith(measure)
+    return from.endsWith(measure) && until.endsWith(measure)
       ? `, from ${from.slice(0, -measure.length)} until ${until}`
       : `, from ${from} until ${until}`;
   }
-  if (startsElsewhere) return `, from ${placeOf(meter, reading.start)}`;
+  if (startsElsewhere) return `, from ${beginningOf(meter, reading.start)}`;
   return endsSooner ? `, until ${placeOf(meter, reading.end)}` : "";
 }
 
@@ -119,6 +118,12 @@ function placeOf(meter: Position.Meter, time: number): string {
   const whole = Math.floor(beat + TOLERANCE);
   const half = Math.abs(beat - whole - 0.5) < TOLERANCE ? "½" : "";
   return `beat ${whole}${half} of m. ${measure}`;
+}
+
+/** A time where a reading begins, as a learner would say it: "beat 1 of m. 31" on a barline, so that "from" names a beat, and as `placeOf` elsewhere. */
+function beginningOf(meter: Position.Meter, time: number): string {
+  const place = placeOf(meter, time);
+  return place.startsWith("m. ") ? `beat 1 of ${place}` : place;
 }
 
 /** The root of a chord symbol such as "F♯ø7/A". */
