@@ -90,15 +90,16 @@ const SLIGHT_FIT_CHANGE = 0.005;
 /** A likelihood that moves by this much changes which hypotheses a listener goes by. The size is a choice for showing, not from a source. */
 const LARGE_LIKELIHOOD_CHANGE = 0.5;
 
-/** The layers in the order their news is told: a chord, a cadence, a key, a phrase, and then the finer and the plainer layers. */
+/** The layers in the order their news is told: a chord, a cadence, a key, a phrase, a group of phrases, and then the finer and the plainer layers. */
 const LAYER_ORDER = {
   Harmony: 0,
   Cadence: 1,
   Key: 2,
   Phrase: 3,
-  Function: 4,
-  Melody: 5,
-  Voice: 6,
+  Group: 4,
+  Function: 5,
+  Melody: 6,
+  Voice: 7,
 } satisfies Record<Layer, number>;
 
 function isSlight(

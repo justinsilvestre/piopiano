@@ -3,12 +3,13 @@ import type { Layer, Ranking } from "#state/harmonicAnalysis/analysis.ts";
 import { detourOf, pathWithDetour } from "#state/harmonicAnalysis/detour.ts";
 import type { Rankings } from "#state/harmonicAnalysis/engine/engine.ts";
 
-/** The screen's layer for each kind of hypothesis the engine ranks and the screen shows: cadenced groups are not shown yet. */
+/** The screen's layer for each kind of hypothesis the engine ranks and the screen shows. */
 export const LAYERS_RANKED = {
   Bass: "Voice",
   Chord: "Harmony",
   Key: "Key",
   Phrase: "Phrase",
+  CadencedGroup: "Group",
 } as const;
 
 /** The rankings by layer, among the hypotheses shown. */

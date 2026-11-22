@@ -12,6 +12,7 @@ import type {
   Layer,
   MusicalEvent,
   Ranking,
+  Revision,
 } from "#state/harmonicAnalysis/analysis.ts";
 import { detourOf, pathWithDetour } from "#state/harmonicAnalysis/detour.ts";
 import type { ChangeKind } from "#state/harmonicAnalysis/engine/changes.ts";
@@ -66,13 +67,22 @@ export function* toAnalysisInSteps(
   const shownIds = new Set<string>();
   const events: MusicalEvent[] = [];
   for (const [index, snapshot] of snapshots.entries()) {
+    const newlyShown = new Set<string>();
     for (const change of snapshot.changes)
-      if (isOpening(change.kind) && isShown(snapshot, change.hypothesisId))
-        shownIds.add(change.hypothesisId);
+      if (
+        !shownIds.has(change.hypothesisId) &&
+        isShowing(snapshot, change) &&
+        isShown(snapshot, change.hypothesisId)
+      )
+        newlyShown.add(change.hypothesisId);
+    for (const id of newlyShown) shownIds.add(id);
     events.push({
       onset: onsetOf(index),
       heard: heardInWords(observations, index),
-      revisions: revisionsOf(snapshot, snapshots[index - 1], shownIds, onsetOf),
+      revisions: asEmerging(
+        revisionsOf(snapshot, snapshots[index - 1], shownIds, onsetOf),
+        newlyShown,
+      ),
       rankings: rankingsOf(snapshot, shownIds),
       likelihoods: snapshot.likelihoods,
     });
@@ -136,14 +146,37 @@ export function isOpening(kind: ChangeKind): boolean {
   return kind === "Opened" || kind === "Recontextualized";
 }
 
-/** Whether the hypothesis is still possible after the event. One that opens already ruled out is never shown, and cadenced groups are not shown yet. */
+/**
+ * Whether the change may first show its hypothesis: one that opens it, or one that brings back a unit grouping phrases.
+ * The engine may open such a unit already set aside, when the phrases before it do not yet favor it, and take it up only later.
+ */
+export function isShowing(
+  snapshot: Snapshot,
+  change: Readonly<{ kind: ChangeKind; hypothesisId: string }>,
+): boolean {
+  return (
+    isOpening(change.kind) ||
+    (change.kind === "Recovered" &&
+      snapshot.hypotheses.get(change.hypothesisId)?.kind === "CadencedGroup")
+  );
+}
+
+/** The revisions with those of the hypotheses first shown at the event told as their emergence, whatever change brought them in. */
+export function asEmerging(
+  revisions: readonly Revision[],
+  newlyShown: ReadonlySet<string>,
+): readonly Revision[] {
+  return revisions.map((revision) =>
+    newlyShown.has(revision.hypothesisId) && revision.kind !== "Emergence"
+      ? { ...revision, kind: "Emergence" }
+      : revision,
+  );
+}
+
+/** Whether the hypothesis is still possible after the event. One that opens already ruled out is never shown. */
 export function isShown(snapshot: Snapshot, id: string): boolean {
   const hypothesis = snapshot.hypotheses.get(id);
-  return (
-    hypothesis !== undefined &&
-    isLive(hypothesis) &&
-    hypothesis.kind !== "CadencedGroup"
-  );
+  return hypothesis !== undefined && isLive(hypothesis);
 }
 
 /**
@@ -227,9 +260,10 @@ export function describedOf(
 
 /**
  * The row of the screen the hypothesis is shown in. A progression of harmonic functions or a sequence of chords is shown with the Roman numerals
- * it is made of, though the engine works them out with the phrases.
+ * it is made of, though the engine works them out with the phrases, and the units the engine groups phrases into have a row of their own.
  */
 function layerOf(hypothesis: EngineHypothesis): Layer {
+  if (hypothesis.kind === "CadencedGroup") return "Group";
   const isOfNumerals =
     hypothesis.kind === "Progression" || hypothesis.kind === "Sequence";
   return isOfNumerals ? "Function" : hypothesis.layer;
@@ -293,6 +327,7 @@ const LAYERS_RANKED = {
   Chord: "Harmony",
   Key: "Key",
   Phrase: "Phrase",
+  CadencedGroup: "Group",
 } as const;
 
 /** The snapshot's rankings by layer, among the hypotheses shown. */

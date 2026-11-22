@@ -69,7 +69,7 @@ export type Bar = Readonly<{
   roomEnd: number;
   /**
    * Whether none of its rivals is likelier, or is as likely and fits its pattern better.
-   * A key weighed by place leads where `keyRankFinder` ranks it most likely.
+   * A key weighed by place leads where `keyRankFinder` ranks it most likely, and a group of phrases where it belongs to the most likely way of hearing.
    */
   leads: boolean;
   /** How the hypothesis stands next to the others where it was last heard, for the word that says how likely it is. */
@@ -159,6 +159,11 @@ function lanesWorkedOut(
     const rank = keyRankOf(belief);
     return rank === undefined ? undefined : rank === "MostLikely";
   };
+  /** A group of phrases leads where it belongs to the most likely way of hearing, as its word says, since groups equally likely by their own numbers often compete. */
+  const isGroupLeading = (belief: Belief) =>
+    belief.hypothesis.layer === "Group"
+      ? rankOf(belief) === "MostLikely"
+      : undefined;
   const { shown, groups } = barsWithGroupsAt(
     analysis,
     eventIndex,
@@ -204,7 +209,10 @@ function lanesWorkedOut(
             .filter((other) => other.row === bar.row && other.start >= bar.end)
             .map((other) => other.start),
         ),
-        leads: isKeyLeading(bar.belief) ?? isLeading(bar.belief),
+        leads:
+          isKeyLeading(bar.belief) ??
+          isGroupLeading(bar.belief) ??
+          isLeading(bar.belief),
         rank: rankOf(bar.belief),
         pieces: barPiecesOf(analysis, eventIndex, bar.belief, bar),
         change: changes.get(bar.belief.hypothesis.id),

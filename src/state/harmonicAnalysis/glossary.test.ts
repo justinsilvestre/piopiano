@@ -36,6 +36,12 @@ describe("piecesOf", () => {
     expect(termsOf("a half cadence in C major")).toEqual(["HalfCadence"]);
   });
 
+  it("marks a group of phrases as one term", () => {
+    expect(termsOf("It closes a likely group of phrases.")).toEqual([
+      "GroupOfPhrases",
+    ]);
+  });
+
   it("finds each of several terms", () => {
     expect(termsOf("tonic and dominant of C major")).toEqual([
       "Tonic",

@@ -46,7 +46,7 @@ export type Placed = Readonly<{
 
 /**
  * The bars of one lane at an event, each in the highest row where it overlaps none above it, or in the key row beneath every likelier bar it overlaps. Voices come in their order on the score, the melody first.
- * Within a voice, and in the other lanes, readings come from the likeliest down, keys as `keyRankFinder` ranks them,
+ * Within a voice, and in the other lanes, readings come from the likeliest down, keys as `keyRankFinder` ranks them and groups of phrases by the rank they are shown with,
  * so that the key preferred at the latest note lies on top even where another began earlier. In the numerals lane, readings of one chord come before readings
  * of several (see `groupOrderFinder`), so that a second reading of a chord lies next to its numeral. Of readings equally likely, those that stand on their own
  * come before those that rest on a reading of the same lane, so that a phrase lies above its parts, and a key above the change of key that explains it.
@@ -204,17 +204,22 @@ export function rowsNeededAt(
   );
 }
 
-/** Finds where a key comes by the rank it is shown with: the most likely first. Readings of other lanes all come alike. */
+/**
+ * Finds where a key or a group of phrases comes by the rank it is shown with: the most likely first, so that the way of hearing followed lies on top
+ * where units equally likely by their own numbers compete. Readings of other lanes all come alike.
+ */
 function keyOrderFinder(
   analysis: Analysis,
   eventIndex: number,
 ): (belief: Belief) => number {
   const rankShownOf = rankShownFinder(analysis, eventIndex, undefined);
   return (belief) =>
-    belief.hypothesis.layer === "Key"
+    LANES_ORDERED_BY_RANK.includes(belief.hypothesis.layer)
       ? RANK_ORDER.indexOf(rankShownOf(belief))
       : 0;
 }
+
+const LANES_ORDERED_BY_RANK: readonly Layer[] = ["Key", "Group"];
 
 /**
  * Finds the rank a reading is shown with, in the order of its row, its type, and the word that says how likely it is:

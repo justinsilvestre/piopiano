@@ -187,6 +187,9 @@ function competes(hypothesis: Hypothesis, other: Hypothesis): boolean {
   // A pedal point is a reading of the bass beneath the chords, so it competes only with other pedals, not with the embellishing tones above it.
   if (hypothesis.kind === "Pedal" || other.kind === "Pedal")
     return hypothesis.kind === other.kind;
+  // A unit grouping phrases divides the music at a higher level than a phrase or a progression, so it competes only with other such units.
+  if (hypothesis.kind === "CadencedGroup" || other.kind === "CadencedGroup")
+    return hypothesis.kind === other.kind;
   if (isCombined(hypothesis))
     return isBarePhrase(hypothesis) && isBarePhrase(other);
   return !isCombined(other);

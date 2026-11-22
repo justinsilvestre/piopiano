@@ -77,4 +77,25 @@ describe("rivalIndexOf", () => {
     ];
     expect(rivalIndexOf(events, new Set(["C"])).get("C")).toEqual([]);
   });
+
+  describe("for units grouping phrases", () => {
+    const groupOf = (id: string): Hypothesis =>
+      ({
+        ...keyForTest(id, [0, 4]),
+        kind: "CadencedGroup",
+        layer: "Phrase",
+        cadenceIds: [],
+        goal: 4,
+      }) as unknown as Hypothesis;
+    const progression = {
+      ...keyForTest("progression", [0, 4]),
+      kind: "Progression",
+      layer: "Phrase",
+    } as unknown as Hypothesis;
+    const events = [eventOf(groupOf("one"), groupOf("other"), progression)];
+
+    it("pairs a unit only with the other units over the same music", () => {
+      expect(rivalsAfter(events, "one")).toEqual(["other"]);
+    });
+  });
 });

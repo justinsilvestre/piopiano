@@ -189,7 +189,7 @@ export const phraseBegun: Pattern = {
 
 /**
  * One or more consecutive phrases that a structural cadence closes, the larger unit within which a phrase may be heard as a subphrase
- * (Kostka, Payne & Almén, p. 151). The analysis does not show it yet, so it is not in the catalog.
+ * (Kostka, Payne & Almén, p. 151).
  */
 export const cadencedGroup: Pattern = {
   id: "cadenced-group",
@@ -216,7 +216,6 @@ export const cadencedGroupBegun: Pattern = {
  * The music after a perfect authentic cadence that prolongs the tonic it reached: a closing section of one or more codettas,
  * each from a single chord to a four-measure phrase, whose cadential progressions close only within their own limited scope
  * (Caplin, Cadence, pp. 38–39; glossary, p. 584). It stands at the level of cadenced groups, after the group the cadence closed.
- * The analysis does not show it yet, so it is not in the catalog.
  */
 export const closingSection: Pattern = {
   id: "closing-section",
@@ -232,7 +231,6 @@ export const closingSection: Pattern = {
  * The music after a half cadence that prolongs its dominant, made of one or more ideas supported by that dominant alone,
  * comparable to the codettas of a closing section (Caplin, Cadence, p. 38; glossary, p. 590).
  * Its restatements of the half cadence close only within its own limited scope. It stands at the level of cadenced groups, after the group the half cadence closed.
- * The analysis does not show it yet, so it is not in the catalog.
  */
 export const standingOnTheDominant: Pattern = {
   id: "standing-on-the-dominant",

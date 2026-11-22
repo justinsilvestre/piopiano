@@ -23,6 +23,8 @@ export function layerName(layer: Layer): string {
       return "Key";
     case "Cadence":
       return "Cadences";
+    case "Group":
+      return "Groups";
     case "Phrase":
       return "Phrases";
   }

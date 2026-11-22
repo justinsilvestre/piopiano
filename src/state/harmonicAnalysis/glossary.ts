@@ -38,6 +38,8 @@ export type Term =
   | "HalfCadence"
   | "PerfectAuthenticCadence"
   | "Phrase"
+  | "GroupOfPhrases"
+  | "Codetta"
   | "ParallelPeriod"
   | "Expectation"
   | "Tension"
@@ -296,6 +298,20 @@ export const entries: readonly Entry[] = [
     phrases: ["phrase", "phrases"],
   },
   {
+    term: "GroupOfPhrases",
+    name: "Group of phrases",
+    explanation:
+      "One or more phrases heard together as a larger unit, which a strong cadence closes: a perfect authentic cadence, an imperfect authentic cadence with both chords in root position, or a half cadence. A group may be a whole theme, or a part of one such as the first phrase of a period. After the cadence, the music may hold on to the chord it reached for a while before something new begins: a closing section holds on to the tonic after a perfect authentic cadence, and a standing on the dominant holds on to the dominant after a half cadence.",
+    phrases: ["group of phrases", "groups of phrases"],
+  },
+  {
+    term: "Codetta",
+    name: "Codetta",
+    explanation:
+      "A short idea after a perfect authentic cadence that holds on to the tonic the cadence reached, rather than leading somewhere new. It may be as short as a single chord or as long as a four-measure phrase, and it often ends with a small cadence of its own.",
+    phrases: ["codetta", "codettas"],
+  },
+  {
     term: "Expectation",
     name: "Next note",
     explanation:
@@ -346,6 +362,8 @@ export function layerTerm(layer: Layer): Term {
       return "Key";
     case "Cadence":
       return "Cadence";
+    case "Group":
+      return "GroupOfPhrases";
     case "Phrase":
       return "Phrase";
   }

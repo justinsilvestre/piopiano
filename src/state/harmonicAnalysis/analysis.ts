@@ -145,6 +145,7 @@ export type Segment = Readonly<{ id: string; from: number; to: number }>;
 /**
  * The kinds of hypothesis, from the role of a single note to the shape of a phrase.
  * `Function` is a harmony's role in a key, written as a Roman numeral.
+ * `Group` holds the units above the phrase: phrases grouped up to a strong cadence, and the music that follows such a cadence.
  */
 export type Layer =
   | "Melody"
@@ -153,8 +154,10 @@ export type Layer =
   | "Function"
   | "Key"
   | "Cadence"
+  | "Group"
   | "Phrase";
 
+/** The layers in the order the screen draws their rows, from the top. */
 export const layers: readonly Layer[] = [
   "Melody",
   "Voice",
@@ -162,6 +165,7 @@ export const layers: readonly Layer[] = [
   "Function",
   "Key",
   "Cadence",
+  "Group",
   "Phrase",
 ];
 
