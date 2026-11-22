@@ -113,10 +113,16 @@ describe("awaitedChordExpectations", () => {
 
     it("is met by a cadential six-four that delays the V the applied chord leads to", () => {
       expect(
-        outcomesOf(
+        raised(
           heardAfter(I, VofV, sixFour, V),
           "tonicization:tonicization:numeral:chord:1:D:C",
-        ),
+        )
+          ?.answers.filter(
+            (each) =>
+              each.by?.kind === "Reading" &&
+              each.by.hypothesisId === "chord:2-3:C",
+          )
+          .map((each) => each.outcome),
       ).toEqual(["Met"]);
     });
   });
