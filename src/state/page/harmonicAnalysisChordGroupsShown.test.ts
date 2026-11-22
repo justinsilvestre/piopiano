@@ -25,6 +25,7 @@ describe("barsWithGroupsAt", () => {
   it("gathers the rival readings of the diminished chord in measure 6 of Clementi's Sonatina", () => {
     expect(groupsAt(36)).toEqual([
       [
+        "F♯ø7/C: The same notes heard as F♯ø7/C, from beat 3 of m. 6",
         "F♯ø7: The same chord, until beat 4½ of m. 6",
         "F♯°: Without the E, from beat 4½ of m. 6",
       ],
