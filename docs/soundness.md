@@ -98,8 +98,12 @@ These are the qualities that make the features feel right, beyond doing what the
 ## Note colors
 
 - [x] Accidental fills are worked out from the palette's own colors, as lighter shades of the same hue, so a palette of the user's own needs only its seven colors.
-- [x] An outline is drawn inside the edge of the note head, so an outlined note is the same size as the others. On a half or whole note, it runs around the outer edge only.
-- [x] Staff lines show through the filled inside of an accidental and through the open middle of a half or whole note.
+- [x] The bright shade over a raised note and the dark shade under a lowered one are worked out from the palette's own colors too. The dark shade is a fixed step darker than the note's own color, so it shows as clearly beside a light color as beside a dark one.
+- [x] Staff lines, stems, and the rest of the notation are drawn over the glow and the accidental fills, so they stay as crisp as in a plain score.
+- [x] A pale line of the note's color lies between each note head and its glow, so the head's edge stays sharp against a strong color.
+- [x] A note's color keeps to the note's own place on the staff. The glow of a note in a space stops at the lines above and below it, and the shade beside a raised or lowered note stops short of the next line or space.
+- [x] Just outside the staff, a note in a space has no line drawn on its far side. There its glow rounds off, as it does around a note on a line.
+- [ ] A score with note colors on draws about as quickly as one without.
 - [x] Changing the palette, the way colors are counted, or turning colors on or off redraws the score at once.
 
 ## Piece page
