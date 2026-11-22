@@ -112,7 +112,7 @@ export class DeltaFinder {
     const opened: string[] = [];
     for (const change of snapshot.changes) {
       const id = change.hypothesisId;
-      if (this.#shownIds.has(id) || !isShowing(snapshot, change)) continue;
+      if (this.#shownIds.has(id) || !isShowing(change)) continue;
       if (!isShown(snapshot, id)) continue;
       this.#shownIds.add(id);
       opened.push(id);

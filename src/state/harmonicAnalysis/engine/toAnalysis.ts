@@ -71,7 +71,7 @@ export function* toAnalysisInSteps(
     for (const change of snapshot.changes)
       if (
         !shownIds.has(change.hypothesisId) &&
-        isShowing(snapshot, change) &&
+        isShowing(change) &&
         isShown(snapshot, change.hypothesisId)
       )
         newlyShown.add(change.hypothesisId);
@@ -147,18 +147,11 @@ export function isOpening(kind: ChangeKind): boolean {
 }
 
 /**
- * Whether the change may first show its hypothesis: one that opens it, or one that brings back a unit grouping phrases.
- * The engine may open such a unit already set aside, when the phrases before it do not yet favor it, and take it up only later.
+ * Whether the change may first show its hypothesis: one that opens it, or one that brings it back.
+ * The engine may open a hypothesis already set aside, when what was heard before does not yet favor it, and take it up only later.
  */
-export function isShowing(
-  snapshot: Snapshot,
-  change: Readonly<{ kind: ChangeKind; hypothesisId: string }>,
-): boolean {
-  return (
-    isOpening(change.kind) ||
-    (change.kind === "Recovered" &&
-      snapshot.hypotheses.get(change.hypothesisId)?.kind === "CadencedGroup")
-  );
+export function isShowing(change: Readonly<{ kind: ChangeKind }>): boolean {
+  return isOpening(change.kind) || change.kind === "Recovered";
 }
 
 /** The revisions with those of the hypotheses first shown at the event told as their emergence, whatever change brought them in. */
