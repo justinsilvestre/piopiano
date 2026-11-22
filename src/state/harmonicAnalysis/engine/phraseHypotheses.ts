@@ -14,6 +14,7 @@
  * would be no less typical in its length and its goal's beat than the phrase itself: otherwise the music is better heard going on past it.
  * Nor does a half cadence whose V goes straight on within its beat with no pause in the melody count inside a phrase, or as passed by one under way,
  * since its V does not end a group (see `dominantGoingOn.ts`); a phrase may still end with it.
+ * Nor does an imperfect authentic cadence that the phrase runs on through to a perfect one in the same key, without beginning again as it began (see `wayStationCadence.ts`).
  * A phrase also ends where the melody pauses: phrase boundaries are heard at long notes and rests
  * (the gap rule of Temperley, The Cognition of Basic Musical Structures, 2001, chapter 3).
  * From the start of the passage, and from where each phrase ends, a phrase under way is heard as well: one that has begun and not yet reached its cadence.
@@ -69,6 +70,7 @@ import {
   isListed,
   ofKinds,
 } from "#state/harmonicAnalysis/engine/revision.ts";
+import { isWayStation } from "#state/harmonicAnalysis/engine/wayStationCadence.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 import { metricWeight } from "#state/harmonicAnalysis/observations/metricWeight.ts";
 import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
@@ -379,14 +381,24 @@ function phraseWorkedOut(
     ? undefined
     : Math.max(...cadences.map((each) => each.goalEnd ?? 0));
   const own = typicalityCost(heard, start, goalStart);
+  const goalOnset = heard.events[goalStart]?.onset ?? heard.time;
+  // The next unit may begin on the goal chord or while it still sounds, so the opening is looked for from the goal to where its chord ends.
+  const isBegunAgainAfter = ({ goalStart: from, goalEnd }: CadenceHypothesis) =>
+    goalEnd !== undefined &&
+    Array.from({ length: goalEnd - from + 1 }, (_, index) => from + index).some(
+      (event) => isOpeningReturnedAt(heard, start, event, goalOnset),
+    );
   const inside = [
     ...new Set(
       within
-        .filter((each) => typicalityCost(heard, start, each.goalStart) <= own)
+        .filter(
+          (each) =>
+            typicalityCost(heard, start, each.goalStart) <= own &&
+            !isWayStation(each, cadences, isBegunAgainAfter),
+        )
         .flatMap((each) => each.goalEnd ?? []),
     ),
   ];
-  const goalOnset = heard.events[goalStart]?.onset ?? heard.time;
   const isReturnedInside = inside.some((each) =>
     isOpeningReturnedAt(heard, start, each, goalOnset),
   );
