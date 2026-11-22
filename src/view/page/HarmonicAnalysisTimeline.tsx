@@ -454,6 +454,7 @@ function LaneRow({
                 roomEnd={bar.roomEnd}
                 row={bar.row % ROWS_PER_BLOCK}
                 leads={bar.leads}
+                isLeadIn={bar.isLeadIn ?? false}
                 change={bar.change}
                 emphasis={bar.emphasis}
               />
@@ -515,6 +516,7 @@ const BarButton = memo(function BarButton({
   roomEnd,
   row,
   leads,
+  isLeadIn,
   change,
   emphasis,
 }: {
@@ -530,12 +532,13 @@ const BarButton = memo(function BarButton({
   roomEnd: number;
   row: number;
   leads: boolean;
+  isLeadIn: boolean;
   change: Bar["change"];
   emphasis: Bar["emphasis"];
 }) {
   const dispatch = useAppDispatch();
   const left = positions.leftAt(start);
-  const right = positions.leftAt(end) - GAP;
+  const right = positions.leftAt(end) - (isLeadIn ? 0 : GAP);
   const width = Math.max(right - left, 14);
   const room = Math.max(width, positions.leftAt(roomEnd) - GAP - left);
   const liesBack = isLyingBack(hypothesis, right);
@@ -546,6 +549,7 @@ const BarButton = memo(function BarButton({
       className={clsx(
         "analysis-bar",
         leads && "leads",
+        isLeadIn && "lead-in",
         (standing !== "Live" || rank === "SetAside") && "set-aside",
         pieces && "pieced",
         isOngoing && "ongoing",

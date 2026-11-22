@@ -33,6 +33,19 @@ describe("rowsOf", () => {
     ).toEqual([0, 0, 1, 0]);
   });
 
+  it("puts a span given as beneath another in a row below that one, though a row above is free", () => {
+    expect(
+      rowsOf(
+        onsets,
+        [
+          { start: 1, end: 2 },
+          { start: 0, end: 1 },
+        ],
+        [undefined, 0],
+      ),
+    ).toEqual([0, 1]);
+  });
+
   it("finds rows past the first thirty-two", () => {
     const spans = Array.from({ length: 40 }, () => ({ start: 0, end: 4 }));
     expect(rowsOf([...onsets, 4], spans).at(-1)).toBe(39);

@@ -43,6 +43,8 @@ export type Placed = Readonly<{
   end: number;
   /** Rows are counted from the top. */
   row: number;
+  /** Whether the bar covers only the stretch before the bar above it begins, leading into it (see `harmonicAnalysisChordsBehind.ts`). */
+  isLeadIn?: boolean;
 }>;
 
 /**
@@ -51,6 +53,7 @@ export type Placed = Readonly<{
  * so that the key preferred at the latest note lies on top even where another began earlier. In the numerals lane, readings of one chord come before readings
  * of several (see `groupOrderFinder`), so that a second reading of a chord lies next to its numeral. Of readings equally likely, those that stand on their own
  * come before those that rest on a reading of the same lane, so that a phrase lies above its parts, and a key above the change of key that explains it.
+ * A bar drawn beneath another, as a chord offered behind the preferred chord is, follows that one and lies in a row below it.
  * Traces of dropped keys lie in rows of their own beneath the rest.
  */
 export function placedInLane(
@@ -62,7 +65,7 @@ export function placedInLane(
   const keyOrderOf = keyOrderFinder(analysis, eventIndex);
   const groupOrderOf = groupOrderFinder(analysis, eventIndex);
   const takenSpanOf = takenSpanFinder(analysis, eventIndex, until);
-  const taken = shown
+  const sorted = shown
     .filter((each) => each.dropped === undefined)
     .sort(
       (a, b) =>
@@ -70,13 +73,16 @@ export function placedInLane(
         groupOrderOf(a.belief) - groupOrderOf(b.belief) ||
         compareByLikelihood(a.belief, b.belief) ||
         Number(a.isDerived) - Number(b.isDerived),
-    )
-    .flatMap(({ belief }) => {
-      const span = takenSpanOf(belief, spanUntil(belief.span, until));
-      return span === undefined ? [] : [{ belief, span }];
-    });
+    );
+  const taken = withEachBeneathItsBar(sorted).flatMap((each) => {
+    const span = takenSpanOf(each.belief, spanUntil(each.belief.span, until));
+    return span === undefined ? [] : [{ ...each, span }];
+  });
   const ranked = taken.map((each) => each.belief);
   const spans = taken.map((each) => each.span);
+  const indexOf = new Map(
+    ranked.map((belief, index) => [belief.hypothesis.id, index]),
+  );
   const rows = ranked.some((belief) => belief.hypothesis.layer === "Key")
     ? stackedRowsOf(spans)
     : rowsOf(
@@ -84,11 +90,13 @@ export function placedInLane(
         ranked.map((belief, index) =>
           withRoomForName(analysis, belief, spans[index] ?? NO_SPAN),
         ),
+        taken.map((each) => indexOf.get(each.beneath ?? "")),
       );
   const placed = ranked.map((belief, index) => ({
     belief,
     ...(spans[index] ?? NO_SPAN),
     row: rows[index] ?? 0,
+    ...(taken[index]?.isLeadIn ? { isLeadIn: true } : {}),
   }));
   return [
     ...placed,
@@ -98,6 +106,22 @@ export function placedInLane(
       Math.max(0, ...placed.map((bar) => bar.row + 1)),
     ),
   ];
+}
+
+/** The bars in the order given, with each bar drawn beneath another moved to follow that one, after any moved there before it. */
+function withEachBeneathItsBar(bars: readonly Shown[]): readonly Shown[] {
+  const ids = new Set(bars.map((each) => each.belief.hypothesis.id));
+  const isMoved = (bar: Shown) =>
+    bar.beneath !== undefined && ids.has(bar.beneath);
+  const placed: Shown[] = [];
+  const place = (bar: Shown) => {
+    placed.push(bar);
+    for (const other of bars)
+      if (isMoved(other) && other.beneath === bar.belief.hypothesis.id)
+        place(other);
+  };
+  for (const bar of bars) if (!isMoved(bar)) place(bar);
+  return placed;
 }
 
 /** The traces of dropped keys, in rows of their own beneath the given one, so that none lies above a key still held. */

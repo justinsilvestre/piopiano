@@ -29,13 +29,18 @@ export function stackedRowsOf(spans: readonly Span[]): number[] {
   return rows;
 }
 
-/** The row of each span, in the order given, from 0 for the top row. */
+/**
+ * The row of each span, in the order given, from 0 for the top row.
+ * Where `beneath` gives the index of an earlier span for a span, the span lies in a row below that one's.
+ */
 export function rowsOf(
   onsets: readonly number[],
   spans: readonly Span[],
+  beneath: readonly (number | undefined)[] = [],
 ): number[] {
   const occupied: number[][] = onsets.map(() => []);
-  return spans.map((span) => {
+  const rows: number[] = [];
+  return spans.map((span, index) => {
     const first = firstEventFrom(onsets, span.start);
     const last = firstEventFrom(onsets, span.end);
     const taken: number[] = [];
@@ -43,21 +48,27 @@ export function rowsOf(
       (occupied[slot] ?? []).forEach((word, index) => {
         taken[index] = (taken[index] ?? 0) | word;
       });
-    const row = firstClear(taken);
+    const above = beneath[index];
+    const row = firstClear(
+      taken,
+      above === undefined ? 0 : (rows[above] ?? -1) + 1,
+    );
     for (let slot = first; slot < last; slot++) {
       const words = occupied[slot] as number[];
-      const index = Math.floor(row / BITS);
-      words[index] = (words[index] ?? 0) | (1 << (row % BITS));
+      const word = Math.floor(row / BITS);
+      words[word] = (words[word] ?? 0) | (1 << (row % BITS));
     }
+    rows.push(row);
     return row;
   });
 }
 
-function firstClear(words: readonly number[]): number {
-  for (let index = 0; ; index++) {
+function firstClear(words: readonly number[], lowest: number): number {
+  for (let index = Math.floor(lowest / BITS); ; index++) {
     const word = words[index] ?? 0;
     if (word !== -1)
       for (let bit = 0; bit < BITS; bit++)
-        if ((word & (1 << bit)) === 0) return index * BITS + bit;
+        if (index * BITS + bit >= lowest && (word & (1 << bit)) === 0)
+          return index * BITS + bit;
   }
 }

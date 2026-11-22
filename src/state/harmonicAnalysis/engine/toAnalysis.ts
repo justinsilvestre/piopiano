@@ -222,6 +222,9 @@ export function describedOf(
     pattern: hypothesis.pattern,
     ...(dependence === "All" ? {} : { dependence }),
     ...(noteIds.length > 0 ? { noteIds } : {}),
+    ...(hypothesis.kind === "Chord" && hypothesis.behind !== undefined
+      ? { offeredBehind: hypothesis.behind.leaderId }
+      : {}),
   };
 }
 
@@ -272,10 +275,24 @@ function claimOf(
   hypothesis: EngineHypothesis,
 ): string {
   const note = bassNoteNameOf(observations, hypothesis);
-  return note === undefined
+  if (note !== undefined)
+    return `${note} is the bass note from here until another note takes over.`;
+  const behind =
+    hypothesis.kind === "Chord" ? hypothesis.behind?.rule : undefined;
+  return behind === undefined
     ? hypothesis.claim
-    : `${note} is the bass note from here until another note takes over.`;
+    : `${hypothesis.claim} ${BEHIND_CLAIMS[behind] ?? BEHIND_CLAIM}`;
 }
+
+/** What a chord offered behind the preferred chord is, by the rule that offers it, as the screen says it beside the chord's own claim. */
+const BEHIND_CLAIMS: Readonly<Record<string, string>> = {
+  earlierBeat:
+    "It is a second hearing of the likelier chord, as if it began on this stronger beat.",
+  oldChordThroughBeat:
+    "It is a second hearing of these notes, as if the chord before were held until the new chord's notes arrive.",
+};
+const BEHIND_CLAIM =
+  "It is a second hearing of the notes of the likelier chord here.";
 
 function bassNoteNameOf(
   observations: Observations,
