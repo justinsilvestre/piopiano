@@ -5,7 +5,7 @@ import { labelShown } from "#state/harmonicAnalysis/wording.ts";
 /**
  * The forms of the reading's label, from the widest to the narrowest: the whole label, a cadence's name abbreviated as the textbook abbreviates it,
  * the label without the key it names at its end or without what it adds in parentheses, a progression without its key and then without the word
- * after its chords, a sequence or a chain of chords by its kind alone, a chord without its bass, and the reading's own short label.
+ * after its chords, a sequence or a chain of chords by its kind alone, a change of key by the key it goes to, a chord without its bass, and the reading's own short label.
  */
 export function labelFormsOf(hypothesis: Hypothesis): readonly string[] {
   const label = labelShown(hypothesis);
@@ -78,9 +78,10 @@ const WORD_AFTER_CHORDS = / (deceptive|passing|neighbor|pedal|pivot|held)$/;
 /** The bass after a chord's name, as in "Emaj7/G♯". A succession of chords, written with a dash between them, keeps its basses. */
 const BASS_AT_END = /^([^–]+)\/[A-G][♯♭𝄪𝄫]*$/u;
 
-/** A sequence or a chain of chords named by its kind alone, as "Sequence" for "Descending-fifths sequence", or the label as it is. */
+/** A sequence or a chain of chords named by its kind alone, as "Sequence" for "Descending-fifths sequence", a change of key by the key it goes to, as "→ C major", or the label as it is. */
 function kindOf(label: string): string {
   if (/ sequence\b/.test(label)) return "Sequence";
+  if (label.includes(" → ")) return label.replace(/^.* → /, "→ ");
   return label.startsWith("Mediant chain ") ? "Mediant chain" : label;
 }
 

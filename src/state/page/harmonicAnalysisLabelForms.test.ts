@@ -45,6 +45,12 @@ describe("labelFormsOf", () => {
     ]);
   });
 
+  it("names a change of key by the key it goes to", () => {
+    expect(labelFormsOf(readingIn("Key", "E♭ major → C major")).at(-1)).toBe(
+      "→ C major",
+    );
+  });
+
   it("names a sequence by its kind alone", () => {
     expect(
       labelFormsOf(readingIn("Phrase", "Descending-fifths sequence")).at(-1),
