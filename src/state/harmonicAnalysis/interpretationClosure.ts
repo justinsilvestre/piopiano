@@ -12,6 +12,7 @@ import {
 } from "#state/harmonicAnalysis/analysis.ts";
 import {
   type Belief,
+  beliefIn,
   compareByLikelihood,
 } from "#state/harmonicAnalysis/belief.ts";
 import { groundGroupsAt } from "#state/harmonicAnalysis/groundGroups.ts";
@@ -150,11 +151,12 @@ function fitsFinder(
     known.set(id, found);
     return found;
   };
+  const beliefOf = (id: string) => beliefIn(analysis, id, eventIndex);
   return (members, belief) => {
     const { id } = belief.hypothesis;
     if (hypothesisOf(analysis, id) === undefined) return false;
     const groups = groupsOf(id);
-    const holds = holdsFinder(analysis, members, belief, groups.flat());
+    const holds = holdsFinder(beliefOf, members, belief, groups.flat());
     return (
       groups.every((group) => group.some(holds)) ||
       standsAsHeardSoFar(analysis, eventIndex, id, holds)
@@ -165,18 +167,25 @@ function fitsFinder(
 /**
  * Finds whether the members hold a ground where the hypothesis holds,
  * or hold one that leads straight into another of its layer that does, among the grounds given.
+ * A ground of the hypothesis's own layer that itself begins where the hypothesis ends also counts, as the chord that ends a held harmony does.
  */
 function holdsFinder(
-  analysis: Analysis,
+  beliefOf: (id: string) => Belief | undefined,
   members: Members,
   belief: Belief,
   grounds: readonly string[],
 ): (ground: string) => boolean {
-  const layerOf = (ground: string) => hypothesisOf(analysis, ground)?.layer;
+  const layerOf = (ground: string) => beliefOf(ground)?.hypothesis.layer;
   const holds = (ground: string): boolean => {
     const span = members.get(ground);
     if (span === undefined) return false;
     if (overlaps(span, belief.span)) return true;
+    if (
+      span.start === belief.span.end &&
+      beliefOf(ground)?.span.start === span.start &&
+      layerOf(ground) === belief.hypothesis.layer
+    )
+      return true;
     return grounds.some(
       (next) =>
         next !== ground &&

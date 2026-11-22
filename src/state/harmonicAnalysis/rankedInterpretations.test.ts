@@ -369,6 +369,26 @@ describe("rankedInterpretationsAt with a rival whose ground is taken late", () =
   });
 });
 
+/** A harmony held over the first chord until the second, which rests on both chords and ends where the second begins. */
+describe("rankedInterpretationsAt for a harmony held until a chord", () => {
+  const analysis = twoChordPassage(
+    [
+      readingOf("early", "Harmony"),
+      readingOf("late", "Harmony"),
+      readingOf("held", "Harmony", { dependsOn: ["early", "late"] }),
+    ],
+    { early, late, held: early },
+    {},
+    ["early", "late"],
+  );
+  const members =
+    rankedInterpretationsAt(analysis, 1)?.[0]?.memberIds ?? new Set();
+
+  it("takes the held harmony", () => {
+    expect(members.has("held")).toBe(true);
+  });
+});
+
 /**
  * A tonic and a dominant over the first chord, then the second chord, which the best path takes, and a rival reading of it as a tonic,
  * which it does not. The engine heard a progression from the tonic through the dominant to that tonic, proposed with it at the second event.
