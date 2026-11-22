@@ -8,6 +8,7 @@ import {
   hypothesisOf,
   type Layer,
   layers,
+  likelihoodsAt,
   rankingsAt,
 } from "#state/harmonicAnalysis/analysis.ts";
 import {
@@ -219,8 +220,9 @@ function keyOrderFinder(
 /**
  * Finds the rank a reading is shown with, in the order of its row, its type, and the word that says how likely it is:
  * that of `keyRankFinder` for a key weighed by place, and that of `rankFinder` for any other reading.
- * In the lanes that show only what goes with the interpretation followed, given by its members, a reading it does not take is close at best,
- * so that a bar drawn beside the followed reading of a chord is never called the most likely.
+ * Where the analysis does not work out likelihoods, in the lanes that show only what goes with the interpretation followed, given by its members,
+ * a reading it does not take is close at best, so that a bar drawn beside the followed reading of a chord is never called the most likely.
+ * Worked-out likelihoods already compare each reading with its rivals, so there every reading keeps its own rank.
  */
 export function rankShownFinder(
   analysis: Analysis,
@@ -231,6 +233,7 @@ export function rankShownFinder(
   const keyRankOf = keyRankFinder(analysis, eventIndex);
   const isBeside = ({ hypothesis }: Belief) =>
     memberIds !== undefined &&
+    likelihoodsAt(analysis, eventIndex) === undefined &&
     FILTERED_LAYERS.includes(hypothesis.layer) &&
     !memberIds.has(hypothesis.id);
   return (belief) => {

@@ -329,12 +329,28 @@ describe("rankShownFinder", () => {
     );
   });
 
-  it("finds a reading of the numerals lane that the way followed does not take no more than close", () => {
+  it("finds a reading of the numerals lane that the way followed does not take no more than close, where the analysis does not work out likelihoods", () => {
     expect(rankOf("cad", new Set(["numeral", "key"]))).toBe("Close");
   });
 
   it("finds a key the most likely whatever the way followed takes", () => {
     expect(rankOf("key", new Set(["numeral"]))).toBe("MostLikely");
+  });
+
+  it("finds a reading at full likelihood that the way followed does not take the most likely, where the analysis works out likelihoods", () => {
+    const [event] = passage.events;
+    const workedOut: Analysis = {
+      ...passage,
+      events: event
+        ? [{ ...event, likelihoods: new Map([["cad", 1]]), rankings: {} }]
+        : [],
+    };
+    const cad = beliefsAt(workedOut, 0).find(
+      (each) => each.hypothesis.id === "cad",
+    ) as Belief;
+    expect(
+      rankShownFinder(workedOut, 0, new Set(["numeral", "key"]))(cad),
+    ).toBe("MostLikely");
   });
 });
 
