@@ -27,6 +27,7 @@ import {
   plagalCadence,
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { chord } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
+import { pedalSixFour } from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
 import { majorKey } from "#state/harmonicAnalysis/patterns/key.ts";
 import type { Numeral } from "#state/harmonicAnalysis/patterns/numeral.ts";
 
@@ -478,5 +479,155 @@ describe("likelihoodsAmong, for an evaded cadence", () => {
     expect(
       likelihoodOfEvasion(tonic, { numeral: DOMINANT, bassMember: 0 }),
     ).toBe(0.5);
+  });
+});
+
+describe("likelihoodsAmong, for a half cadence that closes a cadenced group on the best path", () => {
+  type Before = Readonly<{ numeral: Numeral; bassMember: number }>;
+  const TONIC_SIX_FOUR: Before = {
+    numeral: { kind: "Diatonic", degree: 1, text: "I⁶₄" },
+    bassMember: 2,
+  };
+  const SUPERTONIC: Before = {
+    numeral: { kind: "Diatonic", degree: 2, text: "ii⁶" },
+    bassMember: 1,
+  };
+  const DOMINANT: Before = {
+    numeral: { kind: "Diatonic", degree: 5, text: "V" },
+    bassMember: 0,
+  };
+  const chordOf = ({ numeral }: Before) =>
+    numeral.degree === 5
+      ? chord("G")
+      : numeral.degree === 2
+        ? chord("D", "Minor")
+        : chord("C");
+  /** The chord from event 2 to 4, just before the V, with a numeral for each reading given. */
+  const chordBefore = (...readings: readonly Before[]) => [
+    {
+      ...chordForTest("chord-before", [2, 4]),
+      chord: chordOf(readings[0] ?? DOMINANT),
+    },
+    ...readings.map((reading, index) => ({
+      ...numeralForTest(
+        `numeral-before-${index}`,
+        [2, 4],
+        ["chord-before", "key"],
+      ),
+      ...reading,
+    })),
+  ];
+  /** The passage: V from event 0 to 2, the hypotheses given, then V from event 4, where the half cadence closes the group on the best path. */
+  const likelihoodOfHalfCadence = (...others: readonly Hypothesis[]) => {
+    const hypotheses: readonly Hypothesis[] = [
+      keyForTest("key", [0, undefined]),
+      { ...chordForTest("first-dominant-chord", [0, 2]), chord: chord("G") },
+      {
+        ...numeralForTest(
+          "first-dominant",
+          [0, 2],
+          ["first-dominant-chord", "key"],
+        ),
+        ...DOMINANT,
+      },
+      { ...chordForTest("goal-chord", [4, undefined]), chord: chord("G") },
+      {
+        ...numeralForTest("goal", [4, undefined], ["goal-chord", "key"]),
+        ...DOMINANT,
+      },
+      {
+        ...needingAll("cadence", ["goal"]),
+        kind: "Cadence",
+        cadence: "Half",
+        pattern: halfCadence,
+      } as unknown as Hypothesis,
+      {
+        ...needingAll("group", ["cadence"]),
+        kind: "CadencedGroup",
+        pattern: cadencedGroup,
+        cadenceIds: ["cadence"],
+      } as unknown as Hypothesis,
+      ...others,
+    ];
+    return likelihoodsAmong(
+      new Map(hypotheses.map((each) => [each.id, each])),
+      {
+        CadencedGroup: {
+          best: [{ id: "group", from: 0, to: 8 }],
+          alternatives: [],
+          margin: 2,
+        },
+      },
+    ).get("cadence");
+  };
+  /** A dominant pedal in C major from the given event on. */
+  const pedalFrom = (start: number) =>
+    ({
+      ...needingAll("pedal", []),
+      kind: "Pedal",
+      start,
+      chord: chord("G"),
+      pitchClass: 7,
+      noteIds: [],
+      key: { tonic: { letter: "C", alter: 0 }, mode: "Major" },
+    }) as unknown as Hypothesis;
+  /** The chord before, heard as a pedal six-four between the chord from event 0 and the V. */
+  const pedalSixFourBefore = {
+    ...needingAll("embellishing", [
+      "first-dominant-chord",
+      "chord-before",
+      "goal-chord",
+    ]),
+    kind: "EmbellishingChord",
+    start: 2,
+    end: 4,
+    pattern: pedalSixFour,
+    role: "Pedal",
+    key: undefined,
+  } as unknown as Hypothesis;
+
+  it("finds it no likelier than a half where V follows V", () => {
+    expect(likelihoodOfHalfCadence(...chordBefore(DOMINANT))).toBe(0.5);
+  });
+
+  it("finds it as likely as any where V follows a pre-dominant", () => {
+    expect(likelihoodOfHalfCadence(...chordBefore(SUPERTONIC))).toBe(1);
+  });
+
+  it("finds it as likely as any where one reading of the chord before is a pre-dominant", () => {
+    expect(likelihoodOfHalfCadence(...chordBefore(DOMINANT, SUPERTONIC))).toBe(
+      1,
+    );
+  });
+
+  it("finds it no likelier than a half where a dominant pedal begun at an earlier V runs on beneath it", () => {
+    expect(
+      likelihoodOfHalfCadence(...chordBefore(TONIC_SIX_FOUR), pedalFrom(0)),
+    ).toBe(0.5);
+  });
+
+  it("finds it as likely as any where the dominant pedal begins at its own V", () => {
+    expect(
+      likelihoodOfHalfCadence(...chordBefore(TONIC_SIX_FOUR), pedalFrom(4)),
+    ).toBe(1);
+  });
+
+  it("finds it no likelier than a half where the chord before embellishes chords on its root", () => {
+    expect(
+      likelihoodOfHalfCadence(
+        ...chordBefore(TONIC_SIX_FOUR),
+        pedalSixFourBefore,
+      ),
+    ).toBe(0.5);
+  });
+
+  it("finds it as likely as any where the chord before embellishes a chord on another root", () => {
+    expect(
+      likelihoodOfHalfCadence(
+        ...chordBefore(TONIC_SIX_FOUR),
+        { ...chordForTest("first-dominant-chord", [0, 2]), chord: chord("C") },
+        pedalSixFourBefore,
+      ),
+    ).toBe(1);
   });
 });

@@ -14,6 +14,7 @@ import {
   ofKinds,
   Revision,
 } from "#state/harmonicAnalysis/engine/revision.ts";
+import { keyId } from "#state/harmonicAnalysis/patterns/key.ts";
 
 type OfKind<Kind extends Hypothesis["kind"]> = Extract<
   Hypothesis,
@@ -73,6 +74,21 @@ function finderAt<Kind extends Hypothesis["kind"]>(
     known.set(event, all);
     return all;
   };
+}
+
+/** The live numerals in the numeral's key whose chords end where its chord begins. */
+export function numeralsBefore(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  numeral: NumeralHypothesis,
+): readonly NumeralHypothesis[] {
+  const start = hypotheses.get(numeral.chordId)?.start;
+  if (start === undefined) return [];
+  return numeralsOverChordsMeeting(hypotheses, start, start).filter(
+    (each) =>
+      keyId(each.key) === keyId(numeral.key) &&
+      each.end === start &&
+      hypotheses.get(each.chordId)?.end === start,
+  );
 }
 
 /** The live numerals, settled or not, of the chords whose spans meet the events from `from` to `to`, both included. */
