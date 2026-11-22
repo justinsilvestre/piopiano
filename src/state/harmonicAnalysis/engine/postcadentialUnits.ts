@@ -37,7 +37,7 @@ import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
  * How many measures a postcadential unit may span at most, counting the measure its goal begins in: a codetta's longest (Caplin, Cadence, glossary, p. 584).
  * Caplin gives no length for a standing on the dominant; that it takes the codetta's, its ideas being comparable to codettas (p. 38), is a choice.
  */
-const LONGEST_IDEA = 4;
+export const LONGEST_IDEA = 4;
 
 /** The kind of postcadential unit, by the cadence it follows, the cadences that may end it, and the cadences of the key that may not end inside it. */
 type Postcadence = Readonly<{

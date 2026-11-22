@@ -250,6 +250,38 @@ describe("phrases weighed by the engine", () => {
     ).toBe(true);
   });
 
+  /** Eight measures of tonic, pre-dominant and submediant, reaching a perfect authentic cadence in measure 7 that V⁷–I restates in measure 8. */
+  const restatedAtOnce = chords(
+    I,
+    vi,
+    IV,
+    ii,
+    I,
+    vi,
+    IV,
+    ii,
+    I,
+    vi,
+    ii6,
+    V7,
+    I,
+    V7,
+    I,
+    I,
+  );
+
+  it("counts against a phrase ending with a perfect authentic cadence the one it restates at once, though a phrase ending there would be less typical", () => {
+    expect(
+      hypothesisAt(
+        snapshotsOf(restatedAtOnce),
+        15,
+        "phrase:0:14",
+      )?.reasons.find(
+        (each) => each.condition === phraseConditions.noCadenceInside,
+      )?.isMet,
+    ).toBe(false);
+  });
+
   it("hears a phrase under way after a phrase that is ranked behind at its goal but not unlikely", () => {
     // The phrase from the start to the consequent's first chord ends at event 9, ranked behind the antecedent.
     expect(

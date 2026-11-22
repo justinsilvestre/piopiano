@@ -15,6 +15,7 @@
  * Nor does a half cadence whose V goes straight on within its beat with no pause in the melody count inside a phrase, or as passed by one under way,
  * since its V does not end a group (see `dominantGoingOn.ts`); a phrase may still end with it.
  * Nor does an imperfect authentic cadence that the phrase runs on through to a perfect one in the same key, without beginning again as it began (see `wayStationCadence.ts`).
+ * A perfect authentic cadence that the phrase's own goal restates at once in the same key always counts, since it already closes what came before (see `consecutiveCadences.ts`).
  * A phrase also ends where the melody pauses: phrase boundaries are heard at long notes and rests
  * (the gap rule of Temperley, The Cognition of Basic Musical Structures, 2001, chapter 3).
  * From the start of the passage, and from where each phrase ends, a phrase under way is heard as well: one that has begun and not yet reached its cadence.
@@ -25,6 +26,7 @@
 import { equals } from "#core/equals.ts";
 import { assumptions } from "#state/harmonicAnalysis/engine/assumptions.ts";
 import { isHeardAsGoal } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
+import { isRestatedBy } from "#state/harmonicAnalysis/engine/consecutiveCadences.ts";
 import { withLost } from "#state/harmonicAnalysis/engine/derived.ts";
 import { isDominantGoingStraightOn } from "#state/harmonicAnalysis/engine/dominantGoingOn.ts";
 import {
@@ -400,7 +402,8 @@ function phraseWorkedOut(
       within
         .filter(
           (each) =>
-            typicalityCost(heard, start, each.goalStart) <= own &&
+            (isRestatedBy(heard, start, each, cadences) ||
+              typicalityCost(heard, start, each.goalStart) <= own) &&
             !isWayStation(each, cadences, isBegunAgainAfter),
         )
         .flatMap((each) => each.goalEnd ?? []),
