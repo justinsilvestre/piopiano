@@ -38,17 +38,18 @@ export const behindEarlierBeat: BehindRule = {
   offerOf: (heard, leader) => {
     const start = earlierBeginningOf(heard, leader);
     if (start === undefined) return undefined;
+    const between = soundingBetween(heard, start, leader.start);
+    const members = membersAmong(leader.chord, between);
     return {
       chord: leader.chord,
       start,
       reason: {
         condition:
-          "Every note heard from this stronger beat up to where the chord was heard to begin is one of its members, or a dissonance that resolves into one.",
+          members.length === between.length
+            ? "Every note heard from this stronger beat up to where the chord was heard to begin is one of its members."
+            : "Every note heard from this stronger beat up to where the chord was heard to begin is one of its members, or a dissonance that resolves into one.",
         isMet: true,
-        noteIds: membersAmong(
-          leader.chord,
-          soundingBetween(heard, start, leader.start),
-        ).map((note) => note.id),
+        noteIds: members.map((note) => note.id),
       },
     };
   },
