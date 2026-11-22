@@ -3355,5 +3355,14 @@
     "lostIn": "480d15f",
     "answerable": "Chord",
     "note": "Weakened (preferred to offered behind F♯ minor, iii⁶) in the cadenza when the key layer now keeps A major offered a measure longer (to m174) behind the experts' D major over a held dominant, since the held-dominant credits decide only the preference (offered-without-credit.tmp.md). The chord-bass ranking's doubt of a root-position mediant (openingDoubts.ts isDoubtedInRootPosition, KPA p. 101) holds only where the chord is iii in every major key heard, and F♯ minor is vi in A major, so the doubt is lifted and F♯ minor is preferred. With A major withheld from that reader alone, the experts' reading is preferred again. The shared key is preferred as before. Answerable: the mediant doubt, judged against the likeliest key rather than every key heard."
+  },
+  {
+    "piece": "Mozart K283/2",
+    "layer": "Cadence",
+    "where": "m22 b1",
+    "reading": "HC",
+    "lostIn": "d489634",
+    "answerable": "Cadence",
+    "note": "Weakened (preferred to named) when phrase lengths came to be counted in the measures heard: the phrase from m20 is three measures to this HC and four to the V restated at m23 b1, so the phrase-length cost (typicality, Burstein & Straus p. 488, a choice for every phrase) prefers a unit ending on the restated V over the standing on the dominant that follows the HC (Caplin, Cadence, pp. 38, 47). Decided as a permitted loss under typicality (heard-measures-decided.tmp.md)."
   }
 ]
