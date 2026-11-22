@@ -3319,5 +3319,23 @@
     "lostIn": "646af74",
     "answerable": "Cadence",
     "note": "Weakened (preferred to named in hindsight) when the chord layer opened the experts' V7 and V2/IV at mm. 69-70 (a bass after a rest counts the bass before it when chords open): the grouping now ends a phrase at m79, so the phrase m77-m80 is no longer the likeliest, and the PAC is ranked by it. The chords at mm. 77-80 are unchanged (chords-on-lines-bass-opening.tmp.md)."
+  },
+  {
+    "piece": "Mozart K457/2",
+    "layer": "Chord",
+    "where": "m26 b4",
+    "reading": "I in A♭ major",
+    "lostIn": "81c1b91",
+    "answerable": "Chord",
+    "note": "Lost when the A♭ triad held over its root after E♭ (mm. 24-26) was read as a tonic, not as V of D♭ (KPA pp. 256-257): D♭ major is no longer offered at the time, so E♭ minor is among the keys heard at the time from m26 b4.75, one event sooner. The opening price of a chord's notes reads the keys heard (openingDoubts.ts), so A♭m (iv of E♭ minor, with C♭) opens beside A♭ and takes the preference there. Both experts' A♭ major key is preferred with likelihood 1 in both runs (tonicized-triad.tmp.md)."
+  },
+  {
+    "piece": "Mozart K457/2",
+    "layer": "Chord",
+    "where": "m26 b4.75",
+    "reading": "I in A♭ major",
+    "lostIn": "81c1b91",
+    "answerable": "Chord",
+    "note": "Weakened (preferred to offered) by the same cause as m26 b4: A♭m opens beside A♭ once E♭ minor is heard at the time, through the opening price of a chord's notes (openingDoubts.ts). The key there is unchanged (tonicized-triad.tmp.md)."
   }
 ]
