@@ -4,13 +4,14 @@ import { actions } from "#state/app/appAction.ts";
 import type { Inspected } from "#state/page/harmonicAnalysis.ts";
 import {
   changesInWords,
-  expertLabelFor,
+  expertLabelFormsOf,
 } from "#state/page/harmonicAnalysisExpertNumeral.ts";
 import type {
   ExpertBar,
   ExpertRow,
 } from "#state/page/harmonicAnalysisExpertRows.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
+import { FittingForms } from "#view/page/HarmonicAnalysisLabelForms.tsx";
 import { TermButton } from "#view/page/HarmonicAnalysisTerms.tsx";
 import {
   GAP,
@@ -72,6 +73,7 @@ function ExpertBarButton({
   const left = positions.leftAt(bar.start);
   const right = positions.leftAt(bar.end) - GAP;
   const width = Math.max(right - left, 14);
+  const room = plainLabelRoomOf(width);
   const words = changesInWords(bar.label);
   const named =
     words === undefined ? bar.label : `${bar.label}, that is, ${words}`;
@@ -85,6 +87,7 @@ function ExpertBarButton({
           width,
           top: LANE_PADDING,
           "--bar-left": left,
+          "--label-room": room,
         } as CSSProperties
       }
       title={`${row.name}: ${named}`}
@@ -101,7 +104,7 @@ function ExpertBarButton({
       }
     >
       <span className="analysis-bar-label">
-        {expertLabelFor(bar.label, plainLabelRoomOf(width))}
+        <FittingForms forms={expertLabelFormsOf(bar.label)} room={room} />
       </span>
     </button>
   );

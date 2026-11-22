@@ -2,7 +2,6 @@
  * The changes an expert's Roman numeral can carry in brackets, as the When in Rome corpus writes them:
  * `[no3]` leaves a member of the chord out, and `[add4]` adds a note at an interval above the root, raised by `#` or lowered by `b`.
  */
-import { labelWidthOf } from "#state/page/harmonicAnalysisTimeline.ts";
 
 /** The numeral with its changes left out, such as "V7/vi" for "V7[no3][add4]/vi". */
 export function numeralWithoutChanges(numeral: string): string {
@@ -60,12 +59,8 @@ function listOf(names: readonly string[]): string {
     : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
-/**
- * The label to draw on an expert's bar, given the room for it in pixels: the whole label, or else the numeral without its changes,
- * marked as shortened, or else none.
- */
-export function expertLabelFor(label: string, room: number): string {
+/** The forms of the label of an expert's bar, from the widest down: the whole label, and the numeral without its changes, marked as shortened. */
+export function expertLabelFormsOf(label: string): readonly string[] {
   const short = numeralWithoutChanges(label);
-  const forms = short === label ? [label] : [label, `${short}…`];
-  return forms.find((form) => labelWidthOf(form) <= room) ?? "";
+  return short === label ? [label] : [label, `${short}…`];
 }

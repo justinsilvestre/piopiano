@@ -141,3 +141,23 @@ describe("label, in a passage of many listed measures", () => {
     ).toBe("m. 4");
   });
 });
+
+describe("label, in a passage with a second ending", () => {
+  const withEnding = {
+    ...meter,
+    measures: [
+      { number: 23, start: 0, length: 1 },
+      { number: 24, start: 1, length: 1, name: "24b" },
+    ],
+  };
+
+  it("names a time in the second ending by the ending's name", () => {
+    expect(label(withEnding, 1.25)).toBe("Measure 24b, beat 2");
+  });
+
+  it("names a span into the second ending by the ending's name", () => {
+    expect(spanLabel(withEnding, { start: 0.75, end: 1.5 })).toBe(
+      "Measure 23, beat 4 to measure 24b, beat 2",
+    );
+  });
+});

@@ -7,6 +7,7 @@ import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
 import { analysisOfRecord } from "#state/harmonicAnalysis/analysisOfRecord.ts";
 import { AnalysisRecord } from "#state/harmonicAnalysis/analysisRecord.ts";
 import { analysisDeltasOf } from "#state/harmonicAnalysis/engine/analysisDeltas.ts";
+import { measuresWithEndings } from "#state/harmonicAnalysis/measureEndings.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 import type { Step } from "#state/score/step.ts";
 
@@ -51,7 +52,8 @@ export function recordedAnalysisOf(
   passage: PreparedPassage,
   record: AnalysisRecord,
 ): Analysis {
-  const { title, composer, excerpt, musicXml, measures } = passage;
+  const { title, composer, excerpt, musicXml } = passage;
+  const { measures, unplayed } = endingsOf(passage);
   return analysisOfRecord(
     {
       title,
@@ -62,12 +64,29 @@ export function recordedAnalysisOf(
         ? {}
         : { firstMeasureNumber: measures[0].number }),
       measures,
+      ...(unplayed.length === 0 ? {} : { unplayedMeasures: unplayed }),
       scoreSteps: passage.scoreSteps,
       experts: passage.experts,
     },
     record,
   );
 }
+
+/** The passage's measures named as its score numbers its endings, worked out once for each passage, since the analysis is read again as it grows. */
+function endingsOf(
+  passage: PreparedPassage,
+): ReturnType<typeof measuresWithEndings> {
+  const known = endingsByPassage.get(passage);
+  if (known !== undefined) return known;
+  const found = measuresWithEndings(passage.measures, passage.steps);
+  endingsByPassage.set(passage, found);
+  return found;
+}
+
+const endingsByPassage = new WeakMap<
+  PreparedPassage,
+  ReturnType<typeof measuresWithEndings>
+>();
 
 /** The whole analysis of the passage, as the engine works it out, worked out at once. */
 export function analysisOfPrepared(passage: PreparedPassage): Analysis {

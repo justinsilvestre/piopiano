@@ -38,6 +38,7 @@ import {
 import { expertRowsOf } from "#state/page/harmonicAnalysisExpertRows.ts";
 import { homeKeyAt } from "#state/page/harmonicAnalysisHomeKey.ts";
 import { readingNamed } from "#state/page/harmonicAnalysisKeyNames.ts";
+import { labelWidthOf } from "#state/page/harmonicAnalysisLabelForms.ts";
 import type { OpenChordGroup } from "#state/page/harmonicAnalysisOpenChordGroup.ts";
 import { unworkedLeft } from "#state/page/harmonicAnalysisProgress.ts";
 import { scoreStepOf } from "#state/page/harmonicAnalysisScoreSteps.ts";
@@ -50,7 +51,6 @@ import {
   type Bar,
   blocksOf,
   type Lane,
-  labelWidthOf,
   lanes,
   leftOf,
   ROWS_PER_BLOCK,
@@ -67,6 +67,7 @@ import { ExpectedRow } from "#view/page/HarmonicAnalysisExpectedRow.tsx";
 import { ExpertRowView } from "#view/page/HarmonicAnalysisExpertRows.tsx";
 import {
   CadenceForms,
+  FittingForms,
   isLyingBack,
   LabelForms,
 } from "#view/page/HarmonicAnalysisLabelForms.tsx";
@@ -75,11 +76,16 @@ import { RowExpectationsView } from "#view/page/HarmonicAnalysisRowExpectations.
 import { TensionRow } from "#view/page/HarmonicAnalysisTensionRow.tsx";
 import { TermButton } from "#view/page/HarmonicAnalysisTerms.tsx";
 import {
+  barRoomOf,
+  chipLeftBeside,
+  labelEndOf,
+} from "#view/page/harmonicAnalysisBarRoom.ts";
+import {
   GAP,
   LANE_PADDING,
   LEAD_IN,
-  labelRoomOf,
   NARROW_BELOW,
+  plainLabelRoomOf,
   ROW_HEIGHT,
   TIGHT_BELOW,
 } from "#view/page/harmonicAnalysisLayout.ts";
@@ -96,6 +102,9 @@ const BASS_FILL = "var(--analysis-voice-bass)";
  * The score is drawn with a margin of half a pixel per percent of zoom on each side, beyond the highest and lowest note.
  */
 const SCORE_TRIM_PER_ZOOM = 0.3;
+
+/** The room the sheet leaves past the end of the score, in pixels, for what the last notes lead the ear to expect. */
+const ROOM_PAST_END = 200;
 
 /**
  * The score on a single line, with the events and the lanes of hypotheses beneath it, each bar under the music it is about.
@@ -168,7 +177,10 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
       aria-label="Score and analysis"
       data-score-scroller
     >
-      <div className="analysis-sheet" style={{ width: placement?.width }}>
+      <div
+        className="analysis-sheet"
+        style={{ width: placement && placement.width + ROOM_PAST_END }}
+      >
         <div
           className="analysis-score"
           style={
@@ -241,9 +253,10 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
               }}
             />
           )}
-          {positions && (
+          {placement && positions && (
             <MeasureNumbers
               analysis={analysis}
+              placement={placement}
               positions={positions}
               stretch={stretch}
             />
@@ -284,7 +297,6 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
                 <LaneRow
                   lane={lane}
                   positions={positions}
-                  passageEnd={analysis.length}
                   expectations={onRows.get(lane.layer)}
                   inspectedId={inspectedId}
                   openGroup={model.openChordGroup}
@@ -384,7 +396,6 @@ function eventLabel(
 function LaneRow({
   lane,
   positions,
-  passageEnd,
   expectations,
   inspectedId,
   openGroup,
@@ -392,8 +403,6 @@ function LaneRow({
 }: {
   lane: Lane;
   positions: Positions;
-  /** The end of the passage, in whole notes. */
-  passageEnd: number;
   expectations: RowExpectations | undefined;
   inspectedId: string | undefined;
   openGroup: OpenChordGroup | undefined;
@@ -468,13 +477,30 @@ function LaneRow({
       {expectations && (
         <RowExpectationsView
           positions={positions}
-          passageEnd={passageEnd}
           row={expectations}
           chosenId={inspectedId}
+          chipLeftIn={(row, left) =>
+            chipLeftBeside(labelsInRow(lane, row, positions, named), left)
+          }
         />
       )}
     </div>
   );
+}
+
+/** Where the labels of a row of the lane's top block lie, in pixels from the left of the sheet. */
+function labelsInRow(
+  lane: Lane,
+  row: number,
+  positions: Positions,
+  named: (hypothesis: Hypothesis) => Hypothesis,
+): readonly Readonly<{ left: number; right: number }>[] {
+  return lane.bars
+    .filter((bar) => bar.row === row)
+    .map((bar) => ({
+      left: positions.leftAt(bar.start),
+      right: labelEndOf(positions, bar, named),
+    }));
 }
 
 const NO_CHORD = "No chord";
@@ -537,12 +563,12 @@ const BarButton = memo(function BarButton({
   emphasis: Bar["emphasis"];
 }) {
   const dispatch = useAppDispatch();
-  const left = positions.leftAt(start);
-  const right = positions.leftAt(end) - (isLeadIn ? 0 : GAP);
-  const width = Math.max(right - left, 14);
-  const room = Math.max(width, positions.leftAt(roomEnd) - GAP - left);
+  const { left, right, width, room, labelRoom } = barRoomOf(
+    positions,
+    { start, end, roomEnd, isLeadIn },
+    change !== undefined,
+  );
   const liesBack = isLyingBack(hypothesis, right);
-  const labelRoom = labelRoomOf(width, room, change !== undefined);
   return (
     <button
       type="button"
@@ -617,6 +643,7 @@ function DroppedKeyBar({
   const dispatch = useAppDispatch();
   const left = positions.leftAt(bar.start);
   const width = Math.max(positions.leftAt(bar.end) - GAP - left, 14);
+  const room = plainLabelRoomOf(width);
   return (
     <button
       type="button"
@@ -627,6 +654,7 @@ function DroppedKeyBar({
           width,
           top: row * ROW_HEIGHT,
           "--bar-left": left,
+          "--label-room": room,
         } as CSSProperties
       }
       title={dropped.reason}
@@ -637,7 +665,9 @@ function DroppedKeyBar({
         )
       }
     >
-      <span className="analysis-bar-label">{dropped.label}</span>
+      <span className="analysis-bar-label">
+        <FittingForms forms={dropped.labelForms} room={room} />
+      </span>
     </button>
   );
 }

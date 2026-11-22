@@ -11,9 +11,10 @@ import {
 import {
   type Bar,
   type GroupShown,
-  groupLabelFor,
+  groupLabelFormsOf,
 } from "#state/page/harmonicAnalysisTimeline.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
+import { FittingForms } from "#view/page/HarmonicAnalysisLabelForms.tsx";
 import {
   GAP,
   plainLabelRoomOf,
@@ -44,6 +45,7 @@ export function ChordGroupBar({
   const width = Math.max(right - left, 14);
   const ids = idsOf(group.readings);
   const isExpanded = isOpen(open, ids);
+  const room = plainLabelRoomOf(width) - GROUP_OPENER_WIDTH;
   return (
     <button
       type="button"
@@ -54,6 +56,7 @@ export function ChordGroupBar({
           width,
           top: row * ROW_HEIGHT,
           "--bar-left": left,
+          "--label-room": room,
         } as CSSProperties
       }
       aria-expanded={isExpanded}
@@ -61,10 +64,10 @@ export function ChordGroupBar({
       onClick={() => dispatch(actions.harmonicAnalysisChordGroupToggled(ids))}
     >
       <span className="analysis-bar-label">
-        {groupLabelFor(
-          group.readings.length,
-          plainLabelRoomOf(width) - GROUP_OPENER_WIDTH,
-        )}
+        <FittingForms
+          forms={groupLabelFormsOf(group.readings.length)}
+          room={room}
+        />
       </span>
     </button>
   );

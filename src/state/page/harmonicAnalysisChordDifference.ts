@@ -83,7 +83,7 @@ function stretchDifference(
   if (startsElsewhere && endsSooner) {
     const from = beginningOf(meter, reading.start);
     const until = placeOf(meter, reading.end);
-    const measure = ` of m. ${Position.measureOf(meter, reading.start)}`;
+    const measure = ` of m. ${Position.measureNameOf(meter, reading.start)}`;
     return from.endsWith(measure) && until.endsWith(measure)
       ? `, from ${from.slice(0, -measure.length)} until ${until}`
       : `, from ${from} until ${until}`;
@@ -112,12 +112,13 @@ function successionDifference(
 /** A time as a learner would say it: "m. 31" on a barline, and "beat 3 of m. 31" elsewhere. */
 function placeOf(meter: Position.Meter, time: number): string {
   const measure = Position.measureOf(meter, time);
+  const name = Position.measureNameOf(meter, time);
   const beat =
     1 + (time - Position.timeOf(meter, measure, 1)) / meter.beatLength;
-  if (Math.abs(beat - 1) < TOLERANCE) return `m. ${measure}`;
+  if (Math.abs(beat - 1) < TOLERANCE) return `m. ${name}`;
   const whole = Math.floor(beat + TOLERANCE);
   const half = Math.abs(beat - whole - 0.5) < TOLERANCE ? "½" : "";
-  return `beat ${whole}${half} of m. ${measure}`;
+  return `beat ${whole}${half} of m. ${name}`;
 }
 
 /** A time where a reading begins, as a learner would say it: "beat 1 of m. 31" on a barline, so that "from" names a beat, and as `placeOf` elsewhere. */

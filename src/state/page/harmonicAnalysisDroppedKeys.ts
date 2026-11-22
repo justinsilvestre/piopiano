@@ -29,8 +29,12 @@ import {
   type TimeSpan,
 } from "#state/page/harmonicAnalysisTimeSpans.ts";
 
-/** What the trace of a dropped key says. */
-export type DroppedKey = Readonly<{ label: string; reason: string }>;
+/** What the trace of a dropped key says, with the shorter forms of its label from the widest down. */
+export type DroppedKey = Readonly<{
+  label: string;
+  labelForms: readonly string[];
+  reason: string;
+}>;
 
 /** A stretch a key no longer has a bar over, with where it was first offered and where it was last dropped. */
 type Trace = Readonly<{
@@ -192,6 +196,9 @@ function shownOf(analysis: Analysis, eventIndex: number, trace: Trace): Shown {
     isDerived: false,
     dropped: {
       label: `${label} at first`,
+      labelForms: [
+        ...new Set([`${label} at first`, `${keySymbolOf(label)} at first`]),
+      ],
       reason: [
         offeredSentence(analysis, trace),
         trace.dropped &&
@@ -254,4 +261,11 @@ function placeOf(analysis: Analysis, eventIndex: number): string {
 
 function lowerFirst(text: string): string {
   return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
+/** A key named as the numerals' keys are, "G" for G major and "Gm" for G minor, or the label as it is. */
+function keySymbolOf(label: string): string {
+  return label.replace(/^([A-G][♯♭𝄪𝄫]*) (major|minor)$/u, (_, tonic, mode) =>
+    mode === "minor" ? `${tonic}m` : tonic,
+  );
 }

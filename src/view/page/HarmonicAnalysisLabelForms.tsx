@@ -1,10 +1,10 @@
 import type { CSSProperties } from "react";
 import type { Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
-import { labelFormsOf } from "#state/page/harmonicAnalysisLabelForms.ts";
 import {
-  labelFormsFor,
+  labelFormsOf,
   labelWidthOf,
-} from "#state/page/harmonicAnalysisTimeline.ts";
+} from "#state/page/harmonicAnalysisLabelForms.ts";
+import { labelFormsFor } from "#state/page/harmonicAnalysisTimeline.ts";
 
 /**
  * The forms of a bar's label that fit in `room` pixels, the longest first.
@@ -17,7 +17,35 @@ export function LabelForms({
   hypothesis: Hypothesis;
   room: number;
 }) {
-  const forms = labelFormsFor(hypothesis, room);
+  return <FormSpans forms={labelFormsFor(hypothesis, room)} room={room} />;
+}
+
+/**
+ * The forms of a label, given from the widest down, that fit in `room` pixels.
+ * The stylesheet shows them as it shows a reading's label: the longest that still fits beside the row names, or none.
+ */
+export function FittingForms({
+  forms,
+  room,
+}: {
+  forms: readonly string[];
+  room: number;
+}) {
+  return (
+    <FormSpans
+      forms={forms.filter((form) => labelWidthOf(form) <= room)}
+      room={room}
+    />
+  );
+}
+
+function FormSpans({
+  forms,
+  room,
+}: {
+  forms: readonly string[];
+  room: number;
+}) {
   const widthOf = (form: string | undefined) =>
     form === undefined ? NEVER_FITS : Math.min(labelWidthOf(form), room);
   return forms.map((form, index) => (
