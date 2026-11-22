@@ -254,6 +254,27 @@ score-sheet[single-line] .score-sheet-canvas {
   border-radius: 0 0 6px 0;
 }
 
+/* Under a row's name, the button that opens the rows folded away, or folds them again. */
+.analysis-lane-fold {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  display: block;
+  padding: 1px 8px;
+  border: none;
+  border-radius: 0 6px 6px 0;
+  font: inherit;
+  font-size: 0.66rem;
+  line-height: 1.2;
+  color: var(--color-primary-ink);
+  background: color-mix(in srgb, var(--color-surface) 85%, transparent);
+  cursor: pointer;
+}
+
+.analysis-lane-fold:hover {
+  text-decoration: underline;
+}
+
 /* One dot for each note */
 
 .analysis-event {

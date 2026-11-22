@@ -177,6 +177,23 @@ describe("harmonicAnalysis update of the tension and next note rows", () => {
   });
 });
 
+describe("harmonicAnalysis update of a folded row", () => {
+  const opened = () =>
+    update(actions.harmonicAnalysisRowToggled("Phrase"), init)[0];
+
+  it("opens the row", () => {
+    expect(opened().rowsOpened.has("Phrase")).toBe(true);
+  });
+
+  it("folds it again when toggled once more", () => {
+    const [model] = update(
+      actions.harmonicAnalysisRowToggled("Phrase"),
+      opened(),
+    );
+    expect(model.rowsOpened.has("Phrase")).toBe(false);
+  });
+});
+
 const triad = { kind: "Term", term: "Triad" } as const;
 const anchor = { left: 100, top: 200, right: 140, bottom: 220 };
 const elsewhere = { left: 300, top: 400, right: 340, bottom: 420 };
