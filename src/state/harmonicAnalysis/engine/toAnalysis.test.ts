@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { hypothesesOf } from "#state/harmonicAnalysis/analysis.ts";
+import {
+  hypothesesOf,
+  type Revision,
+} from "#state/harmonicAnalysis/analysis.ts";
 import { beliefIn, beliefsAt } from "#state/harmonicAnalysis/belief.ts";
 import { chords } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
-import { toAnalysis } from "#state/harmonicAnalysis/engine/toAnalysis.ts";
+import {
+  asEmerging,
+  toAnalysis,
+} from "#state/harmonicAnalysis/engine/toAnalysis.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 import {
@@ -124,6 +130,31 @@ describe("toAnalysis, on the opening of Clementi's Sonatina", () => {
       .filter((each) => each.pattern?.id.startsWith("tonic-"))
       .map((each) => each.layer);
     expect(new Set(layers)).toEqual(new Set(["Function"]));
+  });
+
+  it("shows the groups of phrases closed by a cadence in a row of their own", () => {
+    const layers = hypothesesOf(engineClementiSonatina())
+      .filter((each) => each.pattern?.id === "cadenced-group")
+      .map((each) => each.layer);
+    expect(new Set(layers)).toEqual(new Set(["Group"]));
+  });
+});
+
+describe("asEmerging", () => {
+  const recovery: Revision = {
+    hypothesisId: "closing-section:4:9",
+    kind: "Recovery",
+    evidence: [],
+  };
+
+  it("tells a revision of a hypothesis first shown at the event as its emergence", () => {
+    expect(
+      asEmerging([recovery], new Set([recovery.hypothesisId]))[0]?.kind,
+    ).toBe("Emergence");
+  });
+
+  it("leaves the revision of a hypothesis shown before as it is", () => {
+    expect(asEmerging([recovery], new Set())[0]?.kind).toBe("Recovery");
   });
 });
 

@@ -1,5 +1,5 @@
 /**
- * Keys named by how they relate to the home key (see `harmonicAnalysisHomeKey.ts`), wherever the analysis page shows them, forms of phrases named as the textbook names them,
+ * Keys named by how they relate to the home key (see `harmonicAnalysisHomeKey.ts`), wherever the analysis page shows them, forms of phrases named as the textbook names them, groups of phrases named in plain words,
  * and readings of a Roman numeral's chord named with the numeral's key.
  */
 import {
@@ -18,10 +18,11 @@ import {
   keyName,
 } from "#state/harmonicAnalysis/patterns/key.ts";
 import { READINGS_BESIDE_A_NUMERAL } from "#state/page/harmonicAnalysisBarsShown.ts";
+import { groupNamed } from "#state/page/harmonicAnalysisGroupNames.ts";
 import { phraseFormNamed } from "#state/page/harmonicAnalysisPhraseNames.ts";
 
 /**
- * The reading as the page shows it: a key named as `keyReadingNamed` names it, a form of phrase as `phraseFormNamed` names it,
+ * The reading as the page shows it: a key named as `keyReadingNamed` names it, a form of phrase as `phraseFormNamed` names it, a group of phrases as `groupNamed` names it,
  * and a reading of a Roman numeral's chord as an embellishing chord, such as a cadential six-four, with the numeral's key before it,
  * as in "Am: Cad⁶₄", keeping its own label for a narrow bar.
  */
@@ -31,6 +32,7 @@ export function readingNamed(
   home: Key | undefined,
 ): Hypothesis {
   if (hypothesis.layer === "Phrase") return phraseFormNamed(hypothesis);
+  if (hypothesis.layer === "Group") return groupNamed(hypothesis);
   if (!READINGS_BESIDE_A_NUMERAL.includes(hypothesis.pattern?.id ?? ""))
     return keyReadingNamed(hypothesis, home);
   const known = keyedKept.get(hypothesis);

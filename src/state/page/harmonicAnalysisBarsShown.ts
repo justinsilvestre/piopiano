@@ -14,6 +14,7 @@ import {
   compareByLikelihood,
   standingIn,
 } from "#state/harmonicAnalysis/belief.ts";
+import { rankFinder } from "#state/harmonicAnalysis/beliefRank.ts";
 import {
   cadentialSixFour,
   neighborDominantChord,
@@ -33,7 +34,7 @@ export type Shown = Readonly<{
 
 /**
  * The hypotheses with bars at an event: those shown there (see `shownAt`) that go with the interpretation given (see `alongsideFilter`),
- * leaving out those a user could not tell from a likelier one, and those that another stands in for.
+ * leaving out groups of phrases far less likely than their rivals (see `worthABarFilter`), those a user could not tell from a likelier one, and those that another stands in for.
  * A hypothesis stands in for one it rests on when both lie in the same lane over the same stretch and it is no less likely:
  * it names the same music more exactly, as "Parallel period" does for "Period", or "Sentence" for "Phrase".
  * The chosen hypothesis always has its bar.
@@ -45,8 +46,15 @@ export function barsShownAt(
   chosenId: string | undefined,
   stretch?: Stretch,
 ): readonly Shown[] {
+  const isWorthABar = worthABarFilter(analysis, eventIndex, chosenId);
+  const isAlongside = alongsideFilter(
+    analysis,
+    eventIndex,
+    memberIds,
+    chosenId,
+  );
   const alongside = shownAt(analysis, eventIndex, stretch).filter(
-    alongsideFilter(analysis, eventIndex, memberIds, chosenId),
+    (belief) => isWorthABar(belief) && isAlongside(belief),
   );
   const isTaken = (belief: Belief) =>
     memberIds?.has(belief.hypothesis.id) ?? true;
@@ -84,6 +92,22 @@ export function barsShownAt(
 }
 
 const TOLERANCE = 1e-9;
+
+/**
+ * Whether a reading is worth a bar of its own: any reading outside the groups row, the chosen one, and a group of phrases that is not far less likely than its rivals.
+ * The engine weighs many ways of grouping a long passage's phrases, and the far less likely ones would bury the groups worth comparing.
+ */
+function worthABarFilter(
+  analysis: Analysis,
+  eventIndex: number,
+  chosenId: string | undefined,
+): (belief: Belief) => boolean {
+  const rankOf = rankFinder(analysis, eventIndex);
+  return (belief) =>
+    belief.hypothesis.layer !== "Group" ||
+    belief.hypothesis.id === chosenId ||
+    rankOf(belief) !== "FarBehind";
+}
 
 /** Whether two hypotheses lie in the same lane over the same stretch of the passage. */
 function isDrawnAlike(first: Belief, second: Belief): boolean {

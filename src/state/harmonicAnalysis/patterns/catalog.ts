@@ -2,6 +2,9 @@
 
 import {
   authenticCadence,
+  cadencedGroup,
+  cadencedGroupBegun,
+  closingSection,
   deceptiveCadence,
   deceptiveProgression,
   evadedCadence,
@@ -13,6 +16,7 @@ import {
   phrase,
   phrygianCadence,
   plagalCadence,
+  standingOnTheDominant,
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import {
   chordEntries,
@@ -104,6 +108,10 @@ export const patterns: readonly Pattern[] = [
   halfCadence,
   phrygianCadence,
   phrase,
+  cadencedGroup,
+  cadencedGroupBegun,
+  closingSection,
+  standingOnTheDominant,
   ...sentencePatterns,
   ...periodPatterns,
 ];

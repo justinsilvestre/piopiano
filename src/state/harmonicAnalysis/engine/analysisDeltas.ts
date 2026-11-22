@@ -22,8 +22,9 @@ import { BassJoiner } from "#state/harmonicAnalysis/engine/joinedBasses.ts";
 import { keysChanged } from "#state/harmonicAnalysis/engine/mapAsOf.ts";
 import type { RankedKind } from "#state/harmonicAnalysis/engine/ranking.ts";
 import {
+  asEmerging,
   describedOf,
-  isOpening,
+  isShowing,
   isShown,
 } from "#state/harmonicAnalysis/engine/toAnalysis.ts";
 import { revisionsOf } from "#state/harmonicAnalysis/engine/toRevisions.ts";
@@ -74,7 +75,10 @@ export class DeltaFinder {
     return {
       onset: this.#onsetOf(event),
       heard: heardInWords(this.#observations, event),
-      revisions: revisionsOf(snapshot, before, shownIds, this.#onsetOf),
+      revisions: asEmerging(
+        revisionsOf(snapshot, before, shownIds, this.#onsetOf),
+        new Set(openedIds),
+      ),
       held: {
         hypotheses: entriesChanged(before?.hypotheses, snapshot.hypotheses),
         likelihoods: entriesChanged(before?.likelihoods, snapshot.likelihoods),
@@ -108,7 +112,7 @@ export class DeltaFinder {
     const opened: string[] = [];
     for (const change of snapshot.changes) {
       const id = change.hypothesisId;
-      if (this.#shownIds.has(id) || !isOpening(change.kind)) continue;
+      if (this.#shownIds.has(id) || !isShowing(snapshot, change)) continue;
       if (!isShown(snapshot, id)) continue;
       this.#shownIds.add(id);
       opened.push(id);
