@@ -141,7 +141,8 @@ function isLeadersCopyAmong(
 
 /**
  * Whether the numeral is of a chord offered behind another (see `chordsBehind.ts`) where the same chord is found as a chord of its own over the events it holds,
- * as its leader or the chord before it is. A chord offered behind is never the chord preferred, so nothing that groups chords into larger units completes on it there.
+ * as a leader of the same chord is, not counting a chord that ends where it begins.
+ * A chord offered behind is never the chord preferred, so nothing that groups chords into larger units completes on it where the chord itself would serve.
  */
 export function isOfChordFoundElsewhere(
   hypotheses: ReadonlyMap<string, Hypothesis>,
@@ -159,6 +160,7 @@ export function isOfChordFoundElsewhere(
       each.kind === "Chord" &&
       each.behind === undefined &&
       isLive(each) &&
+      (each.end === undefined || each.end > chord.start) &&
       chordId(each.chord) === chordId(chord.chord),
   );
 }
