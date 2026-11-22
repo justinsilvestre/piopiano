@@ -16,7 +16,6 @@ import {
   type Belief,
   beliefIn,
   changesAt,
-  compareByLikelihood,
   heardUntil,
 } from "#state/harmonicAnalysis/belief.ts";
 import type { Rank } from "#state/harmonicAnalysis/beliefRank.ts";
@@ -41,6 +40,7 @@ import {
   placedInLane,
   rankShownFinder,
 } from "#state/page/harmonicAnalysisLanePlacement.ts";
+import { leaderFinder } from "#state/page/harmonicAnalysisLeaders.ts";
 import {
   firstEventFrom,
   onsetsOf,
@@ -68,7 +68,7 @@ export type Bar = Readonly<{
   /** The time up to which the bar's row holds no other bar, so that a label too long for the bar may run on that far. */
   roomEnd: number;
   /**
-   * Whether none of its rivals is likelier, or is as likely and fits its pattern better.
+   * Whether none of its rivals stands ahead of it: called likelier by its word, or called as likely and likelier or fitting its pattern better.
    * A key weighed by place leads where `keyRankFinder` ranks it most likely, and a group of phrases where it belongs to the most likely way of hearing.
    */
   leads: boolean;
@@ -147,13 +147,13 @@ function lanesWorkedOut(
     ]),
   );
   const emphasisOf = emphasis(analysis, eventIndex, chosenId);
-  const isLeading = leaderFinder(analysis, eventIndex);
   const memberIds = interpretationFollowed(
     analysis,
     eventIndex,
     chosenId,
   )?.memberIds;
   const rankOf = rankShownFinder(analysis, eventIndex, memberIds);
+  const isLeading = leaderFinder(analysis, eventIndex, rankOf);
   const keyRankOf = keyRankFinder(analysis, eventIndex);
   const isKeyLeading = (belief: Belief) => {
     const rank = keyRankOf(belief);
@@ -313,18 +313,6 @@ export function leftOf(
   const lastLeft = placement.lefts[last] ?? 0;
   const after = placement.lefts[last + 1];
   return after !== undefined && after > lastLeft ? after : placement.width;
-}
-
-/** Whether a bar's hypothesis has no rival ahead of it among the hypotheses proposed by the event: none likelier, and none as likely that fits its pattern better. */
-function leaderFinder(
-  analysis: Analysis,
-  eventIndex: number,
-): (belief: Belief) => boolean {
-  return (belief) =>
-    rivalIdsBy(analysis, belief.hypothesis.id, eventIndex).every((id) => {
-      const rival = beliefIn(analysis, id, eventIndex);
-      return rival === undefined || compareByLikelihood(rival, belief) >= 0;
-    });
 }
 
 /** How each bar relates to the chosen hypothesis, or nothing if none is chosen or the chosen one is not proposed yet. */
