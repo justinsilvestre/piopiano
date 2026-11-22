@@ -12,6 +12,9 @@
  * Once the key the opening assumes is known, the preferred labelling is that of a search in which a labelling that begins in a key on another tonic pays one change of key (see `keyOpening.ts`).
  * Temperley allows such a primacy factor as a preference rule (The Cognition of Basic Musical Structures, p. 193), so it is confined to the preference, a choice:
  * a key is offered where it is within the margin in either search, and its shortfall is the smaller of the two.
+ * The credits for staying in a key likewise decide only the preference, so a key is also offered where it is within the margin in a search without them.
+ * The same secondary dominant can be heard as tonicizing a chord in the key of the passage, or, where the music goes on in the key of the chord it resolves to, as a change of key to it
+ * (Kostka, Payne and Almén, Tonal Harmony, 8th ed., p. 256), so a held dominant chooses between two hearings without making the other unreasonable.
  */
 import { shortfallsWithParallelModes } from "#state/harmonicAnalysis/engine/keyParallelModes.ts";
 import { KEY_COUNT } from "#state/harmonicAnalysis/engine/keyProfiles.ts";
@@ -49,6 +52,8 @@ export type KeySearchState = Readonly<{
   forwardRows: Float64Array[];
   /** The forward rows of the search that charges a labelling beginning away from the opening tonic, while that tonic is known. */
   chargedRows: Float64Array[];
+  /** The forward rows of the search without the credits for staying in a key. */
+  uncreditedRows: Float64Array[];
   scoreRows: Float64Array[];
   creditRows: (Float64Array | undefined)[];
   pitchClassRows: number[];
@@ -79,6 +84,7 @@ export function newKeySearch(): KeySearchState {
   return {
     forwardRows: [],
     chargedRows: [],
+    uncreditedRows: [],
     scoreRows: [],
     creditRows: [],
     pitchClassRows: [],
@@ -172,6 +178,12 @@ export function searchKeys(
           penalty,
           openingTonic,
         });
+  const uncredited = forwardsFrom(state.uncreditedRows[from - 1], {
+    scores,
+    credits: [],
+    penalty,
+    openingTonic: undefined,
+  });
   const latest = forwards[forwards.length - 1] as Forward;
   const remembered = earliestRemembered(segments.secondsAt, from);
   const reaching = [...state.scoreRows.slice(remembered, from), ...scores];
@@ -206,13 +218,15 @@ export function searchKeys(
       penalty,
     ),
   };
-  const preferring =
+  const preferring = withSmallerShortfalls(
     charged === undefined
       ? withReturns
-      : withCharge(
-          withReturns,
-          weighedFrom(charged, backward.rows.slice(offset)),
-        );
+      : weighedFrom(charged, backward.rows.slice(offset)),
+    [
+      ...(charged === undefined ? [] : [withReturns]),
+      weighedFrom(uncredited, backwardRows(scores, [], penalty).rows),
+    ],
+  );
   const weighed = {
     ...preferring,
     shortfalls: shortfallsWithParallelModes(
@@ -230,7 +244,12 @@ export function searchKeys(
     ),
   };
   const frozenCount = Math.max(from, Math.min(windowStart, last));
-  freeze(state, { weighed, forwards, charged, credits }, from, frozenCount);
+  freeze(
+    state,
+    { weighed, forwards, charged, uncredited, credits },
+    from,
+    frozenCount,
+  );
   return {
     state: { ...state, completeCount: last, frozenCount },
     segmentCount: segments.count,
@@ -294,13 +313,19 @@ function withOpeningTonic(
   };
 }
 
-/** The preferred labelling of the search that charges the opening, with each key's smaller shortfall of the two searches. */
-function withCharge(plain: Weighed, charged: Weighed): Weighed {
+/** The preferred labelling of the search that decides the preference, with each key's smallest shortfall over it and the other searches. */
+function withSmallerShortfalls(
+  preferring: Weighed,
+  others: readonly Weighed[],
+): Weighed {
   return {
-    preferred: charged.preferred,
-    cameFrom: charged.cameFrom,
-    shortfalls: plain.shortfalls.map((shortfall, at) =>
-      Math.min(shortfall, charged.shortfalls[at] ?? Infinity),
+    ...preferring,
+    shortfalls: preferring.shortfalls.map((shortfall, at) =>
+      others.reduce(
+        (smallest, other) =>
+          Math.min(smallest, other.shortfalls[at] ?? Infinity),
+        shortfall,
+      ),
     ),
   };
 }
@@ -436,12 +461,13 @@ type Found = Readonly<{
   weighed: Weighed;
   forwards: readonly Forward[];
   charged: readonly Forward[] | undefined;
+  uncredited: readonly Forward[];
   credits: readonly (Float64Array | undefined)[];
 }>;
 
 function freeze(
   state: KeySearchState,
-  { weighed, forwards, charged, credits }: Found,
+  { weighed, forwards, charged, uncredited, credits }: Found,
   from: number,
   until: number,
 ): void {
@@ -452,6 +478,8 @@ function freeze(
     if (charged !== undefined)
       state.chargedRows[segment] =
         charged[at]?.row ?? new Float64Array(KEY_COUNT);
+    state.uncreditedRows[segment] =
+      uncredited[at]?.row ?? new Float64Array(KEY_COUNT);
     state.creditRows[segment] = credits[at];
     state.frozenPreferred[segment] = weighed.preferred[at] ?? 0;
     state.frozenShortfalls[segment] = weighed.shortfalls.slice(
