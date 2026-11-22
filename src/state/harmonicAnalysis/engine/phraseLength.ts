@@ -2,7 +2,10 @@
 import { assumptions } from "#state/harmonicAnalysis/engine/assumptions.ts";
 import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
 
-/** How many measures a phrase from one event to its goal at another spans, counting the measure its goal begins in. */
+/**
+ * How many measures a phrase from one event to its goal at another spans, counting the measure its goal begins in.
+ * The measures are counted as heard, not by their printed numbers, which skip an ending not played.
+ */
 export function measuresBetween(
   heard: Heard,
   start: number,
@@ -12,7 +15,7 @@ export function measuresBetween(
   const goal = heard.events[goalStart];
   return first === undefined || goal === undefined
     ? 0
-    : goal.measureNumber - first.measureNumber + 1;
+    : goal.heardMeasure - first.heardMeasure + 1;
 }
 
 /** Whether a phrase from one event to its goal at another spans at least the fewest measures the analysis assumes a phrase has. */

@@ -106,7 +106,7 @@ function isInTypicalPhraseMeasure(
 }
 
 /**
- * The measure the event falls in, counted from the first downbeat at or after the phrase's start:
+ * The measure the event falls in, counted as heard from the first downbeat at or after the phrase's start:
  * notes before that downbeat are an upbeat, which belongs to the phrase but adds no measure.
  */
 function measuresFromFirstDownbeat(
@@ -116,7 +116,7 @@ function measuresFromFirstDownbeat(
 ): number {
   const first = heard.events[start];
   if (first === undefined) return 0;
-  const counted = event.measureNumber - first.measureNumber + 1;
+  const counted = event.heardMeasure - first.heardMeasure + 1;
   return isUpbeat(heard, first) ? counted - 1 : counted;
 }
 
@@ -124,7 +124,7 @@ function measuresFromFirstDownbeat(
 function isUpbeat(heard: Heard, event: ObservedEvent): boolean {
   if (!isDownbeat(event)) return true;
   const following = heard.events.find(
-    (each) => each.measureNumber > event.measureNumber,
+    (each) => each.heardMeasure > event.heardMeasure,
   );
   return (
     following !== undefined &&
@@ -177,9 +177,8 @@ function isAfterHeldPreDominant(
     const first = heard.events[start];
     return (
       first !== undefined &&
-      (first.measureNumber < landing.measureNumber - 1 ||
-        (first.measureNumber === landing.measureNumber - 1 &&
-          isDownbeat(first)))
+      (first.heardMeasure < landing.heardMeasure - 1 ||
+        (first.heardMeasure === landing.heardMeasure - 1 && isDownbeat(first)))
     );
   };
   return endingAt(arrival).some(
