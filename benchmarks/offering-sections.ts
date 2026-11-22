@@ -17,6 +17,11 @@ import {
   momentTable,
 } from "./moment-report.ts";
 import { summedMomentFigures } from "./moments-by-agreement.ts";
+import {
+  NEVER_OFFERED_SPLIT_EXPLANATION,
+  neverOfferedSplitTable,
+} from "./never-offered-report.ts";
+import { summedSplits } from "./never-offered-split.ts";
 import { summedTimings } from "./offer-timing.ts";
 import {
   CORRECTED_EXPLANATION,
@@ -46,6 +51,14 @@ export function agreedSections(
     "### Where the experts agree, how the engine parts from their reading",
     PARTING_EXPLANATION,
     partingTable(rows),
+    "### Where the experts agree, the chord time never offered, by whether their chord is offered nearby",
+    NEVER_OFFERED_SPLIT_EXPLANATION,
+    neverOfferedSplitTable(
+      groups.map((group) => ({
+        name: markedName(group),
+        split: summedSplits(group.pieces.map((piece) => piece.neverOffered)),
+      })),
+    ),
     ...placeSections(groups, placeTable),
     ...bassPartingSections(groups, placeTable),
     "### How soon the experts' reading is offered",
