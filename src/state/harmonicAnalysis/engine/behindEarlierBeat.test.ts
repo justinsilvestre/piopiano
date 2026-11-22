@@ -82,6 +82,58 @@ const heldOverTheDownbeat = (
   },
 ];
 
+/** A, D, then E7 with its B and G♯ a beat before its root and seventh, then A: a progression through a chord offered from the earlier beat. */
+const toTonic: readonly TestEvent[] = [
+  {
+    at: 0,
+    notes: [left("A2", 1 / 2), right("C#4", 1 / 2), right("E4", 1 / 2)],
+  },
+  {
+    at: 1 / 2,
+    notes: [left("D3", 1 / 2), right("F#4", 1 / 2), right("A4", 1 / 2)],
+  },
+  { at: 1, notes: [left("B3", 1 / 4), right("G#4", 1 / 4)] },
+  {
+    at: 5 / 4,
+    notes: [left("E3", 1 / 4), right("G#4", 1 / 4), right("D5", 1 / 4)],
+  },
+  {
+    at: 3 / 2,
+    notes: [left("A2", 1 / 2), right("C#5", 1 / 2), right("E4", 1 / 2)],
+  },
+];
+
+/** C, then F with its C held over the downbeat, then G whose third the C delays, then C: a progression through a chord offered from the downbeat. */
+const throughTheSuspension: readonly TestEvent[] = [
+  {
+    at: 0,
+    notes: [left("C3", 1 / 2), right("E4", 1 / 2), right("G4", 1 / 2)],
+  },
+  {
+    at: 1 / 2,
+    notes: [
+      left("F3", 1 / 2),
+      right("F4", 1 / 2),
+      right("A4", 1 / 2),
+      right("C5", 9 / 16),
+    ],
+  },
+  {
+    at: 1,
+    notes: [left("G2", 1 / 2), right("D4", 1 / 2), right("G4", 1 / 2)],
+  },
+  { at: 17 / 16, notes: [right("B4", 7 / 16)] },
+  {
+    at: 3 / 2,
+    notes: [
+      left("C3", 1 / 2),
+      right("E4", 1 / 2),
+      right("G4", 1 / 2),
+      right("C5", 1 / 2),
+    ],
+  },
+];
+
 describe("behindEarlierBeat", () => {
   describe("where a chord's notes on a stronger earlier beat come before the notes that tell it apart", () => {
     const held = seventhAfterNotesHeld(1 / 4);
@@ -116,29 +168,24 @@ describe("behindEarlierBeat", () => {
   });
 
   it("leaves an authentic cadence from the chord opened later resting on that chord alone", () => {
-    const toTonic: readonly TestEvent[] = [
-      {
-        at: 0,
-        notes: [left("A2", 1 / 2), right("C#4", 1 / 2), right("E4", 1 / 2)],
-      },
-      {
-        at: 1 / 2,
-        notes: [left("D3", 1 / 2), right("F#4", 1 / 2), right("A4", 1 / 2)],
-      },
-      { at: 1, notes: [left("B3", 1 / 4), right("G#4", 1 / 4)] },
-      {
-        at: 5 / 4,
-        notes: [left("E3", 1 / 4), right("G#4", 1 / 4), right("D5", 1 / 4)],
-      },
-      {
-        at: 3 / 2,
-        notes: [left("A2", 1 / 2), right("C#5", 1 / 2), right("E4", 1 / 2)],
-      },
-    ];
     const { snapshot, chords } = offeredBehind(toTonic);
     const behindIds = new Set(chords.map((each) => each.id));
     const groundsBehind = [...snapshot.hypotheses.values()].flatMap((each) =>
       each.kind === "Cadence" && each.cadence === "Authentic" && isLive(each)
+        ? each.restsOn.filter((id) => {
+            const ground = snapshot.hypotheses.get(id);
+            return ground?.kind === "Numeral" && behindIds.has(ground.chordId);
+          })
+        : [],
+    );
+    expect(groundsBehind).toEqual([]);
+  });
+
+  it("leaves no progression resting on the chord offered from the earlier beat", () => {
+    const { snapshot, chords } = offeredBehind(throughTheSuspension);
+    const behindIds = new Set(chords.map((each) => each.id));
+    const groundsBehind = [...snapshot.hypotheses.values()].flatMap((each) =>
+      each.kind === "Progression" && isLive(each)
         ? each.restsOn.filter((id) => {
             const ground = snapshot.hypotheses.get(id);
             return ground?.kind === "Numeral" && behindIds.has(ground.chordId);

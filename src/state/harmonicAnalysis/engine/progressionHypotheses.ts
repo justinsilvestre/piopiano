@@ -16,6 +16,7 @@ import type {
   ProgressionHypothesis,
   Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { isOfChordFoundElsewhere } from "#state/harmonicAnalysis/engine/placeLookup.ts";
 import {
   chainStartsNear,
   changedVersions,
@@ -103,7 +104,10 @@ export function derivedProgressions(
       hypotheses,
       [...near].flatMap((id) => {
         const each = hypotheses.get(id);
-        return each?.kind === "Numeral" ? [each] : [];
+        return each?.kind === "Numeral" &&
+          !isOfChordFoundElsewhere(hypotheses, each)
+          ? [each]
+          : [];
       }),
     ),
   );
@@ -117,7 +121,10 @@ export function derivedProgressions(
     );
 }
 
-/** Finds the live numerals, settled or not, whose spans meet an event, each holding its function in a progression. */
+/**
+ * Finds the live numerals, settled or not, whose spans meet an event, each holding its function in a progression,
+ * leaving out those of a chord offered behind where the same chord is found as a chord of its own.
+ */
 function numeralsAroundFinder(
   hypotheses: ReadonlyMap<string, Hypothesis>,
 ): (event: number) => readonly NumeralHypothesis[] {
@@ -128,7 +135,9 @@ function numeralsAroundFinder(
       withFunctions(
         hypotheses,
         meeting(hypotheses, ["Numeral"], event, event).flatMap((each) =>
-          each.kind === "Numeral" ? [each] : [],
+          each.kind === "Numeral" && !isOfChordFoundElsewhere(hypotheses, each)
+            ? [each]
+            : [],
         ),
       );
     known.set(event, found);
