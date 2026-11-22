@@ -1,14 +1,13 @@
 /**
  * The colors a score's notes are drawn in when note colors are on.
- * Each note head takes the color of its scale degree, or with fixed do of its letter name.
- * A sharp leans toward the degree above and a flat toward the degree below, so a sharp sign written before a note is filled with the next degree's color and a flat sign with the previous one's.
- * Each sign of a key signature is filled with the color of the note it raises or lowers.
- * A natural sign is filled with its note's own color.
- * Every note head has a thin black outline, except a raised or lowered note, whether by the key signature or a written accidental, which is outlined in the color of the degree it leans toward.
+ * Each note glows in the color of its scale degree, or with fixed do of its letter name.
+ * A sharp leans toward the degree above and a flat toward the degree below, so a raised note carries a cue in the next degree's color and a lowered note one in the previous degree's.
+ * A note that sounds as the next natural note, such as E sharp or a double sharp, glows in that note's color instead.
+ * Each written accidental sign, and each sign of a key signature, is filled with a lighter shade of the color of the note it belongs to.
  */
 
 import { modBy } from "#core/basics.ts";
-import { lightened } from "#core/color.ts";
+import { darkerThan, lightened, mixedWithWhite, vivid } from "#core/color.ts";
 import type { Basis, Coloring, Staves } from "#state/noteColors.ts";
 import * as NoteColors from "#state/noteColors.ts";
 import type { Key, Letter, Spelling } from "#state/score/key.ts";
@@ -37,16 +36,27 @@ export type WrittenAccidental =
   | "DoubleSharp"
   | "DoubleFlat";
 
-/** The colors of one note: its head, its outline, and the fill of its written accidental. */
+/** How one note is colored. */
 export type NoteLook = Readonly<{
-  head: string;
-  outline: string;
+  /** The color glowing behind the note head. */
+  glow: string;
+  /** Where the glow sits: around the head, or where the note one letter above or below would be written. */
+  glowAt: GlowPlace;
+  /** The color of the thin line between the head and its glow. */
+  paleLine: string;
+  /** What marks the note as raised or lowered a half step. */
+  cue: Cue | undefined;
+  /** The color filling the sign of the note's written accidental. */
   accidentalFill: string | undefined;
 }>;
 
-/** The outline of a note that is neither raised nor lowered. */
-export const PLAIN_OUTLINE = "#000000";
+export type GlowPlace = "Head" | "NoteAbove" | "NoteBelow";
 
+/** A raised note's cue leans toward the note above, a lowered note's toward the note below, each in its own finished color. */
+export type Cue = Readonly<{ kind: "Sharp" | "Flat"; color: string }>;
+
+/** How far the pale line's color is mixed toward white. */
+const PALE_LINE_WHITE = 0.8;
 const LETTERS = ["C", "D", "E", "F", "G", "A", "B"] as const;
 const SHARPS_ORDER = ["F", "C", "G", "D", "A", "E", "B"] as const;
 const FLATS_ORDER = ["B", "E", "A", "D", "G", "C", "F"] as const;
@@ -84,16 +94,15 @@ export function noteLook(
   signature: KeySignature,
 ): NoteLook {
   const slot = slotOf(coloring, spelling.letter, signature);
+  const own = colorAt(coloring, slot);
+  const sounding = soundingStep(spelling);
+  const glow = colorAt(coloring, slot + sounding);
   return {
-    head: colorAt(coloring, slot),
-    outline:
-      spelling.alteration === 0
-        ? PLAIN_OUTLINE
-        : colorAt(coloring, slot + Math.sign(spelling.alteration)),
-    accidentalFill:
-      written === undefined
-        ? undefined
-        : lightened(colorAt(coloring, slot + accidentalLean(written))),
+    glow,
+    glowAt: Math.abs(spelling.alteration) >= 2 ? placeOf(sounding) : "Head",
+    paleLine: mixedWithWhite(glow, PALE_LINE_WHITE),
+    cue: sounding === 0 ? cueOf(coloring, slot, spelling) : undefined,
+    accidentalFill: written === undefined ? undefined : lightened(own),
   };
 }
 
@@ -131,16 +140,32 @@ function colorAt(coloring: NoteColoring, slot: number): string {
   return coloring.colors[modBy(7, slot)] ?? "#000000";
 }
 
-/** Which way a written accidental leans: toward the degree above, the degree below, or its own. */
-function accidentalLean(written: WrittenAccidental): number {
-  switch (written) {
-    case "Sharp":
-    case "DoubleSharp":
-      return 1;
-    case "Flat":
-    case "DoubleFlat":
-      return -1;
-    case "Natural":
-      return 0;
-  }
+/**
+ * How many letters above or below its own the note sounds as a natural note: a double sharp or flat always does,
+ * and so do E sharp, B sharp, F flat and C flat, which lie a half step from the next letter.
+ */
+function soundingStep({ letter, alteration }: Spelling): number {
+  if (Math.abs(alteration) >= 2) return Math.sign(alteration);
+  if (alteration === 1 && (letter === "E" || letter === "B")) return 1;
+  if (alteration === -1 && (letter === "F" || letter === "C")) return -1;
+  return 0;
+}
+
+function placeOf(step: number): GlowPlace {
+  return step > 0 ? "NoteAbove" : "NoteBelow";
+}
+
+function cueOf(
+  coloring: NoteColoring,
+  slot: number,
+  { alteration }: Spelling,
+): Cue | undefined {
+  if (alteration === 1)
+    return { kind: "Sharp", color: vivid(colorAt(coloring, slot + 1)) };
+  if (alteration === -1)
+    return {
+      kind: "Flat",
+      color: darkerThan(colorAt(coloring, slot - 1), colorAt(coloring, slot)),
+    };
+  return undefined;
 }

@@ -12,6 +12,11 @@ export type Oklch = Readonly<{
 
 const LIGHTENING = 0.35;
 const PAPER_LIGHTNESS = 0.97;
+const VIVID_LIGHTNESS = 0.78;
+const DARKENING = 0.3;
+const DARKEST = 0.25;
+/** More chroma than any screen can show at any lightness. */
+const BEYOND_ANY_SCREEN = 0.4;
 
 /** A paler, softer color of the same hue, which reads well filling a small space behind black lines. */
 export function lightened(hex: string): string {
@@ -21,6 +26,29 @@ export function lightened(hex: string): string {
     chroma: chroma * (1 - LIGHTENING * 0.55),
     hue,
   });
+}
+
+/** The same hue as intense as a screen can show it, made light enough to stand out against black. */
+export function vivid(hex: string): string {
+  const { lightness, hue } = oklchOf(hex);
+  const lighter = Math.max(lightness, VIVID_LIGHTNESS);
+  return hexOf({ lightness: lighter, chroma: mostChroma(lighter, hue), hue });
+}
+
+/** A color of the same hue and chroma, a fixed step darker than another color, though never close to black. */
+export function darkerThan(hex: string, reference: string): string {
+  const { chroma, hue } = oklchOf(hex);
+  const lightness = Math.max(DARKEST, oklchOf(reference).lightness - DARKENING);
+  return hexOf({ lightness, chroma, hue });
+}
+
+/** A color mixed with white, each channel moved toward white by the share given, from 0 (unchanged) to 1 (white). */
+export function mixedWithWhite(hex: string, share: number): string {
+  const channels = [1, 3, 5].map((start) => {
+    const channel = Number.parseInt(hex.slice(start, start + 2), 16);
+    return Math.round(channel + (255 - channel) * share);
+  });
+  return `#${channels.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
 }
 
 /** Whether a string is a color written as `#rrggbb`. */
@@ -59,11 +87,26 @@ export function hexOf({ lightness, chroma, hue }: Oklch): string {
   let reduced = chroma;
   for (let attempt = 0; attempt < 60; attempt++) {
     const rgb = linearRgbOf(lightness, reduced, hue);
-    if (rgb.every((channel) => channel >= -0.001 && channel <= 1.001))
-      return `#${rgb.map(channelHex).join("")}`;
+    if (isShown(rgb)) return `#${rgb.map(channelHex).join("")}`;
     reduced *= 0.93;
   }
   return `#${linearRgbOf(lightness, 0, hue).map(channelHex).join("")}`;
+}
+
+/** The most chroma a screen can show at a lightness and hue, found by halving the range that holds it. */
+function mostChroma(lightness: number, hue: number): number {
+  let shown = 0;
+  let unshown = BEYOND_ANY_SCREEN;
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const middle = (shown + unshown) / 2;
+    if (isShown(linearRgbOf(lightness, middle, hue))) shown = middle;
+    else unshown = middle;
+  }
+  return shown;
+}
+
+function isShown(rgb: number[]): boolean {
+  return rgb.every((channel) => channel >= -0.001 && channel <= 1.001);
 }
 
 function linearRgbOf(lightness: number, chroma: number, hue: number) {
