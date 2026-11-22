@@ -39,7 +39,7 @@ export type Shown = Readonly<{
 
 /**
  * The hypotheses with bars at an event: those shown there (see `shownAt`) that go with the interpretation given (see `alongsideFilter`),
- * leaving out groups of phrases far less likely than their rivals (see `worthABarFilter`), those a user could not tell from a likelier one, and those that another stands in for.
+ * leaving out phrases and groups of phrases far less likely than their rivals (see `worthABarFilter`), those a user could not tell from a likelier one, and those that another stands in for.
  * A hypothesis stands in for one it rests on when both lie in the same lane over the same stretch and it is no less likely:
  * it names the same music more exactly, as "Parallel period" does for "Period", or "Sentence" for "Phrase".
  * The chosen hypothesis always has its bar.
@@ -99,8 +99,8 @@ export function barsShownAt(
 const TOLERANCE = 1e-9;
 
 /**
- * Whether a reading is worth a bar of its own: any reading outside the groups row, the chosen one, and a group of phrases that is not far less likely than its rivals.
- * The engine weighs many ways of grouping a long passage's phrases, and the far less likely ones would bury the groups worth comparing.
+ * Whether a reading is worth a bar of its own: any reading outside the phrases and groups rows, the chosen one, and a phrase or group of phrases that is not far less likely than its rivals.
+ * The engine weighs many ways of dividing a long passage into phrases and grouping them, and the far less likely ones would bury those worth comparing.
  */
 function worthABarFilter(
   analysis: Analysis,
@@ -109,10 +109,13 @@ function worthABarFilter(
 ): (belief: Belief) => boolean {
   const rankOf = rankFinder(analysis, eventIndex);
   return (belief) =>
-    belief.hypothesis.layer !== "Group" ||
+    !LAYERS_OF_MANY_WAYS.includes(belief.hypothesis.layer) ||
     belief.hypothesis.id === chosenId ||
     rankOf(belief) !== "FarBehind";
 }
+
+/** The rows where the engine weighs so many ways of hearing a long passage that the far less likely ones are left out. */
+const LAYERS_OF_MANY_WAYS: readonly Layer[] = ["Group", "Phrase"];
 
 /** Whether two hypotheses lie in the same lane over the same stretch of the passage. */
 function isDrawnAlike(first: Belief, second: Belief): boolean {

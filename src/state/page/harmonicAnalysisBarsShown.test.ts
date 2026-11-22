@@ -352,3 +352,39 @@ describe("barsShownAt", () => {
     expect(shown()[1]?.isDerived).toBe(true);
   });
 });
+
+/** Two rival phrases over the same measures, one far less likely than the other. */
+describe("barsShownAt with a phrase far less likely than its rival", () => {
+  const phrase = (id: string, rivals: readonly string[] = []): Hypothesis => ({
+    id,
+    layer: "Phrase",
+    label: id,
+    claim: "",
+    rivals,
+  });
+  const whole = { start: 0, end: 1 };
+  const passage: Analysis = {
+    ...analysis,
+    hypotheses: [phrase("likely"), phrase("unlikely", ["likely"])],
+    events: [
+      heard(
+        0,
+        "",
+        emerged("likely", whole, because("Continuity", 0.6, "")),
+        emerged("unlikely", whole, because("Continuity", 0.1, "")),
+      ),
+    ],
+  };
+  const idsShown = (chosenId?: string) =>
+    barsShownAt(passage, 0, undefined, chosenId).map(
+      (each) => each.belief.hypothesis.id,
+    );
+
+  it("leaves out the far less likely phrase", () => {
+    expect(idsShown()).toEqual(["likely"]);
+  });
+
+  it("shows the far less likely phrase once it is chosen", () => {
+    expect(idsShown("unlikely")).toContain("unlikely");
+  });
+});
