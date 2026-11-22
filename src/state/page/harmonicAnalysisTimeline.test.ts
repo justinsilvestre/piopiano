@@ -9,9 +9,8 @@ import { isBassReading } from "#state/page/harmonicAnalysisBassNotes.ts";
 import { allRowsOf } from "#state/page/harmonicAnalysisRowsForTest.ts";
 import {
   type Bar,
-  groupLabelFor,
+  groupLabelFormsOf,
   labelFormsFor,
-  labelWidthOf,
   lanes,
   leftOf,
 } from "#state/page/harmonicAnalysisTimeline.ts";
@@ -225,17 +224,13 @@ describe("lanes, for an analysis that ranks its hypotheses", () => {
   }, 20_000);
 });
 
-describe("groupLabelFor", () => {
-  it("says what the group holds where there is room for it", () => {
-    expect(groupLabelFor(6, 400)).toBe("6 other readings of these notes");
-  });
-
-  it("gives a shorter form where room is tight", () => {
-    expect(groupLabelFor(6, 60)).toBe("6 others");
-  });
-
-  it("gives the number of readings alone where room is tighter still", () => {
-    expect(groupLabelFor(6, 20)).toBe("6");
+describe("groupLabelFormsOf", () => {
+  it("says what the group holds, then shortens to the number of readings", () => {
+    expect(groupLabelFormsOf(6)).toEqual([
+      "6 other readings of these notes",
+      "6 others",
+      "6",
+    ]);
   });
 });
 
@@ -272,22 +267,6 @@ describe("labelFormsFor", () => {
         4,
       ),
     ).toEqual(["Sus"]);
-  });
-});
-
-describe("labelWidthOf", () => {
-  it("allows less room for slim characters than for as many wide ones", () => {
-    expect(labelWidthOf("G: viiø⁷")).toBeLessThan(labelWidthOf("Bass: F♯"));
-  });
-
-  it("allows more room for a longer label", () => {
-    expect(labelWidthOf("Half cadence in C major")).toBeGreaterThan(
-      labelWidthOf("Half cadence"),
-    );
-  });
-
-  it("allows more room for broad letters than for as many narrow ones", () => {
-    expect(labelWidthOf("Cm")).toBeGreaterThan(labelWidthOf("cn"));
   });
 });
 

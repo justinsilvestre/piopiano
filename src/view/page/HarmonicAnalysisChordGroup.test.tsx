@@ -98,7 +98,7 @@ function listOf(open: OpenChordGroup | undefined) {
 }
 
 describe("Page.ChordGroupBar", () => {
-  it("says how many other readings of the notes it holds", () => {
+  it("says first in full how many other readings of the notes it holds", () => {
     expect(
       rendered(
         <ChordGroupBar
@@ -108,7 +108,7 @@ describe("Page.ChordGroupBar", () => {
           row={1}
           open={undefined}
         />,
-      ).textContent,
+      ).querySelector(".analysis-label-form")?.textContent,
     ).toBe("4 other readings of these notes");
   });
 });

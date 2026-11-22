@@ -3,21 +3,56 @@ import type { Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
 import { labelShown } from "#state/harmonicAnalysis/wording.ts";
 
 /**
- * The forms of the reading's label, from the whole label down to the shortest: a cadence's name abbreviated as the textbook abbreviates it,
- * the label without the key it names at its end or without what it adds in parentheses, and the reading's own short label.
+ * The forms of the reading's label, from the widest to the narrowest: the whole label, a cadence's name abbreviated as the textbook abbreviates it,
+ * the label without the key it names at its end or without what it adds in parentheses, a progression without its key and then without the word
+ * after its chords, a sequence or a chain of chords by its kind alone, a chord without its bass, and the reading's own short label.
  */
 export function labelFormsOf(hypothesis: Hypothesis): readonly string[] {
   const label = labelShown(hypothesis);
   const abbreviated = withCadenceAbbreviated(label);
+  const withoutKey = abbreviated.replace(KEY_AT_END, "");
+  const plain = label.replace(PARENTHESES_AT_END, "");
+  const chords = plain.replace(KEY_AT_START, "");
   const forms = [
     label,
     abbreviated,
-    abbreviated.replace(KEY_AT_END, ""),
-    label.replace(PARENTHESES_AT_END, ""),
+    withoutKey,
+    plain,
+    chords,
+    chords.replace(WORD_AFTER_CHORDS, ""),
+    kindOf(withoutKey),
+    hypothesis.layer === "Harmony" ? withoutBass(plain) : plain,
     hypothesis.shortLabel ?? label,
   ];
-  return [...new Set(forms)];
+  return [...new Set(forms)].sort(
+    (first, second) => labelWidthOf(second) - labelWidthOf(first),
+  );
 }
+
+/**
+ * The width a label takes on a bar, in pixels, estimated from its characters: letters such as "i" and "l", punctuation and spaces
+ * take about half the room of a lowercase letter, the small figures of a numeral a little more than that,
+ * capitals a little more than a lowercase letter, and "m" and "w" more again.
+ */
+export function labelWidthOf(label: string): number {
+  const shares = [...label].map(
+    (character) =>
+      CHARACTER_SHARES.find(([pattern]) => pattern.test(character))?.[1] ?? 1,
+  );
+  const characters = shares.reduce((sum, share) => sum + share, 0);
+  return characters * CHARACTER_WIDTH + LABEL_MARGIN;
+}
+
+/** The width of a lowercase letter of a bar's label, and a margin beside the label, in pixels, measured from the labels the analysis screen draws. */
+const CHARACTER_WIDTH = 6.8;
+const LABEL_MARGIN = 2;
+/** The share of a lowercase letter's width that other characters take. */
+const CHARACTER_SHARES: readonly (readonly [RegExp, number])[] = [
+  [/[iIl:.,/ °]/, 0.5],
+  [/[⁰-₟¹²³]/u, 0.7],
+  [/[mwMW]/, 1.4],
+  [/[A-Z]/, 1.15],
+];
 
 /**
  * The abbreviations Kostka, Payne & Almén give the cadences, Tonal Harmony (2023), pp. 145–148:
@@ -36,6 +71,22 @@ const CADENCE_ABBREVIATIONS: readonly (readonly [string, string])[] = [
 
 const KEY_AT_END = / in [A-G][♯♭𝄪𝄫]* (major|minor)$/u;
 const PARENTHESES_AT_END = / \([^)]*\)$/;
+/** The key a numeral or a progression of numerals begins with, as in "C: " or "Am: ". */
+const KEY_AT_START = /^[A-G][♯♭𝄪𝄫]*m?: /u;
+/** The word after a numeral or a progression of numerals that says what the chords do, as in "V⁷–vi deceptive" or "IV⁶₄ pedal". */
+const WORD_AFTER_CHORDS = / (deceptive|passing|neighbor|pedal|pivot|held)$/;
+/** The bass after a chord's name, as in "Emaj7/G♯". A succession of chords, written with a dash between them, keeps its basses. */
+const BASS_AT_END = /^([^–]+)\/[A-G][♯♭𝄪𝄫]*$/u;
+
+/** A sequence or a chain of chords named by its kind alone, as "Sequence" for "Descending-fifths sequence", or the label as it is. */
+function kindOf(label: string): string {
+  if (/ sequence\b/.test(label)) return "Sequence";
+  return label.startsWith("Mediant chain ") ? "Mediant chain" : label;
+}
+
+function withoutBass(label: string): string {
+  return label.replace(BASS_AT_END, "$1");
+}
 
 function withCadenceAbbreviated(label: string): string {
   const found = CADENCE_ABBREVIATIONS.find(

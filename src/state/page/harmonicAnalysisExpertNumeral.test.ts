@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   changesInWords,
-  expertLabelFor,
+  expertLabelFormsOf,
   numeralWithoutChanges,
 } from "#state/page/harmonicAnalysisExpertNumeral.ts";
 
@@ -43,16 +43,15 @@ describe("changesInWords", () => {
   });
 });
 
-describe("expertLabelFor", () => {
-  it("keeps a label that fits", () => {
-    expect(expertLabelFor("V[no3][add4]", 200)).toBe("V[no3][add4]");
+describe("expertLabelFormsOf", () => {
+  it("shortens a label with changes to its numeral, marked as shortened", () => {
+    expect(expertLabelFormsOf("V[no5][no3][add#7][addb6][add4]")).toEqual([
+      "V[no5][no3][add#7][addb6][add4]",
+      "V…",
+    ]);
   });
 
-  it("shortens a label that does not fit to its numeral", () => {
-    expect(expertLabelFor("V[no5][no3][add#7][addb6][add4]", 40)).toBe("V…");
-  });
-
-  it("gives no label where even the numeral does not fit", () => {
-    expect(expertLabelFor("V43", 10)).toBe("");
+  it("gives a numeral with no changes alone", () => {
+    expect(expertLabelFormsOf("V43")).toEqual(["V43"]);
   });
 });

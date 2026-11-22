@@ -34,7 +34,10 @@ import {
   withDroppedKeys,
 } from "#state/page/harmonicAnalysisDroppedKeys.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
-import { labelFormsOf } from "#state/page/harmonicAnalysisLabelForms.ts";
+import {
+  labelFormsOf,
+  labelWidthOf,
+} from "#state/page/harmonicAnalysisLabelForms.ts";
 import {
   keyRankFinder,
   placedInLane,
@@ -261,40 +264,14 @@ export function labelFormsFor(
     : fitting;
 }
 
-/** The label of a group's bar, given the number of readings it holds and the room for it in pixels: the longest form that fits, or none. */
-export function groupLabelFor(count: number, room: number): string {
-  const forms = [
+/** The forms of the label of a group's bar, from the widest down, given the number of readings it holds. */
+export function groupLabelFormsOf(count: number): readonly string[] {
+  return [
     `${count} other readings of these notes`,
     `${count} others`,
     String(count),
   ];
-  return forms.find((form) => labelWidthOf(form) <= room) ?? "";
 }
-
-/**
- * The width a label takes on a bar, in pixels, estimated from its characters: letters such as "i" and "l", punctuation and spaces
- * take about half the room of a lowercase letter, the small figures of a numeral a little more than that,
- * capitals a little more than a lowercase letter, and "m" and "w" more again.
- */
-export function labelWidthOf(label: string): number {
-  const shares = [...label].map(
-    (character) =>
-      CHARACTER_SHARES.find(([pattern]) => pattern.test(character))?.[1] ?? 1,
-  );
-  const characters = shares.reduce((sum, share) => sum + share, 0);
-  return characters * CHARACTER_WIDTH + LABEL_MARGIN;
-}
-
-/** The width of a lowercase letter of a bar's label, and a margin beside the label, in pixels, measured from the labels the analysis screen draws. */
-const CHARACTER_WIDTH = 6.8;
-const LABEL_MARGIN = 2;
-/** The share of a lowercase letter's width that other characters take. */
-const CHARACTER_SHARES: readonly (readonly [RegExp, number])[] = [
-  [/[iIl:.,/ °]/, 0.5],
-  [/[⁰-₟¹²³]/u, 0.7],
-  [/[mwMW]/, 1.4],
-  [/[A-Z]/, 1.15],
-];
 
 /**
  * The horizontal position of a time on the score, in pixels: that of the first event at or after it.

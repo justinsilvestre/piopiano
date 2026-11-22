@@ -38,6 +38,7 @@ import {
 import { expertRowsOf } from "#state/page/harmonicAnalysisExpertRows.ts";
 import { homeKeyAt } from "#state/page/harmonicAnalysisHomeKey.ts";
 import { readingNamed } from "#state/page/harmonicAnalysisKeyNames.ts";
+import { labelWidthOf } from "#state/page/harmonicAnalysisLabelForms.ts";
 import type { OpenChordGroup } from "#state/page/harmonicAnalysisOpenChordGroup.ts";
 import { unworkedLeft } from "#state/page/harmonicAnalysisProgress.ts";
 import { scoreStepOf } from "#state/page/harmonicAnalysisScoreSteps.ts";
@@ -50,7 +51,6 @@ import {
   type Bar,
   blocksOf,
   type Lane,
-  labelWidthOf,
   lanes,
   leftOf,
   ROWS_PER_BLOCK,
@@ -67,6 +67,7 @@ import { ExpectedRow } from "#view/page/HarmonicAnalysisExpectedRow.tsx";
 import { ExpertRowView } from "#view/page/HarmonicAnalysisExpertRows.tsx";
 import {
   CadenceForms,
+  FittingForms,
   isLyingBack,
   LabelForms,
 } from "#view/page/HarmonicAnalysisLabelForms.tsx";
@@ -80,6 +81,7 @@ import {
   LEAD_IN,
   labelRoomOf,
   NARROW_BELOW,
+  plainLabelRoomOf,
   ROW_HEIGHT,
   TIGHT_BELOW,
 } from "#view/page/harmonicAnalysisLayout.ts";
@@ -613,6 +615,7 @@ function DroppedKeyBar({
   const dispatch = useAppDispatch();
   const left = positions.leftAt(bar.start);
   const width = Math.max(positions.leftAt(bar.end) - GAP - left, 14);
+  const room = plainLabelRoomOf(width);
   return (
     <button
       type="button"
@@ -623,6 +626,7 @@ function DroppedKeyBar({
           width,
           top: row * ROW_HEIGHT,
           "--bar-left": left,
+          "--label-room": room,
         } as CSSProperties
       }
       title={dropped.reason}
@@ -633,7 +637,9 @@ function DroppedKeyBar({
         )
       }
     >
-      <span className="analysis-bar-label">{dropped.label}</span>
+      <span className="analysis-bar-label">
+        <FittingForms forms={dropped.labelForms} room={room} />
+      </span>
     </button>
   );
 }

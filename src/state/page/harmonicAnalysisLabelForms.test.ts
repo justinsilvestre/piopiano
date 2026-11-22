@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
-import { labelFormsOf } from "#state/page/harmonicAnalysisLabelForms.ts";
+import {
+  labelFormsOf,
+  labelWidthOf,
+} from "#state/page/harmonicAnalysisLabelForms.ts";
 
 function reading(label: string, shortLabel?: string): Hypothesis {
   return {
@@ -12,7 +15,42 @@ function reading(label: string, shortLabel?: string): Hypothesis {
   };
 }
 
+function readingIn(layer: Hypothesis["layer"], label: string): Hypothesis {
+  return { id: "", layer, label, claim: "" };
+}
+
 describe("labelFormsOf", () => {
+  it("gives a chord without its bass as its shortest form", () => {
+    expect(labelFormsOf(readingIn("Harmony", "Emaj7/G♯")).at(-1)).toBe("Emaj7");
+  });
+
+  it("keeps the basses of a succession of chords", () => {
+    expect(labelFormsOf(readingIn("Harmony", "Emaj7/G♯–C♯m"))).toEqual([
+      "Emaj7/G♯–C♯m",
+    ]);
+  });
+
+  it("gives a deceptive progression as its chords alone", () => {
+    expect(labelFormsOf(readingIn("Function", "V⁷–V⁷/iv deceptive"))).toEqual([
+      "V⁷–V⁷/iv deceptive",
+      "V⁷–V⁷/iv",
+    ]);
+  });
+
+  it("gives a chord of a pedal without its key, then without the word", () => {
+    expect(labelFormsOf(readingIn("Function", "C: IV⁶₄ pedal"))).toEqual([
+      "C: IV⁶₄ pedal",
+      "IV⁶₄ pedal",
+      "IV⁶₄",
+    ]);
+  });
+
+  it("names a sequence by its kind alone", () => {
+    expect(
+      labelFormsOf(readingIn("Phrase", "Descending-fifths sequence")).at(-1),
+    ).toBe("Sequence");
+  });
+
   it("abbreviates a cadence's name, then leaves out its key", () => {
     expect(
       labelFormsOf(reading("Perfect authentic cadence in G major")),
@@ -56,5 +94,21 @@ describe("labelFormsOf", () => {
 
   it("gives a label with no shorter form alone", () => {
     expect(labelFormsOf(reading("Bm⁷/A"))).toEqual(["Bm⁷/A"]);
+  });
+});
+
+describe("labelWidthOf", () => {
+  it("allows less room for slim characters than for as many wide ones", () => {
+    expect(labelWidthOf("G: viiø⁷")).toBeLessThan(labelWidthOf("Bass: F♯"));
+  });
+
+  it("allows more room for a longer label", () => {
+    expect(labelWidthOf("Half cadence in C major")).toBeGreaterThan(
+      labelWidthOf("Half cadence"),
+    );
+  });
+
+  it("allows more room for broad letters than for as many narrow ones", () => {
+    expect(labelWidthOf("Cm")).toBeGreaterThan(labelWidthOf("cn"));
   });
 });
