@@ -6,6 +6,7 @@ import {
   groundIdsAt,
   type Hypothesis,
   hypothesisOf,
+  type RevisionKind,
   rivalIdsOf,
 } from "#state/harmonicAnalysis/analysis.ts";
 import {
@@ -66,6 +67,8 @@ export function detailsOf(
   const belief = beliefs.find((each) => each.hypothesis.id === hypothesis.id);
   const among = (ids: readonly string[]) =>
     namedOnce(beliefs.filter((each) => ids.includes(each.hypothesis.id)));
+  const isOther = (each: Belief) =>
+    belief === undefined || !isSameReading(each, belief);
   return {
     hypothesis,
     dropped: droppedStretchesOf(analysis, eventIndex, hypothesis.id),
@@ -80,25 +83,81 @@ export function detailsOf(
         analysis,
         spanUntil(belief.span, heardUntil(analysis, eventIndex)),
       ),
-      history: historyOf(analysis, hypothesis.id, eventIndex),
+      history: historySince(
+        analysis,
+        eventIndex,
+        belief,
+        firstHearingOf(beliefs, belief),
+      ),
       restsOn: among(groundIdsAt(analysis, eventIndex, hypothesis.id)),
       carries: lastHeardFirst(
         among(dependentIdsAt(analysis, eventIndex, hypothesis.id)),
       ),
       rivals: nearestFirst(
         among(rivalIdsOf(analysis, hypothesis.id)).filter(
-          (each) => each.standing !== "RuledOut",
+          (each) => each.standing !== "RuledOut" && isOther(each),
         ),
       ),
       ruledOut: lastRuledOutFirst(
         analysis,
         eventIndex,
         among(rivalIdsOf(analysis, hypothesis.id)).filter(
-          (each) => each.standing === "RuledOut",
+          (each) => each.standing === "RuledOut" && isOther(each),
         ),
       ),
     },
   };
+}
+
+/**
+ * Whether another reading reads the same as the one given: of the same row and name, beginning where it does, whatever its end.
+ * The analysis may propose a reading again as a new hypothesis, as when a chord is heard to begin again after a rival or to end elsewhere,
+ * and the two then compete over where it ends. Listed among the rivals of the one given, such a reading would read as a rival of itself.
+ */
+function isSameReading(other: Belief, belief: Belief): boolean {
+  return (
+    other !== belief &&
+    other.hypothesis.layer === belief.hypothesis.layer &&
+    other.hypothesis.label === belief.hypothesis.label &&
+    other.span.start === belief.span.start
+  );
+}
+
+/** The first reading proposed that reads the same as the one given, where one was proposed before it. */
+function firstHearingOf(
+  beliefs: readonly Belief[],
+  belief: Belief,
+): Belief | undefined {
+  return beliefs
+    .filter(
+      (each) =>
+        each.emergedAt < belief.emergedAt && isSameReading(each, belief),
+    )
+    .sort((one, other) => one.emergedAt - other.emergedAt)[0];
+}
+
+/**
+ * The revisions of a reading, from where the first reading that reads the same was proposed: that one's until the reading given was proposed, then its own.
+ * Its own proposal then only places the reading's stretch anew, so it is told as such.
+ */
+function historySince(
+  analysis: Analysis,
+  eventIndex: number,
+  belief: Belief,
+  first: Belief | undefined,
+): readonly Change[] {
+  const own = historyOf(analysis, belief.hypothesis.id, eventIndex);
+  if (first === undefined) return own;
+  return [
+    ...historyOf(analysis, first.hypothesis.id, eventIndex).filter(
+      (change) => change.eventIndex < belief.emergedAt,
+    ),
+    ...own.map((change) =>
+      change.revision.kind === "Emergence"
+        ? { ...change, revision: { ...change.revision, kind: RESEGMENTED } }
+        : change,
+    ),
+  ];
 }
 
 /**
@@ -118,6 +177,8 @@ function namedOnce(beliefs: readonly Belief[]): readonly Belief[] {
   }
   return beliefs.filter((belief) => best.get(nameOf(belief)) === belief);
 }
+
+const RESEGMENTED: RevisionKind = "Resegmentation";
 
 const STANDING_ORDER = { Live: 0, SetAside: 1, RuledOut: 2 } as const;
 

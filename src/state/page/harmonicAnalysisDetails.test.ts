@@ -51,6 +51,28 @@ describe("detailsOf in an analysis worked out from the notes", () => {
   });
 });
 
+describe("detailsOf, for the half-diminished seventh in measure 6 of Clementi's Sonatina, proposed again at measure 7", () => {
+  const analysis = engineClementiSonatina();
+  const held = () =>
+    detailsOf(analysis, analysis.events.length - 1, "chord:35-37:F♯ø7")?.held;
+
+  it("lists no reading of the same chord from the same beat among its rivals", () => {
+    expect(
+      held()?.rivals.some((each) => each.hypothesis.label === "F♯ø7"),
+    ).toBe(false);
+  });
+
+  it("tells its story from where the chord was first proposed", () => {
+    expect(held()?.history[0]?.eventIndex).toBe(35);
+  });
+
+  it("tells its own proposal as its stretch placed anew", () => {
+    expect(
+      held()?.history.find((change) => change.eventIndex === 37)?.revision.kind,
+    ).toBe("Resegmentation");
+  });
+});
+
 describe("detailsOf, for a hypothesis that rests on several with one name", () => {
   const chord = (id: string): Hypothesis => ({
     id,
