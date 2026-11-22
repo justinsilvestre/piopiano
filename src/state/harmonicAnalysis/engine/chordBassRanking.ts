@@ -28,6 +28,7 @@ import {
   covers,
   type Hypothesis,
   isLive,
+  isOfferedBehind,
   type Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
@@ -138,7 +139,10 @@ export function rankChordsAndBasses(
   const ranked = (kind: Side) =>
     [...hypotheses.values()].filter(
       (each) =>
-        each.kind === kind && isLive(each) && !isBeyondHindsight(each, first),
+        each.kind === kind &&
+        isLive(each) &&
+        !isOfferedBehind(each) &&
+        !isBeyondHindsight(each, first),
     );
   const chords = ranked("Chord") as ChordHypothesis[];
   const basses = ranked("Bass") as BassHypothesis[];

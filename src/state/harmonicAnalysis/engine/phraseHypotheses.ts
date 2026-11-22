@@ -39,7 +39,10 @@ import type {
   PhraseHypothesis,
   Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  isLive,
+  restsOnChordBehind,
+} from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   isSameBeginning,
   openingAt,
@@ -134,8 +137,12 @@ function derivedUnits(
     !isFollowedByNothing(level, hypotheses, bestBefore)
   )
     return [];
+  // A cadence on a chord offered behind another is named, but no unit ends with it, so that the units preferred never turn on such a chord (see `chordsBehind.ts`).
   const cadences = everyOfKind(hypotheses, "Cadence").filter(
-    (each) => isLive(each) && each.cadence !== "Evaded",
+    (each) =>
+      isLive(each) &&
+      each.cadence !== "Evaded" &&
+      !restsOnChordBehind(hypotheses, each),
   );
   const phraseGoals = groupedByGoal(cadences);
   const afterEnds = new Set(phraseStarts(heard, phraseGoals));

@@ -18,6 +18,7 @@ import {
   type GroupingHypothesis,
   type Hypothesis,
   isLive,
+  isOfferedBehind,
   type Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
@@ -331,7 +332,12 @@ export function decorationsFinder(
       known.get(key) ??
       new Set(
         beginningAt(hypotheses, "Chord", [chord.start])
-          .filter((each) => each.kind === "Chord" && familyKey(each) === key)
+          .filter(
+            (each) =>
+              each.kind === "Chord" &&
+              !isOfferedBehind(each) &&
+              familyKey(each) === key,
+          )
           .flatMap((each) =>
             dependentsOf(hypotheses, each.id).flatMap((id) => {
               const tone = hypotheses.get(id);

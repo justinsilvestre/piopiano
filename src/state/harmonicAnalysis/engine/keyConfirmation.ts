@@ -12,6 +12,7 @@ import {
   type ChordHypothesis,
   type Hypothesis,
   isLive,
+  isOfferedBehind,
   type KeyHypothesis,
   type PhraseHypothesis,
   type Reason,
@@ -58,7 +59,9 @@ function authenticApproachesTo(
 ): readonly ChordHypothesis[] {
   // The chords around the goal may have settled, so they are looked up by place.
   const chords = meeting(hypotheses, ["Chord"], goal, goal).flatMap((each) =>
-    each.kind === "Chord" && isLive(each) ? [each] : [],
+    each.kind === "Chord" && isLive(each) && !isOfferedBehind(each)
+      ? [each]
+      : [],
   );
   const numeral = (chord: ChordHypothesis, member: number) =>
     numeralOf(chord.chord, key, member);

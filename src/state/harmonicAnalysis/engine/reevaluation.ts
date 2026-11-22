@@ -28,6 +28,7 @@ import {
   type ChordHypothesis,
   type Hypothesis,
   isLive,
+  isOfferedBehind,
   type KeyHypothesis,
   type PhraseHypothesis,
   type Reason,
@@ -67,7 +68,7 @@ export function reconsideredByNotes(
   const continued = struck.flatMap((note) => previousInLine(heard, note) ?? []);
   return [...hypotheses.values()].flatMap((each): readonly Hypothesis[] => {
     if (!isOutranked(each) || isSettled(each, settled)) return [];
-    if (each.kind !== "Chord") return [];
+    if (each.kind !== "Chord" || isOfferedBehind(each)) return [];
     const waiting = continued.filter(
       (note) =>
         isWithinReach(reachOf(reaches, note.id), heard.eventIndex) &&
@@ -105,7 +106,12 @@ export function reconsideredByOpening(
 ): readonly Hypothesis[] {
   const settled = settledBefore(hypotheses);
   return [...hypotheses.values()].flatMap((each): readonly Hypothesis[] => {
-    if (each.kind !== "Chord" || !isOutranked(each) || isSettled(each, settled))
+    if (
+      each.kind !== "Chord" ||
+      isOfferedBehind(each) ||
+      !isOutranked(each) ||
+      isSettled(each, settled)
+    )
       return [];
     const following = opened.filter(
       (chord) =>
