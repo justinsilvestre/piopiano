@@ -370,3 +370,23 @@ describe("standings on the dominant heard by the engine", () => {
     ).toBe(cadenceLabels.endsStanding);
   });
 });
+
+describe("half cadences passed by a phrase", () => {
+  /** Three measures of half-note chords, then V on the downbeat of the fourth going on within its beat through vi and V⁷ to I on beat 3. */
+  const goingOn = [
+    ...chords(I, ii6, V, I, vi, ii),
+    block(3, 0.125, "G2", "D4", "G4", "B4"),
+    block(3.125, 0.125, "A2", "E4", "A4", "C5"),
+    block(3.25, 0.25, "G2", "F4", "G4", "B4"),
+    block(3.5, 0.5, "C3", "E4", "G4", "C5"),
+    block(4, 0.5, "C3", "E4", "G4", "E5"),
+  ];
+
+  it("counts no half cadence inside a phrase where its V goes straight on within its beat", () => {
+    expect(
+      hypothesisAt(snapshotsOf(goingOn), 10, "phrase:0:9")?.reasons.find(
+        (each) => each.condition === phraseConditions.noCadenceInside,
+      )?.isMet,
+    ).toBe(true);
+  });
+});
