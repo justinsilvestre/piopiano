@@ -19,10 +19,12 @@ function pathChord(
     root = G,
     quality = "DominantSeventh",
     isOverRoot = true,
+    bassPitchClass,
   }: Partial<{
     root: PathChord["chord"]["root"];
     quality: Quality;
     isOverRoot: boolean;
+    bassPitchClass: number;
   }> = {},
 ): PathChord {
   return {
@@ -30,6 +32,7 @@ function pathChord(
     label: "G7",
     chord: { root, quality },
     isOverRoot,
+    bassPitchClass,
     start,
     end,
   };
@@ -146,6 +149,43 @@ describe("isTonicizedTriad", () => {
     expect(
       isTonicizedTriad([pathChord(0, 0.5, { quality: "Major" }), tonic], tonic),
     ).toBe(true);
+  });
+
+  it("looks past a chord over the triad's root once the triad has arrived", () => {
+    expect(
+      isTonicizedTriad(
+        [
+          pathChord(0, 0.25),
+          pathChord(0.25, 0.375, { root: C, quality: "Major" }),
+          pathChord(0.375, 0.5, {
+            root: { letter: "F", alter: 0 },
+            quality: "Major",
+            isOverRoot: false,
+            bassPitchClass: 0,
+          }),
+          tonic,
+        ],
+        tonic,
+      ),
+    ).toBe(true);
+  });
+
+  it("does not look past a chord over the triad's root before the triad arrives", () => {
+    expect(
+      isTonicizedTriad(
+        [
+          pathChord(0, 0.25),
+          pathChord(0.25, 0.5, {
+            root: { letter: "F", alter: 0 },
+            quality: "Major",
+            isOverRoot: false,
+            bassPitchClass: 0,
+          }),
+          tonic,
+        ],
+        tonic,
+      ),
+    ).toBe(false);
   });
 
   it("looks past a chord on the held triad's own root", () => {
