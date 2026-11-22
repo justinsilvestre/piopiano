@@ -16,6 +16,7 @@ import {
   meeting,
 } from "#state/harmonicAnalysis/engine/revision.ts";
 import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
+import { isPreDominant } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { keyId } from "#state/harmonicAnalysis/patterns/key.ts";
 import { isDominantOfKey } from "#state/harmonicAnalysis/patterns/numeral.ts";
 
@@ -26,6 +27,8 @@ import { isDominantOfKey } from "#state/harmonicAnalysis/patterns/numeral.ts";
  * - or a dominant pedal of its key, begun at an earlier chord on its root, runs on beneath it, the chords above the pedal embellishing that chord
  *   (p. 210; Burstein & Straus, p. 286);
  * - or the chord just before it embellishes the chords around it, and the chord before that is on its root.
+ *
+ * A pre-dominant leads to the dominant (Caplin, p. 23, n. 72), so a V just after one, on any reading, is reached by a progression and has arrived anew.
  */
 export function hasDominantArrivedBefore(
   hypotheses: ReadonlyMap<string, Hypothesis>,
@@ -35,20 +38,13 @@ export function hasDominantArrivedBefore(
   if (goal?.kind !== "Numeral") return false;
   const goalChord = hypotheses.get(goal.chordId);
   if (goalChord?.kind !== "Chord") return false;
+  const before = numeralsBefore(hypotheses, goal);
+  if (before.some((each) => isPreDominant(each.numeral))) return false;
   return (
-    isDominantBefore(hypotheses, goal) ||
+    (before.length > 0 &&
+      before.every((each) => isDominantOfKey(each.numeral))) ||
     isOverDominantPedal(hypotheses, goal, goalChord) ||
     isEmbellishedFromItsRoot(hypotheses, goalChord)
-  );
-}
-
-function isDominantBefore(
-  hypotheses: ReadonlyMap<string, Hypothesis>,
-  goal: NumeralHypothesis,
-): boolean {
-  const before = numeralsBefore(hypotheses, goal);
-  return (
-    before.length > 0 && before.every((each) => isDominantOfKey(each.numeral))
   );
 }
 

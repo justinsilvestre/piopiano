@@ -630,4 +630,16 @@ describe("likelihoodsAmong, for a half cadence that closes a cadenced group on t
       ),
     ).toBe(1);
   });
+
+  it("finds it as likely as any where the chord before, over a dominant pedal, is a pre-dominant", () => {
+    expect(
+      likelihoodOfHalfCadence(...chordBefore(SUPERTONIC), pedalFrom(0)),
+    ).toBe(1);
+  });
+
+  it("finds it as likely as any where the chord before, embellishing chords on its root, is a pre-dominant", () => {
+    expect(
+      likelihoodOfHalfCadence(...chordBefore(SUPERTONIC), pedalSixFourBefore),
+    ).toBe(1);
+  });
 });

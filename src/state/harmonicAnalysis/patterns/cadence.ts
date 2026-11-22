@@ -447,7 +447,8 @@ export function isCadentialApproach(
   return isPreDominant(numeral) || isTonicSixFour(chord, numeral, bassMember);
 }
 
-function isPreDominant(numeral: Numeral): boolean {
+/** Whether the numeral is a pre-dominant, a chord whose principal function is to lead to the dominant (see `isCadentialApproach`). */
+export function isPreDominant(numeral: Numeral): boolean {
   switch (numeral.kind) {
     case "Diatonic":
     case "Borrowed":
