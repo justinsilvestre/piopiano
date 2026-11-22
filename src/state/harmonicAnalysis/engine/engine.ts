@@ -23,6 +23,7 @@ import {
   bassesUnder,
   withBassesUnder,
 } from "#state/harmonicAnalysis/engine/bassUnder.ts";
+import { behindOneFunction } from "#state/harmonicAnalysis/engine/behindOneFunction.ts";
 import { derivedCadences } from "#state/harmonicAnalysis/engine/cadenceHypotheses.ts";
 import { cadencesLabelledByPhrases } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
 import { derivedCadentialSixFours } from "#state/harmonicAnalysis/engine/cadentialSixFourHypotheses.ts";
@@ -693,7 +694,7 @@ export function revised(
 }
 
 /** The chords offered behind others by the rules that offer them. */
-const BEHIND_RULES: readonly BehindRule[] = [];
+const BEHIND_RULES: readonly BehindRule[] = [behindOneFunction];
 
 /**
  * Brings the chords offered behind others up to date with their leaders, once the chords are ranked,

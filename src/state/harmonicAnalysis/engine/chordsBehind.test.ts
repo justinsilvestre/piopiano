@@ -75,7 +75,9 @@ function offeredAtEnd(
 }
 
 const companionOf = (chords: readonly ChordHypothesis[]) =>
-  chords.find((each) => each.behind?.leaderId === LEADER);
+  chords.find(
+    (each) => each.behind?.leaderId === LEADER && each.behind.rule === "test",
+  );
 
 describe("chordsBehind", () => {
   it("offers the rule's chord behind a chord the ranking prefers", () => {

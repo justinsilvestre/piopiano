@@ -44,13 +44,11 @@ describe("dominantExpectations", () => {
   });
 
   it("is met by the tonic chord, which gives the answer", () => {
-    expect(expectationAt(toTonic, 2, DOMINANT)?.answers).toEqual([
-      {
-        outcome: "Met",
-        at: 2,
-        by: { kind: "Reading", hypothesisId: "chord:2:C" },
-      },
-    ]);
+    expect(expectationAt(toTonic, 2, DOMINANT)?.answers).toContainEqual({
+      outcome: "Met",
+      at: 2,
+      by: { kind: "Reading", hypothesisId: "chord:2:C" },
+    });
   });
 
   it("is met by the chord on the sixth degree", () => {
