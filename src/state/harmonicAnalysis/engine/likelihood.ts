@@ -24,6 +24,7 @@ import {
   covers,
   type Hypothesis,
   isLive,
+  isOfferedBehind,
   type NumeralHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { numeralsBefore } from "#state/harmonicAnalysis/engine/placeLookup.ts";
@@ -45,13 +46,19 @@ import { isDominantOfKey } from "#state/harmonicAnalysis/patterns/numeral.ts";
  * so that the screen's words for likelihood fell about where they did before; the margins may change without them.
  * Cadenced groups take the phrases' amount, which is a choice as well.
  */
-const HALVING_SHORTFALLS = {
+export const HALVING_SHORTFALLS = {
   Bass: 1,
   Chord: 1,
   Key: 4,
   Phrase: 1,
   CadencedGroup: 1,
 } as const;
+
+/**
+ * A chord offered behind another that the chord ranking does not hold, as one its leader has left behind, is half as likely as its leader,
+ * as it is where the ranking holds it (see `chordsBehind.ts`).
+ */
+const BEHIND = 0.5;
 
 /**
  * The likelihood of a cadence that no likely phrase ends with, nor one the ranking set aside: one halving below the least likely phrase kept,
@@ -144,8 +151,9 @@ export function likelihoodsAmong(
     if (known !== undefined) return known;
     // A hypothesis counts as likely while what it rests on is followed, so that hypotheses resting on each other cannot be followed for ever.
     found.set(hypothesis.id, 1);
+    const ownRank = ranked.get(hypothesis.id);
     const likelihood =
-      ranked.get(hypothesis.id) ??
+      ownRank ??
       Math.min(
         likelihoodFromGrounds(
           hypothesis,
@@ -157,7 +165,7 @@ export function likelihoodsAmong(
           likelihoodUnder(hypothesis),
         ),
         likelihoodAsGoal(hypothesis),
-      );
+      ) * (ownRank === undefined && isOfferedBehind(hypothesis) ? BEHIND : 1);
     found.set(hypothesis.id, likelihood);
     return likelihood;
   };

@@ -23,6 +23,7 @@ import {
   bassesUnder,
   withBassesUnder,
 } from "#state/harmonicAnalysis/engine/bassUnder.ts";
+import { behindOneFunction } from "#state/harmonicAnalysis/engine/behindOneFunction.ts";
 import { derivedCadences } from "#state/harmonicAnalysis/engine/cadenceHypotheses.ts";
 import { cadencesLabelledByPhrases } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
 import { derivedCadentialSixFours } from "#state/harmonicAnalysis/engine/cadentialSixFourHypotheses.ts";
@@ -46,6 +47,10 @@ import {
   openedChords,
   withPredecessors,
 } from "#state/harmonicAnalysis/engine/chordOpening.ts";
+import {
+  type BehindRule,
+  chordsBehind,
+} from "#state/harmonicAnalysis/engine/chordsBehind.ts";
 import { derivedChromaticChords } from "#state/harmonicAnalysis/engine/chromaticChordHypotheses.ts";
 import { pendingWithinReach } from "#state/harmonicAnalysis/engine/decoration.ts";
 import { withoutSupport } from "#state/harmonicAnalysis/engine/dependence.ts";
@@ -79,6 +84,7 @@ import {
   type ChordHypothesis,
   type Hypothesis,
   isLive,
+  isOfferedBehind,
   type Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
@@ -507,8 +513,10 @@ export function revised(
   const inReach = (chord: ChordHypothesis) =>
     withPendingInReach(chord, memory.reaches, heard.eventIndex);
   const isPedalRestrike = pedalRestrikeFinder(heard, found.ofKind("Pedal"));
+  // A chord offered behind another follows its leader, so the judge leaves it out (see `chordsBehind.ts`).
   for (const hypothesis of [...found.values()])
-    if (hypothesis.kind === "Chord" && isUnlikelyAndSounding(hypothesis))
+    if (isOfferedBehind(hypothesis)) continue;
+    else if (hypothesis.kind === "Chord" && isUnlikelyAndSounding(hypothesis))
       found.set(
         hypothesis.id,
         followedUnlikely(heard, inReach(hypothesis), isPedalRestrike),
@@ -552,7 +560,10 @@ export function revised(
         memory.reaches,
       ),
     );
-    for (const hypothesis of absorbedChords(heard, found.ofKind("Chord")))
+    for (const hypothesis of absorbedChords(
+      heard,
+      found.ofKind("Chord").filter((each) => !isOfferedBehind(each)),
+    ))
       found.set(hypothesis.id, hypothesis);
     const hypotheses = judgements.map((each) => each.hypothesis);
     add(boundedRivals(heard, found, hypotheses));
@@ -574,6 +585,7 @@ export function revised(
     .filter(({ repeatedIds }) => !repeatedIds.some(isKept))
     .map((each) => each.judged);
   if (released.length > 0) followed.push(...openChords(released));
+  offerChordsBehind(heard, found, rankings, keyHeard, isSettled);
   const chords = [...opened, ...released];
   const openedChordsKept = chords
     .map((each) => each.hypothesis)
@@ -679,6 +691,35 @@ export function revised(
       ),
     },
   };
+}
+
+/** The chords offered behind others by the rules that offer them. */
+const BEHIND_RULES: readonly BehindRule[] = [behindOneFunction];
+
+/**
+ * Brings the chords offered behind others up to date with their leaders, once the chords are ranked,
+ * and lists those that stand among the chord ranking's alternatives. The rules read the key heard likeliest after the event before, as the opener does.
+ */
+function offerChordsBehind(
+  heard: Heard,
+  found: Revision,
+  rankings: Partial<Record<RankedKind, Ranking>>,
+  keyHeard: string | undefined,
+  isSettled: (id: string) => boolean,
+): void {
+  const ranking = rankings.Chord;
+  if (ranking === undefined) return;
+  const key = found.get(keyHeard ?? "");
+  const offered = chordsBehind(
+    heard,
+    found,
+    ranking,
+    key?.kind === "Key" ? key.key : undefined,
+    BEHIND_RULES,
+    isSettled,
+  );
+  for (const chord of offered.chords) found.set(chord.id, chord);
+  rankings.Chord = offered.ranking;
 }
 
 /**

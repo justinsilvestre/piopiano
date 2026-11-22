@@ -76,7 +76,33 @@ export type ChordHypothesis = Base &
      * Each costs the chord in the ranking until that member is heard (see `openingDoubts.ts`).
      */
     doubts: readonly number[];
+    /** For a chord offered behind another (see `chordsBehind.ts`), the chord it is offered behind and the rule that offers it. */
+    behind?: Behind;
   }>;
+
+/** The chord a chord offered behind another follows, by id, and the name of the rule that offers it. */
+export type Behind = Readonly<{ leaderId: string; rule: string }>;
+
+/**
+ * Whether the hypothesis is a chord offered behind another: one that what reads the chords heard sees as any other chord,
+ * but that no rule of the chord layer weighs, so that it never changes which chord is preferred.
+ */
+export function isOfferedBehind(hypothesis: Hypothesis): boolean {
+  return hypothesis.kind === "Chord" && hypothesis.behind !== undefined;
+}
+
+/** Whether the hypothesis is a chord offered behind another, or rests, directly or through what it rests on, on one. */
+export function restsOnChordBehind(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  hypothesis: Hypothesis,
+): boolean {
+  if (isOfferedBehind(hypothesis)) return true;
+  if (hypothesis.kind === "Chord" || hypothesis.kind === "Key") return false;
+  return hypothesis.restsOn.some((id) => {
+    const ground = hypotheses.get(id);
+    return ground !== undefined && restsOnChordBehind(hypotheses, ground);
+  });
+}
 
 /** The bass under a chord from an event on: the note heard as the bass, if one is, and the member of the chord it gives the chord in the bass, from 0 for the root. */
 export type BassUnder = Readonly<{

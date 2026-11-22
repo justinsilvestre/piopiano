@@ -19,6 +19,7 @@ import {
   covers,
   type EmbellishmentHypothesis,
   type Hypothesis,
+  isOfferedBehind,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { meeting } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
@@ -163,6 +164,7 @@ export function openedHeldOver(
     meeting(hypotheses, ["Chord"], note.eventIndex, note.eventIndex).some(
       (each) =>
         each.kind === "Chord" &&
+        !isOfferedBehind(each) &&
         covers(each, note.eventIndex) &&
         pitchClassesOf(each.chord).includes(note.pitchClass),
     );

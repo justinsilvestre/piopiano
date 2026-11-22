@@ -56,6 +56,7 @@ import {
   covers,
   type Hypothesis,
   isLive,
+  isOfferedBehind,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   changeCostAt,
@@ -121,8 +122,8 @@ export function openedChords(
   }>[];
 }> {
   const likeliest = hypotheses.get(keyHeard ?? "");
-  const chords = ofKinds(hypotheses, ["Chord"]).filter(
-    (each) => each.kind === "Chord",
+  const chords = ofKinds(hypotheses, ["Chord"]).flatMap((each) =>
+    each.kind === "Chord" && !isOfferedBehind(each) ? [each] : [],
   );
   const boundaries = boundariesPlaced(chords, before, heard.eventIndex);
   const isPedalBass = pedalRestrikeFinder(
@@ -209,7 +210,9 @@ export function boundedRivals(
   opened: readonly ChordHypothesis[],
 ): readonly ChordHypothesis[] {
   const chords = [...hypotheses.values()].flatMap((each) =>
-    each.kind === "Chord" && (each.status === "Open" || each.status === "Ended")
+    each.kind === "Chord" &&
+    !isOfferedBehind(each) &&
+    (each.status === "Open" || each.status === "Ended")
       ? [each]
       : [],
   );
@@ -235,7 +238,7 @@ export function withPredecessors(
   opened: readonly ChordHypothesis[],
 ): readonly ChordHypothesis[] {
   const chords = [...hypotheses.values()].flatMap((each) =>
-    each.kind === "Chord" ? [each] : [],
+    each.kind === "Chord" && !isOfferedBehind(each) ? [each] : [],
   );
   return opened.flatMap((chord) => {
     const isHeardAgain = chords.some(

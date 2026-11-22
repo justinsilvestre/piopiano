@@ -11,6 +11,7 @@ import {
 import {
   competitorsOf,
   type Hypothesis,
+  isOfferedBehind,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { newKeyLayer } from "#state/harmonicAnalysis/engine/keyLayer.ts";
 import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
@@ -107,7 +108,11 @@ describe("analyse", () => {
       const hypotheses = scale[3]?.hypotheses ?? new Map();
       const cMajor = hypotheses.get("chord:0:C");
       expect(
-        cMajor === undefined ? undefined : competitorsOf(hypotheses, cMajor),
+        cMajor === undefined
+          ? undefined
+          : competitorsOf(hypotheses, cMajor).filter(
+              (each) => !isOfferedBehind(each),
+            ),
       ).toEqual([]);
     });
 
