@@ -3,6 +3,7 @@ import { chords } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
 import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
 import {
   heldDominantChordOf,
+  isTonicizedTriad,
   type PathChord,
 } from "#state/harmonicAnalysis/engine/keyHeldDominantChords.ts";
 import type { TestEvent } from "#state/harmonicAnalysis/observations/passageForTest.ts";
@@ -18,10 +19,12 @@ function pathChord(
     root = G,
     quality = "DominantSeventh",
     isOverRoot = true,
+    bassPitchClass,
   }: Partial<{
     root: PathChord["chord"]["root"];
     quality: Quality;
     isOverRoot: boolean;
+    bassPitchClass: number;
   }> = {},
 ): PathChord {
   return {
@@ -29,6 +32,7 @@ function pathChord(
     label: "G7",
     chord: { root, quality },
     isOverRoot,
+    bassPitchClass,
     start,
     end,
   };
@@ -134,6 +138,101 @@ describe("heldDominantChordOf", () => {
   });
 });
 
+describe("isTonicizedTriad", () => {
+  const tonic = pathChord(0.5, 1, { root: C, quality: "Major" });
+
+  it("holds for a major triad reached from its dominant over the dominant's root", () => {
+    expect(isTonicizedTriad([pathChord(0, 0.5), tonic], tonic)).toBe(true);
+  });
+
+  it("holds for a major triad reached from the dominant triad", () => {
+    expect(
+      isTonicizedTriad([pathChord(0, 0.5, { quality: "Major" }), tonic], tonic),
+    ).toBe(true);
+  });
+
+  it("looks past a chord over the triad's root once the triad has arrived", () => {
+    expect(
+      isTonicizedTriad(
+        [
+          pathChord(0, 0.25),
+          pathChord(0.25, 0.375, { root: C, quality: "Major" }),
+          pathChord(0.375, 0.5, {
+            root: { letter: "F", alter: 0 },
+            quality: "Major",
+            isOverRoot: false,
+            bassPitchClass: 0,
+          }),
+          tonic,
+        ],
+        tonic,
+      ),
+    ).toBe(true);
+  });
+
+  it("does not look past a chord over the triad's root before the triad arrives", () => {
+    expect(
+      isTonicizedTriad(
+        [
+          pathChord(0, 0.25),
+          pathChord(0.25, 0.5, {
+            root: { letter: "F", alter: 0 },
+            quality: "Major",
+            isOverRoot: false,
+            bassPitchClass: 0,
+          }),
+          tonic,
+        ],
+        tonic,
+      ),
+    ).toBe(false);
+  });
+
+  it("looks past a chord on the held triad's own root", () => {
+    expect(
+      isTonicizedTriad(
+        [
+          pathChord(0, 0.25),
+          pathChord(0.25, 0.5, {
+            root: C,
+            quality: "Major",
+            isOverRoot: false,
+          }),
+          tonic,
+        ],
+        tonic,
+      ),
+    ).toBe(true);
+  });
+
+  it("does not hold where the dominant before is not over its root", () => {
+    expect(
+      isTonicizedTriad(
+        [pathChord(0, 0.5, { isOverRoot: false }), tonic],
+        tonic,
+      ),
+    ).toBe(false);
+  });
+
+  it("does not hold where the chord before is on another root", () => {
+    expect(
+      isTonicizedTriad(
+        [pathChord(0, 0.5, { root: { letter: "D", alter: 0 } }), tonic],
+        tonic,
+      ),
+    ).toBe(false);
+  });
+
+  it("does not hold for a seventh chord", () => {
+    const seventh = pathChord(0.5, 1, { root: C });
+    expect(isTonicizedTriad([pathChord(0, 0.5), seventh], seventh)).toBe(false);
+  });
+
+  it("does not hold where the path shows no chord before", () => {
+    expect(isTonicizedTriad([tonic], tonic)).toBe(false);
+  });
+});
+
 /** A cadence in C major in half notes, then its dominant seventh held over G for some measures, the melody circling G with its upper and lower neighbours. */
 function heldDominantAfterCadence(measures: number): readonly TestEvent[] {
   const held = Array.from({ length: measures }, (_, measure) => [
@@ -182,10 +281,56 @@ function heldOpeningTonic(measures: number): readonly TestEvent[] {
   ]).flat();
 }
 
+/**
+ * An authentic cadence in C major in half notes, the dominant triad and then its seventh, and the tonic triad held over C after it for some measures,
+ * the melody in each measure an F on the downbeat that steps up to G and comes down through F to E.
+ */
+function heldTonicAfterCadence(measures: number): readonly TestEvent[] {
+  const held = Array.from({ length: measures }, (_, measure) =>
+    ["F4", "G4", "F4", "E4"].map((name, beat) => ({
+      at: 2 + measure + beat / 4,
+      notes: [
+        { name, length: 0.25 },
+        ...(beat === 0
+          ? [
+              { name: "C3", length: 1, hand: "LeftHand" as const },
+              { name: "G3", length: 1, hand: "LeftHand" as const },
+              { name: "C4", length: 1 },
+            ]
+          : []),
+      ],
+    })),
+  );
+  return [
+    ...chords(
+      ["C3", "E4", "G4", "C5"],
+      ["F3", "F4", "A4", "C5"],
+      ["G2", "D4", "G4", "B4"],
+      ["G2", "D4", "F4", "B4"],
+    ),
+    ...held.flat(),
+  ];
+}
+
 describe("analyse", () => {
   describe("when the piece opens on its tonic triad held over its root", () => {
     it("reads it as the dominant of no key", () => {
       const last = snapshotsOf(heldOpeningTonic(4)).at(-1);
+      expect(
+        [...(last?.hypotheses.values() ?? [])].flatMap((each) =>
+          each.kind === "Key"
+            ? each.reasons.filter((reason) =>
+                reason.condition.includes("as the dominant of"),
+              )
+            : [],
+        ),
+      ).toEqual([]);
+    });
+  });
+
+  describe("when the tonic triad is held over its root after the dominant it is reached from", () => {
+    it("reads it as the dominant of no key", () => {
+      const last = snapshotsOf(heldTonicAfterCadence(4)).at(-1);
       expect(
         [...(last?.hypotheses.values() ?? [])].flatMap((each) =>
           each.kind === "Key"

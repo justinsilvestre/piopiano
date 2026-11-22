@@ -28,12 +28,16 @@ const DOMINANT_QUALITIES: readonly Quality[] = [
 
 const TOLERANCE = 1e-6;
 
-/** A stretch of the chord path: its chord, whether the chord's root is in the bass throughout it, and when it begins and ends, in whole notes. */
+/**
+ * A stretch of the chord path: its chord, whether the chord's root is in the bass throughout it,
+ * the pitch class in the bass where one member is the bass throughout it, and when it begins and ends, in whole notes.
+ */
 export type PathChord = Readonly<{
   id: string;
   label: string;
   chord: Chord;
   isOverRoot: boolean;
+  bassPitchClass: number | undefined;
   start: number;
   end: number;
 }>;
@@ -63,17 +67,57 @@ export function heldDominantChordOf(
     : undefined;
 }
 
-/** The stretches of the chord path from the first event given to the latest, with the chords they hold, as the hypotheses held say. */
+/**
+ * Whether the major triad the path holds is a tonic rather than a dominant: the chord on the path just before the triad first arrives is a dominant over its root a fifth above.
+ * A chord that its own dominant precedes is tonicized, given the emphasis of a tonic (Kostka, Payne and Almén, p. 256).
+ * The dominant of the key a fifth below is the same triad as that key's tonic and sounds like it, so a composer who means it as that dominant most often adds its seventh (p. 257).
+ * A seventh or ninth chord is never read as a tonic here.
+ * Once the triad has arrived, the chords on its root and the chords over its root in the bass belong to it,
+ * since the chords above a pedal embellish the harmony the pedal holds (p. 210).
+ */
+export function isTonicizedTriad(
+  path: readonly PathChord[],
+  held: PathChord,
+): boolean {
+  if (held.chord.quality !== "Major") return false;
+  const root = rootOf(held);
+  const earlier = path.slice(0, path.indexOf(held)).reverse();
+  let arrival = -1;
+  for (const [index, each] of earlier.entries()) {
+    if (rootOf(each) === root) arrival = index;
+    else if (each.bassPitchClass !== root) break;
+  }
+  const before = earlier[arrival + 1];
+  return (
+    before !== undefined &&
+    isDominantOverRoot(before) &&
+    rootOf(before) === (root + 7) % 12
+  );
+}
+
+/** The stretches of the chord path from the first event given to the latest, and the one before them, with the chords they hold, as the hypotheses held say. */
 export function pathChordsOf(
   path: readonly Segment[],
   hypotheses: ReadonlyMap<string, Hypothesis>,
   events: readonly ObservedEvent[],
   fromEvent: number,
 ): readonly PathChord[] {
-  return path.flatMap((each) => {
+  const first = path.findIndex((each) => each.to > fromEvent);
+  if (first === -1) return [];
+  return path.slice(Math.max(0, first - 1)).flatMap((each) => {
     const found = hypotheses.get(each.id);
-    if (each.to <= fromEvent || found?.kind !== "Chord") return [];
+    if (found?.kind !== "Chord") return [];
     const start = events[each.from]?.onset ?? 0;
+    const members = new Set(
+      found.basses
+        .filter(
+          (bass, index) =>
+            bass.from < each.to &&
+            (found.basses[index + 1]?.from ?? Infinity) > each.from,
+        )
+        .map((bass) => bass.member),
+    );
+    const [member] = members;
     return [
       {
         id: found.id,
@@ -85,6 +129,10 @@ export function pathChordsOf(
             bass.from >= each.to ||
             (found.basses[index + 1]?.from ?? Infinity) <= each.from,
         ),
+        bassPitchClass:
+          members.size === 1 && member !== undefined
+            ? pitchClassesOf(found.chord)[member]
+            : undefined,
         start,
         end: events[each.to]?.onset ?? start,
       },
