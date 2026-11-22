@@ -3289,7 +3289,7 @@
     "layer": "Cadence",
     "where": "m166 b1",
     "reading": "PAC",
-    "lostIn": "20261122-0234-bass-opening",
+    "lostIn": "646af74",
     "answerable": "Cadence",
     "note": "Weakened (preferred to named) when the chord layer now hears I in root position at m154 (the bass G after a rest counts the bass before it when chords open), so both experts' PAC at m154 is named and preferred in hindsight, and the grouping moves its phrase ends to m154 and m164. The chords at mm. 157-172 are unchanged; the cadence is ranked by the likeliest phrase ending with it, and no likely phrase now ends there (chords-on-lines-bass-opening.tmp.md)."
   },
@@ -3298,7 +3298,7 @@
     "layer": "Cadence",
     "where": "m168 b1",
     "reading": "PAC",
-    "lostIn": "20261122-0234-bass-opening",
+    "lostIn": "646af74",
     "answerable": "Cadence",
     "note": "Weakened (preferred to named in hindsight) when the chord layer now hears I in root position at m154 (the bass G after a rest counts the bass before it when chords open), so both experts' PAC at m154 is named and preferred in hindsight, and the grouping moves its phrase ends to m154 and m164. The chords at mm. 157-172 are unchanged; the cadence is ranked by the likeliest phrase ending with it, and no likely phrase now ends there (chords-on-lines-bass-opening.tmp.md)."
   },
@@ -3307,7 +3307,7 @@
     "layer": "Cadence",
     "where": "m171 b1",
     "reading": "HC",
-    "lostIn": "20261122-0234-bass-opening",
+    "lostIn": "646af74",
     "answerable": "Cadence",
     "note": "Lost (named as another kind only) when the chord layer now hears I in root position at m154 (the bass G after a rest counts the bass before it when chords open), so both experts' PAC at m154 is named and preferred in hindsight, and the grouping moves its phrase ends to m154 and m164. The chords at mm. 157-172 are unchanged; the cadence is ranked by the likeliest phrase ending with it, and no likely phrase now ends there (chords-on-lines-bass-opening.tmp.md)."
   },
@@ -3316,7 +3316,7 @@
     "layer": "Cadence",
     "where": "m80 b1",
     "reading": "PAC",
-    "lostIn": "20261122-0234-bass-opening",
+    "lostIn": "646af74",
     "answerable": "Cadence",
     "note": "Weakened (preferred to named in hindsight) when the chord layer opened the experts' V7 and V2/IV at mm. 69-70 (a bass after a rest counts the bass before it when chords open): the grouping now ends a phrase at m79, so the phrase m77-m80 is no longer the likeliest, and the PAC is ranked by it. The chords at mm. 77-80 are unchanged (chords-on-lines-bass-opening.tmp.md)."
   }
