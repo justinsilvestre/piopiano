@@ -270,16 +270,16 @@ const RANK_ORDER: readonly Rank[] = [
 
 /**
  * Finds where a reading of the numerals lane comes: a reading of one chord, which is a numeral or a reading of a numeral's chord
- * such as a cadential six-four, before a reading that groups several numerals, such as a progression. Readings of other lanes all come alike.
+ * such as a cadential six-four, before a reading that groups several numerals or chords, such as a progression or a sequence. Readings of other lanes all come alike.
  */
 function groupOrderFinder(
   analysis: Analysis,
   eventIndex: number,
 ): (belief: Belief) => number {
   const isOverChord = (id: string) =>
-    groundIdsAt(analysis, eventIndex, id).some(
+    groundIdsAt(analysis, eventIndex, id).filter(
       (ground) => hypothesisOf(analysis, ground)?.layer === "Harmony",
-    );
+    ).length === 1;
   return ({ hypothesis }) =>
     hypothesis.layer !== "Function" ||
     isOverChord(hypothesis.id) ||
