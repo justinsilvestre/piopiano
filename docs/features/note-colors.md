@@ -2,7 +2,9 @@
 
 Note colors help the user tell notes apart at a glance. Each of the seven notes of the scale has a color of its own, taken from a **palette** of seven colors. Each palette counts its colors one of two ways. By **scale degree**, the colors count from the tonic of the piece's key, so the tonic always has the first color. With **fixed do**, each letter name keeps its color in every key, C (do) taking the first. Three palettes come with the app: _Spectrum_ and _Tonic triad_, by scale degree, and _Bright_, with fixed do. Any palette can be switched to count the other way, and the user can also make their own.
 
-A sharp leans up toward the next note of the scale and a flat leans down toward the one below, so the colors of accidentals follow the note they lean toward.
+The notes themselves stay black, as in a plain score. A note's color is a soft **glow** around its head, shaped by where the note sits: along the line for a note on a line, and across the space for a note in a space.
+
+A sharp leans up toward the next note of the scale and a flat leans down toward the one below, so a raised or lowered note carries a touch of that note's color: bright over the top of a raised note, and dark under a lowered one.
 
 ## Turning colors on and choosing them
 
@@ -40,19 +42,34 @@ A user, in the score view's More menu,
 A user, with note colors on,
 
 - when they look at a note,
-  - [x] sees its head in the color of its note of the scale, with a thin black outline.
-- when a note has a sharp or flat written before it,
-  - [x] sees the inside of a sharp filled with the color of the note above, and the inside of a flat with the color of the note below, both in a lighter shade.
-- when a note has a natural written before it,
-  - [x] sees the inside of the natural filled with a lighter shade of the note's own color.
-- when a note is raised or lowered, by the key signature, such as F♯ in G major, or by a written sharp or flat,
-  - [x] sees its head outlined, a little more thickly, in the color of the note above for a sharp, or below for a flat.
+  - [x] sees its head in black, with a soft glow in the color of its note of the scale around it.
+- when a note sits on a line,
+  - [x] sees its glow run a short way along the line to either side.
+- when a note sits in a space,
+  - [x] sees its glow fill the space to either side, between the lines above and below.
+- when a note is raised a half step, by the key signature, such as F♯ in G major, or by a written sharp,
+  - [x] sees the top of its glow in a bright shade of the color of the note above.
+- when a note is lowered a half step, by the key signature or by a written flat,
+  - [x] sees the bottom of its glow in a dark shade of the color of the note below.
+- when a raised or lowered note sounds the same as the note beside it, as E♯ sounds the same as F,
+  - [x] sees it glow in that note's color.
+- when a note has a double sharp or a double flat,
+  - [x] sees its head where it is written, and a paler glow in the color of the note above or below, at that note's place on the staff.
+- when they learn or perform a piece,
+  - [x] sees the notes they play marked correct, wrong, or missed in place of their glow while the marks show.
+
+## Signs and key signatures
+
+A user, with note colors on,
+
+- when a note has a sharp, flat, or natural written before it,
+  - [x] sees the inside of the sign filled with a lighter shade of the note's own color.
+- when a note has a double sharp written before it,
+  - [x] sees the small square behind the sign filled with a lighter shade of the note's own color.
 - when they look at a key signature,
   - [x] sees the inside of each sharp and flat in it filled with a lighter shade of the color of the note it raises or lowers.
 - when the key signature changes partway through a piece,
   - [x] sees the colors count from the tonic of the new key.
-- when they learn or perform a piece,
-  - [x] sees the notes they play marked correct, wrong, or missed in place of their colors while the marks show.
 
 ## Exercises
 

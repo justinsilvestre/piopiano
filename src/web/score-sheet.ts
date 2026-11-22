@@ -6,7 +6,9 @@ import {
 } from "opensheetmusicdisplay";
 import { equals } from "#core/equals.ts";
 import type { NoteColoring } from "#state/score/noteColoring.ts";
+import { safely } from "#web/safely.ts";
 import { type CursorPlace, followsOn } from "#web/score-cursor-path.ts";
+import { showGlow } from "#web/score-glow-draw.ts";
 import { ScoreLineDisplay } from "#web/score-line-display.ts";
 import { extractMeasures } from "#web/score-measures.ts";
 import { withoutNoChordSymbols } from "#web/score-no-chord-symbols.ts";
@@ -680,6 +682,7 @@ export class ScoreSheet extends HTMLElement {
       this.painted.set(element, element.getAttribute("style"));
     (element as SVGElement).style.setProperty("--note-fill", fill);
     element.classList.add("note-marked");
+    showGlow(element, false);
   }
 }
 
@@ -739,6 +742,7 @@ function stepFills(
 
 function restoreFill(element: Element, style: string | null) {
   element.classList.remove("note-marked");
+  showGlow(element, true);
   if (style === null) element.removeAttribute("style");
   else element.setAttribute("style", style);
 }
@@ -781,14 +785,6 @@ function noteheadsByMidi(notes: GraphicalNote[]): [number, Element][] {
 function centerY(element: Element): number {
   const rect = element.getBoundingClientRect();
   return rect.top + rect.height / 2;
-}
-
-function safely<T>(get: () => T): T | undefined {
-  try {
-    return get();
-  } catch {
-    return undefined;
-  }
 }
 
 /** The top of the highest staff and the bottom of the lowest staff in each line of music, in OSMD units. */
