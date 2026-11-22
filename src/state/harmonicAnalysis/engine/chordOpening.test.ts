@@ -417,6 +417,48 @@ describe("openedChords", () => {
         hypothesisAt(snapshotsOf(sixFourOverF), 3, "chord:2:F"),
       ).toBeDefined();
     });
+
+    const struck = (
+      at: number,
+      length: number,
+      lower: readonly string[],
+      upper: readonly string[],
+    ) => ({
+      at,
+      notes: [
+        ...lower.map((name) => left(name, length)),
+        ...upper.map((name) => right(name, length)),
+      ],
+    });
+    /**
+     * A pedal six-four in F major after Kostka, Payne & Almén, p. 139: V⁷, then I over F, whose third and fifth step up to B♭ and D over F3 and back,
+     * then vii°⁷ over F3, whose B♭s and G a step below the resolving C and A pass on down by step, then I.
+     */
+    const pedalSixFourPassingOn: readonly TestEvent[] = [
+      struck(0, 0.25, ["C3"], ["E4", "G4", "Bb4"]),
+      struck(0.25, 0.125, ["F2"], ["C5"]),
+      struck(0.375, 0.125, ["F3", "A3", "C4"], ["F4"]),
+      struck(0.5, 0.125, ["F3", "Bb3", "D4"], ["F4", "D5"]),
+      struck(0.625, 0.125, ["F3", "A3", "C4"], ["F4", "C5"]),
+      struck(
+        0.75,
+        0.25,
+        ["F3", "G3", "Bb3", "Db4", "E4"],
+        ["G4", "Bb4", "Db5", "E5"],
+      ),
+    ];
+
+    it("opens the chord on the six-four's bass from where its fourth and sixth resolve, where the notes after them pass on down by step", () => {
+      expect(
+        hypothesisAt(snapshotsOf(pedalSixFourPassingOn), 5, "chord:4:F"),
+      ).toBeDefined();
+    });
+
+    it("keeps the six-four open past its resolution where the notes after it pass on down by step", () => {
+      expect(
+        chordAt(snapshotsOf(pedalSixFourPassingOn), 5, "chord:3:B♭")?.end,
+      ).toBe(5);
+    });
   });
 
   describe("where notes held over a new bass resolve into the chord on it", () => {

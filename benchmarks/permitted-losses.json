@@ -3287,29 +3287,11 @@
   {
     "piece": "Beethoven Op34 theme",
     "layer": "Chord",
-    "where": "m5 b2",
-    "reading": "IV64 in F major",
-    "lostIn": "1b878aa",
-    "answerable": "Chord",
-    "note": "Lost when melodic lines went stale across silence (Temperley, Cognition pp. 100–102): a note in a voice with several strands now follows the voice's latest note, and the embellishment rules (passing, neighbour, incomplete neighbour, anticipation, suspension; KPA) read the relinked notes differently. Permitted under those rules (stale-lines-refresh.tmp.md, close-calls-decided.tmp.md)."
-  },
-  {
-    "piece": "Beethoven Op34 theme",
-    "layer": "Chord",
     "where": "m10 b2",
     "reading": "I6 in F major",
     "lostIn": "1b878aa",
     "answerable": "Chord",
     "note": "Lost when melodic lines went stale across silence (Temperley, Cognition pp. 100–102): a note after a rest of a second or more now starts a new line, and the embellishment rules (passing, neighbour, incomplete neighbour, anticipation, suspension; KPA) read the relinked notes differently. Permitted under those rules (stale-lines-refresh.tmp.md, close-calls-decided.tmp.md)."
-  },
-  {
-    "piece": "Beethoven Op34 theme",
-    "layer": "Chord",
-    "where": "m15 b2",
-    "reading": "IV64 in F major",
-    "lostIn": "1b878aa",
-    "answerable": "Chord",
-    "note": "Lost when melodic lines went stale across silence (Temperley, Cognition pp. 100–102): a note in a voice with several strands now follows the voice's latest note, and no embellishment reading changed; the tendency-tone and pending-note costs lost the far successor they saw before. Permitted under those rules (stale-lines-refresh.tmp.md, close-calls-decided.tmp.md)."
   },
   {
     "piece": "Beethoven Op34 theme",
@@ -3328,15 +3310,6 @@
     "lostIn": "1b878aa",
     "answerable": "Chord",
     "note": "Weakened when melodic lines went stale across silence (Temperley, Cognition pp. 100–102): a note after a rest of a second or more now starts a new line, and no embellishment reading changed; the tendency-tone and pending-note costs lost the far successor they saw before. Permitted under those rules (stale-lines-refresh.tmp.md, close-calls-decided.tmp.md)."
-  },
-  {
-    "piece": "Beethoven Op34 theme",
-    "layer": "Chord",
-    "where": "m19 b2",
-    "reading": "IV64 in F major",
-    "lostIn": "1b878aa",
-    "answerable": "Chord",
-    "note": "Lost when melodic lines went stale across silence (Temperley, Cognition pp. 100–102): a note in a voice with several strands now follows the voice's latest note, and the embellishment rules (passing, neighbour, incomplete neighbour, anticipation, suspension; KPA) read the relinked notes differently. Permitted under those rules (stale-lines-refresh.tmp.md, close-calls-decided.tmp.md)."
   },
   {
     "piece": "Beethoven WoO_66 theme",
