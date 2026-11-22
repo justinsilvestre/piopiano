@@ -198,6 +198,11 @@ score-sheet[single-line] .score-sheet-canvas {
   color: #6b665d;
 }
 
+/* A measure the passage leaves unplayed, such as a first ending, is named in italics. */
+.analysis-measure-number.unplayed {
+  font-style: italic;
+}
+
 /* Covers the music that has not been heard yet. The score beneath is always white. */
 .analysis-veil {
   position: absolute;
@@ -1551,14 +1556,17 @@ button.analysis-lane-name:hover {
   outline-offset: 1px;
 }
 
-/* Where something a chord, a phrase, or a key led the ear to expect was answered: plain where met, struck through where the music went another way. */
+/*
+ * Where something a chord, a phrase, or a key led the ear to expect was answered: plain where met, struck through where the music went another way.
+ * It sits on the line above the row's bars, clear of their labels.
+ */
 .analysis-answer-mark {
   position: absolute;
-  top: 0;
+  top: -4px;
   z-index: 1;
   box-sizing: border-box;
-  width: 9px;
-  height: 9px;
+  width: 7px;
+  height: 7px;
   padding: 0;
   border: 1.5px solid var(--color-accent);
   border-radius: 50%;

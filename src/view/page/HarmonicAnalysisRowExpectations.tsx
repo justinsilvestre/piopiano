@@ -15,7 +15,7 @@ import {
 import type { Positions } from "#view/page/harmonicAnalysisPositions.ts";
 
 /** How far apart marks on the same note are set, in pixels. */
-const MARK_SPACING = 11;
+const MARK_SPACING = 9;
 
 /** The narrowest an open expectation's bar is drawn, so that its label has room past the last note. */
 const NARROWEST_OPEN = 28;
@@ -26,15 +26,15 @@ const NARROWEST_OPEN = 28;
  */
 export function RowExpectationsView({
   positions,
-  passageEnd,
   row,
   chosenId,
+  chipLeftIn,
 }: {
   positions: Positions;
-  /** The end of the passage, in whole notes. */
-  passageEnd: number;
   row: RowExpectations;
   chosenId: string | undefined;
+  /** Where a bar of what is expected that would begin at the given left edge on the given row of bars begins instead, clear of their labels. */
+  chipLeftIn: (row: number, left: number) => number;
 }) {
   return (
     <>
@@ -52,7 +52,7 @@ export function RowExpectationsView({
           positions={positions}
           bar={bar}
           stack={stack}
-          isAtEnd={bar.end >= passageEnd}
+          left={chipLeftIn(stack, positions.leftAt(bar.start))}
           isChosen={bar.expectation.id === chosenId}
         />
       ))}
@@ -60,39 +60,33 @@ export function RowExpectationsView({
   );
 }
 
+/**
+ * A dashed bar of what is expected, from its left edge to the beat past the cursor, or wider where its label needs it.
+ * Nothing is drawn past the cursor, and the sheet leaves room past the end of the passage, so it covers no other bar's label.
+ */
 function OpenBarButton({
   positions,
   bar,
   stack,
-  isAtEnd,
+  left,
   isChosen,
 }: {
   positions: Positions;
   bar: OpenBar;
   stack: number;
-  isAtEnd: boolean;
+  left: number;
   isChosen: boolean;
 }) {
   const dispatch = useAppDispatch();
   const { expectation } = bar;
-  const left = positions.leftAt(bar.start);
   const right = positions.leftAt(bar.end) - GAP;
-  const width = Math.max(right - left, NARROWEST_OPEN);
+  const minWidth = Math.max(right - left, NARROWEST_OPEN);
   const top = stack * ROW_HEIGHT + LANE_PADDING;
-  // At the end of the passage there is no room to the right, so the bar keeps its right edge and grows to the left to fit its label.
   return (
     <button
       type="button"
       className={clsx("analysis-expected-next", isChosen && "chosen")}
-      style={
-        isAtEnd
-          ? {
-              right: Math.max(0, positions.width - left - width),
-              minWidth: width,
-              top,
-            }
-          : { left, width, top }
-      }
+      style={{ left, minWidth, top }}
       title={`${expectation.label} is expected next.`}
       aria-label={`Expected next: ${expectation.label}`}
       aria-pressed={isChosen}

@@ -8,21 +8,34 @@ export type Meter = Readonly<{
   measures?: readonly MeasurePlace[];
 }>;
 
-/** A measure's number, where it begins, and how long it is, in whole notes from the start of the passage. */
+/**
+ * A measure's number, where it begins, and how long it is, in whole notes from the start of the passage,
+ * with the name it is given where its number alone does not tell it from another measure of the score, as "24b" for a second ending.
+ */
 export type MeasurePlace = Readonly<{
   number: number;
   start: number;
   length: number;
+  name?: string;
 }>;
+
+/** A measure of the score the passage leaves unplayed, such as a first ending, by its name and the time of the measure heard after it. */
+export type UnplayedMeasure = Readonly<{ name: string; before: number }>;
 
 /** A time as "Measure 3, beat 2". */
 export function label(meter: Meter, time: number): string {
-  return `Measure ${measureOf(meter, time)}, beat ${beatText(beatOf(meter, time))}`;
+  return `Measure ${measureNameOf(meter, time)}, beat ${beatText(beatOf(meter, time))}`;
 }
 
 /** The number of the measure a time falls in. */
 export function measureOf(meter: Meter, time: number): number {
   return measureAt(meter, time).number;
+}
+
+/** The name of the measure a time falls in: its number, or the name it is given, such as "24b". */
+export function measureNameOf(meter: Meter, time: number): string {
+  const listed = lastMeasureFrom(meter.measures ?? [], time);
+  return listed?.name ?? String(measureOf(meter, time));
 }
 
 /** The time of a beat of a measure, counted from 1, in whole notes from the start of the passage. */
@@ -82,8 +95,8 @@ export function spanLabel(
   meter: Meter,
   span: Readonly<{ start: number; end: number }>,
 ): string {
-  const firstMeasure = measureOf(meter, span.start);
-  const lastMeasure = measureOf(meter, span.end - TOLERANCE);
+  const firstMeasure = measureNameOf(meter, span.start);
+  const lastMeasure = measureNameOf(meter, span.end - TOLERANCE);
   const startsOnBarline = isOnBarline(meter, span.start);
   const endsOnBarline = isOnBarline(meter, span.end);
   if (startsOnBarline && endsOnBarline)
@@ -106,8 +119,8 @@ export function measuresLabel(
   meter: Meter,
   span: Readonly<{ start: number; end: number }>,
 ): string {
-  const first = measureOf(meter, span.start);
-  const last = measureOf(meter, span.end - TOLERANCE);
+  const first = measureNameOf(meter, span.start);
+  const last = measureNameOf(meter, span.end - TOLERANCE);
   return first === last ? `m. ${first}` : `mm. ${first}–${last}`;
 }
 

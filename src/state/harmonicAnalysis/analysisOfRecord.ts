@@ -14,7 +14,14 @@ type PassageShown = Pick<
   "title" | "composer" | "excerpt" | "musicXml"
 > &
   Partial<
-    Pick<Analysis, "firstMeasureNumber" | "measures" | "scoreSteps" | "experts">
+    Pick<
+      Analysis,
+      | "firstMeasureNumber"
+      | "measures"
+      | "unplayedMeasures"
+      | "scoreSteps"
+      | "experts"
+    >
   >;
 
 type FromNotes = Pick<

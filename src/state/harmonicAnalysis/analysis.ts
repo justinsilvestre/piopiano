@@ -10,7 +10,10 @@ import type {
 import type { Detour } from "#state/harmonicAnalysis/detour.ts";
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
-import type { MeasurePlace } from "#state/harmonicAnalysis/position.ts";
+import type {
+  MeasurePlace,
+  UnplayedMeasure,
+} from "#state/harmonicAnalysis/position.ts";
 import type { Rule } from "#state/harmonicAnalysis/rule.ts";
 import type { Spelling } from "#state/score/notation.ts";
 
@@ -46,6 +49,8 @@ export type Analysis = Readonly<{
   snapshots?: readonly Snapshot[];
   /** The measures, where they are not all `measureLength` long from the start, as when the passage begins with a pickup. */
   measures?: readonly MeasurePlace[];
+  /** The measures of the score the passage leaves unplayed between the measures it plays, such as a first ending. */
+  unplayedMeasures?: readonly UnplayedMeasure[];
   /**
    * The step of the score drawn on the screen at which each event is written, by event, where it is not the event's own index,
    * as when the score repeats music that the passage takes once.

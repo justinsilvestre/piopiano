@@ -22,17 +22,17 @@ const pickupMeter = {
 describe("measureStartsIn", () => {
   it("numbers measures of the same length from the first", () => {
     expect(measureStartsIn(evenMeter, undefined)).toEqual([
-      { number: 1, start: 0 },
-      { number: 2, start: 1 },
-      { number: 3, start: 2 },
+      { name: "1", start: 0 },
+      { name: "2", start: 1 },
+      { name: "3", start: 2 },
     ]);
   });
 
   it("numbers the measures listed, a pickup among them", () => {
     expect(measureStartsIn(pickupMeter, undefined)).toEqual([
-      { number: 0, start: 0 },
-      { number: 1, start: 0.25 },
-      { number: 2, start: 1.25 },
+      { name: "0", start: 0 },
+      { name: "1", start: 0.25 },
+      { name: "2", start: 1.25 },
     ]);
   });
 
@@ -45,12 +45,12 @@ describe("measureStartsIn", () => {
         },
         undefined,
       ),
-    ).toEqual([{ number: 0, start: 0 }]);
+    ).toEqual([{ name: "0", start: 0 }]);
   });
 
   it("keeps only the measures that begin within the stretch drawn", () => {
     expect(measureStartsIn(evenMeter, { start: 0.5, end: 2 })).toEqual([
-      { number: 2, start: 1 },
+      { name: "2", start: 1 },
     ]);
   });
 });
