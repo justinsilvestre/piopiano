@@ -1,17 +1,22 @@
 /**
  * The earlier beginning: the chord the ranking prefers, heard as well from an earlier beat start up to one measure before the event where it opened,
  * offered behind it (see `chordsBehind.ts`), where the meter accents that beat more strongly than the opening,
- * every note sounding from that beat up to the opening is a member of the chord, and some note sounds throughout.
+ * every note sounding from that beat up to the opening is a member of the chord or an accented dissonance that delays one, and some note sounds throughout.
  * Chord spans are preferred to begin on strong beats, which places changes of chord on the meter (Temperley, *Cognition*, p. 151),
  * and a change of chord costs less the stronger the beat it falls on (p. 157),
  * so the chord may be heard from a stronger beat over notes it shares with the chord before, ahead of the notes that tell it apart.
+ * Suspensions, accented passing tones and accented neighbour tones can delay the appearance of a chord's tones (Burstein & Straus, *Concise Introduction to Tonal Harmony*, p. 291),
+ * so a note that is not a member may sound there too, where it is struck on that beat or held into it and is one of those dissonances (see `accentedDissonance.ts`),
+ * resolving by step to a member of the chord by the time the chord opened, and the note in the bass at that beat is a member.
  * Of the beats that qualify, the chord is offered from the one the meter accents most strongly, as p. 157 prefers, and of those equally strong, the earliest.
  * A chord heard from before a rest would rest on no notes there, so none reaches back over one.
  * Reaching back one measure at most is a choice of the analysis. The chord offered ends where the chord it is offered behind ends.
  */
+import { resolutionOf } from "#state/harmonicAnalysis/engine/accentedDissonance.ts";
 import type { BehindRule } from "#state/harmonicAnalysis/engine/chordsBehind.ts";
 import type { ChordHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
+  bassAt,
   type Heard,
   soundingAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
@@ -33,17 +38,18 @@ export const behindEarlierBeat: BehindRule = {
   offerOf: (heard, leader) => {
     const start = earlierBeginningOf(heard, leader);
     if (start === undefined) return undefined;
+    const between = soundingBetween(heard, start, leader.start);
+    const members = membersAmong(leader.chord, between);
     return {
       chord: leader.chord,
       start,
       reason: {
         condition:
-          "Every note heard from this stronger beat up to where the chord was heard to begin is one of its members.",
+          members.length === between.length
+            ? "Every note heard from this stronger beat up to where the chord was heard to begin is one of its members."
+            : "Every note heard from this stronger beat up to where the chord was heard to begin is one of its members, or a dissonance that resolves into one.",
         isMet: true,
-        noteIds: membersAmong(
-          leader.chord,
-          soundingBetween(heard, start, leader.start),
-        ).map((note) => note.id),
+        noteIds: members.map((note) => note.id),
       },
     };
   },
@@ -60,7 +66,11 @@ function earlierBeginningOf(
     const between = soundingBetween(heard, beat, start);
     if (
       !isSoundingThroughout(heard, beat, start) ||
-      membersAmong(chord, between).length < between.length
+      !between.every(
+        (note) =>
+          isMember(chord, note) ||
+          isDelayingTone(heard, note, { chord, beat, start }),
+      )
     )
       break;
     if (
@@ -70,6 +80,31 @@ function earlierBeginningOf(
       found = beat;
   }
   return found;
+}
+
+/**
+ * Whether a note outside the chord, sounding from the beat up to where the chord opened, delays one of its tones:
+ * struck on the beat or held into it, above the bass there, and resolving by step to a member by the time the chord opened.
+ */
+function isDelayingTone(
+  heard: Heard,
+  note: ObservedNote,
+  {
+    chord,
+    beat,
+    start,
+  }: Readonly<{ chord: Chord; beat: number; start: number }>,
+): boolean {
+  if (note.eventIndex > beat || note.id === bassAt(heard, beat)?.id)
+    return false;
+  const after = resolutionOf(heard, note, beat);
+  return (
+    after !== undefined && after.eventIndex <= start && isMember(chord, after)
+  );
+}
+
+function isMember(chord: Chord, note: ObservedNote): boolean {
+  return spelledMembers(chord).map(nameOf).includes(nameOf(note.spelling));
 }
 
 function weightOf(heard: Heard, event: number): number {
@@ -132,6 +167,5 @@ export function membersAmong(
   chord: Chord,
   notes: readonly ObservedNote[],
 ): readonly ObservedNote[] {
-  const members = spelledMembers(chord).map(nameOf);
-  return notes.filter((note) => members.includes(nameOf(note.spelling)));
+  return notes.filter((note) => isMember(chord, note));
 }

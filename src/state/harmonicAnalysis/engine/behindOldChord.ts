@@ -4,25 +4,23 @@
  * the chord before is offered behind the new one (see `chordsBehind.ts`) from the beat up to the first of those resolutions.
  * Suspensions, accented passing tones and accented neighbour tones can delay the appearance of a chord's tones (Burstein & Straus, *Concise Introduction to Tonal Harmony*, p. 291),
  * so where the new chord's tones arrive is a matter of hearing. Temperley's strong beat rule weighs where the change falls but does not settle it (*Cognition*, p. 151).
- * The dissonances counted are those of Kostka, Payne & Almén's table (p. 186) that are left by step: the suspension, approached by the same tone and left by step down,
- * and the appoggiatura, passing tone and neighbour tone, approached by leap or by step and left by step.
+ * The dissonances counted are those of Kostka, Payne & Almén's table (p. 186) that are left by step (see `accentedDissonance.ts`).
  * They are the notes sounding at the beat that are not members of the new chord and resolve so, and every note struck there that is not a member of the chord before, which must resolve so.
  * The chord before holds only the notes sounding over its stretch that are its members, and none outside it may be struck after the beat before the resolution.
  * Ending at the resolution follows the source: the delayed chord tones appear there.
  */
+
+import { resolutionOf } from "#state/harmonicAnalysis/engine/accentedDissonance.ts";
 import type { BehindRule } from "#state/harmonicAnalysis/engine/chordsBehind.ts";
 import {
   type Heard,
-  nextInLine,
   noteOf,
-  previousInLine,
   soundingAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import type {
   ObservedEvent,
   ObservedNote,
 } from "#state/harmonicAnalysis/observations/observations.ts";
-import { isStep } from "#state/harmonicAnalysis/observations/pitch.ts";
 import {
   type Chord,
   chordId,
@@ -96,20 +94,17 @@ function keptThroughBeat(
   if (at === undefined) return undefined;
   const beatEnd = at.onset + at.beatLength - TOLERANCE;
   const sounding = soundingAt(heard, start);
-  const resolutionOf = (note: ObservedNote) =>
+  const resolvedAt = (note: ObservedNote) =>
     resolution(heard, note, start, beatEnd);
   const foreign = sounding.filter((note) => !isMember(old, note));
-  if (foreign.some((note) => resolutionOf(note) === undefined))
-    return undefined;
+  if (foreign.some((note) => resolvedAt(note) === undefined)) return undefined;
   const dissonances = sounding.filter(
     (note) =>
       !isMember(old, note) ||
-      (!isMember(next, note) && resolutionOf(note) !== undefined),
+      (!isMember(next, note) && resolvedAt(note) !== undefined),
   );
   if (dissonances.length === 0) return undefined;
-  const end = Math.min(
-    ...dissonances.map((note) => resolutionOf(note) ?? start),
-  );
+  const end = Math.min(...dissonances.map((note) => resolvedAt(note) ?? start));
   const isStruckBetween = (note: ObservedNote) =>
     start < note.eventIndex && note.eventIndex < end;
   if (heard.notes.some((note) => isStruckBetween(note) && !isMember(old, note)))
@@ -117,29 +112,17 @@ function keptThroughBeat(
   return { end, noteIds: dissonances.map((note) => note.id) };
 }
 
-/**
- * The event where a note sounding at the beat resolves as an accented dissonance, if it does within the beat:
- * the next note in its line, a step away, and a step down where the note is held over or struck again at the same pitch, as a suspension is.
- * A note struck at the beat with no note before it in its line is approached in no way the table names, so it resolves nowhere.
- */
+/** The event where a note sounding at the beat resolves as an accented dissonance, if it does within the beat. */
 function resolution(
   heard: Heard,
   note: ObservedNote,
   start: number,
   beatEnd: number,
 ): number | undefined {
-  const after = nextInLine(heard, note);
-  if (
-    after === undefined ||
-    !isStep(note.midi, after.midi) ||
-    after.onset >= beatEnd
-  )
-    return undefined;
-  const approach = previousInLine(heard, note);
-  const isHeldOver = note.eventIndex < start;
-  if (!isHeldOver && approach === undefined) return undefined;
-  const isSameTone = isHeldOver || approach?.midi === note.midi;
-  return isSameTone && after.midi > note.midi ? undefined : after.eventIndex;
+  const after = resolutionOf(heard, note, start);
+  return after === undefined || after.onset >= beatEnd
+    ? undefined
+    : after.eventIndex;
 }
 
 function isMember(chord: Chord, note: ObservedNote): boolean {
