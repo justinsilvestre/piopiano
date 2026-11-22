@@ -8,6 +8,7 @@ import { chords } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
 import {
   asEmerging,
+  isShowing,
   toAnalysis,
 } from "#state/harmonicAnalysis/engine/toAnalysis.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
@@ -155,6 +156,16 @@ describe("asEmerging", () => {
 
   it("leaves the revision of a hypothesis shown before as it is", () => {
     expect(asEmerging([recovery], new Set())[0]?.kind).toBe("Recovery");
+  });
+});
+
+describe("isShowing", () => {
+  it("shows a hypothesis taken up again after it was set aside", () => {
+    expect(isShowing({ kind: "Recovered" })).toBe(true);
+  });
+
+  it("does not show a hypothesis as it is set aside", () => {
+    expect(isShowing({ kind: "Outranked" })).toBe(false);
   });
 });
 
