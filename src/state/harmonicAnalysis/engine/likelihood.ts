@@ -6,7 +6,8 @@
  * stays offered (see `cadenceStanding.ts`), as likely as a phrase as far behind as the nearest phrase ending with it was when the ranking set it aside,
  * or, where no such phrase is known, behind every cadence a phrase kept ends with.
  * A cadence on contrapuntal content (see `isContrapuntalCadence`) is no likelier than `CONTRAPUNTAL_CADENCE` wherever it falls,
- * and so is an evaded cadence whose V no pre-dominant or cadential six-four approaches (see `isCadentialApproach`).
+ * and so is an evaded cadence whose V no pre-dominant or cadential six-four approaches (see `isCadentialApproach`),
+ * and a half cadence whose V continues a dominant already sounding.
  * What rests on a key is as likely as the key is where it lies: a key may be the likeliest for one stretch of its span and not for another,
  * as the home key is before a change of key and after it.
  */
@@ -17,6 +18,7 @@ import {
   groundGroupsOf,
   supportsAmong,
 } from "#state/harmonicAnalysis/engine/dependence.ts";
+import { hasDominantArrivedBefore } from "#state/harmonicAnalysis/engine/dominantArrival.ts";
 import {
   type CadenceHypothesis,
   covers,
@@ -24,7 +26,7 @@ import {
   isLive,
   type NumeralHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { numeralsOverChordsMeeting } from "#state/harmonicAnalysis/engine/placeLookup.ts";
+import { numeralsBefore } from "#state/harmonicAnalysis/engine/placeLookup.ts";
 import {
   MARGINS,
   type RankedKind,
@@ -35,7 +37,6 @@ import {
   isContrapuntalCadence,
 } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { cadentialSixFour } from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
-import { keyId } from "#state/harmonicAnalysis/patterns/key.ts";
 import { isDominantOfKey } from "#state/harmonicAnalysis/patterns/numeral.ts";
 
 /**
@@ -68,6 +69,8 @@ const LONE_CADENCE = likelihoodBehind(
  * An evaded cadence is an implied authentic cadence that fails to reach its final tonic (Caplin, glossary, p. 586), so it presupposes
  * a cadential progression under way. Where V comes with no pre-dominant or cadential six-four before it, V–I⁶ may as well prolong the tonic
  * (pp. 24, 142–143), and the evaded cadence has the same ceiling.
+ * So has a half cadence whose dominant had already arrived (see `hasDominantArrivedBefore`): Caplin finds such an HC problematic
+ * for want of a harmonic progression into it, though the stop in activity there leads some to name it (p. 47).
  */
 const CONTRAPUNTAL_CADENCE = 0.5;
 
@@ -110,12 +113,15 @@ export function likelihoodsAmong(
       return isApproachedCadentially(hypotheses, hypothesis)
         ? 1
         : CONTRAPUNTAL_CADENCE;
-    const ceiling = isContrapuntalCadence(
-      hypothesis,
-      goalBassMemberOf(hypotheses, hypothesis),
-    )
-      ? CONTRAPUNTAL_CADENCE
-      : 1;
+    const ceiling =
+      isContrapuntalCadence(
+        hypothesis,
+        goalBassMemberOf(hypotheses, hypothesis),
+      ) ||
+      (hypothesis.cadence === "Half" &&
+        hasDominantArrivedBefore(hypotheses, hypothesis))
+        ? CONTRAPUNTAL_CADENCE
+        : 1;
     const ending = unitsEnding(hypothesis.id);
     if (ending.length > 0)
       return Math.min(ceiling, Math.max(0, ...ending.map(likelihoodOf)));
@@ -270,19 +276,4 @@ function isEmbellishedBySixFour(
       isLive(each)
     );
   });
-}
-
-/** The live numerals in the numeral's key whose chords end where its chord begins. */
-function numeralsBefore(
-  hypotheses: ReadonlyMap<string, Hypothesis>,
-  numeral: NumeralHypothesis,
-): readonly NumeralHypothesis[] {
-  const start = hypotheses.get(numeral.chordId)?.start;
-  if (start === undefined) return [];
-  return numeralsOverChordsMeeting(hypotheses, start, start).filter(
-    (each) =>
-      keyId(each.key) === keyId(numeral.key) &&
-      each.end === start &&
-      hypotheses.get(each.chordId)?.end === start,
-  );
 }
