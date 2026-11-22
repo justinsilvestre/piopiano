@@ -704,3 +704,34 @@ describe("openedChords where a chord heard in full holds the notes struck", () =
     expect(hypothesis !== undefined && isLive(hypothesis)).toBe(true);
   });
 });
+
+describe("openedChords after a rest of more than a second", () => {
+  const right = (name: string, length: number) => ({ name, length });
+  const left = (name: string, length: number) => ({
+    name,
+    length,
+    hand: "LeftHand" as const,
+  });
+  /** D major over A2, a rest of 1.2 seconds, then C♯3 and C♯5: the chord on A that the bass before the rest makes with C♯, after Mozart, K. 284, i, mm. 7–8. */
+  const bassBeforeRest: readonly TestEvent[] = [
+    { at: 0, notes: [left("A2", 0.25), right("D4", 0.25), right("F#4", 0.25)] },
+    { at: 0.75, notes: [left("C#3", 0.25), right("C#5", 0.25)] },
+  ];
+  /** The same, with D3 in the bass and the A before the rest in the right hand, above the C♯ that follows it. */
+  const upperBeforeRest: readonly TestEvent[] = [
+    { at: 0, notes: [left("D3", 0.25), right("F#4", 0.25), right("A4", 0.25)] },
+    { at: 0.75, notes: [left("C#3", 0.25), right("C#5", 0.25)] },
+  ];
+  const isOpenAt = (events: readonly TestEvent[], name: string) =>
+    [...(snapshotsOf(events)[1]?.hypotheses.values() ?? [])].some(
+      (each) => each.kind === "Chord" && each.id.endsWith(`:${name}`),
+    );
+
+  it("counts the bass note heard before the rest toward the chord", () => {
+    expect(isOpenAt(bassBeforeRest, "A")).toBe(true);
+  });
+
+  it("does not count an upper part's note heard before the rest", () => {
+    expect(isOpenAt(upperBeforeRest, "A")).toBe(false);
+  });
+});

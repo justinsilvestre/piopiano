@@ -660,7 +660,7 @@ function respelledByThird(
  * The first group is the notes of the beat, which a chord is heard from as a whole. It begins where the beat begins,
  * or where the beat's lowest note is struck if that comes later, since the bass of a broken figure is chosen by its metric placement and register
  * (Kostka, Payne & Almén, p. 134). Where that lowest note is the chord's root, the chord begins where the beat does:
- * the root arriving below makes the notes heard before it in the beat one harmony with it, as when a bass descent to an F♯ makes the chords before it one F♯ minor harmony (after Temperley, 2001, p. 213). Next come the notes just before the struck notes in their lines, and then, while no chord is open,
+ * the root arriving below makes the notes heard before it in the beat one harmony with it, as when a bass descent to an F♯ makes the chords before it one F♯ minor harmony (after Temperley, 2001, p. 213). Next come the notes just before the struck notes in their lines, or in the bass part for a bass struck after a rest (see `previousForOpening`), and then, while no chord is open,
  * every note since the last chord ended, from the first of them that the chord holds.
  * A note that a step soon follows in its line does not count toward any group, though the chord it sounds in may still take it as a member.
  * A chord that cannot begin where its group does begins at the latest event.
@@ -700,7 +700,7 @@ function openedFromGroups(
       ? beat.start
       : first;
   const struck = struckAt(heard, latest);
-  const lined = struck.flatMap((note) => previousInLine(heard, note) ?? []);
+  const lined = struck.flatMap((note) => previousForOpening(heard, note) ?? []);
   const since = unexplainedSince(context.chords);
   const unexplained =
     since === undefined
@@ -764,6 +764,22 @@ function openedFromGroups(
       );
   }
   return [];
+}
+
+/**
+ * The note heard just before a struck note that counts with the beat when chords open: the note before it in its line,
+ * or, for a bass that starts a new line after a rest, the note before it in the bass part,
+ * since a bass that has stopped sounding stays in the listener's imagination while the upper parts go on (Caplin, Cadence, pp. 246, 249),
+ * whereas a melodic line is not kept in mind across a long silence (Temperley, The Cognition of Basic Musical Structures, pp. 100–101).
+ */
+function previousForOpening(
+  heard: Heard,
+  note: ObservedNote,
+): ObservedNote | undefined {
+  const before = previousInLine(heard, note);
+  return before === undefined && bassAt(heard, note.eventIndex)?.id === note.id
+    ? previousInPart(heard, note)
+    : before;
 }
 
 function uniqueById(found: readonly Judgement[]): readonly Judgement[] {
