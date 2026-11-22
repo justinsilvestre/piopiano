@@ -16,7 +16,11 @@ import {
   type Heard,
   noteOf,
 } from "#state/harmonicAnalysis/observations/heard.ts";
-import { chordFit } from "#state/harmonicAnalysis/patterns/chord.ts";
+import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
+import {
+  chordFit,
+  spelledMembers,
+} from "#state/harmonicAnalysis/patterns/chord.ts";
 
 /** What a chord offered behind another stands on: its leader, if still known, where its rule says it stops holding, and how far the leader falls behind the best path. */
 export type BehindStanding = Readonly<{
@@ -49,8 +53,13 @@ export function withBehindStanding(
     (end !== undefined && end <= companion.start)
   )
     return withStatus(companion, "Closed", behindFindings.ended);
-  const memberIds = leader.memberIds.filter(
-    (id) => end === undefined || (noteOf(heard, id)?.eventIndex ?? 0) < end,
+  const memberIds = [
+    ...membersBefore(heard, companion, leader),
+    ...leader.memberIds,
+  ].filter(
+    (id, index, all) =>
+      all.indexOf(id) === index &&
+      (end === undefined || (noteOf(heard, id)?.eventIndex ?? 0) < end),
   );
   const heardPitchClasses = new Set(
     memberIds.flatMap((id) => noteOf(heard, id)?.pitchClass ?? []),
@@ -63,7 +72,7 @@ export function withBehindStanding(
       memberIds,
       fit: chordFit(companion.chord, heardPitchClasses),
     },
-    bassesOver(heard, companion, leader.basses, end),
+    bassesOver(heard, companion, leader, end),
   );
   if (leader.status === "Unlikely")
     return withStatus(followed, "Unlikely", dependenceConditions.Unlikely);
@@ -83,14 +92,43 @@ function earlierEnd(
   return second === undefined ? first : Math.min(first, second);
 }
 
-/** The bass the joint path holds under the leader over the chord's span, as it names the chord offered behind it. */
+/**
+ * The notes heard from where the chord offered begins up to where its leader begins, where it begins before its leader, that are its members:
+ * the notes struck there and those held over into its start.
+ */
+function membersBefore(
+  heard: Heard,
+  companion: ChordHypothesis,
+  leader: ChordHypothesis,
+): readonly number[] {
+  if (companion.start >= leader.start) return [];
+  const onset = heard.events[companion.start]?.onset ?? heard.time;
+  const members = spelledMembers(companion.chord).map(nameOf);
+  return heard.notes
+    .filter(
+      (note) =>
+        note.eventIndex < leader.start &&
+        (note.eventIndex >= companion.start || note.end > onset + TOLERANCE) &&
+        members.includes(nameOf(note.spelling)),
+    )
+    .map((note) => note.id);
+}
+
+/**
+ * The bass the joint path holds over the chord's span, as it names the chord offered behind it:
+ * the bass it was first offered over before its leader begins, where it begins before its leader, then the bass under the leader.
+ */
 function bassesOver(
   heard: Heard,
   companion: ChordHypothesis,
-  leaderBasses: readonly BassUnder[],
+  leader: ChordHypothesis,
   end: number | undefined,
 ): readonly BassUnder[] {
-  const stretches = leaderBasses
+  const before =
+    companion.start < leader.start
+      ? companion.basses.filter((each) => each.from < leader.start)
+      : [];
+  const stretches = [...before, ...leader.basses]
     .filter((each) => end === undefined || each.from < end)
     .map(({ from, noteId }) => ({ from, noteId }));
   return stretches.length === 0
