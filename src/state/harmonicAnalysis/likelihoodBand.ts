@@ -11,7 +11,7 @@ const BEHIND_FROM = 0.4;
 
 /**
  * The band of a reading by its likelihood as a share of the likelihood it is up against.
- * Even a full share is only close: the most likely band is for the readings of the most likely way of hearing.
+ * Even a full share is only close: which reading is the most likely is decided apart from its share.
  */
 export function bandOfShare(share: number): Exclude<Band, "MostLikely"> {
   if (share >= CLOSE_FROM) return "Close";

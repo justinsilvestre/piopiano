@@ -117,6 +117,25 @@ describe("rankFinder", () => {
       };
       expect(rankOf(analysis, "numeral")).toBe("Behind");
     });
+
+    it("finds a reading at full likelihood the most likely, though the most likely way of hearing leaves it out", () => {
+      const analysis: Analysis = {
+        ...workedOut({ home: 1, away: 1 }),
+        hypotheses: [key("home", ["away"]), key("away", ["home"])],
+      };
+      const ranks = ["home", "away"].map((id) => rankOf(analysis, id));
+      expect(ranks).toEqual(["MostLikely", "MostLikely"]);
+    });
+
+    it("finds a reading of the most likely way of hearing short of full likelihood in the band of its likelihood", () => {
+      expect(rankOf(workedOut({ alone: 0.5 }), "alone")).toBe("Behind");
+    });
+
+    it("finds a reading within a millionth of full likelihood the most likely", () => {
+      expect(rankOf(workedOut({ alone: 1 - 1e-7 }), "alone")).toBe(
+        "MostLikely",
+      );
+    });
   });
 
   describe("where keys are weighed by place", () => {

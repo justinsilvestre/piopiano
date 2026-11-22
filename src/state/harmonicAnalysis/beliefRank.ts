@@ -18,39 +18,49 @@ import {
 } from "#state/harmonicAnalysis/shortfallByPlace.ts";
 
 /**
- * `MostLikely` for a reading of the most likely way of hearing the passage. Any other reading is `Close`, `Behind`, or `FarBehind`
- * by its likelihood as a share of the likelihood it is up against. A key weighed by place is `SetAside` where it falls beyond its margin.
+ * Where the analysis works out likelihoods, `MostLikely` for a reading at full likelihood, and otherwise `Close`, `Behind`, or `FarBehind` by its likelihood.
+ * Where it does not, `MostLikely` for a reading of the most likely way of hearing the passage, and otherwise the band of its likelihood
+ * as a share of its likeliest rival's. A key weighed by place is `SetAside` where it falls beyond its margin.
  */
 export type Rank = Band | "SetAside";
 
 /**
- * Finds the rank of a reading held after the given event. A reading is up against its likeliest live rival,
- * or against full likelihood where the analysis works out likelihoods, since those already compare each reading with its rivals.
+ * Finds the rank of a reading held after the given event.
+ * Likelihoods the analysis works out already compare each reading with its rivals, so there a reading is ranked by its own likelihood alone.
  * A key the analysis weighs by place is ranked at one event of its span: the one given, or else the latest heard.
  */
 export function rankFinder(
   analysis: Analysis,
   eventIndex: number,
 ): (belief: Belief, place?: number) => Rank {
-  const mostLikelyIds = mostLikelyInterpretationAt(
-    analysis,
-    eventIndex,
-  )?.memberIds;
   const worksOutLikelihoods = likelihoodsAt(analysis, eventIndex) !== undefined;
+  const mostLikelyIds = worksOutLikelihoods
+    ? undefined
+    : mostLikelyInterpretationAt(analysis, eventIndex)?.memberIds;
   const rivalsOf = liveRivalFinder(analysis, eventIndex);
   const placeFinder = keyPlaceFinder(analysis, eventIndex);
   return (belief, place) => {
     const byPlace = placeFinder(belief, place);
     if (byPlace !== undefined) return byPlace.rank;
+    if (worksOutLikelihoods) return rankOfLikelihood(belief.likelihood);
     if (mostLikelyIds?.has(belief.hypothesis.id)) return "MostLikely";
     const upAgainst = Math.max(
-      worksOutLikelihoods ? 1 : 0,
       belief.likelihood,
       ...rivalsOf(belief).map((rival) => rival.likelihood),
     );
     return bandOfShare(upAgainst === 0 ? 0 : belief.likelihood / upAgainst);
   };
 }
+
+/** The rank of a likelihood the analysis works out: the most likely at full likelihood, which the benchmark counts as preferred. */
+function rankOfLikelihood(likelihood: number): Rank {
+  return likelihood >= 1 - FULL_TOLERANCE
+    ? "MostLikely"
+    : bandOfShare(likelihood);
+}
+
+/** How far short of full a likelihood may fall and still count as full, the same tolerance as the benchmark's. */
+const FULL_TOLERANCE = 1e-6;
 
 /** How a key stands at one place of its span: its rank there and its likelihood there. */
 export type RankAtPlace = Readonly<{
