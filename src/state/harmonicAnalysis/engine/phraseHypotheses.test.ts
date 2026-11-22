@@ -303,6 +303,34 @@ describe("cadenced groups heard by the engine", () => {
   });
 });
 
+describe("phrases running on through an imperfect authentic cadence", () => {
+  const I3 = ["C3", "G4", "C5", "E5"];
+  const iii = ["E3", "E4", "G4", "B4"];
+  /** Three measures to an imperfect authentic cadence at the downbeat of measure 4 (V–I with 3̂ on top). */
+  const toImperfect = [I, vi, IV, vi, ii6, V, I3];
+  /** Whether the phrase over the whole passage counts no cadence inside it, as it opens at the perfect authentic cadence at the downbeat of measure 8. */
+  const isClearInside = (voicings: readonly (readonly string[])[]) =>
+    hypothesisAt(
+      snapshotsOf(chords(...voicings)),
+      14,
+      "phrase:0:14",
+    )?.reasons.find(
+      (each) => each.condition === phraseConditions.noCadenceInside,
+    )?.isMet;
+
+  it("counts nothing against a phrase for an imperfect authentic cadence that it runs on through to a perfect one in the same key", () => {
+    expect(
+      isClearInside([...toImperfect, I, vi, iii, vi, iii, IV, V7, I, I]),
+    ).toBe(true);
+  });
+
+  it("counts the imperfect authentic cadence against a phrase that begins again as it began right after it", () => {
+    expect(
+      isClearInside([...toImperfect, I3, I, vi, IV, vi, ii6, V7, I, I]),
+    ).toBe(false);
+  });
+});
+
 describe("closing sections heard by the engine", () => {
   /** The period, its perfect authentic cadence restated at once as V⁷–I twice, then a held tonic. */
   const restated = () =>
