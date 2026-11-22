@@ -21,6 +21,7 @@ import {
   passingDominantChord,
 } from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
 import type { DroppedKey } from "#state/page/harmonicAnalysisDroppedKeys.ts";
+import { behindNumeralTakenFilter } from "#state/page/harmonicAnalysisNumeralsBeside.ts";
 import type { Stretch } from "#state/page/harmonicAnalysisStretch.ts";
 
 /** A hypothesis with a bar. */
@@ -172,6 +173,7 @@ export function shownAt(
  * Whether a hypothesis is shown alongside the given interpretation: any outside the Roman numerals and chords lanes, the chosen one,
  * the numerals the interpretation takes, so that each chord has its numeral in the one key heard there,
  * a reading of a chord as an embellishing chord, such as a cadential six-four, beside a numeral the interpretation takes (see `besideNumeralTakenFilter`),
+ * the numeral of a chord offered behind the chord of a numeral it takes, in that numeral's key (see `behindNumeralTakenFilter`),
  * and the chords over a reading of the bass that the interpretation takes. With no interpretation given, every hypothesis is shown.
  * What a hypothesis rests on is what it rests on after the given event.
  */
@@ -188,17 +190,16 @@ export function alongsideFilter(
       .filter((ground) => ground.layer === "Voice");
     return basses.length === 0 || basses.some((bass) => memberIds.has(bass.id));
   };
-  const isBesideNumeralTaken = besideNumeralTakenFilter(
-    analysis,
-    eventIndex,
-    memberIds,
+  const besideTaken = [besideNumeralTakenFilter, behindNumeralTakenFilter].map(
+    (filter) => filter(analysis, eventIndex, memberIds),
   );
   return (belief) => {
     const { hypothesis } = belief;
     return (
       hypothesis.id === chosenId ||
       (hypothesis.layer === "Function" &&
-        (memberIds.has(hypothesis.id) || isBesideNumeralTaken(belief))) ||
+        (memberIds.has(hypothesis.id) ||
+          besideTaken.some((isBeside) => isBeside(belief)))) ||
       (hypothesis.layer === "Harmony" && isOverBassTaken(hypothesis)) ||
       !FILTERED_LAYERS.includes(hypothesis.layer)
     );

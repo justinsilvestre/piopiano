@@ -18,8 +18,11 @@ import {
 import { groundGroupsAt } from "#state/harmonicAnalysis/groundGroups.ts";
 import { standsAsHeardSoFar } from "#state/harmonicAnalysis/standsAsHeardSoFar.ts";
 
-/** The members of an interpretation, each with the stretch of the passage it holds for. */
-export type Members = ReadonlyMap<string, Span>;
+/**
+ * The members of an interpretation, each with the stretches of the passage it holds for.
+ * A member of a best path holds once for each time the path takes it, as a key the music comes back to does.
+ */
+export type Members = ReadonlyMap<string, readonly Span[]>;
 
 /**
  * The given members, with every candidate whose dependence they meet, and none that competes with a member over the same music.
@@ -75,7 +78,7 @@ function grown(
     isGrowing = false;
     for (const belief of candidates) {
       if (found.has(belief.hypothesis.id) || !admits(found, belief)) continue;
-      found.set(belief.hypothesis.id, belief.span);
+      found.set(belief.hypothesis.id, [belief.span]);
       isGrowing = true;
     }
   }
@@ -131,8 +134,8 @@ function isRuledOut(
 ): boolean {
   return rivalIdsBy(analysis, belief.hypothesis.id, eventIndex).some(
     (rival) => {
-      const span = members.get(rival);
-      return span !== undefined && overlaps(span, belief.span);
+      const spans = members.get(rival) ?? [];
+      return spans.some((span) => overlaps(span, belief.span));
     },
   );
 }
@@ -176,22 +179,27 @@ function holdsFinder(
   grounds: readonly string[],
 ): (ground: string) => boolean {
   const layerOf = (ground: string) => beliefOf(ground)?.hypothesis.layer;
+  const startsAt = (ground: string, time: number) =>
+    (members.get(ground) ?? []).some((span) => span.start === time);
   const holds = (ground: string): boolean => {
-    const span = members.get(ground);
-    if (span === undefined) return false;
-    if (overlaps(span, belief.span)) return true;
+    const spans = members.get(ground) ?? [];
+    if (spans.some((span) => overlaps(span, belief.span))) return true;
     if (
-      span.start === belief.span.end &&
-      beliefOf(ground)?.span.start === span.start &&
+      spans.some(
+        (span) =>
+          span.start === belief.span.end &&
+          beliefOf(ground)?.span.start === span.start,
+      ) &&
       layerOf(ground) === belief.hypothesis.layer
     )
       return true;
     return grounds.some(
       (next) =>
         next !== ground &&
-        span.end !== undefined &&
-        members.get(next)?.start === span.end &&
         layerOf(next) === layerOf(ground) &&
+        spans.some(
+          (span) => span.end !== undefined && startsAt(next, span.end),
+        ) &&
         holds(next),
     );
   };

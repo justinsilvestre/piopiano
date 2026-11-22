@@ -228,6 +228,76 @@ describe("alongsideFilter with patterns over Roman numerals", () => {
   });
 });
 
+/**
+ * IV and then iii⁶ in G major. Behind the chord of IV, the same notes are also offered as ii⁶, which rests on IV's chord and sounds with it,
+ * with a numeral in G major and one in D major. The chord of iii⁶ rests on IV's chord too, but only follows it.
+ */
+describe("alongsideFilter with numerals of chords offered behind", () => {
+  const plain = (
+    id: string,
+    layer: Hypothesis["layer"],
+    dependsOn: readonly string[] = [],
+  ): Hypothesis => ({ id, layer, label: id, claim: "", dependsOn });
+  const passage: Analysis = {
+    ...analysis,
+    length: 2,
+    hypotheses: [
+      plain("G major", "Key"),
+      plain("D major", "Key"),
+      plain("C", "Harmony"),
+      plain("Am/C", "Harmony", ["C"]),
+      plain("Em/B", "Harmony", ["C"]),
+      plain("G: IV", "Function", ["C", "G major"]),
+      plain("G: ii⁶", "Function", ["Am/C", "G major"]),
+      plain("D: v⁶", "Function", ["Am/C", "D major"]),
+      plain("G: iii⁶", "Function", ["Em/B", "G major"]),
+    ],
+    events: [
+      heard(
+        0,
+        "",
+        ...[
+          ["G major", 0, undefined],
+          ["D major", 0, undefined],
+          ["C", 0.5, 1],
+          ["G: IV", 0.5, 1],
+          ["Am/C", 0.5, 0.75],
+          ["G: ii⁶", 0.5, 0.75],
+          ["D: v⁶", 0.5, 0.75],
+          ["Em/B", 1, 1.5],
+          ["G: iii⁶", 1, 1.5],
+        ].map(([id, start, end]) =>
+          emerged(
+            id as string,
+            { start: start as number, end: end as number | undefined },
+            because("Continuity", 0.5, ""),
+          ),
+        ),
+      ),
+    ],
+  };
+  const taken = new Set(["G major", "C", "Am/C", "Em/B", "G: IV"]);
+  const isAlongside = (id: string) =>
+    alongsideFilter(
+      passage,
+      0,
+      taken,
+      undefined,
+    )(beliefIn(passage, id, 0) as Belief);
+
+  it("shows the numeral of a chord offered behind the chord of a numeral the interpretation takes, in that numeral's key", () => {
+    expect(isAlongside("G: ii⁶")).toBe(true);
+  });
+
+  it("leaves out the numeral of a chord offered behind in another key", () => {
+    expect(isAlongside("D: v⁶")).toBe(false);
+  });
+
+  it("leaves out the numeral of a chord that only follows the chord it rests on", () => {
+    expect(isAlongside("G: iii⁶")).toBe(false);
+  });
+});
+
 /** A phrase with a more exact name for it over the same measures, a part of it, and a second reading with the phrase's own name. */
 describe("barsShownAt", () => {
   const whole = { start: 0, end: 1 };

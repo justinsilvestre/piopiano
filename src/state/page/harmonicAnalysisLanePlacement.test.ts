@@ -371,7 +371,9 @@ describe("placedInLane, in the numerals lane", () => {
   });
   const passage = analysisOf(
     reading("chord", "Harmony"),
+    reading("next chord", "Harmony"),
     reading("numeral", "Function", ["chord"]),
+    reading("sequence", "Function", ["chord", "next chord"]),
     reading("cad", "Function", ["numeral"], cadentialSixFour),
     reading("progression", "Function", ["numeral"]),
     reading("other progression", "Function", ["numeral"]),
@@ -384,6 +386,14 @@ describe("placedInLane, in the numerals lane", () => {
       progression: [0, 1],
     });
     expect(rows.cad).toBe(1);
+  });
+
+  it("puts a reading of one chord above a likelier sequence of chords", () => {
+    const rows = rowsOf(passage, {
+      numeral: [0, 0.5, 0.5],
+      sequence: [0, 1],
+    });
+    expect(rows.numeral).toBe(0);
   });
 
   it("puts a likelier reading of one chord above the numeral it competes with", () => {
