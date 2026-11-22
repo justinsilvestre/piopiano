@@ -194,6 +194,11 @@ export type Hypothesis = Readonly<{
   pattern?: Pattern;
   /** The notes the hypothesis is about, by id: a chord's members, an embellishing tone's note, or the note in the bass. */
   noteIds?: readonly number[];
+  /**
+   * For a chord offered behind the chord the analysis prefers, that chord's id: the offered chord is a second hearing of notes the preferred chord holds,
+   * less likely than it, and it may begin earlier.
+   */
+  offeredBehind?: string;
 }>;
 
 /**

@@ -31,6 +31,10 @@ export type Shown = Readonly<{
   isDerived: boolean;
   /** Where the bar is only a trace of a key offered earlier and dropped since, what the trace says. */
   dropped?: DroppedKey;
+  /** The hypothesis whose bar this one is drawn beneath, as a chord offered behind another is (see `harmonicAnalysisChordsBehind.ts`). */
+  beneath?: string;
+  /** Whether the bar covers only the stretch before the bar above it begins, leading into it. */
+  isLeadIn?: boolean;
 }>;
 
 /**

@@ -1,0 +1,189 @@
+/**
+ * How chords offered behind the preferred chord are drawn: each as a bar of its own, in the row beneath the chord it is offered behind, its leader.
+ * One that begins before its leader is the leader's own chord heard from an earlier beat, so its bar covers only the stretch before the leader begins,
+ * leading into it, and the two read as one chord that may begin in either place.
+ * A reading over such a chord, such as a cadential six-four or a pair of chords, says nothing that the same reading over the leader and the chord's lead-in
+ * do not, so where that reading is drawn, it is not. Of offered chords with the same name over overlapping stretches, one bar is drawn.
+ */
+import {
+  type Analysis,
+  groundIdsAt,
+  hypothesisOf,
+} from "#state/harmonicAnalysis/analysis.ts";
+import {
+  type Belief,
+  compareByLikelihood,
+} from "#state/harmonicAnalysis/belief.ts";
+import type { Shown } from "#state/page/harmonicAnalysisBarsShown.ts";
+import { overlaps } from "#state/page/harmonicAnalysisChordGroups.ts";
+
+/** The bars shown, with each chord offered behind another placed beneath it, and readings over such chords left out where the same reading over the leader is drawn. */
+export function withChordsBehind(
+  analysis: Analysis,
+  eventIndex: number,
+  shown: readonly Shown[],
+  until: number,
+): readonly Shown[] {
+  const byId = new Map(shown.map((each) => [each.belief.hypothesis.id, each]));
+  const isCopy = copyFinder(analysis, eventIndex, shown);
+  const placed = shown.flatMap((each) => {
+    const leader = byId.get(each.belief.hypothesis.offeredBehind ?? "");
+    if (leader !== undefined) return [beneath(each, leader)];
+    return isCopy(each) ? [] : [each];
+  });
+  return withoutRepeats(placed, until);
+}
+
+/**
+ * Finds whether a reading of several chords, or of the numerals lane, is a copy: it rests on a chord offered behind another from an earlier beat,
+ * and a reading of the same lane and name that begins later rests on that chord's leader and is shown.
+ */
+function copyFinder(
+  analysis: Analysis,
+  eventIndex: number,
+  shown: readonly Shown[],
+): (reading: Shown) => boolean {
+  const chordsUnder = chordsUnderFinder(analysis, eventIndex);
+  const isOverChords = ({ belief: { hypothesis } }: Shown) =>
+    hypothesis.layer === "Function" ||
+    (hypothesis.layer === "Harmony" && hypothesis.noteIds === undefined);
+  return (reading) => {
+    if (!isOverChords(reading)) return false;
+    const { hypothesis, span } = reading.belief;
+    const leaderIds = chordsUnder(hypothesis.id).flatMap((chord) => {
+      const leaderId = hypothesisOf(analysis, chord)?.offeredBehind;
+      return leaderId === undefined ? [] : [leaderId];
+    });
+    return (
+      leaderIds.length > 0 &&
+      shown.some(
+        (other) =>
+          other !== reading &&
+          other.belief.hypothesis.layer === hypothesis.layer &&
+          other.belief.hypothesis.label === hypothesis.label &&
+          other.belief.span.start > span.start + TOLERANCE &&
+          chordsUnder(other.belief.hypothesis.id).some((id) =>
+            leaderIds.includes(id),
+          ),
+      )
+    );
+  };
+}
+
+/** The bar drawn beneath the one given, over only the stretch before that one begins where it begins earlier. */
+function beneath(bar: Shown, above: Shown): Shown {
+  const { span } = bar.belief;
+  const start = above.belief.span.start;
+  const isLeadIn = span.start < start - TOLERANCE;
+  return {
+    ...bar,
+    beneath: above.belief.hypothesis.id,
+    ...(isLeadIn
+      ? {
+          belief: { ...bar.belief, span: { start: span.start, end: start } },
+          isLeadIn,
+        }
+      : {}),
+  };
+}
+
+/**
+ * The bars with one for each chord offered behind another over the same music: of such chords and of bars drawn beneath others, in the same lane,
+ * those with the same name whose stretches overlap, and lead-ins of chords on the same root from the same beat, the one that stands best,
+ * then the likeliest, then the shortest.
+ */
+function withoutRepeats(
+  bars: readonly Shown[],
+  until: number,
+): readonly Shown[] {
+  const isOffered = (bar: Shown) =>
+    bar.beneath !== undefined ||
+    bar.belief.hypothesis.offeredBehind !== undefined;
+  const offered = bars.filter(isOffered);
+  const isAhead = (one: Shown, other: Shown) =>
+    standingOrder(one.belief) - standingOrder(other.belief) ||
+    compareByLikelihood(one.belief, other.belief) ||
+    lengthOf(one.belief, until) - lengthOf(other.belief, until);
+  const repeats = (one: Shown, other: Shown) =>
+    one.belief.hypothesis.layer === other.belief.hypothesis.layer &&
+    (isSameNameOverlapping(one, other, until) || isSameLeadIn(one, other));
+  return bars.filter(
+    (bar, index) =>
+      !isOffered(bar) ||
+      !offered.some(
+        (other) =>
+          other !== bar &&
+          repeats(bar, other) &&
+          (isAhead(other, bar) < 0 ||
+            (isAhead(other, bar) === 0 && bars.indexOf(other) < index)),
+      ),
+  );
+}
+
+function isSameNameOverlapping(
+  one: Shown,
+  other: Shown,
+  until: number,
+): boolean {
+  return (
+    one.belief.hypothesis.label === other.belief.hypothesis.label &&
+    overlaps(definite(one.belief, until), definite(other.belief, until))
+  );
+}
+
+function isSameLeadIn(one: Shown, other: Shown): boolean {
+  return (
+    one.isLeadIn === true &&
+    other.isLeadIn === true &&
+    Math.abs(one.belief.span.start - other.belief.span.start) < TOLERANCE &&
+    rootOf(one.belief.hypothesis.label) ===
+      rootOf(other.belief.hypothesis.label)
+  );
+}
+
+/** Finds the chords a reading rests on, directly or through the readings it rests on, by id. */
+function chordsUnderFinder(
+  analysis: Analysis,
+  eventIndex: number,
+): (id: string) => readonly string[] {
+  const found = new Map<string, readonly string[]>();
+  const chordsUnder = (id: string, depth: number): readonly string[] => {
+    const known = found.get(id);
+    if (known !== undefined) return known;
+    const chords = groundIdsAt(analysis, eventIndex, id).flatMap((ground) => {
+      const layer = hypothesisOf(analysis, ground)?.layer;
+      if (layer === "Harmony") return [ground];
+      return layer === "Function" && depth < MOST_LEVELS
+        ? chordsUnder(ground, depth + 1)
+        : [];
+    });
+    found.set(id, chords);
+    return chords;
+  };
+  return (id) => chordsUnder(id, 0);
+}
+
+/** How many readings of the numerals lane may lie between a reading and its chords: a cadential six-four rests on numerals, which rest on chords. */
+const MOST_LEVELS = 2;
+
+function standingOrder(belief: Belief): number {
+  return belief.standing === "Live" ? 0 : 1;
+}
+
+function lengthOf(belief: Belief, until: number): number {
+  return (belief.span.end ?? until) - belief.span.start;
+}
+
+function definite(
+  belief: Belief,
+  until: number,
+): Readonly<{ start: number; end: number }> {
+  return { start: belief.span.start, end: belief.span.end ?? until };
+}
+
+/** The root of a chord symbol such as "F♯ø7/A". */
+function rootOf(label: string): string {
+  return /^[A-G][♯♭𝄪𝄫]?/u.exec(label)?.[0] ?? label;
+}
+
+const TOLERANCE = 1 / 1024;

@@ -25,7 +25,6 @@ describe("barsWithGroupsAt", () => {
   it("gathers the rival readings of the diminished chord in measure 6 of Clementi's Sonatina", () => {
     expect(groupsAt(36)).toEqual([
       [
-        "F♯ø7/C: The same notes heard as F♯ø7/C, from beat 3 of m. 6",
         "F♯ø7: The same chord, until beat 4½ of m. 6",
         "F♯°: Without the E, from beat 4½ of m. 6",
       ],
@@ -42,6 +41,18 @@ describe("barsWithGroupsAt", () => {
     expect(
       shown.filter(({ belief }) => belief.hypothesis.label === "F♯°"),
     ).toHaveLength(0);
+  });
+
+  it("keeps a bar of its own for the diminished seventh heard from beat 3, offered behind the chord heard", () => {
+    const { shown } = barsWithGroupsAt(
+      analysis,
+      36,
+      interpretationFollowed(analysis, 36, undefined)?.memberIds,
+      undefined,
+    );
+    expect(
+      shown.filter(({ belief }) => belief.hypothesis.label === "F♯ø7/C"),
+    ).toHaveLength(1);
   });
 
   it("keeps a bar for the chosen reading", () => {

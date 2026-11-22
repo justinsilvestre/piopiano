@@ -449,6 +449,13 @@ score-sheet[single-line] .score-sheet-canvas {
   color: var(--color-muted);
 }
 
+/* A chord heard from an earlier beat leads into the bar of the same chord above it, so its end is open and meets that bar's start. */
+.analysis-bar.lead-in {
+  border-right-style: none;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
 .analysis-bar.set-aside {
   border-style: dotted;
   background: transparent;

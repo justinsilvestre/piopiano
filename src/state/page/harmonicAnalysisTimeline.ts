@@ -65,6 +65,8 @@ export type Bar = Readonly<{
   end: number;
   /** Rows are counted from the top. Likelier hypotheses get the higher rows. */
   row: number;
+  /** Whether the bar covers only the stretch before the bar above it begins, leading into it, as a chord heard from an earlier beat does. */
+  isLeadIn?: boolean;
   /** The time up to which the bar's row holds no other bar, so that a label too long for the bar may run on that far. */
   roomEnd: number;
   /**

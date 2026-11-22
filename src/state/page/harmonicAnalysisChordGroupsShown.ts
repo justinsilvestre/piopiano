@@ -23,8 +23,10 @@ import {
 import { differenceOf } from "#state/page/harmonicAnalysisChordDifference.ts";
 import {
   chordGroupsOf,
+  overlaps,
   type Sonority,
 } from "#state/page/harmonicAnalysisChordGroups.ts";
+import { withChordsBehind } from "#state/page/harmonicAnalysisChordsBehind.ts";
 import type { Stretch } from "#state/page/harmonicAnalysisStretch.ts";
 
 /** Rival readings of the same notes, from the likeliest down, each with how it differs from the chords heard. */
@@ -35,7 +37,7 @@ export type ChordGroup = Readonly<{
 
 /**
  * The hypotheses with bars at an event (see `barsShownAt`), over the stretch where one is given,
- * with the chords row's rivals of the same notes gathered into groups.
+ * with the chords row's rivals of the same notes gathered into groups, and chords offered behind others drawn beneath them (see `withChordsBehind`).
  * The chosen reading keeps its own bar, and the chords heard are those of the given way of hearing.
  */
 export function barsWithGroupsAt(
@@ -58,12 +60,23 @@ export function barsWithGroupsAt(
     shown.filter((each) => !isChosen(each)),
     isHeard,
   );
-  return { ...grouped, shown: [...shown.filter(isChosen), ...grouped.shown] };
+  return {
+    ...grouped,
+    shown: withChordsBehind(
+      analysis,
+      eventIndex,
+      [...shown.filter(isChosen), ...grouped.shown],
+      heardUntil(analysis, eventIndex),
+    ),
+  };
 }
 
 /**
  * The bars of the chords row with each group of rivals in place of its readings: one bar over the group's stretch, standing for its likeliest reading,
  * and the groups by the id of that reading. The chords heard are those for which `isHeard` holds.
+ * A chord offered behind a chord heard is a second hearing of that chord's notes, not a rival, so it keeps its own bar,
+ * and rivals of the same notes gather around it as around a chord heard. One offered behind a rival is gathered with the rivals,
+ * unless it has the name of a chord offered behind a chord heard over the same music, as the same second hearing reached from a rival.
  */
 export function withChordGroups(
   analysis: Analysis,
@@ -81,19 +94,46 @@ export function withChordGroups(
   const sonorities = new Map(
     chords.map(({ belief }) => [belief, sonorityOf(belief)]),
   );
-  const isAnchor = (belief: Belief) =>
-    isHeard(belief.hypothesis.id) &&
+  const isSingle = (belief: Belief) =>
     (sonorities.get(belief)?.parts.length ?? 0) === 0;
-  const heard = [...sonorities]
-    .filter(([belief]) => isAnchor(belief))
-    .map(([, sonority]) => sonority);
+  const isAnchor = (belief: Belief) =>
+    isSingle(belief) &&
+    (isHeard(belief.hypothesis.id) ||
+      isHeard(belief.hypothesis.offeredBehind ?? ""));
+  const anchorsOf = (isKept: (belief: Belief) => boolean) =>
+    [...sonorities]
+      .filter(([belief]) => isAnchor(belief) && isKept(belief))
+      .map(([, sonority]) => sonority);
+  const anchors = anchorsOf(() => true);
+  const heard = anchorsOf((belief) => isHeard(belief.hypothesis.id));
+  const offeredAnchors = [...sonorities].filter(
+    ([belief]) =>
+      isAnchor(belief) && belief.hypothesis.offeredBehind !== undefined,
+  );
+  const isRepeat = (belief: Belief) => {
+    const sonority = sonorities.get(belief);
+    return (
+      belief.hypothesis.offeredBehind !== undefined &&
+      sonority !== undefined &&
+      offeredAnchors.some(
+        ([anchor, other]) =>
+          anchor.hypothesis.label === belief.hypothesis.label &&
+          overlaps(other, sonority),
+      )
+    );
+  };
+  const repeats = new Set(
+    chords
+      .map(({ belief }) => belief)
+      .filter((each) => !isAnchor(each) && isRepeat(each)),
+  );
   const rivals = chords
     .map(({ belief }) => belief)
-    .filter((belief) => !isAnchor(belief))
+    .filter((belief) => !isAnchor(belief) && !repeats.has(belief))
     .sort(compareByLikelihood);
   const byId = new Map(rivals.map((belief) => [belief.hypothesis.id, belief]));
   const groups = chordGroupsOf(
-    heard,
+    anchors,
     rivals.flatMap((belief) => sonorities.get(belief) ?? []),
   ).map((members) => ({
     id: members[0]?.id ?? "",
@@ -101,7 +141,11 @@ export function withChordGroups(
     end: Math.max(...members.map((each) => each.end)),
     readings: members.map((member) => ({
       belief: byId.get(member.id) as Belief,
-      difference: differenceOf(member, heard, analysis),
+      difference: differenceOf(
+        member,
+        heard.some((each) => overlaps(each, member)) ? heard : anchors,
+        analysis,
+      ),
     })),
   }));
   const grouped = new Set(
@@ -109,7 +153,9 @@ export function withChordGroups(
   );
   return {
     shown: [
-      ...shown.filter(({ belief }) => !grouped.has(belief)),
+      ...shown.filter(
+        ({ belief }) => !grouped.has(belief) && !repeats.has(belief),
+      ),
       ...groups.map((group) => ({
         belief: {
           ...(group.readings[0]?.belief as Belief),

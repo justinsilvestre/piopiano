@@ -67,6 +67,14 @@ describe("differenceOf", () => {
       );
     });
 
+    it("names the beat where a reading begins on a barline", () => {
+      const heard = [sonority("D/F♯", [1.25, 1.5], [2, 6, 9])];
+      const reading = sonority("D/F♯", [1, 1.5], [2, 6, 9]);
+      expect(differenceOf(reading, heard, meter)).toBe(
+        "The same chord, from beat 1 of m. 2",
+      );
+    });
+
     it("names a stretch within one measure once", () => {
       const heard = [sonority("G", [0, 1], G)];
       const reading = sonority("Bm/D", [0.25, 0.5], [11, 2]);
