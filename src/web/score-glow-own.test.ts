@@ -8,6 +8,7 @@ const LOOK: NoteLook = {
   glow: "#1ba300",
   glowAt: "Head",
   paleLine: "#d1edcc",
+  headOutline: "#3db026",
   cue: undefined,
   accidentalFill: undefined,
 };
@@ -107,6 +108,6 @@ describe("paleLineShapes", () => {
   it("draws a thinner line inside a hollow head", () => {
     expect(
       paleLineShapes(LOOK, headAt(120, "M0 0L9 9ZM2 2L3 3Z"))[1],
-    ).toMatchObject({ geometry: { d: "M2 2L3 3Z" }, stroke: 1.5 });
+    ).toMatchObject({ geometry: { d: "M2 2L3 3Z" }, stroke: 1.7 });
   });
 });

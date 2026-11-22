@@ -214,6 +214,10 @@ describe("noteLook", () => {
       expect(look().paleLine).toBe(mixedWithWhite(COLORS[0] ?? "", 0.8));
     });
 
+    it("outlines its head in the glow's color, a little lighter", () => {
+      expect(look().headOutline).toBe(mixedWithWhite(COLORS[0] ?? "", 0.15));
+    });
+
     it("fills its sign with the lightened color of the note written", () => {
       expect(look().accidentalFill).toBe(lightened(COLORS[6] ?? ""));
     });

@@ -2,7 +2,7 @@ import { blurIn, svgElement } from "#web/score-glow-defs.ts";
 import { blurOf, type GlowLayer } from "#web/score-glow-shape.ts";
 
 /** The groups note colors are drawn into, from the bottom up. */
-export type ColorLayer = GlowLayer | "AccidentalFills";
+export type ColorLayer = Exclude<GlowLayer, "HeadOutlines"> | "AccidentalFills";
 
 /** A box in the units of the drawing. */
 export type Extent = Readonly<{
