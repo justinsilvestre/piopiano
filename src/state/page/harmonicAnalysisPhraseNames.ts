@@ -34,24 +34,85 @@ const CLAIM_WORDS: readonly (readonly [string, string])[] = [
   ["basic idea", "initial idea"],
 ];
 
-/** The reading of a form of phrase as the page shows it, with the textbook's name in its label, its sentence and its pattern. Any other reading is given back as it is. */
+/**
+ * What each form of several phrases is, in plain words, by the id of its pattern, given how many phrases it holds in words.
+ * The textbook calls a period's two phrases a question and its answer (p. 154), and its name for each form stays on the bar and in the definition.
+ */
+const PLAIN_CLAIMS: Readonly<Record<string, (count: string) => string>> = {
+  "phrase-pair": () =>
+    "Two phrases in a row, each ending with a cadence of its own.",
+  period: () =>
+    "Two phrases heard as a question and its answer: the second ends with a stronger cadence than the first.",
+  "phrase-pair-not-period": () =>
+    "Two phrases heard together, but not as a question and its answer: the second does not end with a stronger cadence.",
+  "phrase-group": (count) =>
+    `${count} phrases heard together, but not as a period: the last does not end with the strongest cadence.`,
+  "double-period": () =>
+    "Four phrases heard as two pairs, a question and its answer, the second pair ending with the stronger cadence.",
+  "three-phrase-period": () =>
+    "Three phrases heard as one period: their cadences make two questions and an answer, or a question and two answers.",
+};
+
+/** The analysis's sentence for a form of several phrases, which only repeats the form's name, with the number of phrases first. */
+const NAME_ONLY_CLAIM = /^(\w+) phrases heard (?:together )?as an? [^:]*\.$/;
+
+const COUNT_WORDS: Readonly<Record<string, string>> = {
+  "2": "Two",
+  "3": "Three",
+  "4": "Four",
+  "5": "Five",
+  "6": "Six",
+};
+
+/**
+ * The reading of a form of phrase as the page shows it, with the textbook's name in its label, its sentence, its definition and its pattern,
+ * and a sentence that only repeats the form's name replaced by what the form is. Any other reading is given back as it is.
+ */
 export function phraseFormNamed(hypothesis: Hypothesis): Hypothesis {
   const { pattern } = hypothesis;
-  const name = pattern && PHRASE_FORM_NAMES[pattern.id];
-  if (pattern === undefined || name === undefined) return hypothesis;
+  if (pattern === undefined) return hypothesis;
+  const name = PHRASE_FORM_NAMES[pattern.id];
+  const plain = plainClaimOf(hypothesis.claim, pattern.id);
+  if (name === undefined && plain === undefined) return hypothesis;
   const known = namedKept.get(hypothesis);
   if (known !== undefined) return known;
   const named = {
     ...hypothesis,
-    label: hypothesis.label === pattern.name ? name : hypothesis.label,
-    claim: CLAIM_WORDS.reduce(
-      (claim, [words, textbook]) => claim.replaceAll(words, textbook),
-      hypothesis.claim,
-    ),
-    pattern: { ...pattern, name },
+    label:
+      name !== undefined && hypothesis.label === pattern.name
+        ? name
+        : hypothesis.label,
+    claim: plain ?? inTextbookWords(hypothesis.claim),
+    pattern: {
+      ...pattern,
+      name: name ?? pattern.name,
+      definition: inTextbookWords(pattern.definition),
+    },
   };
   namedKept.set(hypothesis, named);
   return named;
+}
+
+function plainClaimOf(claim: string, patternId: string): string | undefined {
+  const count = NAME_ONLY_CLAIM.exec(claim)?.[1];
+  const plain = PLAIN_CLAIMS[patternId];
+  return count === undefined || plain === undefined
+    ? undefined
+    : plain(COUNT_WORDS[count] ?? count);
+}
+
+function inTextbookWords(sentence: string): string {
+  return CLAIM_WORDS.reduce(
+    (each, [words, textbook]) =>
+      each
+        .replaceAll(words, textbook)
+        .replaceAll(capitalized(words), capitalized(textbook)),
+    sentence,
+  );
+}
+
+function capitalized(words: string): string {
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 /** The readings named so far, so that a bar is drawn again only when its reading changes. */

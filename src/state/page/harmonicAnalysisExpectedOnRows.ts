@@ -3,7 +3,7 @@
  * One still open is a short dashed bar just past the cursor; one answered is a small mark where the answer came.
  */
 import type { Analysis, Layer } from "#state/harmonicAnalysis/analysis.ts";
-import { heardUntil } from "#state/harmonicAnalysis/belief.ts";
+import { beliefIn, heardUntil } from "#state/harmonicAnalysis/belief.ts";
 import type { ExpectationShown } from "#state/harmonicAnalysis/hearing.ts";
 import {
   expectationsAt,
@@ -58,7 +58,14 @@ function rowOf(
   eventIndex: number,
   all: readonly ExpectationShown[],
 ): RowExpectations {
-  const open = strongestFirst(all.filter((each) => each.outcome === "Open"));
+  const isHeldAtCursor = heldAtCursorFinder(analysis, eventIndex);
+  const open = strongestFirst(
+    all.filter(
+      (each) =>
+        each.outcome === "Open" &&
+        each.reasons.some((reason) => isHeldAtCursor(reason.readingId)),
+    ),
+  );
   const { start, end } = pastCursor(analysis, eventIndex);
   return {
     open: open
@@ -94,6 +101,28 @@ function strongestFirst(
       rankOf(first) - rankOf(second) || first.from - second.from,
   );
 }
+
+/**
+ * Finds whether a reading still holds where the cursor is: one the analysis does not know as a reading of its own counts as held,
+ * and one that ended before the music heard so far does not, as a key the music has left, whose expectation of a cadence in that key no longer fits the moment.
+ */
+function heldAtCursorFinder(
+  analysis: Analysis,
+  eventIndex: number,
+): (readingId: string) => boolean {
+  const until = heardUntil(analysis, eventIndex);
+  return (readingId) => {
+    const belief = beliefIn(analysis, readingId, eventIndex);
+    if (belief === undefined) return true;
+    const { end } = belief.span;
+    return (
+      belief.standing === "Live" &&
+      (end === undefined || end >= until - TOLERANCE)
+    );
+  };
+}
+
+const TOLERANCE = 1 / 1024;
 
 /** The beat just past the cursor; at the last note, which has nothing after it, the stretch of that note. */
 function pastCursor(

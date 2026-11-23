@@ -39,6 +39,10 @@ import { expertRowsOf } from "#state/page/harmonicAnalysisExpertRows.ts";
 import { homeKeyAt } from "#state/page/harmonicAnalysisHomeKey.ts";
 import { readingNamed } from "#state/page/harmonicAnalysisKeyNames.ts";
 import { labelWidthOf } from "#state/page/harmonicAnalysisLabelForms.ts";
+import {
+  type FoldedLane,
+  foldedLanes,
+} from "#state/page/harmonicAnalysisLaneFolds.ts";
 import type { OpenChordGroup } from "#state/page/harmonicAnalysisOpenChordGroup.ts";
 import { unworkedLeft } from "#state/page/harmonicAnalysisProgress.ts";
 import { scoreStepOf } from "#state/page/harmonicAnalysisScoreSteps.ts";
@@ -286,12 +290,15 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
                 inspected={model.inspected}
               />
             )}
-            {lanes(
-              analysis,
-              eventIndex,
-              chosenId,
-              model.rowsKept.lanes,
-              stretch,
+            {foldedLanes(
+              lanes(
+                analysis,
+                eventIndex,
+                chosenId,
+                model.rowsKept.lanes,
+                stretch,
+              ),
+              model.rowsOpened,
             ).map((lane) => (
               <Fragment key={lane.layer}>
                 <LaneRow
@@ -401,7 +408,7 @@ function LaneRow({
   openGroup,
   named,
 }: {
-  lane: Lane;
+  lane: FoldedLane;
   positions: Positions;
   expectations: RowExpectations | undefined;
   inspectedId: string | undefined;
@@ -417,6 +424,7 @@ function LaneRow({
       <TermButton term={layerTerm(lane.layer)} className="analysis-lane-name">
         {layerName(lane.layer)}
       </TermButton>
+      <LaneFoldButton lane={lane} />
       {blocksOf(lane).map((block) => (
         <div
           key={block.index}
@@ -485,6 +493,22 @@ function LaneRow({
         />
       )}
     </div>
+  );
+}
+
+/** Under the name of a row folded to its top rows, a button that opens the rest, or folds an opened row again. */
+function LaneFoldButton({ lane }: { lane: FoldedLane }) {
+  const dispatch = useAppDispatch();
+  if (lane.hiddenCount === 0 && !lane.isOpened) return null;
+  return (
+    <button
+      type="button"
+      className="analysis-lane-fold"
+      aria-expanded={lane.isOpened}
+      onClick={() => dispatch(actions.harmonicAnalysisRowToggled(lane.layer))}
+    >
+      {lane.isOpened ? "Show fewer" : `Show ${lane.hiddenCount} more`}
+    </button>
   );
 }
 

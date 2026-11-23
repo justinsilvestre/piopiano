@@ -1,4 +1,5 @@
 import { ActionType } from "#state/app/actionType.ts";
+import type { Layer } from "#state/harmonicAnalysis/analysis.ts";
 import type { Source } from "#state/page/harmonicAnalysis.ts";
 import type {
   Rect,
@@ -19,6 +20,9 @@ export const harmonicAnalysisActions = {
       type: ActionType.HARMONIC_ANALYSIS_CHORD_GROUP_TOGGLED,
       readingIds,
     }) as const,
+  /** Opens a row of readings folded to its top rows, or folds it again. */
+  harmonicAnalysisRowToggled: (layer: Layer) =>
+    ({ type: ActionType.HARMONIC_ANALYSIS_ROW_TOGGLED, layer }) as const,
   harmonicAnalysisChordGroupAllShown: () =>
     ({ type: ActionType.HARMONIC_ANALYSIS_CHORD_GROUP_ALL_SHOWN }) as const,
   harmonicAnalysisSteppedBack: () =>

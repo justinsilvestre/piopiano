@@ -18,7 +18,7 @@ import {
 } from "#state/effects/analysisPassageEffects.ts";
 import type { ScoreSource } from "#state/effects/scoreEffects.ts";
 import * as SoundEffect from "#state/effects/soundEffects.ts";
-import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
+import type { Analysis, Layer } from "#state/harmonicAnalysis/analysis.ts";
 import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import type { PieceScore } from "#state/harmonicAnalysis/piecePassage.ts";
@@ -150,6 +150,8 @@ export type Model = Readonly<{
   showsAllChanges: boolean;
   /** The group of rival chord readings open on the chords row, if any. */
   openChordGroup: OpenChordGroup | undefined;
+  /** The rows of readings the user has opened to show every row of bars, rather than the top few (see `harmonicAnalysisLaneFolds.ts`). */
+  rowsOpened: ReadonlySet<Layer>;
 }>;
 
 export type Inspected =
@@ -183,6 +185,7 @@ export const init: Model = {
   prepared: undefined,
   showsAllChanges: false,
   openChordGroup: undefined,
+  rowsOpened: new Set(),
 };
 
 /** The page asking for a passage prepared in development, to show it at the place given once its analysis is worked out. */
@@ -367,6 +370,11 @@ export function update(
         ...model,
         openChordGroup: toggledGroup(model.openChordGroup, action.readingIds),
       });
+    case ActionType.HARMONIC_ANALYSIS_ROW_TOGGLED:
+      return updated({
+        ...model,
+        rowsOpened: toggledLayer(model.rowsOpened, action.layer),
+      });
     case ActionType.HARMONIC_ANALYSIS_CHORD_GROUP_ALL_SHOWN:
       return updated({
         ...model,
@@ -437,6 +445,17 @@ function inspecting(chosen: Inspected, model: Model): Model {
     explanation: undefined,
     inspected: equals(chosen, model.inspected) ? undefined : chosen,
   };
+}
+
+/** The layers opened, with the given one opened if it was not, or folded again if it was. */
+function toggledLayer(
+  opened: ReadonlySet<Layer>,
+  layer: Layer,
+): ReadonlySet<Layer> {
+  const toggled = new Set(opened);
+  if (opened.has(layer)) toggled.delete(layer);
+  else toggled.add(layer);
+  return toggled;
 }
 
 /** The explanation asked for, unless it is the one already open by the same element. */

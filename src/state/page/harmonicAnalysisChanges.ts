@@ -25,6 +25,7 @@ import { spanLabel } from "#state/harmonicAnalysis/position.ts";
 import { isAboveTheBassFinder } from "#state/page/harmonicAnalysisBassDrawn.ts";
 import { isBassReading } from "#state/page/harmonicAnalysisBassNotes.ts";
 import { grouped } from "#state/page/harmonicAnalysisChangeGroups.ts";
+import { closingReasonsNamed } from "#state/page/harmonicAnalysisClosingReasons.ts";
 import {
   expectationsAt,
   rootFollowed,
@@ -229,7 +230,12 @@ function lineOf(
   const first = changes[0] as Change;
   const last = changes.at(-1) as Change;
   const onset = analysis.events[eventIndex]?.onset ?? 0;
-  const evidence = changes.flatMap((change) => change.revision.evidence);
+  const evidence = closingReasonsNamed(
+    analysis,
+    eventIndex,
+    first.hypothesis,
+    changes.flatMap((change) => change.revision.evidence),
+  );
   const kinds = changes.map((change) => change.revision.kind);
   const kind =
     sortBy((each) => KIND_ORDER.indexOf(each), kinds)[0] ?? "Boundary";
