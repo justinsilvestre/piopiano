@@ -54,13 +54,16 @@ describe("progressionExpectations", () => {
       ).toEqual(["Met"]);
     });
 
+    // ii⁶ is followed by IV offered behind it as well, and each releases the expectation.
     it("passes to another subdominant chord that follows", () => {
-      expect(
-        outcomesOf(
-          heardAfter(I, IV, ii6, V),
-          "predominant-leads-to-dominant:numeral:chord:1-2:F:C",
+      expect([
+        ...new Set(
+          outcomesOf(
+            heardAfter(I, IV, ii6, V),
+            "predominant-leads-to-dominant:numeral:chord:1-2:F:C",
+          ),
         ),
-      ).toEqual(["Released"]);
+      ]).toEqual(["Released"]);
     });
 
     it("is gone against by the tonic", () => {

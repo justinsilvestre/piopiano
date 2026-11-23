@@ -39,7 +39,7 @@ import {
 import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 
 /** A chord a rule offers behind a leader, with the condition it meets, and the event it begins at where that is not the leader's start. */
-type Offer = Readonly<{ chord: Chord; reason: Reason; start?: number }>;
+export type Offer = Readonly<{ chord: Chord; reason: Reason; start?: number }>;
 
 /** A rule that offers a chord behind a leader, by name, and where the chord it offers stops holding beside the leader. */
 export type BehindRule = Readonly<{
@@ -75,6 +75,8 @@ export type BehindRule = Readonly<{
    * Such a chord goes on holding where its leader ends first, behind the chords the ranking prefers next, up to its own end.
    */
   endsOnItsOwn?: boolean;
+  /** Whether the rule gives way to the others: it offers no chord that another rule offers behind the same leader from the same start. */
+  givesWay?: boolean;
 }>;
 
 /** How far a chord offered behind its leader ranks behind it: one halving of likelihood. */
@@ -125,9 +127,10 @@ export function chordsBehind(
     });
   const offered = leaders
     .filter((leader) => isLive(leader) && shortfallOf(leader.id) === 0)
-    .flatMap((leader) =>
-      rules.flatMap((rule) =>
-        offersOf(
+    .flatMap((leader) => {
+      const fromLeader: ChordHypothesis[] = [];
+      for (const rule of rules)
+        for (const offer of offersOf(
           rule.offerOf(
             heard,
             leader,
@@ -135,7 +138,7 @@ export function chordsBehind(
             chordBefore(hypotheses, ranking, leader),
             chordAt,
           ),
-        ).flatMap((offer) => {
+        )) {
           const start = offer.start ?? leader.start;
           const companion = newCompanion(heard, leader, rule.name, {
             ...offer,
@@ -143,15 +146,24 @@ export function chordsBehind(
             before: bassesBefore(heard, hypotheses, ranking, leader, start),
           });
           if (
-            hypotheses.has(companion.id) ||
-            (start < leader.start && isPreferredAt(start, offer.chord))
+            !hypotheses.has(companion.id) &&
+            !(start < leader.start && isPreferredAt(start, offer.chord)) &&
+            !isOwnReading(
+              start,
+              offer.chord,
+              spanOf(leader, rule, offer.chord, start).end,
+            ) &&
+            !(
+              rule.givesWay &&
+              [...listed, ...fromLeader].some(
+                (each) => isLive(each) && isSameOffer(each, companion),
+              )
+            )
           )
-            return [];
-          const { end } = spanOf(leader, rule, offer.chord, start);
-          return isOwnReading(start, offer.chord, end) ? [] : [companion];
-        }),
-      ),
-    );
+            fromLeader.push(companion);
+        }
+      return fromLeader;
+    });
   const nextIds = new Map<string, readonly string[]>();
   const chords = [...listed.filter(isOfferedBehind), ...offered]
     .filter((each) => !isSettled(each.id))
@@ -253,6 +265,16 @@ function lastsAsLong(
 ): boolean {
   if (first === undefined) return true;
   return second !== undefined && first >= second;
+}
+
+/** Whether two chords offered behind others are the same chord behind the same leader from the same start. */
+function isSameOffer(one: ChordHypothesis, other: ChordHypothesis): boolean {
+  return (
+    one.behind !== undefined &&
+    one.behind.leaderId === other.behind?.leaderId &&
+    one.start === other.start &&
+    chordId(one.chord) === chordId(other.chord)
+  );
 }
 
 function offersOf(
