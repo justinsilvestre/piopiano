@@ -5,6 +5,7 @@ export const harmonicAnalysisActionTypes = {
   HARMONIC_ANALYSIS_EVENT_CHOSEN: "harmonicAnalysis/eventChosen",
   HARMONIC_ANALYSIS_MEASURE_CHOSEN: "harmonicAnalysis/measureChosen",
   HARMONIC_ANALYSIS_HYPOTHESIS_CHOSEN: "harmonicAnalysis/hypothesisChosen",
+  HARMONIC_ANALYSIS_READING_POINTED: "harmonicAnalysis/readingPointed",
   HARMONIC_ANALYSIS_STEPS_PLACED: "harmonicAnalysis/stepsPlaced",
   HARMONIC_ANALYSIS_STRETCH_DRAWN: "harmonicAnalysis/stretchDrawn",
   HARMONIC_ANALYSIS_SCORE_LOADED: "harmonicAnalysis/scoreLoaded",

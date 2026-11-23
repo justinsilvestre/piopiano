@@ -154,6 +154,8 @@ export type Model = Readonly<{
   rowsOpened: ReadonlySet<Layer>;
   /** Whether the window is too short for every row of readings to show its top three rows of bars under the score. */
   isWindowShort: boolean;
+  /** The reading whose bar is pointed at, if any, so that the bars joined to it are outlined with it (see `harmonicAnalysisLinkedEmphasis.ts`). */
+  pointedId: string | undefined;
 }>;
 
 export type Inspected =
@@ -189,6 +191,7 @@ export const init: Model = {
   openChordGroup: undefined,
   rowsOpened: new Set(),
   isWindowShort: false,
+  pointedId: undefined,
 };
 
 /** The page asking for a passage prepared in development, to show it at the place given once its analysis is worked out. */
@@ -381,6 +384,8 @@ export function update(
       });
     case ActionType.HARMONIC_ANALYSIS_SHORT_WINDOW_CHANGED:
       return updated({ ...model, isWindowShort: action.matches });
+    case ActionType.HARMONIC_ANALYSIS_READING_POINTED:
+      return updated({ ...model, pointedId: action.hypothesisId });
     case ActionType.HARMONIC_ANALYSIS_CHORD_GROUP_ALL_SHOWN:
       return updated({
         ...model,

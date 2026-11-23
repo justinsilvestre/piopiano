@@ -43,8 +43,8 @@ export type Placed = Readonly<{
   end: number;
   /** Rows are counted from the top. */
   row: number;
-  /** Whether the bar covers only the stretch before the bar above it begins, leading into it (see `harmonicAnalysisChordsBehind.ts`). */
-  isLeadIn?: boolean;
+  /** For a bar drawn as a tail over only the stretch before the bar above it begins, the id of that bar's reading (see `harmonicAnalysisTails.ts`). */
+  tailOf?: string;
 }>;
 
 /**
@@ -96,7 +96,7 @@ export function placedInLane(
     belief,
     ...(spans[index] ?? NO_SPAN),
     row: rows[index] ?? 0,
-    ...(taken[index]?.isLeadIn ? { isLeadIn: true } : {}),
+    ...(taken[index]?.isTail ? { tailOf: taken[index]?.beneath } : {}),
   }));
   return [
     ...placed,

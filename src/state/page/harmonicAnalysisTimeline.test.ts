@@ -224,6 +224,46 @@ describe("lanes, for an analysis that ranks its hypotheses", () => {
   }, 20_000);
 });
 
+describe("lanes, for a chord heard from an earlier beat in Clementi's Sonatina", () => {
+  const engineAnalysis = engineClementiSonatina();
+  const chordBarsAt = (eventIndex: number) =>
+    lanes(engineAnalysis, eventIndex, undefined, new Map()).find(
+      (lane) => lane.layer === "Harmony",
+    )?.bars ?? [];
+  const tailAt = (eventIndex: number) =>
+    chordBarsAt(eventIndex).find(
+      ({ belief }) => belief.hypothesis.label === "F♯ø7/C",
+    );
+
+  it("joins it to the bar of the chord it is offered behind", () => {
+    expect(tailAt(36)?.joinedTo).toEqual(["chord:35:F♯ø7"]);
+  });
+
+  it("draws it as a tail in the row beneath that bar", () => {
+    expect(tailAt(36)?.tail?.rowsBelow).toBe(1);
+  });
+
+  it("says where that chord may already begin and how likely that is", () => {
+    expect(tailAt(36)?.tail?.sentence).toBe(
+      "F♯ø7 may already begin here, on beat 3 of measure 6. Less likely.",
+    );
+  });
+
+  it("leaves its words the room back to the end of the bar before it in its row", () => {
+    expect(tailAt(36)?.tail?.roomStart).toBe(3.125);
+  });
+
+  it("joins no other bar of the row to another", () => {
+    expect(
+      chordBarsAt(36).filter(
+        (each) =>
+          each.joinedTo !== undefined &&
+          each.belief.hypothesis.label !== "F♯ø7/C",
+      ),
+    ).toEqual([]);
+  });
+});
+
 describe("groupLabelFormsOf", () => {
   it("says what the group holds, then shortens to the number of readings", () => {
     expect(groupLabelFormsOf(6)).toEqual([
