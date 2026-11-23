@@ -81,6 +81,17 @@ describe("behindSetAside", () => {
     });
   });
 
+  describe("over a bass outside the chord set aside", () => {
+    it("offers nothing", () => {
+      const deceptive: readonly TestEvent[] = [
+        struck(0, 0.5, ["C3", "E4", "C5"]),
+        struck(0.5, 0.5, ["G2", "D4", "B4"]),
+        struck(1, 0.5, ["A2", "E4", "C5"]),
+      ];
+      expect(chordsBehind(deceptive, 2, "C")).toHaveLength(0);
+    });
+  });
+
   describe("where another rule already offers the chord set aside", () => {
     it("gives way to it", () => {
       const overEAndG: readonly TestEvent[] = [

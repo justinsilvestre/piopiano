@@ -1,12 +1,13 @@
 /**
  * A chord the ranking sets aside, kept offered behind the chord it prefers over the same notes (see `chordsBehind.ts`):
- * where the members of the set-aside chord heard within the preferred chord's span lie among the preferred chord's members heard there, or hold all of them,
- * two or more of them shared (see `heardAsEither.ts`), the set-aside chord is offered behind the preferred one over the span the two share.
+ * where two or more members of the set-aside chord heard within the preferred chord's span are members of both chords,
+ * the notes heard tell the set-aside chord from the others on its root (see `heardAsEither.ts`), and the bass is one of its members,
+ * the set-aside chord is offered behind the preferred one over the span the two share.
  * Such notes fit both chords. The compatibility rule alone gives no clear preference between the two roots of two such notes, as for F♯–A (Temperley, *Cognition*, p. 150).
  * vii° and V share the dominant function, so that moving from one to the other is not a progression (Kostka, Payne & Almén, pp. 101–102),
  * and where an inverted triad without its root and the triad on its bass share a function, either analysis is correct (p. 122).
  * In a passage of passing and neighbour chords one may label every chord or only the harmony underneath (Burstein & Straus, p. 331),
- * and how to hear sonorities that are subsets or supersets of each other, as V, V⁷ and vii° are, is one of the questions on which analysts differ (Schultz et al. 2018, p. 67).
+ * and how to hear sonorities that are subsets, supersets or intersections of each other, as V, V⁷ and vii° are, is one of the questions on which analysts differ (Schultz et al. 2018, p. 67).
  * The chord offered stops holding where the set-aside chord's own span ends, and gives way where the set-aside chord is offered again on its own,
  * or where another rule offers it behind the same chord.
  */
@@ -28,6 +29,7 @@ import { meeting } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
   type Heard,
   lastEventHeard,
+  noteOf,
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
 import {
@@ -75,19 +77,40 @@ function offersBeside(
     )
       continue;
     const notes = notesWithin(heard, start, end);
-    if (!isHeardAsEither(notes, each.chord, leader.chord)) continue;
+    if (
+      !isHeardAsEither(notes, each.chord, leader.chord) ||
+      !isOverItsBass(heard, leader, each.chord, start)
+    )
+      continue;
     offers.set(id, {
       chord: each.chord,
       ...(start === leader.start ? {} : { start }),
       reason: {
         condition:
-          "The notes of this chord heard with the chord preferred lie among its notes or hold all of them, two or more of them shared, and tell this chord from the others on its root.",
+          "Two or more notes of this chord heard with the chord preferred are notes of both, the notes heard tell this chord from the others on its root, and its bass is one of its notes.",
         isMet: true,
         noteIds: membersOf(each.chord, notes).map((note) => note.id),
       },
     });
   }
   return [...offers.values()];
+}
+
+/**
+ * Whether the note in the bass under the leader at the event is a member of the chord, so that the chord offered stands over a bass of its own.
+ * The incomplete triads that are heard as chords keep their bass among their members (Kostka, Payne & Almén, pp. 121–122).
+ */
+function isOverItsBass(
+  heard: Heard,
+  leader: ChordHypothesis,
+  chord: Chord,
+  event: number,
+): boolean {
+  const noteId = leader.basses
+    .filter((each) => each.from <= event)
+    .at(-1)?.noteId;
+  const note = noteId === undefined ? undefined : noteOf(heard, noteId);
+  return note !== undefined && pitchClassesOf(chord).includes(note.pitchClass);
 }
 
 /** The chords, other than those offered behind others, whose span meets the events given, settled or not, the earliest first. */
