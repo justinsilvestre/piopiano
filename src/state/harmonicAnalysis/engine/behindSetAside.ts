@@ -1,7 +1,7 @@
 /**
  * A chord the ranking sets aside, kept offered behind the chord it prefers over the same notes (see `chordsBehind.ts`):
  * where two or more members of the set-aside chord heard within the preferred chord's span are members of both chords,
- * the notes heard tell the set-aside chord from the others on its root (see `heardAsEither.ts`), and the bass is one of its members,
+ * the notes heard tell the set-aside chord from the others on its root (see `heardAsEither.ts`), and the bass is one of its members wherever it is one of the preferred chord's,
  * the set-aside chord is offered behind the preferred one over the span the two share.
  * Such notes fit both chords. The compatibility rule alone gives no clear preference between the two roots of two such notes, as for F♯–A (Temperley, *Cognition*, p. 150).
  * vii° and V share the dominant function, so that moving from one to the other is not a progression (Kostka, Payne & Almén, pp. 101–102),
@@ -87,7 +87,7 @@ function offersBeside(
       ...(start === leader.start ? {} : { start }),
       reason: {
         condition:
-          "Two or more notes of this chord heard with the chord preferred are notes of both, the notes heard tell this chord from the others on its root, and its bass is one of its notes.",
+          "Two or more notes of this chord heard with the chord preferred are notes of both, the notes heard tell this chord from the others on its root, and the bass is one of its notes wherever it is one of the chord preferred.",
         isMet: true,
         noteIds: membersOf(each.chord, notes).map((note) => note.id),
       },
@@ -97,7 +97,7 @@ function offersBeside(
 }
 
 /**
- * Whether the note in the bass under the leader at the event is a member of the chord, so that the chord offered stands over a bass of its own.
+ * Whether the chord offered keeps the leader's bass at the event among its members, wherever the leader does, so that it explains the bass as well as the leader.
  * The incomplete triads that are heard as chords keep their bass among their members (Kostka, Payne & Almén, pp. 121–122).
  */
 function isOverItsBass(
@@ -110,7 +110,11 @@ function isOverItsBass(
     .filter((each) => each.from <= event)
     .at(-1)?.noteId;
   const note = noteId === undefined ? undefined : noteOf(heard, noteId);
-  return note !== undefined && pitchClassesOf(chord).includes(note.pitchClass);
+  return (
+    note === undefined ||
+    !pitchClassesOf(leader.chord).includes(note.pitchClass) ||
+    pitchClassesOf(chord).includes(note.pitchClass)
+  );
 }
 
 /** The chords, other than those offered behind others, whose span meets the events given, settled or not, the earliest first. */
