@@ -30,7 +30,7 @@ export function HarmonicAnalysisChanges({ model }: { model: Model }) {
   const list = changeList(analysis, model.eventIndex, model.chosenId);
   const home = homeKeyAt(analysis, model.eventIndex, model.chosenId);
   const named = (hypothesis: Hypothesis) =>
-    readingNamed(analysis, hypothesis, home);
+    readingNamed(analysis, hypothesis, home, model.eventIndex);
   const others = model.showsAllChanges
     ? list.others
     : list.others.slice(0, list.othersListedAtFirst);

@@ -80,6 +80,7 @@ import {
   isLyingBack,
   LabelForms,
 } from "#view/page/HarmonicAnalysisLabelForms.tsx";
+import { MarkButton } from "#view/page/HarmonicAnalysisMark.tsx";
 import { MeasureNumbers } from "#view/page/HarmonicAnalysisMeasureNumbers.tsx";
 import { RowExpectationsView } from "#view/page/HarmonicAnalysisRowExpectations.tsx";
 import { TabButton } from "#view/page/HarmonicAnalysisTab.tsx";
@@ -182,7 +183,7 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
   const stretch = stretchInView(model);
   const home = homeKeyAt(analysis, eventIndex, chosenId);
   const named = (hypothesis: Hypothesis) =>
-    readingNamed(analysis, hypothesis, home);
+    readingNamed(analysis, hypothesis, home, eventIndex);
   return (
     <section
       className="analysis-timeline"
@@ -429,7 +430,13 @@ function LaneRow({
   /** Names a reading as the page shows it, such as a key by how it relates to the home key. */
   named: (hypothesis: Hypothesis) => Hypothesis;
 }) {
-  const linkables = lane.bars.map(linkableOf);
+  const linkables = lane.bars.flatMap((bar) => [
+    linkableOf(bar),
+    ...(bar.marks ?? []).map((mark) => ({
+      id: mark.id,
+      joinedTo: [bar.belief.hypothesis.id],
+    })),
+  ]);
   const linked = linkedIdsOf(linkables, pointedId);
   const joinedTo = idsJoinedToOf(linkables);
   const withTails = idsJoinedToOf(
@@ -513,12 +520,25 @@ function LaneRow({
                 isLinked={linked.has(bar.belief.hypothesis.id)}
                 isJoinedTo={joinedTo.has(bar.belief.hypothesis.id)}
                 isBracket={bar.isBracket === true}
+                isClosed={bar.isClosed === true}
                 hasTail={withTails.has(bar.belief.hypothesis.id)}
                 hasTab={withTabs.has(bar.belief.hypothesis.id)}
                 change={bar.change}
                 emphasis={bar.emphasis}
               />
             ),
+          )}
+          {block.bars.flatMap((bar) =>
+            (bar.marks ?? []).map((mark) => (
+              <MarkButton
+                key={`mark:${mark.id}`}
+                positions={positions}
+                layer={lane.layer}
+                mark={mark}
+                row={bar.row % ROWS_PER_BLOCK}
+                isLinked={linked.has(mark.id)}
+              />
+            )),
           )}
         </div>
       ))}
@@ -616,6 +636,7 @@ const BarButton = memo(function BarButton({
   isLinked,
   isJoinedTo,
   isBracket,
+  isClosed,
   hasTail,
   hasTab,
   change,
@@ -639,6 +660,8 @@ const BarButton = memo(function BarButton({
   isJoinedTo: boolean;
   /** Whether the bar is drawn as a bracket under the bars it takes in, so that pointing at it outlines those bars too. */
   isBracket: boolean;
+  /** Whether the bar is a group closed by its cadence, so that it ends with a firm edge. */
+  isClosed: boolean;
   /** Whether a tail is joined to the bar's start from below, so that the bar meets its riser with a square corner. */
   hasTail: boolean;
   /** Whether a tab is joined to the bar's underside, so that the bar meets it with square lower corners. */
@@ -664,6 +687,7 @@ const BarButton = memo(function BarButton({
         leads && "leads",
         isLinked && "linked",
         isBracket && "bracket",
+        isClosed && "closed",
         hasTail && "has-tail",
         hasTab && "has-tab",
         (standing !== "Live" || rank === "SetAside") && "set-aside",

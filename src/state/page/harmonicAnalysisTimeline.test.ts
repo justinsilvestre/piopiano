@@ -306,11 +306,24 @@ describe("lanes, for a tonicization in Clementi's Sonatina", () => {
 
   it("draws its edge dashed while the chord it leans to has yet to arrive", () => {
     expect(
-      keyBarsAt(36).find(
+      keyBarsAt(35).find(
         ({ belief }) =>
-          belief.hypothesis.id === "tonicization:numeral:chord:36:F♯°:C",
+          belief.hypothesis.id === "tonicization:numeral:chord:35:F♯ø7:C",
       )?.tab?.isAwaitingGoal,
     ).toBe(true);
+  });
+
+  it("draws the same leaning heard from an applied chord a beat earlier as a mark on its tab", () => {
+    expect(
+      keyBarsAt(35)
+        .find(
+          ({ belief }) =>
+            belief.hypothesis.id === "tonicization:numeral:chord:35:F♯ø7:C",
+        )
+        ?.marks?.map(({ sentence }) => sentence),
+    ).toEqual([
+      "This leaning toward G major may begin here instead, at measure 6, beat 3. Less likely.",
+    ]);
   });
 
   it("lies above a key less likely than its own", () => {

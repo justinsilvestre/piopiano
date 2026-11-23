@@ -2,6 +2,7 @@ import { actions } from "#state/app/appAction.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
 import type { Belief } from "#state/harmonicAnalysis/belief.ts";
 import { labelShown, layerName } from "#state/harmonicAnalysis/wording.ts";
+import type { Beginning } from "#state/page/harmonicAnalysisBeginnings.ts";
 import { fewFirst } from "#state/page/harmonicAnalysisRelated.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { LikelihoodMeter } from "#view/ui/LikelihoodMeter.tsx";
@@ -68,5 +69,43 @@ function RelatedItem({
         <LikelihoodMeter likelihood={likelihood} />
       </button>
     </li>
+  );
+}
+
+/**
+ * The other places where a group or phrase may begin, under the heading "May also begin at", each with how likely it is.
+ * Choosing one gives the closer look to the reading from that beginning.
+ */
+export function Beginnings({
+  beginnings,
+}: {
+  beginnings: readonly Beginning[];
+}) {
+  const dispatch = useAppDispatch();
+  if (beginnings.length === 0) return null;
+  return (
+    <div className="analysis-related analysis-beginnings">
+      <h3>May also begin at</h3>
+      <ul>
+        {beginnings.map(({ belief, place, word }) => (
+          <li key={belief.hypothesis.id}>
+            <button
+              type="button"
+              className="analysis-related-button"
+              onClick={() =>
+                dispatch(
+                  actions.harmonicAnalysisHypothesisChosen(
+                    belief.hypothesis.id,
+                  ),
+                )
+              }
+            >
+              <strong>{place}</strong> {word}
+              <LikelihoodMeter likelihood={belief.likelihood} />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

@@ -20,6 +20,10 @@ import {
   barsShownAt,
   type Shown,
 } from "#state/page/harmonicAnalysisBarsShown.ts";
+import {
+  withBeginningsMerged,
+  withFollowedGroupsOnOneLine,
+} from "#state/page/harmonicAnalysisBeginnings.ts";
 import { differenceOf } from "#state/page/harmonicAnalysisChordDifference.ts";
 import {
   chordGroupsOf,
@@ -27,6 +31,7 @@ import {
   type Sonority,
 } from "#state/page/harmonicAnalysisChordGroups.ts";
 import { withChordsBehind } from "#state/page/harmonicAnalysisChordsBehind.ts";
+import { withClosedEnds } from "#state/page/harmonicAnalysisClosedGroups.ts";
 import {
   laneOf,
   withHeldHarmoniesTakingIn,
@@ -42,7 +47,8 @@ export type ChordGroup = Readonly<{
 /**
  * The hypotheses with bars at an event (see `barsShownAt`), over the stretch where one is given,
  * with the chords row's rivals of the same notes gathered into groups, chords offered behind others drawn beneath them (see `withChordsBehind`),
- * and held harmonies drawn as brackets under the numerals they take in (see `withHeldHarmoniesTakingIn`).
+ * held harmonies drawn as brackets under the numerals they take in (see `withHeldHarmoniesTakingIn`),
+ * and the groups and phrases that differ only in where they begin drawn as one bar each (see `withGroupsAndPhrasesJoined`).
  * The chosen reading keeps its own bar, and the chords heard are those of the given way of hearing.
  */
 export function barsWithGroupsAt(
@@ -67,18 +73,41 @@ export function barsWithGroupsAt(
   );
   return {
     ...grouped,
-    shown: withHeldHarmoniesTakingIn(
+    shown: withGroupsAndPhrasesJoined(
       analysis,
       eventIndex,
-      memberIds,
-      withChordsBehind(
+      chosenId,
+      withHeldHarmoniesTakingIn(
         analysis,
         eventIndex,
-        [...shown.filter(isChosen), ...grouped.shown],
-        heardUntil(analysis, eventIndex),
+        memberIds,
+        withChordsBehind(
+          analysis,
+          eventIndex,
+          [...shown.filter(isChosen), ...grouped.shown],
+          heardUntil(analysis, eventIndex),
+        ),
       ),
     ),
   };
+}
+
+/**
+ * The bars with each group or phrase drawn once whatever its beginning (see `withBeginningsMerged`), each group closed by a cadence drawn up to that cadence (see `withClosedEnds`),
+ * and the groups of the way of hearing followed on the first line (see `withFollowedGroupsOnOneLine`).
+ */
+function withGroupsAndPhrasesJoined(
+  analysis: Analysis,
+  eventIndex: number,
+  chosenId: string | undefined,
+  shown: readonly Shown[],
+): readonly Shown[] {
+  const merged = withBeginningsMerged(analysis, eventIndex, shown, chosenId);
+  return withFollowedGroupsOnOneLine(
+    analysis,
+    eventIndex,
+    withClosedEnds(analysis, eventIndex, merged),
+  );
 }
 
 /**

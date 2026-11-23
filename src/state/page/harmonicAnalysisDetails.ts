@@ -20,6 +20,10 @@ import {
 } from "#state/harmonicAnalysis/belief.ts";
 import type { Rank } from "#state/harmonicAnalysis/beliefRank.ts";
 import { spanLabel } from "#state/harmonicAnalysis/position.ts";
+import {
+  type Beginning,
+  otherBeginningsOf,
+} from "#state/page/harmonicAnalysisBeginnings.ts";
 import { droppedStretchesOf } from "#state/page/harmonicAnalysisDroppedKeys.ts";
 import {
   chordsTakenInFinder,
@@ -50,6 +54,8 @@ export type Held = Readonly<{
   history: readonly Change[];
   /** For a held harmony, the chords it takes in, in the order heard; they are neither what it rests on nor what it competes with. */
   takesIn: readonly Belief[];
+  /** For a group or phrase, the other places where the same group or phrase may begin, from the earliest; they are not listed as what it competes with. */
+  beginnings: readonly Beginning[];
   /**
    * The hypotheses proposed so far that it takes for granted, that take it for granted, those over the music heard last first,
    * and that it competes with, each name once and the likeliest first.
@@ -95,8 +101,14 @@ export function detailsOf(
         (each) => ids.includes(each.hypothesis.id) && !isTakenIn(each),
       ),
     );
+  const beginnings =
+    belief === undefined ? [] : otherBeginningsOf(analysis, eventIndex, belief);
   const isOther = (each: Belief) =>
-    belief === undefined || !isSameReading(each, belief);
+    belief === undefined ||
+    (!isSameReading(each, belief) &&
+      !beginnings.some(
+        (beginning) => beginning.belief.hypothesis.id === each.hypothesis.id,
+      ));
   const until = heardUntil(analysis, eventIndex);
   return {
     hypothesis,
@@ -112,6 +124,7 @@ export function detailsOf(
         firstHearingOf(beliefs, belief),
       ),
       takesIn,
+      beginnings,
       restsOn: among(groundIdsAt(analysis, eventIndex, hypothesis.id)),
       carries: lastHeardFirst(
         among(dependentIdsAt(analysis, eventIndex, hypothesis.id)),
