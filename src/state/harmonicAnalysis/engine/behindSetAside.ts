@@ -7,8 +7,6 @@
  * and where an inverted triad without its root and the triad on its bass share a function, either analysis is correct (p. 122).
  * In a passage of passing and neighbour chords one may label every chord or only the harmony underneath (Burstein & Straus, p. 331),
  * and how to hear sonorities that are subsets or supersets of each other, as V, V⁷ and vii° are, is one of the questions on which analysts differ (Schultz et al. 2018, p. 67).
- * Only a chord offered at the time is kept: one the ranking sets aside at the latest event, having offered it at the event before,
- * since a reading offered and later dropped is the most serious way to lose it (`docs/soundness.md`).
  * The chord offered stops holding where the set-aside chord's own span ends, and gives way where the set-aside chord is offered again on its own,
  * or where another rule offers it behind the same chord.
  */
@@ -26,10 +24,7 @@ import {
   isOfferedBehind,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isOutranked } from "#state/harmonicAnalysis/engine/ranking.ts";
-import {
-  type Changes,
-  meeting,
-} from "#state/harmonicAnalysis/engine/revision.ts";
+import { meeting } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
   type Heard,
   lastEventHeard,
@@ -41,23 +36,14 @@ import {
   pitchClassesOf,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
 
-/**
- * The rule over the hypotheses as they stand after the chords are ranked at the latest event, settled ones included,
- * and over those that changed at the event, as they stood before it.
- */
+/** The rule over the hypotheses as they stand after the chords are ranked at the latest event, settled ones included. */
 export function behindSetAside(
   hypotheses: ReadonlyMap<string, Hypothesis>,
-  earlier: Changes,
 ): BehindRule {
-  const isJustSetAside = (chord: ChordHypothesis) => {
-    const before = earlier.get(chord.id);
-    return isOutranked(chord) && before !== undefined && isLive(before);
-  };
   return {
     name: "setAside",
     givesWay: true,
-    offerOf: (heard, leader) =>
-      offersBeside(heard, leader, hypotheses, isJustSetAside),
+    offerOf: (heard, leader) => offersBeside(heard, leader, hypotheses),
     endOf: (_heard, _leader, chord, start) =>
       endOfSetAside(hypotheses, chord, start),
     membersOf: (heard, companion, end) =>
@@ -72,13 +58,12 @@ function offersBeside(
   heard: Heard,
   leader: ChordHypothesis,
   hypotheses: ReadonlyMap<string, Hypothesis>,
-  isSetAside: (chord: ChordHypothesis) => boolean,
 ): readonly Offer[] {
   const last =
     leader.end === undefined ? lastEventHeard(heard) : leader.end - 1;
   const chords = chordsMeeting(hypotheses, leader.start, last);
   const offers = new Map<string, Offer>();
-  for (const each of chords.filter(isSetAside)) {
+  for (const each of chords.filter(isOutranked)) {
     const start = Math.max(each.start, leader.start);
     const end = earlierEnd(each.end, leader.end);
     const id = chordId(each.chord);

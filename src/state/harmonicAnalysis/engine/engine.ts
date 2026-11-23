@@ -753,7 +753,7 @@ function offerChordsBehind(
     found,
     ranking,
     key?.kind === "Key" ? key.key : undefined,
-    [...BEHIND_RULES, behindSetAside(found, found.changesSince(0))],
+    [...BEHIND_RULES, behindSetAside(found)],
     isSettled,
   );
   for (const chord of offered.chords) found.set(chord.id, chord);
