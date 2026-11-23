@@ -328,6 +328,8 @@ const BEHIND_CLAIMS: Readonly<Record<string, string>> = {
     "The same notes can be heard as this chord or as the likelier one, and the two chords do the same job in the key.",
   loneLine:
     "The beat begins with one note on its own, and this chord is one that note could belong to.",
+  loneLeadingTone:
+    "The beat begins with the leading tone on its own, and this chord, which leads to the tonic as the dominant does, is one that note could belong to.",
   oneMember:
     "At the start of the beat only the bass belongs to this chord, and the notes above it move by step into it.",
   rootAndSeventh:

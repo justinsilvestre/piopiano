@@ -71,12 +71,18 @@ export const behindLoneLine: BehindRule = {
     membersWithin(heard, companion.chord, { start: companion.start, end }),
 };
 
+/** A beat that begins with one pitch class sounding alone, and the notes sounding as it begins. */
+export type LoneBeat = Readonly<{
+  event: number;
+  notes: readonly ObservedNote[];
+}>;
+
 /** The beats under the leader that begin with one pitch class sounding alone, struck there, which the chord the best path takes at the event before does not hold. */
-function loneBeatsOf(
+export function loneBeatsOf(
   heard: Heard,
   leader: ChordHypothesis,
   chordAt: (event: number) => ChordHypothesis | undefined,
-): readonly Readonly<{ event: number; notes: readonly ObservedNote[] }>[] {
+): readonly LoneBeat[] {
   const counted = Math.max(0, heard.eventIndex - 1);
   return beatsUnderLeader(heard, leader, chordAt, counted).flatMap((event) => {
     const notes = soundingAt(heard, event);
