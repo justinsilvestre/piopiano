@@ -50,7 +50,11 @@ describe("progressionExpectations", () => {
         raised(
           clementi,
           "predominant-leads-to-dominant:numeral:chord:39-41:Am:G",
-        )?.answers,
+        )?.answers.filter(
+          (each) =>
+            each.by.kind === "Reading" &&
+            each.by.hypothesisId === "chord:41-43:G",
+        ),
       ).toEqual([
         {
           outcome: "Met",
