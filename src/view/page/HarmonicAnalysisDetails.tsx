@@ -39,7 +39,7 @@ import {
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { EvidenceList } from "#view/page/HarmonicAnalysisEvidence.tsx";
 import { ExpectationDetails } from "#view/page/HarmonicAnalysisExpectations.tsx";
-import { Related } from "#view/page/HarmonicAnalysisRelated.tsx";
+import { Beginnings, Related } from "#view/page/HarmonicAnalysisRelated.tsx";
 import {
   ItemLine,
   TensionDetails,
@@ -75,7 +75,7 @@ export function HarmonicAnalysisDetails({ model }: { model: Model }) {
   const { held, dropped } = details;
   const home = homeKeyAt(analysis, model.eventIndex, model.chosenId);
   const named = (hypothesis: Hypothesis) =>
-    readingNamed(analysis, hypothesis, home);
+    readingNamed(analysis, hypothesis, home, model.eventIndex);
   const hypothesis = named(details.hypothesis);
   return (
     // Keyed by the hypothesis so that a newly chosen one is shown from the top.
@@ -271,6 +271,7 @@ function HeldDetails({
         readingId={held.belief.hypothesis.id}
       />
       <Related title="Takes in" beliefs={held.takesIn} named={named} />
+      <Beginnings beginnings={held.beginnings} />
       <Related title="Rests on" beliefs={held.restsOn} named={named} />
       <Related title="Competes with" beliefs={held.rivals} named={named} />
       <Related

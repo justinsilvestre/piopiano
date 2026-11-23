@@ -46,16 +46,27 @@ const GROUP_WORDS: Readonly<Record<string, GroupWords>> = {
   },
 };
 
-/** The unit as the page shows it, with its plain name in its label and its pattern, and its sentence in plain words. Any other reading is given back as it is. */
-export function groupNamed(hypothesis: Hypothesis): Hypothesis {
+/**
+ * The unit as the page shows it, with its plain name in its label and its pattern, and its sentence in plain words. Any other reading is given back as it is.
+ * A group closed by a cadence is labelled with the kind of that cadence where one is given, as "Group closing with a half cadence" for "half cadence".
+ */
+export function groupNamed(
+  hypothesis: Hypothesis,
+  cadenceKind?: string,
+): Hypothesis {
   const { pattern } = hypothesis;
   const words = pattern && GROUP_WORDS[pattern.id];
   if (pattern === undefined || words === undefined) return hypothesis;
-  const known = namedKept.get(hypothesis);
+  const kept = namedKept.get(hypothesis) ?? new Map<string, Hypothesis>();
+  namedKept.set(hypothesis, kept);
+  const known = kept.get(cadenceKind ?? "");
   if (known !== undefined) return known;
   const named = {
     ...hypothesis,
-    label: words.name,
+    label:
+      cadenceKind === undefined || pattern.id !== "cadenced-group"
+        ? words.name
+        : `Group closing with ${withArticle(cadenceKind)}`,
     claim: words.claim(hypothesis.claim),
     pattern: {
       ...pattern,
@@ -63,9 +74,14 @@ export function groupNamed(hypothesis: Hypothesis): Hypothesis {
       ...(words.variants === undefined ? {} : { variants: words.variants }),
     },
   };
-  namedKept.set(hypothesis, named);
+  kept.set(cadenceKind ?? "", named);
   return named;
 }
 
-/** The units named so far, so that a bar is drawn again only when its reading changes. */
-const namedKept = new WeakMap<Hypothesis, Hypothesis>();
+/** Words that name a thing with "a" or "an" before them, as "an imperfect authentic cadence". */
+function withArticle(words: string): string {
+  return /^[aeiou]/i.test(words) ? `an ${words}` : `a ${words}`;
+}
+
+/** The units named so far, by the kind of cadence named, so that a bar is drawn again only when its reading changes. */
+const namedKept = new WeakMap<Hypothesis, Map<string, Hypothesis>>();

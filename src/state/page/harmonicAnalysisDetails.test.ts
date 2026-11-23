@@ -14,6 +14,7 @@ import {
   detailsOf,
   likelihoodCurve,
 } from "#state/page/harmonicAnalysisDetails.ts";
+import { groupsAnalysis } from "#state/page/harmonicAnalysisGroupsForTest.ts";
 
 const lastEvent = analysis.events.length - 1;
 
@@ -167,5 +168,21 @@ describe("likelihoodCurve", () => {
       [3, 0.05],
       [5, 0.05],
     ]);
+  });
+});
+
+describe("detailsOf, for a group that may begin in several places", () => {
+  const held = () => detailsOf(groupsAnalysis, 0, "from-beat-1")?.held;
+
+  it("lists where else it may begin", () => {
+    expect(held()?.beginnings.map(({ place }) => place)).toEqual([
+      "Measure 1, beat 2",
+    ]);
+  });
+
+  it("does not list those beginnings as what it competes with", () => {
+    expect(held()?.rivals.map(({ hypothesis }) => hypothesis.id)).not.toContain(
+      "from-beat-2",
+    );
   });
 });

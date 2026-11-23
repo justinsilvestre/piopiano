@@ -51,6 +51,10 @@ export type Placed = Readonly<{
   tabOf?: string;
   /** For a bar drawn as a bracket, the readings whose bars it takes in (see `Shown`). */
   takesIn?: readonly string[];
+  /** For a group or phrase, the same reading from other beginnings, drawn as marks on its line (see `Shown`). */
+  beginnings?: readonly Belief[];
+  /** Whether the bar is a group closed by its cadence, with a firm edge at the cadence's end. */
+  isClosed?: boolean;
 }>;
 
 /**
@@ -62,6 +66,7 @@ export type Placed = Readonly<{
  * A bar drawn beneath another, as a chord offered behind the preferred chord is, follows that one and lies in a row below it.
  * A tonicization is not ranked among the keys: it follows the bar of its key as a tab, and the keys after that bar lie beneath it.
  * A bracket follows the last of the bars it takes in, lies in a row below them, and reaches from the start of the first to the end of the last.
+ * The groups of phrases of the way of hearing followed come first of all, so that they lie on the first line.
  * Traces of dropped keys lie in rows of their own beneath the rest.
  */
 export function placedInLane(
@@ -77,6 +82,7 @@ export function placedInLane(
     .filter((each) => each.dropped === undefined)
     .sort(
       (a, b) =>
+        Number(!a.isOnFirstLine) - Number(!b.isOnFirstLine) ||
         keyOrderOf(a.belief) - keyOrderOf(b.belief) ||
         groupOrderOf(a.belief) - groupOrderOf(b.belief) ||
         compareByLikelihood(a.belief, b.belief) ||
@@ -109,6 +115,10 @@ export function placedInLane(
     ...(taken[index]?.isTail ? { tailOf: taken[index]?.beneath } : {}),
     ...(taken[index]?.isTab ? { tabOf: taken[index]?.beneath } : {}),
     ...(taken[index]?.takesIn ? { takesIn: taken[index]?.takesIn } : {}),
+    ...(taken[index]?.beginnings
+      ? { beginnings: taken[index]?.beginnings }
+      : {}),
+    ...(taken[index]?.isClosed ? { isClosed: true } : {}),
   }));
   return [
     ...placed,
