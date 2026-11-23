@@ -9,7 +9,12 @@ import type {
   Hypothesis,
   NumeralHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { covers, isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  covers,
+  isLive,
+  isOfferedBehind,
+  restsOnChordBehind,
+} from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { numeralsBefore } from "#state/harmonicAnalysis/engine/placeLookup.ts";
 import {
   dependentsOf,
@@ -29,6 +34,8 @@ import { isDominantOfKey } from "#state/harmonicAnalysis/patterns/numeral.ts";
  * - or the chord just before it embellishes the chords around it, and the chord before that is on its root.
  *
  * A pre-dominant leads to the dominant (Caplin, p. 23, n. 72), so a V just after one, on any reading, is reached by a progression and has arrived anew.
+ * The chords before V are those the chord layer weighs: a chord offered behind another is a second hearing of the leader's notes
+ * that the chord layer never prefers (see `chordsBehind.ts`), so it neither makes V a continuation nor a new arrival.
  */
 export function hasDominantArrivedBefore(
   hypotheses: ReadonlyMap<string, Hypothesis>,
@@ -38,7 +45,9 @@ export function hasDominantArrivedBefore(
   if (goal?.kind !== "Numeral") return false;
   const goalChord = hypotheses.get(goal.chordId);
   if (goalChord?.kind !== "Chord") return false;
-  const before = numeralsBefore(hypotheses, goal);
+  const before = numeralsBefore(hypotheses, goal).filter(
+    (each) => !restsOnChordBehind(hypotheses, each),
+  );
   if (before.some((each) => isPreDominant(each.numeral))) return false;
   return (
     (before.length > 0 &&
@@ -72,13 +81,16 @@ function isEmbellishedFromItsRoot(
   return dependentsOf(hypotheses, goalChord.id).some((id) => {
     const each = hypotheses.get(id);
     if (each?.kind !== "EmbellishingChord" || !isLive(each)) return false;
-    const [before, , after] = each.restsOn.map((ground) =>
+    const [before, middle, after] = each.restsOn.map((ground) =>
       hypotheses.get(ground),
     );
     return (
       after?.id === goalChord.id &&
       each.end === goalChord.start &&
       before?.kind === "Chord" &&
+      !isOfferedBehind(before) &&
+      middle !== undefined &&
+      !isOfferedBehind(middle) &&
       pitchClassOf(before.chord.root) === root
     );
   });
