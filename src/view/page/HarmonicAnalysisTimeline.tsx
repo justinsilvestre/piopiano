@@ -42,6 +42,7 @@ import { labelWidthOf } from "#state/page/harmonicAnalysisLabelForms.ts";
 import {
   type FoldedLane,
   foldedLanes,
+  rowsShownFolded,
 } from "#state/page/harmonicAnalysisLaneFolds.ts";
 import type { OpenChordGroup } from "#state/page/harmonicAnalysisOpenChordGroup.ts";
 import { unworkedLeft } from "#state/page/harmonicAnalysisProgress.ts";
@@ -299,6 +300,7 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
                 stretch,
               ),
               model.rowsOpened,
+              rowsShownFolded(model.isWindowShort),
             ).map((lane) => (
               <Fragment key={lane.layer}>
                 <LaneRow

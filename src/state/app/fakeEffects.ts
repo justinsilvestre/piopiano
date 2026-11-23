@@ -63,6 +63,7 @@ export function createFakeEffects(answers: Partial<Effects> = {}) {
     every: () => () => {},
     listenToKeyDown: () => () => {},
     listenToMouseDown: () => () => {},
+    listenToMediaQuery: () => () => {},
     ...answers,
   };
   return {

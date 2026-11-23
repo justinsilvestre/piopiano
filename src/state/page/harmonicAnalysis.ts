@@ -152,6 +152,8 @@ export type Model = Readonly<{
   openChordGroup: OpenChordGroup | undefined;
   /** The rows of readings the user has opened to show every row of bars, rather than the top few (see `harmonicAnalysisLaneFolds.ts`). */
   rowsOpened: ReadonlySet<Layer>;
+  /** Whether the window is too short for every row of readings to show its top three rows of bars under the score. */
+  isWindowShort: boolean;
 }>;
 
 export type Inspected =
@@ -186,6 +188,7 @@ export const init: Model = {
   showsAllChanges: false,
   openChordGroup: undefined,
   rowsOpened: new Set(),
+  isWindowShort: false,
 };
 
 /** The page asking for a passage prepared in development, to show it at the place given once its analysis is worked out. */
@@ -232,11 +235,12 @@ export function left(model: Model): Update<Model> {
     : updated(next);
 }
 
-/** What the user chose about how the page behaves and looks, which stays as another analysis is opened. */
+/** What stays as another analysis is opened: what the user chose about how the page behaves and looks, and how tall the window is. */
 function preferencesOf(model: Model) {
   return {
     playsNotes: model.playsNotes,
     showsTensionAndNextRows: model.showsTensionAndNextRows,
+    isWindowShort: model.isWindowShort,
   };
 }
 
@@ -375,6 +379,8 @@ export function update(
         ...model,
         rowsOpened: toggledLayer(model.rowsOpened, action.layer),
       });
+    case ActionType.HARMONIC_ANALYSIS_SHORT_WINDOW_CHANGED:
+      return updated({ ...model, isWindowShort: action.matches });
     case ActionType.HARMONIC_ANALYSIS_CHORD_GROUP_ALL_SHOWN:
       return updated({
         ...model,
@@ -388,8 +394,19 @@ export function update(
   }
 }
 
-/** The arrow keys step through the events. */
+/**
+ * A window shorter than this, such as a laptop's, shows fewer rows of bars in each row of readings, so that every row fits under the score.
+ * The stylesheet gives such a window a smaller header at the same height.
+ */
+export const SHORT_WINDOW = "(height < 960px)";
+
+/** The arrow keys step through the events, and the rows of readings fold further in a short window. */
 export const subscriptions: readonly Subscription[] = [
+  {
+    type: "mediaQuery",
+    query: SHORT_WINDOW,
+    actionType: ActionType.HARMONIC_ANALYSIS_SHORT_WINDOW_CHANGED,
+  },
   {
     type: "keyDown",
     key: "ArrowLeft",

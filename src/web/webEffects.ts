@@ -78,6 +78,7 @@ export function createWebEffects(
       listen("mousedown", (event) =>
         listener((elementId) => isInside(event.target, elementId)),
       ),
+    listenToMediaQuery,
   };
 }
 
@@ -142,6 +143,25 @@ function listen<K extends "keydown" | "mousedown">(
 ): () => void {
   document.addEventListener(type, listener);
   return () => document.removeEventListener(type, listener);
+}
+
+/**
+ * Tells the listener whether the media query matches, then of every change.
+ * The first call waits for a microtask, since the listener may dispatch while the subscriptions are still being started.
+ */
+function listenToMediaQuery(
+  query: string,
+  listener: (matches: boolean) => void,
+): () => void {
+  const list = window.matchMedia(query);
+  const onChange = (event: MediaQueryListEvent) => listener(event.matches);
+  let isListening = true;
+  queueMicrotask(() => isListening && listener(list.matches));
+  list.addEventListener("change", onChange);
+  return () => {
+    isListening = false;
+    list.removeEventListener("change", onChange);
+  };
 }
 
 function keyPress(event: KeyboardEvent): KeyPress {

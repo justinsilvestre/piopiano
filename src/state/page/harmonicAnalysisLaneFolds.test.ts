@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Layer } from "#state/harmonicAnalysis/analysis.ts";
-import { foldedLanes } from "#state/page/harmonicAnalysisLaneFolds.ts";
+import {
+  foldedLanes,
+  rowsShownFolded,
+} from "#state/page/harmonicAnalysisLaneFolds.ts";
 import type {
   Bar,
   Emphasis,
@@ -48,7 +51,7 @@ function laneOf(bars: readonly Bar[]): Lane {
 
 const six = laneOf([0, 1, 2, 3, 4, 5].map((row) => barIn(row)));
 const folded = (opened: readonly Layer[] = []) =>
-  foldedLanes([six], new Set(opened))[0];
+  foldedLanes([six], new Set(opened), rowsShownFolded(false))[0];
 
 describe("foldedLanes", () => {
   describe("when a row has more rows of bars than it shows at first", () => {
@@ -62,6 +65,19 @@ describe("foldedLanes", () => {
 
     it("counts the bars it leaves out", () => {
       expect(folded()?.hiddenCount).toBe(3);
+    });
+  });
+
+  describe("in a window too short for three rows of bars in every row", () => {
+    const inShortWindow = () =>
+      foldedLanes([six], new Set(), rowsShownFolded(true))[0];
+
+    it("draws only the top two rows", () => {
+      expect(inShortWindow()?.rowCount).toBe(2);
+    });
+
+    it("counts the bars it leaves out", () => {
+      expect(inShortWindow()?.hiddenCount).toBe(4);
     });
   });
 
@@ -83,7 +99,7 @@ describe("foldedLanes", () => {
     ]);
 
     it("draws the rows down to the chosen reading's", () => {
-      expect(foldedLanes([withChosen], new Set())[0]?.rowCount).toBe(5);
+      expect(foldedLanes([withChosen], new Set(), 3)[0]?.rowCount).toBe(5);
     });
   });
 
@@ -91,11 +107,13 @@ describe("foldedLanes", () => {
     const two = laneOf([barIn(0), barIn(1)]);
 
     it("says nothing is left out", () => {
-      expect(foldedLanes([two], new Set())[0]?.hiddenCount).toBe(0);
+      expect(foldedLanes([two], new Set(), 3)[0]?.hiddenCount).toBe(0);
     });
 
     it("says the row is not opened, since there is nothing to open", () => {
-      expect(foldedLanes([two], new Set(["Phrase"]))[0]?.isOpened).toBe(false);
+      expect(foldedLanes([two], new Set(["Phrase"]), 3)[0]?.isOpened).toBe(
+        false,
+      );
     });
   });
 });
