@@ -20,7 +20,10 @@ import {
 import { tonicization } from "#state/harmonicAnalysis/patterns/numeral.ts";
 import { READINGS_BESIDE_A_NUMERAL } from "#state/page/harmonicAnalysisBarsShown.ts";
 import { groupNamed } from "#state/page/harmonicAnalysisGroupNames.ts";
-import { isHeldHarmony } from "#state/page/harmonicAnalysisHeldHarmony.ts";
+import {
+  endsOnItsHarmony,
+  isHeldHarmony,
+} from "#state/page/harmonicAnalysisHeldHarmony.ts";
 import { heldHarmonyNamed } from "#state/page/harmonicAnalysisHeldHarmonyNames.ts";
 import { phraseFormNamed } from "#state/page/harmonicAnalysisPhraseNames.ts";
 import { tonicizationNamed } from "#state/page/harmonicAnalysisTonicizations.ts";
@@ -40,7 +43,11 @@ export function readingNamed(
   if (hypothesis.layer === "Key" && hypothesis.pattern?.id === tonicization.id)
     return tonicizationNamed(analysis, hypothesis);
   if (isHeldHarmony(hypothesis))
-    return heldHarmonyNamed(hypothesis, (id) => hypothesisOf(analysis, id));
+    return heldHarmonyNamed(
+      hypothesis,
+      (id) => hypothesisOf(analysis, id),
+      endsOnItsHarmony(analysis, hypothesis),
+    );
   if (!READINGS_BESIDE_A_NUMERAL.includes(hypothesis.pattern?.id ?? ""))
     return keyReadingNamed(hypothesis, home);
   const known = keyedKept.get(hypothesis);

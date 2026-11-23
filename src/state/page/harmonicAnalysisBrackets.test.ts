@@ -88,3 +88,22 @@ describe("lanes, for a tonic held across a neighbor chord", () => {
     });
   });
 });
+
+describe("lanes, for a tonic held up to the dominant over chords the analysis lists as its rivals", () => {
+  const rising = engineAnalysisOf(
+    chords(
+      ["C3", "E4", "G4", "C5"],
+      ["D3", "F4", "A4", "D5"],
+      ["E3", "G4", "C5", "E5"],
+      ["F3", "A4", "C5", "F5"],
+      ["G3", "B4", "D5", "G5"],
+    ),
+  );
+
+  it("draws the bracket solid, as the way of hearing followed takes it", () => {
+    const bracket = lanes(rising, 4, undefined, new Map())
+      .find((lane) => lane.layer === "Function")
+      ?.bars.find((bar) => bar.belief.hypothesis.id === "held:chord:0:C:4");
+    expect(bracket?.leads).toBe(true);
+  });
+});
