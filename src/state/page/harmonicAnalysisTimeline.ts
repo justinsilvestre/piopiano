@@ -46,7 +46,11 @@ import {
   rankShownFinder,
 } from "#state/page/harmonicAnalysisLanePlacement.ts";
 import { leaderFinder } from "#state/page/harmonicAnalysisLeaders.ts";
-import { type Mark, marksOf } from "#state/page/harmonicAnalysisMarks.ts";
+import {
+  marksPlaced,
+  type PlacedMark,
+} from "#state/page/harmonicAnalysisMarkPlaces.ts";
+import { marksOf } from "#state/page/harmonicAnalysisMarks.ts";
 import {
   firstEventFrom,
   onsetsOf,
@@ -75,14 +79,14 @@ export type Bar = Readonly<{
   row: number;
   /** The readings whose bars this one is drawn joined to, as a tail is to its chord's bar; pointing at either outlines the other (see `harmonicAnalysisLinkedEmphasis.ts`). */
   joinedTo?: readonly string[];
-  /** Where the bar is drawn as a tail, as a chord heard from an earlier beat is, how the tail is drawn and what it says. */
+  /** Where the bar is drawn as a lead-in to its chord's bar, as a chord heard from an earlier beat is, what it is named and what it says. */
   tail?: Tail;
   /** Where the bar is drawn as a tab joined to the underside of its key's bar, as a tonicization is, how the tab is drawn and what it says. */
   tab?: Tab;
   /** Whether the bar is drawn as a bracket right under the bars it takes in, which `joinedTo` names, as a held harmony is under the numerals of its chords. */
   isBracket?: boolean;
   /** For a group or phrase that may begin elsewhere, a mark at each other beginning, on the bar's line; the marks are joined to the bar as a tail is. */
-  marks?: readonly Mark[];
+  marks?: readonly PlacedMark[];
   /** Whether the bar is a group closed by its cadence, ending with a firm edge in line with the end of the cadence's bar. */
   isClosed?: boolean;
   /** On the groups and phrases rows, which line the bar is drawn on, as the fold keeps the first lines (see `harmonicAnalysisLines.ts`); other bars of those rows have none. */
@@ -238,11 +242,15 @@ function lanesWorkedOut(
         ...(beginnings === undefined
           ? {}
           : {
-              marks: marksOf(
-                analysis,
-                beginnings,
-                rankOf,
-                (id) => emphasisOf?.(id) ?? "Plain",
+              marks: marksPlaced(
+                marksOf(
+                  analysis,
+                  beginnings,
+                  rankOf,
+                  (id) => emphasisOf?.(id) ?? "Plain",
+                ),
+                bar,
+                placed,
               ),
             }),
         ...joinedOf(tailOf, tailDrawn({ ...bar, tailOf })),

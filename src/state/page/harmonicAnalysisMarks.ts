@@ -10,16 +10,12 @@ import type {
 } from "#state/harmonicAnalysis/analysis.ts";
 import type { Belief } from "#state/harmonicAnalysis/belief.ts";
 import type { Rank } from "#state/harmonicAnalysis/beliefRank.ts";
-import { keyName } from "#state/harmonicAnalysis/patterns/key.ts";
 import { label } from "#state/harmonicAnalysis/position.ts";
 import { likelihoodWord } from "#state/harmonicAnalysis/wording.ts";
 import { isForm } from "#state/page/harmonicAnalysisPhraseForms.ts";
 import { phraseFormNamed } from "#state/page/harmonicAnalysisPhraseNames.ts";
 import type { Emphasis } from "#state/page/harmonicAnalysisTimeline.ts";
-import {
-  keyLeanedTo,
-  tonicizationOf,
-} from "#state/page/harmonicAnalysisTonicizations.ts";
+import { tonicizationOf } from "#state/page/harmonicAnalysisTonicizations.ts";
 
 export type Mark = Readonly<{
   /** The id of the reading the mark stands for. */
@@ -32,6 +28,8 @@ export type Mark = Readonly<{
   rank: Rank;
   /** What the mark says when pointed at: where the reading may begin and how likely that is. */
   sentence: string;
+  /** What the mark says where it is drawn at the start of its bar, since the place it stands for lies under another bar. */
+  sentenceEarlier: string;
   emphasis: Emphasis;
 }>;
 
@@ -46,6 +44,8 @@ export function marksOf(
     const rank = markRankOf(rankOf(belief));
     const { hypothesis, span, standing } = belief;
     const place = label(analysis, span.start);
+    const rest = `instead, at ${place.charAt(0).toLowerCase()}${place.slice(1)}. ${likelihoodWord(standing, rank)}.`;
+    const noun = nounOf(analysis, hypothesis);
     return {
       id: hypothesis.id,
       time: span.start,
@@ -53,7 +53,8 @@ export function marksOf(
       standing,
       rank,
       emphasis: emphasisOf(hypothesis.id),
-      sentence: `This ${nounOf(analysis, hypothesis)} may begin here instead, at ${place.charAt(0).toLowerCase()}${place.slice(1)}. ${likelihoodWord(standing, rank)}.`,
+      sentence: `This ${noun} may begin here ${rest}`,
+      sentenceEarlier: `This ${noun} may begin earlier ${rest}`,
     };
   });
 }
@@ -66,11 +67,10 @@ export function markRankOf(rank: Rank): Rank {
   return rank === "MostLikely" ? "Close" : rank;
 }
 
-/** What a mark's sentence calls the reading: a group, a phrase, a form of phrases by its name, or a tonicization's leaning toward the key of its chord. */
+/** What a mark's sentence calls the reading: a group, a phrase, a form of phrases by its name, or a tonicization by the chord it tonicizes. */
 function nounOf(analysis: Analysis, hypothesis: Hypothesis): string {
   const found = tonicizationOf(analysis, hypothesis);
-  if (found !== undefined)
-    return `leaning toward ${keyName(keyLeanedTo(found.key, found.numeral))}`;
+  if (found !== undefined) return `tonicization of ${found.numeral}`;
   if (isForm(hypothesis))
     return phraseFormNamed(hypothesis).label.toLowerCase();
   return READING_WORDS[hypothesis.layer] ?? "reading";

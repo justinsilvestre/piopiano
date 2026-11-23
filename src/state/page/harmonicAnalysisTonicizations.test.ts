@@ -6,7 +6,7 @@ import {
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import { kostka } from "#state/harmonicAnalysis/patterns/pattern.ts";
 import {
-  keyLeanedTo,
+  keyTonicized,
   tonicizationLabelForms,
   tonicizationNamed,
   tonicizationOf,
@@ -25,7 +25,7 @@ describe("tonicizationOf", () => {
     });
   });
 
-  it("reads the scale degree of the triad it leans to", () => {
+  it("reads the scale degree of the triad it tonicizes", () => {
     expect(tonicizationOf(analysis, reachedFromHalfDiminished)?.degree).toBe(5);
   });
 
@@ -37,46 +37,46 @@ describe("tonicizationOf", () => {
   });
 });
 
-describe("keyLeanedTo", () => {
+describe("keyTonicized", () => {
   it("finds the key of a major key's dominant", () => {
     expect(
-      keyLeanedTo({ tonic: { letter: "A", alter: 0 }, mode: "Major" }, "V"),
+      keyTonicized({ tonic: { letter: "A", alter: 0 }, mode: "Major" }, "V"),
     ).toEqual({ tonic: { letter: "E", alter: 0 }, mode: "Major" });
   });
 
   it("finds the minor key of a major key's sixth degree", () => {
     expect(
-      keyLeanedTo({ tonic: { letter: "E", alter: -1 }, mode: "Major" }, "vi"),
+      keyTonicized({ tonic: { letter: "E", alter: -1 }, mode: "Major" }, "vi"),
     ).toEqual({ tonic: { letter: "C", alter: 0 }, mode: "Minor" });
   });
 
   it("finds a minor key's seventh degree on its natural scale", () => {
     expect(
-      keyLeanedTo({ tonic: { letter: "A", alter: 0 }, mode: "Minor" }, "VII"),
+      keyTonicized({ tonic: { letter: "A", alter: 0 }, mode: "Minor" }, "VII"),
     ).toEqual({ tonic: { letter: "G", alter: 0 }, mode: "Major" });
   });
 });
 
 describe("tonicizationLabelForms", () => {
-  it("names the chord it leans to with its key, then without, then alone", () => {
+  it("names the chord it tonicizes with its key, then without, then alone", () => {
     expect(
       tonicizationLabelForms(
         tonicizationOf(analysis, reachedFromHalfDiminished),
       ),
-    ).toEqual(["leans to its V, G major", "leans to its V", "V"]);
+    ).toEqual(["tonicization of V (G major)", "tonicization of V", "V"]);
   });
 });
 
 describe("tonicizationNamed", () => {
   const named = tonicizationNamed(analysis, reachedFromHalfDiminished);
 
-  it("names it for the chord it leans to", () => {
-    expect(named.label).toBe("leans to its V, G major");
+  it("names it for the chord it tonicizes", () => {
+    expect(named.label).toBe("tonicization of V (G major)");
   });
 
-  it("says that the music stays in its key while it leans toward that chord", () => {
+  it("says that the music stays in its key while that chord is tonicized", () => {
     expect(named.claim).toBe(
-      "Still in C major. For a moment the music leans toward G major, its V, by way of viiø⁷/V, without leaving the key.",
+      "Still in C major. A tonicization of V: for a moment the music treats G major, its V, as a tonic, by way of viiø⁷/V, without leaving the key.",
     );
   });
 

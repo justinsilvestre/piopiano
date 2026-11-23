@@ -133,7 +133,7 @@ export function otherBeginningsOf(
 
 /**
  * Finds whether two readings are the same group or phrase from different beginnings: of the same row and kind, ending at the same place
- * (see `endOf`), and beginning at different places. Two tonicizations leaning to the same chord of the same key, ending together,
+ * (see `endOf`), and beginning at different places. Two tonicizations of the same chord of the same key, ending together,
  * are the same moment heard from an applied chord that begins in different places, so they count as one too.
  */
 export function sameReadingFinder(
@@ -167,17 +167,15 @@ export function sameReadingFinder(
 /** The rows whose readings may begin in several places. */
 const LAYERS_OF_BEGINNINGS: readonly Layer[] = ["Group", "Phrase"];
 
-/** Finds the kind of a reading that may begin in several places, or nothing for any other reading: a tonicization's kind names the chord it leans to. */
+/** Finds the kind of a reading that may begin in several places, or nothing for any other reading: a tonicization's kind names the chord it tonicizes. */
 function kindFinder(
   analysis: Analysis,
 ): (belief: Belief) => string | undefined {
   return ({ hypothesis }) => {
     if (LAYERS_OF_BEGINNINGS.includes(hypothesis.layer))
       return hypothesis.pattern?.id ?? hypothesis.label;
-    const [leaning] = tonicizationLabelForms(
-      tonicizationOf(analysis, hypothesis),
-    );
-    return leaning;
+    const [kind] = tonicizationLabelForms(tonicizationOf(analysis, hypothesis));
+    return kind;
   };
 }
 

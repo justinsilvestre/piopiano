@@ -48,10 +48,10 @@ function drawn(): readonly AnyAction[] {
 }
 
 describe("TabButton", () => {
-  it("says that the music stays in its key as it leans toward the chord", () => {
+  it("says that the music stays in its key while the chord is tonicized", () => {
     drawn();
     expect(screen.getByRole("button").getAttribute("aria-label")).toBe(
-      "Key: leans to its V, G major. Still in C major. For a moment the music leans toward G major, its V, by way of viiø⁷/V, without leaving the key. Most likely.",
+      "Key: tonicization of V (G major). Still in C major. A tonicization of V: for a moment the music treats G major, its V, as a tonic, by way of viiø⁷/V, without leaving the key. Most likely.",
     );
   });
 

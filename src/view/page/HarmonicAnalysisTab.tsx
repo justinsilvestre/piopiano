@@ -22,7 +22,7 @@ import { usePointing } from "#view/page/harmonicAnalysisPointing.ts";
 import type { Positions } from "#view/page/harmonicAnalysisPositions.ts";
 
 /**
- * A tonicization, drawn as a tab joined to the underside of its key's bar in that bar's tint, named for the chord it leans to.
+ * A tonicization, drawn as a tab joined to the underside of its key's bar in that bar's tint, named for the chord it tonicizes.
  * Its edge is dashed until that chord arrives. While it is still going on, its words may run on past its end where its row is free. Pointing at it says that the music stays in the key, and choosing it gives a closer look at it.
  */
 export const TabButton = memo(function TabButton({

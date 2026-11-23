@@ -440,12 +440,6 @@ function LaneRow({
   ]);
   const linked = linkedIdsOf(linkables, pointedId);
   const joinedTo = idsJoinedToOf(linkables);
-  const withTails = idsJoinedToOf(
-    lane.bars.filter((bar) => bar.tail !== undefined).map(linkableOf),
-  );
-  const withTabs = idsJoinedToOf(
-    lane.bars.filter((bar) => bar.tab !== undefined).map(linkableOf),
-  );
   return (
     <div
       className={`analysis-lane analysis-lane-${lane.layer.toLowerCase()}`}
@@ -522,8 +516,6 @@ function LaneRow({
                 isJoinedTo={joinedTo.has(bar.belief.hypothesis.id)}
                 isBracket={bar.isBracket === true}
                 isClosed={bar.isClosed === true}
-                hasTail={withTails.has(bar.belief.hypothesis.id)}
-                hasTab={withTabs.has(bar.belief.hypothesis.id)}
                 change={bar.change}
                 emphasis={bar.emphasis}
               />
@@ -638,8 +630,6 @@ const BarButton = memo(function BarButton({
   isJoinedTo,
   isBracket,
   isClosed,
-  hasTail,
-  hasTab,
   change,
   emphasis,
 }: {
@@ -663,10 +653,6 @@ const BarButton = memo(function BarButton({
   isBracket: boolean;
   /** Whether the bar is a group closed by its cadence, so that it ends with a firm edge. */
   isClosed: boolean;
-  /** Whether a tail is joined to the bar's start from below, so that the bar meets its riser with a square corner. */
-  hasTail: boolean;
-  /** Whether a tab is joined to the bar's underside, so that the bar meets it with square lower corners. */
-  hasTab: boolean;
   change: Bar["change"];
   emphasis: Bar["emphasis"];
 }) {
@@ -689,8 +675,6 @@ const BarButton = memo(function BarButton({
         isLinked && "linked",
         isBracket && "bracket",
         isClosed && "closed",
-        hasTail && "has-tail",
-        hasTab && "has-tab",
         (standing !== "Live" || rank === "SetAside") && "set-aside",
         pieces && "pieced",
         isOngoing && "ongoing",

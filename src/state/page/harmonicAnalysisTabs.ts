@@ -1,6 +1,6 @@
 /**
  * A tonicization is a moment inside a key, not a key of its own (see `harmonicAnalysisTonicizations.ts`),
- * so it is drawn as a tab joined to the underside of its key's bar, over the stretch of its applied chord and the chord it leans to,
+ * so it is drawn as a tab joined to the underside of its key's bar, over the stretch of its applied chord and the chord it tonicizes,
  * rather than as a bar ranked among the keys. Where its key has no bar over that stretch, it has none either.
  */
 import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
@@ -17,7 +17,7 @@ import {
 export type Tab = Readonly<{
   /** The words on the tab, from the widest form down. */
   labelForms: readonly string[];
-  /** Whether the chord it leans to has yet to arrive, so that its edge is dashed. */
+  /** Whether the chord it tonicizes has yet to arrive, so that its edge is dashed. */
   isAwaitingGoal: boolean;
   /** How likely the key it hangs from is, so that it is drawn in that bar's tint. */
   keyLikelihood: number;

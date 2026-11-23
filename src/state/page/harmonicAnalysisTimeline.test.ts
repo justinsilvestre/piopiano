@@ -239,27 +239,14 @@ describe("lanes, for a chord heard from an earlier beat in Clementi's Sonatina",
     expect(tailAt(36)?.joinedTo).toEqual(["chord:35:F♯ø7"]);
   });
 
-  it("draws it as a tail in the row beneath that bar", () => {
-    expect(tailAt(36)?.tail?.rowsBelow).toBe(1);
+  it("names it as the chord it may begin", () => {
+    expect(tailAt(36)?.tail?.labelForms[0]).toBe("F♯ø7");
   });
 
   it("says where that chord may already begin and how likely that is", () => {
     expect(tailAt(36)?.tail?.sentence).toBe(
       "F♯ø7 may already begin here, on beat 3 of measure 6. Less likely.",
     );
-  });
-
-  it("leaves its words the room back to the end of the bar before it in its row", () => {
-    const tail = tailAt(36);
-    const endBefore = Math.max(
-      0,
-      ...chordBarsAt(36)
-        .filter(
-          (other) => other.row === tail?.row && other.end <= (tail?.start ?? 0),
-        )
-        .map((other) => other.end),
-    );
-    expect(tail?.tail?.roomStart).toBe(endBefore);
   });
 
   it("joins no other bar of the row to another", () => {
@@ -297,10 +284,10 @@ describe("lanes, for a tonicization in Clementi's Sonatina", () => {
     expect((tabAt(38)?.row ?? 0) - (keyAt(38)?.row ?? 0)).toBe(1);
   });
 
-  it("names it for the chord it leans to", () => {
+  it("names it for the chord it tonicizes", () => {
     expect(tabAt(38)?.tab?.labelForms).toEqual([
-      "leans to its V, G major",
-      "leans to its V",
+      "tonicization of V (G major)",
+      "tonicization of V",
       "V",
     ]);
   });
@@ -309,11 +296,11 @@ describe("lanes, for a tonicization in Clementi's Sonatina", () => {
     expect(keyBarsAt(38).filter((bar) => bar.tab && bar.leads)).toEqual([]);
   });
 
-  it("draws its edge solid once the chord it leans to has arrived", () => {
+  it("draws its edge solid once the chord it tonicizes has arrived", () => {
     expect(tabAt(38)?.tab?.isAwaitingGoal).toBe(false);
   });
 
-  it("draws its edge dashed while the chord it leans to has yet to arrive", () => {
+  it("draws its edge dashed while the chord it tonicizes has yet to arrive", () => {
     expect(
       keyBarsAt(35).find(
         ({ belief }) =>
@@ -322,7 +309,7 @@ describe("lanes, for a tonicization in Clementi's Sonatina", () => {
     ).toBe(true);
   });
 
-  it("draws the same leaning heard from an applied chord a beat earlier as a mark on its tab", () => {
+  it("draws the same tonicization heard from an applied chord a beat earlier as a mark on its tab", () => {
     expect(
       keyBarsAt(35)
         .find(
@@ -331,7 +318,7 @@ describe("lanes, for a tonicization in Clementi's Sonatina", () => {
         )
         ?.marks?.map(({ sentence }) => sentence),
     ).toEqual([
-      "This leaning toward G major may begin here instead, at measure 6, beat 3. Less likely.",
+      "This tonicization of V may begin here instead, at measure 6, beat 3. Less likely.",
     ]);
   });
 
