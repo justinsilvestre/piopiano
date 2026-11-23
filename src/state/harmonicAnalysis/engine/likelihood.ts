@@ -26,6 +26,7 @@ import {
   isLive,
   isOfferedBehind,
   type NumeralHypothesis,
+  restsOnChordBehind,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { numeralsBefore } from "#state/harmonicAnalysis/engine/placeLookup.ts";
 import {
@@ -243,6 +244,8 @@ function goalBassMemberOf(
 /**
  * Whether a cadence's V is approached as in a cadential progression: by a pre-dominant or a cadential six-four just before the dominant harmony.
  * That harmony may take in several chords, since moving between V, V⁷ and vii° is not a change of function (Kostka, Payne & Almén, p. 102).
+ * The approach is read from the chords the chord layer weighs: a chord offered behind another is a second hearing of the leader's notes
+ * that the chord layer never prefers (see `chordsBehind.ts`), so it does not by itself make a cadential progression of what the chord layer hears.
  */
 function isApproachedCadentially(
   hypotheses: ReadonlyMap<string, Hypothesis>,
@@ -265,6 +268,7 @@ function isDominantApproached(
     const chord = hypotheses.get(each.chordId);
     return (
       chord?.kind === "Chord" &&
+      !isOfferedBehind(chord) &&
       (isCadentialApproach(chord.chord, each.numeral, each.bassMember) ||
         (isDominantOfKey(each.numeral) &&
           isDominantApproached(hypotheses, each)))
@@ -281,7 +285,23 @@ function isEmbellishedBySixFour(
     return (
       each?.kind === "EmbellishingChord" &&
       each.pattern === cadentialSixFour &&
-      isLive(each)
+      isLive(each) &&
+      isSixFourWeighed(hypotheses, each)
+    );
+  });
+}
+
+/** Whether a reading the cadential six-four rests on from its start, of the six-four or of the dominant heard from it on, is of a chord not offered behind another. */
+function isSixFourWeighed(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  sixFour: Hypothesis,
+): boolean {
+  return sixFour.restsOn.some((id) => {
+    const ground = hypotheses.get(id);
+    return (
+      ground !== undefined &&
+      ground.start === sixFour.start &&
+      !restsOnChordBehind(hypotheses, ground)
     );
   });
 }

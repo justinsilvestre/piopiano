@@ -480,6 +480,69 @@ describe("likelihoodsAmong, for an evaded cadence", () => {
       likelihoodOfEvasion(tonic, { numeral: DOMINANT, bassMember: 0 }),
     ).toBe(0.5);
   });
+
+  describe("where a chord offered behind the chord before V reads it otherwise", () => {
+    /** The chord before V, from event 2 to 4, read again behind itself as the numeral given over the chord given. */
+    const readingBehind = (
+      { numeral, bassMember }: Before,
+      behindChord = chord("C"),
+    ) => [
+      {
+        ...chordForTest("chord-behind", [2, 4]),
+        chord: behindChord,
+        behind: { leaderId: "chord-4", rule: "test" },
+      },
+      {
+        ...numeralForTest("numeral-behind", [2, 4], ["chord-behind", "key"]),
+        numeral,
+        bassMember,
+      },
+    ];
+    const tonicSixFour = { numeral: TONIC, bassMember: 2 };
+
+    it("finds it no likelier than a half where only that reading's cadential six-four embellishes its V", () => {
+      expect(
+        likelihoodOfEvasion(
+          tonic,
+          tonic,
+          ...readingBehind(tonicSixFour),
+          cadentialSixFourForTest(
+            "cadential",
+            [2, 6],
+            ["numeral-behind", "dominant"],
+          ),
+        ),
+      ).toBe(0.5);
+    });
+
+    it("finds it as likely as any where the chord before's own cadential six-four embellishes its V", () => {
+      expect(
+        likelihoodOfEvasion(
+          tonic,
+          tonicSixFour,
+          ...readingBehind(tonicSixFour),
+          cadentialSixFourForTest(
+            "cadential",
+            [2, 6],
+            ["numeral-4", "numeral-behind", "dominant"],
+          ),
+        ),
+      ).toBe(1);
+    });
+
+    it("finds it no likelier than a half where only that reading is a pre-dominant", () => {
+      expect(
+        likelihoodOfEvasion(
+          tonic,
+          tonic,
+          ...readingBehind(
+            { numeral: SUPERTONIC, bassMember: 1 },
+            chord("D", "Minor"),
+          ),
+        ),
+      ).toBe(0.5);
+    });
+  });
 });
 
 describe("likelihoodsAmong, for a half cadence that closes a cadenced group on the best path", () => {
