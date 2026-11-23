@@ -374,29 +374,31 @@ export function pedalRestrikeFinder(
 }
 
 /**
- * Finds whether a note strikes the bass again where a pedal may begin, before any pedal is heard: a note of the pitch class the bass had just before,
- * in whatever octave, beneath other notes sounding and with none below it, where the bass on that pitch class began under a chord on it as its root,
- * and the pitch class is the tonic or the dominant of a key heard.
+ * Finds whether a note strikes the bass again where a pedal may begin, before any pedal is heard, beneath a chord beginning at the event given:
+ * a note of the pitch class the bass had just before, in whatever octave, beneath other notes sounding and with none below it,
+ * where the bass on that pitch class began under a chord on it as its root, which began before the chord above,
+ * and the pitch class is the tonic or the dominant of the key likeliest.
  * A pedal begins as a chord tone and becomes a tone outside the harmonies as they change around it, may be struck again rather than held,
  * and is most often the tonic or the dominant (Kostka, Payne & Almén, p. 210); it embellishes a tonic or dominant chord heard where it begins (Burstein & Straus, p. 286).
- * So the first chord that leaves it out may be heard above it. A restrike beneath only the notes of the chord on its root is not one, as for a pedal already heard.
+ * So the first chord that leaves it out may be heard above it, while a chord heard before the pedal's own chord does not go on over it:
+ * where the dominant's notes recur over the tonic's arrival in the bass, they are suspensions rather than chords above a pedal (Kostka, Payne & Almén, p. 211).
+ * A restrike beneath only the notes of the chord on its root is not one, as for a pedal already heard.
  */
 export function firstRestrikeFinder(
   heard: Heard,
   chords: readonly ChordHypothesis[],
-  keys: readonly Key[],
-): (note: ObservedNote) => boolean {
+  key: Key | undefined,
+): (note: ObservedNote, chordStart: number) => boolean {
+  const tonic = key === undefined ? undefined : pitchClassOf(key.tonic);
   const isTonicOrDominant = (pitchClass: number) =>
-    keys.some((key) => {
-      const tonic = pitchClassOf(key.tonic);
-      return pitchClass === tonic || pitchClass === modulo(tonic + FIFTH, 12);
-    });
+    tonic !== undefined &&
+    (pitchClass === tonic || pitchClass === modulo(tonic + FIFTH, 12));
   const chordOnRootAt = (pitchClass: number, event: number) =>
     chords.find(
       (each) =>
         covers(each, event) && pitchClassesOf(each.chord)[0] === pitchClass,
     );
-  return (note) => {
+  return (note, chordStart) => {
     if (
       !isTonicOrDominant(note.pitchClass) ||
       bassAt(heard, note.eventIndex - 1)?.pitchClass !== note.pitchClass
@@ -411,7 +413,8 @@ export function firstRestrikeFinder(
     for (let event = note.eventIndex - 1; event >= 0; event--) {
       if (bassAt(heard, event)?.pitchClass !== note.pitchClass) return false;
       const chord = chordOnRootAt(note.pitchClass, event);
-      if (chord !== undefined) return !isWithin(chord.chord, above);
+      if (chord !== undefined)
+        return chord.start < chordStart && !isWithin(chord.chord, above);
     }
     return false;
   };

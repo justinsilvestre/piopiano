@@ -94,7 +94,6 @@ import {
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   type KeyLayerState,
-  keysHeard as keysAtLatest,
   newKeyLayer,
   steppedKeyLayer,
 } from "#state/harmonicAnalysis/engine/keyLayer.ts";
@@ -520,20 +519,26 @@ export function revised(
   const inReach = (chord: ChordHypothesis) =>
     withPendingInReach(chord, memory.reaches, heard.eventIndex);
   const isRestrike = pedalRestrikeFinder(heard, found.ofKind("Pedal"));
+  const likeliestKey = found.get(keyHeard ?? "");
   const isFirstRestrike = firstRestrikeFinder(
     heard,
     found.ofKind("Chord").filter((each) => !isOfferedBehind(each)),
-    keysAtLatest(heard, found),
+    likeliestKey?.kind === "Key" ? likeliestKey.key : undefined,
   );
-  const isPedalRestrike = (note: ObservedNote) =>
-    isRestrike(note) || isFirstRestrike(note);
+  const isPedalRestrikeUnder =
+    (chord: ChordHypothesis) => (note: ObservedNote) =>
+      isRestrike(note) || isFirstRestrike(note, chord.start);
   // A chord offered behind another follows its leader, so the judge leaves it out (see `chordsBehind.ts`).
   for (const hypothesis of [...found.values()])
     if (isOfferedBehind(hypothesis)) continue;
     else if (hypothesis.kind === "Chord" && isUnlikelyAndSounding(hypothesis))
       found.set(
         hypothesis.id,
-        followedUnlikely(heard, inReach(hypothesis), isPedalRestrike),
+        followedUnlikely(
+          heard,
+          inReach(hypothesis),
+          isPedalRestrikeUnder(hypothesis),
+        ),
       );
     else if (!isLive(hypothesis)) continue;
     else if (hypothesis.kind === "Chord") {
@@ -541,7 +546,7 @@ export function revised(
         heard,
         inReach(hypothesis),
         heard.eventIndex,
-        isPedalRestrike,
+        isPedalRestrikeUnder(hypothesis),
       );
       found.set(hypothesis.id, withoutRepeatedEnding(found, judged.hypothesis));
       tolerate(hypothesis.id, judged);

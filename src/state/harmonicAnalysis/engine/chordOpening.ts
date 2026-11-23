@@ -129,21 +129,21 @@ export function openedChords(
     each.kind === "Chord" && !isOfferedBehind(each) ? [each] : [],
   );
   const boundaries = boundariesPlaced(chords, before, heard.eventIndex);
-  const keys = keysHeard(heard, hypotheses);
+  const likeliestKey = likeliest?.kind === "Key" ? likeliest.key : undefined;
   const isRestrike = pedalRestrikeFinder(heard, ofKinds(hypotheses, ["Pedal"]));
-  const isFirstRestrike = firstRestrikeFinder(heard, chords, keys);
-  const isPedalBass = (note: ObservedNote) =>
-    isRestrike(note) || isFirstRestrike(note);
+  const isFirstRestrike = firstRestrikeFinder(heard, chords, likeliestKey);
+  const isPedalBass = (note: ObservedNote, start: number) =>
+    isRestrike(note) || isFirstRestrike(note, start);
   const context: Context = {
     chords,
     basses: bassChoicesFinder(heard, hypotheses, isBassLikelyAt),
-    keys,
-    likeliestKey: likeliest?.kind === "Key" ? likeliest.key : undefined,
+    keys: keysHeard(heard, hypotheses),
+    likeliestKey,
     beatStart: firstEventOfBeat(heard),
     linkCostOf: linkCostFinder(heard, hypotheses, chords),
     isPedalBass,
-    isPedalUnder: (chord, note) =>
-      isPedalBass(note) && isSoundingAbove(heard, chord, note),
+    isPedalUnder: (chord, note, start) =>
+      isPedalBass(note, start) && isSoundingAbove(heard, chord, note),
   };
   const found = new Map<string, Judgement>();
   const resolutions = resolvedSixFours(heard, context, before);
@@ -593,7 +593,7 @@ function suspendedOver(
   if (
     !basses(arrival).some(({ note }) =>
       hasMemberInBass(chord, note, arrival, (bass) =>
-        isPedalUnder(chord, bass),
+        isPedalUnder(chord, bass, arrival),
       ),
     )
   )
@@ -603,7 +603,7 @@ function suspendedOver(
     heard,
     { ...initial(heard, { chord, notes }, arrival, bassNotes), doubts },
     arrival,
-    isPedalBass,
+    (note) => isPedalBass(note, arrival),
   );
   const pending = atArrival.hypothesis.pending.map((each) =>
     heldIds.has(each.noteId) ? { ...each, isSuspendedOverBass: true } : each,
@@ -612,7 +612,7 @@ function suspendedOver(
     heard,
     { ...atArrival.hypothesis, pending },
     arrival + 1,
-    isPedalBass,
+    (note) => isPedalBass(note, arrival),
   );
   return judged.hypothesis.status === "Open"
     ? [
@@ -926,7 +926,7 @@ function withinChangeOfCheapest(
     const counts = basses(chord.start)
       .filter(({ note }) =>
         hasMemberInBass(chord.chord, note, chord.start, (bass) =>
-          isPedalUnder(chord.chord, bass),
+          isPedalUnder(chord.chord, bass, chord.start),
         ),
       )
       .map(
@@ -1046,7 +1046,7 @@ function chordsFrom(
       if (
         isMisspelled(chord, heardFrom, notes) ||
         hasNoteOutside(heard, chord, heardFrom, start, (note) =>
-          context.isPedalUnder(chord, note),
+          context.isPedalUnder(chord, note, start),
         )
       )
         continue;
@@ -1155,10 +1155,10 @@ type Context = Readonly<{
   beatStart: number;
   /** What a path pays, at least, to take the chord up straight after a chord that may come before it (see `linkCostFinder`). */
   linkCostOf: (chord: ChordHypothesis) => number;
-  /** Whether the note is struck in the bass on the pitch class of a pedal point heard beneath the chords above it. */
-  isPedalBass: (note: ObservedNote) => boolean;
-  /** Whether the note is such a pedal struck again with the chord sounding above it (see `isSoundingAbove`). */
-  isPedalUnder: (chord: Chord, note: ObservedNote) => boolean;
+  /** Whether the note is struck in the bass on the pitch class of a pedal point heard beneath the chords above it, for a chord beginning at the event given. */
+  isPedalBass: (note: ObservedNote, start: number) => boolean;
+  /** Whether the note is such a pedal struck again with the chord beginning at the event given sounding above it (see `isSoundingAbove`). */
+  isPedalUnder: (chord: Chord, note: ObservedNote, start: number) => boolean;
 }>;
 
 /**
@@ -1374,7 +1374,9 @@ function judgedOver(
 ): readonly Judgement[] {
   if (
     !basses(from).some(({ note }) =>
-      hasMemberInBass(chord, note, from, (bass) => isPedalUnder(chord, bass)),
+      hasMemberInBass(chord, note, from, (bass) =>
+        isPedalUnder(chord, bass, from),
+      ),
     )
   )
     return [];
@@ -1383,7 +1385,7 @@ function judgedOver(
     heard,
     { ...initial(heard, { chord, notes }, from, bassNotes), doubts },
     from,
-    isPedalBass,
+    (note) => isPedalBass(note, from),
   );
   if (judged.hypothesis.status === "Open")
     return [{ ...judged, hypothesis: opened(judged.hypothesis) }];
