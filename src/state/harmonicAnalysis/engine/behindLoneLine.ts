@@ -8,6 +8,7 @@
  * The tonic, subdominant and dominant triads, I, IV and V (i, iv and V in minor), represent the three functions that make up the harmonic patterns of most tonal music,
  * and a harmonization chooses chords that hold the melody's notes (Burstein & Straus, *Concise Introduction to Tonal Harmony*, pp. 114–118).
  * Their roots are also the three nearest the tonic on the line of fifths, as the variance rule prefers within a key. Offering only these three is a choice of the analysis.
+ * A triad on the root of the chord preferred names the harmony that chord already names, so none is offered.
  * A chord offered stops holding at the next beat that strikes a note outside it. Looking back one measure for such a beat is a choice of the analysis.
  */
 import type { BehindRule } from "#state/harmonicAnalysis/engine/chordsBehind.ts";
@@ -20,7 +21,10 @@ import type {
   ObservedEvent,
   ObservedNote,
 } from "#state/harmonicAnalysis/observations/observations.ts";
-import { transposed } from "#state/harmonicAnalysis/observations/pitch.ts";
+import {
+  pitchClassOf,
+  transposed,
+} from "#state/harmonicAnalysis/observations/pitch.ts";
 import {
   type Chord,
   chordId,
@@ -41,7 +45,7 @@ export const behindLoneLine: BehindRule = {
           .filter(
             (chord) =>
               pitchClassesOf(chord).includes(notes[0]?.pitchClass ?? -1) &&
-              chordId(chord) !== chordId(leader.chord),
+              pitchClassOf(chord.root) !== pitchClassOf(leader.chord.root),
           )
           .map((chord) => ({
             chord,

@@ -84,6 +84,24 @@ describe("behindLoneLine", () => {
     });
   });
 
+  describe("over a G octave alone after ii, before V⁷", () => {
+    const passage: readonly TestEvent[] = [
+      struck(0, 1, I),
+      struck(1, 1, ["D3", "F4", "A4", "D5"]),
+      { at: 2, notes: [right("G3", 1), right("G4", 1)] },
+      struck(3, 1, ["G2", "F4", "B4", "D5"]),
+      struck(4, 1, I),
+    ];
+
+    it("offers I, half as likely", () => {
+      expect(likelihoodBehind(passage, 2, "C")).toBe(0.5);
+    });
+
+    it("offers no triad on the root of V⁷", () => {
+      expect(likelihoodBehind(passage, 2, "G")).toBe(0);
+    });
+  });
+
   describe("over a G octave alone after V, which holds it", () => {
     it("offers nothing", () => {
       expect(likelihoodBehind(octaveAfterV(["G3", "G4"], I), 2, "C")).toBe(0);
