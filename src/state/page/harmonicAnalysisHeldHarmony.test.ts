@@ -5,6 +5,7 @@ import { chords } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
 import { engineAnalysisOf } from "#state/harmonicAnalysis/engineAnalysisForTest.ts";
 import {
   chordsTakenInFinder,
+  endsOnItsHarmony,
   laneOf,
 } from "#state/page/harmonicAnalysisHeldHarmony.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
@@ -86,5 +87,17 @@ describe("laneOf", () => {
   it("draws a chord on the chords row", () => {
     const chord = hypothesisOf(neighbored, "chord:1-2:F");
     expect(chord && laneOf(chord)).toBe("Harmony");
+  });
+});
+
+describe("endsOnItsHarmony", () => {
+  it("holds for a tonic held until it returns", () => {
+    const held = hypothesisOf(neighbored, "held:chord:0-1:C:2");
+    expect(held && endsOnItsHarmony(neighbored, held)).toBe(true);
+  });
+
+  it("does not hold for a tonic held until the dominant arrives", () => {
+    const held = hypothesisOf(risingToTheDominant, "held:chord:0:C:4");
+    expect(held && endsOnItsHarmony(risingToTheDominant, held)).toBe(false);
   });
 });

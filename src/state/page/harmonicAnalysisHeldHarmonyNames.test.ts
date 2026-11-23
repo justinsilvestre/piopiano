@@ -28,9 +28,11 @@ const chord: Hypothesis = {
   claim: "",
 };
 
-const named = () =>
-  heldHarmonyNamed(held, (id) =>
-    [held, numeral, chord].find((each) => each.id === id),
+const named = (endsOnItsHarmony = true) =>
+  heldHarmonyNamed(
+    held,
+    (id) => [held, numeral, chord].find((each) => each.id === id),
+    endsOnItsHarmony,
   );
 
 describe("heldHarmonyNamed", () => {
@@ -52,11 +54,17 @@ describe("heldHarmonyNamed", () => {
     );
   });
 
+  it("says that the chords after it decorate it where the harmony does not return", () => {
+    expect(named(false).claim).toBe(
+      "These chords are one harmony, C major, the tonic. The chords after it decorate it.",
+    );
+  });
+
   it("names it as a reading of the numerals row", () => {
     expect(named().layer).toBe("Function");
   });
 
   it("gives any other reading back as it is", () => {
-    expect(heldHarmonyNamed(chord, () => undefined)).toBe(chord);
+    expect(heldHarmonyNamed(chord, () => undefined, true)).toBe(chord);
   });
 });
