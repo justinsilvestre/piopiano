@@ -36,6 +36,8 @@ import {
   keyRelationOf,
   readingNamed,
 } from "#state/page/harmonicAnalysisKeyNames.ts";
+import { changeOfModeSources } from "#state/page/harmonicAnalysisModeChanges.ts";
+import { keyModeChangeOf } from "#state/page/harmonicAnalysisParallelKeys.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { EvidenceList } from "#view/page/HarmonicAnalysisEvidence.tsx";
 import { ExpectationDetails } from "#view/page/HarmonicAnalysisExpectations.tsx";
@@ -90,6 +92,14 @@ export function HarmonicAnalysisDetails({ model }: { model: Model }) {
         <TermText text={hypothesis.claim} />
       </p>
       <KeyRelation sentences={keyRelationOf(details.hypothesis, home)} />
+      <ModeChange
+        change={keyModeChangeOf(
+          analysis,
+          model.eventIndex,
+          details.hypothesis,
+          home,
+        )}
+      />
       {hypothesis.pattern !== undefined && (
         <PatternDefinition pattern={hypothesis.pattern} />
       )}
@@ -220,6 +230,26 @@ function KeyRelation({ sentences }: { sentences: readonly string[] }) {
 }
 
 const KEY_RELATIONS_CITATION = kostka(300);
+
+/** How a key changes only the mode of the key with the same tonic before it, with the textbook pages that call this a change of mode. */
+function ModeChange({
+  change,
+}: {
+  change: ReturnType<typeof keyModeChangeOf>;
+}) {
+  if (change === undefined) return null;
+  return (
+    <div className="analysis-related">
+      <h3>How it relates to {change.against}</h3>
+      <p className="analysis-rest">
+        <TermText text={change.sentence} />
+      </p>
+      <p>
+        <cite>{changeOfModeSources}</cite>
+      </p>
+    </div>
+  );
+}
 
 /** What the textbooks call the pattern the hypothesis is an instance of, and where each says so. */
 function PatternDefinition({ pattern }: { pattern: Pattern }) {

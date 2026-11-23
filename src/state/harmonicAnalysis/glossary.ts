@@ -260,6 +260,7 @@ export const entries: readonly Entry[] = [
       "parallel major",
       "parallel key",
       "parallel keys",
+      "change of mode",
     ],
   },
   {

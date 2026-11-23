@@ -11,12 +11,28 @@ import {
   signatureFifthsOf,
 } from "#state/harmonicAnalysis/patterns/key.ts";
 
-/** The key's name with its relation to the home key, as "G major, the dominant key", or with its numeral where the relation has no name, as "E♭ major (♭III)". */
-export function keyNameBeside(key: Key, home: Key): string {
-  const relation = relationWords(relationOf(key, home), key);
-  return relation === undefined
-    ? `${keyName(key)} (${keyNumeralOf(key, home)})`
-    : `${keyName(key)}, ${relation}`;
+/**
+ * The key's name with its relation to the home key, as "G major, the dominant key", or with the key it follows where the relation has no name and the two share a tonic,
+ * as "C minor, the minor mode of C major", or else with its numeral, as "E♭ major (♭III)".
+ */
+export function keyNameBeside(key: Key, home: Key, before?: Key): string {
+  const relation = relationOf(key, home);
+  if (relation === "Parallel")
+    return `${keyName(key)}, the ${modeWord(key)} mode of the home key`;
+  const words = relationWords(relation, key);
+  if (words !== undefined) return `${keyName(key)}, ${words}`;
+  return before !== undefined && relationOf(key, before) === "Parallel"
+    ? keyNameByMode(key, before)
+    : `${keyName(key)} (${keyNumeralOf(key, home)})`;
+}
+
+/** The key's name as the mode of another key with the same tonic, as "C minor, the minor mode of C major". */
+export function keyNameByMode(key: Key, other: Key): string {
+  return `${keyName(key)}, the ${modeWord(key)} mode of ${keyName(other)}`;
+}
+
+function modeWord(key: Key): string {
+  return key.mode === "Major" ? "major" : "minor";
 }
 
 /** What a closer look at the key says about how it relates to the home key, and whether the two are closely related. */
@@ -41,7 +57,7 @@ export function keyRelationSentences(key: Key, home: Key): readonly string[] {
 }
 
 function relationWords(relation: KeyRelation, key: Key): string | undefined {
-  const mode = key.mode === "Major" ? "major" : "minor";
+  const mode = modeWord(key);
   switch (relation) {
     case "Home":
       return "the home key";

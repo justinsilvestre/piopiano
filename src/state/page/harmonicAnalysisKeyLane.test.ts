@@ -145,6 +145,27 @@ describe("lanes, for keys weighed by place", () => {
     });
   });
 
+  describe("where the dropped key has the same tonic as the key heard now", () => {
+    const minorDropped: Analysis = {
+      ...keysByPlace,
+      hypotheses: (keysByPlace.hypotheses ?? []).map((hypothesis) =>
+        hypothesis.id === "aside"
+          ? { ...hypothesis, label: "C minor", claim: "" }
+          : hypothesis,
+      ),
+    };
+    const traceOfMinor = () =>
+      lanes(minorDropped, LAST, undefined, new Map())
+        .find((lane) => lane.layer === "Key")
+        ?.bars.find((bar) => bar.dropped !== undefined);
+
+    it("says the music is now heard in the other mode of that key", () => {
+      expect(traceOfMinor()?.dropped?.reason).toContain(
+        "This music is now heard in C major, the major mode of C minor.",
+      );
+    });
+  });
+
   describe("while the key is still offered", () => {
     it("draws no trace", () => {
       expect(droppedBar(3)).toBeUndefined();
