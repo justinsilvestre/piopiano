@@ -21,6 +21,10 @@ import {
 import type { Rank } from "#state/harmonicAnalysis/beliefRank.ts";
 import { spanLabel } from "#state/harmonicAnalysis/position.ts";
 import { droppedStretchesOf } from "#state/page/harmonicAnalysisDroppedKeys.ts";
+import {
+  chordsTakenInFinder,
+  isHeldHarmony,
+} from "#state/page/harmonicAnalysisHeldHarmony.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
 import { rankShownFinder } from "#state/page/harmonicAnalysisLanePlacement.ts";
 import {
@@ -44,6 +48,8 @@ export type Held = Readonly<{
   place: string;
   /** Its revisions so far, oldest first. */
   history: readonly Change[];
+  /** For a held harmony, the chords it takes in, in the order heard; they are neither what it rests on nor what it competes with. */
+  takesIn: readonly Belief[];
   /**
    * The hypotheses proposed so far that it takes for granted, that take it for granted, those over the music heard last first,
    * and that it competes with, each name once and the likeliest first.
@@ -65,30 +71,47 @@ export function detailsOf(
   if (hypothesis === undefined) return undefined;
   const beliefs = beliefsAt(analysis, eventIndex);
   const belief = beliefs.find((each) => each.hypothesis.id === hypothesis.id);
+  const memberIds = interpretationFollowed(
+    analysis,
+    eventIndex,
+    chosenId,
+  )?.memberIds;
+  const takesIn =
+    belief && isHeldHarmony(hypothesis)
+      ? chordsTakenInFinder(analysis, eventIndex, memberIds)(belief)
+      : [];
+  /** A chord taken in, the same chord heard from an earlier beat (a tail of its bar), or another reading that reads the same as one taken in. */
+  const isTakenIn = (each: Belief) =>
+    takesIn.some(
+      (taken) =>
+        taken.hypothesis.id === each.hypothesis.id ||
+        (taken.hypothesis.id === each.hypothesis.offeredBehind &&
+          each.span.start < taken.span.start) ||
+        isSameReading(each, taken),
+    );
   const among = (ids: readonly string[]) =>
-    namedOnce(beliefs.filter((each) => ids.includes(each.hypothesis.id)));
+    namedOnce(
+      beliefs.filter(
+        (each) => ids.includes(each.hypothesis.id) && !isTakenIn(each),
+      ),
+    );
   const isOther = (each: Belief) =>
     belief === undefined || !isSameReading(each, belief);
+  const until = heardUntil(analysis, eventIndex);
   return {
     hypothesis,
     dropped: droppedStretchesOf(analysis, eventIndex, hypothesis.id),
     held: belief && {
       belief,
-      rank: rankShownFinder(
-        analysis,
-        eventIndex,
-        interpretationFollowed(analysis, eventIndex, chosenId)?.memberIds,
-      )(belief),
-      place: spanLabel(
-        analysis,
-        spanUntil(belief.span, heardUntil(analysis, eventIndex)),
-      ),
+      rank: rankShownFinder(analysis, eventIndex, memberIds)(belief),
+      place: spanLabel(analysis, spanTakingIn(belief, takesIn, until)),
       history: historySince(
         analysis,
         eventIndex,
         belief,
         firstHearingOf(beliefs, belief),
       ),
+      takesIn,
       restsOn: among(groundIdsAt(analysis, eventIndex, hypothesis.id)),
       carries: lastHeardFirst(
         among(dependentIdsAt(analysis, eventIndex, hypothesis.id)),
@@ -106,6 +129,22 @@ export function detailsOf(
         ),
       ),
     },
+  };
+}
+
+/** The stretch a reading covers, heard by the given time: from the first reading it takes in to the end of the last, where it takes any in. */
+function spanTakingIn(
+  belief: Belief,
+  takesIn: readonly Belief[],
+  until: number,
+): Readonly<{ start: number; end: number }> {
+  const first = takesIn[0];
+  const last = takesIn.at(-1);
+  if (first === undefined || last === undefined)
+    return spanUntil(belief.span, until);
+  return {
+    start: first.span.start,
+    end: spanUntil(last.span, until).end,
   };
 }
 

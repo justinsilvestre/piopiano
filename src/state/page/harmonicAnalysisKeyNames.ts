@@ -20,12 +20,14 @@ import {
 import { tonicization } from "#state/harmonicAnalysis/patterns/numeral.ts";
 import { READINGS_BESIDE_A_NUMERAL } from "#state/page/harmonicAnalysisBarsShown.ts";
 import { groupNamed } from "#state/page/harmonicAnalysisGroupNames.ts";
+import { isHeldHarmony } from "#state/page/harmonicAnalysisHeldHarmony.ts";
+import { heldHarmonyNamed } from "#state/page/harmonicAnalysisHeldHarmonyNames.ts";
 import { phraseFormNamed } from "#state/page/harmonicAnalysisPhraseNames.ts";
 import { tonicizationNamed } from "#state/page/harmonicAnalysisTonicizations.ts";
 
 /**
- * The reading as the page shows it: a key named as `keyReadingNamed` names it, a tonicization as `tonicizationNamed` names it, a form of phrase as `phraseFormNamed` names it, a group of phrases as `groupNamed` names it,
- * and a reading of a Roman numeral's chord as an embellishing chord, such as a cadential six-four, with the numeral's key before it,
+ * The reading as the page shows it: a key named as `keyReadingNamed` names it, a tonicization as `tonicizationNamed` names it, a form of phrase as `phraseFormNamed` names it,
+ * a group of phrases as `groupNamed` names it, a held harmony as `heldHarmonyNamed` names it, and a reading of a Roman numeral's chord as an embellishing chord, such as a cadential six-four, with the numeral's key before it,
  * as in "Am: Cad⁶₄", keeping its own label for a narrow bar.
  */
 export function readingNamed(
@@ -37,6 +39,8 @@ export function readingNamed(
   if (hypothesis.layer === "Group") return groupNamed(hypothesis);
   if (hypothesis.layer === "Key" && hypothesis.pattern?.id === tonicization.id)
     return tonicizationNamed(analysis, hypothesis);
+  if (isHeldHarmony(hypothesis))
+    return heldHarmonyNamed(hypothesis, (id) => hypothesisOf(analysis, id));
   if (!READINGS_BESIDE_A_NUMERAL.includes(hypothesis.pattern?.id ?? ""))
     return keyReadingNamed(hypothesis, home);
   const known = keyedKept.get(hypothesis);
