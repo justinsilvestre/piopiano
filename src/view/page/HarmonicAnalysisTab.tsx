@@ -53,7 +53,7 @@ export const TabButton = memo(function TabButton({
       className={clsx(
         "analysis-bar tab",
         bar.tab?.isAwaitingGoal && "awaiting",
-        labelRoom > plainLabelRoomOf(width) && "spills",
+        labelRoom > tabLabelRoomOf(placed, false) && "spills",
         (standing !== "Live" || bar.rank === "SetAside") && "set-aside",
         isLinked && "linked",
         `emphasis-${bar.emphasis.toLowerCase()}`,
