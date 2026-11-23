@@ -7,6 +7,7 @@
  * Combinations of neighbour or passing tones can form a chord of their own, a neighbour or passing chord, which an analysis may name or leave under the harmony it embellishes
  * (Burstein & Straus, *Concise Introduction to Tonal Harmony*, pp. 329–331), as V⁴₃ and vii°⁶ do between two tonic chords (pp. 198–200).
  * So such a chord is offered and never preferred.
+ * A chord on the root of the chord preferred, or on its notes spelled again, names the harmony that chord already names, so none is offered.
  * A seventh chord is complete without its fifth, the member most commonly left out (Kostka, Payne & Almén, p. 224).
  * The same page holds that a V⁷ keeps its flavour as long as neither its root nor its seventh is left out, so the key's V⁷ is also offered from its root and seventh alone.
  * Asking for a complete chord of the key, struck on a beat, is a choice of the analysis, and so is looking back one measure for such a beat.
@@ -50,7 +51,8 @@ export const behindEmbellishingChord: BehindRule = {
         chordsOfKeyFrom(notes, key)
           .filter(
             (chord) =>
-              pitchClassOf(chord.root) !== pitchClassOf(leader.chord.root),
+              pitchClassOf(chord.root) !== pitchClassOf(leader.chord.root) &&
+              !isSpelledAgain(chord, leader.chord),
           )
           .map((chord) => ({
             chord,
@@ -144,6 +146,16 @@ function chordsOfKeyFrom(
       NEEDED[family].every((index) => sounding.has(members[index] ?? -1))
     );
   });
+}
+
+/** Whether the chord holds the same pitch classes as the other, as a diminished seventh chord spelled from another of its notes does. */
+function isSpelledAgain(chord: Chord, other: Chord): boolean {
+  const members = new Set(pitchClassesOf(chord));
+  const others = new Set(pitchClassesOf(other));
+  return (
+    members.size === others.size &&
+    [...members].every((pitchClass) => others.has(pitchClass))
+  );
 }
 
 /** The first event after the start given, heard so far, that strikes a note outside the chord. */
