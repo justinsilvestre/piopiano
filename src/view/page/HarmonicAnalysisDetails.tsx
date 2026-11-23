@@ -270,6 +270,7 @@ function HeldDetails({
         eventIndex={eventIndex}
         readingId={held.belief.hypothesis.id}
       />
+      <Related title="Takes in" beliefs={held.takesIn} named={named} />
       <Related title="Rests on" beliefs={held.restsOn} named={named} />
       <Related title="Competes with" beliefs={held.rivals} named={named} />
       <Related
