@@ -6,6 +6,7 @@
  * so none opens before the passage is as long as the shortest phrase the analysis assumes, or in a key first heard at its goal.
  * Nor does one open on a goal chord heard without its root: such notes may be heard as the root-position triad they form instead
  * (Kostka, Payne & Almén, p. 121), so they cannot by themselves bring a passage to rest on that chord.
+ * Nor does one lead from a chord heard above a pedal, which embellishes the pedal's harmony rather than moving to the goal (see `isAbovePedal`).
  * An authentic cadence in minor may arrive on the tonic made major by a Picardy third (see `isPicardyThird`).
  * Nor does one open on a six-four chord,
  * which does not stand in for a chord in root position or first inversion (p. 133): a cadential six-four belongs to the dominant it delays (p. 135).
@@ -19,6 +20,7 @@
  * Which phrase a cadence ends is the phrases' to say (see `cadenceStanding.ts`), and a cadence found again keeps the label they gave it.
  */
 
+import { bassUnderAt } from "#state/harmonicAnalysis/engine/bassUnder.ts";
 import { cadenceSopranoOf } from "#state/harmonicAnalysis/engine/cadenceSoprano.ts";
 import {
   cadenceLabels,
@@ -142,7 +144,10 @@ export function derivedCadences(
     // A cadence is the goal of a passage in its key, so the key is heard before the goal arrives.
     if ((hypotheses.get(goal.restsOn[1] ?? "")?.start ?? 0) >= goalChord.start)
       continue;
-    const before = endingAt(goal.key, goalChord.start);
+    const before = endingAt(goal.key, goalChord.start).filter(
+      (each) =>
+        !isAbovePedal(heard, chordOf(each), each.start, goalChord.start),
+    );
     const bassOf = (approach: NumeralHypothesis) => approach.bassMember;
     const halfStart = isHalfCadenceGoal(goalChord.chord, goal.numeral)
       ? halfCadenceStart(heard, hypotheses, goal, (event) =>
@@ -421,6 +426,26 @@ function restStartWithin(
       (before === undefined || lasted - note.onset >= note.onset - before.onset)
     );
   })?.eventIndex;
+}
+
+/**
+ * Whether the chord sounds above a bass outside it, both where it begins to lead to the goal and as it reaches the goal:
+ * a pedal, held or struck again, whose harmony the chords above it embellish (Kostka, Payne & Almén, p. 210),
+ * so that the chord stands in no position of its own and leads to no cadence.
+ */
+function isAbovePedal(
+  heard: Heard,
+  chord: ChordHypothesis,
+  from: number,
+  goalStart: number,
+): boolean {
+  const members = pitchClassesOf(chord.chord);
+  const isOutsideAt = (event: number) => {
+    const id = bassUnderAt(chord, event)?.noteId;
+    const note = id === undefined ? undefined : noteOf(heard, id);
+    return note !== undefined && !members.includes(note.pitchClass);
+  };
+  return isOutsideAt(from) && isOutsideAt(goalStart - 1);
 }
 
 /** Whether the chord's root is among the notes it has been heard from. */

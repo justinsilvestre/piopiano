@@ -147,6 +147,29 @@ describe("cadences heard by the engine", () => {
   });
 });
 
+describe("V above a tonic pedal leading to I", () => {
+  const held = { name: "C3", length: 1.5, hand: "LeftHand" as const };
+  const upper = (at: number, names: readonly string[]) => ({
+    at,
+    notes: names.map((name) => ({ name, length: 0.5 })),
+  });
+  const events: readonly TestEvent[] = [
+    ...chordsToMeasureFour(tonic, dominant, tonic),
+    {
+      at: 3.5,
+      notes: [held, { name: "E4", length: 0.5 }, { name: "C5", length: 0.5 }],
+    },
+    upper(4, ["D4", "G4", "B4"]),
+    upper(4.5, ["E4", "G4", "C5"]),
+  ];
+
+  it("is no cadence, since the pedal holds the tonic beneath the V", () => {
+    expect(startsOf(events, "Perfect authentic cadence in C major")).toEqual([
+      6,
+    ]);
+  });
+});
+
 describe("an authentic cadence whose tonic arrives under 2̂", () => {
   const dominant = ["G2", "D4", "G4", "B4", "D5"];
   /** Tonic chords, then the given chord on the last beats of the third measure. */
