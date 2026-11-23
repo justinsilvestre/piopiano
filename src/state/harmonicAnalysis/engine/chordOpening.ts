@@ -465,7 +465,7 @@ function suspensionsResolvedFrom(
     !isNewBassAt(heard, bass, arrival) ||
     bassAt(heard, latest)?.pitchClass !== bass.pitchClass ||
     !isNoWeakerThan(heard, arrival, latest) ||
-    !isAfterDominantOf(context.chords, arrival, bass)
+    !isAfterDominantOf(context, arrival, bass)
   )
     return [];
   const above = soundingAt(heard, arrival).filter(
@@ -560,25 +560,23 @@ const LEADING_TONE_CHORDS = [
 ];
 
 /**
- * Whether a chord heard just before the event is a dominant of the bass: V or V⁷ on the fifth above it, or vii° on the half step below it,
+ * Whether the chord heard just before the event, the one on the path of chords preferred there, is a dominant of the bass:
+ * V or V⁷ on the fifth above it, or vii° on the half step below it,
  * since the tonic arrives under the dominant's notes held over it at a cadence (Kostka, Payne & Almén, p. 198), and vii° shares the dominant's function (p. 102).
  */
 function isAfterDominantOf(
-  chords: readonly ChordHypothesis[],
+  context: Context,
   event: number,
   bass: ObservedNote,
 ): boolean {
-  return chords.some((each) => {
-    const above = (pitchClassesOf(each.chord)[0] ?? 0) - bass.pitchClass;
-    const interval = (above + 12) % 12;
-    return (
-      isLive(each) &&
-      each.start < event &&
-      (each.end === undefined || each.end >= event) &&
-      ((interval === 7 && DOMINANTS.includes(each.chord.quality)) ||
-        (interval === 11 && LEADING_TONE_CHORDS.includes(each.chord.quality)))
-    );
-  });
+  const before = chordOnPathAt(context, event - 1);
+  if (before === undefined) return false;
+  const above = (pitchClassesOf(before.chord)[0] ?? 0) - bass.pitchClass;
+  const interval = (above + 12) % 12;
+  return (
+    (interval === 7 && DOMINANTS.includes(before.chord.quality)) ||
+    (interval === 11 && LEADING_TONE_CHORDS.includes(before.chord.quality))
+  );
 }
 
 /**
