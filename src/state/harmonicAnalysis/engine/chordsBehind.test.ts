@@ -208,3 +208,66 @@ describe("chordsBehind", () => {
     expect(companionOf(again.chords)?.status).toBe("Unlikely");
   });
 });
+
+describe("chordsBehind, where the leader ends before the rule's end", () => {
+  /** I, IV and V in C major, a measure each, then I again. */
+  const progression: readonly TestEvent[] = [
+    { at: 0, notes: [left("C3", 1), right("E4", 1), right("G4", 1)] },
+    { at: 1, notes: [left("F3", 1), right("A4", 1), right("C5", 1)] },
+    { at: 2, notes: [left("G3", 1), right("B4", 1), right("D5", 1)] },
+    { at: 3, notes: [left("C3", 1), right("E4", 1), right("G4", 1)] },
+  ];
+
+  /**
+   * The chord offered behind IV at the end of the progression by a rule offering D minor up to the fourth event, whose end is its own or its leader's,
+   * with D minor heard from IV's start as a chord of its own up to the event given, if any.
+   */
+  const offeredPastLeader = (endsOnItsOwn: boolean, ownEnd?: number) => {
+    const snapshot = snapshotsOf(progression).at(-1) as Snapshot;
+    const hypotheses = new Revision(snapshot.hypotheses);
+    const leader = hypotheses.get(LEADER) as ChordHypothesis;
+    if (ownEnd !== undefined)
+      hypotheses.set("chord:1:Dm", {
+        ...leader,
+        id: "chord:1:Dm",
+        chord: chord("D", "Minor"),
+        status: "Ended",
+        end: ownEnd,
+      });
+    const ranking = snapshot.rankings.Chord;
+    if (ranking === undefined) throw new Error("No chord ranking.");
+    const rule = { ...ruleOffering(chord("D", "Minor"), 3), endsOnItsOwn };
+    return companionOf(
+      chordsBehind(
+        snapshot.heard,
+        hypotheses,
+        ranking,
+        C_MAJOR,
+        [rule],
+        () => false,
+      ).chords,
+    );
+  };
+
+  it("ends the chord offered with its leader where the rule's end is the leader's", () => {
+    expect(offeredPastLeader(false)?.end).toBe(2);
+  });
+
+  it("holds the chord offered behind the chord preferred next up to its own end", () => {
+    expect(offeredPastLeader(true)?.end).toBe(3);
+  });
+
+  it("changes the chord offered's bass where the chord preferred next begins", () => {
+    expect(offeredPastLeader(true)?.basses.map((each) => each.from)).toEqual([
+      1, 2,
+    ]);
+  });
+
+  it("offers the chord beside its own reading from the same start where that reading ends sooner", () => {
+    expect(offeredPastLeader(true, 2)?.chord).toEqual(chord("D", "Minor"));
+  });
+
+  it("offers no copy beside its own reading from the same start where that reading lasts as long", () => {
+    expect(offeredPastLeader(true, 3)).toBeUndefined();
+  });
+});

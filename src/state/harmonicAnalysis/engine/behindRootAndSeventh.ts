@@ -7,7 +7,7 @@
  * So its root and its seventh may stand for it. Asking for the dominant of the key heard is a choice of the analysis.
  * Behind a chord on the same root it is offered nowhere: that chord already names the dominant, whose seventh may come and go as a figure over it (p. 220),
  * and a ninth chord's numeral is its triad's with the ninth added (p. 427).
- * The chord offered stops holding where a note outside it is struck.
+ * The chord offered stops holding where a note outside it is struck, even where the chord it is offered behind ends first.
  */
 import type { BehindRule } from "#state/harmonicAnalysis/engine/chordsBehind.ts";
 import type { ChordHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
@@ -48,6 +48,7 @@ export const behindRootAndSeventh: BehindRule = {
       },
     };
   },
+  endsOnItsOwn: true,
   endOf: (heard, _leader, chord, start) => {
     const members = pitchClassesOf(chord);
     return heard.notes.find(
