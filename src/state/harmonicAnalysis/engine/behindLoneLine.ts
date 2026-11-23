@@ -14,26 +14,21 @@
 import type { BehindRule } from "#state/harmonicAnalysis/engine/chordsBehind.ts";
 import type { ChordHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
+  beatsUnderLeader,
+  firstBeatOutside,
+  membersWithin,
+} from "#state/harmonicAnalysis/engine/leaderBeats.ts";
+import {
   type Heard,
   soundingAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
-import type {
-  ObservedEvent,
-  ObservedNote,
-} from "#state/harmonicAnalysis/observations/observations.ts";
+import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
+import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import {
-  pitchClassOf,
-  transposed,
-} from "#state/harmonicAnalysis/observations/pitch.ts";
-import {
-  type Chord,
   chordId,
   pitchClassesOf,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
-import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
-
-/** Times closer than this are the same time. */
-const TOLERANCE = 1 / 1024;
+import { primaryTriadsOf } from "#state/harmonicAnalysis/patterns/key.ts";
 
 export const behindLoneLine: BehindRule = {
   name: "loneLine",
@@ -65,50 +60,27 @@ export const behindLoneLine: BehindRule = {
         ) === index,
     );
   },
-  endOf: (heard, _leader, chord, start) => endOf(heard, chord, start),
+  endOf: (heard, _leader, chord, start) =>
+    firstBeatOutside(heard, chord, start),
   membersOf: (heard, companion, end) =>
-    soundingWithin(heard, companion.start, end)
-      .filter((note) =>
-        pitchClassesOf(companion.chord).includes(note.pitchClass),
-      )
-      .map((note) => note.id),
+    membersWithin(heard, companion.chord, { start: companion.start, end }),
 };
 
-/**
- * The beats that begin with one pitch class sounding alone, struck there, which the chord the best path takes at the event before does not hold:
- * those where the best path takes no chord, from the start of that stretch up to where the leader begins,
- * and those within the last measure heard where the best path takes the leader.
- */
+/** The beats under the leader that begin with one pitch class sounding alone, struck there, which the chord the best path takes at the event before does not hold. */
 function loneBeatsOf(
   heard: Heard,
   leader: ChordHypothesis,
   chordAt: (event: number) => ChordHypothesis | undefined,
 ): readonly Readonly<{ event: number; notes: readonly ObservedNote[] }>[] {
-  const latest = heard.events[heard.eventIndex];
-  if (latest === undefined) return [];
-  let first = leader.start;
-  while (first > 0 && chordAt(first - 1) === undefined) first--;
-  const found: { event: number; notes: readonly ObservedNote[] }[] = [];
-  for (let event = first; event <= heard.eventIndex; event++) {
-    const at = heard.events[event];
-    if (
-      at === undefined ||
-      (event >= leader.start &&
-        (at.onset <= latest.onset - latest.measureLength ||
-          chordAt(event)?.id !== leader.id))
-    )
-      continue;
+  return beatsUnderLeader(heard, leader, chordAt).flatMap((event) => {
     const notes = soundingAt(heard, event);
     const pitchClass = lonePitchClassOf(notes);
-    if (
-      pitchClass !== undefined &&
-      isBeatStart(at) &&
+    return pitchClass !== undefined &&
       notes.some((note) => note.eventIndex === event) &&
       !isHeldBy(chordAt(event - 1), pitchClass)
-    )
-      found.push({ event, notes });
-  }
-  return found;
+      ? [{ event, notes }]
+      : [];
+  });
 }
 
 function isHeldBy(
@@ -124,61 +96,4 @@ function lonePitchClassOf(notes: readonly ObservedNote[]): number | undefined {
   const pitchClasses = new Set(notes.map((note) => note.pitchClass));
   const [only] = pitchClasses;
   return pitchClasses.size === 1 ? only : undefined;
-}
-
-/** I, IV and V of a major key, or i, iv and V of a minor one. */
-function primaryTriadsOf(key: Key): readonly Chord[] {
-  const minor = key.mode === "Minor";
-  return [
-    {
-      root: key.tonic,
-      quality: minor ? "Minor" : "Major",
-    },
-    {
-      root: transposed(key.tonic, 3, 5),
-      quality: minor ? "Minor" : "Major",
-    },
-    { root: transposed(key.tonic, 4, 7), quality: "Major" },
-  ];
-}
-
-/** The first beat after the start given, heard so far, that strikes a note outside the chord. */
-function endOf(heard: Heard, chord: Chord, start: number): number | undefined {
-  const members = pitchClassesOf(chord);
-  for (let event = start + 1; event <= heard.eventIndex; event++) {
-    const at = heard.events[event];
-    if (
-      at !== undefined &&
-      isBeatStart(at) &&
-      soundingAt(heard, event).some(
-        (note) =>
-          note.eventIndex === event && !members.includes(note.pitchClass),
-      )
-    )
-      return event;
-  }
-  return undefined;
-}
-
-function isBeatStart({
-  onset,
-  measureStart,
-  beatLength,
-}: ObservedEvent): boolean {
-  const beats = (onset - measureStart) / beatLength;
-  return Math.abs(beats - Math.round(beats)) * beatLength < TOLERANCE;
-}
-
-/** The notes sounding from the event given up to the end given, held into it or struck after it. */
-function soundingWithin(
-  heard: Heard,
-  start: number,
-  end: number | undefined,
-): readonly ObservedNote[] {
-  const onset = heard.events[start]?.onset ?? heard.time;
-  return heard.notes.filter(
-    (note) =>
-      (end === undefined || note.eventIndex < end) &&
-      (note.eventIndex >= start || note.end > onset + TOLERANCE),
-  );
 }

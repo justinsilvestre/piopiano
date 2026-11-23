@@ -29,6 +29,7 @@ import { behindEmbellishingChord } from "#state/harmonicAnalysis/engine/behindEm
 import { behindLoneLine } from "#state/harmonicAnalysis/engine/behindLoneLine.ts";
 import { behindOldChord } from "#state/harmonicAnalysis/engine/behindOldChord.ts";
 import { behindOneFunction } from "#state/harmonicAnalysis/engine/behindOneFunction.ts";
+import { behindOneMember } from "#state/harmonicAnalysis/engine/behindOneMember.ts";
 import { behindWithoutDissonance } from "#state/harmonicAnalysis/engine/behindWithoutDissonance.ts";
 import { derivedCadences } from "#state/harmonicAnalysis/engine/cadenceHypotheses.ts";
 import { cadencesLabelledByPhrases } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
@@ -708,6 +709,7 @@ const BEHIND_RULES: readonly BehindRule[] = [
   behindDominantSeventh,
   behindLoneLine,
   behindEmbellishingChord,
+  behindOneMember,
 ];
 
 /**

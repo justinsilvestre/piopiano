@@ -13,7 +13,7 @@
  * (Temperley, *Cognition*, p. 153). So a note that is not a member may sound there too, where it is struck on that beat or held into it,
  * and its voice moves by step to a member of the chord by the time the chord opened (see `accentedDissonance.ts`), and the note in the bass at that beat is a member.
  * The same rule prefers ornamental dissonances that are metrically weak (p. 154), so a note outside the chord struck after that beat, on a weaker part of it, may sound there as well,
- * where its voice moves on by step by the time the chord opened.
+ * where its voice moves on by step closely after it: by the time the chord opened, or within a beat of the note (p. 152 measures how closely as the time from the note to the step; one beat is a choice of the analysis).
  * Of the beats that qualify, the chord is offered from the one the meter accents most strongly, as p. 157 prefers, and of those equally strong, the earliest.
  * A chord heard from before a rest would rest on no notes there, so none reaches back over one.
  * Reaching back one measure at most is a choice of the analysis. The chord offered ends where the chord it is offered behind ends.
@@ -119,7 +119,7 @@ function isDelayingTone(
 
 /**
  * Whether a note outside the chord, struck after the beat on a weaker part of it and before where the chord opened, is ornamental:
- * its voice moves on by step by the time the chord opened, as the ornamental dissonance rule prefers of a dissonance, metrically weak or not.
+ * its voice moves on by step by the time the chord opened or within a beat of the note, as the ornamental dissonance rule prefers of a dissonance, metrically weak or not.
  */
 function isWeakDissonance(
   heard: Heard,
@@ -129,8 +129,23 @@ function isWeakDissonance(
   return (
     note.eventIndex > beat &&
     weightOf(heard, note.eventIndex) < weightOf(heard, beat) &&
-    delayingResolutionOf(heard, note, start) !== undefined
+    delayingResolutionOf(heard, note, closelyAfter(heard, note, start)) !==
+      undefined
   );
+}
+
+/** The last event heard that begins less than a beat after the note, or the event given, where that is later. */
+function closelyAfter(heard: Heard, note: ObservedNote, start: number): number {
+  const at = heard.events[note.eventIndex];
+  if (at === undefined) return start;
+  let until = start;
+  while (
+    until < heard.eventIndex &&
+    (heard.events[until + 1]?.onset ?? Number.POSITIVE_INFINITY) <
+      at.onset + at.beatLength - TOLERANCE
+  )
+    until++;
+  return until;
 }
 
 /** Whether some member of the chord is struck at the beat at a pitch that was not sounding at the event before. */
