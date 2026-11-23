@@ -9,8 +9,9 @@
  * and a retardation can as well, most often the leading tone held over the tonic's bass at a cadence (Kostka, Payne & Almén, p. 198).
  * A retardation, like a suspension, holds on to a tone after the other parts have moved on to the next chord (pp. 195, 198),
  * so it counts only where some member of the chord is struck on that beat at a pitch that was not sounding just before.
- * so a note that is not a member may sound there too, where it is struck on that beat or held into it and is one of those dissonances (see `accentedDissonance.ts`),
- * resolving by step to a member of the chord by the time the chord opened, and the note in the bass at that beat is a member.
+ * A dissonance needs only to be closely followed by a note a step away, however it is approached, which takes in unprepared neighbours and appoggiaturas
+ * (Temperley, *Cognition*, p. 153). So a note that is not a member may sound there too, where it is struck on that beat or held into it,
+ * and its voice moves by step to a member of the chord by the time the chord opened (see `accentedDissonance.ts`), and the note in the bass at that beat is a member.
  * Of the beats that qualify, the chord is offered from the one the meter accents most strongly, as p. 157 prefers, and of those equally strong, the earliest.
  * A chord heard from before a rest would rest on no notes there, so none reaches back over one.
  * Reaching back one measure at most is a choice of the analysis. The chord offered ends where the chord it is offered behind ends.
@@ -90,7 +91,7 @@ function earlierBeginningOf(
 
 /**
  * Whether a note outside the chord, sounding from the beat up to where the chord opened, delays one of its tones:
- * struck on the beat or held into it, above the bass there, and resolving by step to a member by the time the chord opened.
+ * struck on the beat or held into it, above the bass there, and its voice moving by step to a member by the time the chord opened.
  */
 function isDelayingTone(
   heard: Heard,
@@ -103,7 +104,7 @@ function isDelayingTone(
 ): boolean {
   if (note.eventIndex > beat || note.id === bassAt(heard, beat)?.id)
     return false;
-  const after = delayingResolutionOf(heard, note, beat);
+  const after = delayingResolutionOf(heard, note, start);
   return (
     after !== undefined &&
     after.eventIndex <= start &&
