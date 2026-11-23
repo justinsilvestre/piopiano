@@ -5,7 +5,8 @@
  * which takes in unprepared neighbours and appoggiaturas, notes followed but not preceded by a step (p. 153).
  * The appoggiatura is most often accented and left by step (Kostka, Payne & Almén, p. 205), and an accented dissonance delays the appearance of the chord's tones (Burstein & Straus, p. 291),
  * so the chord can be heard from the beat, with only its bass sounding as a member there.
- * Each of those notes is struck on the beat or held into it, above the bass, and its voice moves by step to a note on a weaker part of the measure, read as `accentedDissonance.ts` reads a delaying tone's departure.
+ * Each of those notes is dissonant against the bass: no third, fifth, sixth or octave above it, a fourth among the dissonances since it lies above the bass (Kostka, Payne & Almén, p. 21).
+ * Each is struck on the beat or held into it, and its voice moves by step to a note on a weaker part of the measure, read as `accentedDissonance.ts` reads a delaying tone's departure.
  * The bass and the notes the dissonances move to leave the chord open, as a lone line does, so the chords offered are those a lone line implies:
  * the key's primary triads that hold them all and none of the dissonances (Temperley, *Cognition*, pp. 159–160; Burstein & Straus, pp. 114–118; see `behindLoneLine.ts`).
  * A triad on the root of the chord preferred names the harmony that chord already names, so none is offered.
@@ -26,6 +27,7 @@ import {
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
 import {
+  modulo,
   type PitchClass,
   pitchClassOf,
 } from "#state/harmonicAnalysis/observations/pitch.ts";
@@ -38,6 +40,9 @@ import {
   type Key,
   primaryTriadsOf,
 } from "#state/harmonicAnalysis/patterns/key.ts";
+
+/** Semitones above the bass, within the octave, that make a consonance: thirds, the fifth, sixths and the octave (Kostka, Payne & Almén, p. 21). */
+const CONSONANCES = [0, 3, 4, 7, 8, 9];
 
 /** How many beats after the beat the dissonances may resolve within: that beat and the next. */
 const BEATS_TO_RESOLVE = 2;
@@ -103,14 +108,21 @@ function resolvedAt(heard: Heard, beat: number): Resolved | undefined {
   };
 }
 
-/** The note a note sounding at the beat moves to by step, on a weaker part of the measure, within the beat or the next. */
+/** The note a note sounding at the beat, dissonant against the bass there, moves to by step, on a weaker part of the measure, within the beat or the next. */
 function resolutionOf(
   heard: Heard,
   note: ObservedNote,
   beat: number,
 ): ObservedNote | undefined {
   const at = heard.events[beat];
-  if (at === undefined || note.id === bassAt(heard, beat)?.id) return undefined;
+  const bass = bassAt(heard, beat);
+  if (
+    at === undefined ||
+    bass === undefined ||
+    note.id === bass.id ||
+    CONSONANCES.includes(modulo(note.midi - bass.midi, 12))
+  )
+    return undefined;
   const limit = at.onset + BEATS_TO_RESOLVE * at.beatLength;
   let until = beat;
   while (

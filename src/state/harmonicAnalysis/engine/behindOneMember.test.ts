@@ -84,4 +84,18 @@ describe("behindOneMember", () => {
       expect(likelihoodBehind(overG("A4", "D4"), 1, "G")).toBe(0);
     });
   });
+
+  describe("over a D in the bass under an A, a fifth above it, that falls to G, after I and V in D major", () => {
+    it("offers nothing from that beat", () => {
+      const passage: readonly TestEvent[] = [
+        struck(0, 1, ["D3", "F#4", "A4", "D5"]),
+        struck(1, 1, ["A2", "C#4", "E4", "A4"]),
+        { at: 2, notes: [left("D3", 0.5), right("A5", 0.125)] },
+        { at: 2.125, notes: [right("G5", 0.375)] },
+        { at: 2.5, notes: [left("D4", 0.5), right("F#5", 0.5)] },
+        struck(3, 1, ["A2", "C#4", "E4", "A4"]),
+      ];
+      expect(likelihoodBehind(passage, 2, "G")).toBe(0);
+    });
+  });
 });
