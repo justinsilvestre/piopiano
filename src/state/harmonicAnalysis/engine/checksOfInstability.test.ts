@@ -56,6 +56,7 @@ describe("withinKey", () => {
 });
 
 describe("cadenceFallsOf", () => {
+  // Kostka, Payne & Almén, pp. 298–299: a cadence in a new key may be heard as a modulation or as a tonicization, so the phrase of measures 5 to 8 ends with the perfect authentic cadence in G major and with the half cadence in C major on the same goal.
   it("lists a cadence for each phrase of the way of hearing, in the order of their goals", () => {
     expect(falls.map((fall) => fall.goal)).toEqual([18, 45]);
   });

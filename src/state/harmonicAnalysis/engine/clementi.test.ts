@@ -185,6 +185,13 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
         ).toBeUndefined();
       });
 
+      // Kostka, Payne & Almén, pp. 298–299: whether a cadential I⁶₄–V or a V/V in a new key makes a modulation or only tonicizes it is up to the listener, with no right or wrong; heard as tonicized, the G-major chord of measure 8 is V in C major.
+      it("offers a half cadence in C major on the same goal, for a listener who hears G major only tonicized", () => {
+        expect(
+          at(8, 1, `cadence:numeral:chord:${M8}:G:C:Half`)?.pattern.id,
+        ).toBe("half-cadence");
+      });
+
       // Kostka, Payne & Almén, p. 135: the cadential I⁶₄ resolves to a root-position V; p. 145: V goes on to I at the cadence.
       it("hears the dominant resolving to the tonic of G major on the best path of chords", () => {
         expect(
