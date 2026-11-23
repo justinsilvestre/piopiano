@@ -270,4 +270,23 @@ describe("chordsBehind, where the leader ends before the rule's end", () => {
   it("offers no copy beside its own reading from the same start where that reading lasts as long", () => {
     expect(offeredPastLeader(true, 3)).toBeUndefined();
   });
+
+  it("ends the chord offered where the chord preferred next stands on its root", () => {
+    const snapshot = snapshotsOf(progression).at(-1) as Snapshot;
+    const ranking = snapshot.rankings.Chord;
+    if (ranking === undefined) throw new Error("No chord ranking.");
+    const rule = {
+      ...ruleOffering(chord("G", "Minor"), 3),
+      endsOnItsOwn: true,
+    };
+    const { chords } = chordsBehind(
+      snapshot.heard,
+      new Revision(snapshot.hypotheses),
+      ranking,
+      C_MAJOR,
+      [rule],
+      () => false,
+    );
+    expect(companionOf(chords)?.end).toBe(2);
+  });
 });
