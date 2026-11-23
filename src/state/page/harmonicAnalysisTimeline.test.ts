@@ -264,6 +264,64 @@ describe("lanes, for a chord heard from an earlier beat in Clementi's Sonatina",
   });
 });
 
+describe("lanes, for a tonicization in Clementi's Sonatina", () => {
+  const engineAnalysis = engineClementiSonatina();
+  const keyBarsAt = (eventIndex: number) =>
+    lanes(engineAnalysis, eventIndex, undefined, new Map()).find(
+      (lane) => lane.layer === "Key",
+    )?.bars ?? [];
+  const keyAt = (eventIndex: number) =>
+    keyBarsAt(eventIndex).find(
+      ({ belief }) => belief.hypothesis.label === "C major",
+    );
+  const tabAt = (eventIndex: number) =>
+    keyBarsAt(eventIndex).find(
+      ({ belief }) =>
+        belief.hypothesis.id === "tonicization:numeral:chord:35-37:F♯ø7:C",
+    );
+
+  it("joins it to the bar of its key", () => {
+    expect(tabAt(38)?.joinedTo).toEqual([keyAt(38)?.belief.hypothesis.id]);
+  });
+
+  it("draws it in the row right beneath that bar", () => {
+    expect((tabAt(38)?.row ?? 0) - (keyAt(38)?.row ?? 0)).toBe(1);
+  });
+
+  it("names it for the chord it leans to", () => {
+    expect(tabAt(38)?.tab?.labelForms).toEqual([
+      "leans to its V, G major",
+      "leans to its V",
+      "V",
+    ]);
+  });
+
+  it("never names it in the heavier type of the preferred key", () => {
+    expect(keyBarsAt(38).filter((bar) => bar.tab && bar.leads)).toEqual([]);
+  });
+
+  it("draws its edge solid once the chord it leans to has arrived", () => {
+    expect(tabAt(38)?.tab?.isAwaitingGoal).toBe(false);
+  });
+
+  it("draws its edge dashed while the chord it leans to has yet to arrive", () => {
+    expect(
+      keyBarsAt(36).find(
+        ({ belief }) =>
+          belief.hypothesis.id === "tonicization:numeral:chord:36:F♯°:C",
+      )?.tab?.isAwaitingGoal,
+    ).toBe(true);
+  });
+
+  it("lies above a key less likely than its own", () => {
+    const rival = keyBarsAt(44).find(
+      ({ belief }) => belief.hypothesis.label === "G major",
+    );
+    const tabRows = keyBarsAt(44).flatMap((bar) => (bar.tab ? [bar.row] : []));
+    expect((rival?.row ?? 0) > Math.max(...tabRows)).toBe(true);
+  });
+});
+
 describe("groupLabelFormsOf", () => {
   it("says what the group holds, then shortens to the number of readings", () => {
     expect(groupLabelFormsOf(6)).toEqual([
