@@ -3382,5 +3382,23 @@
     "lostIn": "19ef2a3",
     "answerable": "Cadence",
     "note": "Weakened (preferred to named, 1 to 0.13) when V7 came to be offered behind the chord preferred where its root and seventh sound: B♭7 offered behind E♭ in m3 became a further approach ground of the IAC, whose own grounds (B♭ and B♭7, then E♭) are unchanged. A cadence counts as resting on a chord offered behind when any of its grounds does (restsOnChordBehind in hypothesis.ts uses some), and such a cadence ends no phrase. Answerable: that condition, which should hold only where every ground of one of the cadence's roles is offered behind (near-miss-causes-5-6.tmp.md, pedal-and-two-note-sevenths.tmp.md)."
+  },
+  {
+    "piece": "Mozart K309/3",
+    "layer": "Cadence",
+    "where": "m236 b1",
+    "reading": "PAC",
+    "lostIn": "42e4c63",
+    "answerable": "Cadence",
+    "note": "Weakened (1 to 0.71; DT's PAC, derived from its numerals) when a chord above a pedal came to be heard as not in root position at a cadence: the V-I over the restruck tonic at m251 became an IAC, and the phrase path through the closing section moved with it. The cadence's own chords are unchanged, so the phrase level, through which a cadence's likelihood follows the likeliest phrase ending with it, set it back. Permitted under the phrase costs (cadence-opener-faults.tmp.md, 42e4c63-decision.tmp.md)."
+  },
+  {
+    "piece": "Mozart K330/2",
+    "layer": "Cadence",
+    "where": "m44 b2",
+    "reading": "HC",
+    "lostIn": "42e4c63",
+    "answerable": "Cadence",
+    "note": "Weakened (preferred to named in hindsight; now preferred at the time) when a chord above a pedal came to be heard as not in root position at a cadence: the V-I over the restruck tonic pedal of the codetta before it became an inverted IAC at 0.50, and the phrase path after it re-routed so that the HC's phrase is no longer on the best path. The HC's own chords are unchanged, so the phrase level, through which a cadence's likelihood follows the likeliest phrase ending with it, set it back. Permitted under the phrase costs (cadence-opener-faults.tmp.md, 42e4c63-decision.tmp.md)."
   }
 ]

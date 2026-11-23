@@ -433,8 +433,10 @@ const NO_MEMBER_IN_BASS = -1;
 
 /**
  * Whether the chord sounds above a bass outside it, both where it begins to lead to the goal and as it reaches the goal:
- * a pedal, held or struck again. The pedal alters how the chord's inversion is heard (Kostka, Payne & Almén, p. 210),
- * so the chord is not heard in root position, as a perfect authentic cadence needs its V to be (p. 145).
+ * a pedal, held or struck again. Most pedals are sustained, but pedals struck again are common too (Kostka, Payne & Almén, p. 210).
+ * The pedal alters how the chord's inversion is heard (p. 210), and an analysis replaces the bass of the chords above it with the pedal's root,
+ * giving them no inversion (Caplin, *Cadence*, glossary p. 586).
+ * So the chord is not heard in root position, as a perfect authentic cadence needs its V to be (Kostka, Payne & Almén, p. 145; Caplin, p. 30).
  */
 function isAbovePedal(
   heard: Heard,
