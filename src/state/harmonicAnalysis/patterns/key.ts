@@ -227,3 +227,13 @@ const everyKey: readonly Key[] = Array.from(
   { tonic: spellingAtFifths(count), mode: "Major" as const },
   { tonic: spellingAtFifths(count + 3), mode: "Minor" as const },
 ]);
+
+/** The primary triads of the key: I, IV and V of a major key, or i, iv and V of a minor one. */
+export function primaryTriadsOf(key: Key): readonly Chord[] {
+  const minor = key.mode === "Minor";
+  return [
+    { root: key.tonic, quality: minor ? "Minor" : "Major" },
+    { root: transposed(key.tonic, 3, 5), quality: minor ? "Minor" : "Major" },
+    { root: transposed(key.tonic, 4, 7), quality: "Major" },
+  ];
+}
