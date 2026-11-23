@@ -30,6 +30,7 @@ import { behindLoneLine } from "#state/harmonicAnalysis/engine/behindLoneLine.ts
 import { behindOldChord } from "#state/harmonicAnalysis/engine/behindOldChord.ts";
 import { behindOneFunction } from "#state/harmonicAnalysis/engine/behindOneFunction.ts";
 import { behindOneMember } from "#state/harmonicAnalysis/engine/behindOneMember.ts";
+import { behindRootAndSeventh } from "#state/harmonicAnalysis/engine/behindRootAndSeventh.ts";
 import { behindWithoutDissonance } from "#state/harmonicAnalysis/engine/behindWithoutDissonance.ts";
 import { derivedCadences } from "#state/harmonicAnalysis/engine/cadenceHypotheses.ts";
 import { cadencesLabelledByPhrases } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
@@ -113,6 +114,7 @@ import { derivedModulationTechniques } from "#state/harmonicAnalysis/engine/modu
 import { derivedNumerals } from "#state/harmonicAnalysis/engine/numeralHypotheses.ts";
 import { derivedPassingChords } from "#state/harmonicAnalysis/engine/passingChordHypotheses.ts";
 import {
+  firstRestrikeFinder,
   pedalNotesFinder,
   pedalRestrikeFinder,
   pedalsHeard,
@@ -519,14 +521,27 @@ export function revised(
   };
   const inReach = (chord: ChordHypothesis) =>
     withPendingInReach(chord, memory.reaches, heard.eventIndex);
-  const isPedalRestrike = pedalRestrikeFinder(heard, found.ofKind("Pedal"));
+  const isRestrike = pedalRestrikeFinder(heard, found.ofKind("Pedal"));
+  const likeliestKey = found.get(keyHeard ?? "");
+  const isFirstRestrike = firstRestrikeFinder(
+    heard,
+    found.ofKind("Chord").filter((each) => !isOfferedBehind(each)),
+    likeliestKey?.kind === "Key" ? likeliestKey.key : undefined,
+  );
+  const isPedalRestrikeUnder =
+    (chord: ChordHypothesis) => (note: ObservedNote) =>
+      isRestrike(note) || isFirstRestrike(note, chord.start);
   // A chord offered behind another follows its leader, so the judge leaves it out (see `chordsBehind.ts`).
   for (const hypothesis of [...found.values()])
     if (isOfferedBehind(hypothesis)) continue;
     else if (hypothesis.kind === "Chord" && isUnlikelyAndSounding(hypothesis))
       found.set(
         hypothesis.id,
-        followedUnlikely(heard, inReach(hypothesis), isPedalRestrike),
+        followedUnlikely(
+          heard,
+          inReach(hypothesis),
+          isPedalRestrikeUnder(hypothesis),
+        ),
       );
     else if (!isLive(hypothesis)) continue;
     else if (hypothesis.kind === "Chord") {
@@ -534,7 +549,7 @@ export function revised(
         heard,
         inReach(hypothesis),
         heard.eventIndex,
-        isPedalRestrike,
+        isPedalRestrikeUnder(hypothesis),
       );
       found.set(hypothesis.id, withoutRepeatedEnding(found, judged.hypothesis));
       tolerate(hypothesis.id, judged);
@@ -710,6 +725,7 @@ const BEHIND_RULES: readonly BehindRule[] = [
   behindLoneLine,
   behindEmbellishingChord,
   behindOneMember,
+  behindRootAndSeventh,
 ];
 
 /**

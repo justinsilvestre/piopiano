@@ -3364,5 +3364,23 @@
     "lostIn": "d489634",
     "answerable": "Cadence",
     "note": "Weakened (preferred to named) when phrase lengths came to be counted in the measures heard: the phrase from m20 is three measures to this HC and four to the V restated at m23 b1, so the phrase-length cost (typicality, Burstein & Straus p. 488, a choice for every phrase) prefers a unit ending on the restated V over the standing on the dominant that follows the HC (Caplin, Cadence, pp. 38, 47). Decided as a permitted loss under typicality (heard-measures-decided.tmp.md)."
+  },
+  {
+    "piece": "Mozart K280/1",
+    "layer": "Cadence",
+    "where": "m13 b1",
+    "reading": "PAC",
+    "lostIn": "edecbf0",
+    "answerable": "Cadence",
+    "note": "Weakened (preferred to named in hindsight, 1 to 0.54) when the first chord above a tonic or dominant struck again came to be opened: at m5 V7 over the restruck C now runs where C and then vii° were preferred, and the likeliest phrase ending at m13 changed with it. The PAC's own chords are unchanged, so the phrase level, through which a cadence's likelihood follows the likeliest phrase ending with it, set it back. Answerable: the phrase grouping (pedal-and-two-note-sevenths.tmp.md)."
+  },
+  {
+    "piece": "Mozart K282/1",
+    "layer": "Cadence",
+    "where": "m4 b1",
+    "reading": "IAC",
+    "lostIn": "19ef2a3",
+    "answerable": "Cadence",
+    "note": "Weakened (preferred to named, 1 to 0.13) when V7 came to be offered behind the chord preferred where its root and seventh sound: B♭7 offered behind E♭ in m3 became a further approach ground of the IAC, whose own grounds (B♭ and B♭7, then E♭) are unchanged. A cadence counts as resting on a chord offered behind when any of its grounds does (restsOnChordBehind in hypothesis.ts uses some), and such a cadence ends no phrase. Answerable: that condition, which should hold only where every ground of one of the cadence's roles is offered behind (near-miss-causes-5-6.tmp.md, pedal-and-two-note-sevenths.tmp.md)."
   }
 ]

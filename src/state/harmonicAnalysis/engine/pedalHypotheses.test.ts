@@ -298,6 +298,51 @@ describe("pedal points heard by the engine", () => {
     expect(starts).toContain(4);
   });
 
+  describe("struck again beneath the first chord that leaves it out, before any pedal is heard", () => {
+    const pedal = { name: "C2", length: 0.5, hand: "LeftHand" as const };
+    const upper = (names: readonly string[]) =>
+      names.map((name) => ({ name, length: 0.5 }));
+    const startsOf = (events: readonly TestEvent[], label: string) =>
+      [...(snapshotsOf(events).at(-1)?.hypotheses.values() ?? [])].flatMap(
+        (each) =>
+          each.kind === "Chord" && each.label === label ? [each.start] : [],
+      );
+
+    it("opens the chord above the tonic struck again", () => {
+      const events: readonly TestEvent[] = [
+        { at: 0, notes: [pedal, ...upper(["E4", "G4", "C5"])] },
+        { at: 0.5, notes: [pedal, ...upper(["F4", "G4", "B4", "D5"])] },
+        { at: 1, notes: [pedal, ...upper(["E4", "G4", "C5"])] },
+      ];
+      expect(startsOf(events, "G7")).toContain(1);
+    });
+
+    it("opens none above a bass struck again after a chord on another root", () => {
+      const events: readonly TestEvent[] = [
+        { at: 0, notes: [pedal, ...upper(["E4", "A4", "C5"])] },
+        { at: 0.5, notes: [pedal, ...upper(["F4", "G4", "B4", "D5"])] },
+        { at: 1, notes: [pedal, ...upper(["E4", "G4", "C5"])] },
+      ];
+      expect(startsOf(events, "G7")).not.toContain(1);
+    });
+
+    it("opens none above a bass struck again that is neither the tonic nor the dominant", () => {
+      const d = { ...pedal, name: "D2" };
+      const events: readonly TestEvent[] = [
+        { at: 0, notes: [pedal, ...upper(["E4", "G4", "C5"])] },
+        {
+          at: 0.5,
+          notes: [{ ...pedal, name: "G2" }, ...upper(["D4", "G4", "B4"])],
+        },
+        { at: 1, notes: [pedal, ...upper(["E4", "G4", "C5"])] },
+        { at: 1.5, notes: [d, ...upper(["F4", "A4", "D5"])] },
+        { at: 2, notes: [d, ...upper(["E4", "G4", "C5"])] },
+        { at: 2.5, notes: [pedal, ...upper(["E4", "G4", "C5"])] },
+      ];
+      expect(startsOf(events, "C")).not.toContain(4);
+    });
+  });
+
   it("ends the chord above a pedal where the pedal is struck again beneath its own chord", () => {
     const pedal = (length: number) => ({
       name: "C2",
