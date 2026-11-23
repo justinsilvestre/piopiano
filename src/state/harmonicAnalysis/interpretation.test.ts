@@ -123,7 +123,11 @@ describe("interpretationsAt", () => {
   });
 });
 
-describe("interpretationsAt for the Clementi analysis", () => {
+/**
+ * The hand-written analysis of Clementi's Sonatina records how the passage was first heard, before the engine analysed it.
+ * These tests check that record, not the engine, which now hears measure 8 differently: it keeps C major likeliest at the cadence and offers G major beside it.
+ */
+describe("interpretationsAt for the hand-written Clementi analysis, the record of the first hearing", () => {
   const atTheEnd = interpretationsAt(
     clementiSonatina,
     clementiSonatina.events.length - 1,

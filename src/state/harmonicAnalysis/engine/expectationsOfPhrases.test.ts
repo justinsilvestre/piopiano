@@ -36,16 +36,6 @@ describe("phraseExpectations", () => {
       const snapshot = snapshotsOf(chords(I, ii6, V)).at(-1) as Snapshot;
       expect(raised(snapshot, "phrase:phrase-begun:0")?.answers).toEqual([]);
     });
-
-    it("is met at the half cadence of measure 4 of the Clementi by the phrase heard to it", () => {
-      expect(raised(clementi, "phrase:phrase-begun:0")?.answers).toContainEqual(
-        {
-          outcome: "Met",
-          at: 18,
-          by: { kind: "Reading", hypothesisId: "phrase:0:18" },
-        },
-      );
-    });
   });
 
   describe("of a phrase ending with a half cadence", () => {
@@ -53,14 +43,6 @@ describe("phraseExpectations", () => {
       expect(raised(clementi, STRONGER_IN_CLEMENTI)?.presumes).toEqual([
         "cadence:numeral:chord:18:G:C:Half",
       ]);
-    });
-
-    it("is met by the perfect authentic cadence that ends the Clementi's second phrase", () => {
-      expect(raised(clementi, STRONGER_IN_CLEMENTI)?.answers).toContainEqual({
-        outcome: "Met",
-        at: 45,
-        by: { kind: "Reading", hypothesisId: "phrase:26:45" },
-      });
     });
 
     it("is gone against by a second half cadence, whether the second phrase begins on the first one's goal or after it", () => {
@@ -73,6 +55,29 @@ describe("phraseExpectations", () => {
           "unstable-ending-answered-by-stronger:phrase:0:6:cadence:numeral:chord:6:G:C:Half",
         )?.answers.map((each) => each.outcome),
       ).toEqual(["GoneAgainst", "GoneAgainst"]);
+    });
+  });
+
+  /** Hearings of Clementi's Sonatina, Op. 36 No. 1, that follow from a textbook rule about the place. Each test cites the source and page, and stays a hard test. */
+  describe("on the opening of Clementi's Sonatina, from a source", () => {
+    // Kostka, Payne & Almén, p. 150: a phrase ends with a cadence. Caplin, Cadence, p. 103: in a 4 + 4 theme, a dominant on the downbeat of measure 4 is the goal of a half cadence.
+    it("is met, for the phrase under way from measure 1, at the half cadence of measure 4 by the phrase heard to it", () => {
+      expect(raised(clementi, "phrase:phrase-begun:0")?.answers).toContainEqual(
+        {
+          outcome: "Met",
+          at: 18,
+          by: { kind: "Reading", hypothesisId: "phrase:0:18" },
+        },
+      );
+    });
+
+    // Kostka, Payne & Almén, p. 154: in a period, the second phrase answers the first with a stronger cadence.
+    it("is met, for the phrase ending with the half cadence of measure 4, by the perfect authentic cadence that ends the second phrase", () => {
+      expect(raised(clementi, STRONGER_IN_CLEMENTI)?.answers).toContainEqual({
+        outcome: "Met",
+        at: 45,
+        by: { kind: "Reading", hypothesisId: "phrase:26:45" },
+      });
     });
   });
 });

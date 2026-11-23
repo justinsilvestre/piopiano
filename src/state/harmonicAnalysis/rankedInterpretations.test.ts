@@ -47,12 +47,6 @@ describe("rankedInterpretationsAt on the opening of Clementi's Sonatina", () => 
     expect(mostLikely(52).has("numeral:chord:41-43:G:G")).toBe(false);
   });
 
-  it("takes the perfect authentic cadence in G major, whose dominant leads into its tonic, into the alternative of G major", () => {
-    expect(
-      alternative(52, "key:0:G").has("cadence:numeral:chord:45:G:G:Authentic"),
-    ).toBe(true);
-  });
-
   it("takes a passing tone that rests on a chord of the best path", () => {
     expect(mostLikely(20).has("melody:15:Passing")).toBe(true);
   });
@@ -75,6 +69,20 @@ describe("rankedInterpretationsAt on the opening of Clementi's Sonatina", () => 
         0,
       ),
     ).toBeUndefined();
+  });
+
+  /**
+   * Hearings reviewed by ear in this project, with no source found for them.
+   * A test that a reading is offered stays hard. A test that a reading is preferred, or that another is absent, gives way to a change backed by a source that speaks to this place.
+   */
+  describe("reviewed by ear", () => {
+    it("takes the perfect authentic cadence in G major, whose dominant leads into its tonic, into the alternative of G major", () => {
+      expect(
+        alternative(52, "key:0:G").has(
+          "cadence:numeral:chord:45:G:G:Authentic",
+        ),
+      ).toBe(true);
+    });
   });
 });
 

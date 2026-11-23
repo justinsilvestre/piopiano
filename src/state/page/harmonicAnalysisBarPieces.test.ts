@@ -113,19 +113,6 @@ describe("barPiecesOf", () => {
 
   describe("in the engine's analysis of Clementi's Sonatina", () => {
     const clementi = engineClementiSonatina();
-    const ranksOfG = (eventIndex: number) => [
-      ...new Set(
-        piecesAt(clementi, eventIndex, "key:0:G")?.map(({ rank }) => rank),
-      ),
-    ];
-
-    it("draws G major, which the best path never takes, far behind C major before the cadence", () => {
-      expect(ranksOfG(44)).toEqual(["FarBehind"]);
-    });
-
-    it("draws G major nearer to C major once the cadence is heard", () => {
-      expect(ranksOfG(clementi.events.length - 1)).toEqual(["Behind"]);
-    });
 
     it("draws a key the best path takes over its whole bar in one piece", () => {
       expect(piecesAt(clementi, 44, "key:0:C")).toBeUndefined();

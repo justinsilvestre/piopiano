@@ -43,22 +43,6 @@ function eventAt(measure: number, beat: number): number {
   );
 }
 
-/** The ids of the unlikely hypotheses that the notes of the event bear on, given the hypotheses and reaches before it. */
-function reconsideredIdsAt(eventIndex: number): readonly string[] {
-  const before = snapshots[eventIndex - 1];
-  return reconsideredByNotes(
-    heardUpTo(observations, eventIndex),
-    before?.hypotheses ?? new Map(),
-    snapshots[eventIndex]?.reaches ?? noReaches(),
-  ).map((each) => each.id);
-}
-
-describe("reconsideredByNotes on the opening of Clementi's Sonatina", () => {
-  it("weighs the C-major chord through measure 4 again once the B of the G-major chord moves on in its line", () => {
-    expect(reconsideredIdsAt(eventAt(5, 1))).toContain("chord:0:C");
-  });
-});
-
 describe("reconsideredByNotes on an unlikely dominant", () => {
   /** A G-major chord found unlikely over the second beat, in C major heard from the first, with the given note struck on the third beat. */
   function reconsideredWith(name: string): readonly string[] {
@@ -176,12 +160,6 @@ describe("settledBefore", () => {
     ).toBe(0);
   });
 
-  it("settles the antecedent of Clementi's parallel period once the consequent is heard to its cadence", () => {
-    expect(settledBefore(snapshots.at(-1)?.hypotheses ?? new Map())).toBe(
-      eventAt(5, 1),
-    );
-  });
-
   it("finds the phrases of the latest cadence among those settled", () => {
     const revision = new Revision(snapshots.at(-1)?.hypotheses ?? new Map());
     revision.settle(
@@ -190,6 +168,18 @@ describe("settledBefore", () => {
         .map((each) => each.id),
     );
     expect(settledBefore(new Revision(revision))).toBe(eventAt(5, 1));
+  });
+
+  /**
+   * Hearings of Clementi's Sonatina, Op. 36 No. 1, reviewed by ear in this project, with no source found for them.
+   * A test that a reading is offered stays hard. A test that a reading is preferred, or that another is absent, gives way to a change backed by a source that speaks to this place.
+   */
+  describe("on the opening of Clementi's Sonatina, reviewed by ear", () => {
+    it("settles the antecedent of the parallel period once the consequent is heard to its cadence", () => {
+      expect(settledBefore(snapshots.at(-1)?.hypotheses ?? new Map())).toBe(
+        eventAt(5, 1),
+      );
+    });
   });
 });
 

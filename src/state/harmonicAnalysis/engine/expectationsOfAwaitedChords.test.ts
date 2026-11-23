@@ -47,21 +47,6 @@ describe("awaitedChordExpectations", () => {
       expect(outcomesOf(heardAfter(I, ii6, sixFour), OPENED)).toEqual([]);
     });
 
-    it("is met by the dominant in measure 7 of the Clementi", () => {
-      expect(
-        raised(
-          clementi,
-          "cadential-six-four:embellishing:six-four:41:G:Cadential",
-        )?.answers,
-      ).toEqual([
-        {
-          outcome: "Met",
-          at: 43,
-          by: { kind: "Reading", hypothesisId: "chord:43:D" },
-        },
-      ]);
-    });
-
     it("is met by V over the same bass", () => {
       expect(
         outcomesOf(
@@ -82,19 +67,6 @@ describe("awaitedChordExpectations", () => {
   });
 
   describe("of a tonicization", () => {
-    it("is met by the dominant that the applied chord of measure 6 of the Clementi leads to", () => {
-      expect(
-        raised(clementi, "tonicization:tonicization:numeral:chord:35-37:F♯ø7:C")
-          ?.answers,
-      ).toEqual([
-        {
-          outcome: "Met",
-          at: 37,
-          by: { kind: "Reading", hypothesisId: "chord:37:G" },
-        },
-      ]);
-    });
-
     it("names the applied chord and its goal", () => {
       expect(
         raised(clementi, "tonicization:tonicization:numeral:chord:35-37:F♯ø7:C")
@@ -124,6 +96,39 @@ describe("awaitedChordExpectations", () => {
           )
           .map((each) => each.outcome),
       ).toEqual(["Met"]);
+    });
+  });
+
+  /** Hearings of Clementi's Sonatina, Op. 36 No. 1, that follow from a textbook rule about the place. Each test cites the source and page, and stays a hard test. */
+  describe("on the opening of Clementi's Sonatina, from a source", () => {
+    // Kostka, Payne & Almén, p. 135: the cadential I⁶₄ resolves to a root-position V.
+    it("is met, for the cadential six-four of measure 7, by the dominant after it", () => {
+      expect(
+        raised(
+          clementi,
+          "cadential-six-four:embellishing:six-four:41:G:Cadential",
+        )?.answers,
+      ).toEqual([
+        {
+          outcome: "Met",
+          at: 43,
+          by: { kind: "Reading", hypothesisId: "chord:43:D" },
+        },
+      ]);
+    });
+
+    // Kostka, Payne & Almén, p. 276: a secondary leading-tone chord such as viiø⁷/V resolves to the chord it tonicizes, its leading tone rising and its seventh falling.
+    it("is met, for the applied chord of measure 6, by the dominant it leads to", () => {
+      expect(
+        raised(clementi, "tonicization:tonicization:numeral:chord:35-37:F♯ø7:C")
+          ?.answers,
+      ).toEqual([
+        {
+          outcome: "Met",
+          at: 37,
+          by: { kind: "Reading", hypothesisId: "chord:37:G" },
+        },
+      ]);
     });
   });
 });
