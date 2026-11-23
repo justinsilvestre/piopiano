@@ -309,6 +309,7 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
               ),
               model.rowsOpened,
               rowsShownFolded(model.isWindowShort),
+              model.rowsKept.lines,
             ).map((lane) => (
               <Fragment key={lane.layer}>
                 <LaneRow

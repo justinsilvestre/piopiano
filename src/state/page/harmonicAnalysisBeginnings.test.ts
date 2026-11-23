@@ -135,7 +135,7 @@ describe("withFollowedGroupsOnOneLine", () => {
     bars().find((bar) => bar.belief.hypothesis.id === id);
 
   it("puts the groups of the way of hearing followed on the first line", () => {
-    expect(bars().every((bar) => bar.isOnFirstLine)).toBe(true);
+    expect(bars().every((bar) => bar.line === 1)).toBe(true);
   });
 
   it("draws the group that begins on the chord closing the one before from that one's end", () => {

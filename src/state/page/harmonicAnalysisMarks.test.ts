@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { beliefsAt } from "#state/harmonicAnalysis/belief.ts";
 import {
   groupHeard,
   groupsAnalysis,
 } from "#state/page/harmonicAnalysisGroupsForTest.ts";
 import { markRankOf, marksOf } from "#state/page/harmonicAnalysisMarks.ts";
+import {
+  LAST_EVENT,
+  phrasesAnalysis,
+} from "#state/page/harmonicAnalysisPhrasesForTest.ts";
 
 describe("marksOf", () => {
   const [mark] = marksOf(
@@ -20,6 +25,24 @@ describe("marksOf", () => {
   it("says where the group may begin instead and how likely that is", () => {
     expect(mark?.sentence).toBe(
       "This group may begin here instead, at measure 1, beat 2. Nearly as likely.",
+    );
+  });
+});
+
+describe("marksOf, for a form of phrases", () => {
+  const pair = beliefsAt(phrasesAnalysis, LAST_EVENT).find(
+    (belief) => belief.hypothesis.id === "pair",
+  );
+  const [mark] = marksOf(
+    phrasesAnalysis,
+    pair ? [pair] : [],
+    () => "Behind",
+    () => "Plain",
+  );
+
+  it("says which form may begin there instead", () => {
+    expect(mark?.sentence).toBe(
+      "This phrase group may begin here instead, at measure 1, beat 1. Less likely.",
     );
   });
 });

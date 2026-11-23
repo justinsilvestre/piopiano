@@ -36,6 +36,7 @@ import {
   laneOf,
   withHeldHarmoniesTakingIn,
 } from "#state/page/harmonicAnalysisHeldHarmony.ts";
+import { withLines } from "#state/page/harmonicAnalysisLines.ts";
 import type { Stretch } from "#state/page/harmonicAnalysisStretch.ts";
 
 /** Rival readings of the same notes, from the likeliest down, each with how it differs from the chords heard. */
@@ -94,7 +95,7 @@ export function barsWithGroupsAt(
 
 /**
  * The bars with each group or phrase drawn once whatever its beginning (see `withBeginningsMerged`), each group closed by a cadence drawn up to that cadence (see `withClosedEnds`),
- * and the groups of the way of hearing followed on the first line (see `withFollowedGroupsOnOneLine`).
+ * the groups of the way of hearing followed on the first line (see `withFollowedGroupsOnOneLine`), and every bar of those rows on the line it is drawn for (see `withLines`).
  */
 function withGroupsAndPhrasesJoined(
   analysis: Analysis,
@@ -103,10 +104,15 @@ function withGroupsAndPhrasesJoined(
   shown: readonly Shown[],
 ): readonly Shown[] {
   const merged = withBeginningsMerged(analysis, eventIndex, shown, chosenId);
-  return withFollowedGroupsOnOneLine(
+  return withLines(
     analysis,
     eventIndex,
-    withClosedEnds(analysis, eventIndex, merged),
+    chosenId,
+    withFollowedGroupsOnOneLine(
+      analysis,
+      eventIndex,
+      withClosedEnds(analysis, eventIndex, merged),
+    ),
   );
 }
 

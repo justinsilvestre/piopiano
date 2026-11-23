@@ -24,7 +24,7 @@ import {
   type BarPiece,
   barPiecesOf,
 } from "#state/page/harmonicAnalysisBarPieces.ts";
-import type { Shown } from "#state/page/harmonicAnalysisBarsShown.ts";
+import type { Line, Shown } from "#state/page/harmonicAnalysisBarsShown.ts";
 import {
   barsWithGroupsAt,
   type ChordGroup,
@@ -85,6 +85,8 @@ export type Bar = Readonly<{
   marks?: readonly Mark[];
   /** Whether the bar is a group closed by its cadence, ending with a firm edge in line with the end of the cadence's bar. */
   isClosed?: boolean;
+  /** On the groups and phrases rows, which line the bar is drawn on, as the fold keeps the first lines (see `harmonicAnalysisLines.ts`); other bars of those rows have none. */
+  line?: Line;
   /** The time up to which the bar's row holds no other bar, so that a label too long for the bar may run on that far. */
   roomEnd: number;
   /**
