@@ -67,6 +67,7 @@ import { resolvesSixFour } from "#state/harmonicAnalysis/engine/layers/chords/re
 import { behindDominantSeventh } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindDominantSeventh.ts";
 import { behindEarlierBeat } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindEarlierBeat.ts";
 import { behindEmbellishingChord } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindEmbellishingChord.ts";
+import { behindLoneBeat } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindLoneBeat.ts";
 import { behindLoneLine } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindLoneLine.ts";
 import { behindOldChord } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindOldChord.ts";
 import { behindOneFunction } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindOneFunction.ts";
@@ -724,6 +725,7 @@ export function revised(
 const BEHIND_RULES: readonly BehindRule[] = [
   behindOneFunction,
   behindEarlierBeat,
+  behindLoneBeat,
   behindOldChord,
   behindWithoutDissonance,
   behindDominantSeventh,

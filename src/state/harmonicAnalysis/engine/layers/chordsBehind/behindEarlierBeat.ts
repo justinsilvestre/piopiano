@@ -78,17 +78,7 @@ function earlierBeginningOf(
 ): number | undefined {
   let found: number | undefined;
   for (const beat of earlierBeatStarts(heard, start)) {
-    const between = soundingBetween(heard, beat, start);
-    if (
-      !isSoundingThroughout(heard, beat, start) ||
-      !between.every(
-        (note) =>
-          isMember(chord, note) ||
-          isDelayingTone(heard, note, { chord, beat, start }) ||
-          isWeakDissonance(heard, note, { beat, start }),
-      )
-    )
-      break;
+    if (!isHeardFromBeat(heard, chord, { beat, start })) break;
     if (
       weightOf(heard, beat) > weightOf(heard, start) &&
       (found === undefined || weightOf(heard, beat) >= weightOf(heard, found))
@@ -96,6 +86,26 @@ function earlierBeginningOf(
       found = beat;
   }
   return found;
+}
+
+/**
+ * Whether the chord can be heard from the beat up to the event where it opened:
+ * some note sounds throughout, and every note sounding is a member of the chord, a dissonance that delays one, or a weaker ornamental note.
+ */
+export function isHeardFromBeat(
+  heard: Heard,
+  chord: Chord,
+  { beat, start }: Readonly<{ beat: number; start: number }>,
+): boolean {
+  return (
+    isSoundingThroughout(heard, beat, start) &&
+    soundingBetween(heard, beat, start).every(
+      (note) =>
+        isMember(chord, note) ||
+        isDelayingTone(heard, note, { chord, beat, start }) ||
+        isWeakDissonance(heard, note, { beat, start }),
+    )
+  );
 }
 
 /**

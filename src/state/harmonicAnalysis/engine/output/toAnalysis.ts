@@ -315,11 +315,13 @@ function claimOf(
 
 /**
  * What a chord offered behind the preferred chord is, by the rule that offers it, as the screen says it beside the chord's own claim.
- * Only the first two are the preferred chord's own notes heard again; the others are other chords the music could be heard as.
+ * Only the first three are the preferred chord's own notes heard again; the others are other chords the music could be heard as.
  */
 const BEHIND_CLAIMS: Readonly<Record<string, string>> = {
   earlierBeat:
     "It is a second hearing of the likelier chord, as if it began on this stronger beat.",
+  loneBeat:
+    "It is a second hearing of the chord that follows, as if it began on this note, which sounds alone and already belongs to it.",
   oldChordThroughBeat:
     "It is a second hearing of these notes, as if the chord before were held until the new chord's notes arrive.",
   oneFunction:
