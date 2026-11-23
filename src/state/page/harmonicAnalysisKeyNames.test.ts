@@ -6,6 +6,7 @@ import {
   cadentialSixFour,
   passingDominantChord,
 } from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
+import { tonicization } from "#state/harmonicAnalysis/patterns/numeral.ts";
 import { phrasePairNotPeriod } from "#state/harmonicAnalysis/patterns/period.ts";
 import {
   keyReadingNamed,
@@ -97,6 +98,18 @@ describe("readingNamed", () => {
     over("passing", "V⁴₃ passing", ["V43"], passingDominantChord),
     over("picardy", "Picardy third", ["six-four"], picardyThird),
     {
+      ...over("V/V", "G: V⁷/V", ["chord-Am/E", "key-G"]),
+      shortLabel: "V⁷/V",
+    },
+    {
+      id: "tonicized",
+      layer: "Key",
+      label: "V tonicized",
+      claim: "",
+      dependsOn: ["V/V"],
+      pattern: tonicization,
+    },
+    {
       id: "pair",
       layer: "Phrase",
       label: phrasePairNotPeriod.name,
@@ -141,6 +154,10 @@ describe("readingNamed", () => {
 
   it("names a key by its relation to the home key", () => {
     expect(named("key-G").label).toBe("G major, the dominant key");
+  });
+
+  it("names a tonicization for the chord it leans to", () => {
+    expect(named("tonicized").label).toBe("leans to its V, D major");
   });
 
   it("names a form of phrase as the textbook does", () => {
