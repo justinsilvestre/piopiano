@@ -134,6 +134,37 @@ describe("chordsBehind", () => {
     expect(companionOf(chords)).toBeUndefined();
   });
 
+  describe("where the same chord from the same start was heard as a chord of its own", () => {
+    /** The chords offered at the end of the passage where D minor was heard from the leader's start as a chord of its own, with the status given. */
+    const offeredBeside = (status: ChordHypothesis["status"]) => {
+      const snapshot = lastSnapshot();
+      const hypotheses = new Revision(snapshot.hypotheses);
+      const leader = hypotheses.get(LEADER) as ChordHypothesis;
+      const own = { ...leader, id: "chord:1:Dm", chord: chord("D", "Minor") };
+      hypotheses.set(own.id, { ...own, status });
+      const ranking = snapshot.rankings.Chord;
+      if (ranking === undefined) throw new Error("No chord ranking.");
+      return chordsBehind(
+        snapshot.heard,
+        hypotheses,
+        ranking,
+        C_MAJOR,
+        [ruleOffering(chord("D", "Minor"))],
+        () => false,
+      ).chords;
+    };
+
+    it("offers no copy while that chord is live", () => {
+      expect(companionOf(offeredBeside("Ended"))).toBeUndefined();
+    });
+
+    it("offers the chord once the ranking has set that chord aside", () => {
+      expect(companionOf(offeredBeside("Unlikely"))?.chord).toEqual(
+        chord("D", "Minor"),
+      );
+    });
+  });
+
   it("sets the chord offered aside with its leader", () => {
     const { chords } = offeredAtEnd(ruleOffering(chord("D", "Minor")));
     const offered = companionOf(chords) as ChordHypothesis;

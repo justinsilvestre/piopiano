@@ -246,6 +246,64 @@ describe("openedChords", () => {
     });
   });
 
+  describe("from a beat of one pitch class alone, which the chord before lacks, once the beat has passed", () => {
+    /** A C major triad for a beat, a G dominant seventh for a beat, and the given note alone from the time given. */
+    const afterCAndG7 = (name: string, at = 1 / 2): readonly TestEvent[] => [
+      {
+        at: 0,
+        notes: [
+          { name: "C3", length: 1 / 4, hand: "LeftHand" },
+          { name: "C4", length: 1 / 4 },
+          { name: "E4", length: 1 / 4 },
+          { name: "G4", length: 1 / 4 },
+        ],
+      },
+      {
+        at: 1 / 4,
+        notes: [
+          { name: "G2", length: 1 / 4, hand: "LeftHand" },
+          { name: "B3", length: 1 / 4 },
+          { name: "D4", length: 1 / 4 },
+          { name: "F4", length: 1 / 4 },
+        ],
+      },
+      { at, notes: [{ name, length: 1 / 4 }] },
+    ];
+
+    it("opens the primary triad of the key that holds it", () => {
+      expect(
+        chordAt(snapshotsOf(afterCAndG7("E5")), 3, "chord:2:C"),
+      ).toBeDefined();
+    });
+
+    it("opens nothing while the beat is under way", () => {
+      expect(
+        chordAt(snapshotsOf(afterCAndG7("E5")), 2, "chord:2:C"),
+      ).toBeUndefined();
+    });
+
+    it("opens no other triad that holds it", () => {
+      expect(
+        chordAt(snapshotsOf(afterCAndG7("E5")), 3, "chord:2:Am"),
+      ).toBeUndefined();
+    });
+
+    it("opens each primary triad that holds it", () => {
+      const snapshots = snapshotsOf(afterCAndG7("C5"));
+      expect(
+        ["chord:2:C", "chord:2:F"].every(
+          (id) => chordAt(snapshots, 3, id) !== undefined,
+        ),
+      ).toBe(true);
+    });
+
+    it("opens nothing from a note alone off the beat", () => {
+      expect(
+        chordAt(snapshotsOf(afterCAndG7("E5", 9 / 16)), 3, "chord:2:C"),
+      ).toBeUndefined();
+    });
+  });
+
   describe("from its notes struck again on the next beat while it is still open", () => {
     /** The given first beat, then C3, E♭4 and G4 struck on the second beat. */
     const thenCMinor = (
@@ -722,16 +780,25 @@ describe("openedChords after a rest of more than a second", () => {
     { at: 0, notes: [left("D3", 0.25), right("F#4", 0.25), right("A4", 0.25)] },
     { at: 0.75, notes: [left("C#3", 0.25), right("C#5", 0.25)] },
   ];
-  const isOpenAt = (events: readonly TestEvent[], name: string) =>
-    [...(snapshotsOf(events)[1]?.hypotheses.values() ?? [])].some(
-      (each) => each.kind === "Chord" && each.id.endsWith(`:${name}`),
+  /** Whether a chord on A opens holding the A struck before the rest. */
+  const holdsAFromBeforeRest = (events: readonly TestEvent[]) => {
+    const snapshot = snapshotsOf(events)[1];
+    const before = (snapshot?.heard.notes ?? [])
+      .filter((note) => note.eventIndex === 0 && note.pitchClass === 9)
+      .map((note) => note.id);
+    return [...(snapshot?.hypotheses.values() ?? [])].some(
+      (each) =>
+        each.kind === "Chord" &&
+        each.id.endsWith(":A") &&
+        each.memberIds.some((id) => before.includes(id)),
     );
+  };
 
   it("counts the bass note heard before the rest toward the chord", () => {
-    expect(isOpenAt(bassBeforeRest, "A")).toBe(true);
+    expect(holdsAFromBeforeRest(bassBeforeRest)).toBe(true);
   });
 
   it("does not count an upper part's note heard before the rest", () => {
-    expect(isOpenAt(upperBeforeRest, "A")).toBe(false);
+    expect(holdsAFromBeforeRest(upperBeforeRest)).toBe(false);
   });
 });

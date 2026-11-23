@@ -18,14 +18,15 @@ const TOLERANCE = 1 / 1024;
 
 /**
  * The events that begin a beat where the best path takes no chord, from the start of that stretch up to where the leader begins,
- * and those within the last measure heard where the best path takes the leader.
+ * and those within the last measure heard where the best path takes the leader, or within the measure up to the event given.
  */
 export function beatsUnderLeader(
   heard: Heard,
   leader: ChordHypothesis,
   chordAt: (event: number) => ChordHypothesis | undefined,
+  lastCounted = heard.eventIndex,
 ): readonly number[] {
-  const latest = heard.events[heard.eventIndex];
+  const latest = heard.events[lastCounted];
   if (latest === undefined) return [];
   let first = leader.start;
   while (first > 0 && chordAt(first - 1) === undefined) first--;
