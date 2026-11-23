@@ -75,6 +75,23 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* On a laptop's shorter window, the header and the stepping buttons take less room, leaving it to the rows under the score. */
+@media (max-height: 860px) {
+  .page-analysis {
+    padding-top: 6px;
+    padding-bottom: 8px;
+  }
+
+  .analysis-title {
+    font-size: 1.15rem;
+  }
+
+  .analysis-transport {
+    min-height: 38px;
+    margin: 4px 0 6px;
+  }
+}
+
 /* Which analysis of the passage is shown */
 
 .analysis-source {
