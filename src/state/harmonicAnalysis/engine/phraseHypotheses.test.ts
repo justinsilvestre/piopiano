@@ -298,6 +298,20 @@ describe("phrases heard by the engine where the music stops", () => {
   it("hears the phrase under way closed by that cadence once the music stops", () => {
     expect(hasPassedNoCadence(-1)).toBe(false);
   });
+
+  it("hears two measures to a last cadence after a period as going on, not as a phrase that closes, once the music stops", () => {
+    const withTail = snapshotsOf(
+      chords(...antecedent, ...consequent, ii6, V7, I, I),
+    );
+    expect(
+      withTail
+        .at(-1)
+        ?.hypotheses.get("phrase-begun:16")
+        ?.reasons.find(
+          (each) => each.condition === phraseConditions.noCadenceYet,
+        )?.isMet,
+    ).toBe(true);
+  });
 });
 
 describe("cadenced groups heard by the engine", () => {

@@ -502,6 +502,9 @@ function phraseId(
  * A conclusive cadence, authentic or plagal (Kostka, Payne & Almén, p. 149), closes it as its tonic arrives; a progressive one only once its goal chord has ended.
  * Where the music stops, no later cadence came for the unit to be heard going on to, so every cadence it went on past closes it where a unit from its start to that cadence is heard, however typical in length:
  * cadences close phrases (Kostka, Payne & Almén, p. 147), and the last note of the music ends one (Temperley, The Cognition of Basic Musical Structures, p. 71).
+ * That holds only for a unit of at least four measures, the shorter typical length of a phrase (Burstein & Straus, p. 488).
+ * Music after a cadence up to a four-measure phrase may be postcadential, a codetta, which can hold cadential content of its own (Caplin, Cadence, p. 38, and glossary, p. 584),
+ * so a shorter unit is not heard as one that should have closed there.
  */
 function phraseUnderWay(
   heard: Heard,
@@ -519,7 +522,9 @@ function phraseUnderWay(
   const { conditions } = level;
   const isPassedAsTypical = (goal: number) =>
     typicalityCost(heard, start, goal) === 0 ||
-    (hasStopped(heard) && isUnitTo(goal));
+    (hasStopped(heard) &&
+      isUnitTo(goal) &&
+      measuresBetween(heard, start, goal) >= SHORTEST_TYPICAL);
   const passed = cadences.filter(
     (each) =>
       isHeardAsGoal(each) &&
@@ -630,7 +635,9 @@ function typicalityWorkedOut(
 ): number {
   const measures = measuresBetween(heard, start, goalStart);
   const fromTypical = Math.min(
-    ...[4, LONGEST_TYPICAL].map((typical) => Math.abs(measures - typical)),
+    ...[SHORTEST_TYPICAL, LONGEST_TYPICAL].map((typical) =>
+      Math.abs(measures - typical),
+    ),
   );
   const goal = heard.events[goalStart];
   const downbeat = goal === undefined ? 0 : metricWeight(0, goal.timeSignature);
@@ -655,6 +662,9 @@ export function overlengthCost(
 
 /** The longer of the two typical lengths of a phrase of a period or phrase pair, in measures (Burstein & Straus, p. 488). */
 const LONGEST_TYPICAL = 8;
+
+/** The shorter of the two typical lengths of a phrase of a period or phrase pair, in measures (Burstein & Straus, p. 488). */
+const SHORTEST_TYPICAL = 4;
 
 /**
  * Whether the measure of melody from the event begins as the phrase did, at the same place in the measure.
