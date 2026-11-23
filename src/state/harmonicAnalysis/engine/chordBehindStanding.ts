@@ -132,12 +132,26 @@ function bassesOver(
     companion.start < leader.start
       ? companion.basses.filter((each) => each.from < leader.start)
       : [];
-  const stretches = [...before, ...leader.basses]
-    .filter((each) => end === undefined || each.from < end)
-    .map(({ from, noteId }) => ({ from, noteId }));
+  const stretches = fromStart(
+    [...before, ...leader.basses].filter(
+      (each) => end === undefined || each.from < end,
+    ),
+    companion.start,
+  );
   return stretches.length === 0
     ? []
     : bassesUnder(heard, companion.chord, stretches);
+}
+
+/** The stretches of bass from the start given: the one sounding there begins there, and those before it are left out. */
+function fromStart(
+  stretches: readonly BassUnder[],
+  start: number,
+): readonly Readonly<{ from: number; noteId: number | undefined }>[] {
+  const first = stretches.filter((each) => each.from <= start).length - 1;
+  return stretches
+    .slice(Math.max(first, 0))
+    .map(({ from, noteId }) => ({ from: Math.max(from, start), noteId }));
 }
 
 /** The chord with the status given, keeping the condition its rule offered it on, and the finding behind the status, if any. */

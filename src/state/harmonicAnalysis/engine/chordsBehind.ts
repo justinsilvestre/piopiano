@@ -31,25 +31,31 @@ import {
 } from "#state/harmonicAnalysis/patterns/chord.ts";
 import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 
+/** A chord a rule offers behind a leader, with the condition it meets, and the event it begins at where that is not the leader's start. */
+type Offer = Readonly<{ chord: Chord; reason: Reason; start?: number }>;
+
 /** A rule that offers a chord behind a leader, by name, and where the chord it offers stops holding beside the leader. */
 export type BehindRule = Readonly<{
   name: string;
   /**
-   * The chord offered behind the leader, with the condition it meets, or none,
-   * given the key heard likeliest after the event before and the chord the best path takes just before the leader, where the path changes chord at the leader's start.
-   * It begins where the leader begins, unless the rule gives an earlier event.
+   * The chord or chords offered behind the leader, or none,
+   * given the key heard likeliest after the event before, the chord the best path takes just before the leader, where the path changes chord at the leader's start,
+   * and the chord the best path takes at any event.
+   * Each begins where the leader begins, unless the rule gives another event.
    */
   offerOf: (
     heard: Heard,
     leader: ChordHypothesis,
     key: Key | undefined,
     before: ChordHypothesis | undefined,
-  ) => Readonly<{ chord: Chord; reason: Reason; start?: number }> | undefined;
-  /** The event at which the chord offered stops holding beside the leader, once heard. */
+    chordAt: (event: number) => ChordHypothesis | undefined,
+  ) => Offer | readonly Offer[] | undefined;
+  /** The event at which the chord offered from the start given stops holding beside the leader, once heard. */
   endOf: (
     heard: Heard,
     leader: ChordHypothesis,
     chord: Chord,
+    start: number,
   ) => number | undefined;
   /** The notes the chord offered holds up to its end, where they are not its leader's. */
   membersOf?: (
@@ -96,29 +102,39 @@ export function chordsBehind(
         chordId(each.chord) === chordId(chord)
       );
     });
+  const chordAt = (event: number) => {
+    const segment = ranking.best.find(
+      (each) => each.from <= event && event < each.to,
+    );
+    const chord = hypotheses.get(segment?.id ?? "");
+    return chord?.kind === "Chord" ? chord : undefined;
+  };
   const offered = leaders
     .filter((leader) => isLive(leader) && shortfallOf(leader.id) === 0)
     .flatMap((leader) =>
-      rules.flatMap((rule) => {
-        const offer = rule.offerOf(
-          heard,
-          leader,
-          key,
-          chordBefore(hypotheses, ranking, leader),
-        );
-        if (offer === undefined) return [];
-        const start = offer.start ?? leader.start;
-        const companion = newCompanion(heard, leader, rule.name, {
-          ...offer,
-          start,
-          before: bassesBefore(heard, hypotheses, ranking, leader, start),
-        });
-        return hypotheses.has(companion.id) ||
-          isOwnReading(start, offer.chord) ||
-          (start < leader.start && isPreferredAt(start, offer.chord))
-          ? []
-          : [companion];
-      }),
+      rules.flatMap((rule) =>
+        offersOf(
+          rule.offerOf(
+            heard,
+            leader,
+            key,
+            chordBefore(hypotheses, ranking, leader),
+            chordAt,
+          ),
+        ).flatMap((offer) => {
+          const start = offer.start ?? leader.start;
+          const companion = newCompanion(heard, leader, rule.name, {
+            ...offer,
+            start,
+            before: bassesBefore(heard, hypotheses, ranking, leader, start),
+          });
+          return hypotheses.has(companion.id) ||
+            isOwnReading(start, offer.chord) ||
+            (start < leader.start && isPreferredAt(start, offer.chord))
+            ? []
+            : [companion];
+        }),
+      ),
     );
   const chords = [...listed.filter(isOfferedBehind), ...offered]
     .filter((each) => !isSettled(each.id))
@@ -127,7 +143,7 @@ export function chordsBehind(
       const rule = rules.find((each) => each.name === companion.behind?.rule);
       const end =
         leader?.kind === "Chord" && rule !== undefined
-          ? rule.endOf(heard, leader, companion.chord)
+          ? rule.endOf(heard, leader, companion.chord, companion.start)
           : companion.start;
       return withBehindStanding(heard, companion, {
         leader: leader?.kind === "Chord" ? leader : undefined,
@@ -142,6 +158,13 @@ export function chordsBehind(
     chords,
     ranking: withCompanions(ranking, chords, hypotheses, shortfallOf),
   };
+}
+
+function offersOf(
+  offered: Offer | readonly Offer[] | undefined,
+): readonly Offer[] {
+  if (offered === undefined) return [];
+  return "chord" in offered ? [offered] : offered;
 }
 
 /** The chord the best path takes at the event before the leader begins, where the path changes chord at the leader's start. */
@@ -297,7 +320,9 @@ function inLeadersPlace(
       ? companion.start
       : Math.max(leader.from, companion.start);
   const to = Math.min(leader.to, companion.end ?? leader.to);
-  if (to <= Math.max(from, leader.from)) return path;
+  if (to <= from) return path;
+  if (to <= leader.from)
+    return withSegmentBefore(path, companion.id, { from, to });
   return path.flatMap((segment) => {
     if (segment.to <= from || to <= segment.from) return [segment];
     return [
@@ -306,4 +331,23 @@ function inLeadersPlace(
       ...(to < segment.to ? [{ ...segment, from: to }] : []),
     ];
   });
+}
+
+/** The path with the chord offered in place of whatever it takes over a stretch that ends before the leader begins, where the path may take no chord at all. */
+function withSegmentBefore(
+  path: readonly Segment[],
+  id: string,
+  { from, to }: Readonly<{ from: number; to: number }>,
+): readonly Segment[] {
+  const outside = path.flatMap((segment) =>
+    segment.to <= from || to <= segment.from
+      ? [segment]
+      : [
+          ...(segment.from < from ? [{ ...segment, to: from }] : []),
+          ...(to < segment.to ? [{ ...segment, from: to }] : []),
+        ],
+  );
+  return [...outside, { id, from, to }].sort(
+    (one, other) => one.from - other.from,
+  );
 }
