@@ -141,6 +141,30 @@ describe("toAnalysis, on the opening of Clementi's Sonatina", () => {
   });
 });
 
+describe("toAnalysis, for chords offered behind the likelier chord in Clementi's Sonatina", () => {
+  const claimOf = (id: string) =>
+    hypothesesOf(engineClementiSonatina()).find((each) => each.id === id)
+      ?.claim;
+
+  it("says a chord a lone line implies is one the beat's first note could belong to", () => {
+    expect(claimOf("chord:0:C:behind:loneLine:F")).toBe(
+      "The notes here form an F-major triad, with C in the bass. The beat begins with one note on its own, and this chord is one that note could belong to.",
+    );
+  });
+
+  it("says a chord under accented dissonances is the one they move into by step", () => {
+    expect(claimOf("chord:0:C:behind:oneMember:F")).toBe(
+      "The notes here form an F-major triad, with C in the bass. At the start of the beat only the bass belongs to this chord, and the notes above it move by step into it.",
+    );
+  });
+
+  it("says a chord of the same notes on another root does the same job in the key", () => {
+    expect(claimOf("chord:0:C:behind:oneFunction:Am")).toBe(
+      "The notes here form an A-minor triad, with C in the bass. The same notes can be heard as this chord or as the likelier one, and the two chords do the same job in the key.",
+    );
+  });
+});
+
 describe("asEmerging", () => {
   const recovery: Revision = {
     hypothesisId: "closing-section:4:9",
