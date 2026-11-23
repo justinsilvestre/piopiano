@@ -203,15 +203,13 @@ describe("lanes, for an analysis that ranks its hypotheses", () => {
     expect([leadsAt1("key:0:C"), leadsAt1("key:0:Am")]).toContain(false);
   });
 
-  // This works out the lanes at every event of the passage twice, which takes a few seconds under the load of the whole run.
+  // This works out the lanes at every event of the passage twice: once for the rows kept, once for the bars at each event.
   it("gives the Roman numerals lane only the rows its bars ever need", () => {
+    const rowsKept = allRowsOf(ranked, undefined).lanes;
     const numeralsAt = (eventIndex: number) =>
-      lanes(
-        ranked,
-        eventIndex,
-        undefined,
-        allRowsOf(ranked, undefined).lanes,
-      ).find((lane) => lane.layer === "Function");
+      lanes(ranked, eventIndex, undefined, rowsKept).find(
+        (lane) => lane.layer === "Function",
+      );
     const needed = Math.max(
       ...ranked.events.map((_, eventIndex) =>
         Math.max(
