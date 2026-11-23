@@ -705,4 +705,41 @@ describe("likelihoodsAmong, for a half cadence that closes a cadenced group on t
       likelihoodOfHalfCadence(...chordBefore(SUPERTONIC), pedalSixFourBefore),
     ).toBe(1);
   });
+
+  describe("where a chord offered behind the chord before reads it otherwise", () => {
+    /** The chord before, from event 2 to 4, read again behind itself as the reading given. */
+    const readingBehind = (reading: Before) => [
+      {
+        ...chordForTest("chord-behind", [2, 4]),
+        chord: chordOf(reading),
+        behind: { leaderId: "chord-before", rule: "test" },
+      },
+      {
+        ...numeralForTest("numeral-behind", [2, 4], ["chord-behind", "key"]),
+        ...reading,
+      },
+    ];
+
+    it("finds it as likely as any where only that reading embellishes chords on its root", () => {
+      expect(
+        likelihoodOfHalfCadence(
+          ...chordBefore(TONIC_SIX_FOUR),
+          ...readingBehind(TONIC_SIX_FOUR),
+          {
+            ...pedalSixFourBefore,
+            restsOn: ["first-dominant-chord", "chord-behind", "goal-chord"],
+          },
+        ),
+      ).toBe(1);
+    });
+
+    it("finds it no likelier than a half where only that reading is a pre-dominant", () => {
+      expect(
+        likelihoodOfHalfCadence(
+          ...chordBefore(DOMINANT),
+          ...readingBehind(SUPERTONIC),
+        ),
+      ).toBe(0.5);
+    });
+  });
 });
