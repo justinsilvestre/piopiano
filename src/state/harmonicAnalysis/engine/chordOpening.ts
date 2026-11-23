@@ -29,12 +29,13 @@
  * Where a six-four's sixth and fourth resolve, the root-position chord on its bass opens there, even where a chord still open would take its notes,
  * and whether the six-four ends there or goes on because the resolving notes pass on down by step:
  * the six-four embellishes that chord, which sounds from where they resolve (Burstein & Straus, pp. 224–25, 235; Kostka, Payne & Almén, pp. 135, 139).
- * Where notes held over a new bass from the chord before resolve by step into the chord on that bass, that chord opens from where the bass arrived,
+ * Where the notes sounding over a new bass after its dominant resolve by step into the chord on that bass within the measure, that chord opens from where the bass arrived,
  * as the tonic does under the dominant's notes at a cadence (Kostka, Payne & Almén, pp. 195, 198).
  */
 
 import { equals } from "#core/equals.ts";
 import type { Segment } from "#state/harmonicAnalysis/analysis.ts";
+import { delayingResolutionOf } from "#state/harmonicAnalysis/engine/accentedDissonance.ts";
 import { assumptions } from "#state/harmonicAnalysis/engine/assumptions.ts";
 import {
   firstMemberInBass,
@@ -54,6 +55,10 @@ import {
   struckAt,
   suspensionResolutionOf,
 } from "#state/harmonicAnalysis/engine/chordJudge.ts";
+import {
+  approachOver,
+  type Pending,
+} from "#state/harmonicAnalysis/engine/decoration.ts";
 import { varianceCostsAmong } from "#state/harmonicAnalysis/engine/harmonicVariance.ts";
 import {
   type ChordHypothesis,
@@ -90,6 +95,7 @@ import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
   bassAt,
   type Heard,
+  nextInLine,
   noteOf,
   previousInLine,
   previousInPart,
@@ -109,6 +115,7 @@ import {
   spelledMembers,
   symbolOf,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
+import { motionBetween } from "#state/harmonicAnalysis/patterns/embellishment.ts";
 import {
   dominantSeventhOf,
   type Key,
@@ -400,12 +407,16 @@ function resolutionPassedOn(
 }
 
 /**
- * The chords on a new bass that notes held over it from the chord before resolve into, as the next notes are struck within a beat on a beat no stronger,
- * each heard from where that bass arrived, with the held notes as its suspensions and retardations.
- * A bass note struck alone on another member of the chord before the resolution is part of the figure (see `isBassAloneUnder`).
- * A suspension holds a tone of the chord before after the other parts, the bass among them, have moved on to the next chord (Kostka, Payne & Almén, p. 195),
- * prepared by a note of the chord before and resolving down by step, and a retardation resolves up by step (Burstein & Straus, pp. 130, 133).
- * So the chord begins as soon as its bass arrives, as the tonic does under the dominant's notes at a cadence, rather than being heard as another chord over that bass (Kostka, Payne & Almén, p. 198).
+ * The chords on a new bass that the notes sounding over it from the chord before resolve into by step, as the next notes are struck within the measure on a beat no stronger,
+ * each heard from where that bass arrived, with the notes over it as its suspensions, retardations and appoggiaturas.
+ * Bass notes struck alone on members of the chord before the resolution are part of the figure (see `isBassAloneUnder`).
+ * A suspension holds a tone of the chord before after the other parts, the bass among them, have moved on to the next chord, whether or not it is tied to its preparation,
+ * and resolves down by step (Kostka, Payne & Almén, p. 195); a retardation resolves up by step (p. 198; Burstein & Straus, p. 133);
+ * and an accented appoggiatura is reached by leap and left by step (Kostka, Payne & Almén, pp. 205–206).
+ * A dissonance needs only to be closely followed by a note a step away, however it is approached (Temperley, *Cognition*, p. 153).
+ * At a cadence in the Classical style, retardations combine with suspensions over the tonic's bass, and the chord begins as soon as its bass arrives,
+ * rather than being heard as another chord over that bass (Kostka, Payne & Almén, p. 198).
+ * Other tones may come between a suspension and its resolution (p. 197), so the resolution may come later than a beat; within the measure is a choice of the analysis.
  * A bass already sounding before is a pedal point, which starts as a member of the chords above it (p. 210), and a sixth and fourth together above the bass are a six-four (p. 135);
  * neither opens a chord here, and nor does a bass that no dominant of it comes before.
  */
@@ -413,20 +424,29 @@ function resolvedSuspensions(
   heard: Heard,
   context: Context,
 ): readonly Judgement[] {
-  const latest = heard.eventIndex;
-  const nearest = lastStruckBefore(heard, latest);
-  const beforeBassAlone =
-    nearest === undefined || struckAt(heard, nearest).length !== 1
-      ? undefined
-      : lastStruckBefore(heard, nearest);
-  return [nearest, beforeBassAlone].flatMap((arrival) =>
-    arrival === undefined
-      ? []
-      : suspensionsResolvedFrom(heard, context, arrival),
+  return arrivalsBefore(heard, heard.eventIndex).flatMap((arrival) =>
+    suspensionsResolvedFrom(heard, context, arrival),
   );
 }
 
-/** The chords on a new bass arriving at the given event that notes held over it resolve into at the latest event. */
+/**
+ * The events a bass may have arrived at before the latest event, within its measure: the last event at which notes are struck,
+ * and, past events that strike a single note, the one before each.
+ */
+function arrivalsBefore(heard: Heard, latest: number): readonly number[] {
+  const found: number[] = [];
+  for (
+    let event = lastStruckBefore(heard, latest);
+    event !== undefined && isInMeasureOf(heard, event, latest);
+    event = lastStruckBefore(heard, event)
+  ) {
+    found.push(event);
+    if (struckAt(heard, event).length !== 1) break;
+  }
+  return found;
+}
+
+/** The chords on a new bass arriving at the given event that the notes sounding over it resolve into at the latest event. */
 function suspensionsResolvedFrom(
   heard: Heard,
   context: Context,
@@ -444,7 +464,6 @@ function suspensionsResolvedFrom(
     struck.length === 0 ||
     !isNewBassAt(heard, bass, arrival) ||
     bassAt(heard, latest)?.pitchClass !== bass.pitchClass ||
-    !isWithinBeatOf(heard, arrival, latest) ||
     !isNoWeakerThan(heard, arrival, latest) ||
     !isAfterDominantOf(context.chords, arrival, bass)
   )
@@ -464,21 +483,39 @@ function suspensionsResolvedFrom(
       !isSixFour(bass, held) &&
       between.every((event) => isBassAloneUnder(heard, event, chord, held)) &&
       struck.every((note) => notes.includes(note)) &&
-      held.every(
-        (note) =>
-          isPrepared(heard, note, arrival) &&
-          suspensionResolutionOf(chord, note.midi, struck) !== undefined,
-      );
+      held.every((note) => isResolvedInto(heard, chord, note));
     return isFigure && isEnough(chord, notes, context.likeliestKey)
       ? suspendedOver(
           heard,
           { chord, notes, doubts: [] },
           arrival,
-          new Set(held.map((note) => note.id)),
+          held,
           context,
         )
       : [];
   });
+}
+
+/**
+ * Whether the notes struck at the latest event resolve the note into the chord by step, read in its voice:
+ * where its line goes on, the note that carries on its voice (see `delayingResolutionOf`) is that resolution,
+ * and where it has no next note, as an inner voice of a block chord often has none, a member a step from it is struck.
+ */
+function isResolvedInto(
+  heard: Heard,
+  chord: Chord,
+  note: ObservedNote,
+): boolean {
+  const latest = heard.eventIndex;
+  const struck = struckAt(heard, latest);
+  if (suspensionResolutionOf(chord, note.midi, struck) === undefined)
+    return false;
+  if (nextInLine(heard, note) === undefined) return true;
+  const resolution = delayingResolutionOf(heard, note, latest);
+  return (
+    resolution?.eventIndex === latest &&
+    pitchClassesOf(chord).includes(resolution.pitchClass)
+  );
 }
 
 /** The last event before the given one at which a note is struck. */
@@ -488,27 +525,27 @@ function lastStruckBefore(heard: Heard, event: number): number | undefined {
   return undefined;
 }
 
+/** Whether the two events fall in the same measure. */
+export function isInMeasureOf(
+  heard: Heard,
+  first: number,
+  second: number,
+): boolean {
+  const from = heard.events[first];
+  const to = heard.events[second];
+  return (
+    from !== undefined &&
+    to !== undefined &&
+    Math.abs(from.measureStart - to.measureStart) < TOLERANCE
+  );
+}
+
 /** Whether the bass is struck at the event on a pitch class that the bass just before did not have, so that it arrives there rather than going on as a pedal. */
 function isNewBassAt(heard: Heard, bass: ObservedNote, event: number): boolean {
   const before = event > 0 ? bassAt(heard, event - 1) : undefined;
   return (
     bass.eventIndex === event &&
     (before === undefined || before.pitchClass !== bass.pitchClass)
-  );
-}
-
-/** Whether the second event begins less than a beat after the first. */
-export function isWithinBeatOf(
-  heard: Heard,
-  from: number,
-  to: number,
-): boolean {
-  const start = heard.events[from];
-  const end = heard.events[to];
-  return (
-    start !== undefined &&
-    end !== undefined &&
-    end.onset - start.onset < start.beatLength + TOLERANCE
   );
 }
 
@@ -575,31 +612,15 @@ function isSixFour(
 }
 
 /**
- * Whether the note is held into the event from before, or the same pitch sounds within the beat before it,
- * as a suspension is prepared by a note of the chord before, which a broken figure may have sounded early in that chord.
- */
-function isPrepared(heard: Heard, note: ObservedNote, event: number): boolean {
-  const arrival = heard.events[event];
-  if (arrival === undefined) return false;
-  const from = arrival.onset - arrival.beatLength - TOLERANCE;
-  return (
-    note.eventIndex < event ||
-    heard.notes.some(
-      (each) =>
-        each.midi === note.midi && each.eventIndex < event && each.end > from,
-    )
-  );
-}
-
-/**
  * The chord judged from where its bass arrived to the latest event, with the given notes held over that bass waiting to be answered by the next notes struck,
- * where it is still open.
+ * where it is still open. A note struck with the bass that its line reaches in no way an embellishing tone is reached, or that has no line before it,
+ * waits all the same, since how it is approached does not matter to its resolution (Temperley, *Cognition*, p. 153).
  */
 function suspendedOver(
   heard: Heard,
   { chord, notes, doubts }: Candidate,
   arrival: number,
-  heldIds: ReadonlySet<number>,
+  held: readonly ObservedNote[],
   { basses, isPedalBass, isPedalUnder }: Context,
 ): readonly Judgement[] {
   if (
@@ -611,12 +632,23 @@ function suspendedOver(
   )
     return [];
   const bassNotes = basses(arrival).map(({ note }) => note);
+  const members = pitchClassesOf(chord);
+  const unapproached = held.filter(
+    (note) =>
+      note.eventIndex === arrival &&
+      approachOver(heard, note, members, [], true) === undefined,
+  );
   const atArrival = judgeEvent(
     heard,
-    { ...initial(heard, { chord, notes }, arrival, bassNotes), doubts },
+    {
+      ...initial(heard, { chord, notes }, arrival, bassNotes),
+      doubts,
+      pending: unapproached.map((note) => waitingOver(heard, note)),
+    },
     arrival,
     (note) => isPedalBass(note, arrival),
   );
+  const heldIds = new Set(held.map((note) => note.id));
   const pending = atArrival.hypothesis.pending.map((each) =>
     heldIds.has(each.noteId) ? { ...each, isSuspendedOverBass: true } : each,
   );
@@ -635,6 +667,25 @@ function suspendedOver(
         },
       ]
     : [];
+}
+
+/** A note struck as a chord arrives, waiting over its bass for its resolution, approached as its line approaches it, or by leap where its line has no note before it. */
+function waitingOver(heard: Heard, note: ObservedNote): Pending {
+  const before = previousInLine(heard, note);
+  const beforeMidi = before?.midi ?? note.midi;
+  return {
+    noteId: note.id,
+    midi: note.midi,
+    eventIndex: note.eventIndex,
+    approach:
+      before === undefined ? "Leap" : motionBetween(beforeMidi, note.midi),
+    direction: Math.sign(note.midi - beforeMidi),
+    beforeMidi,
+    isFromMember: false,
+    isAtChordStart: true,
+    isSixFourResolution: false,
+    isSuspendedOverBass: true,
+  };
 }
 
 /**
