@@ -24,6 +24,7 @@ import {
 } from "#state/harmonicAnalysis/beliefRank.ts";
 import {
   FILTERED_LAYERS,
+  type Line,
   READINGS_BESIDE_A_NUMERAL,
   type Shown,
 } from "#state/page/harmonicAnalysisBarsShown.ts";
@@ -33,6 +34,7 @@ import { barsWithGroupsAt } from "#state/page/harmonicAnalysisChordGroupsShown.t
 import { withDroppedKeys } from "#state/page/harmonicAnalysisDroppedKeys.ts";
 import { laneOf } from "#state/page/harmonicAnalysisHeldHarmony.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
+import { linesOf, rowsByLine } from "#state/page/harmonicAnalysisLineRows.ts";
 import { onsetsOf } from "#state/page/harmonicAnalysisOnsets.ts";
 import { rowsOf, stackedRowsOf } from "#state/page/harmonicAnalysisRows.ts";
 import type { Stretch } from "#state/page/harmonicAnalysisStretch.ts";
@@ -55,7 +57,12 @@ export type Placed = Readonly<{
   beginnings?: readonly Belief[];
   /** Whether the bar is a group closed by its cadence, with a firm edge at the cadence's end. */
   isClosed?: boolean;
+  /** For a bar of the groups or phrases row, the line it is drawn on (see `Shown`). */
+  line?: Line;
 }>;
+
+/** Where bars with no line come, after every line. */
+const NO_LINE = 5;
 
 /**
  * The bars of one lane at an event, each in the highest row where it overlaps none above it, or in the key row beneath every likelier bar it overlaps. Voices come in their order on the score, the melody first.
@@ -66,7 +73,7 @@ export type Placed = Readonly<{
  * A bar drawn beneath another, as a chord offered behind the preferred chord is, follows that one and lies in a row below it.
  * A tonicization is not ranked among the keys: it follows the bar of its key as a tab, and the keys after that bar lie beneath it.
  * A bracket follows the last of the bars it takes in, lies in a row below them, and reaches from the start of the first to the end of the last.
- * The groups of phrases of the way of hearing followed come first of all, so that they lie on the first line.
+ * In the groups and phrases rows, each line lies in a row of its own, in order, and every bar with no line lies beneath them (see `harmonicAnalysisLines.ts`).
  * Traces of dropped keys lie in rows of their own beneath the rest.
  */
 export function placedInLane(
@@ -82,7 +89,7 @@ export function placedInLane(
     .filter((each) => each.dropped === undefined)
     .sort(
       (a, b) =>
-        Number(!a.isOnFirstLine) - Number(!b.isOnFirstLine) ||
+        (a.line ?? NO_LINE) - (b.line ?? NO_LINE) ||
         keyOrderOf(a.belief) - keyOrderOf(b.belief) ||
         groupOrderOf(a.belief) - groupOrderOf(b.belief) ||
         compareByLikelihood(a.belief, b.belief) ||
@@ -101,12 +108,13 @@ export function placedInLane(
   );
   const rows = ranked.some((belief) => belief.hypothesis.layer === "Key")
     ? stackedRowsOf(spans)
-    : rowsOf(
+    : rowsByLine(
         onsetsOf(analysis),
         ranked.map((belief, index) =>
           withRoomForName(analysis, belief, spans[index] ?? NO_SPAN),
         ),
         taken.map((each) => indexOf.get(each.beneath ?? "")),
+        taken.map((each) => each.line),
       );
   const placed = ranked.map((belief, index) => ({
     belief,
@@ -119,6 +127,7 @@ export function placedInLane(
       ? { beginnings: taken[index]?.beginnings }
       : {}),
     ...(taken[index]?.isClosed ? { isClosed: true } : {}),
+    ...(taken[index]?.line ? { line: taken[index]?.line } : {}),
   }));
   return [
     ...placed,
@@ -262,6 +271,20 @@ export function rowsNeededAt(
   chosenId: string | undefined,
   stretch?: Stretch,
 ): ReadonlyMap<Layer, number> {
+  return new Map(
+    [...rowsAndLinesNeededAt(analysis, eventIndex, chosenId, stretch)].map(
+      ([layer, { rows }]) => [layer, rows],
+    ),
+  );
+}
+
+/** How many rows each lane needs at the event, as `rowsNeededAt` counts them, and how many of the lines a folded lane keeps it has (see `linesOf`). */
+export function rowsAndLinesNeededAt(
+  analysis: Analysis,
+  eventIndex: number,
+  chosenId: string | undefined,
+  stretch?: Stretch,
+): ReadonlyMap<Layer, Readonly<{ rows: number; lines: number }>> {
   const { shown } = barsWithGroupsAt(
     analysis,
     eventIndex,
@@ -281,7 +304,13 @@ export function rowsNeededAt(
           ? withDroppedKeys(analysis, eventIndex, inLane, stretch)
           : inLane,
       );
-      return [layer, Math.max(1, ...placed.map((bar) => bar.row + 1))];
+      return [
+        layer,
+        {
+          rows: Math.max(1, ...placed.map((bar) => bar.row + 1)),
+          lines: linesOf(placed),
+        },
+      ];
     }),
   );
 }

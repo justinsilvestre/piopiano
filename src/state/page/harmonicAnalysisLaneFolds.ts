@@ -3,6 +3,7 @@
  * so that every row fits under the score at once on a common screen.
  */
 import type { Layer } from "#state/harmonicAnalysis/analysis.ts";
+import { linesOf } from "#state/page/harmonicAnalysisLineRows.ts";
 import type { Lane } from "#state/page/harmonicAnalysisTimeline.ts";
 
 /** A row of readings as drawn: its rows and bars once folded, how many bars the fold leaves out, and whether the user has opened it. */
@@ -23,32 +24,59 @@ export function rowsShownFolded(isWindowShort: boolean): number {
 }
 
 /**
- * The lanes as drawn, given the layers whose rows the user has opened and how many rows of bars a folded lane shows.
+ * The lanes as drawn, given the layers whose rows the user has opened, how many rows of bars a folded lane shows,
+ * and how many lines each lane drawn by lines has had at the notes stopped on, so that it keeps its height.
  * A lane always shows the chosen reading's bar.
+ * The groups and phrases rows fold by line (see `harmonicAnalysisLines.ts`): they show their first lines, as many as they have up to the rows shown,
+ * so that a row with no form or other division to show is shorter rather than filled with less likely bars.
  */
 export function foldedLanes(
   lanes: readonly Lane[],
   opened: ReadonlySet<Layer>,
   rowsShown: number,
+  linesKept: ReadonlyMap<Layer, number>,
 ): readonly FoldedLane[] {
   return lanes.map((lane) => {
-    const isLong = lane.rowCount > rowsShown;
+    const isByLine = LAYERS_FOLDED_BY_LINE.includes(lane.layer);
+    const { drawn, height } = isByLine
+      ? rowsByLine(lane, rowsShown, linesKept.get(lane.layer) ?? 0)
+      : { drawn: Math.min(lane.rowCount, rowsShown), height: 0 };
+    const rows = Math.max(drawn, ...chosenRowsOf(lane));
+    const isLong = isByLine
+      ? lane.bars.some((bar) => bar.row >= rows)
+      : lane.rowCount > rowsShown;
     const isOpened = isLong && opened.has(lane.layer);
-    const rowCount = isOpened ? lane.rowCount : foldedRowCount(lane, rowsShown);
     return {
       ...lane,
-      rowCount,
-      bars: lane.bars.filter((bar) => bar.row < rowCount),
-      hiddenCount: lane.bars.filter((bar) => bar.row >= rowCount).length,
+      rowCount: isOpened
+        ? lane.rowCount
+        : Math.min(lane.rowCount, Math.max(rows, height)),
+      bars: isOpened ? lane.bars : lane.bars.filter((bar) => bar.row < rows),
+      hiddenCount: isOpened
+        ? 0
+        : lane.bars.filter((bar) => bar.row >= rows).length,
       isOpened,
     };
   });
 }
 
-/** The rows a folded lane draws: the top ones, and down to the chosen reading's bar where it lies lower. */
-function foldedRowCount(lane: Lane, rowsShown: number): number {
-  const chosenRows = lane.bars
+const LAYERS_FOLDED_BY_LINE: readonly Layer[] = ["Group", "Phrase"];
+
+/** For a lane drawn by lines, the rows of bars its fold draws and the rows it keeps for lines it had before, given the rows shown and the lines kept. */
+function rowsByLine(
+  lane: Lane,
+  rowsShown: number,
+  linesKept: number,
+): Readonly<{ drawn: number; height: number }> {
+  return {
+    drawn: Math.min(linesOf(lane.bars), rowsShown),
+    height: Math.min(linesKept, rowsShown),
+  };
+}
+
+/** The rows down to each chosen reading's bar, which a folded lane always shows. */
+function chosenRowsOf(lane: Lane): readonly number[] {
+  return lane.bars
     .filter((bar) => bar.emphasis === "Chosen")
     .map((bar) => bar.row + 1);
-  return Math.min(lane.rowCount, Math.max(rowsShown, ...chosenRows));
 }

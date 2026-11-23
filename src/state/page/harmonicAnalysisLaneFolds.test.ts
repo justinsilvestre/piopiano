@@ -10,13 +10,17 @@ import type {
   Lane,
 } from "#state/page/harmonicAnalysisTimeline.ts";
 
-function barIn(row: number, emphasis: Emphasis = "Plain"): Bar {
+function barIn(
+  row: number,
+  emphasis: Emphasis = "Plain",
+  layer: Layer = "Key",
+): Bar {
   return {
     belief: {
       hypothesis: {
-        id: `phrase-${row}`,
-        layer: "Phrase",
-        label: "Phrase",
+        id: `${layer}-${row}`,
+        layer,
+        label: layer,
         claim: "",
       },
       span: { start: 0, end: 1 },
@@ -40,9 +44,9 @@ function barIn(row: number, emphasis: Emphasis = "Plain"): Bar {
   };
 }
 
-function laneOf(bars: readonly Bar[]): Lane {
+function laneOf(bars: readonly Bar[], layer: Layer = "Key"): Lane {
   return {
-    layer: "Phrase",
+    layer,
     rowCount: Math.max(...bars.map((bar) => bar.row + 1)),
     bars,
     chordless: [],
@@ -51,7 +55,7 @@ function laneOf(bars: readonly Bar[]): Lane {
 
 const six = laneOf([0, 1, 2, 3, 4, 5].map((row) => barIn(row)));
 const folded = (opened: readonly Layer[] = []) =>
-  foldedLanes([six], new Set(opened), rowsShownFolded(false))[0];
+  foldedLanes([six], new Set(opened), rowsShownFolded(false), new Map())[0];
 
 describe("foldedLanes", () => {
   describe("when a row has more rows of bars than it shows at first", () => {
@@ -70,7 +74,7 @@ describe("foldedLanes", () => {
 
   describe("in a window too short for three rows of bars in every row", () => {
     const inShortWindow = () =>
-      foldedLanes([six], new Set(), rowsShownFolded(true))[0];
+      foldedLanes([six], new Set(), rowsShownFolded(true), new Map())[0];
 
     it("draws only the top two rows", () => {
       expect(inShortWindow()?.rowCount).toBe(2);
@@ -83,11 +87,11 @@ describe("foldedLanes", () => {
 
   describe("when the user has opened the row", () => {
     it("draws every row", () => {
-      expect(folded(["Phrase"])?.rowCount).toBe(6);
+      expect(folded(["Key"])?.rowCount).toBe(6);
     });
 
     it("says the row can be folded again", () => {
-      expect(folded(["Phrase"])?.isOpened).toBe(true);
+      expect(folded(["Key"])?.isOpened).toBe(true);
     });
   });
 
@@ -99,7 +103,9 @@ describe("foldedLanes", () => {
     ]);
 
     it("draws the rows down to the chosen reading's", () => {
-      expect(foldedLanes([withChosen], new Set(), 3)[0]?.rowCount).toBe(5);
+      expect(
+        foldedLanes([withChosen], new Set(), 3, new Map())[0]?.rowCount,
+      ).toBe(5);
     });
   });
 
@@ -107,13 +113,62 @@ describe("foldedLanes", () => {
     const two = laneOf([barIn(0), barIn(1)]);
 
     it("says nothing is left out", () => {
-      expect(foldedLanes([two], new Set(), 3)[0]?.hiddenCount).toBe(0);
+      expect(foldedLanes([two], new Set(), 3, new Map())[0]?.hiddenCount).toBe(
+        0,
+      );
     });
 
     it("says the row is not opened, since there is nothing to open", () => {
-      expect(foldedLanes([two], new Set(["Phrase"]), 3)[0]?.isOpened).toBe(
-        false,
-      );
+      expect(
+        foldedLanes([two], new Set(["Key"]), 3, new Map())[0]?.isOpened,
+      ).toBe(false);
     });
+  });
+});
+
+describe("foldedLanes, for a row drawn by lines", () => {
+  const onLine = (row: number, line: Bar["line"]) => ({
+    ...barIn(row, "Plain", "Phrase"),
+    line,
+  });
+  /** The phrases followed and one other division, with nothing for the form between them, and three bars behind the fold. */
+  const phrases = laneOf(
+    [
+      onLine(0, 1),
+      onLine(1, 3),
+      ...[2, 3, 4].map((row) => barIn(row, "Plain", "Phrase")),
+    ],
+    "Phrase",
+  );
+  const fold = (linesKept = 0, rowsShown = 3) =>
+    foldedLanes(
+      [phrases],
+      new Set(),
+      rowsShown,
+      new Map([["Phrase", linesKept]]),
+    )[0];
+
+  it("draws only the lines it has, not the rows below them", () => {
+    expect(fold()?.bars.map((bar) => bar.row)).toEqual([0, 1]);
+  });
+
+  it("is as tall as those lines", () => {
+    expect(fold()?.rowCount).toBe(2);
+  });
+
+  it("counts the bars behind the fold", () => {
+    expect(fold()?.hiddenCount).toBe(3);
+  });
+
+  it("keeps the height of the lines it had at notes stopped on before", () => {
+    expect(fold(3)?.rowCount).toBe(3);
+  });
+
+  it("leaves the row kept for a line it lacks here empty", () => {
+    expect(fold(3)?.bars.length).toBe(2);
+  });
+
+  it("keeps no more lines than a short window has room for", () => {
+    expect(fold(3, 1)?.rowCount).toBe(1);
   });
 });

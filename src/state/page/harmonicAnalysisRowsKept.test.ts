@@ -3,6 +3,10 @@ import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSo
 import { usualRowsNeededAt } from "#state/page/harmonicAnalysisExpected.ts";
 import { rowsNeededAt } from "#state/page/harmonicAnalysisLanePlacement.ts";
 import {
+  LAST_EVENT,
+  phrasesAnalysis,
+} from "#state/page/harmonicAnalysisPhrasesForTest.ts";
+import {
   noRowsKept,
   rowsKeptAt,
 } from "#state/page/harmonicAnalysisRowsKept.ts";
@@ -38,6 +42,14 @@ describe("rowsKeptAt", () => {
         usualRowsNeededAt(analysis, 20),
       ),
     );
+  });
+
+  it("keeps as many lines of a row drawn by lines as the notes the cursor stood on have", () => {
+    expect(
+      rowsKeptAt(phrasesAnalysis, LAST_EVENT, undefined, noRowsKept).lines.get(
+        "Phrase",
+      ),
+    ).toBe(3);
   });
 
   it("keeps nothing for an event the analysis does not have yet", () => {

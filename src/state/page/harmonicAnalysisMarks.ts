@@ -13,6 +13,8 @@ import type { Rank } from "#state/harmonicAnalysis/beliefRank.ts";
 import { keyName } from "#state/harmonicAnalysis/patterns/key.ts";
 import { label } from "#state/harmonicAnalysis/position.ts";
 import { likelihoodWord } from "#state/harmonicAnalysis/wording.ts";
+import { isForm } from "#state/page/harmonicAnalysisPhraseForms.ts";
+import { phraseFormNamed } from "#state/page/harmonicAnalysisPhraseNames.ts";
 import type { Emphasis } from "#state/page/harmonicAnalysisTimeline.ts";
 import {
   keyLeanedTo,
@@ -64,11 +66,13 @@ export function markRankOf(rank: Rank): Rank {
   return rank === "MostLikely" ? "Close" : rank;
 }
 
-/** What a mark's sentence calls the reading: a group, a phrase, or a tonicization's leaning toward the key of its chord. */
+/** What a mark's sentence calls the reading: a group, a phrase, a form of phrases by its name, or a tonicization's leaning toward the key of its chord. */
 function nounOf(analysis: Analysis, hypothesis: Hypothesis): string {
   const found = tonicizationOf(analysis, hypothesis);
   if (found !== undefined)
     return `leaning toward ${keyName(keyLeanedTo(found.key, found.numeral))}`;
+  if (isForm(hypothesis))
+    return phraseFormNamed(hypothesis).label.toLowerCase();
   return READING_WORDS[hypothesis.layer] ?? "reading";
 }
 
