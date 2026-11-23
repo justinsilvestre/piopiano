@@ -1,12 +1,12 @@
 /**
  * A chord the ranking sets aside, kept offered behind the chord it prefers over the same notes (see `chordsBehind.ts`):
- * where two or more members of the set-aside chord sound within the preferred chord's span, and they lie among the preferred chord's members heard there,
- * hold all of them, or share two of them, the set-aside chord is offered behind the preferred one over the span the two share.
+ * where the members of the set-aside chord heard within the preferred chord's span lie among the preferred chord's members heard there, or hold all of them,
+ * two or more of them shared (see `heardAsEither.ts`), the set-aside chord is offered behind the preferred one over the span the two share.
  * Such notes fit both chords. The compatibility rule alone gives no clear preference between the two roots of two such notes, as for F♯–A (Temperley, *Cognition*, p. 150).
  * vii° and V share the dominant function, so that moving from one to the other is not a progression (Kostka, Payne & Almén, pp. 101–102),
  * and where an inverted triad without its root and the triad on its bass share a function, either analysis is correct (p. 122).
  * In a passage of passing and neighbour chords one may label every chord or only the harmony underneath (Burstein & Straus, p. 331),
- * and how to hear sonorities that are subsets, supersets or intersections of each other, as V, V⁷ and vii° are, is one of the questions on which analysts differ (Schultz et al. 2018, p. 67).
+ * and how to hear sonorities that are subsets or supersets of each other, as V, V⁷ and vii° are, is one of the questions on which analysts differ (Schultz et al. 2018, p. 67).
  * The chord offered stops holding where the set-aside chord's own span ends, and gives way where the set-aside chord is offered again on its own,
  * or where another rule offers it behind the same chord.
  */
@@ -16,6 +16,7 @@ import type {
   BehindRule,
   Offer,
 } from "#state/harmonicAnalysis/engine/chordsBehind.ts";
+import { isHeardAsEither } from "#state/harmonicAnalysis/engine/heardAsEither.ts";
 import {
   type ChordHypothesis,
   type Hypothesis,
@@ -74,13 +75,13 @@ function offersBeside(
     )
       continue;
     const notes = notesWithin(heard, start, end);
-    if (!isHeardInBoth(notes, each.chord, leader.chord)) continue;
+    if (!isHeardAsEither(notes, each.chord, leader.chord)) continue;
     offers.set(id, {
       chord: each.chord,
       ...(start === leader.start ? {} : { start }),
       reason: {
         condition:
-          "Two or more notes of this chord sound with the chord preferred, and they lie among its notes, hold all of them, or share two of them.",
+          "The notes of this chord heard with the chord preferred lie among its notes or hold all of them, two or more of them shared, and tell this chord from the others on its root.",
         isMet: true,
         noteIds: membersOf(each.chord, notes).map((note) => note.id),
       },
@@ -116,28 +117,6 @@ function isOfferedOnItsOwn(
       each.start <= event &&
       (each.end === undefined || event < each.end),
   );
-}
-
-/**
- * Whether the members of the set-aside chord heard are two or more, and lie among the leader's members heard, hold all of them, or share two of them.
- * Where the leader is heard from a single note, holding it is enough.
- */
-function isHeardInBoth(
-  notes: readonly ObservedNote[],
-  setAside: Chord,
-  leader: Chord,
-): boolean {
-  const own = pitchClassesHeard(notes, setAside);
-  const leaders = pitchClassesHeard(notes, leader);
-  const shared = [...own].filter((each) => leaders.has(each)).length;
-  return own.size >= 2 && (shared >= 2 || (leaders.size === 1 && shared === 1));
-}
-
-function pitchClassesHeard(
-  notes: readonly ObservedNote[],
-  chord: Chord,
-): ReadonlySet<number> {
-  return new Set(membersOf(chord, notes).map((note) => note.pitchClass));
 }
 
 function membersOf(
