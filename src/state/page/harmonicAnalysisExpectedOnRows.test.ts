@@ -79,6 +79,14 @@ describe("expectationsOnRows on a passage that moves to E♭ major and back", ()
         ?.open.map((bar) => bar.expectation.label),
     ).toEqual(["a return to C major"]);
   });
+
+  it("draws no cadence in E♭ major once the music has returned to C major", () => {
+    expect(
+      expectationsOnRows(thereAndBack, 23, undefined)
+        .get("Cadence")
+        ?.open.map((bar) => bar.expectation.label) ?? [],
+    ).toEqual([]);
+  });
 });
 
 describe("expectationsOnRows's marks", () => {
