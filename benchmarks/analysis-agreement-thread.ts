@@ -93,9 +93,11 @@ function snapshotsOf(
 ) {
   if (engineOutput.kind === "Load") {
     const loaded = loadedPiece(engineOutput.folder, piece);
-    if (loaded.length !== passage.steps.length)
+    // An engine that hears the end of the passage gives one snapshot more than the passage has steps; an older one gives one per step.
+    const steps = passage.steps.length;
+    if (loaded.length !== steps && loaded.length !== steps + 1)
       throw new Error(
-        `the saved output has ${loaded.length} events, but the passage has ${passage.steps.length}`,
+        `the saved output has ${loaded.length} snapshots, but the passage has ${steps} events`,
       );
     return loaded;
   }
