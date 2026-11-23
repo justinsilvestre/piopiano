@@ -102,6 +102,38 @@ describe("openedChords", () => {
     });
   });
 
+  describe("from a root and seventh a minor seventh apart, after a C-major chord", () => {
+    const afterCMajor = (bass: string, upper: string): readonly TestEvent[] => [
+      {
+        at: 0,
+        notes: [
+          { name: "C3", length: 1 / 2, hand: "LeftHand" },
+          { name: "E5", length: 1 / 2 },
+          { name: "G5", length: 1 / 2 },
+        ],
+      },
+      {
+        at: 1 / 2,
+        notes: [
+          { name: bass, length: 1 / 2, hand: "LeftHand" },
+          { name: upper, length: 1 / 2 },
+        ],
+      },
+    ];
+
+    it("opens the dominant seventh chord of the key", () => {
+      expect(
+        hypothesisAt(snapshotsOf(afterCMajor("G2", "F5")), 1, "chord:1:G7"),
+      ).toBeDefined();
+    });
+
+    it("opens no dominant seventh chord of a triad in the key, whose altered third is not heard", () => {
+      expect(
+        hypothesisAt(snapshotsOf(afterCMajor("A2", "G5")), 1, "chord:1:A7"),
+      ).toBeUndefined();
+    });
+  });
+
   it("opens no augmented triad from a major triad's root and third, which the major triad accounts for as well", () => {
     expect(
       hypothesisAt(snapshotsOf(dyad("C3", "E5")), 0, "chord:0:C+"),

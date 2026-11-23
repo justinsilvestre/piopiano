@@ -5,9 +5,10 @@ import {
 } from "#state/harmonicAnalysis/engine/chordsBehind.ts";
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
-import type {
-  ChordHypothesis,
-  Hypothesis,
+import {
+  type ChordHypothesis,
+  type Hypothesis,
+  isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { likelihoodsAmong } from "#state/harmonicAnalysis/engine/likelihood.ts";
 import { Revision } from "#state/harmonicAnalysis/engine/revision.ts";
@@ -163,6 +164,29 @@ describe("chordsBehind", () => {
         chord("D", "Minor"),
       );
     });
+  });
+
+  it("offers a chord whose own reading from the same start the ranking has set aside", () => {
+    const { chords } = offeredAtEnd(ruleOffering(chord("D", "Minor")));
+    const offered = companionOf(chords) as ChordHypothesis;
+    const after = offeredAtEnd(ruleOffering(chord("D", "Minor")));
+    const leader = after.hypotheses.get(LEADER) as ChordHypothesis;
+    after.hypotheses.set(offered.id, { ...offered, status: "Closed" });
+    after.hypotheses.set("chord:1:Dm", {
+      ...leader,
+      id: "chord:1:Dm",
+      chord: chord("D", "Minor"),
+      status: "Unlikely",
+    });
+    const again = chordsBehind(
+      after.snapshot.heard,
+      after.hypotheses,
+      after.ranking,
+      C_MAJOR,
+      [ruleOffering(chord("D", "Minor"))],
+      () => false,
+    );
+    expect(isLive(companionOf(again.chords) as ChordHypothesis)).toBe(true);
   });
 
   it("sets the chord offered aside with its leader", () => {

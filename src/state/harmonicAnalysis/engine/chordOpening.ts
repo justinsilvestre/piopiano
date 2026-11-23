@@ -11,7 +11,8 @@
  * Where no chord sounds, because a note outside it ended the chord heard last, such a beat hears that chord again, where the pitch class is one of its members.
  * Once a beat of one pitch class alone has passed, which the chord before it does not hold, the primary triads of the key that hold it open from the beat, as the harmonies a lone line implies.
  * Two pitch classes are enough to open a triad, whichever members they are, since context decides which chord a few notes belong to (Temperley, pp. 140, 148).
- * A seventh chord needs three members, its seventh among them and sounding within its span; a ninth chord four, with its seventh and ninth;
+ * A seventh chord needs three members, its seventh among them and sounding within its span, except that the dominant seventh chord of the key heard as likeliest is enough from its root and seventh;
+ * a ninth chord needs four members, with its seventh and ninth;
  * and an augmented sixth chord three, with its bass and the augmented sixth above it.
  * How usual a reading of its notes a chord is, such as a triad without its root or a six-four without its third, is a price in the ranking (`openingDoubts.ts`),
  * and only the chords whose price over the notes comes within one more change of chord of the cheapest reading's open (p. 159).
@@ -32,6 +33,7 @@
  * as the tonic does under the dominant's notes at a cadence (Kostka, Payne & Almén, pp. 195, 198).
  */
 
+import { equals } from "#core/equals.ts";
 import type { Segment } from "#state/harmonicAnalysis/analysis.ts";
 import { assumptions } from "#state/harmonicAnalysis/engine/assumptions.ts";
 import {
@@ -108,6 +110,7 @@ import {
   symbolOf,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
 import {
+  dominantSeventhOf,
   type Key,
   primaryTriadsOf,
 } from "#state/harmonicAnalysis/patterns/key.ts";
@@ -368,7 +371,7 @@ function resolvedSixFours(
     return RESOLUTIONS.flatMap((quality) => {
       const chord: Chord = { root: bass, quality };
       const notes = membersAmong(chord, sounding);
-      return isEnough(chord, notes) &&
+      return isEnough(chord, notes, context.likeliestKey) &&
         struck.every((note) => notes.includes(note))
         ? judgedOver(heard, { chord, notes, doubts: [] }, at, context, true)
         : [];
@@ -466,7 +469,7 @@ function suspensionsResolvedFrom(
           isPrepared(heard, note, arrival) &&
           suspensionResolutionOf(chord, note.midi, struck) !== undefined,
       );
-    return isFigure && isEnough(chord, notes)
+    return isFigure && isEnough(chord, notes, context.likeliestKey)
       ? suspendedOver(
           heard,
           { chord, notes, doubts: [] },
@@ -838,6 +841,8 @@ function openedFromGroups(
       : [[...new Set([...withLined, ...unexplained])]]),
   ];
   const boundary = isAtBoundary ? latest : undefined;
+  // A group that opens only seventh chords from two of their members does not end the search: a wider group may hear the same chords with more of their members.
+  let fromTwo: readonly Judgement[] | undefined;
   for (const notes of groups) {
     // Each placing is pruned on its own, so that a chord heard from its bass is not pruned for beginning on a weaker beat than itself heard from the beat.
     const found = placings.map((isOnBeat) => {
@@ -846,16 +851,42 @@ function openedFromGroups(
         chordsFrom(heard, trigger, group, context, boundary),
       );
     });
-    if (found.some((each) => each.length > 0))
-      return uniqueById(
-        found.flatMap((each) =>
-          each.length === 0
-            ? []
-            : withinChangeOfCheapest(heard, each, notes, context),
-        ),
-      );
+    if (found.every((each) => each.length === 0)) continue;
+    const opened = uniqueById(
+      found.flatMap((each) =>
+        each.length === 0
+          ? []
+          : withinChangeOfCheapest(heard, each, notes, context),
+      ),
+    );
+    if (fromTwo !== undefined) return withFuller(fromTwo, opened);
+    if (!opened.every((each) => isFromTwoMembers(heard, each.hypothesis)))
+      return opened;
+    fromTwo = opened;
   }
-  return [];
+  return fromTwo ?? [];
+}
+
+/** Whether a seventh chord is heard from two of its members only. */
+function isFromTwoMembers(heard: Heard, chord: ChordHypothesis): boolean {
+  const pitchClasses = new Set(
+    chord.memberIds.flatMap((id) => noteOf(heard, id)?.pitchClass ?? []),
+  );
+  return familyOf(chord.chord) === "Seventh" && pitchClasses.size < 3;
+}
+
+/** The chords opened from two members, each in place of the same chord opened from a wider group, where there is one. */
+function withFuller(
+  fromTwo: readonly Judgement[],
+  wider: readonly Judgement[],
+): readonly Judgement[] {
+  return fromTwo.map(
+    (each) =>
+      wider.find(
+        (other) =>
+          chordId(other.hypothesis.chord) === chordId(each.hypothesis.chord),
+      ) ?? each,
+  );
 }
 
 /**
@@ -1192,7 +1223,10 @@ function openedFrom(
   context: Context,
   boundary: number | undefined,
 ): readonly Judgement[] {
-  if (!isEnough(chord, notes) || !hasSeventhWithin(heard, chord, notes, start))
+  if (
+    !isEnough(chord, notes, context.likeliestKey) ||
+    !hasSeventhWithin(heard, chord, notes, start)
+  )
     return [];
   const bass = bassAt(heard, start);
   const pedal = isOverPedal(chord, notes, bass) ? bass : undefined;
@@ -1406,13 +1440,21 @@ function membersAmong(
 }
 
 /**
- * Whether the notes are enough to tell the chord: two of its pitch classes, as for any triad (Temperley, 2001, p. 140; Schultz et al., 2018, p. 68);
+ * Whether the notes are enough to tell the chord, given the key heard as likeliest: two of its pitch classes, as for any triad (Temperley, 2001, p. 140; Schultz et al., 2018, p. 68);
  * three for a seventh chord, its seventh among them; four for a ninth chord, with its seventh and ninth;
  * and three for an augmented sixth chord, with its bass and the augmented sixth above it.
  * The sources give no such counts, so these are choices of the analysis.
+ * The dominant seventh chord of that key is enough from its root and seventh: neither can be left out without losing the sound of the seventh chord,
+ * while the fifth is the member most often left out and the third is not rarely (Kostka, Payne & Almén, p. 224), and the key supplies the third.
+ * The dominant seventh chord of another key is a secondary dominant in the key heard, told by its altered notes (pp. 258–259),
+ * which its root and seventh alone do not hold, so it needs three members like any other seventh chord.
  * How usual a reading of the notes the chord is, is left to the ranking (see `openingDoubts.ts`).
  */
-function isEnough(chord: Chord, notes: readonly ObservedNote[]): boolean {
+function isEnough(
+  chord: Chord,
+  notes: readonly ObservedNote[],
+  key: Key | undefined,
+): boolean {
   const heard = new Set(notes.map((note) => note.pitchClass));
   const members = pitchClassesOf(chord);
   const family = familyOf(chord);
@@ -1425,9 +1467,14 @@ function isEnough(chord: Chord, notes: readonly ObservedNote[]): boolean {
       heard.has(members.at(-1) as number)
     );
   const seventh = members[3];
-  if (seventh !== undefined && (heard.size < 3 || !heard.has(seventh)))
-    return false;
-  return heard.size >= 2;
+  if (seventh === undefined) return heard.size >= 2;
+  return (
+    heard.has(seventh) &&
+    (heard.size >= 3 ||
+      (heard.has(members[0] as number) &&
+        key !== undefined &&
+        equals(dominantSeventhOf(key), chord)))
+  );
 }
 
 /**

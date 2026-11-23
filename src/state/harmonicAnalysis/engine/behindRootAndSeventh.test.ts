@@ -47,12 +47,17 @@ const offeredBehind = (events: readonly TestEvent[]) =>
         : [],
   );
 
+const opened = (events: readonly TestEvent[]) =>
+  [...(snapshotsOf(events).at(-1)?.hypotheses.values() ?? [])].flatMap(
+    (each) =>
+      each.kind === "Chord" && isLive(each) && each.behind === undefined
+        ? [[each.label, each.start]]
+        : [],
+  );
+
 describe("the dominant seventh chord offered from its root and seventh", () => {
-  it("is offered where its seventh sounds below its root", () => {
-    expect(offeredBehind(withTwoNotes(["F3", "G4"]))).toContainEqual([
-      "G7/F",
-      1,
-    ]);
+  it("is opened as a chord of its own where its seventh sounds below its root", () => {
+    expect(opened(withTwoNotes(["F3", "G4"]))).toContainEqual(["G7/F", 1]);
   });
 
   it("is not offered from its root and third", () => {
