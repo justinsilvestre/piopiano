@@ -6,6 +6,7 @@
  * so none opens before the passage is as long as the shortest phrase the analysis assumes, or in a key first heard at its goal.
  * Nor does one open on a goal chord heard without its root: such notes may be heard as the root-position triad they form instead
  * (Kostka, Payne & Almén, p. 121), so they cannot by themselves bring a passage to rest on that chord.
+ * An authentic cadence in minor may arrive on the tonic made major by a Picardy third (see `isPicardyThird`).
  * Nor does one open on a six-four chord,
  * which does not stand in for a chord in root position or first inversion (p. 133): a cadential six-four belongs to the dominant it delays (p. 135).
  * Each is heard on the beat on which its goal chord arrives, and closes when the numerals it rests on no longer allow it.
@@ -69,6 +70,7 @@ import {
   isHalfCadenceGoal,
   isPerfect,
   isPhrygianApproach,
+  isPicardyThird,
   isPlagalArrival,
   isTonicOnTop,
   leadingToneImperfectAuthenticCadence,
@@ -180,8 +182,12 @@ export function derivedCadences(
       "Plagal",
       before.filter((each) => isPlagalArrival(each.numeral, goal.numeral)),
     );
+    // A major tonic triad in minor reads as V/iv, but at a cadence's goal it is the phrase's final tonic with a Picardy third.
+    const goalNumeral = isPicardyThird(goalChord.chord, goal.key)
+      ? PICARDY_TONIC
+      : goal.numeral;
     const approaches = before.filter((each) =>
-      isAuthenticArrival(each.numeral, goal.numeral),
+      isAuthenticArrival(each.numeral, goalNumeral),
     );
     if (approaches.length === 0) continue;
     add(
@@ -246,6 +252,9 @@ export function derivedCadences(
     })),
   ];
 }
+
+/** The tonic, as a cadence's goal with a Picardy third is heard (see `isPicardyThird`). */
+const PICARDY_TONIC = { kind: "Diatonic", degree: 1, text: "I" } as const;
 
 /** The chord member in the bass of a six-four chord: its fifth. */
 const SIX_FOUR = 2;

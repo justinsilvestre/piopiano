@@ -45,6 +45,19 @@ describe("cadences heard by the engine", () => {
     );
   });
 
+  it("hears V leading to a major tonic in minor, a Picardy third, as an authentic cadence", () => {
+    const events = chordsToMeasureFour(
+      ["A2", "E4", "A4", "C5"],
+      ["D3", "D4", "F4", "A4"],
+      ["A2", "E4", "A4", "C5"],
+      ["E3", "E4", "G#4", "B4"],
+      ["A2", "C#4", "E4", "A4"],
+    );
+    expect(labelsOf(events, "Cadence")).toContain(
+      "Perfect authentic cadence in A minor",
+    );
+  });
+
   it("hears iv⁶ leading to V in minor as a Phrygian half cadence", () => {
     const events = chordsToMeasureFour(
       ["A2", "E4", "A4", "C5"],
