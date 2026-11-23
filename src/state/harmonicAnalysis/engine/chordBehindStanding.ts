@@ -39,7 +39,7 @@ export type BehindStanding = Readonly<{
   /** The notes it holds, where its rule names them rather than taking its leader's. */
   memberIds?: readonly number[];
   shortfall: number | undefined;
-  /** Whether the same chord from the same start is now a chord of its own that lasts as long and ranks as well. */
+  /** Whether the same chord from the same start is now a live chord of its own that lasts as long. */
   hasOwnReading: boolean;
   margin: number;
 }>;

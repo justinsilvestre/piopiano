@@ -7,7 +7,7 @@
  * Both are choices of the analysis, not from a source. Its bass is the one the joint path holds under the leader over the same events.
  * It ends with its leader, unless its rule hears its end in the notes alone: then it goes on behind the chords the ranking prefers next, up to its rule's end,
  * and follows the standing of each chord it lies behind.
- * A chord the analysis also hears as a chord of its own from the same start is offered there only, while that reading lasts as long and ranks as well.
+ * A chord the analysis also hears as a chord of its own from the same start is offered there only, while that reading is live and lasts as long.
  */
 import type { Ranking, Segment } from "#state/harmonicAnalysis/analysis.ts";
 import { detourOf, pathWithDetour } from "#state/harmonicAnalysis/detour.ts";
@@ -82,7 +82,7 @@ export const BEHIND = HALVING_SHORTFALLS.Chord;
 
 /**
  * The chords offered behind others after the latest event, new and brought up to date, and the chord ranking with each one that stands among its alternatives.
- * A rule offers a chord only behind a leader the ranking prefers, and only where the same chord from the same start is not already a chord of its own that stands as long and as well.
+ * A rule offers a chord only behind a leader the ranking prefers, and only where the same chord from the same start is not already a live chord of its own that lasts as long.
  */
 export function chordsBehind(
   heard: Heard,
@@ -105,21 +105,13 @@ export function chordsBehind(
     return chord?.kind === "Chord" ? chord : undefined;
   };
   const spanOf = spanFinder(heard, hypotheses, ranking.best);
-  const isOwnReading = (
-    start: number,
-    chord: Chord,
-    {
-      end,
-      shortfall,
-    }: Readonly<{ end: number | undefined; shortfall: number }>,
-  ) =>
+  const isOwnReading = (start: number, chord: Chord, end: number | undefined) =>
     leaders.some(
       (each) =>
         isLive(each) &&
         each.start === start &&
         chordId(each.chord) === chordId(chord) &&
-        lastsAsLong(each.end, end) &&
-        (shortfallOf(each.id) ?? 0) <= shortfall,
+        lastsAsLong(each.end, end),
     );
   const isPreferredAt = (start: number, chord: Chord) =>
     ranking.best.some((segment) => {
@@ -156,9 +148,7 @@ export function chordsBehind(
           )
             return [];
           const { end } = spanOf(leader, rule, offer.chord, start);
-          return isOwnReading(start, offer.chord, { end, shortfall: BEHIND })
-            ? []
-            : [companion];
+          return isOwnReading(start, offer.chord, end) ? [] : [companion];
         }),
       ),
     );
@@ -186,10 +176,7 @@ export function chordsBehind(
         end,
         memberIds: rule?.membersOf?.(heard, companion, end),
         shortfall,
-        hasOwnReading: isOwnReading(companion.start, companion.chord, {
-          end,
-          shortfall: (shortfall ?? 0) + BEHIND,
-        }),
+        hasOwnReading: isOwnReading(companion.start, companion.chord, end),
         margin: ranking.margin,
       });
     });
