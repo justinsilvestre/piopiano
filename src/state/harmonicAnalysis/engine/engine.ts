@@ -31,6 +31,7 @@ import { behindOldChord } from "#state/harmonicAnalysis/engine/behindOldChord.ts
 import { behindOneFunction } from "#state/harmonicAnalysis/engine/behindOneFunction.ts";
 import { behindOneMember } from "#state/harmonicAnalysis/engine/behindOneMember.ts";
 import { behindRootAndSeventh } from "#state/harmonicAnalysis/engine/behindRootAndSeventh.ts";
+import { behindSetAside } from "#state/harmonicAnalysis/engine/behindSetAside.ts";
 import { behindWithoutDissonance } from "#state/harmonicAnalysis/engine/behindWithoutDissonance.ts";
 import { derivedCadences } from "#state/harmonicAnalysis/engine/cadenceHypotheses.ts";
 import { cadencesLabelledByPhrases } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
@@ -734,7 +735,8 @@ const BEHIND_RULES: readonly BehindRule[] = [
 
 /**
  * Brings the chords offered behind others up to date with their leaders, once the chords are ranked,
- * and lists those that stand among the chord ranking's alternatives. The rules read the key heard likeliest after the event before, as the opener does.
+ * and lists those that stand among the chord ranking's alternatives. The rules read the key heard likeliest after the event before, as the opener does,
+ * and a chord the ranking has set aside is read as the ranking leaves it at this event.
  */
 function offerChordsBehind(
   heard: Heard,
@@ -751,7 +753,7 @@ function offerChordsBehind(
     found,
     ranking,
     key?.kind === "Key" ? key.key : undefined,
-    BEHIND_RULES,
+    [...BEHIND_RULES, behindSetAside(found)],
     isSettled,
   );
   for (const chord of offered.chords) found.set(chord.id, chord);
