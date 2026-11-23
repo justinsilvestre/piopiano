@@ -20,6 +20,10 @@ import {
   stepsOf,
   type TestEvent,
 } from "#state/harmonicAnalysis/observations/passageForTest.ts";
+import { pitchClassesOf } from "#state/harmonicAnalysis/patterns/chord.ts";
+
+/** The pitch class of D. */
+const D = 2;
 
 /** C D E F G in quarter notes over a C held in the bass. The D is note 2: the C above and the bass are notes 0 and 1. */
 const scaleOverC: readonly TestEvent[] = ["C5", "D5", "E5", "F5", "G5"].map(
@@ -81,7 +85,9 @@ describe("analyse", () => {
     it("opens no chord from the C and the D alone", () => {
       expect(
         [...(scale[1]?.hypotheses.values() ?? [])].filter(
-          (hypothesis) => hypothesis.kind === "Chord",
+          (hypothesis) =>
+            hypothesis.kind === "Chord" &&
+            pitchClassesOf(hypothesis.chord).includes(D),
         ),
       ).toEqual([]);
     });

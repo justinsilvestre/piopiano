@@ -71,8 +71,8 @@ describe("behindLoneLine", () => {
   describe("over a C octave alone after V", () => {
     const passage = octaveAfterV(["C4", "C5"], V);
 
-    it("offers I, half as likely", () => {
-      expect(likelihoodBehind(passage, 2, "C")).toBe(0.5);
+    it("offers no copy of I, which the opener hears as a chord of its own", () => {
+      expect(likelihoodBehind(passage, 2, "C")).toBe(0);
     });
 
     it("offers IV, half as likely", () => {

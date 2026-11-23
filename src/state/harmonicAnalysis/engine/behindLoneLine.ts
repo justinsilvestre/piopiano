@@ -3,13 +3,16 @@
  * the primary triads of the key heard that hold it are offered behind the chord the ranking prefers there, or behind the next chord it prefers where it takes none (see `chordsBehind.ts`).
  * An unaccompanied melody implies harmonies that its notes alone do not name: a note may imply any of the chords that hold it,
  * and the listener chooses among them by the harmonies heard around it, preferring roots close to them on the line of fifths, and by the strong beat rule, which keeps changes of harmony on strong beats
- * (Temperley, *Cognition*, pp. 159–160). Naming the harmony of a lone line is a matter of interpretation, and other readings are possible (Kostka, Payne & Almén, p. 213),
- * so these chords are offered and never preferred.
+ * (Temperley, *Cognition*, pp. 159–160). The opener hears a beat of one pitch class as these chords of its own, and the ranking chooses among them (see `chordOpening.ts`).
+ * Naming the harmony of a lone line is a matter of interpretation, and other readings are possible (Kostka, Payne & Almén, p. 213),
+ * so those the ranking does not keep, and those the opener does not hear, are still offered here.
  * The tonic, subdominant and dominant triads, I, IV and V (i, iv and V in minor), represent the three functions that make up the harmonic patterns of most tonal music,
  * and a harmonization chooses chords that hold the melody's notes (Burstein & Straus, *Concise Introduction to Tonal Harmony*, pp. 114–118).
  * Their roots are also the three nearest the tonic on the line of fifths, as the variance rule prefers within a key. Offering only these three is a choice of the analysis.
  * A triad on the root of the chord preferred names the harmony that chord already names, so none is offered.
- * A chord offered stops holding at the next beat that strikes a note outside it. Looking back one measure for such a beat is a choice of the analysis.
+ * A chord offered stops holding at the next beat that strikes a note outside it.
+ * Such a beat is looked for within the measure up to the event before the latest, since the opener weighs a lone beat as a chord of its own only once the beat has passed (see `chordOpening.ts`).
+ * Looking back one measure is a choice of the analysis.
  */
 import type { BehindRule } from "#state/harmonicAnalysis/engine/chordsBehind.ts";
 import type { ChordHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
@@ -72,7 +75,8 @@ function loneBeatsOf(
   leader: ChordHypothesis,
   chordAt: (event: number) => ChordHypothesis | undefined,
 ): readonly Readonly<{ event: number; notes: readonly ObservedNote[] }>[] {
-  return beatsUnderLeader(heard, leader, chordAt).flatMap((event) => {
+  const counted = Math.max(0, heard.eventIndex - 1);
+  return beatsUnderLeader(heard, leader, chordAt, counted).flatMap((event) => {
     const notes = soundingAt(heard, event);
     const pitchClass = lonePitchClassOf(notes);
     return pitchClass !== undefined &&

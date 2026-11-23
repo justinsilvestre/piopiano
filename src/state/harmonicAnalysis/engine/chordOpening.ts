@@ -9,6 +9,7 @@
  * which gives the chord its inversion at each place (see `chordBassStages.ts`), not a new chord.
  * A beat whose notes are all one pitch class, which the chord sounding has as a member, opens no chord: that chord runs through it.
  * Where no chord sounds, because a note outside it ended the chord heard last, such a beat hears that chord again, where the pitch class is one of its members.
+ * Once a beat of one pitch class alone has passed, which the chord before it does not hold, the primary triads of the key that hold it open from the beat, as the harmonies a lone line implies.
  * Two pitch classes are enough to open a triad, whichever members they are, since context decides which chord a few notes belong to (Temperley, pp. 140, 148).
  * A seventh chord needs three members, its seventh among them and sounding within its span; a ninth chord four, with its seventh and ninth;
  * and an augmented sixth chord three, with its bass and the augmented sixth above it.
@@ -31,6 +32,7 @@
  * as the tonic does under the dominant's notes at a cadence (Kostka, Payne & Almén, pp. 195, 198).
  */
 
+import type { Segment } from "#state/harmonicAnalysis/analysis.ts";
 import { assumptions } from "#state/harmonicAnalysis/engine/assumptions.ts";
 import {
   firstMemberInBass,
@@ -64,6 +66,7 @@ import {
   noteCostOf,
 } from "#state/harmonicAnalysis/engine/hypothesisCosts.ts";
 import { keysHeard } from "#state/harmonicAnalysis/engine/keyLayer.ts";
+import { isBeatStart } from "#state/harmonicAnalysis/engine/leaderBeats.ts";
 import {
   firstEventOfBeat,
   type NotesOfBeat,
@@ -104,7 +107,10 @@ import {
   spelledMembers,
   symbolOf,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
-import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
+import {
+  type Key,
+  primaryTriadsOf,
+} from "#state/harmonicAnalysis/patterns/key.ts";
 
 /**
  * The chords that open at the latest event, each as judged through the notes of its span so far,
@@ -117,6 +123,7 @@ export function openedChords(
   before: ReadonlyMap<string, Hypothesis>,
   isBassLikelyAt: (id: string, event: number) => boolean,
   keyHeard?: string,
+  chordPath: readonly Segment[] = [],
 ): Readonly<{
   opened: readonly Judgement[];
   heldBack: readonly Readonly<{
@@ -139,6 +146,7 @@ export function openedChords(
     basses: bassChoicesFinder(heard, hypotheses, isBassLikelyAt),
     keys: keysHeard(heard, hypotheses),
     likeliestKey,
+    chordPath,
     beatStart: firstEventOfBeat(heard),
     linkCostOf: linkCostFinder(heard, hypotheses, chords),
     isPedalBass,
@@ -156,6 +164,7 @@ export function openedChords(
       .filter((boundary) => boundary < heard.eventIndex)
       .flatMap((boundary) => openedAtBoundary(heard, context, boundary)),
     ...seventhsAdded(heard, context),
+    ...impliedByLoneLine(heard, context),
     ...resolutions,
   ];
   for (const judged of opened)
@@ -686,6 +695,82 @@ function openedAtLatest(
   ]);
 }
 
+/**
+ * Where the beat before the latest event sounded one pitch class alone throughout, struck as it began, in one voice or in octaves,
+ * and the chord the best path took just before that beat does not hold it and began on a beat no stronger, the primary triads of the key likeliest so far that hold it, each heard from that beat.
+ * An unaccompanied melody implies harmonies its notes alone do not name: a note may imply any of the chords that hold it,
+ * and the listener chooses among them by the harmonic variance rule, which prefers roots close on the line of fifths to the harmonies heard before,
+ * and by the strong beat rule, which keeps the harmonic rhythm slow (Temperley, 2001, pp. 159–160).
+ * So these chords open as rivals of the chord going on and of each other, and the ranking, which weighs both rules, chooses among them.
+ * Without the strong beat rule, a lone note would be heard as a chord span of its own (p. 159), so a lone beat implies a change of harmony only where it is no weaker than the beat the harmony before it began on.
+ * How well a note fits a chord is weighed by how long it lasts (p. 160), so a beat is heard as one pitch class only once it has passed,
+ * and the first note of a broken chord is not taken for a line.
+ * The tonic, subdominant and dominant triads represent the three functions most tonal progressions are built from,
+ * and a harmonization chooses chords that hold the melody's notes (Burstein & Straus, pp. 114–118).
+ * Their roots are also the three nearest the tonic on the line of fifths, as the variance rule prefers within a key. Opening only these three is a choice of the analysis.
+ */
+function impliedByLoneLine(
+  heard: Heard,
+  context: Context,
+): readonly Judgement[] {
+  const start = loneBeatPassed(heard);
+  const { likeliestKey } = context;
+  if (start === undefined || likeliestKey === undefined) return [];
+  const sounding = soundingAt(heard, start);
+  const [only = -1] = sounding.map((note) => note.pitchClass);
+  const before = chordOnPathAt(context, start - 1);
+  if (
+    before !== undefined &&
+    (pitchClassesOf(before.chord).includes(only) ||
+      !isNoWeakerThan(heard, start, before.start))
+  )
+    return [];
+  const found = primaryTriadsOf(likeliestKey)
+    .filter((chord) => pitchClassesOf(chord).includes(only))
+    .flatMap((chord) => {
+      const notes = membersAmong(chord, sounding);
+      if (notes.length === 0) return [];
+      const doubts = doubtsOf(chord, notes, {
+        keys: context.keys,
+        likeliestKey,
+        sounding,
+      });
+      return judgedOver(heard, { chord, notes, doubts }, start, context, true);
+    });
+  return found.length === 0
+    ? []
+    : withinChangeOfCheapest(heard, found, sounding, context);
+}
+
+/**
+ * The event beginning the beat that the latest event follows, where every event of that beat sounded one pitch class alone and the latest event is the first after the beat.
+ * A beat with no event at its start belongs to the beat begun before it.
+ */
+function loneBeatPassed(heard: Heard): number | undefined {
+  const last = heard.eventIndex - 1;
+  const only = lonePitchClassOf(soundingAt(heard, last));
+  if (only === undefined) return undefined;
+  const now = heard.events[heard.eventIndex]?.onset ?? heard.time;
+  for (let event = last; event >= 0; event--) {
+    if (lonePitchClassOf(soundingAt(heard, event)) !== only) return undefined;
+    const at = heard.events[event];
+    if (at !== undefined && isBeatStart(at))
+      return now > at.onset + at.beatLength - TOLERANCE ? event : undefined;
+  }
+  return undefined;
+}
+
+/** The chord the best path takes at the event, among the hypotheses given. */
+function chordOnPathAt(
+  { chords, chordPath }: Context,
+  event: number,
+): ChordHypothesis | undefined {
+  const segment = chordPath.find(
+    (each) => each.from <= event && event < each.to,
+  );
+  return chords.find((each) => each.id === segment?.id);
+}
+
 /** The chords that open at the latest event from the groups of notes at hand, as described for `openedAtLatest`. */
 function openedFromGroups(
   heard: Heard,
@@ -1151,6 +1236,8 @@ type Context = Readonly<{
   keys: readonly Key[];
   /** The key on the best path of keys at the event before, if there is one. */
   likeliestKey: Key | undefined;
+  /** The best path of chords as it stood after the event before the latest. */
+  chordPath: readonly Segment[];
   /** The first event of the latest event's beat. */
   beatStart: number;
   /** What a path pays, at least, to take the chord up straight after a chord that may come before it (see `linkCostFinder`). */

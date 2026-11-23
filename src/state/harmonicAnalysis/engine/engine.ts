@@ -566,6 +566,7 @@ export function revised(
     before,
     isBassLikelyAt,
     keyHeard,
+    memory.chordPath,
   );
   const openChords = (judgements: readonly Judgement[]) => {
     for (const judged of judgements) {
