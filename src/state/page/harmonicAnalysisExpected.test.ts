@@ -21,6 +21,9 @@ const barLabelled = (eventIndex: number, label: string, from: number) =>
 
 const onsetOf = (eventIndex: number) => analysis.events[eventIndex]?.onset;
 
+/** The last note, which the end of the music follows. */
+const lastNote = analysis.events.length - 2;
+
 /**
  * Event 14 is the B of measure 2, a neighbor tone that returns to C at event 15; event 20 the B on the third beat of measure 4, which falls to A at event 21;
  * event 35 the F♯ half-diminished chord of measure 6; event 48 the C of measure 8, a passing tone that goes on up to D.
@@ -74,9 +77,7 @@ describe("expectedRow on Clementi's Sonatina", () => {
 
   describe("at the C of measure 8, a passing tone in a rising line", () => {
     const fromC = () =>
-      row(analysis.events.length - 1).bars.filter(
-        (bar) => bar.expectation.from === 48,
-      );
+      row(lastNote).bars.filter((bar) => bar.expectation.from === 48);
 
     it("shows one bar", () => {
       expect(fromC()).toHaveLength(1);
@@ -105,14 +106,13 @@ describe("expectedRow on Clementi's Sonatina", () => {
 
   it("names a passing tone's step by the key the music is heard in", () => {
     expect(
-      row(analysis.events.length - 1).bars.find(
-        (bar) => bar.expectation.from === 51,
-      )?.expectation.label,
+      row(lastNote).bars.find((bar) => bar.expectation.from === 51)?.expectation
+        .label,
     ).toBe("F♯ to G");
   });
 
   it("expects nothing past the last note, since nothing comes after it", () => {
-    expect(row(analysis.events.length - 1).ghosts).toEqual([]);
+    expect(row(lastNote).ghosts).toEqual([]);
   });
 
   it("keeps the same number of rows from note to note", () => {

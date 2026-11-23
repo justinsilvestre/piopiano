@@ -24,11 +24,15 @@ const OCTAVES_APART = [
   "three octaves",
 ] as const;
 
-/** The sentence saying which notes begin at the given event, how they move from the notes before them, and which earlier notes are still held. */
+/**
+ * The sentence saying which notes begin at the given event, how they move from the notes before them, and which earlier notes are still held.
+ * One past the last event, it says that the music has stopped.
+ */
 export function heardInWords(
   observations: Observations,
   eventIndex: number,
 ): string {
+  if (eventIndex >= observations.events.length) return "The last notes stop.";
   const struck = struckNotes(observations, eventIndex);
   if (struck.length === 0) return "Nothing new begins.";
   const held = heldWords(observations, eventIndex);

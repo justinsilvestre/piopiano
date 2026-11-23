@@ -97,6 +97,11 @@ export type MusicalEvent = Readonly<{
   onset: number;
   /** What is heard, described without interpreting it. */
   heard: string;
+  /**
+   * Whether the event is the end of the music, which an analysis worked out by the engine has after its last note, at the time the last note stops.
+   * Its analysis is the passage as heard once the music has stopped.
+   */
+  isEnd?: true;
   revisions: readonly Revision[];
   /** How the hypotheses of each ranked layer rank after the event, where the analysis ranks them. */
   rankings?: Readonly<Partial<Record<Layer, Ranking>>>;

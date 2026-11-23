@@ -18,6 +18,8 @@ export type EventDelta = Readonly<{
   /** When the event is heard, and what is heard, as in `MusicalEvent`. */
   onset: number;
   heard: string;
+  /** Whether the event is the end of the music, as in `MusicalEvent`. */
+  isEnd?: true;
   /** The event's revisions of the hypotheses shown, as in `MusicalEvent`. */
   revisions: readonly Revision[];
   /** What the engine holds after the event, with the readings of one bass note joined, as what changed since the event before. */

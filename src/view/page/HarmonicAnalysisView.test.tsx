@@ -2,6 +2,7 @@
 import { configureStore } from "@reduxjs/toolkit";
 import { render } from "@testing-library/react";
 import { Provider } from "react-redux";
+import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import { init, type Model } from "#state/page/harmonicAnalysis.ts";
 import { HarmonicAnalysisView } from "#view/page/HarmonicAnalysisView.tsx";
 
@@ -59,6 +60,26 @@ describe("Page.HarmonicAnalysisView", () => {
       expect(
         rowsCheckbox({ ...init, showsTensionAndNextRows: true })?.checked,
       ).toBe(true);
+    });
+  });
+
+  describe("for the engine's analysis at the end of the music", () => {
+    const atEnd: Model = {
+      ...init,
+      source: "Engine",
+      eventIndex: engineClementiSonatina().events.length - 1,
+    };
+
+    it("says the cursor stands after the last note", () => {
+      expect(
+        viewOf(atEnd).querySelector(".analysis-position-count")?.textContent,
+      ).toBe("After the last note");
+    });
+
+    it("says what the end of the music changes", () => {
+      expect(
+        viewOf(atEnd).querySelector(".analysis-changes h2")?.textContent,
+      ).toBe("What the end of the music changes");
     });
   });
 });

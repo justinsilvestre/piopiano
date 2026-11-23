@@ -76,9 +76,15 @@ export class AnalysisRecord {
     this.#describe(event, delta.described);
     this.#resting.record(event, delta.resting);
     this.#rivals.record(event, delta.rivals);
-    const { onset, heard, revisions } = delta;
+    const { onset, heard, isEnd, revisions } = delta;
     const likelihoods = this.#likelihoods.asOf(event);
-    this.#events.push({ onset, heard, revisions, likelihoods });
+    this.#events.push({
+      onset,
+      heard,
+      ...(isEnd ? { isEnd } : {}),
+      revisions,
+      likelihoods,
+    });
   }
 
   /** The hypotheses shown by the event, in the order they were first described. */

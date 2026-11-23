@@ -32,15 +32,15 @@ import { hasStopped } from "#state/harmonicAnalysis/observations/heard.ts";
 import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
 
 /**
- * What each event of the passage adds to its analysis, in order, as the engine hears the events.
- * The screen shows a step for each event, so what the engine hears once the music has stopped is left out.
+ * What each event of the passage adds to its analysis, in order, as the engine hears the events,
+ * and then what the end of the music adds, as one more event at the time the last note stops.
  */
 export function* analysisDeltasOf(
   observations: Observations,
 ): Generator<EventDelta, void, undefined> {
   const deltas = new DeltaFinder(observations);
   for (const snapshot of snapshotsOf(observations))
-    if (!hasStopped(snapshot.heard)) yield deltas.deltaAfter(snapshot);
+    yield deltas.deltaAfter(snapshot);
 }
 
 /** Finds what each event adds, given the engine's snapshots one at a time from the first. */
@@ -79,6 +79,7 @@ export class DeltaFinder {
     return {
       onset: this.#onsetOf(event),
       heard: heardInWords(this.#observations, event),
+      ...(hasStopped(snapshot.heard) ? { isEnd: true } : {}),
       revisions: asEmerging(
         revisionsOf(snapshot, before, shownIds, this.#onsetOf),
         new Set(openedIds),

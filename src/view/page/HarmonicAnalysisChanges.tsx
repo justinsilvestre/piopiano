@@ -1,5 +1,6 @@
 import { actions } from "#state/app/appAction.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
+import { isEndOf } from "#state/harmonicAnalysis/analysisEnd.ts";
 import {
   kindName,
   layerName,
@@ -21,7 +22,7 @@ import { TermText } from "#view/page/HarmonicAnalysisTerms.tsx";
 import { LikelihoodMeter } from "#view/ui/LikelihoodMeter.tsx";
 
 /**
- * What the current note changed: first the changes to the way of hearing the passage that is followed, each with the evidence for it,
+ * What the current note, or the end of the music, changed: first the changes to the way of hearing the passage that is followed, each with the evidence for it,
  * then what the note answered of what that way of hearing expected, then the changes to the other readings that have some likelihood, and the rest once they are asked for.
  */
 export function HarmonicAnalysisChanges({ model }: { model: Model }) {
@@ -35,11 +36,14 @@ export function HarmonicAnalysisChanges({ model }: { model: Model }) {
     ? list.others
     : list.others.slice(0, list.othersListedAtFirst);
   const unlisted = countOf(list.others) - countOf(others);
+  const isEnd = isEndOf(analysis, model.eventIndex);
   return (
     <section className="analysis-panel analysis-changes">
-      <h2>What this note changes</h2>
+      <h2>
+        {isEnd ? "What the end of the music changes" : "What this note changes"}
+      </h2>
       {list.main.length === 0 ? (
-        <p className="analysis-empty">{nothingText(list)}</p>
+        <p className="analysis-empty">{nothingText(list, isEnd)}</p>
       ) : (
         <ChangeItems
           groups={list.main}
@@ -47,7 +51,7 @@ export function HarmonicAnalysisChanges({ model }: { model: Model }) {
           named={named}
         />
       )}
-      <AnswerList answers={list.answers} />
+      <AnswerList answers={list.answers} isEnd={isEnd} />
       {others.length > 0 && (
         <>
           <h3 className="analysis-changes-others">In other readings</h3>
@@ -71,13 +75,13 @@ export function HarmonicAnalysisChanges({ model }: { model: Model }) {
   );
 }
 
-function nothingText(list: ChangeList): string {
-  if (list.others.length === 0)
-    return "Nothing. This note fits how the music is already heard.";
+function nothingText(list: ChangeList, isEnd: boolean): string {
+  const fits = `${isEnd ? "Stopping here" : "This note"} fits how the music is already heard.`;
+  if (list.others.length === 0) return `Nothing. ${fits}`;
   const way = list.followsAlternative
     ? "the way of hearing the passage that takes the chosen reading"
     : "the most likely way of hearing the passage";
-  return `Nothing in ${way}. This note fits how the music is already heard.`;
+  return `Nothing in ${way}. ${fits}`;
 }
 
 /** How many readings the groups change, counting those that only follow another. */

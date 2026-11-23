@@ -9,6 +9,7 @@ import {
   hasSnapshots,
   type Standing,
 } from "#state/harmonicAnalysis/analysis.ts";
+import { isEndOf } from "#state/harmonicAnalysis/analysisEnd.ts";
 import { heardUntil } from "#state/harmonicAnalysis/belief.ts";
 import { layerTerm } from "#state/harmonicAnalysis/glossary.ts";
 import * as Position from "#state/harmonicAnalysis/position.ts";
@@ -59,6 +60,7 @@ import {
 import {
   type Bar,
   blocksOf,
+  eventLeftOf,
   type Lane,
   lanes,
   leftOf,
@@ -195,7 +197,10 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
         style={{ width: placement && placement.width + ROOM_PAST_END }}
       >
         <div
-          className="analysis-score"
+          className={clsx(
+            "analysis-score",
+            isEndOf(analysis, eventIndex) && "at-end",
+          )}
           style={
             {
               "--score-trim": `${Math.round(SCORE_ZOOM * SCORE_TRIM_PER_ZOOM)}px`,
@@ -376,7 +381,7 @@ function EventRow({
   return (
     <div className="analysis-lane analysis-events">
       <span className="analysis-lane-name">Changes</span>
-      {analysis.events.slice(from, to).map((event, offset) => {
+      {analysis.events.slice(from, to).map((_, offset) => {
         const index = from + offset;
         return (
           <button
@@ -389,8 +394,8 @@ function EventRow({
               counts[index] === 0 && "quiet",
               (counts[index] ?? 0) >= BUSY_FROM && "busy",
             )}
-            style={{ left: placement.lefts[scoreStepOf(analysis, index)] }}
-            aria-label={eventLabel(analysis, event.onset, counts[index])}
+            style={{ left: eventLeftOf(analysis, placement, index) }}
+            aria-label={eventLabel(analysis, index, counts[index])}
             aria-current={index === eventIndex ? "step" : undefined}
             onClick={() => dispatch(actions.harmonicAnalysisEventChosen(index))}
           />
@@ -400,13 +405,15 @@ function EventRow({
   );
 }
 
-/** The place of a note, with how much it changed where that has been worked out. */
+/** The place of a note, or the end of the music, with how much it changed where that has been worked out. */
 function eventLabel(
   analysis: Analysis,
-  onset: number,
+  eventIndex: number,
   count: number | undefined,
 ): string {
-  const place = Position.label(analysis, onset);
+  const place = isEndOf(analysis, eventIndex)
+    ? "After the last note"
+    : Position.label(analysis, analysis.events[eventIndex]?.onset ?? 0);
   if (count === undefined) return place;
   if (count === 0) return `${place}: no changes`;
   return count === 1 ? `${place}: 1 change` : `${place}: ${count} changes`;

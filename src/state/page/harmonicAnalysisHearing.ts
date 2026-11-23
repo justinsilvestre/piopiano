@@ -4,6 +4,7 @@
  */
 import { keptRecently } from "#core/keptRecently.ts";
 import { type Analysis, snapshotAt } from "#state/harmonicAnalysis/analysis.ts";
+import { isEndOf } from "#state/harmonicAnalysis/analysisEnd.ts";
 import type { EventSnapshot } from "#state/harmonicAnalysis/analysisRecord.ts";
 import {
   expectationsOf,
@@ -26,14 +27,20 @@ export function rootFollowed(
     ?.hypothesis.id;
 }
 
-/** The expectations after the event of the most likely way of hearing, or of the likeliest that takes the ranked reading given. */
+/**
+ * The expectations after the event of the most likely way of hearing, or of the likeliest that takes the ranked reading given.
+ * Once the music has stopped, nothing more can come, so only the expectations it answered are left.
+ */
 export function expectationsAt(
   analysis: Analysis,
   eventIndex: number,
   throughId?: string,
 ): readonly ExpectationShown[] {
   const asked = { analysis, eventIndex, throughId };
-  return remembered(expectationsKept, asked, expectationsOf) ?? [];
+  const all = remembered(expectationsKept, asked, expectationsOf) ?? [];
+  return isEndOf(analysis, eventIndex)
+    ? all.filter((each) => each.outcome !== "Open")
+    : all;
 }
 
 /** Finds how far each event up to the given one lies from rest, as the most likely way of hearing, or the likeliest that takes the reading given, hears it then. */
