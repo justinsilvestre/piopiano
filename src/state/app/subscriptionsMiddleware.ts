@@ -47,6 +47,10 @@ function start(
       return effects.listenToKeyDown((press) =>
         dispatch({ type: sub.actionType, ...press } as AppAction),
       );
+    case "mediaQuery":
+      return effects.listenToMediaQuery(sub.query, (matches) =>
+        dispatch({ type: sub.actionType, matches } as AppAction),
+      );
     case "mouseDownOutside":
       return effects.listenToMouseDown(
         (isInside) => isInside(sub.elementId) || dispatch(sub.action),

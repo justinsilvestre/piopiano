@@ -15,19 +15,26 @@ export type FoldedLane = Lane &
 
 /**
  * How many rows of bars a row of readings shows until the user opens it: the likeliest reading and its two nearest rivals, as a closer look first lists three readings.
- * The number is a choice for the screen.
+ * In a short window, such as a laptop's, it shows the likeliest reading and its nearest rival, so that every row still fits under the score.
+ * The numbers are a choice for the screen.
  */
-export const ROWS_SHOWN_FOLDED = 3;
+export function rowsShownFolded(isWindowShort: boolean): number {
+  return isWindowShort ? 2 : 3;
+}
 
-/** The lanes as drawn, given the layers whose rows the user has opened. A lane always shows the chosen reading's bar. */
+/**
+ * The lanes as drawn, given the layers whose rows the user has opened and how many rows of bars a folded lane shows.
+ * A lane always shows the chosen reading's bar.
+ */
 export function foldedLanes(
   lanes: readonly Lane[],
   opened: ReadonlySet<Layer>,
+  rowsShown: number,
 ): readonly FoldedLane[] {
   return lanes.map((lane) => {
-    const isLong = lane.rowCount > ROWS_SHOWN_FOLDED;
+    const isLong = lane.rowCount > rowsShown;
     const isOpened = isLong && opened.has(lane.layer);
-    const rowCount = isOpened ? lane.rowCount : foldedRowCount(lane);
+    const rowCount = isOpened ? lane.rowCount : foldedRowCount(lane, rowsShown);
     return {
       ...lane,
       rowCount,
@@ -39,9 +46,9 @@ export function foldedLanes(
 }
 
 /** The rows a folded lane draws: the top ones, and down to the chosen reading's bar where it lies lower. */
-function foldedRowCount(lane: Lane): number {
+function foldedRowCount(lane: Lane, rowsShown: number): number {
   const chosenRows = lane.bars
     .filter((bar) => bar.emphasis === "Chosen")
     .map((bar) => bar.row + 1);
-  return Math.min(lane.rowCount, Math.max(ROWS_SHOWN_FOLDED, ...chosenRows));
+  return Math.min(lane.rowCount, Math.max(rowsShown, ...chosenRows));
 }

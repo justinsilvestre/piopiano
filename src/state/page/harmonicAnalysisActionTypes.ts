@@ -18,6 +18,7 @@ export const harmonicAnalysisActionTypes = {
   HARMONIC_ANALYSIS_CHORD_GROUP_ALL_SHOWN:
     "harmonicAnalysis/chordGroupAllShown",
   HARMONIC_ANALYSIS_ROW_TOGGLED: "harmonicAnalysis/rowToggled",
+  HARMONIC_ANALYSIS_SHORT_WINDOW_CHANGED: "harmonicAnalysis/shortWindowChanged",
   HARMONIC_ANALYSIS_TENSION_CHOSEN: "harmonicAnalysis/tensionChosen",
   HARMONIC_ANALYSIS_EXPECTATION_CHOSEN: "harmonicAnalysis/expectationChosen",
   HARMONIC_ANALYSIS_EXPERT_LABEL_CHOSEN: "harmonicAnalysis/expertLabelChosen",

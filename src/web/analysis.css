@@ -75,8 +75,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* On a laptop's shorter window, the header and the stepping buttons take less room, leaving it to the rows under the score. */
-@media (max-height: 860px) {
+/*
+ * On a laptop's shorter window, the header and the stepping buttons take less room, leaving it to the rows under the score.
+ * Below the same height the page folds the rows of readings further (`SHORT_WINDOW`), and the end of this file makes the rows more compact.
+ */
+@media (height < 960px) {
   .page-analysis {
     padding-top: 6px;
     padding-bottom: 8px;
@@ -1765,4 +1768,31 @@ button.analysis-lane-name:hover {
 .analysis-group-show-all {
   margin-top: 4px;
   font-size: 0.8rem;
+}
+
+/* On a laptop's shorter window, the back link, the rows' names and the score's blank margins take less room, so that every row fits under the score. */
+@media (height < 960px) {
+  .analysis-back {
+    min-height: 30px;
+    padding-block: 3px;
+  }
+
+  .analysis-progress {
+    flex: none;
+    margin: 0;
+  }
+
+  .analysis-lane {
+    min-height: 21px;
+  }
+
+  .analysis-lane-name {
+    padding-block: 2px;
+    line-height: 16px;
+    vertical-align: top;
+  }
+
+  .analysis-score score-sheet[single-line] {
+    margin-block: calc(-1 * var(--score-trim, 0px) - 7px);
+  }
 }

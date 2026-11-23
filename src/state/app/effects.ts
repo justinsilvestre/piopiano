@@ -49,4 +49,12 @@ export interface Effects
   listenToMouseDown(
     listener: (isInside: (elementId: string) => boolean) => void,
   ): () => void;
+  /**
+   * Calls the listener with whether the CSS media query matches, soon after the call and then whenever that changes,
+   * until the returned function is called.
+   */
+  listenToMediaQuery(
+    query: string,
+    listener: (matches: boolean) => void,
+  ): () => void;
 }

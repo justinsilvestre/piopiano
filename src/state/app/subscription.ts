@@ -22,6 +22,12 @@ export type Subscription =
    * themselves which keys count. `targetTagName` is the tag name of the focused element, in capitals, if any.
    */
   | { readonly type: "anyKeyDown"; readonly actionType: AppAction["type"] }
+  /** Dispatches `{ type: actionType, matches }` with whether the CSS media query matches, once at the start and whenever that changes. */
+  | {
+      readonly type: "mediaQuery";
+      readonly query: string;
+      readonly actionType: AppAction["type"];
+    }
   /** Dispatches the action when the mouse is pressed outside the element with the given id, or when there is no such element. */
   | {
       readonly type: "mouseDownOutside";

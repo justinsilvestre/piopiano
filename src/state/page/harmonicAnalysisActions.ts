@@ -23,6 +23,12 @@ export const harmonicAnalysisActions = {
   /** Opens a row of readings folded to its top rows, or folds it again. */
   harmonicAnalysisRowToggled: (layer: Layer) =>
     ({ type: ActionType.HARMONIC_ANALYSIS_ROW_TOGGLED, layer }) as const,
+  /** Says whether the window has become too short for every row of readings to show its top three rows of bars, or tall enough again. */
+  harmonicAnalysisShortWindowChanged: (matches: boolean) =>
+    ({
+      type: ActionType.HARMONIC_ANALYSIS_SHORT_WINDOW_CHANGED,
+      matches,
+    }) as const,
   harmonicAnalysisChordGroupAllShown: () =>
     ({ type: ActionType.HARMONIC_ANALYSIS_CHORD_GROUP_ALL_SHOWN }) as const,
   harmonicAnalysisSteppedBack: () =>

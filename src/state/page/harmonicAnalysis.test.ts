@@ -20,6 +20,8 @@ import {
   type Model,
   openPassage,
   openPiece,
+  SHORT_WINDOW,
+  subscriptions,
   update as updateWith,
 } from "#state/page/harmonicAnalysis.ts";
 import {
@@ -191,6 +193,36 @@ describe("harmonicAnalysis update of a folded row", () => {
       opened(),
     );
     expect(model.rowsOpened.has("Phrase")).toBe(false);
+  });
+});
+
+describe("harmonicAnalysis update when the window's height changes", () => {
+  it("notes that the window has become short", () => {
+    const [model] = update(
+      actions.harmonicAnalysisShortWindowChanged(true),
+      init,
+    );
+    expect(model.isWindowShort).toBe(true);
+  });
+
+  it("keeps the window's height as a passage opens", () => {
+    const [model] = openPassage(
+      { name: "sonatina", measure: undefined, beat: undefined },
+      { ...init, isWindowShort: true },
+    );
+    expect(model.isWindowShort).toBe(true);
+  });
+});
+
+describe("harmonicAnalysis subscriptions", () => {
+  it("listen for the window becoming short or tall", () => {
+    expect(
+      subscriptions.some(
+        (subscription) =>
+          subscription.type === "mediaQuery" &&
+          subscription.query === SHORT_WINDOW,
+      ),
+    ).toBe(true);
   });
 });
 
