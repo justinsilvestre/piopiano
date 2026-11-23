@@ -46,6 +46,7 @@ import {
   rankShownFinder,
 } from "#state/page/harmonicAnalysisLanePlacement.ts";
 import { leaderFinder } from "#state/page/harmonicAnalysisLeaders.ts";
+import { type Mark, marksOf } from "#state/page/harmonicAnalysisMarks.ts";
 import {
   firstEventFrom,
   onsetsOf,
@@ -80,6 +81,10 @@ export type Bar = Readonly<{
   tab?: Tab;
   /** Whether the bar is drawn as a bracket right under the bars it takes in, which `joinedTo` names, as a held harmony is under the numerals of its chords. */
   isBracket?: boolean;
+  /** For a group or phrase that may begin elsewhere, a mark at each other beginning, on the bar's line; the marks are joined to the bar as a tail is. */
+  marks?: readonly Mark[];
+  /** Whether the bar is a group closed by its cadence, ending with a firm edge in line with the end of the cadence's bar. */
+  isClosed?: boolean;
   /** The time up to which the bar's row holds no other bar, so that a label too long for the bar may run on that far. */
   roomEnd: number;
   /**
@@ -226,8 +231,18 @@ function lanesWorkedOut(
         rowsKept.get(layer) ?? 1,
         ...placed.map((bar) => bar.row + 1),
       ),
-      bars: placed.map(({ tailOf, tabOf, takesIn, ...bar }) => ({
+      bars: placed.map(({ tailOf, tabOf, takesIn, beginnings, ...bar }) => ({
         ...bar,
+        ...(beginnings === undefined
+          ? {}
+          : {
+              marks: marksOf(
+                analysis,
+                beginnings,
+                rankOf,
+                (id) => emphasisOf?.(id) ?? "Plain",
+              ),
+            }),
         ...joinedOf(tailOf, tailDrawn({ ...bar, tailOf })),
         ...tabJoinedOf(tabOf, tabDrawn({ ...bar, tabOf })),
         ...(takesIn ? { joinedTo: takesIn, isBracket: true } : {}),

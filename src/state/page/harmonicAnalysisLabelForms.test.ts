@@ -51,6 +51,20 @@ describe("labelFormsOf", () => {
     );
   });
 
+  it("names a group closing with a cadence by the cadence, then by the cadence's abbreviation", () => {
+    expect(
+      labelFormsOf(readingIn("Group", "Group closing with a half cadence")),
+    ).toEqual(["Group closing with a half cadence", "to a half cadence", "HC"]);
+  });
+
+  it("names a group closing with an imperfect authentic cadence by its abbreviation last", () => {
+    expect(
+      labelFormsOf(
+        readingIn("Group", "Group closing with an imperfect authentic cadence"),
+      ).at(-1),
+    ).toBe("IAC");
+  });
+
   it("names a sequence by its kind alone", () => {
     expect(
       labelFormsOf(readingIn("Phrase", "Descending-fifths sequence")).at(-1),

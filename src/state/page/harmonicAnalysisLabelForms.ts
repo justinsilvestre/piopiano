@@ -5,7 +5,8 @@ import { labelShown } from "#state/harmonicAnalysis/wording.ts";
 /**
  * The forms of the reading's label, from the widest to the narrowest: the whole label, a cadence's name abbreviated as the textbook abbreviates it,
  * the label without the key it names at its end or without what it adds in parentheses, a progression without its key and then without the word
- * after its chords, a sequence or a chain of chords by its kind alone, a change of key by the key it goes to, a chord without its bass, and the reading's own short label.
+ * after its chords, a sequence or a chain of chords by its kind alone, a change of key by the key it goes to, a chord without its bass, the reading's own short label,
+ * and a group closing with a cadence by the cadence it closes with, then by that cadence's abbreviation.
  */
 export function labelFormsOf(hypothesis: Hypothesis): readonly string[] {
   const label = labelShown(hypothesis);
@@ -23,6 +24,7 @@ export function labelFormsOf(hypothesis: Hypothesis): readonly string[] {
     kindOf(withoutKey),
     hypothesis.layer === "Harmony" ? withoutBass(plain) : plain,
     hypothesis.shortLabel ?? label,
+    ...closingCadenceFormsOf(label),
   ];
   return [...new Set(forms)].sort(
     (first, second) => labelWidthOf(second) - labelWidthOf(first),
@@ -85,6 +87,22 @@ function kindOf(label: string): string {
   if (label.includes(" → ")) return label.replace(/^.* → /, "→ ");
   return label.startsWith("Mediant chain ") ? "Mediant chain" : label;
 }
+
+/** A group named for the cadence it closes with, as "to a half cadence" and "HC" for "Group closing with a half cadence". */
+function closingCadenceFormsOf(label: string): readonly string[] {
+  const cadence = GROUP_CLOSING.exec(label);
+  if (cadence === null) return [];
+  const [, article = "", kind = ""] = cadence;
+  const abbreviated = withCadenceAbbreviated(
+    kind.charAt(0).toUpperCase() + kind.slice(1),
+  );
+  return [
+    `to ${article} ${kind}`,
+    ...(abbreviated.toLowerCase() === kind ? [] : [abbreviated]),
+  ];
+}
+
+const GROUP_CLOSING = /^Group closing with (an?) (.+)$/;
 
 function withoutBass(label: string): string {
   return label.replace(BASS_AT_END, "$1");

@@ -590,6 +590,69 @@ score-sheet[single-line] .score-sheet-canvas {
   color: var(--color-text);
 }
 
+/* A group closed by its cadence ends with a firm edge, solid whatever its other edges are, in line with the end of the cadence's bar above. */
+.analysis-bar.closed {
+  border-right-width: 3px;
+  border-right-style: solid;
+  border-top-right-radius: 1px;
+  border-bottom-right-radius: 1px;
+}
+
+/*
+ * Another place where a group or phrase may begin is a dashed upright line one row high on its bar's line, heavier and darker the likelier that beginning is.
+ * The button around it is wider than the line, so that it is easy to point at.
+ */
+.analysis-mark {
+  position: absolute;
+  z-index: 1;
+  width: 12px;
+  height: 18px;
+  margin: -1px 0 0 -6px;
+  padding: 0;
+  border: none;
+  border-radius: 2px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.analysis-mark::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 5px;
+  border-left: 1px dashed
+    color-mix(
+      in srgb,
+      var(--color-text) calc(30% + var(--likelihood) * 60%),
+      transparent
+    );
+}
+
+.analysis-mark.strong::before {
+  left: 5px;
+  border-left-width: 2px;
+}
+
+.analysis-mark.set-aside::before {
+  border-left-style: dotted;
+}
+
+.analysis-mark.linked,
+.analysis-mark:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 0;
+}
+
+.analysis-mark.emphasis-rival {
+  outline: 1px dashed var(--color-danger);
+  outline-offset: 0;
+}
+
+.analysis-mark.emphasis-aside {
+  opacity: 0.3;
+}
+
 /* Pointing at a shape joined to a bar, such as a tail, outlines the bar too, and pointing at the bar outlines the shape. */
 .analysis-bar.linked {
   outline: 2px solid var(--color-primary);
