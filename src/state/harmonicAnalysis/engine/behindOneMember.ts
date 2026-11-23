@@ -11,7 +11,7 @@
  * the key's primary triads that hold them all and none of the dissonances (Temperley, *Cognition*, pp. 159–160; Burstein & Straus, pp. 114–118; see `behindLoneLine.ts`).
  * A triad on the root of the chord preferred names the harmony that chord already names, so none is offered.
  * Asking that the step come within the beat or the next is a choice of the analysis.
- * A chord offered stops holding at the next beat that strikes a note outside it.
+ * A chord offered stops holding at the next beat that strikes a note outside it, even where the chord it is offered behind ends first.
  */
 import { delayingResolutionOf } from "#state/harmonicAnalysis/engine/accentedDissonance.ts";
 import type { BehindRule } from "#state/harmonicAnalysis/engine/chordsBehind.ts";
@@ -77,6 +77,7 @@ export const behindOneMember: BehindRule = {
         ) === index,
     );
   },
+  endsOnItsOwn: true,
   endOf: (heard, _leader, chord, start) =>
     firstBeatOutside(heard, chord, start),
   membersOf: (heard, companion, end) =>

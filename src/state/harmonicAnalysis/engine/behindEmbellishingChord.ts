@@ -1,7 +1,7 @@
 /**
  * Neighbour and passing chords: where a beat within the span of the chord the ranking prefers strikes two or more notes together,
  * each closely followed in its line by a note a step away, and the notes sounding there make up a complete triad or seventh chord of the key heard,
- * that chord is offered behind the one preferred, from that beat until a note outside it is struck (see `chordsBehind.ts`).
+ * that chord is offered behind the one preferred, from that beat until a note outside it is struck, even where the one preferred ends first (see `chordsBehind.ts`).
  * A note closely followed by a step may be ornamental, but a listener still prefers to hear notes as chord tones rather than ornaments, even good candidates for ornaments
  * (Temperley, *Cognition*, pp. 151–152), and the strong beat rule prefers chords that begin on strong beats (p. 150).
  * Combinations of neighbour or passing tones can form a chord of their own, a neighbour or passing chord, which an analysis may name or leave under the harmony it embellishes
@@ -68,6 +68,7 @@ export const behindEmbellishingChord: BehindRule = {
         ) === index,
     );
   },
+  endsOnItsOwn: true,
   endOf: (heard, _leader, chord, start) => endOf(heard, chord, start),
   membersOf: (heard, companion, end) =>
     soundingWithin(heard, companion.start, end)
