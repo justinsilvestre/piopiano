@@ -53,6 +53,14 @@ export function barRoomOf(
   };
 }
 
+/**
+ * The room for the words on a tab drawn as given, in pixels. A tab still going on has nothing to its right yet,
+ * so its words may run on past its end as far as its row is free.
+ */
+export function tabLabelRoomOf(placed: BarRoom, isOngoing: boolean): number {
+  return plainLabelRoomOf(isOngoing ? placed.room : placed.width);
+}
+
 /** The narrowest a bar is drawn, in pixels. */
 const NARROWEST = 14;
 
@@ -90,6 +98,11 @@ function longestFormOf(
     forms.find((form) => labelWidthOf(form) <= room);
   if (bar.dropped) return fitting(bar.dropped.labelForms, plainRoom);
   if (bar.tail) return fitting(TAIL_LABEL_FORMS, plainRoom);
+  if (bar.tab)
+    return fitting(
+      bar.tab.labelForms,
+      tabLabelRoomOf(placed, bar.belief.span.end === undefined),
+    );
   if (bar.group)
     return fitting(groupLabelFormsOf(bar.group.readings.length), plainRoom);
   const hypothesis = named(bar.belief.hypothesis);

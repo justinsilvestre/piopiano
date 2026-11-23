@@ -35,6 +35,7 @@ import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretati
 import { onsetsOf } from "#state/page/harmonicAnalysisOnsets.ts";
 import { rowsOf, stackedRowsOf } from "#state/page/harmonicAnalysisRows.ts";
 import type { Stretch } from "#state/page/harmonicAnalysisStretch.ts";
+import { withTabsBeneathKeys } from "#state/page/harmonicAnalysisTabs.ts";
 
 export type Placed = Readonly<{
   belief: Belief;
@@ -45,6 +46,8 @@ export type Placed = Readonly<{
   row: number;
   /** For a bar drawn as a tail over only the stretch before the bar above it begins, the id of that bar's reading (see `harmonicAnalysisTails.ts`). */
   tailOf?: string;
+  /** For a bar drawn as a tab joined to the underside of the bar above it, the id of that bar's reading (see `harmonicAnalysisTabs.ts`). */
+  tabOf?: string;
 }>;
 
 /**
@@ -54,6 +57,7 @@ export type Placed = Readonly<{
  * of several (see `groupOrderFinder`), so that a second reading of a chord lies next to its numeral. Of readings equally likely, those that stand on their own
  * come before those that rest on a reading of the same lane, so that a phrase lies above its parts, and a key above the change of key that explains it.
  * A bar drawn beneath another, as a chord offered behind the preferred chord is, follows that one and lies in a row below it.
+ * A tonicization is not ranked among the keys: it follows the bar of its key as a tab, and the keys after that bar lie beneath it.
  * Traces of dropped keys lie in rows of their own beneath the rest.
  */
 export function placedInLane(
@@ -65,7 +69,7 @@ export function placedInLane(
   const keyOrderOf = keyOrderFinder(analysis, eventIndex);
   const groupOrderOf = groupOrderFinder(analysis, eventIndex);
   const takenSpanOf = takenSpanFinder(analysis, eventIndex, until);
-  const sorted = shown
+  const sorted = withTabsBeneathKeys(analysis, shown)
     .filter((each) => each.dropped === undefined)
     .sort(
       (a, b) =>
@@ -97,6 +101,7 @@ export function placedInLane(
     ...(spans[index] ?? NO_SPAN),
     row: rows[index] ?? 0,
     ...(taken[index]?.isTail ? { tailOf: taken[index]?.beneath } : {}),
+    ...(taken[index]?.isTab ? { tabOf: taken[index]?.beneath } : {}),
   }));
   return [
     ...placed,
