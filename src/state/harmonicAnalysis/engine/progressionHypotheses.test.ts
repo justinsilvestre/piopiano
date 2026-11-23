@@ -108,4 +108,41 @@ describe("progressions heard by the engine", () => {
       "T–S–D–T in C major: 0.75, Open",
     );
   });
+
+  describe("when the music after its last chord is no longer heard in its key", () => {
+    const FSharp = ["F#2", "C#4", "F#4", "A#4"];
+    const B = ["B2", "D#4", "F#4", "B4"];
+    const CSharp7 = ["C#3", "E#4", "G#4", "B4"];
+    const leaving = chords(
+      I,
+      IV,
+      FSharp,
+      B,
+      CSharp7,
+      FSharp,
+      B,
+      CSharp7,
+      FSharp,
+    );
+
+    it("closes the progression", () => {
+      expect(progressionsIn(leaving)).toContain(
+        "T–S–D–T in C major: 0.5, Closed",
+      );
+    });
+
+    it("ends its span where its last chord ends", () => {
+      const progression = [
+        ...(snapshotsOf(leaving).at(-1)?.hypotheses.values() ?? []),
+      ].find((each) => each.label === "T–S–D–T in C major");
+      expect(progression?.end).toBe(2);
+    });
+  });
+
+  it("closes tonic–dominant–tonic once an applied dominant follows its dominant", () => {
+    const C7 = ["C3", "E4", "G4", "Bb4"];
+    expect(progressionsIn(chords(I, V, C7, IV))).toContain(
+      "T–D–T in C major: 0.67, Closed",
+    );
+  });
 });
