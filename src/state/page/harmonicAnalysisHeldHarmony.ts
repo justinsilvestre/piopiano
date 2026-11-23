@@ -60,7 +60,28 @@ export function chordsTakenInFinder(
   };
 }
 
-/** Finds whether a chord is the held harmony heard again: the same root and triad as the chord it begins with, and not a cadential six-four in its key. */
+/**
+ * Whether a held harmony ends on its harmony heard again, as the analysis stands at its latest event, rather than on the dominant's arrival:
+ * whether the chord it ends at, the last chord it rests on, is the harmony again (see `returnFinder`).
+ */
+export function endsOnItsHarmony(
+  analysis: Analysis,
+  held: Hypothesis,
+): boolean {
+  const latest = analysis.events.length - 1;
+  const last = groundIdsAt(analysis, latest, held.id)
+    .filter((id) => hypothesisOf(analysis, id)?.layer === "Harmony")
+    .at(-1);
+  const heldBelief = beliefIn(analysis, held.id, latest);
+  const chord = beliefIn(analysis, last ?? "", latest);
+  return (
+    heldBelief !== undefined &&
+    chord !== undefined &&
+    returnFinder(analysis, latest)(heldBelief, chord)
+  );
+}
+
+/** Finds whether a chord is the held harmony heard again:the same root and triad as the chord it begins with, and not a cadential six-four in its key. */
 function returnFinder(
   analysis: Analysis,
   eventIndex: number,

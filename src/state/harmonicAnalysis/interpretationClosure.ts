@@ -16,6 +16,7 @@ import {
   compareByLikelihood,
 } from "#state/harmonicAnalysis/belief.ts";
 import { groundGroupsAt } from "#state/harmonicAnalysis/groundGroups.ts";
+import { heldHarmony } from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
 import { standsAsHeardSoFar } from "#state/harmonicAnalysis/standsAsHeardSoFar.ts";
 
 /**
@@ -108,7 +109,12 @@ function outrankedAmong(
       if (
         other !== undefined &&
         !kept.has(rival) &&
-        overlaps(other.span, belief.span)
+        overlaps(other.span, belief.span) &&
+        !isHeldOver(
+          analysis,
+          [belief.hypothesis.id, belief.span],
+          [rival, other.span],
+        )
       )
         outranked.add(rival);
     }
@@ -124,7 +130,7 @@ function outrankedAmong(
 /**
  * Whether a member is a rival of the hypothesis where the two hold together.
  * Two hypotheses found competing once stay rivals, though their spans may since have come apart, as when a chord is heard to end sooner.
- * Such a member leaves the hypothesis out only where it still holds over some of the same music.
+ * Such a member leaves the hypothesis out only where it still holds over some of the same music, and unless one is a harmony held over the other (see `isHeldOver`).
  */
 function isRuledOut(
   analysis: Analysis,
@@ -132,12 +138,41 @@ function isRuledOut(
   members: Members,
   belief: Belief,
 ): boolean {
-  return rivalIdsBy(analysis, belief.hypothesis.id, eventIndex).some(
-    (rival) => {
-      const spans = members.get(rival) ?? [];
-      return spans.some((span) => overlaps(span, belief.span));
-    },
+  const { id } = belief.hypothesis;
+  return rivalIdsBy(analysis, id, eventIndex).some((rival) =>
+    (members.get(rival) ?? []).some(
+      (span) =>
+        overlaps(span, belief.span) &&
+        !isHeldOver(analysis, [id, belief.span], [rival, span]),
+    ),
   );
+}
+
+/**
+ * Whether one of two readings, each given by its id and the stretch it holds, is a held harmony and the other a chord within its stretch.
+ * The analysis lists them as rivals, but a held harmony is a broader view of the chords beneath it, not another answer to which chord sounds:
+ * an analysis may name every chord of such a passage or only the harmony beneath them (Burstein & Straus, p. 331).
+ */
+function isHeldOver(
+  analysis: Analysis,
+  [oneId, oneSpan]: readonly [string, Span],
+  [otherId, otherSpan]: readonly [string, Span],
+): boolean {
+  const isHeld = (id: string) =>
+    hypothesisOf(analysis, id)?.pattern?.id === heldHarmony.id;
+  const isChordWithin = (id: string, span: Span, outer: Span) =>
+    hypothesisOf(analysis, id)?.layer === "Harmony" && isWithin(span, outer);
+  return (
+    (isHeld(oneId) && isChordWithin(otherId, otherSpan, oneSpan)) ||
+    (isHeld(otherId) && isChordWithin(oneId, oneSpan, otherSpan))
+  );
+}
+
+/** Whether the first stretch lies within the second; one still going on lies within another still going on. */
+function isWithin(inner: Span, outer: Span): boolean {
+  if (inner.start < outer.start) return false;
+  if (outer.end === undefined) return true;
+  return inner.end !== undefined && inner.end <= outer.end;
 }
 
 /**
