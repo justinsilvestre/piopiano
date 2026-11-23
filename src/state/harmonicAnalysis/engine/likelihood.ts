@@ -243,6 +243,7 @@ function goalBassMemberOf(
 /**
  * Whether a cadence's V is approached as in a cadential progression: by a pre-dominant or a cadential six-four just before the dominant harmony.
  * That harmony may take in several chords, since moving between V, V⁷ and vii° is not a change of function (Kostka, Payne & Almén, p. 102).
+ * The approach is read from the chords heard in their own right: a chord offered behind another, and a six-four on one, are a second reading of the same notes, not chords of the progression.
  */
 function isApproachedCadentially(
   hypotheses: ReadonlyMap<string, Hypothesis>,
@@ -265,6 +266,7 @@ function isDominantApproached(
     const chord = hypotheses.get(each.chordId);
     return (
       chord?.kind === "Chord" &&
+      !isOfferedBehind(chord) &&
       (isCadentialApproach(chord.chord, each.numeral, each.bassMember) ||
         (isDominantOfKey(each.numeral) &&
           isDominantApproached(hypotheses, each)))
@@ -281,7 +283,18 @@ function isEmbellishedBySixFour(
     return (
       each?.kind === "EmbellishingChord" &&
       each.pattern === cadentialSixFour &&
-      isLive(each)
+      isLive(each) &&
+      !each.restsOn.some((ground) => isOverChordBehind(hypotheses, ground))
     );
   });
+}
+
+/** Whether the hypothesis is a chord offered behind another, or a numeral of one. */
+function isOverChordBehind(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  id: string,
+): boolean {
+  const each = hypotheses.get(id);
+  const chord = each?.kind === "Numeral" ? hypotheses.get(each.chordId) : each;
+  return chord?.kind === "Chord" && isOfferedBehind(chord);
 }
