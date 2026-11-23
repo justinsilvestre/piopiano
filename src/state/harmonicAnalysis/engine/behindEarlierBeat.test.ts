@@ -165,6 +165,14 @@ const unpreparedNeighbour: readonly TestEvent[] = [
   { at: 1 / 2, notes: [right("E4", 1 / 4), right("D5", 1 / 4)] },
 ];
 
+/** B and G♯ on the downbeat, then A for a sixteenth on the weaker half of the beat, then E and D on the second beat, with A stepping to B only after them: E7 with a passing tone before it. */
+const passingAfterTheChange: readonly TestEvent[] = [
+  { at: 0, notes: [left("B3", 1 / 4), right("G#4", 1 / 8)] },
+  { at: 1 / 8, notes: [right("A4", 1 / 16)] },
+  { at: 1 / 4, notes: [left("E3", 1 / 4), right("D5", 1 / 4)] },
+  { at: 5 / 16, notes: [right("B4", 3 / 16)] },
+];
+
 /** A C-major triad with its C held over the downbeat of G and D under G, then A a sixteenth later and B, which resolves the C. */
 const embellishedSuspension: readonly TestEvent[] = [
   {
@@ -322,5 +330,14 @@ describe("behindEarlierBeat", () => {
         each.start,
       ]),
     ).toEqual([["G", 1]]);
+  });
+
+  it("offers the chord from the downbeat over a weaker passing note that steps on just after the chord opened", () => {
+    expect(
+      offeredBehind(passingAfterTheChange).chords.map((each) => [
+        chordId(each.chord),
+        each.start,
+      ]),
+    ).toContainEqual(["E7", 0]);
   });
 });
