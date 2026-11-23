@@ -6,7 +6,7 @@
  * so none opens before the passage is as long as the shortest phrase the analysis assumes, or in a key first heard at its goal.
  * Nor does one open on a goal chord heard without its root: such notes may be heard as the root-position triad they form instead
  * (Kostka, Payne & Almén, p. 121), so they cannot by themselves bring a passage to rest on that chord.
- * Nor does one lead from a chord heard above a pedal, which embellishes the pedal's harmony rather than moving to the goal (see `isAbovePedal`).
+ * A chord heard above a pedal is not in root position (see `isAbovePedal`), so it leads to no perfect authentic, evaded or deceptive cadence.
  * An authentic cadence in minor may arrive on the tonic made major by a Picardy third (see `isPicardyThird`).
  * Nor does one open on a six-four chord,
  * which does not stand in for a chord in root position or first inversion (p. 133): a cadential six-four belongs to the dominant it delays (p. 135).
@@ -144,11 +144,11 @@ export function derivedCadences(
     // A cadence is the goal of a passage in its key, so the key is heard before the goal arrives.
     if ((hypotheses.get(goal.restsOn[1] ?? "")?.start ?? 0) >= goalChord.start)
       continue;
-    const before = endingAt(goal.key, goalChord.start).filter(
-      (each) =>
-        !isAbovePedal(heard, chordOf(each), each.start, goalChord.start),
-    );
-    const bassOf = (approach: NumeralHypothesis) => approach.bassMember;
+    const before = endingAt(goal.key, goalChord.start);
+    const bassOf = (approach: NumeralHypothesis) =>
+      isAbovePedal(heard, chordOf(approach), approach.start, goalChord.start)
+        ? NO_MEMBER_IN_BASS
+        : approach.bassMember;
     const halfStart = isHalfCadenceGoal(goalChord.chord, goal.numeral)
       ? halfCadenceStart(heard, hypotheses, goal, (event) =>
           endingAt(goal.key, event).map((numeral) => ({
@@ -428,10 +428,13 @@ function restStartWithin(
   })?.eventIndex;
 }
 
+/** In place of a chord member in the bass, for a chord heard above a pedal (see `isAbovePedal`). */
+const NO_MEMBER_IN_BASS = -1;
+
 /**
  * Whether the chord sounds above a bass outside it, both where it begins to lead to the goal and as it reaches the goal:
- * a pedal, held or struck again, whose harmony the chords above it embellish (Kostka, Payne & Almén, p. 210),
- * so that the chord stands in no position of its own and leads to no cadence.
+ * a pedal, held or struck again. The pedal alters how the chord's inversion is heard (Kostka, Payne & Almén, p. 210),
+ * so the chord is not heard in root position, as a perfect authentic cadence needs its V to be (p. 145).
  */
 function isAbovePedal(
   heard: Heard,

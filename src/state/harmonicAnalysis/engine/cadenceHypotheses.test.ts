@@ -163,10 +163,16 @@ describe("V above a tonic pedal leading to I", () => {
     upper(4.5, ["E4", "G4", "C5"]),
   ];
 
-  it("is no cadence, since the pedal holds the tonic beneath the V", () => {
+  it("is no perfect authentic cadence, since the V is not heard in root position", () => {
     expect(startsOf(events, "Perfect authentic cadence in C major")).toEqual([
       6,
     ]);
+  });
+
+  it("is an inverted imperfect authentic cadence", () => {
+    expect(
+      startsOf(events, "Inverted imperfect authentic cadence in C major"),
+    ).toEqual([9]);
   });
 });
 
