@@ -1,7 +1,8 @@
 /**
  * Progressions. A progression opens where a tonic chord is followed, span to span in one key, by a chord of the function that comes next in it,
  * and goes on as further chords follow: one of the same function extends the current step, and one of the next function completes it.
- * It closes once a chord of any other function follows. A tonic six-four heard as cadential counts as dominant, with the V it leads to.
+ * It closes once a chord of any other function follows, or once the chord after its last is not heard in its key, since its chords follow one another
+ * in one key (Burstein and Straus, p. 115). A tonic six-four heard as cadential counts as dominant, with the V it leads to.
  * Only chords where one ends and the next begins are chained, so there are no more chains than there are such successions of spans.
  */
 
@@ -47,7 +48,7 @@ const LONGEST_CHAIN = 12;
 type Chain = Readonly<{
   numerals: readonly NumeralHypothesis[];
   functions: readonly HarmonicFunction[];
-  /** Whether a chord follows the last one without fitting the progression. */
+  /** Whether a chord follows the last one without fitting the progression, or without being heard in its key. */
   isBroken: boolean;
 }>;
 
@@ -71,19 +72,32 @@ export function derivedProgressions(
     );
   // A numeral of the same chord over a new bass goes on with that chord, so the chain passes over it to the chord that follows.
   // Any other numeral follows only where its chord begins.
+  const sameChordAfter = (numeral: NumeralHypothesis) => {
+    const { end } = numeral;
+    return end === undefined
+      ? []
+      : numeralsAt(
+          numeral.key,
+          end,
+          (each) => each.start === end && each.chordId === numeral.chordId,
+        );
+  };
   const next = (numeral: NumeralHypothesis): readonly NumeralHypothesis[] => {
     const { end } = numeral;
     if (end === undefined) return [];
-    const following = numeralsAt(
-      numeral.key,
-      end,
-      (each) => each.start === end,
-    );
-    const within = following.filter((each) => each.chordId === numeral.chordId);
+    const within = sameChordAfter(numeral);
     return within.length > 0
       ? within.flatMap(next)
-      : following.filter((each) => hypotheses.get(each.chordId)?.start === end);
+      : numeralsAt(
+          numeral.key,
+          end,
+          (each) =>
+            each.start === end && hypotheses.get(each.chordId)?.start === end,
+        );
   };
+  const hasEnded = (numeral: NumeralHypothesis): boolean =>
+    numeral.end !== undefined && sameChordAfter(numeral).every(hasEnded);
+  const following = { next, hasEnded };
   const near = chainStartsNear(
     [
       ...changedVersions(
@@ -115,7 +129,7 @@ export function derivedProgressions(
     .filter((first) => first.harmonicFunction === "Tonic")
     .flatMap((first) =>
       progressionEntries.flatMap(({ shape }) => {
-        const best = bestChain(shape, first, next);
+        const best = bestChain(shape, first, following);
         return best === undefined ? [] : [opened(shape, best)];
       }),
     );
@@ -145,23 +159,32 @@ function numeralsAroundFinder(
   };
 }
 
+/** The numerals that follow one in its key, and whether its chord has ended. */
+type Following = Readonly<{
+  next: (numeral: NumeralHypothesis) => readonly NumeralHypothesis[];
+  hasEnded: (numeral: NumeralHypothesis) => boolean;
+}>;
+
 /**
  * The chain from the tonic that goes furthest through the progression, if any goes beyond the tonic.
  * A chain counts once it can go no further: once it is complete or broken off, or its last chord has none after it yet.
+ * A chain whose last chord has ended with no chord after it in its key is broken off there.
  */
 function bestChain(
   shape: Shape,
   first: NumeralHypothesis,
-  next: (numeral: NumeralHypothesis) => readonly NumeralHypothesis[],
+  { next, hasEnded }: Following,
 ): Chain | undefined {
   let best: Chain | undefined;
   const visit = (chain: Chain) => {
-    const following = isFinished(shape, chain)
-      ? []
-      : next(chain.numerals.at(-1) as NumeralHypothesis);
+    const last = chain.numerals.at(-1) as NumeralHypothesis;
+    const isDone = isFinished(shape, chain);
+    const following = isDone ? [] : next(last);
     for (const numeral of following) visit(continued(shape, chain, numeral));
     if (following.length > 0 || chain.functions.length < 2) return;
-    if (best === undefined || isBetter(chain, best)) best = chain;
+    const counted =
+      !isDone && hasEnded(last) ? { ...chain, isBroken: true } : chain;
+    if (best === undefined || isBetter(counted, best)) best = counted;
   };
   visit({ numerals: [first], functions: ["Tonic"], isBroken: false });
   return best;
