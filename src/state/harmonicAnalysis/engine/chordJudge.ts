@@ -196,6 +196,7 @@ export function judgeEvent(
         memberIds = [...memberIds, note.id];
         continue;
       }
+      if (pending.some((each) => each.noteId === note.id)) continue;
       const isResolution = resolvesSixFour(heard, hypothesis, note);
       const approach = approachOver(
         heard,
@@ -327,7 +328,7 @@ function suspensionResolvedAt(
 
 /**
  * How a note held over a chord's bass is resolved by the notes struck: as a suspension where a member a step below it is struck,
- * and as a retardation where the chord's root is struck a half step above it, as 7̂ rises to 1̂ at a cadence
+ * and as a retardation where a member a step above it is struck, most often as 7̂ rises to 1̂ at a cadence
  * (Burstein & Straus, pp. 130, 133; Kostka, Payne & Almén, pp. 195, 198).
  */
 export function suspensionResolutionOf(
@@ -336,13 +337,12 @@ export function suspensionResolutionOf(
   struck: readonly ObservedNote[],
 ): Role | undefined {
   const pitchClasses = pitchClassesOf(chord);
-  const isBelow = (note: ObservedNote) =>
-    (midi - note.midi === 1 || midi - note.midi === 2) &&
-    pitchClasses.includes(note.pitchClass);
-  const isRootAbove = (note: ObservedNote) =>
-    note.midi - midi === 1 && note.pitchClass === pitchClasses[0];
-  if (struck.some(isBelow)) return "Suspension";
-  if (struck.some(isRootAbove)) return "Retardation";
+  const isMemberAStepFrom = (note: ObservedNote, step: number) =>
+    (step === 1 || step === 2) && pitchClasses.includes(note.pitchClass);
+  if (struck.some((note) => isMemberAStepFrom(note, midi - note.midi)))
+    return "Suspension";
+  if (struck.some((note) => isMemberAStepFrom(note, note.midi - midi)))
+    return "Retardation";
   return undefined;
 }
 

@@ -158,6 +158,27 @@ const retardation: readonly TestEvent[] = [
   },
 ];
 
+/**
+ * A3 under B3, D4 and G♯4 on the downbeat for two beats, E3 alone on the second beat, then A2, C♯4 and A4:
+ * A major with its third and root delayed, where B3 has no next note in its line.
+ */
+const innerVoiceWithoutLine: readonly TestEvent[] = [
+  {
+    at: 0,
+    notes: [
+      left("A3", 1 / 2),
+      right("B3", 1 / 2),
+      right("D4", 1 / 2),
+      right("G#4", 1 / 2),
+    ],
+  },
+  { at: 1 / 4, notes: [left("E3", 1 / 4)] },
+  {
+    at: 1 / 2,
+    notes: [left("A2", 1 / 2), right("C#4", 1 / 2), right("A4", 1 / 2)],
+  },
+];
+
 /** B and D♯ on the downbeat, the D♯ struck with no note before it and moving to D, then G♯ and E: E7 with its seventh delayed by a neighbour. */
 const unpreparedNeighbour: readonly TestEvent[] = [
   { at: 0, notes: [left("B3", 3 / 4), right("D#5", 1 / 4)] },
@@ -312,6 +333,15 @@ describe("behindEarlierBeat", () => {
         each.start,
       ]),
     ).toEqual([["E7", 0]]);
+  });
+
+  it("offers the chord from the downbeat over an inner voice with no next note in its line, where a member a step from it follows", () => {
+    expect(
+      offeredBehind(innerVoiceWithoutLine).chords.map((each) => [
+        chordId(each.chord),
+        each.start,
+      ]),
+    ).toContainEqual(["A", 0]);
   });
 
   it("offers the chord from the downbeat over a suspension embellished by a weaker note that steps on", () => {

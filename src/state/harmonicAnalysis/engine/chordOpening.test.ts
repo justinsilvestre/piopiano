@@ -704,6 +704,74 @@ describe("openedChords", () => {
         ),
       ).toBeDefined();
     });
+
+    /**
+     * B♭2, D4 and D5 on the last beat of a measure, then E♭3 arrives on the next downbeat under the given notes, held for the given time,
+     * with B♭2 struck alone under them on each beat until the given notes are struck over E♭2.
+     */
+    const resolvedOverTonic = (
+      upper: readonly string[],
+      resolution: readonly string[],
+      resolvedAt: number,
+    ): readonly TestEvent[] => [
+      {
+        at: 0.75,
+        notes: [left("Bb2", 0.25), right("D4", 0.25), right("D5", 0.25)],
+      },
+      {
+        at: 1,
+        notes: [
+          left("Eb3", 0.25),
+          ...upper.map((name) => right(name, resolvedAt - 1)),
+        ],
+      },
+      ...Array.from({ length: (resolvedAt - 1.25) / 0.25 }, (_, index) => ({
+        at: 1.25 + index * 0.25,
+        notes: [left("Bb2", 0.25)],
+      })),
+      {
+        at: resolvedAt,
+        notes: [left("Eb2", 0.25), ...resolution.map((name) => right(name, 1))],
+      },
+    ];
+
+    it("opens that chord where the held notes resolve later than a beat, within the measure", () => {
+      const resolvedLater = resolvedOverTonic(
+        ["Ab3", "D4"],
+        ["G3", "Eb4"],
+        1.5,
+      );
+      expect(
+        hypothesisAt(snapshotsOf(resolvedLater), 3, "chord:1:E♭"),
+      ).toBeDefined();
+    });
+
+    it("does not open it where the held notes resolve only in the next measure", () => {
+      const resolvedNextMeasure = resolvedOverTonic(
+        ["Ab3", "D4"],
+        ["G3", "Eb4"],
+        2,
+      );
+      expect(
+        hypothesisAt(snapshotsOf(resolvedNextMeasure), 5, "chord:1:E♭"),
+      ).toBeUndefined();
+    });
+
+    it("opens that chord where a held note rises a whole step to its third", () => {
+      const risingToThird = resolvedOverTonic(
+        ["D4", "F4"],
+        ["Eb4", "G4"],
+        1.25,
+      );
+      expect(
+        hypothesisAt(snapshotsOf(risingToThird), 2, "chord:1:E♭"),
+      ).toBeDefined();
+    });
+
+    it("opens that chord where a note leapt to as the bass arrives falls by step into it", () => {
+      const leaptTo = resolvedOverTonic(["D4", "Ab4"], ["Eb4", "G4"], 1.25);
+      expect(hypothesisAt(snapshotsOf(leaptTo), 2, "chord:1:E♭")).toBeDefined();
+    });
   });
 
   it("opens the tonic heard without its root where the dominant before resolves to it", () => {
