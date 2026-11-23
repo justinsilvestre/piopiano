@@ -73,8 +73,9 @@ const KEY_AT_END = / in [A-G][♯♭𝄪𝄫]* (major|minor)$/u;
 const PARENTHESES_AT_END = / \([^)]*\)$/;
 /** The key a numeral or a progression of numerals begins with, as in "C: " or "Am: ". */
 const KEY_AT_START = /^[A-G][♯♭𝄪𝄫]*m?: /u;
-/** The word after a numeral or a progression of numerals that says what the chords do, as in "V⁷–vi deceptive" or "IV⁶₄ pedal". */
-const WORD_AFTER_CHORDS = / (deceptive|passing|neighbor|pedal|pivot|held)$/;
+/** The word after a numeral or a progression of numerals that says what the chords do, as in "V⁷–vi deceptive", "IV⁶₄ pedal" or "I throughout". */
+const WORD_AFTER_CHORDS =
+  / (deceptive|passing|neighbor|pedal|pivot|throughout)$/;
 /** The bass after a chord's name, as in "Emaj7/G♯". A succession of chords, written with a dash between them, keeps its basses. */
 const BASS_AT_END = /^([^–]+)\/[A-G][♯♭𝄪𝄫]*$/u;
 

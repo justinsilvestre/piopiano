@@ -512,6 +512,7 @@ function LaneRow({
                 leads={bar.leads}
                 isLinked={linked.has(bar.belief.hypothesis.id)}
                 isJoinedTo={joinedTo.has(bar.belief.hypothesis.id)}
+                isBracket={bar.isBracket === true}
                 hasTail={withTails.has(bar.belief.hypothesis.id)}
                 hasTab={withTabs.has(bar.belief.hypothesis.id)}
                 change={bar.change}
@@ -614,6 +615,7 @@ const BarButton = memo(function BarButton({
   leads,
   isLinked,
   isJoinedTo,
+  isBracket,
   hasTail,
   hasTab,
   change,
@@ -635,6 +637,8 @@ const BarButton = memo(function BarButton({
   isLinked: boolean;
   /** Whether a shape such as a tail is joined to the bar, so that pointing at the bar outlines that shape too. */
   isJoinedTo: boolean;
+  /** Whether the bar is drawn as a bracket under the bars it takes in, so that pointing at it outlines those bars too. */
+  isBracket: boolean;
   /** Whether a tail is joined to the bar's start from below, so that the bar meets its riser with a square corner. */
   hasTail: boolean;
   /** Whether a tab is joined to the bar's underside, so that the bar meets it with square lower corners. */
@@ -643,7 +647,9 @@ const BarButton = memo(function BarButton({
   emphasis: Bar["emphasis"];
 }) {
   const dispatch = useAppDispatch();
-  const pointing = usePointing(isJoinedTo ? hypothesis.id : undefined);
+  const pointing = usePointing(
+    isJoinedTo || isBracket ? hypothesis.id : undefined,
+  );
   const { left, right, width, room, labelRoom } = barRoomOf(
     positions,
     { start, end, roomEnd },
@@ -657,6 +663,7 @@ const BarButton = memo(function BarButton({
         "analysis-bar",
         leads && "leads",
         isLinked && "linked",
+        isBracket && "bracket",
         hasTail && "has-tail",
         hasTab && "has-tab",
         (standing !== "Live" || rank === "SetAside") && "set-aside",

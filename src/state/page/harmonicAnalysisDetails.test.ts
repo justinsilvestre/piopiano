@@ -7,6 +7,8 @@ import {
   heard,
 } from "#state/harmonicAnalysis/authoring.ts";
 import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSonatina.ts";
+import { chords } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
+import { engineAnalysisOf } from "#state/harmonicAnalysis/engineAnalysisForTest.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import {
   detailsOf,
@@ -121,6 +123,40 @@ describe("detailsOf, for a hypothesis that rests on several with one name", () =
       "long",
       "later",
     ]);
+  });
+});
+
+describe("detailsOf, for a tonic held across a neighbor chord", () => {
+  const neighbored = engineAnalysisOf(
+    chords(
+      ["C3", "E4", "G4", "C5"],
+      ["C3", "F4", "A4", "C5"],
+      ["C3", "E4", "G4", "C5"],
+      ["B2", "D4", "G4", "D5"],
+    ),
+  );
+  const held = () => detailsOf(neighbored, 3, "held:chord:0-1:C:2")?.held;
+  const labelsOf = (beliefs: readonly { hypothesis: Hypothesis }[] = []) =>
+    beliefs.map((each) => each.hypothesis.label);
+
+  it("lists the chords it takes in", () => {
+    expect(labelsOf(held()?.takesIn)).toEqual(["C", "F/C", "C"]);
+  });
+
+  it("lists none of the chords it takes in among its rivals", () => {
+    expect(labelsOf(held()?.rivals)).not.toContain("F/C");
+  });
+
+  it("lists none of the chords it takes in among the rivals the notes ruled out", () => {
+    expect(labelsOf(held()?.ruledOut)).not.toContain("F/C");
+  });
+
+  it("lists what it rests on besides the chords it takes in", () => {
+    expect(labelsOf(held()?.restsOn)).toEqual(["C: I"]);
+  });
+
+  it("places it from the first chord it takes in to the end of the last", () => {
+    expect(held()?.place).toBe("Measure 1 to measure 2, beat 2");
   });
 });
 

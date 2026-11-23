@@ -24,6 +24,7 @@ import {
   type BarPiece,
   barPiecesOf,
 } from "#state/page/harmonicAnalysisBarPieces.ts";
+import type { Shown } from "#state/page/harmonicAnalysisBarsShown.ts";
 import {
   barsWithGroupsAt,
   type ChordGroup,
@@ -33,6 +34,7 @@ import {
   type DroppedKey,
   withDroppedKeys,
 } from "#state/page/harmonicAnalysisDroppedKeys.ts";
+import { laneOf } from "#state/page/harmonicAnalysisHeldHarmony.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
 import {
   labelFormsOf,
@@ -76,11 +78,14 @@ export type Bar = Readonly<{
   tail?: Tail;
   /** Where the bar is drawn as a tab joined to the underside of its key's bar, as a tonicization is, how the tab is drawn and what it says. */
   tab?: Tab;
+  /** Whether the bar is drawn as a bracket right under the bars it takes in, which `joinedTo` names, as a held harmony is under the numerals of its chords. */
+  isBracket?: boolean;
   /** The time up to which the bar's row holds no other bar, so that a label too long for the bar may run on that far. */
   roomEnd: number;
   /**
    * Whether none of its rivals stands ahead of it: called likelier by its word, or called as likely and likelier or fitting its pattern better.
-   * A key weighed by place leads where `keyRankFinder` ranks it most likely, and a group of phrases where it belongs to the most likely way of hearing.
+   * A key weighed by place leads where `keyRankFinder` ranks it most likely, a group of phrases where it belongs to the most likely way of hearing,
+   * and a bracket where the way of hearing followed takes it.
    */
   leads: boolean;
   /** How the hypothesis stands next to the others where it was last heard, for the word that says how likely it is. */
@@ -157,7 +162,6 @@ function lanesWorkedOut(
       change.revision.kind,
     ]),
   );
-  const emphasisOf = emphasis(analysis, eventIndex, chosenId);
   const memberIds = interpretationFollowed(
     analysis,
     eventIndex,
@@ -182,6 +186,14 @@ function lanesWorkedOut(
     chosenId,
     stretch,
   );
+  const emphasisOf = emphasis(
+    analysis,
+    eventIndex,
+    chosenId,
+    takenInByBrackets(analysis, eventIndex, shown),
+  );
+  const isFollowed = (belief: Belief) =>
+    memberIds?.has(belief.hypothesis.id) ?? true;
   const keys = withDroppedKeys(
     analysis,
     eventIndex,
@@ -204,7 +216,7 @@ function lanesWorkedOut(
       eventIndex,
       layer === "Key"
         ? keys
-        : shown.filter(({ belief }) => belief.hypothesis.layer === layer),
+        : shown.filter(({ belief }) => laneOf(belief.hypothesis) === layer),
     );
     const tailDrawn = tailFinder(analysis, placed, (bar) => rankOf(bar.belief));
     const tabDrawn = tabFinder(analysis, placed);
@@ -214,10 +226,11 @@ function lanesWorkedOut(
         rowsKept.get(layer) ?? 1,
         ...placed.map((bar) => bar.row + 1),
       ),
-      bars: placed.map(({ tailOf, tabOf, ...bar }) => ({
+      bars: placed.map(({ tailOf, tabOf, takesIn, ...bar }) => ({
         ...bar,
         ...joinedOf(tailOf, tailDrawn({ ...bar, tailOf })),
         ...tabJoinedOf(tabOf, tabDrawn({ ...bar, tabOf })),
+        ...(takesIn ? { joinedTo: takesIn, isBracket: true } : {}),
         roomEnd: Math.min(
           analysis.length,
           ...placed
@@ -226,9 +239,11 @@ function lanesWorkedOut(
         ),
         leads:
           tabOf === undefined &&
-          (isKeyLeading(bar.belief) ??
-            isGroupLeading(bar.belief) ??
-            isLeading(bar.belief)),
+          (takesIn !== undefined
+            ? isFollowed(bar.belief)
+            : (isKeyLeading(bar.belief) ??
+              isGroupLeading(bar.belief) ??
+              isLeading(bar.belief))),
         rank: rankOf(bar.belief),
         pieces: barPiecesOf(analysis, eventIndex, bar.belief, bar),
         change: changes.get(bar.belief.hypothesis.id),
@@ -325,17 +340,23 @@ export function leftOf(
   return after !== undefined && after > lastLeft ? after : placement.width;
 }
 
-/** How each bar relates to the chosen hypothesis, or nothing if none is chosen or the chosen one is not proposed yet. */
+/**
+ * How each bar relates to the chosen hypothesis, or nothing if none is chosen or the chosen one is not proposed yet.
+ * A bracket and the readings it takes in support each other, given by the readings each bracket takes in.
+ */
 function emphasis(
   analysis: Analysis,
   eventIndex: number,
   chosenId: string | undefined,
+  takenIn: ReadonlyMap<string, ReadonlySet<string>>,
 ): ((id: string) => Emphasis) | undefined {
   if (chosenId === undefined) return undefined;
   if (beliefIn(analysis, chosenId, eventIndex) === undefined) return undefined;
   const supporting = new Set([
     ...groundsOf(analysis, eventIndex, chosenId),
     ...dependentIdsAt(analysis, eventIndex, chosenId),
+    ...(takenIn.get(chosenId) ?? []),
+    ...[...takenIn].flatMap(([id, ids]) => (ids.has(chosenId) ? [id] : [])),
   ]);
   const rivals = new Set(rivalIdsBy(analysis, chosenId, eventIndex));
   return (id) => {
@@ -343,6 +364,33 @@ function emphasis(
     if (supporting.has(id)) return "Supporting";
     return rivals.has(id) ? "Rival" : "Aside";
   };
+}
+
+/**
+ * The readings each bracket shown takes in, by the bracket's id: the bars it is drawn under, what those rest on directly, as a numeral does on its chord,
+ * and the tails of those, as of a chord heard from an earlier beat.
+ */
+function takenInByBrackets(
+  analysis: Analysis,
+  eventIndex: number,
+  shown: readonly Shown[],
+): ReadonlyMap<string, ReadonlySet<string>> {
+  const takenInBy = ({ takesIn = [] }: Shown) => {
+    const ids = new Set([
+      ...takesIn,
+      ...takesIn.flatMap((id) => groundIdsAt(analysis, eventIndex, id)),
+    ]);
+    for (const { belief, beneath, isTail } of shown)
+      if (isTail && ids.has(beneath ?? "")) ids.add(belief.hypothesis.id);
+    return ids;
+  };
+  return new Map(
+    shown.flatMap((bracket) =>
+      bracket.takesIn === undefined
+        ? []
+        : [[bracket.belief.hypothesis.id, takenInBy(bracket)]],
+    ),
+  );
 }
 
 /** Everything a hypothesis takes for granted after the event, directly or through the hypotheses it depends on. */
