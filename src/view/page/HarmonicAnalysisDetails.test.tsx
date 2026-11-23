@@ -2,18 +2,23 @@
 import { configureStore } from "@reduxjs/toolkit";
 import { render } from "@testing-library/react";
 import { Provider } from "react-redux";
+import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
 import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina.ts";
-import { init } from "#state/page/harmonicAnalysis.ts";
+import { chords } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
+import { engineAnalysisOf } from "#state/harmonicAnalysis/engineAnalysisForTest.ts";
+import { init, type Model } from "#state/page/harmonicAnalysis.ts";
 import { HarmonicAnalysisDetails } from "#view/page/HarmonicAnalysisDetails.tsx";
 
 const LAST = clementiSonatina.events.length - 1;
 
-const detailsOf = (chosenId: string) => {
+const detailsOf = (
+  chosenId: string,
+  model: Model = { ...init, eventIndex: LAST },
+) => {
   const store = configureStore({ reducer: (state = null) => state });
-  const model = { ...init, eventIndex: LAST, chosenId };
   return render(
     <Provider store={store}>
-      <HarmonicAnalysisDetails model={model} />
+      <HarmonicAnalysisDetails model={{ ...model, chosenId }} />
     </Provider>,
   ).container;
 };
@@ -32,4 +37,52 @@ describe("Page.HarmonicAnalysisDetails", () => {
       );
     });
   });
+
+  describe("for a tonic held across a neighbor chord", () => {
+    const held = () =>
+      detailsOf("held:chord:0-1:C:2", passageModelOf(neighbored, 3));
+    const listUnder = (title: string) =>
+      [...held().querySelectorAll(".analysis-related")]
+        .find((each) => each.querySelector("h3")?.textContent === title)
+        ?.querySelectorAll("strong");
+
+    it("names it on the numerals row as held throughout", () => {
+      expect(held().querySelector("h2")?.textContent).toBe(
+        "Numerals C: I throughout",
+      );
+    });
+
+    it("lists the chords it takes in", () => {
+      expect(
+        [...(listUnder("Takes in") ?? [])].map((each) => each.textContent),
+      ).toEqual(["C", "F/C", "C"]);
+    });
+  });
 });
+
+/** C, then F over C, then C again, a neighbor chord between two hearings of the tonic, then G over B. */
+const neighbored = engineAnalysisOf(
+  chords(
+    ["C3", "E4", "G4", "C5"],
+    ["C3", "F4", "A4", "C5"],
+    ["C3", "E4", "G4", "C5"],
+    ["B2", "D4", "G4", "D5"],
+  ),
+);
+
+function passageModelOf(analysis: Analysis, eventIndex: number): Model {
+  return {
+    ...init,
+    eventIndex,
+    source: "Passage",
+    prepared: {
+      kind: "Ready",
+      opened: {
+        kind: "Passage",
+        place: { name: "test", measure: undefined, beat: undefined },
+      },
+      analysis,
+      seconds: 0,
+    },
+  };
+}

@@ -35,6 +35,11 @@ export type Shown = Readonly<{
   beneath?: string;
   /** Whether the bar is drawn as a tail over only the stretch before the bar it is beneath begins, joined to it. */
   isTail?: boolean;
+  /**
+   * Where the bar is drawn as a bracket, the readings of its row whose bars it takes in, in order: it is drawn right under them,
+   * from the start of the first to the end of the last.
+   */
+  takesIn?: readonly string[];
 }>;
 
 /**

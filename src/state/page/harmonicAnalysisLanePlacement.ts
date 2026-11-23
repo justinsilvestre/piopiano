@@ -31,6 +31,7 @@ import { bassesDrawnAt } from "#state/page/harmonicAnalysisBassDrawn.ts";
 import { isBassReading } from "#state/page/harmonicAnalysisBassNotes.ts";
 import { barsWithGroupsAt } from "#state/page/harmonicAnalysisChordGroupsShown.ts";
 import { withDroppedKeys } from "#state/page/harmonicAnalysisDroppedKeys.ts";
+import { laneOf } from "#state/page/harmonicAnalysisHeldHarmony.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
 import { onsetsOf } from "#state/page/harmonicAnalysisOnsets.ts";
 import { rowsOf, stackedRowsOf } from "#state/page/harmonicAnalysisRows.ts";
@@ -45,6 +46,8 @@ export type Placed = Readonly<{
   row: number;
   /** For a bar drawn as a tail over only the stretch before the bar above it begins, the id of that bar's reading (see `harmonicAnalysisTails.ts`). */
   tailOf?: string;
+  /** For a bar drawn as a bracket, the readings whose bars it takes in (see `Shown`). */
+  takesIn?: readonly string[];
 }>;
 
 /**
@@ -54,6 +57,7 @@ export type Placed = Readonly<{
  * of several (see `groupOrderFinder`), so that a second reading of a chord lies next to its numeral. Of readings equally likely, those that stand on their own
  * come before those that rest on a reading of the same lane, so that a phrase lies above its parts, and a key above the change of key that explains it.
  * A bar drawn beneath another, as a chord offered behind the preferred chord is, follows that one and lies in a row below it.
+ * A bracket follows the last of the bars it takes in, lies in a row below them, and reaches from the start of the first to the end of the last.
  * Traces of dropped keys lie in rows of their own beneath the rest.
  */
 export function placedInLane(
@@ -74,10 +78,12 @@ export function placedInLane(
         compareByLikelihood(a.belief, b.belief) ||
         Number(a.isDerived) - Number(b.isDerived),
     );
-  const taken = withEachBeneathItsBar(sorted).flatMap((each) => {
-    const span = takenSpanOf(each.belief, spanUntil(each.belief.span, until));
-    return span === undefined ? [] : [{ ...each, span }];
-  });
+  const taken = withBracketSpans(
+    withEachBeneathItsBar(withBracketsBeneath(sorted)).flatMap((each) => {
+      const span = takenSpanOf(each.belief, spanUntil(each.belief.span, until));
+      return span === undefined ? [] : [{ ...each, span }];
+    }),
+  );
   const ranked = taken.map((each) => each.belief);
   const spans = taken.map((each) => each.span);
   const indexOf = new Map(
@@ -97,6 +103,7 @@ export function placedInLane(
     ...(spans[index] ?? NO_SPAN),
     row: rows[index] ?? 0,
     ...(taken[index]?.isTail ? { tailOf: taken[index]?.beneath } : {}),
+    ...(taken[index]?.takesIn ? { takesIn: taken[index]?.takesIn } : {}),
   }));
   return [
     ...placed,
@@ -106,6 +113,41 @@ export function placedInLane(
       Math.max(0, ...placed.map((bar) => bar.row + 1)),
     ),
   ];
+}
+
+/** The bars in the order given, with each bracket drawn beneath the last of the bars it takes in that is shown. */
+function withBracketsBeneath(bars: readonly Shown[]): readonly Shown[] {
+  const order = new Map(
+    bars.map((each, index) => [each.belief.hypothesis.id, index]),
+  );
+  return bars.map((bar) => {
+    const last = (bar.takesIn ?? [])
+      .filter((id) => order.has(id))
+      .sort((one, other) => (order.get(one) ?? 0) - (order.get(other) ?? 0))
+      .at(-1);
+    return last === undefined ? bar : { ...bar, beneath: last };
+  });
+}
+
+/** The bars with each bracket's span reaching from the start of the first bar it takes in to the end of the last. */
+function withBracketSpans<Taken extends Shown & { span: DefiniteSpan }>(
+  bars: readonly Taken[],
+): readonly Taken[] {
+  const spanOf = new Map(
+    bars.map((each) => [each.belief.hypothesis.id, each.span]),
+  );
+  return bars.map((bar) => {
+    const spans = (bar.takesIn ?? []).flatMap((id) => spanOf.get(id) ?? []);
+    return spans.length === 0
+      ? bar
+      : {
+          ...bar,
+          span: {
+            start: Math.min(...spans.map((span) => span.start)),
+            end: Math.max(...spans.map((span) => span.end)),
+          },
+        };
+  });
 }
 
 /** The bars in the order given, with each bar drawn beneath another moved to follow that one, after any moved there before it. */
@@ -215,7 +257,7 @@ export function rowsNeededAt(
   return new Map(
     layers.map((layer) => {
       const inLane = shown.filter(
-        ({ belief }) => belief.hypothesis.layer === layer,
+        ({ belief }) => laneOf(belief.hypothesis) === layer,
       );
       const placed = placedInLane(
         analysis,

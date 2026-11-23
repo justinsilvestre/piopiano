@@ -546,6 +546,23 @@ score-sheet[single-line] .score-sheet-canvas {
   border-bottom-left-radius: 0;
 }
 
+/*
+ * A bracket takes in the bars right above it: it has no fill and no top edge, and its sides reach up to meet those bars, closing the gap between rows.
+ * Its label is in ordinary type, whatever its edges say about how likely it is.
+ */
+.analysis-bar.bracket,
+.analysis-bar.bracket:not(.leads),
+.analysis-bar.bracket.set-aside {
+  height: 18px;
+  margin-top: -2px;
+  padding-top: 2px;
+  border-top-style: none;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  background: transparent;
+  color: var(--color-text);
+}
+
 /* Pointing at a shape joined to a bar, such as a tail, outlines the bar too, and pointing at the bar outlines the shape. */
 .analysis-bar.linked {
   outline: 2px solid var(--color-primary);

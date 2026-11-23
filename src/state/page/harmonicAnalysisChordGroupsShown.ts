@@ -27,6 +27,10 @@ import {
   type Sonority,
 } from "#state/page/harmonicAnalysisChordGroups.ts";
 import { withChordsBehind } from "#state/page/harmonicAnalysisChordsBehind.ts";
+import {
+  laneOf,
+  withHeldHarmoniesTakingIn,
+} from "#state/page/harmonicAnalysisHeldHarmony.ts";
 import type { Stretch } from "#state/page/harmonicAnalysisStretch.ts";
 
 /** Rival readings of the same notes, from the likeliest down, each with how it differs from the chords heard. */
@@ -37,7 +41,8 @@ export type ChordGroup = Readonly<{
 
 /**
  * The hypotheses with bars at an event (see `barsShownAt`), over the stretch where one is given,
- * with the chords row's rivals of the same notes gathered into groups, and chords offered behind others drawn beneath them (see `withChordsBehind`).
+ * with the chords row's rivals of the same notes gathered into groups, chords offered behind others drawn beneath them (see `withChordsBehind`),
+ * and held harmonies drawn as brackets under the numerals they take in (see `withHeldHarmoniesTakingIn`).
  * The chosen reading keeps its own bar, and the chords heard are those of the given way of hearing.
  */
 export function barsWithGroupsAt(
@@ -62,11 +67,16 @@ export function barsWithGroupsAt(
   );
   return {
     ...grouped,
-    shown: withChordsBehind(
+    shown: withHeldHarmoniesTakingIn(
       analysis,
       eventIndex,
-      [...shown.filter(isChosen), ...grouped.shown],
-      heardUntil(analysis, eventIndex),
+      memberIds,
+      withChordsBehind(
+        analysis,
+        eventIndex,
+        [...shown.filter(isChosen), ...grouped.shown],
+        heardUntil(analysis, eventIndex),
+      ),
     ),
   };
 }
@@ -89,7 +99,7 @@ export function withChordGroups(
 }> {
   const sonorityOf = sonorityFinder(analysis, eventIndex);
   const chords = shown.filter(
-    ({ belief }) => belief.hypothesis.layer === "Harmony",
+    ({ belief }) => laneOf(belief.hypothesis) === "Harmony",
   );
   const sonorities = new Map(
     chords.map(({ belief }) => [belief, sonorityOf(belief)]),
