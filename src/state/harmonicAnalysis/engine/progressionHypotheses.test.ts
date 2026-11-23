@@ -21,9 +21,9 @@ const IV = ["F3", "F4", "A4", "C5"];
 const V = ["G2", "D4", "G4", "B4"];
 const I64 = ["G2", "C4", "E4", "G4"];
 
-/** The progressions in C major after the whole passage, as "label: fit, status", the fit rounded to two places. */
+/** The progressions in C major as the last event is heard, before it is known that the music stops there, as "label: fit, status", the fit rounded to two places. */
 function progressionsIn(events: readonly TestEvent[]): readonly string[] {
-  const snapshot = snapshotsOf(events).at(-1);
+  const snapshot = snapshotsOf(events)[events.length - 1];
   return [...(snapshot?.hypotheses.values() ?? [])]
     .filter(
       (each): each is ProgressionHypothesis =>
@@ -35,10 +35,10 @@ function progressionsIn(events: readonly TestEvent[]): readonly string[] {
     );
 }
 
-/** Whether the tonic–subdominant–dominant–tonic progression in C major still waits for the rest of its functions, once the passage is heard. */
+/** Whether the tonic–subdominant–dominant–tonic progression in C major still waits for the rest of its functions as the last event is heard. */
 function waitsForFunctions(events: readonly TestEvent[]): boolean | undefined {
   const progression = [
-    ...(snapshotsOf(events).at(-1)?.hypotheses.values() ?? []),
+    ...(snapshotsOf(events)[events.length - 1]?.hypotheses.values() ?? []),
   ].find(
     (each) =>
       each.kind === "Progression" && each.label === "T–S–D–T in C major",

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   hasEnded,
+  hasStopped,
   heardUpTo,
   isFollowedBySilence,
   nextInLine,
@@ -53,5 +54,23 @@ describe("heard", () => {
       const heard = heardUpTo(passage, 2);
       expect(first && isFollowedBySilence(heard, first)).toBe(false);
     });
+  });
+
+  describe("once the music has stopped", () => {
+    const end = heardUpTo(passage, passage.events.length);
+
+    it("has stopped", () => {
+      expect(hasStopped(end)).toBe(true);
+    });
+
+    it("hears up to where the last note stops", () => {
+      expect(end.time).toBe(1.25);
+    });
+  });
+
+  it("has not stopped at the last event", () => {
+    expect(hasStopped(heardUpTo(passage, passage.events.length - 1))).toBe(
+      false,
+    );
   });
 });

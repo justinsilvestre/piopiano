@@ -58,7 +58,8 @@ function main(options: ReturnType<typeof optionsOf>) {
     const prepared = preparedOf(piece, options);
     if (prepared === undefined) continue;
     const snapshots = loadedPiece(options.saved, piece.name);
-    if (snapshots.length !== prepared.passage.steps.length)
+    const steps = prepared.passage.steps.length;
+    if (snapshots.length !== steps && snapshots.length !== steps + 1)
       throw new Error(
         `${piece.name}: the saved output does not fit the passage`,
       );

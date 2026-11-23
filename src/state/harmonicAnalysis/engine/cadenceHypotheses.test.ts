@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   chords,
   chordsToMeasureFour,
+  labelsAtLastEventOf,
   labelsOf,
 } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
 import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
@@ -74,16 +75,16 @@ describe("cadences heard by the engine", () => {
     expect(labelsOf(events, "Cadence")).toContain("Half cadence in C major");
   });
 
-  it("hears no half cadence on V reached from I on a weak beat of the third measure", () => {
+  it("hears no half cadence as V arrives from I on a weak beat of the third measure", () => {
     const events = chords(tonic, tonic, tonic, tonic, tonic, dominant);
-    expect(labelsOf(events, "Cadence")).not.toContain(
+    expect(labelsAtLastEventOf(events, "Cadence")).not.toContain(
       "Half cadence in C major",
     );
   });
 
-  it("hears no half cadence on V reached from I after the downbeat of the phrase's fourth measure", () => {
+  it("hears no half cadence as V arrives from I after the downbeat of the phrase's fourth measure", () => {
     const events = chords(...Array.from({ length: 7 }, () => tonic), dominant);
-    expect(labelsOf(events, "Cadence")).not.toContain(
+    expect(labelsAtLastEventOf(events, "Cadence")).not.toContain(
       "Half cadence in C major",
     );
   });

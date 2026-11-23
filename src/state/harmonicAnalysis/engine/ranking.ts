@@ -50,7 +50,10 @@ import {
   detourAfter,
   joinedPaths,
 } from "#state/harmonicAnalysis/engine/settledPath.ts";
-import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
+import {
+  type Heard,
+  lastEventHeard,
+} from "#state/harmonicAnalysis/observations/heard.ts";
 import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
 import { chordId } from "#state/harmonicAnalysis/patterns/chord.ts";
 
@@ -162,7 +165,7 @@ export function rankLayer(
   };
   const tables = pathTables(
     live.map((each) => stageOf(heard, each, context)),
-    heard.eventIndex,
+    lastEventHeard(heard),
     (event) => gapCostAt(heard, event, kind),
     start?.path,
   );

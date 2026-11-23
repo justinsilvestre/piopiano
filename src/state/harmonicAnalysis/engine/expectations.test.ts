@@ -84,7 +84,7 @@ describe("analyse", () => {
     it("does not read ahead: cutting the passage short leaves the expectations after each event as they were", () => {
       const isSame = (cut: number) =>
         equals(
-          snapshotsOf(resolving.slice(0, cut + 1)).at(-1)?.expectations,
+          snapshotsOf(resolving.slice(0, cut + 1))[cut]?.expectations,
           resolved[cut]?.expectations,
         );
       expect(resolving.map((_, cut) => isSame(cut))).toEqual([

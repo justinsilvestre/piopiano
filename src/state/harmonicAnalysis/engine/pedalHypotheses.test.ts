@@ -42,8 +42,8 @@ const overTonicPedal: readonly TestEvent[] = [
   { at: 1, notes: ["E4", "G4", "C5"].map((name) => ({ name, length: 0.5 })) },
 ];
 
-const pedalsIn = (events: readonly TestEvent[]) =>
-  [...(snapshotsOf(events).at(-1)?.hypotheses.values() ?? [])].filter(
+const pedalsIn = (events: readonly TestEvent[], at = -1) =>
+  [...(snapshotsOf(events).at(at)?.hypotheses.values() ?? [])].filter(
     (each): each is PedalHypothesis => each.kind === "Pedal" && isLive(each),
   );
 
@@ -170,9 +170,15 @@ describe("pedal points heard by the engine", () => {
   });
 
   describe("over a tonic held beneath a dominant seventh and still sounding", () => {
-    it("keeps the pedal open", () => {
-      expect(pedalsIn(overTonicPedal).map((each) => each.status)).toEqual([
+    it("keeps the pedal open as the last event is heard", () => {
+      expect(pedalsIn(overTonicPedal, -2).map((each) => each.status)).toEqual([
         "Open",
+      ]);
+    });
+
+    it("ends the pedal where the music stops", () => {
+      expect(pedalsIn(overTonicPedal).map((each) => each.status)).toEqual([
+        "Ended",
       ]);
     });
 
