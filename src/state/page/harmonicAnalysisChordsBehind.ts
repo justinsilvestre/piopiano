@@ -1,7 +1,8 @@
 /**
  * How chords offered behind the preferred chord are drawn: each in the row beneath the chord it is offered behind, its leader.
- * One that begins before its leader is the leader's own chord heard from an earlier beat, so it is drawn as a tail over only the stretch before the leader begins,
- * joined to it, and the two read as one chord that may begin in either place (see `harmonicAnalysisTails.ts`). Any other has a bar of its own.
+ * One that is the leader's own chord heard from an earlier beat is drawn as a tail over only the stretch before the leader begins,
+ * joined to it, and the two read as one chord that may begin in either place (see `harmonicAnalysisTails.ts`).
+ * Any other has a bar of its own over its whole stretch, even where it begins before its leader.
  * A reading over such a chord, such as a cadential six-four or a pair of chords, says nothing that the same reading over the leader and the chord's tail
  * do not, so where that reading is drawn, it is not. Of offered chords with the same name over overlapping stretches, one bar is drawn.
  */
@@ -70,11 +71,17 @@ function copyFinder(
   };
 }
 
-/** The bar drawn beneath the one given, as a tail over only the stretch before that one begins where it begins earlier. */
+/**
+ * The bar drawn beneath the one given, as a tail over only the stretch before that one begins where it is the same chord beginning earlier.
+ * Another chord that begins earlier, such as one a lone line implies before its leader opens, keeps its whole stretch.
+ */
 function beneath(bar: Shown, above: Shown): Shown {
   const { span } = bar.belief;
   const start = above.belief.span.start;
-  const isTail = span.start < start - TOLERANCE;
+  const isTail =
+    span.start < start - TOLERANCE &&
+    chordOf(bar.belief.hypothesis.label) ===
+      chordOf(above.belief.hypothesis.label);
   return {
     ...bar,
     beneath: above.belief.hypothesis.id,
@@ -184,6 +191,11 @@ function definite(
 /** The root of a chord symbol such as "F♯ø7/A". */
 function rootOf(label: string): string {
   return /^[A-G][♯♭𝄪𝄫]?/u.exec(label)?.[0] ?? label;
+}
+
+/** The chord a symbol such as "F♯ø7/A" names, without its bass. */
+function chordOf(label: string): string {
+  return label.replace(/\/[A-G][♯♭𝄪𝄫]*$/u, "");
 }
 
 const TOLERANCE = 1 / 1024;

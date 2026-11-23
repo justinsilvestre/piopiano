@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import type { Analysis, Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
+import type { Shown } from "#state/page/harmonicAnalysisBarsShown.ts";
 import { barsWithGroupsAt } from "#state/page/harmonicAnalysisChordGroupsShown.ts";
+import { withChordsBehind } from "#state/page/harmonicAnalysisChordsBehind.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
 import { placedInLane } from "#state/page/harmonicAnalysisLanePlacement.ts";
 
@@ -44,5 +47,64 @@ describe("withChordsBehind, for the half-diminished seventh heard from beat 3 of
     const rowOf = (label: string) =>
       placed.find(({ belief }) => belief.hypothesis.label === label)?.row ?? -1;
     expect(rowOf("F♯ø7/C")).toBe(rowOf("F♯ø7") + 1);
+  });
+});
+
+describe("withChordsBehind, for another chord offered from before its leader begins", () => {
+  const leader: Hypothesis = {
+    id: "chord-Dm",
+    layer: "Harmony",
+    label: "Dm/F",
+    claim: "A D-minor triad over F.",
+  };
+  const offered: Hypothesis = {
+    id: "chord-Dm:behind:rootAndSeventh:G7",
+    layer: "Harmony",
+    label: "G7/F",
+    claim: "A seventh chord on G over F.",
+    offeredBehind: "chord-Dm",
+  };
+  const written = {
+    title: "",
+    composer: "",
+    excerpt: "",
+    musicXml: "",
+    firstMeasureNumber: 1,
+    measureLength: 1,
+    beatLength: 0.25,
+    length: 2,
+    events: [],
+    hypotheses: [leader, offered],
+  } satisfies Analysis;
+  const shownOf = (hypothesis: Hypothesis, start: number): Shown => ({
+    belief: {
+      hypothesis,
+      span: { start, end: 1 },
+      standing: "Live",
+      likelihood: 1,
+      shortfall: undefined,
+      fit: undefined,
+      emergedAt: 0,
+    },
+    isDerived: false,
+  });
+  const drawn = () =>
+    withChordsBehind(
+      written,
+      0,
+      [shownOf(leader, 0.5), shownOf(offered, 0)],
+      1,
+    ).find(({ belief }) => belief.hypothesis.id === offered.id);
+
+  it("draws it beneath its leader", () => {
+    expect(drawn()?.beneath).toBe(leader.id);
+  });
+
+  it("draws it as a bar of its own rather than as a lead-in to its leader", () => {
+    expect(drawn()?.isTail).toBeUndefined();
+  });
+
+  it("draws it over its whole stretch", () => {
+    expect(drawn()?.belief.span).toEqual({ start: 0, end: 1 });
   });
 });
