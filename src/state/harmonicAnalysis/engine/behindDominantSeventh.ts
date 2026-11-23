@@ -1,0 +1,140 @@
+/**
+ * The dominant seventh chord behind the triad of its upper notes: where the chord the ranking prefers is a triad whose notes heard are all upper members of a dominant seventh chord,
+ * its seventh among them, and the seventh chord's root has sounded within the triad's span, the seventh chord is offered behind the triad (see `chordsBehind.ts`).
+ * Where the triad is heard from only two of its notes, the root may instead be that of the chord heard just before it.
+ * The seventh of a V⁷ may come in by any of four figures, as a suspension, a passing tone, a neighbour or an appoggiatura (Kostka, Payne & Almén, p. 220),
+ * so it may arrive on its own after the rest of the chord, as the seventh over a V just heard does.
+ * vii° and V share the dominant function, and moving from one to the other is not a progression at all (pp. 101–102), so the triad of a V⁷'s upper notes may be heard as part of the V⁷.
+ * A complete vii° is a chord of its own after V, as V–vii° before I, which weakens V–I (p. 102), so behind it the seventh chord asks for its root within the triad's span.
+ * The chord offered stops holding where the triad hears a member outside the seventh chord.
+ */
+import type { BehindRule } from "#state/harmonicAnalysis/engine/chordsBehind.ts";
+import type { ChordHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  type Heard,
+  noteOf,
+} from "#state/harmonicAnalysis/observations/heard.ts";
+import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
+import {
+  nameOf,
+  pitchClassOf,
+  transposed,
+} from "#state/harmonicAnalysis/observations/pitch.ts";
+import {
+  type Chord,
+  familyOf,
+  pitchClassesOf,
+  spelledMembers,
+} from "#state/harmonicAnalysis/patterns/chord.ts";
+
+/** Times closer than this are the same time. */
+const TOLERANCE = 1 / 1024;
+
+export const behindDominantSeventh: BehindRule = {
+  name: "dominantSeventh",
+  offerOf: (heard, leader, _key, before) => {
+    const notes = notesOf(heard, leader);
+    const names = new Set(notes.map((note) => nameOf(note.spelling)));
+    const isComplete = names.size === 3;
+    for (const chord of seventhChordsOver(notes)) {
+      const rootNotes = rootNoteIds(heard, leader, chord);
+      const isRootBefore =
+        before !== undefined &&
+        pitchClassOf(before.chord.root) === pitchClassOf(chord.root);
+      if (rootNotes.length === 0 && (isComplete || !isRootBefore)) continue;
+      return {
+        chord,
+        reason: {
+          condition:
+            rootNotes.length > 0
+              ? "The notes of the chord heard here are the upper notes of this seventh chord, its seventh among them, and its root sounds with them."
+              : "The notes of the chord heard here are the upper notes of this seventh chord, its seventh among them, after a chord on its root.",
+          isMet: true,
+          noteIds: [...notes.map((note) => note.id), ...rootNotes],
+        },
+      };
+    }
+    return undefined;
+  },
+  endOf: (heard, leader, chord) => endBesideLeader(heard, leader, chord),
+  membersOf: (heard, companion, end) =>
+    soundingWithin(heard, companion.start, end)
+      .filter((note) =>
+        pitchClassesOf(companion.chord).includes(note.pitchClass),
+      )
+      .map((note) => note.id),
+};
+
+/** The notes of a triad that sound within its span, held into it or struck in it, so far. */
+function notesOf(
+  heard: Heard,
+  leader: ChordHypothesis,
+): readonly ObservedNote[] {
+  if (familyOf(leader.chord) !== "Triad") return [];
+  const members = spelledMembers(leader.chord).map(nameOf);
+  return soundingWithin(heard, leader.start, leader.end).filter((note) =>
+    members.includes(nameOf(note.spelling)),
+  );
+}
+
+/** The notes sounding from the event given up to the end given, held into it or struck after it. */
+function soundingWithin(
+  heard: Heard,
+  start: number,
+  end: number | undefined,
+): readonly ObservedNote[] {
+  const onset = heard.events[start]?.onset ?? heard.time;
+  return heard.notes.filter(
+    (note) =>
+      (end === undefined || note.eventIndex < end) &&
+      (note.eventIndex >= start || note.end > onset + TOLERANCE),
+  );
+}
+
+/**
+ * The dominant seventh chords whose upper members, as spelled, hold every note given, their seventh among them, where the notes are two or more and leave out the root.
+ * The root of a dominant seventh chord is a major second above its seventh.
+ */
+function seventhChordsOver(notes: readonly ObservedNote[]): readonly Chord[] {
+  const names = [...new Set(notes.map((note) => nameOf(note.spelling)))];
+  if (names.length < 2) return [];
+  return notes.flatMap((note) => {
+    const chord: Chord = {
+      root: transposed(note.spelling, 1, 2),
+      quality: "DominantSeventh",
+    };
+    const [root, ...upper] = spelledMembers(chord).map(nameOf);
+    return names.includes(root ?? "") ||
+      !names.every((name) => upper.includes(name))
+      ? []
+      : [chord];
+  });
+}
+
+/** The notes of the seventh chord's root that sound within the triad's span, held into it or struck in it. */
+function rootNoteIds(
+  heard: Heard,
+  leader: ChordHypothesis,
+  chord: Chord,
+): readonly number[] {
+  const root = pitchClassOf(chord.root);
+  return soundingWithin(heard, leader.start, leader.end)
+    .filter((note) => note.pitchClass === root)
+    .map((note) => note.id);
+}
+
+/** Where the seventh chord stops holding beside the triad: the first member the triad hears outside it, if one has been heard. */
+function endBesideLeader(
+  heard: Heard,
+  leader: ChordHypothesis,
+  chord: Chord,
+): number | undefined {
+  const members = pitchClassesOf(chord);
+  const ends = leader.memberIds.flatMap((id) => {
+    const note = noteOf(heard, id);
+    return note === undefined || members.includes(note.pitchClass)
+      ? []
+      : [Math.max(note.eventIndex, leader.start)];
+  });
+  return ends.length === 0 ? undefined : Math.min(...ends);
+}
