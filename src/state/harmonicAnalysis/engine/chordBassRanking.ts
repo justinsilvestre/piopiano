@@ -35,6 +35,7 @@ import {
   changeCostAt,
   chordlessCostAt,
 } from "#state/harmonicAnalysis/engine/hypothesisCosts.ts";
+import { inKeyOrder } from "#state/harmonicAnalysis/engine/keyQualityTies.ts";
 import {
   keyOnPathAt,
   keysCoveringFinder,
@@ -77,6 +78,7 @@ import {
   type Heard,
   noteOf,
   previousInPart,
+  soundingAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import {
   modulo,
@@ -144,10 +146,15 @@ export function rankChordsAndBasses(
         !isOfferedBehind(each) &&
         !isBeyondHindsight(each, first),
     );
-  const chords = ranked("Chord") as ChordHypothesis[];
+  const keysAt = keysHeardAtFinder(hypotheses, keyPath);
+  const chords = inKeyOrder(
+    ranked("Chord") as ChordHypothesis[],
+    soundingFinder(heard),
+    (event) => keysAt(event).likeliest,
+  );
   const basses = ranked("Bass") as BassHypothesis[];
   const { stages, pairs } = chordBassStages(
-    chordParts(heard, hypotheses, chords, keyPath),
+    chordParts(heard, hypotheses, chords, keysAt),
     basses.map((each) => bassPart(heard, each)),
     {
       changeCostAt: (event) => changeCostAt(heard, event),
@@ -439,7 +446,7 @@ function chordParts(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
   chords: readonly ChordHypothesis[],
-  keyPath: readonly Segment[],
+  keysAt: (event: number) => KeysHeardAt,
 ): readonly ChordPart[] {
   const context = {
     decorations: decorationsFinder(hypotheses),
@@ -449,7 +456,6 @@ function chordParts(
   const chordsById = new Map<string, Chord>(
     chords.map((each) => [each.id, each.chord]),
   );
-  const keysAt = keysHeardAtFinder(hypotheses, keyPath);
   return chords.map((chord) => {
     const keys = keysAt(chord.start);
     return {
@@ -465,6 +471,19 @@ function chordParts(
       },
     };
   });
+}
+
+/** Finds the pitch classes sounding over a chord's span so far. */
+function soundingFinder(
+  heard: Heard,
+): (chord: ChordHypothesis) => ReadonlySet<number> {
+  return (chord) => {
+    const found = new Set<number>();
+    const to = Math.min(chord.end ?? Infinity, heard.eventIndex + 1);
+    for (let event = chord.start; event < to; event++)
+      for (const note of soundingAt(heard, event)) found.add(note.pitchClass);
+    return found;
+  };
 }
 
 /** The keys heard at a chord's start: those whose spans cover it, and the likeliest, the one the best path of keys takes there. */
