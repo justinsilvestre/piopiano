@@ -1,8 +1,8 @@
 /**
  * Progressions. A progression opens where a tonic chord is followed, span to span in one key, by a chord of the function that comes next in it,
  * and goes on as further chords follow: one of the same function extends the current step, and one of the next function completes it.
- * It closes once a chord follows that it cannot take in: one of another function, one of none of its functions, or one not heard in its key,
- * since its chords are tonic, subdominant and dominant chords of one key (Burstein and Straus, p. 115).
+ * It closes once a chord follows that it cannot take in: one of another function, one of none of its functions, one not heard in its key,
+ * or one that does not begin where its last chord ends, since its chords follow one another and are tonic, subdominant and dominant chords of one key (Burstein and Straus, p. 115).
  * A tonic six-four heard as cadential counts as dominant, with the V it leads to.
  * Only chords where one ends and the next begins are chained, so there are no more chains than there are such successions of spans.
  */
@@ -13,7 +13,6 @@ import {
   withFunctions,
 } from "#state/harmonicAnalysis/engine/functionInProgression.ts";
 import {
-  type ChordHypothesis,
   type Hypothesis,
   isLive,
   type NumeralHypothesis,
@@ -26,10 +25,10 @@ import {
   changedVersions,
 } from "#state/harmonicAnalysis/engine/rebuilding.ts";
 import {
-  beginningAt,
   type Changes,
   inFirstSetOrder,
   meeting,
+  ofKinds,
 } from "#state/harmonicAnalysis/engine/revision.ts";
 import type { HarmonicFunction } from "#state/harmonicAnalysis/patterns/harmonicFunction.ts";
 import {
@@ -99,13 +98,18 @@ export function derivedProgressions(
             each.start === end && hypotheses.get(each.chordId)?.start === end,
         );
   };
+  let latest: number | undefined;
+  const latestChordStart = () => {
+    latest ??= latestChordStartOf(hypotheses);
+    return latest;
+  };
   const isFollowed = (numeral: NumeralHypothesis): boolean => {
     const { end } = numeral;
     if (end === undefined) return false;
     const within = sameChordAfter(numeral);
     return within.length > 0
       ? within.every(isFollowed)
-      : isChordHeardFrom(hypotheses, end);
+      : latestChordStart() >= end;
   };
   const following = { next, isFollowed };
   const near = chainStartsNear(
@@ -116,14 +120,6 @@ export function derivedProgressions(
         (each): each is NumeralHypothesis => each.kind === "Numeral",
       ),
       ...changedSixFours(changes, hypotheses),
-      // A chord heard after a numeral may leave the numeral's key, so the numerals of every key ending where a changed chord begins are followed back too.
-      ...changedVersions(
-        changes,
-        hypotheses,
-        (each): each is ChordHypothesis => each.kind === "Chord",
-      ).flatMap((chord) =>
-        numeralsAround(chord.start).filter((each) => each.end === chord.start),
-      ),
     ],
     (link) =>
       numeralsAt(link.key, link.start, (each) => each.end === link.start),
@@ -134,7 +130,7 @@ export function derivedProgressions(
     hypotheses,
     inFirstSetOrder(
       hypotheses,
-      [...near].flatMap((id) => {
+      [...near, ...openChainStarts(hypotheses)].flatMap((id) => {
         const each = hypotheses.get(id);
         return each?.kind === "Numeral" &&
           !isOfChordFoundElsewhere(hypotheses, each)
@@ -153,12 +149,27 @@ export function derivedProgressions(
     );
 }
 
-/** Whether a chord beginning at the event has been heard. */
-function isChordHeardFrom(
+/** Where the latest chord heard begins, among the chords not yet settled. */
+function latestChordStartOf(
   hypotheses: ReadonlyMap<string, Hypothesis>,
-  event: number,
-): boolean {
-  return beginningAt(hypotheses, "Chord", [event]).some(isLive);
+): number {
+  return Math.max(
+    Number.NEGATIVE_INFINITY,
+    ...ofKinds(hypotheses, ["Chord"]).flatMap((each) =>
+      isLive(each) ? [each.start] : [],
+    ),
+  );
+}
+
+/** The first numerals of the progressions still going on, which a chord heard after their last one may break off. */
+function openChainStarts(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+): readonly string[] {
+  return ofKinds(hypotheses, ["Progression"]).flatMap((each) =>
+    each.status === "Open" && each.end === undefined
+      ? each.restsOn.slice(0, 1)
+      : [],
+  );
 }
 
 /**
@@ -185,7 +196,7 @@ function numeralsAroundFinder(
   };
 }
 
-/** The numerals that follow one in its key, and whether a chord has been heard after its chord. */
+/** The numerals that follow one in its key, and whether a chord has been heard beginning after its chord ends. */
 type Following = Readonly<{
   next: (numeral: NumeralHypothesis) => readonly NumeralHypothesis[];
   isFollowed: (numeral: NumeralHypothesis) => boolean;
@@ -194,7 +205,7 @@ type Following = Readonly<{
 /**
  * The chain from the tonic that goes furthest through the progression, if any goes beyond the tonic.
  * A chain counts once it can go no further: once it is complete or broken off, or its last chord has none after it yet.
- * A chain is broken off too where a chord has been heard after its last one and none follows that it can take in:
+ * A chain is broken off too where a chord has been heard beginning after its last one ends and none follows that it can take in:
  * the music there is no longer heard in its key, or its chord there has none of the functions a progression is made of.
  */
 function bestChain(
