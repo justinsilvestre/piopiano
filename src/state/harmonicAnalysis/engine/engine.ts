@@ -879,7 +879,9 @@ function buildOnNumerals(
     rank,
   }: Readonly<{ derive: Derive; rank: (kind: GroupingKind) => void }>,
 ): void {
-  derive("cadences", (changes) => derivedCadences(heard, found, changes));
+  derive("cadences", (changes) =>
+    derivedCadences(heard, found, changes, bestBefore.Phrase),
+  );
   derive("embellishingChords", (changes) =>
     derivedEmbellishingChords(heard, found, changes),
   );

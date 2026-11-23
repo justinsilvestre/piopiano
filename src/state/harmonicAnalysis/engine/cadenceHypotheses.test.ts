@@ -147,6 +147,30 @@ describe("cadences heard by the engine", () => {
   });
 });
 
+describe("a cadence arriving in the measure a new phrase began", () => {
+  const quarter = (at: number, [bass = "C3", ...upper]: readonly string[]) => ({
+    at,
+    notes: [
+      { name: bass, length: 0.25, hand: "LeftHand" as const },
+      ...upper.map((name) => ({ name, length: 0.25 })),
+    ],
+  });
+  const events: readonly TestEvent[] = [
+    ...chordsToMeasureFour(tonic, dominant, tonic).map((each, index) =>
+      index === 6 ? quarter(each.at, tonic) : each,
+    ),
+    quarter(3.25, ["F3", "C4", "F4", "A4"]),
+    quarter(3.5, dominant),
+    quarter(3.75, ["E3", "C4", "G4", "C5"]),
+  ];
+
+  it("is not heard, since the phrase it would close has only begun", () => {
+    expect(labelsOf(events, "Cadence")).not.toContain(
+      "Evaded cadence in C major",
+    );
+  });
+});
+
 describe("an authentic cadence whose tonic arrives under 2̂", () => {
   const dominant = ["G2", "D4", "G4", "B4", "D5"];
   /** Tonic chords, then the given chord on the last beats of the third measure. */

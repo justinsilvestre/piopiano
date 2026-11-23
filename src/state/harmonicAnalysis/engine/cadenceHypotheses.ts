@@ -3,7 +3,8 @@
  * and an evaded cadence where that tonic has its third in the bass after V in root position. A half cadence opens wherever V is heard,
  * and a Phrygian one where iv⁶ comes before it in minor. Plagal and deceptive cadences open where I follows IV, and vi follows V, both in root position.
  * A progression is a cadence only as the goal of a longer passage, usually at least a few measures (Kostka, Payne & Almén, p. 147),
- * so none opens before the passage is as long as the shortest phrase the analysis assumes, or in a key first heard at its goal.
+ * so none opens before the passage it would close is as long as the shortest phrase the analysis assumes, or in a key first heard at its goal.
+ * That passage is the phrase heard under way as the goal arrives, from where it began (see `phraseStartBefore`).
  * Nor does one open on a goal chord heard without its root: such notes may be heard as the root-position triad they form instead
  * (Kostka, Payne & Almén, p. 121), so they cannot by themselves bring a passage to rest on that chord.
  * An authentic cadence in minor may arrive on the tonic made major by a Picardy third (see `isPicardyThird`).
@@ -94,6 +95,7 @@ export function derivedCadences(
   heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
   changes: Changes,
+  phrasesBefore: ReadonlySet<string>,
 ): readonly CadenceHypothesis[] {
   const ranges = changedRanges(
     changes,
@@ -137,7 +139,12 @@ export function derivedCadences(
     if (goal.start > goalChord.start) continue;
     if (goal.bassMember === SIX_FOUR && familyOf(goalChord.chord) === "Triad")
       continue;
-    if (!isLongEnoughForPhrase(heard, 0, goalChord.start)) continue;
+    const unitStart = phraseStartBefore(
+      hypotheses,
+      phrasesBefore,
+      goalChord.start,
+    );
+    if (!isLongEnoughForPhrase(heard, unitStart, goalChord.start)) continue;
     if (!isRootHeard(heard, goalChord)) continue;
     // A cadence is the goal of a passage in its key, so the key is heard before the goal arrives.
     if ((hypotheses.get(goal.restsOn[1] ?? "")?.start ?? 0) >= goalChord.start)
@@ -251,6 +258,24 @@ export function derivedCadences(
       reasons: [noLongerGiven],
     })),
   ];
+}
+
+/**
+ * Where the phrase a cadence arriving at the event would close began: the latest start before it of a phrase on the best path of phrases
+ * heard at the event before, whether that phrase has reached its cadence or is still under way, or the start of the passage if none began later.
+ */
+function phraseStartBefore(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  phrasesBefore: ReadonlySet<string>,
+  event: number,
+): number {
+  let latest = 0;
+  for (const id of phrasesBefore) {
+    const phrase = hypotheses.get(id);
+    if (phrase?.kind === "Phrase" && phrase.start < event)
+      latest = Math.max(latest, phrase.start);
+  }
+  return latest;
 }
 
 /** The tonic, as a cadence's goal with a Picardy third is heard (see `isPicardyThird`). */
