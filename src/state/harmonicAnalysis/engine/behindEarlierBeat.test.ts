@@ -134,6 +134,30 @@ const throughTheSuspension: readonly TestEvent[] = [
   },
 ];
 
+/** An F-major triad for half a measure with its A held over the downbeat, then G and D on the downbeat, the A rising to B a sixteenth later, then C. */
+const retardation: readonly TestEvent[] = [
+  {
+    at: 1 / 2,
+    notes: [
+      left("F3", 1 / 2),
+      right("F4", 1 / 2),
+      right("C5", 1 / 2),
+      right("A4", 9 / 16),
+    ],
+  },
+  { at: 1, notes: [left("G2", 1 / 2), right("D4", 1 / 2)] },
+  { at: 17 / 16, notes: [right("B4", 7 / 16)] },
+  {
+    at: 3 / 2,
+    notes: [
+      left("C3", 1 / 2),
+      right("E4", 1 / 2),
+      right("G4", 1 / 2),
+      right("C5", 1 / 2),
+    ],
+  },
+];
+
 describe("behindEarlierBeat", () => {
   describe("where a chord's notes on a stronger earlier beat come before the notes that tell it apart", () => {
     const held = seventhAfterNotesHeld(1 / 4);
@@ -239,5 +263,14 @@ describe("behindEarlierBeat", () => {
 
   it("offers nothing from the downbeat over a bass outside the chord", () => {
     expect(offeredBehind(heldOverTheDownbeat("A2", "B4")).chords).toEqual([]);
+  });
+
+  it("offers the chord from the downbeat where a retardation delays its third", () => {
+    expect(
+      offeredBehind(retardation).chords.map((each) => [
+        chordId(each.chord),
+        each.start,
+      ]),
+    ).toEqual([["G", 1]]);
   });
 });

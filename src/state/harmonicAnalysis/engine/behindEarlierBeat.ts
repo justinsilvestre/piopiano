@@ -6,13 +6,19 @@
  * and a change of chord costs less the stronger the beat it falls on (p. 157),
  * so the chord may be heard from a stronger beat over notes it shares with the chord before, ahead of the notes that tell it apart.
  * Suspensions, accented passing tones and accented neighbour tones can delay the appearance of a chord's tones (Burstein & Straus, *Concise Introduction to Tonal Harmony*, p. 291),
+ * and a retardation can as well, most often the leading tone held over the tonic's bass at a cadence (Kostka, Payne & Almén, p. 198).
+ * A retardation, like a suspension, holds on to a tone after the other parts have moved on to the next chord (pp. 195, 198),
+ * so it counts only where some member of the chord is struck on that beat at a pitch that was not sounding just before.
  * so a note that is not a member may sound there too, where it is struck on that beat or held into it and is one of those dissonances (see `accentedDissonance.ts`),
  * resolving by step to a member of the chord by the time the chord opened, and the note in the bass at that beat is a member.
  * Of the beats that qualify, the chord is offered from the one the meter accents most strongly, as p. 157 prefers, and of those equally strong, the earliest.
  * A chord heard from before a rest would rest on no notes there, so none reaches back over one.
  * Reaching back one measure at most is a choice of the analysis. The chord offered ends where the chord it is offered behind ends.
  */
-import { resolutionOf } from "#state/harmonicAnalysis/engine/accentedDissonance.ts";
+import {
+  delayingResolutionOf,
+  isRetardation,
+} from "#state/harmonicAnalysis/engine/accentedDissonance.ts";
 import type { BehindRule } from "#state/harmonicAnalysis/engine/chordsBehind.ts";
 import type { ChordHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
@@ -97,9 +103,24 @@ function isDelayingTone(
 ): boolean {
   if (note.eventIndex > beat || note.id === bassAt(heard, beat)?.id)
     return false;
-  const after = resolutionOf(heard, note, beat);
+  const after = delayingResolutionOf(heard, note, beat);
   return (
-    after !== undefined && after.eventIndex <= start && isMember(chord, after)
+    after !== undefined &&
+    after.eventIndex <= start &&
+    isMember(chord, after) &&
+    (!isRetardation(heard, note, beat, after) ||
+      hasMovedOnTo(heard, chord, beat))
+  );
+}
+
+/** Whether some member of the chord is struck at the beat at a pitch that was not sounding at the event before. */
+function hasMovedOnTo(heard: Heard, chord: Chord, beat: number): boolean {
+  const before = new Set(soundingAt(heard, beat - 1).map((note) => note.midi));
+  return soundingAt(heard, beat).some(
+    (note) =>
+      note.eventIndex === beat &&
+      isMember(chord, note) &&
+      !before.has(note.midi),
   );
 }
 
