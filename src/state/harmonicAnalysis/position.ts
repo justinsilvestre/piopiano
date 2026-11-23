@@ -27,6 +27,11 @@ export function label(meter: Meter, time: number): string {
   return `Measure ${measureNameOf(meter, time)}, beat ${beatText(beatOf(meter, time))}`;
 }
 
+/** A time as "beat 2 of measure 3", for the middle of a sentence. */
+export function beatOfMeasureLabel(meter: Meter, time: number): string {
+  return `beat ${beatText(beatOf(meter, time))} of measure ${measureNameOf(meter, time)}`;
+}
+
 /** The number of the measure a time falls in. */
 export function measureOf(meter: Meter, time: number): number {
   return measureAt(meter, time).number;

@@ -48,6 +48,12 @@ export const harmonicAnalysisActions = {
       type: ActionType.HARMONIC_ANALYSIS_HYPOTHESIS_CHOSEN,
       hypothesisId,
     }) as const,
+  /** Says which reading's bar is pointed at, or that the pointer has left it. */
+  harmonicAnalysisReadingPointed: (hypothesisId: string | undefined) =>
+    ({
+      type: ActionType.HARMONIC_ANALYSIS_READING_POINTED,
+      hypothesisId,
+    }) as const,
   /** Choosing the note whose tension is already shown lets go of it. */
   harmonicAnalysisTensionChosen: (eventIndex: number) =>
     ({

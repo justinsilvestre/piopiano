@@ -1,6 +1,7 @@
 /** Where a bar under the score is drawn and how much room its label has, and where an expected-next chip may begin beside the labels of its row. */
 import type { Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
 import { labelWidthOf } from "#state/page/harmonicAnalysisLabelForms.ts";
+import { TAIL_LABEL_FORMS } from "#state/page/harmonicAnalysisTails.ts";
 import {
   type Bar,
   groupLabelFormsOf,
@@ -27,7 +28,7 @@ export type BarRoom = Readonly<{
 
 /**
  * How a bar over the given stretch is drawn, in pixels, given the time up to which its row is free and whether it is marked as changed.
- * A lead-in runs on into the bar it leads into, so it keeps no gap at its right edge.
+ * A tail runs on into the bar it belongs to, so it keeps no gap at its right edge.
  */
 export function barRoomOf(
   positions: Positions,
@@ -35,12 +36,12 @@ export function barRoomOf(
     start: number;
     end: number;
     roomEnd: number;
-    isLeadIn?: boolean;
+    isTail?: boolean;
   }>,
   isChanged: boolean,
 ): BarRoom {
   const left = positions.leftAt(stretch.start);
-  const right = positions.leftAt(stretch.end) - (stretch.isLeadIn ? 0 : GAP);
+  const right = positions.leftAt(stretch.end) - (stretch.isTail ? 0 : GAP);
   const width = Math.max(right - left, NARROWEST);
   const room = Math.max(width, positions.leftAt(stretch.roomEnd) - GAP - left);
   return {
@@ -64,7 +65,11 @@ export function labelEndOf(
   bar: Bar,
   named: (hypothesis: Hypothesis) => Hypothesis,
 ): number {
-  const placed = barRoomOf(positions, bar, bar.change !== undefined);
+  const placed = barRoomOf(
+    positions,
+    { ...bar, isTail: bar.tail !== undefined },
+    bar.change !== undefined,
+  );
   const longest = longestFormOf(bar, placed, named);
   if (longest === undefined) return placed.left;
   const lettering = placed.width < NARROW_BELOW ? NARROW_LETTERING : 1;
@@ -84,6 +89,7 @@ function longestFormOf(
   const fitting = (forms: readonly string[], room: number) =>
     forms.find((form) => labelWidthOf(form) <= room);
   if (bar.dropped) return fitting(bar.dropped.labelForms, plainRoom);
+  if (bar.tail) return fitting(TAIL_LABEL_FORMS, plainRoom);
   if (bar.group)
     return fitting(groupLabelFormsOf(bar.group.readings.length), plainRoom);
   const hypothesis = named(bar.belief.hypothesis);

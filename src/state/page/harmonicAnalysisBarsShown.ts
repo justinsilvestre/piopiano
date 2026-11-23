@@ -33,8 +33,8 @@ export type Shown = Readonly<{
   dropped?: DroppedKey;
   /** The hypothesis whose bar this one is drawn beneath, as a chord offered behind another is (see `harmonicAnalysisChordsBehind.ts`). */
   beneath?: string;
-  /** Whether the bar covers only the stretch before the bar above it begins, leading into it. */
-  isLeadIn?: boolean;
+  /** Whether the bar is drawn as a tail over only the stretch before the bar it is beneath begins, joined to it. */
+  isTail?: boolean;
 }>;
 
 /**
