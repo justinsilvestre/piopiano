@@ -228,6 +228,11 @@ const everyKey: readonly Key[] = Array.from(
   { tonic: spellingAtFifths(count + 3), mode: "Minor" as const },
 ]);
 
+/** The dominant seventh chord of the key: its root lies a perfect fifth above the tonic. */
+export function dominantSeventhOf(key: Key): Chord {
+  return { root: transposed(key.tonic, 4, 7), quality: "DominantSeventh" };
+}
+
 /** The primary triads of the key: I, IV and V of a major key, or i, iv and V of a minor one. */
 export function primaryTriadsOf(key: Key): readonly Chord[] {
   const minor = key.mode === "Minor";

@@ -18,14 +18,13 @@ import {
 import {
   nameOf,
   pitchClassOf,
-  transposed,
 } from "#state/harmonicAnalysis/observations/pitch.ts";
 import {
   type Chord,
   pitchClassesOf,
   spelledMembers,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
-import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
+import { dominantSeventhOf } from "#state/harmonicAnalysis/patterns/key.ts";
 
 export const behindRootAndSeventh: BehindRule = {
   name: "rootAndSeventh",
@@ -56,11 +55,6 @@ export const behindRootAndSeventh: BehindRule = {
     )?.eventIndex;
   },
 };
-
-/** The dominant seventh chord of the key: its root lies a perfect fifth above the tonic. */
-function dominantSeventhOf(key: Key): Chord {
-  return { root: transposed(key.tonic, 4, 7), quality: "DominantSeventh" };
-}
 
 /**
  * The events the chord may be heard from, earliest first: those of the stretch the best path takes no chord in just before the leader, where nothing stops sounding,
