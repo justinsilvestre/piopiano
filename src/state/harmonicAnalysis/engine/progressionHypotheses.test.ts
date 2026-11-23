@@ -138,4 +138,11 @@ describe("progressions heard by the engine", () => {
       expect(progression?.end).toBe(2);
     });
   });
+
+  it("closes tonic–dominant–tonic once an applied dominant follows its dominant", () => {
+    const C7 = ["C3", "E4", "G4", "Bb4"];
+    expect(progressionsIn(chords(I, V, C7, IV))).toContain(
+      "T–D–T in C major: 0.67, Closed",
+    );
+  });
 });
