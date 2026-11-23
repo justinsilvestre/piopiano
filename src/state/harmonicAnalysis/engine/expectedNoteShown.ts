@@ -4,6 +4,7 @@
  * so the screen puts first the step of the scale of the key the followed way of hearing has at the note; where it has none, it names no note.
  */
 import type { Expectation } from "#state/harmonicAnalysis/engine/expectation.ts";
+import { returnLabelOf } from "#state/harmonicAnalysis/engine/expectedReturnShown.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import type { ExpectedNote } from "#state/harmonicAnalysis/hearing.ts";
 import {
@@ -46,8 +47,13 @@ export function expectedNoteOf(
   };
 }
 
-/** A note expected of a note is named by both notes, as "B to C", where one note can be named first; anything else as its expectation names it. */
+/**
+ * A note expected of a note is named by both notes, as "B to C", where one note can be named first, and a return across a change of mode as `returnLabelOf` words it;
+ * anything else as its expectation names it.
+ */
 export function labelOf(expectation: Expectation, showing: Showing): string {
+  const returnLabel = returnLabelOf(expectation, showing.hypotheses);
+  if (returnLabel !== undefined) return returnLabel;
   const expectedNote = expectedNoteOf(expectation, showing);
   const note = expectedNote && noteOf(showing.heard, expectedNote.noteId);
   const first = expectedNote?.options[0];
