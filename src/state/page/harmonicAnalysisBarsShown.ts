@@ -22,7 +22,11 @@ import {
 } from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
 import type { DroppedKey } from "#state/page/harmonicAnalysisDroppedKeys.ts";
 import { behindNumeralTakenFilter } from "#state/page/harmonicAnalysisNumeralsBeside.ts";
+import { isPartOfPeriod } from "#state/page/harmonicAnalysisPhraseForms.ts";
 import type { Stretch } from "#state/page/harmonicAnalysisStretch.ts";
+
+/** A line of the groups or phrases row. */
+export type Line = 1 | 2 | 3 | 4;
 
 /** A hypothesis with a bar. */
 export type Shown = Readonly<{
@@ -46,8 +50,11 @@ export type Shown = Readonly<{
   beginnings?: readonly Belief[];
   /** Whether the bar is a group of phrases closed by its cadence, drawn up to the cadence's end with a firm edge (see `harmonicAnalysisClosedGroups.ts`). */
   isClosed?: boolean;
-  /** Whether the bar belongs on the first line of its row, as a group of phrases of the way of hearing followed does. */
-  isOnFirstLine?: boolean;
+  /**
+   * The line of its row the bar belongs on, where the row's lines are drawn by what each is for (see `harmonicAnalysisLines.ts`):
+   * 1 for the way of hearing followed, 2 for the form its phrases make, 3 for the likeliest other division, and 4 for the form that division's phrases make.
+   */
+  line?: Line;
 }>;
 
 /**
@@ -55,6 +62,7 @@ export type Shown = Readonly<{
  * leaving out phrases and groups of phrases far less likely than their rivals (see `worthABarFilter`), those a user could not tell from a likelier one, and those that another stands in for.
  * A hypothesis stands in for one it rests on when both lie in the same lane over the same stretch and it is no less likely:
  * it names the same music more exactly, as "Parallel period" does for "Period", or "Sentence" for "Phrase".
+ * An antecedent or consequent does not stand in for a phrase the interpretation takes: the phrase keeps its bar, and the period names its parts.
  * The chosen hypothesis always has its bar.
  */
 export function barsShownAt(
@@ -81,6 +89,7 @@ export function barsShownAt(
     groundIdsAt(analysis, eventIndex, belief.hypothesis.id);
   const standsInFor = (specific: Belief, general: Belief) =>
     specific.standing === "Live" &&
+    !(isPartOfPeriod(specific.hypothesis) && isTaken(general)) &&
     isDrawnAlike(specific, general) &&
     groundsOf(specific).includes(general.hypothesis.id) &&
     specific.likelihood >= general.likelihood - TOLERANCE &&

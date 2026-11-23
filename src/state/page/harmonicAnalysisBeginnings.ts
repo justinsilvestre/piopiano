@@ -107,7 +107,7 @@ export function withFollowedGroupsOnOneLine(
     const { belief } = bar;
     return {
       ...bar,
-      isOnFirstLine: true,
+      line: 1,
       belief: { ...belief, span: { ...belief.span, start: startOf(bar) } },
     };
   });
@@ -182,7 +182,7 @@ function kindFinder(
 }
 
 /** Finds whether the way of hearing followed with nothing chosen takes a reading. */
-function followedFinder(
+export function followedFinder(
   analysis: Analysis,
   eventIndex: number,
 ): (belief: Belief) => boolean {

@@ -372,7 +372,11 @@ describe("harmonicAnalysis update of the rows kept, with part of the score drawn
       actions.harmonicAnalysisStretchDrawn(0, 100),
       update(actions.harmonicAnalysisStepsPlaced(lefts, 1000), init)[0],
     )[0],
-    rowsKept: { lanes: new Map([["Key", 9] as const]), expected: 9 },
+    rowsKept: {
+      lanes: new Map([["Key", 9] as const]),
+      lines: new Map(),
+      expected: 9,
+    },
   };
 
   it("keeps the rows when the cursor moves within the part drawn", () => {
