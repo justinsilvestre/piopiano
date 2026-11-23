@@ -8,6 +8,7 @@
  * (Burstein & Straus, *Concise Introduction to Tonal Harmony*, pp. 329–331), as V⁴₃ and vii°⁶ do between two tonic chords (pp. 198–200).
  * So such a chord is offered and never preferred.
  * A seventh chord is complete without its fifth, the member most commonly left out (Kostka, Payne & Almén, p. 224).
+ * The same page holds that a V⁷ keeps its flavour as long as neither its root nor its seventh is left out, so the key's V⁷ is also offered from its root and seventh alone.
  * Asking for a complete chord of the key, struck on a beat, is a choice of the analysis, and so is looking back one measure for such a beat.
  */
 import type { BehindRule } from "#state/harmonicAnalysis/engine/chordsBehind.ts";
@@ -21,7 +22,10 @@ import type {
   ObservedEvent,
   ObservedNote,
 } from "#state/harmonicAnalysis/observations/observations.ts";
-import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
+import {
+  pitchClassOf,
+  transposed,
+} from "#state/harmonicAnalysis/observations/pitch.ts";
 import {
   type Chord,
   chordId,
@@ -107,7 +111,10 @@ function embellishingBeatsOf(
   return found;
 }
 
-/** The triads and seventh chords of the key, other than augmented triads, that hold every note given and are complete in them. */
+/**
+ * The triads and seventh chords of the key, other than augmented triads, that hold every note given and are complete in them,
+ * or where the notes are the root and seventh of the key's V⁷ and nothing else, that V⁷.
+ */
 function chordsOfKeyFrom(
   notes: readonly ObservedNote[],
   key: Key,
@@ -115,6 +122,17 @@ function chordsOfKeyFrom(
   const [first] = notes;
   if (first === undefined) return [];
   const sounding = new Set(notes.map((note) => note.pitchClass));
+  const dominant: Chord = {
+    root: transposed(key.tonic, 4, 7),
+    quality: "DominantSeventh",
+  };
+  const [root, , , seventh] = pitchClassesOf(dominant);
+  if (
+    sounding.size === 2 &&
+    sounding.has(root ?? -1) &&
+    sounding.has(seventh ?? -1)
+  )
+    return [dominant];
   return chordsContaining(first.spelling).filter((chord) => {
     const family = familyOf(chord);
     if (family !== "Triad" && family !== "Seventh") return false;
