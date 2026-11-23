@@ -12,6 +12,7 @@
  * A dissonance needs only to be closely followed by a note a step away, however it is approached, which takes in unprepared neighbours and appoggiaturas
  * (Temperley, *Cognition*, p. 153). So a note that is not a member may sound there too, where it is struck on that beat or held into it,
  * and its voice moves by step to a member of the chord by the time the chord opened (see `accentedDissonance.ts`), and the note in the bass at that beat is a member.
+ * Where its line has no next note, as an inner voice of a block chord often has none, a member struck a step from it once it has stopped is taken as its resolution.
  * The same rule prefers ornamental dissonances that are metrically weak (p. 154), so a note outside the chord struck after that beat, on a weaker part of it, may sound there as well,
  * where its voice moves on by step closely after it: by the time the chord opened, or within a beat of the note (p. 152 measures how closely as the time from the note to the step; one beat is a choice of the analysis).
  * Of the beats that qualify, the chord is offered from the one the meter accents most strongly, as p. 157 prefers, and of those equally strong, the earliest.
@@ -27,13 +28,14 @@ import type { ChordHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.
 import {
   bassAt,
   type Heard,
+  nextInLine,
   soundingAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import type {
   ObservedEvent,
   ObservedNote,
 } from "#state/harmonicAnalysis/observations/observations.ts";
-import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
+import { isStep, nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import {
   type Chord,
   spelledMembers,
@@ -107,13 +109,41 @@ function isDelayingTone(
 ): boolean {
   if (note.eventIndex > beat || note.id === bassAt(heard, beat)?.id)
     return false;
-  const after = delayingResolutionOf(heard, note, start);
+  const after =
+    nextInLine(heard, note) === undefined
+      ? memberAStepFrom(heard, note, { chord, beat, start })
+      : delayingResolutionOf(heard, note, start);
   return (
     after !== undefined &&
     after.eventIndex <= start &&
     isMember(chord, after) &&
     (!isRetardation(heard, note, beat, after) ||
       hasMovedOnTo(heard, chord, beat))
+  );
+}
+
+/**
+ * A member of the chord struck a step from the note after the beat and by where the chord opened, where the note has stopped by then.
+ * An inner voice of a block chord often has no next note in its line, so the voice that takes it on cannot be read,
+ * and a dissonance needs only to be closely followed by a note a step away (Temperley, *Cognition*, p. 153).
+ */
+function memberAStepFrom(
+  heard: Heard,
+  note: ObservedNote,
+  {
+    chord,
+    beat,
+    start,
+  }: Readonly<{ chord: Chord; beat: number; start: number }>,
+): ObservedNote | undefined {
+  const opening = heard.events[start]?.onset ?? heard.time;
+  if (note.end > opening + TOLERANCE) return undefined;
+  return heard.notes.find(
+    (each) =>
+      each.eventIndex > beat &&
+      each.eventIndex <= start &&
+      isStep(note.midi, each.midi) &&
+      isMember(chord, each),
   );
 }
 
