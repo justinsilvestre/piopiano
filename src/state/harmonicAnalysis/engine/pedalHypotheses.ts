@@ -23,6 +23,7 @@ import {
 import { noLongerGiven } from "#state/harmonicAnalysis/engine/rebuilding.ts";
 import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
+  bassAt,
   type Heard,
   noteOf,
   soundingAt,
@@ -43,7 +44,7 @@ import {
   pedalConditions,
   pedalPoint,
 } from "#state/harmonicAnalysis/patterns/embellishment.ts";
-import { keyName } from "#state/harmonicAnalysis/patterns/key.ts";
+import { type Key, keyName } from "#state/harmonicAnalysis/patterns/key.ts";
 
 /** The dominant lies a perfect fifth, seven semitones, above the tonic. */
 const FIFTH = 7;
@@ -369,6 +370,50 @@ export function pedalRestrikeFinder(
           !isWithin(pedal.chord, above),
       )
     );
+  };
+}
+
+/**
+ * Finds whether a note strikes the bass again where a pedal may begin, before any pedal is heard: a note of the pitch class the bass had just before,
+ * in whatever octave, beneath other notes sounding and with none below it, where the bass on that pitch class began under a chord on it as its root,
+ * and the pitch class is the tonic or the dominant of a key heard.
+ * A pedal begins as a chord tone and becomes a tone outside the harmonies as they change around it, may be struck again rather than held,
+ * and is most often the tonic or the dominant (Kostka, Payne & Almén, p. 210); it embellishes a tonic or dominant chord heard where it begins (Burstein & Straus, p. 286).
+ * So the first chord that leaves it out may be heard above it. A restrike beneath only the notes of the chord on its root is not one, as for a pedal already heard.
+ */
+export function firstRestrikeFinder(
+  heard: Heard,
+  chords: readonly ChordHypothesis[],
+  keys: readonly Key[],
+): (note: ObservedNote) => boolean {
+  const isTonicOrDominant = (pitchClass: number) =>
+    keys.some((key) => {
+      const tonic = pitchClassOf(key.tonic);
+      return pitchClass === tonic || pitchClass === modulo(tonic + FIFTH, 12);
+    });
+  const chordOnRootAt = (pitchClass: number, event: number) =>
+    chords.find(
+      (each) =>
+        covers(each, event) && pitchClassesOf(each.chord)[0] === pitchClass,
+    );
+  return (note) => {
+    if (
+      !isTonicOrDominant(note.pitchClass) ||
+      bassAt(heard, note.eventIndex - 1)?.pitchClass !== note.pitchClass
+    )
+      return false;
+    const sounding = soundingAt(heard, note.eventIndex);
+    const above = sounding.filter(
+      (each) => each.pitchClass !== note.pitchClass,
+    );
+    if (above.length === 0 || sounding.some((each) => each.midi < note.midi))
+      return false;
+    for (let event = note.eventIndex - 1; event >= 0; event--) {
+      if (bassAt(heard, event)?.pitchClass !== note.pitchClass) return false;
+      const chord = chordOnRootAt(note.pitchClass, event);
+      if (chord !== undefined) return !isWithin(chord.chord, above);
+    }
+    return false;
   };
 }
 

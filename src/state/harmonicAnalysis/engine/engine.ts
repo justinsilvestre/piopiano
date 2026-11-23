@@ -94,6 +94,7 @@ import {
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   type KeyLayerState,
+  keysHeard as keysAtLatest,
   newKeyLayer,
   steppedKeyLayer,
 } from "#state/harmonicAnalysis/engine/keyLayer.ts";
@@ -111,6 +112,7 @@ import { derivedModulationTechniques } from "#state/harmonicAnalysis/engine/modu
 import { derivedNumerals } from "#state/harmonicAnalysis/engine/numeralHypotheses.ts";
 import { derivedPassingChords } from "#state/harmonicAnalysis/engine/passingChordHypotheses.ts";
 import {
+  firstRestrikeFinder,
   pedalNotesFinder,
   pedalRestrikeFinder,
   pedalsHeard,
@@ -517,7 +519,14 @@ export function revised(
   };
   const inReach = (chord: ChordHypothesis) =>
     withPendingInReach(chord, memory.reaches, heard.eventIndex);
-  const isPedalRestrike = pedalRestrikeFinder(heard, found.ofKind("Pedal"));
+  const isRestrike = pedalRestrikeFinder(heard, found.ofKind("Pedal"));
+  const isFirstRestrike = firstRestrikeFinder(
+    heard,
+    found.ofKind("Chord").filter((each) => !isOfferedBehind(each)),
+    keysAtLatest(heard, found),
+  );
+  const isPedalRestrike = (note: ObservedNote) =>
+    isRestrike(note) || isFirstRestrike(note);
   // A chord offered behind another follows its leader, so the judge leaves it out (see `chordsBehind.ts`).
   for (const hypothesis of [...found.values()])
     if (isOfferedBehind(hypothesis)) continue;

@@ -75,7 +75,10 @@ import {
   doubtsOf,
   isOverPedal,
 } from "#state/harmonicAnalysis/engine/openingDoubts.ts";
-import { pedalRestrikeFinder } from "#state/harmonicAnalysis/engine/pedalHypotheses.ts";
+import {
+  firstRestrikeFinder,
+  pedalRestrikeFinder,
+} from "#state/harmonicAnalysis/engine/pedalHypotheses.ts";
 import { isPossibleOrnament } from "#state/harmonicAnalysis/engine/possibleOrnament.ts";
 import { resolutionCostsAmong } from "#state/harmonicAnalysis/engine/resolutionCosts.ts";
 import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
@@ -126,14 +129,15 @@ export function openedChords(
     each.kind === "Chord" && !isOfferedBehind(each) ? [each] : [],
   );
   const boundaries = boundariesPlaced(chords, before, heard.eventIndex);
-  const isPedalBass = pedalRestrikeFinder(
-    heard,
-    ofKinds(hypotheses, ["Pedal"]),
-  );
+  const keys = keysHeard(heard, hypotheses);
+  const isRestrike = pedalRestrikeFinder(heard, ofKinds(hypotheses, ["Pedal"]));
+  const isFirstRestrike = firstRestrikeFinder(heard, chords, keys);
+  const isPedalBass = (note: ObservedNote) =>
+    isRestrike(note) || isFirstRestrike(note);
   const context: Context = {
     chords,
     basses: bassChoicesFinder(heard, hypotheses, isBassLikelyAt),
-    keys: keysHeard(heard, hypotheses),
+    keys,
     likeliestKey: likeliest?.kind === "Key" ? likeliest.key : undefined,
     beatStart: firstEventOfBeat(heard),
     linkCostOf: linkCostFinder(heard, hypotheses, chords),
