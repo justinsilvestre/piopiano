@@ -482,6 +482,22 @@ describe("likelihoodsAmong, for an evaded cadence", () => {
     ).toBe(1);
   });
 
+  it("finds it no likelier than a half where its cadential six-four is only offered behind another chord", () => {
+    const behind: readonly Hypothesis[] = [
+      {
+        ...chordForTest("behind-six-four", [2, 4]),
+        chord: chord("C"),
+        behind: { leaderId: "chord-4", rule: "test" },
+      },
+      {
+        ...numeralForTest("six-four", [2, 4], ["behind-six-four", "key"]),
+        bassMember: 2,
+      },
+      cadentialSixFourForTest("cadential", [2, 6], ["six-four", "dominant"]),
+    ];
+    expect(likelihoodOfEvasion(tonic, tonic, ...behind)).toBe(0.5);
+  });
+
   it("finds it as likely as any where the dominant harmony began earlier, after a pre-dominant", () => {
     expect(
       likelihoodOfEvasion(
