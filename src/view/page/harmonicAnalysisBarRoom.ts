@@ -1,7 +1,6 @@
 /** Where a bar under the score is drawn and how much room its label has, and where an expected-next chip may begin beside the labels of its row. */
 import type { Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
 import { labelWidthOf } from "#state/page/harmonicAnalysisLabelForms.ts";
-import { TAIL_LABEL_FORMS } from "#state/page/harmonicAnalysisTails.ts";
 import {
   type Bar,
   groupLabelFormsOf,
@@ -28,7 +27,7 @@ export type BarRoom = Readonly<{
 
 /**
  * How a bar over the given stretch is drawn, in pixels, given the time up to which its row is free and whether it is marked as changed.
- * A tail runs on into the bar it belongs to, so it keeps no gap at its right edge.
+ * A lead-in fades out into the bar it belongs to, so it keeps no gap at its right edge.
  */
 export function barRoomOf(
   positions: Positions,
@@ -54,12 +53,17 @@ export function barRoomOf(
 }
 
 /**
- * The room for the words on a tab drawn as given, in pixels. A tab still going on has nothing to its right yet,
- * so its words may run on past its end as far as its row is free.
+ * The room for the words on a tab drawn as given, in pixels of the ordinary lettering of bars; a tab's smaller lettering fits more in the same width.
+ * A tab still going on has nothing to its right yet, so its words may run on past its end as far as its row is free.
  */
 export function tabLabelRoomOf(placed: BarRoom, isOngoing: boolean): number {
-  return plainLabelRoomOf(isOngoing ? placed.room : placed.width);
+  return (
+    plainLabelRoomOf(isOngoing ? placed.room : placed.width) / TAB_LETTERING
+  );
 }
+
+/** How wide a tab's lettering is beside the ordinary lettering of bars, as its font sizes in the stylesheet are. */
+const TAB_LETTERING = 0.68 / 0.76;
 
 /** The narrowest a bar is drawn, in pixels. */
 const NARROWEST = 14;
@@ -97,7 +101,7 @@ function longestFormOf(
   const fitting = (forms: readonly string[], room: number) =>
     forms.find((form) => labelWidthOf(form) <= room);
   if (bar.dropped) return fitting(bar.dropped.labelForms, plainRoom);
-  if (bar.tail) return fitting(TAIL_LABEL_FORMS, plainRoom);
+  if (bar.tail) return fitting(bar.tail.labelForms, plainRoom);
   if (bar.tab)
     return fitting(
       bar.tab.labelForms,

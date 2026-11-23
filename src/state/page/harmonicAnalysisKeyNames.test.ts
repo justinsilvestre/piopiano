@@ -164,8 +164,8 @@ describe("readingNamed", () => {
     expect(named("key-G").label).toBe("G major, the dominant key");
   });
 
-  it("names a tonicization for the chord it leans to", () => {
-    expect(named("tonicized").label).toBe("leans to its V, D major");
+  it("names a tonicization for the chord it tonicizes", () => {
+    expect(named("tonicized").label).toBe("tonicization of V (D major)");
   });
 
   it("names a form of phrase as the textbook does", () => {

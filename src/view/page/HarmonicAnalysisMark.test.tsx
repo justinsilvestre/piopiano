@@ -4,17 +4,20 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { Provider } from "react-redux";
 import type { AnyAction } from "redux";
 import { actions } from "#state/app/appAction.ts";
-import type { Mark } from "#state/page/harmonicAnalysisMarks.ts";
+import type { PlacedMark } from "#state/page/harmonicAnalysisMarkPlaces.ts";
 import { MarkButton } from "#view/page/HarmonicAnalysisMark.tsx";
 
-const mark: Mark = {
+const mark: PlacedMark = {
   id: "from-beat-3",
   time: 0.5,
+  drawnAt: 0.5,
   likelihood: 0.8,
   standing: "Live",
   rank: "Close",
   sentence:
     "This group may begin here instead, at measure 9, beat 3. Nearly as likely.",
+  sentenceEarlier:
+    "This group may begin earlier instead, at measure 9, beat 3. Nearly as likely.",
   emphasis: "Plain",
 };
 

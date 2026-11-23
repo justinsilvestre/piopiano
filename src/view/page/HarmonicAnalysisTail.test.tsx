@@ -15,7 +15,7 @@ const tail = lanes(analysis, 36, undefined, new Map())
   .flatMap((lane) => lane.bars)
   .find((bar) => bar.tail !== undefined);
 
-/** Draws the tail with one beat 25 pixels wide, and gives the actions it dispatches. */
+/** Draws the tail with a whole note 400 pixels wide, and gives the actions it dispatches. */
 function drawn(): readonly AnyAction[] {
   const dispatched: AnyAction[] = [];
   const store = configureStore({
@@ -24,7 +24,7 @@ function drawn(): readonly AnyAction[] {
       return state;
     },
   });
-  const positions = { leftAt: (time: number) => time * 100, width: 800 };
+  const positions = { leftAt: (time: number) => time * 400, width: 3200 };
   if (tail !== undefined)
     render(
       <Provider store={store}>
@@ -42,11 +42,9 @@ describe("TailButton", () => {
     );
   });
 
-  it("sets its words just before it where it is too narrow for them", () => {
+  it("is named as the chord it may begin", () => {
     drawn();
-    expect(screen.getByText("may begin here").className).toBe(
-      "analysis-tail-words-before",
-    );
+    expect(screen.getByText("F♯ø7")).not.toBeNull();
   });
 
   it("tells the page when it is pointed at", () => {

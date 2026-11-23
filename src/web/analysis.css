@@ -467,6 +467,27 @@ score-sheet[single-line] .score-sheet-canvas {
   overflow: visible;
 }
 
+/* The words of a group or phrase stay readable where one of its marks crosses them, and pointing there still reaches the mark. */
+.analysis-lane-group .analysis-bar-label,
+.analysis-lane-phrase .analysis-bar-label,
+.analysis-bar.tab .analysis-bar-label {
+  z-index: 2;
+  pointer-events: none;
+  text-shadow:
+    0 0 2px
+    color-mix(
+      in srgb,
+      var(--color-primary) calc(var(--likelihood) * 36%),
+      var(--color-surface)
+    ),
+    0 0 2px
+    color-mix(
+      in srgb,
+      var(--color-primary) calc(var(--likelihood) * 36%),
+      var(--color-surface)
+    );
+}
+
 /*
  * A label that runs past its bar, or is centered over it, stays where it is,
  * and is hidden once its start would pass under the row names or out of view.
@@ -496,81 +517,53 @@ score-sheet[single-line] .score-sheet-canvas {
 }
 
 /*
- * A tonicization is a tab of its key's bar: drawn in that bar's tint right under it, with no top edge, so that the two read as one shape.
- * It is named in ordinary type, and its edge is dashed until the chord it leans to arrives.
+ * A tonicization is a slim bar attached right under the bar of its key, over the music it covers, in that bar's tint, so that the two read as one.
+ * It is named in smaller, ordinary type, and its edge is dashed until the chord it tonicizes arrives.
  */
 .analysis-bar.tab {
-  margin-top: -2px;
+  height: 13px;
+  margin-top: -3px;
+  padding: 0 3px;
   border-style: solid;
-  border-top: none;
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
+  border-radius: 0 0 4px 4px;
   color: var(--color-text);
+  font-size: 0.68rem;
+  line-height: 10px;
 }
 
 .analysis-bar.tab.awaiting {
   border-style: dashed;
-  border-top: none;
-}
-
-.analysis-bar.tab.set-aside {
-  border-top: none;
-}
-
-.analysis-bar.has-tab {
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
 }
 
 /*
- * A chord heard from an earlier beat is a tail of the bar of its chord: hatched in a lighter tint, with a dashed edge and an open end,
- * and a riser at that end up to the bar's bottom-left corner, which is square so that the two meet.
+ * A chord heard from an earlier beat is a lead-in to the bar of its chord: a lighter bar with a dashed edge, named as that chord,
+ * whose fill and edge fade out towards its right end, where the chord's own bar begins.
+ * The fill and edge are drawn behind the label, so that only they fade.
  */
 .analysis-bar.tail {
-  border-style: dashed;
-  border-right-style: none;
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-  background: repeating-linear-gradient(
-    -45deg,
-    color-mix(
-        in srgb,
-        var(--color-primary) calc(var(--likelihood) * 36%),
-        var(--color-surface)
-      )
-      0 3px,
-    var(--color-surface) 3px 6px
-  );
+  border: none;
+  background: transparent;
   color: var(--color-muted);
-  font-style: italic;
-  overflow: visible;
 }
 
-.analysis-bar.tail::after {
+.analysis-bar.tail::before {
   content: "";
   position: absolute;
-  top: calc(15px - var(--rows-below) * 18px);
-  bottom: -1px;
-  right: -1px;
-  border-right: 1px dashed;
-  border-right-color: inherit;
-}
-
-/* A tail too narrow for its words has them just before it, hidden once they would pass under the row names. */
-.analysis-tail-words-before {
-  position: absolute;
-  top: 0;
-  right: calc(100% + 4px);
-  line-height: 14px;
-  opacity: clamp(
-    0,
-    calc(var(--label-left) - var(--scroll-left, 0) - var(--labels-from) + 1),
-    1
+  inset: 0;
+  border: 1px dashed
+    color-mix(
+      in srgb,
+      var(--color-primary) calc(var(--likelihood) * 80%),
+      var(--color-border)
+    );
+  border-right: none;
+  border-radius: 5px 0 0 5px;
+  background: color-mix(
+    in srgb,
+    var(--color-primary) calc(var(--likelihood) * 36%),
+    var(--color-surface)
   );
-}
-
-.analysis-bar.has-tail {
-  border-bottom-left-radius: 0;
+  mask-image: linear-gradient(to right, #000 35%, transparent);
 }
 
 /*
@@ -599,15 +592,22 @@ score-sheet[single-line] .score-sheet-canvas {
 }
 
 /*
- * Another place where a group or phrase may begin is a dashed upright line one row high on its bar's line, heavier and darker the likelier that beginning is.
- * The button around it is wider than the line, so that it is easy to point at.
+ * Another place where a group or phrase may begin is drawn faintly in the shape of a bar's start: a rounded left edge one bar high,
+ * darker and heavier the likelier that beginning is. Before its bar, faint edges reach on to the bar's start, as the bar would run from there.
+ * The button around it is wider than the shape, so that it is easy to point at.
  */
 .analysis-mark {
+  --mark-color: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--color-primary) 40%, var(--color-text))
+      calc(30% + var(--likelihood) * 45%),
+    transparent
+  );
   position: absolute;
   z-index: 1;
   width: 12px;
-  height: 18px;
-  margin: -1px 0 0 -6px;
+  height: 16px;
+  margin: 0 0 0 -6px;
   padding: 0;
   border: none;
   border-radius: 2px;
@@ -620,22 +620,38 @@ score-sheet[single-line] .score-sheet-canvas {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 5px;
-  border-left: 1px dashed
-    color-mix(
-      in srgb,
-      var(--color-text) calc(30% + var(--likelihood) * 60%),
-      transparent
-    );
+  left: 6px;
+  width: 6px;
+  border: 1px solid var(--mark-color);
+  border-right: none;
+  border-radius: 5px 0 0 5px;
 }
 
 .analysis-mark.strong::before {
-  left: 5px;
-  border-left-width: 2px;
+  border-width: 2px;
+  border-right: none;
 }
 
 .analysis-mark.set-aside::before {
-  border-left-style: dotted;
+  border-style: dashed;
+  border-right: none;
+}
+
+/* A mark on a tonicization's slim bar is as high as that bar. */
+.analysis-lane-key .analysis-mark {
+  height: 12px;
+  margin-top: -3px;
+}
+
+.analysis-mark.reaches::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 12px;
+  width: calc(var(--reach) - 6px);
+  border-top: 1px dashed var(--mark-color);
+  border-bottom: 1px dashed var(--mark-color);
 }
 
 .analysis-mark.linked,

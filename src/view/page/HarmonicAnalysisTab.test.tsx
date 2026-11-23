@@ -20,8 +20,13 @@ const tab = lanes(analysis, 38, undefined, new Map())
       bar.belief.hypothesis.id === "tonicization:numeral:chord:35-37:F♯ø7:C",
   );
 
-/** Draws the tab with a beat 25 pixels wide, and gives the actions it dispatches. */
-function drawn(): readonly AnyAction[] {
+/** The same tab once the tonicization has ended. */
+const endedTab = lanes(analysis, 40, undefined, new Map())
+  .flatMap((lane) => lane.bars)
+  .find((bar) => bar.belief.hypothesis.id === tab?.belief.hypothesis.id);
+
+/** Draws a tab, by default the one above, with a beat 25 pixels wide, and gives the actions it dispatches. */
+function drawn(shown = tab): readonly AnyAction[] {
   const dispatched: AnyAction[] = [];
   const store = configureStore({
     reducer: (state: null = null, action: AnyAction) => {
@@ -32,12 +37,12 @@ function drawn(): readonly AnyAction[] {
   const positions = { leftAt: (time: number) => time * 100, width: 800 };
   const named = (hypothesis: Hypothesis) =>
     readingNamed(analysis, hypothesis, undefined);
-  if (tab !== undefined)
+  if (shown !== undefined)
     render(
       <Provider store={store}>
         <TabButton
           positions={positions}
-          bar={tab}
+          bar={shown}
           row={1}
           isLinked={false}
           named={named}
@@ -48,10 +53,15 @@ function drawn(): readonly AnyAction[] {
 }
 
 describe("TabButton", () => {
-  it("says that the music stays in its key as it leans toward the chord", () => {
+  it("keeps its words within it once it has ended", () => {
+    drawn(endedTab);
+    expect(screen.getByRole("button").classList.contains("spills")).toBe(false);
+  });
+
+  it("says that the music stays in its key while the chord is tonicized", () => {
     drawn();
     expect(screen.getByRole("button").getAttribute("aria-label")).toBe(
-      "Key: leans to its V, G major. Still in C major. For a moment the music leans toward G major, its V, by way of viiø⁷/V, without leaving the key. Most likely.",
+      "Key: tonicization of V (G major). Still in C major. A tonicization of V: for a moment the music treats G major, its V, as a tonic, by way of viiø⁷/V, without leaving the key. Most likely.",
     );
   });
 
