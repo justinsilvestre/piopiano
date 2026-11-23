@@ -196,6 +196,28 @@ describe("harmonicAnalysis update of a folded row", () => {
   });
 });
 
+describe("harmonicAnalysis update of the reading pointed at", () => {
+  it("notes the reading pointed at", () => {
+    const [model] = update(
+      actions.harmonicAnalysisReadingPointed("chord-C-1"),
+      init,
+    );
+    expect(model.pointedId).toBe("chord-C-1");
+  });
+
+  it("forgets it once the pointer leaves", () => {
+    const [pointed] = update(
+      actions.harmonicAnalysisReadingPointed("chord-C-1"),
+      init,
+    );
+    const [model] = update(
+      actions.harmonicAnalysisReadingPointed(undefined),
+      pointed,
+    );
+    expect(model.pointedId).toBeUndefined();
+  });
+});
+
 describe("harmonicAnalysis update when the window's height changes", () => {
   it("notes that the window has become short", () => {
     const [model] = update(

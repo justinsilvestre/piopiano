@@ -1,8 +1,8 @@
 /**
- * How chords offered behind the preferred chord are drawn: each as a bar of its own, in the row beneath the chord it is offered behind, its leader.
- * One that begins before its leader is the leader's own chord heard from an earlier beat, so its bar covers only the stretch before the leader begins,
- * leading into it, and the two read as one chord that may begin in either place.
- * A reading over such a chord, such as a cadential six-four or a pair of chords, says nothing that the same reading over the leader and the chord's lead-in
+ * How chords offered behind the preferred chord are drawn: each in the row beneath the chord it is offered behind, its leader.
+ * One that begins before its leader is the leader's own chord heard from an earlier beat, so it is drawn as a tail over only the stretch before the leader begins,
+ * joined to it, and the two read as one chord that may begin in either place (see `harmonicAnalysisTails.ts`). Any other has a bar of its own.
+ * A reading over such a chord, such as a cadential six-four or a pair of chords, says nothing that the same reading over the leader and the chord's tail
  * do not, so where that reading is drawn, it is not. Of offered chords with the same name over overlapping stretches, one bar is drawn.
  */
 import {
@@ -70,18 +70,18 @@ function copyFinder(
   };
 }
 
-/** The bar drawn beneath the one given, over only the stretch before that one begins where it begins earlier. */
+/** The bar drawn beneath the one given, as a tail over only the stretch before that one begins where it begins earlier. */
 function beneath(bar: Shown, above: Shown): Shown {
   const { span } = bar.belief;
   const start = above.belief.span.start;
-  const isLeadIn = span.start < start - TOLERANCE;
+  const isTail = span.start < start - TOLERANCE;
   return {
     ...bar,
     beneath: above.belief.hypothesis.id,
-    ...(isLeadIn
+    ...(isTail
       ? {
           belief: { ...bar.belief, span: { start: span.start, end: start } },
-          isLeadIn,
+          isTail,
         }
       : {}),
   };
@@ -89,7 +89,7 @@ function beneath(bar: Shown, above: Shown): Shown {
 
 /**
  * The bars with one for each chord offered behind another over the same music: of such chords and of bars drawn beneath others, in the same lane,
- * those with the same name whose stretches overlap, and lead-ins of chords on the same root from the same beat, the one that stands best,
+ * those with the same name whose stretches overlap, and tails of chords on the same root from the same beat, the one that stands best,
  * then the likeliest, then the shortest.
  */
 function withoutRepeats(
@@ -106,7 +106,7 @@ function withoutRepeats(
     lengthOf(one.belief, until) - lengthOf(other.belief, until);
   const repeats = (one: Shown, other: Shown) =>
     one.belief.hypothesis.layer === other.belief.hypothesis.layer &&
-    (isSameNameOverlapping(one, other, until) || isSameLeadIn(one, other));
+    (isSameNameOverlapping(one, other, until) || isSameTail(one, other));
   return bars.filter(
     (bar, index) =>
       !isOffered(bar) ||
@@ -131,10 +131,10 @@ function isSameNameOverlapping(
   );
 }
 
-function isSameLeadIn(one: Shown, other: Shown): boolean {
+function isSameTail(one: Shown, other: Shown): boolean {
   return (
-    one.isLeadIn === true &&
-    other.isLeadIn === true &&
+    one.isTail === true &&
+    other.isTail === true &&
     Math.abs(one.belief.span.start - other.belief.span.start) < TOLERANCE &&
     rootOf(one.belief.hypothesis.label) ===
       rootOf(other.belief.hypothesis.label)
