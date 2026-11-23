@@ -1,18 +1,27 @@
 /**
  * The earlier beginning: the chord the ranking prefers, heard as well from an earlier beat start up to one measure before the event where it opened,
  * offered behind it (see `chordsBehind.ts`), where the meter accents that beat more strongly than the opening,
- * every note sounding from that beat up to the opening is a member of the chord or an accented dissonance that delays one, and some note sounds throughout.
+ * every note sounding from that beat up to the opening is a member of the chord, a dissonance that delays one, or a weaker ornamental note, and some note sounds throughout.
  * Chord spans are preferred to begin on strong beats, which places changes of chord on the meter (Temperley, *Cognition*, p. 151),
  * and a change of chord costs less the stronger the beat it falls on (p. 157),
  * so the chord may be heard from a stronger beat over notes it shares with the chord before, ahead of the notes that tell it apart.
  * Suspensions, accented passing tones and accented neighbour tones can delay the appearance of a chord's tones (Burstein & Straus, *Concise Introduction to Tonal Harmony*, p. 291),
- * so a note that is not a member may sound there too, where it is struck on that beat or held into it and is one of those dissonances (see `accentedDissonance.ts`),
- * resolving by step to a member of the chord by the time the chord opened, and the note in the bass at that beat is a member.
+ * and a retardation can as well, most often the leading tone held over the tonic's bass at a cadence (Kostka, Payne & Almén, p. 198).
+ * A retardation, like a suspension, holds on to a tone after the other parts have moved on to the next chord (pp. 195, 198),
+ * so it counts only where some member of the chord is struck on that beat at a pitch that was not sounding just before.
+ * A dissonance needs only to be closely followed by a note a step away, however it is approached, which takes in unprepared neighbours and appoggiaturas
+ * (Temperley, *Cognition*, p. 153). So a note that is not a member may sound there too, where it is struck on that beat or held into it,
+ * and its voice moves by step to a member of the chord by the time the chord opened (see `accentedDissonance.ts`), and the note in the bass at that beat is a member.
+ * The same rule prefers ornamental dissonances that are metrically weak (p. 154), so a note outside the chord struck after that beat, on a weaker part of it, may sound there as well,
+ * where its voice moves on by step by the time the chord opened.
  * Of the beats that qualify, the chord is offered from the one the meter accents most strongly, as p. 157 prefers, and of those equally strong, the earliest.
  * A chord heard from before a rest would rest on no notes there, so none reaches back over one.
  * Reaching back one measure at most is a choice of the analysis. The chord offered ends where the chord it is offered behind ends.
  */
-import { resolutionOf } from "#state/harmonicAnalysis/engine/accentedDissonance.ts";
+import {
+  delayingResolutionOf,
+  isRetardation,
+} from "#state/harmonicAnalysis/engine/accentedDissonance.ts";
 import type { BehindRule } from "#state/harmonicAnalysis/engine/chordsBehind.ts";
 import type { ChordHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
@@ -69,7 +78,8 @@ function earlierBeginningOf(
       !between.every(
         (note) =>
           isMember(chord, note) ||
-          isDelayingTone(heard, note, { chord, beat, start }),
+          isDelayingTone(heard, note, { chord, beat, start }) ||
+          isWeakDissonance(heard, note, { beat, start }),
       )
     )
       break;
@@ -84,7 +94,7 @@ function earlierBeginningOf(
 
 /**
  * Whether a note outside the chord, sounding from the beat up to where the chord opened, delays one of its tones:
- * struck on the beat or held into it, above the bass there, and resolving by step to a member by the time the chord opened.
+ * struck on the beat or held into it, above the bass there, and its voice moving by step to a member by the time the chord opened.
  */
 function isDelayingTone(
   heard: Heard,
@@ -97,9 +107,40 @@ function isDelayingTone(
 ): boolean {
   if (note.eventIndex > beat || note.id === bassAt(heard, beat)?.id)
     return false;
-  const after = resolutionOf(heard, note, beat);
+  const after = delayingResolutionOf(heard, note, start);
   return (
-    after !== undefined && after.eventIndex <= start && isMember(chord, after)
+    after !== undefined &&
+    after.eventIndex <= start &&
+    isMember(chord, after) &&
+    (!isRetardation(heard, note, beat, after) ||
+      hasMovedOnTo(heard, chord, beat))
+  );
+}
+
+/**
+ * Whether a note outside the chord, struck after the beat on a weaker part of it and before where the chord opened, is ornamental:
+ * its voice moves on by step by the time the chord opened, as the ornamental dissonance rule prefers of a dissonance, metrically weak or not.
+ */
+function isWeakDissonance(
+  heard: Heard,
+  note: ObservedNote,
+  { beat, start }: Readonly<{ beat: number; start: number }>,
+): boolean {
+  return (
+    note.eventIndex > beat &&
+    weightOf(heard, note.eventIndex) < weightOf(heard, beat) &&
+    delayingResolutionOf(heard, note, start) !== undefined
+  );
+}
+
+/** Whether some member of the chord is struck at the beat at a pitch that was not sounding at the event before. */
+function hasMovedOnTo(heard: Heard, chord: Chord, beat: number): boolean {
+  const before = new Set(soundingAt(heard, beat - 1).map((note) => note.midi));
+  return soundingAt(heard, beat).some(
+    (note) =>
+      note.eventIndex === beat &&
+      isMember(chord, note) &&
+      !before.has(note.midi),
   );
 }
 
