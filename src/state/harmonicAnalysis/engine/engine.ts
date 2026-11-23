@@ -23,6 +23,7 @@ import {
   bassesUnder,
   withBassesUnder,
 } from "#state/harmonicAnalysis/engine/bassUnder.ts";
+import { behindDominantSeventh } from "#state/harmonicAnalysis/engine/behindDominantSeventh.ts";
 import { behindEarlierBeat } from "#state/harmonicAnalysis/engine/behindEarlierBeat.ts";
 import { behindOldChord } from "#state/harmonicAnalysis/engine/behindOldChord.ts";
 import { behindOneFunction } from "#state/harmonicAnalysis/engine/behindOneFunction.ts";
@@ -702,6 +703,7 @@ const BEHIND_RULES: readonly BehindRule[] = [
   behindEarlierBeat,
   behindOldChord,
   behindWithoutDissonance,
+  behindDominantSeventh,
 ];
 
 /**
