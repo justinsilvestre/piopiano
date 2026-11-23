@@ -75,7 +75,7 @@ const GROUND_CHANGE_WORDS: Partial<Record<RevisionKind, string>> = {
 
 /**
  * A sentence naming the new Roman numeral of the same chord in the same key, where the event replaced the given numeral by one over another member of its chord in the bass
- * and the key still holds where the numeral began: a new numeral that rests on everything the given one rested on.
+ * and the key still holds where the numeral began: a numeral the event revised, of the same chord in the same key, that now covers where the given one began.
  */
 function inversionChanged(
   analysis: Analysis,
@@ -95,16 +95,25 @@ function inversionChanged(
     keyBelief.span.start <= start &&
     (keyBelief.span.end === undefined || keyBelief.span.end > start);
   if (!isKeyHeld) return undefined;
+  const chordAndKey = grounds.filter((groundId) =>
+    ["Harmony", "Key"].includes(hypothesisOf(analysis, groundId)?.layer ?? ""),
+  );
+  const isOverStart = (other: string) => {
+    const belief = beliefIn(analysis, other, eventIndex);
+    return (
+      belief?.standing === "Live" &&
+      belief.span.start <= start &&
+      (belief.span.end === undefined || belief.span.end > start)
+    );
+  };
   const replacement = changesAt(analysis, eventIndex).find(
-    (change) =>
-      change.revision.kind === "Emergence" &&
-      change.hypothesis.id !== id &&
-      change.hypothesis.layer === "Function" &&
-      grounds.every((ground) =>
-        groundIdsAt(analysis, eventIndex, change.hypothesis.id).includes(
-          ground,
-        ),
-      ),
+    ({ hypothesis }) =>
+      hypothesis.id !== id &&
+      hypothesis.layer === "Function" &&
+      chordAndKey.every((ground) =>
+        groundIdsAt(analysis, eventIndex, hypothesis.id).includes(ground),
+      ) &&
+      isOverStart(hypothesis.id),
   );
   return (
     replacement &&

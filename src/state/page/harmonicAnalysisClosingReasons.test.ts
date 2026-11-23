@@ -9,6 +9,7 @@ import {
   emerged,
   heard,
   revised,
+  spanned,
 } from "#state/harmonicAnalysis/authoring.ts";
 import { noLongerGiven } from "#state/harmonicAnalysis/engine/rebuilding.ts";
 import { closingReasonsNamed } from "#state/page/harmonicAnalysisClosingReasons.ts";
@@ -100,6 +101,43 @@ describe("closingReasonsNamed", () => {
 
     it("names the new position", () => {
       expect(findingOf(analysis, "V64", keyGone)).toEqual({
+        kind: "Finding",
+        finding:
+          "Its chord is now heard over another note in the bass, as G: V⁶.",
+      });
+    });
+  });
+
+  describe("for a Roman numeral that another position of its chord now reaches back over", () => {
+    const analysis: Analysis = {
+      ...passage(),
+      events: [
+        heard(
+          0,
+          "",
+          ...["key-G", "chord-D", "V64"].map((id) =>
+            emerged(id, whole, likely),
+          ),
+        ),
+        heard(1, "", emerged("V6", { start: 1, end: undefined }, likely)),
+        heard(
+          1.5,
+          "",
+          spanned("Resegmentation", "V6", whole),
+          revised("Closure", "V64", keyGone),
+        ),
+      ],
+    };
+
+    it("names the position that now covers it", () => {
+      expect(
+        closingReasonsNamed(
+          analysis,
+          2,
+          hypotheses.find((each) => each.id === "V64") as Hypothesis,
+          [keyGone],
+        )[0],
+      ).toEqual({
         kind: "Finding",
         finding:
           "Its chord is now heard over another note in the bass, as G: V⁶.",
