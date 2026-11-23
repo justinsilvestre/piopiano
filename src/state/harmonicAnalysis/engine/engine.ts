@@ -150,6 +150,7 @@ import { derivedTonicizations } from "#state/harmonicAnalysis/engine/tonicizatio
 import { VersionedMap } from "#state/harmonicAnalysis/engine/versionedMap.ts";
 import {
   type Heard,
+  hasStopped,
   heardUpTo,
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import type {
@@ -410,8 +411,12 @@ export function revised(
     return bass !== undefined && isLive(bass);
   };
   let keyShortfallAt: KeyShortfallAt = () => 0;
+  // Where the music stops, no note is heard that the chords and the bass have not been weighed on, so they are weighed as at the last event, as the keys are.
+  const notesHeard = hasStopped(heard)
+    ? heardUpTo(heard.observations, heard.eventIndex - 1)
+    : heard;
   const rankChordsWithBass = () => {
-    const ranked = rankChordsAndBasses(heard, found, before, {
+    const ranked = rankChordsAndBasses(notesHeard, found, before, {
       start: memory.rankingStarts.Chord,
       horizon,
       keyPath: keys.ranking.best,

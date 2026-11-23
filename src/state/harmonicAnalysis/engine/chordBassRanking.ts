@@ -75,7 +75,6 @@ import {
 } from "#state/harmonicAnalysis/engine/settledPath.ts";
 import {
   type Heard,
-  lastEventHeard,
   noteOf,
   previousInPart,
 } from "#state/harmonicAnalysis/observations/heard.ts";
@@ -159,7 +158,7 @@ export function rankChordsAndBasses(
   );
   const tables = pathTables(
     stages,
-    lastEventHeard(heard),
+    heard.eventIndex,
     (event) => chordlessCostAt(heard, event) + basslessCostAt(heard, event),
     start?.path,
   );
