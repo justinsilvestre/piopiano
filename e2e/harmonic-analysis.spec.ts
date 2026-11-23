@@ -68,6 +68,12 @@ test("choosing a reading's bar follows the likeliest way of hearing the passage 
   const numeral = page.getByRole("button", { name: /^Numerals: G: viiø⁷\./ });
   await expect(numeral).toHaveCount(0);
   await page
+    .locator(".analysis-lane", {
+      has: page.locator(".analysis-lane-name", { hasText: /^Key$/ }),
+    })
+    .getByRole("button", { name: /^Show \d+ more$/ })
+    .click();
+  await page
     .getByRole("button", { name: /^Key: G major, the dominant key\./ })
     .click();
   await expect(numeral).toBeVisible();
