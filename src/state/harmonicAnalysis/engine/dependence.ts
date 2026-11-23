@@ -76,6 +76,8 @@ export function groundGroupsOf<Ground extends Hypothesis>(
   if (dependence === "Suggested") return [];
   if (isCadentialSixFour(hypothesis))
     return cadentialGroupsOf(hypothesis, grounds);
+  if (hypothesis.kind === "Cadence")
+    return cadenceGroupsOf(hypothesis, grounds);
   if (dependence === "All" && hypothesis.kind !== "Tonicization")
     return grounds.map((each) => [each]);
   const groupOf = (ground: Ground) =>
@@ -83,6 +85,24 @@ export function groundGroupsOf<Ground extends Hypothesis>(
   return [...new Set(grounds.map(groupOf))].map((group) =>
     grounds.filter((each) => groupOf(each) === group),
   );
+}
+
+/**
+ * A cadence's grounds by role: the readings of the chord before its goal, and its goal. Each kind of cadence is defined by two chords,
+ * a first chord and the second it moves to (Kostka, Payne & Almén, p. 149), so one reading of the chord before the goal is enough:
+ * the readings it rests on all end where the goal begins, and differ only in where that chord begins or which chord it is.
+ * A group with nothing in it is left out, as for a half cadence, which rests on its goal alone.
+ */
+function cadenceGroupsOf<Ground extends Hypothesis>(
+  cadence: Hypothesis,
+  grounds: readonly Ground[],
+): readonly (readonly Ground[])[] {
+  const goalId = cadence.restsOn.at(-1);
+  const isGoal = (ground: Ground) => ground.id === goalId;
+  return [
+    grounds.filter((each) => !isGoal(each)),
+    grounds.filter(isGoal),
+  ].filter((group) => group.length > 0);
 }
 
 function isCadentialSixFour(hypothesis: Hypothesis): boolean {

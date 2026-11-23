@@ -14,11 +14,13 @@ import {
   sixFourReadingsPassageForTest,
 } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import type {
+  CadenceHypothesis,
   Hypothesis,
   TonicizationHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { Revision } from "#state/harmonicAnalysis/engine/revision.ts";
 import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
+import { perfectAuthenticCadence } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { tonicization } from "#state/harmonicAnalysis/patterns/numeral.ts";
 
 const snapshots = analyse(observe(steps.slice(0, 13)));
@@ -182,6 +184,29 @@ describe("groundGroupsOf", () => {
         group.map((each) => each.id),
       ),
     ).toEqual([["applied"], ["goal", "goal-other"]]);
+  });
+
+  it("lets a cadence rest on any one of the rival readings of the chord before its goal", () => {
+    const grounds = [
+      numeralForTest("dominant", [0, 2]),
+      numeralForTest("dominant-later", [1, 2]),
+      numeralForTest("goal", [2, 3]),
+    ];
+    const cadence: CadenceHypothesis = {
+      ...numeralForTest("cadence", [2, 3]),
+      kind: "Cadence",
+      layer: "Cadence",
+      pattern: perfectAuthenticCadence,
+      restsOn: grounds.map((each) => each.id),
+      cadence: "Authentic",
+      goalStart: 2,
+      goalEnd: 3,
+    };
+    expect(
+      groundGroupsOf(cadence, grounds).map((group) =>
+        group.map((each) => each.id),
+      ),
+    ).toEqual([["dominant", "dominant-later"], ["goal"]]);
   });
 
   describe("for a cadential six-four", () => {
