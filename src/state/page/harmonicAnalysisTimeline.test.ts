@@ -250,7 +250,16 @@ describe("lanes, for a chord heard from an earlier beat in Clementi's Sonatina",
   });
 
   it("leaves its words the room back to the end of the bar before it in its row", () => {
-    expect(tailAt(36)?.tail?.roomStart).toBe(3.125);
+    const tail = tailAt(36);
+    const endBefore = Math.max(
+      0,
+      ...chordBarsAt(36)
+        .filter(
+          (other) => other.row === tail?.row && other.end <= (tail?.start ?? 0),
+        )
+        .map((other) => other.end),
+    );
+    expect(tail?.tail?.roomStart).toBe(endBefore);
   });
 
   it("joins no other bar of the row to another", () => {
