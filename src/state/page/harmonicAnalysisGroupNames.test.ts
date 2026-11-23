@@ -45,6 +45,24 @@ describe("groupNamed", () => {
       );
     });
 
+    it("labels the group for the kind of cadence that closes it, where one is given", () => {
+      expect(groupNamed(group, "half cadence").label).toBe(
+        "Group closing with a half cadence",
+      );
+    });
+
+    it("puts an before the kind of cadence where its sound asks for it", () => {
+      expect(groupNamed(group, "imperfect authentic cadence").label).toBe(
+        "Group closing with an imperfect authentic cadence",
+      );
+    });
+
+    it("keeps the plain name for its pattern whatever the cadence", () => {
+      expect(groupNamed(group, "half cadence").pattern?.name).toBe(
+        "Group closing with a cadence",
+      );
+    });
+
     it("cites Caplin's cadenced group beside the definition", () => {
       expect(groupNamed(group).pattern?.variants?.[0]?.citation.page).toBe(16);
     });

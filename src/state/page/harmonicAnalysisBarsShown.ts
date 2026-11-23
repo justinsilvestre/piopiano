@@ -42,6 +42,12 @@ export type Shown = Readonly<{
    * from the start of the first to the end of the last.
    */
   takesIn?: readonly string[];
+  /** The same group or phrase from other beginnings, drawn as marks on the bar's line rather than as bars of their own (see `harmonicAnalysisBeginnings.ts`). */
+  beginnings?: readonly Belief[];
+  /** Whether the bar is a group of phrases closed by its cadence, drawn up to the cadence's end with a firm edge (see `harmonicAnalysisClosedGroups.ts`). */
+  isClosed?: boolean;
+  /** Whether the bar belongs on the first line of its row, as a group of phrases of the way of hearing followed does. */
+  isOnFirstLine?: boolean;
 }>;
 
 /**
