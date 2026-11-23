@@ -50,6 +50,7 @@ import {
 } from "#state/page/harmonicAnalysisOnsets.ts";
 import { scoreStepOf } from "#state/page/harmonicAnalysisScoreSteps.ts";
 import type { Stretch } from "#state/page/harmonicAnalysisStretch.ts";
+import { type Tab, tabFinder } from "#state/page/harmonicAnalysisTabs.ts";
 import { type Tail, tailFinder } from "#state/page/harmonicAnalysisTails.ts";
 import type { TimeSpan } from "#state/page/harmonicAnalysisTimeSpans.ts";
 
@@ -73,6 +74,8 @@ export type Bar = Readonly<{
   joinedTo?: readonly string[];
   /** Where the bar is drawn as a tail, as a chord heard from an earlier beat is, how the tail is drawn and what it says. */
   tail?: Tail;
+  /** Where the bar is drawn as a tab joined to the underside of its key's bar, as a tonicization is, how the tab is drawn and what it says. */
+  tab?: Tab;
   /** The time up to which the bar's row holds no other bar, so that a label too long for the bar may run on that far. */
   roomEnd: number;
   /**
@@ -204,15 +207,17 @@ function lanesWorkedOut(
         : shown.filter(({ belief }) => belief.hypothesis.layer === layer),
     );
     const tailDrawn = tailFinder(analysis, placed, (bar) => rankOf(bar.belief));
+    const tabDrawn = tabFinder(analysis, placed);
     return {
       layer,
       rowCount: Math.max(
         rowsKept.get(layer) ?? 1,
         ...placed.map((bar) => bar.row + 1),
       ),
-      bars: placed.map(({ tailOf, ...bar }) => ({
+      bars: placed.map(({ tailOf, tabOf, ...bar }) => ({
         ...bar,
         ...joinedOf(tailOf, tailDrawn({ ...bar, tailOf })),
+        ...tabJoinedOf(tabOf, tabDrawn({ ...bar, tabOf })),
         roomEnd: Math.min(
           analysis.length,
           ...placed
@@ -220,9 +225,10 @@ function lanesWorkedOut(
             .map((other) => other.start),
         ),
         leads:
-          isKeyLeading(bar.belief) ??
-          isGroupLeading(bar.belief) ??
-          isLeading(bar.belief),
+          tabOf === undefined &&
+          (isKeyLeading(bar.belief) ??
+            isGroupLeading(bar.belief) ??
+            isLeading(bar.belief)),
         rank: rankOf(bar.belief),
         pieces: barPiecesOf(analysis, eventIndex, bar.belief, bar),
         change: changes.get(bar.belief.hypothesis.id),
@@ -243,6 +249,16 @@ function joinedOf(
   return tailOf === undefined || tail === undefined
     ? {}
     : { joinedTo: [tailOf], tail };
+}
+
+/** How a bar is joined to the bar of the key it is drawn as a tab of, if it is drawn as one. */
+function tabJoinedOf(
+  tabOf: string | undefined,
+  tab: Tab | undefined,
+): Pick<Bar, "joinedTo" | "tab"> {
+  return tabOf === undefined || tab === undefined
+    ? {}
+    : { joinedTo: [tabOf], tab };
 }
 
 function groupShown(

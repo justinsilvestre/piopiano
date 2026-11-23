@@ -82,6 +82,7 @@ import {
 } from "#view/page/HarmonicAnalysisLabelForms.tsx";
 import { MeasureNumbers } from "#view/page/HarmonicAnalysisMeasureNumbers.tsx";
 import { RowExpectationsView } from "#view/page/HarmonicAnalysisRowExpectations.tsx";
+import { TabButton } from "#view/page/HarmonicAnalysisTab.tsx";
 import { TailButton } from "#view/page/HarmonicAnalysisTail.tsx";
 import { TensionRow } from "#view/page/HarmonicAnalysisTensionRow.tsx";
 import { TermButton } from "#view/page/HarmonicAnalysisTerms.tsx";
@@ -434,6 +435,9 @@ function LaneRow({
   const withTails = idsJoinedToOf(
     lane.bars.filter((bar) => bar.tail !== undefined).map(linkableOf),
   );
+  const withTabs = idsJoinedToOf(
+    lane.bars.filter((bar) => bar.tab !== undefined).map(linkableOf),
+  );
   return (
     <div
       className={`analysis-lane analysis-lane-${lane.layer.toLowerCase()}`}
@@ -482,6 +486,15 @@ function LaneRow({
                 row={bar.row % ROWS_PER_BLOCK}
                 isLinked={linked.has(bar.belief.hypothesis.id)}
               />
+            ) : bar.tab ? (
+              <TabButton
+                key={bar.belief.hypothesis.id}
+                positions={positions}
+                bar={bar}
+                row={bar.row % ROWS_PER_BLOCK}
+                isLinked={linked.has(bar.belief.hypothesis.id)}
+                named={named}
+              />
             ) : (
               <BarButton
                 key={bar.belief.hypothesis.id}
@@ -500,6 +513,7 @@ function LaneRow({
                 isLinked={linked.has(bar.belief.hypothesis.id)}
                 isJoinedTo={joinedTo.has(bar.belief.hypothesis.id)}
                 hasTail={withTails.has(bar.belief.hypothesis.id)}
+                hasTab={withTabs.has(bar.belief.hypothesis.id)}
                 change={bar.change}
                 emphasis={bar.emphasis}
               />
@@ -601,6 +615,7 @@ const BarButton = memo(function BarButton({
   isLinked,
   isJoinedTo,
   hasTail,
+  hasTab,
   change,
   emphasis,
 }: {
@@ -622,6 +637,8 @@ const BarButton = memo(function BarButton({
   isJoinedTo: boolean;
   /** Whether a tail is joined to the bar's start from below, so that the bar meets its riser with a square corner. */
   hasTail: boolean;
+  /** Whether a tab is joined to the bar's underside, so that the bar meets it with square lower corners. */
+  hasTab: boolean;
   change: Bar["change"];
   emphasis: Bar["emphasis"];
 }) {
@@ -641,6 +658,7 @@ const BarButton = memo(function BarButton({
         leads && "leads",
         isLinked && "linked",
         hasTail && "has-tail",
+        hasTab && "has-tab",
         (standing !== "Live" || rank === "SetAside") && "set-aside",
         pieces && "pieced",
         isOngoing && "ongoing",

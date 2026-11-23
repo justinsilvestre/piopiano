@@ -35,6 +35,8 @@ export type Shown = Readonly<{
   beneath?: string;
   /** Whether the bar is drawn as a tail over only the stretch before the bar it is beneath begins, joined to it. */
   isTail?: boolean;
+  /** Whether the bar is drawn as a tab joined to the underside of the bar it is beneath, as a tonicization is to its key's bar (see `harmonicAnalysisTabs.ts`). */
+  isTab?: boolean;
 }>;
 
 /**

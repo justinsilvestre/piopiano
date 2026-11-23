@@ -496,6 +496,33 @@ score-sheet[single-line] .score-sheet-canvas {
 }
 
 /*
+ * A tonicization is a tab of its key's bar: drawn in that bar's tint right under it, with no top edge, so that the two read as one shape.
+ * It is named in ordinary type, and its edge is dashed until the chord it leans to arrives.
+ */
+.analysis-bar.tab {
+  margin-top: -2px;
+  border-style: solid;
+  border-top: none;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  color: var(--color-text);
+}
+
+.analysis-bar.tab.awaiting {
+  border-style: dashed;
+  border-top: none;
+}
+
+.analysis-bar.tab.set-aside {
+  border-top: none;
+}
+
+.analysis-bar.has-tab {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+/*
  * A chord heard from an earlier beat is a tail of the bar of its chord: hatched in a lighter tint, with a dashed edge and an open end,
  * and a riser at that end up to the bar's bottom-left corner, which is square so that the two meet.
  */
