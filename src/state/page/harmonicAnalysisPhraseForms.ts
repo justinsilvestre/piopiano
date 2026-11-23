@@ -77,14 +77,18 @@ export function phraseIdsOf(
   });
 }
 
-/** The order in which forms equally likely come: those of fewer phrases first, as lying closest to the phrases, and of those a period first. */
+/**
+ * The order in which forms equally likely come: a period of any kind before a phrase group or a pair that is not a period, then those of fewer phrases.
+ * A passage is checked for a period form before it is called a phrase group (Kostka, Payne & Almén, p. 160), and the first pair of a double period is usually no period itself (p. 158).
+ * A period is two phrases (p. 154), so among periods the one of fewer phrases lies closest to the phrases.
+ */
 export function formOrderOf(
   analysis: Analysis,
   eventIndex: number,
   hypothesis: Hypothesis,
 ): readonly number[] {
   return [
-    new Set(phraseIdsOf(analysis, eventIndex, hypothesis.id)).size,
     NOT_PERIODS.includes(hypothesis.pattern?.id ?? "") ? 1 : 0,
+    new Set(phraseIdsOf(analysis, eventIndex, hypothesis.id)).size,
   ];
 }

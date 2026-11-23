@@ -22,7 +22,8 @@ import {
 /**
  * The bars with the likeliest forms made only of phrases on the given line put on the line after it, as brackets taking in those phrases' bars.
  * Forms that overlap one taken come off the line; a form far less likely than its rivals is not drawn there.
- * Of forms equally likely, one the way of hearing followed takes comes first, then one of fewer phrases, then a period (see `formOrderOf`).
+ * Of forms equally likely, one the way of hearing followed takes comes first, then a period of any kind before a phrase group (Kostka, Payne & Almén, pp. 158, 160),
+ * then one of fewer phrases (p. 154), then the earlier (see `formOrderOf`).
  */
 export function withFormsUnder(
   analysis: Analysis,
