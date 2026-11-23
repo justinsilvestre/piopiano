@@ -758,8 +758,8 @@ function openedFromGroups(
       : [[...new Set([...withLined, ...unexplained])]]),
   ];
   const boundary = isAtBoundary ? latest : undefined;
-  // A group that opens only seventh chords from their root and seventh does not end the search: a wider group may hear the same chords with more of their members.
-  let fromTwo: readonly Judgement[] = [];
+  // A group that opens only seventh chords from two of their members does not end the search: a wider group may hear the same chords with more of their members.
+  let fromTwo: readonly Judgement[] | undefined;
   for (const notes of groups) {
     // Each placing is pruned on its own, so that a chord heard from its bass is not pruned for beginning on a weaker beat than itself heard from the beat.
     const found = placings.map((isOnBeat) => {
@@ -776,11 +776,12 @@ function openedFromGroups(
           : withinChangeOfCheapest(heard, each, notes, context),
       ),
     );
+    if (fromTwo !== undefined) return withFuller(fromTwo, opened);
     if (!opened.every((each) => isFromTwoMembers(heard, each.hypothesis)))
-      return withOthersFrom(opened, fromTwo);
-    if (fromTwo.length === 0) fromTwo = opened;
+      return opened;
+    fromTwo = opened;
   }
-  return fromTwo;
+  return fromTwo ?? [];
 }
 
 /** Whether a seventh chord is heard from two of its members only. */
@@ -791,16 +792,18 @@ function isFromTwoMembers(heard: Heard, chord: ChordHypothesis): boolean {
   return familyOf(chord.chord) === "Seventh" && pitchClasses.size < 3;
 }
 
-/** The chords opened, with those opened from fewer notes whose chord is not among them. */
-function withOthersFrom(
-  opened: readonly Judgement[],
-  fromFewer: readonly Judgement[],
+/** The chords opened from two members, each in place of the same chord opened from a wider group, where there is one. */
+function withFuller(
+  fromTwo: readonly Judgement[],
+  wider: readonly Judgement[],
 ): readonly Judgement[] {
-  const chords = new Set(opened.map((each) => chordId(each.hypothesis.chord)));
-  return [
-    ...opened,
-    ...fromFewer.filter((each) => !chords.has(chordId(each.hypothesis.chord))),
-  ];
+  return fromTwo.map(
+    (each) =>
+      wider.find(
+        (other) =>
+          chordId(other.hypothesis.chord) === chordId(each.hypothesis.chord),
+      ) ?? each,
+  );
 }
 
 /**
