@@ -273,6 +273,19 @@ export function isAuthenticArrival(
   );
 }
 
+/**
+ * Whether the chord is the tonic triad of a minor key made major by a Picardy third, raised at the end of a phrase (Burstein & Straus, p. 399;
+ * Kostka, Payne & Almén, p. 357). Its numeral reads as V/iv, since in the middle of a phrase such a chord is usually applied to IV,
+ * but it may be the goal of a cadence, which ends a phrase.
+ */
+export function isPicardyThird(chord: Chord, key: Key): boolean {
+  return (
+    key.mode === "Minor" &&
+    chord.quality === "Major" &&
+    pitchClassOf(chord.root) === pitchClassOf(key.tonic)
+  );
+}
+
 /** Whether moving from one chord to the next evades a perfect authentic cadence: V or V⁷ in root position, then I⁶. */
 export function isEvasion(
   approach: Numeral | undefined,
