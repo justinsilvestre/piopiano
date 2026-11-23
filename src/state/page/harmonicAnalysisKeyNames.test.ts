@@ -13,6 +13,8 @@ import {
   keyRelationOf,
   readingNamed,
 } from "#state/page/harmonicAnalysisKeyNames.ts";
+import { keysByPlace } from "#state/page/harmonicAnalysisKeysForTest.ts";
+import { keyModeChangeOf } from "#state/page/harmonicAnalysisParallelKeys.ts";
 
 const reading = (label: string, claim = `The music is in ${label}.`) =>
   ({ id: "key", layer: "Key", label, claim }) satisfies Hypothesis;
@@ -51,6 +53,12 @@ describe("keyReadingNamed", () => {
   it("leaves a key as it is where no home key is heard", () => {
     const own = reading("G major");
     expect(keyReadingNamed(own, undefined)).toBe(own);
+  });
+
+  it("names a key with no name by the key with the same tonic it follows", () => {
+    expect(
+      keyReadingNamed(reading("C minor"), key("F"), key("C", "Major")).label,
+    ).toBe("C minor, the minor mode of C major");
   });
 
   it("gives the same reading back for the same home key", () => {
@@ -166,5 +174,58 @@ describe("readingNamed", () => {
 
   it("gives the same reading back each time", () => {
     expect(named("cad")).toBe(named("cad"));
+  });
+});
+
+/** The keys of `keysByPlace` with G minor offered at the third event under G major, and a change from G major to G minor. */
+describe("readingNamed, for a key that changes the mode of the key before it", () => {
+  const relabeled = (id: string, label: string) =>
+    (keysByPlace.hypotheses ?? []).map((hypothesis) =>
+      hypothesis.id === id
+        ? { ...hypothesis, label, claim: `The music is in ${label}.` }
+        : hypothesis,
+    );
+  const change: Hypothesis = {
+    id: "change",
+    layer: "Key",
+    label: "G major → G minor",
+    claim: "The music changes key from G major to G minor.",
+  };
+  const analysis: Analysis = {
+    ...keysByPlace,
+    hypotheses: [...relabeled("aside", "G minor"), change],
+  };
+  const named = (id: string) =>
+    readingNamed(
+      analysis,
+      analysis.hypotheses?.find((each) => each.id === id) as Hypothesis,
+      key("C"),
+      2,
+    );
+
+  it("names the key as the mode of the key it follows", () => {
+    expect(named("aside").label).toBe("G minor, the minor mode of G major");
+  });
+
+  it("names the change of key as a change of mode", () => {
+    expect(named("change").label).toBe("G major → G minor, a change of mode");
+  });
+
+  it("says in a closer look that only the mode changes", () => {
+    const aside = analysis.hypotheses?.find((each) => each.id === "aside");
+    expect(
+      aside && keyModeChangeOf(analysis, 2, aside, key("C"))?.against,
+    ).toBe("G major");
+  });
+
+  it("says nothing more in a closer look where the key before is the home key", () => {
+    const withHome: Analysis = {
+      ...keysByPlace,
+      hypotheses: relabeled("aside", "C minor"),
+    };
+    const aside = withHome.hypotheses?.find((each) => each.id === "aside");
+    expect(
+      aside && keyModeChangeOf(withHome, 2, aside, key("C")),
+    ).toBeUndefined();
   });
 });

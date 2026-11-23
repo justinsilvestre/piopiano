@@ -26,6 +26,8 @@ import {
   isHeldHarmony,
 } from "#state/page/harmonicAnalysisHeldHarmony.ts";
 import { heldHarmonyNamed } from "#state/page/harmonicAnalysisHeldHarmonyNames.ts";
+import { changeOfModeNamed } from "#state/page/harmonicAnalysisModeChanges.ts";
+import { parallelKeyBefore } from "#state/page/harmonicAnalysisParallelKeys.ts";
 import { phraseFormNamed } from "#state/page/harmonicAnalysisPhraseNames.ts";
 import { tonicizationNamed } from "#state/page/harmonicAnalysisTonicizations.ts";
 
@@ -57,7 +59,16 @@ export function readingNamed(
       endsOnItsHarmony(analysis, hypothesis),
     );
   if (!READINGS_BESIDE_A_NUMERAL.includes(hypothesis.pattern?.id ?? ""))
-    return keyReadingNamed(hypothesis, home);
+    return hypothesis.layer === "Key"
+      ? (changeOfModeKept(hypothesis) ??
+          keyReadingNamed(
+            hypothesis,
+            home,
+            eventIndex === undefined
+              ? undefined
+              : parallelKeyBefore(analysis, eventIndex, hypothesis),
+          ))
+      : hypothesis;
   const known = keyedKept.get(hypothesis);
   if (known !== undefined) return known;
   const key = numeralKeyOf(analysis, hypothesis);
@@ -76,6 +87,15 @@ export function readingNamed(
 /** The readings given their numeral's key so far, so that a bar is drawn again only when its reading changes. */
 const keyedKept = new WeakMap<Hypothesis, Hypothesis>();
 
+/** A change between keys with the same tonic named as a change of mode, given back the same each time so that its bar is drawn again only when its reading changes. */
+function changeOfModeKept(hypothesis: Hypothesis): Hypothesis | undefined {
+  if (!changesOfModeKept.has(hypothesis))
+    changesOfModeKept.set(hypothesis, changeOfModeNamed(hypothesis));
+  return changesOfModeKept.get(hypothesis);
+}
+
+const changesOfModeKept = new WeakMap<Hypothesis, Hypothesis | undefined>();
+
 /** The key of the first Roman numeral a reading rests on. */
 function numeralKeyOf(
   analysis: Analysis,
@@ -92,27 +112,28 @@ function numeralKeyOf(
 }
 
 /**
- * The reading as the page shows it: a key named by how it relates to the home key, with its own name for a narrow bar,
- * and its sentence saying the same where the sentence only names the key. Any other reading, or a key where no home key is heard, is given back as it is.
+ * The reading as the page shows it: a key named by how it relates to the home key, or where that relation has no name, as the mode of the key with the same tonic it follows, where one is given,
+ * with its own name for a narrow bar, and its sentence saying the same where the sentence only names the key. Any other reading, or a key where no home key is heard, is given back as it is.
  */
 export function keyReadingNamed(
   hypothesis: Hypothesis,
   home: Key | undefined,
+  before?: Key,
 ): Hypothesis {
   const key =
     hypothesis.layer === "Key" ? keyOfName(hypothesis.label) : undefined;
   if (key === undefined || home === undefined) return hypothesis;
-  const byHome = namedKept.get(hypothesis) ?? new Map<string, Hypothesis>();
-  namedKept.set(hypothesis, byHome);
-  const homeName = keyName(home);
-  const known = byHome.get(homeName);
+  const byNames = namedKept.get(hypothesis) ?? new Map<string, Hypothesis>();
+  namedKept.set(hypothesis, byNames);
+  const names = `${keyName(home)} ${before === undefined ? "" : keyName(before)}`;
+  const known = byNames.get(names);
   if (known !== undefined) return known;
-  const named = namedFor(hypothesis, keyNameBeside(key, home));
-  byHome.set(homeName, named);
+  const named = namedFor(hypothesis, keyNameBeside(key, home, before));
+  byNames.set(names, named);
   return named;
 }
 
-/** The readings named so far, by reading and then by the name of the home key, so that a bar is drawn again only when its name changes. */
+/** The readings named so far, by reading and then by the names of the home key and the key before it, so that a bar is drawn again only when its name changes. */
 const namedKept = new WeakMap<Hypothesis, Map<string, Hypothesis>>();
 
 function namedFor(hypothesis: Hypothesis, label: string): Hypothesis {

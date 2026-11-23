@@ -7,6 +7,8 @@ import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina.ts";
 import { chords } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
 import { engineAnalysisOf } from "#state/harmonicAnalysis/engineAnalysisForTest.ts";
 import { init, type Model } from "#state/page/harmonicAnalysis.ts";
+import { keysByPlace } from "#state/page/harmonicAnalysisKeysForTest.ts";
+import { changeOfModeSources } from "#state/page/harmonicAnalysisModeChanges.ts";
 import { HarmonicAnalysisDetails } from "#view/page/HarmonicAnalysisDetails.tsx";
 
 const LAST = clementiSonatina.events.length - 1;
@@ -34,6 +36,39 @@ describe("Page.HarmonicAnalysisDetails", () => {
     it("says how the key relates to the home key", () => {
       expect(detailsOf("key-G").textContent).toContain(
         "In C major, the home key, G major is the dominant key, the key of V.",
+      );
+    });
+  });
+
+  describe("for a key that changes only the mode of the key before it", () => {
+    const minorAfterMajor: Analysis = {
+      ...keysByPlace,
+      hypotheses: (keysByPlace.hypotheses ?? []).map((hypothesis) =>
+        hypothesis.id === "aside"
+          ? { ...hypothesis, label: "G minor", claim: "" }
+          : hypothesis,
+      ),
+    };
+    const section = () =>
+      [
+        ...detailsOf(
+          "aside",
+          passageModelOf(minorAfterMajor, 2),
+        ).querySelectorAll(".analysis-related"),
+      ].find(
+        (each) =>
+          each.querySelector("h3")?.textContent === "How it relates to G major",
+      );
+
+    it("says that only the mode changes", () => {
+      expect(section()?.textContent).toContain(
+        "G minor has the same tonic as G major, the note G, so moving from G major to G minor changes only the mode, from major to minor.",
+      );
+    });
+
+    it("cites the textbooks that call it a change of mode", () => {
+      expect(section()?.querySelector("cite")?.textContent).toBe(
+        changeOfModeSources,
       );
     });
   });

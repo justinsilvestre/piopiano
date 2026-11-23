@@ -42,6 +42,12 @@ describe("piecesOf", () => {
     ]);
   });
 
+  it("marks a change of mode as a move between parallel keys", () => {
+    expect(termsOf("This is a change of mode, not a change of key.")).toEqual([
+      "ParallelKey",
+    ]);
+  });
+
   it("finds each of several terms", () => {
     expect(termsOf("tonic and dominant of C major")).toEqual([
       "Tonic",

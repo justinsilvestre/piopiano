@@ -19,6 +19,7 @@ import {
 } from "#state/harmonicAnalysis/belief.ts";
 import * as Position from "#state/harmonicAnalysis/position.ts";
 import { type Shown, shownAt } from "#state/page/harmonicAnalysisBarsShown.ts";
+import { keyNamedAgainst } from "#state/page/harmonicAnalysisModeChanges.ts";
 import {
   isKeyHypothesis,
   prominentKeyFinder,
@@ -203,7 +204,7 @@ function shownOf(analysis: Analysis, eventIndex: number, trace: Trace): Shown {
         offeredSentence(analysis, trace),
         trace.dropped &&
           `Dropped at ${placeOf(analysis, trace.dropped.eventIndex)}.`,
-        nowSentence(analysis, eventIndex, trace.span),
+        nowSentence(analysis, eventIndex, trace.span, label),
       ]
         .filter(Boolean)
         .join(" "),
@@ -233,11 +234,15 @@ function findingOf(evidence: readonly Evidence[]): string | undefined {
   return first?.kind === "Finding" ? first.finding : undefined;
 }
 
-/** How the best path of keys hears the trace's music at the event, where the analysis ranks keys. */
+/**
+ * How the best path of keys hears the trace's music at the event, where the analysis ranks keys,
+ * naming a key with the same tonic as the dropped key as the mode of it, as "C minor, the minor mode of C major".
+ */
 function nowSentence(
   analysis: Analysis,
   eventIndex: number,
   span: TimeSpan,
+  dropped: string,
 ): string | undefined {
   const onsetOf = (event: number) =>
     analysis.events[event]?.onset ?? analysis.length;
@@ -247,7 +252,7 @@ function nowSentence(
         onsetOf(segment.from) < span.end && onsetOf(segment.to) > span.start,
     )
     .flatMap((segment) => hypothesisOf(analysis, segment.id)?.label ?? []);
-  const keys = [...new Set(labels)];
+  const keys = [...new Set(labels)].map((key) => keyNamedAgainst(key, dropped));
   return keys.length === 0
     ? undefined
     : `This music is now heard in ${keys.join(" and ")}.`;

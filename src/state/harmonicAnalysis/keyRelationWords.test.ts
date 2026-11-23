@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   keyNameBeside,
+  keyNameByMode,
   keyRelationSentences,
 } from "#state/harmonicAnalysis/keyRelationWords.ts";
 import { key } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
@@ -28,9 +29,9 @@ describe("keyNameBeside", () => {
     );
   });
 
-  it("names the parallel minor", () => {
+  it("names the parallel minor as the minor mode of the home key", () => {
     expect(keyNameBeside(key("C", "Minor"), key("C"))).toBe(
-      "C minor, the parallel minor",
+      "C minor, the minor mode of the home key",
     );
   });
 
@@ -46,6 +47,36 @@ describe("keyNameBeside", () => {
 
   it("gives a key with no name the numeral of its tonic", () => {
     expect(keyNameBeside(key("Eb"), key("C"))).toBe("E♭ major (♭III)");
+  });
+
+  describe("after a key with the same tonic in the other mode", () => {
+    it("names a key with no name as the mode of that key", () => {
+      expect(keyNameBeside(key("C", "Minor"), key("F"), key("C"))).toBe(
+        "C minor, the minor mode of C major",
+      );
+    });
+
+    it("keeps a name the key has by the home key", () => {
+      expect(keyNameBeside(key("C"), key("F"), key("C", "Minor"))).toBe(
+        "C major, the dominant key",
+      );
+    });
+  });
+
+  describe("after a key with another tonic", () => {
+    it("gives a key with no name the numeral of its tonic", () => {
+      expect(keyNameBeside(key("Eb"), key("C"), key("C", "Minor"))).toBe(
+        "E♭ major (♭III)",
+      );
+    });
+  });
+});
+
+describe("keyNameByMode", () => {
+  it("names a key as the mode of the key with the same tonic", () => {
+    expect(keyNameByMode(key("A"), key("A", "Minor"))).toBe(
+      "A major, the major mode of A minor",
+    );
   });
 });
 
