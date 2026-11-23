@@ -5,6 +5,8 @@
  * A V⁷ heard in fewer than four parts leaves a member out, and neither its root nor its seventh can be left out without losing the sound of a seventh chord,
  * while the fifth is the member most often left out and the third is not rarely (Kostka, Payne & Almén, p. 224).
  * So its root and its seventh may stand for it. Asking for the dominant of the key heard is a choice of the analysis.
+ * Behind a chord on the same root it is offered nowhere: that chord already names the dominant, whose seventh may come and go as a figure over it (p. 220),
+ * and a ninth chord's numeral is its triad's with the ninth added (p. 427).
  * The chord offered stops holding where a note outside it is struck.
  */
 import type { BehindRule } from "#state/harmonicAnalysis/engine/chordsBehind.ts";
@@ -15,11 +17,11 @@ import {
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import {
   nameOf,
+  pitchClassOf,
   transposed,
 } from "#state/harmonicAnalysis/observations/pitch.ts";
 import {
   type Chord,
-  chordId,
   pitchClassesOf,
   spelledMembers,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
@@ -30,7 +32,8 @@ export const behindRootAndSeventh: BehindRule = {
   offerOf: (heard, leader, key, _before, chordAt) => {
     if (key === undefined) return undefined;
     const chord = dominantSeventhOf(key);
-    if (chordId(chord) === chordId(leader.chord)) return undefined;
+    if (pitchClassOf(chord.root) === pitchClassOf(leader.chord.root))
+      return undefined;
     const start = eventsOf(heard, leader, chordAt).find((event) =>
       isHeardFromRootAndSeventh(heard, chord, event),
     );

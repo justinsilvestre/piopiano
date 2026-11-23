@@ -58,4 +58,32 @@ describe("the dominant seventh chord offered from its root and seventh", () => {
   it("is not offered from its root and third", () => {
     expect(offeredBehind(withTwoNotes(["B3", "G4"]))).toEqual([]);
   });
+
+  it("is not offered behind a chord on its own root", () => {
+    const events: readonly TestEvent[] = [
+      {
+        at: 0,
+        notes: [
+          left("C3", 0.5),
+          ...["E4", "G4", "C5"].map((name) => right(name, 0.5)),
+        ],
+      },
+      {
+        at: 0.5,
+        notes: [
+          left("G2", 0.5),
+          ...["B3", "D4", "G4"].map((name) => right(name, 0.25)),
+        ],
+      },
+      { at: 0.75, notes: [right("F4", 0.25)] },
+      {
+        at: 1,
+        notes: [
+          left("C3", 0.5),
+          ...["E4", "G4", "C5"].map((name) => right(name, 0.5)),
+        ],
+      },
+    ];
+    expect(offeredBehind(events)).toEqual([]);
+  });
 });
