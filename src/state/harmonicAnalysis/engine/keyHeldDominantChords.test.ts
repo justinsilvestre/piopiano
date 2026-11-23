@@ -136,6 +136,47 @@ describe("heldDominantChordOf", () => {
   it("gives nothing where the path holds no chord", () => {
     expect(heldDominantChordOf([], span, before)).toBeUndefined();
   });
+
+  describe("when a six-four chord over the dominant's root elaborates it", () => {
+    const sixFour = (start: number, end: number) =>
+      pathChord(start, end, {
+        root: C,
+        quality: "Major",
+        isOverRoot: false,
+        bassPitchClass: 7,
+      });
+
+    it("counts the six-four as the dominant held", () => {
+      expect(
+        heldDominantChordOf(
+          [
+            pathChord(0, 0.25, { quality: "Major" }),
+            sixFour(0.25, 0.5),
+            pathChord(0.5, 0.75, { quality: "Major" }),
+            sixFour(0.75, 1),
+          ],
+          span,
+          before,
+        )?.id,
+      ).toBe("chord:0.5");
+    });
+
+    it("gives the dominant before a six-four that opens the segment", () => {
+      expect(
+        heldDominantChordOf(
+          [pathChord(0, 0.5, { quality: "Major" }), sixFour(0.5, 1)],
+          span,
+          before,
+        )?.id,
+      ).toBe("chord:0");
+    });
+
+    it("gives nothing for a six-four with no dominant before it", () => {
+      expect(
+        heldDominantChordOf([sixFour(0, 1)], span, before),
+      ).toBeUndefined();
+    });
+  });
 });
 
 describe("isTonicizedTriad", () => {

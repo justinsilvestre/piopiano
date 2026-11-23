@@ -372,6 +372,22 @@ describe("searchKeys", () => {
   it("gives nothing before any segment is heard", () => {
     expect(searchKeys(newKeySearch(), segmentsOf([]), 0).segmentCount).toBe(0);
   });
+
+  describe("when two labellings score the same", () => {
+    const scoresOf = (c: number, g: number) => {
+      const row = new Float64Array(KEY_COUNT);
+      row[0] = c;
+      row[7] = g;
+      return row;
+    };
+    const scores = [scoresOf(20, 0), scoresOf(5, 5), scoresOf(0, 20)];
+
+    it("prefers the one that changes key later", () => {
+      expect(
+        preferredKeyAt(searchKeys(newKeySearch(), segmentsOf(scores), 0), 1),
+      ).toBe(0);
+    });
+  });
 });
 
 /** The score of a labelling of the segments, less the cost of its changes of key. */

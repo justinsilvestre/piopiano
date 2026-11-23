@@ -367,7 +367,12 @@ function chargeOtherTonics(
     if (key % 12 !== tonic) row[key] = (row[key] ?? 0) - penalty;
 }
 
-/** The best score of a labelling ending at the segment in each key, and the key at the segment before that it came from. */
+/**
+ * The best score of a labelling ending at the segment in each key, and the key at the segment before that it came from.
+ * Where coming from another key scores as well as staying, the labelling comes from the other key, so that of two labellings that score the same,
+ * the best is the one that changes key later: a listener remains in the key they are in unless there is strong and persistent evidence against it
+ * (Temperley, The Cognition of Basic Musical Structures, p. 188).
+ */
 function forwardOf(
   before: Float64Array | undefined,
   score: Float64Array | undefined,
@@ -384,7 +389,7 @@ function forwardOf(
   const switched = (before[bestBefore] ?? 0) - penalty;
   for (let key = 0; key < KEY_COUNT; key++) {
     const stay = (before[key] ?? 0) + (credit?.[key] ?? 0);
-    const isStay = stay >= switched;
+    const isStay = stay > switched || key === bestBefore;
     row[key] = (row[key] ?? 0) + (isStay ? stay : switched);
     from[key] = isStay ? key : bestBefore;
   }

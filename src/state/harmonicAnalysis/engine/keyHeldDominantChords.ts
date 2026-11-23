@@ -51,7 +51,7 @@ export type Span = Readonly<{ start: number; end: number }>;
  * A chord holds a segment when it sounds at the segment's start and, with any dominant on the same root sounding after it, lasts more than half the segment.
  * Chords are heard to begin on strong beats (Temperley's strong beat rule, The Cognition of Basic Musical Structures, p. 150), and a segment begins on one,
  * so the chord at its start is its harmony; that it must last more than half the segment is a choice, not from a source.
- * A triad, a seventh chord and a ninth chord on the same root count as one dominant.
+ * A triad, a seventh chord and a ninth chord on the same root count as one dominant, and a six-four chord over its root as part of it (see `dominantHolding`).
  */
 export function heldDominantChordOf(
   path: readonly PathChord[],
@@ -140,19 +140,27 @@ export function pathChordsOf(
   });
 }
 
+/**
+ * The dominant that holds the segment, if one does: the chord at its start, or the dominant a six-four chord at its start elaborates.
+ * A six-four chord over the dominant's root is part of the dominant held.
+ * Between two statements of a root-position triad, a six-four over its root elaborates it, as in V–(I⁶₄)–V, the pedal six-four (Kostka, Payne and Almén, pp. 139–140),
+ * and the cadential six-four over the dominant's root has, with the V it resolves to, a dominant function (p. 135).
+ */
 function dominantHolding(
   path: readonly PathChord[],
   span: Span,
 ): PathChord | undefined {
-  const opening = path.find(
+  const at = path.findIndex(
     (each) =>
       each.start <= span.start + TOLERANCE && each.end > span.start + TOLERANCE,
   );
-  if (opening === undefined || !isDominantOverRoot(opening)) return undefined;
+  const opening = at === -1 ? undefined : dominantElaboratedAt(path, at);
+  if (opening === undefined) return undefined;
   const root = rootOf(opening);
   const covered = path.reduce(
     (sum, each) =>
-      isDominantOverRoot(each) && rootOf(each) === root
+      (isDominantOverRoot(each) && rootOf(each) === root) ||
+      isSixFourOver(each, root)
         ? sum +
           Math.max(
             0,
@@ -164,6 +172,36 @@ function dominantHolding(
   return covered > (span.end - span.start) / 2 + TOLERANCE
     ? opening
     : undefined;
+}
+
+/** The chord at the index if it is a dominant over its root, or else the dominant that the six-fours over its root running up to the index follow. */
+function dominantElaboratedAt(
+  path: readonly PathChord[],
+  at: number,
+): PathChord | undefined {
+  const chord = path[at];
+  if (chord === undefined) return undefined;
+  if (isDominantOverRoot(chord)) return chord;
+  const bass = chord.bassPitchClass;
+  if (bass === undefined || !isSixFourOver(chord, bass)) return undefined;
+  let before = at - 1;
+  while (before >= 0 && isSixFourOver(path[before] as PathChord, bass))
+    before--;
+  const dominant = path[before];
+  return dominant !== undefined &&
+    isDominantOverRoot(dominant) &&
+    rootOf(dominant) === bass
+    ? dominant
+    : undefined;
+}
+
+/** Whether the chord is a major or minor triad with its fifth, the given pitch class, in the bass throughout. */
+function isSixFourOver({ chord, bassPitchClass }: PathChord, root: number) {
+  return (
+    (chord.quality === "Major" || chord.quality === "Minor") &&
+    bassPitchClass === root &&
+    pitchClassesOf(chord)[2] === root
+  );
 }
 
 function isDominantOverRoot({ chord, isOverRoot }: PathChord): boolean {
