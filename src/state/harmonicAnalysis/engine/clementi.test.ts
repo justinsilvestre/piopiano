@@ -428,7 +428,7 @@ describe("analyse on the opening of Clementi's Sonatina", () => {
 
   it("does not read ahead: cutting the passage short leaves every earlier snapshot as it was", () => {
     const changed = snapshots.flatMap((snapshot, cut) =>
-      summaryOf(analyse(observe(steps.slice(0, cut + 1))).at(-1)) ===
+      summaryOf(analyse(observe(steps.slice(0, cut + 1)))[cut]) ===
       summaryOf(snapshot)
         ? []
         : [cut],

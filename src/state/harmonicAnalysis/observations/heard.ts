@@ -12,9 +12,9 @@ import type {
 
 export type Heard = Readonly<{
   observations: Observations;
-  /** The latest event heard. */
+  /** The latest event heard, or one past the last event once the music has stopped (see `hasStopped`). */
   eventIndex: number;
-  /** When the latest event begins, in whole notes from the start of the passage. */
+  /** When the latest event begins, or when the last note stops once the music has stopped, in whole notes from the start of the passage. */
   time: number;
   /** The notes heard so far, in the order they begin. */
   notes: readonly ObservedNote[];
@@ -22,21 +22,39 @@ export type Heard = Readonly<{
   events: readonly ObservedEvent[];
 }>;
 
+/**
+ * The music heard up to the event. An index one past the last event is the end of the passage, where the music stops:
+ * it is heard only once the last notes have ended, as a listener hears that the music has stopped.
+ */
 export function heardUpTo(
   observations: Observations,
   eventIndex: number,
 ): Heard {
   const events = observations.events.slice(0, eventIndex + 1);
+  const onset = events.at(-1)?.onset ?? 0;
   return {
     observations,
     eventIndex,
-    time: events.at(-1)?.onset ?? 0,
+    time:
+      eventIndex < observations.events.length
+        ? onset
+        : Math.max(onset, ...observations.notes.map((note) => note.end)),
     notes: observations.notes.slice(
       0,
       firstNoteAt(observations.notes, eventIndex + 1),
     ),
     events,
   };
+}
+
+/** Whether the music has stopped: the last notes of the passage have ended, and nothing follows them. */
+export function hasStopped(heard: Heard): boolean {
+  return heard.eventIndex >= heard.observations.events.length;
+}
+
+/** The latest event heard: once the music has stopped, the last event of the passage. */
+export function lastEventHeard(heard: Heard): number {
+  return Math.min(heard.eventIndex, heard.observations.events.length - 1);
 }
 
 export function noteOf(heard: Heard, id: number): ObservedNote | undefined {

@@ -262,6 +262,44 @@ describe("phrases weighed by the engine", () => {
   });
 });
 
+describe("phrases heard by the engine where the music stops", () => {
+  const period = snapshotsOf(chords(...antecedent, ...consequent));
+  /** Six measures of half-note chords with no cadence before the V⁷–I of the last, two measures longer than a typical phrase. */
+  const sixMeasures = snapshotsOf(
+    chords(I, IV, vi, ii, IV, vi, ii6, IV, ii6, V7, I, I),
+  );
+
+  it("ends the last phrase where the music stops", () => {
+    expect(period.at(-1)?.hypotheses.get("phrase:8:14")?.end).toBe(16);
+  });
+
+  it("hears the melody pause where the music stops", () => {
+    expect(
+      period
+        .at(-1)
+        ?.hypotheses.get("phrase:8:14")
+        ?.reasons.find((each) => each.condition === phraseConditions.pause)
+        ?.isMet,
+    ).toBe(true);
+  });
+
+  /** Whether the phrase under way from the start has gone on past no cadence that closes it, in the snapshot given. */
+  const hasPassedNoCadence = (at: number) =>
+    sixMeasures
+      .at(at)
+      ?.hypotheses.get("phrase-begun:0")
+      ?.reasons.find((each) => each.condition === phraseConditions.noCadenceYet)
+      ?.isMet;
+
+  it("hears the phrase under way going on past an atypically long phrase's cadence before the music stops", () => {
+    expect(hasPassedNoCadence(-2)).toBe(true);
+  });
+
+  it("hears the phrase under way closed by that cadence once the music stops", () => {
+    expect(hasPassedNoCadence(-1)).toBe(false);
+  });
+});
+
 describe("cadenced groups heard by the engine", () => {
   const period = () => snapshotsOf(chords(...antecedent, ...consequent));
   const V6 = ["B2", "D4", "G4", "D5"];

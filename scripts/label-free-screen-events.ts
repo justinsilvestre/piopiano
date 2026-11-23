@@ -16,6 +16,7 @@ import {
   isChordReading,
   type NumeralHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { hasStopped } from "#state/harmonicAnalysis/observations/heard.ts";
 import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
 import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
 import { pitchClassesOf } from "#state/harmonicAnalysis/patterns/chord.ts";
@@ -32,13 +33,14 @@ export type ScreenEvents = Readonly<{
   keys: readonly KeyPair[];
 }>;
 
-/** What the screen draws at every event of the passage, given the engine's snapshots after each event. */
+/** What the screen draws at every event of the passage, given the engine's snapshots after each event; the screen draws no step for the end of the passage. */
 export function screenEventsOf(
   observations: Observations,
   snapshots: readonly Snapshot[],
 ): ScreenEvents {
-  const analysis = pageAnalysisOf(observations, snapshots);
-  const events = snapshots.map((snapshot, event) => ({
+  const stepped = snapshots.filter((each) => !hasStopped(each.heard));
+  const analysis = pageAnalysisOf(observations, stepped);
+  const events = stepped.map((snapshot, event) => ({
     snapshot,
     event,
     bars: barsOf(analysis, event),

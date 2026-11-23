@@ -74,7 +74,11 @@ import {
   ofKinds,
 } from "#state/harmonicAnalysis/engine/revision.ts";
 import { isWayStation } from "#state/harmonicAnalysis/engine/wayStationCadence.ts";
-import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
+import {
+  type Heard,
+  hasStopped,
+  lastEventHeard,
+} from "#state/harmonicAnalysis/observations/heard.ts";
 import { metricWeight } from "#state/harmonicAnalysis/observations/metricWeight.ts";
 import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
 import {
@@ -228,8 +232,16 @@ function derivedUnits(
     .sort(([, one], [, other]) => one - other)
     .map(([end]) => end);
   for (const start of [0, ...endsToFollow]) {
-    if (start > heard.eventIndex) continue;
-    const hypothesis = phraseUnderWay(heard, level, start, goalsInside);
+    if (start > lastEventHeard(heard)) continue;
+    const isUnitTo = (goal: number) => {
+      const id = phraseId(level, { start }, goal);
+      const unit = found.get(id) ?? hypotheses.get(id);
+      return unit !== undefined && isLive(unit);
+    };
+    const hypothesis = phraseUnderWay(heard, level, start, {
+      cadences: goalsInside,
+      isUnitTo,
+    });
     found.set(hypothesis.id, hypothesis);
   }
   return withLost(
@@ -488,21 +500,33 @@ function phraseId(
  * The unit under way from the event: begun there, with no cadence yet. Once the music goes on past the goal of a cadence that would close
  * a unit of typical length from where it began, the unit is better heard as closed there, and more so if the music then begins again as the unit did.
  * A conclusive cadence, authentic or plagal (Kostka, Payne & Almén, p. 149), closes it as its tonic arrives; a progressive one only once its goal chord has ended.
+ * Where the music stops, no later cadence came for the unit to be heard going on to, so every cadence it went on past closes it where a unit from its start to that cadence is heard, however typical in length:
+ * cadences close phrases (Kostka, Payne & Almén, p. 147), and the last note of the music ends one (Temperley, The Cognition of Basic Musical Structures, p. 71).
  */
 function phraseUnderWay(
   heard: Heard,
   level: GroupingLevel,
   start: number,
-  cadences: readonly CadenceHypothesis[],
+  {
+    cadences,
+    isUnitTo,
+  }: Readonly<{
+    cadences: readonly CadenceHypothesis[];
+    /** Whether a unit of the level from the start to the goal at the event is heard and not ruled out. */
+    isUnitTo: (goal: number) => boolean;
+  }>,
 ): GroupingHypothesis {
   const { conditions } = level;
+  const isPassedAsTypical = (goal: number) =>
+    typicalityCost(heard, start, goal) === 0 ||
+    (hasStopped(heard) && isUnitTo(goal));
   const passed = cadences.filter(
     (each) =>
       isHeardAsGoal(each) &&
       each.goalStart > start &&
       (each.goalEnd !== undefined || isConclusive(each)) &&
       isLongEnoughForPhrase(heard, start, each.goalStart) &&
-      typicalityCost(heard, start, each.goalStart) === 0,
+      isPassedAsTypical(each.goalStart),
   );
   const isReturned = passed.some(
     (each) =>

@@ -28,15 +28,19 @@ import {
   isShown,
 } from "#state/harmonicAnalysis/engine/toAnalysis.ts";
 import { revisionsOf } from "#state/harmonicAnalysis/engine/toRevisions.ts";
+import { hasStopped } from "#state/harmonicAnalysis/observations/heard.ts";
 import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
 
-/** What each event of the passage adds to its analysis, in order, as the engine hears the events. */
+/**
+ * What each event of the passage adds to its analysis, in order, as the engine hears the events.
+ * The screen shows a step for each event, so what the engine hears once the music has stopped is left out.
+ */
 export function* analysisDeltasOf(
   observations: Observations,
 ): Generator<EventDelta, void, undefined> {
   const deltas = new DeltaFinder(observations);
   for (const snapshot of snapshotsOf(observations))
-    yield deltas.deltaAfter(snapshot);
+    if (!hasStopped(snapshot.heard)) yield deltas.deltaAfter(snapshot);
 }
 
 /** Finds what each event adds, given the engine's snapshots one at a time from the first. */

@@ -1,7 +1,8 @@
-/** Where the melody pauses: a boundary of grouping heard at a long note (the gap rule of Temperley, The Cognition of Basic Musical Structures, 2001, chapter 3). */
+/** Where the melody pauses: a boundary of grouping heard at a long note (the gap rule of Temperley, The Cognition of Basic Musical Structures, 2001, p. 68). */
 
 import {
   type Heard,
+  hasStopped,
   topAt,
 } from "#state/harmonicAnalysis/observations/heard.ts";
 import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
@@ -10,10 +11,13 @@ import type { ObservedNote } from "#state/harmonicAnalysis/observations/observat
 /**
  * Whether the melody pauses before the event: the last note of the top voice before it lasts at least a beat until the next begins,
  * and no less than the note before it did. Undefined while the next note of the top voice has not been heard.
+ * Where the music stops with no next note, the melody pauses there: the last note of a melody ends a phrase (Temperley, p. 71).
  */
 export function pausesBefore(heard: Heard, end: number): boolean | undefined {
   const last = topAt(heard, end - 1);
   const next = topAt(heard, nextTopChange(heard, end, last));
+  if (last !== undefined && next === undefined && hasStopped(heard))
+    return true;
   if (last === undefined || next === undefined) return undefined;
   const before = topBefore(heard, end, last);
   const beat = beatLengthOf(

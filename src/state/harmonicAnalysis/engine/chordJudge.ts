@@ -4,6 +4,7 @@
  * so that two voices moving together by step decorate it as one would, except where three or more notes outside it are struck together
  * with none of its members sounding, which are heard as a harmony of their own (Temperley, 2001, p. 161).
  * A decoration that the next note in its line fails to complete ends the span before the decoration, even after the span has ended.
+ * Where the music stops, the chord still sounding ends there.
  * A six-four chord ends where the third or fifth above its bass sounds over that bass once its sixth and fourth have stopped sounding,
  * unless the next notes struck pass on down by step from it over the same bass, as a passing tone would. The sixth and fourth are embellishing tones that fall by step to the fifth and third
  * above the same bass, so the chord on that bass sounds from there, as V does after a cadential six-four and I after a pedal six-four
@@ -24,6 +25,7 @@ import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   bassAt,
   type Heard,
+  hasStopped,
   nextInLine,
   noteOf,
   soundingAt,
@@ -47,6 +49,7 @@ const endings = {
     `It ends before the ${name}, which did not go on as a note that decorates it would.`,
   sixFourResolved: (name: string) =>
     `It ends where the ${name} sounds over its bass in place of its sixth and fourth, ${SIX_FOUR_RESOLVED}`,
+  stopped: "It ends where the music stops.",
   leftBehind: (names: readonly string[]) => {
     const distinct = [...new Set(names)];
     const listed = distinct.map((name) => `the ${name}`).join(" and ");
@@ -156,6 +159,16 @@ export function judgeEvent(
     isFinding: true,
     noteIds: [each.noteId],
   }));
+  // Where the music stops, every chord still sounding ends with it, as the passage does.
+  if (end > eventIndex && hasStopped(heard) && eventIndex >= heard.eventIndex) {
+    end = eventIndex;
+    reasons.push({
+      condition: endings.stopped,
+      isMet: false,
+      isFinding: true,
+      noteIds: [],
+    });
+  }
   const tolerated: Pending[] = [];
   const struck = struckAt(heard, eventIndex).filter(
     (note) => !isPedalBelow(note),

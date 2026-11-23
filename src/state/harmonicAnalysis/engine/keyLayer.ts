@@ -62,7 +62,11 @@ import {
   keySegmentationOf,
 } from "#state/harmonicAnalysis/engine/keySegments.ts";
 import { ofKinds } from "#state/harmonicAnalysis/engine/revision.ts";
-import type { Heard } from "#state/harmonicAnalysis/observations/heard.ts";
+import {
+  type Heard,
+  hasStopped,
+  heardUpTo,
+} from "#state/harmonicAnalysis/observations/heard.ts";
 import {
   allKeys,
   hasSignature,
@@ -114,6 +118,14 @@ export function steppedKeyLayer(
   state: KeyLayerState,
   chordPath: readonly Segment[],
 ): KeyLayer {
+  // Where the music has stopped, no note is heard that the keys have not weighed, so the keys are weighed as at the last event, against the chord path as it now stands.
+  if (hasStopped(heard))
+    return steppedKeyLayer(
+      heardUpTo(heard.observations, heard.eventIndex - 1),
+      held,
+      state,
+      chordPath,
+    );
   // Before any note sounds, every key fits equally, which says nothing about any of them.
   if (!isAnyNoteHeard(heard)) return silentLayer(state);
   const segmentation = keySegmentationOf(heard.observations);

@@ -13,10 +13,10 @@ const tonicSixFour = ["G2", "C4", "E4", "G4"];
 const dominant = ["G2", "B3", "D4", "G4"];
 const dominantSeventh = ["G2", "B3", "D4", "F4"];
 
-/** How the tonicization of V in C major stands on the condition that the triad it leads to follows, once the passage is heard. */
+/** How the tonicization of V in C major stands on the condition that the triad it leads to follows, as the last event is heard. */
 function goalConditionAfter(events: readonly TestEvent[]) {
   const tonicization = [
-    ...(snapshotsOf(events).at(-1)?.hypotheses.values() ?? []),
+    ...(snapshotsOf(events)[events.length - 1]?.hypotheses.values() ?? []),
   ].find(
     (each) =>
       each.kind === "Tonicization" &&

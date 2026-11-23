@@ -203,7 +203,7 @@ export type Rankings = Readonly<Partial<Record<RankedKind, Ranking>>>;
 
 type KeyShortfallAt = (id: string, event: number) => number;
 
-/** The engine's snapshot after each event of the passage, in order. */
+/** The engine's snapshot after each event of the passage, in order, and after the end of the passage, once the music has stopped. */
 export function analyse(observations: Observations): readonly Snapshot[] {
   return [...snapshotsOf(observations)];
 }
@@ -233,11 +233,9 @@ export function* snapshotsOf(
     likelihoods: new VersionedMap<number>(),
     expectations: new VersionedMap<Expectation>(),
   };
-  for (
-    let eventIndex = 0;
-    eventIndex < observations.events.length;
-    eventIndex++
-  ) {
+  // After the last event comes the end of the passage, where the music has stopped (see `heard.ts`).
+  const end = observations.events.length;
+  for (let eventIndex = 0; eventIndex <= end && end > 0; eventIndex++) {
     const heard = heardUpTo(observations, eventIndex);
     const revision = revised(heard, hypotheses, keyHeard, memory);
     const { rankings } = revision;

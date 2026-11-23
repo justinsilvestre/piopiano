@@ -30,6 +30,7 @@ import {
 import { joinedBassesInSteps } from "#state/harmonicAnalysis/engine/joinedBasses.ts";
 import { rivalIndexInSteps } from "#state/harmonicAnalysis/engine/rivalIndex.ts";
 import { revisionsOf } from "#state/harmonicAnalysis/engine/toRevisions.ts";
+import { hasStopped } from "#state/harmonicAnalysis/observations/heard.ts";
 import { lineOf } from "#state/harmonicAnalysis/observations/lineOf.ts";
 import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
 import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
@@ -56,9 +57,10 @@ export function* toAnalysisInSteps(
   observations: Observations,
   engineSnapshots: readonly Snapshot[],
 ): Steps<Analysis> {
+  // The screen shows a step for each event, so what the engine hears once the music has stopped is left out.
   const { snapshots, noteIdsOf } = yield* joinedBassesInSteps(
     observations,
-    engineSnapshots,
+    engineSnapshots.filter((each) => !hasStopped(each.heard)),
   );
   const first = observations.events[0];
   const length = Math.max(0, ...observations.notes.map((note) => note.end));
