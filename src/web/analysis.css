@@ -495,11 +495,61 @@ score-sheet[single-line] .score-sheet-canvas {
   color: var(--color-muted);
 }
 
-/* A chord heard from an earlier beat leads into the bar of the same chord above it, so its end is open and meets that bar's start. */
-.analysis-bar.lead-in {
+/*
+ * A chord heard from an earlier beat is a tail of the bar of its chord: hatched in a lighter tint, with a dashed edge and an open end,
+ * and a riser at that end up to the bar's bottom-left corner, which is square so that the two meet.
+ */
+.analysis-bar.tail {
+  border-style: dashed;
   border-right-style: none;
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(
+        in srgb,
+        var(--color-primary) calc(var(--likelihood) * 36%),
+        var(--color-surface)
+      )
+      0 3px,
+    var(--color-surface) 3px 6px
+  );
+  color: var(--color-muted);
+  font-style: italic;
+  overflow: visible;
+}
+
+.analysis-bar.tail::after {
+  content: "";
+  position: absolute;
+  top: calc(15px - var(--rows-below) * 18px);
+  bottom: -1px;
+  right: -1px;
+  border-right: 1px dashed;
+  border-right-color: inherit;
+}
+
+/* A tail too narrow for its words has them just before it, hidden once they would pass under the row names. */
+.analysis-tail-words-before {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 4px);
+  line-height: 14px;
+  opacity: clamp(
+    0,
+    calc(var(--label-left) - var(--scroll-left, 0) - var(--labels-from) + 1),
+    1
+  );
+}
+
+.analysis-bar.has-tail {
+  border-bottom-left-radius: 0;
+}
+
+/* Pointing at a shape joined to a bar, such as a tail, outlines the bar too, and pointing at the bar outlines the shape. */
+.analysis-bar.linked {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
 }
 
 .analysis-bar.set-aside {

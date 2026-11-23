@@ -44,6 +44,10 @@ import {
   foldedLanes,
   rowsShownFolded,
 } from "#state/page/harmonicAnalysisLaneFolds.ts";
+import {
+  idsJoinedToOf,
+  linkedIdsOf,
+} from "#state/page/harmonicAnalysisLinkedEmphasis.ts";
 import type { OpenChordGroup } from "#state/page/harmonicAnalysisOpenChordGroup.ts";
 import { unworkedLeft } from "#state/page/harmonicAnalysisProgress.ts";
 import { scoreStepOf } from "#state/page/harmonicAnalysisScoreSteps.ts";
@@ -78,6 +82,7 @@ import {
 } from "#view/page/HarmonicAnalysisLabelForms.tsx";
 import { MeasureNumbers } from "#view/page/HarmonicAnalysisMeasureNumbers.tsx";
 import { RowExpectationsView } from "#view/page/HarmonicAnalysisRowExpectations.tsx";
+import { TailButton } from "#view/page/HarmonicAnalysisTail.tsx";
 import { TensionRow } from "#view/page/HarmonicAnalysisTensionRow.tsx";
 import { TermButton } from "#view/page/HarmonicAnalysisTerms.tsx";
 import {
@@ -94,6 +99,7 @@ import {
   ROW_HEIGHT,
   TIGHT_BELOW,
 } from "#view/page/harmonicAnalysisLayout.ts";
+import { usePointing } from "#view/page/harmonicAnalysisPointing.ts";
 import {
   type Positions,
   positionsOf,
@@ -305,6 +311,7 @@ export function HarmonicAnalysisTimeline({ model }: { model: Model }) {
               <Fragment key={lane.layer}>
                 <LaneRow
                   lane={lane}
+                  pointedId={model.pointedId}
                   positions={positions}
                   expectations={onRows.get(lane.layer)}
                   inspectedId={inspectedId}
@@ -404,6 +411,7 @@ function eventLabel(
 
 function LaneRow({
   lane,
+  pointedId,
   positions,
   expectations,
   inspectedId,
@@ -411,6 +419,8 @@ function LaneRow({
   named,
 }: {
   lane: FoldedLane;
+  /** The reading pointed at, whose joined bars are outlined with it. */
+  pointedId: string | undefined;
   positions: Positions;
   expectations: RowExpectations | undefined;
   inspectedId: string | undefined;
@@ -418,6 +428,12 @@ function LaneRow({
   /** Names a reading as the page shows it, such as a key by how it relates to the home key. */
   named: (hypothesis: Hypothesis) => Hypothesis;
 }) {
+  const linkables = lane.bars.map(linkableOf);
+  const linked = linkedIdsOf(linkables, pointedId);
+  const joinedTo = idsJoinedToOf(linkables);
+  const withTails = idsJoinedToOf(
+    lane.bars.filter((bar) => bar.tail !== undefined).map(linkableOf),
+  );
   return (
     <div
       className={`analysis-lane analysis-lane-${lane.layer.toLowerCase()}`}
@@ -458,6 +474,14 @@ function LaneRow({
                 row={bar.row % ROWS_PER_BLOCK}
                 open={openGroup}
               />
+            ) : bar.tail ? (
+              <TailButton
+                key={bar.belief.hypothesis.id}
+                positions={positions}
+                bar={bar}
+                row={bar.row % ROWS_PER_BLOCK}
+                isLinked={linked.has(bar.belief.hypothesis.id)}
+              />
             ) : (
               <BarButton
                 key={bar.belief.hypothesis.id}
@@ -473,7 +497,9 @@ function LaneRow({
                 roomEnd={bar.roomEnd}
                 row={bar.row % ROWS_PER_BLOCK}
                 leads={bar.leads}
-                isLeadIn={bar.isLeadIn ?? false}
+                isLinked={linked.has(bar.belief.hypothesis.id)}
+                isJoinedTo={joinedTo.has(bar.belief.hypothesis.id)}
+                hasTail={withTails.has(bar.belief.hypothesis.id)}
                 change={bar.change}
                 emphasis={bar.emphasis}
               />
@@ -496,6 +522,10 @@ function LaneRow({
       )}
     </div>
   );
+}
+
+function linkableOf(bar: Bar) {
+  return { id: bar.belief.hypothesis.id, joinedTo: bar.joinedTo };
 }
 
 /** Under the name of a row folded to its top rows, a button that opens the rest, or folds an opened row again. */
@@ -568,7 +598,9 @@ const BarButton = memo(function BarButton({
   roomEnd,
   row,
   leads,
-  isLeadIn,
+  isLinked,
+  isJoinedTo,
+  hasTail,
   change,
   emphasis,
 }: {
@@ -584,14 +616,20 @@ const BarButton = memo(function BarButton({
   roomEnd: number;
   row: number;
   leads: boolean;
-  isLeadIn: boolean;
+  /** Whether a shape joined to this bar, or the bar this one is joined to, is pointed at, so that it is outlined with it. */
+  isLinked: boolean;
+  /** Whether a shape such as a tail is joined to the bar, so that pointing at the bar outlines that shape too. */
+  isJoinedTo: boolean;
+  /** Whether a tail is joined to the bar's start from below, so that the bar meets its riser with a square corner. */
+  hasTail: boolean;
   change: Bar["change"];
   emphasis: Bar["emphasis"];
 }) {
   const dispatch = useAppDispatch();
+  const pointing = usePointing(isJoinedTo ? hypothesis.id : undefined);
   const { left, right, width, room, labelRoom } = barRoomOf(
     positions,
-    { start, end, roomEnd, isLeadIn },
+    { start, end, roomEnd },
     change !== undefined,
   );
   const liesBack = isLyingBack(hypothesis, right);
@@ -601,7 +639,8 @@ const BarButton = memo(function BarButton({
       className={clsx(
         "analysis-bar",
         leads && "leads",
-        isLeadIn && "lead-in",
+        isLinked && "linked",
+        hasTail && "has-tail",
         (standing !== "Live" || rank === "SetAside") && "set-aside",
         pieces && "pieced",
         isOngoing && "ongoing",
@@ -631,6 +670,7 @@ const BarButton = memo(function BarButton({
       onClick={() =>
         dispatch(actions.harmonicAnalysisHypothesisChosen(hypothesis.id))
       }
+      {...pointing}
     >
       {pieces?.map((piece) => (
         <BarPieceView

@@ -50,6 +50,7 @@ import {
 } from "#state/page/harmonicAnalysisOnsets.ts";
 import { scoreStepOf } from "#state/page/harmonicAnalysisScoreSteps.ts";
 import type { Stretch } from "#state/page/harmonicAnalysisStretch.ts";
+import { type Tail, tailFinder } from "#state/page/harmonicAnalysisTails.ts";
 import type { TimeSpan } from "#state/page/harmonicAnalysisTimeSpans.ts";
 
 export type Lane = Readonly<{
@@ -68,8 +69,10 @@ export type Bar = Readonly<{
   end: number;
   /** Rows are counted from the top. Likelier hypotheses get the higher rows. */
   row: number;
-  /** Whether the bar covers only the stretch before the bar above it begins, leading into it, as a chord heard from an earlier beat does. */
-  isLeadIn?: boolean;
+  /** The readings whose bars this one is drawn joined to, as a tail is to its chord's bar; pointing at either outlines the other (see `harmonicAnalysisLinkedEmphasis.ts`). */
+  joinedTo?: readonly string[];
+  /** Where the bar is drawn as a tail, as a chord heard from an earlier beat is, how the tail is drawn and what it says. */
+  tail?: Tail;
   /** The time up to which the bar's row holds no other bar, so that a label too long for the bar may run on that far. */
   roomEnd: number;
   /**
@@ -200,14 +203,16 @@ function lanesWorkedOut(
         ? keys
         : shown.filter(({ belief }) => belief.hypothesis.layer === layer),
     );
+    const tailDrawn = tailFinder(analysis, placed, (bar) => rankOf(bar.belief));
     return {
       layer,
       rowCount: Math.max(
         rowsKept.get(layer) ?? 1,
         ...placed.map((bar) => bar.row + 1),
       ),
-      bars: placed.map((bar) => ({
+      bars: placed.map(({ tailOf, ...bar }) => ({
         ...bar,
+        ...joinedOf(tailOf, tailDrawn({ ...bar, tailOf })),
         roomEnd: Math.min(
           analysis.length,
           ...placed
@@ -228,6 +233,16 @@ function lanesWorkedOut(
       chordless: layer === "Harmony" ? chordlessSpans(placed, heard) : [],
     };
   });
+}
+
+/** How a bar is joined to the bar of the reading it is drawn as a tail of, if it is drawn as one. */
+function joinedOf(
+  tailOf: string | undefined,
+  tail: Tail | undefined,
+): Pick<Bar, "joinedTo" | "tail"> {
+  return tailOf === undefined || tail === undefined
+    ? {}
+    : { joinedTo: [tailOf], tail };
 }
 
 function groupShown(

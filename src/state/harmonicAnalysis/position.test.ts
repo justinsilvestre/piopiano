@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  beatOfMeasureLabel,
   label,
   measuresLabel,
   spanLabel,
@@ -32,6 +33,12 @@ describe("label", () => {
       beatLength: 0.375,
     };
     expect(label(compound, 0.25)).toBe("Measure 1, beat 1⅔");
+  });
+});
+
+describe("beatOfMeasureLabel", () => {
+  it("names the beat, then the measure, of a time", () => {
+    expect(beatOfMeasureLabel(meter, 2.5)).toBe("beat 3 of measure 3");
   });
 });
 
