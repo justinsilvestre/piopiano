@@ -697,11 +697,12 @@ function openedAtLatest(
 
 /**
  * Where the beat before the latest event sounded one pitch class alone throughout, struck as it began, in one voice or in octaves,
- * and the chord the best path took just before that beat does not hold it, the primary triads of the key likeliest so far that hold it, each heard from that beat.
+ * and the chord the best path took just before that beat does not hold it and began on a beat no stronger, the primary triads of the key likeliest so far that hold it, each heard from that beat.
  * An unaccompanied melody implies harmonies its notes alone do not name: a note may imply any of the chords that hold it,
  * and the listener chooses among them by the harmonic variance rule, which prefers roots close on the line of fifths to the harmonies heard before,
  * and by the strong beat rule, which keeps the harmonic rhythm slow (Temperley, 2001, pp. 159–160).
  * So these chords open as rivals of the chord going on and of each other, and the ranking, which weighs both rules, chooses among them.
+ * Without the strong beat rule, a lone note would be heard as a chord span of its own (p. 159), so a lone beat implies a change of harmony only where it is no weaker than the beat the harmony before it began on.
  * How well a note fits a chord is weighed by how long it lasts (p. 160), so a beat is heard as one pitch class only once it has passed,
  * and the first note of a broken chord is not taken for a line.
  * The tonic, subdominant and dominant triads represent the three functions most tonal progressions are built from,
@@ -718,7 +719,11 @@ function impliedByLoneLine(
   const sounding = soundingAt(heard, start);
   const [only = -1] = sounding.map((note) => note.pitchClass);
   const before = chordOnPathAt(context, start - 1);
-  if (before !== undefined && pitchClassesOf(before.chord).includes(only))
+  if (
+    before !== undefined &&
+    (pitchClassesOf(before.chord).includes(only) ||
+      !isNoWeakerThan(heard, start, before.start))
+  )
     return [];
   const found = primaryTriadsOf(likeliestKey)
     .filter((chord) => pitchClassesOf(chord).includes(only))

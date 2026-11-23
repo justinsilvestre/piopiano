@@ -297,6 +297,13 @@ describe("openedChords", () => {
       ).toBe(true);
     });
 
+    it("opens nothing on a beat weaker than the one the chord before began on", () => {
+      const events = afterCAndG7("E5", 3 / 4).map((each, index) =>
+        index === 1 ? { ...each, at: 1 / 2 } : each,
+      );
+      expect(chordAt(snapshotsOf(events), 3, "chord:2:C")).toBeUndefined();
+    });
+
     it("opens nothing from a note alone off the beat", () => {
       expect(
         chordAt(snapshotsOf(afterCAndG7("E5", 9 / 16)), 3, "chord:2:C"),
