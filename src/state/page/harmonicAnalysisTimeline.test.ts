@@ -9,6 +9,7 @@ import { isBassReading } from "#state/page/harmonicAnalysisBassNotes.ts";
 import { allRowsOf } from "#state/page/harmonicAnalysisRowsForTest.ts";
 import {
   type Bar,
+  eventLeftOf,
   groupLabelFormsOf,
   labelFormsFor,
   lanes,
@@ -399,5 +400,36 @@ describe("leftOf", () => {
 
   it("gives the right edge for the end of the passage", () => {
     expect(leftOf(analysis, placement, analysis.length)).toBe(1000);
+  });
+
+  describe("in an analysis that ends with the end of the music", () => {
+    const engine = engineClementiSonatina();
+    const lastNote = engine.events.length - 2;
+    const steps = {
+      lefts: engine.events.slice(0, -1).map((_, index) => index * 10),
+      width: 1000,
+    };
+
+    it("gives the right edge for the end of the passage", () => {
+      expect(leftOf(engine, steps, engine.length)).toBe(1000);
+    });
+
+    it("gives the right edge for a time after the last note begins", () => {
+      const lastOnset = engine.events[lastNote]?.onset ?? 0;
+      expect(leftOf(engine, steps, (lastOnset + engine.length) / 2)).toBe(1000);
+    });
+
+    it("puts the end's dot past the last note", () => {
+      expect(eventLeftOf(engine, steps, lastNote + 1)).toBe(1000);
+    });
+
+    it("puts a note's dot at its step", () => {
+      expect(eventLeftOf(engine, steps, lastNote)).toBe(lastNote * 10);
+    });
+
+    it("gives the last note's step for the time it begins", () => {
+      const lastOnset = engine.events[lastNote]?.onset ?? 0;
+      expect(leftOf(engine, steps, lastOnset)).toBe(lastNote * 10);
+    });
   });
 });

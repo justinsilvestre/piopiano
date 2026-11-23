@@ -34,7 +34,10 @@ export function stretchInView(model: Model): Stretch | undefined {
   };
 }
 
-/** The indices of the events that begin within the stretch, from `from` up to but not including `to`: all of them when the stretch is unknown. */
+/**
+ * The indices of the events that begin within the stretch, from `from` up to but not including `to`: all of them when the stretch is unknown.
+ * A stretch that reaches the end of the passage takes in the end of the music.
+ */
 export function eventsIn(
   analysis: Analysis,
   stretch: Stretch | undefined,
@@ -43,7 +46,10 @@ export function eventsIn(
   if (stretch === undefined) return { from: 0, to: onsets.length };
   return {
     from: firstEventFrom(onsets, stretch.start),
-    to: firstEventFrom(onsets, stretch.end),
+    to:
+      stretch.end >= analysis.length
+        ? onsets.length
+        : firstEventFrom(onsets, stretch.end),
   };
 }
 

@@ -1,5 +1,9 @@
 /** What the analysis page says about a passage analysed on the device: how far the work has come, and what it is waiting for. */
-import { measureOf } from "#state/harmonicAnalysis/position.ts";
+import {
+  isEndOf,
+  noteEventCountOf,
+} from "#state/harmonicAnalysis/analysisEnd.ts";
+import { label, measureOf } from "#state/harmonicAnalysis/position.ts";
 import {
   analysisOf,
   type Model,
@@ -23,7 +27,21 @@ export function progressLine(model: Model): string | undefined {
 export function eventCount(model: Model): number {
   return model.prepared?.kind === "Analysing"
     ? model.prepared.events
-    : analysisOf(model).events.length;
+    : noteEventCountOf(analysisOf(model));
+}
+
+/** Where the cursor stands, as the page says it: the note's measure and beat and its place among the notes, or the end of the music. */
+export function cursorPlaceOf(
+  model: Model,
+): Readonly<{ place: string; count: string }> {
+  const analysis = analysisOf(model);
+  const { eventIndex } = model;
+  if (isEndOf(analysis, eventIndex))
+    return { place: "End", count: "After the last note" };
+  return {
+    place: label(analysis, analysis.events[eventIndex]?.onset ?? 0),
+    count: `Note ${eventIndex + 1} of ${eventCount(model)}`,
+  };
 }
 
 /** What the page says while none of the analysis can be shown yet, or why none ever will. */

@@ -14,17 +14,24 @@ import {
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { TermText } from "#view/page/HarmonicAnalysisTerms.tsx";
 
-/** What the current note answered of what was expected, each with what happened and the rules that expected it. Choosing one looks at it closer. */
+/**
+ * What the current note, or the end of the music, answered of what was expected, each with what happened and the rules that expected it.
+ * Choosing one looks at it closer.
+ */
 export function AnswerList({
   answers,
+  isEnd,
 }: {
   answers: readonly ExpectationShown[];
+  isEnd: boolean;
 }) {
   const dispatch = useAppDispatch();
   if (answers.length === 0) return null;
   return (
     <>
-      <h3 className="analysis-answers">What this note answers</h3>
+      <h3 className="analysis-answers">
+        {isEnd ? "What the end of the music answers" : "What this note answers"}
+      </h3>
       <ol className="analysis-change-list">
         {answers.map((answer) => (
           <li key={answer.id} className="analysis-change">

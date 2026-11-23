@@ -1,5 +1,5 @@
 /**
- * Turns the engine's snapshots into the analysis the screen shows: its events with their revisions (see `toRevisions.ts`),
+ * Turns the engine's snapshots into the analysis the screen shows: its events with their revisions (see `toRevisions.ts`), ending with the end of the music,
  * and its hypotheses with what each rests on and competes with. Readings of the bass on one note are joined first (see `joinedBasses.ts`).
  */
 
@@ -57,10 +57,9 @@ export function* toAnalysisInSteps(
   observations: Observations,
   engineSnapshots: readonly Snapshot[],
 ): Steps<Analysis> {
-  // The screen shows a step for each event, so what the engine hears once the music has stopped is left out.
   const { snapshots, noteIdsOf } = yield* joinedBassesInSteps(
     observations,
-    engineSnapshots.filter((each) => !hasStopped(each.heard)),
+    engineSnapshots,
   );
   const first = observations.events[0];
   const length = Math.max(0, ...observations.notes.map((note) => note.end));
@@ -81,6 +80,7 @@ export function* toAnalysisInSteps(
     events.push({
       onset: onsetOf(index),
       heard: heardInWords(observations, index),
+      ...(hasStopped(snapshot.heard) ? { isEnd: true as const } : {}),
       revisions: asEmerging(
         revisionsOf(snapshot, snapshots[index - 1], shownIds, onsetOf),
         newlyShown,

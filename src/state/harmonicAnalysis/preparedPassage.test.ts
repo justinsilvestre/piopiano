@@ -38,8 +38,8 @@ const prepared: PreparedPassage = {
 describe("analysisOfPrepared", () => {
   const analysis = analysisOfPrepared(prepared);
 
-  it("works out an event for each step", () => {
-    expect(analysis.events).toHaveLength(prepared.steps.length);
+  it("works out an event for each step, and one for the end of the music", () => {
+    expect(analysis.events).toHaveLength(prepared.steps.length + 1);
   });
 
   it("keeps where each event is drawn on the score", () => {

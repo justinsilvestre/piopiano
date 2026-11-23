@@ -29,10 +29,10 @@ const lastSentence = (...events: readonly (readonly TestNote[])[]) =>
   heardInWords(observed(...events), events.length - 1);
 
 describe("heardInWords", () => {
-  describe("when no note begins", () => {
-    it("says nothing new begins", () => {
-      expect(heardInWords(observed([right("C5")]), 5)).toBe(
-        "Nothing new begins.",
+  describe("once the music has stopped", () => {
+    it("says the last notes stop", () => {
+      expect(heardInWords(observed([right("C5")]), 1)).toBe(
+        "The last notes stop.",
       );
     });
   });

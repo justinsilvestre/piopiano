@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import { actions } from "#state/app/appAction.ts";
 import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
-import * as Position from "#state/harmonicAnalysis/position.ts";
 import {
   analysisOf,
   type Model,
@@ -11,7 +10,7 @@ import {
 } from "#state/page/harmonicAnalysis.ts";
 import { prepareEvent } from "#state/page/harmonicAnalysisPreparation.ts";
 import {
-  eventCount,
+  cursorPlaceOf,
   progressLine,
   waitingLine,
 } from "#state/page/harmonicAnalysisProgress.ts";
@@ -46,7 +45,7 @@ export function HarmonicAnalysisView({ model }: { model: Model }) {
       <Transport
         analysis={analysis}
         eventIndex={model.eventIndex}
-        eventCount={eventCount(model)}
+        place={cursorPlaceOf(model)}
         playsNotes={model.playsNotes}
         showsTensionAndNextRows={model.showsTensionAndNextRows}
       />
@@ -176,13 +175,13 @@ function SourceChoice({ source }: { source: Source }) {
 function Transport({
   analysis,
   eventIndex,
-  eventCount,
+  place,
   playsNotes,
   showsTensionAndNextRows,
 }: {
   analysis: Analysis;
   eventIndex: number;
-  eventCount: number;
+  place: Readonly<{ place: string; count: string }>;
   playsNotes: boolean;
   showsTensionAndNextRows: boolean;
 }) {
@@ -252,10 +251,8 @@ function Transport({
         Show tension and next-note rows
       </label>
       <p className="analysis-position" aria-live="polite">
-        <strong>{Position.label(analysis, event?.onset ?? 0)}</strong>
-        <span className="analysis-position-count">
-          Note {eventIndex + 1} of {eventCount}
-        </span>
+        <strong>{place.place}</strong>
+        <span className="analysis-position-count">{place.count}</span>
         <span className="analysis-heard">
           <TermText text={event?.heard ?? ""} />
         </span>

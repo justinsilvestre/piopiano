@@ -93,7 +93,9 @@ function lengthsOf(passage: Passage): readonly number[] {
   );
 }
 
+/** The place of the event in the score, or "end" for the end of the music, which comes after the last step. */
 function placeOfEvent(passage: Passage, event: number): string {
   const step = passage.steps[event];
-  return placeOf(step?.timestamp ?? 0, passage.spans, step?.beatLength ?? 0.25);
+  if (step === undefined) return "end";
+  return placeOf(step.timestamp, passage.spans, step.beatLength);
 }

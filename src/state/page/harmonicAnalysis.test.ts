@@ -328,6 +328,37 @@ describe("harmonicAnalysis update when the other analysis is chosen", () => {
   it("lets go of the chosen hypothesis, which the other analysis may not have", () => {
     expect(chosen({ ...init, chosenId: "key-G" }).chosenId).toBeUndefined();
   });
+});
+
+describe("harmonicAnalysis update at the end of the music", () => {
+  const engine = engineClementiSonatina();
+  const end = engine.events.length - 1;
+  /** The engine's analysis with its score loaded, a note at each step, at the last note. */
+  const atLastNote = (): Model =>
+    update(
+      actions.harmonicAnalysisScoreLoaded(
+        engine.events.map((_, index) =>
+          step(index, index / 8, [note("RightHand", 60)]),
+        ),
+      ),
+      { ...init, source: "Engine", eventIndex: end - 1 },
+    )[0];
+
+  it("steps past the last note to the end", () => {
+    const [model] = update(
+      actions.harmonicAnalysisSteppedForward(),
+      atLastNote(),
+    );
+    expect(model.eventIndex).toBe(end);
+  });
+
+  it("sounds nothing at the end", () => {
+    const [, effects] = update(
+      actions.harmonicAnalysisSteppedForward(),
+      atLastNote(),
+    );
+    expect(effects).toEqual([]);
+  });
 
   it("lists every change of the note once all of them are asked for", () => {
     const [model] = update(actions.harmonicAnalysisAllChangesShown(), init);

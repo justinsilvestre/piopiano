@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import { analysisOf, init, type Model } from "#state/page/harmonicAnalysis.ts";
 import {
+  cursorPlaceOf,
   eventCount,
   progressLine,
   unworkedLeft,
@@ -45,6 +46,35 @@ describe("eventCount", () => {
 
   it("counts the events of the analysis shown otherwise", () => {
     expect(eventCount(init)).toBe(analysisOf(init).events.length);
+  });
+
+  it("leaves out the end of the music", () => {
+    expect(eventCount({ ...init, source: "Engine" })).toBe(
+      engineClementiSonatina().events.length - 1,
+    );
+  });
+});
+
+describe("cursorPlaceOf", () => {
+  const engine: Model = { ...init, source: "Engine" };
+  const end = engineClementiSonatina().events.length - 1;
+
+  it("names the measure and beat of a note", () => {
+    expect(cursorPlaceOf(engine).place).toBe("Measure 1, beat 1");
+  });
+
+  it("counts the notes up to a note", () => {
+    expect(cursorPlaceOf(engine).count).toBe(`Note 1 of ${end}`);
+  });
+
+  it("names the end of the music", () => {
+    expect(cursorPlaceOf({ ...engine, eventIndex: end }).place).toBe("End");
+  });
+
+  it("says the end comes after the last note", () => {
+    expect(cursorPlaceOf({ ...engine, eventIndex: end }).count).toBe(
+      "After the last note",
+    );
   });
 });
 

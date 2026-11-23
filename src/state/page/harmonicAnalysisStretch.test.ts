@@ -83,4 +83,11 @@ describe("eventsIn", () => {
   it("takes every event when the stretch is unknown", () => {
     expect(eventsIn(analysis, undefined)).toEqual({ from: 0, to: 4 });
   });
+
+  it("takes the end of the music when the stretch reaches the end of the passage", () => {
+    const engine = engineClementiSonatina();
+    expect(eventsIn(engine, { start: 0, end: engine.length }).to).toBe(
+      engine.events.length,
+    );
+  });
 });

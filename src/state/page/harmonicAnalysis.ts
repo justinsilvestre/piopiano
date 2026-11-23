@@ -19,6 +19,7 @@ import {
 import type { ScoreSource } from "#state/effects/scoreEffects.ts";
 import * as SoundEffect from "#state/effects/soundEffects.ts";
 import type { Analysis, Layer } from "#state/harmonicAnalysis/analysis.ts";
+import { isEndOf } from "#state/harmonicAnalysis/analysisEnd.ts";
 import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import type { PieceScore } from "#state/harmonicAnalysis/piecePassage.ts";
@@ -441,10 +442,12 @@ function withChosen(chosenId: string | undefined, model: Model): Model {
   };
 }
 
-/** The page with the notes under its cursor sounded, when it has any and the sound is on. */
+/** The page with the notes under its cursor sounded, when it has any and the sound is on. Nothing begins at the end of the music. */
 function heardAt(output: SoundOutput, model: Model): Update<Model> {
-  const step = scoreStepOf(analysisOf(model), model.eventIndex);
-  const notes = model.notesStruck[step] ?? [];
+  const analysis = analysisOf(model);
+  const step = scoreStepOf(analysis, model.eventIndex);
+  const isEnd = isEndOf(analysis, model.eventIndex);
+  const notes = (!isEnd && model.notesStruck[step]) || [];
   return model.playsNotes && notes.length > 0
     ? updated(model, SoundEffect.playNotes(output, notes))
     : updated(model);

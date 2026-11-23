@@ -8,6 +8,7 @@ import type {
   Analysis,
   AnalysisNote,
 } from "#state/harmonicAnalysis/analysis.ts";
+import { noteEventCountOf } from "#state/harmonicAnalysis/analysisEnd.ts";
 import { heardUntil } from "#state/harmonicAnalysis/belief.ts";
 import type {
   ExpectationShown,
@@ -136,7 +137,7 @@ function ghostsOf(
   eventIndex: number,
   bars: readonly ExpectedBar[],
 ): readonly Ghost[] {
-  if (eventIndex >= analysis.events.length - 1) return [];
+  if (eventIndex >= noteEventCountOf(analysis) - 1) return [];
   const notes = new Map((analysis.notes ?? []).map((note) => [note.id, note]));
   const ghosts = new Map<string, Ghost>();
   for (const { expectation } of bars) {

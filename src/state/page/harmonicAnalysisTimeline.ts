@@ -13,6 +13,10 @@ import {
   rivalIdsBy,
 } from "#state/harmonicAnalysis/analysis.ts";
 import {
+  isEndOf,
+  noteEventCountOf,
+} from "#state/harmonicAnalysis/analysisEnd.ts";
+import {
   type Belief,
   beliefIn,
   changesAt,
@@ -348,18 +352,33 @@ export function groupLabelFormsOf(count: number): readonly string[] {
 
 /**
  * The horizontal position of a time on the score, in pixels: that of the first event at or after it.
- * A time after the last event takes the position of the score's step after the last event's, or the score's right edge.
+ * A time after the last note begins takes the position of the score's step after the last note's, or the score's right edge.
  */
 export function leftOf(
   analysis: Analysis,
   placement: Placement,
   time: number,
 ): number {
-  const onsets = onsetsOf(analysis);
-  const event = firstEventFrom(onsets, time);
-  if (event < onsets.length)
-    return placement.lefts[scoreStepOf(analysis, event)] ?? placement.width;
-  const last = scoreStepOf(analysis, onsets.length - 1);
+  const event = firstEventFrom(onsetsOf(analysis), time);
+  return event < noteEventCountOf(analysis)
+    ? (placement.lefts[scoreStepOf(analysis, event)] ?? placement.width)
+    : afterLastNoteLeft(analysis, placement);
+}
+
+/** The horizontal position of an event's dot, in pixels: that of its step on the score, or past the last note for the end of the music. */
+export function eventLeftOf(
+  analysis: Analysis,
+  placement: Placement,
+  eventIndex: number,
+): number | undefined {
+  return isEndOf(analysis, eventIndex)
+    ? afterLastNoteLeft(analysis, placement)
+    : placement.lefts[scoreStepOf(analysis, eventIndex)];
+}
+
+/** The position of the score's step after the last note's, or the score's right edge. */
+function afterLastNoteLeft(analysis: Analysis, placement: Placement): number {
+  const last = scoreStepOf(analysis, noteEventCountOf(analysis) - 1);
   const lastLeft = placement.lefts[last] ?? 0;
   const after = placement.lefts[last + 1];
   return after !== undefined && after > lastLeft ? after : placement.width;

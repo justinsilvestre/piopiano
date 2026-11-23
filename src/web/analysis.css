@@ -1445,6 +1445,12 @@ button.analysis-lane-name:hover {
   margin-block: calc(-1 * var(--score-trim, 0px));
 }
 
+/* At the end of the music the cursor stands after the last note, so the score marks no note. */
+
+.analysis-score.at-end img[id^="cursorImg"] {
+  visibility: hidden;
+}
+
 /* A narrow bar whose row is free to its right lets its label run on into that room. */
 
 .analysis-bar.spills {
