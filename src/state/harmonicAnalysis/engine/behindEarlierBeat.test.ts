@@ -165,6 +165,31 @@ const unpreparedNeighbour: readonly TestEvent[] = [
   { at: 1 / 2, notes: [right("E4", 1 / 4), right("D5", 1 / 4)] },
 ];
 
+/** A C-major triad with its C held over the downbeat of G and D under G, then A a sixteenth later and B, which resolves the C. */
+const embellishedSuspension: readonly TestEvent[] = [
+  {
+    at: 1 / 2,
+    notes: [
+      left("C3", 1 / 2),
+      right("E4", 1 / 2),
+      right("G4", 1 / 2),
+      right("C5", 9 / 16),
+    ],
+  },
+  { at: 1, notes: [left("G2", 1 / 2), right("D4", 1 / 2)] },
+  { at: 17 / 16, notes: [right("A4", 1 / 16)] },
+  { at: 9 / 8, notes: [right("B4", 3 / 8)] },
+  {
+    at: 3 / 2,
+    notes: [
+      left("C3", 1 / 2),
+      right("E4", 1 / 2),
+      right("G4", 1 / 2),
+      right("C5", 1 / 2),
+    ],
+  },
+];
+
 describe("behindEarlierBeat", () => {
   describe("where a chord's notes on a stronger earlier beat come before the notes that tell it apart", () => {
     const held = seventhAfterNotesHeld(1 / 4);
@@ -279,6 +304,15 @@ describe("behindEarlierBeat", () => {
         each.start,
       ]),
     ).toEqual([["E7", 0]]);
+  });
+
+  it("offers the chord from the downbeat over a suspension embellished by a weaker note that steps on", () => {
+    expect(
+      offeredBehind(embellishedSuspension).chords.map((each) => [
+        chordId(each.chord),
+        each.start,
+      ]),
+    ).toEqual([["G", 1]]);
   });
 
   it("offers the chord from the downbeat where a retardation delays its third", () => {
