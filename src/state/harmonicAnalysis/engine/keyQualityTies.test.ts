@@ -54,6 +54,23 @@ describe("inKeyOrder", () => {
     });
   });
 
+  describe("in A minor, over E and B", () => {
+    const e = hypothesis("E", "Major");
+    const em = hypothesis("E", "Minor");
+
+    it("keeps the order, since the readings differ in their third", () => {
+      expect(
+        ids(
+          inKeyOrder(
+            [em, e],
+            () => new Set([E, B]),
+            () => key("A", "Minor"),
+          ),
+        ),
+      ).toEqual(ids([em, e]));
+    });
+  });
+
   describe("in C minor, where the E sounds", () => {
     it("keeps the order", () => {
       expect(
