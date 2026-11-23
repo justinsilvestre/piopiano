@@ -20,24 +20,6 @@ describe("tensionRow on Clementi's Sonatina", () => {
     expect(tensionRow(analysis, 10, undefined).columnAt(11)).toBeUndefined();
   });
 
-  it("puts the goal of the cadence in the home key, as C major is heard throughout", () => {
-    expect(tensionRow(analysis, last, undefined).columnAt(45)?.key?.sum).toBe(
-      0,
-    );
-  });
-
-  it("measures the same note away from the home key under the rival reading in G major", () => {
-    expect(tensionRow(analysis, last, "key:0:G").columnAt(45)?.key?.sum).toBe(
-      7,
-    );
-  });
-
-  it("puts the chord of the cadence's goal at rest in its key under the rival reading in G major", () => {
-    expect(tensionRow(analysis, last, "key:0:G").columnAt(45)?.chord?.sum).toBe(
-      0,
-    );
-  });
-
   it("keeps the most likely way of hearing behind a rival reading", () => {
     expect(tensionRow(analysis, last, "key:0:G").behindAt?.(45)?.key?.sum).toBe(
       0,
@@ -46,6 +28,30 @@ describe("tensionRow on Clementi's Sonatina", () => {
 
   it("keeps nothing behind the most likely way of hearing", () => {
     expect(tensionRow(analysis, last, undefined).behindAt).toBeUndefined();
+  });
+
+  /**
+   * Hearings reviewed by ear in this project, with no source found for them.
+   * A test that a reading is offered stays hard. A test that a reading is preferred, or that another is absent, gives way to a change backed by a source that speaks to this place.
+   */
+  describe("reviewed by ear", () => {
+    it("puts the goal of the cadence in the home key, as C major is heard throughout", () => {
+      expect(tensionRow(analysis, last, undefined).columnAt(45)?.key?.sum).toBe(
+        0,
+      );
+    });
+
+    it("measures the same note away from the home key under the rival reading in G major", () => {
+      expect(tensionRow(analysis, last, "key:0:G").columnAt(45)?.key?.sum).toBe(
+        7,
+      );
+    });
+
+    it("puts the chord of the cadence's goal at rest in its key under the rival reading in G major", () => {
+      expect(
+        tensionRow(analysis, last, "key:0:G").columnAt(45)?.chord?.sum,
+      ).toBe(0);
+    });
   });
 });
 

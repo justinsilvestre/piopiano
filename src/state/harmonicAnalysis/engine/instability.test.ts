@@ -140,68 +140,80 @@ describe("instabilityAt on the opening of Clementi's Sonatina", () => {
       measures.includes(event.measureNumber) ? [index] : [],
     );
 
-  describe("as the whole passage leaves it, in the way of hearing that takes the G major offered beside C major", () => {
-    const last = snapshots.at(-1);
-    const way = last && wayOfHearingThrough(last.rankings, "key:0:G");
-    const inGMajor = (event: number) =>
-      last && way && instabilityAt(last.heard, last.hypotheses, way, event);
+  const last = snapshots.at(-1);
+  const way = last && wayOfHearingThrough(last.rankings, "key:0:G");
+  /** The instability of an event as the whole passage leaves it, in the way of hearing that takes the G major offered beside C major. */
+  const inGMajor = (event: number) =>
+    last && way && instabilityAt(last.heard, last.hypotheses, way, event);
 
-    it("puts the goal of the cadence in measure 8 7 away from the home key", () => {
-      expect(inGMajor(eventAt(8, 1))?.key?.sum).toBe(7);
-    });
-
-    it("puts the goal of the cadence in measure 8 at rest in its key", () => {
-      expect(inGMajor(eventAt(8, 1))?.chord?.sum).toBe(0);
-    });
-
-    it("puts the dominant of measure 7 5 away from its tonic", () => {
-      expect(inGMajor(eventAt(7, 4))?.chord?.sum).toBe(5);
-    });
-
-    it("measures the cadential six-four of measure 7 as the dominant it embellishes", () => {
+  /** Hearings that follow from a textbook rule about the place. Each test cites the source and page, and stays a hard test. */
+  describe("from a source", () => {
+    // Kostka, Payne & Almén, p. 135: the cadential I⁶₄ is no tonic triad; with the V it delays, it acts as the dominant.
+    it("measures the cadential six-four of measure 7 as the dominant it embellishes, in the way of hearing that takes G major", () => {
       expect(
         inGMajor(eventAt(7, 3))?.chord?.items.map((each) => each.kind),
       ).toEqual(["EmbellishedAwayFromTonic"]);
     });
 
-    it("stands the cadential six-four of measure 7 level with or above the dominant after it", () => {
-      expect(inGMajor(eventAt(7, 3))?.total).toBeGreaterThanOrEqual(
-        inGMajor(eventAt(7, 4))?.total ?? Infinity,
-      );
-    });
-  });
-
-  describe("as first heard", () => {
-    it("keeps measures 1 to 3 at 3 or below", () => {
-      expect(
-        Math.max(
-          ...eventsOf([1, 2, 3]).map(
-            (event) => instabilityOn(snapshots, event, true)?.total ?? 0,
-          ),
-        ),
-      ).toBeLessThanOrEqual(3);
-    });
-
-    it("holds the half cadence of measure 4 at 5 or more", () => {
-      expect(
-        Math.min(
-          ...eventsOf([4]).map(
-            (event) => instabilityOn(snapshots, event, true)?.total ?? 0,
-          ),
-        ),
-      ).toBeGreaterThanOrEqual(5);
-    });
-
-    it("measures the F♯ chord of measure 6 against the chord it is applied to", () => {
+    // Kostka, Payne & Almén, p. 272: a secondary function chord works as it would in the key of the chord it is applied to.
+    it("measures the F♯ chord of measure 6 against the chord it is applied to, as first heard", () => {
       expect(
         instabilityOn(snapshots, eventAt(6, 4), true)?.chord?.items.map(
           (each) => each.kind,
         ),
       ).toEqual(["ChordAwayFromTarget", "TargetAwayFromTonic"]);
     });
+  });
 
-    it("leaves the chord band absent before any chord is heard", () => {
-      expect(instabilityOn(snapshots, 0, true)?.chord).toBeUndefined();
+  /**
+   * Hearings reviewed by ear in this project, with no source found for them.
+   * A test that a reading is offered stays hard. A test that a reading is preferred, or that another is absent, gives way to a change backed by a source that speaks to this place.
+   */
+  describe("reviewed by ear", () => {
+    describe("as the whole passage leaves it, in the way of hearing that takes the G major offered beside C major", () => {
+      it("puts the goal of the cadence in measure 8 7 away from the home key", () => {
+        expect(inGMajor(eventAt(8, 1))?.key?.sum).toBe(7);
+      });
+
+      it("puts the goal of the cadence in measure 8 at rest in its key", () => {
+        expect(inGMajor(eventAt(8, 1))?.chord?.sum).toBe(0);
+      });
+
+      it("puts the dominant of measure 7 5 away from its tonic", () => {
+        expect(inGMajor(eventAt(7, 4))?.chord?.sum).toBe(5);
+      });
+
+      it("stands the cadential six-four of measure 7 level with or above the dominant after it", () => {
+        expect(inGMajor(eventAt(7, 3))?.total).toBeGreaterThanOrEqual(
+          inGMajor(eventAt(7, 4))?.total ?? Infinity,
+        );
+      });
+    });
+
+    describe("as first heard", () => {
+      it("keeps measures 1 to 3 at 3 or below", () => {
+        expect(
+          Math.max(
+            ...eventsOf([1, 2, 3]).map(
+              (event) => instabilityOn(snapshots, event, true)?.total ?? 0,
+            ),
+          ),
+        ).toBeLessThanOrEqual(3);
+      });
+
+      it("holds the half cadence of measure 4 at 5 or more", () => {
+        expect(
+          Math.min(
+            ...eventsOf([4]).map(
+              (event) => instabilityOn(snapshots, event, true)?.total ?? 0,
+            ),
+          ),
+        ).toBeGreaterThanOrEqual(5);
+      });
+
+      it("leaves the chord band absent before any chord is heard", () => {
+        expect(instabilityOn(snapshots, 0, true)?.chord).toBeUndefined();
+      });
     });
   });
 });

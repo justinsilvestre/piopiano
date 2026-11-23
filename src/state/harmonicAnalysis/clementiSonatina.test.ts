@@ -27,7 +27,11 @@ function outOfRange(): string[] {
   return [...found];
 }
 
-describe("clementiSonatina", () => {
+/**
+ * The hand-written analysis records how the passage was first heard, before the engine analysed it.
+ * These tests check that record, not the engine, which now hears measure 8 differently: it keeps C major likeliest at the cadence and offers G major beside it.
+ */
+describe("clementiSonatina, the record of the first hearing", () => {
   it("has one event for each of the passage's 53 steps", () => {
     expect(analysis.events).toHaveLength(53);
   });

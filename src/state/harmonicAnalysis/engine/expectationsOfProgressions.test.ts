@@ -45,25 +45,6 @@ describe("progressionExpectations", () => {
       ).toBe("ii⁶ to V");
     });
 
-    it("is met by the tonic six-four before the cadence in measure 7 of the Clementi", () => {
-      expect(
-        raised(
-          clementi,
-          "predominant-leads-to-dominant:numeral:chord:39-41:Am:G",
-        )?.answers.filter(
-          (each) =>
-            each.by.kind === "Reading" &&
-            each.by.hypothesisId === "chord:41-43:G",
-        ),
-      ).toEqual([
-        {
-          outcome: "Met",
-          at: 41,
-          by: { kind: "Reading", hypothesisId: "chord:41-43:G" },
-        },
-      ]);
-    });
-
     it("is met by V", () => {
       expect(
         outcomesOf(
@@ -90,19 +71,6 @@ describe("progressionExpectations", () => {
   });
 
   describe("of a progression under way", () => {
-    const TONIC_DOMINANT_TONIC =
-      "tonic-dominant-tonic:progression:TonicDominantTonic:numeral:chord:0-18:C:C";
-
-    it("is met where the tonic returns in measure 5 of the Clementi", () => {
-      expect(raised(clementi, TONIC_DOMINANT_TONIC)?.answers).toEqual([
-        {
-          outcome: "Met",
-          at: 26,
-          by: { kind: "Reading", hypothesisId: "numeral:chord:26:C:C" },
-        },
-      ]);
-    });
-
     it("stays open while its last function has not come", () => {
       expect(
         outcomesOf(
@@ -128,6 +96,45 @@ describe("progressionExpectations", () => {
           "tonic-subdominant-dominant-tonic:progression:TonicSubdominantDominantTonic:numeral:chord:0:C:C",
         ),
       ).toEqual(["Met"]);
+    });
+  });
+
+  /** Hearings of Clementi's Sonatina, Op. 36 No. 1, that follow from a textbook rule about the place. Each test cites the source and page, and stays a hard test. */
+  describe("on the opening of Clementi's Sonatina, from a source", () => {
+    // Kostka, Payne & Almén, p. 135: between ii⁶ and V, a cadential I⁶₄ delays the V, and the two together act as the dominant.
+    it("is met, for the predominant of measure 7, by the tonic six-four before the cadence", () => {
+      expect(
+        raised(
+          clementi,
+          "predominant-leads-to-dominant:numeral:chord:39-41:Am:G",
+        )?.answers.filter(
+          (each) =>
+            each.by.kind === "Reading" &&
+            each.by.hypothesisId === "chord:41-43:G",
+        ),
+      ).toEqual([
+        {
+          outcome: "Met",
+          at: 41,
+          by: { kind: "Reading", hypothesisId: "chord:41-43:G" },
+        },
+      ]);
+    });
+
+    // Kostka, Payne & Almén, p. 99: a tonic prolonged through a four-measure phrase that ends on V, followed by a second phrase beginning on the tonic, makes a large I–V–I.
+    it("is met, for the progression under way from measure 1, where the tonic returns in measure 5", () => {
+      expect(
+        raised(
+          clementi,
+          "tonic-dominant-tonic:progression:TonicDominantTonic:numeral:chord:0-18:C:C",
+        )?.answers,
+      ).toEqual([
+        {
+          outcome: "Met",
+          at: 26,
+          by: { kind: "Reading", hypothesisId: "numeral:chord:26:C:C" },
+        },
+      ]);
     });
   });
 });

@@ -25,7 +25,11 @@ const isBassInMeasure4 = (midi: number) =>
     return each.midi === midi && onset >= 3 && onset < 4;
   });
 
-describe("bassNotesAt, in measure 4 of Clementi's Sonatina", () => {
+/**
+ * Hearings reviewed by ear in this project, with no source found for them.
+ * A test that a reading is offered stays hard. A test that a reading is preferred, or that another is absent, gives way to a change backed by a source that speaks to this place.
+ */
+describe("bassNotesAt, in measure 4 of Clementi's Sonatina, reviewed by ear", () => {
   it("takes the low G as the bass", () => {
     expect(isBassInMeasure4(43)).toBe(true);
   });
