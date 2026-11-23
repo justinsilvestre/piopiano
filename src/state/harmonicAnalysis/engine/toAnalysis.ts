@@ -313,15 +313,32 @@ function claimOf(
     : `${hypothesis.claim} ${BEHIND_CLAIMS[behind] ?? BEHIND_CLAIM}`;
 }
 
-/** What a chord offered behind the preferred chord is, by the rule that offers it, as the screen says it beside the chord's own claim. */
+/**
+ * What a chord offered behind the preferred chord is, by the rule that offers it, as the screen says it beside the chord's own claim.
+ * Only the first two are the preferred chord's own notes heard again; the others are other chords the music could be heard as.
+ */
 const BEHIND_CLAIMS: Readonly<Record<string, string>> = {
   earlierBeat:
     "It is a second hearing of the likelier chord, as if it began on this stronger beat.",
   oldChordThroughBeat:
     "It is a second hearing of these notes, as if the chord before were held until the new chord's notes arrive.",
+  oneFunction:
+    "The same notes can be heard as this chord or as the likelier one, and the two chords do the same job in the key.",
+  loneLine:
+    "The beat begins with one note on its own, and this chord is one that note could belong to.",
+  oneMember:
+    "At the start of the beat only the bass belongs to this chord, and the notes above it move by step into it.",
+  rootAndSeventh:
+    "Its root and its seventh sound here, and those two notes can stand for the whole chord.",
+  dominantSeventh:
+    "The likelier chord's notes are the upper notes of this seventh chord, and its root is heard close by.",
+  withoutDissonance:
+    "It leaves out one of the likelier chord's notes, hearing that note as a decoration that moves on by step.",
+  embellishingChord:
+    "Its notes each move on by step, so it can be heard as a brief chord in passing within the likelier one.",
 };
 const BEHIND_CLAIM =
-  "It is a second hearing of the notes of the likelier chord here.";
+  "It is another way of hearing the music where the likelier chord sounds.";
 
 function bassNoteNameOf(
   observations: Observations,

@@ -119,9 +119,9 @@ function withGroupsAndPhrasesJoined(
 /**
  * The bars of the chords row with each group of rivals in place of its readings: one bar over the group's stretch, standing for its likeliest reading,
  * and the groups by the id of that reading. The chords heard are those for which `isHeard` holds.
- * A chord offered behind a chord heard is a second hearing of that chord's notes, not a rival, so it keeps its own bar,
+ * A chord offered behind a chord heard is another reading beside that chord, not a rival, so it keeps its own bar,
  * and rivals of the same notes gather around it as around a chord heard. One offered behind a rival is gathered with the rivals,
- * unless it has the name of a chord offered behind a chord heard over the same music, as the same second hearing reached from a rival.
+ * unless it has the name of a chord offered behind a chord heard over the same music, as the same reading reached from a rival.
  */
 export function withChordGroups(
   analysis: Analysis,
