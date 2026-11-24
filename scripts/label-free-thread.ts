@@ -6,8 +6,11 @@
 import { parentPort } from "node:worker_threads";
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
 import { observe } from "#state/harmonicAnalysis/engine/observations/observations.ts";
-import { type Passage, passageOf } from "../benchmarks/reference-passage.ts";
-import { placeOf } from "../benchmarks/time-place.ts";
+import {
+  type Passage,
+  passageOf,
+} from "../benchmarks/references/reference-passage.ts";
+import { placeOf } from "../benchmarks/references/time-place.ts";
 import { extractedMeasures, extractedSteps } from "./extracted-score.ts";
 import { checksReportOf } from "./harmonic-analysis-report.ts";
 import type { Stretches } from "./label-free-figures.ts";

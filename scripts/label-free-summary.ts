@@ -2,7 +2,7 @@
  * Summarises the checks that need no expert's analysis over a spread of pieces: a table per check with a row for each piece, each kind, and all of them,
  * and the same figures by section, row, and figure for comparing two runs.
  */
-import type { SummaryFigures } from "../benchmarks/summary-figures.ts";
+import type { SummaryFigures } from "../benchmarks/runs/summary-figures.ts";
 import type { LayerFigures, PassageFigures } from "./label-free-figures.ts";
 import type { ScreenFigures } from "./label-free-screen.ts";
 import type { ScreenPlaces } from "./label-free-screen-places.ts";

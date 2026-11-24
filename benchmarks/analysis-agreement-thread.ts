@@ -11,19 +11,19 @@ import {
   extractedMeasures,
   extractedSteps,
 } from "../scripts/extracted-score.ts";
+import { isPrepared, screenLinkOf } from "./references/screen-passage.ts";
 import {
   type PieceJob,
   type PreparedPiece,
   preparedPiece,
   scoredPiece,
-} from "./piece-agreement.ts";
-import { pieceReport } from "./piece-agreement-report.ts";
+} from "./runs/piece-agreement.ts";
+import { pieceReport } from "./runs/piece-agreement-report.ts";
 import {
   loadedPiece,
   type SavedLabel,
   savePiece,
-} from "./saved-engine-output.ts";
-import { isPrepared, screenLinkOf } from "./screen-passage.ts";
+} from "./runs/saved-engine-output.ts";
 
 /** Where the engine's snapshots come from: the engine, saving them to the folder if one is given, or the folder they were saved to. */
 export type EngineOutput =

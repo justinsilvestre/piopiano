@@ -12,7 +12,7 @@ import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
-import { parseTable, phraseStarts } from "./phrase-starts.ts";
+import { parseTable, phraseStarts } from "./references/phrase-starts.ts";
 
 const run = promisify(execFile);
 const mscore =

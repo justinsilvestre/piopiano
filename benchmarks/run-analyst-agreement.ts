@@ -12,11 +12,14 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { candidatesSection } from "./analyst-candidates.ts";
-import { pieceReport } from "./analyst-piece-report.ts";
-import { type Pair, type Piece, readPiece } from "./analyst-pieces.ts";
-import { agreementTable, disagreementTable } from "./analyst-report.ts";
-import { summedPairTotals } from "./analyst-totals.ts";
+import { candidatesSection } from "./analysts/analyst-candidates.ts";
+import { pieceReport } from "./analysts/analyst-piece-report.ts";
+import { type Pair, type Piece, readPiece } from "./analysts/analyst-pieces.ts";
+import {
+  agreementTable,
+  disagreementTable,
+} from "./analysts/analyst-report.ts";
+import { summedPairTotals } from "./analysts/analyst-totals.ts";
 
 const outputFolder = path.join(
   import.meta.dirname,

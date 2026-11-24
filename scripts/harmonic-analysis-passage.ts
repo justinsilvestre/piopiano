@@ -2,25 +2,25 @@
  * Prepares a passage of a reference piece for the analysis screen, for looking at a place in development.
  *
  * Usage: node scripts/harmonic-analysis-passage.ts <Corpus folder> <piece> [--until <measure>] [--tavern <folder>] [--beethoven <folder>]
- * The piece is named as in `benchmarks/reference-set.ts`, such as "Mozart K545/1" or "Beethoven WoO_64 theme". The passage runs from its first measure
+ * The piece is named as in `benchmarks/references/reference-set.ts`, such as "Mozart K545/1" or "Beethoven WoO_64 theme". The passage runs from its first measure
  * to the given one in the experts' numbering, or as far as the benchmark analyses the piece. It is written to `.cache/analysis-passages/<name>.json`,
  * which the development server serves, and the script prints the address that opens it.
  */
 import fs from "node:fs";
 import path from "node:path";
-import { preparedPassageOf } from "../benchmarks/prepared-passage.ts";
+import { preparedPassageOf } from "../benchmarks/references/prepared-passage.ts";
 import {
   extractionNameOf,
   pathsOf,
   piecesOf,
   REFERENCE_PIANO_PARTS,
   type ReferencePiece,
-} from "../benchmarks/reference-set.ts";
+} from "../benchmarks/references/reference-set.ts";
 import {
   PASSAGES_FOLDER,
   passageNameOf,
-} from "../benchmarks/screen-passage.ts";
-import { themeEndOf } from "../benchmarks/theme-end.ts";
+} from "../benchmarks/references/screen-passage.ts";
+import { themeEndOf } from "../benchmarks/references/theme-end.ts";
 import { extractedMeasures, extractedSteps } from "./extracted-score.ts";
 import { buildExtractionBundle } from "./extraction-bundle.ts";
 import { openExtractionCache } from "./extraction-cache.ts";

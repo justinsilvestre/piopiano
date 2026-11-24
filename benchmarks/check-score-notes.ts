@@ -21,21 +21,21 @@ import { openExtractionCache } from "../scripts/extraction-cache.ts";
 import { withScratch } from "../scripts/headless-app.ts";
 import { readMusicXmlFile } from "../scripts/music-xml-file.ts";
 import { hashFile } from "../scripts/stamped-files.ts";
-import { correctedAnalysis } from "./analysis-errata.ts";
-import { preparedPiece } from "./piece-agreement.ts";
-import { type Planned, plannedPieces } from "./planned-pieces.ts";
+import { correctedAnalysis } from "./references/analysis-errata.ts";
+import { type Planned, plannedPieces } from "./references/planned-pieces.ts";
 import {
   extractionNameOf,
   piecesOf,
   REFERENCE_PIANO_PARTS,
   type SetName,
-} from "./reference-set.ts";
+} from "./references/reference-set.ts";
 import {
   extractedNotesOf,
   type NoteDifference,
   noteDifferencesOf,
   writtenNotesOf,
-} from "./score-notes.ts";
+} from "./references/score-notes.ts";
+import { preparedPiece } from "./runs/piece-agreement.ts";
 
 const root = path.join(import.meta.dirname, "..");
 const scoresFolder = path.join(import.meta.dirname, "reference-scores");

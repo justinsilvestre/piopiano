@@ -18,8 +18,8 @@ import {
   manifestOf,
   rowsOfManifest,
   sourceNameOf,
-} from "./beethoven-conversion.ts";
-import { piecesOf } from "./reference-set.ts";
+} from "./references/beethoven-conversion.ts";
+import { piecesOf } from "./references/reference-set.ts";
 
 const MUSESCORE = "/Applications/MuseScore 4.app/Contents/MacOS/mscore";
 

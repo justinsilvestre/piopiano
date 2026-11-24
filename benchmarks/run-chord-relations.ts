@@ -16,29 +16,33 @@ import {
   extractedMeasures,
   extractedSteps,
 } from "../scripts/extracted-score.ts";
-import { type Parting, partingOf } from "./agreed-partings.ts";
+import { comparedSpansOf } from "./analysts/analyst-comparison.ts";
+import { type Parting, partingOf } from "./readings/agreed-partings.ts";
 import {
   type AgreedStretch,
   agreedStretchesOfLabels,
   agreedStretchesOfSpans,
-} from "./agreed-readings.ts";
-import { correctedAnalysis } from "./analysis-errata.ts";
-import { comparedSpansOf } from "./analyst-comparison.ts";
-import { CHORD_RELATIONS, chordRelationOf } from "./chord-relation.ts";
-import { expertTimelineOf } from "./expert-timeline.ts";
-import { alignmentOf, isClearlyAligned } from "./label-fit.ts";
-import { type PreparedPiece, preparedPiece } from "./piece-agreement.ts";
-import { placeLabels } from "./place-labels.ts";
-import { type ReadingAt, readingAt, standingOf } from "./reading-standing.ts";
+} from "./readings/agreed-readings.ts";
+import { CHORD_RELATIONS, chordRelationOf } from "./readings/chord-relation.ts";
+import {
+  type ReadingAt,
+  readingAt,
+  standingOf,
+} from "./readings/reading-standing.ts";
+import { stretchesOf } from "./readings/time-agreement.ts";
+import { correctedAnalysis } from "./references/analysis-errata.ts";
+import { expertTimelineOf } from "./references/expert-timeline.ts";
+import { alignmentOf, isClearlyAligned } from "./references/label-fit.ts";
+import { placeLabels } from "./references/place-labels.ts";
 import {
   extractionNameOf,
   pathsOf,
   piecesOf,
   type ReferencePiece,
   type SetName,
-} from "./reference-set.ts";
-import { fileNameOf, loadedPiece } from "./saved-engine-output.ts";
-import { stretchesOf } from "./time-agreement.ts";
+} from "./references/reference-set.ts";
+import { type PreparedPiece, preparedPiece } from "./runs/piece-agreement.ts";
+import { fileNameOf, loadedPiece } from "./runs/saved-engine-output.ts";
 
 const root = path.join(import.meta.dirname, "..");
 const MOMENTS = ["At the time", "In hindsight"] as const;

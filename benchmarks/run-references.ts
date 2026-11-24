@@ -19,8 +19,12 @@ import { openExtractionCache } from "../scripts/extraction-cache.ts";
 import { startAppThreads, withScratch } from "../scripts/headless-app.ts";
 import { hashFile } from "../scripts/stamped-files.ts";
 import keyReferences from "./key-reference.json" with { type: "json" };
-import { keyShares, precision, recall } from "./reference-scoring.ts";
-import { REFERENCE_PIANO_PARTS } from "./reference-set.ts";
+import {
+  keyShares,
+  precision,
+  recall,
+} from "./references/reference-scoring.ts";
+import { REFERENCE_PIANO_PARTS } from "./references/reference-set.ts";
 
 const scoresFolder = path.join(import.meta.dirname, "reference-scores");
 const phrasesFolder = path.join(scoresFolder, "phrases");

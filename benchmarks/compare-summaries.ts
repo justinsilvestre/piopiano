@@ -6,8 +6,8 @@
  * `--changed` leaves out the figures that are the same in both runs.
  */
 import fs from "node:fs";
-import { comparisonTable } from "./summary-comparison.ts";
-import type { SummaryFigures } from "./summary-figures.ts";
+import { comparisonTable } from "./changes/summary-comparison.ts";
+import type { SummaryFigures } from "./runs/summary-figures.ts";
 
 const args = process.argv.slice(2);
 const [before, after] = args.filter((arg) => !arg.startsWith("--"));

@@ -13,9 +13,9 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import type { PermittedLoss } from "./permitted-losses.ts";
-import { placeChangesReport } from "./place-changes-report.ts";
-import { type Run, summaryPiecesOf } from "./summary-piece.ts";
+import type { PermittedLoss } from "./changes/permitted-losses.ts";
+import { placeChangesReport } from "./changes/place-changes-report.ts";
+import { type Run, summaryPiecesOf } from "./runs/summary-piece.ts";
 
 const args = process.argv.slice(2);
 const flagValue = (flag: string) => {

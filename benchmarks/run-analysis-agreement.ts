@@ -31,13 +31,6 @@ import { openExtractionCache } from "../scripts/extraction-cache.ts";
 import { withScratch } from "../scripts/headless-app.ts";
 import { hashFile } from "../scripts/stamped-files.ts";
 import { startThreadPool } from "../scripts/thread-pool.ts";
-import {
-  type LeftOut,
-  type PieceResult,
-  READING_THE_FIGURES,
-  summaryMarkdown,
-  totalsMarkdown,
-} from "./agreement-summary.ts";
 import type {
   EngineOutput,
   PieceRequest,
@@ -45,23 +38,30 @@ import type {
 import {
   correctedAnalysis,
   correctedHarmoniesTable,
-} from "./analysis-errata.ts";
-import { dcmlHarmoniesFileOf } from "./cadence-labels.ts";
-import {
-  checkedOutEngine,
-  committedEngine,
-  engineName,
-} from "./engine-version.ts";
-import { type Planned, plannedPieces } from "./planned-pieces.ts";
+} from "./references/analysis-errata.ts";
+import { dcmlHarmoniesFileOf } from "./references/cadence-labels.ts";
+import { type Planned, plannedPieces } from "./references/planned-pieces.ts";
 import {
   extractionNameOf,
   piecesOf,
   REFERENCE_PIANO_PARTS,
   type ReferencePiece,
   type SetName,
-} from "./reference-set.ts";
-import { fileNameOf, problemsOfSaved } from "./saved-engine-output.ts";
-import { figuresOfSummary } from "./summary-figures.ts";
+} from "./references/reference-set.ts";
+import {
+  type LeftOut,
+  type PieceResult,
+  READING_THE_FIGURES,
+  summaryMarkdown,
+  totalsMarkdown,
+} from "./runs/agreement-summary.ts";
+import {
+  checkedOutEngine,
+  committedEngine,
+  engineName,
+} from "./runs/engine-version.ts";
+import { fileNameOf, problemsOfSaved } from "./runs/saved-engine-output.ts";
+import { figuresOfSummary } from "./runs/summary-figures.ts";
 
 const root = path.join(import.meta.dirname, "..");
 const scoresFolder = path.join(import.meta.dirname, "reference-scores");

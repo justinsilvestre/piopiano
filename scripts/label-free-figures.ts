@@ -6,8 +6,8 @@
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { pitchClassOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
-import { momentTallyOf } from "../benchmarks/moment-readings.ts";
-import { isShownAt } from "../benchmarks/shown-at.ts";
+import { momentTallyOf } from "../benchmarks/readings/moment-readings.ts";
+import { isShownAt } from "../benchmarks/readings/shown-at.ts";
 
 type Reading = Pick<Snapshot, "heard" | "hypotheses" | "rankings">;
 

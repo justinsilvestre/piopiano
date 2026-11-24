@@ -9,10 +9,13 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { mergedRestsOn } from "./layer-grounds.ts";
-import type { RestsOnTable } from "./rests-on.ts";
-import { restsOnChangeLines, restsOnChangesOf } from "./rests-on-changes.ts";
-import { type SummaryPiece, summaryPiecesOf } from "./summary-piece.ts";
+import { mergedRestsOn } from "./changes/layer-grounds.ts";
+import type { RestsOnTable } from "./changes/rests-on.ts";
+import {
+  restsOnChangeLines,
+  restsOnChangesOf,
+} from "./changes/rests-on-changes.ts";
+import { type SummaryPiece, summaryPiecesOf } from "./runs/summary-piece.ts";
 
 const ROOT = path.join(import.meta.dirname, "..");
 const SAVED = path.join(ROOT, "benchmarks", "rests-on-table.json");
