@@ -1,16 +1,26 @@
 /** Numerals of chords offered behind, which the page shows beside the numerals the interpretation followed takes, though it leaves them out. */
 import {
   type Analysis,
+  dependentIdsAt,
   groundIdsAt,
   hypothesisOf,
   type Layer,
 } from "#state/harmonicAnalysis/analysis.ts";
-import { type Belief, beliefIn } from "#state/harmonicAnalysis/belief.ts";
+import {
+  type Belief,
+  beliefIn,
+  compareByLikelihood,
+} from "#state/harmonicAnalysis/belief.ts";
+import { borrowedChord } from "#state/harmonicAnalysis/patterns/chromaticChord.ts";
+import { diatonicChord } from "#state/harmonicAnalysis/patterns/numeral.ts";
 
 /**
  * Whether a numeral names a chord offered behind another chord, one that rests on that other chord and sounds with it,
  * where the interpretation takes a numeral of the other chord in the same key. A chord that only follows the one it rests on is not offered behind it.
  * Such a numeral is a second way of hearing the same notes in the key heard there.
+ * A chord that would be borrowed from the parallel mode in that key, such as F major in G major, is not a second hearing of notes in that key:
+ * where it is diatonic in another key the interpretation takes there, as C major around a tonicization of G, its numeral in that key is shown instead,
+ * the likeliest where there are several.
  */
 export function behindNumeralTakenFilter(
   analysis: Analysis,
@@ -32,17 +42,81 @@ export function behindNumeralTakenFilter(
       second.start < (first.end ?? Number.POSITIVE_INFINITY)
     );
   };
-  return ({ hypothesis }) => {
-    const grounds = groundsOf(hypothesis.id);
-    const keys = inLayer(grounds, "Key");
-    return inLayer(grounds, "Harmony").some((chord) =>
-      inLayer(groundsOf(chord), "Harmony").some(
-        (leader) =>
-          isHeardTogether(chord, leader) &&
-          keys.some((key) => takenKeysByChord(leader).has(key)),
-      ),
+  const takenKeysBehind = (chord: string) =>
+    inLayer(groundsOf(chord), "Harmony")
+      .filter((leader) => isHeardTogether(chord, leader))
+      .flatMap((leader) => [...takenKeysByChord(leader)]);
+  const isKeyTakenOver = (key: string, chord: string) => {
+    const keySpan = spanOf(key);
+    const chordSpan = spanOf(chord);
+    return (
+      memberIds.has(key) &&
+      keySpan !== undefined &&
+      chordSpan !== undefined &&
+      keySpan.start < (chordSpan.end ?? Number.POSITIVE_INFINITY) &&
+      chordSpan.start < (keySpan.end ?? Number.POSITIVE_INFINITY)
     );
   };
+  const diatonicInstead = diatonicFinder(
+    analysis,
+    eventIndex,
+    (numeral, chord) =>
+      inLayer(groundsOf(numeral), "Key").some((key) =>
+        isKeyTakenOver(key, chord),
+      ),
+  );
+  return ({ hypothesis }) => {
+    const grounds = groundsOf(hypothesis.id);
+    const chords = inLayer(grounds, "Harmony");
+    const isInTakenKey = (chord: string) =>
+      inLayer(grounds, "Key").some((key) =>
+        takenKeysBehind(chord).includes(key),
+      );
+    if (hypothesis.pattern?.id === borrowedChord.id)
+      return chords.some(
+        (chord) => isInTakenKey(chord) && diatonicInstead(chord) === undefined,
+      );
+    return chords.some(
+      (chord) =>
+        isInTakenKey(chord) ||
+        (diatonicInstead(chord) === hypothesis.id &&
+          numeralsOf(analysis, eventIndex, chord).some(
+            (numeral) =>
+              numeral.hypothesis.pattern?.id === borrowedChord.id &&
+              groundsOf(numeral.hypothesis.id).some((key) =>
+                takenKeysBehind(chord).includes(key),
+              ),
+          )),
+    );
+  };
+}
+
+/** Finds the likeliest diatonic numeral the notes leave standing of a chord, by id, among those in a key the interpretation takes over it. */
+function diatonicFinder(
+  analysis: Analysis,
+  eventIndex: number,
+  isInKeyTaken: (numeral: string, chord: string) => boolean,
+): (chord: string) => string | undefined {
+  return (chord) =>
+    numeralsOf(analysis, eventIndex, chord)
+      .filter(
+        (numeral) =>
+          numeral.standing === "Live" &&
+          numeral.hypothesis.pattern?.id === diatonicChord.id &&
+          isInKeyTaken(numeral.hypothesis.id, chord),
+      )
+      .sort(compareByLikelihood)[0]?.hypothesis.id;
+}
+
+function numeralsOf(
+  analysis: Analysis,
+  eventIndex: number,
+  chord: string,
+): readonly Belief[] {
+  return dependentIdsAt(analysis, eventIndex, chord).flatMap((id) => {
+    const belief = beliefIn(analysis, id, eventIndex);
+    return belief?.hypothesis.layer === "Function" ? [belief] : [];
+  });
 }
 
 /** Finds the keys of the numerals the interpretation takes of a chord, worked out once for each chord asked about. */
