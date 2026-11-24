@@ -20,9 +20,9 @@ import { pitchClassesOf } from "#state/harmonicAnalysis/patterns/chord.ts";
 import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 import { analysisOfRecord } from "#state/harmonicAnalysis/record/analysisOfRecord.ts";
 import { AnalysisRecord } from "#state/harmonicAnalysis/record/analysisRecord.ts";
-import { bassesDrawnAt } from "#state/page/harmonicAnalysisBassDrawn.ts";
-import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
-import { lanes } from "#state/page/harmonicAnalysisTimeline.ts";
+import { bassesDrawnAt } from "#state/page/harmonicAnalysis/bassDrawn.ts";
+import { interpretationFollowed } from "#state/page/harmonicAnalysis/interpretations.ts";
+import { lanes } from "#state/page/harmonicAnalysis/timeline.ts";
 import type { BassPair, DrawnBar, KeyPair } from "./label-free-screen.ts";
 
 /** What the screen draws at each event, in order. */

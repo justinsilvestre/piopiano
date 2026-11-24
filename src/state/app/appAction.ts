@@ -37,7 +37,7 @@ import {
 import {
   type HarmonicAnalysisAction,
   harmonicAnalysisActions,
-} from "#state/page/harmonicAnalysisActions.ts";
+} from "#state/page/harmonicAnalysis/harmonicAnalysisActions.ts";
 import { type HeaderAction, headerActions } from "#state/page/headerActions.ts";
 import { type HomeAction, homeActions } from "#state/page/homeActions.ts";
 import {

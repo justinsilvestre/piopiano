@@ -7,7 +7,7 @@ import type { ChordHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.
 import {
   chordGroupsOf,
   type Sonority,
-} from "#state/page/harmonicAnalysisChordGroups.ts";
+} from "#state/page/harmonicAnalysis/chordGroups.ts";
 
 type Reading = Pick<Snapshot, "heard" | "rankings">;
 

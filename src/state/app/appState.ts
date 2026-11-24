@@ -13,7 +13,7 @@ import * as Midi from "#state/midi.ts";
 import * as Collection from "#state/page/collection.ts";
 import type * as Exercise from "#state/page/exercise.ts";
 import * as ExerciseSamples from "#state/page/exerciseSamples.ts";
-import * as HarmonicAnalysis from "#state/page/harmonicAnalysis.ts";
+import * as HarmonicAnalysis from "#state/page/harmonicAnalysis/harmonicAnalysis.ts";
 import * as Home from "#state/page/home.ts";
 import * as Library from "#state/page/library.ts";
 import type * as Piece from "#state/page/piece.ts";

@@ -11,7 +11,7 @@ import { storageActionTypes } from "#state/effects/storageActionTypes.ts";
 import { collectionActionTypes } from "#state/page/collectionActionTypes.ts";
 import { exerciseActionTypes } from "#state/page/exerciseActionTypes.ts";
 import { exerciseSamplesActionTypes } from "#state/page/exerciseSamplesActionTypes.ts";
-import { harmonicAnalysisActionTypes } from "#state/page/harmonicAnalysisActionTypes.ts";
+import { harmonicAnalysisActionTypes } from "#state/page/harmonicAnalysis/harmonicAnalysisActionTypes.ts";
 import { headerActionTypes } from "#state/page/headerActionTypes.ts";
 import { homeActionTypes } from "#state/page/homeActionTypes.ts";
 import { libraryActionTypes } from "#state/page/libraryActionTypes.ts";
