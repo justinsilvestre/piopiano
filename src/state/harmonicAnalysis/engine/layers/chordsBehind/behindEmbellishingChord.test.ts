@@ -32,6 +32,33 @@ const neighbourSixFour = (at: number): readonly TestEvent[] => [
   ...cadence,
 ];
 
+/** i in A minor, then v⁶ struck on the half beat before beat 3 as the bass passes down to iv⁶, its notes each going on by step. */
+const passingOnHalfBeat: readonly TestEvent[] = [
+  { at: 0, notes: [left("A2", 0.375), left("C3", 0.375), right("C5", 0.125)] },
+  { at: 0.125, notes: [right("A4", 0.125)] },
+  { at: 0.25, notes: [right("C5", 0.125)] },
+  {
+    at: 0.375,
+    notes: [left("G2", 0.125), left("B2", 0.125), right("E5", 0.125)],
+  },
+  { at: 0.5, notes: [left("F2", 0.375), left("A2", 0.375), right("D5", 0.5)] },
+  ...cadence,
+];
+
+/** I, then V⁶ struck on the half beat before beat 3 as the bass passes down to vi, its G struck again and its other notes going on by step. */
+const passingWithCommonTone: readonly TestEvent[] = [
+  {
+    at: 0,
+    notes: [left("C3", 0.375), right("E4", 0.375), right("G4", 0.375)],
+  },
+  {
+    at: 0.375,
+    notes: [left("B2", 0.125), right("D4", 0.125), right("G4", 0.125)],
+  },
+  { at: 0.5, notes: [left("A2", 0.5), right("C4", 0.5), right("E4", 0.5)] },
+  ...cadence,
+];
+
 /** The likelihood of the chord offered behind another by this rule at the end of the passage, from the event given, by chord. */
 function likelihoodBehind(
   events: readonly TestEvent[],
@@ -55,9 +82,23 @@ function likelihoodBehind(
 }
 
 describe("behindEmbellishingChord", () => {
-  describe("over a neighbour six-four struck between beats", () => {
+  describe("over a neighbour six-four struck between half beats", () => {
     it("offers nothing", () => {
-      expect(likelihoodBehind(neighbourSixFour(0.375), 1, "F")).toBe(0);
+      expect(likelihoodBehind(neighbourSixFour(0.3125), 1, "F")).toBe(0);
+    });
+  });
+
+  describe("over a passing chord struck on the half beat", () => {
+    it("offers it", () => {
+      expect(likelihoodBehind(passingOnHalfBeat, 3, "Em")).toBeGreaterThan(0);
+    });
+  });
+
+  describe("over a passing chord that strikes a note of the chord around it again", () => {
+    it("offers it", () => {
+      expect(likelihoodBehind(passingWithCommonTone, 1, "G")).toBeGreaterThan(
+        0,
+      );
     });
   });
 });
