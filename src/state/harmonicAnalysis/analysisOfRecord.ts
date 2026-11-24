@@ -4,9 +4,9 @@ import type {
   AnalysisNote,
 } from "#state/harmonicAnalysis/analysis.ts";
 import type { AnalysisRecord } from "#state/harmonicAnalysis/analysisRecord.ts";
-import { lineOf } from "#state/harmonicAnalysis/observations/lineOf.ts";
-import { beatLengthOf } from "#state/harmonicAnalysis/observations/metricWeight.ts";
-import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
+import { lineOf } from "#state/harmonicAnalysis/engine/observations/lineOf.ts";
+import { beatLengthOf } from "#state/harmonicAnalysis/engine/observations/metricWeight.ts";
+import type { Observations } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 
 /** What the analysis takes from the passage itself rather than from its notes, and the notes' measures and numbering where the passage gives them. */
 type PassageShown = Pick<
@@ -68,7 +68,7 @@ function fromNotesOf(record: AnalysisRecord): FromNotes {
   return found;
 }
 
-/** The notes as `engine/toAnalysis.ts` gives them, each with the first note of its line. */
+/** The notes as `engine/output/toAnalysis.ts` gives them, each with the first note of its line. */
 function notesOf(observations: Observations): readonly AnalysisNote[] {
   return observations.notes.map((note) => ({
     id: note.id,

@@ -2,16 +2,17 @@
  * Whether what the analysis hears matches an expert's key or chord, judged by pitch classes rather than spelling.
  * A cadential six-four counts as the same chord whether it is read as a tonic six-four or as the dominant, as in the experts' comparison.
  */
-import {
-  inversionStretchesOf,
-  memberInBassAt,
-} from "#state/harmonicAnalysis/engine/bassUnder.ts";
+
 import type {
   ChordHypothesis,
   HeldChordHypothesis,
   PedalHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
+import {
+  inversionStretchesOf,
+  memberInBassAt,
+} from "#state/harmonicAnalysis/engine/layers/chords/bassUnder.ts";
+import { pitchClassOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import type { Chord, Quality } from "#state/harmonicAnalysis/patterns/chord.ts";
 import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 import type { ExpertChord, TriadQuality } from "./chord-of-numeral.ts";

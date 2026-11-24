@@ -2,7 +2,7 @@
 import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
 import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
 import { chordForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
-import { melody } from "#state/harmonicAnalysis/observations/passageForTest.ts";
+import { melody } from "#state/harmonicAnalysis/engine/observations/passageForTest.ts";
 
 /** The id of the chord that `withNotesAboveBass` adds. */
 export const CHORD_OVER_FIGURE = "chord-over-figure";

@@ -8,9 +8,9 @@ import type {
   ChordHypothesis,
   Hypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
-import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
-import { stepsOf } from "#state/harmonicAnalysis/observations/passageForTest.ts";
+import { heardUpTo } from "#state/harmonicAnalysis/engine/observations/heard.ts";
+import { observe } from "#state/harmonicAnalysis/engine/observations/observations.ts";
+import { stepsOf } from "#state/harmonicAnalysis/engine/observations/passageForTest.ts";
 import { chord } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
 import { momentTallyOf, musicBlanksOf, summedMoments } from "./moment-readings";
 import { keyLeftAt } from "./rankings-for-test";

@@ -2,7 +2,7 @@
  * Embellishing tones: notes outside the chord that decorate its tones, named by how they are approached and left,
  * by step, by leap, or by common tone, and by whether they fall at the start of the chord.
  */
-import { isStep } from "#state/harmonicAnalysis/observations/pitch.ts";
+import { isStep } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import {
   burstein,
   kostka,

@@ -1,6 +1,6 @@
 /** Compares each expert label with what the likeliest way of hearing takes over the label's time. */
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
-import { likeliestWayOfHearing } from "#state/harmonicAnalysis/engine/wayOfHearing.ts";
+import { likeliestWayOfHearing } from "#state/harmonicAnalysis/engine/ranking/wayOfHearing.ts";
 import { type Heard, heardAt } from "./heard-at.ts";
 import type { PlacedLabel } from "./place-labels.ts";
 import { type TimeAgreement, timeAgreementOf } from "./time-agreement.ts";

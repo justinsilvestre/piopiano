@@ -5,7 +5,7 @@
 import type { Segment } from "#state/harmonicAnalysis/analysis.ts";
 import type { RankingDelta } from "#state/harmonicAnalysis/analysisDelta.ts";
 import type { Rankings } from "#state/harmonicAnalysis/engine/engine.ts";
-import type { RankedKind } from "#state/harmonicAnalysis/engine/ranking.ts";
+import type { RankedKind } from "#state/harmonicAnalysis/engine/ranking/ranking.ts";
 
 type Deltas = Readonly<Partial<Record<RankedKind, RankingDelta>>>;
 

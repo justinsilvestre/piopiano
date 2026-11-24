@@ -10,11 +10,11 @@ import {
   type Hypothesis,
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { pitchClassOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import {
   likeliestWayOfHearing,
   takes,
-} from "#state/harmonicAnalysis/engine/wayOfHearing.ts";
-import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
+} from "#state/harmonicAnalysis/engine/ranking/wayOfHearing.ts";
 import { ofKind, spanEndOf } from "./hypothesis-index.ts";
 import type { MarkedPedal } from "./pedal-references.ts";
 

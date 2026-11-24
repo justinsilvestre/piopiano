@@ -2,7 +2,7 @@
  * How a chord the engine prefers relates to an expert's chord it parts from, by their notes: the same notes or root,
  * one holding the other, a root a third or a fifth away with notes in common, or nothing in common.
  */
-import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
+import { pitchClassOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import {
   type Chord,
   familyOf,

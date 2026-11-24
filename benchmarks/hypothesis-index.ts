@@ -2,13 +2,14 @@
  * Indexes of a snapshot's hypotheses, built once per hypotheses map and kept while the map is: by kind, by kind and event spanned,
  * and the Roman numerals of each chord. Every list keeps the map's order.
  */
+
+import { MapAsOf } from "#state/harmonicAnalysis/engine/collections/mapAsOf.ts";
 import {
   type Hypothesis,
   isChordReading,
   isLive,
   type NumeralHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { MapAsOf } from "#state/harmonicAnalysis/engine/mapAsOf.ts";
 
 type Hypotheses = ReadonlyMap<string, Hypothesis>;
 

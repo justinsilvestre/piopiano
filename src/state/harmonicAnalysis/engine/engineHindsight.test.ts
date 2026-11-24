@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { noReaches } from "#state/harmonicAnalysis/engine/answerReach.ts";
 import { revised } from "#state/harmonicAnalysis/engine/engine.ts";
+import { noReaches } from "#state/harmonicAnalysis/engine/expectations/answerReach.ts";
 import { chordForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
-import { newKeyLayer } from "#state/harmonicAnalysis/engine/keyLayer.ts";
-import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
-import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
-import { stepsOf } from "#state/harmonicAnalysis/observations/passageForTest.ts";
+import { newKeyLayer } from "#state/harmonicAnalysis/engine/layers/keys/keyLayer.ts";
+import { heardUpTo } from "#state/harmonicAnalysis/engine/observations/heard.ts";
+import { observe } from "#state/harmonicAnalysis/engine/observations/observations.ts";
+import { stepsOf } from "#state/harmonicAnalysis/engine/observations/passageForTest.ts";
 
 /** A C held for a half note on every beat 1 and 3 of 40 measures of 4/4: event 2m is the downbeat of measure m + 1. */
 const observations = observe(

@@ -7,7 +7,7 @@ import {
   type Hypothesis,
   isChordReading,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
+import { pitchClassOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import { ofKindAt, readingKindOf } from "./hypothesis-index.ts";
 import type { PlacedLabel } from "./place-labels.ts";
 import { isSameKey, readsChordReadingAs } from "./same-reading.ts";

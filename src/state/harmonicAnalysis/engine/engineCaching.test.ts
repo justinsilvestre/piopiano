@@ -1,23 +1,23 @@
 import { describe, expect, it, vi } from "vitest";
 import { steps } from "#state/harmonicAnalysis/clementiSonatinaSteps.ts";
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
-import type { ExpectationRuns as Runs } from "#state/harmonicAnalysis/engine/expectationRuns.ts";
-import type { ExpectationsKept as Kept } from "#state/harmonicAnalysis/engine/expectationsKept.ts";
-import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
+import type { ExpectationRuns as Runs } from "#state/harmonicAnalysis/engine/expectations/expectationRuns.ts";
+import type { ExpectationsKept as Kept } from "#state/harmonicAnalysis/engine/expectations/expectationsKept.ts";
+import { observe } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import {
   stepsOf,
   type TestEvent,
-} from "#state/harmonicAnalysis/observations/passageForTest.ts";
+} from "#state/harmonicAnalysis/engine/observations/passageForTest.ts";
 import type { Step } from "#state/score/step.ts";
 
 const caching = vi.hoisted(() => ({ isOn: true }));
 
 vi.mock(
-  "#state/harmonicAnalysis/engine/expectationsKept.ts",
+  "#state/harmonicAnalysis/engine/expectations/expectationsKept.ts",
   async (importOriginal) => {
     const original =
       await importOriginal<
-        typeof import("#state/harmonicAnalysis/engine/expectationsKept.ts")
+        typeof import("#state/harmonicAnalysis/engine/expectations/expectationsKept.ts")
       >();
     class ExpectationsKept extends original.ExpectationsKept {
       override of(
@@ -33,11 +33,11 @@ vi.mock(
 );
 
 vi.mock(
-  "#state/harmonicAnalysis/engine/expectationRuns.ts",
+  "#state/harmonicAnalysis/engine/expectations/expectationRuns.ts",
   async (importOriginal) => {
     const original =
       await importOriginal<
-        typeof import("#state/harmonicAnalysis/engine/expectationRuns.ts")
+        typeof import("#state/harmonicAnalysis/engine/expectations/expectationRuns.ts")
       >();
     class ExpectationRuns extends original.ExpectationRuns {
       override of(...[heard, name, notes, raise]: Parameters<Runs["of"]>) {

@@ -5,11 +5,11 @@ import {
   type Snapshot,
 } from "#state/harmonicAnalysis/engine/engine.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
+import { observe } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import {
   stepsOf,
   type TestEvent,
-} from "#state/harmonicAnalysis/observations/passageForTest.ts";
+} from "#state/harmonicAnalysis/engine/observations/passageForTest.ts";
 
 export const snapshotsOf = (events: readonly TestEvent[]) =>
   analyse(observe(stepsOf(events)));

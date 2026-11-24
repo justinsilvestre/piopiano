@@ -4,8 +4,8 @@ import { analysisOfRecord } from "#state/harmonicAnalysis/analysisOfRecord.ts";
 import { AnalysisRecord } from "#state/harmonicAnalysis/analysisRecord.ts";
 import { musicXml } from "#state/harmonicAnalysis/clementiSonatinaScore.ts";
 import { steps } from "#state/harmonicAnalysis/clementiSonatinaSteps.ts";
-import { analysisDeltasOf } from "#state/harmonicAnalysis/engine/analysisDeltas.ts";
-import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
+import { observe } from "#state/harmonicAnalysis/engine/observations/observations.ts";
+import { analysisDeltasOf } from "#state/harmonicAnalysis/engine/output/analysisDeltas.ts";
 
 /** Works out the analysis the first time it is asked for, since that takes a moment, and keeps it. */
 export function engineClementiSonatina(): Analysis {

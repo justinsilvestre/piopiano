@@ -4,7 +4,7 @@
  * DCML's annotators give the pedal's numeral in the local key in the `pedal` column of every label inside it,
  * and bracket the labels it spans with `[` on the first and `]` on the last.
  */
-import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
+import { pitchClassOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 import { chordOfNumeral } from "./chord-of-numeral.ts";
 import { fraction, parseTable } from "./phrase-starts.ts";

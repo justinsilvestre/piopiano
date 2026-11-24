@@ -4,8 +4,8 @@
  */
 import type { EventDelta } from "#state/harmonicAnalysis/analysisDelta.ts";
 import { deltaToSend } from "#state/harmonicAnalysis/analysisDeltaTransfer.ts";
-import { analysisDeltasOf } from "#state/harmonicAnalysis/engine/analysisDeltas.ts";
-import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
+import { observe } from "#state/harmonicAnalysis/engine/observations/observations.ts";
+import { analysisDeltasOf } from "#state/harmonicAnalysis/engine/output/analysisDeltas.ts";
 import type { Step } from "#state/score/step.ts";
 
 /** What the worker is sent: the steps of the passage to analyse. */

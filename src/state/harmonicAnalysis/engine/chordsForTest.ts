@@ -4,7 +4,7 @@ import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import type { TestEvent } from "#state/harmonicAnalysis/observations/passageForTest.ts";
+import type { TestEvent } from "#state/harmonicAnalysis/engine/observations/passageForTest.ts";
 
 /** Chords in half notes, each written from the bass up, the bass in the left hand. */
 export function chords(

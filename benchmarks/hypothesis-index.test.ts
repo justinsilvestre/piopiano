@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { VersionedMap } from "#state/harmonicAnalysis/engine/collections/versionedMap.ts";
 import {
   chordForTest,
   keyForTest,
   numeralForTest,
 } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { VersionedMap } from "#state/harmonicAnalysis/engine/versionedMap.ts";
 import { numeralsOf, ofKind, ofKindAt, spanEndOf } from "./hypothesis-index";
 
 /** Chords "a" over events 0 to 2, "b" from event 1 on, "c" over event 3, a key from event 0 on, and numerals of "a" and "b". */

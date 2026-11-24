@@ -7,19 +7,19 @@
  */
 
 import { equals } from "#core/equals.ts";
+import { LayeredMap } from "#state/harmonicAnalysis/engine/collections/layeredMap.ts";
+import {
+  meetingAmong,
+  meets,
+  PlacedHypotheses,
+} from "#state/harmonicAnalysis/engine/collections/placedHypotheses.ts";
+import { beginningAtAny } from "#state/harmonicAnalysis/engine/collections/startIndex.ts";
 import {
   type Hypothesis,
   isLive,
   type KeyHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { LayeredMap } from "#state/harmonicAnalysis/engine/layeredMap.ts";
-import {
-  meetingAmong,
-  meets,
-  PlacedHypotheses,
-} from "#state/harmonicAnalysis/engine/placedHypotheses.ts";
 import type { Range } from "#state/harmonicAnalysis/engine/rebuilding.ts";
-import { beginningAtAny } from "#state/harmonicAnalysis/engine/startIndex.ts";
 import { keyId } from "#state/harmonicAnalysis/patterns/key.ts";
 
 /** The hypotheses that changed, by id, each with the version seen before the change, or `undefined` for one that is new. */

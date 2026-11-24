@@ -1,5 +1,5 @@
 /** What the cadence measure reads from the score itself: the beat in each measure, whether the tonic is on top as a goal arrives, and how long the music lasts. */
-import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
+import { pitchClassOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 import type { ScoreFacts } from "./cadence-of-numerals.ts";
 import { beatLengthAt } from "./place-labels.ts";

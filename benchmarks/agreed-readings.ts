@@ -4,7 +4,7 @@
  * With one expert, the expert's own readings take the place of the shared ones.
  */
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
-import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
+import { nameOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import { keyName } from "#state/harmonicAnalysis/patterns/key.ts";
 import {
   addedParting,

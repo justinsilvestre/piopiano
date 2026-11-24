@@ -5,7 +5,7 @@
  */
 import { parentPort } from "node:worker_threads";
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
-import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
+import { observe } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import { type Passage, passageOf } from "../benchmarks/reference-passage.ts";
 import { placeOf } from "../benchmarks/time-place.ts";
 import { extractedMeasures, extractedSteps } from "./extracted-score.ts";

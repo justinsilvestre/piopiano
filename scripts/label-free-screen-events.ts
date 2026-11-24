@@ -8,7 +8,6 @@
 import { type Analysis, rankingsAt } from "#state/harmonicAnalysis/analysis.ts";
 import { analysisOfRecord } from "#state/harmonicAnalysis/analysisOfRecord.ts";
 import { AnalysisRecord } from "#state/harmonicAnalysis/analysisRecord.ts";
-import { DeltaFinder } from "#state/harmonicAnalysis/engine/analysisDeltas.ts";
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import {
   covers,
@@ -16,8 +15,9 @@ import {
   isChordReading,
   type NumeralHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
-import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
+import type { Observations } from "#state/harmonicAnalysis/engine/observations/observations.ts";
+import { pitchClassOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
+import { DeltaFinder } from "#state/harmonicAnalysis/engine/output/analysisDeltas.ts";
 import { pitchClassesOf } from "#state/harmonicAnalysis/patterns/chord.ts";
 import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 import { bassesDrawnAt } from "#state/page/harmonicAnalysisBassDrawn.ts";

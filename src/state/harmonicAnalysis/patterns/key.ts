@@ -6,7 +6,7 @@ import {
   type PitchClass,
   pitchClassOf,
   transposed,
-} from "#state/harmonicAnalysis/observations/pitch.ts";
+} from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import {
   type Chord,
   pitchClassesOf,

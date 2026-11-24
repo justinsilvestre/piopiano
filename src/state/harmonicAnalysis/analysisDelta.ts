@@ -10,9 +10,9 @@ import type {
   Revision,
   Segment,
 } from "#state/harmonicAnalysis/analysis.ts";
-import type { Expectation } from "#state/harmonicAnalysis/engine/expectation.ts";
+import type { Expectation } from "#state/harmonicAnalysis/engine/expectations/expectation.ts";
 import type { Hypothesis as EngineHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import type { RankedKind } from "#state/harmonicAnalysis/engine/ranking.ts";
+import type { RankedKind } from "#state/harmonicAnalysis/engine/ranking/ranking.ts";
 
 export type EventDelta = Readonly<{
   /** When the event is heard, and what is heard, as in `MusicalEvent`. */

@@ -7,7 +7,7 @@ import {
   analyse,
   type Snapshot,
 } from "#state/harmonicAnalysis/engine/engine.ts";
-import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
+import { observe } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import type { Measure } from "#state/score/measure.ts";
 import type { Step } from "#state/score/step.ts";
 import { type Totals, totalsOf } from "./agreement-totals.ts";

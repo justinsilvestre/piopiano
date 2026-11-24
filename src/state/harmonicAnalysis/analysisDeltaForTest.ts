@@ -9,11 +9,11 @@ import type {
   RankingDelta,
 } from "#state/harmonicAnalysis/analysisDelta.ts";
 import { AnalysisRecord } from "#state/harmonicAnalysis/analysisRecord.ts";
-import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
+import { observe } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import {
   melody,
   stepsOf,
-} from "#state/harmonicAnalysis/observations/passageForTest.ts";
+} from "#state/harmonicAnalysis/engine/observations/passageForTest.ts";
 
 /** An event that changes nothing but what the test gives it. */
 export function deltaOf(parts: Partial<EventDelta> = {}): EventDelta {

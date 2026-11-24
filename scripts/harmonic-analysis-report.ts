@@ -4,6 +4,11 @@
  * whether each cadence brings the music to rest; the notes outside their chords that were not left by step; the events with no chord or key;
  * and how the rival ways of hearing compare by expectations met.
  */
+
+import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
+import { expectationsHeard } from "#state/harmonicAnalysis/engine/expectations/expectationsHeard.ts";
+import type { Observations } from "#state/harmonicAnalysis/engine/observations/observations.ts";
+import { nameOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import {
   goneAgainstStrongly,
   likeliestScoreOf,
@@ -11,22 +16,18 @@ import {
   type ScoreLine,
   scorecardOf,
   totalAtStrength,
-} from "#state/harmonicAnalysis/engine/checksOfExpectations.ts";
+} from "#state/harmonicAnalysis/engine/output/checksOfExpectations.ts";
 import {
   cadenceFallsOf,
   eventsWithoutReading,
   failsToFall,
   instabilitiesOf,
   notesNeverResolved,
-} from "#state/harmonicAnalysis/engine/checksOfInstability.ts";
-import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
-import { expectationsHeard } from "#state/harmonicAnalysis/engine/expectationsHeard.ts";
+} from "#state/harmonicAnalysis/engine/output/checksOfInstability.ts";
 import {
   likeliestWayOfHearing,
   takesAt,
-} from "#state/harmonicAnalysis/engine/wayOfHearing.ts";
-import type { Observations } from "#state/harmonicAnalysis/observations/observations.ts";
-import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
+} from "#state/harmonicAnalysis/engine/ranking/wayOfHearing.ts";
 
 /** The passage's report, given its observations and the engine's snapshot after each of its events. */
 export function checksReportOf(

@@ -1,11 +1,11 @@
 /** The words for notes and chord members in the report of the places where the engine's bass is not the experts'. */
 
-import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
+import type { ObservedNote } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import {
   nameOf,
   pitchClassOf,
   transposed,
-} from "#state/harmonicAnalysis/observations/pitch.ts";
+} from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import {
   type Chord,
   spelledMembers,

@@ -18,8 +18,8 @@ import type {
   Hypothesis,
   TonicizationHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { observe } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import { Revision } from "#state/harmonicAnalysis/engine/revision.ts";
-import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
 import { perfectAuthenticCadence } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import { tonicization } from "#state/harmonicAnalysis/patterns/numeral.ts";
 

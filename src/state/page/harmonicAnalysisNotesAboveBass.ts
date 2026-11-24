@@ -1,5 +1,5 @@
 import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
-import { innerNoteIdsOf } from "#state/harmonicAnalysis/engine/bassUnder.ts";
+import { innerNoteIdsOf } from "#state/harmonicAnalysis/engine/layers/chords/bassUnder.ts";
 import { engineHypothesisAt } from "#state/harmonicAnalysis/groundGroups.ts";
 
 /**

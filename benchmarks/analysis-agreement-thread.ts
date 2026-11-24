@@ -6,7 +6,7 @@
  */
 import { parentPort } from "node:worker_threads";
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
-import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
+import { observe } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import {
   extractedMeasures,
   extractedSteps,

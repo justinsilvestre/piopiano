@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
+import { pitchClassOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 import { chordOfNumeral } from "./chord-of-numeral";
 

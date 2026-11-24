@@ -15,7 +15,7 @@ import {
 import {
   likeliestWayOfHearing,
   takes,
-} from "#state/harmonicAnalysis/engine/wayOfHearing.ts";
+} from "#state/harmonicAnalysis/engine/ranking/wayOfHearing.ts";
 import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 import { ofKindAt } from "./hypothesis-index.ts";
 import { appliedKeyOf, type Idea } from "./idea-of-label.ts";

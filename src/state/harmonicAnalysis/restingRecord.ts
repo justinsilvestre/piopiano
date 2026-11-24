@@ -3,7 +3,7 @@
  * Each is kept from the event it was set at, so that it can be read as it stood after any event.
  */
 import type { Entry } from "#state/harmonicAnalysis/analysisDelta.ts";
-import { VersionedMap } from "#state/harmonicAnalysis/engine/versionedMap.ts";
+import { VersionedMap } from "#state/harmonicAnalysis/engine/collections/versionedMap.ts";
 
 /** A hypothesis resting on another from one event until the event it stops, if it has. */
 type Resting = { dependentId: string; from: number; to: number | undefined };

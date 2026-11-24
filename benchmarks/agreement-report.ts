@@ -1,5 +1,5 @@
 /** Writes the agreement of the likeliest way of hearing with an expert as Markdown: a table per piece, and a summary of several pieces. */
-import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
+import { nameOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import type { Chord } from "#state/harmonicAnalysis/patterns/chord.ts";
 import { keyName } from "#state/harmonicAnalysis/patterns/key.ts";
 import type { Totals } from "./agreement-totals.ts";

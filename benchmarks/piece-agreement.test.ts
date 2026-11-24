@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
-import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
+import { observe } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import { chords, measuresOf, stepsOf } from "#state/measureFixtures.ts";
 import {
   measurePiece,

@@ -3,7 +3,7 @@
  * during which the notes sounding include at least two tones of the chord labelled, or its root where the label lasts less than a beat,
  * as the analysis stands and with every label moved a measure earlier or later.
  */
-import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
+import { pitchClassOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import type { Step } from "#state/score/step.ts";
 import type { ExpertChord, TriadQuality } from "./chord-of-numeral.ts";
 import {

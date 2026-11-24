@@ -1,11 +1,12 @@
 /** Reads off a way of hearing what it takes at an event: the key, the chord, and the chord's Roman numeral. */
-import { memberInBassAt } from "#state/harmonicAnalysis/engine/bassUnder.ts";
+
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { memberInBassAt } from "#state/harmonicAnalysis/engine/layers/chords/bassUnder.ts";
 import {
   segmentAt,
   takesAt,
   type WayOfHearing,
-} from "#state/harmonicAnalysis/engine/wayOfHearing.ts";
+} from "#state/harmonicAnalysis/engine/ranking/wayOfHearing.ts";
 import type { Chord } from "#state/harmonicAnalysis/patterns/chord.ts";
 import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 import { numeralsOf } from "./hypothesis-index.ts";

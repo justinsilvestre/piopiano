@@ -6,11 +6,6 @@
 import { describe, expect, it } from "vitest";
 import { equals } from "#core/equals.ts";
 import { steps } from "#state/harmonicAnalysis/clementiSonatinaSteps.ts";
-import { noReaches } from "#state/harmonicAnalysis/engine/answerReach.ts";
-import {
-  cadenceLabels,
-  phraseLabelOf,
-} from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
 import {
   analyse,
   BUILDERS,
@@ -21,15 +16,20 @@ import {
   hypothesisAt,
   summaryOf,
 } from "#state/harmonicAnalysis/engine/engineForTest.ts";
+import { noReaches } from "#state/harmonicAnalysis/engine/expectations/answerReach.ts";
 import {
   covers,
   type Hypothesis,
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { newKeyLayer } from "#state/harmonicAnalysis/engine/keyLayer.ts";
-import { rivalIndexOf } from "#state/harmonicAnalysis/engine/rivalIndex.ts";
-import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
-import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
+import {
+  cadenceLabels,
+  phraseLabelOf,
+} from "#state/harmonicAnalysis/engine/layers/cadences/cadenceStanding.ts";
+import { newKeyLayer } from "#state/harmonicAnalysis/engine/layers/keys/keyLayer.ts";
+import { heardUpTo } from "#state/harmonicAnalysis/engine/observations/heard.ts";
+import { observe } from "#state/harmonicAnalysis/engine/observations/observations.ts";
+import { rivalIndexOf } from "#state/harmonicAnalysis/engine/ranking/rivalIndex.ts";
 
 const observations = observe(steps);
 const snapshots = analyse(observations);

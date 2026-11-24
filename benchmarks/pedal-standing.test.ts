@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { VersionedMap } from "#state/harmonicAnalysis/engine/collections/versionedMap.ts";
 import {
   chordForTest,
   keyForTest,
@@ -8,7 +9,6 @@ import type {
   Hypothesis,
   PedalHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { VersionedMap } from "#state/harmonicAnalysis/engine/versionedMap.ts";
 import { chord } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
 import { heldHarmony } from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
 import { pedalPoint } from "#state/harmonicAnalysis/patterns/embellishment.ts";

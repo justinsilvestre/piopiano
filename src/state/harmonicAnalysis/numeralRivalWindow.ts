@@ -2,12 +2,13 @@
  * What the search for rivals in `numeralRivalRecord.ts` reads about the engine's hypotheses over one range of events,
  * each part worked out once for all the hypotheses asked about over that range.
  */
+
+import type { VersionedMap } from "#state/harmonicAnalysis/engine/collections/versionedMap.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import {
   type Rivalry,
   rivalryAmong,
-} from "#state/harmonicAnalysis/engine/rivalIndex.ts";
-import type { VersionedMap } from "#state/harmonicAnalysis/engine/versionedMap.ts";
+} from "#state/harmonicAnalysis/engine/ranking/rivalIndex.ts";
 
 /** What changed what each hypothesis rests on: the events at which it did, and every id it has rested on. */
 export type Groundings = Readonly<{

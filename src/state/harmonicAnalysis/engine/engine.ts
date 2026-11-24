@@ -12,83 +12,26 @@
 import { equals } from "#core/equals.ts";
 import type { Ranking, Segment } from "#state/harmonicAnalysis/analysis.ts";
 import {
+  type Change,
+  changesBetween,
+} from "#state/harmonicAnalysis/engine/changes.ts";
+import { MapWithFallback } from "#state/harmonicAnalysis/engine/collections/mapWithFallback.ts";
+import { VersionedMap } from "#state/harmonicAnalysis/engine/collections/versionedMap.ts";
+import { withoutSupport } from "#state/harmonicAnalysis/engine/dependence.ts";
+import {
   harmoniesOf,
   noReaches,
   type Reaches,
   reachesAfter,
   reachOf,
-} from "#state/harmonicAnalysis/engine/answerReach.ts";
-import { revisedBasses } from "#state/harmonicAnalysis/engine/bassHypotheses.ts";
-import {
-  bassesUnder,
-  withBassesUnder,
-} from "#state/harmonicAnalysis/engine/bassUnder.ts";
-import { behindDominantSeventh } from "#state/harmonicAnalysis/engine/behindDominantSeventh.ts";
-import { behindEarlierBeat } from "#state/harmonicAnalysis/engine/behindEarlierBeat.ts";
-import { behindEmbellishingChord } from "#state/harmonicAnalysis/engine/behindEmbellishingChord.ts";
-import { behindLoneLine } from "#state/harmonicAnalysis/engine/behindLoneLine.ts";
-import { behindOldChord } from "#state/harmonicAnalysis/engine/behindOldChord.ts";
-import { behindOneFunction } from "#state/harmonicAnalysis/engine/behindOneFunction.ts";
-import { behindOneMember } from "#state/harmonicAnalysis/engine/behindOneMember.ts";
-import { behindRootAndSeventh } from "#state/harmonicAnalysis/engine/behindRootAndSeventh.ts";
-import { behindSetAside } from "#state/harmonicAnalysis/engine/behindSetAside.ts";
-import { behindWithoutDissonance } from "#state/harmonicAnalysis/engine/behindWithoutDissonance.ts";
-import { derivedCadences } from "#state/harmonicAnalysis/engine/cadenceHypotheses.ts";
-import { cadencesLabelledByPhrases } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
-import { derivedCadentialSixFours } from "#state/harmonicAnalysis/engine/cadentialSixFourHypotheses.ts";
-import {
-  type Change,
-  changesBetween,
-} from "#state/harmonicAnalysis/engine/changes.ts";
-import { absorbedChords } from "#state/harmonicAnalysis/engine/chordAbsorption.ts";
-import {
-  type BassStretch,
-  type JointStart,
-  rankChordsAndBasses,
-} from "#state/harmonicAnalysis/engine/chordBassRanking.ts";
-import {
-  type Judgement,
-  judgeEvent,
-  withoutRepeatedEnding,
-} from "#state/harmonicAnalysis/engine/chordJudge.ts";
-import {
-  boundedRivals,
-  openedChords,
-  withPredecessors,
-} from "#state/harmonicAnalysis/engine/chordOpening.ts";
-import {
-  type BehindRule,
-  chordsBehind,
-} from "#state/harmonicAnalysis/engine/chordsBehind.ts";
-import { derivedChromaticChords } from "#state/harmonicAnalysis/engine/chromaticChordHypotheses.ts";
-import { pendingWithinReach } from "#state/harmonicAnalysis/engine/decoration.ts";
-import { withoutSupport } from "#state/harmonicAnalysis/engine/dependence.ts";
-import { derivedEmbellishingChords } from "#state/harmonicAnalysis/engine/embellishingChordHypotheses.ts";
-import {
-  openedEmbellishments,
-  openedHeldOver,
-  type Resolution,
-  resolvedEmbellishments,
-  settled,
-  type Toleration,
-} from "#state/harmonicAnalysis/engine/embellishmentHypotheses.ts";
-import type { Expectation } from "#state/harmonicAnalysis/engine/expectation.ts";
-import { ExpectationBook } from "#state/harmonicAnalysis/engine/expectationBook.ts";
+} from "#state/harmonicAnalysis/engine/expectations/answerReach.ts";
+import type { Expectation } from "#state/harmonicAnalysis/engine/expectations/expectation.ts";
+import { ExpectationBook } from "#state/harmonicAnalysis/engine/expectations/expectationBook.ts";
 import {
   type Expectations,
   expectationChanges,
   RAISERS,
-} from "#state/harmonicAnalysis/engine/expectations.ts";
-import { derivedFigures } from "#state/harmonicAnalysis/engine/figureHypotheses.ts";
-import { heldChords } from "#state/harmonicAnalysis/engine/heldChordHypotheses.ts";
-import {
-  endedBeforeFinder,
-  hindsightStart,
-  isSettledSpan,
-  likelihoodsKept,
-  settledFinder,
-  settlingEndOf,
-} from "#state/harmonicAnalysis/engine/hindsight.ts";
+} from "#state/harmonicAnalysis/engine/expectations/expectations.ts";
 import {
   type ChordHypothesis,
   type Hypothesis,
@@ -96,55 +39,125 @@ import {
   isOfferedBehind,
   type Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { derivedCadences } from "#state/harmonicAnalysis/engine/layers/cadences/cadenceHypotheses.ts";
+import { cadencesLabelledByPhrases } from "#state/harmonicAnalysis/engine/layers/cadences/cadenceStanding.ts";
+import { revisedBasses } from "#state/harmonicAnalysis/engine/layers/chords/bassHypotheses.ts";
 import {
-  type KeyLayerState,
-  newKeyLayer,
-  steppedKeyLayer,
-} from "#state/harmonicAnalysis/engine/keyLayer.ts";
+  bassesUnder,
+  withBassesUnder,
+} from "#state/harmonicAnalysis/engine/layers/chords/bassUnder.ts";
+import { absorbedChords } from "#state/harmonicAnalysis/engine/layers/chords/chordAbsorption.ts";
 import {
-  type KeyStanding,
-  keyStandingOf,
-  keysByStatus,
-} from "#state/harmonicAnalysis/engine/keyStanding.ts";
-import { likelihoodsAmong } from "#state/harmonicAnalysis/engine/likelihood.ts";
-import { likelihoodChanges } from "#state/harmonicAnalysis/engine/likelihoodChanges.ts";
-import { likelihoodsCarried } from "#state/harmonicAnalysis/engine/likelihoodsCarried.ts";
-import { MapWithFallback } from "#state/harmonicAnalysis/engine/mapWithFallback.ts";
-import { derivedModulations } from "#state/harmonicAnalysis/engine/modulationHypotheses.ts";
-import { derivedModulationTechniques } from "#state/harmonicAnalysis/engine/modulationTechniqueHypotheses.ts";
-import { derivedNumerals } from "#state/harmonicAnalysis/engine/numeralHypotheses.ts";
-import { derivedPassingChords } from "#state/harmonicAnalysis/engine/passingChordHypotheses.ts";
+  type BassStretch,
+  type JointStart,
+  rankChordsAndBasses,
+} from "#state/harmonicAnalysis/engine/layers/chords/chordBassRanking.ts";
+import {
+  type Judgement,
+  judgeEvent,
+  withoutRepeatedEnding,
+} from "#state/harmonicAnalysis/engine/layers/chords/chordJudge.ts";
+import {
+  boundedRivals,
+  openedChords,
+  withPredecessors,
+} from "#state/harmonicAnalysis/engine/layers/chords/chordOpening.ts";
+import { heldChords } from "#state/harmonicAnalysis/engine/layers/chords/heldChordHypotheses.ts";
+import { resolvesSixFour } from "#state/harmonicAnalysis/engine/layers/chords/resolutionCosts.ts";
+import { behindDominantSeventh } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindDominantSeventh.ts";
+import { behindEarlierBeat } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindEarlierBeat.ts";
+import { behindEmbellishingChord } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindEmbellishingChord.ts";
+import { behindLoneLine } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindLoneLine.ts";
+import { behindOldChord } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindOldChord.ts";
+import { behindOneFunction } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindOneFunction.ts";
+import { behindOneMember } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindOneMember.ts";
+import { behindRootAndSeventh } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindRootAndSeventh.ts";
+import { behindSetAside } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindSetAside.ts";
+import { behindWithoutDissonance } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindWithoutDissonance.ts";
+import {
+  type BehindRule,
+  chordsBehind,
+} from "#state/harmonicAnalysis/engine/layers/chordsBehind/chordsBehind.ts";
+import { pendingWithinReach } from "#state/harmonicAnalysis/engine/layers/embellishments/decoration.ts";
+import {
+  openedEmbellishments,
+  openedHeldOver,
+  type Resolution,
+  resolvedEmbellishments,
+  settled,
+  type Toleration,
+} from "#state/harmonicAnalysis/engine/layers/embellishments/embellishmentHypotheses.ts";
+import { derivedFigures } from "#state/harmonicAnalysis/engine/layers/embellishments/figureHypotheses.ts";
 import {
   firstRestrikeFinder,
   pedalNotesFinder,
   pedalRestrikeFinder,
   pedalsHeard,
-} from "#state/harmonicAnalysis/engine/pedalHypotheses.ts";
-import { derivedPhraseGroups } from "#state/harmonicAnalysis/engine/phraseGroupHypotheses.ts";
+} from "#state/harmonicAnalysis/engine/layers/embellishments/pedalHypotheses.ts";
+import {
+  type KeyLayerState,
+  newKeyLayer,
+  steppedKeyLayer,
+} from "#state/harmonicAnalysis/engine/layers/keys/keyLayer.ts";
+import {
+  type KeyStanding,
+  keyStandingOf,
+  keysByStatus,
+} from "#state/harmonicAnalysis/engine/layers/keys/keyStanding.ts";
+import { derivedModulations } from "#state/harmonicAnalysis/engine/layers/keys/modulationHypotheses.ts";
+import { derivedModulationTechniques } from "#state/harmonicAnalysis/engine/layers/keys/modulationTechniqueHypotheses.ts";
+import { derivedTonicizations } from "#state/harmonicAnalysis/engine/layers/keys/tonicizationHypotheses.ts";
+import { derivedCadentialSixFours } from "#state/harmonicAnalysis/engine/layers/numerals/cadentialSixFourHypotheses.ts";
+import { derivedChromaticChords } from "#state/harmonicAnalysis/engine/layers/numerals/chromaticChordHypotheses.ts";
+import { derivedEmbellishingChords } from "#state/harmonicAnalysis/engine/layers/numerals/embellishingChordHypotheses.ts";
+import { derivedNumerals } from "#state/harmonicAnalysis/engine/layers/numerals/numeralHypotheses.ts";
+import { derivedPassingChords } from "#state/harmonicAnalysis/engine/layers/numerals/passingChordHypotheses.ts";
+import { derivedProgressions } from "#state/harmonicAnalysis/engine/layers/numerals/progressionHypotheses.ts";
+import { derivedSequences } from "#state/harmonicAnalysis/engine/layers/numerals/sequenceHypotheses.ts";
+import { derivedSuccessions } from "#state/harmonicAnalysis/engine/layers/numerals/successionHypotheses.ts";
+import { derivedPhraseGroups } from "#state/harmonicAnalysis/engine/layers/phrases/phraseGroupHypotheses.ts";
 import {
   derivedCadencedGroups,
   derivedPhrases,
-} from "#state/harmonicAnalysis/engine/phraseHypotheses.ts";
-import { derivedPhraseLayouts } from "#state/harmonicAnalysis/engine/phraseLayoutHypotheses.ts";
-import { derivedPhrasePairs } from "#state/harmonicAnalysis/engine/phrasePairHypotheses.ts";
-import { derivedProgressions } from "#state/harmonicAnalysis/engine/progressionHypotheses.ts";
+} from "#state/harmonicAnalysis/engine/layers/phrases/phraseHypotheses.ts";
+import { derivedPhraseLayouts } from "#state/harmonicAnalysis/engine/layers/phrases/phraseLayoutHypotheses.ts";
+import { derivedPhrasePairs } from "#state/harmonicAnalysis/engine/layers/phrases/phrasePairHypotheses.ts";
+import {
+  type Heard,
+  hasStopped,
+  heardUpTo,
+} from "#state/harmonicAnalysis/engine/observations/heard.ts";
+import type {
+  Observations,
+  ObservedNote,
+} from "#state/harmonicAnalysis/engine/observations/observations.ts";
+import {
+  endedBeforeFinder,
+  hindsightStart,
+  isSettledSpan,
+  likelihoodsKept,
+  settledFinder,
+  settlingEndOf,
+} from "#state/harmonicAnalysis/engine/ranking/hindsight.ts";
+import { likelihoodsAmong } from "#state/harmonicAnalysis/engine/ranking/likelihood.ts";
+import { likelihoodChanges } from "#state/harmonicAnalysis/engine/ranking/likelihoodChanges.ts";
+import { likelihoodsCarried } from "#state/harmonicAnalysis/engine/ranking/likelihoodsCarried.ts";
 import {
   isOutranked,
   type RankedKind,
   type RankingStart,
   rankLayer,
-} from "#state/harmonicAnalysis/engine/ranking.ts";
+} from "#state/harmonicAnalysis/engine/ranking/ranking.ts";
 import {
   rankedFinding,
   rankedFindings,
-} from "#state/harmonicAnalysis/engine/rankingFindings.ts";
+} from "#state/harmonicAnalysis/engine/ranking/rankingFindings.ts";
 import {
   reconsideredAtCadence,
   reconsideredByNotes,
   reconsideredByOpening,
   reconsideredGroupsAtCadence,
-} from "#state/harmonicAnalysis/engine/reevaluation.ts";
-import { resolvesSixFour } from "#state/harmonicAnalysis/engine/resolutionCosts.ts";
+} from "#state/harmonicAnalysis/engine/ranking/reevaluation.ts";
 import {
   BuilderLog,
   type Changes,
@@ -152,19 +165,6 @@ import {
   Revision,
   type Unseen,
 } from "#state/harmonicAnalysis/engine/revision.ts";
-import { derivedSequences } from "#state/harmonicAnalysis/engine/sequenceHypotheses.ts";
-import { derivedSuccessions } from "#state/harmonicAnalysis/engine/successionHypotheses.ts";
-import { derivedTonicizations } from "#state/harmonicAnalysis/engine/tonicizationHypotheses.ts";
-import { VersionedMap } from "#state/harmonicAnalysis/engine/versionedMap.ts";
-import {
-  type Heard,
-  hasStopped,
-  heardUpTo,
-} from "#state/harmonicAnalysis/observations/heard.ts";
-import type {
-  Observations,
-  ObservedNote,
-} from "#state/harmonicAnalysis/observations/observations.ts";
 
 /**
  * What the engine holds after an event: every hypothesis so far, by id, and what the event changed.

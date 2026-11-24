@@ -13,23 +13,23 @@
  */
 
 import type { Dependence } from "#state/harmonicAnalysis/analysis.ts";
-import { phraseLabelOf } from "#state/harmonicAnalysis/engine/cadenceStanding.ts";
+import { beginningAtAny } from "#state/harmonicAnalysis/engine/collections/startIndex.ts";
 import {
   type ChordHypothesis,
   type Hypothesis,
   isLive,
   type Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { phraseLabelOf } from "#state/harmonicAnalysis/engine/layers/cadences/cadenceStanding.ts";
 import {
   type KeyStanding,
   keysByStatus,
-} from "#state/harmonicAnalysis/engine/keyStanding.ts";
+} from "#state/harmonicAnalysis/engine/layers/keys/keyStanding.ts";
 import {
   beginningAt,
   type Changes,
   type Revision,
 } from "#state/harmonicAnalysis/engine/revision.ts";
-import { beginningAtAny } from "#state/harmonicAnalysis/engine/startIndex.ts";
 import {
   cadencedGroup,
   isPostcadential,

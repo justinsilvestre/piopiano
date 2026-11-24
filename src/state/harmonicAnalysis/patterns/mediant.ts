@@ -1,5 +1,5 @@
 /** Mediant relationships: two major or minor triads whose roots lie a third apart, told apart by their modes and the notes they share. */
-import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
+import { pitchClassOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import {
   type Chord,
   pitchClassesOf,

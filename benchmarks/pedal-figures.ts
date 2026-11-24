@@ -4,7 +4,7 @@
  * and where it names pedals that no expert marks.
  */
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
-import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
+import { pitchClassOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import { expertChordOf } from "./idea-of-label.ts";
 import type { MarkedPedal } from "./pedal-references.ts";
 import {

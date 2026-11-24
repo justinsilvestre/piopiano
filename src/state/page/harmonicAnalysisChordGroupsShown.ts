@@ -14,7 +14,7 @@ import {
   heardUntil,
   spanUntil,
 } from "#state/harmonicAnalysis/belief.ts";
-import { nameOf } from "#state/harmonicAnalysis/observations/pitch.ts";
+import { nameOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import { labelShown } from "#state/harmonicAnalysis/wording.ts";
 import {
   barsShownAt,

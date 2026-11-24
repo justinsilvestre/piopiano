@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { noReaches } from "#state/harmonicAnalysis/engine/answerReach.ts";
 import { dependenceConditions } from "#state/harmonicAnalysis/engine/dependence.ts";
 import { BUILDERS, revised } from "#state/harmonicAnalysis/engine/engine.ts";
 import {
@@ -8,18 +7,19 @@ import {
   snapshotsOf,
   summaryOf,
 } from "#state/harmonicAnalysis/engine/engineForTest.ts";
+import { noReaches } from "#state/harmonicAnalysis/engine/expectations/answerReach.ts";
 import {
   competitorsOf,
   type Hypothesis,
   isOfferedBehind,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { newKeyLayer } from "#state/harmonicAnalysis/engine/keyLayer.ts";
-import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
-import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
+import { newKeyLayer } from "#state/harmonicAnalysis/engine/layers/keys/keyLayer.ts";
+import { heardUpTo } from "#state/harmonicAnalysis/engine/observations/heard.ts";
+import { observe } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import {
   stepsOf,
   type TestEvent,
-} from "#state/harmonicAnalysis/observations/passageForTest.ts";
+} from "#state/harmonicAnalysis/engine/observations/passageForTest.ts";
 import { pitchClassesOf } from "#state/harmonicAnalysis/patterns/chord.ts";
 
 /** The pitch class of D. */

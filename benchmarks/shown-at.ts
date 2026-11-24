@@ -7,8 +7,8 @@ import {
   covers,
   type Hypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { likelihoodBehind } from "#state/harmonicAnalysis/engine/likelihood.ts";
-import type { RankedKind } from "#state/harmonicAnalysis/engine/ranking.ts";
+import { likelihoodBehind } from "#state/harmonicAnalysis/engine/ranking/likelihood.ts";
+import type { RankedKind } from "#state/harmonicAnalysis/engine/ranking/ranking.ts";
 import {
   isOutrankedAt,
   shortfallAt,

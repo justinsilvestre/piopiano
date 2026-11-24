@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { likelihoodsAt, snapshotAt } from "#state/harmonicAnalysis/analysis.ts";
 import { steps } from "#state/harmonicAnalysis/clementiSonatinaSteps.ts";
-import { analysisDeltasOf } from "#state/harmonicAnalysis/engine/analysisDeltas.ts";
+import { analysisDeltasOf } from "#state/harmonicAnalysis/engine/output/analysisDeltas.ts";
 import {
   analysisOfPrepared,
   type PreparedPassage,

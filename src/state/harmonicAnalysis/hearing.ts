@@ -1,7 +1,7 @@
 /**
  * What one way of hearing the passage holds at an event, for the screen: what it led a listener to expect and how the music answered,
  * and how far each event heard so far lies from rest. Everything here is read from what the analysis held after that event,
- * so nothing in it depends on music not heard yet. The engine's side of it is in `engine/toHearing.ts`.
+ * so nothing in it depends on music not heard yet. The engine's side of it is in `engine/output/toHearing.ts`.
  */
 import type { Layer } from "#state/harmonicAnalysis/analysis.ts";
 import type { Strength } from "#state/harmonicAnalysis/patterns/generalRule.ts";

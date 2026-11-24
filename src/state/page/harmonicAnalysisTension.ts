@@ -4,7 +4,7 @@
  * the most likely way is kept behind it to compare. The row is scaled to the stretch of the passage shown, so that its tallest column fits.
  */
 import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
-import type { TensionColumnFinder } from "#state/harmonicAnalysis/engine/toTension.ts";
+import type { TensionColumnFinder } from "#state/harmonicAnalysis/engine/output/toTension.ts";
 import type { TensionColumn } from "#state/harmonicAnalysis/hearing.ts";
 import {
   rootFollowed,

@@ -2,7 +2,7 @@
  * Compares two experts' analyses of one piece span by span: the timeline is cut at every label boundary of either,
  * and each span is judged by key, root, root and triad quality, and inversion, with the time of each disagreement sorted by kind.
  */
-import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
+import { pitchClassOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import type { ExpertChord } from "./chord-of-numeral.ts";
 import {
   measureAt,

@@ -1,12 +1,12 @@
 import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
 import { analysisOfRecord } from "#state/harmonicAnalysis/analysisOfRecord.ts";
 import { AnalysisRecord } from "#state/harmonicAnalysis/analysisRecord.ts";
-import { analysisDeltasOf } from "#state/harmonicAnalysis/engine/analysisDeltas.ts";
-import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
+import { observe } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import {
   stepsOf,
   type TestEvent,
-} from "#state/harmonicAnalysis/observations/passageForTest.ts";
+} from "#state/harmonicAnalysis/engine/observations/passageForTest.ts";
+import { analysisDeltasOf } from "#state/harmonicAnalysis/engine/output/analysisDeltas.ts";
 
 /** The analysis of a short passage written out for a test, as the engine works it out from the notes. */
 export function engineAnalysisOf(events: readonly TestEvent[]): Analysis {

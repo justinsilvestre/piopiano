@@ -5,7 +5,7 @@ import {
   type Hypothesis,
   isChordReading,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { pitchClassOf } from "#state/harmonicAnalysis/observations/pitch.ts";
+import { pitchClassOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import { chordGroupIdsOf } from "./chord-group-ids.ts";
 import { ofKindAt } from "./hypothesis-index.ts";
 import { isShownAt } from "./shown-at.ts";

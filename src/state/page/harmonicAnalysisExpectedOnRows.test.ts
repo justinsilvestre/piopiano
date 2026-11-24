@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { chords } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
-import { toAnalysis } from "#state/harmonicAnalysis/engine/toAnalysis.ts";
+import { observe } from "#state/harmonicAnalysis/engine/observations/observations.ts";
+import { stepsOf } from "#state/harmonicAnalysis/engine/observations/passageForTest.ts";
+import { toAnalysis } from "#state/harmonicAnalysis/engine/output/toAnalysis.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
-import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
-import { stepsOf } from "#state/harmonicAnalysis/observations/passageForTest.ts";
 import { expectationsOnRows } from "#state/page/harmonicAnalysisExpectedOnRows.ts";
 
 const analysis = engineClementiSonatina();

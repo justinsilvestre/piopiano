@@ -7,8 +7,8 @@ import {
   type Hypothesis,
   hypothesisOf,
 } from "#state/harmonicAnalysis/analysis.ts";
+import { transposed } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import { keyOfName } from "#state/harmonicAnalysis/keyRelation.ts";
-import { transposed } from "#state/harmonicAnalysis/observations/pitch.ts";
 import { type Key, keyName } from "#state/harmonicAnalysis/patterns/key.ts";
 import { tonicization } from "#state/harmonicAnalysis/patterns/numeral.ts";
 import { kostka } from "#state/harmonicAnalysis/patterns/pattern.ts";

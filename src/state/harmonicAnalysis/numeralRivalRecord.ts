@@ -1,11 +1,12 @@
 /**
  * The rivals of the hypotheses of the Function layer, the Roman numerals and the chords heard as embellishing them, worked out when asked.
  * The work on the passage does not send these pairs (see `analysisDelta.ts`), since they are far too many. Instead, the record keeps an index
- * of where in the passage each hypothesis of the layer has lain, and finds the rivals of one by the rule of `engine/rivalIndex.ts`,
+ * of where in the passage each hypothesis of the layer has lain, and finds the rivals of one by the rule of `engine/ranking/rivalIndex.ts`,
  * from the engine's hypotheses as they stood after each event.
  */
 import { equals } from "#core/equals.ts";
 import { UNSENT_RIVALS_LAYER } from "#state/harmonicAnalysis/analysisDelta.ts";
+import type { VersionedMap } from "#state/harmonicAnalysis/engine/collections/versionedMap.ts";
 import {
   type Hypothesis,
   isLive,
@@ -13,8 +14,7 @@ import {
 import {
   isRivalOf,
   type Rivalry,
-} from "#state/harmonicAnalysis/engine/rivalIndex.ts";
-import type { VersionedMap } from "#state/harmonicAnalysis/engine/versionedMap.ts";
+} from "#state/harmonicAnalysis/engine/ranking/rivalIndex.ts";
 import { RivalWindow } from "#state/harmonicAnalysis/numeralRivalWindow.ts";
 
 /** How many events each part of the index covers. */
@@ -62,7 +62,7 @@ export class NumeralRivalRecord {
   }
 
   /**
-   * The hypotheses of the layer found competing with the given one by the event, by the rule of `engine/rivalIndex.ts`,
+   * The hypotheses of the layer found competing with the given one by the event, by the rule of `engine/ranking/rivalIndex.ts`,
    * among those shown by then, in the order they were found. None for a hypothesis of another layer or not shown by then.
    */
   rivalIdsBy(

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
-import type { TestEvent } from "#state/harmonicAnalysis/observations/passageForTest.ts";
+import type { TestEvent } from "#state/harmonicAnalysis/engine/observations/passageForTest.ts";
 import { bytesOfSnapshots, snapshotsOfBytes } from "./saved-snapshots.ts";
 
 /** A phrase that moves from C major to its dominant, so that keys, chords, embellishments, and a cadence are all heard. */

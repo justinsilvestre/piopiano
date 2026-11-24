@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
-import { toAnalysis } from "#state/harmonicAnalysis/engine/toAnalysis.ts";
-import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
+import { observe } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import {
   melody,
   stepsOf,
-} from "#state/harmonicAnalysis/observations/passageForTest.ts";
+} from "#state/harmonicAnalysis/engine/observations/passageForTest.ts";
+import { toAnalysis } from "#state/harmonicAnalysis/engine/output/toAnalysis.ts";
 import { detailsOf } from "#state/page/harmonicAnalysisDetails.ts";
 import { allRowsOf } from "#state/page/harmonicAnalysisRowsForTest.ts";
 import { lanes } from "#state/page/harmonicAnalysisTimeline.ts";

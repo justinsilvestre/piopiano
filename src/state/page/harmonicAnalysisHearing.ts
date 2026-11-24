@@ -9,8 +9,8 @@ import type { EventSnapshot } from "#state/harmonicAnalysis/analysisRecord.ts";
 import {
   expectationsOf,
   tensionOf,
-} from "#state/harmonicAnalysis/engine/toHearing.ts";
-import type { TensionColumnFinder } from "#state/harmonicAnalysis/engine/toTension.ts";
+} from "#state/harmonicAnalysis/engine/output/toHearing.ts";
+import type { TensionColumnFinder } from "#state/harmonicAnalysis/engine/output/toTension.ts";
 import type { ExpectationShown } from "#state/harmonicAnalysis/hearing.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
 

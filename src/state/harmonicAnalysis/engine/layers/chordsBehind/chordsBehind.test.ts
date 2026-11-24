@@ -1,0 +1,292 @@
+import { describe, expect, it } from "vitest";
+import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
+import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
+import {
+  type ChordHypothesis,
+  type Hypothesis,
+  isLive,
+} from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  type BehindRule,
+  chordsBehind,
+} from "#state/harmonicAnalysis/engine/layers/chordsBehind/chordsBehind.ts";
+import type {
+  TestEvent,
+  TestNote,
+} from "#state/harmonicAnalysis/engine/observations/passageForTest.ts";
+import { likelihoodsAmong } from "#state/harmonicAnalysis/engine/ranking/likelihood.ts";
+import { Revision } from "#state/harmonicAnalysis/engine/revision.ts";
+import type { Chord } from "#state/harmonicAnalysis/patterns/chord.ts";
+import { chord } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
+
+const right = (name: string, length: number): TestNote => ({ name, length });
+const left = (name: string, length: number): TestNote => ({
+  name,
+  length,
+  hand: "LeftHand",
+});
+
+/** I in C major for a measure, then F and A over F for half a measure. */
+const passage: readonly TestEvent[] = [
+  {
+    at: 0,
+    notes: [left("C3", 1), right("E4", 1), right("G4", 1), right("C5", 1)],
+  },
+  { at: 1, notes: [left("F3", 0.5), right("A4", 0.5), right("F5", 0.5)] },
+];
+
+const LEADER = "chord:1:F";
+const C_MAJOR = { tonic: { letter: "C", alter: 0 }, mode: "Major" } as const;
+
+/** A rule that offers the given chord behind every F-major triad, ending where given. */
+const ruleOffering = (offered: Chord, end?: number): BehindRule => ({
+  name: "test",
+  offerOf: (_heard, leader) =>
+    leader.chord.root.letter === "F"
+      ? {
+          chord: offered,
+          reason: { condition: "Test.", isMet: true, noteIds: [] },
+        }
+      : undefined,
+  endOf: () => end,
+});
+
+const lastSnapshot = () => snapshotsOf(passage).at(-1) as Snapshot;
+
+/** The chords offered behind others at the end of the passage, with the leader given, and the chord ranking with them. */
+function offeredAtEnd(
+  rule: BehindRule,
+  leader: (chord: ChordHypothesis) => ChordHypothesis = (each) => each,
+) {
+  const snapshot = lastSnapshot();
+  const hypotheses = new Revision(snapshot.hypotheses);
+  const found = hypotheses.get(LEADER) as ChordHypothesis;
+  hypotheses.set(LEADER, leader(found));
+  const ranking = snapshot.rankings.Chord;
+  if (ranking === undefined) throw new Error("No chord ranking.");
+  const offered = chordsBehind(
+    snapshot.heard,
+    hypotheses,
+    ranking,
+    C_MAJOR,
+    [rule],
+    () => false,
+  );
+  return { ...offered, hypotheses, snapshot };
+}
+
+const companionOf = (chords: readonly ChordHypothesis[]) =>
+  chords.find(
+    (each) => each.behind?.leaderId === LEADER && each.behind.rule === "test",
+  );
+
+describe("chordsBehind", () => {
+  it("offers the rule's chord behind a chord the ranking prefers", () => {
+    const { chords } = offeredAtEnd(ruleOffering(chord("D", "Minor")));
+    expect(companionOf(chords)?.chord).toEqual(chord("D", "Minor"));
+  });
+
+  it("rests the chord offered on its leader", () => {
+    const { chords } = offeredAtEnd(ruleOffering(chord("D", "Minor")));
+    expect(companionOf(chords)?.restsOn).toEqual([LEADER]);
+  });
+
+  it("names the chord offered over the bass the leader is heard over", () => {
+    const { chords } = offeredAtEnd(ruleOffering(chord("D", "Minor")));
+    expect(companionOf(chords)?.basses.map((each) => each.member)).toEqual([1]);
+  });
+
+  it("ranks the chord offered one halving behind its leader", () => {
+    const { chords, ranking } = offeredAtEnd(ruleOffering(chord("D", "Minor")));
+    const id = companionOf(chords)?.id;
+    expect(ranking.alternatives.find((each) => each.id === id)?.shortfall).toBe(
+      1,
+    );
+  });
+
+  it("leaves the best path of chords as it was", () => {
+    const { ranking, snapshot } = offeredAtEnd(
+      ruleOffering(chord("D", "Minor")),
+    );
+    expect(ranking.best).toEqual(snapshot.rankings.Chord?.best);
+  });
+
+  it("makes the chord offered half as likely as its leader", () => {
+    const { chords, ranking, hypotheses } = offeredAtEnd(
+      ruleOffering(chord("D", "Minor")),
+    );
+    for (const each of chords) hypotheses.set(each.id, each);
+    const likelihoods = likelihoodsAmong(hypotheses, { Chord: ranking });
+    expect(likelihoods.get(companionOf(chords)?.id ?? "")).toBe(0.5);
+  });
+
+  it("ends the chord offered where its rule says it stops holding", () => {
+    const { chords } = offeredAtEnd(ruleOffering(chord("D", "Minor"), 2));
+    expect(companionOf(chords)?.end).toBe(2);
+  });
+
+  it("offers no chord where it would only begin where it ends", () => {
+    const { chords } = offeredAtEnd(ruleOffering(chord("D", "Minor"), 1));
+    expect(companionOf(chords)?.status ?? "Closed").toBe("Closed");
+  });
+
+  it("offers no copy of a chord already heard from the same start", () => {
+    const { chords } = offeredAtEnd(ruleOffering(chord("F")));
+    expect(companionOf(chords)).toBeUndefined();
+  });
+
+  describe("where the same chord from the same start was heard as a chord of its own", () => {
+    /** The chords offered at the end of the passage where D minor was heard from the leader's start as a chord of its own, with the status given. */
+    const offeredBeside = (status: ChordHypothesis["status"]) => {
+      const snapshot = lastSnapshot();
+      const hypotheses = new Revision(snapshot.hypotheses);
+      const leader = hypotheses.get(LEADER) as ChordHypothesis;
+      const own = { ...leader, id: "chord:1:Dm", chord: chord("D", "Minor") };
+      hypotheses.set(own.id, { ...own, status });
+      const ranking = snapshot.rankings.Chord;
+      if (ranking === undefined) throw new Error("No chord ranking.");
+      return chordsBehind(
+        snapshot.heard,
+        hypotheses,
+        ranking,
+        C_MAJOR,
+        [ruleOffering(chord("D", "Minor"))],
+        () => false,
+      ).chords;
+    };
+
+    it("offers no copy while that chord is live", () => {
+      expect(companionOf(offeredBeside("Ended"))).toBeUndefined();
+    });
+
+    it("offers the chord once the ranking has set that chord aside", () => {
+      expect(companionOf(offeredBeside("Unlikely"))?.chord).toEqual(
+        chord("D", "Minor"),
+      );
+    });
+  });
+
+  it("offers a chord whose own reading from the same start the ranking has set aside", () => {
+    const { chords } = offeredAtEnd(ruleOffering(chord("D", "Minor")));
+    const offered = companionOf(chords) as ChordHypothesis;
+    const after = offeredAtEnd(ruleOffering(chord("D", "Minor")));
+    const leader = after.hypotheses.get(LEADER) as ChordHypothesis;
+    after.hypotheses.set(offered.id, { ...offered, status: "Closed" });
+    after.hypotheses.set("chord:1:Dm", {
+      ...leader,
+      id: "chord:1:Dm",
+      chord: chord("D", "Minor"),
+      status: "Unlikely",
+    });
+    const again = chordsBehind(
+      after.snapshot.heard,
+      after.hypotheses,
+      after.ranking,
+      C_MAJOR,
+      [ruleOffering(chord("D", "Minor"))],
+      () => false,
+    );
+    expect(isLive(companionOf(again.chords) as ChordHypothesis)).toBe(true);
+  });
+
+  it("sets the chord offered aside with its leader", () => {
+    const { chords } = offeredAtEnd(ruleOffering(chord("D", "Minor")));
+    const offered = companionOf(chords) as ChordHypothesis;
+    const after = offeredAtEnd(ruleOffering(chord("D", "Minor")), (each) => ({
+      ...each,
+      status: "Unlikely",
+    }));
+    after.hypotheses.set(offered.id, offered as Hypothesis);
+    const again = chordsBehind(
+      after.snapshot.heard,
+      after.hypotheses,
+      after.ranking,
+      C_MAJOR,
+      [ruleOffering(chord("D", "Minor"))],
+      () => false,
+    );
+    expect(companionOf(again.chords)?.status).toBe("Unlikely");
+  });
+});
+
+describe("chordsBehind, where the leader ends before the rule's end", () => {
+  /** I, IV and V in C major, a measure each, then I again. */
+  const progression: readonly TestEvent[] = [
+    { at: 0, notes: [left("C3", 1), right("E4", 1), right("G4", 1)] },
+    { at: 1, notes: [left("F3", 1), right("A4", 1), right("C5", 1)] },
+    { at: 2, notes: [left("G3", 1), right("B4", 1), right("D5", 1)] },
+    { at: 3, notes: [left("C3", 1), right("E4", 1), right("G4", 1)] },
+  ];
+
+  /**
+   * The chord offered behind IV at the end of the progression by a rule offering D minor up to the fourth event, whose end is its own or its leader's,
+   * with D minor heard from IV's start as a chord of its own up to the event given, if any.
+   */
+  const offeredPastLeader = (endsOnItsOwn: boolean, ownEnd?: number) => {
+    const snapshot = snapshotsOf(progression).at(-1) as Snapshot;
+    const hypotheses = new Revision(snapshot.hypotheses);
+    const leader = hypotheses.get(LEADER) as ChordHypothesis;
+    if (ownEnd !== undefined)
+      hypotheses.set("chord:1:Dm", {
+        ...leader,
+        id: "chord:1:Dm",
+        chord: chord("D", "Minor"),
+        status: "Ended",
+        end: ownEnd,
+      });
+    const ranking = snapshot.rankings.Chord;
+    if (ranking === undefined) throw new Error("No chord ranking.");
+    const rule = { ...ruleOffering(chord("D", "Minor"), 3), endsOnItsOwn };
+    return companionOf(
+      chordsBehind(
+        snapshot.heard,
+        hypotheses,
+        ranking,
+        C_MAJOR,
+        [rule],
+        () => false,
+      ).chords,
+    );
+  };
+
+  it("ends the chord offered with its leader where the rule's end is the leader's", () => {
+    expect(offeredPastLeader(false)?.end).toBe(2);
+  });
+
+  it("holds the chord offered behind the chord preferred next up to its own end", () => {
+    expect(offeredPastLeader(true)?.end).toBe(3);
+  });
+
+  it("changes the chord offered's bass where the chord preferred next begins", () => {
+    expect(offeredPastLeader(true)?.basses.map((each) => each.from)).toEqual([
+      1, 2,
+    ]);
+  });
+
+  it("offers the chord beside its own reading from the same start where that reading ends sooner", () => {
+    expect(offeredPastLeader(true, 2)?.chord).toEqual(chord("D", "Minor"));
+  });
+
+  it("offers no copy beside its own reading from the same start where that reading lasts as long", () => {
+    expect(offeredPastLeader(true, 3)).toBeUndefined();
+  });
+
+  it("ends the chord offered where the chord preferred next stands on its root", () => {
+    const snapshot = snapshotsOf(progression).at(-1) as Snapshot;
+    const ranking = snapshot.rankings.Chord;
+    if (ranking === undefined) throw new Error("No chord ranking.");
+    const rule = {
+      ...ruleOffering(chord("G", "Minor"), 3),
+      endsOnItsOwn: true,
+    };
+    const { chords } = chordsBehind(
+      snapshot.heard,
+      new Revision(snapshot.hypotheses),
+      ranking,
+      C_MAJOR,
+      [rule],
+      () => false,
+    );
+    expect(companionOf(chords)?.end).toBe(2);
+  });
+});

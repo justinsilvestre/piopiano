@@ -3,7 +3,7 @@
  * and, for the chosen reading, what it holds at rest and what it leaves open. All of it follows the way of hearing the page follows.
  */
 import { type Analysis, snapshotAt } from "#state/harmonicAnalysis/analysis.ts";
-import { restOf } from "#state/harmonicAnalysis/engine/toRest.ts";
+import { restOf } from "#state/harmonicAnalysis/engine/output/toRest.ts";
 import type {
   ExpectationShown,
   TensionColumn,

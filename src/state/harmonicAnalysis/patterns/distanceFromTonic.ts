@@ -2,7 +2,7 @@
  * How far a chord heard in a key is from that key's tonic triad, by Lerdahl's chord distance (Lerdahl & Krumhansl 2007, p. 331),
  * with each chord measured against what governs it: an applied chord against the chord it is applied to, and that chord against the tonic.
  */
-import { transposed } from "#state/harmonicAnalysis/observations/pitch.ts";
+import { transposed } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import { type Chord, chordId } from "#state/harmonicAnalysis/patterns/chord.ts";
 import { type Key, keyId } from "#state/harmonicAnalysis/patterns/key.ts";
 import {

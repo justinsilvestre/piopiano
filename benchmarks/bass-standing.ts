@@ -3,8 +3,8 @@
  * taken by the likeliest way of hearing, offered behind it, set aside, or never opened, or not to be looked for because the engine's chord lacks the member.
  */
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { segmentAt } from "#state/harmonicAnalysis/engine/wayOfHearing.ts";
-import type { ObservedNote } from "#state/harmonicAnalysis/observations/observations.ts";
+import type { ObservedNote } from "#state/harmonicAnalysis/engine/observations/observations.ts";
+import { segmentAt } from "#state/harmonicAnalysis/engine/ranking/wayOfHearing.ts";
 import { ofKindAt } from "./hypothesis-index.ts";
 import type { ReadingAt } from "./reading-standing.ts";
 import { isShownAt } from "./shown-at.ts";

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { rankingsAt } from "#state/harmonicAnalysis/analysis.ts";
 import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina.ts";
+import type { TestNote } from "#state/harmonicAnalysis/engine/observations/passageForTest.ts";
 import { engineAnalysisOf } from "#state/harmonicAnalysis/engineAnalysisForTest.ts";
-import type { TestNote } from "#state/harmonicAnalysis/observations/passageForTest.ts";
 import { notesAboveBassAt } from "#state/page/harmonicAnalysisNotesAboveBass.ts";
 
 const right = (name: string, length: number): TestNote => ({ name, length });

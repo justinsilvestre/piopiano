@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { chordForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
-import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
-import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
+import { heardUpTo } from "#state/harmonicAnalysis/engine/observations/heard.ts";
+import { observe } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import { comparedSpansOf } from "./analyst-comparison";
 import { expertTimelineOf } from "./expert-timeline";
 import {

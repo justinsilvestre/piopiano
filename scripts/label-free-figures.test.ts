@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { Rankings } from "#state/harmonicAnalysis/engine/engine.ts";
 import { chordForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { heardUpTo } from "#state/harmonicAnalysis/observations/heard.ts";
-import { observe } from "#state/harmonicAnalysis/observations/observations.ts";
-import { stepsOf } from "#state/harmonicAnalysis/observations/passageForTest.ts";
+import { heardUpTo } from "#state/harmonicAnalysis/engine/observations/heard.ts";
+import { observe } from "#state/harmonicAnalysis/engine/observations/observations.ts";
+import { stepsOf } from "#state/harmonicAnalysis/engine/observations/passageForTest.ts";
 import { chord } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
 import { labelFreeFiguresOf } from "./label-free-figures.ts";
 

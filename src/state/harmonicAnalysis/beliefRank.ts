@@ -6,7 +6,7 @@ import {
   rivalIdsBy,
 } from "#state/harmonicAnalysis/analysis.ts";
 import { type Belief, beliefIn } from "#state/harmonicAnalysis/belief.ts";
-import { likelihoodBehind } from "#state/harmonicAnalysis/engine/likelihood.ts";
+import { likelihoodBehind } from "#state/harmonicAnalysis/engine/ranking/likelihood.ts";
 import { mostLikelyInterpretationAt } from "#state/harmonicAnalysis/interpretation.ts";
 import {
   type Band,

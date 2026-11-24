@@ -2,7 +2,7 @@
  * Resolves a Roman numeral as RomanText writes it, such as "V7/iv", "bII6", or "viiø42", to the chord it names in a key,
  * so that an expert's label can be compared with what the analysis hears by its notes rather than by its spelling.
  */
-import { transposed } from "#state/harmonicAnalysis/observations/pitch.ts";
+import { transposed } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 import type { Spelling } from "#state/score/notation.ts";
 

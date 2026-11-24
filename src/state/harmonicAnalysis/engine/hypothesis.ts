@@ -3,7 +3,7 @@
  * A hypothesis keeps its id from the event it opens at, so that its history can be followed.
  */
 import type { Layer } from "#state/harmonicAnalysis/analysis.ts";
-import type { Pending } from "#state/harmonicAnalysis/engine/decoration.ts";
+import type { Pending } from "#state/harmonicAnalysis/engine/layers/embellishments/decoration.ts";
 import type { CadenceKind } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import type { Chord } from "#state/harmonicAnalysis/patterns/chord.ts";
 import type { ChordRole } from "#state/harmonicAnalysis/patterns/embellishingChord.ts";

@@ -4,7 +4,7 @@ import {
   modulo,
   pitchClassOf,
   transposed,
-} from "#state/harmonicAnalysis/observations/pitch.ts";
+} from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 import type { Spelling } from "#state/score/notation.ts";
 

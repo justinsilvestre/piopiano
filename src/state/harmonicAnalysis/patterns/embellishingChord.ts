@@ -1,5 +1,5 @@
 /** Embellishing chords: chords that decorate a harmony the way an embellishing tone decorates a note, named by the motion of their bass. */
-import { isStep } from "#state/harmonicAnalysis/observations/pitch.ts";
+import { isStep } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import type { Chord } from "#state/harmonicAnalysis/patterns/chord.ts";
 import type { Numeral } from "#state/harmonicAnalysis/patterns/numeral.ts";
 import {

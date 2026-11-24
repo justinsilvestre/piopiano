@@ -12,7 +12,7 @@ import {
 import {
   likeliestWayOfHearing,
   type WayOfHearing,
-} from "#state/harmonicAnalysis/engine/wayOfHearing.ts";
+} from "#state/harmonicAnalysis/engine/ranking/wayOfHearing.ts";
 import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 import type { ExpertChord } from "./chord-of-numeral.ts";
 import { type Heard, heardAt } from "./heard-at.ts";
