@@ -67,7 +67,7 @@ export const behindDominantSeventh: BehindRule = {
 };
 
 /** The notes of a triad that sound within its span, held into it or struck in it, so far. */
-function notesOf(
+export function notesOf(
   heard: Heard,
   leader: ChordHypothesis,
 ): readonly ObservedNote[] {
@@ -79,7 +79,7 @@ function notesOf(
 }
 
 /** The notes sounding from the event given up to the end given, held into it or struck after it. */
-function soundingWithin(
+export function soundingWithin(
   heard: Heard,
   start: number,
   end: number | undefined,
@@ -93,16 +93,19 @@ function soundingWithin(
 }
 
 /**
- * The dominant seventh chords whose upper members, as spelled, hold every note given, their seventh among them, where the notes are two or more and leave out the root.
- * The root of a dominant seventh chord is a major second above its seventh.
+ * The seventh chords of the quality given whose upper members, as spelled, hold every note given, their seventh among them, where the notes are two or more and leave out the root.
+ * The root of a dominant seventh chord is a major second above its seventh, and that of a diminished seventh chord an augmented second above it.
  */
-function seventhChordsOver(notes: readonly ObservedNote[]): readonly Chord[] {
+export function seventhChordsOver(
+  notes: readonly ObservedNote[],
+  quality: "DominantSeventh" | "DiminishedSeventh" = "DominantSeventh",
+): readonly Chord[] {
   const names = [...new Set(notes.map((note) => nameOf(note.spelling)))];
   if (names.length < 2) return [];
   return notes.flatMap((note) => {
     const chord: Chord = {
-      root: transposed(note.spelling, 1, 2),
-      quality: "DominantSeventh",
+      root: transposed(note.spelling, 1, quality === "DominantSeventh" ? 2 : 3),
+      quality,
     };
     const [root, ...upper] = spelledMembers(chord).map(nameOf);
     return names.includes(root ?? "") ||
@@ -125,7 +128,7 @@ function rootNoteIds(
 }
 
 /** Where the seventh chord stops holding beside the triad: the first member the triad hears outside it, if one has been heard. */
-function endBesideLeader(
+export function endBesideLeader(
   heard: Heard,
   leader: ChordHypothesis,
   chord: Chord,
