@@ -49,34 +49,43 @@ const GROUP_WORDS: Readonly<Record<string, GroupWords>> = {
 /**
  * The unit as the page shows it, with its plain name in its label and its pattern, and its sentence in plain words. Any other reading is given back as it is.
  * A group closed by a cadence is labelled with the kind of that cadence where one is given, as "Group closing with a half cadence" for "half cadence".
+ * A group still heading for a cadence at the end of the music is labelled and described as ending with the music.
  */
 export function groupNamed(
   hypothesis: Hypothesis,
   cadenceKind?: string,
+  isAtEnd = false,
 ): Hypothesis {
   const { pattern } = hypothesis;
   const words = pattern && GROUP_WORDS[pattern.id];
   if (pattern === undefined || words === undefined) return hypothesis;
+  const isEnded = isAtEnd && pattern.id === "cadenced-group-begun";
   const kept = namedKept.get(hypothesis) ?? new Map<string, Hypothesis>();
   namedKept.set(hypothesis, kept);
-  const known = kept.get(cadenceKind ?? "");
+  const keptKey = `${cadenceKind ?? ""}${isEnded ? ":ended" : ""}`;
+  const known = kept.get(keptKey);
   if (known !== undefined) return known;
   const named = {
     ...hypothesis,
-    label:
-      cadenceKind === undefined || pattern.id !== "cadenced-group"
+    label: isEnded
+      ? ENDED_GROUP_NAME
+      : cadenceKind === undefined || pattern.id !== "cadenced-group"
         ? words.name
         : `Group closing with ${withArticle(cadenceKind)}`,
-    claim: words.claim(hypothesis.claim),
+    claim: isEnded ? ENDED_GROUP_CLAIM : words.claim(hypothesis.claim),
     pattern: {
       ...pattern,
-      name: words.name,
+      name: isEnded ? ENDED_GROUP_NAME : words.name,
       ...(words.variants === undefined ? {} : { variants: words.variants }),
     },
   };
-  kept.set(cadenceKind ?? "", named);
+  kept.set(keptKey, named);
   return named;
 }
+
+const ENDED_GROUP_NAME = "Group ending with the music";
+const ENDED_GROUP_CLAIM =
+  "A group of phrases begins here and goes on to the end of the music. No strong cadence was heard to close it.";
 
 /** Words that name a thing with "a" or "an" before them, as "an imperfect authentic cadence". */
 function withArticle(words: string): string {

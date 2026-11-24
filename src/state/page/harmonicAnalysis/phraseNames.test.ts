@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
+import { phraseBegun } from "#state/harmonicAnalysis/patterns/cadence.ts";
 import {
   period,
   phraseGroup,
@@ -86,5 +87,31 @@ describe("phraseFormNamed", () => {
       pattern: sentence,
     };
     expect(phraseFormNamed(whole)).toBe(whole);
+  });
+});
+
+describe("phraseFormNamed, for a phrase still under way", () => {
+  const begun: Hypothesis = {
+    id: "phrase-begun:36",
+    layer: "Phrase",
+    label: "Phrase",
+    claim: "A phrase begins here and has not reached its cadence yet.",
+    pattern: phraseBegun,
+  };
+
+  it("says at the end of the music that the music ends before a cadence closes it", () => {
+    expect(phraseFormNamed(begun, true).claim).toBe(
+      "A phrase begins here and goes on to the end of the music. No cadence was heard to close it.",
+    );
+  });
+
+  it("names its pattern as ending with the music at the end of the music", () => {
+    expect(phraseFormNamed(begun, true).pattern?.name).toBe(
+      "Phrase ending with the music",
+    );
+  });
+
+  it("gives it back as it is before the end", () => {
+    expect(phraseFormNamed(begun, false)).toBe(begun);
   });
 });

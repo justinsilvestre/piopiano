@@ -7,6 +7,7 @@ import {
   type Hypothesis,
   hypothesisOf,
 } from "#state/harmonicAnalysis/analysis.ts";
+import { isEndOf } from "#state/harmonicAnalysis/analysisEnd.ts";
 import { keyOfName } from "#state/harmonicAnalysis/keyRelation.ts";
 import {
   keyNameBeside,
@@ -33,7 +34,7 @@ import { tonicizationNamed } from "#state/page/harmonicAnalysis/tonicizations.ts
 
 /**
  * The reading as the page shows it: a key named as `keyReadingNamed` names it, a tonicization as `tonicizationNamed` names it, a form of phrase as `phraseFormNamed` names it,
- * a group of phrases as `groupNamed` names it, for the cadence that closes it after the event where one is given, a held harmony as `heldHarmonyNamed` names it, and a reading of a Roman numeral's chord as an embellishing chord, such as a cadential six-four, with the numeral's key before it,
+ * a group of phrases as `groupNamed` names it, for the cadence that closes it after the event where one is given, both as heard at the end of the music where the event is that end, a held harmony as `heldHarmonyNamed` names it, and a reading of a Roman numeral's chord as an embellishing chord, such as a cadential six-four, with the numeral's key before it,
  * as in "Am: Cad⁶₄", keeping its own label for a narrow bar.
  */
 export function readingNamed(
@@ -42,13 +43,16 @@ export function readingNamed(
   home: Key | undefined,
   eventIndex?: number,
 ): Hypothesis {
-  if (hypothesis.layer === "Phrase") return phraseFormNamed(hypothesis);
+  const isAtEnd = eventIndex !== undefined && isEndOf(analysis, eventIndex);
+  if (hypothesis.layer === "Phrase")
+    return phraseFormNamed(hypothesis, isAtEnd);
   if (hypothesis.layer === "Group")
     return groupNamed(
       hypothesis,
       eventIndex === undefined
         ? undefined
         : closingCadenceKindOf(analysis, eventIndex, hypothesis),
+      isAtEnd,
     );
   if (hypothesis.layer === "Key" && hypothesis.pattern?.id === tonicization.id)
     return tonicizationNamed(analysis, hypothesis);
