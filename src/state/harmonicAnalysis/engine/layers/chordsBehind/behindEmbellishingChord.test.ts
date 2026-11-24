@@ -45,6 +45,20 @@ const passingOnHalfBeat: readonly TestEvent[] = [
   ...cadence,
 ];
 
+/** I, then V⁶ struck on the half beat before beat 3 as the bass passes down to vi, its G struck again and its other notes going on by step. */
+const passingWithCommonTone: readonly TestEvent[] = [
+  {
+    at: 0,
+    notes: [left("C3", 0.375), right("E4", 0.375), right("G4", 0.375)],
+  },
+  {
+    at: 0.375,
+    notes: [left("B2", 0.125), right("D4", 0.125), right("G4", 0.125)],
+  },
+  { at: 0.5, notes: [left("A2", 0.5), right("C4", 0.5), right("E4", 0.5)] },
+  ...cadence,
+];
+
 /** The likelihood of the chord offered behind another by this rule at the end of the passage, from the event given, by chord. */
 function likelihoodBehind(
   events: readonly TestEvent[],
@@ -77,6 +91,14 @@ describe("behindEmbellishingChord", () => {
   describe("over a passing chord struck on the half beat", () => {
     it("offers it", () => {
       expect(likelihoodBehind(passingOnHalfBeat, 3, "Em")).toBeGreaterThan(0);
+    });
+  });
+
+  describe("over a passing chord that strikes a note of the chord around it again", () => {
+    it("offers it", () => {
+      expect(likelihoodBehind(passingWithCommonTone, 1, "G")).toBeGreaterThan(
+        0,
+      );
     });
   });
 });

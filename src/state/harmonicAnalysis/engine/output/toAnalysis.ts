@@ -341,7 +341,7 @@ const BEHIND_CLAIMS: Readonly<Record<string, string>> = {
   withoutDissonance:
     "It leaves out one of the likelier chord's notes, hearing that note as a decoration that moves on by step.",
   embellishingChord:
-    "Its notes each move on by step, so it can be heard as a brief chord in passing within the likelier one.",
+    "Its notes move on by step or stay from the likelier chord, so it can be heard as a brief chord in passing within that one.",
   setAside:
     "The notes heard here fit this chord as well as the likelier one, so it stays a way of hearing them.",
 };
