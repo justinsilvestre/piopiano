@@ -219,6 +219,29 @@ const embellishedSuspension: readonly TestEvent[] = [
   },
 ];
 
+/** A C-major triad, then B alone on the downbeat with an escape tone C before V⁷ on the third beat, then the triad again. */
+const escapeToneBeforeTheChange: readonly TestEvent[] = [
+  {
+    at: 0,
+    notes: [left("C3", 1), right("E4", 1), right("G4", 1), right("C5", 1)],
+  },
+  { at: 1, notes: [right("B4", 3 / 8)] },
+  { at: 11 / 8, notes: [right("C5", 1 / 8)] },
+  {
+    at: 3 / 2,
+    notes: [
+      left("G2", 1 / 2),
+      right("B3", 1 / 2),
+      right("D4", 1 / 2),
+      right("F4", 1 / 2),
+    ],
+  },
+  {
+    at: 2,
+    notes: [left("C3", 1), right("E4", 1), right("G4", 1), right("C5", 1)],
+  },
+];
+
 describe("behindEarlierBeat", () => {
   describe("where a chord's notes on a stronger earlier beat come before the notes that tell it apart", () => {
     const held = seventhAfterNotesHeld(1 / 4);
@@ -369,5 +392,14 @@ describe("behindEarlierBeat", () => {
         each.start,
       ]),
     ).toContainEqual(["E7", 0]);
+  });
+
+  it("offers the chord from the downbeat over an escape tone struck after it", () => {
+    expect(
+      offeredBehind(escapeToneBeforeTheChange).chords.map((each) => [
+        chordId(each.chord),
+        each.start,
+      ]),
+    ).toContainEqual(["G7", 1]);
   });
 });
