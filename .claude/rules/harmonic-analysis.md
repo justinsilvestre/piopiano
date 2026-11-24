@@ -31,7 +31,7 @@ The engine listens to a piece note by note and offers one or more readings of ea
 
 ## What follows for the code
 
-- Nothing reads ahead: every part of the engine reads the music through `Heard` (`observations/heard.ts`).
+- Nothing reads ahead: every part of the engine reads the music through `Heard` (`engine/observations/heard.ts`).
 - Every definition and rule comes from a named source with its page, restated and never copied, and every cost says which rule it rests on.
 - Constants in the engine are not fitted to one piece or one figure, and no switch that exists only for an experiment stays in `src/`. Run experiments from a copy or behind a change that is taken out again.
 - The working notes are `docs/harmonic-analysis-plan.tmp.md` (the design), `docs/harmonic-analysis-tension.tmp.md` (tension and expectation), and `docs/harmonic-analysis-next-steps.tmp.md` (where things stand and what is open). They are not in the repository; where they are present, read the next-steps note first.
