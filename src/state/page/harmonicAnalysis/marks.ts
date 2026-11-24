@@ -12,6 +12,7 @@ import type { Belief } from "#state/harmonicAnalysis/belief.ts";
 import type { Rank } from "#state/harmonicAnalysis/beliefRank.ts";
 import { label } from "#state/harmonicAnalysis/position.ts";
 import { likelihoodWord } from "#state/harmonicAnalysis/wording.ts";
+import { laneOf } from "#state/page/harmonicAnalysis/heldHarmony.ts";
 import { isForm } from "#state/page/harmonicAnalysis/phraseForms.ts";
 import { phraseFormNamed } from "#state/page/harmonicAnalysis/phraseNames.ts";
 import type { Emphasis } from "#state/page/harmonicAnalysis/timeline.ts";
@@ -67,13 +68,17 @@ export function markRankOf(rank: Rank): Rank {
   return rank === "MostLikely" ? "Close" : rank;
 }
 
-/** What a mark's sentence calls the reading: a group, a phrase, a form of phrases by its name, or a tonicization by the chord it tonicizes. */
+/** What a mark's sentence calls the reading: a group, a phrase, a form of phrases by its name, a tonicization by the chord it tonicizes, or a reading of the numerals row by its kind. */
 function nounOf(analysis: Analysis, hypothesis: Hypothesis): string {
   const found = tonicizationOf(analysis, hypothesis);
   if (found !== undefined) return `tonicization of ${found.numeral}`;
   if (isForm(hypothesis))
     return phraseFormNamed(hypothesis).label.toLowerCase();
-  return READING_WORDS[hypothesis.layer] ?? "reading";
+  const word = READING_WORDS[hypothesis.layer];
+  if (word !== undefined) return word;
+  return laneOf(hypothesis) === "Function" && hypothesis.pattern !== undefined
+    ? hypothesis.pattern.name.toLowerCase()
+    : "reading";
 }
 
 const READING_WORDS: Partial<Record<Layer, string>> = {

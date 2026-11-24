@@ -2,9 +2,15 @@
  * Readings of the groups and phrases rows of one kind that end at the same place are one group or phrase that may begin in several places:
  * a cadence fixes where a group ends, while where it begins is only where a phrase may begin after the group before (Temperley, Cognition, p. 61).
  * Each such set is drawn as one bar, from the beginning the way of hearing followed takes, or else the likeliest, with a mark at each other beginning.
- * A tonicization heard from an applied chord that may begin in several places is drawn the same way, as one tab.
+ * A tonicization heard from an applied chord that may begin in several places is drawn the same way, as one tab,
+ * and so is a reading of the numerals row over several chords, such as a held harmony or a cadential six-four.
  */
-import type { Analysis, Layer } from "#state/harmonicAnalysis/analysis.ts";
+import {
+  type Analysis,
+  groundIdsAt,
+  hypothesisOf,
+  type Layer,
+} from "#state/harmonicAnalysis/analysis.ts";
 import {
   type Belief,
   beliefsAt,
@@ -18,6 +24,10 @@ import {
   endOf,
   withClosedEnds,
 } from "#state/page/harmonicAnalysis/closedGroups.ts";
+import {
+  isHeldHarmony,
+  laneOf,
+} from "#state/page/harmonicAnalysis/heldHarmony.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysis/interpretations.ts";
 import { markRankOf } from "#state/page/harmonicAnalysis/marks.ts";
 import {
@@ -134,7 +144,8 @@ export function otherBeginningsOf(
 /**
  * Finds whether two readings are the same group or phrase from different beginnings: of the same row and kind, ending at the same place
  * (see `endOf`), and beginning at different places. Two tonicizations of the same chord of the same key, ending together,
- * are the same moment heard from an applied chord that begins in different places, so they count as one too.
+ * are the same moment heard from an applied chord that begins in different places, so they count as one too,
+ * as do two readings of the numerals row of the same name over several chords, ending together.
  */
 export function sameReadingFinder(
   analysis: Analysis,
@@ -146,7 +157,7 @@ export function sameReadingFinder(
       ends.set(belief, endOf(analysis, eventIndex, belief));
     return ends.get(belief);
   };
-  const kindOf = kindFinder(analysis);
+  const kindOf = kindFinder(analysis, eventIndex);
   return (one, other) => {
     if (one === other) return false;
     const kind = kindOf(one);
@@ -167,13 +178,26 @@ export function sameReadingFinder(
 /** The rows whose readings may begin in several places. */
 const LAYERS_OF_BEGINNINGS: readonly Layer[] = ["Group", "Phrase"];
 
-/** Finds the kind of a reading that may begin in several places, or nothing for any other reading: a tonicization's kind names the chord it tonicizes. */
+/**
+ * Finds the kind of a reading that may begin in several places, or nothing for any other reading: a tonicization's kind names the chord it tonicizes,
+ * and that of a reading of the numerals row over several chords is its name. A Roman numeral names one chord, so it is not such a reading.
+ */
 function kindFinder(
   analysis: Analysis,
+  eventIndex: number,
 ): (belief: Belief) => string | undefined {
+  const isOverNumerals = (id: string) =>
+    groundIdsAt(analysis, eventIndex, id).every(
+      (ground) => hypothesisOf(analysis, ground)?.layer !== "Harmony",
+    );
   return ({ hypothesis }) => {
     if (LAYERS_OF_BEGINNINGS.includes(hypothesis.layer))
       return hypothesis.pattern?.id ?? hypothesis.label;
+    if (
+      isHeldHarmony(hypothesis) ||
+      (laneOf(hypothesis) === "Function" && isOverNumerals(hypothesis.id))
+    )
+      return hypothesis.label;
     const [kind] = tonicizationLabelForms(tonicizationOf(analysis, hypothesis));
     return kind;
   };

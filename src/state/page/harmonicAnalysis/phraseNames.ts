@@ -3,6 +3,7 @@
  * The analysis names some forms as Burstein does; a form the textbook has no name for is named by what it holds.
  */
 import type { Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
+import { phraseBegun } from "#state/harmonicAnalysis/patterns/cadence.ts";
 
 /** The name the page gives each form of phrase whose name in the analysis differs from the textbook's, by the id of its pattern. */
 const PHRASE_FORM_NAMES: Readonly<Record<string, string>> = {
@@ -66,11 +67,17 @@ const COUNT_WORDS: Readonly<Record<string, string>> = {
 
 /**
  * The reading of a form of phrase as the page shows it, with the textbook's name in its label, its sentence, its definition and its pattern,
- * and a sentence that only repeats the form's name replaced by what the form is. Any other reading is given back as it is.
+ * and a sentence that only repeats the form's name replaced by what the form is. A phrase still under way at the end of the music
+ * says that the music ended before a cadence closed it. Any other reading is given back as it is.
  */
-export function phraseFormNamed(hypothesis: Hypothesis): Hypothesis {
+export function phraseFormNamed(
+  hypothesis: Hypothesis,
+  isAtEnd = false,
+): Hypothesis {
   const { pattern } = hypothesis;
   if (pattern === undefined) return hypothesis;
+  if (isAtEnd && pattern.id === phraseBegun.id)
+    return endedKept(hypothesis, PHRASE_ENDED_CLAIM);
   const name = PHRASE_FORM_NAMES[pattern.id];
   const plain = plainClaimOf(hypothesis.claim, pattern.id);
   if (name === undefined && plain === undefined) return hypothesis;
@@ -117,3 +124,24 @@ function capitalized(words: string): string {
 
 /** The readings named so far, so that a bar is drawn again only when its reading changes. */
 const namedKept = new WeakMap<Hypothesis, Hypothesis>();
+
+const PHRASE_ENDED_NAME = "Phrase ending with the music";
+const PHRASE_ENDED_CLAIM =
+  "A phrase begins here and goes on to the end of the music. No cadence was heard to close it.";
+
+/** The reading with the sentence given and its pattern named as ending with the music, the same each time it is asked for, so that its bar is drawn again only when its reading changes. */
+function endedKept(hypothesis: Hypothesis, claim: string): Hypothesis {
+  const known = endedNamed.get(hypothesis);
+  if (known !== undefined) return known;
+  const named = {
+    ...hypothesis,
+    claim,
+    ...(hypothesis.pattern === undefined
+      ? {}
+      : { pattern: { ...hypothesis.pattern, name: PHRASE_ENDED_NAME } }),
+  };
+  endedNamed.set(hypothesis, named);
+  return named;
+}
+
+const endedNamed = new WeakMap<Hypothesis, Hypothesis>();

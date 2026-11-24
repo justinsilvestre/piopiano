@@ -6,7 +6,12 @@ import {
   emerged,
   heard,
 } from "#state/harmonicAnalysis/authoring.ts";
-import { beliefsAt } from "#state/harmonicAnalysis/belief.ts";
+import { type Belief, beliefsAt } from "#state/harmonicAnalysis/belief.ts";
+import {
+  cadentialSixFour,
+  heldHarmony,
+} from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
+import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
 import {
   otherBeginningsOf,
   sameReadingFinder,
@@ -144,5 +149,102 @@ describe("withFollowedGroupsOnOneLine", () => {
 
   it("draws the group before up to the end of its cadence", () => {
     expect(barOf("to-the-pac")?.belief.span.end).toBe(at(1, 3));
+  });
+});
+
+/**
+ * C, F/C and C again in C major, heard as one held harmony from the first chord and from the second, and the six-four of the second chord heard as
+ * a cadential six-four from its own beat and from the beat before. F/C is also offered from the first beat, behind C, and read as IV⁶₄ there too.
+ */
+describe("sameReadingFinder in the numerals row", () => {
+  const reading = (
+    id: string,
+    layer: Hypothesis["layer"],
+    dependsOn: readonly string[],
+    pattern?: Pattern,
+  ): Hypothesis => ({
+    id,
+    layer,
+    label: id.replace(/ (from .*|again|behind)$/u, ""),
+    claim: "",
+    dependsOn,
+    ...(pattern === undefined ? {} : { pattern }),
+  });
+  const passage: Analysis = {
+    ...groupsAnalysis,
+    hypotheses: [
+      reading("C major", "Key", []),
+      reading("C", "Harmony", []),
+      reading("F/C", "Harmony", []),
+      reading("F/C behind", "Harmony", ["C"]),
+      reading("C again", "Harmony", []),
+      reading("C: I", "Function", ["C", "C major"]),
+      reading("C: IV⁶₄", "Function", ["F/C", "C major"]),
+      reading("C: IV⁶₄ behind", "Function", ["F/C behind", "C major"]),
+      reading(
+        "C: I throughout from beat 1",
+        "Harmony",
+        ["C", "F/C", "C again"],
+        heldHarmony,
+      ),
+      reading(
+        "C: I throughout from beat 2",
+        "Harmony",
+        ["F/C", "C again"],
+        heldHarmony,
+      ),
+      reading(
+        "Cad⁶₄ from beat 1",
+        "Function",
+        ["C: I", "C: IV⁶₄"],
+        cadentialSixFour,
+      ),
+      reading("Cad⁶₄ from beat 2", "Function", ["C: IV⁶₄"], cadentialSixFour),
+    ],
+    events: [
+      heard(
+        at(1, 3),
+        "",
+        ...(
+          [
+            ["C major", 0, undefined],
+            ["C", 0, at(1, 2)],
+            ["F/C", at(1, 2), at(1, 3)],
+            ["F/C behind", 0, at(1, 3)],
+            ["C again", at(1, 3), at(1, 4)],
+            ["C: I", 0, at(1, 2)],
+            ["C: IV⁶₄", at(1, 2), at(1, 3)],
+            ["C: IV⁶₄ behind", 0, at(1, 3)],
+            ["C: I throughout from beat 1", 0, at(1, 4)],
+            ["C: I throughout from beat 2", at(1, 2), at(1, 4)],
+            ["Cad⁶₄ from beat 1", 0, at(1, 4)],
+            ["Cad⁶₄ from beat 2", at(1, 2), at(1, 4)],
+          ] as const
+        ).map(([id, start, end]) =>
+          emerged(id, { start, end }, because("Continuity", 0.5, "")),
+        ),
+      ),
+    ],
+  };
+  const isSame = (one: string, other: string) => {
+    const of = (id: string) =>
+      beliefsAt(passage, 0).find(
+        ({ hypothesis }) => hypothesis.id === id,
+      ) as Belief;
+    return sameReadingFinder(passage, 0)(of(one), of(other));
+  };
+
+  it("finds a held harmony from two beginnings the same harmony", () => {
+    expect(
+      isSame("C: I throughout from beat 1", "C: I throughout from beat 2"),
+    ).toBe(true);
+  });
+
+  it("finds a cadential six-four from two beginnings the same reading", () => {
+    expect(isSame("Cad⁶₄ from beat 1", "Cad⁶₄ from beat 2")).toBe(true);
+  });
+
+  it("finds numerals of the same name over different chords different readings", () => {
+    expect(isSame("C: IV⁶₄", "C: IV⁶₄ behind")).toBe(false);
   });
 });

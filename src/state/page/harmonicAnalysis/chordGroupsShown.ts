@@ -30,6 +30,7 @@ import {
   overlaps,
   type Sonority,
 } from "#state/page/harmonicAnalysis/chordGroups.ts";
+import { withoutFarChordRepeats } from "#state/page/harmonicAnalysis/chordRepeats.ts";
 import { withChordsBehind } from "#state/page/harmonicAnalysis/chordsBehind.ts";
 import { withClosedEnds } from "#state/page/harmonicAnalysis/closedGroups.ts";
 import {
@@ -47,7 +48,8 @@ export type ChordGroup = Readonly<{
 
 /**
  * The hypotheses with bars at an event (see `barsShownAt`), over the stretch where one is given,
- * with the chords row's rivals of the same notes gathered into groups, chords offered behind others drawn beneath them (see `withChordsBehind`),
+ * with the chords row's rivals of the same notes gathered into groups, a far less likely chord with the name of a likelier one over the same music left out (see `withoutFarChordRepeats`),
+ * chords offered behind others drawn beneath them (see `withChordsBehind`),
  * held harmonies drawn as brackets under the numerals they take in (see `withHeldHarmoniesTakingIn`),
  * and the groups and phrases that differ only in where they begin drawn as one bar each (see `withGroupsAndPhrasesJoined`).
  * The chosen reading keeps its own bar, and the chords heard are those of the given way of hearing.
@@ -85,7 +87,12 @@ export function barsWithGroupsAt(
         withChordsBehind(
           analysis,
           eventIndex,
-          [...shown.filter(isChosen), ...grouped.shown],
+          withoutFarChordRepeats(
+            analysis,
+            eventIndex,
+            [...shown.filter(isChosen), ...grouped.shown],
+            chosenId,
+          ),
           heardUntil(analysis, eventIndex),
         ),
       ),

@@ -3,10 +3,13 @@ import type { Analysis, Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
 import { because, emerged, heard } from "#state/harmonicAnalysis/authoring.ts";
 import { type Belief, beliefIn } from "#state/harmonicAnalysis/belief.ts";
 import { deceptiveProgression } from "#state/harmonicAnalysis/patterns/cadence.ts";
+import { borrowedChord } from "#state/harmonicAnalysis/patterns/chromaticChord.ts";
 import {
   cadentialSixFour,
   passingDominantChord,
 } from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
+import { diatonicChord } from "#state/harmonicAnalysis/patterns/numeral.ts";
+import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
 import {
   alongsideFilter,
   barsShownAt,
@@ -298,6 +301,98 @@ describe("alongsideFilter with numerals of chords offered behind", () => {
   });
 });
 
+/**
+ * Am/C read as ii⁶ in G major, a tonicization within C major, with F/C offered behind it. F/C is borrowed from the parallel minor in G major
+ * and a diatonic IV⁶₄ in C major, and C, also offered behind, is a diatonic IV in G major and I in C major.
+ */
+describe("alongsideFilter with a chord offered behind that is borrowed in its leader's key", () => {
+  const numeral = (
+    id: string,
+    dependsOn: readonly string[],
+    pattern: Pattern,
+  ): Hypothesis => ({
+    id,
+    layer: "Function",
+    label: id,
+    claim: "",
+    dependsOn,
+    pattern,
+  });
+  const passage: Analysis = {
+    ...analysis,
+    hypotheses: [
+      { id: "G major", layer: "Key", label: "G major", claim: "" },
+      { id: "C major", layer: "Key", label: "C major", claim: "" },
+      { id: "Am/C", layer: "Harmony", label: "Am/C", claim: "" },
+      {
+        id: "F/C",
+        layer: "Harmony",
+        label: "F/C",
+        claim: "",
+        dependsOn: ["Am/C"],
+      },
+      { id: "C", layer: "Harmony", label: "C", claim: "", dependsOn: ["Am/C"] },
+      numeral("G: ii⁶", ["Am/C", "G major"], diatonicChord),
+      numeral("G: ♭VII⁶₄", ["F/C", "G major"], borrowedChord),
+      numeral("C: IV⁶₄", ["F/C", "C major"], diatonicChord),
+      numeral("G: IV", ["C", "G major"], diatonicChord),
+      numeral("C: I", ["C", "C major"], diatonicChord),
+    ],
+    events: [
+      heard(
+        0,
+        "",
+        ...[
+          ["G major", 0, undefined],
+          ["C major", 0, undefined],
+          ["Am/C", 0, 0.5],
+          ["F/C", 0, 0.5],
+          ["C", 0, 0.5],
+          ["G: ii⁶", 0, 0.5],
+          ["G: ♭VII⁶₄", 0, 0.5],
+          ["C: IV⁶₄", 0, 0.5],
+          ["G: IV", 0, 0.5],
+          ["C: I", 0, 0.5],
+        ].map(([id, start, end]) =>
+          emerged(
+            id as string,
+            { start: start as number, end: end as number | undefined },
+            because("Continuity", 0.5, ""),
+          ),
+        ),
+      ),
+    ],
+  };
+  const isAlongside = (
+    id: string,
+    taken = new Set(["C major", "G major", "Am/C", "G: ii⁶"]),
+  ) =>
+    alongsideFilter(
+      passage,
+      0,
+      taken,
+      undefined,
+    )(beliefIn(passage, id, 0) as Belief);
+
+  it("shows its numeral in the key where it is diatonic", () => {
+    expect(isAlongside("C: IV⁶₄")).toBe(true);
+  });
+
+  it("leaves out its borrowed numeral in the leader's key", () => {
+    expect(isAlongside("G: ♭VII⁶₄")).toBe(false);
+  });
+
+  it("keeps the numeral of a chord diatonic in the leader's key in that key", () => {
+    expect(isAlongside("C: I")).toBe(false);
+  });
+
+  it("keeps its borrowed numeral where the key it is diatonic in is not heard there", () => {
+    expect(
+      isAlongside("G: ♭VII⁶₄", new Set(["G major", "Am/C", "G: ii⁶"])),
+    ).toBe(true);
+  });
+});
+
 /** A phrase with a more exact name for it over the same measures, a part of it, and a second reading with the phrase's own name. */
 describe("barsShownAt", () => {
   const whole = { start: 0, end: 1 };
@@ -386,5 +481,67 @@ describe("barsShownAt with a phrase far less likely than its rival", () => {
 
   it("shows the far less likely phrase once it is chosen", () => {
     expect(idsShown("unlikely")).toContain("unlikely");
+  });
+});
+
+/** G, then D or Bm, with each pair of chords heard as a pair; the pair with Bm is far less likely than the one with D. */
+describe("barsShownAt with a pair of chords far less likely than its rival", () => {
+  const chord = (id: string): Hypothesis => ({
+    id,
+    layer: "Harmony",
+    label: id,
+    claim: "",
+    noteIds: [],
+  });
+  const pair = (id: string, rivals: readonly string[] = []): Hypothesis => ({
+    id,
+    layer: "Harmony",
+    label: id,
+    claim: "",
+    dependsOn: id.split("–"),
+    rivals,
+  });
+  const passage: Analysis = {
+    ...analysis,
+    hypotheses: [
+      chord("G"),
+      chord("D"),
+      chord("Bm"),
+      pair("G–D"),
+      pair("G–Bm", ["G–D"]),
+    ],
+    events: [
+      heard(
+        0,
+        "",
+        ...(
+          [
+            ["G", 0, 0.5, 0.6],
+            ["D", 0.5, 1, 0.6],
+            ["Bm", 0.5, 1, 0.05],
+            ["G–D", 0, 1, 0.6],
+            ["G–Bm", 0, 1, 0.05],
+          ] as const
+        ).map(([id, start, end, likelihood]) =>
+          emerged(id, { start, end }, because("Continuity", likelihood, "")),
+        ),
+      ),
+    ],
+  };
+  const idsShown = (chosenId?: string) =>
+    barsShownAt(passage, 0, undefined, chosenId).map(
+      (each) => each.belief.hypothesis.id,
+    );
+
+  it("leaves out the far less likely pair", () => {
+    expect(idsShown()).not.toContain("G–Bm");
+  });
+
+  it("shows the far less likely pair once it is chosen", () => {
+    expect(idsShown("G–Bm")).toContain("G–Bm");
+  });
+
+  it("shows a far less likely chord", () => {
+    expect(idsShown()).toContain("Bm");
   });
 });

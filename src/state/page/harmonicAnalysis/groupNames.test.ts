@@ -73,6 +73,34 @@ describe("groupNamed", () => {
     expect(groupNamed(begun).label).toBe("Group heading for a cadence");
   });
 
+  describe("for a group still under way at the end of the music", () => {
+    const begun = { ...group, pattern: cadencedGroupBegun };
+
+    it("labels it as ending with the music", () => {
+      expect(groupNamed(begun, undefined, true).label).toBe(
+        "Group ending with the music",
+      );
+    });
+
+    it("says that the music ends before a strong cadence closes it", () => {
+      expect(groupNamed(begun, undefined, true).claim).toBe(
+        "A group of phrases begins here and goes on to the end of the music. No strong cadence was heard to close it.",
+      );
+    });
+
+    it("names its pattern as ending with the music", () => {
+      expect(groupNamed(begun, undefined, true).pattern?.name).toBe(
+        "Group ending with the music",
+      );
+    });
+
+    it("keeps the words for a group heading for a cadence before the end", () => {
+      expect(groupNamed(begun, undefined, false).label).toBe(
+        "Group heading for a cadence",
+      );
+    });
+  });
+
   it("labels a standing on the dominant by its name", () => {
     const standing = {
       ...group,
