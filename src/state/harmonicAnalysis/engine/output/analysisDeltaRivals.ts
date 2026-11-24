@@ -4,7 +4,6 @@
  * Pairs within `UNSENT_RIVALS_LAYER` are neither looked for nor told: the screen works them out when asked.
  */
 import { equals } from "#core/equals.ts";
-import { UNSENT_RIVALS_LAYER } from "#state/harmonicAnalysis/analysisDelta.ts";
 import {
   type Hypothesis,
   isLive,
@@ -18,6 +17,7 @@ import {
   rivalryAmong,
   type Sorted,
 } from "#state/harmonicAnalysis/engine/ranking/rivalIndex.ts";
+import { UNSENT_RIVALS_LAYER } from "#state/harmonicAnalysis/record/analysisDelta.ts";
 
 type Pair = readonly [string, string];
 

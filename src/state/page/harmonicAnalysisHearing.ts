@@ -5,13 +5,13 @@
 import { keptRecently } from "#core/keptRecently.ts";
 import { type Analysis, snapshotAt } from "#state/harmonicAnalysis/analysis.ts";
 import { isEndOf } from "#state/harmonicAnalysis/analysisEnd.ts";
-import type { EventSnapshot } from "#state/harmonicAnalysis/analysisRecord.ts";
 import {
   expectationsOf,
   tensionOf,
 } from "#state/harmonicAnalysis/engine/output/toHearing.ts";
 import type { TensionColumnFinder } from "#state/harmonicAnalysis/engine/output/toTension.ts";
 import type { ExpectationShown } from "#state/harmonicAnalysis/hearing.ts";
+import type { EventSnapshot } from "#state/harmonicAnalysis/record/analysisRecord.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
 
 /**

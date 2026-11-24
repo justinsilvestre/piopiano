@@ -3,7 +3,7 @@ import { configureStore } from "@reduxjs/toolkit";
 import { render } from "@testing-library/react";
 import { Provider } from "react-redux";
 import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
-import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina.ts";
+import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina/clementiSonatina.ts";
 import { chords } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
 import { engineAnalysisOf } from "#state/harmonicAnalysis/engineAnalysisForTest.ts";
 import { init, type Model } from "#state/page/harmonicAnalysis.ts";

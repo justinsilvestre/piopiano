@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
+import { engineClementiSonatina } from "#state/harmonicAnalysis/clementiSonatina/engineClementiSonatina.ts";
 import type { TensionColumn } from "#state/harmonicAnalysis/hearing.ts";
 import {
   type TensionRow,

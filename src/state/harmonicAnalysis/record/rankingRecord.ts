@@ -3,9 +3,9 @@
  * so that best paths, which grow with the piece, are not kept whole at every event. A ranking is put back together when asked for.
  */
 import type { Segment } from "#state/harmonicAnalysis/analysis.ts";
-import type { RankingDelta } from "#state/harmonicAnalysis/analysisDelta.ts";
 import type { Rankings } from "#state/harmonicAnalysis/engine/engine.ts";
 import type { RankedKind } from "#state/harmonicAnalysis/engine/ranking/ranking.ts";
+import type { RankingDelta } from "#state/harmonicAnalysis/record/analysisDelta.ts";
 
 type Deltas = Readonly<Partial<Record<RankedKind, RankingDelta>>>;
 

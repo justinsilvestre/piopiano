@@ -4,7 +4,7 @@ import type {
   Hypothesis,
   Revision,
 } from "#state/harmonicAnalysis/analysis.ts";
-import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina.ts";
+import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina/clementiSonatina.ts";
 import { interpretationsAt } from "#state/harmonicAnalysis/interpretation.ts";
 
 const proposed = (hypothesisId: string, weight: number): Revision => ({

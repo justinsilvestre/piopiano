@@ -1,5 +1,5 @@
 import { actions } from "#state/app/appAction.ts";
-import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
+import { engineClementiSonatina } from "#state/harmonicAnalysis/clementiSonatina/engineClementiSonatina.ts";
 import { isWorthRecording, recordedPart } from "#web/actionLog.ts";
 
 describe("isWorthRecording", () => {

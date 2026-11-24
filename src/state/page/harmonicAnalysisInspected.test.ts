@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
+import { engineClementiSonatina } from "#state/harmonicAnalysis/clementiSonatina/engineClementiSonatina.ts";
 import {
   expectationLookAt,
   readingHeldAt,

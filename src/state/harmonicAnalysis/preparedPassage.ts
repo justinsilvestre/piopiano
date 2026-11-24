@@ -4,11 +4,11 @@
  */
 import { z } from "zod";
 import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
-import { analysisOfRecord } from "#state/harmonicAnalysis/analysisOfRecord.ts";
-import { AnalysisRecord } from "#state/harmonicAnalysis/analysisRecord.ts";
 import { observe } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import { analysisDeltasOf } from "#state/harmonicAnalysis/engine/output/analysisDeltas.ts";
 import { measuresWithEndings } from "#state/harmonicAnalysis/measureEndings.ts";
+import { analysisOfRecord } from "#state/harmonicAnalysis/record/analysisOfRecord.ts";
+import { AnalysisRecord } from "#state/harmonicAnalysis/record/analysisRecord.ts";
 import type { Step } from "#state/score/step.ts";
 
 const labelSchema = z.object({

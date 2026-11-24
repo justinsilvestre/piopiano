@@ -15,8 +15,8 @@ import {
   stronger,
   weaker,
 } from "#state/harmonicAnalysis/authoring.ts";
-import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina.ts";
-import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
+import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina/clementiSonatina.ts";
+import { engineClementiSonatina } from "#state/harmonicAnalysis/clementiSonatina/engineClementiSonatina.ts";
 import { bass } from "#state/harmonicAnalysis/patterns/voice.ts";
 import {
   type ChangeGroup,

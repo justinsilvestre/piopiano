@@ -2,7 +2,7 @@
 import { configureStore } from "@reduxjs/toolkit";
 import { render } from "@testing-library/react";
 import { Provider } from "react-redux";
-import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
+import { engineClementiSonatina } from "#state/harmonicAnalysis/clementiSonatina/engineClementiSonatina.ts";
 import { expectedRow } from "#state/page/harmonicAnalysisExpected.ts";
 import { ExpectedRow } from "#view/page/HarmonicAnalysisExpectedRow.tsx";
 import { positionsOf } from "#view/page/harmonicAnalysisPositions.ts";

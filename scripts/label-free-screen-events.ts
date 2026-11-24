@@ -6,8 +6,6 @@
  * whose ids it holds, the Voices row's bass is the one it draws, and the Keys row's key is on the best path of its layer after the event.
  */
 import { type Analysis, rankingsAt } from "#state/harmonicAnalysis/analysis.ts";
-import { analysisOfRecord } from "#state/harmonicAnalysis/analysisOfRecord.ts";
-import { AnalysisRecord } from "#state/harmonicAnalysis/analysisRecord.ts";
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import {
   covers,
@@ -20,6 +18,8 @@ import { pitchClassOf } from "#state/harmonicAnalysis/engine/observations/pitch.
 import { DeltaFinder } from "#state/harmonicAnalysis/engine/output/analysisDeltas.ts";
 import { pitchClassesOf } from "#state/harmonicAnalysis/patterns/chord.ts";
 import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
+import { analysisOfRecord } from "#state/harmonicAnalysis/record/analysisOfRecord.ts";
+import { AnalysisRecord } from "#state/harmonicAnalysis/record/analysisRecord.ts";
 import { bassesDrawnAt } from "#state/page/harmonicAnalysisBassDrawn.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
 import { lanes } from "#state/page/harmonicAnalysisTimeline.ts";

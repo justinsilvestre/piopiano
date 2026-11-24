@@ -2,7 +2,7 @@
 import { configureStore } from "@reduxjs/toolkit";
 import { render } from "@testing-library/react";
 import { Provider } from "react-redux";
-import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
+import { engineClementiSonatina } from "#state/harmonicAnalysis/clementiSonatina/engineClementiSonatina.ts";
 import { init, type Model } from "#state/page/harmonicAnalysis.ts";
 import { HarmonicAnalysisView } from "#view/page/HarmonicAnalysisView.tsx";
 

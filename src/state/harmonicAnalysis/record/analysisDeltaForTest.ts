@@ -4,16 +4,16 @@ import type {
   Layer,
   Segment,
 } from "#state/harmonicAnalysis/analysis.ts";
-import type {
-  EventDelta,
-  RankingDelta,
-} from "#state/harmonicAnalysis/analysisDelta.ts";
-import { AnalysisRecord } from "#state/harmonicAnalysis/analysisRecord.ts";
 import { observe } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import {
   melody,
   stepsOf,
 } from "#state/harmonicAnalysis/engine/observations/passageForTest.ts";
+import type {
+  EventDelta,
+  RankingDelta,
+} from "#state/harmonicAnalysis/record/analysisDelta.ts";
+import { AnalysisRecord } from "#state/harmonicAnalysis/record/analysisRecord.ts";
 
 /** An event that changes nothing but what the test gives it. */
 export function deltaOf(parts: Partial<EventDelta> = {}): EventDelta {

@@ -13,7 +13,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { steps as clementiSteps } from "#state/harmonicAnalysis/clementiSonatinaSteps.ts";
+import { steps as clementiSteps } from "#state/harmonicAnalysis/clementiSonatina/clementiSonatinaSteps.ts";
 import { pathWithDetour } from "#state/harmonicAnalysis/detour.ts";
 import {
   analyse,

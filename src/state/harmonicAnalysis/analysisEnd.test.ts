@@ -3,7 +3,7 @@ import {
   isEndOf,
   noteEventCountOf,
 } from "#state/harmonicAnalysis/analysisEnd.ts";
-import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina.ts";
+import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina/clementiSonatina.ts";
 import { engineAnalysisOf } from "#state/harmonicAnalysis/engineAnalysisForTest.ts";
 
 const twoChords = () =>

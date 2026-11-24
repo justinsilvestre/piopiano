@@ -4,7 +4,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { Provider } from "react-redux";
 import type { AnyAction } from "redux";
 import { actions } from "#state/app/appAction.ts";
-import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
+import { engineClementiSonatina } from "#state/harmonicAnalysis/clementiSonatina/engineClementiSonatina.ts";
 import { lanes } from "#state/page/harmonicAnalysisTimeline.ts";
 import { TailButton } from "#view/page/HarmonicAnalysisTail.tsx";
 

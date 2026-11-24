@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { steps } from "#state/harmonicAnalysis/clementiSonatinaSteps.ts";
+import { steps } from "#state/harmonicAnalysis/clementiSonatina/clementiSonatinaSteps.ts";
 import { chords } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
 import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";

@@ -5,7 +5,7 @@ import { Provider } from "react-redux";
 import type { AnyAction } from "redux";
 import { actions } from "#state/app/appAction.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
-import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
+import { engineClementiSonatina } from "#state/harmonicAnalysis/clementiSonatina/engineClementiSonatina.ts";
 import { readingNamed } from "#state/page/harmonicAnalysisKeyNames.ts";
 import { lanes } from "#state/page/harmonicAnalysisTimeline.ts";
 import { TabButton } from "#view/page/HarmonicAnalysisTab.tsx";

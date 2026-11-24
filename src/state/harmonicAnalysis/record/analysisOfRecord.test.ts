@@ -16,8 +16,8 @@ import {
   rankingDeltaOf,
   recordOf,
   segment,
-} from "#state/harmonicAnalysis/analysisDeltaForTest.ts";
-import { analysisOfRecord } from "#state/harmonicAnalysis/analysisOfRecord.ts";
+} from "#state/harmonicAnalysis/record/analysisDeltaForTest.ts";
+import { analysisOfRecord } from "#state/harmonicAnalysis/record/analysisOfRecord.ts";
 
 const passage = { title: "", composer: "", excerpt: "", musicXml: "" };
 

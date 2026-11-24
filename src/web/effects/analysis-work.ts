@@ -6,12 +6,12 @@ import type {
   AnalysisListener,
   AnalysisPassageEffects,
 } from "#state/effects/analysisPassageEffects.ts";
-import type { EventDelta } from "#state/harmonicAnalysis/analysisDelta.ts";
-import { deltaReceived } from "#state/harmonicAnalysis/analysisDeltaTransfer.ts";
 import {
   passageRecordOf,
   recordedAnalysisOf,
 } from "#state/harmonicAnalysis/preparedPassage.ts";
+import type { EventDelta } from "#state/harmonicAnalysis/record/analysisDelta.ts";
+import { deltaReceived } from "#state/harmonicAnalysis/record/analysisDeltaTransfer.ts";
 import type {
   AnalysisReport,
   AnalysisRequest,

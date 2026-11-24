@@ -1,11 +1,11 @@
 /** The analysis of the opening of Clementi's Sonatina in C major, Op. 36 No. 1, as the engine works it out from the notes. */
 import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
-import { analysisOfRecord } from "#state/harmonicAnalysis/analysisOfRecord.ts";
-import { AnalysisRecord } from "#state/harmonicAnalysis/analysisRecord.ts";
-import { musicXml } from "#state/harmonicAnalysis/clementiSonatinaScore.ts";
-import { steps } from "#state/harmonicAnalysis/clementiSonatinaSteps.ts";
+import { musicXml } from "#state/harmonicAnalysis/clementiSonatina/clementiSonatinaScore.ts";
+import { steps } from "#state/harmonicAnalysis/clementiSonatina/clementiSonatinaSteps.ts";
 import { observe } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import { analysisDeltasOf } from "#state/harmonicAnalysis/engine/output/analysisDeltas.ts";
+import { analysisOfRecord } from "#state/harmonicAnalysis/record/analysisOfRecord.ts";
+import { AnalysisRecord } from "#state/harmonicAnalysis/record/analysisRecord.ts";
 
 /** Works out the analysis the first time it is asked for, since that takes a moment, and keeps it. */
 export function engineClementiSonatina(): Analysis {

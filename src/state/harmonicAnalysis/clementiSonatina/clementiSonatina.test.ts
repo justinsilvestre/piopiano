@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { hypothesesOf } from "#state/harmonicAnalysis/analysis.ts";
 import { beliefsAt } from "#state/harmonicAnalysis/belief.ts";
-import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSonatina.ts";
+import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSonatina/clementiSonatina.ts";
 
 const lastEvent = analysis.events.length - 1;
 const ids = new Set(hypothesesOf(analysis).map((hypothesis) => hypothesis.id));

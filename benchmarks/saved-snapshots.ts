@@ -6,15 +6,15 @@
  */
 import v8 from "node:v8";
 import zlib from "node:zlib";
-import {
-  deltaReceived,
-  deltaToSend,
-} from "#state/harmonicAnalysis/analysisDeltaTransfer.ts";
 import { keysChanged } from "#state/harmonicAnalysis/engine/collections/mapAsOf.ts";
 import { VersionedMap } from "#state/harmonicAnalysis/engine/collections/versionedMap.ts";
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import { heardUpTo } from "#state/harmonicAnalysis/engine/observations/heard.ts";
 import type { Observations } from "#state/harmonicAnalysis/engine/observations/observations.ts";
+import {
+  deltaReceived,
+  deltaToSend,
+} from "#state/harmonicAnalysis/record/analysisDeltaTransfer.ts";
 
 type Entries<V> = readonly [string, V | undefined][];
 type Values<M> = M extends ReadonlyMap<string, infer V> ? V : never;

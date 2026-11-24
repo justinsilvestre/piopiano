@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { steps } from "#state/harmonicAnalysis/clementiSonatinaSteps.ts";
+import { steps } from "#state/harmonicAnalysis/clementiSonatina/clementiSonatinaSteps.ts";
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
 import type { ExpectationRuns as Runs } from "#state/harmonicAnalysis/engine/expectations/expectationRuns.ts";
 import type { ExpectationsKept as Kept } from "#state/harmonicAnalysis/engine/expectations/expectationsKept.ts";

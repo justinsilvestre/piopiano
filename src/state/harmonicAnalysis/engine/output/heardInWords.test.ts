@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { steps as clementiSteps } from "#state/harmonicAnalysis/clementiSonatinaSteps.ts";
+import { steps as clementiSteps } from "#state/harmonicAnalysis/clementiSonatina/clementiSonatinaSteps.ts";
 import {
   type Observations,
   observe,

@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
-import {
-  type Entry,
-  type EventDelta,
-  rankingFromDelta,
-} from "#state/harmonicAnalysis/analysisDelta.ts";
-import { AnalysisRecord } from "#state/harmonicAnalysis/analysisRecord.ts";
-import { steps } from "#state/harmonicAnalysis/clementiSonatinaSteps.ts";
+import { steps } from "#state/harmonicAnalysis/clementiSonatina/clementiSonatinaSteps.ts";
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
 import { observe } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import { analysisDeltasOf } from "#state/harmonicAnalysis/engine/output/analysisDeltas.ts";
 import { toAnalysis } from "#state/harmonicAnalysis/engine/output/toAnalysis.ts";
+import {
+  type Entry,
+  type EventDelta,
+  rankingFromDelta,
+} from "#state/harmonicAnalysis/record/analysisDelta.ts";
+import { AnalysisRecord } from "#state/harmonicAnalysis/record/analysisRecord.ts";
 
 const deltas = [...analysisDeltasOf(observe(steps))];
 /** The analysis the whole-passage conversion makes of the same notes, which the deltas must agree with. */

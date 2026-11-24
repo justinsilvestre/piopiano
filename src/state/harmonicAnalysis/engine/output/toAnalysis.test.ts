@@ -4,6 +4,7 @@ import {
   type Revision,
 } from "#state/harmonicAnalysis/analysis.ts";
 import { beliefIn, beliefsAt } from "#state/harmonicAnalysis/belief.ts";
+import { engineClementiSonatina } from "#state/harmonicAnalysis/clementiSonatina/engineClementiSonatina.ts";
 import { chords } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
 import { observe } from "#state/harmonicAnalysis/engine/observations/observations.ts";
@@ -16,7 +17,6 @@ import {
   isShowing,
   toAnalysis,
 } from "#state/harmonicAnalysis/engine/output/toAnalysis.ts";
-import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 
 const passage = { title: "", composer: "", excerpt: "", musicXml: "" };
 

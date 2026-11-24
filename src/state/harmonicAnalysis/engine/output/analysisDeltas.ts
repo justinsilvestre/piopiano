@@ -5,12 +5,6 @@
  */
 import { equals } from "#core/equals.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
-import {
-  type Entry,
-  type EventDelta,
-  type RankingDelta,
-  rankingDeltaOf,
-} from "#state/harmonicAnalysis/analysisDelta.ts";
 import { keysChanged } from "#state/harmonicAnalysis/engine/collections/mapAsOf.ts";
 import {
   type Snapshot,
@@ -30,6 +24,12 @@ import {
 } from "#state/harmonicAnalysis/engine/output/toAnalysis.ts";
 import { revisionsOf } from "#state/harmonicAnalysis/engine/output/toRevisions.ts";
 import type { RankedKind } from "#state/harmonicAnalysis/engine/ranking/ranking.ts";
+import {
+  type Entry,
+  type EventDelta,
+  type RankingDelta,
+  rankingDeltaOf,
+} from "#state/harmonicAnalysis/record/analysisDelta.ts";
 
 /**
  * What each event of the passage adds to its analysis, in order, as the engine hears the events,

@@ -8,7 +8,7 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { steps as clementiSteps } from "#state/harmonicAnalysis/clementiSonatinaSteps.ts";
+import { steps as clementiSteps } from "#state/harmonicAnalysis/clementiSonatina/clementiSonatinaSteps.ts";
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
 import { observe } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import { checksReportOf } from "./harmonic-analysis-report.ts";

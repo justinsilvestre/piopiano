@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hypothesesOf } from "#state/harmonicAnalysis/analysis.ts";
-import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
+import { engineClementiSonatina } from "#state/harmonicAnalysis/clementiSonatina/engineClementiSonatina.ts";
 import { barsWithGroupsAt } from "#state/page/harmonicAnalysisChordGroupsShown.ts";
 import { interpretationFollowed } from "#state/page/harmonicAnalysisInterpretations.ts";
 

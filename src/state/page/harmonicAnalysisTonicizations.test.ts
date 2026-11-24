@@ -3,7 +3,7 @@ import {
   type Hypothesis,
   hypothesesOf,
 } from "#state/harmonicAnalysis/analysis.ts";
-import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
+import { engineClementiSonatina } from "#state/harmonicAnalysis/clementiSonatina/engineClementiSonatina.ts";
 import { kostka } from "#state/harmonicAnalysis/patterns/pattern.ts";
 import {
   keyTonicized,

@@ -4,10 +4,10 @@
  * whose chords begin where a chord it changed begins, so only those are looked at again.
  */
 import { equals } from "#core/equals.ts";
-import type { Entry } from "#state/harmonicAnalysis/analysisDelta.ts";
 import { supportsAmong } from "#state/harmonicAnalysis/engine/dependence.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { setIn } from "#state/harmonicAnalysis/engine/output/analysisDeltaRivals.ts";
+import type { Entry } from "#state/harmonicAnalysis/record/analysisDelta.ts";
 
 export class RestingFinder {
   readonly #order = new Map<string, number>();

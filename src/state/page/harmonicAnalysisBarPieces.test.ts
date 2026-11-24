@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Analysis, Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
 import { emerged, from, heard } from "#state/harmonicAnalysis/authoring.ts";
 import { beliefIn } from "#state/harmonicAnalysis/belief.ts";
-import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
+import { engineClementiSonatina } from "#state/harmonicAnalysis/clementiSonatina/engineClementiSonatina.ts";
 import { barPiecesOf } from "#state/page/harmonicAnalysisBarPieces.ts";
 
 const key = (id: string): Hypothesis => ({

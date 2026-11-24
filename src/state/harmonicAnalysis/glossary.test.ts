@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hypothesesOf, layers } from "#state/harmonicAnalysis/analysis.ts";
-import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina.ts";
+import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina/clementiSonatina.ts";
 import {
   entries,
   entryOf,

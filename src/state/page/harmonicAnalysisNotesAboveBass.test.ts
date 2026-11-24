@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { rankingsAt } from "#state/harmonicAnalysis/analysis.ts";
-import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina.ts";
+import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina/clementiSonatina.ts";
 import type { TestNote } from "#state/harmonicAnalysis/engine/observations/passageForTest.ts";
 import { engineAnalysisOf } from "#state/harmonicAnalysis/engineAnalysisForTest.ts";
 import { notesAboveBassAt } from "#state/page/harmonicAnalysisNotesAboveBass.ts";

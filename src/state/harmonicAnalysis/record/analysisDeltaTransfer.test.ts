@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
-  deltaReceived,
-  deltaToSend,
-} from "#state/harmonicAnalysis/analysisDeltaTransfer.ts";
-import {
   generalRules,
   patterns,
 } from "#state/harmonicAnalysis/patterns/catalog.ts";
+import {
+  deltaReceived,
+  deltaToSend,
+} from "#state/harmonicAnalysis/record/analysisDeltaTransfer.ts";
 
 const pattern = patterns[0];
 const rule = generalRules[0];

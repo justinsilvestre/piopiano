@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Analysis } from "#state/harmonicAnalysis/analysis.ts";
-import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina.ts";
+import { clementiSonatina } from "#state/harmonicAnalysis/clementiSonatina/clementiSonatina.ts";
 import { key } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
 import { homeKeyAt } from "#state/page/harmonicAnalysisHomeKey.ts";
 import { keysByPlace } from "#state/page/harmonicAnalysisKeysForTest.ts";

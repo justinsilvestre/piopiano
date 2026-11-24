@@ -3,10 +3,7 @@
  * and how each event revises the hypotheses about everything heard so far.
  * What was believed after any event is worked out from the revisions up to it, in `belief.ts`.
  */
-import type {
-  AnalysisRecord,
-  EventSnapshot,
-} from "#state/harmonicAnalysis/analysisRecord.ts";
+
 import type { Detour } from "#state/harmonicAnalysis/detour.ts";
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import type { Pattern } from "#state/harmonicAnalysis/patterns/pattern.ts";
@@ -14,6 +11,10 @@ import type {
   MeasurePlace,
   UnplayedMeasure,
 } from "#state/harmonicAnalysis/position.ts";
+import type {
+  AnalysisRecord,
+  EventSnapshot,
+} from "#state/harmonicAnalysis/record/analysisRecord.ts";
 import type { Rule } from "#state/harmonicAnalysis/rule.ts";
 import type { Spelling } from "#state/score/notation.ts";
 

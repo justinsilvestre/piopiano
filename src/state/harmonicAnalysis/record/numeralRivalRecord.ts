@@ -5,7 +5,6 @@
  * from the engine's hypotheses as they stood after each event.
  */
 import { equals } from "#core/equals.ts";
-import { UNSENT_RIVALS_LAYER } from "#state/harmonicAnalysis/analysisDelta.ts";
 import type { VersionedMap } from "#state/harmonicAnalysis/engine/collections/versionedMap.ts";
 import {
   type Hypothesis,
@@ -15,7 +14,8 @@ import {
   isRivalOf,
   type Rivalry,
 } from "#state/harmonicAnalysis/engine/ranking/rivalIndex.ts";
-import { RivalWindow } from "#state/harmonicAnalysis/numeralRivalWindow.ts";
+import { UNSENT_RIVALS_LAYER } from "#state/harmonicAnalysis/record/analysisDelta.ts";
+import { RivalWindow } from "#state/harmonicAnalysis/record/numeralRivalWindow.ts";
 
 /** How many events each part of the index covers. */
 const PART_LENGTH = 16;

@@ -8,13 +8,13 @@ import {
   type Span,
 } from "#state/harmonicAnalysis/analysis.ts";
 import { emerged, heard } from "#state/harmonicAnalysis/authoring.ts";
+import { engineClementiSonatina } from "#state/harmonicAnalysis/clementiSonatina/engineClementiSonatina.ts";
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import {
   cadentialSixFourPassageForTest,
   numeralForTest,
   progressionForTest,
 } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
-import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import { rankedInterpretationsAt } from "#state/harmonicAnalysis/rankedInterpretations.ts";
 
 const analysis = engineClementiSonatina();

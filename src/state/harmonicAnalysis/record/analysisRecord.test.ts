@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
-  deltaOf,
-  describedForTest,
-  rankingDeltaOf,
-  recordOf,
-  segment,
-} from "#state/harmonicAnalysis/analysisDeltaForTest.ts";
-import {
   chordForTest,
   keyForTest,
   numeralForTest,
 } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import type { Hypothesis as EngineHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import {
+  deltaOf,
+  describedForTest,
+  rankingDeltaOf,
+  recordOf,
+  segment,
+} from "#state/harmonicAnalysis/record/analysisDeltaForTest.ts";
 
 const a = segment("a", 0, 1);
 const b = segment("b", 1, 2);

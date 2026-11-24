@@ -3,10 +3,10 @@ import type {
   Analysis,
   AnalysisNote,
 } from "#state/harmonicAnalysis/analysis.ts";
-import type { AnalysisRecord } from "#state/harmonicAnalysis/analysisRecord.ts";
 import { lineOf } from "#state/harmonicAnalysis/engine/observations/lineOf.ts";
 import { beatLengthOf } from "#state/harmonicAnalysis/engine/observations/metricWeight.ts";
 import type { Observations } from "#state/harmonicAnalysis/engine/observations/observations.ts";
+import type { AnalysisRecord } from "#state/harmonicAnalysis/record/analysisRecord.ts";
 
 /** What the analysis takes from the passage itself rather than from its notes, and the notes' measures and numbering where the passage gives them. */
 type PassageShown = Pick<

@@ -8,9 +8,9 @@ import {
 } from "#state/effects/analysisPassageEffects.ts";
 import * as SoundEffect from "#state/effects/soundEffects.ts";
 import { note, step } from "#state/fixtures.ts";
-import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSonatina.ts";
-import { steps as clementiSteps } from "#state/harmonicAnalysis/clementiSonatinaSteps.ts";
-import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
+import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSonatina/clementiSonatina.ts";
+import { steps as clementiSteps } from "#state/harmonicAnalysis/clementiSonatina/clementiSonatinaSteps.ts";
+import { engineClementiSonatina } from "#state/harmonicAnalysis/clementiSonatina/engineClementiSonatina.ts";
 import { piecePassageOf } from "#state/harmonicAnalysis/piecePassage.ts";
 import { bar, measuresOf } from "#state/measureFixtures.ts";
 import {

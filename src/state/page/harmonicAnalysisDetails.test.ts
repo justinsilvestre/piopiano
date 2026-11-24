@@ -6,10 +6,10 @@ import {
   from,
   heard,
 } from "#state/harmonicAnalysis/authoring.ts";
-import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSonatina.ts";
+import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSonatina/clementiSonatina.ts";
+import { engineClementiSonatina } from "#state/harmonicAnalysis/clementiSonatina/engineClementiSonatina.ts";
 import { chords } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
 import { engineAnalysisOf } from "#state/harmonicAnalysis/engineAnalysisForTest.ts";
-import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 import {
   detailsOf,
   likelihoodCurve,

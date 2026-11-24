@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { musicXml } from "#state/harmonicAnalysis/clementiSonatinaScore.ts";
-import { steps } from "#state/harmonicAnalysis/clementiSonatinaSteps.ts";
+import { musicXml } from "#state/harmonicAnalysis/clementiSonatina/clementiSonatinaScore.ts";
+import { steps } from "#state/harmonicAnalysis/clementiSonatina/clementiSonatinaSteps.ts";
 import { extractFromXml } from "#web/score-extraction.ts";
 
 describe("clementiSonatinaSteps", () => {

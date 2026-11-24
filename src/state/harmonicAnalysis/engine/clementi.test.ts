@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { equals } from "#core/equals.ts";
-import { steps } from "#state/harmonicAnalysis/clementiSonatinaSteps.ts";
+import { steps } from "#state/harmonicAnalysis/clementiSonatina/clementiSonatinaSteps.ts";
 import {
   analyse,
   BUILDERS,

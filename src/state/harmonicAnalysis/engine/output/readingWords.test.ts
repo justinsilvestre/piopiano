@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { snapshotAt } from "#state/harmonicAnalysis/analysis.ts";
+import { engineClementiSonatina } from "#state/harmonicAnalysis/clementiSonatina/engineClementiSonatina.ts";
 import {
   heardAsOf,
   readingNameOf,
 } from "#state/harmonicAnalysis/engine/output/readingWords.ts";
-import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
 
 const analysis = engineClementiSonatina();
 const hypotheses = snapshotAt(analysis, analysis.events.length - 1)?.hypotheses;

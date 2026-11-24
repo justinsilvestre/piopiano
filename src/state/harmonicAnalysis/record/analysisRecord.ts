@@ -9,21 +9,21 @@ import type {
   MusicalEvent,
   Ranking,
 } from "#state/harmonicAnalysis/analysis.ts";
-import type {
-  Entry,
-  EventDelta,
-} from "#state/harmonicAnalysis/analysisDelta.ts";
 import { VersionedMap } from "#state/harmonicAnalysis/engine/collections/versionedMap.ts";
 import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import type { Expectation } from "#state/harmonicAnalysis/engine/expectations/expectation.ts";
 import type { Hypothesis as EngineHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { heardUpTo } from "#state/harmonicAnalysis/engine/observations/heard.ts";
 import type { Observations } from "#state/harmonicAnalysis/engine/observations/observations.ts";
-import { NumeralRivalRecord } from "#state/harmonicAnalysis/numeralRivalRecord.ts";
-import { PairRecord } from "#state/harmonicAnalysis/pairRecord.ts";
-import { RankingRecord } from "#state/harmonicAnalysis/rankingRecord.ts";
-import { rankingsShownOf } from "#state/harmonicAnalysis/rankingsShown.ts";
-import { RestingRecord } from "#state/harmonicAnalysis/restingRecord.ts";
+import type {
+  Entry,
+  EventDelta,
+} from "#state/harmonicAnalysis/record/analysisDelta.ts";
+import { NumeralRivalRecord } from "#state/harmonicAnalysis/record/numeralRivalRecord.ts";
+import { PairRecord } from "#state/harmonicAnalysis/record/pairRecord.ts";
+import { RankingRecord } from "#state/harmonicAnalysis/record/rankingRecord.ts";
+import { rankingsShownOf } from "#state/harmonicAnalysis/record/rankingsShown.ts";
+import { RestingRecord } from "#state/harmonicAnalysis/record/restingRecord.ts";
 
 /** What the engine held after an event, as much of it as the screen reads at the cursor. */
 export type EventSnapshot = Pick<

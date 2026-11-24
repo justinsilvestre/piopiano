@@ -3,8 +3,8 @@ import {
   type Hypothesis,
   rankingsAt,
 } from "#state/harmonicAnalysis/analysis.ts";
-import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSonatina.ts";
-import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
+import { clementiSonatina as analysis } from "#state/harmonicAnalysis/clementiSonatina/clementiSonatina.ts";
+import { engineClementiSonatina } from "#state/harmonicAnalysis/clementiSonatina/engineClementiSonatina.ts";
 import { isBassReading } from "#state/page/harmonicAnalysisBassNotes.ts";
 import { allRowsOf } from "#state/page/harmonicAnalysisRowsForTest.ts";
 import {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Analysis, Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
 import { between, emerged } from "#state/harmonicAnalysis/authoring.ts";
-import { engineClementiSonatina } from "#state/harmonicAnalysis/engineClementiSonatina.ts";
+import { engineClementiSonatina } from "#state/harmonicAnalysis/clementiSonatina/engineClementiSonatina.ts";
 import { interpretationsAt } from "#state/harmonicAnalysis/interpretation.ts";
 import { bass } from "#state/harmonicAnalysis/patterns/voice.ts";
 import { bassNotesAt } from "#state/page/harmonicAnalysisBassNotes.ts";
