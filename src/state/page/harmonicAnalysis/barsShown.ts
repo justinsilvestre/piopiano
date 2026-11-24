@@ -21,6 +21,7 @@ import {
   passingDominantChord,
 } from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
 import type { DroppedKey } from "#state/page/harmonicAnalysis/droppedKeys.ts";
+import { isHeldHarmony } from "#state/page/harmonicAnalysis/heldHarmony.ts";
 import { behindNumeralTakenFilter } from "#state/page/harmonicAnalysis/numeralsBeside.ts";
 import { isPartOfPeriod } from "#state/page/harmonicAnalysis/phraseForms.ts";
 import type { Stretch } from "#state/page/harmonicAnalysis/stretch.ts";
@@ -59,7 +60,7 @@ export type Shown = Readonly<{
 
 /**
  * The hypotheses with bars at an event: those shown there (see `shownAt`) that go with the interpretation given (see `alongsideFilter`),
- * leaving out phrases and groups of phrases far less likely than their rivals (see `worthABarFilter`), those a user could not tell from a likelier one, and those that another stands in for.
+ * leaving out phrases, groups of phrases and pairs of chords far less likely than their rivals (see `worthABarFilter`), those a user could not tell from a likelier one, and those that another stands in for.
  * A hypothesis stands in for one it rests on when both lie in the same lane over the same stretch and it is no less likely:
  * it names the same music more exactly, as "Parallel period" does for "Period", or "Sentence" for "Phrase".
  * An antecedent or consequent does not stand in for a phrase the interpretation takes: the phrase keeps its bar, and the period names its parts.
@@ -121,8 +122,9 @@ export function barsShownAt(
 const TOLERANCE = 1e-9;
 
 /**
- * Whether a reading is worth a bar of its own: any reading outside the phrases and groups rows, the chosen one, and a phrase or group of phrases that is not far less likely than its rivals.
- * The engine weighs many ways of dividing a long passage into phrases and grouping them, and the far less likely ones would bury those worth comparing.
+ * Whether a reading is worth a bar of its own: the chosen one, and any other reading unless it is far less likely than its rivals and is a phrase,
+ * a group of phrases, or a pair of chords. The engine weighs many ways of dividing a long passage into phrases and grouping them,
+ * and the far less likely ones would bury those worth comparing. A pair of chords far less likely says nothing its chords do not, which keep their bars.
  */
 function worthABarFilter(
   analysis: Analysis,
@@ -130,8 +132,17 @@ function worthABarFilter(
   chosenId: string | undefined,
 ): (belief: Belief) => boolean {
   const rankOf = rankFinder(analysis, eventIndex);
+  const isPairOfChords = ({ hypothesis }: Belief) =>
+    hypothesis.layer === "Harmony" &&
+    !isHeldHarmony(hypothesis) &&
+    groundIdsAt(analysis, eventIndex, hypothesis.id).filter(
+      (id) => hypothesisOf(analysis, id)?.layer === "Harmony",
+    ).length > 1;
   return (belief) =>
-    !LAYERS_OF_MANY_WAYS.includes(belief.hypothesis.layer) ||
+    !(
+      LAYERS_OF_MANY_WAYS.includes(belief.hypothesis.layer) ||
+      isPairOfChords(belief)
+    ) ||
     belief.hypothesis.id === chosenId ||
     rankOf(belief) !== "FarBehind";
 }

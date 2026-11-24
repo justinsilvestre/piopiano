@@ -483,3 +483,65 @@ describe("barsShownAt with a phrase far less likely than its rival", () => {
     expect(idsShown("unlikely")).toContain("unlikely");
   });
 });
+
+/** G, then D or Bm, with each pair of chords heard as a pair; the pair with Bm is far less likely than the one with D. */
+describe("barsShownAt with a pair of chords far less likely than its rival", () => {
+  const chord = (id: string): Hypothesis => ({
+    id,
+    layer: "Harmony",
+    label: id,
+    claim: "",
+    noteIds: [],
+  });
+  const pair = (id: string, rivals: readonly string[] = []): Hypothesis => ({
+    id,
+    layer: "Harmony",
+    label: id,
+    claim: "",
+    dependsOn: id.split("–"),
+    rivals,
+  });
+  const passage: Analysis = {
+    ...analysis,
+    hypotheses: [
+      chord("G"),
+      chord("D"),
+      chord("Bm"),
+      pair("G–D"),
+      pair("G–Bm", ["G–D"]),
+    ],
+    events: [
+      heard(
+        0,
+        "",
+        ...(
+          [
+            ["G", 0, 0.5, 0.6],
+            ["D", 0.5, 1, 0.6],
+            ["Bm", 0.5, 1, 0.05],
+            ["G–D", 0, 1, 0.6],
+            ["G–Bm", 0, 1, 0.05],
+          ] as const
+        ).map(([id, start, end, likelihood]) =>
+          emerged(id, { start, end }, because("Continuity", likelihood, "")),
+        ),
+      ),
+    ],
+  };
+  const idsShown = (chosenId?: string) =>
+    barsShownAt(passage, 0, undefined, chosenId).map(
+      (each) => each.belief.hypothesis.id,
+    );
+
+  it("leaves out the far less likely pair", () => {
+    expect(idsShown()).not.toContain("G–Bm");
+  });
+
+  it("shows the far less likely pair once it is chosen", () => {
+    expect(idsShown("G–Bm")).toContain("G–Bm");
+  });
+
+  it("shows a far less likely chord", () => {
+    expect(idsShown()).toContain("Bm");
+  });
+});
