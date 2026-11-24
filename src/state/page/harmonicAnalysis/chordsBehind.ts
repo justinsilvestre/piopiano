@@ -4,7 +4,8 @@
  * joined to it, and the two read as one chord that may begin in either place (see `tails.ts`).
  * Any other has a bar of its own over its whole stretch, even where it begins before its leader.
  * A reading over such a chord, such as a cadential six-four or a pair of chords, says nothing that the same reading over the leader and the chord's tail
- * do not, so where that reading is drawn, it is not. Of offered chords with the same name over overlapping stretches, one bar is drawn.
+ * do not, so where that reading is drawn, it is not. Of offered chords with the same name over overlapping stretches, one bar is drawn,
+ * and the numeral of a chord left out is left out with it.
  */
 import {
   type Analysis,
@@ -18,7 +19,10 @@ import {
 import type { Shown } from "#state/page/harmonicAnalysis/barsShown.ts";
 import { overlaps } from "#state/page/harmonicAnalysis/chordGroups.ts";
 
-/** The bars shown, with each chord offered behind another placed beneath it, and readings over such chords left out where the same reading over the leader is drawn. */
+/**
+ * The bars shown, with each chord offered behind another placed beneath it, readings over such chords left out where the same reading over the leader is drawn,
+ * and one bar for each offered chord heard more than once over the same music.
+ */
 export function withChordsBehind(
   analysis: Analysis,
   eventIndex: number,
@@ -32,7 +36,16 @@ export function withChordsBehind(
     if (leader !== undefined) return [beneath(each, leader)];
     return isCopy(each) ? [] : [each];
   });
-  return withoutRepeats(placed, until);
+  const kept = withoutRepeats(placed, until);
+  const left = new Set(placed.filter((bar) => !kept.includes(bar)).map(idOf));
+  const isOverChordLeft = (bar: Shown) =>
+    bar.belief.hypothesis.layer === "Function" &&
+    groundIdsAt(analysis, eventIndex, idOf(bar)).some((id) => left.has(id));
+  return kept.filter((bar) => !isOverChordLeft(bar));
+}
+
+function idOf(bar: Shown): string {
+  return bar.belief.hypothesis.id;
 }
 
 /**

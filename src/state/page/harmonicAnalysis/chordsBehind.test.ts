@@ -108,3 +108,82 @@ describe("withChordsBehind, for another chord offered from before its leader beg
     expect(drawn()?.belief.span).toEqual({ start: 0, end: 1 });
   });
 });
+
+/**
+ * C minor heard twice, with F minor over C offered behind each from its beginning to the same end, as a bass note held on may imply,
+ * and each read as iv⁶₄.
+ */
+describe("withChordsBehind, for chords of the same name offered behind two leaders", () => {
+  const chord = (id: string, offeredBehind?: string): Hypothesis => ({
+    id,
+    layer: "Harmony",
+    label: id.startsWith("Fm") ? "Fm/C" : "Cm",
+    claim: "",
+    ...(offeredBehind === undefined
+      ? {}
+      : { offeredBehind, dependsOn: [offeredBehind] }),
+  });
+  const numeral = (id: string, over: string): Hypothesis => ({
+    id,
+    layer: "Function",
+    label: "Cm: iv⁶₄",
+    claim: "",
+    dependsOn: [over],
+  });
+  const hypotheses = [
+    chord("Cm 1"),
+    chord("Cm 2"),
+    chord("Fm/C 1", "Cm 1"),
+    chord("Fm/C 2", "Cm 2"),
+    numeral("iv⁶₄ 1", "Fm/C 1"),
+    numeral("iv⁶₄ 2", "Fm/C 2"),
+  ];
+  const written = {
+    title: "",
+    composer: "",
+    excerpt: "",
+    musicXml: "",
+    firstMeasureNumber: 1,
+    measureLength: 1,
+    beatLength: 0.25,
+    length: 2,
+    events: [],
+    hypotheses,
+  } satisfies Analysis;
+  const spans: Readonly<Record<string, readonly [number, number]>> = {
+    "Cm 1": [0, 0.25],
+    "Cm 2": [0.5, 0.75],
+    "Fm/C 1": [0, 1],
+    "Fm/C 2": [0.5, 1],
+    "iv⁶₄ 1": [0, 1],
+    "iv⁶₄ 2": [0.5, 1],
+  };
+  const shown = hypotheses.map(
+    (hypothesis): Shown => ({
+      belief: {
+        hypothesis,
+        span: {
+          start: spans[hypothesis.id]?.[0] ?? 0,
+          end: spans[hypothesis.id]?.[1],
+        },
+        standing: "Live",
+        likelihood: 0.5,
+        shortfall: undefined,
+        fit: undefined,
+        emergedAt: 0,
+      },
+      isDerived: false,
+    }),
+  );
+  const drawnIds = () =>
+    withChordsBehind(written, 0, shown, 1).map(
+      ({ belief }) => belief.hypothesis.id,
+    );
+
+  it("draws the numeral of the chord drawn, and not that of the one left out", () => {
+    const chordDrawn = drawnIds().find((id) => id.startsWith("Fm/C"));
+    expect(drawnIds().filter((id) => id.startsWith("iv"))).toEqual([
+      `iv⁶₄ ${chordDrawn?.slice(-1)}`,
+    ]);
+  });
+});

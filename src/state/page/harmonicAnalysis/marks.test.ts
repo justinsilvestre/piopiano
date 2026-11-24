@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { beliefsAt } from "#state/harmonicAnalysis/belief.ts";
+import { heldHarmony } from "#state/harmonicAnalysis/patterns/embellishingChord.ts";
 import {
   groupHeard,
   groupsAnalysis,
@@ -43,6 +44,31 @@ describe("marksOf, for a form of phrases", () => {
   it("says which form may begin there instead", () => {
     expect(mark?.sentence).toBe(
       "This phrase group may begin here instead, at measure 1, beat 1. Less likely.",
+    );
+  });
+});
+
+describe("marksOf, for a held harmony", () => {
+  const held = {
+    ...groupHeard("from-beat-2"),
+    hypothesis: {
+      id: "held",
+      layer: "Harmony" as const,
+      label: "C: I throughout",
+      claim: "",
+      pattern: heldHarmony,
+    },
+  };
+  const [mark] = marksOf(
+    groupsAnalysis,
+    [held],
+    () => "MostLikely",
+    () => "Plain",
+  );
+
+  it("names the reading by its kind", () => {
+    expect(mark?.sentence).toBe(
+      "This held harmony may begin here instead, at measure 1, beat 2. Nearly as likely.",
     );
   });
 });
