@@ -315,17 +315,21 @@ function claimOf(
 
 /**
  * What a chord offered behind the preferred chord is, by the rule that offers it, as the screen says it beside the chord's own claim.
- * Only the first two are the preferred chord's own notes heard again; the others are other chords the music could be heard as.
+ * Only the first three are the preferred chord's own notes heard again; the others are other chords the music could be heard as.
  */
 const BEHIND_CLAIMS: Readonly<Record<string, string>> = {
   earlierBeat:
     "It is a second hearing of the likelier chord, as if it began on this stronger beat.",
+  loneBeat:
+    "It is a second hearing of the chord that follows, as if it began on this note, which sounds alone and already belongs to it.",
   oldChordThroughBeat:
     "It is a second hearing of these notes, as if the chord before were held until the new chord's notes arrive.",
   oneFunction:
     "The same notes can be heard as this chord or as the likelier one, and the two chords do the same job in the key.",
   loneLine:
     "The beat begins with one note on its own, and this chord is one that note could belong to.",
+  loneLeadingTone:
+    "The beat begins with the leading tone on its own, and this chord, which leads to the tonic as the dominant does, is one that note could belong to.",
   oneMember:
     "At the start of the beat only the bass belongs to this chord, and the notes above it move by step into it.",
   rootAndSeventh:

@@ -15,6 +15,9 @@
  * Where its line has no next note, as an inner voice of a block chord often has none, a member struck a step from it once it has stopped is taken as its resolution.
  * The same rule prefers ornamental dissonances that are metrically weak (p. 154), so a note outside the chord struck after that beat, on a weaker part of it, may sound there as well,
  * where its voice moves on by step closely after it: by the time the chord opened, or within a beat of the note (p. 152 measures how closely as the time from the note to the step; one beat is a choice of the analysis).
+ * The rule leaves out escape tones, which are approached but not followed by step (p. 153), so one may sound there too:
+ * a note reached by step and left by leap in the other direction, usually shorter than a beat and unaccented (Kostka, Payne & Almén, p. 207),
+ * here struck after that beat on a weaker part of it and lasting less than a beat.
  * Of the beats that qualify, the chord is offered from the one the meter accents most strongly, as p. 157 prefers, and of those equally strong, the earliest.
  * A chord heard from before a rest would rest on no notes there, so none reaches back over one.
  * Reaching back one measure at most is a choice of the analysis. The chord offered ends where the chord it is offered behind ends.
@@ -30,6 +33,7 @@ import {
   bassAt,
   type Heard,
   nextInLine,
+  previousInLine,
   soundingAt,
 } from "#state/harmonicAnalysis/engine/observations/heard.ts";
 import type {
@@ -78,17 +82,7 @@ function earlierBeginningOf(
 ): number | undefined {
   let found: number | undefined;
   for (const beat of earlierBeatStarts(heard, start)) {
-    const between = soundingBetween(heard, beat, start);
-    if (
-      !isSoundingThroughout(heard, beat, start) ||
-      !between.every(
-        (note) =>
-          isMember(chord, note) ||
-          isDelayingTone(heard, note, { chord, beat, start }) ||
-          isWeakDissonance(heard, note, { beat, start }),
-      )
-    )
-      break;
+    if (!isHeardFromBeat(heard, chord, { beat, start })) break;
     if (
       weightOf(heard, beat) > weightOf(heard, start) &&
       (found === undefined || weightOf(heard, beat) >= weightOf(heard, found))
@@ -96,6 +90,45 @@ function earlierBeginningOf(
       found = beat;
   }
   return found;
+}
+
+/**
+ * Whether the chord can be heard from the beat up to the event where it opened:
+ * some note sounds throughout, and every note sounding is a member of the chord, a dissonance that delays one, or a weaker ornamental note.
+ */
+export function isHeardFromBeat(
+  heard: Heard,
+  chord: Chord,
+  { beat, start }: Readonly<{ beat: number; start: number }>,
+): boolean {
+  return (
+    isSoundingThroughout(heard, beat, start) &&
+    soundingBetween(heard, beat, start).every(
+      (note) =>
+        isMember(chord, note) ||
+        isDelayingTone(heard, note, { chord, beat, start }) ||
+        isWeakDissonance(heard, note, { beat, start }) ||
+        isEscapeTone(heard, note, beat),
+    )
+  );
+}
+
+/** Whether a note struck after the beat, on a weaker part of it and for less than a beat, is reached by step in its line and left by leap the other way. */
+function isEscapeTone(heard: Heard, note: ObservedNote, beat: number): boolean {
+  const before = previousInLine(heard, note);
+  const after = nextInLine(heard, note);
+  const at = heard.events[note.eventIndex];
+  return (
+    at !== undefined &&
+    before !== undefined &&
+    after !== undefined &&
+    note.eventIndex > beat &&
+    weightOf(heard, note.eventIndex) < weightOf(heard, beat) &&
+    note.end - at.onset < at.beatLength - TOLERANCE &&
+    isStep(before.midi, note.midi) &&
+    Math.abs(after.midi - note.midi) > 2 &&
+    Math.sign(after.midi - note.midi) !== Math.sign(note.midi - before.midi)
+  );
 }
 
 /**

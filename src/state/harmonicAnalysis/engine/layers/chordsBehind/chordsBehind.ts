@@ -75,7 +75,7 @@ export type BehindRule = Readonly<{
    * Such a chord goes on holding where its leader ends first, behind the chords the ranking prefers next, up to its own end.
    */
   endsOnItsOwn?: boolean;
-  /** Whether the rule gives way to the others: it offers no chord that another rule offers behind the same leader from the same start. */
+  /** Whether the rule gives way to the others: it offers no chord that another rule offers behind the same leader from the same start for at least as long. */
   givesWay?: boolean;
 }>;
 
@@ -155,8 +155,18 @@ export function chordsBehind(
             ) &&
             !(
               rule.givesWay &&
-              [...listed, ...fromLeader].some(
-                (each) => isLive(each) && isSameOffer(each, companion),
+              [
+                ...listed,
+                ...fromLeader,
+                ...copiesOf(hypotheses, leader, rules, offer.chord),
+              ].some(
+                (each) =>
+                  isLive(each) &&
+                  isSameOffer(each, companion) &&
+                  lastsAsLong(
+                    each.end,
+                    spanOf(leader, rule, offer.chord, start).end,
+                  ),
               )
             )
           )
@@ -277,6 +287,23 @@ function isSameOffer(one: ChordHypothesis, other: ChordHypothesis): boolean {
   );
 }
 
+/** The chords the rules offer behind the leader as the chord given, listed or settled. */
+function copiesOf(
+  hypotheses: Revision,
+  leader: ChordHypothesis,
+  rules: readonly BehindRule[],
+  chord: Chord,
+): readonly ChordHypothesis[] {
+  return rules.flatMap((rule) => {
+    const each = hypotheses.get(copyIdOf(leader, rule.name, chord));
+    return each?.kind === "Chord" ? [each] : [];
+  });
+}
+
+function copyIdOf(leader: ChordHypothesis, rule: string, chord: Chord): string {
+  return `${leader.id}:behind:${rule}:${chordId(chord)}`;
+}
+
 function offersOf(
   offered: Offer | readonly Offer[] | undefined,
 ): readonly Offer[] {
@@ -321,7 +348,7 @@ function newCompanion(
 ): ChordHypothesis {
   return {
     ...leader,
-    id: `${leader.id}:behind:${rule}:${chordId(chord)}`,
+    id: copyIdOf(leader, rule, chord),
     start,
     basses:
       before.length === 0 ? leader.basses : bassesUnder(heard, chord, before),
