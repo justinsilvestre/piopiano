@@ -19,6 +19,8 @@
  * a note reached by step and left by leap in the other direction, usually shorter than a beat and unaccented (Kostka, Payne & Almén, p. 207),
  * here struck after that beat on a weaker part of it and lasting less than a beat.
  * Of the beats that qualify, the chord is offered from the one the meter accents most strongly, as p. 157 prefers, and of those equally strong, the earliest.
+ * The bass there may also be a pedal point beneath the chord, with its doublings in other octaves: a tonic or dominant that began as the root of a chord before and stays in the bass, held or struck again (see `isPedalOnPath`),
+ * since the chords above a pedal need not hold it, and seem to embellish it rather than it them (Kostka, Payne & Almén, p. 210; Burstein & Straus, p. 286).
  * A chord heard from before a rest would rest on no notes there, so none reaches back over one.
  * Reaching back one measure at most is a choice of the analysis. The chord offered ends where the chord it is offered behind ends.
  */
@@ -29,6 +31,7 @@ import {
   delayingResolutionOf,
   isRetardation,
 } from "#state/harmonicAnalysis/engine/layers/embellishments/accentedDissonance.ts";
+import { isPedalOnPath } from "#state/harmonicAnalysis/engine/layers/embellishments/pedalHypotheses.ts";
 import {
   bassAt,
   type Heard,
@@ -48,14 +51,16 @@ import {
   type Chord,
   spelledMembers,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
+import type { Key } from "#state/harmonicAnalysis/patterns/key.ts";
 
 /** Times closer than this are the same time. */
 const TOLERANCE = 1 / 1024;
 
 export const behindEarlierBeat: BehindRule = {
   name: "earlierBeat",
-  offerOf: (heard, leader) => {
-    const start = earlierBeginningOf(heard, leader);
+  offerOf: (heard, leader, key, _before, chordAt) => {
+    const pedalAt = pedalFinder(heard, leader.chord, key, chordAt);
+    const start = earlierBeginningOf(heard, leader, pedalAt);
     if (start === undefined) return undefined;
     const between = soundingBetween(heard, start, leader.start);
     const members = membersAmong(leader.chord, between);
@@ -63,10 +68,11 @@ export const behindEarlierBeat: BehindRule = {
       chord: leader.chord,
       start,
       reason: {
-        condition:
-          members.length === between.length
-            ? "Every note heard from this stronger beat up to where the chord was heard to begin is one of its members."
-            : "Every note heard from this stronger beat up to where the chord was heard to begin is one of its members, or a dissonance that resolves into one.",
+        condition: conditionOf(
+          members.length === between.length,
+          pedalAt(start) !== undefined &&
+            between.some((note) => note.pitchClass === pedalAt(start)),
+        ),
         isMet: true,
         noteIds: members.map((note) => note.id),
       },
@@ -75,14 +81,42 @@ export const behindEarlierBeat: BehindRule = {
   endOf: () => undefined,
 };
 
+function conditionOf(isAllMembers: boolean, isOverPedal: boolean): string {
+  const heardFrom =
+    "Every note heard from this stronger beat up to where the chord was heard to begin is one of its members";
+  if (isOverPedal)
+    return `${heardFrom}, a dissonance that resolves into one, or the pedal point in the bass beneath it.`;
+  return isAllMembers
+    ? `${heardFrom}.`
+    : `${heardFrom}, or a dissonance that resolves into one.`;
+}
+
+/** The pitch class of the pedal point beneath the chord at a beat, where the bass there is one and is not a member of the chord. */
+function pedalFinder(
+  heard: Heard,
+  chord: Chord,
+  key: Key | undefined,
+  chordAt: (event: number) => ChordHypothesis | undefined,
+): (beat: number) => number | undefined {
+  return (beat) => {
+    const bass = bassAt(heard, beat);
+    return bass !== undefined &&
+      !isMember(chord, bass) &&
+      isPedalOnPath(heard, { note: bass, event: beat }, key, chordAt)
+      ? bass.pitchClass
+      : undefined;
+  };
+}
+
 /** The beat the chord is heard from before where it opened, if one qualifies: the one the meter accents most strongly, and of those, the earliest. */
 function earlierBeginningOf(
   heard: Heard,
   { chord, start }: ChordHypothesis,
+  pedalAt: (beat: number) => number | undefined,
 ): number | undefined {
   let found: number | undefined;
   for (const beat of earlierBeatStarts(heard, start)) {
-    if (!isHeardFromBeat(heard, chord, { beat, start })) break;
+    if (!isHeardFromBeat(heard, chord, { beat, start }, pedalAt(beat))) break;
     if (
       weightOf(heard, beat) > weightOf(heard, start) &&
       (found === undefined || weightOf(heard, beat) >= weightOf(heard, found))
@@ -94,18 +128,21 @@ function earlierBeginningOf(
 
 /**
  * Whether the chord can be heard from the beat up to the event where it opened:
- * some note sounds throughout, and every note sounding is a member of the chord, a dissonance that delays one, or a weaker ornamental note.
+ * some note sounds throughout, and every note sounding is a member of the chord, a dissonance that delays one, a weaker ornamental note,
+ * or of the pitch class of the pedal point beneath it there, where one is given.
  */
 export function isHeardFromBeat(
   heard: Heard,
   chord: Chord,
   { beat, start }: Readonly<{ beat: number; start: number }>,
+  pedal?: number,
 ): boolean {
   return (
     isSoundingThroughout(heard, beat, start) &&
     soundingBetween(heard, beat, start).every(
       (note) =>
         isMember(chord, note) ||
+        note.pitchClass === pedal ||
         isDelayingTone(heard, note, { chord, beat, start }) ||
         isWeakDissonance(heard, note, { beat, start }) ||
         isEscapeTone(heard, note, beat),

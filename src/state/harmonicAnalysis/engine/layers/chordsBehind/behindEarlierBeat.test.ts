@@ -5,6 +5,7 @@ import {
   type ChordHypothesis,
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { behindEarlierBeat } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindEarlierBeat.ts";
 import type {
   TestEvent,
   TestNote,
@@ -402,4 +403,78 @@ describe("behindEarlierBeat", () => {
       ]),
     ).toContainEqual(["G7", 1]);
   });
+
+  describe("where the bass on the stronger beat is a pedal point beneath the chord", () => {
+    it("offers the chord from that beat", () => {
+      expect(startOverPedal("A2")).toBe(3);
+    });
+
+    it("offers nothing where that bass is neither the tonic nor the dominant", () => {
+      expect(startOverPedal("F2")).toBeUndefined();
+    });
+  });
 });
+
+const A_MINOR = { tonic: { letter: "A", alter: 0 }, mode: "Minor" } as const;
+
+/**
+ * A minor, with E under its dominant once, then on the downbeat the given bass under B and D,
+ * and on the second beat that bass again under E and G♯: where the bass is A, a tonic pedal under E⁷.
+ */
+const overPedal = (bass: string): readonly TestEvent[] => [
+  {
+    at: 0,
+    notes: [left("A2", 1 / 4), right("C4", 1 / 4), right("E4", 1 / 4)],
+  },
+  {
+    at: 1 / 4,
+    notes: [left("E2", 1 / 4), right("B3", 1 / 4), right("G#4", 1 / 4)],
+  },
+  {
+    at: 1 / 2,
+    notes: [left(bass, 1 / 2), right("C4", 1 / 2), right("E4", 1 / 2)],
+  },
+  { at: 1, notes: [left(bass, 1 / 4), right("B3", 1 / 2), right("D4", 1 / 2)] },
+  {
+    at: 5 / 4,
+    notes: [left(bass, 1 / 4), right("E4", 1 / 4), right("G#4", 1 / 4)],
+  },
+];
+
+/** The chord the passage above prefers at the event, and E⁷ as the passage over the tonic pedal hears it. */
+function chordsOf(bass: string) {
+  const { hypotheses, rankings } = snapshotsOf(overPedal(bass)).at(
+    -1,
+  ) as Snapshot;
+  const chordAt = (event: number) => {
+    const found = hypotheses.get(
+      rankings.Chord?.best.find((each) => each.from <= event && event < each.to)
+        ?.id ?? "",
+    );
+    return found?.kind === "Chord" ? found : undefined;
+  };
+  return { hypotheses, chordAt };
+}
+
+/**
+ * The event E⁷ is offered from, behind E⁷ heard from the second beat of the passage above in A minor,
+ * with the chord the passage prefers before the downbeat taken up to the second beat.
+ */
+function startOverPedal(bass: string): number | undefined {
+  const { heard } = snapshotsOf(overPedal(bass)).at(-1) as Snapshot;
+  const { chordAt } = chordsOf(bass);
+  const leader = [...chordsOf("A2").hypotheses.values()].find(
+    (each): each is ChordHypothesis =>
+      each.kind === "Chord" && chordId(each.chord) === "E7",
+  );
+  if (leader === undefined) throw new Error("E7 is not heard");
+  const before = chordAt(2);
+  const offer = behindEarlierBeat.offerOf(
+    heard,
+    { ...leader, start: 4 },
+    A_MINOR,
+    before,
+    (event) => (event < 4 ? chordAt(event) : leader),
+  );
+  return offer !== undefined && "chord" in offer ? offer.start : undefined;
+}
