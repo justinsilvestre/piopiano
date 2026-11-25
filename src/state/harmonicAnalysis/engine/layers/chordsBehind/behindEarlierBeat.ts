@@ -22,10 +22,12 @@
  * The bass there may also be a pedal point beneath the chord, with its doublings in other octaves: a tonic or dominant that began as the root of a chord before and stays in the bass, held or struck again (see `isPedalOnPath`),
  * since the chords above a pedal need not hold it, and seem to embellish it rather than it them (Kostka, Payne & Almén, p. 210; Burstein & Straus, p. 286).
  * A chord heard from before a rest would rest on no notes there, so none reaches back over one.
+ * The notes an augmented sixth chord shares with the chord before do not make it heard: it is heard only from where its augmented sixth sounds over its bass (see `augmentedSixthHeard.ts`).
  * Reaching back one measure at most is a choice of the analysis. The chord offered ends where the chord it is offered behind ends.
  */
 
 import type { ChordHypothesis } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { isAugmentedSixthHeardAt } from "#state/harmonicAnalysis/engine/layers/chordsBehind/augmentedSixthHeard.ts";
 import type { BehindRule } from "#state/harmonicAnalysis/engine/layers/chordsBehind/chordsBehind.ts";
 import {
   delayingResolutionOf,
@@ -120,6 +122,7 @@ function earlierBeginningOf(
     if (!isHeardFromBeat(heard, chord, { beat, start }, pedalAt(beat))) break;
     if (
       weightOf(heard, beat) > weightOf(heard, start) &&
+      isAugmentedSixthHeardAt(heard, chord, beat) &&
       (found === undefined || weightOf(heard, beat) >= weightOf(heard, found))
     )
       found = beat;
