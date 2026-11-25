@@ -50,6 +50,7 @@ function laneOf(bars: readonly Bar[], layer: Layer = "Key"): Lane {
     rowCount: Math.max(...bars.map((bar) => bar.row + 1)),
     bars,
     chordless: [],
+    heardUntil: 1,
   };
 }
 
@@ -106,6 +107,36 @@ describe("foldedLanes", () => {
       expect(
         foldedLanes([withChosen], new Set(), 3, new Map())[0]?.rowCount,
       ).toBe(5);
+    });
+  });
+
+  describe("when a reading below the top rows is likelier than one they show at the latest note heard", () => {
+    const withLikelier = (likelihood: number, end = 1) => {
+      const bars = [0, 1, 2, 3, 4].map((row) => barIn(row));
+      const shown = bars.map((bar, row) =>
+        row >= 2 ? { ...bar, belief: { ...bar.belief, likelihood: 0.5 } } : bar,
+      );
+      const below = bars[3] as Bar;
+      const likelier = {
+        ...below,
+        end,
+        belief: { ...below.belief, likelihood },
+      };
+      return laneOf([...shown.slice(0, 3), likelier, ...shown.slice(4)]);
+    };
+    const rowsDrawn = (lane: Lane) =>
+      foldedLanes([lane], new Set(), 3, new Map())[0]?.rowCount;
+
+    it("draws the rows down to that reading's", () => {
+      expect(rowsDrawn(withLikelier(0.84))).toBe(4);
+    });
+
+    it("draws only the top rows where it is no likelier", () => {
+      expect(rowsDrawn(withLikelier(0.5))).toBe(3);
+    });
+
+    it("draws only the top rows where it has ended before the latest note", () => {
+      expect(rowsDrawn(withLikelier(0.84, 0.5))).toBe(3);
     });
   });
 
