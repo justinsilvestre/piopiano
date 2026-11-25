@@ -105,4 +105,54 @@ describe("behindSetAside", () => {
       expect(chordsBehind(overEAndG, 1, "C")).toHaveLength(0);
     });
   });
+
+  describe("over C, E and G, where A sounds with them for the first half beat only", () => {
+    const sixthBelow: readonly TestEvent[] = [
+      struck(0, 0.5, ["C3", "E4", "G4", "C5"]),
+      {
+        at: 0.5,
+        notes: [
+          left("C3", 1),
+          right("E4", 1),
+          right("G4", 1),
+          right("A4", 0.25),
+        ],
+      },
+      { at: 0.75, notes: [right("C5", 0.75)] },
+      struck(1.5, 0.5, ["G2", "D4", "F4", "B4"]),
+      struck(2, 0.5, ["C3", "E4", "G4", "C5"]),
+    ];
+
+    it("ends Am⁷ behind C where its root stops sounding", () => {
+      expect(
+        chordsBehind(sixthBelow, 1, "Am7").map((each) => each.end),
+      ).toEqual([2]);
+    });
+  });
+
+  describe("over C, E and G, where A sounds with them only after the first eighth", () => {
+    const sixthLater: readonly TestEvent[] = [
+      struck(0, 0.5, ["C3", "E4", "G4", "C5"]),
+      {
+        at: 0.5,
+        notes: [
+          left("C3", 1),
+          right("E4", 1),
+          right("G4", 1),
+          right("G5", 0.125),
+        ],
+      },
+      { at: 0.625, notes: [right("A5", 0.25)] },
+      { at: 0.875, notes: [right("G5", 0.125)] },
+      { at: 1, notes: [right("C5", 0.5)] },
+      struck(1.5, 0.5, ["G2", "D4", "F4", "B4"]),
+      struck(2, 0.5, ["C3", "E4", "G4", "C5"]),
+    ];
+
+    it("keeps Am⁷ behind C from its start until its root stops sounding", () => {
+      expect(
+        chordsBehind(sixthLater, 1, "Am7").map((each) => each.end),
+      ).toEqual([3]);
+    });
+  });
 });
