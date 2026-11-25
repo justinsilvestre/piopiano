@@ -64,16 +64,40 @@ export const behindDominantSeventh: BehindRule = {
       .map((note) => note.id),
 };
 
+/** For each list of notes sounding, the members of each triad among them, by the triad's name, once worked out. */
+const membersBySounding = new WeakMap<
+  readonly ObservedNote[],
+  Map<string, readonly ObservedNote[]>
+>();
+
+/** For each list of notes, the seventh chords over them, by quality, once worked out. */
+const seventhsByNotes = new WeakMap<
+  readonly ObservedNote[],
+  Map<string, readonly Chord[]>
+>();
+
 /** The notes of a triad that sound within its span, held into it or struck in it, so far. */
 export function notesOf(
   heard: Heard,
   leader: ChordHypothesis,
 ): readonly ObservedNote[] {
   if (familyOf(leader.chord) !== "Triad") return [];
-  const members = spelledMembers(leader.chord).map(nameOf);
-  return soundingBetween(heard, leader.start, leader.end).filter((note) =>
-    members.includes(nameOf(note.spelling)),
-  );
+  const sounding = soundingBetween(heard, leader.start, leader.end);
+  const known = membersBySounding.get(sounding) ?? new Map();
+  membersBySounding.set(sounding, known);
+  const { root, quality } = leader.chord;
+  const name = `${root.letter}${root.alter}${quality}`;
+  const found = known.get(name) ?? spelledMembersAmong(leader.chord, sounding);
+  known.set(name, found);
+  return found;
+}
+
+function spelledMembersAmong(
+  chord: Chord,
+  notes: readonly ObservedNote[],
+): readonly ObservedNote[] {
+  const members = spelledMembers(chord).map(nameOf);
+  return notes.filter((note) => members.includes(nameOf(note.spelling)));
 }
 
 /**
@@ -83,6 +107,17 @@ export function notesOf(
 export function seventhChordsOver(
   notes: readonly ObservedNote[],
   quality: "DominantSeventh" | "DiminishedSeventh" = "DominantSeventh",
+): readonly Chord[] {
+  const known = seventhsByNotes.get(notes) ?? new Map();
+  seventhsByNotes.set(notes, known);
+  const found = known.get(quality) ?? seventhChordsAmong(notes, quality);
+  known.set(quality, found);
+  return found;
+}
+
+function seventhChordsAmong(
+  notes: readonly ObservedNote[],
+  quality: "DominantSeventh" | "DiminishedSeventh",
 ): readonly Chord[] {
   const names = [...new Set(notes.map((note) => nameOf(note.spelling)))];
   if (names.length < 2) return [];
