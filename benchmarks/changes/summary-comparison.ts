@@ -27,6 +27,19 @@ export function comparisonTable(
   ].join("\n");
 }
 
+/** Every figure of the sections whose names end as given, before and after, changed or not, so that a comparison always shows them. */
+export function sectionTable(
+  before: SummaryFigures,
+  after: SummaryFigures,
+  ending: string,
+): string {
+  const pick = (figures: SummaryFigures): SummaryFigures =>
+    Object.fromEntries(
+      Object.entries(figures).filter(([section]) => section.endsWith(ending)),
+    );
+  return comparisonTable(pick(before), pick(after), false);
+}
+
 const keysOf = (one: object, other: object) => [
   ...new Set([...Object.keys(one), ...Object.keys(other)]),
 ];
@@ -34,7 +47,7 @@ const keysOf = (one: object, other: object) => [
 function lineOf(names: readonly string[], was: Value, is: Value): string {
   const change =
     typeof was === "number" && typeof is === "number"
-      ? signed(Number((is - was).toFixed(2)))
+      ? signed(Number((is - was).toFixed(3)))
       : "–";
   return `| ${[...names, written(was), written(is), change].join(" | ")} |`;
 }

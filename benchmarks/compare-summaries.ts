@@ -4,9 +4,11 @@
  * Usage: node benchmarks/compare-summaries.ts <summary.json before> <summary.json after> [--changed]
  *
  * `--changed` leaves out the figures that are the same in both runs.
+ * The yield of the chords offered behind others, by relation, follows in full in either case.
  */
 import fs from "node:fs";
-import { comparisonTable } from "./changes/summary-comparison.ts";
+import { comparisonTable, sectionTable } from "./changes/summary-comparison.ts";
+import { COPY_RELATION_SECTION } from "./readings/copy-yield-report.ts";
 import type { SummaryFigures } from "./runs/summary-figures.ts";
 
 const args = process.argv.slice(2);
@@ -23,4 +25,7 @@ console.log(
     figuresIn(after),
     args.includes("--changed"),
   ),
+);
+console.log(
+  `\nChords offered behind others, by relation:\n\n${sectionTable(figuresIn(before), figuresIn(after), COPY_RELATION_SECTION)}`,
 );
