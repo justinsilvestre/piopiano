@@ -177,6 +177,29 @@ describe("V above a tonic pedal leading to I", () => {
   });
 });
 
+describe("V above a tonic pedal struck again under it, leading to I", () => {
+  /** The tonic's root struck in the bass under the given upper notes. */
+  const overPedal = (at: number, upper: readonly string[]) => ({
+    at,
+    notes: [
+      { name: "C3", length: 0.5, hand: "LeftHand" as const },
+      ...upper.map((name) => ({ name, length: 0.5 })),
+    ],
+  });
+  const events: readonly TestEvent[] = [
+    ...chordsToMeasureFour(tonic, dominant, tonic),
+    overPedal(3.5, ["E4", "C5"]),
+    overPedal(4, ["D4", "G4", "B4"]),
+    overPedal(4.5, ["E4", "G4", "C5"]),
+  ];
+
+  it("is no perfect authentic cadence, since the V is not heard in root position", () => {
+    expect(startsOf(events, "Perfect authentic cadence in C major")).toEqual([
+      6,
+    ]);
+  });
+});
+
 describe("an authentic cadence whose tonic arrives under 2̂", () => {
   const dominant = ["G2", "D4", "G4", "B4", "D5"];
   /** Tonic chords, then the given chord on the last beats of the third measure. */

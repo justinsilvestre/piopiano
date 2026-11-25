@@ -38,7 +38,7 @@ import {
   type HalfCadenceGoal,
   isHalfCadenceCued,
 } from "#state/harmonicAnalysis/engine/layers/cadences/halfCadenceCues.ts";
-import { bassUnderAt } from "#state/harmonicAnalysis/engine/layers/chords/bassUnder.ts";
+import { bassNoteOf } from "#state/harmonicAnalysis/engine/layers/chords/bassUnder.ts";
 import { isLongEnoughForPhrase } from "#state/harmonicAnalysis/engine/layers/phrases/phraseLength.ts";
 import {
   type Heard,
@@ -434,6 +434,7 @@ const NO_MEMBER_IN_BASS = -1;
 /**
  * Whether the chord sounds above a bass outside it, both where it begins to lead to the goal and as it reaches the goal:
  * a pedal, held or struck again. Most pedals are sustained, but pedals struck again are common too (Kostka, Payne & Almén, p. 210).
+ * Where the chord hears no bass of its own, as over a held or restruck bass outside it, the bass is the note sounding lowest.
  * The pedal alters how the chord's inversion is heard (p. 210), and an analysis replaces the bass of the chords above it with the pedal's root,
  * giving them no inversion (Caplin, *Cadence*, glossary p. 586).
  * So the chord is not heard in root position, as a perfect authentic cadence needs its V to be (Kostka, Payne & Almén, p. 145; Caplin, p. 30).
@@ -446,8 +447,7 @@ function isAbovePedal(
 ): boolean {
   const members = pitchClassesOf(chord.chord);
   const isOutsideAt = (event: number) => {
-    const id = bassUnderAt(chord, event)?.noteId;
-    const note = id === undefined ? undefined : noteOf(heard, id);
+    const note = bassNoteOf(heard, chord, event);
     return note !== undefined && !members.includes(note.pitchClass);
   };
   return isOutsideAt(from) && isOutsideAt(goalStart - 1);
