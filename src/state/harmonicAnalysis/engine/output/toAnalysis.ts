@@ -338,6 +338,8 @@ const BEHIND_CLAIMS: Readonly<Record<string, string>> = {
     "Its root and its seventh sound here, and those two notes can stand for the whole chord.",
   dominantSeventh:
     "The likelier chord's notes are the upper notes of this seventh chord, and its root is heard close by.",
+  seventhFromTriad:
+    "The likelier chord's notes are the upper notes of this seventh chord, and its root sounds with them or arrives just after, so the notes can be heard as one seventh chord.",
   withoutDissonance:
     "It leaves out one of the likelier chord's notes, hearing that note as a decoration that moves on by step.",
   embellishingChord:
