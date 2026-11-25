@@ -281,24 +281,6 @@ describe("lanes, for a chord offered behind the chord heard in Clementi's Sonati
   it("draws a chord heard from an earlier beat as a tail rather than as offered behind", () => {
     expect(barNamed(36, "Harmony", "F♯ø7/C")?.isBehind).toBeUndefined();
   });
-
-  it("draws the numerals of the chords offered behind Am/C in the order of their chords", () => {
-    const end = engineAnalysis.events.length - 1;
-    const rowOf = (id: string) =>
-      lanes(engineAnalysis, end, undefined, new Map())
-        .flatMap((lane) => lane.bars)
-        .find(({ belief }) => belief.hypothesis.id === id)?.row ?? -1;
-    const copies = ["loneLine:F", "setAside:F♯°", "loneLine:C"].map(
-      (copy) => `chord:39-41:Am:behind:${copy}`,
-    );
-    const chordOrder = [...copies].sort(
-      (one, other) => rowOf(one) - rowOf(other),
-    );
-    const numeralOrder = [...copies].sort(
-      (one, other) => rowOf(`numeral:${one}:C`) - rowOf(`numeral:${other}:C`),
-    );
-    expect(numeralOrder).toEqual(chordOrder);
-  });
 });
 
 describe("lanes, for a tonicization in Clementi's Sonatina", () => {
