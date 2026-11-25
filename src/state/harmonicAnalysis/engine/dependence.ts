@@ -48,7 +48,7 @@ export function dependenceOf(hypothesis: Hypothesis): Dependence {
   if (hypothesis.kind === "Key") return "Suggested";
   if (hypothesis.kind === "Embellishment") return "Any";
   if (hypothesis.kind === "Chord")
-    return hypothesis.behind?.standsOnItsOwn === true ? "Suggested" : "Any";
+    return hypothesis.behind === undefined ? "Any" : "Suggested";
   if (hypothesis.kind === "Phrase" && hypothesis.pattern === phrase)
     return "Any";
   if (

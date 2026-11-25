@@ -5,7 +5,6 @@ import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
 import {
   type ChordHypothesis,
-  type Hypothesis,
   isLive,
   isOfferedBehind,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
@@ -216,25 +215,6 @@ describe("chordsBehind", () => {
     );
     expect(isLive(companionOf(again.chords) as ChordHypothesis)).toBe(true);
   });
-
-  it("sets the chord offered aside with its leader", () => {
-    const { chords } = offeredAtEnd(ruleOffering(chord("D", "Minor")));
-    const offered = companionOf(chords) as ChordHypothesis;
-    const after = offeredAtEnd(ruleOffering(chord("D", "Minor")), (each) => ({
-      ...each,
-      status: "Unlikely",
-    }));
-    after.hypotheses.set(offered.id, offered as Hypothesis);
-    const again = chordsBehind(
-      after.snapshot.heard,
-      after.hypotheses,
-      after.ranking,
-      C_MAJOR,
-      [ruleOffering(chord("D", "Minor"))],
-      () => false,
-    );
-    expect(companionOf(again.chords)?.status).toBe("Unlikely");
-  });
 });
 
 describe("chordsBehind, where two rules offer the same chord from the same start", () => {
@@ -266,20 +246,34 @@ describe("chordsBehind, where two rules offer the same chord from the same start
   });
 });
 
-describe("chordsBehind, for a rule whose chords stand on their own", () => {
-  const rule = (end?: number): BehindRule => ({
+describe("chordsBehind, once its leader no longer stands", () => {
+  const rule = (end?: number, namedByItsRoot?: boolean): BehindRule => ({
     ...ruleOffering(chord("D", "Minor"), end),
-    standsOnItsOwn: true,
+    ...(namedByItsRoot === undefined ? {} : { namedByItsRoot }),
   });
 
-  /** The chord offered by the rule, worked out again once its leader has the status given, as the chord given. */
+  /** The chord offered by the rule, worked out again once its leader has the status and end given, as the chord given. */
   const offeredAfterLeader = (
     status: ChordHypothesis["status"],
-    { end, as }: Readonly<{ end?: number; as?: Chord }> = {},
+    {
+      end,
+      as,
+      namedByItsRoot,
+      leaderEnd,
+    }: Readonly<{
+      end?: number;
+      as?: Chord;
+      namedByItsRoot?: boolean;
+      leaderEnd?: number;
+    }> = {},
   ) => {
-    const { chords } = offeredAtEnd(rule(end));
+    const { chords } = offeredAtEnd(rule(end, namedByItsRoot));
     const offered = companionOf(chords) as ChordHypothesis;
-    const after = offeredAtEnd(rule(end), (each) => ({ ...each, status }));
+    const after = offeredAtEnd(rule(end, namedByItsRoot), (each) => ({
+      ...each,
+      status,
+      ...(leaderEnd === undefined ? {} : { end: leaderEnd }),
+    }));
     after.hypotheses.set(offered.id, {
       ...offered,
       chord: as ?? offered.chord,
@@ -289,18 +283,20 @@ describe("chordsBehind, for a rule whose chords stand on their own", () => {
       after.hypotheses,
       after.ranking,
       C_MAJOR,
-      [rule(end)],
+      [rule(end, namedByItsRoot)],
       () => false,
     );
     return { chord: companionOf(again.chords), ranking: again.ranking };
   };
 
   it("keeps the chord offered where its leader is set aside", () => {
-    expect(offeredAfterLeader("Unlikely").chord?.status).toBe("Open");
+    const offered = offeredAfterLeader("Unlikely").chord;
+    expect(offered && isLive(offered)).toBe(true);
   });
 
   it("keeps the chord offered where its leader is closed", () => {
-    expect(offeredAfterLeader("Closed").chord?.status).toBe("Open");
+    const offered = offeredAfterLeader("Closed").chord;
+    expect(offered && isLive(offered)).toBe(true);
   });
 
   it("makes the chord offered need none of what it rests on", () => {
@@ -319,10 +315,30 @@ describe("chordsBehind, for a rule whose chords stand on their own", () => {
     expect(offeredAfterLeader("Unlikely", { end: 2 }).chord?.end).toBe(2);
   });
 
-  it("closes the chord offered where the best path takes a chord on its root", () => {
+  it("closes the chord offered where the best path takes the same chord", () => {
     expect(
       offeredAfterLeader("Unlikely", { as: chord("F") }).chord?.status,
     ).toBe("Closed");
+  });
+
+  it("keeps the chord offered where the best path takes another chord on its root", () => {
+    const offered = offeredAfterLeader("Unlikely", {
+      as: chord("F", "Minor"),
+    }).chord;
+    expect(offered && isLive(offered)).toBe(true);
+  });
+
+  it("closes the chord offered where the best path takes a chord on its root, for a rule named by its root", () => {
+    expect(
+      offeredAfterLeader("Unlikely", {
+        as: chord("F", "Minor"),
+        namedByItsRoot: true,
+      }).chord?.status,
+    ).toBe("Closed");
+  });
+
+  it("ends the chord offered no later than its leader, where the rule's end is the leader's", () => {
+    expect(offeredAfterLeader("Unlikely", { leaderEnd: 2 }).chord?.end).toBe(2);
   });
 });
 

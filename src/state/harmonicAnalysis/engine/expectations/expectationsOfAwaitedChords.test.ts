@@ -122,13 +122,11 @@ describe("awaitedChordExpectations", () => {
       expect(
         raised(clementi, "tonicization:tonicization:numeral:chord:35-37:F♯ø7:C")
           ?.answers,
-      ).toEqual([
-        {
-          outcome: "Met",
-          at: 37,
-          by: { kind: "Reading", hypothesisId: "chord:37:G" },
-        },
-      ]);
+      ).toContainEqual({
+        outcome: "Met",
+        at: 37,
+        by: { kind: "Reading", hypothesisId: "chord:37:G" },
+      });
     });
   });
 });
