@@ -369,7 +369,7 @@ function groupShown(
 /**
  * The forms of a hypothesis's label that fit on its bar, the longest first, given the room for them in pixels, or none.
  * A note's role in the notes row is a letter or two under a single note, so it keeps its shortest form where none fits.
- * Where the key is to be kept, only the forms that name the key the label begins with are given.
+ * Where the key is to be kept, only the forms that name the key the label begins with are given, each also written without the space after the key.
  * Widths are estimated from the characters.
  */
 export function labelFormsFor(
@@ -377,10 +377,7 @@ export function labelFormsFor(
   room: number,
   keepsKey = false,
 ): readonly string[] {
-  const key = KEY_NAMED.exec(hypothesis.label)?.[0];
-  const forms = labelFormsOf(hypothesis).filter(
-    (form) => !keepsKey || key === undefined || form.startsWith(key),
-  );
+  const forms = keepsKey ? keyedFormsOf(hypothesis) : labelFormsOf(hypothesis);
   const fitting = forms.filter((form) => labelWidthOf(form) <= room);
   const shortest = forms.at(-1);
   return fitting.length === 0 &&
@@ -388,6 +385,17 @@ export function labelFormsFor(
     shortest !== undefined
     ? [shortest]
     : fitting;
+}
+
+/** The forms of a label that name the key it begins with, from the widest down, with and without the space after the key. */
+function keyedFormsOf(hypothesis: Hypothesis): readonly string[] {
+  const key = KEY_NAMED.exec(hypothesis.label)?.[0];
+  if (key === undefined) return labelFormsOf(hypothesis);
+  const keyed = labelFormsOf(hypothesis).filter((form) => form.startsWith(key));
+  const compact = keyed.map((form) => form.replace(key, key.trimEnd()));
+  return [...new Set([...keyed, ...compact])].sort(
+    (first, second) => labelWidthOf(second) - labelWidthOf(first),
+  );
 }
 
 /** The key a numeral's label begins with, as in "C: " or "E♭m: ". */

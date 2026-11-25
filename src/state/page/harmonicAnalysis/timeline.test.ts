@@ -410,7 +410,7 @@ describe("labelFormsFor", () => {
         200,
         true,
       ),
-    ).toEqual(["E♭m: It⁺⁶"]);
+    ).toEqual(["E♭m: It⁺⁶", "E♭m:It⁺⁶"]);
   });
 
   it("gives a note's role its shortest form even where none fits", () => {
