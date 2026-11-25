@@ -3400,5 +3400,23 @@
     "lostIn": "42e4c63",
     "answerable": "Cadence",
     "note": "Weakened (preferred to named in hindsight; now preferred at the time) when a chord above a pedal came to be heard as not in root position at a cadence: the V-I over the restruck tonic pedal of the codetta before it became an inverted IAC at 0.50, and the phrase path after it re-routed so that the HC's phrase is no longer on the best path. The HC's own chords are unchanged, so the phrase level, through which a cadence's likelihood follows the likeliest phrase ending with it, set it back. Permitted under the phrase costs (cadence-opener-faults.tmp.md, 42e4c63-decision.tmp.md)."
+  },
+  {
+    "piece": "Mozart K280/1",
+    "layer": "Cadence",
+    "where": "m17 b1",
+    "reading": "IAC",
+    "lostIn": "32ab22ef",
+    "answerable": "Cadence",
+    "note": "Weakened (1 to 0.16; DT's IAC, still named) when a V over a pedal that hears no bass note of its own came to be read over the sounding bass at a cadence (KPA p. 210; Caplin p. 30): the IAC at m6 over the opening's F pedal became an inverted IAC, the first phrase now ends at m8, and the m14-17 phrase that gave the m17 IAC its weight is no longer the likeliest. The IAC's own chords are unchanged. Permitted under the phrase costs (pac-over-pedal.tmp.md, 42e4c63-decision.tmp.md)."
+  },
+  {
+    "piece": "Mozart K280/1",
+    "layer": "Cadence",
+    "where": "m10 b1",
+    "reading": "EC",
+    "lostIn": "32ab22ef",
+    "answerable": "Cadence",
+    "note": "DCML's evaded cadence lost its stand-in HC (0.13) when the m6 cadence over the pedal became an inverted IAC (KPA p. 210): the first phrase now ends at m8, so HC cue 1, which counts from where a phrase begins (Caplin p. 103), no longer opens the HC. Permitted under the phrase costs (pac-over-pedal.tmp.md, 42e4c63-decision.tmp.md)."
   }
 ]
