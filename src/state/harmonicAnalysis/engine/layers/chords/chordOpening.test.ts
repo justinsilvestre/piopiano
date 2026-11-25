@@ -470,40 +470,72 @@ describe("openedChords", () => {
       ).toBeUndefined();
     });
 
-    describe("over the triad's third in the bass", () => {
-      /** B3 and D4 held for three beats, then the given notes struck on the second beat and the seventh, F5 unless given, on the third. */
-      const overB = (beatTwo: string, seventh = "F5"): readonly TestEvent[] => [
-        {
-          at: 0,
-          notes: [
-            { name: "B3", length: 0.75, hand: "LeftHand" },
-            { name: "D4", length: 0.75, hand: "LeftHand" },
-          ],
-        },
-        { at: 0.25, notes: [{ name: beatTwo, length: 0.25 }] },
-        { at: 0.5, notes: [{ name: seventh, length: 0.25 }] },
+    describe("over the triad's third in the bass, after I–IV–V–I in C major", () => {
+      const block = (at: number, names: readonly string[]): TestEvent => ({
+        at,
+        notes: names.map((name) => ({ name, length: 0.25 })),
+      });
+      /** I, IV, V and I in C major, one beat each, then the events given, from the next measure on. */
+      const inCMajor = (then: readonly TestEvent[]): readonly TestEvent[] => [
+        block(0, ["C3", "E4", "G4", "C5"]),
+        block(0.25, ["F3", "F4", "A4", "C5"]),
+        block(0.5, ["G3", "D4", "G4", "B4"]),
+        block(0.75, ["C3", "E4", "G4", "C5"]),
+        ...then.map((each) => ({ ...each, at: each.at + 1 })),
       ];
+      /** The given notes held for three beats in the left hand, then one note struck on the second beat and the seventh, F5 unless given, on the third. */
+      const over = (
+        held: readonly string[],
+        beatTwo: string,
+        seventh = "F5",
+      ): readonly TestEvent[] =>
+        inCMajor([
+          {
+            at: 0,
+            notes: held.map((name) => ({
+              name,
+              length: 0.75,
+              hand: "LeftHand" as const,
+            })),
+          },
+          block(0.25, [beatTwo]),
+          block(0.5, [seventh]),
+        ]);
 
-      it("opens the dominant seventh chord from where the triad began, where its root was heard within the triad", () => {
+      it("opens V⁷ from where the triad began, where its root was heard within the triad", () => {
         expect(
-          hypothesisAt(snapshotsOf(overB("G5")), 2, "chord:0:G7"),
+          hypothesisAt(snapshotsOf(over(["B3", "D4"], "G5")), 6, "chord:4:G7"),
         ).toBeDefined();
       });
 
       it("opens none where its root has not been heard", () => {
         expect(
-          hypothesisAt(snapshotsOf(overB("D5")), 2, "chord:0:G7"),
+          hypothesisAt(snapshotsOf(over(["B3", "D4"], "D5")), 6, "chord:4:G7"),
         ).toBeUndefined();
       });
 
       it("opens none where the note struck is not spelled as the seventh", () => {
         expect(
-          hypothesisAt(snapshotsOf(overB("G5", "E#5")), 2, "chord:0:G7"),
+          hypothesisAt(
+            snapshotsOf(over(["B3", "D4"], "G5", "E#5")),
+            6,
+            "chord:4:G7",
+          ),
+        ).toBeUndefined();
+      });
+
+      it("opens none over the tonic triad of the key", () => {
+        expect(
+          hypothesisAt(
+            snapshotsOf(over(["E3", "G3"], "C5", "Bb4")),
+            6,
+            "chord:3:C7",
+          ),
         ).toBeUndefined();
       });
 
       it("opens none where a note outside the seventh chord was struck within the triad", () => {
-        const withNeighbour: readonly TestEvent[] = [
+        const withNeighbour = inCMajor([
           {
             at: 0,
             notes: [
@@ -514,10 +546,10 @@ describe("openedChords", () => {
           { at: 0.25, notes: [{ name: "G5", length: 1 / 8 }] },
           { at: 0.375, notes: [{ name: "A5", length: 1 / 16 }] },
           { at: 0.4375, notes: [{ name: "G5", length: 1 / 16 }] },
-          { at: 0.5, notes: [{ name: "F5", length: 0.25 }] },
-        ];
+          block(0.5, ["F5"]),
+        ]);
         expect(
-          hypothesisAt(snapshotsOf(withNeighbour), 4, "chord:0:G7"),
+          hypothesisAt(snapshotsOf(withNeighbour), 8, "chord:4:G7"),
         ).toBeUndefined();
       });
     });
