@@ -37,6 +37,8 @@ export type Shown = Readonly<{
   belief: Belief;
   /** Whether the hypothesis rests on another of its lane, and so lies beneath equally likely hypotheses that stand on their own. */
   isDerived: boolean;
+  /** Whether the way of hearing followed takes the hypothesis, where that is known. */
+  isTaken?: boolean;
   /** Where the bar is only a trace of a key offered earlier and dropped since, what the trace says. */
   dropped?: DroppedKey;
   /** The hypothesis whose bar this one is drawn beneath, as a chord offered behind another is (see `chordsBehind.ts`). */
@@ -119,6 +121,7 @@ export function barsShownAt(
     .map((belief) => ({
       belief,
       isDerived: isDerived(belief),
+      isTaken: isTaken(belief),
     }));
 }
 

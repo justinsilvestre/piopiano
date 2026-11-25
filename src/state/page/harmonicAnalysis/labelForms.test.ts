@@ -45,6 +45,22 @@ describe("labelFormsOf", () => {
     ]);
   });
 
+  it("writes a seventh chord's numeral in root position as its shortest form", () => {
+    expect(labelFormsOf(readingIn("Function", "A: V⁴₃/IV")).at(-1)).toBe(
+      "V⁷/IV",
+    );
+  });
+
+  it("writes a triad's numeral without its figures as its shortest form", () => {
+    expect(labelFormsOf(readingIn("Function", "C: vii°⁶")).at(-1)).toBe("vii°");
+  });
+
+  it("keeps the figures of an augmented sixth chord", () => {
+    expect(labelFormsOf(readingIn("Function", "Dm: Ger⁺⁶")).at(-1)).toBe(
+      "Ger⁺⁶",
+    );
+  });
+
   it("names a change of key by the key it goes to", () => {
     expect(labelFormsOf(readingIn("Key", "E♭ major → C major")).at(-1)).toBe(
       "→ C major",

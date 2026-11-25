@@ -46,6 +46,24 @@ describe("rowsOf", () => {
     ).toEqual([0, 1]);
   });
 
+  it("puts a span given a lowest row in that row, though a row above is free", () => {
+    expect(rowsOf(onsets, [{ start: 0, end: 1 }], [], [2])).toEqual([2]);
+  });
+
+  it("puts a span given a lowest row below it where that row is taken", () => {
+    expect(
+      rowsOf(
+        onsets,
+        [
+          { start: 0, end: 1 },
+          { start: 0, end: 1 },
+        ],
+        [],
+        [1, 1],
+      ),
+    ).toEqual([1, 2]);
+  });
+
   it("finds rows past the first thirty-two", () => {
     const spans = Array.from({ length: 40 }, () => ({ start: 0, end: 4 }));
     expect(rowsOf([...onsets, 4], spans).at(-1)).toBe(39);
