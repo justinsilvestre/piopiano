@@ -76,7 +76,6 @@ export const behindSeventhFromTriad: BehindRule = {
     (leader.end === undefined
       ? undefined
       : endThroughDecorations(heard, chord, leader.end)),
-  givesWay: true,
 };
 
 /**

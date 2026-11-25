@@ -206,7 +206,7 @@ export type Hypothesis = Readonly<{
   /** The notes the hypothesis is about, by id: a chord's members, an embellishing tone's note, or the note in the bass. */
   noteIds?: readonly number[];
   /**
-   * For a chord offered behind the chord the analysis prefers, that chord's id: the offered chord is another reading of the music the preferred chord spans,
+   * For a chord offered behind another, the id of the chord it ranks behind: the offered chord is another reading of the music that chord spans,
    * less likely than it, and it may begin earlier.
    */
   offeredBehind?: string;
@@ -430,6 +430,20 @@ export function groundIdsAt(
     hypothesisOf(analysis, id)?.dependsOn ??
     []
   );
+}
+
+/**
+ * The chords a chord offered behind others is offered behind after the given event, by id: the chords it takes for granted then,
+ * or where it takes none for granted, the chord it ranks behind. None for any other hypothesis.
+ */
+export function leaderIdsAt(
+  analysis: Analysis,
+  eventIndex: number,
+  hypothesis: Hypothesis,
+): readonly string[] {
+  if (hypothesis.offeredBehind === undefined) return [];
+  const grounds = groundIdsAt(analysis, eventIndex, hypothesis.id);
+  return grounds.length > 0 ? grounds : [hypothesis.offeredBehind];
 }
 
 /**

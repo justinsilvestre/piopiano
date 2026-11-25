@@ -8,7 +8,7 @@
  * Where the notes of V recur over the tonic in the bass at an authentic cadence, they are suspensions and retardations rather than chords above a pedal (p. 211),
  * so no chord is offered that begins within the goal of an authentic cadence heard so far.
  * The chord offered stops holding where the set-aside chord's own span ends, and gives way where the set-aside chord is offered again on its own,
- * or where another rule offers it behind the same chord.
+ * and is one chord offered with any other rule that offers it from the same start (see `chordsBehind.ts`).
  */
 
 import type {
@@ -46,7 +46,6 @@ export function behindHeldBass(
 ): BehindRule {
   return {
     name: "heldBass",
-    givesWay: true,
     readsOtherReadings: true,
     offerOf: (heard, leader, _key, _before, chordAt) =>
       offersOverHeldBass(heard, leader, { hypotheses, chordAt }),

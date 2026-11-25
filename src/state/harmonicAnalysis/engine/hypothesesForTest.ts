@@ -2,6 +2,7 @@
 
 import type {
   BassHypothesis,
+  Behind,
   ChordHypothesis,
   EmbellishingChordHypothesis,
   Hypothesis,
@@ -118,6 +119,22 @@ export function chordForTest(
     memberIds: [],
     pending: [],
     doubts: [],
+  };
+}
+
+/** Why a chord is offered behind others, where each rule given offers it behind the leader given, and the first ranks it there. */
+export function behindForTest(
+  leaderId: string,
+  ...rules: readonly string[]
+): Behind {
+  return {
+    leaderId,
+    rule: rules[0] ?? "",
+    reasons: rules.map((rule) => ({
+      leaderId,
+      rule,
+      offeredOn: { condition: rule, isMet: true, noteIds: [] },
+    })),
   };
 }
 

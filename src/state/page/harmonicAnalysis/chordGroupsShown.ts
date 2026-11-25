@@ -2,10 +2,11 @@
  * The chords row's rival readings of the same notes, each group drawn as one bar that opens to list its readings (see `chordGroups.ts`).
  * The chords heard are those of the way of hearing followed; they keep their own bars, and the groups gather around them.
  */
-import type {
-  Analysis,
-  AnalysisNote,
-  Hypothesis,
+import {
+  type Analysis,
+  type AnalysisNote,
+  type Hypothesis,
+  leaderIdsAt,
 } from "#state/harmonicAnalysis/analysis.ts";
 import {
   type Belief,
@@ -158,7 +159,7 @@ export function withChordGroups(
   const isAnchor = (belief: Belief) =>
     isSingle(belief) &&
     (isHeard(belief.hypothesis.id) ||
-      isHeard(belief.hypothesis.offeredBehind ?? ""));
+      leaderIdsAt(analysis, eventIndex, belief.hypothesis).some(isHeard));
   const anchorsOf = (isKept: (belief: Belief) => boolean) =>
     [...sonorities]
       .filter(([belief]) => isAnchor(belief) && isKept(belief))

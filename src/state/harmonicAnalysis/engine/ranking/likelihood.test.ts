@@ -3,6 +3,7 @@ import type { Ranking } from "#state/harmonicAnalysis/analysis.ts";
 import type { Detour } from "#state/harmonicAnalysis/detour.ts";
 import {
   bassForTest,
+  behindForTest,
   cadentialSixFourForTest,
   cadentialSixFourPassageForTest,
   chordForTest,
@@ -455,7 +456,7 @@ describe("likelihoodsAmong, for an evaded cadence", () => {
       {
         ...chordForTest("behind-4", [2, 4]),
         chord: chord("D", "Minor"),
-        behind: { leaderId: "chord-4", rule: "test" },
+        behind: behindForTest("chord-4", "test"),
       },
       {
         ...numeralForTest("numeral-behind-4", [2, 4], ["behind-4", "key"]),
@@ -487,7 +488,7 @@ describe("likelihoodsAmong, for an evaded cadence", () => {
       {
         ...chordForTest("behind-six-four", [2, 4]),
         chord: chord("C"),
-        behind: { leaderId: "chord-4", rule: "test" },
+        behind: behindForTest("chord-4", "test"),
       },
       {
         ...numeralForTest("six-four", [2, 4], ["behind-six-four", "key"]),
@@ -522,7 +523,7 @@ describe("likelihoodsAmong, for an evaded cadence", () => {
       {
         ...chordForTest("chord-behind", [2, 4]),
         chord: behindChord,
-        behind: { leaderId: "chord-4", rule: "test" },
+        behind: behindForTest("chord-4", "test"),
       },
       {
         ...numeralForTest("numeral-behind", [2, 4], ["chord-behind", "key"]),
@@ -744,7 +745,7 @@ describe("likelihoodsAmong, for a half cadence that closes a cadenced group on t
       {
         ...chordForTest("chord-behind", [2, 4]),
         chord: chordOf(reading),
-        behind: { leaderId: "chord-before", rule: "test" },
+        behind: behindForTest("chord-before", "test"),
       },
       {
         ...numeralForTest("numeral-behind", [2, 4], ["chord-behind", "key"]),

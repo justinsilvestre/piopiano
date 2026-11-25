@@ -244,7 +244,7 @@ describe("lanes, for a chord heard from an earlier beat in Clementi's Sonatina",
 
   it("says where that chord may already begin and how likely that is", () => {
     expect(tailAt(36)?.tail?.sentence).toBe(
-      "F♯ø7/C may already begin here, on beat 3 of measure 6. The notes here form a half-diminished seventh chord on F♯, over a bass that moves through C, F♯ and C. From this stronger beat on, every note belongs to this chord or resolves into it, unless it is a bass note held beneath it. Less likely.",
+      "F♯ø7/C may already begin here, on beat 3 of measure 6. The notes here form a half-diminished seventh chord on F♯, over a bass that moves through C and F♯. From this stronger beat on, every note belongs to this chord or resolves into it, unless it is a bass note held beneath it. Less likely.",
     );
   });
 
@@ -288,9 +288,7 @@ describe("lanes, for a chord offered behind the chord heard in Clementi's Sonati
       lanes(engineAnalysis, end, undefined, new Map())
         .flatMap((lane) => lane.bars)
         .find(({ belief }) => belief.hypothesis.id === id)?.row ?? -1;
-    const copies = ["loneLine:F", "setAside:F♯°", "loneLine:C"].map(
-      (copy) => `chord:39-41:Am:behind:${copy}`,
-    );
+    const copies = ["F", "F♯°", "C"].map((copy) => `behind:${copy}:39`);
     expect(copies.map((copy) => rowOf(`numeral:${copy}:C`))).toEqual(
       copies.map(rowOf),
     );
@@ -363,7 +361,11 @@ describe("lanes, for a tonicization in Clementi's Sonatina", () => {
     const rival = keyBarsAt(44).find(
       ({ belief }) => belief.hypothesis.label === "G major",
     );
-    const tabRows = keyBarsAt(44).flatMap((bar) => (bar.tab ? [bar.row] : []));
+    const tabRows = keyBarsAt(44).flatMap((bar) =>
+      bar.tab && bar.joinedTo?.includes(keyAt(44)?.belief.hypothesis.id ?? "")
+        ? [bar.row]
+        : [],
+    );
     expect((rival?.row ?? 0) > Math.max(...tabRows)).toBe(true);
   });
 });

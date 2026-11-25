@@ -9,7 +9,7 @@
  * In a passage of passing and neighbour chords one may label every chord or only the harmony underneath (Burstein & Straus, p. 331),
  * and how to hear sonorities that are subsets, supersets or intersections of each other, as V, V⁷ and vii° are, is one of the questions on which analysts differ (Schultz et al. 2018, p. 67).
  * The chord offered stops holding where the set-aside chord's own span ends, and gives way where the set-aside chord is offered again on its own,
- * or where another rule offers it behind the same chord.
+ * and is one chord offered with any other rule that offers it from the same start (see `chordsBehind.ts`).
  * A set-aside chord that holds every member of the chord preferred, such as a seventh chord over the triad above its root, also stops holding
  * where its members outside the chord preferred stop sounding: the notes left are then all members of one triad, which is named as that triad (Kostka, Payne & Almén, pp. 49–50),
  * and a seventh chord that leaves out its root loses the sound of a seventh chord (p. 224).
@@ -71,7 +71,6 @@ export function setAsideRule(
 ): BehindRule {
   return {
     name: fit.name,
-    givesWay: true,
     readsOtherReadings: true,
     offerOf: (heard, leader) => offersBeside(heard, leader, hypotheses, fit),
     endOf: (heard, leader, chord, start) =>

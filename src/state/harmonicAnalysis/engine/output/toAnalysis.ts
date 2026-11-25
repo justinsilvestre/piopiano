@@ -304,6 +304,8 @@ function shortLabelOf(
 /**
  * The hypothesis as a sentence. A reading of the bass names its note as its bar does, without the octave, since it may take in several octaves.
  * A chord offered behind another says what it is beside the chord it lies behind, and names each note of a bass that moves under it.
+ * Where several rules offer it, it gives the sentence of the rule that ranks it behind that chord: each sentence speaks of "the likelier chord",
+ * and this one's likelier chord is the one the screen draws it beneath.
  */
 function claimOf(
   observations: Observations,

@@ -14,9 +14,10 @@
  * Ending it there rather than with the leader is a choice of the analysis.
  */
 
-import type {
-  Hypothesis,
-  NumeralHypothesis,
+import {
+  type Hypothesis,
+  type NumeralHypothesis,
+  rulesOfferingBehind,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import type { BehindRule } from "#state/harmonicAnalysis/engine/layers/chordsBehind/chordsBehind.ts";
 import {
@@ -81,8 +82,8 @@ export function isTonicBeforeItsSeventh(
 ): boolean {
   const chord = hypotheses.get(numeral.chordId);
   return (
-    chord?.kind === "Chord" &&
-    chord.behind?.rule === behindTriadBeforeSeventh.name &&
+    chord !== undefined &&
+    rulesOfferingBehind(chord).includes(behindTriadBeforeSeventh.name) &&
     isTonic(numeral.numeral)
   );
 }

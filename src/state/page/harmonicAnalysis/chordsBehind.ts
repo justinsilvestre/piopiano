@@ -1,5 +1,6 @@
 /**
- * How chords offered behind the preferred chord are drawn: each in the row beneath the chord it is offered behind, its leader.
+ * How chords offered behind the preferred chord are drawn: each in the row beneath the chord it is offered behind, its leader,
+ * or where it is offered behind several chords shown, beneath the likeliest of them.
  * One that is the leader's own chord heard from an earlier beat is drawn as a tail over only the stretch before the leader begins,
  * joined to it, and the two read as one chord that may begin in either place (see `tails.ts`).
  * Any other has a bar of its own over its whole stretch, even where it begins before its leader.
@@ -12,6 +13,7 @@ import {
   type Analysis,
   groundIdsAt,
   hypothesisOf,
+  leaderIdsAt,
 } from "#state/harmonicAnalysis/analysis.ts";
 import {
   type Belief,
@@ -32,8 +34,12 @@ export function withChordsBehind(
 ): readonly Shown[] {
   const byId = new Map(shown.map((each) => [each.belief.hypothesis.id, each]));
   const copiedOf = copyFinder(analysis, eventIndex, shown);
+  const leaderOf = (bar: Shown) =>
+    leaderIdsAt(analysis, eventIndex, bar.belief.hypothesis)
+      .flatMap((id) => byId.get(id) ?? [])
+      .sort((one, other) => compareByLikelihood(one.belief, other.belief))[0];
   const placed = shown.flatMap((each) => {
-    const leader = byId.get(each.belief.hypothesis.offeredBehind ?? "");
+    const leader = leaderOf(each);
     if (leader !== undefined) return [beneath(each, leader)];
     const copied = copiedOf(each);
     if (copied === undefined) return [each];
@@ -95,8 +101,8 @@ function copyFinder(
     if (!isOverChords(reading)) return undefined;
     const { hypothesis, span } = reading.belief;
     const leaderIds = chordsUnder(hypothesis.id).flatMap((chord) => {
-      const leaderId = hypothesisOf(analysis, chord)?.offeredBehind;
-      return leaderId === undefined ? [] : [leaderId];
+      const copy = hypothesisOf(analysis, chord);
+      return copy === undefined ? [] : leaderIdsAt(analysis, eventIndex, copy);
     });
     if (leaderIds.length === 0) return undefined;
     return shown.find(

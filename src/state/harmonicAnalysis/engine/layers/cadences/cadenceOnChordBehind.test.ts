@@ -120,7 +120,12 @@ function numeralOver(id: string, isBehind: boolean): readonly Hypothesis[] {
     kind: "Chord",
     id: `chord:${id}`,
     restsOn: [],
-    behind: isBehind ? { rule: "setAsideAsManyNotes" } : undefined,
+    behind: isBehind
+      ? {
+          rule: "setAsideAsManyNotes",
+          reasons: [{ rule: "setAsideAsManyNotes" }],
+        }
+      : undefined,
   };
   const numeral = {
     kind: "Numeral",
