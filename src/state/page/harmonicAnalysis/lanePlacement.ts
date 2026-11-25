@@ -305,17 +305,15 @@ function withEachBeneathItsBar(bars: readonly Shown[]): readonly Shown[] {
 }
 
 /**
- * The bars with each lead-in to a Roman numeral, and then each numeral of a rival chord, moved to the end, so that it takes the first row free
- * beneath the numerals before it and never moves another numeral down a row as it comes and goes.
+ * The bars with each lead-in to a Roman numeral moved to the end, so that it takes the first row free beneath its numeral
+ * and never moves another numeral down a row as it comes and goes.
  */
 function withNumeralTailsLast(bars: readonly Shown[]): readonly Shown[] {
   const isNumeralTail = (bar: Shown) =>
     bar.isTail === true && bar.belief.hypothesis.layer === "Function";
-  const isLast = (bar: Shown) => isNumeralTail(bar) || bar.isOfRival === true;
   return [
-    ...bars.filter((bar) => !isLast(bar)),
+    ...bars.filter((bar) => !isNumeralTail(bar)),
     ...bars.filter(isNumeralTail),
-    ...bars.filter((bar) => bar.isOfRival === true),
   ];
 }
 

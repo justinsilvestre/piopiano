@@ -39,7 +39,6 @@ import {
   withHeldHarmoniesTakingIn,
 } from "#state/page/harmonicAnalysis/heldHarmony.ts";
 import { withLines } from "#state/page/harmonicAnalysis/lines.ts";
-import { numeralsOfRivalChords } from "#state/page/harmonicAnalysis/rivalNumerals.ts";
 import type { Stretch } from "#state/page/harmonicAnalysis/stretch.ts";
 
 /** Rival readings of the same notes, from the likeliest down, each with how it differs from the chords heard. */
@@ -92,17 +91,11 @@ export function barsWithGroupsAt(
           withChordsBehind(
             analysis,
             eventIndex,
-            withRivalNumerals(
+            withoutFarChordRepeats(
               analysis,
               eventIndex,
-              memberIds,
-              withoutFarChordRepeats(
-                analysis,
-                eventIndex,
-                [...shown.filter(isChosen), ...grouped.shown],
-                chosenId,
-              ),
-              grouped.groups,
+              [...shown.filter(isChosen), ...grouped.shown],
+              chosenId,
             ),
             heardUntil(analysis, eventIndex),
           ),
@@ -112,22 +105,6 @@ export function barsWithGroupsAt(
       ),
     ),
   };
-}
-
-/** The bars with the numerals of rival chords that have bars of their own added (see `numeralsOfRivalChords`); a group's bar is not a chord's own. */
-function withRivalNumerals(
-  analysis: Analysis,
-  eventIndex: number,
-  memberIds: ReadonlySet<string> | undefined,
-  shown: readonly Shown[],
-  groups: ReadonlyMap<string, ChordGroup>,
-): readonly Shown[] {
-  if (memberIds === undefined) return shown;
-  const own = shown.filter((each) => !groups.has(each.belief.hypothesis.id));
-  return [
-    ...shown,
-    ...numeralsOfRivalChords(analysis, eventIndex, memberIds, own),
-  ];
 }
 
 /**
