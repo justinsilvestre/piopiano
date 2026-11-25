@@ -31,6 +31,7 @@ import {
 } from "#state/harmonicAnalysis/engine/layers/chords/chordBassStages.ts";
 import { varianceCostsAmong } from "#state/harmonicAnalysis/engine/layers/chords/harmonicVariance.ts";
 import { inKeyOrder } from "#state/harmonicAnalysis/engine/layers/chords/keyQualityTies.ts";
+import { leadingToneCostsAmong } from "#state/harmonicAnalysis/engine/layers/chords/leadingToneContext.ts";
 import {
   bassDoubtsOf,
   bassDoubtsSetRight,
@@ -472,6 +473,7 @@ function chordParts(
     decorations: decorationsFinder(hypotheses),
     resolutionCostAfter: resolutionCostsAmong(hypotheses),
     varianceCostAfter: varianceCostsAmong(heard, hypotheses),
+    leadingToneCostAfter: leadingToneCostsAmong(heard, hypotheses),
   };
   const chordsById = new Map<string, Chord>(
     chords.map((each) => [each.id, each.chord]),

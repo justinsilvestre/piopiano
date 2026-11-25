@@ -16,6 +16,7 @@ import {
   type Reason,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { varianceCostsAmong } from "#state/harmonicAnalysis/engine/layers/chords/harmonicVariance.ts";
+import { leadingToneCostsAmong } from "#state/harmonicAnalysis/engine/layers/chords/leadingToneContext.ts";
 import { resolutionCostsAmong } from "#state/harmonicAnalysis/engine/layers/chords/resolutionCosts.ts";
 import {
   isClosedUnit,
@@ -155,6 +156,7 @@ export function rankLayer(
     decorations,
     resolutionCostAfter: resolutionCostsAmong(hypotheses),
     varianceCostAfter: varianceCostsAmong(heard, hypotheses),
+    leadingToneCostAfter: leadingToneCostsAmong(heard, hypotheses),
     cadenceIdsOf: (id: string) => {
       const unit = hypotheses.get(id);
       return unit?.kind === kind &&
@@ -280,6 +282,9 @@ export type StageContext = Readonly<{
     entryCost: number,
   ) => (previousId: string) => number;
   varianceCostAfter: (chord: ChordHypothesis) => (previousId: string) => number;
+  leadingToneCostAfter: (
+    chord: ChordHypothesis,
+  ) => (previousId: string) => number;
   /** The cadences that end the unit of grouping with the given id, for the stages that may follow only certain units. None for the chords. */
   cadenceIdsOf?: (unitId: string) => readonly string[];
 }>;
@@ -291,6 +296,7 @@ export function stageOf(
     decorations,
     resolutionCostAfter,
     varianceCostAfter,
+    leadingToneCostAfter,
     cadenceIdsOf,
   }: StageContext,
 ): Stage {
@@ -298,10 +304,11 @@ export function stageOf(
     const stage = chordStage(heard, hypothesis, decorations(hypothesis));
     const resolution = resolutionCostAfter(hypothesis, stage.entryCost);
     const variance = varianceCostAfter(hypothesis);
+    const leadingTone = leadingToneCostAfter(hypothesis);
     return {
       ...stage,
       linkCostAfter: (previousId) =>
-        resolution(previousId) + variance(previousId),
+        resolution(previousId) + variance(previousId) + leadingTone(previousId),
     };
   }
   if (hypothesis.kind === "Phrase" || hypothesis.kind === "CadencedGroup")
