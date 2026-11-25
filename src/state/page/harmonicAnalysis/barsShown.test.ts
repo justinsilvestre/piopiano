@@ -642,3 +642,71 @@ describe("alongsideFilter with an augmented sixth chord offered behind, with no 
     expect(isAlongside("G♭: ♭VI in G♭ major")).toBe(false);
   });
 });
+
+/**
+ * G read as I in G major, a tonicization within C minor, with F minor offered behind it, as at K457/3 m. 180.
+ * F minor has no numeral in G major; it is iv in C minor, which the way of hearing followed also takes there, and v in B♭ major, which it does not.
+ */
+describe("alongsideFilter with a chord offered behind that has no numeral in its leader's key", () => {
+  const numeral = (id: string, dependsOn: readonly string[]): Hypothesis => ({
+    id,
+    layer: "Function",
+    label: id,
+    claim: "",
+    dependsOn,
+    pattern: diatonicChord,
+  });
+  const passage: Analysis = {
+    ...analysis,
+    hypotheses: [
+      { id: "G major", layer: "Key", label: "G major", claim: "" },
+      { id: "C minor", layer: "Key", label: "C minor", claim: "" },
+      { id: "B♭ major", layer: "Key", label: "B♭ major", claim: "" },
+      { id: "G", layer: "Harmony", label: "G", claim: "" },
+      {
+        id: "Fm",
+        layer: "Harmony",
+        label: "Fm",
+        claim: "",
+        dependsOn: ["G"],
+        offeredBehind: "G",
+      },
+      numeral("G: I", ["G", "G major"]),
+      numeral("Cm: iv", ["Fm", "C minor"]),
+      numeral("B♭: v", ["Fm", "B♭ major"]),
+    ],
+    events: [
+      heard(
+        0,
+        "",
+        ...[
+          "G major",
+          "C minor",
+          "B♭ major",
+          "G",
+          "Fm",
+          "G: I",
+          "Cm: iv",
+          "B♭: v",
+        ].map((id) =>
+          emerged(id, { start: 0, end: 0.5 }, because("Continuity", 0.5, "")),
+        ),
+      ),
+    ],
+  };
+  const isAlongside = (id: string) =>
+    alongsideFilter(
+      passage,
+      0,
+      new Set(["G major", "C minor", "G", "G: I"]),
+      undefined,
+    )(beliefIn(passage, id, 0) as Belief);
+
+  it("shows its numeral in another key the way of hearing takes over it", () => {
+    expect(isAlongside("Cm: iv")).toBe(true);
+  });
+
+  it("leaves out its numeral in a key not taken there", () => {
+    expect(isAlongside("B♭: v")).toBe(false);
+  });
+});
