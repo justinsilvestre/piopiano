@@ -78,6 +78,7 @@ import { behindRootAndSeventh } from "#state/harmonicAnalysis/engine/layers/chor
 import { behindSetAside } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindSetAside.ts";
 import { behindSeventhFromTriad } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindSeventhFromTriad.ts";
 import { behindThroughLeap } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindThroughLeap.ts";
+import { behindTriadBeforeSeventh } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindTriadBeforeSeventh.ts";
 import { behindWithoutDissonance } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindWithoutDissonance.ts";
 import {
   type BehindRule,
@@ -733,6 +734,7 @@ const BEHIND_RULES: readonly BehindRule[] = [
   behindOldChord,
   behindThroughLeap,
   behindWithoutDissonance,
+  behindTriadBeforeSeventh,
   behindDominantSeventh,
   behindSeventhFromTriad,
   behindLoneLine,
