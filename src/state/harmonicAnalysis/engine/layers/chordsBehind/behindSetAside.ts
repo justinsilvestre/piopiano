@@ -118,7 +118,7 @@ function isOverItsBass(
 }
 
 /** The chords, other than those offered behind others, whose span meets the events given, settled or not, the earliest first. */
-function chordsMeeting(
+export function chordsMeeting(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   from: number,
   to: number,
@@ -132,7 +132,7 @@ function chordsMeeting(
 }
 
 /** Whether a live chord of its own, not offered behind another, holds the chord at the event. */
-function isOfferedOnItsOwn(
+export function isOfferedOnItsOwn(
   chords: readonly ChordHypothesis[],
   chord: Chord,
   event: number,
@@ -146,7 +146,7 @@ function isOfferedOnItsOwn(
   );
 }
 
-function membersOf(
+export function membersOf(
   chord: Chord,
   notes: readonly ObservedNote[],
 ): readonly ObservedNote[] {
@@ -155,7 +155,7 @@ function membersOf(
 }
 
 /** The notes sounding from the event given up to the end given, held into it or struck after it, so far. */
-function notesWithin(
+export function notesWithin(
   heard: Heard,
   start: number,
   end: number | undefined,
@@ -167,7 +167,7 @@ function notesWithin(
  * Where the chord offered stops holding: where the set-aside chord sounding at its start ends, if it has;
  * at once where that chord is offered again on its own, or is no longer set aside.
  */
-function endOfSetAside(
+export function endOfSetAside(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   chord: Chord,
   start: number,

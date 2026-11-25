@@ -37,7 +37,10 @@ export function isHeardAsEither(
  * A seventh chord keeps its root and its seventh, without which it loses the sound of a seventh chord (p. 224).
  * Ninth chords and augmented sixths are left out, a choice of the analysis.
  */
-function isQualityHeard(chord: Chord, heard: ReadonlySet<number>): boolean {
+export function isQualityHeard(
+  chord: Chord,
+  heard: ReadonlySet<number>,
+): boolean {
   const family = familyOf(chord);
   if (family !== "Triad" && family !== "Seventh") return false;
   const [root = 0, third = 0, fifth = 0, seventh = 0] = pitchClassesOf(chord);
