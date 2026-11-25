@@ -301,7 +301,7 @@ function boundariesPlaced(
 }
 
 /**
- * The dominant seventh chords heard where a major triad's seventh is struck without its root, each from where the triad began:
+ * The dominant seventh chords heard where a major triad's seventh, spelled as its seventh, is struck without its root, each from where the triad began:
  * while the root is still heard as the bass, or, over another member of the triad in the bass, where the root was struck within the triad
  * and every note struck within it belongs to the seventh chord.
  * The seventh of V⁷, in root position or inversion, is often reached by a passing, neighbouring or other figure (Kostka, Payne & Almén, p. 236),
@@ -326,7 +326,11 @@ function isTakingSeventh(
 ): boolean {
   const latest = heard.eventIndex;
   const [root = -1] = pitchClassesOf(triad.chord);
-  const struck = struckAt(heard, latest).map((note) => note.pitchClass);
+  const struck = struckAt(heard, latest);
+  const seventh = nameOf(
+    spelledMembers({ root: triad.chord.root, quality: "DominantSeventh" })[3] ??
+      triad.chord.root,
+  );
   const bassesAt = context
     .basses(latest)
     .flatMap(({ note }) => (note === undefined ? [] : [note.pitchClass]));
@@ -335,25 +339,28 @@ function isTakingSeventh(
     triad.start < latest &&
     (triad.status === "Open" ||
       (triad.status === "Ended" && triad.end === latest)) &&
-    struck.includes((root + 10) % 12) &&
-    !struck.includes(root) &&
+    struck.some((note) => nameOf(note.spelling) === seventh) &&
+    !struck.some((note) => note.pitchClass === root) &&
     (bassesAt.includes(root) ||
       (isFilledInWithRoot(heard, triad) &&
         bassesAt.some((bass) => pitchClassesOf(triad.chord).includes(bass))))
   );
 }
 
-/** Whether the notes struck from where the triad began up to the latest event include its root, and all belong to its dominant seventh chord. */
+/** Whether the notes struck from where the triad began up to the latest event include its root, and all are spelled as members of its dominant seventh chord. */
 function isFilledInWithRoot(heard: Heard, triad: ChordHypothesis): boolean {
   const [root = -1] = pitchClassesOf(triad.chord);
-  const members = [...pitchClassesOf(triad.chord), (root + 10) % 12];
+  const members = spelledMembers({
+    root: triad.chord.root,
+    quality: "DominantSeventh",
+  }).map(nameOf);
   const struck = heard.notes.filter(
     (note) =>
       note.eventIndex >= triad.start && note.eventIndex < heard.eventIndex,
   );
   return (
     struck.some((note) => note.pitchClass === root) &&
-    struck.every((note) => members.includes(note.pitchClass))
+    struck.every((note) => members.includes(nameOf(note.spelling)))
   );
 }
 

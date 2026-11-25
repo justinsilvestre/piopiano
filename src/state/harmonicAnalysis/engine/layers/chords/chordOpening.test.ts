@@ -471,8 +471,8 @@ describe("openedChords", () => {
     });
 
     describe("over the triad's third in the bass", () => {
-      /** B3 and D4 held for three beats, then the given notes struck on the second beat and F5 on the third. */
-      const overB = (...beatTwo: readonly string[]): readonly TestEvent[] => [
+      /** B3 and D4 held for three beats, then the given notes struck on the second beat and the seventh, F5 unless given, on the third. */
+      const overB = (beatTwo: string, seventh = "F5"): readonly TestEvent[] => [
         {
           at: 0,
           notes: [
@@ -480,11 +480,8 @@ describe("openedChords", () => {
             { name: "D4", length: 0.75, hand: "LeftHand" },
           ],
         },
-        {
-          at: 0.25,
-          notes: beatTwo.map((name) => ({ name, length: 0.25 })),
-        },
-        { at: 0.5, notes: [{ name: "F5", length: 0.25 }] },
+        { at: 0.25, notes: [{ name: beatTwo, length: 0.25 }] },
+        { at: 0.5, notes: [{ name: seventh, length: 0.25 }] },
       ];
 
       it("opens the dominant seventh chord from where the triad began, where its root was heard within the triad", () => {
@@ -496,6 +493,12 @@ describe("openedChords", () => {
       it("opens none where its root has not been heard", () => {
         expect(
           hypothesisAt(snapshotsOf(overB("D5")), 2, "chord:0:G7"),
+        ).toBeUndefined();
+      });
+
+      it("opens none where the note struck is not spelled as the seventh", () => {
+        expect(
+          hypothesisAt(snapshotsOf(overB("G5", "E#5")), 2, "chord:0:G7"),
         ).toBeUndefined();
       });
 
