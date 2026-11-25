@@ -1385,6 +1385,24 @@ function earliestReopening(
   chords: readonly ChordHypothesis[],
   chord: Chord,
 ): number | undefined {
+  const known = reopeningsByChords.get(chords) ?? new Map();
+  reopeningsByChords.set(chords, known);
+  const id = chordId(chord);
+  const found = known.has(id) ? known.get(id) : earliestAmong(chords, chord);
+  known.set(id, found);
+  return found;
+}
+
+/** For each list of chords, the earliest event from which each chord may open, by the chord's name, once worked out. */
+const reopeningsByChords = new WeakMap<
+  readonly ChordHypothesis[],
+  Map<string, number | undefined>
+>();
+
+function earliestAmong(
+  chords: readonly ChordHypothesis[],
+  chord: Chord,
+): number | undefined {
   const live = chords.filter(isLive);
   const rivalStarts = (instance: ChordHypothesis) =>
     live
