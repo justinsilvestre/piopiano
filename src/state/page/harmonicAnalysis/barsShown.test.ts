@@ -3,7 +3,10 @@ import type { Analysis, Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
 import { because, emerged, heard } from "#state/harmonicAnalysis/authoring.ts";
 import { type Belief, beliefIn } from "#state/harmonicAnalysis/belief.ts";
 import { deceptiveProgression } from "#state/harmonicAnalysis/patterns/cadence.ts";
-import { borrowedChord } from "#state/harmonicAnalysis/patterns/chromaticChord.ts";
+import {
+  augmentedSixthChord,
+  borrowedChord,
+} from "#state/harmonicAnalysis/patterns/chromaticChord.ts";
 import {
   cadentialSixFour,
   passingDominantChord,
@@ -543,5 +546,99 @@ describe("barsShownAt with a pair of chords far less likely than its rival", () 
 
   it("shows a far less likely chord", () => {
     expect(idsShown()).toContain("Bm");
+  });
+});
+
+/**
+ * C♭ read as ♭II in B♭ major, with the Italian sixth on C♭ offered behind it, as at K282/2 m. 54. The numerals read the sixth only in keys not heard there,
+ * each named as It⁺⁶ in E♭ minor, the key whose sixth degree is its bass; a borrowed numeral of the same chord stands in G♭ major.
+ */
+describe("alongsideFilter with an augmented sixth chord offered behind, with no numeral in its leader's key", () => {
+  const numeral = (
+    id: string,
+    dependsOn: readonly string[],
+    pattern: Pattern,
+  ): Hypothesis => ({
+    id,
+    layer: "Function",
+    label: id.replace(/ in .*/, ""),
+    claim: "",
+    dependsOn,
+    pattern,
+  });
+  const passage: Analysis = {
+    ...analysis,
+    hypotheses: [
+      { id: "B♭ major", layer: "Key", label: "B♭ major", claim: "" },
+      { id: "C minor", layer: "Key", label: "C minor", claim: "" },
+      { id: "E♭ minor", layer: "Key", label: "E♭ minor", claim: "" },
+      { id: "G♭ major", layer: "Key", label: "G♭ major", claim: "" },
+      { id: "C♭", layer: "Harmony", label: "C♭", claim: "" },
+      {
+        id: "C♭It⁺⁶",
+        layer: "Harmony",
+        label: "C♭It⁺⁶",
+        claim: "",
+        dependsOn: ["C♭"],
+        offeredBehind: "C♭",
+      },
+      numeral("B♭: ♭II", ["C♭", "B♭ major"], borrowedChord),
+      numeral(
+        "E♭m: It⁺⁶ in C minor",
+        ["C♭It⁺⁶", "C minor"],
+        augmentedSixthChord,
+      ),
+      numeral(
+        "E♭m: It⁺⁶ in E♭ minor",
+        ["C♭It⁺⁶", "E♭ minor"],
+        augmentedSixthChord,
+      ),
+      numeral("G♭: ♭VI in G♭ major", ["C♭It⁺⁶", "G♭ major"], borrowedChord),
+    ],
+    events: [
+      heard(
+        0,
+        "",
+        ...(
+          [
+            ["B♭ major", 0.6],
+            ["C minor", 0.4],
+            ["E♭ minor", 0.4],
+            ["G♭ major", 0.4],
+            ["C♭", 0.6],
+            ["C♭It⁺⁶", 0.3],
+            ["B♭: ♭II", 0.6],
+            ["E♭m: It⁺⁶ in C minor", 0.2],
+            ["E♭m: It⁺⁶ in E♭ minor", 0.3],
+            ["G♭: ♭VI in G♭ major", 0.3],
+          ] as const
+        ).map(([id, weight]) =>
+          emerged(
+            id,
+            { start: 0, end: 0.5 },
+            because("Continuity", weight, ""),
+          ),
+        ),
+      ),
+    ],
+  };
+  const isAlongside = (id: string) =>
+    alongsideFilter(
+      passage,
+      0,
+      new Set(["B♭ major", "C♭", "B♭: ♭II"]),
+      undefined,
+    )(beliefIn(passage, id, 0) as Belief);
+
+  it("shows its likeliest numeral as an augmented sixth chord", () => {
+    expect(isAlongside("E♭m: It⁺⁶ in E♭ minor")).toBe(true);
+  });
+
+  it("leaves out its other numerals as an augmented sixth chord", () => {
+    expect(isAlongside("E♭m: It⁺⁶ in C minor")).toBe(false);
+  });
+
+  it("leaves out its numerals of other kinds", () => {
+    expect(isAlongside("G♭: ♭VI in G♭ major")).toBe(false);
   });
 });

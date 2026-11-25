@@ -11,7 +11,10 @@ import {
   beliefIn,
   compareByLikelihood,
 } from "#state/harmonicAnalysis/belief.ts";
-import { borrowedChord } from "#state/harmonicAnalysis/patterns/chromaticChord.ts";
+import {
+  augmentedSixthChord,
+  borrowedChord,
+} from "#state/harmonicAnalysis/patterns/chromaticChord.ts";
 import { diatonicChord } from "#state/harmonicAnalysis/patterns/numeral.ts";
 
 /**
@@ -21,6 +24,8 @@ import { diatonicChord } from "#state/harmonicAnalysis/patterns/numeral.ts";
  * A chord that would be borrowed from the parallel mode in that key, such as F major in G major, is not a second hearing of notes in that key:
  * where it is diatonic in another key the interpretation takes there, as C major around a tonicization of G, its numeral in that key is shown instead,
  * the likeliest where there are several.
+ * An augmented sixth chord is named in the key whose sixth degree is its bass, whatever key it is heard in. Where it has no numeral in the key taken,
+ * its likeliest numeral as an augmented sixth chord is shown.
  */
 export function behindNumeralTakenFilter(
   analysis: Analysis,
@@ -65,6 +70,26 @@ export function behindNumeralTakenFilter(
         isKeyTakenOver(key, chord),
       ),
   );
+  const augmentedSixthInstead = (chord: string) => {
+    const keys = takenKeysBehind(chord);
+    const numerals = numeralsOf(analysis, eventIndex, chord).filter(
+      (numeral) => numeral.standing === "Live",
+    );
+    if (
+      keys.length === 0 ||
+      numerals.some((numeral) =>
+        inLayer(groundsOf(numeral.hypothesis.id), "Key").some((key) =>
+          keys.includes(key),
+        ),
+      )
+    )
+      return undefined;
+    return numerals
+      .filter(
+        (numeral) => numeral.hypothesis.pattern?.id === augmentedSixthChord.id,
+      )
+      .sort(compareByLikelihood)[0]?.hypothesis.id;
+  };
   return ({ hypothesis }) => {
     const grounds = groundsOf(hypothesis.id);
     const chords = inLayer(grounds, "Harmony");
@@ -79,6 +104,7 @@ export function behindNumeralTakenFilter(
     return chords.some(
       (chord) =>
         isInTakenKey(chord) ||
+        augmentedSixthInstead(chord) === hypothesis.id ||
         (diatonicInstead(chord) === hypothesis.id &&
           numeralsOf(analysis, eventIndex, chord).some(
             (numeral) =>
