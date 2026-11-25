@@ -14,7 +14,7 @@ import type { Placed } from "#state/page/harmonicAnalysis/lanePlacement.ts";
 export type Tail = Readonly<{
   /** The name of the chord it may begin, over the bass where it begins, from the widest form down. */
   labelForms: readonly string[];
-  /** What it says when pointed at: which chord may begin there, where, and how likely that is. */
+  /** What it says when pointed at: which chord may begin there, where, why, and how likely that is. */
   sentence: string;
 }>;
 
@@ -33,7 +33,7 @@ export function tailFinder(
     const word = likelihoodWord(standing, rankOf(bar));
     return {
       labelForms: labelFormsOf(hypothesis),
-      sentence: `${labelShown(hypothesis)} may already begin here, on ${beatOfMeasureLabel(analysis, bar.start)}. ${word}.`,
+      sentence: `${labelShown(hypothesis)} may already begin here, on ${beatOfMeasureLabel(analysis, bar.start)}. ${hypothesis.claim} ${word}.`,
     };
   };
 }

@@ -42,7 +42,14 @@ describe("tailFinder, for an augmented sixth chord heard from an earlier beat ov
     ...(tailOf === undefined ? {} : { tailOf }),
   });
   const leader = placedOf(chord("It", "B♭It⁺⁶"), 0.75);
-  const leadIn = placedOf(chord("It earlier", "B♭It⁺⁶/D"), 0.5, "It");
+  const leadIn = placedOf(
+    {
+      ...chord("It earlier", "B♭It⁺⁶/D"),
+      claim: "The notes here form an Italian sixth chord on B♭, over D.",
+    },
+    0.5,
+    "It",
+  );
   const tail = () =>
     tailFinder(analysis, [leader, leadIn], () => "Behind")(leadIn);
 
@@ -52,5 +59,11 @@ describe("tailFinder, for an augmented sixth chord heard from an earlier beat ov
 
   it("says that chord may begin there", () => {
     expect(tail()?.sentence).toMatch(/^B♭It⁺⁶ may already begin here/);
+  });
+
+  it("says what the notes there form", () => {
+    expect(tail()?.sentence).toContain(
+      "The notes here form an Italian sixth chord on B♭, over D.",
+    );
   });
 });
