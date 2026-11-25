@@ -4,7 +4,7 @@
  * but no rule of the chord layer weighs it: it is no step of the joint path of chords and the bass, and the opener's, the judge's, and reevaluation's rules leave it out,
  * so it can neither change which chord is preferred nor be preferred itself.
  * Its standing follows its leader's: it ranks one halving of likelihood behind it, and is set aside with it, or where that puts it past the layer's margin.
- * Both are choices of the analysis, not from a source. Its bass is the one the joint path holds under the leader over the same events.
+ * Both are choices of the analysis, not from a source. Its notes are the members of its chord heard within its own span, and its bass is the one the best path holds there.
  * It ends with its leader, unless its rule hears its end in the notes alone: then it goes on behind the chords the ranking prefers next, up to its rule's end,
  * and follows the standing of each chord it lies behind.
  * A chord whose rule hears it in the notes alone, as the harmony a lone line implies, stands on its own once offered (see `BehindRule`):
@@ -35,13 +35,11 @@ import {
   withOwnStanding,
 } from "#state/harmonicAnalysis/engine/layers/chordsBehind/chordBehindStanding.ts";
 import {
+  bassesOnPath,
   endFinder,
   ownEndFinder,
 } from "#state/harmonicAnalysis/engine/layers/chordsBehind/copySpan.ts";
-import {
-  bassAt,
-  type Heard,
-} from "#state/harmonicAnalysis/engine/observations/heard.ts";
+import type { Heard } from "#state/harmonicAnalysis/engine/observations/heard.ts";
 import { HALVING_SHORTFALLS } from "#state/harmonicAnalysis/engine/ranking/likelihood.ts";
 import { TOLERANCE } from "#state/harmonicAnalysis/engine/ranking/ranking.ts";
 import type { Revision } from "#state/harmonicAnalysis/engine/revision.ts";
@@ -79,12 +77,6 @@ export type BehindRule = Readonly<{
     chord: Chord,
     start: number,
   ) => number | undefined;
-  /** The notes the chord offered holds up to its end, where they are not its leader's. */
-  membersOf?: (
-    heard: Heard,
-    companion: ChordHypothesis,
-    end: number | undefined,
-  ) => readonly number[];
   /**
    * Whether the rule's end is heard in the notes rather than in the leader.
    * Such a chord goes on holding where its leader ends first, behind the chords the ranking prefers next, up to its own end.
@@ -234,8 +226,6 @@ export function chordsBehind(
         ownIds.add(companion.id);
         return withOwnStanding(heard, companion, {
           end,
-          memberIds:
-            rule.membersOf?.(heard, companion, end) ?? companion.memberIds,
           basses: bassesOnPath(heard, hypotheses, segmentsAt, {
             from: companion.start,
             to: end ?? heard.eventIndex + 1,
@@ -253,9 +243,11 @@ export function chordsBehind(
       );
       return withBehindStanding(heard, companion, {
         leader,
-        next,
         end,
-        memberIds: rule?.membersOf?.(heard, companion, end),
+        basses: bassesOnPath(heard, hypotheses, segmentsAt, {
+          from: companion.start,
+          to: end ?? heard.eventIndex + 1,
+        }),
         shortfall,
         hasOwnReading: isOwnReading(companion.start, companion.chord, end),
         margin: ranking.margin,
@@ -392,37 +384,6 @@ function newCompanion(
       ...(rule.standsOnItsOwn === true ? { standsOnItsOwn: true } : {}),
     },
   };
-}
-
-/**
- * The bass the best path holds over a stretch of events, from each event where the note in the bass changes:
- * the bass of the chord the best path takes at each event, or where it takes none, the note in the bass there.
- */
-function bassesOnPath(
-  heard: Heard,
-  hypotheses: Revision,
-  segmentsAt: (event: number) => readonly Segment[],
-  { from, to }: Readonly<{ from: number; to: number }>,
-): readonly BassStretch[] {
-  const stretches: BassStretch[] = [];
-  for (let event = from; event < to; event++) {
-    const noteId =
-      bassOnPathAt(hypotheses, segmentsAt, event) ?? bassAt(heard, event)?.id;
-    if (event === from || stretches.at(-1)?.noteId !== noteId)
-      stretches.push({ from: event, noteId });
-  }
-  return stretches;
-}
-
-function bassOnPathAt(
-  hypotheses: Revision,
-  segmentsAt: (event: number) => readonly Segment[],
-  event: number,
-): number | undefined {
-  const segment = segmentsAt(event)[0];
-  const chord = hypotheses.get(segment?.id ?? "");
-  if (chord?.kind !== "Chord") return undefined;
-  return chord.basses.filter((each) => each.from <= event).at(-1)?.noteId;
 }
 
 /** Finds how far a chord falls behind the best path: nothing where the best path takes it, its shortfall as an alternative, or undefined where the ranking does not hold it. */

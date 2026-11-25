@@ -76,12 +76,6 @@ export const behindSeventhFromTriad: BehindRule = {
     (leader.end === undefined
       ? undefined
       : endThroughDecorations(heard, chord, leader.end)),
-  membersOf: (heard, companion, end) =>
-    soundingBetween(heard, companion.start, end)
-      .filter((note) =>
-        pitchClassesOf(companion.chord).includes(note.pitchClass),
-      )
-      .map((note) => note.id),
   givesWay: true,
 };
 

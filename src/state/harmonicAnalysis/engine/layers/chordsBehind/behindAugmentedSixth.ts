@@ -64,8 +64,6 @@ export const behindAugmentedSixth: BehindRule = {
   },
   endsOnItsOwn: true,
   endOf: (heard, _leader, chord, start) => stretchEnd(heard, start, chord),
-  membersOf: (heard, companion, end) =>
-    membersWithin(heard, companion.chord, { start: companion.start, end }),
 };
 
 /** The events heard so far within the leader's span that begin a measure. */

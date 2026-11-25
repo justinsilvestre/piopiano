@@ -79,10 +79,6 @@ export function setAsideRule(
         endOfSetAside(hypotheses, chord, start),
         endOfOwnMembers(heard, leader.chord, chord, start),
       ),
-    membersOf: (heard, companion, end) =>
-      membersOf(companion.chord, notesWithin(heard, companion.start, end)).map(
-        (note) => note.id,
-      ),
   };
 }
 

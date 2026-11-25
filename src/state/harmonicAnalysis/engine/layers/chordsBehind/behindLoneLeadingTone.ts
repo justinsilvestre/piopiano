@@ -14,10 +14,7 @@ import {
   loneBeatsOf,
 } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindLoneLine.ts";
 import type { BehindRule } from "#state/harmonicAnalysis/engine/layers/chordsBehind/chordsBehind.ts";
-import {
-  firstBeatOutside,
-  membersWithin,
-} from "#state/harmonicAnalysis/engine/layers/chordsBehind/leaderBeats.ts";
+import { firstBeatOutside } from "#state/harmonicAnalysis/engine/layers/chordsBehind/leaderBeats.ts";
 import {
   pitchClassOf,
   transposed,
@@ -52,8 +49,6 @@ export const behindLoneLeadingTone: BehindRule = {
   standsOnItsOwn: true,
   endOf: (heard, _leader, chord, start) =>
     firstBeatOutside(heard, chord, start),
-  membersOf: (heard, companion, end) =>
-    membersWithin(heard, companion.chord, { start: companion.start, end }),
 };
 
 /** The diminished triad on the key's leading tone, raised in a minor key. */

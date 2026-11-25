@@ -19,7 +19,6 @@ import type {
   BehindRule,
   Offer,
 } from "#state/harmonicAnalysis/engine/layers/chordsBehind/chordsBehind.ts";
-import { membersWithin } from "#state/harmonicAnalysis/engine/layers/chordsBehind/leaderBeats.ts";
 import {
   type Heard,
   previousInLine,
@@ -52,8 +51,6 @@ export const behindArpeggiatedAugmentedSixth: BehindRule = {
         : [offerFrom(chord, line, first)];
     }),
   endOf: (heard, leader, chord) => endBesideLeader(heard, leader, chord),
-  membersOf: (heard, companion, end) =>
-    membersWithin(heard, companion.chord, { start: companion.start, end }),
 };
 
 function offerFrom(

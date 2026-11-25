@@ -22,7 +22,6 @@ import type { BehindRule } from "#state/harmonicAnalysis/engine/layers/chordsBeh
 import {
   beatsUnderLeader,
   firstBeatOutside,
-  membersWithin,
 } from "#state/harmonicAnalysis/engine/layers/chordsBehind/leaderBeats.ts";
 import {
   type Heard,
@@ -70,8 +69,6 @@ export const behindLoneLine: BehindRule = {
   standsOnItsOwn: true,
   endOf: (heard, _leader, chord, start) =>
     firstBeatOutside(heard, chord, start),
-  membersOf: (heard, companion, end) =>
-    membersWithin(heard, companion.chord, { start: companion.start, end }),
 };
 
 /** A beat that begins with one pitch class sounding alone, and the notes sounding as it begins. */
