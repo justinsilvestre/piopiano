@@ -3,6 +3,7 @@ import type { Snapshot } from "#state/harmonicAnalysis/engine/engine.ts";
 import { snapshotsOf } from "#state/harmonicAnalysis/engine/engineForTest.ts";
 import {
   type CadenceHypothesis,
+  type Hypothesis,
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isCadenceOnChordBehind } from "#state/harmonicAnalysis/engine/layers/cadences/cadenceOnChordBehind.ts";
@@ -83,4 +84,67 @@ describe("isCadenceOnChordBehind", () => {
       expect(snapshot.likelihoods.get(cadence?.id ?? "")).toBe(1);
     });
   });
+
+  describe("for an authentic cadence", () => {
+    it("holds when the goal is on a chord behind", () => {
+      const { hypotheses, cadence } = cadenceOn([
+        ["V", false],
+        ["I", true],
+      ]);
+      expect(isCadenceOnChordBehind(hypotheses, cadence)).toBe(true);
+    });
+
+    it("holds when every approach is on a chord behind", () => {
+      const { hypotheses, cadence } = cadenceOn([
+        ["V6", true],
+        ["V65", true],
+        ["I", false],
+      ]);
+      expect(isCadenceOnChordBehind(hypotheses, cadence)).toBe(true);
+    });
+
+    it("does not hold when a ranked approach and a ranked goal stand beside an approach behind", () => {
+      const { hypotheses, cadence } = cadenceOn([
+        ["V6", false],
+        ["V65", true],
+        ["I", false],
+      ]);
+      expect(isCadenceOnChordBehind(hypotheses, cadence)).toBe(false);
+    });
+  });
 });
+
+/** A chord, ranked or offered behind another, and a numeral over it, with only the fields the rule reads. */
+function numeralOver(id: string, isBehind: boolean): readonly Hypothesis[] {
+  const chord = {
+    kind: "Chord",
+    id: `chord:${id}`,
+    restsOn: [],
+    behind: isBehind ? { rule: "setAsideAsManyNotes" } : undefined,
+  };
+  const numeral = {
+    kind: "Numeral",
+    id,
+    chordId: chord.id,
+    restsOn: [chord.id],
+  };
+  return [chord, numeral] as unknown as readonly Hypothesis[];
+}
+
+/** A cadence on the numerals named, each over a chord behind or not, its goal last. */
+function cadenceOn(grounds: readonly (readonly [string, boolean])[]): Readonly<{
+  hypotheses: ReadonlyMap<string, Hypothesis>;
+  cadence: CadenceHypothesis;
+}> {
+  const hypotheses = new Map(
+    grounds
+      .flatMap(([id, isBehind]) => numeralOver(id, isBehind))
+      .map((each) => [each.id, each] as const),
+  );
+  const cadence = {
+    kind: "Cadence",
+    id: "cadence",
+    restsOn: grounds.map(([id]) => id),
+  } as unknown as CadenceHypothesis;
+  return { hypotheses, cadence };
+}

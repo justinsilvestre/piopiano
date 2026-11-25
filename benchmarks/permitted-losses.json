@@ -3436,5 +3436,32 @@
     "lostIn": "a01f899f",
     "answerable": "Cadence",
     "note": "Weakened (preferred to named in hindsight; DCML's HC) when a V⁷ in inversion came to be heard from its triad's start where its seventh is struck later (KPA p. 236): at m4 G⁷/B is now heard over the V⁶, the HC no expert gives there goes, and the phrase path over mm. 1-11 regroups. The chords over mm. 10-11 are unchanged, so the phrase level, through which a cadence's likelihood follows the likeliest phrase ending with it, set it back. Permitted under the phrase costs (offered-in-pieces.tmp.md)."
+  },
+  {
+    "piece": "Mozart K311/1",
+    "layer": "Cadence",
+    "where": "m66 b1",
+    "reading": "PAC",
+    "lostIn": "2441bd8d",
+    "answerable": "Cadence",
+    "note": "Weakened (preferred to named in hindsight; DCML's PAC) when a cadence came to count as resting on a chord offered behind only where its goal, or every approach, does (Caplin, Cadence, p. 31): the inverted IAC in D at m76 b2, which no expert gives, stands on a ranked A and a ranked D with one copy among its approaches, and may now end a phrase. From event 927 the phrase path then keeps the phrase from m60 to the HC at m68 b3 rather than regrouping into phrases ending at m66 and m75, and that phrase pays nothing for passing the m66 PAC, since the condition \"No other cadence ends inside it\" (layers/phrases) counts only cadences heard as a goal (isHeardAsGoal, cadenceStanding.ts), and the PAC had been labelled \"No likely phrase ends with it\" since m67. The chords under the cadence are unchanged. Permitted under that phrase condition (cadence-on-copy-by-goal.tmp.md)."
+  },
+  {
+    "piece": "Mozart K311/1",
+    "layer": "Cadence",
+    "where": "m23 b1",
+    "reading": "IAC",
+    "lostIn": "2441bd8d",
+    "answerable": "Cadence",
+    "note": "Weakened (preferred to named in hindsight; DT's IAC) when a cadence came to count as resting on a chord offered behind only where its goal, or every approach, does (Caplin, Cadence, p. 31): the m26 IAC, on a ranked V and I with the copy E7/G# behind A as one more approach, ends phrases again, so the phrase under way from m23 b2 pays CADENCE_INSIDE (hypothesisCosts.ts) for passing it, and the phrase path over mm. 21-36 goes back to the one ending at m21, m24, m32 and m36, as it stood before b1847bdb. The chords under the cadence are unchanged. Permitted under the phrase costs (cadence-on-copy-by-goal.tmp.md, k311-1-cadences-copy-trace.tmp.md)."
+  },
+  {
+    "piece": "Mozart K311/1",
+    "layer": "Chord",
+    "where": "m24 b4",
+    "reading": "V7 in A major",
+    "lostIn": "2441bd8d",
+    "answerable": "Chord",
+    "note": "Lost when a cadence came to count as resting on a chord offered behind only where its goal, or every approach, does: before, the heldBass copies E7 and Bm behind the A of m24 (event 239) were first offered at event 491, about 22 measures later, because the phrases over mm. 21-36 kept that A listed (settledAfter, engine.ts) and chordsBehind offers copies only behind listed leaders. With the phrase path regrouped, the A settles earlier and the copies are never offered. Keys, chords and numerals do not differ before event 491. Permitted under the offering of chords behind (chordsBehind.ts; cadence-on-copy-by-goal.tmp.md)."
   }
 ]

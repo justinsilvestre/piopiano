@@ -45,10 +45,34 @@ import {
 export function behindSetAside(
   hypotheses: ReadonlyMap<string, Hypothesis>,
 ): BehindRule {
-  return {
+  return setAsideRule(hypotheses, {
     name: "setAside",
+    isHeard: isHeardAsEither,
+    condition:
+      "Two or more notes of this chord heard with the chord preferred are notes of both, the notes heard tell this chord from the others on its root, and the bass is one of its notes wherever it is one of the chord preferred.",
+  });
+}
+
+/** How a rule keeping set-aside chords behind the leader tells which of them the notes heard over the span they share fit, by name, with the condition it states. */
+export type SetAsideFit = Readonly<{
+  name: string;
+  isHeard: (
+    notes: readonly ObservedNote[],
+    chord: Chord,
+    leader: Chord,
+  ) => boolean;
+  condition: string;
+}>;
+
+/** A rule offering behind the leader the set-aside chords that the notes heard over the span they share fit, as the fit given tells. */
+export function setAsideRule(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  fit: SetAsideFit,
+): BehindRule {
+  return {
+    name: fit.name,
     givesWay: true,
-    offerOf: (heard, leader) => offersBeside(heard, leader, hypotheses),
+    offerOf: (heard, leader) => offersBeside(heard, leader, hypotheses, fit),
     endOf: (heard, leader, chord, start) =>
       earlierEnd(
         endOfSetAside(hypotheses, chord, start),
@@ -61,11 +85,12 @@ export function behindSetAside(
   };
 }
 
-/** The set-aside chords whose notes heard within the leader's span fit the leader as well, one for each chord, the earliest first. */
+/** The set-aside chords that the notes heard within the leader's span fit, as the fit given tells, one for each chord, the earliest first. */
 function offersBeside(
   heard: Heard,
   leader: ChordHypothesis,
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  fit: SetAsideFit,
 ): readonly Offer[] {
   const last =
     leader.end === undefined ? lastEventHeard(heard) : leader.end - 1;
@@ -84,7 +109,7 @@ function offersBeside(
       continue;
     const notes = notesWithin(heard, start, end);
     if (
-      !isHeardAsEither(notes, each.chord, leader.chord) ||
+      !fit.isHeard(notes, each.chord, leader.chord) ||
       !isOverItsBass(heard, leader, each.chord, start)
     )
       continue;
@@ -92,8 +117,7 @@ function offersBeside(
       chord: each.chord,
       ...(start === leader.start ? {} : { start }),
       reason: {
-        condition:
-          "Two or more notes of this chord heard with the chord preferred are notes of both, the notes heard tell this chord from the others on its root, and the bass is one of its notes wherever it is one of the chord preferred.",
+        condition: fit.condition,
         isMet: true,
         noteIds: membersOf(each.chord, notes).map((note) => note.id),
       },
@@ -124,7 +148,7 @@ function isOverItsBass(
 }
 
 /** The chords, other than those offered behind others, whose span meets the events given, settled or not, the earliest first. */
-function chordsMeeting(
+export function chordsMeeting(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   from: number,
   to: number,
@@ -138,7 +162,7 @@ function chordsMeeting(
 }
 
 /** Whether a live chord of its own, not offered behind another, holds the chord at the event. */
-function isOfferedOnItsOwn(
+export function isOfferedOnItsOwn(
   chords: readonly ChordHypothesis[],
   chord: Chord,
   event: number,
@@ -152,7 +176,7 @@ function isOfferedOnItsOwn(
   );
 }
 
-function membersOf(
+export function membersOf(
   chord: Chord,
   notes: readonly ObservedNote[],
 ): readonly ObservedNote[] {
@@ -161,7 +185,7 @@ function membersOf(
 }
 
 /** The notes sounding from the event given up to the end given, held into it or struck after it, so far. */
-function notesWithin(
+export function notesWithin(
   heard: Heard,
   start: number,
   end: number | undefined,
@@ -173,7 +197,7 @@ function notesWithin(
  * Where the chord offered stops holding: where the set-aside chord sounding at its start ends, if it has;
  * at once where that chord is offered again on its own, or is no longer set aside.
  */
-function endOfSetAside(
+export function endOfSetAside(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   chord: Chord,
   start: number,
