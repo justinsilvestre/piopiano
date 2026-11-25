@@ -9,6 +9,7 @@
  * over the leader, as the chord is of its leader, where the chord's own tail is drawn. Of offered chords with the same name over overlapping stretches, one bar is drawn,
  * and the numeral of a chord left out is left out with it. Of the numerals with the same name over overlapping stretches, one over a chord drawn is drawn.
  */
+import { compare } from "#core/compare.ts";
 import {
   type Analysis,
   groundIdsAt,
@@ -37,7 +38,7 @@ export function withChordsBehind(
   const leaderOf = (bar: Shown) =>
     leaderIdsAt(analysis, eventIndex, bar.belief.hypothesis)
       .flatMap((id) => byId.get(id) ?? [])
-      .sort((one, other) => compareByLikelihood(one.belief, other.belief))[0];
+      .sort((one, other) => compareLeaders(bar, one, other))[0];
   const placed = shown.flatMap((each) => {
     const leader = leaderOf(each);
     if (leader !== undefined) return [beneath(each, leader)];
@@ -116,6 +117,26 @@ function copyFinder(
         ),
     );
   };
+}
+
+/**
+ * What orders the leaders of a chord offered behind several: the likeliest first, and of those as likely, the leader of the same chord, so that the chord is drawn as its tail,
+ * then the one that begins first, then by name. A leader keeps where it begins and its name when the analysis revises it,
+ * so that the chord stays beneath the same chord as its leaders are revised.
+ */
+function compareLeaders(bar: Shown, one: Shown, other: Shown): number {
+  const keyOf = (leader: Shown) => [
+    chordOf(leader.belief.hypothesis.label) ===
+    chordOf(bar.belief.hypothesis.label)
+      ? 0
+      : 1,
+    leader.belief.span.start,
+    leader.belief.hypothesis.label,
+  ];
+  return (
+    compareByLikelihood(one.belief, other.belief) ||
+    compare(keyOf(one), keyOf(other))
+  );
 }
 
 /**
