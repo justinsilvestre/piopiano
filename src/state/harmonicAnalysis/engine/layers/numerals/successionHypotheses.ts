@@ -14,7 +14,7 @@ import type {
   SuccessionHypothesis,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { isLive } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { isTonicBeforeItsSeventh } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindTriadBeforeSeventh.ts";
+import { behindTriadBeforeSeventh } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindTriadBeforeSeventh.ts";
 import {
   type KeyStanding,
   keysByStatus,
@@ -183,7 +183,7 @@ function numeralSuccessions(
     return next.flatMap((second) => [
       ...(isDeceptive(hypotheses, first, second) &&
       isTonicDenied(heard, hypotheses, second) &&
-      !isTonicArrivedFirst(hypotheses, next, second) &&
+      !isTonicArrivedFirst(heard, hypotheses, second) &&
       isHeld(first, second)
         ? [deceptive(first, second)]
         : []),
@@ -259,24 +259,28 @@ function isTonicDenied(
 
 /**
  * Whether the chord after a dominant was first heard as the key's tonic triad, its seventh entering only after the beat it arrived on,
- * so that the tonic triad is offered behind it (see `behindTriadBeforeSeventh.ts`).
+ * so that the tonic triad may be offered behind it (see `behindTriadBeforeSeventh.ts`). This holds from the moment the seventh is struck, before the triad is offered.
  * A deceptive progression is a dominant followed by something other than the tonic triad (Kostka, Payne & Almén, p. 262).
  * A tonic that takes a minor seventh replaces the tonic, as V⁷/IV, only where the seventh sounds at the tonic's arrival (Caplin, *Cadence*, pp. 153, 157);
  * where the tonic triad arrives first, the arrival completes the authentic cadence and V⁷/IV begins a prolongation of the tonic after it (p. 533).
  */
 function isTonicArrivedFirst(
+  heard: Heard,
   hypotheses: ReadonlyMap<string, Hypothesis>,
-  alongside: readonly NumeralHypothesis[],
   second: NumeralHypothesis,
 ): boolean {
-  return alongside.some((each) => {
-    const chord = hypotheses.get(each.chordId);
-    return (
-      chord?.kind === "Chord" &&
-      chord.behind?.leaderId === second.chordId &&
-      isTonicBeforeItsSeventh(hypotheses, each)
-    );
-  });
+  const chord = hypotheses.get(second.chordId);
+  return (
+    chord?.kind === "Chord" &&
+    pitchClassOf(chord.chord.root) === pitchClassOf(second.key.tonic) &&
+    behindTriadBeforeSeventh.offerOf(
+      heard,
+      chord,
+      second.key,
+      undefined,
+      () => undefined,
+    ) !== undefined
+  );
 }
 
 function isSubstitutedSixth(

@@ -117,6 +117,15 @@ describe("successions heard by the engine", () => {
         labelsOf(tonicTakingSeventhAfter(1 / 2), "Succession"),
       ).not.toContain("V⁷–V⁷/IV deceptive");
     });
+
+    it("hears no deceptive progression into V⁷/IV as the seventh is struck", () => {
+      expect(
+        labelsAtLastEventOf(
+          tonicTakingSeventhAfter(1 / 2).slice(0, -1),
+          "Succession",
+        ),
+      ).not.toContain("V⁷–V⁷/IV deceptive");
+    });
   });
 
   describe("where the tonic's seventh sounds on the beat the tonic arrives on", () => {
