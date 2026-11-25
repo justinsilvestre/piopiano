@@ -149,13 +149,17 @@ export function openedChords(
   const boundaries = boundariesPlaced(chords, before, heard.eventIndex);
   const likeliestKey = likeliest?.kind === "Key" ? likeliest.key : undefined;
   const isRestrike = pedalRestrikeFinder(heard, ofKinds(hypotheses, ["Pedal"]));
-  const isFirstRestrike = firstRestrikeFinder(heard, chords, likeliestKey);
+  const keys = keysHeard(heard, hypotheses);
+  const isFirstRestrike = firstRestrikeFinder(heard, chords, {
+    likeliest: likeliestKey,
+    kept: keys,
+  });
   const isPedalBass = (note: ObservedNote, start: number) =>
     isRestrike(note) || isFirstRestrike(note, start);
   const context: Context = {
     chords,
     basses: bassChoicesFinder(heard, hypotheses, isBassLikelyAt),
-    keys: keysHeard(heard, hypotheses),
+    keys,
     likeliestKey,
     chordPath,
     beatStart: firstEventOfBeat(heard),

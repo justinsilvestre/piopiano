@@ -347,6 +347,24 @@ describe("pedal points heard by the engine", () => {
       ];
       expect(startsOf(events, "C")).not.toContain(4);
     });
+
+    it("opens the chord above the tonic triad of a key kept, though another key is likelier", () => {
+      const e = { ...pedal, name: "E2" };
+      const b = { ...pedal, name: "B1" };
+      const a = { ...pedal, name: "A2" };
+      const eMajor = upper(["G#4", "B4", "E5"]);
+      const bSeventh = upper(["F#4", "A4", "D#5"]);
+      const events: readonly TestEvent[] = [
+        { at: 0, notes: [e, ...eMajor] },
+        { at: 0.5, notes: [b, ...bSeventh] },
+        { at: 1, notes: [e, ...eMajor] },
+        { at: 1.5, notes: [b, ...bSeventh] },
+        { at: 2, notes: [e, ...eMajor] },
+        { at: 2.5, notes: [a, ...upper(["C4", "E4", "A4"])] },
+        { at: 3, notes: [a, ...upper(["B3", "D4", "E4", "G#4"])] },
+      ];
+      expect(startsOf(events, "E7")).toContain(6);
+    });
   });
 
   it("ends the chord above a pedal where the pedal is struck again beneath its own chord", () => {
