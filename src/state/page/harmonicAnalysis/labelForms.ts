@@ -5,7 +5,8 @@ import { labelShown } from "#state/harmonicAnalysis/wording.ts";
 /**
  * The forms of the reading's label, from the widest to the narrowest: the whole label, a cadence's name abbreviated as the textbook abbreviates it,
  * the label without the key it names at its end or without what it adds in parentheses, a progression without its key and then without the word
- * after its chords, a sequence or a chain of chords by its kind alone, a change of key by the key it goes to, a chord without its bass, the reading's own short label,
+ * after its chords, a sequence or a chain of chords by its kind alone, a change of key by the key it goes to, a chord without its bass,
+ * a Roman numeral without the figures of its inversion, the reading's own short label,
  * and a group closing with a cadence by the cadence it closes with, then by that cadence's abbreviation.
  */
 export function labelFormsOf(hypothesis: Hypothesis): readonly string[] {
@@ -23,6 +24,7 @@ export function labelFormsOf(hypothesis: Hypothesis): readonly string[] {
     chords.replace(WORD_AFTER_CHORDS, ""),
     kindOf(withoutKey),
     hypothesis.layer === "Harmony" ? withoutBass(plain) : plain,
+    hypothesis.layer === "Function" ? inRootPosition(chords) : chords,
     hypothesis.shortLabel ?? label,
     ...closingCadenceFormsOf(label),
   ];
@@ -103,6 +105,21 @@ function closingCadenceFormsOf(label: string): readonly string[] {
 }
 
 const GROUP_CLOSING = /^Group closing with (an?) (.+)$/;
+
+/**
+ * A single Roman numeral written as its chord in root position, as "V⁷/IV" for "V⁴₃/IV" or "I" for "I⁶₄": a seventh chord keeps its seventh,
+ * and a triad loses its figures, as a chord's name loses its bass. A numeral with a word after it, such as a pedal six-four, keeps its figures.
+ */
+function inRootPosition(label: string): string {
+  if (!SINGLE_NUMERAL.test(label)) return label;
+  return label.replace(SEVENTH_INVERTED, "$1⁷").replace(TRIAD_INVERTED, "$1");
+}
+
+const SINGLE_NUMERAL = /^[♭♯]?[ivIV]+[°øM+]?[⁰-⁹₀-₉¹²³]*(\/[♭♯]?[ivIV]+)?$/u;
+/** The figures of a seventh chord in inversion after a numeral's letters and quality, as "⁶₅", "⁴₃", "⁴₂" or "²". */
+const SEVENTH_INVERTED = /^([♭♯]?[ivIV]+[°øM+]?)(⁶₅|⁴₃|⁴₂|²)/u;
+/** The figures of a triad in inversion after a numeral's letters and quality, as "⁶₄" or "⁶". */
+const TRIAD_INVERTED = /^([♭♯]?[ivIV]+[°øM+]?)(⁶₄|⁶)/u;
 
 function withoutBass(label: string): string {
   return label.replace(BASS_AT_END, "$1");
