@@ -10,9 +10,9 @@ import * as Position from "#state/harmonicAnalysis/position.ts";
 import {
   kindName,
   labelShown,
-  layerName,
   likelihoodWord,
 } from "#state/harmonicAnalysis/wording.ts";
+import { readingKindName } from "#state/page/harmonicAnalysis/chordRelations.ts";
 import {
   detailsOf,
   type Held,
@@ -90,7 +90,7 @@ export function HarmonicAnalysisDetails({ model }: { model: Model }) {
     <section key={hypothesis.id} className="analysis-panel analysis-details">
       <h2>
         <span className="analysis-change-layer">
-          {layerName(hypothesis.layer)}
+          {readingKindName(hypothesis)}
         </span>{" "}
         {labelShown(hypothesis)}
       </h2>

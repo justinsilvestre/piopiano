@@ -1,17 +1,14 @@
 import { actions } from "#state/app/appAction.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
 import { isEndOf } from "#state/harmonicAnalysis/analysisEnd.ts";
-import {
-  kindName,
-  layerName,
-  readingName,
-} from "#state/harmonicAnalysis/wording.ts";
+import { kindName, readingName } from "#state/harmonicAnalysis/wording.ts";
 import {
   type ChangeGroup,
   type ChangeLine,
   type ChangeList,
   changeList,
 } from "#state/page/harmonicAnalysis/changes.ts";
+import { readingKindName } from "#state/page/harmonicAnalysis/chordRelations.ts";
 import {
   analysisOf,
   type Model,
@@ -185,7 +182,7 @@ function ChangeHead({
       </span>
       <span className="analysis-change-what">
         <span className="analysis-change-layer">
-          {layerName(hypothesis.layer)}
+          {readingKindName(hypothesis)}
         </span>{" "}
         <strong>{readingName(hypothesis)}</strong>
       </span>

@@ -1,8 +1,9 @@
 import { actions } from "#state/app/appAction.ts";
 import type { Hypothesis } from "#state/harmonicAnalysis/analysis.ts";
 import type { Belief } from "#state/harmonicAnalysis/belief.ts";
-import { labelShown, layerName } from "#state/harmonicAnalysis/wording.ts";
+import { labelShown } from "#state/harmonicAnalysis/wording.ts";
 import type { Beginning } from "#state/page/harmonicAnalysis/beginnings.ts";
+import { readingKindName } from "#state/page/harmonicAnalysis/chordRelations.ts";
 import { fewFirst } from "#state/page/harmonicAnalysis/related.ts";
 import { useAppDispatch } from "#view/app/hooks.ts";
 import { LikelihoodMeter } from "#view/ui/LikelihoodMeter.tsx";
@@ -63,7 +64,7 @@ function RelatedItem({
         }
       >
         <span className="analysis-change-layer">
-          {layerName(hypothesis.layer)}
+          {readingKindName(hypothesis)}
         </span>{" "}
         <strong>{labelShown(hypothesis)}</strong>
         <LikelihoodMeter likelihood={likelihood} />
