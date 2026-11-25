@@ -169,10 +169,25 @@ describe("toAnalysis, for chords offered behind the likelier chord in Clementi's
       "The notes here form an F-major triad, with C in the bass. At the start of the beat only the bass belongs to this chord, and the notes above it move by step into it.",
     );
   });
+});
 
+describe("toAnalysis, for ii⁶ offered behind IV over F and A in C major", () => {
   it("says a chord of the same notes on another root does the same job in the key", () => {
-    expect(claimOf("behind:Am:0")).toBe(
-      "The notes here form an A-minor triad, with C in the bass. The same notes can be heard as this chord or as the likelier one, and the two chords do the same job in the key.",
+    const observations = observe(
+      stepsOf(
+        chords(
+          ["C3", "E4", "G4", "C5"],
+          ["F3", "F4", "A4"],
+          ["G2", "D4", "G4", "B4"],
+          ["C3", "E4", "G4", "C5"],
+        ),
+      ),
+    );
+    const claim = hypothesesOf(
+      toAnalysis(passage, observations, analyse(observations)),
+    ).find((each) => each.id === "behind:Dm:1")?.claim;
+    expect(claim).toBe(
+      "The notes here form a D-minor triad, with F in the bass. The same notes can be heard as this chord or as the likelier one, and the two chords do the same job in the key.",
     );
   });
 });
