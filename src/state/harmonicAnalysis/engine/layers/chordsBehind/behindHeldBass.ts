@@ -47,6 +47,7 @@ export function behindHeldBass(
   return {
     name: "heldBass",
     givesWay: true,
+    readsOtherReadings: true,
     offerOf: (heard, leader, _key, _before, chordAt) =>
       offersOverHeldBass(heard, leader, { hypotheses, chordAt }),
     endOf: (_heard, _leader, chord, start) =>

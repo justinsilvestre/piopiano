@@ -72,6 +72,7 @@ export function setAsideRule(
   return {
     name: fit.name,
     givesWay: true,
+    readsOtherReadings: true,
     offerOf: (heard, leader) => offersBeside(heard, leader, hypotheses, fit),
     endOf: (heard, leader, chord, start) =>
       earlierEnd(

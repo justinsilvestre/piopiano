@@ -25,14 +25,15 @@ import {
 import { bassesUnder } from "#state/harmonicAnalysis/engine/layers/chords/bassUnder.ts";
 import type { BassStretch } from "#state/harmonicAnalysis/engine/layers/chords/chordBassRanking.ts";
 import {
-  type NextLeader,
-  withBehindStanding,
-} from "#state/harmonicAnalysis/engine/layers/chordsBehind/chordBehindStanding.ts";
+  type AskedOffers,
+  offersAsker,
+} from "#state/harmonicAnalysis/engine/layers/chordsBehind/askedOffers.ts";
+import { withBehindStanding } from "#state/harmonicAnalysis/engine/layers/chordsBehind/chordBehindStanding.ts";
+import { endFinder } from "#state/harmonicAnalysis/engine/layers/chordsBehind/copySpan.ts";
 import {
   bassAt,
   type Heard,
 } from "#state/harmonicAnalysis/engine/observations/heard.ts";
-import { pitchClassOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import { HALVING_SHORTFALLS } from "#state/harmonicAnalysis/engine/ranking/likelihood.ts";
 import type { Revision } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
@@ -80,6 +81,8 @@ export type BehindRule = Readonly<{
    * Such a chord goes on holding where its leader ends first, behind the chords the ranking prefers next, up to its own end.
    */
   endsOnItsOwn?: boolean;
+  /** Whether the rule reads the other readings the analysis holds, besides the notes and the best path, so that it is asked at every event (see `askedOffers.ts`). */
+  readsOtherReadings?: boolean;
   /** Whether the rule gives way to the others: it offers no chord that another rule offers behind the same leader from the same start or an earlier one, for at least as long. */
   givesWay?: boolean;
 }>;
@@ -88,7 +91,8 @@ export type BehindRule = Readonly<{
 export const BEHIND = HALVING_SHORTFALLS.Chord;
 
 /**
- * The chords offered behind others after the latest event, new and brought up to date, and the chord ranking with each one that stands among its alternatives.
+ * The chords offered behind others after the latest event, new and brought up to date, the chord ranking with each one that stands among its alternatives,
+ * and what the rules offered, for the next event.
  * A rule offers a chord only behind a leader the ranking prefers, or one tied with a reading of its root that the ranking lists first (`tiedBehind`, see `sameRootTies.ts`),
  * and only where the same chord from the same start is not already a live chord of its own that lasts as long.
  */
@@ -100,10 +104,16 @@ export function chordsBehind(
   rules: readonly BehindRule[],
   isSettled: (id: string) => boolean,
   tiedBehind: ReadonlySet<string> = new Set(),
-): Readonly<{ chords: readonly ChordHypothesis[]; ranking: Ranking }> {
+  asked?: AskedOffers,
+): Readonly<{
+  chords: readonly ChordHypothesis[];
+  ranking: Ranking;
+  asked?: AskedOffers;
+}> {
   const listed = hypotheses.ofKind("Chord");
   if (rules.length === 0 && !listed.some(isOfferedBehind))
     return { chords: [], ranking };
+  const asker = offersAsker(heard, ranking.best, key, asked);
   const leaders = listed.filter((each) => !isOfferedBehind(each));
   const shortfallOf = shortfallFinder(ranking);
   const segmentsAt = segmentsByEvent(ranking.best);
@@ -111,7 +121,7 @@ export function chordsBehind(
     const chord = hypotheses.get(segmentsAt(event)[0]?.id ?? "");
     return chord?.kind === "Chord" ? chord : undefined;
   };
-  const spanOf = spanFinder(heard, hypotheses, segmentsAt);
+  const copyEndOf = endFinder(heard, hypotheses, segmentsAt);
   const leadersByStart = new Map<number, ChordHypothesis[]>();
   for (const each of leaders)
     leadersByStart.set(each.start, [
@@ -139,10 +149,11 @@ export function chordsBehind(
     .flatMap((leader) => {
       const fromLeader: ChordHypothesis[] = [];
       const before = chordBefore(hypotheses, segmentsAt, leader);
+      const offers = asker.offersOf(leader, before, rules, (rule) =>
+        offersOf(rule.offerOf(heard, leader, key, before, chordAt)),
+      );
       for (const rule of rules)
-        for (const offer of offersOf(
-          rule.offerOf(heard, leader, key, before, chordAt),
-        )) {
+        for (const offer of offers.get(rule.name) ?? []) {
           const start = offer.start ?? leader.start;
           if (hypotheses.has(copyIdOf(leader, rule.name, offer.chord)))
             continue;
@@ -156,7 +167,7 @@ export function chordsBehind(
             !isOwnReading(
               start,
               offer.chord,
-              spanOf(leader, rule, offer.chord, start).end,
+              copyEndOf(leader, rule, offer.chord, start).end,
             ) &&
             !(
               rule.givesWay &&
@@ -170,7 +181,7 @@ export function chordsBehind(
                   isCoveredBy(companion, each) &&
                   lastsAsLong(
                     each.end,
-                    spanOf(leader, rule, offer.chord, start).end,
+                    copyEndOf(leader, rule, offer.chord, start).end,
                   ),
               )
             )
@@ -188,7 +199,7 @@ export function chordsBehind(
       const rule = rules.find((each) => each.name === companion.behind?.rule);
       const { end, next } =
         leader !== undefined && rule !== undefined
-          ? spanOf(leader, rule, companion.chord, companion.start)
+          ? copyEndOf(leader, rule, companion.chord, companion.start)
           : { end: companion.start, next: [] };
       nextIds.set(
         companion.id,
@@ -213,62 +224,8 @@ export function chordsBehind(
       shortfallOf,
       nextIdsOf: (id) => nextIds.get(id) ?? [],
     }),
+    asked: asker.asked(),
   };
-}
-
-/**
- * Finds where a chord offered from the start given stops holding, and the chords the ranking prefers after its leader that it goes on behind.
- * It ends at the earlier of its leader's end and its rule's, unless its rule hears its end on its own:
- * then it goes on past its leader's end behind each chord the best path takes next, up to its rule's end,
- * or until the best path takes no chord, or takes a chord on the root of the chord offered.
- * Such a chord names the harmony the chord offered names, as each of these rules holds where it offers none behind a leader on its own root.
- */
-function spanFinder(
-  heard: Heard,
-  hypotheses: Revision,
-  segmentsAt: (event: number) => readonly Segment[],
-): (
-  leader: ChordHypothesis,
-  rule: BehindRule,
-  chord: Chord,
-  start: number,
-) => Readonly<{ end: number | undefined; next: readonly NextLeader[] }> {
-  return (leader, rule, chord, start) => {
-    const ruleEnd = rule.endOf(heard, leader, chord, start);
-    if (
-      !rule.endsOnItsOwn ||
-      leader.end === undefined ||
-      (ruleEnd !== undefined && ruleEnd <= leader.end)
-    )
-      return { end: earlierEnd(leader.end, ruleEnd), next: [] };
-    const next: NextLeader[] = [];
-    let event = leader.end;
-    while (
-      event <= heard.eventIndex &&
-      (ruleEnd === undefined || event < ruleEnd)
-    ) {
-      const segment = segmentsAt(event)[0];
-      const hypothesis = hypotheses.get(segment?.id ?? "");
-      if (
-        segment === undefined ||
-        hypothesis?.kind !== "Chord" ||
-        !isLive(hypothesis) ||
-        pitchClassOf(hypothesis.chord.root) === pitchClassOf(chord.root)
-      )
-        return { end: event, next };
-      next.push({ hypothesis, from: event });
-      event = segment.to;
-    }
-    return { end: ruleEnd, next };
-  };
-}
-
-function earlierEnd(
-  first: number | undefined,
-  second: number | undefined,
-): number | undefined {
-  if (first === undefined) return second;
-  return second === undefined ? first : Math.min(first, second);
 }
 
 /** Whether a span ending as first given lasts at least as long as one ending as second given, where an end not yet heard lasts longest. */

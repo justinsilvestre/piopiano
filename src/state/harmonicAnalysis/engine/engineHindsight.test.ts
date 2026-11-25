@@ -27,6 +27,7 @@ const memory = {
   keyRanking: undefined,
   chordPath: [],
   reaches: noReaches(),
+  offersBehind: undefined,
   voices: undefined,
 };
 
