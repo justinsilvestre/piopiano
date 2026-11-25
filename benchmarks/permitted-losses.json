@@ -3431,37 +3431,28 @@
   {
     "piece": "Mozart K311/1",
     "layer": "Cadence",
-    "where": "m21 b1",
+    "where": "m66 b1",
+    "reading": "PAC",
+    "lostIn": "2441bd8d",
+    "answerable": "Cadence",
+    "note": "Weakened (preferred to named in hindsight; DCML's PAC) when a cadence came to count as resting on a chord offered behind only where its goal, or every approach, does (Caplin, Cadence, p. 31): the inverted IAC in D at m76 b2, which no expert gives, stands on a ranked A and a ranked D with one copy among its approaches, and may now end a phrase. From event 927 the phrase path then keeps the phrase from m60 to the HC at m68 b3 rather than regrouping into phrases ending at m66 and m75, and that phrase pays nothing for passing the m66 PAC, since the condition \"No other cadence ends inside it\" (layers/phrases) counts only cadences heard as a goal (isHeardAsGoal, cadenceStanding.ts), and the PAC had been labelled \"No likely phrase ends with it\" since m67. The chords under the cadence are unchanged. Permitted under that phrase condition (cadence-on-copy-by-goal.tmp.md)."
+  },
+  {
+    "piece": "Mozart K311/1",
+    "layer": "Cadence",
+    "where": "m23 b1",
     "reading": "IAC",
-    "lostIn": "b1847bdb",
+    "lostIn": "2441bd8d",
     "answerable": "Cadence",
-    "note": "Weakened (preferred to named in hindsight) when a set-aside chord came to be kept behind where the notes hold it as well as the leader (Temperley, Cognition, p. 149): the copy E7/G♯ behind A at m25 b4 to m26 b1, a V⁷ both experts give, opens a V⁶₅ numeral that ends where the m26 IAC's goal begins, so it is added as a second approach to that cadence. isCadenceOnChordBehind (layers/cadences/cadenceOnChordBehind.ts) then counts the whole cadence as resting on a chord offered behind, though it also stands on a ranked V and I, and derivedUnits drops it, so the phrase under way from m23 b2 no longer pays for a cadence inside it and the phrase path over mm. 21-36 regroups. The chords under the cadence are unchanged. Permitted under that cadence rule (k311-1-cadences-copy-trace.tmp.md)."
+    "note": "Weakened (preferred to named in hindsight; DT's IAC) when a cadence came to count as resting on a chord offered behind only where its goal, or every approach, does (Caplin, Cadence, p. 31): the m26 IAC, on a ranked V and I with the copy E7/G# behind A as one more approach, ends phrases again, so the phrase under way from m23 b2 pays CADENCE_INSIDE (hypothesisCosts.ts) for passing it, and the phrase path over mm. 21-36 goes back to the one ending at m21, m24, m32 and m36, as it stood before b1847bdb. The chords under the cadence are unchanged. Permitted under the phrase costs (cadence-on-copy-by-goal.tmp.md, k311-1-cadences-copy-trace.tmp.md)."
   },
   {
     "piece": "Mozart K311/1",
-    "layer": "Cadence",
-    "where": "m24 b1",
-    "reading": "PAC",
-    "lostIn": "b1847bdb",
-    "answerable": "Cadence",
-    "note": "Weakened (preferred to named in hindsight) when a set-aside chord came to be kept behind where the notes hold it as well as the leader (Temperley, Cognition, p. 149): the copy E7/G♯ behind A at m25 b4 to m26 b1, a V⁷ both experts give, opens a V⁶₅ numeral that ends where the m26 IAC's goal begins, so it is added as a second approach to that cadence. isCadenceOnChordBehind (layers/cadences/cadenceOnChordBehind.ts) then counts the whole cadence as resting on a chord offered behind, though it also stands on a ranked V and I, and derivedUnits drops it, so the phrase under way from m23 b2 no longer pays for a cadence inside it and the phrase path over mm. 21-36 regroups. The chords under the cadence are unchanged. Permitted under that cadence rule (k311-1-cadences-copy-trace.tmp.md)."
-  },
-  {
-    "piece": "Mozart K311/1",
-    "layer": "Cadence",
-    "where": "m32 b1",
-    "reading": "PAC",
-    "lostIn": "b1847bdb",
-    "answerable": "Cadence",
-    "note": "Weakened (preferred to named in hindsight) when a set-aside chord came to be kept behind where the notes hold it as well as the leader (Temperley, Cognition, p. 149): the copy E7/G♯ behind A at m25 b4 to m26 b1, a V⁷ both experts give, opens a V⁶₅ numeral that ends where the m26 IAC's goal begins, so it is added as a second approach to that cadence. isCadenceOnChordBehind (layers/cadences/cadenceOnChordBehind.ts) then counts the whole cadence as resting on a chord offered behind, though it also stands on a ranked V and I, and derivedUnits drops it, so the phrase under way from m23 b2 no longer pays for a cadence inside it and the phrase path over mm. 21-36 regroups. The chords under the cadence are unchanged. Permitted under that cadence rule (k311-1-cadences-copy-trace.tmp.md)."
-  },
-  {
-    "piece": "Mozart K311/1",
-    "layer": "Cadence",
-    "where": "m36 b1",
-    "reading": "PAC",
-    "lostIn": "b1847bdb",
-    "answerable": "Cadence",
-    "note": "Weakened (preferred to named in hindsight) when a set-aside chord came to be kept behind where the notes hold it as well as the leader (Temperley, Cognition, p. 149): the copy E7/G♯ behind A at m25 b4 to m26 b1, a V⁷ both experts give, opens a V⁶₅ numeral that ends where the m26 IAC's goal begins, so it is added as a second approach to that cadence. isCadenceOnChordBehind (layers/cadences/cadenceOnChordBehind.ts) then counts the whole cadence as resting on a chord offered behind, though it also stands on a ranked V and I, and derivedUnits drops it, so the phrase under way from m23 b2 no longer pays for a cadence inside it and the phrase path over mm. 21-36 regroups. The chords under the cadence are unchanged. Permitted under that cadence rule (k311-1-cadences-copy-trace.tmp.md)."
+    "layer": "Chord",
+    "where": "m24 b4",
+    "reading": "V7 in A major",
+    "lostIn": "2441bd8d",
+    "answerable": "Chord",
+    "note": "Lost when a cadence came to count as resting on a chord offered behind only where its goal, or every approach, does: before, the heldBass copies E7 and Bm behind the A of m24 (event 239) were first offered at event 491, about 22 measures later, because the phrases over mm. 21-36 kept that A listed (settledAfter, engine.ts) and chordsBehind offers copies only behind listed leaders. With the phrase path regrouped, the A settles earlier and the copies are never offered. Keys, chords and numerals do not differ before event 491. Permitted under the offering of chords behind (chordsBehind.ts; cadence-on-copy-by-goal.tmp.md)."
   }
 ]
