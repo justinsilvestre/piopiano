@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { engineClementiSonatina } from "#state/harmonicAnalysis/clementiSonatina/engineClementiSonatina.ts";
 import { chords } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
 import { engineAnalysisOf } from "#state/harmonicAnalysis/engineAnalysisForTest.ts";
 import { readingKindName } from "#state/page/harmonicAnalysis/chordRelations.ts";
@@ -41,5 +42,25 @@ describe("readingKindName", () => {
 
   it("names a relation between chords as related chords, not as a chord", () => {
     expect(relation && readingKindName(relation)).toBe("Related chords");
+  });
+});
+
+/** At the end of Clementi's Sonatina, F/C offered behind Am/C and D offered from beat 3 behind D are a third apart. */
+describe("lanes, for two chords a third apart offered behind the chords heard", () => {
+  const analysis = engineClementiSonatina();
+  const end = analysis.events.length - 1;
+  const relationId =
+    "succession:chromatic-mediant-relationship:chord:39-41:Am:behind:loneLine:F>chord:43:D:behind:earlierBeat:D";
+  const isDrawn = (chosenId?: string) =>
+    lanes(analysis, end, chosenId, new Map())
+      .flatMap((lane) => lane.bars)
+      .some((bar) => bar.belief.hypothesis.id === relationId);
+
+  it("draws no bracket for their relation", () => {
+    expect(isDrawn()).toBe(false);
+  });
+
+  it("draws the bracket once it is chosen", () => {
+    expect(isDrawn(relationId)).toBe(true);
   });
 });
