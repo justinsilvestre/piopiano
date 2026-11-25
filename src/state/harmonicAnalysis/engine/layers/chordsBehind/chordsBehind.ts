@@ -75,7 +75,7 @@ export type BehindRule = Readonly<{
    * Such a chord goes on holding where its leader ends first, behind the chords the ranking prefers next, up to its own end.
    */
   endsOnItsOwn?: boolean;
-  /** Whether the rule gives way to the others: it offers no chord that another rule offers behind the same leader from the same start for at least as long. */
+  /** Whether the rule gives way to the others: it offers no chord that another rule offers behind the same leader from the same start or an earlier one, for at least as long. */
   givesWay?: boolean;
 }>;
 
@@ -168,7 +168,7 @@ export function chordsBehind(
               ].some(
                 (each) =>
                   isLive(each) &&
-                  isSameOffer(each, companion) &&
+                  isCoveredBy(companion, each) &&
                   lastsAsLong(
                     each.end,
                     spanOf(leader, rule, offer.chord, start).end,
@@ -283,13 +283,16 @@ function lastsAsLong(
   return second !== undefined && first >= second;
 }
 
-/** Whether two chords offered behind others are the same chord behind the same leader from the same start. */
-function isSameOffer(one: ChordHypothesis, other: ChordHypothesis): boolean {
+/** Whether a chord offered behind a leader is offered again by the copy given: the same chord behind the same leader, from the same start or an earlier one. */
+function isCoveredBy(
+  companion: ChordHypothesis,
+  each: ChordHypothesis,
+): boolean {
   return (
-    one.behind !== undefined &&
-    one.behind.leaderId === other.behind?.leaderId &&
-    one.start === other.start &&
-    chordId(one.chord) === chordId(other.chord)
+    each.behind !== undefined &&
+    each.behind.leaderId === companion.behind?.leaderId &&
+    each.start <= companion.start &&
+    chordId(each.chord) === chordId(companion.chord)
   );
 }
 
