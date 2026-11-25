@@ -111,7 +111,7 @@ function longestFormOf(
     return fitting(groupLabelFormsOf(bar.group.readings.length), plainRoom);
   const hypothesis = named(bar.belief.hypothesis);
   if (isLyingBack(hypothesis, placed.right)) return undefined;
-  return labelFormsFor(hypothesis, placed.labelRoom)[0];
+  return labelFormsFor(hypothesis, placed.labelRoom, bar.keepsKey)[0];
 }
 
 /**

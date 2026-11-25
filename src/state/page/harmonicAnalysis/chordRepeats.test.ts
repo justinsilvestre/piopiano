@@ -53,3 +53,61 @@ describe("withoutFarChordRepeats", () => {
     expect(idsDrawn("G again")).toContain("G again");
   });
 });
+
+/** G♯°7 heard twice over the same beat, both far less likely than Bø7, as at K310/1 m. 10. */
+describe("withoutFarChordRepeats with two far less likely chords of one name", () => {
+  const chord = (
+    id: string,
+    label: string,
+    rivals: readonly string[] = [],
+  ): Hypothesis => ({
+    id,
+    layer: "Harmony",
+    label,
+    claim: "",
+    rivals,
+  });
+  const passage: Analysis = {
+    title: "",
+    composer: "",
+    excerpt: "",
+    musicXml: "",
+    firstMeasureNumber: 1,
+    measureLength: 1,
+    beatLength: 0.25,
+    length: 1,
+    hypotheses: [
+      chord("B", "Bø7"),
+      chord("G♯ short", "G♯°7", ["B"]),
+      chord("G♯ long", "G♯°7", ["B"]),
+    ],
+    events: [
+      heard(
+        0,
+        "",
+        emerged("B", { start: 0, end: 1 }, because("Continuity", 0.6, "")),
+        emerged(
+          "G♯ short",
+          { start: 0.25, end: 0.5 },
+          because("Continuity", 0.001, ""),
+        ),
+        emerged(
+          "G♯ long",
+          { start: 0.25, end: 0.75 },
+          because("Continuity", 0.001, ""),
+        ),
+      ),
+    ],
+  };
+
+  it("draws one of them", () => {
+    expect(
+      withoutFarChordRepeats(
+        passage,
+        0,
+        beliefsAt(passage, 0).map((belief) => ({ belief, isDerived: false })),
+        undefined,
+      ).map(({ belief }) => belief.hypothesis.id),
+    ).toEqual(["B", "G♯ long"]);
+  });
+});

@@ -6,7 +6,7 @@
  * A reading of several chords over such a chord, such as a pair of chords, says nothing that the same reading over the leader and the chord's tail
  * do not, so where that reading is drawn, it is not. A reading of the numerals row over it, such as its Roman numeral, is drawn as a tail of the same reading
  * over the leader, as the chord is of its leader, where the chord's own tail is drawn. Of offered chords with the same name over overlapping stretches, one bar is drawn,
- * and the numeral of a chord left out is left out with it.
+ * and the numeral of a chord left out is left out with it. Of the numerals with the same name over overlapping stretches, one over a chord drawn is drawn.
  */
 import {
   type Analysis,
@@ -46,16 +46,32 @@ export function withChordsBehind(
     groundIdsAt(analysis, eventIndex, idOf(bar)).some(
       (id) => hypothesisOf(analysis, id)?.offeredBehind !== undefined,
     );
-  const kept = withoutRepeats(placed, until, isOverOfferedChord);
-  const keptIds = new Set(kept.map(idOf));
-  const left = new Set(placed.filter((bar) => !kept.includes(bar)).map(idOf));
+  const isNumeralsRow = (bar: Shown) =>
+    bar.belief.hypothesis.layer === "Function";
+  const chordsKept = withoutRepeats(
+    placed.filter((bar) => !isNumeralsRow(bar)),
+    until,
+    isOverOfferedChord,
+  );
+  const keptIds = new Set(chordsKept.map(idOf));
+  const left = new Set(
+    placed
+      .filter((bar) => !isNumeralsRow(bar) && !chordsKept.includes(bar))
+      .map(idOf),
+  );
   const groundsOf = (bar: Shown) =>
     groundIdsAt(analysis, eventIndex, idOf(bar));
   const isOverChordLeft = (bar: Shown) =>
-    bar.belief.hypothesis.layer === "Function" &&
-    (groundsOf(bar).some((id) => left.has(id)) ||
-      (bar.isTail === true && !groundsOf(bar).some((id) => keptIds.has(id))));
-  return kept.filter((bar) => !isOverChordLeft(bar));
+    groundsOf(bar).some((id) => left.has(id)) ||
+    (bar.isTail === true && !groundsOf(bar).some((id) => keptIds.has(id)));
+  const numeralsKept = withoutRepeats(
+    placed.filter((bar) => isNumeralsRow(bar) && !isOverChordLeft(bar)),
+    until,
+    isOverOfferedChord,
+  );
+  return placed.filter(
+    (bar) => chordsKept.includes(bar) || numeralsKept.includes(bar),
+  );
 }
 
 function idOf(bar: Shown): string {

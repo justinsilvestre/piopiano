@@ -312,3 +312,74 @@ describe("withChordsBehind, for the numeral of a chord heard from an earlier bea
     ).not.toContain("V⁷/vi earlier");
   });
 });
+
+/**
+ * B♭7 offered behind G minor twice over the same music, as at K457/1 m. 64, each read as V⁷ in E♭ major.
+ * The chord offered the first way is the less likely, and its numeral the likelier.
+ */
+describe("withChordsBehind, for two chords of one name offered behind one leader", () => {
+  const chord = (id: string, offeredBehind?: string): Hypothesis => ({
+    id,
+    layer: "Harmony",
+    label: id === "Gm" ? "Gm/B♭" : "B♭7",
+    claim: "",
+    ...(offeredBehind === undefined
+      ? {}
+      : { offeredBehind, dependsOn: [offeredBehind] }),
+  });
+  const numeral = (id: string, over: string): Hypothesis => ({
+    id,
+    layer: "Function",
+    label: "E♭: V⁷",
+    claim: "",
+    dependsOn: [over],
+  });
+  const hypotheses = [
+    chord("Gm"),
+    chord("B♭7 first", "Gm"),
+    chord("B♭7 second", "Gm"),
+    numeral("V⁷ first", "B♭7 first"),
+    numeral("V⁷ second", "B♭7 second"),
+  ];
+  const likelihoods: Readonly<Record<string, number>> = {
+    Gm: 1,
+    "B♭7 first": 0.4,
+    "B♭7 second": 0.5,
+    "V⁷ first": 0.5,
+    "V⁷ second": 0.45,
+  };
+  const written = {
+    title: "",
+    composer: "",
+    excerpt: "",
+    musicXml: "",
+    firstMeasureNumber: 1,
+    measureLength: 1,
+    beatLength: 0.25,
+    length: 1,
+    events: [],
+    hypotheses,
+  } satisfies Analysis;
+  const shown = hypotheses.map(
+    (hypothesis): Shown => ({
+      belief: {
+        hypothesis,
+        span: { start: 0, end: 1 },
+        standing: "Live",
+        likelihood: likelihoods[hypothesis.id] ?? 0,
+        shortfall: undefined,
+        fit: undefined,
+        emergedAt: 0,
+      },
+      isDerived: false,
+    }),
+  );
+
+  it("draws the numeral of the chord drawn", () => {
+    expect(
+      withChordsBehind(written, 0, shown, 1)
+        .map(({ belief }) => belief.hypothesis.id)
+        .filter((id) => id.startsWith("V⁷")),
+    ).toEqual(["V⁷ second"]);
+  });
+});

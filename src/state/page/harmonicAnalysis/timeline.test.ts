@@ -244,7 +244,7 @@ describe("lanes, for a chord heard from an earlier beat in Clementi's Sonatina",
 
   it("says where that chord may already begin and how likely that is", () => {
     expect(tailAt(36)?.tail?.sentence).toBe(
-      "F♯ø7/C may already begin here, on beat 3 of measure 6. Less likely.",
+      "F♯ø7/C may already begin here, on beat 3 of measure 6. The notes here form a half-diminished seventh chord on F♯, over a bass that moves through C and F♯. From this stronger beat on, every note belongs to this chord or resolves into it, unless it is a bass note held beneath it. Less likely.",
     );
   });
 
@@ -280,6 +280,24 @@ describe("lanes, for a chord offered behind the chord heard in Clementi's Sonati
 
   it("draws a chord heard from an earlier beat as a tail rather than as offered behind", () => {
     expect(barNamed(36, "Harmony", "F♯ø7/C")?.isBehind).toBeUndefined();
+  });
+
+  it("draws the numerals of the chords offered behind Am/C in the order of their chords", () => {
+    const end = engineAnalysis.events.length - 1;
+    const rowOf = (id: string) =>
+      lanes(engineAnalysis, end, undefined, new Map())
+        .flatMap((lane) => lane.bars)
+        .find(({ belief }) => belief.hypothesis.id === id)?.row ?? -1;
+    const copies = ["loneLine:F", "setAside:F♯°", "loneLine:C"].map(
+      (copy) => `chord:39-41:Am:behind:${copy}`,
+    );
+    const chordOrder = [...copies].sort(
+      (one, other) => rowOf(one) - rowOf(other),
+    );
+    const numeralOrder = [...copies].sort(
+      (one, other) => rowOf(`numeral:${one}:C`) - rowOf(`numeral:${other}:C`),
+    );
+    expect(numeralOrder).toEqual(chordOrder);
   });
 });
 
@@ -383,6 +401,16 @@ describe("labelFormsFor", () => {
 
   it("gives no form where none fits", () => {
     expect(labelFormsFor({ ...onF, shortLabel: undefined }, 20)).toEqual([]);
+  });
+
+  it("keeps a numeral's key in every form where the key is to be kept", () => {
+    expect(
+      labelFormsFor(
+        { id: "", layer: "Function", label: "E♭m: It⁺⁶", claim: "" },
+        200,
+        true,
+      ),
+    ).toEqual(["E♭m: It⁺⁶", "E♭m:It⁺⁶"]);
   });
 
   it("gives a note's role its shortest form even where none fits", () => {

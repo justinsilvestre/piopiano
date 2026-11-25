@@ -26,18 +26,27 @@ export function readingKindName(hypothesis: Hypothesis): string {
     : layerName(hypothesis.layer);
 }
 
-/** The bars shown, with each relation between chords drawn as a bracket that takes in the bars of the chords it relates. */
+/**
+ * The bars shown, with each relation between chords drawn as a bracket that takes in the bars of the chords it relates.
+ * A relation is drawn only between chords the way of hearing followed takes, for which `isHeard` holds, or once it is chosen:
+ * a relation that takes in a chord offered behind another says how two other readings of the notes would follow one another,
+ * and a row of brackets for each would bury the chords themselves.
+ */
 export function withChordRelationsTakingIn(
   analysis: Analysis,
   eventIndex: number,
   shown: readonly Shown[],
+  isHeard: (id: string) => boolean,
+  chosenId: string | undefined,
 ): readonly Shown[] {
-  return shown.map((each) => {
+  return shown.flatMap((each) => {
     const { hypothesis } = each.belief;
-    if (!isChordRelation(hypothesis)) return each;
+    if (!isChordRelation(hypothesis)) return [each];
     const takesIn = groundIdsAt(analysis, eventIndex, hypothesis.id).filter(
       (id) => hypothesisOf(analysis, id)?.layer === "Harmony",
     );
-    return { ...each, takesIn };
+    return hypothesis.id === chosenId || takesIn.every(isHeard)
+      ? [{ ...each, takesIn }]
+      : [];
   });
 }

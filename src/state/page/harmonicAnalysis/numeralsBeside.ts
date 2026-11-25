@@ -11,7 +11,10 @@ import {
   beliefIn,
   compareByLikelihood,
 } from "#state/harmonicAnalysis/belief.ts";
-import { borrowedChord } from "#state/harmonicAnalysis/patterns/chromaticChord.ts";
+import {
+  augmentedSixthChord,
+  borrowedChord,
+} from "#state/harmonicAnalysis/patterns/chromaticChord.ts";
 import { diatonicChord } from "#state/harmonicAnalysis/patterns/numeral.ts";
 
 /**
@@ -21,6 +24,9 @@ import { diatonicChord } from "#state/harmonicAnalysis/patterns/numeral.ts";
  * A chord that would be borrowed from the parallel mode in that key, such as F major in G major, is not a second hearing of notes in that key:
  * where it is diatonic in another key the interpretation takes there, as C major around a tonicization of G, its numeral in that key is shown instead,
  * the likeliest where there are several.
+ * A chord with no numeral at all in the key taken, as F minor beside I of a tonicized G major, shows its diatonic numeral in another key
+ * the interpretation takes there in the same way. Failing that, an augmented sixth chord, which is named in the key whose sixth degree is its bass
+ * whatever key it is heard in, shows its likeliest numeral as an augmented sixth chord.
  */
 export function behindNumeralTakenFilter(
   analysis: Analysis,
@@ -65,6 +71,30 @@ export function behindNumeralTakenFilter(
         isKeyTakenOver(key, chord),
       ),
   );
+  const numeralInstead = (chord: string) => {
+    const keys = takenKeysBehind(chord);
+    const numerals = numeralsOf(analysis, eventIndex, chord).filter(
+      (numeral) => numeral.standing === "Live",
+    );
+    if (
+      keys.length === 0 ||
+      numerals.some((numeral) =>
+        inLayer(groundsOf(numeral.hypothesis.id), "Key").some((key) =>
+          keys.includes(key),
+        ),
+      )
+    )
+      return undefined;
+    return (
+      diatonicInstead(chord) ??
+      numerals
+        .filter(
+          (numeral) =>
+            numeral.hypothesis.pattern?.id === augmentedSixthChord.id,
+        )
+        .sort(compareByLikelihood)[0]?.hypothesis.id
+    );
+  };
   return ({ hypothesis }) => {
     const grounds = groundsOf(hypothesis.id);
     const chords = inLayer(grounds, "Harmony");
@@ -79,6 +109,7 @@ export function behindNumeralTakenFilter(
     return chords.some(
       (chord) =>
         isInTakenKey(chord) ||
+        numeralInstead(chord) === hypothesis.id ||
         (diatonicInstead(chord) === hypothesis.id &&
           numeralsOf(analysis, eventIndex, chord).some(
             (numeral) =>
@@ -89,6 +120,38 @@ export function behindNumeralTakenFilter(
           )),
     );
   };
+}
+
+/**
+ * Whether a numeral names an augmented sixth chord the interpretation takes where it takes no numeral of that chord, as where the key followed
+ * is one the chord has no numeral in. An augmented sixth chord is named in the key whose sixth degree is its bass, whatever key it is heard in,
+ * so its likeliest numeral as an augmented sixth chord is shown.
+ */
+export function augmentedSixthUntakenFilter(
+  analysis: Analysis,
+  eventIndex: number,
+  memberIds: ReadonlySet<string>,
+): (belief: Belief) => boolean {
+  const likeliestOf = (chord: string) => {
+    const numerals = numeralsOf(analysis, eventIndex, chord);
+    if (numerals.some((numeral) => memberIds.has(numeral.hypothesis.id)))
+      return undefined;
+    return numerals
+      .filter(
+        (numeral) =>
+          numeral.standing === "Live" &&
+          numeral.hypothesis.pattern?.id === augmentedSixthChord.id,
+      )
+      .sort(compareByLikelihood)[0]?.hypothesis.id;
+  };
+  return ({ hypothesis }) =>
+    hypothesis.pattern?.id === augmentedSixthChord.id &&
+    groundIdsAt(analysis, eventIndex, hypothesis.id).some(
+      (chord) =>
+        hypothesisOf(analysis, chord)?.layer === "Harmony" &&
+        memberIds.has(chord) &&
+        likeliestOf(chord) === hypothesis.id,
+    );
 }
 
 /** Finds the likeliest diatonic numeral the notes leave standing of a chord, by id, among those in a key the interpretation takes over it. */

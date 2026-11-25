@@ -47,7 +47,8 @@ import {
 } from "#state/page/harmonicAnalysis/labelForms.ts";
 import {
   keyRankFinder,
-  placedInLane,
+  type Placed,
+  placedLanes,
   rankShownFinder,
 } from "#state/page/harmonicAnalysis/lanePlacement.ts";
 import { leaderFinder } from "#state/page/harmonicAnalysis/leaders.ts";
@@ -95,6 +96,11 @@ export type Bar = Readonly<{
    * with a solid edge and plain type, so that it can be read beside the chord it lies beneath without being taken for a rival of it.
    */
   isBehind?: boolean;
+  /**
+   * Whether the bar's label keeps the key it names in every form, as a numeral the way of hearing followed does not take does where it names another key
+   * than a numeral it takes over the same music, so that its short form is not read in that key.
+   */
+  keepsKey?: boolean;
   /** For a group or phrase that may begin elsewhere, a mark at each other beginning, on the bar's line; the marks are joined to the bar as a tail is. */
   marks?: readonly PlacedMark[];
   /** Whether the bar is a group closed by its cadence, ending with a firm edge in line with the end of the cadence's bar. */
@@ -232,16 +238,16 @@ function lanesWorkedOut(
       stretch?.end ?? Number.POSITIVE_INFINITY,
     ),
   };
+  const placedByLane = placedLanes(analysis, eventIndex, (layer) =>
+    layer === "Key"
+      ? keys
+      : shown.filter(({ belief }) => laneOf(belief.hypothesis) === layer),
+  );
   return layers.map((layer) => {
-    const placed = placedInLane(
-      analysis,
-      eventIndex,
-      layer === "Key"
-        ? keys
-        : shown.filter(({ belief }) => laneOf(belief.hypothesis) === layer),
-    );
+    const placed = placedByLane.get(layer) ?? [];
     const tailDrawn = tailFinder(analysis, placed, (bar) => rankOf(bar.belief));
     const tabDrawn = tabFinder(analysis, placed);
+    const keepsKey = keyKeptFinder(placed, isFollowed);
     return {
       layer,
       rowCount: Math.max(
@@ -270,6 +276,7 @@ function lanesWorkedOut(
         ...(tailOf === undefined && isOfferedBehind(bar.belief)
           ? { isBehind: true }
           : {}),
+        ...(!isFollowed(bar.belief) && keepsKey(bar) ? { keepsKey: true } : {}),
         roomEnd: Math.min(
           analysis.length,
           ...placed
@@ -293,6 +300,33 @@ function lanesWorkedOut(
       chordless: layer === "Harmony" ? chordlessSpans(placed, heard) : [],
     };
   });
+}
+
+/** Finds whether a numeral's bar names another key than a numeral the way of hearing followed takes over part of the same music. */
+function keyKeptFinder(
+  placed: readonly Placed[],
+  isFollowed: (belief: Belief) => boolean,
+): (bar: Placed) => boolean {
+  const keyOf = (bar: Placed) =>
+    KEY_NAMED.exec(bar.belief.hypothesis.label)?.[0];
+  const followed = placed.filter(
+    (bar) =>
+      bar.belief.hypothesis.layer === "Function" &&
+      isFollowed(bar.belief) &&
+      keyOf(bar) !== undefined,
+  );
+  return (bar) => {
+    const key = keyOf(bar);
+    return (
+      key !== undefined &&
+      followed.some(
+        (other) =>
+          other.start < bar.end &&
+          bar.start < other.end &&
+          keyOf(other) !== key,
+      )
+    );
+  };
 }
 
 /** How a bar is joined to the bar of the reading it is drawn as a tail of, if it is drawn as one. */
@@ -335,13 +369,15 @@ function groupShown(
 /**
  * The forms of a hypothesis's label that fit on its bar, the longest first, given the room for them in pixels, or none.
  * A note's role in the notes row is a letter or two under a single note, so it keeps its shortest form where none fits.
+ * Where the key is to be kept, only the forms that name the key the label begins with are given, each also written without the space after the key.
  * Widths are estimated from the characters.
  */
 export function labelFormsFor(
   hypothesis: Hypothesis,
   room: number,
+  keepsKey = false,
 ): readonly string[] {
-  const forms = labelFormsOf(hypothesis);
+  const forms = keepsKey ? keyedFormsOf(hypothesis) : labelFormsOf(hypothesis);
   const fitting = forms.filter((form) => labelWidthOf(form) <= room);
   const shortest = forms.at(-1);
   return fitting.length === 0 &&
@@ -350,6 +386,20 @@ export function labelFormsFor(
     ? [shortest]
     : fitting;
 }
+
+/** The forms of a label that name the key it begins with, from the widest down, with and without the space after the key. */
+function keyedFormsOf(hypothesis: Hypothesis): readonly string[] {
+  const key = KEY_NAMED.exec(hypothesis.label)?.[0];
+  if (key === undefined) return labelFormsOf(hypothesis);
+  const keyed = labelFormsOf(hypothesis).filter((form) => form.startsWith(key));
+  const compact = keyed.map((form) => form.replace(key, key.trimEnd()));
+  return [...new Set([...keyed, ...compact])].sort(
+    (first, second) => labelWidthOf(second) - labelWidthOf(first),
+  );
+}
+
+/** The key a numeral's label begins with, as in "C: " or "E♭m: ". */
+const KEY_NAMED = /^[A-G][♯♭𝄪𝄫]*m?: /u;
 
 /** The forms of the label of a group's bar, from the widest down, given the number of readings it holds. */
 export function groupLabelFormsOf(count: number): readonly string[] {
