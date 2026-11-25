@@ -3,6 +3,7 @@
  * A reason is either a condition of the hypothesis's pattern, which the notes meet or fail,
  * or a finding about the hypothesis's rivals, about what it rests on, or about why its span ends, which the engine states as a full sentence.
  */
+
 import type { Evidence, Finding } from "#state/harmonicAnalysis/analysis.ts";
 import type { Change } from "#state/harmonicAnalysis/engine/changes.ts";
 import { dependenceConditions } from "#state/harmonicAnalysis/engine/dependence.ts";
@@ -11,6 +12,7 @@ import type {
   Reason,
   Status,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
+import { withBeatsWritten } from "#state/harmonicAnalysis/position.ts";
 
 /**
  * The evidence for a change, given the hypotheses the changed one rests on that changed at the same event.
@@ -25,7 +27,7 @@ export function evidenceOf(
       ? findingOf(reason, supportsChanged)
       : {
           kind: "Condition" as const,
-          condition: reason.condition,
+          condition: withBeatsWritten(reason.condition),
           isMet: reason.isMet,
           ...(reason.isPending === true ? { isPending: true } : {}),
           ...viaOf(reason.via),
@@ -54,7 +56,7 @@ function findingOf(
       : supportsChanged.find((each) => each.status === status);
   return {
     kind: "Finding",
-    finding: reason.condition,
+    finding: withBeatsWritten(reason.condition),
     ...viaOf(reason.via ?? behind?.id),
   };
 }

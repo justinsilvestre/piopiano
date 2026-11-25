@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import type { CSSProperties } from "react";
 import { actions } from "#state/app/appAction.ts";
+import { beatName } from "#state/harmonicAnalysis/position.ts";
 import {
   changesInWords,
   expertLabelFormsOf,
@@ -91,7 +92,7 @@ function ExpertBarButton({
         } as CSSProperties
       }
       title={`${row.name}: ${named}`}
-      aria-label={`${row.name}: ${named}, from measure ${bar.first.measure}, beat ${bar.first.beat}`}
+      aria-label={`${row.name}: ${named}, from measure ${bar.first.measure}, beat ${beatName(bar.first.beat)}`}
       aria-pressed={isChosen}
       onClick={() =>
         dispatch(

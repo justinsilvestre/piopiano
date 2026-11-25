@@ -7,6 +7,7 @@ import {
   dependentIdsAt,
   groundIdsAt,
   type Hypothesis,
+  hypothesisOf,
   type Layer,
   layers,
   type RevisionKind,
@@ -89,6 +90,11 @@ export type Bar = Readonly<{
   tab?: Tab;
   /** Whether the bar is drawn as a bracket right under the bars it takes in, which `joinedTo` names, as a held harmony is under the numerals of its chords. */
   isBracket?: boolean;
+  /**
+   * Whether the bar is a chord offered behind the chord it lies beneath, or a numeral of such a chord. It is drawn in its own lighter tint,
+   * with a solid edge and plain type, so that it can be read beside the chord it lies beneath without being taken for a rival of it.
+   */
+  isBehind?: boolean;
   /** For a group or phrase that may begin elsewhere, a mark at each other beginning, on the bar's line; the marks are joined to the bar as a tail is. */
   marks?: readonly PlacedMark[];
   /** Whether the bar is a group closed by its cadence, ending with a firm edge in line with the end of the cadence's bar. */
@@ -194,6 +200,7 @@ function lanesWorkedOut(
     belief.hypothesis.layer === "Group"
       ? rankOf(belief) === "MostLikely"
       : undefined;
+  const isOfferedBehind = offeredBehindFinder(analysis, eventIndex);
   const { shown, groups } = barsWithGroupsAt(
     analysis,
     eventIndex,
@@ -260,6 +267,9 @@ function lanesWorkedOut(
         ...joinedOf(tailOf, tailDrawn({ ...bar, tailOf })),
         ...tabJoinedOf(tabOf, tabDrawn({ ...bar, tabOf })),
         ...(takesIn ? { joinedTo: takesIn, isBracket: true } : {}),
+        ...(tailOf === undefined && isOfferedBehind(bar.belief)
+          ? { isBehind: true }
+          : {}),
         roomEnd: Math.min(
           analysis.length,
           ...placed
@@ -465,4 +475,17 @@ export function blocksOf(
   return [...blocks]
     .sort(([a], [b]) => a - b)
     .map(([index, bars]) => ({ index, bars }));
+}
+
+/** Finds whether a reading is a chord offered behind another, or a Roman numeral of one. */
+function offeredBehindFinder(
+  analysis: Analysis,
+  eventIndex: number,
+): (belief: Belief) => boolean {
+  const isChordBehind = (id: string) =>
+    hypothesisOf(analysis, id)?.offeredBehind !== undefined;
+  return ({ hypothesis }) =>
+    hypothesis.offeredBehind !== undefined ||
+    (hypothesis.layer === "Function" &&
+      groundIdsAt(analysis, eventIndex, hypothesis.id).some(isChordBehind));
 }

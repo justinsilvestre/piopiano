@@ -517,6 +517,15 @@ score-sheet[single-line] .score-sheet-canvas {
 }
 
 /*
+ * A chord offered behind the chord above it, and its numeral, is another way of hearing the same notes rather than a rival,
+ * so it keeps a solid edge and plain type. Its lighter tint and its row beneath keep it below the chord above it.
+ */
+.analysis-bar.behind:not(.leads):not(.set-aside) {
+  border-style: solid;
+  color: var(--color-text);
+}
+
+/*
  * A tonicization is a slim bar attached right under the bar of its key, over the music it covers, in that bar's tint, so that the two read as one.
  * It is named in smaller, ordinary type, and its edge is dashed until the chord it tonicizes arrives.
  */

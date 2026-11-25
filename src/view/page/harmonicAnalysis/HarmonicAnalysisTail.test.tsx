@@ -38,13 +38,13 @@ describe("TailButton", () => {
   it("says which chord may begin there when pointed at", () => {
     drawn();
     expect(screen.getByRole("button").title).toBe(
-      "F♯ø7 may already begin here, on beat 3 of measure 6. Less likely.",
+      "F♯ø7/C may already begin here, on beat 3 of measure 6. Less likely.",
     );
   });
 
-  it("is named as the chord it may begin", () => {
+  it("is named as the chord it may begin, over its own bass", () => {
     drawn();
-    expect(screen.getByText("F♯ø7")).not.toBeNull();
+    expect(screen.getByText("F♯ø7/C")).not.toBeNull();
   });
 
   it("tells the page when it is pointed at", () => {

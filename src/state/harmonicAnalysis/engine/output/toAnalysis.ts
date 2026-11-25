@@ -31,10 +31,13 @@ import { lineOf } from "#state/harmonicAnalysis/engine/observations/lineOf.ts";
 import { beatLengthOf } from "#state/harmonicAnalysis/engine/observations/metricWeight.ts";
 import type { Observations } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import { nameOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
+import { withAugmentedSixthNamed } from "#state/harmonicAnalysis/engine/output/augmentedSixths.ts";
 import { heardInWords } from "#state/harmonicAnalysis/engine/output/heardInWords.ts";
 import { joinedBassesInSteps } from "#state/harmonicAnalysis/engine/output/joinedBasses.ts";
+import { movingBassClaimOf } from "#state/harmonicAnalysis/engine/output/movingBass.ts";
 import { revisionsOf } from "#state/harmonicAnalysis/engine/output/toRevisions.ts";
 import { rivalIndexInSteps } from "#state/harmonicAnalysis/engine/ranking/rivalIndex.ts";
+import { withBeatsWritten } from "#state/harmonicAnalysis/position.ts";
 
 export type Passage = Readonly<{
   title: string;
@@ -220,7 +223,7 @@ function* hypothesesOf(
     const rivals = rivalIndex.get(id) ?? [];
     const { dependence, noteIds, ...named } = describedOf(
       observations,
-      hypothesis,
+      withAugmentedSixthNamed(hypothesis, all),
     );
     return [
       {
@@ -246,7 +249,7 @@ export function describedOf(
     layer: layerOf(hypothesis),
     label: labelOf(observations, hypothesis),
     ...shortLabelOf(observations, hypothesis),
-    claim: claimOf(observations, hypothesis),
+    claim: withBeatsWritten(claimOf(observations, hypothesis)),
     pattern: hypothesis.pattern,
     ...(dependence === "All" ? {} : { dependence }),
     ...(noteIds.length > 0 ? { noteIds } : {}),
@@ -298,7 +301,10 @@ function shortLabelOf(
   return shortLabel === undefined ? {} : { shortLabel };
 }
 
-/** The hypothesis as a sentence. A reading of the bass names its note as its bar does, without the octave, since it may take in several octaves. */
+/**
+ * The hypothesis as a sentence. A reading of the bass names its note as its bar does, without the octave, since it may take in several octaves.
+ * A chord offered behind another says what it is beside the chord it lies behind, and names each note of a bass that moves under it.
+ */
 function claimOf(
   observations: Observations,
   hypothesis: EngineHypothesis,
@@ -306,11 +312,10 @@ function claimOf(
   const note = bassNoteNameOf(observations, hypothesis);
   if (note !== undefined)
     return `${note} is the bass note from here until another note takes over.`;
-  const behind =
-    hypothesis.kind === "Chord" ? hypothesis.behind?.rule : undefined;
-  return behind === undefined
-    ? hypothesis.claim
-    : `${hypothesis.claim} ${BEHIND_CLAIMS[behind] ?? BEHIND_CLAIM}`;
+  if (hypothesis.kind !== "Chord" || hypothesis.behind === undefined)
+    return hypothesis.claim;
+  const own = movingBassClaimOf(observations, hypothesis) ?? hypothesis.claim;
+  return `${own} ${BEHIND_CLAIMS[hypothesis.behind.rule] ?? BEHIND_CLAIM}`;
 }
 
 /**
@@ -321,7 +326,7 @@ const BEHIND_CLAIMS: Readonly<Record<string, string>> = {
   earlierBeat:
     "It is a second hearing of the likelier chord, as if it began on this stronger beat.",
   loneBeat:
-    "It is a second hearing of the chord that follows, as if it began on this note, which sounds alone and already belongs to it.",
+    "It is a second hearing of the chord that follows, as if it began on this note, which is struck alone and already belongs to it.",
   oldChordThroughBeat:
     "It is a second hearing of these notes, as if the chord before were held until the new chord's notes arrive.",
   oldChordThroughLeap:
@@ -329,9 +334,9 @@ const BEHIND_CLAIMS: Readonly<Record<string, string>> = {
   oneFunction:
     "The same notes can be heard as this chord or as the likelier one, and the two chords do the same job in the key.",
   loneLine:
-    "The beat begins with one note on its own, and this chord is one that note could belong to.",
+    "Only one note is struck at the start of the beat, and this chord is one that note could belong to.",
   loneLeadingTone:
-    "The beat begins with the leading tone on its own, and this chord, which leads to the tonic as the dominant does, is one that note could belong to.",
+    "Only the leading tone is struck at the start of the beat, and this chord, which leads to the tonic as the dominant does, is one that note could belong to.",
   oneMember:
     "At the start of the beat only the bass belongs to this chord, and the notes above it move by step into it.",
   rootAndSeventh:

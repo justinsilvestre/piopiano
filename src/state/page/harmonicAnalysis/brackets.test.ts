@@ -55,6 +55,13 @@ describe("lanes, for a tonic held across a neighbor chord", () => {
     );
   });
 
+  it("leaves the lead-in to the neighbor chord's numeral beneath it", () => {
+    const leadIn = laneAt("Function")?.bars.find(
+      (bar) => bar.tail !== undefined,
+    );
+    expect(leadIn?.row).toBe((barOf("Function", HELD)?.row ?? -1) + 1);
+  });
+
   it("lies above the progression over the same chords", () => {
     expect(barOf("Function", HELD)?.row).toBeLessThan(
       barOf("Function", "progression:TonicDominantTonic:numeral:chord:2-3:C:C")

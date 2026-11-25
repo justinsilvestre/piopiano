@@ -238,13 +238,13 @@ describe("lanes, for a chord heard from an earlier beat in Clementi's Sonatina",
     expect(tailAt(36)?.joinedTo).toEqual(["chord:35:F♯ø7"]);
   });
 
-  it("names it as the chord it may begin", () => {
-    expect(tailAt(36)?.tail?.labelForms[0]).toBe("F♯ø7");
+  it("names it as the chord it may begin, over its own bass", () => {
+    expect(tailAt(36)?.tail?.labelForms[0]).toBe("F♯ø7/C");
   });
 
   it("says where that chord may already begin and how likely that is", () => {
     expect(tailAt(36)?.tail?.sentence).toBe(
-      "F♯ø7 may already begin here, on beat 3 of measure 6. Less likely.",
+      "F♯ø7/C may already begin here, on beat 3 of measure 6. Less likely.",
     );
   });
 
@@ -256,6 +256,30 @@ describe("lanes, for a chord heard from an earlier beat in Clementi's Sonatina",
           each.belief.hypothesis.label !== "F♯ø7/C",
       ),
     ).toEqual([]);
+  });
+});
+
+describe("lanes, for a chord offered behind the chord heard in Clementi's Sonatina", () => {
+  const engineAnalysis = engineClementiSonatina();
+  const barNamed = (eventIndex: number, layer: string, label: string) =>
+    lanes(engineAnalysis, eventIndex, undefined, new Map())
+      .find((lane) => lane.layer === layer)
+      ?.bars.find(({ belief }) => belief.hypothesis.label === label);
+
+  it("draws the chord as offered behind", () => {
+    expect(barNamed(16, "Harmony", "B°")?.isBehind).toBe(true);
+  });
+
+  it("draws the chord's numeral as offered behind", () => {
+    expect(barNamed(16, "Function", "C: vii°")?.isBehind).toBe(true);
+  });
+
+  it("draws the chord heard as not offered behind", () => {
+    expect(barNamed(16, "Harmony", "C")?.isBehind).toBeUndefined();
+  });
+
+  it("draws a chord heard from an earlier beat as a tail rather than as offered behind", () => {
+    expect(barNamed(36, "Harmony", "F♯ø7/C")?.isBehind).toBeUndefined();
   });
 });
 
