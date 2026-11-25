@@ -28,15 +28,12 @@ import {
   type AskedOffers,
   offersAsker,
 } from "#state/harmonicAnalysis/engine/layers/chordsBehind/askedOffers.ts";
-import {
-  type NextLeader,
-  withBehindStanding,
-} from "#state/harmonicAnalysis/engine/layers/chordsBehind/chordBehindStanding.ts";
+import { withBehindStanding } from "#state/harmonicAnalysis/engine/layers/chordsBehind/chordBehindStanding.ts";
+import { endFinder } from "#state/harmonicAnalysis/engine/layers/chordsBehind/copySpan.ts";
 import {
   bassAt,
   type Heard,
 } from "#state/harmonicAnalysis/engine/observations/heard.ts";
-import { pitchClassOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import { HALVING_SHORTFALLS } from "#state/harmonicAnalysis/engine/ranking/likelihood.ts";
 import type { Revision } from "#state/harmonicAnalysis/engine/revision.ts";
 import {
@@ -124,7 +121,7 @@ export function chordsBehind(
     const chord = hypotheses.get(segmentsAt(event)[0]?.id ?? "");
     return chord?.kind === "Chord" ? chord : undefined;
   };
-  const spanOf = spanFinder(heard, hypotheses, segmentsAt);
+  const copyEndOf = endFinder(heard, hypotheses, segmentsAt);
   const leadersByStart = new Map<number, ChordHypothesis[]>();
   for (const each of leaders)
     leadersByStart.set(each.start, [
@@ -170,7 +167,7 @@ export function chordsBehind(
             !isOwnReading(
               start,
               offer.chord,
-              spanOf(leader, rule, offer.chord, start).end,
+              copyEndOf(leader, rule, offer.chord, start).end,
             ) &&
             !(
               rule.givesWay &&
@@ -184,7 +181,7 @@ export function chordsBehind(
                   isCoveredBy(companion, each) &&
                   lastsAsLong(
                     each.end,
-                    spanOf(leader, rule, offer.chord, start).end,
+                    copyEndOf(leader, rule, offer.chord, start).end,
                   ),
               )
             )
@@ -202,7 +199,7 @@ export function chordsBehind(
       const rule = rules.find((each) => each.name === companion.behind?.rule);
       const { end, next } =
         leader !== undefined && rule !== undefined
-          ? spanOf(leader, rule, companion.chord, companion.start)
+          ? copyEndOf(leader, rule, companion.chord, companion.start)
           : { end: companion.start, next: [] };
       nextIds.set(
         companion.id,
@@ -229,61 +226,6 @@ export function chordsBehind(
     }),
     asked: asker.asked(),
   };
-}
-
-/**
- * Finds where a chord offered from the start given stops holding, and the chords the ranking prefers after its leader that it goes on behind.
- * It ends at the earlier of its leader's end and its rule's, unless its rule hears its end on its own:
- * then it goes on past its leader's end behind each chord the best path takes next, up to its rule's end,
- * or until the best path takes no chord, or takes a chord on the root of the chord offered.
- * Such a chord names the harmony the chord offered names, as each of these rules holds where it offers none behind a leader on its own root.
- */
-function spanFinder(
-  heard: Heard,
-  hypotheses: Revision,
-  segmentsAt: (event: number) => readonly Segment[],
-): (
-  leader: ChordHypothesis,
-  rule: BehindRule,
-  chord: Chord,
-  start: number,
-) => Readonly<{ end: number | undefined; next: readonly NextLeader[] }> {
-  return (leader, rule, chord, start) => {
-    const ruleEnd = rule.endOf(heard, leader, chord, start);
-    if (
-      !rule.endsOnItsOwn ||
-      leader.end === undefined ||
-      (ruleEnd !== undefined && ruleEnd <= leader.end)
-    )
-      return { end: earlierEnd(leader.end, ruleEnd), next: [] };
-    const next: NextLeader[] = [];
-    let event = leader.end;
-    while (
-      event <= heard.eventIndex &&
-      (ruleEnd === undefined || event < ruleEnd)
-    ) {
-      const segment = segmentsAt(event)[0];
-      const hypothesis = hypotheses.get(segment?.id ?? "");
-      if (
-        segment === undefined ||
-        hypothesis?.kind !== "Chord" ||
-        !isLive(hypothesis) ||
-        pitchClassOf(hypothesis.chord.root) === pitchClassOf(chord.root)
-      )
-        return { end: event, next };
-      next.push({ hypothesis, from: event });
-      event = segment.to;
-    }
-    return { end: ruleEnd, next };
-  };
-}
-
-function earlierEnd(
-  first: number | undefined,
-  second: number | undefined,
-): number | undefined {
-  if (first === undefined) return second;
-  return second === undefined ? first : Math.min(first, second);
 }
 
 /** Whether a span ending as first given lasts at least as long as one ending as second given, where an end not yet heard lasts longest. */
