@@ -14,6 +14,12 @@ export class VersionedMap<V> {
   readonly #firstEvents: number[] = [];
   readonly #sizes: number[] = [];
   readonly #changed: (readonly string[])[] = [];
+  /** How many values have been recorded, so that what is kept from the whole record can tell when it has grown. */
+  #recorded = 0;
+  readonly #keysPassing = new Map<
+    (value: V) => boolean,
+    Readonly<{ recorded: number; keys: readonly string[] }>
+  >();
 
   /**
    * Records the map as it stands after the event, which must come after every event recorded so far.
@@ -78,6 +84,32 @@ export class VersionedMap<V> {
     return this.#sizes[event] ?? 0;
   }
 
+  /**
+   * The keys that had appeared by the event of which some value, at any event, passes the test, in the order they first appeared.
+   * They are kept for each test until more is recorded, so that reading one kind of value from many events need not go through every key each time.
+   */
+  *keysEverPassingBy(
+    test: (value: V) => boolean,
+    event: number,
+  ): Generator<string> {
+    const known = this.#keysPassing.get(test);
+    const keys =
+      known?.recorded === this.#recorded ? known.keys : this.#keysPassed(test);
+    this.#keysPassing.set(test, { recorded: this.#recorded, keys });
+    for (const key of keys) {
+      if ((this.#versions.get(key)?.events[0] ?? 0) > event) return;
+      yield key;
+    }
+  }
+
+  #keysPassed(test: (value: V) => boolean): readonly string[] {
+    return this.#keys.filter((key) =>
+      this.#versions
+        .get(key)
+        ?.values.some((value) => value !== undefined && test(value)),
+    );
+  }
+
   /** The keys that had appeared by the event, in the order they first appeared, whether or not they still hold a value. */
   *keysAppearedBy(event: number): Generator<string> {
     for (let index = 0; index < this.#keys.length; index++) {
@@ -91,6 +123,7 @@ export class VersionedMap<V> {
   }
 
   #add(key: string, event: number, value: V | undefined): void {
+    this.#recorded++;
     const versions = this.#versions.get(key);
     if (versions !== undefined) {
       versions.events.push(event);
