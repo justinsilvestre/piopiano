@@ -238,13 +238,13 @@ describe("lanes, for a chord heard from an earlier beat in Clementi's Sonatina",
     expect(tailAt(36)?.joinedTo).toEqual(["chord:35:F♯ø7"]);
   });
 
-  it("names it as the chord it may begin", () => {
-    expect(tailAt(36)?.tail?.labelForms[0]).toBe("F♯ø7");
+  it("names it as the chord it may begin, over its own bass", () => {
+    expect(tailAt(36)?.tail?.labelForms[0]).toBe("F♯ø7/C");
   });
 
   it("says where that chord may already begin and how likely that is", () => {
     expect(tailAt(36)?.tail?.sentence).toBe(
-      "F♯ø7 may already begin here, on beat 3 of measure 6. Less likely.",
+      "F♯ø7/C may already begin here, on beat 3 of measure 6. Less likely.",
     );
   });
 

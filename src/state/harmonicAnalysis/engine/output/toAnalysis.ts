@@ -33,6 +33,7 @@ import type { Observations } from "#state/harmonicAnalysis/engine/observations/o
 import { nameOf } from "#state/harmonicAnalysis/engine/observations/pitch.ts";
 import { heardInWords } from "#state/harmonicAnalysis/engine/output/heardInWords.ts";
 import { joinedBassesInSteps } from "#state/harmonicAnalysis/engine/output/joinedBasses.ts";
+import { movingBassClaimOf } from "#state/harmonicAnalysis/engine/output/movingBass.ts";
 import { revisionsOf } from "#state/harmonicAnalysis/engine/output/toRevisions.ts";
 import { rivalIndexInSteps } from "#state/harmonicAnalysis/engine/ranking/rivalIndex.ts";
 
@@ -298,7 +299,10 @@ function shortLabelOf(
   return shortLabel === undefined ? {} : { shortLabel };
 }
 
-/** The hypothesis as a sentence. A reading of the bass names its note as its bar does, without the octave, since it may take in several octaves. */
+/**
+ * The hypothesis as a sentence. A reading of the bass names its note as its bar does, without the octave, since it may take in several octaves.
+ * A chord offered behind another says what it is beside the chord it lies behind, and names each note of a bass that moves under it.
+ */
 function claimOf(
   observations: Observations,
   hypothesis: EngineHypothesis,
@@ -306,11 +310,10 @@ function claimOf(
   const note = bassNoteNameOf(observations, hypothesis);
   if (note !== undefined)
     return `${note} is the bass note from here until another note takes over.`;
-  const behind =
-    hypothesis.kind === "Chord" ? hypothesis.behind?.rule : undefined;
-  return behind === undefined
-    ? hypothesis.claim
-    : `${hypothesis.claim} ${BEHIND_CLAIMS[behind] ?? BEHIND_CLAIM}`;
+  if (hypothesis.kind !== "Chord" || hypothesis.behind === undefined)
+    return hypothesis.claim;
+  const own = movingBassClaimOf(observations, hypothesis) ?? hypothesis.claim;
+  return `${own} ${BEHIND_CLAIMS[hypothesis.behind.rule] ?? BEHIND_CLAIM}`;
 }
 
 /**

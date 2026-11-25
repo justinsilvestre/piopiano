@@ -7,6 +7,7 @@ import { beliefIn, beliefsAt } from "#state/harmonicAnalysis/belief.ts";
 import { engineClementiSonatina } from "#state/harmonicAnalysis/clementiSonatina/engineClementiSonatina.ts";
 import { chords } from "#state/harmonicAnalysis/engine/chordsForTest.ts";
 import { analyse } from "#state/harmonicAnalysis/engine/engine.ts";
+import { chordForTest } from "#state/harmonicAnalysis/engine/hypothesesForTest.ts";
 import { observe } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import {
   melody,
@@ -14,9 +15,11 @@ import {
 } from "#state/harmonicAnalysis/engine/observations/passageForTest.ts";
 import {
   asEmerging,
+  describedOf,
   isShowing,
   toAnalysis,
 } from "#state/harmonicAnalysis/engine/output/toAnalysis.ts";
+import { chord } from "#state/harmonicAnalysis/patterns/chordForTest.ts";
 
 const passage = { title: "", composer: "", excerpt: "", musicXml: "" };
 
@@ -280,6 +283,49 @@ describe("toAnalysis, where the bass stays on a note", () => {
   it("names the bass in its sentence as its bar does, without the octave", () => {
     expect(onC?.claim).toBe(
       "C is the bass note from here until another note takes over.",
+    );
+  });
+});
+
+describe("describedOf, for a chord offered behind another over a bass that moves", () => {
+  const observations = observe(
+    stepsOf(
+      ["C3", "D3", "F3", "B2"].map((name, index) => ({
+        at: index / 4,
+        notes: [{ name, length: 0.25, hand: "LeftHand" as const }],
+      })),
+    ),
+  );
+  const basses = [0, 1, 2, 3].map((index) => ({
+    from: index,
+    noteId: index,
+    member: 0,
+    realNoteId: index,
+  }));
+  const copy = {
+    ...chordForTest("chord:0:G7:behind", [0, 4]),
+    label: "G7",
+    claim:
+      "The notes here form a major-minor seventh chord on G, over a held C.",
+    chord: chord("G", "DominantSeventh"),
+    basses,
+    behind: { leaderId: "chord:0:C", rule: "oldChordThroughLeap" },
+  };
+
+  it("names each note the bass moves through, not only the first", () => {
+    expect(describedOf(observations, copy).claim).toMatch(
+      /^The notes here form a major-minor seventh chord on G, over a bass that moves through C, D, F and B\. /,
+    );
+  });
+
+  it("names a longer line of the bass by its first note", () => {
+    const longer = {
+      ...copy,
+      basses: [...basses, { from: 4, noteId: 0, member: 0, realNoteId: 0 }],
+      end: 5,
+    };
+    expect(describedOf(observations, longer).claim).toMatch(
+      /^The notes here form a major-minor seventh chord on G, over a bass that begins on C and moves on\. /,
     );
   });
 });
