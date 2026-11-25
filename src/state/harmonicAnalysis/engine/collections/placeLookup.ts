@@ -11,6 +11,7 @@ import {
   dependentsOf,
   inFirstSetOrder,
   meeting,
+  meetingInAnyOrder,
   ofKinds,
   Revision,
 } from "#state/harmonicAnalysis/engine/revision.ts";
@@ -150,9 +151,9 @@ export function isOfChordFoundElsewhere(
 ): boolean {
   const chord = hypotheses.get(numeral.chordId);
   if (chord?.kind !== "Chord" || chord.behind === undefined) return false;
-  return meeting(
+  return meetingInAnyOrder(
     hypotheses,
-    ["Chord"],
+    "Chord",
     chord.start,
     chord.end ?? Number.POSITIVE_INFINITY,
   ).some(

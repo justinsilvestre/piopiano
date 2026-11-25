@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { NO_BASS_PARTINGS } from "../bass/bass-parting-figures";
 import { summedAgreedFigures } from "../readings/agreed-readings";
 import { summed } from "../readings/agreement-totals";
+import { summedCopyYields } from "../readings/copy-yield";
 import { summedMusicBlanks } from "../readings/moment-readings";
 import { summedMomentFigures } from "../readings/moments-by-agreement";
 import { summedSplits } from "../readings/never-offered-split";
@@ -34,6 +35,7 @@ const piece = (name: string, fit = 0.4): PieceResult => ({
   followed: summedAgreedFigures([]),
   timings: { key: summedTimings([]), chord: summedTimings([]) },
   moments: summedMomentFigures([]),
+  copies: summedCopyYields([]),
   blanks: summedMusicBlanks([]),
   partingPlaces: [],
   neverOffered: summedSplits([]),

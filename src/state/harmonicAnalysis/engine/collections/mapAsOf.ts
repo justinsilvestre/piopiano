@@ -80,6 +80,17 @@ export class MapAsOf<V> extends Map<string, V> {
     return this.entries();
   }
 
+  /**
+   * The values that pass the test, in the map's order, read only from the keys of which some value ever passed it,
+   * which spares going through every key of a large record for one kind of value.
+   */
+  *valuesPassing(test: (value: V) => boolean): Generator<V> {
+    for (const key of this.#versioned.keysEverPassingBy(test, this.#event)) {
+      const value = this.get(key);
+      if (value !== undefined && test(value)) yield value;
+    }
+  }
+
   override *keys(): MapIterator<string> {
     for (const [key] of this.entries()) yield key;
   }

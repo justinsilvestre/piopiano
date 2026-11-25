@@ -149,13 +149,17 @@ export function openedChords(
   const boundaries = boundariesPlaced(chords, before, heard.eventIndex);
   const likeliestKey = likeliest?.kind === "Key" ? likeliest.key : undefined;
   const isRestrike = pedalRestrikeFinder(heard, ofKinds(hypotheses, ["Pedal"]));
-  const isFirstRestrike = firstRestrikeFinder(heard, chords, likeliestKey);
+  const keys = keysHeard(heard, hypotheses);
+  const isFirstRestrike = firstRestrikeFinder(heard, chords, {
+    likeliest: likeliestKey,
+    kept: keys,
+  });
   const isPedalBass = (note: ObservedNote, start: number) =>
     isRestrike(note) || isFirstRestrike(note, start);
   const context: Context = {
     chords,
     basses: bassChoicesFinder(heard, hypotheses, isBassLikelyAt),
-    keys: keysHeard(heard, hypotheses),
+    keys,
     likeliestKey,
     chordPath,
     beatStart: firstEventOfBeat(heard),
@@ -1382,6 +1386,24 @@ function chordsFrom(
  * Beside a rival on another root begun with it, the chord opens again only after its own start, where it can follow that rival.
  */
 function earliestReopening(
+  chords: readonly ChordHypothesis[],
+  chord: Chord,
+): number | undefined {
+  const known = reopeningsByChords.get(chords) ?? new Map();
+  reopeningsByChords.set(chords, known);
+  const id = chordId(chord);
+  const found = known.has(id) ? known.get(id) : earliestAmong(chords, chord);
+  known.set(id, found);
+  return found;
+}
+
+/** For each list of chords, the earliest event from which each chord may open, by the chord's name, once worked out. */
+const reopeningsByChords = new WeakMap<
+  readonly ChordHypothesis[],
+  Map<string, number | undefined>
+>();
+
+function earliestAmong(
   chords: readonly ChordHypothesis[],
   chord: Chord,
 ): number | undefined {

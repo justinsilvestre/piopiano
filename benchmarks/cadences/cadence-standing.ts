@@ -11,6 +11,7 @@ import {
   isLive,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { keyName } from "#state/harmonicAnalysis/patterns/key.ts";
+import { hypothesesPassing } from "../readings/hypothesis-index.ts";
 import type { CadenceKind } from "../references/cadence-labels.ts";
 import {
   type CadenceFamily,
@@ -294,15 +295,17 @@ function cadencesMeeting(
   to: number,
 ): readonly CadenceHypothesis[] {
   if (to < from) return [];
-  const all =
-    "meeting" in hypotheses && typeof hypotheses.meeting === "function"
-      ? (hypotheses.meeting(["Cadence"], from, to) as readonly Hypothesis[])
-      : [...hypotheses.values()].filter(
-          (each) =>
-            each.start <= to && (each.end === undefined || each.end > from),
-        );
-  return all.flatMap((each) => (each.kind === "Cadence" ? [each] : []));
+  if ("meeting" in hypotheses && typeof hypotheses.meeting === "function")
+    return (
+      hypotheses.meeting(["Cadence"], from, to) as readonly Hypothesis[]
+    ).flatMap((each) => (each.kind === "Cadence" ? [each] : []));
+  return hypothesesPassing(hypotheses, isCadence).filter(
+    (each) => each.start <= to && (each.end === undefined || each.end > from),
+  );
 }
+
+const isCadence = (each: Hypothesis): each is CadenceHypothesis =>
+  each.kind === "Cadence";
 
 /** A cadence shown, whether it is most likely, and the hypotheses of the snapshot it was first shown in, which its chords are read from. */
 type Shown = Readonly<{

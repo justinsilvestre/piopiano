@@ -63,8 +63,9 @@ export function derivedProgressions(
   hypotheses: ReadonlyMap<string, Hypothesis>,
   changes: Changes,
 ): readonly ProgressionHypothesis[] {
+  const isFoundElsewhere = foundElsewhereFinder(hypotheses);
   // A chain may reach numerals that have settled, so the numerals around one are looked up by place.
-  const numeralsAround = numeralsAroundFinder(hypotheses);
+  const numeralsAround = numeralsAroundFinder(hypotheses, isFoundElsewhere);
   const numeralsAt = (
     key: Key,
     event: number,
@@ -132,8 +133,7 @@ export function derivedProgressions(
       hypotheses,
       [...near, ...openChainStarts(hypotheses)].flatMap((id) => {
         const each = hypotheses.get(id);
-        return each?.kind === "Numeral" &&
-          !isOfChordFoundElsewhere(hypotheses, each)
+        return each?.kind === "Numeral" && !isFoundElsewhere(each)
           ? [each]
           : [];
       }),
@@ -178,6 +178,7 @@ function openChainStarts(
  */
 function numeralsAroundFinder(
   hypotheses: ReadonlyMap<string, Hypothesis>,
+  isFoundElsewhere: (numeral: NumeralHypothesis) => boolean,
 ): (event: number) => readonly NumeralHypothesis[] {
   const known = new Map<number, readonly NumeralHypothesis[]>();
   return (event) => {
@@ -186,12 +187,24 @@ function numeralsAroundFinder(
       withFunctions(
         hypotheses,
         meeting(hypotheses, ["Numeral"], event, event).flatMap((each) =>
-          each.kind === "Numeral" && !isOfChordFoundElsewhere(hypotheses, each)
-            ? [each]
-            : [],
+          each.kind === "Numeral" && !isFoundElsewhere(each) ? [each] : [],
         ),
       );
     known.set(event, found);
+    return found;
+  };
+}
+
+/** Finds whether a numeral's chord is offered behind another where the same chord is found as a chord of its own, once for each chord. */
+function foundElsewhereFinder(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+): (numeral: NumeralHypothesis) => boolean {
+  const known = new Map<string, boolean>();
+  return (numeral) => {
+    const found =
+      known.get(numeral.chordId) ??
+      isOfChordFoundElsewhere(hypotheses, numeral);
+    known.set(numeral.chordId, found);
     return found;
   };
 }

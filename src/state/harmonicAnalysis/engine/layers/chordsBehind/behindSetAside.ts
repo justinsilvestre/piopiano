@@ -10,6 +10,9 @@
  * and how to hear sonorities that are subsets, supersets or intersections of each other, as V, V⁷ and vii° are, is one of the questions on which analysts differ (Schultz et al. 2018, p. 67).
  * The chord offered stops holding where the set-aside chord's own span ends, and gives way where the set-aside chord is offered again on its own,
  * or where another rule offers it behind the same chord.
+ * A set-aside chord that holds every member of the chord preferred, such as a seventh chord over the triad above its root, also stops holding
+ * where its members outside the chord preferred stop sounding: the notes left are then all members of one triad, which is named as that triad (Kostka, Payne & Almén, pp. 49–50),
+ * and a seventh chord that leaves out its root loses the sound of a seventh chord (p. 224).
  */
 
 import {
@@ -18,7 +21,6 @@ import {
   isLive,
   isOfferedBehind,
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
-import { soundingBetween } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindEarlierBeat.ts";
 import type {
   BehindRule,
   Offer,
@@ -29,6 +31,7 @@ import {
   lastEventHeard,
   noteOf,
 } from "#state/harmonicAnalysis/engine/observations/heard.ts";
+import { soundingBetween } from "#state/harmonicAnalysis/engine/observations/heardBetween.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import { isOutranked } from "#state/harmonicAnalysis/engine/ranking/ranking.ts";
 import { meeting } from "#state/harmonicAnalysis/engine/revision.ts";
@@ -46,8 +49,11 @@ export function behindSetAside(
     name: "setAside",
     givesWay: true,
     offerOf: (heard, leader) => offersBeside(heard, leader, hypotheses),
-    endOf: (_heard, _leader, chord, start) =>
-      endOfSetAside(hypotheses, chord, start),
+    endOf: (heard, leader, chord, start) =>
+      earlierEnd(
+        endOfSetAside(hypotheses, chord, start),
+        endOfOwnMembers(heard, leader.chord, chord, start),
+      ),
     membersOf: (heard, companion, end) =>
       membersOf(companion.chord, notesWithin(heard, companion.start, end)).map(
         (note) => note.id,
@@ -182,6 +188,31 @@ function endOfSetAside(
   return isOfferedOnItsOwn(chords, chord, start) || setAside === undefined
     ? start
     : setAside.end;
+}
+
+/**
+ * Where a chord holding every member of the leader's chord first sounds none of its own members outside it, after one of them has sounded from the start given, as heard so far.
+ * Any other chord has no such end.
+ */
+function endOfOwnMembers(
+  heard: Heard,
+  leader: Chord,
+  chord: Chord,
+  start: number,
+): number | undefined {
+  const leaders = pitchClassesOf(leader);
+  const own = pitchClassesOf(chord).filter((each) => !leaders.includes(each));
+  if (!leaders.every((each) => pitchClassesOf(chord).includes(each)))
+    return undefined;
+  let hasSounded = false;
+  for (let event = start; event <= lastEventHeard(heard); event++) {
+    const isSounding = soundingBetween(heard, event, event + 1).some((note) =>
+      own.includes(note.pitchClass),
+    );
+    if (hasSounded && !isSounding) return event;
+    hasSounded ||= isSounding;
+  }
+  return undefined;
 }
 
 function earlierEnd(

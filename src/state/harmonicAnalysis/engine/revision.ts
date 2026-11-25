@@ -418,6 +418,24 @@ export function everyOfKind<Kind extends Hypothesis["kind"]>(
       );
 }
 
+/**
+ * The hypotheses of the kind, settled or not, whose span meets the events from `from` to `to`, both included, in no set order.
+ * It spares the work of ordering them, for a question whose answer does not depend on their order.
+ */
+export function meetingInAnyOrder(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  kind: Hypothesis["kind"],
+  from: number,
+  to: number,
+): readonly Hypothesis[] {
+  if (!(hypotheses instanceof Revision))
+    return meeting(hypotheses, [kind], from, to);
+  return [
+    ...meetingAmong(hypotheses.ofKind(kind), from, to),
+    ...hypotheses.settledMeeting(kind, from, to),
+  ];
+}
+
 /** The hypotheses of the kinds, settled or not, whose span meets the events from `from` to `to`, both included. */
 export function meeting(
   hypotheses: ReadonlyMap<string, Hypothesis>,

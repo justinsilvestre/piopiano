@@ -15,6 +15,7 @@ import {
   type Heard,
   noteOf,
 } from "#state/harmonicAnalysis/engine/observations/heard.ts";
+import { soundingBetween } from "#state/harmonicAnalysis/engine/observations/heardBetween.ts";
 import type { ObservedNote } from "#state/harmonicAnalysis/engine/observations/observations.ts";
 import {
   nameOf,
@@ -27,9 +28,6 @@ import {
   pitchClassesOf,
   spelledMembers,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
-
-/** Times closer than this are the same time. */
-const TOLERANCE = 1 / 1024;
 
 export const behindDominantSeventh: BehindRule = {
   name: "dominantSeventh",
@@ -59,12 +57,24 @@ export const behindDominantSeventh: BehindRule = {
   },
   endOf: (heard, leader, chord) => endBesideLeader(heard, leader, chord),
   membersOf: (heard, companion, end) =>
-    soundingWithin(heard, companion.start, end)
+    soundingBetween(heard, companion.start, end)
       .filter((note) =>
         pitchClassesOf(companion.chord).includes(note.pitchClass),
       )
       .map((note) => note.id),
 };
+
+/** For each list of notes sounding, the members of each triad among them, by the triad's name, once worked out. */
+const membersBySounding = new WeakMap<
+  readonly ObservedNote[],
+  Map<string, readonly ObservedNote[]>
+>();
+
+/** For each list of notes, the seventh chords over them, by quality, once worked out. */
+const seventhsByNotes = new WeakMap<
+  readonly ObservedNote[],
+  Map<string, readonly Chord[]>
+>();
 
 /** The notes of a triad that sound within its span, held into it or struck in it, so far. */
 export function notesOf(
@@ -72,24 +82,22 @@ export function notesOf(
   leader: ChordHypothesis,
 ): readonly ObservedNote[] {
   if (familyOf(leader.chord) !== "Triad") return [];
-  const members = spelledMembers(leader.chord).map(nameOf);
-  return soundingWithin(heard, leader.start, leader.end).filter((note) =>
-    members.includes(nameOf(note.spelling)),
-  );
+  const sounding = soundingBetween(heard, leader.start, leader.end);
+  const known = membersBySounding.get(sounding) ?? new Map();
+  membersBySounding.set(sounding, known);
+  const { root, quality } = leader.chord;
+  const name = `${root.letter}${root.alter}${quality}`;
+  const found = known.get(name) ?? spelledMembersAmong(leader.chord, sounding);
+  known.set(name, found);
+  return found;
 }
 
-/** The notes sounding from the event given up to the end given, held into it or struck after it. */
-export function soundingWithin(
-  heard: Heard,
-  start: number,
-  end: number | undefined,
+function spelledMembersAmong(
+  chord: Chord,
+  notes: readonly ObservedNote[],
 ): readonly ObservedNote[] {
-  const onset = heard.events[start]?.onset ?? heard.time;
-  return heard.notes.filter(
-    (note) =>
-      (end === undefined || note.eventIndex < end) &&
-      (note.eventIndex >= start || note.end > onset + TOLERANCE),
-  );
+  const members = spelledMembers(chord).map(nameOf);
+  return notes.filter((note) => members.includes(nameOf(note.spelling)));
 }
 
 /**
@@ -99,6 +107,17 @@ export function soundingWithin(
 export function seventhChordsOver(
   notes: readonly ObservedNote[],
   quality: "DominantSeventh" | "DiminishedSeventh" = "DominantSeventh",
+): readonly Chord[] {
+  const known = seventhsByNotes.get(notes) ?? new Map();
+  seventhsByNotes.set(notes, known);
+  const found = known.get(quality) ?? seventhChordsAmong(notes, quality);
+  known.set(quality, found);
+  return found;
+}
+
+function seventhChordsAmong(
+  notes: readonly ObservedNote[],
+  quality: "DominantSeventh" | "DiminishedSeventh",
 ): readonly Chord[] {
   const names = [...new Set(notes.map((note) => nameOf(note.spelling)))];
   if (names.length < 2) return [];
@@ -122,7 +141,7 @@ function rootNoteIds(
   chord: Chord,
 ): readonly number[] {
   const root = pitchClassOf(chord.root);
-  return soundingWithin(heard, leader.start, leader.end)
+  return soundingBetween(heard, leader.start, leader.end)
     .filter((note) => note.pitchClass === root)
     .map((note) => note.id);
 }

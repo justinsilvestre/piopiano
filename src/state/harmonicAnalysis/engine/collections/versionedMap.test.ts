@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { MapAsOf } from "#state/harmonicAnalysis/engine/collections/mapAsOf.ts";
 import { VersionedMap } from "#state/harmonicAnalysis/engine/collections/versionedMap.ts";
 
 /** A versioned map that recorded the given maps, one per event from event 0, comparing every key. */
@@ -59,6 +60,32 @@ describe("VersionedMap", () => {
       expect(new Map(recordedFrom([first, second, third]).asOf(1))).toEqual(
         second,
       );
+    });
+  });
+
+  describe("reading the values that pass a test", () => {
+    const isLate = (value: string) => value.endsWith("1");
+
+    it("gives those the map held then, in the order the keys first appeared", () => {
+      const view = recordedFrom([first, second, third]).asOf(
+        1,
+      ) as MapAsOf<string>;
+      expect([...view.valuesPassing(isLate)]).toEqual(["a1", "c1"]);
+    });
+
+    it("leaves out a key whose value then fails the test though a later one passes", () => {
+      const view = recordedFrom([first, second, third]).asOf(
+        0,
+      ) as MapAsOf<string>;
+      expect([...view.valuesPassing(isLate)]).toEqual([]);
+    });
+
+    it("finds a value recorded after the test was first asked about", () => {
+      const versioned = recordedFrom([first]);
+      [...(versioned.asOf(0) as MapAsOf<string>).valuesPassing(isLate)];
+      versioned.recordMap(1, second);
+      const view = versioned.asOf(1) as MapAsOf<string>;
+      expect([...view.valuesPassing(isLate)]).toEqual(["a1", "c1"]);
     });
   });
 

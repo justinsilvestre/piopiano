@@ -34,6 +34,7 @@ import {
 } from "#state/harmonicAnalysis/engine/expectations/expectations.ts";
 import {
   type ChordHypothesis,
+  covers,
   type Hypothesis,
   isLive,
   isOfferedBehind,
@@ -539,7 +540,16 @@ export function revised(
   const isFirstRestrike = firstRestrikeFinder(
     heard,
     found.ofKind("Chord").filter((each) => !isOfferedBehind(each)),
-    likeliestKey?.kind === "Key" ? likeliestKey.key : undefined,
+    {
+      likeliest: likeliestKey?.kind === "Key" ? likeliestKey.key : undefined,
+      kept: found
+        .ofKind("Key")
+        .flatMap((each) =>
+          each.kind === "Key" && covers(each, heard.eventIndex)
+            ? [each.key]
+            : [],
+        ),
+    },
   );
   const isPedalRestrikeUnder =
     (chord: ChordHypothesis) => (note: ObservedNote) =>

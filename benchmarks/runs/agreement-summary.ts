@@ -7,6 +7,13 @@ import {
 import { IDEA_EXPLANATION, ideaTable } from "../ideas/idea-report.ts";
 import { pedalSection } from "../ideas/pedal-report.ts";
 import { phraseSection } from "../phrases/phrase-report.ts";
+import { summedCopyYields } from "../readings/copy-yield.ts";
+import {
+  COPY_RELATION_SECTION,
+  COPY_YIELD_EXPLANATION,
+  copyRelationTable,
+  copyRuleTable,
+} from "../readings/copy-yield-report.ts";
 import {
   SEGMENTATION_EXPLANATION,
   type SegmentationRow,
@@ -71,6 +78,7 @@ function markdownOf(
     "### Where the preferred chords change, against each expert",
     SEGMENTATION_EXPLANATION,
     segmentationTable(byKind.flatMap(segmentationRowsOf)),
+    ...copyYieldSections(byKind),
     "## Single ideas at the moments experts label them",
     IDEA_EXPLANATION,
     ideaTable(ideasByKind),
@@ -102,6 +110,23 @@ function markdownOf(
     leftOutList([...leftOut, ...misaligned(pieces)]),
     "",
   ].join("\n\n");
+}
+
+/** The copies' yield by kind, by relation and then by rule. */
+function copyYieldSections(
+  byKind: readonly Readonly<{ name: string; pieces: readonly PieceResult[] }>[],
+): readonly string[] {
+  const rows = byKind.map(({ name, pieces }) => ({
+    name,
+    copies: summedCopyYields(pieces.map((piece) => piece.copies)),
+  }));
+  return [
+    `### ${COPY_RELATION_SECTION}`,
+    COPY_YIELD_EXPLANATION,
+    copyRelationTable(rows),
+    "### Chords offered behind others, by rule",
+    copyRuleTable(rows),
+  ];
 }
 
 /** A row per expert of the kind, named after the kind and the expert. */

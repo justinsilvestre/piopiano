@@ -413,7 +413,49 @@ describe("behindEarlierBeat", () => {
       expect(startOverPedal("F2")).toBeUndefined();
     });
   });
+
+  it("offers no augmented sixth chord from a beat where its lowered sixth degree is not sounding", () => {
+    expect(
+      offeredBehind(augmentedSixthOverItsArpeggio).chords.map((each) =>
+        chordId(each.chord),
+      ),
+    ).not.toContain("B♭It⁺⁶");
+  });
 });
+
+/** A beat of the right hand's figure of G♯5, D5 and D6 over the octave given in the left hand. */
+const figureOver = (at: number, bass: readonly string[]): TestEvent[] => [
+  {
+    at,
+    notes: [
+      ...bass.map((name) => left(name, 1 / 4)),
+      right("G#5", 1 / 16),
+      right("D5", 1 / 8),
+    ],
+  },
+  { at: at + 1 / 16, notes: [right("D6", 1 / 16)] },
+  { at: at + 1 / 8, notes: [right("G#5", 1 / 16), right("D5", 1 / 8)] },
+  { at: at + 3 / 16, notes: [right("D6", 1 / 16)] },
+];
+
+/**
+ * A measure of G major, then that figure over B♭, F, D and B♭ in the bass, then A major:
+ * the Italian sixth on B♭ opens again on the fourth beat, and the third beat has D in the bass with no B♭ sounding.
+ */
+const augmentedSixthOverItsArpeggio: readonly TestEvent[] = [
+  {
+    at: 0,
+    notes: [left("G2", 1), right("B3", 1), right("D4", 1), right("G4", 1)],
+  },
+  ...figureOver(1, ["Bb2", "Bb3"]),
+  ...figureOver(5 / 4, ["F3", "F4"]),
+  ...figureOver(3 / 2, ["D3", "D4"]),
+  ...figureOver(7 / 4, ["Bb2", "Bb3"]),
+  {
+    at: 2,
+    notes: [left("A3", 1), right("E5", 1), right("A5", 1), right("C#6", 1)],
+  },
+];
 
 const A_MINOR = { tonic: { letter: "A", alter: 0 }, mode: "Minor" } as const;
 

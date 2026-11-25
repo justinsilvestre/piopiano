@@ -24,6 +24,9 @@ type KindIndex = Readonly<{
 
 const NONE: readonly Hypothesis[] = [];
 
+/** The test for each kind, kept as one function per kind so that a record can keep what passes it (see `versionedMap.ts`). */
+const kindTests = new Map<Kind, (hypothesis: Hypothesis) => boolean>();
+
 const kindIndexes = new WeakMap<Hypotheses, Map<Kind, KindIndex>>();
 const numeralIndexes = new WeakMap<
   Hypotheses,
@@ -47,6 +50,24 @@ export function ofKindAt(
 /** The kind to index for the readings of a layer: a key, or any reading of a chord. */
 export const readingKindOf = (layer: "Key" | "Chord") =>
   layer === "Key" ? "Key" : "ChordReading";
+
+/** The hypotheses that pass the test, in the map's order, read from only the hypotheses that ever passed it where the map is a view of the engine's record. */
+export function hypothesesPassing<Kind extends Hypothesis>(
+  hypotheses: Hypotheses,
+  test: (hypothesis: Hypothesis) => hypothesis is Kind,
+): readonly Kind[];
+export function hypothesesPassing(
+  hypotheses: Hypotheses,
+  test: (hypothesis: Hypothesis) => boolean,
+): readonly Hypothesis[];
+export function hypothesesPassing(
+  hypotheses: Hypotheses,
+  test: (hypothesis: Hypothesis) => boolean,
+): readonly Hypothesis[] {
+  return hypotheses instanceof MapAsOf
+    ? [...(hypotheses as MapAsOf<Hypothesis>).valuesPassing(test)]
+    : [...hypotheses.values()].filter(test);
+}
 
 /** Every hypothesis of the kind. */
 export function ofKind(hypotheses: Hypotheses, kind: Kind) {
@@ -100,9 +121,7 @@ const isLiveValue = (hypothesis: Hypothesis | undefined) =>
 
 /** Puts each hypothesis in the list of every event it spans; an open span runs to the last event the index covers. */
 function builtKindIndex(hypotheses: Hypotheses, kind: Kind) {
-  const all = [...hypotheses.values()].filter((each) =>
-    kind === "ChordReading" ? isChordReading(each) : each.kind === kind,
-  );
+  const all = hypothesesPassing(hypotheses, kindTestOf(kind));
   const ends = all.map((each) => spanEndOf(hypotheses, each));
   const length =
     1 + Math.max(-1, ...all.map((each, at) => ends[at] ?? each.start));
@@ -114,14 +133,25 @@ function builtKindIndex(hypotheses: Hypotheses, kind: Kind) {
   return { all, byEvent } satisfies KindIndex;
 }
 
+function kindTestOf(kind: Kind): (hypothesis: Hypothesis) => boolean {
+  const known = kindTests.get(kind);
+  if (known !== undefined) return known;
+  const test = (each: Hypothesis) =>
+    kind === "ChordReading" ? isChordReading(each) : each.kind === kind;
+  kindTests.set(kind, test);
+  return test;
+}
+
+const isNumeral = (each: Hypothesis): each is NumeralHypothesis =>
+  each.kind === "Numeral";
+
 function numeralIndexOf(hypotheses: Hypotheses) {
   const index = new Map<string, NumeralHypothesis[]>();
-  for (const each of hypotheses.values())
-    if (each.kind === "Numeral") {
-      const numerals = index.get(each.chordId) ?? [];
-      numerals.push(each);
-      index.set(each.chordId, numerals);
-    }
+  for (const each of hypothesesPassing(hypotheses, isNumeral)) {
+    const numerals = index.get(each.chordId) ?? [];
+    numerals.push(each);
+    index.set(each.chordId, numerals);
+  }
   return index;
 }
 

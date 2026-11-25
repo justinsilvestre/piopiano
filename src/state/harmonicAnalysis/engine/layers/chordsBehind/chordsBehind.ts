@@ -9,8 +9,13 @@
  * and follows the standing of each chord it lies behind.
  * A chord the analysis also hears as a chord of its own from the same start is offered there only, while that reading is live and lasts as long.
  */
-import type { Ranking, Segment } from "#state/harmonicAnalysis/analysis.ts";
+import type {
+  Alternative,
+  Ranking,
+  Segment,
+} from "#state/harmonicAnalysis/analysis.ts";
 import { detourOf, pathWithDetour } from "#state/harmonicAnalysis/detour.ts";
+import { segmentsByEvent } from "#state/harmonicAnalysis/engine/collections/segmentsByEvent.ts";
 import {
   type ChordHypothesis,
   isLive,
@@ -101,31 +106,29 @@ export function chordsBehind(
     return { chords: [], ranking };
   const leaders = listed.filter((each) => !isOfferedBehind(each));
   const shortfallOf = shortfallFinder(ranking);
+  const segmentsAt = segmentsByEvent(ranking.best);
   const chordAt = (event: number) => {
-    const segment = ranking.best.find(
-      (each) => each.from <= event && event < each.to,
-    );
-    const chord = hypotheses.get(segment?.id ?? "");
+    const chord = hypotheses.get(segmentsAt(event)[0]?.id ?? "");
     return chord?.kind === "Chord" ? chord : undefined;
   };
-  const spanOf = spanFinder(heard, hypotheses, ranking.best);
+  const spanOf = spanFinder(heard, hypotheses, segmentsAt);
+  const leadersByStart = new Map<number, ChordHypothesis[]>();
+  for (const each of leaders)
+    leadersByStart.set(each.start, [
+      ...(leadersByStart.get(each.start) ?? []),
+      each,
+    ]);
   const isOwnReading = (start: number, chord: Chord, end: number | undefined) =>
-    leaders.some(
+    (leadersByStart.get(start) ?? []).some(
       (each) =>
         isLive(each) &&
-        each.start === start &&
         chordId(each.chord) === chordId(chord) &&
         lastsAsLong(each.end, end),
     );
   const isPreferredAt = (start: number, chord: Chord) =>
-    ranking.best.some((segment) => {
+    segmentsAt(start).some((segment) => {
       const each = hypotheses.get(segment.id);
-      return (
-        each?.kind === "Chord" &&
-        segment.from <= start &&
-        start < segment.to &&
-        chordId(each.chord) === chordId(chord)
-      );
+      return each?.kind === "Chord" && chordId(each.chord) === chordId(chord);
     });
   const offered = leaders
     .filter(
@@ -135,24 +138,20 @@ export function chordsBehind(
     )
     .flatMap((leader) => {
       const fromLeader: ChordHypothesis[] = [];
+      const before = chordBefore(hypotheses, segmentsAt, leader);
       for (const rule of rules)
         for (const offer of offersOf(
-          rule.offerOf(
-            heard,
-            leader,
-            key,
-            chordBefore(hypotheses, ranking, leader),
-            chordAt,
-          ),
+          rule.offerOf(heard, leader, key, before, chordAt),
         )) {
           const start = offer.start ?? leader.start;
+          if (hypotheses.has(copyIdOf(leader, rule.name, offer.chord)))
+            continue;
           const companion = newCompanion(heard, leader, rule.name, {
             ...offer,
             start,
-            before: bassesBefore(heard, hypotheses, ranking, leader, start),
+            before: bassesBefore(heard, hypotheses, segmentsAt, leader, start),
           });
           if (
-            !hypotheses.has(companion.id) &&
             !(start < leader.start && isPreferredAt(start, offer.chord)) &&
             !isOwnReading(
               start,
@@ -227,7 +226,7 @@ export function chordsBehind(
 function spanFinder(
   heard: Heard,
   hypotheses: Revision,
-  best: readonly Segment[],
+  segmentsAt: (event: number) => readonly Segment[],
 ): (
   leader: ChordHypothesis,
   rule: BehindRule,
@@ -248,9 +247,7 @@ function spanFinder(
       event <= heard.eventIndex &&
       (ruleEnd === undefined || event < ruleEnd)
     ) {
-      const segment = best.find(
-        (each) => each.from <= event && event < each.to,
-      );
+      const segment = segmentsAt(event)[0];
       const hypothesis = hypotheses.get(segment?.id ?? "");
       if (
         segment === undefined ||
@@ -323,12 +320,10 @@ function offersOf(
 /** The chord the best path takes at the event before the leader begins, where the path changes chord at the leader's start. */
 function chordBefore(
   hypotheses: Revision,
-  ranking: Ranking,
+  segmentsAt: (event: number) => readonly Segment[],
   leader: ChordHypothesis,
 ): ChordHypothesis | undefined {
-  const segment = ranking.best.find(
-    (each) => each.from < leader.start && leader.start <= each.to,
-  );
+  const segment = segmentsAt(leader.start - 1)[0];
   const chord = hypotheses.get(segment?.id ?? "");
   return segment?.to === leader.start && chord?.kind === "Chord"
     ? chord
@@ -379,14 +374,14 @@ function newCompanion(
 function bassesBefore(
   heard: Heard,
   hypotheses: Revision,
-  ranking: Ranking,
+  segmentsAt: (event: number) => readonly Segment[],
   leader: ChordHypothesis,
   start: number,
 ): readonly BassStretch[] {
   const stretches: BassStretch[] = [];
   for (let event = start; event < leader.start; event++) {
     const noteId =
-      bassOnPathAt(hypotheses, ranking, event) ?? bassAt(heard, event)?.id;
+      bassOnPathAt(hypotheses, segmentsAt, event) ?? bassAt(heard, event)?.id;
     if (event === start || stretches.at(-1)?.noteId !== noteId)
       stretches.push({ from: event, noteId });
   }
@@ -395,12 +390,10 @@ function bassesBefore(
 
 function bassOnPathAt(
   hypotheses: Revision,
-  ranking: Ranking,
+  segmentsAt: (event: number) => readonly Segment[],
   event: number,
 ): number | undefined {
-  const segment = ranking.best.find(
-    (each) => each.from <= event && event < each.to,
-  );
+  const segment = segmentsAt(event)[0];
   const chord = hypotheses.get(segment?.id ?? "");
   if (chord?.kind !== "Chord") return undefined;
   return chord.basses.filter((each) => each.from <= event).at(-1)?.noteId;
@@ -431,6 +424,9 @@ function withCompanions(
     nextIdsOf: (id: string) => readonly string[];
   }>,
 ): Ranking {
+  const alternatives = new Map<string, Alternative>();
+  for (const each of ranking.alternatives)
+    if (!alternatives.has(each.id)) alternatives.set(each.id, each);
   const added = chords.flatMap((companion) => {
     const leaderId = companion.behind?.leaderId ?? "";
     const shortfall = shortfallOf(leaderId);
@@ -441,9 +437,7 @@ function withCompanions(
       leader?.kind !== "Chord"
     )
       return [];
-    const alternative = ranking.alternatives.find(
-      (each) => each.id === leaderId,
-    );
+    const alternative = alternatives.get(leaderId);
     const leaderPath =
       alternative === undefined
         ? ranking.best

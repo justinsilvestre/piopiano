@@ -22,6 +22,12 @@ import {
   agreedStretchesOfLabels,
   agreedStretchesOfSpans,
 } from "./agreed-readings.ts";
+import {
+  type CopyYield,
+  copyYieldOf,
+  yieldPlacesOfLabels,
+  yieldPlacesOfSpans,
+} from "./copy-yield.ts";
 import { followedOffering } from "./followed-offering.ts";
 import { type MusicBlanks, musicBlanksOf } from "./moment-readings.ts";
 import {
@@ -48,6 +54,7 @@ export type PieceReadings = Readonly<{
   followed: AgreedFigures;
   timings: LayerTimings;
   moments: MomentFigures;
+  copies: CopyYield;
   blanks: MusicBlanks;
   partingPlaces: readonly PlacedPartingPlace[];
   neverOffered: NeverOfferedSplit;
@@ -100,6 +107,13 @@ export function pieceReadingsOf(
       beats: passage.steps.map((step) => step.beatLength),
     }),
     moments: momentFiguresOf(places, snapshots, onsets),
+    copies: copyYieldOf(
+      spans === undefined
+        ? yieldPlacesOfLabels(experts[0]?.labels ?? [])
+        : yieldPlacesOfSpans(spans),
+      snapshots.at(-1),
+      onsets,
+    ),
     blanks: musicBlanksOf(snapshots, onsets, endOf(passage)),
     neverOffered: neverOfferedSplitOf(
       stretches,
