@@ -244,12 +244,14 @@ export const otherChordEntries: readonly ChordEntry[] = [
   ),
 ];
 
+const entriesByQuality = new Map(
+  [...chordEntries, ...otherChordEntries]
+    .reverse()
+    .map((entry) => [entry.quality, entry]),
+);
+
 export function entryOf(quality: Quality): ChordEntry {
-  return (
-    [...chordEntries, ...otherChordEntries].find(
-      (entry) => entry.quality === quality,
-    ) ?? (chordEntries[0] as ChordEntry)
-  );
+  return entriesByQuality.get(quality) ?? (chordEntries[0] as ChordEntry);
 }
 
 export function isSeventhChord(chord: Chord): boolean {
@@ -260,11 +262,17 @@ export function familyOf(chord: Chord): Family {
   return entryOf(chord.quality).family;
 }
 
-/** The chord's notes, from the root up, as spelled pitches. */
+const spelledMembersByChord = new WeakMap<Chord, readonly Spelling[]>();
+
+/** The chord's notes, from the root up, as spelled pitches. Kept once worked out, since the engine asks for them very often. */
 export function spelledMembers(chord: Chord): readonly Spelling[] {
-  return entryOf(chord.quality).members.map((member) =>
+  const known = spelledMembersByChord.get(chord);
+  if (known !== undefined) return known;
+  const found = entryOf(chord.quality).members.map((member) =>
     transposed(chord.root, member.letters, member.semitones),
   );
+  spelledMembersByChord.set(chord, found);
+  return found;
 }
 
 const pitchClassesByChord = new WeakMap<Chord, readonly PitchClass[]>();
@@ -320,8 +328,15 @@ export function wordsWithArticle(chord: Chord): string {
   return `${startsWithVowelSound ? "an" : "a"} ${words}`;
 }
 
+const idsByChord = new WeakMap<Chord, string>();
+
+/** The chord's name as a symbol, such as "F♯ø7", which tells it from every other chord. Kept once worked out, since the engine asks for it very often. */
 export function chordId(chord: Chord): string {
-  return `${nameOf(chord.root)}${entryOf(chord.quality).symbol}`;
+  const known = idsByChord.get(chord);
+  if (known !== undefined) return known;
+  const found = `${nameOf(chord.root)}${entryOf(chord.quality).symbol}`;
+  idsByChord.set(chord, found);
+  return found;
 }
 
 const chordsBySpelling = new Map<string, readonly Chord[]>();
