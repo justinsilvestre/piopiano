@@ -262,16 +262,17 @@ export function familyOf(chord: Chord): Family {
   return entryOf(chord.quality).family;
 }
 
-const spelledMembersByChord = new WeakMap<Chord, readonly Spelling[]>();
+const spelledMembersByName = new Map<string, readonly Spelling[]>();
 
 /** The chord's notes, from the root up, as spelled pitches. Kept once worked out, since the engine asks for them very often. */
 export function spelledMembers(chord: Chord): readonly Spelling[] {
-  const known = spelledMembersByChord.get(chord);
+  const name = `${chord.root.letter}${chord.root.alter}${chord.quality}`;
+  const known = spelledMembersByName.get(name);
   if (known !== undefined) return known;
   const found = entryOf(chord.quality).members.map((member) =>
     transposed(chord.root, member.letters, member.semitones),
   );
-  spelledMembersByChord.set(chord, found);
+  spelledMembersByName.set(name, found);
   return found;
 }
 
