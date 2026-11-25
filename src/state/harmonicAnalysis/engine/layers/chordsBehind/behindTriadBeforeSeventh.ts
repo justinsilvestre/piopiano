@@ -14,6 +14,10 @@
  * Ending it there rather than with the leader is a choice of the analysis.
  */
 
+import type {
+  Hypothesis,
+  NumeralHypothesis,
+} from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { soundingBetween } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindEarlierBeat.ts";
 import type { BehindRule } from "#state/harmonicAnalysis/engine/layers/chordsBehind/chordsBehind.ts";
 import {
@@ -30,6 +34,7 @@ import {
   pitchClassesOf,
 } from "#state/harmonicAnalysis/patterns/chord.ts";
 import { isDiatonic } from "#state/harmonicAnalysis/patterns/key.ts";
+import { isTonic } from "#state/harmonicAnalysis/patterns/numeral.ts";
 
 /** A minor seventh, in semitones. */
 const MINOR_SEVENTH = 10;
@@ -74,6 +79,19 @@ export const behindTriadBeforeSeventh: BehindRule = {
       .map((note) => note.id);
   },
 };
+
+/** Whether the numeral reads as its key's tonic a triad this rule offers behind the seventh chord on its root: a tonic heard before its seventh. */
+export function isTonicBeforeItsSeventh(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  numeral: NumeralHypothesis,
+): boolean {
+  const chord = hypotheses.get(numeral.chordId);
+  return (
+    chord?.kind === "Chord" &&
+    chord.behind?.rule === behindTriadBeforeSeventh.name &&
+    isTonic(numeral.numeral)
+  );
+}
 
 /** The first note sounding from the start given up to the end given that is a minor seventh above the triad's root, held into the start or struck after it. */
 function firstSeventhOf(

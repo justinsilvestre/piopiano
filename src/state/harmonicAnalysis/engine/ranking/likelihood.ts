@@ -8,6 +8,7 @@
  * A cadence on contrapuntal content (see `isContrapuntalCadence`) is no likelier than `CONTRAPUNTAL_CADENCE` wherever it falls,
  * and so is an evaded cadence whose V no pre-dominant or cadential six-four approaches (see `isCadentialApproach`),
  * and a half cadence whose V continues a dominant already sounding.
+ * A cadence whose goal is the tonic triad heard before its seventh reads that triad as likely as the chord it is offered behind (see `isGoalTonicBeforeSeventh`).
  * What rests on a key is as likely as the key is where it lies: a key may be the likeliest for one stretch of its span and not for another,
  * as the home key is before a change of key and after it.
  */
@@ -29,6 +30,7 @@ import {
 } from "#state/harmonicAnalysis/engine/hypothesis.ts";
 import { unitsEndingFinder } from "#state/harmonicAnalysis/engine/layers/cadences/cadenceStanding.ts";
 import { hasDominantArrivedBefore } from "#state/harmonicAnalysis/engine/layers/cadences/dominantArrival.ts";
+import { isTonicBeforeItsSeventh } from "#state/harmonicAnalysis/engine/layers/chordsBehind/behindTriadBeforeSeventh.ts";
 import {
   MARGINS,
   type RankedKind,
@@ -97,6 +99,8 @@ export function likelihoodsAmong(
   const likelihoodUnder =
     (hypothesis: Hypothesis) =>
     (ground: Hypothesis): number => {
+      if (isGoalTonicBeforeSeventh(hypotheses, hypothesis, ground))
+        return likelihoodAtArrival(ground);
       const global = likelihoodOf(ground);
       // A key kept as it was is as likely as that where it is heard, and where it is not heard, not at all, as for a key still weighed.
       if (kept.has(ground.id) && ground.kind === "Key")
@@ -170,8 +174,41 @@ export function likelihoodsAmong(
     found.set(hypothesis.id, likelihood);
     return likelihood;
   };
+  /** How likely a numeral on a chord offered behind another is with that chord read as likely as its leader. */
+  const likelihoodAtArrival = (numeral: Hypothesis): number =>
+    Math.min(
+      1,
+      ...numeral.restsOn.flatMap((id) => {
+        const ground = hypotheses.get(id);
+        if (ground === undefined) return [];
+        const leader =
+          ground.kind === "Chord" && ground.behind !== undefined
+            ? hypotheses.get(ground.behind.leaderId)
+            : undefined;
+        return [likelihoodUnder(numeral)(leader ?? ground)];
+      }),
+    );
   for (const each of hypotheses.values()) likelihoodOf(each);
   return found;
+}
+
+/**
+ * Whether the ground is a cadence's goal read as the tonic triad heard before its seventh (see `behindTriadBeforeSeventh.ts`).
+ * The cadence arrives where its final harmony first appears (Caplin, *Cadence*, p. 31), when the triad is all that has been heard,
+ * and a seventh that occupies only part of a chord's duration may be read either as the chord's or as a nonchord tone (Kostka, Payne & Almén, p. 219).
+ * So at the goal the triad is as likely as the seventh chord it is offered behind.
+ */
+function isGoalTonicBeforeSeventh(
+  hypotheses: ReadonlyMap<string, Hypothesis>,
+  hypothesis: Hypothesis,
+  ground: Hypothesis,
+): boolean {
+  return (
+    hypothesis.kind === "Cadence" &&
+    ground.kind === "Numeral" &&
+    hypothesis.restsOn.at(-1) === ground.id &&
+    isTonicBeforeItsSeventh(hypotheses, ground)
+  );
 }
 
 function rankedLikelihoods(
